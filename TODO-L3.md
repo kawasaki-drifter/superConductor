@@ -10,7 +10,7 @@ Scoped gate targets (the full `just gates` is red until every unit is built — 
 
 ## Plan (priority order — L3.2 first; the loop depends on the registry type)
 
-1. [ ] **L3.2 registry** → `services/agent/registry.go` (mirrors `core/capability`)
+1. [x] **L3.2 registry** → `services/agent/registry.go` (mirrors `core/capability`)
    - `ToolHandler func(ctx, []byte) ([]byte, error)`
    - `Tool struct{ name, description string; handler ToolHandler }` — unexported fields only
    - `NewTool(name, description, h) (Tool, error)` — h positional+required; nil handler refused; empty name refused
@@ -20,15 +20,15 @@ Scoped gate targets (the full `just gates` is red until every unit is built — 
    - `Names() []string` — DERIVED from map (sorted); no second list
    - `Lookup(name) (Tool, bool)`
    - `Invoke(ctx, name, args) ([]byte, error)` — unregistered name = error, never silent success
-2. [ ] **L3.1 loop** → `services/agent/loop.go`
+2. [x] **L3.1 loop** → `services/agent/loop.go`
    - `Role` + consts System/User/Assistant/ToolReply; `Message{Role, Content}`
    - `ToolCall{Name string; Args []byte}`; `Step{Final string; ToolCall *ToolCall}`
    - `Model interface { Turn(ctx, []Message) (Step, error) }`
    - `Loop struct` (unexported: model, registry, maxSteps)
    - `NewLoop(m Model, r *ToolRegistry, maxSteps int) (*Loop, error)` — nil model / nil registry / maxSteps<=0 refused; valid succeeds
    - `Run(ctx, task) (string, error)` — build transcript from task; ask model; on ToolCall dispatch THROUGH registry and append result as ToolReply; on Final return it verbatim; maxSteps exhausted -> error; never fabricate a final
-3. [ ] Run both scoped gate targets green. Commit at green.
-4. [ ] `go build ./...`, `go vet ./...` clean (pre-commit wall).
+3. [x] Run both scoped gate targets green. Commit at green.
+4. [x] `go build ./...`, `go vet ./...` clean (pre-commit wall).
 5. [ ] Write REPORT-L3.md with HOLES.
 
 ## Loop control-flow notes (against the l31 gates)

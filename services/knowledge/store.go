@@ -78,16 +78,18 @@ func (s *Store) Close() error { return s.db.Close() }
 // property does not depend on this package being the only writer of the file.
 func (s *Store) migrate() error {
 	const schema = `
+-- The whole envelope is stored VERBATIM as one JSON blob in ` + "`data`" + `. The store never
+-- decomposes it into the Domain block — carrying the envelope opaquely is exactly what "the core
+-- never reads inside Domain" (gate G2.1a) demands, and it is what makes Domain round-trip verbatim
+-- (gate G2.1f). The generic columns beside it exist ONLY to index and window queries (id, time,
+-- kind, class are promoted, generic facts — docs/01 §4); nothing domain-specific is ever a column.
 CREATE TABLE IF NOT EXISTS record (
 	seq          INTEGER PRIMARY KEY AUTOINCREMENT,
 	id           TEXT    NOT NULL,
 	time_unix_ns INTEGER NOT NULL,
 	kind         TEXT    NOT NULL,
 	class        TEXT    NOT NULL,
-	producer     TEXT    NOT NULL,
-	body         BLOB,
-	links        TEXT,
-	domain       TEXT
+	data         BLOB    NOT NULL
 );
 -- Time-indexed so every Query is a windowed range scan, never a full-table scan (docs/02 L2.2).
 CREATE INDEX IF NOT EXISTS record_time ON record(time_unix_ns);
@@ -132,23 +134,15 @@ func (s *Store) Append(ctx context.Context, e envelope.Envelope) error {
 	if err := e.Validate(); err != nil {
 		return fmt.Errorf("knowledge: refusing invalid envelope: %w", err)
 	}
-	producer, err := json.Marshal(e.Producer)
+	// The whole envelope, verbatim. The store carries Domain by never touching it — it marshals the
+	// envelope as a whole, so Domain rides inside the blob opaque and intact (gates G2.1a, G2.1f).
+	data, err := json.Marshal(e)
 	if err != nil {
-		return fmt.Errorf("knowledge: marshalling producer: %w", err)
-	}
-	links, err := json.Marshal(e.Links)
-	if err != nil {
-		return fmt.Errorf("knowledge: marshalling links: %w", err)
-	}
-	domain, err := json.Marshal(e.Domain)
-	if err != nil {
-		return fmt.Errorf("knowledge: marshalling domain: %w", err)
+		return fmt.Errorf("knowledge: marshalling envelope %q: %w", e.ID, err)
 	}
 	_, err = s.db.ExecContext(ctx,
-		`INSERT INTO record (id, time_unix_ns, kind, class, producer, body, links, domain)
-		 VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-		e.ID, e.Time.UnixNano(), string(e.Kind), string(e.Class), string(producer), e.Body,
-		string(links), string(domain))
+		`INSERT INTO record (id, time_unix_ns, kind, class, data) VALUES (?, ?, ?, ?, ?)`,
+		e.ID, e.Time.UnixNano(), string(e.Kind), string(e.Class), data)
 	if err != nil {
 		return fmt.Errorf("knowledge: appending %q: %w", e.ID, err)
 	}
@@ -199,7 +193,7 @@ func (s *Store) Query(ctx context.Context, q Query) ([]envelope.Envelope, error)
 		args = append(args, cur)
 	}
 
-	sqlText := "SELECT seq, id, time_unix_ns, kind, class, producer, body, links, domain FROM record"
+	sqlText := "SELECT seq, data FROM record"
 	if len(where) > 0 {
 		sqlText += " WHERE " + strings.Join(where, " AND ")
 	}
@@ -215,34 +209,16 @@ func (s *Store) Query(ctx context.Context, q Query) ([]envelope.Envelope, error)
 	var out []envelope.Envelope
 	for rows.Next() {
 		var (
-			seq                     int64
-			id, kind, class         string
-			tns                     int64
-			producer, links, domain string
-			body                    []byte
+			seq  int64
+			data []byte
 		)
-		if err := rows.Scan(&seq, &id, &tns, &kind, &class, &producer, &body, &links, &domain); err != nil {
+		if err := rows.Scan(&seq, &data); err != nil {
 			return nil, fmt.Errorf("knowledge: scan: %w", err)
 		}
-		e := envelope.Envelope{
-			ID:    id,
-			Time:  time.Unix(0, tns).UTC(),
-			Kind:  envelope.Kind(kind),
-			Class: envelope.Class(class),
-			Body:  body,
-		}
-		if err := json.Unmarshal([]byte(producer), &e.Producer); err != nil {
-			return nil, fmt.Errorf("knowledge: unmarshalling producer for %q: %w", id, err)
-		}
-		if links != "" {
-			if err := json.Unmarshal([]byte(links), &e.Links); err != nil {
-				return nil, fmt.Errorf("knowledge: unmarshalling links for %q: %w", id, err)
-			}
-		}
-		if domain != "" {
-			if err := json.Unmarshal([]byte(domain), &e.Domain); err != nil {
-				return nil, fmt.Errorf("knowledge: unmarshalling domain for %q: %w", id, err)
-			}
+		// Reconstructed verbatim from the whole-envelope blob — Domain included, untouched.
+		var e envelope.Envelope
+		if err := json.Unmarshal(data, &e); err != nil {
+			return nil, fmt.Errorf("knowledge: unmarshalling record seq %d: %w", seq, err)
 		}
 		out = append(out, e)
 	}

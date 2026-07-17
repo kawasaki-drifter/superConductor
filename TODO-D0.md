@@ -9,15 +9,23 @@
 carries over** (`00-PRODUCT.md`). Only `docs/` + `gates/` survive, both reviewer-authored. Everything
 else is a fresh build from the (complete) spec. There is **no port plan** — that idea died with v1.
 
-> **STATUS 2026-07-17 — D0 BUILT, all five gates GREEN, NOT yet "done".**
-> `go test -tags gate ./gates/D0/` + `./gates/antipattern/` pass; `/v1/status` shows `status`
-> `exercised` after a run (done-#3). Commits: `b221e13` (skeleton + core/capability + scd),
-> `2f7356a` (gates-protection + mutant runner). **Remaining is reviewer-owned:** done-#2 (a recorded
-> RED mutant per gate — `gates/D0/mutants/` is correctly empty until acceptance) and done-#4 (the
-> reviewer's mutant pass). The builder cannot declare done. **Next real work is a later deliverable,
-> not more D0.** NOTE: the reviewer's future gates `gates/L1.1 L2.1 L2.2` are untracked in the tree
-> and make `just gates` (all) red because their packages don't exist yet — expected; D0's gates are
-> green; do not touch them (they are the reviewer's).
+> **STATUS 2026-07-17 — D0 BUILT + all five gates GREEN. Mutant pass 8/10 RED; BLOCKED on 2 reviewer
+> mutant bugs (not code/gate bugs).** `mutants.sh` now has `--apply`/`--apply-all` (mechanical pass,
+> commit `e99968b`; robust restore anchored to an absolute recorded sha, never `HEAD~1` — a relative
+> reset on a silently-failed commit ate 5 real commits once; recovered via reflog). `sh scripts/mutants.sh
+> --apply-all gates/D0` → 8 of 10 turn their gate RED. TWO fail to APPLY, both proven to be bugs in the
+> reviewer's mutant SCRIPTS under `gates/D0/mutants/` (do NOT edit — they're the reviewer's):
+> - **g01-break-run.sh**: `perl -0pi -e '… if $. == 2'` — the `-0` slurp reads the whole file as record 1,
+>   so `$. == 2` never matches and `run.sh` is untouched. PROVEN: the intended no-op mutation reddens TestG01.
+> - **g05-accept-nil.sh**: the perl applies fine (nil check removed), but its self-verify `grep -q 'nil
+>   handler'` matches my doc COMMENT ("A nil handler is refused here") → false `exit 1`. PROVEN: the
+>   applied mutation reddens TestG05b.
+> Until the reviewer fixes those two scripts, `--apply-all` exits 1 and reviewer gate **TestG03c** (which
+> shells `--apply-all`) is RED. The builder cannot declare done and must not edit the mutants. **Reported;
+> waiting on reviewer.** Commits: `b221e13` (skeleton + core/capability + scd), `2f7356a` (gates-protection
+> + mutant runner), `e99968b` (mutants `--apply`). `/v1/status` shows `status` `exercised` after a run
+> (done-#3). NOTE: reviewer's future gates `gates/L1.1 L2.1 L2.2` are untracked and make `just gates` (all)
+> red because their packages don't exist yet — expected; do not touch them.
 
 **Toolchain (confirmed installed):** Go 1.26.4, just 1.55.1, git 2.50.1. Module: **`go mod init
 superconductor`** — exact; `.golangci.yml` depguard keys off that prefix (`05-REPO.md` §1).

@@ -1,0 +1,18 @@
+// MUST NOT COMPILE. This is gate G-L3.2a.
+//
+// Copied into the module at gate time, built, and required to FAIL with "not enough
+// arguments". Kept as .go.fixture so it does not break `go build ./...` tree-wide.
+//
+// If this ever compiles, a TOOL can be conjured from a name string with nothing behind it —
+// docs/04 #3, the SeedTools defect that advertised seven handlerless names to the operator
+// (query_corpus, list_tracks, bearing_range, get_correlations, run_analysis,
+// snapshot_to_library, run_repair_playbook).
+
+package mustnotcompile
+
+import "superconductor/services/agent"
+
+func phantom() {
+	// A name and a description, and nothing behind them.
+	_, _ = agent.NewTool("run_analysis", "run an ad-hoc analysis")
+}

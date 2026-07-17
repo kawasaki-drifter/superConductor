@@ -1,0 +1,32 @@
+# Lint + architectural depguard (docs/05-REPO.md §1).
+#
+# The depguard rules enforce the LAYER BOUNDARIES and key off the module prefix `superconductor`.
+# A different module name silently disables them — load-bearing, not a style preference.
+# Rules are added as each code path first exists (a rule with nothing to guard is noise).
+version: "2"
+
+linters:
+  enable:
+    - depguard
+    - errcheck
+    - govet
+    - ineffassign
+    - staticcheck
+    - unused
+  settings:
+    depguard:
+      rules:
+        # L0 core is the foundation: it may be imported by upper layers but imports none of them.
+        core-is-the-floor:
+          files:
+            - "core/**"
+          deny:
+            - pkg: superconductor/services
+              desc: "L0 core must not import L1-L3 services (layer inversion)"
+            - pkg: superconductor/app
+              desc: "L0 core must not import L5 presentation (layer inversion)"
+
+exclusions:
+  # The gates are reviewer-authored and build only under -tags gate; do not lint them here.
+  paths:
+    - "gates/"

@@ -1,0 +1,18 @@
+# Python tooling for the two zones where Python is allowed (docs/05-REPO.md §2):
+# ingestion/ (provisioning-time, online, outside the self-heal path) and the sandbox.
+# The core is Python-free; gates/antipattern A05 enforces it tree-wide.
+
+[project]
+name = "superconductor-python"
+version = "0.0.0"
+description = "Provisioning-time ingestion and the sandbox — the only Python in the tree."
+requires-python = ">=3.11,<3.12"
+
+[tool.ruff]
+target-version = "py311"
+src = ["ingestion", "sandbox"]
+
+[tool.mypy]
+python_version = "3.11"
+strict = true
+files = ["ingestion", "sandbox"]

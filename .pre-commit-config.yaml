@@ -1,0 +1,32 @@
+# The deterministic wall (docs/05-REPO.md §2). Local hooks only — no network, offline-capable,
+# matching the air-gapped posture. No silent-success recipes (gates/antipattern A04).
+fail_fast: false
+repos:
+  - repo: local
+    hooks:
+      - id: gofmt
+        name: gofmt
+        entry: scripts/hooks/gofmt-check.sh
+        language: script
+        pass_filenames: false
+        types: [go]
+
+      - id: go-vet
+        name: go vet
+        entry: go vet ./...
+        language: system
+        pass_filenames: false
+        types: [go]
+
+      - id: go-build
+        name: go build
+        entry: go build ./...
+        language: system
+        pass_filenames: false
+        types: [go]
+
+      - id: no-agpl
+        name: no AGPL dependency
+        entry: scripts/hooks/no-agpl.sh
+        language: script
+        pass_filenames: false

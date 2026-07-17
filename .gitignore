@@ -1,0 +1,37 @@
+# Models are NEVER committed (docs/05-REPO.md §2, §5). Content-addressed, provisioned separately.
+*.gguf
+*.safetensors
+*.bin
+*.mlpackage/
+/models/
+
+# Secrets, keys, provisioned material.
+*.pem
+*.key
+*.p12
+.env
+.env.*
+
+# Runtime state (docs/05-REPO.md §4) — written by `just run`, removed by `just run-stop`.
+/.run/
+
+# Build artifacts.
+/bin/
+/dist/
+*.test
+*.out
+/internal_gate_mustnotcompile/   # scratch dir the G0.5 gate writes and removes
+
+# Go / tooling caches.
+/vendor/
+
+# Python zones (ingestion/, sandbox/, eval/): local envs, caches — the vendored wheelhouse is committed.
+.venv/
+__pycache__/
+*.pyc
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+
+# macOS / editor noise.
+.DS_Store

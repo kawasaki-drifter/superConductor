@@ -181,8 +181,20 @@ apply_all() {
   fi
   # Fail fast on a stale lock: apply_one commits and resets, and a lock makes those silently no-op —
   # the exact condition that must never be met with a live reset. Refuse rather than risk the branch.
-  if [ -e "${root}/.git/index.lock" ]; then
-    echo "mutants: ${root}/.git/index.lock exists — another git process, or a stale lock. Refusing to run." >&2
+  #
+  # We do NOT auto-remove the lock, even when it looks stale. git writes no pid into index.lock, so
+  # "stale vs live" cannot be decided without a race, and removing a live lock corrupts a concurrent
+  # index op — the precise disaster this guard exists to prevent. Instead we surface the one honest
+  # signal (an empty, size-0 lock is the interrupted-op artifact REPORT-L2.1 HOLE 1 describes) and
+  # hand the operator the exact manual remediation. The refusal itself is unconditional.
+  lock="${root}/.git/index.lock"
+  if [ -e "${lock}" ]; then
+    echo "mutants: ${lock} exists — another git process, or a stale lock. Refusing to run." >&2
+    if [ -f "${lock}" ] && [ ! -s "${lock}" ]; then
+      echo "        the lock is empty (size 0): likely an interrupted-op artifact, not a live git." >&2
+      echo "        if you have confirmed no git process is running, clear it with:" >&2
+      echo "            rm '${lock}'" >&2
+    fi
     exit 2
   fi
   fail=0

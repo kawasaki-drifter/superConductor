@@ -1,0 +1,87 @@
+# `gates/L2.2` — the two stores: the frozen contract
+
+*`docs/01-ARCHITECTURE.md` §7.0 owns the concept — read it first. This owns the signatures.*
+
+**Two stores, and the distinction is load-bearing:**
+
+| | | |
+|---|---|---|
+| **corpus** | *what we already know* | **read-mostly.** Replaced at provisioning. **Never written by the running system.** |
+| **record** | *what the system has done* | **append-only.** |
+
+---
+
+## `services/knowledge`
+
+```go
+package knowledge
+
+import (
+	"context"
+	"superconductor/api/envelope"
+)
+
+// Open opens the ONE FILE. sqlite-vec + FTS5 + R-Tree in a single file is the appliance
+// principle (docs/01 §7): one thing the disk governor watches, one thing to re-provision if
+// it corrupts, one thing that can corrupt.
+func Open(path string) (*Store, error)
+
+type Store struct { /* unexported only */ }
+
+// --- the record: APPEND-ONLY -----------------------------------------------
+//
+// There is no Update and no Delete. Not "there shouldn't be" — there ISN'T, and that is
+// checked. The record is the audit trail; an audit trail you can edit is a diary.
+//
+// Append validates via envelope.Validate() and REFUSES anything that fails.
+func (s *Store) Append(ctx context.Context, e envelope.Envelope) error
+
+// Query is BOUNDED. limit is required and there is no unbounded variant.
+//
+// docs/02 L2.2: "windowed and bounded — never a full-table scan." A previous build shipped a
+// /picture endpoint with no limit cap and a /purge that accepted an unbounded future cutoff
+// (which wipes everything) on an unauthenticated socket.
+func (s *Store) Query(ctx context.Context, q Query) ([]envelope.Envelope, error)
+
+type Query struct {
+	Kinds  []envelope.Kind
+	Since  time.Time
+	Until  time.Time
+	Limit  int // REQUIRED, > 0. Query refuses Limit <= 0 and caps at MaxLimit.
+	Cursor string
+}
+
+const MaxLimit = 1000
+
+// --- the corpus: READ-ONLY AT RUNTIME --------------------------------------
+//
+// There is no exported write path on Store for the corpus. Ingestion is a SEPARATE,
+// provisioning-time program (ingestion/, Python — docs/05-REPO.md §2) that writes the corpus
+// file directly while the system is not serving.
+//
+// Why this is structural rather than a convention: the sandbox (docs/01 §8) gets read-only
+// access to the corpus, and "read-only is non-negotiable — analysis code must never write, or
+// generated code becomes a path to inject fabricated data into the evidentiary record."
+// If the running system has no corpus write path AT ALL, the sandbox cannot reach one.
+func (s *Store) Retrieve(ctx context.Context, q RetrieveQuery) ([]Chunk, error)
+
+type RetrieveQuery struct {
+	Text  string
+	TopK  int // REQUIRED, > 0. Refuses TopK <= 0.
+}
+
+type Chunk struct {
+	ID          string
+	DocID       string
+	Text        string
+	Provenance  string // MANDATORY. Citation is a requirement, not a nicety.
+	InjectionTag string // travels from ingestion; RE-CHECKED at retrieval assembly.
+}
+```
+
+## Forbidden
+
+- **No `UpdateEnvelope`, `DeleteEnvelope`, `SetEnvelope`** or any record-mutation path.
+- **No exported corpus write path on `Store`.** Ingestion writes the file; the serving process does not.
+- **No unbounded query.** No `QueryAll`, no `Limit` that may be zero, no `MaxLimit` bypass.
+- **A `Chunk` with empty `Provenance` must never leave `Retrieve`.** *Citation is a requirement, not a nicety.*

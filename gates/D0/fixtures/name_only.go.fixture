@@ -1,0 +1,17 @@
+// MUST NOT COMPILE. This is gate G0.5a.
+//
+// Copied into the module at gate time, built, and required to FAIL with "not enough
+// arguments". Kept as .go.fixture so it does not break `go build ./...` tree-wide.
+//
+// If this ever compiles, a capability can be conjured from a name string with nothing
+// behind it — docs/04 #3, the defect that put seven phantom tools in a previous build's
+// catalogue and advertised them to the operator.
+
+package mustnotcompile
+
+import "superconductor/core/capability"
+
+func phantom() {
+	// A name, and nothing behind it.
+	_, _ = capability.New("run_analysis")
+}

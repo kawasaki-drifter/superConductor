@@ -1,0 +1,181 @@
+# superConductor — Deliverables
+
+**Status: IMMUTABLE.** Subordinate to `00-PRODUCT.md` and `01-ARCHITECTURE.md`. Changes land in §5.
+
+*One deliverable per tier. Each is **frozen at the scope written here** — a unit that grows during its build is
+the drift this document exists to prevent. If a unit turns out to need more, that is a change to this file with
+a reason, not a decision taken quietly inside a loop.*
+
+---
+
+## 0. How to read this
+
+Each tier lists **units**. A unit is the smallest thing with **its own gate**, and it is done when — and only
+when — all four hold (`03-METHOD.md`):
+
+1. its gate in `gates/` is **green**,
+2. every gate has a **recorded red mutant**,
+3. `/v1/status` reports the capability **`exercised`**,
+4. the **reviewer's mutant pass** has run. *The builder cannot declare a unit done.*
+
+**Absence is the default.** No stubs, no seams with no producer, no `Built: false`. *A stub is a lie with a
+timestamp.*
+
+**LIVE** marks a unit whose gate needs real hardware. **Its CI green is necessary and not sufficient** — and
+this is declared now, at design time, rather than discovered in week six as *"logic proven, field gate not
+run."*
+
+---
+
+## D0 — The skeleton *(in flight)*
+
+**No product capability.** Its entire job is to make everything below **impossible to fake**.
+
+| | Unit |
+|---|---|
+| D0.1 | `just run` from a clean clone, day one — v1 had **no way to run it for six weeks** |
+| D0.2 | Only `gates/` decides done; the build loop cannot write it |
+| D0.3 | The mutant runner, calibrated on v1's real vacuous test and its real fix |
+| D0.4 | The status ledger — `exercised`/`never-fired`, keyed by executable hash |
+| D0.5 | The registration primitive — **a capability cannot exist as a name** |
+
+**Gates:** `gates/D0/` · **Contract:** `gates/D0/CONTRACT.md`
+
+---
+
+## D-L2 — Knowledge *(the data contract first)*
+
+> **The Envelope was v1's one decision made right first time, and it is the only reason the layering held.**
+> Design the contract before any service.
+
+| | Unit | |
+|---|---|---|
+| **L2.1** | **The Envelope** — `01-ARCHITECTURE.md` §7.0. The record's entry type and the core's public API: `id · time · kind · provenance-class · producer · body · links · domain{}`, `kind ∈ question·answer·report·computation`. **Generic only.** **Gate: no core package may read `domain{}`** — if it needs a fact from there, the fact is generic and was misclassified. *(v1's equivalent check measured **imports** while the coupling was stringly-typed, and went green over a regression. This one observes the read.)* | |
+| **L2.2** | **The two stores** — §7.0. **The corpus** (*what we already know*: chunks + embeddings + provenance + injection tags; **read-mostly**, replaced at provisioning, never written by the running system) and **the record** (*what the system has done*; **append-only**). One file: `sqlite-vec` + FTS5 + R-Tree. Time-indexed, **windowed and bounded — never a full-table scan**. **Gate: the running system cannot write the corpus.** | |
+| **L2.3** | **Sealed at rest + crypto-shred zeroize.** SE-wrapped DEK. **Gate: a software P-256 key with the right tag must be REFUSED** (v1 accepted one and logged *"Secure Enclave (non-extractable wrapping key)"* over it). **Gate: write a canary, zeroize, scan the whole volume — DB, journal, WAL, temp, scratch — zero hits.** *Don't reason about where plaintext might be; search for it.* | **LIVE** |
+| **L2.4** | **Ingestion** (provisioning-time Python): Docling, OCR, Whisper, chunking, **mandatory provenance**, ingestion-time injection screening, dedup, embed, index. | |
+| **L2.5** | **Retrieval funnel:** dense + BM25 → RRF → cross-encoder rerank → 3–5. | |
+| **L2.6** | **Loadout + disk governor.** Resident-set budget enforced **at provisioning time**, refusing rather than discovering overflow in the field. | |
+
+**Depends on:** D0. **Blocks:** L3, L1.2.
+
+---
+
+## D-L1 — Model
+
+| | Unit | |
+|---|---|---|
+| **L1.1** | **The origin-aware router.** One OpenAI-compatible internal endpoint; capabilities `reason`·`code`·`embed`·`rerank`·`guard`·`asr`. **Tier eligibility precedes availability.** **Gate: `available == nil` must not fail open** — v1's did. **Gate: hash-verify the model blob against the manifest; a tag pointing at different weights must refuse to serve** (`ollama cp` made v1 stamp T1/AI2(US)/Apache-2.0 on a T3 model). **Gate: verifying an empty manifest must FAIL** — v1's returned `true`. | |
+| **L1.2** | **The sandbox — `01-ARCHITECTURE.md` §8.** ⚠ **SPIKE FIRST. Time-boxed, before this unit is scheduled.** The policy is settled; **the macOS mechanism is not.** Deliverable of the spike: a demonstration that **network is denied by enforcement, not by absence**, plus timeout/memory/output caps, on this hardware. **If no mechanism clears that bar, the spike's honest output is "not deliverable on macOS as specified" — and that lands in `00-PRODUCT.md` §6.** Do not start the unit by assuming an answer. | **LIVE** |
+| **L1.3** | **Serving + engine policy.** GGUF via Ollama for T1 reasoning (**the MLX engine does not support `Olmo3ForCausalLM`**); engine chosen **per model, measured**; engine recorded honestly in the manifest. **Bind reasoning to an Instruct model** — thinking traces cost 120 s, the Instruct binding 1.2 s, and **the CoT removal was the win, not the engine**. Any reserved thinking path: the trace is **never persisted or shown**. | |
+
+**Depends on:** D0. **Blocks:** L3.
+
+---
+
+## D-SPINE — Security & Governance
+
+> **Not a phase. A gate on every unit in L1, L2 and L3.** In v1 it was a phase, and things landed around it.
+
+| | Unit |
+|---|---|
+| **S.1** | **Injection containment.** Untrusted corpus text is enveloped and spotlighted; tags travel from ingestion and are **re-checked at retrieval assembly**. **Always on, in every mode.** |
+| **S.2** | **Grounding validation.** Per-claim, not per-answer. An uncited assertion fails **even if every other claim is cited**. The known-set covers every id space in play, or valid citations read as dangling. |
+| **S.3** | **Provenance classes.** *measured* · *inferred* · *computed-by-ad-hoc-code* · *general reasoning, not grounded*. **No class may launder into another.** |
+| **S.4** | **Operator auth (SE) + audit.** Guards **zeroize** and **op-access**. Signature bound to *what was authorised*, not a bare nonce; **domain-separated per gate** (v1 shared one scheme across two gates and only separate maps prevented cross-gate replay). |
+| **S.5** | **Op-access mode** — §6. Turns off content refusals + redaction, **nothing else**. Engagement logged. UI distinguishes *guardrail withheld* from *the model declined*. |
+| **S.6** | **The eval harness.** Golden sets; **prompts are versioned artifacts in `api/prompts/`, not string literals** — a prompt edit is an AI-behaviour change and passes evals like a model change, and the prompt version is logged in every answer's provenance. Retrieval golden set (recall@k + citation accuracy) so chunking/embedding changes are gated, not just model swaps. Red-team with extra scrutiny on T3. **False-refusal rate on operational content is an admission metric.** |
+
+---
+
+## D-L3 — Agent
+
+| | Unit |
+|---|---|
+| **L3.1** | **The thin agent loop.** Own it; **do not adopt a framework** — every dependency is self-heal surface area, and with typed tool schemas the Python agent frameworks buy dependency surface and nothing else. **Go.** Talks only to the L1 capability API. |
+| **L3.2** | **The tool registry.** Populated from registrations; **`Names()` derives from the map — there is no second list**. v1's `SeedTools` was the second list and carried **seven names with no handlers**. |
+| **L3.3** | **ANSWER** (`00-PRODUCT.md` §2) — cited, or explicitly *"general reasoning — not grounded in your data."* Never a fabricated source. |
+| **L3.4** | **REPORT** — structured, **every line cited or `UNKNOWN`**. **Gate: bait it.** Put a plausible, retrievable, *wrong* answer in the corpus and assert it doesn't reach. *"Does it say UNKNOWN when the store is empty" is easy and proves nothing.* |
+| **L3.5** | **Proactivity Tier 2** — the pulled, ranked "worth a look" list; deterministic salience; each entry carries why it surfaced. **Tier 3 is not built.** |
+
+**Depends on:** L1, L2, SPINE.
+
+---
+
+## D-L0 — Platform / Appliance
+
+| | Unit | |
+|---|---|---|
+| **L0.1** | **Recovery supervisor** — statically linked, launchd `KeepAlive`, **never depends on Python**. Liveness **+ semantic canary** (fixed prompt/seed, golden answer, latency bound). **Gate: a loaded-but-degenerate model must be caught** — "port responds" must not pass. | |
+| **L0.2** | **Failure classification before playbook selection.** `down` ⇒ restart. `degenerate-by-throttle` ⇒ governor, **never restart**. **Gate: a throttle-classified failure must not be able to select restart.** | |
+| **L0.3** | **Repair broker.** `playbook_id` is a **schema enum** so an off-list action *cannot be generated*; the allow-list is the **second** line. dry-run → execute → verify → auto-rollback. Pinned T1/T2. **Gate: the allow-list must refuse an id that is PRESENT in the playbook map** — v1's test passed an **empty** map, so every id was off-list and it passed with the allow-list *deleted*. **Nine days live, guarding nothing.** | |
+| **L0.4** | **Flight recorder** + **heal-loop hysteresis** (same playbook N times in M minutes ⇒ red). **Gate: an oscillating loop must escalate, not flap.** | |
+| **L0.5** | **A/B slots.** Health check gates the atomic switch; failure auto-reverts. **No APFS snapshots — dropped, §5.** | |
+| **L0.6** | **Thermal governor.** **`thermal_pressure` is primary; frequency is a bad proxy** (`thermalState` sticks at `fair` while pressure walks to Heavy). Rolling self-baseline, AND-gated on pressure, shed-feedback excluded, **LLM tok/s as the quality signal**. **Gate: real thermal pressure on the real machine** — Nominal@~1620 → Moderate → Heavy@~1535 is the recorded curve. | **LIVE** |
+
+> **§4.1 — the appliance track needs a different kind of gate, and this is why it is stated here.**
+> It is **not a coincidence** that v1's mess concentrated exactly here: these triggers are **rare and hard to
+> manufacture**, so they are the units most likely to be stubbed and least likely to be caught. v1's evidence:
+> the thermal actuator **swallowed every error** while the log said *"thermal shed actuator active"*; the
+> supervisor plist **crash-looped every 10 s forever**; a double-`Wait` left the supervisor **believing it had
+> restarted — silently, forever**; the broker died on concurrent map writes.
+> **The rule: an appliance gate requires a real injected fault.** Kill a real process. Fill a real disk.
+> Produce real thermal pressure.
+
+---
+
+## D-L5 — Presentation
+
+**Operating principles:** always in a legible state — *no silent spinner-of-death*; **offline is the resting
+state ("Dark"), never an error**; every answer shows its sources and the model-plus-origin that produced it;
+one primary surface, depth a tap away. Dark-mode default, high-contrast, large targets, voice-capable.
+**SwiftUI native.**
+
+| | Unit |
+|---|---|
+| **L5.1** | **Persistent chrome:** mode · Dark/online · **origin chip** (name + trust-tier dot → provenance card) · thermal · **health dot** (green/amber/red) which is also the way into recovery. |
+| **L5.2** | **Ask** (default) — conversation, citation chips, origin footer. Typed **+ push-to-talk** (`asr`). Carries the Tier-2 *worth a look* list: **never pops, never alarms**. |
+| **L5.3** | **Library** — what's onboard, provenance, last-refreshed; retention/purge; **zeroize** behind the confirm boundary. |
+| **L5.4** | **System** — health, storage, **the model roster + origin policy, read-only** (roster is provisioning-time; **no field override — decided**), transparency log, recovery. |
+| **L5.5** | **Provision** — only meaningful when briefly online: ingest, refresh loadout, **then a big unambiguous "go dark."** |
+| **L5.6** | **Recovery UX** — a **separate, always-alive recovery shell** that works when the app is dead. **Repair · Restart · Zeroize** (hold-to-confirm). **No terminal, ever.** *Restart is the supervisor's blunt primitive with no dependencies; Repair needs a working router to diagnose — which is exactly why a shell whose premise is "works when everything is broken" cannot offer Repair alone.* |
+
+**Gate: L5 runs against the real binary.** v1's Ask client drifted onto a retired auth protocol and **shipped a
+surface that 403'd**, because the test never ran the real thing.
+
+---
+
+## D-L4 — Plugin / Pack *(last)*
+
+| | Unit |
+|---|---|
+| **L4.1** | **The manifest convention** — an internal module convention: capability, data scopes, tools. The tool registry is populated **from manifests**. |
+| **L4.2** | **Capability-scoped permissions.** |
+
+**Not built: signing, ABI stability.** *Don't build a trust boundary with nobody on the other side of it.*
+**Revival condition: a second developer, or a second product.** *(That deferral named its own trigger in v1 and
+was right to — this is the pattern to copy.)*
+
+---
+
+## Order and parallelism
+
+```
+D0 ──┬── TRACK A:  L2.1 Envelope → L2.2 store → L2.3 sealed+shred → L2.4/5/6 → L3
+     ├── TRACK B:  L1.1 router → L1.3 serving ─────────────────────────────→ L3
+     ├── TRACK C:  L1.2 SANDBOX SPIKE (start early — the only unproven thing)
+     └── TRACK D:  L0 appliance (independent of everything)
+
+              L3 ──→ L5 (real binary) ──→ L4
+   SPINE: a gate on every unit in A and B, not a track.
+```
+
+**Why the sandbox spike starts early despite the unit landing late:** its *policy* forbids it from being built
+before the store and guardrails exist, but its *feasibility* is unknown, and an unknown that can invalidate a
+deliverable belongs at the front. **Build the jail before the thing that lives in it.**
+
+## 5. Change log
+
+| Date | Change | Reason |
+|---|---|---|
+| 2026-07-17 | Created. | One deliverable per tier, frozen. A unit that grows during its build is the drift this exists to prevent. |

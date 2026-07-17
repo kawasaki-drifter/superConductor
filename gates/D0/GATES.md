@@ -1,0 +1,52 @@
+# `gates/D0` — the skeleton
+
+**Reviewer-authored. Frozen. Do not modify** (`gates/README.md`).
+
+D0 ships **no product capability** (`docs/02-DELIVERABLES.md`). Its entire job is to make the next six
+deliverables **impossible to fake** — so its gates are gates *about gates*, and everything downstream inherits
+them.
+
+Each states **what it observes** (never a proxy) and **the mutant that must make it red**. A gate whose mutant
+leaves it green does not count.
+
+**Contract: `CONTRACT.md`.** The gates import the real package — a signature drift means the gate does not
+compile, and that is red.
+
+---
+
+| Gate | Unit | Observes | Mutant |
+|---|---|---|---|
+| **G0.1** | D0.1 | a clean clone → `just run` → `/v1/status` 200 **within 10 s of service start**; `run-stop` leaves no processes | break the run target |
+| **G0.2** | D0.2 | **a** the rule rejects a `gates/` diff **and accepts** a code diff · **b** no second gates-shaped directory · **c** `just gates` reads `gates/` and nothing else | remove the rule |
+| **G0.3** | D0.3 | the runner reports **VACUOUS** for the real empty-playbook-map test and **SOUND** for its real fix · a gate with no mutant is not done | make the runner always report SOUND |
+| **G0.4** | D0.4 | **a** cold start ⇒ `never-fired` · **b** success ⇒ `exercised` · **c** **failure ⇒ still `never-fired`** · **d** survives restart · **e** unregistered ⇒ absent · **f** **a foreign build's ledger is not inherited** | default `exercised` to true |
+| **G0.5** | D0.5 | **a** name-only registration **does not compile**, and fails with *"not enough arguments"* — not a typo · **b** nil refused at construction · **c** zero value unregisterable · **d** `Names()` derives from the map | add a name-only registration path |
+
+**No `Built` flag, no constant predicates, no test-only exports, no fake controls, no stray Python** — those
+are `gates/antipattern/`, tree-wide and forever, not D0's.
+
+## Three notes worth reading before building
+
+**G0.1's number is on start→200, not on the clone.** A timeout covering the build has to be raised every time
+the tree grows, and **a number that gets raised whenever it fails is not a gate.** Build takes what it takes.
+**`/v1/status` must answer with no model runtime present** — status is skeleton-truth, not a model probe.
+
+**G0.5 does not claim what it cannot.** An earlier draft said *"unconstructable, enforced by the compiler."*
+**Go cannot make a nil handler a compile error.** `New("x")` won't compile — missing argument, that part holds;
+`New("x", nil)` will, and G0.5b catches it at construction. The honest claim is **"the constructor is the only
+door"**: the handler field is unexported, so no other package can build a `Capability`. Narrow, not absent.
+Still decisively better than a startup check — a previous build *had* the startup check, and seven phantoms
+shipped and were advertised to the operator before it ever ran.
+
+**G0.2 and G0.3 each need both halves.** A rule that rejects everything passes "rejects a `gates/` diff." A
+runner that flags everything passes "reports VACUOUS." **The second half is what makes the first mean
+something** — and its absence is precisely the shape of the defect in G0.3's own calibration fixture.
+
+## Done
+
+1. gates green · 2. every gate has a **recorded red mutant** · 3. `/v1/status` shows D0's capabilities
+`exercised` · 4. **the reviewer's mutant pass has run.**
+
+**D0 has no LIVE gates** — that is a property worth keeping, and the reason D0 goes first. The first live gates
+arrive with the sealed store (real Enclave) and the appliance track (real faults), both declared in
+`docs/02-DELIVERABLES.md` now rather than discovered later.

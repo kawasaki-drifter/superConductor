@@ -1,0 +1,344 @@
+# superConductor — Architecture
+
+**Status: IMMUTABLE.** Subordinate to `00-PRODUCT.md`. Changes land in §9 with a reason.
+
+*Derived from the v1 master spec (78,551 bytes, written 2026-07-02→07 before any code, **four lines changed in
+ten days** — it was right), corrected against what a year's-worth-of-fortnight actually proved deliverable.
+The corrections are marked **[MEASURED]** and are the only reason this is not a copy.*
+
+---
+
+## 0. Framing — four constraints
+
+1. **64 GB is the ceiling of the M5 Pro tier** (307 GB/s; only the M5 Max reaches 128 GB / 614 GB/s). On a
+   bandwidth-limited unified-memory machine, generation speed ≈ `bandwidth ÷ bytes-read-per-token`. So the
+   strategy is **a portfolio of efficient specialists, not one giant dense model.**
+2. **Model origin is a governed feature** — provenance collapses to a trust tier; the router is origin-aware.
+   Air-gapping neutralises "phones home"; the residual risks (embedded behaviour, poisoning) are handled by
+   local eval plus routing policy.
+3. **"AI that fixes itself" is bounded.** RAG ingests untrusted documents; a poisoned document must not reach
+   a privileged agent. The model **diagnoses and selects** from allow-listed deterministic playbooks. Recovery
+   is **roll-back-to-known-good**, never repair-in-place.
+4. **Single unit on day one.** Provision while briefly online, then run dark.
+
+## 1. The hardware budget — three engines, three loads
+
+**The line that governs every placement decision:** *decode on the Media Engine, LLM on the GPU/MLX,
+perception and ASR on the ANE.*
+
+| Allocation | Budget |
+|---|---|
+| macOS + app + working set | ~12–14 GB — don't starve the OS; swap kills appliance reliability |
+| Always-resident tier | ~5–7 GB — router, guardrail model, embedder, reranker, ASR, injection screener |
+| Primary reasoning model | ~8–16 GB (14–27B @ 4-bit) |
+| Hot-swap specialist slot | ~10–15 GB — coding, loaded on demand |
+| KV cache / long-context headroom | remainder — quantize the KV cache |
+
+**This is a router-enforced budget, not a guess.** The loadout assembler checks the resident set against the
+ceiling **at provisioning time** — online, where a too-heavy loadout is cheap to fix — and refuses rather than
+discovering the overflow in the field. *"Always resident" accretes*; it is gated as a budget precisely so it
+cannot silently drift.
+
+> **[MEASURED] The GPU is the scarce resource and the LLM owns it.** Everything that can be moved off the GPU
+> must be. This is why ASR belongs on the ANE and why v1's CV path — which could not convert to ANE and
+> therefore contended with the reason model — is absent from v2 on resource grounds as well as scope.
+
+## 2. Model portfolio, tiers, routing
+
+### 2.1 Trust tiers *(a starting scheme — procurement defines the final rules)*
+- **T1 — open-verified.** Open weights, open data lineage, permissive licence, locally evaluated.
+- **T2 — domestic/allied.** Trusted vendor, reviewed.
+- **T3 — foreign-reviewed.** Strongest available for a task; **structurally constrained** (§6).
+
+### 2.2 Capabilities — the canonical vocabulary
+`reason` · `code` · `embed` · `rerank` · `guard` · `asr`
+
+> **[MEASURED]** v1's vocabulary also carried `vision`, `track`, `geo`, `ocr`. **Removed** — those are pack
+> concerns (`00-PRODUCT.md` §4). `asr` stays as an **input modality** (push-to-talk on Ask), not perception.
+
+### 2.2a The portfolio — the actual roster
+
+*Named, because "a T1 reasoning model" is not something a builder can provision. Exact variants are a
+**provisioning-time pick confirmed against what is current and MLX/GGUF-available** — the architectural
+requirement is the shape, not the string.*
+
+| Capability | Choice | Tier | Notes |
+|---|---|---|---|
+| **`reason`** (primary) | **gpt-oss-20B** (Apache, MoE **~3.6B active**, MXFP4-native, ~13 GB) benchmarked against **Gemma 4 27/31B** | T2 | §0's thesis applies to the primary slot: **small-active-parameter MoE first** on a bandwidth-limited box. |
+| **`reason`** (T1 anchor) | **Olmo 3 / Olmo 3-Instruct** | **T1** | The auditability anchor — open weights *and* open data lineage. **[MEASURED] Serve as GGUF: the MLX engine does not support `Olmo3ForCausalLM`. Bind to Instruct, never Think.** The 7B measured **100% faithful, 0 fabrications over 6 reports, ~60 tok/s**; the 32B's GGUF conversion is a **deterministic converter defect**, so the 7B is the operative model and the 32B is a quality upgrade, never a correctness prerequisite. |
+| **`code`** | **Qwen3-Coder-30B-A3B** (Apache, 30.5B total / **3.3B active**, ~18–20 GB @ 4-bit, 256K ctx, GGUF **and** MLX) | **T3** | Where origin-as-a-feature pays off: the strongest open coders are T3, and most (DeepSeek V4, GLM-5.x, Kimi K2.x) are **400B–1T-class and will never fit this box** — listing them muddies a spec whose premise is the memory budget. **Sandboxed per policy; never a privileged path.** Fallbacks: Devstral 24B, Granite Code (both T2). |
+| **`embed`** | Nomic Embed / Arctic Embed / Granite Embedding | T2 | Always resident. |
+| **`rerank`** | mxbai-rerank | T2 | Always resident. Cross-encoder on the ~50-candidate shortlist only. |
+| **`guard`** | Granite Guardian / ShieldGemma / Llama Guard | T2 | Always resident. |
+| **`asr`** | **Parakeet-TDT-0.6B v3** (~25 European languages) | T3 | **Always resident, ANE. [MEASURED] Run via Core ML/ANE ONLY — never raw MLX/Python bindings**, which are the wrong runtime for this model on Apple Silicon and measurably worse than Whisper in that configuration. A named exception to the MLX-everywhere default. |
+| **`asr`** (fallback) | **Whisper large-v3-turbo** (MIT) | T2 | Hot-loadable, for languages outside Parakeet's coverage. Deployment geography isn't fixed, so **language breadth is a capability, not a contingency.** |
+
+**Ingestion uses Whisper, not Parakeet** — deliberately. That is provisioning-time batch transcription of
+corpus audio where **language breadth beats latency**; it is not the ANE-bound live-ASR decision above (§7).
+
+**No vision model.** v1 carried FastVLM/Gemma-multimodal for a live-frame "describe this feed" query that no
+longer exists.
+
+### 2.3 The tier is bound to the weights, not the name
+**Hash-verify the model blob at load** against a loadout-manifest entry carrying tier/origin/licence.
+Mismatch ⇒ **fail closed**.
+
+> **[MEASURED] This is the single most important correction v1 produced.** Its tier was bound to an Ollama
+> *tag*: `ollama cp qwen3.5:35b olmo3-instruct:32b` made the router serve a T3 foreign model while stamping
+> **T1 / AI2 (US) / Apache-2.0** on the provenance footer — confidently, and falsely. *Verify the artefact,
+> never the name that points at it.* This principle recurs everywhere below; where you see it, it is this.
+
+### 2.4 Proactivity — three tiers, and where the line sits
+
+**The governing rule: determinism decides *whether* to surface; the model only decides *what to say* once
+surfacing is justified. The model never decides that something is important.**
+
+- **Tier 1 — deterministic interrupt.** A rule the operator or loadout defined fires. Zero model judgment about
+  importance, so near-zero false-alarm risk — *the alert is legitimate by construction because a human set the
+  rule.* The **only** tier allowed to actively interrupt.
+- **Tier 2 — the quiet ranked list.** A **pulled**, never-pushed "worth a look" list; deterministic salience
+  ordering, each entry carrying *why* it surfaced. A wrong entry in a list you chose to open is noise you
+  scroll past, not an alarm that broke your concentration. **This is the sweet spot for model judgement.**
+- **Tier 3 — model-initiated interrupt. Do not build.** Every false alarm is a withdrawal from a trust account
+  that doesn't refill.
+
+> **[MEASURED]** v1 declared Tier 1 *"(built)"* and shipped **1 of 4** triggers. In v2, Tier 1's triggers are
+> corpus/store conditions, and `never-fired` (§7) makes an unfired trigger visible **in the product** rather
+> than in a document that can lie.
+
+## 3. Inference runtime
+
+- **Serving → Ollama (dual-engine), raw `llama-server` as the ultimate fallback.** A compiled Go server (so
+  the core stays Python-free — the self-heal reasoning depends on this) running its own **MLX engine** on
+  Apple Silicon *and* a GGUF path via llama.cpp under one OpenAI-compatible API. **Choose the engine per
+  model, measured, never globally.**
+- **Quantization:** 4-bit is the sweet spot. Benchmark NVFP4 against Q4_K_M per model.
+- **Prefix caching:** agent loops reprocess the same transcript, so keep system prompts + tool definitions
+  **byte-stable per capability** or the cache never hits.
+- **Fine-tuning → MLX / `mlx-lm`** (LoRA/DoRA/QLoRA + DPO/ORPO). *"Full"* means full-parameter **instruction**
+  tuning on curated data at small scale — **not** continued pre-training, which is out of scope (wrong
+  hardware class, wrong data scale).
+
+> **[MEASURED] Four findings that cost real time:**
+> 1. **The MLX engine does not support `Olmo3ForCausalLM`.** T1 and MLX are **mutually exclusive on the reason
+>    path** on this stack. Serve T1 reasoning as **GGUF**, and record the engine honestly in the manifest.
+> 2. **The 32B GGUF conversion is a deterministic converter defect** (`unexpected EOF`, reproduced on a clean
+>    re-download). **The 7B Instruct serves**, and measured **100% faithful, 0 fabrications across 6 reports**.
+>    The 32B is a quality upgrade, never a correctness prerequisite.
+> 3. **Thinking traces cost ~120 s per answer; the Instruct binding cost 1.2 s.** *The CoT removal was the win
+>    — not the engine.* Bind reasoning to an **Instruct** model. For any reserved thinking path, the trace is
+>    **never persisted or shown**; provenance records *that* it reasoned, not the text.
+> 4. **Foundry Local is Metal-only on macOS** — no MLX path — so it cannot beat this stack here. Rejected on
+>    paper; don't spend a benchmark cycle on a foregone conclusion.
+
+## 4. Layers
+
+```
+┌──────────────────────────────────────────────────────────────┐
+│  L5  PRESENTATION   Ask · Library · System · Provision        │
+│  L4  PLUGIN         the pack contract (manifest convention)   │
+│  L3  AGENT          thin loop, tool registry, policy          │
+│  L2  KNOWLEDGE      Envelope, store, corpus, RAG, loadout     │
+│  L1  MODEL          origin-aware router, portfolio, runtimes   │
+│  L0  PLATFORM       supervisor, self-heal, A/B, thermal, keys  │
+├──────────────────────────────────────────────────────────────┤
+│  ⟂  SECURITY & GOVERNANCE SPINE                               │
+│     authN/Z · audit · classification · origin policy ·        │
+│     guardrails · evals · zeroize                              │
+└──────────────────────────────────────────────────────────────┘
+```
+
+**L0–L3 + the spine is the reusable NATSEC core. L4 is the seam. L5 is 4/5 generic** — Ask, Library, System
+and Provision are domain-neutral; only a *map* would not be, and there is no map.
+
+**Swapping a model touches nothing above L1.** That is the point of the capability API.
+
+> **[MEASURED] The seam is real and it was proven.** In v1 no L0–L3 package imported the domain pack — the
+> layering held. **But the check that proved it measured *imports*, while the coupling was stringly-typed**,
+> so the core knew TAK through JSON tags and a green check certified a regression. **The rule that came out of
+> it is now law: if a core package needs a domain fact, the fact is generic and was misclassified. Promote it,
+> and let the pack map onto it.** "Does the core need it?" *is* the generic/domain classifier.
+
+## 5. Self-healing
+
+**Principle: recover by rolling back to known-good; bound the AI's autonomy to allow-listed playbooks.**
+
+1. **Recovery supervisor** — a minimal, near-unbreakable statically-linked watchdog under launchd `KeepAlive`,
+   dependency-light so it survives when the main environment is broken. Health-checks each service with
+   **liveness plus a semantic canary**: fixed-prompt, fixed-seed, tiny-max-tokens, asserted against a golden
+   answer within a latency bound — catching **loaded-but-degenerate** states that "port responds" misses.
+   **Never depends on Python.**
+2. **The failure signal is classified before it reaches the playbook selector.** **down** ⇒ restart.
+   **degenerate-by-throttle** (canary fails *while thermal telemetry shows pressure*) ⇒ the thermal governor,
+   **never a restart**. Restarting a throttled model doesn't cool the chip; it burns the circuit-breaker's
+   budget against a problem restart structurally cannot solve, and then escalates a heat problem as a broken
+   service.
+3. **No network pip, ever.** Compiled binaries; vendored wheelhouse where Python is unavoidable.
+4. **Bounded "AI fixes itself."** The model emits a **structured object whose `playbook_id` is a schema enum**
+   — so an off-list action *cannot be generated*; the broker's allow-list is the **second** line of defence,
+   not the first. Every action: **dry-run → execute → verify → auto-rollback-on-failure.** Pinned to T1/T2.
+5. **Flight recorder** — structured, local-only, offline-auditable.
+6. **Heal-loop hysteresis** — the same playbook firing N times in M minutes stops healing and goes red.
+   *An oscillating heal loop must escalate, not flap green-amber-green forever. That is the difference between
+   self-healing and self-thrashing.*
+7. **A/B (blue-green) application slots.** Updates land in the inactive slot; a health check gates the atomic
+   switch; failure auto-reverts. Installed by our own updater (no quarantine attribute ⇒ no App Translocation
+   surprises). A content-addressed, checksummed model store re-copies from pristine cache on corruption.
+
+> **[MEASURED] APFS state-volume snapshots are DROPPED, not deferred.** A/B covers the application; the state
+> side is one box's sealed store, and a corrupt store means **re-provision the loadout**, not roll back to a
+> stale snapshot of encrypted data — **and crypto-shred makes an old snapshot a liability, not an asset.**
+> Privileged unmount/remount on an unattended appliance is exactly what "no terminal, ever" resists. In v1 it
+> was specced, never built, and silently absent from the ledger — a *ghost*. It is killed here.
+
+> **[MEASURED] The thermal trigger — the exact shape, from live runs on the target hardware:**
+> `thermalState` **sticks at `fair`** while `thermal_pressure` walks Nominal → Moderate → **Heavy**. GPU boosts
+> to **~1620 MHz cool** and throttles to ~1128 MHz at residency 1.0; shed level 5 ≈ 800 MHz.
+> **Frequency is an indirect proxy and a bad trigger — thermal_pressure is primary.** Gate on a rolling
+> self-baseline, AND-gate on thermal pressure, exclude shed feedback, and use **LLM tok/s as the primary
+> quality signal.** *Live validation is Dave's — see `02-DELIVERABLES.md` §D-L0.*
+
+## 6. Guardrails, and operational access
+
+**"Guardrails" is not one switch — it is four separable mechanisms, and the distinction is the whole point.**
+
+**Operational access mode turns OFF** for an authenticated cleared operator: **content refusals and output
+redaction.** *The data is the operator's, they're authorised, and the tool's job is to inform, not editorialise
+— no refusing to surface a weapon, injury or threat that's in the data.*
+
+**It keeps ON, always, in every mode** — because these protect the operator rather than police them:
+
+- **Prompt-injection defence.** *A poisoned document is an attack, not a use case. Disabling this in a tight
+  spot is precisely when an adversary hijacks the system.*
+- **Trust-tier isolation.** T3 stays out of the self-heal broker and privileged tools. **Tool reach is
+  absolute: a T3 model never touches a non-sandboxed tool — no per-case exceptions.** Tool calls are where a
+  model stops producing words and starts producing effects; a side-effecting call does its damage at call
+  time. If a task needs a non-sandboxed tool, it routes to T2. **"Sandboxed" has a hard definition or the rule
+  erodes: if a "sandboxed" tool can write something a non-sandboxed path later reads, it is a laundering step
+  and counts as non-sandboxed.**
+- **T3 output screening, graduated by destination.** → operator-facing prose: **maximum**. → a sandboxed
+  artifact a human reviews anyway: **standard**. Paying the full false-positive tax where a second gate already
+  exists is how you teach the operator to fight the system.
+- **Grounding / citation.** *Provenance is more valuable under pressure, not less. Citation is not censorship.*
+- **The confirm boundary.** In v2 this guards **zeroize** — the only irreversible act. It generalises when a
+  wire appears.
+
+**Gated behind SE identity; engagement logged — who, when.** *Build "unrestricted access for a cleared
+operator", never "unrestricted system."*
+
+**One honesty note:** the mode bit controls the *guardrail layer* only. Refusal is also baked into base-model
+weights and no toggle removes that. Two consequences: **low false-refusal rate on operational content is an
+admission metric for the portfolio**, and the UI distinguishes **"the guardrail withheld this"** (toggleable)
+from **"the model itself declined"** (a model-selection problem). The operator always knows which layer got in
+the way.
+
+## 7. Knowledge, memory, and the truth about itself
+
+### 7.0 The two stores, and what an Envelope is — **DECIDED**
+
+> A cold-start audit found this was the deepest hole in the spec: **v1's store held *observations* — things a
+> sensor saw. v2 has no sensors.** "The store" was a sentence where a decision belongs, and a builder would
+> have had to invent the foundation. This closes it.
+
+**superConductor keeps two stores, and the distinction is load-bearing:**
+
+| | | |
+|---|---|---|
+| **The corpus** | *what we already know* | Provisioned documents → chunks + embeddings + provenance + injection tags. **Read-mostly.** Replaced at provisioning, never written by the running system. |
+| **The record** | *what the system has done* | Every question, answer, citation set, computation and report — timestamped, provenanced, carrying the model + tier + **prompt version** that produced it. **Append-only.** |
+
+**The record is the memory and the audit trail at once**, and it is what makes *"have I asked this before,"*
+*"what did we conclude last week,"* and op-access accountability possible. **The sandbox may read both and
+write neither** (§8) — that is why "read-only on the store is non-negotiable" has teeth.
+
+**The Envelope is the record's entry type.** Generic, and only generic:
+
+```
+id · time · kind · provenance-class · producer (model+tier+prompt-version) · body · links · domain{}
+```
+
+`kind` ∈ `question` · `answer` · `report` · `computation`.
+
+**A pack adds kinds** (`detection`, `utterance`, …) and owns its `domain{}` block, which **the core never
+reads** — apply §4's rule: *if a core package needs a domain fact, the fact is generic and was misclassified;
+promote it and let the pack map onto it.* That rule is the generic/domain classifier, and it is the reason a
+sensor observation from a future pack lands on **the same timeline** as an answer given today.
+
+> **[MEASURED] Why the Envelope comes first, before any service:** it was v1's one decision made right first
+> time, and it is the only reason the layering held for a month under sustained drift everywhere else.
+> **The core's identity is its data contract; the services are implementation.**
+
+---
+
+**Ingestion (provisioning-time Python, `ingestion/` — online, unhurried, outside the self-heal path, which is
+exactly where Python's document ecosystem earns its keep):** Docling for PDFs/scans/tables — **the RAG quality
+ceiling is set here** — OCR, **Whisper** for corpus audio (deliberately Whisper, not Parakeet: this is batch
+transcription where language breadth beats latency), semantic chunking, **mandatory provenance metadata**,
+**ingestion-time injection screening** (tags travel with the document and are **re-checked at retrieval
+assembly**), dedup, embed, index. **The steady-state query path stays compiled Go.**
+
+**Retrieval — a precision funnel:** dense (meaning) **+** BM25 via FTS5 (exact tokens — part numbers,
+callsigns, IDs) **→ fuse with Reciprocal Rank Fusion** (rank-based, no score normalisation) **→ rerank** the
+~50 candidates with a cross-encoder **→ keep 3–5.** Embedder and reranker are always-resident.
+
+**Vector store: `sqlite-vec`. Decided, not a bake-off.** The loadout is provisioned and bounded (thousands to
+low tens of thousands of chunks), and **LLM inference dominates latency by two to three orders of magnitude**
+regardless of which store serves vectors. What matters is the appliance principle: **one file.** With R-Tree
+and FTS5, vectors + indexes + BM25 all live in one file — one thing to watch, one thing to re-provision, one
+thing that can corrupt. **`sqlite-vec` has no ANN index, so it degrades linearly; Qdrant is the named fallback
+if a corpus ever outgrows brute-force scan.**
+
+**`reason` when there's nothing to cite.** The rule is grounding *when the question maps to retrievable data*.
+General questions often have nothing to cite. The policy is **neither refuse nor fabricate**: answer, and mark
+it **"general reasoning — not grounded in your data."** *An ungrounded answer can no more be silently cited
+into a report than an ad-hoc computation can.* **This is the most-used capability's most-common edge case, and
+specifying it prevents a builder defaulting to over-refusal (useless) or unmarked ungrounded answers (the
+laundering failure).**
+
+> **[MEASURED] The system reports its own truth — this is new and it is not optional.** Every capability records
+> its **first successful execution against real input**, and status reports **`exercised` · `never-fired`**
+> (absent ⇒ never registered). **The ledger is keyed by `(sha256 of the running executable, capability name)`**
+> — keyed by name alone, a rebuilt handler under a reused name inherits a stale `exercised`, which is §2.3's
+> defect wearing a status badge. A rebuild resets everything to `never-fired`, and that is the product:
+> *"this build has never actually run its report path"* is exactly the fact worth knowing.
+>
+> **Why this exists:** v1 carried **96 KB** of hand-maintained status ledger, **36 KB** of open questions and
+> **81 KB** of architecture — a quarter-megabyte of prose describing a system that could not describe itself.
+> **It drifted anyway.**
+
+## 8. The sandbox — what the `code` capability is *for*
+
+The operator is non-technical and never sees a terminal, so `code` is **not** "write a script the operator runs
+elsewhere." It is **generate → execute in a sandbox → return the result**: the operator asks in natural
+language, the system generates analysis code, runs it locked-down, and shows **the answer** — a chart, a table,
+a filtered set — **not the code**.
+
+It is also **the single largest attack-and-error surface on the platform** (generated code is exactly what an
+injected document would try to steer), so it is **late** — built only after the store, router and guardrail
+layer are solid — and bounded hard:
+
+- **Whitelist, not blacklist.** Read-only corpus/store, a scratch area, **nothing else**. **No network —
+  enforced, not merely absent.** No filesystem outside scratch, no process spawning, no model-runtime access.
+- **Read-only on the store is non-negotiable** — analysis code must never write, or generated code becomes a
+  path to inject fabricated data into the evidentiary record.
+- **`computed-by-ad-hoc-code` is its own provenance class.** The code is **shown alongside the result**
+  (collapsed) so a careful operator can check the method. **Never laundered into a citation trail.**
+- **Resource bounds:** timeout, memory cap, output cap, priority below the resident LLM. A runaway script is
+  killed with an honest notice.
+- **Failure honesty:** *"couldn't compute that reliably"* — never a fabricated plausible answer, and **never a
+  raw traceback** (a stack trace is a terminal leaking through "no terminal, ever").
+- **Graduation path:** anything asked repeatedly should become a deterministic tool. The sandbox is a
+  **discovery mechanism for which tools the product actually needs.**
+
+> **[UNRESOLVED — the one genuine unknown in this document.]** §8's *policy* is fully specified and was
+> specified in v1. Its **mechanism on macOS is not established**: `sandbox-exec` is deprecated, containers mean
+> a Docker dependency, and real isolation means a VM. **"No network, enforced" is the load-bearing clause and
+> the hard one.** This is the only deliverable whose feasibility is unproven, and it therefore gets a
+> **time-boxed spike before it is scheduled** — see `02-DELIVERABLES.md` §D-L1.2. **It must not be started by
+> assuming an answer.**
+
+## 9. Change log
+
+| Date | Change | Reason |
+|---|---|---|
+| 2026-07-17 | Created from the v1 master spec + measured corrections. | The v1 architecture didn't drift; the code and the method did. Everything **[MEASURED]** is a finding that cost real time and is recorded so it is never rediscovered. |

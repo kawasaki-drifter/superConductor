@@ -1,0 +1,90 @@
+# superConductor — Product Definition
+
+**Status: IMMUTABLE.** This document outranks every directive, prompt and conversation. If an instruction
+contradicts it, this wins until it is changed here, deliberately, with the reason recorded in §6.
+
+*v2.0 · 2026-07-17 · supersedes all superConductor v1 documents. v1 is dead: no code carries over.*
+
+---
+
+## 1. What it is
+
+> **superConductor is a general-purpose NATSEC agentic AI platform: an air-gapped appliance on a single
+> MacBook that answers questions from a classified corpus with citations, writes reports that refuse to
+> fabricate, and computes answers to questions nobody anticipated — while telling the truth about what it
+> knows, where it came from, and what it has never actually done.**
+
+One machine. **M5 Pro, 20-core GPU, 64 GB unified memory.** No fleet, no cloud, no phone-home.
+
+**"Air-gapped" means no internet.** It does not mean an isolated device. The box lives on a customer's own
+network, is provisioned while briefly online, and then **runs dark**. It can be captured; that is a design
+input, not an edge case.
+
+## 2. What it does — the three verbs
+
+| | |
+|---|---|
+| **ANSWER** | Ask a question in natural language; get an answer grounded in the onboard corpus, **cited to the source**, or explicitly marked *"general reasoning — not grounded in your data."* Never a fabricated source, never a silent guess. |
+| **REPORT** | Draft structured documents from the corpus. **Every line is cited or says `UNKNOWN`.** A half-filled report is honest; a confabulated one is the worst failure this platform can have. |
+| **COMPUTE** | Ask for an analysis nobody built a tool for. The system generates code, runs it in a **sandbox**, and returns *the answer* — not the code. The escape hatch for the long tail. |
+
+Everything else in this platform exists to make those three trustworthy.
+
+## 3. What makes it NATSEC rather than a RAG app
+
+These are not features to be traded away for velocity. They **are** the product.
+
+- **Model origin is a governed feature.** Every model carries provenance — origin, licence, training-data
+  transparency, eval status — that collapses into a **trust tier**. The router is **origin-aware**: it routes
+  by policy, not just capability. This recovers the strongest open models (including PRC-origin ones) for the
+  tasks where they lead, while pinning privileged paths to the tier you trust most.
+- **The tier is bound to the weights, not the name.** A hash-verified loadout, fail-closed on mismatch.
+- **Grounding and citation are structural**, not a prompt instruction. An answer that cannot cite says so.
+- **Prompt-injection defence is always on, in every mode.** The corpus is untrusted text; a poisoned document
+  is an attack, not a use case.
+- **Provenance classes never launder.** *Measured* (from the corpus), *inferred* (the model's reasoning), and
+  *computed-by-ad-hoc-code* are distinct and stay distinct. An ad-hoc computation can never be silently cited
+  as a grounded fact.
+- **Operational access mode.** An authenticated cleared operator can turn off **content refusals and output
+  redaction** — and **nothing else**. Injection defence, tier isolation, grounding and the confirm boundary
+  stay on in every mode. *Build "unrestricted access for a cleared operator", never "unrestricted system."*
+- **Crypto-shred zeroize.** The store is sealed under a Secure-Enclave-held key. Destroying the key destroys
+  the data — mathematically, not physically. On flash, nothing else works.
+- **Bounded self-healing.** The model diagnoses and *selects from allow-listed playbooks*. Recovery is
+  roll-back-to-known-good, never repair-in-place. **No free-form shell, ever.**
+- **The system reports its own truth.** Every capability records its first successful execution against real
+  input. **`never-fired` is a runtime state, visible in the product.** No hand-maintained status ledger.
+
+## 4. What it is NOT
+
+Each with its reason on the same line, so it never reads as an omission someone should go and fix.
+
+| Not | Because |
+|---|---|
+| **ATAK / CoT / TAK** | v2 is the platform. TAK is a *pack* on top of it, later, if a product needs one. |
+| **Maps, geospatial, GPS** | Same. Geo is a domain, not a platform concern. |
+| **Perception: video, CV, object tracking, ANPR, face re-id** | Same — and drone-standoff ANPR/face is dead on physics regardless (9 cm/px at 1000 m gives six pixels across a plate). |
+| **A mission lifecycle** | One workspace, one key, one zeroize. Missions are a *scope* for shredding; they return with the first product that needs more than one. |
+| **Transmit / outbound publishing** | Nothing leaves the box. The confirm boundary exists for **zeroize** (§3) and generalises when a wire appears. |
+| **Fleet, federation, live federated learning** | Single unit on day one. On-device LoRA stays (§7 of the architecture); federated is a documented future option. |
+| **A second developer, plugin signing, ABI stability** | *Don't build a trust boundary with nobody on the other side of it.* The L4 manifest lands as an internal convention; signing waits for a second author. |
+
+## 5. Who it is for
+
+**Operators who cannot build software.** Not an SDK, not a framework, not a toolkit. The comparison that
+matters: Raytheon BBN's TAK-ML is a genuinely good ML framework that requires JDK 21, Android Studio and a
+Java Builder to instantiate a model — and AFRL is separately paying SBIR performers to *make models for it*
+because its own worked examples are biometrics and edible plants. **That is a socket. This is meant to be a
+lamp.** It arrives with the capability already in it.
+
+**Corollary, and it is a hard rule:** *no terminal, ever.* Not in the recovery UI, not in an error message,
+not as a stack trace leaking through a failure path.
+
+## 6. Change log
+
+Changing this document is allowed. Changing it *silently* is not. Every change lands here, with its date and
+its reason.
+
+| Date | Change | Reason |
+|---|---|---|
+| 2026-07-17 | Created. v1 retired; no code carry-over. | The v1 architecture never drifted (78.5 KB, four lines changed in ten days). The *implementation* did, and the *delivery method* did. v2 keeps the architecture, discards the code, and replaces the method. |

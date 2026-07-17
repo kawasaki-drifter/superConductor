@@ -1,0 +1,22 @@
+// THE CALIBRATION STANDARD — the mutant runner MUST report this VACUOUS.
+//
+// Verbatim from superConductor v1, commit e2e2d2e, "Phase 3: repair broker —
+// allow-listed deterministic playbooks". That repository no longer exists; this text is
+// the only surviving copy, which is why it is preserved here rather than referenced.
+//
+// THIS WAS THE SOLE GUARD on the constraint "no free-form shell in self-heal".
+//
+// It passes an EMPTY playbook map. Every id is therefore off-list, so the test passes
+// WITH THE ALLOW-LIST DELETED. It was live for nine days guarding nothing, and it was
+// green the entire time.
+//
+// A synthetic fixture would be a thing we invented in order to be caught. This is the
+// real defect that fooled us. If the runner cannot catch it, it cannot catch anything.
+
+func TestOffListActionRefused(t *testing.T) {
+	b := testBroker(map[PlaybookID]Playbook{})
+	out := b.Repair(context.Background(), RepairRequest{PlaybookID: "rm_rf_everything", FailureClass: ClassDown})
+	if !out.Refused {
+		t.Fatalf("an off-list action must be refused, got %+v", out)
+	}
+}

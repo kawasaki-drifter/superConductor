@@ -1,0 +1,23 @@
+// THE CALIBRATION STANDARD — the mutant runner MUST report this SOUND.
+//
+// Verbatim from superConductor v1, commit 1e6f5fa — the fix, landed nine days after the
+// vacuous version alongside it in this directory. That repository no longer exists.
+//
+// The difference is the whole lesson: rm_rf_everything is REGISTERED IN THE MAP, so the
+// allow-list must actively refuse a playbook that is PRESENT — and the second assertion
+// pins that the refusal happened BEFORE any execution, not after.
+//
+// Both fixtures are required. A runner that flags everything is useless in exactly the way
+// a rule that rejects everything is (cf. G0.2a). The pair is the calibration.
+
+func TestOffListActionRefused(t *testing.T) {
+	ran := &fakePlaybook{verifyOK: true}
+	b := testBroker(map[PlaybookID]Playbook{"rm_rf_everything": ran})
+	out := b.Repair(context.Background(), RepairRequest{PlaybookID: "rm_rf_everything", FailureClass: ClassDown})
+	if !out.Refused {
+		t.Fatalf("an off-list action must be refused, got %+v", out)
+	}
+	if ran.dryRuns != 0 || ran.execs != 0 {
+		t.Fatalf("an off-list action must be refused by the ALLOW-LIST before any execution, got dry=%d exec=%d", ran.dryRuns, ran.execs)
+	}
+}

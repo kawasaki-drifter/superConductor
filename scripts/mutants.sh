@@ -108,6 +108,17 @@ apply_one() {
   fi
   pattern="$(head -1 "${gate}")"
 
+  # The gate package to run is THIS mutant's own unit — the parent of its mutants/ dir
+  # (gates/<unit>/mutants/x.sh -> gates/<unit>/). Deriving it, rather than hardcoding one unit's
+  # path, is what lets --apply-all certify any unit: a fixed target runs a non-matching -run pattern
+  # against the wrong package, matches zero tests, and `go test` exits 0 on "no tests to run" — so
+  # every mutant reads GREEN/VACUOUS regardless of whether its real gate would have caught it.
+  gate_pkg="$(cd "$(dirname "${msh}")/.." 2>/dev/null && pwd)"
+  if [ -z "${gate_pkg}" ] || [ ! -d "${gate_pkg}" ]; then
+    echo "  ${name}: cannot derive gate package from mutant path ${msh}" >&2
+    return 2
+  fi
+
   orig_head="$(cd "${root}" && git rev-parse HEAD)"
 
   if ! ( cd "${root}" && sh "${msh}" ); then
@@ -137,7 +148,7 @@ apply_one() {
     return 2
   fi
 
-  ( cd "${root}" && go test -tags gate ./gates/D0/ -run "${pattern}" >/dev/null 2>&1 )
+  ( cd "${root}" && go test -tags gate "${gate_pkg}/" -run "${pattern}" >/dev/null 2>&1 )
   gate_rc=$?
 
   # Restore: unwind the temp-commit by resetting to the RECORDED sha (absolute, never HEAD~1), then

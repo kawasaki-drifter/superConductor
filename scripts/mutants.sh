@@ -8,6 +8,8 @@
 #
 #   --calibrate <fixture>        report VACUOUS (stayed green under the mutant) or SOUND (went red)
 #   --verify-coverage <gatesdir> report MISSING for any gate that has no recorded mutant yet
+#   --apply <mutant.sh>          apply one recorded mutant, assert its gate goes RED, restore
+#   --apply-all <gatesdir>       apply every recorded mutant in <gatesdir>/mutants/; any that stays GREEN fails
 set -u
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
@@ -77,11 +79,126 @@ verify_coverage() {
   echo "all gates in ${dir} have a recorded mutant"
 }
 
+# apply_one applies ONE recorded mutant and asserts its gate goes RED. This is what makes acceptance
+# mechanical rather than a report (docs/04 #3, docs/03-METHOD.md): --verify-coverage only checks a file
+# exists — a mutant that mutates nothing satisfies it — so the gate must actually observe the effect.
+#
+# Sequence: apply the mutation to the working tree → TEMP-COMMIT only the mutated non-gates file
+# (--no-verify; so G0.1, which clones committed HEAD, sees the mutation too) → run the gate → require
+# it RED → restore. It never touches gates/: the reviewer's uncommitted g03/mutants must survive.
+#
+# SAFETY (this bit is load-bearing): the restore records the ORIGINAL HEAD sha up front and resets to
+# that ABSOLUTE sha — never `HEAD~1`. And it only resets at all once it has confirmed the temp-commit
+# actually landed (HEAD moved). A relative `reset --soft HEAD~1` that fires when the commit silently
+# failed (a stale .git/index.lock, git busy) eats a REAL commit; resetting to the recorded sha is a
+# no-op in that case instead. The restore also checks out ${orig_head}, not the string "HEAD" — so a
+# mutant that targets an uncommitted file (mutants.sh itself) is restored to its recorded content, not
+# to whatever HEAD names. Returns 0 iff the gate went red.
+apply_one() {
+  msh="$1"
+  gate="${msh%.sh}.gate"
+  name="$(basename "${msh}")"
+  if [ ! -f "${msh}" ]; then
+    echo "  ${name}: mutant script not found" >&2
+    return 2
+  fi
+  if [ ! -f "${gate}" ]; then
+    echo "  ${name}: no matching .gate (the go test -run pattern that must go red)" >&2
+    return 2
+  fi
+  pattern="$(head -1 "${gate}")"
+
+  orig_head="$(cd "${root}" && git rev-parse HEAD)"
+
+  if ! ( cd "${root}" && sh "${msh}" ); then
+    echo "  ${name}: FAILED TO APPLY — the mutation did not take. That is a bug in the mutant "
+    echo "         (it misread the source), not in the code. Restoring and continuing."
+    restore_nongates "${orig_head}"
+    return 3
+  fi
+
+  changed="$(cd "${root}" && git diff --name-only | grep -v '^gates/')"
+  if [ -z "${changed}" ]; then
+    echo "  ${name}: the mutation changed nothing — a mutant bug, not a passing gate. Skipping."
+    restore_nongates "${orig_head}"
+    return 3
+  fi
+
+  # Temp-commit only the mutated non-gates files. --no-verify: the mutated source may not pass the wall,
+  # and this commit is internal and immediately undone.
+  ( cd "${root}" && git add -- ${changed} && git commit --no-verify -q -m "temp-mutant ${name}" -- ${changed} )
+
+  # Did the commit actually land? If not (git busy / lock), do NOT reset — that would destroy a real
+  # commit. HEAD is still orig_head, so just clean the working tree back to it and bail loudly.
+  new_head="$(cd "${root}" && git rev-parse HEAD)"
+  if [ "${new_head}" = "${orig_head}" ]; then
+    echo "  ${name}: temp-commit did not land (git busy or a stale .git/index.lock?) — NOT resetting." >&2
+    restore_nongates "${orig_head}"
+    return 2
+  fi
+
+  ( cd "${root}" && go test -tags gate ./gates/D0/ -run "${pattern}" >/dev/null 2>&1 )
+  gate_rc=$?
+
+  # Restore: unwind the temp-commit by resetting to the RECORDED sha (absolute, never HEAD~1), then
+  # clean the mutated files back to it. Scoped to the changed non-gates files — the reviewer's
+  # uncommitted gates/ work is never touched.
+  ( cd "${root}" && git reset -q --soft "${orig_head}" && git checkout -q "${orig_head}" -- ${changed} )
+
+  if [ "${gate_rc}" -ne 0 ]; then
+    echo "  ${name}: RED  (gate ${pattern} caught it)"
+    return 0
+  fi
+  echo "  ${name}: GREEN (gate ${pattern} STAYED GREEN under this mutant — the gate is VACUOUS)"
+  return 1
+}
+
+# restore_nongates puts every changed non-gates file back to the recorded original HEAD. Used on the
+# error paths (failed apply, no-op mutation, commit-didn't-land) where nothing was committed.
+restore_nongates() {
+  base="$1"
+  c="$(cd "${root}" && git diff --name-only | grep -v '^gates/')"
+  [ -n "${c}" ] && ( cd "${root}" && printf '%s\n' "${c}" | xargs git checkout -q "${base}" -- )
+}
+
+apply_all() {
+  dir="$1"
+  mut_dir="${root}/${dir}/mutants"
+  if [ ! -d "${mut_dir}" ]; then
+    echo "mutants: no mutants directory at ${mut_dir}" >&2
+    exit 2
+  fi
+  # Fail fast on a stale lock: apply_one commits and resets, and a lock makes those silently no-op —
+  # the exact condition that must never be met with a live reset. Refuse rather than risk the branch.
+  if [ -e "${root}/.git/index.lock" ]; then
+    echo "mutants: ${root}/.git/index.lock exists — another git process, or a stale lock. Refusing to run." >&2
+    exit 2
+  fi
+  fail=0
+  any=0
+  for msh in "${mut_dir}"/*.sh; do
+    [ -f "${msh}" ] || continue
+    any=1
+    apply_one "${msh}" || fail=1
+  done
+  if [ "${any}" -eq 0 ]; then
+    echo "mutants: no mutants in ${mut_dir}" >&2
+    exit 2
+  fi
+  if [ "${fail}" -ne 0 ]; then
+    echo "MUTANT PASS FAILED: a gate stayed green under its mutant (vacuous), or a mutant failed to apply."
+    exit 1
+  fi
+  echo "MUTANT PASS: every recorded mutant made its gate RED."
+}
+
 case "${1:-}" in
   --calibrate)       calibrate "${2:-}" ;;
   --verify-coverage) verify_coverage "${2:-}" ;;
+  --apply)           apply_one "${2:-}"; exit $? ;;
+  --apply-all)       apply_all "${2:-}" ;;
   *)
-    echo "usage: mutants.sh --calibrate <fixture> | --verify-coverage <gates-dir>" >&2
+    echo "usage: mutants.sh --calibrate <fixture> | --verify-coverage <dir> | --apply <mutant> | --apply-all <dir>" >&2
     exit 2
     ;;
 esac

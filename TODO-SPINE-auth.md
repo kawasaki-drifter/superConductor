@@ -60,9 +60,14 @@ are stdlib — fine. No Python in core.
 - **H1 — `exercised`.** Like S.1/S.2/S.3/S.5: `core/auth` is a pure governance/crypto layer; its caller is
   the SE signer path + zeroize/op-access confirm boundary (L2.3 / recovery UX), unbuilt. `/v1/status`
   cannot report `exercised` for it now without a ceremonial registration = a stub (`docs/04` #11/#12).
-  Expect A03 (`no test-only exports`) RED for `SigningInput`/`Verify` at HEAD, as it is for the accepted
-  S.1/S.2/S.3/S.5 exports. Defer to the caller site; per-unit mutant pass certifies it now. Same posture the
-  reviewer accepted four times. See [[spine-exercised-deferral]].
+  Defer to the caller site; per-unit mutant pass certifies it now. Same posture the reviewer accepted four
+  times. See [[spine-exercised-deferral]].
+  **CORRECTION (verified):** I predicted A03 RED for `SigningInput`/`Verify`. It is **not** — A03 is red for
+  `Screen`/`Active`/`Derive`/`CanCiteAs` but green for core/auth, for a heuristic reason worth handing to the
+  reviewer: A03 matches bare symbol names. `SigningInput` IS called (by `Verify`, in production `auth.go`),
+  and `Verify` is **name-masked** by `ed25519.Verify` (a SelectorExpr whose `.Sel.Name == "Verify"`), so A03
+  records `called["Verify"]=true` from the stdlib call. The package still has no *real* production caller —
+  the `exercised` deferral is unchanged — A03 just doesn't surface it here. Reported, not fixed (reviewer's gate).
 - **H2 — signature scheme choice.** CONTRACT names no concrete signature algorithm for `Verify`; `docs/05`
   §5 says the production key is SE-held (identity `AJSNGY33QQ`) but gives no API surface. I chose **ed25519**
   for the software `Verify` (32-byte pub, deterministic, stdlib). If the SE mandates ECDSA P-256 (as L2.3's

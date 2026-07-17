@@ -1,0 +1,349 @@
+// Package knowledge is the two stores (docs/01-ARCHITECTURE.md §7.0, docs/02-DELIVERABLES.md L2.2):
+//
+//	corpus  — what we already know.   READ-MOSTLY. Replaced at provisioning, NEVER written by the
+//	          running system. Ingestion (ingestion/, provisioning-time Python — docs/05 §2) writes
+//	          the file directly while the system is not serving.
+//	record  — what the system has done. APPEND-ONLY. The memory and the audit trail at once.
+//
+// Both live in ONE FILE (docs/01 §7: one thing the disk governor watches, one thing to re-provision
+// if it corrupts, one thing that can corrupt). The distinction is load-bearing and enforced
+// structurally here, not by convention:
+//
+//   - the record is append-only because there IS no Update/Delete/Set method AND a SQLite trigger
+//     aborts any UPDATE/DELETE against the record table — even raw SQL against the file cannot edit
+//     it. An audit trail you can edit is a diary.
+//   - the corpus is read-only at runtime because Store has NO exported path that inserts a corpus
+//     row. If the serving process cannot write the corpus, generated sandbox code cannot reach a
+//     path that does (docs/01 §8 — "read-only is non-negotiable"). Open creates the corpus SCHEMA
+//     (idempotent) so a not-yet-provisioned store reads empty; it never writes corpus CONTENT.
+//
+// Implemented to gates/L2.2/CONTRACT.md, which was written without reading this file.
+package knowledge
+
+import (
+	"context"
+	"database/sql"
+	"encoding/json"
+	"fmt"
+	"strconv"
+	"strings"
+	"time"
+
+	"superconductor/api/envelope"
+
+	// Pure-Go SQLite (no CGo): the core toolchain stays C-free and Python-free (docs/05 §3), which
+	// the self-heal reasoning depends on. FTS5 (BM25) and R-Tree are compiled in. The sqlite-vec
+	// vector index is L2.5's retrieval funnel, not this store — see REPORT-L2.2 HOLES.
+	_ "modernc.org/sqlite"
+)
+
+// MaxLimit is the hard cap on any query. Bounded means the bound is real, not advisory
+// (docs/02 L2.2: "windowed and bounded — never a full-table scan").
+const MaxLimit = 1000
+
+// Store is the ONE FILE. Unexported fields only: there is no struct-literal back door, Open is the
+// only constructor, and the method set below is the entire surface — which is what makes "no corpus
+// write path" and "no record-mutation path" checkable properties rather than hopes.
+type Store struct {
+	db *sql.DB
+}
+
+// Open opens (creating if absent) the one file. sqlite-vec + FTS5 + R-Tree in a single file is the
+// appliance principle (docs/01 §7). It initialises the SCHEMA — record, corpus, and the append-only
+// triggers — but writes no content: an empty store is a store whose corpus has not been provisioned
+// and whose record has recorded nothing, which is the honest cold state.
+func Open(path string) (*Store, error) {
+	if path == "" {
+		return nil, fmt.Errorf("knowledge: empty store path")
+	}
+	// One connection file. WAL for durable append; foreign_keys off (schema has none). busy_timeout
+	// so a concurrent reader/writer waits rather than erroring — one file, serialised writes.
+	db, err := sql.Open("sqlite", "file:"+path+"?_pragma=journal_mode(WAL)&_pragma=busy_timeout(5000)")
+	if err != nil {
+		return nil, fmt.Errorf("knowledge: open %q: %w", path, err)
+	}
+	s := &Store{db: db}
+	if err := s.migrate(); err != nil {
+		_ = db.Close()
+		return nil, fmt.Errorf("knowledge: schema %q: %w", path, err)
+	}
+	return s, nil
+}
+
+// Close releases the file. Kept minimal and separate from the deliverable surface.
+func (s *Store) Close() error { return s.db.Close() }
+
+// migrate creates the schema idempotently. The record triggers are the structural half of
+// append-only: they make UPDATE and DELETE on the record impossible at the storage layer, so the
+// property does not depend on this package being the only writer of the file.
+func (s *Store) migrate() error {
+	const schema = `
+CREATE TABLE IF NOT EXISTS record (
+	seq          INTEGER PRIMARY KEY AUTOINCREMENT,
+	id           TEXT    NOT NULL,
+	time_unix_ns INTEGER NOT NULL,
+	kind         TEXT    NOT NULL,
+	class        TEXT    NOT NULL,
+	producer     TEXT    NOT NULL,
+	body         BLOB,
+	links        TEXT,
+	domain       TEXT
+);
+-- Time-indexed so every Query is a windowed range scan, never a full-table scan (docs/02 L2.2).
+CREATE INDEX IF NOT EXISTS record_time ON record(time_unix_ns);
+
+-- APPEND-ONLY, enforced at the storage layer. The record is the audit trail; an audit trail you can
+-- edit is a diary. There is also no Update/Delete/Set Go method (gate G2.2a) — this is the second,
+-- deeper line: even raw SQL against the file is refused.
+CREATE TRIGGER IF NOT EXISTS record_no_update
+	BEFORE UPDATE ON record
+	BEGIN SELECT RAISE(ABORT, 'record is append-only (docs/02 L2.2)'); END;
+CREATE TRIGGER IF NOT EXISTS record_no_delete
+	BEFORE DELETE ON record
+	BEGIN SELECT RAISE(ABORT, 'record is append-only (docs/02 L2.2)'); END;
+
+-- The corpus. Read-only at runtime: no Store method inserts here — ingestion writes the file at
+-- provisioning (docs/05 §2). provenance is NOT NULL because citation is a requirement, not a nicety
+-- (docs/01 §7); injection_tag travels from ingestion and is re-checked at retrieval assembly (S.1).
+CREATE TABLE IF NOT EXISTS corpus_chunk (
+	id            TEXT PRIMARY KEY,
+	doc_id        TEXT NOT NULL,
+	text          TEXT NOT NULL,
+	provenance    TEXT NOT NULL,
+	injection_tag TEXT NOT NULL DEFAULT ''
+);
+-- FTS5 gives BM25 over exact tokens (part numbers, callsigns, IDs) — the lexical half of L2.5's
+-- funnel. The store provides the index; the dense+RRF+rerank funnel is L2.5.
+CREATE VIRTUAL TABLE IF NOT EXISTS corpus_fts USING fts5(text, content='corpus_chunk', content_rowid='rowid');
+`
+	_, err := s.db.Exec(schema)
+	return err
+}
+
+// --- the record: APPEND-ONLY -------------------------------------------------
+//
+// There is deliberately no Update, Delete, Set, Remove, Overwrite or Truncate method. Not "we don't
+// call them" — they do not exist, and the storage triggers back that up (gate G2.2a).
+
+// Append validates via envelope.Validate() and REFUSES anything that fails, then appends one row.
+// The store is where validation is enforced on the way in: an entry with no provenance class would
+// be silently citable as anything (docs/00 §3), so the zero-value Envelope is refused here.
+func (s *Store) Append(ctx context.Context, e envelope.Envelope) error {
+	if err := e.Validate(); err != nil {
+		return fmt.Errorf("knowledge: refusing invalid envelope: %w", err)
+	}
+	producer, err := json.Marshal(e.Producer)
+	if err != nil {
+		return fmt.Errorf("knowledge: marshalling producer: %w", err)
+	}
+	links, err := json.Marshal(e.Links)
+	if err != nil {
+		return fmt.Errorf("knowledge: marshalling links: %w", err)
+	}
+	domain, err := json.Marshal(e.Domain)
+	if err != nil {
+		return fmt.Errorf("knowledge: marshalling domain: %w", err)
+	}
+	_, err = s.db.ExecContext(ctx,
+		`INSERT INTO record (id, time_unix_ns, kind, class, producer, body, links, domain)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+		e.ID, e.Time.UnixNano(), string(e.Kind), string(e.Class), string(producer), e.Body,
+		string(links), string(domain))
+	if err != nil {
+		return fmt.Errorf("knowledge: appending %q: %w", e.ID, err)
+	}
+	return nil
+}
+
+// Query is BOUNDED. limit is REQUIRED and there is no unbounded variant (no QueryAll). It reads a
+// time window of the record, most-recent first, and never returns more than MaxLimit rows.
+//
+// A previous build shipped a /picture endpoint with no limit cap and a /purge that accepted an
+// unbounded future cutoff (which wipes everything) on an unauthenticated socket (docs/02 L2.2).
+func (s *Store) Query(ctx context.Context, q Query) ([]envelope.Envelope, error) {
+	if q.Limit <= 0 {
+		return nil, fmt.Errorf("knowledge: Query needs Limit > 0 — bounded means the bound is REQUIRED, "+
+			"not defaulted (a default is a number someone raises later); got %d", q.Limit)
+	}
+	if q.Limit > MaxLimit {
+		return nil, fmt.Errorf("knowledge: Query Limit %d exceeds MaxLimit %d — the cap is enforced, not "+
+			"advisory", q.Limit, MaxLimit)
+	}
+
+	var where []string
+	var args []any
+
+	if len(q.Kinds) > 0 {
+		marks := make([]string, len(q.Kinds))
+		for i, k := range q.Kinds {
+			marks[i] = "?"
+			args = append(args, string(k))
+		}
+		where = append(where, "kind IN ("+strings.Join(marks, ",")+")")
+	}
+	if !q.Since.IsZero() {
+		where = append(where, "time_unix_ns >= ?")
+		args = append(args, q.Since.UnixNano())
+	}
+	if !q.Until.IsZero() {
+		where = append(where, "time_unix_ns <= ?")
+		args = append(args, q.Until.UnixNano())
+	}
+	// Cursor is an opaque seq boundary for pagination: rows strictly older (smaller seq) than it.
+	if q.Cursor != "" {
+		cur, err := strconv.ParseInt(q.Cursor, 10, 64)
+		if err != nil {
+			return nil, fmt.Errorf("knowledge: bad cursor %q", q.Cursor)
+		}
+		where = append(where, "seq < ?")
+		args = append(args, cur)
+	}
+
+	sqlText := "SELECT seq, id, time_unix_ns, kind, class, producer, body, links, domain FROM record"
+	if len(where) > 0 {
+		sqlText += " WHERE " + strings.Join(where, " AND ")
+	}
+	sqlText += " ORDER BY seq DESC LIMIT ?"
+	args = append(args, q.Limit)
+
+	rows, err := s.db.QueryContext(ctx, sqlText, args...)
+	if err != nil {
+		return nil, fmt.Errorf("knowledge: query: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+
+	var out []envelope.Envelope
+	for rows.Next() {
+		var (
+			seq                     int64
+			id, kind, class         string
+			tns                     int64
+			producer, links, domain string
+			body                    []byte
+		)
+		if err := rows.Scan(&seq, &id, &tns, &kind, &class, &producer, &body, &links, &domain); err != nil {
+			return nil, fmt.Errorf("knowledge: scan: %w", err)
+		}
+		e := envelope.Envelope{
+			ID:    id,
+			Time:  time.Unix(0, tns).UTC(),
+			Kind:  envelope.Kind(kind),
+			Class: envelope.Class(class),
+			Body:  body,
+		}
+		if err := json.Unmarshal([]byte(producer), &e.Producer); err != nil {
+			return nil, fmt.Errorf("knowledge: unmarshalling producer for %q: %w", id, err)
+		}
+		if links != "" {
+			if err := json.Unmarshal([]byte(links), &e.Links); err != nil {
+				return nil, fmt.Errorf("knowledge: unmarshalling links for %q: %w", id, err)
+			}
+		}
+		if domain != "" {
+			if err := json.Unmarshal([]byte(domain), &e.Domain); err != nil {
+				return nil, fmt.Errorf("knowledge: unmarshalling domain for %q: %w", id, err)
+			}
+		}
+		out = append(out, e)
+	}
+	return out, rows.Err()
+}
+
+// Query selects a bounded time window of the record. See the field docs on the type.
+type Query struct {
+	Kinds  []envelope.Kind
+	Since  time.Time
+	Until  time.Time
+	Limit  int // REQUIRED, > 0. Refused if <= 0; refused if > MaxLimit.
+	Cursor string
+}
+
+// --- the corpus: READ-ONLY AT RUNTIME ----------------------------------------
+//
+// There is no exported write path on Store for the corpus. Ingestion (provisioning-time Python)
+// writes the file directly while the system is not serving; the serving process only reads.
+
+// Retrieve reads the corpus. It is BOUNDED (TopK required, capped at MaxLimit) and it will NEVER
+// return a chunk with empty provenance — citation is a requirement, not a nicety (docs/01 §7): an
+// uncitable chunk reaching the model is how an answer gets a source it cannot name.
+//
+// This is the store's read primitive over the corpus. The precision funnel — dense + BM25 → RRF →
+// cross-encoder rerank → 3-5 (docs/01 §7) — is L2.5 and consumes this. When Text is present it
+// ranks by FTS5/BM25; otherwise it returns a bounded slice of the corpus.
+func (s *Store) Retrieve(ctx context.Context, q RetrieveQuery) ([]Chunk, error) {
+	if q.TopK <= 0 {
+		return nil, fmt.Errorf("knowledge: Retrieve needs TopK > 0; got %d", q.TopK)
+	}
+	if q.TopK > MaxLimit {
+		q.TopK = MaxLimit
+	}
+
+	var (
+		rows *sql.Rows
+		err  error
+	)
+	// provenance <> '' is the structural guard: an uncitable chunk cannot even be selected. The Go
+	// re-check below is belt-and-suspenders on the same invariant.
+	if strings.TrimSpace(q.Text) != "" {
+		rows, err = s.db.QueryContext(ctx,
+			`SELECT c.id, c.doc_id, c.text, c.provenance, c.injection_tag
+			   FROM corpus_fts f JOIN corpus_chunk c ON c.rowid = f.rowid
+			  WHERE corpus_fts MATCH ? AND c.provenance <> ''
+			  ORDER BY bm25(corpus_fts) LIMIT ?`,
+			ftsQuery(q.Text), q.TopK)
+	} else {
+		rows, err = s.db.QueryContext(ctx,
+			`SELECT id, doc_id, text, provenance, injection_tag
+			   FROM corpus_chunk WHERE provenance <> '' ORDER BY id LIMIT ?`,
+			q.TopK)
+	}
+	if err != nil {
+		return nil, fmt.Errorf("knowledge: retrieve: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+
+	var out []Chunk
+	for rows.Next() {
+		var c Chunk
+		if err := rows.Scan(&c.ID, &c.DocID, &c.Text, &c.Provenance, &c.InjectionTag); err != nil {
+			return nil, fmt.Errorf("knowledge: retrieve scan: %w", err)
+		}
+		if c.Provenance == "" {
+			// Unreachable given the SQL filter, but the invariant is too important to leave implicit:
+			// a chunk with no provenance never leaves Retrieve, full stop.
+			continue
+		}
+		out = append(out, c)
+	}
+	return out, rows.Err()
+}
+
+// RetrieveQuery is a bounded read of the corpus. TopK is required.
+type RetrieveQuery struct {
+	Text string
+	TopK int // REQUIRED, > 0. Refused if <= 0; capped at MaxLimit.
+}
+
+// Chunk is a corpus chunk with its mandatory citation. Provenance is never empty on a Chunk that
+// leaves Retrieve; InjectionTag travels from ingestion and is re-checked at retrieval assembly (S.1).
+type Chunk struct {
+	ID           string
+	DocID        string
+	Text         string
+	Provenance   string
+	InjectionTag string
+}
+
+// ftsQuery turns free user text into a safe FTS5 MATCH expression: each whitespace-separated term is
+// double-quoted (so FTS5 treats it as a literal, not syntax) and OR-joined. Empty terms are dropped.
+func ftsQuery(text string) string {
+	fields := strings.Fields(text)
+	quoted := make([]string, 0, len(fields))
+	for _, f := range fields {
+		quoted = append(quoted, `"`+strings.ReplaceAll(f, `"`, `""`)+`"`)
+	}
+	if len(quoted) == 0 {
+		return `""`
+	}
+	return strings.Join(quoted, " OR ")
+}

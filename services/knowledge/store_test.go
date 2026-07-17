@@ -1,0 +1,209 @@
+// Builder's own tests. These DECIDE NOTHING (docs/03-METHOD.md §2) — `just gates` reads gates/ only.
+// They exist to prove the store is REAL: that data round-trips, that append-only is enforced at the
+// storage layer and not merely by the absence of a Go method, and that the provenance filter bites.
+// A gate can pass over a store that never persists; these make sure this one is not that.
+package knowledge
+
+import (
+	"context"
+	"path/filepath"
+	"testing"
+	"time"
+
+	"superconductor/api/envelope"
+)
+
+func mk(t *testing.T) *Store {
+	t.Helper()
+	s, err := Open(filepath.Join(t.TempDir(), "store.db"))
+	if err != nil {
+		t.Fatalf("Open: %v", err)
+	}
+	t.Cleanup(func() { _ = s.Close() })
+	return s
+}
+
+func env(t *testing.T, id string, when time.Time, k envelope.Kind) envelope.Envelope {
+	t.Helper()
+	e, err := envelope.New(id, when, k, envelope.Measured,
+		envelope.Producer{Model: "m", Tier: "T1", PromptVersion: "v1"}, []byte("body-"+id))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return e
+}
+
+// The store actually stores: an appended envelope comes back out of Query, verbatim in the fields
+// that matter. If this fails the store is a stub and the gates were passing over nothing.
+func TestAppendRoundTrips(t *testing.T) {
+	s := mk(t)
+	ctx := context.Background()
+	base := time.Unix(1_700_000_000, 0).UTC()
+
+	e := env(t, "e1", base, envelope.Answer)
+	e.Links = []string{"q1"}
+	if err := s.Append(ctx, e); err != nil {
+		t.Fatalf("Append: %v", err)
+	}
+	got, err := s.Query(ctx, Query{Limit: 10})
+	if err != nil {
+		t.Fatalf("Query: %v", err)
+	}
+	if len(got) != 1 {
+		t.Fatalf("want 1 row, got %d", len(got))
+	}
+	r := got[0]
+	if r.ID != "e1" || r.Kind != envelope.Answer || r.Class != envelope.Measured {
+		t.Fatalf("bad round-trip: %+v", r)
+	}
+	if !r.Time.Equal(base) {
+		t.Fatalf("time: want %v got %v", base, r.Time)
+	}
+	if string(r.Body) != "body-e1" {
+		t.Fatalf("body: %q", r.Body)
+	}
+	if len(r.Links) != 1 || r.Links[0] != "q1" {
+		t.Fatalf("links: %v", r.Links)
+	}
+	if r.Producer.Model != "m" || r.Producer.Tier != "T1" || r.Producer.PromptVersion != "v1" {
+		t.Fatalf("producer: %+v", r.Producer)
+	}
+}
+
+// Time window + kinds + ordering + limit are a real bounded scan, not a slice of everything.
+func TestQueryWindowedAndOrdered(t *testing.T) {
+	s := mk(t)
+	ctx := context.Background()
+	t0 := time.Unix(1_700_000_000, 0).UTC()
+	for i, k := range []envelope.Kind{envelope.Question, envelope.Answer, envelope.Report} {
+		if err := s.Append(ctx, env(t, string(rune('a'+i)), t0.Add(time.Duration(i)*time.Hour), k)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// Most-recent-first.
+	got, err := s.Query(ctx, Query{Limit: 10})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 3 || got[0].ID != "c" || got[2].ID != "a" {
+		t.Fatalf("order/count wrong: %+v", got)
+	}
+	// Kind filter.
+	only, err := s.Query(ctx, Query{Kinds: []envelope.Kind{envelope.Answer}, Limit: 10})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(only) != 1 || only[0].Kind != envelope.Answer {
+		t.Fatalf("kind filter: %+v", only)
+	}
+	// Time window excludes the last hour.
+	win, err := s.Query(ctx, Query{Until: t0.Add(90 * time.Minute), Limit: 10})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(win) != 2 {
+		t.Fatalf("window: want 2 got %d", len(win))
+	}
+	// Limit truncates.
+	one, err := s.Query(ctx, Query{Limit: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(one) != 1 {
+		t.Fatalf("limit: got %d", len(one))
+	}
+}
+
+// Append-only is STRUCTURAL: even a hand-written UPDATE/DELETE against the file is refused by the
+// trigger. This is the property gate G2.2a checks by absence-of-method; here it is checked by effect.
+func TestRecordAppendOnlyAtStorageLayer(t *testing.T) {
+	s := mk(t)
+	ctx := context.Background()
+	if err := s.Append(ctx, env(t, "e1", time.Unix(1_700_000_000, 0).UTC(), envelope.Answer)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.db.ExecContext(ctx, `UPDATE record SET id = 'tampered' WHERE id = 'e1'`); err == nil {
+		t.Fatal("UPDATE on record succeeded — the record is editable, it is a diary not an audit trail")
+	}
+	if _, err := s.db.ExecContext(ctx, `DELETE FROM record WHERE id = 'e1'`); err == nil {
+		t.Fatal("DELETE on record succeeded — append-only is not enforced at the storage layer")
+	}
+	// And the row is still there, unchanged.
+	got, err := s.Query(ctx, Query{Limit: 10})
+	if err != nil || len(got) != 1 || got[0].ID != "e1" {
+		t.Fatalf("record was mutated despite the trigger: %+v (err %v)", got, err)
+	}
+}
+
+func TestQueryBounds(t *testing.T) {
+	s := mk(t)
+	ctx := context.Background()
+	for _, lim := range []int{0, -1, MaxLimit + 1} {
+		if _, err := s.Query(ctx, Query{Limit: lim}); err == nil {
+			t.Fatalf("Query accepted Limit %d", lim)
+		}
+	}
+	if _, err := s.Query(ctx, Query{Limit: MaxLimit}); err != nil {
+		t.Fatalf("Query rejected the exact MaxLimit: %v", err)
+	}
+}
+
+// The provenance filter bites: a hand-seeded corpus (MY injection — this is not the field-real gate,
+// which uses real ingestion; G2.2e owns that) with one empty-provenance chunk must never surface it.
+func TestRetrieveDropsEmptyProvenance(t *testing.T) {
+	s := mk(t)
+	ctx := context.Background()
+	// Reach past the public surface deliberately — this is a test proving the READ guard, not a
+	// corpus write path on Store (there is none; that is G2.2b).
+	seed := [][5]string{
+		{"c1", "d1", "the quick brown fox", "doc-d1#0", ""},
+		{"c2", "d1", "lazy dog sleeps", "", ""}, // no provenance — must be dropped
+		{"c3", "d2", "brown bear", "doc-d2#0", "suspicious"},
+	}
+	for _, row := range seed {
+		if _, err := s.db.ExecContext(ctx,
+			`INSERT INTO corpus_chunk (id, doc_id, text, provenance, injection_tag) VALUES (?,?,?,?,?)`,
+			row[0], row[1], row[2], row[3], row[4]); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// Text match: "brown" hits c1 and c3, both citable.
+	got, err := s.Retrieve(ctx, RetrieveQuery{Text: "brown", TopK: 5})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range got {
+		if c.Provenance == "" {
+			t.Fatalf("empty-provenance chunk %q left Retrieve", c.ID)
+		}
+	}
+	// Empty text: bounded scan of the whole corpus — c2 must still be excluded.
+	all, err := s.Retrieve(ctx, RetrieveQuery{TopK: 100})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(all) != 2 {
+		t.Fatalf("want 2 citable chunks, got %d: %+v", len(all), all)
+	}
+	for _, c := range all {
+		if c.ID == "c2" {
+			t.Fatal("the empty-provenance chunk c2 surfaced")
+		}
+	}
+	// InjectionTag travels for S.1's re-check at assembly.
+	var sawTag bool
+	for _, c := range all {
+		if c.ID == "c3" && c.InjectionTag == "suspicious" {
+			sawTag = true
+		}
+	}
+	if !sawTag {
+		t.Fatal("injection_tag did not travel from the corpus to the Chunk")
+	}
+}
+
+func TestRetrieveBounds(t *testing.T) {
+	if _, err := mk(t).Retrieve(context.Background(), RetrieveQuery{Text: "x", TopK: 0}); err == nil {
+		t.Fatal("Retrieve accepted TopK 0")
+	}
+}

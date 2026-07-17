@@ -9,6 +9,16 @@
 carries over** (`00-PRODUCT.md`). Only `docs/` + `gates/` survive, both reviewer-authored. Everything
 else is a fresh build from the (complete) spec. There is **no port plan** — that idea died with v1.
 
+> **STATUS 2026-07-17 — D0 BUILT, all five gates GREEN, NOT yet "done".**
+> `go test -tags gate ./gates/D0/` + `./gates/antipattern/` pass; `/v1/status` shows `status`
+> `exercised` after a run (done-#3). Commits: `b221e13` (skeleton + core/capability + scd),
+> `2f7356a` (gates-protection + mutant runner). **Remaining is reviewer-owned:** done-#2 (a recorded
+> RED mutant per gate — `gates/D0/mutants/` is correctly empty until acceptance) and done-#4 (the
+> reviewer's mutant pass). The builder cannot declare done. **Next real work is a later deliverable,
+> not more D0.** NOTE: the reviewer's future gates `gates/L1.1 L2.1 L2.2` are untracked in the tree
+> and make `just gates` (all) red because their packages don't exist yet — expected; D0's gates are
+> green; do not touch them (they are the reviewer's).
+
 **Toolchain (confirmed installed):** Go 1.26.4, just 1.55.1, git 2.50.1. Module: **`go mod init
 superconductor`** — exact; `.golangci.yml` depguard keys off that prefix (`05-REPO.md` §1).
 

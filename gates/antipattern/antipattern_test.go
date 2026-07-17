@@ -12,6 +12,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"sort"
 	"strings"
 	"testing"
 )
@@ -65,40 +66,113 @@ func TestA02_NoConstantPredicate(t *testing.T) {
 // A previous build carried a ring-buffer backfill absent from the running connector, a
 // Loadout, a KeyStore, a DiskGovernor, a LongTermMemory, a "Show on map" that set a selection
 // nothing consumed, and a ProvisioningService with no caller in the app at all.
+//
+// A reference must resolve to THIS symbol's home package, not merely share its bare name. An
+// earlier version of this gate keyed uses by bare name in a flat map, so a foreign call whose
+// selector spelled the same name credited the local export: `ed25519.Verify` masked core/auth's
+// dead `Verify`, `os.Open`/`sql.Open` masked knowledge's dead `Open`, and the `Envelope.Validate()`
+// METHOD masked grounding's dead top-level `Validate`. Three genuinely-dead exports read as wired.
+// (Found by the builder — REPORT-SPINE-auth.md H1 — handed back because this is a reviewer gate;
+// fixed here and recorded in REVIEW-SPINE-accept-s4.md.) So uses are keyed by (home-package-dir,
+// name): a bare ident resolves in its own file's package; a selector `q.Name` credits `Name` only
+// when `q` is an import that resolves to the home package. A cross-package internal call
+// (`capability.NewRegistry`) still counts; a foreign call that merely shares the name does not.
 func TestA03_NoTestOnlyExports(t *testing.T) {
-	called := map[string]bool{}
-	decl := map[string]string{}
+	const modPrefix = "superconductor/"
+
+	type fileInfo struct {
+		dir    string
+		isTest bool
+		f      *ast.File
+	}
+	var files []fileInfo
+	pkgNameByDir := map[string]string{} // production package dir -> declared package name
+	declPos := map[string]string{}      // "dir\x00Name" -> position of an exported top-level func
 
 	walkGo(t, func(path string, f *ast.File, fset *token.FileSet) {
+		dir := filepath.Dir(path)
 		isTest := strings.HasSuffix(path, "_test.go")
-		for _, d := range f.Decls {
-			fn, ok := d.(*ast.FuncDecl)
-			if ok && fn.Name.IsExported() && !isTest && fn.Recv == nil {
-				decl[fn.Name.Name] = fset.Position(fn.Pos()).String()
+		if !isTest {
+			pkgNameByDir[dir] = f.Name.Name // one production package per dir
+			for _, d := range f.Decls {
+				fn, ok := d.(*ast.FuncDecl)
+				if ok && fn.Name.IsExported() && fn.Recv == nil {
+					declPos[dir+"\x00"+fn.Name.Name] = fset.Position(fn.Pos()).String()
+				}
 			}
 		}
-		if isTest {
-			return
+		files = append(files, fileInfo{dir, isTest, f})
+	})
+
+	// Collect production references keyed by the home package they resolve to. Test files never
+	// count (#11/#12: test-only callers are exactly what this catches).
+	called := map[string]bool{} // "dir\x00Name"
+	for _, fi := range files {
+		if fi.isTest {
+			continue
 		}
-		ast.Inspect(f, func(n ast.Node) bool {
-			if call, ok := n.(*ast.CallExpr); ok {
-				switch fn := call.Fun.(type) {
-				case *ast.Ident:
-					called[fn.Name] = true
-				case *ast.SelectorExpr:
-					called[fn.Sel.Name] = true
+		// This file's INTERNAL imports: local alias -> home package dir. Foreign imports can never
+		// reference a repo export, so they are dropped here — which is what un-masks ed25519.Verify.
+		aliasDir := map[string]string{}
+		var dotDirs []string
+		for _, imp := range fi.f.Imports {
+			p := strings.Trim(imp.Path.Value, `"`)
+			if !strings.HasPrefix(p, modPrefix) {
+				continue
+			}
+			targetDir := strings.TrimPrefix(p, modPrefix)
+			switch {
+			case imp.Name == nil:
+				name, ok := pkgNameByDir[targetDir]
+				if !ok {
+					name = targetDir[strings.LastIndex(targetDir, "/")+1:]
+				}
+				aliasDir[name] = targetDir
+			case imp.Name.Name == ".":
+				dotDirs = append(dotDirs, targetDir) // exports enter scope unqualified
+			case imp.Name.Name == "_":
+				// blank import: side-effects only, no names in scope
+			default:
+				aliasDir[imp.Name.Name] = targetDir
+			}
+		}
+		// Count CALLS only (as the original gate did): a call's Fun is never a declaration/field
+		// name, so a func's own `func Foo` decl cannot self-credit. The one change from the
+		// original is per-package keying of the call target.
+		ast.Inspect(fi.f, func(n ast.Node) bool {
+			call, ok := n.(*ast.CallExpr)
+			if !ok {
+				return true
+			}
+			switch fn := call.Fun.(type) {
+			case *ast.Ident:
+				// A bare call resolves in the file's own package, or in a dot-imported one.
+				called[fi.dir+"\x00"+fn.Name] = true
+				for _, dd := range dotDirs {
+					called[dd+"\x00"+fn.Name] = true
+				}
+			case *ast.SelectorExpr:
+				// q.Foo(): credit Foo to q's home package ONLY when q is an internal import
+				// alias. `ed25519.Verify` (foreign) and `e.Validate()` (a value receiver) both
+				// fail this and no longer mask a local export.
+				if q, ok := fn.X.(*ast.Ident); ok {
+					if dd, ok := aliasDir[q.Name]; ok {
+						called[dd+"\x00"+fn.Sel.Name] = true
+					}
 				}
 			}
 			return true
 		})
-	})
+	}
 
 	var dead []string
-	for name, pos := range decl {
-		if !called[name] && !isEntrypoint(name) {
+	for key, pos := range declPos {
+		name := key[strings.LastIndex(key, "\x00")+1:]
+		if !called[key] && !isEntrypoint(name) {
 			dead = append(dead, pos+" "+name)
 		}
 	}
+	sort.Strings(dead)
 	if len(dead) > 0 {
 		t.Fatalf("A03 FAILED — exported symbol(s) with no production caller:\n  %s\n"+
 			"docs/04 #11/#12. Wire it or delete it. A stub is a lie with a timestamp.",

@@ -44,6 +44,16 @@
    Retrieve provenance filter with a hand-seeded corpus (my own test, not the gate's field-real path).
 8. Commit at every green. Commit TODO. Write REPORT-L2.2.md with HOLES.
 
+## RESOLVED
+
+- **Cross-unit: L2.1 gate G2.1a (`CoreNeverReadsDomain`) caught the first store draft.** It scans all
+  of L0–L3; my first cut did `json.Marshal(e.Domain)` / `Unmarshal(&e.Domain)` to store the envelope
+  field-by-field, which the regex flagged as a core package reading inside `Domain`. **The gate was
+  right, not wrong** — the store must carry `Domain` verbatim, and the honest way to carry something
+  verbatim is to never touch it. Fixed by persisting the WHOLE envelope as one JSON blob + indexed
+  generic columns (id/time/kind/class) for windowing. The store now carries `Domain` by never naming
+  it — which also makes it round-trip verbatim (L2.1 G2.1f). `a29fad7`.
+
 ## HOLES
 
 1. **`sqlite-vec` + the retrieval funnel are L2.5, but the CONTRACT/§7.0 name `sqlite-vec` under L2.2.**

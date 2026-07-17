@@ -30,3 +30,10 @@ repos:
         entry: scripts/hooks/no-agpl.sh
         language: script
         pass_filenames: false
+
+      - id: gates-protected
+        name: build loop may not stage gates/
+        entry: scripts/check-gates-protected.sh --staged
+        language: system
+        pass_filenames: false
+        always_run: true

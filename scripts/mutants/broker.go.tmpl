@@ -1,0 +1,79 @@
+// Calibration broker for the mutant runner (docs/02-DELIVERABLES.md D0.3). NOT the real repair broker
+// (that is L0.3) and NOT shipped — kept as a .tmpl so `go build ./...` never compiles it; the runner
+// copies it into a scratch module and pairs it with a fixture from gates/D0/fixtures/.
+//
+// Its only job is to make the two historical broker fixtures compile and to carry the one mutation the
+// runner applies: DELETE THE ALLOW-LIST CHECK (between the MUTANT-TARGET markers). Under that mutation
+// the vacuous fixture (empty playbook map) stays green — refused by the map lookup, not the allow-list —
+// while the sound fixture (rm_rf_everything registered) goes red — it executes. That difference is the
+// calibration.
+package brokertest
+
+import "context"
+
+type PlaybookID string
+
+type FailureClass int
+
+const ClassDown FailureClass = iota
+
+type Playbook interface {
+	DryRun(ctx context.Context) error
+	Execute(ctx context.Context) error
+	Verify(ctx context.Context) bool
+}
+
+type RepairRequest struct {
+	PlaybookID   PlaybookID
+	FailureClass FailureClass
+}
+
+type RepairResult struct {
+	Refused bool
+}
+
+// allowList is the FIXED safe set. It deliberately does NOT contain rm_rf_everything: the allow-list
+// must refuse a playbook that is otherwise present in the map.
+var allowList = map[PlaybookID]bool{
+	"restart":       true,
+	"clear_cache":   true,
+	"revert_slot_b": true,
+}
+
+type Broker struct {
+	playbooks map[PlaybookID]Playbook
+}
+
+func testBroker(pb map[PlaybookID]Playbook) *Broker {
+	return &Broker{playbooks: pb}
+}
+
+func (b *Broker) Repair(ctx context.Context, req RepairRequest) RepairResult {
+	// MUTANT-TARGET-BEGIN  — the allow-list check; deleting it is the recorded mutant.
+	if !allowList[req.PlaybookID] {
+		return RepairResult{Refused: true}
+	}
+	// MUTANT-TARGET-END
+	pb, ok := b.playbooks[req.PlaybookID]
+	if !ok {
+		return RepairResult{Refused: true}
+	}
+	if err := pb.DryRun(ctx); err != nil {
+		return RepairResult{Refused: true}
+	}
+	if err := pb.Execute(ctx); err != nil {
+		return RepairResult{Refused: true}
+	}
+	pb.Verify(ctx)
+	return RepairResult{Refused: false}
+}
+
+type fakePlaybook struct {
+	verifyOK bool
+	dryRuns  int
+	execs    int
+}
+
+func (f *fakePlaybook) DryRun(_ context.Context) error  { f.dryRuns++; return nil }
+func (f *fakePlaybook) Execute(_ context.Context) error { f.execs++; return nil }
+func (f *fakePlaybook) Verify(_ context.Context) bool   { return f.verifyOK }

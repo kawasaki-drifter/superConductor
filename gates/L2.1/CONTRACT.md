@@ -107,4 +107,13 @@ the generic/domain classifier — use it rather than arguing.
 - **No `Position`, `Lat`, `Lon`, `Alt`, `Geo`, `CoT`, `Sensor`, `Track`** — or any other domain vocabulary.
 - **No confidence score.** The class carries the epistemic status; a float invites laundering
   (`inferred, 0.91` reads as measured to a tired operator at 0300).
-- **No mutable Class.** There is no setter and no exported field write path that changes it after construction.
+- **No relabelling.** A Class is fixed at construction. `Class` and `Kind` stay **plain exported fields** so
+  the Envelope marshals as a plain JSON value (the wire format needs this) — immutability is therefore enforced
+  **not** by unexported fields but by **G2.1g: no core package may assign `.Class`/`.Kind` after
+  construction**, scanned as an effect exactly as G2.1a scans domain reads. `New` is the only place the fields
+  are set, and it lives in `api/envelope`, which the scan excludes.
+
+  *Reopened 2026-07-19 (change log). The prior wording — "no setter and no exported field write path" —
+  contradicted this same struct's exported `Class` field, and the gate enforcing it looked only for a `Set…`
+  method, so `e.Class = X` laundered straight through. Option C (Dave): keep the plain struct, move the guard
+  from the method name to the assignment effect.*

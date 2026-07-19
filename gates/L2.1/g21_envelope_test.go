@@ -123,13 +123,37 @@ func TestG21f_DomainRoundTripsVerbatim(t *testing.T) {
 	}
 }
 
-// G2.1g — Class cannot be changed after construction.
+// G2.1g — no core package REASSIGNS an envelope's Class or Kind after construction.
 //
 // A mutable class is a laundering path with extra steps: measured -> inferred -> measured and
 // the citation trail never notices.
-func TestG21g_ClassIsImmutable(t *testing.T) {
-	if hits := scanPkg(t, "api/envelope", `func\s+\(\w+\s+\*Envelope\)\s+Set(Class|Kind)\(`); len(hits) > 0 {
-		t.Fatalf("G2.1g FAILED — a Class/Kind setter exists at %s. Construct a new envelope; do not "+
-			"relabel an existing one.", join(hits))
+//
+// REOPENED 2026-07-19 (Option C — Dave). The original gate scanned api/envelope for a `Set…`
+// METHOD and passed when none existed. But Class is an EXPORTED FIELD, so the laundering path
+// was never a method — it was one statement, `e.Class = envelope.Measured`, and the setter-
+// regex was green over it. That is a proxy (does a setter exist) standing in for the effect
+// (can a Class change after construction) — the exact miss this project keeps making: an
+// import check over stringly-typed coupling, a regex over registration, a path rule beaten by
+// `gate/`. Found by an out-of-loop audit, because the reviewer that wrote this gate shared its
+// blind spot and its self-authored mutant would never have chosen the mutation it missed.
+//
+// The fix keeps the Envelope a plain JSON struct (the wire format needs it) and enforces
+// immutability by the SAME technique as G2.1a, which is the soundest gate in this unit: scan
+// the core for the EFFECT — an assignment to .Class/.Kind — rather than for a method name.
+// api/envelope is excluded (scanCore does this): New legitimately sets the fields at
+// construction there, and only there.
+//
+// Residual, recorded honestly: a plain exported struct can also be built by literal
+// (`envelope.Envelope{Class: X}`), bypassing New's validation. That is a construction-bypass,
+// not a post-construction relabel, and its backstop is the store: Append validates every
+// envelope on the way in (G2.2d). This gate is scoped to reassignment, which is the laundering
+// path the audit named.
+func TestG21g_ClassNotReassignedInCore(t *testing.T) {
+	// `\b` so .Classification is not a hit; `=[^=]` so `==` comparison is not a hit.
+	if hits := scanCore(t, `\.(Class|Kind)\b\s*=[^=]`); len(hits) > 0 {
+		t.Fatalf("G2.1g FAILED — a core package REASSIGNS an envelope's Class/Kind after construction:\n"+
+			"  %s\n"+
+			"That relabels provenance without the citation trail noticing — measured -> inferred -> measured.\n"+
+			"Construct a new envelope through New; never rewrite an existing one's class.", join(hits))
 	}
 }

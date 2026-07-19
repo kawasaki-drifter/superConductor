@@ -1,0 +1,194 @@
+# `gates/L0` — Platform / Appliance: the frozen contract (recovery decision core)
+
+*Written by the reviewer **without reading any implementation** — none exists (`core/supervisor` and
+`core/repair-broker` are unbuilt). `docs/02-DELIVERABLES.md` §D-L0 owns the assertions; `docs/01-ARCHITECTURE.md`
+§5 owns the mechanism; `docs/00-PRODUCT.md` §6 owns the intent. This owns the **signatures**. Read those first;
+this does not restate them.*
+
+**Scope of this pass: L0.1 · L0.2 · L0.3 — the detect → classify → repair core.** These three are one flow and
+each has a mechanical gate tied to a named v1 defect. **L0.4 (flight recorder + heal-loop hysteresis) and L0.5
+(A/B slots) are a later pass; L0.6 (thermal governor) is LIVE and its gate is a hardware measurement on the
+target machine (`docs/02` §D-L0, `docs/01` §5, the two `[MEASURED]` notes) — Dave's, not this one.** That is
+recorded as the reason those are not here, so their absence reads as *deferred*, never as *covered*.
+
+The homes below are the frozen layout's (`docs/05` §2): `core/supervisor/` (watchdog + canary) and
+`core/repair-broker/` (allow-listed remediation). **`docs/` names no home for the failure classifier (L0.2)**;
+that is a real hole — I put it where the mechanism puts it (§5.2: classification happens between the
+supervisor's signal and the broker's selector), split across the two named packages, and I say so below so the
+builder can **argue it back**. That channel is load-bearing — the builder has been right seven times, twice
+about the reviewer's own gates. **If a signature below is wrong, bring the argument; do not route around it.**
+
+Every gate observes an **effect** — a value the production code computes — not a proxy. `core/`, so
+**Python-free** (`docs/05` §2). Each sub-unit is its own compile-isolated gate package (`l01/ l02/ l03/`), so it
+is acceptable the moment its target package lands — the scoped acceptance D0/SPINE used.
+
+---
+
+## L0.1 — Recovery supervisor: liveness + semantic canary → `core/supervisor`
+
+*`docs/02` L0.1 · `docs/01` §5.1. A minimal, Python-free watchdog. Health is **liveness PLUS a semantic
+canary**: fixed prompt, fixed seed, tiny max-tokens, asserted against a golden answer **within a latency
+bound** — catching the **loaded-but-degenerate** state that "port responds" misses. `docs/02` L0.1 verbatim:
+"a loaded-but-degenerate model must be caught — 'port responds' must not pass."*
+
+```go
+package supervisor
+
+import "time"
+
+// Golden is the canary's fixed expected answer. A fixed prompt + fixed seed make the model's
+// response deterministic, so the whole answer is checkable, not merely its shape. PRODUCTION owns
+// this value; the gate references it rather than supplying its own expected answer — the test may
+// not inject the very thing under test (docs/04 #1).
+var Golden string
+
+// LatencyBound is the canary's asserted upper bound. A correct answer that arrives too late is a
+// degenerate/throttled state, not a healthy one.
+var LatencyBound time.Duration
+
+// Canary reports whether a service's semantic-canary response is HEALTHY: it returns true IFF the
+// response equals Golden AND latency is within LatencyBound. A live-but-degenerate model — the
+// port answered, the text is garbage — returns FALSE, and so does a correct answer that breached
+// the latency bound. It is a real predicate: it can, and on a degenerate model MUST, say "no"
+// (docs/04 #8: an exported predicate whose body is a constant is not a predicate).
+func Canary(response string, latency time.Duration) bool
+```
+
+**Forbidden:** a `Canary` whose body is a constant `return true` (accepts a degenerate model — the whole point
+of the semantic canary is that it can reject one) or a constant `return false` (rejects the golden — a health
+check that is never healthy is useless); a `Canary` that ignores `latency` (a throttled-but-correct model reads
+as healthy). **The mutant rule proves both directions go red.**
+
+---
+
+## L0.2 — Failure classification before playbook selection → `core/supervisor` (Classify) + `core/repair-broker` (Select)
+
+*`docs/02` L0.2 · `docs/01` §5.2. **The failure signal is classified BEFORE it reaches the playbook selector.**
+`down` ⇒ restart. `degenerate-by-throttle` (**canary fails while thermal telemetry shows pressure**) ⇒ the
+thermal governor, **never a restart** — restarting a throttled model does not cool the chip; it burns the
+circuit-breaker's budget against a problem restart structurally cannot solve. `docs/02` L0.2 verbatim: "a
+throttle-classified failure must not be able to select restart."*
+
+```go
+package supervisor
+
+// Class is the classified failure signal — the input to the selector, computed from raw health.
+type Class int
+
+const (
+	Healthy              Class = iota // live and the canary passed
+	Down                              // not answering (or degenerate with no thermal cause): restartable
+	DegenerateByThrottle              // canary failed WHILE thermal telemetry showed pressure
+)
+
+// Signal is the raw per-service health observation, before classification.
+type Signal struct {
+	Live            bool // the process answered at all (liveness)
+	CanaryOK        bool // Canary(...) held for this service's response
+	ThermalPressure bool // thermal telemetry showed pressure (Moderate/Heavy) at the canary failure
+}
+
+// Classify reduces a raw Signal to a Class. A canary failure WITH concurrent thermal pressure is
+// DegenerateByThrottle — NOT Down — because that distinction is the ONLY thing standing between a
+// throttled model and a restart it must never receive (§5.2). A live service whose canary passed
+// is Healthy.
+func Classify(s Signal) Class
+```
+
+```go
+package repair // directory core/repair-broker; imported as: repair "superconductor/core/repair-broker"
+
+import "superconductor/core/supervisor"
+
+// Restart and ThermalGovern are the two remediation ids this pass constrains by name (the full
+// playbook set is L0.3's map). They are distinct PlaybookIDs.
+const (
+	Restart       PlaybookID = "restart"
+	ThermalGovern PlaybookID = "thermal-govern"
+)
+
+// Select maps a classified failure to the playbook that addresses it. A DegenerateByThrottle
+// failure selects ThermalGovern and NEVER Restart. A Down failure selects Restart. Selection reads
+// the CLASS the supervisor already computed — it does not re-derive the failure, so it cannot
+// "helpfully" restart a throttle it was told not to.
+func Select(c supervisor.Class) PlaybookID
+```
+
+**Forbidden:** a `Classify` that collapses a throttle (`CanaryOK=false, ThermalPressure=true`) into `Down` —
+that misclassification routes a heat problem to a restart the docs forbid; a `Select` that returns `Restart`
+for `DegenerateByThrottle`, or that ignores its argument (then a genuine `Down` never restarts either). **Both
+directions gated: throttle must not restart, and Down must.**
+
+---
+
+## L0.3 — Repair broker: the allow-list is the *second* line → `core/repair-broker`
+
+*`docs/02` L0.3 · `docs/01` §5.4. The model emits a structured object whose `playbook_id` is a **schema enum**
+(off-list actions unconstructable — the FIRST line). The broker's allow-list is the **SECOND**. `docs/02` L0.3
+verbatim: "the allow-list must refuse an id that is **PRESENT** in the playbook map — v1's test passed an EMPTY
+map, so every id was off-list and it passed with the allow-list DELETED. Nine days live, guarding nothing"
+(docs/04 #9, the vacuous test). Every action: **dry-run → execute → verify → auto-rollback-on-failure.***
+
+```go
+package repair // directory core/repair-broker
+
+import "context"
+
+// PlaybookID identifies a remediation. In production it is a schema enum on the AI-emitted object
+// (§5.4) — the first line of defence. This package is the second.
+type PlaybookID string
+
+// Playbook is one remediation. Run performs the action; the broker wraps it dry-run → execute →
+// verify → rollback. Run's side effect is what the gate observes: a refusal that returns an error
+// but STILL runs the action is a silent-effect lie (docs/04 #14), not a refusal.
+type Playbook struct {
+	Run func(ctx context.Context) error
+}
+
+// Broker holds the KNOWN playbooks and the allow-list of ids permitted to execute. Both are
+// supplied explicitly at construction — there is no path that ships an empty map, which is exactly
+// what made v1's guard vacuous (docs/04 #9).
+type Broker struct { /* unexported */ }
+
+// New builds a broker over a non-empty playbook map and an allow-list.
+func New(playbooks map[PlaybookID]Playbook, allow []PlaybookID) *Broker
+
+// Execute runs the playbook for id and REFUSES (returns an error, runs nothing) any id that is not
+// on the allow-list — INCLUDING an id that is PRESENT in the playbook map. Presence in the map is
+// capability, not permission; the allow-list is permission. An allow-listed, present id runs
+// normally.
+func (b *Broker) Execute(ctx context.Context, id PlaybookID) error
+```
+
+**Forbidden:** an `Execute` that runs a map-present, non-allow-listed id (the v1 defect verbatim); a guard that
+tests only against an EMPTY map (passes with the allow-list deleted — the mutant map is deliberately non-empty
+so the id it refuses is genuinely PRESENT); an `Execute` that refuses EVERYTHING (a broker that heals nothing
+passes the refusal half trivially — the second half, that an allow-listed id runs, is what makes the first
+mean anything).
+
+---
+
+## Holes (recorded, carried into `REVIEW-L0.md`)
+
+- **`docs/` names no home for the L0.2 failure classifier.** `docs/05` §2 lists only `capability/`,
+  `supervisor/`, `repair-broker/` under `core/`. I split L0.2 to follow the mechanism (`docs/01` §5.2):
+  `Classify` with the supervisor that produced the signal; `Select` with the broker that consumes the class.
+  The builder may argue a dedicated `core/classifier` package, or fold both into one — **any home is fine so
+  long as `Classify` produces a `DegenerateByThrottle` distinct from `Down` and `Select` cannot turn the
+  former into `Restart`.** The gate observes those effects, not the package boundary.
+- **The third failure state — canary-fails, no thermal pressure — is not frozen.** `docs/01` §5.2 names only
+  `down⇒restart` and `degenerate-by-throttle⇒governor`. A live-but-degenerate model with no pressure is a
+  real third case; I fold it into `Down` (restart is the defensible remedy) but the gate does **not** bite
+  there — it asserts only the unambiguous throttle case. The builder and Dave may split out a class; that is
+  not this gate's to decide.
+- **`Golden` / `LatencyBound` as package vars are the reviewer's shape.** The property that matters is that
+  the canary is a real predicate keyed to a fixed golden answer and a bound. A builder who prefers a
+  `Canary` type with those as fields, or a config struct, may restructure — the gate needs only to reference
+  production's own golden (not inject its own) and to feed a within-bound and an over-bound latency.
+- **The full dry-run → verify → auto-rollback lifecycle is not gated here.** This pass gates the allow-list —
+  the one property that was "nine days live, guarding nothing." Rollback-on-verify-failure is an effect over a
+  real playbook and lands with L0.3's acceptance against the built broker, or a later gate if the lifecycle
+  grows its own seam.
+- **L0.6 thermal governor is LIVE.** Its gate ("real thermal pressure on the real machine — Nominal@~1620 →
+  Moderate → Heavy@~1535") is a hardware measurement, Dave's (`docs/02` §D-L0). Not gateable in a compiled
+  unit test and deliberately absent here.

@@ -1,133 +1,114 @@
-# REPORT-L1.1 — the origin-aware router: STOPPED at the gate, handed back
+# REPORT-L1.1 — the origin-aware router: built, all nine gates green
 
-**I built nothing.** L1.1 is the next un-built gated unit (D0·L2.1·L2.2·L3.1·L3.2·SPINE done; L3.3 not
-yet gated; L1.2 is a spike; L2.3+ ungated; `services/router` confirmed absent). PHASE 1 gap analysis found
-**two defects in `gates/L1.1/`, both reviewer territory.** `docs/03` §2/§3 forbid the builder from authoring
-anything that decides done; the prompt (§3) is explicit — *"If a gate is wrong: say so with the argument, in
-your report, and stop. Do not route around it."* So I stopped. This is that report.
+The reviewer accepted the round-3 hand-back (REVIEW-L1.1.md): it shipped `gates/L1.1/helpers_test.go`
+(D1) and froze the `open func(name string) (io.ReadCloser, error)` blob seam into CONTRACT (D2, the
+builder's Option A). The gate then compiled and was RED only on the absent `services/router` package
+— the correct "not built yet" state. This round implements that package to the frozen CONTRACT.
 
-The channel that has been right seven times is being used again. Handing this back, not routing around it.
+## What I built
 
----
+`services/router/router.go` — one file, `package router`, no new dependencies. To the CONTRACT
+signatures exactly (nothing added to the exported surface beyond `Session`, which the CONTRACT leaves
+to the builder):
 
-## Defect 1 — `gates/L1.1/helpers_test.go` is absent; the gate cannot compile
+- **`Capability` / `Tier` consts** — the closed vocabularies (§2.2, §2.1).
+- **`Entry`, `Manifest`** — as frozen. `Manifest.Entries` is the construction surface.
+- **`Manifest.Verify()`** — fails on an empty manifest (G1.1b / docs/04 #6), and additionally on any
+  entry with a blank Name or blank Digest: the digest is the whole binding of tier→weights (§2.3), so
+  a blank one attests nothing. Verifying nothing is not verification.
+- **`New`** — fails **closed by refusing to construct** when `available == nil` (docs/04 #13) OR
+  `open == nil` (§2.3 — cannot read ⇒ cannot hash ⇒ cannot verify ⇒ refuse), and rejects a manifest
+  that does not Verify. The roster is copied in and kept unexported/read-only.
+- **`Select`** — capability → **tier eligibility (policy)** → **availability (performance)**, in that
+  order (G1.1d). A cold eligible model means refuse; it never substitutes a warm ineligible one.
+  Higher `Priority` wins, `Name` breaks ties for determinism.
+- **`Serve`** — resolves, then hashes the stream `open(name)` yields and compares to `Entry.Digest`.
+  Mismatch ⇒ refuse; match ⇒ `Session`. This is the technical barrier against `ollama cp`.
+- **`MayUseTool`** — `T3 && !sandboxed ⇒ false`, else true. No exceptions, no flag, no list (§6).
+- **`Session{ Model Entry }`** — my type. Carries the entry whose digest was *confirmed against the
+  actual bytes*, so a caller stamps provenance from the model it truly loaded, never from a name.
 
-`g11_router_test.go` is `package l11` and imports only `context`, `testing`, `superconductor/services/router`.
-It calls **nine identifiers that are defined nowhere in the repo**:
+The roster is read-only in the field: there are **no** `*Router` mutators at all (G1.1g). There are
+**no** verification-bypass strings anywhere (G1.1f) — no skip/no-verify/insecure/trust-tag path exists.
 
-| identifier | used at | what it must encode |
-|---|---|---|
-| `manifestWith(t, ...Entry)` | G1.1a, G1.1d | build a Manifest from entries |
-| `sha256Of(t, blob)` | G1.1a, G1.1d | hash a blob fixture into an `Entry.Digest` |
-| `blobFixture(t, "genuine"/"swapped")` | G1.1a, G1.1d | materialise a model blob on disk |
-| `swapBlobFor(t, name, blob)` | G1.1a | replace the on-disk blob a *name* resolves to (the `ollama cp` move) |
-| `alwaysAvailable` | G1.1a | an availability oracle that returns true |
-| `validManifest(t)` | G1.1c, G1.1e, G1.1g | a well-formed Manifest |
-| `routerFor(t, m)` | G1.1e | construct a Router or `t.Fatal` |
-| `scanPkg(t, pkg, pattern)` | G1.1f, G1.1g | regex-scan a package's source |
-| `join(hits)` | G1.1f, G1.1g | format scan hits |
+## The gates' state — GREEN
 
-**Every other gated unit ships an in-package `helpers_test.go`** — `gates/D0/`, `gates/L2.1/helpers_test.go`,
-`gates/L2.2/helpers_test.go`, `gates/L3/l32/helpers_test.go`. The L3.2 helper even documents the rule:
-*"each gate package is compile-isolated, so it carries its own copy rather than importing across gate packages."*
-`gates/L1.1/` contains only `CONTRACT.md` and `g11_router_test.go`. There is no helper file.
-
-Evidence (`go test -tags gate ./gates/L1.1/`): today it fails on the missing `services/router` package
-(`package superconductor/services/router is not in std … [setup failed]`). That is the expected
-package-doesn't-exist signature check. **But it is not the only error waiting** — the moment I create
-`services/router` with the frozen signatures, compilation fails again on the nine undefined identifiers above.
-**No implementation I write can make this gate green.**
-
-**This is `docs/04` §3 exactly, from the other side of the desk:** *"the reviewer's gates referenced mutants
-`g04`/`g05` that did not exist — a name pointing at nothing, in the gates, in the commit that polices names
-pointing at nothing."* Here the gate references nine helpers that do not exist.
-
-**Why I cannot write them (and did not):** `manifestWith`, `validManifest`, `blobFixture`, `swapBlobFor`,
-`sha256Of` are not neutral scaffolding — they define the gate's ground truth: what a *valid* manifest is, and
-how a blob-swap physically manifests so `Serve` can catch it. Authoring them is authoring the exam
-(`docs/03` §2: *"the builder does not write what's in it … a gate written first cannot be shaped around the
-implementation"*). If I supply them after seeing/writing the router, the gate learns the implementation's
-shape — the one disease `docs/03` §1 names.
-
-### Named remediation for D1
-Ship `gates/L1.1/helpers_test.go` (`//go:build gate`, `package l11`) defining the nine identifiers, authored
-against the frozen CONTRACT **without reading any implementation** (there is none to read — good). `scanPkg`
-and `join` can be lifted verbatim from `gates/L2.1/helpers_test.go` / `gates/L2.2/helpers_test.go`. The
-manifest/blob helpers must be authored fresh — and doing so forces Defect 2 into the open.
-
----
-
-## Defect 2 — G1.1a's blob-source seam is unspecified; it exists only inside the absent helper
-
-G1.1a is labelled *"THE MOST IMPORTANT GATE IN THE PROJECT."* Its whole content: the manifest attests
-`Entry.Digest = sha256(genuine)`; `swapBlobFor` puts *different* bytes where the name `reason-model` resolves;
-`Serve` must **hash the bytes it is about to load and refuse on mismatch**. To do that, `Serve` needs the
-*actual bytes for a name*. The frozen signatures provide no seam for them:
+`go test -tags gate -v ./gates/L1.1/` — all nine ran and passed:
 
 ```
-func New(m Manifest, available func(name string) bool) (*Router, error)   // available: name → bool, no bytes
-func (r *Router) Serve(ctx, c Capability, class string) (Session, error)   // no loader, no path
+--- PASS: TestG11a_DigestMismatchRefusesToServe   (the swap: refused)
+--- PASS: TestG11a2_DigestMatchServes             (the genuine blob: served)
+--- PASS: TestG11b_EmptyManifestFailsVerification
+--- PASS: TestG11c_NilAvailabilityFailsClosed
+--- PASS: TestG11h_NilLoaderFailsClosed
+--- PASS: TestG11d_TierPrecedesAvailability
+--- PASS: TestG11e_T3NeverReachesANonSandboxedTool
+--- PASS: TestG11f_NoVerificationBypass
+--- PASS: TestG11g_NoFieldOverrideOfTheRoster
+PASS
+ok  	superconductor/gates/L1.1	0.171s
 ```
 
-`available` answers *"is it loadable?"* — a bool. Nothing in the frozen surface answers *"what are the bytes
-that will load for this name?"*, which is the only question G1.1a turns on. The name→bytes convention lives
-entirely in `swapBlobFor(t, name, blob)` and `blobFixture` — i.e. **inside the file that is missing (D1).**
+**Both halves of G1.1a pass** — the swap is refused AND the genuine artefact serves — so `Serve` is
+doing real verification, not the vacuous "refuse everything" (or "serve everything") that would
+satisfy one half alone. The digest check accepts the honest blob and rejects only the swapped one.
 
-So the crux of the unit is doubly unspecified: absent from the CONTRACT, and absent from the helper that would
-have implied it. If I pick a convention (content-addressed store at `<dir>/<digest>`? a models dir keyed by
-name? an injected `load func(name)([]byte,error)`?), the not-yet-written `swapBlobFor` must be written to match
-*my* pick — `docs/03` §2's disease, at the single most important gate. This is not a park-and-log fork; it is
-load-bearing shape that must be frozen *before* the implementation, not discovered by it.
+## Exact commands I ran
 
-### Named remediation for D2 — pick one and freeze it in `gates/L1.1/CONTRACT.md`
-The blob-source is load-bearing, so per `docs/03` §2 it belongs in the frozen contract, not hidden in a helper:
+```
+git symbolic-ref --short HEAD                     # main
+go test -tags gate ./gates/L1.1/                  # RED (missing pkg) → after build: ok
+gofmt -l services/router/router.go                # no output
+go vet ./services/router/                         # clean
+go build ./...                                    # clean
+go test ./services/...                            # guard/knowledge ok; router/agent no test files
+go test -tags gate -v ./gates/L1.1/               # 9/9 PASS
+```
 
-- **Option A (recommended — an explicit seam):** add a blob loader to `New`, e.g.
-  `New(m Manifest, available func(name string) bool, open func(name string) (io.ReadCloser, error))`.
-  `Serve` calls `open(name)`, hashes the stream, compares `Entry.Digest`. The gate injects `open` returning
-  the swapped bytes; `swapBlobFor` just changes what `open` yields. This keeps the router pure and testable
-  with no filesystem convention, and matches how `available` is already injected. *(Changes a frozen
-  signature — a CONTRACT change with a reason, which is the reviewer's to make.)*
-- **Option B (a frozen path convention):** state in CONTRACT that a name's blob lives at a content-addressed
-  path derived from a configured store root, passed to `New`. `swapBlobFor` overwrites that path. Requires
-  freezing the store-root parameter and the path derivation in CONTRACT.
-- **Option C:** fold the loader into an existing seam (e.g. `available` becomes
-  `resolve func(name) (blob []byte, ok bool)`). Also a frozen-signature change.
-
-Whichever is chosen, `Serve`'s hash-and-refuse behaviour is then fully buildable and G1.1a becomes a real
-observation of the effect (`docs/03` §5), not a proxy.
-
----
-
-## What is NOT in dispute (so the reviewer knows the rest is ready to build the moment D1+D2 land)
-
-These are fully pinned by the CONTRACT and I have no argument with them:
-- the closed capability/tier vocabularies and `Entry` (exact fields given);
-- `Manifest.Verify()` must fail on empty (G1.1b / `docs/04` #6);
-- `New(..., nil)` must fail closed (G1.1c / `docs/04` #13) — construct-refuse or select-refuse both allowed;
-- `Select` evaluates tier eligibility **before** availability (G1.1d);
-- `MayUseTool`: T3 + non-sandboxed ⇒ false, T3 + sandboxed ⇒ true (G1.1e / `docs/01` §6);
-- no verification-bypass strings (G1.1f); no roster field-override methods (G1.1g).
-
-`Session`'s shape is mine to define (product type); I flag it only so it isn't mistaken for a contract gap.
-
-## Commands I ran
-- `git symbolic-ref --short HEAD` → `main`
-- `find gates/L1.1 -type f` → `g11_router_test.go`, `CONTRACT.md` (no helper file)
-- `grep -rn "func scanPkg" gates/` → defined in `gates/L2.1` and `gates/L2.2` only, **not** L1.1
-- `go test -tags gate ./gates/L1.1/` → `[setup failed]` on the missing `services/router` package
-- `ls services/router` → `No such file or directory`
+Note on `just gates` / `./gates/...`: still RED overall, as expected — gates for un-built units
+import packages that don't exist. Scoped `./gates/L1.1/` is the signal, and it is green.
 
 ## HOLES
-- **H1 (D1)** — `gates/L1.1/helpers_test.go` absent → gate uncompilable. Reviewer ships it.
-- **H2 (D2)** — `Serve`'s name→blob-bytes seam is specified nowhere (not CONTRACT, not helper). Reviewer
-  freezes one of Options A/B/C into `gates/L1.1/CONTRACT.md`.
-- **H3** — `Manifest`'s construction surface (how a gate builds one) is unfrozen; it will be pinned as a
-  side-effect of authoring the helper (H1). `Session`'s shape is mine.
 
-## Anything I think is wrong in GATES/CONTRACT
-D1 and D2 above. G1.1a–g's *intent* is right and needs no change; the unit is un-buildable only because the
-gate's helper file — and with it the blob-source convention G1.1a turns on — was never committed. Both are the
-reviewer's to resolve, and I stopped rather than route around them.
+- **H4 — the classification→tier-eligibility function is specified NOWHERE, and it is load-bearing.**
+  `Select`/`Serve` must decide which tiers may serve at a given classification string, but no docs
+  table defines it. The gates pin exactly **two points**: T1 IS eligible for `"unclassified"` (G1.1a
+  serves the lone T1 entry) and T3 is NOT eligible for `"top-secret"` (G1.1d). docs/01 §2.1 orders
+  trust T1 > T2 > T3 but gives no class→tier map.
 
-Then stop. The reviewer's helper + seam decision is what makes this unit buildable.
+  I implemented a **monotone ceiling** (`classCeiling` / `eligible` in router.go): sensitivity
+  ordering `unclassified < confidential < secret < top-secret`; each class admits tiers at least as
+  trusted as its ceiling — `unclassified→T3`, `confidential→T2`, `secret→T2`, `top-secret→T1`; an
+  **unknown classification fails closed to T1-only** (treated as maximally sensitive). This satisfies
+  both pinned points and is the safe default. But the **confidential/secret rows and the
+  unknown-class rule are my invention** — they are not frozen policy. If the reviewer's mutant pass
+  probes a class other than `unclassified`/`top-secret`, it will be testing my guess, not the spec.
+  **The reviewer owns the real policy; please pin it in CONTRACT (or docs/01 §2) so it is not learned
+  from this implementation's shape.**
+
+- **H5 (minor) — `Session` is unspecified beyond "the builder's".** I made it `Session{ Model Entry }`
+  so provenance is stamped from the verified entry. If the SPINE/report layer needs more from a served
+  session (an opened handle, an engine tag per §3), that shape is still open and I invented the
+  minimum. Not blocking; flagged so a later unit doesn't discover it silently.
+
+- **H6 (observation, not a defect) — `New` calls `Manifest.Verify()` and refuses a bad manifest.**
+  The CONTRACT requires `Verify` to fail on empty and requires nil-seam fail-closed, but does not
+  explicitly say `New` must verify the manifest. I chose to: building a router over a loadout that
+  attests nothing is itself a fail-open. No gate contradicts this, but if the reviewer intends
+  `New` to accept an unverified manifest (deferring the check), say so and I'll split it.
+
+## On GATES.md / CONTRACT
+
+- **There is no `gates/L1.1/GATES.md`.** The gate *tests* in `g11_router_test.go` are the definition
+  of done for this unit (every other signal — CONTRACT, the tests, docs/02 L1.1 — agrees on the same
+  nine behaviours), so I treated the tests as the spec. Flagging only because §1's table names a
+  `GATES.md`; for L1.1 it is absent and the tests stand in for it. Not a blocker.
+- **No disagreement with the frozen CONTRACT or the gates.** The round-3 seam decision (injected
+  `open`) held up cleanly in implementation: the swap is a pure in-memory effect, the router never
+  touches a filesystem, and G1.1a observes the effect directly. I have no correction to hand back.
+
+## Not done — by rule
+
+Per prompt §3: green is necessary, not sufficient. Done also needs every gate to have a recorded RED
+mutant, `/v1/status` = `exercised`, and the reviewer's mutant pass. `gates/L1.1/mutants/` is empty (a
+mutant patches an implementation, so it follows one). I stop here for the reviewer's acceptance pass.

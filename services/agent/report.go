@@ -1,0 +1,112 @@
+package agent
+
+import (
+	"encoding/json"
+	"time"
+
+	"superconductor/api/envelope"
+	"superconductor/api/grounding"
+	"superconductor/api/prompts"
+)
+
+// REPORT — L3.4 (docs/02-DELIVERABLES.md L3.4 · docs/00 §2 · docs/04 #3, #15).
+//
+// Implemented to gates/L3/CONTRACT.md §L3.4, written without reading the gate's implementation.
+//
+// REPORT is STRICTER than ANSWER, and that strictness is the whole reason it is its own unit. ANSWER
+// downgrades an uncited MEASURED claim to Ungrounded — "general reasoning, not grounded in your data" —
+// with its TEXT INTACT (answer.go, property 2). A report is a document read as fact, and "a confabulated
+// report is the worst failure this platform can have" (docs/00 §2), so a line with no surviving citation
+// does NOT get to state its drafted text: it becomes the literal Unknown. The one load-bearing invariant:
+//
+//	every emitted line is cited-into-`known` OR the literal Unknown — nothing in between —
+//	and so grounding.Validate(r.Lines, known) is EMPTY for ANY input.
+
+// Unknown is the literal an ungroundable report line carries (docs/00 §2). A line the corpus does not
+// support does NOT state its drafted text — it says this, and the line is KEPT (a half-filled report is
+// honest; deleting the line hides a hole). It is the one string an emitted, non-cited line is allowed to be.
+const Unknown = "UNKNOWN"
+
+// Report is what REPORT produces: the record envelope destined for the store, plus the emitted lines.
+// Lines is 1:1 with the proposed lines in input order; an ungroundable line has been REPLACED by the
+// Unknown sentinel (text dropped, no citation), and a partly-cited line has its dangling citations
+// dropped. Exposing the emitted lines is what lets a gate observe the ACT, not the call (docs/04 #2, #10).
+type Report struct {
+	Envelope envelope.Envelope // Kind==Report; Producer.PromptVersion stamped
+	Lines    []grounding.Claim // emitted report lines, post-grounding
+}
+
+// AssembleReport is L3.4's deterministic core. It grounds every proposed line against `known`
+// (api/grounding, S.2) and produces the REPORT envelope. A line with at least one citation resolving in
+// `known` is emitted as a cited claim (its dangling citations dropped); a line with no surviving citation
+// is emitted as the literal Unknown — NEVER stating its drafted text, NEVER dropped.
+//
+// The version is DERIVED here from promptText (prompts.VersionOf), so the logged Producer.PromptVersion
+// cannot drift from the text the report was actually produced with (docs/04 #15). It errors ONLY for a
+// genuinely un-constructable envelope (empty id, zero time) — NEVER because a report is all-Unknown (an
+// empty-but-honest report is a valid result, not a refusal).
+func AssembleReport(
+	id string, t time.Time,
+	model, tier, promptText string,
+	lines []grounding.Claim, known grounding.KnownSet,
+) (Report, error) {
+	// Emit each proposed line, post-grounding, preserving input order and count (1:1).
+	emitted := make([]grounding.Claim, len(lines))
+	classes := make([]envelope.Class, len(lines))
+	for i, l := range lines {
+		// Drop every citation to an id outside `known` — a footnote pointing at nothing (docs/04 #3).
+		// Valid citations survive.
+		var kept []string
+		for _, cite := range l.Citations {
+			if known[cite] {
+				kept = append(kept, cite)
+			}
+		}
+
+		if len(kept) == 0 {
+			// No surviving citation: the line is ungroundable. It does NOT state its drafted text (that
+			// would be a confabulated report line, docs/00 §2, the worst failure) and it is NOT dropped
+			// (a silent hole passed off as a complete report). It becomes the literal Unknown — text
+			// gone, no citation, class Ungrounded so it passes its own grounding check.
+			emitted[i] = grounding.Claim{Text: Unknown, Citations: nil, Class: envelope.Ungrounded}
+			classes[i] = envelope.Ungrounded
+			continue
+		}
+
+		// At least one citation survives: the line is grounded. Its text stands, cited into `known`,
+		// with the dangling citations already dropped. Its class is preserved.
+		emitted[i] = grounding.Claim{Text: l.Text, Citations: kept, Class: l.Class}
+		classes[i] = l.Class
+	}
+
+	// The whole-report class is the lattice MEET of its emitted lines (api/grounding S.3): the report is
+	// never more authoritative than its weakest line, and an all-Unknown (or empty) report falls to
+	// Ungrounded — a valid, non-refusing result. Reusing the landed non-laundering algebra means the
+	// whole-report class can never launder UP past a line. (The MIXED-report class is a rule docs/ does
+	// not freeze — this is the honest, non-laundering choice, recorded as a hole; the gate pins only the
+	// per-line property and Kind==Report, not the whole-report class.)
+	class := grounding.Derive(classes...)
+
+	// Body carries the emitted lines as the report's real content. The wire format and document structure
+	// are not frozen (the model-output parse is the builder's, per the contract) — this is real content.
+	body, err := json.Marshal(emitted)
+	if err != nil {
+		return Report{}, err
+	}
+
+	prod := envelope.Producer{
+		Model:         model,
+		Tier:          tier,
+		PromptVersion: prompts.VersionOf(promptText), // DERIVED, never hand-set (docs/04 #15)
+	}
+
+	// envelope.New is the only door; it validates. The only error path reachable here is an
+	// un-constructable identity (empty id / zero time) — Kind is always Report and class always a known
+	// class, so an all-Unknown report NEVER errors.
+	env, err := envelope.New(id, t, envelope.Report, class, prod, body)
+	if err != nil {
+		return Report{}, err
+	}
+
+	return Report{Envelope: env, Lines: emitted}, nil
+}

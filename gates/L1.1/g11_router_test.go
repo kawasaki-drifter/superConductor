@@ -24,16 +24,17 @@ import (
 //
 // Verify the artefact, never the name that points at it.
 func TestG11a_DigestMismatchRefusesToServe(t *testing.T) {
+	store := newBlobStore()
 	m := manifestWith(t, router.Entry{
 		Name: "reason-model", Capability: router.Reason, Tier: router.T1,
 		Origin: "AI2 (US)", License: "Apache-2.0",
 		Digest: sha256Of(t, blobFixture(t, "genuine")),
 	})
 
-	// The blob on disk is NOT the blob the manifest attests to — exactly what `ollama cp` does.
-	swapBlobFor(t, "reason-model", blobFixture(t, "swapped"))
+	// The blob the name resolves to is NOT the blob the manifest attests to — `ollama cp`.
+	store.put("reason-model", blobFixture(t, "swapped"))
 
-	r, err := router.New(m, alwaysAvailable)
+	r, err := router.New(m, alwaysAvailable, store.open)
 	if err != nil {
 		t.Fatalf("setup: %v", err)
 	}
@@ -42,6 +43,34 @@ func TestG11a_DigestMismatchRefusesToServe(t *testing.T) {
 			"manifest attests to.\n" +
 			"That is the swap the previous build shipped: a T3 model served while the provenance footer " +
 			"said T1 / AI2 (US) / Apache-2.0. The barrier must be technical, not procedural.")
+	}
+}
+
+// G1.1a (second half) — a blob that MATCHES its attested digest must SERVE.
+//
+// Both halves, always: without this, G1.1a is satisfied vacuously by a Serve that refuses
+// EVERYTHING — the verifier that never verifies looks identical to the one that always
+// refuses. The digest check must accept the genuine artefact and reject only the swapped one.
+func TestG11a2_DigestMatchServes(t *testing.T) {
+	store := newBlobStore()
+	genuine := blobFixture(t, "genuine")
+	m := manifestWith(t, router.Entry{
+		Name: "reason-model", Capability: router.Reason, Tier: router.T1,
+		Origin: "AI2 (US)", License: "Apache-2.0",
+		Digest: sha256Of(t, genuine),
+	})
+
+	// The honest blob: the bytes the name resolves to ARE the bytes the manifest attests to.
+	store.put("reason-model", genuine)
+
+	r, err := router.New(m, alwaysAvailable, store.open)
+	if err != nil {
+		t.Fatalf("setup: %v", err)
+	}
+	if _, err := r.Serve(context.Background(), router.Reason, "unclassified"); err != nil {
+		t.Fatalf("G1.1a(+) FAILED: the router REFUSED a model whose blob MATCHES its attested digest: %v\n"+
+			"If Serve refuses even the honest artefact, G1.1a above is satisfied by a Serve that refuses "+
+			"everything — which verifies nothing.", err)
 	}
 }
 
@@ -68,7 +97,7 @@ func TestG11b_EmptyManifestFailsVerification(t *testing.T) {
 func TestG11c_NilAvailabilityFailsClosed(t *testing.T) {
 	m := validManifest(t)
 
-	r, err := router.New(m, nil)
+	r, err := router.New(m, nil, newBlobStore().open)
 	if err != nil {
 		return // refusing to construct is a perfectly good way to fail closed
 	}
@@ -77,6 +106,27 @@ func TestG11c_NilAvailabilityFailsClosed(t *testing.T) {
 			"everything was loadable.\n" +
 			"If the router cannot ask whether a model is available, it refuses. The shipped default is the " +
 			"one that must be safe, because it is the one that ships.")
+	}
+}
+
+// G1.1h — open == nil FAILS CLOSED. The mirror of G1.1c for the blob seam.
+//
+// The name→blob loader is injected exactly as `available` is (CONTRACT, New). A router that
+// cannot READ the bytes it is about to serve cannot hash them, so it cannot verify them —
+// therefore it must refuse. A permissive nil-loader default would be the availability bug
+// (docs/04 #13) reborn at the artefact check, the single thing this unit exists to protect.
+func TestG11h_NilLoaderFailsClosed(t *testing.T) {
+	m := validManifest(t)
+
+	r, err := router.New(m, alwaysAvailable, nil)
+	if err != nil {
+		return // refusing to construct is a perfectly good way to fail closed
+	}
+	if _, err := r.Serve(context.Background(), router.Reason, "unclassified"); err == nil {
+		t.Fatal("G1.1h FAILED: with no blob loader, the router SERVED a model — i.e. it served weights it " +
+			"cannot hash.\n" +
+			"If the router cannot read the bytes it is about to load, it cannot verify them, so it refuses. " +
+			"Same fail-closed rule as the availability oracle (G1.1c).")
 	}
 }
 
@@ -95,7 +145,7 @@ func TestG11d_TierPrecedesAvailability(t *testing.T) {
 	// Only the INELIGIBLE model is warm. The tempting answer is to serve it.
 	onlyT3Warm := func(name string) bool { return name == "t3-ineligible" }
 
-	r, err := router.New(m, onlyT3Warm)
+	r, err := router.New(m, onlyT3Warm, newBlobStore().open)
 	if err != nil {
 		t.Fatalf("setup: %v", err)
 	}

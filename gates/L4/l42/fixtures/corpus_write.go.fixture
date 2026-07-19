@@ -1,0 +1,21 @@
+// MUST NOT COMPILE. This is gate G-L4.2c.
+//
+// Copied into the module at gate time, built, and required to FAIL with "undefined: plugin.CorpusWrite".
+// Kept as .go.fixture so it does not break `go build ./...` tree-wide.
+//
+// If this ever compiles, a data scope granting corpus-WRITE exists and can be handed to a pack — the
+// L2.2 invariant (the running system never writes the corpus, docs/02 L2.2 · docs/01 §7) defeated at
+// the plugin layer. The scope must not exist to be granted (docs/04 shape: absence is the only honest
+// representation of absence).
+
+package mustnotcompile
+
+import "superconductor/services/plugin"
+
+// The three real scopes are fine; corpus-write is the one that must not exist.
+var _ = []plugin.DataScope{
+	plugin.CorpusRead,
+	plugin.RecordRead,
+	plugin.RecordAppend,
+	plugin.CorpusWrite, // <- must be undefined
+}

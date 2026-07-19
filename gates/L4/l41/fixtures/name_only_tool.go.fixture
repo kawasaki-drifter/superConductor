@@ -1,0 +1,22 @@
+// MUST NOT COMPILE. This is gate G-L4.1b.
+//
+// Copied into the module at gate time, built, and required to FAIL with a type error on AddTool
+// ("cannot use ... as agent.Tool"). Kept as .go.fixture so it does not break `go build ./...`
+// tree-wide.
+//
+// If this ever compiles, a manifest can advertise a TOOL from a name string with nothing behind
+// it — docs/04 #3, the SeedTools defect, reborn one layer up as a pack manifest. AddTool must take
+// an agent.Tool (which cannot exist without a handler, L3.2), never a bare name.
+
+package mustnotcompile
+
+import (
+	"superconductor/services/plugin"
+	"superconductor/services/router"
+)
+
+func phantom() {
+	m := plugin.NewManifest("ghostpack", []router.Capability{router.Reason}, nil)
+	// A name, and nothing behind it. This is the SeedTools shape; it must not compile.
+	m.AddTool("run_analysis")
+}

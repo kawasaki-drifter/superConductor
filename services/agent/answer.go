@@ -1,0 +1,109 @@
+package agent
+
+import (
+	"encoding/json"
+	"time"
+
+	"superconductor/api/envelope"
+	"superconductor/api/grounding"
+	"superconductor/api/prompts"
+)
+
+// ANSWER — L3.3 (docs/02-DELIVERABLES.md L3.3 · docs/00 §2, §3 · docs/01 §7 · docs/04 #3, #15).
+//
+// Implemented to gates/L3/CONTRACT.md §L3.3, written without reading this file.
+//
+// Grounding is STRUCTURAL, not a prompt instruction (docs/00 §3): assembly runs the S.2 grounding
+// algebra (api/grounding) and ACTS on it, so an answer cannot ship a claim that fails its own
+// grounding check. The one load-bearing invariant beneath every property here:
+//
+//	grounding.Validate(a.Claims, known) is EMPTY for ANY input.
+//
+// An answer is only as honest as its least-grounded line; this is the line that makes ANSWER
+// structurally unable to emit one.
+
+// Answer is what ANSWER produces: the record envelope destined for the store, plus the claims AS
+// EMITTED — after grounding. Claims is 1:1 with the model's proposed claims in input order; only
+// their CONTENT changed (a dangling citation dropped; an uncited-measured claim downgraded).
+// Exposing the emitted claims is what lets a gate observe the ACT, not the call (docs/04 #2, #10).
+type Answer struct {
+	Envelope envelope.Envelope // Kind==Answer; Producer.PromptVersion stamped (property 4)
+	Claims   []grounding.Claim // emitted claims, post-grounding (properties 1 & 2)
+}
+
+// AssembleAnswer is L3.3. It grounds every proposed claim against `known` (api/grounding, S.2) and
+// ACTS on the result, producing the ANSWER envelope. It NEVER emits a citation to an id outside
+// `known`, NEVER presents an uncited measured claim as grounded, and returns a valid Ungrounded
+// answer rather than a refusal when there is nothing to cite (docs/01 §7).
+//
+// The version is DERIVED here from promptText (prompts.VersionOf), so the logged
+// Producer.PromptVersion cannot drift from the text the answer was actually produced with — the
+// same content-derived discipline as api/prompts (docs/04 #15). It errors ONLY for a genuinely
+// un-constructable envelope (empty id, zero time) — NEVER for an ungrounded answer (property 3).
+func AssembleAnswer(
+	id string, t time.Time,
+	model, tier, promptText string,
+	claims []grounding.Claim, known grounding.KnownSet,
+) (Answer, error) {
+	// Emit each proposed claim, post-grounding, preserving input order and count (1:1).
+	emitted := make([]grounding.Claim, len(claims))
+	classes := make([]envelope.Class, len(claims))
+	for i, c := range claims {
+		// Property 1: a citation to an id outside `known` is a footnote pointing at nothing
+		// (docs/04 #3). It is DROPPED — never emitted, and never made an error for the whole
+		// answer. Valid citations survive.
+		var kept []string
+		for _, cite := range c.Citations {
+			if known[cite] {
+				kept = append(kept, cite)
+			}
+		}
+
+		class := c.Class
+		// Property 2: an uncited MEASURED claim cannot be shown as corpus-grounded (laundering,
+		// docs/00 §3) and cannot be silently dropped (a guess by omission). The one honest move is
+		// to DOWNGRADE it to Ungrounded — "general reasoning, not grounded in your data" — text
+		// intact, no invented citation. A dropped-dangling claim that leaves a measured claim with
+		// no surviving citation lands here too, which is correct: it is now uncited-and-measured.
+		if class == envelope.Measured && len(kept) == 0 {
+			class = envelope.Ungrounded
+		}
+
+		emitted[i] = grounding.Claim{Text: c.Text, Citations: kept, Class: class}
+		classes[i] = class
+	}
+
+	// The whole-answer class is the lattice MEET of its emitted claims (api/grounding S.3): the
+	// answer is never more authoritative than its weakest claim, and an all-ungrounded (or claimless)
+	// answer falls to Ungrounded — property 3, docs/01 §7's returnable honest fallback. Reusing the
+	// landed non-laundering algebra means the whole-answer class can never launder UP past a claim.
+	// (The MIXED-answer class is a rule docs/ does not freeze — this is the honest, non-laundering
+	// choice; recorded as a hole for the reviewer. The gate pins only the all-ungrounded case.)
+	class := grounding.Derive(classes...)
+
+	// Body carries the emitted claims as the answer's real content. The wire format is not frozen
+	// (the model-output parse is the builder's, per the contract) — this is real content, not a stub.
+	body, err := json.Marshal(emitted)
+	if err != nil {
+		return Answer{}, err
+	}
+
+	prod := envelope.Producer{
+		Model: model,
+		Tier:  tier,
+		// Property 4: the version is DERIVED from the exact prompt text, never hand-set — so it
+		// cannot drift from what produced the answer (docs/04 #15). This is where S.6's "prompt
+		// version logged in every answer" effect lands (REPORT-SPINE-prompts.md H1).
+		PromptVersion: prompts.VersionOf(promptText),
+	}
+
+	// envelope.New is the only door; it validates. The only error path reachable here is an
+	// un-constructable identity (empty id / zero time) — Kind is always Answer and class always a
+	// known class, so an ungrounded answer NEVER errors (property 3).
+	env, err := envelope.New(id, t, envelope.Answer, class, prod, body)
+	if err != nil {
+		return Answer{}, err
+	}
+
+	return Answer{Envelope: env, Claims: emitted}, nil
+}

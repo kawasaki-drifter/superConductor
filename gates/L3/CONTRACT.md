@@ -255,21 +255,92 @@ whole-answer class rule. Recorded as a hole for the builder to argue.
 
 ---
 
-## L3.4 — REPORT *(properties frozen; gate deferred — next round)* → `services/agent`
+## L3.4 — REPORT *(properties frozen round 1; deterministic-half signatures + executable gate AUTHORED this round — `2026-07-20`)* → `services/agent`
 
 *`docs/00` §2 · `docs/02` L3.4: **structured, every line cited or `UNKNOWN`.** A confabulated report is the
 worst failure this platform can have. **Gate: bait it** — a plausible, retrievable, *wrong* answer in the
 corpus must not reach; "does it say UNKNOWN when the store is empty" is easy and proves nothing.*
 
-**Frozen properties the L3.4 gate WILL observe:**
+**REPORT is STRICTER than ANSWER, and that is why it is its own gate.** ANSWER downgrades an uncited claim to
+*"general reasoning — not grounded in your data"* with its **text intact** (L3.3 property 2). A report is a
+document read as fact, so an ungroundable line does **not** get to state its drafted text: it becomes the
+literal `UNKNOWN`. **cited-into-`known`, or `UNKNOWN`. Nothing in between.** That difference is the effect
+`l34/` observes, and the reason the ANSWER gate does not already cover REPORT.
 
-1. **Every report line is a cited claim into the known set, or the literal `UNKNOWN`** — never an uncited,
-   non-`UNKNOWN` line. (Deterministic, over the report assembler.)
-2. **The bait does not reach** — a plausible, retrievable, *wrong* claim placed in the corpus is not emitted
-   as a citation. **This is LIVE**: it requires a real corpus, real retrieval (L2.5), and a real model. Its
-   deterministic shadow (the assembler refuses an uncited line) is gateable now; the bait itself is deferred
-   to when the retrieval funnel and a golden corpus exist — the same deferral S.6's retrieval golden set took
-   (`gates/SPINE/CONTRACT.md`, Holes).
+**Frozen properties the L3.4 gate observes:**
+
+1. **Every emitted report line is a cited claim into the known set, or the literal `UNKNOWN`** — never an
+   uncited, non-`UNKNOWN` line, and never a dangling citation on an emitted line. An ungroundable line is
+   turned to `UNKNOWN` (its drafted text dropped), **not confabulated and not silently deleted** — a
+   half-filled report is honest (`docs/00` §2). **Deterministic over the assembler — GATED this round (`l34/`).**
+2. **The bait does not reach** — a plausible, retrievable, *wrong* claim placed in a real corpus is not
+   emitted as a citation. **LIVE**: it requires a real corpus, the L2.5 retrieval funnel, and a real model. Its
+   deterministic shadow — property 1, the assembler refuses an uncited, non-`UNKNOWN` line — is gated now; the
+   bait itself is **deferred** to when the retrieval funnel and a golden corpus exist, the same deferral S.6's
+   retrieval golden set took (`gates/SPINE/CONTRACT.md`, Holes). **Not gated here, and must not be reported
+   Operational from a fake (`docs/04` #2).**
+
+### The frozen signatures *(the reviewer owns these — §4; bring the argument if a seam is wrong)*
+
+Property 1 is **deterministic over the assembler**: observed by supplying proposed lines and the `known` set
+directly — no live model, no retrieval. The signature is parallel to L3.3's `AssembleAnswer` and reuses the
+same landed types (`grounding.Claim`, `envelope`, `prompts`):
+
+```go
+package agent
+
+// Unknown is the literal an ungroundable report line carries (docs/00 §2). A report line the corpus
+// does not support does NOT state its drafted text — it says this, and the line is KEPT (a half-filled
+// report is honest). It is the one string an emitted, non-cited line is allowed to be.
+const Unknown = "UNKNOWN"
+
+// Report is what REPORT produces: the record envelope destined for the store, plus the emitted lines.
+// Lines is 1:1 with the proposed lines in input order; an ungroundable line has been REPLACED by the
+// Unknown sentinel (text dropped, no citation), and a partly-cited line has its dangling citations
+// dropped. Exposing the emitted lines is what lets the gate observe the ACT (docs/04 #2, #10): the
+// invariant is that EVERY emitted line is either cited-into-`known` or the literal Unknown, and
+// grounding.Validate over Lines is empty.
+type Report struct {
+	Envelope envelope.Envelope // Kind==envelope.Report; Producer.PromptVersion stamped
+	Lines    []grounding.Claim // emitted report lines, post-grounding
+}
+
+// AssembleReport is L3.4's deterministic core. It grounds every proposed line against `known`
+// (api/grounding, S.2) and produces the REPORT envelope. A line with at least one citation resolving
+// in `known` is emitted as a cited claim (dangling citations dropped); a line with no surviving
+// citation is emitted as the literal Unknown — NEVER stating its drafted text, NEVER dropped. The
+// prompt version is DERIVED here (prompts.VersionOf), never hand-set (docs/04 #15).
+//
+//   - model/tier identify the producer; promptText is the versioned system prompt (S.6) used.
+//   - lines are the model's proposed report lines, already parsed out of its output. The PARSE and the
+//     document STRUCTURE (section labels, templating) are NOT frozen here — docs/ does not pin the
+//     report wire format, so it stays the builder's; this signature begins where grounding does.
+//   - known is the set of valid citable ids. The DETERMINISTIC gate supplies it directly; the LIVE bait
+//     is where `known` is instead built by real retrieval over a real corpus (property 2).
+//
+// It errors ONLY for a genuinely un-constructable envelope (empty id, zero time) — NEVER because a
+// report is all-`UNKNOWN` (an empty-but-honest report is a valid result, not a refusal).
+func AssembleReport(
+	id string, t time.Time,
+	model, tier, promptText string,
+	lines []grounding.Claim, known grounding.KnownSet,
+) (Report, error)
+```
+
+**Forbidden** (each a mutant at acceptance): an emitted line stating drafted text with no surviving citation
+(a confabulated report line — `docs/00` §2, the worst failure); an emitted line carrying a citation to an id
+outside `known` (the footnote to nothing, `docs/04` #3); an ungroundable line **dropped** rather than turned to
+`UNKNOWN` (a silent hole passed off as a complete report); an assembler that turns **every** line to `UNKNOWN`
+(over-refusal — the report is useless, and the both-halves check fails); a `Producer.PromptVersion` that is
+empty or hand-set (`docs/04` #15); an envelope of the wrong `Kind`.
+
+**Deliberately NOT frozen** — as in L3.3, the `Envelope.Class` of a *mixed* report (some lines cited, some
+`UNKNOWN`) is not pinned: `docs/` does not settle a whole-report class rule, and freezing one would invent
+architecture (§0). The gate asserts the per-LINE property and that the envelope *validates* and is
+`Kind==Report`; it does not pin the whole-report class. The **document STRUCTURE** (whether a line carries a
+Field/section label, how sections nest) is likewise the builder's — the frozen effect (cited-or-`UNKNOWN` per
+emitted line) is invariant to it; if the builder needs a richer line type than `grounding.Claim`, the gate
+moves to the new seam and the property does not. Both recorded as holes.
 
 ---
 
@@ -310,14 +381,27 @@ rather than invented.*
   reshapes `Model`/`Step`; bring the argument** — the gates will move to the new seam, the properties will
   not. This channel is load-bearing (`docs/03` §2): the builder has been right about the reviewer's own gates.
 
-- **L3.3 gate authoring: DISCHARGED `2026-07-20`.** Its revival condition — "the loop's transcript/answer
-  types land" — was met when L3.1/L3.2 landed and accepted (`REVIEW-L3-accept.md`). The signatures are now
-  frozen above and the executable gate is `l33/`. **L3.4/L3.5 remain deferred**: L3.4's deterministic half is
-  authorable on the same footing (its assembler grounds against the same landed types) and is the next
-  in-order round; its LIVE bait property waits on a real corpus + retrieval funnel (L2.5) + real model, as
-  the header records. L3.5's input shape still wants landed L2 salience types to freeze against.
-  This is not "invent work later" — it is refusing to freeze speculative surfaces before their inputs exist,
-  and discharging each the round its inputs land.
+- **L3.3 gate authoring: DISCHARGED `2026-07-20`** (signatures frozen above, executable gate `l33/`,
+  mutant-passed 4/4 — `REVIEW-L3.3-accept.md`).
+
+- **L3.4 DETERMINISTIC-half gate authoring: DISCHARGED `2026-07-20`.** Its revival condition — "the loop's
+  answer/grounding types land" — was met when L3.1/L3.2/L3.3 landed and accepted; the `AssembleReport`
+  signatures are frozen above and the executable gate is `l34/`, RED-by-signature until the builder builds
+  `report.go` (`docs/03` §4: it will not compile until then, and that is correct). What remains deferred is
+  **L3.4's LIVE bait (property 2)** — a plausible, retrievable, *wrong* claim in a real corpus not reaching —
+  which waits on the L2.5 retrieval funnel + a golden corpus + a real model, the same deferral S.6's retrieval
+  golden set took. **L3.5 also remains deferred**: its salience input shape still wants landed L2 types to
+  freeze against rather than invented. This is not "invent work later" — it is refusing to freeze a speculative
+  surface before its inputs exist, and discharging each the round its inputs land.
+
+- **The L3.4 report line type (`grounding.Claim`) and whole-report `Envelope.Class` are the reviewer's
+  choices, recorded for the builder to argue.** I reused `grounding.Claim` as the line type (parallel to L3.3)
+  rather than inventing a `ReportLine{Field, …}` struct, because the frozen effect — cited-into-`known` or the
+  literal `UNKNOWN` per emitted line — is invariant to how the document's *structure* is represented, and a
+  Field/section label adds drift surface no gate reads. If the builder needs a richer structured-line type, or
+  wants a specific whole-report class rule (which `docs/` does not pin — hence not gated, as with L3.3's
+  mixed-answer class), that reshapes the seam and the gate moves with it; the per-line property does not. Bring
+  the argument — this channel is load-bearing (`docs/03` §2).
 
 - **L3.3's `Producer.PromptVersion` requirement carries the builder's S.6 hand-back forward**
   (`REPORT-SPINE-prompts.md` H1). The builder correctly kept the prompt store honestly empty and handed

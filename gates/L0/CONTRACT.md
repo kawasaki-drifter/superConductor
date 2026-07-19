@@ -168,6 +168,93 @@ mean anything).
 
 ---
 
+## L0.4 — Flight recorder + heal-loop hysteresis *(deterministic half; signatures + executable gate AUTHORED `2026-07-20`)* → `core/repair-broker`
+
+*`docs/02` L0.4 · `docs/01` §5.5–5.6. The flight recorder is a **structured, local-only, offline-auditable**
+record of playbook firings (§5.5); hysteresis reads it: **the same playbook firing N times in M minutes stops
+healing and goes red** (§5.6). `docs/02` L0.4 verbatim: "an oscillating loop must escalate, not flap." The v1
+failure this reproduces: a self-heal loop that thrashes green-amber-green forever instead of escalating — "the
+difference between self-healing and self-thrashing." Restated by `docs/01` §5.6 and `docs/04` #8 (a predicate
+that cannot say "no" is not a predicate — here the predicate that must be able to say "yes, escalate").*
+
+**Home is a recorded hole** (below): `docs/05` §2 names no package for the flight recorder or hysteresis. I
+freeze it in `core/repair-broker` (package `repair`) because that package owns `PlaybookID` and the
+`dry-run → execute → verify` firing lifecycle that hysteresis governs — the decision "keep firing this playbook
+or escalate" is a repair-broker concern. The builder may argue a dedicated `core/flightrecorder`; the gate
+observes the **effect** (the escalation decision), not the package boundary (as with the L0.2 split). Bring the
+argument (§0) — do not route around a wrong signature.
+
+```go
+package repair // directory core/repair-broker; imported as: repair "superconductor/core/repair-broker"
+
+import "time"
+
+// Firing is one recorded playbook execution: which playbook ran, and WHEN. The timestamp is
+// supplied by the caller (the heal loop's clock) — the recorder does NOT read the wall clock
+// internally, so the hysteresis decision is a pure function of recorded history and the M-minute
+// window is checkable without real waiting (docs/04 #1: the test may not inject the answer, so the
+// gate feeds real timestamps and asserts the mechanism's own windowing, not a supplied verdict).
+type Firing struct {
+	ID PlaybookID
+	At time.Time
+}
+
+// FlightRecorder is the structured, local-only, offline-auditable record of playbook firings
+// (docs/01 §5.5) and the substrate for heal-loop hysteresis (§5.6). It RETAINS firings; the
+// hysteresis decision reads them back — a recorder that forgets its history cannot escalate on
+// repetition, so retention is observed transitively through the decision, not asserted as a proxy.
+type FlightRecorder struct { /* unexported */ }
+
+// NewFlightRecorder builds an empty recorder with a hysteresis threshold: the SAME playbook firing
+// `n` times within a span of length `window` ("N times in M minutes", §5.6) trips escalation. `n`
+// and `window` are supplied explicitly — production may pick its own values, but the MECHANISM the
+// gate exercises is per-playbook counting inside a bounded time window, parameterised so the gate
+// tests the mechanism at a chosen threshold rather than injecting production's exact N/M.
+func NewFlightRecorder(n int, window time.Duration) *FlightRecorder
+
+// Record appends a firing to the recorder.
+func (r *FlightRecorder) Record(f Firing)
+
+// Escalated reports whether hysteresis has TRIPPED: it returns true IFF SOME SINGLE playbook id has
+// at least `n` recorded firings whose timestamps ALL fall within a span of length <= `window`
+// ("the same playbook firing N times in M minutes", §5.6). It is a real predicate:
+//   - on a flapping loop (n same-id firings inside the window) it MUST return true — else the loop
+//     thrashes green-amber-green forever, the v1 self-heal failure (docs/01 §5.6);
+//   - on a loop that is NOT oscillating (too few firings, firings spread beyond the window, or n
+//     firings split across DIFFERENT playbooks) it MUST return false — else it escalates a healthy
+//     service to red and heals nothing.
+// Both directions are gated (docs/03 §4, "both halves, always"). "Same playbook" is load-bearing:
+// n firings across different ids is not an oscillation and must NOT escalate.
+func (r *FlightRecorder) Escalated() bool
+```
+
+**Forbidden:** an `Escalated` whose body is a constant `return false` (never trips — the self-thrashing loop
+ships, docs/04 #8); a constant `return true` (escalates a healthy service, heals nothing — the second half);
+a decision that counts `n` firings **regardless of the time window** (ignores M — an occasional restart over a
+week reads as an oscillation); a decision that counts **total** firings rather than per-playbook (loses "same
+playbook" — two unrelated single-firing playbooks aggregate into a false escalation). **The mutant rule proves
+all four go red.**
+
+**Deliberately NOT frozen / deferred:**
+- **The LIVE half.** A *real* service actually oscillating on the target machine, the flight recorder recording
+  *real* firings over wall-clock time, and the broker actually **refusing to keep re-firing** (escalating to
+  red) is the appliance-track integration `docs/01` §4.1 demands a *real injected fault* for — "kill a real
+  process." It cannot be a compiled unit test and must not be reported Operational from a fake (`docs/04` #2).
+  This pass gates the deterministic decision (the escalation logic over recorded history); the LIVE integration
+  is deferred, exactly as L3.4's LIVE bait is (`REVIEW-L3.4-accept.md`). Recorded so this reads as *deferred*,
+  never *covered*.
+- **Concurrency.** v1's broker "died on concurrent map writes" (`docs/01` §4.1). Whether `Record`/`Escalated`
+  are safe under a concurrent heal loop is a real property, but it is a race gated by the real-fault LIVE pass,
+  not this deterministic one.
+- **Aging / reset.** Whether an old burst ages out once a service stabilises (a trailing window keyed to "now")
+  is a policy `docs/` does not freeze. The gated property is time-absolute: `n` same-id firings within *some*
+  `window`-length span ⇒ escalate. The reset rule is the builder's/Dave's to settle; the gate does not bite it.
+- **The flight recorder's on-disk audit FORMAT.** "Structured, offline-auditable" is a serialisation property;
+  a format regex would be a proxy (`docs/04` — regex-over-source). The gate observes retention transitively
+  (the decision needs the history) and leaves the format to acceptance-time inspection of the real recorder.
+
+---
+
 ## Holes (recorded, carried into `REVIEW-L0.md`)
 
 - **`docs/` names no home for the L0.2 failure classifier.** `docs/05` §2 lists only `capability/`,
@@ -192,3 +279,14 @@ mean anything).
 - **L0.6 thermal governor is LIVE.** Its gate ("real thermal pressure on the real machine — Nominal@~1620 →
   Moderate → Heavy@~1535") is a hardware measurement, Dave's (`docs/02` §D-L0). Not gateable in a compiled
   unit test and deliberately absent here.
+- **`docs/` names no home for the L0.4 flight recorder / hysteresis** — `docs/05` §2 lists only `capability/`,
+  `supervisor/`, `repair-broker/`. I froze it in `core/repair-broker` (owns `PlaybookID` and the firing
+  lifecycle hysteresis governs); the builder may argue a dedicated `core/flightrecorder`. Any home is fine so
+  long as `Escalated` trips on `n` same-id firings within the window and NOT otherwise; the gate observes the
+  decision, not the boundary. Same shape of hole as L0.2's classifier — recorded so a move lands with a reason.
+- **`Firing.At` as a caller-supplied timestamp is the reviewer's shape.** The property that matters is that the
+  window decision is a pure function of history the gate can drive deterministically (not `time.Now()` read
+  inside). A builder who prefers `Record(id PlaybookID, at time.Time)` or an injected clock may restructure —
+  the gate needs only to place firings at chosen instants and read back the escalation verdict.
+- **L0.5 (A/B slots) remains a later pass.** Health-gated atomic switch with auto-revert on failure is its own
+  unit; not authored here.

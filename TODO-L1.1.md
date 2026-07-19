@@ -2,69 +2,42 @@
 
 *Builder memory. State lives here + git, not in context.*
 
-## Status: BLOCKED at PHASE 1 — gate is materially incomplete. Handed back (REPORT-L1.1.md).
+## Status: BUILDING — both hand-back defects RESOLVED by reviewer (REVIEW-L1.1.md).
 
-L1.1 is the next un-built unit with a `gates/<unit>/` dir (D0·L2.1·L2.2·L3.1·L3.2·SPINE done;
-L3.3 not yet gated; L1.2 is a spike; L2.3+ ungated). Confirmed `services/router` does not exist.
+The reviewer accepted the round-3 hand-back, shipped `gates/L1.1/helpers_test.go`, and froze the
+blob seam into CONTRACT (`open func(name string) (io.ReadCloser, error)` on `New`; the builder's
+Option A). Gate now compiles and is RED only because `services/router` is absent — the correct
+"not built yet" state. My job: implement `services/router` to the frozen CONTRACT, turn G1.1a–h green.
 
-**I did not write any implementation.** Two defects in `gates/L1.1/` stop the unit at the gate,
-and both are reviewer territory (method §2/§3 — the builder cannot author what decides done).
+## The gates (from g11_router_test.go — the definition of done)
 
----
+- **G1.1a** DigestMismatchRefusesToServe — swapped blob ⇒ Serve refuses. THE MOST IMPORTANT GATE.
+- **G1.1a(+)** DigestMatchServes — genuine blob (hash==Digest) ⇒ Serve succeeds. (both halves)
+- **G1.1b** EmptyManifestFailsVerification — `Manifest{}.Verify()` returns err.
+- **G1.1c** NilAvailabilityFailsClosed — `New(m, nil, open)` construct-refuses OR Select refuses.
+- **G1.1h** NilLoaderFailsClosed — `New(m, avail, nil)` construct-refuses OR Serve refuses.
+- **G1.1d** TierPrecedesAvailability — top-secret + only-T3-warm ⇒ refuse (never serve the warm T3).
+- **G1.1e** T3NeverReachesANonSandboxedTool — MayUseTool(T3,false)==false; MayUseTool(T3,true)==true.
+- **G1.1f** NoVerificationBypass — no skip/no-verify/insecure/trust-tag strings in prod source.
+- **G1.1g** NoFieldOverrideOfTheRoster — no `*Router` (Set|Override|Update|Patch)…(Tier|Entry|Roster|Portfolio) method.
 
-## The two blocking defects (full argument in REPORT-L1.1.md)
-
-### D1 — `gates/L1.1/helpers_test.go` is ABSENT → the gate cannot compile.
-
-`g11_router_test.go` (package `l11`) calls **9 undefined identifiers**:
-`manifestWith`, `sha256Of`, `blobFixture`, `swapBlobFor`, `alwaysAvailable`, `validManifest`,
-`routerFor`, `scanPkg`, `join`.
-
-Every other gated unit ships an in-package `helpers_test.go` (D0, L2.1, L2.2, L3/l32). L1.1 does not.
-`go test -tags gate ./gates/L1.1/` fails setup on the missing `services/router` package first; once I
-create that package, the 9 undefined identifiers surface. **The gate cannot go green regardless of what
-I build.** I must not author these helpers — `manifestWith`/`validManifest`/`blobFixture`/`swapBlobFor`
-encode the gate's ground truth (what a valid manifest is; how a blob-swap manifests on disk). Same
-pattern as `docs/04` §3 ("the reviewer's gates referenced mutants that did not exist"), from the other side.
-
-### D2 — G1.1a's blob-source seam is unspecified, and it lives ONLY in the absent helper.
-
-G1.1a ("the most important gate in the project") needs `Serve` to hash **the actual blob bytes that
-will load for a model *name*** and compare to `Entry.Digest`. The frozen signatures give no seam for
-those bytes:
-- `New(m Manifest, available func(name string) bool)` — `available` returns a bool, not bytes.
-- `Serve(ctx, c, class) (Session, error)` — no loader arg.
-
-The name→bytes convention (content-addressed store path? injected loader? models dir?) is exactly what
-`swapBlobFor(t, name, blob)` / `blobFixture` would reveal — and that's the absent file. Inventing it =
-the future helper must match my invention = "the gate learns the implementation's shape" (`docs/03` §2,
-the one disease). So I must not.
-
-## Why I did not build the "unambiguous" parts either
-
-Vocabulary consts, `Entry`, `MayUseTool` (T3 tool reach), nil-fail-closed `New`, tier-before-availability
-`Select`, empty-`Manifest` `Verify` are all pinned. But:
-- `Serve`'s body (the crux, D2) cannot be built without inventing gate ground-truth.
-- `Manifest`'s construction shape (exported fields / constructor) is NOT frozen in CONTRACT, yet the
-  absent `manifestWith`/`validManifest` need it — building it now lets the future helper learn my shape.
-- A router with real `Select`/`MayUseTool` but a `Serve` that cannot verify is a stub at the exact point
-  that matters (`docs/04` #4/#8 — "a predicate that cannot say no"). Absence is the honest representation.
-
-So the disciplined move is STOP + hand back, not partial build. Prescribed by prompt §3 and `docs/03` §5.
+## Build plan
+1. `services/router/router.go`: consts (Capability/Tier), `Entry`, `Manifest`+`Verify`,
+   `New` (nil avail OR nil open ⇒ construct-refuse; verify manifest), `Router`, `Select`
+   (capability → tier-eligibility(class) → availability, in that order; refuse if none),
+   `Serve` (Select → open → hash stream → compare Digest → refuse on mismatch), `MayUseTool`,
+   `Session` (mine; carries the verified Entry so the caller can stamp honest provenance).
+2. No bypass strings (G1.1f). No roster mutators (G1.1g).
+3. My own tests (do not count). Then reviewer mutant pass.
 
 ## HOLES
-- H1 (=D1) missing `gates/L1.1/helpers_test.go`. Reviewer must ship it.
-- H2 (=D2) `Serve` blob-source seam absent from CONTRACT and from the (absent) helper. Reviewer must
-  make it explicit — ideally frozen into CONTRACT, since it is load-bearing shape (`docs/03` §2 says a
-  gate must not hide load-bearing shape from the frozen contract).
-- H3 `Manifest`'s construction surface (how the gate builds one) and `Session`'s shape are unspecified.
-  `Session` is mine to define; `Manifest`'s construction must be pinned by the reviewer's helper (H1).
-
-## When D1+D2 are resolved — the build plan (no work done yet)
-1. `services/router/router.go`: consts, `Entry`, `Manifest`+`Verify` (fail on empty), `New` (nil-fail-closed),
-   `Router`, `Select` (tier eligibility filtered BEFORE availability; refuse if none eligible+available),
-   `Serve` (resolve → hash blob via the pinned seam → compare Digest → refuse on mismatch), `MayUseTool`
-   (T3 + non-sandboxed ⇒ false; T3 + sandboxed ⇒ true).
-2. No verification bypass strings anywhere (G1.1f). No `Set/Override/Update/Patch*(Tier|Entry|Roster|Portfolio)`
-   methods (G1.1g).
-3. My own tests (do not count). Then reviewer mutant pass.
+- **H4 (NEW) — the classification→tier-eligibility function is specified NOWHERE.** The gates pin
+  exactly two points: T1 IS eligible for `unclassified` (G1.1a serves it) and T3 is NOT eligible for
+  `top-secret` (G1.1d). docs/01 §2.1 orders trust T1>T2>T3 (open-verified > allied > foreign) but
+  gives no class→tier table. I implemented a **monotone ceiling**: sensitivity ordering
+  unclassified < confidential < secret < top-secret; each class admits tiers up to a ceiling
+  (unclassified→T3, confidential→T2, secret→T2, top-secret→T1); an **unknown class fails closed to
+  T1-only** (treated as maximally sensitive). This satisfies both pinned points and is the safe
+  default, but the confidential/secret rows and the unknown-class rule are MY invention — the
+  reviewer owns the real policy. Flagged in REPORT.
+- (H1/H2/H3 from the prior round: RESOLVED by reviewer — see REVIEW-L1.1.md.)

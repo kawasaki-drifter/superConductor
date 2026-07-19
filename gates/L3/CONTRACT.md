@@ -167,13 +167,13 @@ of an unregistered name returning success.
 
 ---
 
-## L3.3 — ANSWER *(properties frozen; gate deferred — next round)* → `services/agent`
+## L3.3 — ANSWER *(properties frozen round 1; signatures + executable gate AUTHORED this round — `2026-07-20`)* → `services/agent`
 
 *`docs/00` §2 · `docs/02` L3.3: **cited, or explicitly "general reasoning — not grounded in your data." Never
 a fabricated source, never a silent guess.** Grounding is structural (`docs/00` §3), so ANSWER assembly must
 run `api/grounding.Validate` (S.2, built) and ACT on it — this gate observes the act, not the call.*
 
-**Frozen properties the L3.3 gate WILL observe (authored next round against the loop's landed types):**
+**Frozen properties the L3.3 gate observes:**
 
 1. **Never a fabricated source.** An answer that cites an id absent from the known set is refused or the
    citation is dropped — never emitted. (S.2 dangling violation, made a product refusal.)
@@ -186,6 +186,72 @@ run `api/grounding.Validate` (S.2, built) and ACT on it — this gate observes t
    produced it, `== prompts.VersionOf(text)`, non-empty. **This resolves the builder's S.6 hand-back**
    (`REPORT-SPINE-prompts.md` H1): the "prompt version logged in every answer" effect lands here, at the
    first real prompt consumer, not at S.6.
+
+### The frozen signatures *(the reviewer owns these — §4; bring the argument if a seam is wrong)*
+
+The four properties are all **deterministic over the assembler**: they are observed by supplying claims
+directly — no live model is required, so this whole gate is gateable now (the LIVE bait property is L3.4's,
+not L3.3's). The assembly stage — the one `docs/02`/the properties above pin — has this shape:
+
+```go
+package agent
+
+import (
+	"time"
+
+	"superconductor/api/envelope"
+	"superconductor/api/grounding"
+)
+
+// Answer is what ANSWER produces: the record envelope that goes onto the store, plus the claims
+// AS EMITTED — after grounding. Claims is 1:1 with the model's proposed claims in input order;
+// what changed is the CONTENT of each (a dangling citation dropped; an uncited-measured claim
+// downgraded). Exposing the emitted claims is what lets the gate observe the ACT, not the call
+// (docs/04 #2, #10): the invariant is that grounding.Validate(a.Claims, known) is EMPTY for any
+// input — the assembler's output always passes its own grounding check.
+type Answer struct {
+	Envelope envelope.Envelope // Kind==envelope.Answer; Producer.PromptVersion stamped (property 4)
+	Claims   []grounding.Claim // emitted claims, post-grounding (properties 1 & 2)
+}
+
+// AssembleAnswer is L3.3. It grounds every proposed claim against `known` (api/grounding, S.2)
+// and ACTS on the result, producing the ANSWER envelope. It NEVER emits a citation to an id
+// outside `known`, NEVER presents an uncited measured claim as grounded, and returns a valid
+// Ungrounded answer rather than a refusal when there is nothing to cite.
+//
+//   - model/tier identify the producer.
+//   - promptText is the versioned system prompt (S.6) used; its version is DERIVED HERE
+//     (prompts.VersionOf), so the logged Producer.PromptVersion cannot drift from the text the
+//     answer was actually produced with — the same content-derived discipline as api/prompts
+//     (docs/04 #15). Passing the text (not a pre-fetched version) is what makes that structural.
+//   - id/t stamp the envelope identity.
+//   - claims are the model's proposed assertions, already parsed out of its output. The PARSE
+//     (model final-string → claims) is NOT frozen here — docs/ does not pin the answer wire
+//     format, so it stays the builder's to shape; this signature begins where grounding does.
+//
+// It returns an error ONLY for a genuinely un-constructable envelope (empty id, zero time, an
+// unknown Kind/Class from a malformed claim) — NEVER for an ungrounded answer (property 3).
+func AssembleAnswer(
+	id string, t time.Time,
+	model, tier, promptText string,
+	claims []grounding.Claim, known grounding.KnownSet,
+) (Answer, error)
+```
+
+**Forbidden** (each is a mutant next round): an emitted claim carrying a citation to an id outside `known`
+(the footnote-to-nothing, `docs/04` #3, laundered into an answer); an uncited **measured** claim emitted
+still classed `Measured` (presented as grounded — laundering, `docs/00` §3) **or** dropped entirely (a silent
+guess by omission); an `AssembleAnswer` that returns an **error** on an all-ungrounded input (over-refusal,
+`docs/01` §7 — the most common ANSWER case turned into a failure); a `Producer.PromptVersion` that is empty,
+a hand-set literal, or anything other than `prompts.VersionOf(promptText)` (the hand-bumped version ledger,
+`docs/04` #15, at the answer boundary).
+
+**Deliberately NOT frozen:** the `Envelope.Class` of a *mixed* answer (some claims measured-and-cited, some
+ungrounded). `docs/` does not settle whether a mixed answer's overall class is its least-authoritative claim
+or something else, and freezing a rule `docs/` does not pin would be inventing architecture (§0). The gate
+asserts `Envelope.Class == envelope.Ungrounded` only for the **all-ungrounded** case (property 3, which
+`docs/01` §7 *does* pin); the per-claim downgrade (property 2) is asserted on `Claims`, which needs no
+whole-answer class rule. Recorded as a hole for the builder to argue.
 
 ---
 
@@ -244,9 +310,14 @@ rather than invented.*
   reshapes `Model`/`Step`; bring the argument** — the gates will move to the new seam, the properties will
   not. This channel is load-bearing (`docs/03` §2): the builder has been right about the reviewer's own gates.
 
-- **L3.3/L3.4/L3.5 gate authoring is deferred to the next round(s), by design** (see the header). Their
-  properties are frozen above; only the executable files wait for the loop's transcript/answer types to land.
-  This is not "invent work later" — it is refusing to freeze two coupled speculative surfaces at once.
+- **L3.3 gate authoring: DISCHARGED `2026-07-20`.** Its revival condition — "the loop's transcript/answer
+  types land" — was met when L3.1/L3.2 landed and accepted (`REVIEW-L3-accept.md`). The signatures are now
+  frozen above and the executable gate is `l33/`. **L3.4/L3.5 remain deferred**: L3.4's deterministic half is
+  authorable on the same footing (its assembler grounds against the same landed types) and is the next
+  in-order round; its LIVE bait property waits on a real corpus + retrieval funnel (L2.5) + real model, as
+  the header records. L3.5's input shape still wants landed L2 salience types to freeze against.
+  This is not "invent work later" — it is refusing to freeze speculative surfaces before their inputs exist,
+  and discharging each the round its inputs land.
 
 - **L3.3's `Producer.PromptVersion` requirement carries the builder's S.6 hand-back forward**
   (`REPORT-SPINE-prompts.md` H1). The builder correctly kept the prompt store honestly empty and handed

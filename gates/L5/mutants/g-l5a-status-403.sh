@@ -9,7 +9,12 @@
 # error, and out/err stay used.
 set -eu
 
-perl -0pi -e 's{(\n\t\tout, err := reg\.Invoke\(r\.Context\(\), "status", nil\))}{\n\t\thttp.Error(w, "forbidden", http.StatusForbidden)\n\t\treturn$1}' cmd/scd/main.go
+# Anchor repaired 2026-07-20 (reviewer pass, REVIEW-measured-acceptance.md): the /v1/status handler was
+# refactored from a bare `reg` closure into the `(*server).handleStatus` method, so the target is now
+# `s.reg.Invoke` at a single tab of indent, not `reg.Invoke` at two. The OLD regex matched nothing —
+# the mutant applied nothing and the runner reported "did not apply". The mutation itself is unchanged:
+# inject a 403 early-return before the Invoke so the app-facing read rejects instead of answering.
+perl -0pi -e 's{(\n\tout, err := s\.reg\.Invoke\(r\.Context\(\), "status", nil\))}{\n\thttp.Error(w, "forbidden", http.StatusForbidden)\n\treturn$1}' cmd/scd/main.go
 
 # Verify against CODE (comments are not evidence): the 403 return must now be present, before Invoke.
 if ! grep -q 'http.StatusForbidden' cmd/scd/main.go; then

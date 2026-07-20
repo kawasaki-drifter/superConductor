@@ -255,6 +255,101 @@ all four go red.**
 
 ---
 
+## L0.5 — A/B (blue-green) application slots *(deterministic half; signatures + executable gate AUTHORED `2026-07-20`)* → `core/updater`
+
+*`docs/02` L0.5 · `docs/01` §5.7 · `docs/00` §6. "Updates land in the inactive slot; a health check gates the
+atomic switch; failure auto-reverts." This is the §5 recovery principle — **recover by rolling back to
+known-good** — applied to updates. `docs/02` L0.5 verbatim: "Health check gates the atomic switch; failure
+auto-reverts. No APFS snapshots — dropped." The deadly defect the unit exists to catch: shipping a broken slot
+by committing the switch **before, or regardless of,** the health result, with no way back — the appliance
+frozen on a broken version, exactly the class §4.1 warns concentrates here.*
+
+**Home is a recorded hole** (below): `docs/05` §2 lists only `core/{capability,supervisor,repair-broker}` — it
+names **no home for the A/B slots / updater**. I freeze it in a new `core/updater` (package `updater`) because
+`docs/01` §5.7 names the mechanism precisely — "Installed by **our own updater**" — and A/B promotion is a
+deployment concern distinct from the AI-emitted playbooks `repair-broker` owns (so L0.4's "owns `PlaybookID`"
+rationale for folding into `repair` does **not** carry here). The builder may argue folding into
+`core/repair-broker` (the "rollback-to-known-good" recovery owner) or `core/supervisor` (the health-checking
+watchdog) — **any home is fine so long as a healthy update promotes and a failed one auto-reverts, both observed
+through `Active()`.** The gate observes that **effect**, not the package boundary (as with the L0.2 split and
+the L0.4 recorder). Bring the argument (§0) — do not route around a wrong signature.
+
+```go
+package updater // directory core/updater; imported as: updater "superconductor/core/updater"
+
+// SlotID identifies one of the two blue-green application slots. Exactly two exist: the ACTIVE slot
+// serves; the INACTIVE slot is where an update is staged and validated before promotion (§5.7).
+type SlotID string
+
+const (
+	SlotA SlotID = "a"
+	SlotB SlotID = "b"
+)
+
+// SlotManager tracks which slot is currently ACTIVE (serving) and performs health-gated blue-green
+// switches. It retains the active slot across deploys — auto-revert means "keep the slot serving
+// now", which requires knowing which that is; a manager that forgets cannot revert correctly.
+type SlotManager struct { /* unexported */ }
+
+// NewSlotManager builds a manager initially serving `active`.
+func NewSlotManager(active SlotID) *SlotManager
+
+// Active reports the slot currently SERVING. This is the EFFECT every gate observes — never a proxy
+// such as "a switch method was called" (docs/04: a check over the call, not the effect, is how the
+// import-check regression shipped).
+func (m *SlotManager) Active() SlotID
+
+// Deploy stages an update into the INACTIVE slot and attempts to promote it. It runs `health` (which
+// in production probes the freshly-staged inactive slot) and gates the atomic switch on the result:
+//   - health() true  ⇒ the atomic switch happens: the previously-inactive slot becomes Active and
+//     Deploy returns nil. A healthy update MUST take — else the appliance is frozen on the old
+//     version (docs/03 §4, the first half).
+//   - health() false ⇒ AUTO-REVERT: the switch does NOT happen, the candidate never serves, Active
+//     is UNCHANGED (stays on the current known-good), and Deploy returns a non-nil error. A broken
+//     update MUST NOT take (docs/03 §4, the second half — the one that makes the first mean
+//     something). The effect (Active unchanged), not the returned error, is the refusal; an error
+//     returned while the switch STILL happened is a silent-effect lie (docs/04 #14).
+// The health check is a caller-supplied input the gate drives deterministically — the gate feeds a
+// passing/failing check and reads back Active(); it does NOT inject the switch verdict (docs/04 #1).
+// The switch is GATED BY the check: at the instant health() runs, Active still returns the old
+// known-good — validation precedes promotion, never the reverse (an appliance must not serve an
+// unvalidated slot, even transiently).
+func (m *SlotManager) Deploy(health func() bool) error
+```
+
+**Forbidden:** a `Deploy` that never switches (a healthy update never takes — the appliance frozen on the old
+version; caught by G-L05a); a `Deploy` that switches **regardless of** the health result (commits a broken
+slot — the deadliest defect, caught by G-L05b, effect-asserted so an error-but-switched impostor still reddens,
+docs/04 #14); an auto-revert hardcoded to a fixed slot rather than "keep the current active" (silently
+downgrades a healthy appliance to a stale version on any later failed update — caught by G-L05c, which a/b
+alone cannot see); a `Deploy` that switches **before** running the health check (serve-then-validate: briefly
+serves an unvalidated slot though its end state is correct — caught by G-L05d, sampling `Active()` inside the
+health closure). **The mutant rule proves all four go red.**
+
+**Deliberately NOT frozen / deferred:**
+- **The LIVE half.** The *real* atomic filesystem switch (rename/symlink swap) on the target machine, a *real*
+  failing binary or injected fault (`docs/01` §4.1: "kill a real process"), the updater's no-quarantine install
+  (`docs/01` §5.7 — App Translocation), and the content-addressed **checksummed model store re-copying from a
+  pristine cache on real corruption** are appliance-track integration `docs/01` §4.1 demands a *real injected
+  fault* for. They cannot be a compiled unit test and must not be reported Operational from a fake (`docs/04`
+  #2). This pass gates the deterministic decision (health-gated switch + auto-revert over `Active()`); the LIVE
+  integration is deferred exactly as L0.4's LIVE half and L3.4's LIVE bait are (`REVIEW-L3.4-accept.md`).
+  Recorded so this reads as *deferred*, never *covered*.
+- **Atomicity itself.** That the switch is *atomic* (no window where neither slot serves) is a filesystem
+  property observable only against the real rename/swap — the LIVE half. This pass gates the *decision* (healthy
+  ⇒ promote, unhealthy ⇒ keep), not the mechanism's atomicity.
+- **APFS state-volume snapshots.** DROPPED, not deferred (`docs/01` §5.7 `[MEASURED]`, `docs/02` L0.5). A/B
+  covers the *application*; a corrupt state store means re-provision the loadout, and crypto-shred makes an old
+  snapshot a liability. Nothing here gates a snapshot — its absence is by design, not omission.
+- **Concurrency.** Whether `Deploy`/`Active` are safe under a concurrent supervisor is a real property
+  (v1's broker "died on concurrent map writes", `docs/01` §4.1) but it is a race gated by the real-fault LIVE
+  pass, not this deterministic one.
+- **Artifact / version staging.** What is copied into the inactive slot, and its version identity, is irrelevant
+  to the gated decision (only the health result gates the switch). The gate carries no artifact; real staging
+  lands with the LIVE half.
+
+---
+
 ## Holes (recorded, carried into `REVIEW-L0.md`)
 
 - **`docs/` names no home for the L0.2 failure classifier.** `docs/05` §2 lists only `capability/`,
@@ -288,5 +383,11 @@ all four go red.**
   window decision is a pure function of history the gate can drive deterministically (not `time.Now()` read
   inside). A builder who prefers `Record(id PlaybookID, at time.Time)` or an injected clock may restructure —
   the gate needs only to place firings at chosen instants and read back the escalation verdict.
-- **L0.5 (A/B slots) remains a later pass.** Health-gated atomic switch with auto-revert on failure is its own
-  unit; not authored here.
+- **`docs/` names no home for the L0.5 A/B slots / updater** — `docs/05` §2 lists only
+  `core/{capability,supervisor,repair-broker}`. I froze it in a **new `core/updater`** because `docs/01` §5.7
+  names the mechanism ("our own updater") and A/B promotion is a deployment concern distinct from `repair`'s
+  AI-emitted playbooks (so L0.4's "owns `PlaybookID`" fold-into-`repair` rationale does not carry). The builder
+  may argue folding into `core/repair-broker` or `core/supervisor`. Any home is fine so long as a healthy update
+  promotes and a failed one auto-reverts, both observed through `Active()`; the gate observes that effect, not
+  the boundary. Same shape of hole as L0.2's classifier and L0.4's recorder — recorded so a move lands with a
+  reason. **(L0.5 deterministic half authored `2026-07-20`; was previously "a later pass, not authored here".)**

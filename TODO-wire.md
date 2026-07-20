@@ -42,5 +42,17 @@ on the new frontier. Unit = **wire**. Build to `gates/wire/CONTRACT.md` + `docs/
   declaring unbuilt verb routes would advertise surfaces that 404 (the v1 drift). Phase 2 adds verb
   routes to the manifest when it builds them; the content-derived version moves then, by design.
 - **gates/verbs stays RED after this** — once `.run/token` exists its harness boots, then G-VERBS-a
-  reddens on POST 404 (routes unbuilt). That is Phase 2, not this unit.
+  reddens on POST 404 (routes unbuilt). That is Phase 2, not this unit. CONFIRMED: verbs now RED on
+  "POST /v1/ask returned 404, want 401" (was "token missing") — the failure moved forward one phase.
+- **Read surfaces are plain HTTP handlers, NOT registry capabilities.** Only `status` is a registered
+  capability (so only it flips never-fired→exercised). Phase 1's roster/library/transparency wire
+  package funcs directly. If the reviewer wants the reads to be exercised-tracked capabilities, that
+  is an acceptance decision — flag, don't pre-decide.
+
+## RESULT (all against the committed tree, clean-clone real binary)
+- `go test -tags gate ./gates/wire/` → **GREEN** (5.8s). G-WIRE a/b/c/d all pass.
+- `./gates/L5/` GREEN, `./gates/D0/` GREEN — status carve-out + registry intact.
+- `./gates/antipattern/` (A03) RED but count **25→24**: `store.Open` discharged (now has a running
+  caller via /v1/library). A03 stays RED by design until Phase 7 (memory: a03-red-is-expected-ledger).
+- `./gates/verbs/` RED on Phase-2 404 (correct staged state).
 </content>

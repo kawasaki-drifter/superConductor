@@ -1,0 +1,264 @@
+# 07 — The app-facing product API (the H2 spec)
+
+> **STATUS: decisions resolved — ready for the operator to commit.** This file closes hole **H2**
+> (`REPORT-L5.md`, `gates/L5/CONTRACT.md`): *"the agent's app-facing product HTTP API is unspecified in
+> `docs/`."* The method makes the spec a **human decision** — the reviewer and builder are forbidden from
+> inventing the product API (`docs/README.md`, `docs/03-METHOD.md` §0/§3). The four open questions have
+> been decided by the operator (recorded in §7); this document reflects those decisions. It is written for
+> Dave to commit as the spec. Until it is committed, the builder keeps treating L5.2–L5.5 and the A03 seams
+> as H2-blocked.
+
+---
+
+## 0. The one thing this settles, and the principle it settles it with
+
+The appliance already serves exactly one app-facing endpoint — D0's `GET /v1/status`
+(`cmd/scd/main.go`). Every other product surface (Ask, Report, Compute, Library, System, Provision) has
+built, gated, **mutant-accepted** deterministic cores sitting in `services/` with **no HTTP consumer** —
+which is why `TestA03_NoTestOnlyExports` is RED at 25 and `just gates` exits non-zero. That red is
+honest, not a defect: it is the ledger of seams built ahead of the API they ride. This document specifies
+that API so the seams can be wired and A03 can go green **by wiring, never by deletion or a stub**
+(`docs/04` #11/#12).
+
+**The principle is the S.6 pattern applied to the wire** (`docs/02` S.6; `gates/L5/CONTRACT.md` H2's own
+recommendation): **one versioned, content-derived wire-contract manifest is the single source of truth,
+consumed by both the Go server and the Swift client, and gated against the real binary.** There is no
+second list. v1's Ask client shipped a surface that 403'd because the client's idea of the contract
+drifted from the server's; the fix is to make drift **impossible to represent** — both sides derive from
+the same artifact, and a conformance gate boots the real binary and checks it.
+
+---
+
+## 1. The wire manifest — the single source of truth
+
+A versioned artifact at **`api/wire/`** (the home for "contracts everything shares", `docs/05` §2),
+built the same way as `api/prompts/`: **content-derived version, never a hand-bumped integer**
+(`api/prompts/prompts.go:VersionOf`, `docs/04` #15). It enumerates every app-facing route, its method,
+its request shape, and its response envelope shape.
+
+- The **server** serves the manifest at `GET /v1/wire` and stamps its version into a response header
+  (`X-Wire-Version`) on every app-facing response.
+- The **Swift client** carries the manifest as a bundled resource and refuses to talk to a server whose
+  `X-Wire-Version` it does not match — a **legible** refusal ("appliance updated, update the app"), never
+  a silent drift onto a retired shape.
+- The **version is derived from the manifest's own bytes**, so a route or shape change that isn't
+  reflected in a re-derived version is a build-breaking inconsistency, not a runtime surprise.
+
+This is the artifact the L5 conformance gate (§5) reads; it is what makes "the two sides cannot drift"
+mechanically true rather than a promise.
+
+---
+
+## 2. Transport, discovery, and auth
+
+Grounded in `docs/05` §4 (only the agent binds a TCP port; loopback only) and `gates/L5/CONTRACT.md`.
+
+- **Discovery, never a hardcoded port.** The client reads the base URL from `.run/address` (one line,
+  written by `just run`). No compiled-in port on either side.
+- **Loopback only.** Bound to `127.0.0.1`/`::1`, **never `0.0.0.0`** — a reachability precondition and a
+  security invariant (gated today by G-L5b).
+- **JSON over HTTP/1.1.** `Content-Type: application/json` for unary responses; the verbs stream (see
+  §3, `text/event-stream`).
+- **App reads are answered, never rejected for drift.** A read the chrome depends on, presenting the
+  **current declared handshake**, returns `200`, **never `401`/`403`** — the exact v1 drift class (gated
+  by G-L5a). A `401` is reserved for the one honest case below (a missing/stale token), returned
+  legibly with a re-read remedy, never as a silent protocol the client cannot perform.
+
+**Auth (H3) — DECIDED: a per-run capability token, now.** The app-facing surface is authenticated, not
+open loopback. The mechanism reuses the topology that already secures the box rather than adding a PKI:
+
+- `just run` **mints a fresh random token each run** and writes it to **`.run/token` (mode `0600`,
+  owner-only)** — the same owner-readable-only channel as `.run/address`. Only a process running as the
+  same user on the same box can read it; the token dies when the run ends and is re-minted next run.
+- The app reads `.run/token` and presents it as **`Authorization: Bearer <token>`** on every
+  app-facing request. The server rejects a request with a missing/wrong token as **`401`** (legible:
+  *"re-read `.run/token`"*), which the correctly-configured local app never triggers.
+- **`/v1/status` is the one unauthenticated carve-out.** It is D0's **liveness** surface behind the
+  L5.1 health dot and the recovery shell, which must answer even in degraded states *before* the app has
+  read a token — requiring a token for basic liveness would make the health dot fragile in exactly the
+  states it exists for. So `/v1/status` answers `200` tokenless (its shape floor `G-L5a` is unchanged);
+  **every other** app read and verb requires the token. Recorded as the amendment
+  `gates/L5/CONTRACT.md` H3 anticipated; gated by `gates/wire` G-WIRE-a.
+- **The scheme is declared in the wire manifest (§1)**, so the client cannot drift onto a retired
+  handshake — the v1 defect's own fix (single source of truth), now covering auth as well as shape. Any
+  future change to the scheme is a recorded contract change and a **re-derived wire version**.
+- Loopback binding still holds underneath (defense in depth). This is **app transport** auth and is
+  distinct from `core/auth` (S.4), which remains **operator** auth for zeroize/op-access; the mutating
+  provision routes (§3) require the token but zeroize continues to sit behind S.4, not this scheme.
+
+---
+
+## 3. The endpoints
+
+Every route below binds to an **already-frozen Go signature** — the point of this spec is to name the
+consumer, not to invent new shapes. Signatures are quoted so the builder wires, and the reviewer gates,
+against the real symbol.
+
+### Reads (GET) — L5.1 / L5.3 / L5.4
+
+| Route | Surface | Backs onto | Response |
+|---|---|---|---|
+| `GET /v1/status` | L5.1 health dot, L5.4 System | **exists** — `capability.Registry.Status()` | JSON object: capability-name → known state string (`never-fired`\|`exercised`). Unchanged; the floor gate G-L5a already guards it. |
+| `GET /v1/roster` | L5.4 model roster + origin policy, **read-only** | `router.Manifest` (the signed loadout) | array of `{name, capability, tier, origin, resident}` from the manifest entries. **No field override** — read-only by contract (`docs/02` §D-L5). |
+| `GET /v1/library` | L5.3 Library | `services/knowledge` corpus/store (`store.Open`) | array of onboard docs. **`provenance` is sourceable now** (chunk-level, `corpus_chunk`); `source` and **`last_refreshed`** (`docs/02` §D-L5) require a document-level read-model that **provisioning stamps at ingest (Phase 4)** — the store has no `last_refreshed` today. Phase 1 serves the onboard list + `provenance`; the fuller shape completes with provisioning. Read-only. |
+| `GET /v1/transparency` | L5.4 transparency log | the record/`envelope` log | ordered array of envelopes (§4 shape). Read-only. |
+| `GET /v1/wire` | client conformance | `api/wire` manifest | the wire manifest (§1). |
+
+### Verbs (POST) — L5.2 Ask, Report, Compute
+
+**`POST /v1/ask`** — the ANSWER verb (L5.2).
+- Request: `{ "question": string, "voice"?: bool }`.
+- Pipeline the handler wires (all frozen): retrieve → **`funnel.FuseRRF(lists…)` then `funnel.Trim`** to
+  the keep-3–5 candidate set → **`router.Serve(ctx, "reason", class)`** to get the verified model
+  session → model produces proposed claims → **`agent.AssembleAnswer(id, t, model, tier, promptText,
+  claims, known)`** grounds and returns the `Answer`.
+- Response: **DECIDED — streamed** as `text/event-stream` (SSE). The stream is a sequence of provisional
+  `token` events (raw generation, for the live-typing UX) terminated by exactly one authoritative
+  `result` event carrying the full **`Answer` envelope** (§4): `kind: "answer"`, a `class`, a `producer`
+  carrying `model`, `tier`, and the **derived `prompt_version`**, and `claims[]` each `{text,
+  citations[], class}`. An answer with nothing to cite terminates **`class: "ungrounded"`**, **never a
+  4xx, never a fabricated citation** (`docs/00` §2–§3). A mid-stream failure is a terminal `error` event.
+  **The anti-laundering rule for streaming (§4) is load-bearing: `token` events carry no provenance and
+  are provisional; only the terminal `result` envelope is the answer of record.**
+
+**`POST /v1/report`** — the REPORT verb.
+- Request: `{ "request": string }` (the report to draft).
+- Pipeline: same retrieval + serve, then **`agent.AssembleReport(id, t, model, tier, promptText, lines,
+  known)`**.
+- Response: **streamed** (same SSE pattern and terminal-envelope rule as `/v1/ask`). The terminal
+  `result` event carries the **`Report` envelope**: `kind: "report"`, `lines[]` where each line is
+  **either cited or the literal `UNKNOWN`** — never its drafted text uncited, never dropped (`docs/00`
+  §2, the confabulated-report failure).
+
+**`POST /v1/compute`** — the COMPUTE verb (the escape hatch). **DECIDED — full substance in scope.**
+- Request: `{ "question": string }`.
+- Pipeline: the model generates code → the code runs in the **sandbox** (Python-in-sandbox, the one
+  place Python is the point, `docs/05` §2) → the sandbox returns a result → the handler returns **the
+  answer, not the code** (`docs/00` §2).
+- Response: streamed (same terminal-envelope rule); the terminal `result` is a **computation envelope**
+  (`kind: "computation"`, `class: "computed"`). A computed result is `computed` and **can never be
+  silently cited as measured** (`docs/00` §3). The sandbox executor is a **new build unit with its own
+  reviewer-authored gate** (execution isolation, no-network, result-not-code, resource bounds) — in
+  scope, tracked alongside the wiring work, not deferred.
+
+### Provision (POST) — L5.5, online-only. **DECIDED — full substance in scope.**
+
+`POST /v1/provision/ingest`, `POST /v1/provision/refresh`, `POST /v1/provision/dark`. These **mutate**,
+require the §2 token, and are only meaningful while briefly online. Substance is backed by `ingestion/`
+(Python `uv`, provisioning-time, outside the self-heal path, `docs/05` §2). The ingest/refresh pipeline
+is a **new build unit with its own reviewer-authored gate** (provenance stamped at ingest, loadout
+refresh atomicity, the "go dark" transition) — in scope, tracked alongside the wiring work. `dark` is the
+unambiguous return-to-resting-state transition (`docs/02` §D-L5).
+
+---
+
+## 4. Provenance is on every response — the laundering boundary is the wire
+
+Every verb response is an **`api/envelope.Envelope`** (or an array of the `grounding.Claim`s inside one),
+so the four-class provenance boundary the whole platform defends (`docs/00` §3) survives all the way to
+the app:
+
+```
+{ "id", "time", "kind", "class", "producer": { "model", "tier", "prompt_version" }, "body" | "claims" }
+```
+
+- `class` ∈ `measured` | `inferred` | `computed` | `ungrounded` — the **closed set**; the server rejects
+  its own attempt to emit anything else (`envelope.New` refuses an unknown/zero Class). The app renders
+  the class; it must not collapse `measured` and `inferred` into "sourced".
+- `producer.prompt_version` is **derived** from the prompt text (`prompts.VersionOf`), so what the app
+  displays as the provenance of an answer cannot drift from the prompt that produced it.
+- Citations are ids that resolve in the answer's `known` set; a dangling citation was already dropped
+  server-side (`AssembleAnswer`/`AssembleReport`), so the app never renders a footnote pointing at
+  nothing.
+
+**This is the anti-laundering guarantee stated at the API boundary:** the wire carries provenance, and a
+measured claim that lost its citation arrives as `ungrounded`, not as a bare assertion.
+
+**Streaming does not weaken this — it is where it could quietly break.** Grounding happens server-side
+*after* generation (`AssembleAnswer`/`AssembleReport` ground the model's proposed claims), so the raw
+`token` deltas streamed for UX are **pre-grounding and carry no provenance**. The contract is therefore
+explicit: `token` events are **provisional display only**; the terminal `result` envelope is the
+**answer of record**, and the client **must render the terminal envelope's grounded claims/classes as
+the truth** — a token streamed as fluent prose that grounds out to `ungrounded` (or whose citation was
+dropped) must not remain on screen as if sourced. A streaming UI that presented pre-terminal tokens as
+cited would reintroduce exactly the laundering the four classes exist to prevent. The conformance gate
+(§5) asserts the terminal envelope, not the token stream, is what carries provenance.
+
+---
+
+## 5. The conformance gate the reviewer must author (real-binary)
+
+This spec makes L5.2–L5.5 gate-able for the first time. The gates stay the **reviewer's** to write
+(`docs/03` §3); this only says what they must observe, so "L5 runs against the real binary" (`docs/02`
+§D-L5) becomes real:
+
+1. Boot the real binary from a clean clone via `just run` (the G0.1 idiom); read `.run/address` and
+   `.run/token`.
+2. `GET /v1/wire`; assert `X-Wire-Version` on every subsequent response equals the manifest's
+   content-derived version. **A drifted version is red** — this is the v1 defect, mechanized.
+3. **Auth:** a request with the correct `.run/token` bearer is answered `200`; a request with a
+   missing/wrong token is a **legible `401`** (not a hang, not a `500`), and the token scheme the client
+   uses is the one the manifest declares — **a client deriving auth from anything but the manifest is
+   red** (the v1 retired-protocol drift, now covering auth).
+4. `POST /v1/ask` (SSE) with a fixture corpus; assert the stream terminates in exactly one `result`
+   event whose `Answer` envelope is valid, `class` is in the closed set, every citation resolves, an
+   **uncited-measured fixture terminates `ungrounded`**, and `producer.prompt_version` matches the
+   served prompt. **Assert `token` events carry no provenance fields** — provenance lives only in the
+   terminal envelope (§4).
+5. `POST /v1/report`; assert an ungroundable line is the literal `UNKNOWN`, never its drafted text.
+6. `POST /v1/compute`; assert the terminal envelope is `class: "computed"` and returns a result, not the
+   generated code. (The sandbox-isolation gate is the compute unit's own; this only checks the wire.)
+7. G-L5a/G-L5b (already green) continue to hold: an authenticated read is `200` not `403`, loopback-only.
+
+When the handlers exist and this gate is green, the 25 A03 symbols have production callers and **A03 goes
+green by wiring** — the intended discharge.
+
+---
+
+## 6. What this deliberately does NOT specify
+
+- **The recovery shell (L5.6).** Repair/Restart/Zeroize is a **separate, always-alive** surface on the
+  supervisor's blunt primitive, not this HTTP API (`docs/02` §D-L5, `docs/01` §5). It has its own
+  premise ("works when everything is broken") and must not depend on the agent's HTTP layer.
+- **The Swift client itself (H1) — DECIDED: LIVE.** This spec is the **server** side of the wire.
+  L5's client-side conformance (a real device running the real app against the real binary) is accepted
+  as a **LIVE obligation, like L2.3/L0.6** — proven on hardware, not by `just gates`, which stays Go-only.
+  The server-side conformance gate (§5) is what `just gates` owns; the client half is signed off LIVE.
+
+---
+
+## 7. Resolved decisions (operator, this revision)
+
+The four open questions are decided. Recorded here as the rationale-of-record so a later reader knows
+these were chosen, not defaulted:
+
+1. **H1 — Swift client exam → accepted LIVE.** `just gates` stays Go-only; L5 client conformance is a
+   LIVE obligation proven on the real device (like L2.3/L0.6). Reflected in §5–§6.
+2. **H3 — transport auth → a scheme now.** A per-run capability token minted by `just run` into
+   `.run/token` (owner-only), presented as `Authorization: Bearer`, declared in the wire manifest so the
+   client cannot drift. Fully specified in §2; gated in §5.3. *(Chosen over deferral — the operator wants
+   the app-facing surface authenticated from the first cut, not just loopback-scoped.)*
+3. **Ask/Report/Compute responses → streaming (SSE) now.** `text/event-stream` with provisional `token`
+   events and one authoritative terminal `result` envelope. The streaming anti-laundering rule (§4) is
+   the load-bearing consequence and is gated in §5.4.
+4. **COMPUTE and Provision → full substance in scope.** The sandbox executor and the ingest/refresh
+   pipeline are real build units with their own reviewer-authored gates, tracked alongside the wiring
+   work (§3), not deferred.
+
+**Build-queue consequence.** This revision turns the crank on three fronts at once: (a) wire the 25 A03
+seams into the `/v1/*` handlers → A03 goes green; (b) build the per-run token auth + the SSE streaming
+layer + the wire manifest; (c) build two new substance units (sandbox executor, ingest pipeline) with
+their own gates. The reviewer authors the §5 conformance gate and the two new unit gates **before** the
+builder builds each — the method's order is unchanged.
+
+---
+
+## 8. Change log
+
+- *(rev 1 — operator decisions folded in)* App-facing product HTTP API, S.6 single-source-of-truth wire
+  manifest, the three verbs + read surfaces bound to frozen signatures, real-binary conformance gate
+  defined. **Decisions:** H1 client conformance LIVE; H3 per-run `.run/token` bearer auth (declared in
+  the manifest); Ask/Report/Compute stream via SSE with an authoritative terminal envelope and an
+  explicit streaming anti-laundering rule; COMPUTE (sandbox executor) and Provision (ingest pipeline) in
+  scope as gated units. Discharges the A03 built-but-unwired ledger by wiring. Ready for operator commit.
+- *(draft)* Initial H2 spec — authored for operator review with four open decisions.

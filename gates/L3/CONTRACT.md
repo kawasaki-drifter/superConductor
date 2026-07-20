@@ -344,7 +344,7 @@ moves to the new seam and the property does not. Both recorded as holes.
 
 ---
 
-## L3.5 — Proactivity Tier 2 *(properties frozen; gate deferred — next round)*
+## L3.5 — Proactivity Tier 2 *(properties frozen round 1; signatures + executable gate AUTHORED this round — `2026-07-20`)* → `services/agent`
 
 *`docs/01` §2.4 · `docs/02` L3.5: a **pulled, never-pushed** "worth a look" list; **deterministic salience**;
 each entry carries **why** it surfaced. **Tier 3 is not built.** The governing rule (`docs/01` §2.4): the
@@ -362,17 +362,101 @@ decides *what to say* once surfacing is justified.*
    registration — Tier 3 is *unconstructable*, not merely unbuilt (`docs/00` §4 shape: absence is the honest
    representation of absence).
 
-*Home is not named in `docs/` (hole below); the ranker leans on the record/store (L2), partly built. Gated
-next round when its input shape (over `envelope.Envelope` conditions) can be frozen against landed L2 types
-rather than invented.*
+*Revival condition (round 1): "gated next round when its input shape can be frozen against landed L2 types
+rather than invented." **MET** — L2.1 (`envelope.Envelope`) and L2.2 (the record store) landed and were
+accepted, so the ranker's input is a real, frozen type, not a speculative one. This is that round.*
+
+### The frozen signatures *(the reviewer owns these — §4; bring the argument if a seam is wrong)*
+
+All three properties are **deterministic over the ranker**: observed by handing `Rank` candidate envelopes
+directly — no model, no store, no retrieval. The input is `[]envelope.Envelope` (landed, L2.1); there is no
+LIVE half, because salience by design touches no model (§2.4), so CI green is *sufficient* for this unit.
+
+```go
+package agent
+
+import (
+	"time"
+
+	"superconductor/api/envelope"
+)
+
+// Surfaced is one entry of the Tier-2 "worth a look" list: the record it points at, and WHY it
+// surfaced. Why is non-empty for every emitted entry — an entry with no reason is a Tier-3 alarm
+// wearing a Tier-2 badge (docs/01 §2.4, property 2). Exposing Why (not just an ordered id list) is
+// what lets the gate observe the ACT — that a reason was computed — not merely a proxy for it.
+type Surfaced struct {
+	Entry envelope.Envelope // one of the input candidates (never a phantom — docs/04 #3)
+	Why   string            // non-empty; why this record is worth a look
+}
+
+// Rank is L3.5 — the WHOLE proactivity machine. It orders the candidate records by deterministic
+// salience and returns the "worth a look" list. It is the "whether/how to surface" half of §2.4:
+// determinism decides the order and the reason; the model decides nothing here.
+//
+//   - It takes NO model. "The model never decides that something is important" (§2.4) — a model
+//     argument is forbidden by the signature, and its absence is enforced by this file compiling
+//     against exactly this shape.
+//   - It is PULL-ONLY: a function that RETURNS the list. There is no push, callback, channel, or
+//     subscription parameter — Tier 3 is unconstructable, not merely unbuilt (docs/00 §4). A push
+//     surface would not return []Surfaced, so it cannot be added without the gate ceasing to compile.
+//   - now anchors any recency component DETERMINISTICALLY. Passing the clock (never time.Now() inside)
+//     is what makes salience reproducible; a hidden wall-clock read is the defect gate (a) exposes.
+//   - candidates are the records to rank, pulled by the caller from the L2 record store.
+//
+// It returns ONE Surfaced per candidate, ranked — it invents none (no phantom) and drops none. The
+// order is TOTAL and STABLE: a function of the candidates' CONTENT, not their input position, so
+// permuting the input yields the same output order (property 1). The presentation THRESHOLD — the
+// top-K cut the operator actually sees — is L5.2's, NOT the ranker's (see "Deliberately NOT frozen").
+func Rank(now time.Time, candidates []envelope.Envelope) []Surfaced
+```
+
+**The four gates (`l35/`), each observing an effect, each a mutant at acceptance:**
+
+- **G-L3.5a — reproducible.** The same `(now, candidates)` ranked repeatedly yields the identical order.
+  Catches a ranker that ranges a Go map or reads a hidden clock — the nondeterminism-by-iteration class that
+  killed v1's broker (§4.1), in the proactivity surface.
+- **G-L3.5b — total order.** Permuting the input does not change the output order. Tied candidates must break
+  by a content-derived key, never by input position. Catches an unstable `sort.Slice` (which *passes* a — the
+  two gates are not redundant).
+- **G-L3.5c — every surfaced entry carries a non-empty why** (property 2).
+- **G-L3.5d — bijection onto the candidates** (properties 1 & 3): every emitted entry is a real input record
+  (no phantom, `docs/04` #3) and every candidate appears exactly once (no drop, no duplicate).
+
+**Forbidden** (each a mutant at acceptance): an order that differs across calls on identical input
+(nondeterministic salience); an order that depends on input position (an unstable tie-break); a surfaced entry
+with an empty/whitespace `Why` (a Tier-3 alarm in Tier-2 clothing); a surfaced `Entry` whose id is not among
+the candidates (a phantom in the list, `docs/04` #3); a candidate dropped or duplicated by `Rank` (the drop
+belongs at L5.2's cut). A `Model`/callback/channel parameter on `Rank` is forbidden by the signature itself
+(the gate stops compiling — that IS the check, as with L3.3/L3.4).
+
+**Deliberately NOT frozen:**
+
+- **The salience FORMULA.** `docs/` names the *concept* (deterministic ordering, each entry reasoned) but no
+  scoring function. Freezing one would invent architecture (§0) and teach the gate a shape `docs/` does not
+  pin. The gates observe determinism, reason, and grounding — never *which* record ranks first — so a builder
+  is free to choose (and defend) the formula; the properties hold for any deterministic total order.
+- **The surface THRESHOLD ("whether" to show).** `Rank` is frozen to rank ALL candidates (one Surfaced each);
+  the top-K / floor that decides what the operator actually sees is L5.2's presentation cut. `docs/01` §2.4
+  emphasises *ordering* for Tier 2, and `docs/00` §4 puts "worth a look" as the top of a list you chose to
+  open. Freezing the ranker to also FILTER would (a) pin a threshold `docs/` does not, and (b) make every gate
+  vacuous whenever the filter emptied the test input. **If the builder intends the ranker to filter, bring the
+  argument** — the gate moves to `Rank` returning a subset and the properties follow; this channel is
+  load-bearing (`docs/03` §2). Recorded as a hole below.
+- **`now` in the signature.** Injected so recency is reproducible; if salience is intended to be purely
+  time-agnostic the builder may argue `now` away — the gate drops the parameter, the properties do not move.
 
 ---
 
 ## Holes (recorded, carried into `REVIEW-L3.md`)
 
 - **`docs/` names no home for L3.5 (proactivity).** `docs/05` §2 names `services/agent` for *"thin loop,
-  tools, ANSWER/REPORT"* — L3.1–L3.4 — but not the salience ranker. Provisional home: `services/agent`
-  (or a `salience` subpackage). The builder may argue it.
+  tools, ANSWER/REPORT"* — L3.1–L3.4 — but not the salience ranker. **FROZEN this round to `services/agent`
+  (package `agent`), alongside L3.1–L3.4** — the ranker is part of the agent, talks to no new layer, and a
+  same-package home adds no import surface. The builder may still split it into a `services/agent/salience`
+  subpackage; that reshapes the import path, the gate moves with it, and the properties do not. A standing
+  `docs/05` §2 hole (it should name the salience home), same class as L0.2/L0.4/L0.5's home holes — a `docs/`
+  edit, not a gate.
 
 - **The `Model` interface shape (`Turn`/`Step`) is the reviewer's.** The frozen *properties* (required
   injected model+registry, bounded steps, tool-calls dispatch through the registry, the answer comes from the
@@ -390,9 +474,12 @@ rather than invented.*
   `report.go` (`docs/03` §4: it will not compile until then, and that is correct). What remains deferred is
   **L3.4's LIVE bait (property 2)** — a plausible, retrievable, *wrong* claim in a real corpus not reaching —
   which waits on the L2.5 retrieval funnel + a golden corpus + a real model, the same deferral S.6's retrieval
-  golden set took. **L3.5 also remains deferred**: its salience input shape still wants landed L2 types to
-  freeze against rather than invented. This is not "invent work later" — it is refusing to freeze a speculative
-  surface before its inputs exist, and discharging each the round its inputs land.
+  golden set took. **L3.5 gate authoring: DISCHARGED `2026-07-20`** — its revival condition ("input shape
+  frozen against landed L2 types") was met when L2.1/L2.2 landed; the `Rank`/`Surfaced` signatures are frozen
+  above and the executable gate is `l35/`, RED-by-signature until the builder builds the ranker. Unlike L3.4,
+  L3.5 has **no LIVE half**: salience touches no model, so its CI green is sufficient. This is not "invent work
+  later" — it is refusing to freeze a speculative surface before its inputs exist, and discharging each the
+  round its inputs land.
 
 - **The L3.4 report line type (`grounding.Claim`) and whole-report `Envelope.Class` are the reviewer's
   choices, recorded for the builder to argue.** I reused `grounding.Claim` as the line type (parallel to L3.3)

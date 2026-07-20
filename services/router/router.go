@@ -70,6 +70,18 @@ type Entry struct {
 	License    string
 	Digest     string // sha256 of the blob. REQUIRED.
 	Priority   int
+
+	// Resident marks membership in the ALWAYS-RESIDENT tier (docs/01 §1/§2.2a — embedder,
+	// reranker, guard, ASR, injection screener are always resident; the primary reasoning model
+	// and the hot-swap specialist are NOT — they load on demand and have their own budget lines).
+	// Only Resident entries are charged against the resident-set ceiling (CheckResidentBudget).
+	Resident bool
+
+	// ResidentBytes is the entry's attested resident memory footprint, in bytes, measured at
+	// provisioning. REQUIRED (>0) for a Resident entry: a resident model that attests no footprint
+	// is how "always resident" accretes silently (docs/01 §1), so it is refused — the mirror of
+	// Verify's blank-digest rule. Ignored for a non-resident entry.
+	ResidentBytes int64
 }
 
 // Manifest is the signed loadout: the provisioning-time list of portfolio entries. Entries is the
@@ -95,6 +107,43 @@ func (m Manifest) Verify() error {
 			return fmt.Errorf("router: manifest entry %d (%q) has no digest — the tier is bound to the "+
 				"weights via the digest (§2.3), so a blank digest attests nothing", i, e.Name)
 		}
+	}
+	return nil
+}
+
+// CheckResidentBudget refuses a loadout whose ALWAYS-RESIDENT set exceeds the RAM ceiling — at
+// provisioning time. It is a pure function of the manifest (callable before New/Serve), so the
+// overflow is caught online and REFUSED, never discovered in the field (docs/01 §1, docs/02 L2.6;
+// the refuse-not-discover shape of docs/04 #6, already the spine of Verify).
+//
+//   - The charge is the SUM of ResidentBytes over the Resident entries — not the largest, not the
+//     first. Non-resident entries are NOT charged, whatever their ResidentBytes (they load on
+//     demand against their own budget lines, docs/01 §1).
+//   - A Resident entry with ResidentBytes <= 0 attests no footprint ⇒ refused, whatever the
+//     ceiling: that is the hole through which "always resident" accretes silently (docs/01 §1),
+//     the mirror of Verify's blank-digest rule. Checked per-entry during the walk, so it refuses
+//     even when the summed set would otherwise fit.
+//   - "Exceeds" is strict: charge > ceiling ⇒ error; charge == ceiling ⇒ nil (it fits). The docs
+//     freeze "overflow", not the exact boundary — see gates/L2.6/CONTRACT.md Holes.
+//
+// ceiling is the always-resident budget in bytes — a PROVISIONING INPUT, not a constant, because
+// docs/01 §1 gives a RANGE (~5–7 GB); pinning an exact ceiling here would freeze policy the docs
+// leave open (cf. classCeiling).
+func (m Manifest) CheckResidentBudget(ceiling int64) error {
+	var charge int64
+	for i, e := range m.Entries {
+		if !e.Resident {
+			continue
+		}
+		if e.ResidentBytes <= 0 {
+			return fmt.Errorf("router: resident entry %d (%q) attests no footprint (ResidentBytes=%d) — "+
+				"the always-resident tier must not drift silently (docs/01 §1)", i, e.Name, e.ResidentBytes)
+		}
+		charge += e.ResidentBytes
+	}
+	if charge > ceiling {
+		return fmt.Errorf("router: always-resident set (%d bytes) exceeds the RAM ceiling (%d bytes) — "+
+			"refusing at provisioning, not discovering the overflow in the field (docs/01 §1)", charge, ceiling)
 	}
 	return nil
 }

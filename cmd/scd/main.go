@@ -1,13 +1,21 @@
-// Command scd is the superConductor appliance daemon — the D0 skeleton's run target. It serves
-// /v1/status from the capability registry and nothing else yet: D0 ships no product capability
-// (docs/02-DELIVERABLES.md). As deliverables land they register their capabilities here; the topology
-// in docs/05-REPO.md §4 (supervisor + router + knowledge + agent) is the destination, not D0's shape.
+// Command scd is the superConductor appliance daemon — the app-facing agent process (docs/05 §4:
+// only the agent binds a TCP port, loopback only, and it serves /v1/status + the app API). It is the
+// host for BUILD-QUEUE Phase 1: the transport floor of docs/07-APP-API.md — a per-run capability
+// token, the content-derived wire manifest, and the authenticated read surfaces (roster, library,
+// transparency) alongside D0's tokenless /v1/status liveness carve-out.
 //
-// /v1/status answers with NO model runtime present — status is skeleton-truth, not a model probe.
+// What it does NOT do yet: the verbs (/v1/ask, /v1/report, /v1/compute) and provision are Phase 2/3/4
+// and are deliberately absent — no stub routes (docs/04 #11/#12: absence is the only honest
+// representation of absence). The roster is empty until provisioning seeds a loadout (Phase 4); that
+// empty is the honest cold state, exactly as api/prompts' catalog and the corpus are empty until
+// their producers run.
 package main
 
 import (
 	"context"
+	"crypto/rand"
+	"crypto/subtle"
+	"encoding/hex"
 	"encoding/json"
 	"flag"
 	"fmt"
@@ -19,8 +27,27 @@ import (
 	"path/filepath"
 	"syscall"
 
+	"superconductor/api/envelope"
+	"superconductor/api/wire"
 	"superconductor/core/capability"
+	"superconductor/services/knowledge"
+	"superconductor/services/router"
 )
+
+// server holds the daemon's app-facing dependencies. Constructed once in main; the handlers close
+// over it. Every field is a real, running dependency — there is no field that exists only to make a
+// handler look wired.
+type server struct {
+	reg   *capability.Registry
+	store *knowledge.Store
+	// loadout is the signed portfolio the roster reads (docs/07 §3). It is EMPTY until provisioning
+	// writes one (Phase 4); an empty roster is the honest cold state, not a stub — the handler really
+	// reads this manifest, and the manifest really has no entries yet.
+	loadout router.Manifest
+	// token is the per-run capability token (docs/07 §2). Minted once at startup, compared in
+	// constant time by requireToken. It dies with the run.
+	token string
+}
 
 func main() {
 	runDir := flag.String("run-dir", ".run", "runtime state directory (docs/05-REPO.md §4)")
@@ -47,19 +74,39 @@ func main() {
 		log.Fatalf("scd: %v", err)
 	}
 
-	mux := http.NewServeMux()
-	mux.HandleFunc("/v1/status", func(w http.ResponseWriter, r *http.Request) {
-		out, err := reg.Invoke(r.Context(), "status", nil)
-		if err != nil {
-			http.Error(w, err.Error(), http.StatusInternalServerError)
-			return
-		}
-		w.Header().Set("Content-Type", "application/json")
-		_, _ = w.Write(out)
-	})
+	// The knowledge store — the one file (docs/01 §7). Opening it discharges store.Open from a
+	// running process (the /v1/library read below reads it). An unprovisioned store reads empty,
+	// which is the honest cold state, not an error.
+	store, err := knowledge.Open(filepath.Join(*runDir, "store.db"))
+	if err != nil {
+		log.Fatalf("scd: store: %v", err)
+	}
+	defer func() { _ = store.Close() }()
 
-	// Loopback only, never 0.0.0.0 (docs/05-REPO.md §4). Ephemeral port: a hardcoded one would collide
-	// with a developer's other instance, and the gate reads .run/address rather than guessing.
+	// Mint the per-run capability token (docs/07 §2). It is written to .run/token BEFORE .run/address
+	// so run.sh's wait-for-address guarantees a reader that sees the address also sees the token.
+	token, err := mintToken()
+	if err != nil {
+		log.Fatalf("scd: token: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(*runDir, "token"), []byte(token+"\n"), 0o600); err != nil { // #nosec G306 -- owner-only by intent
+		log.Fatalf("scd: writing token: %v", err)
+	}
+
+	s := &server{reg: reg, store: store, token: token}
+
+	mux := http.NewServeMux()
+	// /v1/status is the tokenless liveness carve-out (docs/07 §2): the health dot and recovery shell
+	// need it BEFORE the app has read a token. It carries the wire version but is NOT behind auth.
+	mux.HandleFunc("/v1/status", s.withWireVersion(s.handleStatus))
+	// The authenticated product surface (docs/07 §2: every read but /v1/status requires the token).
+	mux.HandleFunc("/v1/wire", s.product(s.handleWire))
+	mux.HandleFunc("/v1/roster", s.product(s.handleRoster))
+	mux.HandleFunc("/v1/library", s.product(s.handleLibrary))
+	mux.HandleFunc("/v1/transparency", s.product(s.handleTransparency))
+
+	// Loopback only, never 0.0.0.0 (docs/05 §4). Ephemeral port: a hardcoded one would collide with a
+	// developer's other instance, and the gate reads .run/address rather than guessing.
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		log.Fatalf("scd: listen: %v", err)
@@ -81,10 +128,145 @@ func main() {
 		_ = srv.Shutdown(context.Background())
 	}()
 
-	log.Printf("scd: serving /v1/status at %s (pid %d)", addr, os.Getpid())
+	log.Printf("scd: serving app API at %s (wire %s, pid %d)", addr, wire.Version(), os.Getpid())
 	if err := srv.Serve(ln); err != nil && err != http.ErrServerClosed {
 		log.Fatalf("scd: serve: %v", err)
 	}
+}
+
+// mintToken returns a fresh random per-run token (docs/07 §2). 32 bytes of crypto/rand, hex-encoded:
+// unguessable, and re-minted every run so a leaked token dies with the process.
+func mintToken() (string, error) {
+	b := make([]byte, 32)
+	if _, err := rand.Read(b); err != nil {
+		return "", fmt.Errorf("reading random token: %w", err)
+	}
+	return hex.EncodeToString(b), nil
+}
+
+// withWireVersion stamps X-Wire-Version on the response (docs/07 §1: every manifest-governed response
+// carries the version). It does NOT enforce auth — used for /v1/status, the tokenless carve-out.
+func (s *server) withWireVersion(h http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("X-Wire-Version", wire.Version())
+		h(w, r)
+	}
+}
+
+// product wraps a handler with the two floor invariants of the authenticated surface: the wire
+// version is stamped, and the per-run token is REQUIRED (docs/07 §2). A missing/wrong token is a
+// legible 401 — never a 200 (fail-open, the L1.1 `available == nil` disease) and never a 403 (the v1
+// "surface that 403'd" drift class).
+func (s *server) product(h http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("X-Wire-Version", wire.Version())
+		if !s.tokenOK(r) {
+			w.Header().Set("WWW-Authenticate", "Bearer")
+			http.Error(w, "unauthorized: present the per-run token as `Authorization: Bearer <token>` "+
+				"(re-read .run/token; docs/07 §2)", http.StatusUnauthorized)
+			return
+		}
+		h(w, r)
+	}
+}
+
+// tokenOK reports whether the request bears the current per-run token. The comparison is
+// constant-time so a wrong token cannot be distinguished from the right one by timing. An absent or
+// malformed Authorization header is simply a non-match — the honest 401 case.
+func (s *server) tokenOK(r *http.Request) bool {
+	const prefix = "Bearer "
+	h := r.Header.Get("Authorization")
+	if len(h) <= len(prefix) || h[:len(prefix)] != prefix {
+		return false
+	}
+	got := h[len(prefix):]
+	return subtle.ConstantTimeCompare([]byte(got), []byte(s.token)) == 1
+}
+
+func (s *server) handleStatus(w http.ResponseWriter, r *http.Request) {
+	out, err := s.reg.Invoke(r.Context(), "status", nil)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	_, _ = w.Write(out)
+}
+
+func (s *server) handleWire(w http.ResponseWriter, _ *http.Request) {
+	writeJSON(w, wire.Current())
+}
+
+// rosterRow is the roster shape docs/07 §3 documents: read-only, one row per loadout entry. The keys
+// map 1:1 to router.Entry (Name/Capability/Tier/Origin/Resident).
+type rosterRow struct {
+	Name       string `json:"name"`
+	Capability string `json:"capability"`
+	Tier       string `json:"tier"`
+	Origin     string `json:"origin"`
+	Resident   bool   `json:"resident"`
+}
+
+func (s *server) handleRoster(w http.ResponseWriter, _ *http.Request) {
+	rows := []rosterRow{} // non-nil so an empty loadout serves `[]`, never `null`
+	for _, e := range s.loadout.Entries {
+		rows = append(rows, rosterRow{
+			Name:       e.Name,
+			Capability: string(e.Capability),
+			Tier:       string(e.Tier),
+			Origin:     e.Origin,
+			Resident:   e.Resident,
+		})
+	}
+	writeJSON(w, rows)
+}
+
+// libraryRow is the onboard-doc shape docs/07 §3 serves in Phase 1: provenance is the only key the
+// corpus store exposes today (chunk-level). source/last_refreshed complete when provisioning stamps a
+// document read-model at ingest (Phase 4) — gating them now would couple Phase 1 to Phase 4, which is
+// why gates/wire G-WIRE-d asserts only provenance here.
+type libraryRow struct {
+	ID         string `json:"id"`
+	DocID      string `json:"doc_id"`
+	Provenance string `json:"provenance"`
+	Text       string `json:"text"`
+}
+
+func (s *server) handleLibrary(w http.ResponseWriter, r *http.Request) {
+	chunks, err := s.store.Retrieve(r.Context(), knowledge.RetrieveQuery{TopK: knowledge.MaxLimit})
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	rows := []libraryRow{} // non-nil → an unprovisioned corpus serves `[]`, not `null`
+	for _, c := range chunks {
+		rows = append(rows, libraryRow{ID: c.ID, DocID: c.DocID, Provenance: c.Provenance, Text: c.Text})
+	}
+	writeJSON(w, rows)
+}
+
+func (s *server) handleTransparency(w http.ResponseWriter, r *http.Request) {
+	entries, err := s.store.Query(r.Context(), knowledge.Query{Limit: knowledge.MaxLimit})
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	if entries == nil {
+		entries = []envelope.Envelope{} // non-nil → an empty record serves `[]`, not `null`
+	}
+	writeJSON(w, entries)
+}
+
+// writeJSON marshals v as the app-facing content type. A marshal failure is a 500 — the surface never
+// writes a partial or wrong-typed body.
+func writeJSON(w http.ResponseWriter, v any) {
+	body, err := json.Marshal(v)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	_, _ = w.Write(body)
 }
 
 func appendPID(path string, pid int) error {

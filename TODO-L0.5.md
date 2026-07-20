@@ -22,7 +22,7 @@ argument to fold into `repair-broker`/`supervisor`; I accept `core/updater` — 
 1. [DONE] Build `core/updater/slots.go` to the frozen signatures.
 2. [DONE] `go test -tags gate ./gates/L0/l05/` → GREEN.
 3. [DONE] `go build ./...`, `go vet` clean; accepted gates l01–l04 unaffected.
-4. Write REPORT-L0.5.md. Mutants + /v1/status + reviewer pass are the reviewer's, not mine.
+4. [DONE] Write REPORT-L0.5.md. Mutants + /v1/status + reviewer pass are the reviewer's, not mine.
 
 ## HOLES
 - **Home = `core/updater`.** I accept the reviewer's most-spec-faithful reading (`docs/01` §5.7

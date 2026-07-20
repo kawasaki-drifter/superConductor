@@ -105,6 +105,24 @@ func main() {
 	mux.HandleFunc("/v1/library", s.product(s.handleLibrary))
 	mux.HandleFunc("/v1/transparency", s.product(s.handleTransparency))
 
+	// The write surface (docs/07 §3): the verbs and provision. BUILD-QUEUE Phase 2 gates ONLY that
+	// they fail authentication CLOSED — the write-side complement to the reads above. They are bound
+	// behind the SAME per-run-token middleware (s.product), so a missing/wrong token is a legible 401
+	// (never 200 fail-open — the L1.1 disease on the most sensitive surface; never 403 — the v1 drift
+	// class), and the current token is admitted. Behind auth the verb BODY is a separately-gated,
+	// deferred unit (docs/07 §5 conformance gate, blocked on H-verbs-a: no fixture-model injection
+	// surface, and the LIVE Ollama inference binding — Entry→agent.Model — does not exist yet). So the
+	// admitted request gets an HONEST 501, not a fabricated answer: absence is the only honest
+	// representation of absence (docs/04 #11/#12), and a stub that streamed a made-up answer would be
+	// the lie this method forbids. These are NOT in the api/wire manifest — the manifest advertises
+	// conformant surfaces; a 501 is not one yet. They join it when the streaming pipeline lands.
+	for _, path := range []string{
+		"/v1/ask", "/v1/report", "/v1/compute",
+		"/v1/provision/ingest", "/v1/provision/refresh", "/v1/provision/dark",
+	} {
+		mux.HandleFunc(path, s.product(s.handleVerbNotBuilt))
+	}
+
 	// Loopback only, never 0.0.0.0 (docs/05 §4). Ephemeral port: a hardcoded one would collide with a
 	// developer's other instance, and the gate reads .run/address rather than guessing.
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
@@ -181,6 +199,24 @@ func (s *server) tokenOK(r *http.Request) bool {
 	}
 	got := h[len(prefix):]
 	return subtle.ConstantTimeCompare([]byte(got), []byte(s.token)) == 1
+}
+
+// handleVerbNotBuilt answers an AUTHENTICATED request to a write-surface route whose body is not yet
+// built. It runs ONLY after s.product has admitted the token, so it never sees an unauthed request —
+// its job is to be the honest terminal for the deferred verb substance. 501 Not Implemented is the
+// legible "this handler does not exist yet" (RFC 9110 §15.6.2), distinct from a built verb's own
+// contract (docs/07 §3: a built verb streams 200-SSE and an ungroundable answer terminates
+// `ungrounded`, never 4xx — that rule governs an ANSWER, not an unbuilt handler). When the Phase-2
+// pipeline lands (retrieve → funnel → router.Serve → model → agent.AssembleAnswer, behind its own
+// conformance gate), this is replaced by the real streaming handler and A03's verb seams discharge.
+func (s *server) handleVerbNotBuilt(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusNotImplemented)
+	_ = json.NewEncoder(w).Encode(map[string]string{
+		"error": "verb not yet built: authenticated, but the grounded-answer pipeline for " + r.URL.Path +
+			" is a deferred unit (docs/07 §5) blocked on the fixture-injection surface (H-verbs-a) and the " +
+			"LIVE inference binding. This route enforces the per-run token; it does not fabricate an answer.",
+	})
 }
 
 func (s *server) handleStatus(w http.ResponseWriter, r *http.Request) {

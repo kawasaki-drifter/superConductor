@@ -10,13 +10,16 @@ package prompts
 //
 // `api/`, and Python-free — the only home docs/ names for prompt artifacts (docs/05 §2).
 //
-// NOTE (honest absence, not a stub): the catalog `sources` below is EMPTY. No docs/ names any prompt
-// content and no consumer exists yet — L3 answer-production is unbuilt, so nothing runs a prompt.
-// Registering invented prompt text now would fabricate field-real input to make G-S6b bite, and
-// docs/00 §42 (IMMUTABLE) says grounding/citation is STRUCTURAL, not a prompt instruction — inventing
-// an answer prompt is a product decision this pass must not make. The registration MECHANISM is
-// complete and every future entry derives its version through it; the store is empty because the
-// absence is real. See TODO-SPINE-prompts.md ## HOLES H1 and REPORT-SPINE-prompts.md.
+// NOTE (BUILD-QUEUE Phase 2): the catalog now registers the ANSWER (`ask`) and REPORT prompts the
+// verbs serve. This was deliberately empty until docs/ named a consumer — and docs/07-APP-API.md §3/§4
+// + docs/08-MODEL-BOUNDARY.md now do: the `/v1/ask` and `/v1/report` verbs exist, stream a grounded
+// answer of record, and stamp `producer.prompt_version` DERIVED from the served prompt (docs/07 §4).
+// Writing the prompt TEXT is builder implementation of a docs-sanctioned surface, not inventing a
+// product. The invariant docs/00 §42 (IMMUTABLE) still holds and is visible here: these prompts may
+// ASK the model to cite, but grounding/citation is STRUCTURAL — enforced by agent.AssembleAnswer /
+// AssembleReport (which downgrade an uncited-measured claim and replace an ungroundable report line
+// with the literal UNKNOWN), NOT by the words below. The prompt cannot launder; the algebra does the
+// enforcing. Every entry derives its version through newPrompt — there is no hand-bumped integer.
 
 import (
 	"crypto/sha256"
@@ -59,10 +62,33 @@ func newPrompt(name, text string) Prompt {
 	return Prompt{Name: name, Version: VersionOf(text), Text: text}
 }
 
-// sources is the prompt catalog: (name, text) pairs. EMPTY today — see the package note. Real prompts
-// are added here (never a pre-computed version — only name and text), and their versions derive
-// through newPrompt. Adding a prompt is adding a line here; there is no second list to keep in sync.
-var sources = []struct{ name, text string }{}
+// sources is the prompt catalog: (name, text) pairs. Real prompts are added here (never a pre-computed
+// version — only name and text), and their versions derive through newPrompt. Adding a prompt is adding
+// a line here; there is no second list to keep in sync.
+//
+// `ask` and `report` are the Phase-2 verb prompts (docs/07 §3). They instruct grounded, cited answering;
+// the STRUCTURAL grounding that actually enforces it lives in agent.AssembleAnswer/AssembleReport (see
+// the package note, docs/00 §42) — the text asks, the algebra enforces.
+var sources = []struct{ name, text string }{
+	{
+		name: "ask",
+		text: "You are superConductor's answer engine, running air-gapped on the operator's own " +
+			"appliance. Answer the operator's question using only the corpus context provided below. " +
+			"State each factual claim separately and cite the id of the corpus chunk that supports it. " +
+			"If the corpus does not support a claim, say so plainly as general reasoning rather than " +
+			"guessing — never invent a citation to make an unsupported claim look sourced. Draw a claim " +
+			"as `measured` only when it is taken from a cited corpus chunk.",
+	},
+	{
+		name: "report",
+		text: "You are superConductor's report engine, running air-gapped on the operator's own " +
+			"appliance. Draft the requested report using only the corpus context provided below. " +
+			"Every line that states a fact must cite the id of the corpus chunk that supports it. A " +
+			"line the corpus does not support must not state a drafted claim as if it were established: " +
+			"leave it explicitly unknown rather than confabulating a source. A half-known report that is " +
+			"honest about its gaps is worth more than a complete-looking one that is not.",
+	},
+}
 
 // registry is the store, built once from sources. Names() and Get() read it — the list and the store
 // are the same object, so the "second list" drift (docs/02 L3.2) has nowhere to live.

@@ -1,0 +1,349 @@
+package main
+
+// The Ask/Report verb substance — BUILD-QUEUE Phase 2 (docs/07-APP-API.md §3-§4, docs/08 §3).
+//
+// This file is SHARED production wiring: it calls the real retrieval funnel (knowledge.FuseRRF/Trim),
+// the real origin-aware router (router.Serve verifies the artefact), the real agent loop
+// (agent.NewLoop/Run), the real grounding (agent.AssembleAnswer/AssembleReport), the real
+// content-derived provenance (prompts.VersionOf, inside Assemble*), and the SSE encoder below. It is
+// identical across the production and the //go:build gate builds — only the ENGINE's inputs differ:
+//
+//   - production (`just build`, //go:build !gate): wireVerbs leaves s.verbs == nil because the LIVE
+//     Ollama ModelProvider (docs/08 §2) and a provisioned loadout do not exist yet, so the verbs
+//     answer an honest 501 (handleVerbNotBuilt). No fabrication path is compiled in.
+//   - gate (SCD_BUILD_TAGS=gate, //go:build gate): wireVerbs injects a fixture engine — a scripted
+//     agent.Model, a fixture corpus, and a fixture router — so the SAME pipeline below streams a real
+//     grounded answer the substance gate observes. Only the model's proposed claims are scripted.
+//
+// Grounding is STRUCTURAL, not a prompt instruction (docs/00 §42): a claim the model proposes as
+// `measured` but whose citation is not in the retrieved known-set is DOWNGRADED to `ungrounded` by
+// AssembleAnswer, and an ungroundable report line becomes the literal UNKNOWN in AssembleReport —
+// here, on the wire, not by asking the model nicely.
+
+import (
+	"context"
+	"crypto/rand"
+	"encoding/hex"
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"strings"
+	"time"
+
+	"superconductor/api/envelope"
+	"superconductor/api/grounding"
+	"superconductor/api/prompts"
+	"superconductor/services/agent"
+	"superconductor/services/knowledge"
+	"superconductor/services/router"
+)
+
+// verbEngine orchestrates the grounded-answer pipeline for the Ask and Report verbs. It is nil in a
+// production build (see the file doc); when non-nil every field is a real running dependency.
+type verbEngine struct {
+	// corpus is the retrievable set of citation ids the funnel grounds against. In production this
+	// would back onto knowledge.Store; under gate it is the fixture corpus (docs/08 §3). Retrieval and
+	// the funnel (FuseRRF/Trim) run over it identically.
+	corpus []knowledge.Chunk
+	// provider binds a verified router.Session to a driveable model (docs/08 §1). Scripted under gate,
+	// the LIVE Ollama client in production.
+	provider agent.ModelProvider
+	// rtr resolves and artefact-verifies the reasoning model (router.Serve, §2.3).
+	rtr *router.Router
+	// class is the classification the router serves at (docs/01 §2.1).
+	class string
+	// askPrompt/reportPrompt are the served, versioned prompt artifacts (api/prompts). Their derived
+	// version is what AssembleAnswer/AssembleReport stamp into producer.prompt_version (docs/07 §4).
+	askPrompt    prompts.Prompt
+	reportPrompt prompts.Prompt
+	// now/newID stamp each envelope's identity. Injected so the pipeline holds no clock/rng of its own.
+	now   func() time.Time
+	newID func() string
+}
+
+// proposedClaim is one claim as the MODEL proposes it, pre-grounding. This parse of the model's output
+// into claims is the builder's (per gates/L3 §L3.3: "the model-output parse is the builder's"). The
+// fixture model emits exactly this shape; a production engine's output is parsed into it too.
+type proposedClaim struct {
+	Text      string   `json:"text"`
+	Citations []string `json:"citations"`
+	Class     string   `json:"class"`
+}
+
+// modelOutput is the model's proposed answer/report: a list of claims. Reused for both verbs — Ask
+// grounds them with AssembleAnswer, Report with AssembleReport (which maps them to lines).
+type modelOutput struct {
+	Claims []proposedClaim `json:"claims"`
+}
+
+// --- the wire envelopes (docs/07 §4 shape; json tags are the app-facing contract) --------------------
+
+type wireProducer struct {
+	Model         string `json:"model"`
+	Tier          string `json:"tier"`
+	PromptVersion string `json:"prompt_version"`
+}
+
+type wireClaim struct {
+	Text      string   `json:"text"`
+	Citations []string `json:"citations"`
+	Class     string   `json:"class"`
+}
+
+type wireAnswer struct {
+	Kind     string       `json:"kind"`
+	Class    string       `json:"class"`
+	Producer wireProducer `json:"producer"`
+	Claims   []wireClaim  `json:"claims"`
+}
+
+type wireReport struct {
+	Kind     string       `json:"kind"`
+	Class    string       `json:"class"`
+	Producer wireProducer `json:"producer"`
+	Lines    []wireClaim  `json:"lines"`
+}
+
+// tokenDelta is a provisional streamed token (docs/07 §4): raw pre-grounding text, carrying NO
+// provenance — the answer of record is the terminal `result` envelope, never a token.
+type tokenDelta struct {
+	Text string `json:"text"`
+}
+
+// handleAsk is the /v1/ask verb. It runs behind s.product (the per-run token is already checked).
+// Without an engine wired it is the honest 501 (production, LIVE provider deferred).
+func (s *server) handleAsk(w http.ResponseWriter, r *http.Request) {
+	if s.verbs == nil {
+		s.handleVerbNotBuilt(w, r)
+		return
+	}
+	var req struct {
+		Question string `json:"question"`
+		Voice    bool   `json:"voice,omitempty"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		http.Error(w, "ask: malformed request body (docs/07 §3: {question})", http.StatusBadRequest)
+		return
+	}
+	s.verbs.streamAnswer(w, r, req.Question)
+}
+
+// handleReport is the /v1/report verb. Same shape; drafts a report whose ungroundable lines are UNKNOWN.
+func (s *server) handleReport(w http.ResponseWriter, r *http.Request) {
+	if s.verbs == nil {
+		s.handleVerbNotBuilt(w, r)
+		return
+	}
+	var req struct {
+		Request string `json:"request"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		http.Error(w, "report: malformed request body (docs/07 §3: {request})", http.StatusBadRequest)
+		return
+	}
+	s.verbs.streamReport(w, r, req.Request)
+}
+
+// streamAnswer runs the answer pipeline and streams it: provisional token deltas, then exactly one
+// authoritative `result` envelope (docs/07 §3-§4). The token deltas carry no provenance; the terminal
+// envelope carries the grounded claims and the derived prompt version.
+func (e *verbEngine) streamAnswer(w http.ResponseWriter, r *http.Request, question string) {
+	ctx := r.Context()
+	sw, ok := newSSEWriter(w)
+	if !ok {
+		http.Error(w, "ask: streaming unsupported", http.StatusInternalServerError)
+		return
+	}
+
+	known, contextText := e.retrieveKnown(question)
+	proposed, model, err := e.generate(ctx, e.askPrompt.Text, question, contextText)
+	if err != nil {
+		sw.event("error", map[string]string{"error": err.Error()})
+		return
+	}
+
+	// Provisional generation for the live-typing UX — pre-grounding, no provenance (docs/07 §4).
+	for _, c := range proposed {
+		sw.event("token", tokenDelta{Text: c.Text})
+	}
+
+	ans, err := agent.AssembleAnswer(e.newID(), e.now(), model.Name, string(model.Tier),
+		e.askPrompt.Text, toClaims(proposed), known)
+	if err != nil {
+		sw.event("error", map[string]string{"error": err.Error()})
+		return
+	}
+
+	// The one authoritative envelope. Provenance (class, producer, citations) lives ONLY here.
+	sw.event("result", wireAnswer{
+		Kind:     string(ans.Envelope.Kind),
+		Class:    string(ans.Envelope.Class),
+		Producer: wireProducer(ans.Envelope.Producer),
+		Claims:   toWireClaims(ans.Claims),
+	})
+}
+
+// streamReport runs the report pipeline. An ungroundable line surfaces as the literal UNKNOWN
+// (AssembleReport), never its drafted prose, never dropped (docs/00 §2).
+func (e *verbEngine) streamReport(w http.ResponseWriter, r *http.Request, request string) {
+	ctx := r.Context()
+	sw, ok := newSSEWriter(w)
+	if !ok {
+		http.Error(w, "report: streaming unsupported", http.StatusInternalServerError)
+		return
+	}
+
+	known, contextText := e.retrieveKnown(request)
+	proposed, model, err := e.generate(ctx, e.reportPrompt.Text, request, contextText)
+	if err != nil {
+		sw.event("error", map[string]string{"error": err.Error()})
+		return
+	}
+
+	for _, c := range proposed {
+		sw.event("token", tokenDelta{Text: c.Text})
+	}
+
+	rep, err := agent.AssembleReport(e.newID(), e.now(), model.Name, string(model.Tier),
+		e.reportPrompt.Text, toClaims(proposed), known)
+	if err != nil {
+		sw.event("error", map[string]string{"error": err.Error()})
+		return
+	}
+
+	sw.event("result", wireReport{
+		Kind:     string(rep.Envelope.Kind),
+		Class:    string(rep.Envelope.Class),
+		Producer: wireProducer(rep.Envelope.Producer),
+		Lines:    toWireClaims(rep.Lines),
+	})
+}
+
+// retrieveKnown runs the real precision funnel over the corpus and returns the known-set the answer
+// may cite plus the retrieved context text. Dense retrieval + cross-encoder rerank are the LIVE half
+// of L2.5 (model-bound, deferred); the pure funnel stages — FuseRRF fusion and the keep-≤5 Trim — run
+// here over the corpus candidates, so a defect in either is what breaks the known-set the gate checks.
+func (e *verbEngine) retrieveKnown(query string) (grounding.KnownSet, string) {
+	byID := make(map[string]knowledge.Chunk, len(e.corpus))
+	cands := make([]knowledge.Candidate, 0, len(e.corpus))
+	for _, c := range e.corpus {
+		byID[c.ID] = c
+		cands = append(cands, knowledge.Candidate{ChunkID: c.ID})
+	}
+	kept := knowledge.Trim(knowledge.FuseRRF(cands))
+
+	known := grounding.KnownSet{}
+	var ctxText strings.Builder
+	for _, id := range kept {
+		known[id] = true
+		if c, ok := byID[id]; ok {
+			fmt.Fprintf(&ctxText, "[%s] %s\n", c.ID, c.Text)
+		}
+	}
+	return known, ctxText.String()
+}
+
+// generate resolves + verifies the reasoning model (router.Serve), binds it (provider.For), drives it
+// through the real agent loop (agent.NewLoop/Run), and parses the model's proposed claims. The loop is
+// bounded; the answer returned is the MODEL's, parsed — never fabricated by the handler.
+func (e *verbEngine) generate(ctx context.Context, promptText, question, contextText string) ([]proposedClaim, router.Entry, error) {
+	sess, err := e.rtr.Serve(ctx, router.Reason, e.class)
+	if err != nil {
+		return nil, router.Entry{}, fmt.Errorf("ask: routing a reasoning model: %w", err)
+	}
+	model, err := e.provider.For(ctx, sess)
+	if err != nil {
+		return nil, router.Entry{}, fmt.Errorf("ask: binding the model: %w", err)
+	}
+
+	loop, err := agent.NewLoop(model, agent.NewToolRegistry(), 4)
+	if err != nil {
+		return nil, router.Entry{}, fmt.Errorf("ask: constructing the agent loop: %w", err)
+	}
+	task := promptText + "\n\nCorpus context:\n" + contextText + "\nQuestion: " + question
+	final, err := loop.Run(ctx, task)
+	if err != nil {
+		return nil, router.Entry{}, fmt.Errorf("ask: running the agent loop: %w", err)
+	}
+
+	var out modelOutput
+	if err := json.Unmarshal([]byte(final), &out); err != nil {
+		return nil, router.Entry{}, fmt.Errorf("ask: parsing the model's proposed claims: %w", err)
+	}
+	return out.Claims, sess.Model, nil
+}
+
+// toClaims maps the model's proposed claims to grounding claims (pre-grounding — the class is the
+// model's proposal; AssembleAnswer/AssembleReport is what acts on it).
+func toClaims(proposed []proposedClaim) []grounding.Claim {
+	claims := make([]grounding.Claim, len(proposed))
+	for i, p := range proposed {
+		claims[i] = grounding.Claim{Text: p.Text, Citations: p.Citations, Class: envClass(p.Class)}
+	}
+	return claims
+}
+
+// toWireClaims maps emitted (post-grounding) claims to the app-facing wire shape. Citations is
+// non-nil so an uncited claim serializes `[]`, never `null`.
+func toWireClaims(claims []grounding.Claim) []wireClaim {
+	out := make([]wireClaim, len(claims))
+	for i, c := range claims {
+		cites := c.Citations
+		if cites == nil {
+			cites = []string{}
+		}
+		out[i] = wireClaim{Text: c.Text, Citations: cites, Class: string(c.Class)}
+	}
+	return out
+}
+
+// envClass converts a model-proposed class string to the envelope class. An unknown/empty string maps
+// to the zero Class, which AssembleAnswer/AssembleReport (via envelope.New) refuse — a proposed class
+// outside the closed set never becomes a shipped one.
+func envClass(s string) envelope.Class { return envelope.Class(s) }
+
+// --- SSE encoder (docs/07 §3: text/event-stream; one authoritative terminal envelope) ----------------
+
+// sseWriter writes Server-Sent Events and flushes each so the stream is live, not buffered into one
+// blob. Each event is `event: <name>\ndata: <json>\n\n` — the shape the client (and the gate) parse.
+type sseWriter struct {
+	w http.ResponseWriter
+	f http.Flusher
+}
+
+// newSSEWriter sets the event-stream headers and returns a flushing writer, or ok=false if the
+// ResponseWriter cannot stream (then the caller answers a plain error rather than a broken stream).
+func newSSEWriter(w http.ResponseWriter) (*sseWriter, bool) {
+	f, ok := w.(http.Flusher)
+	if !ok {
+		return nil, false
+	}
+	w.Header().Set("Content-Type", "text/event-stream")
+	w.Header().Set("Cache-Control", "no-cache")
+	w.Header().Set("Connection", "keep-alive")
+	w.WriteHeader(http.StatusOK)
+	f.Flush()
+	return &sseWriter{w: w, f: f}, true
+}
+
+// event marshals payload as the event's data and flushes. A marshal failure emits a legible error
+// event rather than a silent gap — the stream never lies about what it carried.
+func (s *sseWriter) event(name string, payload any) {
+	data, err := json.Marshal(payload)
+	if err != nil {
+		data = []byte(`{"error":"scd: event payload is unmarshalable"}`)
+	}
+	fmt.Fprintf(s.w, "event: %s\ndata: %s\n\n", name, data)
+	s.f.Flush()
+}
+
+// genID returns a fresh random envelope id. 16 bytes of crypto/rand, hex — unique per envelope so the
+// record's timeline never collides.
+func genID() string {
+	b := make([]byte, 16)
+	if _, err := rand.Read(b); err != nil {
+		// crypto/rand failing is unrecoverable; a non-unique id would corrupt the record's identity.
+		panic("scd: crypto/rand unavailable: " + err.Error())
+	}
+	return hex.EncodeToString(b)
+}

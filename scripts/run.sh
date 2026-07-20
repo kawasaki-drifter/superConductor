@@ -7,7 +7,16 @@ root="$(cd "$(dirname "$0")/.." && pwd)"
 cd "${root}"
 mkdir -p .run
 
-if ! go build -o .run/scd ./cmd/scd; then
+# Boot seam (docs/08 §3, CONTRACT D-1): honor ${SCD_BUILD_TAGS} so the SAME wiring boots the
+# fixture-tagged daemon under the substance gate (SCD_BUILD_TAGS=gate → //go:build gate fixture
+# ModelProvider + corpus) and the real build in production. `just build` never sets this var, so the
+# shippable binary cannot contain the fixture path — the NATSEC invariant holds mechanically.
+if [ -n "${SCD_BUILD_TAGS:-}" ]; then
+  build_cmd=(go build -tags "${SCD_BUILD_TAGS}" -o .run/scd ./cmd/scd)
+else
+  build_cmd=(go build -o .run/scd ./cmd/scd)
+fi
+if ! "${build_cmd[@]}"; then
   echo "run: scd build failed" >&2
   exit 1
 fi

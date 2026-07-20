@@ -47,6 +47,10 @@ type server struct {
 	// token is the per-run capability token (docs/07 §2). Minted once at startup, compared in
 	// constant time by requireToken. It dies with the run.
 	token string
+	// verbs is the grounded-answer engine for /v1/ask and /v1/report (docs/07 §3, BUILD-QUEUE Phase 2).
+	// It is nil in a production build — the LIVE Ollama ModelProvider is deferred (docs/08 §2) — so the
+	// verbs answer an honest 501; wireVerbs (verbs_prod.go / verbs_gate.go) is the one place it is set.
+	verbs *verbEngine
 }
 
 func main() {
@@ -94,6 +98,9 @@ func main() {
 	}
 
 	s := &server{reg: reg, store: store, token: token}
+	// Wire the verb engine. In production this is a no-op (s.verbs stays nil → honest 501); under
+	// //go:build gate it injects the fixture engine so the real pipeline streams a grounded answer.
+	s.wireVerbs()
 
 	mux := http.NewServeMux()
 	// /v1/status is the tokenless liveness carve-out (docs/07 §2): the health dot and recovery shell
@@ -105,19 +112,20 @@ func main() {
 	mux.HandleFunc("/v1/library", s.product(s.handleLibrary))
 	mux.HandleFunc("/v1/transparency", s.product(s.handleTransparency))
 
-	// The write surface (docs/07 §3): the verbs and provision. BUILD-QUEUE Phase 2 gates ONLY that
-	// they fail authentication CLOSED — the write-side complement to the reads above. They are bound
-	// behind the SAME per-run-token middleware (s.product), so a missing/wrong token is a legible 401
-	// (never 200 fail-open — the L1.1 disease on the most sensitive surface; never 403 — the v1 drift
-	// class), and the current token is admitted. Behind auth the verb BODY is a separately-gated,
-	// deferred unit (docs/07 §5 conformance gate, blocked on H-verbs-a: no fixture-model injection
-	// surface, and the LIVE Ollama inference binding — Entry→agent.Model — does not exist yet). So the
-	// admitted request gets an HONEST 501, not a fabricated answer: absence is the only honest
-	// representation of absence (docs/04 #11/#12), and a stub that streamed a made-up answer would be
-	// the lie this method forbids. These are NOT in the api/wire manifest — the manifest advertises
-	// conformant surfaces; a 501 is not one yet. They join it when the streaming pipeline lands.
+	// The write surface (docs/07 §3): the verbs and provision, all behind the SAME per-run-token
+	// middleware (s.product) — a missing/wrong token is a legible 401 (never 200 fail-open, never 403).
+	//
+	// Ask and Report are BUILD-QUEUE Phase 2: behind auth, handleAsk/handleReport run the grounded
+	// streaming pipeline when a verb engine is wired (docs/07 §3-§4, docs/08 §3). In production the
+	// engine is nil (the LIVE Ollama provider is deferred, docs/08 §2), so they fall through to the
+	// honest 501 — absence, not a fabricated answer (docs/04 #11/#12). Under //go:build gate the
+	// fixture engine is wired and they stream a real grounded answer of record.
+	mux.HandleFunc("/v1/ask", s.product(s.handleAsk))
+	mux.HandleFunc("/v1/report", s.product(s.handleReport))
+	// Compute (Phase 3) and provision (Phase 4) are still deferred units with their own gates: behind
+	// auth, an honest 501. No stub route (docs/04 #11/#12).
 	for _, path := range []string{
-		"/v1/ask", "/v1/report", "/v1/compute",
+		"/v1/compute",
 		"/v1/provision/ingest", "/v1/provision/refresh", "/v1/provision/dark",
 	} {
 		mux.HandleFunc(path, s.product(s.handleVerbNotBuilt))

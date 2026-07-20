@@ -1,0 +1,129 @@
+//go:build gate
+
+package main
+
+// The //go:build gate composition of the verbs — the fixture injection surface docs/08 §3 decided and
+// the substance gate (gates/verbs-substance) observes. It is compiled in ONLY when the daemon is built
+// with `-tags gate` (SCD_BUILD_TAGS=gate, threaded by scripts/run.sh); `just build` never passes the
+// tag, so NONE of this — the scripted model, the fixture corpus, the fixture router — can reach a
+// shipped artifact. That is the NATSEC invariant (docs/08 §3): a path that fabricates model output must
+// not exist in a production build.
+//
+// Everything scripted here is an INPUT to the real pipeline in verbs.go; the wiring under test
+// (retrieval funnel, router.Serve, the agent loop, grounding, provenance, the SSE encoder) is the same
+// production code as a real build. Only the model's proposed claims and the corpus of known ids are
+// fixed, exactly as docs/08 §3 requires.
+
+import (
+	"bytes"
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"io"
+	"log"
+	"time"
+
+	"superconductor/api/prompts"
+	"superconductor/services/agent"
+	"superconductor/services/knowledge"
+	"superconductor/services/router"
+)
+
+// fixtureCorpus is the small committed corpus of KNOWN citation ids the funnel grounds against
+// (docs/08 §3). It is a committed source literal — reviewable, in the diff, version-controlled — so the
+// golden ids are stable, not synthesised in test code. It contains `fixture-known-1` and NOT
+// `fixture-absent-1`; the scripted model cites both, which is what forces the anti-laundering downgrade
+// (absent id) alongside a surviving grounded claim (known id).
+var fixtureCorpus = []knowledge.Chunk{
+	{
+		ID:           "fixture-known-1",
+		DocID:        "fixture-doc-1",
+		Text:         "Once provisioned, the appliance operates fully air-gapped and serves only over loopback.",
+		Provenance:   "fixture-corpus",
+		InjectionTag: "",
+	},
+}
+
+// scriptedModel is the deterministic agent.Model docs/08 §3 specifies: Turn returns a fixed Step for
+// any transcript. It proposes two MEASURED claims — one citing the corpus-KNOWN id (must survive
+// grounding as measured) and one citing a corpus-ABSENT id (must be downgraded to ungrounded by the
+// real grounding pass, never laundered as sourced). This IS the "model's proposed claims"; the rest of
+// the pipeline is real.
+type scriptedModel struct{}
+
+func (scriptedModel) Turn(_ context.Context, _ []agent.Message) (agent.Step, error) {
+	out := modelOutput{Claims: []proposedClaim{
+		{
+			Text:      "Once provisioned, the appliance operates fully air-gapped and serves only over loopback.",
+			Citations: []string{"fixture-known-1"},
+			Class:     "measured",
+		},
+		{
+			Text:      "The appliance ships with a 400-billion-parameter reasoning model preloaded.",
+			Citations: []string{"fixture-absent-1"},
+			Class:     "measured",
+		},
+	}}
+	b, err := json.Marshal(out)
+	if err != nil {
+		return agent.Step{}, err
+	}
+	return agent.Step{Final: string(b)}, nil
+}
+
+// scriptedProvider binds any verified session to the scripted model (docs/08 §1: the ModelProvider is
+// where an Entry becomes a Model). It never re-verifies the blob — router.Serve already did.
+type scriptedProvider struct{}
+
+func (scriptedProvider) For(_ context.Context, _ router.Session) (agent.Model, error) {
+	return scriptedModel{}, nil
+}
+
+// wireVerbs injects the fixture engine so the real verb pipeline (verbs.go) streams a grounded answer
+// the substance gate can observe. A construction failure is fatal: a broken fixture build must fail
+// loudly, not serve a half-wired verb.
+func (s *server) wireVerbs() {
+	ask, err := prompts.Get("ask")
+	if err != nil {
+		log.Fatalf("scd: fixture verbs: %v", err)
+	}
+	report, err := prompts.Get("report")
+	if err != nil {
+		log.Fatalf("scd: fixture verbs: %v", err)
+	}
+
+	// A fixture reasoning model in a signed loadout of one. The router.Serve path is REAL: it hashes
+	// the blob open() yields and compares it to the attested digest, so provenance is stamped from a
+	// verified artefact even under gate (§2.3). The blob and its digest are computed together here, so
+	// they match by construction — the fixture attests what it serves.
+	blob := []byte("superconductor-fixture-reasoning-weights")
+	sum := sha256.Sum256(blob)
+	loadout := router.Manifest{Entries: []router.Entry{{
+		Name:       "fixture-reason",
+		Capability: router.Reason,
+		Tier:       router.T1,
+		Origin:     "fixture",
+		License:    "fixture",
+		Digest:     hex.EncodeToString(sum[:]),
+		Priority:   1,
+	}}}
+	rtr, err := router.New(loadout,
+		func(string) bool { return true },
+		func(string) (io.ReadCloser, error) { return io.NopCloser(bytes.NewReader(blob)), nil },
+	)
+	if err != nil {
+		log.Fatalf("scd: fixture router: %v", err)
+	}
+
+	s.verbs = &verbEngine{
+		corpus:       fixtureCorpus,
+		provider:     scriptedProvider{},
+		rtr:          rtr,
+		class:        "unclassified",
+		askPrompt:    ask,
+		reportPrompt: report,
+		now:          time.Now,
+		newID:        genID,
+	}
+}

@@ -98,8 +98,8 @@ func TestG13b_SwapOnRealModelRefused(t *testing.T) {
 
 	// The loadout attests the GENUINE digest for this tag; now make the tag resolve to different
 	// weights — the ollama cp attack, verbatim.
-	swapLoadout := pointLoadoutAtTag(t, loadout, tag)          // reason-model -> our probe tag
-	run(t, "ollama", "cp", "llama-guard3:1b", tag)             // swap: the tag now points at other weights
+	swapLoadout := pointLoadoutAtTag(t, loadout, tag) // reason-model -> our probe tag
+	run(t, "ollama", "cp", "llama-guard3:1b", tag)    // swap: the tag now points at other weights
 
 	base := bootRealStack(t, root, swapLoadout)
 	waitStatus(t, base)

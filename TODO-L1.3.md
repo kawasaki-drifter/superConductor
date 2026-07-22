@@ -41,9 +41,26 @@ manifest digest (content-addressed) → the §2.3 binding recomputes correctly.
 6. Run the livegate: `go test -tags livegate ./gates/L1.3/`. Confirm `go build ./...`,
    `go test -tags gate ./gates/verbs-substance/` still green.
 
-## STATUS: BUILT + LIVEGATE GREEN ON THIS BOX (2026-07-22)
+## STATUS: BUILT + LIVEGATE GREEN + RUNNER FIXED, MECHANICAL LIVE PASS GREEN (2026-07-22)
 `go test -tags livegate ./gates/L1.3/` → G1.3a/b/c all PASS against real olmo3-instruct:7b. verbs-substance
 still green, `go build ./...` + `-tags gate` both compile, inference unit tests bite.
+
+**Runner hand-back RESOLVED** (REVIEW-L1.3-runner-livegate.md). `scripts/mutants.sh` (commit 9ba8369):
+- classifies each mutant's gate via `go test -list` under `-tags gate` vs `gate livegate`; runs it under
+  exactly the tags it compiles under. Closes the wrong-build-tag hole (livegate gate ran under -tags gate →
+  0 tests → false VACUOUS).
+- zero-tests-matched under any tag set ⇒ return 4 "GATE DID NOT EXECUTE", fails the pass loudly; never
+  green/vacuous. Also asserted at run time via `=== RUN` count (backstop).
+- `--apply-all` = CI pass (defers livegate mutants VISIBLY, exit 0, "MUTANT PASS (CI) … N DEFERRED").
+  `--apply-live` = box pass (runs everything).
+- MECHANICAL RESULTS on this box:
+  - `--apply-all gates/L1.3` → g13d RED, g13b/g13c DEFERRED, "MUTANT PASS (CI)".
+  - `--apply-live gates/L1.3` → **g13b, g13c, g13d ALL RED**, "MUTANT PASS", tree clean, router.go:280 restored.
+  - calibration: a `.gate` with a no-match pattern → exit 4, FAILS loudly (never green). ✅ acceptance case.
+  - backward-compat: `--apply-all gates/L5` (all gate-tagged) → 5/5 RED, unchanged.
+- GOTCHA (recorded in-script): a mutant pass restores EVERY dirty non-gates file to HEAD — my own uncommitted
+  edit to mutants.sh got reverted by the first g13d run. Commit before running a pass. (Cost one re-do.)
+L1.3 is now certifiable by the reviewer's mechanical pass; formal acceptance is the reviewer's call.
 
 ## HOLES
 - **G1.3d has no test in `gates/L1.3/g13_live_serving_test.go`** — the file implements only G1.3a/b/c; the

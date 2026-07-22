@@ -9,7 +9,16 @@
 #   --calibrate <fixture>        report VACUOUS (stayed green under the mutant) or SOUND (went red)
 #   --verify-coverage <gatesdir> report MISSING for any gate that has no recorded mutant yet
 #   --apply <mutant.sh>          apply one recorded mutant, assert its gate goes RED, restore
-#   --apply-all <gatesdir>       apply every recorded mutant in <gatesdir>/mutants/; any that stays GREEN fails
+#   --apply-all <gatesdir>       CI pass: apply every gate-tagged mutant; livegate ones are DEFERRED to the box
+#   --apply-live <gatesdir>      box pass: apply every recorded mutant, including //go:build livegate ones
+#                                (needs Ollama + provisioning/loadout.json). Run by hand where the hardware is.
+#
+# BUILD TAGS (the runner's own load-bearing trap): a //go:build livegate gate is not compiled under -tags gate,
+# so running it there matches ZERO tests, `go test` exits 0 ("no tests to run"), and a naive runner misreads
+# that exit-0 as "the gate stayed green ⇒ VACUOUS". A gate that never ran is the exact false-green the whole
+# regime exists to prevent. So the runner (a) classifies each mutant's gate by asking `go test -list` which
+# build tags its -run pattern compiles under, runs it under exactly those tags, and (b) treats a
+# zero-tests-matched run as a RUNNER ERROR that fails the pass loudly — never as green or vacuous.
 set -u
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
@@ -79,6 +88,16 @@ verify_coverage() {
   echo "all gates in ${dir} have a recorded mutant"
 }
 
+# count_matches echoes how many tests the -run <pattern> matches in <pkg> when compiled under <tags>.
+# `go test -list` COMPILES the test binary but does not RUN it — so it needs no Ollama and is safe in CI,
+# yet it tells us truthfully whether a //go:build livegate test is even present under a given tag set. A
+# compile failure (or no match) yields 0. This is the primitive that closes the wrong-build-tag hole.
+count_matches() {
+  _pkg="$1"; _pattern="$2"; _tags="$3"
+  ( cd "${root}" && go test -tags "${_tags}" -list "${_pattern}" "${_pkg}/" 2>/dev/null ) \
+    | grep -cE '^(Test|Example|Benchmark|Fuzz)'
+}
+
 # apply_one applies ONE recorded mutant and asserts its gate goes RED. This is what makes acceptance
 # mechanical rather than a report (docs/04 #3, docs/03-METHOD.md): --verify-coverage only checks a file
 # exists — a mutant that mutates nothing satisfies it — so the gate must actually observe the effect.
@@ -93,9 +112,12 @@ verify_coverage() {
 # failed (a stale .git/index.lock, git busy) eats a REAL commit; resetting to the recorded sha is a
 # no-op in that case instead. The restore also checks out ${orig_head}, not the string "HEAD" — so a
 # mutant that targets an uncommitted file (mutants.sh itself) is restored to its recorded content, not
-# to whatever HEAD names. Returns 0 iff the gate went red.
+# to whatever HEAD names. NOTE: because ${changed} is EVERY dirty non-gates file, an operator's own
+# uncommitted edits (e.g. to this script) get swept into the restore and reverted to HEAD — commit your
+# work before running a pass. Returns 0 iff the gate went red.
 apply_one() {
   msh="$1"
+  mode="${2:-live}"   # "ci": DEFER livegate mutants (no hardware); "live": run them (box, Ollama present)
   gate="${msh%.sh}.gate"
   name="$(basename "${msh}")"
   if [ ! -f "${msh}" ]; then
@@ -117,6 +139,32 @@ apply_one() {
   if [ -z "${gate_pkg}" ] || [ ! -d "${gate_pkg}" ]; then
     echo "  ${name}: cannot derive gate package from mutant path ${msh}" >&2
     return 2
+  fi
+  unit_rel="${gate_pkg#${root}/}"
+
+  # Classify the gate on the CLEAN tree, before mutating, by asking which tags its -run pattern compiles
+  # under. A gate visible under -tags gate is CI-runnable; one visible only under -tags "gate livegate" is
+  # a livegate gate (needs Ollama). Neither ⇒ the pattern matches nothing anywhere: a runner error.
+  n_ci="$(count_matches "${gate_pkg}" "${pattern}" "gate")"
+  n_live="$(count_matches "${gate_pkg}" "${pattern}" "gate livegate")"
+  if [ "${n_ci}" -ge 1 ]; then
+    run_tags="gate"; kind="gate"
+  elif [ "${n_live}" -ge 1 ]; then
+    run_tags="gate livegate"; kind="livegate"
+  else
+    # ZERO tests match under any tag set: wrong pattern, wrong package, or the gate package fails to
+    # compile. This is the false-green the whole regime exists to prevent — never call it green/vacuous.
+    echo "  ${name}: GATE DID NOT EXECUTE — the -run pattern '${pattern}' matches no test in ${unit_rel}"
+    echo "         under -tags gate or -tags 'gate livegate'. Runner/gate error, NOT a passing mutant." >&2
+    return 4
+  fi
+
+  # A livegate gate cannot run in CI (no Ollama, no provisioning/loadout.json). In CI mode, DEFER it
+  # visibly to the box — never silently skip it and count it as passed.
+  if [ "${kind}" = "livegate" ] && [ "${mode}" = "ci" ]; then
+    echo "  ${name}: DEFERRED to the box (livegate — needs Ollama + provisioning/loadout.json)."
+    echo "         Certify on hardware:  sh scripts/mutants.sh --apply-live ${unit_rel}"
+    return 5
   fi
 
   orig_head="$(cd "${root}" && git rev-parse HEAD)"
@@ -148,16 +196,28 @@ apply_one() {
     return 2
   fi
 
-  ( cd "${root}" && go test -tags gate "${gate_pkg}/" -run "${pattern}" >/dev/null 2>&1 )
+  # Run the gate under the tags it actually needs (classified above), capturing -v output so we can
+  # PROVE at least one test executed. A run that matches zero tests must never be read as green.
+  run_out="$(cd "${root}" && go test -tags "${run_tags}" "${gate_pkg}/" -run "${pattern}" -v 2>&1)"
   gate_rc=$?
+  ran="$(printf '%s\n' "${run_out}" | grep -cE '^=== RUN ')"
 
   # Restore: unwind the temp-commit by resetting to the RECORDED sha (absolute, never HEAD~1), then
   # clean the mutated files back to it. Scoped to the changed non-gates files — the reviewer's
   # uncommitted gates/ work is never touched.
   ( cd "${root}" && git reset -q --soft "${orig_head}" && git checkout -q "${orig_head}" -- ${changed} )
 
+  # Zero tests ran under the mutant (compile failure under the mutation, or the pattern stopped matching)
+  # — regardless of exit code, this is a runner error, never a passing gate. Classification made this
+  # near-impossible; the assertion is the load-bearing backstop the reviewer asked for.
+  if [ "${ran}" -eq 0 ]; then
+    echo "  ${name}: GATE DID NOT EXECUTE under the mutant — 0 tests ran (-tags '${run_tags}'). Runner"
+    echo "         error, NOT a passing gate." >&2
+    return 4
+  fi
+
   if [ "${gate_rc}" -ne 0 ]; then
-    echo "  ${name}: RED  (gate ${pattern} caught it)"
+    echo "  ${name}: RED  (gate ${pattern} caught it, -tags '${run_tags}')"
     return 0
   fi
   echo "  ${name}: GREEN (gate ${pattern} STAYED GREEN under this mutant — the gate is VACUOUS)"
@@ -174,6 +234,7 @@ restore_nongates() {
 
 apply_all() {
   dir="$1"
+  mode="${2:-ci}"   # "ci": defer livegate mutants to the box; "live": run everything (--apply-live)
   mut_dir="${root}/${dir}/mutants"
   if [ ! -d "${mut_dir}" ]; then
     echo "mutants: no mutants directory at ${mut_dir}" >&2
@@ -199,18 +260,30 @@ apply_all() {
   fi
   fail=0
   any=0
+  deferred=0
   for msh in "${mut_dir}"/*.sh; do
     [ -f "${msh}" ] || continue
     any=1
-    apply_one "${msh}" || fail=1
+    apply_one "${msh}" "${mode}"
+    case "$?" in
+      0) : ;;                          # RED — the gate caught its mutant
+      5) deferred=$((deferred + 1)) ;; # livegate mutant deferred to the box (CI mode) — not a pass, not a fail
+      *) fail=1 ;;                     # 1 vacuous / 2 infra / 3 no-op / 4 gate-did-not-execute
+    esac
   done
   if [ "${any}" -eq 0 ]; then
     echo "mutants: no mutants in ${mut_dir}" >&2
     exit 2
   fi
   if [ "${fail}" -ne 0 ]; then
-    echo "MUTANT PASS FAILED: a gate stayed green under its mutant (vacuous), or a mutant failed to apply."
+    echo "MUTANT PASS FAILED: a gate stayed green under its mutant (vacuous), a mutant failed to apply,"
+    echo "or a gate did not execute (runner error)."
     exit 1
+  fi
+  if [ "${deferred}" -ne 0 ]; then
+    echo "MUTANT PASS (CI): every gate-tagged mutant made its gate RED; ${deferred} livegate mutant(s)"
+    echo "DEFERRED to the box — NOT certified here. Run on hardware: sh scripts/mutants.sh --apply-live ${dir}"
+    exit 0
   fi
   echo "MUTANT PASS: every recorded mutant made its gate RED."
 }
@@ -218,10 +291,12 @@ apply_all() {
 case "${1:-}" in
   --calibrate)       calibrate "${2:-}" ;;
   --verify-coverage) verify_coverage "${2:-}" ;;
-  --apply)           apply_one "${2:-}"; exit $? ;;
-  --apply-all)       apply_all "${2:-}" ;;
+  --apply)           apply_one "${2:-}" live; exit $? ;;
+  --apply-all)       apply_all "${2:-}" ci ;;
+  --apply-live)      apply_all "${2:-}" live ;;
   *)
-    echo "usage: mutants.sh --calibrate <fixture> | --verify-coverage <dir> | --apply <mutant> | --apply-all <dir>" >&2
+    echo "usage: mutants.sh --calibrate <fixture> | --verify-coverage <dir> | --apply <mutant> |" >&2
+    echo "       --apply-all <dir> (CI, defers livegate) | --apply-live <dir> (box, runs livegate)" >&2
     exit 2
     ;;
 esac

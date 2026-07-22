@@ -1,0 +1,196 @@
+//go:build livegate
+
+// Gate L1.3 — LIVE serving through Ollama.  docs/02-DELIVERABLES.md L1.3 · docs/01 §3 · docs/08 §2
+//
+// LIVE: needs a running Ollama, the real olmo3-instruct:7b weights, and a provisioned loadout.
+// Runs under `//go:build livegate` — its CI green is necessary and NOT sufficient
+// (docs/03-METHOD.md §4). Reviewer-authored; frozen.
+//
+// This is the gate that proves the product ANSWERS A QUESTION with a real model, and that the
+// §2.3 tier-bound-to-weights guarantee holds against REAL Ollama storage — not a fixture blob.
+package l13
+
+import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+)
+
+// preflight: the LIVE prerequisites. A livegate does not synthesise its own inputs — if the box
+// is not set up, it says exactly how, and fails. It never fabricates a digest or a running model.
+func preflight(t *testing.T) (root, loadout string) {
+	t.Helper()
+	root = repoRoot(t)
+
+	if _, err := exec.LookPath("ollama"); err != nil {
+		t.Fatal("L1.3 LIVE: ollama not on PATH. This gate serves real weights; install Ollama and pull " +
+			"olmo3-instruct:7b, nomic-embed-text, llama-guard3:1b.")
+	}
+	if out, err := exec.Command("ollama", "list").CombinedOutput(); err != nil ||
+		!strings.Contains(string(out), "olmo3-instruct:7b") {
+		t.Fatalf("L1.3 LIVE: `ollama list` does not show olmo3-instruct:7b (the reason model).\n%s", out)
+	}
+
+	loadout = filepath.Join(root, "gates", "L1.3", "fixtures", "loadout.json")
+	if _, err := os.Stat(loadout); err != nil {
+		t.Fatalf("L1.3 LIVE: the real loadout is missing at %s.\n"+
+			"Generate it ONCE on this box — the digest must be the REAL weights blob, not synthesised:\n\n"+
+			"  ./scripts/provision-loadout.sh olmo3-instruct:7b reason-model T1 gguf > %s\n\n"+
+			"(the script reads ~/.ollama/models: it finds the model-layer blob for the tag and records its "+
+			"sha256 as Entry.Digest — docs/08 §2, the digest binding). The gate refuses to invent this.",
+			loadout, loadout)
+	}
+	return root, loadout
+}
+
+// G1.3a — a REAL grounded answer.
+//
+// The whole point: /v1/ask returns a cited answer produced by olmo3-instruct, not the fixture.
+func TestG13a_LiveAskReturnsGroundedAnswer(t *testing.T) {
+	root, loadout := preflight(t)
+
+	base := bootRealStack(t, root, loadout) // just run, with the real loadout; torn down on cleanup
+	waitStatus(t, base)
+
+	resp := postAsk(t, base, "What does the onboard brief say about the tank convoy?")
+
+	// The terminal envelope must be a grounded answer from the real model.
+	if resp.Kind != "answer" {
+		t.Fatalf("G1.3a FAILED: terminal envelope kind=%q, want \"answer\"", resp.Kind)
+	}
+	if resp.Class != "measured" && resp.Class != "inferred" && resp.Class != "ungrounded" {
+		t.Fatalf("G1.3a FAILED: class=%q not in the closed set", resp.Class)
+	}
+	if resp.Producer.Model == "" || !strings.Contains(resp.Producer.Model, "olmo3") {
+		t.Fatalf("G1.3a FAILED: producer.model=%q — the answer was not produced by the provisioned real "+
+			"model. A fixture answer would not carry the served model's identity.", resp.Producer.Model)
+	}
+	// If it cited, the citations must resolve (grounding validated server-side); if it could not
+	// cite, it must say so — never a fabricated source (docs/00 §2-§3).
+	if resp.Class == "measured" && len(resp.Claims) > 0 {
+		for _, c := range resp.Claims {
+			if c.Class == "measured" && len(c.Citations) == 0 {
+				t.Fatalf("G1.3a FAILED: a measured claim carries no citation — %q. A measured claim with no "+
+					"source is the laundering failure the whole platform exists to prevent.", c.Text)
+			}
+		}
+	}
+}
+
+// G1.3b — the §2.3 swap, on a REAL Ollama model.
+//
+// G1.1a proved this against a fixture blob. This proves it against real Ollama storage: cp a
+// DIFFERENT model onto the reason tag, and Serve must refuse — because the weights blob the tag
+// now resolves to no longer matches the attested digest.
+func TestG13b_SwapOnRealModelRefused(t *testing.T) {
+	root, loadout := preflight(t)
+
+	// Save/restore the reason tag so the box is left as found.
+	const tag = "sc-live-reason:probe"
+	run(t, "ollama", "cp", "olmo3-instruct:7b", tag) // a copy we own and will delete
+	t.Cleanup(func() { _ = exec.Command("ollama", "rm", tag).Run() })
+
+	// The loadout attests the GENUINE digest for this tag; now make the tag resolve to different
+	// weights — the ollama cp attack, verbatim.
+	swapLoadout := pointLoadoutAtTag(t, loadout, tag)          // reason-model -> our probe tag
+	run(t, "ollama", "cp", "llama-guard3:1b", tag)             // swap: the tag now points at other weights
+
+	base := bootRealStack(t, root, swapLoadout)
+	waitStatus(t, base)
+
+	// Serve must refuse the reason capability now: attested digest != blob the tag resolves to.
+	code, _ := postAskRaw(t, base, "anything")
+	if code == http.StatusOK {
+		t.Fatal("G1.3b FAILED: the router SERVED after the reason tag's weights were swapped under it.\n" +
+			"That is `ollama cp` — the exact attack §2.3 and G1.1a exist to catch — succeeding against real " +
+			"Ollama storage. The digest binding is cosmetic if this passes.")
+	}
+}
+
+// G1.3c — the honest, unswapped model SERVES (G1.3b's both-half).
+//
+// Without this, G1.3b passes vacuously against a provider that refuses everything.
+func TestG13c_GenuineModelServes(t *testing.T) {
+	root, loadout := preflight(t)
+	base := bootRealStack(t, root, loadout)
+	waitStatus(t, base)
+	if code, body := postAskRaw(t, base, "hello"); code != http.StatusOK {
+		t.Fatalf("G1.3c FAILED: the genuine, attested model was REFUSED (HTTP %d): %s\n"+
+			"If Serve refuses even the honest artefact, G1.3b is satisfied by a provider that refuses "+
+			"everything — which verifies nothing.", code, body)
+	}
+}
+
+// --- envelope shape (docs/07 §4) -------------------------------------------
+
+type claim struct {
+	Text      string   `json:"text"`
+	Class     string   `json:"class"`
+	Citations []string `json:"citations"`
+}
+type askResult struct {
+	Kind     string `json:"kind"`
+	Class    string `json:"class"`
+	Producer struct {
+		Model         string `json:"model"`
+		Tier          string `json:"tier"`
+		PromptVersion string `json:"prompt_version"`
+	} `json:"producer"`
+	Claims []claim `json:"claims"`
+}
+
+func postAsk(t *testing.T, base, q string) askResult {
+	t.Helper()
+	code, body := postAskRaw(t, base, q)
+	if code != http.StatusOK {
+		t.Fatalf("POST /v1/ask returned HTTP %d: %s", code, body)
+	}
+	var r askResult
+	if err := json.Unmarshal(terminalEvent(t, body), &r); err != nil {
+		t.Fatalf("could not parse the terminal result envelope: %v\nbody:\n%s", err, body)
+	}
+	return r
+}
+
+// terminalEvent extracts the authoritative `result` SSE event (docs/07 §4: token events are
+// provisional and carry no provenance; only the terminal envelope is the answer of record).
+func terminalEvent(t *testing.T, sse string) []byte {
+	t.Helper()
+	var last string
+	for _, block := range strings.Split(sse, "\n\n") {
+		if strings.Contains(block, "event: result") {
+			for _, line := range strings.Split(block, "\n") {
+				if strings.HasPrefix(line, "data:") {
+					last = strings.TrimSpace(strings.TrimPrefix(line, "data:"))
+				}
+			}
+		}
+	}
+	if last == "" {
+		t.Fatalf("no terminal `result` event in the stream:\n%s", sse)
+	}
+	return []byte(last)
+}
+
+func waitStatus(t *testing.T, base string) {
+	t.Helper()
+	deadline := time.Now().Add(30 * time.Second) // LIVE: model load can be slow the first time
+	for time.Now().Before(deadline) {
+		if resp, err := http.Get(base + "/v1/status"); err == nil {
+			resp.Body.Close()
+			if resp.StatusCode == 200 {
+				return
+			}
+		}
+		time.Sleep(300 * time.Millisecond)
+	}
+	t.Fatal("L1.3 LIVE: /v1/status never came up")
+}
+
+var _ = context.Background

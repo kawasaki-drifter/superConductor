@@ -1,0 +1,70 @@
+# `gates/L1.3` — LIVE serving: the Ollama engine provider
+
+*Reviewer-authored, frozen. `docs/01-ARCHITECTURE.md` §3 (runtime) and `docs/08-MODEL-BOUNDARY.md` §2 own the
+concept. This is the **production** `ModelProvider` — the counterpart to the `//go:build gate` fixture provider
+— and it is a **LIVE obligation**: its gate needs real Ollama + real weights and runs under `//go:build
+livegate`. Its CI green is necessary and not sufficient (`docs/03-METHOD.md` §4).*
+
+---
+
+## `services/inference` (or wherever `agent.ModelProvider` is satisfied for production)
+
+```go
+// The production ModelProvider drives real weights through Ollama's OpenAI-compatible
+// endpoint (docs/01 §3). It implements agent.ModelProvider.For(session) -> agent.Model.
+//
+// It NEVER re-verifies the blob — router.Serve already did (§2.3) and refused otherwise.
+// For constructs an Ollama-backed Model for the resolved, already-attested Entry.
+func NewOllamaProvider(endpoint string) (agent.ModelProvider, error)
+```
+
+## The digest binding for an Ollama-served model — DECIDED (reviewer, this contract)
+
+§2.3 ("tier bound to the weights, not the name") is the platform's most important correction. Making it real
+for Ollama, rather than cosmetic:
+
+**The router's `open(name)` resolves an Ollama tag to its WEIGHTS-LAYER BLOB on disk and returns a reader over
+it.** Ollama content-addresses every layer as `~/.ollama/models/blobs/sha256-<hex>`; a model's manifest
+(`~/.ollama/models/manifests/registry.ollama.ai/library/<name>/<tag>`) lists its layers, and the weights are
+the layer whose mediaType is `application/vnd.ollama.image.model`. `Serve` hashes that blob; the loadout
+manifest's `Entry.Digest` attests it.
+
+**Why this holds the guarantee rather than faking it:** `ollama cp qwen3.5 olmo3-instruct` — the exact attack
+G1.1a exists to catch — writes a *new* Ollama manifest pointing at *different* layer blobs. So `open` resolves
+different bytes, the hash breaks, and `Serve` refuses. The tag can lie; the blob cannot.
+
+**Engine is a per-model, measured, recorded property — not a global switch** (`docs/01 §3`):
+- `olmo3-instruct` → **GGUF** (the MLX engine does not support `Olmo3ForCausalLM` — `[MEASURED]`). Weights
+  layer is the GGUF blob.
+- an NVFP4 model (e.g. the `qwen3.5-a3b` coder) → **MLX engine**. Weights layer is a different format, still a
+  content-addressed blob. The binding is identical; only which layer is "the model layer" differs.
+
+Engine is a provisioning-time property (`gguf` | `mlx`) recorded **in the loadout / read by the provider —
+NOT added to `router.Entry`**. Adding a field to `router.Entry` would reopen the frozen L1.1 unit for no
+reason: the router verifies the digest and knows nothing about engines; only the provider (`services/inference`)
+needs the engine, and it reads it from the loadout. Engine is **descriptive, not a control** — it records what
+Ollama will use, chosen by measurement; it does not loosen any gate.
+
+## The gates (all `//go:build livegate`)
+
+| Gate | Observes | Notes |
+|---|---|---|
+| **G1.3a** | a real grounded answer | Provision `olmo3-instruct:7b` as `reason-model`; `POST /v1/ask` over a fixture corpus; the terminal envelope is `class: measured|inferred`, every citation resolves, `producer.model` is the served model. **A real model, not the fixture.** |
+| **G1.3b** | **the §2.3 swap, on a REAL Ollama model** | `ollama cp` a *different* model onto the reason tag (or point the manifest digest at the wrong blob); `Serve` must **REFUSE**. This is G1.1a proven against real Ollama storage, not a fixture blob. Restore after. |
+| **G1.3c** | the honest match | the genuine, unswapped model **serves** (G1.3b's both-half — a provider that refuses everything passes G1.3b vacuously). |
+| **G1.3d** | engine recorded, not switched | the manifest's `Engine` for `olmo3-instruct` is `gguf`; assert the provider does not override it and that `Engine` gates nothing (grep: no `if Engine ==` in a security path). |
+
+## Provisioning (the operator step the gate needs)
+
+The gate reads the real weights digest from a committed `fixtures/loadout.json` that the operator generates
+once, on the box, with a documented command (the gate prints the exact command if the fixture is absent — it
+does **not** synthesise a digest, which would be faking its own input). The digest is real, from
+`~/.ollama/models`, for `olmo3-instruct:7b`.
+
+## Forbidden
+
+- **No `Serve`-bypass for the LIVE path** — the digest check is not skippable because the model is "real."
+- **No `Engine`-keyed security branch.** Engine chooses a runtime; it never chooses whether to verify, screen,
+  or which tier something is.
+- **The fixture provider (`//go:build gate`) must remain compiled out of the production binary** — that is
+  `gates/verbs-substance`'s effect gate, and it stays green independently.

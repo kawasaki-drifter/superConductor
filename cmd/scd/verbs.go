@@ -149,6 +149,18 @@ func (s *server) handleReport(w http.ResponseWriter, r *http.Request) {
 // envelope carries the grounded claims and the derived prompt version.
 func (e *verbEngine) streamAnswer(w http.ResponseWriter, r *http.Request, question string) {
 	ctx := r.Context()
+
+	// Resolve + artefact-verify + bind the model BEFORE opening the stream. A router REFUSAL (the §2.3
+	// artefact mismatch — the `ollama cp` swap the digest binding exists to catch) or a bind failure is
+	// a refusal-to-serve, NOT an answer: it must be a non-200, never a 200-SSE stream that then carries
+	// an error event. docs/07 §3's "a built verb streams 200-SSE" governs an ANSWER; a model that fails
+	// verification produced none. (An ungroundable ANSWER still terminates `ungrounded` at 200 below.)
+	model, entry, err := e.bind(ctx)
+	if err != nil {
+		http.Error(w, "ask: cannot serve a verified reasoning model: "+err.Error(), http.StatusServiceUnavailable)
+		return
+	}
+
 	sw, ok := newSSEWriter(w)
 	if !ok {
 		http.Error(w, "ask: streaming unsupported", http.StatusInternalServerError)
@@ -156,7 +168,7 @@ func (e *verbEngine) streamAnswer(w http.ResponseWriter, r *http.Request, questi
 	}
 
 	known, contextText := e.retrieveKnown(question)
-	proposed, model, err := e.generate(ctx, e.askPrompt.Text, question, contextText)
+	proposed, err := e.run(ctx, model, e.askPrompt.Text, question, contextText)
 	if err != nil {
 		sw.event("error", map[string]string{"error": err.Error()})
 		return
@@ -167,7 +179,7 @@ func (e *verbEngine) streamAnswer(w http.ResponseWriter, r *http.Request, questi
 		sw.event("token", tokenDelta{Text: c.Text})
 	}
 
-	ans, err := agent.AssembleAnswer(e.newID(), e.now(), model.Name, string(model.Tier),
+	ans, err := agent.AssembleAnswer(e.newID(), e.now(), entry.Name, string(entry.Tier),
 		e.askPrompt.Text, toClaims(proposed), known)
 	if err != nil {
 		sw.event("error", map[string]string{"error": err.Error()})
@@ -187,6 +199,14 @@ func (e *verbEngine) streamAnswer(w http.ResponseWriter, r *http.Request, questi
 // (AssembleReport), never its drafted prose, never dropped (docs/00 §2).
 func (e *verbEngine) streamReport(w http.ResponseWriter, r *http.Request, request string) {
 	ctx := r.Context()
+
+	// Bind before streaming — same reason as streamAnswer: a §2.3 refusal is a non-200, not a 200 stream.
+	model, entry, err := e.bind(ctx)
+	if err != nil {
+		http.Error(w, "report: cannot serve a verified reasoning model: "+err.Error(), http.StatusServiceUnavailable)
+		return
+	}
+
 	sw, ok := newSSEWriter(w)
 	if !ok {
 		http.Error(w, "report: streaming unsupported", http.StatusInternalServerError)
@@ -194,7 +214,7 @@ func (e *verbEngine) streamReport(w http.ResponseWriter, r *http.Request, reques
 	}
 
 	known, contextText := e.retrieveKnown(request)
-	proposed, model, err := e.generate(ctx, e.reportPrompt.Text, request, contextText)
+	proposed, err := e.run(ctx, model, e.reportPrompt.Text, request, contextText)
 	if err != nil {
 		sw.event("error", map[string]string{"error": err.Error()})
 		return
@@ -204,7 +224,7 @@ func (e *verbEngine) streamReport(w http.ResponseWriter, r *http.Request, reques
 		sw.event("token", tokenDelta{Text: c.Text})
 	}
 
-	rep, err := agent.AssembleReport(e.newID(), e.now(), model.Name, string(model.Tier),
+	rep, err := agent.AssembleReport(e.newID(), e.now(), entry.Name, string(entry.Tier),
 		e.reportPrompt.Text, toClaims(proposed), known)
 	if err != nil {
 		sw.event("error", map[string]string{"error": err.Error()})
@@ -243,34 +263,42 @@ func (e *verbEngine) retrieveKnown(query string) (grounding.KnownSet, string) {
 	return known, ctxText.String()
 }
 
-// generate resolves + verifies the reasoning model (router.Serve), binds it (provider.For), drives it
-// through the real agent loop (agent.NewLoop/Run), and parses the model's proposed claims. The loop is
-// bounded; the answer returned is the MODEL's, parsed — never fabricated by the handler.
-func (e *verbEngine) generate(ctx context.Context, promptText, question, contextText string) ([]proposedClaim, router.Entry, error) {
+// bind resolves + ARTEFACT-VERIFIES the reasoning model (router.Serve, §2.3) and binds it to a
+// driveable agent.Model (provider.For). It is called BEFORE the SSE stream opens so a router refusal
+// (the artefact-mismatch swap) becomes a non-200 refusal-to-serve, not a 200 stream. It returns both
+// the callable model and the verified Entry — the Entry's Name/Tier stamp provenance from the model
+// that was actually verified, never from a name that could point elsewhere (§2.3, one layer up).
+func (e *verbEngine) bind(ctx context.Context) (agent.Model, router.Entry, error) {
 	sess, err := e.rtr.Serve(ctx, router.Reason, e.class)
 	if err != nil {
-		return nil, router.Entry{}, fmt.Errorf("ask: routing a reasoning model: %w", err)
+		return nil, router.Entry{}, fmt.Errorf("routing a reasoning model: %w", err)
 	}
 	model, err := e.provider.For(ctx, sess)
 	if err != nil {
-		return nil, router.Entry{}, fmt.Errorf("ask: binding the model: %w", err)
+		return nil, router.Entry{}, fmt.Errorf("binding the model: %w", err)
 	}
+	return model, sess.Model, nil
+}
 
+// run drives the bound model through the real agent loop (agent.NewLoop/Run) and parses the model's
+// proposed claims. The loop is bounded; the answer returned is the MODEL's, parsed — never fabricated
+// by the handler. It runs after the stream is open, so a generation failure is a stream error event.
+func (e *verbEngine) run(ctx context.Context, model agent.Model, promptText, question, contextText string) ([]proposedClaim, error) {
 	loop, err := agent.NewLoop(model, agent.NewToolRegistry(), 4)
 	if err != nil {
-		return nil, router.Entry{}, fmt.Errorf("ask: constructing the agent loop: %w", err)
+		return nil, fmt.Errorf("constructing the agent loop: %w", err)
 	}
 	task := promptText + "\n\nCorpus context:\n" + contextText + "\nQuestion: " + question
 	final, err := loop.Run(ctx, task)
 	if err != nil {
-		return nil, router.Entry{}, fmt.Errorf("ask: running the agent loop: %w", err)
+		return nil, fmt.Errorf("running the agent loop: %w", err)
 	}
 
 	var out modelOutput
 	if err := json.Unmarshal([]byte(final), &out); err != nil {
-		return nil, router.Entry{}, fmt.Errorf("ask: parsing the model's proposed claims: %w", err)
+		return nil, fmt.Errorf("parsing the model's proposed claims: %w", err)
 	}
-	return out.Claims, sess.Model, nil
+	return out.Claims, nil
 }
 
 // toClaims maps the model's proposed claims to grounding claims (pre-grounding — the class is the

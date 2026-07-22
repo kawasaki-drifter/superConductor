@@ -2,10 +2,98 @@
 
 package main
 
-// Production composition of the verbs (docs/08 §2). There is NO ModelProvider — the LIVE Ollama /
-// llama-server client that drives real weights is a hardware-lane obligation (docs/08 §2,
-// //go:build livegate), and no loadout is provisioned yet — so the engine is left nil and the verbs
-// answer an honest 501 (handleAsk/handleReport fall through to handleVerbNotBuilt). Absence is the
-// only honest representation of absence (docs/04 #11/#12): the shippable binary contains no path that
-// could fabricate a model answer. That path exists ONLY in verbs_gate.go, compiled out here.
-func (s *server) wireVerbs() {}
+// Production composition of the verbs (docs/08 §2). Two honest states, chosen by whether a loadout is
+// provisioned — never a stub, never a fabricated answer:
+//
+//   - UNPROVISIONED (no SC_LOADOUT): s.verbs stays nil and the verbs answer an honest 501
+//     (handleVerbNotBuilt). The shippable binary contains no path that could fabricate a model answer
+//     when nothing is provisioned — absence is the only honest representation of absence (docs/04 #11/#12).
+//   - PROVISIONED (SC_LOADOUT set): the LIVE Ollama ModelProvider (services/inference, docs/08 §2) drives
+//     REAL weights. The router opens each tag's model-layer blob and hash-verifies it against the signed
+//     loadout digest (§2.3), so a swapped tag fails closed. This is the production engine, NOT a fixture:
+//     the scripted //go:build gate provider is compiled OUT of this build (the NATSEC invariant, docs/08 §3).
+//
+// The SC_LOADOUT / SC_OLLAMA_ENDPOINT seam is how the LIVE conformance gate (gates/L1.3, //go:build
+// livegate) boots the real stack against a real, operator-provisioned loadout on the box.
+
+import (
+	"context"
+	"log"
+	"os"
+	"time"
+
+	"superconductor/api/prompts"
+	"superconductor/services/inference"
+	"superconductor/services/knowledge"
+	"superconductor/services/router"
+)
+
+// defaultOllamaEndpoint is Ollama's OpenAI-compatible base on loopback (docs/01 §3). Overridable via
+// SC_OLLAMA_ENDPOINT for a non-default host/port; loopback-only by default (docs/05 §4).
+const defaultOllamaEndpoint = "http://127.0.0.1:11434/v1"
+
+func (s *server) wireVerbs() {
+	loadoutPath := os.Getenv("SC_LOADOUT")
+	if loadoutPath == "" {
+		return // unprovisioned: honest 501, no engine, no fabrication path (docs/04 #11/#12)
+	}
+
+	// The signed loadout the operator provisioned on the box (real weights digests, §2.3).
+	manifest, err := inference.LoadManifest(loadoutPath)
+	if err != nil {
+		log.Fatalf("scd: LIVE loadout: %v", err)
+	}
+
+	// The router's injected seams read the real Ollama content-addressed store: Open yields a tag's
+	// model-layer blob (the bytes Serve hashes), Available reports whether the tag resolves. Both fail
+	// closed on any resolution error — a tag that no longer resolves is refused, never assumed loadable.
+	store, err := inference.NewOllamaStore("")
+	if err != nil {
+		log.Fatalf("scd: LIVE ollama store: %v", err)
+	}
+	rtr, err := router.New(manifest, store.Available, store.Open)
+	if err != nil {
+		log.Fatalf("scd: LIVE router: %v", err)
+	}
+
+	endpoint := os.Getenv("SC_OLLAMA_ENDPOINT")
+	if endpoint == "" {
+		endpoint = defaultOllamaEndpoint
+	}
+	provider, err := inference.NewOllamaProvider(endpoint)
+	if err != nil {
+		log.Fatalf("scd: LIVE provider: %v", err)
+	}
+
+	ask, err := prompts.Get("ask")
+	if err != nil {
+		log.Fatalf("scd: LIVE verbs: %v", err)
+	}
+	report, err := prompts.Get("report")
+	if err != nil {
+		log.Fatalf("scd: LIVE verbs: %v", err)
+	}
+
+	s.verbs = &verbEngine{
+		corpus:       s.provisionedCorpus(),
+		provider:     provider,
+		rtr:          rtr,
+		class:        "unclassified",
+		askPrompt:    ask,
+		reportPrompt: report,
+		now:          time.Now,
+		newID:        genID,
+	}
+}
+
+// provisionedCorpus snapshots the retrievable corpus from the knowledge store at boot — the real chunks
+// the funnel grounds against in the field. An unprovisioned store reads empty (Phase-4 ingestion is a
+// deferred unit), which is the honest cold state: answers come back grounded against nothing, i.e.
+// `ungrounded`, never a fabricated citation. It is a boot snapshot, not a live view (see REPORT HOLES).
+func (s *server) provisionedCorpus() []knowledge.Chunk {
+	chunks, err := s.store.Retrieve(context.Background(), knowledge.RetrieveQuery{TopK: knowledge.MaxLimit})
+	if err != nil {
+		log.Fatalf("scd: LIVE corpus: %v", err)
+	}
+	return chunks
+}

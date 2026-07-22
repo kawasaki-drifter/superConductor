@@ -1,0 +1,16 @@
+{
+  "entries": [
+    {
+      "name": "reason-model",
+      "ollama_tag": "olmo3-instruct:7b",
+      "capability": "reason",
+      "tier": "T1",
+      "origin": "AI2",
+      "license": "Apache-2.0",
+      "digest": "f3aff5cb9fa3cabd9d6a221aa3de75a8cedd9e8230ae696d03a20fe815b08717",
+      "engine": "gguf",
+      "priority": 1,
+      "resident": false
+    }
+  ]
+}

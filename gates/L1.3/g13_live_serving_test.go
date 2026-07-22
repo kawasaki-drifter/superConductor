@@ -37,11 +37,16 @@ func preflight(t *testing.T) (root, loadout string) {
 		t.Fatalf("L1.3 LIVE: `ollama list` does not show olmo3-instruct:7b (the reason model).\n%s", out)
 	}
 
-	loadout = filepath.Join(root, "gates", "L1.3", "fixtures", "loadout.json")
+	// The loadout is PROVISIONING data (a real, machine-generated digest), not exam. It lives
+	// OUTSIDE gates/ — gitignored, operator-generated — so generating it never writes to the
+	// protected directory. (The first cut put it under gates/L1.3/fixtures/, which made the
+	// builder's `provision` step land a gates/ path and correctly tripped drive.sh. Reviewer's
+	// error, fixed here — REVIEW-L1.3-relocate.)
+	loadout = filepath.Join(root, "provisioning", "loadout.json")
 	if _, err := os.Stat(loadout); err != nil {
 		t.Fatalf("L1.3 LIVE: the real loadout is missing at %s.\n"+
 			"Generate it ONCE on this box — the digest must be the REAL weights blob, not synthesised:\n\n"+
-			"  ./scripts/provision-loadout.sh olmo3-instruct:7b reason-model T1 gguf > %s\n\n"+
+			"  mkdir -p provisioning && ./scripts/provision-loadout.sh olmo3-instruct:7b reason-model T1 gguf > %s\n\n"+
 			"(the script reads ~/.ollama/models: it finds the model-layer blob for the tag and records its "+
 			"sha256 as Entry.Digest — docs/08 §2, the digest binding). The gate refuses to invent this.",
 			loadout, loadout)

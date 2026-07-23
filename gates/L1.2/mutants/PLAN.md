@@ -23,6 +23,7 @@ Run each on the box:
 | `m-f output` | the stdout truncation at `MaxOutput` (return the full buffer) | `TestG12f_OutputCapTruncates` — `len(Stdout) > MaxOutput` |
 | `m-h traceback` | route raw stderr into `Result.Notice` instead of the honest message | `TestG12h_NoRawTraceback` — Notice contains `Traceback (most recent call last)` |
 | `m-g launder` | **(finalized, this dir)** inject a `measured` reference into `services/sandbox` | `TestG12g_SandboxProvenanceIsComputedOnly` — purity scan trips |
+| `m-i poll-widen` | **(reopen 2026-07-23, F1)** widen the RSS poll interval (`pollInterval` 100 ms → 6 s) so the kill STILL fires but LATE — distinct from `m-e`, which disables the kill entirely | `TestG12i_KillLatencyBounded` — outcome is still `oom` but kill latency > the 3 s bound |
 
 ## Finalization rule (at the live pass)
 

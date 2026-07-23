@@ -324,7 +324,9 @@ layer are solid — and bounded hard:
 - **`computed-by-ad-hoc-code` is its own provenance class.** The code is **shown alongside the result**
   (collapsed) so a careful operator can check the method. **Never laundered into a citation trail.**
 - **Resource bounds:** timeout, memory cap, output cap, priority below the resident LLM. A runaway script is
-  killed with an honest notice.
+  killed with an honest notice. **The timeout and output cap are enforced at the wrapper; the memory cap is
+  SAMPLED, and is therefore a budget, not a barrier** — see the `[MEASURED]` note below, which states exactly
+  what it does and does not guarantee.
 - **Failure honesty:** *"couldn't compute that reliably"* — never a fabricated plausible answer, and **never a
   raw traceback** (a stack trace is a terminal leaking through "no terminal, ever").
 - **Graduation path:** anything asked repeatedly should become a deterministic tool. The sandbox is a
@@ -344,6 +346,33 @@ layer are solid — and bounded hard:
 > fallback stays on the table; if a pinned OS ever ships without it, that day's honest status moves to
 > `00-PRODUCT.md §6`. Full evidence and the harness: `spikes/L1.2-sandbox/`.
 
+> **[MEASURED 2026-07-23 — the memory cap is a sampled budget, not an enforced barrier.]** The out-of-loop
+> audit (`AUDIT-FINDINGS-2026-07-23-L12.md` F1) drove the real `Runner` on the box. Against a **100 MB** cap,
+> single-shot allocations of **300 MB and 800 MB both completed with `Outcome==ok` and their stdout intact** —
+> each allocated and exited inside one 100 ms poll, so the watchdog never sampled it. At 2000 MB the kill
+> fired, but the script's stdout had already been written and reached the wire. Sustained allocation *is*
+> reliably killed (2000 MB and 6000 MB both `oom`), and a bomb in a **shelled-out child** is caught too — RSS
+> is summed across the process group. The true property is therefore: **a sustained allocator past the cap is
+> killed; a transient spike may complete, bounded by whatever fits inside one sampling interval.** Caveat (1)
+> above called this "soft/approximate between polls"; that understated it — the overshoot is *multiples*, not
+> a margin, and the run is reported as a clean `ok`, not as a breach.
+>
+> **[Operator decision 2026-07-23 — the honest bound.]** A true ceiling on Darwin means a guest memory limit
+> (Containerization or a microVM), which would put **a second OS on an air-gapped appliance to provision and
+> patch** in order to close an **availability** gap — network denial and write confinement, the two properties
+> that protect the evidentiary record, are separately enforced and audit-verified by effect. That trade is
+> **refused** for now: it exchanges a bounded problem for an unbounded one. The bound stays sampled, the
+> sampling interval tightens, and the documentation says what is true rather than what would be reassuring.
+> Two consequences bind: **(a)** `MaxRSSKB` is sized against the §1 resident budget so a transient overshoot
+> cannot evict a resident model — the number is a function of that budget, not a free choice; **(b)** the
+> sampling interval cannot be tightened naively, because `rssKB` currently forks `ps` per poll — a 10 ms
+> interval would fork ~100 subprocesses a second on a box whose whole premise is the memory and bandwidth
+> budget. Tightening requires a cheaper RSS source (`proc_pidinfo`/`rusage`) or a modest interval, and that is
+> a builder decision the gate must not pre-empt. **Revival condition for the hard ceiling:** the moment
+> COMPUTE executes code from any source other than the provisioned model — plugin-supplied, operator-pasted,
+> corpus-derived — the threat model moves from accidental runaway to adversarial and a sampled budget stops
+> being adequate. That day this decision is reopened, not re-argued.
+
 ## 9. Change log
 
 | Date | Change | Reason |
@@ -351,3 +380,4 @@ layer are solid — and bounded hard:
 | 2026-07-17 | Created from the v1 master spec + measured corrections. | The v1 architecture didn't drift; the code and the method did. Everything **[MEASURED]** is a finding that cost real time and is recorded so it is never rediscovered. |
 | 2026-07-20 | `embed` primary → **Nomic Embed Text v2** (§2.2a). | 2026-07 model review: v2 is a same-family drop-in over v1 (MoE, ~5× CPU throughput, multilingual). The rest of the roster held — gpt-oss-20B/Gemma 4 still budget-appropriate; **Olmo 3 remains the T1 anchor** (still the only fully-open-*data* model, which is what pins it, not benchmark rank); Qwen3-Coder-Next is stronger but exceeds the hot-swap budget. The design's small-active-MoE philosophy aged well. Operator-decided. |
 | 2026-07-23 | §8 sandbox **UNRESOLVED → RESOLVED** via the time-boxed spike. | The one genuine unknown is settled on real hardware (macOS 26.5.1): `sandbox-exec`/Seatbelt enforces no-network (proven against a live endpoint, inherited by children), read-only store, and scratch-only write; caps work with one substitution — memory is an RSS watchdog because Darwin ignores `ulimit -v`/`-d`. Deprecation of `sandbox-exec` is the standing risk, mitigated by OS pinning. Evidence: `spikes/L1.2-sandbox/`. |
+| 2026-07-23 | §8 memory cap **restated as a sampled budget, not an enforced bound**; sizing rule, poll-cost constraint and hard-ceiling revival condition added. | Audit F1 measured a ~8× overshoot completing as a clean `ok` (300/800 MB against a 100 MB cap). Both G1.2e and its recorded mutant probe a *sustained* allocator — the one shape a poll always catches — so gate and mutant shared the author's blind spot (`docs/06` §0). The mechanism is unchanged and adequate against accidental runaways; the **claim** was not true as written, and an advisory bound described as enforced is `Built: false` in another costume. Operator-decided: the hard ceiling is refused because it adds a second OS to patch on an air-gapped box to close an availability gap. |

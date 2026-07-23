@@ -1,5 +1,10 @@
 # PROPOSAL — reopen `gates/L1.2` for audit finding F1 (the memory bound)
 
+> **SUPERSEDED IN PART, 2026-07-23.** The operator chose **the honest bound** (`docs/01` §8). Sections
+> 2 and 3 below were written before that decision and specify an *absolute containment* gate; they are
+> **wrong for the chosen design** and must not be implemented. **§7 (appended) is the corrected shape.**
+> §1, §4, §5 and §6 stand. The superseded text is kept rather than deleted so the reasoning is legible.
+
 **Status: PROPOSAL. Nothing here is committed and no gate has been authored.** This is the recorded-reopen
 artefact `docs/06-AUDIT.md` §3 calls for — *"a reopen of an accepted unit is legitimate only from an audit
 finding, recorded with its reason in the unit's `CONTRACT.md` change log."* The finding is
@@ -108,3 +113,43 @@ L2.6 freezes, even if the implementation lands later.
 If option 3 is chosen, `docs/01` §8's resource-bounds line and the `Limits.MaxRSSKB` doc comment both need the
 honest wording, and that is a `docs/01` §9 change-log entry — *absence is the only honest representation of
 absence*, and an advisory bound described as enforced is the same class of defect as `Built: false`.
+
+
+---
+
+## 7. CORRECTED gate shape — after the honest-bound decision (supersedes §2 and §3)
+
+The chosen design makes the cap **a sampled budget, not a barrier** (`docs/01` §8, 2026-07-23). That changes
+what is gateable. A transient spike completing with `Outcome==ok` is now **documented behaviour**, not a
+defect — so a gate asserting it is caught would contradict the spec and could never go green. §2/§3's
+`cap × 1.2, repeated` shape belongs to the hard-ceiling design that was refused; it is withdrawn.
+
+**What remains true, and therefore gateable: the sampling actually happens, promptly.** The whole honest bound
+rests on "a *sustained* allocator past the cap is killed." If the poll regresses — a widened interval, a
+watchdog wired but never firing, an `rssKB` that silently returns 0 — that claim quietly becomes false and
+nothing currently observes it. G1.2e proves *a* climber dies eventually; it puts no bound on when.
+
+| Gate | Build tag | Observes (the EFFECT) |
+|---|---|---|
+| **G1.2i** | livegate | **Kill latency is bounded.** A probe allocates well past `MaxRSSKB` and **holds** (sleeps, so it is unambiguously sustained). `Outcome==oom` **and** `Run` returns within a stated bound — the sampling interval plus a stated margin — with `Wall` set far higher, so a timeout can never be mistaken for the memory kill. |
+
+**Why this is an effect and not a proxy.** It observes when the kill lands, not how it is implemented. It is
+agnostic to `pollInterval`'s value and to whether RSS comes from `ps`, `proc_pidinfo`, or anything else — the
+builder is free to choose (and `docs/01` §8 notes forking `ps` per poll is why the interval cannot be
+tightened naively). It reds on exactly the regressions that would hollow out the honest bound.
+
+**Both halves, and the degenerate-fix guard.** The accept half is **G1.2c** (the honest job runs, `ok`,
+correct answer) — a runner that killed everything promptly would pass G1.2i and fail G1.2c. G1.2e stays as
+the "it dies at all" half. G1.2i adds only "and promptly."
+
+**Explicitly NOT gated, by design:** that a transient single-shot spike is caught. It is not, the spec now
+says so, and gating it would be gating a falsehood.
+
+**Parameters** are the reviewer's, but two constraints come from measurement: the probe must **hold** its
+allocation (a completing allocation is the case that legitimately escapes), and `MaxRSSKB` must sit far enough
+below the box's headroom that the gate itself is not a memory event — the 100 MB / ~400 MB pairing used in the
+audit harness is comfortable.
+
+**Mutant at acceptance** (reviewer, against the then-current implementation): widen the sampling interval well
+past the stated bound, or make `rssKB` return 0 — G1.2i must red. The existing `g12e-skip-rss-kill.sh` stays;
+it proves a different property.

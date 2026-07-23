@@ -45,9 +45,10 @@ func preflight(t *testing.T) (root, loadout string) {
 	loadout = filepath.Join(root, "provisioning", "loadout.json")
 	if _, err := os.Stat(loadout); err != nil {
 		t.Fatalf("L1.3 LIVE: the real loadout is missing at %s.\n"+
-			"Generate it ONCE on this box — the digest must be the REAL weights blob, not synthesised:\n\n"+
+			"Generate it ONCE on this box — the digest must be the REAL manifest identity, not synthesised:\n\n"+
 			"  mkdir -p provisioning && ./scripts/provision-loadout.sh olmo3-instruct:7b reason-model T1 gguf > %s\n\n"+
-			"(the script reads ~/.ollama/models: it finds the model-layer blob for the tag and records its "+
+			"(the script reads ~/.ollama/models: it hashes the tag's MANIFEST FILE bytes — the artefact "+
+			"identity, a Merkle root over every blob digest (§2.3 DECISION 2026-07-23) — and records that "+
 			"sha256 as Entry.Digest — docs/08 §2, the digest binding). The gate refuses to invent this.",
 			loadout, loadout)
 	}

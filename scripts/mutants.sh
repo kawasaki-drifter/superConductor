@@ -145,8 +145,15 @@ apply_one() {
   # Classify the gate on the CLEAN tree, before mutating, by asking which tags its -run pattern compiles
   # under. A gate visible under -tags gate is CI-runnable; one visible only under -tags "gate livegate" is
   # a livegate gate (needs Ollama). Neither ⇒ the pattern matches nothing anywhere: a runner error.
-  n_ci="$(count_matches "${gate_pkg}" "${pattern}" "gate")"
-  n_live="$(count_matches "${gate_pkg}" "${pattern}" "gate livegate")"
+  #
+  # `go test -list` enumerates only TOP-LEVEL Test functions — a subtest pattern (Top/Sub, as gates/
+  # verbs-substance uses) matches NOTHING under -list even when the subtest is a perfectly good gate, so
+  # classification must key on the top-level segment (everything before the first '/'). The actual gate
+  # RUN below keeps the FULL subtest -run pattern, so the observed effect still targets the exact subtest
+  # — this widens nothing. (Backstopped: line ~221 fails loud if 0 tests actually run under the mutant.)
+  list_pattern="${pattern%%/*}"
+  n_ci="$(count_matches "${gate_pkg}" "${list_pattern}" "gate")"
+  n_live="$(count_matches "${gate_pkg}" "${list_pattern}" "gate livegate")"
   if [ "${n_ci}" -ge 1 ]; then
     run_tags="gate"; kind="gate"
   elif [ "${n_live}" -ge 1 ]; then

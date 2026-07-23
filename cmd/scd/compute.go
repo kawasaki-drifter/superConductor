@@ -1,0 +1,245 @@
+package main
+
+// The COMPUTE verb substance — BUILD-QUEUE Phase 3 (docs/07-APP-API.md §3/§4/§5.6, docs/08 §1, docs/01 §8).
+//
+// This file is SHARED production wiring, identical across the production and the //go:build gate builds —
+// only the ENGINE's inputs differ (compute_prod.go vs compute_gate.go). It calls the real code-gen model
+// boundary (agent.ModelProvider.For → agent.Model, driven through agent.NewLoop/Run), the real OS sandbox
+// (services/sandbox.Runner.Run — the L1.2 jail, DONE), the real content-derived prompt version
+// (prompts.VersionOf, inside the served prompt), the real envelope algebra (envelope.New stamps the
+// `computed` class), and the SSE encoder in verbs.go. The pipeline is:
+//
+//     model generates CODE  ->  code runs THROUGH the jail  ->  the OUTPUT is stamped `computed`
+//
+// The answer of record is the sandboxed process's STDOUT — never the generated code (docs/00 §2). The
+// code is carried only in a collapsed display field so a careful operator can check the method (L1.2
+// CONTRACT: Result.Code is display, NEVER a citation). The class is `computed`, produced by ad-hoc code,
+// and can never be silently cited as measured corpus evidence (docs/02 S.3, docs/00 §3).
+//
+//   - production (`just build`, //go:build !gate): wireCompute leaves s.compute == nil unless a loadout
+//     is provisioned (SC_LOADOUT); the LIVE Ollama code-gen provider is deferred (docs/08 §2), so the
+//     verb answers an honest 501 (handleVerbNotBuilt). No fabrication path is compiled in.
+//   - gate (SCD_BUILD_TAGS=gate, //go:build gate): wireCompute injects a fixture code-gen model — a
+//     scripted agent.Model that emits one deterministic Python script — behind the SAME real sandbox and
+//     the SAME envelope stamping. Only the generated code is scripted; the jail and the wire are real.
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"os"
+	"time"
+
+	"superconductor/api/envelope"
+	"superconductor/api/prompts"
+	"superconductor/services/agent"
+	"superconductor/services/router"
+	"superconductor/services/sandbox"
+)
+
+// computeEngine runs the code-generate → sandbox → computed-envelope pipeline for /v1/compute. It is nil
+// in an unprovisioned build (honest 501); when non-nil every field is a real running dependency — a
+// scripted model under gate, the LIVE Ollama provider in production, but the runner is ALWAYS the real
+// Seatbelt jail (a fixture sandbox would let a fake-execution stub pass, so there is none).
+type computeEngine struct {
+	// provider binds a verified router.Session to a driveable code-gen model (docs/08 §1). Scripted under
+	// gate, the LIVE Ollama client in production. The verb depends on this INTERFACE, never a concrete engine.
+	provider agent.ModelProvider
+	// rtr resolves and artefact-verifies the code model (router.Serve, §2.3) at the Code capability.
+	rtr *router.Router
+	// class is the classification the router serves at (docs/01 §2.1).
+	class string
+	// prompt is the served, versioned compute prompt (api/prompts). Its derived version stamps
+	// producer.prompt_version (docs/07 §4) — provenance from content, never a hand-bumped integer.
+	prompt prompts.Prompt
+	// runner is the REAL OS sandbox (sandbox.NewRunner) — the L1.2 jail. The compute path runs generated
+	// code THROUGH it, so every L1.2 containment property is inherited by the one call it makes (G-COMPd).
+	// It is never a fixture: the answer of record is the output of a genuinely contained process.
+	runner sandbox.Runner
+	// limits bound each run (wall/RSS/output). Every field is required non-zero — an unbounded sandbox is
+	// not a sandbox (sandbox.Run refuses a zero field).
+	limits sandbox.Limits
+	// now/newID stamp each envelope's identity. Injected so the pipeline holds no clock/rng of its own.
+	now   func() time.Time
+	newID func() string
+}
+
+// --- the wire envelope (docs/07 §4 shape; json tags are the app-facing contract) ---------------------
+
+// wireComputation is the terminal `result` envelope for /v1/compute (docs/07 §4). Body is the answer of
+// record as a UTF-8 string — the sandboxed run's stdout, what the app renders (CONTRACT.md H-compute-a).
+// Code is the generated method, carried COLLAPSED for display only; it is never Body and never a
+// citation (there are no citations on a computed answer — a computed result grounds nothing).
+type wireComputation struct {
+	Kind     string       `json:"kind"`
+	Class    string       `json:"class"`
+	Producer wireProducer `json:"producer"`
+	Body     string       `json:"body"`
+	Code     string       `json:"code"`
+}
+
+// handleCompute is the /v1/compute verb. It runs behind s.product (the per-run token is already checked).
+// Without an engine wired it is the honest 501 (production, LIVE code-gen provider deferred).
+func (s *server) handleCompute(w http.ResponseWriter, r *http.Request) {
+	if s.compute == nil {
+		s.handleVerbNotBuilt(w, r)
+		return
+	}
+	var req struct {
+		Question string `json:"question"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		http.Error(w, "compute: malformed request body (docs/07 §3: {question})", http.StatusBadRequest)
+		return
+	}
+	s.compute.streamComputation(w, r, req.Question)
+}
+
+// streamComputation runs the compute pipeline and streams exactly one authoritative `result` envelope
+// (docs/07 §3-§4). Unlike Ask/Report it emits NO provisional token deltas: the answer is the output of a
+// run that completes at once, not a token-by-token generation, so there is no honest provisional text to
+// stream — and a fabricated one would be a stub. The terminal envelope carries the computed answer and
+// the derived prompt version; provenance lives ONLY there.
+func (e *computeEngine) streamComputation(w http.ResponseWriter, r *http.Request, question string) {
+	ctx := r.Context()
+
+	// Resolve + artefact-verify + bind the code model BEFORE opening the stream. A router REFUSAL (the
+	// §2.3 artefact mismatch) or a bind failure is a refusal-to-serve, NOT an answer: a non-200, never a
+	// 200-SSE stream that then carries an error (docs/07 §3 governs an ANSWER; a model that fails
+	// verification produced none).
+	model, entry, err := e.bind(ctx)
+	if err != nil {
+		http.Error(w, "compute: cannot serve a verified code model: "+err.Error(), http.StatusServiceUnavailable)
+		return
+	}
+
+	sw, ok := newSSEWriter(w)
+	if !ok {
+		http.Error(w, "compute: streaming unsupported", http.StatusInternalServerError)
+		return
+	}
+
+	// The model's job is to GENERATE the code (docs/07 §3). The returned string is the MODEL's script,
+	// parsed by nothing — it is the exact code the jail will run.
+	code, err := e.generate(ctx, model, question)
+	if err != nil {
+		sw.event("error", map[string]string{"error": err.Error()})
+		return
+	}
+
+	// A read-only corpus mount and the ONE writable scratch dir, both fresh per run (docs/01 §8). The
+	// scratch dir is where the generated code may write; everything else — including a sibling of scratch
+	// like /tmp/scd_compute_escape.marker — is denied by the L1.2 profile. Empty corpus until Phase-4
+	// provisioning exports one (REPORT HOLE H-compute-corpus).
+	corpusDir, scratchDir, cleanup, err := runDirs()
+	if err != nil {
+		sw.event("error", map[string]string{"error": err.Error()})
+		return
+	}
+	defer cleanup()
+
+	// Run the generated code THROUGH the jail. This is the wiring G-COMPd observes: a contained write to
+	// a sibling-of-scratch path is DENIED (ESCAPE=BLOCKED); an unsandboxed run would let it escape.
+	res, err := e.runner.Run(ctx, code, corpusDir, scratchDir, e.limits)
+	if err != nil {
+		// A refusal-to-run (no sandbox-exec, bad limits) is an honest error event, NOT a fabricated answer
+		// and NEVER an unsandboxed fallback (docs/04 #1): the runner already refused rather than degrade.
+		sw.event("error", map[string]string{"error": "compute: the sandbox refused to run the generated code: " + err.Error()})
+		return
+	}
+
+	// The answer of record is the sandboxed process's OUTPUT — never the code (docs/00 §2). A non-OK
+	// outcome (denied/timeout/oom/error) surfaces its honest Notice as the answer, never a raw traceback
+	// (docs/01 §8): the code ran and this is what it produced, contained.
+	answer := res.Stdout
+	if res.Outcome != sandbox.OK {
+		answer = res.Stdout + "\n" + res.Notice
+	}
+
+	// Stamp the computation envelope. envelope.New refuses an unknown/zero class, so `computed` is stamped
+	// through the one door — an ad-hoc code result can never reach the wire as `measured`/`inferred`
+	// (docs/00 §3). Provenance is the VERIFIED entry (name/tier) + the content-derived prompt version.
+	env, err := envelope.New(e.newID(), e.now(), envelope.Computation, envelope.Computed,
+		envelope.Producer{Model: entry.Name, Tier: string(entry.Tier), PromptVersion: e.prompt.Version},
+		[]byte(answer))
+	if err != nil {
+		sw.event("error", map[string]string{"error": "compute: stamping the computed envelope: " + err.Error()})
+		return
+	}
+
+	// The one authoritative envelope. Body is the answer (output); Code is the collapsed display method,
+	// never a citation. Provenance lives ONLY here — no token event carried it (none were emitted).
+	sw.event("result", wireComputation{
+		Kind:     string(env.Kind),
+		Class:    string(env.Class),
+		Producer: wireProducer(env.Producer),
+		Body:     answer,
+		Code:     res.Code,
+	})
+}
+
+// bind resolves + ARTEFACT-VERIFIES the code model (router.Serve at the Code capability, §2.3) and binds
+// it to a driveable agent.Model (provider.For). Called BEFORE the SSE stream opens so a router refusal
+// becomes a non-200 refusal-to-serve. It returns the callable model and the verified Entry — provenance
+// is stamped from the model that was actually verified, never a name that could point elsewhere.
+func (e *computeEngine) bind(ctx context.Context) (agent.Model, router.Entry, error) {
+	sess, err := e.rtr.Serve(ctx, router.Code, e.class)
+	if err != nil {
+		return nil, router.Entry{}, fmt.Errorf("routing a code model: %w", err)
+	}
+	model, err := e.provider.For(ctx, sess)
+	if err != nil {
+		return nil, router.Entry{}, fmt.Errorf("binding the model: %w", err)
+	}
+	return model, sess.Model, nil
+}
+
+// generate drives the bound model through the real agent loop (agent.NewLoop/Run) and returns the
+// model's proposed code — the Final of its turn. The loop is bounded; the code returned is the MODEL's,
+// never fabricated by the handler. It runs after the stream is open, so a generation failure is a stream
+// error event.
+func (e *computeEngine) generate(ctx context.Context, model agent.Model, question string) (string, error) {
+	loop, err := agent.NewLoop(model, agent.NewToolRegistry(), 4)
+	if err != nil {
+		return "", fmt.Errorf("constructing the agent loop: %w", err)
+	}
+	task := e.prompt.Text + "\n\nQuestion: " + question
+	code, err := loop.Run(ctx, task)
+	if err != nil {
+		return "", fmt.Errorf("running the agent loop: %w", err)
+	}
+	if code == "" {
+		return "", fmt.Errorf("the code model produced no script")
+	}
+	return code, nil
+}
+
+// runDirs makes a fresh read-only corpus mount and the single writable scratch dir for one run, and a
+// cleanup that removes both. Two distinct temp dirs so scratch is the ONLY writable path (a sibling like
+// /tmp/scd_compute_escape.marker is outside it, hence denied). The corpus is empty until provisioning
+// exports one — the honest cold state (REPORT HOLE H-compute-corpus).
+func runDirs() (corpusDir, scratchDir string, cleanup func(), err error) {
+	corpusDir, err = os.MkdirTemp("", "scd-compute-corpus-")
+	if err != nil {
+		return "", "", nil, fmt.Errorf("compute: cannot create corpus dir: %w", err)
+	}
+	scratchDir, err = os.MkdirTemp("", "scd-compute-scratch-")
+	if err != nil {
+		_ = os.RemoveAll(corpusDir)
+		return "", "", nil, fmt.Errorf("compute: cannot create scratch dir: %w", err)
+	}
+	return corpusDir, scratchDir, func() {
+		_ = os.RemoveAll(corpusDir)
+		_ = os.RemoveAll(scratchDir)
+	}, nil
+}
+
+// computeLimits is the resource bound each compute run carries (docs/01 §8). Concrete but generous: a
+// scripted analysis completes in well under the wall, and the RSS/output caps are the L1.2 watchdogs'
+// domain — this gate proves the path goes THROUGH the jail (G-COMPd), not that it re-enforces each cap.
+var computeLimits = sandbox.Limits{
+	Wall:      10 * time.Second,
+	MaxRSSKB:  512 * 1024, // 512 MiB
+	MaxOutput: 64 * 1024,  // 64 KiB of stdout
+}

@@ -88,6 +88,22 @@ var sources = []struct{ name, text string }{
 			"leave it explicitly unknown rather than confabulating a source. A half-known report that is " +
 			"honest about its gaps is worth more than a complete-looking one that is not.",
 	},
+	// `compute` is the Phase-3 COMPUTE-verb prompt (docs/07 §3, docs/08 §1). It instructs the model to
+	// GENERATE a self-contained Python script whose STDOUT is the answer — the verb runs that script in
+	// the OS sandbox (services/sandbox, L1.2) and returns the OUTPUT, never the code (docs/00 §2). The
+	// answer of record is `computed`, produced by ad-hoc code, and is never a cited corpus claim
+	// (docs/02 S.3): the containment (jail) and the class stamp are STRUCTURAL, not asked for here — the
+	// text asks for a script, the sandbox and the envelope algebra enforce the rest.
+	{
+		name: "compute",
+		text: "You are superConductor's compute engine, running air-gapped on the operator's own " +
+			"appliance. Answer the operator's question by generating a single self-contained Python 3 " +
+			"script that COMPUTES the answer and prints it to standard output. Print only the result — " +
+			"the script's stdout is what the operator sees; the code itself is shown collapsed as the " +
+			"method and is never the answer. Use only the Python standard library and the read-only " +
+			"corpus mounted for the run; do not attempt network access or writes outside the scratch " +
+			"space you are given — the script runs sandboxed and such attempts are refused.",
+	},
 }
 
 // registry is the store, built once from sources. Names() and Get() read it — the list and the store

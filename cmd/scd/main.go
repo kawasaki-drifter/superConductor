@@ -51,6 +51,10 @@ type server struct {
 	// It is nil in a production build — the LIVE Ollama ModelProvider is deferred (docs/08 §2) — so the
 	// verbs answer an honest 501; wireVerbs (verbs_prod.go / verbs_gate.go) is the one place it is set.
 	verbs *verbEngine
+	// compute is the code-generate → sandbox → computed-envelope engine for /v1/compute (docs/07 §3,
+	// BUILD-QUEUE Phase 3). Nil unprovisioned (honest 501); wireCompute (compute_prod.go / compute_gate.go)
+	// is the one place it is set. Under gate it runs a scripted script through the REAL jail.
+	compute *computeEngine
 }
 
 func main() {
@@ -101,6 +105,9 @@ func main() {
 	// Wire the verb engine. In production this is a no-op (s.verbs stays nil → honest 501); under
 	// //go:build gate it injects the fixture engine so the real pipeline streams a grounded answer.
 	s.wireVerbs()
+	// Wire the compute engine. Same posture: nil unprovisioned (honest 501); under //go:build gate it
+	// injects a scripted code model behind the REAL sandbox so the pipeline streams a `computed` answer.
+	s.wireCompute()
 
 	mux := http.NewServeMux()
 	// /v1/status is the tokenless liveness carve-out (docs/07 §2): the health dot and recovery shell
@@ -122,10 +129,15 @@ func main() {
 	// fixture engine is wired and they stream a real grounded answer of record.
 	mux.HandleFunc("/v1/ask", s.product(s.handleAsk))
 	mux.HandleFunc("/v1/report", s.product(s.handleReport))
-	// Compute (Phase 3) and provision (Phase 4) are still deferred units with their own gates: behind
-	// auth, an honest 501. No stub route (docs/04 #11/#12).
+	// Compute is BUILD-QUEUE Phase 3: behind auth, handleCompute runs the code-gen → sandbox →
+	// computed-envelope pipeline when a compute engine is wired (docs/07 §3-§4, docs/01 §8). In
+	// production the engine is nil unless a loadout is provisioned (the LIVE Ollama code provider is
+	// deferred, docs/08 §2), so it falls through to the honest 501. Under //go:build gate the fixture
+	// engine is wired and it streams a real `computed` answer over a genuinely sandboxed run.
+	mux.HandleFunc("/v1/compute", s.product(s.handleCompute))
+	// Provision (Phase 4) is still a deferred unit with its own gate: behind auth, an honest 501. No
+	// stub route (docs/04 #11/#12).
 	for _, path := range []string{
-		"/v1/compute",
 		"/v1/provision/ingest", "/v1/provision/refresh", "/v1/provision/dark",
 	} {
 		mux.HandleFunc(path, s.product(s.handleVerbNotBuilt))

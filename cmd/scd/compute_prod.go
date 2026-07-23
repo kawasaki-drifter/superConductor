@@ -1,0 +1,86 @@
+//go:build !gate
+
+package main
+
+// Production composition of the COMPUTE verb (docs/08 §2). Two honest states, chosen by whether a loadout
+// is provisioned — never a stub, never a fabricated answer:
+//
+//   - UNPROVISIONED (no SC_LOADOUT): s.compute stays nil and the verb answers an honest 501
+//     (handleVerbNotBuilt). The shippable binary contains no path that fabricates a computed answer when
+//     nothing is provisioned — absence is the only honest representation of absence (docs/04 #11/#12).
+//   - PROVISIONED (SC_LOADOUT set): the LIVE Ollama code-gen ModelProvider drives REAL weights at the
+//     Code capability, and the REAL OS sandbox (sandbox.NewRunner) runs the generated code. The router
+//     hash-verifies each tag's blob against the signed loadout digest (§2.3); the scripted //go:build
+//     gate model is compiled OUT of this build (the NATSEC invariant, docs/08 §3).
+//
+// This is the PRODUCTION caller of sandbox.NewRunner — the seam whose absence held it on the A03
+// dead-export ledger. A real code-gen path that runs generated code THROUGH the jail is what discharges
+// it (docs/04 #12: a capability is discharged by a production caller, not by a test).
+
+import (
+	"log"
+	"os"
+	"time"
+
+	"superconductor/api/prompts"
+	"superconductor/services/inference"
+	"superconductor/services/router"
+	"superconductor/services/sandbox"
+)
+
+func (s *server) wireCompute() {
+	loadoutPath := os.Getenv("SC_LOADOUT")
+	if loadoutPath == "" {
+		return // unprovisioned: honest 501, no engine, no fabrication path (docs/04 #11/#12)
+	}
+
+	// The signed loadout the operator provisioned on the box (real weights digests, §2.3).
+	manifest, err := inference.LoadManifest(loadoutPath)
+	if err != nil {
+		log.Fatalf("scd: LIVE compute loadout: %v", err)
+	}
+
+	// The router's injected seams read the real Ollama content-addressed store: Open yields a tag's
+	// model-layer blob (the bytes Serve hashes), Available reports whether the tag resolves. Both fail
+	// closed — a Code tag that no longer resolves is refused, never assumed loadable.
+	store, err := inference.NewOllamaStore("")
+	if err != nil {
+		log.Fatalf("scd: LIVE compute ollama store: %v", err)
+	}
+	rtr, err := router.New(manifest, store.Available, store.Open)
+	if err != nil {
+		log.Fatalf("scd: LIVE compute router: %v", err)
+	}
+
+	endpoint := os.Getenv("SC_OLLAMA_ENDPOINT")
+	if endpoint == "" {
+		endpoint = defaultOllamaEndpoint
+	}
+	provider, err := inference.NewOllamaProvider(endpoint)
+	if err != nil {
+		log.Fatalf("scd: LIVE compute provider: %v", err)
+	}
+
+	compute, err := prompts.Get("compute")
+	if err != nil {
+		log.Fatalf("scd: LIVE compute prompt: %v", err)
+	}
+
+	// The REAL OS sandbox — the jail generated code runs through (docs/01 §8, L1.2). NewRunner fails
+	// closed if sandbox-exec or the interpreter is absent (docs/04 #1): never an unsandboxed fallback.
+	runner, err := sandbox.NewRunner()
+	if err != nil {
+		log.Fatalf("scd: LIVE compute sandbox: %v", err)
+	}
+
+	s.compute = &computeEngine{
+		provider: provider,
+		rtr:      rtr,
+		class:    "unclassified",
+		prompt:   compute,
+		runner:   runner,
+		limits:   computeLimits,
+		now:      time.Now,
+		newID:    genID,
+	}
+}

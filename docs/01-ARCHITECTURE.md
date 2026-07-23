@@ -366,14 +366,19 @@ layer are solid — and bounded hard:
 > (Containerization or a microVM), which would put **a second OS on an air-gapped appliance to provision and
 > patch** in order to close an **availability** gap — network denial and write confinement, the two properties
 > that protect the evidentiary record, are separately enforced and audit-verified by effect. That trade is
-> **refused** for now: it exchanges a bounded problem for an unbounded one. The bound stays sampled, the
-> sampling interval tightens, and the documentation says what is true rather than what would be reassuring.
-> Two consequences bind: **(a)** `MaxRSSKB` is sized against the §1 resident budget so a transient overshoot
-> cannot evict a resident model — the number is a function of that budget, not a free choice; **(b)** the
-> sampling interval cannot be tightened naively, because `rssKB` currently forks `ps` per poll — a 10 ms
-> interval would fork ~100 subprocesses a second on a box whose whole premise is the memory and bandwidth
-> budget. Tightening requires a cheaper RSS source (`proc_pidinfo`/`rusage`) or a modest interval, and that is
-> a builder decision the gate must not pre-empt. **Revival condition for the hard ceiling:** this decision rests on one
+> **refused** for now: it exchanges a bounded problem for an unbounded one. The bound stays sampled at its
+> current interval, and the documentation says what is true rather than what would be reassuring.
+> **The operative mitigation is sizing, not window-shaving:** `MaxRSSKB` is sized against the §1 resident
+> budget so that a transient overshoot cannot evict a resident model — the number is a function of that
+> budget, not a free choice. Tightening the sampling interval is **explicitly not required**: it narrows the
+> escape window but can never close it (a fast enough allocation always fits inside one interval), so it buys
+> a smaller transient at real cost — `rssKB` forks `ps` per poll, and a 10 ms interval would fork ~100
+> subprocesses a second on a box whose whole premise is the memory and bandwidth budget. If a cheaper RSS
+> source (`proc_pidinfo`/`rusage`) ever lands for other reasons, a shorter interval comes free with it; until
+> then the 100 ms interval is the shipped design, not a deficiency awaiting work. **[CORRECTED 2026-07-23:**
+> the first draft of this decision said "the sampling interval tightens." Nothing gated it, the builder
+> correctly declined to build ungated work in a DONE unit, and it would have sat in the spec reading as done —
+> `docs/04` #15. It was over-specification: sizing is the mitigation, and the window was never closable.**]** **Revival condition for the hard ceiling:** this decision rests on one
 > premise — that the worst case is **transient** availability degradation, bounded by the wall clock. It
 > reopens when that premise breaks, which is not the same as when the code's nominal source changes: a long or
 > unbounded `Wall` budget for COMPUTE, memory **held across runs**, sandbox processes that persist between
@@ -391,3 +396,4 @@ layer are solid — and bounded hard:
 | 2026-07-23 | §8 sandbox **UNRESOLVED → RESOLVED** via the time-boxed spike. | The one genuine unknown is settled on real hardware (macOS 26.5.1): `sandbox-exec`/Seatbelt enforces no-network (proven against a live endpoint, inherited by children), read-only store, and scratch-only write; caps work with one substitution — memory is an RSS watchdog because Darwin ignores `ulimit -v`/`-d`. Deprecation of `sandbox-exec` is the standing risk, mitigated by OS pinning. Evidence: `spikes/L1.2-sandbox/`. |
 | 2026-07-23 | §8 memory cap **restated as a sampled budget, not an enforced bound**; sizing rule, poll-cost constraint and hard-ceiling revival condition added. | Audit F1 measured a ~8× overshoot completing as a clean `ok` (300/800 MB against a 100 MB cap). Both G1.2e and its recorded mutant probe a *sustained* allocator — the one shape a poll always catches — so gate and mutant shared the author's blind spot (`docs/06` §0). The mechanism is unchanged and adequate against accidental runaways; the **claim** was not true as written, and an advisory bound described as enforced is `Built: false` in another costume. Operator-decided: the hard ceiling is refused because it adds a second OS to patch on an air-gapped box to close an availability gap. |
 | 2026-07-23 | §8 `sandbox-exec` deprecation: mitigation restated as **OS pinning alone**, with hardware refresh as the trigger to re-spike. F1's hard-ceiling **revival condition re-drawn** onto the premise it actually rests on. | The old wording kept a VM fallback "on the table," which read as a plan but was not one: a guest costs permanent resident RAM against the §1 budget, so it is a forced migration, not a reserve — and a risk with a hope recorded as a risk with a plan is the failure `docs/00` §2 forbids. Pinning is sufficient while the hardware is fixed. Separately, the revival condition keyed on code *provenance*, which `guard/injection` already assumes is untrustworthy; it now keys on **transience bounded by the wall clock**, which is what the decision actually assumes. Operator-decided. |
+| 2026-07-23 | §8 honest bound: **"the sampling interval tightens" withdrawn**; sizing named as the operative mitigation and the 100 ms interval as the shipped design. | The clause was over-specification. No gate compelled it — G1.2i is deliberately agnostic to `pollInterval` (`AUDIT-F1-REOPEN-PROPOSAL.md` §7) — so the builder correctly refused to build ungated work in a DONE unit (`REPORT-frontier-dry-post-g12i.md`), leaving a directive with no gate and no owner: `docs/04` #15, in the spec rather than the code. Substantively it was also wrong: tightening narrows the escape window but never closes it, since a fast enough allocation always fits inside one interval, so it trades a real `ps`-fork cost for a smaller transient. Sizing `MaxRSSKB` against the §1 budget is what actually bounds the harm. Operator-decided. |

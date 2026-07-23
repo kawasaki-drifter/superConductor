@@ -342,9 +342,14 @@ layer are solid — and bounded hard:
 > does **not** honor `ulimit -v`/`-d` (RLIMIT_AS/DATA), so the **memory cap must be an external RSS-polling
 > watchdog** — the same watchdog the timeout needs — and is soft/approximate between polls; (2) `sandbox-exec`
 > is Apple-**deprecated** (no runtime warning on macOS 26; the underlying Seatbelt kernel path is what the OS
-> itself uses). The appliance **pins its OS version**, so a future removal is a controlled upgrade, and the VM
-> fallback stays on the table; if a pinned OS ever ships without it, that day's honest status moves to
-> `00-PRODUCT.md §6`. Full evidence and the harness: `spikes/L1.2-sandbox/`.
+> itself uses). The appliance **pins its OS version**, and that pin **is** the mitigation — not a hedge
+> standing next to one. An air-gapped box that never updates cannot lose Seatbelt: deprecation bites only when
+> something *forces* a newer OS, and here the realistic forcing function is a **hardware refresh** (a new
+> machine will not boot an old build), not Apple's release calendar. The trigger is therefore mechanical and
+> not near: **re-spike the mechanism when the hardware changes.** No fallback is held in reserve — a guest-VM
+> migration would cost permanent resident RAM against the §1 budget this design exists to protect, so it is a
+> forced migration if that day comes, not a standing option. If a pinned OS ever ships without Seatbelt, that
+> day's honest status moves to `00-PRODUCT.md §6`. Full evidence and the harness: `spikes/L1.2-sandbox/`.
 
 > **[MEASURED 2026-07-23 — the memory cap is a sampled budget, not an enforced barrier.]** The out-of-loop
 > audit (`AUDIT-FINDINGS-2026-07-23-L12.md` F1) drove the real `Runner` on the box. Against a **100 MB** cap,
@@ -368,10 +373,14 @@ layer are solid — and bounded hard:
 > sampling interval cannot be tightened naively, because `rssKB` currently forks `ps` per poll — a 10 ms
 > interval would fork ~100 subprocesses a second on a box whose whole premise is the memory and bandwidth
 > budget. Tightening requires a cheaper RSS source (`proc_pidinfo`/`rusage`) or a modest interval, and that is
-> a builder decision the gate must not pre-empt. **Revival condition for the hard ceiling:** the moment
-> COMPUTE executes code from any source other than the provisioned model — plugin-supplied, operator-pasted,
-> corpus-derived — the threat model moves from accidental runaway to adversarial and a sampled budget stops
-> being adequate. That day this decision is reopened, not re-argued.
+> a builder decision the gate must not pre-empt. **Revival condition for the hard ceiling:** this decision rests on one
+> premise — that the worst case is **transient** availability degradation, bounded by the wall clock. It
+> reopens when that premise breaks, which is not the same as when the code's nominal source changes: a long or
+> unbounded `Wall` budget for COMPUTE, memory **held across runs**, sandbox processes that persist between
+> calls, or code supplied by a plugin rather than generated per-run. (An earlier draft keyed this on "code
+> from a source other than the provisioned model." That was wrong: `guard/injection` exists precisely because
+> corpus content is already attacker-influenced, so a screened model can emit hostile code today — provenance
+> was never the same as trust.) That day this decision is reopened, not re-argued.
 
 ## 9. Change log
 
@@ -381,3 +390,4 @@ layer are solid — and bounded hard:
 | 2026-07-20 | `embed` primary → **Nomic Embed Text v2** (§2.2a). | 2026-07 model review: v2 is a same-family drop-in over v1 (MoE, ~5× CPU throughput, multilingual). The rest of the roster held — gpt-oss-20B/Gemma 4 still budget-appropriate; **Olmo 3 remains the T1 anchor** (still the only fully-open-*data* model, which is what pins it, not benchmark rank); Qwen3-Coder-Next is stronger but exceeds the hot-swap budget. The design's small-active-MoE philosophy aged well. Operator-decided. |
 | 2026-07-23 | §8 sandbox **UNRESOLVED → RESOLVED** via the time-boxed spike. | The one genuine unknown is settled on real hardware (macOS 26.5.1): `sandbox-exec`/Seatbelt enforces no-network (proven against a live endpoint, inherited by children), read-only store, and scratch-only write; caps work with one substitution — memory is an RSS watchdog because Darwin ignores `ulimit -v`/`-d`. Deprecation of `sandbox-exec` is the standing risk, mitigated by OS pinning. Evidence: `spikes/L1.2-sandbox/`. |
 | 2026-07-23 | §8 memory cap **restated as a sampled budget, not an enforced bound**; sizing rule, poll-cost constraint and hard-ceiling revival condition added. | Audit F1 measured a ~8× overshoot completing as a clean `ok` (300/800 MB against a 100 MB cap). Both G1.2e and its recorded mutant probe a *sustained* allocator — the one shape a poll always catches — so gate and mutant shared the author's blind spot (`docs/06` §0). The mechanism is unchanged and adequate against accidental runaways; the **claim** was not true as written, and an advisory bound described as enforced is `Built: false` in another costume. Operator-decided: the hard ceiling is refused because it adds a second OS to patch on an air-gapped box to close an availability gap. |
+| 2026-07-23 | §8 `sandbox-exec` deprecation: mitigation restated as **OS pinning alone**, with hardware refresh as the trigger to re-spike. F1's hard-ceiling **revival condition re-drawn** onto the premise it actually rests on. | The old wording kept a VM fallback "on the table," which read as a plan but was not one: a guest costs permanent resident RAM against the §1 budget, so it is a forced migration, not a reserve — and a risk with a hope recorded as a risk with a plan is the failure `docs/00` §2 forbids. Pinning is sufficient while the hardware is fixed. Separately, the revival condition keyed on code *provenance*, which `guard/injection` already assumes is untrustworthy; it now keys on **transience bounded by the wall clock**, which is what the decision actually assumes. Operator-decided. |

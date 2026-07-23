@@ -93,8 +93,13 @@ func (s *OllamaStore) blobPath(digest string) string {
 
 // loadManifest reads the tag's manifest file and returns its raw bytes and the COMPLETE set of
 // blobs it names (config, if present, then every layer), in manifest order. It fails closed on a
-// missing or unparseable manifest — the two states docs/04 #6 forbids reading as "available". No
-// branch on engine or mediaType decides which blobs count: every named blob is in the set.
+// missing manifest, an unparseable manifest, OR a manifest that names ZERO blobs — the three
+// states docs/04 #6 forbids reading as "available". The zero-blob case is a partial/weightless
+// artefact (an interrupted provisioning write, or json.Unmarshal's silent zero-value over a schema
+// drift): valid JSON, no error, but nothing to load. A loadable artefact names at least one blob;
+// this is format-agnostic (it does NOT ask which layer is "the weights" — that would reintroduce
+// the mediaType branch 23STORE-F1 exists to kill). No branch on engine or mediaType decides which
+// blobs count: every named blob is in the set.
 func (s *OllamaStore) loadManifest(tag string) (raw []byte, blobs []BlobRef, err error) {
 	path := s.manifestPath(tag)
 	raw, err = os.ReadFile(path) // #nosec G304 -- manifest path derived from the tag, in the operator store
@@ -110,6 +115,9 @@ func (s *OllamaStore) loadManifest(tag string) (raw []byte, blobs []BlobRef, err
 	}
 	for _, l := range m.Layers {
 		blobs = append(blobs, BlobRef{Digest: l.Digest})
+	}
+	if len(blobs) == 0 {
+		return nil, nil, fmt.Errorf("inference: Ollama manifest for %q names zero blobs — a partial/weightless artefact, not loadable (docs/04 #6)", tag)
 	}
 	return raw, blobs, nil
 }

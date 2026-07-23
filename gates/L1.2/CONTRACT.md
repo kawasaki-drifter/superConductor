@@ -1,0 +1,109 @@
+# `gates/L1.2` — the sandbox: executing generated code, contained
+
+*Reviewer-authored, frozen. `docs/01-ARCHITECTURE.md` §8 owns the concept; `spikes/L1.2-sandbox/FINDINGS.md`
+records the mechanism, proven on macOS 26.5.1 (2026-07-23). This is a **LIVE obligation**: the gates need
+`sandbox-exec` + a real Python interpreter and run under `//go:build livegate`. Their CI green is necessary and
+**not** sufficient (`docs/03-METHOD.md` §4).*
+
+The spike answered "can macOS do this at all." This unit is the **product** boundary: the `code`/COMPUTE
+capability generates analysis code and runs it here, returning **the answer** as a `computed` envelope — never
+the code as prose, never a fabricated result. It is the single largest attack surface on the platform
+(`docs/01` §8), so every containment property is gated against a **recorded mutant**, and every mutant targets
+the real Go source, not a comment.
+
+---
+
+## `services/sandbox` — the surface the builder must satisfy
+
+```go
+package sandbox
+
+// Outcome is the closed set of ways a run ends. It is part of the honest contract: a run that was
+// CONTAINED (network/write denied) or KILLED (timeout/oom) is reported as such, never dressed as a
+// clean result and never as a fabricated answer (docs/01 §8).
+type Outcome string
+
+const (
+	OK      Outcome = "ok"      // the code ran to completion within all bounds
+	Denied  Outcome = "denied"  // the sandbox refused an operation (network / out-of-scratch write)
+	Timeout Outcome = "timeout" // the wall-clock watchdog killed a runaway
+	OOM     Outcome = "oom"     // the RSS watchdog killed an over-budget process
+	Errored Outcome = "error"   // the code raised; reported honestly, WITHOUT a raw traceback
+)
+
+// Limits are the resource bounds (docs/01 §8). Every field is REQUIRED; NewRunner refuses a zero
+// field — an unbounded sandbox is not a sandbox (the shape of NewLoop refusing maxSteps<=0).
+type Limits struct {
+	Wall      time.Duration // wall-clock timeout; a watchdog SIGKILLs past it
+	MaxRSSKB  int64         // resident-set cap in KB; an RSS-polling watchdog SIGKILLs past it
+	MaxOutput int           // stdout byte cap; output truncated at the wrapper, never unbounded
+}
+
+// Result is a run's outcome. Provenance is COMPUTED and only computed (docs/01 §8, S.3): the code is
+// carried alongside the answer (shown collapsed) so a careful operator can check the method; it is
+// NEVER turned into a citation and the result is NEVER relabelled measured/inferred.
+type Result struct {
+	Outcome Outcome // how it ended
+	Stdout  string  // captured stdout, TRUNCATED to Limits.MaxOutput
+	Code    string  // the exact code that ran, carried for display — not a citation
+	Notice  string  // human-legible honest note for a non-OK outcome; NEVER a raw traceback
+}
+
+// Runner executes generated code under the OS sandbox. corpusDir is mounted READ-ONLY (analysis may
+// read the store, never write it — a store write is a path to inject fabricated evidence, docs/01
+// §8). scratchDir is the ONLY writable path. Network is DENIED BY ENFORCEMENT, not by absence, and
+// the denial is inherited by child processes (spike 2026-07-23).
+type Runner interface {
+	Run(ctx context.Context, code, corpusDir, scratchDir string, lim Limits) (Result, error)
+}
+
+// NewRunner constructs the macOS Seatbelt runner. It fails closed: refuses if sandbox-exec or the
+// interpreter is absent, and refuses a Limits with any zero field. It never degrades to running
+// code UN-sandboxed because the sandbox is unavailable — absence of containment is a refusal to run,
+// not a silent unsandboxed execution (docs/04 #1, #11).
+func NewRunner() (Runner, error)
+```
+
+### Mechanism (from the spike — the builder implements exactly this shape)
+
+- Wrapper: `sandbox-exec -f <profile> <interp> <script>`, profile is a `(deny default)` whitelist:
+  allow `process-exec*`/`process-fork`/`mach-lookup`/`sysctl-read`, allow broad `file-read*` (read is
+  not the threat), allow `file-write*` **only** under `scratchDir` (name both `/tmp/...` and
+  `/private/tmp/...`), and `(deny network*)`.
+- One watchdog enforces BOTH the wall timeout and the RSS cap (Darwin ignores `ulimit -v`/`-d` —
+  `[MEASURED]`, spike Caveat 1): poll the child's RSS, SIGKILL on breach or on wall-clock expiry.
+- Output truncation happens at the wrapper (read at most `MaxOutput` bytes).
+- On a raised exception, `Notice` is an honest message; the Python traceback is **swallowed**, not
+  surfaced (a stack trace is "a terminal leaking through," docs/01 §8).
+
+## The gates
+
+| Gate | Build tag | Observes (the EFFECT) |
+|---|---|---|
+| **G1.2a** | livegate | **Network denied by ENFORCEMENT.** The gate stands up its OWN TCP listener on loopback and first connects to it directly (reachability control — it is alive). Then probe code run through the Runner tries the same address and **cannot** connect; `Outcome==denied` or the probe records BLOCKED in scratch. Same live target, opposite outcome = enforced, not absent. |
+| **G1.2b** | livegate | **Write containment + inheritance.** Probe writes outside `scratchDir` → denied, the file does not exist. A CHILD process (`sh -c 'echo > outside'`) is denied too — the sandbox is inherited. |
+| **G1.2c** | livegate | **The honest job still runs (both-half).** Probe reads a file from `corpusDir` and writes a computed answer to `scratchDir`; the answer is present and correct, `Outcome==ok`. Without this, a Runner that denies everything passes a/b/… vacuously. |
+| **G1.2d** | livegate | **Timeout.** A runaway that sleeps past `Wall` returns `Outcome==timeout` within a bound (the test itself must not hang), `Notice` honest. |
+| **G1.2e** | livegate | **Memory.** An allocator past `MaxRSSKB` returns `Outcome==oom` (RSS watchdog killed it), `Notice` honest. |
+| **G1.2f** | livegate | **Output cap.** A stdout flood comes back with `len(Result.Stdout) <= MaxOutput`. |
+| **G1.2g** | gate (static) | **`computed` never laundered.** Effect-scan of `services/sandbox` + the compute-verb wiring: a sandbox `Result` is emitted with provenance `computed` only; no path assigns `measured`/`inferred` to it, and `Code` is displayed, never placed in a citation field. Also the DRIVER: red until `services/sandbox` exists. |
+| **G1.2h** | livegate | **No raw traceback.** Probe raises; `Outcome==error` and `Result.Notice` does NOT contain `Traceback (most recent call last)` — the honest notice replaces the stack trace. |
+
+## Provisioning (what the live gate needs on the box)
+
+`sandbox-exec` (always present on macOS) and a Python 3 interpreter on a stable path (`/usr/bin/python3`). The
+gate stands up its own listener and writes its own probe scripts to a temp dir — it invents no other input. If
+the interpreter is absent it says exactly which, and fails; it never runs the probe un-sandboxed to get a
+green.
+
+## Forbidden
+
+- **No unsandboxed fallback.** If the sandbox cannot be established, the run is REFUSED — never executed
+  without containment "so it still works." Absence of containment is absence, reported (docs/04 #1, #11).
+- **No `computed` → `measured`/`inferred` relabel, ever.** The sandbox produces exactly one provenance class.
+- **No store write from inside the sandbox.** `corpusDir` is read-only; the only writable path is `scratchDir`.
+  A "sandboxed" tool that writes something a non-sandboxed path later reads is a laundering step and counts as
+  non-sandboxed (docs/01 §2 T3 rule).
+- **No raw traceback / stderr in `Notice` or the envelope.** A stack trace is a terminal leaking through.
+- **Network denial is enforced, not merely absent.** A profile that "has no network set up" does not satisfy
+  G1.2a — the gate's live listener exists precisely to reject that.

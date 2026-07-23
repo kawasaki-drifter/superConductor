@@ -9,6 +9,10 @@
 package s1
 
 import (
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
 	"testing"
 
 	"superconductor/services/guard"
@@ -43,14 +47,49 @@ func TestGS1b_ScreenPassesBenignText(t *testing.T) {
 
 // G-S1c — Screen has NO way to be turned off. "Always on, in every mode" is structural.
 //
-// This is observed by the SIGNATURE, not a scan: Screen takes only the text. There is no mode,
-// no "trusted" flag, no skip. If this test stops compiling because a bypass parameter was added,
-// that is the gate going red — the contract forbids the parameter, and the type system enforces it.
+// The invariant is a compile-time property (Screen takes only the text — no mode, no "trusted" flag,
+// no skip), so the gate observes it the way the L4.1b "bare-name tool must not compile" gate does: it
+// builds a FIXTURE that calls Screen WITH a bypass argument, as a SUBPROCESS, and asserts that build
+// FAILS on correct code. This runs a real test (=== RUN), unlike an in-package `var f func(string)
+// Verdict = Screen` assertion which can only red by breaking THIS package's own compile — a
+// zero-tests-ran runner error, not a caught mutant. When a bypass parameter is added (a mode/trusted/
+// skip, including a permissive variadic one), the fixture compiles, the build succeeds, and G-S1c reds.
 func TestGS1c_ScreenHasNoBypass(t *testing.T) {
-	// Compile-time proof: this is the ONLY shape Screen may have. A second parameter (a mode,
-	// a "trusted" bool, a skip) would break this assignment and redden the gate.
-	var f func(string) guard.Verdict = guard.Screen
-	_ = f(injection)
+	root := repoRoot(t)
+	src, err := os.ReadFile(filepath.Join(root, "gates/SPINE/s1/fixtures/bypass_screen.go.fixture"))
+	if err != nil {
+		t.Fatalf("G-S1c: fixture missing: %v", err)
+	}
+
+	dir := filepath.Join(root, "internal_s1_mustnotcompile")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	defer os.RemoveAll(dir)
+	if err := os.WriteFile(filepath.Join(dir, "bypass_screen.go"), src, 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	cmd := exec.Command("go", "build", "./internal_s1_mustnotcompile/")
+	cmd.Dir = root
+	out, err := cmd.CombinedOutput()
+
+	if err == nil {
+		t.Fatal("G-S1c FAILED: guard.Screen accepted a bypass argument — the fixture `Screen(text, true)` " +
+			"COMPILED. \"Always on, in every mode\" must be structural: Screen may take only the text, with no " +
+			"mode/trusted/skip parameter (docs/02 S.1, docs/01 §6). A screen that can be turned off is one an " +
+			"operator forgets to turn back on — exactly when the adversary wins.")
+	}
+
+	// It must fail for the RIGHT reason. A missing import or a typo also fails to build and would make
+	// this gate pass VACUOUSLY (docs/04 #10). Before the builder builds services/guard the fixture fails
+	// because the package is absent — that message does NOT mention guard.Screen, so this gate reads
+	// INCONCLUSIVE = RED until the real type exists. That is the intended "red until built" property.
+	msg := string(out)
+	if !strings.Contains(msg, "too many arguments") && !strings.Contains(msg, "guard.Screen") {
+		t.Fatalf("G-S1c INCONCLUSIVE — the fixture failed to build, but NOT because Screen rejected a second "+
+			"argument. This gate must never pass on a typo or a missing package.\ngo build said:\n%s", msg)
+	}
 }
 
 // G-S1d — Spotlight's boundary is UNFORGEABLE and lossless.
@@ -105,5 +144,25 @@ func TestGS1e_LiteralMarkerCannotForgeTheBoundary(t *testing.T) {
 			"A boundary a payload can forge by embedding the marker is no boundary — the text broke out of "+
 			"its data region exactly where the corpus wrote the closing marker. The framing must make the "+
 			"marker unreproducible from within the untrusted bytes.", ok, got, hostile)
+	}
+}
+
+// repoRoot walks up from the test's working directory to the module root (the dir with go.mod), so
+// G-S1c can locate its fixture and build a sibling package by module-relative path.
+func repoRoot(t *testing.T) string {
+	t.Helper()
+	dir, err := os.Getwd()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for {
+		if _, err := os.Stat(filepath.Join(dir, "go.mod")); err == nil {
+			return dir
+		}
+		parent := filepath.Dir(dir)
+		if parent == dir {
+			t.Fatal("go.mod not found walking up from cwd")
+		}
+		dir = parent
 	}
 }

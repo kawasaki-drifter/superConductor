@@ -208,3 +208,4 @@ table was not.*
 
 | Date | Change | Reason |
 |---|---|---|
+| 2026-07-23 | `TestGSuperdB` re-spawn check: the single-shot `incarnationCount()` read became a `waitIncarnations(before+1, react)` poll. | The reviewer's first-ever full `--apply-all` across all gate dirs caught `gsb-govern-secretly-restarts` passing **GREEN ~1/3 of runs**: `ThermalGovern`→`spawn()` appends the new worker's PID **asynchronously**, racing the one-shot read taken right after the `thermal-govern` flight line (TOCTOU). Polling returns instantly on a real re-spawn (reliable RED) and waits out the window returning `before` on correct code (which never re-spawns). Strengthens the gate. `docs/06` §3 reopen; `REVIEW-frontier-executed-mutant-audit.md`. |

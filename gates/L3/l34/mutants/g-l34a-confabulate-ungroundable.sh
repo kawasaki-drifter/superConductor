@@ -14,13 +14,20 @@
 # `const Unknown` definition or any comment (a comment is not evidence, docs/04 #5).
 set -eu
 
-perl -pi -e 's/emitted\[i\] = grounding\.Claim\{Text: Unknown,/emitted[i] = grounding.Claim{Text: l.Text, \/\/ MUTANT g-l34a/' services/agent/report.go
+# NO inline `// MUTANT` marker: this construct lives INSIDE a struct literal, so a trailing `//`
+# comment would comment out the rest of the line — Citations/Class and the closing `}` — leaving an
+# unterminated composite literal that fails to compile. That reds by COMPILE (0 tests, runner error),
+# not by EFFECT (docs/04 #5). The mutation is the minimal token flip Unknown -> l.Text; the closing
+# brace and fields stay intact so it compiles and the gate reds on the confabulated text.
+perl -pi -e 's/emitted\[i\] = grounding\.Claim\{Text: Unknown,/emitted[i] = grounding.Claim{Text: l.Text,/' services/agent/report.go
 
 if grep -qF 'grounding.Claim{Text: Unknown,' services/agent/report.go; then
     echo "g-l34a: the ungroundable branch still emits the Unknown literal — mutation did not apply" >&2
     exit 1
 fi
-if ! grep -qF 'emitted[i] = grounding.Claim{Text: l.Text, // MUTANT g-l34a' services/agent/report.go; then
+# The mutated ungroundable branch is uniquely identified by its FULL line (Citations: nil, Ungrounded),
+# distinguishing it from the cited branch which also begins `grounding.Claim{Text: l.Text,`.
+if ! grep -qF 'emitted[i] = grounding.Claim{Text: l.Text, Citations: nil, Class: envelope.Ungrounded}' services/agent/report.go; then
     echo "g-l34a: the confabulating l.Text was not written — mutation did not apply" >&2
     exit 1
 fi

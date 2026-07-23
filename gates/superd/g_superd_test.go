@@ -112,7 +112,14 @@ func TestGSuperdB_ThrottleGovernsNeverRestarts(t *testing.T) {
 			"restart cannot solve (docs/01 §5.2, docs/02 L0.2). A throttle-classified failure must not be able\n"+
 			"to select restart.", n, ids)
 	}
-	if after := d.incarnationCount(t); after != before {
+	// The child was never killed, so on correct code its incarnation count can never rise. A throttle
+	// that SECRETLY re-spawns (ThermalGovern calling spawn()) appends a new incarnation line
+	// ASYNCHRONOUSLY: the freshly-forked worker races the `thermal-govern` flight line we waited on
+	// above, so a single instantaneous read here missed the re-spawn ~1/3 of runs (a TOCTOU race the
+	// reviewer's mutant pass caught — REVIEW-frontier-executed-mutant-audit.md). Poll the budget instead:
+	// waitIncarnations returns the instant a re-spawn appears (fast, reliable RED under the bug) and
+	// otherwise waits out the window and returns `before` unchanged (GREEN on correct code).
+	if after := d.waitIncarnations(t, before+1, react); after > before {
 		t.Fatalf("G-SUPERD-b FAILED: a THROTTLE re-spawned the target (incarnations %d -> %d). The child was\n"+
 			"alive; a throttle must engage the governor, never restart the process (docs/02 L0.2).", before, after)
 	}

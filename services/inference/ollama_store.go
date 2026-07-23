@@ -6,6 +6,7 @@
 package inference
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -16,19 +17,16 @@ import (
 	"strings"
 )
 
-// modelMediaType is the layer mediaType of the weights blob in an Ollama manifest. A model manifest
-// lists several layers (the weights, the params, a template); the WEIGHTS are the layer with this
-// type, and content-addressing makes its blob filename `sha256-<hex>` equal to its own digest. The
-// tier is bound to THAT blob (§2.3): `ollama cp` writes a new manifest pointing at different layer
-// blobs, so resolving the model layer of the tag yields different bytes and Serve's hash breaks.
-const modelMediaType = "application/vnd.ollama.image.model"
-
-// OllamaStore resolves an Ollama tag to the bytes of its model-layer blob, reading the real
-// content-addressed store under root (default ~/.ollama/models). It supplies the router's two injected
-// seams (router.New): Available (is the tag's manifest on disk?) and Open (a reader over the exact
-// weights blob the tag currently resolves to). The router hashes what Open yields and compares it to
-// the attested digest — so this type is where "the tag can lie; the blob cannot" becomes filesystem
-// reality, not a naming convention.
+// OllamaStore resolves an Ollama tag to its artefact — the manifest and every blob it names (§2.3,
+// DECISION 2026-07-23) — reading the real content-addressed store under root (default
+// ~/.ollama/models). It supplies the router's two injected seams (router.New): Available (does the
+// tag's manifest parse and is every named blob present?) and Open (a reader over the manifest bytes,
+// the artefact's identity — the Merkle root over every blob digest — which the router hashes against
+// the attested manifest digest). So this type is where "the tag can lie; the artefact cannot" becomes
+// filesystem reality: an `ollama cp` rewrites the manifest, its bytes change, and Serve's hash breaks.
+// There is ONE resolution path (loadManifest) with no branch on engine or mediaType — a GGUF artefact
+// (one image.model layer) and an MLX/NVFP4 artefact (many image.tensor shards, no image.model) are the
+// same rule, so whatever is Available is Openable (23STORE-F1 F2).
 type OllamaStore struct {
 	root string // ~/.ollama/models, or an override (tests, non-default OLLAMA_MODELS)
 }
@@ -216,29 +214,6 @@ func parseTag(tag string) (registry, namespace, name, version string) {
 	return registry, namespace, name, version
 }
 
-// resolveModelBlob reads the tag's manifest and returns the on-disk path of its model-layer blob. A
-// missing manifest, unparseable manifest, or a manifest with no model layer is an error — the store
-// never guesses a blob, because a guessed blob is a digest the router would hash and compare against a
-// lie. blobs/ names each blob `sha256-<hex>` (the manifest digest with `:` → `-`).
-func (s *OllamaStore) resolveModelBlob(tag string) (string, error) {
-	raw, err := os.ReadFile(s.manifestPath(tag))
-	if err != nil {
-		return "", fmt.Errorf("inference: no Ollama manifest for %q (looked in %s): %w", tag, s.manifestPath(tag), err)
-	}
-	var m ollamaManifest
-	if err := json.Unmarshal(raw, &m); err != nil {
-		return "", fmt.Errorf("inference: Ollama manifest for %q is not JSON: %w", tag, err)
-	}
-	for _, l := range m.Layers {
-		if l.MediaType != modelMediaType {
-			continue
-		}
-		blobName := strings.Replace(l.Digest, ":", "-", 1) // sha256:<hex> -> sha256-<hex>
-		return filepath.Join(s.root, "blobs", blobName), nil
-	}
-	return "", fmt.Errorf("inference: Ollama manifest for %q lists no %s layer — cannot resolve weights", tag, modelMediaType)
-}
-
 // Available reports whether the tag's artefact is loadable — the router's PERFORMANCE oracle
 // (docs/01 §2, applied after tier eligibility), consulted per routing decision. §2.3: it is
 // true iff the manifest parses AND every blob it names is present on disk — presence and parse
@@ -260,18 +235,25 @@ func (s *OllamaStore) Available(tag string) bool {
 	return true
 }
 
-// Open returns a reader over the tag's model-layer blob — the bytes the router hashes to verify the
-// artefact against the attested digest (router.Serve, §2.3). The caller closes it. It resolves the
-// blob through the manifest EVERY call, so a mid-run `ollama cp` that repoints the tag is observed: the
-// next Open yields the new tag's different bytes, and the hash breaks.
+// Open returns a reader over the tag's artefact IDENTITY — the manifest file bytes, which are the
+// Merkle root over every blob digest the artefact names (§2.3). This is the stream router.Serve hashes
+// against the attested digest: the pinned digest is the MANIFEST digest, so a matching hash proves the
+// tag still resolves to the attested artefact. It resolves through the SAME loadManifest as
+// Available/Resolve/VerifyArtefact — ONE path, no image.model/mediaType branch — so an MLX/NVFP4
+// artefact (no image.model layer, K image.tensor shards) is as openable as a GGUF one: whatever is
+// Available is Openable (23STORE-F1 F2). loadManifest fails closed on a missing/unparseable/blobless
+// manifest, so Open never yields an identity for a partial artefact.
+//
+// This is CHEAP by construction (the manifest is a few KB, not the ~21 GB of weights) and it is the
+// anti-SWAP check: a mid-run `ollama cp` rewrites the manifest to list different blob digests, so the
+// next Open yields different bytes and Serve's hash breaks. It is NOT the anti-CORRUPTION check — a blob
+// tampered without touching the manifest is caught by VerifyArtefact's load-time Merkle pass (§2.3:
+// "verification is a load-time act"), which hashes every named blob's contents. Serve verifies the
+// tag→manifest binding; VerifyArtefact verifies the manifest→blobs binding. The caller closes the reader.
 func (s *OllamaStore) Open(tag string) (io.ReadCloser, error) {
-	path, err := s.resolveModelBlob(tag)
+	raw, _, err := s.loadManifest(tag)
 	if err != nil {
 		return nil, err
 	}
-	f, err := os.Open(path) // #nosec G304 -- path derived from the content-addressed store, not user input
-	if err != nil {
-		return nil, fmt.Errorf("inference: cannot open weights blob for %q: %w", tag, err)
-	}
-	return f, nil
+	return io.NopCloser(bytes.NewReader(raw)), nil
 }

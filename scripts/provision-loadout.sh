@@ -12,9 +12,14 @@
 #   engine      gguf | mlx  — DESCRIPTIVE only (docs/08 §2: never a control)
 #   capability  reason (default) | code | embed | rerank | guard | asr
 #
-# The digest is the sha256 of the model-layer blob (mediaType application/vnd.ollama.image.model), which
-# is exactly the bytes router.Serve hashes — so the loadout attests what the tag currently resolves to.
-# `ollama cp` a different model onto the tag and this digest no longer matches; Serve fails closed.
+# The digest is the sha256 of the MANIFEST FILE bytes — the artefact identity, a Merkle root over every
+# blob digest the manifest names (§2.3 DECISION 2026-07-23). That is exactly the stream the store's Open
+# yields and router.Serve hashes, so the loadout attests what the tag currently resolves to. `ollama cp`
+# a different model onto the tag rewrites the manifest (it now lists different blob digests) → the
+# manifest bytes and their sha256 change → Serve fails closed. Generalised from the old single
+# image.model-layer digest so an MLX/NVFP4 artefact (no image.model layer, many image.tensor shards) is
+# bound by the same one path — 23STORE-F1 F2. Deep per-blob presence/content is VerifyArtefact's
+# load-time job (§2.3), not this attestation.
 set -euo pipefail
 
 if [ "$#" -lt 4 ]; then
@@ -45,19 +50,13 @@ if [ ! -f "${manifest}" ]; then
   exit 1
 fi
 
-# The model-layer digest is the sha256 the router attests and re-computes. Read it from the manifest's
-# application/vnd.ollama.image.model layer — Ollama content-addresses the blob file as sha256-<hex>, so
-# the manifest digest and the file's real sha256 are the same value by construction.
+# The manifest digest is the sha256 the router attests and re-computes: it is the sha256 of the manifest
+# FILE's raw bytes — the exact stream the store's Open yields and router.Serve hashes. Format-agnostic
+# (no image.model layer required), so it binds GGUF and MLX/NVFP4 by the same one path (23STORE-F1 F2).
 digest="$(python3 - "$manifest" <<'PY'
-import json, sys
-with open(sys.argv[1]) as f:
-    m = json.load(f)
-for layer in m.get("layers", []):
-    if layer.get("mediaType") == "application/vnd.ollama.image.model":
-        print(layer["digest"].split(":", 1)[-1])
-        break
-else:
-    sys.exit("no application/vnd.ollama.image.model layer in manifest")
+import hashlib, sys
+with open(sys.argv[1], "rb") as f:
+    print(hashlib.sha256(f.read()).hexdigest())
 PY
 )"
 

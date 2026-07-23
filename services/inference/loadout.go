@@ -32,7 +32,7 @@ type LoadoutEntry struct {
 	Tier          string `json:"tier"`
 	Origin        string `json:"origin"`
 	License       string `json:"license"`
-	Digest        string `json:"digest"` // sha256 of the model-layer blob (§2.3); attested, REQUIRED
+	Digest        string `json:"digest"` // sha256 of the MANIFEST file bytes — the artefact identity, a Merkle root over every blob digest (§2.3 DECISION 2026-07-23); attested, REQUIRED. (Was the single model-layer blob digest; generalised so an MLX/NVFP4 artefact with no image.model layer is bound too — 23STORE-F1 F2.)
 	Engine        string `json:"engine"` // gguf | mlx — descriptive, never a control (docs/08 §2)
 	Priority      int    `json:"priority"`
 	Resident      bool   `json:"resident"`
@@ -45,9 +45,10 @@ type LoadoutEntry struct {
 // answer's producer.model, so the served model's real identity (the tag, e.g. "olmo3-instruct:7b") is
 // what provenance records — never a nickname that could point elsewhere (the §2.3 lesson, one layer up).
 //
-// It does NOT verify digests (router.New → Manifest.Verify refuses blanks; router.Serve hashes the real
-// blob). It only refuses a structurally empty loadout, so a missing/garbage file fails loudly at boot
-// rather than serving an empty roster that silently answers nothing.
+// It does NOT verify digests (router.New → Manifest.Verify refuses blanks; router.Serve hashes the
+// artefact's manifest bytes — the store's Open — against this pin). It only refuses a structurally empty
+// loadout, so a missing/garbage file fails loudly at boot rather than serving an empty roster that
+// silently answers nothing.
 func LoadManifest(path string) (router.Manifest, error) {
 	raw, err := os.ReadFile(path) // #nosec G304 -- operator-provisioned loadout path (SC_LOADOUT)
 	if err != nil {

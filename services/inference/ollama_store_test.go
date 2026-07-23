@@ -14,8 +14,10 @@ import (
 )
 
 // writeModel plants a fake Ollama model in a store root: a manifest under
-// manifests/registry.ollama.ai/library/<name>/<tag> whose model layer points at a blob of `weights`.
-// Returns the model-layer digest (hex, no prefix) — the value provisioning attests as Entry.Digest.
+// manifests/registry.ollama.ai/library/<name>/<tag> naming a params layer and a model layer, each
+// blob present on disk. Returns the MANIFEST digest (hex, no prefix) — the artefact identity
+// provisioning attests as Entry.Digest (§2.3 DECISION 2026-07-23: the pin is the manifest, the Merkle
+// root over every blob digest; Open yields the manifest bytes and router.Serve hashes them to this).
 func writeModel(t *testing.T, root, name, tag string, weights []byte) string {
 	t.Helper()
 	sum := sha256.Sum256(weights)
@@ -42,20 +44,21 @@ func writeModel(t *testing.T, root, name, tag string, weights []byte) string {
 	manifest := map[string]any{
 		"layers": []map[string]any{
 			{"mediaType": "application/vnd.ollama.image.params", "digest": "sha256:deadbeef", "size": 3},
-			{"mediaType": modelMediaType, "digest": "sha256:" + digest, "size": len(weights)},
+			{"mediaType": "application/vnd.ollama.image.model", "digest": "sha256:" + digest, "size": len(weights)},
 		},
 	}
 	b, _ := json.Marshal(manifest)
 	if err := os.WriteFile(filepath.Join(mdir, tag), b, 0o644); err != nil {
 		t.Fatal(err)
 	}
-	return digest
+	manSum := sha256.Sum256(b)
+	return hex.EncodeToString(manSum[:]) // the manifest digest = the attested artefact identity
 }
 
-func TestOllamaStore_ResolvesModelLayerBlob(t *testing.T) {
+func TestOllamaStore_OpenYieldsManifestIdentity(t *testing.T) {
 	root := t.TempDir()
 	weights := []byte("genuine-olmo-weights")
-	digest := writeModel(t, root, "olmo3-instruct", "7b", weights)
+	manDigest := writeModel(t, root, "olmo3-instruct", "7b", weights)
 
 	store := &OllamaStore{root: root}
 	if !store.Available("olmo3-instruct:7b") {
@@ -67,15 +70,17 @@ func TestOllamaStore_ResolvesModelLayerBlob(t *testing.T) {
 	}
 	defer rc.Close()
 	got, _ := io.ReadAll(rc)
-	if string(got) != string(weights) {
-		t.Fatalf("Open yielded %q, want the model-layer blob %q", got, weights)
+	if len(got) == 0 {
+		t.Fatal("Open yielded no bytes")
 	}
 
-	// The digest the store's blob hashes to must equal what a manifest read attests — the whole §2.3
-	// binding. router.Serve recomputes this; it must match.
+	// §2.3 generalised: Open yields the manifest bytes — the artefact identity, a Merkle root over every
+	// blob digest. Their sha256 is what router.Serve recomputes and compares to the attested manifest
+	// digest, so it MUST equal what writeModel pinned. (For an MLX artefact with no model layer this is
+	// the same path — that is the 23STORE-F1 F2 fix: whatever is Available is Openable.)
 	sum := sha256.Sum256(got)
-	if hex.EncodeToString(sum[:]) != digest {
-		t.Fatal("opened bytes do not hash to the attested model-layer digest")
+	if hex.EncodeToString(sum[:]) != manDigest {
+		t.Fatal("opened bytes do not hash to the attested manifest digest")
 	}
 }
 
@@ -117,14 +122,23 @@ func TestOllamaStore_FailsClosedOnMissing(t *testing.T) {
 		t.Fatal("Open succeeded for a tag with no manifest")
 	}
 
-	// A manifest with no model layer resolves nothing.
+	// A manifest that NAMES a blob absent from disk fails Available closed (presence check, §2.3) —
+	// note this is format-agnostic: it does NOT ask for a model layer (an MLX manifest has none and is
+	// valid), it asks that every NAMED blob be present. Here the single tensor blob is absent.
 	root := t.TempDir()
 	mdir := filepath.Join(root, "manifests", "registry.ollama.ai", "library", "bad")
 	_ = os.MkdirAll(mdir, 0o755)
-	_ = os.WriteFile(filepath.Join(mdir, "latest"), []byte(`{"layers":[{"mediaType":"application/vnd.ollama.image.params","digest":"sha256:x"}]}`), 0o644)
+	_ = os.WriteFile(filepath.Join(mdir, "latest"), []byte(`{"layers":[{"mediaType":"application/vnd.ollama.image.tensor","digest":"sha256:absent"}]}`), 0o644)
 	s2 := &OllamaStore{root: root}
 	if s2.Available("bad:latest") {
-		t.Fatal("Available=true for a manifest with no model layer")
+		t.Fatal("Available=true for a manifest naming an absent blob")
+	}
+	// Open, by contrast, yields the artefact IDENTITY (the manifest parses and names ≥1 blob), so it
+	// SUCCEEDS here even though a blob is absent — presence is Available's job, blob content is
+	// VerifyArtefact's load-time job. router.Serve verifies the manifest identity; the absent weights
+	// then surface honestly at load, never as a fabricated stream.
+	if _, err := s2.Open("bad:latest"); err != nil {
+		t.Fatalf("Open should yield the manifest identity even with an absent blob: %v", err)
 	}
 }
 

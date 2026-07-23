@@ -166,3 +166,14 @@ protective layer / a shell-local "off" bypassing `Active` (G-OP-d red).
   composition only. Their gate is a later Track-B/L5 pass.
 - **H-op-live — crypto-shred zero-scan (L2.3), SE signing key (S.4), launchd always-alive (§5.1) are
   LIVE.** Enumerated above; each owned by its own pass, not this in-process composition gate.
+
+## Change log
+
+*Created 2026-07-23 (empty where nothing has changed). `docs/06-AUDIT.md` §3 makes this table the **only**
+legitimate path to reopening a frozen gate: a reopen is valid only when "recorded with its reason" here. The
+section did not exist on 19 of 21 contracts, so the rule was unexecutable and three audits' findings had
+nowhere to land (`AUDIT-FINDINGS-2026-07-23-META.md` M1). An empty table is the honest state; absence of the
+table was not.*
+
+| Date | Change | Reason |
+|---|---|---|

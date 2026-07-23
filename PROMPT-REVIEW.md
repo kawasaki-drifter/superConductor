@@ -42,6 +42,7 @@ cat docs/README.md
 | `docs/04-ANTIPATTERNS.md` | the fifteen. Your gates exist to catch these |
 | `gates/README.md` | the exam's own rules |
 | the newest `REPORT-*.md` | what the builder did, and its `## HOLES` |
+| `OPEN-FINDINGS.md` | out-of-loop audit findings. Act on **OPEN** rows. **Never act on HELD** — those await an operator decision, and a cheapest-green fix would foreclose it. Do not read `AUDIT-*.md` directly. |
 
 ## 2. Work out which phase you are in
 

@@ -178,3 +178,14 @@ refuses the off-vocab one; 4.2c the three real scopes exist / corpus-write does 
   reads it (`docs/01` §4 [MEASURED] · Envelope section); that *effect* is already observed by `gates/L2.1`
   (no core package reads `domain{}`). L4 does not restate it — a pack *adds* kinds and owns its block; the
   seam L4 must protect is the **tool/handler** seam (#3), which L2.1 does not cover.
+
+## Change log
+
+*Created 2026-07-23 (empty where nothing has changed). `docs/06-AUDIT.md` §3 makes this table the **only**
+legitimate path to reopening a frozen gate: a reopen is valid only when "recorded with its reason" here. The
+section did not exist on 19 of 21 contracts, so the rule was unexecutable and three audits' findings had
+nowhere to land (`AUDIT-FINDINGS-2026-07-23-META.md` M1). An empty table is the honest state; absence of the
+table was not.*
+
+| Date | Change | Reason |
+|---|---|---|

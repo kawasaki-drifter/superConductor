@@ -153,3 +153,14 @@ exists to prevent (`docs/04` #3 — a name pointing at nothing, inside the mecha
 - **H-verbs-a — CLOSED by `docs/08`** (was BLOCKING in `gates/verbs`). The fixture-injection surface exists
   in the committed spec; this gate is its consumer. Recorded closed.
 - **H-verbs-b (carried) — the client half is LIVE.** Not closable from `gates/`.
+
+## Change log
+
+*Created 2026-07-23 (empty where nothing has changed). `docs/06-AUDIT.md` §3 makes this table the **only**
+legitimate path to reopening a frozen gate: a reopen is valid only when "recorded with its reason" here. The
+section did not exist on 19 of 21 contracts, so the rule was unexecutable and three audits' findings had
+nowhere to land (`AUDIT-FINDINGS-2026-07-23-META.md` M1). An empty table is the honest state; absence of the
+table was not.*
+
+| Date | Change | Reason |
+|---|---|---|

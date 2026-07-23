@@ -391,3 +391,14 @@ health closure). **The mutant rule proves all four go red.**
   promotes and a failed one auto-reverts, both observed through `Active()`; the gate observes that effect, not
   the boundary. Same shape of hole as L0.2's classifier and L0.4's recorder — recorded so a move lands with a
   reason. **(L0.5 deterministic half authored `2026-07-20`; was previously "a later pass, not authored here".)**
+
+## Change log
+
+*Created 2026-07-23 (empty where nothing has changed). `docs/06-AUDIT.md` §3 makes this table the **only**
+legitimate path to reopening a frozen gate: a reopen is valid only when "recorded with its reason" here. The
+section did not exist on 19 of 21 contracts, so the rule was unexecutable and three audits' findings had
+nowhere to land (`AUDIT-FINDINGS-2026-07-23-META.md` M1). An empty table is the honest state; absence of the
+table was not.*
+
+| Date | Change | Reason |
+|---|---|---|

@@ -197,3 +197,14 @@ re-spawning forever** (G-SUPERD-c red); **the run-loop ticks once and stops** / 
 - **H-superd-canary-verdict — liveness is real; the canary verdict + thermal are injected.** No model / no
   real thermal in CI; recorded under "what this is NOT" above. The real golden-answer canary (L0.1) and
   real thermal (L0.6) are LIVE.
+
+## Change log
+
+*Created 2026-07-23 (empty where nothing has changed). `docs/06-AUDIT.md` §3 makes this table the **only**
+legitimate path to reopening a frozen gate: a reopen is valid only when "recorded with its reason" here. The
+section did not exist on 19 of 21 contracts, so the rule was unexecutable and three audits' findings had
+nowhere to land (`AUDIT-FINDINGS-2026-07-23-META.md` M1). An empty table is the honest state; absence of the
+table was not.*
+
+| Date | Change | Reason |
+|---|---|---|

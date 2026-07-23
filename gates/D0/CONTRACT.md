@@ -108,3 +108,14 @@ Enforced by `gates/antipattern/`, not restated here.
 2. **`exercised` survives a restart** — a durable fact about the build, not about the process.
 3. **The zero value must be unregisterable.** If `Register(Capability{})` succeeds, the unexported-fields door
    has a second entrance and G0.5a is decorative.
+
+## Change log
+
+*Created 2026-07-23 (empty where nothing has changed). `docs/06-AUDIT.md` §3 makes this table the **only**
+legitimate path to reopening a frozen gate: a reopen is valid only when "recorded with its reason" here. The
+section did not exist on 19 of 21 contracts, so the rule was unexecutable and three audits' findings had
+nowhere to land (`AUDIT-FINDINGS-2026-07-23-META.md` M1). An empty table is the honest state; absence of the
+table was not.*
+
+| Date | Change | Reason |
+|---|---|---|

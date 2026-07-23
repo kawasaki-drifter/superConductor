@@ -88,6 +88,35 @@ Mismatch ⇒ **fail closed**.
 > **T1 / AI2 (US) / Apache-2.0** on the provenance footer — confidently, and falsely. *Verify the artefact,
 > never the name that points at it.* This principle recurs everywhere below; where you see it, it is this.
 
+> **[DECISION 2026-07-23 — the artefact is the manifest, and every blob it names.]** §2.3 above says
+> hash-verify the model **blob** — singular, which is true only of the GGUF layout, where one
+> `application/vnd.ollama.image.model` layer holds the weights. An MLX/NVFP4 artefact has no such layer: it
+> shards across hundreds of `application/vnd.ollama.image.tensor` layers. `services/inference`'s resolver
+> matched the singular case only, so **every MLX artefact resolved to `Available()==false` and was silently
+> unselectable** — measured on the live store (`AUDIT-FINDINGS-2026-07-23-STORE.md` F1). Since Ollama 0.30
+> (13 May 2026) MLX is the **default** Apple Silicon engine, so a GGUF-only resolver pinned the box to the
+> llama.cpp path and quietly negated §1's *"LLM on the GPU/MLX."*
+>
+> **The rule, generalised.** The loadout pins the **manifest's own digest**, which transitively commits to the
+> complete layer-digest list — a manifest digest is a Merkle root over its layers. At load: **(1)** the
+> manifest must hash to the pinned digest; **(2)** every layer the manifest names must be present and must
+> hash to the digest the manifest states. Any mismatch, missing blob, or unparseable manifest ⇒ **fail
+> closed**. The single-blob GGUF case is the degenerate one-layer instance of the same rule, so there is
+> **one** verification path with **no branch on engine or format** — which is what keeps G1.3e's engine-label
+> invariance true by construction rather than by discipline.
+>
+> **Implementation constraint — a trap, not a suggestion.** `Available()` is the router's *performance*
+> oracle and is consulted per routing decision; it must stay **cheap** (manifest parses, named blobs present).
+> **Verification is a load-time act, never an availability act.** Hashing tens of GB inside `Available()`
+> would put a full-artefact hash on every routing decision.
+>
+> **Left to measurement, deliberately not pre-decided.** Full verification hashes the whole artefact (~21 GB
+> for the NVFP4 coder) on each swap. Whether that fits the §1 hot-swap budget is a **[MEASURED]** question for
+> the builder, not a number to fix here. If it does not fit, the honest options are provisioning-time
+> verification with a load-time manifest check, or a documented weaker posture — **neither is pre-authorised**.
+> Taking either without the measurement and a recorded decision would be the cheapest-green path through the
+> one defence this section exists to provide.
+
 ### 2.4 Proactivity — three tiers, and where the line sits
 
 **The governing rule: determinism decides *whether* to surface; the model only decides *what to say* once
@@ -397,3 +426,4 @@ layer are solid — and bounded hard:
 | 2026-07-23 | §8 memory cap **restated as a sampled budget, not an enforced bound**; sizing rule, poll-cost constraint and hard-ceiling revival condition added. | Audit F1 measured a ~8× overshoot completing as a clean `ok` (300/800 MB against a 100 MB cap). Both G1.2e and its recorded mutant probe a *sustained* allocator — the one shape a poll always catches — so gate and mutant shared the author's blind spot (`docs/06` §0). The mechanism is unchanged and adequate against accidental runaways; the **claim** was not true as written, and an advisory bound described as enforced is `Built: false` in another costume. Operator-decided: the hard ceiling is refused because it adds a second OS to patch on an air-gapped box to close an availability gap. |
 | 2026-07-23 | §8 `sandbox-exec` deprecation: mitigation restated as **OS pinning alone**, with hardware refresh as the trigger to re-spike. F1's hard-ceiling **revival condition re-drawn** onto the premise it actually rests on. | The old wording kept a VM fallback "on the table," which read as a plan but was not one: a guest costs permanent resident RAM against the §1 budget, so it is a forced migration, not a reserve — and a risk with a hope recorded as a risk with a plan is the failure `docs/00` §2 forbids. Pinning is sufficient while the hardware is fixed. Separately, the revival condition keyed on code *provenance*, which `guard/injection` already assumes is untrustworthy; it now keys on **transience bounded by the wall clock**, which is what the decision actually assumes. Operator-decided. |
 | 2026-07-23 | §8 honest bound: **"the sampling interval tightens" withdrawn**; sizing named as the operative mitigation and the 100 ms interval as the shipped design. | The clause was over-specification. No gate compelled it — G1.2i is deliberately agnostic to `pollInterval` (`AUDIT-F1-REOPEN-PROPOSAL.md` §7) — so the builder correctly refused to build ungated work in a DONE unit (`REPORT-frontier-dry-post-g12i.md`), leaving a directive with no gate and no owner: `docs/04` #15, in the spec rather than the code. Substantively it was also wrong: tightening narrows the escape window but never closes it, since a fast enough allocation always fits inside one interval, so it trades a real `ps`-fork cost for a smaller transient. Sizing `MaxRSSKB` against the §1 budget is what actually bounds the harm. Operator-decided. |
+| 2026-07-23 | §2.3 **generalised from "the weights blob" to "the manifest and every blob it names"**; `Available()` cheap / verification at load stated as a constraint; the hashing-cost question left open to measurement. | Audit `STORE` F1: the resolver matched only the single-blob GGUF layout, so every MLX/NVFP4 artefact resolved `Available()==false` and was silently unselectable — measured across the live Ollama store. Ollama 0.30 made MLX the default Apple Silicon engine, so this pinned the box to the llama.cpp path against §1's own placement rule and made §3's "MLX/GGUF-available" provisioning criterion unimplementable. Operator-decided: verify the manifest, then every blob it names — the stronger of the two options, and the one that does not trust the store's blob layer, which is the trust `ollama cp` laundering already disproved. |

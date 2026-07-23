@@ -20,11 +20,14 @@
 /dist/
 *.test
 *.out
-/internal_gate_mustnotcompile/   # scratch dir the G0.5 gate writes and removes
-/scd                             # compiled cmd/scd binary (go build -o scd); never committed
-/superd                          # compiled cmd/superd binary; never committed
+# scratch dir the G0.5 gate writes and removes
+/internal_gate_mustnotcompile/
 
-# Swift app build artifacts (docs/05-REPO.md §3): `swift run`/`swift build` output — never committed.
+# Compiled cmd binaries (go build -o scd / -o superd at repo root); never committed.
+/scd
+/superd
+
+# Swift app build artifacts (docs/05-REPO.md §3): swift run/build output; never committed.
 .build/
 app/.build/
 .swiftpm/

@@ -47,7 +47,16 @@ except OSError: print("ESCAPE=BLOCKED")
 6. LIVE: `go test -tags 'gate livegate' ./gates/compute/` all 5 green on the box.
 7. REPORT-compute.md + HOLES; stop for reviewer mutant pass.
 
+## STATUS — BUILT, all 5 gates GREEN on the box (HEAD 968a4fd)
+`go test -tags 'gate livegate' ./gates/compute/` → PASS (G-COMPa/b/c/d/e). A03 13→12 (NewRunner discharged).
+No regression: verbs/verbs-substance/wire/D0 green. Escape marker absent (jail contained it). Awaiting reviewer mutant pass.
+
 ## HOLES (park-and-log; do not stall)
 - H-compute-corpus: no corpus-export mount exists yet (Phase-4 provisioning). streamComputation mounts a
   per-run empty temp dir read-only as corpusDir. Honest cold state; generated analysis can read nothing yet.
-- (carry any new holes discovered during build here)
+- H-compute-notoken: COMPUTE streams NO provisional `token` deltas (unlike Ask/Report). The answer is a
+  run that completes at once, not token-by-token generation — a streamed provisional would be fabricated.
+  Gate G-COMPe tolerates zero tokens. If docs later want progress tokens, they must carry no provenance.
+- H-compute-nonok: a non-OK sandbox outcome (denied/timeout/oom/error) surfaces `Stdout + "\n" + Notice`
+  as the computed answer (honest contained outcome, never a raw traceback). Frozen by me; reconciles if
+  docs specify a distinct wire shape for a failed compute.

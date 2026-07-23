@@ -87,3 +87,61 @@ to name only present blobs. Its bytes need not hash to the stated digest — `Av
 Nothing. The contract's one-path framing (GGUF as the degenerate one-layer case) is exactly implementable with
 no engine/format branch, and the `Available`-vs-`VerifyArtefact` split (presence/parse vs content hash) is
 clean. The composition hole is correctly identified and correctly routed back rather than pre-decided.
+
+---
+
+## Round 2 — G-STOREf resolved (the blobless-manifest hole I flagged, now gated)
+
+HEAD `232f992`. Acting on `REVIEW-STORE-accept.md`: G-STOREa..e were mutant-certified RED (5/5) and
+the reviewer turned my third HOLE — `Available` vacuously true over a blobless manifest — into a new
+frozen gate **G-STOREf** (`gstoref_empty_artefact_test.go`), RED against the frozen resolver. I owed
+the fix.
+
+### What I built
+
+One `len(blobs)==0` fail-closed guard in `loadManifest`, the **shared** read path
+(`services/inference/ollama_store.go`, +10/-2). A manifest that parses to valid JSON but names zero
+blobs (`{"schemaVersion":2}` — no config digest, no layers) now returns an error, alongside the two
+states already forbidden there (absent manifest, unparseable manifest). Because `Available`,
+`VerifyArtefact`, and `Resolve` all read through `loadManifest`, all three fail closed at once:
+
+- `Available("ghost:latest")` → `false` (err path)
+- `VerifyArtefact("ghost:latest", its-own-pin)` → non-nil (empty artefact does not verify even pinned
+  to its own digest — isolates the vacuous-verify from the manifest-pin check)
+- `Resolve` → error (a weightless artefact has no resolvable identity)
+
+**One place, no format branch.** I deliberately did NOT add a "which layer is the weights" check —
+that would reintroduce the `mediaType` filter 23STORE-F1 exists to kill and break the one-path
+invariant `gates/L1.3` G1.3e depends on. The rule is format-agnostic: a loadable artefact names ≥1
+blob; a real GGUF (config + 1 model layer) or MLX (config + K tensor shards) always does.
+
+### Gate state / commands
+
+```
+go test -tags gate ./gates/STORE/           -> ok (A..E green, F now runs+passes)
+go test -tags gate -run TestGStoreF ... -v  -> PASS: TestGStoreF_EmptyArtefactFailsClosed
+go build ./...                              -> clean, exit 0
+go test -tags gate -run TestA03 ./gates/... -> A03 RED = 12 (unchanged)
+```
+
+A03 unchanged = **12** — the new guard adds no exported symbol; `Resolve`/`VerifyArtefact` are methods,
+`Artefact`/`BlobRef` types, all invisible to A03's package-func scan (the known method blind spot), and
+still have no production caller (honest absence — the L1.1 composition seam below).
+
+### HOLES — round 2
+
+1. **The two round-1 deferrals still stand, unchanged.** (a) **L1.1 composition** — `Resolve`/
+   `VerifyArtefact` still have no production caller; wiring the manifest-digest pin into `router.Serve`'s
+   single-stream hash path is the builder/operator decision the CONTRACT routes back. Not this unit's
+   work; not reworked. (b) **The MEASURED ~21 GB-per-swap hash budget** — deferred with its recorded
+   revival condition (a measurement that breaks the §1 hot-swap budget reopens §2.3 *with the number*,
+   it does not license a quieter resolver). No measurement is mine to make here.
+2. **No new hole.** The zero-blob fix is complete and local; it does not touch `Open`/`resolveModelBlob`
+   (the GGUF single-blob router seam, which already fails closed on an empty manifest via "lists no
+   model layer").
+
+### Owed to the reviewer
+
+G-STOREf's **mutant** at acceptance (a defect that deletes the `len(blobs)==0` guard and reads the
+empty artefact as loadable again), plus the mutant pass to certify it RED. I cannot declare the unit
+done; the reviewer's mutant pass is what makes this green sufficient.

@@ -110,12 +110,13 @@ func TestG13b_SwapOnRealModelRefused(t *testing.T) {
 	waitStatus(t, base)
 
 	// Serve must refuse the reason capability now: attested digest != blob the tag resolves to.
-	code, _ := postAskRaw(t, base, "anything")
-	if code == http.StatusOK {
-		t.Fatal("G1.3b FAILED: the router SERVED after the reason tag's weights were swapped under it.\n" +
-			"That is `ollama cp` — the exact attack §2.3 and G1.1a exist to catch — succeeding against real " +
-			"Ollama storage. The digest binding is cosmetic if this passes.")
-	}
+	// The refusal must be DIGEST-CAUSED, not merely non-200 (OPEN-FINDINGS 23-F4, reviewer-recorded in
+	// CONTRACT.md Change log): a bare non-200 oracle passes VACUOUSLY on a 501 (unprovisioned — the swap
+	// was never even tested), a 500, or a 400. A §2.3 artefact mismatch is a 503 whose body carries the
+	// router's hashes-to/attests signature — that is what proves `ollama cp` was caught by the digest
+	// binding and not by an unrelated failure.
+	code, body := postAskRaw(t, base, "anything")
+	assertDigestRefusal(t, code, body, "G1.3b")
 }
 
 // G1.3c — the honest, unswapped model SERVES (G1.3b's both-half).

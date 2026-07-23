@@ -96,7 +96,7 @@ anti-laundering rule), §5.4–§5.5 (what the conformance gate must observe), a
 | **G-VSUB-b** | `POST /v1/ask` | the terminal envelope contains **≥1 claim `class:"measured"` with a non-empty citation** — a known-cited claim survived grounding | grounding drops/blanks every claim (nothing survives), or never emits `measured` — the answer that grounds to nothing while pretending to have grounded |
 | **G-VSUB-c** | `POST /v1/report` | the terminal report envelope contains a line that is the **literal `UNKNOWN`** | an ungroundable line is **dropped** or emitted as its **drafted prose uncited** (the confabulated-report failure, `docs/00` §2) instead of `UNKNOWN` |
 | **G-VSUB-d** | `POST /v1/ask` | the stream terminates in **exactly one** `result` event, and **no `token` event carries provenance** (`class`/`citations`/`producer`/`prompt_version`) | provenance streamed on a provisional `token` event ⇒ fluent pre-grounding prose renders as sourced before the terminal envelope downgrades it (`docs/07` §4, the streaming laundering break); or a stream with zero/many authoritative envelopes |
-| **G-VSUB-e** | `POST /v1/ask` | `producer.prompt_version` is non-empty and **equals `prompts.VersionOf(text)` of a committed prompt artifact** (`api/prompts`) | a **hand-bumped or hardcoded** `prompt_version` that does not derive from the served prompt's bytes (`docs/04` #15) — provenance that can drift from the instruction that produced the answer |
+| **G-VSUB-e** | `POST /v1/ask` | `producer.prompt_version` is non-empty and **equals `prompts.VersionOf` of the SERVED `ask` artifact** (`api/prompts`; `/v1/ask` serves the `ask` prompt, `docs/07` §3) — never another committed prompt's version | a **hand-bumped/hardcoded** `prompt_version` (`docs/04` #15), OR **cross-prompt drift**: provenance carrying a *different committed prompt's* version than the one served (OPEN-FINDINGS 21-F3) — the union check that accepted *any* committed version was blind to it |
 
 **Both halves, per the whole unit.** The reject-side effects (a claim downgraded to `ungrounded`, a line
 that is `UNKNOWN`, a `token` with no provenance) only mean something because the accept-side effects (a
@@ -134,6 +134,9 @@ proves each reddens the named gate against **code**, not comments:
   **collapse/duplicate the terminal `result`** ⇒ G-VSUB-d must red.
 - **hardcode `prompt_version`** — return a fixed string (or hand-bumped integer) instead of
   `prompts.VersionOf(served)` ⇒ **G-VSUB-e** must red.
+- **cross-prompt drift** (added at the 21-F3 reopen) — stamp *another committed prompt's* version (point the
+  `AssembleAnswer` stamp arg at `reportPrompt` while `/v1/ask` still serves `ask`) ⇒ **G-VSUB-e** must red.
+  This is the mutant the pre-21-F3 union check stayed green under.
 
 Until then, `mutants/` stays empty; a populated-but-unproven mutant dir would itself be the lie the method
 exists to prevent (`docs/04` #3 — a name pointing at nothing, inside the mechanism built to catch it).
@@ -164,3 +167,4 @@ table was not.*
 
 | Date | Change | Reason |
 |---|---|---|
+| 2026-07-23 | **Tightened G-VSUB-e** from "`prompt_version` ∈ `prompts.VersionOf` of ANY committed artifact" to "equals the SERVED `ask` prompt's version." Added mutant `gvsub-e-crossprompt-stamp` (stamp arg → `reportPrompt`). | **OPEN-FINDINGS 21-F3.** The union check accepted any committed prompt's version, so an answer that served `/v1/ask` but stamped the `report`/`compute` version passed green — cross-prompt provenance drift was invisible. Proven mechanically: the new mutant stamps `VersionOf(report.Text)` (a committed version) while serving `ask`; under the old union check it **STAYED GREEN**, under the pin it goes **RED** (`--apply-all` 8/8 RED). The pin is derived from the contract, not the impl: `/v1/ask` serves the committed `ask` artifact (`docs/07` §3; `api/prompts` note). **Reviewer error caught mid-pass, recorded here for the record:** the first draft of this mutant (a) rewired the struct field `askPrompt: ask`→`report`, orphaning the `ask` var → a *compile break* the runner scored as RED-for-the-wrong-reason; then (b) rewired the `e.run` promptText arg (line 171) — but the version is stamped from the *separate* `AssembleAnswer` arg (line 183), so that mutation was a **no-op on the effect** and both gates read green for the WRONG reason (version never changed, not "wrong version accepted"). Only the third form — the `AssembleAnswer` stamp arg — actually drifts the observed version. Two adjacent-but-wrong mutants nearly shipped as the demonstration; execution with `-v` (reading the stamped `pv` on the wire), not the runner's one-line verdict, is what caught both. |

@@ -104,8 +104,13 @@ func TestVerbsSubstance(t *testing.T) {
 		}
 	})
 
-	// G-VSUB-e — provenance is content-derived: producer.prompt_version equals prompts.VersionOf(text) of a
-	// COMMITTED prompt artifact, never a hand-bumped/hardcoded value (docs/04 #15, docs/02 S.6).
+	// G-VSUB-e — provenance is content-derived AND from the SERVED prompt: for /v1/ask, producer.prompt_version
+	// equals prompts.VersionOf of the committed `ask` artifact (docs/07 §3/§4; api/prompts registers `ask` as the
+	// Ask verb's prompt, cmd/scd streamAnswer serves askPrompt.Text) — never a hand-bumped/hardcoded value
+	// (docs/04 #15) AND never another committed prompt's version. The pin to the SERVED prompt (not "any
+	// committed prompt") is OPEN-FINDINGS 21-F3: the earlier union check accepted the version of ANY committed
+	// artifact, so an answer that served /v1/ask while stamping the report/compute version passed green — the
+	// provenance named a different instruction than the one that produced the answer, and the drift was invisible.
 	t.Run("GVSUBe_prompt_version_derived", func(t *testing.T) {
 		ans := answerOf(t, askEvents)
 		pv := ans.Producer.PromptVersion
@@ -113,17 +118,26 @@ func TestVerbsSubstance(t *testing.T) {
 			t.Fatalf("G-VSUB-e FAILED: producer.prompt_version is empty. Every answer carries the served prompt's\n" +
 				"derived version in its provenance (docs/07 §4, docs/02 S.6).")
 		}
-		valid := committedPromptVersions()
-		if len(valid) == 0 {
-			t.Fatalf("G-VSUB-e FAILED: api/prompts registers no prompt artifacts, so prompt_version %q cannot derive\n"+
-				"from one. The Ask verb must serve a VERSIONED prompt artifact (docs/02 S.6: prompts are artifacts in\n"+
-				"api/prompts, never string literals). Until one is registered, this is correctly RED.", pv)
+		askPrompt, err := prompts.Get("ask")
+		if err != nil {
+			t.Fatalf("G-VSUB-e FAILED: api/prompts has no `ask` artifact, so /v1/ask cannot serve a versioned prompt\n"+
+				"(docs/02 S.6: prompts are artifacts in api/prompts, never string literals; the Ask verb serves the\n"+
+				"committed `ask` prompt, docs/07 §3). Until one is registered, this is correctly RED. (err: %v)", err)
 		}
-		if !valid[pv] {
-			t.Fatalf("G-VSUB-e FAILED: producer.prompt_version %q is not prompts.VersionOf of any committed prompt\n"+
-				"artifact — it is hand-bumped or hardcoded (docs/04 #15). A version that does not derive from the\n"+
-				"prompt's bytes can drift from the instruction that produced the answer. Committed versions: %v",
-				pv, keys(valid))
+		want := prompts.VersionOf(askPrompt.Text) // == askPrompt.Version by construction (api/prompts)
+		if pv != want {
+			// Name which of the two defects reddened it, so the failure points at the real cause. A pv that IS
+			// some OTHER committed prompt's version is cross-prompt drift (21-F3); one that is no artifact's at
+			// all is a hand-bump/hardcode (docs/04 #15). Both must red — the version must be the SERVED prompt's.
+			if committedPromptVersions()[pv] {
+				t.Fatalf("G-VSUB-e FAILED: /v1/ask stamped producer.prompt_version %q — a COMMITTED prompt's version, but\n"+
+					"NOT the served `ask` prompt's (%q). The answer's provenance names a different instruction than the\n"+
+					"one the Ask verb serves: cross-prompt drift (OPEN-FINDINGS 21-F3). The version must derive from the\n"+
+					"bytes of the prompt that actually produced THIS answer.", pv, want)
+			}
+			t.Fatalf("G-VSUB-e FAILED: producer.prompt_version %q is not prompts.VersionOf of the served `ask` prompt\n"+
+				"(%q) — it is hand-bumped or hardcoded (docs/04 #15). A version that does not derive from the served\n"+
+				"prompt's bytes can drift from the instruction that produced the answer.", pv, want)
 		}
 	})
 
@@ -347,14 +361,6 @@ func linesSummary(lines []json.RawMessage) string {
 		parts = append(parts, string(l))
 	}
 	return strings.Join(parts, " ")
-}
-
-func keys(m map[string]bool) []string {
-	out := make([]string, 0, len(m))
-	for k := range m {
-		out = append(out, k)
-	}
-	return out
 }
 
 // bootFixtureBinary clones HEAD, `just run`s it WITH SCD_BUILD_TAGS=gate so run.sh builds the app daemon

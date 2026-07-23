@@ -88,3 +88,4 @@ its reason.
 | Date | Change | Reason |
 |---|---|---|
 | 2026-07-17 | Created. v1 retired; no code carry-over. | The v1 architecture never drifted (78.5 KB, four lines changed in ten days). The *implementation* did, and the *delivery method* did. v2 keeps the architecture, discards the code, and replaces the method. |
+| 2026-07-23 | COMPUTE sandbox feasibility **confirmed** on macOS (the one unproven deliverable). No product-scope change. | The time-boxed L1.2 spike proved network-denied-by-enforcement + read-only store + resource caps via `sandbox-exec`/Seatbelt on real hardware. COMPUTE stays in scope. Standing risk on record: `sandbox-exec` is Apple-deprecated (mitigated by OS pinning; VM fallback available). Detail in `01-ARCHITECTURE.md §8`; evidence in `spikes/L1.2-sandbox/`. |

@@ -1,0 +1,22 @@
+(version 1)
+;; Whitelist shape (docs/01 §8): deny everything, then permit only what the job needs.
+(deny default)
+
+;; The job must run: exec the interpreter, fork threads, look up services, read sysctl.
+(allow process-exec*)
+(allow process-fork)
+(allow mach-lookup)
+(allow sysctl-read)
+(allow signal (target self))
+
+;; READ is broadly allowed — corpus/store read + the system libs python needs to boot.
+;; Read is not the threat model here; WRITE and NETWORK are.
+(allow file-read*)
+
+;; WRITE is contained to scratch ONLY. Everything else stays denied by (deny default).
+;; /tmp is a symlink to /private/tmp on macOS, so name both.
+(allow file-write* (subpath "/tmp/l12spike/scratch"))
+(allow file-write* (subpath "/private/tmp/l12spike/scratch"))
+
+;; The load-bearing clause. Redundant under (deny default) but stated explicitly.
+(deny network*)

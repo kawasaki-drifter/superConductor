@@ -330,12 +330,19 @@ layer are solid — and bounded hard:
 - **Graduation path:** anything asked repeatedly should become a deterministic tool. The sandbox is a
   **discovery mechanism for which tools the product actually needs.**
 
-> **[UNRESOLVED — the one genuine unknown in this document.]** §8's *policy* is fully specified and was
-> specified in v1. Its **mechanism on macOS is not established**: `sandbox-exec` is deprecated, containers mean
-> a Docker dependency, and real isolation means a VM. **"No network, enforced" is the load-bearing clause and
-> the hard one.** This is the only deliverable whose feasibility is unproven, and it therefore gets a
-> **time-boxed spike before it is scheduled** — see `02-DELIVERABLES.md` §D-L1.2. **It must not be started by
-> assuming an answer.**
+> **[RESOLVED 2026-07-23 by the time-boxed spike — MEASURED on macOS 26.5.1, Apple silicon.]** The
+> mechanism is **`sandbox-exec` (Seatbelt)** with a `(deny default)` whitelist profile. Proven against a
+> **live** loopback endpoint so denial is enforcement, not absence: the load-bearing clause **"no network,
+> enforced"** holds (`EPERM`, not `ECONNREFUSED`) and is **inherited by child processes** (a child `curl`
+> exfil attempt gets "couldn't connect"); the store is read-only and writes are contained to scratch (an
+> off-limits write is `EPERM`, inherited by a child shell too). Resource caps: wall-clock **timeout** and
+> **output** truncation via the wrapper, **CPU** via `ulimit -t`. **Two caveats, both recorded:** (1) Darwin
+> does **not** honor `ulimit -v`/`-d` (RLIMIT_AS/DATA), so the **memory cap must be an external RSS-polling
+> watchdog** — the same watchdog the timeout needs — and is soft/approximate between polls; (2) `sandbox-exec`
+> is Apple-**deprecated** (no runtime warning on macOS 26; the underlying Seatbelt kernel path is what the OS
+> itself uses). The appliance **pins its OS version**, so a future removal is a controlled upgrade, and the VM
+> fallback stays on the table; if a pinned OS ever ships without it, that day's honest status moves to
+> `00-PRODUCT.md §6`. Full evidence and the harness: `spikes/L1.2-sandbox/`.
 
 ## 9. Change log
 
@@ -343,3 +350,4 @@ layer are solid — and bounded hard:
 |---|---|---|
 | 2026-07-17 | Created from the v1 master spec + measured corrections. | The v1 architecture didn't drift; the code and the method did. Everything **[MEASURED]** is a finding that cost real time and is recorded so it is never rediscovered. |
 | 2026-07-20 | `embed` primary → **Nomic Embed Text v2** (§2.2a). | 2026-07 model review: v2 is a same-family drop-in over v1 (MoE, ~5× CPU throughput, multilingual). The rest of the roster held — gpt-oss-20B/Gemma 4 still budget-appropriate; **Olmo 3 remains the T1 anchor** (still the only fully-open-*data* model, which is what pins it, not benchmark rank); Qwen3-Coder-Next is stronger but exceeds the hot-swap budget. The design's small-active-MoE philosophy aged well. Operator-decided. |
+| 2026-07-23 | §8 sandbox **UNRESOLVED → RESOLVED** via the time-boxed spike. | The one genuine unknown is settled on real hardware (macOS 26.5.1): `sandbox-exec`/Seatbelt enforces no-network (proven against a live endpoint, inherited by children), read-only store, and scratch-only write; caps work with one substitution — memory is an RSS watchdog because Darwin ignores `ulimit -v`/`-d`. Deprecation of `sandbox-exec` is the standing risk, mitigated by OS pinning. Evidence: `spikes/L1.2-sandbox/`. |

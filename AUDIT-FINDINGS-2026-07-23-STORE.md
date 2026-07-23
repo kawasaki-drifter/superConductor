@@ -73,3 +73,65 @@ which currently overstates what the box can serve.
 It did not benchmark the GGUF-vs-MLX difference on this hardware, so "forfeits the performance premise" is
 argued from Ollama's published engine change and the architecture's own stated placement rule, not from a
 measurement on this box. If the decision is contested, that measurement is the thing to take.
+
+---
+
+# ADDENDUM — 2026-07-23, after rounds 5 (HEAD `d6b3173`)
+
+The loop reported `23STORE-F1`'s "gated portion DONE, only an ungated LIVE/L1.1 wiring residual," and
+converged. **Verified by execution: the finding is not fixed, and the partial fix introduced a new defect
+that no gate observes.**
+
+## F2 — HIGH — `Available()` and `Open()` now disagree: the router can select an artefact it cannot serve
+
+**Measured**, driving the real `OllamaStore` against the operator's live Ollama store:
+
+| Tag | `Available()` | `Open()` | |
+|---|---|---|---|
+| `qwen3.5:35b-a3b-coding-nvfp4` (MLX) | **true** | **fails** — *"lists no application/vnd.ollama.image.model layer"* | **SPLIT-BRAIN** |
+| `olmo3-instruct:7b` (GGUF) | true | works | consistent |
+| `qwen3:14b` (GGUF) | true | works | consistent |
+
+**What landed and what did not.** `Available()` (`ollama_store.go:122`) *was* generalised — it now walks
+`loadManifest` and stats every blob, so an MLX artefact reports available. But:
+- `Open()` (`:245`) still calls `resolveModelBlob` (`:223`), which matches the single `modelMediaType`
+  (`:24`) layer and errors for MLX.
+- `VerifyArtefact` (`:145`) — the new §2.3 manifest-then-blobs act — has **no production caller**. Grep across
+  non-test, non-gate source: only comments mention it.
+- `router.Serve` (`router.go:268-283`) still opens **one** stream and compares it to a **single** `e.Digest`.
+  The loadout schema still pins one blob digest, not the manifest digest §2.3 now requires.
+
+**The regression.** Production wires `router.New(manifest, store.Available, store.Open)`
+(`cmd/scd/verbs_prod.go:54`, `compute_prod.go:50`). Before this change an MLX artefact was invisible
+(`Available()==false`), so the router skipped it and fell back. Now it is **selectable but unservable**: the
+router can choose it and then fail at `Serve` with *"cannot read blob … refusing to serve unverified."* It
+fails **closed** — no verification bypass, and that matters — but a silent degrade has become a hard failure,
+and the router's fallback is bypassed rather than exercised. This is strictly a consequence of shipping the
+permissive half of the change without the capable half.
+
+**The reviewer's stated reason for not gating it is incorrect.** Round 5: *"`Resolve`/`VerifyArtefact` have no
+production caller yet, so there is no effect to gate. Adding a gate here would be theatre."* True of those two
+functions in isolation; false of the composition. There **is** a deterministic, LIVE-free, effect-shaped
+invariant available: **for every tag, `Available(tag)` ⇒ `Open(tag)` succeeds.** It needs no server, no
+wiring, no hardware — only the store and a manifest of each layout. It would have caught this on the pass that
+introduced it. The gates that were written test the new functions **in isolation**; nothing tests the seam
+between the oracle and the loader, which is exactly where the defect lives (`docs/06` §0 again: the author
+gates what they built, not the join to what they did not).
+
+**Why the "DONE" verdict passed review.** `mutants.sh --apply-all gates/STORE` was 6/6 RED, which certifies
+the new gates bite on the new functions. It cannot certify that the new functions are *reachable*, or that the
+old path was retired. A03 does not catch `VerifyArtefact` either — worth a separate look at whether A03's
+scan covers `services/inference` exports, since an unwired export is precisely its remit.
+
+**Recommended.**
+1. **Gate the seam first** (reviewer): `Available(tag) ⇒ Open(tag) succeeds`, over fixtures of both layouts.
+   Red at HEAD by construction — a driver, not a regression guard.
+2. **Then the composition** (builder): `Open`/`Serve` consume the multi-blob artefact; the loadout pins the
+   **manifest digest** per §2.3; `resolveModelBlob` and `modelMediaType` are retired, not left beside the new
+   path. Two resolvers is how the layouts diverged in the first place.
+3. **Then re-measure** the table above. `23STORE-F1` closes when the MLX row reads consistent **and** servable,
+   not when the isolated functions are green.
+
+**Convergence is not a completion signal.** The loop converged twice on a state where the highest-severity
+open finding was half-wired. It converged honestly — it had no gate telling it otherwise, which is the point:
+`drive.sh` converges when nothing is *gated-and-unbuilt*, which is a different claim from "the work is done."

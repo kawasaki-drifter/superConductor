@@ -28,6 +28,12 @@ func writeModel(t *testing.T, root, name, tag string, weights []byte) string {
 	if err := os.WriteFile(filepath.Join(blobs, "sha256-"+digest), weights, 0o644); err != nil {
 		t.Fatal(err)
 	}
+	// The manifest also names a params layer (sha256:deadbeef); write its blob too so the §2.3
+	// Available (every named blob present on disk) is satisfied. Its bytes need not hash to the
+	// stated digest — Available is presence/parse only, never a content hash.
+	if err := os.WriteFile(filepath.Join(blobs, "sha256-deadbeef"), []byte("params"), 0o644); err != nil {
+		t.Fatal(err)
+	}
 
 	mdir := filepath.Join(root, "manifests", "registry.ollama.ai", "library", name)
 	if err := os.MkdirAll(mdir, 0o755); err != nil {

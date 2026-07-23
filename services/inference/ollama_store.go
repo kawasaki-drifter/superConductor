@@ -6,6 +6,8 @@
 package inference
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -49,13 +51,127 @@ func NewOllamaStore(models string) (*OllamaStore, error) {
 	return &OllamaStore{root: root}, nil
 }
 
-// ollamaManifest is the subset of an Ollama manifest we read: the layer list. Each layer carries a
-// mediaType and a content-addressed digest (`sha256:<hex>`).
+// ollamaManifest is the subset of an Ollama manifest we read: the config blob and the layer list.
+// Each entry carries a mediaType and a content-addressed digest (`sha256:<hex>`). Under §2.3 the
+// artefact is the manifest and EVERY blob it names — its config blob and every layers[] entry — so
+// this struct reads both, format-agnostic (nothing branches on which mediaType "counts").
 type ollamaManifest struct {
+	Config struct {
+		MediaType string `json:"mediaType"`
+		Digest    string `json:"digest"`
+	} `json:"config"`
 	Layers []struct {
 		MediaType string `json:"mediaType"`
 		Digest    string `json:"digest"`
 	} `json:"layers"`
+}
+
+// Artefact is the resolved identity of a model in the Ollama store. docs/01 §2.3 (DECISION
+// 2026-07-23): the artefact is the MANIFEST and every blob it names — GGUF's single image.model
+// layer is the degenerate one-layer case of the same rule.
+type Artefact struct {
+	// ManifestDigest is "sha256:<hex>" of the manifest FILE's raw bytes — the Merkle root the
+	// loadout pins (it transitively commits to the complete layer-digest list).
+	ManifestDigest string
+	// Blobs is the COMPLETE content-addressed set the manifest references: its config blob and
+	// EVERY layers[] entry. One image.model layer (GGUF) yields one weights blob; hundreds of
+	// image.tensor layers (MLX/NVFP4) yield hundreds. The set is just longer; nothing branches.
+	Blobs []BlobRef
+}
+
+// BlobRef names one content-addressed blob the manifest references. Digest is the frozen field the
+// gate reads.
+type BlobRef struct {
+	Digest string // "sha256:<hex>" the manifest states for this blob
+}
+
+// blobPath maps a content-addressed digest ("sha256:<hex>") to its on-disk file
+// (blobs/sha256-<hex>). It is the single place `:` → `-` happens.
+func (s *OllamaStore) blobPath(digest string) string {
+	return filepath.Join(s.root, "blobs", strings.Replace(digest, ":", "-", 1))
+}
+
+// loadManifest reads the tag's manifest file and returns its raw bytes and the COMPLETE set of
+// blobs it names (config, if present, then every layer), in manifest order. It fails closed on a
+// missing or unparseable manifest — the two states docs/04 #6 forbids reading as "available". No
+// branch on engine or mediaType decides which blobs count: every named blob is in the set.
+func (s *OllamaStore) loadManifest(tag string) (raw []byte, blobs []BlobRef, err error) {
+	path := s.manifestPath(tag)
+	raw, err = os.ReadFile(path) // #nosec G304 -- manifest path derived from the tag, in the operator store
+	if err != nil {
+		return nil, nil, fmt.Errorf("inference: no Ollama manifest for %q (looked in %s): %w", tag, path, err)
+	}
+	var m ollamaManifest
+	if err := json.Unmarshal(raw, &m); err != nil {
+		return nil, nil, fmt.Errorf("inference: Ollama manifest for %q is not JSON: %w", tag, err)
+	}
+	if m.Config.Digest != "" {
+		blobs = append(blobs, BlobRef{Digest: m.Config.Digest})
+	}
+	for _, l := range m.Layers {
+		blobs = append(blobs, BlobRef{Digest: l.Digest})
+	}
+	return raw, blobs, nil
+}
+
+// Resolve returns the artefact identity for a tag. CHEAP: it parses the manifest and records the
+// blobs it names, and hashes the MANIFEST bytes for the pinned identity — it does NOT hash blob
+// contents (that is VerifyArtefact, a load-time act). Fails closed if the manifest is absent or
+// unparseable.
+func (s *OllamaStore) Resolve(tag string) (Artefact, error) {
+	raw, blobs, err := s.loadManifest(tag)
+	if err != nil {
+		return Artefact{}, err
+	}
+	return Artefact{ManifestDigest: "sha256:" + hashBytes(raw), Blobs: blobs}, nil
+}
+
+// VerifyArtefact is the LOAD-TIME act (docs/01 §2.3 — "verification is a load-time act, never an
+// availability act"). It returns nil iff BOTH hold, and an error (fail closed) otherwise:
+//
+//	(1) the manifest FILE's bytes hash to pinnedManifestDigest, AND
+//	(2) every blob the manifest names is present AND hashes to the digest the manifest states.
+//
+// ONE path: GGUF's single model layer is the degenerate case of "every named blob"; there is no
+// branch on engine or format that decides WHETHER, or WHICH blobs, to verify.
+func (s *OllamaStore) VerifyArtefact(tag, pinnedManifestDigest string) error {
+	raw, blobs, err := s.loadManifest(tag)
+	if err != nil {
+		return err
+	}
+	if got := "sha256:" + hashBytes(raw); got != pinnedManifestDigest {
+		return fmt.Errorf("inference: manifest identity for %q is %s, loadout pinned %s — not the pinned artefact", tag, got, pinnedManifestDigest)
+	}
+	for _, b := range blobs {
+		if err := s.verifyBlob(b.Digest); err != nil {
+			return fmt.Errorf("inference: artefact %q: %w", tag, err)
+		}
+	}
+	return nil
+}
+
+// verifyBlob checks one named blob is present on disk AND that its bytes hash to the digest the
+// manifest states. A missing blob and a content mismatch are both fail-closed errors.
+func (s *OllamaStore) verifyBlob(digest string) error {
+	f, err := os.Open(s.blobPath(digest)) // #nosec G304 -- content-addressed path from the store, not user input
+	if err != nil {
+		return fmt.Errorf("named blob %s absent: %w", digest, err)
+	}
+	defer f.Close()
+	h := sha256.New()
+	if _, err := io.Copy(h, f); err != nil {
+		return fmt.Errorf("named blob %s unreadable: %w", digest, err)
+	}
+	if got := "sha256:" + hex.EncodeToString(h.Sum(nil)); got != digest {
+		return fmt.Errorf("named blob content mismatch: file hashes to %s, manifest states %s", got, digest)
+	}
+	return nil
+}
+
+// hashBytes is the sha256 hex of b, without the "sha256:" prefix.
+func hashBytes(b []byte) string {
+	sum := sha256.Sum256(b)
+	return hex.EncodeToString(sum[:])
 }
 
 // manifestPath maps an Ollama tag to its manifest file. A tag is `[registry/][namespace/]name:tag`;
@@ -115,17 +231,25 @@ func (s *OllamaStore) resolveModelBlob(tag string) (string, error) {
 	return "", fmt.Errorf("inference: Ollama manifest for %q lists no %s layer — cannot resolve weights", tag, modelMediaType)
 }
 
-// Available reports whether the tag is resolvable to a weights blob on disk — the router's PERFORMANCE
-// oracle (docs/01 §2, applied after tier eligibility). It fails closed: any resolution error (no
-// manifest, no model layer, missing blob) is "not available", never an assumed-loadable default (the
-// L1.1 `available == nil` disease, docs/04 #13).
+// Available reports whether the tag's artefact is loadable — the router's PERFORMANCE oracle
+// (docs/01 §2, applied after tier eligibility), consulted per routing decision. §2.3: it is
+// true iff the manifest parses AND every blob it names is present on disk — presence and parse
+// ONLY, never a content hash (that is VerifyArtefact, a load-time act; hashing here would put a
+// full-artefact hash on every routing decision). It no longer requires an image.model layer
+// (that requirement WAS 23STORE-F1 — it made every MLX/NVFP4 artefact read as unavailable). It
+// fails closed: a missing manifest, an unparseable manifest, or any absent named blob is "not
+// available", never an assumed-loadable default (the L1.1 `available == nil` disease, docs/04 #13).
 func (s *OllamaStore) Available(tag string) bool {
-	path, err := s.resolveModelBlob(tag)
+	_, blobs, err := s.loadManifest(tag)
 	if err != nil {
 		return false
 	}
-	_, err = os.Stat(path)
-	return err == nil
+	for _, b := range blobs {
+		if _, err := os.Stat(s.blobPath(b.Digest)); err != nil {
+			return false
+		}
+	}
+	return true
 }
 
 // Open returns a reader over the tag's model-layer blob — the bytes the router hashes to verify the

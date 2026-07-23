@@ -198,7 +198,15 @@ apply_one() {
 
   # Run the gate under the tags it actually needs (classified above), capturing -v output so we can
   # PROVE at least one test executed. A run that matches zero tests must never be read as green.
-  run_out="$(cd "${root}" && go test -tags "${run_tags}" "${gate_pkg}/" -run "${pattern}" -v 2>&1)"
+  #
+  # -count=1 is LOAD-BEARING, not a habit (REVIEW-compute.md, reviewer finding): go test caches a PASS
+  # keyed on the test package's COMPILE-TIME inputs. A gate that boots the daemon as an EXTERNAL process
+  # (clone + `just run`, e.g. gates/compute) observes cmd/scd over HTTP but does NOT import it — so a
+  # mutation to cmd/scd changes nothing go test can see, and every mutant reads the STALE baseline green
+  # (false VACUOUS). That is the "runner reports green for everything" failure the whole regime exists to
+  # prevent. -count=1 forces a real re-run each time. (Import-driven gates like gates/L1.2 invalidate the
+  # cache naturally because they import the mutated package; -count=1 costs them nothing.)
+  run_out="$(cd "${root}" && go test -tags "${run_tags}" -count=1 "${gate_pkg}/" -run "${pattern}" -v 2>&1)"
   gate_rc=$?
   ran="$(printf '%s\n' "${run_out}" | grep -cE '^=== RUN ')"
 

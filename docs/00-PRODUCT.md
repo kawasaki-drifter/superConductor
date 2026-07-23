@@ -49,7 +49,14 @@ These are not features to be traded away for velocity. They **are** the product.
   redaction** — and **nothing else**. Injection defence, tier isolation, grounding and the confirm boundary
   stay on in every mode. *Build "unrestricted access for a cleared operator", never "unrestricted system."*
 - **Crypto-shred zeroize.** The store is sealed under a Secure-Enclave-held key. Destroying the key destroys
-  the data — mathematically, not physically. On flash, nothing else works.
+  the data — mathematically, not physically. On flash, nothing else works. **Capture-response is passive
+  (operator-decided 2026-07-23):** a captured box is sealed, not readable; the only wipe is operator-initiated
+  zeroize behind the confirm boundary. **No automatic trigger** — no duress, dead-man, or failed-auth auto-shred
+  — because an unattended appliance that can destroy its own data on a misread signal is a worse failure than
+  capture. **Scope is total under one key (operator-decided 2026-07-23):** the single SE-wrapped DEK seals BOTH
+  stores (provisioned corpus + append-only record) and the loadout refs, so one zeroize renders the whole
+  workspace unrecoverable — which is exactly what the whole-volume canary scan (`02-DELIVERABLES.md` L2.3)
+  proves.
 - **Bounded self-healing.** The model diagnoses and *selects from allow-listed playbooks*. Recovery is
   roll-back-to-known-good, never repair-in-place. **No free-form shell, ever.**
 - **The system reports its own truth.** Every capability records its first successful execution against real
@@ -89,3 +96,4 @@ its reason.
 |---|---|---|
 | 2026-07-17 | Created. v1 retired; no code carry-over. | The v1 architecture never drifted (78.5 KB, four lines changed in ten days). The *implementation* did, and the *delivery method* did. v2 keeps the architecture, discards the code, and replaces the method. |
 | 2026-07-23 | COMPUTE sandbox feasibility **confirmed** on macOS (the one unproven deliverable). No product-scope change. | The time-boxed L1.2 spike proved network-denied-by-enforcement + read-only store + resource caps via `sandbox-exec`/Seatbelt on real hardware. COMPUTE stays in scope. Standing risk on record: `sandbox-exec` is Apple-deprecated (mitigated by OS pinning; VM fallback available). Detail in `01-ARCHITECTURE.md §8`; evidence in `spikes/L1.2-sandbox/`. |
+| 2026-07-23 | L2.3 **capture-response = passive**, **zeroize-scope = total under one key**. Operator-decided. | The two open L2.3 questions, resolved before the gate is frozen (§3). Passive: no auto-shred trigger — accidental self-destruct on an unattended box is worse than capture, which the SE seal already renders non-readable. Total: one SE-wrapped DEK seals corpus + record + loadout refs, so one zeroize is the whole workspace — matching "one workspace, one key, one zeroize" and provable by the whole-volume canary scan. |

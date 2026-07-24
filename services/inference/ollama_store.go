@@ -99,8 +99,11 @@ func (s *OllamaStore) blobPath(digest string) string {
 // the mediaType branch 23STORE-F1 exists to kill). No branch on engine or mediaType decides which
 // blobs count: every named blob is in the set.
 func (s *OllamaStore) loadManifest(tag string) (raw []byte, blobs []BlobRef, err error) {
-	path := s.manifestPath(tag)
-	raw, err = os.ReadFile(path) // #nosec G304 -- manifest path derived from the tag, in the operator store
+	path, err := s.manifestPath(tag)
+	if err != nil {
+		return nil, nil, err
+	}
+	raw, err = os.ReadFile(path) // #nosec G304 -- path confined to the store root by manifestPath (validateTag + containment check, 24SEC-1); not the unvalidated tag
 	if err != nil {
 		return nil, nil, fmt.Errorf("inference: no Ollama manifest for %q (looked in %s): %w", tag, path, err)
 	}
@@ -187,9 +190,53 @@ func hashBytes(b []byte) string {
 // Ollama defaults the registry to registry.ollama.ai and the namespace to library, and stores the
 // manifest at manifests/<registry>/<namespace>/<name>/<tag>. A tag with no colon defaults to :latest,
 // matching `ollama run name`.
-func (s *OllamaStore) manifestPath(tag string) string {
+//
+// It fails closed on a tag that would escape the store root (24SEC-1, 2026-07-24). parseTag is a pure
+// string split with no ".." rejection, and filepath.Join cleans traversal AFTER the segments resolve,
+// so a tag like "../../../../etc/hosts" would otherwise map to /etc/hosts. Two independent guards,
+// defence in depth: validateTag rejects a traversal/separator/NUL/leading-slash segment at the
+// boundary, and the containment check confirms the built path is still under the store root — so
+// confinement does not depend on every future caller validating the tag first. This is the single
+// tag→filesystem-path derivation; every public method (Available/Open/Resolve/VerifyArtefact) reaches
+// it through loadManifest, so guarding here closes the primitive for all of them.
+func (s *OllamaStore) manifestPath(tag string) (string, error) {
+	if err := validateTag(tag); err != nil {
+		return "", fmt.Errorf("inference: refusing tag %q: %w", tag, err)
+	}
 	registry, namespace, name, version := parseTag(tag)
-	return filepath.Join(s.root, "manifests", registry, namespace, name, version)
+	path := filepath.Join(s.root, "manifests", registry, namespace, name, version)
+	root := filepath.Clean(s.root)
+	if clean := filepath.Clean(path); clean != root && !strings.HasPrefix(clean, root+string(os.PathSeparator)) {
+		return "", fmt.Errorf("inference: refusing tag %q: manifest path %q escapes store root %q", tag, path, s.root)
+	}
+	return path, nil
+}
+
+// validateTag rejects any tag whose '/'-delimited segments (plus the ':'-suffixed version) could
+// traverse out of the store root when joined into a filesystem path (24SEC-1). A tag is
+// `[registry/][namespace/]name[:version]` over a plain-path-element charset; a ".." or "." segment, a
+// segment carrying its own path separator, a NUL, or a leading separator is not a tag. An empty
+// segment is left to parseTag/filepath.Join (which drop it) and to the containment check.
+func validateTag(tag string) error {
+	if tag == "" {
+		return fmt.Errorf("empty tag")
+	}
+	if strings.ContainsRune(tag, 0) {
+		return fmt.Errorf("tag contains NUL")
+	}
+	if strings.HasPrefix(tag, "/") {
+		return fmt.Errorf("tag has a leading path separator")
+	}
+	repo, version, _ := strings.Cut(tag, ":")
+	for _, seg := range append(strings.Split(repo, "/"), version) {
+		if seg == ".." || seg == "." {
+			return fmt.Errorf("tag segment %q is a path-traversal element", seg)
+		}
+		if strings.ContainsAny(seg, `/\`) {
+			return fmt.Errorf("tag segment %q contains a path separator", seg)
+		}
+	}
+	return nil
 }
 
 // parseTag splits `[registry/][namespace/]name:tag` into its parts, applying Ollama's defaults. It is

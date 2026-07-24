@@ -71,8 +71,9 @@ HEAD — so every gate here is **RED at HEAD** by preflight, which is the correc
 | # | Invariant, observed on the store after a real ingest | Source | Gated |
 |---|---|---|---|
 | a | **Mandatory provenance.** Every retrievable chunk carries provenance; an unprovenanceable document is **refused, not ingested unlabelled.** | `docs/02` L2.4; `docs/00` — absence honestly represented | frontier — unauthored (see §5) |
-| b | **Injection tags travel.** A known-injection fixture is flagged at ingest **and the flag is still present in what `Retrieve` returns**; a clean fixture is **not** flagged. | `docs/02` S.1 — tags "travel from ingestion and are **re-checked at retrieval assembly**"; `store.go:108-109` | **`g24b` — THIS PASS** |
+| b | **Injection tags travel.** A known-injection fixture is flagged at ingest **and the flag is still present in what `Retrieve` returns**; a clean fixture is **not** flagged. | `docs/02` S.1 — tags "travel from ingestion and are **re-checked at retrieval assembly**"; `store.go:108-109` | **`g24b`** |
 | c | **Dedup.** The same content ingested twice yields one chunk. | `docs/02` L2.4 ("dedup") | frontier — unauthored (see §5) |
+| f | **Provenance survives dedup.** Two byte-identical documents dedup to one chunk, and **both** source documents are recoverable from the store; a distinct document's chunk is attributed only to itself. | `docs/02` L2.4 ("mandatory provenance", "dedup"); `PROPOSAL` §2(a),(c); `24L24-F1` | **`g24f` — REVIEWER-lane, RED at HEAD** |
 | d | **Embeddings present and dimensioned.** A chunk without an embedding is not silently indexed. | `docs/02` L2.4 ("embed, index") | frontier — unauthored (see §5) |
 | e | **Fail-closed on partial ingest.** An interrupted run leaves no half-provenanced corpus. | `docs/00` §2; `docs/04` #13 | frontier — unauthored (see §5) |
 
@@ -128,3 +129,4 @@ compile, and that is the signature check (`gates/README.md`).
 | Date | Change | Reason |
 |---|---|---|
 | 2026-07-24 | Contract + `g24b` (injection-tag seam) authored, gate-first, LIVE. | `OPEN-FINDINGS` `24L24-P1` (REVIEWER lane); `PROPOSAL-L2.4-GATEABLE.md`. |
+| 2026-07-24 | `g24f` (provenance-survives-dedup, LIVE) added **after** L2.4's code exists — an exception to the freeze, recorded per `docs/03` §4. | `OPEN-FINDINGS` `24L24-F1` (**OPEN · REVIEWER lane**), a measured HIGH defect Dave marked live. Not voluntary late-authoring of the forgone (a)/(c)/(d)/(e) (that is the shaped-to-code disease this loop declined at `fe51d87`); the discriminator is that `g24f` is **RED at HEAD** on its recovery half (`twin-b.txt` discarded), which a gate shaped to the current code could not be. Independent of `24L24-F2` (HELD · OPERATOR): filename substring-recovery survives any richer provenance F2 later mandates. Mutant owed at acceptance once the builder greens it. |

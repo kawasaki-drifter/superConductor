@@ -1,0 +1,3 @@
+Field calibration SOLOWITNESS4Q.
+
+The inland sensor array finished its scheduled calibration ahead of the maintenance interval with all channels within tolerance.

@@ -72,6 +72,18 @@ it. The empty-manifest verifier dies on it.
 Reading the implementation at **step 3 is safe** — the gate is frozen and can learn nothing. Reading it at
 step 1 is the whole disease.
 
+**The seam mandate (added 2026-07-24).** A unit is well-gated in isolation and still wrong at its joins. The
+recurring defect class in this project — the memory cap a fast alloc walked through, `Available()` true while
+`Open()` failed, a provision-format pin that `VerifyArtefact` would refuse, dedup that erased a source — was
+every time the *same shape*: two units each correct alone, wrong together, and the join owned by neither, so
+gated by neither. **A unit's gates MUST therefore include the seam to whatever consumes its output.** Not "does
+my function return the right thing" but "does the thing that calls my function get what it needs, by the path it
+actually uses." Where unit A produces what unit B consumes, one gate exercises A→B end to end and asserts B's
+requirement on A's output — authored by whichever reviewer owns the *downstream* unit, since the consumer
+defines the requirement. A seam with no gate is an accepted deliverable resting on an ungated assumption, which
+is `docs/04` #15 wearing a different coat. If you find yourself writing "unit X assumes Y from unit Z" in a
+CONTRACT and no gate observes it, that sentence is the gate you owe.
+
 **Therefore the builder cannot declare a deliverable done.** Green is necessary; **the reviewer's mutant pass
 is what makes it sufficient.** In v1, four consecutive green reports were wrong — and the reviewer "verified"
 them **by reading**, which is how they got through.
@@ -82,6 +94,14 @@ them **by reading**, which is how they got through.
 4. the reviewer's mutant pass has run.
 
 **The builder's report is not evidence.**
+
+**Convergence requires the prover idle, not just the builders (added 2026-07-24).** The drive loop is a fixed
+point only when the reviewer added nothing, the builder built nothing, **and the out-of-loop prover
+(`PROMPT-PROVE.md`) reopened nothing over the same HEAD.** "No source changed for two rounds" is a proxy —
+it converges when the builders are out of ideas, which is not the same as the work being sound, and it has
+converged past findings that post-dated the round. A prover pass that produces an OPEN finding resets
+convergence exactly as a code change does. Until the prover is idle too, "dry" means "the builders stopped",
+not "GREEN is true".
 
 **LIVE gates** — real Enclave, real thermal pressure, real disk pressure — are **`//go:build livegate`**. Their
 CI green is **necessary and not sufficient**, and that is declared at design time. v1's recurring surprise
@@ -132,3 +152,4 @@ than no list.*
 | Date | Change | Reason |
 |---|---|---|
 | 2026-07-17 | Created. | The architecture didn't fail; the delivery did. This is the part that changes. |
+| 2026-07-24 | Added the **seam mandate** (§3: a unit's gates must include the join to its consumer) and made **convergence require the prover idle** (§4). | Every substantive defect found in this build was a seam — two units correct alone, wrong together, gated by neither — or a GREEN-but-unsound state the drive loop converged on because only an out-of-loop pass measures what gates assert. Both are now doctrine, not luck. |

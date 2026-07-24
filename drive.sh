@@ -134,13 +134,48 @@ while :; do
     exit 1
   fi
 
+  # === PROVER — the out-of-loop falsifier (docs/03 §4 convergence requires it idle) ===============
+  # The reviewer and builder try to make GREEN; the prover tries to prove GREEN is a lie. Every
+  # substantive defect this project produced was found by an out-of-loop pass measuring an effect a
+  # gate only asserted — that role is now IN the loop, not a human interrupt. It writes findings
+  # (OPEN-FINDINGS.md + AUDIT-*.md), never code and never gates/.
+  echo "=== round $n · PROVER ==============================================="
+  clear_stale_lock
+  prove_before="$(git rev-parse HEAD)"
+  findings_before="$(git rev-parse HEAD:OPEN-FINDINGS.md 2>/dev/null || echo none)"
+  run_agent PROMPT-PROVE.md "prover"
+
+  # The shell lands the prover's findings — like the reviewer, it appends and cannot commit reliably.
+  # It may touch ONLY findings/audit artefacts; a prover that lands code or gates/ is the same
+  # violation as a builder landing gates/, and stops the loop loudly.
+  clear_stale_lock
+  if git status --porcelain | grep -qE '^\s*[AM] +(core/|services/|api/|cmd/|gates/|ingestion/)'; then
+    echo "drive: THE PROVER TOUCHED CODE OR gates/. It may only write findings. Stopping." >&2
+    exit 1
+  fi
+  git add OPEN-FINDINGS.md AUDIT-*.md 2>/dev/null
+  if ! git diff --cached --quiet; then
+    git commit -q -m "prover: out-of-loop pass (round $n)"
+    echo "drive: landed the prover's findings"
+  else
+    echo "drive: prover reopened nothing this round"
+  fi
+  findings_after="$(git rev-parse HEAD:OPEN-FINDINGS.md 2>/dev/null || echo none)"
+
   # Convergence stop. Did this round land any SOURCE (not just docs/review/report churn)? If the
   # tree is identical to round-start, or the only changes are markdown/docs, the frontier did not
   # move. Count consecutive idle rounds; a real gate (gates/) or code (core/ services/ …) resets it.
   round_end="$(git rev-parse HEAD)"
-  if [ "$round_start" = "$round_end" ] || \
-     ! git diff --name-only "$round_start" "$round_end" \
-       | grep -qE '^(core/|services/|api/|cmd/|gates/|ingestion/|app/|eval/|scripts/|justfile|go\.(mod|sum))'; then
+  # A round is idle only if it landed no source AND the prover reopened nothing. The prover
+  # appending an OPEN finding (OPEN-FINDINGS.md changed) resets convergence exactly like code:
+  # "the builders are out of ideas" is NOT "GREEN is true" until the falsifier is also idle
+  # (docs/03 §4). This is the whole reason the loop can run unmanned.
+  prover_reopened=false
+  [ "$findings_before" != "$findings_after" ] && prover_reopened=true
+  if { [ "$round_start" = "$round_end" ] || \
+       ! git diff --name-only "$round_start" "$round_end" \
+         | grep -qE '^(core/|services/|api/|cmd/|gates/|ingestion/|app/|eval/|scripts/|justfile|go\.(mod|sum))'; } \
+     && [ "$prover_reopened" = false ]; then
     idle=$((idle + 1))
     echo "drive: round $n landed no source ($idle/$CONVERGE_AFTER idle)."
     if [ "$idle" -ge "$CONVERGE_AFTER" ]; then

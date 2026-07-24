@@ -71,8 +71,22 @@ Every audit runs this, in order. It is fixed so the pass is repeatable, not the 
 
 - **It writes findings, never fixes.** Like the reviewer, an auditor that patches what it audits has learned
   the shape. Findings go to Dave and become recorded reopens.
+- **The channel is `OPEN-FINDINGS.md`** (added 2026-07-24, `23META-M1`). "Findings go to Dave" was once a bare
+  routing intent with no receptacle and no reader — three audits' findings sat unworked because §3 named a
+  mechanism (`CONTRACT.md` logs) that did not yet exist on most units. The durable channel:
+  - **Audits append** a row to `OPEN-FINDINGS.md`; they never set its `Status`.
+  - **Dave sets `Status`** — `OPEN`, `HELD` (awaiting an operator decision a cheapest-green fix would
+    foreclose), `DEFERRED` (blocked on an unbuilt unit, with a revival condition), or `CLOSED` (struck with
+    the resolving commit; a never-actioned row and a fixed one must not look alike).
+  - **Each row carries a lane** — `OPERATOR`, `REVIEWER`, or `BUILDER`. `Status`-ownership and work-ownership
+    are distinct: Dave decides *whether* a row is live; the lane decides *who does the work*. A `REVIEWER`- or
+    `BUILDER`-lane `OPEN` row is loop work, picked up like any frontier unit — declining it because "the file
+    is Dave's" is the failure this channel was built to end.
+  - **The reviewer reads `OPEN-FINDINGS.md`, never `AUDIT-*.md` directly** — the out-of-loop artefacts stay
+    out of loop; the ledger is the one curated interface.
 - **A reopen of an accepted unit is legitimate only from an audit finding**, recorded with its reason in the
-  unit's `CONTRACT.md` change log. That is the one path that reopens frozen gates.
+  unit's `CONTRACT.md` change log. `OPEN-FINDINGS.md` *routes* the finding to a lane; the `CONTRACT.md` change
+  log *records* the reopen. Both happen — the ledger is not a substitute for the contract log.
 - **It runs from outside the drive loop** — a separate session, ideally with the Go toolchain so verdicts are
   *run* not *read*. The loop must be idle or on a different unit while it runs.
 
@@ -87,3 +101,4 @@ gate observe the effect it claims to?**
 | Date | Change | Reason |
 |---|---|---|
 | 2026-07-19 | Created. | An out-of-loop audit found a proxy gate (G2.1g) and an enforcement gap (`just mutants` scope) that two automated sessions could not, because the loop's reviewer shares the loop's blind spots. Made the pass a scheduled, checklisted process rather than a one-off. |
+| 2026-07-24 | §3 now describes the `OPEN-FINDINGS.md` channel (append/Status/lane/reader rules); reopen still recorded in `CONTRACT.md`. | `23META-M1`: the channel was load-bearing but existed only as emergent practice plus a rule inside `OPEN-FINDINGS.md` itself — invisible to anyone rebuilding context from `docs/`, and §3 still described a superseded mechanism. Doctrine made to match practice. |

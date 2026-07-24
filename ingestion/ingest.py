@@ -22,6 +22,7 @@ import hashlib
 import os
 import re
 import sys
+from dataclasses import replace
 
 from . import corpus, embed, screen
 
@@ -50,6 +51,20 @@ def _provenance(path: str, text: str) -> str:
     return prov
 
 
+_PROVENANCE_SEP = " | "  # separates DISTINCT sources on a deduped chunk; " · " stays the within-source base·decl fold
+
+
+def _merge_provenance(existing: str, incoming: str) -> str:
+    """Dedup collapses identical CONTENT to one chunk (invariant (c)), but each contributing SOURCE is a
+    distinct, citable fact that must remain recoverable (24L24-F1). chunk↔provenance is many-to-many; the
+    frozen corpus schema carries provenance as one TEXT field, so accumulate distinct sources into it,
+    ' | '-delimited and order-preserving. A source already present (e.g. a document with a repeated paragraph,
+    or a re-ingest of the same file) is not appended twice."""
+    if incoming in existing.split(_PROVENANCE_SEP):
+        return existing
+    return existing + _PROVENANCE_SEP + incoming
+
+
 def _chunk(text: str) -> list[str]:
     """Split a document into chunks on blank-line paragraph boundaries. Deterministic and topology-free; the
     semantic chunker (docs/01 §7) is a LIVE refinement. Empty paragraphs are dropped."""
@@ -70,7 +85,7 @@ def ingest_dir(corpus_dir: str, store_path: str) -> int:
         raise IngestError(f"corpus dir is empty: {corpus_dir} — nothing to provision")
 
     rows: list[corpus.ChunkRow] = []
-    seen: set[str] = set()  # dedup: content hash of chunk text (invariant (c) — same content, one chunk)
+    by_hash: dict[str, int] = {}  # content hash → index of the surviving chunk in rows (dedup accumulation)
 
     for path in docs:
         ext = os.path.splitext(path)[1].lower()
@@ -88,10 +103,17 @@ def ingest_dir(corpus_dir: str, store_path: str) -> int:
 
         for chunk_text in _chunk(text):
             h = hashlib.sha256(chunk_text.encode("utf-8")).hexdigest()
-            if h in seen:
-                continue                                # dedup: the same content ingested twice yields one chunk
-            seen.add(h)
+            if h in by_hash:
+                # Dedup: identical CONTENT collapses to one chunk (invariant (c)) — but this document is a
+                # distinct SOURCE and must stay recoverable (24L24-F1). Accumulate its provenance onto the
+                # surviving chunk instead of discarding it; chunk↔provenance is many-to-many.
+                i = by_hash[h]
+                merged = _merge_provenance(rows[i].provenance, provenance)
+                if merged != rows[i].provenance:
+                    rows[i] = replace(rows[i], provenance=merged)
+                continue
             vec = embed.embed(chunk_text)               # raises EmbedError → run fails closed, nothing written
+            by_hash[h] = len(rows)
             rows.append(corpus.ChunkRow(
                 id=h,
                 doc_id=doc_id,

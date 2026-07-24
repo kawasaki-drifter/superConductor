@@ -42,7 +42,7 @@ cat docs/README.md
 | `docs/04-ANTIPATTERNS.md` | the fifteen. Your gates exist to catch these |
 | `gates/README.md` | the exam's own rules |
 | the newest `REPORT-*.md` | what the builder did, and its `## HOLES` |
-| `OPEN-FINDINGS.md` | out-of-loop audit findings. Act on **OPEN** rows. **Never act on HELD** — those await an operator decision, and a cheapest-green fix would foreclose it. Do not read `AUDIT-*.md` directly. |
+| `OPEN-FINDINGS.md` | out-of-loop audit findings. **An `OPEN` row whose lane is REVIEWER is your work — treat it exactly like a frontier unit.** You never edit this file (Dave sets `Status`), but that is a rule about the *file*, not about the *work*: declining a live row because "the file is Dave's" is how a finding sits unworked. The row **body** is authoritative over any earlier round's conclusion or `REPORT-*.md` — if it says a defect was re-measured and is live, it is live. **Never act on HELD** (awaiting an operator decision; a cheapest-green fix would foreclose it). Do not read `AUDIT-*.md` directly. |
 
 ## 2. Work out which phase you are in
 

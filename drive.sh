@@ -21,6 +21,42 @@ n=0
 # Without this, drive.sh re-derived the same block ~25 times after the frontier drained, at full
 # model cost per round. Tune with CONVERGE_AFTER=1 for an eager stop, or a larger K to be sure.
 CONVERGE_AFTER="${CONVERGE_AFTER:-2}"
+
+# --- run_agent: an agent that never ran is NOT an idle round -------------------------
+#
+# [MEASURED 2026-07-23] Both roles printed "You've hit your session limit · resets 11pm"
+# and produced nothing. The loop counted that as a round that "landed no source", hit
+# CONVERGE_AFTER, and announced "CONVERGED — the frontier is a fixed point." It was not a
+# fixed point; it was an outage. The convergence check reads a PROXY (did source change?)
+# for an EFFECT (did an agent consider the work and find none) — and the two come apart
+# exactly when the agent does not run. That is antipattern #1 in docs/04, in the driver
+# that enforces the rest.
+#
+# So: a failed or refused session ABORTS (exit 2). It never feeds the idle counter.
+run_agent() {
+  _prompt="$1"; _label="$2"; _log="$(mktemp -t drive-agent)"
+  cat "$_prompt" | claude -p --dangerously-skip-permissions 2>&1 | tee "$_log"
+  _rc="${PIPESTATUS[1]}"
+
+  if [ "$_rc" -ne 0 ]; then
+    echo "drive: $_label session exited $_rc — ABORTING (this is not an idle round)." >&2
+    rm -f "$_log"; exit 2
+  fi
+  # Usage/session refusals exit 0 with a one-line notice, so exit code alone is not enough.
+  if grep -qiE "hit your (session|usage) limit|usage limit reached|rate limit" "$_log"; then
+    echo "drive: $_label hit a usage/session limit and did not run — ABORTING." >&2
+    echo "       This is an outage, not convergence. Re-run after the limit resets." >&2
+    rm -f "$_log"; exit 2
+  fi
+  # A silent session is a failed session: every real pass writes SOMETHING.
+  if [ ! -s "$_log" ]; then
+    echo "drive: $_label produced no output at all — ABORTING (silent failure, not idle)." >&2
+    rm -f "$_log"; exit 2
+  fi
+  rm -f "$_log"
+}
+
+
 idle=0
 
 # Round 1 died here: PROMPT-BUILD.md did not exist, `cat` failed, claude errored on empty
@@ -58,7 +94,7 @@ while :; do
 
   echo "=== round $n · REVIEWER ==============================================="
   clear_stale_lock
-  cat PROMPT-REVIEW.md | claude -p --dangerously-skip-permissions
+  run_agent PROMPT-REVIEW.md "reviewer"
 
   # The shell lands the exam. Not the builder (it must never), not the reviewer
   # (it cannot commit reliably). A thing with no opinions does it.
@@ -78,7 +114,7 @@ while :; do
   # a proxy for it. See the comment on that guard.
   before="$(git rev-parse HEAD)"
 
-  cat PROMPT-BUILD.md | claude -p --dangerously-skip-permissions
+  run_agent PROMPT-BUILD.md "builder"
 
   # The builder commits its own work. If it ever lands a gates/ path, that is the one
   # failure this whole arrangement exists to prevent — stop, loudly.

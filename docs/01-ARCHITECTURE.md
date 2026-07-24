@@ -145,6 +145,39 @@ Mismatch ⇒ **fail closed**.
 > they mint their own pinned value in the prefixed form — the gate agrees with the implementation and both
 > disagree with the rest of the system. Fix the format before wiring, or the wiring reads as a regression.
 
+> **[DECISION 2026-07-23 (H1) — verification is TWO-TIER, because there is no load event to hook.]** The
+> preceding decision said "wire `VerifyArtefact` into the load path." **There is no load path.** `scd`'s chain
+> is `bind()` → `Serve()` → `For()`, all **per-request**, and Ollama's residency is opaque to us — it loads and
+> evicts on its own `keep_alive` schedule and tells `scd` nothing. "Verify at load" had no *load* to attach to;
+> the builder found this by tracing the actual call chain, and it is a real hole in the decision above, not a
+> refusal to implement it.
+>
+> Re-derived from the threat rather than the cost, the property splits cleanly in two:
+> - **Manifest binding — CONTINUOUS, already shipped.** `router.Serve` hashes the manifest stream and compares
+>   it to the loadout pin on **every request**. Tier-laundering — the `ollama cp` attack §2.3 exists for — is
+>   therefore *already* defended continuously. Nothing about H1 weakens this.
+> - **Blob-content verification — ONCE PER PROCESS.** `VerifyArtefact` runs on first use of a
+>   `(tag, manifest-digest)` pair and the result is cached for the process lifetime; a `superd` restart
+>   re-verifies. Cost across the provisioned set is ~14 s serial and parallelises across independent blobs.
+>
+> **The residual, stated rather than buried:** a blob altered **in place during a single process lifetime** is
+> not detected. This is accepted because it presupposes filesystem write access to the Ollama store — an
+> attacker who has that can equally patch the `scd` binary, so the marginal defence is near zero. The value
+> blob verification actually delivers is **corruption** detection: bit rot, a partial write, a failed pull.
+> Naming that honestly is the point; a continuous per-request blob hash would cost ~9 s per request to buy a
+> threat model that the binary itself does not survive.
+>
+> **Revival condition:** if `scd` ever takes ownership of residency — preloading and evicting through Ollama's
+> `keep_alive` rather than delegating — that creates a genuine load event, and blob verification should move
+> onto it. That change would also make the §1 "hot-swap specialist slot" a **runtime-managed** slot rather than
+> the provisioning-time budget concept it is today, which is the more architecturally honest end state and a
+> considerably larger change than this one. Recorded so it is a choice later, not a discovery.
+>
+> **Trap for whoever wires this (`23STORE-F5`).** `Resolve()` returns `Artefact.ManifestDigest` as
+> `"sha256:"+hash` (`:132`) while `VerifyArtefact` compares **bare hex** (`:151`). Passing
+> `store.Resolve(tag).ManifestDigest` straight into `VerifyArtefact` fails closed on every model — `23STORE-F4`
+> reintroduced through a different door, one call away, in the same file.
+
 ### 2.4 Proactivity — three tiers, and where the line sits
 
 **The governing rule: determinism decides *whether* to surface; the model only decides *what to say* once
@@ -456,3 +489,4 @@ layer are solid — and bounded hard:
 | 2026-07-23 | §8 honest bound: **"the sampling interval tightens" withdrawn**; sizing named as the operative mitigation and the 100 ms interval as the shipped design. | The clause was over-specification. No gate compelled it — G1.2i is deliberately agnostic to `pollInterval` (`AUDIT-F1-REOPEN-PROPOSAL.md` §7) — so the builder correctly refused to build ungated work in a DONE unit (`REPORT-frontier-dry-post-g12i.md`), leaving a directive with no gate and no owner: `docs/04` #15, in the spec rather than the code. Substantively it was also wrong: tightening narrows the escape window but never closes it, since a fast enough allocation always fits inside one interval, so it trades a real `ps`-fork cost for a smaller transient. Sizing `MaxRSSKB` against the §1 budget is what actually bounds the harm. Operator-decided. |
 | 2026-07-23 | §2.3 **generalised from "the weights blob" to "the manifest and every blob it names"**; `Available()` cheap / verification at load stated as a constraint; the hashing-cost question left open to measurement. | Audit `STORE` F1: the resolver matched only the single-blob GGUF layout, so every MLX/NVFP4 artefact resolved `Available()==false` and was silently unselectable — measured across the live Ollama store. Ollama 0.30 made MLX the default Apple Silicon engine, so this pinned the box to the llama.cpp path against §1's own placement rule and made §3's "MLX/GGUF-available" provisioning criterion unimplementable. Operator-decided: verify the manifest, then every blob it names — the stronger of the two options, and the one that does not trust the store's blob layer, which is the trust `ollama cp` laundering already disproved. |
 | 2026-07-23 | §2.3 **per-blob verification MEASURED and decided: wire `VerifyArtefact` at load, parallelised** — provisioning-time verification rejected on the merits. | The measurement §2.3 called for: 8.95 s serial over 20.40 GB against a 4.63 s cold load, CPU-bound single-threaded on an artefact of hundreds of independent blobs, so parallelism is available and untried. Provisioning-time checking is not a cheaper approximation of step (2) — step (2) exists to catch a blob altered **after** provisioning, which a provisioning-time check cannot see at all. Also records `23STORE-F4`: `VerifyArtefact`'s `"sha256:"`-prefixed comparison disagrees with the bare hex the provisioning script emits and the router compares, so it would fail closed on every real loadout; its own gates mint prefixed pins and therefore pass. |
+| 2026-07-23 | §2.3 **(H1)** verification restated as **two-tier**: manifest binding per request (already shipped), blob content once per process with a `superd`-restart re-verify. Residual and revival condition recorded; `23STORE-F5` trap named. | The previous decision presupposed a load event that does not exist — `scd`'s chain is per-request and Ollama residency is opaque (found by the builder tracing `bind()`→`Serve()`→`For()`). Re-derived from the threat: laundering is already continuously defended by `router.Serve`; what blob verification adds is corruption detection, and in-place tampering presupposes filesystem write access that defeats the binary anyway. A per-request blob hash would cost ~9 s per request for a threat the box does not survive regardless. |

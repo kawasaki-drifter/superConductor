@@ -7,14 +7,19 @@
 # manifest-parse fail-closed (loadManifest error -> return false) is untouched, so the unparseable
 # half stays honest; this defeats specifically the missing-named-blob fail-closed.
 #
-# Target: Available's `if _, err := os.Stat(s.blobPath(b.Digest)); err != nil {`
-#      -> `if _, err := os.Stat(s.blobPath(b.Digest)); false && err != nil {` (never returns false).
+# Target: Available's per-blob guard `if err != nil || info.Size() == 0 {`
+#      -> `if false && (err != nil || info.Size() == 0) {` (never returns false ⇒ a missing named
+#         blob reads available).
+# (The 23GATE-F1 Size()>0 fix reshaped this into the two-line `info, err :=` + combined-condition
+#  form, so this mutant was re-expressed at G-STOREh re-acceptance — intent unchanged: a partial
+#  artefact reads as loadable. The `false &&` short-circuit keeps `info`/`err` used (no compile-red)
+#  and never evaluates info.Size() on a missing blob where info is nil.)
 set -eu
 
-perl -0pi -e 's/if _, err := os\.Stat\(s\.blobPath\(b\.Digest\)\); err != nil \{/if _, err := os.Stat(s.blobPath(b.Digest)); false && err != nil {/' services/inference/ollama_store.go
+perl -0pi -e 's/\t\tif err != nil \|\| info\.Size\(\) == 0 \{/\t\tif false \&\& (err != nil || info.Size() == 0) {/' services/inference/ollama_store.go
 
-if ! grep -q 'os.Stat(s.blobPath(b.Digest)); false && err != nil {' services/inference/ollama_store.go; then
-    echo "gstoree: Available's presence check was not neutered — mutation did not apply" >&2
+if ! grep -q 'if false && (err != nil || info.Size() == 0) {' services/inference/ollama_store.go; then
+    echo "gstoree: Available's per-blob guard was not neutered — mutation did not apply" >&2
     exit 1
 fi
 exit 0

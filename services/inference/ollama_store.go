@@ -145,7 +145,10 @@ func (s *OllamaStore) VerifyArtefact(tag, pinnedManifestDigest string) error {
 	if err != nil {
 		return err
 	}
-	if got := "sha256:" + hashBytes(raw); got != pinnedManifestDigest {
+	// The loadout pin is bare lowercase hex (provision-loadout.sh's hexdigest(), the same form
+	// router.Serve compares against Entry.Digest). Compare bare hex to bare hex — do NOT prepend
+	// "sha256:" and do NOT normalise-to-accept-both (gates/STORE/CONTRACT.md, 23STORE-F4).
+	if got := hashBytes(raw); got != pinnedManifestDigest {
 		return fmt.Errorf("inference: manifest identity for %q is %s, loadout pinned %s — not the pinned artefact", tag, got, pinnedManifestDigest)
 	}
 	for _, b := range blobs {

@@ -82,7 +82,7 @@ func TestGStoreI_TraversalTagFailsClosed(t *testing.T) {
 		{mtModel, []byte("SECRET-weights-blob-OUTSIDE-the-store-root")},
 	}
 	evilManifest := writeArtefact(t, store, filepath.Join(base, "EVIL", "latest"), evilBlobs)
-	evilPin := sha256Hex(evilManifest) // bare hex — the loadout-pin form VerifyArtefact takes
+	evilPin := inference.LoadoutPin(sha256Hex(evilManifest)) // bare hex — the loadout-pin form VerifyArtefact takes
 
 	// The traversal tag. parseTag joins <repo> under <store>/manifests/, so `../../EVIL` cleans to
 	// <store>/manifests/../../EVIL/<latest> = base/EVIL/latest — OUTSIDE the store root.

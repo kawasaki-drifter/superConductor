@@ -19,6 +19,8 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"superconductor/services/inference"
 )
 
 // Ollama layer mediaTypes (docs/01 §2.3, AUDIT STORE F1). The GGUF weights live in one
@@ -65,11 +67,16 @@ type jsonManifest struct {
 //     production, so EVERY gate that drives VerifyArtefact feeds THIS, not the prefixed pin —
 //     the seam observes the producer's actual format, not a test-minted prefixed value.
 type fixtureModel struct {
-	root         string
-	tag          string
-	pin          string   // "sha256:<hex>" — store identity (Resolve().ManifestDigest); gstorea only
-	loadoutPin   string   // bare hex — the loadout pin (provision-loadout.sh); what VerifyArtefact takes
-	layerDigests []string // "sha256:<hex>" of each layers[] entry
+	root string
+	tag  string
+	// pin is the store-INTERNAL identity Resolve reports (Artefact.ManifestDigest), so it carries
+	// that field's frozen type. 23STORE-F5: pin (a resolved identity) and loadoutPin (an operator
+	// attestation) are DISTINCT named types, so the compiler refuses feeding one where the other is
+	// wanted — the fixture mirrors production's two types, it does not mint one string for both.
+	pin inference.ManifestDigest // "sha256:<hex>" — store identity (Resolve().ManifestDigest); gstorea only
+	// loadoutPin is what VerifyArtefact takes, so it carries VerifyArtefact's frozen argument type.
+	loadoutPin   inference.LoadoutPin // bare hex — the loadout pin (provision-loadout.sh); what VerifyArtefact takes
+	layerDigests []string             // "sha256:<hex>" of each layers[] entry
 }
 
 func sha256Hex(b []byte) string {
@@ -131,8 +138,8 @@ func writeModel(t *testing.T, name, version string, config layerSpec, layers []l
 	return fixtureModel{
 		root:         root,
 		tag:          name + ":" + version,
-		pin:          "sha256:" + sha256Hex(manBytes),
-		loadoutPin:   sha256Hex(manBytes),
+		pin:          inference.ManifestDigest("sha256:" + sha256Hex(manBytes)),
+		loadoutPin:   inference.LoadoutPin(sha256Hex(manBytes)),
 		layerDigests: digs,
 	}
 }

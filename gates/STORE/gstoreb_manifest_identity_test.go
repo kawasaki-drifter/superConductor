@@ -33,7 +33,7 @@ func TestGStoreB_ManifestIdentityIsVerified(t *testing.T) {
 		// EFFECT: the WRONG pinned manifest digest must FAIL CLOSED. The manifest and blobs on
 		// disk are genuine; only the loadout's claimed identity is wrong — verification must
 		// refuse, because the artefact is not the one that was pinned. Bare hex, loadout form.
-		wrong := "0000000000000000000000000000000000000000000000000000000000000000"
+		wrong := inference.LoadoutPin("0000000000000000000000000000000000000000000000000000000000000000")
 		if err := s.VerifyArtefact(f.tag, wrong); err == nil {
 			t.Fatalf("%s: VerifyArtefact accepted a WRONG pinned manifest digest — the manifest "+
 				"identity is not being checked; §2.3 fail-closed violated", f.tag)

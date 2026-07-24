@@ -188,8 +188,13 @@ func TestG_LVa_LoadPathVerifiesBlobContent(t *testing.T) {
 
 			// FROZEN 23STORE-F3 seam (default — CONTRACT grants the builder latitude to counter-propose
 			// an importable equivalent). Serve runs verify(name, digest) once per (name,digest), cached
-			// for the process lifetime; production injects store.VerifyArtefact, whose signature matches.
-			rtr, err := router.NewVerifying(loadout, store.Available, store.Open, store.VerifyArtefact)
+			// for the process lifetime. 23STORE-F5: the seam stays string-typed (router cannot import
+			// inference — import cycle), and the LoadoutPin conversion happens at the wiring boundary,
+			// exactly as production's cmd/scd sites now do. This wrapper IS that boundary.
+			rtr, err := router.NewVerifying(loadout, store.Available, store.Open,
+				func(name, pinnedDigest string) error {
+					return store.VerifyArtefact(name, inference.LoadoutPin(pinnedDigest))
+				})
 			if err != nil {
 				t.Fatalf("NewVerifying: %v", err)
 			}
@@ -202,7 +207,10 @@ func TestG_LVa_LoadPathVerifiesBlobContent(t *testing.T) {
 			// Fresh router = fresh process cache: first use of (tag,digest) must run step (2) and REFUSE.
 			// (The residual — a blob corrupted AFTER first-use, once cached — is accepted per docs/01
 			// §2.3 H1 and deliberately NOT asserted; corrupting before first use is the detectable case.)
-			rtr2, err := router.NewVerifying(loadout, store.Available, store.Open, store.VerifyArtefact)
+			rtr2, err := router.NewVerifying(loadout, store.Available, store.Open,
+				func(name, pinnedDigest string) error {
+					return store.VerifyArtefact(name, inference.LoadoutPin(pinnedDigest))
+				})
 			if err != nil {
 				t.Fatalf("NewVerifying (post-corrupt): %v", err)
 			}

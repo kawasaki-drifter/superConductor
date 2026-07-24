@@ -39,7 +39,7 @@ func TestGStoreF_EmptyArtefactFailsClosed(t *testing.T) {
 	if err := os.WriteFile(manPath, manBytes, 0o644); err != nil {
 		t.Fatalf("write manifest: %v", err)
 	}
-	emptyPin := sha256Hex(manBytes) // the artefact's OWN identity in loadout (bare hex) form —
+	emptyPin := inference.LoadoutPin(sha256Hex(manBytes)) // the artefact's OWN identity in loadout (bare hex) form —
 	// isolates the vacuous-verify from the manifest-pin check: even pinned to itself, an empty
 	// artefact must not verify.
 

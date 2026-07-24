@@ -37,16 +37,14 @@ EXISTS` so replicating the corpus DDL is a no-op for it; Go creates `record`+tri
 ## Plan (priority order)
 
 1. [x] Toolchain check — Python 3.14 + FTS5, uv, Ollama `nomic-embed-text` (768-dim), `llama-guard3:1b` all present.
-2. [ ] `ingestion/screen.py` — signature-based injection screener (per-document). Prove it flags injection-brief,
-       not clean-brief, BEFORE trusting it.
-3. [ ] `ingestion/embed.py` — Ollama nomic embed via stdlib `urllib` (localhost, no network/download). Fail-closed.
-4. [ ] `ingestion/corpus.py` — SQLite writer: exact corpus schema + `corpus_embedding` (ingestion-owned) +
-       atomic single-transaction write (fail-closed: nothing committed on partial).
-5. [ ] `ingestion/ingest.py` — orchestrator + CLI (`python3 -m ingestion.ingest <corpus_dir> <store_path>`):
-       read docs → mandatory provenance → chunk → dedup(content-hash) → per-doc screen → embed → write.
-6. [ ] `scripts/ingest.sh` — Go-free wrapper; non-zero exit on any failure; `set -euo pipefail`.
-7. [ ] Run `go test -tags 'gate livegate' ./gates/L2.4/` — GREEN both halves. Commit at green.
-8. [ ] REPORT-L2.4.md + HOLES.
+2. [x] `ingestion/screen.py` — signature screener (per-document). PROVEN to flag injection-brief, not clean-brief.
+3. [x] `ingestion/embed.py` — Ollama nomic embed via stdlib `urllib` (localhost, no network/download). Fail-closed.
+4. [x] `ingestion/corpus.py` — SQLite writer: exact corpus schema + `corpus_embedding` + atomic single-txn write.
+5. [x] `ingestion/ingest.py` — orchestrator + CLI. read→prov→chunk→dedup→per-doc screen→embed→write.
+6. [x] `scripts/ingest.sh` — Go-free wrapper; `set -euo pipefail`; interpreter exit code = seam exit code.
+7. [x] `go test -tags 'gate livegate' ./gates/L2.4/` — GREEN both halves. PROVED bite (flag-nothing/flag-everything
+       each red the correct half). Committed at green (4a06442). `just gates` skip anchor intact.
+8. [x] REPORT-L2.4.md + HOLES.
 
 ## Design decisions (recorded)
 

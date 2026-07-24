@@ -46,7 +46,8 @@ mutants:
 #
 # This is a `-run` selection over frozen gates — it touches no gate file, so no gate is re-shaped by it. The
 # deterministic subset EXECUTES here and reds if any tripwire regresses (each has a certified-RED mutant:
-# gstorei-revert-traversal-guard, g22a-add-delete-method, g12g-launder-measured — that is the target's teeth,
+# gstorei-revert-traversal-guard, g22a-add-delete-method, g22g-drop-triggers, g12g-launder-measured — that is
+# the target's teeth,
 # proven, not asserted). `-count=1` because a tripwire trusts nothing cached.
 #
 # The LIVE / unbuilt tripwires CANNOT run without hardware (real sandbox, real weights) or do not exist yet
@@ -58,12 +59,13 @@ tripwire:
     set -uo pipefail
     echo "== TRIPWIRES — deterministic, executed this round (PROMPT-PROVE §3) =="
     go test -tags gate -count=1 \
-      -run 'TestGStoreI_TraversalTagFailsClosed|TestG22a_RecordIsAppendOnly|TestG12g_SandboxProvenanceIsComputedOnly' \
+      -run 'TestGStoreI_TraversalTagFailsClosed|TestG22a_RecordIsAppendOnly|TestG22g_RecordRefusesRawDML|TestG12g_SandboxProvenanceIsComputedOnly' \
       ./gates/STORE/ ./gates/L2.2/ ./gates/L1.2/
     det=$?
     echo ""
     echo "  no-unauthenticated-file-read  -> STORE/TestGStoreI_TraversalTagFailsClosed   [gstorei-revert-traversal-guard]"
-    echo "  record-append-only            -> L2.2/TestG22a_RecordIsAppendOnly            [g22a-add-delete-method]"
+    echo "  record-append-only (surface)  -> L2.2/TestG22a_RecordIsAppendOnly            [g22a-add-delete-method]"
+    echo "  record-append-only (EFFECT)   -> L2.2/TestG22g_RecordRefusesRawDML           [g22g-drop-triggers]"
     echo "  provenance-never-launders     -> L1.2/TestG12g_SandboxProvenanceIsComputedOnly [g12g-launder-measured]"
     echo ""
     echo "== TRIPWIRES — unreachable-per-round (LIVE hardware / unbuilt), NOT proven by this target =="

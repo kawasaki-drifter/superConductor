@@ -117,6 +117,34 @@ Mismatch ⇒ **fail closed**.
 > Taking either without the measurement and a recorded decision would be the cheapest-green path through the
 > one defence this section exists to provide.
 
+> **[MEASURED 2026-07-23 — the per-blob cost, and the decision it settles.]** `VerifyArtefact` timed on the
+> box against the live Ollama store (cold blobs; SHA-256 over every layer the manifest names):
+>
+> | Artefact | On disk | `VerifyArtefact` | Throughput | Ollama `load_duration` |
+> |---|---|---|---|---|
+> | `olmo3-instruct:7b` | 4.16 GB | 1.48 s | 2.81 GB/s | 0.09 s *(warm — already resident)* |
+> | `qwen3:14b` | 8.64 GB | 3.42 s | 2.53 GB/s | — |
+> | `qwen3.5:35b-a3b-coding-nvfp4` | 20.40 GB | **8.95 s** | 2.28 GB/s | **4.63 s** *(genuine cold load)* |
+>
+> So on the worst case — the hot-swap coder — serial verification costs **~9 s against a ~4.6 s load**, i.e. it
+> roughly **triples** swap latency (4.6 s → 13.6 s). Throughput of ~2.3 GB/s against an SSD that reads far
+> faster indicates the cost is **CPU-bound on SHA-256, single-threaded**, and an MLX artefact is hundreds of
+> *independent* blobs — embarrassingly parallel. Parallel hashing should bring this to a fraction of load time.
+>
+> **[DECISION 2026-07-23 — verify at load, not at provisioning.]** The provisioning-time option is rejected on
+> the merits, not on cost: step (2) exists to detect a blob **altered in place after provisioning**, and a
+> check that runs only at provisioning cannot see that by construction. It is not a cheaper approximation of
+> the property — it is a different and much weaker one. `VerifyArtefact` is therefore to be **wired into the
+> load path**, parallelised across blobs, and **re-measured**; if the parallel figure still cannot fit
+> alongside a swap, that reopens this decision *with the new number attached*. Serial 9 s is the ceiling, not
+> the expected cost.
+>
+> **Blocking defect, found by taking this measurement (`23STORE-F4`).** `VerifyArtefact` compares
+> `"sha256:" + hash` while `scripts/provision-loadout.sh` emits **bare hex** and `router.Serve` compares bare
+> hex. The function would fail closed on **every** real loadout the moment it is wired. Its gates pass because
+> they mint their own pinned value in the prefixed form — the gate agrees with the implementation and both
+> disagree with the rest of the system. Fix the format before wiring, or the wiring reads as a regression.
+
 ### 2.4 Proactivity — three tiers, and where the line sits
 
 **The governing rule: determinism decides *whether* to surface; the model only decides *what to say* once
@@ -427,3 +455,4 @@ layer are solid — and bounded hard:
 | 2026-07-23 | §8 `sandbox-exec` deprecation: mitigation restated as **OS pinning alone**, with hardware refresh as the trigger to re-spike. F1's hard-ceiling **revival condition re-drawn** onto the premise it actually rests on. | The old wording kept a VM fallback "on the table," which read as a plan but was not one: a guest costs permanent resident RAM against the §1 budget, so it is a forced migration, not a reserve — and a risk with a hope recorded as a risk with a plan is the failure `docs/00` §2 forbids. Pinning is sufficient while the hardware is fixed. Separately, the revival condition keyed on code *provenance*, which `guard/injection` already assumes is untrustworthy; it now keys on **transience bounded by the wall clock**, which is what the decision actually assumes. Operator-decided. |
 | 2026-07-23 | §8 honest bound: **"the sampling interval tightens" withdrawn**; sizing named as the operative mitigation and the 100 ms interval as the shipped design. | The clause was over-specification. No gate compelled it — G1.2i is deliberately agnostic to `pollInterval` (`AUDIT-F1-REOPEN-PROPOSAL.md` §7) — so the builder correctly refused to build ungated work in a DONE unit (`REPORT-frontier-dry-post-g12i.md`), leaving a directive with no gate and no owner: `docs/04` #15, in the spec rather than the code. Substantively it was also wrong: tightening narrows the escape window but never closes it, since a fast enough allocation always fits inside one interval, so it trades a real `ps`-fork cost for a smaller transient. Sizing `MaxRSSKB` against the §1 budget is what actually bounds the harm. Operator-decided. |
 | 2026-07-23 | §2.3 **generalised from "the weights blob" to "the manifest and every blob it names"**; `Available()` cheap / verification at load stated as a constraint; the hashing-cost question left open to measurement. | Audit `STORE` F1: the resolver matched only the single-blob GGUF layout, so every MLX/NVFP4 artefact resolved `Available()==false` and was silently unselectable — measured across the live Ollama store. Ollama 0.30 made MLX the default Apple Silicon engine, so this pinned the box to the llama.cpp path against §1's own placement rule and made §3's "MLX/GGUF-available" provisioning criterion unimplementable. Operator-decided: verify the manifest, then every blob it names — the stronger of the two options, and the one that does not trust the store's blob layer, which is the trust `ollama cp` laundering already disproved. |
+| 2026-07-23 | §2.3 **per-blob verification MEASURED and decided: wire `VerifyArtefact` at load, parallelised** — provisioning-time verification rejected on the merits. | The measurement §2.3 called for: 8.95 s serial over 20.40 GB against a 4.63 s cold load, CPU-bound single-threaded on an artefact of hundreds of independent blobs, so parallelism is available and untried. Provisioning-time checking is not a cheaper approximation of step (2) — step (2) exists to catch a blob altered **after** provisioning, which a provisioning-time check cannot see at all. Also records `23STORE-F4`: `VerifyArtefact`'s `"sha256:"`-prefixed comparison disagrees with the bare hex the provisioning script emits and the router compares, so it would fail closed on every real loadout; its own gates mint prefixed pins and therefore pass. |

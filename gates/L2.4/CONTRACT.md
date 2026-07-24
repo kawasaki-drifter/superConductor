@@ -9,6 +9,15 @@ implementation exists** (`docs/03-METHOD.md` §4). Frozen from here.
 
 ---
 
+> **[OPERATOR DECISION 2026-07-23 — `PROPOSAL` §6 answered: YES, scoped.]** The loop **may** build Python in
+> `ingestion/`. `A05` already zones it, this gate observes **store state** rather than pipeline internals, so
+> the Python is verifiable without being trusted. **The scope is the DETERMINISTIC, TEXT-ONLY path**: chunk,
+> mandatory provenance, dedup, injection tagging, embed via the already-provisioned Nomic model. The
+> deterministic gate **must go green with no network access and no model downloads** — if it cannot, the
+> pipeline has acquired a dependency that does not belong at this tier, and that is a finding, not a reason to
+> relax the gate. **Docling-for-PDF, OCR and Whisper are LIVE** and wait for a hardware session; they are not
+> in the loop's scope and must not be started to make a deterministic gate pass.
+
 ## 1. What is gated — the effect, never the pipeline
 
 L2.4 is provisioning-time **Python** (`docs/05-REPO.md` §2; `A05` zones `ingestion/`). The reviewer and builder

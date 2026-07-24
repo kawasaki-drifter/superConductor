@@ -109,3 +109,5 @@ has happened.
 - **anything in `GATES.md`/`CONTRACT.md` you think is wrong, with the argument.**
 
 Then stop. The reviewer's mutant pass is what makes green sufficient.
+
+**Python scope (operator decision 2026-07-23):** you may write Python **only** under `ingestion/` (`A05`'s zone), and **only** the deterministic text-only path for L2.4 — chunk, provenance, dedup, injection tagging, embed via the provisioned model. It must run with **no network and no model downloads**. Docling-for-PDF, OCR and Whisper are LIVE lanes: do not start them to green a deterministic gate. Everywhere else the core stays Python-free (`docs/05` §2, `docs/01` §5.3).

@@ -216,19 +216,30 @@ func parseTag(tag string) (registry, namespace, name, version string) {
 
 // Available reports whether the tag's artefact is loadable — the router's PERFORMANCE oracle
 // (docs/01 §2, applied after tier eligibility), consulted per routing decision. §2.3: it is
-// true iff the manifest parses AND every blob it names is present on disk — presence and parse
-// ONLY, never a content hash (that is VerifyArtefact, a load-time act; hashing here would put a
-// full-artefact hash on every routing decision). It no longer requires an image.model layer
-// (that requirement WAS 23STORE-F1 — it made every MLX/NVFP4 artefact read as unavailable). It
-// fails closed: a missing manifest, an unparseable manifest, or any absent named blob is "not
-// available", never an assumed-loadable default (the L1.1 `available == nil` disease, docs/04 #13).
+// true iff the manifest parses AND every blob it names is present on disk AND non-empty —
+// presence and parse ONLY, never a content hash (that is VerifyArtefact, a load-time act; hashing
+// here would put a full-artefact hash on every routing decision). It no longer requires an
+// image.model layer (that requirement WAS 23STORE-F1 — it made every MLX/NVFP4 artefact read as
+// unavailable). It fails closed: a missing manifest, an unparseable manifest, or any absent named
+// blob is "not available", never an assumed-loadable default (the L1.1 `available == nil` disease,
+// docs/04 #13).
+//
+// "Non-empty" is os.Stat's Size()>0 — the file metadata the presence stat ALREADY returns, not a
+// read or hash of the blob's bytes, so it stays inside the frozen presence-and-parse semantics.
+// A present-but-ZERO-BYTE named blob (an interrupted/partial provisioning write at the
+// content-addressed path) would otherwise pass the bare os.Stat directory-entry check while
+// holding no weights — docs/04 #6, one level below G-STOREf's blobless-manifest guard (23GATE-F1).
+// Content MISMATCH (right size, wrong bytes) stays VerifyArtefact's load-time Merkle job — G-STOREd
+// deliberately keeps Available==true over a present-but-corrupt blob — so this draws the line at
+// content PRESENCE (size), never content CORRECTNESS (hash).
 func (s *OllamaStore) Available(tag string) bool {
 	_, blobs, err := s.loadManifest(tag)
 	if err != nil {
 		return false
 	}
 	for _, b := range blobs {
-		if _, err := os.Stat(s.blobPath(b.Digest)); err != nil {
+		info, err := os.Stat(s.blobPath(b.Digest))
+		if err != nil || info.Size() == 0 {
 			return false
 		}
 	}

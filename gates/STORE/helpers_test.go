@@ -155,6 +155,16 @@ func corruptBlob(t *testing.T, f fixtureModel, digest string) {
 	writeFile(t, blobPath(f.root, digest), []byte("CORRUPTED-does-not-match-stated-digest"))
 }
 
+// zeroBlob truncates one named blob to zero bytes IN PLACE — the file still exists (os.Stat
+// succeeds) but holds no content, the shape an interrupted/partial provisioning write leaves at a
+// content-addressed path. The manifest is untouched, so this is present-but-empty, not absent.
+func zeroBlob(t *testing.T, f fixtureModel, digest string) {
+	t.Helper()
+	if err := os.WriteFile(blobPath(f.root, digest), []byte{}, 0o644); err != nil {
+		t.Fatalf("truncate blob to zero: %v", err)
+	}
+}
+
 // removeBlob deletes one named blob, leaving the manifest naming an absent shard.
 func removeBlob(t *testing.T, f fixtureModel, digest string) {
 	t.Helper()

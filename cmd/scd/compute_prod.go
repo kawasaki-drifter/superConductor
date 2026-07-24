@@ -40,14 +40,17 @@ func (s *server) wireCompute() {
 		log.Fatalf("scd: LIVE compute loadout: %v", err)
 	}
 
-	// The router's injected seams read the real Ollama content-addressed store: Open yields a tag's
-	// model-layer blob (the bytes Serve hashes), Available reports whether the tag resolves. Both fail
-	// closed — a Code tag that no longer resolves is refused, never assumed loadable.
+	// The router's injected seams read the real Ollama content-addressed store: Open yields the tag's
+	// manifest bytes (the identity Serve hashes = §2.3 step 1), Available reports whether the tag
+	// resolves, VerifyArtefact hashes every named blob's content against the manifest (§2.3 step 2,
+	// docs/01 §2.3 H1 — once per (tag, manifest-digest) for the process lifetime). All fail closed.
+	// NewVerifying (not New) makes this a PRODUCTION caller of VerifyArtefact (23STORE-F3): a Code
+	// blob altered in place with the manifest untouched is refused, not served on its name.
 	store, err := inference.NewOllamaStore("")
 	if err != nil {
 		log.Fatalf("scd: LIVE compute ollama store: %v", err)
 	}
-	rtr, err := router.New(manifest, store.Available, store.Open)
+	rtr, err := router.NewVerifying(manifest, store.Available, store.Open, store.VerifyArtefact)
 	if err != nil {
 		log.Fatalf("scd: LIVE compute router: %v", err)
 	}

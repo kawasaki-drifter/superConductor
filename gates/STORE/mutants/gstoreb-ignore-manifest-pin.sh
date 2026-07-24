@@ -7,13 +7,16 @@
 # still runs, so the genuine artefact still verifies (both-half stays green); only the wrong-pin
 # fail-closed is defeated.
 #
-# Target: VerifyArtefact's `got != pinnedManifestDigest` -> `false && got != pinnedManifestDigest`
-# (never refuses on a manifest-identity mismatch).
+# Target: VerifyArtefact's `got != string(pin)` -> `false && got != string(pin)`
+# (never refuses on a manifest-identity mismatch). 23STORE-F5 re-typed VerifyArtefact's parameter
+# from `pinnedManifestDigest string` to `pin LoadoutPin` and the compare from `got != pinnedManifestDigest`
+# to `got != string(pin)`; this mutant is re-expressed against that re-typed surface (reviewer owe,
+# REVIEW-23STORE-F5-gate.md — "re-express any pinned to the old string param").
 set -eu
 
-perl -0pi -e 's/got != pinnedManifestDigest \{/false && got != pinnedManifestDigest {/' services/inference/ollama_store.go
+perl -0pi -e 's/got != string\(pin\) \{/false && got != string(pin) {/' services/inference/ollama_store.go
 
-if ! grep -q 'false && got != pinnedManifestDigest {' services/inference/ollama_store.go; then
+if ! grep -q 'false && got != string(pin) {' services/inference/ollama_store.go; then
     echo "gstoreb: the manifest-pin check was not neutered — mutation did not apply" >&2
     exit 1
 fi

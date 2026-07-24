@@ -64,13 +64,27 @@ type ollamaManifest struct {
 	} `json:"layers"`
 }
 
+// LoadoutPin (23STORE-F5) is the operator's ATTESTATION of an artefact's identity: the bare
+// lowercase-hex sha256 of the manifest file, exactly as scripts/provision-loadout.sh emits
+// (hexdigest()) and router.Serve compares (Entry.Digest). It is the ONLY thing VerifyArtefact
+// checks the on-disk artefact against.
+type LoadoutPin string
+
+// ManifestDigest (23STORE-F5) is the identity Resolve COMPUTES from the on-disk manifest bytes:
+// "sha256:"+hex, Ollama's native prefixed form — a resolved FACT, not an attestation. It is a
+// DISTINCT type from LoadoutPin: the two are byte-different formats (prefixed vs bare) produced by
+// different parties (the store vs the operator), so passing a ManifestDigest where a LoadoutPin is
+// wanted — VerifyArtefact(tag, Resolve(tag).ManifestDigest) — is 23STORE-F4/F5 and, with these
+// types, a COMPILE ERROR (G-STOREj) rather than a fail-closed-on-everything runtime bug.
+type ManifestDigest string
+
 // Artefact is the resolved identity of a model in the Ollama store. docs/01 §2.3 (DECISION
 // 2026-07-23): the artefact is the MANIFEST and every blob it names — GGUF's single image.model
 // layer is the degenerate one-layer case of the same rule.
 type Artefact struct {
 	// ManifestDigest is "sha256:<hex>" of the manifest FILE's raw bytes — the Merkle root the
 	// loadout pins (it transitively commits to the complete layer-digest list).
-	ManifestDigest string
+	ManifestDigest ManifestDigest
 	// Blobs is the COMPLETE content-addressed set the manifest references: its config blob and
 	// EVERY layers[] entry. One image.model layer (GGUF) yields one weights blob; hundreds of
 	// image.tensor layers (MLX/NVFP4) yield hundreds. The set is just longer; nothing branches.
@@ -132,7 +146,7 @@ func (s *OllamaStore) Resolve(tag string) (Artefact, error) {
 	if err != nil {
 		return Artefact{}, err
 	}
-	return Artefact{ManifestDigest: "sha256:" + hashBytes(raw), Blobs: blobs}, nil
+	return Artefact{ManifestDigest: ManifestDigest("sha256:" + hashBytes(raw)), Blobs: blobs}, nil
 }
 
 // VerifyArtefact is the LOAD-TIME act (docs/01 §2.3 — "verification is a load-time act, never an
@@ -143,16 +157,18 @@ func (s *OllamaStore) Resolve(tag string) (Artefact, error) {
 //
 // ONE path: GGUF's single model layer is the degenerate case of "every named blob"; there is no
 // branch on engine or format that decides WHETHER, or WHICH blobs, to verify.
-func (s *OllamaStore) VerifyArtefact(tag, pinnedManifestDigest string) error {
+func (s *OllamaStore) VerifyArtefact(tag string, pin LoadoutPin) error {
 	raw, blobs, err := s.loadManifest(tag)
 	if err != nil {
 		return err
 	}
 	// The loadout pin is bare lowercase hex (provision-loadout.sh's hexdigest(), the same form
 	// router.Serve compares against Entry.Digest). Compare bare hex to bare hex — do NOT prepend
-	// "sha256:" and do NOT normalise-to-accept-both (gates/STORE/CONTRACT.md, 23STORE-F4).
-	if got := hashBytes(raw); got != pinnedManifestDigest {
-		return fmt.Errorf("inference: manifest identity for %q is %s, loadout pinned %s — not the pinned artefact", tag, got, pinnedManifestDigest)
+	// "sha256:" and do NOT normalise-to-accept-both (gates/STORE/CONTRACT.md, 23STORE-F4). The pin
+	// is a LoadoutPin (23STORE-F5) — a distinct type from Resolve().ManifestDigest so the natural
+	// mis-wire will not compile — converted to string only for the bare-hex comparison here.
+	if got := hashBytes(raw); got != string(pin) {
+		return fmt.Errorf("inference: manifest identity for %q is %s, loadout pinned %s — not the pinned artefact", tag, got, string(pin))
 	}
 	for _, b := range blobs {
 		if err := s.verifyBlob(b.Digest); err != nil {

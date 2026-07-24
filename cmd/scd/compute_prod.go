@@ -50,7 +50,13 @@ func (s *server) wireCompute() {
 	if err != nil {
 		log.Fatalf("scd: LIVE compute ollama store: %v", err)
 	}
-	rtr, err := router.NewVerifying(manifest, store.Available, store.Open, store.VerifyArtefact)
+	// The router seam is string-typed (func(name, pinnedDigest string) error) — it CANNOT take a
+	// LoadoutPin because inference imports router (cycle), so the bare-hex→LoadoutPin conversion
+	// (23STORE-F5) happens here at the wiring boundary, cmd/scd. This is the exact adapter.
+	rtr, err := router.NewVerifying(manifest, store.Available, store.Open,
+		func(name, pinnedDigest string) error {
+			return store.VerifyArtefact(name, inference.LoadoutPin(pinnedDigest))
+		})
 	if err != nil {
 		log.Fatalf("scd: LIVE compute router: %v", err)
 	}

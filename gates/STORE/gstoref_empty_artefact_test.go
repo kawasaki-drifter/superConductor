@@ -39,9 +39,9 @@ func TestGStoreF_EmptyArtefactFailsClosed(t *testing.T) {
 	if err := os.WriteFile(manPath, manBytes, 0o644); err != nil {
 		t.Fatalf("write manifest: %v", err)
 	}
-	emptyPin := "sha256:" + sha256Hex(manBytes) // the artefact's OWN identity — isolates the
-	// vacuous-verify from the manifest-pin check: even pinned to itself, an empty artefact must
-	// not verify.
+	emptyPin := sha256Hex(manBytes) // the artefact's OWN identity in loadout (bare hex) form —
+	// isolates the vacuous-verify from the manifest-pin check: even pinned to itself, an empty
+	// artefact must not verify.
 
 	s, err := inference.NewOllamaStore(root)
 	if err != nil {
@@ -74,7 +74,7 @@ func TestGStoreF_EmptyArtefactFailsClosed(t *testing.T) {
 		t.Fatalf("genuine GGUF %s is not Available — the empty-artefact guard must not reject a "+
 			"real one-blob artefact", gguf.tag)
 	}
-	if err := sg.VerifyArtefact(gguf.tag, gguf.pin); err != nil {
+	if err := sg.VerifyArtefact(gguf.tag, gguf.loadoutPin); err != nil {
 		t.Fatalf("genuine GGUF %s failed to verify: %v", gguf.tag, err)
 	}
 }

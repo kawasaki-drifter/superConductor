@@ -31,7 +31,7 @@ func TestGStoreD_AvailableIsCheap(t *testing.T) {
 			"it must be presence/parse only (§2.3: verification is a load-time act, not an "+
 			"availability act)")
 	}
-	if err := s.VerifyArtefact(mlx.tag, mlx.pin); err == nil {
+	if err := s.VerifyArtefact(mlx.tag, mlx.loadoutPin); err == nil {
 		t.Fatalf("VerifyArtefact accepted a corrupt blob — the load-time content check is absent, "+
 			"so nothing hashes the artefact at all")
 	}

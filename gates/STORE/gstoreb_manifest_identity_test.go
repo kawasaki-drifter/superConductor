@@ -21,16 +21,19 @@ func TestGStoreB_ManifestIdentityIsVerified(t *testing.T) {
 			t.Fatalf("setup %s: %v", f.tag, err)
 		}
 
-		// BOTH-HALF: the genuine artefact verifies under its TRUE pinned manifest digest — a
-		// verifier that refuses everything cannot pass the fail-closed half vacuously.
-		if err := s.VerifyArtefact(f.tag, f.pin); err != nil {
-			t.Fatalf("%s: genuine artefact failed to verify under its true pin %s: %v", f.tag, f.pin, err)
+		// BOTH-HALF: the genuine artefact verifies under the pin as the LOADOUT actually emits it
+		// (bare hex, provision-loadout.sh's hexdigest form) — a verifier that refuses everything
+		// cannot pass the fail-closed half vacuously. Feeding the loadout-format pin here is the
+		// 23STORE-F4 seam: a VerifyArtefact that compares a prefixed self-computed digest against
+		// this bare pin fails closed on every real loadout, and this half catches it.
+		if err := s.VerifyArtefact(f.tag, f.loadoutPin); err != nil {
+			t.Fatalf("%s: genuine artefact failed to verify under its loadout pin %s: %v", f.tag, f.loadoutPin, err)
 		}
 
 		// EFFECT: the WRONG pinned manifest digest must FAIL CLOSED. The manifest and blobs on
 		// disk are genuine; only the loadout's claimed identity is wrong — verification must
-		// refuse, because the artefact is not the one that was pinned.
-		wrong := "sha256:0000000000000000000000000000000000000000000000000000000000000000"
+		// refuse, because the artefact is not the one that was pinned. Bare hex, loadout form.
+		wrong := "0000000000000000000000000000000000000000000000000000000000000000"
 		if err := s.VerifyArtefact(f.tag, wrong); err == nil {
 			t.Fatalf("%s: VerifyArtefact accepted a WRONG pinned manifest digest — the manifest "+
 				"identity is not being checked; §2.3 fail-closed violated", f.tag)

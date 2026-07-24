@@ -27,7 +27,7 @@ func TestGStoreE_FailsClosed(t *testing.T) {
 	if sm.Available(mlx.tag) {
 		t.Fatalf("Available==true with a named shard absent — a partial artefact reads as loadable")
 	}
-	if err := sm.VerifyArtefact(mlx.tag, mlx.pin); err == nil {
+	if err := sm.VerifyArtefact(mlx.tag, mlx.loadoutPin); err == nil {
 		t.Fatalf("VerifyArtefact accepted an artefact with a missing named blob — not fail-closed")
 	}
 
@@ -45,7 +45,7 @@ func TestGStoreE_FailsClosed(t *testing.T) {
 		t.Fatalf("Available==true over an unparseable manifest — docs/04 #6: verifying nothing "+
 			"reported as success")
 	}
-	if err := sb.VerifyArtefact(bad.tag, bad.pin); err == nil {
+	if err := sb.VerifyArtefact(bad.tag, bad.loadoutPin); err == nil {
 		t.Fatalf("VerifyArtefact accepted an unparseable manifest — not fail-closed")
 	}
 }

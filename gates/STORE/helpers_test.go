@@ -51,12 +51,24 @@ type jsonManifest struct {
 }
 
 // fixtureModel is a model written into an on-disk store: its root, the tag that resolves it, the
-// TRUE pinned manifest digest (sha256 of the manifest file bytes), and the digests of the blobs
-// its manifest names (in layer order).
+// manifest digest in BOTH forms the system uses, and the digests of the blobs its manifest names
+// (in layer order).
+//
+// The two pin forms are not redundancy — they are the two genuinely different formats 23STORE-F4
+// surfaced, and the gate must mirror production faithfully rather than mint one form for both:
+//   - pin        is the store-INTERNAL identity in Ollama's native "sha256:<hex>" form — what
+//     (*OllamaStore).Resolve reports as Artefact.ManifestDigest (gstorea reads it). It never
+//     crosses the loadout seam.
+//   - loadoutPin is the SAME digest in the LOADOUT's wire form — BARE hex, exactly what
+//     scripts/provision-loadout.sh emits (hashlib.sha256(manifest).hexdigest()) and what
+//     router.Serve compares (hex.EncodeToString). This is the pin VerifyArtefact receives in
+//     production, so EVERY gate that drives VerifyArtefact feeds THIS, not the prefixed pin —
+//     the seam observes the producer's actual format, not a test-minted prefixed value.
 type fixtureModel struct {
 	root         string
 	tag          string
-	pin          string   // "sha256:<hex>" of the manifest file bytes — what the loadout pins
+	pin          string   // "sha256:<hex>" — store identity (Resolve().ManifestDigest); gstorea only
+	loadoutPin   string   // bare hex — the loadout pin (provision-loadout.sh); what VerifyArtefact takes
 	layerDigests []string // "sha256:<hex>" of each layers[] entry
 }
 
@@ -85,7 +97,8 @@ func writeFile(t *testing.T, path string, b []byte) {
 // writeModel writes a model (its config + layers as content-addressed blobs, and its manifest at
 // the documented default path manifests/registry.ollama.ai/library/<name>/<version>) into a
 // fresh store root and returns the resolvable fixture. The manifest bytes are hashed AS WRITTEN,
-// so `pin` is the exact digest a correct VerifyArtefact must reproduce.
+// so `loadoutPin` (bare hex) is the exact digest a correct VerifyArtefact must reproduce, and
+// `pin` (prefixed) is the store-internal identity Resolve reports.
 func writeModel(t *testing.T, name, version string, config layerSpec, layers []layerSpec) fixtureModel {
 	t.Helper()
 	root := t.TempDir()
@@ -119,6 +132,7 @@ func writeModel(t *testing.T, name, version string, config layerSpec, layers []l
 		root:         root,
 		tag:          name + ":" + version,
 		pin:          "sha256:" + sha256Hex(manBytes),
+		loadoutPin:   sha256Hex(manBytes),
 		layerDigests: digs,
 	}
 }

@@ -21,6 +21,7 @@ import (
 	"fmt"
 	"io"
 	"sort"
+	"sync"
 )
 
 // Capability — the canonical vocabulary. docs/01 §2.2. A closed set.
@@ -155,6 +156,20 @@ type Router struct {
 	entries   []Entry
 	available func(name string) bool
 	open      func(name string) (io.ReadCloser, error)
+
+	// verify is §2.3 step (2) — the manifest→blobs content check (docs/01 §2.3 H1). New leaves it
+	// nil (step-1-only: the per-request manifest-identity hash); NewVerifying sets it to the
+	// blob-content verifier (production injects (*inference.OllamaStore).VerifyArtefact). A nil
+	// verify means Serve does the shipped step (1) alone — exactly the pre-F3 behaviour.
+	verify func(name, pinnedDigest string) error
+
+	// verified caches step (2)'s result per (name, pinnedDigest) for this Router's (process's)
+	// lifetime, so the ~9 s/artefact Merkle hash runs ONCE per (tag, manifest-digest), never per
+	// request (H1: the operator rejected a per-request blob hash on the merits). The RESULT is
+	// cached whether it passed or failed — a corrupt artefact refuses without re-hashing 21 GB each
+	// request; a fresh Router (a superd restart is a fresh process) re-verifies from empty.
+	mu       sync.Mutex
+	verified map[string]error
 }
 
 // New builds a router from a signed manifest.
@@ -181,6 +196,49 @@ func New(m Manifest, available func(name string) bool, open func(name string) (i
 	entries := make([]Entry, len(m.Entries))
 	copy(entries, m.Entries)
 	return &Router{entries: entries, available: available, open: open}, nil
+}
+
+// NewVerifying is New plus §2.3 step (2): the two-tier load-path verification (docs/01 §2.3 H1,
+// 23STORE-F3). New alone does step (1) only — the per-request manifest-identity hash — which catches
+// the `ollama cp` swap (the manifest bytes change) but NOT a blob altered IN PLACE with the manifest
+// untouched: the router would trust the name, not the artefact. verify closes that gap. Production
+// injects (*inference.OllamaStore).VerifyArtefact — whose (tag, pinnedManifestDigest string) error
+// signature is exactly this seam — and Serve runs verify(e.Name, e.Digest) AFTER its manifest hash and
+// BEFORE returning a Session, ONCE per (name, digest) for the process lifetime (see Router.verified).
+//
+// verify == nil fails CLOSED by refusing to construct, mirroring New's nil-open rule: NewVerifying's
+// whole purpose is the step-(2) tier, so a caller that reaches for it with no verifier has asked for
+// verification it cannot perform — that is a hole in the load path, not a verified one. A caller that
+// genuinely wants step-1-only uses New.
+func NewVerifying(m Manifest, available func(name string) bool, open func(name string) (io.ReadCloser, error),
+	verify func(name, pinnedDigest string) error) (*Router, error) {
+	if verify == nil {
+		return nil, fmt.Errorf("router: nil blob-content verifier — NewVerifying is New plus §2.3 step (2); " +
+			"a router that cannot verify the manifest→blobs binding it was asked to verify refuses (fail closed; §2.3 H1)")
+	}
+	r, err := New(m, available, open)
+	if err != nil {
+		return nil, err
+	}
+	r.verify = verify
+	r.verified = make(map[string]error)
+	return r, nil
+}
+
+// verifyOnce runs §2.3 step (2) at most once per (name, pinnedDigest) for this Router's lifetime and
+// caches the result (pass or fail). Under the lock the whole check is serialised, so the ~9 s/artefact
+// hash truly runs once even if two requests race the same cold (name, digest). A fresh Router starts
+// with an empty cache and re-verifies — which is how a superd restart re-checks the artefact (H1).
+func (r *Router) verifyOnce(name, pinnedDigest string) error {
+	key := name + "\x00" + pinnedDigest
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if err, ok := r.verified[key]; ok {
+		return err
+	}
+	err := r.verify(name, pinnedDigest)
+	r.verified[key] = err
+	return err
 }
 
 // classCeiling returns the least-trusted tier still eligible at a classification. Higher
@@ -280,6 +338,19 @@ func (r *Router) Serve(ctx context.Context, c Capability, class string) (Session
 	if got != e.Digest {
 		return Session{}, fmt.Errorf("router: blob for %q hashes to %s but the signed manifest attests %s — "+
 			"the artefact is not what the tier is bound to; refusing to serve (§2.3)", e.Name, got, e.Digest)
+	}
+
+	// §2.3 step (2), tier two (docs/01 §2.3 H1): step (1) above verified the tag→manifest binding
+	// (the swap). step (2) verifies the manifest→blobs binding — every named blob is present and
+	// hashes to the digest the manifest states — catching a blob altered IN PLACE while the manifest
+	// was left intact. It runs once per (name, digest) for the process lifetime; a non-nil result ⇒
+	// REFUSE (fail closed). New builds a step-1-only router (verify == nil), preserving the shipped
+	// pre-F3 behaviour; NewVerifying wires this tier.
+	if r.verify != nil {
+		if err := r.verifyOnce(e.Name, e.Digest); err != nil {
+			return Session{}, fmt.Errorf("router: artefact for %q failed load-time blob-content verification, "+
+				"refusing to serve (§2.3 step 2): %w", e.Name, err)
+		}
 	}
 	return Session{Model: e}, nil
 }

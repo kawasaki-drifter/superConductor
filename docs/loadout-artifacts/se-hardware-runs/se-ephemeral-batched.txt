@@ -1,0 +1,44 @@
+== signing with identity: Apple Development: dave@davehill.org (DUQ6HW6GK5) (ephemeral SE key needs no entitlement — SE exercised)
+== Phase 10 WS2 — batched Secure-Enclave non-extractability gates ==
+
+-- services/opauth :: TestSecureEnclaveEphemeralNonExtractable --
+/var/folders/64/f4wgkk2x0p536kq4z8l_tlmm0000gn/T/tmp.P7eWSYvNKP/services_opauth.test: replacing existing signature
+=== RUN   TestSecureEnclaveEphemeralNonExtractable
+    signer_darwin_test.go:24: Secure Enclave: ephemeral key non-extractable (private-key export refused) + in-Enclave ECDSA round-trip OK
+--- PASS: TestSecureEnclaveEphemeralNonExtractable (0.02s)
+PASS
+PASS/SKIP: TestSecureEnclaveEphemeralNonExtractable
+
+-- services/knowledge :: TestSecureEnclave_NonExtractableAndCryptoShred --
+/var/folders/64/f4wgkk2x0p536kq4z8l_tlmm0000gn/T/tmp.P7eWSYvNKP/services_knowledge.test: replacing existing signature
+=== RUN   TestSecureEnclave_NonExtractableAndCryptoShred
+    sekey_darwin_test.go:26: G2 mission-key SE mechanism: non-extractable + in-Enclave key op proven (ephemeral self-test); wrap/unwrap/crypto-shred logic proven by TestSealedStoreCryptoShredSEWrapped
+--- PASS: TestSecureEnclave_NonExtractableAndCryptoShred (0.02s)
+PASS
+PASS/SKIP: TestSecureEnclave_NonExtractableAndCryptoShred
+
+-- services/connectors/tak :: TestSecureEnclaveMutualTLS_NonExtractableAndHandshake --
+/var/folders/64/f4wgkk2x0p536kq4z8l_tlmm0000gn/T/tmp.P7eWSYvNKP/services_connectors_tak.test: replacing existing signature
+=== RUN   TestSecureEnclaveMutualTLS_NonExtractableAndHandshake
+    seidentity_darwin_test.go:23: G7 mTLS client-key SE mechanism: non-extractable + in-Enclave sign proven (ephemeral self-test); handshake logic proven by TestMutualTLSHandshake_SEPathResolver_SoftwareFallback
+--- PASS: TestSecureEnclaveMutualTLS_NonExtractableAndHandshake (0.02s)
+PASS
+PASS/SKIP: TestSecureEnclaveMutualTLS_NonExtractableAndHandshake
+
+-- services/router :: TestSecureEnclaveOpAccessEngage --
+/var/folders/64/f4wgkk2x0p536kq4z8l_tlmm0000gn/T/tmp.P7eWSYvNKP/services_router.test: replacing existing signature
+=== RUN   TestSecureEnclaveOpAccessEngage
+    access_se_darwin_test.go:22: op-access operator SE key mechanism: non-extractable + in-Enclave sign proven (ephemeral self-test)
+--- PASS: TestSecureEnclaveOpAccessEngage (0.02s)
+PASS
+PASS/SKIP: TestSecureEnclaveOpAccessEngage
+
+-- services/agent :: TestSecureEnclaveTransmitConfirm --
+/var/folders/64/f4wgkk2x0p536kq4z8l_tlmm0000gn/T/tmp.P7eWSYvNKP/services_agent.test: replacing existing signature
+=== RUN   TestSecureEnclaveTransmitConfirm
+    confirm_se_darwin_test.go:21: transmit-confirm operator SE key mechanism: non-extractable + in-Enclave sign proven (ephemeral self-test)
+--- PASS: TestSecureEnclaveTransmitConfirm (0.02s)
+PASS
+PASS/SKIP: TestSecureEnclaveTransmitConfirm
+
+ALL SE GATES PASSED — non-extractability proven on the Secure Enclave for G2 + G7 + G8 + transmit-confirm.

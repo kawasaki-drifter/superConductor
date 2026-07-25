@@ -1,0 +1,17 @@
+== build the persistent-key gate binary ==
+== sign the .app bundle (identity + entitlements + embedded profile) ==
+/var/folders/64/f4wgkk2x0p536kq4z8l_tlmm0000gn/T/tmp.xkxdwfhTqN/SEPersistGate.app: replacing existing signature
+== (proc 1) create the permanent SE key ==
+PUB <base64 public key, redacted — public, the OK lines below are the proof>
+SIG <base64 ECDSA signature, redacted — public, the OK lines below are the proof>
+OK create: permanent SE key created + non-extractable + signed
+== (proc 2, FRESH process) find + sign with the PERSISTED key ==
+SIG <base64 ECDSA signature, redacted — public, the OK lines below are the proof>
+OK use: found the PERSISTED key in a fresh process + signed
+== (proc 3) delete the key (crypto-shred) ==
+OK delete
+== (proc 4, FRESH process) confirm gone ==
+OK checkgone: key is gone after delete (crypto-shred)
+
+PERSISTENT SE KEY GATE PASSED — permanent SE key creates (no errSecMissingEntitlement), is
+non-extractable, persists across processes, and deletes. WS4 persistent-custody residual CLOSED.

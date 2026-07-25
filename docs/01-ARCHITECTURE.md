@@ -178,6 +178,24 @@ Mismatch ⇒ **fail closed**.
 > `store.Resolve(tag).ManifestDigest` straight into `VerifyArtefact` fails closed on every model — `23STORE-F4`
 > reintroduced through a different door, one call away, in the same file.
 
+> **[MEASURED — prior-version hardware evidence ported 2026-07-25.]** The L2.3 SE seal is **not green-field**.
+> superConductor v2 (`~/code/ai-root/v2 - depreciated`, commit `fdd72c1`) proved on M5-class hardware, with
+> committed raw run output (`docs/loadout-artifacts/se-hardware-runs/se-persistent-d3.txt`,
+> `se-ephemeral-batched.txt`), the full crypto-shred lifecycle of a `kSecAttrTokenIDSecureEnclave` key:
+> create non-extractable + in-Enclave (no `errSecMissingEntitlement`) → find & sign **from a fresh process**
+> (persistent custody across process boundaries) → delete → **confirm gone from another fresh process**. That
+> lifecycle IS `docs/00` §3's crypto-shred property, proven on this hardware class.
+> **Two honest caveats, both recorded by the v2 authors and binding here:**
+> **(1) Scope.** The runs prove the *shared* SE property — non-extractability + in-Enclave operation, the
+> identical `kSecAttrTokenIDSecureEnclave` call — **not** each L2.3 gate's engage/mint/unwrap handler logic.
+> The v2 authors walked back an over-claim of "each gate proven on hardware"; L2.3's per-unit livegates are
+> still owed. Porting this and declaring "L2.3 seal proven" would re-commit that exact over-claim.
+> **(2) Provisioning profile.** The persistent key needs a provisioning profile carrying signing identity
+> `AJSNGY33QQ` — `docs/00`'s "briefly online, provisioned" step made concrete, a Dave-at-provisioning action
+> no gate can synthesise. v2 commits were `PARKED` on precisely this.
+> **Net:** L2.3's livegate is written against a *known-good* SE primitive, not from scratch; the remaining work
+> is the per-gate handler logic and the provisioning profile, and the seal's *effect* is hardware UAT.
+
 ### 2.4 Proactivity — three tiers, and where the line sits
 
 **The governing rule: determinism decides *whether* to surface; the model only decides *what to say* once
@@ -263,6 +281,22 @@ and Provision are domain-neutral; only a *map* would not be, and there is no map
    **never a restart**. Restarting a throttled model doesn't cool the chip; it burns the circuit-breaker's
    budget against a problem restart structurally cannot solve, and then escalates a heat problem as a broken
    service.
+
+   > **[MEASURED — prior-version hardware finding ported 2026-07-25, `~/code/ai-root/v2 - depreciated` `e9f5ae4`.]**
+   > Thermal was built and tested on M5-Pro hardware before, and the obvious design was **falsified**. Carry
+   > the finding and the trap, not code:
+   > - **`ProcessInfo.thermalState` UNDER-REPORTS.** In a 30-min run the GPU was frequency-capped ~22% while
+   >   `thermalState` never read past **fair** — a governor keyed on `thermalState` fires late and little.
+   > - **[DO NOT BUILD] the freq-cap trigger.** Triggering shed off a GPU-frequency-vs-baseline signal was
+   >   built then disproven on live hardware: a frequency read **cannot distinguish a bandwidth-bound efficient
+   >   low clock from a compute-bound throttle**, so it *false-fired maximal shed on a normal LLM decode*.
+   >   Reverted to telemetry-only. Anyone rebuilding thermal reaches for this idea — this note exists to stop it.
+   > - **The real signal needs root.** `powermetrics thermal_pressure` / power-headroom is the only richer
+   >   signal, and it is privileged — a supervisor-side sampler feeding the governor is the delivery path; no
+   >   non-privileged GPU-thermal signal exists on this hardware (measured, cool box, no sudo).
+   > - **[UAT — OPEN, needs Dave + sudo]** Does genuine thermal pressure escalate under sustained GPU load
+   >   while `thermalState` still reads fair? A hot/cool `powermetrics` run answers it and gives the governor
+   >   its real trigger. Not automatable, not portable code — hardware UAT.
 3. **No network pip, ever.** Compiled binaries; vendored wheelhouse where Python is unavoidable.
 4. **Bounded "AI fixes itself."** The model emits a **structured object whose `playbook_id` is a schema enum**
    — so an off-list action *cannot be generated*; the broker's allow-list is the **second** line of defence,

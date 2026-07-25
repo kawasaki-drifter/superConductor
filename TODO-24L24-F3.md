@@ -30,6 +30,15 @@ Reviewer authored `g24g` gate-first at `420b7c9` (LIVE), RED at HEAD by signatur
 - IngestID/IngestTime are per-RUN facts (not deterministic): the gate REQUIRES two runs to differ.
   `uuid4().hex` guarantees distinctness; timestamp via `datetime.now(timezone.utc)`.
 
-## HOLES
+## STATUS
 
-- (none yet — populate at report time)
+DONE (builder half) at `f9605fc` — `g24g` GREEN both halves. Awaits reviewer mutant pass + Status flip.
+See `REPORT-24L24-F3.md`.
+
+## HOLES (full text in REPORT-24L24-F3.md)
+
+1. char-offset (deliverable) vs byte-offset (gate slices bytes) — undecided; ASCII fixture cannot tell.
+2. dedup accumulates provenance many-to-many, but locator kept only first-seen source's span (single-doc
+   fixture never exercises it) — is a per-source locator wanted?
+3. `loc_page=0` = "not paginated" sentinel — a chosen convention, contract silent.
+4. whole-second timestamp; run distinctness rests on uuid4 `ingest_id`, not the stamp.

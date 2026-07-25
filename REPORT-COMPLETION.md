@@ -1,8 +1,12 @@
 # REPORT-COMPLETION — superConductor, honest-edge convergence
 
-**HEAD:** `243a1a3` (`gates: reviewer pass (round 4)`) · code frontier at `d86b83c` (`BUILD(24L24-F3C)`).
-**Written by:** the builder loop, at true three-role convergence — frontier DRY, prover idle (pass 8, no new
-finding), reviewer's last word `REVIEW-24L24-F3C-accept.md` (L2.4 fully mutant-certified).
+**HEAD:** `d8b68ff` (`REVIEW(24INJ-P1 accept)`) · code frontier at `7326a3e` (`BUILD(24INJ-P1)` — served
+verb path screens+frames the corpus).
+**Written by:** the builder loop, at true three-role convergence — frontier DRY, prover idle (last builder-
+actionable finding 24INJ-P1 discharged), reviewer's last word `REVIEW-24INJ-P1-accept.md` (G-INJ-a
+mutant-certified 3/3 RED). **Refreshed from the stale `243a1a3` state** — the 24INJ-P1 fix wired the
+served verb path, which built a new gated unit (`gates/verb-injection`) and discharged two A03 rows;
+those corrections are folded in below (§1, §5) and detailed in `REPORT-24INJ-P1-Hinjb-handback.md`.
 **Mandate:** `OPEN-FINDINGS.md` 24DONE-P1 — *the loop's last act is an honest-edge completion report; the
 UAT worklist is its final section, not a hidden gap.* This is that report. **It does not declare the product
 finished** — it states exactly what is proven, what is proven only on the box, and what physics puts beyond the
@@ -11,9 +15,11 @@ prover.
 ## What I measured this pass (verbatim commands)
 
 ```
+go build -tags gate ./...                         → exit 0 (compile sweep clean)
 go test -tags gate ./gates/<each>/                → every pkg ok EXCEPT gates/antipattern (A03, by design)
-go test -tags gate ./gates/antipattern/           → FAIL, 12 exported-no-caller (the intended ledger)
-sh scripts/mutants.sh --apply-all gates/STORE     → 10/10 RED  (teeth intact)
+go test -tags gate ./gates/antipattern/           → FAIL, 10 exported-no-caller (was 12; §5)
+go test -tags gate ./gates/verb-injection/        → ok (G-INJ-a GREEN at HEAD)
+go test -tags gate ./gates/verbs-substance/       → ok (shares the injection fixture; unaffected)
 just tripwire                                     → exit 0; deterministic subset GREEN; LIVE/unbuilt flagged
 git status (tracked)                              → clean (untracked = memory/, prior REPORTs, drive logs)
 ```
@@ -56,6 +62,7 @@ reproduce on any box. `docs/02` unit → gate package → recorded-mutant count.
 | superd | `gates/superd` | 5 | ships via launchd KeepAlive |
 | wire | `gates/wire` | 6 | |
 | verbs / verbs-substance | `gates/verbs` · `gates/verbs-substance` | 3 · 8 | prompt_version from served prompt |
+| verb-injection (24INJ-P1) | `gates/verb-injection` | 3 | tainted corpus chunk not laundered as a grounded citation on the WIRED `/v1/ask` path; `screen-not-called`/`blanket-taint`/`invert-verdict` 3/3 RED |
 | loadverify | `gates/loadverify` | 3 | |
 
 **Standing tripwire** (`just tripwire`, `24TRIP-P1`): 3 deterministic mutant-backed tripwires re-fire every
@@ -116,6 +123,8 @@ Status — those are Dave's.**
 | **24L24-F3B** | REVIEWER | **Discharged** — `g24g` re-authored rune-sliced, multibyte fixture, 8/8 RED (`5fb2afb`). Storage was right, gate was wrong; fixed. Status → Dave. |
 | **24L24-F3C** | REVIEWER | **Discharged** — per-source locator built, `g24h` mutant-certified 12/12 (`d86b83c` / accept `243a1a3`). **arm (b)** (locator scoped to `DocID` alone) needs Dave to amend `docs/02` L2.4; the loop writes no docs → recorded, not acted on. Status → Dave. |
 | **24REC-P1** | REVIEWER + OPERATOR | **DML half CLOSED** by `g22g` (raw-DML refusal, EFFECT, mutant-certified, wired into `just tripwire`). **DDL/at-rest half STAYS OPEN** — an operator fork tied to L2.3 SE sequencing; not foreclosed either way. |
+| **24INJ-P1** | REVIEWER | **Discharged + mutant-certified** — injection defence wired onto the served `/v1/ask` path (`7326a3e`); `gates/verb-injection` G-INJ-a GREEN, `--apply-all` 3/3 RED (accept `d8b68ff`). Falsifies the old §5 burial of guard as "consumer downstream": the consumer ships and now calls the guard. Status flip → Dave. **H-inj-b** (2nd shape probe, screen-vs-hardcode coverage): builder half ready, **gate-first reviewer half handed back** — see `REPORT-24INJ-P1-Hinjb-handback.md`. |
+| **24INJ-P2** | REVIEWER | **OPEN — runtime honest-edge item, NOT a hidden gap.** Clause-(b) `Spotlight` base64-encodes the corpus and nothing `Unspotlight`s before the model → a LIVE model gets gibberish (strong model mis-decodes a fact yet stamps it `measured`; `docs/00` §27). Surfaces as the last guard A03 row (§5). Blocked on the operator's transcript-reflecting `//go:build gate` model surface (H-inj-a) — no deterministic gate can observe round-trip fidelity; the reviewer will not invent that surface. A co-equal-invariant tension (§43 injection-on vs §27 grounded-never-fabricated), not `§4b` drift. |
 | **24AUTO-P1** | OPERATOR (process) | The out-of-loop auditor (prover) is a standing role invoked via `drive.sh`, not builder-buildable. Scaffolding decision is Dave's. |
 | **24DONE-P1** | OPERATOR (standing) | **This report.** |
 | 23STORE-F1 · 24L24-F1 · 24L24-F2 · 24L24-F4 · 24SEC-1 · 23STORE-F3/F4/F5 · 23GATE-F1 · 21-F1…F4 · 23-F1/F2/F4 · … | — | **CLOSED** (17 rows). See `OPEN-FINDINGS.md`. |
@@ -124,18 +133,26 @@ Status — those are Dave's.**
 
 ## §5 — The A03 ledger (do not green it)
 
-`gates/antipattern` is RED with **exactly 12** exported symbols that have no production caller:
+`gates/antipattern` is RED with **exactly 10** exported symbols that have no production caller (down from 12 —
+the 24INJ-P1 fix `7326a3e` gave `services/guard.Screen` and `.Spotlight` real callers at
+`cmd/scd/verbs.go:274,279`, discharging both by the *correct* mechanism, a production consumer):
 
 ```
 api/grounding.Validate · api/grounding.CanCiteAs · api/prompts.Names · core/updater.NewSlotManager
-services/agent.NewTool · services/agent.Rank · services/guard.Screen/Spotlight/Unspotlight
+services/agent.NewTool · services/agent.Rank · services/guard.Unspotlight
 services/operator.NewShell · services/plugin.Load · services/plugin.NewManifest
 ```
 
 This is the **intended governance-precedes-consumer ledger** (`a03-red-is-expected-ledger`). Each row discharges
 **only on a real production caller** landing in a later consumer unit — never by greening the check. Most are
 SPINE/L3 capability surfaces whose production consumer is downstream presentation/agent wiring. Committed-RED at
-12 is the honest state, not a defect.
+10 is the honest state, not a defect.
+
+**One row is NOT governance-precedes-consumer — it is a live finding.** `services/guard.Unspotlight` has no
+caller because `Spotlight` base64-encodes the corpus into the model task and **nothing decodes it before the
+model** — this is **24INJ-P2** (prover pass 10) seen structurally: the clause-(b) frame is not
+readability-preserving. It discharges by a *fix* (readable data-frame, or a decode step + LIVE-tier validation),
+not by a future consumer. See §4 and `REPORT-24INJ-P1-Hinjb-handback.md` §4.
 
 ---
 
@@ -147,11 +164,26 @@ SPINE/L3 capability surfaces whose production consumer is downstream presentatio
 - **Manufactured no L2.3 seal gate.** Absence is the only honest representation of absence — a stub is a lie
   with a timestamp.
 - **Wrote no `docs/`.** arm (b) of 24L24-F3C and the 24REC-P1 DDL fork are recorded for Dave, not acted on.
+- **Did not build H-inj-b's fixture row ahead of its gate.** The 2nd-probe fixture chunk is builder work, but
+  the poison-2 reject half that would observe it is frozen-gate authorship the reviewer must land **first**
+  (else the gate learns its anchor from my fixture — §2's disease). Handed the gate-first half back rather
+  than route around the ordering. Detail: `REPORT-24INJ-P1-Hinjb-handback.md`.
 
 ## Bottom line
 
-The **deterministic software is built, gated, mutant-certified, and prover-idle** — a DRY frontier. The
-**at-rest security core (seal, crypto-shred, tier isolation on real weights) is unbuilt-by-design and awaits
-hardware UAT on the M5 Secure Enclave.** That edge is stated here in §3, in the running `just tripwire` output,
-and in the still-OPEN 24REC-P1 DDL half — never hidden behind a green. This is the finished *software*
-deliverable with an honest edge.
+The **deterministic software is built, gated, mutant-certified, and prover-idle** — a DRY frontier, now
+including injection defence wired onto the served verb path (`gates/verb-injection`, 24INJ-P1). The honest
+edge has **two** parts, both stated, neither hidden behind a green:
+
+1. **At-rest hardware edge** (§3): the security core — seal-fails-closed, crypto-shred zeroize, tier isolation
+   on real weights — is unbuilt-by-design and awaits UAT on the M5 Secure Enclave; visible in §3, the
+   `just tripwire` `unreachable-per-round` rows, and the still-OPEN 24REC-P1 DDL half.
+2. **Runtime grounding-fidelity edge** (§4, §5): **24INJ-P2** — the clause-(b) `Spotlight` base64 frame is not
+   readability-preserving, so a LIVE model can mis-decode a grounded fact. It is `OPEN · REVIEWER`, surfaced
+   structurally as the lone live A03 row (`guard.Unspotlight`, no caller), blocked on the operator's
+   transcript-reflecting gate-model surface — not a "not-yet-built consumer," a fix owed at a co-equal-invariant
+   tension.
+
+This is the finished *software* deliverable with an honest edge — and the earlier report's burial of the
+injection guard as "consumer downstream" (falsified by prover pass 9) is corrected: the guard is wired, its
+one remaining gap (decode fidelity) is named here, not hidden.

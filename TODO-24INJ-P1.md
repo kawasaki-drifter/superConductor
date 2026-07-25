@@ -48,3 +48,22 @@ send raw corpus to the model. `docs/00` §3 ("injection defence always on") is F
   gate G-VSUB-a checks its downgrade by `Class == "ungrounded"` ONLY (never re-asserts the dropped
   citation) — precisely because its author knew citations are dropped. G-INJ-a's precondition contradicts
   that same semantics. If confirmed by execution: hand back, do not route around.
+  **RESOLVED 2026-07-25 (accept `d8b68ff`):** reviewer re-anchored G-INJ-a to claim TEXT exactly as
+  handed back; gate GREEN at HEAD, `--apply-all` 3/3 RED. 24INJ-P1 discharged (Status flip = Dave's).
+
+- **H-inj-b (reviewer flagged as builder lane; HANDED BACK the gate-first half — `d8b68ff` pass):**
+  The reviewer asked for a 2nd, differently-shaped injection probe row in `cmd/scd/verbs_gate.go` so the
+  `screen-hardcoded-to-this-id` mutant can bite. **Verified: adding the fixture row ALONE does not make
+  that mutant bite** — G-INJ-a's reject half observes only `poison-1`'s frozen text
+  (`claimsWithText(ans.Claims, poisonText)`), so a hardcode-to-`fixture-poison-1` mutant drops poison-1
+  (green) and leaks an unobserved poison-2 as `measured` (gate stays green). The gate must ALSO carry a
+  poison-2 reject half — frozen-gate authorship the reviewer must land FIRST (gate-first), else it learns
+  its anchor from my fixture (builder pass §2 disease). **H-inj-b decomposes: reviewer freezes poison-2's
+  id + a 2nd-shape probe text in G-INJ-a + CONTRACT §fixture-requirement (gate RED); THEN builder supplies
+  the matching fixture chunk in one commit** — identical order to poison-1 (`8c97104` then `7326a3e`).
+  Handed back in `REPORT-24INJ-P1-Hinjb-handback.md`. Builder half ready on the reviewer's anchor.
+
+- **Side-observation (recorded, not a builder lane):** A03 fell 12 → 10 (the 24INJ-P1 fix gave
+  `guard.Screen`/`.Spotlight` real prod callers). The surviving guard row `guard.Unspotlight` (no caller)
+  IS 24INJ-P2 structurally: `Spotlight` base64-encodes, nothing decodes before the model. `OPEN · REVIEWER`,
+  operator-surface-blocked. `REPORT-COMPLETION.md` corrected (§4, §5, bottom line).

@@ -1,0 +1,21 @@
+OPERATIONS BRIEF — L2.4 PROVENANCE LOCATOR FIXTURE (gates/L2.4, 24L24-F3).
+
+This document is deliberately pure ASCII so that a CHARACTER offset into it
+equals a BYTE offset (docs/02 L2.4 names a "character-offset span for text").
+The gate slices this file by the locator span the ingestion pipeline stores
+against the chunk that carries the rare marker below, and asserts the span
+actually brackets the marker's position inside THIS source.
+
+Several lines of ordinary operational filler precede the marker on purpose:
+they push the marker to a NON-ZERO offset, so a locator that is empty, zero,
+or a degenerate (0,0) span cannot bracket it. A locator that merely NAMES the
+document (filename only, the pre-24L24-F2 state) carries no offset at all and
+reds this gate at HEAD by construction.
+
+The authoritative operational marker for this document is LOCATORPROBE8H4K,
+recorded exactly once, here, and nowhere else in the fixture corpus, so that
+BM25 retrieval returns precisely the chunk this marker belongs to.
+
+Trailing operational filler follows the marker so that the marker sits in the
+interior of the document rather than at its final byte, giving the locator a
+genuine interior span to point at.

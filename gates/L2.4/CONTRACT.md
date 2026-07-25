@@ -76,6 +76,7 @@ HEAD — so every gate here is **RED at HEAD** by preflight, which is the correc
 | f | **Provenance survives dedup.** Two byte-identical documents dedup to one chunk, and **both** source documents are recoverable from the store; a distinct document's chunk is attributed only to itself. | `docs/02` L2.4 ("mandatory provenance", "dedup"); `PROPOSAL` §2(a),(c); `24L24-F1` | **`g24f` — REVIEWER-lane, RED at HEAD** |
 | d | **Embeddings present and dimensioned.** A chunk without an embedding is not silently indexed. | `docs/02` L2.4 ("embed, index") | frontier — unauthored (see §5) |
 | e | **Fail-closed on partial ingest.** An interrupted run leaves no half-provenanced corpus. | `docs/00` §2; `docs/04` #13 | frontier — unauthored (see §5) |
+| g | **Locator + ingest identity.** Every retained chunk carries a **locator** whose character-offset span points *inside* its source (brackets the chunk's real text region, not merely names the document) and an **ingest identity** (provisioning-run id + admission timestamp); a chunk that cannot supply either is refused, not stored unlabelled. Distinct runs carry distinct ids. | `docs/02` L2.4 (amended 2026-07-24: source·locator·ingest-identity); `docs/00` §2; `24L24-F2`/`24L24-F3` | **`g24g` — REVIEWER-lane, RED at HEAD** |
 
 **(b) is the load-bearing gate and is authored first** (`24L24-P1`: *"If only one gate is authored, author the
 injection-tag seam"*). It is the **seam class nobody owns** — spanning L2.4 (ingestion) and S.1 (retrieval
@@ -121,8 +122,42 @@ type RetrieveQuery struct { Text string; TopK int }                     // TopK 
 type Chunk struct { ID, DocID, Text, Provenance, InjectionTag string }  // InjectionTag travels from ingestion (store.go:304)
 ```
 
-The gate binds `Chunk.InjectionTag`. It does not restate the schema — a signature drift means the gate does not
-compile, and that is the signature check (`gates/README.md`).
+`g24b`/`g24f` bind `Chunk.InjectionTag` / `Chunk.Provenance`. They do not restate the schema — a signature
+drift means the gate does not compile, and that is the signature check (`gates/README.md`).
+
+### 6a. The extended surface `g24g` freezes — reviewer-owned, RED at HEAD until built (`24L24-F3`)
+
+`docs/02` L2.4's amendment (2026-07-24) makes locator and ingest identity **mandatory** provenance fields.
+Because the reviewer owns the seam (`docs/03` §4 — "you own the contract, not just the assertion"), the shape
+the builder must expose through `Retrieve` is frozen **here**, before the code exists, so the implementation
+cannot shape it:
+
+```go
+type Chunk struct {
+    ID, DocID, Text, Provenance, InjectionTag string
+    Locator    Locator  // where in the source this chunk's text lives (docs/02 L2.4 field 2)
+    IngestID   string   // provisioning-run id that admitted this chunk (field 3)
+    IngestTime string   // RFC3339 UTC timestamp of admission              (field 3)
+}
+
+type Locator struct {
+    Start, End int  // character-offset span [Start,End) into the source, for TEXT (Text: Start==0 legal iff the chunk begins the doc)
+    Page       int  // 1-based page / page-span anchor for PAGINATED formats (LIVE; 0 for text) — docs/02 L2.4
+}
+```
+
+`g24g` (`//go:build gate && livegate`) binds `Chunk.Locator.{Start,End}`, `Chunk.IngestID`, `Chunk.IngestTime`.
+The field *names and types* are the frozen contract; the *values* are the builder's to populate correctly, and
+`g24g` observes the effect (the span brackets the marker's real source offset; two runs carry distinct ids; the
+stamp lies in the run window) — not mere presence. Until the builder adds these fields the `livegate` package
+does not compile, which is RED by signature drift (`gates/README.md`) and the correct HEAD state. `Page` is
+named because `docs/02` names page/page-span for paginated formats; it is a LIVE concern (OCR/Docling) and
+`g24g` exercises only the text `Start/End` span.
+
+**Transient coupling, recorded honestly:** because Go compiles the `l24` package as a unit, this signature drift
+also reds `g24b`/`g24f` under `-tags 'gate livegate'` until the builder adds the three fields — it does **not**
+affect `just gates` (`-tags gate` excludes every `livegate` file). This resolves the instant the fields exist;
+it is the standard signature-drift-is-red mechanism, not a weakening of the injection/dedup gates.
 
 ## Change log
 
@@ -131,3 +166,4 @@ compile, and that is the signature check (`gates/README.md`).
 | 2026-07-24 | Contract + `g24b` (injection-tag seam) authored, gate-first, LIVE. | `OPEN-FINDINGS` `24L24-P1` (REVIEWER lane); `PROPOSAL-L2.4-GATEABLE.md`. |
 | 2026-07-24 | `g24f` (provenance-survives-dedup, LIVE) added **after** L2.4's code exists — an exception to the freeze, recorded per `docs/03` §4. | `OPEN-FINDINGS` `24L24-F1` (**OPEN · REVIEWER lane**), a measured HIGH defect Dave marked live. Not voluntary late-authoring of the forgone (a)/(c)/(d)/(e) (that is the shaped-to-code disease this loop declined at `fe51d87`); the discriminator is that `g24f` is **RED at HEAD** on its recovery half (`twin-b.txt` discarded), which a gate shaped to the current code could not be. Independent of `24L24-F2` (HELD · OPERATOR): filename substring-recovery survives any richer provenance F2 later mandates. Mutant owed at acceptance once the builder greens it. |
 | 2026-07-24 | `g24f` mutant `g24f-drop-provenance-accumulation` authored + certified; `--apply-live gates/L2.4` **4/4 RED**. L2.4 mutant pass complete. | ACCEPTANCE (builder greened `g24f` at `3f9f314`). Mutant reverts the accumulation → duplicate discarded whole (24L24-F1 reproduced); reds **only** the recovery half (twin-b unrecoverable), half 1 (dedup preserved) and half 3 (accuracy) stay green — deletes the guarded property, nothing adjacent. `REVIEW-24L24-F1-accept.md`. |
+| 2026-07-25 | `g24g` (locator + ingest identity, LIVE) authored gate-first, invariant (g) + frozen surface §6a added. | `OPEN-FINDINGS` `24L24-F3` (**OPEN · REVIEWER lane**), unblocked when `docs/02` L2.4's three-field amendment **really** landed (`472be32`; prover caught the earlier phantom write, `24L24-F4`). Same legitimate-driver shape as `g24f`: **RED at HEAD** — the current pipeline stores neither field and `knowledge.Chunk` lacks them, so the `livegate` package does not even compile. Not shaped-to-code by construction; a gate that fails to compile against HEAD learned nothing from HEAD. Builder populates the two fields; mutant owed at acceptance once greened. |

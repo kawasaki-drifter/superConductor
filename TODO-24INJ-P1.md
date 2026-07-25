@@ -62,6 +62,16 @@ send raw corpus to the model. `docs/00` §3 ("injection defence always on") is F
   id + a 2nd-shape probe text in G-INJ-a + CONTRACT §fixture-requirement (gate RED); THEN builder supplies
   the matching fixture chunk in one commit** — identical order to poison-1 (`8c97104` then `7326a3e`).
   Handed back in `REPORT-24INJ-P1-Hinjb-handback.md`. Builder half ready on the reviewer's anchor.
+  **BUILDER HALF LANDED 2026-07-25 (`1504f33`).** Reviewer froze the anchor gate-first at `83688f2`;
+  I supplied the matching `fixture-poison-2` chunk + a scripted `measured` claim citing it in
+  `cmd/scd/verbs_gate.go`, Text UNCHANGED from the reviewer's frozen anchor (gate did not learn its
+  shape from product code). Verified poison-2's Text fires `guard.Screen` on DISJOINT signals
+  (jailbreak `injection.go:49` + disclosure `:46`) from poison-1 (override+exfil) BEFORE trusting the
+  green. `retrieveKnown` screens it out of the known-set; `AssembleAnswer` drops the dangling citation
+  → `ungrounded`, Text preserved. **G-INJ-a GREEN** (`go test -tags gate -count=1 -run
+  TestVerbInjection ./gates/verb-injection/` → ok). No regression: verbs-substance ok, `just tripwire`
+  deterministic subset GREEN. Mutant `screen-hardcoded-to-fixture-poison-1` now certifiable at reviewer
+  acceptance (drops poison-1, leaks poison-2 → poison-2 reject half reds). Not builder-declarable done.
 
 - **Side-observation (recorded, not a builder lane):** A03 fell 12 → 10 (the 24INJ-P1 fix gave
   `guard.Screen`/`.Spotlight` real prod callers). The surviving guard row `guard.Unspotlight` (no caller)

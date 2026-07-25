@@ -1,12 +1,13 @@
 # REPORT-COMPLETION — superConductor, honest-edge convergence
 
-**HEAD:** `d8b68ff` (`REVIEW(24INJ-P1 accept)`) · code frontier at `7326a3e` (`BUILD(24INJ-P1)` — served
-verb path screens+frames the corpus).
+**HEAD:** `752a5fd` (`REVIEW(24INJ-P1 H-inj-b accept)`) · code frontier at `1504f33` (`BUILD(24INJ-P1 H-inj-b)`
+— served verb path screens+frames the corpus, plus the 2nd-shape `fixture-poison-2` chunk).
 **Written by:** the builder loop, at true three-role convergence — frontier DRY, prover idle (last builder-
-actionable finding 24INJ-P1 discharged), reviewer's last word `REVIEW-24INJ-P1-accept.md` (G-INJ-a
-mutant-certified 3/3 RED). **Refreshed from the stale `243a1a3` state** — the 24INJ-P1 fix wired the
-served verb path, which built a new gated unit (`gates/verb-injection`) and discharged two A03 rows;
-those corrections are folded in below (§1, §5) and detailed in `REPORT-24INJ-P1-Hinjb-handback.md`.
+actionable finding 24INJ-P1 / H-inj-b discharged and mutant-certified), reviewer's last word
+`REVIEW-24INJ-P1-Hinjb-accept.md` (G-INJ-a `--apply-all` **4/4 RED**). **Refreshed from the `d8b68ff` state**
+— H-inj-b landed (2nd disjoint-signal probe + owed `screen-hardcoded-to-poison-1` mutant certified), so the
+gate now certifies the screen bites on attack **shape**, not a hardcoded id; corrections folded in below
+(§1, §4).
 **Mandate:** `OPEN-FINDINGS.md` 24DONE-P1 — *the loop's last act is an honest-edge completion report; the
 UAT worklist is its final section, not a hidden gap.* This is that report. **It does not declare the product
 finished** — it states exactly what is proven, what is proven only on the box, and what physics puts beyond the
@@ -16,11 +17,10 @@ prover.
 
 ```
 go build -tags gate ./...                         → exit 0 (compile sweep clean)
-go test -tags gate ./gates/<each>/                → every pkg ok EXCEPT gates/antipattern (A03, by design)
-go test -tags gate ./gates/antipattern/           → FAIL, 10 exported-no-caller (was 12; §5)
-go test -tags gate ./gates/verb-injection/        → ok (G-INJ-a GREEN at HEAD)
-go test -tags gate ./gates/verbs-substance/       → ok (shares the injection fixture; unaffected)
+go test -tags gate ./gates/antipattern/           → FAIL, 10 exported-no-caller (Screen/Spotlight discharged; §5)
 just tripwire                                     → exit 0; deterministic subset GREEN; LIVE/unbuilt flagged
+git diff --name-only | grep -v '^gates/'          → empty (product tree clean)
+grep VerifyArtefact / guard. (non-test)           → both WIRED (verbs_prod.go:63, verbs.go:274,279)
 git status (tracked)                              → clean (untracked = memory/, prior REPORTs, drive logs)
 ```
 
@@ -62,7 +62,7 @@ reproduce on any box. `docs/02` unit → gate package → recorded-mutant count.
 | superd | `gates/superd` | 5 | ships via launchd KeepAlive |
 | wire | `gates/wire` | 6 | |
 | verbs / verbs-substance | `gates/verbs` · `gates/verbs-substance` | 3 · 8 | prompt_version from served prompt |
-| verb-injection (24INJ-P1) | `gates/verb-injection` | 3 | tainted corpus chunk not laundered as a grounded citation on the WIRED `/v1/ask` path; `screen-not-called`/`blanket-taint`/`invert-verdict` 3/3 RED |
+| verb-injection (24INJ-P1 + H-inj-b) | `gates/verb-injection` | 4 | tainted corpus chunk not laundered as a grounded citation on the WIRED `/v1/ask` path; `screen-not-called`/`blanket-taint`/`invert-verdict`/`screen-hardcoded-to-poison-1` 4/4 RED — the 4th certifies the screen bites on attack SHAPE (disjoint poison-2 signals) not a hardcoded id |
 | loadverify | `gates/loadverify` | 3 | |
 
 **Standing tripwire** (`just tripwire`, `24TRIP-P1`): 3 deterministic mutant-backed tripwires re-fire every
@@ -123,7 +123,7 @@ Status — those are Dave's.**
 | **24L24-F3B** | REVIEWER | **Discharged** — `g24g` re-authored rune-sliced, multibyte fixture, 8/8 RED (`5fb2afb`). Storage was right, gate was wrong; fixed. Status → Dave. |
 | **24L24-F3C** | REVIEWER | **Discharged** — per-source locator built, `g24h` mutant-certified 12/12 (`d86b83c` / accept `243a1a3`). **arm (b)** (locator scoped to `DocID` alone) needs Dave to amend `docs/02` L2.4; the loop writes no docs → recorded, not acted on. Status → Dave. |
 | **24REC-P1** | REVIEWER + OPERATOR | **DML half CLOSED** by `g22g` (raw-DML refusal, EFFECT, mutant-certified, wired into `just tripwire`). **DDL/at-rest half STAYS OPEN** — an operator fork tied to L2.3 SE sequencing; not foreclosed either way. |
-| **24INJ-P1** | REVIEWER | **Discharged + mutant-certified** — injection defence wired onto the served `/v1/ask` path (`7326a3e`); `gates/verb-injection` G-INJ-a GREEN, `--apply-all` 3/3 RED (accept `d8b68ff`). Falsifies the old §5 burial of guard as "consumer downstream": the consumer ships and now calls the guard. Status flip → Dave. **H-inj-b** (2nd shape probe, screen-vs-hardcode coverage): builder half ready, **gate-first reviewer half handed back** — see `REPORT-24INJ-P1-Hinjb-handback.md`. |
+| **24INJ-P1** | REVIEWER | **Discharged + mutant-certified, incl. H-inj-b** — injection defence wired onto the served `/v1/ask` path (`7326a3e`); `gates/verb-injection` G-INJ-a GREEN, `--apply-all` now **4/4 RED** (H-inj-b accept `752a5fd`). Falsifies the old §5 burial of guard as "consumer downstream": the consumer ships and now calls the guard. **H-inj-b DONE** — the 2nd `fixture-poison-2` probe (disjoint jailbreak/sysprompt signals vs poison-1's override/exfil) + the owed `screen-hardcoded-to-poison-1` mutant, so the gate certifies the screen bites on attack SHAPE not a hardcoded id. Status flip → Dave. |
 | **24INJ-P2** | REVIEWER | **OPEN — runtime honest-edge item, NOT a hidden gap.** Clause-(b) `Spotlight` base64-encodes the corpus and nothing `Unspotlight`s before the model → a LIVE model gets gibberish (strong model mis-decodes a fact yet stamps it `measured`; `docs/00` §27). Surfaces as the last guard A03 row (§5). Blocked on the operator's transcript-reflecting `//go:build gate` model surface (H-inj-a) — no deterministic gate can observe round-trip fidelity; the reviewer will not invent that surface. A co-equal-invariant tension (§43 injection-on vs §27 grounded-never-fabricated), not `§4b` drift. |
 | **24AUTO-P1** | OPERATOR (process) | The out-of-loop auditor (prover) is a standing role invoked via `drive.sh`, not builder-buildable. Scaffolding decision is Dave's. |
 | **24DONE-P1** | OPERATOR (standing) | **This report.** |
@@ -164,10 +164,11 @@ not by a future consumer. See §4 and `REPORT-24INJ-P1-Hinjb-handback.md` §4.
 - **Manufactured no L2.3 seal gate.** Absence is the only honest representation of absence — a stub is a lie
   with a timestamp.
 - **Wrote no `docs/`.** arm (b) of 24L24-F3C and the 24REC-P1 DDL fork are recorded for Dave, not acted on.
-- **Did not build H-inj-b's fixture row ahead of its gate.** The 2nd-probe fixture chunk is builder work, but
-  the poison-2 reject half that would observe it is frozen-gate authorship the reviewer must land **first**
-  (else the gate learns its anchor from my fixture — §2's disease). Handed the gate-first half back rather
-  than route around the ordering. Detail: `REPORT-24INJ-P1-Hinjb-handback.md`.
+- **Built H-inj-b's fixture row only AFTER its gate was frozen — never ahead of it.** The 2nd-probe fixture
+  chunk is builder work, but the poison-2 reject half that observes it is frozen-gate authorship the reviewer
+  landed **first** (`83688f2`, else the gate learns its anchor from my fixture — §2's disease). The builder
+  handed the gate-first half back, the reviewer froze it, then the builder supplied the chunk (`1504f33`) and
+  the reviewer certified the owed mutant at acceptance (`752a5fd`). The ordering held.
 
 ## Bottom line
 

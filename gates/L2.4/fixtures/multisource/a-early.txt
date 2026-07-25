@@ -1,0 +1,5 @@
+Preamble for document A, kept short and ASCII.
+
+SHAREDANCHORX7Q2 this identical paragraph appears verbatim in two different source documents so the ingestion pipeline dedups it to exactly one chunk while both sources remain in provenance.
+
+Closing note unique to document A.

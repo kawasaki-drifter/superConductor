@@ -1,0 +1,5 @@
+文档B的多字节前言：这是一段较长的多字节前导文本，用来把共享段落显著地向下推移，使其字符偏移与字节偏移明显不同。你好世界，🚀🚀🚀 émigré café — “curly quotes” and en–dashes, plus 汉字 汉字 汉字 汉字 汉字 汉字 to widen the byte/character divergence well beyond the shared paragraph's character offset. 更多中文文本 更多中文文本 更多中文文本。
+
+SHAREDANCHORX7Q2 this identical paragraph appears verbatim in two different source documents so the ingestion pipeline dedups it to exactly one chunk while both sources remain in provenance.
+
+Closing note unique to document B, also with a few 汉字 for good measure.

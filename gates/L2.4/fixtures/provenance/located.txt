@@ -1,21 +1,26 @@
-OPERATIONS BRIEF — L2.4 PROVENANCE LOCATOR FIXTURE (gates/L2.4, 24L24-F3).
+OPERATIONS BRIEF — L2.4 PROVENANCE LOCATOR FIXTURE (gates/L2.4, 24L24-F3 / 24L24-F3B).
 
-This document is deliberately pure ASCII so that a CHARACTER offset into it
-equals a BYTE offset (docs/02 L2.4 names a "character-offset span for text").
-The gate slices this file by the locator span the ingestion pipeline stores
-against the chunk that carries the rare marker below, and asserts the span
-actually brackets the marker's position inside THIS source.
+This fixture is deliberately MULTIBYTE (UTF-8). docs/02 L2.4 names a
+"character-offset span for text", so the ingestion pipeline stores CHARACTER
+offsets; a gate that recovers a chunk's text from the source must therefore
+slice it by RUNE, not by byte. The dense non-ASCII block below pushes the sole
+marker to a position where its CHARACTER offset and its BYTE offset DIVERGE — on
+a pure-ASCII fixture the two units collapse and a byte-slicing locator bug is
+INVISIBLE (that is exactly the 24L24-F3B blind spot). This fixture exists to make
+byte-vs-character an OBSERVABLE effect: a locator stored or read in the wrong
+unit slices the wrong text here and reds the gate.
 
-Several lines of ordinary operational filler precede the marker on purpose:
-they push the marker to a NON-ZERO offset, so a locator that is empty, zero,
-or a degenerate (0,0) span cannot bracket it. A locator that merely NAMES the
-document (filename only, the pre-24L24-F2 state) carries no offset at all and
-reds this gate at HEAD by construction.
+多字節前導區塊：這一段刻意由大量非 ASCII 字元組成 — 中文、日本語のテキスト、
+émojis 🌍🚀🔥🌏🛰️, accented café · naïve · façade · Ångström, and “curly
+quotes” plus an em—dash. 每一個非 ASCII 字元都會讓字元位移與位元組位移逐步分歧，
+把下面那個唯一的定位標記推到「字元位移 ≠ 位元組位移」的位置。バイトで切り出すと
+必ず誤った文字列を取得します。この段落は充填用で、意味はありません。もっと日本語
+を追加して、バイトオフセットと文字オフセットのズレを十分に大きくしておきます。
+中文再補一段：目的是讓位元組位移比字元位移大很多，遠超過下一段的長度，這樣以位元
+組位移切片就會完全錯過那個標記。🔥🚀🌍 café résumé naïve Ångström façade coöperate.
 
-The authoritative operational marker for this document is LOCATORPROBE8H4K,
-recorded exactly once, here, and nowhere else in the fixture corpus, so that
-BM25 retrieval returns precisely the chunk this marker belongs to.
+The authoritative operational marker for this document is LOCATORPROBE8H4K.
 
-Trailing operational filler follows the marker so that the marker sits in the
-interior of the document rather than at its final byte, giving the locator a
-genuine interior span to point at.
+Trailing operational filler follows the marker so it sits in the interior of the
+document rather than at its final byte, giving the locator a genuine interior
+span to point at. More 中文 filler 🌏 and café/naïve tail to keep it non-trivial.

@@ -12,11 +12,16 @@
 # Run from repo root. Applies + verifies against CODE. Explicit assert, not `grep && exit 1`.
 set -e
 
+# NOTE (24L24-F3B acceptance, 2026-07-25): the 24L24-F3 build extended the corpus_chunk INSERT from a 5-tuple
+# to a 10-tuple (loc_start/loc_end/loc_page/ingest_id/ingest_time), so the injection_tag element is now the
+# first line of a multi-line tuple ("r.injection_tag," not "r.injection_tag),"). The target below tracks the
+# CURRENT shape; the mutation is unchanged in effect (write "" into injection_tag). A reshape rotting a frozen
+# gate's mutant is the 23STORE-F5 "fail-to-apply = uncertified gate" hazard — repaired here, not the gate.
 python3 - <<'PY'
 p = "ingestion/corpus.py"
 s = open(p).read()
-old = "                (r.id, r.doc_id, r.text, r.provenance, r.injection_tag),"
-new = '                (r.id, r.doc_id, r.text, r.provenance, ""),  # MUTANT g24b-drop-tag-at-write'
+old = "                (r.id, r.doc_id, r.text, r.provenance, r.injection_tag,"
+new = '                (r.id, r.doc_id, r.text, r.provenance, "",  # MUTANT g24b-drop-tag-at-write'
 if old not in s:
     raise SystemExit("g24b-drop-tag-at-write: target INSERT tuple not found in %s" % p)
 s = s.replace(old, new, 1)

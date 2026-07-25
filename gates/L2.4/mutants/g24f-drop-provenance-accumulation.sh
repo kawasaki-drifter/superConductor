@@ -14,6 +14,13 @@
 # So a red here means the recovery half, specifically, has teeth. "Would this be a real bug someone could
 # ship?" — yes; it is the exact regression Dave measured and marked HIGH.
 #
+# REPAIRED at 24L24-F3C acceptance (REVIEW-24L24-F3C-accept.md): the F3C build reshaped this dedup block —
+# it now ALSO accumulates a per-source locator (`merged_sources = _merge_sources(...)`), so the pre-F3C `old`
+# block no longer matched and this mutant had ROTTED to fail-to-apply (an uncertified gate — the exact
+# 24L24-F3B rotted-sibling hazard). Re-pinned to the current block; the mutation (bare `continue`) still
+# deletes exactly what g24f guards — provenance recovery. g24f itself is FROZEN and untouched; only its
+# mutant's textual anchor moved (docs/03 §3).
+#
 # Run from repo root. Applies + verifies against CODE. Explicit assert, not `grep && exit 1`.
 set -e
 
@@ -22,8 +29,11 @@ p = "ingestion/ingest.py"
 s = open(p).read()
 old = """                i = by_hash[h]
                 merged = _merge_provenance(rows[i].provenance, provenance)
-                if merged != rows[i].provenance:
-                    rows[i] = replace(rows[i], provenance=merged)
+                # The locator must FOLLOW provenance to the new source (24L24-F3C): this source carries the
+                # same content at loc_start:loc_end in ITS OWN document, a distinct citable span.
+                merged_sources = _merge_sources(rows[i].sources, doc_id, loc_start, loc_end, 0)
+                if merged != rows[i].provenance or merged_sources != rows[i].sources:
+                    rows[i] = replace(rows[i], provenance=merged, sources=merged_sources)
                 continue"""
 new = "                continue  # MUTANT g24f-drop-provenance-accumulation: discard duplicate WHOLE (24L24-F1)"
 if old not in s:

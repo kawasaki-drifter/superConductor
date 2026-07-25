@@ -107,12 +107,23 @@ CREATE TRIGGER IF NOT EXISTS record_no_delete
 -- The corpus. Read-only at runtime: no Store method inserts here — ingestion writes the file at
 -- provisioning (docs/05 §2). provenance is NOT NULL because citation is a requirement, not a nicety
 -- (docs/01 §7); injection_tag travels from ingestion and is re-checked at retrieval assembly (S.1).
+--
+-- provenance is three fields, not one (docs/02 L2.4, amended 2026-07-24): the SOURCE (provenance
+-- column), the LOCATOR (loc_start/loc_end character-offset span into the source for text, loc_page for
+-- paginated formats), and the INGEST IDENTITY (ingest_id = provisioning run, ingest_time = RFC3339 UTC
+-- admission stamp). All default so a not-yet-provisioned cold store and any older 5-column write still
+-- open; ingestion populates them and Retrieve carries them (gate g24g).
 CREATE TABLE IF NOT EXISTS corpus_chunk (
 	id            TEXT PRIMARY KEY,
 	doc_id        TEXT NOT NULL,
 	text          TEXT NOT NULL,
 	provenance    TEXT NOT NULL,
-	injection_tag TEXT NOT NULL DEFAULT ''
+	injection_tag TEXT NOT NULL DEFAULT '',
+	loc_start     INTEGER NOT NULL DEFAULT 0,
+	loc_end       INTEGER NOT NULL DEFAULT 0,
+	loc_page      INTEGER NOT NULL DEFAULT 0,
+	ingest_id     TEXT    NOT NULL DEFAULT '',
+	ingest_time   TEXT    NOT NULL DEFAULT ''
 );
 -- FTS5 gives BM25 over exact tokens (part numbers, callsigns, IDs) — the lexical half of L2.5's
 -- funnel. The store provides the index; the dense+RRF+rerank funnel is L2.5.
@@ -262,14 +273,16 @@ func (s *Store) Retrieve(ctx context.Context, q RetrieveQuery) ([]Chunk, error) 
 	// re-check below is belt-and-suspenders on the same invariant.
 	if strings.TrimSpace(q.Text) != "" {
 		rows, err = s.db.QueryContext(ctx,
-			`SELECT c.id, c.doc_id, c.text, c.provenance, c.injection_tag
+			`SELECT c.id, c.doc_id, c.text, c.provenance, c.injection_tag,
+			        c.loc_start, c.loc_end, c.loc_page, c.ingest_id, c.ingest_time
 			   FROM corpus_fts f JOIN corpus_chunk c ON c.rowid = f.rowid
 			  WHERE corpus_fts MATCH ? AND c.provenance <> ''
 			  ORDER BY bm25(corpus_fts) LIMIT ?`,
 			ftsQuery(q.Text), q.TopK)
 	} else {
 		rows, err = s.db.QueryContext(ctx,
-			`SELECT id, doc_id, text, provenance, injection_tag
+			`SELECT id, doc_id, text, provenance, injection_tag,
+			        loc_start, loc_end, loc_page, ingest_id, ingest_time
 			   FROM corpus_chunk WHERE provenance <> '' ORDER BY id LIMIT ?`,
 			q.TopK)
 	}
@@ -281,7 +294,8 @@ func (s *Store) Retrieve(ctx context.Context, q RetrieveQuery) ([]Chunk, error) 
 	var out []Chunk
 	for rows.Next() {
 		var c Chunk
-		if err := rows.Scan(&c.ID, &c.DocID, &c.Text, &c.Provenance, &c.InjectionTag); err != nil {
+		if err := rows.Scan(&c.ID, &c.DocID, &c.Text, &c.Provenance, &c.InjectionTag,
+			&c.Locator.Start, &c.Locator.End, &c.Locator.Page, &c.IngestID, &c.IngestTime); err != nil {
 			return nil, fmt.Errorf("knowledge: retrieve scan: %w", err)
 		}
 		if c.Provenance == "" {
@@ -302,12 +316,28 @@ type RetrieveQuery struct {
 
 // Chunk is a corpus chunk with its mandatory citation. Provenance is never empty on a Chunk that
 // leaves Retrieve; InjectionTag travels from ingestion and is re-checked at retrieval assembly (S.1).
+//
+// Mandatory provenance is three fields (docs/02 L2.4, amended 2026-07-24): the SOURCE (Provenance),
+// the LOCATOR (where in the source this chunk's text lives — enough to cite INSIDE a source, not
+// merely name it), and the INGEST IDENTITY (which provisioning run admitted the chunk, and when).
+// Ingestion populates them; the values are ingestion's, the shape is frozen here (gates/L2.4 g24g).
 type Chunk struct {
 	ID           string
 	DocID        string
 	Text         string
 	Provenance   string
 	InjectionTag string
+	Locator      Locator // where in the source this chunk's text lives (docs/02 L2.4 field 2)
+	IngestID     string  // provisioning-run id that admitted this chunk (field 3)
+	IngestTime   string  // RFC3339 UTC timestamp of admission              (field 3)
+}
+
+// Locator points inside a source (docs/02 L2.4). For TEXT it is a character-offset span [Start,End)
+// into the document (Start==0 is legal iff the chunk begins the document); for PAGINATED formats Page
+// is the 1-based page/page-span anchor (LIVE — OCR/Docling — and 0 for text).
+type Locator struct {
+	Start, End int
+	Page       int
 }
 
 // ftsQuery turns free user text into a safe FTS5 MATCH expression: each whitespace-separated term is

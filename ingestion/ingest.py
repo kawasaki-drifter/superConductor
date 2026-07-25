@@ -22,7 +22,9 @@ import hashlib
 import os
 import re
 import sys
+import uuid
 from dataclasses import replace
+from datetime import datetime, timezone
 
 from . import corpus, embed, screen
 
@@ -65,11 +67,28 @@ def _merge_provenance(existing: str, incoming: str) -> str:
     return existing + _PROVENANCE_SEP + incoming
 
 
-def _chunk(text: str) -> list[str]:
-    """Split a document into chunks on blank-line paragraph boundaries. Deterministic and topology-free; the
-    semantic chunker (docs/01 §7) is a LIVE refinement. Empty paragraphs are dropped."""
-    parts = re.split(r"\n\s*\n", text)
-    return [p.strip() for p in parts if p.strip()]
+def _chunk(text: str) -> list[tuple[str, int, int]]:
+    """Split a document into chunks on blank-line paragraph boundaries, returning each chunk's text and its
+    LOCATOR: a character-offset span [start, end) such that text[start:end] == chunk_text (docs/02 L2.4
+    field 2). Deterministic and topology-free; the semantic chunker (docs/01 §7) is a LIVE refinement.
+    Empty paragraphs are dropped.
+
+    The span is computed by locating each stripped chunk in the ORIGINAL text from a monotonically advancing
+    cursor — re.split consumes the blank-line separators, so the surviving chunk is a verbatim substring of
+    the source and text.index from the cursor recovers exactly its offset. char offset == byte offset for
+    ASCII (the text-path invariant docs/02 L2.4 names); the span points INSIDE the source, it does not merely
+    name the document."""
+    out: list[tuple[str, int, int]] = []
+    cursor = 0
+    for part in re.split(r"\n\s*\n", text):
+        stripped = part.strip()
+        if not stripped:
+            continue
+        start = text.index(stripped, cursor)  # verbatim substring at/after cursor — its real position
+        end = start + len(stripped)
+        out.append((stripped, start, end))
+        cursor = end
+    return out
 
 
 def ingest_dir(corpus_dir: str, store_path: str) -> int:
@@ -83,6 +102,13 @@ def ingest_dir(corpus_dir: str, store_path: str) -> int:
     )
     if not docs:
         raise IngestError(f"corpus dir is empty: {corpus_dir} — nothing to provision")
+
+    # Ingest identity (docs/02 L2.4 field 3): ONE provisioning run admits this whole corpus under one
+    # identity. The id is per-RUN, not per-content — a fresh run gets a fresh id (uuid4), so two runs over
+    # the same corpus carry DIFFERENT ids (gate g24g's anti-vacuous half); the timestamp is this run's UTC
+    # admission wall-clock, RFC3339. Both are stamped on every chunk this run writes.
+    ingest_id = uuid.uuid4().hex
+    ingest_time = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
     rows: list[corpus.ChunkRow] = []
     by_hash: dict[str, int] = {}  # content hash → index of the surviving chunk in rows (dedup accumulation)
@@ -101,12 +127,14 @@ def ingest_dir(corpus_dir: str, store_path: str) -> int:
         tag = screen.screen(text)                       # PER DOCUMENT: tag travels to every chunk of this doc
         doc_id = os.path.basename(path)
 
-        for chunk_text in _chunk(text):
+        for chunk_text, loc_start, loc_end in _chunk(text):
             h = hashlib.sha256(chunk_text.encode("utf-8")).hexdigest()
             if h in by_hash:
                 # Dedup: identical CONTENT collapses to one chunk (invariant (c)) — but this document is a
                 # distinct SOURCE and must stay recoverable (24L24-F1). Accumulate its provenance onto the
-                # surviving chunk instead of discarding it; chunk↔provenance is many-to-many.
+                # surviving chunk instead of discarding it; chunk↔provenance is many-to-many. The surviving
+                # chunk keeps its own (first-seen) locator — the span points into the canonical source it
+                # was chunked from; a later identical source contributes provenance, not a competing span.
                 i = by_hash[h]
                 merged = _merge_provenance(rows[i].provenance, provenance)
                 if merged != rows[i].provenance:
@@ -122,6 +150,11 @@ def ingest_dir(corpus_dir: str, store_path: str) -> int:
                 injection_tag=tag,
                 dim=len(vec),
                 embedding=embed.pack(vec),
+                loc_start=loc_start,          # character-offset span into THIS source (docs/02 L2.4 field 2)
+                loc_end=loc_end,
+                loc_page=0,                    # text path: no pagination (LIVE OCR/Docling owns page anchors)
+                ingest_id=ingest_id,           # this provisioning run's identity (field 3)
+                ingest_time=ingest_time,
             ))
 
     if not rows:

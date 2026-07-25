@@ -23,7 +23,12 @@ CREATE TABLE IF NOT EXISTS corpus_chunk (
     doc_id        TEXT NOT NULL,
     text          TEXT NOT NULL,
     provenance    TEXT NOT NULL,
-    injection_tag TEXT NOT NULL DEFAULT ''
+    injection_tag TEXT NOT NULL DEFAULT '',
+    loc_start     INTEGER NOT NULL DEFAULT 0,
+    loc_end       INTEGER NOT NULL DEFAULT 0,
+    loc_page      INTEGER NOT NULL DEFAULT 0,
+    ingest_id     TEXT    NOT NULL DEFAULT '',
+    ingest_time   TEXT    NOT NULL DEFAULT ''
 );
 CREATE VIRTUAL TABLE IF NOT EXISTS corpus_fts USING fts5(text, content='corpus_chunk', content_rowid='rowid');
 
@@ -48,6 +53,15 @@ class ChunkRow:
     injection_tag: str
     dim: int
     embedding: bytes
+    # Mandatory provenance fields 2 & 3 (docs/02 L2.4, amended 2026-07-24; gates/L2.4 g24g). The
+    # locator is a character-offset span [loc_start, loc_end) into the source (loc_page is the
+    # paginated anchor, 0 for text). The ingest identity names the run (ingest_id) and admission
+    # time (ingest_time, RFC3339 UTC) that admitted this chunk.
+    loc_start: int
+    loc_end: int
+    loc_page: int
+    ingest_id: str
+    ingest_time: str
 
 
 def write(store_path: str, rows: list[ChunkRow]) -> None:
@@ -61,8 +75,12 @@ def write(store_path: str, rows: list[ChunkRow]) -> None:
         conn.execute("BEGIN")
         for r in rows:
             cur = conn.execute(
-                "INSERT INTO corpus_chunk (id, doc_id, text, provenance, injection_tag) VALUES (?, ?, ?, ?, ?)",
-                (r.id, r.doc_id, r.text, r.provenance, r.injection_tag),
+                "INSERT INTO corpus_chunk "
+                "(id, doc_id, text, provenance, injection_tag, "
+                " loc_start, loc_end, loc_page, ingest_id, ingest_time) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                (r.id, r.doc_id, r.text, r.provenance, r.injection_tag,
+                 r.loc_start, r.loc_end, r.loc_page, r.ingest_id, r.ingest_time),
             )
             # corpus_fts is an EXTERNAL-content FTS5 table (content='corpus_chunk'): inserts into corpus_chunk
             # do NOT populate it automatically. Retrieve joins corpus_fts.rowid = corpus_chunk.rowid, so the

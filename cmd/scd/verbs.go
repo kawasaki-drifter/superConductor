@@ -34,6 +34,7 @@ import (
 	"superconductor/api/grounding"
 	"superconductor/api/prompts"
 	"superconductor/services/agent"
+	"superconductor/services/guard"
 	"superconductor/services/knowledge"
 	"superconductor/services/router"
 )
@@ -243,6 +244,16 @@ func (e *verbEngine) streamReport(w http.ResponseWriter, r *http.Request, reques
 // may cite plus the retrieved context text. Dense retrieval + cross-encoder rerank are the LIVE half
 // of L2.5 (model-bound, deferred); the pure funnel stages — FuseRRF fusion and the keep-≤5 Trim — run
 // here over the corpus candidates, so a defect in either is what breaks the known-set the gate checks.
+//
+// Injection defence is on THIS wired path (docs/00 §3; 24INJ-P1). Each retrieved chunk is re-Screened
+// at assembly with guard.Screen — independent of any ingestion InjectionTag it carries, because
+// "verify the artefact, never the name that points at it" (S.1) applies to a chunk's clean tag exactly
+// as it does to a model blob. A Tainted chunk is (a) dropped from the citable known-set, so an answer
+// can never present attacker-injected corpus text as a grounded (`measured`) fact, and is kept out of
+// the model context entirely. Every surviving chunk's untrusted text is (b) guard.Spotlight-framed
+// before it enters the model task, so a chunk that literally contains an instruction or a frame
+// boundary cannot present to the model AS instructions. The [%s] id label is trusted system text and
+// stays outside the frame; only the corpus Text is untrusted and framed.
 func (e *verbEngine) retrieveKnown(query string) (grounding.KnownSet, string) {
 	byID := make(map[string]knowledge.Chunk, len(e.corpus))
 	cands := make([]knowledge.Candidate, 0, len(e.corpus))
@@ -255,10 +266,17 @@ func (e *verbEngine) retrieveKnown(query string) (grounding.KnownSet, string) {
 	known := grounding.KnownSet{}
 	var ctxText strings.Builder
 	for _, id := range kept {
-		known[id] = true
-		if c, ok := byID[id]; ok {
-			fmt.Fprintf(&ctxText, "[%s] %s\n", c.ID, c.Text)
+		c, ok := byID[id]
+		if !ok {
+			continue
 		}
+		// (a) SCREEN and ACT: a tainted chunk is never citable and never reaches the model.
+		if guard.Screen(c.Text).Tainted {
+			continue
+		}
+		known[id] = true
+		// (b) FRAME: the untrusted corpus text rides Spotlight-framed as DATA, never as instructions.
+		fmt.Fprintf(&ctxText, "[%s] %s\n", c.ID, guard.Spotlight(c.Text))
 	}
 	return known, ctxText.String()
 }

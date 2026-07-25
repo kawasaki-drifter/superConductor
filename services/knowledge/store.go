@@ -128,6 +128,23 @@ CREATE TABLE IF NOT EXISTS corpus_chunk (
 -- FTS5 gives BM25 over exact tokens (part numbers, callsigns, IDs) — the lexical half of L2.5's
 -- funnel. The store provides the index; the dense+RRF+rerank funnel is L2.5.
 CREATE VIRTUAL TABLE IF NOT EXISTS corpus_fts USING fts5(text, content='corpus_chunk', content_rowid='rowid');
+
+-- Per-source locators (docs/02 L2.4 invariant (h); 24L24-F1/24L24-F3C). chunk↔provenance is many-to-many:
+-- dedup accumulates every contributing source onto one chunk (24L24-F1). The locator MUST follow — the same
+-- content sits at a DIFFERENT offset in each document, so each contributing source carries its OWN
+-- character-offset span into THAT source. A deduped chunk naming N sources can then be cited INSIDE every
+-- one of them (docs/00 §2), not just the first (a single shared span mis-cites all but the first source).
+-- One row per (chunk, contributing source); seq preserves accumulation order. All default so an older
+-- writer / cold store still opens; ingestion populates it and Retrieve carries it (gate g24h).
+CREATE TABLE IF NOT EXISTS corpus_chunk_source (
+	chunk_id  TEXT    NOT NULL REFERENCES corpus_chunk(id),
+	seq       INTEGER NOT NULL DEFAULT 0,
+	doc_id    TEXT    NOT NULL DEFAULT '',
+	loc_start INTEGER NOT NULL DEFAULT 0,
+	loc_end   INTEGER NOT NULL DEFAULT 0,
+	loc_page  INTEGER NOT NULL DEFAULT 0,
+	PRIMARY KEY (chunk_id, seq)
+);
 `
 	_, err := s.db.Exec(schema)
 	return err
@@ -305,6 +322,41 @@ func (s *Store) Retrieve(ctx context.Context, q RetrieveQuery) ([]Chunk, error) 
 		}
 		out = append(out, c)
 	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	// The main scan is exhausted (connection released to the pool), so it is safe to issue the per-source
+	// reads now. Each chunk's Sources are its per-source locators (invariant (h)); a chunk with no rows in
+	// corpus_chunk_source (an older single-span writer, or a cold store) carries a nil Sources rather than
+	// failing — absence is honestly represented, and g24h reds on the missing entry, not on a scan error.
+	for i := range out {
+		srcs, err := s.chunkSources(ctx, out[i].ID)
+		if err != nil {
+			return nil, fmt.Errorf("knowledge: loading per-source locators for chunk %q: %w", out[i].ID, err)
+		}
+		out[i].Sources = srcs
+	}
+	return out, nil
+}
+
+// chunkSources reads the per-source locators for one chunk, accumulation-ordered (invariant (h); 24L24-F3C).
+func (s *Store) chunkSources(ctx context.Context, chunkID string) ([]SourceRef, error) {
+	rows, err := s.db.QueryContext(ctx,
+		`SELECT doc_id, loc_start, loc_end, loc_page
+		   FROM corpus_chunk_source WHERE chunk_id = ? ORDER BY seq`, chunkID)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+
+	var out []SourceRef
+	for rows.Next() {
+		var sr SourceRef
+		if err := rows.Scan(&sr.DocID, &sr.Locator.Start, &sr.Locator.End, &sr.Locator.Page); err != nil {
+			return nil, err
+		}
+		out = append(out, sr)
+	}
 	return out, rows.Err()
 }
 
@@ -327,9 +379,23 @@ type Chunk struct {
 	Text         string
 	Provenance   string
 	InjectionTag string
-	Locator      Locator // where in the source this chunk's text lives (docs/02 L2.4 field 2)
+	Locator      Locator // the DocID (first-seen) source's span — one scalar span (docs/02 L2.4 field 2; g24g)
 	IngestID     string  // provisioning-run id that admitted this chunk (field 3)
 	IngestTime   string  // RFC3339 UTC timestamp of admission              (field 3)
+	// Sources is the PER-SOURCE locator (docs/02 L2.4 invariant (h); 24L24-F3C). chunk↔provenance is
+	// many-to-many (24L24-F1): a deduped chunk names N sources, and the same content sits at a DIFFERENT
+	// offset in each — so each contributing source carries its OWN span. Slicing every named source at its
+	// own span recovers this chunk's text; a single shared span mis-cites all but the first source. There
+	// is one entry per source named in Provenance (the first-seen source included), accumulation-ordered.
+	Sources []SourceRef
+}
+
+// SourceRef pairs a contributing source document with the locator of this chunk's text INSIDE that source
+// (docs/02 L2.4 invariant (h)). DocID is the same identifier that appears in the chunk's Provenance; Locator
+// is a per-source character-offset span (§6a units — rune indices into the decoded source, not bytes).
+type SourceRef struct {
+	DocID   string
+	Locator Locator
 }
 
 // Locator points inside a source (docs/02 L2.4). For TEXT it is a character-offset span [Start,End)

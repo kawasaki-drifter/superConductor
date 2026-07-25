@@ -67,6 +67,19 @@ def _merge_provenance(existing: str, incoming: str) -> str:
     return existing + _PROVENANCE_SEP + incoming
 
 
+def _merge_sources(
+    existing: tuple[corpus.SourceRef, ...], doc_id: str, loc_start: int, loc_end: int, loc_page: int
+) -> tuple[corpus.SourceRef, ...]:
+    """The per-source locator's other half of _merge_provenance (invariant (h); 24L24-F3C). When dedup folds
+    an identical paragraph from another SOURCE onto the surviving chunk, that source sits at its OWN offset in
+    its OWN document — so accumulate its span here, not just its name. Keyed by doc_id (like _merge_provenance
+    keys by source string): a source already present — a paragraph repeated within one document, or a re-ingest
+    of the same file — keeps its first-seen span rather than being appended twice."""
+    if any(s.doc_id == doc_id for s in existing):
+        return existing
+    return existing + (corpus.SourceRef(doc_id, loc_start, loc_end, loc_page),)
+
+
 def _chunk(text: str) -> list[tuple[str, int, int]]:
     """Split a document into chunks on blank-line paragraph boundaries, returning each chunk's text and its
     LOCATOR: a character-offset span [start, end) such that text[start:end] == chunk_text (docs/02 L2.4
@@ -137,8 +150,11 @@ def ingest_dir(corpus_dir: str, store_path: str) -> int:
                 # was chunked from; a later identical source contributes provenance, not a competing span.
                 i = by_hash[h]
                 merged = _merge_provenance(rows[i].provenance, provenance)
-                if merged != rows[i].provenance:
-                    rows[i] = replace(rows[i], provenance=merged)
+                # The locator must FOLLOW provenance to the new source (24L24-F3C): this source carries the
+                # same content at loc_start:loc_end in ITS OWN document, a distinct citable span.
+                merged_sources = _merge_sources(rows[i].sources, doc_id, loc_start, loc_end, 0)
+                if merged != rows[i].provenance or merged_sources != rows[i].sources:
+                    rows[i] = replace(rows[i], provenance=merged, sources=merged_sources)
                 continue
             vec = embed.embed(chunk_text)               # raises EmbedError → run fails closed, nothing written
             by_hash[h] = len(rows)
@@ -155,6 +171,9 @@ def ingest_dir(corpus_dir: str, store_path: str) -> int:
                 loc_page=0,                    # text path: no pagination (LIVE OCR/Docling owns page anchors)
                 ingest_id=ingest_id,           # this provisioning run's identity (field 3)
                 ingest_time=ingest_time,
+                # This chunk's first-seen source, with its own span (invariant (h); 24L24-F3C). Later
+                # identical content from another document accumulates its own SourceRef here at dedup.
+                sources=(corpus.SourceRef(doc_id, loc_start, loc_end, 0),),
             ))
 
     if not rows:

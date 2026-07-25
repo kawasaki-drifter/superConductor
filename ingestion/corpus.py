@@ -32,6 +32,21 @@ CREATE TABLE IF NOT EXISTS corpus_chunk (
 );
 CREATE VIRTUAL TABLE IF NOT EXISTS corpus_fts USING fts5(text, content='corpus_chunk', content_rowid='rowid');
 
+-- Per-source locators, verbatim from services/knowledge/store.go (invariant (h); 24L24-F3C). chunk↔provenance
+-- is many-to-many (24L24-F1); the locator follows — each contributing source carries its OWN character-offset
+-- span into THAT source, so a deduped chunk naming N sources is citable inside every one of them, not just the
+-- first. One row per (chunk, contributing source); seq preserves accumulation order. The serving store's
+-- migrate() re-runs this with IF NOT EXISTS and finds nothing to do — the two schemas must agree exactly.
+CREATE TABLE IF NOT EXISTS corpus_chunk_source (
+    chunk_id  TEXT    NOT NULL REFERENCES corpus_chunk(id),
+    seq       INTEGER NOT NULL DEFAULT 0,
+    doc_id    TEXT    NOT NULL DEFAULT '',
+    loc_start INTEGER NOT NULL DEFAULT 0,
+    loc_end   INTEGER NOT NULL DEFAULT 0,
+    loc_page  INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (chunk_id, seq)
+);
+
 -- Ingestion-owned embedding sidecar. corpus_chunk carries no embedding column (store.go); the vector INDEX
 -- (sqlite-vec, docs/01 §7) is L2.5's retrieval funnel and is unbuilt, so its shape is not invented here.
 -- This table records that every chunk WAS embedded and its dimension — the honest, present-and-dimensioned
@@ -42,6 +57,17 @@ CREATE TABLE IF NOT EXISTS corpus_embedding (
     embedding BLOB    NOT NULL
 );
 """
+
+
+@dataclass(frozen=True)
+class SourceRef:
+    """One contributing source's OWN locator for a deduped chunk (invariant (h); 24L24-F3C). doc_id is the
+    source that appears in the chunk's provenance; the span is a character-offset locator INTO THAT source
+    (str indices == Go runes, docs/02 L2.4 field 2 units)."""
+    doc_id: str
+    loc_start: int
+    loc_end: int
+    loc_page: int
 
 
 @dataclass(frozen=True)
@@ -62,6 +88,12 @@ class ChunkRow:
     loc_page: int
     ingest_id: str
     ingest_time: str
+    # PER-SOURCE locators (invariant (h); 24L24-F3C). One SourceRef per contributing source named in
+    # provenance (the first-seen source included), accumulation-ordered. The scalar loc_* above stay the
+    # first-seen (doc_id) source's span — g24g binds them; these carry each source's OWN span so a deduped
+    # chunk naming N sources is citable inside every one of them (a single shared span mis-cites all but the
+    # first). Defaults to empty so this dataclass stays constructible from older call sites.
+    sources: tuple[SourceRef, ...] = ()
 
 
 def write(store_path: str, rows: list[ChunkRow]) -> None:
@@ -93,6 +125,14 @@ def write(store_path: str, rows: list[ChunkRow]) -> None:
                 "INSERT INTO corpus_embedding (chunk_id, dim, embedding) VALUES (?, ?, ?)",
                 (r.id, r.dim, r.embedding),
             )
+            # Per-source locators (invariant (h); 24L24-F3C): one row per contributing source, seq-ordered so
+            # Retrieve returns them in accumulation order. Every chunk has at least its own first-seen source.
+            for seq, s in enumerate(r.sources):
+                conn.execute(
+                    "INSERT INTO corpus_chunk_source "
+                    "(chunk_id, seq, doc_id, loc_start, loc_end, loc_page) VALUES (?, ?, ?, ?, ?, ?)",
+                    (r.id, seq, s.doc_id, s.loc_start, s.loc_end, s.loc_page),
+                )
         conn.commit()
         conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")
     except BaseException:

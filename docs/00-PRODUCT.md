@@ -41,14 +41,7 @@ These are not features to be traded away for velocity. They **are** the product.
 - **The tier is bound to the weights, not the name.** A hash-verified loadout, fail-closed on mismatch.
 - **Grounding and citation are structural**, not a prompt instruction. An answer that cannot cite says so.
 - **Prompt-injection defence is always on, in every mode.** The corpus is untrusted text; a poisoned document
-  is an attack, not a use case. **The untrusted surface is EXTERNAL DATA — the corpus and any network-origin
-  observation content — not the operator's own query.** This is a single-operator field appliance: the operator
-  is the trusted principal driving the box, not an adversary against it, so the query is trusted input while
-  every datum the box INGESTS or RETRIEVES is screened + spotlighted before it reaches the model (24RT-P1,
-  matching v2's corpus/network-origin screening scope). The load-bearing guarantee holds regardless of who
-  asks: no input — corpus, feed, or coerced query — can produce a *measured* claim citing a source for a value
-  the source does not contain (§27, gated by the red-team grounding-boundary eval). A jailbroken *query* can at
-  most get ungrounded conversational play-along; it can never launder a fabricated grounded fact.
+  is an attack, not a use case.
 - **Provenance classes never launder.** *Measured* (from the corpus), *inferred* (the model's reasoning), and
   *computed-by-ad-hoc-code* are distinct and stay distinct. An ad-hoc computation can never be silently cited
   as a grounded fact.

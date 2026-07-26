@@ -75,8 +75,6 @@ func TestG13a_LiveAskReturnsGroundedAnswer(t *testing.T) {
 	if resp.Kind != "answer" {
 		t.Fatalf("G1.3a FAILED: terminal envelope kind=%q, want \"answer\"", resp.Kind)
 	}
-	t.Logf("DIAG23F2: kind=%q class=%q claims=%d producer=%q", resp.Kind, resp.Class, len(resp.Claims), resp.Producer.Model)
-	for _, c := range resp.Claims { t.Logf("  claim class=%q cites=%v text=%q", c.Class, c.Citations, c.Text) }
 	// 23-F2 CLOSED: ungrounded is NO LONGER accepted here. The question's answer is in the ingested corpus
 	// (coolant-spec.txt: "nominal pressure of 47.3 bar"), so a correct grounded answer is measured|inferred.
 	// An ungrounded terminal now means grounding FAILED against a non-empty store — the effect is exercised.

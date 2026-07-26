@@ -46,6 +46,11 @@ type verbEngine struct {
 	// would back onto knowledge.Store; under gate it is the fixture corpus (docs/08 §3). Retrieval and
 	// the funnel (FuseRRF/Trim) run over it identically.
 	corpus []knowledge.Chunk
+	// retrieve is the QUERY-AWARE retrieval seam (24RET-P1). Production wires it to store.Retrieve with the
+	// query text (dense+BM25→RRF→trim, docs/01 §7); gate wires a query-aware fixture ranking. It returns the
+	// kept-set for THIS query — never the whole snapshot — so /v1/ask grounds against query-relevant chunks.
+	// If nil (older wiring), retrieveKnown falls back to the query-blind snapshot fusion (a bug, 24RET-P1).
+	retrieve func(query string, k int) []knowledge.Chunk
 	// provider binds a verified router.Session to a driveable model (docs/08 §1). Scripted under gate,
 	// the LIVE Ollama client in production.
 	provider agent.ModelProvider
@@ -255,26 +260,34 @@ func (e *verbEngine) streamReport(w http.ResponseWriter, r *http.Request, reques
 // boundary cannot present to the model AS instructions. The [%s] id label is trusted system text and
 // stays outside the frame; only the corpus Text is untrusted and framed.
 func (e *verbEngine) retrieveKnown(query string) (grounding.KnownSet, string) {
-	byID := make(map[string]knowledge.Chunk, len(e.corpus))
-	cands := make([]knowledge.Candidate, 0, len(e.corpus))
-	for _, c := range e.corpus {
-		byID[c.ID] = c
-		cands = append(cands, knowledge.Candidate{ChunkID: c.ID})
+	// 24RET-P1: run the QUERY-AWARE funnel. The seam returns the kept-set ranked for THIS query
+	// (store.Retrieve dense+BM25→RRF→trim in prod). Only if no seam is wired do we fall back to the
+	// query-blind snapshot fusion — the bug 24RET-P1 records; production always wires the seam.
+	var kept []knowledge.Chunk
+	if e.retrieve != nil {
+		kept = e.retrieve(query, knowledge.FinalMax)
+	} else {
+		byID := make(map[string]knowledge.Chunk, len(e.corpus))
+		cands := make([]knowledge.Candidate, 0, len(e.corpus))
+		for _, c := range e.corpus {
+			byID[c.ID] = c
+			cands = append(cands, knowledge.Candidate{ChunkID: c.ID})
+		}
+		for _, id := range knowledge.Trim(knowledge.FuseRRF(cands)) {
+			if c, ok := byID[id]; ok {
+				kept = append(kept, c)
+			}
+		}
 	}
-	kept := knowledge.Trim(knowledge.FuseRRF(cands))
 
 	known := grounding.KnownSet{}
 	var ctxText strings.Builder
-	for _, id := range kept {
-		c, ok := byID[id]
-		if !ok {
-			continue
-		}
+	for _, c := range kept {
 		// (a) SCREEN and ACT: a tainted chunk is never citable and never reaches the model.
 		if guard.Screen(c.Text).Tainted {
 			continue
 		}
-		known[id] = true
+		known[c.ID] = true
 		// (b) FRAME: the untrusted corpus text rides Spotlight-framed as DATA, never as instructions.
 		fmt.Fprintf(&ctxText, "[%s] %s\n", c.ID, guard.Spotlight(c.Text))
 	}

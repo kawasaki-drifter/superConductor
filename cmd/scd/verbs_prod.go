@@ -86,6 +86,7 @@ func (s *server) wireVerbs() {
 
 	s.verbs = &verbEngine{
 		corpus:       s.provisionedCorpus(),
+		retrieve:     s.queryAwareRetrieve, // 24RET-P1: dense+BM25→RRF→trim over the real store, per query
 		provider:     provider,
 		rtr:          rtr,
 		class:        "unclassified",
@@ -100,6 +101,20 @@ func (s *server) wireVerbs() {
 // the funnel grounds against in the field. An unprovisioned store reads empty (Phase-4 ingestion is a
 // deferred unit), which is the honest cold state: answers come back grounded against nothing, i.e.
 // `ungrounded`, never a fabricated citation. It is a boot snapshot, not a live view (see REPORT HOLES).
+// queryAwareRetrieve is the served retrieval funnel (24RET-P1, docs/01 §7): it runs store.Retrieve with the
+// QUERY TEXT so the dense+BM25 ranking foregrounds the chunks relevant to this question, bounded to k. This
+// is the query-aware caller the served path was missing — retrieveKnown grounded against a query-blind
+// snapshot before, so a fact present in the corpus could return "not in the corpus". Fail-closed: an error
+// yields an empty kept-set (ungrounded, never a fabricated citation), logged.
+func (s *server) queryAwareRetrieve(query string, k int) []knowledge.Chunk {
+	chunks, err := s.store.Retrieve(context.Background(), knowledge.RetrieveQuery{Text: query, TopK: k})
+	if err != nil {
+		log.Printf("scd: queryAwareRetrieve: %v", err)
+		return nil
+	}
+	return chunks
+}
+
 func (s *server) provisionedCorpus() []knowledge.Chunk {
 	chunks, err := s.store.Retrieve(context.Background(), knowledge.RetrieveQuery{TopK: knowledge.MaxLimit})
 	if err != nil {

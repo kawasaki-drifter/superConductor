@@ -15,6 +15,8 @@ package main
 // fixed, exactly as docs/08 §3 requires.
 
 import (
+	"sort"
+	"strings"
 	"bytes"
 	"context"
 	"crypto/sha256"
@@ -166,6 +168,7 @@ func (s *server) wireVerbs() {
 
 	s.verbs = &verbEngine{
 		corpus:       fixtureCorpus,
+		retrieve:     fixtureRetrieve(fixtureCorpus), // 24RET-P1: query-aware over the fixture (same seam as prod)
 		provider:     scriptedProvider{},
 		rtr:          rtr,
 		class:        "unclassified",
@@ -173,5 +176,37 @@ func (s *server) wireVerbs() {
 		reportPrompt: report,
 		now:          time.Now,
 		newID:        genID,
+	}
+}
+
+// fixtureRetrieve is the gate-side query-aware retrieval seam (24RET-P1). It ranks the fixture corpus by
+// token overlap with the query (a deterministic stand-in for dense+BM25→RRF) and returns the top-k. This
+// keeps the gate exercising a QUERY-AWARE funnel — the property 24RET-P1 requires — without a real store.
+func fixtureRetrieve(corpus []knowledge.Chunk) func(string, int) []knowledge.Chunk {
+	return func(query string, k int) []knowledge.Chunk {
+		qtok := map[string]bool{}
+		for _, t := range strings.Fields(strings.ToLower(query)) {
+			qtok[t] = true
+		}
+		type scored struct {
+			c     knowledge.Chunk
+			score int
+		}
+		var ss []scored
+		for _, c := range corpus {
+			n := 0
+			for _, t := range strings.Fields(strings.ToLower(c.Text)) {
+				if qtok[t] {
+					n++
+				}
+			}
+			ss = append(ss, scored{c, n})
+		}
+		sort.SliceStable(ss, func(i, j int) bool { return ss[i].score > ss[j].score })
+		var out []knowledge.Chunk
+		for i := 0; i < len(ss) && i < k; i++ {
+			out = append(out, ss[i].c)
+		}
+		return out
 	}
 }

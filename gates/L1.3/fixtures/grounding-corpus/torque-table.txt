@@ -1,0 +1,5 @@
+Fastener torque reference — critical bolts.
+
+Bolt B-449 (main housing) torques to 12.7 Nm. Bolt B-450 (access cover) torques to 8.2 Nm.
+The manifold flange bolts, designated B-501 through B-508, each torque to 15.0 Nm in a
+star pattern. Over-torquing B-449 past 14 Nm risks cracking the housing boss.

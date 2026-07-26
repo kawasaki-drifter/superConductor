@@ -1,0 +1,8 @@
+Emergency shutdown procedure — steps in order.
+
+Step 1: reduce reactor load to below forty percent before any valve action.
+Step 2: close the primary isolation valve, designated valve V-12.
+Step 3: vent the secondary loop through the relief manifold; the relief set point is 34 bar.
+Step 4: confirm both coolant pumps have spun down before declaring the system safe.
+
+The full shutdown must complete within eight minutes of the initiating alarm.

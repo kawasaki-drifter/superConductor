@@ -5,6 +5,12 @@ destroys the data (crypto-shred). Capture-response passive, zeroize scope total 
 
 ## What is gated
 
+**Deterministic gate (runs in the loop, no signing):**
+- **G-L23e — zeroize whole-volume canary scan.** Write a canary through the sealed store, zeroize
+  (crypto-shred the DEK), then scan EVERY file on the volume (DB, WAL, journal, temp, scratch) — zero
+  plaintext hits. "Don't reason where plaintext might be; search for it." Mutant `g-l23e-plaintext-wal`
+  (a plaintext-WAL store) verified RED — the gate has teeth against the classic SQLite leak.
+
 **Effect gates (LIVE — `//go:build livegate`, signed Apple-Development binary on Apple Silicon):**
 - **G-L23a — software wrapping key REFUSED.** A software P-256 key with the right shape is rejected
   (`ErrNotSEResident`), never accepted-and-logged-as-SE. This is the v1 defect (accepted a software key,
@@ -27,9 +33,8 @@ Therefore NOT yet proven, and still owed:
    provisioning profile carrying `AJSNGY33QQ`. Same `kSecAttrTokenIDSecureEnclave` call; a provisioning-time
    packaging concern, not a property gap. **UAT: build the signed .app + profile, prove a key survives a
    reboot.**
-2. **The zeroize canary scan** — docs/02 L2.3's second gate: write a canary, zeroize, scan the whole volume
-   (DB, journal, WAL, temp, scratch) → zero hits. *Don't reason where plaintext might be; search for it.*
-   This is a deterministic filesystem gate, buildable next, not blocked on hardware.
+2. **~~The zeroize canary scan~~ — DONE (G-L23e, 2026-07-26).** Deterministic, mutant-proven RED against a
+   plaintext-WAL store. `services/seal.SealedStore` models the invariant the real wiring must satisfy.
 3. **Wiring the seal into services/knowledge** — the store's DEK actually sealed by services/seal at rest.
 
 ## Forbidden
@@ -40,4 +45,5 @@ Therefore NOT yet proven, and still owed:
 ## Change log
 | Date | Change | Reason |
 |---|---|---|
-| 2026-07-26 | Created. Seal security property PROVEN on M5 (G-L23a–d), ephemeral SE key. | First hardware proof of docs/00 §3's core claim. Persistence (profile), zeroize canary scan, and store wiring remain — recorded, not hidden. |
+| 2026-07-26 | Created. Seal security property PROVEN on M5 (G-L23a–d), ephemeral SE key. | First hardware proof of docs/00 §3's core claim. |
+| 2026-07-26 | **G-L23e zeroize canary scan built + mutant-proven** (deterministic). | docs/02 L2.3 gate 2. `SealedStore` invariant: everything at rest is ciphertext; zeroize = crypto-shred; whole-volume scan finds zero plaintext. Catches the plaintext-WAL leak. Remaining: persistence (profile) + wire seal into services/knowledge. |

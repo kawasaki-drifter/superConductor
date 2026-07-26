@@ -1,0 +1,12 @@
+== L2.3 seal-fails-closed livegate — PROVEN on M5 ==
+Date: 2026-07-26  Box: Apple M5 Pro / macOS 26.5.1  Identity: DUQ6HW6GK5 (Team AJSNGY33QQ)
+Path: gates/L2.3 + services/seal, ephemeral SE wrapping key (no entitlement/profile)
+
+G-L23a PASS: software P-256 wrapping key REFUSED (not SE-resident) — the v1 defect, closed
+G-L23b PASS: DEK sealed under SE key + unsealed round-trip; wrapping key SE-resident
+G-L23c PASS: tampered sealed blob REFUSED (fail closed, no degrade-to-open)
+G-L23d PASS: blob sealed under a destroyed SE key cannot be unsealed by another key (crypto-shred)
+PASS
+
+Scope: security property proven. Persistence-across-reboot (needs provisioning profile), the zeroize
+whole-volume canary scan (deterministic, next), and seal-into-services/knowledge wiring remain.

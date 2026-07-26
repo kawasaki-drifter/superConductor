@@ -1,0 +1,25 @@
+== PERSISTENT Secure Enclave key — cross-process custody PROVEN on the current M5 ==
+Date:      2026-07-26
+Box:       Apple M5 Pro (daves-MacBook-Pro), macOS 26.5.1
+Identity:  Apple Development: dave@davehill.org (DUQ6HW6GK5)  [account Team ID AJSNGY33QQ]
+Profile:   Mac Team Provisioning Profile (Team AJSNGY33QQ, keychain-access-groups AJSNGY33QQ.*)
+           2d0cc525-41e4-4d37-ae1d-88abd9a716af.provisionprofile (Xcode 26 auto-generated)
+Access grp: AJSNGY33QQ.com.superconductor.app  (covered by the profile's AJSNGY33QQ.* wildcard)
+Path:      packaging/se-persist-gate + scripts/se-persistent-hardware-test.sh (signed .app, embedded profile)
+
+(proc 1) create : permanent SE key created, non-extractable, signed a fixed digest
+                  PUB BGhMqCUX816vqMk9ZQac7bwjjiWj6dT/+esHXihHQw4V...
+(proc 2, FRESH) use : FOUND the persisted key in a new process + signed (cross-process custody)
+                  both sigs verify against the create-process pubkey -> SAME key
+(proc 3) delete : key deleted (crypto-shred of the device identity)
+(proc 4, FRESH) checkgone : key gone after delete
+
+RESULT: PERSISTENT SE KEY GATE PASSED — creates (no errSecMissingEntitlement), non-extractable,
+        PERSISTS ACROSS PROCESSES, deletes. This is the property the ephemeral gate structurally
+        cannot show; it is what reboot-persistence of the L2.3 seal rests on.
+
+Significance: the L2.3 seal is now proven END TO END on hardware — ephemeral property (G-L23a-d),
+zeroize canary (G-L23e), wired into the real store (G-L23f), orphan-sweep (G-L23g), AND persistent
+cross-process key custody (this run). The production seal can use isPermanent=true so the sealed
+store reopens under the SAME SE-held key across a restart, while zeroize (delete the key) still
+crypto-shreds. The last unreachable-by-prover line in the at-rest core is closed.

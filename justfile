@@ -59,13 +59,18 @@ tripwire:
     set -uo pipefail
     echo "== TRIPWIRES — deterministic, executed this round (PROMPT-PROVE §3) =="
     go test -tags gate -count=1 \
-      -run 'TestGStoreI_TraversalTagFailsClosed|TestG22a_RecordIsAppendOnly|TestG22g_RecordRefusesRawDML|TestG12g_SandboxProvenanceIsComputedOnly' \
+      -run 'TestGStoreI_TraversalTagFailsClosed|TestG22a_RecordIsAppendOnly|TestG22g_RecordRefusesRawDML|TestG_L22h_RecordTamperEvident|TestG12g_SandboxProvenanceIsComputedOnly' \
       ./gates/STORE/ ./gates/L2.2/ ./gates/L1.2/
     det=$?
+    # deterministic seal tripwires (no signing needed): zeroize canary + orphan-scratch sweep
+    go test -tags gate -count=1 -run 'TestG_L23e_ZeroizeCanaryScan|TestG_L23g_OrphanScratchSwept' ./gates/L2.3/
+    det2=$?
+    [ "$det2" -ne 0 ] && det=$det2
     echo ""
     echo "  no-unauthenticated-file-read  -> STORE/TestGStoreI_TraversalTagFailsClosed   [gstorei-revert-traversal-guard]"
     echo "  record-append-only (surface)  -> L2.2/TestG22a_RecordIsAppendOnly            [g22a-add-delete-method]"
     echo "  record-append-only (EFFECT)   -> L2.2/TestG22g_RecordRefusesRawDML           [g22g-drop-triggers]"
+    echo "  record-tamper-EVIDENT (DDL)   -> L2.2/TestG_L22h_RecordTamperEvident         [g-l22h-verify-noop]"
     echo "  provenance-never-launders     -> L1.2/TestG12g_SandboxProvenanceIsComputedOnly [g12g-launder-measured]"
     echo ""
     echo "== TRIPWIRES — unreachable-per-round (LIVE hardware / unbuilt), NOT proven by this target =="
@@ -73,7 +78,11 @@ tripwire:
     echo "        go test -tags 'gate livegate' -count=1 -run TestG12a_NetworkDeniedByEnforcement ./gates/L1.2/"
     echo "  provenance-never-launders(tier)-> L1.3/TestG13e_MlxLabelledSwapStillRefused (LIVE)"
     echo "        go test -tags 'gate livegate' -count=1 -run TestG13e ./gates/L1.3/"
-    echo "  seal-fails-closed             -> L2.3 (UNBUILT LIVE/SE unit — no gate exists yet)"
+    echo "  seal-fails-closed             -> L2.3/TestG_L23{a..d} (LIVE/SE — PROVEN on M5 2026-07-26)"
+    echo "        (sign first) codesign --force --sign \"\$SC_SIGN_IDENTITY\" the test binary; ephemeral SE key, no entitlement"
+    echo "        go test -tags 'gate livegate' -count=1 -run TestG_L23 ./gates/L2.3/   # + G-L23e canary (deterministic):"
+    echo "        go test -tags gate -count=1 -run TestG_L23e ./gates/L2.3/"
+    echo "  zeroize-crypto-shred          -> L2.3/TestG_L23e (deterministic canary scan — runs unsigned)"
     echo ""
     if [ "$det" -ne 0 ]; then
       echo "TRIPWIRE FAILED: a load-bearing property regressed. This is not a unit acceptance — it is unrecoverable-in-field. STOP."

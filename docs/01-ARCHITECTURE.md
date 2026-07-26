@@ -301,9 +301,14 @@ and Provision are domain-neutral; only a *map* would not be, and there is no map
    > - **The real signal needs root.** `powermetrics thermal_pressure` / power-headroom is the only richer
    >   signal, and it is privileged — a supervisor-side sampler feeding the governor is the delivery path; no
    >   non-privileged GPU-thermal signal exists on this hardware (measured, cool box, no sudo).
-   > - **[UAT — OPEN, needs Dave + sudo]** Does genuine thermal pressure escalate under sustained GPU load
-   >   while `thermalState` still reads fair? A hot/cool `powermetrics` run answers it and gives the governor
-   >   its real trigger. Not automatable, not portable code — hardware UAT.
+   > - **[RESOLVED — v2 measured, 2026-07-13, 30-min sudo soak on this M5-class box.]** ANSWERED: `powermetrics`
+   >   thermal-pressure DID escalate Nominal→Moderate→Heavy under load while `thermalState` stayed `fair`
+   >   (confirming the under-report), AND the honest full load reached `THERMALLY_WITHIN_ENVELOPE` — climbs to
+   >   fair/heavy and HOLDS, never critical. The box is thermally SAFE under real load. The freq-cap trigger
+   >   was built, live-falsified (idle false-positive + shed runaway) and REVERTED; the governor ships on
+   >   `thermalState` alone with the `powermetrics` read telemetry-only. The one follow-on (force-critical to
+   >   fire the actuator's shed steps, v2 'P1b') is optional hardening, not a core gap — real load never
+   >   reaches critical, so the shed steps are a safety net that hasn't needed to fire. NOT an open UAT item.
 3. **No network pip, ever.** Compiled binaries; vendored wheelhouse where Python is unavoidable.
 4. **Bounded "AI fixes itself."** The model emits a **structured object whose `playbook_id` is a schema enum**
    — so an off-list action *cannot be generated*; the broker's allow-list is the **second** line of defence,

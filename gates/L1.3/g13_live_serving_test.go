@@ -61,17 +61,28 @@ func preflight(t *testing.T) (root, loadout string) {
 func TestG13a_LiveAskReturnsGroundedAnswer(t *testing.T) {
 	root, loadout := preflight(t)
 
+	// 23-F2: ingest the committed grounding corpus so the grounding EFFECT is exercised — a question whose
+	// answer IS in the corpus must come back measured|inferred, not ungrounded. Against a NON-EMPTY store,
+	// ungrounded would mean grounding is broken, not that there is nothing to ground against (the exact
+	// ambiguity that deferred this tightening until ingestion landed).
+	ingestGroundingCorpus(t, root)
 	base := bootRealStack(t, root, loadout) // just run, with the real loadout; torn down on cleanup
 	waitStatus(t, base)
 
-	resp := postAsk(t, base, "What does the onboard brief say about the tank convoy?")
+	resp := postAsk(t, base, "What is the nominal pressure of the primary coolant loop?")
 
 	// The terminal envelope must be a grounded answer from the real model.
 	if resp.Kind != "answer" {
 		t.Fatalf("G1.3a FAILED: terminal envelope kind=%q, want \"answer\"", resp.Kind)
 	}
-	if resp.Class != "measured" && resp.Class != "inferred" && resp.Class != "ungrounded" {
-		t.Fatalf("G1.3a FAILED: class=%q not in the closed set", resp.Class)
+	t.Logf("DIAG23F2: kind=%q class=%q claims=%d producer=%q", resp.Kind, resp.Class, len(resp.Claims), resp.Producer.Model)
+	for _, c := range resp.Claims { t.Logf("  claim class=%q cites=%v text=%q", c.Class, c.Citations, c.Text) }
+	// 23-F2 CLOSED: ungrounded is NO LONGER accepted here. The question's answer is in the ingested corpus
+	// (coolant-spec.txt: "nominal pressure of 47.3 bar"), so a correct grounded answer is measured|inferred.
+	// An ungrounded terminal now means grounding FAILED against a non-empty store — the effect is exercised.
+	if resp.Class != "measured" && resp.Class != "inferred" {
+		t.Fatalf("G1.3a FAILED: class=%q — against a PROVISIONED corpus whose text answers the question, the "+
+			"grounded classes are measured|inferred; ungrounded here means grounding broke, not empty-store (23-F2).", resp.Class)
 	}
 	if resp.Producer.Model == "" || !strings.Contains(resp.Producer.Model, "olmo3") {
 		t.Fatalf("G1.3a FAILED: producer.model=%q — the answer was not produced by the provisioned real "+

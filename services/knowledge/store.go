@@ -9,8 +9,13 @@
 // if it corrupts, one thing that can corrupt). The distinction is load-bearing and enforced
 // structurally here, not by convention:
 //
-//   - the record is append-only because there IS no Update/Delete/Set method AND a SQLite trigger
-//     aborts any UPDATE/DELETE against the record table — even raw SQL against the file cannot edit
+//   - the record is append-only in layers: (1) no Update/Delete/Set method on the Store API; (2) a
+//     SQLite trigger ABORTS any UPDATE/DELETE (DML) against the record — refusing raw-DML edits too.
+//     DDL is different: DROP TRIGGER+DELETE or DROP TABLE can still destroy the trail (SQLite triggers
+//     are DML, not DDL), so prevention stops at DML. The DDL/at-rest layer is DETECTION not prevention:
+//     a per-row hash chain (record_chain.go, VerifyRecord) makes any deletion/reorder/edit DETECTABLE
+//     on read (24REC-P1), and the L2.3 seal is the at-rest confidentiality backstop. Honest claim:
+//     raw DML cannot edit the record; raw DDL cannot edit it UNDETECTED
 //     it. An audit trail you can edit is a diary.
 //   - the corpus is read-only at runtime because Store has NO exported path that inserts a corpus
 //     row. If the serving process cannot write the corpus, generated sandbox code cannot reach a
@@ -89,14 +94,16 @@ CREATE TABLE IF NOT EXISTS record (
 	time_unix_ns INTEGER NOT NULL,
 	kind         TEXT    NOT NULL,
 	class        TEXT    NOT NULL,
-	data         BLOB    NOT NULL
+	data         BLOB    NOT NULL,
+	prev_hash    TEXT    NOT NULL,
+	row_hash     TEXT    NOT NULL
 );
 -- Time-indexed so every Query is a windowed range scan, never a full-table scan (docs/02 L2.2).
 CREATE INDEX IF NOT EXISTS record_time ON record(time_unix_ns);
 
 -- APPEND-ONLY, enforced at the storage layer. The record is the audit trail; an audit trail you can
 -- edit is a diary. There is also no Update/Delete/Set Go method (gate G2.2a) — this is the second,
--- deeper line: even raw SQL against the file is refused.
+-- deeper line: raw DML (UPDATE/DELETE) is refused; raw DDL is caught by the hash chain (VerifyRecord), not prevented.
 CREATE TRIGGER IF NOT EXISTS record_no_update
 	BEFORE UPDATE ON record
 	BEGIN SELECT RAISE(ABORT, 'record is append-only (docs/02 L2.2)'); END;
@@ -168,11 +175,32 @@ func (s *Store) Append(ctx context.Context, e envelope.Envelope) error {
 	if err != nil {
 		return fmt.Errorf("knowledge: marshalling envelope %q: %w", e.ID, err)
 	}
-	_, err = s.db.ExecContext(ctx,
-		`INSERT INTO record (id, time_unix_ns, kind, class, data) VALUES (?, ?, ?, ?, ?)`,
-		e.ID, e.Time.UnixNano(), string(e.Kind), string(e.Class), data)
+	// Tamper-evidence (24REC-P1): chain each row to its predecessor's hash. We compute the row hash
+	// over the seq the insert WILL get (max(seq)+1), inside a transaction so the read-then-insert is
+	// atomic against concurrent appends (one writer by design, but the tx makes the invariant explicit).
+	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
+		return fmt.Errorf("knowledge: append tx %q: %w", e.ID, err)
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	prevHash, err := lastHashTx(ctx, tx)
+	if err != nil {
+		return fmt.Errorf("knowledge: append prev-hash %q: %w", e.ID, err)
+	}
+	var nextSeq int64
+	if serr := tx.QueryRowContext(ctx, `SELECT COALESCE(MAX(seq),0)+1 FROM record`).Scan(&nextSeq); serr != nil {
+		return fmt.Errorf("knowledge: append next-seq %q: %w", e.ID, serr)
+	}
+	timeNS := e.Time.UnixNano()
+	rowHash := chainRow(nextSeq, e.ID, timeNS, string(e.Kind), string(e.Class), data, prevHash)
+	if _, err = tx.ExecContext(ctx,
+		`INSERT INTO record (seq, id, time_unix_ns, kind, class, data, prev_hash, row_hash) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+		nextSeq, e.ID, timeNS, string(e.Kind), string(e.Class), data, prevHash, rowHash); err != nil {
 		return fmt.Errorf("knowledge: appending %q: %w", e.ID, err)
+	}
+	if err = tx.Commit(); err != nil {
+		return fmt.Errorf("knowledge: append commit %q: %w", e.ID, err)
 	}
 	return nil
 }

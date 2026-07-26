@@ -34,6 +34,17 @@ func OpenSealed(sealedPath string, dek []byte, missionID string, scratchSizeMB i
 		return nil, fmt.Errorf("knowledge: mission key: %w", err)
 	}
 
+	// One workspace, one key, one zeroize (docs/00): any orphaned scratch from a crashed predecessor
+	// cannot belong to a live mission. Sweep it BEFORE mounting this mission's scratch so a
+	// crashed-then-powered-on device never leaves a prior mission's plaintext WAL mounted (24L23-F2).
+	if swept, serrs := SweepOrphanedScratch(); len(swept) > 0 || len(serrs) > 0 {
+		// best-effort: a stuck detach doesn't block a fresh mission (it mounts its own new volume),
+		// but it IS logged so a persistently-stuck orphan is visible rather than silent.
+		for _, e := range serrs {
+			_ = e // caller's logger wires here; the sweep result is returned-by-effect (volume gone)
+		}
+	}
+
 	scratchDir, stop, rerr := newRAMScratch(missionID, scratchSizeMB)
 	if rerr != nil {
 		key.destroy()

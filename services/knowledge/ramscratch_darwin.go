@@ -1,0 +1,47 @@
+//go:build darwin
+
+package knowledge
+
+import (
+	"crypto/rand"
+	"encoding/hex"
+	"fmt"
+	"os/exec"
+	"path/filepath"
+	"strings"
+)
+
+// newRAMScratch creates a RAM-BACKED (tmpfs-equivalent) volume via hdiutil for the mission's
+// decrypted working DB. This is a SECURITY control, not a convenience: a field device is exactly
+// the thing whose power is yanked / battery pulled / seized mid-op, which denies the clean
+// shutdown that the shred relies on. A RAM-backed working DB is cleared by PHYSICS on power loss,
+// so a seized powered-off device retains no plaintext on durable storage; the shred becomes the
+// clean-shutdown backstop, not the primary control. No sudo required.
+func newRAMScratch(missionID string, sizeMB int) (dir string, cleanup func(), err error) {
+	sectors := sizeMB * 1024 * 1024 / 512
+	out, err := exec.Command("hdiutil", "attach", "-nomount", fmt.Sprintf("ram://%d", sectors)).Output() // #nosec G204 -- fixed args
+	if err != nil {
+		return "", nil, fmt.Errorf("hdiutil attach ram disk: %w", err)
+	}
+	dev := strings.Fields(string(out))
+	if len(dev) == 0 {
+		return "", nil, fmt.Errorf("hdiutil returned no device")
+	}
+	node := dev[0]
+	b := make([]byte, 4)
+	_, _ = rand.Read(b)
+	vol := "sc-" + missionID + "-" + hex.EncodeToString(b)
+	if o, ferr := exec.Command("diskutil", "erasevolume", "HFS+", vol, node).CombinedOutput(); ferr != nil { // #nosec G204
+		_ = exec.Command("hdiutil", "detach", "-force", node).Run() // #nosec G204
+		return "", nil, fmt.Errorf("format ram disk: %w: %s", ferr, o)
+	}
+	dir = filepath.Join("/Volumes", vol)
+	cleanup = func() { _ = exec.Command("hdiutil", "detach", "-force", node).Run() } // #nosec G204
+	return dir, cleanup, nil
+}
+
+// scratchIsRAMBacked reports whether the resolved scratch dir is on a RAM-backed volume (a
+// /Volumes/sc-* hdiutil mount). Used to log + assert the security property.
+func scratchIsRAMBacked(dir string) bool {
+	return strings.HasPrefix(dir, "/Volumes/sc-")
+}

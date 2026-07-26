@@ -46,4 +46,5 @@ Therefore NOT yet proven, and still owed:
 | Date | Change | Reason |
 |---|---|---|
 | 2026-07-26 | Created. Seal security property PROVEN on M5 (G-L23a–d), ephemeral SE key. | First hardware proof of docs/00 §3's core claim. |
+| 2026-07-26 | **Seal WIRED into the real knowledge store** (ported from v2: `seal_crypto.go` mlock'd DEK, `seal_db.go` SealedDB, `ramscratch_*` RAM-backed scratch, `sealed_open.go` OpenSealed/Close/Zeroize). **G-L23f green**: canary through the REAL Append path, sealed on Close, zero plaintext (raw+base64) at rest. Two findings: 24L23-F1 (scan must cover base64), 24L23-F2 (abnormal-exit RAM-disk leak). | The seal now protects real mission data, not a reference store. Ports v2's proven sidecar-shred + close-before-shred + RLIMIT/mlock. |
 | 2026-07-26 | **G-L23e zeroize canary scan built + mutant-proven** (deterministic). | docs/02 L2.3 gate 2. `SealedStore` invariant: everything at rest is ciphertext; zeroize = crypto-shred; whole-volume scan finds zero plaintext. Catches the plaintext-WAL leak. Remaining: persistence (profile) + wire seal into services/knowledge. |

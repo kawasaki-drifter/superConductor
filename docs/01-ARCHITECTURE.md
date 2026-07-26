@@ -193,6 +193,13 @@ Mismatch ⇒ **fail closed**.
 > **(2) Provisioning profile.** The persistent key needs a provisioning profile carrying signing identity
 > `AJSNGY33QQ` — `docs/00`'s "briefly online, provisioned" step made concrete, a Dave-at-provisioning action
 > no gate can synthesise. v2 commits were `PARKED` on precisely this.
+> **[MEASURED 2026-07-26 — re-proven on THIS M5.]** The ephemeral non-extractability self-test (v2
+> `fdd72c1` path, extracted) ran green on the current M5 Pro / macOS 26.5.1 under identity `DUQ6HW6GK5`:
+> private-key export refused + in-Enclave ECDSA round-trip OK
+> (`docs/loadout-artifacts/se-hardware-runs/se-ephemeral-M5-2026-07-26.txt`). The SE primitive is confirmed
+> enforcing on this box — not inherited from the v2 machine. Persistent custody, per-gate logic, and
+> seal-fails-closed-at-rest remain the L2.3 build.
+>
 > **Net:** L2.3's livegate is written against a *known-good* SE primitive, not from scratch; the remaining work
 > is the per-gate handler logic and the provisioning profile, and the seal's *effect* is hardware UAT.
 

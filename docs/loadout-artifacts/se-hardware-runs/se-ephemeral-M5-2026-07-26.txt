@@ -1,0 +1,15 @@
+== Secure Enclave ephemeral non-extractability — RE-PROVEN on the current M5 ==
+Date:      2026-07-26
+Box:       Apple M5 Pro (daves-MacBook-Pro), macOS 26.5.1
+Identity:  Apple Development: dave@davehill.org (DUQ6HW6GK5)  [Team ID AJSNGY33QQ]
+Path:      standalone extract of v2 fdd72c1 signer_darwin.go (oa_ephemeral_selftest), ephemeral key, no entitlement, no profile
+
+RESULT: PROVEN — Secure Enclave enforces non-extractability
+        (SecKeyCopyExternalRepresentation on the private key refused)
+        + in-Enclave ECDSA sign/verify round-trip OK
+
+Significance: the kSecAttrTokenIDSecureEnclave primitive that L2.3's seal depends on is
+confirmed enforcing on THIS hardware/OS, not inherited from the v2 M5 run. This is the
+foundation for L2.3 engage/mint/unwrap; it does NOT yet prove per-gate handler logic,
+persistent-key custody (needs the provisioning profile), or seal-fails-closed at rest.
+Those remain the L2.3 build + its livegate.

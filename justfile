@@ -59,8 +59,8 @@ tripwire:
     set -uo pipefail
     echo "== TRIPWIRES — deterministic, executed this round (PROMPT-PROVE §3) =="
     go test -tags gate -count=1 \
-      -run 'TestGStoreI_TraversalTagFailsClosed|TestG22a_RecordIsAppendOnly|TestG22g_RecordRefusesRawDML|TestG_L22h_RecordTamperEvident|TestG12g_SandboxProvenanceIsComputedOnly' \
-      ./gates/STORE/ ./gates/L2.2/ ./gates/L1.2/
+      -run 'TestGStoreI_TraversalTagFailsClosed|TestG22a_RecordIsAppendOnly|TestG22g_RecordRefusesRawDML|TestG_L22h_RecordTamperEvident|TestG12g_SandboxProvenanceIsComputedOnly|TestG24i_InjectionTagged' \
+      ./gates/STORE/ ./gates/L2.2/ ./gates/L1.2/ ./gates/L2.4/
     det=$?
     # deterministic seal tripwires (no signing needed): zeroize canary + orphan-scratch sweep
     go test -tags gate -count=1 -run 'TestG_L23e_ZeroizeCanaryScan|TestG_L23g_OrphanScratchSwept' ./gates/L2.3/
@@ -72,6 +72,7 @@ tripwire:
     echo "  record-append-only (EFFECT)   -> L2.2/TestG22g_RecordRefusesRawDML           [g22g-drop-triggers]"
     echo "  record-tamper-EVIDENT (DDL)   -> L2.2/TestG_L22h_RecordTamperEvident         [g-l22h-verify-noop]"
     echo "  provenance-never-launders     -> L1.2/TestG12g_SandboxProvenanceIsComputedOnly [g12g-launder-measured]"
+    echo "  injection-tag-at-ingest       -> L2.4/TestG24i_InjectionTagged            [g24i-screen-never-tags]"
     echo ""
     echo "== TRIPWIRES — unreachable-per-round (LIVE hardware / unbuilt), NOT proven by this target =="
     echo "  sandbox-denies-network        -> L1.2/TestG12a_NetworkDeniedByEnforcement  (LIVE) "

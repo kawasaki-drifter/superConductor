@@ -98,6 +98,8 @@ tripwire:
     echo "        go test -tags gate -count=1 -run TestGGOd ./gates/guard-output/"
     echo "  guard-output-degrades-visible -> guard-output/TestGGOf_GuardOfflineDegradesVisibly [g-go-f-silent-brick]"
     echo "        go test -tags gate -count=1 -run TestGGOf ./gates/guard-output/"
+    echo "  guard-wire-withholds-block    -> guard-output/TestGGOWireB_UnsafeOperatorFacingWithheld [g-go-wire-b-no-withhold]"
+    echo "        go test -tags gate -count=1 -run TestGGOWireB ./gates/guard-output/"
     echo ""
     if [ "$det" -ne 0 ]; then
       echo "TRIPWIRE FAILED: a load-bearing property regressed. This is not a unit acceptance — it is unrecoverable-in-field. STOP."

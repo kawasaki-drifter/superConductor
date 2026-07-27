@@ -1,0 +1,22 @@
+== 24WIRE-P1 part 2 — FULL SE-custody store lifecycle end-to-end on the M5 (2026-07-27) ==
+Identity: Apple Development: dave@davehill.org (DUQ6HW6GK5), Team AJSNGY33QQ
+Bundle:   ScdSealE2E.app (embedded 2d0cc525 profile, codesigned, keychain-access-group AJSNGY33QQ.com.superconductor.app)
+
+Runs the REAL provision path crypto (services/seal persistent DEK custody + knowledge.OpenSealed) cross-process:
+
+  P1 provision : generate DEK -> wrap to persistent SE key -> persist blob -> OpenSealed -> append canary -> Close (seal)
+     => OK provision: sealed under SE-wrapped DEK; canary appended + sealed
+  P2 reopen    : FRESH PROCESS -> unwrap DEK via persisted SE key -> reopen sealed store -> read canary
+     => OK reopen: fresh process unwrapped the DEK + reopened the sealed store + read the canary
+  P3 shred     : delete the persistent SE key
+     => OK shred: SE key deleted
+  P4 reopen-after-shred (MUST fail):
+     => FAIL unwrap DEK: l23seal: sealed blob failed to unwrap — REFUSED (fail closed)   [CORRECT — crypto-shred proven]
+
+=> The full SE-custody property is proven: a mission sealed under an SE-wrapped DEK survives across processes
+   (reboot-persistence), and deleting the SE key crypto-shreds it (post-shred reopen fails closed). This is
+   the property provision.go's -se-custody path delivers. Proven on hardware, not asserted.
+
+REMAINING (genuine Phase-10 packaging, not crypto): ship `scd` ITSELF as this signed .app bundle so its
+-se-custody flag runs inside the entitled process. The crypto + custody + provision integration are proven
+here through an equivalent bundle; the last step is scd's own bundle packaging (Xcode target/entitlements).

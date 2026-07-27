@@ -50,7 +50,8 @@ const MaxLimit = 1000
 // only constructor, and the method set below is the entire surface — which is what makes "no corpus
 // write path" and "no record-mutation path" checkable properties rather than hopes.
 type Store struct {
-	db *sql.DB
+	db        *sql.DB
+	anchorKey []byte // 24REC-P2: MAC key for the record anchor; nil = structural-only until the seal wires (24WIRE-P1)
 }
 
 // Open opens (creating if absent) the one file. sqlite-vec + FTS5 + R-Tree in a single file is the
@@ -103,13 +104,30 @@ CREATE INDEX IF NOT EXISTS record_time ON record(time_unix_ns);
 
 -- APPEND-ONLY, enforced at the storage layer. The record is the audit trail; an audit trail you can
 -- edit is a diary. There is also no Update/Delete/Set Go method (gate G2.2a) — this is the second,
--- deeper line: raw DML (UPDATE/DELETE) is refused; raw DDL is caught by the hash chain (VerifyRecord), not prevented.
+-- deeper line: raw DML (UPDATE/DELETE) is refused; raw DDL is DETECTED by VerifyRecord — the hash chain (middle edits) + the out-of-table anchor (wipe/tail-truncation, 24REC-P2), not prevented; authenticated fully only once the anchor is MAC-keyed by the sealed mission key (24WIRE-P1).
 CREATE TRIGGER IF NOT EXISTS record_no_update
 	BEFORE UPDATE ON record
 	BEGIN SELECT RAISE(ABORT, 'record is append-only (docs/02 L2.2)'); END;
 CREATE TRIGGER IF NOT EXISTS record_no_delete
 	BEFORE DELETE ON record
 	BEGIN SELECT RAISE(ABORT, 'record is append-only (docs/02 L2.2)'); END;
+
+-- The record ANCHOR (24REC-P2): an out-of-record-table high-water mark — (count, tail_hash) plus a MAC
+-- — updated in the SAME transaction as every Append. It catches the two tamper cases the in-record hash
+-- chain CANNOT see because both leave a self-consistent surviving chain: a FULL WIPE (0 rows reads as a
+-- cold appliance) and TAIL-TRUNCATION (deleting the newest rows keeps count==lastSeq). VerifyRecord
+-- cross-checks the walked chain against this anchor: an empty/short record fails when the anchor says N
+-- rows with tail hash H existed. SEPARATE table (survives DROP TABLE record); the mac authenticates it
+-- so a DDL-capable attacker who ALSO rewrites the anchor is defeated ONLY when a MAC key is present (the
+-- sealed mission key, 24WIRE-P1). With no key (unsealed store today) the anchor is STRUCTURAL detection —
+-- it catches an attacker who truncates/wipes record but does not also rewrite the anchor; it is NOT proof
+-- against one who rewrites both. Single-row invariant: id=0.
+CREATE TABLE IF NOT EXISTS record_anchor (
+	id         INTEGER PRIMARY KEY CHECK (id = 0),
+	count      INTEGER NOT NULL,
+	tail_hash  TEXT    NOT NULL,
+	mac        TEXT    NOT NULL
+);
 
 -- The corpus. Read-only at runtime: no Store method inserts here — ingestion writes the file at
 -- provisioning (docs/05 §2). provenance is NOT NULL because citation is a requirement, not a nicety
@@ -198,6 +216,11 @@ func (s *Store) Append(ctx context.Context, e envelope.Envelope) error {
 		`INSERT INTO record (seq, id, time_unix_ns, kind, class, data, prev_hash, row_hash) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
 		nextSeq, e.ID, timeNS, string(e.Kind), string(e.Class), data, prevHash, rowHash); err != nil {
 		return fmt.Errorf("knowledge: appending %q: %w", e.ID, err)
+	}
+	// 24REC-P2: update the out-of-record-table high-water anchor in the SAME tx, so (count, tail_hash) and
+	// the row it attests commit atomically. count == nextSeq here (AUTOINCREMENT, no gaps on the append path).
+	if err = updateAnchorTx(ctx, tx, s, nextSeq, rowHash); err != nil {
+		return fmt.Errorf("knowledge: append anchor %q: %w", e.ID, err)
 	}
 	if err = tx.Commit(); err != nil {
 		return fmt.Errorf("knowledge: append commit %q: %w", e.ID, err)

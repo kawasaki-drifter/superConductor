@@ -22,6 +22,7 @@ import (
 	"log"
 	"net"
 	"net/http"
+	"crypto/ed25519"
 	"os"
 	"os/signal"
 	"path/filepath"
@@ -31,6 +32,7 @@ import (
 	"superconductor/api/wire"
 	"superconductor/core/capability"
 	"superconductor/services/knowledge"
+	"superconductor/services/operator"
 	"superconductor/services/router"
 )
 
@@ -55,6 +57,10 @@ type server struct {
 	// BUILD-QUEUE Phase 3). Nil unprovisioned (honest 501); wireCompute (compute_prod.go / compute_gate.go)
 	// is the one place it is set. Under gate it runs a scripted script through the REAL jail.
 	compute *computeEngine
+	// opShell is the operator-authorized privileged surface (24ZERO-P1). Nil until an operator pubkey is
+	// provided (-op-pubkey-file); when set, /v1/operator/zeroize routes a signed grant to shell.Zeroize,
+	// which fires the crypto-shred ONLY on a valid Zeroize-gate grant. Off = the endpoint answers 501.
+	opShell *operator.Shell
 }
 
 func main() {
@@ -64,6 +70,7 @@ func main() {
 	missionKeyFile := flag.String("mission-key-file", "", "path to per-mission key material; when set, the store is SEALED at rest (24WIRE-P1). Empty = honest cold state (unsealed).")
 	missionID := flag.String("mission-id", "default", "mission identifier (salts the per-mission key derivation)")
 	seCustody := flag.Bool("se-custody", false, "use persistent Secure-Enclave DEK custody (24WIRE-P1 part 2) — REQUIRES scd to be a signed .app bundle whose provisioning profile authorizes the keychain access group. Off = PBKDF2 software interim. Do NOT set on an unbundled binary (AMFI SIGKILL).")
+	opPubFile := flag.String("op-pubkey-file", "", "path to the operator's ed25519 public key (raw 32 bytes); when set with a sealed mission, /v1/operator/zeroize accepts a signed operator grant to crypto-shred the mission (24ZERO-P1). Empty = no runtime zeroize trigger.")
 	flag.Parse()
 
 	if err := os.MkdirAll(*runDir, 0o755); err != nil {
@@ -93,10 +100,11 @@ func main() {
 	// paths are explicit; there is NO defaulted seal-that-does-nothing (v2 antipattern #1).
 	var store *knowledge.Store
 	var sealed *knowledge.SealedStore
+	var keyShred func() error // SE-custody crypto-shred (nil in PBKDF2 mode); composed into the zeroize effect
 	storePath := filepath.Join(*runDir, "store.db")
 	if *missionKeyFile != "" {
 		var perr error
-		store, sealed, perr = provisionSealedStore(storePath, *missionKeyFile, *missionID, *seCustody)
+		store, sealed, keyShred, perr = provisionSealedStore(storePath, *missionKeyFile, *missionID, *seCustody)
 		if perr != nil {
 			// Fail-closed: a mission we cannot seal is not served (no unsealed fallback — G-L23h guards this).
 			log.Fatalf("scd: provision sealed store (mission %q): %v", *missionID, perr)
@@ -124,6 +132,41 @@ func main() {
 	}
 
 	s := &server{reg: reg, store: store, token: token}
+
+	// 24ZERO-P1: wire the operator zeroize surface when an operator pubkey is provided AND a mission is
+	// sealed (an unsealed cold box has nothing to crypto-shred). The shred effect is the sealed store's
+	// Zeroize — destroy the mlock'd mission key + scrub the working plaintext (L2.3 crypto-shred). The
+	// shell gates it behind a valid Zeroize-gate operator grant (services/operator).
+	if *opPubFile != "" {
+		pub, rerr := os.ReadFile(*opPubFile) // #nosec G304 -- operator-supplied path by flag
+		if rerr != nil {
+			log.Fatalf("scd: read operator pubkey %q: %v", *opPubFile, rerr)
+		}
+		if len(pub) != ed25519.PublicKeySize {
+			log.Fatalf("scd: operator pubkey must be %d raw bytes, got %d", ed25519.PublicKeySize, len(pub))
+		}
+		if sealed == nil {
+			log.Printf("scd: -op-pubkey-file set but no sealed mission — the zeroize trigger has nothing to shred (cold box); endpoint stays 501")
+		} else {
+			// The COMPLETE crypto-shred: sealed.Zeroize destroys the mlock'd DEK + scrubs the working
+			// plaintext; keyShred (SE-custody only) deletes the persistent SE key + wrapped blob so the DEK
+			// cannot be re-derived — the GENUINE crypto-shred. In PBKDF2 mode keyShred is nil: the box scrubs
+			// its plaintext but CANNOT destroy the operator's key material (it lives outside the box), so the
+			// operator must destroy their material file for true irreversibility. This limit is logged.
+			shredEffect := func() error {
+				sealed.Zeroize()
+				if keyShred != nil {
+					return keyShred()
+				}
+				return nil
+			}
+			if keyShred == nil {
+				log.Printf("scd: zeroize is PBKDF2-mode — the box scrubs plaintext + destroys the in-memory key, but true crypto-shred also needs the OPERATOR to destroy the key material file (outside the box). Use -se-custody for a genuine box-only crypto-shred.")
+			}
+			s.opShell = operator.NewShell(pub, shredEffect)
+			log.Printf("scd: operator zeroize trigger ARMED (24ZERO-P1) — /v1/operator/zeroize accepts a signed Zeroize grant")
+		}
+	}
 	// Wire the verb engine. In production this is a no-op (s.verbs stays nil → honest 501); under
 	// //go:build gate it injects the fixture engine so the real pipeline streams a grounded answer.
 	s.wireVerbs()
@@ -140,6 +183,11 @@ func main() {
 	mux.HandleFunc("/v1/roster", s.product(s.handleRoster))
 	mux.HandleFunc("/v1/library", s.product(s.handleLibrary))
 	mux.HandleFunc("/v1/transparency", s.product(s.handleTransparency))
+
+	// The operator privileged surface (24ZERO-P1): a signed operator grant crypto-shreds the mission.
+	// Behind the per-run token (s.product) like every write, AND behind the operator's ed25519 grant
+	// (services/operator gate-match + verify). Nil shell → honest 501 (no armed trigger).
+	mux.HandleFunc("/v1/operator/zeroize", s.product(s.handleOperatorZeroize))
 
 	// The write surface (docs/07 §3): the verbs and provision, all behind the SAME per-run-token
 	// middleware (s.product) — a missing/wrong token is a legible 401 (never 200 fail-open, never 403).

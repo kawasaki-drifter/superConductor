@@ -107,8 +107,9 @@ func deriveMissionDEK(material []byte, missionID string) ([]byte, error) {
 // (for sealing Close + zeroize). The record anchor MAC key is installed so tamper-evidence is AUTHENTICATED
 // (24REC-P2), not merely structural. Fail-closed: any error returns no store (the caller refuses to serve
 // a mission it could not seal — it does NOT fall back to an unsealed Open, which G-L23h would catch).
-func provisionSealedStore(sealedPath, keyFile, missionID string, seCustody bool) (*knowledge.Store, *knowledge.SealedStore, error) {
+func provisionSealedStore(sealedPath, keyFile, missionID string, seCustody bool) (*knowledge.Store, *knowledge.SealedStore, func() error, error) {
 	var dek []byte
+	var keyShred func() error // SE-custody crypto-shred (delete SE key + blob); nil in PBKDF2 mode
 	if seCustody {
 		// Model A: persistent Secure-Enclave custody. The DEK is SE-wrapped at rest (24WIRE-P1 part 2);
 		// the wrapped blob lives beside the sealed store. keyFile is not read in this mode — the SE key IS
@@ -118,26 +119,39 @@ func provisionSealedStore(sealedPath, keyFile, missionID string, seCustody bool)
 		var shred func()
 		dek, shred, derr = provisionDEKWithSE(missionID, wrappedPath)
 		if derr != nil {
-			return nil, nil, derr
+			return nil, nil, nil, derr
 		}
-		_ = shred // zeroize wiring installs this as the crypto-shred action (SIGUSR1 path); held for that
+		// keyShred is the SE-custody crypto-shred: delete the persistent SE key (the DEK cannot be
+		// unwrapped after) AND remove the wrapped-DEK blob at rest. This is a GENUINE crypto-shred —
+		// nothing re-derives the DEK (24WIRE-P1 part 2, proven on hardware). Composed into the runtime
+		// zeroize effect by main. keyShred stays set (SE mode); PBKDF2 mode leaves it nil (see below).
+		keyShred = func() error {
+			shred()
+			_ = os.Remove(wrappedPath)
+			return nil
+		}
 	} else {
 		material, err := os.ReadFile(keyFile) // #nosec G304 -- operator-supplied path by flag
 		if err != nil {
-			return nil, nil, fmt.Errorf("read mission key material %q: %w", keyFile, err)
+			return nil, nil, nil, fmt.Errorf("read mission key material %q: %w", keyFile, err)
 		}
 		defer scrub(material)
 		var derr error
 		dek, derr = deriveMissionDEK(material, missionID)
 		if derr != nil {
-			return nil, nil, derr
+			return nil, nil, nil, derr
 		}
+		// PBKDF2 mode: keyShred stays nil. The box CANNOT crypto-shred the DEK source here — the operator's
+		// key material lives OUTSIDE the box (a file the operator supplied), so sealed.Zeroize (destroy the
+		// mlock'd key + scrub working plaintext) is the box's whole reach. True irreversibility in this mode
+		// requires the OPERATOR to destroy their material file; the box cannot. This is an HONEST LIMIT of
+		// software-key custody — SE custody (-se-custody) is the genuine crypto-shred (keyShred non-nil).
 	}
 	defer scrub(dek)
 
 	sealed, err := knowledge.OpenSealed(sealedPath, dek, missionID, provisionScratchMB)
 	if err != nil {
-		return nil, nil, fmt.Errorf("open sealed store (fail-closed, no unsealed fallback): %w", err)
+		return nil, nil, nil, fmt.Errorf("open sealed store (fail-closed, no unsealed fallback): %w", err)
 	}
 
 	// Upgrade the record anchor from structural to AUTHENTICATED (24REC-P2). Derive the anchor MAC key from
@@ -148,7 +162,7 @@ func provisionSealedStore(sealedPath, keyFile, missionID string, seCustody bool)
 	defer scrub(anchorKey)
 	sealed.InstallAnchorKey(anchorKey)
 
-	return sealed.Store, sealed, nil
+	return sealed.Store, sealed, keyShred, nil
 }
 
 // scrub zeroes a byte slice (best-effort key hygiene for the derived DEK / material copies).

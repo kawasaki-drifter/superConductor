@@ -26,26 +26,40 @@ struct AskStream {
             throw WireError.http(http.statusCode, body)
         }
 
-        // SSE: blocks separated by blank lines; each has `event:` and `data:` lines.
+        // SSE: events separated by blank lines; each has `event:` and `data:` lines. We must NOT rely on
+        // the blank separator being delivered: URLSession's `bytes.lines` (AsyncLineSequence) does not
+        // reliably yield empty lines between events, so a blank-line-only parser silently concatenates one
+        // event's `data:` onto the next and then hands the JSON decoder `{…}\n{…}` — the "unexpected '{'
+        // after top-level value" failure. The robust rule: an event is complete when the NEXT `event:` line
+        // arrives (or the stream ends), OR on a blank line. We flush the pending event in all three cases.
         var event = ""
         var data = ""
+        var pending = false            // we have accumulated at least one line of a not-yet-flushed event
         var terminal: Answer?
+
+        func flush() throws {
+            if pending {
+                try dispatch(event: event, data: data, onToken: onToken, terminal: &terminal)
+            }
+            event = ""; data = ""; pending = false
+        }
 
         for try await line in bytes.lines {
             if line.isEmpty {
-                try dispatch(event: event, data: data, onToken: onToken, terminal: &terminal)
-                event = ""; data = ""
+                try flush()                                   // explicit separator (when delivered)
                 continue
             }
             if line.hasPrefix("event:") {
+                try flush()                                   // a new event starts ⇒ flush the previous one
                 event = line.dropFirst("event:".count).trimmingCharacters(in: .whitespaces)
+                pending = true
             } else if line.hasPrefix("data:") {
                 let d = line.dropFirst("data:".count).trimmingCharacters(in: .whitespaces)
                 data = data.isEmpty ? d : data + "\n" + d
+                pending = true
             }
         }
-        // A final block with no trailing blank line.
-        try dispatch(event: event, data: data, onToken: onToken, terminal: &terminal)
+        try flush()                                           // the final event, with no trailing blank line
 
         guard let answer = terminal else {
             throw WireError.badResponse("the stream ended with no authoritative `result` envelope")

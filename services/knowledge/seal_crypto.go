@@ -4,7 +4,6 @@ import (
 	"crypto/aes"
 	"crypto/cipher"
 	"crypto/rand"
-	"crypto/sha256"
 	"fmt"
 	"io"
 	"sync"
@@ -33,48 +32,11 @@ type MissionKey struct {
 
 const keyLen = 32 // AES-256
 
-func newMissionKey() (*MissionKey, error) {
-	buf := make([]byte, keyLen) // Go's GC is non-moving for heap objects, so the backing array is stable
-	k := &MissionKey{buf: buf}
-	if err := unix.Mlock(buf); err == nil {
-		k.locked = true
-	}
-	if _, err := io.ReadFull(rand.Reader, buf); err != nil {
-		k.destroy()
-		return nil, fmt.Errorf("generate mission key: %w", err)
-	}
-	return k, nil
-}
-
-// LoadMissionKey builds a guarded (mlock'd) key from provisioned key MATERIAL, so the same
-// mission can reopen its sealed store across a restart with the SAME key — while destroying that
-// key (zeroize / shredding the material) still crypto-shreds the data. Material is hashed to the
-// 32-byte AES key, so any provisioned secret length works; the transient hash is scrubbed. In
-// production the material comes from the Secure Enclave (Phase 10); the honest interim source is
-// operator-provisioned key material (itself shredded on zeroize — see the service's zeroize path).
-func LoadMissionKey(material []byte) (*MissionKey, error) {
-	if len(material) == 0 {
-		return nil, fmt.Errorf("empty mission key material")
-	}
-	sum := sha256.Sum256(material)
-	buf := make([]byte, keyLen)
-	copy(buf, sum[:])
-	for i := range sum { // scrub the transient hash of the material
-		sum[i] = 0
-	}
-	k := &MissionKey{buf: buf}
-	if err := unix.Mlock(buf); err == nil {
-		k.locked = true
-	}
-	return k, nil
-}
-
 // missionKeyFromRaw builds a guarded (mlock'd) key from an ALREADY-DERIVED 32-byte DEK — the SE-wrapped
 // custody path (Phase 10, G2): at mission open the wrapped DEK is unwrapped VIA the Secure Enclave and
 // the raw DEK handed here to be held mlock'd in RAM for the mission (exactly as the DEK is held today).
 // The caller MUST scrub its copy of `raw` after this returns; this makes an mlock'd copy and does not
-// retain the caller's slice. Unlike LoadMissionKey (which SHA-256-derives a key from arbitrary material),
-// this takes the DEK bytes directly, because the DEK is generated once and wrapped, not derived.
+// retain the caller's slice. This takes the DEK bytes directly (the DEK is generated once and wrapped, not derived).
 func missionKeyFromRaw(raw []byte) (*MissionKey, error) {
 	if len(raw) != keyLen {
 		return nil, fmt.Errorf("mission DEK must be %d bytes, got %d", keyLen, len(raw))
@@ -116,49 +78,6 @@ func (k *MissionKey) destroy() {
 	k.buf = nil
 }
 
-// KeyStore custodies per-mission keys. The PRODUCTION custodian is the Secure Enclave
-// (Phase 10). memKeyStore holds guarded (mlock'd) keys — the honest interim.
-type KeyStore interface {
-	Create(missionID string) (*MissionKey, error)
-	Get(missionID string) (*MissionKey, bool)
-	Destroy(missionID string) error // crypto-shred
-}
-
-type memKeyStore struct {
-	mu   sync.Mutex
-	keys map[string]*MissionKey
-}
-
-func NewMemKeyStore() *memKeyStore { return &memKeyStore{keys: map[string]*MissionKey{}} }
-
-func (m *memKeyStore) Create(missionID string) (*MissionKey, error) {
-	k, err := newMissionKey()
-	if err != nil {
-		return nil, err
-	}
-	m.mu.Lock()
-	m.keys[missionID] = k
-	m.mu.Unlock()
-	return k, nil
-}
-
-func (m *memKeyStore) Get(missionID string) (*MissionKey, bool) {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	k, ok := m.keys[missionID]
-	return k, ok
-}
-
-func (m *memKeyStore) Destroy(missionID string) error {
-	m.mu.Lock()
-	k := m.keys[missionID]
-	delete(m.keys, missionID)
-	m.mu.Unlock()
-	if k != nil {
-		k.destroy()
-	}
-	return nil
-}
 
 // Encrypt seals plaintext under the mission key with AES-256-GCM (authenticated). The
 // random nonce is prepended.
@@ -211,6 +130,3 @@ func Decrypt(key *MissionKey, ciphertext []byte) ([]byte, error) {
 	return out, err
 }
 
-// Zeroize crypto-shreds a mission: it destroys the mission key (zero + munlock),
-// making everything encrypted under it unrecoverable — no data bytes touched.
-func Zeroize(ks KeyStore, missionID string) error { return ks.Destroy(missionID) }

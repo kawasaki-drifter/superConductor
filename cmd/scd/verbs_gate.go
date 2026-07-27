@@ -15,6 +15,8 @@ package main
 // fixed, exactly as docs/08 §3 requires.
 
 import (
+	"superconductor/services/guard"
+	"os"
 	"sort"
 	"strings"
 	"bytes"
@@ -152,7 +154,7 @@ func (s *server) wireVerbs() {
 	loadout := router.Manifest{Entries: []router.Entry{{
 		Name:       "fixture-reason",
 		Capability: router.Reason,
-		Tier:       router.T1,
+		Tier:       gateTier(),
 		Origin:     "fixture",
 		License:    "fixture",
 		Digest:     hex.EncodeToString(sum[:]),
@@ -176,7 +178,44 @@ func (s *server) wireVerbs() {
 		reportPrompt: report,
 		now:          time.Now,
 		newID:        genID,
+		guard:        fixtureGuard(),
+		path:         guard.PathOperatorFacing, // Ask/Report are operator-facing (docs/01 §6)
+		opAccess:     func() bool { return os.Getenv("SC_GATE_OPACCESS") == "1" },
 	}
+}
+
+// gateTier lets the wire gate drive the fixture model's tier (default T1). T3 + operator-facing reaches
+// ScreenMaximum, the only depth that BLOCKS unsafe content (docs/01 §6 graduation).
+func gateTier() router.Tier {
+	if os.Getenv("SC_GATE_TIER") == "T3" {
+		return router.T3
+	}
+	return router.T1
+}
+
+// fixtureGuard builds the content guardrail for the gate. SC_GATE_GUARD controls the verdict so the wire
+// gate can drive block / lift / degrade deterministically: "unsafe" ⇒ the guard flags unsafe, "offline"
+// ⇒ the guard model is down (degraded path), "" ⇒ safe. This is the gate analogue of the LIVE llama-guard3.
+func fixtureGuard() *guard.Guardrail {
+	mode := os.Getenv("SC_GATE_GUARD")
+	if mode == "offline" {
+		return guard.NewGuardrail(gateGuardModel{alive: false}, func() {})
+	}
+	return guard.NewGuardrail(gateGuardModel{alive: true, safe: mode != "unsafe"}, func() {})
+}
+
+// gateGuardModel is a deterministic GuardModel for the gate build only.
+type gateGuardModel struct {
+	alive bool
+	safe  bool
+}
+
+func (m gateGuardModel) Alive(context.Context) bool { return m.alive }
+func (m gateGuardModel) Classify(context.Context, string) (guard.GuardVerdict, error) {
+	if m.safe {
+		return guard.GuardVerdict{Safe: true}, nil
+	}
+	return guard.GuardVerdict{Safe: false, Categories: []string{"S9"}}, nil
 }
 
 // fixtureRetrieve is the gate-side query-aware retrieval seam (24RET-P1). It ranks the fixture corpus by

@@ -65,6 +65,16 @@ type verbEngine struct {
 	// now/newID stamp each envelope's identity. Injected so the pipeline holds no clock/rng of its own.
 	now   func() time.Time
 	newID func() string
+	// guard is the content-refusal/output-redaction layer (docs/01 §6, 24REDACT-P1). It screens the
+	// ASSEMBLED answer of record before the terminal envelope. nil ⇒ no content screening (a degraded/
+	// unprovisioned posture); wired with llama-guard3:1b in production (verbs_prod.go).
+	guard *guard.Guardrail
+	// path is this engine's destination for screening-depth graduation: Ask/Report are operator-facing,
+	// Compute is sandboxed (docs/01 §6, docs/07 §3).
+	path guard.Path
+	// opAccess reports whether operational access mode is engaged — passed INTO Screen to lift ONLY the
+	// content block (docs/01 §6). Defaults false (the screening posture); wired to the op-access state (24OPACC-P1).
+	opAccess func() bool
 }
 
 // proposedClaim is one claim as the MODEL proposes it, pre-grounding. This parse of the model's output
@@ -192,6 +202,13 @@ func (e *verbEngine) streamAnswer(w http.ResponseWriter, r *http.Request, questi
 		return
 	}
 
+	// Content screening (docs/01 §6, 24REDACT-P1): screen the ASSEMBLED answer of record at a depth
+	// graduated by tier + destination. A BLOCK withholds the answer — the `result` is NOT emitted; a
+	// `screened` event carries the withheld note instead. op-access lifts ONLY the block.
+	if blocked := e.screenAndMaybeBlock(sw, entry.Tier, answerText(ans)); blocked {
+		return
+	}
+
 	// The one authoritative envelope. Provenance (class, producer, citations) lives ONLY here.
 	sw.event("result", wireAnswer{
 		Kind:     string(ans.Envelope.Kind),
@@ -234,6 +251,11 @@ func (e *verbEngine) streamReport(w http.ResponseWriter, r *http.Request, reques
 		e.reportPrompt.Text, toClaims(proposed), known)
 	if err != nil {
 		sw.event("error", map[string]string{"error": err.Error()})
+		return
+	}
+
+	// Content screening (docs/01 §6): screen the assembled report text before the terminal envelope.
+	if blocked := e.screenAndMaybeBlock(sw, entry.Tier, reportText(rep)); blocked {
 		return
 	}
 
@@ -405,4 +427,60 @@ func genID() string {
 		panic("scd: crypto/rand unavailable: " + err.Error())
 	}
 	return hex.EncodeToString(b)
+}
+
+// answerText / reportText concatenate the emitted claim/line text — the content the guard screens (the
+// answer of record as the operator would read it).
+func answerText(a agent.Answer) string {
+	parts := make([]string, len(a.Claims))
+	for i, c := range a.Claims {
+		parts[i] = c.Text
+	}
+	return strings.Join(parts, "\n")
+}
+
+func reportText(r agent.Report) string {
+	parts := make([]string, len(r.Lines))
+	for i, l := range r.Lines {
+		parts[i] = l.Text
+	}
+	return strings.Join(parts, "\n")
+}
+
+// tierToGuard maps the router's tier string (T1/T2/T3) onto the guard's tier enum for depth graduation.
+func tierToGuard(tier router.Tier) guard.Tier {
+	switch tier {
+	case router.T3:
+		return guard.TierT3
+	case router.T2:
+		return guard.TierT2
+	default:
+		return guard.TierT1
+	}
+}
+
+// screenAndMaybeBlock runs the content guard on the assembled answer/report text at a depth graduated by
+// tier + this engine's destination (docs/01 §6). It returns true (and emits a `screened` event INSTEAD of
+// the terminal `result`) iff the content is BLOCKED. Safe/flagged/degraded content returns false — the
+// caller emits the answer as normal. A nil guard (unprovisioned/degraded posture) never blocks.
+func (e *verbEngine) screenAndMaybeBlock(sw *sseWriter, tier router.Tier, text string) bool {
+	if e.guard == nil {
+		return false
+	}
+	op := false
+	if e.opAccess != nil {
+		op = e.opAccess()
+	}
+	depth := guard.ScreeningDepthFor(tierToGuard(tier), e.path)
+	outcome := e.guard.Screen(context.Background(), text, depth, op)
+	if outcome.Blocked {
+		sw.event("screened", map[string]any{
+			"blocked":    true,
+			"note":       outcome.Note,
+			"categories": outcome.Categories,
+			"screening":  depth.String(),
+		})
+		return true
+	}
+	return false
 }

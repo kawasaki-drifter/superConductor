@@ -17,6 +17,8 @@ package main
 // livegate) boots the real stack against a real, operator-provisioned loadout on the box.
 
 import (
+	"strings"
+	"superconductor/services/guard"
 	"context"
 	"log"
 	"os"
@@ -84,6 +86,21 @@ func (s *server) wireVerbs() {
 		log.Fatalf("scd: LIVE verbs: %v", err)
 	}
 
+	// The content-refusal/output-redaction layer (docs/01 §6, 24REDACT-P1): llama-guard3:1b via Ollama,
+	// screening the assembled answer before the terminal envelope. Same endpoint as the reasoning provider.
+	// SC_GUARD_MODEL overrides the resident guard tag. op-access reads the operator shell's engaged state
+	// (defaults not-engaged until the 24OPACC engage-trigger wires it — the honest screening posture).
+	guardModel := os.Getenv("SC_GUARD_MODEL")
+	if guardModel == "" {
+		guardModel = "llama-guard3:1b"
+	}
+	// LlamaGuard uses Ollama's NATIVE /api/chat + /api/version (root-relative), not the OpenAI-compatible
+	// /v1 base the reasoning provider uses — strip the /v1 suffix so the guard resolves the right host.
+	guardBase := strings.TrimSuffix(strings.TrimRight(endpoint, "/"), "/v1")
+	contentGuard := guard.NewGuardrail(guard.NewLlamaGuard(guardBase, guardModel), func() {
+		log.Printf("scd: content guard degraded — outputs unscreened, structural gates intact (24REDACT-P1)")
+	})
+
 	s.verbs = &verbEngine{
 		corpus:       s.provisionedCorpus(),
 		retrieve:     s.queryAwareRetrieve, // 24RET-P1: dense+BM25→RRF→trim over the real store, per query
@@ -94,7 +111,18 @@ func (s *server) wireVerbs() {
 		reportPrompt: report,
 		now:          time.Now,
 		newID:        genID,
+		guard:        contentGuard,
+		path:         guard.PathOperatorFacing, // Ask/Report are operator-facing (docs/01 §6)
+		opAccess:     s.opAccessEngaged,
 	}
+}
+
+// opAccessEngaged reports whether operational access mode is engaged — passed into the content guard to
+// lift ONLY the block (docs/01 §6). Until the 24OPACC engage-trigger is wired to the operator shell, this
+// is the honest default: not engaged (the screening posture holds).
+func (s *server) opAccessEngaged() bool {
+	// 24OPACC-P1 wires this to s.opShell's engaged op-access state. Default: not engaged.
+	return false
 }
 
 // provisionedCorpus snapshots the retrievable corpus from the knowledge store at boot — the real chunks

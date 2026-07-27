@@ -63,6 +63,7 @@ func main() {
 	// rest under a per-mission key); with no key the box stays in the honest COLD state (unsealed empty store).
 	missionKeyFile := flag.String("mission-key-file", "", "path to per-mission key material; when set, the store is SEALED at rest (24WIRE-P1). Empty = honest cold state (unsealed).")
 	missionID := flag.String("mission-id", "default", "mission identifier (salts the per-mission key derivation)")
+	seCustody := flag.Bool("se-custody", false, "use persistent Secure-Enclave DEK custody (24WIRE-P1 part 2) — REQUIRES scd to be a signed .app bundle whose provisioning profile authorizes the keychain access group. Off = PBKDF2 software interim. Do NOT set on an unbundled binary (AMFI SIGKILL).")
 	flag.Parse()
 
 	if err := os.MkdirAll(*runDir, 0o755); err != nil {
@@ -95,7 +96,7 @@ func main() {
 	storePath := filepath.Join(*runDir, "store.db")
 	if *missionKeyFile != "" {
 		var perr error
-		store, sealed, perr = provisionSealedStore(storePath, *missionKeyFile, *missionID)
+		store, sealed, perr = provisionSealedStore(storePath, *missionKeyFile, *missionID, *seCustody)
 		if perr != nil {
 			// Fail-closed: a mission we cannot seal is not served (no unsealed fallback — G-L23h guards this).
 			log.Fatalf("scd: provision sealed store (mission %q): %v", *missionID, perr)

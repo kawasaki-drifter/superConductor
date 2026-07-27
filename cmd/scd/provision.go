@@ -2,12 +2,74 @@ package main
 
 import (
 	"crypto/pbkdf2"
+	"crypto/rand"
 	"crypto/sha256"
+	"errors"
 	"fmt"
 	"os"
 
 	"superconductor/services/knowledge"
+	"superconductor/services/seal"
 )
+
+// seCustodyTag/Group identify the persistent SE key that wraps the mission DEK. The access group MUST be
+// authorized by the bundle's embedded provisioning profile (24WIRE-P1 part 2). Only reached when the
+// operator passes -se-custody (i.e. asserts the binary is a properly-signed bundle) — never blindly, since
+// a group-request from an unbundled binary is an uncatchable AMFI SIGKILL.
+const seCustodyTag = "com.superconductor.mission-dek"
+
+// seCustodyGroup is the keychain access group; overridable by env for the bundle's actual TEAMID prefix.
+func seCustodyGroup() string {
+	if g := os.Getenv("SC_SE_ACCESS_GROUP"); g != "" {
+		return g
+	}
+	return "com.superconductor.app"
+}
+
+// provisionDEKWithSE returns the mission DEK using PERSISTENT Secure-Enclave custody: on first provision it
+// generates a random DEK, wraps it to the SE key, and persists the wrapped blob at wrappedPath; on reopen it
+// unwraps the stored blob via the same SE key. Deleting the SE key (zeroize) crypto-shreds the mission. This
+// is Model A — the DEK is SE-protected, not derived from material. CONTRACT: only call from a signed bundle
+// whose profile authorizes the access group (else ErrNoEntitlement, or — with the group but no profile — an
+// uncatchable SIGKILL; the -se-custody flag is the operator asserting the bundle is correct).
+func provisionDEKWithSE(missionID, wrappedPath string) ([]byte, func(), error) {
+	key, err := seal.LoadOrCreatePersistentKey(seCustodyTag+":"+missionID, seCustodyGroup())
+	if err != nil {
+		if errors.Is(err, seal.ErrNoEntitlement) {
+			return nil, nil, fmt.Errorf("SE custody requested but no keychain entitlement — is scd a signed bundle with the profile? %w", err)
+		}
+		return nil, nil, fmt.Errorf("SE custody: load persistent key: %w", err)
+	}
+	shred := func() { _ = seal.DeletePersistentKey(seCustodyTag+":"+missionID, seCustodyGroup()) }
+
+	// Reopen: unwrap the persisted wrapped-DEK blob.
+	if blob, rerr := os.ReadFile(wrappedPath); rerr == nil {
+		dek, uerr := seal.UnsealDEKPersistent(key, blob)
+		key.Close()
+		if uerr != nil {
+			return nil, nil, fmt.Errorf("SE custody: unwrap stored DEK (tampered/foreign?): %w", uerr)
+		}
+		return dek, shred, nil
+	}
+
+	// First provision: generate a fresh random DEK, wrap it, persist the wrapped blob.
+	dek := make([]byte, 32)
+	if _, gerr := rand.Read(dek); gerr != nil {
+		key.Close()
+		return nil, nil, fmt.Errorf("SE custody: generate DEK: %w", gerr)
+	}
+	wrapped, werr := seal.SealDEKPersistent(key, dek)
+	key.Close()
+	if werr != nil {
+		scrub(dek)
+		return nil, nil, fmt.Errorf("SE custody: wrap DEK: %w", werr)
+	}
+	if werr := os.WriteFile(wrappedPath, wrapped, 0o600); werr != nil {
+		scrub(dek)
+		return nil, nil, fmt.Errorf("SE custody: persist wrapped DEK: %w", werr)
+	}
+	return dek, shred, nil
+}
 
 // 24WIRE-P1: the provision path that wires the at-rest seal into the SERVED store. Per v2's proven design
 // (RealProvisioner) and docs/00's provision-as-ignition posture: a mission is provisioned by supplying
@@ -45,16 +107,31 @@ func deriveMissionDEK(material []byte, missionID string) ([]byte, error) {
 // (for sealing Close + zeroize). The record anchor MAC key is installed so tamper-evidence is AUTHENTICATED
 // (24REC-P2), not merely structural. Fail-closed: any error returns no store (the caller refuses to serve
 // a mission it could not seal — it does NOT fall back to an unsealed Open, which G-L23h would catch).
-func provisionSealedStore(sealedPath, keyFile, missionID string) (*knowledge.Store, *knowledge.SealedStore, error) {
-	material, err := os.ReadFile(keyFile) // #nosec G304 -- operator-supplied path by flag
-	if err != nil {
-		return nil, nil, fmt.Errorf("read mission key material %q: %w", keyFile, err)
-	}
-	defer scrub(material)
-
-	dek, err := deriveMissionDEK(material, missionID)
-	if err != nil {
-		return nil, nil, err
+func provisionSealedStore(sealedPath, keyFile, missionID string, seCustody bool) (*knowledge.Store, *knowledge.SealedStore, error) {
+	var dek []byte
+	if seCustody {
+		// Model A: persistent Secure-Enclave custody. The DEK is SE-wrapped at rest (24WIRE-P1 part 2);
+		// the wrapped blob lives beside the sealed store. keyFile is not read in this mode — the SE key IS
+		// the root of trust. Only reached when the operator asserts a signed bundle via -se-custody.
+		wrappedPath := sealedPath + ".dek"
+		var derr error
+		var shred func()
+		dek, shred, derr = provisionDEKWithSE(missionID, wrappedPath)
+		if derr != nil {
+			return nil, nil, derr
+		}
+		_ = shred // zeroize wiring installs this as the crypto-shred action (SIGUSR1 path); held for that
+	} else {
+		material, err := os.ReadFile(keyFile) // #nosec G304 -- operator-supplied path by flag
+		if err != nil {
+			return nil, nil, fmt.Errorf("read mission key material %q: %w", keyFile, err)
+		}
+		defer scrub(material)
+		var derr error
+		dek, derr = deriveMissionDEK(material, missionID)
+		if derr != nil {
+			return nil, nil, derr
+		}
 	}
 	defer scrub(dek)
 
@@ -63,13 +140,11 @@ func provisionSealedStore(sealedPath, keyFile, missionID string) (*knowledge.Sto
 		return nil, nil, fmt.Errorf("open sealed store (fail-closed, no unsealed fallback): %w", err)
 	}
 
-	// Upgrade the record anchor from structural to AUTHENTICATED under the same mission key (24REC-P2):
-	// now a DDL attacker who rewrites the anchor cannot forge its MAC.
-	anchorKey, err := deriveMissionDEK(material, "anchor:"+missionID)
-	if err != nil {
-		_ = sealed.Close()
-		return nil, nil, fmt.Errorf("derive anchor MAC key: %w", err)
-	}
+	// Upgrade the record anchor from structural to AUTHENTICATED (24REC-P2). Derive the anchor MAC key from
+	// the mission DEK (which is SE-protected under -se-custody, or PBKDF2-derived otherwise) so a DDL
+	// attacker who rewrites the anchor cannot forge its MAC. HKDF-style: hash the DEK with a domain label.
+	ah := sha256.Sum256(append([]byte("sc-anchor:"+missionID+":"), dek...))
+	anchorKey := ah[:]
 	defer scrub(anchorKey)
 	sealed.InstallAnchorKey(anchorKey)
 

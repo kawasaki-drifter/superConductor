@@ -54,7 +54,7 @@ restart, and zeroize (delete the key) still crypto-shreds. Nothing on the seal r
 ## Bottom line
 
 The at-rest security core — the product's central promise — is built, wired into real mission data, and
-**proven on the actual M5 at every layer including persistence across processes**. The injection defence is
+**proven on the actual M5 at every layer including persistence across processes — AS A UNIT. NOTE (audit F2, 24WIRE-P1): the seal is not yet wired into the serving binary ( opens an unsealed store); the served store is plaintext at rest today. G-L23h (pending) is the receptacle gate that reds on this and turns green once the served provision path seals**. The injection defence is
 on the served path with a correct data-frame; the record is tamper-evident; provenance is faithful; artefacts
 are verified. Every closed finding has a gate that reds against its exact defect. What remains is deferred
 Phase-4 work and optional non-blocking hardware experiments. The thing that was impossible-for-the-loop by

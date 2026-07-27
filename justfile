@@ -92,6 +92,12 @@ tripwire:
     echo "        go test -tags 'gate livegate' -count=1 -run TestGProvB ./gates/provision/"
     echo "  provision-dark-acknowledges     -> provision/TestGProvC_DarkAcknowledgesTransition (LIVE) [g-prov-c-dark-invents-lockout]"
     echo "        go test -tags 'gate livegate' -count=1 -run TestGProvC ./gates/provision/"
+    echo "  guard-output-blocks-max       -> guard-output/TestGGOb_MaxScreeningBlocksUnsafe [g-go-b-max-doesnt-block]"
+    echo "        go test -tags gate -count=1 -run TestGGOb ./gates/guard-output/"
+    echo "  guard-output-opaccess-lifts   -> guard-output/TestGGOd_OperationalModeLiftsBlock [g-go-d-opaccess-still-blocks]"
+    echo "        go test -tags gate -count=1 -run TestGGOd ./gates/guard-output/"
+    echo "  guard-output-degrades-visible -> guard-output/TestGGOf_GuardOfflineDegradesVisibly [g-go-f-silent-brick]"
+    echo "        go test -tags gate -count=1 -run TestGGOf ./gates/guard-output/"
     echo ""
     if [ "$det" -ne 0 ]; then
       echo "TRIPWIRE FAILED: a load-bearing property regressed. This is not a unit acceptance — it is unrecoverable-in-field. STOP."

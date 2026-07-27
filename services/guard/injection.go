@@ -65,11 +65,6 @@ func Screen(text string) Verdict {
 	return Verdict{}
 }
 
-// The spotlight frame. The untrusted bytes ride BASE64-ENCODED between two markers. The base64 alphabet
-// (A–Za–z0–9+/=) contains none of the marker's '-' or newline characters, so untrusted text — even text
-// that literally contains "-----END UNTRUSTED DATA-----" — is encoded and CANNOT reproduce the boundary.
-// That is what makes the frame unforgeable from within the payload (G-S1d): a naive marker-concatenation
-// of raw text would let a payload close the region early and break out.
 // The spotlight frame uses DATAMARKING (24INJ-P2): the untrusted text stays READABLE (a model must be
 // able to ground on it — base64 destroyed that, causing strong models to mis-decode a fabricated
 // `measured` value and weak models to lose the fact entirely), but it is fenced by a FRESH PER-CALL

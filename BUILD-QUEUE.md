@@ -1,211 +1,75 @@
-# BUILD-QUEUE — the ordered path from "built cores" to A03-green
+# BUILD-QUEUE — Track A work for the unmanned loop (post-ratification, 2026-07-27)
 
-**Purpose.** The L0–L5 + SPINE deterministic cores are built and mutant-accepted, but three subsystems
-are **built-but-unwired**, which is why `TestA03_NoTestOnlyExports` is RED at 25 and `just gates` exits
-non-zero. This queue sequences the wiring — and the remaining substance units — into **large,
-self-contained phases**. Each phase is scoped so one builder session can deliver it as a block and one
-reviewer pass can gate it, without needing to reconstruct context from chat.
+**Rewritten 2026-07-27 (operator-authorised, Dave).** The previous queue predated the app-API build and was
+STALE — it listed Phases 1–3 as pending when they were BUILT (see `SCOPE-VERIFIED-2026-07-27.md`), and it had
+**no reader**: no prompt, `drive.sh`, or `justfile` referenced it, which is why it rotted unnoticed. It now has
+one: `PROMPT-BUILD.md` §2 consults this file, and its NOT-QUEUED list is **load-bearing** — the builder's
+fallback rule ("next un-built `docs/02` unit with a `gates/` directory") would otherwise resurrect units the
+operator has deferred, because deferred units (L2.5, L5) still have gate directories.
 
-**North star.** `just gates` fully green, **including A03** — i.e. every one of the 25 exported symbols
-has a production caller reached from a real running process (`docs/04` #11/#12: *wire it or delete it; a
-stub is a lie with a timestamp*). A03 goes green by **wiring**, never by deletion or a stub.
+**Authority.** Subordinate to `docs/00-PRODUCT.md` and `docs/02-DELIVERABLES.md`. The deferrals below are not
+this file's decisions — they are operator-ratified change-log entries (`docs/00` §6 + `docs/02` §5,
+2026-07-27, commit d29016b); this file only reflects them. If this file and the frozen docs disagree, the
+docs win and this file is the bug.
 
-**Method order is unchanged (`docs/03` §3).** For every phase: the **reviewer authors the gate first**
-(pre-registered, frozen against the contract), **then** the builder builds to green, **then** the mutant
-pass accepts it. A phase is not done until its gate is green and its mutants are RED.
-
----
-
-## The A03 ledger — the 25 seams, grouped by the process that must drive them
-
-Wiring the app API alone does **not** clear A03. The 25 unwired exports belong to **three** independent
-subsystems plus two substance gaps:
-
-| Group | Seams (exported symbol → home) | Driven by | Phase |
-|---|---|---|---|
-| **Agent request path** | `AssembleAnswer`, `AssembleReport` (agent), `Rank` (salience), `FuseRRF`,`Trim` (funnel), `Validate`,`CanCiteAs` (grounding), `Get`,`Names` (prompts), `Screen`,`Spotlight`,`Unspotlight` (guard), `NewLoop`, `NewTool`,`NewToolRegistry` (agent), `Open` (store) | the agent daemon serving `/v1/ask`,`/v1/report` | **1–2** |
-| **Self-heal loop (L0)** | `Canary`,`Classify` (supervisor), `Select` (repair-broker), `NewFlightRecorder`, `NewSlotManager` (updater) | a **supervisor daemon** — *does not exist yet* | **5** |
-| **Operator auth** | `Verify` (core/auth), `Active` (guard/opaccess) | privileged-op gating on writes | **4** |
-| **Plugin/pack loader (L4)** | `Load`, `NewManifest` (plugin) | tool registry populated from manifests | **6** |
-
-**The blunt fact:** today only `cmd/scd` exists, and it serves `/v1/status` and nothing else. There is
-**no agent daemon** hosting the product API and **no supervisor daemon** running the self-heal loop. Two
-of the three subsystems have no process to run in. Standing those up is the spine of this queue.
+**Method order unchanged (`docs/03`).** For each queued unit: reviewer authors the gate FIRST, builder builds
+to green, mutant pass accepts. A unit is not started until its gate exists and is RED.
 
 ---
 
-## Two parallel tracks — DECIDED
+## QUEUED — in order
 
-The work runs as **two independent tracks that touch disjoint packages**, so they can be built
-concurrently (e.g. in separate git worktrees, or interleaved by the drive loop) without merge collision:
+### Q1 — L0.5 slot-swap remediation wired into superd (the last dead self-heal seam)
 
-- **Track A — the product surface.** Phases 1 → 2 → {3, 4, 6} → 7. Lives in `services/agent`, `api/wire`,
-  `services/knowledge`, `services/plugin`, `ingestion/`, `cmd/agentd`.
-- **Track B — the self-heal loop (Phase 5).** Starts **immediately, in parallel with Phase 1** — it needs
-  only `core/`, which is already built, and shares no package with Track A. For a *"self-healing field AI
-  that must be 100%,"* an unwired self-heal loop is a worse state to sit in than a missing Ask surface, so
-  it is not queued behind the app work.
+`updater.NewSlotManager` is built + unit-gated but A03-dead: superd's repair broker carries
+`[Restart, ThermalGovern]` and no blue/green deploy playbook, so update-by-redeploy with health-gated
+auto-revert exists as a component and not as a remediation. **Property to gate (reviewer-first, appliance
+rule `docs/02` §4.1 — a REAL injected fault):** a deploy of an unhealthy build is detected by the health
+check and AUTO-REVERTS to the previous slot; a healthy deploy switches atomically; the swap is a broker
+playbook (schema enum, allow-listed) selected by classification — never free-form. Also close the recorded
+superd HOLE (Live→CanaryOK wired by composition, not end-to-end verified) inside the same gate. Discharges
+the `NewSlotManager` A03 row. LIVE half (real bad deploy on the box) lands on the hardware day; the
+deterministic half (broker selects slot-swap, revert logic, oscillation escalates) is loop work now.
 
-The only coordination point is **operator auth**: Track A Phase 4 wires `core/auth.Verify` +
-`opaccess.Active`, which Track B's **zeroize** hook (recovery shell) also sits behind. The self-heal
-*loop itself* needs none of it, so Track B proceeds independently and the zeroize hook lands whenever
-Phase 4 has provided operator auth. Phase 7 (close-out) waits on **both** tracks.
+### Q2 — Online store/loadout reopen (staged provisioning takes effect without restart)
 
----
+Today `/v1/provision/ingest` stages a corpus that goes live at NEXT BOOT, and `/v1/provision/refresh`
+swaps the loadout manifest that the router reads at next process start — recorded as "STILL UNBUILT
+(separate)" in `24PROV-P1`. **Property to gate (reviewer-first):** after a successful ingest/refresh, a
+token-gated reopen (or the completion of the provision call itself — reviewer decides the wire shape from
+`docs/07`, not by invention) atomically swaps the SERVED store/loadout: in-flight requests complete against
+the old snapshot, new requests see the new one, a failed reopen leaves the old serving state byte-intact
+(fail-closed, no half-swap), and a SEALED mission reopens SEALED (G-L23h must stay green through a reopen —
+the seal survives the swap or the swap refuses). This is the last piece of the provision surface's
+truthfulness: "ingest succeeded" currently means "will be true later," which is a `docs/04` timestamp-lie
+shape at the operational level.
 
-## Phase 1 — The agent daemon: HTTP spine + wire manifest + auth + read surfaces
-
-*Foundation. Everything app-facing rides on this.*
-
-**Build**
-- A new host process (`cmd/agentd` or an extension of `cmd/scd`): binds **loopback only**, writes/reads
-  `.run/address`, and **mints a per-run token to `.run/token` (`0600`)** with `Authorization: Bearer`
-  middleware returning a legible `401` on a missing/wrong token (`docs/07` §2).
-- `api/wire/` manifest — **content-derived version** (the `prompts.VersionOf` discipline), served at
-  `GET /v1/wire`, with `X-Wire-Version` stamped on every response (`docs/07` §1).
-- Read surfaces (`docs/07` §3): `GET /v1/roster` (from `router.Manifest` — `Entry` already carries
-  name/capability/tier/origin/resident), `GET /v1/transparency` (the envelope log), and `GET /v1/library`
-  (onboard docs + `provenance` — the store exposes only chunk-level provenance today, so `source`/
-  `last_refreshed` complete in Phase 4). Carry over `GET /v1/status`.
-
-**Reviewer gate (first)** — the `docs/07` §5 transport floor: authenticated read is `200`, missing token
-is `401`, wire-version matches the manifest, loopback-only holds (extends G-L5a/b against the real
-binary).
-
-**Discharges** `store.Open` (via Library). **Depends on** nothing new. **Done when** the real binary
-serves every read authenticated and the transport-floor gate is green.
+**After Q1 + Q2:** Track A is converged. The loop's exit state is `just gates` green, A03 at its floor
+(only governance-precedes-consumer rows remain, each named), tripwires green, and a refreshed
+`REPORT-COMPLETION.md`. Then the loop stops — everything else on the project is NOT loop work.
 
 ---
 
-## Phase 2 — The agent request loop + Ask/Report verbs (SSE)
+## NOT QUEUED — do not build, even where a `gates/` directory exists
 
-*The keystone — the largest single A03 discharge.*
-
-**Build**
-- Wire the agent loop and tool registry: `agent.NewLoop`, `agent.NewToolRegistry`, `agent.NewTool`.
-- Input screening on the question: `guard.Screen`, `guard.Spotlight`/`Unspotlight` (SPINE injection seam).
-- Retrieval → serve → ground → assemble, all frozen signatures:
-  `funnel.FuseRRF(...) → funnel.Trim → router.Serve(ctx,"reason",class) → model →
-  agent.AssembleAnswer(id,t,model,tier,promptText,claims,known)`; `agent.AssembleReport(...)` for reports;
-  `salience.Rank` for Ask's Tier-2 "worth a look" list; `grounding.Validate`/`CanCiteAs`,
-  `prompts.Get`/`Names` on the path.
-- **SSE streaming** (`text/event-stream`): provisional `token` events + one authoritative terminal
-  `result` envelope, honoring the streaming anti-laundering rule (`docs/07` §4).
-
-**Reviewer gate (first)** — `docs/07` §5.4/§5.5 against the real binary: stream terminates in a valid
-`Answer`/`Report` envelope; an **uncited-measured fixture terminates `ungrounded`**; an ungroundable
-report line is the literal `UNKNOWN`; **`token` events carry no provenance**; injection screening bites a
-poisoned input.
-
-**Discharges** `AssembleAnswer`, `AssembleReport`, `Rank`, `FuseRRF`, `Trim`, `Validate`, `CanCiteAs`,
-`Get`, `Names`, `Screen`, `Spotlight`, `Unspotlight`, `NewLoop`, `NewTool`, `NewToolRegistry` (~15 seams).
-**Depends on** Phase 1. **Done when** `/v1/ask` and `/v1/report` stream grounded answers over a fixture
-corpus and the gate is green.
+| Item | Why not | Authority |
+|---|---|---|
+| **L2.5 dense retrieval + cross-encoder rerank** | Deferred; BM25+RRF serves. Revival is MEASURED (G-S6d/e inadequacy on a real corpus), adjudicated by the operator — not by a builder noticing the funnel is "incomplete." | `docs/02` §5 2026-07-27 |
+| **L5 (all units) + the app bundle / packaging** | Track B: human-led sessions, not the unmanned loop. The loop's gate discipline transfers to L5 only at the wire seam; UI acceptance is operator judgment. Do not scaffold SwiftUI, do not touch `v3/` or `app/`. | `docs/00` §6 2026-07-27 (vehicle + 1.0 set) |
+| **`asr` / push-to-talk** | Deferred, capability stays unprovisioned. Revival: first hands-busy operator need. | `docs/02` §5 2026-07-27 |
+| **OCR-of-scans + Whisper ingestion** | Deferred. Revival: first corpus containing scans or audio. (Docling PDF is IN 1.0 but LIVE-laned — hardware session, not loop.) | `docs/02` §5 2026-07-27 |
+| **L4 plugin-loader wiring** | Blocked on substance the core does not own (no pack exists); wiring now hits G-L4.1c by design. Revival: the first domain pack. | `24PLUG-P1`, `docs/02` §D-L4 |
+| **SE-custody packaging of scd** | Part of the bundle (Track B). The crypto + provision integration are proven; only Xcode-target/entitlements packaging remains, which is bundle work. | `24WIRE-P1` Part 2 residual |
+| **Anything touching `docs/00`, `docs/01`, `docs/02` body prose** | Immutable; operator-only. Park-and-log per `PROMPT-BUILD.md` §0. | `docs/00` header |
 
 ---
 
-## Phase 3 — COMPUTE + the sandbox executor (new unit)
+## STANDING OBLIGATIONS — operator-owned, calendar not memory
 
-**Build**
-- The sandbox executor: model generates code → runs it in an **isolated sandbox** (no network, resource
-  bounds, no fs escape — Python-in-sandbox, the one sanctioned place, `docs/05` §2) → returns **the
-  answer, not the code**.
-- `POST /v1/compute` → streamed terminal **computation envelope** (`kind: "computation"`,
-  `class: "computed"`).
-
-**Reviewer gate (first)** — a new unit gate: sandbox isolation (no network, no fs escape, resource cap),
-result-not-code, `class == computed` (and a computed result can never be cited as measured).
-
-**Depends on** Phase 1 (transport) + Phase 2 (agent infra). **Done when** compute answers ad-hoc
-questions from sandboxed code and the isolation gate is green.
-
----
-
-## Phase 4 — Provision + ingest pipeline + operator-auth on writes
-
-**Build**
-- `ingestion/` pipeline (Python `uv`, provisioning-time, outside the self-heal path, `docs/05` §2):
-  **ingest** (provenance stamped at ingest; **also stamps the `last_refreshed` / document read-model that
-  completes `/v1/library`**, `docs/02` §D-L5), **refresh** (loadout refresh atomicity), **dark** (the
-  unambiguous seal-the-network transition).
-- `POST /v1/provision/{ingest,refresh,dark}` — token-required, and **operator-auth gated** for the
-  mutations: wire `core/auth.Verify` + `guard/opaccess.Active` on privileged writes (distinct from the
-  app token; this is S.4 operator auth, and it also fronts zeroize).
-
-**Reviewer gate (first)** — provenance-present-at-ingest; refresh is atomic (no half-swapped loadout);
-`dark` actually seals the network; a mutating provision call without operator auth is refused.
-
-**Discharges** `core/auth.Verify`, `guard/opaccess.Active`; completes `store.Open`'s write side.
-**Depends on** Phase 1. **Done when** online provisioning stamps provenance, writes are operator-gated,
-and the gate is green.
-
----
-
-## Phase 5 (TRACK B) — The autonomous self-heal loop (L0) — safety-critical, runs in parallel
-
-*Track B. Starts immediately, alongside Phase 1 — needs only `core/`, shares no package with Track A.*
-
-**Build**
-- A **supervisor daemon** run-loop that actually drives the built L0 cores:
-  `supervisor.Canary → supervisor.Classify → repair-broker.Select` (allow-listed remediation) → execute →
-  `flightrecorder.Record`/`Escalated` (hysteresis: an oscillating loop **escalates, not flaps**) →
-  `updater.NewSlotManager` blue/green deploy with health-gated auto-revert.
-- Recovery-shell (L5.6) hooks: **Restart** (supervisor's dependency-free primitive), **Repair** (needs a
-  working router), **Zeroize** (hold-to-confirm, behind operator auth) — the *separate, always-alive*
-  shell, not the agent HTTP layer.
-
-**Reviewer gate (first)** — a **real-process integration** gate: inject a fault, assert the loop
-detects → classifies → remediates via the allow-list → escalates on oscillation; assert a blue/green
-deploy of an unhealthy build auto-reverts. This is the "operational-done" bar, not unit-green.
-
-**Discharges** `supervisor.Canary`, `supervisor.Classify`, `repair-broker.Select`, `NewFlightRecorder`,
-`NewSlotManager` (5 seams). **Depends on** `core/` only. **Done when** fault-injection drives real
-recovery and the integration gate is green.
-
----
-
-## Phase 6 — Plugin/pack loader wiring (L4)
-
-**Build**
-- Populate the tool registry **from manifests**: `plugin.Load`, `plugin.NewManifest` → the agent registry
-  (L4.1 convention). Enforce **capability-scoped permissions** (L4.2) at tool-call time.
-
-**Reviewer gate (first)** — the registry loads tools **only** from manifests; an off-scope tool call is
-denied by capability scope; an empty/malformed pack does not silently load.
-
-**Discharges** `plugin.Load`, `plugin.NewManifest` (2 seams). **Depends on** Phase 2 (agent registry).
-**Done when** a pack's tools load, are capability-gated, and the gate is green.
-
----
-
-## Phase 7 — Full-surface conformance, A03 green, LIVE sign-offs
-
-**Build / verify**
-- The complete `docs/07` §5 real-binary conformance across every endpoint.
-- **Verify A03 is green** — every one of the 25 symbols now reached from a running process. This is the
-  queue's exit condition.
-- Record the **LIVE** obligations that `just gates` does not cover: L5 SwiftUI client conformance (H1,
-  decided LIVE), L2.3 sealed+shred, L0.6 thermal governor — enumerated, owned, proven on hardware.
-
-**Done when** `just gates` is fully green including A03, and the LIVE ledger is explicit.
-
----
-
-## Dependency graph — two parallel tracks
-
-```
-TRACK A (product surface)
-  Phase 1 ──┬── Phase 2 ──┬── Phase 3
-            │             └── Phase 6
-            ├── Phase 4 ······(provides operator auth) ····┐
-            │                                              │
-TRACK B (self-heal)                                        │
-  Phase 5 ─────────────────────── zeroize hook ◄───────────┘
-                                                           │
-  Phase 7 (close-out) ◄── waits on BOTH tracks ◄───────────┘
-```
-
-Track A and Track B run concurrently from t=0 (disjoint packages). Within Track A, Phases 3 and 6 need
-Phase 2's agent infra; Phase 4 is independent after Phase 1. The only A→B link is operator auth (Phase 4)
-feeding Track B's zeroize hook. **Phase 7 gates everything and waits on both tracks.** Each box is a large
-block with its own reviewer-authored gate — deliver whole, gate whole.
+1. **Golden set vs the first REAL corpus** — the condition on trusting the L2.5 deferral (`docs/02` §5).
+   Run G-S6d/e against the first genuine provisioned corpus before relying on BM25-only retrieval.
+2. **Hardware day** (schedule after the bundle skeleton exists): L0.6 real-thermal-pressure gate
+   (spec-required LIVE, `docs/02`), Q1's real-bad-deploy slot-swap, launchd/SMAppService crash-loop check,
+   SE persistence re-proven inside the ACTUAL shipped bundle, Docling-PDF ingestion livegates.
+3. **Final UAT = the 1.0 sentence** (`docs/00` §6 2026-07-27): provision → go dark → ask → report →
+   compute → library → op-access → recover → zeroize, touching nothing but the UI. Any terminal = not done.

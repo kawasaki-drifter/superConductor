@@ -78,8 +78,11 @@ someone could ship?"* If no, it is theatre. The best mutants are the defects fro
 
 ## 4. GATE THE NEXT UNIT
 
-**Take the next unit from `docs/02-DELIVERABLES.md` in order.** Already gated: **D0 · L2.1 · L2.2 · L1.1**.
-Next: **SPINE (S.1–S.6) → L3 → L0 → L5 → L4**.
+**Take the next unit from `docs/02-DELIVERABLES.md` in order — subject to `BUILD-QUEUE.md`: gate only
+QUEUED units. A NOT-QUEUED unit must not be gated — a gate you author for a deferred unit is an invitation
+the builder will accept, which routes around an operator deferral (`docs/00` §6 / `docs/02` §5).** Already
+gated: **D0 · L2.1 · L2.2 · L1.1**. The historical order (SPINE → L3 → L0 → L5 → L4) is superseded by the
+queue: L5 is Track B (human-led) and L4 is blocked on a pack existing.
 
 **DO NOT READ THAT UNIT'S IMPLEMENTATION. It does not exist yet — which is exactly why the discipline holds by
 construction rather than by willpower.** You may read code from *earlier* units; it cannot teach you anything

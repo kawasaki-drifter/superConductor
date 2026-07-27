@@ -39,7 +39,10 @@ ls REVIEW-*.md TODO-*.md 2>/dev/null   # the reviewer's last word, and your own 
 ## 2. Which unit
 
 **The newest `REVIEW-*.md` says which unit is gated and ready.** Otherwise take the next un-built unit from
-`docs/02-DELIVERABLES.md` in order that has a `gates/<unit>/` directory.
+`docs/02-DELIVERABLES.md` in order that has a `gates/<unit>/` directory — **subject to `BUILD-QUEUE.md`:
+only a QUEUED unit may be started, and a NOT-QUEUED unit must not be built even if its `gates/` directory
+exists.** NOT-QUEUED reflects operator deferrals ratified in the frozen docs (`docs/00` §6 / `docs/02` §5);
+a gate directory existing for a deferred unit is history, not an invitation.
 
 **If no un-built unit is gated, stop and say so.** Do not start an ungated unit — a unit you build before its
 gate exists is a unit whose gate learns its shape, which is how all fifteen shipped.

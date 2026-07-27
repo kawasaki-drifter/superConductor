@@ -27,6 +27,10 @@ func (s *server) handleProvisionIngest(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 		return
 	}
+	if s.provisioningDark.get() {
+		http.Error(w, "provisioning window closed (dark) — the box is at rest, serving only", http.StatusConflict)
+		return
+	}
 	if s.provisionStagingDir == "" {
 		// No staging dir configured — provision is not armed on this box.
 		http.Error(w, "provision not configured (no staging dir)", http.StatusNotImplemented)

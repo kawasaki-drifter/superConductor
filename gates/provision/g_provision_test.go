@@ -35,6 +35,36 @@ func repoRoot(t *testing.T) string {
 
 // bootProvisionable boots a real scd (unsealed cold box is fine — provision writes a STAGING corpus, not
 // the served store) and returns (base, token, stagingDir, stop). The staging dir is where provision writes.
+// execCommand builds an *exec.Cmd rooted at dir (so `go build` and the daemon resolve the repo + scripts).
+func execCommand(dir string, name string, args ...string) *exec.Cmd {
+	c := exec.Command(name, args...)
+	c.Dir = dir
+	return c
+}
+
+// waitAddrToken polls <runDir>/{address,token} until both exist (or the boot budget expires), returning
+// (base, token). On failure it dumps the daemon log from logDir and stops the process.
+func waitAddrToken(t *testing.T, runDir, logDir string, stop func()) (string, string) {
+	t.Helper()
+	var base, token string
+	deadline := time.Now().Add(15 * time.Second)
+	for time.Now().Before(deadline) {
+		a, e1 := os.ReadFile(filepath.Join(runDir, "address"))
+		tk, e2 := os.ReadFile(filepath.Join(runDir, "token"))
+		if e1 == nil && e2 == nil && len(a) > 0 && len(tk) > 0 {
+			base, token = strings.TrimSpace(string(a)), strings.TrimSpace(string(tk))
+			break
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+	if base == "" {
+		b, _ := os.ReadFile(filepath.Join(logDir, "scd.log"))
+		stop()
+		t.Fatalf("G-PROV: scd did not come up.\n%s", b)
+	}
+	return base, token
+}
+
 func bootProvisionable(t *testing.T) (string, string, string, func()) {
 	t.Helper()
 	root := repoRoot(t)
@@ -48,36 +78,18 @@ func bootProvisionable(t *testing.T) (string, string, string, func()) {
 		t.Fatal(err)
 	}
 	bin := filepath.Join(dir, "scd")
-	build := exec.Command("go", "build", "-tags", "gate", "-o", bin, "./cmd/scd")
-	build.Dir = root
+	build := execCommand(root, "go", "build", "-tags", "gate", "-o", bin, "./cmd/scd")
 	if out, err := build.CombinedOutput(); err != nil {
 		t.Fatalf("G-PROV: build scd: %v\n%s", err, out)
 	}
-	cmd := exec.Command(bin, "--run-dir", runDir, "--provision-staging-dir", stagingDir)
-	cmd.Dir = root
+	cmd := execCommand(root, bin, "--run-dir", runDir, "--provision-staging-dir", stagingDir)
 	logf, _ := os.Create(filepath.Join(dir, "scd.log"))
 	cmd.Stdout, cmd.Stderr = logf, logf
 	if err := cmd.Start(); err != nil {
 		t.Fatalf("G-PROV: start scd: %v", err)
 	}
 	stop := func() { _ = cmd.Process.Kill(); _, _ = cmd.Process.Wait() }
-
-	var base, token string
-	deadline := time.Now().Add(15 * time.Second)
-	for time.Now().Before(deadline) {
-		a, e1 := os.ReadFile(filepath.Join(runDir, "address"))
-		tk, e2 := os.ReadFile(filepath.Join(runDir, "token"))
-		if e1 == nil && e2 == nil && len(a) > 0 && len(tk) > 0 {
-			base, token = strings.TrimSpace(string(a)), strings.TrimSpace(string(tk))
-			break
-		}
-		time.Sleep(100 * time.Millisecond)
-	}
-	if base == "" {
-		b, _ := os.ReadFile(filepath.Join(dir, "scd.log"))
-		stop()
-		t.Fatalf("G-PROV: scd did not come up.\n%s", b)
-	}
+	base, token := waitAddrToken(t, runDir, dir, stop)
 	return base, token, stagingDir, stop
 }
 

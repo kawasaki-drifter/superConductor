@@ -65,6 +65,13 @@ type server struct {
 	// provision answers 501. The handler shells out to the SEPARATE ingestion program (scripts/ingest.sh),
 	// so the serving process never gains an in-process corpus write path (G2.2b holds).
 	provisionStagingDir string
+	// loadoutPath is the signed loadout manifest POST /v1/provision/refresh atomically swaps (Phase 4).
+	// Empty → refresh answers 501.
+	loadoutPath string
+	// provisioningDark closes the provisioning window (Phase 4, docs/02 L5.5 "go dark"). When true, the
+	// mutating provision endpoints (ingest, refresh) refuse — the box is serving-only at rest. Set by
+	// POST /v1/provision/dark; the atomic bool keeps it race-free across concurrent requests.
+	provisioningDark atomicBool
 }
 
 func main() {
@@ -76,6 +83,7 @@ func main() {
 	seCustody := flag.Bool("se-custody", false, "use persistent Secure-Enclave DEK custody (24WIRE-P1 part 2) — REQUIRES scd to be a signed .app bundle whose provisioning profile authorizes the keychain access group. Off = PBKDF2 software interim. Do NOT set on an unbundled binary (AMFI SIGKILL).")
 	opPubFile := flag.String("op-pubkey-file", "", "path to the operator's ed25519 public key (raw 32 bytes); when set with a sealed mission, /v1/operator/zeroize accepts a signed operator grant to crypto-shred the mission (24ZERO-P1). Empty = no runtime zeroize trigger.")
 	provisionStagingDir := flag.String("provision-staging-dir", "", "directory where POST /v1/provision/ingest writes the STAGING corpus (Phase 4). The running process shells out to the SEPARATE ingestion program (scripts/ingest.sh) — it never gains an in-process corpus write path (G2.2b). Empty = provision answers 501.")
+	loadoutFile := flag.String("loadout-file", "", "path to the signed loadout manifest that POST /v1/provision/refresh atomically swaps (Phase 4). Empty = refresh answers 501.")
 	flag.Parse()
 
 	if err := os.MkdirAll(*runDir, 0o755); err != nil {
@@ -136,7 +144,7 @@ func main() {
 		log.Fatalf("scd: writing token: %v", err)
 	}
 
-	s := &server{reg: reg, store: store, token: token, provisionStagingDir: *provisionStagingDir}
+	s := &server{reg: reg, store: store, token: token, provisionStagingDir: *provisionStagingDir, loadoutPath: *loadoutFile}
 
 	// 24ZERO-P1: wire the operator zeroize surface when an operator pubkey is provided AND a mission is
 	// sealed (an unsealed cold box has nothing to crypto-shred). The shred effect is the sealed store's
@@ -210,18 +218,11 @@ func main() {
 	// deferred, docs/08 §2), so it falls through to the honest 501. Under //go:build gate the fixture
 	// engine is wired and it streams a real `computed` answer over a genuinely sandboxed run.
 	mux.HandleFunc("/v1/compute", s.product(s.handleCompute))
-	// Provision (Phase 4) is still a deferred unit with its own gate: behind auth, an honest 501. No
-	// stub route (docs/04 #11/#12).
-	for _, path := range []string{
-		"/v1/provision/refresh", "/v1/provision/dark",
-	} {
-		mux.HandleFunc(path, s.product(s.handleVerbNotBuilt))
-	}
-	// /v1/provision/ingest is WIRED (Phase 4): token-gated, spawns the separate ingestion program into the
-	// staging corpus. refresh/dark remain deferred substance (honest 501) until their own gated units land.
-	{
-		mux.HandleFunc("/v1/provision/ingest", s.product(s.handleProvisionIngest))
-	}
+	// /v1/provision/{ingest,refresh,dark} are WIRED (Phase 4): token-gated. ingest spawns the separate
+	// ingestion program; refresh atomically swaps the loadout; dark closes the provisioning window.
+	mux.HandleFunc("/v1/provision/ingest", s.product(s.handleProvisionIngest))
+	mux.HandleFunc("/v1/provision/refresh", s.product(s.handleProvisionRefresh))
+	mux.HandleFunc("/v1/provision/dark", s.product(s.handleProvisionDark))
 
 	// Loopback only, never 0.0.0.0 (docs/05 §4). Ephemeral port: a hardcoded one would collide with a
 	// developer's other instance, and the gate reads .run/address rather than guessing.

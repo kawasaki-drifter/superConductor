@@ -104,6 +104,10 @@ tripwire:
     echo "        go test -tags 'gate livegate' -count=1 -run TestGOPRTb ./gates/operator-runtime/"
     echo "  opaccess-cross-gate-refused   -> operator-runtime/TestGOPRTb2_CrossGateReplayRefused (LIVE) [g-oprt-b-engage-skips-gatematch]"
     echo "        go test -tags 'gate livegate' -count=1 -run TestGOPRTb2 ./gates/operator-runtime/"
+    echo "  worthalook-pull-only          -> worthalook/TestGWALd_PullOnly [wal-accepts-post]"
+    echo "        go test -tags gate -count=1 -run TestGWALd ./gates/worthalook/"
+    echo "  worthalook-empty-not-null     -> worthalook/TestGWALb_EmptyRecordIsEmptyList [wal-nil-not-empty]"
+    echo "        go test -tags gate -count=1 -run TestGWALb ./gates/worthalook/"
     echo ""
     if [ "$det" -ne 0 ]; then
       echo "TRIPWIRE FAILED: a load-bearing property regressed. This is not a unit acceptance — it is unrecoverable-in-field. STOP."

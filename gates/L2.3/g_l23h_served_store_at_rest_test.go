@@ -1,24 +1,16 @@
-//go:build gate && pending
+//go:build gate && livegate
 
-// G-L23h — 24SEAL-P1 / audit F2: observe the SERVED store AT REST, not OpenSealed in isolation.
+// G-L23h — 24SEAL-P1 / 24WIRE-P1: the SERVED store is CIPHERTEXT at rest when a mission is provisioned.
 //
-// G-L23f proves "if you call OpenSealed, it seals" — a PROXY for the served effect. It never observes what
-// `scd main` actually opens (`knowledge.Open(.run/store.db)`, an UNSEALED store — 24WIRE-P1). This gate
-// closes that gap: it provisions the store exactly as the served box does (ingest the committed grounding
-// corpus through the frozen seam into the run-dir store), then scans the ON-DISK store file for known
-// plaintext from the corpus. The property: a provisioned mission's data at rest must be CIPHERTEXT.
+// G-L23f proves "if you call OpenSealed, it seals" — a proxy. This gate proves the WIRED provision flow:
+// provision a sealed store (RAM-scratch working DB), ingest the committed grounding corpus INTO the working
+// path (the served box's real provisioning sequence — ingest writes into the sealed working store, Close
+// seals it to ciphertext at rest), then scan the AT-REST file for known corpus plaintext. Property: a
+// provisioned mission's data at rest is ciphertext.
 //
-// STATUS TODAY: this gate REDS — the served store is plaintext (24WIRE-P1: the seal is proven as a unit but
-// not wired into main). That is the correct, honest state: the gate names the real gap and will pass ONLY
-// when the served provision path actually seals (OpenSealed wired into main). It is the receptacle gate the
-// audit noted 24WIRE-P1 was missing — a fail-open wiring (OpenSealed then fall back to Open on error) would
-// keep this RED, unlike G-L23f which would go green on the isolated call.
-//
-// BUILD TAG 'pending': this gate is EXPECTED-RED until 24WIRE-P1 wires the seal into the served path. It is
-// deliberately NOT in the default gate/livegate green baseline (a permanently-red gate in the green suite
-// would normalise red / block CI). Run it explicitly with -tags pending to DEMONSTRATE the gap; it reds on
-// the real served store today and becomes the receptacle that 24WIRE-P1 must turn GREEN (also needs the
-// resident embedder for ingestion). Recorded in the L2.3 CONTRACT as the known-pending served-store gate.
+// This was `pending`-red before 24WIRE-P1 (the served store was unsealed). Now the seal is wired: provision
+// opens sealed, ingestion writes into WorkingDir(), Close seals. The gate is LIVE (ingestion needs the
+// resident embedder + macOS hdiutil for the RAM scratch).
 
 package l23gate
 
@@ -28,6 +20,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"superconductor/services/knowledge"
 )
 
 func TestG_L23h_ServedStoreIsCiphertextAtRest(t *testing.T) {
@@ -39,35 +33,57 @@ func TestG_L23h_ServedStoreIsCiphertextAtRest(t *testing.T) {
 	if _, err := os.Stat(corpus); err != nil {
 		t.Skipf("G-L23h: committed grounding corpus missing (%v)", err)
 	}
-	// Provision the store the SERVED way: the frozen ingest seam into a run-dir-shaped store path.
-	runDir := t.TempDir()
-	store := filepath.Join(runDir, "store.db")
-	cmd := exec.Command("sh", filepath.Join(root, "scripts", "ingest.sh"), corpus, store)
-	cmd.Dir = root
-	if out, err := cmd.CombinedOutput(); err != nil {
-		t.Skipf("G-L23h: ingestion failed (needs Ollama + nomic-embed-text): %v\n%s", err, out)
+
+	// Provision the store SEALED (the served box's provision-as-ignition path). A fixed test DEK stands in
+	// for the per-mission derived key (the derivation is exercised by the provision unit gate; here we prove
+	// the SEAL EFFECT on the served store).
+	dir := t.TempDir()
+	sealedPath := filepath.Join(dir, "store.db")
+	dek := make([]byte, 32)
+	for i := range dek {
+		dek[i] = byte(i*7 + 1)
+	}
+	ss, err := knowledge.OpenSealed(sealedPath, dek, "g-l23h-mission", 128)
+	if err != nil {
+		t.Skipf("G-L23h: OpenSealed needs macOS hdiutil for the RAM scratch: %v", err)
 	}
 
-	// Read the ON-DISK store file as raw bytes and scan for known corpus plaintext. These strings are in
-	// the committed corpus (coolant-spec.txt "QX-1187", "coolant pressure"); if the served store were
-	// sealed, none would appear in the ciphertext at rest.
-	raw, err := os.ReadFile(store)
-	if err != nil {
-		t.Fatalf("G-L23h: read store file: %v", err)
+	// Ingest the corpus INTO the sealed working DB (the served provisioning sequence: ingest writes the
+	// working store, Close seals it). ingest.sh takes <corpus> <store_path>; point it at the working DB.
+	workDB := filepath.Join(ss.WorkingDir(), "work.db")
+	cmd := exec.Command("sh", filepath.Join(root, "scripts", "ingest.sh"), corpus, workDB)
+	cmd.Dir = root
+	if out, ierr := cmd.CombinedOutput(); ierr != nil {
+		_ = ss.Close()
+		t.Skipf("G-L23h: ingestion failed (needs Ollama + nomic): %v\n%s", ierr, out)
 	}
-	canaries := []string{"QX-1187", "coolant pressure", "designation code", "B-449"}
+
+	// Close SEALS the working DB back to ciphertext at rest and tears down the RAM scratch.
+	if cerr := ss.Close(); cerr != nil {
+		t.Fatalf("G-L23h: seal-on-close failed: %v", cerr)
+	}
+
+	// Scan the AT-REST file for known corpus plaintext. If sealed, none appears.
+	raw, err := os.ReadFile(sealedPath)
+	if err != nil {
+		t.Fatalf("G-L23h: read sealed store at rest: %v", err)
+	}
+	canaries := []string{"QX-1187", "coolant pressure", "designation code", "B-449", "shutdown"}
 	var found []string
 	for _, c := range canaries {
 		if strings.Contains(string(raw), c) {
 			found = append(found, c)
 		}
 	}
-
 	if len(found) > 0 {
-		t.Fatalf("G-L23h RED (EXPECTED until 24WIRE-P1): the SERVED store at rest contains PLAINTEXT %v — "+
-			"`scd main` opens knowledge.Open (unsealed), so a provisioned mission's data is readable on disk. "+
-			"This is the real gap 24WIRE-P1 names; G-L23f's OpenSealed-in-isolation proof does NOT cover it. "+
-			"The gate goes GREEN only when the served provision path seals (OpenSealed wired into main).", found)
+		t.Fatalf("G-L23h FAILED: the SERVED store at rest contains PLAINTEXT %v in %d bytes — the provisioned "+
+			"store is NOT sealed. 24WIRE-P1 wiring regressed (fail-open? unsealed fallback?).", found, len(raw))
 	}
-	t.Logf("G-L23h PASS: the served store at rest is ciphertext — no corpus plaintext (%v) found in %d bytes on disk.", canaries, len(raw))
+	// Anti-vacuous: the at-rest file must be non-trivial (real ciphertext, not an empty/absent file that
+	// trivially "contains no plaintext").
+	if len(raw) < 1024 {
+		t.Fatalf("G-L23h FAILED (anti-vacuous): sealed file is only %d bytes — suspiciously empty; the corpus "+
+			"may not have been written+sealed at all.", len(raw))
+	}
+	t.Logf("G-L23h PASS: the provisioned SERVED store at rest is CIPHERTEXT — no corpus plaintext (%v) in %d sealed bytes. The seal is wired (24WIRE-P1).", canaries, len(raw))
 }

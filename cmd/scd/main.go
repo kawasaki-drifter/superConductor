@@ -59,6 +59,10 @@ type server struct {
 
 func main() {
 	runDir := flag.String("run-dir", ".run", "runtime state directory (docs/05-REPO.md §4)")
+	// 24WIRE-P1: provision-as-ignition. Supplying -mission-key-file provisions a SEALED store (ciphertext at
+	// rest under a per-mission key); with no key the box stays in the honest COLD state (unsealed empty store).
+	missionKeyFile := flag.String("mission-key-file", "", "path to per-mission key material; when set, the store is SEALED at rest (24WIRE-P1). Empty = honest cold state (unsealed).")
+	missionID := flag.String("mission-id", "default", "mission identifier (salts the per-mission key derivation)")
 	flag.Parse()
 
 	if err := os.MkdirAll(*runDir, 0o755); err != nil {
@@ -82,14 +86,31 @@ func main() {
 		log.Fatalf("scd: %v", err)
 	}
 
-	// The knowledge store — the one file (docs/01 §7). Opening it discharges store.Open from a
-	// running process (the /v1/library read below reads it). An unprovisioned store reads empty,
-	// which is the honest cold state, not an error.
-	store, err := knowledge.Open(filepath.Join(*runDir, "store.db"))
-	if err != nil {
-		log.Fatalf("scd: store: %v", err)
+	// The knowledge store — the one file (docs/01 §7). 24WIRE-P1 provision-as-ignition: with a mission key,
+	// the store is SEALED (ciphertext at rest, RAM-scratch working copy, authenticated record anchor); with
+	// no key, the box stays in the honest COLD state — an unsealed empty store, not a faked seal. The two
+	// paths are explicit; there is NO defaulted seal-that-does-nothing (v2 antipattern #1).
+	var store *knowledge.Store
+	var sealed *knowledge.SealedStore
+	storePath := filepath.Join(*runDir, "store.db")
+	if *missionKeyFile != "" {
+		var perr error
+		store, sealed, perr = provisionSealedStore(storePath, *missionKeyFile, *missionID)
+		if perr != nil {
+			// Fail-closed: a mission we cannot seal is not served (no unsealed fallback — G-L23h guards this).
+			log.Fatalf("scd: provision sealed store (mission %q): %v", *missionID, perr)
+		}
+		log.Printf("scd: mission %q provisioned — store SEALED at rest (24WIRE-P1)", *missionID)
+		defer func() { _ = sealed.Close() }() // seals working DB back to ciphertext, scrubs RAM scratch
+	} else {
+		var oerr error
+		store, oerr = knowledge.Open(storePath)
+		if oerr != nil {
+			log.Fatalf("scd: store: %v", oerr)
+		}
+		log.Printf("scd: no mission key — honest COLD state (unsealed store; supply -mission-key-file to seal, 24WIRE-P1)")
+		defer func() { _ = store.Close() }()
 	}
-	defer func() { _ = store.Close() }()
 
 	// Mint the per-run capability token (docs/07 §2). It is written to .run/token BEFORE .run/address
 	// so run.sh's wait-for-address guarantees a reader that sees the address also sees the token.

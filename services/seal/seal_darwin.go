@@ -110,6 +110,68 @@ static int l23_unwrap(SecKeyRef priv, const void* wrapped, int wrapped_len, void
     return 0;
 }
 
+
+// --- PERSISTENT SE key (24WIRE-P1 part 2): survives across processes/reboot via the keychain, keyed by
+// application-tag + access-group. REQUIRES a signed bundle with an embedded provisioning profile carrying
+// the access-group (else: no group -> errSecKeychainDenied -34018 returnable; group but no profile -> AMFI
+// SIGKILL). The wrap/unwrap (l23_wrap/l23_unwrap above) work unchanged on the persistent key. Pattern ported
+// from the PROVEN packaging/se-persist-gate (create/find/delete by tag+group). ---
+
+// Find a persistent SE key by tag+group. Returns the SecKeyRef (caller releases) or NULL if absent.
+static SecKeyRef l23_persist_find(const char* tag, const char* group) {
+    CFDataRef tagd = CFDataCreate(kCFAllocatorDefault, (const UInt8*)tag, (CFIndex)strlen(tag));
+    CFStringRef grp = CFStringCreateWithCString(kCFAllocatorDefault, group, kCFStringEncodingUTF8);
+    const void* qk[] = { kSecClass, kSecAttrApplicationTag, kSecAttrKeyType, kSecAttrAccessGroup, kSecReturnRef };
+    const void* qv[] = { kSecClassKey, tagd, kSecAttrKeyTypeECSECPrimeRandom, grp, kCFBooleanTrue };
+    CFDictionaryRef q = CFDictionaryCreate(kCFAllocatorDefault, qk, qv, 5,
+        &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks);
+    SecKeyRef key = NULL;
+    SecItemCopyMatching(q, (CFTypeRef*)&key);
+    CFRelease(q); CFRelease(tagd); CFRelease(grp);
+    return key; // NULL if not found
+}
+
+// Create a PERSISTENT (isPermanent=true) SE key in the access group, tagged. Returns SecKeyRef or NULL;
+// on NULL, *errOut carries the OSStatus/CFError code so the caller can distinguish -34018 (no entitlement,
+// returnable) from other failures. The caller MUST be a signed bundle with the profile, or AMFI kills it.
+static SecKeyRef l23_persist_create(const char* tag, const char* group, long* errOut) {
+    CFErrorRef acErr = NULL;
+    SecAccessControlRef ac = SecAccessControlCreateWithFlags(kCFAllocatorDefault,
+        kSecAttrAccessibleWhenUnlockedThisDeviceOnly, kSecAccessControlPrivateKeyUsage, &acErr);
+    if (ac == NULL) { if (acErr) CFRelease(acErr); if (errOut) *errOut = -1; return NULL; }
+    CFDataRef tagd = CFDataCreate(kCFAllocatorDefault, (const UInt8*)tag, (CFIndex)strlen(tag));
+    CFStringRef grp = CFStringCreateWithCString(kCFAllocatorDefault, group, kCFStringEncodingUTF8);
+    const void* pk[] = { kSecAttrIsPermanent, kSecAttrApplicationTag, kSecAttrAccessControl, kSecAttrAccessGroup };
+    const void* pv[] = { kCFBooleanTrue, tagd, ac, grp };
+    CFDictionaryRef priv = CFDictionaryCreate(kCFAllocatorDefault, pk, pv, 4,
+        &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks);
+    int bits = 256;
+    CFNumberRef sizeNum = CFNumberCreate(kCFAllocatorDefault, kCFNumberIntType, &bits);
+    const void* keys[] = { kSecAttrKeyType, kSecAttrKeySizeInBits, kSecAttrTokenID, kSecPrivateKeyAttrs };
+    const void* vals[] = { kSecAttrKeyTypeECSECPrimeRandom, sizeNum, kSecAttrTokenIDSecureEnclave, priv };
+    CFDictionaryRef attrs = CFDictionaryCreate(kCFAllocatorDefault, keys, vals, 4,
+        &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks);
+    CFErrorRef e = NULL;
+    SecKeyRef k = SecKeyCreateRandomKey(attrs, &e);
+    if (k == NULL && errOut) *errOut = e ? (long)CFErrorGetCode(e) : -2;
+    if (e) CFRelease(e);
+    CFRelease(attrs); CFRelease(sizeNum); CFRelease(priv); CFRelease(ac); CFRelease(tagd); CFRelease(grp);
+    return k;
+}
+
+// Delete the persistent key (crypto-shred of the wrapping key -> the sealed DEK is unrecoverable).
+static int l23_persist_delete(const char* tag, const char* group) {
+    CFDataRef tagd = CFDataCreate(kCFAllocatorDefault, (const UInt8*)tag, (CFIndex)strlen(tag));
+    CFStringRef grp = CFStringCreateWithCString(kCFAllocatorDefault, group, kCFStringEncodingUTF8);
+    const void* qk[] = { kSecClass, kSecAttrApplicationTag, kSecAttrKeyType, kSecAttrAccessGroup };
+    const void* qv[] = { kSecClassKey, tagd, kSecAttrKeyTypeECSECPrimeRandom, grp };
+    CFDictionaryRef q = CFDictionaryCreate(kCFAllocatorDefault, qk, qv, 4,
+        &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks);
+    OSStatus st = SecItemDelete(q);
+    CFRelease(q); CFRelease(tagd); CFRelease(grp);
+    return (int)st; // 0 = deleted, errSecItemNotFound = already gone
+}
+
 static void l23_release(SecKeyRef k){ if(k) CFRelease(k); }
 static int l23_isnull(SecKeyRef k){ return k==NULL ? 1 : 0; }
 */
@@ -117,6 +179,7 @@ import "C"
 
 import (
 	"errors"
+	"fmt"
 	"unsafe"
 )
 
@@ -170,3 +233,91 @@ func UnsealDEK(e *EphemeralKey, wrapped []byte) ([]byte, error) {
 	defer C.free(out)
 	return C.GoBytes(out, n), nil
 }
+
+// PersistentKey is an SE-resident wrapping key that survives across processes/reboot, keyed by an
+// application tag within a keychain access group (24WIRE-P1 part 2). It REQUIRES a signed bundle with an
+// embedded provisioning profile carrying the access group — see LoadOrCreatePersistentKey's contract.
+type PersistentKey struct{ k C.SecKeyRef }
+
+// ErrNoEntitlement is the returnable failure when a persistent key is requested WITHOUT the keychain
+// access-group entitlement (errSecKeychainDenied / -34018). It is the SAFE, catchable failure; the caller
+// falls back to the software-derived path. (The UNSAFE case — group present but no embedded profile — is an
+// AMFI SIGKILL that no Go error can catch, so the caller must only reach here from a properly bundled binary.)
+var ErrNoEntitlement = errors.New("l23seal: persistent SE key needs the keychain access-group entitlement (signed bundle + provisioning profile) — falling back")
+
+const errSecKeychainDenied = -34018
+
+// LoadOrCreatePersistentKey finds the persistent SE key for (tag, accessGroup), creating it if absent. The
+// SAME key is returned across processes/reboot, so a mission reopens under it; deleting it (DeletePersistentKey)
+// crypto-shreds every DEK it wrapped. CONTRACT: call this ONLY from a signed .app bundle whose embedded
+// provisioning profile authorizes accessGroup. From an unbundled binary WITH the group, AMFI SIGKILLs the
+// process (uncatchable) — so the caller must gate on being bundled, never try/catch. WITHOUT the group it
+// returns ErrNoEntitlement (safe, catchable). This is the persistent counterpart to NewSEKey; wrap/unwrap
+// (SealDEK/UnsealDEK below accept it via keyRef) are identical.
+func LoadOrCreatePersistentKey(tag, accessGroup string) (*PersistentKey, error) {
+	ctag := C.CString(tag)
+	defer C.free(unsafe.Pointer(ctag))
+	cgrp := C.CString(accessGroup)
+	defer C.free(unsafe.Pointer(cgrp))
+
+	if k := C.l23_persist_find(ctag, cgrp); C.l23_isnull(k) == 0 {
+		return &PersistentKey{k}, nil
+	}
+	var code C.long
+	k := C.l23_persist_create(ctag, cgrp, &code)
+	if C.l23_isnull(k) == 1 {
+		if int(code) == errSecKeychainDenied {
+			return nil, ErrNoEntitlement
+		}
+		return nil, fmt.Errorf("l23seal: create persistent SE key: OSStatus %d", int(code))
+	}
+	// Must be SE-resident (never a software impostor), same refusal as the ephemeral path.
+	if C.l23_is_se_resident(k) != 1 {
+		C.l23_release(k)
+		return nil, ErrNotSEResident
+	}
+	return &PersistentKey{k}, nil
+}
+
+// SealDEKPersistent wraps dek to the persistent key's SE public part (ECIES). Identical crypto to the
+// ephemeral SealDEK; the difference is only that this key survives.
+func SealDEKPersistent(p *PersistentKey, dek []byte) ([]byte, error) {
+	if C.l23_is_se_resident(p.k) != 1 {
+		return nil, ErrNotSEResident
+	}
+	var out unsafe.Pointer
+	var n C.int
+	if C.l23_wrap(p.k, unsafe.Pointer(&dek[0]), C.int(len(dek)), &out, &n) != 0 {
+		return nil, errors.New("l23seal: persistent wrap failed")
+	}
+	defer C.free(out)
+	return C.GoBytes(out, n), nil
+}
+
+// UnsealDEKPersistent unwraps via the persistent key's non-extractable SE private part. Fails closed on a
+// tampered/foreign blob (ErrUnsealTamper).
+func UnsealDEKPersistent(p *PersistentKey, wrapped []byte) ([]byte, error) {
+	var out unsafe.Pointer
+	var n C.int
+	if C.l23_unwrap(p.k, unsafe.Pointer(&wrapped[0]), C.int(len(wrapped)), &out, &n) != 0 {
+		return nil, ErrUnsealTamper
+	}
+	defer C.free(out)
+	return C.GoBytes(out, n), nil
+}
+
+// DeletePersistentKey crypto-shreds the wrapping key: after this, no blob it sealed can be unwrapped. This
+// is the persistent-key zeroize (docs/00 §3 crypto-shred).
+func DeletePersistentKey(tag, accessGroup string) error {
+	ctag := C.CString(tag)
+	defer C.free(unsafe.Pointer(ctag))
+	cgrp := C.CString(accessGroup)
+	defer C.free(unsafe.Pointer(cgrp))
+	if st := int(C.l23_persist_delete(ctag, cgrp)); st != 0 && st != -25300 { // -25300 = errSecItemNotFound
+		return fmt.Errorf("l23seal: delete persistent key: OSStatus %d", st)
+	}
+	return nil
+}
+
+// Close releases the in-process handle (does NOT delete the persistent key — use DeletePersistentKey to shred).
+func (p *PersistentKey) Close() { C.l23_release(p.k) }

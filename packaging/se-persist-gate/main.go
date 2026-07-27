@@ -103,6 +103,7 @@ static int sc_checkgone(const char* group) {
 import "C"
 
 import (
+	"superconductor/services/seal"
 	"encoding/base64"
 	"fmt"
 	"os"
@@ -159,6 +160,56 @@ func main() {
 			os.Exit(1)
 		}
 		fmt.Println("OK delete")
+	case "wrapdek":
+		// Prove the NEW services/seal persistent API: create-or-load the persistent SE key, wrap a fixed
+		// DEK, print the wrapped blob. A fresh process (unwrapdek) must recover the SAME DEK.
+		pk, err := seal.LoadOrCreatePersistentKey("com.superconductor.seal-dek", group())
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "wrapdek: LoadOrCreatePersistentKey: %v\n", err)
+			os.Exit(1)
+		}
+		defer pk.Close()
+		dek := []byte("DEK-0123456789abcdef0123456789abX") // 33 bytes fixed test DEK
+		wrapped, err := seal.SealDEKPersistent(pk, dek)
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "wrapdek: SealDEKPersistent: %v\n", err)
+			os.Exit(1)
+		}
+		fmt.Printf("WRAPPED %s\n", base64.StdEncoding.EncodeToString(wrapped))
+		fmt.Println("OK wrapdek: persistent SE key wrapped the DEK")
+	case "unwrapdek":
+		// Fresh process: FIND the persisted key, unwrap the blob from stdin (arg), assert DEK matches.
+		if len(os.Args) < 3 {
+			fmt.Fprintln(os.Stderr, "usage: unwrapdek <base64-wrapped>")
+			os.Exit(2)
+		}
+		wrapped, derr := base64.StdEncoding.DecodeString(os.Args[2])
+		if derr != nil {
+			fmt.Fprintf(os.Stderr, "unwrapdek: bad base64: %v\n", derr)
+			os.Exit(2)
+		}
+		pk, err := seal.LoadOrCreatePersistentKey("com.superconductor.seal-dek", group())
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "unwrapdek: load persisted key (did it persist?): %v\n", err)
+			os.Exit(1)
+		}
+		defer pk.Close()
+		got, err := seal.UnsealDEKPersistent(pk, wrapped)
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "unwrapdek: UnsealDEKPersistent: %v\n", err)
+			os.Exit(1)
+		}
+		if string(got) != "DEK-0123456789abcdef0123456789abX" {
+			fmt.Fprintf(os.Stderr, "unwrapdek: DEK MISMATCH — got %q\n", string(got))
+			os.Exit(1)
+		}
+		fmt.Println("OK unwrapdek: fresh process recovered the SAME DEK via the persisted SE key")
+	case "deldek":
+		if err := seal.DeletePersistentKey("com.superconductor.seal-dek", group()); err != nil {
+			fmt.Fprintf(os.Stderr, "deldek: %v\n", err)
+			os.Exit(1)
+		}
+		fmt.Println("OK deldek: persistent DEK-wrap key crypto-shredded")
 	default:
 		fmt.Fprintln(os.Stderr, "unknown subcommand")
 		os.Exit(2)

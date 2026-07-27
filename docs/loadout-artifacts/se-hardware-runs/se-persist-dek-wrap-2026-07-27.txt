@@ -1,0 +1,18 @@
+== 24WIRE-P1 part 2 — persistent-SE DEK wrap/unwrap, cross-process, on the M5 (2026-07-27) ==
+Identity: Apple Development: dave@davehill.org (DUQ6HW6GK5), Team AJSNGY33QQ
+Profile:  2d0cc525-...provisionprofile (Mac Development), access group AJSNGY33QQ.com.superconductor.app
+Bundle:   SEPersistGate.app (embedded profile, codesigned, keychain-access-groups entitlement)
+
+Proves the NEW services/seal persistent API (LoadOrCreatePersistentKey / SealDEKPersistent /
+UnsealDEKPersistent / DeletePersistentKey) — the DEK-wrapping counterpart to the proven signing custody:
+
+  P1 wrapdek   : persistent SE key created + wrapped a fixed 33-byte DEK -> WRAPPED <blob>
+  P2 unwrapdek : a FRESH PROCESS found the SAME persisted key and recovered the IDENTICAL DEK
+  deldek       : crypto-shredded the wrapping key
+
+=> A DEK sealed by the persistent SE key survives across processes (reboot-persistence) and is
+   crypto-shreddable. This is the custody provision.go needs for the SE upgrade. Wrap/unwrap crypto is
+   the same ECIES (kSecKeyAlgorithmECIESEncryptionCofactorVariableIVX963SHA256AESGCM) proven for the
+   ephemeral key; the only new property is PERSISTENCE (isPermanent=true + tag + access-group).
+
+RESULT: OK wrapdek / OK unwrapdek (same DEK) / OK deldek. Proven on hardware, not asserted.

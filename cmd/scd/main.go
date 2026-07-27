@@ -196,6 +196,7 @@ func main() {
 	mux.HandleFunc("/v1/wire", s.product(s.handleWire))
 	mux.HandleFunc("/v1/roster", s.product(s.handleRoster))
 	mux.HandleFunc("/v1/library", s.product(s.handleLibrary))
+	mux.HandleFunc("/v1/worthalook", s.product(s.handleWorthALook))
 	mux.HandleFunc("/v1/transparency", s.product(s.handleTransparency))
 
 	// The operator privileged surface (24ZERO-P1): a signed operator grant crypto-shreds the mission.

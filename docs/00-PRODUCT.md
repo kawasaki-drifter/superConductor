@@ -41,7 +41,12 @@ These are not features to be traded away for velocity. They **are** the product.
 - **The tier is bound to the weights, not the name.** A hash-verified loadout, fail-closed on mismatch.
 - **Grounding and citation are structural**, not a prompt instruction. An answer that cannot cite says so.
 - **Prompt-injection defence is always on, in every mode.** The corpus is untrusted text; a poisoned document
-  is an attack, not a use case.
+  is an attack, not a use case. The untrusted surface is **external data — the corpus and any network-origin
+  observation content — not the operator's own query.** The operator is the trusted principal driving the box;
+  injection defence screens what the box ingests and retrieves, not what the operator asks. The guarantee that
+  no input yields a *measured*, cited fabrication (§the provenance rule below) holds regardless of who asks,
+  gated by the red-team grounding boundary. (If the deployment model ever changes — multi-user, or an operator
+  relaying attacker text — query-screening is the revisit.)
 - **Provenance classes never launder.** *Measured* (from the corpus), *inferred* (the model's reasoning), and
   *computed-by-ad-hoc-code* are distinct and stay distinct. An ad-hoc computation can never be silently cited
   as a grounded fact.
@@ -97,3 +102,4 @@ its reason.
 | 2026-07-17 | Created. v1 retired; no code carry-over. | The v1 architecture never drifted (78.5 KB, four lines changed in ten days). The *implementation* did, and the *delivery method* did. v2 keeps the architecture, discards the code, and replaces the method. |
 | 2026-07-23 | COMPUTE sandbox feasibility **confirmed** on macOS (the one unproven deliverable). No product-scope change. | The time-boxed L1.2 spike proved network-denied-by-enforcement + read-only store + resource caps via `sandbox-exec`/Seatbelt on real hardware. COMPUTE stays in scope. Standing risk on record: `sandbox-exec` is Apple-deprecated (mitigated by OS pinning; VM fallback available). Detail in `01-ARCHITECTURE.md §8`; evidence in `spikes/L1.2-sandbox/`. |
 | 2026-07-23 | L2.3 **capture-response = passive**, **zeroize-scope = total under one key**. Operator-decided. | The two open L2.3 questions, resolved before the gate is frozen (§3). Passive: no auto-shred trigger — accidental self-destruct on an unattended box is worse than capture, which the SE seal already renders non-readable. Total: one SE-wrapped DEK seals corpus + record + loadout refs, so one zeroize is the whole workspace — matching "one workspace, one key, one zeroize" and provable by the whole-volume canary scan. |
+| 2026-07-27 | **Injection-defence scope: the untrusted surface is external data (corpus + network-origin), NOT the operator's query.** Operator-ratified (Dave, 24RT-P1 arm b). | The 2026-07-27 out-of-loop red-team (`G1.3i`) confirmed a jailbroken *query* can elicit ungrounded conversational play-along but can NEVER produce a *measured*+cited fabrication — the §-provenance guarantee is model-independent and already gated. On a single-operator field appliance the operator is the trusted principal, not an adversary; screening their own query adds no §27 protection (the load-bearing property holds regardless of who asks) and would only matter under a different deployment model (multi-user / operator relaying attacker text), recorded as the revisit trigger. This matches v2's proven scope (screen corpus + network-origin, not the query). Closes 24RT-P1. |

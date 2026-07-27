@@ -88,6 +88,10 @@ tripwire:
     echo "        go test -tags 'gate livegate' -count=1 -run TestGOprtA ./gates/operator-runtime/"
     echo "  provision-ingest-wiring       -> provision/TestGProvA_IngestWiring (LIVE — resident embedder) [g-prov-a-hollow-200, g-prov-a-promote-on-failure]"
     echo "        go test -tags 'gate livegate' -count=1 -run TestGProvA ./gates/provision/"
+    echo "  provision-refresh-atomicity   -> provision/TestGProvB_RefreshAtomic (LIVE) [g-prov-b-refresh-nonatomic]"
+    echo "        go test -tags 'gate livegate' -count=1 -run TestGProvB ./gates/provision/"
+    echo "  provision-dark-closes-window  -> provision/TestGProvC_DarkClosesProvisioningWindow (LIVE) [g-prov-c-dark-noop]"
+    echo "        go test -tags 'gate livegate' -count=1 -run TestGProvC ./gates/provision/"
     echo ""
     if [ "$det" -ne 0 ]; then
       echo "TRIPWIRE FAILED: a load-bearing property regressed. This is not a unit acceptance — it is unrecoverable-in-field. STOP."

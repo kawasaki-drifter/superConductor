@@ -62,8 +62,21 @@ func (s *Shell) Zeroize(grant auth.Grant, sig []byte) error {
 	if err := s.authorize(auth.Zeroize, grant, sig); err != nil {
 		return err
 	}
+	if s.shred == nil {
+		// A shell armed for op-access on a cold box has no shred effect (nothing sealed to destroy). A
+		// validly-authorised zeroize on a box with nothing to shred is an honest no-op error, never a panic.
+		return ErrNothingToShred
+	}
 	return s.shred()
 }
+
+// ErrNothingToShred is returned when an authorised Zeroize runs on a box with no shred effect wired (a
+// cold, op-access-only shell). The authorisation was valid; there was simply nothing sealed to destroy.
+var ErrNothingToShred = errShell("operator: zeroize authorised but no sealed mission to shred (cold box)")
+
+type errShell string
+
+func (e errShell) Error() string { return string(e) }
 
 // EngageOpAccess turns op-access mode on ONLY IF sig is a valid operator grant for the auth.OpAccess
 // gate. A missing, invalid, or wrong-gate grant refuses and the mode stays off. Returns the refusal.
@@ -82,3 +95,13 @@ func (s *Shell) EngageOpAccess(grant auth.Grant, sig []byte) error {
 func (s *Shell) Guard(l guard.Layer) bool {
 	return guard.Active(l, s.opAccess)
 }
+
+// OpAccessEngaged reports whether operational access mode is currently engaged. The verb-path content
+// guard reads this to decide whether to lift the content block (docs/01 §6): true ⇒ a cleared operator
+// has engaged op-access via a verified OpAccess grant.
+func (s *Shell) OpAccessEngaged() bool { return s.opAccess }
+
+// DisengageOpAccess returns to the default screening posture. It is not auth-gated: RE-engaging requires a
+// fresh verified grant, but stepping BACK to the protective default never should be gated (docs/01 §6:
+// the integrity controls protect the operator; returning to them is always safe).
+func (s *Shell) DisengageOpAccess() { s.opAccess = false }

@@ -155,7 +155,12 @@ func main() {
 			log.Fatalf("scd: operator pubkey must be %d raw bytes, got %d", ed25519.PublicKeySize, len(pub))
 		}
 		if sealed == nil {
-			log.Printf("scd: -op-pubkey-file set but no sealed mission — the zeroize trigger has nothing to shred (cold box); endpoint stays 501")
+			// Cold box: no sealed mission to shred, so the zeroize trigger has nothing to destroy. But
+			// OP-ACCESS needs only the operator key (it is not zeroize) — arm an op-access-capable shell
+			// with a nil shred. Zeroize on this shell returns ErrNothingToShred (an honest error, never a
+			// panic); EngageOpAccess works. (24OPACC-P1)
+			s.opShell = operator.NewShell(pub, nil)
+			log.Printf("scd: operator op-access trigger ARMED (24OPACC-P1) — /v1/operator/op-access accepts a signed OpAccess grant; zeroize has nothing to shred on a cold box (501)")
 		} else {
 			// The COMPLETE crypto-shred: sealed.Zeroize destroys the mlock'd DEK + scrubs the working
 			// plaintext; keyShred (SE-custody only) deletes the persistent SE key + wrapped blob so the DEK
@@ -197,6 +202,7 @@ func main() {
 	// Behind the per-run token (s.product) like every write, AND behind the operator's ed25519 grant
 	// (services/operator gate-match + verify). Nil shell → honest 501 (no armed trigger).
 	mux.HandleFunc("/v1/operator/zeroize", s.product(s.handleOperatorZeroize))
+	mux.HandleFunc("/v1/operator/op-access", s.product(s.handleOperatorOpAccess))
 
 	// The write surface (docs/07 §3): the verbs and provision, all behind the SAME per-run-token
 	// middleware (s.product) — a missing/wrong token is a legible 401 (never 200 fail-open, never 403).

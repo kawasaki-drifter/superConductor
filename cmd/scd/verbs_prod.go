@@ -121,8 +121,12 @@ func (s *server) wireVerbs() {
 // lift ONLY the block (docs/01 §6). Until the 24OPACC engage-trigger is wired to the operator shell, this
 // is the honest default: not engaged (the screening posture holds).
 func (s *server) opAccessEngaged() bool {
-	// 24OPACC-P1 wires this to s.opShell's engaged op-access state. Default: not engaged.
-	return false
+	// Reads the operator shell's engaged op-access state (24OPACC-P1). When no shell is armed (no operator
+	// key), op-access cannot be engaged — the honest default screening posture.
+	if s.opShell == nil {
+		return false
+	}
+	return s.opShell.OpAccessEngaged()
 }
 
 // provisionedCorpus snapshots the retrievable corpus from the knowledge store at boot — the real chunks

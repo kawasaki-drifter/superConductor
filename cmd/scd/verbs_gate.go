@@ -180,7 +180,7 @@ func (s *server) wireVerbs() {
 		newID:        genID,
 		guard:        fixtureGuard(),
 		path:         guard.PathOperatorFacing, // Ask/Report are operator-facing (docs/01 §6)
-		opAccess:     func() bool { return os.Getenv("SC_GATE_OPACCESS") == "1" },
+		opAccess:     s.gateOpAccess,
 	}
 }
 
@@ -191,6 +191,16 @@ func gateTier() router.Tier {
 		return router.T3
 	}
 	return router.T1
+}
+
+// gateOpAccess reports op-access for the gate build: the REAL operator shell state when a shell is armed
+// (so the full engage-trigger -> verb-path chain is provable), else the SC_GATE_OPACCESS env seam (for the
+// standalone wire gate that has no operator shell).
+func (s *server) gateOpAccess() bool {
+	if s.opShell != nil {
+		return s.opShell.OpAccessEngaged()
+	}
+	return os.Getenv("SC_GATE_OPACCESS") == "1"
 }
 
 // fixtureGuard builds the content guardrail for the gate. SC_GATE_GUARD controls the verdict so the wire

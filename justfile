@@ -84,6 +84,8 @@ tripwire:
     echo "        go test -tags 'gate livegate' -count=1 -run TestG_L23 ./gates/L2.3/   # + G-L23e canary (deterministic):"
     echo "        go test -tags gate -count=1 -run TestG_L23e ./gates/L2.3/"
     echo "  zeroize-crypto-shred          -> L2.3/TestG_L23e (deterministic canary scan — runs unsigned)"
+    echo "  zeroize-RUNTIME-trigger       -> operator-runtime/TestGOprtA_ZeroizeRuntimeTrigger (LIVE — hdiutil seal) [g-oprt-a-noop-shred]"
+    echo "        go test -tags 'gate livegate' -count=1 -run TestGOprtA ./gates/operator-runtime/"
     echo ""
     if [ "$det" -ne 0 ]; then
       echo "TRIPWIRE FAILED: a load-bearing property regressed. This is not a unit acceptance — it is unrecoverable-in-field. STOP."

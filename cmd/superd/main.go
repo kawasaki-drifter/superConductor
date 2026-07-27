@@ -33,17 +33,19 @@ import (
 	repair "superconductor/core/repair-broker"
 	"superconductor/core/heal"
 	"superconductor/core/supervisor"
+	"superconductor/core/updater"
 )
 
 // config is the daemon's startup wiring, read from the environment (gates/superd/CONTRACT.md's proposed
 // seam — grounded in the .run/ convention, docs/05 §4). Every value is required except probe.json, whose
 // absence is the honest "target is healthy" cold state.
 type config struct {
-	runDir     string        // reads probe.json, writes flight.jsonl
+	runDir     string        // reads probe.json / deploy.json, writes flight.jsonl / served
 	targetCmd  []string      // the command superd spawns and keeps alive
 	tick       time.Duration // health-check cadence
 	hystN      int           // hysteresis threshold: n same-id firings in window trips escalation
 	hystWindow time.Duration // the hysteresis window
+	activeSlot string        // the blue-green slot superd serves at boot (default "a")
 }
 
 func loadConfig() (config, error) {
@@ -76,6 +78,14 @@ func loadConfig() (config, error) {
 	}
 	c.hystWindow = win
 
+	// The blue-green slot superd serves at boot. Optional — an unset SUPERD_ACTIVE_SLOT defaults to "a"
+	// (docs/01 §5.7: exactly two slots; a is the conventional first active). This is the ONLY optional
+	// value besides probe.json/deploy.json, whose absence is the honest "nothing staged" state.
+	c.activeSlot = os.Getenv("SUPERD_ACTIVE_SLOT")
+	if c.activeSlot == "" {
+		c.activeSlot = "a"
+	}
+
 	return c, nil
 }
 
@@ -89,18 +99,37 @@ func main() {
 	sup := &supervised{cmd: cfg.targetCmd}
 	gov := &governor{}
 
+	// The blue-green slot manager, built ONCE for the daemon's lifetime (never per-deploy). Auto-revert
+	// means "keep the slot known-good NOW" — only possible if the manager retains the active slot across
+	// deploys, which is why G-DEPLOY-c can see a defect gates/L0/l05 (the pure component) cannot: a daemon
+	// that rebuilt NewSlotManager("a") each deploy silently downgrades a healthy appliance (docs/01 §5.7).
+	dep := &deployer{
+		mgr:     updater.NewSlotManager(updater.SlotID(cfg.activeSlot)),
+		clock:   time.Now,
+		deployF: filepath.Join(cfg.runDir, "deploy.json"),
+		servedF: filepath.Join(cfg.runDir, "served"),
+	}
+
 	// The playbooks the broker may run, and their REAL effects. This is the only place the loop's
 	// abstract playbook ids become process actions:
 	//   - Restart RE-SPAWNS the supervised child (a new, real process).
 	//   - ThermalGovern engages the governor and does NOT restart (docs/02 L0.2: a throttle must never
 	//     select restart, and here it must never CAUSE one either).
-	// Both are on the allow-list — the allow-list is the second line of defence (docs/01 §5.4); an id
+	//   - slotSwap promotes the freshly-validated candidate slot via the SlotManager. Routing it through
+	//     the SAME allow-listed broker is Q1 property #3 (docs/01 §5.4): a slot swap is a playbook, never
+	//     a free-form direct SlotManager.Deploy — the `slot-swap` firing in flight.jsonl is the proof.
+	// All three are on the allow-list — the allow-list is the second line of defence (docs/01 §5.4); an id
 	// off it is refused before its Run (proven at core/repair-broker's own unit gate).
 	playbooks := map[repair.PlaybookID]repair.Playbook{
 		repair.Restart:       {Run: func(context.Context) error { return sup.spawn() }},
 		repair.ThermalGovern: {Run: func(context.Context) error { gov.engage(); return nil }},
+		slotSwap:             {Run: func(context.Context) error { return dep.deploy() }},
 	}
-	broker := repair.New(playbooks, []repair.PlaybookID{repair.Restart, repair.ThermalGovern})
+	broker := repair.New(playbooks, []repair.PlaybookID{repair.Restart, repair.ThermalGovern, slotSwap})
+	// ONE recorder, shared between the liveness loop and the deploy path: it buckets firings by id, so
+	// slot-swap oscillation and restart oscillation are independent, and escalation is GLOBAL — once any
+	// id trips it the daemon goes red and stops ALL remediation, deploys included (H-deploy-escalation-
+	// blocks-deploys; docs/01 §5.6 "escalate and stop").
 	recorder := repair.NewFlightRecorder(cfg.hystN, cfg.hystWindow)
 	loop := heal.NewLoop(broker, recorder, time.Now)
 
@@ -111,28 +140,57 @@ func main() {
 	}
 	defer flight.Close()
 
+	dep.broker = broker
+	dep.recorder = recorder
+	dep.flight = flight
+
+	// Publish the boot slot before the loop starts — the served file is the daemon's own report of which
+	// slot is live (the analog of the incarnations file for re-spawn), and every deploy gate reads it.
+	dep.writeServed()
+
 	// Bring the target up once on our own — a supervisor that never starts what it supervises has
 	// nothing to keep alive.
 	if err := sup.spawn(); err != nil {
 		log.Fatalf("initial spawn of supervised target %v: %v", cfg.targetCmd, err)
 	}
 
-	run(cfg, sup, loop, flight)
+	run(cfg, sup, dep, loop, flight)
 }
 
 // run is the health-check loop. Each tick it observes the target, drives one heal Step, and gives the
 // outcome durable effects: a firing that actually RAN is appended to the flight record; on escalation the
 // loop goes red and STOPS healing — it does not flap green-amber-green forever (docs/01 §5.6). The
 // escalation stop is load-bearing for G-SUPERD-c: after it, a further death must NOT be re-spawned.
-func run(cfg config, sup *supervised, loop *heal.Loop, flight *os.File) {
+func run(cfg config, sup *supervised, dep *deployer, loop *heal.Loop, flight *os.File) {
 	ticker := time.NewTicker(cfg.tick)
 	defer ticker.Stop()
 
 	escalated := false
+	// markEscalated goes red exactly once: writes the terminal escalation line and latches the flag.
+	// Either the deploy path or the liveness loop may trip it (they share the recorder), so it is guarded
+	// against a double write.
+	markEscalated := func(source string) {
+		if escalated {
+			return
+		}
+		appendLine(flight, escalatedLine{Escalated: true})
+		escalated = true
+		log.Printf("hysteresis tripped on %s — escalating and halting ALL remediation (docs/01 §5.6)", source)
+	}
+
 	for range ticker.C {
 		if escalated {
-			// Red: stop healing. Keep the process alive (do not orphan the child; the supervising
-			// group-kill reaps it) but drive the loop no further.
+			// Red: stop healing AND stop deploying. Keep the process alive (do not orphan the child; the
+			// supervising group-kill reaps it) but drive nothing further — an escalated supervisor is
+			// self-thrashing if it keeps acting (docs/01 §5.6, docs/02 L0.4).
+			continue
+		}
+
+		// Deploy path FIRST — a staged deploy (deploy.json present) is processed and its swap dispatched
+		// through the broker before this tick's liveness Step. A swap that trips slot-swap hysteresis
+		// escalates and halts the rest of this tick.
+		if dep.processDeploy() && dep.recorder.Escalated() {
+			markEscalated("slot-swap")
 			continue
 		}
 
@@ -142,9 +200,7 @@ func run(cfg config, sup *supervised, loop *heal.Loop, flight *os.File) {
 			appendLine(flight, firingLine{ID: string(outcome.Playbook), At: time.Now().Format(time.RFC3339Nano)})
 		}
 		if outcome.Escalated {
-			appendLine(flight, escalatedLine{Escalated: true})
-			escalated = true
-			log.Printf("hysteresis tripped — escalating and halting the heal loop (docs/01 §5.6)")
+			markEscalated(string(outcome.Playbook))
 		}
 		if outcome.Err != nil {
 			// A refusal is surfaced, never swallowed (core/heal keeps it in Outcome.Err).
@@ -264,6 +320,111 @@ func (g *governor) engage() {
 	g.mu.Lock()
 	g.engaged = true
 	g.mu.Unlock()
+}
+
+// -----------------------------------------------------------------------------
+// The deploy path — L0.5 blue-green remediation wired into the running daemon (BUILD-QUEUE Q1;
+// gates/superd-deploy/CONTRACT.md). On a staged deploy it drives the health-gated switch THROUGH THE
+// allow-listed broker, records the firing so oscillation can escalate, reverts legibly on failure, and
+// reports the served slot as a durable effect. It gives updater.SlotManager its first production caller
+// (discharging the NewSlotManager A03-dead row).
+// -----------------------------------------------------------------------------
+
+// slotSwap is the allow-listed playbook id for a blue-green slot promotion. The gate binds this TOKEN
+// STRING in the flight record, not the Go symbol, so it lives here beside the daemon's wiring rather than
+// in the frozen core/repair-broker (H-deploy-playbook-id). slotSwapReverted is a flight-record token ONLY
+// — a legible auto-revert runs no action, so it is not a broker playbook and never counts toward
+// slot-swap hysteresis (H-deploy-oscillation-semantics).
+const (
+	slotSwap         repair.PlaybookID = "slot-swap"
+	slotSwapReverted                   = "slot-swap-reverted"
+)
+
+// deployer owns the blue-green slot state for the daemon's lifetime and drives health-gated swaps. The
+// SlotManager is created ONCE (in main) and retained here, never rebuilt per deploy — that memoisation is
+// what makes auto-revert keep the CURRENT known-good slot (G-DEPLOY-c).
+type deployer struct {
+	mgr      *updater.SlotManager
+	broker   *repair.Broker
+	recorder *repair.FlightRecorder
+	clock    func() time.Time
+	flight   *os.File
+	deployF  string // SUPERD_RUN_DIR/deploy.json — the injected deploy request (presence = "staged")
+	servedF  string // SUPERD_RUN_DIR/served — the slot superd reports serving (the observed EFFECT)
+	pending  bool   // the injected candidate verdict for the deploy currently being dispatched
+}
+
+// deploy is the slot-swap playbook's real effect: promote the freshly-validated candidate slot via the
+// SlotManager, gated on the injected health verdict of the deploy being processed. It runs INSIDE
+// broker.Execute, so a `slot-swap` firing recorded off its success is proof the swap went through the
+// allow-list. In production `pending` is a real probe of the freshly-staged inactive-slot binary; here it
+// is injected (docs/02 §4.1 carve-out, mirroring gates/superd's canary verdict).
+func (d *deployer) deploy() error {
+	return d.mgr.Deploy(func() bool { return d.pending })
+}
+
+// processDeploy consumes a staged deploy request (its PRESENCE = "a build is staged in the inactive slot")
+// and drives the health-gated swap through the broker. Healthy ⇒ the promotion takes and a `slot-swap`
+// firing is recorded (in the FlightRecorder for hysteresis AND in the offline flight log — proof it went
+// through the allow-listed broker, not a free-form Deploy). Unhealthy ⇒ Deploy auto-reverts (Active
+// unchanged) and a legible `slot-swap-reverted` is logged but NOT counted toward hysteresis. The served
+// slot is republished after EVERY decision (unchanged on revert). deploy.json is consumed so each
+// injection fires exactly once. Returns true iff a deploy was processed this tick.
+func (d *deployer) processDeploy() bool {
+	b, err := os.ReadFile(d.deployF)
+	if err != nil {
+		return false // absent (the common case) — nothing staged this tick
+	}
+	var dp deploy
+	parseOK := json.Unmarshal(b, &dp) == nil
+	_ = os.Remove(d.deployF) // consume: the request fires exactly once
+
+	if !parseOK {
+		log.Printf("deploy.json malformed — ignoring")
+		return false
+	}
+
+	d.pending = dp.Healthy
+	swapErr := d.broker.Execute(context.Background(), slotSwap)
+	now := d.clock().Format(time.RFC3339Nano)
+	if swapErr == nil {
+		// The swap took. Record the firing so repeated swaps can trip hysteresis, and append it to the
+		// offline-auditable flight log as a broker firing.
+		d.recorder.Record(repair.Firing{ID: slotSwap, At: d.clock()})
+		appendLine(d.flight, firingLine{ID: string(slotSwap), At: now})
+	} else {
+		// Auto-revert: Active is byte-unchanged. Make the rejection legible and offline-auditable — the
+		// caller must learn the update was rejected (docs/01 §5.5/§5.7). NOT recorded to the FlightRecorder:
+		// a revert is not a slot-swap firing and must not count toward slot-swap oscillation.
+		appendLine(d.flight, firingLine{ID: slotSwapReverted, At: now})
+	}
+	d.writeServed()
+	return true
+}
+
+// writeServed publishes the slot the daemon currently serves — the EFFECT every deploy gate reads. Written
+// atomically (temp+rename) so a polling reader never sees a torn or empty value.
+func (d *deployer) writeServed() {
+	writeAtomic(d.servedF, []byte(string(d.mgr.Active())))
+}
+
+// writeAtomic writes data to path via a temp file + rename, so a concurrent reader (the gate) never
+// observes a partial write. Best-effort: a failure is logged, not fatal — the daemon keeps serving.
+func writeAtomic(path string, data []byte) {
+	tmp := path + ".tmp"
+	if err := os.WriteFile(tmp, data, 0o644); err != nil {
+		log.Printf("writing %s: %v", path, err)
+		return
+	}
+	if err := os.Rename(tmp, path); err != nil {
+		log.Printf("renaming %s: %v", path, err)
+	}
+}
+
+// deploy is the injected deploy request read from SUPERD_RUN_DIR/deploy.json: the health verdict of the
+// freshly-staged candidate slot (LIVE in production; injected here per docs/02 §4.1).
+type deploy struct {
+	Healthy bool `json:"healthy"`
 }
 
 // -----------------------------------------------------------------------------

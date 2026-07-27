@@ -5,16 +5,9 @@ import (
 	"log"
 	"net/http"
 	"os"
-	"sync/atomic"
 
 	"superconductor/services/inference"
 )
-
-// atomicBool is a race-free bool for the provisioning-window flag (set by dark, read by ingest/refresh).
-type atomicBool struct{ v int32 }
-
-func (b *atomicBool) set()      { atomic.StoreInt32(&b.v, 1) }
-func (b *atomicBool) get() bool { return atomic.LoadInt32(&b.v) == 1 }
 
 // handleProvisionRefresh atomically swaps the loadout manifest (Phase 4, docs/07 §3 "loadout refresh
 // atomicity"). Token-gated. The incoming loadout is written to a temp path and VALIDATED by the exact
@@ -24,10 +17,6 @@ func (b *atomicBool) get() bool { return atomic.LoadInt32(&b.v) == 1 }
 func (s *server) handleProvisionRefresh(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
-		return
-	}
-	if s.provisioningDark.get() {
-		http.Error(w, "provisioning window closed (dark) — the box is at rest, serving only", http.StatusConflict)
 		return
 	}
 	if s.loadoutPath == "" {
@@ -63,21 +52,21 @@ func (s *server) handleProvisionRefresh(w http.ResponseWriter, r *http.Request) 
 	_, _ = w.Write([]byte(`{"refreshed":true}` + "\n"))
 }
 
-// handleProvisionDark is the unambiguous return-to-resting-state transition (docs/02 L5.5, docs/01 §4:
-// "provision while briefly online, THEN run dark"). It CLOSES THE PROVISIONING WINDOW: after dark, the
-// mutating provision endpoints (ingest, refresh) refuse and the box is serving-only at rest. Idempotent —
-// dark on an already-dark box is still 200 (the box IS at rest). NOTE: the concrete observable effect of
-// "go dark" is a docs gap (docs/02 L5.5 states the transition but not its wire effect); closing the
-// provisioning window is the most defensible reading for an air-gapped appliance whose only "online"
-// activity is provisioning, and is recorded as a recommendation for docs ratification (24PROV-P1).
+// handleProvisionDark acknowledges the end-of-provisioning transition (docs/02 L5.5 "then a big unambiguous
+// 'go dark'"). Per docs/00: "'Air-gapped' means no internet ... provisioned while briefly online, and then
+// runs dark." DARK IS AN ENVIRONMENTAL PROPERTY — the box has no route to the internet (it may sit on a
+// secure network with no internet path) — NOT an action superConductor takes. The box does NOT touch,
+// sever, block, or probe the network (that is the operator's to manage). "Dark" vs "online" is the L5.1
+// UI resting state (docs/02: "offline is the resting state ('Dark'), never an error"), reflecting the
+// operator's environment. So this endpoint neither performs a network action nor gates provisioning; it is
+// the operator's acknowledged transition into field operation, recorded and answered 200. Idempotent.
 func (s *server) handleProvisionDark(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 		return
 	}
-	s.provisioningDark.set()
-	log.Printf("scd: provision/dark — provisioning window CLOSED, box at rest (serving only)")
+	log.Printf("scd: provision/dark — end-of-provisioning acknowledged (Dark is the resting state; the box takes no network action)")
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusOK)
-	_, _ = w.Write([]byte(`{"dark":true}` + "\n"))
+	_, _ = w.Write([]byte(`{"acknowledged":true}` + "\n"))
 }

@@ -107,31 +107,37 @@ func TestGProvB_RefreshAtomic(t *testing.T) {
 	}
 }
 
-// G-PROV-c — dark closes the provisioning window: after dark, ingest + refresh REFUSE (serving-only rest).
-func TestGProvC_DarkClosesProvisioningWindow(t *testing.T) {
+// G-PROV-c — dark is the token-gated end-of-provisioning acknowledgment. Per docs/00 ("'Air-gapped' means
+// no internet ... provisioned while briefly online, and then runs dark") and docs/02 L5.1 ("offline is the
+// resting state ('Dark'), never an error"), DARK IS AN ENVIRONMENTAL PROPERTY — no route to the internet,
+// which the OPERATOR establishes — NOT an action the box takes. The box does NOT touch/sever/probe the
+// network, and no doc gives dark a server behavioral effect (no provisioning lockout). So this gate proves
+// exactly what the docs support: dark requires the token (401 without) and acknowledges the transition
+// (200), and — crucially — it does NOT change provisioning behavior (refresh still works after dark, since
+// the box never invented a lockout).
+func TestGProvC_DarkAcknowledgesTransition(t *testing.T) {
 	base, token, _, stop := bootProvisionableWithLoadout(t, validLoadout)
 	defer stop()
 
-	// Before dark: refresh is accepted (200) — the window is open.
-	if code := postProvision(t, base, token, "/v1/provision/refresh", validLoadout); code != 200 {
-		t.Fatalf("G-PROV-c FAILED: pre-dark refresh returned %d, want 200 (window open)", code)
-	}
-
-	// Unauthenticated dark is refused.
+	// Unauthenticated dark is refused (token-gated write, docs/07 §3).
 	if code := postProvision(t, base, "", "/v1/provision/dark", ""); code != 401 {
 		t.Fatalf("G-PROV-c FAILED: unauthenticated dark returned %d, want 401", code)
 	}
 
-	// dark: authenticated → 200, the transition succeeds.
+	// Authenticated dark acknowledges the transition → 200. No network action, no lockout.
 	if code := postProvision(t, base, token, "/v1/provision/dark", ""); code != 200 {
 		t.Fatalf("G-PROV-c FAILED: authenticated dark returned %d, want 200", code)
 	}
 
-	// After dark: the mutating provision endpoints REFUSE — the box is at rest (serving-only).
-	if code := postProvision(t, base, token, "/v1/provision/refresh", validLoadout); code < 400 {
-		t.Fatalf("G-PROV-c FAILED: post-dark refresh returned %d — the provisioning window did not close (dark had no effect)", code)
+	// dark does NOT gate provisioning: the docs give it no server behavioral effect, so refresh must STILL
+	// work after dark. A refusal here would mean the box invented a provisioning lockout the docs never
+	// specify (the exact error corrected 2026-07-27 — dark is the UI resting state, not a box action).
+	if code := postProvision(t, base, token, "/v1/provision/refresh", validLoadout); code != 200 {
+		t.Fatalf("G-PROV-c FAILED: post-dark refresh returned %d, want 200 — dark must NOT lock out provisioning (no doc gives dark a server behavioral effect; it is the environmental resting state, docs/00 + docs/02 L5.1)", code)
 	}
-	if code := postProvision(t, base, token, "/v1/provision/ingest", `{"corpus_dir":"/tmp"}`); code < 400 {
-		t.Fatalf("G-PROV-c FAILED: post-dark ingest returned %d — the provisioning window did not close", code)
+
+	// Idempotent: dark again is still 200.
+	if code := postProvision(t, base, token, "/v1/provision/dark", ""); code != 200 {
+		t.Fatalf("G-PROV-c FAILED: a second dark returned %d, want 200 (idempotent acknowledgment)", code)
 	}
 }

@@ -90,7 +90,7 @@ tripwire:
     echo "        go test -tags 'gate livegate' -count=1 -run TestGProvA ./gates/provision/"
     echo "  provision-refresh-atomicity   -> provision/TestGProvB_RefreshAtomic (LIVE) [g-prov-b-refresh-nonatomic]"
     echo "        go test -tags 'gate livegate' -count=1 -run TestGProvB ./gates/provision/"
-    echo "  provision-dark-closes-window  -> provision/TestGProvC_DarkClosesProvisioningWindow (LIVE) [g-prov-c-dark-noop]"
+    echo "  provision-dark-acknowledges     -> provision/TestGProvC_DarkAcknowledgesTransition (LIVE) [g-prov-c-dark-invents-lockout]"
     echo "        go test -tags 'gate livegate' -count=1 -run TestGProvC ./gates/provision/"
     echo ""
     if [ "$det" -ne 0 ]; then

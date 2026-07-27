@@ -68,10 +68,6 @@ type server struct {
 	// loadoutPath is the signed loadout manifest POST /v1/provision/refresh atomically swaps (Phase 4).
 	// Empty → refresh answers 501.
 	loadoutPath string
-	// provisioningDark closes the provisioning window (Phase 4, docs/02 L5.5 "go dark"). When true, the
-	// mutating provision endpoints (ingest, refresh) refuse — the box is serving-only at rest. Set by
-	// POST /v1/provision/dark; the atomic bool keeps it race-free across concurrent requests.
-	provisioningDark atomicBool
 }
 
 func main() {
@@ -219,7 +215,7 @@ func main() {
 	// engine is wired and it streams a real `computed` answer over a genuinely sandboxed run.
 	mux.HandleFunc("/v1/compute", s.product(s.handleCompute))
 	// /v1/provision/{ingest,refresh,dark} are WIRED (Phase 4): token-gated. ingest spawns the separate
-	// ingestion program; refresh atomically swaps the loadout; dark closes the provisioning window.
+	// ingestion program; refresh atomically swaps the loadout; dark acknowledges end-of-provisioning.
 	mux.HandleFunc("/v1/provision/ingest", s.product(s.handleProvisionIngest))
 	mux.HandleFunc("/v1/provision/refresh", s.product(s.handleProvisionRefresh))
 	mux.HandleFunc("/v1/provision/dark", s.product(s.handleProvisionDark))

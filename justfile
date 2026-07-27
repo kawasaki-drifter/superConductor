@@ -100,6 +100,10 @@ tripwire:
     echo "        go test -tags gate -count=1 -run TestGGOf ./gates/guard-output/"
     echo "  guard-wire-withholds-block    -> guard-output/TestGGOWireB_UnsafeOperatorFacingWithheld [g-go-wire-b-no-withhold]"
     echo "        go test -tags gate -count=1 -run TestGGOWireB ./gates/guard-output/"
+    echo "  opaccess-engage-trigger       -> operator-runtime/TestGOPRTb_ValidGrantEngagesOpAccess (LIVE) [g-oprt-b-engage-noop]"
+    echo "        go test -tags 'gate livegate' -count=1 -run TestGOPRTb ./gates/operator-runtime/"
+    echo "  opaccess-cross-gate-refused   -> operator-runtime/TestGOPRTb2_CrossGateReplayRefused (LIVE) [g-oprt-b-engage-skips-gatematch]"
+    echo "        go test -tags 'gate livegate' -count=1 -run TestGOPRTb2 ./gates/operator-runtime/"
     echo ""
     if [ "$det" -ne 0 ]; then
       echo "TRIPWIRE FAILED: a load-bearing property regressed. This is not a unit acceptance — it is unrecoverable-in-field. STOP."

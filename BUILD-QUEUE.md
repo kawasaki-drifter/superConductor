@@ -44,7 +44,32 @@ the seal survives the swap or the swap refuses). This is the last piece of the p
 truthfulness: "ingest succeeded" currently means "will be true later," which is a `docs/04` timestamp-lie
 shape at the operational level.
 
-**After Q1 + Q2:** Track A is converged. The loop's exit state is `just gates` green, A03 at its floor
+**Q1 + Q2: LANDED AND CONVERGED** (loop run of 2026-07-28, fixed point at `491ba86`; slot-swap in superd's
+broker + `reopenStore` wired, both prover-verified — see the nine OPEN-FINDINGS rows of that run). Retained
+above for the property statements; do not rebuild.
+
+### Q3 — superd self-resolves its target and run dir from its own executable path
+
+Bundle session 1 measured it (REPORT-BUNDLE-SKELETON.md Finding B): the app-sandboxed shell cannot
+`launchctl setenv`, so superd's required env (`SUPERD_TARGET_CMD`, `SUPERD_RUN_DIR`) is never injected —
+an SMAppService-activated superd would `Fatalf` and KeepAlive-thrash; and the sandboxed shell's container
+run-dir is not the real one, so they cannot rendezvous. Operator decision (Dave, 2026-07-28): option (b) —
+**superd derives both from its own executable path** (bundle-relative: scd.app's main executable, real
+`~/Library/Application Support` run dir), env vars become optional dev OVERRIDES, never required.
+**Property to gate (reviewer-first):** launched with NO env from a bundle-shaped path, superd resolves and
+supervises the correct scd and uses the real run dir; launched outside a bundle with no overrides it fails
+closed with a named error (no guessing); the existing supervision gates (`gates/superd*`) stay green
+unmodified — this is a resolution change, not a supervision change. The committed plists
+(`packaging/launchagents/`) then carry no machine-specific env, which is what makes them honestly governed.
+
+### Q4 — `scripts/run.sh:214` stale dev-client line
+
+Prints `cd app && swift run`; `app/` was retired in `35ccdca`. One line, but it routes through the loop
+BECAUSE of the 24LOADOUT precedent (one believed-empty run.sh rewrite → three findings): the reviewer
+decides whether the line is deleted or repointed at the Xcode scheme, and the LOADOUT observer gates
+(G1.3k etc.) must be green after. Smallest possible unit; do not let it grow.
+
+**After Q3 + Q4:** Track A re-converges. The loop's exit state is `just gates` green, A03 at its floor
 (only governance-precedes-consumer rows remain, each named), tripwires green, and a refreshed
 `REPORT-COMPLETION.md`. Then the loop stops — everything else on the project is NOT loop work.
 

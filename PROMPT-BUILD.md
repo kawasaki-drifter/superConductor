@@ -49,8 +49,13 @@ gate exists is a unit whose gate learns its shape, which is how all fifteen ship
 
 ## 3. The rules
 
-**`gates/` decides done. You do not write it.** Gates are committed **before** the implementation, by a process
-that could not see it — that is the only reason they work. **You should write your own tests, anywhere, as many
+**`gates/` decides done. You do not write it — IN ITS ENTIRETY: not test files, not `CONTRACT.md`, not its
+change-log rows, not comments or prose.** A contract correction you believe is owed goes in your `REPORT-*.md`
+with the argument; the REVIEWER lands the row at acceptance. Appending "just a documentation row" to the
+contract is gate-writing — the change log is the exam's provenance, and it is trustworthy only if a builder's
+pen has never touched it. *(Measured 2026-07-28: a builder landed its own closure row in `gates/L2.2/CONTRACT.md`;
+the driver tripwire stopped the loop; the row was reverted unread by the reviewer.)* Gates are committed
+**before** the implementation, by a process that could not see it — that is the only reason they work. **You should write your own tests, anywhere, as many
 as you like. They do not count.**
 
 **If a gate is wrong: say so with the argument, in your report, and stop. Do not route around it. Do not create

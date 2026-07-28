@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  superd LaunchAgent — the recovery supervisor anchor (docs/02-DELIVERABLES.md L0.1; docs/00 §6 row
+  2026-07-27). Registered via SMAppService as a per-user LaunchAgent, NOT a Daemon (Dave, Track B
+  session 1): scd must never run as root and SE/keychain custody wants the user session. KeepAlive
+  holds (L0.1). This file is a GOVERNED, committed artifact embedded at Contents/Library/LaunchAgents/,
+  discharging the 21-F1 uncommitted-plist residual.
+
+  BundleProgram is bundle-ROOT-relative so it resolves wherever the .app is installed. superd's two
+  install-location-specific inputs — SUPERD_RUN_DIR and SUPERD_TARGET_CMD (the bundled scd it spawns and
+  keeps alive) — are injected into the launchd user domain by the shell at registration (Anchors.swift),
+  so this committed artifact stays path-agnostic. The static supervision cadence lives here.
+-->
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>com.superconductor.superd</string>
+
+    <key>BundleProgram</key>
+    <string>Contents/MacOS/superd</string>
+
+    <key>KeepAlive</key>
+    <true/>
+    <key>RunAtLoad</key>
+    <true/>
+
+    <key>EnvironmentVariables</key>
+    <dict>
+        <key>SUPERD_TICK</key>
+        <string>1s</string>
+        <key>SUPERD_HYST_N</key>
+        <string>5</string>
+        <key>SUPERD_HYST_WINDOW</key>
+        <string>30s</string>
+    </dict>
+
+    <key>ProcessType</key>
+    <string>Interactive</string>
+</dict>
+</plist>

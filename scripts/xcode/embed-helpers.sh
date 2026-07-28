@@ -51,3 +51,16 @@ done
 
 echo "embed-helpers.sh: embedded ${#helpers[@]} helpers:"
 ls -1 "$macos_dir"
+
+# The governed LaunchAgent plists (§2.3): embed at Contents/Library/LaunchAgents/ where SMAppService
+# looks for them. Committed, bundle-relative artifacts — copied verbatim, never rewritten.
+contents_dir="$(dirname "$macos_dir")"                 # superConductor.app/Contents
+agents_dir="$contents_dir/Library/LaunchAgents"
+src_agents="${SRCROOT:?}/packaging/launchagents"
+mkdir -p "$agents_dir"
+for plist in "$src_agents"/com.superconductor.superd.plist "$src_agents"/com.superconductor.recovery.plist; do
+  [ -f "$plist" ] || { echo "embed-helpers.sh: missing governed plist '$plist'" >&2; exit 5; }
+  /bin/cp -f "$plist" "$agents_dir/"
+done
+echo "embed-helpers.sh: embedded LaunchAgent plists:"
+ls -1 "$agents_dir"

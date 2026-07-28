@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Recovery-shell LaunchAgent — the L5.6 lifeboat's keep-alive (docs/02-DELIVERABLES.md L5.6). Registered
+  via SMAppService as its OWN per-user LaunchAgent, a PEER of superd rather than superd's child: superd
+  is gate-locked to a single supervised target (scd), so making the lifeboat a launchd-KeepAlive peer
+  delivers "separate, always-alive, survives the app dying" without a superd product change (§4). This
+  AMENDS docs/00 §6 row 2026-07-27 ("superd ... launching ... the recovery shell") — ratified in-session
+  by Dave, who owes a §6 follow-up row. A governed, committed, bundle-relative artifact.
+
+  BundleProgram is bundle-root-relative; the lifeboat needs no environment. KeepAlive means killing the
+  main app (or the lifeboat itself) leaves launchd to bring it back.
+-->
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>com.superconductor.recovery</string>
+
+    <key>BundleProgram</key>
+    <string>Contents/MacOS/superConductorRecovery</string>
+
+    <key>KeepAlive</key>
+    <true/>
+    <key>RunAtLoad</key>
+    <true/>
+
+    <key>ProcessType</key>
+    <string>Interactive</string>
+</dict>
+</plist>

@@ -18,6 +18,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.regular)
         NSApp.activate(ignoringOtherApps: true)
+        // Bring up the appliance: register the superd + recovery LaunchAgents (§2.3). The app IS the
+        // appliance — launching it anchors superd (which spawns scd) and the recovery lifeboat. Idempotent
+        // and non-fatal; the shell stays a usable Ask client even if registration is deferred for approval.
+        Anchors.register()
     }
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
 }

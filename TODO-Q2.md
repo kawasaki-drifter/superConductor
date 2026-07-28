@@ -66,9 +66,27 @@ token-gated `refresh`/`ingest` route (reviewer decided, docs/07 §3, NO new rout
 - `go build ./... && go vet ./cmd/scd/ ./services/knowledge/`
 - Regression: `go test -tags gate -run TestGProvision ./gates/provision/ -count=1 -p 1`; `go test -tags gate ./gates/wire/ -count=1 -p 1`
 
+## Round 2 (24PROV-P2 + 24PROV-P3, reviewer gate-first RED at 69a5b9f)
+
+Reviewer added `G-REOPEN-e` (record survives corpus reopen or refuse) + `G-REOPEN-f` (failed reopen still
+serves) — both RED on b1e7832 via `knowledge.OpenSealed`+`ReopenCorpus`. Built at d489cbe, both GREEN:
+
+- **P2 fix — carry the record.** New `carryRecord(dst,src)` (record_chain.go) copies every record row +
+  the anchor VERBATIM (seq/hash/mac preserved, NOT re-Appended) from the old served store into the new
+  corpus. `ReopenCorpus` calls it after opening the new store and re-installing the anchor key →
+  VerifyRecord attests exactly what it did before. Same carry on the unsealed path via new
+  `knowledge.ReopenUnsealed` (store.go), wired in main.go's unsealed reopen closure.
+- **P3 fix — fail-closed order.** `ReopenCorpus` now opens the new corpus on a FRESH working file
+  (alternating basename `work.db`↔`work.reopen.db` on the same RAM scratch) and validates open + carry
+  BEFORE closing the old store. `SealedDB.retargetWork` (seal_db.go) repoints the seal at the new file;
+  old plaintext shredded post-swap. A corrupt/ENOSPC corpus fails at `Open`/carry with the old store
+  untouched and serving.
+
+Commands: `go test -tags gate -run 'TestGReopenE|TestGReopenF' -count=1 ./gates/provision-reopen/` GREEN;
+a/b det GREEN; `go test ./services/knowledge/` + L2.2/L2.3/wire regress clean.
+
 ## HOLES
 
-- (pending — fill at report time)
 - In-flight request racing a store reopen may fail (sealed reopen MUST close the old working handle to
   replace work.db). Provisioning is a controlled online step; the gate defers the strict in-flight property
   (CONTRACT: "not by a flaky timing race"). Loadout swap is clean (immutable value, old snapshot survives).

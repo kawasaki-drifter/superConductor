@@ -30,15 +30,18 @@ import (
 	"sync"
 	"time"
 
-	repair "superconductor/core/repair-broker"
+	"superconductor/core/bundlepath"
 	"superconductor/core/heal"
+	repair "superconductor/core/repair-broker"
 	"superconductor/core/supervisor"
 	"superconductor/core/updater"
 )
 
-// config is the daemon's startup wiring, read from the environment (gates/superd/CONTRACT.md's proposed
-// seam — grounded in the .run/ convention, docs/05 §4). Every value is required except probe.json, whose
-// absence is the honest "target is healthy" cold state.
+// config is the daemon's startup wiring. The two INSTALL-LOCATION-specific values — the run dir and the
+// supervised command — are DERIVED from superd's own executable path (core/bundlepath; BUILD-QUEUE Q3),
+// and their environment variables are optional dev OVERRIDES. The cadence values remain required env:
+// they are not install-location-specific, so they stay in the committed LaunchAgent plist, which is what
+// keeps that artifact path-agnostic and therefore honestly governed.
 type config struct {
 	runDir     string        // reads probe.json / deploy.json, writes flight.jsonl / served
 	targetCmd  []string      // the command superd spawns and keeps alive
@@ -48,17 +51,61 @@ type config struct {
 	activeSlot string        // the blue-green slot superd serves at boot (default "a")
 }
 
+// resolveLayout derives the install-location-specific values from superd's OWN executable path.
+//
+// os.Executable(), with symlinks resolved — not os.Args[0] and not os.Getwd(). launchd controls neither
+// of those, so neither is evidence: a superd that anchored to argv[0] would supervise whatever the
+// launching process claimed it was, and one that anchored to the CWD would look in `/` (a launchd agent's
+// CWD). Only the real file is the truth.
+func resolveLayout() (bundlepath.Layout, error) {
+	exe, err := os.Executable()
+	if err != nil {
+		return bundlepath.Layout{}, fmt.Errorf("locating my own executable: %w", err)
+	}
+	if real, err := filepath.EvalSymlinks(exe); err == nil {
+		exe = real
+	}
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return bundlepath.Layout{}, fmt.Errorf("locating the home directory: %w", err)
+	}
+	return bundlepath.Resolve(exe, home)
+}
+
 func loadConfig() (config, error) {
 	var c config
+
+	// Derive first; the environment only overrides. An SMAppService-activated superd is told NOTHING —
+	// the app-sandboxed shell cannot launchctl setenv (Finding B) — so requiring the env is a daemon that
+	// Fatalfs and KeepAlive-thrashes on a machine nobody can attach a debugger to.
+	lay, resolveErr := resolveLayout()
+
+	// The RUN DIR is resolved BEFORE the target command is composed, and the composition below uses the
+	// resolved value. The other order — compose against the derived dir, then overlay the override on
+	// runDir — passes every obvious test and splits the supervisor from its child under exactly the
+	// configuration a developer uses: superd supervising out of one directory while the child it spawned
+	// writes to another. That is Finding B one layer down, so the ordering here is the unit.
 	c.runDir = os.Getenv("SUPERD_RUN_DIR")
 	if c.runDir == "" {
-		return c, fmt.Errorf("SUPERD_RUN_DIR is required (the dir superd reads probe.json / writes flight.jsonl)")
+		c.runDir = lay.RunDir
 	}
+	if c.runDir == "" {
+		return c, fmt.Errorf("no run dir: %w (and SUPERD_RUN_DIR is unset)", resolveErr)
+	}
+
 	rawCmd := os.Getenv("SUPERD_TARGET_CMD")
-	if strings.TrimSpace(rawCmd) == "" {
-		return c, fmt.Errorf("SUPERD_TARGET_CMD is required (the supervised command superd spawns and keeps alive)")
+	switch {
+	case strings.TrimSpace(rawCmd) != "":
+		// The dev override, parsed exactly as before (scripts/run.sh and the gates/superd family drive
+		// superd this way). Unchanged on purpose: Q3 demotes these variables, it does not delete them.
+		c.targetCmd = strings.Fields(rawCmd)
+	case resolveErr != nil:
+		// Fail CLOSED, named, and naming the path it looked at. Never guess: a guess is how a supervisor
+		// supervises the wrong binary and reports success.
+		return c, resolveErr
+	default:
+		c.targetCmd = bundlepath.Compose(lay.Target[0], c.runDir)
 	}
-	c.targetCmd = strings.Fields(rawCmd)
 
 	tick, err := time.ParseDuration(os.Getenv("SUPERD_TICK"))
 	if err != nil {
@@ -95,6 +142,14 @@ func main() {
 	if err != nil {
 		log.Fatalf("startup: %v", err)
 	}
+
+	// Every value validated — only NOW may the daemon touch the disk. A superd that mkdirs a run dir and
+	// then dies leaves an operator a directory that looks like a working install; validate-before-act is
+	// the ordering this project already ratified for a failed sealed reopen (24PROV-P3: no half-swap).
+	if err := os.MkdirAll(cfg.runDir, 0o755); err != nil {
+		log.Fatalf("creating run dir %s: %v", cfg.runDir, err)
+	}
+	log.Printf("supervising %v out of %s", cfg.targetCmd, cfg.runDir)
 
 	sup := &supervised{cmd: cfg.targetCmd}
 	gov := &governor{}

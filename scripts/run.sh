@@ -69,11 +69,23 @@ curl -s --max-time 5 -o /dev/null "${ollama_root}/api/version" \
   || die "Ollama is not reachable at ${ollama_root}. Start it (ollama serve), then re-run."
 
 resident="$(ollama ls 2>/dev/null)"
-printf '%s\n' "${resident}" | grep -q "^${model}\b" \
-  || die "reason model '${model}' is not resident. Pull it first:  ollama pull ${model}"
+# The reason-model residency check is a corollary of self-provisioning from ${model} (step 3). When the
+# caller/operator hands in a loadout via SC_LOADOUT (24LOADOUT-P1 fix a), run.sh does NOT provision from
+# ${model}, so requiring ${model} resident would wrongly block a legitimate loadout that attests other
+# weights. scd still fails CLOSED at boot on a §2.3 digest mismatch if the served tag can't serve, so the
+# safety is not lost — only moved to where the served tag is actually known. The guard-model and
+# Ollama-reachable checks stay unconditional (guard is passed via env at launch regardless of the loadout).
+if [ -z "${SC_LOADOUT:-}" ]; then
+  printf '%s\n' "${resident}" | grep -q "^${model}\b" \
+    || die "reason model '${model}' is not resident. Pull it first:  ollama pull ${model}"
+fi
 printf '%s\n' "${resident}" | grep -q "^${guard}\b" \
   || die "guard model '${guard}' is not resident. Pull it first:  ollama pull ${guard}  (the content-refusal/redaction layer needs it, docs/01 6)"
-say "Ollama up; reason='${model}', guard='${guard}' both resident."
+if [ -z "${SC_LOADOUT:-}" ]; then
+  say "Ollama up; reason='${model}', guard='${guard}' both resident."
+else
+  say "Ollama up; guard='${guard}' resident (reason model comes from the caller-supplied SC_LOADOUT)."
+fi
 
 # ---- 2. build scd ---------------------------------------------------------------------------------------
 # Boot seam (docs/08 §3, gates/verbs-substance CONTRACT D-1): honor ${SCD_BUILD_TAGS} so the SAME
@@ -93,13 +105,26 @@ fi
 mkdir -p "${root}/.run"
 mv "${root}/.run.bin.scd" "${root}/.run/scd"
 
-# ---- 3. provision a loadout from the resident reason model ----------------------------------------------
-say "Provisioning loadout from '${model}'"
-loadout="${root}/.run/loadout.json"
-bash scripts/provision-loadout.sh "${model}" "reason" "T1" "${engine}" "reason" > "${loadout}" 2>"${root}/.run/provision.err" \
-  || { cat "${root}/.run/provision.err" >&2; die "provisioning the loadout failed."; }
-[ -s "${loadout}" ] || die "provisioning produced an empty loadout."
-say "Loadout written: ${loadout}"
+# ---- 3. loadout: honour the caller's, else self-provision from the resident reason model ----------------
+# 24LOADOUT-P1 fix (a): run.sh self-provisions ONLY when SC_LOADOUT is UNSET; otherwise it carries the
+# caller/operator-supplied loadout THROUGH to scd verbatim, so the served tier is genuinely bound to the
+# weights the caller attested (docs/00 §3). Pre-867a6ea scd inherited the caller's SC_LOADOUT; the 867a6ea
+# rewrite dropped that pass-through (the 2nd casualty of the same rewrite that dropped SCD_BUILD_TAGS,
+# restored 88413f0). Without this, `just run` overrode the caller loadout with its own olmo3 default, so
+# every L1.3 swap/label livegate (gates/L1.3 bootRealStack) had its loadout thrown away — G1.3e red for the
+# wrong reason, G1.3f green vacuously. G1.3j is the standing observer of this seam.
+if [ -n "${SC_LOADOUT:-}" ]; then
+  loadout="${SC_LOADOUT}"
+  [ -s "${loadout}" ] || die "SC_LOADOUT is set to '${loadout}', but that file is missing or empty. Honouring a caller loadout requires it to exist."
+  say "Honouring caller-supplied loadout: ${loadout} (self-provision skipped)"
+else
+  say "Provisioning loadout from '${model}'"
+  loadout="${root}/.run/loadout.json"
+  bash scripts/provision-loadout.sh "${model}" "reason" "T1" "${engine}" "reason" > "${loadout}" 2>"${root}/.run/provision.err" \
+    || { cat "${root}/.run/provision.err" >&2; die "provisioning the loadout failed."; }
+  [ -s "${loadout}" ] || die "provisioning produced an empty loadout."
+  say "Loadout written: ${loadout}"
+fi
 
 # ---- 4. optional: ingest a corpus BEFORE launch (scd snapshots the corpus at boot) ----------------------
 store="${root}/.run/store.db"

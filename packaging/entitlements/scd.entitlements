@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  scd helper entitlements (§2.4). scd — and ONLY scd — carries the keychain-access-group so its persistent
+  Secure-Enclave DEK custody (-se-custody, cmd/scd/provision.go) is AMFI-authorised. The group is the
+  team-prefixed bundle id; it must be authorised by the app's embedded provisioning profile (else AMFI
+  SIGKILL — scripts/se-persistent-hardware-test.sh). superd and the recovery shell get NO keychain group.
+-->
+<plist version="1.0">
+<dict>
+    <key>keychain-access-groups</key>
+    <array>
+        <string>AJSNGY33QQ.com.superconductor.app</string>
+    </array>
+</dict>
+</plist>

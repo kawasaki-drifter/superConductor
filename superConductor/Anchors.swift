@@ -32,7 +32,9 @@ enum Anchors {
     // approval) are surfaced, never swallowed — the shell stays a usable Ask client regardless.
     static func register() {
         let macOS = Bundle.main.bundleURL.appendingPathComponent("Contents/MacOS", isDirectory: true)
-        let scd = macOS.appendingPathComponent("scd").path
+        // scd is a nested .app (its own embedded profile authorises SE DEK custody, §2.4); superd spawns
+        // its inner executable.
+        let scd = macOS.appendingPathComponent("scd.app/Contents/MacOS/scd").path
         let run = runDir
         try? FileManager.default.createDirectory(at: run, withIntermediateDirectories: true)
 

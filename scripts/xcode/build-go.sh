@@ -8,11 +8,13 @@
 # production binary builds and the NATSEC invariant holds mechanically (a shippable bundle cannot contain
 # the fixture path). The bundle build leaves it unset by default.
 #
-# Usage: build-go.sh <scd|superd>
+# Usage: build-go.sh <scd|superd> [output_path]
+#   output_path — where to write the binary (default $BUILT_PRODUCTS_DIR/<name>). The scd.app target passes
+#                 its bundle inner exec path so the Go binary IS scd.app's profile-covered main executable.
 # Env (Xcode-provided): SRCROOT, BUILT_PRODUCTS_DIR. Optional: SCD_BUILD_TAGS, SC_GO (go binary override).
 set -euo pipefail
 
-name="${1:?usage: build-go.sh <scd|superd>}"
+name="${1:?usage: build-go.sh <scd|superd> [output_path]}"
 case "$name" in
   scd|superd) ;;
   *) echo "build-go.sh: unknown Go target '$name' (expected scd or superd)" >&2; exit 2 ;;
@@ -31,14 +33,14 @@ resolve_go() {
 GO="$(resolve_go)"
 
 srcroot="${SRCROOT:?SRCROOT must be set by Xcode}"
-out_dir="${BUILT_PRODUCTS_DIR:?BUILT_PRODUCTS_DIR must be set by Xcode}"
+out="${2:-${BUILT_PRODUCTS_DIR:?BUILT_PRODUCTS_DIR must be set by Xcode}/$name}"
 cd "$srcroot"
 
-echo "build-go.sh: building ./cmd/$name with $("$GO" version) tags='${SCD_BUILD_TAGS:-<none>}' -> $out_dir/$name"
-mkdir -p "$out_dir"
+echo "build-go.sh: building ./cmd/$name with $("$GO" version) tags='${SCD_BUILD_TAGS:-<none>}' -> $out"
+mkdir -p "$(dirname "$out")"
 if [ -n "${SCD_BUILD_TAGS:-}" ]; then
-  "$GO" build -tags "${SCD_BUILD_TAGS}" -o "$out_dir/$name" "./cmd/$name"
+  "$GO" build -tags "${SCD_BUILD_TAGS}" -o "$out" "./cmd/$name"
 else
-  "$GO" build -o "$out_dir/$name" "./cmd/$name"
+  "$GO" build -o "$out" "./cmd/$name"
 fi
-echo "build-go.sh: wrote $out_dir/$name"
+echo "build-go.sh: wrote $out"

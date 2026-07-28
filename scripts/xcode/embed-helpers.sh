@@ -1,17 +1,18 @@
 #!/bin/bash
 # embed-helpers.sh — final build phase of the superConductor (shell) target. The shell is the outer app;
-# this phase drops the three helper executables the bundle carries into Contents/MacOS/ so the finished
-# superConductor.app holds FOUR individually-present executables (shell + scd + superd + recovery), then
-# codesigns each helper (inside-out; the outer app is sealed by Xcode's own CodeSign that runs after this).
+# this phase drops the helper executables the bundle carries into Contents/MacOS/ so the finished
+# superConductor.app holds FOUR executables (shell + scd + superd + recovery).
 #
-# scd carries the keychain-access-group entitlement (and ONLY scd — SESSION-BUNDLE-SKELETON §2.4); superd
-# and the recovery shell get the plain hardened-runtime signature. Entitlement plists are passed in by env
-# so signing stays declarative:
-#   SC_SCD_ENTITLEMENTS      — path to scd's entitlements plist (optional; unset = sign without)
-#   SC_HELPER_ENTITLEMENTS   — path to superd/recovery entitlements plist (optional)
+#   - scd is a NESTED .app (Contents/MacOS/scd.app) — it needs its OWN embedded provisioning profile so
+#     AMFI authorises its keychain-access-group for Secure-Enclave DEK custody (a bare Contents/MacOS
+#     helper is SIGKILLed). scd.app is built + signed by its own Xcode target; here it is COPIED verbatim,
+#     never re-signed (that would break its profile-backed signature).
+#   - superd and the recovery shell are bare helpers, copied + signed with a plain hardened-runtime
+#     signature (no keychain group — only scd needs it, §2.4).
+# The outer app is sealed by Xcode's own CodeSign, which runs after this phase.
 #
-# When code signing is disabled (an unsigned structural build, CODE_SIGNING_ALLOWED=NO), it copies only —
-# so the 4-executable layout can be verified before signing identity is in play.
+#   SC_HELPER_ENTITLEMENTS — optional entitlements plist for superd/recovery (unset = sign without).
+# When signing is disabled (unsigned structural build), it copies only.
 set -euo pipefail
 
 macos_dir="${TARGET_BUILD_DIR:?}/${EXECUTABLE_FOLDER_PATH:?}"   # superConductor.app/Contents/MacOS
@@ -19,10 +20,6 @@ built="${BUILT_PRODUCTS_DIR:?}"
 
 echo "embed-helpers.sh: embedding helpers into $macos_dir"
 mkdir -p "$macos_dir"
-
-# The three helpers, by their product name in BUILT_PRODUCTS_DIR. scd/superd come from the go-build
-# targets; superConductorRecovery is the recovery tool target's product.
-helpers=(scd superd superConductorRecovery)
 
 sign_one() {
   local path="$1" entitlements="$2"
@@ -37,19 +34,23 @@ sign_one() {
   /usr/bin/codesign "${args[@]}" "$path"
 }
 
-for h in "${helpers[@]}"; do
+# scd.app — nested, already correctly signed by its own target; copy the whole bundle verbatim.
+[ -d "$built/scd.app" ] || { echo "embed-helpers.sh: expected $built/scd.app not found (did the scd target build?)" >&2; exit 4; }
+rm -f "$macos_dir/scd"        # drop any stale bare-scd from an earlier build shape
+rm -rf "$macos_dir/scd.app"
+/bin/cp -R "$built/scd.app" "$macos_dir/scd.app"
+echo "embed-helpers.sh: embedded scd.app (nested, pre-signed)"
+
+# superd + recovery — bare helpers, copy + sign.
+for h in superd superConductorRecovery; do
   src="$built/$h"
   [ -f "$src" ] || { echo "embed-helpers.sh: expected helper '$src' not found (did its target build?)" >&2; exit 4; }
   dst="$macos_dir/$h"
   /bin/cp -f "$src" "$dst"
-  if [ "$h" = "scd" ]; then
-    sign_one "$dst" "${SC_SCD_ENTITLEMENTS:-}"
-  else
-    sign_one "$dst" "${SC_HELPER_ENTITLEMENTS:-}"
-  fi
+  sign_one "$dst" "${SC_HELPER_ENTITLEMENTS:-}"
 done
 
-echo "embed-helpers.sh: embedded ${#helpers[@]} helpers:"
+echo "embed-helpers.sh: Contents/MacOS now holds:"
 ls -1 "$macos_dir"
 
 # The governed LaunchAgent plists (§2.3): embed at Contents/Library/LaunchAgents/ where SMAppService

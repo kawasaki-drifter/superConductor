@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  superConductor shell entitlements (§2.4). The shell is a plain sandboxed Ask client; it needs NO keychain
+  group — only scd does, and scd.app carries its own profile + entitlement (§2.4, "keychain-access-group on
+  scd and ONLY scd"). Sandbox + user-selected-read-only mirror the project build settings; network.client
+  lets the Ask client reach the loopback scd. No restricted entitlement here, so the shell needs no
+  provisioning profile.
+-->
+<plist version="1.0">
+<dict>
+    <key>com.apple.security.app-sandbox</key>
+    <true/>
+    <key>com.apple.security.files.user-selected.read-only</key>
+    <true/>
+    <key>com.apple.security.network.client</key>
+    <true/>
+</dict>
+</plist>

@@ -20,23 +20,11 @@
 			name = superd;
 			productName = superd;
 		};
-		CEE9413BA3547BF05C16B4AD /* scd */ = {
-			isa = PBXAggregateTarget;
-			buildConfigurationList = F4E74EFD8E95470A5C6C4602 /* Build configuration list for PBXAggregateTarget "scd" */;
-			buildPhases = (
-				A28A42E1B467B23D79A8DCE1 /* Build scd (go) */,
-			);
-			buildRules = (
-			);
-			dependencies = (
-			);
-			name = scd;
-			productName = scd;
-		};
 /* End PBXAggregateTarget section */
 
 /* Begin PBXBuildFile section */
 		115444A78755F30888321D68 /* superConductorRecovery/Recovery.swift in Sources */ = {isa = PBXBuildFile; fileRef = 09AD43B190CE4B08F255D69F /* superConductorRecovery/Recovery.swift */; };
+		D5FF4A229C90C80571AE5C46 /* scdHost/main.swift in Sources */ = {isa = PBXBuildFile; fileRef = D6C74AFBA88F2B1B9ED51E1A /* scdHost/main.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -51,7 +39,7 @@
 			isa = PBXContainerItemProxy;
 			containerPortal = 5521BA383016A25B005E6603 /* Project object */;
 			proxyType = 1;
-			remoteGlobalIDString = CEE9413BA3547BF05C16B4AD;
+			remoteGlobalIDString = 8A7840AABFB01ACA71CECCA3;
 			remoteInfo = scd;
 		};
 		F86249A5AFAB767313E1691F /* PBXContainerItemProxy */ = {
@@ -67,6 +55,8 @@
 		09AD43B190CE4B08F255D69F /* superConductorRecovery/Recovery.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = superConductorRecovery/Recovery.swift; sourceTree = SOURCE_ROOT; };
 		5521BA403016A25B005E6603 /* superConductor.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = superConductor.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		6AD0466F8F8F33827ABEBCE9 /* superConductorRecovery */ = {isa = PBXFileReference; explicitFileType = "compiled.mach-o.executable"; includeInIndex = 0; path = superConductorRecovery; sourceTree = BUILT_PRODUCTS_DIR; };
+		D6C74AFBA88F2B1B9ED51E1A /* scdHost/main.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = scdHost/main.swift; sourceTree = SOURCE_ROOT; };
+		E73D4EB08AEF81CC3E497A46 /* scd.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = scd.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -74,6 +64,13 @@
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
+		0F424BA49516FB1EC21FA080 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		5521BA3D3016A25B005E6603 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
@@ -103,7 +100,8 @@
 			isa = PBXGroup;
 			children = (
 				5521BA403016A25B005E6603 /* superConductor.app */,
-				6AD0466F8F8F33827ABEBCE9,
+				6AD0466F8F8F33827ABEBCE9 /* superConductorRecovery */,
+				E73D4EB08AEF81CC3E497A46,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -134,14 +132,14 @@
 				5521BA3C3016A25B005E6603 /* Sources */,
 				5521BA3D3016A25B005E6603 /* Frameworks */,
 				5521BA3E3016A25B005E6603 /* Resources */,
-				83FF4066AC1861FAEB474E49,
+				83FF4066AC1861FAEB474E49 /* Embed helper executables */,
 			);
 			buildRules = (
 			);
 			dependencies = (
-				942A4DA99ED66B3150BBC857,
-				2A6E4730A465FECF9827E927,
-				90B14D2D831285BA173CA5F6,
+				942A4DA99ED66B3150BBC857 /* PBXTargetDependency */,
+				2A6E4730A465FECF9827E927 /* PBXTargetDependency */,
+				90B14D2D831285BA173CA5F6 /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
 				5521BA423016A25B005E6603 /* superConductor */,
@@ -151,6 +149,23 @@
 			);
 			productName = superConductor;
 			productReference = 5521BA403016A25B005E6603 /* superConductor.app */;
+			productType = "com.apple.product-type.application";
+		};
+		8A7840AABFB01ACA71CECCA3 /* scd */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = EF5C4B049A7D44DC6D08D76D /* Build configuration list for PBXNativeTarget "scd" */;
+			buildPhases = (
+				05C041F1B8FF600D5AD4E1C3 /* Sources */,
+				0F424BA49516FB1EC21FA080 /* Frameworks */,
+				C8984CE6AE8E8DACBE29188C /* Build scd (go) into scd.app */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = scd;
+			productName = scd;
+			productReference = E73D4EB08AEF81CC3E497A46 /* scd.app */;
 			productType = "com.apple.product-type.application";
 		};
 /* End PBXNativeTarget section */
@@ -183,9 +198,9 @@
 			projectRoot = "";
 			targets = (
 				5521BA3F3016A25B005E6603 /* superConductor */,
-				CEE9413BA3547BF05C16B4AD,
-				815341D398485215B935D313,
-				0DB8429CA2F1F593A30D9AC7,
+				815341D398485215B935D313 /* superd */,
+				0DB8429CA2F1F593A30D9AC7 /* superConductorRecovery */,
+				8A7840AABFB01ACA71CECCA3,
 			);
 		};
 /* End PBXProject section */
@@ -235,7 +250,7 @@
 			shellPath = /bin/bash;
 			shellScript = "\"$SRCROOT/scripts/xcode/build-go.sh\" superd\n";
 		};
-		A28A42E1B467B23D79A8DCE1 /* Build scd (go) */ = {
+		C8984CE6AE8E8DACBE29188C /* Build scd (go) into scd.app */ = {
 			isa = PBXShellScriptBuildPhase;
 			alwaysOutOfDate = 1;
 			buildActionMask = 2147483647;
@@ -243,17 +258,24 @@
 			);
 			inputPaths = (
 			);
-			name = "Build scd (go)";
+			name = "Build scd (go) into scd.app";
 			outputPaths = (
-				"$(BUILT_PRODUCTS_DIR)/scd",
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/bash;
-			shellScript = "\"$SRCROOT/scripts/xcode/build-go.sh\" scd\n";
+			shellScript = "\"$SRCROOT/scripts/xcode/build-scd-app.sh\"\n";
 		};
 /* End PBXShellScriptBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
+		05C041F1B8FF600D5AD4E1C3 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				D5FF4A229C90C80571AE5C46 /* scdHost/main.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		50A8435DA1797A1E843EC933 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -284,12 +306,30 @@
 		};
 		942A4DA99ED66B3150BBC857 /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
-			target = CEE9413BA3547BF05C16B4AD /* scd */;
+			target = 8A7840AABFB01ACA71CECCA3;
 			targetProxy = BE2B4B3298D3ADEA1C23836E /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
+		51C54990A3022F2FCE67A772 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = packaging/entitlements/scd.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = AJSNGY33QQ;
+				ENABLE_APP_SANDBOX = NO;
+				ENABLE_HARDENED_RUNTIME = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_LSBackgroundOnly = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = com.superconductor.app.scd;
+				PRODUCT_NAME = scd;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
 		5521BA493016A25C005E6603 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -415,6 +455,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = packaging/entitlements/superConductor.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
 				CURRENT_PROJECT_VERSION = 1;
@@ -447,6 +488,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = packaging/entitlements/superConductor.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
 				CURRENT_PROJECT_VERSION = 1;
@@ -481,12 +523,24 @@
 			};
 			name = Release;
 		};
-		82A74847A7AC78D3B2A2E3CF /* Release */ = {
+		87BC42E9AACDCA3ABE68153E /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = packaging/entitlements/scd.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = AJSNGY33QQ;
+				ENABLE_APP_SANDBOX = NO;
+				ENABLE_HARDENED_RUNTIME = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_LSBackgroundOnly = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = com.superconductor.app.scd;
 				PRODUCT_NAME = scd;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
 			};
-			name = Release;
+			name = Debug;
 		};
 		9572421A9FEFDF0E866358AA /* Release */ = {
 			isa = XCBuildConfiguration;
@@ -509,13 +563,6 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				PRODUCT_NAME = superd;
-			};
-			name = Debug;
-		};
-		EA4244DA9CD8FA7BD46728A0 /* Debug */ = {
-			isa = XCBuildConfiguration;
-			buildSettings = {
-				PRODUCT_NAME = scd;
 			};
 			name = Debug;
 		};
@@ -576,11 +623,11 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
-		F4E74EFD8E95470A5C6C4602 /* Build configuration list for PBXAggregateTarget "scd" */ = {
+		EF5C4B049A7D44DC6D08D76D /* Build configuration list for PBXNativeTarget "scd" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
-				EA4244DA9CD8FA7BD46728A0 /* Debug */,
-				82A74847A7AC78D3B2A2E3CF /* Release */,
+				87BC42E9AACDCA3ABE68153E /* Debug */,
+				51C54990A3022F2FCE67A772 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

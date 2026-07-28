@@ -70,13 +70,30 @@ verify_coverage() {
   gates_dir="${root}/${dir}"
   mut_dir="${gates_dir}/mutants"
 
+  # Count the gate files in this dir up front — the single-gate-file fallback below needs it.
+  gate_count=0
+  for gate in "${gates_dir}"/g*_*.go; do
+    [ -f "${gate}" ] && gate_count=$((gate_count + 1))
+  done
+
   missing=""
   for gate in "${gates_dir}"/g*_*.go; do
     [ -f "${gate}" ] || continue
     id="$(basename "${gate}" | sed 's/_.*//')" # g05_registration_test.go -> g05
-    if ! ls "${mut_dir}/${id}"* >/dev/null 2>&1; then
-      missing="${missing} ${id}"
+    if ls "${mut_dir}/${id}"* >/dev/null 2>&1; then
+      continue # a mutant file prefixed by the gate id — covered
     fi
+    # Fallback for a WHOLE-DIR gate whose mutants use a dir-specific prefix, not the gate-file id:
+    # gates/worthalook holds one gate file g_worthalook_test.go (id "g") but its mutants are named for
+    # the G-WAL gate family (wal-accepts-post, wal-nil-not-empty), so the id-prefix match above finds
+    # nothing and false-flags a covered unit MISSING. With EXACTLY ONE gate file in the dir, any
+    # recorded mutant unambiguously covers it — there is no other gate the mutants could belong to. This
+    # does NOT weaken the invariant: the check has always been per-FILE (one <id>* mutant satisfied a
+    # multi-subtest gate file already), and an empty mutants dir still reads MISSING (ls -A is empty).
+    if [ "${gate_count}" -eq 1 ] && [ -n "$(ls -A "${mut_dir}" 2>/dev/null)" ]; then
+      continue
+    fi
+    missing="${missing} ${id}"
   done
 
   if [ -n "${missing}" ]; then

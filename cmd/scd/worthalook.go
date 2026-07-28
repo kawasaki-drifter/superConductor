@@ -32,8 +32,8 @@ func (s *server) handleWorthALook(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	rows := []walRow{} // non-nil → an empty record serves `[]`, not `null`
-	if s.store != nil {
-		entries, err := s.store.Query(r.Context(), knowledge.Query{Limit: knowledge.MaxLimit})
+	if st := s.store.Load(); st != nil {
+		entries, err := st.Query(r.Context(), knowledge.Query{Limit: knowledge.MaxLimit})
 		if err == nil {
 			// Rank ALL candidates deterministically, then take the presentation cap.
 			surfaced := agent.Rank(time.Now(), entries)

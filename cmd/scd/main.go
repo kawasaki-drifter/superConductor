@@ -26,6 +26,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"sync/atomic"
 	"syscall"
 
 	"superconductor/api/envelope"
@@ -40,12 +41,25 @@ import (
 // over it. Every field is a real, running dependency — there is no field that exists only to make a
 // handler look wired.
 type server struct {
-	reg   *capability.Registry
-	store *knowledge.Store
-	// loadout is the signed portfolio the roster reads (docs/07 §3). It is EMPTY until provisioning
-	// writes one (Phase 4); an empty roster is the honest cold state, not a stub — the handler really
-	// reads this manifest, and the manifest really has no entries yet.
-	loadout router.Manifest
+	reg *capability.Registry
+	// store is the SERVED knowledge store, held behind an atomic pointer so a provision/ingest can
+	// REOPEN it in the running process WITHOUT a restart (Q2, 24PROV-P1): an ingest swaps this pointer
+	// for a store over the newly-provisioned corpus, and an in-flight read keeps the snapshot it Loaded.
+	// Never nil after boot (main Stores the cold store before serving).
+	store atomic.Pointer[knowledge.Store]
+	// loadout is the signed portfolio the roster reads (docs/07 §3), behind an atomic pointer for the
+	// same reason: a provision/refresh REOPENS the served loadout by swapping this pointer (Q2), so
+	// /v1/roster reflects the new portfolio with no restart. It is EMPTY until a refresh writes one; an
+	// empty roster is the honest cold state, not a stub. Read only by handleRoster (display); the verbs'
+	// router (verbs_prod.go) is a SEPARATE manifest, so the roster's entry name is the operator-facing
+	// loadout name, not the ollama tag that path pins for provenance.
+	loadout atomic.Pointer[router.Manifest]
+	// reopenStore installs a freshly-ingested staging corpus as the served store (Q2). Set once in main
+	// to the sealed or unsealed reopen: unsealed opens the ingestion-written file directly; sealed
+	// re-seals it into the mission's at-rest store and shreds the plaintext staging. It never gives the
+	// serving process an in-process corpus WRITE path (G2.2b) — it OPENS a file the separate ingestion
+	// program wrote. Nil only if the process was booted without a store (should not happen).
+	reopenStore func(stagingCorpusPath string) (*knowledge.Store, error)
 	// token is the per-run capability token (docs/07 §2). Minted once at startup, compared in
 	// constant time by requireToken. It dies with the run.
 	token string
@@ -140,7 +154,32 @@ func main() {
 		log.Fatalf("scd: writing token: %v", err)
 	}
 
-	s := &server{reg: reg, store: store, token: token, provisionStagingDir: *provisionStagingDir, loadoutPath: *loadoutFile}
+	s := &server{reg: reg, token: token, provisionStagingDir: *provisionStagingDir, loadoutPath: *loadoutFile}
+	s.store.Store(store)             // the cold served store, swappable by a provision/ingest reopen (Q2)
+	s.loadout.Store(&router.Manifest{}) // empty cold roster until a provision/refresh reopens it (Q2)
+
+	// Q2 (24PROV-P1): how a provision/ingest reopens the SERVED store in THIS process. A SEALED mission
+	// re-seals the ingested corpus into its at-rest store (the seal survives the swap) and shreds the
+	// plaintext staging; an UNSEALED mission serves the ingestion-written corpus file directly. Either way
+	// the corpus content comes from the SEPARATE ingestion program's file — the serving process never
+	// gains an in-process corpus write path (G2.2b).
+	if sealed != nil {
+		sealedStore := sealed
+		s.reopenStore = func(stagingCorpusPath string) (*knowledge.Store, error) {
+			st, rerr := sealedStore.ReopenCorpus(stagingCorpusPath)
+			if rerr != nil {
+				return nil, rerr
+			}
+			// The plaintext staging corpus (basename corpus.db) must not survive at rest for a sealed
+			// mission — it has already been copied onto the RAM-scratch working DB and sealed at rest.
+			knowledge.ShredCorpusFile(stagingCorpusPath)
+			return st, nil
+		}
+	} else {
+		s.reopenStore = func(stagingCorpusPath string) (*knowledge.Store, error) {
+			return knowledge.Open(stagingCorpusPath)
+		}
+	}
 
 	// 24ZERO-P1: wire the operator zeroize surface when an operator pubkey is provided AND a mission is
 	// sealed (an unsealed cold box has nothing to crypto-shred). The shred effect is the sealed store's
@@ -349,14 +388,16 @@ type rosterRow struct {
 
 func (s *server) handleRoster(w http.ResponseWriter, _ *http.Request) {
 	rows := []rosterRow{} // non-nil so an empty loadout serves `[]`, never `null`
-	for _, e := range s.loadout.Entries {
-		rows = append(rows, rosterRow{
-			Name:       e.Name,
-			Capability: string(e.Capability),
-			Tier:       string(e.Tier),
-			Origin:     e.Origin,
-			Resident:   e.Resident,
-		})
+	if m := s.loadout.Load(); m != nil {
+		for _, e := range m.Entries {
+			rows = append(rows, rosterRow{
+				Name:       e.Name,
+				Capability: string(e.Capability),
+				Tier:       string(e.Tier),
+				Origin:     e.Origin,
+				Resident:   e.Resident,
+			})
+		}
 	}
 	writeJSON(w, rows)
 }
@@ -373,7 +414,7 @@ type libraryRow struct {
 }
 
 func (s *server) handleLibrary(w http.ResponseWriter, r *http.Request) {
-	chunks, err := s.store.Retrieve(r.Context(), knowledge.RetrieveQuery{TopK: knowledge.MaxLimit})
+	chunks, err := s.store.Load().Retrieve(r.Context(), knowledge.RetrieveQuery{TopK: knowledge.MaxLimit})
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
@@ -386,7 +427,7 @@ func (s *server) handleLibrary(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *server) handleTransparency(w http.ResponseWriter, r *http.Request) {
-	entries, err := s.store.Query(r.Context(), knowledge.Query{Limit: knowledge.MaxLimit})
+	entries, err := s.store.Load().Query(r.Context(), knowledge.Query{Limit: knowledge.MaxLimit})
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return

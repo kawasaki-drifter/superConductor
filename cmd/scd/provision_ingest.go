@@ -68,7 +68,24 @@ func (s *server) handleProvisionIngest(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "ingest wrote but could not promote the staging corpus", http.StatusInternalServerError)
 		return
 	}
-	log.Printf("scd: provision/ingest OK — staging corpus written at %s", stagePath)
+	// Q2 (24PROV-P1): the ingest is not complete until the SERVED store is REOPENED in this process — else
+	// "ingested" is true only next boot (a docs/04 timestamp-lie). Swap the served store to one over the
+	// just-ingested corpus so GET /v1/library reflects it with NO restart. The reopen OPENS the file the
+	// SEPARATE ingestion program wrote — the serving process never gains an in-process corpus write path
+	// (G2.2b). A SEALED mission reopens SEALED (the corpus is sealed at rest and the plaintext staging is
+	// shredded); an unsealed mission serves the corpus file directly. Fail-closed: a reopen error leaves
+	// the served store unchanged and is a legible 500 (the staging corpus is already promoted and durable).
+	if s.reopenStore != nil {
+		newStore, rerr := s.reopenStore(stagePath)
+		if rerr != nil {
+			log.Printf("scd: provision/ingest reopen FAILED (fail-closed, served store unchanged): %v", rerr)
+			http.Error(w, "ingest staged but the served store could not be reopened: "+rerr.Error(), http.StatusInternalServerError)
+			return
+		}
+		// Atomic pointer swap: an in-flight /v1/library read keeps the store snapshot it Loaded.
+		s.store.Store(newStore)
+	}
+	log.Printf("scd: provision/ingest OK — staging corpus written at %s and served store reopened", stagePath)
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusOK)
 	_ = json.NewEncoder(w).Encode(map[string]any{"ingested": true, "staging": stagePath})

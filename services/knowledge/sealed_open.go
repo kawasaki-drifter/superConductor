@@ -22,6 +22,67 @@ type SealedStore struct {
 	key         *MissionKey
 	scratchDir  string
 	scratchStop func() // detaches the RAM disk; nil if none
+	// anchorKey retains the record-anchor MAC key (24REC-P2) so an online corpus reopen (ReopenCorpus)
+	// can re-install it on the fresh working store — a reopen must not silently downgrade the mission's
+	// record from AUTHENTICATED to structural-only. Set via InstallAnchorKey; nil until installed.
+	anchorKey []byte
+}
+
+// InstallAnchorKey retains the record-anchor MAC key on the SealedStore AND installs it on the embedded
+// working store (24REC-P2). It shadows Store.InstallAnchorKey so a reopen (ReopenCorpus) can re-arm the
+// new working store's anchor from the retained copy — the sealed mission's record stays authenticated
+// across a corpus swap.
+func (s *SealedStore) InstallAnchorKey(key []byte) {
+	s.anchorKey = append([]byte(nil), key...)
+	s.Store.InstallAnchorKey(key)
+}
+
+// ReopenCorpus installs a freshly-ingested plaintext corpus DB — produced by the SEPARATE ingestion
+// program (docs/05 §2; the serving process never composes corpus CONTENT itself, G2.2b) — as this sealed
+// mission's SERVED store, WITHOUT a restart and WITHOUT dropping the seal (Q2, 24PROV-P1). The new corpus
+// becomes the working DB on the SAME RAM-backed scratch; the prior working DB is closed; at rest (on the
+// deferred Close/Seal at shutdown) ONLY ciphertext of the new corpus remains. The corpus content arrives
+// as a file this process OPENS, never through an in-process corpus write path. The caller is responsible
+// for destroying the plaintext source afterwards (knowledge.ShredCorpusFile). Returns the new *Store to
+// serve; the embedded *Store is replaced in place so the deferred Seal captures the new corpus.
+func (s *SealedStore) ReopenCorpus(plaintextCorpusPath string) (*Store, error) {
+	// Read the ingested corpus before disturbing the live working DB, so a bad path fails before teardown.
+	corpus, err := os.ReadFile(plaintextCorpusPath) // #nosec G304 -- provision staging path, operator-scoped
+	if err != nil {
+		return nil, fmt.Errorf("knowledge: reopen: read ingested corpus %q: %w", plaintextCorpusPath, err)
+	}
+	if len(corpus) == 0 {
+		return nil, fmt.Errorf("knowledge: reopen: ingested corpus %q is empty — refusing to reopen onto nothing", plaintextCorpusPath)
+	}
+	// Close the current working sqlite handle so its files can be replaced without a live writer.
+	if err := s.Store.Close(); err != nil {
+		return nil, fmt.Errorf("knowledge: reopen: close current working store: %w", err)
+	}
+	// Replace the RAM-scratch working DB with the ingested corpus, clearing any prior WAL/journal sidecars
+	// (a stale sidecar over a new main file corrupts sqlite). The staging corpus is self-contained (the
+	// ingestion writer wal_checkpoint(TRUNCATE)s before close), so the main file alone is the whole DB.
+	wp := s.sealed.WorkPath()
+	for _, suffix := range []string{"", "-wal", "-shm", "-journal"} {
+		_ = os.Remove(wp + suffix)
+	}
+	if err := os.WriteFile(wp, corpus, 0o600); err != nil {
+		return nil, fmt.Errorf("knowledge: reopen: stage ingested corpus onto working DB: %w", err)
+	}
+	// Open a fresh store over the new working DB; migrate() adds the empty record tables the corpus file
+	// lacks. Re-arm the record anchor MAC key so the mission's (fresh, empty) record stays AUTHENTICATED.
+	st, err := Open(wp)
+	if err != nil {
+		return nil, fmt.Errorf("knowledge: reopen: open reopened working store: %w", err)
+	}
+	if s.anchorKey != nil {
+		st.InstallAnchorKey(s.anchorKey)
+	}
+	// Rebind the emergency-scrub closer to the new handle and replace the served store. The SealedDB's
+	// Seal (deferred Close at shutdown) reads the working path — now the new corpus — so at rest the
+	// ciphertext is the reopened corpus.
+	s.sealed.bindStore(st.Close)
+	s.Store = st
+	return st, nil
 }
 
 // OpenSealed opens the knowledge store sealed under `dek` (a raw 32-byte DEK the caller unwrapped via

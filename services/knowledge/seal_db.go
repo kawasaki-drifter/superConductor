@@ -30,6 +30,13 @@ func shredFile(path string) {
 	_ = os.Remove(path)
 }
 
+// ShredCorpusFile overwrites-then-removes a sqlite corpus DB and its plaintext sidecars. It is the
+// exported form of shredDBFiles for a caller OUTSIDE this package that must destroy a plaintext corpus
+// file it is done with — specifically the SEALED online-reopen path (Q2, 24PROV-P1): once the ingested
+// plaintext staging corpus has been sealed into the mission's at-rest store, the staging plaintext must
+// not survive on durable storage (docs/00 §3). Best-effort, like every shred here (see shredFile).
+func ShredCorpusFile(path string) { shredDBFiles(path) }
+
 // shredDBFiles shreds the sqlite DB file AND its plaintext sidecars. sqlite writes pages to a
 // rollback journal (`-journal`) or WAL (`-wal`/`-shm`), so shredding only the main file leaves
 // recoverable plaintext in the sidecar — the crypto-shred hole this closes. Each is best-effort and

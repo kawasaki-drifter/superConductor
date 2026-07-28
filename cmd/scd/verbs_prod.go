@@ -139,7 +139,7 @@ func (s *server) opAccessEngaged() bool {
 // snapshot before, so a fact present in the corpus could return "not in the corpus". Fail-closed: an error
 // yields an empty kept-set (ungrounded, never a fabricated citation), logged.
 func (s *server) queryAwareRetrieve(query string, k int) []knowledge.Chunk {
-	chunks, err := s.store.Retrieve(context.Background(), knowledge.RetrieveQuery{Text: query, TopK: k})
+	chunks, err := s.store.Load().Retrieve(context.Background(), knowledge.RetrieveQuery{Text: query, TopK: k})
 	if err != nil {
 		log.Printf("scd: queryAwareRetrieve: %v", err)
 		return nil
@@ -148,7 +148,7 @@ func (s *server) queryAwareRetrieve(query string, k int) []knowledge.Chunk {
 }
 
 func (s *server) provisionedCorpus() []knowledge.Chunk {
-	chunks, err := s.store.Retrieve(context.Background(), knowledge.RetrieveQuery{TopK: knowledge.MaxLimit})
+	chunks, err := s.store.Load().Retrieve(context.Background(), knowledge.RetrieveQuery{TopK: knowledge.MaxLimit})
 	if err != nil {
 		log.Fatalf("scd: LIVE corpus: %v", err)
 	}

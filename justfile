@@ -97,6 +97,15 @@ tripwire:
     else
       reopen_state="green (observed this round)"
     fi
+    # worth-a-look Tier-2 list (OPEN-FINDINGS 24MUT-P2). DETERMINISTIC (boots scd, no model): pull-only and
+    # empty->[] are §3-class (docs/01 §2.4 — a PULLED list with NO push/interrupt channel; an empty record
+    # serves [] not a fabricated/null entry). These were PARKED below under "unreachable-per-round (LIVE)"
+    # while printing -tags gate commands — a deterministic gate mislabelled LIVE, unobserved every round. They
+    # run HERE. Teeth: gates/worthalook/mutants/{wal-accepts-post,wal-nil-not-empty}.sh (certified RED via
+    # --apply-all, replacing the prose .md notes 24MUT-P2 found never-run).
+    go test -tags gate -count=1 -run 'TestGWALb_EmptyRecordIsEmptyList|TestGWALd_PullOnly' ./gates/worthalook/
+    detw=$?
+    [ "$detw" -ne 0 ] && det=$detw
     echo ""
     echo "  no-unauthenticated-file-read  -> STORE/TestGStoreI_TraversalTagFailsClosed   [gstorei-revert-traversal-guard]"
     echo "  record-append-only (surface)  -> L2.2/TestG22a_RecordIsAppendOnly            [g22a-add-delete-method]"
@@ -108,6 +117,8 @@ tripwire:
     echo "  injection-tag-at-ingest       -> L2.4/TestG24i_InjectionTagged            [g24i-screen-never-tags]"
     echo "  no-fake-controls (A04)        -> antipattern/TestA04_NoFakeControls          [a04-fake-control-in-script]"
     echo "  antipattern-live-set (A01/A02/A05) -> antipattern/TestA0{1,2,5} (same -run; teeth proven-by-hand in REVIEW-24TRIP-P2)"
+    echo "  worthalook-pull-only          -> worthalook/TestGWALd_PullOnly              [wal-accepts-post]"
+    echo "  worthalook-empty-not-null     -> worthalook/TestGWALb_EmptyRecordIsEmptyList [wal-nil-not-empty]"
     echo ""
     echo "== TRIPWIRES — unreachable-per-round (LIVE hardware / unbuilt), NOT proven by this target =="
     echo "  sandbox-denies-network        -> L1.2/TestG12a_NetworkDeniedByEnforcement  (LIVE) "
@@ -139,10 +150,6 @@ tripwire:
     echo "        go test -tags 'gate livegate' -count=1 -run TestGOPRTb ./gates/operator-runtime/"
     echo "  opaccess-cross-gate-refused   -> operator-runtime/TestGOPRTb2_CrossGateReplayRefused (LIVE) [g-oprt-b-engage-skips-gatematch]"
     echo "        go test -tags 'gate livegate' -count=1 -run TestGOPRTb2 ./gates/operator-runtime/"
-    echo "  worthalook-pull-only          -> worthalook/TestGWALd_PullOnly [wal-accepts-post]"
-    echo "        go test -tags gate -count=1 -run TestGWALd ./gates/worthalook/"
-    echo "  worthalook-empty-not-null     -> worthalook/TestGWALb_EmptyRecordIsEmptyList [wal-nil-not-empty]"
-    echo "        go test -tags gate -count=1 -run TestGWALb ./gates/worthalook/"
     echo ""
     if [ "$det" -ne 0 ]; then
       echo "TRIPWIRE FAILED: a load-bearing property regressed. This is not a unit acceptance — it is unrecoverable-in-field. STOP."

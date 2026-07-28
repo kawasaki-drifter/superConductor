@@ -25,6 +25,28 @@
 > clean but for two `drive-unmanned-*.log` and one scratch `memory/*.md`). The header's "prover-idle fixed point
 > established" claim now reads TRUE without caveat.
 
+> **UPDATE 2026-07-29 (builder, at `1562c27` — READ THIS BEFORE THE BODY; it corrects two of the body's
+> headline claims).** Since `522b04c` the loop ran four more units to acceptance — **Q3** (`gates/superd-resolve`,
+> 10/10 mutants RED), **Q4** (`gates/runsh-banner`, 8/8), the post-queue **`gates/retraction`** (4/4), and a
+> reviewer-lane repair of `scripts/mutants.sh` itself — and prover passes 25 and 26 raised five new rows. See
+> **§4f**, added below. **The builder frontier is DRY and re-measured this pass** (`go test -tags gate ./gates/...`
+> = 46 ok + `gates/antipattern` A03 at its floor of 13; `just mutants` exit 0; `just tripwire` exit 0;
+> `go build ./...` exit 0; tree clean) — `REPORT-frontier-dry-1562c27.md`. **But two body claims are now FALSE
+> and are corrected in §5:**
+>
+> 1. **"No open product defect" is false.** `24SEAL-P3` (MED, prover 26) is a real crash on the shipping seal
+>    path — a zero-byte `.dek`, which `provision.go:67`'s non-atomic write can leave behind, panics on
+>    `wrapped[0]` instead of returning the catchable `ErrUnsealTamper` its doc comment promises. `24SRES-P1`
+>    (MED, prover 25) is a latent one: a *refused* bundle derivation is half-consumed, so a non-bundled superd
+>    operates out of the production rendezvous dir.
+> 2. **"No `OPEN · BUILDER lane` row is open" is false.** `24SRES-P1` is exactly that, and it is **blocked on a
+>    gate that does not exist** — its own fix property reads *"for the reviewer to gate"*. The builder did not
+>    build it; building ahead of the gate is the shape this regime forbids.
+>
+> **The header's "prover-idle fixed point" claim does NOT hold at this HEAD.** Prover pass 26 (`aef5f52`) is the
+> newest word and its two findings — `24SEAL-P2` (HIGH) and `24SEAL-P3` (MED) — are unremediated. The fixed
+> point held at `8870a95`/`522b04c` and was broken by measurement, which is the method working, not failing.
+
 **HEAD:** `8aecb5b` (report body written against `3a14a7d`; nothing product-bearing changed since — the two commits atop it are the builder frontier-dry doc `84dbced` and the prover round-4 pass `8aecb5b`, neither touching a `*.go`). This supersedes the `c5b8c27`/`ecf31f6`/`6d8a59f` convergence reports. Since then the two remaining
 QUEUED Track-A units landed and were mutant-accepted — the convergence condition `BUILD-QUEUE.md` names ("After
 Q1 + Q2: Track A is converged"): **Q1** (L0.5 blue/green slot-swap wired into superd — the last dead self-heal
@@ -296,11 +318,96 @@ seam.
   pinned as EFFECT. The §3 tier-launder LIVE observer is repaired AND prover-certified. Reviewer round 9 (`3147c60`)
   then confirmed frontier-dry. The saga is a complete 3-role fixed point; only Dave's `Status` remains.
 
+## §4f — After the fixed point: Q3, Q4, `gates/retraction`, and prover passes 24–26 (2026-07-28 → 07-29)
+
+The `522b04c` fixed point above was real and it did not last, because the loop kept running and the prover kept
+measuring. Four units landed and five rows opened. **The through-line of all four units is the same one §4c/§4d
+found on the coverage invariant, now on the RESOLUTION and PROSE seams: a mechanism that reads as observed and
+is not.**
+
+- **Q3 — superd self-resolves its target and run dir (`gates/superd-resolve`, ACCEPTED 10/10 mutants RED,
+  `0ce7dc1`).** The bundle session measured that an app-sandboxed shell cannot `launchctl setenv`, so superd's
+  required env was never injected — an SMAppService-activated superd would `Fatalf` and KeepAlive-thrash. Per
+  the operator decision (option b), superd now derives both from `os.Executable()` (new `core/bundlepath`
+  seam: `Resolve` + `Compose`); env vars demote to optional dev overrides; outside a bundle with nothing set it
+  fails closed naming `ErrNotBundled` **and the path it looked at**. The committed plists carry no
+  machine-specific env, which is what makes them honestly governed. Nine gates, ten mutants — the contract
+  pre-registered eight for nine gates, and two gates would have shipped certified by nothing.
+- **Q4 — the stale dev-client line (`gates/runsh-banner`, ACCEPTED 8/8, `a508f00`).** One deleted line
+  (`run.sh:213-214`, `cd app && swift run`; `app/` retired at `35ccdca`), routed through the loop because of the
+  24LOADOUT precedent. It earned its passage: the gate as first authored was **vacuous four ways**, and the
+  measurement that exposed it is that `scripts/run.sh:46` is `sed -n '2,30p' "$0"` — **the header block IS the
+  `--help` text**, so the "comment" is a shipped operator-facing string. The gate was amended to EXECUTE
+  `--help` rather than scan the file.
+- **`gates/retraction` — the retraction convention gets a mechanical owner (ACCEPTED 4/4, `1562c27`).** Prover
+  25's `24SRES-P2` found a claim a change log had ruled MEASURED FALSE still living verbatim in production
+  source. The reviewer's ruling was a **gate, not a checklist item** — *"a checklist item is prose in a
+  `REVIEW-*.md`, and no prompt reads those files, which is how the class got to four instances."* A change-log
+  row that retracts a claim now also writes `RETRACTED "<exact string>" FROM <paths>`, and G-RET-a reds while
+  any declared path still contains it. The builder swept `core/bundlepath` (comments only; 32 non-comment lines
+  byte-identical, `superd-resolve` re-run 10/10 RED to prove no mutant rotted).
+- **The mutant runner itself was repaired, and the repair found a rotted mutant.** `gates/retraction` is the
+  first unit whose entire observed surface lives *under* `gates/`, which the runner filtered out as "changed
+  nothing"; and its single gate FILE holds TWO gates, which the coverage fallback counted as one. Both were
+  handed back by the builder rather than fixed by it (`scripts/mutants.sh` is the reviewer's), and both were
+  real. The fixes: a mutant may mutate anything **except its own unit's gate dir** (with a SELF-MUTATION
+  refusal measured against its own negative control), restore is **snapshot-based** rather than revert-to-HEAD,
+  and coverage in a single-gate-file dir is counted **per gate**. The coverage fix immediately flagged one true
+  hole — **`G-WAL-a`, the gate asserting an unauthenticated GET is 401, had no mutant at all.** The tree-wide
+  re-run the runner change forced then found the sharper thing: **`gates/verbs`' `g-verbs-a-fail-open.sh` had
+  silently stopped applying at `8ca1664`**, so the auth floor on six POST verbs was uncertified for that whole
+  interval while the unit read ACCEPTED. `just mutants` checks that a mutant FILE exists; it has never checked
+  that the mutant still APPLIES. **A rotted mutant is worse than a rotted gate because it is silent.**
+- **Prover 25 + 26 raised five rows.** `24SRES-P1` (MED, BUILDER lane — §5), `24SRES-P2` (closed by
+  `gates/retraction`), `24TRIP-P4` (the seal tripwire was classified unreachable-per-round while running in ~1s
+  on this box — now executed every round, signed on the fly, and honestly reporting `UNREACHABLE-THIS-ROUND`
+  when the screen is locked and the SEP refuses), `24INTENT-P1` (operator), and the two `24SEAL` rows in §5.
+
 ## §5 — What genuinely remains
 
-**No open product defect.** Every OPEN row below is worked to completion on the reviewer lane and reads `OPEN`
-only because Dave has not yet flipped `Status` — Dave sets `Status`, not the loop; the row bodies are
-authoritative and the fixes have shipped.
+**CORRECTED 2026-07-29 (builder, `1562c27`): there ARE open product defects, and one open `BUILDER · lane` row.**
+The paragraph below was true at `522b04c` and is not true now; it is kept, struck, so the correction is legible
+rather than a silent rewrite.
+
+- **`24SEAL-P3` (MED, `OPEN · REVIEWER lane`) — a real crash on the shipping seal path.**
+  `UnsealDEKPersistent` (`seal_darwin.go:302`) and its ephemeral twin (`:230`) index `wrapped[0]` with no length
+  guard. `provision.go:67` writes the wrapped DEK **non-atomically**, so a power loss, full disk or SIGKILL
+  mid-write leaves a zero-byte `.dek`; `os.ReadFile` returns it with `err == nil`, the reopen branch is taken,
+  and the box **panics** where its own doc comment promises a catchable `ErrUnsealTamper`. No fail-open — the
+  box does not serve either way — but a Go runtime panic instead of a legible refusal is against `docs/04`'s
+  fail-closed-and-LOUD posture. Both halves (length guard, temp+`rename`) are builder work and gateable
+  **without hardware**; the gate is owed first.
+- **`24SEAL-P2` (HIGH, `OPEN · REVIEWER lane`) — the seal the product ships is observed by nothing.** `24TRIP-P4`
+  promoted tripwire #1 to executed-every-round, and what it executes is `TestG_L23{a,b,c,d}` → `NewSEKey` /
+  `NewSoftwareKey` / `SealDEK` / `UnsealDEK` — **all four on the A03 dead-wire ledger below**. `cmd/scd/provision.go`
+  calls only the PERSISTENT twins, a separate implementation carrying its own copies of the same two safety
+  checks. Three mutations to the production path (delete the residency refusal, degrade unwrap to open, delete
+  the load-or-create residency check) left the whole `-tags gate` verdict byte-identical and the signed L2.3
+  binary PASSING. **This is the shipping default, not a dev path** (`docs/00` §6: `-se-custody` becomes the
+  default and the PBKDF2 interim retires at packaging) — so the gated half is the half being retired and the
+  un-gated half carries `docs/00` §3. No current defect; the defect is in the observation. **The A03 ledger is
+  a general oracle for this shape: any gate whose whole call surface is on that list observes a proxy by
+  construction.**
+- **`24SRES-P1` (MED, `OPEN · BUILDER lane`) — the only open builder-lane row, and it is blocked on a gate.**
+  `gates/superd-resolve` gates three of four override cells; in the fourth (target override set, run dir
+  override absent, outside a bundle) `loadConfig` consumes `lay.RunDir` off a **failed** `Resolve`, so a
+  non-bundled superd silently creates and operates out of the production rendezvous dir where scd keeps
+  `token`, `address`, `store.db`, `served`. Latent (that dir does not exist on this box; it arms on the hardware
+  day) but contract-sanctioned as a dev config. The row's fix property is explicitly *"for the reviewer to
+  gate"*, and no such gate exists — so the builder recorded the two arms with the caller measurement that
+  distinguishes them (`REPORT-frontier-dry-1562c27.md` §3) and built neither.
+- **`F-Q4-1` — a shipped `--help` string that lies, parked for the third pass running, remedy = one operator
+  pen-stroke.** `scripts/run.sh:6` states the app *"discovers it by walking up (Wire.swift)"* — the rendezvous
+  `24BUNDLE-P1` measured false — and `--help` **prints it**. Alongside it, `sed -n '2,30p'` overruns the comment
+  block so `--help` leaks shell source. Both are one-line fixes in builder-owned code. **Neither the builder nor
+  the reviewer may write the `OPEN-FINDINGS.md` row that would make it work**, and both have now said so in
+  writing three times; sweeping it without a declared retraction directive would invert the order
+  `gates/retraction` exists to enforce. Fifth instance of the "a claim that has become false" class.
+
+~~**No open product defect.** Every OPEN row below is worked to completion on the reviewer lane and reads `OPEN`
+only because Dave has not yet flipped `Status`~~ — **superseded by the four items above.** The claim remains
+accurate for the rows listed *below* this line (the 2026-07-28 cohort), and those are still Dave's `Status` to
+flip; Dave sets `Status`, not the loop.
 
 - **Status not yet flipped by the operator (reviewer-lane, all worked to completion):**
   - **24REC-P3** — genesis anchor + `record_keyed` marker; G-L2.2i mutant-certified (`ecf31f6`). Tightly coupled
@@ -349,13 +456,20 @@ seal-preserving, and record-preserving (the append-only audit trail survives an 
 wipe-reads-as-cold defect prover pass 16 caught). Every closed finding has a gate that reds against its exact
 defect; A03 sits at its expected floor (13) with no Q1/Q2/round-5–7 regression.
 
-**What is not closed, stated plainly:** nothing on the product. The remaining `OPEN` rows (24REC-P3, 24PROV-P2,
+**What is not closed, stated plainly — CORRECTED 2026-07-29 at `1562c27`:** ~~nothing on the product~~. **Three
+things on the product**, all named in §5 and none hidden: `24SEAL-P3` (a zero-byte `.dek` panics where it must
+refuse — real, small, gateable without hardware), `24SEAL-P2` (the seal family the product ships is observed by
+no gate, while the round reports tripwire #1 green off the dead ephemeral twin — HIGH, and over what `docs/00` §6
+made the shipping default), and `24SRES-P1` (a refused bundle derivation half-consumed into the production
+rendezvous dir — latent until the hardware day). All three are gate-blocked, which is the correct state and not
+an excuse: the reviewer authors, the builder builds, and neither may skip the other. **The builder frontier is
+dry; the loop is NOT at a prover-idle fixed point** — prover pass 26 is the newest word and is unremediated. The
+older `OPEN` rows (24REC-P3, 24PROV-P2,
 24PROV-P3, 24TRIP-P2, 24TRIP-P3, 24MUT-P1, and the 24LOADOUT-P1/P2/P3 boot-seam saga of §4e) are all
 reviewer/builder-lane, worked to completion and mutant-certified, awaiting only Dave's `Status` flip — a
-bookkeeping act the loop cannot perform for itself — **with one live exception: 24LOADOUT-P3's reviewer repair
-(`c950bad`, the newest word) still owes an out-of-loop prover re-verify** before this report can honestly re-claim
-the prover-idle fixed point its header names. The builder frontier is dry; the loop is not yet at a re-established
-prover-idle convergence over the boot-seam saga. Two genuine residuals
+bookkeeping act the loop cannot perform for itself. *(The "one live exception" this sentence used to name —
+24LOADOUT-P3 owing an out-of-loop re-verify — was discharged by prover round 8 at `e344b5d`; what unsettled the
+fixed point since is prover 26, not the boot-seam saga.)* Two genuine residuals
 are OPERATOR-lane, recorded not buildable: the coverage invariant's per-round observer (24MUT-P1 part 2, coupled
 to 24TRIP-P2/P3 — a `drive.sh` convergence-logic change the loop does not own). The genuine remaining product
 edges are the LIVE/hardware items that were never loop work: SE-grade key custody (24WIRE-P1 part 2, the seal

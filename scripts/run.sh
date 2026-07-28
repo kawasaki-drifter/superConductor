@@ -68,7 +68,7 @@ say "Preflight: checking Ollama at ${ollama_root}"
 curl -s --max-time 5 -o /dev/null "${ollama_root}/api/version" \
   || die "Ollama is not reachable at ${ollama_root}. Start it (ollama serve), then re-run."
 
-resident="$(ollama ls 2>/dev/null || true)"
+resident="$(ollama ls 2>/dev/null)"
 printf '%s\n' "${resident}" | grep -q "^${model}\b" \
   || die "reason model '${model}' is not resident. Pull it first:  ollama pull ${model}"
 printf '%s\n' "${resident}" | grep -q "^${guard}\b" \

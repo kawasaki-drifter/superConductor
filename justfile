@@ -76,11 +76,34 @@ tripwire:
     go test -tags gate -count=1 -run 'TestA01_NoDeclaredButNotRealFlag|TestA02_NoConstantPredicate|TestA04_NoFakeControls|TestA05_PythonZoning' ./gates/antipattern/
     det3=$?
     [ "$det3" -ne 0 ] && det=$det3
+    # online-reopen route to the append-only record (OPEN-FINDINGS 24TRIP-P3 + builder HOLE #1). A corpus
+    # reopen (Q2) is a live DELETION route to the §3 append-only record (24PROV-P2). Two observers:
+    #  - G-REOPEN-g (UNSEALED, HOST-INDEPENDENT): plain knowledge.Open, no hdiutil — runs and reds on EVERY
+    #    host, so the record-carry has teeth even on non-macOS CI. Teeth: g-reopen-g-unsealed-drops-carry
+    #    (the unsealed carry) AND g-reopen-e-carryrecord-noop (the SHARED carryRecord) both red this line.
+    #  - G-REOPEN-e (SEALED, anchor-authenticated): richer, but needs macOS hdiutil for its RAM-scratch
+    #    store; on a host WITHOUT hdiutil it SKIPS, and a skip must NOT read as green (docs/06
+    #    never-fired-vs-working) — so run it -v and classify a SKIP as unreachable-per-round.
+    go test -tags gate -count=1 -run 'TestGReopenG_UnsealedReopenCarriesRecord' ./gates/provision-reopen/
+    detg=$?
+    [ "$detg" -ne 0 ] && det=$detg
+    reopen_out="$(go test -tags gate -count=1 -v -run 'TestGReopenE_RecordSurvivesCorpusReopen' ./gates/provision-reopen/ 2>&1)"
+    reopen_rc=$?
+    if printf '%s\n' "$reopen_out" | grep -q -- '--- SKIP: TestGReopenE'; then
+      reopen_state="UNREACHABLE-PER-ROUND (no hdiutil; certify on the box)"
+    elif [ "$reopen_rc" -ne 0 ]; then
+      det=$reopen_rc
+      reopen_state="RED"
+    else
+      reopen_state="green (observed this round)"
+    fi
     echo ""
     echo "  no-unauthenticated-file-read  -> STORE/TestGStoreI_TraversalTagFailsClosed   [gstorei-revert-traversal-guard]"
     echo "  record-append-only (surface)  -> L2.2/TestG22a_RecordIsAppendOnly            [g22a-add-delete-method]"
     echo "  record-append-only (EFFECT)   -> L2.2/TestG22g_RecordRefusesRawDML           [g22g-drop-triggers]"
     echo "  record-tamper-EVIDENT (DDL)   -> L2.2/TestG_L22h_         [g-l22h-verify-noop]"
+    echo "  record-survives-reopen unsealed(§3)-> provision-reopen/TestGReopenG_UnsealedReopenCarriesRecord [g-reopen-g-unsealed-drops-carry]"
+    echo "  record-survives-reopen sealed  (§3)-> provision-reopen/TestGReopenE_RecordSurvivesCorpusReopen [g-reopen-e-carryrecord-noop]  ${reopen_state}"
     echo "  provenance-never-launders     -> L1.2/TestG12g_SandboxProvenanceIsComputedOnly [g12g-launder-measured]"
     echo "  injection-tag-at-ingest       -> L2.4/TestG24i_InjectionTagged            [g24i-screen-never-tags]"
     echo "  no-fake-controls (A04)        -> antipattern/TestA04_NoFakeControls          [a04-fake-control-in-script]"

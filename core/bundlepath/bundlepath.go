@@ -52,14 +52,26 @@ var ErrNotBundled = errors.New("not inside a superConductor bundle")
 // os.Getwd(): launchd controls neither, so neither is evidence of anything.
 //
 // Only the TARGET can be underivable. RunDir follows from homeDir alone, so it is populated on the error
-// return too — that is what lets a caller whose target comes from an override (scripts/run.sh, the
-// gates/superd family, all of which run superd from a plain build directory) treat the refusal as moot.
+// return too — that is what lets a caller whose target comes from an override (the gates/superd and
+// gates/superd-deploy families, which drive superd from a plain build directory) treat the refusal as moot.
+//
+// Those drivers were first written here as "scripts/run.sh, the gates/superd family". RETRACTED
+// (gates/superd-resolve/CONTRACT.md change-log row 2, builder finding F-Q3-2, measured twice): nothing in
+// scripts/ or the justfile launches superd at all. The conclusion is unaffected — the overrides stay, and
+// RunDir is still populated on the error return — but "the dev launcher uses them" and "only two gate
+// families use them" are materially different premises for whoever next decides whether they may be dropped.
 func Resolve(execPath, homeDir string) (Layout, error) {
 	if homeDir == "" {
 		return Layout{}, errors.New("cannot derive the run dir: no home directory")
 	}
-	// Byte-identical to Anchors.swift's runDir. If these two ever disagree, the shell and the supervisor
-	// silently stop sharing a directory — that is half of Finding B, and nothing detects it at runtime.
+	// The real, non-sandboxed rendezvous dir that superd and the scd it spawns share. That pair is the whole
+	// claim. This line also asserted agreement with the shell's own runDir (Anchors.swift) and dated any
+	// divergence to a hypothetical future Apple relocation; RETRACTED (gates/superd-resolve/CONTRACT.md
+	// change-log row 3) — MEASURED FALSE, and false NOW: the shell ships ENABLE_APP_SANDBOX = YES and the
+	// App Sandbox redirects HOME itself, so the same expression evaluated in Swift resolves inside the
+	// shell's container (24BUNDLE-P1, both sides executed on the box 2026-07-28). The derivation below is
+	// unchanged and correct for superd<->scd, which is what this package owns; the shell's half of the
+	// rendezvous is broken today and its remedy is an open operator design decision, not a value to agree with.
 	lay := Layout{RunDir: filepath.Join(homeDir, "Library", "Application Support", "superConductor", "run")}
 
 	// The bundle shape: <root>/Contents/MacOS/<exe>.
@@ -85,8 +97,12 @@ func Resolve(execPath, homeDir string) (Layout, error) {
 }
 
 // Compose builds the supervised child's argv: the one place that knows the shape of the command superd
-// spawns. It is byte-identical to the command Anchors.swift composed for SUPERD_TARGET_CMD and to how
-// scripts/run.sh launches scd.
+// spawns. It is the same argv shape scripts/run.sh:151 uses to launch scd — `scd --run-dir <dir>`, verified
+// at acceptance — so a developer's scd and a supervised one are handed their rendezvous dir the same way.
+//
+// It was also described here as matching the SUPERD_TARGET_CMD Anchors.swift composes. RETRACTED
+// (gates/superd-resolve/CONTRACT.md change-log row 3): the value the shell composes is fed to the launchctl
+// setenv path that is measured dead under the App Sandbox, so agreeing with it is evidence of nothing.
 //
 // It is exported because the run dir may be overridden independently of the target (SUPERD_RUN_DIR alone
 // is a supported dev configuration), and the argv must then carry the OVERRIDDEN dir. A caller that

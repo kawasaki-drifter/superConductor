@@ -72,9 +72,14 @@ resident="$(ollama ls 2>/dev/null)"
 # The reason-model residency check is a corollary of self-provisioning from ${model} (step 3). When the
 # caller/operator hands in a loadout via SC_LOADOUT (24LOADOUT-P1 fix a), run.sh does NOT provision from
 # ${model}, so requiring ${model} resident would wrongly block a legitimate loadout that attests other
-# weights. scd still fails CLOSED at boot on a §2.3 digest mismatch if the served tag can't serve, so the
-# safety is not lost — only moved to where the served tag is actually known. The guard-model and
-# Ollama-reachable checks stay unconditional (guard is passed via env at launch regardless of the loadout).
+# weights. The safety is not lost — but it is a SERVE-time act, not a boot-time one: §2.3 verification
+# (the tier-bound-to-weights check) runs inside scd's router at SERVE (services/router Serve), so a caller
+# loadout whose attested weights aren't resident on THIS box boots fine and 503s every Ask. scd does NOT
+# fail closed at boot on that — boot only checks the manifest STRUCTURE (docs/04 #6: non-empty, named,
+# digest present), not the §2.3 binding. So run.sh must not trust "the daemon came up" as "the box can
+# serve": step 7 below EXERCISES a real serve path for a honoured caller loadout and refuses to print the
+# green banner if it 503s (24LOADOUT-P2). The guard-model and Ollama-reachable checks stay unconditional
+# (guard is passed via env at launch regardless of the loadout).
 if [ -z "${SC_LOADOUT:-}" ]; then
   printf '%s\n' "${resident}" | grep -q "^${model}\b" \
     || die "reason model '${model}' is not resident. Pull it first:  ollama pull ${model}"
@@ -163,10 +168,41 @@ for _ in $(seq 1 50); do
 done
 [ -n "${addr}" ] || { tail -20 "${root}/.run/scd.log" >&2; die "scd never wrote .run/address (see .run/scd.log)."; }
 
-# ---- 7. sanity: an authenticated no-model read actually answers ------------------------------------------
+# ---- 7. sanity: the box is up AND can actually SERVE the loadout it came up with -------------------------
 tok="$(cat "${root}/.run/token")"
+# 7a. cheap liveness: an authenticated no-model read answers (the daemon is wired and reachable).
 code="$(curl -s --max-time 8 -o /dev/null -w '%{http_code}' "${addr}/v1/worthalook" -H "Authorization: Bearer ${tok}" || echo 000)"
 [ "${code}" = "200" ] || say "note: /v1/worthalook returned ${code} (the daemon is up; investigate if this isn't 200)."
+
+# 7b. real serve probe (24LOADOUT-P2). The no-model read above proves the daemon is UP, never that it can
+# SERVE: §2.3 (the tier is bound to the weights) is a serve-time act in scd's router, so a caller-supplied
+# SC_LOADOUT that attests weights not resident on THIS box — or a wrong/altered artefact — boots, writes
+# .run/address, and then 503s EVERY /v1/ask. A launcher that printed "+ superConductor is up." over that
+# box would be lying (docs/04 timestamp-lie shape: "up" that means "will 503"). So exercise a REAL serve
+# path and fail CLOSED-loud on a 503 BEFORE the banner. Only for a HONOURED caller loadout: the
+# self-provision branch provisions from a checked-resident model with a freshly-computed digest, so its
+# served tag is guaranteed to match §2.3 (the prover confirmed this branch cannot reach the bad state) —
+# probing it would only add a model generation to every default `just run`.
+if [ -n "${SC_LOADOUT:-}" ]; then
+  say "Serve probe: confirming the honoured loadout can actually serve (§2.3 is a serve-time act)"
+  ask_code="$(curl -s --max-time 90 -o /dev/null -w '%{http_code}' \
+    -X POST "${addr}/v1/ask" \
+    -H "Authorization: Bearer ${tok}" \
+    -H 'Content-Type: application/json' \
+    -H 'Accept: text/event-stream' \
+    --data '{"question":"serve-probe: confirm this box can serve its loadout"}' || echo 000)"
+  case "${ask_code}" in
+    200)
+      say "Serve probe OK: the box answered a real /v1/ask over the honoured loadout." ;;
+    503)
+      tail -20 "${root}/.run/scd.log" >&2
+      kill "${scd_pid}" 2>/dev/null
+      rm -rf "${root}/.run"
+      die "the honoured loadout '${loadout}' cannot serve: /v1/ask returned 503 (§2.3 - the attested weights are not resident/verifiable on THIS box). Refusing to report the box 'up'. Provision the loadout's weights on this box (or fix the artefact), then re-run." ;;
+    *)
+      say "note: serve probe /v1/ask returned ${ask_code} (not 200/503; the daemon is up - investigate if a real Ask should have answered)." ;;
+  esac
+fi
 
 # ---- done -----------------------------------------------------------------------------------------------
 printf '\n\033[1;32m+ superConductor is up.\033[0m\n'

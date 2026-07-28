@@ -11,6 +11,20 @@
 > unchanged by the saga (product HELD throughout — it was an OBSERVER repair on the §3 tier-launder tripwire, not a
 > product defect).
 
+> **UPDATE 2026-07-28 (builder, at `3147c60` — supersedes the caveat above).** The owed P3 re-verify has landed:
+> **prover round 8 (`8870a95`, RUN on box, `/tmp` clone) re-verified 24LOADOUT-P3 SOUND at `e344b5d` with NO new
+> finding** (`AUDIT-FINDINGS-2026-07-28-PROVER-24LOADOUT-P3-VERIFY.md`; the OPEN-FINDINGS 24LOADOUT-P3 row now
+> carries `PROVER-VERIFIED … REMEDIATED-BY-EXECUTION; NO new finding`). The migrated observers are REVIVED
+> (`SC_LIVE=1` livegate suite 4/4 GREEN; `--apply g13e-engine-keys-verify` RED — a live effect-observer again, not
+> the P3 dead-both-states), G1.3k's serve-probe witness has teeth (`--apply g13k-drop-serve-probe` RED), and the
+> 503-coupling is pinned as EFFECT. **Reviewer round 9 (`3147c60`) then confirmed frontier-dry at `8870a95`** (no
+> gate/mutant owed over an unchanged accepted tree). So the **prover-idle fixed point IS now re-established over
+> the whole 24LOADOUT saga** — P1/P2/P3 are each landed + prover-verified, the saga is a complete 3-role fixed
+> point, and only Dave's `Status` flips remain. This builder pass added no product `*.go` and no `gates/`
+> (`git diff e344b5d..HEAD` is doc/audit-only; `go build -tags gate ./gates/...` exit 0; A03 = 13 at floor; tree
+> clean but for two `drive-unmanned-*.log` and one scratch `memory/*.md`). The header's "prover-idle fixed point
+> established" claim now reads TRUE without caveat.
+
 **HEAD:** `8aecb5b` (report body written against `3a14a7d`; nothing product-bearing changed since — the two commits atop it are the builder frontier-dry doc `84dbced` and the prover round-4 pass `8aecb5b`, neither touching a `*.go`). This supersedes the `c5b8c27`/`ecf31f6`/`6d8a59f` convergence reports. Since then the two remaining
 QUEUED Track-A units landed and were mutant-accepted — the convergence condition `BUILD-QUEUE.md` names ("After
 Q1 + Q2: Track A is converged"): **Q1** (L0.5 blue/green slot-swap wired into superd — the last dead self-heal
@@ -262,7 +276,7 @@ seam.
   the run.sh:75 comment was corrected (boot checks STRUCTURE, not §2.3 binding). Option (a) (boot-time §2.3 verify)
   was rejected with an argument — `Serve` as the sole §2.3 authority is the faithful design. Prover round 7 verified
   fix (b) sound (zeroed-digest → exit 1 / no banner / `.run` torn down; healthy → banner, no over-fire).
-- **24LOADOUT-P3 (MED) — REVIEWER lane, REMEDIATED-BY-EXECUTION (`f01c50a`/`c950bad`); PROVER RE-VERIFY OWED.**
+- **24LOADOUT-P3 (MED) — REVIEWER lane, REMEDIATED-BY-EXECUTION (`f01c50a`/`c950bad`); PROVER-VERIFIED (`e344b5d`, round 8).**
   Fix (b)'s serve probe re-broke G1.3e/G1.3b: its kill-on-503 is *exactly* the state their swap loadouts reach, so
   `bootRealStack` `t.Fatalf`s on the non-zero `just run` before either gate reaches its §2.3 oracle — a DEAD
   observer, red in both product states (the same P1→P2 residual pattern, a third time). This was named in the
@@ -275,8 +289,12 @@ seam.
   (3) The 503-status coupling (builder HOLE 4) is pinned as an EFFECT inside G1.3k (no standalone deterministic gate
   — the fixture scd digest matches by construction with no knob, so a deterministic version would need product-code
   or a source regex, the antipattern this regime forbids). `--apply` RED 3/3, clean GREEN 4/4, live on the box.
-  **This P3 remediation has NOT yet had an out-of-loop prover re-verify** (P1/P2 each did); until it does, the §3
-  tier-launder LIVE observer is repaired-per-the-reviewer but not yet prover-certified at this HEAD.
+  **UPDATE — this P3 remediation NOW has its out-of-loop prover re-verify:** prover round 8 (`8870a95`, RUN on
+  box) re-verified P3 SOUND at `e344b5d` with NO new finding — all three fix-properties discharged: migrated
+  observers REVIVED (`SC_LIVE=1` livegate 4/4 GREEN; `--apply g13e-engine-keys-verify` RED = live effect-observer
+  again), G1.3k witness has teeth (`--apply g13k-drop-serve-probe` RED, exit-0-banner-over-503 captured), 503-coupling
+  pinned as EFFECT. The §3 tier-launder LIVE observer is repaired AND prover-certified. Reviewer round 9 (`3147c60`)
+  then confirmed frontier-dry. The saga is a complete 3-role fixed point; only Dave's `Status` remains.
 
 ## §5 — What genuinely remains
 
@@ -299,12 +317,12 @@ authoritative and the fixes have shipped.
     boot-seam honour-loadout + serve-probe (§4e); both landed and PROVER-VERIFIED (`2383b10`, `bd2acdc`), awaiting
     Status.
   - **24LOADOUT-P3** (reviewer-lane, §4e) — G1.3e/b migrated to `bootDirect` + new G1.3k serve-probe witness,
-    REMEDIATED-BY-EXECUTION (`c950bad`). **Distinct from the others: awaits Status AND an out-of-loop prover
-    re-verify** — the newest word on the tree, not yet prover-certified (P1/P2 each were). The §3 tier-launder LIVE
-    observer is repaired per the reviewer; the prover has not yet run over the repair.
+    REMEDIATED-BY-EXECUTION (`c950bad`) AND **PROVER-VERIFIED** (round 8, `e344b5d`, no new finding — migrated
+    observers revived 4/4 GREEN, G1.3k teeth RED, 503-coupling pinned). No longer distinct from the others:
+    like P1/P2 it is now landed + prover-certified, awaiting only Status.
   Their bodies are authoritative; the fixes shipped. This is bookkeeping the loop cannot self-close (`23META-M1`
-  doctrine: the loop finds and fixes; the operator sets `Status`) — with the one caveat that 24LOADOUT-P3's
-  reviewer repair still owes a prover re-verify, not just a Status flip.
+  doctrine: the loop finds and fixes; the operator sets `Status`) — every OPEN row is now both worked and
+  prover-certified; only Dave's `Status` flips remain.
 - **24WIRE-P1 part 2** — SE key-custody upgrade (the seal effect ships; SE-grade custody is the next pass).
 - **A03 at its floor (13, expected-RED, no regression from Q1/Q2):** grounding/prompts/agent API surface,
   plugin (L4 deferred), a `MakeOrphanScratchForTest` seam, `guard.Unspotlight` (24INJ-P2), and the *ephemeral*

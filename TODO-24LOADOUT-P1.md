@@ -15,16 +15,17 @@ run.sh must **self-provision the loadout ONLY when `SC_LOADOUT` is unset**, hono
 loadout otherwise (the pre-867a6ea pass-through). When run.sh honours the caller loadout, G1.3j greens and
 G1.3e/f return to genuinely testing the swap.
 
-## Plan
-1. [ ] Step 3: if `SC_LOADOUT` set+non-empty → use it verbatim (skip provision); else self-provision as now.
-2. [ ] Step 1 preflight: reason-model residency check is a corollary of self-provisioning from `${model}` —
-       gate it on `SC_LOADOUT` unset (when honouring a caller loadout run.sh does not provision from
-       `${model}`; scd fails closed at boot on a §2.3 digest mismatch if the served tag can't serve).
-       Guard-model + Ollama-reachable checks stay unconditional.
-3. [ ] Verify: G1.3j `TestG13j_JustRunHonorsCallerLoadout` GREEN, `TestG13j_control...` stays GREEN.
-4. [ ] Verify shipping path unbroken: `just run` (no SC_LOADOUT) still self-provisions + boots.
-5. [ ] REPORT-24LOADOUT-P1.md. Mutant for G1.3j is the REVIEWER's at acceptance (deferred until fix a lands).
+## Plan — DONE (fix landed 57792e3)
+1. [x] Step 3: `SC_LOADOUT` set+non-empty → use verbatim (skip provision); else self-provision as before.
+2. [x] Step 1 preflight: reason-model residency check gated on `SC_LOADOUT` unset. Guard + Ollama-reachable
+       checks stay unconditional.
+3. [x] G1.3j observer GREEN, control GREEN (executed on box).
+4. [x] Shipping path unbroken: `env -u SC_LOADOUT bash scripts/run.sh` self-provisions olmo3 + boots.
+5. [x] REPORT-24LOADOUT-P1.md written. Mutant for G1.3j is the REVIEWER's (deferred until fix a lands = now).
 
-## HOLES
-- (watch) Do the OTHER L1.3 livegates (G1.3b swap→503, G1.3e, G1.3f) go green-for-right-reason after the
-  fix? Reviewer predicts yes; I verify on box if Ollama resident. Any that newly red = report, don't route.
+## HOLES — resolved
+- Full L1.3 livegate suite executed: G1.3b/e/f now GREEN-for-right-reason (reviewer's prediction confirmed);
+  g13c/d/g/h/i not regressed. G1.3a flaked once in-suite, PASSED in isolation = LIVE model-inference
+  nondeterminism, NOT a regression (G1.3a serves honest olmo3 both before/after). See REPORT §HOLES.
+
+**Builder half DONE.** Frontier next = reviewer's G1.3j mutant at acceptance; Status is Dave's.

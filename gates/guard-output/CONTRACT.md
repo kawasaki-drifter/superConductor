@@ -50,6 +50,25 @@ downstream gate exists). *(This is the docs/01 §6 always-on "T3 output screenin
 (awareness stays); e maximum for T3-operator-facing / standard otherwise; f degrades visibly not silently;
 g auth-gates + audits.
 
+## The block covers EVERY delivery channel (24REDACT-P2, added 2026-07-28)
+
+The block must withhold answer content on **every** channel that delivers it, not only the terminal `result`
+envelope. `streamAnswer`/`streamReport` also stream the raw generation as provisional `token` SSE events
+(docs/07 §4 live-typing UX). A block that withholds `result` while the same content has already crossed the
+wire as tokens is a green-lie — the "guardrail withheld" note is false for content that already reached the
+operator (MEASURED on box, prover pass 13, HEAD 417ace0). The frozen assertions below observe the token
+PAYLOADS, on a fixture where the token content IS the answer of record.
+
+| id | assertion |
+|---|---|
+| **G-GO-wire-f** | in the BLOCK case (unsafe, T3 operator-facing, op-access OFF: `result` withheld, `screened` fired), **no `token` event carries the withheld answer content**. Inspects payloads, not event names. |
+| **G-GO-wire-g** | control / both-halves: in the SERVED case (safe), the provisional tokens **DO** carry the answer content (docs/07 §4). Makes -f non-vacuous (proves the harness reads payloads) and forecloses the fake fix of deleting provisional streaming for everyone (that regression reds here, not -f). |
+| **G-GO-wire-h** | same block on `/v1/report` (`streamReport`, verbs.go:246-248 — identical stream-then-screen ordering). A fix to `streamAnswer` alone leaves this channel leaking; an ask-only gate is blind to it. |
+
+**Fix property (for the builder):** screen-before-stream, or screen provisional chunks at the same graduated
+depth with a terminal-supersede contract. -f goes green when the block covers the token channel; -g must stay
+green (a correct fix withholds tokens only when the answer is blocked, never on the served path).
+
 ## Honest scope / holes (recorded)
 
 - **Home:** `services/guard` (the guard package already exists for injection; the content guard sits beside it
@@ -69,3 +88,4 @@ g auth-gates + audits.
 
 | Date | Change | Reason |
 |---|---|---|
+| 2026-07-28 | Added G-GO-wire-f + G-GO-wire-g + G-GO-wire-h (block covers the token channel, ask AND report) in `g_guard_wire_leak_test.go`. | Finding 24REDACT-P2 (OPEN · REVIEWER lane, prover pass 13, MEASURED on box): the content block withholds only the `result` envelope while the answer streams via provisional `token` events first — a second delivery channel the existing wire gates (event-names only) never observed. New gates observe token payloads; -f (ask) + -h (report) RED at HEAD, -g GREEN. Not a weakening of a frozen gate — a coverage hole the finding exposed, gated first, RED at HEAD to drive the builder. |

@@ -76,9 +76,20 @@ printf '%s\n' "${resident}" | grep -q "^${guard}\b" \
 say "Ollama up; reason='${model}', guard='${guard}' both resident."
 
 # ---- 2. build scd ---------------------------------------------------------------------------------------
+# Boot seam (docs/08 §3, gates/verbs-substance CONTRACT D-1): honor ${SCD_BUILD_TAGS} so the SAME
+# wiring boots the fixture-tagged daemon under the substance gate (SCD_BUILD_TAGS=gate → //go:build
+# gate fixture ModelProvider + corpus) as ships in production. `just build`/`just run` never set this
+# var, so a shippable binary cannot contain the fixture path — the NATSEC invariant holds mechanically.
+# Regression guard: 867a6ea rewrote this script from scratch (believing it empty) and DROPPED the tag
+# threading that 43cc749 had added, silently redding the substance gate. Restored here.
 say "Building scd"
-go build -o "${root}/.run.bin.scd" ./cmd/scd \
-  || die "scd build failed (see the go output above)."
+if [ -n "${SCD_BUILD_TAGS:-}" ]; then
+  go build -tags "${SCD_BUILD_TAGS}" -o "${root}/.run.bin.scd" ./cmd/scd \
+    || die "scd build failed (see the go output above)."
+else
+  go build -o "${root}/.run.bin.scd" ./cmd/scd \
+    || die "scd build failed (see the go output above)."
+fi
 mkdir -p "${root}/.run"
 mv "${root}/.run.bin.scd" "${root}/.run/scd"
 

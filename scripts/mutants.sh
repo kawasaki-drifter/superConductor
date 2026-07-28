@@ -110,6 +110,16 @@ verify_coverage() {
     # recorded .gate whose .sh sibling exists. Measured across all 18 single-gate-file dirs before
     # landing: the only unit this newly flags is gates/worthalook (G-WAL-a), and it is a true flag.
     if [ "${gate_count}" -eq 1 ]; then
+      # A file this cannot enumerate gates from must NOT be covered by a fallback whose entire premise
+      # is enumerating them: zero Test functions would leave `uncovered` empty and read as covered off
+      # nothing at all — a check that checks nothing and reports success, docs/04 #3, in the amendment
+      # written to close docs/04 #3 one layer up. G0.3b caught this in the first draft (its synthetic
+      # g99_synthetic_test.go is a one-line comment), which is the only reason it is not shipped.
+      ngates="$(grep -c '^func Test' "${gate}")"
+      if [ "${ngates}" -eq 0 ]; then
+        missing="${missing} ${id}"
+        continue
+      fi
       uncovered=""
       for t in $(grep -h '^func Test' "${gate}" | sed 's/^func \([A-Za-z0-9_]*\).*/\1/'); do
         hit=0
@@ -169,12 +179,19 @@ count_matches() {
 # directory of the unit it is certifying. Mutating the gate under test is theatre: it goes red by editing
 # the exam rather than by deleting the thing the exam guards, and that is refused loudly (return 3).
 #
-# SCOPING (also amended): everything is scoped to the difference between the tracked files dirty AFTER
-# the mutation and those dirty BEFORE it. Only what the mutation itself changed is temp-committed and
-# restored. Previously ${changed} was EVERY dirty non-gates file, so an operator's uncommitted work was
-# swept into the restore and silently reverted to HEAD — with gates/ now in scope that would have reached
-# the reviewer's own in-flight contract edits. A mutant whose target was already dirty now reports "the
-# mutation changed nothing" and skips; a loud skip beats silent data loss. Commit before a pass.
+# SCOPING (also amended): the restore now returns the tree to its PRE-MUTATION state, not to HEAD. Every
+# dirty tracked file's content is snapshotted aside before the mutation runs; the restore checks the
+# changed files out of ${orig_head} and then copies the snapshot back over. Previously ${changed} was
+# every dirty non-gates file and the restore reverted them all to HEAD, so an operator's uncommitted work
+# was silently destroyed by any pass — with gates/ now in scope that would have reached the reviewer's
+# own in-flight contract edits. (The first draft of this amendment instead SUBTRACTED the pre-dirty set,
+# which is worse: gates/D0's g03-always-sound.sh mutates this very script, and against a dirty copy of it
+# the mutation was neither seen nor undone — it left `calibrate` reporting SOUND unconditionally, the
+# runner's own fake control, live in the working tree. Measured, not reasoned: G0.3c went red and the
+# clobbered line is in this file's history. Snapshot-and-restore has no such branch.)
+#
+# The no-op check is a digest of `git diff` taken before and after, so a mutation that lands ON an
+# already-dirty file is still detected as a real change rather than misread as a no-op.
 #
 # SAFETY (this bit is load-bearing): the restore records the ORIGINAL HEAD sha up front and resets to
 # that ABSOLUTE sha — never `HEAD~1`. And it only resets at all once it has confirmed the temp-commit
@@ -246,9 +263,11 @@ apply_one() {
 
   orig_head="$(cd "${root}" && git rev-parse HEAD)"
 
-  # The tracked files ALREADY dirty before the mutation. Everything below is scoped to what the mutation
-  # itself adds to this set, so an operator's uncommitted work is neither committed nor reverted.
-  pre_dirty="$(cd "${root}" && git diff --name-only)"
+  # Snapshot every dirty tracked file's CURRENT content, and digest the working tree's diff. The first
+  # is what the restore returns the tree to; the second is how a no-op mutation is detected.
+  snap="$(mktemp -d)"
+  snapshot_dirty "${snap}"
+  pre_sig="$(cd "${root}" && git diff HEAD | git hash-object --stdin)"
 
   # The gate dir of the unit under test, as a grep-safe anchored prefix (gates/L1.2 has a regex '.').
   unit_esc="$(printf '%s' "${unit_rel}" | sed 's/[][^$.*\/]/\\&/g')"
@@ -256,27 +275,32 @@ apply_one() {
   if ! ( cd "${root}" && sh "${msh}" ); then
     echo "  ${name}: FAILED TO APPLY — the mutation did not take. That is a bug in the mutant "
     echo "         (it misread the source), not in the code. Restoring and continuing."
-    restore_dirtied "${orig_head}" "${pre_dirty}"
+    restore_tree "${orig_head}" "${snap}"
+    rm -rf "${snap}"
     return 3
   fi
 
-  changed="$(cd "${root}" && git diff --name-only | grep -vxF "${pre_dirty}")"
+  changed="$(cd "${root}" && git diff HEAD --name-only)"
 
   # A mutant that edits the gate it is certifying reds by rewriting the exam. Refuse, never count it.
-  self="$(printf '%s\n' "${changed}" | grep "^${unit_esc}/" || true)"
+  # No `|| true` here: this script sets -u, not -e, so a non-matching grep yields the empty string and
+  # its exit status is read by nothing. Masking it would be the A04 fake control, and A04 caught the
+  # first draft of this line doing exactly that.
+  self="$(printf '%s\n' "${changed}" | grep "^${unit_esc}/")"
   if [ -n "${self}" ]; then
     echo "  ${name}: SELF-MUTATION — the mutant modified the gate dir it is certifying (${unit_rel}):"
     printf '%s\n' "${self}" | sed 's/^/           /'
     echo "         A gate made red by editing itself certifies nothing. Restoring and continuing." >&2
-    restore_dirtied "${orig_head}" "${pre_dirty}"
+    restore_tree "${orig_head}" "${snap}"
+    rm -rf "${snap}"
     return 3
   fi
 
-  if [ -z "${changed}" ]; then
+  post_sig="$(cd "${root}" && git diff HEAD | git hash-object --stdin)"
+  if [ "${pre_sig}" = "${post_sig}" ]; then
     echo "  ${name}: the mutation changed nothing — a mutant bug, not a passing gate. Skipping."
-    echo "         (If its target was already dirty before the pass, the runner cannot tell the mutation"
-    echo "          from your edit and refuses to guess — commit first, then re-run.)"
-    restore_dirtied "${orig_head}" "${pre_dirty}"
+    restore_tree "${orig_head}" "${snap}"
+    rm -rf "${snap}"
     return 3
   fi
 
@@ -289,7 +313,8 @@ apply_one() {
   new_head="$(cd "${root}" && git rev-parse HEAD)"
   if [ "${new_head}" = "${orig_head}" ]; then
     echo "  ${name}: temp-commit did not land (git busy or a stale .git/index.lock?) — NOT resetting." >&2
-    restore_dirtied "${orig_head}" "${pre_dirty}"
+    restore_tree "${orig_head}" "${snap}"
+    rm -rf "${snap}"
     return 2
   fi
 
@@ -307,10 +332,12 @@ apply_one() {
   gate_rc=$?
   ran="$(printf '%s\n' "${run_out}" | grep -cE '^=== RUN ')"
 
-  # Restore: unwind the temp-commit by resetting to the RECORDED sha (absolute, never HEAD~1), then
-  # clean the mutated files back to it. Scoped to exactly what the mutation dirtied — files that were
-  # already dirty, and the reviewer's untracked mutants/, are never in ${changed} and never touched.
-  ( cd "${root}" && git reset -q --soft "${orig_head}" && git checkout -q "${orig_head}" -- ${changed} )
+  # Restore: unwind the temp-commit by resetting to the RECORDED sha (absolute, never HEAD~1), then put
+  # the tree back to its PRE-MUTATION state — checkout of ${orig_head} followed by the snapshot, so work
+  # that was uncommitted before the pass is returned byte-for-byte rather than reverted to HEAD.
+  ( cd "${root}" && git reset -q --soft "${orig_head}" )
+  restore_tree "${orig_head}" "${snap}"
+  rm -rf "${snap}"
 
   # Zero tests ran under the mutant (compile failure under the mutation, or the pattern stopped matching)
   # — regardless of exit code, this is a runner error, never a passing gate. Classification made this
@@ -329,14 +356,39 @@ apply_one() {
   return 1
 }
 
-# restore_dirtied puts back every file the MUTATION dirtied — dirty-now minus the pre-mutation dirty set
-# passed in — to the recorded original HEAD. Used on the error paths (failed apply, self-mutation, no-op
-# mutation, commit-didn't-land) where nothing was committed. Files the operator had already modified are
-# excluded by construction, so an error path can no longer eat uncommitted work.
-restore_dirtied() {
-  base="$1"; pre="$2"
-  c="$(cd "${root}" && git diff --name-only | grep -vxF "${pre}")"
-  [ -n "${c}" ] && ( cd "${root}" && printf '%s\n' "${c}" | xargs git checkout -q "${base}" -- )
+# snapshot_dirty copies every dirty tracked file's CURRENT content into <snapdir>, preserving repo-relative
+# paths. This is the only record of uncommitted work that a mutant is about to overwrite; without it the
+# restore has nothing to return the tree to but HEAD, which is not where it started.
+snapshot_dirty() {
+  sd="$1"
+  ( cd "${root}" && git diff HEAD --name-only ) | while IFS= read -r p; do
+    [ -n "${p}" ] || continue
+    [ -f "${root}/${p}" ] || continue   # dirty-as-deleted: nothing to copy, checkout restores it
+    mkdir -p "${sd}/$(dirname "${p}")"
+    cp "${root}/${p}" "${sd}/${p}"
+  done
+}
+
+# restore_tree returns the working tree to its PRE-MUTATION state: every currently-dirty tracked file is
+# checked out of <base>, then the snapshot is copied back over. Used on every path, error or success.
+# Restoring to <base> alone would be the old behaviour and would eat uncommitted work; restoring the
+# snapshot alone would leave files the mutant CREATED-as-tracked-changes behind. Both halves are needed.
+restore_tree() {
+  base="$1"; sd="$2"
+  # `git diff HEAD`, not `git diff`: on the success path this runs AFTER `git reset --soft ${orig_head}`,
+  # which leaves the mutation STAGED — so worktree-vs-index is empty and a plain `git diff` would find
+  # nothing to restore and silently leave the mutation in the tree. Measured: the first draft did exactly
+  # that and ended a green pass with three files still mutated.
+  c="$(cd "${root}" && git diff HEAD --name-only)"
+  if [ -n "${c}" ]; then
+    ( cd "${root}" && printf '%s\n' "${c}" | xargs git checkout -q "${base}" -- )
+  fi
+  if [ -d "${sd}" ]; then
+    ( cd "${sd}" && find . -type f ) | sed 's#^\./##' | while IFS= read -r p; do
+      [ -n "${p}" ] || continue
+      cp "${sd}/${p}" "${root}/${p}"
+    done
+  fi
   return 0
 }
 

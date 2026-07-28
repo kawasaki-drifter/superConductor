@@ -52,6 +52,8 @@ purely additive: after the existing staging write / file rename, the served snap
 | **G-REOPEN-b** | `gate` | **loadout reopen is fail-closed — the served snapshot is byte-intact on refusal.** After a good `refresh` to B (roster == B), a **malformed** refresh returns a legible `4xx` **and** `GET /v1/roster` still serves **exactly B** — never emptied, never half-swapped. The served snapshot is only ever replaced by a fully-validated loadout. |
 | **G-REOPEN-c** | `gate && livegate` | **store reopen takes effect without restart.** Baseline `GET /v1/library` is `[]`; after a successful `ingest` of a fixture corpus, `GET /v1/library` from the **same process** contains the ingested doc. LIVE because ingest shells to the resident embedder (`scripts/ingest.sh`, as `G-PROV-a`/`G-L23h`). |
 | **G-REOPEN-d** | `gate && livegate` | **a SEALED mission reopens SEALED.** On a mission booted with `-mission-key-file`, after an `ingest`+reopen and process shutdown, the store **at rest** contains no corpus plaintext (the seal survives the swap) — OR the reopen refused (the served store was never downgraded to an unsealed file). Reuses `G-L23h`'s at-rest canary scan. The seal is never silently dropped by a reopen. |
+| **G-REOPEN-e** | `gate` | **a corpus reopen does not destroy the append-only record** (added post-freeze — see change-log 2026-07-28). After N authenticated record rows exist on a sealed mission, an online corpus reopen either PRESERVES them (N rows + anchor survive, `VerifyRecord` still attests) OR REFUSES the reopen (fail-closed). Observes the RECORD (`ReopenCorpus` → `Query`/`VerifyRecord`), **not** the corpus — the seam no frozen gate looked at. |
+| **G-REOPEN-f** | `gate` | **a FAILED sealed reopen leaves the served store intact and serving** (added post-freeze — see change-log 2026-07-28). Forcing a reopen to fail in its write/open window (corrupt staging corpus, standing in for ENOSPC) must leave the served store answering the prior snapshot — never a closed-handle error. Observes the served store AFTER a forced failure, which `G-REOPEN-c`/`-d` (happy path only) do not. |
 
 ### What a defect this gate must SEE looks like
 
@@ -92,3 +94,22 @@ purely additive: after the existing staging write / file rename, the served snap
   observable, `handleRoster` must read the same `s.loadout` that refresh updates. Whether boot *also*
   pre-loads the file is orthogonal to Q2 and left to the builder; G-REOPEN-a deliberately asserts only
   the refresh effect (B then C), so it does not depend on a boot pre-load.
+
+## Change log
+
+- **2026-07-28 — added `G-REOPEN-e` and `G-REOPEN-f` post-freeze.** The original four gates (a–d) went
+  green and the unit shipped (`b1e7832`, 4/4 GREEN). An **out-of-loop prover pass (16)** then measured two
+  live defects the frozen gates provably cannot see, because both live in a seam none of a–d observes:
+  what a reopen does to the **append-only record** (a different store, co-resident in the same sqlite
+  file — `G-REOPEN-c` reads `/v1/library`, `G-REOPEN-d` scans for CORPUS plaintext; neither touches the
+  record), and what a **failed** reopen leaves behind (`G-REOPEN-c`/`-d` observe only the HAPPY path).
+  Adding a gate at acceptance is legitimate only when the acceptance itself exposed a hole in the
+  protocol (`docs/03` §4); here the prover pass did exactly that. The additions close `OPEN-FINDINGS`
+  **24PROV-P2** (record-wipe reads as cold — the §3 append-only tripwire falsified through the product
+  reopen route) and **24PROV-P3** (fail-NOT-closed — a failed sealed reopen breaks the served store).
+  Both RED against `b1e7832`. The builder's own `## HOLES` #1 flagged the record-wipe and asked the
+  reviewer whether preserving it was in Q2 scope; the answer, per `docs/00` §3, is **yes** — the record
+  must survive a corpus swap or the swap must refuse. **Unsealed-path note:** the finding records that the
+  unsealed reopen (`knowledge.Open(stagingCorpusPath)` in `cmd/scd/main.go`) drops the served record too;
+  `G-REOPEN-e` gates the SEALED `ReopenCorpus` (cleanly exercisable in-package), and the builder must
+  apply the same decouple-the-record fix to the unsealed wiring — verified at acceptance.

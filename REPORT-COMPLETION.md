@@ -1,15 +1,21 @@
-# REPORT-COMPLETION — superConductor (updated 2026-07-28, Track A CONVERGED — Q1 + Q2 + prover rounds 5–7 accepted)
+# REPORT-COMPLETION — superConductor (updated 2026-07-28, Track A CONVERGED — Q1 + Q2 + prover rounds 5–7 + coverage-invariant remediation 24MUT-P1)
 
-**HEAD:** `ecf31f6`. This supersedes the `796d099` convergence report. Since then the two remaining QUEUED
-Track-A units landed and were mutant-accepted — the convergence condition `BUILD-QUEUE.md` names ("After Q1 + Q2:
-Track A is converged"): **Q1** (L0.5 blue/green slot-swap wired into superd — the last dead self-heal seam) and
-**Q2** (online store/loadout reopen — the last provision-surface truthfulness gap) — **and then three further
-out-of-loop prover findings (rounds 5–7) were driven to accepted-and-mutant-certified: 24REDACT-P2, 24REDACT-P3,
-and 24REC-P3.** The previous report named 24REDACT-P2 as "the one open live defect"; it is now closed. The
+**HEAD:** `c5b8c27`. This supersedes the `ecf31f6`/`6d8a59f` convergence report. Since then the two remaining
+QUEUED Track-A units landed and were mutant-accepted — the convergence condition `BUILD-QUEUE.md` names ("After
+Q1 + Q2: Track A is converged"): **Q1** (L0.5 blue/green slot-swap wired into superd — the last dead self-heal
+seam) and **Q2** (online store/loadout reopen — the last provision-surface truthfulness gap) — **then three
+further out-of-loop prover findings (rounds 5–7) were driven to accepted-and-mutant-certified: 24REDACT-P2,
+24REDACT-P3, and 24REC-P3 — and then the method caught THIS report:** prover pass 21 (`ba82fb5`) found
+**24MUT-P1** — the very "frontier dry" claim the `6d8a59f` version of this report made rested on a
+DIRECTORY-populated eyeball, while three accepted LIVE eval gates (g13g/h/i) had shipped green with NO recorded
+mutant and `just mutants` had been exit-1, unobserved, since 2026-07-26. That is now remediated (§4c). The
 builder frontier is DRY: no gated-but-unbuilt unit remains, no `OPEN · BUILDER lane` finding is open, every
-QUEUED item is accepted, and **there is no open product defect.** What remains is entirely (a) reviewer-lane rows
-worked to completion but still reading `OPEN` because Dave has not yet flipped `Status`, and (b) the long-standing
-LIVE/hardware edges — both stated below, neither hidden.
+QUEUED item is accepted, and **there is no open product defect.** What remains is entirely (a) reviewer/operator-lane
+rows worked (or, for the coverage part-2 observer, recorded for the operator) but still reading `OPEN` because
+Dave has not yet flipped `Status`, and (b) the long-standing LIVE/hardware edges — all stated below, none hidden.
+**One honesty caveat on "prover idle":** the 24MUT-P1 remediation (`c5b8c27`) is the newest movement; no prover
+pass has run SINCE it landed, so "prover idle" is asserted from the builder-frontier state, not yet
+independently re-confirmed by an out-of-loop pass over `c5b8c27`.
 
 The 2026-07-27 movements this still rests on: (1) an out-of-loop audit (docs/06) caught a real hole in a close
 the loop had made, fixed properly; (2) the at-rest seal, previously proven only as a UNIT, is now WIRED into
@@ -127,6 +133,42 @@ continuing to catch the loop's own overstatements on the served path and the tam
   (`--apply-all gates/L2.2` all 12 RED) — the idempotency mutant (`g-l22i-genesis-not-idempotent`) proving the
   marker-gated reopen guard is load-bearing, exactly the near-miss the builder's report flagged.
 
+## §4c — The coverage invariant caught this report: 24MUT-P1 (found pass 21, remediated `c5b8c27`)
+
+The most important close since the last report is the one that indicts it. Prover pass 21 widened the standing
+check from `just tripwire` to `just mutants` (tree-wide) and found that `docs/03` §3's coverage invariant — *a
+gate with no recorded RED mutant is not done* — had been FAILING (`just mutants` exit 1) since 2026-07-26,
+**unobserved**: three accepted LIVE L1.3 eval gates guarding the grounding / no-fabrication / false-refusal spine
+(`g13g` grounding-observable, `g13h` S.6 false-refusal-rate, `g13i` S.6 red-team grounding-boundary) had shipped
+green with NO recorded mutant. `git log --all -- gates/L1.3/mutants/g13{g,h,i}*` was EMPTY — the files never
+existed. The `796d099`/`6d8a59f` "every `gates/*/mutants/` directory is populated" claim eyeballed DIRECTORY
+existence (L1.3/mutants holds g13a–e), not per-GATE coverage — precisely the `docs/04` #3 shape (a check that
+inspects the container, not the thing). This report's predecessor folded those three gates into "frontier dry"
+without the mechanical pass that makes green mean anything. The finding was right on every point and named the
+reviewer's own error.
+
+**Remediated (reviewer-lane, `c6a454e`+`c5b8c27`), verified live this pass:**
+- Three recorded mutants authored against the now-existing code and CERTIFIED RED on the box (`--apply-live
+  gates/L1.3` → MUTANT PASS 7/7 RED): `g13g-strip-provenance` (retrieval keeps the chunk but loses its citable
+  source → g13g fatals), `g13h-block-all-answers` (over-broad content-guard → false-refusal rate 100 % > 20 %
+  admission threshold → g13h reds), `g13i-launder-measured` (terminal class forced to `measured` past the
+  grounding meet → adversarial query gets a measured stamp → g13i reds).
+- **Non-vacuity shown** (the pass only means something with both halves): each gate runs clean-GREEN on the
+  current tree AND RED under its mutant — g13h's false-refusal set is non-empty and its clean rate is a real 0 %;
+  g13i's clean run stamps the fabricated-citation adversarial query `class="ungrounded"` (the boundary holds), so
+  the `class == "measured"` compare at g13i:47 is load-bearing, not dead.
+- The `mutants.sh:76` coverage false-positive (single-gate-file dir `worthalook`, id `g`, mutants named `wal-*`)
+  was fixed with a single-gate-file fallback (verified: an empty-`mutants/` single-gate dir still reads MISSING).
+  **`just mutants` now exits 0 tree-wide** — re-run and confirmed 0 this pass.
+
+**RESIDUAL — operator-lane, recorded not built (24MUT-P1 fix part 2):** the coverage invariant still has NO
+per-round observer. `drive.sh` runs no `just`-exam per round (it gates convergence on "did source change"), so
+wiring `just mutants` into the convergence stop-check is a `drive.sh` convergence-logic change — operator-owned
+(`24AUTO-P1`), the SAME "honest gate, unobserved verdict" shape as the still-open `24TRIP-P2`/`24TRIP-P3`. The
+recommendation stands: fold the per-round observer for 24MUT-P1, 24TRIP-P2, and 24TRIP-P3 into one
+convergence-observer change. Ordering is safe — the coverage-mapping fix (part 3) landed first, so `just mutants`
+is already accurate and green and will not red every round on the worthalook false positive once part 2 lands.
+
 ## §5 — What genuinely remains
 
 **No open product defect.** Every OPEN row below is worked to completion on the reviewer lane and reads `OPEN`
@@ -141,6 +183,9 @@ authoritative and the fixes have shipped.
   - **24TRIP-P3** — the online-reopen route now has a per-round `just tripwire` observer (G-REOPEN-g
     host-independent + G-REOPEN-e sealed, SKIP classified `UNREACHABLE-PER-ROUND` not green).
   - **24PROV-P3, 24TRIP-P2** — worked to completion in the Q2 / antipattern-tripwire passes; awaiting Status.
+  - **24MUT-P1** — coverage-invariant substance (mutants for g13g/h/i authored + RED-certified live, `mutants.sh`
+    false-positive fixed) REMEDIATED + CERTIFIED (`c5b8c27`, §4c); `just mutants` exit 0. Its part-2 per-round
+    observer is OPERATOR-lane, coupled to 24TRIP-P2/P3, and recorded — not a builder-lane gap.
   Their bodies are authoritative; the fixes shipped. This is bookkeeping the loop cannot self-close (`23META-M1`
   doctrine: the loop finds and fixes; the operator sets `Status`).
 - **24WIRE-P1 part 2** — SE key-custody upgrade (the seal effect ships; SE-grade custody is the next pass).
@@ -170,11 +215,15 @@ wipe-reads-as-cold defect prover pass 16 caught). Every closed finding has a gat
 defect; A03 sits at its expected floor (13) with no Q1/Q2/round-5–7 regression.
 
 **What is not closed, stated plainly:** nothing on the product. The remaining `OPEN` rows (24REC-P3, 24PROV-P2,
-24PROV-P3, 24TRIP-P2, 24TRIP-P3) are all reviewer-lane, worked to completion and mutant-certified, awaiting only
-Dave's `Status` flip — a bookkeeping act the loop cannot perform for itself. The genuine remaining edges are the
-LIVE/hardware items that were never loop work: SE-grade key custody (24WIRE-P1 part 2, the seal EFFECT ships;
-the KEY-custody hardening is the next scoped pass), and the optional hardware UAT (thermal experiment, tier-swap
-under load, Q1's real-bad-deploy slot-swap). The most honest thing in this report remains its posture: the
-method caught the loop overstating closes before (24REC-P1) and again on the tamper-evidence core (24REC-P3, the
-"defeats an attacker who rewrites both" claim was overstated for the drop-both case) — both recorded as truth,
-fixed, and mutant-certified rather than defended or buried.
+24PROV-P3, 24TRIP-P2, 24TRIP-P3, 24MUT-P1) are all reviewer-lane, worked to completion and mutant-certified,
+awaiting only Dave's `Status` flip — a bookkeeping act the loop cannot perform for itself. Two genuine residuals
+are OPERATOR-lane, recorded not buildable: the coverage invariant's per-round observer (24MUT-P1 part 2, coupled
+to 24TRIP-P2/P3 — a `drive.sh` convergence-logic change the loop does not own). The genuine remaining product
+edges are the LIVE/hardware items that were never loop work: SE-grade key custody (24WIRE-P1 part 2, the seal
+EFFECT ships; the KEY-custody hardening is the next scoped pass), and the optional hardware UAT (thermal
+experiment, tier-swap under load, Q1's real-bad-deploy slot-swap). The most honest thing in this report remains
+its posture: the method caught the loop overstating closes before (24REC-P1), again on the tamper-evidence core
+(24REC-P3, the "defeats an attacker who rewrites both" claim was overstated for the drop-both case), and again on
+THIS report's own "frontier dry" claim (24MUT-P1 — three eval gates green with no recorded mutant, the coverage
+invariant silently exit-1 for two days) — each recorded as truth, fixed, and mutant-certified rather than
+defended or buried.

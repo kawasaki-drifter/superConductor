@@ -55,7 +55,19 @@ var ErrNotBundled = errors.New(...)   // message is the builder's; the IDENTITY 
 // Resolve derives the Layout from the running executable's own path and the user's
 // home directory. Both are parameters so the gate can drive it hermetically.
 func Resolve(execPath, homeDir string) (Layout, error)
+
+// RATIFIED AT ACCEPTANCE 2026-07-28 (change log row 1; builder's H-b-compose).
+// Additive: Resolve's signature and Layout's fields are exactly as frozen above.
+func Compose(targetExec, runDir string) []string
 ```
+
+*On `Compose`: the builder flagged it because "additive" is still growth of a seam it does not own, and it
+was right to. **Accepted.** G-SRES-f requires the child's `--run-dir` to be the dir that WON, so the argv
+must be composable against a run dir chosen after `Resolve` ran. The two available shapes were positional
+surgery on `Layout.Target[2]` — silently wrong the day the argv gains a flag — or one exported composer
+used by both `Resolve` and superd. The second makes composing against the wrong dir a thing you cannot
+express rather than a thing you must remember, which is the same reasoning this contract already applies
+to fail-closed ordering. The mutant `gsres-f-override-after-compose` is what gives that its teeth.*
 
 `core/bundlepath` imports stdlib only (the `core-is-the-floor` depguard rule in `.golangci.yml` holds
 trivially). **`internal/` is not available**: `cmd/superd/internal/...` is importable only from under
@@ -67,9 +79,9 @@ trivially). **`internal/` is not available**: `cmd/superd/internal/...` is impor
 |---|---|
 | `execPath` | the running executable's own path — **`os.Executable()`, with symlinks resolved**. Not `os.Args[0]`, not `os.Getwd()`. Gated: **G-SRES-c**. |
 | `homeDir` | **`os.UserHomeDir()`** (which is `$HOME` on darwin). This is what makes the gate hermetic and it is what a non-sandboxed LaunchAgent sees. |
-| `RunDir` | `<homeDir>/Library/Application Support/superConductor/run` — **byte-identical to `Anchors.swift`'s `runDir`.** If these two disagree the rendezvous silently fails, which is half of Finding B. |
+| `RunDir` | `<homeDir>/Library/Application Support/superConductor/run` — the real, non-sandboxed rendezvous dir that superd and the scd it spawns share. **CORRECTED 2026-07-28 (change log row 3): this row originally read "byte-identical to `Anchors.swift`'s `runDir`", and that claim is MEASURED FALSE** — the shell ships `ENABLE_APP_SANDBOX = YES`, and the App Sandbox redirects `HOME` itself, so the same expression evaluated in the shell yields a path inside its container. **The derivation is unchanged and correct for superd↔scd**; what was wrong was the claim of cross-language agreement, which is a separate property this unit does not own (`24BUNDLE-P1`). |
 | bundle root | `execPath` must sit at `<root>/Contents/MacOS/superd`; bundle root is that path's grandparent-of-dir. |
-| `Target` | `[<root>/Contents/MacOS/scd.app/Contents/MacOS/scd, "--run-dir", RunDir]` — **byte-identical to `Anchors.swift`'s composed `SUPERD_TARGET_CMD`**, and to how `scripts/run.sh:151` launches scd. The nested `scd.app` path is not cosmetic: a **bare** `Contents/MacOS/scd` carrying the keychain entitlement is AMFI-SIGKILLed at exec (Finding A, proven). Resolving to the bare sibling ships a helper that dies on every spawn. |
+| `Target` | `[<root>/Contents/MacOS/scd.app/Contents/MacOS/scd, "--run-dir", RunDir]` — the same argv shape `scripts/run.sh:151` uses to launch scd (verified at acceptance). *It was also described here as "byte-identical to `Anchors.swift`'s composed `SUPERD_TARGET_CMD`"; that comparison is not load-bearing evidence and should not be read as one — the value the shell composes is fed to the `launchctl setenv` path that is measured dead, so agreeing with it proves nothing (change log row 3).* The nested `scd.app` path is not cosmetic: a **bare** `Contents/MacOS/scd` carrying the keychain entitlement is AMFI-SIGKILLed at exec (Finding A, proven). Resolving to the bare sibling ships a helper that dies on every spawn. |
 | `Target` is `[]string`, not a string | superd's *env override* keeps whatever parsing it has today (unchanged — `gates/superd` must stay green). The **derived** path is an argv, so a bundle installed at a path containing a space is not word-split into a wrong command. `~/Downloads/superConductor 2.app` is the ordinary case, not the exotic one. Gated: **G-SRES-h**. |
 
 ### Fail closed — and fail closed *before* any side effect
@@ -86,8 +98,9 @@ guess is how a supervisor supervises the wrong binary and reports success.
 
 *Only the **target** can be underivable — `RunDir` is derivable from `homeDir` alone and always succeeds.
 So `Resolve` may return a populated `RunDir` alongside `ErrNotBundled`, and the caller may treat the
-refusal as moot when an override supplies the target (that is how `scripts/run.sh` and `gates/superd`,
-which run superd from a plain build directory, keep working). **No gate constrains that choice** — G-SRES-i
+refusal as moot when an override supplies the target (that is how `gates/superd` and `gates/superd-deploy`,
+which run superd from a plain build directory, keep working — **CORRECTED 2026-07-28, change log row 2:
+this originally cited `scripts/run.sh`, which does not launch superd at all**). **No gate constrains that choice** — G-SRES-i
 inspects `err` only. Recorded so the ambiguity reads decided, not overlooked.*
 
 ### Overrides
@@ -151,30 +164,58 @@ text standing in for behaviour, and its limit is stated below.
   a doc's. It is defensible as the anti-guessing evidence (an operator on an air-gapped box must learn
   *where superd looked*, not merely that it refused) and it is what distinguishes a named refusal from the
   pre-Q3 `Fatalf`. Adjustable before green; flagged so it does not read as doc-derived.
-- **H-sres-appsupport — `~/Library/Application Support` is hardcoded, not read from the platform.** Go has
-  no `applicationSupportDirectory` API; `Anchors.swift` uses the platform's. They agree today and the
-  rendezvous depends on them continuing to. If Apple ever relocates it, the two diverge **silently** —
-  the exact Finding-B shape, one platform release away. Not gateable from Go; recorded, not solved.
+- **H-sres-appsupport — MEASURED FALSE AS WRITTEN, 2026-07-28 (change log row 3).** It read: *"`~/Library/
+  Application Support` is hardcoded, not read from the platform. Go has no `applicationSupportDirectory`
+  API; `Anchors.swift` uses the platform's. They agree today and the rendezvous depends on them continuing
+  to. If Apple ever relocates it, the two diverge silently — the exact Finding-B shape, one platform
+  release away."* **They do not agree today.** The hole dated the risk to a hypothetical future Apple
+  relocation and missed a divergence already present in the shipped tree: the shell sets
+  `ENABLE_APP_SANDBOX = YES`, and the App Sandbox redirects `HOME` itself, so `Anchors.swift`'s
+  platform call resolves inside the shell's container while `bundlepath.Resolve` resolves to the real home.
+  Measured by the prover on the box (`24BUNDLE-P1`): the container run dir exists and is empty; the real
+  one does not exist. **What this unit gates is unaffected** — superd and the scd it spawns share the
+  derived dir, which is what G-SRES-b observes by a real kill. What is false is the *cross-language*
+  agreement, which no gate here ever observed (G-SRES-i compares the Go value to a Go literal). The
+  correct reading of the hole is therefore stronger, not weaker: **the rendezvous with the shell is a
+  cross-language property owned by neither side, and it is broken now.** Not this unit's to fix — the
+  remedy is a design decision (`24BUNDLE-P1` fix property), and whether the Swift surface is gated at all
+  is an open operator question (`24BUNDLE-P3`).
 - **H-sres-g-limit — G-SRES-g cannot see a machine-specific value that is not path-shaped.** It rejects
   the two named keys and absolute paths outside the bundle; a plist that smuggled a machine identity in
   some other form would pass. Stated so the gate is not read as proving more than it does.
 - **H-sres-anchors / H-sres-secustody** — above.
 
-## Mutants — deferred to acceptance, correctly empty now
+## Mutants — WRITTEN AND CERTIFIED 2026-07-28 (`REVIEW-Q3-superd-resolve-accept.md`)
 
-`mutants/` is empty (`gates/README.md`): a mutant patches an implementation, so it cannot precede one. At
-acceptance, after the unit is green, the reviewer writes and proves at minimum: **resolve from `os.Args[0]`**
-(G-SRES-c red); **fall back to the bare `Contents/MacOS/scd` sibling** (G-SRES-a red); **derive the run dir
-from CWD/`.run`** (G-SRES-b red); **return a generic error instead of `ErrNotBundled`** and **mkdir the run
-dir before validating the target** (G-SRES-d red); **apply the run-dir override after composing `Target`**
-(G-SRES-f red); **join `Target` into a shell string** (G-SRES-h red); **bake an absolute path into the
-committed plist** (G-SRES-g red).
+Every mutant this section pre-registered was written, plus two the pre-registration did not name (G-SRES-e
+and G-SRES-i had no mutant of their own, which would have left two of nine gates certified by nothing).
+**10/10 RED, `--apply-all gates/superd-resolve`.** Each gate in the unit has at least one.
+
+| mutant | gate that must red | the defect, in one line |
+|---|---|---|
+| `gsres-a-bare-sibling-target` | G-SRES-a | resolve to the bare `Contents/MacOS/scd` — the AMFI casualty |
+| `gsres-b-rundir-from-cwd` | G-SRES-b | run dir from `<cwd>/.run` — the repo habit, shipped |
+| `gsres-c-argv0-not-executable` | G-SRES-c | anchor to `os.Args[0]`, a value the launcher chooses |
+| `gsres-d-generic-error-not-sentinel` | G-SRES-d | refuse without naming `ErrNotBundled` or the path examined |
+| `gsres-d-mkdir-before-validate` | G-SRES-d | create the run dir before the target validates — the half-swap |
+| `gsres-e-override-ignored` | G-SRES-e | Q3 read as *delete* the env override rather than demote it |
+| `gsres-f-override-after-compose` | G-SRES-f | use `lay.Target` verbatim — supervisor and child split |
+| `gsres-g-plist-absolute-program` | G-SRES-g | bake an absolute `Program` path into the committed plist |
+| `gsres-h-shell-string-join` | G-SRES-h | flatten the argv through a shell string and re-split |
+| `gsres-i-shape-is-evidence` | G-SRES-i | accept a bundle-shaped path whose nested helper is absent |
 
 ## Change log
 
 *Created 2026-07-28. `docs/06-AUDIT.md` §3 makes this table the only legitimate path to reopening a frozen
 gate. An empty table is the honest state.*
 
+**No gate ASSERTION was changed by any row below. Rows 1–3 correct contract prose (two of them my own
+measured-false claims); row 4 corrects the same stale justification where it is quoted inside two gate
+failure MESSAGES. The mutant pass was re-run afterwards and is still 10/10 RED.**
+
 | Date | Change | Reason |
 |---|---|---|
-| — | — | — |
+| 2026-07-28 | **1. `bundlepath.Compose` ratified into the frozen seam** (additive; `Resolve`/`Layout` unchanged). | Acceptance ruling on the builder's `H-b-compose`. G-SRES-f requires the argv to be composed against the run dir that *won*; one exported composer makes the wrong composition inexpressible, where positional surgery on `Layout.Target[2]` would be silently wrong the day the argv gains a flag. |
+| 2026-07-28 | **2. The overrides' justification no longer cites `scripts/run.sh`;** it cites `gates/superd` + `gates/superd-deploy`, the real drivers. | Builder finding **F-Q3-2**, measured and re-measured at acceptance: nothing in `scripts/` or the `justfile` launches superd. The conclusion (keep the overrides) is unaffected, but "only the gates use them" is a materially different premise from "the dev launcher uses them", and this rationale is what a future round will read when deciding whether the overrides may be dropped. My error. |
+| 2026-07-28 | **3. The `RunDir`/`Target` byte-identity claims and `H-sres-appsupport` corrected: they are MEASURED FALSE, and false NOW, not one platform release away.** The derivation itself is unchanged. | Prover measurement `24BUNDLE-P1`: the shell is app-sandboxed, and the sandbox redirects `HOME`, so `Anchors.swift` resolves inside the container. My contract asserted an agreement it never gated (G-SRES-i compares a Go value to a Go literal — a tautology with respect to a cross-language claim) and dated the risk to the future. Leaving a measured-false claim in a frozen contract is the "comment asserts a property the code lacks" shape this project reds on. Correcting it forecloses no remedy; the remedy is a design decision the operator owns. |
+| 2026-07-28 | **4. Four PROSE strings in `g_sres_test.go` corrected** — G-SRES-b's and G-SRES-i's failure messages no longer justify themselves by "byte-identical to `Anchors.swift`'s runDir" (row 3), and G-SRES-e's comment + message no longer name `scripts/run.sh` as an override driver (row 2). **Every assertion, fixture and decoy is byte-identical.** | The assertions are correct and stay exactly as frozen; what was wrong was the *justification* they stated. A gate that explains itself with a measured-false sentence teaches the next reader the wrong invariant, and G-SRES-i in particular needed to say out loud what it does NOT prove — it compares a Go value to a Go literal, which is no evidence at all about the Swift side. Re-certified by a full `--apply-all` re-run after the edit. |

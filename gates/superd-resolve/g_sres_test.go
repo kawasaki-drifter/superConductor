@@ -114,7 +114,9 @@ func TestGSResB_RunDirIsTheSharedRealOneNotCWD(t *testing.T) {
 	// (2) The derived dir is under the real Application Support, not CWD.
 	if !samePath(filepath.Dir(filepath.Dir(want)), filepath.Join(b.home, "Library", "Application Support")) {
 		t.Fatalf("G-SRES-b FAILED: the run dir %q is not under <home>/Library/Application Support/superConductor.\n"+
-			"It must be byte-identical to Anchors.swift's runDir — the shipped bundle has no repo .run/.", want)
+			"That is the real, non-sandboxed dir superd and the scd it spawns must share; the shipped bundle has\n"+
+			"no repo .run/. (NOT a claim about the SHELL's dir — the app sandbox redirects HOME, so Anchors.swift\n"+
+			"resolves inside its container: measured, 24BUNDLE-P1, CONTRACT change log row 3.)", want)
 	}
 
 	// (3) Kill a REAL child: the re-spawn and the firing must land in THAT dir. This is what makes the
@@ -223,9 +225,10 @@ func TestGSResD_NotBundledFailsClosedNamedAndInert(t *testing.T) {
 // -----------------------------------------------------------------------------
 // G-SRES-e — the OVERRIDE still wins: the dev path is preserved.
 //
-// Q3 demotes the env vars to optional dev overrides; it does not delete them. scripts/run.sh and
-// gates/superd both drive superd by env, and both must keep working. Inside a bundle, with both set, the
-// ENV target is supervised and the bundled one stays cold.
+// Q3 demotes the env vars to optional dev overrides; it does not delete them. gates/superd and
+// gates/superd-deploy drive superd by env, and both must keep working. Inside a bundle, with both set, the
+// ENV target is supervised and the bundled one stays cold. (This comment originally named scripts/run.sh
+// as a driver too; measured false at acceptance — nothing in scripts/ launches superd. F-Q3-2.)
 // -----------------------------------------------------------------------------
 func TestGSResE_EnvOverridesWinInsideABundle(t *testing.T) {
 	b := newBox(t, "superConductor.app")
@@ -240,7 +243,7 @@ func TestGSResE_EnvOverridesWinInsideABundle(t *testing.T) {
 
 	if n := envTarget.waitIncarnations(1, react); n < 1 {
 		t.Fatalf("G-SRES-e FAILED: SUPERD_TARGET_CMD=%s was set and superd never spawned it within %s. The env\n"+
-			"vars are demoted to OVERRIDES by Q3, not removed — scripts/run.sh and gates/superd drive superd this\n"+
+			"vars are demoted to OVERRIDES by Q3, not removed — gates/superd and gates/superd-deploy drive superd this\n"+
 			"way. Spawned instead: %v.\nsuperd log:\n%s", envTarget.path, react, b.spawnedDecoys(), b.log())
 	}
 	time.Sleep(settle)
@@ -422,8 +425,9 @@ func TestGSResI_ResolveDerivesFrozenLayoutOrRefuses(t *testing.T) {
 	}
 	wantRun := filepath.Join(home, "Library", "Application Support", "superConductor", "run")
 	if !samePath(lay.RunDir, wantRun) {
-		t.Fatalf("G-SRES-i FAILED: RunDir = %q, want %q — byte-identical to Anchors.swift's runDir. If these two\n"+
-			"disagree the shell and the supervisor do not share a directory (Finding B).", lay.RunDir, wantRun)
+		t.Fatalf("G-SRES-i FAILED: RunDir = %q, want %q — the frozen derivation. NOTE this compares a Go value to a\n"+
+			"Go literal: it pins the derivation, and says NOTHING about whether the Swift shell agrees (it does not —\n"+
+			"the app sandbox redirects HOME; 24BUNDLE-P1, CONTRACT change log row 3).", lay.RunDir, wantRun)
 	}
 	want := []string{nested, "--run-dir", wantRun}
 	if len(lay.Target) != len(want) {

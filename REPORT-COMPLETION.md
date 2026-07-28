@@ -1,6 +1,6 @@
-# REPORT-COMPLETION — superConductor (updated 2026-07-28, Track A CONVERGED — Q1 + Q2 + prover rounds 5–7 + coverage-invariant remediation 24MUT-P1 **and its follow-on 24MUT-P2**)
+# REPORT-COMPLETION — superConductor (updated 2026-07-28, Track A CONVERGED — Q1 + Q2 + prover rounds 5–7 + coverage-invariant remediation 24MUT-P1 **and its follow-on 24MUT-P2**, prover-idle fixed point now **established** over the remediation)
 
-**HEAD:** `3a14a7d`. This supersedes the `c5b8c27`/`ecf31f6`/`6d8a59f` convergence reports. Since then the two remaining
+**HEAD:** `8aecb5b` (report body written against `3a14a7d`; nothing product-bearing changed since — the two commits atop it are the builder frontier-dry doc `84dbced` and the prover round-4 pass `8aecb5b`, neither touching a `*.go`). This supersedes the `c5b8c27`/`ecf31f6`/`6d8a59f` convergence reports. Since then the two remaining
 QUEUED Track-A units landed and were mutant-accepted — the convergence condition `BUILD-QUEUE.md` names ("After
 Q1 + Q2: Track A is converged"): **Q1** (L0.5 blue/green slot-swap wired into superd — the last dead self-heal
 seam) and **Q2** (online store/loadout reopen — the last provision-surface truthfulness gap) — **then three
@@ -13,17 +13,23 @@ builder frontier is DRY: no gated-but-unbuilt unit remains, no `OPEN · BUILDER 
 QUEUED item is accepted, and **there is no open product defect.** What remains is entirely (a) reviewer/operator-lane
 rows worked (or, for the coverage part-2 observer, recorded for the operator) but still reading `OPEN` because
 Dave has not yet flipped `Status`, and (b) the long-standing LIVE/hardware edges — all stated below, none hidden.
-**One honesty caveat on "prover idle" — and it is NOT idle at this HEAD.** The `c5b8c27` version of this
-report asserted "prover idle" over `c5b8c27` without an out-of-loop pass; that assertion did not survive. Prover
-pass 22 (`087bd23`) ran over the 24MUT-P1 remediation and found **24MUT-P2**: the coverage-mapping fix `c5b8c27`
-credits below (§4c) was itself insufficient — its `ls -A` "any file" fallback made `gates/worthalook` read
-COVERED off two `.md` PROSE mutants that `--apply-all` never ran (exit 2, "no mutants"). The reviewer remediated
-24MUT-P2 (`c15eeca`→`3a14a7d`): runnable `.sh` mutants CERTIFIED RED 2/2, the fallback re-keyed on a runnable
-`*.sh`, worthalook's deterministic tripwires un-parked (§4d). **So "prover idle" is still NOT independently
-established at this HEAD:** no out-of-loop pass has run SINCE the 24MUT-P2 remediation (`3a14a7d`) landed. The
-builder frontier is DRY (verified this pass: `go build ./...` exit 0, worthalook gate GREEN clean + mutants RED
-2/2, A03 at floor 13, tracked tree clean, no gated-but-unbuilt QUEUED unit), but true convergence is a fixed
-point only once a prover pass over `3a14a7d` finds nothing new — that is prover-lane, not builder-lane.
+**The "prover idle" caveat that gated the last two versions of this report is now DISCHARGED.** History, kept
+honest: the `c5b8c27` version asserted "prover idle" over `c5b8c27` without an out-of-loop pass and did not
+survive — prover pass 22 (`087bd23`) ran over the 24MUT-P1 remediation and found **24MUT-P2** (the coverage-mapping
+fix `c5b8c27` credits in §4c was itself insufficient — its `ls -A` "any file" fallback made `gates/worthalook`
+read COVERED off two `.md` PROSE mutants that `--apply-all` never ran, exit 2 "no mutants"). The reviewer
+remediated 24MUT-P2 (`c15eeca`→`3a14a7d`): runnable `.sh` mutants CERTIFIED RED 2/2, the fallback re-keyed on a
+runnable `*.sh`, worthalook's deterministic tripwires un-parked (§4d). The `3a14a7d` version of this report then
+noted the remaining gap: no out-of-loop pass had yet run SINCE that remediation. **That pass has now run.**
+Prover round 4 (`8aecb5b`, `AUDIT-FINDINGS-2026-07-28-PROVER23.md`) took the 24MUT-P2 remediation as its target,
+verified all three fix-properties SOUND BY EXECUTION (`--apply-all gates/worthalook` RED 2/2 non-vacuous, coverage
+keyed on `*.sh` with a negative control, `TestGWALb/d` executing in the tripwire subset), and raised **no new
+OPEN finding** — it added only a PROVER-VERIFIED annotation to the 24MUT-P2 row. With reviewer, builder, AND prover
+now all idle over the remediation, the fixed point `BUILD-QUEUE.md` names holds at this HEAD. The builder frontier
+is DRY, re-verified THIS pass by execution: `just mutants` exit 0 (every gate dir has a recorded mutant),
+`--apply-all gates/worthalook` RED 2/2, `go build ./...` exit 0, A03 RED at its floor of 13 (symbol-for-symbol, no
+regression), tracked tree clean, no gated-but-unbuilt QUEUED unit. There is no open product defect and no
+builder-lane work owed.
 
 The 2026-07-27 movements this still rests on: (1) an out-of-loop audit (docs/06) caught a real hole in a close
 the loop had made, fixed properly; (2) the at-rest seal, previously proven only as a UNIT, is now WIRED into

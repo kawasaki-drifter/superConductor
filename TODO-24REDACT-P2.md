@@ -13,9 +13,21 @@
 - [x] `streamReport`: identical reorder (the finding: a fix to one verb is not a fix to the other —
       G-GO-wire-h observes /v1/report).
 - [x] Update the doc/inline comments so prose matches the new ordering (comments are not evidence).
-- [ ] `go test -tags gate -count=1 -run 'TestGGOWire[FGH]_' ./gates/guard-output/` → all GREEN.
-- [ ] Existing frozen wire gates (A/B/C) unaffected.
-- [ ] Commit at green. Write REPORT-24REDACT-P2.md. Stop for reviewer mutant pass.
+- [x] `go test -tags gate -count=1 -run 'TestGGOWire[FGH]_' ./gates/guard-output/` → all GREEN.
+      (Proven non-vacuous: stash the fix → -f/-h RED with token[0] leaking the sentinel; -g stays GREEN.)
+- [x] Existing frozen wire gates (A/B/C) unaffected; full guard-output package GREEN.
+- [x] Commit at green (410a3f8). REPORT-24REDACT-P2.md written. Stop for reviewer mutant pass.
+
+## SIDE-FINDING (fixed): verbs-substance was silently RED at HEAD (run.sh regression)
+
+While confirming my change broke nothing, found `gates/verbs-substance` RED at HEAD 5d05bbe — NOT my
+change (it clones committed HEAD; failed identically before my edit). Root cause: 867a6ea rewrote
+run.sh from scratch and dropped the `${SCD_BUILD_TAGS}` threading 43cc749 had added. `just run`
+SCD_BUILD_TAGS=gate built the PRODUCTION binary; on this Ollama-live box it provisioned a real
+olmo3-instruct:7b loadout and served LIVE over an empty corpus → `claims:[]` → G-VSUB-a/-b RED.
+Restored the conditional `-tags` threading (commit 0a…; run.sh). Verified: /v1/ask now serves
+producer.model=fixture-reason, 1 measured + 3 ungrounded; gate GREEN; A01/A02/A04/A05 + tripwire GREEN.
+This means REPORT-COMPLETION's "Track A CONVERGED" rested on a silently-red accepted gate.
 
 ## HOLES
 

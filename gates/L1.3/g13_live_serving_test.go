@@ -116,7 +116,13 @@ func TestG13b_SwapOnRealModelRefused(t *testing.T) {
 	swapLoadout := pointLoadoutAtTag(t, loadout, tag) // reason-model -> our probe tag
 	run(t, "ollama", "cp", "llama-guard3:1b", tag)    // swap: the tag now points at other weights
 
-	base := bootRealStack(t, root, swapLoadout)
+	// 24LOADOUT-P3 (prover round 7, bd2acdc): boot scd DIRECTLY, not through `just run`. This swap is
+	// non-serveable, so run.sh's step-7b serve probe (24LOADOUT-P2 fix b) kills scd + tears down .run +
+	// exits 1 on the §2.3 503 — and bootRealStack `t.Fatalf`s on the non-zero `just run` before this gate
+	// reaches its refusal oracle (DEAD observer). bootDirect (G1.3j's control pattern) hands the swap to
+	// scd itself; Serve is unchanged, so assertDigestRefusal is unchanged — only the boot path moves.
+	// run.sh's step-7b keeps its standing witness in G1.3k. Recorded in CONTRACT.md Change log.
+	base := bootDirect(t, root, swapLoadout)
 	waitStatus(t, base)
 
 	// Serve must refuse the reason capability now: attested digest != blob the tag resolves to.

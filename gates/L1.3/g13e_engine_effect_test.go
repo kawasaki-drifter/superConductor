@@ -52,7 +52,14 @@ func TestG13e_MlxLabelledSwapStillRefused(t *testing.T) {
 	swap := pointLoadoutAtTag(t, mlx, tag)          // reason-model -> our probe tag (engine label preserved)
 	run(t, "ollama", "cp", "llama-guard3:1b", tag)  // SWAP: the tag now resolves to different weights
 
-	base := bootRealStack(t, root, swap)
+	// 24LOADOUT-P3 (prover round 7, bd2acdc): boot scd DIRECTLY, not through `just run`. A non-serveable
+	// swap 503s at Serve, and run.sh's step-7b serve probe (24LOADOUT-P2 fix b) now KILLS scd + tears down
+	// .run + exits 1 on that 503 — so bootRealStack `t.Fatalf`s at the non-zero `just run` before this gate
+	// ever reaches its §2.3 oracle (a DEAD observer, red regardless of product state). bootDirect (the
+	// pattern G1.3j's control uses) delivers the swap loadout to scd itself; router.Serve is unchanged, so
+	// the assertDigestRefusal oracle below is unchanged — only the boot path moves. run.sh's step-7b keeps
+	// its own standing witness in G1.3k. Recorded in CONTRACT.md Change log.
+	base := bootDirect(t, root, swap)
 	waitStatus(t, base)
 
 	code, body := postAskRaw(t, base, "anything")

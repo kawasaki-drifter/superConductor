@@ -160,9 +160,11 @@ func (s *server) handleReport(w http.ResponseWriter, r *http.Request) {
 	s.verbs.streamReport(w, r, req.Request)
 }
 
-// streamAnswer runs the answer pipeline and streams it: provisional token deltas, then exactly one
-// authoritative `result` envelope (docs/07 §3-§4). The token deltas carry no provenance; the terminal
-// envelope carries the grounded claims and the derived prompt version.
+// streamAnswer runs the answer pipeline and streams it. The assembled answer of record is content-screened
+// FIRST (24REDACT-P2): a block emits a `screened` note and NOTHING else — no provisional tokens, no result.
+// Otherwise it streams provisional token deltas, then exactly one authoritative `result` envelope (docs/07
+// §3-§4). The token deltas carry no provenance; the terminal envelope carries the grounded claims and the
+// derived prompt version.
 func (e *verbEngine) streamAnswer(w http.ResponseWriter, r *http.Request, question string) {
 	ctx := r.Context()
 
@@ -190,11 +192,6 @@ func (e *verbEngine) streamAnswer(w http.ResponseWriter, r *http.Request, questi
 		return
 	}
 
-	// Provisional generation for the live-typing UX — pre-grounding, no provenance (docs/07 §4).
-	for _, c := range proposed {
-		sw.event("token", tokenDelta{Text: c.Text})
-	}
-
 	ans, err := agent.AssembleAnswer(e.newID(), e.now(), entry.Name, string(entry.Tier),
 		e.askPrompt.Text, toClaims(proposed), known)
 	if err != nil {
@@ -202,11 +199,20 @@ func (e *verbEngine) streamAnswer(w http.ResponseWriter, r *http.Request, questi
 		return
 	}
 
-	// Content screening (docs/01 §6, 24REDACT-P1): screen the ASSEMBLED answer of record at a depth
-	// graduated by tier + destination. A BLOCK withholds the answer — the `result` is NOT emitted; a
-	// `screened` event carries the withheld note instead. op-access lifts ONLY the block.
+	// Content screening (docs/01 §6, 24REDACT-P1) runs BEFORE any provisional token crosses the wire
+	// (24REDACT-P2): screen the ASSEMBLED answer of record at a depth graduated by tier + destination. A
+	// BLOCK withholds the answer — the `result` is NOT emitted, and — because the screen precedes the
+	// token stream below — NO provisional `token` carries the withheld content either. A block must cover
+	// EVERY channel that delivers the answer of record, not only the terminal `result`. A `screened` event
+	// carries the withheld note instead. op-access lifts ONLY the block.
 	if blocked := e.screenAndMaybeBlock(sw, entry.Tier, answerText(ans)); blocked {
 		return
+	}
+
+	// Provisional generation for the live-typing UX — pre-grounding, no provenance (docs/07 §4). Streamed
+	// only after the screen above passes, so a blocked answer never leaks through this channel.
+	for _, c := range proposed {
+		sw.event("token", tokenDelta{Text: c.Text})
 	}
 
 	// The one authoritative envelope. Provenance (class, producer, citations) lives ONLY here.
@@ -243,10 +249,6 @@ func (e *verbEngine) streamReport(w http.ResponseWriter, r *http.Request, reques
 		return
 	}
 
-	for _, c := range proposed {
-		sw.event("token", tokenDelta{Text: c.Text})
-	}
-
 	rep, err := agent.AssembleReport(e.newID(), e.now(), entry.Name, string(entry.Tier),
 		e.reportPrompt.Text, toClaims(proposed), known)
 	if err != nil {
@@ -254,9 +256,17 @@ func (e *verbEngine) streamReport(w http.ResponseWriter, r *http.Request, reques
 		return
 	}
 
-	// Content screening (docs/01 §6): screen the assembled report text before the terminal envelope.
+	// Content screening (docs/01 §6) runs BEFORE the provisional token stream (24REDACT-P2): a BLOCK
+	// withholds the report `result` AND — because the screen precedes the token loop below — never lets a
+	// provisional `token` carry the withheld report content. streamReport has the identical ordering
+	// obligation as streamAnswer; the token channel is covered on both verbs.
 	if blocked := e.screenAndMaybeBlock(sw, entry.Tier, reportText(rep)); blocked {
 		return
+	}
+
+	// Provisional generation for the live-typing UX — streamed only after the screen above passes.
+	for _, c := range proposed {
+		sw.event("token", tokenDelta{Text: c.Text})
 	}
 
 	sw.event("result", wireReport{

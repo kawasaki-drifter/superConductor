@@ -19,7 +19,7 @@ if ! grep -qF "$target" "$f"; then
     exit 1
 fi
 
-perl -pi -e 's{\Qif r.Method != http.MethodGet {\E}{if false && r.Method != http.MethodGet {}' "$f"
+perl -pi -e 's#\Qif r.Method != http.MethodGet {\E#if false && r.Method != http.MethodGet {#' "$f"
 
 # Verify the mutation took: the disabled guard must now be present.
 if ! grep -qF 'if false && r.Method != http.MethodGet {' "$f"; then

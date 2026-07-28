@@ -94,13 +94,24 @@ proves nothing about the artifact.
   restructures the banner it will red, and the correct response is a change-log row, not a widened regex.
   That is the intended cost: the alternative is no anti-vacuity half at all.
 
-## Mutants — deferred to acceptance, correctly empty now
+## Mutants — pre-registered here, written at acceptance
 
-`mutants/` is empty (`gates/README.md`): a mutant patches an implementation, so it cannot precede one. At
-acceptance the reviewer writes and proves at minimum: **re-add a `cd <missing-dir>` instruction** (G-Q4-a
-red); **repoint the line at the Xcode scheme** (G-Q4-b red — the cheapest-green fix must be the first
-thing certified against); **delete the whole banner block** (G-Q4-c red — the vacuous fix); and **defeat
-each scanner's negative control** by making it flag nothing (both halves, red).
+`mutants/` was empty at authoring (`gates/README.md`): a mutant patches an implementation, so it cannot
+precede one. Pre-registered: **re-add a `cd <missing-dir>` instruction** (G-Q4-a red); **repoint the line
+at the Xcode scheme** (G-Q4-b red — the cheapest-green fix must be the first thing certified against);
+**delete the whole banner block** (G-Q4-c red — the vacuous fix); and **defeat each scanner's negative
+control** by making it flag nothing (both halves, red).
+
+**Written and certified 2026-07-28: 8/8 RED** (`REVIEW-Q4-runsh-banner-accept.md`). Three of the four
+pre-registrations landed as written. **The fourth could not be built as specified, and that is recorded
+rather than quietly dropped:** "defeat each scanner's negative control" requires mutating the scanner,
+which lives in `gates/`, and `scripts/mutants.sh:211` filters `gates/` out of the changed set — a mutant
+that touches only a gate file reports *"the mutation changed nothing"* and fails the pass. The negative
+controls are therefore certified by construction instead: each runs on every invocation of its gate, and
+four of the eight recorded mutants (`gq4a-echo-spelling`, `gq4a-help-header-cd`, `gq4b-help-swift-run`,
+`gq4c-drop-log-line`) exist precisely because a control was too narrow — they were GREEN against the
+authored gate and are RED against the amended one, which is the same evidence a control-defeating mutant
+would have produced, obtained from the artifact side.
 
 ## Change log
 
@@ -109,4 +120,4 @@ gate. An empty table is the honest state.*
 
 | Date | Change | Reason |
 |---|---|---|
-| — | — | — |
+| 2026-07-28 | **1. The three gates' notion of "instruction text" was corrected at acceptance, after the mutant pass measured this unit VACUOUS four ways.** (a)/(b) now scan the emitter idioms the script actually uses — `echo` added to `printf\|say\|die\|warn` — **plus the real stdout of `scripts/run.sh --help`, observed by EXECUTING it**; (c) now requires its four tokens inside the SUCCESS BANNER block rather than anywhere in the file. No assertion was weakened and no violation was redefined: what changed is which text counts as text the script shows a human. | Four mutants, all recorded and now RED: `gq4a-echo-spelling` (run.sh emits user-facing text with `echo` at `:49`, `:164` and inside `:212` — an echoed dead instruction was invisible), `gq4a-help-header-cd` + `gq4b-help-swift-run` (`:46` is `sed -n '2,30p' "$0"`, so **lines 2-30 ARE the help text** — a `#` in column 1 does not make a line unprinted, and that is precisely where the builder reported the same stale claim still living, `F-Q4-1`), and `gq4c-drop-log-line` (deleting the banner's `.run/scd.log` line left (c) green off `:165`'s boot-failure `die`, which mentions the same string — "the token appears somewhere" is a proxy, "the banner says it" is the effect). `docs/03` §3 makes a gate that stays green under a real defect a defect in the gate. **My error, and the named one:** *a regex over source text that checked the shape the author happened to have in mind.* `H-q4-textual` is now half-discharged — the help surface is an executed observation. Re-certified: 8/8 mutants RED. |

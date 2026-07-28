@@ -106,6 +106,61 @@ tripwire:
     go test -tags gate -count=1 -run 'TestGWALb_EmptyRecordIsEmptyList|TestGWALd_PullOnly' ./gates/worthalook/
     detw=$?
     [ "$detw" -ne 0 ] && det=$detw
+    # seal-fails-closed — TRIPWIRE #1, and docs/00 §3 makes the seal the whole product (OPEN-FINDINGS
+    # 24TRIP-P4). This was classified unreachable-per-round for want of ONE ingredient: the test binary has
+    # to be codesigned before the Secure Enclave will issue a key. It is not hardware-bound at all — it
+    # costs ~0.06s on a box with a codesigning identity, and the classification was self-fulfilling because
+    # the gates t.Skip when SE is absent, so nothing ever tried and nobody discovered the capability was
+    # there. So: build the test binary, sign it on the fly, run it.
+    #
+    # The three states are kept DISTINGUISHABLE, which is the whole point (docs/06 never-fired vs working,
+    # 24MUT-P1): green only when the tests actually EXECUTED; a SKIP (signed but no SE — Intel, a VM) is
+    # UNREACHABLE and says so; no identity at all is UNREACHABLE and says so. A skip is never coverage.
+    #
+    # Teeth: gates/L2.3/mutants/g-l23a-software-key-accepted.sh (certified RED by --apply; it needs no SE,
+    # because refusing a software key does not). G-L23c/d hand-certified against the SIGNED binary with a
+    # degrade-to-open mutation — see REVIEW-Q4-runsh-banner-accept.md §4; G-L23b is the family's
+    # anti-vacuity half (without it, a+c+d pass by refusing everything) and has no mutant of its own.
+    seal_state="UNREACHABLE-PER-ROUND (no codesigning identity on this host; certify on the box)"
+    sign_id="${SC_SIGN_IDENTITY:-$(security find-identity -v -p codesigning 2>/dev/null | sed -n 's/.*"\(.*\)".*/\1/p' | head -1)}"
+    if [ -n "${sign_id}" ]; then
+      seal_bin="$(mktemp -d)/l23seal.test"
+      if go test -tags gate -c -o "${seal_bin}" ./gates/L2.3/ >/dev/null 2>&1 && \
+         codesign --force --sign "${sign_id}" "${seal_bin}" >/dev/null 2>&1; then
+        seal_out="$("${seal_bin}" -test.run 'TestG_L23[abcd]_' -test.count=1 -test.v 2>&1)"
+        seal_rc=$?
+        seal_ran="$(printf '%s\n' "${seal_out}" | grep -c -- '--- PASS')"
+        if [ "$seal_rc" -ne 0 ]; then
+          det=$seal_rc
+          seal_state="RED"
+          printf '%s\n' "${seal_out}" | tail -20
+        elif printf '%s\n' "${seal_out}" | grep -q -- '--- SKIP'; then
+          # MEASURED 2026-07-28, mid-pass, on this box: the family ran 4/4 signed, then began SKIPping with
+          # the SAME binary — because the console session had LOCKED. The SEP refuses to issue a key while
+          # the screen is locked, so an unmanned round that fires against a locked box sees no seal
+          # tripwire. Naming the reason is the difference between "this box cannot" and "this box could
+          # not just now": the first is a capability statement, the second is a schedule problem, and an
+          # operator who cannot tell them apart will read a permanently-unreachable tripwire as normal.
+          # NOT `ioreg | grep -q`: grep -q exits on the first hit, ioreg takes SIGPIPE, and under the
+          # `set -o pipefail` this recipe runs with, the pipeline reports 141 — so the lock is never
+          # detected and the message silently degrades to the generic one. Measured, not reasoned about.
+          locked="$(ioreg -n Root -d1 -a 2>/dev/null | grep -c 'CGSSessionScreenIsLocked')"
+          if [ "${locked:-0}" -gt 0 ]; then
+            seal_state="UNREACHABLE-THIS-ROUND (signed, but the screen is LOCKED — the SEP will not issue a key; unlock and re-run. NOT a pass)"
+          else
+            seal_state="UNREACHABLE-PER-ROUND (signed, but SE unavailable — a SKIP is NOT a pass)"
+          fi
+        elif [ "$seal_ran" -lt 4 ]; then
+          det=1
+          seal_state="RED (only ${seal_ran}/4 of the family executed — a gate that did not run is not green)"
+        else
+          seal_state="green (4/4 EXECUTED this round, signed as '${sign_id}')"
+        fi
+      else
+        seal_state="UNREACHABLE-PER-ROUND (test binary would not build or codesign refused the identity)"
+      fi
+      rm -rf "$(dirname "${seal_bin}")"
+    fi
     echo ""
     echo "  no-unauthenticated-file-read  -> STORE/TestGStoreI_TraversalTagFailsClosed   [gstorei-revert-traversal-guard]"
     echo "  record-append-only (surface)  -> L2.2/TestG22a_RecordIsAppendOnly            [g22a-add-delete-method]"
@@ -119,17 +174,19 @@ tripwire:
     echo "  antipattern-live-set (A01/A02/A05) -> antipattern/TestA0{1,2,5} (same -run; teeth proven-by-hand in REVIEW-24TRIP-P2)"
     echo "  worthalook-pull-only          -> worthalook/TestGWALd_PullOnly              [wal-accepts-post]"
     echo "  worthalook-empty-not-null     -> worthalook/TestGWALb_EmptyRecordIsEmptyList [wal-nil-not-empty]"
+    echo "  seal-fails-closed (§3 #1)     -> L2.3/TestG_L23{a,b,c,d}, signed on the fly [g-l23a-software-key-accepted]"
+    echo "                                   ${seal_state}"
+    echo "  zeroize-crypto-shred (canary) -> L2.3/TestG_L23e_ZeroizeCanaryScan (deterministic, unsigned)"
+    echo "  seal-orphan-scratch-swept     -> L2.3/TestG_L23g_OrphanScratchSwept (deterministic, unsigned)"
     echo ""
     echo "== TRIPWIRES — unreachable-per-round (LIVE hardware / unbuilt), NOT proven by this target =="
     echo "  sandbox-denies-network        -> L1.2/TestG12a_NetworkDeniedByEnforcement  (LIVE) "
     echo "        go test -tags 'gate livegate' -count=1 -run TestG12a_NetworkDeniedByEnforcement ./gates/L1.2/"
     echo "  provenance-never-launders(tier)-> L1.3/TestG13e_MlxLabelledSwapStillRefused (LIVE)"
     echo "        go test -tags 'gate livegate' -count=1 -run TestG13e ./gates/L1.3/"
-    echo "  seal-fails-closed             -> L2.3/TestG_L23{a..d} (LIVE/SE — PROVEN on M5 2026-07-26)"
-    echo "        (sign first) codesign --force --sign \"\$SC_SIGN_IDENTITY\" the test binary; ephemeral SE key, no entitlement"
-    echo "        go test -tags 'gate livegate' -count=1 -run TestG_L23 ./gates/L2.3/   # + G-L23e canary (deterministic):"
-    echo "        go test -tags gate -count=1 -run TestG_L23e ./gates/L2.3/"
-    echo "  zeroize-crypto-shred          -> L2.3/TestG_L23e (deterministic canary scan — runs unsigned)"
+    echo "  (seal-fails-closed and the zeroize canary moved UP: they are executed every round now — 24TRIP-P4."
+    echo "   If the line above says UNREACHABLE, certify by hand:  go test -tags gate -c -o /tmp/l23.test ./gates/L2.3/"
+    echo "   && codesign --force --sign \"\$SC_SIGN_IDENTITY\" /tmp/l23.test && /tmp/l23.test -test.run 'TestG_L23[abcd]_' -test.v)"
     echo "  zeroize-RUNTIME-trigger       -> operator-runtime/TestGOprtA_ZeroizeRuntimeTrigger (LIVE — hdiutil seal) [g-oprt-a-noop-shred]"
     echo "        go test -tags 'gate livegate' -count=1 -run TestGOprtA ./gates/operator-runtime/"
     echo "  provision-ingest-wiring       -> provision/TestGProvA_IngestWiring (LIVE — resident embedder) [g-prov-a-hollow-200, g-prov-a-promote-on-failure]"

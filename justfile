@@ -66,6 +66,16 @@ tripwire:
     go test -tags gate -count=1 -run 'TestG_L23e_ZeroizeCanaryScan|TestG_L23g_OrphanScratchSwept' ./gates/L2.3/
     det2=$?
     [ "$det2" -ne 0 ] && det=$det2
+    # the green-lie detector ITSELF (OPEN-FINDINGS 24TRIP-P2). The antipattern package's whole-package
+    # verdict is permanently FAIL from the A03 governance-precedes-consumer ledger (dead-wire seal symbols),
+    # so `go test ./gates/antipattern/` cannot distinguish A04-green from A04-red — a fake control regressed
+    # SILENTLY for 9 commits behind that red. This -run selects exactly the LIVE antipatterns (every one but
+    # A03), so a fake control / constant predicate / declared-but-not-real flag / core-Python regression reds
+    # the per-round tripwire independent of the A03-red package. Teeth: gates/antipattern/mutants/ (A04 fake
+    # control reintroduced -> this line reds; certified via scripts/mutants.sh --apply).
+    go test -tags gate -count=1 -run 'TestA01_NoDeclaredButNotRealFlag|TestA02_NoConstantPredicate|TestA04_NoFakeControls|TestA05_PythonZoning' ./gates/antipattern/
+    det3=$?
+    [ "$det3" -ne 0 ] && det=$det3
     echo ""
     echo "  no-unauthenticated-file-read  -> STORE/TestGStoreI_TraversalTagFailsClosed   [gstorei-revert-traversal-guard]"
     echo "  record-append-only (surface)  -> L2.2/TestG22a_RecordIsAppendOnly            [g22a-add-delete-method]"
@@ -73,6 +83,8 @@ tripwire:
     echo "  record-tamper-EVIDENT (DDL)   -> L2.2/TestG_L22h_         [g-l22h-verify-noop]"
     echo "  provenance-never-launders     -> L1.2/TestG12g_SandboxProvenanceIsComputedOnly [g12g-launder-measured]"
     echo "  injection-tag-at-ingest       -> L2.4/TestG24i_InjectionTagged            [g24i-screen-never-tags]"
+    echo "  no-fake-controls (A04)        -> antipattern/TestA04_NoFakeControls          [a04-fake-control-in-script]"
+    echo "  antipattern-live-set (A01/A02/A05) -> antipattern/TestA0{1,2,5} (same -run; teeth proven-by-hand in REVIEW-24TRIP-P2)"
     echo ""
     echo "== TRIPWIRES — unreachable-per-round (LIVE hardware / unbuilt), NOT proven by this target =="
     echo "  sandbox-denies-network        -> L1.2/TestG12a_NetworkDeniedByEnforcement  (LIVE) "

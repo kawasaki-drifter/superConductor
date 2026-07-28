@@ -93,6 +93,12 @@ func OpenSealedDB(sealedPath, workPath string, key *MissionKey) (*SealedDB, erro
 // WorkPath is where the sqlite store opens (the decrypted working DB).
 func (s *SealedDB) WorkPath() string { return s.workPath }
 
+// retargetWork repoints the working-DB path this SealedDB seals at rest. An online corpus reopen
+// (SealedStore.ReopenCorpus, Q2/24PROV-P3) builds the new served store on a FRESH working file so a failed
+// reopen never tears down the old one; once that new file becomes the served store the deferred Seal must
+// capture IT, not the now-shredded old path. Both paths live on the same RAM-backed scratch.
+func (s *SealedDB) retargetWork(newPath string) { s.workPath = newPath }
+
 // Seal encrypts the working DB to the sealed file and scrubs the working plaintext, so
 // only ciphertext is left at rest. Call after the sqlite connection is closed.
 func (s *SealedDB) Seal() error {

@@ -79,6 +79,27 @@ func Open(path string) (*Store, error) {
 // Close releases the file. Kept minimal and separate from the deliverable surface.
 func (s *Store) Close() error { return s.db.Close() }
 
+// ReopenUnsealed opens a freshly-ingested plaintext corpus as a new served store and carries the
+// append-only record from the currently-served store `old` into it (Q2, 24PROV-P2), so an UNSEALED online
+// reopen preserves "what the system has done" (docs/00 §3) rather than presenting a cold record. It is the
+// unsealed twin of SealedStore.ReopenCorpus's record carry. The old store is left OPEN and serving: on any
+// failure this returns an error and the caller keeps serving the prior store (fail-closed, 24PROV-P3).
+// `old` may be nil (a cold boot store with no record to carry). The corpus content arrives as a file this
+// process OPENS — the serving process never gains an in-process corpus write path (G2.2b).
+func ReopenUnsealed(newCorpusPath string, old *Store) (*Store, error) {
+	st, err := Open(newCorpusPath)
+	if err != nil {
+		return nil, fmt.Errorf("knowledge: reopen (unsealed): %w", err)
+	}
+	if old != nil {
+		if err := carryRecord(context.Background(), st, old); err != nil {
+			_ = st.Close()
+			return nil, fmt.Errorf("knowledge: reopen (unsealed): carry record: %w", err)
+		}
+	}
+	return st, nil
+}
+
 // migrate creates the schema idempotently. The record triggers are the structural half of
 // append-only: they make UPDATE and DELETE on the record impossible at the storage layer, so the
 // property does not depend on this package being the only writer of the file.

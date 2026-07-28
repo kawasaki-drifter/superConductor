@@ -177,7 +177,10 @@ func main() {
 		}
 	} else {
 		s.reopenStore = func(stagingCorpusPath string) (*knowledge.Store, error) {
-			return knowledge.Open(stagingCorpusPath)
+			// Carry the append-only record from the currently-served store into the freshly-ingested corpus
+			// (24PROV-P2): an unsealed reopen that opened the corpus file alone would drop "what the system
+			// has done", reading as a cold appliance. Fail-closed — the old store keeps serving on error.
+			return knowledge.ReopenUnsealed(stagingCorpusPath, s.store.Load())
 		}
 	}
 

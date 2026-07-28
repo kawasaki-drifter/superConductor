@@ -10,6 +10,7 @@ package knowledge
 // not itself call the Enclave — it consumes the DEK, exactly missionKeyFromRaw's contract.
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -46,6 +47,7 @@ func (s *SealedStore) InstallAnchorKey(key []byte) {
 // for destroying the plaintext source afterwards (knowledge.ShredCorpusFile). Returns the new *Store to
 // serve; the embedded *Store is replaced in place so the deferred Seal captures the new corpus.
 func (s *SealedStore) ReopenCorpus(plaintextCorpusPath string) (*Store, error) {
+	ctx := context.Background()
 	// Read the ingested corpus before disturbing the live working DB, so a bad path fails before teardown.
 	corpus, err := os.ReadFile(plaintextCorpusPath) // #nosec G304 -- provision staging path, operator-scoped
 	if err != nil {
@@ -54,34 +56,60 @@ func (s *SealedStore) ReopenCorpus(plaintextCorpusPath string) (*Store, error) {
 	if len(corpus) == 0 {
 		return nil, fmt.Errorf("knowledge: reopen: ingested corpus %q is empty — refusing to reopen onto nothing", plaintextCorpusPath)
 	}
-	// Close the current working sqlite handle so its files can be replaced without a live writer.
-	if err := s.Store.Close(); err != nil {
-		return nil, fmt.Errorf("knowledge: reopen: close current working store: %w", err)
+
+	// FAIL-CLOSED (24PROV-P3): build the new served store on a FRESH working file and prove it opens AND
+	// carries the record BEFORE tearing down the currently-served store. The old store is never closed until
+	// the new one is fully validated, so a reopen that fails in its write/open/carry window leaves the served
+	// store intact and serving the prior snapshot — never a closed-handle error. The new working file lives
+	// on the SAME RAM-backed scratch (no plaintext on durable storage); we alternate the basename so the new
+	// file never collides with the still-open old one. Any stale sidecars over the staging path are cleared
+	// first (a stale WAL over a new main file corrupts sqlite).
+	oldWork := s.sealed.WorkPath()
+	stageName := "work.reopen.db"
+	if filepath.Base(oldWork) == stageName {
+		stageName = "work.db"
 	}
-	// Replace the RAM-scratch working DB with the ingested corpus, clearing any prior WAL/journal sidecars
-	// (a stale sidecar over a new main file corrupts sqlite). The staging corpus is self-contained (the
-	// ingestion writer wal_checkpoint(TRUNCATE)s before close), so the main file alone is the whole DB.
-	wp := s.sealed.WorkPath()
-	for _, suffix := range []string{"", "-wal", "-shm", "-journal"} {
-		_ = os.Remove(wp + suffix)
+	stagePath := filepath.Join(filepath.Dir(oldWork), stageName)
+	cleanStage := func() {
+		for _, suffix := range []string{"", "-wal", "-shm", "-journal"} {
+			_ = os.Remove(stagePath + suffix)
+		}
 	}
-	if err := os.WriteFile(wp, corpus, 0o600); err != nil {
+	cleanStage()
+	if err := os.WriteFile(stagePath, corpus, 0o600); err != nil {
 		return nil, fmt.Errorf("knowledge: reopen: stage ingested corpus onto working DB: %w", err)
 	}
 	// Open a fresh store over the new working DB; migrate() adds the empty record tables the corpus file
-	// lacks. Re-arm the record anchor MAC key so the mission's (fresh, empty) record stays AUTHENTICATED.
-	st, err := Open(wp)
+	// lacks. A corrupt/unopenable corpus (or an ENOSPC on the write above) fails HERE — the old store is
+	// untouched and still serving.
+	st, err := Open(stagePath)
 	if err != nil {
+		cleanStage()
 		return nil, fmt.Errorf("knowledge: reopen: open reopened working store: %w", err)
 	}
+	// Re-arm the record anchor MAC key so the carried record stays AUTHENTICATED (no silent downgrade).
 	if s.anchorKey != nil {
 		st.InstallAnchorKey(s.anchorKey)
 	}
-	// Rebind the emergency-scrub closer to the new handle and replace the served store. The SealedDB's
-	// Seal (deferred Close at shutdown) reads the working path — now the new corpus — so at rest the
-	// ciphertext is the reopened corpus.
+	// Carry the append-only record + anchor across the swap (24PROV-P2): the ingested corpus holds only
+	// corpus tables, so without this the mission's record would read as a cold appliance. On failure the old
+	// store is still untouched and serving.
+	if err := carryRecord(ctx, st, s.Store); err != nil {
+		_ = st.Close()
+		cleanStage()
+		return nil, fmt.Errorf("knowledge: reopen: carry record across reopen: %w", err)
+	}
+
+	// COMMIT the swap: the new store is validated and carries the record. Retarget the seal to the new
+	// working file, rebind the emergency-scrub closer, publish the new served store, THEN tear down the old
+	// working DB (close + shred its RAM-scratch plaintext). The deferred Seal (Close at shutdown) now reads
+	// the new working file, so at rest the ciphertext is the reopened corpus.
+	s.sealed.retargetWork(stagePath)
 	s.sealed.bindStore(st.Close)
+	old := s.Store
 	s.Store = st
+	_ = old.Close()
+	shredDBFiles(oldWork)
 	return st, nil
 }
 

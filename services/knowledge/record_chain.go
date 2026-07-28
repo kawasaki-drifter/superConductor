@@ -81,6 +81,93 @@ func (s *Store) InstallAnchorKey(key []byte) {
 	s.anchorKey = append([]byte(nil), key...)
 }
 
+// carryRecord copies the append-only record — every row plus the out-of-table anchor — VERBATIM from src
+// into dst, preserving each row's seq and hash chain and the anchor's (count, tail_hash, mac). It is the
+// record half of an online corpus reopen (Q2, 24PROV-P2): the ingested corpus file carries only corpus
+// tables, so a reopen that swaps the working DB would drop the mission's record and it would read as a cold
+// appliance — the wiped==cold case 24REC-P2's anchor exists to defeat, reached through the product reopen
+// route. Carrying rows VERBATIM (not re-Appending them, which would re-timestamp and re-chain) keeps the
+// chain and the anchor MAC intact, so dst.VerifyRecord attests exactly what src did. dst must already have
+// the anchor MAC key installed (if any) before it is served, so anchorMAC over the carried (count,
+// tail_hash) matches the carried mac. src is read best-effort as of now; a row appended concurrently during
+// the carry may be missed — an accepted edge of a single-operator online reopen (the CONTRACT's in-flight
+// deferral).
+func carryRecord(ctx context.Context, dst, src *Store) error {
+	type recRow struct {
+		seq         int64
+		id          string
+		timeNS      int64
+		kind, class string
+		data        []byte
+		prevHash    string
+		rowHash     string
+	}
+	// Read the whole record oldest-first into memory before writing, so no read cursor is held on src while
+	// writing dst.
+	rows, err := src.db.QueryContext(ctx,
+		`SELECT seq, id, time_unix_ns, kind, class, data, prev_hash, row_hash FROM record ORDER BY seq ASC`)
+	if err != nil {
+		return fmt.Errorf("carry record: read source record: %w", err)
+	}
+	var recs []recRow
+	for rows.Next() {
+		var r recRow
+		if serr := rows.Scan(&r.seq, &r.id, &r.timeNS, &r.kind, &r.class, &r.data, &r.prevHash, &r.rowHash); serr != nil {
+			_ = rows.Close()
+			return fmt.Errorf("carry record: scan source row: %w", serr)
+		}
+		recs = append(recs, r)
+	}
+	if cerr := rows.Err(); cerr != nil {
+		_ = rows.Close()
+		return fmt.Errorf("carry record: iterate source record: %w", cerr)
+	}
+	_ = rows.Close()
+
+	// The out-of-table anchor (may be absent for a genuinely cold record that never appended).
+	var aCount int64
+	var aTail, aMAC string
+	haveAnchor := true
+	switch serr := src.db.QueryRowContext(ctx,
+		`SELECT count, tail_hash, mac FROM record_anchor WHERE id = 0`).Scan(&aCount, &aTail, &aMAC); serr {
+	case sql.ErrNoRows:
+		haveAnchor = false
+	case nil:
+	default:
+		return fmt.Errorf("carry record: read source anchor: %w", serr)
+	}
+
+	if len(recs) == 0 && !haveAnchor {
+		return nil // genuinely cold source: nothing to carry, dst stays honestly cold
+	}
+
+	tx, err := dst.db.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("carry record: begin dest tx: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	for _, r := range recs {
+		if _, err := tx.ExecContext(ctx,
+			`INSERT INTO record (seq, id, time_unix_ns, kind, class, data, prev_hash, row_hash) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+			r.seq, r.id, r.timeNS, r.kind, r.class, r.data, r.prevHash, r.rowHash); err != nil {
+			return fmt.Errorf("carry record: insert row seq=%d: %w", r.seq, err)
+		}
+	}
+	if haveAnchor {
+		if _, err := tx.ExecContext(ctx,
+			`INSERT INTO record_anchor (id, count, tail_hash, mac) VALUES (0, ?, ?, ?)
+			 ON CONFLICT(id) DO UPDATE SET count=excluded.count, tail_hash=excluded.tail_hash, mac=excluded.mac`,
+			aCount, aTail, aMAC); err != nil {
+			return fmt.Errorf("carry record: insert anchor: %w", err)
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("carry record: commit: %w", err)
+	}
+	return nil
+}
+
 // updateAnchorTx writes the high-water anchor (count, tail_hash, mac) inside the Append transaction, so the
 // anchor and the row it attests commit atomically. count is the NEW total after this insert; tailHash is
 // the new tail row_hash.

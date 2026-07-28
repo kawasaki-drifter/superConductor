@@ -49,14 +49,21 @@ mutants; a mutant that reds because I "improved" the derivation while sweeping c
 
 1. ~~Read the gate, the contract, the three directives, and the reviewer's corrected prose.~~ **DONE**
 2. ~~Measure the RED, so the green means something.~~ **DONE** (3 violations, quoted above)
-3. Rewrite `:55`, `:61`, `:88` — comments only. **BLOCKS everything below.**
-4. `go test -tags gate ./gates/retraction/ -count=1` → both gates green.
-5. `go test -tags gate ./gates/superd-resolve/ -count=1` → still **9/9**; `go build ./...` + `go vet`.
-6. `git diff --stat` → one file; `git diff` → comment lines only.
-7. Commit (explicit paths — `git add -A` has swept reviewer gates into a builder commit twice).
-8. `go test -tags gate ./gates/... -p 1` → the only FAIL left must be `gates/antipattern` (A03 floor 13).
-9. `just tripwire`, `just mutants` — record what they say, do not chase what they were already saying.
-10. `REPORT-retraction.md` with `## HOLES`.
+3. ~~Rewrite `:55`, `:61`, `:88` — comments only.~~ **DONE**
+4. ~~`go test -tags gate ./gates/retraction/ -count=1`~~ **DONE — 2/2 PASS**
+5. ~~`go test -tags gate ./gates/superd-resolve/ -count=1`~~ **DONE — 9/9 PASS**; build + vet clean
+6. ~~`git diff` → comment lines only~~ **DONE, and proved: all 32 non-comment lines byte-identical to HEAD~1**
+7. ~~Commit, explicit paths~~ **DONE — `df51618`**
+8. ~~`go test -tags gate ./gates/... -p 1`~~ **DONE — sole FAIL is `gates/antipattern`, A03 floor 13 unchanged**
+9. ~~`just tripwire` / `just mutants`~~ **DONE** — tripwire deterministic subset GREEN (`seal-fails-closed`
+   `UNREACHABLE-THIS-ROUND`: screen LOCKED, the `24TRIP-P4` state, not mine); mutants `MISSING … g`, gate-first
+10. ~~`REPORT-retraction.md` with `## HOLES`~~ **DONE** — plus **F-RET-1/F-RET-2** handed back
+11. **Extra, not planned:** three bite tests (one per directive, each RED on the exact string) and a full
+    `--apply-all gates/superd-resolve` re-run → **10/10 RED**, so the comment sweep rotted no mutant.
+
+**UNIT COMPLETE — awaiting the reviewer's mutant pass. Read `REPORT-retraction.md` §5 before writing it:
+G-RET-b has no runnable mutant available (its whole input surface is under `gates/`), and the single-gate-
+file fallback will report the dir COVERED off G-RET-a's mutant alone.**
 
 ## 4. Traps I already know about (project memory, do not re-learn)
 

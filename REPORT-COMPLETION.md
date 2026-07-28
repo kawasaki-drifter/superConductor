@@ -1,6 +1,6 @@
-# REPORT-COMPLETION — superConductor (updated 2026-07-28, Track A CONVERGED — Q1 + Q2 + prover rounds 5–7 + coverage-invariant remediation 24MUT-P1)
+# REPORT-COMPLETION — superConductor (updated 2026-07-28, Track A CONVERGED — Q1 + Q2 + prover rounds 5–7 + coverage-invariant remediation 24MUT-P1 **and its follow-on 24MUT-P2**)
 
-**HEAD:** `c5b8c27`. This supersedes the `ecf31f6`/`6d8a59f` convergence report. Since then the two remaining
+**HEAD:** `3a14a7d`. This supersedes the `c5b8c27`/`ecf31f6`/`6d8a59f` convergence reports. Since then the two remaining
 QUEUED Track-A units landed and were mutant-accepted — the convergence condition `BUILD-QUEUE.md` names ("After
 Q1 + Q2: Track A is converged"): **Q1** (L0.5 blue/green slot-swap wired into superd — the last dead self-heal
 seam) and **Q2** (online store/loadout reopen — the last provision-surface truthfulness gap) — **then three
@@ -13,9 +13,17 @@ builder frontier is DRY: no gated-but-unbuilt unit remains, no `OPEN · BUILDER 
 QUEUED item is accepted, and **there is no open product defect.** What remains is entirely (a) reviewer/operator-lane
 rows worked (or, for the coverage part-2 observer, recorded for the operator) but still reading `OPEN` because
 Dave has not yet flipped `Status`, and (b) the long-standing LIVE/hardware edges — all stated below, none hidden.
-**One honesty caveat on "prover idle":** the 24MUT-P1 remediation (`c5b8c27`) is the newest movement; no prover
-pass has run SINCE it landed, so "prover idle" is asserted from the builder-frontier state, not yet
-independently re-confirmed by an out-of-loop pass over `c5b8c27`.
+**One honesty caveat on "prover idle" — and it is NOT idle at this HEAD.** The `c5b8c27` version of this
+report asserted "prover idle" over `c5b8c27` without an out-of-loop pass; that assertion did not survive. Prover
+pass 22 (`087bd23`) ran over the 24MUT-P1 remediation and found **24MUT-P2**: the coverage-mapping fix `c5b8c27`
+credits below (§4c) was itself insufficient — its `ls -A` "any file" fallback made `gates/worthalook` read
+COVERED off two `.md` PROSE mutants that `--apply-all` never ran (exit 2, "no mutants"). The reviewer remediated
+24MUT-P2 (`c15eeca`→`3a14a7d`): runnable `.sh` mutants CERTIFIED RED 2/2, the fallback re-keyed on a runnable
+`*.sh`, worthalook's deterministic tripwires un-parked (§4d). **So "prover idle" is still NOT independently
+established at this HEAD:** no out-of-loop pass has run SINCE the 24MUT-P2 remediation (`3a14a7d`) landed. The
+builder frontier is DRY (verified this pass: `go build ./...` exit 0, worthalook gate GREEN clean + mutants RED
+2/2, A03 at floor 13, tracked tree clean, no gated-but-unbuilt QUEUED unit), but true convergence is a fixed
+point only once a prover pass over `3a14a7d` finds nothing new — that is prover-lane, not builder-lane.
 
 The 2026-07-27 movements this still rests on: (1) an out-of-loop audit (docs/06) caught a real hole in a close
 the loop had made, fixed properly; (2) the at-rest seal, previously proven only as a UNIT, is now WIRED into
@@ -159,7 +167,10 @@ reviewer's own error.
   the `class == "measured"` compare at g13i:47 is load-bearing, not dead.
 - The `mutants.sh:76` coverage false-positive (single-gate-file dir `worthalook`, id `g`, mutants named `wal-*`)
   was fixed with a single-gate-file fallback (verified: an empty-`mutants/` single-gate dir still reads MISSING).
-  **`just mutants` now exits 0 tree-wide** — re-run and confirmed 0 this pass.
+  **`just mutants` now exits 0 tree-wide** — re-run and confirmed 0 this pass. **SUPERSEDED by §4d:** this very
+  fallback was `ls -A` (any file, incl. prose), which prover pass 22 (`087bd23`) proved insufficient — it read
+  worthalook COVERED off two `.md` prose "mutants" that `--apply-all` skipped (24MUT-P2). The genuine fix keys the
+  fallback on a runnable `*.sh`; see §4d.
 
 **RESIDUAL — operator-lane, recorded not built (24MUT-P1 fix part 2):** the coverage invariant still has NO
 per-round observer. `drive.sh` runs no `just`-exam per round (it gates convergence on "did source change"), so
@@ -168,6 +179,44 @@ wiring `just mutants` into the convergence stop-check is a `drive.sh` convergenc
 recommendation stands: fold the per-round observer for 24MUT-P1, 24TRIP-P2, and 24TRIP-P3 into one
 convergence-observer change. Ordering is safe — the coverage-mapping fix (part 3) landed first, so `just mutants`
 is already accurate and green and will not red every round on the worthalook false positive once part 2 lands.
+
+## §4d — The coverage fix had its own hole: 24MUT-P2 (found pass 22 `087bd23`, remediated `3a14a7d`)
+
+The 24MUT-P1 coverage-mapping fix (§4c) widened the single-gate fallback to `[ -n "$(ls -A "$mut_dir")" ]` —
+"any file counts as a recorded mutant." Prover pass 22 ran the mechanical pass the fix claimed to restore and
+found the widening had opened a NEW false-COVERED: `gates/worthalook` (a `//go:build gate` DETERMINISTIC unit,
+the sole `.md`-only single-gate mutant dir) held two PROSE `.md` files hand-asserting "Certified RED" that
+`--apply-all` never executed. Measured on the live tree: `--verify-coverage gates/worthalook` → exit 0 "all gates
+have a recorded mutant" while `--apply-all gates/worthalook` → exit 2 "no mutants in .../mutants". The two
+notions of "recorded mutant" had diverged, and worthalook sat in the gap — the same `docs/04` #3 shape as
+24MUT-P1 (a check inspecting the container, not the thing), reintroduced by the very fix for it. The finding was
+right and named the reviewer's own `c6a454e` widening as the cause.
+
+**Remediated (reviewer-lane, `c15eeca`→`f55a222`→`895f894`→`3a14a7d`), verified live this pass:**
+- The two prose `.md` files were deleted and replaced with runnable `.sh` mutants against `cmd/scd/worthalook.go`,
+  CERTIFIED RED 2/2 (`--apply-all gates/worthalook` → MUTANT PASS): `wal-accepts-post.sh` (disable the GET-only
+  guard so the pull endpoint answers POST — the Tier-2 push/interrupt channel `docs/01` §2.4 forbids → `TestGWALd_PullOnly`
+  reds) and `wal-nil-not-empty.sh` (`rows := []walRow{}` → `var rows []walRow`, empty record marshals `null` not
+  `[]` → `TestGWALb_EmptyRecordIsEmptyList` reds). Both use the build-and-boot idiom (the binary still serves), so
+  the RED is the wire effect, not a compile break. **Non-vacuity shown:** worthalook gate GREEN on the clean tree,
+  RED under each mutant — re-confirmed this pass (`go test -tags gate -run TestGWAL ./gates/worthalook/` → ok).
+- The `mutants.sh` single-gate fallback was re-keyed from `ls -A` to `ls "$mut_dir"/*.sh` — coverage now means the
+  same runnable thing `--apply-all` executes. Verified both halves: a prose-only single-gate dir reads MISSING
+  (exit 1); the legit livegate `.md`-only dirs (L2.3, provision, operator-runtime) are multi-gate with id-prefixed
+  mutants that pass the primary match and never reach the fallback. `just mutants` exit 0 tree-wide, re-confirmed.
+- worthalook's `TestGWALb`/`TestGWALd` tripwires were moved out of `just tripwire`'s "unreachable-per-round (LIVE)"
+  section — they are `-tags gate` DETERMINISTIC and were running NOWHERE despite being CI-runnable — into the
+  executed deterministic subset. `just tripwire` exit 0 with worthalook now observed each round.
+
+**DEFERRED (24MUT-P2 fix-property 3b), recorded not built — a gate-integrity decision, not declined work:** the
+worthalook CONTRACT froze five assertions; only a/b/d have test functions. **G-WAL-c** (deterministic content-derived
+order) and **G-WAL-e** (top-K bounded) have NO executable gate — a hole present at the unit's ORIGINAL acceptance,
+not created here. The reviewer declined to author them, correctly: writing an effect-gate against `agent.Rank`'s
+now-read shape is the core antipattern this regime forbids (`docs/03` §3), and the defensible sliver
+(order-stability across two GETs) is vacuous on the gate box's EMPTY record (`[]` == `[]`). Authoring a shaped or
+vacuous gate to close a checklist item is worse than naming the gap. This belongs to whoever can author them blind
+(or seed a record deliberately and certify a mutant) — reviewer/operator lane, and explicitly **not** builder work
+(a builder writes no gate at all). Named here so it is not lost between reports.
 
 ## §5 — What genuinely remains
 

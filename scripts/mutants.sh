@@ -98,7 +98,35 @@ verify_coverage() {
     # a livegate dir's box-deferred `.md` mutants are id-prefixed (multi-gate) and pass the primary
     # match above; only the single-gate fallback ever reached the `ls -A` form, and worthalook is the
     # sole dir that used it — so requiring a `.sh` here weakens nothing for livegate.
-    if [ "${gate_count}" -eq 1 ] && ls "${mut_dir}"/*.sh >/dev/null 2>&1; then
+    #
+    # AMENDED 2026-07-28 (builder finding F-RET-2 — see REVIEW-retraction-accept.md). The premise
+    # above, "with EXACTLY ONE gate file there is no other gate the mutants could belong to", is true
+    # of the gate FILE and false of the GATE: gates/retraction holds one file and TWO gates, and the
+    # `ls *.sh` form would have flipped it from MISSING to covered off a single G-RET-a mutant, leaving
+    # G-RET-b — the anti-vacuity half, the half that makes G-RET-a's green mean anything — certified by
+    # nothing. That is 24MUT-P2's own shape (an honest gate with an unobserved verdict) reappearing one
+    # layer up, in the same function that row corrected. So in the single-file case coverage is now
+    # decided per GATE: every top-level Test function in the file must be the -run target of some
+    # recorded .gate whose .sh sibling exists. Measured across all 18 single-gate-file dirs before
+    # landing: the only unit this newly flags is gates/worthalook (G-WAL-a), and it is a true flag.
+    if [ "${gate_count}" -eq 1 ]; then
+      uncovered=""
+      for t in $(grep -h '^func Test' "${gate}" | sed 's/^func \([A-Za-z0-9_]*\).*/\1/'); do
+        hit=0
+        for gf in "${mut_dir}"/*.gate; do
+          [ -f "${gf}" ] || continue
+          [ -f "${gf%.gate}.sh" ] || continue # a .gate with no runnable .sh certifies nothing
+          # -run patterns are unanchored regexes, '/'-split per subtest level; the top-level segment is
+          # what selects the Test function (gates/verbs-substance declares Top/Sub patterns).
+          p="$(head -1 "${gf}")"
+          if printf '%s\n' "${t}" | grep -Eq "${p%%/*}"; then hit=1; break; fi
+        done
+        [ "${hit}" -eq 0 ] && uncovered="${uncovered} ${t}"
+      done
+      if [ -z "${uncovered}" ]; then
+        continue
+      fi
+      missing="${missing}${uncovered}"
       continue
     fi
     missing="${missing} ${id}"

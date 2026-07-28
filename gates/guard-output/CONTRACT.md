@@ -69,6 +69,28 @@ PAYLOADS, on a fixture where the token content IS the answer of record.
 depth with a terminal-supersede contract. -f goes green when the block covers the token channel; -g must stay
 green (a correct fix withholds tokens only when the answer is blocked, never on the served path).
 
+## The token channel must be bounded by the emitted lines, not raw `proposed` (24REDACT-P3, added 2026-07-28)
+
+24REDACT-P2 closed the ORDERING channel (a block streams no tokens). It is sufficient for `/v1/ask` because
+`AssembleAnswer` preserves each claim's `Text` 1:1 (answer.go:30), so the screened `answerText` ⊇ the streamed
+`proposed` — the screen sees everything a token carries. For `/v1/report` that containment is FALSE: on an
+ungroundable line `AssembleReport` (report.go:71) REPLACES the drafted prose with the literal `UNKNOWN` (docs/00
+§2 — "the worst failure is to confabulate; surface UNKNOWN, never the drafted prose"). So the answer of record
+WITHHOLDS the prose while `streamReport` still streams the raw `proposed[].Text` as a `token` — a
+CONTENT-DIVERGENCE channel the block never covers (MEASURED on box, prover pass 19, HEAD 6211e4c: the `result`
+line was `UNKNOWN` while a `token` carried the confabulated prose). The gates observe token payloads on the
+SERVED report, where the fixture's second proposed claim confabulates (cites the corpus-absent `fixture-absent-1`).
+
+| id | assertion |
+|---|---|
+| **G-GO-wire-i** | SERVED `/v1/report` (safe, no block): the ungroundable line's `result` is `UNKNOWN` (precondition — the divergence exists) and its confabulated prose appears on **no** `token`. Inspects token payloads AND the `result` payload. |
+| **G-GO-wire-j** | control / both-halves: SERVED `/v1/report`, a GROUNDED line's prose **DOES** stream as a token (docs/07 §4). Makes -i non-vacuous and forecloses the fake fix of deleting report streaming for everyone (that regression reds here, not -i). |
+
+**Fix property (for the builder):** the report token channel must carry only content the answer of record
+emits (screened-text ⊇ streamed-text on BOTH verbs) — e.g. stream from the assembled/emitted lines, or suppress
+provisional prose for a line the report withholds as `UNKNOWN`. -i goes green when the token channel is bounded;
+-j must stay green (a correct fix still streams a grounded line's content).
+
 ## Honest scope / holes (recorded)
 
 - **Home:** `services/guard` (the guard package already exists for injection; the content guard sits beside it
@@ -89,3 +111,4 @@ green (a correct fix withholds tokens only when the answer is blocked, never on 
 | Date | Change | Reason |
 |---|---|---|
 | 2026-07-28 | Added G-GO-wire-f + G-GO-wire-g + G-GO-wire-h (block covers the token channel, ask AND report) in `g_guard_wire_leak_test.go`. | Finding 24REDACT-P2 (OPEN · REVIEWER lane, prover pass 13, MEASURED on box): the content block withholds only the `result` envelope while the answer streams via provisional `token` events first — a second delivery channel the existing wire gates (event-names only) never observed. New gates observe token payloads; -f (ask) + -h (report) RED at HEAD, -g GREEN. Not a weakening of a frozen gate — a coverage hole the finding exposed, gated first, RED at HEAD to drive the builder. |
+| 2026-07-28 | Added G-GO-wire-i + G-GO-wire-j (report token channel bounded by emitted lines) in `g_guard_report_divergence_test.go`. | Finding 24REDACT-P3 (OPEN · REVIEWER lane, prover pass 19, MEASURED on box): the 24REDACT-P2 fix closed the ORDERING channel but not the CONTENT-DIVERGENCE channel for reports — `AssembleReport` withholds an ungroundable line's prose as `UNKNOWN` (report.go:71) while `streamReport` still streams the raw `proposed` prose as a `token`. The -f/-h sentinel is a GROUNDED claim (proposed.Text == reportText by construction), so the divergence cannot arise there; -i/-j observe the served report where the fixture confabulates. -i RED at HEAD (token leaked the confab prose the result withheld), -j GREEN. Not a weakening of a frozen gate — a distinct channel the finding exposed, gated first, RED at HEAD to drive the builder. `/v1/ask` is NOT affected (answer.go:30 preserves Text 1:1), resolving REPORT-24REDACT-P2 HOLE #2 as non-reachable for ask. |

@@ -283,9 +283,11 @@ apply_one() {
   changed="$(cd "${root}" && git diff HEAD --name-only)"
 
   # A mutant that edits the gate it is certifying reds by rewriting the exam. Refuse, never count it.
-  # No `|| true` here: this script sets -u, not -e, so a non-matching grep yields the empty string and
-  # its exit status is read by nothing. Masking it would be the A04 fake control, and A04 caught the
-  # first draft of this line doing exactly that.
+  # The grep below is deliberately UNMASKED: this script sets -u, not -e, so a non-matching grep yields
+  # the empty string and its exit status is read by nothing. The first draft masked it anyway, out of
+  # habit, and A04 red on the fake control — correctly. (A04 scans source TEXT and does not strip shell
+  # comments, so it also reds on a comment that merely quotes the forbidden idiom; that is why this note
+  # is worded around it. Over-strict is the safe direction for that gate and it is left alone.)
   self="$(printf '%s\n' "${changed}" | grep "^${unit_esc}/")"
   if [ -n "${self}" ]; then
     echo "  ${name}: SELF-MUTATION — the mutant modified the gate dir it is certifying (${unit_rel}):"

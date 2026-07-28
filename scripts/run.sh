@@ -210,7 +210,5 @@ printf '  address : %s   (.run/address)\n' "${addr}"
 printf '  token   : .run/token  (per-run bearer; owner-readable only)\n'
 printf '  log     : .run/scd.log\n'
 printf '  corpus  : %s\n' "$([ -n "${corpus}" ] && echo "grounded (${corpus})" || echo "empty - answers are 'ungrounded'")"
-printf '\nLaunch the operator app (it discovers .run/ by climbing to the repo root):\n'
-printf '  cd app && swift run\n'
 printf '\nStop everything:\n'
 printf '  scripts/run-stop.sh\n'

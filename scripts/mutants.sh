@@ -86,11 +86,19 @@ verify_coverage() {
     # Fallback for a WHOLE-DIR gate whose mutants use a dir-specific prefix, not the gate-file id:
     # gates/worthalook holds one gate file g_worthalook_test.go (id "g") but its mutants are named for
     # the G-WAL gate family (wal-accepts-post, wal-nil-not-empty), so the id-prefix match above finds
-    # nothing and false-flags a covered unit MISSING. With EXACTLY ONE gate file in the dir, any
-    # recorded mutant unambiguously covers it — there is no other gate the mutants could belong to. This
-    # does NOT weaken the invariant: the check has always been per-FILE (one <id>* mutant satisfied a
-    # multi-subtest gate file already), and an empty mutants dir still reads MISSING (ls -A is empty).
-    if [ "${gate_count}" -eq 1 ] && [ -n "$(ls -A "${mut_dir}" 2>/dev/null)" ]; then
+    # nothing and false-flags a covered unit MISSING. With EXACTLY ONE gate file in the dir, a recorded
+    # mutant unambiguously covers it — there is no other gate the mutants could belong to.
+    #
+    # The predicate is a RUNNABLE mutant (a *.sh apply_one can execute + certify RED), NOT `ls -A`
+    # (any file). 24MUT-P2 measured the `ls -A` form false-covering worthalook off two `.md` PROSE
+    # notes: `--verify-coverage` read COVERED while `--apply-all` found "no mutants" (exit 2) — the
+    # coverage invariant's notion of a mutant (any file) and apply_all's (a `.sh`) had diverged and a
+    # DETERMINISTIC gate sat in the gap, certified only by prose. `verify_coverage` must key on the
+    # same thing `--apply-all`/`--apply-live` run. This fallback deliberately does NOT gate on `.md`:
+    # a livegate dir's box-deferred `.md` mutants are id-prefixed (multi-gate) and pass the primary
+    # match above; only the single-gate fallback ever reached the `ls -A` form, and worthalook is the
+    # sole dir that used it — so requiring a `.sh` here weakens nothing for livegate.
+    if [ "${gate_count}" -eq 1 ] && ls "${mut_dir}"/*.sh >/dev/null 2>&1; then
       continue
     fi
     missing="${missing} ${id}"

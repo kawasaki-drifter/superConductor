@@ -1,5 +1,6 @@
 import SwiftUI
 import AppKit
+import Combine   // @Published/ObservableObject: explicit under MEMBER_IMPORT_VISIBILITY (SE-0444), no longer transitively re-exported by SwiftUI
 
 // superConductor operator app — L5, first cut: the ASK surface, working end to end.
 //

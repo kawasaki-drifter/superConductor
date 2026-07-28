@@ -42,9 +42,27 @@ There is **no `GATES.md`** in `gates/runsh-banner/` — the gate table lives in 
    **box-deferred**, recorded as deferred, never counted as passed.
 6. Commit. Then `REPORT-Q4-runsh-banner.md`.
 
+## DONE — 3/3 green at `bb7a1a8`
+
+Steps 1-6 executed. Obligations 1 and 2 measured (2-deletion diff, one hunk at `@@ -210,7 +210,5 @@`;
+`gates/L1.3` byte-unmodified). Obligation 3 **discharged by execution, not deferral**: Ollama +
+`olmo3-instruct:7b` are resident here, so `TestG13k` (2/2) and `TestG13j` (2/2) were RUN live —
+`G13k_control` drives `just run` end-to-end and asserts the banner prints, which is the only observer of
+this edit that executes rather than scans. `REPORT-Q4-runsh-banner.md` written. Awaits the mutant pass.
+
 ## HOLES
 
 *(filled as they are found; the report carries them to the reviewer)*
+
+- **F-Q4-1 — `scripts/run.sh:6` carries the same measured-false claim, NOT touched.** The header comment
+  says the app finds `.run/` by walking up (Wire.swift) or via `SC_RUN_DIR`; accurate about the algorithm
+  (`Wire.swift:54-70`), false about the outcome for the sandboxed shell (`24BUNDLE-P1`). Left alone for two
+  reasons: acceptance obligation 1 bounds the diff to the banner block, and `docs/04` #5 forbids answering
+  a stale comment by widening a scanner over comment prose. Third instance of the shape after `F-Q3-1` and
+  `24BUNDLE-P2` — needs an `OPEN-FINDINGS` row, which is not a builder's pen.
+- **H-q4-scope — nothing in the repo now documents how to launch the operator shell.** Correct today
+  (Track B NOT-QUEUED, `24BUNDLE-P3` open); `G-Q4-b` will red for whoever puts it back in this banner,
+  which is the ruling working as designed.
 
 - **H-q4-b-heading — the gates do not observe the heading I am deleting.** G-Q4-a and G-Q4-b both key on
   `:214`; `:213` matches no scanner. So deleting it is a *builder judgement*, not a gate requirement, and

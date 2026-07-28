@@ -1,12 +1,15 @@
-# REPORT-COMPLETION — superConductor (updated 2026-07-28, Track A CONVERGED — Q1 + Q2 accepted)
+# REPORT-COMPLETION — superConductor (updated 2026-07-28, Track A CONVERGED — Q1 + Q2 + prover rounds 5–7 accepted)
 
-**HEAD:** `0a465fd`. This supersedes the 2026-07-27 post-audit report. Since then the two remaining QUEUED
-Track-A units landed and were mutant-accepted, which is the convergence condition `BUILD-QUEUE.md` names
-("After Q1 + Q2: Track A is converged"): **Q1** (L0.5 blue/green slot-swap wired into superd — the last dead
-self-heal seam) and **Q2** (online store/loadout reopen — the last provision-surface truthfulness gap). The
-builder frontier is now DRY: no gated-but-unbuilt unit remains, no `OPEN · BUILDER lane` finding is open, and
-every QUEUED item is accepted. What is NOT closed is one **reviewer-lane** defect (24REDACT-P2) and the
-long-standing LIVE/hardware edges — both stated below, neither hidden.
+**HEAD:** `ecf31f6`. This supersedes the `796d099` convergence report. Since then the two remaining QUEUED
+Track-A units landed and were mutant-accepted — the convergence condition `BUILD-QUEUE.md` names ("After Q1 + Q2:
+Track A is converged"): **Q1** (L0.5 blue/green slot-swap wired into superd — the last dead self-heal seam) and
+**Q2** (online store/loadout reopen — the last provision-surface truthfulness gap) — **and then three further
+out-of-loop prover findings (rounds 5–7) were driven to accepted-and-mutant-certified: 24REDACT-P2, 24REDACT-P3,
+and 24REC-P3.** The previous report named 24REDACT-P2 as "the one open live defect"; it is now closed. The
+builder frontier is DRY: no gated-but-unbuilt unit remains, no `OPEN · BUILDER lane` finding is open, every
+QUEUED item is accepted, and **there is no open product defect.** What remains is entirely (a) reviewer-lane rows
+worked to completion but still reading `OPEN` because Dave has not yet flipped `Status`, and (b) the long-standing
+LIVE/hardware edges — both stated below, neither hidden.
 
 The 2026-07-27 movements this still rests on: (1) an out-of-loop audit (docs/06) caught a real hole in a close
 the loop had made, fixed properly; (2) the at-rest seal, previously proven only as a UNIT, is now WIRED into
@@ -97,19 +100,49 @@ the operational level.
   not green), so a record-carry regression reds the tripwire between prover passes. (The reviewer's wiring was
   left uncommitted at `f642b62`; preserved at `0a465fd` before a mutant pass could revert it.)
 
+## §4b — The second audit wave: prover rounds 5–7 (24REDACT-P2/P3, 24REC-P3), all accepted + mutant-certified
+
+After Q1 + Q2, three more out-of-loop prover findings landed and were driven to acceptance — the method
+continuing to catch the loop's own overstatements on the served path and the tamper-evidence core.
+
+- **24REDACT-P2 (MED, latent HIGH) — CLOSED, ACCEPTED `a8127e7`.** The content-refusal block leaked via the
+  provisional `token` SSE pre-stream: `streamAnswer`/`streamReport` streamed raw generation as `token` events
+  BEFORE `screenAndMaybeBlock`, so a block withheld the `result` envelope while the answer content had already
+  crossed the wire — `gates/guard-output` GREEN throughout (a green-lie, prover pass 13). **Fixed** by screening
+  before streaming provisional tokens (`410a3f8`); the block now covers the token channel (G-GO-wire-f/-g/-h,
+  mutant-certified). A side-finding surfaced en route and was fixed in the same pass: `verbs-substance` had gone
+  silently RED because `run.sh` dropped `${SCD_BUILD_TAGS}` and booted the PROD binary — restored at `88413f0`.
+- **24REDACT-P3 (MED) — CLOSED, ACCEPTED `d1167d3`.** A distinct content-divergence leak on the REPORT token
+  channel: confab/prose lines leaked as `token` events that the emitted (screened) report did not contain.
+  **Fixed** by bounding the report token loop to emitted lines (`streamReport` guards on
+  `rep.Lines[i].Text == agent.Unknown`, keeping `range proposed` so the P2 mutant still applies) — `191377d`;
+  G-GO-wire-i/-j mutant-certified.
+- **24REC-P3 (MED) — CLOSED, ACCEPTED `ecf31f6`.** The authenticated record anchor (24REC-P2/24WIRE-P1) defeated
+  a FORGED anchor but not a DELETED one: a keyed (production sealed) store whose `record` AND `record_anchor`
+  tables were both dropped read as a CLEAN COLD appliance, because `VerifyRecord`'s `!present` branch never
+  consulted whether a key was installed (prover pass 7, round 7). The CLOSED "authenticated tamper-evidence
+  defeats an attacker who rewrites both" claim was overstated. **Fixed** by writing a MAC'd genesis anchor
+  (count=0) at keying plus a `record_keyed` marker, so anchor-absence-while-keyed is unambiguous tamper, not cold
+  (`fea244b`). G-L2.2i teeth + two controls green; the reviewer's mutant pass drove 4 new mutants RED
+  (`--apply-all gates/L2.2` all 12 RED) — the idempotency mutant (`g-l22i-genesis-not-idempotent`) proving the
+  marker-gated reopen guard is load-bearing, exactly the near-miss the builder's report flagged.
+
 ## §5 — What genuinely remains
 
-- **24REDACT-P2 (MED, latent HIGH) — OPEN · REVIEWER lane, the one live product defect.** The content-refusal
-  block leaks via the provisional `token` SSE pre-stream: `streamAnswer`/`streamReport` stream raw generation
-  as `token` events BEFORE `screenAndMaybeBlock`, so a block withholds the `result` envelope while the answer
-  content has already crossed the wire — `gates/guard-output` GREEN throughout (a green-lie). MEASURED on box
-  (prover pass 13). Bounded today (single trusted operator, loopback, op-access-liftable) but latent HIGH once
-  a block reaches a non-operator sink. This is reviewer work (gate the fix: block must cover EVERY answer
-  channel; the wire gate must assert no `token` event carries the blocked content); the builder frontier does
-  not own it. **Not closed — the honest single hole in an otherwise-converged Track A.**
-- **Status not yet flipped by the operator:** 24PROV-P2, 24PROV-P3, 24TRIP-P2, 24TRIP-P3 are all worked to
-  completion (reviewer lane) but still read `OPEN` in `OPEN-FINDINGS.md` — Dave sets `Status`, not the loop.
-  Their bodies are authoritative; the fixes shipped.
+**No open product defect.** Every OPEN row below is worked to completion on the reviewer lane and reads `OPEN`
+only because Dave has not yet flipped `Status` — Dave sets `Status`, not the loop; the row bodies are
+authoritative and the fixes have shipped.
+
+- **Status not yet flipped by the operator (reviewer-lane, all worked to completion):**
+  - **24REC-P3** — genesis anchor + `record_keyed` marker; G-L2.2i mutant-certified (`ecf31f6`). Tightly coupled
+    to 24PROV-P2 (same `!present` branch); the direct drop-both is now refused on a keyed store.
+  - **24PROV-P2** — the online-ingest reopen route to the same defect; fixed by Q2's `carryRecord` (the reopen
+    preserves the record + anchor across the corpus-file swap rather than recreating them empty).
+  - **24TRIP-P3** — the online-reopen route now has a per-round `just tripwire` observer (G-REOPEN-g
+    host-independent + G-REOPEN-e sealed, SKIP classified `UNREACHABLE-PER-ROUND` not green).
+  - **24PROV-P3, 24TRIP-P2** — worked to completion in the Q2 / antipattern-tripwire passes; awaiting Status.
+  Their bodies are authoritative; the fixes shipped. This is bookkeeping the loop cannot self-close (`23META-M1`
+  doctrine: the loop finds and fixes; the operator sets `Status`).
 - **24WIRE-P1 part 2** — SE key-custody upgrade (the seal effect ships; SE-grade custody is the next pass).
 - **A03 at its floor (13, expected-RED, no regression from Q1/Q2):** grounding/prompts/agent API surface,
   plugin (L4 deferred), a `MakeOrphanScratchForTest` seam, `guard.Unspotlight` (24INJ-P2), and the *ephemeral*
@@ -122,19 +155,26 @@ the operational level.
 
 ## Bottom line
 
-**Track A is converged.** The at-rest security core — the product's central promise — is built, proven on the
-M5 at every layer, and wired into the served store (a provisioned mission's data is ciphertext at rest, proven
-live via G-L23h, fail-open caught). The record is tamper-evident against wipe/truncation/drop as well as edits.
-The served retrieval is query-aware. Injection defence is on the served path with a correct data-frame. And
-with Q1 + Q2 the last two operational timestamp-lies are closed: the blue/green self-heal seam is a real
-broker remediation with auto-revert, and provisioning now takes effect on the RUNNING box without a restart —
-in-flight-safe, fail-closed, seal-preserving, and record-preserving (the append-only audit trail survives an
-online re-ingest, the exact wipe-reads-as-cold defect prover pass 16 caught). Every closed finding has a gate
-that reds against its exact defect; A03 sits at its expected floor with no Q1/Q2 regression.
+**Track A is converged, and the builder frontier is dry with no open product defect.** The at-rest security
+core — the product's central promise — is built, proven on the M5 at every layer, and wired into the served
+store (a provisioned mission's data is ciphertext at rest, proven live via G-L23h, fail-open caught). The record
+is tamper-evident against wipe/truncation/drop as well as edits, and — since round 7 — against the drop-BOTH
+(record + anchor) attack on a keyed store, which formerly read as cold. The served retrieval is query-aware.
+Injection defence is on the served path with a correct, readable data-frame, and the content-refusal block now
+covers EVERY answer channel including the provisional `token` SSE pre-stream on both the answer and report paths
+(24REDACT-P2/P3) — the green-lie the previous report named as its one open hole is closed. With Q1 + Q2 the last
+two operational timestamp-lies are closed: the blue/green self-heal seam is a real broker remediation with
+auto-revert, and provisioning takes effect on the RUNNING box without a restart — in-flight-safe, fail-closed,
+seal-preserving, and record-preserving (the append-only audit trail survives an online re-ingest, the exact
+wipe-reads-as-cold defect prover pass 16 caught). Every closed finding has a gate that reds against its exact
+defect; A03 sits at its expected floor (13) with no Q1/Q2/round-5–7 regression.
 
-**The one thing not closed, stated plainly:** 24REDACT-P2 — the content-refusal block leaks via the
-provisional token pre-stream (a green-lie in `gates/guard-output`, MEASURED on box). It is REVIEWER-lane work,
-bounded today but latent HIGH; the builder frontier does not own it, and it is the reason this is "Track A
-converged" and not "the project is done." The most honest thing in this report remains its posture: the
-method caught the loop overstating closes before (24REC-P1) and caught a still-live one now (24REDACT-P2), and
-both are recorded as open truth rather than defended or buried.
+**What is not closed, stated plainly:** nothing on the product. The remaining `OPEN` rows (24REC-P3, 24PROV-P2,
+24PROV-P3, 24TRIP-P2, 24TRIP-P3) are all reviewer-lane, worked to completion and mutant-certified, awaiting only
+Dave's `Status` flip — a bookkeeping act the loop cannot perform for itself. The genuine remaining edges are the
+LIVE/hardware items that were never loop work: SE-grade key custody (24WIRE-P1 part 2, the seal EFFECT ships;
+the KEY-custody hardening is the next scoped pass), and the optional hardware UAT (thermal experiment, tier-swap
+under load, Q1's real-bad-deploy slot-swap). The most honest thing in this report remains its posture: the
+method caught the loop overstating closes before (24REC-P1) and again on the tamper-evidence core (24REC-P3, the
+"defeats an attacker who rewrites both" claim was overstated for the drop-both case) — both recorded as truth,
+fixed, and mutant-certified rather than defended or buried.

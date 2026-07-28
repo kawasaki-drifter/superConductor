@@ -156,11 +156,16 @@ func provisionSealedStore(sealedPath, keyFile, missionID string, seCustody bool)
 
 	// Upgrade the record anchor from structural to AUTHENTICATED (24REC-P2). Derive the anchor MAC key from
 	// the mission DEK (which is SE-protected under -se-custody, or PBKDF2-derived otherwise) so a DDL
-	// attacker who rewrites the anchor cannot forge its MAC. HKDF-style: hash the DEK with a domain label.
+	// attacker who FORGES the anchor cannot forge its MAC. HKDF-style: hash the DEK with a domain label. The
+	// install also persists the keyed marker + genesis anchor (24REC-P3) so a DELETED anchor on this keyed
+	// store is detected as tamper rather than read cold — fail if that persistence cannot be written.
 	ah := sha256.Sum256(append([]byte("sc-anchor:"+missionID+":"), dek...))
 	anchorKey := ah[:]
 	defer scrub(anchorKey)
-	sealed.InstallAnchorKey(anchorKey)
+	if err := sealed.InstallAnchorKey(anchorKey); err != nil {
+		_ = sealed.Close()
+		return nil, nil, nil, fmt.Errorf("install record anchor key: %w", err)
+	}
 
 	return sealed.Store, sealed, keyShred, nil
 }

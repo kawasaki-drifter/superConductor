@@ -26,10 +26,13 @@ import (
 //
 // HONEST LIMIT: with no MAC key (the unsealed store today) the anchor is STRUCTURAL — it catches an attacker
 // who truncates/wipes `record` but does NOT also rewrite the anchor row. A DDL attacker who rewrites BOTH,
-// with no external key, returns the store to the cold-shaped state. Authenticated tamper-evidence (defeating
-// that attacker) needs the sealed mission key MAC-ing the anchor, which lands with the seal wiring
-// (24WIRE-P1). Until then: structural detection, honestly bounded. The L2.3 seal is the at-rest
-// confidentiality backstop (docs/00 §3); it and the anchor compose, neither replaces the other.
+// with no external key, returns the store to the cold-shaped state. The sealed mission key MAC-ing the anchor
+// (24WIRE-P1) authenticates a PRESENT anchor, so it defeats a FORGED/rewritten one — but NOT a DELETED one on
+// its own: VerifyRecord's `!present` branch judges absence before the MAC is read. The DROP-both case on a
+// keyed store is closed by a persisted genesis anchor + the out-of-record-table record_keyed marker (24REC-P3,
+// InstallAnchorKey/ensureKeyedGenesis): a cold keyed store reads present=true, a WIPED one reads present=false
+// with the surviving marker attesting the store was keyed — so absence is tamper, not cold. The L2.3 seal is
+// the at-rest confidentiality backstop (docs/00 §3); it and the anchor compose, neither replaces the other.
 
 const genesisPrevHash = "" // the row before the first row hashes over an empty prev
 
@@ -52,9 +55,11 @@ func chainRow(seq int64, id string, timeNS int64, kind, class string, data []byt
 
 // anchorMACKey is the key that authenticates the record anchor (24REC-P2). When nil (the unsealed store
 // today), the anchor is written with a fixed structural tag and provides STRUCTURAL detection only — it
-// catches an attacker who truncates/wipes the record but does not also rewrite the anchor row. When the
+// catches an attacker who truncates/wipes the record but does not also REWRITE the anchor row. When the
 // sealed mission key is present (24WIRE-P1), InstallAnchorKey installs it and the anchor is HMAC-authenticated,
-// defeating an attacker who rewrites both. The key is process-local, never persisted in the DB.
+// so a present anchor cannot be FORGED. The MAC does NOT by itself defeat an attacker who DELETES the anchor:
+// absence is adjudicated before the MAC is read. The genesis anchor + record_keyed marker (24REC-P3) close
+// that DELETE-both hole on a keyed store. The key is process-local, never persisted in the DB.
 var _ = "anchor" // keep gofmt anchor for the block below
 
 // anchorMAC computes the anchor's authentication tag over (count, tail_hash). With a key it is HMAC-SHA256;
@@ -76,9 +81,82 @@ func (s *Store) anchorMAC(count int64, tailHash string) string {
 }
 
 // InstallAnchorKey installs the MAC key that authenticates the record anchor (called by the sealed store once
-// the mission key is available, 24WIRE-P1). Until then the anchor is structural-only.
-func (s *Store) InstallAnchorKey(key []byte) {
+// the mission key is available, 24WIRE-P1). Until then the anchor is structural-only. On the FIRST keying of a
+// store it also persists the keyed marker + genesis anchor (24REC-P3, ensureKeyedGenesis) so a later
+// anchor-absence on this keyed store is detectable as tamper rather than read cold. It is called on every open
+// of a keyed store (provision re-installs the mission key each open); after the first it is idempotent — it
+// NEVER re-writes the genesis, so a wiped anchor stays absent and detectable.
+func (s *Store) InstallAnchorKey(key []byte) error {
 	s.anchorKey = append([]byte(nil), key...)
+	return s.ensureKeyedGenesis(context.Background())
+}
+
+// keyedMarkerMAC authenticates the record_keyed marker over a fixed domain label with the installed anchor key.
+// Its presence — not this tag — drives the tamper decision (a forged marker only helps the defender, by making
+// a store LOOK keyed); the MAC is retained so a forged/absent-key marker can be distinguished if ever needed.
+func (s *Store) keyedMarkerMAC() string {
+	m := hmac.New(sha256.New, s.anchorKey)
+	m.Write([]byte("sc-record-keyed:v1"))
+	return "hmac:" + hex.EncodeToString(m.Sum(nil))
+}
+
+// keyedMarkerPresent reports whether the record_keyed marker row exists — i.e. whether this store was ever
+// committed to keyed (authenticated) mode. It survives a DROP TABLE record / DROP TABLE record_anchor (separate
+// table), which is exactly what lets VerifyRecord tell a WIPED keyed store from a genuinely-cold one.
+func (s *Store) keyedMarkerPresent(ctx context.Context) (bool, error) {
+	var one int
+	switch err := s.db.QueryRowContext(ctx, `SELECT 1 FROM record_keyed WHERE id = 0`).Scan(&one); err {
+	case sql.ErrNoRows:
+		return false, nil
+	case nil:
+		return true, nil
+	default:
+		return false, fmt.Errorf("record keyed-marker read: %w", err)
+	}
+}
+
+// ensureKeyedGenesis persists, on the FIRST keying of a store, the keyed marker AND (if no anchor yet exists) a
+// genesis anchor row (count=0, tail=genesis, MAC'd). Together these make anchor-absence on a keyed store
+// unambiguous tamper (24REC-P3): the genesis anchor gives a cold keyed store present=true (so it verifies
+// clean), while the marker — which survives the drop-both that destroys record+record_anchor — records that the
+// store WAS keyed, so a later present=false is a WIPE. It is idempotent by the marker: once the marker exists it
+// returns without touching the anchor, so a reopen after a wipe does NOT re-mint the genesis and re-hide the
+// tamper. It does not clobber an existing populated anchor (only writes genesis when record_anchor is empty).
+func (s *Store) ensureKeyedGenesis(ctx context.Context) error {
+	present, err := s.keyedMarkerPresent(ctx)
+	if err != nil {
+		return err
+	}
+	if present {
+		return nil // already committed to keyed mode — never re-write the genesis (a wiped anchor must stay absent)
+	}
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("keyed genesis: begin tx: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	if _, err := tx.ExecContext(ctx,
+		`INSERT INTO record_keyed (id, mac) VALUES (0, ?) ON CONFLICT(id) DO NOTHING`, s.keyedMarkerMAC()); err != nil {
+		return fmt.Errorf("keyed genesis: write marker: %w", err)
+	}
+	var have int
+	if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM record_anchor WHERE id = 0`).Scan(&have); err != nil {
+		return fmt.Errorf("keyed genesis: read anchor: %w", err)
+	}
+	if have == 0 {
+		// A cold keyed store carries a genesis anchor so present=true; a real anchor (from Append/carry) is
+		// left untouched. tail_hash is genesisPrevHash — the same empty tail VerifyRecord walks to on 0 rows.
+		if _, err := tx.ExecContext(ctx,
+			`INSERT INTO record_anchor (id, count, tail_hash, mac) VALUES (0, 0, ?, ?) ON CONFLICT(id) DO NOTHING`,
+			genesisPrevHash, s.anchorMAC(0, genesisPrevHash)); err != nil {
+			return fmt.Errorf("keyed genesis: write genesis anchor: %w", err)
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("keyed genesis: commit: %w", err)
+	}
+	return nil
 }
 
 // carryRecord copies the append-only record — every row plus the out-of-table anchor — VERBATIM from src
@@ -283,7 +361,18 @@ func (s *Store) VerifyRecord(ctx context.Context) error {
 		if count > 0 {
 			return fmt.Errorf("record verify: %d rows present but the anchor is missing — the high-water anchor was removed (record_anchor dropped); the trail cannot be attested", count)
 		}
-		return nil // genuinely cold: no rows, no anchor
+		// count==0 AND no anchor. On an UNSEALED store this is a genuinely-cold appliance. But a KEYED store
+		// persists a genesis anchor at InstallAnchorKey (24REC-P3): if it was ever keyed yet the anchor is now
+		// absent, the anchor (and record) tables were DROPPED — a WIPE of a keyed store reads byte-cold otherwise.
+		// The record_keyed marker survives that drop-both (separate table), so its presence disambiguates.
+		keyed, kerr := s.keyedMarkerPresent(ctx)
+		if kerr != nil {
+			return kerr
+		}
+		if keyed {
+			return fmt.Errorf("record verify: the store is keyed but the record anchor is absent — a keyed store's genesis anchor must persist, so its absence means record and record_anchor were dropped (DROP TABLE record; DROP TABLE record_anchor): the authenticated trail was destroyed and reads cold")
+		}
+		return nil // genuinely cold: no rows, no anchor, never keyed
 	}
 	if !authentic {
 		return fmt.Errorf("record verify: anchor MAC does not verify — the high-water anchor was tampered (count=%d, tail=%q)", anchorCount, short(anchorTail))

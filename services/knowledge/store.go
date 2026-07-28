@@ -125,7 +125,7 @@ CREATE INDEX IF NOT EXISTS record_time ON record(time_unix_ns);
 
 -- APPEND-ONLY, enforced at the storage layer. The record is the audit trail; an audit trail you can
 -- edit is a diary. There is also no Update/Delete/Set Go method (gate G2.2a) — this is the second,
--- deeper line: raw DML (UPDATE/DELETE) is refused; raw DDL is DETECTED by VerifyRecord — the hash chain (middle edits) + the out-of-table anchor (wipe/tail-truncation, 24REC-P2), not prevented; authenticated fully only once the anchor is MAC-keyed by the sealed mission key (24WIRE-P1).
+-- deeper line: raw DML (UPDATE/DELETE) is refused; raw DDL is DETECTED by VerifyRecord — the hash chain (middle edits) + the out-of-table anchor (wipe/tail-truncation, 24REC-P2), not prevented; a PRESENT anchor is FORGE-resistant once MAC-keyed by the sealed mission key (24WIRE-P1), and a DELETED anchor on a keyed store is caught by the genesis anchor + record_keyed marker (24REC-P3).
 CREATE TRIGGER IF NOT EXISTS record_no_update
 	BEFORE UPDATE ON record
 	BEGIN SELECT RAISE(ABORT, 'record is append-only (docs/02 L2.2)'); END;
@@ -138,16 +138,33 @@ CREATE TRIGGER IF NOT EXISTS record_no_delete
 -- chain CANNOT see because both leave a self-consistent surviving chain: a FULL WIPE (0 rows reads as a
 -- cold appliance) and TAIL-TRUNCATION (deleting the newest rows keeps count==lastSeq). VerifyRecord
 -- cross-checks the walked chain against this anchor: an empty/short record fails when the anchor says N
--- rows with tail hash H existed. SEPARATE table (survives DROP TABLE record); the mac authenticates it
--- so a DDL-capable attacker who ALSO rewrites the anchor is defeated ONLY when a MAC key is present (the
--- sealed mission key, 24WIRE-P1). With no key (unsealed store today) the anchor is STRUCTURAL detection —
--- it catches an attacker who truncates/wipes record but does not also rewrite the anchor; it is NOT proof
--- against one who rewrites both. Single-row invariant: id=0.
+-- rows with tail hash H existed. SEPARATE table (survives DROP TABLE record); the mac authenticates a
+-- PRESENT anchor so a DDL-capable attacker who REWRITES/FORGES it is defeated ONLY when a MAC key is present
+-- (the sealed mission key, 24WIRE-P1). With no key (unsealed store today) the anchor is STRUCTURAL detection.
+-- The MAC does not by itself defeat DELETION of the anchor (absence is judged before the MAC is read) — that
+-- DROP-both case on a keyed store is closed by the genesis anchor + record_keyed marker below (24REC-P3).
+-- Single-row invariant: id=0.
 CREATE TABLE IF NOT EXISTS record_anchor (
 	id         INTEGER PRIMARY KEY CHECK (id = 0),
 	count      INTEGER NOT NULL,
 	tail_hash  TEXT    NOT NULL,
 	mac        TEXT    NOT NULL
+);
+
+-- The KEYED marker (24REC-P3). A single MAC'd row written ONCE, at the first InstallAnchorKey, that records
+-- "this store was committed to keyed (authenticated) mode". It exists to defeat DROP-BOTH on a keyed store:
+-- the record ANCHOR authenticates a PRESENT anchor, but says nothing about an ABSENT one — VerifyRecord's
+-- not-present branch adjudicates absence BEFORE the MAC is read, so DROP TABLE record + DROP TABLE record_anchor
+-- on a keyed store reopened empty would read cold (present=false, count=0), N authenticated rows silently gone
+-- (24REC-P3). This marker is in a SEPARATE table from record/record_anchor, so the drop-both that destroys the
+-- trail LEAVES it — and its survival is what tells VerifyRecord "the anchor's absence here is a WIPE, not a
+-- genuinely-cold appliance". A genesis anchor (count=0) is written alongside it at keying so a cold keyed store
+-- reads present=true; the marker gates that genesis so it is NEVER re-written on a reopen-after-wipe. Single-row
+-- invariant: id=0. (A DDL attacker who ALSO drops THIS table returns to cold-shaped — the same recursion the
+-- anchor has; it terminates only at the seal, docs/00 §3.)
+CREATE TABLE IF NOT EXISTS record_keyed (
+	id  INTEGER PRIMARY KEY CHECK (id = 0),
+	mac TEXT    NOT NULL
 );
 
 -- The corpus. Read-only at runtime: no Store method inserts here — ingestion writes the file at

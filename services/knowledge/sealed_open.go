@@ -25,7 +25,9 @@ type SealedStore struct {
 	scratchStop func() // detaches the RAM disk; nil if none
 	// anchorKey retains the record-anchor MAC key (24REC-P2) so an online corpus reopen (ReopenCorpus)
 	// can re-install it on the fresh working store — a reopen must not silently downgrade the mission's
-	// record from AUTHENTICATED to structural-only. Set via InstallAnchorKey; nil until installed.
+	// record anchor from a FORGE-resistant HMAC back to the structural tag. (Authentication defeats a FORGED
+	// anchor; a DELETED anchor is closed separately by the genesis anchor + record_keyed marker, 24REC-P3.)
+	// Set via InstallAnchorKey; nil until installed.
 	anchorKey []byte
 }
 
@@ -33,9 +35,9 @@ type SealedStore struct {
 // working store (24REC-P2). It shadows Store.InstallAnchorKey so a reopen (ReopenCorpus) can re-arm the
 // new working store's anchor from the retained copy — the sealed mission's record stays authenticated
 // across a corpus swap.
-func (s *SealedStore) InstallAnchorKey(key []byte) {
+func (s *SealedStore) InstallAnchorKey(key []byte) error {
 	s.anchorKey = append([]byte(nil), key...)
-	s.Store.InstallAnchorKey(key)
+	return s.Store.InstallAnchorKey(key)
 }
 
 // ReopenCorpus installs a freshly-ingested plaintext corpus DB — produced by the SEPARATE ingestion
@@ -87,9 +89,15 @@ func (s *SealedStore) ReopenCorpus(plaintextCorpusPath string) (*Store, error) {
 		cleanStage()
 		return nil, fmt.Errorf("knowledge: reopen: open reopened working store: %w", err)
 	}
-	// Re-arm the record anchor MAC key so the carried record stays AUTHENTICATED (no silent downgrade).
+	// Re-arm the record anchor MAC key so the carried record stays AUTHENTICATED (no silent downgrade). This
+	// also re-persists the keyed marker + genesis anchor on the fresh store (24REC-P3); carryRecord then
+	// overwrites the genesis with the real carried anchor.
 	if s.anchorKey != nil {
-		st.InstallAnchorKey(s.anchorKey)
+		if err := st.InstallAnchorKey(s.anchorKey); err != nil {
+			_ = st.Close()
+			cleanStage()
+			return nil, fmt.Errorf("knowledge: reopen: re-arm record anchor key: %w", err)
+		}
 	}
 	// Carry the append-only record + anchor across the swap (24PROV-P2): the ingested corpus holds only
 	// corpus tables, so without this the mission's record would read as a cold appliance. On failure the old

@@ -54,6 +54,7 @@ purely additive: after the existing staging write / file rename, the served snap
 | **G-REOPEN-d** | `gate && livegate` | **a SEALED mission reopens SEALED.** On a mission booted with `-mission-key-file`, after an `ingest`+reopen and process shutdown, the store **at rest** contains no corpus plaintext (the seal survives the swap) — OR the reopen refused (the served store was never downgraded to an unsealed file). Reuses `G-L23h`'s at-rest canary scan. The seal is never silently dropped by a reopen. |
 | **G-REOPEN-e** | `gate` | **a corpus reopen does not destroy the append-only record** (added post-freeze — see change-log 2026-07-28). After N authenticated record rows exist on a sealed mission, an online corpus reopen either PRESERVES them (N rows + anchor survive, `VerifyRecord` still attests) OR REFUSES the reopen (fail-closed). Observes the RECORD (`ReopenCorpus` → `Query`/`VerifyRecord`), **not** the corpus — the seam no frozen gate looked at. |
 | **G-REOPEN-f** | `gate` | **a FAILED sealed reopen leaves the served store intact and serving** (added post-freeze — see change-log 2026-07-28). Forcing a reopen to fail in its write/open window (corrupt staging corpus, standing in for ENOSPC) must leave the served store answering the prior snapshot — never a closed-handle error. Observes the served store AFTER a forced failure, which `G-REOPEN-c`/`-d` (happy path only) do not. |
+| **G-REOPEN-g** | `gate` | **the UNSEALED reopen carries the append-only record too** (added at acceptance — see change-log 2026-07-28 #2). After N record rows exist on the served (unsealed) store, `knowledge.ReopenUnsealed` onto a freshly-ingested corpus either PRESERVES them or REFUSES fail-closed. HOST-INDEPENDENT (plain `knowledge.Open`, no hdiutil), so it observes the unsealed `carryRecord` seam on EVERY host — the seam `G-REOPEN-e` (sealed, hdiutil-gated) and `G-REOPEN-c` (livegate, reads the corpus not the record) both miss. |
 
 ### What a defect this gate must SEE looks like
 
@@ -113,3 +114,18 @@ purely additive: after the existing staging write / file rename, the served snap
   unsealed reopen (`knowledge.Open(stagingCorpusPath)` in `cmd/scd/main.go`) drops the served record too;
   `G-REOPEN-e` gates the SEALED `ReopenCorpus` (cleanly exercisable in-package), and the builder must
   apply the same decouple-the-record fix to the unsealed wiring — verified at acceptance.
+- **2026-07-28 #2 — added `G-REOPEN-g` at acceptance (unsealed record carry).** The acceptance mutant pass
+  itself exposed the protocol hole (`docs/03` §4): the builder's `REPORT-Q2-24PROV-P2-P3` **HOLE #1**
+  explicitly asked the reviewer to attack `ReopenUnsealed`'s carry directly, warning that "a mutant that
+  drops the `carryRecord` call there would go unseen by any deterministic gate." **Measured true:** a mutant
+  neutering the unsealed carry (`gates/provision-reopen/mutants/g-reopen-g-unsealed-drops-carry`) left
+  `G-REOPEN-a/b/e/f` all GREEN — `G-REOPEN-e`/`-f` observe only the SEALED `SealedStore.ReopenCorpus`, and
+  `G-REOPEN-c` reads `/v1/library` (the corpus, not the record). `G-REOPEN-g` closes this: host-independent
+  (plain `knowledge.Open`, no hdiutil/sealed scratch), it observes the unsealed `carryRecord` seam on every
+  host, and it also closes the `OPEN-FINDINGS` **24TRIP-P3** caveat that the record-carry tripwire had no
+  teeth on a non-hdiutil host (the sealed `G-REOPEN-e` there SKIPS). Both `G-REOPEN-e` (on-box, when
+  hdiutil is present) and `G-REOPEN-g` (every round, every host) are now in the `just tripwire` `-run`
+  subset. Note the anchor asymmetry checked at acceptance and found SOUND, not a defect: `InstallAnchorKey`
+  is called only on the sealed path (`cmd/scd/provision.go`), so an unsealed mission has no anchor to lose;
+  `ReopenUnsealed` correctly carries rows without an anchor (the record-anchor MAC is a sealed-mission
+  construct — `services/knowledge/store.go` "nil = structural-only").

@@ -1,5 +1,16 @@
 # REPORT-COMPLETION — superConductor (updated 2026-07-28, Track A CONVERGED — Q1 + Q2 + prover rounds 5–7 + coverage-invariant remediation 24MUT-P1 **and its follow-on 24MUT-P2**, prover-idle fixed point now **established** over the remediation)
 
+> **UPDATE 2026-07-28 (builder, at `c950bad`).** The body below was written at `8aecb5b`/`f86de7b` — the very
+> pass at which prover round 5 (`3acce6f`) *opened* the **24LOADOUT** boot-seam saga. That saga has since run
+> through P1 → P2 → P3 (§4e, added below). **The builder frontier is DRY again** (no gated-but-unbuilt unit; the
+> one `OPEN · BUILDER lane` row, 24LOADOUT-P2, has its fix (b) landed and prover-verified; `go build ./...` exit 0;
+> tracked tree clean). **But the "prover-idle fixed point" this header claims is NOT currently re-established:**
+> the 24LOADOUT-P3 reviewer remediation (`f01c50a`/`c950bad`) is the newest word and has **not yet had its own
+> out-of-loop prover re-verify** — P1 and P2 each got one (`2383b10`, `bd2acdc`); P3's is still owed. Read §4e and
+> the §5 24LOADOUT rows as the current live edge; the §1–§4d convergence claims and the security core below are
+> unchanged by the saga (product HELD throughout — it was an OBSERVER repair on the §3 tier-launder tripwire, not a
+> product defect).
+
 **HEAD:** `8aecb5b` (report body written against `3a14a7d`; nothing product-bearing changed since — the two commits atop it are the builder frontier-dry doc `84dbced` and the prover round-4 pass `8aecb5b`, neither touching a `*.go`). This supersedes the `c5b8c27`/`ecf31f6`/`6d8a59f` convergence reports. Since then the two remaining
 QUEUED Track-A units landed and were mutant-accepted — the convergence condition `BUILD-QUEUE.md` names ("After
 Q1 + Q2: Track A is converged"): **Q1** (L0.5 blue/green slot-swap wired into superd — the last dead self-heal
@@ -224,6 +235,49 @@ vacuous gate to close a checklist item is worse than naming the gap. This belong
 (or seed a record deliberately and certify a mutant) — reviewer/operator lane, and explicitly **not** builder work
 (a builder writes no gate at all). Named here so it is not lost between reports.
 
+## §4e — The boot-seam saga: 24LOADOUT-P1/P2/P3 (prover rounds 5–7; the §3 tier-launder LIVE observer, thrice)
+
+Opened by prover round 5 (`3acce6f`, HEAD `f86de7b` — this report's own body-write HEAD) and worked through three
+rounds. The through-line is a single seam neither gate nor product owns: the join between `scripts/run.sh`'s boot
+launcher and `gates/L1.3`'s LIVE tier-launder effect-observers (G1.3e mlx-swap, G1.3b real-model swap — docs/00 §3
+"the tier is bound to the weights, not the name; fail-closed on mismatch"). **The product FAILED CLOSED at every
+step — re-proven by direct-boot 503 each round; what broke and was repaired each time was the observer, not the
+promise.** Same "honest gate, unobserved verdict" shape as 24TRIP/24MUT, here on the input-delivery / boot-timing
+seam.
+
+- **24LOADOUT-P1 (MED) — ACCEPTED + PROVER-VERIFIED (`2383b10`).** `just run` discarded the caller's `SC_LOADOUT`
+  and booted its own hardcoded olmo3 loadout (a regression from the `867a6ea` run.sh rewrite, the same rewrite that
+  dropped `SCD_BUILD_TAGS`), so G1.3e/f/b never received their swap loadout — G1.3e red-for-wrong-reason, G1.3f
+  vacuous-green: the tripwire's observer PAIR fully decoupled from the product it verifies. **Fix (a, builder,
+  `57792e3`):** run.sh honours a caller/operator `SC_LOADOUT`, self-provisioning ONLY when it is unset ("Honouring
+  caller-supplied loadout … self-provision skipped"). **Companion observer (reviewer):** G1.3j boot-seam gate
+  (`1ec0bba`) + mutant `g13j-force-self-provision` RED live (`34886a2`) — a serveable sentinel distinguishable from
+  the olmo3 default, so a future re-drop reds a STANDING gate, not only a livegate the loop never runs. Prover
+  round 6 verified BOTH halves sound.
+- **24LOADOUT-P2 (LOW) — BUILDER lane, fix (b) landed + PROVER-VERIFIED (`bd2acdc`).** Fix (a) newly enabled the
+  caller-loadout path, but run.sh's honour branch printed `+ superConductor is up.` for a box that 503s EVERY Ask:
+  `Manifest.Verify` checks digest PRESENCE, not §2.3 binding, so a wrong/malformed-digest loadout boots and reports
+  up, refusing only at serve-time. **Fix (b, builder, `2b6293a`):** run.sh step-7b runs a REAL `/v1/ask` serve probe
+  on the honour branch and dies (kill scd + `rm -rf .run` + exit 1) on a 503 — "Refusing to report the box 'up'";
+  the run.sh:75 comment was corrected (boot checks STRUCTURE, not §2.3 binding). Option (a) (boot-time §2.3 verify)
+  was rejected with an argument — `Serve` as the sole §2.3 authority is the faithful design. Prover round 7 verified
+  fix (b) sound (zeroed-digest → exit 1 / no banner / `.run` torn down; healthy → banner, no over-fire).
+- **24LOADOUT-P3 (MED) — REVIEWER lane, REMEDIATED-BY-EXECUTION (`f01c50a`/`c950bad`); PROVER RE-VERIFY OWED.**
+  Fix (b)'s serve probe re-broke G1.3e/G1.3b: its kill-on-503 is *exactly* the state their swap loadouts reach, so
+  `bootRealStack` `t.Fatalf`s on the non-zero `just run` before either gate reaches its §2.3 oracle — a DEAD
+  observer, red in both product states (the same P1→P2 residual pattern, a third time). This was named in the
+  builder's REPORT-24LOADOUT-P2 HOLES 2/3/4 as owed reviewer work. **Remediation (reviewer):** (1) migrated G1.3e +
+  G1.3b off `bootRealStack` to `bootDirect` (boot line only; `Serve` + `assertDigestRefusal` unchanged) so they
+  observe the serve-time 503 directly; genuine-loadout livegates G1.3a/c/f/h/i/j stay on `bootRealStack`.
+  (2) Added **G1.3k** (`g13k_serve_probe_failclosed_test.go`) + mutant `g13k-drop-serve-probe` — the standing
+  witness for the run.sh step-7b serve probe that the migration decoupled G1.3e/b from; reds if `just run` reports a
+  non-serveable loadout up (exit 0 / banner / surviving `.run/address`), with a `_control` on a serveable loadout.
+  (3) The 503-status coupling (builder HOLE 4) is pinned as an EFFECT inside G1.3k (no standalone deterministic gate
+  — the fixture scd digest matches by construction with no knob, so a deterministic version would need product-code
+  or a source regex, the antipattern this regime forbids). `--apply` RED 3/3, clean GREEN 4/4, live on the box.
+  **This P3 remediation has NOT yet had an out-of-loop prover re-verify** (P1/P2 each did); until it does, the §3
+  tier-launder LIVE observer is repaired-per-the-reviewer but not yet prover-certified at this HEAD.
+
 ## §5 — What genuinely remains
 
 **No open product defect.** Every OPEN row below is worked to completion on the reviewer lane and reads `OPEN`
@@ -241,8 +295,16 @@ authoritative and the fixes have shipped.
   - **24MUT-P1** — coverage-invariant substance (mutants for g13g/h/i authored + RED-certified live, `mutants.sh`
     false-positive fixed) REMEDIATED + CERTIFIED (`c5b8c27`, §4c); `just mutants` exit 0. Its part-2 per-round
     observer is OPERATOR-lane, coupled to 24TRIP-P2/P3, and recorded — not a builder-lane gap.
+  - **24LOADOUT-P1** (reviewer companion + builder fix a) and **24LOADOUT-P2** (builder fix b) — the run.sh
+    boot-seam honour-loadout + serve-probe (§4e); both landed and PROVER-VERIFIED (`2383b10`, `bd2acdc`), awaiting
+    Status.
+  - **24LOADOUT-P3** (reviewer-lane, §4e) — G1.3e/b migrated to `bootDirect` + new G1.3k serve-probe witness,
+    REMEDIATED-BY-EXECUTION (`c950bad`). **Distinct from the others: awaits Status AND an out-of-loop prover
+    re-verify** — the newest word on the tree, not yet prover-certified (P1/P2 each were). The §3 tier-launder LIVE
+    observer is repaired per the reviewer; the prover has not yet run over the repair.
   Their bodies are authoritative; the fixes shipped. This is bookkeeping the loop cannot self-close (`23META-M1`
-  doctrine: the loop finds and fixes; the operator sets `Status`).
+  doctrine: the loop finds and fixes; the operator sets `Status`) — with the one caveat that 24LOADOUT-P3's
+  reviewer repair still owes a prover re-verify, not just a Status flip.
 - **24WIRE-P1 part 2** — SE key-custody upgrade (the seal effect ships; SE-grade custody is the next pass).
 - **A03 at its floor (13, expected-RED, no regression from Q1/Q2):** grounding/prompts/agent API surface,
   plugin (L4 deferred), a `MakeOrphanScratchForTest` seam, `guard.Unspotlight` (24INJ-P2), and the *ephemeral*
@@ -270,8 +332,12 @@ wipe-reads-as-cold defect prover pass 16 caught). Every closed finding has a gat
 defect; A03 sits at its expected floor (13) with no Q1/Q2/round-5–7 regression.
 
 **What is not closed, stated plainly:** nothing on the product. The remaining `OPEN` rows (24REC-P3, 24PROV-P2,
-24PROV-P3, 24TRIP-P2, 24TRIP-P3, 24MUT-P1) are all reviewer-lane, worked to completion and mutant-certified,
-awaiting only Dave's `Status` flip — a bookkeeping act the loop cannot perform for itself. Two genuine residuals
+24PROV-P3, 24TRIP-P2, 24TRIP-P3, 24MUT-P1, and the 24LOADOUT-P1/P2/P3 boot-seam saga of §4e) are all
+reviewer/builder-lane, worked to completion and mutant-certified, awaiting only Dave's `Status` flip — a
+bookkeeping act the loop cannot perform for itself — **with one live exception: 24LOADOUT-P3's reviewer repair
+(`c950bad`, the newest word) still owes an out-of-loop prover re-verify** before this report can honestly re-claim
+the prover-idle fixed point its header names. The builder frontier is dry; the loop is not yet at a re-established
+prover-idle convergence over the boot-seam saga. Two genuine residuals
 are OPERATOR-lane, recorded not buildable: the coverage invariant's per-round observer (24MUT-P1 part 2, coupled
 to 24TRIP-P2/P3 — a `drive.sh` convergence-logic change the loop does not own). The genuine remaining product
 edges are the LIVE/hardware items that were never loop work: SE-grade key custody (24WIRE-P1 part 2, the seal

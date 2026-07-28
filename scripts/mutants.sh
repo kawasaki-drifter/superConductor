@@ -127,9 +127,26 @@ count_matches() {
 # mechanical rather than a report (docs/04 #3, docs/03-METHOD.md): --verify-coverage only checks a file
 # exists — a mutant that mutates nothing satisfies it — so the gate must actually observe the effect.
 #
-# Sequence: apply the mutation to the working tree → TEMP-COMMIT only the mutated non-gates file
+# Sequence: apply the mutation to the working tree → TEMP-COMMIT only what the mutation itself dirtied
 # (--no-verify; so G0.1, which clones committed HEAD, sees the mutation too) → run the gate → require
-# it RED → restore. It never touches gates/: the reviewer's uncommitted g03/mutants must survive.
+# it RED → restore.
+#
+# WHAT A MUTANT MAY TOUCH (amended 2026-07-28, builder finding F-RET-1 — see REVIEW-retraction-accept.md).
+# The old rule was `grep -v '^gates/'`: every gates/ path was filtered out of the changed set, so a
+# gates/-only mutation collapsed to "changed nothing" and FAILED the pass, while a mutation touching both
+# left its gates/ half dirty after the restore. That rule assumed the thing a gate observes always lives
+# outside gates/. It does not: gates/retraction's G-RET-b observes the RETRACTED directives, whose entire
+# input surface is gates/*/CONTRACT.md, so the anti-vacuity half of that unit had no runnable mutant at
+# all. The rule is now the one that was actually meant — a mutant may mutate anything EXCEPT the gate
+# directory of the unit it is certifying. Mutating the gate under test is theatre: it goes red by editing
+# the exam rather than by deleting the thing the exam guards, and that is refused loudly (return 3).
+#
+# SCOPING (also amended): everything is scoped to the difference between the tracked files dirty AFTER
+# the mutation and those dirty BEFORE it. Only what the mutation itself changed is temp-committed and
+# restored. Previously ${changed} was EVERY dirty non-gates file, so an operator's uncommitted work was
+# swept into the restore and silently reverted to HEAD — with gates/ now in scope that would have reached
+# the reviewer's own in-flight contract edits. A mutant whose target was already dirty now reports "the
+# mutation changed nothing" and skips; a loud skip beats silent data loss. Commit before a pass.
 #
 # SAFETY (this bit is load-bearing): the restore records the ORIGINAL HEAD sha up front and resets to
 # that ABSOLUTE sha — never `HEAD~1`. And it only resets at all once it has confirmed the temp-commit
@@ -201,21 +218,41 @@ apply_one() {
 
   orig_head="$(cd "${root}" && git rev-parse HEAD)"
 
+  # The tracked files ALREADY dirty before the mutation. Everything below is scoped to what the mutation
+  # itself adds to this set, so an operator's uncommitted work is neither committed nor reverted.
+  pre_dirty="$(cd "${root}" && git diff --name-only)"
+
+  # The gate dir of the unit under test, as a grep-safe anchored prefix (gates/L1.2 has a regex '.').
+  unit_esc="$(printf '%s' "${unit_rel}" | sed 's/[][^$.*\/]/\\&/g')"
+
   if ! ( cd "${root}" && sh "${msh}" ); then
     echo "  ${name}: FAILED TO APPLY — the mutation did not take. That is a bug in the mutant "
     echo "         (it misread the source), not in the code. Restoring and continuing."
-    restore_nongates "${orig_head}"
+    restore_dirtied "${orig_head}" "${pre_dirty}"
     return 3
   fi
 
-  changed="$(cd "${root}" && git diff --name-only | grep -v '^gates/')"
+  changed="$(cd "${root}" && git diff --name-only | grep -vxF "${pre_dirty}")"
+
+  # A mutant that edits the gate it is certifying reds by rewriting the exam. Refuse, never count it.
+  self="$(printf '%s\n' "${changed}" | grep "^${unit_esc}/" || true)"
+  if [ -n "${self}" ]; then
+    echo "  ${name}: SELF-MUTATION — the mutant modified the gate dir it is certifying (${unit_rel}):"
+    printf '%s\n' "${self}" | sed 's/^/           /'
+    echo "         A gate made red by editing itself certifies nothing. Restoring and continuing." >&2
+    restore_dirtied "${orig_head}" "${pre_dirty}"
+    return 3
+  fi
+
   if [ -z "${changed}" ]; then
     echo "  ${name}: the mutation changed nothing — a mutant bug, not a passing gate. Skipping."
-    restore_nongates "${orig_head}"
+    echo "         (If its target was already dirty before the pass, the runner cannot tell the mutation"
+    echo "          from your edit and refuses to guess — commit first, then re-run.)"
+    restore_dirtied "${orig_head}" "${pre_dirty}"
     return 3
   fi
 
-  # Temp-commit only the mutated non-gates files. --no-verify: the mutated source may not pass the wall,
+  # Temp-commit only what the mutation dirtied. --no-verify: the mutated source may not pass the wall,
   # and this commit is internal and immediately undone.
   ( cd "${root}" && git add -- ${changed} && git commit --no-verify -q -m "temp-mutant ${name}" -- ${changed} )
 
@@ -224,7 +261,7 @@ apply_one() {
   new_head="$(cd "${root}" && git rev-parse HEAD)"
   if [ "${new_head}" = "${orig_head}" ]; then
     echo "  ${name}: temp-commit did not land (git busy or a stale .git/index.lock?) — NOT resetting." >&2
-    restore_nongates "${orig_head}"
+    restore_dirtied "${orig_head}" "${pre_dirty}"
     return 2
   fi
 
@@ -243,8 +280,8 @@ apply_one() {
   ran="$(printf '%s\n' "${run_out}" | grep -cE '^=== RUN ')"
 
   # Restore: unwind the temp-commit by resetting to the RECORDED sha (absolute, never HEAD~1), then
-  # clean the mutated files back to it. Scoped to the changed non-gates files — the reviewer's
-  # uncommitted gates/ work is never touched.
+  # clean the mutated files back to it. Scoped to exactly what the mutation dirtied — files that were
+  # already dirty, and the reviewer's untracked mutants/, are never in ${changed} and never touched.
   ( cd "${root}" && git reset -q --soft "${orig_head}" && git checkout -q "${orig_head}" -- ${changed} )
 
   # Zero tests ran under the mutant (compile failure under the mutation, or the pattern stopped matching)
@@ -264,12 +301,15 @@ apply_one() {
   return 1
 }
 
-# restore_nongates puts every changed non-gates file back to the recorded original HEAD. Used on the
-# error paths (failed apply, no-op mutation, commit-didn't-land) where nothing was committed.
-restore_nongates() {
-  base="$1"
-  c="$(cd "${root}" && git diff --name-only | grep -v '^gates/')"
+# restore_dirtied puts back every file the MUTATION dirtied — dirty-now minus the pre-mutation dirty set
+# passed in — to the recorded original HEAD. Used on the error paths (failed apply, self-mutation, no-op
+# mutation, commit-didn't-land) where nothing was committed. Files the operator had already modified are
+# excluded by construction, so an error path can no longer eat uncommitted work.
+restore_dirtied() {
+  base="$1"; pre="$2"
+  c="$(cd "${root}" && git diff --name-only | grep -vxF "${pre}")"
   [ -n "${c}" ] && ( cd "${root}" && printf '%s\n' "${c}" | xargs git checkout -q "${base}" -- )
+  return 0
 }
 
 apply_all() {

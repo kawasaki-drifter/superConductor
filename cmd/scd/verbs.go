@@ -264,8 +264,17 @@ func (e *verbEngine) streamReport(w http.ResponseWriter, r *http.Request, reques
 		return
 	}
 
-	// Provisional generation for the live-typing UX — streamed only after the screen above passes.
-	for _, c := range proposed {
+	// Provisional generation for the live-typing UX — streamed only after the screen above passes, and
+	// BOUNDED BY THE EMITTED LINES (24REDACT-P3). The report screen ran on reportText(rep), which carries
+	// the literal UNKNOWN for an ungroundable line, never its drafted prose (AssembleReport, docs/00 §2) —
+	// so streaming the raw proposed prose here would cross content the answer of record deliberately
+	// withheld, on a second channel the screen never saw. rep.Lines is 1:1 with proposed (AssembleReport
+	// preserves input order and count), so a withheld line is suppressed by index; a grounded line still
+	// streams its provisional prose. The invariant: screened-text ⊇ streamed-text, on the report verb too.
+	for i, c := range proposed {
+		if rep.Lines[i].Text == agent.Unknown {
+			continue
+		}
 		sw.event("token", tokenDelta{Text: c.Text})
 	}
 

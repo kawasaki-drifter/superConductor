@@ -171,8 +171,13 @@ tripwire:
     obs --label "seal-orphan-scratch-swept" --want 1 \
         --run 'TestG_L23g_OrphanScratchSwept' --pkg ./gates/L2.3/ \
         --teeth 'NO RUNNABLE MUTANT — 24MUT-P3'
-    # seal-fails-closed — TRIPWIRE #1, and docs/00 §3 makes the seal the whole product (OPEN-FINDINGS
-    # 24TRIP-P4). This was classified unreachable-per-round for want of ONE ingredient: the test binary has
+    # seal-fails-closed — TRIPWIRE #1, over the EPHEMERAL twins. It no longer carries docs/00 §3 #1: the
+    # linker prunes those four symbols from the product, so this line was certifying §3 over code the
+    # appliance does not contain (24SEAL-P2, re-declared 24SEAL-P4). §3 #1 now sits on the two shipping-
+    # family observations below. The line KEEPS its place — it observes a real mechanism, and "not §3" is
+    # not "deletable in silence" — and it keeps the history that follows, which is about reachability, not
+    # about which family it runs (OPEN-FINDINGS 24TRIP-P4).
+    # This was classified unreachable-per-round for want of ONE ingredient: the test binary has
     # to be codesigned before the Secure Enclave will issue a key. It is not hardware-bound at all — it
     # costs ~0.06s on a box with a codesigning identity, and the classification was self-fulfilling because
     # the gates t.Skip when SE is absent, so nothing ever tried and nobody discovered the capability was
@@ -190,13 +195,13 @@ tripwire:
     # anti-vacuity half (without it, a+c+d pass by refusing everything) and has no mutant of its own.
     sign_id="${SC_SIGN_IDENTITY:-$(security find-identity -v -p codesigning 2>/dev/null | sed -n 's/.*"\(.*\)".*/\1/p' | head -1)}"
     if [ -z "${sign_id}" ]; then
-      echo "  seal-fails-closed (§3 #1)          -> L2.3/TestG_L23{a,b,c,d}  UNREACHABLE-PER-ROUND (no codesigning identity on this host; certify on the box)"
+      echo "  seal-fails-closed EPHEMERAL twins  -> L2.3/TestG_L23{a,b,c,d}  UNREACHABLE-PER-ROUND (no codesigning identity on this host; certify on the box)"
     else
       seal_dir="$(mktemp -d)"; seal_bin="${seal_dir}/l23seal.test"
       if go test -tags gate -c -o "${seal_bin}" ./gates/L2.3/ >/dev/null 2>&1 && \
          codesign --force --sign "${sign_id}" "${seal_bin}" >/dev/null 2>&1; then
         seal_log="${seal_dir}/out"
-        obs --label "seal-fails-closed (§3 #1)" --want 4 --skip unreachable \
+        obs --label "seal-fails-closed EPHEMERAL twins (NOT the shipped family)" --want 4 --skip unreachable \
             --run 'TestG_L23[abcd]_' --bin "${seal_bin}" --out "${seal_log}" \
             --teeth 'g-l23a-software-key-accepted' --note "signed as '${sign_id}'"
         # The observer's --out is the JSON event stream (OPEN-FINDINGS 24TRIP-P9 moved the count off the
@@ -220,40 +225,58 @@ tripwire:
           fi
         fi
       else
-        echo "  seal-fails-closed (§3 #1)          -> L2.3/TestG_L23{a,b,c,d}  UNREACHABLE-PER-ROUND (test binary would not build or codesign refused the identity)"
+        echo "  seal-fails-closed EPHEMERAL twins  -> L2.3/TestG_L23{a,b,c,d}  UNREACHABLE-PER-ROUND (test binary would not build or codesign refused the identity)"
       fi
       rm -rf "${seal_dir}"
     fi
-    # WHICH SEAL FAMILY THE LINE ABOVE OBSERVED, AND WHICH ONE THE PRODUCT SHIPS (OPEN-FINDINGS 24SEAL-P2).
+    # THE SHIPPING FAMILY IS NOW OBSERVED BY EXECUTION, AND THE DECLARATION THAT SAID IT COULD NOT BE IS
+    # GONE (OPEN-FINDINGS 24SEAL-P4). What stood here was this sentence, printed unconditionally, every
+    # round, in the round's own voice with the word *measured* attached:
+    #
+    #   "Wrap/unwrap fail-closed for this family needs the SIGNED BUNDLE and cannot be observed on any
+    #    host in the loop"
+    #
+    # It is false. Both refusals run on this unbundled host in 0.01s and 0.00s, with no signing identity,
+    # no Secure Enclave, no keychain and no network — the prover measured it, and the two lines below now
+    # execute it every round. The declaration collapsed the POSITIVE path (genuinely bundle-bound) together
+    # with the two SAFETY CONTROLS (not bundle-bound at all) and the collapse fell on the safety side. It
+    # was written by the remediation for the finding it discharged, and G-L23k printed PASS over it because
+    # the token UNREACHABLE was accepted as discharge without ever being measured. It now is: a symbol
+    # declared unreachable while a deterministic gate calls it is a FALSE declaration and reds.
+    #
+    # These two lines are DELIBERATELY unconditional and carry no `--skip`: needing neither identity nor
+    # Enclave nor keychain is precisely the fact the old declaration denied, and a `--skip unreachable`
+    # here would let it back in through the flag.
+    obs --label "seal-persistent-custody-decision (§3 #1): LoadOrCreatePersistentKey, DeletePersistentKey" --want 1 \
+        --run 'TestG_L23j_' --pkg ./gates/L2.3/ \
+        --teeth 'g-l23j-se-custody-falls-back-to-pbkdf2'
+    obs --label "seal-persistent-fails-closed (§3 #1): SealDEKPersistent, UnsealDEKPersistent" --want 3 \
+        --run 'TestG_L23m_' --pkg ./gates/L2.3/ \
+        --teeth 'g-l23m-persistent-wrap-accepts-software-key'
+    # WHICH SEAL FAMILY TRIPWIRE #1 OBSERVED, AND WHICH ONE THE PRODUCT SHIPS (OPEN-FINDINGS 24SEAL-P2).
     #
     # `go tool nm` on the built cmd/scd is the oracle, not anyone's reading of the source: Go's linker prunes
     # what main cannot reach, so a `T` symbol in the binary is a function the appliance genuinely carries.
     # NewSEKey / NewSoftwareKey / SealDEK / UnsealDEK are NOT in it — the EPHEMERAL family is dead-code-
-    # eliminated — and TestG_L23{a,b,c,d}, the line above, is exactly what exercises them. What cmd/scd links
-    # is the PERSISTENT family declared below. So tripwire #1 was certifying docs/00 §3 — the property the
-    # appliance is sold on — over four symbols the product does not contain, every round, for weeks, while
-    # A03 sat on the same ledger listing those same four as having no production caller. Both sentences were
-    # visible; nothing held them next to each other.
+    # eliminated — and TestG_L23{a,b,c,d}, tripwire #1, is exactly what exercises them. That line therefore
+    # says nothing about the shipping seal path, which is why it no longer claims §3 #1; the two `obs` lines
+    # directly above carry §3 #1 now, over the family the linker keeps.
     #
-    # This declaration is UNCONDITIONAL because the fact is: it is a statement about what the binary links
-    # and what no round can observe, not about this host's mood. It is printed HERE, adjacent to the line it
-    # qualifies, rather than in the parked list a hundred lines down — an operator who reads "seal-fails-
-    # closed (§3 #1) ... 4/4" and stops has already been misled, and a correction they never reach is not one.
-    #
-    # It is a hand-printed line and it may only say UNREACHABLE, never green (G0.7). It carries no `go test`
-    # recovery command because there is NO gate that observes persistent wrap/unwrap — printing a command
-    # would be inventing a recovery procedure that does not exist, which is worse than the silence it fills.
-    echo "  seal-persistent-family (§3 #1)      -> services/seal: LoadOrCreatePersistentKey, SealDEKPersistent, UnsealDEKPersistent, DeletePersistentKey  UNREACHABLE-PER-ROUND"
-    echo "                                        THIS is the seal family cmd/scd links (go tool nm). The four gates on the line above run the EPHEMERAL twins,"
-    echo "                                        which the linker prunes from the product — so tripwire #1 above says NOTHING about the shipping seal path."
-    echo "                                        Wrap/unwrap fail-closed for this family needs the SIGNED BUNDLE and cannot be observed on any host in the loop:"
-    echo "                                        measured — unsigned and plain-signed both give OSStatus -25308, and keychain-access-groups without a provisioning"
-    echo "                                        profile is AMFI SIGKILL 137 before main. Revival condition: gates/L2.3/CONTRACT.md (24SIGN-P1 / 24BUNDLE-P1)."
-    echo "                                        What IS observed deterministically is the shipping DEFAULT's decision: TestG_L23j — -se-custody must refuse"
-    echo "                                        rather than seal under a software key when the SE key is unobtainable. It runs under \`just gates\`, not here;"
-    echo "                                        it is not counted by this target and this line makes no claim that it ran."
+    # What remains genuinely unobservable is declared NARROWLY below — never the family wholesale — and it
+    # is printed HERE, adjacent to the lines it qualifies, rather than in the parked list a hundred lines
+    # down: an operator who reads the seal lines and stops has already been misled, and a correction they
+    # never reach is not one. It is hand-printed, so it may only say UNREACHABLE, never green (G0.7), and it
+    # carries no `go test` recovery command because no gate observes the positive path — printing one would
+    # invent a recovery procedure that does not exist, which is worse than the silence it fills.
+    echo "  seal-persistent POSITIVE round-trip -> services/seal, the SUCCESS direction only  UNREACHABLE-PER-ROUND"
+    echo "                                        A DEK wrapped to a REAL SE-resident persistent key and unwrapped back to the same bytes, plus the"
+    echo "                                        post-create residency check inside the persistent key LOADER. NARROW BY CONSTRUCTION (24SEAL-P4): the"
+    echo "                                        two lines above observe this same family's REFUSALS every round, on this host, in hundredths of a"
+    echo "                                        second. Minting the key is what needs the signed bundle — measured, unsigned and plain-signed both"
+    echo "                                        give OSStatus -25308, and a keychain access group without a provisioning profile is AMFI SIGKILL 137"
+    echo "                                        before main. Revival condition: gates/L2.3/CONTRACT.md (24SIGN-P1 / 24BUNDLE-P1)."
     echo ""
-    echo "  If the seal line above says UNREACHABLE, certify it by hand — this is NOT a parked tripwire, it"
+    echo "  If tripwire #1 says UNREACHABLE, certify it by hand — this is NOT a parked tripwire, it"
     echo "  is the recovery procedure for the executed one:"
     echo "     go test -tags gate -c -o /tmp/l23.test ./gates/L2.3/ \\"
     echo "     && codesign --force --sign \"\$SC_SIGN_IDENTITY\" /tmp/l23.test \\"

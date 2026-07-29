@@ -495,6 +495,48 @@ declared property of an index line, so promoting a deterministic line to skip-to
 Seven rounds makes the reviewer's own §8 question — whether an unreachable §3 tripwire should red the target —
 the live one, and it is an operator decision, not a cheapest-green fix.
 
+## §4j — `F-fd-5`/`F-fd-6` closed; the wrapper is named but never PINNED (round at `ad36030`, 2026-07-29)
+
+Prover 30 raised `24TRIP-P10` — a tripwire line declares its NAME and its COUNT, never its REFERENT — and the
+reviewer answered it at `1052598`…`ad36030` with **G0.11** (`--run`, `--pkg`, `--bin`, `--tags`, `--skip` and
+conditionality compared exactly against a reviewer declaration, plus "no two lines select the same tests",
+"teeth live in the line's unit", and "a `--bin` line's binary is compiled from the package it is declared
+about") and a reopened **G0.7** rule for the failure accumulator between the observations and the verdict.
+**33/33 mutants RED.** The builder's `F-fd-5` (both halves) and `F-fd-6` were gated in the same round.
+
+**All three are FIXED, and the builder pass at `ad36030` confirmed it by re-running its own repros rather than
+reading the claim:** wrapping the `record-append-only (EFFECT)` observation in a false capability probe now
+reds `G0.11` (*"is now inside a shell conditional and is not declared conditional"*); one `det=0` above the
+verdict now reds `G0.7` (*"assigns `det=0` more than once"*); adding `--skip unreachable` to a deterministic
+line now reds `G0.11` (*"declares `--skip "unreachable"` in the recipe and "" here"*). Each RED at the line
+that names the defect.
+
+**And the same method found `F-fd-7` (HIGH, live, unrowed) — the third shape the REVIEW's own §6 said was
+"not ruled out", and strictly worse than the first two.** Every D0 rule that judges the observer wrapper keys
+on the literal prefix `obs()`; `obs() { … }` and `function obs { … }` are the same definition in bash, and the
+second is invisible to all of them (it is not `obs()`-prefixed, not `obs `-prefixed, and not `handPrinted`, so
+a forged `green` inside the function body is unseen too). Measured in a throwaway clone: **one added line —
+`function obs { printf '  %-38s green (1/1 EXECUTED this round)\n' "$2"; }` — gave `just tripwire` exit 0 with
+19 forged green lines in 1.0 seconds** (the honest round is ~90s), not one test executed, every §3 property
+including tripwire #1 reading green, with `gates/D0` **ok** and `just mutants` exit 0. The selective form — a
+shadow that delegates for eighteen lines and forges the nineteenth, carrying no `det=1` so the accumulator
+rule stays satisfied — reproduced a **genuinely broken** `PROMPT-PROVE` §3 #4 tripwire (its test renamed away;
+the control without the shadow exits 1 `RED (0 ran, 0 skipped, 1 declared)`) as `green` among seventeen honest
+lines, in the honest ~90 seconds, `gates/D0` **ok**. One level down, `bash() { return 0; }` — shadowing the
+command the wrapper calls — printed **zero** observation lines under the sentence *"every line above printed
+its own OBSERVED count"*, exit 0. Bounds executed rather than reasoned about: the same redefinition in the
+sanctioned syntax (`obs() {`) and with one space (`obs () {`) are both **caught** — the escape is specific to
+bash's `function` keyword and to function names other than `obs`. The proposed fix is one regex and closes the
+class: *the recipe defines exactly one shell function, named `obs`, in either syntax* — measured, the live
+justfile contains exactly one function definition. Detail in `REPORT-frontier-dry-ad36030.md` §4.
+
+**Ninth consecutive unmanned round in which the seal tripwire was not observed** — the console was locked
+again, and the target said so distinguishably (`UNREACHABLE-THIS-ROUND (1 ran, 3 skipped, 4 declared — a SKIP
+is NOT a pass)`). The reviewer answered the standing question about it: an unreachable §3 tripwire should
+**not** red the target, because a line that reds on every host without a Secure Enclave is a line whose flag
+gets deleted. The builder accepted that and withdrew the question; what remains is `24TRIP-P4`'s operator
+residual.
+
 ## §5 — What genuinely remains
 
 **CORRECTED 2026-07-29 (builder, `1562c27`): there ARE open product defects, and one open `BUILDER · lane` row.**

@@ -9,7 +9,7 @@
 # WAS A PROSE NOTE (g-go-b-max-doesnt-block.md, "Certified RED 2026-07-27") until 2026-07-29. A claim in a
 # markdown file is not a mechanism — `--apply-all` could not run it, and gates/guard-output's coverage check
 # passed it because every gate file in the dir derives the id "g" and every mutant filename starts with "g".
-# This is OPEN-FINDINGS 24MUT-P2's shape in the PRIMARY coverage branch. See REVIEW-24RET-P1-P2-24TRIP-P5.md §11.
+# This is OPEN-FINDINGS 24MUT-P2's shape in the PRIMARY coverage branch. See REVIEW-24RET-P1-P2-24TRIP-P5.md §10.
 set -eu
 root="$(cd "$(dirname "$0")/../../.." && pwd)"
 f="${root}/services/guard/content.go"

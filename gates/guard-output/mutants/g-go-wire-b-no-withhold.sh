@@ -10,7 +10,7 @@
 # whole content-refusal layer looking healthy is exactly the shape docs/04 catalogues.
 #
 # WAS A PROSE NOTE (g-go-wire-b-no-withhold.md, "Certified RED 2026-07-27") until 2026-07-29 — see the
-# sibling g-go-b mutant's header and REVIEW-24RET-P1-P2-24TRIP-P5.md §11.
+# sibling g-go-b mutant's header and REVIEW-24RET-P1-P2-24TRIP-P5.md §10.
 #
 # Anchor and check both go through the ENVIRONMENT, not through shell interpolation into a perl -e string:
 # the first draft of this mutant mutated correctly and then FAILED its own self-check, because the check

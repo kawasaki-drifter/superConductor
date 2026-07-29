@@ -282,7 +282,7 @@ apply_one() {
   # it printed "the tree is restored to its pre-mutation state" over a tree that was still mutated. Twice.
   # A repair path that reports success and repairs nothing is strictly worse than none — it is the defect
   # this whole regime exists to catch, wearing the uniform. Recorded as 24RUN-P3 with the reproduction in
-  # REVIEW-24RET-P1-P2-24TRIP-P5.md §12, to be built deliberately rather than at the end of a long round.
+  # REVIEW-24RET-P1-P2-24TRIP-P5.md §11, to be built deliberately rather than at the end of a long round.
   # UNTIL THEN: do not pipe this runner into `head`, and check `git status` after any interrupted pass.
 
   # The gate dir of the unit under test, as a grep-safe anchored prefix (gates/L1.2 has a regex '.').

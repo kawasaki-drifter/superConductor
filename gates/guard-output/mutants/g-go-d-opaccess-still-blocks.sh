@@ -8,7 +8,7 @@
 #
 # WAS A PROSE NOTE (g-go-d-opaccess-still-blocks.md, "Certified RED 2026-07-27") until 2026-07-29. A claim in
 # a markdown file is not a mechanism — see the sibling g-go-b mutant's header and
-# REVIEW-24RET-P1-P2-24TRIP-P5.md §11.
+# REVIEW-24RET-P1-P2-24TRIP-P5.md §10.
 set -eu
 root="$(cd "$(dirname "$0")/../../.." && pwd)"
 f="${root}/services/guard/content.go"

@@ -307,7 +307,48 @@ verify the ~45, tighten the primary branch, author the four executed-tripwire mu
 red when a bracketed `[teeth]` name has no runnable `.sh`** — that last part is the durable version and it
 belongs with the mutants, not before them.
 
-## 11. Holes I am recording
+## 11. `24RUN-P3` — an interrupted mutant pass leaves the product mutated
+
+**Found by my own mistake, which is why it is worth having.** I ran
+`sh scripts/mutants.sh --apply-all gates/guard-output | head -6` to show the first few lines. `head` exits
+after six lines, the runner takes SIGPIPE mid-pass, and `git status` afterwards showed:
+
+```
+ M services/guard/content.go
+-		return ScreenOutcome{Output: content, ContentScreened: false, Degraded: true, ...}
++		return ScreenOutcome{ContentScreened: false, Degraded: true, Blocked: true, ...}
+```
+
+`g-go-f-silent-brick`'s mutation — **a dead guard model blocks, i.e. the box bricks silently** — was live in
+the product. `restore_tree`'s own comment says *"Used on every path, error or success"*; that is measured
+false for signals, and it is false in the silent direction: the next `git commit -a` ships it. Ctrl-C and a
+CI timeout are the same path. This is the first thing a mutant runner must never do.
+
+**I wrote the fix and withdrew it, and the withdrawal is the part worth reading.** A
+`trap ... INT TERM HUP PIPE` handler calling `restore_tree` fired correctly and repaired nothing — twice.
+Under SIGPIPE the handler's restore was handed the runner's own console text as a `git checkout` pathspec
+(`error: pathspec 'FAILED' did not match any file(s) known to git`, 34 of them) and as a snapshot filename
+(`cp: /var/.../tmp.XXXX/  g-go-f-silent-brick.sh: FAILED TO APPLY ...: No such file or directory`), then
+printed **"the tree is restored to its pre-mutation state"** over a tree that was still mutated.
+
+That is `docs/04` #3 wearing the uniform: a repair path that reports success and repairs nothing, inside the
+instrument built to catch exactly that. **Shipping it would have been worse than the hazard it fixes**,
+because a green "restored" line is precisely what stops anyone running `git status`. So it is withdrawn, and
+the reproduction is recorded in `scripts/mutants.sh` at the point a future handler goes, with the interim
+rule: *do not pipe this runner into `head`, and check `git status` after any interrupted pass.*
+
+**One piece of it is kept.** Diagnosing the failure showed the real reason it misbehaved: POSIX `sh` has no
+locals, and `restore_tree`'s `base`/`sd`/`c`/`p` are global — so a handler calling it while an error path was
+already inside it re-entered with `c` half-assigned. The names are now `rt_`-prefixed. That is a pure
+alpha-rename, it removes a collision any future handler would hit, and it is verified: `gates/guard-output`
+10/10, `gates/D0` 14/14, `gates/retraction` 7/7, `gates/SPINE/s1` 5/5 after the change, tree clean.
+
+**Sized for the next round:** the handler needs its own self-contained restore that touches no shared name
+and reads no shared fd, plus an anti-vacuity gate — *kill a pass mid-mutation and assert the tree is
+byte-identical to where it started* — which is exactly the kind of thing `gates/D0`'s `g03*` family already
+knows how to express.
+
+## 12. Holes I am recording
 
 - **`H-g06-parked-block-must-be-non-empty`.** G0.6 fails if the parked block prints no command at all, because
   a check with an empty input set reports success forever. If every tripwire ever becomes observable every

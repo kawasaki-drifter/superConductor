@@ -323,6 +323,37 @@ tripwire:
     obs --label "zeroize-observes-the-key-is-GONE (§3 #1): PersistentKeyPresent" --want 2 --run 'TestG_L23p_' \
         --pkg ./gates/L2.3/ \
         --teeth 'g-l23p-present-key-reads-absent'
+    # OPEN-FINDINGS 24ZERO-P3, declaredIndex #23 — DECLARED BY THE REVIEWER FIRST (REVIEW-24ZERO-P3-accept
+    # §5, and owed at acceptance by gates/zeroize-plaintext/CONTRACT.md §4), written here second. Same order
+    # and the same reason as the two lines above: G0.10 refuses an `obs` line nobody declared
+    # (`smuggled-in`), so a builder cannot give its own fix a place to be observed.
+    #
+    # WHAT IT CARRIES. The two lines above observe the mission's KEY halves. This one observes the half that
+    # IS the mission: the decrypted working DB on the RAM scratch. Measured by the prover (pass 35):
+    # `SealedDB.Scrub()` returned over a real /Volumes/sc-*/work.db of 61440 bytes with the mission canary
+    # still in it, and /v1/operator/zeroize answered 200 {"zeroized":true} on the strength of it. In PBKDF2
+    # mode the two key halves do not exist at all, so this half is the box's ENTIRE reach and the shred's
+    # whole verdict rests on it.
+    #
+    # `--want 6` is MEASURED, not copied: `scripts/tripwire-observe.sh --want 6 --run 'TestGPT[abcdef]_'`
+    # printed `green (6/6 EXECUTED this round)` at abe57c2 before this line was written. G-PT-d has three
+    # SUBTESTS and they do not count — the observer's arithmetic is over top-level tests, so a `want` of 9
+    # would have been a red on the first run.
+    #
+    # WHY a…f AND NOT a…i, stated here because the line's silence about G-PT-g/h/i is deliberate. Those
+    # three need a mountable RAM scratch and SKIP where the host has none, so declaring them would force
+    # `--skip unreachable` onto this line — the escape token 24SEAL-P4 was about, which turns a RED into an
+    # exit-0 the day any member of the selection starts skipping. G-PT-a…f are pure filesystem: no hdiutil,
+    # no Enclave, no keychain, no network, ~0.3s, and they carry the finding on their own (the destruction
+    # reports a survivor and names every path of it; an ordinary shred takes the sidecars; the observation
+    # tells present, sidecar-only, cannot-tell and genuinely-empty apart). Unconditional, no `--skip`: the
+    # hardware half stays OUT of the round's claims rather than being smuggled in behind a flag.
+    #
+    # The `--run` selector sits on the SAME PHYSICAL LINE as the `obs` call — G0.9 keys on the row's first
+    # column, as the two lines above do.
+    obs --label "zeroize-destroys-the-WORKING-PLAINTEXT (§3 #1): ShredCorpusFile, WorkingPlaintextGone" --want 6 --run 'TestGPT[abcdef]_' \
+        --pkg ./gates/zeroize-plaintext/ \
+        --teeth 'g-pt-a-a-survivor-is-reported-as-a-shred'
     # WHICH SEAL FAMILY TRIPWIRE #1 OBSERVED, AND WHICH ONE THE PRODUCT SHIPS (OPEN-FINDINGS 24SEAL-P2).
     #
     # `go tool nm` on the built cmd/scd is the oracle, not anyone's reading of the source: Go's linker prunes
@@ -380,9 +411,21 @@ tripwire:
     echo "  opaccess-cross-gate-refused   -> operator-runtime/TestGOPRTb2_CrossGateReplayRefused (LIVE) [g-oprt-b-engage-skips-gatematch: NO RUNNABLE MUTANT — 24MUT-P4]"
     echo "        go test -tags 'gate livegate' -count=1 -run TestGOPRTb2 ./gates/operator-runtime/"
     echo ""
-    echo "  The seven bracketed names above are the ONLY tripwire teeth in this file that do not exist as"
-    echo "  runnable mutants — their units hold .md notes and nothing --apply-live can run (24MUT-P4). The"
-    echo "  marking is what stops the hardware day discovering that at the moment it needs them."
+    # COUNT CORRECTED 2026-07-29, and the referent with it. This sentence said "the seven bracketed names
+    # above", which counted g-oprt-a-noop-shred — a name that is still bracketed above and is no longer one
+    # of these, because the reviewer made its mutant runnable this round and took the marking off line 401.
+    # So the marking was updated and the sentence that COUNTS the markings was not: the same staleness one
+    # line down, and nothing gates this sentence (G0.8 reads the markings, not the prose about them). It now
+    # counts the MARKING rather than the bracket, so the next de-marking cannot leave it false in silence.
+    # MEASURED at this commit, by resolving every `--teeth` name in this file against `gates/*/mutants/*.sh`:
+    # exactly six have no runnable file — g-prov-a-hollow-200, g-prov-a-promote-on-failure,
+    # g-prov-b-refresh-nonatomic, g-prov-c-dark-invents-lockout, g-oprt-b-engage-noop,
+    # g-oprt-b-engage-skips-gatematch — and every other named tooth, g-oprt-a-noop-shred included, resolves.
+    echo "  The six names above marked NO RUNNABLE MUTANT are the tripwire teeth of this LIVE block that do"
+    echo "  not exist as runnable mutants — their units hold .md notes and nothing --apply-live can run"
+    echo "  (24MUT-P4). The marking is what stops the hardware day discovering that at the moment it needs"
+    echo "  them. (One more sits in the deterministic block above, marked PROSE ONLY: g-l22h-verify-noop,"
+    echo "  24MUT-P3.)"
     echo ""
     if [ "$det" -ne 0 ]; then
       echo "TRIPWIRE FAILED: a load-bearing property regressed, or a line the index claims was observed was"

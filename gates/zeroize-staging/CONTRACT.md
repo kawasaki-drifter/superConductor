@@ -210,13 +210,23 @@ directory nor the plaintext it names**. MEASURED at the importable layer with th
 | a symlink INSIDE the staging dir | its target, **outside `dir`**, overwritten with random bytes; reported `nil` |
 | the boot sweep, ON THE SHIPPED BINARY | the operator's staging path **silently deleted at every boot** (`exists=false`, `nil` returned so the `log.Printf` never fired), after which every `provision/ingest` fails permanently with `sqlite3.OperationalError: unable to open database file` |
 
-**And the root cause is a sentence this contract is responsible for.** `staging_shred.go:29-32` sells ONE
-shared traversal as the safety property — *"an artefact can never be shredded but not looked for, or looked
-for but not shredded"* — which is a real and good property, **bought at the exact cost of the independence
-§3 demands**: *"`Gone` … must be able to DISAGREE."* It cannot disagree about a class of entry both
-observers misclassify. That is pass 36's *one proxy, three observers* recurring inside the unit written
-after it, **with the proxy now shared by design and argued for in a doc comment.** The builder's D1 chose
-that shape under §3's IFF clause and was not wrong to; the contract never said what an entry IS.
+**And the root cause is a sentence this contract is responsible for.** `staging_shred.go`'s traversal doc
+comment (`:29-32` at `4597e00` — the citation is to the SYMBOL, because line numbers rot and this one did
+within the round) sells ONE shared traversal as the safety property — *"an artefact can never be shredded
+but not looked for, or looked for but not shredded"* — and this section originally said the property was
+**bought at the exact cost of the independence §3 demands**. The builder's D1 chose that shape under §3's
+IFF clause and was not wrong to; the contract never said what an entry IS.
+
+> **CORRECTED 2026-07-29 at acceptance, change-log row 6, and the correction is the BUILDER's
+> (`REPORT-24STAGE-P3-24SWEEP-P2-builder.md` §5(a)). It is right and this paragraph was wrong.**
+> Blaming the SHARING prescribes duplicating the walk, and two subtly different traversals is a worse defect
+> in the same family — then an artefact really can be shredded but not looked for. **Two observers agreeing
+> is only a defect when they agree about a class they BOTH MISCLASSIFY**, so what §6 is about is the
+> MISCLASSIFICATION, not the sharing. And the independence §3 demands is TEMPORAL, not structural: `Gone`
+> re-reads the filesystem AFTER `Destroy`, so it can still disagree about anything the destruction failed to
+> do. Obligations 1–4 below are unchanged — they never required two traversals — and the fix keeps one
+> traversal and makes it classify. The reviewer's diagnosis pointed at the shape; the defect was in what the
+> shape was asked.
 
 ### FROZEN — the additional obligations
 
@@ -330,6 +340,38 @@ tag, and the link count is not in `os.FileInfo`'s portable surface. Whether obli
 `_unix.go`/`_windows.go` split, with a `syscall.Stat_t` assertion guarded by an ok-check, or another way
 entirely is the builder's call — **the gate observes the effect and says nothing about the mechanism.**
 
+## 8. AMENDMENT — the destruction TERMINATES (builder hole `H-p3-2`)
+
+**The 24STAGE-P3 fix removed an UNBOUNDED HANG from the one irreversible act in the product, as a
+consequence of obligation 1 rather than because anything asked — and the builder reported that nothing gates
+it.** `shredFile`'s `os.OpenFile(p, O_WRONLY, 0)` on a named pipe with no reader BLOCKS UNTIL ONE ARRIVES
+(MEASURED by the builder at `4597e00`: >4s and unbounded). The pre-fix traversal handed it every
+non-directory entry. There is no timeout, no context and no deadline anywhere on that path.
+
+**A property that is true by accident is one commit from being false again**, which is why it is frozen here
+rather than left as a happy side effect. `G-L23r`/`G-L23s` were authored green for the same reason.
+
+### FROZEN — the additional obligation
+
+6. **`ShredStagingDir` TERMINATES over every entry it may be handed.** An entry it cannot open is a
+   REFUSAL that NAMES the path (obligations 1 and 4), never an open that waits. `/v1/operator/zeroize`
+   never answering is worse than either verdict: the operator cannot tell a destroyed workspace from an
+   intact one, and at boot the same call precedes serving.
+
+### What §8's gate observes
+
+| the input | result | gate |
+|---|---|---|
+| a named pipe with NO READER at `<dir>/corpus.db.staging`, beside an ordinary canary-bearing `corpus.db` | `ShredStagingDir` RETURNS (bounded at 15s **inside the gate**), NAMES the pipe, and the artefact beside it is destroyed | `G-STG-k` |
+
+**The bound lives in the gate, not in the product.** A gate that hangs is not a red gate — it is a runner
+that never finishes, `mutants.sh` has no timeout, and there is no `timeout(1)` on macOS. `G-STG-k` runs the
+destruction on a goroutine and gives up on it, so a regression fails in fifteen seconds.
+
+**GREEN at authoring**, and its mutant is `!info.IsDir()` — the same one word `G-STG-h`'s mutant restores,
+pointed at the other of that word's two independent effects (too STRONG, and does not TERMINATE). Both must
+red under it; if only one does, the other has stopped observing.
+
 ## Change log (`docs/06` §3)
 
 | # | Date | Change | Reason |
@@ -339,3 +381,5 @@ entirely is the builder's call — **the gate observes the effect and says nothi
 | 3 | 2026-07-29 | **§6 added: the ENTRY TYPE.** Four further obligations frozen (classify entries · a vanished link is not a vanished corpus · the destruction is bounded by `dir` · an unsweepable path is a refusal, not a deletion) and three gates authored RED against them — `G-STG-g`, `G-STG-h`, `G-STG-i`. | OPEN-FINDINGS `24STAGE-P3` (HIGH), prover pass 38. **A reviewer defect, and the same one as row 1 rotated ninety degrees:** row 1 learned that a contract enumerating N things to destroy needs a check that N is the whole extension. This contract then described its whole extension by CONTENT and never once by TYPE, so the unit built to stop a missing half shipped with a missing entry class. §4's five fixtures hold the entry type constant, and the implementation's own stated safety property — one traversal shared by destruction and observation — is exactly what makes the two agree on a wrong answer. |
 | 4 | 2026-07-29 | `G-STG-b`'s unshreddable artefact renamed `locked` → `aa-locked` (gate amended at acceptance, `docs/03` §4). | **The mutant pass found this gate half vacuous and it is the reviewer's.** `filepath.Walk` is lexical, so `locked/` was visited AFTER every `corpus.db*`; the mutant *"abort on the first artefact you cannot destroy"* therefore aborted last and `G-STG-b` STAYED GREEN over it (measured: `g-stg-b-the-sweep-stops-at-the-first-survivor` reported VACUOUS on the first pass). Named to sort first, all six artefacts survive the mutant and the gate reds. The gate's *"it did not abandon the rest"* half was unfalsifiable until this rename. |
 | 5 | 2026-07-29 | **§7 added: the CONTAINMENT AXIS.** One further obligation frozen (the destruction must not modify a byte reachable only from outside the resolved root; for a regular file, path containment does not establish that) and `G-STG-j` authored RED against it, with an anti-vacuity control that varies the LINK KIND. The one alternative fix it forecloses — unlink the extra name and report clean — is named in §7 with the argument, not left implicit. | OPEN-FINDINGS `24STAGE-P4` (HIGH), prover pass 39. **A reviewer defect, and the third rotation of rows 1 and 3:** row 1 checked the extension was whole, row 3 described it by TYPE and not only CONTENT, and §6's own fix then described containment by PATH and never by INODE. `IsRegular()` is RIGHT about a hard link — the classification is not what is missing. `G-STG-h`'s fixture holds the LINK KIND constant exactly as §4's five fixtures held the entry TYPE constant, and its own comment claims the mechanism does not matter while expressing the property with one mechanism. **There was no line to mutate:** all eleven of this unit's certified mutants perturb code that exists. |
+| 6 | 2026-07-29 | **§6's DIAGNOSIS corrected** (obligations unchanged): the defect is the shared MISCLASSIFICATION, not the sharing, and the independence §3 demands is TEMPORAL rather than structural. The stale `staging_shred.go:29-32` citation is now to the symbol. | **The BUILDER's correction and it is right** (`REPORT-24STAGE-P3-24SWEEP-P2-builder.md` §5(a), and §5(d) for the citation). §6 said one shared traversal *"is exactly what makes the two agree on a WRONG answer"*, which taken literally prescribes duplicating the walk — and two subtly different traversals is a worse defect in the same family, because then an artefact really can be shredded but not looked for. `Gone` re-reads the filesystem AFTER `Destroy`, so it can still disagree about anything the destruction failed to do. A reviewer diagnosis that pointed at the shape instead of at what the shape was asked. |
+| 7 | 2026-07-29 | **§8 added: the destruction TERMINATES.** Obligation 6 frozen and `G-STG-k` authored **GREEN**, with its mutant (`!info.IsDir()`, the same word `g-stg-h` restores) certified RED. | Builder hole **`H-p3-2`**. The 24STAGE-P3 fix removed an unbounded hang from `/v1/operator/zeroize` and from the boot path as a SIDE EFFECT of obligation 1; the builder measured it (>4s, unbounded, on a fifo with no reader), said nothing gated it, and could not gate it itself. A property nothing observes is a property the next fix may trade away without knowing it — and `docs/03` §4 permits adding a gate at acceptance exactly when the acceptance exposes a hole in the protocol. |

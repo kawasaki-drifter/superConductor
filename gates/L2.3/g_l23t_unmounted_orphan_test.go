@@ -131,9 +131,22 @@ func TestG_L23t_SweepFindsAnUnmountedOrphan(t *testing.T) {
 	// 24SWEEP-P2's companion clause about sealed_open.go:193-199 dropping the sweep's error list entirely.
 	// t.Errorf, not Fatalf: the device IS released by the time we are here, which is the property that
 	// matters most; being silent about it is a second, lesser defect and both should be reported in one run.
+	// AMENDED at acceptance, 2026-07-29 (gate changed with a recorded reason, docs/03 §4). This was
+	// `strings.Contains(d, devNode)`, and the BUILDER found it: /dev/disk38 is a substring of /dev/disk385,
+	// so the check could report a device NAMED because a different one was. This file's own deviceAttached
+	// helper matches on the first field exactly and says why in a comment — "so /dev/disk37 cannot be
+	// mistaken for /dev/disk372" — and then the assertion three functions down did not. It can only produce
+	// a false PASS of a soft t.Errorf, which is why it is minor and not why it is acceptable.
+	//
+	// The VOLUME NAME stays a Contains: `sc-orphan-fixture-3e2ead2e` is a full unique name, not a prefix of
+	// another device's, and the sweep wraps it in "<dev> (<name>)" so an equality test would never match.
 	named := false
 	for _, d := range detached {
-		if d == dir || strings.Contains(d, devNode) || strings.Contains(d, filepath.Base(dir)) {
+		if d == dir || strings.Contains(d, filepath.Base(dir)) {
+			named = true
+			continue
+		}
+		if f := strings.Fields(d); len(f) > 0 && f[0] == devNode {
 			named = true
 		}
 	}

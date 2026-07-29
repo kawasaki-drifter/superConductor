@@ -53,9 +53,25 @@ if ! grep -qF 'if derr != nil {' "${f}"; then
     echo "g-l23r-detach-downgraded-to-unmount: over-applied — the closure no longer reports its error." >&2
     exit 1
 fi
-# The SWEEP is a different site and a different gate (G-L23q). Untouched.
-if ! grep -qF 'exec.Command("diskutil", "unmount", "force", vol)' services/knowledge/scratch_sweep_darwin.go; then
-    echo "g-l23r-detach-downgraded-to-unmount: over-applied — the sweep (G-L23q's subject) was disturbed." >&2
+# The SWEEP is a different site and a different gate (G-L23q / G-L23t). It must be UNTOUCHED.
+#
+# RE-ANCHORED 2026-07-29 at the 24STAGE-P3/24SWEEP-P2 acceptance, and this guard is a mutant-rot CLASS the
+# builder found and named (REPORT-24STAGE-P3-24SWEEP-P2-builder.md §4(b)); it is right and this is the fix.
+#
+# The old form asserted the sweep still CONTAINED `exec.Command("diskutil", "unmount", "force", vol)` — the
+# literal 24SWEEP-P1 defect, which the reviewer had gated (G-L23q) and handed to the builder as live work in
+# the same round. So the moment the fix landed, both this mutant and g-l23s reported `over-applied — the
+# sweep was disturbed`: a FALSE statement naming the wrong cause, and a mutant that cannot apply certifies
+# nothing. An anti-over-application guard anchored on a defect that an OPEN row exists to remove is
+# guaranteed to rot the moment its own project succeeds.
+#
+# The honest anchor is invariance, not content: this mutation edits ramscratch_darwin.go and nothing else,
+# so the check is that the sweep's file is byte-identical to HEAD. That stays true across every future fix
+# to the sweep, and it is strictly stronger than the line-presence form it replaces.
+if ! git diff --quiet HEAD -- services/knowledge/scratch_sweep_darwin.go; then
+    echo "g-l23r-detach-downgraded-to-unmount: over-applied — services/knowledge/scratch_sweep_darwin.go" >&2
+    echo "  (the sweep: G-L23q's and G-L23t's subject) is modified relative to HEAD. This mutant edits" >&2
+    echo "  ramscratch_darwin.go only." >&2
     exit 1
 fi
 exit 0

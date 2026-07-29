@@ -12,24 +12,32 @@
 # out to be, and the sidecar is not debris beside the plaintext, it IS the plaintext.
 #
 # EFFECT: ShredStagingDir returns nil, and the canary is still readable in the four sidecars -> G-STG-a RED.
+#
+# RE-ANCHORED 2026-07-29 at the 24STAGE-P3 acceptance (reviewer; the builder found and diagnosed the rot in
+# REPORT-24STAGE-P3-24SWEEP-P2-builder.md §4(a) and correctly refused to touch it, because it is under
+# gates/). The old anchor was the flat slice `found = append(found, p)`. 24STAGE-P3's fix replaced the flat
+# traversal with a CLASSIFYING one, so the append is now `sc.plaintext = append(sc.plaintext, p)` inside a
+# switch on the entry's mode. The MUTATION is unchanged and still encodes exactly the same shippable defect
+# — a name list instead of the directory's extension — because the classification changed WHICH FIELD the
+# regular files land in, not that they are enumerated by walking. This is anchor rot, not obsolescence.
 set -e
 f="services/knowledge/staging_shred.go"
 [ -f "$f" ] || { echo "mutant g-stg-a: $f missing" >&2; exit 1; }
 
-anchor='		found = append(found, p)'
-if ! grep -qF "${anchor}" "$f"; then
-    echo "mutant g-stg-a: the traversal's append not found — the mutant has ROTTED against the source it targets; re-author it" >&2
+anchor='			sc.plaintext = append(sc.plaintext, p)'
+if ! grep -qxF "${anchor}" "$f"; then
+    echo "mutant g-stg-a: the traversal's plaintext append not found — the mutant has ROTTED against the source it targets; re-author it" >&2
     exit 1
 fi
 
-perl -0pi -e 's#\Q		found = append(found, p)\E#\t\tif base := filepath.Base(p); base == "corpus.db" || base == "corpus.db.staging" { // MUTANT g-stg-a\n\t\t\tfound = append(found, p) // MUTANT g-stg-a: a NAME LIST, not the extension of the directory — no sidecar is named\n\t\t}#' "$f"
+perl -0pi -e 's#\Q			sc.plaintext = append(sc.plaintext, p)\E#\t\t\tif base := filepath.Base(p); base == "corpus.db" || base == "corpus.db.staging" { // MUTANT g-stg-a\n\t\t\t\tsc.plaintext = append(sc.plaintext, p) // MUTANT g-stg-a: a NAME LIST, not the extension of the directory — no sidecar is named\n\t\t\t}#' "$f"
 
 # Verify against CODE, both directions.
 grep -qF 'MUTANT g-stg-a' "$f" || { echo "mutant g-stg-a: marker not present after mutation" >&2; exit 1; }
 grep -qF 'if base := filepath.Base(p); base == "corpus.db" || base == "corpus.db.staging" {' "$f" ||
     { echo "mutant g-stg-a: the name-list guard is not in the source — the mutation did not land" >&2; exit 1; }
-# grep -x, an EXACT LINE match, not -F: the mutation's own replacement line is `\t\t\tfound = append(found, p)`,
-# which CONTAINS the two-tab anchor as a substring, so a `grep -qF "${anchor}"` here reports "did not land"
+# grep -x, an EXACT LINE match, not -F: the mutation's own replacement line is the SAME append one tab
+# deeper, so it CONTAINS the anchor as a substring and a `grep -qF "${anchor}"` here reports "did not land"
 # over a mutation that landed perfectly. Measured — this script failed its own check on its first run.
 if grep -qxF "${anchor}" "$f"; then
     echo "mutant g-stg-a: an UNGUARDED append survives at the top level — the mutation did not land" >&2

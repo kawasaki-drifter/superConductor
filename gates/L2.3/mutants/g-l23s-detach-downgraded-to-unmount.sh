@@ -61,9 +61,17 @@ if ! grep -qF 'if derr != nil {' "${f}"; then
     echo "g-l23s-detach-downgraded-to-unmount: over-applied — the closure no longer reports its error." >&2
     exit 1
 fi
-# The SWEEP is a different site and a different gate (G-L23q). Untouched.
-if ! grep -qF 'exec.Command("diskutil", "unmount", "force", vol)' services/knowledge/scratch_sweep_darwin.go; then
-    echo "g-l23s-detach-downgraded-to-unmount: over-applied — the sweep (G-L23q's subject) was disturbed." >&2
+# The SWEEP is a different site and a different gate (G-L23q / G-L23t). It must be UNTOUCHED.
+#
+# RE-ANCHORED 2026-07-29 — see the same guard in g-l23r-detach-downgraded-to-unmount.sh for the full
+# diagnosis. In one line: the old guard asserted the sweep still contained the `diskutil unmount force`
+# defect that G-L23q exists to remove, so fixing the live row made BOTH mutants report a false
+# "over-applied". An anti-over-application guard must be anchored on something INVARIANT — here, that the
+# sweep's file is byte-identical to HEAD, because this mutation edits ramscratch_darwin.go and nothing else.
+if ! git diff --quiet HEAD -- services/knowledge/scratch_sweep_darwin.go; then
+    echo "g-l23s-detach-downgraded-to-unmount: over-applied — services/knowledge/scratch_sweep_darwin.go" >&2
+    echo "  (the sweep: G-L23q's and G-L23t's subject) is modified relative to HEAD. This mutant edits" >&2
+    echo "  ramscratch_darwin.go only." >&2
     exit 1
 fi
 exit 0

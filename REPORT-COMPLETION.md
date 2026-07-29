@@ -47,6 +47,21 @@
 > newest word and its two findings — `24SEAL-P2` (HIGH) and `24SEAL-P3` (MED) — are unremediated. The fixed
 > point held at `8870a95`/`522b04c` and was broken by measurement, which is the method working, not failing.
 
+> **UPDATE 2026-07-29 (builder, at `a027d83` — extends, does not supersede, the block above).** A reviewer round
+> closed `24RET-P1`, `24RET-P2` and `24TRIP-P5` and added `G0.6`; see **§4g**. **The builder frontier is DRY and
+> re-measured** (`just gates` = 46 ok + A03 at its floor of 13, `just tripwire` exit 0, `just mutants` exit 0,
+> `go build ./...` and `go build -tags gate ./gates/...` exit 0, tracked tree clean) —
+> `REPORT-frontier-dry-a027d83.md`. **Nothing in the two corrections above has changed:** `24SEAL-P2` (HIGH),
+> `24SEAL-P3` (MED) and `24SRES-P1` (MED, `OPEN · BUILDER lane`) are all still unremediated and all three are
+> still blocked on a gate that does not exist. **Two further findings are live and are recorded ONLY in
+> `REVIEW-24RET-P1-P2-24TRIP-P5.md` §10–§11** — they have no `OPEN-FINDINGS.md` row, correctly, because the
+> reviewer may not write there: **`24MUT-P3`** (four EXECUTED tripwire lines name teeth that are prose or absent;
+> `verify_coverage`'s primary branch accepts any file starting with the gate id) and **`24RUN-P3`** (an
+> interrupted mutant pass leaves the product MUTATED — a SIGPIPE'd run left a silent-brick mutation live in
+> `services/guard/content.go`; the trap written to fix it was correctly WITHDRAWN because it repaired nothing
+> while reporting success). Measured this pass: **no file under `api/`, `core/`, `cmd/`, `services/` or
+> `ingestion/` changed between `1562c27` and `a027d83`**, so that residue was never committed.
+
 **HEAD:** `8aecb5b` (report body written against `3a14a7d`; nothing product-bearing changed since — the two commits atop it are the builder frontier-dry doc `84dbced` and the prover round-4 pass `8aecb5b`, neither touching a `*.go`). This supersedes the `c5b8c27`/`ecf31f6`/`6d8a59f` convergence reports. Since then the two remaining
 QUEUED Track-A units landed and were mutant-accepted — the convergence condition `BUILD-QUEUE.md` names ("After
 Q1 + Q2: Track A is converged"): **Q1** (L0.5 blue/green slot-swap wired into superd — the last dead self-heal
@@ -362,6 +377,54 @@ is not.**
   `gates/retraction`), `24TRIP-P4` (the seal tripwire was classified unreachable-per-round while running in ~1s
   on this box — now executed every round, signed on the fly, and honestly reporting `UNREACHABLE-THIS-ROUND`
   when the screen is locked and the SEP refuses), `24INTENT-P1` (operator), and the two `24SEAL` rows in §5.
+
+## §4g — The reviewer's own unit and its own instrument, twice more (round at `a027d83`, 2026-07-29)
+
+Prover 27 raised five rows; the previous round closed `24RUN-P1`/`24RUN-P2`, this one closed the other three.
+**All three were defects in the reviewer's own work, and the round's two most valuable outputs are findings it
+made against itself.**
+
+- **`24RET-P1` / `24RET-P2` — `gates/retraction`, one round after it was accepted 4/4.** The sweep was
+  LINE-oriented, so the retracted claim restored verbatim but **wrapped across two comment lines** passed GREEN
+  — and this codebase wraps comments at ~110 columns everywhere, so wrapping is the *normal* presentation.
+  And `unsweepable` (the anti-vacuity half) **could not fire for any directive that exists**: it required
+  `live == 0` across a directive's whole path list, and every live directive names the declaring unit's own
+  directory, which cannot vanish while the directive inside it does. `live >= 1` unconditionally, forever.
+  Fixed: both sides normalised before comparison (formatting removed, words kept — the declared paraphrase hole
+  stays open deliberately); `unsweepable` is now per-PATH and stricter than "exists". 7/7 mutants RED.
+  **The reviewer's own note on why its mutants missed both is the durable part:** they were written to the
+  implementation's predicate rather than to the contract's failure mode, and the negative controls shared the
+  assumption, so the whole anti-vacuity proof sat inside the hole.
+- **`24TRIP-P5` — four DETERMINISTIC guard tripwires were parked as "unreachable-per-round"** while running in
+  ~1 s under `-tags gate`. They moved into the executed block, and **`G0.6`** was added so there is no third
+  occurrence: every parked entry that does not declare `livegate` is EXECUTED, and the gate reds if one of them
+  actually observes something here. It gates the effect, not the spelling — a `-tags gate` test *can* be
+  genuinely unreachable (the L2.3 seal family needs a codesigning identity and an unlocked SEP), so a rule
+  forbidding that pattern would have proved nothing about reachability.
+- **`24MUT-P3` — the teeth those four tripwires named were PROSE.** Found while checking the index it had just
+  corrected. `verify_coverage` derives a gate's id as `basename | sed 's/_.*//'`, so every `g_*.go` file has id
+  **`g`** and `ls mutants/g*` is satisfied by any file starting with `g` — including a `.md`. Five prose notes
+  were re-authored as runnable mutants (`gates/guard-output` → 10/10 RED). Sixteen `.md` notes remain across
+  nine units and the primary branch is untightened, deliberately and with the reason recorded. **Builder
+  measurement at `a027d83`:** the tightening's flag set is now verified — the minimal form flags **6 gate files
+  in 3 units** (`L2.4/g24i`, `operator-runtime` ×3, `provision` ×2), all true, and **`gates/provision` is a
+  second unit with no `.gate` files at all**, not just `operator-runtime`. The per-GATE form flags 53 and is
+  **not** landable as written: its enumeration counts `func Test` declared inside Go raw-string literals, which
+  would flag `gates/D0`'s three synthetic runner fixtures as uncovered gates. Detail in
+  `REPORT-frontier-dry-a027d83.md` §5–§6.
+- **`24RUN-P3` — an interrupted mutant pass leaves the product MUTATED.** `… | head -6` → SIGPIPE → the runner
+  died mid-pass and `g-go-f-silent-brick`'s mutation (**a dead guard model blocks — the box bricks silently**)
+  was live in `services/guard/content.go`. The next `git commit -a` ships it; Ctrl-C and a CI timeout are the
+  same path. **The fix was written and WITHDRAWN, and the withdrawal is the right call:** under SIGPIPE the trap
+  handler was handed the runner's own console text as a `git checkout` pathspec, repaired nothing, and printed
+  *"the tree is restored to its pre-mutation state"* over a still-mutated tree — `docs/04` #3 inside the
+  instrument built to catch `docs/04` #3. One piece was kept: `restore_tree`'s globals are `rt_`-prefixed, so a
+  future handler cannot re-enter it through a half-assigned variable.
+- **A rotted mutant reappeared in the commit that fixed the previous instance of it.** `62c58d2` re-authored
+  the dead `g-s1e` as a new file and left the corpse; `--apply-all gates/SPINE/s1` had failed ever since. Found
+  by running the corpus sweep (46 of 47 units `MUTANT PASS`), not by reading it. **Measured independently at
+  `a027d83`: every `.gate` now has a `.sh` sibling and every `.sh` a `.gate` (269/269, zero orphans), and every
+  recorded `.gate` pattern still selects a live top-level `Test` in its own unit — 0 rotted patterns.**
 
 ## §5 — What genuinely remains
 

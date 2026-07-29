@@ -258,6 +258,78 @@ complete a zeroize is the worse version of `24STAGE-P1`, not a cautious one.
   destruction may not reach OUTSIDE that path whatever the operator points it at. The exclusivity question
   is carried, unresolved, in `REVIEW-24STAGE-accept.md` §7.
 
+## 7. AMENDMENT — the CONTAINMENT AXIS (`24STAGE-P4`, HIGH, prover pass 39)
+
+**§6's obligation 3 says the destruction is bounded by `dir`. It does not say what a bound IS, and the
+implementation answers PATH — so a HARD LINK walks straight through it.** `os.Link` instead of
+`os.Symlink`: one character in the plant, and the entry is a bona fide regular file, so `IsRegular()` is
+not wrong about it — **it is right**. `withinDir` is only ever applied to symlink TARGETS.
+
+**MEASURED (prover pass 39, RUN on a clone of `150d7a3`, product code unmodified):**
+
+| observation | value |
+|---|---|
+| `entry .../stage/corpus.db.staging` | `IsRegular=true mode=-rw-------` |
+| `ShredStagingDir` | `<nil>` |
+| the operator's file OUTSIDE the staging dir | overwritten with random bytes |
+| `Gone` | `(true, <nil>)` → `cryptoshred.Shred` reports success → `200 {"zeroized":true}` |
+
+Reached twice: every `/v1/operator/zeroize`, and **every boot, unauthenticated, with no operator in the
+loop.** Unlike `24STAGE-P3` this leaves no mission plaintext readable — it destroys the OPERATOR's data
+instead, which `staging_shred.go:263` already argues is not the smaller failure.
+
+### What §6 got wrong, and it is the reviewer's — the THIRD rotation of one diagnosis
+
+| row | the extension was described by | and never by | the fix |
+|---|---|---|---|
+| 1 | a list of N artefacts | whether N was the whole EXTENSION | a directory walk |
+| 3 | CONTENT (canary-bearing `corpus.db*`) | TYPE | `IsRegular()` |
+| **4** | **PATH containment** | **INODE identity** | this section |
+
+**And `G-STG-h`'s fixture holds the LINK KIND constant exactly as §4's five fixtures held the entry TYPE
+constant.** Its own comment says *"it does not matter how it got there — an operator's symlink, a restore,
+a shared directory"* — and then expresses the property with one link mechanism. **There is no line to
+mutate:** every mutant in this unit perturbs the symlink classification, which is the code that exists. A
+missing containment axis is not a mutable line, the same way a missing half was not.
+
+### FROZEN — the additional obligation
+
+5. **The destruction must not modify any byte reachable ONLY from outside the resolved staging root, and
+   for a regular file PATH containment does not establish that.** A link count greater than one means
+   another name for those bytes exists and the shred cannot prove it lies inside the root; **"I could not
+   establish it" is never "it is gone"**, so the entry takes the treatment obligation 4 already chose for a
+   link leading out: **refused, NAMED, not destroyed** — and the ordinary artefacts beside it are still
+   destroyed.
+
+**THE ONE THING THIS SECTION FORECLOSES, and it is a decision rather than a deduction.** A second honest
+answer exists — *unlink the extra name without overwriting (which destroys nothing outside the root) and
+report the directory clean.* It is refused here because the bytes it leaves readable are, from inside the
+product, **indistinguishable from the mission's own corpus**: if the ingestion program's output was
+hard-linked, `{"zeroized":true}` is `24STAGE-P1` verbatim. `G-STG-j` therefore requires the verdict to be a
+refusal, and this paragraph is what makes that requirement contestable rather than silent.
+
+**NOT decided here:** a hard link whose OTHER name is also INSIDE the staging dir. The product may destroy
+it or refuse it; nothing gates it. It is the same unresolved exclusivity question as `H-stg-1` — whether
+the product owns `--provision-staging-dir` — and the reviewer will not settle an operator decision with a
+gate.
+
+### What §7's gate observes
+
+| the input | result | gate |
+|---|---|---|
+| a HARD LINK at `<dir>/corpus.db.staging` whose other name is an operator file outside `dir`, beside an ordinary canary-bearing `corpus.db` | the operator's file is **byte-identical**; `cryptoshred.Shred` does **not** return nil and NAMES the entry; the ordinary artefact is still destroyed | `G-STG-j` |
+| an ordinary staging dir — four artefacts, one name each, one nested | still shreds clean and reports `nil`, no canary anywhere | `G-STG-j` control |
+
+**The anti-vacuity control varies the LINK KIND, not the link target** — the row's own prescription, and the
+axis both prior fixtures held constant. It is what stops "refuse any regular file whose containment cannot
+be proved cheaply" and "stop shredding" from passing: an appliance that can never complete a zeroize is the
+worse version of `24STAGE-P1`.
+
+**A note the builder will need and the reviewer cannot resolve for it:** `staging_shred.go` carries no build
+tag, and the link count is not in `os.FileInfo`'s portable surface. Whether obligation 5 is met with a
+`_unix.go`/`_windows.go` split, with a `syscall.Stat_t` assertion guarded by an ok-check, or another way
+entirely is the builder's call — **the gate observes the effect and says nothing about the mechanism.**
+
 ## Change log (`docs/06` §3)
 
 | # | Date | Change | Reason |
@@ -266,3 +338,4 @@ complete a zeroize is the worse version of `24STAGE-P1`, not a cautious one.
 | 2 | 2026-07-29 | §3's `ReopenCorpus` prose corrected from `(*SealedStore, error)` to `(*Store, error)`. Prose only — the shipped signature and every gate always used `(*Store, error)`, so nothing was blocked. | The builder's `H-stg-4`, and it was right to flag it rather than silently fix a document it may not edit. A frozen signature that is wrong in the freezing document is the drift this change log exists for; recorded rather than corrected in place with no trace. |
 | 3 | 2026-07-29 | **§6 added: the ENTRY TYPE.** Four further obligations frozen (classify entries · a vanished link is not a vanished corpus · the destruction is bounded by `dir` · an unsweepable path is a refusal, not a deletion) and three gates authored RED against them — `G-STG-g`, `G-STG-h`, `G-STG-i`. | OPEN-FINDINGS `24STAGE-P3` (HIGH), prover pass 38. **A reviewer defect, and the same one as row 1 rotated ninety degrees:** row 1 learned that a contract enumerating N things to destroy needs a check that N is the whole extension. This contract then described its whole extension by CONTENT and never once by TYPE, so the unit built to stop a missing half shipped with a missing entry class. §4's five fixtures hold the entry type constant, and the implementation's own stated safety property — one traversal shared by destruction and observation — is exactly what makes the two agree on a wrong answer. |
 | 4 | 2026-07-29 | `G-STG-b`'s unshreddable artefact renamed `locked` → `aa-locked` (gate amended at acceptance, `docs/03` §4). | **The mutant pass found this gate half vacuous and it is the reviewer's.** `filepath.Walk` is lexical, so `locked/` was visited AFTER every `corpus.db*`; the mutant *"abort on the first artefact you cannot destroy"* therefore aborted last and `G-STG-b` STAYED GREEN over it (measured: `g-stg-b-the-sweep-stops-at-the-first-survivor` reported VACUOUS on the first pass). Named to sort first, all six artefacts survive the mutant and the gate reds. The gate's *"it did not abandon the rest"* half was unfalsifiable until this rename. |
+| 5 | 2026-07-29 | **§7 added: the CONTAINMENT AXIS.** One further obligation frozen (the destruction must not modify a byte reachable only from outside the resolved root; for a regular file, path containment does not establish that) and `G-STG-j` authored RED against it, with an anti-vacuity control that varies the LINK KIND. The one alternative fix it forecloses — unlink the extra name and report clean — is named in §7 with the argument, not left implicit. | OPEN-FINDINGS `24STAGE-P4` (HIGH), prover pass 39. **A reviewer defect, and the third rotation of rows 1 and 3:** row 1 checked the extension was whole, row 3 described it by TYPE and not only CONTENT, and §6's own fix then described containment by PATH and never by INODE. `IsRegular()` is RIGHT about a hard link — the classification is not what is missing. `G-STG-h`'s fixture holds the LINK KIND constant exactly as §4's five fixtures held the entry TYPE constant, and its own comment claims the mechanism does not matter while expressing the property with one mechanism. **There was no line to mutate:** all eleven of this unit's certified mutants perturb code that exists. |

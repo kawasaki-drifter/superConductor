@@ -86,6 +86,29 @@ func TestG07_EveryExecutedTripwireIsCounted(t *testing.T) {
 			"and the rule must not reject everything: G-REOPEN-e and the seal family are honestly\n" +
 				"unreachable on some hosts, and they print UNREACHABLE, which is a different word from green"},
 
+		// --- OPEN-FINDINGS 24TRIP-P9. -------------------------------------------------------------
+		//
+		// The counter was a grep over the transcript of the tests it was counting — text in the output
+		// stream, not tests that ran. The observed party writes the observer's evidence. This is the
+		// proxy-instead-of-effect class this role exists for, sitting inside the mechanism built to
+		// enforce it.
+		//
+		// PLACED HERE ON PURPOSE, directly after the six original controls and before everything about
+		// skips. The fix for P9 and for P8's anchoring asymmetry was ONE change — read `go test -json`
+		// events instead of the text stream — so the mutant that reverts that channel breaks several
+		// controls at once and reds at whichever comes first. Measured: with the P9 pair below the
+		// subtest control, `g07-count-the-transcript-not-the-report` reported the SUBTEST control, and a
+		// reader would have filed the forgery hole as an anchoring bug. RED is not the bar; RED at the
+		// line that names the defect is. Recorded in REVIEW-24TRIP-P7-P8-P9.md §4.
+		{"a test that FORGES pass lines on stdout", []string{"--want", "3", "--run", "TestD0ObserverFixtureInflates"}, 1,
+			"24TRIP-P9: one test printing two `--- PASS:` lines at column 0 satisfied a declaration of\n" +
+				"three. Gate tests in this tree routinely echo captured `go test` transcripts (G0.6's\n" +
+				"runsGreenHere, G0.7's own runObserver, the L1.3 livegates), so the day a §3 tripwire's\n" +
+				"gate prints one on its success path, its declaration covers a member that was removed"},
+		{"the same test, truthfully declared", []string{"--want", "1", "--run", "TestD0ObserverFixtureInflates"}, 0,
+			"and the counter must still count it: the fix is to read the test binary's structured report\n" +
+				"instead of its stdout, not to reject tests that print things"},
+
 		// --- OPEN-FINDINGS 24TRIP-P8. -------------------------------------------------------------
 		//
 		// The row above ("a test that SKIPS, declared unreachable") was the WHOLE of what this table
@@ -119,21 +142,6 @@ func TestG07_EveryExecutedTripwireIsCounted(t *testing.T) {
 		{"a passing test with a SKIPPED SUBTEST", []string{"--want", "1", "--run", "TestD0ObserverFixtureSubtestSkip"}, 0,
 			"a subtest skip is not a top-level skip. Counting it made a fully-executed selection read as\n" +
 				"unreachable under the flag, and red for the wrong reason without it"},
-
-		// --- OPEN-FINDINGS 24TRIP-P9. -------------------------------------------------------------
-		//
-		// The counter was a grep over the transcript of the tests it was counting — text in the output
-		// stream, not tests that ran. The observed party writes the observer's evidence. This is the
-		// proxy-instead-of-effect class this role exists for, sitting inside the mechanism built to
-		// enforce it.
-		{"a test that FORGES pass lines on stdout", []string{"--want", "3", "--run", "TestD0ObserverFixtureInflates"}, 1,
-			"24TRIP-P9: one test printing two `--- PASS:` lines at column 0 satisfied a declaration of\n" +
-				"three. Gate tests in this tree routinely echo captured `go test` transcripts (G0.6's\n" +
-				"runsGreenHere, G0.7's own runObserver, the L1.3 livegates), so the day a §3 tripwire's\n" +
-				"gate prints one on its success path, its declaration covers a member that was removed"},
-		{"the same test, truthfully declared", []string{"--want", "1", "--run", "TestD0ObserverFixtureInflates"}, 0,
-			"and the counter must still count it: the fix is to read the test binary's structured report\n" +
-				"instead of its stdout, not to reject tests that print things"},
 	} {
 		args := append([]string{observerScript, "--label", "G0.7 control", "--pkg", fixturePkg}, c.args...)
 		got := runObserver(t, root, args)

@@ -45,14 +45,18 @@ A="${skip_anchor}" B="${skip_broken}" perl -0pi -e 's|\Q$ENV{A}\E|$ENV{B}|' "${f
 # Verify all three landed, against the file's bytes. A partial application would leave JSON events being
 # counted by a text grep — every count zero, every line red, and a RED for a reason that is not the
 # defect. RED is not the bar; RED for the right reason is.
-if grep -qF -- '"Action":"pass"' "${f}"; then
-  echo "mutant g07-transcript: the structured pass counter is still there — the revert is partial" >&2
-  exit 1
-fi
-if grep -qF -- 'go test -json' "${f}"; then
-  echo "mutant g07-transcript: the -json invocation is still there — the counters would read an empty channel" >&2
-  exit 1
-fi
+#
+# Each check is against the WHOLE anchor line, never against a fragment. The first draft of this mutant
+# asked whether the string `go test -json` appeared anywhere in the file and refused to apply, because
+# the observer's header COMMENT explains why it reads JSON — a self-check that cannot tell a mention from
+# a use, which is the same shape as A04 flagging the comment that explains A04 and as G0.6's first draft
+# opening its scan at a comment quoting its own heading. Caught by --apply-all, not by reading.
+for a in "${run_anchor}" "${ran_anchor}" "${skip_anchor}"; do
+  if grep -qF -- "${a}" "${f}"; then
+    echo "mutant g07-transcript: an anchor line survived the revert — the mutation is partial, and a partial revert reds for the wrong reason" >&2
+    exit 1
+  fi
+done
 if ! grep -qF -- "${ran_broken}" "${f}"; then
   echo "mutant g07-transcript: the transcript counter was not written" >&2
   exit 1

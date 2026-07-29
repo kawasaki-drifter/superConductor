@@ -15,12 +15,20 @@
 # not tidiness: `perl -0pi -e "s#\Q${anchor}\E#..."` lets PERL interpolate `${ran}`, `${want}` and `$@`
 # out of the anchor before it ever becomes a pattern, so the match silently fails and the mutant reports
 # FAILED TO APPLY. Measured on this file's first run. Same lesson as g-go-wire-b one round ago.
+#
+# REWRITTEN 2026-07-29 for the observer's new shape (24TRIP-P8): the comparison is no longer
+# `ran -ne want` but `selected -ne want`, where `selected` is `ran + skipped` — because unreachability is
+# a statement about EXECUTION and the count is a statement about MEMBERSHIP, and evaluating them in one
+# expression was the defect. The mutation is the same defect; only the anchor moved. This mutant ROTTED
+# silently when the observer changed and `--apply-all` reported FAILED TO APPLY rather than a false
+# certification — which is the runner working, and is why a rewritten observer must be followed by a full
+# pass and not by reading. Recorded in REVIEW-24TRIP-P7-P8-P9.md §4.
 set -eu
 root="$(cd "$(dirname "$0")/../../.." && pwd)"
 f="${root}/scripts/tripwire-observe.sh"
 
-anchor='if [ "${ran}" -ne "${want}" ]; then'
-broken='if [ "${ran}" -lt 0 ]; then'
+anchor='if [ "${selected}" -ne "${want}" ]; then'
+broken='if [ "${selected}" -lt 0 ]; then'
 
 if ! grep -qF -- "${anchor}" "${f}"; then
   echo "mutant g07-shortfall: the count comparison was not found in ${f} — the mutant misread the observer" >&2

@@ -296,6 +296,33 @@ tripwire:
     obs --label "zeroize-reports-only-what-it-observed (§3 #1): Shell.Zeroize ∘ shred" --want 1 \
         --run 'TestGOpE_' --pkg ./gates/operator/ \
         --teeth 'gop-e-shred-error-swallowed'
+    # OPEN-FINDINGS 24ZERO-P2, declaredIndex #22 — the OBSERVATION half of the line directly above, and the
+    # same order for the same reason: the reviewer declared it first (REVIEW-24ZERO-P2-24PROV-P5-accept §6),
+    # this line is written second. Last round this builder was BLOCKED here and handed the round back rather
+    # than write the line with no declaration (G0.10 `smuggled-in`) or call `seal.PersistentKeyPresent`
+    # UNREACHABLE when it had just MEASURED it answering in 0.01s on this unbundled host. The declaration
+    # exists now, so the block is discharged.
+    #
+    # WHAT IT CARRIES. The line above observes that a FAILED shred is not reported as a shred. This one
+    # observes the thing that DECIDES whether a shred failed. `core/cryptoshred` returns nil iff every half
+    # was destroyed AND THEN OBSERVED GONE, and the Secure-Enclave half's observation is this one query — so
+    # a `PersistentKeyPresent` hard-wired to `false` leaves every gate in gates/zeroize-shred green over a
+    # composition whose observation observes nothing, and /v1/operator/zeroize answers 200
+    # {"zeroized":true} over a key still in the keychain. That was MEASURED at acceptance: with
+    # `g-l23p-present-key-reads-absent` applied, `gates/zeroize-shred` reports `ok` across all eight gates
+    # and all nine certified mutants. 24ZERO-P2 verbatim, one layer below its own fix.
+    #
+    # `--want 2`, unconditional, no `--skip`: G-L23p plants a permanent software P-256 key under the
+    # product's own tag, access group and key type and walks absent → present → absent with the shipping
+    # query and an independent replay of the product's find agreeing at every step. It needs no signing
+    # identity, no Enclave, no entitlement and no network, and it runs in 0.05s. The genuinely bundle-bound
+    # part — a real SE-RESIDENT key's present→absent transition — stays inside the existing narrow
+    # UNREACHABLE-PER-ROUND line and this declaration does not widen it.
+    #
+    # The `--run` selector sits on the SAME PHYSICAL LINE as the `obs` call, as the G-L23n line above does.
+    obs --label "zeroize-observes-the-key-is-GONE (§3 #1): PersistentKeyPresent" --want 2 --run 'TestG_L23p_' \
+        --pkg ./gates/L2.3/ \
+        --teeth 'g-l23p-present-key-reads-absent'
     # WHICH SEAL FAMILY TRIPWIRE #1 OBSERVED, AND WHICH ONE THE PRODUCT SHIPS (OPEN-FINDINGS 24SEAL-P2).
     #
     # `go tool nm` on the built cmd/scd is the oracle, not anyone's reading of the source: Go's linker prunes

@@ -250,6 +250,153 @@ func TestG07_EveryExecutedTripwireIsCounted(t *testing.T) {
 			"count IS the claim (OPEN-FINDINGS 24TRIP-P6).",
 			strings.Join(problems, "\n  "), observerScript)
 	}
+
+	// --- Half three: the accumulator between the observations and the verdict. --------------------
+	//
+	// Builder finding F-fd-5 §4.3, measured in a clone: ONE line — `det=0` immediately above the verdict —
+	// and the target printed `record-append-only (EFFECT) … RED (0 ran, 0 skipped, 1 declared)` and
+	// `TRIPWIRE: deterministic subset GREEN` about the same round, exit 0. The two rules above cover the
+	// wrapper (`det=1` must be recorded) and the verdict (`"$det" -ne 0` must be tested); neither has
+	// anything to say about what happens to `det` BETWEEN them. That is `docs/04` A04's own shape — a
+	// control that runs and cannot fail — one scope up from where A04 looks.
+	//
+	// Its own controls come first, and the legitimate shape is among them: a rule that flags the real
+	// recipe's initialisation would be deleted by the next author within the hour.
+	for _, c := range []struct {
+		name, body string
+		wantFail   bool
+	}{
+		{"the legitimate shape: initialised once, set once in the wrapper", `
+    det=0
+    obs() { bash scripts/tripwire-observe.sh "$@" || det=1; }
+    obs --label "x" --want 1 --run 'TestX' --pkg ./gates/L2.2/
+    if [ "$det" -ne 0 ]; then exit 1; fi
+`, false},
+		{"the accumulator RESET between the observations and the verdict", `
+    det=0
+    obs() { bash scripts/tripwire-observe.sh "$@" || det=1; }
+    obs --label "x" --want 1 --run 'TestX' --pkg ./gates/L2.2/
+    det=0
+    if [ "$det" -ne 0 ]; then exit 1; fi
+`, true},
+		{"the accumulator never initialised", `
+    obs() { bash scripts/tripwire-observe.sh "$@" || det=1; }
+    obs --label "x" --want 1 --run 'TestX' --pkg ./gates/L2.2/
+    if [ "$det" -ne 0 ]; then exit 1; fi
+`, true},
+		{"initialised AFTER the first observation", `
+    obs() { bash scripts/tripwire-observe.sh "$@" || det=1; }
+    obs --label "x" --want 1 --run 'TestX' --pkg ./gates/L2.2/
+    det=0
+    if [ "$det" -ne 0 ]; then exit 1; fi
+`, true},
+		{"a second `det=1` outside the wrapper", `
+    det=0
+    obs() { bash scripts/tripwire-observe.sh "$@" || det=1; }
+    obs --label "x" --want 1 --run 'TestX' --pkg ./gates/L2.2/
+    det=1
+    if [ "$det" -ne 0 ]; then exit 1; fi
+`, true},
+		{"the failure recorded somewhere other than the wrapper", `
+    det=0
+    obs() { bash scripts/tripwire-observe.sh "$@"; }
+    obs --label "x" --want 1 --run 'TestX' --pkg ./gates/L2.2/ || det=1
+    if [ "$det" -ne 0 ]; then exit 1; fi
+`, true},
+	} {
+		problems := detProblems(c.body)
+		if c.wantFail && len(problems) == 0 {
+			t.Fatalf("G0.7 FAILED (negative control, det, %s): the scanner found nothing wrong.\n"+
+				"A RED observation that never reaches the verdict is a control that runs and cannot fail.", c.name)
+		}
+		if !c.wantFail && len(problems) != 0 {
+			t.Fatalf("G0.7 FAILED (negative control, det, %s): the scanner rejected the legitimate shape:\n  %s",
+				c.name, strings.Join(problems, "\n  "))
+		}
+	}
+
+	if problems := detProblems(recipe); len(problems) > 0 {
+		t.Fatalf("G0.7 FAILED: a RED observation may not reach the target's verdict:\n\n  %s\n\n"+
+			"`det` is initialised ONCE, before the first observation, and set ONCE, inside the `obs`\n"+
+			"wrapper. Anything else — a reset before the verdict, a second initialisation, a failure\n"+
+			"recorded outside the wrapper — is a path by which a line prints RED and the target prints\n"+
+			"GREEN about the same round, exit 0. MEASURED: one added line did exactly that (builder\n"+
+			"finding F-fd-5 §4.3, REPORT-frontier-dry-eb9a411.md).",
+			strings.Join(problems, "\n  "))
+	}
+}
+
+// detProblems judges the recipe's failure accumulator over the WHOLE recipe, not the executed block: the
+// verdict sits below the parked heading, which is exactly where a reset would be least conspicuous.
+//
+// Textual and deliberately narrow. It cannot prove `det` reaches the verdict through every shell path —
+// that would need the recipe executed, which is the expensive rule the builder set out beside this one.
+// What it can do is make the two measured instances unwriteable, and it says so rather than implying more.
+func detProblems(recipe string) []string {
+	var problems []string
+	firstObs, initAt, sets, inits := -1, -1, 0, 0
+	setOutsideWrapper := false
+
+	for i, l := range recipeLines(recipe) {
+		trimmed := strings.TrimSpace(l)
+		if strings.HasPrefix(trimmed, "#") || handPrinted(trimmed) {
+			continue // a comment or an echoed example is not an assignment
+		}
+		if strings.HasPrefix(trimmed, "obs ") && firstObs < 0 {
+			firstObs = i
+		}
+		if strings.Contains(trimmed, "det=0") {
+			inits++
+			if initAt < 0 {
+				initAt = i
+			}
+		}
+		if strings.Contains(trimmed, "det=1") {
+			sets++
+			if !strings.HasPrefix(trimmed, "obs()") || !strings.Contains(trimmed, observerScript) {
+				setOutsideWrapper = true
+			}
+		}
+	}
+
+	switch {
+	case inits == 0:
+		problems = append(problems, "the recipe never initialises `det` — an unset accumulator is not a shortcoming of the shell, it is a verdict with no defined starting value")
+	case inits > 1:
+		problems = append(problems, "the recipe assigns `det=0` more than once — a second initialisation ANYWHERE below the observations discards every RED before the verdict reads it, and the target then prints RED and GREEN about the same round (builder finding F-fd-5 §4.3)")
+	case firstObs >= 0 && initAt > firstObs:
+		problems = append(problems, "`det` is initialised AFTER the first observation — every verdict recorded before that line is thrown away")
+	}
+
+	switch {
+	case sets == 0:
+		problems = append(problems, "nothing ever sets `det=1` — no observation can make this target fail")
+	case sets > 1 || setOutsideWrapper:
+		problems = append(problems, "`det=1` is assigned outside the single `obs` wrapper — the failure channel has a second entrance, and a second entrance is a second thing to keep honest")
+	}
+	return problems
+}
+
+// recipeLines splits the recipe with continuations joined, over its FULL extent — `executedJoinedLines`
+// stops at the parked heading and the verdict lives below it.
+func recipeLines(recipe string) []string {
+	var joined []string
+	var cur strings.Builder
+	for _, l := range strings.Split(recipe, "\n") {
+		t := strings.TrimRight(l, " \t")
+		if strings.HasSuffix(t, `\`) {
+			cur.WriteString(strings.TrimSuffix(t, `\`))
+			cur.WriteString(" ")
+			continue
+		}
+		cur.WriteString(t)
+		joined = append(joined, cur.String())
+		cur.Reset()
+	}
+	if cur.Len() > 0 {
+		joined = append(joined, cur.String())
+	}
+	return joined
 }
 
 // executedBlockProblems reads the part of the recipe ABOVE the parked heading — the block that claims

@@ -60,10 +60,29 @@ var section3 = map[int]string{
 // declaredObs is one line the executed block MUST contain: the exact `--label`, the exact `--want`, and
 // which §3 property it carries (0 for the tripwires that are not §3 — they are still membership-checked,
 // because "not §3" is not "deletable in silence").
+//
+// The REFERENT fields below (`run`, `pkg`, `bin`, `tags`, `skip`, `cond`) are G0.11's, added 2026-07-29
+// for OPEN-FINDINGS 24TRIP-P10: a line declaring only its name and its count declares nothing about WHAT
+// it observes, and repointing `--run` at any same-count neighbour left every mechanism green. They live
+// in this struct rather than a second one because a tripwire's identity is one thing — splitting it would
+// give an author two declarations to keep in step, which is the drift this file exists to end.
+//
+// `teeth` is deliberately NOT declared: G0.8 owns whether a teeth name resolves, and declaring it here
+// would double-book that rule and make every mutant rename a frozen-gate edit. G0.11 uses the OBSERVED
+// teeth for one thing only — that the mutant lives in the unit the line's `--pkg` names.
 type declaredObs struct {
 	label string
 	want  int
 	sec3  int
+
+	run  string // the `--run` selection, verbatim
+	pkg  string // the `--pkg` route; for a `--bin` line, the package the binary must be COMPILED from
+	bin  string // the `--bin` route, verbatim (a shell variable is compared as written)
+	tags string // the `--tags` value; "" means the observer's default, `gate`
+	skip string // the `--skip` policy; "" means the default, `red`
+	cond bool   // the call sits inside a shell conditional — it may not run at all this round
+
+	teeth string // OBSERVED only, never declared (see above)
 }
 
 // declaredIndex is the declaration. Adding a tripwire, removing one, or changing a count is an edit HERE
@@ -73,26 +92,58 @@ type declaredObs struct {
 // claim: lowering `record-tamper-EVIDENT (DDL)` from 5 to 1 would otherwise turn a five-member family
 // into a one-member one with every mechanism green. The observer enforces "exactly `want` ran"; this
 // enforces "`want` is the number the reviewer declared".
+// The `--run` patterns are declared VERBATIM, which is 24TRIP-P10's fix property (1): a tripwire's name
+// is not its meaning, and until this list carried the selection, repointing a line at a same-count
+// neighbour was an edit no mechanism objected to.
 var declaredIndex = []declaredObs{
-	{"no-unauthenticated-file-read", 1, 5},
-	{"record-append-only (surface)", 1, 4},
-	{"record-append-only (EFFECT)", 1, 4},
-	{"record-tamper-EVIDENT (DDL)", 5, 4},
-	{"record-survives-reopen unsealed(§3)", 1, 4},
-	{"record-survives-reopen sealed(§3)", 1, 4},
-	{"provenance-never-launders", 1, 3},
-	{"injection-tag-at-ingest", 1, 0},
-	{"no-fake-controls (A04)", 1, 0},
-	{"antipattern-live-set (A01/A02/A05)", 3, 0},
-	{"worthalook-pull-only", 1, 0},
-	{"worthalook-empty-not-null", 1, 0},
-	{"guard-output-blocks-max", 1, 0},
-	{"guard-output-opaccess-lifts", 1, 0},
-	{"guard-output-degrades-visible", 1, 0},
-	{"guard-wire-withholds-block", 1, 0},
-	{"zeroize-crypto-shred (canary)", 1, 0},
-	{"seal-orphan-scratch-swept", 1, 0},
-	{"seal-fails-closed (§3 #1)", 4, 1},
+	{label: "no-unauthenticated-file-read", want: 1, sec3: 5,
+		run: "TestGStoreI_TraversalTagFailsClosed", pkg: "./gates/STORE/"},
+	{label: "record-append-only (surface)", want: 1, sec3: 4,
+		run: "TestG22a_RecordIsAppendOnly", pkg: "./gates/L2.2/"},
+	{label: "record-append-only (EFFECT)", want: 1, sec3: 4,
+		run: "TestG22g_RecordRefusesRawDML", pkg: "./gates/L2.2/"},
+	{label: "record-tamper-EVIDENT (DDL)", want: 5, sec3: 4,
+		run: "TestG_L22h_", pkg: "./gates/L2.2/"},
+	{label: "record-survives-reopen unsealed(§3)", want: 1, sec3: 4,
+		run: "TestGReopenG_UnsealedReopenCarriesRecord", pkg: "./gates/provision-reopen/"},
+	// `--skip unreachable` is declared, not inferred (24TRIP-P10 fix property 4, the builder's F-fd-6):
+	// the flag turns a RED into an exit-0 UNREACHABLE the day any member of the selection starts
+	// skipping, so which lines carry it is a reviewer decision. These two carry it for real host
+	// reasons — no hdiutil, no Secure Enclave — and no third line may acquire it in silence.
+	{label: "record-survives-reopen sealed(§3)", want: 1, sec3: 4,
+		run: "TestGReopenE_RecordSurvivesCorpusReopen", pkg: "./gates/provision-reopen/", skip: "unreachable"},
+	{label: "provenance-never-launders", want: 1, sec3: 3,
+		run: "TestG12g_SandboxProvenanceIsComputedOnly", pkg: "./gates/L1.2/"},
+	{label: "injection-tag-at-ingest", want: 1,
+		run: "TestG24i_InjectionTagged", pkg: "./gates/L2.4/"},
+	{label: "no-fake-controls (A04)", want: 1,
+		run: "TestA04_NoFakeControls", pkg: "./gates/antipattern/"},
+	{label: "antipattern-live-set (A01/A02/A05)", want: 3,
+		run: "TestA01_NoDeclaredButNotRealFlag|TestA02_NoConstantPredicate|TestA05_PythonZoning",
+		pkg: "./gates/antipattern/"},
+	{label: "worthalook-pull-only", want: 1,
+		run: "TestGWALd_PullOnly", pkg: "./gates/worthalook/"},
+	{label: "worthalook-empty-not-null", want: 1,
+		run: "TestGWALb_EmptyRecordIsEmptyList", pkg: "./gates/worthalook/"},
+	{label: "guard-output-blocks-max", want: 1,
+		run: "TestGGOb_MaxScreeningBlocksUnsafe", pkg: "./gates/guard-output/"},
+	{label: "guard-output-opaccess-lifts", want: 1,
+		run: "TestGGOd_OperationalModeLiftsBlock", pkg: "./gates/guard-output/"},
+	{label: "guard-output-degrades-visible", want: 1,
+		run: "TestGGOf_GuardOfflineDegradesVisibly", pkg: "./gates/guard-output/"},
+	{label: "guard-wire-withholds-block", want: 1,
+		run: "TestGGOWireB_UnsafeOperatorFacingWithheld", pkg: "./gates/guard-output/"},
+	{label: "zeroize-crypto-shred (canary)", want: 1,
+		run: "TestG_L23e_ZeroizeCanaryScan", pkg: "./gates/L2.3/"},
+	{label: "seal-orphan-scratch-swept", want: 1,
+		run: "TestG_L23g_OrphanScratchSwept", pkg: "./gates/L2.3/"},
+	// Tripwire #1, and the only line of the nineteen that is BOTH conditional and `--bin`-routed. It runs
+	// a codesigned test binary, so its `--pkg` is not on the `obs` line at all — it is the package the
+	// recipe compiles that binary from, and G0.11 joins the two. `cond: true` is the sanctioned capability
+	// probe (no signing identity on this host ⇒ the observation cannot happen); it is declared so that a
+	// SECOND conditional cannot appear without the reviewer, which is the builder's F-fd-5 §4.2 shape.
+	{label: "seal-fails-closed (§3 #1)", want: 4, sec3: 1,
+		run: "TestG_L23[abcd]_", bin: "${seal_bin}", pkg: "./gates/L2.3/", skip: "unreachable", cond: true},
 }
 
 // parkedSection3 records the §3 properties that NO deterministic round can observe, each with the marker
@@ -137,7 +188,7 @@ func TestG10_EverySection3TripwireHasALine(t *testing.T) {
     obs --label "gamma" --want 1 --run 'TestGamma' --pkg ./gates/L1.2/
 `
 		got := observedIndex(body)
-		want := []declaredObs{{"alpha", 1, 0}, {"beta (EFFECT)", 5, 0}}
+		want := []declaredObs{{label: "alpha", want: 1}, {label: "beta (EFFECT)", want: 5}}
 		if len(got) != len(want) {
 			t.Fatalf("G0.10 FAILED (negative control, scanner): found %d observations, want %d: %+v\n\n"+
 				"It must join backslash continuations (a real observation spans three physical lines), skip\n"+
@@ -153,7 +204,7 @@ func TestG10_EverySection3TripwireHasALine(t *testing.T) {
 		}
 	}
 
-	decl := []declaredObs{{"alpha", 1, 4}, {"beta (EFFECT)", 5, 3}}
+	decl := []declaredObs{{label: "alpha", want: 1, sec3: 4}, {label: "beta (EFFECT)", want: 5, sec3: 3}}
 	for _, c := range []struct {
 		name     string
 		recipe   string
@@ -200,7 +251,7 @@ func TestG10_EverySection3TripwireHasALine(t *testing.T) {
 
 		{"a declaration that names the same tripwire twice", `
     obs --label "alpha" --want 1 --run 'TestAlpha' --pkg ./gates/L2.2/
-`, []declaredObs{{"alpha", 1, 4}, {"alpha", 1, 3}}, "twice"},
+`, []declaredObs{{label: "alpha", want: 1, sec3: 4}, {label: "alpha", want: 1, sec3: 3}}, "twice"},
 	} {
 		problems := membershipProblems(c.recipe, c.decl)
 		joined := strings.Join(problems, "\n  ")
@@ -231,23 +282,23 @@ func TestG10_EverySection3TripwireHasALine(t *testing.T) {
 		recipe   string
 		wantFail string
 	}{
-		{"all five carried", []declaredObs{{"a", 1, 1}, {"b", 1, 2}, {"c", 1, 3}, {"d", 1, 4}, {"e", 1, 5}},
+		{"all five carried", []declaredObs{{label: "a", want: 1, sec3: 1}, {label: "b", want: 1, sec3: 2}, {label: "c", want: 1, sec3: 3}, {label: "d", want: 1, sec3: 4}, {label: "e", want: 1, sec3: 5}},
 			nil, "", ""},
 		{"one carried by a parked entry that the recipe prints",
-			[]declaredObs{{"a", 1, 1}, {"c", 1, 3}, {"d", 1, 4}, {"e", 1, 5}},
+			[]declaredObs{{label: "a", want: 1, sec3: 1}, {label: "c", want: 1, sec3: 3}, {label: "d", want: 1, sec3: 4}, {label: "e", want: 1, sec3: 5}},
 			map[int]string{2: "sandbox-denies-network"},
 			"echo \"  sandbox-denies-network -> L1.2/TestG12a (LIVE)\"", ""},
 		{"a §3 property carried by NOTHING",
-			[]declaredObs{{"a", 1, 1}, {"c", 1, 3}, {"d", 1, 4}, {"e", 1, 5}},
+			[]declaredObs{{label: "a", want: 1, sec3: 1}, {label: "c", want: 1, sec3: 3}, {label: "d", want: 1, sec3: 4}, {label: "e", want: 1, sec3: 5}},
 			nil, "", "§3 #2"},
 		// "Parked" is a claim about the recipe, so it has to be checkable against the recipe. A parked
 		// declaration whose marker was deleted from the index is the same silence one level over.
 		{"parked in the declaration but absent from the recipe",
-			[]declaredObs{{"a", 1, 1}, {"c", 1, 3}, {"d", 1, 4}, {"e", 1, 5}},
+			[]declaredObs{{label: "a", want: 1, sec3: 1}, {label: "c", want: 1, sec3: 3}, {label: "d", want: 1, sec3: 4}, {label: "e", want: 1, sec3: 5}},
 			map[int]string{2: "sandbox-denies-network"},
 			"echo \"  nothing here\"", "sandbox-denies-network"},
 		{"a declaration pointing at a §3 number that does not exist",
-			[]declaredObs{{"a", 1, 1}, {"b", 1, 2}, {"c", 1, 3}, {"d", 1, 4}, {"e", 1, 5}, {"f", 1, 9}},
+			[]declaredObs{{label: "a", want: 1, sec3: 1}, {label: "b", want: 1, sec3: 2}, {label: "c", want: 1, sec3: 3}, {label: "d", want: 1, sec3: 4}, {label: "e", want: 1, sec3: 5}, {label: "f", want: 1, sec3: 9}},
 			nil, "", "§3 #9"},
 	} {
 		problems := section3Problems(c.decl, c.parked, c.recipe)
@@ -298,38 +349,117 @@ func TestG10_EverySection3TripwireHasALine(t *testing.T) {
 // It reads the SAME joined-and-bounded block G0.7 reads (`executedJoinedLines`), deliberately: two
 // scanners with two different ideas of where the executed block ends is how a line gets judged by
 // neither.
+//
+// It reads EVERY argument that decides what a line observes — not `--label` and `--want` alone, which is
+// what it read until 24TRIP-P10. An argument the scanner discards is an argument the declaration cannot
+// be about, so the parser's coverage is the ceiling on the declaration's meaning. `--teeth` is read for
+// G0.11's unit-binding rule; `--note` and `--out` are not, and neither selects a test.
 func observedIndex(recipe string) []declaredObs {
 	var out []declaredObs
+	depth := 0
 	for _, l := range executedJoinedLines(recipe) {
 		trimmed := strings.TrimSpace(l)
-		if strings.HasPrefix(trimmed, "#") || strings.HasPrefix(trimmed, "obs()") {
-			continue
+		if strings.HasPrefix(trimmed, "#") {
+			continue // a comment cannot open a block and is not an observation
 		}
-		if !strings.HasPrefix(trimmed, "obs ") && !strings.Contains(trimmed, observerScript) {
-			continue
+		opens := opensBlock(trimmed)
+		closes := closesBlock(trimmed)
+
+		if !strings.HasPrefix(trimmed, "obs()") && strings.Contains(trimmed, "--label") &&
+			(obsCallAt(trimmed) >= 0 || strings.Contains(trimmed, observerScript)) {
+			// CONDITIONAL means "this round may not make this observation at all". Two shapes reach it:
+			// an enclosing `if`/`for`/`while` (the seal block's capability probe), and a guard on the
+			// call's own line (`[ -x foo ] && obs …`, or `if …; then obs …; fi`). The second is why this
+			// keys on the call's POSITION rather than on the line starting with `obs` — a scanner that
+			// only recognised a line beginning with `obs ` would drop the guarded call from the index
+			// entirely and report the tripwire missing, which sends the author to the wrong edit.
+			k := obsCallAt(trimmed)
+			o := parseObsCall(trimmed)
+			o.cond = depth > 0 || opens || k > 0
+			out = append(out, o)
 		}
-		if !strings.Contains(trimmed, "--label") {
-			continue
+
+		if opens {
+			depth++
 		}
-		f := shellFields(trimmed)
-		o := declaredObs{want: -1}
-		for i, a := range f {
-			switch a {
-			case "--label":
-				if i+1 < len(f) {
-					o.label = f[i+1]
-				}
-			case "--want":
-				if i+1 < len(f) {
-					if n, err := strconv.Atoi(f[i+1]); err == nil {
-						o.want = n
-					}
-				}
-			}
+		if closes && depth > 0 {
+			depth--
 		}
-		out = append(out, o)
 	}
 	return out
+}
+
+// parseObsCall reads one joined `obs` line into the fields that decide what it observes.
+func parseObsCall(trimmed string) declaredObs {
+	f := shellFields(trimmed)
+	o := declaredObs{want: -1}
+	for i, a := range f {
+		v := ""
+		if i+1 < len(f) {
+			v = f[i+1]
+		}
+		switch a {
+		case "--label":
+			o.label = v
+		case "--want":
+			if n, err := strconv.Atoi(v); err == nil {
+				o.want = n
+			}
+		case "--run":
+			o.run = v
+		case "--pkg":
+			o.pkg = v
+		case "--bin":
+			o.bin = v
+		case "--tags":
+			o.tags = v
+		case "--skip":
+			o.skip = v
+		case "--teeth":
+			o.teeth = v
+		}
+	}
+	return o
+}
+
+// obsCallAt returns the byte offset of the `obs` CALL in a joined line, or -1. 0 means the line begins
+// with it; anything greater means something guards it.
+func obsCallAt(trimmed string) int {
+	if strings.HasPrefix(trimmed, "obs ") {
+		return 0
+	}
+	if k := strings.Index(trimmed, " obs "); k >= 0 {
+		return k + 1
+	}
+	if k := strings.Index(trimmed, "\tobs "); k >= 0 {
+		return k + 1
+	}
+	return -1
+}
+
+// opensBlock / closesBlock track shell nesting across the executed block. Line-initial keywords only,
+// plus a trailing `fi`/`done`/`esac` so that a one-line `if …; then …; fi` nets to zero: a scan that
+// counted the word `if` anywhere would count it inside the recipe's own echoed prose, and a depth that
+// drifts upward marks every later observation conditional — a rule that flags everything gets deleted.
+func opensBlock(trimmed string) bool {
+	for _, kw := range []string{"if ", "for ", "while ", "until ", "case "} {
+		if strings.HasPrefix(trimmed, kw) {
+			return true
+		}
+	}
+	return trimmed == "if" || trimmed == "for" || trimmed == "while"
+}
+
+func closesBlock(trimmed string) bool {
+	f := shellFields(trimmed)
+	if len(f) == 0 {
+		return false
+	}
+	switch f[len(f)-1] {
+	case "fi", "done", "esac":
+		return true
+	}
+	return false
 }
 
 // membershipProblems compares the recipe's executed block against the declaration, both directions.

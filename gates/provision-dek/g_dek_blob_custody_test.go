@@ -202,6 +202,120 @@ func TestGDekE_ZeroLengthBlobIsNeitherMissionNorAbsence(t *testing.T) {
 	}
 }
 
+// G-DEK-h — the builder's H-dek-1 (REPORT-24SEAL-P5), ADDED AT ACCEPTANCE and it is the reviewer's gap,
+// not the builder's: the truth table had a row for "blob absent, store present" and none for "blob absent,
+// store UNEXAMINABLE". The builder refused, said so, and flagged that a reader would look for the row and
+// not find it. Refusing is right — an unreadable store is not evidence of absence, and the opposite choice
+// is 24PROV-P4 displaced from the blob onto the store — so the row exists now and this gate holds it.
+//
+// It is cheap to observe and was simply not thought of: a store inside a directory with no execute
+// permission gives EACCES to os.Stat on this host, deterministically, as any ordinary user.
+func TestGDekH_UnexaminableStoreIsNotAnAbsence(t *testing.T) {
+	dir := t.TempDir()
+	locked := filepath.Join(dir, "locked")
+	if err := os.Mkdir(locked, 0o700); err != nil {
+		t.Fatalf("setup: mkdir: %v", err)
+	}
+	store := filepath.Join(locked, "store.db")
+	blob := filepath.Join(dir, "store.db.dek") // blob genuinely absent, and its own directory is readable
+	writeFileOrFatal(t, store, []byte("sealed store bytes"), 0o600)
+	if err := os.Chmod(locked, 0o000); err != nil {
+		t.Fatalf("setup: chmod: %v", err)
+	}
+	// Restore before TempDir's cleanup, or the harness fails to remove the tree and the failure lands on
+	// the next test instead of here.
+	t.Cleanup(func() { _ = os.Chmod(locked, 0o700) })
+
+	// The fixture must actually be unexaminable, or this gate asserts nothing. Not a skip: a skip reads as
+	// VACUOUS through the mutant runner (24RUN-P1) and as "unreachable" through the tripwire observer.
+	if _, err := os.Stat(store); err == nil {
+		t.Fatal("G-DEK-h FIXTURE BROKEN: the store under a 0000 directory is still stat-able — these tests " +
+			"are running as root and the state cannot be constructed. Run the gates as an ordinary user.")
+	}
+
+	got, state, err := dekblob.Inspect(store, blob)
+	if state == dekblob.FirstProvision || err == nil {
+		t.Fatalf("G-DEK-h FAILED: the blob is absent and the sealed store COULD NOT BE EXAMINED, and Inspect "+
+			"answered (state=%v, err=%v, %d bytes).\n\n"+
+			"A store that cannot be stat'd is not a store that is known to be absent. Answering this as a "+
+			"first provision is 24PROV-P4 displaced from the blob onto the store: a fresh DEK is minted "+
+			"against a mission that may be sitting right there, and only positive evidence of absence may "+
+			"mint a DEK (CONTRACT.md §3).", state, err, len(got))
+	}
+}
+
+// G-DEK-g — OPEN-FINDINGS 24PROV-P5, prover pass 34, ADDED AT ACCEPTANCE. `Inspect`'s "absent" must be
+// about the DIRECTORY ENTRY, not about what reading through it yields.
+//
+// MEASURED by the prover: with a DANGLING SYMLINK at blobPath and no store, `Inspect` returns
+// `(nil, FirstProvision, nil)`. There IS an entry there; `os.ReadFile` follows the link and reports the
+// TARGET's ENOENT, so the function cannot tell "no entry" from "entry pointing nowhere" — and its own doc
+// comment, this file's header and CONTRACT.md §3 all promise FirstProvision "ONLY on positive evidence
+// that there is no mission".
+//
+// WHY THIS GATE EXISTS AT ALL, given the box is not currently exploitable — and the answer is the
+// reviewer's error, not the builder's. `Create` contains it: `os.Lstat` sees the link, `os.Link` refuses
+// in the kernel, nothing is written through it, and the prover could not escape it. But CONTRACT.md §1
+// names "a dangling symlink at sealedPath + \".dek\"" as one of the ways the 24PROV-P4 class is reached,
+// and §2 argues the whole package into existence on the grounds that the DECISION is the thing worth
+// making observable. The decision is wrong here; the containment lives in a different function under a
+// different contract section, and the contract states as closed a case the read side does not close.
+// The moment a second consumer reads Inspect's answer without going through Create — a provisioning
+// preflight, a /v1/status "no mission" field, an installer check — that reader reports a provisioned-
+// looking box as unprovisioned on the strength of an invariant the function states and does not hold.
+//
+// The refusal is also the honest answer on its own terms: an entry that cannot be resolved is neither a
+// mission nor an absence, exactly like the zero-length blob (G-DEK-e) and the unexaminable store. It
+// belongs with the other refusals, and then §3's truth table means what it says.
+func TestGDekG_DanglingSymlinkIsNotAnAbsence(t *testing.T) {
+	store, blob := dekPaths(t)
+	// Neither the store nor the link's target exists. This is the "empty box" fixture of G-DEK-c with ONE
+	// difference — a directory entry at blobPath — and the two gates must not agree about it.
+	if err := os.Symlink(filepath.Join(filepath.Dir(store), "nowhere.dek"), blob); err != nil {
+		t.Fatalf("setup: symlink: %v", err)
+	}
+	// The fixture must actually be the state the finding is about, or this gate asserts nothing: an entry
+	// that Lstat sees and ReadFile cannot resolve.
+	if _, err := os.Lstat(blob); err != nil {
+		t.Fatalf("G-DEK-g FIXTURE BROKEN: nothing at %s to Lstat: %v", blob, err)
+	}
+	if _, err := os.ReadFile(blob); err == nil {
+		t.Fatalf("G-DEK-g FIXTURE BROKEN: the symlink at %s resolves — it is not dangling, and the state "+
+			"24PROV-P5 is about was not constructed.", blob)
+	}
+
+	got, state, err := dekblob.Inspect(store, blob)
+	if state == dekblob.FirstProvision || err == nil {
+		t.Fatalf("G-DEK-g FAILED (24PROV-P5): a DANGLING SYMLINK at the blob path was answered as "+
+			"(state=%v, err=%v, %d bytes).\n\n"+
+			"There is a directory entry at %s. os.ReadFile follows it and reports the TARGET's ENOENT, so "+
+			"\"I cannot resolve this entry\" is being answered as \"there is no entry\" — 24PROV-P4's own "+
+			"conflation, one indirection over. Inspect promises FirstProvision only on positive evidence "+
+			"that there is no mission, and an unresolvable entry is not evidence of anything.\n\n"+
+			"Fix (24PROV-P5): decide absence on the DIRECTORY ENTRY — the same os.Lstat-versus-os.ReadFile "+
+			"distinction Create already makes — and put an entry that cannot be resolved with the other "+
+			"refusals. Today the containment lives entirely in Create, which is a different function under "+
+			"a different contract section; nothing is written through the link, but that is Create being "+
+			"right rather than this decision being right.", state, err, len(got), blob)
+	}
+	if errors.Is(err, fs.ErrNotExist) {
+		t.Fatalf("G-DEK-g FAILED: Inspect refused, but with an error satisfying fs.ErrNotExist (%v). That "+
+			"sentinel is the ONE discriminator a caller is entitled to read as \"no mission yet\" "+
+			"(CONTRACT.md §3), so a refusal carrying it routes straight back to the mint branch and the "+
+			"refusal buys nothing.", err)
+	}
+
+	// CONTROL, and it is the whole reason this is a refusal rather than a repair: the entry must still be
+	// there. docs/00 §3 permits no automatic wipe, and "clean up the broken link and carry on" is exactly
+	// the well-meaning repair that turns a refusal into an unconfirmed destruction — CONTRACT.md §3
+	// Forbidden #4: neither operation may make the state it dislikes go away.
+	if _, lerr := os.Lstat(blob); lerr != nil {
+		t.Fatalf("G-DEK-g FAILED (control): after a refused Inspect the entry at %s is GONE (%v). Inspect "+
+			"deleted or repaired what it refused. Refusing is fail-closed; removing it is an automatic, "+
+			"unconfirmed change to the mission's own custody path.", blob, lerr)
+	}
+}
+
 // G-DEK-f — Create. Both halves of H-p3: it refuses an existing blob (byte-identity is the anti-vacuity,
 // exactly as in G-DEK-a) and it leaves no litter behind when it succeeds.
 func TestGDekF_CreateRefusesExistingAndLeavesNoLitter(t *testing.T) {

@@ -95,6 +95,28 @@ func Create(blobPath string, blob []byte) error
 | present, unreadable        | anything             | `(nil, 0, err)`                 | `G-DEK-a` |
 | absent                     | present              | `(nil, 0, err)`                 | `G-DEK-b` |
 | present, zero-length       | anything             | `(nil, 0, err)`                 | `G-DEK-e` |
+| **entry present, unresolvable** (a dangling symlink) | anything | `(nil, 0, err)` | `G-DEK-g` |
+| absent                     | **unexaminable**     | `(nil, 0, err)`                 | `G-DEK-h` |
+
+**"Absent" means NO DIRECTORY ENTRY, and it is decided by `os.Lstat`, not by what reading through the
+entry yields** (row 6, OPEN-FINDINGS `24PROV-P5`, added at acceptance). `os.ReadFile` follows a symlink and
+reports the *target's* `ENOENT`, which reads identically to "nothing is there" — so an entry pointing
+nowhere was answered as a first provision. The refusal must not satisfy `errors.Is(err, fs.ErrNotExist)`
+for the same reason row 3's must not: that sentinel is the one discriminator a caller may read as "no
+mission yet". §1's claim that the dangling symlink is one of the arrivals this unit closes was true only
+of `Create`, and is now true of the decision as well.
+
+Row 7 is the builder's `H-dek-1`, ratified: `os.Stat` has three outcomes and the table enumerated two. An
+unreadable store is not evidence of absence, so it refuses — the opposite choice is `24PROV-P4` displaced
+from the blob onto the store.
+
+**`Create` refuses a zero-length blob** (the builder's `H-dek-3`, ratified rather than merely permitted).
+Nothing in the frozen signature required it and no gate called it that way, but a `Create` that can
+manufacture the one state `Inspect` and `G-DEK-e` refuse to read is a box that provisions "successfully"
+and then cannot reopen. With row 6 refused on the read side, `Create`'s "a wrapped-DEK blob already exists"
+message for a dangling symlink (`H-dek-4`) is no longer reachable through `Inspect`; it stays as the
+kernel-backed backstop for a link that appears between the two calls, and its wording is not worth a sixth
+error string.
 
 Row 4 is the builder's `H-p3` observation, and it is the reason `Inspect` takes the store path at all: with
 an atomic create, a *vanished* blob is a state that can occur, and it must be as loud as a truncated one —
@@ -127,9 +149,21 @@ coverage: what is gated is the decision, which is where the defect is.
 - **Atomicity under a crash.** `G-DEK-f` observes that a successful `Create` leaves exactly the blob and no
   temporary litter, and `G-DEK-e`/`G-DEK-a` observe that a partial or unreadable blob can never be mistaken
   for an absence. No deterministic test on this host can kill the process between two syscalls, so
-  "temp + `rename`/`link` in the same directory" is a construction the review prescribes and the gates
+  "temp + **`link`** in the same directory" is a construction the review prescribes and the gates
   bound rather than prove. The consequence of the residual is bounded, which is why it is acceptable: a
   partial blob is a short blob, and a short blob fails closed loudly at `UnsealDEKPersistent`.
+
+  **CORRECTED (change-log #2): `rename` and `link` are NOT equivalent here, and this section should never
+  have offered them as alternatives.** `rename` replaces its destination silently and follows a symlink
+  there; `link` refuses with `EEXIST` in the kernel and follows nothing. §1 names a dangling symlink as one
+  of the arrivals of the defect class, so `link` is the only one of the two that closes it. The builder
+  chose `link` for exactly that reason and said so before being asked (REPORT-24SEAL-P5 §4.1); the contract
+  now says what the code already did.
+
+  The builder also fsyncs the file before linking and the directory after — beyond what this section asks
+  for, and correctly: §4 reasoned about the PROCESS dying between two syscalls and not about the MACHINE
+  dying, and the reversed order would yield a named blob with no content, which is the zero-length file
+  this unit exists to keep out of the reopen path (REPORT-24SEAL-P5 H-dek-2). Recorded, not mandated.
 - **The wiring into `cmd/scd`.** See §3. Bundle-bound.
 
 ---
@@ -139,3 +173,5 @@ coverage: what is gated is the decision, which is where the defect is.
 | # | Date | Change | Reason |
 |---|------|--------|--------|
 | 1 | 2026-07-29 | Contract authored; `core/dekblob` frozen before implementation. | OPEN-FINDINGS `24PROV-P4` + `H-p3-atomic-write-unassigned`. The reviewer's design call is §2 (a package rather than a branch fix), recorded so it can be contested: the branch fix is correct and unobservable, and this build has learned what an unobserved fix is worth. |
+| 2 | 2026-07-29 | Truth-table **row 6** added (an entry that cannot be resolved is a refusal), and §4's "temp + `rename`/`link`" corrected to **`link`**. Gate `G-DEK-g`, RED at `14a44a8`. | OPEN-FINDINGS `24PROV-P5` (prover pass 34) and the builder's REPORT §4.1. Both are the reviewer's errors, in the same place from two directions: §1 named a dangling symlink as an arrival this unit closes, §3's truth table had no row for it, and §4 offered as equivalent the two publish syscalls that differ *precisely* on it. The containment that made the box safe anyway lives in `Create` — a different function under a different contract section — so the document stated as closed a case the *decision* did not close. |
+| 3 | 2026-07-29 | Truth-table **row 7** added (blob absent + store **unexaminable** ⇒ refuse), gate `G-DEK-h`, GREEN at `14a44a8` with a recorded RED mutant. `Create`'s refusal of a zero-length blob ratified. | The builder's `H-dek-1` and `H-dek-3` (REPORT-24SEAL-P5). Both are choices it made in the fail-closed direction with no contract text to lean on, and both are right: an unreadable store is not evidence of absence (the opposite choice is `24PROV-P4` displaced from the blob onto the store), and a `Create` that can manufacture the exact state `Inspect` refuses to read is a box that provisions "successfully" and then cannot reopen. The gap was the reviewer's: the truth table enumerated `os.Stat`'s outcomes as if there were two. |

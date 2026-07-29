@@ -1,0 +1,227 @@
+// Package dekblob owns the on-disk custody of a mission's wrapped-DEK blob: deciding whether a mission
+// exists, and creating the blob for one that does not. It performs no crypto and holds no key material
+// in the clear beyond the already-wrapped bytes it moves.
+//
+// It exists because of a measured defect, not a preference (OPEN-FINDINGS 24PROV-P4, prover pass 33, and
+// the builder's H-p3-atomic-write-unassigned). `cmd/scd/provision.go:46` selected the reopen branch by
+// "os.ReadFile succeeded", which answers "I could not read it" as "it is not there". With an existing
+// `.dek` at mode 0200, ReadFile returns permission-denied while WriteFile on the same path succeeds: the
+// blob is replaced by one wrapping a freshly generated random DEK, the SE key is unchanged so nothing
+// refuses, and the sealed store it protected is unreadable forever. The operator learns about it when
+// OpenSealed fails — strictly after the destruction. Mode 0200 is contrived; the CLASS is not. Any
+// non-ENOENT error reaches it: EIO on failing flash, an ACL, fd exhaustion clearing between the two calls.
+//
+// docs/00 §3 rules that out in terms: the only wipe is operator-initiated zeroize behind the confirm
+// boundary, "no automatic trigger ... because an unattended appliance that can destroy its own data on a
+// misread signal is a worse failure". This was that automatic trigger, arriving through a path nobody had
+// classified as a wipe.
+//
+// WHY A PACKAGE AND NOT THREE LINES IN cmd/scd (gates/provision-dek/CONTRACT.md §2, a reviewer design
+// decision recorded so it stays contestable): `errors.Is(rerr, fs.ErrNotExist)` at the call site is
+// correct and UNOBSERVABLE — the branch sits in an unexported function in package main, which no gate can
+// import, reached only after seal.LoadOrCreatePersistentKey succeeds, which on an unbundled host it does
+// not. The decision it makes is pure file-state reasoning, so moved here it is deterministically
+// observable with nothing but a temp directory: no Enclave, no keychain, no entitlement, no bundle, no
+// network. core/bundlepath is the precedent. cmd/scd keeps the crypto and the custody decision; it loses
+// only the two file operations.
+//
+// L0 core: stdlib only (the core-is-the-floor depguard rule, .golangci.yml). Implemented to
+// gates/provision-dek/CONTRACT.md, which was written before this file existed.
+package dekblob
+
+import (
+	"errors"
+	"fmt"
+	"io/fs"
+	"os"
+	"path/filepath"
+)
+
+// State is what Inspect concluded from the on-disk evidence. The zero value is deliberately NOT a
+// meaningful state: a caller that ignores the error and switches on State must not land on a branch.
+type State int
+
+const (
+	// Reopen — a blob is present and was read whole. Unwrap it.
+	Reopen State = iota + 1
+	// FirstProvision — there is demonstrably no mission here. Mint a DEK.
+	FirstProvision
+)
+
+// String keeps the zero value legible in a failure message. A state printed as "0" reads as a value the
+// author chose; "INVALID" reads as the absence it is.
+func (s State) String() string {
+	switch s {
+	case Reopen:
+		return "Reopen"
+	case FirstProvision:
+		return "FirstProvision"
+	default:
+		return fmt.Sprintf("INVALID(%d)", int(s))
+	}
+}
+
+// The three refusals Inspect can return. They are sentinels because the caller genuinely discriminates:
+// "a mission is here and I cannot read it" is an operational fault an operator can often repair, while
+// ErrMissionLost is data loss that has already happened. Neither is ever "no mission yet" — the one
+// discriminator a caller may treat that way is a nil error with FirstProvision, and nothing else.
+var (
+	// ErrBlobUnreadable — the blob exists and could not be read. THE finding: this is never an absence.
+	ErrBlobUnreadable = errors.New("dekblob: the wrapped-DEK blob exists and cannot be read")
+
+	// ErrMissionLost — the sealed store is here and its wrapped-DEK blob is gone. Evidence of loss, not
+	// of newness (the builder's H-p3): minting a fresh DEK for a store already sealed under the old one
+	// makes the store permanently unreadable AND reports a successful provision.
+	ErrMissionLost = errors.New("dekblob: the sealed store exists and its wrapped-DEK blob is missing")
+
+	// ErrBlobEmpty — a zero-length blob, which is what a crashed provision, a full disk or an interrupted
+	// copy leaves behind. Neither a mission nor an absence.
+	ErrBlobEmpty = errors.New("dekblob: the wrapped-DEK blob is zero-length")
+)
+
+// Inspect reports what provisioning may do with the mission whose sealed store is at storePath and whose
+// wrapped-DEK blob is at blobPath.
+//
+// It returns FirstProvision ONLY on positive evidence that there is no mission: the blob is absent AND
+// the store is absent. Every other state returns a non-nil error and State(0) — including, and this is
+// the finding, a blob that exists and cannot be read. "I could not read it" is never "it is not there".
+//
+// Inspect never writes, deletes, truncates or repairs anything. It is not allowed to make the state it
+// dislikes go away (docs/00 §3, no automatic wipe): refusing and leaving the evidence in place is the
+// whole of its authority.
+func Inspect(storePath, blobPath string) ([]byte, State, error) {
+	blob, rerr := os.ReadFile(blobPath) // #nosec G304 -- the caller's own mission path
+	switch {
+	case rerr == nil:
+		// A file that carries nothing is not a mission. seal.UnsealDEKPersistent refuses this too
+		// (24SEAL-P3, gated by G-L23m) and that refusal stays where it is — but this is the layer where
+		// it can be said legibly, and leaving a filesystem fact to be caught by the crypto layer is one
+		// refusal deep.
+		if len(blob) == 0 {
+			return nil, 0, fmt.Errorf("%w at %s: a crashed provision or an interrupted copy leaves this, "+
+				"and it is neither a mission to reopen nor an absence to provision over", ErrBlobEmpty, blobPath)
+		}
+		return blob, Reopen, nil
+
+	case errors.Is(rerr, fs.ErrNotExist):
+		// The blob is absent. That is only half the evidence, and the other half decides between the one
+		// state in which minting is correct and the one in which it destroys a mission.
+
+	default:
+		// THE FINDING. Deliberately NOT wrapped in anything satisfying errors.Is(err, fs.ErrNotExist):
+		// that sentinel is the single discriminator a caller is entitled to read as "no mission yet", so
+		// returning it for a blob that demonstrably exists would re-create 24PROV-P4 one layer down.
+		return nil, 0, fmt.Errorf("%w (%s): refusing, because answering this as \"there is no mission\" "+
+			"mints a new DEK over a provisioned one and the store sealed under the old DEK is then "+
+			"unrecoverable: %v", ErrBlobUnreadable, blobPath, rerr)
+	}
+
+	// os.Stat, not os.Lstat: a symlinked store is still a store, and following it is what the sealed
+	// open would do. An unreadable store directory reaches the default arm below rather than the absent
+	// one, because "I cannot tell whether the store is there" is not evidence that it is not.
+	switch _, serr := os.Stat(storePath); {
+	case serr == nil:
+		return nil, 0, fmt.Errorf("%w: store=%s blob=%s. A missing blob beside a live store is evidence "+
+			"of loss, not of newness — it must be exactly as loud as a truncated one",
+			ErrMissionLost, storePath, blobPath)
+
+	case errors.Is(serr, fs.ErrNotExist):
+		// Positive evidence of absence, both halves. This is the one state in which minting a DEK is
+		// correct, and it is the control that stops every refusal above from being satisfied by a
+		// function that always fails.
+		return nil, FirstProvision, nil
+
+	default:
+		return nil, 0, fmt.Errorf("dekblob: the wrapped-DEK blob at %s is absent and the sealed store at "+
+			"%s could not be examined (%v) — refusing. A store that cannot be stat'd is not a store that "+
+			"is known to be absent, and only positive evidence of absence may mint a DEK", blobPath, storePath, serr)
+	}
+}
+
+// Create writes the first-provision wrapped-DEK blob at blobPath. It REFUSES if blobPath already exists,
+// with an error satisfying errors.Is(err, fs.ErrExist), and no path through it truncates, shortens or
+// overwrites an existing file. The blob becomes visible at blobPath whole or not at all.
+//
+// The construction is temp + os.Link in the SAME directory. Two reasons for link over rename, both
+// load-bearing:
+//
+//   - rename REPLACES its destination silently. link refuses with EEXIST, and it does so in the kernel
+//     rather than in a check this function performs — so the refusal survives a race with whatever else
+//     is touching that path, and there is no window between "it does not exist" and "I overwrote it".
+//   - link does not follow a symlink at the destination. A dangling symlink at blobPath reads as ENOENT
+//     to Inspect and would arrive here looking like a first provision; rename would replace the link,
+//     link refuses it. That path is named in gates/provision-dek/CONTRACT.md §1 as one of the ways the
+//     defect class is reached, and it is the one that survives the read-side fix.
+//
+// Same directory because a temp elsewhere is a cross-device link/rename, which is not atomic and on most
+// systems is not permitted at all.
+func Create(blobPath string, blob []byte) error {
+	// Refusing before a temp exists means a box that already has a mission never gets a second copy of
+	// wrapped key material written to its disk at all, however briefly. The os.Link below is the
+	// authority; this is the cheaper half of the same refusal.
+	if _, err := os.Lstat(blobPath); err == nil {
+		return fmt.Errorf("dekblob: a wrapped-DEK blob already exists at %s: %w. This is a provisioned "+
+			"mission; minting a DEK over it destroys the store sealed under the old one", blobPath, fs.ErrExist)
+	} else if !errors.Is(err, fs.ErrNotExist) {
+		return fmt.Errorf("dekblob: cannot determine whether a wrapped-DEK blob exists at %s (%v) — "+
+			"refusing rather than writing over an unknown state", blobPath, err)
+	}
+
+	// A zero-length blob is exactly the state Inspect refuses to read (ErrBlobEmpty). Manufacturing one
+	// here would leave a box that provisions "successfully" and then cannot reopen.
+	if len(blob) == 0 {
+		return errors.New("dekblob: refusing to create a zero-length wrapped-DEK blob — it is not a mission")
+	}
+
+	dir := filepath.Dir(blobPath)
+	tmp, err := os.CreateTemp(dir, filepath.Base(blobPath)+".tmp-*")
+	if err != nil {
+		return fmt.Errorf("dekblob: create temporary beside %s: %w", blobPath, err)
+	}
+	tmpName := tmp.Name()
+	// Unconditionally, on EVERY path including success: a leftover temp is a second copy of the wrapped
+	// DEK at rest, outside the path zeroize removes (provision.go removes wrappedPath and nothing else),
+	// so an operator who crypto-shreds would still leave it on disk. G-DEK-f reads the directory and
+	// demands exactly one entry.
+	defer func() { _ = os.Remove(tmpName) }()
+
+	// os.CreateTemp opens 0600 and os.Link preserves it — the final blob is the same inode. Set it
+	// explicitly anyway: this is key material at rest and its mode must not depend on a stdlib default
+	// staying what it is today.
+	if err := tmp.Chmod(0o600); err != nil {
+		_ = tmp.Close()
+		return fmt.Errorf("dekblob: chmod temporary for %s: %w", blobPath, err)
+	}
+	if _, err := tmp.Write(blob); err != nil {
+		_ = tmp.Close()
+		return fmt.Errorf("dekblob: write temporary for %s: %w", blobPath, err)
+	}
+	// Sync before linking, not after: the link is what publishes the name, so the bytes must already be
+	// durable when the name appears. Reversed, a crash between them yields a NAMED blob with no content —
+	// precisely the zero-length file this unit exists to keep out of the reopen path.
+	if err := tmp.Sync(); err != nil {
+		_ = tmp.Close()
+		return fmt.Errorf("dekblob: sync temporary for %s: %w", blobPath, err)
+	}
+	if err := tmp.Close(); err != nil {
+		return fmt.Errorf("dekblob: close temporary for %s: %w", blobPath, err)
+	}
+
+	if err := os.Link(tmpName, blobPath); err != nil {
+		if errors.Is(err, fs.ErrExist) {
+			return fmt.Errorf("dekblob: a wrapped-DEK blob appeared at %s while this one was being "+
+				"written: %w. Refused in the kernel; nothing was overwritten", blobPath, fs.ErrExist)
+		}
+		return fmt.Errorf("dekblob: publish wrapped-DEK blob at %s: %w", blobPath, err)
+	}
+
+	// The directory entry is what makes the blob findable after a power loss, and it is not durable
+	// because the file's own contents are. gates/provision-dek/CONTRACT.md §4 bounds the crash residual
+	// rather than proving it — no deterministic test on this host can kill a process between two
+	// syscalls — so this is the half that can be done rather than the half that can be observed.
+	if d, derr := os.Open(dir); derr == nil {
+		_ = d.Sync()
+		_ = d.Close()
+	}
+	return nil
+}

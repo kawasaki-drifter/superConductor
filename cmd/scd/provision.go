@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"os"
 
+	"superconductor/core/dekblob"
 	"superconductor/services/knowledge"
 	"superconductor/services/seal"
 )
@@ -32,7 +33,21 @@ func seCustodyGroup() string {
 // is Model A — the DEK is SE-protected, not derived from material. CONTRACT: only call from a signed bundle
 // whose profile authorizes the access group (else ErrNoEntitlement, or — with the group but no profile — an
 // uncatchable SIGKILL; the -se-custody flag is the operator asserting the bundle is correct).
-func provisionDEKWithSE(missionID, wrappedPath string) ([]byte, func(), error) {
+// The branch selection and the persist are core/dekblob's, not this function's (OPEN-FINDINGS 24PROV-P4 +
+// H-p3, gates/provision-dek/CONTRACT.md §3's caller obligation). What used to be here was
+// `if blob, rerr := os.ReadFile(wrappedPath); rerr == nil` — reopen selected by "the read succeeded",
+// which answers "I could not read it" as "there is no mission" and mints a fresh random DEK over a
+// provisioned one. sealedPath is a parameter for the same reason: an absent blob is only a first
+// provision if the STORE is absent too, and this function could not see the store before.
+func provisionDEKWithSE(missionID, sealedPath, wrappedPath string) ([]byte, func(), error) {
+	// Decide BEFORE touching the Enclave. A refusal here is about file state, so it needs no key, and
+	// reaching it with a loaded key open would mean the destructive branch is one `err != nil` slip away
+	// from being live again.
+	blob, state, ierr := dekblob.Inspect(sealedPath, wrappedPath)
+	if ierr != nil {
+		return nil, nil, fmt.Errorf("SE custody: %w", ierr)
+	}
+
 	key, err := seal.LoadOrCreatePersistentKey(seCustodyTag+":"+missionID, seCustodyGroup())
 	if err != nil {
 		if errors.Is(err, seal.ErrNoEntitlement) {
@@ -43,7 +58,7 @@ func provisionDEKWithSE(missionID, wrappedPath string) ([]byte, func(), error) {
 	shred := func() { _ = seal.DeletePersistentKey(seCustodyTag+":"+missionID, seCustodyGroup()) }
 
 	// Reopen: unwrap the persisted wrapped-DEK blob.
-	if blob, rerr := os.ReadFile(wrappedPath); rerr == nil {
+	if state == dekblob.Reopen {
 		dek, uerr := seal.UnsealDEKPersistent(key, blob)
 		key.Close()
 		if uerr != nil {
@@ -52,7 +67,9 @@ func provisionDEKWithSE(missionID, wrappedPath string) ([]byte, func(), error) {
 		return dek, shred, nil
 	}
 
-	// First provision: generate a fresh random DEK, wrap it, persist the wrapped blob.
+	// First provision: generate a fresh random DEK, wrap it, persist the wrapped blob. Only reachable on
+	// dekblob.FirstProvision, which is returned only on positive evidence that neither the blob nor the
+	// store is there. Any other state left through the refusal above.
 	dek := make([]byte, 32)
 	if _, gerr := rand.Read(dek); gerr != nil {
 		key.Close()
@@ -64,7 +81,11 @@ func provisionDEKWithSE(missionID, wrappedPath string) ([]byte, func(), error) {
 		scrub(dek)
 		return nil, nil, fmt.Errorf("SE custody: wrap DEK: %w", werr)
 	}
-	if werr := os.WriteFile(wrappedPath, wrapped, 0o600); werr != nil {
+	// dekblob.Create, never os.WriteFile: the old call was truncate-then-write, so a partial write left a
+	// short blob a later boot reads as a real one, and it would overwrite an existing blob if anything
+	// ever routed here by mistake. Create refuses an existing blob in the kernel and publishes the new
+	// one whole or not at all.
+	if werr := dekblob.Create(wrappedPath, wrapped); werr != nil {
 		scrub(dek)
 		return nil, nil, fmt.Errorf("SE custody: persist wrapped DEK: %w", werr)
 	}
@@ -117,7 +138,7 @@ func provisionSealedStore(sealedPath, keyFile, missionID string, seCustody bool)
 		wrappedPath := sealedPath + ".dek"
 		var derr error
 		var shred func()
-		dek, shred, derr = provisionDEKWithSE(missionID, wrappedPath)
+		dek, shred, derr = provisionDEKWithSE(missionID, sealedPath, wrappedPath)
 		if derr != nil {
 			return nil, nil, nil, derr
 		}

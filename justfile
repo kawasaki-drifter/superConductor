@@ -14,8 +14,18 @@ run-stop:
 
 # THE EXAM. Reads gates/ and NOTHING else — the builder's own tests do not decide done
 # (docs/03-METHOD.md §2). Do not widen this target.
+#
+# `-count=1` because THE EXAM MAY NOT BE CACHED, and without it it was (REVIEW-24SEAL-P2.md §5). `go test`
+# invalidates its cache on files the TEST BINARY ITSELF opens; work done in a subprocess is invisible to it.
+# So any gate whose referent is an artefact outside its own package's dependency graph — a built binary, a
+# file read through a helper process — is cacheable-STALE, and the reviewer measured `just gates` printing
+# `ok superconductor/gates/L2.3 (cached)` with the §3-voiding downgrade mutant APPLIED to the product.
+# RE-MEASURED here before the flag was added, on the product rather than on a mutant: append one line to
+# cmd/scd/provision.go and this exact invocation still says `(cached)`; with `-count=1` it re-runs (4.08s).
+# This is the same fix the COMPUTE finding landed in scripts/mutants.sh — it went into the runner and not
+# into the target the loop actually reads every round. Not a widening: the target is unchanged.
 gates:
-    go test -tags gate ./gates/...
+    go test -tags gate -count=1 ./gates/...
 
 # The mutant coverage check (docs/03-METHOD.md §3): a gate with no recorded red mutant is not done.
 #
@@ -214,6 +224,34 @@ tripwire:
       fi
       rm -rf "${seal_dir}"
     fi
+    # WHICH SEAL FAMILY THE LINE ABOVE OBSERVED, AND WHICH ONE THE PRODUCT SHIPS (OPEN-FINDINGS 24SEAL-P2).
+    #
+    # `go tool nm` on the built cmd/scd is the oracle, not anyone's reading of the source: Go's linker prunes
+    # what main cannot reach, so a `T` symbol in the binary is a function the appliance genuinely carries.
+    # NewSEKey / NewSoftwareKey / SealDEK / UnsealDEK are NOT in it — the EPHEMERAL family is dead-code-
+    # eliminated — and TestG_L23{a,b,c,d}, the line above, is exactly what exercises them. What cmd/scd links
+    # is the PERSISTENT family declared below. So tripwire #1 was certifying docs/00 §3 — the property the
+    # appliance is sold on — over four symbols the product does not contain, every round, for weeks, while
+    # A03 sat on the same ledger listing those same four as having no production caller. Both sentences were
+    # visible; nothing held them next to each other.
+    #
+    # This declaration is UNCONDITIONAL because the fact is: it is a statement about what the binary links
+    # and what no round can observe, not about this host's mood. It is printed HERE, adjacent to the line it
+    # qualifies, rather than in the parked list a hundred lines down — an operator who reads "seal-fails-
+    # closed (§3 #1) ... 4/4" and stops has already been misled, and a correction they never reach is not one.
+    #
+    # It is a hand-printed line and it may only say UNREACHABLE, never green (G0.7). It carries no `go test`
+    # recovery command because there is NO gate that observes persistent wrap/unwrap — printing a command
+    # would be inventing a recovery procedure that does not exist, which is worse than the silence it fills.
+    echo "  seal-persistent-family (§3 #1)      -> services/seal: LoadOrCreatePersistentKey, SealDEKPersistent, UnsealDEKPersistent, DeletePersistentKey  UNREACHABLE-PER-ROUND"
+    echo "                                        THIS is the seal family cmd/scd links (go tool nm). The four gates on the line above run the EPHEMERAL twins,"
+    echo "                                        which the linker prunes from the product — so tripwire #1 above says NOTHING about the shipping seal path."
+    echo "                                        Wrap/unwrap fail-closed for this family needs the SIGNED BUNDLE and cannot be observed on any host in the loop:"
+    echo "                                        measured — unsigned and plain-signed both give OSStatus -25308, and keychain-access-groups without a provisioning"
+    echo "                                        profile is AMFI SIGKILL 137 before main. Revival condition: gates/L2.3/CONTRACT.md (24SIGN-P1 / 24BUNDLE-P1)."
+    echo "                                        What IS observed deterministically is the shipping DEFAULT's decision: TestG_L23j — -se-custody must refuse"
+    echo "                                        rather than seal under a software key when the SE key is unobtainable. It runs under \`just gates\`, not here;"
+    echo "                                        it is not counted by this target and this line makes no claim that it ran."
     echo ""
     echo "  If the seal line above says UNREACHABLE, certify it by hand — this is NOT a parked tripwire, it"
     echo "  is the recovery procedure for the executed one:"

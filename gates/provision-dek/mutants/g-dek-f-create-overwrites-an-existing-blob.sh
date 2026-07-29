@@ -25,7 +25,11 @@ perl -0pi -e 's#\Qos.Link(tmpName, blobPath)\E#os.Rename(tmpName, blobPath)#' co
 # Verify against CODE, both halves. The doc comment above Create still says it "REFUSES if blobPath
 # already exists" and still explains link-versus-rename at length; it is left in place ON PURPOSE, because
 # a self-check that read the comment would report success over a function that now overwrites (docs/04 #5).
-if grep -qF 'os.Lstat(blobPath)' core/dekblob/dekblob.go; then
+# `os.Lstat(blobPath)` was the check and it is now AMBIGUOUS: 24PROV-P5 gave INSPECT an os.Lstat on the
+# same path, so this matched a perfectly applied mutation and reported FAILED TO APPLY — an accusation
+# against correct code, which is the worse direction (REPORT-24SEAL-P5 H-2, the builder's). The check now
+# names the sentence that belongs to CREATE's pre-check and to nothing else.
+if grep -qF 'refusing rather than writing over an unknown state' core/dekblob/dekblob.go; then
     echo "g-dek-f-create-overwrites-an-existing-blob: mutation did not apply — Create still pre-checks for an existing blob" >&2
     exit 1
 fi
@@ -51,6 +55,13 @@ if ! grep -qF 'tmp.Chmod(0o600)' core/dekblob/dekblob.go; then
 fi
 if ! grep -qF 'errBlobUnreadable, blobPath, rerr' core/dekblob/dekblob.go; then
     echo "g-dek-f-create-overwrites-an-existing-blob: over-applied — Inspect's unreadable-blob refusal was disturbed" >&2
+    exit 1
+fi
+# ...and INSPECT's own os.Lstat — the read-side decision 24PROV-P5 installed, G-DEK-g's subject — must
+# survive. This mutant removes CREATE's pre-check only; taking both would make one mutant certify the
+# whole custody chain and neither gate honestly.
+if ! grep -qF 'if _, lerr := os.Lstat(blobPath); lerr != nil {' core/dekblob/dekblob.go; then
+    echo "g-dek-f-create-overwrites-an-existing-blob: over-applied — Inspect's entry-first decision (G-DEK-g) was disturbed" >&2
     exit 1
 fi
 exit 0

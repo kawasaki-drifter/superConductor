@@ -20,7 +20,7 @@ set -eu
 # Anchored between two spans that occur once each in the file. The `.*?` covers the refusal's message,
 # which is prose and must not be part of the anchor (a mutant anchored on a sentence rots when the
 # sentence is reworded — three of this round's rots were that shape from other directions).
-perl -0pi -e 's#\Qreturn nil, 0, fmt.Errorf("%w (%s): refusing\E.*?\QerrBlobUnreadable, blobPath, rerr)\E#return nil, FirstProvision, nil#s' \
+perl -0pi -e 's#\Qreturn nil, 0, fmt.Errorf("%w (%s): there IS a directory entry here\E.*?\QerrBlobUnreadable, blobPath, rerr)\E#return nil, FirstProvision, nil#s' \
     core/dekblob/dekblob.go
 
 # Verify against CODE. The doc comment above Inspect still promises FirstProvision "ONLY on positive
@@ -39,8 +39,15 @@ if ! grep -qF 'errMissionLost, storePath, blobPath' core/dekblob/dekblob.go; the
     echo "g-dek-a-read-error-is-a-first-provision: over-applied — the vanished-blob refusal (G-DEK-b) was disturbed" >&2
     exit 1
 fi
-if ! grep -qF 'could not be examined' core/dekblob/dekblob.go; then
+if ! grep -qF "A store that cannot be stat'd" core/dekblob/dekblob.go; then
     echo "g-dek-a-read-error-is-a-first-provision: over-applied — the unexaminable-store refusal was disturbed" >&2
+    exit 1
+fi
+# ...and the ENTRY-side refusal added by 24PROV-P5 (G-DEK-g's subject) must survive. It shares the
+# errBlobUnreadable sentinel with the arm this mutant deletes and is a DIFFERENT refusal about a different
+# question — whether there is an entry at all — so it is distinguished by its cause variable, `lerr`.
+if ! grep -qF 'errBlobUnreadable, blobPath, lerr' core/dekblob/dekblob.go; then
+    echo "g-dek-a-read-error-is-a-first-provision: over-applied — the unexaminable-ENTRY refusal (G-DEK-g) was disturbed" >&2
     exit 1
 fi
 exit 0

@@ -19,8 +19,12 @@ set -eu
 perl -0pi -e 's#\Qreturn nil, 0, fmt.Errorf("dekblob: the wrapped-DEK blob at %s is absent and the sealed store at \E.*?\QblobPath, storePath, serr)\E#return nil, FirstProvision, nil#s' \
     core/dekblob/dekblob.go
 
-# Verify against CODE.
-if grep -qF 'could not be examined' core/dekblob/dekblob.go; then
+# Verify against CODE, and against the RIGHT refusal. `could not be examined` was the anchor and it is
+# now AMBIGUOUS: 24PROV-P5's entry-side refusal says "the directory entry could not be examined", so the
+# check matched a perfectly applied mutation and reported FAILED TO APPLY. A did-it-apply check that
+# accuses correct code is worse than none (REPORT-24SEAL-P5 H-2, the builder's, and it was right) — this
+# one now names the store refusal's own sentence.
+if grep -qF "A store that cannot be stat'd" core/dekblob/dekblob.go; then
     echo "g-dek-h-unexaminable-store-is-an-absence: mutation did not apply — Inspect still refuses an unexaminable store" >&2
     exit 1
 fi
@@ -35,6 +39,10 @@ if ! grep -qF 'errBlobUnreadable, blobPath, rerr' core/dekblob/dekblob.go; then
 fi
 if ! grep -qF 'errMissionLost, storePath, blobPath' core/dekblob/dekblob.go; then
     echo "g-dek-h-unexaminable-store-is-an-absence: over-applied — the vanished-blob refusal (G-DEK-b) was disturbed" >&2
+    exit 1
+fi
+if ! grep -qF 'errBlobUnreadable, blobPath, lerr' core/dekblob/dekblob.go; then
+    echo "g-dek-h-unexaminable-store-is-an-absence: over-applied — the unexaminable-ENTRY refusal (G-DEK-g) was disturbed" >&2
     exit 1
 fi
 if [ "$(grep -cF 'return nil, FirstProvision, nil' core/dekblob/dekblob.go)" != "2" ]; then

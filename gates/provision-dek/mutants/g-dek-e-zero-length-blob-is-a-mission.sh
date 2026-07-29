@@ -14,7 +14,12 @@
 # G-DEK-e must go RED.
 set -eu
 
-perl -0pi -e 's#\t\t\Qif len(blob) == 0 {\E.*?\QerrBlobEmpty, blobPath)\E\n\t\t\}\n##s' core/dekblob/dekblob.go
+# The block's INDENTATION is not part of the anchor. It was `\t\t` when this mutant was written, because
+# the zero-length check sat inside the read switch; 24PROV-P5 lifted the read out from under a switch and
+# the same block is now at `\t`. A mutant anchored on where the author pressed tab rots on a refactor that
+# changes nothing it cares about — REVIEW-24SEAL-P5 §2 reached the same conclusion about backslash
+# continuations, and this is that lesson one file over.
+perl -0pi -e 's#\n[ \t]*\Qif len(blob) == 0 {\E.*?\QerrBlobEmpty, blobPath)\E\n[ \t]*\}##s' core/dekblob/dekblob.go
 
 # Verify against CODE. errBlobEmpty's declaration and its doc comment ("Neither a mission nor an absence")
 # stay exactly where they were, on purpose: a check keyed on the sentinel's NAME would find it and report

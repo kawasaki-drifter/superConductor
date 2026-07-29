@@ -15,7 +15,7 @@
 # G-DEK-a must go RED.
 set -eu
 
-perl -0pi -e 's#\Qreturn nil, 0, fmt.Errorf("%w (%s): refusing\E.*?\QerrBlobUnreadable, blobPath, rerr)\E#return nil, 0, fmt.Errorf("dekblob: cannot read the wrapped-DEK blob at %s: %w (%v)", blobPath, fs.ErrNotExist, rerr)#s' \
+perl -0pi -e 's#\Qreturn nil, 0, fmt.Errorf("%w (%s): there IS a directory entry here\E.*?\QerrBlobUnreadable, blobPath, rerr)\E#return nil, 0, fmt.Errorf("dekblob: cannot read the wrapped-DEK blob at %s: %w (%v)", blobPath, fs.ErrNotExist, rerr)#s' \
     core/dekblob/dekblob.go
 
 # Verify against CODE: the refusal is still a refusal (that is the point of this shape), and it now carries
@@ -29,7 +29,14 @@ if grep -qF 'errBlobUnreadable, blobPath, rerr' core/dekblob/dekblob.go; then
     exit 1
 fi
 
-# Over-application, positionally: the two refusals below this arm are G-DEK-b's and must be untouched.
+# Over-application, positionally: the ENTRY-side refusal added by 24PROV-P5 (G-DEK-g's subject) shares
+# the errBlobUnreadable sentinel with this arm and answers a different question; it is distinguished by its
+# cause variable, `lerr`, and it must survive.
+if ! grep -qF 'errBlobUnreadable, blobPath, lerr' core/dekblob/dekblob.go; then
+    echo "g-dek-a-unreadable-blob-wrapped-as-notexist: over-applied — the unexaminable-ENTRY refusal (G-DEK-g) was disturbed" >&2
+    exit 1
+fi
+# ...and the two refusals below this arm are G-DEK-b's and must be untouched.
 if ! grep -qF 'errMissionLost, storePath, blobPath' core/dekblob/dekblob.go; then
     echo "g-dek-a-unreadable-blob-wrapped-as-notexist: over-applied — the vanished-blob refusal was disturbed" >&2
     exit 1

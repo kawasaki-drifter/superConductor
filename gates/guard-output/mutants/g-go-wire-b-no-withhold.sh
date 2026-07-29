@@ -10,39 +10,50 @@
 # whole content-refusal layer looking healthy is exactly the shape docs/04 catalogues.
 #
 # WAS A PROSE NOTE (g-go-wire-b-no-withhold.md, "Certified RED 2026-07-27") until 2026-07-29 — see the
-# sibling g-go-b mutant's header.
+# sibling g-go-b mutant's header and REVIEW-24RET-P1-P2-24TRIP-P5.md §11.
+#
+# Anchor and check both go through the ENVIRONMENT, not through shell interpolation into a perl -e string:
+# the first draft of this mutant mutated correctly and then FAILED its own self-check, because the check
+# grepped for a literal leading indent that the heredoc did not preserve. A mutant whose verification is
+# more fragile than its mutation reports "misread the source" about code it read perfectly well.
 set -eu
 root="$(cd "$(dirname "$0")/../../.." && pwd)"
 f="${root}/cmd/scd/verbs.go"
 
-anchor='			"screening":  depth.String(),
+ANCHOR='			"screening":  depth.String(),
 		})
 		return true
 	}
 	return false
 }'
-never='			"screening":  depth.String(),
+NEVER='			"screening":  depth.String(),
 		})
 		return false
 	}
 	return false
 }'
+export ANCHOR NEVER
 
-if ! grep -qF -- 'outcome := e.guard.Screen(context.Background(), text, depth, op)' "${f}"; then
-  echo "mutant g-go-wire-b: screenAndMaybeBlock not found in ${f} — the mutant misread the source" >&2
+has() { perl -0ne 'exit(index($_, $ENV{'"$1"'}) >= 0 ? 0 : 1)' "${f}"; }
+
+if ! has ANCHOR; then
+  echo "mutant g-go-wire-b: screenAndMaybeBlock's withhold block not found in ${f} — misread the source" >&2
   exit 1
 fi
-before="$(grep -c '		return true' "${f}")"
 
-perl -0pi -e "s#\Q${anchor}\E#${never}#" "${f}"
+perl -0pi -e 's/\Q$ENV{ANCHOR}\E/$ENV{NEVER}/' "${f}"
 
-after="$(grep -c '		return true' "${f}")"
-if [ "${after}" -ne "$((before - 1))" ]; then
-  echo "mutant g-go-wire-b: the withhold return was NOT flipped in ${f} (${before} -> ${after})" >&2
+# Verify against CODE, both directions: the withhold is gone AND the observation survives. If the mutation
+# had deleted the `screened` event instead, the gate would red for the wrong reason and certify nothing
+# about withholding.
+if has ANCHOR; then
+  echo "mutant g-go-wire-b: the withhold return SURVIVES in ${f} — the mutation did not apply" >&2
   exit 1
 fi
-# ...and specifically the one in screenAndMaybeBlock: the `screened` event must still be emitted, or the
-# mutation deleted the observation instead of the withholding, and the gate would red for the wrong reason.
+if ! has NEVER; then
+  echo "mutant g-go-wire-b: the flipped return is NOT in ${f} after the edit" >&2
+  exit 1
+fi
 if ! grep -qF -- 'sw.event("screened"' "${f}"; then
   echo "mutant g-go-wire-b: the screened event was removed — wrong mutation" >&2
   exit 1

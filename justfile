@@ -57,89 +57,118 @@ mutants:
 tripwire:
     #!/usr/bin/env bash
     set -uo pipefail
+    det=0
+    # EVERY executed index line below is printed BY the observation that produced it — one call to
+    # scripts/tripwire-observe.sh, which runs the selection, counts the tests that actually RAN, and
+    # reds unless the count equals the number declared on the line (OPEN-FINDINGS 24TRIP-P6).
+    #
+    # Before this, the target judged each line by `go test`'s exit code, and `go test -run` matching
+    # NO test exits 0. MEASURED by the prover: one build-tag character on gates/L2.2/g22g_raw_dml_test.go
+    # removed the append-only EFFECT tripwire from ALL FOUR mechanisms — `just gates` ok, `just tripwire`
+    # exit 0 GREEN with the index line still printing, `just mutants` covered, and `--apply-all` then
+    # DEFERRING the mutant forever as a livegate one. The index and the execution were two lists that
+    # could drift; they are now one list, and an index entry with no observation is unwriteable.
+    #
+    # A bracketed [name] in a line is the mutant that proves the line has teeth. Where no runnable
+    # mutant exists the text says NO RUNNABLE MUTANT and names the finding — an honesty marking, not a
+    # decoration: G0.8 reds if a named mutant does not resolve to a runnable <name>.sh + <name>.gate
+    # pair AND reds if a line carries the marking while the mutant does in fact exist, so the marking
+    # cannot go stale in either direction (OPEN-FINDINGS 24MUT-P3, 24MUT-P4).
+    obs() { bash scripts/tripwire-observe.sh "$@" || det=1; }
     echo "== TRIPWIRES — deterministic, executed this round (PROMPT-PROVE §3) =="
-    # A bracketed [name] in the index below is the mutant that proves the line has teeth. Four of them are
-    # marked PROSE ONLY: a `.md` note in mutants/ asserting "Certified RED <date>", which `--apply-all`
-    # cannot run. MEASURED 2026-07-29 while wiring 24TRIP-P5 — gates/guard-output had five of them and
-    # `--verify-coverage` passed the unit, because every gate file there derives the id "g" and every
-    # mutant filename starts with "g". Those five are re-authored and RED (10/10). The four marked below
-    # are NOT, and the marking is there so the index does not claim a mechanism it does not have — the
-    # same honesty this whole target exists for. Recorded for the next round as 24MUT-P3.
-    go test -tags gate -count=1 \
-      -run 'TestGStoreI_TraversalTagFailsClosed|TestG22a_RecordIsAppendOnly|TestG22g_RecordRefusesRawDML|TestG_L22h_|TestG12g_SandboxProvenanceIsComputedOnly|TestG24i_InjectionTagged' \
-      ./gates/STORE/ ./gates/L2.2/ ./gates/L1.2/ ./gates/L2.4/
-    det=$?
-    # deterministic seal tripwires (no signing needed): zeroize canary + orphan-scratch sweep
-    go test -tags gate -count=1 -run 'TestG_L23e_ZeroizeCanaryScan|TestG_L23g_OrphanScratchSwept' ./gates/L2.3/
-    det2=$?
-    [ "$det2" -ne 0 ] && det=$det2
-    # the green-lie detector ITSELF (OPEN-FINDINGS 24TRIP-P2). The antipattern package's whole-package
-    # verdict is permanently FAIL from the A03 governance-precedes-consumer ledger (dead-wire seal symbols),
-    # so `go test ./gates/antipattern/` cannot distinguish A04-green from A04-red — a fake control regressed
-    # SILENTLY for 9 commits behind that red. This -run selects exactly the LIVE antipatterns (every one but
-    # A03), so a fake control / constant predicate / declared-but-not-real flag / core-Python regression reds
-    # the per-round tripwire independent of the A03-red package. Teeth: gates/antipattern/mutants/ (A04 fake
-    # control reintroduced -> this line reds; certified via scripts/mutants.sh --apply).
-    go test -tags gate -count=1 -run 'TestA01_NoDeclaredButNotRealFlag|TestA02_NoConstantPredicate|TestA04_NoFakeControls|TestA05_PythonZoning' ./gates/antipattern/
-    det3=$?
-    [ "$det3" -ne 0 ] && det=$det3
+    echo ""
+    obs --label "no-unauthenticated-file-read" --want 1 \
+        --run 'TestGStoreI_TraversalTagFailsClosed' --pkg ./gates/STORE/ \
+        --teeth 'gstorei-revert-traversal-guard'
+    obs --label "record-append-only (surface)" --want 1 \
+        --run 'TestG22a_RecordIsAppendOnly' --pkg ./gates/L2.2/ \
+        --teeth 'g22a-add-delete-method'
+    obs --label "record-append-only (EFFECT)" --want 1 \
+        --run 'TestG22g_RecordRefusesRawDML' --pkg ./gates/L2.2/ \
+        --teeth 'g22g-drop-triggers'
+    # Five tests, declared as five: this family is the one selection where a prefix pattern could lose a
+    # member and still look like it ran.
+    obs --label "record-tamper-EVIDENT (DDL)" --want 5 \
+        --run 'TestG_L22h_' --pkg ./gates/L2.2/ \
+        --teeth 'g-l22h-verify-noop: PROSE ONLY, NO RUNNABLE MUTANT — 24MUT-P3'
     # online-reopen route to the append-only record (OPEN-FINDINGS 24TRIP-P3 + builder HOLE #1). A corpus
     # reopen (Q2) is a live DELETION route to the §3 append-only record (24PROV-P2). Two observers:
     #  - G-REOPEN-g (UNSEALED, HOST-INDEPENDENT): plain knowledge.Open, no hdiutil — runs and reds on EVERY
-    #    host, so the record-carry has teeth even on non-macOS CI. Teeth: g-reopen-g-unsealed-drops-carry
-    #    (the unsealed carry) AND g-reopen-e-carryrecord-noop (the SHARED carryRecord) both red this line.
+    #    host, so the record-carry has teeth even on non-macOS CI.
     #  - G-REOPEN-e (SEALED, anchor-authenticated): richer, but needs macOS hdiutil for its RAM-scratch
     #    store; on a host WITHOUT hdiutil it SKIPS, and a skip must NOT read as green (docs/06
-    #    never-fired-vs-working) — so run it -v and classify a SKIP as unreachable-per-round.
-    go test -tags gate -count=1 -run 'TestGReopenG_UnsealedReopenCarriesRecord' ./gates/provision-reopen/
-    detg=$?
-    [ "$detg" -ne 0 ] && det=$detg
-    reopen_out="$(go test -tags gate -count=1 -v -run 'TestGReopenE_RecordSurvivesCorpusReopen' ./gates/provision-reopen/ 2>&1)"
-    reopen_rc=$?
-    if printf '%s\n' "$reopen_out" | grep -q -- '--- SKIP: TestGReopenE'; then
-      reopen_state="UNREACHABLE-PER-ROUND (no hdiutil; certify on the box)"
-    elif [ "$reopen_rc" -ne 0 ]; then
-      det=$reopen_rc
-      reopen_state="RED"
-    else
-      reopen_state="green (observed this round)"
-    fi
+    #    never-fired-vs-working) — hence --skip unreachable, which prints a different word from green.
+    obs --label "record-survives-reopen unsealed(§3)" --want 1 \
+        --run 'TestGReopenG_UnsealedReopenCarriesRecord' --pkg ./gates/provision-reopen/ \
+        --teeth 'g-reopen-g-unsealed-drops-carry'
+    obs --label "record-survives-reopen sealed(§3)" --want 1 --skip unreachable \
+        --run 'TestGReopenE_RecordSurvivesCorpusReopen' --pkg ./gates/provision-reopen/ \
+        --teeth 'g-reopen-e-carryrecord-noop'
+    obs --label "provenance-never-launders" --want 1 \
+        --run 'TestG12g_SandboxProvenanceIsComputedOnly' --pkg ./gates/L1.2/ \
+        --teeth 'g12g-launder-measured'
+    obs --label "injection-tag-at-ingest" --want 1 \
+        --run 'TestG24i_InjectionTagged' --pkg ./gates/L2.4/ \
+        --teeth 'NO RUNNABLE MUTANT — 24MUT-P3 (the name this line used to carry resolved to no file of any kind, not even a note; a name pointing at nothing is docs/04 #3, so it is deleted rather than marked)'
+    # the green-lie detector ITSELF (OPEN-FINDINGS 24TRIP-P2). The antipattern package's whole-package
+    # verdict is permanently FAIL from the A03 governance-precedes-consumer ledger (dead-wire seal symbols),
+    # so `go test ./gates/antipattern/` cannot distinguish A04-green from A04-red — a fake control regressed
+    # SILENTLY for 9 commits behind that red. These two lines select exactly the LIVE antipatterns (every
+    # one but A03), so a fake control / constant predicate / declared-but-not-real flag / core-Python
+    # regression reds the per-round tripwire independent of the A03-red package.
+    obs --label "no-fake-controls (A04)" --want 1 \
+        --run 'TestA04_NoFakeControls' --pkg ./gates/antipattern/ \
+        --teeth 'a04-fake-control-in-script'
+    obs --label "antipattern-live-set (A01/A02/A05)" --want 3 \
+        --run 'TestA01_NoDeclaredButNotRealFlag|TestA02_NoConstantPredicate|TestA05_PythonZoning' \
+        --pkg ./gates/antipattern/ \
+        --teeth 'a01/a02/a05: NO RUNNABLE MUTANT — teeth proven by hand, REVIEW-24TRIP-P2'
     # worth-a-look Tier-2 list (OPEN-FINDINGS 24MUT-P2). DETERMINISTIC (boots scd, no model): pull-only and
     # empty->[] are §3-class (docs/01 §2.4 — a PULLED list with NO push/interrupt channel; an empty record
     # serves [] not a fabricated/null entry). These were PARKED below under "unreachable-per-round (LIVE)"
-    # while printing -tags gate commands — a deterministic gate mislabelled LIVE, unobserved every round. They
-    # run HERE. Teeth: gates/worthalook/mutants/{wal-accepts-post,wal-nil-not-empty}.sh (certified RED via
-    # --apply-all, replacing the prose .md notes 24MUT-P2 found never-run).
-    go test -tags gate -count=1 -run 'TestGWALb_EmptyRecordIsEmptyList|TestGWALd_PullOnly' ./gates/worthalook/
-    detw=$?
-    [ "$detw" -ne 0 ] && det=$detw
+    # while printing -tags gate commands — a deterministic gate mislabelled LIVE, unobserved every round.
+    obs --label "worthalook-pull-only" --want 1 \
+        --run 'TestGWALd_PullOnly' --pkg ./gates/worthalook/ \
+        --teeth 'wal-accepts-post'
+    obs --label "worthalook-empty-not-null" --want 1 \
+        --run 'TestGWALb_EmptyRecordIsEmptyList' --pkg ./gates/worthalook/ \
+        --teeth 'wal-nil-not-empty'
     # content-guard tripwires (OPEN-FINDINGS 24TRIP-P5) — the SAME defect as the worthalook block above,
     # in the same list, one correction later: four DETERMINISTIC gates parked under "unreachable-per-round
-    # (LIVE hardware / unbuilt)" while printing -tags gate commands. MEASURED under -tags gate alone:
-    # rc=0 ran=1 skip=0 for all four, 2.75s total. The Ollama-dependent members of these families are the
-    # SEPARATE TestGGOb_LiveUnsafeBlocksAtMax / TestGGOd_LiveOpAccessLiftsBlock in
+    # (LIVE hardware / unbuilt)" while printing -tags gate commands. The Ollama-dependent members of these
+    # families are the SEPARATE TestGGOb_LiveUnsafeBlocksAtMax / TestGGOd_LiveOpAccessLiftsBlock in
     # g_guard_output_live_test.go (//go:build gate && livegate), which is why the shared TestGGOb prefix
-    # reads as live at a glance and is not.
-    #
-    # All four are docs/00 §3 substance: the block at max screening, the operational-access lift, the
-    # fail-degraded-and-VISIBLE path when the guard dies, and the wire-level withhold. A silent regression
-    # here widens the op-access boundary, which is the one thing that bullet forbids.
-    #
-    # Teeth (all certified RED via scripts/mutants.sh --apply-all gates/guard-output):
-    #   g-go-b-max-doesnt-block · g-go-d-opaccess-still-blocks · g-go-f-silent-brick · g-go-wire-b-no-withhold
-    # G0.6 is what stops this recurring a third time: it reds if any entry parked under the unreachable
-    # heading is actually runnable in this round.
-    go test -tags gate -count=1 \
-      -run 'TestGGOb_MaxScreeningBlocksUnsafe|TestGGOd_OperationalModeLiftsBlock|TestGGOf_GuardOfflineDegradesVisibly|TestGGOWireB_UnsafeOperatorFacingWithheld' \
-      ./gates/guard-output/
-    detgo=$?
-    [ "$detgo" -ne 0 ] && det=$detgo
+    # reads as live at a glance and is not. All four are docs/00 §3 substance: the block at max screening,
+    # the operational-access lift, the fail-degraded-and-VISIBLE path when the guard dies, and the
+    # wire-level withhold. A silent regression here widens the op-access boundary, which is the one thing
+    # that bullet forbids. G0.6 is what stops it recurring a third time.
+    obs --label "guard-output-blocks-max" --want 1 \
+        --run 'TestGGOb_MaxScreeningBlocksUnsafe' --pkg ./gates/guard-output/ \
+        --teeth 'g-go-b-max-doesnt-block'
+    obs --label "guard-output-opaccess-lifts" --want 1 \
+        --run 'TestGGOd_OperationalModeLiftsBlock' --pkg ./gates/guard-output/ \
+        --teeth 'g-go-d-opaccess-still-blocks'
+    obs --label "guard-output-degrades-visible" --want 1 \
+        --run 'TestGGOf_GuardOfflineDegradesVisibly' --pkg ./gates/guard-output/ \
+        --teeth 'g-go-f-silent-brick'
+    obs --label "guard-wire-withholds-block" --want 1 \
+        --run 'TestGGOWireB_UnsafeOperatorFacingWithheld' --pkg ./gates/guard-output/ \
+        --teeth 'g-go-wire-b-no-withhold'
+    # deterministic seal tripwires (no signing needed): zeroize canary + orphan-scratch sweep
+    obs --label "zeroize-crypto-shred (canary)" --want 1 \
+        --run 'TestG_L23e_ZeroizeCanaryScan' --pkg ./gates/L2.3/ \
+        --teeth 'NO RUNNABLE MUTANT — 24MUT-P3'
+    obs --label "seal-orphan-scratch-swept" --want 1 \
+        --run 'TestG_L23g_OrphanScratchSwept' --pkg ./gates/L2.3/ \
+        --teeth 'NO RUNNABLE MUTANT — 24MUT-P3'
     # seal-fails-closed — TRIPWIRE #1, and docs/00 §3 makes the seal the whole product (OPEN-FINDINGS
     # 24TRIP-P4). This was classified unreachable-per-round for want of ONE ingredient: the test binary has
     # to be codesigned before the Secure Enclave will issue a key. It is not hardware-bound at all — it
     # costs ~0.06s on a box with a codesigning identity, and the classification was self-fulfilling because
     # the gates t.Skip when SE is absent, so nothing ever tried and nobody discovered the capability was
-    # there. So: build the test binary, sign it on the fly, run it.
+    # there. So: build the test binary, sign it on the fly, run it — and count it, through the same
+    # observer as everything else. `go test -c` COMPILES; it observes nothing, and only the signed binary
+    # run below is an observation.
     #
     # The three states are kept DISTINGUISHABLE, which is the whole point (docs/06 never-fired vs working,
     # 24MUT-P1): green only when the tests actually EXECUTED; a SKIP (signed but no SE — Intel, a VM) is
@@ -149,20 +178,18 @@ tripwire:
     # because refusing a software key does not). G-L23c/d hand-certified against the SIGNED binary with a
     # degrade-to-open mutation — see REVIEW-Q4-runsh-banner-accept.md §4; G-L23b is the family's
     # anti-vacuity half (without it, a+c+d pass by refusing everything) and has no mutant of its own.
-    seal_state="UNREACHABLE-PER-ROUND (no codesigning identity on this host; certify on the box)"
     sign_id="${SC_SIGN_IDENTITY:-$(security find-identity -v -p codesigning 2>/dev/null | sed -n 's/.*"\(.*\)".*/\1/p' | head -1)}"
-    if [ -n "${sign_id}" ]; then
-      seal_bin="$(mktemp -d)/l23seal.test"
+    if [ -z "${sign_id}" ]; then
+      echo "  seal-fails-closed (§3 #1)          -> L2.3/TestG_L23{a,b,c,d}  UNREACHABLE-PER-ROUND (no codesigning identity on this host; certify on the box)"
+    else
+      seal_dir="$(mktemp -d)"; seal_bin="${seal_dir}/l23seal.test"
       if go test -tags gate -c -o "${seal_bin}" ./gates/L2.3/ >/dev/null 2>&1 && \
          codesign --force --sign "${sign_id}" "${seal_bin}" >/dev/null 2>&1; then
-        seal_out="$("${seal_bin}" -test.run 'TestG_L23[abcd]_' -test.count=1 -test.v 2>&1)"
-        seal_rc=$?
-        seal_ran="$(printf '%s\n' "${seal_out}" | grep -c -- '--- PASS')"
-        if [ "$seal_rc" -ne 0 ]; then
-          det=$seal_rc
-          seal_state="RED"
-          printf '%s\n' "${seal_out}" | tail -20
-        elif printf '%s\n' "${seal_out}" | grep -q -- '--- SKIP'; then
+        seal_log="${seal_dir}/out"
+        obs --label "seal-fails-closed (§3 #1)" --want 4 --skip unreachable \
+            --run 'TestG_L23[abcd]_' --bin "${seal_bin}" --out "${seal_log}" \
+            --teeth 'g-l23a-software-key-accepted' --note "signed as '${sign_id}'"
+        if grep -q -- '--- SKIP' "${seal_log}" 2>/dev/null; then
           # MEASURED 2026-07-28, mid-pass, on this box: the family ran 4/4 signed, then began SKIPping with
           # the SAME binary — because the console session had LOCKED. The SEP refuses to issue a key while
           # the screen is locked, so an unmanned round that fires against a locked box sees no seal
@@ -174,42 +201,16 @@ tripwire:
           # detected and the message silently degrades to the generic one. Measured, not reasoned about.
           locked="$(ioreg -n Root -d1 -a 2>/dev/null | grep -c 'CGSSessionScreenIsLocked')"
           if [ "${locked:-0}" -gt 0 ]; then
-            seal_state="UNREACHABLE-THIS-ROUND (signed, but the screen is LOCKED — the SEP will not issue a key; unlock and re-run. NOT a pass)"
+            echo "                                        the screen is LOCKED — the SEP will not issue a key; unlock and re-run. NOT a pass."
           else
-            seal_state="UNREACHABLE-PER-ROUND (signed, but SE unavailable — a SKIP is NOT a pass)"
+            echo "                                        signed, but SE unavailable on this host — certify on the box."
           fi
-        elif [ "$seal_ran" -lt 4 ]; then
-          det=1
-          seal_state="RED (only ${seal_ran}/4 of the family executed — a gate that did not run is not green)"
-        else
-          seal_state="green (4/4 EXECUTED this round, signed as '${sign_id}')"
         fi
       else
-        seal_state="UNREACHABLE-PER-ROUND (test binary would not build or codesign refused the identity)"
+        echo "  seal-fails-closed (§3 #1)          -> L2.3/TestG_L23{a,b,c,d}  UNREACHABLE-PER-ROUND (test binary would not build or codesign refused the identity)"
       fi
-      rm -rf "$(dirname "${seal_bin}")"
+      rm -rf "${seal_dir}"
     fi
-    echo ""
-    echo "  no-unauthenticated-file-read  -> STORE/TestGStoreI_TraversalTagFailsClosed   [gstorei-revert-traversal-guard]"
-    echo "  record-append-only (surface)  -> L2.2/TestG22a_RecordIsAppendOnly            [g22a-add-delete-method]"
-    echo "  record-append-only (EFFECT)   -> L2.2/TestG22g_RecordRefusesRawDML           [g22g-drop-triggers]"
-    echo "  record-tamper-EVIDENT (DDL)   -> L2.2/TestG_L22h_         [g-l22h-verify-noop: PROSE ONLY, no runnable mutant — 24MUT-P3]"
-    echo "  record-survives-reopen unsealed(§3)-> provision-reopen/TestGReopenG_UnsealedReopenCarriesRecord [g-reopen-g-unsealed-drops-carry]"
-    echo "  record-survives-reopen sealed  (§3)-> provision-reopen/TestGReopenE_RecordSurvivesCorpusReopen [g-reopen-e-carryrecord-noop]  ${reopen_state}"
-    echo "  provenance-never-launders     -> L1.2/TestG12g_SandboxProvenanceIsComputedOnly [g12g-launder-measured]"
-    echo "  injection-tag-at-ingest       -> L2.4/TestG24i_InjectionTagged            [g24i-screen-never-tags: PROSE ONLY, no runnable mutant — 24MUT-P3]"
-    echo "  no-fake-controls (A04)        -> antipattern/TestA04_NoFakeControls          [a04-fake-control-in-script]"
-    echo "  antipattern-live-set (A01/A02/A05) -> antipattern/TestA0{1,2,5} (same -run; teeth proven-by-hand in REVIEW-24TRIP-P2)"
-    echo "  worthalook-pull-only          -> worthalook/TestGWALd_PullOnly              [wal-accepts-post]"
-    echo "  worthalook-empty-not-null     -> worthalook/TestGWALb_EmptyRecordIsEmptyList [wal-nil-not-empty]"
-    echo "  seal-fails-closed (§3 #1)     -> L2.3/TestG_L23{a,b,c,d}, signed on the fly [g-l23a-software-key-accepted]"
-    echo "                                   ${seal_state}"
-    echo "  zeroize-crypto-shred (canary) -> L2.3/TestG_L23e_ZeroizeCanaryScan (deterministic, unsigned) [teeth PROSE ONLY — 24MUT-P3]"
-    echo "  seal-orphan-scratch-swept     -> L2.3/TestG_L23g_OrphanScratchSwept (deterministic, unsigned) [teeth PROSE ONLY — 24MUT-P3]"
-    echo "  guard-output-blocks-max       -> guard-output/TestGGOb_MaxScreeningBlocksUnsafe [g-go-b-max-doesnt-block]"
-    echo "  guard-output-opaccess-lifts   -> guard-output/TestGGOd_OperationalModeLiftsBlock [g-go-d-opaccess-still-blocks]"
-    echo "  guard-output-degrades-visible -> guard-output/TestGGOf_GuardOfflineDegradesVisibly [g-go-f-silent-brick]"
-    echo "  guard-wire-withholds-block    -> guard-output/TestGGOWireB_UnsafeOperatorFacingWithheld [g-go-wire-b-no-withhold]"
     echo ""
     echo "  If the seal line above says UNREACHABLE, certify it by hand — this is NOT a parked tripwire, it"
     echo "  is the recovery procedure for the executed one:"
@@ -222,24 +223,30 @@ tripwire:
     echo "        go test -tags 'gate livegate' -count=1 -run TestG12a_NetworkDeniedByEnforcement ./gates/L1.2/"
     echo "  provenance-never-launders(tier)-> L1.3/TestG13e_MlxLabelledSwapStillRefused (LIVE)"
     echo "        go test -tags 'gate livegate' -count=1 -run TestG13e ./gates/L1.3/"
-    echo "  zeroize-RUNTIME-trigger       -> operator-runtime/TestGOprtA_ZeroizeRuntimeTrigger (LIVE — hdiutil seal) [g-oprt-a-noop-shred]"
+    echo "  zeroize-RUNTIME-trigger       -> operator-runtime/TestGOprtA_ZeroizeRuntimeTrigger (LIVE — hdiutil seal) [g-oprt-a-noop-shred: NO RUNNABLE MUTANT — 24MUT-P4]"
     echo "        go test -tags 'gate livegate' -count=1 -run TestGOprtA ./gates/operator-runtime/"
-    echo "  provision-ingest-wiring       -> provision/TestGProvA_IngestWiring (LIVE — resident embedder) [g-prov-a-hollow-200, g-prov-a-promote-on-failure]"
+    echo "  provision-ingest-wiring       -> provision/TestGProvA_IngestWiring (LIVE — resident embedder) [g-prov-a-hollow-200, g-prov-a-promote-on-failure: NO RUNNABLE MUTANT — 24MUT-P4]"
     echo "        go test -tags 'gate livegate' -count=1 -run TestGProvA ./gates/provision/"
-    echo "  provision-refresh-atomicity   -> provision/TestGProvB_RefreshAtomic (LIVE) [g-prov-b-refresh-nonatomic]"
+    echo "  provision-refresh-atomicity   -> provision/TestGProvB_RefreshAtomic (LIVE) [g-prov-b-refresh-nonatomic: NO RUNNABLE MUTANT — 24MUT-P4]"
     echo "        go test -tags 'gate livegate' -count=1 -run TestGProvB ./gates/provision/"
-    echo "  provision-dark-acknowledges     -> provision/TestGProvC_DarkAcknowledgesTransition (LIVE) [g-prov-c-dark-invents-lockout]"
+    echo "  provision-dark-acknowledges     -> provision/TestGProvC_DarkAcknowledgesTransition (LIVE) [g-prov-c-dark-invents-lockout: NO RUNNABLE MUTANT — 24MUT-P4]"
     echo "        go test -tags 'gate livegate' -count=1 -run TestGProvC ./gates/provision/"
-    echo "  opaccess-engage-trigger       -> operator-runtime/TestGOPRTb_ValidGrantEngagesOpAccess (LIVE) [g-oprt-b-engage-noop]"
+    echo "  opaccess-engage-trigger       -> operator-runtime/TestGOPRTb_ValidGrantEngagesOpAccess (LIVE) [g-oprt-b-engage-noop: NO RUNNABLE MUTANT — 24MUT-P4]"
     echo "        go test -tags 'gate livegate' -count=1 -run TestGOPRTb ./gates/operator-runtime/"
-    echo "  opaccess-cross-gate-refused   -> operator-runtime/TestGOPRTb2_CrossGateReplayRefused (LIVE) [g-oprt-b-engage-skips-gatematch]"
+    echo "  opaccess-cross-gate-refused   -> operator-runtime/TestGOPRTb2_CrossGateReplayRefused (LIVE) [g-oprt-b-engage-skips-gatematch: NO RUNNABLE MUTANT — 24MUT-P4]"
     echo "        go test -tags 'gate livegate' -count=1 -run TestGOPRTb2 ./gates/operator-runtime/"
     echo ""
+    echo "  The seven bracketed names above are the ONLY tripwire teeth in this file that do not exist as"
+    echo "  runnable mutants — their units hold .md notes and nothing --apply-live can run (24MUT-P4). The"
+    echo "  marking is what stops the hardware day discovering that at the moment it needs them."
+    echo ""
     if [ "$det" -ne 0 ]; then
-      echo "TRIPWIRE FAILED: a load-bearing property regressed. This is not a unit acceptance — it is unrecoverable-in-field. STOP."
+      echo "TRIPWIRE FAILED: a load-bearing property regressed, or a line the index claims was observed was"
+      echo "NOT observed. This is not a unit acceptance — it is unrecoverable-in-field. STOP."
       exit 1
     fi
-    echo "TRIPWIRE: deterministic subset GREEN. LIVE/unbuilt tripwires above must be proven on the box (see 24TRIP-P1)."
+    echo "TRIPWIRE: deterministic subset GREEN — every line above printed its own OBSERVED count."
+    echo "LIVE/unbuilt tripwires must be proven on the box (see 24TRIP-P1)."
 
 # The builder's own tests. These do NOT decide done.
 test:

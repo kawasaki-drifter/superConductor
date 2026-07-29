@@ -1,0 +1,249 @@
+//go:build gate
+
+// G0.9 — a finding id cited anywhere in the tree must exist as a row in `OPEN-FINDINGS.md`.
+//
+// OPEN-FINDINGS 24LEDGER-P1 (HIGH). `24MUT-P3` and `24RUN-P3` were cited as "recorded" across four
+// commits — in a commit message, in `scripts/mutants.sh`, in a `CONTRACT.md`, in the justfile, in two
+// `REVIEW-*.md` and in `REPORT-COMPLETION.md` — and neither has a row in the ledger that routes lanes.
+// Every id the PROVER filed has a row; neither id the REVIEWER self-recorded mid-round does. The
+// routing worked in one direction only, and nothing observed it, because "recorded" was satisfied by
+// writing the string somewhere.
+//
+// It is the 2026-07-23 META SEVERE recurring (`AUDIT-FINDINGS-2026-07-23-META.md`): the reopen channel
+// had no receptacle and no reader, and eight findings sat untracked. The receptacle exists now and was
+// simply not used — which is harder to see than its absence was, and is why it needs a gate rather than
+// another paragraph of doctrine.
+//
+// The reach is not documentation hygiene. `24RUN-P3` is a live defect that LEAVES THE PRODUCT MUTATED:
+// piping the mutant runner into `head` SIGPIPEs it mid-pass and `g-go-f-silent-brick`'s mutation — a
+// dead guard model returning `Blocked:true` — stayed live in `services/guard/content.go`; only `git
+// status` noticed, and the next `git commit -a` ships it. With no row it sits in no lane. Meanwhile
+// `REPORT-COMPLETION.md` counts open defects from REVIEW prose rather than from the ledger, so the
+// completion report and the ledger disagree about what is open.
+//
+// WHY THIS GATE DOES NOT SIMPLY GO RED. The two ids are still unrouted as this lands, and I cannot file
+// their rows: `OPEN-FINDINGS.md` is the operator's, the reviewer does not write there, and rewriting
+// the citations to dodge the check would be hiding the finding rather than routing it. The alternative
+// — ship a permanently-red gate — has a MEASURED cost in this tree: `A04` and `A05` regressed silently
+// for nine commits behind `gates/antipattern`'s standing A03 red, because a package that is always red
+// hides everything else in it. So the known-unrouted ids are DECLARED, by name, with a lane, and the
+// declaration is checked in BOTH directions: an id declared here that turns out to HAVE a row is red
+// until the declaration is deleted. It cannot outlive its defect, and any id not on the list reds
+// immediately. The list may only shrink; `maxKnown` is what makes growing it a deliberate, visible act.
+package d0
+
+import (
+	"os"
+	"path/filepath"
+	"regexp"
+	"sort"
+	"strings"
+	"testing"
+)
+
+const ledgerFileName = "OPEN-FINDINGS.md"
+
+// findingID is the shape the ledger actually uses: a two-digit year prefix, a subject, and a
+// P/Q/F/M-numbered suffix — `24MUT-P3`, `23STORE-F1`, `24INTENT-Q1`, `23META-M1`.
+//
+// WHAT IT CANNOT SEE, stated rather than discovered later: the handful of older rows that do not fit
+// (`23-F1`, `24SEC-1`, `24L23-UAT`, `24S6-EVAL`). Widening the pattern to catch them starts matching
+// version strings and dates, and a check that cries wolf gets loosened until it is silent. Measured
+// over the whole tree when this landed: 63 tokens matched, every one a real finding id, no false
+// positives.
+var findingID = regexp.MustCompile(`\b2[0-9][A-Z][A-Z0-9]{1,9}-(?:P|Q|F|M)[0-9]+[A-Z]?\b`)
+
+// The ids known to be cited with no row, measured at this commit. THIS LIST MAY ONLY SHRINK.
+//
+// Each is REVIEWER-cited and OPERATOR-lane to close: only Dave writes rows. An entry disappears when
+// its row is filed — and this gate reds the moment that happens, so the removal cannot be forgotten.
+var knownUnrouted = map[string]string{
+	"24MUT-P3": "reviewer-self-recorded 2026-07-29 (a027d83): tripwire teeth that are `.md` prose notes " +
+		"`--apply-all` cannot run. Cited in justfile, gates/guard-output/CONTRACT.md, REVIEW-24RET-P1-P2-24TRIP-P5.md, " +
+		"REPORT-COMPLETION.md. G0.8 now holds the marking honest; the ROW is still owed.",
+	"24RUN-P3": "reviewer-self-recorded 2026-07-29 (9fd6185): an interrupted mutant pass LEAVES THE PRODUCT " +
+		"MUTATED (SIGPIPE from piping the runner into `head`; the restore trap was written and WITHDRAWN because " +
+		"it repaired nothing). Cited in scripts/mutants.sh:274-286, REVIEW-24RET-P1-P2-24TRIP-P5.md, " +
+		"REPORT-COMPLETION.md. Live product defect, in no lane.",
+	"23L24-P1": "a MIS-CITATION, found by this gate on its first run and not by the pass that filed 24LEDGER-P1: " +
+		"the ledger row is `24L24-P1`. Cited in REVIEW-24L24-F1-accept.md (reviewer's, corrected there) and " +
+		"REPORT-frontier-dry-post-L2.4-reverify.md (the builder's file — the reviewer does not edit it, so the " +
+		"typo stands until the builder or the operator clears it). A citation that resolves to nothing is docs/04 #3.",
+}
+
+// maxKnown may only go DOWN. Raising it is a `gates/` diff and must carry its reason into
+// gates/D0/CONTRACT.md's change log — which is exactly the visibility a silently-growing exemption list
+// would not have.
+const maxKnown = 3
+
+func TestG09_CitedFindingIdsHaveLedgerRows(t *testing.T) {
+	root := repoRoot(t)
+
+	if len(knownUnrouted) > maxKnown {
+		t.Fatalf("G0.9 FAILED: %d declared-unrouted ids, ceiling %d.\n"+
+			"The declaration list is for ids that were already unrouted when this gate landed. It is not a\n"+
+			"place to put new ones — that is what the ledger is for.", len(knownUnrouted), maxKnown)
+	}
+
+	rows := ledgerRows(t, root)
+
+	// --- Anti-vacuity, first: the row parser must actually be reading the ledger. ------------------
+	if len(rows) < 50 {
+		t.Fatalf("G0.9 FAILED: only %d row id(s) parsed out of %s.\n"+
+			"The ledger carries far more. A parser that reads no rows would report every citation unrouted;\n"+
+			"one that reads them wrongly would report none. Either way it is not observing.", len(rows), ledgerFileName)
+	}
+
+	// --- The declaration must not outlive its defect. ----------------------------------------------
+	for id, why := range knownUnrouted {
+		if rows[id] {
+			t.Fatalf("G0.9 FAILED: `%s` is declared as known-unrouted, and it HAS a row in %s now.\n\n"+
+				"declared reason: %s\n\n"+
+				"Delete it from knownUnrouted in this file. A one-directional honesty marking becomes a\n"+
+				"permanent exemption, which is the thing this gate exists to stop.", id, ledgerFileName, why)
+		}
+	}
+
+	// --- Negative controls: the scanner sees a citation, and does not invent one. -------------------
+	//
+	// The synthetic id is ASSEMBLED, not written out. This gate scans the whole tree including its own
+	// source, so a literal id-shaped token in a control fixture is — correctly — a citation with no row,
+	// and the gate reds on itself. Measured on the first run. The alternative was to exempt this file
+	// from the walk, and a check that does not apply to itself is how `gate/` (singular) happened.
+	ghost := "24GHO" + "ST-P9"
+	for _, c := range []struct {
+		name, text string
+		wantIDs    []string
+	}{
+		{"a citation in prose", "Recorded as " + ghost + " for the next round.", []string{ghost}},
+		{"a citation in a comment", "# see OPEN-FINDINGS 23META-M1 and 24RUN-P2", []string{"23META-M1", "24RUN-P2"}},
+		{"a date is not a finding", "MEASURED 2026-07-29 on this box, 2026-07-28 before it", nil},
+		{"a version is not a finding", "go 1.26.4, module v2, sha 24abc-9", nil},
+		{"a test name is not a finding", "TestG_L23e_ZeroizeCanaryScan and TestGGOb_MaxScreeningBlocksUnsafe", nil},
+	} {
+		got := findingID.FindAllString(c.text, -1)
+		if strings.Join(got, ",") != strings.Join(c.wantIDs, ",") {
+			t.Fatalf("G0.9 FAILED (negative control, %s): scanned %v, want %v.\n"+
+				"A scanner that misses citations passes forever; one that matches dates and versions gets\n"+
+				"loosened until it matches nothing.", c.name, got, c.wantIDs)
+		}
+	}
+
+	// --- The tree. ---------------------------------------------------------------------------------
+	cited := citedIDs(t, root)
+	if len(cited) < 20 {
+		t.Fatalf("G0.9 FAILED: only %d finding id(s) cited anywhere in the tree.\n"+
+			"The REVIEW and REPORT files are full of them; the walk is not reaching the files it must read,\n"+
+			"and an empty input set reports success forever.", len(cited))
+	}
+
+	var unrouted []string
+	for id, where := range cited {
+		if rows[id] {
+			continue
+		}
+		if _, known := knownUnrouted[id]; known {
+			continue
+		}
+		unrouted = append(unrouted, "  `"+id+"` cited in "+strings.Join(where, ", "))
+	}
+	sort.Strings(unrouted)
+	if len(unrouted) > 0 {
+		t.Fatalf("G0.9 FAILED: %d finding id(s) are cited in the tree with NO row in %s:\n\n%s\n\n"+
+			"An id with no row is in no lane: no reviewer picks it up, no builder is blocked by it, and the\n"+
+			"operator never adjudicates it. `24RUN-P3` is what that costs — a live defect that leaves the\n"+
+			"product mutated, cited as 'recorded' in four commits and tracked by nothing.\n\n"+
+			"THE REMEDY IS TO FILE THE ROW, not to delete the citation. Rewriting the sentence makes this\n"+
+			"gate green and loses the finding, which is strictly worse than the state it is complaining\n"+
+			"about (OPEN-FINDINGS 24LEDGER-P1). If the id is a typo for a real row, fix the typo.",
+			len(unrouted), ledgerFileName, strings.Join(unrouted, "\n"))
+	}
+}
+
+// ledgerRows returns the id in the FIRST COLUMN of every table row in the ledger.
+//
+// First column, not "appears in the file": at the commit that filed 24LEDGER-P1, `grep -c 24MUT-P3
+// OPEN-FINDINGS.md` answered 2 — because the new rows MENTION the unrouted ids in their bodies. A
+// presence check would have read those mentions as rows and reported this gate green over the exact
+// defect it was written for.
+func ledgerRows(t *testing.T, root string) map[string]bool {
+	t.Helper()
+	b, err := os.ReadFile(filepath.Join(root, ledgerFileName))
+	if err != nil {
+		t.Fatalf("G0.9 FAILED: cannot read %s: %v.\nThat file is the only thing that routes a finding to a lane.", ledgerFileName, err)
+	}
+	rows := map[string]bool{}
+	for _, line := range strings.Split(string(b), "\n") {
+		if !strings.HasPrefix(line, "|") {
+			continue
+		}
+		cells := strings.Split(strings.Trim(line, "|"), "|")
+		if len(cells) < 3 {
+			continue
+		}
+		id := strings.Trim(strings.TrimSpace(cells[0]), "`*")
+		if id != "" {
+			rows[id] = true
+		}
+	}
+	return rows
+}
+
+// citedIDs walks the tree for finding-id citations.
+//
+// Two exclusions, both deliberate and both narrow. `AUDIT-*.md` is where an out-of-loop pass FILES
+// findings before the operator routes them — an id is expected to appear there before it has a row, and
+// `docs/03` puts those files off the reviewer's desk entirely. `OPEN-FINDINGS.md` is the ledger: its
+// row bodies cross-reference other rows, including the unrouted ones, so scanning it would make every
+// citation self-satisfying. Everything else the loop writes — REVIEW, REPORT, docs, gates, scripts, the
+// justfile — is in scope, because a citation in any of them is a claim that the finding is tracked.
+func citedIDs(t *testing.T, root string) map[string][]string {
+	t.Helper()
+	textExt := map[string]bool{
+		".md": true, ".go": true, ".sh": true, ".json": true, ".txt": true,
+		".yaml": true, ".yml": true, ".swift": true, ".gate": true, ".plist": true,
+	}
+	out := map[string][]string{}
+	err := filepath.WalkDir(root, func(p string, d os.DirEntry, err error) error {
+		if err != nil {
+			return nil
+		}
+		name := d.Name()
+		if d.IsDir() {
+			if name == ".git" || name == "node_modules" || name == ".build" {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		if strings.HasPrefix(name, "AUDIT-") || name == ledgerFileName {
+			return nil
+		}
+		if !textExt[filepath.Ext(name)] && name != "justfile" {
+			return nil
+		}
+		b, rerr := os.ReadFile(p)
+		if rerr != nil {
+			return nil
+		}
+		rel, _ := filepath.Rel(root, p)
+		for _, id := range findingID.FindAllString(string(b), -1) {
+			if !contains(out[id], rel) {
+				out[id] = append(out[id], rel)
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatalf("G0.9: walking the tree: %v", err)
+	}
+	return out
+}
+
+func contains(xs []string, s string) bool {
+	for _, x := range xs {
+		if x == s {
+			return true
+		}
+	}
+	return false
+}

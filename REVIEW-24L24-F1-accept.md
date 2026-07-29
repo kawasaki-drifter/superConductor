@@ -56,7 +56,12 @@ property working as designed.
 None surfaced this pass — but note the standing hazard I did **not** fall into: g24f is the *one* legitimate
 post-build gate here (RED-at-HEAD, tracked as an OPEN·REVIEWER row). L2.4's invariants (a-as-full)/(c)/(d)/(e)
 remain **forgone**, not deferred — authoring them now by reading the built `ingest.py` would be the
-shaped-to-code disease this loop has declined repeatedly (`fe51d87`, and the `23L24-P1` acceptance). I did not.
+shaped-to-code disease this loop has declined repeatedly (`fe51d87`, and the `24L24-P1` acceptance). I did not.
+<!-- Corrected 2026-07-29: this read `23L24-P1`, which is not a row in OPEN-FINDINGS.md. Found by G0.9 on
+     its first run (OPEN-FINDINGS 24LEDGER-P1). The same typo stands in
+     REPORT-frontier-dry-post-L2.4-reverify.md:23, which is the builder's file and not mine to edit. -->
+
+
 
 ## Frontier after this pass
 

@@ -79,18 +79,39 @@ verify_coverage() {
   gates_dir="${root}/${dir}"
   mut_dir="${gates_dir}/mutants"
 
-  # Count the gate files in this dir up front — the single-gate-file fallback below needs it.
+  # Count the gate files up front — the zero-Test-function branch below is the one place that still
+  # genuinely needs to know whether this directory has anything else to enumerate gates from.
   gate_count=0
-  for gate in "${gates_dir}"/g*_*.go; do
+  for gate in "${gates_dir}"/g*_test.go; do
     [ -f "${gate}" ] && gate_count=$((gate_count + 1))
   done
 
   missing=""
-  for gate in "${gates_dir}"/g*_*.go; do
+  # `g*_test.go`, not `g*_*.go` (F-vc-1, 2026-07-29). The old glob swept in ordinary .go files that live
+  # in a gate directory and are not gates: gates/L2.3/g_l23n_plant.go is the cgo plant seam 24SEAL-P5
+  # needed, and cgo is not permitted in a _test.go file, so a seam like it has nowhere else to be. Under
+  # the id collapse it was invisible; with the collapse fixed it would have been reported as an uncovered
+  # gate, which is a false accusation against a fixture — and a coverage check that cries wolf gets its
+  # output skimmed, which is how the real MISSING line stops being read.
+  for gate in "${gates_dir}"/g*_test.go; do
     [ -f "${gate}" ] || continue
     id="$(basename "${gate}" | sed 's/_.*//')" # g05_registration_test.go -> g05
-    if ls "${mut_dir}/${id}"* >/dev/null 2>&1; then
-      continue # a mutant file prefixed by the gate id — covered
+    # F-vc-1, MEASURED at 124b12c and again here. `sed 's/_.*//'` does not extract an id from a gate file
+    # whose name carries none: `g_dek_blob_custody_test.go` -> `g`, and `ls mutants/g*` then matches EVERY
+    # mutant in the directory, because every mutant in this project is named `g...`. So the primary match
+    # succeeded off any mutant at all and short-circuited before the per-gate check below — reporting
+    # `all gates in gates/provision-dek have a recorded mutant` while G-DEK-g had none.
+    #
+    # The blast radius is not one gate. Measured across the tree: the bare `g` "id" occurs in 21 of the 33
+    # gate directories, SEVEN of them multi-file — gates/L2.3 has TWELVE gate files and every one of them
+    # collapses to `g`, so one recorded mutant certified all twelve. That is `docs/04` #3 living inside the
+    # mechanism `docs/03` §3 makes load-bearing for *done*: a check that checks nothing and reports success.
+    #
+    # The discriminator is "does this filename carry an id at all", not "is the id short": `g05`, `g12g`,
+    # `gstorei` and `g24b` all name one gate, `g` names the project's naming convention. When it does not,
+    # coverage falls through to the per-GATE check, which is the only rule that was ever specific enough.
+    if [ "${id}" != "g" ] && ls "${mut_dir}/${id}"* >/dev/null 2>&1; then
+      continue # a mutant file prefixed by a gate id that actually identifies a gate — covered
     fi
     # Fallback for a WHOLE-DIR gate whose mutants use a dir-specific prefix, not the gate-file id:
     # gates/worthalook holds one gate file g_worthalook_test.go (id "g") but its mutants are named for
@@ -118,37 +139,45 @@ verify_coverage() {
     # decided per GATE: every top-level Test function in the file must be the -run target of some
     # recorded .gate whose .sh sibling exists. Measured across all 18 single-gate-file dirs before
     # landing: the only unit this newly flags is gates/worthalook (G-WAL-a), and it is a true flag.
-    if [ "${gate_count}" -eq 1 ]; then
-      # A file this cannot enumerate gates from must NOT be covered by a fallback whose entire premise
-      # is enumerating them: zero Test functions would leave `uncovered` empty and read as covered off
-      # nothing at all — a check that checks nothing and reports success, docs/04 #3, in the amendment
-      # written to close docs/04 #3 one layer up. G0.3b caught this in the first draft (its synthetic
-      # g99_synthetic_test.go is a one-line comment), which is the only reason it is not shipped.
-      ngates="$(grep -c '^func Test' "${gate}")"
-      if [ "${ngates}" -eq 0 ]; then
+    #
+    # AMENDED 2026-07-29 (F-vc-1, builder). The `gate_count -eq 1` condition is GONE. It was the other
+    # half of the same defect: this per-GATE rule — the only rule in this function specific enough to
+    # notice a missing mutant — was reachable ONLY in single-gate-file directories, so gates/L2.3's
+    # twelve files and gates/guard-output's five could never be judged by it at all. With the id
+    # collapse above fixed, a multi-file directory whose filenames carry no id now lands here, which is
+    # where it always belonged.
+    #
+    # A directory this cannot enumerate gates from must NOT be reported covered by a rule whose entire
+    # premise is enumerating them: zero Test functions would leave `uncovered` empty and read as covered
+    # off nothing at all — a check that checks nothing and reports success, docs/04 #3, in the amendment
+    # written to close docs/04 #3 one layer up. G0.3b caught this in the first draft (its synthetic
+    # g99_synthetic_test.go is a one-line comment), which is the only reason it is not shipped.
+    #
+    # `gate_count` is what separates that case from a HELPER: gates/L2.3/g_l23i_helper_test.go declares
+    # shared fixtures and no top-level Test, and it is one of twelve files whose gates the other eleven
+    # enumerate perfectly well. G0.3b's g99 is the ONLY file in its directory, so there is nothing else
+    # to enumerate from and "no gates found" is a fact about the directory rather than about the file.
+    ngates="$(grep -c '^func Test' "${gate}")"
+    if [ "${ngates}" -eq 0 ]; then
+      if [ "${gate_count}" -eq 1 ]; then
         missing="${missing} ${id}"
-        continue
       fi
-      uncovered=""
-      for t in $(grep -h '^func Test' "${gate}" | sed 's/^func \([A-Za-z0-9_]*\).*/\1/'); do
-        hit=0
-        for gf in "${mut_dir}"/*.gate; do
-          [ -f "${gf}" ] || continue
-          [ -f "${gf%.gate}.sh" ] || continue # a .gate with no runnable .sh certifies nothing
-          # -run patterns are unanchored regexes, '/'-split per subtest level; the top-level segment is
-          # what selects the Test function (gates/verbs-substance declares Top/Sub patterns).
-          p="$(head -1 "${gf}")"
-          if printf '%s\n' "${t}" | grep -Eq "${p%%/*}"; then hit=1; break; fi
-        done
-        [ "${hit}" -eq 0 ] && uncovered="${uncovered} ${t}"
-      done
-      if [ -z "${uncovered}" ]; then
-        continue
-      fi
-      missing="${missing}${uncovered}"
       continue
     fi
-    missing="${missing} ${id}"
+    uncovered=""
+    for t in $(grep -h '^func Test' "${gate}" | sed 's/^func \([A-Za-z0-9_]*\).*/\1/'); do
+      hit=0
+      for gf in "${mut_dir}"/*.gate; do
+        [ -f "${gf}" ] || continue
+        [ -f "${gf%.gate}.sh" ] || continue # a .gate with no runnable .sh certifies nothing
+        # -run patterns are unanchored regexes, '/'-split per subtest level; the top-level segment is
+        # what selects the Test function (gates/verbs-substance declares Top/Sub patterns).
+        p="$(head -1 "${gf}")"
+        if printf '%s\n' "${t}" | grep -Eq "${p%%/*}"; then hit=1; break; fi
+      done
+      [ "${hit}" -eq 0 ] && uncovered="${uncovered} ${t}"
+    done
+    missing="${missing}${uncovered}"
   done
 
   if [ -n "${missing}" ]; then

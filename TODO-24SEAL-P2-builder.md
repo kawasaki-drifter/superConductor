@@ -70,6 +70,21 @@ honest and this hole was invisible. `G0.2c` reads the `gates` recipe but only fo
    then `just tripwire` for real output, then the full scoped sweep.
 3. Commit. `REPORT-24SEAL-P2-builder.md`.
 
+## DONE at `ff5cec4`
+
+Both items landed and verified. `G-L23k` PASS (bite-tested RED→PASS→RED), `gates/D0` ok 111.9s,
+`go test -tags gate -p 1 -count=1 ./gates/...` = A03 at floor 13 only, `just tripwire` exit 0,
+`just mutants` exit 0. Full account in `REPORT-24SEAL-P2-builder.md`.
+
+**NEW FINDING found while verifying, handed back not fixed: `F-vc-1` / `F-vc-2`** —
+`scripts/mutants.sh:91-93` decides multi-gate-file coverage by an id prefix that collapses to the bare
+letter `g` for every `g_<unit><letter>_*.go` file, and matches *any* file including `.md` prose. Measured
+in a clone: `gates/L2.3` with every `.sh` and `.gate` deleted reports `all gates … have a recorded mutant`
+exit 0 while `--apply-all` says `no mutants` exit 2 — 24MUT-P2's signature divergence, still live in the
+branch its fix did not reach. 35 gate functions across 7 dirs are affected; `gates/operator-runtime` (5
+gates) and `gates/provision` (3 gates) hold `.md` notes and nothing runnable. `REPORT-24SEAL-P2-builder.md`
+§4.
+
 ## HOLES
 
 - **`H-seal-label-overclaims`** — `seal-fails-closed (§3 #1)` is the frozen label for a line that observes

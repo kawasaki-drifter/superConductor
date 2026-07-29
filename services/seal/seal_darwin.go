@@ -225,6 +225,13 @@ func SealDEK(e *EphemeralKey, dek []byte) ([]byte, error) {
 
 // UnsealDEK unwraps; a tampered/foreign blob fails closed with ErrUnsealTamper.
 func UnsealDEK(e *EphemeralKey, wrapped []byte) ([]byte, error) {
+	// OPEN-FINDINGS 24SEAL-P3. The empty slice is a member of []byte and `&wrapped[0]` below indexes it, so
+	// without this guard a zero-length blob is a runtime panic rather than the refusal the caller is written
+	// to handle. See UnsealDEKPersistent for the reachable path; this twin has the identical defect and is
+	// fixed with it rather than left as the one that still crashes.
+	if len(wrapped) == 0 {
+		return nil, ErrUnsealTamper
+	}
 	var out unsafe.Pointer
 	var n C.int
 	if C.l23_unwrap(e.k, unsafe.Pointer(&wrapped[0]), C.int(len(wrapped)), &out, &n) != 0 {
@@ -297,6 +304,20 @@ func SealDEKPersistent(p *PersistentKey, dek []byte) ([]byte, error) {
 // UnsealDEKPersistent unwraps via the persistent key's non-extractable SE private part. Fails closed on a
 // tampered/foreign blob (ErrUnsealTamper).
 func UnsealDEKPersistent(p *PersistentKey, wrapped []byte) ([]byte, error) {
+	// OPEN-FINDINGS 24SEAL-P3, and this is the SHIPPING unwrap path: `cmd/scd/provision.go:46` reads the
+	// wrapped-DEK blob with os.ReadFile, which returns err == nil for a ZERO-BYTE file, so the reopen branch
+	// is entered with an empty slice — and `&wrapped[0]` below is then `index out of range [0] with length
+	// 0`. A truncated `.dek` is what a crashed provision, a full disk or an interrupted copy leaves behind
+	// (the blob is written non-atomically at provision.go:67), and under docs/00 §3's capture scenario an
+	// adversary with filesystem access can truncate it deliberately. A panic is not fail-closed: it replaces
+	// the legible refusal with a process death, which on the serving path is a crash loop.
+	//
+	// ErrUnsealTamper, not a bespoke error: provision.go:50 frames this failure as the catchable
+	// "tampered/foreign?" refusal, and callers discriminate on the sentinel to tell "this store is not ours"
+	// from an operational fault. An empty blob IS a blob that does not authenticate.
+	if len(wrapped) == 0 {
+		return nil, ErrUnsealTamper
+	}
 	var out unsafe.Pointer
 	var n C.int
 	if C.l23_unwrap(p.k, unsafe.Pointer(&wrapped[0]), C.int(len(wrapped)), &out, &n) != 0 {

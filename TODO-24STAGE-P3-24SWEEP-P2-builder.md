@@ -1,5 +1,14 @@
 # TODO — 24STAGE-P3 (HIGH) + 24SWEEP-P2 (HIGH)
 
+> **DONE at `64264a3`** — `24STAGE-P3` in `6f974ce`, `24SWEEP-P2` in `64264a3`. `G-STG-g/h/i` and
+> `G-L23t` were RED at base and are green; `G-L23q` (`24SWEEP-P1`, pre-existing RED) is green too;
+> zeroize-staging 9/9 and L2.3 22/22 with no skips; `just gates` = A03 only; `just tripwire` EXIT 0;
+> `ram://` census **375 → 0**. **FIVE reviewer mutants ROTTED against the fix and were NOT touched** —
+> diagnosed in `REPORT-24STAGE-P3-24SWEEP-P2-builder.md` §4, including one that is a new class (an
+> over-application guard anchored on the very defect `G-L23q` exists to remove). All holes below plus
+> five new ones are carried in the report's `## HOLES`. **Neither row is DONE — the reviewer's mutant
+> pass over the five newly-green gates is what makes green sufficient.**
+
 **Builder pass, 2026-07-29, base `d77b35e`.** Handed over by `REVIEW-24STAGE-accept.md` §8: *"The next unit
 is the builder's: `24STAGE-P3` (HIGH) and `24SWEEP-P2` (HIGH), both gated RED at `701ed55`, both with their
 anti-vacuity controls already green."*

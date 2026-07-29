@@ -150,10 +150,26 @@ func TestGPTa_AFailedShredIsReported(t *testing.T) {
 			"/v1/operator/zeroize answers 200 {\"zeroized\":true} while the plaintext is readable on the " +
 			"still-mounted scratch. docs/00 §3.")
 	}
-	if !strings.Contains(err.Error(), filepath.Base(main)) {
-		t.Fatalf("G-PT-a FAILED: the refusal does not name what survived (%q). A partial shred that cannot "+
-			"say WHICH file is still there leaves the operator to guess whether the mission is readable "+
-			"(gates/zeroize-shred/CONTRACT.md Forbidden #4, the same rule one half over).", err.Error())
+	// EVERY survivor, not just the first — AMENDED AT ACCEPTANCE, 2026-07-29 (CONTRACT.md change log #2).
+	// This asserted only `filepath.Base(main)`, which the FIRST survivor satisfies, and the builder
+	// measured the consequence: `shredDBFiles` short-circuiting on the first failure (`return err` inside
+	// the loop) left all seven gates GREEN (REPORT-24ZERO-P3, H-pt-7 row 3). That is the idiomatic Go loop,
+	// it is the most likely of these defects to arrive in a real commit, and it costs two things — every
+	// path skipped is a piece of the mission that stays readable (a main DB that cannot be unlinked is not
+	// a reason to leave the -wal beside it), and a refusal assembled from a partial attempt reads like a
+	// complete list to the operator holding it. `core/cryptoshred`'s G-SHRED-f gates exactly this one layer
+	// up; the layer below had no counterpart.
+	//
+	// The -wal check is the discriminating one: "work.db" is a substring of "work.db-wal", so a refusal
+	// naming only the main file passes a naive check on the main file's name alone.
+	for _, p := range ptPaths(main) {
+		if !strings.Contains(err.Error(), filepath.Base(p)) {
+			t.Fatalf("G-PT-a FAILED: %s survived the shred and the refusal does not name it (%q). A partial "+
+				"shred that cannot say WHICH files are still there leaves the operator to guess whether the "+
+				"mission is readable, and a shred that stops at the first survivor leaves the rest of the "+
+				"mission on disk as well (gates/zeroize-shred/CONTRACT.md Forbidden #4 and G-SHRED-f, the "+
+				"same two rules one half over).", p, err.Error())
+		}
 	}
 
 	// CONTROL: the plaintext really is still there, and it really is still the mission's. Without this the

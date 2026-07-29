@@ -164,7 +164,25 @@ func TestGShredD_APartialShredNamesTheSurvivorAndOnlyIt(t *testing.T) {
 // G-SHRED-e — an unobservable half. "I cannot tell whether it is gone" is never "it is gone" — the same
 // rule as gates/provision-dek's row 7, and for the same reason: only positive evidence counts, and this is
 // the direction where being wrong is unrecoverable.
+//
+// AMENDED AT ACCEPTANCE, 2026-07-29, and the amendment is the reviewer's error rather than the builder's.
+// The first draft built its half as (gone=false, goneErr=EACCES) — the error alongside a bool that ALREADY
+// said "still there". So the survivor was recorded by the `!gone` arm, the `gerr` arm was never needed, and
+// the builder measured that deleting `gerr` outright (`gerr = nil` immediately after h.Gone()) left this
+// gate and all six others GREEN, 7/7. The gate named for the unobservable half did not observe it.
+//
+// The shape it was missing is (gone=TRUE, goneErr != nil), and that is not a hypothetical arrangement of a
+// fixture — it is what this round's own wiring produces if written the obvious way:
+//
+//	present, err := seal.PersistentKeyPresent(keyID, keyGroup)
+//	return !present, err   // PersistentKeyPresent answers (false, err) when it CANNOT TELL
+//	                       //   => (true, err): "I could not look" arrives as "it is gone"
+//
+// which is 24ZERO-P2 verbatim, one level in, in the half whose observation is a keychain query that fails
+// on a locked box. A gate that only ever sees the error when the bool already refuses cannot catch it.
+// Both shapes are asserted now, and the second one is the load-bearing half.
 func TestGShredE_AnUnobservableHalfIsNotAShreddedOne(t *testing.T) {
+	// (a) cannot tell, and the bool says still-there. The blob half's measured failure.
 	h, ran := half("wrapped-DEK blob", nil, false, errors.New("EACCES: cannot stat the blob's directory"))
 
 	err := cryptoshred.Shred(h)
@@ -180,6 +198,72 @@ func TestGShredE_AnUnobservableHalfIsNotAShreddedOne(t *testing.T) {
 	if got := cryptoshred.Survived(err); len(got) != 1 || got[0] != "wrapped-DEK blob" {
 		t.Fatalf("G-SHRED-e FAILED: Survived() = %q, want the half that could not be observed — it belongs "+
 			"with the survivors, because the operator's decision is the same for both.", got)
+	}
+
+	// (b) cannot tell, and the bool says GONE. The error must win. Without this assertion the whole of
+	// `gerr` can be deleted with every gate in this file still green — MEASURED, REPORT-24ZERO-P2 §4.2.
+	blind, blindRan := half("Secure-Enclave wrapping key", nil, true,
+		errors.New("OSStatus -25308 (errSecInteractionNotAllowed): the keychain is locked, so the query could not run"))
+
+	err = cryptoshred.Shred(blind)
+	if !*blindRan {
+		t.Fatal("G-SHRED-e SETUP: Destroy was never called for the (true, err) half.")
+	}
+	if err == nil {
+		t.Fatal("G-SHRED-e FAILED (24ZERO-P2, one level in): the half's observation reported GONE and " +
+			"reported that it could not be made. Shred believed the bool and answered SUCCESS.\n\n" +
+			"That is the exact defect this package exists for, relocated into the observation: the box's " +
+			"keychain query is `present, err := seal.PersistentKeyPresent(...)` and the obvious wiring is " +
+			"`return !present, err`, which turns `(false, err)` — I COULD NOT LOOK — into `(true, err)` — " +
+			"IT IS GONE. On a locked data-protection keychain (-25308, the state a captured box is in when " +
+			"the operator fires zeroize) that is every zeroize on the shipping default. A `Gone` that " +
+			"returns an error has not observed anything, whatever else it returns alongside it.")
+	}
+	if got := cryptoshred.Survived(err); len(got) != 1 || got[0] != "Secure-Enclave wrapping key" {
+		t.Fatalf("G-SHRED-e FAILED: Survived() = %q, want the half whose observation errored while claiming "+
+			"absence.", got)
+	}
+	if !strings.Contains(err.Error(), "-25308") {
+		t.Fatalf("G-SHRED-e FAILED: the observation's cause is not in the message an operator reads (%q). "+
+			"-25308 is a locked keychain — unlock and re-run — and an operator who is not told that has no "+
+			"way to know the mission is still recoverable for a fixable reason.", err.Error())
+	}
+}
+
+// G-SHRED-h — `Gone` is asked AFTER `Destroy` has run. ADDED AT ACCEPTANCE, 2026-07-29 (REPORT-24ZERO-P2
+// §4.3, the builder's): the contract's word is "AFTER", it is load-bearing, and nothing held it. The
+// builder measured that swapping the two calls left all seven gates `ok`, because `half()` deliberately
+// shares no state between them — which is the right choice for the other gates and is exactly why it
+// cannot observe this one. So the property gets its own fixture rather than a change to theirs.
+//
+// The defect is a real one and it is an OPTIMISATION, which is how it would arrive: ask first, skip the
+// destroy for anything already gone. What it produces is the anti-vacuity failure — every half reads
+// "still there" because it is observed before it is destroyed, every clean shred is reported as a partial
+// one, and an operator about to lose the box is told their mission is still recoverable when it is not.
+// G-SHRED-c cannot see it: its fixture answers `true` whenever it is asked.
+func TestGShredH_GoneIsObservedAfterDestroyRan(t *testing.T) {
+	// A stateful half: the thing exists until Destroy removes it, and Gone reports on the thing rather
+	// than on a constant. This is what the real halves are — an os.Lstat and a keychain query.
+	stateful := func(name string) cryptoshred.Half {
+		destroyed := false
+		return cryptoshred.Half{
+			Name:    name,
+			Destroy: func() error { destroyed = true; return nil },
+			Gone:    func() (bool, error) { return destroyed, nil },
+		}
+	}
+
+	err := cryptoshred.Shred(stateful("Secure-Enclave wrapping key"), stateful("wrapped-DEK blob"))
+	if err != nil {
+		t.Fatalf("G-SHRED-h FAILED: both halves were destroyed and each one's own observation reported it "+
+			"gone, and Shred refused: %v.\n\nThe only way to get this answer is to have asked Gone BEFORE "+
+			"Destroy ran — the contract says Gone observes AFTER Destroy, and it is load-bearing rather "+
+			"than descriptive. Observing first is the cheap optimisation (skip the destroy for anything "+
+			"already absent) and what it yields is every successful shred reported as a partial one: the "+
+			"operator at the confirm boundary is told the mission is still recoverable when it is not, "+
+			"which is the anti-vacuity failure G-SHRED-c exists for, arriving through the door G-SHRED-c "+
+			"cannot watch (its fixture answers `true` whenever it is asked, so the order is invisible to "+
+			"it). Survived() = %q.", err, cryptoshred.Survived(err))
 	}
 }
 

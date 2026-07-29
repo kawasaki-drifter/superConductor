@@ -61,22 +61,31 @@ func (s State) String() string {
 	}
 }
 
-// The three refusals Inspect can return. They are sentinels because the caller genuinely discriminates:
-// "a mission is here and I cannot read it" is an operational fault an operator can often repair, while
-// ErrMissionLost is data loss that has already happened. Neither is ever "no mission yet" — the one
-// discriminator a caller may treat that way is a nil error with FirstProvision, and nothing else.
+// The three refusals Inspect can return, kept as named sentinels so the distinct causes stay legible in
+// the message an operator reads and in this file's own control flow.
+//
+// UNEXPORTED ON PURPOSE. Exporting them would offer a discrimination surface no caller uses:
+// cmd/scd's provisionDEKWithSE takes the same action on all three (refuse, return the wrapped error), and
+// gates/provision-dek asserts on fs.ErrNotExist and fs.ErrExist — never on these. Three exported symbols
+// with no production consumer is docs/04 #11/#12, and A03 would NOT have caught it: its scanner considers
+// only *ast.FuncDecl, so exported vars, consts and types are outside its reach entirely (measured this
+// round; the same blind spot as [[a03-method-blindspot]] on exported methods). Reported rather than
+// relied on.
+//
+// The one discriminator a caller may read as "no mission yet" is a nil error with FirstProvision, and
+// nothing else. That is the whole of the contract's promise and it needs no sentinel.
 var (
-	// ErrBlobUnreadable — the blob exists and could not be read. THE finding: this is never an absence.
-	ErrBlobUnreadable = errors.New("dekblob: the wrapped-DEK blob exists and cannot be read")
+	// errBlobUnreadable — the blob exists and could not be read. THE finding: this is never an absence.
+	errBlobUnreadable = errors.New("dekblob: the wrapped-DEK blob exists and cannot be read")
 
-	// ErrMissionLost — the sealed store is here and its wrapped-DEK blob is gone. Evidence of loss, not
+	// errMissionLost — the sealed store is here and its wrapped-DEK blob is gone. Evidence of loss, not
 	// of newness (the builder's H-p3): minting a fresh DEK for a store already sealed under the old one
 	// makes the store permanently unreadable AND reports a successful provision.
-	ErrMissionLost = errors.New("dekblob: the sealed store exists and its wrapped-DEK blob is missing")
+	errMissionLost = errors.New("dekblob: the sealed store exists and its wrapped-DEK blob is missing")
 
-	// ErrBlobEmpty — a zero-length blob, which is what a crashed provision, a full disk or an interrupted
+	// errBlobEmpty — a zero-length blob, which is what a crashed provision, a full disk or an interrupted
 	// copy leaves behind. Neither a mission nor an absence.
-	ErrBlobEmpty = errors.New("dekblob: the wrapped-DEK blob is zero-length")
+	errBlobEmpty = errors.New("dekblob: the wrapped-DEK blob is zero-length")
 )
 
 // Inspect reports what provisioning may do with the mission whose sealed store is at storePath and whose
@@ -99,7 +108,7 @@ func Inspect(storePath, blobPath string) ([]byte, State, error) {
 		// refusal deep.
 		if len(blob) == 0 {
 			return nil, 0, fmt.Errorf("%w at %s: a crashed provision or an interrupted copy leaves this, "+
-				"and it is neither a mission to reopen nor an absence to provision over", ErrBlobEmpty, blobPath)
+				"and it is neither a mission to reopen nor an absence to provision over", errBlobEmpty, blobPath)
 		}
 		return blob, Reopen, nil
 
@@ -113,7 +122,7 @@ func Inspect(storePath, blobPath string) ([]byte, State, error) {
 		// returning it for a blob that demonstrably exists would re-create 24PROV-P4 one layer down.
 		return nil, 0, fmt.Errorf("%w (%s): refusing, because answering this as \"there is no mission\" "+
 			"mints a new DEK over a provisioned one and the store sealed under the old DEK is then "+
-			"unrecoverable: %v", ErrBlobUnreadable, blobPath, rerr)
+			"unrecoverable: %v", errBlobUnreadable, blobPath, rerr)
 	}
 
 	// os.Stat, not os.Lstat: a symlinked store is still a store, and following it is what the sealed
@@ -123,7 +132,7 @@ func Inspect(storePath, blobPath string) ([]byte, State, error) {
 	case serr == nil:
 		return nil, 0, fmt.Errorf("%w: store=%s blob=%s. A missing blob beside a live store is evidence "+
 			"of loss, not of newness — it must be exactly as loud as a truncated one",
-			ErrMissionLost, storePath, blobPath)
+			errMissionLost, storePath, blobPath)
 
 	case errors.Is(serr, fs.ErrNotExist):
 		// Positive evidence of absence, both halves. This is the one state in which minting a DEK is
@@ -167,7 +176,7 @@ func Create(blobPath string, blob []byte) error {
 			"refusing rather than writing over an unknown state", blobPath, err)
 	}
 
-	// A zero-length blob is exactly the state Inspect refuses to read (ErrBlobEmpty). Manufacturing one
+	// A zero-length blob is exactly the state Inspect refuses to read (errBlobEmpty). Manufacturing one
 	// here would leave a box that provisions "successfully" and then cannot reopen.
 	if len(blob) == 0 {
 		return errors.New("dekblob: refusing to create a zero-length wrapped-DEK blob — it is not a mission")

@@ -62,6 +62,37 @@
 > while reporting success). Measured this pass: **no file under `api/`, `core/`, `cmd/`, `services/` or
 > `ingestion/` changed between `1562c27` and `a027d83`**, so that residue was never committed.
 
+> **UPDATE 2026-07-29 (builder, at `c127005` — this block CORRECTS two standing claims below; read it before
+> the `**HEAD:**` paragraph, which is now wrong in both).**
+>
+> **1. "Prover idle" is FALSE and the fixed point does not currently hold.** The paragraph below discharges the
+> prover-idle caveat over prover round 4. Ten passes have run since. **Pass 36 (`0b463b8`, 2026-07-29) opened
+> `24SWEEP-P1` (HIGH) and `24CANARY-P1` (MED) and both are unremediated at this HEAD**; pass 35 opened
+> `24SBOX-P1` (HIGH), **un-actioned for four reviewer rounds**, and `24SCRATCH-P1` (MED). `24SWEEP-P1` is the
+> sharpest: `SweepOrphanedScratch` runs `diskutil unmount force` where `hdiutil detach -force` is required, so
+> the mount point disappears while the RAM device stays attached with the decrypted mission on it. **Measured
+> on this box: `hdiutil info | grep -c 'ram://'` = 345 at pass 36, 349 at the reviewer's `abe57c2`, and 359
+> after this pass's own gate sweep — the number only ever rises, and the prover read a mission canary off one
+> of those devices three days after its mission ended.**
+> None of these four is builder-lane; every one is REVIEWER-first, so the builder cannot open them and their
+> being open is not evidence of a dry frontier being wet — but a completion report that says "prover idle"
+> over them is the stale-claim shape this project keeps finding, so it is corrected here rather than left.
+>
+> **2. A03's floor is 14, not 13.** The paragraph below says "A03 RED at its floor of 13 (symbol-for-symbol, no
+> regression)". Re-measured this pass, symbol-for-symbol: **14** — the thirteen plus
+> `seal/testseam_darwin.go:33 PersistentKeyFromEphemeralForTest`, which the `24SEAL` saga added as a test seam
+> for the shipping persistent family. Still the intended governance-precedes-consumer ledger, still not to be
+> greened; the number in the older paragraph is simply out of date.
+>
+> **What IS true at `c127005`, measured this pass, not asserted.** The builder frontier is DRY: no QUEUED unit
+> is unbuilt (`BUILD-QUEUE.md` Q1–Q4 all landed), no `OPEN · BUILDER lane` row exists, and this pass added no
+> `*.go` at all. `just gates` is RED in **exactly one** place — `antipattern` A03 = 14, the ledger above; every
+> other gate package is `ok`, including `gates/D0`, whose `G0.10`/`G0.3c` were the two INTENDED REDs handed to
+> this pass and are now discharged. `just tripwire` deterministic subset GREEN with 24 executed index lines.
+> `just mutants` = the standing 7 MISSING (all LIVE-only gates, unchanged). `just test` PASS. `golangci-lint
+> run ./...` = 11 issues, none in `gates/`, none from this pass. **This is a builder-idle point, not a
+> convergence point, and the difference is the four prover rows above.**
+
 **HEAD:** `8aecb5b` (report body written against `3a14a7d`; nothing product-bearing changed since — the two commits atop it are the builder frontier-dry doc `84dbced` and the prover round-4 pass `8aecb5b`, neither touching a `*.go`). This supersedes the `c5b8c27`/`ecf31f6`/`6d8a59f` convergence reports. Since then the two remaining
 QUEUED Track-A units landed and were mutant-accepted — the convergence condition `BUILD-QUEUE.md` names ("After
 Q1 + Q2: Track A is converged"): **Q1** (L0.5 blue/green slot-swap wired into superd — the last dead self-heal

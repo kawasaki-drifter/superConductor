@@ -162,6 +162,24 @@ var declaredIndex = []declaredObs{
 		run: "TestG_L23j_", pkg: "./gates/L2.3/"},
 	{label: "seal-persistent-fails-closed (§3 #1): SealDEKPersistent, UnsealDEKPersistent", want: 3, sec3: 1,
 		run: "TestG_L23m_", pkg: "./gates/L2.3/"},
+	// DECLARED FIRST, 2026-07-29, OPEN-FINDINGS 24SEAL-P5 — the line does not exist in the justfile yet
+	// and G0.10 is RED until the builder writes it. That order is the mechanism, not an accident of
+	// sequencing: a builder cannot add an `obs` line the reviewer has not declared (G0.10 `smuggled-in`),
+	// so the declaration has to land first or the fix has nowhere to be observed.
+	//
+	// WHAT IT CARRIES. The two lines above observe the persistent family's REFUSALS — wrap given a non-SE
+	// key, unwrap given a blob that does not authenticate. Neither touches the LOADER, and the loader is
+	// where 24SEAL-P5 lives: it checks SE-residency on the branch that MINTS a key and not on the branch
+	// that REOPENS one, which is the branch every restart of a provisioned mission takes. G-L23n plants a
+	// software key under the product's own tag and access group and asks the shipping loader for it, so
+	// `--want 2` is the property (no route reaches an unwrap under a non-Enclave key) plus the
+	// declaration check that keeps the correction from re-creating 24SEAL-P4 one level down.
+	//
+	// `sec3: 1` because it is docs/00 §3's crypto-shred sentence and nothing weaker: a software wrapping
+	// key is EXPORTABLE, so DeletePersistentKey shreds nothing and "destroying the key destroys the data"
+	// is void for any mission reopened under one.
+	{label: "seal-persistent-loader-fails-closed (§3 #1): LoadOrCreatePersistentKey REOPEN branch", want: 2, sec3: 1,
+		run: "TestG_L23n_", pkg: "./gates/L2.3/"},
 }
 
 // parkedSection3 records the §3 properties that NO deterministic round can observe, each with the marker

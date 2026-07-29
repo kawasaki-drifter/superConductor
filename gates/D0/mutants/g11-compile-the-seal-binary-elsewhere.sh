@@ -36,8 +36,18 @@ if ! grep -qF -- "${broken}" "${f}"; then
   exit 1
 fi
 # The observation must survive unchanged — the finding is that the binary underneath it moved.
-if ! grep -qF -- 'obs --label "seal-fails-closed (§3 #1)" --want 4 --skip unreachable \' "${f}"; then
-  echo "mutant g11-seal-compile: the seal observation changed too — that is a different mutant" >&2
+#
+# ROT FIX 2026-07-29 (REVIEW-24SEAL-P5 §2). This guard used to anchor on the `--label` prose:
+#     obs --label "seal-fails-closed (§3 #1)" --want 4 --skip unreachable \
+# `REVIEW-24SEAL-P4.md` then MANDATED that label be rewritten (G0.10 compares labels, so the relabel was
+# not optional), and this mutant — written a round earlier, against the old text — aborted with "the seal
+# observation changed too" on a tree where nothing about the observation had moved. The mutation, the
+# gate and the finding were all intact; the guard was coupled to the one part of the line that carries no
+# meaning. So it now anchors on the REFERENT — the selection and the binary the observation runs, which
+# is exactly what this mutant must leave alone while it moves the package underneath them. A label may be
+# rewritten at will; if `--run`/`--bin` change, this really is a different mutant.
+if ! grep -qF -- '--run '"'"'TestG_L23[abcd]_'"'"' --bin "${seal_bin}"' "${f}"; then
+  echo "mutant g11-seal-compile: the seal observation's --run/--bin referent changed too — that is a different mutant" >&2
   exit 1
 fi
 echo "mutant applied: tripwire #1 runs a binary compiled from gates/L2.2"

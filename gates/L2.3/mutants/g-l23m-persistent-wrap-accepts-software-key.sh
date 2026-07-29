@@ -55,7 +55,7 @@ fn_span() { # count matches of $2 inside the function whose signature line match
         END {print c+0}' "${f}"
 }
 
-if [ "$(fn_span '^func SealDEKPersistent' 'l23_is_se_resident\(p\.k\)')" != "0" ]; then
+if [ "$(fn_span '^func SealDEKPersistent' 'l23_is_se_resident[(]p[.]k[)]')" != "0" ]; then
     echo "g-l23m-persistent-wrap-accepts-software-key: mutation did not apply — SealDEKPersistent still refuses a non-SE key" >&2
     exit 1
 fi
@@ -67,7 +67,11 @@ fi
 #     there since the beginning, and the reopen branch's is 24SEAL-P5's fix. Counting them positionally
 #     (one before the create call, one after) states the property instead of a total, so it does not rot
 #     when a third check is added somewhere else in the file.
-if [ "$(fn_span '^func SealDEK\(' 'l23_is_se_resident\(e\.k\)')" != "1" ]; then
+#
+# The patterns use BRACKET EXPRESSIONS, not backslash escapes: a backslash in a `-v`-passed regex is eaten
+# by awk's string processing before the regex engine sees it, and BSD awk then rejects `^func SealDEK(` as
+# an illegal primary. Measured on this pass — the first draft of these guards aborted exactly there.
+if [ "$(fn_span '^func SealDEK[(]' 'l23_is_se_resident[(]e[.]k[)]')" != "1" ]; then
     echo "g-l23m-persistent-wrap-accepts-software-key: over-applied — the EPHEMERAL SealDEK refusal was disturbed" >&2
     exit 1
 fi

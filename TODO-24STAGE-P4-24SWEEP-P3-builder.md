@@ -92,19 +92,29 @@ live scratch — the error text now says which case it is.
 
 ---
 
-## 3. Order of work
+## 3. Order of work — ALL DONE at `f4bc76f`
 
-1. ~~Measure both gates RED at HEAD.~~ done, §0.
-2. ~~Measure the three detach states.~~ done, §2.
-3. `staging_links_unix.go` + `_other.go`, then the `IsRegular` branch. Run `G-STG-j` + the whole unit.
-4. The sweep's release verb + `main.go`'s log wording. Run `G-L23v`, then `G-L23q`/`G-L23t`/`G-L23u`/`G-L23g`
-   (the sweep's other observers) and the whole unit.
-5. `go build ./...` · `go vet ./...` · `just gates` · lint baseline (**11**, re-measure in a worktree) ·
-   `just mutants` · `just tripwire` · census.
-6. **Re-run every mutant pass anchored in a file I touched** — `gates/zeroize-staging` and `gates/L2.3` —
-   because nothing mechanises that (the reviewer records it as a favour, not a mechanism, for the third
-   round running: `REVIEW-…-accept.md` §5 `H-p3-7`).
-7. `REPORT-24STAGE-P4-24SWEEP-P3-builder.md`.
+1. ~~Measure both gates RED at HEAD.~~ §0.
+2. ~~Measure the three detach states.~~ §2.
+3. ~~`staging_links_unix.go` + `_other.go`, then the `IsRegular` branch.~~ `225d2c7`. **`G-STG-j` GREEN,
+   `gates/zeroize-staging` 11/11** (was 10 PASS + 1 FAIL).
+4. ~~The sweep's release verb + `main.go`'s log wording.~~ `965bc37`. **`G-L23v` GREEN, `gates/L2.3` 23/23**
+   (was 22 PASS + 1 FAIL); `G-L23g`/`q`/`r`/`s`/`t`/`u` each individually PASS.
+5. ~~Stop-checks.~~ `just gates` **50 ok / 1 FAIL** (A03 only, **14**, itemised, unchanged — nothing
+   exported); `just tripwire` **EXIT 0**; `just mutants` **36 uncovered `1·5·10·1·2·9·4·3·1`** (unchanged);
+   build/vet/`go test ./...` clean; lint **11**, worktree-verified AT MY HEAD; `gofmt` clean on my seven
+   files (repo-wide drift 30, and 30 at the base too — pre-existing); `/v1/status` → `exercised` on the
+   second call; census **0** before and after everything.
+6. ~~Re-run every mutant pass anchored in a file I touched.~~ Four units:
+   `zeroize-staging` **12/12 RED, zero rot** · `L2.3` **11/14 RED, three ROTTED** ·
+   `operator-runtime` + `provision-reopen` mutations still apply. **See §4 — the rot was predicted, and
+   `just mutants` cannot see it: `verify_coverage` counts FILES, and a rotted mutant is a file.**
+7. ~~Builder tests for what neither gate observes, all five BITE-TESTED.~~ `f4bc76f`.
+8. ~~End-to-end on the SHIPPED BINARY at the boot seam~~ — both fixes, since that is where both defects were
+   measured (automatic, unauthenticated). REPORT §3.
+9. ~~`REPORT-24STAGE-P4-24SWEEP-P3-builder.md`.~~ Includes **a FIFTH rotation of the same diagnosis,
+   MEASURED and deliberately NOT fixed** (REPORT §5): the bound is now PATH + NAME-COUNT and still never
+   FILESYSTEM, so a volume mounted anywhere under the staging path is destroyed entirely and reported `nil`.
 
 ---
 
@@ -130,6 +140,15 @@ disturbed"**, a false statement naming the wrong cause.
 **This is `H-p3-6`'s class exactly, one subsystem over, and it was repaired for `g-l23r`/`g-l23s` in the same
 commit that handed me the row that breaks it here.** Diagnosis and proposed repair go in the REPORT for the
 reviewer to land. **I do not touch `gates/`.**
+
+**MEASURED at `f4bc76f`, exactly as predicted:** `zeroize-staging` **12/12 RED, zero rot**; `L2.3` **11/14**,
+with `g-l23q` failing loudly at its anchor (*"has ROTTED … re-author it"*) and `g-l23t`/`g-l23u` failing with
+*"over-applied — the release verb (G-L23q's subject) was disturbed"* — a false cause. Nothing over-applied;
+HEAD moved. **The `git diff --quiet HEAD -- <file>` form the reviewer adopted for `g-l23r`/`g-l23s` will NOT
+work here** — those mutants guard a *different* file from the one they edit, and these three guard a line in
+the file they mutate, so a whole-file diff can never be quiet. The form that cannot rot is to guard the
+**DIFF** (`git diff -U0 HEAD -- <file>`, assert the hunks are exactly the intended ones): anchored on HEAD, so
+it moves with the product, and it names no defect a live OPEN row can delete. REPORT §4.
 
 ---
 

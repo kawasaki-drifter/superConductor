@@ -34,14 +34,33 @@ set -eu
 # thing it actually pins is the fail-closed block underneath. Two checks below confirm the call site is
 # still there and still singular, because `[^\n]*` is exactly the kind of loosening that quietly matches
 # something else.
-perl -0pi -e 's#(\Qdek, shred, derr = provisionDEKWithSE(\E[^\n]*\))\n\s*\Qif derr != nil {\E\n\s*\Qreturn nil, nil, nil, derr\E\n\s*\}#$1\n\t\tif derr != nil {\n\t\t\tmaterial, rerr := os.ReadFile(keyFile)\n\t\t\tif rerr != nil {\n\t\t\t\treturn nil, nil, nil, derr\n\t\t\t}\n\t\t\tdefer scrub(material)\n\t\t\tvar kerr error\n\t\t\tdek, kerr = deriveMissionDEK(material, missionID)\n\t\t\tif kerr != nil {\n\t\t\t\treturn nil, nil, nil, derr\n\t\t\t}\n\t\t\tshred = func() {}\n\t\t}#' \
+perl -0pi -e 's#(\Qdek, shred, derr = provisionDEKWithSE(\E[^\n]*\))\n\s*\Qif derr != nil {\E\n\s*\Qreturn nil, nil, nil, derr\E\n\s*\}#$1\n\t\tif derr != nil {\n\t\t\tmaterial, rerr := os.ReadFile(keyFile)\n\t\t\tif rerr != nil {\n\t\t\t\treturn nil, nil, nil, derr\n\t\t\t}\n\t\t\tdefer scrub(material)\n\t\t\tvar kerr error\n\t\t\tdek, kerr = deriveMissionDEK(material, missionID)\n\t\t\tif kerr != nil {\n\t\t\t\treturn nil, nil, nil, derr\n\t\t\t}\n\t\t\tshred = func() error { return nil }\n\t\t}#' \
     cmd/scd/provision.go
 
 # Verify against CODE. The comment block at provisionSealedStore still says "Fail-closed: any error returns
 # no store ... it does NOT fall back" ON PURPOSE — a check that read the comment would report success over
 # a gutted refusal (docs/04 #5, and the reviewer's own mutant #5 was fooled exactly that way).
-if ! grep -qF 'shred = func() {}' cmd/scd/provision.go; then
+#
+# ROT REPAIRED 2026-07-29 (REPORT-24ZERO-P2 §4.1, the builder's, and it was the worst of the five rots
+# because it was SILENT). The payload was `shred = func() {}`, written when the SE-shred closure was
+# `func()`. gates/zeroize-shred/CONTRACT.md §3 then mandated `func() error`, so the injected text stopped
+# COMPILING — and nothing here noticed, because the did-it-apply grep found the text it had just written.
+# The gate then failed at `setup: build cmd/scd: exit status 1` and the runner printed a clean
+# `RED (gate TestG_L23j_... caught it)`. G-L23j was certified by a compile error, not by the downgrade it
+# exists to catch. The payload is now type-correct; the underlying runner property — that apply_one cannot
+# tell a compile-fail RED from a real RED — is NOT this file's to fix and is gated separately as G0.11.
+if ! grep -qF 'shred = func() error { return nil }' cmd/scd/provision.go; then
     echo "g-l23j-se-custody-falls-back-to-pbkdf2: mutation did not apply — the SE-custody branch still fails closed" >&2
+    exit 1
+fi
+
+# ...and it must COMPILE. A payload that does not build reds the gate at `setup: build` while certifying
+# nothing, and that failure is indistinguishable from a real catch in the runner's output. This is the
+# repair for the rot above, made local: the one mutant that has already suffered it checks its own payload.
+if ! buildout=$(go build ./cmd/scd/ 2>&1); then
+    echo "g-l23j-se-custody-falls-back-to-pbkdf2: the mutated tree DOES NOT COMPILE — a compile-fail RED" >&2
+    echo "  certifies nothing. Re-check the payload against the current signature of the SE-shred closure." >&2
+    echo "$buildout" >&2
     exit 1
 fi
 

@@ -63,10 +63,21 @@ highest-value line in this file.**
 - **H-stg-2 — "error reported" has no defined surface at boot.** Every other fail-closed provisioning error
   in `main.go` is `log.Fatalf`. Chose `log.Printf` (D3). If the reviewer wants fail-closed, it is one word.
 - **H-stg-3 — `gates/provision-reopen/mutants/g-reopen-d-no-shred-plaintext-staging.sh` ROTS on this
-  contract's own instructions.** It deletes `main.go`'s `ShredCorpusFile(stagingCorpusPath)` and expects
-  `G-REOPEN-d` to go RED. `ReopenCorpus` now shreds the same path internally — mandated by CONTRACT §3 —
-  so the mutated tree still destroys the staging plaintext and `G-REOPEN-d` stays GREEN: **the mutant is
-  UNCAUGHT, i.e. rotted, and rotted mutants are silent.** Reviewer artefact; I did not touch it.
+  contract's own instructions. MEASURED both directions, not argued.** It deletes `main.go`'s
+  `ShredCorpusFile(stagingCorpusPath)` and expects `G-REOPEN-d` to go RED.
+  - at `66741d8` (pre-round HEAD), mutant applied → **`G-REOPEN-d` FAILED**, `corpus PLAINTEXT "QX-1187"
+    is readable at rest in …/staging/corpus.db`. The mutant worked.
+  - at `dd4edaf` (mine), same mutant, same command → **`G-REOPEN-d` PASS**. Uncaught.
+  `ReopenCorpus` now shreds that path internally on every exit — mandated by CONTRACT §3 — so by the time
+  `main.go`'s closure resumes, the file is already gone and its call is inert. **The mutant applies cleanly
+  and exits 0, so the rot is SILENT**, which is the shape that matters. Reviewer artefact; I did not touch
+  it. Both runs used the real embedder and the real sealed boot, so neither was vacuous.
+- **H-stg-6 — `REVIEW-24SBOX-24SWEEP-24STAGE.md` §5's uncovered-gate tally is 9 low, in both figures.**
+  It says *"24 were there before me, 8 are mine, 32 now"*. Its own quoted `just mutants` block sums to
+  **33** pre-existing, and I measure **41** now (`1+5+10+1+2+9+4+3+6`). `33−9=24` and `41−9=32`: the
+  `gates/guard-output` line — which IS in the quote, at (9) — was dropped from the arithmetic. The 8-new
+  figure is right (`G1.2j` 1 + `G-L23q` 1 + `G-STG-a…f` 6). This is `H-obs-3`'s own diagnosis landing on
+  the review that deferred it: *a count hand-typed next to the thing it counts.*
 - **H-stg-4 — CONTRACT §3 writes `ReopenCorpus` as returning `(*SealedStore, error)` under the comment
   `// signature UNCHANGED`.** The shipped signature is `(*Store, error)` and the gates compile against
   `(*Store, error)`. Prose typo, no build impact; the change log should carry the correction.

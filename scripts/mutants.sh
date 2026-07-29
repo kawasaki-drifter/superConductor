@@ -270,6 +270,21 @@ apply_one() {
   snapshot_dirty "${snap}"
   pre_sig="$(cd "${root}" && git diff HEAD | git hash-object --stdin)"
 
+  # A KILLED pass leaves the product MUTATED. `restore_tree`'s comment says "used on every path, error or
+  # success" — MEASURED FALSE 2026-07-29 for signals: `sh scripts/mutants.sh --apply-all gates/guard-output
+  # | head -6` SIGPIPEs the runner mid-pass, and `g-go-f-silent-brick`'s mutation (a dead guard model
+  # returns Blocked:true — the silent brick) was still live in services/guard/content.go afterwards. Only
+  # `git status` noticed; the next `git commit -a` ships it. Ctrl-C and a CI timeout are the same path.
+  #
+  # A `trap ... INT TERM HUP PIPE` handler calling restore_tree was WRITTEN AND WITHDRAWN in this round.
+  # It fired correctly and repaired nothing: under SIGPIPE its restore was handed the runner's own console
+  # text as a pathspec ("error: pathspec 'FAILED' did not match any file") and as a snapshot filename, so
+  # it printed "the tree is restored to its pre-mutation state" over a tree that was still mutated. Twice.
+  # A repair path that reports success and repairs nothing is strictly worse than none — it is the defect
+  # this whole regime exists to catch, wearing the uniform. Recorded as 24RUN-P3 with the reproduction in
+  # REVIEW-24RET-P1-P2-24TRIP-P5.md §12, to be built deliberately rather than at the end of a long round.
+  # UNTIL THEN: do not pipe this runner into `head`, and check `git status` after any interrupted pass.
+
   # The gate dir of the unit under test, as a grep-safe anchored prefix (gates/L1.2 has a regex '.').
   unit_esc="$(printf '%s' "${unit_rel}" | sed 's/[][^$.*\/]/\\&/g')"
 
@@ -511,20 +526,28 @@ snapshot_dirty() {
 # checked out of <base>, then the snapshot is copied back over. Used on every path, error or success.
 # Restoring to <base> alone would be the old behaviour and would eat uncommitted work; restoring the
 # snapshot alone would leave files the mutant CREATED-as-tracked-changes behind. Both halves are needed.
+#
+# RE-ENTRANCY (added 2026-07-29 with the interrupt trap): POSIX sh has no locals, so every name here is
+# global. The first draft used `base`, `sd`, `c`, `p` — and the signal handler calls this function, so a
+# signal arriving while an ERROR path was already inside it re-entered with `c` half-assigned. MEASURED:
+# `git checkout` was handed the runner's own console text as a pathspec ("error: pathspec 'FAILED' did not
+# match any file"), the restore silently did nothing, and the mutation stayed live in the tree — a repair
+# path that reports success and repairs nothing, inside the mechanism built to catch exactly that. The
+# `rt_` prefix is not decoration; it is what makes the handler safe to call from anywhere.
 restore_tree() {
-  base="$1"; sd="$2"
+  rt_base="$1"; rt_sd="$2"
   # `git diff HEAD`, not `git diff`: on the success path this runs AFTER `git reset --soft ${orig_head}`,
   # which leaves the mutation STAGED — so worktree-vs-index is empty and a plain `git diff` would find
   # nothing to restore and silently leave the mutation in the tree. Measured: the first draft did exactly
   # that and ended a green pass with three files still mutated.
-  c="$(cd "${root}" && git diff HEAD --name-only)"
-  if [ -n "${c}" ]; then
-    ( cd "${root}" && printf '%s\n' "${c}" | xargs git checkout -q "${base}" -- )
+  rt_c="$(cd "${root}" && git diff HEAD --name-only)"
+  if [ -n "${rt_c}" ]; then
+    ( cd "${root}" && printf '%s\n' "${rt_c}" | xargs git checkout -q "${rt_base}" -- )
   fi
-  if [ -d "${sd}" ]; then
-    ( cd "${sd}" && find . -type f ) | sed 's#^\./##' | while IFS= read -r p; do
-      [ -n "${p}" ] || continue
-      cp "${sd}/${p}" "${root}/${p}"
+  if [ -d "${rt_sd}" ]; then
+    ( cd "${rt_sd}" && find . -type f ) | sed 's#^\./##' | while IFS= read -r rt_p; do
+      [ -n "${rt_p}" ] || continue
+      cp "${rt_sd}/${rt_p}" "${root}/${rt_p}"
     done
   fi
   return 0

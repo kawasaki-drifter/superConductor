@@ -189,7 +189,10 @@ tripwire:
         obs --label "seal-fails-closed (§3 #1)" --want 4 --skip unreachable \
             --run 'TestG_L23[abcd]_' --bin "${seal_bin}" --out "${seal_log}" \
             --teeth 'g-l23a-software-key-accepted' --note "signed as '${sign_id}'"
-        if grep -q -- '--- SKIP' "${seal_log}" 2>/dev/null; then
+        # The observer's --out is the JSON event stream (OPEN-FINDINGS 24TRIP-P9 moved the count off the
+        # transcript), so this reads a skip EVENT rather than a `--- SKIP` line. Same question, asked of
+        # the channel that now carries the answer.
+        if grep -q '"Action":"skip"' "${seal_log}" 2>/dev/null; then
           # MEASURED 2026-07-28, mid-pass, on this box: the family ran 4/4 signed, then began SKIPping with
           # the SAME binary — because the console session had LOCKED. The SEP refuses to issue a key while
           # the screen is locked, so an unmanned round that fires against a locked box sees no seal

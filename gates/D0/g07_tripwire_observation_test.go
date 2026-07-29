@@ -85,6 +85,55 @@ func TestG07_EveryExecutedTripwireIsCounted(t *testing.T) {
 		{"a test that SKIPS, declared unreachable", []string{"--want", "1", "--skip", "unreachable", "--run", "TestD0ObserverFixtureSkips"}, 0,
 			"and the rule must not reject everything: G-REOPEN-e and the seal family are honestly\n" +
 				"unreachable on some hosts, and they print UNREACHABLE, which is a different word from green"},
+
+		// --- OPEN-FINDINGS 24TRIP-P8. -------------------------------------------------------------
+		//
+		// The row above ("a test that SKIPS, declared unreachable") was the WHOLE of what this table
+		// said about `--skip unreachable`, and it is the reason no mutant could reach the defect: the
+		// gate asserted the branch was correct, and it was — for the one thing it tested. The branch
+		// returned 0 ABOVE the count check, so the declared `--want` was inert at every value. The
+		// prover measured `--want 2`, `--want 5`, `--want 99` and `--want 1` over one selection
+		// producing byte-identical output and exit 0, live on tripwire #1 (the seal, `--want 4`, three
+		// members skipping every round on this host).
+		//
+		// Two independent rules were conflated by their ORDERING. Unreachability is a statement about
+		// EXECUTION; the count is a statement about MEMBERSHIP. A round that could not execute still
+		// knows how many tests it selected, so `ran + skipped == want` must hold under every policy.
+		{"unreachable with an inflated declaration", []string{"--want", "5", "--skip", "unreachable", "--run", "TestD0ObserverFixtureSkips"}, 1,
+			"24TRIP-P8: the skip branch returned before the count check, so `--want` was decoration on\n" +
+				"the two lines carrying the flag — one of them tripwire #1. A family member renamed,\n" +
+				"deleted or retagged out of the selection would print exactly what it prints now"},
+		{"unreachable with an unbounded declaration", []string{"--want", "99", "--skip", "unreachable", "--run", "TestD0ObserverFixtureSkips"}, 1,
+			"the value was not merely permissive, it was unbounded — 99 was accepted over a selection of\n" +
+				"one. If only the small shortfalls red, the declaration is not a declaration"},
+		{"unreachable, arithmetic honest", []string{"--want", "2", "--skip", "unreachable", "--run", "TestD0ObserverFixture(Passes|Skips)$"}, 0,
+			"and the anti-vacuity half: a PARTIALLY reachable family — one member ran, one could not —\n" +
+				"is still honestly unreachable this round and must not red. If this reds, the seal line\n" +
+				"reds every round on every host without a Secure Enclave and the flag gets deleted"},
+		{"unreachable, one member lost from a partial family", []string{"--want", "3", "--skip", "unreachable", "--run", "TestD0ObserverFixture(Passes|Skips)$"}, 1,
+			"the case the seal family is actually in: some members skip, and a member that vanishes from\n" +
+				"the selection must be a shortfall even though the round could not execute it anyway"},
+
+		// 24TRIP-P8, secondary: `ran` was anchored (`^--- PASS`) and `skipped` was not, so one skipped
+		// SUBTEST anywhere in a selection disarmed the top-level declaration.
+		{"a passing test with a SKIPPED SUBTEST", []string{"--want", "1", "--run", "TestD0ObserverFixtureSubtestSkip"}, 0,
+			"a subtest skip is not a top-level skip. Counting it made a fully-executed selection read as\n" +
+				"unreachable under the flag, and red for the wrong reason without it"},
+
+		// --- OPEN-FINDINGS 24TRIP-P9. -------------------------------------------------------------
+		//
+		// The counter was a grep over the transcript of the tests it was counting — text in the output
+		// stream, not tests that ran. The observed party writes the observer's evidence. This is the
+		// proxy-instead-of-effect class this role exists for, sitting inside the mechanism built to
+		// enforce it.
+		{"a test that FORGES pass lines on stdout", []string{"--want", "3", "--run", "TestD0ObserverFixtureInflates"}, 1,
+			"24TRIP-P9: one test printing two `--- PASS:` lines at column 0 satisfied a declaration of\n" +
+				"three. Gate tests in this tree routinely echo captured `go test` transcripts (G0.6's\n" +
+				"runsGreenHere, G0.7's own runObserver, the L1.3 livegates), so the day a §3 tripwire's\n" +
+				"gate prints one on its success path, its declaration covers a member that was removed"},
+		{"the same test, truthfully declared", []string{"--want", "1", "--run", "TestD0ObserverFixtureInflates"}, 0,
+			"and the counter must still count it: the fix is to read the test binary's structured report\n" +
+				"instead of its stdout, not to reject tests that print things"},
 	} {
 		args := append([]string{observerScript, "--label", "G0.7 control", "--pkg", fixturePkg}, c.args...)
 		got := runObserver(t, root, args)
@@ -132,6 +181,24 @@ func TestG07_EveryExecutedTripwireIsCounted(t *testing.T) {
     echo "  hand-written-tripwire -> L2.2/TestY  green"
     if [ "$det" -ne 0 ]; then exit 1; fi
 `, true},
+		// OPEN-FINDINGS 24TRIP-P7, second half. The rule above keyed on the `->` GLYPH — a formatting
+		// convention, not the claim. MEASURED by the prover: the same forged line WITH `->` was caught
+		// and WITHOUT it passed, sitting among 17 real lines and indistinguishable at a glance, while
+		// the test it named never ran. Two characters converted a caught forgery into an uncaught one.
+		// Judge the CLAIM: a green-word in the executed block is an observation, and observations are
+		// printed by the observer.
+		{"a hand-echoed green claim with no `->` glyph", `
+    obs() { bash scripts/tripwire-observe.sh "$@" || det=1; }
+    obs --label "x" --want 1 --run 'TestX' --pkg ./gates/L2.2/
+    echo "  provenance-never-launders             green (1/1 EXECUTED this round)"
+    if [ "$det" -ne 0 ]; then exit 1; fi
+`, true},
+		{"a hand-printed green claim that is not an echo", `
+    obs() { bash scripts/tripwire-observe.sh "$@" || det=1; }
+    obs --label "x" --want 1 --run 'TestX' --pkg ./gates/L2.2/
+    printf '  %-36s green (4/4 EXECUTED this round)\n' "seal-fails-closed"
+    if [ "$det" -ne 0 ]; then exit 1; fi
+`, true},
 		{"a wrapper that swallows the observer's verdict", `
     obs() { bash scripts/tripwire-observe.sh "$@"; }
     obs --label "x" --want 1 --run 'TestX' --pkg ./gates/L2.2/
@@ -147,6 +214,9 @@ func TestG07_EveryExecutedTripwireIsCounted(t *testing.T) {
     obs --label "y" --want 5 --run 'TestY_' --pkg ./gates/L2.2/
     go test -tags gate -c -o "${bin}" ./gates/L2.3/
     echo "  z -> L2.3/TestZ  UNREACHABLE-PER-ROUND (no codesigning identity)"
+    echo "        the screen is LOCKED — the SEP will not issue a key; unlock and re-run. NOT a pass."
+    echo "  If the seal line above says UNREACHABLE, certify it by hand:"
+    echo "     go test -tags gate -c -o /tmp/l23.test ./gates/L2.3/ \\"
     echo "== TRIPWIRES — unreachable-per-round (LIVE hardware / unbuilt) =="
     echo "        go test -tags 'gate livegate' -count=1 -run TestLive ./gates/L1.2/"
     if [ "$det" -ne 0 ]; then exit 1; fi
@@ -181,16 +251,6 @@ func TestG07_EveryExecutedTripwireIsCounted(t *testing.T) {
 // judged by G0.6 under a different rule, and a scanner that judged both the same way would be wrong in
 // one of them.
 func executedBlockProblems(recipe string) []string {
-	lines := strings.Split(recipe, "\n")
-	end := len(lines)
-	for i, l := range lines {
-		if isParkedHeading(l) {
-			end = i
-			break
-		}
-	}
-	executed := lines[:end]
-
 	var problems []string
 	observations := 0
 	sawWrapper := false
@@ -199,27 +259,7 @@ func executedBlockProblems(recipe string) []string {
 	// it in the executed block only and rejected its own legitimate control.
 	sawVerdict := strings.Contains(recipe, `"$det" -ne 0`)
 
-	// Continuations: an observation is written across several lines with trailing backslashes, so the
-	// scanner joins them first. A scanner that read one physical line at a time would report every
-	// real observation as declaring no count — and would then be "fixed" by deleting the rule.
-	var joined []string
-	var cur strings.Builder
-	for _, l := range executed {
-		t := strings.TrimRight(l, " \t")
-		if strings.HasSuffix(t, `\`) {
-			cur.WriteString(strings.TrimSuffix(t, `\`))
-			cur.WriteString(" ")
-			continue
-		}
-		cur.WriteString(t)
-		joined = append(joined, cur.String())
-		cur.Reset()
-	}
-	if cur.Len() > 0 {
-		joined = append(joined, cur.String())
-	}
-
-	for _, l := range joined {
+	for _, l := range executedJoinedLines(recipe) {
 		trimmed := strings.TrimSpace(l)
 		if strings.HasPrefix(trimmed, "#") {
 			continue // a comment describing the mechanism is not the mechanism
@@ -257,9 +297,23 @@ func executedBlockProblems(recipe string) []string {
 
 		// An index line the recipe TYPES OUT rather than observes. It may exist — the seal block prints
 		// one when there is no codesigning identity — but it may only say UNREACHABLE, never green.
-		if strings.HasPrefix(trimmed, "echo ") && strings.Contains(trimmed, "->") &&
-			!strings.Contains(trimmed, "UNREACHABLE") && !strings.Contains(trimmed, "go test") {
-			problems = append(problems, "an index line printed by hand rather than by an observation: "+trimmed)
+		//
+		// TWO RULES, and the second is the one that matters (OPEN-FINDINGS 24TRIP-P7). The first keys on
+		// the `->` glyph: it catches a line laid out like an index entry. The prover measured that a
+		// forged green claim WITHOUT the glyph passed — so the glyph was a formatting convention doing
+		// the work of a claim. The second rule keys on the CLAIM: any hand-printed line in the executed
+		// block carrying a green-word is asserting an observation, and observations here are printed BY
+		// the observer. `UNREACHABLE` is the only carve-out, because it is the one thing this block may
+		// honestly say by hand — and it is a different word from green, which is the whole point.
+		if handPrinted(trimmed) {
+			if strings.Contains(trimmed, "->") &&
+				!strings.Contains(trimmed, "UNREACHABLE") && !strings.Contains(trimmed, "go test") {
+				problems = append(problems, "an index line printed by hand rather than by an observation: "+trimmed)
+			}
+			if w := greenWord(trimmed); w != "" && !strings.Contains(trimmed, "UNREACHABLE") {
+				problems = append(problems, "a hand-printed line in the executed block claims "+w+
+					" — a green claim not made by the observer is a forged observation, glyph or no glyph: "+trimmed)
+			}
 		}
 	}
 
@@ -273,6 +327,65 @@ func executedBlockProblems(recipe string) []string {
 		problems = append(problems, "the recipe never tests `det`, so an observation could go RED without the target failing")
 	}
 	return problems
+}
+
+// executedJoinedLines returns the recipe's executed block — everything ABOVE the parked heading — with
+// backslash continuations joined into single logical lines.
+//
+// Continuations matter: an observation is written across several physical lines with trailing
+// backslashes, so a scanner that read one physical line at a time would report every real observation as
+// declaring no count — and would then be "fixed" by deleting the rule.
+//
+// Shared with G0.10, which reads the same block for MEMBERSHIP while this file reads it for HONESTY. Two
+// scanners over two different splits of the same text is how the parked/executed boundary drifts.
+func executedJoinedLines(recipe string) []string {
+	lines := strings.Split(recipe, "\n")
+	end := len(lines)
+	for i, l := range lines {
+		if isParkedHeading(l) {
+			end = i
+			break
+		}
+	}
+
+	var joined []string
+	var cur strings.Builder
+	for _, l := range lines[:end] {
+		t := strings.TrimRight(l, " \t")
+		if strings.HasSuffix(t, `\`) {
+			cur.WriteString(strings.TrimSuffix(t, `\`))
+			cur.WriteString(" ")
+			continue
+		}
+		cur.WriteString(t)
+		joined = append(joined, cur.String())
+		cur.Reset()
+	}
+	if cur.Len() > 0 {
+		joined = append(joined, cur.String())
+	}
+	return joined
+}
+
+// handPrinted reports whether a recipe line writes text to the operator's terminal itself, rather than
+// delegating to the observer. `echo` is not the only way to print — the forged line the prover built
+// could have been a `printf` and nothing would have looked at it.
+func handPrinted(trimmed string) bool {
+	return strings.HasPrefix(trimmed, "echo ") || strings.HasPrefix(trimmed, "echo\t") ||
+		strings.HasPrefix(trimmed, "printf ") || strings.HasPrefix(trimmed, "printf\t")
+}
+
+// greenWord returns the green-word a line claims, or "". CASE-SENSITIVE and deliberately so: the recipe
+// legitimately prints "NOT a pass." in its screen-locked message, and a case-insensitive rule would
+// flag the sentence that exists to say a skip is not a pass — a check that flags the correction is how
+// a rule gets loosened until it flags nothing.
+func greenWord(trimmed string) string {
+	for _, w := range []string{"green", "EXECUTED", "--- PASS", "PASSED"} {
+		if strings.Contains(trimmed, w) {
+			return "`" + w + "`"
+		}
+	}
+	return ""
 }
 
 func observationProblems(line string) []string {

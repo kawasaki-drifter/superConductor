@@ -7,6 +7,8 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+
+	"superconductor/services/knowledge"
 )
 
 // provisionIngestReq is the wire shape of a provision/ingest request: the corpus directory to ingest.
@@ -50,21 +52,69 @@ func (s *server) handleProvisionIngest(w http.ResponseWriter, r *http.Request) {
 	// Ingest is atomic per corpus.write (commit-only-on-full-success); to keep a REFUSED ingest from
 	// leaving a partial file, write to a temp path and only promote it on success.
 	tmpPath := stagePath + ".staging"
-	_ = os.Remove(tmpPath)
+	// OPEN-FINDINGS 24STAGE-P2. What stood here — at this call site and the two below — was
+	// `_ = os.Remove(tmpPath)`: three defects in one character. os.Remove names no SIDECAR, so the
+	// `-wal` survives, and the WAL is not debris beside the plaintext, it IS the plaintext (measured:
+	// corpus.db.staging-wal, 1330792 bytes, canary_hits=476, mode -rw-r--r--, on DURABLE storage, with
+	// the mission's paragraphs recoverable by `strings`). It performs no OVERWRITE, so the bytes of the
+	// main file outlive the unlink. And the `_ =` discards the error, so a total failure is silent.
+	//
+	// WHY THE 24ZERO-P3 SWEEP DID NOT REACH IT, which is the part worth keeping: that round's rule was
+	// "find the destructions that return void and give them an error". os.Remove ALREADY returns one. It
+	// passes a shape test looking for void returns while discarding the value at the call site — and A04,
+	// this project's own swallowed-error detector, greps only justfile/.pre-commit-config.yaml/scripts,
+	// so the identical antipattern written in Go is outside its scan domain entirely.
+	//
+	// ShredCorpusFile is the one function that overwrites, covers the sidecars and reports, and it was
+	// exported for precisely this caller (services/knowledge/seal_db.go).
+	//
+	// FAIL-CLOSED HERE, and it is the strictest of the three: a leftover this endpoint cannot destroy is a
+	// PRIOR mission's plaintext, and the next line spawns a writer aimed at that same path. Ingesting over
+	// it would bury the evidence that it survived.
+	if serr := knowledge.ShredCorpusFile(tmpPath); serr != nil {
+		log.Printf("scd: provision/ingest REFUSED (24STAGE-P2) — a previous run's plaintext temp corpus could not be destroyed: %v", serr)
+		http.Error(w, "ingest refused: a previous run's plaintext corpus could not be destroyed at the staging path: "+serr.Error(), http.StatusInternalServerError)
+		return
+	}
 
 	ingestSh := filepath.Join("scripts", "ingest.sh")
 	cmd := exec.Command("/bin/bash", ingestSh, req.CorpusDir, tmpPath) // #nosec G204 -- fixed script, operator-supplied corpus dir validated above
 	out, err := cmd.CombinedOutput()
 	if err != nil {
 		// Fail-closed: the pipeline refused (unprovenanceable, empty, etc.). Nothing is promoted.
-		_ = os.Remove(tmpPath)
+		//
+		// THIS IS THE CALL SITE 24STAGE-P2 WAS MEASURED ON. The refusal path is where the ingestion writer
+		// is most likely to have died mid-transaction, so it is where the sidecars are most likely to be
+		// carrying committed mission content — the prover SIGKILLed a writer in ingestion/corpus.py's exact
+		// shape and read the mission's document text back out of the surviving -wal.
+		serr := knowledge.ShredCorpusFile(tmpPath)
 		log.Printf("scd: provision/ingest REFUSED (fail-closed): %v\n%s", err, out)
+		if serr != nil {
+			// The refusal is the operator's news, but a REFUSED ingest that left mission plaintext behind is
+			// the more serious of the two and it must not be reported as a clean fail-closed 422 — that is
+			// the "refused, nothing written" claim the row proves false. Both are said, and the status is
+			// the one that means "this box is in a state you need to act on".
+			log.Printf("scd: provision/ingest REFUSED **AND** the partially-written plaintext corpus SURVIVED (24STAGE-P2): %v", serr)
+			http.Error(w, "ingest refused (fail-closed): "+lastLine(string(out))+
+				" — AND the partially-written plaintext corpus survived its destruction, so mission content is "+
+				"readable on durable storage: "+serr.Error(), http.StatusInternalServerError)
+			return
+		}
 		http.Error(w, "ingest refused (fail-closed): "+lastLine(string(out)), http.StatusUnprocessableEntity)
 		return
 	}
 	// Success: promote the temp corpus to the live staging path atomically.
 	if err := os.Rename(tmpPath, stagePath); err != nil {
-		_ = os.Remove(tmpPath)
+		// The promote failed, so tmpPath still holds a COMPLETE, successfully-ingested mission corpus in the
+		// clear — the worst of the three leftovers, not the least. Its destruction is reported for the same
+		// reason (24STAGE-P2).
+		if serr := knowledge.ShredCorpusFile(tmpPath); serr != nil {
+			log.Printf("scd: provision/ingest could not promote the staging corpus AND the ingested plaintext SURVIVED (24STAGE-P2): %v / %v", err, serr)
+			http.Error(w, "ingest wrote but could not promote the staging corpus, and the ingested plaintext corpus "+
+				"survived its destruction — mission content is readable on durable storage: "+serr.Error(),
+				http.StatusInternalServerError)
+			return
+		}
 		http.Error(w, "ingest wrote but could not promote the staging corpus", http.StatusInternalServerError)
 		return
 	}

@@ -102,6 +102,28 @@ func main() {
 		log.Fatalf("scd: %v", err)
 	}
 
+	// THE BOOT SWEEP of the provisioning staging directory (OPEN-FINDINGS 24STAGE-P1,
+	// gates/zeroize-staging/CONTRACT.md §3). BEFORE a mission is provisioned, because what may be sitting
+	// there is a PRIOR mission's plaintext: provision_ingest.go os.Renames the ingested corpus onto
+	// <staging>/corpus.db, and a run that died between that promote and its reopen leaves a decrypted
+	// corpus on DURABLE storage with no destroyer anywhere in the product — no Close, no zeroize half, and
+	// until this line, no sweep. It survived every subsequent restart, indefinitely, on a box whose threat
+	// model is capture with power maintained (docs/00 §1).
+	//
+	// IT IS NOT `_ = `. The error is reported, naming what survived, because a sweep that cannot say it
+	// failed is the shape this whole family of findings is about. It is deliberately NOT log.Fatalf: a
+	// refusal to boot does not destroy the survivor either, and it converts a leak into an appliance that
+	// can never come up — the worse version, exactly as the contract's anti-vacuity section warns for the
+	// zeroize itself. Recorded as a builder decision in TODO-24STAGE-builder.md (D3/H-stg-2), because the
+	// contract says "reported" and does not say which of the two.
+	if *provisionStagingDir != "" {
+		if serr := knowledge.ShredStagingDir(*provisionStagingDir); serr != nil {
+			log.Printf("scd: BOOT SWEEP FAILED (24STAGE-P1) — a PRIOR mission's plaintext may still be readable "+
+				"in the staging dir %q, and this box is about to serve a new mission over it: %v",
+				*provisionStagingDir, serr)
+		}
+	}
+
 	reg, err := capability.NewRegistry(filepath.Join(*runDir, "status.ledger"))
 	if err != nil {
 		log.Fatalf("scd: registry: %v", err)
@@ -242,6 +264,18 @@ func main() {
 			// handleOperatorZeroize turns it into a 500 that names them rather than {"zeroized":true}.
 			shredHalves := append([]cryptoshred.Half{}, keyHalves...)
 			shredHalves = append(shredHalves, sealed.ShredHalf())
+			// THE FOURTH HALF (OPEN-FINDINGS 24STAGE-P1): the PROVISIONED STAGING CORPUS. The three halves
+			// above are a complete and correct composition — the prover ran all three and they work — over a
+			// text that was short by one. `os.Rename` puts the ingested corpus on DURABLE storage at
+			// <staging>/corpus.db, and until this line no half named it: cryptoshred.Shred answered <nil>
+			// with Survived=[], /v1/operator/zeroize answered 200 {"zeroized":true}, and the mission's
+			// document text was still readable at the staging path in the SAME run that correctly destroyed
+			// the RAM scratch. A configured staging dir with no half IS the finding, so the half is added
+			// whenever one is configured — never conditioned on whether an ingest has happened, because the
+			// promote that leaves the corpus there is the event nothing else observes.
+			if *provisionStagingDir != "" {
+				shredHalves = append(shredHalves, knowledge.StagingHalf(*provisionStagingDir))
+			}
 			shredEffect := func() error { return cryptoshred.Shred(shredHalves...) }
 			if len(keyHalves) == 0 {
 				log.Printf("scd: zeroize is PBKDF2-mode — the box destroys the in-memory key and the working plaintext (observed), but true crypto-shred also needs the OPERATOR to destroy the key material file (outside the box). Use -se-custody for a genuine box-only crypto-shred.")

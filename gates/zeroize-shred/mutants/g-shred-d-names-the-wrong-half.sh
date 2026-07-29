@@ -27,11 +27,11 @@ if ! grep -qF 'survivor{name: halves[0].Name, cause: derr}' core/cryptoshred/cry
     exit 1
 fi
 
-# Over-application, positionally: the OTHER two arms still name `name`, so this stays a defect about WHICH
-# half is reported rather than a rewrite of the reporting. G-SHRED-e's arm and the destroyed-with-an-error
-# arm each carry one.
-if [ "$(grep -cF 'survivors = append(survivors, survivor{name: name,' core/cryptoshred/cryptoshred.go)" != "2" ]; then
-    echo "g-shred-d-names-the-wrong-half: over-applied — the other survivor arms were disturbed (expected exactly two left)" >&2
+# Over-application, positionally: the OTHER three arms still name `name`, so this stays a defect about
+# WHICH half is reported rather than a rewrite of the reporting — the unwired-half arm (G-SHRED-g),
+# G-SHRED-e's arm, and the destroyed-with-an-error arm.
+if [ "$(grep -cF 'survivors = append(survivors, survivor{name: name,' core/cryptoshred/cryptoshred.go)" != "3" ]; then
+    echo "g-shred-d-names-the-wrong-half: over-applied — the other survivor arms were disturbed (expected exactly three left)" >&2
     exit 1
 fi
 # ...and the refusal must still be a refusal: `case !gone` is untouched, only the name it records.

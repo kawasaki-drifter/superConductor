@@ -33,6 +33,7 @@
 package l23gate
 
 import (
+	"os"
 	"os/exec"
 	"path/filepath"
 	"regexp"
@@ -117,7 +118,10 @@ func l23kShippedSealFuncs(t *testing.T, repo string) []string {
 // mis-bounding 24TRIP-P11 measured in gates/D0 (justfile:256, the `test:` body, read as a tripwire).
 func l23kTripwireRecipe(t *testing.T, repo string) []string {
 	t.Helper()
-	raw, err := exec.Command("cat", filepath.Join(repo, "justfile")).Output()
+	// os.ReadFile, NOT a subprocess: `go test`'s cache invalidates on files the TEST BINARY opens, and a
+	// file read inside a subprocess is invisible to it. Reading the justfile through `cat` would let
+	// `just gates` (which passes no -count=1) report this gate cached-green over an edited justfile.
+	raw, err := os.ReadFile(filepath.Join(repo, "justfile"))
 	if err != nil {
 		t.Fatalf("setup: read justfile: %v", err)
 	}

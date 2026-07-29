@@ -26,8 +26,13 @@ perl -0pi -e 's#\Q		found = append(found, p)\E#\t\tif base := filepath.Base(p); 
 
 # Verify against CODE, both directions.
 grep -qF 'MUTANT g-stg-a' "$f" || { echo "mutant g-stg-a: marker not present after mutation" >&2; exit 1; }
-if grep -qF "${anchor}" "$f"; then
-    echo "mutant g-stg-a: the unconditional append survives — the mutation did not land" >&2
+grep -qF 'if base := filepath.Base(p); base == "corpus.db" || base == "corpus.db.staging" {' "$f" ||
+    { echo "mutant g-stg-a: the name-list guard is not in the source — the mutation did not land" >&2; exit 1; }
+# grep -x, an EXACT LINE match, not -F: the mutation's own replacement line is `\t\t\tfound = append(found, p)`,
+# which CONTAINS the two-tab anchor as a substring, so a `grep -qF "${anchor}"` here reports "did not land"
+# over a mutation that landed perfectly. Measured — this script failed its own check on its first run.
+if grep -qxF "${anchor}" "$f"; then
+    echo "mutant g-stg-a: an UNGUARDED append survives at the top level — the mutation did not land" >&2
     exit 1
 fi
 # The destruction must not reach the sidecars by any OTHER route either, or the mutant is theatre.

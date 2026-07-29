@@ -107,7 +107,18 @@ func TestG_STG_b_UnshreddableArtefactIsReported(t *testing.T) {
 
 	// One artefact made unremovable by locking its PARENT directory — shredFile OVERWRITES before it
 	// unlinks, so a merely read-only file is not enough to stop it (measured, 24ZERO-P3 acceptance).
-	locked := filepath.Join(dir, "locked")
+	//
+	// THE NAME SORTS FIRST, AND THAT IS LOAD-BEARING — recorded here because it is invisible otherwise
+	// (gate amended at acceptance, 2026-07-29; reason in REVIEW-24STAGE-accept.md, the reviewer's own
+	// hole). filepath.Walk visits a directory's entries in LEXICAL order. This artefact was originally
+	// named "locked", which sorts AFTER every corpus.db* above it, so it was the LAST thing the shred
+	// attempted — and the mutant "abort on the first artefact you cannot destroy" therefore aborted after
+	// everything else was already destroyed, and this gate STAYED GREEN over it. Measured:
+	// g-stg-b-the-sweep-stops-at-the-first-survivor reported VACUOUS on the first pass. Named "aa-locked"
+	// it is visited FIRST, so an implementation that gives up on a failure leaves all six canary-bearing
+	// artefacts behind and the loop below sees them. The second half of this gate — "it did not abandon
+	// the rest" — was unfalsifiable until this rename.
+	locked := filepath.Join(dir, "aa-locked")
 	if err := os.MkdirAll(locked, 0o755); err != nil {
 		t.Fatal(err)
 	}

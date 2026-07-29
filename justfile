@@ -58,6 +58,13 @@ tripwire:
     #!/usr/bin/env bash
     set -uo pipefail
     echo "== TRIPWIRES — deterministic, executed this round (PROMPT-PROVE §3) =="
+    # A bracketed [name] in the index below is the mutant that proves the line has teeth. Four of them are
+    # marked PROSE ONLY: a `.md` note in mutants/ asserting "Certified RED <date>", which `--apply-all`
+    # cannot run. MEASURED 2026-07-29 while wiring 24TRIP-P5 — gates/guard-output had five of them and
+    # `--verify-coverage` passed the unit, because every gate file there derives the id "g" and every
+    # mutant filename starts with "g". Those five are re-authored and RED (10/10). The four marked below
+    # are NOT, and the marking is there so the index does not claim a mechanism it does not have — the
+    # same honesty this whole target exists for. Recorded for the next round as 24MUT-P3.
     go test -tags gate -count=1 \
       -run 'TestGStoreI_TraversalTagFailsClosed|TestG22a_RecordIsAppendOnly|TestG22g_RecordRefusesRawDML|TestG_L22h_|TestG12g_SandboxProvenanceIsComputedOnly|TestG24i_InjectionTagged' \
       ./gates/STORE/ ./gates/L2.2/ ./gates/L1.2/ ./gates/L2.4/
@@ -186,19 +193,19 @@ tripwire:
     echo "  no-unauthenticated-file-read  -> STORE/TestGStoreI_TraversalTagFailsClosed   [gstorei-revert-traversal-guard]"
     echo "  record-append-only (surface)  -> L2.2/TestG22a_RecordIsAppendOnly            [g22a-add-delete-method]"
     echo "  record-append-only (EFFECT)   -> L2.2/TestG22g_RecordRefusesRawDML           [g22g-drop-triggers]"
-    echo "  record-tamper-EVIDENT (DDL)   -> L2.2/TestG_L22h_         [g-l22h-verify-noop]"
+    echo "  record-tamper-EVIDENT (DDL)   -> L2.2/TestG_L22h_         [g-l22h-verify-noop: PROSE ONLY, no runnable mutant — 24MUT-P3]"
     echo "  record-survives-reopen unsealed(§3)-> provision-reopen/TestGReopenG_UnsealedReopenCarriesRecord [g-reopen-g-unsealed-drops-carry]"
     echo "  record-survives-reopen sealed  (§3)-> provision-reopen/TestGReopenE_RecordSurvivesCorpusReopen [g-reopen-e-carryrecord-noop]  ${reopen_state}"
     echo "  provenance-never-launders     -> L1.2/TestG12g_SandboxProvenanceIsComputedOnly [g12g-launder-measured]"
-    echo "  injection-tag-at-ingest       -> L2.4/TestG24i_InjectionTagged            [g24i-screen-never-tags]"
+    echo "  injection-tag-at-ingest       -> L2.4/TestG24i_InjectionTagged            [g24i-screen-never-tags: PROSE ONLY, no runnable mutant — 24MUT-P3]"
     echo "  no-fake-controls (A04)        -> antipattern/TestA04_NoFakeControls          [a04-fake-control-in-script]"
     echo "  antipattern-live-set (A01/A02/A05) -> antipattern/TestA0{1,2,5} (same -run; teeth proven-by-hand in REVIEW-24TRIP-P2)"
     echo "  worthalook-pull-only          -> worthalook/TestGWALd_PullOnly              [wal-accepts-post]"
     echo "  worthalook-empty-not-null     -> worthalook/TestGWALb_EmptyRecordIsEmptyList [wal-nil-not-empty]"
     echo "  seal-fails-closed (§3 #1)     -> L2.3/TestG_L23{a,b,c,d}, signed on the fly [g-l23a-software-key-accepted]"
     echo "                                   ${seal_state}"
-    echo "  zeroize-crypto-shred (canary) -> L2.3/TestG_L23e_ZeroizeCanaryScan (deterministic, unsigned)"
-    echo "  seal-orphan-scratch-swept     -> L2.3/TestG_L23g_OrphanScratchSwept (deterministic, unsigned)"
+    echo "  zeroize-crypto-shred (canary) -> L2.3/TestG_L23e_ZeroizeCanaryScan (deterministic, unsigned) [teeth PROSE ONLY — 24MUT-P3]"
+    echo "  seal-orphan-scratch-swept     -> L2.3/TestG_L23g_OrphanScratchSwept (deterministic, unsigned) [teeth PROSE ONLY — 24MUT-P3]"
     echo "  guard-output-blocks-max       -> guard-output/TestGGOb_MaxScreeningBlocksUnsafe [g-go-b-max-doesnt-block]"
     echo "  guard-output-opaccess-lifts   -> guard-output/TestGGOd_OperationalModeLiftsBlock [g-go-d-opaccess-still-blocks]"
     echo "  guard-output-degrades-visible -> guard-output/TestGGOf_GuardOfflineDegradesVisibly [g-go-f-silent-brick]"

@@ -198,6 +198,38 @@ var declaredIndex = []declaredObs{
 	// at the confirm boundary itself, which is where an operator can least afford it.
 	{label: "zeroize-reports-only-what-it-observed (§3 #1): Shell.Zeroize ∘ shred", want: 1, sec3: 1,
 		run: "TestGOpE_", pkg: "./gates/operator/"},
+	// DECLARED FIRST, 2026-07-29, OPEN-FINDINGS 24ZERO-P2 — the OBSERVATION half. Same order and the same
+	// reason as the two lines above, and this time the order is not a formality: the builder had the fix
+	// finished and BLOCKED itself on exactly this, rather than write the line without a declaration or
+	// call the symbol UNREACHABLE. Both refusals were correct and the second one especially — the symbol
+	// answers in 0.01s on this unbundled host, so `UNREACHABLE` would have been the FIFTH
+	// declared-unreachable-but-actually-runs in this repo, authored by the remediation for the finding it
+	// discharges. See REPORT-24ZERO-P2 §3.
+	//
+	// WHY IT NEEDS A LINE AT ALL. `seal.PersistentKeyPresent` links into the shipping `scd` binary, and
+	// G-L23k requires every seal symbol the LINKER keeps to be named by a tripwire claim. That is the
+	// mechanism working: a new symbol on the shipping seal path forces a claim about whether the round can
+	// see it.
+	//
+	// WHAT IT CARRIES. The line above observes that a FAILED shred is not reported as a shred. This one
+	// observes the thing that decides whether a shred failed. `core/cryptoshred` returns nil iff every
+	// half was destroyed AND THEN OBSERVED GONE, and the Secure-Enclave half's observation is this one
+	// query — so a `PersistentKeyPresent` hard-wired to `false` would leave every gate in
+	// gates/zeroize-shred green over a composition whose observation observes nothing, and
+	// /v1/operator/zeroize would answer 200 {"zeroized":true} over a key still in the keychain. 24ZERO-P2
+	// verbatim, one layer below its own fix. G-L23p plants a key SecItemDelete would destroy, under the
+	// product's own tag, group and key type, and walks absent → present → absent with the shipping query
+	// and an independent replay of the product's find agreeing at every step.
+	//
+	// `--want 2`, unconditional, no `--skip`: it needs no signing identity, no Enclave, no entitlement and
+	// no network, and it runs in 0.05s. The genuinely bundle-bound part — a real SE-RESIDENT key's
+	// present→absent transition — is already inside the existing narrow UNREACHABLE-PER-ROUND line and
+	// this declaration does not widen it.
+	//
+	// `sec3: 1` for the same sentence as its four neighbours: an observation that cannot observe makes
+	// "destroying the key destroys the data" a claim the box asserts rather than one it checks.
+	{label: "zeroize-observes-the-key-is-GONE (§3 #1): PersistentKeyPresent", want: 2, sec3: 1,
+		run: "TestG_L23p_", pkg: "./gates/L2.3/"},
 }
 
 // parkedSection3 records the §3 properties that NO deterministic round can observe, each with the marker

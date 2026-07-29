@@ -232,6 +232,15 @@ fix and had every incentive to leave alone:
   **`G-PT-i` does not close it** — it establishes that the conjunct exists and is consulted, over a volume
   that is genuinely mounted. A device that is *attached but unmounted* still defeats `os.Stat`, and that is
   `24SWEEP-P1`'s subject.
+
+  **One measurement from this round, offered as evidence for that row.** This session opened and destroyed
+  roughly thirty real missions (`G-PT-g/h/i`, ×13 mutant runs, plus the permission probe). At the end:
+  **`hdiutil info | grep -c 'ram://'` = 349, and `/Volumes/sc-*` matches NOTHING.** Pass 36 measured 345 at
+  `db786f6` earlier today. Every mount point this round created is gone and the device count still rose —
+  which is precisely the shape `24SWEEP-P1` describes, since `SweepOrphanedScratch` runs at every
+  `OpenSealed` and unmounts orphans without detaching them. **I have deliberately NOT detached them**: one
+  of those devices is the canary pass 36 read three days on, and destroying the evidence for an open HIGH
+  finding to tidy a number is not the reviewer's call.
 - **`24SCRATCH-P1` (MED)**, **`24TRIP-P11` (HIGH, deferred a ninth time)**, `24SEAL-P2/P3`, `24RUN-P1/P2`,
   `24RET-P1/P2`, `24TRIP-P5..P10`, `24MUT-P4`, `24LEDGER-P1` — all still OPEN·REVIEWER.
 - **`OPEN-FINDINGS.md` rows I cannot file** (Dave sets `Status`): the corpus-wide `--apply-all` that nothing

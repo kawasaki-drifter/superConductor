@@ -21,9 +21,15 @@ until the seam exists. So item 1 gates items 2 and 3 for *measurement* even thou
 
 | # | item | blocks | state |
 |---|---|---|---|
-| 1 | the frozen seam `PersistentKeyFromEphemeralForTest` | 2, 3 (measurement only) | TODO |
-| 2 | 24SEAL-P3: `UnsealDEKPersistent` + `UnsealDEK` refuse a zero-length blob | — | TODO |
-| 3 | the tripwire recipe: two `obs` lines + a NARROWED unreachable declaration | — | TODO |
+| 1 | the frozen seam `PersistentKeyFromEphemeralForTest` | 2, 3 (measurement only) | **DONE** `fc79443` |
+| 2 | 24SEAL-P3: `UnsealDEKPersistent` + `UnsealDEK` refuse a zero-length blob | — | **DONE** `fc79443` |
+| 3 | the tripwire recipe: two `obs` lines + a NARROWED unreachable declaration | — | **DONE** `a22808c` |
+
+**Outcome:** `gates/L2.3` green (`G-L23m` 3/3, `G-L23k` PASS), `just tripwire` exit 0 with §3 #1 observed
+by EXECUTION, A03 13 → 14 as declared. Two reviewer mutants ROTTED — one by the mandated relabel
+(`g11-compile-the-seal-binary-elsewhere`), one by the mandated product fix
+(`g-l23m-persistent-unseal-degrades-to-open`). Both hand-certified as still having teeth; both handed back
+untouched. Full account in `REPORT-24SEAL-P4-builder.md` §5.
 
 ### 1. The seam — `services/seal`, ordinary `.go`, `//go:build darwin && cgo`
 
@@ -108,4 +114,12 @@ symbol names while a deterministic gate calls it. Constraints I have to satisfy 
 - **`F-vc-1` / `F-vc-2` (mine, from `REPORT-24SEAL-P2-builder.md`, reviewer CONFIRMED LIVE and deferred to the
   next reviewer round).** `just mutants` over-reports coverage. It is the reviewer's instrument; I do not
   touch it. Relevant to THIS round only as a warning: a green `just mutants` here proves nothing about the
-  new gates.
+  new gates. CONFIRMED AGAIN, sharply: it printed *"all gates in gates/L2.3 have a recorded mutant"* while
+  one of the two mutants it was certifying coverage for **cannot apply**.
+- **`H-l23e-untagged-breaks-just-test` (NEW).** `gates/L2.3/g_l23e_canary_scan_test.go` has no build tag and
+  calls a `//go:build gate` helper, so `go test ./...` — i.e. `just test` — cannot compile the package and is
+  permanently RED for a reason unrelated to anything it watches. Verified present at `bbf7e69` before this
+  round's first edit. It is a `gates/` file; one build-tag line; the reviewer's.
+- **Two ROTTED reviewer mutants (NEW, diagnosed not fixed).** See `REPORT-24SEAL-P4-builder.md` §5. Both were
+  rotted by instructions in `REVIEW-24SEAL-P4.md` itself; both mutations still red their gate when applied by
+  hand, so it is only the over-application guards that are stale.

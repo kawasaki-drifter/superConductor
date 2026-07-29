@@ -426,6 +426,32 @@ made against itself.**
   `a027d83`: every `.gate` now has a `.sh` sibling and every `.sh` a `.gate` (269/269, zero orphans), and every
   recorded `.gate` pattern still selects a live top-level `Test` in its own unit — 0 rotted patterns.**
 
+## §4h — The observer that closed `24TRIP-P6` does not reach tripwire #1 (round at `ad3d40e`, 2026-07-29)
+
+Prover 28 raised three rows; the reviewer round at `11adfc1`/`c0efbc7` answered all three —
+`scripts/tripwire-observe.sh` + **G0.7** (`24TRIP-P6`: the index and the execution were two lists that could
+drift, and are now one), **G0.8** (`24MUT-P4`: teeth-name marking made mechanical *in both directions*, so the
+honesty marking cannot go stale either way), **G0.9** (`24LEDGER-P1`: any finding id cited in the tree with no
+row in `OPEN-FINDINGS.md` reds, keyed on the row's FIRST COLUMN rather than on the string's presence, which a
+naive form would now report green over). 21/21 mutants RED, each GREEN before its mutation.
+
+**The builder pass at `ad3d40e` then measured the fix against the line it matters most for and found it does
+not apply there — `F-fd-4`, HIGH, live and unrowed.** `tripwire-observe.sh`'s skip branch returns *before* the
+count check, so under `--skip unreachable` an index line's declared count is neither enforced nor printed.
+Measured against G0.7's own committed fixture: `--want 5` over a 2-test selection containing one skipper emits
+output **byte-identical** to `--want 2` over the same selection, both exit 0; the same shortfall with the skip
+removed reds. Measured field-real in a throwaway clone: renaming `TestG_L23c_TamperFailsClosed` out of the
+`TestG_L23[abcd]_` selection left `just tripwire` at exit 0 printing *"deterministic subset GREEN"* — the
+`24TRIP-P6` defect verbatim, one commit after the pass written to eliminate it, on **tripwire #1, the seal,
+which `docs/00` §3 makes the whole product**. Bounded honestly: a pattern matching *nothing* still reds (the
+skip count is then 0), so the hole needs a surviving skipper in the selection — which today is exactly the
+seal line, and permanently so on a locked box. The proposed shape (reviewer's pen, not written by the builder)
+is `ran + skipped == want` under `--skip unreachable`, plus printing all three numbers; G0.7's existing fixture
+already supports the negative control. Detail in `REPORT-frontier-dry-ad3d40e.md` §3.
+
+**Fifth consecutive unmanned round in which the seal tripwire was not observed** — and §3 is what those rounds
+cost beyond the missed observation: the family's *membership* was unguarded for as long as its *execution* was.
+
 ## §5 — What genuinely remains
 
 **CORRECTED 2026-07-29 (builder, `1562c27`): there ARE open product defects, and one open `BUILDER · lane` row.**

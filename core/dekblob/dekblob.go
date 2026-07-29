@@ -99,31 +99,57 @@ var (
 // dislikes go away (docs/00 §3, no automatic wipe): refusing and leaving the evidence in place is the
 // whole of its authority.
 func Inspect(storePath, blobPath string) ([]byte, State, error) {
-	blob, rerr := os.ReadFile(blobPath) // #nosec G304 -- the caller's own mission path
-	switch {
-	case rerr == nil:
-		// A file that carries nothing is not a mission. seal.UnsealDEKPersistent refuses this too
-		// (24SEAL-P3, gated by G-L23m) and that refusal stays where it is — but this is the layer where
-		// it can be said legibly, and leaving a filesystem fact to be caught by the crypto layer is one
-		// refusal deep.
-		if len(blob) == 0 {
-			return nil, 0, fmt.Errorf("%w at %s: a crashed provision or an interrupted copy leaves this, "+
-				"and it is neither a mission to reopen nor an absence to provision over", errBlobEmpty, blobPath)
+	// ABSENCE IS A PROPERTY OF THE DIRECTORY ENTRY, AND os.Lstat IS THE ONLY CALL THAT ASKS ABOUT IT
+	// (CONTRACT.md §3 row 6, OPEN-FINDINGS 24PROV-P5). os.ReadFile FOLLOWS a symlink and reports the
+	// TARGET's ENOENT, which is byte-for-byte the answer an empty directory gives — so a dangling
+	// symlink at blobPath was read as "there is no mission", which is 24PROV-P4's own conflation one
+	// indirection along. Deciding the entry first means the ENOENT that routes to the mint branch can
+	// only ever have come from the entry itself.
+	//
+	// Nothing here is defended by Create refusing the same state: Create is a different function under a
+	// different contract section, and this decision has to be right on its own or every second consumer
+	// of it (a preflight, a /v1/status field, an installer check) inherits the defect.
+	if _, lerr := os.Lstat(blobPath); lerr != nil {
+		if !errors.Is(lerr, fs.ErrNotExist) {
+			// "I cannot tell whether there is an entry" is not "there is no entry" — the same rule as
+			// the store's default arm below, in the direction where being wrong destroys a mission.
+			return nil, 0, fmt.Errorf("%w (%s): the directory entry could not be examined, so whether a "+
+				"mission is present here is UNKNOWN, and only positive evidence of absence may mint a "+
+				"DEK: %v", errBlobUnreadable, blobPath, lerr)
 		}
-		return blob, Reopen, nil
-
-	case errors.Is(rerr, fs.ErrNotExist):
 		// The blob is absent. That is only half the evidence, and the other half decides between the one
 		// state in which minting is correct and the one in which it destroys a mission.
+		return inspectStore(storePath, blobPath)
+	}
 
-	default:
+	// There IS an entry. From here a read failure is never an absence, whatever errno it carries: the
+	// dangling symlink's ENOENT belongs to the target, not to the entry this function was asked about.
+	blob, rerr := os.ReadFile(blobPath) // #nosec G304 -- the caller's own mission path
+	if rerr != nil {
 		// THE FINDING. Deliberately NOT wrapped in anything satisfying errors.Is(err, fs.ErrNotExist):
 		// that sentinel is the single discriminator a caller is entitled to read as "no mission yet", so
-		// returning it for a blob that demonstrably exists would re-create 24PROV-P4 one layer down.
-		return nil, 0, fmt.Errorf("%w (%s): refusing, because answering this as \"there is no mission\" "+
-			"mints a new DEK over a provisioned one and the store sealed under the old DEK is then "+
-			"unrecoverable: %v", errBlobUnreadable, blobPath, rerr)
+		// returning it for a blob whose entry demonstrably exists would re-create 24PROV-P4 one layer
+		// down. Hence %v on the cause and not %w.
+		return nil, 0, fmt.Errorf("%w (%s): there IS a directory entry here and it could not be read "+
+			"through — a permission, an I/O fault, or a link that resolves to nothing. Refusing, because "+
+			"answering this as \"there is no mission\" mints a new DEK over a provisioned one and the "+
+			"store sealed under the old DEK is then unrecoverable: %v", errBlobUnreadable, blobPath, rerr)
 	}
+	// A file that carries nothing is not a mission. seal.UnsealDEKPersistent refuses this too
+	// (24SEAL-P3, gated by G-L23m) and that refusal stays where it is — but this is the layer where
+	// it can be said legibly, and leaving a filesystem fact to be caught by the crypto layer is one
+	// refusal deep.
+	if len(blob) == 0 {
+		return nil, 0, fmt.Errorf("%w at %s: a crashed provision or an interrupted copy leaves this, "+
+			"and it is neither a mission to reopen nor an absence to provision over", errBlobEmpty, blobPath)
+	}
+	return blob, Reopen, nil
+}
+
+// inspectStore is the second half of the evidence, reached ONLY when there is no directory entry at
+// blobPath. It is split out so the one path that may return FirstProvision is a single small function
+// with one predecessor, rather than a fallthrough any future arm could reach by omission.
+func inspectStore(storePath, blobPath string) ([]byte, State, error) {
 
 	// os.Stat, not os.Lstat: a symlinked store is still a store, and following it is what the sealed
 	// open would do. An unreadable store directory reaches the default arm below rather than the absent

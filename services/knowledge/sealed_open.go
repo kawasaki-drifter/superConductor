@@ -190,13 +190,18 @@ func OpenSealed(sealedPath string, dek []byte, missionID string, scratchSizeMB i
 	// One workspace, one key, one zeroize (docs/00): any orphaned scratch from a crashed predecessor
 	// cannot belong to a live mission. Sweep it BEFORE mounting this mission's scratch so a
 	// crashed-then-powered-on device never leaves a prior mission's plaintext WAL mounted (24L23-F2).
-	if swept, serrs := SweepOrphanedScratch(); len(swept) > 0 || len(serrs) > 0 {
-		// best-effort: a stuck detach doesn't block a fresh mission (it mounts its own new volume),
-		// but it IS logged so a persistently-stuck orphan is visible rather than silent.
-		for _, e := range serrs {
-			_ = e // caller's logger wires here; the sweep result is returned-by-effect (volume gone)
-		}
-	}
+	// THE REPORTING IS AT THE BOOT SEAM, NOT HERE, and the previous comment on this block said otherwise:
+	// it read "caller's logger wires here", and nothing wired it — G-L23t names that discard explicitly.
+	// cmd/scd/main.go now sweeps and LOGS at boot, so a stuck orphan reaches an operator; this call remains
+	// because it is what ENFORCES the invariant at the only moment that matters, immediately before this
+	// process attaches its own scratch, and it must not depend on the boot seam having run.
+	//
+	// A stuck detach does not block a fresh mission — it mounts its own new volume — so this is deliberately
+	// not an error return. What is NOT covered: an orphan that becomes stuck BETWEEN boot and this call is
+	// released-or-reported by nothing. That residual is named in
+	// REPORT-24STAGE-P3-24SWEEP-P2-builder.md (H-p3-5) rather than papered over with a comment about a
+	// logger that does not exist.
+	_, _ = SweepOrphanedScratch()
 
 	scratchDir, stop, rerr := newRAMScratch(missionID, scratchSizeMB)
 	if rerr != nil {

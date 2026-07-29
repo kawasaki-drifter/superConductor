@@ -124,6 +124,30 @@ func main() {
 		}
 	}
 
+	// The SAME sweep for the other place a prior mission's plaintext survives: its RAM scratch DEVICE
+	// (24SWEEP-P1 + 24SWEEP-P2). OpenSealed already runs this before it attaches a new scratch, and that
+	// call is the one that enforces the invariant — but it happens in a package with no logger, so until
+	// this line a stuck orphan was reported to nobody. G-L23t names that precisely: "its only caller
+	// (sealed_open.go:193-199) already discards the error list with a comment saying a logger will be wired
+	// here. Nothing wires it." This is the wiring, at the boot seam that already has a logger, which is why
+	// it needs no new exported API.
+	//
+	// Reported and NOT fatal, for the same reason as the staging sweep above: a box that refuses to boot has
+	// not released the device either. A released orphan is logged too — a teardown the operator cannot see
+	// is not one they can rely on (24SWEEP-P1 fix property 3), and on this box the first run of the fixed
+	// sweep released 374 leaked devices that four earlier passes had measured and nothing had ever named.
+	if swept, serrs := knowledge.SweepOrphanedScratch(); len(swept) > 0 || len(serrs) > 0 {
+		if len(swept) > 0 {
+			log.Printf("scd: boot sweep released %d orphaned mission scratch device(s) from a crashed "+
+				"predecessor: %v", len(swept), swept)
+		}
+		for _, e := range serrs {
+			log.Printf("scd: BOOT SWEEP could not release an orphaned mission scratch (24SWEEP-P2) — a PRIOR "+
+				"mission's decrypted working store may still be recoverable off that device by an "+
+				"unprivileged `diskutil mount`: %v", e)
+		}
+	}
+
 	reg, err := capability.NewRegistry(filepath.Join(*runDir, "status.ledger"))
 	if err != nil {
 		log.Fatalf("scd: registry: %v", err)

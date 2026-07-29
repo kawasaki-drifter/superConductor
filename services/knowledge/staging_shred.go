@@ -182,6 +182,49 @@ func (sc *stagingScan) classifyLink(root, p string) {
 	}
 }
 
+// containmentRefusal decides whether a REGULAR file's bytes can be shown to lie inside the staging root, and
+// returns the refusal when they cannot. It is the fix for OPEN-FINDINGS 24STAGE-P4 (HIGH, prover pass 39;
+// gates/zeroize-staging/CONTRACT.md §7 obligation 5).
+//
+// WHAT §6's FIX GOT WRONG, and it is worth keeping in the file because it is the THIRD rotation of one
+// diagnosis: obligation 3 says the destruction is bounded by dir, and this file answered PATH — withinDir,
+// applied only to symlink TARGETS. A HARD LINK is not path-contained and has no target to resolve. os.Link
+// instead of os.Symlink, one character in the plant, and the entry is a bona fide regular file, so
+// IsRegular() is not wrong about it — IT IS RIGHT. Measured: ShredStagingDir returned <nil>, the operator's
+// file OUTSIDE the staging dir was overwritten with random bytes, Gone was (true,<nil>), and
+// /v1/operator/zeroize answered 200 {"zeroized":true} over it, on every zeroize AND at every boot.
+//
+// A LINK COUNT GREATER THAN ONE MEANS ANOTHER NAME FOR THESE BYTES EXISTS, and nothing here can prove that
+// name lies inside the root — so the entry takes the treatment obligation 4 already chose for a link leading
+// out: refused, NAMED, not destroyed, with the ordinary artefacts beside it still destroyed. §7 records the
+// one alternative this forecloses (unlink the extra name without overwriting and report clean) and why: the
+// bytes it would leave readable are, from inside the product, indistinguishable from the mission's own corpus.
+//
+// A count that could not be READ is refused on the same sentence, not waved through. See hardLinkCount.
+//
+// A hard link whose other name is also INSIDE the staging dir is refused too, and §7 leaves that case
+// deliberately ungated ("the product may destroy it or refuse it") because it is the unresolved question of
+// whether the product owns --provision-staging-dir exclusively. Refusing is the answer that needs no second
+// traversal to justify itself, and it is chosen here rather than fallen into.
+func containmentRefusal(root, p string, info os.FileInfo) error {
+	names, ok := hardLinkCount(info)
+	if !ok {
+		return fmt.Errorf("%s: is a regular file whose NUMBER OF NAMES cannot be read on this platform, so it "+
+			"cannot be shown to lie inside the staging directory %q — it was NOT overwritten and NOT "+
+			"destroyed, and the directory cannot be certified free of mission plaintext while it is there",
+			p, root)
+	}
+	if names > 1 {
+		return fmt.Errorf("%s: is a regular file with %d names (hard links), so these bytes are reachable from "+
+			"somewhere this destruction is not scoped to and %q cannot be shown to contain them — the file was "+
+			"NOT overwritten and NOT destroyed. Overwriting it would land random bytes on every other name for "+
+			"it, wherever on the box those are; unlinking only this name would leave the bytes readable at a "+
+			"name the product cannot tell apart from the mission's own corpus. Remove the extra name, or point "+
+			"--provision-staging-dir at a directory the product owns", p, names, root)
+	}
+	return nil
+}
+
 // scanStagingDir is the ONE traversal, and it now classifies. See stagingScan.
 //
 // A dir that does not exist yields nothing and no error: nothing is there, which is the question being
@@ -217,6 +260,17 @@ func scanStagingDir(dir string) stagingScan {
 		switch {
 		case info.Mode().IsRegular():
 			// IsRegular, not !IsDir. That one word is 24STAGE-P3.
+			//
+			// ...and being right about the KIND is not being right about the BOUND, which is 24STAGE-P4: a
+			// second name for these bytes puts them outside this destruction's scope while the entry itself
+			// stays a perfectly ordinary regular file. The check sits HERE, between the classification and
+			// the append, because sc.plaintext is the only set shredFile is ever pointed at and this is the
+			// only place a regular file joins it — so the destruction and the observation inherit the bound
+			// from the one traversal instead of each deciding it.
+			if refusal := containmentRefusal(root, p, info); refusal != nil {
+				sc.refusals = append(sc.refusals, refusal)
+				break // NOT plaintext this destruction may touch. See containmentRefusal.
+			}
 			sc.plaintext = append(sc.plaintext, p)
 		case info.Mode()&os.ModeSymlink != 0:
 			sc.classifyLink(root, p)

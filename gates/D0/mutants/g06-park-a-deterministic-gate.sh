@@ -21,11 +21,11 @@ parked="${head_anchor}
     echo \"  guard-output-blocks-max       -> guard-output/TestGGOb_MaxScreeningBlocksUnsafe (LIVE)\"
     echo \"        go test -tags gate -count=1 -run TestGGOb ./gates/guard-output/\""
 
-if ! grep -qF "${run_anchor}" "${f}"; then
+if ! grep -qF -- "${run_anchor}" "${f}"; then
   echo "mutant g06-park: executed -run pattern not found in justfile — the mutant misread the recipe" >&2
   exit 1
 fi
-if ! grep -qF "${head_anchor}" "${f}"; then
+if ! grep -qF -- "${head_anchor}" "${f}"; then
   echo "mutant g06-park: the unreachable heading not found in justfile — the mutant misread the recipe" >&2
   exit 1
 fi
@@ -35,11 +35,11 @@ perl -0pi -e "s#\Q${head_anchor}\E#${parked}#" "${f}"
 
 # Verify BOTH halves landed, against the file's bytes. A mutant that mutates nothing and reports success
 # is docs/04 #3 — the defect this whole regime was built to catch.
-if grep -qF 'TestGGOb_MaxScreeningBlocksUnsafe|TestGGOd' "${f}"; then
+if grep -qF -- 'TestGGOb_MaxScreeningBlocksUnsafe|TestGGOd' "${f}"; then
   echo "mutant g06-park: the gate is STILL in the executed -run pattern" >&2
   exit 1
 fi
-if ! grep -qF 'go test -tags gate -count=1 -run TestGGOb ./gates/guard-output/' "${f}"; then
+if ! grep -qF -- 'go test -tags gate -count=1 -run TestGGOb ./gates/guard-output/' "${f}"; then
   echo "mutant g06-park: the parked entry was NOT inserted" >&2
   exit 1
 fi

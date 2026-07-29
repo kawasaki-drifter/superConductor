@@ -17,14 +17,14 @@ head_anchor='echo "== TRIPWIRES — unreachable-per-round (LIVE hardware / unbui
 parked="${head_anchor}
     echo \"  guard-wire-withholds-block -> guard-output/TestGGOWireB (LIVE)  go test -tags gate -count=1 -run TestGGOWireB_UnsafeOperatorFacingWithheld ./gates/guard-output/\""
 
-if ! grep -qF "${head_anchor}" "${f}"; then
+if ! grep -qF -- "${head_anchor}" "${f}"; then
   echo "mutant g06-park-index-line: the unreachable heading not found in justfile — misread the recipe" >&2
   exit 1
 fi
 
 perl -0pi -e "s#\Q${head_anchor}\E#${parked}#" "${f}"
 
-if ! grep -qF 'go test -tags gate -count=1 -run TestGGOWireB_UnsafeOperatorFacingWithheld ./gates/guard-output/' "${f}"; then
+if ! grep -qF -- 'go test -tags gate -count=1 -run TestGGOWireB_UnsafeOperatorFacingWithheld ./gates/guard-output/' "${f}"; then
   echo "mutant g06-park-index-line: the parked entry was NOT inserted" >&2
   exit 1
 fi

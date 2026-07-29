@@ -1,3 +1,17 @@
+//go:build gate
+
+// ADDED 2026-07-29 (H-l23e, the builder's, open for FOUR rounds and reported in every REPORT since —
+// gates/ is the reviewer's, so the builder could not close it). Without this line the file compiles into
+// the UNTAGGED build, where `scanVolumeForCanary` — which lives in a `//go:build gate` file — does not
+// exist, so `just test` and `golangci-lint run ./...` were permanently RED with `undefined:
+// scanVolumeForCanary`. A red that is always red is read as background noise, which is how a real one
+// stops being read (docs/06, never-fired vs working).
+//
+// Nothing about WHAT this gate observes changes: it only ever ran under `-tags gate`, where it compiles
+// exactly as before. Its substance is separately OPEN as `24CANARY-P1` (the scan walks a `t.TempDir()`
+// over an A03-dead store, so the "whole-volume" claim in the comment below is not what it does) — that is
+// a REVIEWER-lane finding and this line neither fixes nor forecloses it.
+
 package l23gate
 
 import (

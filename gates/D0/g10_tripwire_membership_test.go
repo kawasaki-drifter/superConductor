@@ -230,6 +230,37 @@ var declaredIndex = []declaredObs{
 	// "destroying the key destroys the data" a claim the box asserts rather than one it checks.
 	{label: "zeroize-observes-the-key-is-GONE (§3 #1): PersistentKeyPresent", want: 2, sec3: 1,
 		run: "TestG_L23p_", pkg: "./gates/L2.3/"},
+	// DECLARED FIRST, 2026-07-29, OPEN-FINDINGS 24ZERO-P3 — the THIRD half. Same order and the same reason
+	// as the three lines above: the justfile line does not exist yet, G0.10 is RED until the builder writes
+	// it, and a builder may not add an `obs` line the reviewer has not declared (G0.10 `smuggled-in`).
+	// gates/zeroize-plaintext/CONTRACT.md §4 records this declaration as OWED AT ACCEPTANCE and the
+	// reviewer's, so this is a debt being paid rather than a new claim.
+	//
+	// WHAT IT CARRIES. The two lines above observe the mission's KEY halves. This one observes the half
+	// that is the mission itself: the decrypted working DB on the RAM scratch. Measured (prover pass 35):
+	// `SealedDB.Scrub()` returned over a real /Volumes/sc-*/work.db of 61440 bytes with the mission canary
+	// in it, and /v1/operator/zeroize answered 200 {"zeroized":true}. In PBKDF2 mode the two key halves do
+	// not exist at all, so this is the box's ENTIRE reach and the shred's whole verdict rests on it.
+	//
+	// WHY THE SELECTION IS a…f AND NOT a…i. G-PT-g, G-PT-h and G-PT-i need a mountable RAM scratch and
+	// SKIP where the host has none. Declaring them here would force `--skip unreachable` onto this line,
+	// and that flag is the escape token 24SEAL-P4 was about — it turns a RED into an exit-0 the day any
+	// member starts skipping. G-PT-a…G-PT-f are pure filesystem, need no hdiutil, no Enclave, no keychain
+	// and no network, and carry the finding on their own: the destruction reports a survivor, an ordinary
+	// shred succeeds and takes the sidecars, and the observation tells present, sidecar-only, cannot-tell
+	// and genuinely-empty apart. So the line is UNCONDITIONAL, with no `--skip`, and the hardware half
+	// stays out of the round's claims rather than being smuggled in behind a flag.
+	//
+	// `--want 6`, MEASURED not assumed — `scripts/tripwire-observe.sh --want 6 --run 'TestGPT[abcdef]_'`
+	// printed `green (6/6 EXECUTED this round)` at ec74718. G-PT-d has three subtests and they do NOT
+	// count: the observer reads test2json events for the selection, and the arithmetic is over top-level
+	// tests. Recorded because a `want` guessed at 9 would have cost the builder a round.
+	//
+	// `sec3: 1` for the same sentence as its neighbours: a zeroize that reports success over a mission
+	// still readable on a mounted scratch is "destroying the key destroys the data" made false at the
+	// confirm boundary — and here it is false about the plaintext directly, with no key involved.
+	{label: "zeroize-destroys-the-WORKING-PLAINTEXT (§3 #1): ShredCorpusFile, WorkingPlaintextGone", want: 6, sec3: 1,
+		run: "TestGPT[abcdef]_", pkg: "./gates/zeroize-plaintext/"},
 }
 
 // parkedSection3 records the §3 properties that NO deterministic round can observe, each with the marker

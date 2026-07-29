@@ -268,6 +268,30 @@ func LoadOrCreatePersistentKey(tag, accessGroup string) (*PersistentKey, error) 
 	defer C.free(unsafe.Pointer(cgrp))
 
 	if k := C.l23_persist_find(ctag, cgrp); C.l23_isnull(k) == 0 {
+		// OPEN-FINDINGS 24SEAL-P5. This is the REOPEN branch — the one every restart of a provisioned
+		// mission takes — and it used to return the found key with nothing between. The refusal below is
+		// the same one the CREATE branch has carried since the beginning; the asymmetry was the whole
+		// defect. The find query constrains class, tag, key type and access group but NOT
+		// kSecAttrTokenID, so an Enclave key and a SOFTWARE key under one tag are the same key to it: the
+		// prover planted a software P-256 key under the product's own tag and access group, unbundled,
+		// with no identity or entitlement, and the reopen path handed back the attacker's chosen DEK.
+		//
+		// A software key is EXPORTABLE (96 bytes of private key came out of the planted one), so
+		// DeletePersistentKey shreds NOTHING and docs/00 §3's "destroying the key destroys the data —
+		// mathematically, not physically" is void for any mission reopened under one, while the box
+		// reports SE custody throughout. It needs no adversary to arrive first: the create-time check
+		// protects only the FIRST boot, so if a key of the wrong kind ever lands under that tag — a
+		// rollback, a restored keychain, a host where SE creation degrades — every later reopen accepted
+		// it silently and forever. A transient defect frozen into permanent state.
+		//
+		// RELEASE, NEVER DELETE. l23_release drops our CFTypeRef; the keychain item stays exactly where it
+		// was. A loader that shredded a key it disliked would convert a refusal into an unconfirmed wipe
+		// of whatever that key protected — the automatic trigger docs/00 §3 rules out. G-L23n asserts the
+		// key is still there afterwards.
+		if C.l23_is_se_resident(k) != 1 {
+			C.l23_release(k)
+			return nil, ErrNotSEResident
+		}
 		return &PersistentKey{k}, nil
 	}
 	var code C.long

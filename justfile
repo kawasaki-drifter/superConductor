@@ -253,6 +253,23 @@ tripwire:
     obs --label "seal-persistent-fails-closed (§3 #1): SealDEKPersistent, UnsealDEKPersistent" --want 3 \
         --run 'TestG_L23m_' --pkg ./gates/L2.3/ \
         --teeth 'g-l23m-persistent-wrap-accepts-software-key'
+    # OPEN-FINDINGS 24SEAL-P5. The two lines above observe this family's REFUSALS — wrap given a non-SE
+    # key, unwrap given a blob that does not authenticate. Neither touches the LOADER, and the loader is
+    # where 24SEAL-P5 lived: it enforced SE-residency on the branch that MINTS a key and not on the branch
+    # that REOPENS one, which is the branch every restart of a provisioned mission takes. G-L23n plants a
+    # software P-256 key under the product's own tag and access group and asks the SHIPPING loader for it,
+    # so this is the reopen branch executed with the state the defect needs — the state no gate had ever
+    # constructed, which is why four mechanisms walked past it. Unconditional and no `--skip`, like its two
+    # neighbours: it needs no signing identity, no Enclave, no entitlement and no network, and it runs in
+    # 0.07s. No `--teeth` yet — the mutant for this gate is owed at acceptance (REVIEW-24SEAL-P5 §6).
+    #
+    # The `--run` selector sits on the SAME PHYSICAL LINE as the `obs` call and not on the continuation
+    # where the two lines above put theirs. G-L23n's fix-property-(3) check reads the recipe with
+    # os.ReadFile and does NOT join `\` continuations, so it requires `obs ` and `TestG_L23n_` in one line;
+    # gates/D0's G0.10 scanner does join them, so this form satisfies both. (The remediation text printed
+    # by the gate itself prescribes the wrapped form, which that same gate then rejects — reported.)
+    obs --label "seal-persistent-loader-fails-closed (§3 #1): LoadOrCreatePersistentKey REOPEN branch" --want 2 --run 'TestG_L23n_' \
+        --pkg ./gates/L2.3/
     # WHICH SEAL FAMILY TRIPWIRE #1 OBSERVED, AND WHICH ONE THE PRODUCT SHIPS (OPEN-FINDINGS 24SEAL-P2).
     #
     # `go tool nm` on the built cmd/scd is the oracle, not anyone's reading of the source: Go's linker prunes
@@ -270,8 +287,13 @@ tripwire:
     # invent a recovery procedure that does not exist, which is worse than the silence it fills.
     echo "  seal-persistent POSITIVE round-trip -> services/seal, the SUCCESS direction only  UNREACHABLE-PER-ROUND"
     echo "                                        A DEK wrapped to a REAL SE-resident persistent key and unwrapped back to the same bytes, plus the"
-    echo "                                        post-create residency check inside the persistent key LOADER. NARROW BY CONSTRUCTION (24SEAL-P4): the"
-    echo "                                        two lines above observe this same family's REFUSALS every round, on this host, in hundredths of a"
+    echo "                                        post-create residency check on LoadOrCreatePersistentKey's MINT branch ALONE. NARROWED AGAIN"
+    echo "                                        (24SEAL-P5): the loader has TWO branches and the previous wording said 'inside the persistent key"
+    echo "                                        LOADER', which parked both. Its REOPEN branch — taken on every restart of a provisioned mission —"
+    echo "                                        is observed by the third line above in EVERY round, on this host, and is not parked by this line."
+    echo "                                        Naming the function where only one of its branches is unobservable is how 24SEAL-P5 came to exist"
+    echo "                                        underneath 24SEAL-P4's own correction. NARROW BY CONSTRUCTION (24SEAL-P4): the"
+    echo "                                        three lines above observe this same family's REFUSALS every round, on this host, in hundredths of a"
     echo "                                        second. Minting the key is what needs the signed bundle — measured, unsigned and plain-signed both"
     echo "                                        give OSStatus -25308, and a keychain access group without a provisioning profile is AMFI SIGKILL 137"
     echo "                                        before main. Revival condition: gates/L2.3/CONTRACT.md (24SIGN-P1 / 24BUNDLE-P1)."

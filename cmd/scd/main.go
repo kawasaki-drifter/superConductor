@@ -13,16 +13,17 @@ package main
 
 import (
 	"context"
+	"crypto/ed25519"
 	"crypto/rand"
 	"crypto/subtle"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"flag"
 	"fmt"
 	"log"
 	"net"
 	"net/http"
-	"crypto/ed25519"
 	"os"
 	"os/signal"
 	"path/filepath"
@@ -32,6 +33,7 @@ import (
 	"superconductor/api/envelope"
 	"superconductor/api/wire"
 	"superconductor/core/capability"
+	"superconductor/core/cryptoshred"
 	"superconductor/services/knowledge"
 	"superconductor/services/operator"
 	"superconductor/services/router"
@@ -123,11 +125,13 @@ func main() {
 	// paths are explicit; there is NO defaulted seal-that-does-nothing (v2 antipattern #1).
 	var store *knowledge.Store
 	var sealed *knowledge.SealedStore
-	var keyShred func() error // SE-custody crypto-shred (nil in PBKDF2 mode); composed into the zeroize effect
+	// The SE-custody halves of the crypto-shred (EMPTY in PBKDF2 mode); composed with the mission's
+	// working-plaintext half into the zeroize effect below.
+	var keyHalves []cryptoshred.Half
 	storePath := filepath.Join(*runDir, "store.db")
 	if *missionKeyFile != "" {
 		var perr error
-		store, sealed, keyShred, perr = provisionSealedStore(storePath, *missionKeyFile, *missionID, *seCustody)
+		store, sealed, keyHalves, perr = provisionSealedStore(storePath, *missionKeyFile, *missionID, *seCustody)
 		if perr != nil {
 			// Fail-closed: a mission we cannot seal is not served (no unsealed fallback — G-L23h guards this).
 			log.Fatalf("scd: provision sealed store (mission %q): %v", *missionID, perr)
@@ -155,7 +159,7 @@ func main() {
 	}
 
 	s := &server{reg: reg, token: token, provisionStagingDir: *provisionStagingDir, loadoutPath: *loadoutFile}
-	s.store.Store(store)             // the cold served store, swappable by a provision/ingest reopen (Q2)
+	s.store.Store(store)                // the cold served store, swappable by a provision/ingest reopen (Q2)
 	s.loadout.Store(&router.Manifest{}) // empty cold roster until a provision/refresh reopens it (Q2)
 
 	// Q2 (24PROV-P1): how a provision/ingest reopens the SERVED store in THIS process. A SEALED mission
@@ -167,13 +171,25 @@ func main() {
 		sealedStore := sealed
 		s.reopenStore = func(stagingCorpusPath string) (*knowledge.Store, error) {
 			st, rerr := sealedStore.ReopenCorpus(stagingCorpusPath)
-			if rerr != nil {
-				return nil, rerr
+			if st == nil {
+				return nil, rerr // the swap did NOT happen: the old store is untouched and still serving
 			}
+			// PAST THIS POINT THE SWAP HAS COMMITTED. A non-nil store with a non-nil error is the honest
+			// shape of "the new corpus is serving AND some mission plaintext survived the swap" — the
+			// caller publishes the store and still refuses to call the ingest clean.
+			//
 			// The plaintext staging corpus (basename corpus.db) must not survive at rest for a sealed
-			// mission — it has already been copied onto the RAM-scratch working DB and sealed at rest.
-			knowledge.ShredCorpusFile(stagingCorpusPath)
-			return st, nil
+			// mission — it has already been copied onto the RAM-scratch working DB and sealed at rest
+			// (docs/00 §3). Its destruction returns an error naming what was still there, and that error
+			// is no longer dropped (OPEN-FINDINGS 24ZERO-P3): this call site used to be a bare
+			// `knowledge.ShredCorpusFile(stagingCorpusPath)` with no value to ignore, so a staging corpus
+			// that could not be unlinked left the mission's content readable in the clear on durable
+			// storage while /v1/provision/ingest answered {"ingested":true}.
+			if serr := knowledge.ShredCorpusFile(stagingCorpusPath); serr != nil {
+				rerr = errors.Join(rerr, fmt.Errorf("the served store WAS reopened, but the plaintext staging "+
+					"corpus survived its shred — the mission's content is readable at rest: %w", serr))
+			}
+			return st, rerr
 		}
 	} else {
 		s.reopenStore = func(stagingCorpusPath string) (*knowledge.Store, error) {
@@ -204,28 +220,31 @@ func main() {
 			s.opShell = operator.NewShell(pub, nil)
 			log.Printf("scd: operator op-access trigger ARMED (24OPACC-P1) — /v1/operator/op-access accepts a signed OpAccess grant; zeroize has nothing to shred on a cold box (501)")
 		} else {
-			// The COMPLETE crypto-shred: sealed.Zeroize destroys the mlock'd DEK + scrubs the working
-			// plaintext; keyShred (SE-custody only) deletes the persistent SE key + wrapped blob so the DEK
-			// cannot be re-derived — the GENUINE crypto-shred. In PBKDF2 mode keyShred is nil: the box scrubs
-			// its plaintext but CANNOT destroy the operator's key material (it lives outside the box), so the
-			// operator must destroy their material file for true irreversibility. This limit is logged.
+			// The COMPLETE crypto-shred, as ONE composition over THREE halves (OPEN-FINDINGS 24ZERO-P3,
+			// gates/zeroize-plaintext/CONTRACT.md §3): the persistent SE key and the wrapped-DEK blob, so
+			// the DEK cannot be re-derived, AND the mission's WORKING PLAINTEXT — the decrypted store on
+			// the RAM scratch, which is the mission itself in the clear. In PBKDF2 mode the two key halves
+			// are absent (the operator's key material lives outside the box and only they can destroy it,
+			// which is logged below), so the shred is the plaintext half ALONE — genuinely attempted,
+			// independently observed, honestly reported.
 			//
-			// THE ORDER IS LOAD-BEARING AND SO IS THE RETURN (OPEN-FINDINGS 24ZERO-P2). sealed.Zeroize
-			// runs first because it is the plaintext scrub and it cannot fail — and its success is not
-			// evidence about either half of the key shred, which is exactly the misreading that let the
-			// box look destroyed while the mission stayed recoverable. keyShred's error is returned
-			// UNCHANGED: it is a core/cryptoshred refusal naming the halves that survived, the shell
-			// surfaces it (gates/operator G-OP-e), and handleOperatorZeroize turns it into a 500 that
-			// names them rather than {"zeroized":true}.
-			shredEffect := func() error {
-				sealed.Zeroize()
-				if keyShred != nil {
-					return keyShred()
-				}
-				return nil
-			}
-			if keyShred == nil {
-				log.Printf("scd: zeroize is PBKDF2-mode — the box scrubs plaintext + destroys the in-memory key, but true crypto-shred also needs the OPERATOR to destroy the key material file (outside the box). Use -se-custody for a genuine box-only crypto-shred.")
+			// WHAT THIS REPLACED, AND WHY THE THIRD HALF IS NOT OPTIONAL. What stood here was
+			// `sealed.Zeroize()` — a call with NO RETURN VALUE — above `if keyShred != nil { return
+			// keyShred() }; return nil`, under a comment saying the plaintext scrub "cannot fail". It can,
+			// and the prover ran it: SealedDB.Scrub returned over a real RAM-backed mission scratch whose
+			// /Volumes/sc-*/work.db was 61440 bytes with the mission canary in it. The discipline 24ZERO-P2
+			// installed is "its error is never discarded" — a rule about ERROR VALUES that could never
+			// reach a function returning none. In PBKDF2 mode that made this closure `return nil`
+			// UNCONDITIONALLY over the one step nothing observed.
+			//
+			// The composition's error is returned UNCHANGED: it is a core/cryptoshred refusal naming the
+			// halves that survived, the shell surfaces it (gates/operator G-OP-e), and
+			// handleOperatorZeroize turns it into a 500 that names them rather than {"zeroized":true}.
+			shredHalves := append([]cryptoshred.Half{}, keyHalves...)
+			shredHalves = append(shredHalves, sealed.ShredHalf())
+			shredEffect := func() error { return cryptoshred.Shred(shredHalves...) }
+			if len(keyHalves) == 0 {
+				log.Printf("scd: zeroize is PBKDF2-mode — the box destroys the in-memory key and the working plaintext (observed), but true crypto-shred also needs the OPERATOR to destroy the key material file (outside the box). Use -se-custody for a genuine box-only crypto-shred.")
 			}
 			s.opShell = operator.NewShell(pub, shredEffect)
 			log.Printf("scd: operator zeroize trigger ARMED (24ZERO-P1) — /v1/operator/zeroize accepts a signed Zeroize grant")

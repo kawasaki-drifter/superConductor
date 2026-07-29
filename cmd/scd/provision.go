@@ -142,9 +142,15 @@ func deriveMissionDEK(material []byte, missionID string) ([]byte, error) {
 // (for sealing Close + zeroize). The record anchor MAC key is installed so tamper-evidence is AUTHENTICATED
 // (24REC-P2), not merely structural. Fail-closed: any error returns no store (the caller refuses to serve
 // a mission it could not seal — it does NOT fall back to an unsealed Open, which G-L23h would catch).
-func provisionSealedStore(sealedPath, keyFile, missionID string, seCustody bool) (*knowledge.Store, *knowledge.SealedStore, func() error, error) {
+func provisionSealedStore(sealedPath, keyFile, missionID string, seCustody bool) (*knowledge.Store, *knowledge.SealedStore, []cryptoshred.Half, error) {
 	var dek []byte
-	var keyShred func() error // SE-custody crypto-shred (delete SE key + blob); nil in PBKDF2 mode
+	// keyHalves are the SE-custody halves of the crypto-shred (the persistent SE key and the wrapped-DEK
+	// blob at rest); EMPTY in PBKDF2 mode. They are returned as HALVES rather than as a pre-composed
+	// `func() error` because the mission's working plaintext is a third half of the SAME composition
+	// (gates/zeroize-plaintext/CONTRACT.md §3): two `cryptoshred.Shred` calls would produce two refusals,
+	// and an operator at the confirm boundary needs ONE report naming every part of the mission that
+	// survived, in one order, with one count.
+	var keyHalves []cryptoshred.Half
 	if seCustody {
 		// Model A: persistent Secure-Enclave custody. The DEK is SE-wrapped at rest (24WIRE-P1 part 2);
 		// the wrapped blob lives beside the sealed store. keyFile is not read in this mode — the SE key IS
@@ -156,10 +162,11 @@ func provisionSealedStore(sealedPath, keyFile, missionID string, seCustody bool)
 		if derr != nil {
 			return nil, nil, nil, derr
 		}
-		// keyShred is the SE-custody crypto-shred: delete the persistent SE key (the DEK cannot be
-		// unwrapped after) AND remove the wrapped-DEK blob at rest. This is a GENUINE crypto-shred —
-		// nothing re-derives the DEK (24WIRE-P1 part 2, proven on hardware). Composed into the runtime
-		// zeroize effect by main. keyShred stays set (SE mode); PBKDF2 mode leaves it nil (see below).
+		// These are the SE-custody halves of the crypto-shred: delete the persistent SE key (the DEK cannot
+		// be unwrapped after) AND remove the wrapped-DEK blob at rest. That is a GENUINE crypto-shred —
+		// nothing re-derives the DEK (24WIRE-P1 part 2, proven on hardware). Composed with the mission's
+		// working-plaintext half into the runtime zeroize effect by main. PBKDF2 mode leaves them EMPTY
+		// (see below) and the plaintext half stands alone.
 		//
 		// OPEN-FINDINGS 24ZERO-P2. What stood here was three statements with no error variable in
 		// scope — `shred()`, `_ = os.Remove(wrappedPath)`, `return nil` — so `/v1/operator/zeroize`
@@ -172,48 +179,46 @@ func provisionSealedStore(sealedPath, keyFile, missionID string, seCustody bool)
 		// and what remains here is the two halves' wiring: each is a thing to destroy plus an
 		// INDEPENDENT observation of whether it is still there.
 		keyID, keyGroup := seCustodyKeyID(missionID), seCustodyGroup()
-		keyShred = func() error {
-			return cryptoshred.Shred(
-				cryptoshred.Half{
-					Name:    "Secure-Enclave wrapping key",
-					Destroy: shred,
-					// The product's OWN query, never a second implementation of it: Gone must be able
-					// to disagree with Destroy, and it cannot do that if it is the same call. It
-					// answers (false, err) when the keychain cannot say — cryptoshred treats that as a
-					// survivor, which is the only safe reading of "I could not look".
-					Gone: func() (bool, error) {
-						present, perr := seal.PersistentKeyPresent(keyID, keyGroup)
-						if perr != nil {
-							return false, perr
-						}
-						return !present, nil
-					},
+		keyHalves = []cryptoshred.Half{
+			{
+				Name:    "Secure-Enclave wrapping key",
+				Destroy: shred,
+				// The product's OWN query, never a second implementation of it: Gone must be able
+				// to disagree with Destroy, and it cannot do that if it is the same call. It
+				// answers (false, err) when the keychain cannot say — cryptoshred treats that as a
+				// survivor, which is the only safe reading of "I could not look".
+				Gone: func() (bool, error) {
+					present, perr := seal.PersistentKeyPresent(keyID, keyGroup)
+					if perr != nil {
+						return false, perr
+					}
+					return !present, nil
 				},
-				cryptoshred.Half{
-					Name: "wrapped-DEK blob",
-					// ENOENT is tolerated for the same reason DeletePersistentKey tolerates -25300:
-					// idempotency. An operator who fires zeroize twice must not be told the second
-					// attempt failed — but the tolerance is on the DESTROY, never on the observation.
-					Destroy: func() error {
-						if rerr := os.Remove(wrappedPath); rerr != nil && !errors.Is(rerr, fs.ErrNotExist) {
-							return rerr
-						}
-						return nil
-					},
-					// os.Lstat, not os.Stat: absence is a property of the directory entry, and a
-					// dangling symlink left behind by a partial removal is not an absence
-					// (gates/provision-dek/CONTRACT.md row 6, the same distinction 24PROV-P5 turned on).
-					Gone: func() (bool, error) {
-						if _, serr := os.Lstat(wrappedPath); serr != nil {
-							if errors.Is(serr, fs.ErrNotExist) {
-								return true, nil
-							}
-							return false, serr
-						}
-						return false, nil
-					},
+			},
+			{
+				Name: "wrapped-DEK blob",
+				// ENOENT is tolerated for the same reason DeletePersistentKey tolerates -25300:
+				// idempotency. An operator who fires zeroize twice must not be told the second
+				// attempt failed — but the tolerance is on the DESTROY, never on the observation.
+				Destroy: func() error {
+					if rerr := os.Remove(wrappedPath); rerr != nil && !errors.Is(rerr, fs.ErrNotExist) {
+						return rerr
+					}
+					return nil
 				},
-			)
+				// os.Lstat, not os.Stat: absence is a property of the directory entry, and a
+				// dangling symlink left behind by a partial removal is not an absence
+				// (gates/provision-dek/CONTRACT.md row 6, the same distinction 24PROV-P5 turned on).
+				Gone: func() (bool, error) {
+					if _, serr := os.Lstat(wrappedPath); serr != nil {
+						if errors.Is(serr, fs.ErrNotExist) {
+							return true, nil
+						}
+						return false, serr
+					}
+					return false, nil
+				},
+			},
 		}
 	} else {
 		material, err := os.ReadFile(keyFile) // #nosec G304 -- operator-supplied path by flag
@@ -226,11 +231,16 @@ func provisionSealedStore(sealedPath, keyFile, missionID string, seCustody bool)
 		if derr != nil {
 			return nil, nil, nil, derr
 		}
-		// PBKDF2 mode: keyShred stays nil. The box CANNOT crypto-shred the DEK source here — the operator's
-		// key material lives OUTSIDE the box (a file the operator supplied), so sealed.Zeroize (destroy the
-		// mlock'd key + scrub working plaintext) is the box's whole reach. True irreversibility in this mode
-		// requires the OPERATOR to destroy their material file; the box cannot. This is an HONEST LIMIT of
-		// software-key custody — SE custody (-se-custody) is the genuine crypto-shred (keyShred non-nil).
+		// PBKDF2 mode: keyHalves stays EMPTY. The box CANNOT crypto-shred the DEK source here — the
+		// operator's key material lives OUTSIDE the box (a file the operator supplied), so the mission's
+		// WORKING PLAINTEXT half (SealedStore.ShredHalf: destroy the mlock'd key + scrub the plaintext, and
+		// then OBSERVE that it is gone) is the box's whole reach. True irreversibility in this mode requires
+		// the OPERATOR to destroy their material file; the box cannot. This is an HONEST LIMIT of
+		// software-key custody — SE custody (-se-custody) is the genuine crypto-shred.
+		//
+		// It is also why 24ZERO-P3 is worst HERE: with no key halves, `shredEffect` returned nil
+		// UNCONDITIONALLY and the entire zeroize verdict rested on the one step nothing observed. The shred
+		// is now one half — genuinely attempted, independently observed, honestly reported.
 	}
 	defer scrub(dek)
 
@@ -252,7 +262,7 @@ func provisionSealedStore(sealedPath, keyFile, missionID string, seCustody bool)
 		return nil, nil, nil, fmt.Errorf("install record anchor key: %w", err)
 	}
 
-	return sealed.Store, sealed, keyShred, nil
+	return sealed.Store, sealed, keyHalves, nil
 }
 
 // scrub zeroes a byte slice (best-effort key hygiene for the derived DEK / material copies).

@@ -11,9 +11,13 @@ package knowledge
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
+
+	"superconductor/core/cryptoshred"
 )
 
 // SealedStore is a knowledge Store plus its sealed-at-rest backing and RAM scratch.
@@ -22,7 +26,12 @@ type SealedStore struct {
 	sealed      *SealedDB
 	key         *MissionKey
 	scratchDir  string
-	scratchStop func() // detaches the RAM disk; nil if none
+	// scratchStop detaches the RAM disk and reports whether it managed to; nil if none, and set to nil
+	// once it has SUCCEEDED. That is not tidiness: Zeroize is reachable twice on one mission (an operator
+	// who re-fires zeroize, and cryptoshred calling Destroy on a half whose mission is already destroyed),
+	// and a detach of an already-detached device fails — reporting THAT as a surviving half would make a
+	// completed crypto-shred read as a partial one.
+	scratchStop func() error
 	// anchorKey retains the record-anchor MAC key (24REC-P2) so an online corpus reopen (ReopenCorpus)
 	// can re-install it on the fresh working store — a reopen must not silently downgrade the mission's
 	// record anchor from a FORGE-resistant HMAC back to the structural tag. (Authentication defeats a FORGED
@@ -116,8 +125,18 @@ func (s *SealedStore) ReopenCorpus(plaintextCorpusPath string) (*Store, error) {
 	s.sealed.bindStore(st.Close)
 	old := s.Store
 	s.Store = st
-	_ = old.Close()
-	shredDBFiles(oldWork)
+	closeErr := old.Close()
+	shredErr := shredDBFiles(oldWork)
+	if closeErr != nil || shredErr != nil {
+		// THE SWAP HAS COMMITTED — st is serving and the returned store is non-nil, which is how the caller
+		// tells this apart from the fail-closed refusals above (those return a nil store and leave the OLD
+		// one serving). What failed is the destruction of the PRIOR working plaintext, and it is reported
+		// rather than dropped: a reopen that leaves the previous mission snapshot readable on the scratch is
+		// the 24ZERO-P3 shape one path over, and this call site used to be `shredDBFiles(oldWork)` with no
+		// value to ignore.
+		return st, fmt.Errorf("knowledge: reopen: the swap COMMITTED and the new corpus is serving, but the "+
+			"PRIOR working plaintext survived it at %q: %w", oldWork, errors.Join(closeErr, shredErr))
+	}
 	return st, nil
 }
 
@@ -147,32 +166,38 @@ func OpenSealed(sealedPath string, dek []byte, missionID string, scratchSizeMB i
 		key.destroy()
 		return nil, fmt.Errorf("knowledge: RAM scratch (fail-closed, no durable fallback): %w", rerr)
 	}
-	if !scratchIsRAMBacked(scratchDir) {
-		if stop != nil {
-			stop()
+	// detachOnFailure tears the scratch down on an open path that is about to refuse. Its failure is JOINED
+	// into the refusal rather than dropped: a mission that could not be opened AND whose scratch is still
+	// mounted is a mounted volume nobody now holds a handle to (OPEN-FINDINGS 24ZERO-P3, fix property 3).
+	detachOnFailure := func() error {
+		if stop == nil {
+			return nil
 		}
+		if err := stop(); err != nil {
+			return fmt.Errorf("and the scratch %q could not be detached either: %w", scratchDir, err)
+		}
+		return nil
+	}
+	if !scratchIsRAMBacked(scratchDir) {
+		derr := detachOnFailure()
 		key.destroy()
-		return nil, fmt.Errorf("knowledge: scratch %q is not RAM-backed — refusing (plaintext must not touch durable storage)", scratchDir)
+		return nil, errors.Join(fmt.Errorf("knowledge: scratch %q is not RAM-backed — refusing (plaintext must not touch durable storage)", scratchDir), derr)
 	}
 
 	workPath := filepath.Join(scratchDir, "work.db")
 	sdb, err := OpenSealedDB(sealedPath, workPath, key)
 	if err != nil {
-		if stop != nil {
-			stop()
-		}
+		derr := detachOnFailure()
 		key.destroy()
-		return nil, fmt.Errorf("knowledge: open sealed db: %w", err)
+		return nil, errors.Join(fmt.Errorf("knowledge: open sealed db: %w", err), derr)
 	}
 
 	st, err := Open(sdb.WorkPath())
 	if err != nil {
-		sdb.Scrub()
-		if stop != nil {
-			stop()
-		}
+		serr := sdb.Scrub()
+		derr := detachOnFailure()
 		key.destroy()
-		return nil, fmt.Errorf("knowledge: open working store: %w", err)
+		return nil, errors.Join(fmt.Errorf("knowledge: open working store: %w", err), serr, derr)
 	}
 	// Register the sqlite closer so an emergency Scrub closes the connection BEFORE shredding
 	// (else a later close flushes cached plaintext pages back to disk, undoing the shred).
@@ -194,22 +219,87 @@ func (s *SealedStore) Close() error {
 	if err := s.sealed.Seal(); err != nil {
 		return err
 	}
-	if s.scratchStop != nil {
-		s.scratchStop()
+	if err := s.detachScratch(); err != nil {
+		return err
 	}
 	s.key.destroy()
 	return nil
 }
 
-// Zeroize crypto-shreds: destroys the DEK and scrubs the working plaintext WITHOUT sealing. After this
-// the sealed ciphertext file cannot be decrypted by anyone — the mission data is unrecoverable.
-// (The SE wrapping key deletion is the caller's paired act via services/seal; destroying this DEK makes
-// the in-flight working copy and the mounted RAM disk unrecoverable immediately.)
-func (s *SealedStore) Zeroize() {
-	s.sealed.Scrub() // closes sqlite, overwrites working DB + journal/WAL sidecars
-	if s.scratchStop != nil {
-		s.scratchStop() // detach the RAM disk
+// detachScratch tears the mission's RAM scratch down ONCE and reports whether it managed to. The stop
+// func is cleared only on success, so a failure stays retryable and a success is never re-attempted —
+// a second detach of an already-detached device fails, and that failure would otherwise be reported as a
+// surviving half of a crypto-shred that in fact completed.
+func (s *SealedStore) detachScratch() error {
+	if s.scratchStop == nil {
+		return nil
 	}
-	s.key.destroy() // crypto-shred the DEK
-	_ = os.Remove(s.sealed.WorkPath())
+	if err := s.scratchStop(); err != nil {
+		return fmt.Errorf("the mission scratch volume %q could not be detached — the working plaintext is "+
+			"STILL MOUNTED: %w", s.scratchDir, err)
+	}
+	s.scratchStop = nil
+	return nil
+}
+
+// Zeroize crypto-shreds: destroys the DEK and the working plaintext WITHOUT sealing. After this the
+// sealed ciphertext file cannot be decrypted by anyone — the mission data is unrecoverable. (The SE
+// wrapping key deletion is the caller's paired act via services/seal; destroying this DEK makes the
+// in-flight working copy and the mounted RAM disk unrecoverable immediately.)
+//
+// IT RETURNS A NON-NIL ERROR NAMING WHAT SURVIVED if any part of the destruction failed, and this used to
+// return NOTHING — OPEN-FINDINGS 24ZERO-P3. Measured on a real RAM-backed mission scratch: Scrub returned,
+// /Volumes/sc-*/work.db was 61440 bytes with the mission canary in it, and shredEffect answered `<nil>` to
+// /v1/operator/zeroize. Every step below can fail on the box the operator is about to lose — a locked or
+// captured appliance is exactly where an unlink is refused and a volume will not detach.
+//
+// IT DESTROYS; IT DOES NOT OBSERVE. The observation is ShredHalf().Gone, and keeping them apart is the
+// point: a Destroy that reports on itself is precisely the evidence 24ZERO-P2 exists to stop accepting.
+func (s *SealedStore) Zeroize() error {
+	var problems []error
+	// closes sqlite, overwrites working DB + journal/WAL sidecars
+	if err := s.sealed.Scrub(); err != nil {
+		problems = append(problems, err)
+	}
+	// "the volume is still mounted" is "the plaintext is still there" (24ZERO-P3 fix property 3).
+	if err := s.detachScratch(); err != nil {
+		problems = append(problems, err)
+	}
+	s.key.destroy() // crypto-shred the DEK (idempotent: a re-fired zeroize must not report a second failure)
+	return errors.Join(problems...)
+}
+
+// ShredHalf returns the mission's working PLAINTEXT as the crypto-shred's third half — alongside the
+// Secure-Enclave wrapping key and the wrapped-DEK blob, which are the two halves 24ZERO-P2 wired
+// (gates/zeroize-plaintext/CONTRACT.md §3).
+//
+// WHY IT IS A HALF AT ALL. The discipline 24ZERO-P2 installed is "its error is never discarded", a rule
+// about ERROR VALUES — and Zeroize, Scrub, shredDBFiles and shredFile all returned VOID, so a rule about
+// discarded errors could never reach them. The mission's plaintext was the one part of the irreversible
+// act that nothing could observe, and in PBKDF2 mode (no key halves at all) it is the box's ENTIRE reach.
+func (s *SealedStore) ShredHalf() cryptoshred.Half {
+	return cryptoshred.Half{
+		// Verbatim, and operator-facing: this is what an operator reads in the 500 body when this half
+		// survives, and it is the only thing telling them the mission is still READABLE rather than merely
+		// still WRAPPED. The two have opposite consequences.
+		Name:    "working plaintext",
+		Destroy: s.Zeroize,
+		Gone: func() (bool, error) {
+			// The working files, INDEPENDENTLY of what the scrub thought it removed.
+			gone, err := WorkingPlaintextGone(s.sealed.WorkPath())
+			if err != nil || !gone {
+				return false, err
+			}
+			// ...AND the scratch volume itself. A mounted RAM disk is plaintext at rest whatever any
+			// function returned, and after a detach that failed there is nothing left holding it open.
+			if _, serr := os.Stat(s.scratchDir); serr != nil {
+				if errors.Is(serr, fs.ErrNotExist) {
+					return true, nil
+				}
+				return false, fmt.Errorf("the mission scratch %q: cannot tell whether it is still mounted: %w",
+					s.scratchDir, serr)
+			}
+			return false, nil
+		},
+	}
 }

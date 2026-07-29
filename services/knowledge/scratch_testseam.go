@@ -20,12 +20,18 @@ func MakeOrphanScratchForTest(t *testing.T, canary []byte) (dir, canaryPath stri
 	// as a safety net so a FAILING sweep can't leak the fixture out of the test run.
 	t.Cleanup(func() {
 		if _, statErr := os.Stat(d); statErr == nil {
-			cleanup()
+			if cerr := cleanup(); cerr != nil {
+				// A leaked RAM scratch is a plaintext leak that outlives the run, so the safety net says
+				// so rather than dropping it (the detach's error is a value now — 24ZERO-P3).
+				t.Errorf("orphan-scratch fixture %s could not be torn down: %v", d, cerr)
+			}
 		}
 	})
 	cp := filepath.Join(d, "work.db-wal")
 	if werr := os.WriteFile(cp, canary, 0o600); werr != nil {
-		cleanup()
+		if cerr := cleanup(); cerr != nil {
+			t.Errorf("orphan-scratch fixture %s could not be torn down after a failed write: %v", d, cerr)
+		}
 		return "", "", false
 	}
 	return d, cp, true

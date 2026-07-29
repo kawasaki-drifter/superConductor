@@ -77,13 +77,29 @@ func (s *server) handleProvisionIngest(w http.ResponseWriter, r *http.Request) {
 	// the served store unchanged and is a legible 500 (the staging corpus is already promoted and durable).
 	if s.reopenStore != nil {
 		newStore, rerr := s.reopenStore(stagePath)
+		// A NON-NIL STORE MEANS THE SWAP COMMITTED, whatever else went wrong, and it is published before
+		// anything else: the reopen has already closed the store that was serving, so dropping the new
+		// pointer here would leave /v1/library reading a closed handle. The two outcomes are genuinely
+		// different and are reported differently below (OPEN-FINDINGS 24ZERO-P3 — the sealed reopen's
+		// shred of the plaintext staging corpus can now FAIL AND SAY SO, and that failure happens AFTER
+		// the swap has committed).
+		if newStore != nil {
+			// Atomic pointer swap: an in-flight /v1/library read keeps the store snapshot it Loaded.
+			s.store.Store(newStore)
+		}
 		if rerr != nil {
-			log.Printf("scd: provision/ingest reopen FAILED (fail-closed, served store unchanged): %v", rerr)
-			http.Error(w, "ingest staged but the served store could not be reopened: "+rerr.Error(), http.StatusInternalServerError)
+			if newStore == nil {
+				log.Printf("scd: provision/ingest reopen FAILED (fail-closed, served store unchanged): %v", rerr)
+				http.Error(w, "ingest staged but the served store could not be reopened: "+rerr.Error(), http.StatusInternalServerError)
+				return
+			}
+			// The corpus IS serving; what failed is a destruction of mission plaintext on the irreversible
+			// path. Saying "reopen failed" here would be false, and saying nothing would be the 24ZERO-P3
+			// shape itself: an operator told {"ingested":true} while their mission sits readable at rest.
+			log.Printf("scd: provision/ingest reopen COMMITTED but mission plaintext SURVIVED: %v", rerr)
+			http.Error(w, "ingest staged and the served store was reopened, but mission plaintext survived the swap: "+rerr.Error(), http.StatusInternalServerError)
 			return
 		}
-		// Atomic pointer swap: an in-flight /v1/library read keeps the store snapshot it Loaded.
-		s.store.Store(newStore)
 	}
 	log.Printf("scd: provision/ingest OK — staging corpus written at %s and served store reopened", stagePath)
 	w.Header().Set("Content-Type", "application/json")

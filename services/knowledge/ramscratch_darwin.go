@@ -17,7 +17,12 @@ import (
 // shutdown that the shred relies on. A RAM-backed working DB is cleared by PHYSICS on power loss,
 // so a seized powered-off device retains no plaintext on durable storage; the shred becomes the
 // clean-shutdown backstop, not the primary control. No sudo required.
-func newRAMScratch(missionID string, sizeMB int) (dir string, cleanup func(), err error) {
+//
+// cleanup DETACHES the volume and RETURNS ITS ERROR (OPEN-FINDINGS 24ZERO-P3, fix property 3). It used to
+// be `_ = hdiutil detach -force`, a failure that reached the floor — but once the working plaintext is a
+// half of the crypto-shred, "the volume is still mounted" IS "the plaintext is still there", and it is the
+// state the project already sweeps for elsewhere ("a persistently-stuck orphan", SweepOrphanedScratch).
+func newRAMScratch(missionID string, sizeMB int) (dir string, cleanup func() error, err error) {
 	sectors := sizeMB * 1024 * 1024 / 512
 	out, err := exec.Command("hdiutil", "attach", "-nomount", fmt.Sprintf("ram://%d", sectors)).Output() // #nosec G204 -- fixed args
 	if err != nil {
@@ -36,7 +41,13 @@ func newRAMScratch(missionID string, sizeMB int) (dir string, cleanup func(), er
 		return "", nil, fmt.Errorf("format ram disk: %w: %s", ferr, o)
 	}
 	dir = filepath.Join("/Volumes", vol)
-	cleanup = func() { _ = exec.Command("hdiutil", "detach", "-force", node).Run() } // #nosec G204
+	cleanup = func() error {
+		out, derr := exec.Command("hdiutil", "detach", "-force", node).CombinedOutput() // #nosec G204
+		if derr != nil {
+			return fmt.Errorf("hdiutil detach -force %s: %w: %s", node, derr, strings.TrimSpace(string(out)))
+		}
+		return nil
+	}
 	return dir, cleanup, nil
 }
 

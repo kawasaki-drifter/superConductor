@@ -109,7 +109,11 @@ func StagingHalf(dir string) cryptoshred.Half
 // thing the seal exists for. The shred's failure does not mask the reopen's error: a reopen that
 // succeeded and could not shred its input returns the shred error; a reopen that failed returns its own
 // error, with the shred failure joined to it.
-func (s *SealedStore) ReopenCorpus(corpusPath string) (*SealedStore, error)   // signature UNCHANGED
+func (s *SealedStore) ReopenCorpus(corpusPath string) (*Store, error)   // signature UNCHANGED
+// ^ corrected 2026-07-29, change-log row 2: this line read (*SealedStore, error) when the contract was
+//   frozen. The shipped signature and every gate here always used (*Store, error), so it blocked nothing —
+//   but a frozen signature that is wrong in the freezing document is exactly the drift the log is for.
+//   The builder's H-stg-4; it flagged this rather than silently editing a document it may not edit.
 ```
 
 **This changes behaviour, not shape, and the cost is stated rather than discovered later:** a corrupt
@@ -183,8 +187,82 @@ before `ShredCorpusFile`"**, which is HEAD.
 
 ---
 
+## 6. AMENDMENT — the ENTRY TYPE (`24STAGE-P3`, HIGH, prover pass 38)
+
+**Authored 2026-07-29, after §3 was implemented and before any fix for this row exists.** The gates below
+were written against the row, not against a candidate fix; there is none to read.
+
+### What §1–§5 got wrong, and it is the reviewer's
+
+`24STAGE-P1` reproduced itself inside the unit that fixed it. **Every fixture §4 describes is described by
+CONTENT** — a canary-bearing `corpus.db`, `-wal`, `.staging` — **and none by TYPE.** The traversal's only
+classification is `IsDir()`, so it was never handed a third kind of entry, and a **symlink is neither a
+directory nor the plaintext it names**. MEASURED at the importable layer with the product's own
+`StagingHalf`, against flat-dir and nested-dir controls that both behaved correctly:
+
+| what was run | result |
+|---|---|
+| `Gone()` over a staging path whose final component is a **symlink** | `(false, <nil>)` — correct |
+| `Destroy()` | `<nil>` — **it unlinked the LINK** |
+| `Gone()` again | `(true, <nil>)` — the re-walk got `ErrNotExist` and read it as an absence |
+| `cryptoshred.Shred(half)` | **`<nil>`** → `200 {"zeroized":true}` |
+| `<target>/corpus.db` | **`readable=true canary=true`** |
+| a symlink INSIDE the staging dir | its target, **outside `dir`**, overwritten with random bytes; reported `nil` |
+| the boot sweep, ON THE SHIPPED BINARY | the operator's staging path **silently deleted at every boot** (`exists=false`, `nil` returned so the `log.Printf` never fired), after which every `provision/ingest` fails permanently with `sqlite3.OperationalError: unable to open database file` |
+
+**And the root cause is a sentence this contract is responsible for.** `staging_shred.go:29-32` sells ONE
+shared traversal as the safety property — *"an artefact can never be shredded but not looked for, or looked
+for but not shredded"* — which is a real and good property, **bought at the exact cost of the independence
+§3 demands**: *"`Gone` … must be able to DISAGREE."* It cannot disagree about a class of entry both
+observers misclassify. That is pass 36's *one proxy, three observers* recurring inside the unit written
+after it, **with the proxy now shared by design and argued for in a doc comment.** The builder's D1 chose
+that shape under §3's IFF clause and was not wrong to; the contract never said what an entry IS.
+
+### FROZEN — the additional obligations
+
+1. **The traversal CLASSIFIES entries.** A symlink is not the plaintext it names, and unlinking one is not
+   destroying anything. `ShredStagingDir` and the observation must both treat a non-regular entry as a
+   distinct case, not as a file.
+2. **`Gone` must not read a vanished LINK as a vanished corpus.** The independence clause in §3 is
+   unchanged; this says on which axis it is now tested.
+3. **The destruction is BOUNDED BY `dir`.** It must not follow a link out of the directory it is scoped to.
+   A shred that is too strong destroys the operator's own data and reports success; on an appliance whose
+   one irreversible act is this one, that is not the smaller failure.
+4. **A staging path the product cannot sweep safely is a CONFIGURATION REFUSAL, not a success** — and never
+   a silent deletion of the operator's path. **Either fix is in contract**: resolve the path and destroy
+   what is really there, or refuse it legibly. `Gone` is the one answer that is not available.
+
+### What §6's gates observe
+
+| the input | result | gate |
+|---|---|---|
+| a `--provision-staging-dir` whose final component is a **symlink** to a dir holding three canary-bearing artefacts, one of them NESTED | the composition's verdict and the bytes AGREE, and `Gone` after `Destroy` is not `true` over a readable canary; **CONTROL:** an ordinary nested dir still shreds clean and reports `nil` | `G-STG-g` |
+| a symlink **inside** the staging dir, pointing at an operator file outside it | that file is **byte-identical** afterwards; and the ordinary artefact beside the link is either destroyed or NAMED in the error | `G-STG-h` |
+| the SHIPPED BINARY booted against (1) an ordinary staging dir, (2) a symlinked one | the operator's path still exists in both; a daemon that came UP has not left a prior mission's plaintext behind it | `G-STG-i` |
+
+**The anti-vacuity control varies the entry TYPE, not its bytes** — which is the row's own prescription and
+the thing §4's five fixtures could not do. `G-STG-g`'s ordinary-directory control and `G-STG-i`'s
+ordinary-directory case are what stop "refuse everything" from passing: an appliance that can never
+complete a zeroize is the worse version of `24STAGE-P1`, not a cautious one.
+
+### Answers to the builder's `## HOLES` that belong in this contract
+
+- **`H-stg-2` — the boot sweep's failure surface is `log.Printf`, and that stands.** The builder's
+  reasoning is adopted verbatim: a refusal to boot does not destroy the survivor either, and it converts a
+  leak into an appliance that can never come up. That is about a **shred that failed**. A **configuration
+  the product cannot sweep safely** (obligation 4) is a different case and `G-STG-i` accepts a refusal to
+  boot there — but a refusal must leave the operator's path intact and say so.
+- **`H-stg-1` — the extension of the staging dir is NOT decided here, and obligation 3 shrinks it.**
+  Whether the product may own `--provision-staging-dir` exclusively is an operator decision (`docs/00` §6 /
+  `docs/02` §5) and the reviewer may not gate it away. What `24STAGE-P3` settles is the blast radius: the
+  destruction may not reach OUTSIDE that path whatever the operator points it at. The exclusivity question
+  is carried, unresolved, in `REVIEW-24STAGE-accept.md` §7.
+
 ## Change log (`docs/06` §3)
 
 | # | Date | Change | Reason |
 |---|------|--------|--------|
 | 1 | 2026-07-29 | Contract authored; `ShredStagingDir` and `StagingHalf` frozen before implementation, and `ReopenCorpus`'s destroy-on-every-exit obligation added to an already-frozen signature (behaviour, not shape). | OPEN-FINDINGS `24STAGE-P1` (HIGH) + `24STAGE-P2` (MED), prover pass 37. **The lesson this unit exists to install, and it is a reviewer defect: a CONTRACT that enumerates N things to destroy needs a separate check that N is the whole extension of the thing it is destroying.** `gates/zeroize-shred` and `gates/zeroize-plaintext` are both complete and correct against their own texts, and their texts were short by one half. Thirteen mutants all perturbed halves that existed. |
+| 2 | 2026-07-29 | §3's `ReopenCorpus` prose corrected from `(*SealedStore, error)` to `(*Store, error)`. Prose only — the shipped signature and every gate always used `(*Store, error)`, so nothing was blocked. | The builder's `H-stg-4`, and it was right to flag it rather than silently fix a document it may not edit. A frozen signature that is wrong in the freezing document is the drift this change log exists for; recorded rather than corrected in place with no trace. |
+| 3 | 2026-07-29 | **§6 added: the ENTRY TYPE.** Four further obligations frozen (classify entries · a vanished link is not a vanished corpus · the destruction is bounded by `dir` · an unsweepable path is a refusal, not a deletion) and three gates authored RED against them — `G-STG-g`, `G-STG-h`, `G-STG-i`. | OPEN-FINDINGS `24STAGE-P3` (HIGH), prover pass 38. **A reviewer defect, and the same one as row 1 rotated ninety degrees:** row 1 learned that a contract enumerating N things to destroy needs a check that N is the whole extension. This contract then described its whole extension by CONTENT and never once by TYPE, so the unit built to stop a missing half shipped with a missing entry class. §4's five fixtures hold the entry type constant, and the implementation's own stated safety property — one traversal shared by destruction and observation — is exactly what makes the two agree on a wrong answer. |
+| 4 | 2026-07-29 | `G-STG-b`'s unshreddable artefact renamed `locked` → `aa-locked` (gate amended at acceptance, `docs/03` §4). | **The mutant pass found this gate half vacuous and it is the reviewer's.** `filepath.Walk` is lexical, so `locked/` was visited AFTER every `corpus.db*`; the mutant *"abort on the first artefact you cannot destroy"* therefore aborted last and `G-STG-b` STAYED GREEN over it (measured: `g-stg-b-the-sweep-stops-at-the-first-survivor` reported VACUOUS on the first pass). Named to sort first, all six artefacts survive the mutant and the gate reds. The gate's *"it did not abandon the rest"* half was unfalsifiable until this rename. |

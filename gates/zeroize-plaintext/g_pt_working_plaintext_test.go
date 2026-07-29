@@ -86,15 +86,41 @@ func ptPaths(main string) []string {
 	return out
 }
 
-// ptLockDir makes dir non-unlinkable (0500: readable and traversable, not writable), and restores it
-// afterwards so t.TempDir's own cleanup can succeed. This is the prover's fixture, and it is the state a
-// captured or misconfigured box is in — not an exotic one.
-func ptLockDir(t *testing.T, dir string) {
+// ptLockUnwritable is the prover's fixture and BOTH halves of it are load-bearing: the files become
+// NON-WRITABLE and the directory becomes non-unlinkable (0500 — readable and traversable, not writable).
+//
+// Measured while authoring this gate, and it is why the fixture is not simply a locked directory:
+// `shredFile` OVERWRITES a file with random bytes and fsyncs BEFORE unlinking it. Over a WRITABLE file in
+// a locked directory the overwrite succeeds, the unlink fails, and the surviving file no longer carries a
+// byte of the mission — the plaintext really is destroyed and the only thing left is litter. That is not
+// this finding. The state the prover measured is `OpenFile(path, O_WRONLY)` itself failing, which drops
+// `shredFile` into its `os.Remove` fallback, which fails too — and then the file survives BYTE-IDENTICAL
+// with the canary in it. A gate that locked only the directory would be asserting over a mission that was
+// successfully shredded, which is the fixture-that-is-not-the-state failure (docs/04 #3).
+func ptLockUnwritable(t *testing.T, dir, main string) {
 	t.Helper()
+	for _, p := range ptPaths(main) {
+		if err := os.Chmod(p, 0o400); err != nil {
+			t.Fatalf("setup: chmod 0400 %s: %v", p, err)
+		}
+	}
 	if err := os.Chmod(dir, 0o500); err != nil {
 		t.Fatalf("setup: chmod 0500 %s: %v", dir, err)
 	}
-	t.Cleanup(func() { _ = os.Chmod(dir, 0o700) })
+	t.Cleanup(func() {
+		_ = os.Chmod(dir, 0o700)
+		for _, p := range ptPaths(main) {
+			_ = os.Chmod(p, 0o600)
+		}
+	})
+	// The files must genuinely refuse a write, or shredFile's overwrite succeeds and the plaintext is
+	// destroyed after all — see the note above.
+	if f, err := os.OpenFile(main, os.O_WRONLY, 0); err == nil {
+		_ = f.Close()
+		t.Fatalf("SETUP BROKEN: %s is still writable at 0400 — this host does not enforce file "+
+			"permissions for this user (running as root?), so the overwrite would succeed and this gate "+
+			"would be asserting over a mission that WAS shredded.", main)
+	}
 	// The fixture must actually BE the state the finding is about, or every assertion below is an
 	// assertion about nothing (docs/04 #3).
 	probe := filepath.Join(dir, "unlink-probe")
@@ -110,7 +136,7 @@ func ptLockDir(t *testing.T, dir string) {
 func TestGPTa_AFailedShredIsReported(t *testing.T) {
 	dir := t.TempDir()
 	main := ptWriteWorkingSet(t, dir)
-	ptLockDir(t, dir)
+	ptLockUnwritable(t, dir, main)
 
 	err := knowledge.ShredCorpusFile(main)
 	if err == nil {

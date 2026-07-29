@@ -362,7 +362,12 @@ tripwire:
     echo "        go test -tags 'gate livegate' -count=1 -run TestG12a_NetworkDeniedByEnforcement ./gates/L1.2/"
     echo "  provenance-never-launders(tier)-> L1.3/TestG13e_MlxLabelledSwapStillRefused (LIVE)"
     echo "        go test -tags 'gate livegate' -count=1 -run TestG13e ./gates/L1.3/"
-    echo "  zeroize-RUNTIME-trigger       -> operator-runtime/TestGOprtA_ZeroizeRuntimeTrigger (LIVE — hdiutil seal) [g-oprt-a-noop-shred: NO RUNNABLE MUTANT — 24MUT-P4]"
+    # The `NO RUNNABLE MUTANT — 24MUT-P4` marking came OFF this line on 2026-07-29: the mutant is now
+    # runnable (gates/operator-runtime/mutants/g-oprt-a-noop-shred.sh). It had been a `.md` whose payload
+    # named `keyShred`, a symbol 24ZERO-P3 deleted — the builder found it and could not fix it, because it
+    # is in gates/ (REPORT-24ZERO-P3 H-pt-5/H-pt-6). G0.8 reds on a stale marking as loudly as on a missing
+    # mutant, and it is the one that caught this: "a stale marking is a lie that outlived its defect".
+    echo "  zeroize-RUNTIME-trigger       -> operator-runtime/TestGOprtA_ZeroizeRuntimeTrigger (LIVE — hdiutil seal) [g-oprt-a-noop-shred]"
     echo "        go test -tags 'gate livegate' -count=1 -run TestGOprtA ./gates/operator-runtime/"
     echo "  provision-ingest-wiring       -> provision/TestGProvA_IngestWiring (LIVE — resident embedder) [g-prov-a-hollow-200, g-prov-a-promote-on-failure: NO RUNNABLE MUTANT — 24MUT-P4]"
     echo "        go test -tags 'gate livegate' -count=1 -run TestGProvA ./gates/provision/"

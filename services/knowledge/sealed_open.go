@@ -54,11 +54,48 @@ func (s *SealedStore) InstallAnchorKey(key []byte) error {
 // mission's SERVED store, WITHOUT a restart and WITHOUT dropping the seal (Q2, 24PROV-P1). The new corpus
 // becomes the working DB on the SAME RAM-backed scratch; the prior working DB is closed; at rest (on the
 // deferred Close/Seal at shutdown) ONLY ciphertext of the new corpus remains. The corpus content arrives
-// as a file this process OPENS, never through an in-process corpus write path. The caller is responsible
-// for destroying the plaintext source afterwards (knowledge.ShredCorpusFile). Returns the new *Store to
+// as a file this process OPENS, never through an in-process corpus write path. Returns the new *Store to
 // serve; the embedded *Store is replaced in place so the deferred Seal captures the new corpus.
-func (s *SealedStore) ReopenCorpus(plaintextCorpusPath string) (*Store, error) {
+//
+// IT DESTROYS THE PLAINTEXT CORPUS AT plaintextCorpusPath ON EVERY EXIT — the committed one and all six
+// fail-closed refusals — via ShredCorpusFile (OPEN-FINDINGS 24STAGE-P1, gates/zeroize-staging/CONTRACT.md
+// §3). It used to destroy it on NONE of them: the caller was told it was "responsible for destroying the
+// plaintext source afterwards", and cmd/scd's closure did so only when a non-nil store came back. Every one
+// of the six refusals returns a nil store, so THE FAIL-CLOSED PATH WAS THE ONE THAT LEAKED THE THING THE
+// SEAL EXISTS FOR: the operator saw a 500 and had no idea a decrypted copy of their corpus was sitting on
+// durable storage, where nothing at boot swept it and no crypto-shred half named it.
+//
+// The shred's failure does not mask the reopen's: a reopen that succeeded and could not shred its input
+// returns the shred error; a reopen that failed returns its own error with the shred failure joined to it.
+//
+// THE COST IS STATED RATHER THAN DISCOVERED LATER (CONTRACT.md §3): a corrupt staging corpus is destroyed
+// instead of being kept for the operator to inspect. That is the correct trade on an appliance whose threat
+// model is capture (docs/00 §1) — the alternative is readable mission plaintext surviving a refusal — but
+// it IS a trade, and an operator who needs a failed ingest preserved must change the contract, not this
+// function.
+// The returns are NAMED only so the deferred shred can join its failure into whatever this function was
+// about to say. `served` rather than `st` deliberately: the body's own `st, err := Open(stagePath)` stays
+// untouched, so no reader — and no reviewer mutant anchored on this function — has to re-derive which `st`
+// is which.
+func (s *SealedStore) ReopenCorpus(plaintextCorpusPath string) (served *Store, err error) {
 	ctx := context.Background()
+
+	// EVERY exit, which is why it is a defer and not a call before each `return nil, …`: this function has
+	// seven of them, six added one at a time as fail-closed refusals were built, and the defect being fixed
+	// is precisely that a destruction enumerated per-exit is short by whichever exit is added next.
+	defer func() {
+		serr := ShredCorpusFile(plaintextCorpusPath)
+		if serr == nil {
+			return
+		}
+		survived := fmt.Errorf("knowledge: reopen: the promoted plaintext corpus %q SURVIVED its shred — the "+
+			"mission's content is readable in the clear on durable storage: %w", plaintextCorpusPath, serr)
+		if err != nil {
+			err = errors.Join(err, survived)
+			return
+		}
+		err = survived
+	}()
 	// Read the ingested corpus before disturbing the live working DB, so a bad path fails before teardown.
 	corpus, err := os.ReadFile(plaintextCorpusPath) // #nosec G304 -- provision staging path, operator-scoped
 	if err != nil {

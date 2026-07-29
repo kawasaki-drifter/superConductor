@@ -19,6 +19,15 @@
 # regime exists to prevent. So the runner (a) classifies each mutant's gate by asking `go test -list` which
 # build tags its -run pattern compiles under, runs it under exactly those tags, and (b) treats a
 # zero-tests-matched run as a RUNNER ERROR that fails the pass loudly — never as green or vacuous.
+#
+# BASELINE (the runner's other load-bearing trap, added 2026-07-29 for OPEN-FINDINGS 24RUN-P1): every
+# mutant is judged against a run of its gate on the UNMUTATED tree. "The gate went red under the mutant"
+# is only evidence if the gate was GREEN without it. An already-RED gate reds for every mutant, so it
+# certifies all of them and the pass exits 0 — the false-RED mirror of the false-GREEN traps above, and
+# the one that looks like success. Three states are kept apart and never collapsed:
+#   RED (caught it)     green before, red after — the only state that counts as certified
+#   INCONCLUSIVE        the gate was already failing; the mutant certifies nothing; FAILS the pass
+#   UNREACHABLE HERE    the gate skipped (either side): this machine lacks an ingredient. Never VACUOUS.
 set -u
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
@@ -253,14 +262,6 @@ apply_one() {
     return 4
   fi
 
-  # A livegate gate cannot run in CI (no Ollama, no provisioning/loadout.json). In CI mode, DEFER it
-  # visibly to the box — never silently skip it and count it as passed.
-  if [ "${kind}" = "livegate" ] && [ "${mode}" = "ci" ]; then
-    echo "  ${name}: DEFERRED to the box (livegate — needs Ollama + provisioning/loadout.json)."
-    echo "         Certify on hardware:  sh scripts/mutants.sh --apply-live ${unit_rel}"
-    return 5
-  fi
-
   orig_head="$(cd "${root}" && git rev-parse HEAD)"
 
   # Snapshot every dirty tracked file's CURRENT content, and digest the working tree's diff. The first
@@ -271,6 +272,128 @@ apply_one() {
 
   # The gate dir of the unit under test, as a grep-safe anchored prefix (gates/L1.2 has a regex '.').
   unit_esc="$(printf '%s' "${unit_rel}" | sed 's/[][^$.*\/]/\\&/g')"
+
+  # A livegate gate cannot RUN in CI (no Ollama, no provisioning/loadout.json). In CI mode, DEFER the
+  # verdict to the box — never silently skip it and count it as passed. This branch sits BEFORE the
+  # baseline deliberately: the baseline would itself have to run the livegate, which is the one thing
+  # CI cannot do, and a baseline that fails for want of hardware would read as INCONCLUSIVE.
+  #
+  # AMENDED 2026-07-29 (OPEN-FINDINGS 24RUN-P2). The deferral used to return before the mutation was
+  # ever attempted, which made the project's own prescribed rot check — "re-run --apply-all across ALL
+  # units after any runner change" (REVIEW-retraction-accept.md) — blind to every livegate mutant BY
+  # CONSTRUCTION: a corpus-wide --apply-all defers 35 of them. MEASURED consequence: g13j's anchor
+  # stopped matching at 2b6293a and G1.3j — the standing observer of the `just run` loadout seam — went
+  # 39 commits with no working mutant, invisibly. So a CI deferral now still APPLIES and RESTORES the
+  # mutation without running the gate: whether the mutant still finds its target is a property of the
+  # SOURCE, and needs no hardware to answer. Only the RED/GREEN verdict is deferred.
+  if [ "${kind}" = "livegate" ] && [ "${mode}" = "ci" ]; then
+    if ! ( cd "${root}" && sh "${msh}" ); then
+      echo "  ${name}: FAILED TO APPLY — the mutation did not take (livegate, verdict deferred). The"
+      echo "         mutant has ROTTED against the source it targets; re-author it."
+      restore_tree "${orig_head}" "${snap}"
+      rm -rf "${snap}"
+      return 3
+    fi
+    defer_sig="$(cd "${root}" && git diff HEAD | git hash-object --stdin)"
+    restore_tree "${orig_head}" "${snap}"
+    rm -rf "${snap}"
+    if [ "${pre_sig}" = "${defer_sig}" ]; then
+      echo "  ${name}: the mutation changed nothing (livegate, verdict deferred) — a mutant bug."
+      return 3
+    fi
+    echo "  ${name}: DEFERRED to the box (livegate — needs Ollama + provisioning/loadout.json)."
+    echo "         Mutation still applies to the source; only its RED verdict is deferred."
+    echo "         Certify on hardware:  sh scripts/mutants.sh --apply-live ${unit_rel}"
+    return 5
+  fi
+
+  # ---- BASELINE (24RUN-P1) ------------------------------------------------------------------------
+  # Establish that the gate is GREEN on the PRE-MUTATION tree, BEFORE mutating. Without this the whole
+  # verdict comes from one post-mutation run, so a gate that is ALREADY RED — a rotted fixture, a
+  # missing ingredient, a genuine regression — certifies 100% of its mutants: it "went red under the
+  # mutant" because it was red without one. MEASURED (prover pass 27, OPEN-FINDINGS 24RUN-P1): a clone
+  # in which one plausible rot made TestGRetB fail at HEAD had `--apply-all gates/retraction` print
+  # `MUTANT PASS`, 4/4, exit 0 — including both mutants of the unit's own ANTI-VACUITY half.
+  #
+  # The runner's own `calibrate()` has had this check since it was written, and says why at line ~49
+  # ("the fixture MUST pass on the UNMUTATED broker, or the calibration means nothing"). It was enforced
+  # on the 40-line synthetic broker that certifies nothing and omitted from the production path that
+  # certifies every unit. Three guards existed against the MIRROR failure (false GREEN from zero tests,
+  # wrong tags, a stale test cache) and none against false RED — the direction that looks like success.
+  #
+  # Three states, kept distinguishable, because collapsing them is the whole defect:
+  #   GREEN before  -> proceed; only this state may ever print "RED (caught it)"
+  #   RED before    -> INCONCLUSIVE (return 6). The mutant certifies nothing. FAILS the pass.
+  #   nothing ran   -> UNREACHABLE HERE (return 7). Never VACUOUS, never RED. Names the ingredient.
+  # The last one is not hypothetical either: in a throwaway clone without the (gitignored) operator
+  # loadout, TestG13h/TestG13i were measured `--- SKIP` and reported "GREEN … the gate is VACUOUS".
+  # `ran -eq 0` cannot see it — a t.Fatalf in a preflight and a t.Skip both emit `=== RUN`.
+  base_verdict=""
+  base_out=""
+  bkey=""
+  if [ -n "${bl_cache:-}" ]; then
+    # Cache the baseline across the mutants of one pass. Keyed on the pre-mutation TREE STATE as well
+    # as the gate, so a mutant whose restore failed cannot serve its predecessor's baseline to the next.
+    bkey="${bl_cache}/$(printf '%s|%s|%s|%s' "${gate_pkg}" "${pattern}" "${run_tags}" "${pre_sig}" \
+      | git hash-object --stdin)"
+    if [ -f "${bkey}" ]; then
+      base_verdict="$(cat "${bkey}")"
+      [ -f "${bkey}.out" ] && base_out="$(cat "${bkey}.out")"
+    fi
+  fi
+  if [ -z "${base_verdict}" ]; then
+    base_out="$(cd "${root}" && go test -tags "${run_tags}" -count=1 "${gate_pkg}/" -run "${pattern}" -v 2>&1)"
+    base_rc=$?
+    base_ran="$(printf '%s\n' "${base_out}" | grep -cE '^=== RUN ')"
+    base_pass="$(printf '%s\n' "${base_out}" | grep -cE '^ *--- PASS: ')"
+    base_skip="$(printf '%s\n' "${base_out}" | grep -cE '^ *--- SKIP: ')"
+    if [ "${base_ran}" -eq 0 ]; then
+      base_verdict="NORUN"
+    elif [ "${base_rc}" -ne 0 ]; then
+      base_verdict="RED"
+    elif [ "${base_pass}" -eq 0 ]; then
+      # Everything the pattern selected skipped (or reported nothing at all). The gate observed NOTHING
+      # on the clean tree, so whatever it does under the mutation is uninterpretable.
+      base_verdict="UNREACHABLE"
+    else
+      base_verdict="GREEN"
+      [ "${base_skip}" -gt 0 ] && base_verdict="GREEN-PARTIAL"
+    fi
+    if [ -n "${bkey}" ]; then
+      printf '%s\n' "${base_verdict}" > "${bkey}"
+      printf '%s\n' "${base_out}" > "${bkey}.out"
+    fi
+  fi
+
+  case "${base_verdict}" in
+    NORUN)
+      echo "  ${name}: GATE DID NOT EXECUTE on the CLEAN tree — 0 tests ran (-tags '${run_tags}',"
+      echo "         -run '${pattern}'). Runner/gate error, NOT a baseline." >&2
+      rm -rf "${snap}"
+      return 4
+      ;;
+    RED)
+      echo "  ${name}: INCONCLUSIVE — the gate was already failing on the UNMUTATED tree; this mutant"
+      echo "         certifies nothing. Fix the gate (or the ingredient it is missing) and re-run; a"
+      echo "         RED-before-mutation gate goes red for any mutant, including one that mutates the"
+      echo "         wrong thing entirely. Gate: ${pattern} (-tags '${run_tags}') in ${unit_rel}." >&2
+      printf '%s\n' "${base_out}" | grep -E '^( *--- FAIL| *[a-z_]+\.go:|FAIL|--- FAIL)' | head -12 | sed 's/^/           /' >&2
+      rm -rf "${snap}"
+      return 6
+      ;;
+    UNREACHABLE)
+      echo "  ${name}: UNREACHABLE HERE — the gate ran but observed nothing on the clean tree (every"
+      echo "         selected test skipped). This machine is missing an ingredient the gate needs; it is"
+      echo "         NOT a vacuous gate and NOT a certified mutant. The skip says what is missing:" >&2
+      printf '%s\n' "${base_out}" | grep -E '^ *--- SKIP: |^ *[a-z_]+\.go:' | head -6 | sed 's/^/           /' >&2
+      rm -rf "${snap}"
+      return 7
+      ;;
+    GREEN-PARTIAL)
+      echo "  ${name}: note — the baseline PASSED but some selected tests skipped; only the tests that"
+      echo "         actually ran can certify this mutant."
+      ;;
+  esac
 
   if ! ( cd "${root}" && sh "${msh}" ); then
     echo "  ${name}: FAILED TO APPLY — the mutation did not take. That is a bug in the mutant "
@@ -333,6 +456,8 @@ apply_one() {
   run_out="$(cd "${root}" && go test -tags "${run_tags}" -count=1 "${gate_pkg}/" -run "${pattern}" -v 2>&1)"
   gate_rc=$?
   ran="$(printf '%s\n' "${run_out}" | grep -cE '^=== RUN ')"
+  post_pass="$(printf '%s\n' "${run_out}" | grep -cE '^ *--- PASS: ')"
+  post_skip="$(printf '%s\n' "${run_out}" | grep -cE '^ *--- SKIP: ')"
 
   # Restore: unwind the temp-commit by resetting to the RECORDED sha (absolute, never HEAD~1), then put
   # the tree back to its PRE-MUTATION state — checkout of ${orig_head} followed by the snapshot, so work
@@ -351,8 +476,19 @@ apply_one() {
   fi
 
   if [ "${gate_rc}" -ne 0 ]; then
-    echo "  ${name}: RED  (gate ${pattern} caught it, -tags '${run_tags}')"
+    echo "  ${name}: RED  (gate ${pattern} caught it, -tags '${run_tags}'; GREEN before the mutation)"
     return 0
+  fi
+
+  # Green under the mutant, but did it OBSERVE anything? The mutation can remove the very ingredient the
+  # gate preflights on, turning every selected test into a skip — exit 0, `=== RUN` lines present, and
+  # the old code called that VACUOUS. The gate did not stay green; it never ran. Same three states as the
+  # baseline, in the same order of honesty (24RUN-P1).
+  if [ "${post_pass}" -eq 0 ] && [ "${post_skip}" -gt 0 ]; then
+    echo "  ${name}: UNREACHABLE HERE — the gate was GREEN before the mutation but every selected test"
+    echo "         SKIPPED under it, so nothing was observed. Not VACUOUS, not certified." >&2
+    printf '%s\n' "${run_out}" | grep -E '^ *--- SKIP: |^ *[a-z_]+\.go:' | head -6 | sed 's/^/           /' >&2
+    return 7
   fi
   echo "  ${name}: GREEN (gate ${pattern} STAYED GREEN under this mutant — the gate is VACUOUS)"
   return 1
@@ -423,31 +559,51 @@ apply_all() {
   fail=0
   any=0
   deferred=0
+  unreachable=0
+  certified=0
+
+  # One baseline per (gate, tags, pre-mutation tree state) for the whole pass, rather than per mutant.
+  # apply_one restores the tree between mutants, so the baseline is genuinely the same measurement; the
+  # tree-state digest in the key is what makes that a fact rather than an assumption.
+  bl_cache="$(mktemp -d)"
+  export bl_cache
+
   for msh in "${mut_dir}"/*.sh; do
     [ -f "${msh}" ] || continue
     any=1
     apply_one "${msh}" "${mode}"
     case "$?" in
-      0) : ;;                          # RED — the gate caught its mutant
-      5) deferred=$((deferred + 1)) ;; # livegate mutant deferred to the box (CI mode) — not a pass, not a fail
-      *) fail=1 ;;                     # 1 vacuous / 2 infra / 3 no-op / 4 gate-did-not-execute
+      0) certified=$((certified + 1)) ;;      # RED — green before, red after: the gate caught its mutant
+      5) deferred=$((deferred + 1)) ;;        # livegate mutant, verdict deferred to the box (CI mode)
+      7) unreachable=$((unreachable + 1)) ;;  # the gate observed nothing here — missing ingredient
+      *) fail=1 ;;                            # 1 vacuous / 2 infra / 3 no-op / 4 no-execute / 6 red-before
     esac
   done
+  rm -rf "${bl_cache}"
+  unset bl_cache
+
   if [ "${any}" -eq 0 ]; then
     echo "mutants: no mutants in ${mut_dir}" >&2
     exit 2
   fi
   if [ "${fail}" -ne 0 ]; then
-    echo "MUTANT PASS FAILED: a gate stayed green under its mutant (vacuous), a mutant failed to apply,"
-    echo "or a gate did not execute (runner error)."
+    echo "MUTANT PASS FAILED: a gate stayed green under its mutant (vacuous), a gate was ALREADY RED"
+    echo "before its mutant (INCONCLUSIVE — it certifies nothing), a mutant failed to apply, or a gate"
+    echo "did not execute (runner error)."
     exit 1
   fi
-  if [ "${deferred}" -ne 0 ]; then
-    echo "MUTANT PASS (CI): every gate-tagged mutant made its gate RED; ${deferred} livegate mutant(s)"
-    echo "DEFERRED to the box — NOT certified here. Run on hardware: sh scripts/mutants.sh --apply-live ${dir}"
+  # An UNREACHABLE is not a failure of the gate or the mutant — it is this machine lacking an ingredient.
+  # It is also NOT a certification, so it must never be summarised as one. Same shape as DEFERRED: named,
+  # counted, and never folded into "every recorded mutant made its gate RED".
+  if [ "${unreachable}" -ne 0 ] || [ "${deferred}" -ne 0 ]; then
+    echo "MUTANT PASS (PARTIAL): ${certified} mutant(s) made their gate RED."
+    [ "${deferred}" -ne 0 ] && echo "  ${deferred} livegate mutant(s) DEFERRED — mutation applies, verdict NOT certified here." \
+      && echo "  Certify on hardware:  sh scripts/mutants.sh --apply-live ${dir}"
+    [ "${unreachable}" -ne 0 ] && echo "  ${unreachable} mutant(s) UNREACHABLE HERE — the gate observed nothing on this machine." \
+      && echo "  That is a missing ingredient, not a certification. Re-run where the gate can observe."
     exit 0
   fi
-  echo "MUTANT PASS: every recorded mutant made its gate RED."
+  echo "MUTANT PASS: every recorded mutant made its gate RED (each GREEN before its mutation)."
 }
 
 case "${1:-}" in

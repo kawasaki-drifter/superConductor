@@ -22,31 +22,48 @@
 # it. Verifies the edit landed against CODE (the condition), never a comment.
 set -eu
 
+# RE-AUTHORED 2026-07-29 (OPEN-FINDINGS 24RUN-P2). The first version anchored on the bare CONDITION
+# `if [ -n "${SC_LOADOUT:-}" ]; then` and required it UNIQUE. That was true when written and stopped
+# being true at 2b6293a, which legitimately added a SECOND occurrence — the step-7b serve probe, itself
+# the 24LOADOUT-P2 fix — so the mutant died with "anchor not unique (count=2)" and G1.3j, the standing
+# observer of this seam, had no working mutant for 39 commits. Nobody saw it because `--apply-all` runs
+# in ci mode and DEFERRED every livegate mutant before ever trying to apply it (fixed alongside this).
+#
+# The anchor is now the honour BRANCH, named by the assignment only it contains (run.sh:121
+# `loadout="${SC_LOADOUT}"`), not a condition the script is free to reuse elsewhere. Same correction
+# shape as the gates/verbs re-author: name the target literally, assert it present and unique BEFORE
+# substituting, and fail loudly on the next reshape rather than silently matching something adjacent.
+# Only step 3 is mutated — step-7b's probe is a different seam and the 867a6ea defect did not touch it.
 python3 - <<'PY'
 import io, sys
 
 path = "scripts/run.sh"
-# The step-3 honour-branch condition. `-n "${SC_LOADOUT:-}"` is unique to line ~116; preflight uses -z.
-anchor = 'if [ -n "${SC_LOADOUT:-}" ]; then'
-mutant = 'if [ -n "" ]; then'  # always false -> always self-provision (the 867a6ea drop)
+# The step-3 honour BRANCH: the condition PLUS the assignment that identifies it. The condition alone
+# is not unique (step-7b's serve probe reuses it, since 2b6293a); the two lines together are.
+anchor = 'if [ -n "${SC_LOADOUT:-}" ]; then\n  loadout="${SC_LOADOUT}"'
+mutant = 'if [ -n "" ]; then\n  loadout="${SC_LOADOUT}"'  # always false -> always self-provision (867a6ea)
 
 with io.open(path, encoding="utf-8") as f:
     src = f.read()
-if anchor not in src:
-    sys.exit("g13j mutant: honour-branch anchor not found in %s" % path)
-if src.count(anchor) != 1:
-    sys.exit("g13j mutant: honour-branch anchor not unique in %s (count=%d)" % (path, src.count(anchor)))
+n = src.count(anchor)
+if n != 1:
+    sys.exit("g13j mutant: the step-3 honour branch (condition + loadout assignment) is not unique in "
+             "%s (count=%d) — run.sh has been reshaped; re-author this mutant against it." % (path, n))
 with io.open(path, "w", encoding="utf-8") as f:
     f.write(src.replace(anchor, mutant, 1))
 PY
 
-# Verify against CODE: the honour condition is gone and the always-false form is present.
-if grep -q 'if \[ -n "\${SC_LOADOUT:-}" \]; then' scripts/run.sh; then
-    echo "g13j: honour-branch condition still present — mutation did not apply" >&2
-    exit 1
-fi
-if ! grep -q 'if \[ -n "" \]; then' scripts/run.sh; then
-    echo "g13j: always-false condition not injected — mutation did not apply" >&2
-    exit 1
-fi
+# Verify against CODE (never a comment), and against the BRANCH — not the condition. A bare
+# `grep -q 'if [ -n "${SC_LOADOUT:-}" ]'` would now find step-7b's serve probe and declare the mutation
+# failed even when it landed perfectly; that is the same shape of mistake as the anchor above.
+python3 - <<'PY'
+import io, sys
+
+with io.open("scripts/run.sh", encoding="utf-8") as f:
+    src = f.read()
+if 'if [ -n "${SC_LOADOUT:-}" ]; then\n  loadout="${SC_LOADOUT}"' in src:
+    sys.exit("g13j: the step-3 honour branch is still live — mutation did not apply")
+if 'if [ -n "" ]; then\n  loadout="${SC_LOADOUT}"' not in src:
+    sys.exit("g13j: the always-false honour branch was not injected — mutation did not apply")
+PY
 exit 0

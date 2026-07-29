@@ -19,6 +19,7 @@ package operatorgate
 
 import (
 	"crypto/ed25519"
+	"errors"
 	"testing"
 
 	"superconductor/core/auth"
@@ -192,5 +193,49 @@ func TestGOpD_OpAccessGatedAndRoutedThroughActive(t *testing.T) {
 		if s.Guard(c.l) {
 			t.Fatalf("G-OP-d FAILED: op-access is engaged but %s is still active — the mode did not route through guard.Active.", c.name)
 		}
+	}
+}
+
+// G-OP-e — OPEN-FINDINGS 24ZERO-P2, ADDED 2026-07-29 (change log). A SHRED THAT DID NOT HAPPEN MUST NOT BE
+// REPORTED AS ONE.
+//
+// Every gate above hands the shell a shred hook that returns nil, so nothing in this unit had ever asked
+// what the shell does when the irreversible act FAILS. It answers correctly today (`return s.shred()`),
+// and that was never observed — which is how `keyShred`'s unconditional `return nil` two layers down went
+// nine commits without anyone noticing that the whole chain reports success by construction.
+//
+// The chain is keyShred ∘ shredEffect ∘ Shell.Zeroize ∘ handleOperatorZeroize, and 24ZERO-P2 fix property
+// (4) says the observer belongs on the COMPOSITION rather than the leaf. This gate holds the one link that
+// a deterministic test on an unbundled host can reach: an AUTHORISED zeroize whose shred fails is a
+// failure, and the failure the caller sees must be the shred's own — `handleOperatorZeroize` answers
+// `{"zeroized":true}` for exactly one thing, a nil return from here.
+//
+// The handler's own status mapping (a failed shred is NOT a refused grant, so it may not be a 401) is
+// frozen in gates/zeroize-shred/CONTRACT.md §3 and is not observable from here: `main` cannot be imported.
+// Said out loud rather than implied.
+func TestGOpE_AnAuthorisedShredThatFailsIsNotSuccess(t *testing.T) {
+	pub, priv := keypair(t)
+	boom := errors.New("cryptoshred: 1 of 2 halves survived: Secure-Enclave wrapping key (OSStatus -25308)")
+	var ran bool
+	s := operator.NewShell(pub, func() error { ran = true; return boom })
+
+	grant, sig := grantSig(priv, auth.Zeroize)
+	err := s.Zeroize(grant, sig)
+	if !ran {
+		t.Fatal("G-OP-e SETUP: the shred never ran, so this gate is not observing a failing shred (see G-OP-a).")
+	}
+	if err == nil {
+		t.Fatal("G-OP-e FAILED (24ZERO-P2): the operator's grant was valid, the crypto-shred FAILED, and " +
+			"Zeroize returned nil.\n\n" +
+			"handleOperatorZeroize answers 200 {\"zeroized\":true} on precisely that nil. The mission is " +
+			"still recoverable under a key that never died, sealed.Zeroize() has scrubbed the plaintext so " +
+			"the box looks shredded, and the operator has been told at the confirm boundary that it is " +
+			"destroyed. docs/00 §3 — destroying the key destroys the data, mathematically, not physically.")
+	}
+	if !errors.Is(err, boom) {
+		t.Fatalf("G-OP-e FAILED: Zeroize refused with %v, which does not wrap the shred's own error. The "+
+			"cause is what tells an operator whether to unlock the keychain and retry (-25308) or that this "+
+			"binary can never shred (-34018), and which half survived. A refusal that replaces the cause "+
+			"with a generic one is a partial shred reported as an authorization problem.", err)
 	}
 }

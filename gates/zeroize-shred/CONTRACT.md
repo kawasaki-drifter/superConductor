@@ -1,0 +1,186 @@
+# CONTRACT — `core/cryptoshred`: the ONE irreversible act reports what it OBSERVED
+
+**Authored by the reviewer, 2026-07-29, BEFORE any implementation exists.** OPEN-FINDINGS `24ZERO-P2`
+(HIGH, prover pass 34). Nothing in this document restates `docs/`; it references it.
+
+---
+
+## 1. The defect this unit exists for
+
+`cmd/scd/provision.go:149-153`:
+
+```go
+keyShred = func() error {
+    shred()                     // the SE-key delete. Its error was ALREADY discarded at provision.go:58
+    _ = os.Remove(wrappedPath)  // the wrapped-DEK blob. Discarded here.
+    return nil                  // unconditional
+}
+```
+
+`/v1/operator/zeroize` answers `200 {"zeroized":true}` on the strength of that `return nil`. **The one
+irreversible act on the box reports success without ever checking that it happened.**
+
+Both halves fail independently, and both were **MEASURED on this box** (prover pass 34):
+
+| half | how it fails | what the operator is told |
+|---|---|---|
+| SE key | `LoadOrCreatePersistentKey` → OSStatus **`-25308`** (`errSecInteractionNotAllowed`) — the status a **locked data-protection keychain** returns, i.e. exactly the state a captured box is in when the operator fires zeroize. `DeletePersistentKey` returns a real error for anything but `0`/`-25300`; `com.apple.token` → `-34018`. | `{"zeroized":true}` |
+| wrapped blob | `os.Remove` on a non-unlinkable directory → `EACCES`, `blob still present: True 7`. | `{"zeroized":true}` |
+
+`sealed.Zeroize()` still scrubs the plaintext, so the box *looks* shredded while the SE key survives and
+the mission stays fully recoverable. `docs/00` §3 — *"destroying the key destroys the data — mathematically,
+not physically"* — and the code's own words (`main.go:207`, *"the COMPLETE crypto-shred"*; `provision.go:145`,
+*"a GENUINE crypto-shred"*) are the claim this makes false.
+
+**Why nothing sees it, all three measured by the prover:**
+
+1. A planted `panic()` as the first statement of `keyShred` left the full suite's verdict set
+   **byte-identical** to baseline across 38 gate dirs. **No gate executes this closure.**
+2. The one gate that claims to — `gates/operator-runtime`, *"the runtime zeroize trigger fires the
+   crypto-shred"* — boots `scd` **without `-se-custody`**, i.e. PBKDF2 mode where `keyShred` is nil. It
+   passed green with the panic still planted, and it has no runnable mutant (`24MUT-P4`).
+3. A04, the project's own fake-control detector — whose docstring cites *a thermal actuator that swallowed
+   every error* — scans only `justfile`, `.pre-commit-config.yaml` and `scripts/` for `|| true`. **The
+   identical antipattern written in Go is outside its scan domain entirely.**
+
+Reachable on the **shipping default**: `docs/00` §6 makes `-se-custody` the default, and `G-L23j` exists
+because of it.
+
+---
+
+## 2. Why this is a package, and why the observer must be on the composition
+
+**A reviewer design decision, recorded so it can be contested** — the same call as
+`gates/provision-dek/CONTRACT.md` §2, made for the same reason and now with a measurement behind it.
+
+The obvious fix is to give `keyShred` an error variable and return it. That is correct and **unobservable**:
+it lives in an unexported closure in `package main`, which no gate can import, on a path that needs a signed
+bundle to reach. It would join the set of findings whose remediation is believed rather than measured — and
+this exact composition has already demonstrated that a believed remediation here survives a `panic()`.
+
+`24ZERO-P2` fix property (4) says it in terms: *the observer must be on the composition, not the leaf.*
+`seal.DeletePersistentKey` is gated in isolation on hardware; what is gated by nothing is
+`keyShred ∘ shredEffect ∘ Shell.Zeroize ∘ handler`. So the composition moves into a package the gates can
+import, and the failing sub-operation becomes an argument rather than a hardware state.
+
+The decision this package makes is **pure "did the thing I was told to destroy stop being there"** — no
+crypto, no keychain, no privilege. It is deterministically observable with two closures.
+
+---
+
+## 3. FROZEN — `core/cryptoshred`
+
+```go
+// Package cryptoshred composes the ONE irreversible act out of its halves and reports what it OBSERVED,
+// never what it attempted. An operator standing at the confirm boundary is entitled to an observed
+// absence, not an issued command.
+package cryptoshred
+
+// Half is one destructible thing on the irreversible path: the operation that destroys it, and an
+// INDEPENDENT observation of whether it is still there afterwards. The two must not be the same call —
+// "Destroy returned nil" is precisely the evidence this package exists to stop accepting.
+type Half struct {
+    // Name is operator-facing and appears verbatim in the failure: "Secure-Enclave wrapping key",
+    // "wrapped-DEK blob". A partial shred that does not say WHICH half survived is not legible.
+    Name string
+
+    // Destroy performs the destruction. Its error is never discarded.
+    Destroy func() error
+
+    // Gone observes, AFTER Destroy has run, whether the thing is no longer there. It reports (false, nil)
+    // for something still present, and a non-nil error when it cannot tell — which is never "it is gone".
+    Gone func() (bool, error)
+}
+
+// Shred runs EVERY half — including the ones after a failure — and returns nil IF AND ONLY IF every half
+// was destroyed without error AND then observed gone. Any other outcome returns a non-nil error naming
+// every half that survived or could not be observed, together with the cause for each.
+//
+// Zero halves is an error: a composition that destroys nothing may never report success.
+func Shred(halves ...Half) error
+
+// Survived returns the names of the halves that were still there, or could not be observed, after a
+// failed Shred — in the order they were given. It returns nil for a nil error and for any error that did
+// not come from Shred.
+func Survived(err error) []string
+```
+
+### What `Shred` is gated against
+
+| the halves | result | gate |
+|---|---|---|
+| every half `Destroy`s cleanly and is observed `Gone` | `nil` | `G-SHRED-c` |
+| a half whose `Destroy` returns nil and which is **still there** | error naming it | `G-SHRED-a` |
+| a half whose `Destroy` returns an error | error naming it, and the cause | `G-SHRED-b` |
+| a half whose `Gone` returns an error | error naming it | `G-SHRED-e` |
+| one of two halves survives | error naming **that one only** | `G-SHRED-d` |
+| the first half fails | the second half's `Destroy` still runs | `G-SHRED-f` |
+| no halves at all, or a half with a nil `Destroy`/`Gone` | error | `G-SHRED-g` |
+
+Row 2 is the finding. Rows 3 and 4 are the two ways the box actually failed when the prover measured it
+(`-25308` from the key half, `EACCES` from the blob half). Row 6 is why a failure may not short-circuit: two
+independent destructions, and doing fewer of them leaves more of the mission recoverable — plus the report
+cannot name every survivor unless every half was attempted.
+
+### Forbidden
+
+1. Any path on which `Shred` returns nil without having called `Gone` for every half and received
+   `(true, nil)` from each.
+2. Treating `Destroy`'s nil return as evidence of destruction. Attempted is not shredded.
+3. Deleting, repairing or retrying anything not named as a `Half`. This runs behind the confirm boundary;
+   it destroys exactly what the operator authorised and nothing else (`docs/00` §3).
+4. A failure message that does not name the surviving halves.
+
+### The caller obligations this contract also freezes
+
+**`cmd/scd/provision.go`.** `provisionDEKWithSE`'s SE-shred closure becomes `func() error` — the
+`_ = seal.DeletePersistentKey(...)` at `:58` does not survive — and `keyShred` becomes
+`cryptoshred.Shred(keyHalf, blobHalf)` with:
+
+- `keyHalf.Gone` = a find for the same `(tag, accessGroup)` returning nothing. This needs a query
+  `services/seal` does not export today; **`seal.PersistentKeyPresent(tag, accessGroup) (bool, error)` is
+  frozen here as part of this contract**, because `Gone` must be the product's own query and not a second
+  implementation of it. The `-25300` tolerance inside `DeletePersistentKey` is right for idempotency and is
+  **not** a substitute for the observation.
+- `blobHalf.Gone` = `os.Lstat(wrappedPath)` reporting no entry — `Lstat`, for the reason
+  `gates/provision-dek/CONTRACT.md` row 6 gives.
+
+**`cmd/scd/main.go`.** `shredEffect` returns the composition's error unchanged; `sealed.Zeroize()` runs
+first (it is the plaintext scrub and it cannot fail), and its success is not evidence about either half.
+
+**`cmd/scd/operator_zeroize.go`.** A shred that did not happen is **not** an unauthorised grant. The handler
+currently maps every error from `Shell.Zeroize` to `401 operator grant refused`, which at the confirm
+boundary tells an operator their signature was rejected when the truth is that their mission is still
+recoverable. It must distinguish:
+
+- the grant was refused (wrong gate, bad signature) → `401`, nothing was destroyed, as today;
+- the grant was **authorised** and the shred did not complete → **`500`**, a body that names the surviving
+  halves, and **never** `{"zeroized":true}`.
+
+`operator.ErrNothingToShred` keeps its own `501` meaning (a cold box with nothing wired) and is not a
+partial shred.
+
+---
+
+## 4. What these gates do NOT observe
+
+- **The real `DeletePersistentKey`, and the `-25308`/`-34018` states themselves.** Bundle- and
+  hardware-bound (`24SIGN-P1`, `24BUNDLE-P1`). What is gated here is that the box's answer is a function of
+  the OBSERVATION rather than of the attempt; whether the Enclave refuses on a given day is the hardware
+  day's business.
+- **The HTTP handler's status mapping.** `handleOperatorZeroize` is in `package main` and cannot be
+  imported. `G-SHRED-s` observes the layer directly beneath it — `operator.Shell.Zeroize` must surface a
+  failed shred as a failure rather than as success — and the handler obligation above is frozen text that
+  no deterministic gate on this host executes. **Said out loud rather than implied**: this is the same
+  residual `gates/provision-dek` §2 carries, and the answer is the same one — the DECISION is in a package,
+  so what remains unobserved is a two-line mapping rather than the reasoning.
+- **`gates/operator-runtime`.** It boots without `-se-custody` and therefore cannot see this composition at
+  all. Correcting that gate is `24MUT-P4`/`24ZERO-P2` work on the hardware day, not a deterministic gate.
+
+---
+
+## Change log (`docs/06` §3)
+
+| # | Date | Change | Reason |
+|---|------|--------|--------|
+| 1 | 2026-07-29 | Contract authored; `core/cryptoshred` and `seal.PersistentKeyPresent` frozen before implementation. | OPEN-FINDINGS `24ZERO-P2` (HIGH, prover pass 34). The reviewer's design call is §2 — a package rather than an error variable in a `main` closure — recorded so it can be contested. The measurement that settles it: a planted `panic()` in that closure left every gate's verdict byte-identical, so a fix left there would be gated by nothing at all. |

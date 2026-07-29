@@ -141,10 +141,14 @@ func main() {
 			log.Printf("scd: boot sweep released %d orphaned mission scratch device(s) from a crashed "+
 				"predecessor: %v", len(swept), swept)
 		}
+		// The wrapper says NOTHING about which of the two cases this is, and that is the change 24SWEEP-P3
+		// forced: since the sweep declines to release a device something is USING, a note can now mean "a
+		// prior mission's plaintext is still recoverable off it" OR "another appliance process appears to be
+		// alive and serving off it" — opposite remedies. The error text distinguishes them; a wrapper that
+		// asserted one over both would be a log line that is false half the time.
 		for _, e := range serrs {
-			log.Printf("scd: BOOT SWEEP could not release an orphaned mission scratch (24SWEEP-P2) — a PRIOR "+
-				"mission's decrypted working store may still be recoverable off that device by an "+
-				"unprivileged `diskutil mount`: %v", e)
+			log.Printf("scd: BOOT SWEEP left a RAM-backed mission scratch device attached (24SWEEP-P2 / "+
+				"24SWEEP-P3) — the note says which, and what to do about it: %v", e)
 		}
 	}
 

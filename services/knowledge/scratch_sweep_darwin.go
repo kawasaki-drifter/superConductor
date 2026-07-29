@@ -4,6 +4,7 @@ package knowledge
 
 import (
 	"bufio"
+	"errors"
 	"fmt"
 	"os/exec"
 	"strings"
@@ -36,19 +37,67 @@ import (
 // (The same sentence as 24STAGE-P1 and 24STAGE-P3 one subsystem over: a destruction is gated on the things
 // it finds and never on whether finding them is the whole extension.)
 //
-// AND IT IS BOUNDED, which is the other direction and it has now been measured twice in one round. The
-// cheapest way to release every orphan is to detach every ram:// image on the box; that reads as thorough
-// and is a destruction with no upper bound — an operator's own RAM disk, whatever is on it, gone at every
-// boot of an appliance they installed to protect ONE mission. docs/00 §1 makes this box something an
-// operator installs to protect a mission; it does not make the box the product's. So a device is released
-// only when it is BOTH RAM-backed AND carries a mission-scratch volume name, and a device whose ownership
-// cannot be established is LEFT ALONE and reported.
+// AND IT IS BOUNDED, which is the other direction and it has now been measured three times. The cheapest way
+// to release every orphan is to detach every ram:// image on the box; that reads as thorough and is a
+// destruction with no upper bound — an operator's own RAM disk, whatever is on it, gone at every boot of an
+// appliance they installed to protect ONE mission. docs/00 §1 makes this box something an operator installs
+// to protect a mission; it does not make the box the product's. So a device is released only when it is
+// RAM-backed, carries a mission-scratch volume name, AND nothing is using it; a device that fails any of the
+// three is LEFT ALONE and reported.
+//
+//	24SWEEP-P3 (pass 39) — THE OWNERSHIP TEST WAS A NAME, AND THE QUESTION IS A LIFETIME. `sc-` is what
+//	newRAMScratch mints, so a LIVE mission scratch satisfies the bound above exactly: RAM-backed, `sc-`
+//	named, indistinguishable from a dead predecessor's in everything this file used to examine. Measured: a
+//	live mount with an open read/write handle on work.db -> `detached=[/Volumes/sc-p39live-5ab32e91] errs=[]`
+//	-> the mount point gone, `write to the live open handle: input/output error`, device not attached. At
+//	shutdown that is not an I/O error but SILENT STALENESS: Close() -> Store.Close() -> Seal() reads the
+//	working file OFF that scratch, so everything since the last seal is never sealed and the at-rest store
+//	is stale with nothing saying so. The reach is the supervisor's own recovery path — superd is under
+//	launchd KeepAlive and spawns scd with no Setpgid, and scd never watches its parent, so a SIGKILLed
+//	superd leaves a LIVE, SERVING scd with its scratch mounted, launchd restarts superd, and the new scd's
+//	boot sweep detaches the live one's working store.
+//
+// SO LIVENESS IS OBSERVED, AND THE RELEASE VERB IS THE OBSERVATION: `hdiutil detach` WITHOUT -force. That is
+// the fix and it is one word, so the reason it is the right word is worth the lines. MEASURED on this box
+// before it was written, three states, real RAM disks:
+//
+//	mounted, no holder     -> rc 0, "disk10" ejected.                                  device gone
+//	mounted, ONE handle    -> rc 16, hdiutil: couldn't unmount "disk10" - Resource busy device ATTACHED,
+//	                                                            mount point PRESENT, handle STILL WRITABLE
+//	attached, never mounted -> rc 0, "disk10" ejected.                                  device gone
+//
+// -force is therefore needed by NO legitimate orphan class, and the gentle detach releases exactly the
+// devices nothing is using and refuses exactly the ones something is. There is no separate holder check
+// because a check followed by a destruction has a window between them in which a mission can open the
+// scratch, and because unprivileged `lsof` reports only the invoking user's processes — it would answer
+// "nobody" for the holder this sweep most needs to fear. THE SWEEP NEVER ESCALATES: a device it could not
+// release is reported with the manual remedy in the text, and the operator escalates or does not.
+//
+// The mission's OWN teardown keeps -force (ramscratch_darwin.go) and is untouched by this: there, THIS
+// process is the holder, it has closed the store, and refusing to release the scratch it is finished with
+// would leave mission plaintext on an attached device (24ZERO-P3).
 
 // scratchVolumePrefix is the mission-scratch volume-name prefix newRAMScratch mints ("sc-" + missionID +
-// "-" + 4 random bytes). It is the ownership test, and its weakness is recorded rather than hidden: an
-// operator can create a volume with this name by hand, and nothing on a mission scratch is cryptographically
-// ours. See H-p3-3 in REPORT-24STAGE-P3-24SWEEP-P2-builder.md.
+// "-" + 4 random bytes). It is the OWNERSHIP test and, since 24SWEEP-P3, only that: it answers "could this
+// be ours?" and nothing about whether the mission that owns it is still alive. Its remaining weakness is
+// recorded rather than hidden: an operator can create a volume with this name by hand, and nothing on a
+// mission scratch is cryptographically ours. See H-p3-3 in REPORT-24STAGE-P3-24SWEEP-P2-builder.md.
 const scratchVolumePrefix = "sc-"
+
+// detachBusyExit is hdiutil's exit status when it will not take a volume out from under whatever is using it
+// — MEASURED on this box: `rc=16 hdiutil: couldn't unmount "disk10" - Resource busy`, with the device still
+// attached, the mount point still present and the held handle still writable.
+//
+// It is used ONLY to say which of two things happened in the report, never to decide whether to escalate:
+// every failure to release leaves the device alone, whatever its exit status. A status this file guessed
+// wrong about would therefore mis-word a message and could not destroy anything.
+const detachBusyExit = 16
+
+// detachRefusedAsBusy reports whether the detach failed because something is using the volume.
+func detachRefusedAsBusy(err error) bool {
+	var ee *exec.ExitError
+	return errors.As(err, &ee) && ee.ExitCode() == detachBusyExit
+}
 
 // ramImage is one RAM-backed disk image attached to this box.
 type ramImage struct {
@@ -157,6 +206,12 @@ func deviceVolumeName(dev string) (string, error) {
 // Per-device best-effort by design: a stuck detach is REPORTED and does not stop the sweep reaching the
 // devices behind it — the same rule cryptoshred applies to the halves and ShredStagingDir to the artefacts.
 // An orphan that cannot be released is not a reason to leave the one beside it recoverable.
+//
+// AND A SCRATCH SOMETHING IS SERVING OFF IS NOT AN ORPHAN (24SWEEP-P3). "Anything it finds belongs to a
+// predecessor" is a CALL-ORDERING argument: it is sound in-process and says nothing about any other process,
+// which is exactly the gap the supervisor's own restart path walks through. So the release verb no longer
+// forces, a device in use is left attached, mounted and intact, and it is NAMED in errs — see the block
+// comment at the top of this file for the three measurements that verb rests on.
 func SweepOrphanedScratch() (detached []string, errs []error) {
 	images, err := ramBackedDevices()
 	if err != nil {
@@ -178,11 +233,15 @@ func SweepOrphanedScratch() (detached []string, errs []error) {
 			continue // not a mission scratch. Not ours, not touched.
 		}
 
-		// `hdiutil detach -force`, NOT `diskutil unmount force` (24SWEEP-P1): the mount point is not the
-		// thing that holds the bytes. -force unmounts a mounted volume on the way, so one verb serves both
-		// the mounted and the unmounted class — which is the point of enumerating the device layer.
-		if out, derr := exec.Command("hdiutil", "detach", "-force", img.dev).CombinedOutput(); derr != nil { // #nosec G204 -- device node from hdiutil's own output
-			errs = append(errs, &sweepError{vol: released(img, name), msg: strings.TrimSpace(string(out)), err: derr})
+		// `hdiutil detach`, NOT `diskutil unmount force` (24SWEEP-P1): the mount point is not the thing that
+		// holds the bytes, and this verb serves the mounted and the unmounted class alike — which is the
+		// point of enumerating the device layer.
+		//
+		// AND WITHOUT -force, WHICH IS 24SWEEP-P3 AND THE WHOLE LIVENESS OBSERVATION. See the paragraph on
+		// scratchVolumePrefix above: the name is a proxy for a LIFETIME property. This call is not one.
+		if out, derr := exec.Command("hdiutil", "detach", img.dev).CombinedOutput(); derr != nil { // #nosec G204 -- device node from hdiutil's own output
+			errs = append(errs, &sweepError{vol: released(img, name), msg: strings.TrimSpace(string(out)),
+				err: derr, inUse: detachRefusedAsBusy(derr)})
 			continue
 		}
 		detached = append(detached, released(img, name))
@@ -203,10 +262,31 @@ func released(img ramImage, volName string) string {
 	return img.dev + " (" + volName + ")"
 }
 
+// sweepError is one device the sweep did NOT release, and it distinguishes the two reasons, because they have
+// opposite remedies: a device that is IN USE wants nobody to touch it (and tells the operator that a second
+// appliance process may be alive, which is the single-instance signal docs/00's one-workspace invariant has
+// never had anywhere else), while a device that would not release for any other reason is a prior mission's
+// plaintext still recoverable off it.
+//
+// The distinction lives in the MESSAGE and not in an exported predicate deliberately: the sweep's report
+// SHAPE is frozen once, after this row is built, with G-L23v's "the declined device is NAMED" as its first
+// requirement (REVIEW-24STAGE-P3-24SWEEP-P2-accept.md §5, H-p3-5). Inventing half of that shape here is how
+// the cmd/scd <-> services/knowledge seam came to be compared by nothing.
 type sweepError struct {
-	vol string
-	msg string
-	err error
+	vol   string
+	msg   string
+	err   error
+	inUse bool
 }
 
-func (e *sweepError) Error() string { return "sweep " + e.vol + ": " + e.msg + ": " + e.err.Error() }
+func (e *sweepError) Error() string {
+	if e.inUse {
+		return "sweep DECLINED to release " + e.vol + ": something is using it, so it is NOT an orphan of a " +
+			"crashed predecessor and it was left attached, mounted and intact — another appliance process may " +
+			"be alive and serving off it (docs/00: ONE workspace). Liveness is observed rather than inferred " +
+			"from the volume name (24SWEEP-P3), and this sweep never forces: " + e.msg + ": " + e.err.Error()
+	}
+	return "sweep " + e.vol + ": could not be released and was left attached, so a prior mission's decrypted " +
+		"working store may still be recoverable off that device by an unprivileged `diskutil mount` — release " +
+		"it by hand with `hdiutil detach -force` once nothing is using it: " + e.msg + ": " + e.err.Error()
+}

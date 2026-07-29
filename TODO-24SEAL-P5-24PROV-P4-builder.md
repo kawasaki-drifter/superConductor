@@ -85,7 +85,12 @@ go build ./... && just tripwire
 
 ## HOLES
 
-*(filled as they are found; this is the highest-value thing this round produces)*
+All filled and written up in `REPORT-24SEAL-P5-24PROV-P4-builder.md` §3 — **H-1** (`G-L23n`'s printed
+remediation prescribes a wrapped `obs` line that `G-L23n` itself rejects), **H-2** (24SEAL-P5's shape 2
+would have rotted `g-l23m` at line 32, the did-it-apply grep, not the guard at line 43 the reviewer
+flagged), **H-3** (the `provision-dek` contract's own caller obligation rots `g-l23j`), **H-4** (`just
+gates` is nondeterministic on `gates/wire`), **H-a03-vars** (A03 walks only `*ast.FuncDecl`), plus the
+four below.
 
 - **`H-dek-1` — `Inspect`'s store-side error is unspecified.** The truth table's row 4 (blob absent, store
   present) is an error, but nothing says what happens when the STORE path is itself unreadable (not absent,

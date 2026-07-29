@@ -419,6 +419,7 @@ func l23kTripwireRecipe(t *testing.T, repo string) []string {
 	}
 	header := regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_-]*\s*:`)
 	var body []string
+	var cur strings.Builder
 	in := false
 	for _, line := range strings.Split(string(raw), "\n") {
 		if !in {
@@ -430,10 +431,30 @@ func l23kTripwireRecipe(t *testing.T, repo string) []string {
 		if header.MatchString(line) { // bounded: the next recipe begins
 			break
 		}
-		if strings.HasPrefix(strings.TrimSpace(line), "#") { // a comment is not a claim (docs/04 #5)
+		// CONTINUATIONS ARE JOINED, and they were not until this round (REPORT-24SEAL-P5 H-1, the
+		// builder's, and it was right). A `\`-continued shell command is ONE command; a scanner that reads
+		// it as several makes a rule about the recipe's CONTENT depend on where its author pressed
+		// backslash. Measured cost of the old behaviour: G-L23n's fix-property-(3) half (b) demanded `obs`
+		// and the test name on one PHYSICAL line, its own printed remediation prescribed the wrapped form,
+		// and the gate then rejected the text it had just told the builder to paste. Worse, gates/D0's
+		// G0.10 scanner DOES join (`executedJoinedLines`), so the two gates disagreed about what a line is
+		// and a form that satisfied one could fail the other. This makes them agree.
+		t := strings.TrimRight(line, " \t")
+		if strings.HasSuffix(t, `\`) {
+			cur.WriteString(strings.TrimSuffix(t, `\`))
+			cur.WriteString(" ")
 			continue
 		}
-		body = append(body, line)
+		cur.WriteString(t)
+		joined := cur.String()
+		cur.Reset()
+		if strings.HasPrefix(strings.TrimSpace(joined), "#") { // a comment is not a claim (docs/04 #5)
+			continue
+		}
+		body = append(body, joined)
+	}
+	if cur.Len() > 0 { // a trailing continuation with nothing after it — keep it rather than drop it
+		body = append(body, cur.String())
 	}
 	// Anti-vacuity, half two: if the parser found no recipe, every symbol would be "unobserved" and this
 	// gate would red for the wrong reason — or, had the check been inverted, pass for the wrong one.

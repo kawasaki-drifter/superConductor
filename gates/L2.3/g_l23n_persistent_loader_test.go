@@ -297,20 +297,47 @@ func TestG_L23n_NoRouteUnwrapsUnderNonEnclaveKey(t *testing.T) {
 // That is the same under-counting G-L23k's reference scan has, and the same answer applies — (b) is the
 // half that does not depend on prose, because the observation is counted by the observer and cross-checked
 // against gates/D0's declaration.
+// l23nHandPrinted reports whether a recipe line writes text to the operator's terminal itself rather than
+// delegating to the observer. Same predicate as gates/D0's G0.7 `handPrinted`, and deliberately including
+// `printf`: a forged declaration does not have to be an `echo`, and a rule that only knew one verb would
+// be evaded by the other one.
+func l23nHandPrinted(line string) bool {
+	t := strings.TrimSpace(line)
+	return strings.HasPrefix(t, "echo ") || strings.HasPrefix(t, "echo\t") ||
+		strings.HasPrefix(t, "printf ") || strings.HasPrefix(t, "printf\t")
+}
+
 func TestG_L23n_ReopenBranchIsNotDeclaredUnreachable(t *testing.T) {
 	recipe := l23kTripwireRecipe(t, repoRootL23j(t))
 
 	// (a)
+	//
+	// AMENDED AT ACCEPTANCE, and the amendment is the reviewer's own error (REVIEW-24SEAL-P5-accept §3).
+	// The first draft only considered a line that ALSO carried `UNREACHABLE` or `cannot`, on the
+	// assumption that a parking claim says both things in one breath. The actual parked declaration is a
+	// nine-line `echo` block: `UNREACHABLE-PER-ROUND` is on its FIRST line and the branch qualifier is on
+	// its FOURTH, so the line this check exists to police was skipped by its own filter and (a) passed
+	// while observing nothing. That is docs/04 #3 — a check that checks nothing and reports success — in
+	// the half written to catch a declaration that says nothing. Found by writing the mutant, which is
+	// what the mutant pass is for; the mutant that found it is
+	// gates/L2.3/mutants/g-l23n-parked-declaration-reswallows-the-reopen-branch.sh.
+	//
+	// The rule now: any HAND-PRINTED recipe line that mentions a residency check must say WHICH branch's.
+	// Hand-printed is the discriminator because that is what a parking IS in this project — G0.7 forbids
+	// an `echo` from claiming green, so the operator-facing declaration of what a round cannot see is an
+	// `echo` by construction, while an `obs` line is an observation and may mention whatever it observes.
+	// RESIDUAL, named: a parking smuggled into an `obs --note` evades this, as does a rewrite that drops
+	// the words "residency check". Half (b) is the answer to both — it does not depend on prose.
 	var unqualified []string
 	for _, line := range recipe {
 		l := strings.ToLower(line)
 		if !strings.Contains(l, "residency check") {
 			continue
 		}
-		if !strings.Contains(strings.ToUpper(line), "UNREACHABLE") && !strings.Contains(l, "cannot") {
-			continue // a line that mentions the check without parking it makes no claim to qualify
+		if !l23nHandPrinted(line) {
+			continue // an observation is not a parking claim
 		}
-		if strings.Contains(l, "post-create") || strings.Contains(l, "post-mint") || strings.Contains(l, "mint") {
+		if strings.Contains(l, "post-create") || strings.Contains(l, "post-mint") || strings.Contains(l, "mint branch") {
 			continue
 		}
 		unqualified = append(unqualified, strings.TrimSpace(line))

@@ -180,6 +180,24 @@ var declaredIndex = []declaredObs{
 	// is void for any mission reopened under one.
 	{label: "seal-persistent-loader-fails-closed (§3 #1): LoadOrCreatePersistentKey REOPEN branch", want: 2, sec3: 1,
 		run: "TestG_L23n_", pkg: "./gates/L2.3/"},
+	// DECLARED FIRST, 2026-07-29, OPEN-FINDINGS 24ZERO-P2 — same order and the same reason as the line
+	// above: the justfile line does not exist yet, G0.10 is RED until the builder writes it, and a builder
+	// cannot add an `obs` line the reviewer has not declared (G0.10 `smuggled-in`).
+	//
+	// WHAT IT CARRIES, and why it is not the leaf. The prover planted a `panic()` as the first statement of
+	// `cmd/scd/provision.go`'s `keyShred` closure and the whole suite's verdict set came back BYTE-IDENTICAL
+	// across 38 gate dirs: the crypto-shred composition is executed by nothing. `gates/operator-runtime`
+	// claims it — "the runtime zeroize trigger fires the crypto-shred" — and boots scd WITHOUT
+	// `-se-custody`, where that closure is nil, so it went green with the panic still planted. This line
+	// puts a deterministic observer on the one link of `keyShred ∘ shredEffect ∘ Shell.Zeroize ∘ handler`
+	// that an unbundled host can reach: an AUTHORISED zeroize whose shred fails must not be reported as a
+	// shred. `--want 1`, unconditional, no `--skip` — it needs no Enclave, no keychain, no bundle.
+	//
+	// `sec3: 1` for the same sentence as the three seal lines: `/v1/operator/zeroize` answering
+	// `{"zeroized":true}` over a key that never died is "destroying the key destroys the data" made false
+	// at the confirm boundary itself, which is where an operator can least afford it.
+	{label: "zeroize-reports-only-what-it-observed (§3 #1): Shell.Zeroize ∘ shred", want: 1, sec3: 1,
+		run: "TestGOpE_", pkg: "./gates/operator/"},
 }
 
 // parkedSection3 records the §3 properties that NO deterministic round can observe, each with the marker

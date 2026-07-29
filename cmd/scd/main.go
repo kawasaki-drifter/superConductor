@@ -209,6 +209,14 @@ func main() {
 			// cannot be re-derived — the GENUINE crypto-shred. In PBKDF2 mode keyShred is nil: the box scrubs
 			// its plaintext but CANNOT destroy the operator's key material (it lives outside the box), so the
 			// operator must destroy their material file for true irreversibility. This limit is logged.
+			//
+			// THE ORDER IS LOAD-BEARING AND SO IS THE RETURN (OPEN-FINDINGS 24ZERO-P2). sealed.Zeroize
+			// runs first because it is the plaintext scrub and it cannot fail — and its success is not
+			// evidence about either half of the key shred, which is exactly the misreading that let the
+			// box look destroyed while the mission stayed recoverable. keyShred's error is returned
+			// UNCHANGED: it is a core/cryptoshred refusal naming the halves that survived, the shell
+			// surfaces it (gates/operator G-OP-e), and handleOperatorZeroize turns it into a 500 that
+			// names them rather than {"zeroized":true}.
 			shredEffect := func() error {
 				sealed.Zeroize()
 				if keyShred != nil {

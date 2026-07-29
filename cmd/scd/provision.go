@@ -6,8 +6,10 @@ import (
 	"crypto/sha256"
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 
+	"superconductor/core/cryptoshred"
 	"superconductor/core/dekblob"
 	"superconductor/services/knowledge"
 	"superconductor/services/seal"
@@ -18,6 +20,13 @@ import (
 // operator passes -se-custody (i.e. asserts the binary is a properly-signed bundle) — never blindly, since
 // a group-request from an unbundled binary is an uncatchable AMFI SIGKILL.
 const seCustodyTag = "com.superconductor.mission-dek"
+
+// seCustodyKeyID is the application tag the mission's persistent SE key is filed under. It exists so the
+// DESTROY and the OBSERVATION of the crypto-shred are keyed by one expression rather than by two copies
+// of the same concatenation (OPEN-FINDINGS 24ZERO-P2): a `Gone` that looked under a different tag from
+// the one `Destroy` deleted would report an absence that is merely a typo, which is this finding wearing
+// a different hat.
+func seCustodyKeyID(missionID string) string { return seCustodyTag + ":" + missionID }
 
 // seCustodyGroup is the keychain access group; overridable by env for the bundle's actual TEAMID prefix.
 func seCustodyGroup() string {
@@ -39,7 +48,12 @@ func seCustodyGroup() string {
 // which answers "I could not read it" as "there is no mission" and mints a fresh random DEK over a
 // provisioned one. sealedPath is a parameter for the same reason: an absent blob is only a first
 // provision if the STORE is absent too, and this function could not see the store before.
-func provisionDEKWithSE(missionID, sealedPath, wrappedPath string) ([]byte, func(), error) {
+// The returned shred is `func() error` and not `func()` (OPEN-FINDINGS 24ZERO-P2,
+// gates/zeroize-shred/CONTRACT.md §3's caller obligation). What stood here was
+// `func() { _ = seal.DeletePersistentKey(...) }` — the delete's error discarded at the point it was
+// created, so no amount of care downstream could recover it, and the one irreversible act on the box
+// reported success without ever checking that it happened.
+func provisionDEKWithSE(missionID, sealedPath, wrappedPath string) ([]byte, func() error, error) {
 	// Decide BEFORE touching the Enclave. A refusal here is about file state, so it needs no key, and
 	// reaching it with a loaded key open would mean the destructive branch is one `err != nil` slip away
 	// from being live again.
@@ -48,14 +62,14 @@ func provisionDEKWithSE(missionID, sealedPath, wrappedPath string) ([]byte, func
 		return nil, nil, fmt.Errorf("SE custody: %w", ierr)
 	}
 
-	key, err := seal.LoadOrCreatePersistentKey(seCustodyTag+":"+missionID, seCustodyGroup())
+	key, err := seal.LoadOrCreatePersistentKey(seCustodyKeyID(missionID), seCustodyGroup())
 	if err != nil {
 		if errors.Is(err, seal.ErrNoEntitlement) {
 			return nil, nil, fmt.Errorf("SE custody requested but no keychain entitlement — is scd a signed bundle with the profile? %w", err)
 		}
 		return nil, nil, fmt.Errorf("SE custody: load persistent key: %w", err)
 	}
-	shred := func() { _ = seal.DeletePersistentKey(seCustodyTag+":"+missionID, seCustodyGroup()) }
+	shred := func() error { return seal.DeletePersistentKey(seCustodyKeyID(missionID), seCustodyGroup()) }
 
 	// Reopen: unwrap the persisted wrapped-DEK blob.
 	if state == dekblob.Reopen {
@@ -137,7 +151,7 @@ func provisionSealedStore(sealedPath, keyFile, missionID string, seCustody bool)
 		// the root of trust. Only reached when the operator asserts a signed bundle via -se-custody.
 		wrappedPath := sealedPath + ".dek"
 		var derr error
-		var shred func()
+		var shred func() error
 		dek, shred, derr = provisionDEKWithSE(missionID, sealedPath, wrappedPath)
 		if derr != nil {
 			return nil, nil, nil, derr
@@ -146,10 +160,60 @@ func provisionSealedStore(sealedPath, keyFile, missionID string, seCustody bool)
 		// unwrapped after) AND remove the wrapped-DEK blob at rest. This is a GENUINE crypto-shred —
 		// nothing re-derives the DEK (24WIRE-P1 part 2, proven on hardware). Composed into the runtime
 		// zeroize effect by main. keyShred stays set (SE mode); PBKDF2 mode leaves it nil (see below).
+		//
+		// OPEN-FINDINGS 24ZERO-P2. What stood here was three statements with no error variable in
+		// scope — `shred()`, `_ = os.Remove(wrappedPath)`, `return nil` — so `/v1/operator/zeroize`
+		// answered 200 {"zeroized":true} whether or not either half died. Both halves' failures were
+		// MEASURED on this box (a locked keychain gives OSStatus -25308, which is exactly the state a
+		// captured appliance is in when the operator fires zeroize; os.Remove under a non-unlinkable
+		// directory gives EACCES with the blob still present), and the prover proved nothing executed
+		// this closure by planting a panic() in it and getting a byte-identical verdict set across 38
+		// gate dirs. So the composition moved to core/cryptoshred, where gates/zeroize-shred drives it,
+		// and what remains here is the two halves' wiring: each is a thing to destroy plus an
+		// INDEPENDENT observation of whether it is still there.
+		keyID, keyGroup := seCustodyKeyID(missionID), seCustodyGroup()
 		keyShred = func() error {
-			shred()
-			_ = os.Remove(wrappedPath)
-			return nil
+			return cryptoshred.Shred(
+				cryptoshred.Half{
+					Name:    "Secure-Enclave wrapping key",
+					Destroy: shred,
+					// The product's OWN query, never a second implementation of it: Gone must be able
+					// to disagree with Destroy, and it cannot do that if it is the same call. It
+					// answers (false, err) when the keychain cannot say — cryptoshred treats that as a
+					// survivor, which is the only safe reading of "I could not look".
+					Gone: func() (bool, error) {
+						present, perr := seal.PersistentKeyPresent(keyID, keyGroup)
+						if perr != nil {
+							return false, perr
+						}
+						return !present, nil
+					},
+				},
+				cryptoshred.Half{
+					Name: "wrapped-DEK blob",
+					// ENOENT is tolerated for the same reason DeletePersistentKey tolerates -25300:
+					// idempotency. An operator who fires zeroize twice must not be told the second
+					// attempt failed — but the tolerance is on the DESTROY, never on the observation.
+					Destroy: func() error {
+						if rerr := os.Remove(wrappedPath); rerr != nil && !errors.Is(rerr, fs.ErrNotExist) {
+							return rerr
+						}
+						return nil
+					},
+					// os.Lstat, not os.Stat: absence is a property of the directory entry, and a
+					// dangling symlink left behind by a partial removal is not an absence
+					// (gates/provision-dek/CONTRACT.md row 6, the same distinction 24PROV-P5 turned on).
+					Gone: func() (bool, error) {
+						if _, serr := os.Lstat(wrappedPath); serr != nil {
+							if errors.Is(serr, fs.ErrNotExist) {
+								return true, nil
+							}
+							return false, serr
+						}
+						return false, nil
+					},
+				},
+			)
 		}
 	} else {
 		material, err := os.ReadFile(keyFile) // #nosec G304 -- operator-supplied path by flag

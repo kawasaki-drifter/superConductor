@@ -24,8 +24,18 @@ run-stop:
 # cmd/scd/provision.go and this exact invocation still says `(cached)`; with `-count=1` it re-runs (4.08s).
 # This is the same fix the COMPUTE finding landed in scripts/mutants.sh — it went into the runner and not
 # into the target the loop actually reads every round. Not a widening: the target is unchanged.
+#
+# `-p 1` because the exam is not thread-safe with itself, and that is a fact about what the gates DO, not
+# a flake to retry around. `G0.3c` invokes the mutant runner, which temp-commits; several gate packages
+# `git clone` HEAD; `gates/wire` and `gates/D0` bind and boot. Running them concurrently produced
+# `mutants: .git/index.lock exists — another git process, or a stale lock. Refusing to run.` and a RED
+# `gates/D0` that was clean scoped and clean on the next full run (MEASURED 2026-07-29, the reviewer on
+# `gates/D0` and the builder on `gates/wire`, two different packages, same cause). The runner refused
+# loudly rather than misreading the lock as a failing mutant — which is why this was diagnosable at all —
+# but a target whose verdict depends on scheduling cannot be the thing a round is judged by. It costs
+# wall-clock and buys a verdict that means the same thing twice.
 gates:
-    go test -tags gate -count=1 ./gates/...
+    go test -tags gate -count=1 -p 1 ./gates/...
 
 # The mutant coverage check (docs/03-METHOD.md §3): a gate with no recorded red mutant is not done.
 #
@@ -270,6 +280,22 @@ tripwire:
     # by the gate itself prescribes the wrapped form, which that same gate then rejects — reported.)
     obs --label "seal-persistent-loader-fails-closed (§3 #1): LoadOrCreatePersistentKey REOPEN branch" --want 2 --run 'TestG_L23n_' \
         --pkg ./gates/L2.3/
+    # OPEN-FINDINGS 24ZERO-P2, declaredIndex #21 — DECLARED BY THE REVIEWER FIRST, written here second.
+    # That order is the mechanism: G0.10 refuses an `obs` line nobody declared (`smuggled-in`), so a
+    # builder cannot give its own fix a place to be observed, and G0.10 stays RED until this line exists.
+    #
+    # WHAT IT CARRIES. `keyShred` returned nil unconditionally and `/v1/operator/zeroize` answered
+    # `{"zeroized":true}` on the strength of it — the ONE irreversible act reporting success it never
+    # checked. The prover planted a `panic()` as that closure's first statement and the whole suite's
+    # verdict set came back BYTE-IDENTICAL across 38 gate dirs: nothing executed it. The gate that claims
+    # to (`gates/operator-runtime`) boots scd WITHOUT `-se-custody`, where the closure is nil, and went
+    # green with the panic still planted. This line observes the one link of
+    # `keyShred ∘ shredEffect ∘ Shell.Zeroize ∘ handler` that an unbundled host can reach: an AUTHORISED
+    # zeroize whose shred FAILS must not come back as a shred. Unconditional and no `--skip` — it needs
+    # no Enclave, no keychain, no bundle and no network, and it runs in hundredths of a second.
+    obs --label "zeroize-reports-only-what-it-observed (§3 #1): Shell.Zeroize ∘ shred" --want 1 \
+        --run 'TestGOpE_' --pkg ./gates/operator/ \
+        --teeth 'gop-e-shred-error-swallowed'
     # WHICH SEAL FAMILY TRIPWIRE #1 OBSERVED, AND WHICH ONE THE PRODUCT SHIPS (OPEN-FINDINGS 24SEAL-P2).
     #
     # `go tool nm` on the built cmd/scd is the oracle, not anyone's reading of the source: Go's linker prunes

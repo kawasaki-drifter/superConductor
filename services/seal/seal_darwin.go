@@ -159,6 +159,30 @@ static SecKeyRef l23_persist_create(const char* tag, const char* group, long* er
     return k;
 }
 
+// Report whether a persistent key EXISTS for tag+group, returning the OSStatus rather than a pointer.
+// 0 = present, errSecItemNotFound (-25300) = absent, anything else = the keychain could not answer.
+//
+// This is the OBSERVATION half of the crypto-shred (OPEN-FINDINGS 24ZERO-P2, gates/zeroize-shred/
+// CONTRACT.md §3). l23_persist_find above cannot serve: it returns NULL for "absent" AND for "the query
+// failed", so "the key is gone" and "I could not look" are the same answer — which is the exact
+// conflation the finding is about, and on a LOCKED keychain (-25308, measured on this box, the state a
+// captured appliance is in when the operator fires zeroize) it is the answer that would be given.
+//
+// No kSecReturnRef: this asks whether the item is there and deliberately does not copy the key out. An
+// observation that materialises the thing it is checking is one more handle to release on the one path
+// where a leak matters.
+static int l23_persist_present(const char* tag, const char* group) {
+    CFDataRef tagd = CFDataCreate(kCFAllocatorDefault, (const UInt8*)tag, (CFIndex)strlen(tag));
+    CFStringRef grp = CFStringCreateWithCString(kCFAllocatorDefault, group, kCFStringEncodingUTF8);
+    const void* qk[] = { kSecClass, kSecAttrApplicationTag, kSecAttrKeyType, kSecAttrAccessGroup };
+    const void* qv[] = { kSecClassKey, tagd, kSecAttrKeyTypeECSECPrimeRandom, grp };
+    CFDictionaryRef q = CFDictionaryCreate(kCFAllocatorDefault, qk, qv, 4,
+        &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks);
+    OSStatus st = SecItemCopyMatching(q, NULL);
+    CFRelease(q); CFRelease(tagd); CFRelease(grp);
+    return (int)st;
+}
+
 // Delete the persistent key (crypto-shred of the wrapping key -> the sealed DEK is unrecoverable).
 static int l23_persist_delete(const char* tag, const char* group) {
     CFDataRef tagd = CFDataCreate(kCFAllocatorDefault, (const UInt8*)tag, (CFIndex)strlen(tag));
@@ -362,6 +386,42 @@ func DeletePersistentKey(tag, accessGroup string) error {
 		return fmt.Errorf("l23seal: delete persistent key: OSStatus %d", st)
 	}
 	return nil
+}
+
+// errSecItemNotFound is the keychain's "there is no such item" — the ONE status that is positive
+// evidence of absence. Everything else is either presence or an inability to tell.
+const errSecItemNotFound = -25300
+
+// PersistentKeyPresent reports whether a persistent key still EXISTS for (tag, accessGroup). It is the
+// independent observation half of the crypto-shred (OPEN-FINDINGS 24ZERO-P2,
+// gates/zeroize-shred/CONTRACT.md §3): cryptoshred.Half.Gone must be the PRODUCT's own query and not a
+// second implementation of it, so it runs the same class/tag/keytype/group query SecItemDelete runs.
+//
+// It answers (false, err) when the keychain cannot say — never (true, err). "I could not look" is not
+// "it is gone", and this is the direction in which being wrong is unrecoverable: a locked
+// data-protection keychain returns -25308, and that is exactly the state a captured box is in when the
+// operator fires zeroize. DeletePersistentKey's tolerance of -25300 is right for idempotency and is not
+// a substitute for asking.
+func PersistentKeyPresent(tag, accessGroup string) (bool, error) {
+	ctag := C.CString(tag)
+	defer C.free(unsafe.Pointer(ctag))
+	cgrp := C.CString(accessGroup)
+	defer C.free(unsafe.Pointer(cgrp))
+
+	switch st := int(C.l23_persist_present(ctag, cgrp)); st {
+	case 0:
+		return true, nil
+	case errSecItemNotFound:
+		return false, nil
+	default:
+		// The bool is false and the error is non-nil TOGETHER, deliberately. A caller that reads only
+		// the bool gets "not known to be present", which routes a shred to a refusal rather than to a
+		// success; a caller that reads only the error gets the OSStatus it needs to act on (-25308 is a
+		// locked keychain — unlock and retry; -34018 is a missing entitlement — this binary can never
+		// shred). Neither reading can be talked into "destroyed".
+		return false, fmt.Errorf("l23seal: cannot determine whether the persistent key for %q still "+
+			"exists: OSStatus %d", tag, st)
+	}
 }
 
 // Close releases the in-process handle (does NOT delete the persistent key — use DeletePersistentKey to shred).

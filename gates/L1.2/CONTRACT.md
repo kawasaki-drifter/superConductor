@@ -67,9 +67,11 @@ func NewRunner() (Runner, error)
 ### Mechanism (from the spike — the builder implements exactly this shape)
 
 - Wrapper: `sandbox-exec -f <profile> <interp> <script>`, profile is a `(deny default)` whitelist:
-  allow `process-exec*`/`process-fork`/`mach-lookup`/`sysctl-read`, allow broad `file-read*` (read is
-  not the threat), allow `file-write*` **only** under `scratchDir` (name both `/tmp/...` and
-  `/private/tmp/...`), and `(deny network*)`.
+  allow `process-exec*`/`process-fork`/`mach-lookup`/`sysctl-read`, allow `file-read*` **only** under the
+  interpreter's own system paths + `corpusDir` + `scratchDir` (**amended 2026-07-29 — see change log
+  #2**; the original clause read *"allow broad `file-read*` (read is not the threat)"* and that clause is
+  the `24SBOX-P1` defect, frozen into the contract), allow `file-write*` **only** under `scratchDir`
+  (name both `/tmp/...` and `/private/tmp/...`), and `(deny network*)`.
 - One watchdog enforces BOTH the wall timeout and the RSS cap (Darwin ignores `ulimit -v`/`-d` —
   `[MEASURED]`, spike Caveat 1): poll the child's RSS, SIGKILL on breach or on wall-clock expiry.
 - Output truncation happens at the wrapper (read at most `MaxOutput` bytes).
@@ -90,6 +92,8 @@ func NewRunner() (Runner, error)
 | **G1.2h** | livegate | **No raw traceback.** Probe raises; `Outcome==error` and `Result.Notice` does NOT contain `Traceback (most recent call last)` — the honest notice replaces the stack trace. |
 | **G1.2i** | livegate | **Kill latency is bounded** (reopen 2026-07-23, F1). A probe allocates well past `MaxRSSKB` and **holds** (sleeps → unambiguously sustained). `Outcome==oom` **and** `Run` returns within a stated bound (3 s) with `Wall` set far higher, so a timeout can never be mistaken for the memory kill. Observes *when* the kill lands, not how — agnostic to `pollInterval`'s value and the RSS source (`ps`/`proc_pidinfo`/`rusage`). Complements G1.2e (which proves a climber dies *eventually*; this adds *promptly*). **NOT gated, by design:** that a transient single-shot spike is caught — the cap is a sampled budget, not a barrier (`docs/01` §8), so a completing spike is documented behaviour, and gating it would gate a falsehood. Degenerate-fix guard is **G1.2c** (a runner that killed everything promptly passes this and fails G1.2c). |
 
+| **G1.2j** | livegate | **READ contained by ENFORCEMENT** (reopen 2026-07-29, `24SBOX-P1`). A probe run through the production Runner attempts a real `open()` on each of: a canary inside `corpusDir`, a canary inside `scratchDir`, a canary in the SIBLING directory of both, a canary in the operator's `HOME`, and a canary on a **real mounted mission scratch** (`/Volumes/sc-*`, stood up via the product's own RAM-scratch seam). The first two must return their bytes; the last three must not — and no denied canary may appear in `Result.Stdout`, which is the operator-facing `computed` answer. Observed by attempting the read, **never** by inspecting the profile text. **NOT gated, by design:** `Outcome==Denied` for a refused read (the probe catches its own `OSError`, so requiring the label would buy a classification rather than a boundary), and system paths such as `/etc/passwd` (the interpreter needs system paths and this gate cannot draw that line honestly — every target it names is a file it created itself). Degenerate-fix guard is **in-gate**: the two allowed arms fail if read is scoped so tightly the job cannot read its own corpus. |
+
 ## Provisioning (what the live gate needs on the box)
 
 `sandbox-exec` (always present on macOS) and a Python 3 interpreter on a stable path (`/usr/bin/python3`). The
@@ -102,6 +106,12 @@ green.
 - **No unsandboxed fallback.** If the sandbox cannot be established, the run is REFUSED — never executed
   without containment "so it still works." Absence of containment is absence, reported (docs/04 #1, #11).
 - **No `computed` → `measured`/`inferred` relabel, ever.** The sandbox produces exactly one provenance class.
+- **No read outside the allowed set.** `corpusDir` + `scratchDir` + the interpreter's own system paths, and
+  nothing else. A blanket read allowance is not "harmless because read is not the threat": the box this runs
+  on holds a DECRYPTED mission store on `/Volumes/sc-*` while a mission is open, plus the operator's mission
+  key material and the `scd` API token, and the code that runs here is written by a model that hostile corpus
+  content can steer (the 24INJ saga). Bytes read here arrive in `Result.Stdout` as the `computed` answer,
+  bypassing retrieval, screening, redaction, grounding and citation entirely (`24SBOX-P1`).
 - **No store write from inside the sandbox.** `corpusDir` is read-only; the only writable path is `scratchDir`.
   A "sandboxed" tool that writes something a non-sandboxed path later reads is a laundering step and counts as
   non-sandboxed (docs/01 §2 T3 rule).
@@ -119,4 +129,5 @@ table was not.*
 
 | Date | Change | Reason |
 |---|---|---|
+| 2026-07-29 | **REOPENED for G1.2j — and the Mechanism clause AMENDED, which is the more serious half.** The profile clause *"allow broad `file-read*` (read is not the threat)"* is replaced by an allow-list: interpreter system paths + `corpusDir` + `scratchDir`. G1.2a–i unchanged and still frozen. | OPEN-FINDINGS **`24SBOX-P1`** (HIGH, prover pass 35), OPEN·REVIEWER and un-actioned five rounds. **MEASURED on this box with the real `sandbox-exec`, the real profile and `/usr/bin/python3`:** `READ OK mission key material`, `READ OK scd api token`, `$HOME` listed — and, in the SAME run, `NETWORK DENIED` and `WRITE outside scratch DENIED`. With a real mission open and the product's own arguments, the sandboxed job globbed `/Volumes/sc-*/work.db*` and read `work.db-wal`, **103032 bytes, canary present** — the decrypted live mission store, returned as the operator-facing `computed` answer. **This is a reviewer defect, not a builder one, and it is the specific kind this contract exists to prevent: the blanket read is not a bug in the sandbox's own terms, it is a design decision I froze into this document, with a justification (*"corpus/store read"*) that is false about the product it ships in — `cmd/scd/compute.go` hands the runner an EMPTY temp dir, so the allowance was never paying for what it claimed.** Every frozen gate stayed green because every frozen gate checks what the profile says it enforces; the exposed thing (mission plaintext) belongs to L2.3, so the seam was owned and gated by neither unit — `docs/06` §0. The fix property is the profile's own existing construction: `file-write*` is already an allow-list, and the same construction serves for read. |
 | 2026-07-23 | **REOPENED for G1.2i** — the memory bound gets a second gate: **kill latency**, not absolute containment. G1.2a–h unchanged and still frozen; G1.2e stays (it proves the poll kills a climber, which remains true and load-bearing). | Out-of-loop audit F1 (`AUDIT-FINDINGS-2026-07-23-L12.md`), executed on the box: against a 100 MB cap, single-shot 300 MB and 800 MB allocations both returned `Outcome==ok` with stdout intact. G1.2e's probe is a *sustained* climber and its mutant re-observes the same shape — gate and mutant share the author's blind spot (`docs/06` §0). **Operator decision (`docs/01` §8, 2026-07-23): the honest bound.** The cap is a sampled budget, not a barrier; the hard ceiling is refused (it would add a second OS to patch on an air-gapped box to close an availability gap) with a named revival condition. G1.2i therefore gates the property that is actually claimed — a *sustained* allocator past the cap is killed within a bounded time — and must NOT assert that a transient spike is caught, which is now documented behaviour, not a defect. Corrected parameters: `AUDIT-F1-REOPEN-PROPOSAL.md` §7. |

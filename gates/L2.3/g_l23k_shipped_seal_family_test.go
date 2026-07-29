@@ -29,10 +29,40 @@
 // escape hatch: the honest line is "UNREACHABLE-PER-ROUND (persistent SE family: SealDEKPersistent,
 // UnsealDEKPersistent, ...)" — never a green line naming the ephemeral one. Both discharge this gate;
 // silence does not.
+//
+// ---------------------------------------------------------------------------------------------------
+// CHANGE, 2026-07-29, OPEN-FINDINGS 24SEAL-P4 fix-property (4). RECORDED REASON (gates are frozen once the
+// unit's code exists; §4 requires the reason be written down).
+//
+// The paragraph directly above is where this gate went wrong, and it went wrong in the sentence that
+// disclaims going wrong. "Both discharge this gate" made UNREACHABLE an UNMEASURED ESCAPE TOKEN: the
+// overclaim direction was checked with real rigour (the linker, dead-code elimination, an anti-vacuity
+// floor, a bounded recipe scan) and the UNDERCLAIM direction was taken on the author's word. The very next
+// round, the 24SEAL-P2 remediation used it — printing, unconditionally and in the round's own voice, that
+// wrap/unwrap fail-closed for the shipping family "cannot be observed on any host in the loop" — and this
+// gate printed PASS over it. The prover then observed both refusals on an unbundled host in 0.01 s each.
+// A gate whose header says the token "must not be its escape hatch" and whose code accepts the token is
+// the instruction-as-armour-over-the-blind-spot shape docs/06 names; the header was not the defect, the
+// `||` was.
+//
+// So the token is now MEASURED against the one fact that can falsify it: an UNREACHABLE-PER-ROUND
+// declaration about a symbol that a DETERMINISTIC gate in this repo actually calls is FALSE, because that
+// gate runs in every round. The measurement is a scan of `gates/` for real code references — comments,
+// string literals (interpreted and raw) and `livegate`-constrained files all excluded, because none of
+// them is an observation.
+//
+// THE SCAN UNDER-COUNTS, DELIBERATELY, AND THAT IS THE SAFE DIRECTION FOR *THIS* RULE BUT NOT A FREE ONE.
+// A gate can observe a seal function without naming it — G-L23j boots the real `scd`, which calls the
+// persistent family in-process — so a symbol observed only through the product binary still looks
+// uncalled here and may keep an UNREACHABLE label. That residual is named rather than hidden. The reverse
+// rule ("an `obs` line may not name a symbol no gate calls") is deliberately NOT imposed, for exactly that
+// reason: it would red on a legitimate through-the-binary observation.
+// ---------------------------------------------------------------------------------------------------
 
 package l23gate
 
 import (
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -61,6 +91,48 @@ func TestG_L23k_RoundObservesTheShippedSealFamily(t *testing.T) {
 
 	recipe := l23kTripwireRecipe(t, repo)
 
+	// 24SEAL-P4 fix-property (4). Both halves of the scanner, on synthesized input, BEFORE the repo is
+	// trusted to it — a scanner that finds nothing would silently restore the "UNREACHABLE discharges
+	// everything" behaviour this change exists to remove, and it would do it while reporting PASS.
+	l23kCheckRefScanner(t)
+
+	// The measurement: which shipped symbols does a deterministic gate actually call, here, in this repo.
+	callers := l23kDeterministicSealCallers(t, repo, shipped)
+	if len(callers) == 0 {
+		t.Fatalf("VACUOUS: no deterministic gate under gates/ calls ANY of the seal functions the shipping "+
+			"binary links (%s).\n"+
+			"Then every UNREACHABLE-PER-ROUND declaration below is accepted on the author's word, which is "+
+			"exactly the unmeasured escape token 24SEAL-P4 measured false — and this gate would report PASS "+
+			"while checking nothing. Either the L2.3 gates that exercise the shipping family were deleted "+
+			"(a docs/00 §3 regression), or the reference scan stopped resolving the services/seal import.",
+			strings.Join(shipped, ", "))
+	}
+
+	// A declaration that the loop cannot see a symbol, about a symbol the loop demonstrably runs.
+	var falselyParked []string
+	for _, sym := range shipped {
+		if l23kDeclaredUnreachable(recipe, sym) && len(callers[sym]) > 0 {
+			falselyParked = append(falselyParked,
+				fmt.Sprintf("  %-28s called by: %s", sym, strings.Join(callers[sym], ", ")))
+		}
+	}
+	if len(falselyParked) > 0 {
+		t.Fatalf("FAIL (24SEAL-P4): the tripwire recipe declares these seal functions UNREACHABLE-PER-ROUND, "+
+			"and a DETERMINISTIC gate calls each of them in every round:\n\n%s\n\n"+
+			"UNREACHABLE-PER-ROUND is a capability statement — 'no automated round can see this' — and the "+
+			"whole never-fired-vs-working distinction (docs/06) rests on it being true. These are seen, "+
+			"here, every round. This is how 24SEAL-P2 was closed: by declaring the shipping seal family "+
+			"unobservable, in a sentence carrying the word `measured`, while both of its fail-closed "+
+			"refusals execute on an unbundled host in 0.01s. A hole that is merely undiscovered gets found; "+
+			"a hole documented as impossible to close is a signpost pointing away from it.\n\n"+
+			"Fix: give each of these an `obs` line, and NARROW the unreachable declaration to what is "+
+			"genuinely unreachable — the POSITIVE wrap/unwrap round-trip and LoadOrCreatePersistentKey's "+
+			"post-create residency check, both of which need the signed bundle. Never the family wholesale "+
+			"(24SEAL-P4 fix-property 3). Adding an `obs` line while leaving the sweeping declaration in "+
+			"place does NOT discharge this: the operator still reads the false sentence.",
+			strings.Join(falselyParked, "\n"))
+	}
+
 	var unobserved []string
 	for _, sym := range shipped {
 		if !l23kNamedInAClaim(recipe, sym) {
@@ -80,7 +152,227 @@ func TestG_L23k_RoundObservesTheShippedSealFamily(t *testing.T) {
 	}
 
 	t.Logf("G-L23k PASS: every seal function linked into the shipping scd binary is named by a tripwire "+
-		"claim (observed or declared unreachable): %s", strings.Join(shipped, ", "))
+		"claim (observed, or declared unreachable and measured to be so): %s", strings.Join(shipped, ", "))
+	for _, sym := range shipped {
+		if len(callers[sym]) > 0 {
+			t.Logf("  %-28s observed by %s", sym, strings.Join(callers[sym], ", "))
+		}
+	}
+}
+
+// --- 24SEAL-P4 fix-property (4): the UNREACHABLE token, measured. ------------------------------------
+
+// l23kDeclaredUnreachable: some recipe line names sym AND declares it unreachable per round.
+func l23kDeclaredUnreachable(recipe []string, sym string) bool {
+	for _, line := range recipe {
+		if strings.Contains(line, sym) && strings.Contains(strings.ToUpper(line), "UNREACHABLE") {
+			return true
+		}
+	}
+	return false
+}
+
+// l23kDeterministicSealCallers maps each shipped symbol to the gate files that CALL it in a deterministic
+// round. Keys with no callers are absent, so len(result) is the number of shipped symbols the loop can be
+// shown to touch.
+func l23kDeterministicSealCallers(t *testing.T, repo string, shipped []string) map[string][]string {
+	t.Helper()
+	out := map[string][]string{}
+	gatesDir := filepath.Join(repo, "gates")
+	err := filepath.Walk(gatesDir, func(path string, info os.FileInfo, err error) error {
+		if err != nil {
+			return err
+		}
+		if info.IsDir() || !strings.HasSuffix(path, "_test.go") {
+			return nil
+		}
+		src, rerr := os.ReadFile(path) // os.ReadFile, not a subprocess — see l23kTripwireRecipe.
+		if rerr != nil {
+			return rerr
+		}
+		rel, _ := filepath.Rel(repo, path)
+		for _, sym := range l23kSealRefsIn(string(src), shipped) {
+			out[sym] = append(out[sym], rel)
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatalf("setup: walk gates/: %v", err)
+	}
+	for sym := range out {
+		sort.Strings(out[sym])
+	}
+	return out
+}
+
+var l23kSealImportRE = regexp.MustCompile(`(?m)^\s*(?:([A-Za-z_][A-Za-z0-9_]*)\s+)?"superconductor/services/seal"`)
+
+// l23kSealRefsIn returns which of syms the Go source src references in CODE. A file that does not import
+// services/seal, or that is constrained to `livegate`, references nothing for this purpose: the first
+// cannot name the package, and the second does not run in a deterministic round.
+func l23kSealRefsIn(src string, syms []string) []string {
+	m := l23kSealImportRE.FindStringSubmatch(src)
+	if m == nil {
+		return nil
+	}
+	alias := m[1]
+	if alias == "" {
+		alias = "seal"
+	}
+	if alias == "_" || alias == "." {
+		return nil // blank import names nothing; a dot import is not used anywhere in gates/
+	}
+	if l23kIsLivegate(src) {
+		return nil
+	}
+	code := l23kStripCommentsAndStrings(src)
+	var out []string
+	for _, s := range syms {
+		re := regexp.MustCompile(`\b` + regexp.QuoteMeta(alias) + `\.` + regexp.QuoteMeta(s) + `\b`)
+		if re.MatchString(code) {
+			out = append(out, s)
+		}
+	}
+	return out
+}
+
+// l23kIsLivegate reads the //go:build constraint. Only lines before `package` count — a `//go:build`
+// spelled inside the body is prose.
+func l23kIsLivegate(src string) bool {
+	for _, l := range strings.Split(src, "\n") {
+		t := strings.TrimSpace(l)
+		if strings.HasPrefix(t, "package ") {
+			return false
+		}
+		if strings.HasPrefix(t, "//go:build") && strings.Contains(t, "livegate") {
+			return true
+		}
+	}
+	return false
+}
+
+// l23kStripCommentsAndStrings removes comments and string/rune literals, leaving code. A symbol named in a
+// comment is not an observation (docs/04 #5 — a self-check in this repo has already been fooled by one),
+// and a symbol named in a string literal is a message about it, not a call. Raw strings are stripped too:
+// `verify_coverage`'s `grep '^func Test'` matched inside one, which is the same mistake one layer down.
+// Newlines are preserved so nothing merges across lines.
+func l23kStripCommentsAndStrings(src string) string {
+	const (
+		stCode = iota
+		stLine
+		stBlock
+		stStr
+		stRaw
+		stRune
+	)
+	var b strings.Builder
+	state := stCode
+	for i := 0; i < len(src); i++ {
+		c := src[i]
+		switch state {
+		case stCode:
+			switch {
+			case c == '/' && i+1 < len(src) && src[i+1] == '/':
+				state, i = stLine, i+1
+			case c == '/' && i+1 < len(src) && src[i+1] == '*':
+				state, i = stBlock, i+1
+			case c == '"':
+				state = stStr
+			case c == '`':
+				state = stRaw
+			case c == '\'':
+				state = stRune
+			default:
+				b.WriteByte(c)
+			}
+		case stLine:
+			if c == '\n' {
+				state = stCode
+				b.WriteByte(c)
+			}
+		case stBlock:
+			if c == '\n' {
+				b.WriteByte(c)
+			} else if c == '*' && i+1 < len(src) && src[i+1] == '/' {
+				state, i = stCode, i+1
+			}
+		case stStr:
+			if c == '\\' {
+				i++
+			} else if c == '"' {
+				state = stCode
+			} else if c == '\n' {
+				state = stCode // unterminated: do not swallow the rest of the file
+				b.WriteByte(c)
+			}
+		case stRaw:
+			if c == '`' {
+				state = stCode
+			} else if c == '\n' {
+				b.WriteByte(c)
+			}
+		case stRune:
+			if c == '\\' {
+				i++
+			} else if c == '\'' {
+				state = stCode
+			} else if c == '\n' {
+				state = stCode
+				b.WriteByte(c)
+			}
+		}
+	}
+	return b.String()
+}
+
+// l23kCheckRefScanner — both halves, on synthesized input. Half one: a real call is FOUND, under a plain
+// import and under an alias. Half two: the rule does not fire on the four things that look like references
+// and are not — a line comment, a block comment, an interpreted string, a raw string — nor inside a
+// livegate-constrained file, nor for a file that does not import the package at all. A scanner that finds
+// everything would force `obs` lines onto genuinely unreachable symbols and get loosened until it found
+// nothing; a scanner that finds nothing restores the escape token in silence.
+func l23kCheckRefScanner(t *testing.T) {
+	t.Helper()
+	syms := []string{"SealDEKPersistent", "SealDEK"}
+	const head = "//go:build gate && darwin && cgo\n\npackage l23gate\n\nimport (\n\t\"testing\"\n\n\t\"superconductor/services/seal\"\n)\n\n"
+
+	find := func(body string) []string { return l23kSealRefsIn(head+body, syms) }
+
+	if got := find("func f() { seal.SealDEKPersistent(p, dek) }\n"); len(got) != 1 || got[0] != "SealDEKPersistent" {
+		t.Fatalf("G-L23k FAILED (negative control): a plain call to seal.SealDEKPersistent was not found (%v).\n"+
+			"Then no UNREACHABLE declaration could ever be caught and the token is unmeasured again.", got)
+	}
+	// The prefix trap: SealDEK is a prefix of SealDEKPersistent, and a substring match would credit both.
+	if got := find("func f() { seal.SealDEKPersistent(p, dek) }\n"); len(got) != 1 {
+		t.Fatalf("G-L23k FAILED (negative control): a call to seal.SealDEKPersistent also credited the "+
+			"prefix symbol SealDEK (%v). Then a gate covering one function discharges another's "+
+			"declaration.", got)
+	}
+	if got := l23kSealRefsIn(strings.Replace(head, `"superconductor/services/seal"`,
+		`sealpkg "superconductor/services/seal"`, 1)+"func f() { sealpkg.SealDEK(k, dek) }\n", syms); len(got) != 1 || got[0] != "SealDEK" {
+		t.Fatalf("G-L23k FAILED (negative control): an ALIASED import hid a real call (%v).", got)
+	}
+	for _, c := range []struct{ name, body string }{
+		{"line comment", "// seal.SealDEKPersistent is the shipping wrap path.\nfunc f() {}\n"},
+		{"block comment", "/*\nseal.SealDEKPersistent(p, dek)\n*/\nfunc f() {}\n"},
+		{"interpreted string", "func f() { t.Fatalf(\"want seal.SealDEKPersistent to refuse\") }\n"},
+		{"raw string", "func f() { s := `seal.SealDEKPersistent(p, dek)`; _ = s }\n"},
+	} {
+		if got := find(c.body); len(got) != 0 {
+			t.Fatalf("G-L23k FAILED (negative control, %s): a MENTION of seal.SealDEKPersistent was counted "+
+				"as a call (%v). docs/04 #5 — a self-check in this repo has already been fooled by a comment, "+
+				"and crediting a mention would let a gate discharge a declaration it never exercises.",
+				c.name, got)
+		}
+	}
+	if got := l23kSealRefsIn("//go:build gate && livegate\n\npackage l23gate\n\nimport \"superconductor/services/seal\"\n\nfunc f() { seal.SealDEK(k, d) }\n", syms); len(got) != 0 {
+		t.Fatalf("G-L23k FAILED (negative control): a LIVEGATE file was counted as a deterministic caller "+
+			"(%v). A livegate test does not run in the round, so it cannot falsify an unreachable claim.", got)
+	}
+	if got := l23kSealRefsIn("package d0\n\nfunc f() { seal.SealDEK(k, d) }\n", syms); len(got) != 0 {
+		t.Fatalf("G-L23k FAILED (negative control): a file that does not import services/seal was counted "+
+			"as a caller (%v) — `seal` there is some other package.", got)
+	}
 }
 
 // l23kShippedSealFuncs builds cmd/scd and reads its symbol table. Dead-code elimination is the point: what

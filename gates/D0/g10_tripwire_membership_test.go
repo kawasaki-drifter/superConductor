@@ -142,8 +142,26 @@ var declaredIndex = []declaredObs{
 	// recipe compiles that binary from, and G0.11 joins the two. `cond: true` is the sanctioned capability
 	// probe (no signing identity on this host ⇒ the observation cannot happen); it is declared so that a
 	// SECOND conditional cannot appear without the reviewer, which is the builder's F-fd-5 §4.2 shape.
-	{label: "seal-fails-closed (§3 #1)", want: 4, sec3: 1,
+	// RE-DECLARED 2026-07-29, OPEN-FINDINGS 24SEAL-P4 — and it resolves the builder's `H-seal-label-
+	// overclaims`, which was right: this line's `sec3: 1` asserted docs/00 §3's core property over
+	// TestG_L23{a,b,c,d}, which exercise the EPHEMERAL twins the linker prunes from `cmd/scd`. Only the
+	// reviewer can re-declare, and the builder said so rather than quietly relabelling. The builder's
+	// proposed end-state was to move §3 #1 into `parkedSection3` beside `sandbox-denies-network`, on the
+	// grounds that it has no deterministic carrier. That premise is now false — G-L23m carries it, on the
+	// SHIPPING family, in 0.01 s — so §3 #1 is re-pointed at the two lines below rather than parked. The
+	// ephemeral line keeps its place in the index (it is a real observation of a real mechanism, and "not
+	// §3" is not "deletable in silence") and loses only the §3 claim it could not support.
+	{label: "seal-fails-closed EPHEMERAL twins (NOT the shipped family)", want: 4,
 		run: "TestG_L23[abcd]_", bin: "${seal_bin}", pkg: "./gates/L2.3/", skip: "unreachable", cond: true},
+	// The SHIPPING seal family, deterministic, both halves — 24SEAL-P4 fix-properties (1), (2) and (4).
+	// These two lines are what makes `UNREACHABLE-PER-ROUND` unavailable for the persistent family:
+	// G-L23k now measures that token against whether a deterministic gate calls the symbol, and both of
+	// these do. Neither is conditional and neither carries `--skip`: they need no signing identity, no
+	// Secure Enclave and no keychain, which is precisely the fact the 24SEAL-P2 remediation denied.
+	{label: "seal-persistent-custody-decision (§3 #1): LoadOrCreatePersistentKey, DeletePersistentKey", want: 1, sec3: 1,
+		run: "TestG_L23j_", pkg: "./gates/L2.3/"},
+	{label: "seal-persistent-fails-closed (§3 #1): SealDEKPersistent, UnsealDEKPersistent", want: 3, sec3: 1,
+		run: "TestG_L23m_", pkg: "./gates/L2.3/"},
 }
 
 // parkedSection3 records the §3 properties that NO deterministic round can observe, each with the marker

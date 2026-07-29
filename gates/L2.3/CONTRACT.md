@@ -32,7 +32,39 @@ destroys the data (crypto-shred). Capture-response passive, zeroize scope total 
 - **G-L23k — the round observes the seal family the product actually ships.** The oracle is the linker:
   `go tool nm` over a built `cmd/scd`. Every exported `services/seal` function the binary links must be
   NAMED on a `tripwire` line that either observes it or declares it `UNREACHABLE-PER-ROUND`. Comments are
-  stripped before matching; the recipe scan is bounded at the next recipe header.
+  stripped before matching; the recipe scan is bounded at the next recipe header. **Since 24SEAL-P4 the
+  `UNREACHABLE-PER-ROUND` half is MEASURED, not taken on the word:** a symbol declared unreachable while a
+  deterministic gate calls it is a FALSE declaration and reds.
+- **G-L23m — the shipping seal family's fail-closed refusals, observed by EXECUTION every deterministic
+  round (24SEAL-P4, and 24SEAL-P3).** `SealDEKPersistent` refuses a non-SE-resident wrapping key
+  (`ErrNotSEResident`, zero bytes); `UnsealDEKPersistent` fails closed on a blob it cannot unwrap
+  (`ErrUnsealTamper`, zero bytes, caller's buffer unmutated) and on a **zero-length** blob (which panicked
+  — `wrapped[0]` on an empty slice — until 24SEAL-P3 was fixed). No signing identity, no Secure Enclave, no
+  keychain: **0.01 s.** These are G-L23a's and G-L23c's properties moved onto the family the linker keeps.
+
+### Persistent fail-closed — FROZEN test seam
+
+`gates/` cannot construct a `*PersistentKey`: the field is unexported, and **cgo is not permitted in
+`_test.go` files**, so no test can name the C type. `services/seal` therefore owes exactly this, in an
+ordinary (non-`_test.go`) file under `//go:build darwin && cgo`:
+
+```go
+// PersistentKeyFromEphemeralForTest returns the shipping *PersistentKey type carrying e's key reference,
+// so gates/L2.3 can execute SealDEKPersistent/UnsealDEKPersistent outside a signed bundle. It creates
+// nothing, wraps nothing, and bypasses no check: every refusal inside those two functions runs unchanged.
+func PersistentKeyFromEphemeralForTest(e *EphemeralKey) *PersistentKey
+```
+
+| | |
+|---|---|
+| ownership | the returned value **BORROWS** `e`'s `SecKeyRef`. The caller releases via `e.Release()` and must NOT call `Close()` on the returned key, or the ref is freed twice. |
+| `e == nil` | return `nil`. G-L23m fails on a nil return rather than panicking, so a hollow seam is visible. |
+| cost | **one row on the standing A03 ledger (floor 13 → 14)** — exported, no production caller, the same trade `MakeOrphanScratchForTest` already carries. Accepted deliberately: the alternative is a `docs/00` §3 safety control observed by nobody. |
+
+**Forbidden in this seam:** any exported wrap-without-the-residency-check. A fixture that produces a sealed
+blob under a software key would be the v1 fail-open with a `ForTest` suffix on it, and A03 does not protect
+against it — gaining a production caller *removes* a symbol from the A03 list. The seam therefore hands back
+a key and nothing else, which is why G-L23m's tamper half observes only the fail-closed direction (below).
 
 ### SE custody — FROZEN surface
 
@@ -86,3 +118,4 @@ Therefore NOT yet proven, and still owed:
 | 2026-07-27 | **CORRECTION (audit F2 / 24SEAL-P1):** the 2026-07-26 row above overstates. `OpenSealed` seals real data *when called* — but `cmd/scd/main.go` opens `knowledge.Open` (UNSEALED), so the SHIPPING binary does NOT protect served mission data at rest (24WIRE-P1). G-L23f proves the isolated `OpenSealed` call, a PROXY for the served effect — it never observes `main`'s store. **Added** `G-L23h` (`//go:build gate && pending`), the receptacle gate that scans the SERVED store on disk: it REDS today (served store is plaintext — verified: 'QX-1187' etc. in `.run/store.db` raw bytes) and becomes GREEN only when the served provision path seals. `pending`-tagged so it is runnable + honest without a permanently-red baseline. The accurate claim: the seal is proven as a UNIT (G-L23a–g) and protects real data ONCE WIRED (24WIRE-P1), not now. `REPORT-COMPLETION.md` "at-rest core PROVEN" similarly corrected to "proven as a unit; wiring into serving is 24WIRE-P1." |
 | 2026-07-29 | **24SEAL-P2 — G-L23j + G-L23k added, and the "Forbidden" list gains a mechanical owner.** MEASURED with `go tool nm` on the shipping `scd`: the EPHEMERAL family (`NewSEKey`/`NewSoftwareKey`/`SealDEK`/`UnsealDEK`) is **dead-code-eliminated — absent from the product**, while `LoadOrCreatePersistentKey`/`SealDEKPersistent`/`UnsealDEKPersistent`/`DeletePersistentKey` are linked. Tripwire #1 prints `seal-fails-closed (§3 #1) … green (4/4 EXECUTED)` over the four absent symbols, so `docs/00` §3 — the property the appliance is sold on — was certified every round over code the binary does not contain. **G-L23j** gates the product property that was reachable all along and that nothing observed: `-se-custody` fails closed when the SE key is unobtainable (green here; two mutants RED). **G-L23k** gates the round's honesty about which family it ran (RED at authoring — gate-first; the justfile fix is the builder's). Contract extended with the frozen SE-custody surface + the bundle-mode revival condition. | The gated half was the half being retired at packaging; the un-gated half carries `docs/00` §3. `g-l23a-software-key-accepted.sh` had *protected* the persistent refusal as an over-application guard without ever asking who reds if that line goes — a mutant certifies its own gate, and no gate owned the persistent path. |
 | 2026-07-26 | **G-L23e zeroize canary scan built + mutant-proven** (deterministic). | docs/02 L2.3 gate 2. `SealedStore` invariant: everything at rest is ciphertext; zeroize = crypto-shred; whole-volume scan finds zero plaintext. Catches the plaintext-WAL leak. Remaining: persistence (profile) + wire seal into services/knowledge. |
+| 2026-07-29 | **24SEAL-P4 — `G-L23m` ADDED, and `G-L23k` REOPENED (frozen gate, changed with reason).** `G-L23m` executes the SHIPPING family's two fail-closed refusals every deterministic round: `SealDEKPersistent` refuses a non-SE-resident key (`ErrNotSEResident`, 0 bytes), `UnsealDEKPersistent` refuses a foreign blob (`ErrUnsealTamper`, 0 bytes, caller's buffer unmutated) and a **zero-length** blob (24SEAL-P3 — it PANICKED, measured). **0.01 s, no signing identity, no Enclave, no keychain.** Mutants `g-l23m-persistent-wrap-accepts-software-key` and `g-l23m-persistent-unseal-degrades-to-open`, both bite-tested RED (113 bytes returned, `err=<nil>`). `G-L23k`'s `UNREACHABLE-PER-ROUND` half is now MEASURED: a symbol declared unreachable while a **deterministic gate calls it** is a false declaration and reds. New frozen test seam `PersistentKeyFromEphemeralForTest` (above), cost **one A03 row, 13 → 14, measured**. | The 24SEAL-P2 remediation closed its finding by declaring this family unobservable — *"Wrap/unwrap fail-closed for this family needs the SIGNED BUNDLE and cannot be observed on any host in the loop"* — printed unconditionally, every round, with the word *measured* attached. It is false, and `G-L23k` printed PASS over it because its header forbade the escape hatch while its code (`obs \|\| UNREACHABLE`) granted it. A hole that is merely undiscovered gets found; a hole documented as impossible to close is a signpost pointing away from it. What is genuinely bundle-bound — the POSITIVE round-trip and `LoadOrCreatePersistentKey`'s post-create check — is now declared NARROWLY, never the family wholesale. |

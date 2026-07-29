@@ -24,8 +24,20 @@ if ! grep -qF 'MUTANT g-pt-h: the shred failure goes nowhere' services/knowledge
     echo "g-pt-h-scrub-swallows-the-shred: mutation did not apply — Scrub still collects the shred failure" >&2
     exit 1
 fi
-if grep -qF 'if err := shredDBFiles(s.workPath); err != nil {' services/knowledge/seal_db.go; then
-    echo "g-pt-h-scrub-swallows-the-shred: mutation did not apply — the collecting call is still there" >&2
+# COUNTED, not merely absent — measured 2026-07-29, and the runner caught this check being wrong before
+# the mutant was ever certified. `Seal()` opens with the SAME line as `Scrub()`
+# (`if err := shredDBFiles(s.workPath); err != nil {`) and keeps it legitimately; a bare "is it gone"
+# grep therefore reports the mutation as not applied over a tree where it applied perfectly. perl replaces
+# the FIRST match, and the anchor's second and third lines are what disambiguate the two blocks — so what
+# must be asserted is that exactly ONE of them is left, and that the one left is Seal's.
+if [ "$(grep -cF 'if err := shredDBFiles(s.workPath); err != nil {' services/knowledge/seal_db.go)" != "1" ]; then
+    echo "g-pt-h-scrub-swallows-the-shred: mutation did not apply — Scrub still collects the shred failure (expected exactly one such call left, Seal's)" >&2
+    exit 1
+fi
+if ! grep -qF 'problems = append(problems, err)' services/knowledge/seal_db.go; then
+    :   # Scrub's collecting append is gone, which is this mutation
+else
+    echo "g-pt-h-scrub-swallows-the-shred: mutation did not apply — the collecting append is still there" >&2
     exit 1
 fi
 

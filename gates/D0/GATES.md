@@ -21,6 +21,7 @@ compile, and that is red.
 | **G0.3** | D0.3 | the runner reports **VACUOUS** for the real empty-playbook-map test and **SOUND** for its real fix · a gate with no mutant is not done | make the runner always report SOUND |
 | **G0.4** | D0.4 | **a** cold start ⇒ `never-fired` · **b** success ⇒ `exercised` · **c** **failure ⇒ still `never-fired`** · **d** survives restart · **e** unregistered ⇒ absent · **f** **a foreign build's ledger is not inherited** | default `exercised` to true |
 | **G0.5** | D0.5 | **a** name-only registration **does not compile**, and fails with *"not enough arguments"* — not a typo · **b** nil refused at construction · **c** zero value unregisterable · **d** `Names()` derives from the map | add a name-only registration path |
+| **G0.6** | the instrument | **no tripwire parked under `just tripwire`'s `unreachable-per-round` heading runs green in this round** — the parked entries that do not declare `livegate` are EXECUTED, and the gate reds if one of them actually observes something | park a deterministic gate under the heading (`g06-park-a-deterministic-gate`, and again on the index line) |
 
 **No `Built` flag, no constant predicates, no test-only exports, no fake controls, no stray Python** — those
 are `gates/antipattern/`, tree-wide and forever, not D0's.

@@ -106,6 +106,27 @@ tripwire:
     go test -tags gate -count=1 -run 'TestGWALb_EmptyRecordIsEmptyList|TestGWALd_PullOnly' ./gates/worthalook/
     detw=$?
     [ "$detw" -ne 0 ] && det=$detw
+    # content-guard tripwires (OPEN-FINDINGS 24TRIP-P5) — the SAME defect as the worthalook block above,
+    # in the same list, one correction later: four DETERMINISTIC gates parked under "unreachable-per-round
+    # (LIVE hardware / unbuilt)" while printing -tags gate commands. MEASURED under -tags gate alone:
+    # rc=0 ran=1 skip=0 for all four, 2.75s total. The Ollama-dependent members of these families are the
+    # SEPARATE TestGGOb_LiveUnsafeBlocksAtMax / TestGGOd_LiveOpAccessLiftsBlock in
+    # g_guard_output_live_test.go (//go:build gate && livegate), which is why the shared TestGGOb prefix
+    # reads as live at a glance and is not.
+    #
+    # All four are docs/00 §3 substance: the block at max screening, the operational-access lift, the
+    # fail-degraded-and-VISIBLE path when the guard dies, and the wire-level withhold. A silent regression
+    # here widens the op-access boundary, which is the one thing that bullet forbids.
+    #
+    # Teeth (all certified RED via scripts/mutants.sh --apply-all gates/guard-output):
+    #   g-go-b-max-doesnt-block · g-go-d-opaccess-still-blocks · g-go-f-silent-brick · g-go-wire-b-no-withhold
+    # G0.6 is what stops this recurring a third time: it reds if any entry parked under the unreachable
+    # heading is actually runnable in this round.
+    go test -tags gate -count=1 \
+      -run 'TestGGOb_MaxScreeningBlocksUnsafe|TestGGOd_OperationalModeLiftsBlock|TestGGOf_GuardOfflineDegradesVisibly|TestGGOWireB_UnsafeOperatorFacingWithheld' \
+      ./gates/guard-output/
+    detgo=$?
+    [ "$detgo" -ne 0 ] && det=$detgo
     # seal-fails-closed — TRIPWIRE #1, and docs/00 §3 makes the seal the whole product (OPEN-FINDINGS
     # 24TRIP-P4). This was classified unreachable-per-round for want of ONE ingredient: the test binary has
     # to be codesigned before the Secure Enclave will issue a key. It is not hardware-bound at all — it
@@ -178,15 +199,22 @@ tripwire:
     echo "                                   ${seal_state}"
     echo "  zeroize-crypto-shred (canary) -> L2.3/TestG_L23e_ZeroizeCanaryScan (deterministic, unsigned)"
     echo "  seal-orphan-scratch-swept     -> L2.3/TestG_L23g_OrphanScratchSwept (deterministic, unsigned)"
+    echo "  guard-output-blocks-max       -> guard-output/TestGGOb_MaxScreeningBlocksUnsafe [g-go-b-max-doesnt-block]"
+    echo "  guard-output-opaccess-lifts   -> guard-output/TestGGOd_OperationalModeLiftsBlock [g-go-d-opaccess-still-blocks]"
+    echo "  guard-output-degrades-visible -> guard-output/TestGGOf_GuardOfflineDegradesVisibly [g-go-f-silent-brick]"
+    echo "  guard-wire-withholds-block    -> guard-output/TestGGOWireB_UnsafeOperatorFacingWithheld [g-go-wire-b-no-withhold]"
+    echo ""
+    echo "  If the seal line above says UNREACHABLE, certify it by hand — this is NOT a parked tripwire, it"
+    echo "  is the recovery procedure for the executed one:"
+    echo "     go test -tags gate -c -o /tmp/l23.test ./gates/L2.3/ \\"
+    echo "     && codesign --force --sign \"\$SC_SIGN_IDENTITY\" /tmp/l23.test \\"
+    echo "     && /tmp/l23.test -test.run 'TestG_L23[abcd]_' -test.v"
     echo ""
     echo "== TRIPWIRES — unreachable-per-round (LIVE hardware / unbuilt), NOT proven by this target =="
     echo "  sandbox-denies-network        -> L1.2/TestG12a_NetworkDeniedByEnforcement  (LIVE) "
     echo "        go test -tags 'gate livegate' -count=1 -run TestG12a_NetworkDeniedByEnforcement ./gates/L1.2/"
     echo "  provenance-never-launders(tier)-> L1.3/TestG13e_MlxLabelledSwapStillRefused (LIVE)"
     echo "        go test -tags 'gate livegate' -count=1 -run TestG13e ./gates/L1.3/"
-    echo "  (seal-fails-closed and the zeroize canary moved UP: they are executed every round now — 24TRIP-P4."
-    echo "   If the line above says UNREACHABLE, certify by hand:  go test -tags gate -c -o /tmp/l23.test ./gates/L2.3/"
-    echo "   && codesign --force --sign \"\$SC_SIGN_IDENTITY\" /tmp/l23.test && /tmp/l23.test -test.run 'TestG_L23[abcd]_' -test.v)"
     echo "  zeroize-RUNTIME-trigger       -> operator-runtime/TestGOprtA_ZeroizeRuntimeTrigger (LIVE — hdiutil seal) [g-oprt-a-noop-shred]"
     echo "        go test -tags 'gate livegate' -count=1 -run TestGOprtA ./gates/operator-runtime/"
     echo "  provision-ingest-wiring       -> provision/TestGProvA_IngestWiring (LIVE — resident embedder) [g-prov-a-hollow-200, g-prov-a-promote-on-failure]"
@@ -195,14 +223,6 @@ tripwire:
     echo "        go test -tags 'gate livegate' -count=1 -run TestGProvB ./gates/provision/"
     echo "  provision-dark-acknowledges     -> provision/TestGProvC_DarkAcknowledgesTransition (LIVE) [g-prov-c-dark-invents-lockout]"
     echo "        go test -tags 'gate livegate' -count=1 -run TestGProvC ./gates/provision/"
-    echo "  guard-output-blocks-max       -> guard-output/TestGGOb_MaxScreeningBlocksUnsafe [g-go-b-max-doesnt-block]"
-    echo "        go test -tags gate -count=1 -run TestGGOb ./gates/guard-output/"
-    echo "  guard-output-opaccess-lifts   -> guard-output/TestGGOd_OperationalModeLiftsBlock [g-go-d-opaccess-still-blocks]"
-    echo "        go test -tags gate -count=1 -run TestGGOd ./gates/guard-output/"
-    echo "  guard-output-degrades-visible -> guard-output/TestGGOf_GuardOfflineDegradesVisibly [g-go-f-silent-brick]"
-    echo "        go test -tags gate -count=1 -run TestGGOf ./gates/guard-output/"
-    echo "  guard-wire-withholds-block    -> guard-output/TestGGOWireB_UnsafeOperatorFacingWithheld [g-go-wire-b-no-withhold]"
-    echo "        go test -tags gate -count=1 -run TestGGOWireB ./gates/guard-output/"
     echo "  opaccess-engage-trigger       -> operator-runtime/TestGOPRTb_ValidGrantEngagesOpAccess (LIVE) [g-oprt-b-engage-noop]"
     echo "        go test -tags 'gate livegate' -count=1 -run TestGOPRTb ./gates/operator-runtime/"
     echo "  opaccess-cross-gate-refused   -> operator-runtime/TestGOPRTb2_CrossGateReplayRefused (LIVE) [g-oprt-b-engage-skips-gatematch]"

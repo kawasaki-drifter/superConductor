@@ -61,13 +61,13 @@ every time and is free to disagree.
 
 ## PHASE 2 — items
 
-- [ ] **B0** justfile `obs` line, `declaredIndex` #22
-- [ ] **B1** `shredFile`/`shredDBFiles`/`ShredCorpusFile`/`Scrub` return errors
-- [ ] **B2** `WorkingPlaintextGone`
-- [ ] **B3** `newRAMScratch` cleanup → `func() error`
-- [ ] **B4** `SealedStore.Zeroize() error` + `ShredHalf()`
-- [ ] **B5** caller obligations in `cmd/scd`
-- [ ] **B6** gate run + regression set
+- [x] **B0** justfile `obs` line, `declaredIndex` #22
+- [x] **B1** `shredFile`/`shredDBFiles`/`ShredCorpusFile`/`Scrub` return errors
+- [x] **B2** `WorkingPlaintextGone`
+- [x] **B3** `newRAMScratch` cleanup → `func() error`
+- [x] **B4** `SealedStore.Zeroize() error` + `ShredHalf()`
+- [x] **B5** caller obligations in `cmd/scd`
+- [x] **B6** gate run + regression set
 
 ---
 

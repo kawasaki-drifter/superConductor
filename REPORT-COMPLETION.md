@@ -452,6 +452,49 @@ already supports the negative control. Detail in `REPORT-frontier-dry-ad3d40e.md
 **Fifth consecutive unmanned round in which the seal tripwire was not observed** — and §3 is what those rounds
 cost beyond the missed observation: the family's *membership* was unguarded for as long as its *execution* was.
 
+## §4i — `F-fd-4` closed and re-verified; the index is checked as TEXT, never as a ROUND (round at `eb9a411`, 2026-07-29)
+
+Prover 29 raised `24TRIP-P7`/`P8`/`P9` — the third round in a row whose entire content is defects **in the
+certification machinery itself**. The reviewer answered all three at `7e03747`…`eb9a411`: **G0.10** (the
+tripwire index becomes a reviewer DECLARATION — 19 labels with their exact `--want` counts, compared both
+directions, plus a carrier requirement for each of the five `PROMPT-PROVE` §3 properties), the G0.7
+hand-typed-line rule re-keyed off the `->` glyph onto the CLAIM, and `scripts/tripwire-observe.sh` rebuilt so
+that membership (`ran + skipped == want`) is checked first and under every skip policy, and both counters read
+`go test -json` **events** rather than the transcript of the tests being counted. 26/26 mutants RED.
+
+**`F-fd-4` is FIXED, and the builder pass at `eb9a411` confirmed it by re-running its own field-real repro
+rather than reading the claim:** the same single rename of `TestG_L23c_TamperFailsClosed` out of the
+`TestG_L23[abcd]_` selection that gave exit 0 *"deterministic subset GREEN"* one round ago now gives exit 1,
+`RED (1 ran, 2 skipped, 4 declared)`, naming the shortfall — on the real seal line, on a locked box, under
+`--skip unreachable`, which is the exact configuration the hole needed. The `24TRIP-P9` fix was probed on the
+half the REVIEW does not discuss (a test forging `{"Action":"pass"…}` to **stderr**, which `2>&1` merges into
+the counted stream): escaped into an `Output` event on both the `--pkg` and the `--bin` path, counted on
+neither. Sound.
+
+**And the same method found `F-fd-5` (HIGH, live, unrowed): all four D0 scanners read the recipe's TEXT;
+nothing reads the recipe's RUN.** `G0.6`/`G0.7`/`G0.8`/`G0.10` all begin `justRecipe(...)` and are predicates
+over lines that are present or absent — verified by grep, no gate anywhere executes `just tripwire`. So the
+two lists `24TRIP-P6` merged are still two: the recipe as text and the recipe as a round. Measured in a
+throwaway clone, **adding lines and deleting none**, so every membership and honesty check stays satisfied:
+(1) guarding the `record-append-only (EFFECT)` observation — `PROMPT-PROVE` §3 #4, and `24TRIP-P6`'s own
+originating tripwire — behind a false capability probe of the shape the seal block already normalises removed
+it from the round entirely: `just tripwire` exit 0 GREEN, **17** observation lines against a 19-entry
+`declaredIndex`, the label absent from the output, all of `gates/D0` **ok**; (2) one `det=0` above the verdict
+made the target print `RED (0 ran, 0 skipped, 1 declared)` and `deterministic subset GREEN` about the same
+round and exit 0, `gates/D0` **ok** — A04's own shape, one scope above where A04 looks. Bounds checked rather
+than assumed: `obs() { :; }`, commenting a line out, and moving one below the parked heading are all *already*
+caught. Two cheap static rules would close both instances without executing anything (declare which
+observations may be conditional — measured: 18 of 19 sit at shell depth 0, the sole nested one is the
+sanctioned seal probe; and `det` is assigned exactly twice); reading the round itself is the only form that
+closes the class, at the cost of ~90s inside a suite that already takes ~100s. Detail in
+`REPORT-frontier-dry-eb9a411.md` §4. `F-fd-6` (LOW, latent) alongside it: `--skip unreachable` is not a
+declared property of an index line, so promoting a deterministic line to skip-tolerant is unreviewed.
+
+**Seventh consecutive unmanned round in which the seal tripwire was not observed.** Its *membership* and its
+*arithmetic* are now guarded; its *execution* is unchanged and is `24TRIP-P4`'s operator/hardware residual.
+Seven rounds makes the reviewer's own §8 question — whether an unreachable §3 tripwire should red the target —
+the live one, and it is an operator decision, not a cheapest-green fix.
+
 ## §5 — What genuinely remains
 
 **CORRECTED 2026-07-29 (builder, `1562c27`): there ARE open product defects, and one open `BUILDER · lane` row.**

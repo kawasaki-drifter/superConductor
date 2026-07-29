@@ -57,6 +57,25 @@ an entry that exists is `errBlobUnreadable`, and it must not satisfy `errors.Is(
 
 ---
 
+## DONE — all seven items, at `ad4bd4e`
+
+1–3 (`core/cryptoshred`, `seal.PersistentKeyPresent`, the three caller obligations), 4 (`Inspect`'s
+`Lstat`), 5 (the `obs` line), 6 (`-p 1`), 7 (`F-vc-1`). Full state and evidence:
+**`REPORT-24ZERO-P2-24PROV-P5-builder.md`**.
+
+## BLOCKED — one, handed back
+
+**`G-L23k` is RED**: `PersistentKeyPresent` links into the shipping binary and no tripwire line names it.
+An `obs` line is G0.10 `smuggled-in` without a reviewer declaration; `UNREACHABLE` would be false and I
+measured it false. Reviewer work — REPORT §3.
+
 ## HOLES
 
-*(filled as they are found; the report carries them to the reviewer)*
+Carried in the report: `H-shred-1` (`G-SHRED-s` named in the contract, does not exist), `H-shred-2`
+(gone-but-Destroy-errored), `H-shred-3` (zero-halves has no half to name), `H-shred-4` (no row for `Lstat`
+failing on the blob entry), `H-runner-1` (**the runner cannot tell a compile-fail RED from a real one**),
+`H-l23e` (still gates/), `H-a03-vars`.
+
+And three reviewer-side defects, REPORT §4: **`g-l23j` is rotted and reports a FALSE PASS**;
+**`G-SHRED-e` is satisfied by an implementation that discards `Gone`'s error entirely**; nothing observes
+that `Gone` runs after `Destroy`.

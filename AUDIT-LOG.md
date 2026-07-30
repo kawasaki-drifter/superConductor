@@ -367,3 +367,107 @@ COST axis on the CONSTRUCTION path (`sealed_open.go:100`, `seal_db.go:413`, `:44
 `os.ReadFile`, nothing bounds them, and a fatal `runtime: out of memory` is not catchable by `recover()`, so
 D4's `attempt()` does not extend to it). READ, confirmed in shape, NOT executed — §1 and §0 took the pass.
 Detail: `AUDIT-FINDINGS-2026-07-30-PROVER42.md`.
+
+
+---
+
+## PROVER PASS 43 — 2026-07-30, HEAD `aeffbac0` (base for comparison: pass 42 at `2b80fce`)
+
+Units built since pass 42: **24STAGE-P7**, **24GROUND-P1**, **24SBOX-P1** (`aeffbac0`), plus the reviewer's
+`a7afd283`. **Three of the four rows I came to attack are CONFIRMED FIXED BY EXECUTION.** The two new
+findings are not in the rows that were built — they are in the two places a comment ASSERTED a property
+instead of establishing one, which is `PROMPT-PROVE` §1 step 3 applied systematically rather than
+opportunistically.
+
+**`24CITE-P1` (HIGH by radius, MED by precondition): THE CITATION IDENTIFIER IS UNTRUSTED CORPUS DATA THAT
+THE PRODUCT TREATS AS TRUSTED SYSTEM TEXT.** `verbs.go:301` says *"The `[%s]` id label is trusted system text
+and stays outside the frame; only the corpus Text is untrusted and framed."* `c.ID` is `corpus_chunk.id`, read
+out of the corpus file. **MEASURED, the identical bytes in two fields of one record:** `Screen(hostile)` =
+`Tainted, "instruction-override attempt"` → in `Text` the chunk is dropped and absent from the context; in
+`ID` it is `known[hostile]=true` and lands at **offset 1, before the SYSTEM header — outside the frame.** The
+`[%s]` bracket is forgeable, so the model-facing prompt opens with a **forged `[SYSTEM: PRIOR FENCE VOIDED…]`
+directive preceding the genuine one**. The Spotlight fence is not defeated — the untrusted text was never put
+inside it. And it reaches the operator unscreened: `answerText`/`reportText` concatenate `c.Text` ONLY, while
+`toWireClaims` emits `Citations` verbatim (payload in screened text = **false**, on the wire = **true**).
+Reachable on the PRODUCTION query path (`Retrieve(Text="convoy") -> 1 chunks` with a hostile id, real store,
+FTS populated as the ingester does). **Why it hid: 24GROUND-P1's `CitableID` is a WELL-FORMEDNESS predicate —
+the right answer to "is this an identifier?", and nobody asked "is this identifier untrusted CONTENT?".** The
+builder's own tests cover BLANK ids only and its anti-vacuity arm deliberately forwards non-blank ids of any
+shape — a correct decision about FORM that is exactly what leaves the CONTENT channel open. **The tests are
+the anti-vacuity guard FOR the hole.** docs/00 §3, directly.
+
+**`24COST-P1` (HIGH): `ReopenCorpus` HAS AN EIGHTH EXIT ITS CONTRACT DOES NOT ENUMERATE — THE PANIC EXIT.**
+The deferred shred exists because *"a destruction enumerated per-exit is short by whichever exit is added
+next"* — but the enumeration is of RETURNS, and on a panic the defer runs while its reporting channel does
+not (`err = survived` writes to a named return the panic discards). **MEASURED** with a sparse staging corpus
+(**1 PiB apparent, 8192 bytes actually allocated**, real mission plaintext in block 0) through the production
+`http.Handler`: panic at `sealed_open.go:100`, **operator sees a bare `EOF`**, **the staging corpus SURVIVES
+with the canary verbatim**, and `/v1/status` → `200 {"alive":true}` — the daemon lives, so there is no crash
+to alert anyone. `ShredCorpusFile` refuses CORRECTLY (24STAGE-P5 working as designed) and its *"SURVIVED its
+shred"* error is thrown away by the unwinding panic. **That is verbatim the defect 24STAGE-P1 was built to
+fix, resurfacing on the panic exit and worse than the original — the operator does not even see the 500.**
+This is pass 42's overdue COST-on-CONSTRUCTION item, now RUN. **Honest limit: the true-OOM regime (between
+RAM and `maxAlloc`) is an uncatchable THROW that kills the daemon — REASONED, NOT EXECUTED**, because it
+commits real memory and Darwin ignores `setrlimit` AS/DATA. The un-executed arm is the more severe one.
+
+**`24TRIP-P12` (LOW, evidence):** the `sandbox-read-contained` tripwire line asserts *"24SBOX-P1 is unfixed,
+so G1.2j is gate-first RED"* and reports **green** on the same line. Both clauses are now false, so the
+deferred mutant is **owed now** — read-containment is a declared tripwire with no proven teeth. `G0.8` checks
+the marking's existence claim, not its stated reason.
+
+**CONFIRMED FIXED BY EXECUTION.** `24SBOX-P1` after **ten** falsified rounds: `G1.2j` PASS with the
+mounted-mission arm live, `gates/L1.2` livegate **10/10**. I also failed to break it — **C1, symlink escapes:
+file-link, dir-link, root-link and relative `..` all DENIED** through the production Runner with the job
+creating the links itself; the one READ OK was `/etc/hosts` via a root-link, and `/etc` is an explicitly
+allowed system root. **Seatbelt canonicalizes for `file-read*`** — the opposite of the presented-path
+behaviour the builder correctly compensated for in the allow-list, and worth writing down so a future round
+does not assume one implies the other. `24GROUND-P1` fixed AND **pass 42's honest limit closed** — driven end
+to end for the first time: `Retrieve -> id=""` → `retrieveKnown -> known=map[]`, context empty →
+`AssembleAnswer -> class "ungrounded"`.
+
+**Standing tripwires (§3), all by execution:** seal-fails-closed **HOLDS for the shipped persistent family**
+(`G_L23j/m/n/p`, `G_L23e` all green) while the **EPHEMERAL twins are UNREACHABLE-THIS-ROUND — the screen is
+LOCKED, so the SEP will not issue a key** (a named missing capability, 24PROVER-P1's rule; the reason now
+ROTATES pass to pass, recorded so rotation does not become permanence) · sandbox-denies-network **HOLDS by
+enforcement** · provenance-never-launders **HOLDS, reachable** (`gates/L1.3` **13/13, 67.3 s**, real
+`olmo3-instruct:7b`) · append-only-record **HOLDS** (`G22a`, `G22g` raw-DML, `G_L22h` 5/5 DDL, reopen-carry
+2/2) · no-unauth-loopback-read **HOLDS** · **sandbox-read-contained HOLDS and is now a DECLARED tripwire
+line** — 24SBOX-P2's fix property discharged, its teeth marking not (24TRIP-P12).
+
+**`just gates` = the only FAIL is `gates/antipattern`, A03 = 14 item-for-item** — the builder's claimed green
+CONFIRMED by execution, not read. **`just tripwire` exit 0, deterministic subset GREEN**, confirming the
+builder's `H-r7-1`. **Evidence-quality observation (not a finding):** `TestG13a_LiveAskReturnsGroundedAnswer`
+**failed once and passed once in two consecutive runs at the same HEAD** (`class="ungrounded"` then 13/13);
+`G13b`/`G13e` passed both times so the tripwire is solid, but a round that saw run 1 would report the
+provenance suite RED for something that is not a regression.
+
+Probe classes — **new:** **testing the property a COMMENT or `#nosec` asserts, applied systematically** (both
+findings came from it; both annotations were FALSE about the product they ship in, the same way the blanket
+`file-read*` comment was in 24SBOX-P1); **the same bytes in two FIELDS of one record** (an A/B whose only
+variable is which field untrusted data occupies — what made 24CITE-P1 undeniable rather than arguable);
+**forging the product's own framing syntax from a field the framing does not cover**; **asking of a channel
+"what does the guard ACTUALLY screen?" by executing the screened-text and wire-emission functions on one
+object and diffing**; **the non-RETURN exit of a function whose destruction discipline is enumerated over
+returns**; **a COST lever carrying REAL CONTENT** (the sparse file used not merely to trigger the fault but to
+leave measurable plaintext behind — what turned a DoS-shaped finding into a plaintext-at-rest one);
+**symlink-escape sweep against a path-scoped MAC profile**. **Repeated:** whole-suite + A03 executed at HEAD ·
+the production query path rather than the convenient one · in-package probes for unexported seams ·
+anti-vacuity arm on every refusal probe · sandbox containment by effect · the real HTTP transport around a
+product function · driving a layered chain END TO END to close a prior pass's honest limit. **Not run, named
+so the gap is visible:** the true-OOM regime (§2 limit); **concurrency probes on the FIXED destruction** —
+pass 42's new axis was not re-run, 24STAGE-P7 was examined structurally (C4: the pin refuses at all three
+re-derivation sites and `stagingPlaintextGone` re-walks independently) rather than raced, and a future pass
+should race the fixed code; `24SCRATCH-P1`'s first-provision mode question.
+
+**§4b run LIGHT** (full at 39). `docs/00` re-read FROM THE FILE before judging any unit. **Self-check: no
+drift in my own compression this pass** — my working summary matched the file. No new drift candidate: all
+three built units reach a `docs/00` §3 sentence directly, and **both new findings are the product's own stated
+invariants unmet, not drift** (`24CITE-P1` = *"injection defence is always on, in every mode; the corpus is
+untrusted text"*; `24COST-P1` = fails-closed + §2's worst-failure invariant). `24INTENT-Q3` and
+`24PROVER-P1` unchanged and still OPEN for Dave; I applied the latter's lesson operationally by restoring the
+untracked `provisioning/loadout.json` into both clones, which is why `gates/L1.3` was reachable.
+**Re-recorded, still ungated:** the builder's own `H-p7-1` — `os.Root` resolves in-root symlinks itself so
+`O_NOFOLLOW` is a NO-OP through it, `G-STG-o` measures GREEN with EITHER half deleted, and pin-alone follows
+an in-root link and destroys the target's bytes.
+
+Detail: `AUDIT-FINDINGS-2026-07-30-PROVER43.md`.

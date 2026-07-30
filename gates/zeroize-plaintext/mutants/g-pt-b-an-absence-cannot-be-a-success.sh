@@ -100,11 +100,14 @@ if ! grep -qF 'if errors.Is(err, fs.ErrNotExist) {' "${s}"; then
     exit 1
 fi
 
-# GUARD THE DIFF: the seven-line oracle becomes four, in this file only.
+# GUARD THE DIFF: the seven-line oracle becomes four, in this file only. -5/+2 and not -6/+3, because the
+# refusal's own `fmt.Errorf` line is re-emitted CHARACTER FOR CHARACTER and git reports it as context.
+# MEASURED, not counted by hand — REPORT-24STAGE-P5-builder.md's rule: assert the GIT shape, not the shape
+# you imagined.
 d="$(git diff -U0 HEAD -- "${s}")"
 added="$(printf '%s\n' "${d}" | grep -c '^+[^+]' || true)"
 removed="$(printf '%s\n' "${d}" | grep -c '^-[^-]' || true)"
-if [ "${removed}" != "6" ] || [ "${added}" != "3" ]; then
+if [ "${removed}" != "5" ] || [ "${added}" != "2" ]; then
     echo "g-pt-b-an-absence-cannot-be-a-success: the diff against HEAD is -${removed}/+${added} lines; the" >&2
     echo "  intended mutation deletes exactly the oracle's success arm:" >&2
     printf '%s\n' "${d}" >&2

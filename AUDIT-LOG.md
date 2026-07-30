@@ -471,3 +471,79 @@ untracked `provisioning/loadout.json` into both clones, which is why `gates/L1.3
 an in-root link and destroys the target's bytes.
 
 Detail: `AUDIT-FINDINGS-2026-07-30-PROVER43.md`.
+
+2026-07-30 86706093 — nothing new to audit (delta since aeffbac0 = prover-43 output commit 0ddc33d0 + reviewer 86706093 authoring G-STG-o/G-L3.3e acceptance mutants pre-measurement; no unit ACCEPTED, no frozen-gate file modified — 6 new mutant files, 0 deletions; 24STAGE-P7/24GROUND-P1 still gated-not-accepted). Progress gate STOP.
+
+2026-07-30 `0fad42d6` — **PROVER PASS 44.** Delta audited `86706093..0fad42d6`: reviewer ACCEPTED
+`24STAGE-P7` + `24GROUND-P1` + `24SBOX-P1`, gated `24COST-P1` + `24CITE-P1`, builder BUILT both — so this
+pass is partly a verification of prover-43's own fixes. **Both fixes are wired at real production sites**
+(`guard.CorpusChunkForContext` at `cmd/scd/verbs.go:341`; `guard.CitationsForScreening` at `:483`/`:491`),
+checked first because an unreachable fix is the cheapest way for a round to look green.
+
+**THREE OPEN FINDINGS, all RUN not READ.** `24COST-P2` (MED) — **the fix was made at ONE call site and the
+defect is a CLASS.** The identical lever (1 PiB apparent / 0 blocks, `du`=`0B`) fired at the reads the fix did
+not visit: `OpenSealedDB` → `PANIC: makeslice: cap out of range`, `LoadManifest` → the same, **both on the
+BOOT path**, neither refusing nor opening but **UNWINDING** — the eighth-exit shape `24COST-P1` exists to
+close, unlearned in the sibling functions in the very commit that closed it. And the unwinding exit **leaks a
+mounted RAM scratch** (`volumes before: []` → `after: [/Volumes/sc-p44probe-f0e1fc74]`, nobody holding a
+handle): `24ZERO-P3` fix property 3 on the one exit the enumeration lacks. Honest limit that bounds the grade:
+**the leaked volume is EMPTY** — the panic precedes `Decrypt`, so the seal's confidentiality half HOLDS; what
+fails is the refusal being a refusal. Eight sites enumerated, four on the boot path under launchd `KeepAlive`
+(pass 40's crash loop). **The product already knows the idiom** — `provision_refresh_dark.go:28` caps the HTTP
+body with `io.LimitReader(r.Body, 1<<20)` and reads the loadout FILE fifty lines later with no cap.
+`24COST-P3` (LOW) — **the contract froze the MECHANISM, not the PROPERTY.** `G-STG-r` handed the requirement
+to prose (*"the bound has to be decided BEFORE the read, from a stat"*), the builder implemented exactly that,
+and `fi.Size()` bounds a DECISION while nothing bounds the READ: MEASURED, the bound passed on **4096 bytes**
+and the read consumed **2,155,876,352 — 526,336×**. Reach is LOW and stated exactly: the shipped writer is
+SEQUENCED, so this is latent, not live. It is also the builder's `H-r9-*` from the other side — their proposed
+**ALLOCATION** axis would see this too. `24STAGE-P8` (LOW) — **the pin exists and is not passed.** All five
+`ShredCorpusFile` sites pass `root: nil, want: nil`; MEASURED, a symlinked **ANCESTOR** redirected the
+destruction outside the staging dir — a 262-byte victim overwritten and UNLINKED, `ShredCorpusFile` returning
+`<nil>`, **reporting SUCCESS**. Fixtures vary the FINAL component only; `G-STG-p`/`G-STG-q` exercise the sweep
+path where the pin IS passed. Graded LOW with the caveat as the point: `scd` runs as the operator, so a
+same-user adversary gains nothing they did not have. **Three annotations tested this pass; all three FALSE
+about the code they ship in** (`seal_db.go:560`, `loadout.go:51`, `seal_db.go:110-113`).
+
+**TRIPWIRES — all five re-proven BY EXECUTION, and TWO REVIVED FROM PARKED.** Seal fails closed: my own
+8-arm probe, seven content-tamper arms (bit-flip in body/tag/nonce, truncated, zero-byte, garbage,
+prefix-only) **all REFUSE** with GCM auth failure and **no working plaintext left in any arm**, absent store
+removes stale plaintext, **anti-vacuity arm passed** (45-byte canary round-trips) — the only arm that fails is
+the SIZE arm, which is finding 1. **Sandbox denies network: EXECUTED, PASS** (`TestG12a`, 0.09s) — the
+tripwire index parks this as LIVE/unreachable and **it needs no model and it ran**. **Provenance never
+launders: EXECUTED LIVE, PASS** (`TestG13b` 1.56s + `TestG13e` 1.58s) against the real loadout artefact —
+reachable only after restoring the UNTRACKED `provisioning/loadout.json` into the clone (pass 43's lesson
+re-applied). Record append-only + no-unauthenticated-file-read: `just tripwire` **exit 0**, deterministic
+subset GREEN, every line printing its own observed count. **New operational gotcha: `timeout` does not exist
+on macOS** — `timeout 900 just tripwire` exited 127 and the runner reported **exit code 0**, a tripwire target
+that never ran reading as a clean pass; caught only because the output was one line long.
+
+**Cleared:** C1 the seal under content tampering · **C2 `24CITE-P1`'s CITE-3 field coverage — went looking for
+the same divergence a THIRD time and found no third field** (`wireClaim` = `Text`/`Citations`/`Class`; both
+corpus-derived fields now screened, `Class` a product enum; `Producer` is loadout-derived) · **C3
+citation-label collision as a provenance launder — CLEARED BY SCHEMA**, `corpus_chunk.id` is `TEXT PRIMARY
+KEY` · C4 both new functions reachable from production · C5 no arm found that panics after plaintext lands on
+the scratch.
+
+Probe classes — **new:** **applying THIS round's fix as a probe against its own siblings** (two of three
+findings; the generalisation is that *a fix landed at one call site is a hypothesis about a class*, and the
+class is enumerable by grep) · **enumerating the WIRE against the SCREEN field by field** to hunt a third
+divergence (cleared) · **separating a frozen MECHANISM from its PROPERTY and asking whether the mechanism is
+satisfiable without it** · **the ANCESTOR axis on a path-containment claim** · **volume census before/after an
+unwinding exit** · enumerating a fix's call sites before probing its behaviour. **Repeated:** testing the
+property a COMMENT or `#nosec` asserts · anti-vacuity arm on every refusal probe · in-package probes for
+unexported seams · driving the LIVE tier-launder observers rather than accepting their park. **Not run, named
+so the gap is visible:** the **true-OOM regime** (unchanged §2 limit — commits real memory, Darwin ignores
+`setrlimit` AS/DATA; **a MISSING CAPABILITY, a bounded VM, not a fixture this box has**), and both findings 1
+and 2 have a more severe un-executed arm there; **a genuine concurrent swap between the overwrite and the
+`remove`/`lstat` oracle** — pass 43's flagged gap, now HALF-closed, since finding 3 probed the same
+re-derivation **deterministically without a race**, but the racing arm is still READ not RUN;
+`24SCRATCH-P1`'s first-provision question (third pass unexamined); `gates/D0` `G0.3b`'s no-op synthetic
+mutant (`H-r9-7`), still nobody's lane.
+
+**§4b run LIGHT** (full at 39). `docs/00` re-read FROM THE FILE before judging any unit. **Self-check: no
+drift in my own compression this pass** — my summary matched the file, including §3's injection clause and
+§5's no-stack-trace rule. No new drift candidate: all three accepted units reach a `docs/00` §3 sentence
+directly, and **all three findings are the product's own stated invariants unmet, not drift**. `24INTENT-Q3`
+and `24PROVER-P1` unchanged and still OPEN for Dave.
+
+Detail: `AUDIT-FINDINGS-2026-07-30-PROVER44.md`.

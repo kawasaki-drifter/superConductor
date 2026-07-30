@@ -900,3 +900,113 @@ is owed.**
 the pass.
 
 Detail: `AUDIT-FINDINGS-2026-07-30-PROVER48.md`.
+
+---
+
+## PROVER PASS 49 — `111fcac7` — the refactor moved the precondition and left everything co-located with it
+
+*Out-of-loop falsification of `24COST-P7` (builder round 14). Range `24fb1ce5`..`111fcac7`. Previous pass: 48
+(`f98ebede`). `/tmp/p49` git clone; live tree carries only the findings file, four `OPEN-FINDINGS` rows and
+this entry.*
+
+**FOUR OPEN ROWS, ALL MEASURED BY EXECUTION, EACH WITH A TWO-ARM ANTI-VACUITY CONTROL. BR-7's central claim is
+SOUND and is not what this pass falsified** — the entry-type decision genuinely does travel now, to the
+streaming caller and to both append sites. **What it did not travel with is everything else that made
+`ReadWhole` safe.** One shape, four instances: *a refactor that relocates a safety property relocates only the
+property it is thinking about.*
+
+**`24SEC-2` (HIGH) — `blobPath` derives an UNCONTAINED path from FILE-SUPPLIED data, and the `#nosec` that said
+otherwise was DELETED this round without ever being tested.** The replaced line read *"content-addressed path
+from the store, not user input"* — a testable claim, never tested. `blobPath` is a bare `filepath.Join` with no
+shape validation and no containment check, while its sibling `manifestPath` has BOTH (`24SEC-1`). MEASURED
+end-to-end through the shipped `VerifyArtefact`: **the load path OPENED, READ and HASHED a file outside the
+store root and printed that file's sha256 into the operator-facing refusal** — a read primitive plus a content
+oracle. **This is the §3 tripwire-5 class verbatim, and `gates/STORE` ran GREEN in this same pass while the
+property it names is broken one derivation over.** Mechanism detail that defeats static reasoning: the
+`":"→"-"` replace welds `sha256-` onto the first element, so `sha256:../x` yields a LITERAL name and not a
+traversal — **it does not defeat the escape, it costs exactly one extra `../`.**
+
+**`24COST-P8` (HIGH) — the streaming caller inherited the ENTRY-TYPE decision and NOT the BOUND, at the exact
+site the split was performed for.** A sparse blob, **1 PiB apparent, 0 bytes on disk**: `OpenRegular` ADMITS it,
+and the unbounded `io.Copy` consumed **14.8 GB in 5.001s = 2830 MiB/s and was still going** — **4.4 DAYS** for
+the full artefact, no refusal to the operator. Control, same file: `ReadWhole`, which kept its bound,
+**REFUSED in 31µs**. **`OpenRegular` already computes and RETURNS the `FileInfo` that answers this and
+`verifyBlob` writes `f, _, err :=`.** BR-1/BR-2 are still frozen against `ReadWhole`, so the widened class has
+an obligation covering its entry type and **none at all covering its cost** — the question the unit is named
+for. Triage with `H-r14-2`.
+
+**`24LV-P1` (MED) — the new `verifyOnce` PERMANENTLY poisons a key if its verify panics, where the code it
+replaced RECOVERED.** Entry inserted before the verify, `close(v.done)` after it, **no `defer`**. MEASURED:
+after a panicking first request, the second request for the same key **DID NOT RETURN within 5s** with
+`verify calls so far: 1`. **Two-arm control against the pre-fix shape reproduced inline: *"RETURNED after 2
+verify calls — the panic was transient, the key retried and succeeded."*** **A REGRESSION of this round: a
+GLOBAL, TRANSIENT wedge became a PER-KEY, PERMANENT one.** Graded MED and the reason is on the record — **I did
+not find a panic reachable in the shipped `VerifyArtefact` today** (traced; `blobPath` uses `strings.Replace`,
+not indexing). It is a row anyway because the seam is exported and injected, and because `docs/00` §5 forbids a
+stack trace on a failure path outright.
+
+**`24APPEND-P1` (MED) — `entryTypeOpenFlags` was extended to two WRITE paths and the recorded reason for
+omitting `O_NOFOLLOW` is a statement about READS** (*"A read has nothing to destroy"*). MEASURED: `OpenAppend`
+follows a symlink and appends through it; with `O_CREATE`, a DANGLING symlink is a file-creation primitive at
+the target. Arm 3 control green, arm 4 (symlink→fifo) correctly refused, so the defect is scoped exactly to
+`O_NOFOLLOW`. **Graded DOWN deliberately: `superd` is a LaunchAgent, the run dir is owner-writable, so this is
+same-privilege and crosses no trust boundary today.** The real defect is that **the builder re-priced the
+`!unix` seam when BR-7 widened it (`H-r14-4`) and the `O_NOFOLLOW` asymmetry was widened in the same commit and
+was not.** Inside `H-r14-5`'s hole, not beside it.
+
+**STRUCTURAL NOTE folded into `24SEC-2`: the `#nosec` posture got weaker CENTRALLY.** Three site-specific,
+falsifiable suppressions were replaced by ONE at `open.go:87` claiming *"deciding a caller's artefact path IS
+this function's purpose"* — true of ENTRY TYPE, silent on CONTAINMENT, inherited by every present and future
+caller. The word change from *"bounding"* to *"deciding"* is the tell: the bound left, and `24COST-P8` is the
+bound leaving. `23STORE-F1`'s lesson recurring one level up — an annotation asserting "safe" at a SITE replaced
+by one asserting "safe" for a CLASS.
+
+**CLEARED (C1–C6):** BR-7's central claim SOUND (fifo blob refused, survives a symlink-to-fifo) · `OpenRegular`
+leaks no fd on either refusal branch · the unwrapped-open-error compatibility obligation holds (`24PROV-P4`
+ENOENT still distinguishable) · **LV-3's actual property SOUND** — an unrelated tag serves while another key is
+wedged; the lock-extent fix is correct · `manifestPath` containment intact, `24SEC-1` has not regressed (which
+is exactly the contrast that makes `24SEC-2` a finding) · all five §3 tripwires proven by execution.
+
+**§3 TRIPWIRES — ALL FIVE EXECUTED:** seal fails closed (`gates/L2.3` ok 25.656s) · sandbox denies network
+(`TestG12a_NetworkDeniedByEnforcement`, `-tags "gate livegate"`, **not parked**, PASS 0.09s) · provenance never
+launders (`TestG13e_MlxLabelledSwapStillRefused`, LIVE, **not parked**, PASS 1.58s) · record append-only
+(`gates/L2.2` ok 0.366s) · no unauthenticated file read on loopback (`gates/STORE` ok 0.434s). **Tripwire 5
+caveat stated plainly: the gate passed and the property did not hold — see `24SEC-2`.**
+
+**A METHOD DEFECT AGAINST MYSELF, RECORDED BECAUSE IT IS `24MUT-P7` IN A NEW COSTUME.** I first ran the two
+LIVE tripwires with `-tags "gate live"`. **The tag is `livegate`.** Neither file compiled, no test ran, and
+`go test` printed **`ok … [no tests to run]`** — `ok`, for a tripwire that did not exist in the build. Same
+verdict collapse as a SKIP, reached through a wrong build tag, with the `[no tests to run]` suffix the only
+tell. **This strengthens `24MUT-P7`: the fix property should be *a target that reports green must have
+EXECUTED the observations it counts*,** which covers the skip route, the empty-selection route and `-run` regex
+typos alike.
+
+**PROBE CLASSES — NEW:** **read a REFACTOR as the set of things that did NOT move** — enumerate every defence
+incidentally co-located with a relocated precondition and check each independently (three of four rows came
+from this one question) · **diff the `#nosec`/safety-annotation set across the round and test every DELETED
+claim** — a deleted annotation is a deleted hypothesis nobody re-tests because it is no longer visible · **test
+the SIBLING derivation of a hardened one** · **reproduce the PRE-FIX code inline as a control arm** to prove a
+defect is a REGRESSION rather than pre-existing · **grade DOWN when the measurement is real but the reach is
+same-privilege, and say so in the row** — a prover that grades everything HIGH spends the exam's credibility
+exactly as a gate that reds 4 times in 5 does. **REPEATED:** two-arm anti-vacuity control on every claim ·
+executing the shipped entry point rather than the helper · asking what corpus a fixture COULD NOT contain ·
+reading the builder's own HOLES as a blind-spot map. **NOT RUN, named:** `24SCRATCH-P1`'s cross-uid read
+(**EIGHTH** pass — a missing capability, not a to-do, and it should stop being listed as one) · the true-OOM
+regime · `gates/D0` not run live (`G0.3c` drives `mutants.sh`) · the EPHEMERAL SE seal twins (screen locked,
+**unreachable-by-prover**) · six of eight `24TRIP-P11` parked LIVE entries · `24COST-P5`'s `resp.Body`
+(deliberately left — `H-r14-2` shows the contract's two halves disagree, and that is a reviewer decision, not a
+measurement) · **a mutant pass: `24COST-P7` is BUILT but NOT ACCEPTED, the reviewer still owes the mutant round,
+and none of the builder's three ROTTED mutants / wrong §9 prediction / racy `G-SRES-b` is discharged by this
+pass.**
+
+**§4b run as SELF-CHECK + the two in-range units** (last full at 39; a full one remains owed). `docs/00`
+re-read FROM THE FILE first. **One drift in my own compression, recorded as §4b requires:** I had carried §5's
+*"no terminal, ever"* as a UI constraint; the file states it as an explicit constraint on **failure paths**
+(*"not as a stack trace leaking through a failure path"*). **That correction is load-bearing — I would have
+graded `24LV-P1` lower without it.** Both in-range units reach `docs/00` §3 directly, one link, no scaffolding;
+**no OPERATOR-lane drift row from this pass.**
+
+**Process:** all four rows carry `OPEN · REVIEWER lane` — routing only, not closure, which stays Dave's. The
+`/tmp` clone was removed; live-tree execution was limited to `go test` on existing gates.
+
+Detail: `AUDIT-FINDINGS-2026-07-30-PROVER49.md`.

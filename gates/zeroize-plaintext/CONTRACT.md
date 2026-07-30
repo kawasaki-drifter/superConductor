@@ -396,6 +396,40 @@ that never finishes.
 acceptance exposes a hole in the protocol; this is the second use of that clause for the same shape at a
 different entry point, after `G-STG-k`). Its teeth are the two mutants, measured RED, not its own green run.
 
+### Answers to the builder's `## HOLES` that belong in this contract
+
+**`H-p6-4` — the two units answer DIFFERENTLY about a dangling symlink, and THAT IS CORRECT.** The traversal
+calls it `prunable` (`classifyLink`); the destruction refuses it. **The divergence is not an inconsistency to
+resolve — the two sites hold different information, and the contract says so rather than leaving it to be
+rediscovered.** `scanStagingDir` has a **resolved root** to judge a target against, so it can distinguish a
+link leading nowhere from one leading out of the bound. `shredFile` has no root, and `ELOOP` does not
+distinguish dangling from outbound (measured, §6) — telling them apart requires **resolving the link, which is
+the thing obligation 11 forbids.** So the destruction refuses, and that is fail-closed on the axis where
+guessing is irreversible. The builder chose this deliberately, said so, and named the cost; it is ratified.
+
+**The cost is real and is stated rather than discovered:** a stale `corpus.db-wal` symlink left in the staging
+directory refuses **every** ingest until the operator removes it. The refusal names the path and the target,
+which is what makes it an instruction rather than a 500 — and an appliance that refuses loudly over an entry it
+cannot classify is the direction `docs/00` §3 chooses.
+
+**`H-p6-5` — the non-`unix` platform refuses EVERY shred, and a platform bound belongs here rather than in a
+comment.** `hardLinkCount` returns `(0, false)` on that platform, so `descriptorRefusal` refuses before a byte
+is written and `Zeroize`/`Scrub` can never complete. **Obligation 12's `ok` result is doing exactly what it was
+written to do** — *"I could not establish it" is never "it is gone"* — so this is the obligation holding, not
+failing. It costs nothing today because that platform cannot provision a mission at all
+(`ramscratch_other.go`), and the same consequence already applied to the staging traversal (`H-p4-1`).
+**FROZEN as a consequence rather than a bug: an appliance on a platform where the number of names for a file
+cannot be read cannot perform a zeroize, and must refuse rather than pretend.** If that platform is ever
+targeted, the fix is a platform link count — never relaxing obligation 12.
+
+**`H-p6-3` — `overwriteInfeasible`'s free-space read stays PATH-based, and it is a recorded decision.** The
+builder is right that `fstatfs` on the descriptor is strictly more faithful and one line. It is **not** required
+by obligation 12: that obligation is about the bytes the destruction may TOUCH, and free space is a property of
+a VOLUME rather than of the object — `availableBytes`' own comment gives the reason it takes a path (the entry
+may be one this function must not open). Being wrong about it decides only whether to REFUSE, so it is not a
+destruction hazard. **Not required, not forbidden, and not gated; if the builder changes it, no gate here
+objects.**
+
 ---
 
 ## Change log (`docs/06` §3)

@@ -165,11 +165,18 @@ tripwire:
     # in the same run while the sibling, the operator's HOME and a MOUNTED MISSION SCRATCH's work.db-wal
     # all reached Result.Stdout, which is emitted as the operator-facing `computed` answer.
     #
-    # SO THIS LINE IS EXPECTED RED UNTIL 24SBOX-P1 IS FIXED, and that is the point of adding it.
+    # 24SBOX-P1 IS NOW FIXED (built at 922930b5) and this line is GREEN — measured 2026-07-30, 2.11s, with
+    # the mounted-mission arm live. THE TEETH ARE NO LONGER DEFERRED, and that is OPEN-FINDINGS 24TRIP-P12
+    # (LOW, evidence defect, prover pass 43): this line printed `green` in the same breath as a marking
+    # asserting that the finding was unfixed and the gate gate-first RED, both of which had become false.
+    # G0.8 checks the marking's EXISTENCE claim and cannot check its stated REASON — so the repair is not a
+    # better sentence, it is the mutant the marking promised. Two of them, one per half, both certified RED
+    # by `--apply-live` (REVIEW-24STAGE-P7-accept.md §4): g12j-blanket-read is 24SBOX-P1 as it shipped, and
+    # g12j-scope-reads-to-nothing is the cheapest-green fix that contains the runner by making it useless.
     obs --label "sandbox-read-contained" --want 1 --skip unreachable \
         --tags 'gate livegate' \
         --run 'TestG12j_ReadContainedByEnforcement' --pkg ./gates/L1.2/ \
-        --teeth 'NO RUNNABLE MUTANT — 24SBOX-P1 is unfixed, so G1.2j is gate-first RED and its mutant is owed at ITS acceptance'
+        --teeth 'g12j-blanket-read'
     obs --label "injection-tag-at-ingest" --want 1 \
         --run 'TestG24i_InjectionTagged' --pkg ./gates/L2.4/ \
         --teeth 'NO RUNNABLE MUTANT — 24MUT-P3 (the name this line used to carry resolved to no file of any kind, not even a note; a name pointing at nothing is docs/04 #3, so it is deleted rather than marked)'

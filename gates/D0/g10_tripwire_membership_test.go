@@ -130,7 +130,9 @@ var declaredIndex = []declaredObs{
 	// (the prover raised exactly that, pass 38 §4). "Not §3" is not "deletable in silence", which is why
 	// it is declared here at all.
 	//
-	// EXPECTED RED until 24SBOX-P1 is fixed. That is what adding it is for.
+	// It WAS expected RED, which is what adding it was for; 24SBOX-P1 was built at 922930b5 and it is now
+	// GREEN with two certified mutants (24TRIP-P12, and the marking that said otherwise is corrected in the
+	// justfile rather than here — this index owns MEMBERSHIP and the referent, not the teeth).
 	{label: "sandbox-read-contained", want: 1,
 		run: "TestG12j_ReadContainedByEnforcement", pkg: "./gates/L1.2/",
 		tags: "gate livegate", skip: "unreachable"},

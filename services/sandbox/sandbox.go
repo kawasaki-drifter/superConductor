@@ -55,9 +55,17 @@ type Result struct {
 	Notice  string  // human-legible honest note for a non-OK outcome; NEVER a raw traceback
 }
 
-// Runner executes generated code under the OS sandbox. corpusDir is mounted READ-ONLY (analysis may
-// read the store, never write it). scratchDir is the ONLY writable path. Network is DENIED BY
-// ENFORCEMENT, inherited by child processes (spike 2026-07-23).
+// Runner executes generated code under the OS sandbox. corpusDir is READ-ONLY and scratchDir is the ONLY
+// writable path; READS ARE SCOPED TO THOSE TWO plus the interpreter's own system paths, and everything else
+// on the box — the operator's home, a mounted mission scratch, the per-user temp tree — is DENIED BY
+// ENFORCEMENT, as is the network, inherited by child processes (spike 2026-07-23).
+//
+// THE READ SCOPING IS OPEN-FINDINGS 24SBOX-P1 (HIGH, prover pass 35) and it replaced a blanket allowance;
+// buildProfile carries the measurement. Two things this comment used to imply and must not: corpusDir is
+// where a corpus WOULD be, and `cmd/scd/compute.go`'s runDirs hands over a fresh EMPTY temp dir until
+// provisioning exports one (its own comment says so, and calls it the honest cold state). So "analysis may
+// read the store" was never true of the shipped product — which is exactly why the blanket read allowance
+// it justified was not paying for anything.
 type Runner interface {
 	Run(ctx context.Context, code, corpusDir, scratchDir string, lim Limits) (Result, error)
 }
@@ -88,7 +96,46 @@ func NewRunner() (Runner, error) {
 	if _, err := os.Stat(interpreter); err != nil {
 		return nil, fmt.Errorf("sandbox: interpreter %s not found — no way to run generated code, refusing (docs/04 #11): %w", interpreter, err)
 	}
-	return &seatbeltRunner{sandboxExec: sb, interp: interpreter}, nil
+	real, err := resolveInterpreter()
+	if err != nil {
+		return nil, err
+	}
+	return &seatbeltRunner{sandboxExec: sb, interp: real}, nil
+}
+
+// resolveInterpreter asks the interpreter where it actually lives, ONCE, outside the sandbox.
+//
+// IT EXISTS BECAUSE OF THE READ SCOPING (24SBOX-P1), and the reason is worth keeping: /usr/bin/python3 on
+// macOS is not the interpreter, it is a SHIM that resolves the active developer directory at every
+// invocation — it reads /var/select/developer_dir, stats Xcode's Info.plist, and tries to WRITE an xcrun
+// cache into $TMPDIR. Under a scoped profile the cache write is denied and the shim fails, so a sandbox
+// tight enough to contain reads cannot run the shim. Measured, both ways.
+//
+// Exec'ing the resolved interpreter instead is also strictly BETTER containment and not merely a workaround:
+// none of the xcrun machinery — a resolver that reads configuration and writes caches — runs inside the
+// sandbox at all, and the read allow-list is a fixed installation path rather than whatever the shim would
+// have decided this time.
+//
+// IT FAILS CLOSED, on the rule this package already follows: absence of containment is a refusal to run,
+// never a silent fallback (docs/04 #1, #11). If the interpreter cannot say where it is, there is no way to
+// scope the profile to it, and running un-scoped is the defect this function is part of fixing.
+func resolveInterpreter() (string, error) {
+	out, err := exec.Command(interpreter, "-c", "import sys; print(sys.executable)").Output()
+	if err != nil {
+		return "", fmt.Errorf("sandbox: %s could not report its own location, so the sandbox profile cannot be "+
+			"scoped to it and reads could only be contained by allowing the whole filesystem — refusing to run "+
+			"(docs/04 #1, OPEN-FINDINGS 24SBOX-P1): %w", interpreter, err)
+	}
+	real := strings.TrimSpace(string(out))
+	if real == "" || !filepath.IsAbs(real) {
+		return "", fmt.Errorf("sandbox: %s reported its location as %q, which is not an absolute path — refusing "+
+			"to run rather than guess (docs/04 #11)", interpreter, real)
+	}
+	if _, err := os.Stat(real); err != nil {
+		return "", fmt.Errorf("sandbox: %s reported its location as %q and nothing is there — refusing to run "+
+			"(docs/04 #11): %w", interpreter, real, err)
+	}
+	return real, nil
 }
 
 // Run executes code under the Seatbelt profile. It returns an error only for a refusal or an
@@ -106,7 +153,11 @@ func (r *seatbeltRunner) Run(ctx context.Context, code, corpusDir, scratchDir st
 	defer os.RemoveAll(work)
 
 	profilePath := filepath.Join(work, "profile.sb")
-	if err := os.WriteFile(profilePath, []byte(buildProfile(scratchDir)), 0o600); err != nil {
+	// `work` is READ-allowed because the generated script lives in it (below) and a job must be readable to
+	// be run; it is deliberately NOT writable, so the job cannot alter the script it is running or the
+	// profile that contains it.
+	profile := buildProfile(corpusDir, scratchDir, work, r.interp)
+	if err := os.WriteFile(profilePath, []byte(profile), 0o600); err != nil {
 		return Result{}, fmt.Errorf("sandbox: cannot write profile: %w", err)
 	}
 	scriptPath := filepath.Join(work, "job.py")
@@ -195,20 +246,111 @@ loop:
 	return res, nil
 }
 
-// buildProfile emits the Seatbelt profile: deny-default, then the minimum the job needs, with writes
-// confined to scratchDir and network denied by enforcement (spike policy.sb). macOS resolves /tmp and
-// /var through /private symlinks, so the scratch subpath is named both as given and as canonicalized.
-func buildProfile(scratchDir string) string {
-	writes := map[string]bool{}
-	add := func(p string) {
-		if p = strings.TrimSpace(p); p != "" {
-			writes[p] = true
+// interpreterSystemRoots are the ONLY paths outside the job's own directories that the sandboxed
+// interpreter may read. It is the fix for OPEN-FINDINGS 24SBOX-P1 (HIGH, prover pass 35), and every entry
+// is here because the interpreter DEMONSTRABLY does not start without it — established by running the real
+// /usr/bin/python3 under the real sandbox-exec on this box and removing roots one at a time, never by
+// reasoning about what an interpreter "probably" needs.
+//
+// WHAT IS DELIBERATELY ABSENT IS THE POINT, and it is the finding: `/Users`, `/Volumes`, and
+// `/private/var/folders` — the operator's home (the `-mission-key-file` material and the scd API token),
+// the mounted mission scratch carrying the DECRYPTED store, and the per-user temp tree. MEASURED: the
+// interpreter starts and runs with all three denied.
+//
+// BOTH SPELLINGS OF THE /private PAIR ARE NAMED, and that is not belt-and-braces. Seatbelt matches the path
+// the process presents, so `/etc/x` and `/private/etc/x` are two different strings for one file and allowing
+// only the canonical one denies the other — measured: the interpreter shim failed on `/var/select/...` with
+// `/private` allowed and `/var` not.
+//
+// THE HONEST RESIDUAL, stated here rather than discovered later: these roots are system trees, and an
+// operator who puts mission-key material under `/Library` or `/opt` would have it readable by a compute job.
+// `gates/L1.2`'s G1.2j deliberately does not gate system paths, for the reason it records — the boundary
+// between "interpreter system path" and "the operator's box" is not one a gate can draw honestly. This list
+// is where the product draws it, so that it is contestable.
+var interpreterSystemRoots = []string{
+	"/usr", "/bin", "/sbin", "/opt",
+	"/System", "/Applications", "/Library",
+	"/dev",
+	"/private/etc", "/etc",
+	"/private/var/db", "/var/db",
+}
+
+// sbAncestorsOf lists a path's ancestor directories, nearest first. Resolving `/a/b/c` makes the kernel
+// look at `/a` and `/a/b`, and under (deny default) a subpath allowance on `/a/b/c` does NOT cover them —
+// measured: `realpath` on the interpreter's own directory failed EPERM with that directory allowed and its
+// ancestors not. So every allowed subpath contributes metadata allowances for the chain above it.
+//
+// It stops before "/" because the root is granted once, explicitly, in buildProfile.
+func sbAncestorsOf(p string) []string {
+	var out []string
+	for dir := filepath.Dir(p); dir != "/" && dir != "." && dir != string(filepath.Separator); dir = filepath.Dir(dir) {
+		out = append(out, dir)
+	}
+	return out
+}
+
+// buildProfile emits the Seatbelt profile: deny-default, then the minimum the job needs, with reads scoped
+// to the interpreter's system paths plus the job's own directories, writes confined to scratchDir, and
+// network denied by enforcement (spike policy.sb). macOS resolves /tmp and /var through /private symlinks,
+// so every job path is named both as given and as canonicalized.
+//
+// READ IS NOW SCOPED, AND IT IS THE FIX FOR 24SBOX-P1 (HIGH, prover pass 35, gated by G1.2j). This function
+// used to emit a bare `(allow file-read*)` under the comment "Read is not the threat model; WRITE and
+// NETWORK are." That sentence was false about the product it ships in, and the measurement is not subtle:
+// with a real mission open, model-written code — steered by an ingested document, which the 24INJ saga
+// established is reachable — globbed /Volumes/sc-*/work.db* and read work.db-wal, 103032 bytes, canary
+// present. The DECRYPTED live mission store, returned through Result.Stdout as the operator-facing
+// `computed` answer, bypassing retrieval, screening, output redaction, grounding and citation entirely; and
+// in the same runs the operator's ssh private keys, login keychain and the scd API token.
+//
+// THE ALLOWANCE WAS ALSO NOT PAYING FOR WHAT IT CLAIMED. It justified itself as "corpus/store read", and
+// cmd/scd/compute.go:222-233 hands the runner an os.MkdirTemp corpusDir that is EMPTY — so the blanket read
+// bought nothing the job needed and cost everything the appliance holds.
+//
+// WHY THE OPERATIONS ARE SPELT OUT (file-read* / file-map-executable / file-test-existence) rather than left
+// at file-read*: a dylib is loaded by MAPPING it, not by reading it, and dyld aborts the process before
+// stderr exists if the map is denied — measured as a silent SIGABRT with an empty stderr, which is what made
+// this fiddly to establish and is why it is written down.
+func buildProfile(corpusDir, scratchDir, workDir, interpreterPath string) string {
+	// The job's own directories: readable, and named in both spellings.
+	reads := []string{}
+	writes := []string{}
+	addTo := func(dst *[]string, p string) {
+		if p = strings.TrimSpace(p); p == "" {
+			return
+		}
+		for _, seen := range *dst {
+			if seen == p {
+				return
+			}
+		}
+		*dst = append(*dst, p)
+	}
+	addBothSpellings := func(dst *[]string, p string) {
+		addTo(dst, p)
+		if real, err := filepath.EvalSymlinks(p); err == nil {
+			addTo(dst, real)
 		}
 	}
-	add(scratchDir)
-	if real, err := filepath.EvalSymlinks(scratchDir); err == nil {
-		add(real)
+
+	// corpusDir is where the job STARTS (cmd.Dir) and scratchDir is its only writable space; both must be
+	// readable or the job cannot read back what it wrote and G1.2j's both-half arms fail — deliberately, so
+	// that a runner contained by being useless cannot pass.
+	addBothSpellings(&reads, corpusDir)
+	addBothSpellings(&reads, scratchDir)
+	// The private dir holding the generated script. The script does NOT live under scratchDir (Run writes it
+	// to its own work dir), so this allowance is not optional — without it the job cannot be read in order to
+	// be run, and the failure is a silent SIGABRT rather than anything legible.
+	addBothSpellings(&reads, workDir)
+	// The interpreter's own installation tree — its directory and the level above it, because a Python
+	// executable loads its runtime through `@executable_path/../<framework>` (measured on this box). An
+	// interpreter installed inside interpreterSystemRoots is already covered; naming it explicitly is what
+	// keeps the scoping correct for one that is not.
+	if interpreterPath != "" {
+		addTo(&reads, filepath.Dir(interpreterPath))
+		addTo(&reads, filepath.Dir(filepath.Dir(interpreterPath)))
 	}
+	addBothSpellings(&writes, scratchDir)
 
 	var b strings.Builder
 	b.WriteString("(version 1)\n")
@@ -219,11 +361,30 @@ func buildProfile(scratchDir string) string {
 	b.WriteString("(allow mach-lookup)\n")
 	b.WriteString("(allow sysctl-read)\n")
 	b.WriteString("(allow signal (target self))\n")
-	// READ is broadly allowed — corpus/store read plus the system libs the interpreter needs to boot.
-	// Read is not the threat model; WRITE and NETWORK are.
-	b.WriteString("(allow file-read*)\n")
+	// Path resolution needs to see that directories EXIST, everywhere, or nothing below resolves. This
+	// grants existence and metadata only — never file contents — so it is not a read of the operator's data:
+	// a job can learn that /Volumes/sc-abc123 is there and cannot open one byte inside it.
+	b.WriteString("(allow file-read-metadata file-test-existence (subpath \"/\"))\n")
+	// ...and the root directory's own listing, which the interpreter's startup genuinely reads (measured: a
+	// silent SIGABRT without it, and it is the one allowance that took bisecting the filesystem to find).
+	b.WriteString("(allow file-read-data (literal \"/\"))\n")
+	for _, p := range interpreterSystemRoots {
+		b.WriteString("(allow file-read* file-map-executable file-test-existence (subpath ")
+		b.WriteString(sbQuote(p))
+		b.WriteString("))\n")
+	}
+	for _, p := range reads {
+		b.WriteString("(allow file-read* file-map-executable file-test-existence (subpath ")
+		b.WriteString(sbQuote(p))
+		b.WriteString("))\n")
+		for _, a := range sbAncestorsOf(p) {
+			b.WriteString("(allow file-read-metadata file-test-existence (literal ")
+			b.WriteString(sbQuote(a))
+			b.WriteString("))\n")
+		}
+	}
 	// WRITE contained to scratch ONLY; everything else stays denied by (deny default).
-	for p := range writes {
+	for _, p := range writes {
 		b.WriteString("(allow file-write* (subpath ")
 		b.WriteString(sbQuote(p))
 		b.WriteString("))\n")

@@ -236,11 +236,22 @@ what acceptance is. `CONTRACT.md`'s change log gains no row: no gate was reopene
 
 ## 6. Evidence, re-run after the commit that publishes this file
 
-*(`H-r17-6`: §0–§4 were measured one commit earlier, on a committed tree. This section is the re-run.)*
+*(`H-r17-6`: §0–§4 were measured one commit earlier, on a committed tree — a round's evidence is gathered one
+commit before the commit that publishes it. This section is the re-run, **executed at `26f09f51`, the commit
+that publishes this file**, with the file's own bytes in the tree.)*
 
 ```
-sh scripts/mutants.sh --apply-all gates/D0     49 RED, RC=0, no other verdict of any kind
-sh scripts/mutants.sh --verify-coverage gates/D0   all 49 apply; all gates covered; RC=0
-just mutants                                   33 MISSING, 0 rot, RC=1 (the standing 33)
-just gates                                     52 ok / 1 FAIL — A03 ledger, 14 entries
+sh scripts/mutants.sh --apply-all gates/D0          49 RED, RC=0
+                                                    0 FAILED TO APPLY / ROTTED / NO-OP / VACUOUS /
+                                                    INCONCLUSIVE / NOT RESTORED / SELF-MUTATION / GREEN
+sh scripts/mutants.sh --verify-coverage gates/D0    all 49 apply; all gates covered; RC=0
+just mutants                                        33 MISSING, 0 rot, RC=1 (the standing 33)
+just gates                                          52 ok / 1 FAIL — A03 ledger, 14 entries
+git status --porcelain --untracked-files=no         empty
 ```
+
+**Identical to §0–§1 in every figure.** So this file's own bytes changed no verdict — which is the check
+`H-r17-6` asks for, not an assurance that it could not have. The only gate that reads root-level prose is
+`G0.9` (cited finding ids), and every id cited here has a row in `OPEN-FINDINGS.md`: I checked the FIRST
+COLUMN, not presence, and deliberately did **not** cite the three ids declared known-unrouted — citing one of
+those from a new file is the cheapest way to red `G0.9` while believing you are being thorough.

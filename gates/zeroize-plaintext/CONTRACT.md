@@ -219,10 +219,115 @@ the reach, since sparse files are routine on macOS.
 
 ---
 
+## 6. AMENDMENT — THE BOUND BELONGS TO THE DESTRUCTION (`24STAGE-P6`, HIGH, prover pass 41)
+
+**§3 froze what `ShredCorpusFile` must ACHIEVE at a path and never what it may not TOUCH, and every
+containment bound this product has lives in the OTHER unit's traversal — which only one of the six callers
+of the destruction performs.** `shredFile` is `os.OpenFile(path, os.O_WRONLY, 0)`, and **open(2) follows a
+symlink**. `ShredCorpusFile` → `shredDBFiles` → `shredFile` has no traversal on its path, so `24STAGE-P3`'s
+and `24STAGE-P4`'s measured defects are both reachable again, at a different call site, **with their fixes in
+place and GREEN**.
+
+**MEASURED** (prover pass 41), four escapes at this importable layer, with the verbatim path construction
+from each production call site (`provision_ingest.go:74/90/111`, `cmd/scd/main.go`, `sealed_open.go:87`),
+oracle = the operator's file OUTSIDE the staging directory:
+
+| the plant, at a FIXED predictable name | `ShredCorpusFile` | the operator's file |
+|---|---|---|
+| symlink at `corpus.db.staging` | `<nil>` | **OVERWRITTEN** with `crypto/rand`, then unlinked |
+| symlink at the `-wal` SIDECAR name (`shredDBFiles` walks four fixed paths per call) | `<nil>` | **OVERWRITTEN** |
+| **hard link, `Nlink=2`** — no link to follow and no path to compare | `<nil>` | **OVERWRITTEN at every name** |
+| symlink at `corpus.db` | `<nil>` | **OVERWRITTEN** |
+
+**AND END TO END ON THE SHIPPED BINARY:** real `scd`, real HTTP, real token — the boot sweep logged *"BOOT
+SWEEP FAILED … it was NOT followed (whatever is at the far end is untouched)"*, and then
+`POST /v1/provision/ingest` answered **HTTP 422 `ingest refused (fail-closed): … nothing written`** while the
+operator's file outside the bound went from 64 canaries to **1984 bytes of `crypto/rand`**, with the link
+unlinked so nothing remained to name it. *The same boot that printed a paragraph explaining that following
+that link would be catastrophic followed it on the next request.*
+
+**AND IT IS THE GUARD THAT MAKES IT POSSIBLE.** `classifyLink` refuses an outbound link — *"NOT followed …
+NOT destroyed"* — so it **leaves the link in place** (measured: still there after the sweep, target intact).
+The guard is correct, and its correctness preserves the lever for the caller that has no guard.
+
+### What §1–§5 got wrong, and it is the reviewer's
+
+**The two units split the destruction by which PROPERTY they own, and containment went to the unit that owns
+the TRAVERSAL.** `gates/zeroize-staging`'s three containment gates and all eleven of their certified mutants
+drive `ShredStagingDir`/`StagingHalf` and perturb `scanStagingDir` — which `ShredCorpusFile` **does not
+call**. This unit owns `shredFile` and owned it for the REPORT (`24ZERO-P3`) and then for the COST
+(`24STAGE-P5`), **never for containment**; its only `os.Link` was an INSTRUMENT for peeking at the overwrite.
+And the file KNOWS: it says *"shredFile opens O_WRONLY and open(2) follows a symlink"* **twice**, as a reason
+to bound the traversal. Nothing drew the conclusion that **the hazard is in the DESTRUCTION and travels with
+every caller.** `ShredCorpusFile` was exported out of this unit for a caller in `cmd/scd` — the same
+`cmd/scd` × `services/knowledge` seam `staging_shred.go:16` names as the second reason `24STAGE-P1` survived
+five reviewer rounds, one rotation on and INSIDE the fix.
+
+### FROZEN — the additional obligations
+
+11. **The destruction never opens a NAME that is a link.** A path it was pointed at that is a symlink is a
+    **REFUSAL THAT NAMES IT**: not followed, the target's bytes untouched, and **not reported clean**. `nil`
+    means *"nothing carrying mission content remains here"*, and a path leading out of the directory the
+    appliance was pointed at is the one thing this destruction cannot say that about — if the ingestion
+    program wrote the corpus THROUGH the link, the mission's plaintext is on durable storage where the
+    zeroize will never reach it (`24STAGE-P3` obligation 3's own sentence, one layer down).
+12. **Every property a bound rests on is decided about the OBJECT THAT GETS WRITTEN, not about a path.**
+    `fstat` the descriptor the overwrite will use — it is a regular file, and its bytes have exactly ONE
+    name. An artefact whose bytes are reachable from a second name is refused and named, **not overwritten
+    and not unlinked** (the alternative is already foreclosed in `gates/zeroize-staging` §7: removing the
+    extra name without overwriting leaves bytes readable at a name the product cannot tell apart from the
+    mission's own corpus).
+
+**Obligation 12 cannot replace obligation 11, and this is measured rather than argued:** an `fstat` on the
+descriptor obtained BY FOLLOWING the link reports `nlink=1 dev=16777230 regular=true` — **the descriptor
+looks perfectly legitimate because it describes the TARGET** — so all five bounds re-checked on it would
+pass. **And obligation 11 cannot replace obligation 12:** a hard link is not a symlink, there is nothing to
+follow, and `O_NOFOLLOW` opens it happily. `O_NOFOLLOW` gives `ELOOP` on a link and `<nil>` on an ordinary
+file (both measured, prover pass 41). No signature changes.
+
+**ANTI-VACUITY, and it is the half that makes both obligations mean anything:** an in-bound ordinary corpus
+AND every sidecar must still be destroyed and still report `nil`, at the exact paths the product constructs.
+A bound that refuses the ordinary case is `24STAGE-P4`'s refusal used as an excuse — it takes down
+`provision_ingest.go:74`, which shreds a prior run's COMPLETE ingested corpus at the start of **every**
+ingest, and leaves the plaintext exactly where it was.
+
+### What §6's gate observes
+
+| the input | result | gate |
+|---|---|---|
+| `ShredCorpusFile` over a path that is a SYMLINK to the operator's file outside | the operator's bytes **intact**; non-nil naming the path | `G-PT-k` |
+| `ShredCorpusFile` over an ordinary corpus whose `-wal` NAME is a symlink outside | the operator's bytes **intact**; non-nil; **and the corpus beside it destroyed** | `G-PT-k` |
+| `ShredCorpusFile` over a regular file with `Nlink=2` whose other name is outside | the operator's bytes **intact**; non-nil; the entry **not unlinked** | `G-PT-k` |
+| `ShredCorpusFile` over an in-bound corpus + `-wal`/`-shm`/`-journal`, one name each | `nil`, and every one of them gone | `G-PT-k` |
+
+**Row 3 is the one that needs no race.** The prover also measured the guarded site failing TEMPORALLY — a
+432 MB in-bound artefact shredding first, with the second entry swapped for an outbound link mid-stream,
+`cryptoshred.Shred` = `<nil>`, `Gone()` = `(true, <nil>)`, OVERWRITTEN — and the trigger has to fire on the
+first overwrite having STARTED, because waiting for it to VANISH loses the race every time. **That window is
+closed by the same two obligations and is deliberately NOT the fixture**: a gate whose verdict depends on
+winning a race is a gate that reports flake. `ShredCorpusFile` over a planted link at a fixed name is
+deterministic and it is the same defect at the same line.
+
+### What §6's gate does NOT observe, said out loud
+
+- **The FILESYSTEM axis at this entry point.** `gates/zeroize-staging` obligation 10 (`st_dev` against the
+  resolved root) stays with the traversal, because `ShredCorpusFile` has no root to compare against. The
+  residual is an artefact whose device differs at one of the FIXED names the callers construct — which on
+  macOS requires mounting onto a regular file's path, and which the sixth-axis question (`H-stg-1`: whether
+  the product owns `--provision-staging-dir` exclusively) subsumes. Recorded, not gated, and not repaired by
+  inventing a bound the exported signature cannot express.
+- **The remaining four call sites, individually.** The gate drives the one exported entry point; the other
+  four reach `shredFile` through it or through `shredDBFiles`. What is unobserved is a SIXTH caller arriving
+  that bypasses `shredFile` altogether — which is this row's own shape, and the reason obligation 11 is
+  written about *the destruction* rather than about *ShredCorpusFile*.
+
+---
+
 ## Change log (`docs/06` §3)
 
 | # | Date | Change | Reason |
 |---|------|--------|--------|
+| 5 | 2026-07-30 | **§6 added: the BOUND belongs to the DESTRUCTION.** Obligations 11 and 12 frozen (the destruction never opens a NAME that is a link; every bound is decided about the OBJECT that gets written) and `G-PT-k` authored **RED**, with the ordinary in-bound corpus and every sidecar as the anti-vacuity half in the same run. No frozen signature changed. `G-PT-j`'s overwrite half was also AMENDED at this acceptance: its instrument was a second NAME, which obligation 12 makes a refusal, and its fixture was smaller than one window — both replaced by a 12 MiB artefact with canaries at start/middle/end read back through a HELD DESCRIPTOR (builder hole `H-p5-2`). | OPEN-FINDINGS **`24STAGE-P6`** (HIGH), prover pass 41. **A reviewer defect, and it is a SEAM: the two units split the destruction by which PROPERTY they own and containment went to the unit that owns the TRAVERSAL — which only one of the six callers of the destruction performs.** `shredFile` is `os.OpenFile(path, os.O_WRONLY, 0)` and open(2) follows a symlink; `ShredCorpusFile` does not call `scanStagingDir`, so `24STAGE-P3`'s and `24STAGE-P4`'s defects are reachable again with their fixes GREEN. MEASURED: four escapes (symlink at `corpus.db.staging`, at the `-wal` sidecar name, a HARD LINK with `Nlink=2`, symlink at `corpus.db`) all `<nil>` with the operator's file OVERWRITTEN; and end to end on the shipped binary `POST /v1/provision/ingest` → HTTP 422 *"nothing written"* while their file became 1984 bytes of `crypto/rand`. This unit's own file says *"open(2) follows a symlink"* twice — as a reason to bound the traversal. |
 | 2 | 2026-07-29 | **Gates reopened AT ACCEPTANCE.** `G-PT-a` amended: the refusal must name **every** path of the working set, not just the main one. `G-PT-h` and `G-PT-i` added (`g_pt_destroy_propagation_test.go`) — the destroy chain in the FAILING direction, and the `Gone` conjunct. No frozen signature changed; §3 is untouched. | `REPORT-24ZERO-P3` §3 / `H-pt-7`: the **builder measured four defect classes GREEN, 7/7**, against the accepted set — `Zeroize` returning `nil` unconditionally (this unit's own fix property (2)), `Scrub` swallowing the shred, `shredDBFiles` short-circuiting, and `Gone` dropping the scratch-volume conjunct §3 spells out. The seven gates exercised the chain's failing direction only at its BOTTOM link and its succeeding direction only at the TOP. Reviewer's blind spot, filed by the builder against gates it could not change; the four mutants in `mutants/` are the certification. |
 | 1 | 2026-07-29 | Contract authored; `ShredCorpusFile`, `SealedDB.Scrub`, `SealedStore.Zeroize`, `WorkingPlaintextGone` and `SealedStore.ShredHalf` frozen before implementation. Three of the five are **signature changes from `void`**, which is the finding. | OPEN-FINDINGS `24ZERO-P3` (HIGH, prover pass 35). The sequel to `24ZERO-P2`, and its own blind spot: the rule that fix installed is about *discarded error values*, and a function returning `void` has no error to discard. `G-SHRED-a…h` are complete against a contract that was short by one half. |
 | 4 | 2026-07-30 | **§5 added: the COST of the destruction.** Obligation 5 frozen (the overwrite's working set is O(1) in `fi.Size()`) and `G-PT-j` authored **RED**, with an anti-vacuity half in the same run: both artefacts must still be DESTROYED and the overwrite must still be an overwrite. No frozen signature changed. | OPEN-FINDINGS **`24STAGE-P5`** (HIGH), prover pass 40. **A reviewer defect: §3 froze what the destruction must ACHIEVE and never what it may SPEND, and "is it gone" is SCALE-INVARIANT.** Every fixture in this unit is a ~30-40 byte literal, so none of them can tell a bounded destruction from an unbounded one, and no correctness mutant can perturb a cost. The deeper cause is not this unit's: the size-proportional buffer was **sound** while its only input was `work.db` on a RAM scratch whose size the product chose, and `gates/zeroize-staging` repointed the same helper at an operator-supplied durable path — **its precondition silently stopped holding, and nothing re-examines a helper's implicit preconditions when a caller widens its input domain.** Measured: a 512 MiB sparse file occupying 4096 bytes on disk cost 536,805,248 bytes of allocation and returned `<nil>`; past the allocator it is `panic: makeslice: len out of range` with no `recover()` on the path, and `scd` dies at `main.go:120` before it binds. |

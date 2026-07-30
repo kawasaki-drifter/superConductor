@@ -536,10 +536,39 @@ blast radius (`G-L23u`'s subject) and make its teardown race with any other gate
 `*syscall.Stat_t` that carries `Dev` beside `Nlink`, so the same helper answers both and no new platform split
 is needed. As always, the gate observes the effect and says nothing about the mechanism.
 
+## 11. POINTER — every bound in this contract lives in the TRAVERSAL, and the destruction has SIX callers
+
+**`24STAGE-P6` (HIGH, prover pass 41) is a defect in this contract's SHAPE, and the obligations that answer
+it are frozen in `gates/zeroize-plaintext/CONTRACT.md` §6 — not here.**
+
+All five containment bounds this contract has (obligation 3 the entry TYPE, obligation 5 the link COUNT,
+obligation 10 the FILESYSTEM, `withinDir`, `resolveStagingRoot`) are decided inside `scanStagingDir`. **Only
+one of the six callers of the destruction performs that traversal.** `shredFile` is
+`os.OpenFile(path, os.O_WRONLY, 0)` and open(2) FOLLOWS a symlink, so `knowledge.ShredCorpusFile` —
+`provision_ingest.go:74/90/111`, `cmd/scd/main.go`, `sealed_open.go:87`, five production sites at FIXED
+predictable names under the operator's staging path — reaches the same destruction with **no bound at all**.
+MEASURED: four escapes, every one `<nil>` with the operator's file outside the staging dir OVERWRITTEN with
+`crypto/rand` and unlinked, and the same defect TEMPORALLY at the guarded site (an entry swapped for an
+outbound link after the scan classified it and before `shredFile` opened it).
+
+**The lesson this section exists to record: a bound in the TRAVERSAL does not travel to the DESTRUCTION.**
+Enumerating what an artefact may be is a property of the SCAN; refusing to write to it is a property of the
+WRITE. Splitting the two across units by which property each owns is what made every gate and all eleven
+certified containment mutants blind to a defect at one line — and `ShredCorpusFile` was exported out of the
+other unit for a caller in `cmd/scd`, the same `cmd/scd` × `services/knowledge` seam `staging_shred.go:16`
+names as the second reason `24STAGE-P1` survived five reviewer rounds.
+
+**What stays here:** obligation 10 (`st_dev` against the resolved root) remains the traversal's, because the
+exported destruction has no root to compare against. **What moves:** obligations 11 and 12 belong to
+`shredFile` — the one function every path reaches — and are gated by `G-PT-k` in the unit that owns it.
+
+---
+
 ## Change log (`docs/06` §3)
 
 | # | Date | Change | Reason |
 |---|------|--------|--------|
+| 10 | 2026-07-30 | **§11 added: a POINTER, not a new bound.** `24STAGE-P6`'s obligations (11, 12) are frozen in `gates/zeroize-plaintext/CONTRACT.md` §6 and gated by `G-PT-k` there, because they belong to `shredFile` — the function all six callers of the destruction reach — and not to the traversal one of them performs. Nothing in §1–§10 changes. | OPEN-FINDINGS **`24STAGE-P6`** (HIGH), prover pass 41: **every containment bound in this contract lives in `scanStagingDir`, which `ShredCorpusFile` does not call**, so obligations 3 and 5 are both escapable at a different call site with their fixes in place and GREEN. Recorded HERE as well as there because the blindness was structural — the two units split the destruction by which PROPERTY they own — and a reader of this contract must not be able to finish it believing the destruction is bounded. |
 | 9 | 2026-07-30 | **§10 added: the FILESYSTEM axis.** Obligation 10 frozen (the destruction may not modify a byte that is not on the resolved root's filesystem) and `G-STG-n` authored **RED**, with an unprivileged nested-mount fixture that asserts itself and a control that ASSERTS single-device-ness rather than assuming it. | **Builder hole `H-p4-7`, measured by the builder with §7's fix in place and re-measured independently by the reviewer**: `Shred` → `<nil>`, `Survived=[]`, `Gone=(true,<nil>)`, and the operator's file on a DIFFERENT VOLUME unlinked. **The fifth rotation of one diagnosis, and every earlier fixture held this axis constant** — all four of §7's are inside one `t.TempDir()`. The builder measured it, said so, and deliberately did NOT fix it, because a unit built before its gate exists is a unit whose gate learns its shape; that is the protocol working in the direction it is hardest to follow. |
 | 1 | 2026-07-29 | Contract authored; `ShredStagingDir` and `StagingHalf` frozen before implementation, and `ReopenCorpus`'s destroy-on-every-exit obligation added to an already-frozen signature (behaviour, not shape). | OPEN-FINDINGS `24STAGE-P1` (HIGH) + `24STAGE-P2` (MED), prover pass 37. **The lesson this unit exists to install, and it is a reviewer defect: a CONTRACT that enumerates N things to destroy needs a separate check that N is the whole extension of the thing it is destroying.** `gates/zeroize-shred` and `gates/zeroize-plaintext` are both complete and correct against their own texts, and their texts were short by one half. Thirteen mutants all perturbed halves that existed. |
 | 2 | 2026-07-29 | §3's `ReopenCorpus` prose corrected from `(*SealedStore, error)` to `(*Store, error)`. Prose only — the shipped signature and every gate always used `(*Store, error)`, so nothing was blocked. | The builder's `H-stg-4`, and it was right to flag it rather than silently fix a document it may not edit. A frozen signature that is wrong in the freezing document is the drift this change log exists for; recorded rather than corrected in place with no trace. |

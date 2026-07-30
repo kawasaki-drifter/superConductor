@@ -47,7 +47,7 @@ fi
 # name. resolveStagingRoot and the classifier's use of `root` are untouched.
 grep -qF 'root, err := filepath.EvalSymlinks(dir)' "$f" ||
     { echo "mutant g-stg-g: over-applied — the bound is no longer resolved; this mutant moves the WALK only." >&2; exit 1; }
-grep -qF 'sc.classifyLink(root, p)' "$f" ||
+grep -qF 'sc.classifyLink(root, entry)' "$f" ||
     { echo "mutant g-stg-g: over-applied — the classifier no longer tests containment against the resolved root." >&2; exit 1; }
 
 if ! buildout=$(go build ./services/knowledge/ 2>&1); then

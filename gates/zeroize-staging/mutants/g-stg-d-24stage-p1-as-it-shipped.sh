@@ -32,11 +32,11 @@ done
 # was never reached. REPORT-24STAGE-P3-24SWEEP-P2-builder.md §4(a)). The flat `found` slice became the
 # classified `sc.plaintext`; the defect this reproduces — nothing under the staging dir is ever an artefact —
 # is unchanged, and is still 24STAGE-P1 exactly as it shipped at 24a39f6.
-if ! grep -qxF '			sc.plaintext = append(sc.plaintext, p)' "$sh_f"; then
+if ! grep -qxF '			sc.plaintext = append(sc.plaintext, entry)' "$sh_f"; then
     echo "mutant g-stg-d: the traversal's plaintext append not found in $sh_f — the mutant has ROTTED; re-author it" >&2
     exit 1
 fi
-perl -0pi -e 's#\Q			sc.plaintext = append(sc.plaintext, p)\E#\t\t\t_ = p // MUTANT g-stg-d site 1: nothing under the staging dir is ever an artefact — the fourth half names nothing, as 24STAGE-P1 shipped#' "$sh_f"
+perl -0pi -e 's#\Q			sc.plaintext = append(sc.plaintext, entry)\E#\t\t\t_ = p // MUTANT g-stg-d site 1: nothing under the staging dir is ever an artefact — the fourth half names nothing, as 24STAGE-P1 shipped#' "$sh_f"
 
 # --- site 2: the reopen leaves its input on every fail-closed exit -------------------------------------
 if ! grep -qF '		serr := ShredCorpusFile(plaintextCorpusPath)' "$so_f"; then
@@ -48,7 +48,7 @@ perl -0pi -e 's#\Q		serr := ShredCorpusFile(plaintextCorpusPath)\E#\t\tvar serr 
 # Verify against CODE, both directions and both sites.
 grep -qF 'MUTANT g-stg-d site 1' "$sh_f" || { echo "mutant g-stg-d: site 1 marker missing" >&2; exit 1; }
 grep -qF 'MUTANT g-stg-d site 2' "$so_f" || { echo "mutant g-stg-d: site 2 marker missing" >&2; exit 1; }
-if grep -qF 'sc.plaintext = append(sc.plaintext, p)' "$sh_f"; then
+if grep -qF 'sc.plaintext = append(sc.plaintext, entry)' "$sh_f"; then
     echo "mutant g-stg-d: site 1 did not land — the traversal still collects artefacts" >&2
     exit 1
 fi

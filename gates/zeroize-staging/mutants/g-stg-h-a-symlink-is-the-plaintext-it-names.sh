@@ -39,7 +39,7 @@ if ! grep -qxF '		case info.Mode().IsRegular():' "$f"; then
     exit 1
 fi
 
-perl -0pi -e 's#\Q		case info.Mode().IsRegular():\E\n.*?\n\Q			sc.plaintext = append(sc.plaintext, p)\E\n\Q		case info.Mode()&os.ModeSymlink != 0:\E\n\Q			sc.classifyLink(root, p)\E#\t\tcase !info.IsDir(): // MUTANT g-stg-h: !IsDir, as 24STAGE-P3 shipped — a symlink IS taken to be the plaintext it names\n\t\t\tsc.plaintext = append(sc.plaintext, p)#s' "$f"
+perl -0pi -e 's#\Q		case info.Mode().IsRegular():\E\n.*?\n\Q			sc.plaintext = append(sc.plaintext, entry)\E\n\Q		case info.Mode()&os.ModeSymlink != 0:\E\n\Q			sc.classifyLink(root, entry)\E#\t\tcase !info.IsDir(): // MUTANT g-stg-h: !IsDir, as 24STAGE-P3 shipped — a symlink IS taken to be the plaintext it names\n\t\t\tsc.plaintext = append(sc.plaintext, entry)#s' "$f"
 
 # Verify against CODE, both directions. A comment is never evidence (docs/04 #5): the doc comment above
 # still says "IsRegular, not !IsDir" and every paragraph about the bound is still in the file, deliberately.
@@ -53,13 +53,13 @@ fi
 # A DELETION mutant needs a post-check that the deleted thing is GONE (H-p3-7, the builder's, and it is
 # right: g-reopen-d rotted SILENTLY last round precisely because a deletion that did not happen looks
 # exactly like one that did). The link classifier must no longer be REACHED from the traversal.
-if grep -qF 'sc.classifyLink(root, p)' "$f"; then
+if grep -qF 'sc.classifyLink(root, entry)' "$f"; then
     echo "mutant g-stg-h: the traversal still routes symlinks to the classifier — the mutation did not land" >&2
     exit 1
 fi
 # ...and the destruction must still be the overwriting one, or the mutant proves something else entirely.
-grep -qF 'if err := shredFile(p); err != nil {' "$f" ||
-    { echo "mutant g-stg-h: over-applied — the plaintext loop no longer calls shredFile." >&2; exit 1; }
+grep -qF 'if err := shredClassified(sc.root, e); err != nil {' "$f" ||
+    { echo "mutant g-stg-h: over-applied — the plaintext loop no longer calls shredClassified." >&2; exit 1; }
 
 # --- SITE 2: the DESTRUCTION's own open stops declining a link (obligation 11, 24STAGE-P6) -------------
 # This is `os.OpenFile(path, os.O_WRONLY, 0)` as it stood for the whole life of the product before a61d5b2,

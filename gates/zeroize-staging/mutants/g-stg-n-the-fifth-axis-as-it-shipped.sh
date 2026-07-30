@@ -54,7 +54,7 @@ if ! grep -qF 'case info.Mode().IsRegular():' "${f}"; then
 fi
 # ...and the anti-vacuity direction: the ordinary corpus in the staging ROOT must still be shredded, which
 # means the walk and the plaintext set are untouched.
-if ! grep -qF 'sc.plaintext = append(sc.plaintext, p)' "${f}"; then
+if ! grep -qF 'sc.plaintext = append(sc.plaintext, entry)' "${f}"; then
     echo "mutant g-stg-n-as-shipped: over-applied — the plaintext set was disturbed" >&2
     exit 1
 fi

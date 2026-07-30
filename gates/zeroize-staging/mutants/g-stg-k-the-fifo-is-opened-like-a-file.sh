@@ -40,7 +40,7 @@ if ! grep -qxF '		case info.Mode().IsRegular():' "$f"; then
     exit 1
 fi
 
-perl -0pi -e 's#\Q		case info.Mode().IsRegular():\E\n.*?\n\Q			sc.plaintext = append(sc.plaintext, p)\E\n\Q		case info.Mode()&os.ModeSymlink != 0:\E\n\Q			sc.classifyLink(root, p)\E#\t\tcase !info.IsDir(): // MUTANT g-stg-k: !IsDir, as 24STAGE-P3 shipped — a fifo is opened O_WRONLY and the destruction never returns\n\t\t\tsc.plaintext = append(sc.plaintext, p)#s' "$f"
+perl -0pi -e 's#\Q		case info.Mode().IsRegular():\E\n.*?\n\Q			sc.plaintext = append(sc.plaintext, entry)\E\n\Q		case info.Mode()&os.ModeSymlink != 0:\E\n\Q			sc.classifyLink(root, entry)\E#\t\tcase !info.IsDir(): // MUTANT g-stg-k: !IsDir, as 24STAGE-P3 shipped — a fifo is opened O_WRONLY and the destruction never returns\n\t\t\tsc.plaintext = append(sc.plaintext, entry)#s' "$f"
 
 # Verify against CODE, both directions.
 grep -qF 'MUTANT g-stg-k' "$f" || { echo "mutant g-stg-k: marker not present after mutation" >&2; exit 1; }
@@ -50,7 +50,7 @@ if grep -qF 'case info.Mode().IsRegular():' "$f"; then
 fi
 # The DELETED thing must be gone (H-p3-7): nothing may route a non-regular entry away from shredFile any
 # more, or the fifo never reaches the open(2) this mutant is about.
-if grep -qF 'sc.classifyLink(root, p)' "$f"; then
+if grep -qF 'sc.classifyLink(root, entry)' "$f"; then
     echo "mutant g-stg-k: the traversal still routes symlinks to the classifier — the mutation did not land" >&2
     exit 1
 fi
@@ -70,8 +70,8 @@ grep -qxF '		case !info.IsDir(): // MUTANT g-stg-k: !IsDir, as 24STAGE-P3 shippe
     { echo "mutant g-stg-k: the surviving case is not the !IsDir one — the mutation did not land" >&2; exit 1; }
 # ...and the destruction must still be the OPENING one. If shredFile stopped being called the gate would go
 # red by returning instantly with a survivor, which is a different defect and G-STG-a's.
-grep -qF 'if err := shredFile(p); err != nil {' "$f" ||
-    { echo "mutant g-stg-k: over-applied — the plaintext loop no longer calls shredFile." >&2; exit 1; }
+grep -qF 'if err := shredClassified(sc.root, e); err != nil {' "$f" ||
+    { echo "mutant g-stg-k: over-applied — the plaintext loop no longer calls shredClassified." >&2; exit 1; }
 
 # --- SITE 2: the DESTRUCTION's open blocks again (obligation 12's precondition, 24STAGE-P6) -------------
 # `os.OpenFile(path, os.O_WRONLY, 0)` on a named pipe with NO READER blocks until one arrives, which is why

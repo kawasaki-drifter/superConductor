@@ -34,14 +34,14 @@ f="services/knowledge/seal_db.go"
 #
 # THE REPAIR, and it generalises: anchor on the BRANCH, not on the idiom. Both halves below now start from the
 # `overwriteInfeasible` line, which names this mutant's own subject and occurs once.
-anchor='		} else if refusal := overwriteInfeasible(path, fi); refusal != nil {'
+anchor='		} else if refusal := overwriteInfeasible(t.display, fi); refusal != nil {'
 if [ "$(grep -cxF "${anchor}" "${f}")" != "1" ]; then
     echo "mutant g-stg-l-unlinked-anyway: the feasibility refusal's branch is not where this mutant expects it" >&2
     echo "  — it has ROTTED against the source it targets; re-author it" >&2
     exit 1
 fi
 
-perl -0pi -e 's#(\Q		} else if refusal := overwriteInfeasible(path, fi); refusal != nil {\E\n.*?)\Q			_ = f.Close()\E\n\Q			return refusal\E#${1}\t\t\t_ = f.Close()\n\t\t\tcauses = append(causes, refusal) // MUTANT g-stg-l-unlinked-anyway: recorded, and unlinked anyway#s' "${f}"
+perl -0pi -e 's#(\Q		} else if refusal := overwriteInfeasible(t.display, fi); refusal != nil {\E\n.*?)\Q			_ = f.Close()\E\n\Q			return refusal\E#${1}\t\t\t_ = f.Close()\n\t\t\tcauses = append(causes, refusal) // MUTANT g-stg-l-unlinked-anyway: recorded, and unlinked anyway#s' "${f}"
 
 # --- Verify against CODE ------------------------------------------------------------------------------
 grep -qF 'MUTANT g-stg-l-unlinked-anyway' "${f}" || { echo "mutant g-stg-l-unlinked-anyway: marker not present" >&2; exit 1; }
@@ -57,7 +57,7 @@ fi
 # ...and the OTHER early return — obligation 12's, on the descriptor — must be UNTOUCHED. Without this check
 # the mutation could land on the wrong branch and the script would still report success, which is docs/04 #3
 # (a name pointing at nothing) inside the mechanism built to catch names pointing at nothing.
-if ! perl -0ne 'exit(index($_, "if refusal := descriptorRefusal(path, fi); refusal != nil {\n\t\t\t_ = f.Close()\n\t\t\treturn refusal") >= 0 ? 0 : 1)' "${f}"; then
+if ! perl -0ne 'exit(index($_, "} else if refusal := descriptorRefusal(t.display, fi); refusal != nil {\n\t\t\t_ = f.Close()\n\t\t\treturn refusal") >= 0 ? 0 : 1)' "${f}"; then
     echo "mutant g-stg-l-unlinked-anyway: over-applied — obligation 12's refusal (descriptorRefusal) no longer" >&2
     echo "  returns before the unlink; that is g-stg-j's subject, not this one." >&2
     exit 1
@@ -65,7 +65,7 @@ fi
 
 # Over-application: the refusal must still be COMPUTED and the unlink must still be there, or this stops being
 # "the report is perfect and the bytes are gone" and becomes g-stg-l-as-shipped's mutation.
-if ! grep -qF 'if refusal := overwriteInfeasible(path, fi); refusal != nil {' "${f}"; then
+if ! grep -qF 'if refusal := overwriteInfeasible(t.display, fi); refusal != nil {' "${f}"; then
     echo "mutant g-stg-l-unlinked-anyway: over-applied — the feasibility check itself was disturbed" >&2
     exit 1
 fi
@@ -73,7 +73,7 @@ if ! grep -qF 'if need := fi.Size() - allocated; need > available {' "${f}"; the
     echo "mutant g-stg-l-unlinked-anyway: over-applied — the refusal's own condition was disturbed" >&2
     exit 1
 fi
-if ! grep -qF 'if rerr := os.Remove(path); rerr != nil && !errors.Is(rerr, fs.ErrNotExist) {' "${f}"; then
+if ! grep -qF 'if rerr := t.remove(); rerr != nil && !errors.Is(rerr, fs.ErrNotExist) {' "${f}"; then
     echo "mutant g-stg-l-unlinked-anyway: over-applied — the unlink was disturbed" >&2
     exit 1
 fi

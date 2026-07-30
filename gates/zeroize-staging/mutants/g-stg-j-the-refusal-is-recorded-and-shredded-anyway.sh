@@ -117,9 +117,9 @@ fi
 # descriptorRefusal, its early RETURN before the unlink, and the feasibility refusal beside it.
 grep -qF 'if !fi.Mode().IsRegular() {' "${s}" ||
     { echo "mutant g-stg-j-refusal: over-applied — descriptorRefusal's entry-type check was disturbed" >&2; exit 1; }
-grep -qF 'if refusal := descriptorRefusal(path, fi); refusal != nil {' "${s}" ||
+grep -qF 'if refusal := descriptorRefusal(t.display, fi); refusal != nil {' "${s}" ||
     { echo "mutant g-stg-j-refusal: over-applied — shredFile no longer consults descriptorRefusal at all" >&2; exit 1; }
-grep -qF 'if refusal := overwriteInfeasible(path, fi); refusal != nil {' "${s}" ||
+grep -qF 'if refusal := overwriteInfeasible(t.display, fi); refusal != nil {' "${s}" ||
     { echo "mutant g-stg-j-refusal: over-applied — the feasibility refusal (G-STG-l) was disturbed" >&2; exit 1; }
 # GUARD THE DIFF for this file by ADDED lines only: the deleted block is two multi-line error MESSAGES, and
 # pinning their line count pins prose a contract amendment may reword — the guard would then accuse the fix.

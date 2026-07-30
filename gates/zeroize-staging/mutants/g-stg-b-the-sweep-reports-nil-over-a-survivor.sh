@@ -17,12 +17,12 @@ set -e
 f="services/knowledge/staging_shred.go"
 [ -f "$f" ] || { echo "mutant g-stg-b: $f missing" >&2; exit 1; }
 
-if ! grep -qF 'if err := shredFile(p); err != nil {' "$f"; then
+if ! grep -qF 'if err := shredClassified(sc.root, e); err != nil {' "$f"; then
     echo "mutant g-stg-b: the shred's error branch not found — the mutant has ROTTED; re-author it" >&2
     exit 1
 fi
 
-perl -0pi -e 's#\Q	for _, p := range sc.plaintext {\E\n\s*\Qif err := shredFile(p); err != nil {\E\n\s*\Qsurvivors = append(survivors, err)\E\n\s*\Q}\E\n\s*\Q}\E#\tfor _, p := range sc.plaintext {\n\t\t_ = shredFile(p) // MUTANT g-stg-b: the destruction'"'"'s failure is discarded — `_ = os.Remove(tmpPath)` in one character\n\t}#' "$f"
+perl -0pi -e 's#\Q	for _, e := range sc.plaintext {\E\n\s*\Qif err := shredClassified(sc.root, e); err != nil {\E\n\s*\Qsurvivors = append(survivors, err)\E\n\s*\Q}\E\n\s*\Q}\E#\tfor _, e := range sc.plaintext {\n\t\t_ = shredClassified(sc.root, e) // MUTANT g-stg-b: the destruction'"'"'s failure is discarded — `_ = os.Remove(tmpPath)` in one character\n\t}#' "$f"
 
 # Verify against CODE, both directions.
 grep -qF 'MUTANT g-stg-b' "$f" || { echo "mutant g-stg-b: marker not present after mutation" >&2; exit 1; }
@@ -31,10 +31,10 @@ if grep -qF 'survivors = append(survivors, err)' "$f"; then
     exit 1
 fi
 # ...and no OTHER path may report a failed DESTRUCTION, or the gate would go red for a reason this mutant
-# did not cause. Exactly one shredFile call site (this loop's), and it is now the discarding one.
-if [ "$(grep -c 'shredFile(' "$f")" -ne 1 ] || ! grep -qF '_ = shredFile(p)' "$f"; then
-    echo "mutant g-stg-b: expected exactly one shredFile call site and for it to discard its error, found:" >&2
-    grep -nF 'shredFile(' "$f" >&2
+# did not cause. Exactly one shredClassified call site (this loop's), and it is now the discarding one.
+if [ "$(grep -c 'shredClassified(' "$f")" -ne 1 ] || ! grep -qF '_ = shredClassified(sc.root, e)' "$f"; then
+    echo "mutant g-stg-b: expected exactly one shredClassified call site and for it to discard its error, found:" >&2
+    grep -nF 'shredClassified(' "$f" >&2
     exit 1
 fi
 # The REPORTING paths that are not the destruction's own must be intact — the refusals and the look-errors.

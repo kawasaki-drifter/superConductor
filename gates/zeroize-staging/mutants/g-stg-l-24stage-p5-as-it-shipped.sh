@@ -66,7 +66,7 @@ if ! grep -qF 'if _, werr := f.WriteAt(buf[:n], off); werr != nil {' "${f}"; the
     echo "mutant g-stg-l-as-shipped: over-applied — the overwrite itself was disturbed" >&2
     exit 1
 fi
-if ! grep -qF 'if rerr := os.Remove(path); rerr != nil && !errors.Is(rerr, fs.ErrNotExist) {' "${f}"; then
+if ! grep -qF 'if rerr := t.remove(); rerr != nil && !errors.Is(rerr, fs.ErrNotExist) {' "${f}"; then
     echo "mutant g-stg-l-as-shipped: over-applied — the unlink was disturbed" >&2
     exit 1
 fi

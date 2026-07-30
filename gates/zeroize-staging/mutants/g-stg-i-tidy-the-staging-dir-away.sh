@@ -43,9 +43,9 @@ if [ "$(grep -c 'os.RemoveAll(' "$f")" -ne 1 ]; then
 fi
 # The DESTRUCTION itself must be untouched — this mutant adds a deletion, it does not remove a shred. If the
 # artefacts stopped being shredded the gate would red for 24STAGE-P1's reason instead of this one.
-grep -qF 'if err := shredFile(p); err != nil {' "$f" ||
+grep -qF 'if err := shredClassified(sc.root, e); err != nil {' "$f" ||
     { echo "mutant g-stg-i: over-applied — the plaintext loop no longer shreds." >&2; exit 1; }
-grep -qxF '			sc.plaintext = append(sc.plaintext, p)' "$f" ||
+grep -qxF '			sc.plaintext = append(sc.plaintext, entry)' "$f" ||
     { echo "mutant g-stg-i: over-applied — the traversal no longer collects plaintext." >&2; exit 1; }
 
 if ! buildout=$(go build ./services/knowledge/ 2>&1); then

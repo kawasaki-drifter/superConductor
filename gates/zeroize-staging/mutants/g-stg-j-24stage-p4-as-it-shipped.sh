@@ -41,7 +41,7 @@ if grep -qF 'containmentRefusal(root, p, info)' "${f}"; then
 fi
 # ...and the APPEND it used to guard must still be there, or this mutant reds the gate by shredding NOTHING
 # rather than by shredding through a hard link. It is the mutation's own subject line, not another gate's.
-if [ "$(grep -cF 'sc.plaintext = append(sc.plaintext, p)' "${f}")" != "1" ]; then
+if [ "$(grep -cF 'sc.plaintext = append(sc.plaintext, entry)' "${f}")" != "1" ]; then
     echo "mutant g-stg-j: the plaintext append is not present exactly once — the mutation over-applied." >&2
     exit 1
 fi
@@ -102,9 +102,9 @@ fi
 # before the unlink (that one is g-stg-l-the-refused-artefact-is-unlinked-anyway's).
 grep -qF 'if !fi.Mode().IsRegular() {' "${s}" ||
     { echo "mutant g-stg-j: over-applied — descriptorRefusal's entry-type check was disturbed" >&2; exit 1; }
-grep -qF 'if refusal := descriptorRefusal(path, fi); refusal != nil {' "${s}" ||
+grep -qF 'if refusal := descriptorRefusal(t.display, fi); refusal != nil {' "${s}" ||
     { echo "mutant g-stg-j: over-applied — shredFile no longer consults descriptorRefusal at all" >&2; exit 1; }
-grep -qF 'if refusal := overwriteInfeasible(path, fi); refusal != nil {' "${s}" ||
+grep -qF 'if refusal := overwriteInfeasible(t.display, fi); refusal != nil {' "${s}" ||
     { echo "mutant g-stg-j: over-applied — the feasibility refusal (G-STG-l) was disturbed" >&2; exit 1; }
 # GUARD THE DIFF for this file by ADDED lines only, and deliberately: the deleted block is two multi-line
 # error MESSAGES, and pinning their line count pins prose that any contract amendment may reword — the guard

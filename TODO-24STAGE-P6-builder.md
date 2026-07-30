@@ -41,6 +41,13 @@ IRREVERSIBLE ACT hangs forever at `provision_ingest.go:74` over an entry anyone 
 can plant at a fixed name. It is `24STAGE-P6`'s own sentence ("a bound in the TRAVERSAL does not travel to the
 DESTRUCTION") on a seventh axis. See item 3 and `## HOLES` `H-p6-1`.
 
+## 0b. DONE at `a61d5b2` — see `REPORT-24STAGE-P6-builder.md`
+
+D1–D5 all landed. `G-PT-k` GREEN; `just gates` **50 ok / 1 FAIL** (A03=14 only); `--apply-all` 16/16 +
+12/12 RED for `zeroize-plaintext`/`zeroize-shred`; `zeroize-staging` **19 RED / 4 GREEN / 1 rot**, all five
+changes caused by this fix and each one MEASURED to the decision that holds it (report §4). `H-p6-1`, `-2`,
+`-4` and `-5` are the ones the reviewer needs; the rest are recorded.
+
 ## 1. The work, in order
 
 1. **[D1] `openNoFollow` / `openNonBlock` platform seam** in `staging_links_{unix,other}.go` (the file pair

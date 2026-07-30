@@ -216,11 +216,23 @@ mutant_applies() {
 # applies_cached answers mutant_applies once per pass. The cache is what lets verify_coverage consult the
 # apply check for every gate it judges without applying the same mutant a dozen times — and, more
 # importantly, what makes coverage and the rot sweep ONE list rather than two that can drift.
+#
+# BOTH BRANCHES SURFACE THE OUTPUT WHEN THE MUTANT FAILS, and that is 24RUN-P4's last clause applied to the
+# branch it did not name. The cached branch below writes to a log verify_applies reads back on a non-zero
+# rc; the uncached branch used to send stdout AND stderr to /dev/null unconditionally, so if it ever ran it
+# would swallow the tree-destruction report entirely — the same defect, one branch over, and worse. It is
+# unreachable from this file today (every caller sets ap_cache), which is exactly the condition under which
+# the other one went unnoticed: a hole nobody walks through is still a hole, and this function is one
+# `applies_cached` call away from a future caller that does not set the cache.
 applies_cached() {
   ac_msh="$1"
   if [ -z "${ap_cache:-}" ]; then
-    mutant_applies "${ac_msh}" >/dev/null 2>&1
-    return $?
+    ac_out="$(mutant_applies "${ac_msh}" 2>&1)"
+    ac_urc=$?
+    if [ "${ac_urc}" -ne 0 ]; then
+      printf '%s\n' "${ac_out}"
+    fi
+    return "${ac_urc}"
   fi
   ac_key="${ap_cache}/$(printf '%s' "${ac_msh}" | git hash-object --stdin)"
   if [ -f "${ac_key}" ]; then

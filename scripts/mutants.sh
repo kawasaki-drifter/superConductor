@@ -120,7 +120,9 @@ refuse_on_index_lock() {
 #              untracked, so no mutation written there could ever show up in `git diff HEAD` either.
 #              Making a no-op disqualifying reds that gate, and gates/D0 is not the builder's to edit
 #              (docs/03 §4). --apply-all still refuses a no-op outright (return 3), so the class is
-#              enforced where it was already enforced; here it is made VISIBLE. Recorded as H-p5-4.
+#              enforced where it was already enforced; here it is made VISIBLE. Recorded as H-p5-6 in
+#              REPORT-24STAGE-P5-builder.md, with the one-line change to G0.3b that would let it be
+#              load-bearing — which is a change to a gate, so it is the reviewer's to make, or not.
 # Echoes one line per mutant on stdout; returns 0 when the mutation still lands.
 mutant_applies() {
   ma_msh="$1"

@@ -96,12 +96,40 @@ gives the boot sweep the INDEPENDENT `Gone` observation it has never had. Third 
 Commit at every green. Paths added explicitly — `git add -A` has swept the reviewer's untracked files into a
 builder commit before, and there are six untracked files in the tree right now that are not mine.
 
+## 3. DONE — all five gates GREEN, the round's own numbers
+
+| | |
+|---|---|
+| D4 `0141f41` | `core/cryptoshred` — `attempt`/`observe`, a death is a survivor. `G-SHRED-i` green |
+| D1+D2 `ce91ab8` | `seal_db.go` + the platform stat split. `G-PT-j`, `G-STG-l` green |
+| D3+D5 `cf678ae` | `staging_shred.go` + `main.go:120`. `G-STG-n`, `G-STG-m` green |
+| `55798a9` | builder tests for the three defect classes no gate can see |
+| `H-p4-5` | `scripts/mutants.sh --verify-applies` + coverage downstream of it |
+| `just gates` | **50 ok / 1 FAIL** — the only failing test tree-wide is `TestA03_NoTestOnlyExports`, A03 = 14, identical to the ledger |
+| `just mutants` | RED: 44 uncovered, **6 ROTTED** named with diagnoses (the reviewer's to re-author) |
+| `hdiutil info \| grep -c 'ram://'` | 0, before and after every run |
+
+**D2 changed on contact with the code and the report says why**: the feasibility refusal went into
+`shredFile` ONLY, not also into `scanStagingDir`. One place, five call sites protected, and obligation 8's
+exact shape still falls out of it because the early return leaves the entry unlinked and the existing loop
+records the survivor.
+
 ## HOLES
 
-*(filled as they are found; this section is the report's §HOLES)*
+**The full text, with the measurements, is `REPORT-24STAGE-P5-builder.md` §7.** In one line each:
 
-- **`H-p5-1`** — nothing in the three contracts says what the overwrite's buffer SIZE should be, and nothing
-  can observe it: the gate bounds scaling, not the constant. 1 MiB is my choice and it is unobserved.
-- **`H-p5-2`** — `shredFile`'s feasibility refusal is the first branch on that path that does NOT unlink. Its
-  effect is gated only through the staging scan (`G-STG-l`), which refuses before `shredFile` is reached, so
-  the branch itself — the one that protects `provision_ingest.go:74` — is observed by no gate in the repo.
+- **`H-p5-1`** — the overwrite's window SIZE (1 MiB) is my choice and nothing observes it; the gate bounds
+  SCALING, not the constant, and I do not think it should be gated.
+- **`H-p5-2`** — **a PARTIAL overwrite (first window only) is caught by NO gate.** `G-PT-j`'s overwrite half
+  plants a file smaller than one window; `G-STG-l`'s large fixture is unlinked. Highest-value hole here.
+- **`H-p5-3`** — the filesystem refusal is observed only for a REGULAR file; the symlink and mount-point arms
+  are invisible to `G-STG-n`.
+- **`H-p5-4`** — an observation that DIED answering `(true, err)` is invisible: `Shred`'s switch tests `gerr`
+  first, so the property is true by statement order.
+- **`H-p5-5`** — six ROTTED mutants, each diagnosed; the reviewer's files, not repaired here.
+- **`H-p5-6`** — `G0.3b`'s `exit 0` synthetic mutant forces NO-OP to be a warning rather than a coverage
+  disqualifier, and its untracked scratch dir cannot express a landing mutation.
+- **`H-p5-7`** — the free-space rule's edge (a nearly-full volume refuses a legitimate destruction) is a
+  judgement call between two honest answers and neither end is gated.
+- **`H-p5-8`** — `main.go`'s boot composition is unobservable at the importable layer, now on two lines.
+- **`H-p5-9`** — the boot sweep runs a second traversal (`Gone`) that nothing measures.

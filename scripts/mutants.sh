@@ -7,11 +7,29 @@
 # deleted) and its fix (rm_rf_everything registered — the allow-list must actively refuse it).
 #
 #   --calibrate <fixture>        report VACUOUS (stayed green under the mutant) or SOUND (went red)
-#   --verify-coverage <gatesdir> report MISSING for any gate that has no recorded mutant yet
+#   --verify-coverage <gatesdir> report MISSING for any gate that has no recorded mutant that still APPLIES
+#   --verify-applies <gatesdir>  APPLY-ONLY, verdict-free: run every mutation, assert it still lands, run no
+#                                gate. Seconds per unit; it is the ROT check, not the RED check.
 #   --apply <mutant.sh>          apply one recorded mutant, assert its gate goes RED, restore
 #   --apply-all <gatesdir>       CI pass: apply every gate-tagged mutant; livegate ones are DEFERRED to the box
 #   --apply-live <gatesdir>      box pass: apply every recorded mutant, including //go:build livegate ones
 #                                (needs Ollama + provisioning/loadout.json). Run by hand where the hardware is.
+#
+# WHY --verify-applies EXISTS, and why --verify-coverage is DOWNSTREAM of it (OPEN-FINDINGS 24STAGE-P5,
+# builder hole H-p4-5; authorised in REVIEW-24STAGE-P4-24SWEEP-P3-accept.md §5). A mutant's mutation is a
+# COPY OF A PRODUCT LINE, so a fix that changes that line stops the mutant applying — and then the gate it
+# certified is certified by nothing. Nothing re-ran the mutants when their product file moved, and
+# --verify-coverage could not notice, because it counted FILES: a rotted mutant is a file.
+#
+# MEASURED TWICE, one round apart. Reviewer pass: THREE certified mutants stopped applying and the uncovered
+# tally was 36 before and 36 after. Builder pass 24STAGE-P5: SIX stopped applying (four in
+# gates/zeroize-shred, whose anchors are the two lines obligation 5 necessarily rewrites; one on the boot
+# sweep's call shape; one whose guard COUNTS an idiom the fix legitimately introduced a second instance of)
+# — and `just mutants` reported 39 before and 39 after, item for item.
+#
+# So coverage now keys on the same thing --apply-all runs, and on whether it still LANDS: one list, checked
+# one way. Two lists is the 24TRIP-P6 defect (an index and an execution that can drift), and this is the
+# mechanism that would have caught g13j's 39 silent commits.
 #
 # BUILD TAGS (the runner's own load-bearing trap): a //go:build livegate gate is not compiled under -tags gate,
 # so running it there matches ZERO tests, `go test` exits 0 ("no tests to run"), and a naive runner misreads
@@ -74,6 +92,145 @@ EOF
   fi
 }
 
+# refuse_on_index_lock is the precondition for anything that WRITES to the tree. restore_tree's git
+# checkout needs the index, and a restore that cannot run leaves a mutation LIVE in the working tree —
+# which is the one outcome none of these modes may produce. Same refusal, same reasoning, as apply_all's.
+refuse_on_index_lock() {
+  ril_lock="${root}/.git/index.lock"
+  [ -e "${ril_lock}" ] || return 0
+  echo "mutants: ${ril_lock} exists — another git process, or a stale lock. Refusing to run:" >&2
+  echo "        this mode applies mutations and must be able to restore them." >&2
+  return 2
+}
+
+# mutant_applies is the APPLY-ONLY check: does this mutant still find the thing it targets? It applies the
+# mutation, asserts it landed and changed something outside its own gate dir, and restores. IT RUNS NO
+# GATE and returns no verdict about RED — that is --apply-all's job and it costs minutes; this costs one
+# perl and two git calls.
+#
+# The three ways a mutant can be rotted are kept apart, because they need different repairs — and,
+# deliberately, they do not all carry the same weight here:
+#   ROTTED (1) the script exited non-zero — its anchor, its post-check or its guard no longer matches.
+#              This is the measured rot mode, all six of 24STAGE-P5's and all three of the round before.
+#   SELF   (1) it modified the gate dir it certifies — theatre, refused exactly as in apply_one.
+#   NO-OP  (3) it exited 0 and changed nothing. REPORTED AND COUNTED, but NOT a failure and NOT a
+#              disqualification from coverage, and the reason is a gate rather than a judgement:
+#              gates/D0's G0.3b certifies the covered DIRECTION of --verify-coverage with a synthetic
+#              mutant that is `#!/bin/sh\nexit 0` — a no-op by construction — and its scratch dir is
+#              untracked, so no mutation written there could ever show up in `git diff HEAD` either.
+#              Making a no-op disqualifying reds that gate, and gates/D0 is not the builder's to edit
+#              (docs/03 §4). --apply-all still refuses a no-op outright (return 3), so the class is
+#              enforced where it was already enforced; here it is made VISIBLE. Recorded as H-p5-4.
+# Echoes one line per mutant on stdout; returns 0 when the mutation still lands.
+mutant_applies() {
+  ma_msh="$1"
+  ma_name="$(basename "${ma_msh}")"
+  ma_pkg="$(cd "$(dirname "${ma_msh}")/.." 2>/dev/null && pwd)"
+  if [ ! -f "${ma_msh}" ] || [ -z "${ma_pkg}" ]; then
+    echo "  ${ma_name}: mutant script not found"
+    return 2
+  fi
+  ma_unit="${ma_pkg#${root}/}"
+  ma_esc="$(printf '%s' "${ma_unit}" | sed 's/[][^$.*\/]/\\&/g')"
+
+  ma_head="$(cd "${root}" && git rev-parse HEAD)"
+  ma_snap="$(mktemp -d)"
+  snapshot_dirty "${ma_snap}"
+  ma_pre="$(cd "${root}" && git diff HEAD | git hash-object --stdin)"
+
+  ma_out="$(cd "${root}" && sh "${ma_msh}" 2>&1)"
+  ma_rc=$?
+  if [ "${ma_rc}" -ne 0 ]; then
+    echo "  ${ma_name}: ROTTED — the mutation no longer applies to the source it targets."
+    printf '%s\n' "${ma_out}" | head -4 | sed 's/^/           /'
+    restore_tree "${ma_head}" "${ma_snap}"; rm -rf "${ma_snap}"
+    return 1
+  fi
+
+  ma_changed="$(cd "${root}" && git diff HEAD --name-only)"
+  ma_self="$(printf '%s\n' "${ma_changed}" | grep "^${ma_esc}/")"
+  if [ -n "${ma_self}" ]; then
+    echo "  ${ma_name}: SELF-MUTATION — it modified the gate dir it certifies (${ma_unit}). Certifies nothing."
+    restore_tree "${ma_head}" "${ma_snap}"; rm -rf "${ma_snap}"
+    return 1
+  fi
+
+  ma_post="$(cd "${root}" && git diff HEAD | git hash-object --stdin)"
+  restore_tree "${ma_head}" "${ma_snap}"; rm -rf "${ma_snap}"
+  if [ "${ma_pre}" = "${ma_post}" ]; then
+    echo "  ${ma_name}: NO-OP — it applied and changed nothing (reported, not a hard stop here;"
+    echo "           --apply-all refuses it). A mutant that mutates nothing certifies nothing."
+    return 3
+  fi
+  echo "  ${ma_name}: applies"
+  return 0
+}
+
+# applies_cached answers mutant_applies once per pass. The cache is what lets verify_coverage consult the
+# apply check for every gate it judges without applying the same mutant a dozen times — and, more
+# importantly, what makes coverage and the rot sweep ONE list rather than two that can drift.
+applies_cached() {
+  ac_msh="$1"
+  if [ -z "${ap_cache:-}" ]; then
+    mutant_applies "${ac_msh}" >/dev/null 2>&1
+    return $?
+  fi
+  ac_key="${ap_cache}/$(printf '%s' "${ac_msh}" | git hash-object --stdin)"
+  if [ -f "${ac_key}" ]; then
+    return "$(cat "${ac_key}")"
+  fi
+  mutant_applies "${ac_msh}" > "${ac_key}.log" 2>&1
+  ac_rc=$?
+  printf '%s\n' "${ac_rc}" > "${ac_key}"
+  return "${ac_rc}"
+}
+
+# verify_applies is the standalone apply-only sweep: EVERY recorded mutant in the unit, whether or not any
+# gate's coverage happens to rest on it. verify_coverage below consults the same cache, so a mutant is
+# applied once per pass and judged one way.
+verify_applies() {
+  dir="$1"
+  va_mut="${root}/${dir}/mutants"
+  if [ ! -d "${va_mut}" ]; then
+    echo "mutants: no mutants directory at ${va_mut}" >&2
+    return 2
+  fi
+  refuse_on_index_lock || return 2
+  va_fail=0
+  va_n=0
+  va_noop=0
+  for va_msh in "${va_mut}"/*.sh; do
+    [ -f "${va_msh}" ] || continue
+    va_n=$((va_n + 1))
+    applies_cached "${va_msh}"
+    case "$?" in
+      0) ;;                                   # the mutation still lands
+      3) va_noop=$((va_noop + 1)); va_report=1 ;;
+      *) va_fail=1; va_report=1 ;;
+    esac
+    if [ "${va_report:-0}" -eq 1 ] && [ -n "${ap_cache:-}" ]; then
+      cat "${ap_cache}/$(printf '%s' "${va_msh}" | git hash-object --stdin).log"
+    fi
+    va_report=0
+  done
+  if [ "${va_n}" -eq 0 ]; then
+    echo "no runnable mutants in ${dir}"
+    return 0
+  fi
+  if [ "${va_fail}" -ne 0 ]; then
+    echo "ROT in ${dir}: a recorded mutant no longer applies, so the gate it certified is certified by"
+    echo "nothing. Re-author it against the source as it now stands — this is the reviewer's file"
+    echo "(docs/03-METHOD.md §3); the builder reports it and does not repair it."
+    return 1
+  fi
+  if [ "${va_noop}" -ne 0 ]; then
+    echo "all ${va_n} recorded mutant(s) in ${dir} still apply (${va_noop} changed nothing — see above)"
+    return 0
+  fi
+  echo "all ${va_n} recorded mutant(s) in ${dir} still apply"
+  return 0
+}
+
 verify_coverage() {
   dir="$1"
   gates_dir="${root}/${dir}"
@@ -110,7 +267,14 @@ verify_coverage() {
     # The discriminator is "does this filename carry an id at all", not "is the id short": `g05`, `g12g`,
     # `gstorei` and `g24b` all name one gate, `g` names the project's naming convention. When it does not,
     # coverage falls through to the per-GATE check, which is the only rule that was ever specific enough.
-    if [ "${id}" != "g" ] && ls "${mut_dir}/${id}"* >/dev/null 2>&1; then
+    #
+    # AMENDED 2026-07-30 (H-p4-5, builder). The match is no longer "a file exists": a `.sh` mutant counts
+    # as coverage only if it still APPLIES. A rotted mutant is a file, so the old form reported COVERED
+    # over a gate certified by nothing — measured twice, three rotted mutants in one round and six in the
+    # next, with the uncovered tally unchanged both times. Non-`.sh` evidence (a livegate dir's
+    # box-deferred `.md` notes) is unchanged and still counts, exactly as 24MUT-P2 left it: there is
+    # nothing to apply in a note, and narrowing that here would flip units this amendment is not about.
+    if [ "${id}" != "g" ] && id_evidence "${mut_dir}" "${id}"; then
       continue # a mutant file prefixed by a gate id that actually identifies a gate — covered
     fi
     # Fallback for a WHOLE-DIR gate whose mutants use a dir-specific prefix, not the gate-file id:
@@ -170,6 +334,8 @@ verify_coverage() {
       for gf in "${mut_dir}"/*.gate; do
         [ -f "${gf}" ] || continue
         [ -f "${gf%.gate}.sh" ] || continue # a .gate with no runnable .sh certifies nothing
+        # ...and neither does one whose mutation has ROTTED. 3 (NO-OP) still counts — see mutant_applies.
+        applies_cached "${gf%.gate}.sh"; [ "$?" -eq 1 ] && continue
         # -run patterns are unanchored regexes, '/'-split per subtest level; the top-level segment is
         # what selects the Test function (gates/verbs-substance declares Top/Sub patterns).
         p="$(head -1 "${gf}")"
@@ -184,9 +350,46 @@ verify_coverage() {
     echo "MISSING mutants for:${missing}"
     echo "A gate with no recorded RED mutant is not done (docs/03-METHOD.md §3). The reviewer writes"
     echo "the mutants at acceptance, against the now-existing implementation."
-    exit 1
+    echo "A gate that WAS covered and is listed here has had its mutant ROT — see the apply sweep above"
+    echo "for which one and why; it is re-authored, not deleted (H-p4-5)."
+    return 1
   fi
-  echo "all gates in ${dir} have a recorded mutant"
+  echo "all gates in ${dir} have a recorded mutant that still applies"
+  return 0
+}
+
+# id_evidence: is there an id-prefixed mutant that counts as coverage for this gate? A `.sh` counts only
+# if its mutation still lands; anything else counts as it always did. See the amendment note in
+# verify_coverage for why the two kinds are treated differently.
+id_evidence() {
+  ie_dir="$1"; ie_id="$2"
+  for ie_f in "${ie_dir}/${ie_id}"*; do
+    [ -f "${ie_f}" ] || continue
+    case "${ie_f}" in
+      # 1 is ROTTED (or self-mutating) and is not evidence; 0 and 3 both are. See mutant_applies.
+      *.sh) applies_cached "${ie_f}"; [ "$?" -ne 1 ] && return 0 ;;
+      *) return 0 ;;
+    esac
+  done
+  return 1
+}
+
+# coverage_and_rot is what --verify-coverage now runs, and the ORDER is the point: the apply sweep first,
+# over EVERY recorded mutant, then the coverage check consulting the same cached results. One list, judged
+# once. Two lists — an index and an execution — is the 24TRIP-P6 defect, and the reviewer's authorisation
+# of this mechanism named that hazard as its one requirement.
+coverage_and_rot() {
+  car_dir="$1"
+  ap_cache="$(mktemp -d)"
+  export ap_cache
+  car_rc=0
+  if [ -d "${root}/${car_dir}/mutants" ]; then
+    verify_applies "${car_dir}" || car_rc=1
+  fi
+  verify_coverage "${car_dir}" || car_rc=1
+  rm -rf "${ap_cache}"
+  unset ap_cache
+  return "${car_rc}"
 }
 
 # count_matches echoes how many tests the -run <pattern> matches in <pkg> when compiled under <tags>.
@@ -660,13 +863,19 @@ apply_all() {
 
 case "${1:-}" in
   --calibrate)       calibrate "${2:-}" ;;
-  --verify-coverage) verify_coverage "${2:-}" ;;
+  --verify-coverage) coverage_and_rot "${2:-}"; exit $? ;;
+  --verify-applies)
+    ap_cache="$(mktemp -d)"; export ap_cache
+    verify_applies "${2:-}"; va_rc=$?
+    rm -rf "${ap_cache}"; unset ap_cache
+    exit "${va_rc}"
+    ;;
   --apply)           apply_one "${2:-}" live; exit $? ;;
   --apply-all)       apply_all "${2:-}" ci ;;
   --apply-live)      apply_all "${2:-}" live ;;
   *)
-    echo "usage: mutants.sh --calibrate <fixture> | --verify-coverage <dir> | --apply <mutant> |" >&2
-    echo "       --apply-all <dir> (CI, defers livegate) | --apply-live <dir> (box, runs livegate)" >&2
+    echo "usage: mutants.sh --calibrate <fixture> | --verify-coverage <dir> | --verify-applies <dir> |" >&2
+    echo "       --apply <mutant> | --apply-all <dir> (CI, defers livegate) | --apply-live <dir> (box)" >&2
     exit 2
     ;;
 esac

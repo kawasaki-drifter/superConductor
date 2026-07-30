@@ -47,6 +47,24 @@ gates:
 #
 # Walks every directory holding gate files at ANY depth — L0/l0*, L3/l3*, L4/l4*, SPINE/s* are nested, and
 # a top-level-only loop would silently re-create a narrower version of the same hole.
+#
+# AND IT NOW APPLIES EVERY MUTATION (2026-07-30, OPEN-FINDINGS 24STAGE-P5 / builder hole H-p4-5, authorised
+# in REVIEW-24STAGE-P4-24SWEEP-P3-accept.md §5). This target used to count FILES, and a rotted mutant — one
+# whose mutation no longer finds the product line it copies — is a file. So a fix that legitimately changes
+# a line silently decertified every gate whose mutant was anchored to it, and this target reported COVERED.
+# MEASURED TWICE: three rotted mutants in the reviewer's round with the tally 36 before and after, and six
+# in the builder's next one with it 39 before and after, item for item.
+#
+# --verify-coverage is now downstream of an APPLY-ONLY sweep: every recorded mutation is applied, checked
+# that it still lands, and restored — no gate is run, so it costs seconds per unit (68 s tree-wide) against
+# --apply-all's tens of minutes, and it needs no hardware. Coverage then consults the SAME cached result,
+# because an index and an execution that can drift apart is the 24TRIP-P6 defect and the authorisation
+# named exactly that as its one requirement. `sh scripts/mutants.sh --verify-applies gates/<unit>` runs the
+# sweep alone.
+#
+# A ROT IS A FAILURE HERE, not a warning: a gate certified by a mutant that no longer applies is a gate
+# certified by nothing, which is the state docs/03 §3 says is not done. The repair is to re-author the
+# mutant against the source as it now stands — the reviewer's file, at acceptance.
 mutants:
     #!/usr/bin/env bash
     set -uo pipefail
@@ -56,7 +74,8 @@ mutants:
     done
     if [ "$fail" -ne 0 ]; then
       echo ""
-      echo "mutants: at least one gate has no recorded mutant. A gate with no recorded RED mutant is not done."
+      echo "mutants: a gate has no recorded mutant, or its recorded mutant no longer APPLIES. A gate with"
+      echo "no recorded RED mutant is not done, and a mutant that cannot land certifies nothing."
       exit 1
     fi
 

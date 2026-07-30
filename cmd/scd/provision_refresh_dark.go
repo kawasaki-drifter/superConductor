@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"os"
 
+	"superconductor/core/artefact"
 	"superconductor/services/inference"
 	"superconductor/services/router"
 )
@@ -78,7 +79,12 @@ func (s *server) handleProvisionRefresh(w http.ResponseWriter, r *http.Request) 
 // entries with distinct names but the same tag would otherwise collapse to one roster name. The loadout
 // file was already validated by inference.LoadManifest before this is reached (fail-closed).
 func rosterManifestFromLoadout(path string) (router.Manifest, error) {
-	raw, err := os.ReadFile(path) // #nosec G304 -- operator-provisioned loadout path (validated above)
+	// BOUNDED BEFORE IT IS ATTEMPTED (gates/bounded-read/CONTRACT.md §1 site 7, BR-3). This file is where the
+	// product already knew the idiom and the row measured the gap: the handler above reads the INBOUND loadout
+	// as `io.ReadAll(io.LimitReader(r.Body, 1<<20))` under the comment "1 MiB cap — a loadout manifest is
+	// small", and this read of the SAME DOCUMENT off disk, fifty lines later, had no cap at all. The bound is
+	// the same figure, from the same place, for the same reason.
+	raw, err := artefact.ReadWhole(path, artefact.ControlFileMax)
 	if err != nil {
 		return router.Manifest{}, err
 	}

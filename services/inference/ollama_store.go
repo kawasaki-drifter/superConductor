@@ -15,6 +15,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	"superconductor/core/artefact"
 )
 
 // OllamaStore resolves an Ollama tag to its artefact — the manifest and every blob it names (§2.3,
@@ -117,7 +119,12 @@ func (s *OllamaStore) loadManifest(tag string) (raw []byte, blobs []BlobRef, err
 	if err != nil {
 		return nil, nil, err
 	}
-	raw, err = os.ReadFile(path) // #nosec G304 -- path confined to the store root by manifestPath (validateTag + containment check, 24SEC-1); not the unvalidated tag
+	// BOUNDED BEFORE IT IS ATTEMPTED (OPEN-FINDINGS 24COST-P2, gates/bounded-read/CONTRACT.md §1 site 3).
+	// MEASURED by the prover: `PANIC: makeslice: cap out of range` over a manifest of 1 PiB apparent size and
+	// one allocated block. Containment to the store root — which manifestPath does establish, 24SEC-1 — says
+	// where the artefact may be; it says nothing about what reading it costs, and those are different
+	// questions asked of the same path.
+	raw, err = artefact.ReadWhole(path, artefact.ControlFileMax)
 	if err != nil {
 		return nil, nil, fmt.Errorf("inference: no Ollama manifest for %q (looked in %s): %w", tag, path, err)
 	}

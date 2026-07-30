@@ -27,6 +27,29 @@ import (
 //     reason it is safe to ask for on the one irreversible path in the product.
 const destructionOpenFlags = syscall.O_NOFOLLOW | syscall.O_NONBLOCK
 
+// pinnedDirOpenFlags are the flags the destruction opens the DIRECTORY IT WAS POINTED AT with, and they are
+// obligation 15 (gates/zeroize-staging/CONTRACT.md §14, OPEN-FINDINGS 24STAGE-P8).
+//
+// The same O_NOFOLLOW, one component up, for a reason destructionOpenFlags' own comment states and then does
+// not follow through on: O_NOFOLLOW constrains ONLY THE FINAL COMPONENT of a pathname. At the five
+// ShredCorpusFile sites the final component is `corpus.db` (or a sidecar) and the directory above it is the
+// operator's staging path — so a staging directory REPLACED BY A SYMLINK pointed the same fixed name at
+// somewhere else entirely, and the destruction overwrote and unlinked what it found there and RETURNED nil.
+//
+// O_DIRECTORY is the second half and it is not decoration: without it a staging path that is a regular file
+// (or a fifo, or a device) opens successfully and the refusal never fires, so the flag is what makes "that
+// directory must be a directory rather than a NAME for one" a question the kernel answers.
+//
+// ASKED OF THE KERNEL, NOT OF AN LSTAT'S MODE BIT, for the reason openRefusedALink gives below: an
+// lstat-then-open is two decisions about two different objects. It does not close the window between THIS
+// decision and the destruction's own open — that is §12's TIME axis, which §14 explicitly does not gate at
+// these sites and which is recorded as a residual rather than implied away.
+const pinnedDirOpenFlags = syscall.O_RDONLY | syscall.O_NOFOLLOW | syscall.O_DIRECTORY
+
+// openFoundNoDirectory reports whether an open(2) failure with pinnedDirOpenFlags means the path is not a
+// directory at all — ENOTDIR, which is what O_DIRECTORY gives back for a regular file, a fifo or a device.
+func openFoundNoDirectory(err error) bool { return errors.Is(err, syscall.ENOTDIR) }
+
 // openRefusedALink reports whether an open(2) failure is the kernel declining a SYMLINK because of
 // O_NOFOLLOW. It is asked of the ERROR the kernel returned rather than of a second lstat, and that is the
 // point: an lstat-then-open is two decisions about two different objects with a window between them.

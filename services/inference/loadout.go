@@ -3,8 +3,8 @@ package inference
 import (
 	"encoding/json"
 	"fmt"
-	"os"
 
+	"superconductor/core/artefact"
 	"superconductor/services/router"
 )
 
@@ -49,8 +49,19 @@ type LoadoutEntry struct {
 // artefact's manifest bytes — the store's Open — against this pin). It only refuses a structurally empty
 // loadout, so a missing/garbage file fails loudly at boot rather than serving an empty roster that
 // silently answers nothing.
+//
+// AND "FAILS LOUDLY AT BOOT" IS A STATEMENT ABOUT A REFUSAL, WHICH FOR ONE ROUND THIS WAS NOT (OPEN-FINDINGS
+// 24COST-P2, gates/bounded-read/CONTRACT.md §1 site 2). MEASURED by the prover over a size-tampered loadout —
+// 1 PiB apparent, one block allocated: `PANIC: makeslice: cap out of range`, under the sentence above. This
+// read is on the BOOT PATH under superd/launchd KeepAlive, which is what makes it worse than a bad error
+// message: the artefact that kills the process is the one it must read to stop, so the appliance restarts into
+// the crash loop pass 40 measured on the destruction side. It needs no adversary — a truncated write does it.
+//
+// The bound is artefact.ControlFileMax, and the figure is this product's own: the REFRESH path already reads
+// an inbound loadout under a 1 MiB cap with the comment "a loadout manifest is small", and then read the same
+// document off disk with no cap fifty lines later.
 func LoadManifest(path string) (router.Manifest, error) {
-	raw, err := os.ReadFile(path) // #nosec G304 -- operator-provisioned loadout path (SC_LOADOUT)
+	raw, err := artefact.ReadWhole(path, artefact.ControlFileMax)
 	if err != nil {
 		return router.Manifest{}, fmt.Errorf("inference: reading loadout %q: %w", path, err)
 	}

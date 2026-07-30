@@ -30,6 +30,7 @@ import (
 	"sync"
 	"time"
 
+	"superconductor/core/artefact"
 	"superconductor/core/bundlepath"
 	"superconductor/core/heal"
 	repair "superconductor/core/repair-broker"
@@ -300,7 +301,11 @@ type probe struct {
 // target is treated healthy. The gate writes the probe atomically (temp+rename), so a torn read cannot
 // occur here; treating a malformed probe as "no probe" is the safe default regardless.
 func readProbe(runDir string) (probe, bool) {
-	b, err := os.ReadFile(filepath.Join(runDir, "probe.json"))
+	// BOUNDED BEFORE IT IS ATTEMPTED (gates/bounded-read/CONTRACT.md §1 site 8, BR-3). `package main` in the
+	// SUPERVISOR, which is the process whose whole job is to still be running when the appliance is not: an
+	// unbounded read here kills the watchdog on the artefact it polls, and a watchdog that dies of what it
+	// observes is worse than no watchdog. A refused read takes this function's existing "no probe" path.
+	b, err := artefact.ReadWhole(filepath.Join(runDir, "probe.json"), artefact.ControlFileMax)
 	if err != nil {
 		return probe{}, false
 	}
@@ -426,7 +431,10 @@ func (d *deployer) deploy() error {
 // slot is republished after EVERY decision (unchanged on revert). deploy.json is consumed so each
 // injection fires exactly once. Returns true iff a deploy was processed this tick.
 func (d *deployer) processDeploy() bool {
-	b, err := os.ReadFile(d.deployF)
+	// BOUNDED BEFORE IT IS ATTEMPTED (gates/bounded-read/CONTRACT.md §1 site 8, second read, BR-3). §1's table
+	// counts this site once and there are TWO reads in this file; both are bounded, because "the class is
+	// enumerable by grep" is only true if the grep is the thing that enumerates it.
+	b, err := artefact.ReadWhole(d.deployF, artefact.ControlFileMax)
 	if err != nil {
 		return false // absent (the common case) — nothing staged this tick
 	}

@@ -32,6 +32,7 @@ import (
 
 	"superconductor/api/envelope"
 	"superconductor/api/wire"
+	"superconductor/core/artefact"
 	"superconductor/core/capability"
 	"superconductor/core/cryptoshred"
 	"superconductor/services/knowledge"
@@ -271,7 +272,11 @@ func main() {
 	// Zeroize — destroy the mlock'd mission key + scrub the working plaintext (L2.3 crypto-shred). The
 	// shell gates it behind a valid Zeroize-gate operator grant (services/operator).
 	if *opPubFile != "" {
-		pub, rerr := os.ReadFile(*opPubFile) // #nosec G304 -- operator-supplied path by flag
+		// BOUNDED BEFORE IT IS ATTEMPTED (gates/bounded-read/CONTRACT.md §1 site 5, BR-3). This read is in
+		// `package main` on the BOOT PATH, so NO GATE IN THE TREE CAN CALL IT — BR-3 (the one home) is the only
+		// obligation that carries it, and the contract says so out loud rather than leaving it looking observed.
+		// It asks the same question the four reads a gate CAN reach ask, in the same place.
+		pub, rerr := artefact.ReadWhole(*opPubFile, artefact.ControlFileMax)
 		if rerr != nil {
 			log.Fatalf("scd: read operator pubkey %q: %v", *opPubFile, rerr)
 		}

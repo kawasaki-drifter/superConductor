@@ -9,6 +9,7 @@ import (
 	"io/fs"
 	"os"
 
+	"superconductor/core/artefact"
 	"superconductor/core/cryptoshred"
 	"superconductor/core/dekblob"
 	"superconductor/services/knowledge"
@@ -221,7 +222,12 @@ func provisionSealedStore(sealedPath, keyFile, missionID string, seCustody bool)
 			},
 		}
 	} else {
-		material, err := os.ReadFile(keyFile) // #nosec G304 -- operator-supplied path by flag
+		// BOUNDED BEFORE IT IS ATTEMPTED (gates/bounded-read/CONTRACT.md §1 site 6, BR-3): `package main`, boot
+		// path, no gate can reach it. Key MATERIAL is the artefact class this bound is least likely to be
+		// noticed on and the one where a truncation is worst — a partially-read passphrase derives a DIFFERENT
+		// DEK, so the mission's store becomes unopenable with no error anywhere near the cause. ReadWhole
+		// refuses a growth rather than truncating for exactly that reason.
+		material, err := artefact.ReadWhole(keyFile, artefact.ControlFileMax)
 		if err != nil {
 			return nil, nil, nil, fmt.Errorf("read mission key material %q: %w", keyFile, err)
 		}

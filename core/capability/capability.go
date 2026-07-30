@@ -15,6 +15,8 @@ import (
 	"os"
 	"sort"
 	"sync"
+
+	"superconductor/core/artefact"
 )
 
 // Handler does the work. There is no capability without one.
@@ -107,7 +109,17 @@ func executableHash() (string, error) {
 // load reads the ledger and honours it only if the build identity matches. Any failure — missing,
 // unparseable, foreign build — leaves the exercised set empty (all never-fired). Never an error.
 func (r *Registry) load() {
-	b, err := os.ReadFile(r.ledgerPath)
+	// BOUNDED BEFORE IT IS ATTEMPTED, and this site is NOT in gates/bounded-read/CONTRACT.md §1's enumeration
+	// of eight — it is the ninth, found by firing the round's own grep at the whole tree rather than at the
+	// eight the row listed (builder hole H-r10-2). The ledger is written by this product, so it is one step
+	// further from "an artefact this process did not create" than the other eight; it is still a whole-file
+	// read of a path in the run directory whose size no code decides, and the difference between the two is a
+	// judgement about the threat model rather than about the mechanism. Bounding it costs one fstat.
+	//
+	// The refusal path is the one this function already had: any failure leaves the exercised set empty, all
+	// capabilities never-fired. That is deliberately the pessimistic direction — an unreadable ledger must
+	// never be inherited as "everything was exercised".
+	b, err := artefact.ReadWhole(r.ledgerPath, artefact.ControlFileMax)
 	if err != nil {
 		return
 	}

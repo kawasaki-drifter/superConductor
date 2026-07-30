@@ -15,12 +15,24 @@ import "os"
 // all (newRAMScratch needs /dev/shm, ramscratch_other.go).
 const destructionOpenFlags = 0
 
-// openRefusedALink and openFoundNothingWritable cannot be answered here: both name a POSIX errno. They say
-// no rather than guessing, which routes the failure to shredFile's ordinary cause path — where the Lstat
-// oracle, not the open, still has the last word on whether anything is left.
+// pinnedDirOpenFlags asks for nothing here either, and the consequence is stated rather than discovered: with
+// no O_NOFOLLOW and no O_DIRECTORY, obligation 15 (gates/zeroize-staging/CONTRACT.md §14) is not enforced at
+// the directory open, so a REPLACED staging directory is not refused there. What backstops it is the same
+// thing that backstops obligation 11 on this platform: hardLinkCount cannot answer, so descriptorRefusal
+// refuses EVERY artefact before a byte is written and before the unlink.
+//
+// It costs nothing today for the third time and for the same reason — this platform cannot provision a
+// mission at all (newRAMScratch needs /dev/shm, ramscratch_other.go).
+const pinnedDirOpenFlags = 0
+
+// openRefusedALink, openFoundNothingWritable and openFoundNoDirectory cannot be answered here: each names a
+// POSIX errno. They say no rather than guessing, which routes the failure to shredFile's ordinary cause path
+// — where the Lstat oracle, not the open, still has the last word on whether anything is left.
 func openRefusedALink(error) bool { return false }
 
 func openFoundNothingWritable(error) bool { return false }
+
+func openFoundNoDirectory(error) bool { return false }
 
 // hardLinkCount cannot be answered on this platform, and it says so rather than guessing 1.
 //

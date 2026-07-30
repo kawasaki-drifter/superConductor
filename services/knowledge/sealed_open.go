@@ -253,15 +253,48 @@ func OpenSealed(sealedPath string, dek []byte, missionID string, scratchSizeMB i
 	// detachOnFailure tears the scratch down on an open path that is about to refuse. Its failure is JOINED
 	// into the refusal rather than dropped: a mission that could not be opened AND whose scratch is still
 	// mounted is a mounted volume nobody now holds a handle to (OPEN-FINDINGS 24ZERO-P3, fix property 3).
+	//
+	// It is IDEMPOTENT so that the defer below can be unconditional: stop is cleared on the first successful
+	// detach, so the deferred call after a refusal that already detached does nothing, and a second detach of
+	// an already-detached device — which fails, and would otherwise look like a surviving crypto-shred half —
+	// never happens. That is detachScratch's own rule, and it is the same rule.
+	detached := false
 	detachOnFailure := func() error {
-		if stop == nil {
+		if stop == nil || detached {
 			return nil
 		}
 		if err := stop(); err != nil {
 			return fmt.Errorf("and the scratch %q could not be detached either: %w", scratchDir, err)
 		}
+		detached = true
 		return nil
 	}
+
+	// BR-4 (gates/bounded-read/CONTRACT.md §2): A NON-RETURN EXIT DOES NOT LEAK A MOUNTED VOLUME.
+	//
+	// The four refusals below each join detachOnFailure() into what they return — one copy per exit, each one
+	// added as that exit was built. THE PANIC EXIT JOINS NOTHING, because a teardown reached by being written
+	// into a return statement is only reached if the function returns. MEASURED by the prover with a volume
+	// census around one call over a size-tampered sealed store: `volumes before: [] -> volumes after:
+	// [/Volumes/sc-p44probe-f0e1fc74]`, nobody holding a handle, the mission never opened.
+	//
+	// That is 24ZERO-P3 fix property 3 on the one exit its enumeration does not have — and it is 24COST-P1's
+	// own lesson, *a destruction enumerated per-exit is short by whichever exit is added next*, applied one
+	// file over BEFORE the next exit is added rather than after. So this is a DEFER and not a fifth copy: the
+	// property is "whatever exit this function takes", and only a defer says that.
+	//
+	// It stays meaningful now that the read above is bounded, which is the point of it being a separate
+	// obligation from BR-1: with the bound in place there is no reachable panic left for a fixture to drive
+	// this with, and BR-4 is what makes the exit safe for whatever reaches it next. Its own asymmetry is
+	// recorded in that contract's §3 rather than left to be discovered — dropping the bound reds G-BR-b and
+	// leaves G-BR-c green, because this defer covers the unwind either way.
+	defer func() {
+		if r := recover(); r != nil {
+			_ = detachOnFailure()
+			key.destroy()
+			panic(r) // the panic is NOT swallowed: BR-2's refusal is the bound's job, not this defer's
+		}
+	}()
 	if !scratchIsRAMBacked(scratchDir) {
 		derr := detachOnFailure()
 		key.destroy()

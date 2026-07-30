@@ -7,6 +7,9 @@ import (
 	"io"
 	"io/fs"
 	"os"
+	"path/filepath"
+
+	"superconductor/core/artefact"
 )
 
 // dbSidecars are the plaintext files sqlite writes BESIDE the main database. They are not incidental:
@@ -106,12 +109,80 @@ func dbWorkingSet(path string) []string {
 // carries the name to resolve THROUGH A PINNED DIRECTORY DESCRIPTOR and the identity the traversal admitted,
 // and all three calls above go through it. An fstat identity check ALONE would not have been enough — it
 // proves what is being WRITTEN and says nothing about what is being unlinked or stat'd afterwards.
+// AND THE AXIS GAINED DEPTH: extension -> TYPE -> INODE -> FILESYSTEM -> COST -> TIME -> ANCESTOR
+// (OPEN-FINDINGS 24STAGE-P8, gates/zeroize-staging/CONTRACT.md §14 obligation 15). The comment that used to
+// stand inside this function said the five fixed-name sites need no pin because *"a fixed name under the
+// operator's staging path, reached with no traversal on the way … and on the FINAL component they are exactly
+// right"* — TRUE ABOUT THE FINAL COMPONENT AND FALSE ABOUT THE PATH, which is precisely the class *test the
+// property a COMMENT asserts* exists for. MEASURED by the prover with the staging DIRECTORY replaced by a
+// symlink and the final component an ordinary regular file: ShredCorpusFile(<base>/staging/corpus.db) returned
+// <nil> and a 262-byte operator file at <base>/elsewhere/corpus.db — outside the staging dir, never classified,
+// admitted by no traversal — was overwritten and UNLINKED. THE DESTRUCTION REPORTED SUCCESS. identityRefusal's
+// own error text above describes that scenario as what the pin is for, and at these sites nothing asked.
 func shredFile(path string) error {
 	// The five ShredCorpusFile production sites: a fixed name under the operator's staging path, reached with
 	// no traversal on the way. There is no classification for a re-derived pathname to contradict here, which
 	// is CONTRACT.md §12's own "what this gate does NOT observe" — obligations 11 and 12 of THIS unit are what
 	// stand at these sites, and on the FINAL component they are exactly right.
+	//
+	// SO THE DIRECTORY IS ASKED ABOUT SEPARATELY. It is the one question the final component's flags cannot
+	// carry, and it is asked BEFORE the open below rather than folded into it, because the two are about
+	// different objects and answering them in one call is what left this open for seven rotations.
+	if refusal := pointedAtDirRefusal(path); refusal != nil {
+		return refusal
+	}
 	return shredTarget(destructionTarget{name: path, display: path})
+}
+
+// pointedAtDirRefusal decides whether the DIRECTORY the appliance was pointed at is a directory the appliance
+// was pointed at — or merely a NAME that currently resolves to one. It returns the refusal when it cannot be
+// shown to be the former, and nil when the destruction may proceed. Obligation 15.
+//
+// WHAT IT DOES *NOT* DO IS RESOLVE THE WHOLE PATH, AND THAT IS THE LOAD-BEARING PART ON THIS PLATFORM. On
+// macOS `/var` is a symlink to `private/var`, so every default $TMPDIR staging path — and every t.TempDir() in
+// this product's own test tree — has a symlinked ANCESTOR. A fix that refused a symlink anywhere in the path
+// would not harden the appliance, it would stop it destroying its own plaintext, which is the one thing this
+// whole family of obligations exists to make it do; that is CONTRACT.md §9's refusal-used-as-an-excuse wearing
+// a containment badge. Components ABOVE the directory the appliance was pointed at are the OPERATOR'S OWN
+// CONFIGURATION and are resolved normally. What obligation 15 asks about is the last one.
+//
+// AN ABSENT DIRECTORY IS NOT A REFUSAL, and the reason is that this function is not the oracle. shredDBFiles
+// hands four fixed paths per call and a missing file is silently skipped by design (an absent artefact is the
+// outcome the destruction exists to produce). If the directory is not there then neither is the entry, and
+// shredTarget's Lstat — the one line that decides the verdict — is what says so. Refusing here would convert
+// "there is nothing to destroy" into "the plaintext survived", which is the wrong direction to be wrong in for
+// the second half of gates/zeroize-plaintext §3's iff.
+func pointedAtDirRefusal(path string) error {
+	dir := filepath.Dir(path)
+	f, err := os.OpenFile(dir, pinnedDirOpenFlags, 0) // #nosec G304 -- the directory is what is being examined
+	if err == nil {
+		_ = f.Close()
+		return nil
+	}
+	switch {
+	case errors.Is(err, fs.ErrNotExist):
+		return nil // not there, so the artefact is not there either; the Lstat oracle has the last word
+	case openRefusedALink(err):
+		return fmt.Errorf("%s: it was NOT destroyed — the directory the appliance was pointed at (%s) is a "+
+			"SYMLINK%s, and a name for a directory is not the directory. It was NOT followed (whatever is at the "+
+			"far end is untouched), nothing was overwritten and nothing was unlinked, and THIS PATH IS NOT "+
+			"REPORTED CLEAN.\n\nA pathname is re-resolved from its first component at every open, and O_NOFOLLOW "+
+			"constrains only the FINAL one — so this fixed name points wherever that link now points, and an "+
+			"artefact reached through it was admitted by nothing. If the mission's staging corpus was written "+
+			"THROUGH this link its plaintext is wherever the link leads, where this zeroize will never reach it: "+
+			"remove the link, or point the appliance at a directory the product owns",
+			path, dir, readlinkForOperator(dir))
+	case openFoundNoDirectory(err):
+		return fmt.Errorf("%s: it was NOT destroyed — the path the appliance was pointed at (%s) is not a "+
+			"DIRECTORY, so the fixed name below it does not name an artefact this destruction can account for. "+
+			"Nothing was overwritten and nothing was unlinked: point the appliance at a directory the product "+
+			"owns", path, dir)
+	default:
+		return fmt.Errorf("%s: it was NOT destroyed — the directory the appliance was pointed at (%s) could not "+
+			"be examined, so it cannot be shown that this fixed name resolves inside it: %w.\n\n\"I could not "+
+			"establish it\" is never \"it is gone\" — nothing was overwritten and nothing was unlinked",
+			path, dir, err)
+	}
 }
 
 // destructionTarget is WHERE the destruction names the object it is about to destroy, and it exists so that
@@ -555,9 +626,33 @@ func (s *SealedDB) bindStore(closeDB func() error) { s.closeDB = closeDB }
 // OpenSealedDB prepares a working DB from an encrypted sealed file. If the sealed file
 // exists it is decrypted to the working path (GCM auth fails for the wrong/destroyed
 // key — so a zeroized mission cannot be reopened). If not, a fresh working DB is used.
+//
+// THE CIPHERTEXT READ IS BOUNDED, AND THIS IS THE READ THE FINDING IS ABOUT (OPEN-FINDINGS 24COST-P2,
+// gates/bounded-read/CONTRACT.md §1 site 1). MEASURED by the prover over a size-tampered sealed store —
+// 1 PiB apparent, one block allocated: `PANIC: makeslice: cap out of range`, out of THE SEAL TRIPWIRE'S OWN
+// READ, on the BOOT PATH under superd/launchd KeepAlive. gates/L2.3 tampers with this artefact's CONTENT in
+// seven arms and every one of them refuses correctly; no fixture had ever varied its apparent SIZE, because
+// "is it a valid ciphertext" is scale-invariant exactly as 24STAGE-P5 recorded "is it gone" to be.
+//
+// THE BOUND IS THE VOLUME THE PLAINTEXT LANDS ON, not a constant, and the argument is readStagedCorpus's
+// unchanged: the ciphertext is decrypted and written to workPath, which lives on a RAM disk this process
+// already made, so free space there is memory the box has committed and proven it has. One statfs answers
+// both questions. A constant would either brick a legitimate mission or refuse nothing worth refusing.
+//
+// When the bound cannot be established the open REFUSES rather than reading, and it does NOT fall through to
+// the fresh-working-DB branch: "I could not read the free space" is not "there is no sealed mission", and
+// answering it that way opens a mission over a store sealed under a DEK this process is about to stop being
+// able to reach. That is 24PROV-P4's conflation, one artefact along.
 func OpenSealedDB(sealedPath, workPath string, key *MissionKey) (*SealedDB, error) {
 	s := &SealedDB{sealedPath: sealedPath, workPath: workPath, key: key}
-	ct, err := os.ReadFile(sealedPath) // #nosec G304 -- loadout-configured path
+	bound, ok := availableBytes(filepath.Dir(workPath))
+	if !ok {
+		return nil, fmt.Errorf("knowledge: sealed store %q: the free space on the mission's working volume "+
+			"could not be read, so it cannot be shown that reading this store is something this box can carry "+
+			"out, and it was NOT read. \"I could not establish it\" is not permission to allocate whatever size "+
+			"the artefact claims, and it is not evidence that there is no mission here either", sealedPath)
+	}
+	ct, err := artefact.ReadWhole(sealedPath, bound)
 	switch {
 	case err == nil:
 		pt, derr := Decrypt(key, ct)
@@ -567,10 +662,14 @@ func OpenSealedDB(sealedPath, workPath string, key *MissionKey) (*SealedDB, erro
 		if werr := os.WriteFile(workPath, pt, 0o600); werr != nil {
 			return nil, werr
 		}
-	case os.IsNotExist(err):
+	case errors.Is(err, fs.ErrNotExist):
+		// errors.Is, NOT os.IsNotExist: the legacy predicate unwraps *PathError and nothing else, so it reads
+		// ANY wrapped ENOENT as "not absent" and would send an absent sealed store down the default arm.
+		// ReadWhole returns the open's *PathError unwrapped for exactly this reason, but a caller's
+		// discriminator must not depend on that — the one that unwraps is the one to use.
 		_ = os.Remove(workPath) // no stale plaintext
 	default:
-		return nil, err
+		return nil, fmt.Errorf("knowledge: sealed store: %w", err)
 	}
 	return s, nil
 }

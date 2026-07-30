@@ -9,8 +9,8 @@ package knowledge
 
 import (
 	"fmt"
-	"io"
-	"os"
+
+	"superconductor/core/artefact"
 )
 
 // readStagedCorpus reads the operator-supplied staging corpus into memory with the read BOUNDED BEFORE IT
@@ -18,42 +18,42 @@ import (
 // RAM-backed scratch — because that is what makes the bound a question about this box rather than a number
 // somebody chose.
 //
-// EVERY DECISION IS MADE ON THE OPEN DESCRIPTOR, never on a re-derived pathname: the size the bound is
-// computed from and the bytes the read consumes then come from the same object, with no window for the
-// staging path to be swapped between them. That is the same rule the destruction learned in 24STAGE-P6
-// (gates/zeroize-plaintext/CONTRACT.md §6) and it costs nothing here — the descriptor is already open.
+// THE READ ITSELF IS NO LONGER HERE, AND THAT IS OPEN-FINDINGS 24COST-P2 (`gates/bounded-read`, BR-3). This
+// function was written correctly and it was written ONCE, and the identical lever then fired unchanged at
+// eight sibling reads the fix did not visit — two of them on the boot path, one of them the seal tripwire's
+// own read. A fix landed at one call site is a hypothesis about a class. So the mechanism moved to
+// core/artefact.ReadWhole, which is the ONE HOME BR-3 freezes, and what stays here is the only part that is
+// genuinely local: WHAT THE BOUND IS for an artefact of this kind.
 //
-// The open's error keeps the *"read ingested corpus"* wording the caller has always used for it, because a
-// missing or unreadable staging path is the same refusal it was before this bound existed.
+// It is also why obligation 16 (§15, the read consumes no more than the bound it was admitted under) is not
+// implemented in this file. Written here it would cover this one read and leave the other nine with the
+// decision bounded and the read unbounded — which is 24COST-P1's own defect committed a second time inside
+// the round that exists to close it.
+//
+// The refusal keeps the *"read ingested corpus"* wording the caller has always used for it, because a missing
+// or unreadable staging path is the same refusal it was before any of this existed.
 func readStagedCorpus(path, corpusDir string) ([]byte, error) {
-	f, err := os.Open(path) // #nosec G304 -- provision staging path, operator-scoped; sized before it is read
-	if err != nil {
-		return nil, fmt.Errorf("knowledge: reopen: read ingested corpus %q: %w", path, err)
-	}
-	defer func() { _ = f.Close() }()
-
-	fi, serr := f.Stat()
-	if serr != nil {
-		return nil, fmt.Errorf("knowledge: reopen: read ingested corpus %q: it could not be SIZED, so the read "+
-			"cannot be bounded and was not attempted: %w", path, serr)
-	}
-	if berr := readInfeasible(path, fi, corpusDir); berr != nil {
+	bound, berr := readBound(path, corpusDir)
+	if berr != nil {
 		return nil, fmt.Errorf("knowledge: reopen: %w", berr)
 	}
-	// The bound has passed, so this allocation is one the box can carry. io.ReadAll rather than a single
-	// make([]byte, fi.Size()) deliberately: it grows incrementally, so if the bound above were ever wrong
-	// the cost is paid gradually and observably instead of in one refused allocation. The bound is what
-	// prevents the growth from being unbounded; this is the second line, not the first.
-	corpus, rerr := io.ReadAll(f)
+	corpus, rerr := artefact.ReadWhole(path, bound)
 	if rerr != nil {
-		return nil, fmt.Errorf("knowledge: reopen: read ingested corpus %q: %w", path, rerr)
+		// The bound's PROVENANCE travels with the refusal, because a number on its own tells the operator
+		// nothing about what to do next. The generic refusal says what was claimed and what was allowed; this
+		// wrap says where the allowance came from and what the remedy is.
+		return nil, fmt.Errorf("knowledge: reopen: read ingested corpus: %w\n\nThe bound is %d bytes — the free "+
+			"space on the mission's RAM-backed scratch, which is where a reopened corpus is written, so an "+
+			"artefact larger than that was never servable however the read behaved. If this is the mission's "+
+			"corpus, give the mission a larger scratch and re-ingest", rerr, bound)
 	}
 	return corpus, nil
 }
 
-// readInfeasible reports why this staging artefact cannot be read onto this box, or nil when it can. It is
-// obligation 12 (gates/zeroize-staging/CONTRACT.md §13) made COMPUTABLE, and it is deliberately the same
-// shape as overwriteInfeasible one path over: A SIZE THIS BOX CANNOT HOLD IS NOT A CORPUS; A SIZE IT CAN IS.
+// readBound reports how large a staging corpus this box may be asked to read, or why that cannot be
+// established. It is obligation 12 (gates/zeroize-staging/CONTRACT.md §13) made COMPUTABLE, and it is
+// deliberately the same shape as overwriteInfeasible one path over: A SIZE THIS BOX CANNOT HOLD IS NOT A
+// CORPUS; A SIZE IT CAN IS.
 //
 // THE BOUND IS THE VOLUME THE CORPUS MUST LAND ON, and that is not a proxy for the memory question — it is
 // the stronger form of it. ReopenCorpus reads the artefact into memory and then os.WriteFile's it onto the
@@ -78,32 +78,18 @@ func readStagedCorpus(path, corpusDir string) ([]byte, error) {
 // is the wrong way to be wrong. THIS artefact is OPERATOR-SUPPLIED at a path the whole 24STAGE family
 // graded HIGH five times, and the cost of being wrong here is an unbounded allocation from a number the
 // artefact chose — so it takes stagingScan's answer and refuses what it cannot establish.
-func readInfeasible(path string, fi os.FileInfo, corpusDir string) error {
-	if !fi.Mode().IsRegular() {
-		// A size bound cannot bind a FIFO: its apparent size is 0 and its content is unbounded, so the read
-		// would block or grow forever with every arithmetic check above it passing. Measured on the
-		// destruction side of the same artefact class — ShredCorpusFile over a FIFO NEVER RETURNS
-		// (REPORT-24STAGE-P6-builder.md) — which is why descriptorRefusal takes this same answer.
-		return fmt.Errorf("%s: the reopen opened it and it is a %s, not a regular file — a corpus is a file, "+
-			"and the size of anything else is not a bound on what reading it would cost. It was NOT read: "+
-			"take it out of the directory the appliance was pointed at", path, entryKindName(fi.Mode()))
-	}
+//
+// THE ENTRY-TYPE REFUSAL IS NOT HERE ANY MORE, and that is not a relaxation: *"a size bound cannot bind a
+// FIFO"* is true of every artefact in the class, not of corpora, so it moved into core/artefact.ReadWhole with
+// the rest of the mechanism (BR-3). It is asked of the OPEN DESCRIPTOR there, one decision earlier than it was
+// asked here.
+func readBound(path, corpusDir string) (int64, error) {
 	available, ok := availableBytes(corpusDir)
 	if !ok {
-		return fmt.Errorf("%s: the free space on the mission's working volume could not be read, so it cannot "+
-			"be shown that reading this corpus is something this box can carry out. It was NOT read — for an "+
-			"operator-supplied artefact, \"I could not establish it\" is not permission to allocate whatever "+
-			"size it claims", path)
+		return 0, fmt.Errorf("%s: the free space on the mission's working volume could not be read, so it "+
+			"cannot be shown that reading this corpus is something this box can carry out. It was NOT read — "+
+			"for an operator-supplied artefact, \"I could not establish it\" is not permission to allocate "+
+			"whatever size it claims", path)
 	}
-	if fi.Size() > available {
-		return fmt.Errorf("%s: the ingested corpus claims %d bytes and the mission's working volume has %d "+
-			"available, so it cannot be read onto this box and was NOT read. A corpus is read into memory and "+
-			"then written onto the mission's RAM-backed scratch, so an artefact larger than that scratch was "+
-			"never servable — this refusal costs one statfs and reports it, where reading first costs the "+
-			"apparent size and reports nothing. If this is the mission's corpus, give the mission a larger "+
-			"scratch and re-ingest; if it is a SPARSE file that is not the product's (a file that claims a "+
-			"size it does not occupy), take it out of the path the appliance was pointed at",
-			path, fi.Size(), available)
-	}
-	return nil
+	return available, nil
 }

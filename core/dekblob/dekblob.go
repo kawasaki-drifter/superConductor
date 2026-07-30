@@ -25,7 +25,10 @@
 // network. core/bundlepath is the precedent. cmd/scd keeps the crypto and the custody decision; it loses
 // only the two file operations.
 //
-// L0 core: stdlib only (the core-is-the-floor depguard rule, .golangci.yml). Implemented to
+// L0 core: stdlib plus core/artefact, which is L0 too (the core-is-the-floor depguard rule forbids importing
+// UPWARD — services and app — and says nothing about sideways within the floor). It was stdlib-only until
+// 24COST-P2, and the one import it gained is the bounded whole-file read this file's own blob read is a member
+// of; a private copy of that here is exactly the second bespoke bound BR-3 refuses. Implemented to
 // gates/provision-dek/CONTRACT.md, which was written before this file existed.
 package dekblob
 
@@ -35,6 +38,8 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+
+	"superconductor/core/artefact"
 )
 
 // State is what Inspect concluded from the on-disk evidence. The zero value is deliberately NOT a
@@ -124,7 +129,15 @@ func Inspect(storePath, blobPath string) ([]byte, State, error) {
 
 	// There IS an entry. From here a read failure is never an absence, whatever errno it carries: the
 	// dangling symlink's ENOENT belongs to the target, not to the entry this function was asked about.
-	blob, rerr := os.ReadFile(blobPath) // #nosec G304 -- the caller's own mission path
+	// BOUNDED BEFORE IT IS ATTEMPTED (OPEN-FINDINGS 24COST-P2, gates/bounded-read/CONTRACT.md §1 site 4).
+	// MEASURED by the prover: `PANIC: makeslice: cap out of range` over a blob claiming 1 PiB and occupying one
+	// block. A wrapped DEK is a few hundred bytes; nothing about this read was ever unbounded on purpose.
+	//
+	// It does not disturb the finding this function exists for. The bound's refusal is a read failure like any
+	// other, so it takes the branch immediately below — NOT the mint branch — which is the whole point: an
+	// artefact whose entry demonstrably exists and whose bytes could not be read is never an absence, whatever
+	// stopped the read.
+	blob, rerr := artefact.ReadWhole(blobPath, artefact.ControlFileMax)
 	if rerr != nil {
 		// THE FINDING. Deliberately NOT wrapped in anything satisfying errors.Is(err, fs.ErrNotExist):
 		// that sentinel is the single discriminator a caller is entitled to read as "no mission yet", so

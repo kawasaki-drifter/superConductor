@@ -52,13 +52,28 @@ finds a ninth and a tenth:
 *(the live list is in `REPORT-24COST-P2-24STAGE-P8-builder.md` §HOLES — this section is the working
 scratchpad it is assembled from)*
 
-- **H-r10-1 — FOUR recorded mutants rot on this round's fixes, and every one of them is an over-application
-  guard or an anchor that pins a PRODUCT LINE the fix must change.** Diagnosed, not repaired (`gates/` is not
-  mine). Exact failing line for each is in the report.
+- **H-r10-1 — FIVE recorded mutants rot (I predicted four), and TWO are a class I did not predict: a COUNT
+  COLLISION.** `g-stg-r` counts `if r := recover(); r != nil {` == 1 and BR-4 makes it 2; `g-pt-k` counts
+  `case openRefusedALink(err):` == 1 and obligation 15 makes it 2. Diagnosed with `sh -x`, not repaired
+  (`gates/` is not mine). Exact failing line for each is in the report §6.
 - **H-r10-2** — `gates/bounded-read` §1 enumerates eight sites and there are nine (`core/capability`).
 - **H-r10-3** — `os.IsNotExist` does NOT unwrap `%w`; `errors.Is(err, fs.ErrNotExist)` does. `seal_db.go`'s
   reopen-vs-fresh branch turned on the first.
 - **H-r10-4** — obligation 15's mechanism is an `lstat`-then-open with a window, i.e. §14's own excluded TIME
   axis. Named because the refusal reads as if it were atomic.
+- **H-r10-6/7/8** — see the report: `Seal`'s working-path read is bounded BY THE VOLUME (measured, and it is
+  NOT a member of the class); `ReadWhole` refuses a non-regular file, which is a behaviour change on
+  `-mission-key-file`; `readBound`'s `path` parameter is only used to name the artefact.
 - **H-r10-5** — `G-BR-c`'s census globs `/Volumes/sc-gbrprobe-*` and `G-BR-b` uses the SAME mission id, so the
   two gates collide when `go test` runs them in the same package without `-p 1`.
+
+---
+
+## OUTCOME (measured, 2026-07-30, builder HEAD `d2d04eeb`)
+
+**All six items DONE. `just gates` 48 ok / 5 FAIL -> 52 ok / 1 FAIL**, the FAIL being `antipattern` A03 = 14
+(the recorded ledger, no new item). `gates/bounded-read` 4/4 - `G-STG-t` GREEN (worst allocation 78,464,360 B
+vs the reviewer's satisfiability figure of 78,454,680 B) - `G-STG-v` 2/2 - `G-GO-cite-a/b` GREEN -
+`gates/verb-cite` compiles, 3/3 - `G0.3b` survives the NO-OP change. Five mutants rot, all diagnosed and none
+repaired. Every new mechanism was probed RED before its green was trusted (report §8). Full detail:
+`REPORT-24COST-P2-24STAGE-P8-builder.md`.

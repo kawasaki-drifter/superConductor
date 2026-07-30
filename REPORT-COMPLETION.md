@@ -568,6 +568,51 @@ is NOT a pass)`). The reviewer answered the standing question about it: an unrea
 gets deleted. The builder accepted that and withdrew the question; what remains is `24TRIP-P4`'s operator
 residual.
 
+## §4k — The coverage invariant is decided per FILE wherever a filename carries an id (round at `bff73f6d`, 2026-07-30)
+
+Rounds 11 and 12 landed in between (`24COST-P1`/`24CITE-P1`, `24COST-P2`/`24STAGE-P8`, then
+`24STAGE-P9`/`24GUARD-P1`/`24COST-P4` — three HIGH rows built, six gates, six new mutants, six rotted mutants
+re-anchored, **77 mutants RED across four units with no rot**, and the reviewer finding its own `G-BR-f`
+VACUOUS on that mutant's first run because `O_NONBLOCK` reaches the read and an empty non-blocking fifo returns
+`EAGAIN`). Detail in `REVIEW-24STAGE-P9-24GUARD-P1-24COST-P4-accept.md`. At `bff73f6d` the reviewer gated
+nothing new and named its own next three rows (`24COST-P7`, `24STAGE-P10`+`H-r12-2`, `24GUARD-P2`), so the
+builder pass was measure-report-stop.
+
+**What it measured is a new HIGH finding in the mechanism `docs/03` §3 makes load-bearing for *done*.**
+`scripts/mutants.sh`'s `--verify-coverage` claims coverage at a granularity coarser than the gate, in three
+branches. **ARM A:** the primary branch short-circuits on a mutant whose filename is prefixed by the *gate
+FILE's* id, so one mutant certifies every gate in that file — `F-RET-2`'s own sentence (*"true of the file and
+false of the gate"*) surviving in the branch its fix did not touch. **Seventeen gates tree-wide are reported
+covered by no mutant at all**, among them `G0.2b` (*no second gates-shaped directory* — the defence against
+the failure that killed a previous attempt), `G0.2c` (*`just gates` reads `gates/` and nothing else*) and
+**`G0.3b` itself, the gate whose subject is "a gate with no mutant is not done"**. Measured, not inferred: the
+sole `g02` mutant applied in a clone reds `TestG02a` and leaves `TestG02b`/`TestG02c` **PASS**, while
+`--verify-coverage gates/D0` prints *all gates … have a recorded mutant that still applies*. `gates/L2.2` is
+the finding in one directory — its bare-`g` file's five uncertified gates are **reported MISSING** and its
+id-carrying file's one is **hidden**, same run, decided by whether a filename carries a digit. **ARM B:** the
+per-GATE rule matches the `.gate` `-run` pattern as an unanchored regex, so a family prefix covers the family:
+`TestG_L23p_` is the only mutant selecting either `G-L23p` arm, and under it arm A reds while the absence arm
+(*a never-minted tag reads absent without error*) measures **PASS**. **ARM C:** `id_evidence` accepts `.md`
+evidence on the premise, written into the code, that such notes are *"a livegate dir's box-deferred"* records —
+false here: `gates/L2.4/mutants/g24i-deterministic.md` has no `.sh` sibling and covers four gates in a
+`//go:build gate` (deterministic, runs every suite) file, which is `24MUT-P2`'s closed defect restored in the
+primary branch. `apply_all` iterates `*.sh` (`:1007`), so those four are never executed by any mutant pass.
+
+**Not fixed, deliberately, though `scripts/` is the builder's file:** this function's gate is `G0.3b` and
+`G0.3b` is one of the seventeen, so changing the function before the reviewer gates it is a gate learning the
+shape of a fix. Three fix options with their costs, and the cheapest true one (author the two `.sh` mutants
+`gates/L2.4`'s note already names, no rule change) are argued in `REPORT-frontier-dry-bff73f6d.md` §3d.
+
+**Also re-measured LIVE at this HEAD: `24MUT-P6`** — `gate_tests`' anchor is `^func Test`, gofmt's rule rather
+than Go's, so a tab-indented top-level gate enumerates as **nothing** while `go test -list` returns it, and the
+unit reads COVERED. **It has never been named in any `REPORT-*.md`, `REVIEW-*.md` or `TODO-*.md`, and it is
+absent from the reviewer's owed order** — a defect in the *done* mechanism, unscheduled. Both it and §4k's
+finding are the same mechanism failing in the same direction.
+
+**Neither has a row in `OPEN-FINDINGS.md`** (`F-r13-1` cannot be written by the builder; `24MUT-P6` has a row
+whose `BUILDER` lane label hides that its first step is reviewer gating). Tenth occurrence of the
+finding-with-no-row class.
+
 ## §5 — What genuinely remains
 
 **CORRECTED 2026-07-29 (builder, `1562c27`): there ARE open product defects, and one open `BUILDER · lane` row.**

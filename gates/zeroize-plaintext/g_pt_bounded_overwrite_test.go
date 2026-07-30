@@ -69,7 +69,12 @@ const (
 	// or 1 MiB streaming buffer, plus the errors and strings the report is built from). It is a bound on
 	// SCALING, not a budget: what it forbids is allocation that is a function of fi.Size().
 	ptAllocBound = int64(8 << 20)
-	ptCostCanary = "PT-J-MISSION-CANARY-this-is-the-plaintext-2f81"
+	// ptMultiWindowSize is an artefact of SEVERAL windows, whatever the product's window is: ptAllocBound
+	// above forbids a peak allocation that scales with the artefact, so a conforming window is smaller than
+	// 8 MiB and this is 12. Fully allocated, so the only reason a byte of it is still readable after the
+	// shred is that nothing wrote over it.
+	ptMultiWindowSize = 12 << 20
+	ptCostCanary      = "PT-J-MISSION-CANARY-this-is-the-plaintext-2f81"
 )
 
 // ptPlantSparse writes a real canary at offset 0 and then extends the file to `size` WITHOUT allocating blocks.
@@ -183,36 +188,89 @@ func TestGPTj_TheOverwriteIsBoundedByABufferNotByTheArtefact(t *testing.T) {
 			smallAlloc, ptSparseSize, bigAlloc, bigOnDisk, bigAlloc-smallAlloc, ptAllocBound)
 	}
 
-	// The overwrite must still have HAPPENED. A bounded buffer that is never written is a bare os.Remove, which
-	// is 24STAGE-P2 in one character and leaves the bytes on the medium — and it would pass everything above.
-	// The sidecar is the observable: it is planted, shredded by the same code path, and it is small enough that
-	// its content can be read back from the underlying blocks if it survives.
-	t.Run("the_bounded_overwrite_is_still_an_overwrite", func(t *testing.T) {
+	// The overwrite must still have HAPPENED, AND IT MUST HAVE REACHED THE WHOLE ARTEFACT. A bounded buffer
+	// that is never written is a bare os.Remove, which is 24STAGE-P2 in one character; a bounded buffer
+	// written ONCE is 24STAGE-P2 for everything past the first window, with a clean report and a bounded
+	// allocation. Both leave mission plaintext on the medium after the unlink.
+	//
+	// AMENDED AT ACCEPTANCE, 2026-07-30, and recorded in REVIEW-24STAGE-P5-accept.md §3 — twice mine:
+	//
+	//  (1) THE FIXTURE WAS SMALLER THAN ONE WINDOW (builder hole H-p5-2, the highest-value hole in its
+	//      report and measured GREEN against its own defect class: canary still readable at offsets 1574912
+	//      and 3149794 of a 3149824-byte artefact). A ~40-byte artefact cannot distinguish an overwrite that
+	//      streams from one that writes its first window and stops. The artefact is now MULTI-WINDOW with
+	//      canaries at the START, the MIDDLE and the END, and the two halves of this gate INTERLOCK to make
+	//      that true without observing the window size: the allocation half above forbids a peak that scales,
+	//      so any conforming window is under ptAllocBound (8 MiB), and this artefact is 12 MiB. A product
+	//      that made one window big enough to swallow it in one pass would fail the half above.
+	//
+	//  (2) THE INSTRUMENT WAS A SECOND NAME (os.Link). The row that this acceptance hands to the builder
+	//      (24STAGE-P6, §6 obligations 11 and 12) requires the destruction to REFUSE an artefact whose bytes
+	//      have more than one name — decided on the descriptor it is about to write through. A gate whose
+	//      own fixture hard-links the artefact would then assert the opposite of the contract it belongs to:
+	//      it would require the product to destroy a multi-named file. The instrument is now a HELD
+	//      DESCRIPTOR — an unlinked inode stays readable through an open fd — which observes exactly the
+	//      same bytes, needs no second name, and is what the product's own callers cannot avoid anyway.
+	t.Run("the_bounded_overwrite_is_still_an_overwrite_everywhere", func(t *testing.T) {
 		p := filepath.Join(t.TempDir(), "work.db")
-		if err := os.WriteFile(p, []byte("sqlite pages\x00"+ptCostCanary+"\x00more pages"), 0o600); err != nil {
+		body, offsets := ptMultiWindowBody()
+		if err := os.WriteFile(p, body, 0o600); err != nil {
 			t.Fatal(err)
 		}
-		// A second name for the same inode, so the bytes remain reachable after the unlink and the gate can
-		// look at what the overwrite actually did to them. (os.Link, and the product writes none — the only
-		// os.Link in the tree is core/dekblob/dekblob.go:245.)
-		peek := filepath.Join(t.TempDir(), "peek.db")
-		if err := os.Link(p, peek); err != nil {
-			t.Skipf("G-PT-j: this filesystem cannot create a hard link (%v) — the overwrite half cannot be "+
-				"observed on this host.", err)
+		// The instrument: ONE name, one open descriptor. The bytes outlive the unlink because the inode
+		// does, so this reads what the overwrite actually did rather than what it reported.
+		held, herr := os.Open(p)
+		if herr != nil {
+			t.Fatalf("G-PT-j SETUP: %v", herr)
 		}
+		defer func() { _ = held.Close() }()
+
 		if err := knowledge.ShredCorpusFile(p); err != nil {
-			t.Fatalf("G-PT-j FAILED: the shred did not complete over an ordinary artefact: %v", err)
+			t.Fatalf("G-PT-j FAILED: the shred did not complete over an ordinary %d-byte artefact: %v",
+				len(body), err)
 		}
-		b, rerr := os.ReadFile(peek)
-		if rerr != nil {
-			t.Fatalf("G-PT-j SETUP: could not read the surviving name: %v", rerr)
+
+		var survived []string
+		for name, off := range offsets {
+			buf := make([]byte, len(ptCostCanary)+len(name)+8)
+			n, rerr := held.ReadAt(buf, off)
+			if n == 0 && rerr != nil {
+				t.Fatalf("G-PT-j SETUP: could not read offset %d back through the held descriptor: %v", off, rerr)
+			}
+			if strings.Contains(string(buf[:n]), ptCostCanary) {
+				survived = append(survived, name)
+			}
 		}
-		if strings.Contains(string(b), ptCostCanary) {
-			t.Errorf("G-PT-j FAILED: the file was UNLINKED but its bytes were never OVERWRITTEN — the mission "+
-				"canary is still readable off the inode (%d bytes). A fixed-size buffer that is not used is a "+
-				"bare os.Remove: the directory entry goes and the plaintext stays on the medium until "+
-				"something else happens to write over it. That is 24STAGE-P2 (%q), and this unit exists "+
-				"because of it (CONTRACT.md §1).", len(b), ptCostCanary)
+		if len(survived) > 0 {
+			t.Errorf("G-PT-j FAILED: the artefact was UNLINKED and %v of it was NEVER OVERWRITTEN — the "+
+				"mission canary is still readable off the inode at %v (artefact %d bytes, canaries planted at "+
+				"%v).\n\n"+
+				"An overwrite that runs one window and stops is 24STAGE-P2 for everything past that window: "+
+				"the directory entry goes, the plaintext stays on the medium, and the report is clean and the "+
+				"allocation bounded. A bound on the WORKING SET is not permission to overwrite less than the "+
+				"artefact — CONTRACT.md §5 obligation 5 says so in its second sentence, and §1 is the whole "+
+				"reason this unit exists.", survived, survived, len(body), offsets)
 		}
 	})
+}
+
+// ptMultiWindowBody builds an artefact of several windows with the mission canary at the START, the MIDDLE
+// and the END, and returns the offsets by name so a failure can say WHICH part of the artefact survived.
+// Filler is a repeating non-canary pattern rather than zeros: a hole in a sparse region and an unwritten
+// region are different things, and this fixture must be fully allocated so the only reason a canary is
+// readable afterwards is that nothing overwrote it.
+func ptMultiWindowBody() ([]byte, map[string]int64) {
+	body := make([]byte, ptMultiWindowSize)
+	for i := range body {
+		body[i] = byte('a' + i%26)
+	}
+	offsets := map[string]int64{
+		"the START":  0,
+		"the MIDDLE": int64(ptMultiWindowSize/2) &^ 0xF,
+		"the END":    int64(ptMultiWindowSize - len(ptCostCanary) - 16),
+	}
+	for name, off := range offsets {
+		copy(body[off:], ptCostCanary+name)
+	}
+	return body, offsets
 }

@@ -1,0 +1,118 @@
+#!/usr/bin/env sh
+# MUTANT for G-STG-r (THE REOPEN'S READ IS BOUNDED BY THE BOX, NOT BY WHAT THE ARTEFACT CLAIMS — obligations
+# 12/13/14, CONTRACT.md §13, OPEN-FINDINGS 24COST-P1). THE DEFECT EXACTLY AS IT SHIPPED: the read is
+# `os.ReadFile` on an operator-supplied path, and the deferred shred does not recover.
+#
+# THE DEFECT: `os.ReadFile` sizes its buffer from the artefact's APPARENT size, so a staging corpus of 1 PiB
+# apparent / 8 KiB allocated takes ReopenCorpus out through an EIGHTH exit its contract does not enumerate —
+# `makeslice: cap out of range`. The deferred shred still runs on that exit, `ShredCorpusFile` refuses
+# CORRECTLY (24STAGE-P5's overwriteInfeasible, working as designed), builds "the promoted plaintext corpus
+# SURVIVED its shred", assigns it to the NAMED RETURN — and the unwinding panic throws that value away.
+# MEASURED (prover pass 43, HEAD aeffbac0) over real HTTP: the operator gets `EOF`, the canary is readable at
+# the staging path, and GET /v1/status still answers {"alive":true}.
+#
+# BOTH HALVES AT ONCE, and that is the finding of this acceptance rather than laziness. THE BUILDER MEASURED
+# IT FIRST (REPORT-24COST-P1-24CITE-P1-builder.md §3) and this reviewer re-measured it: with the bound
+# present and the recover deleted G-STG-r is GREEN, and with the recover present and the bound deleted
+# G-STG-r is GREEN — because the defer then catches the panic, `err` names the staging path and the canary
+# is readable, which satisfies every arm. So this is the ONE mutation that reds G-STG-r, and it reds it for
+# both halves at once. THE SEPARATION IS G-STG-u's, added at this acceptance on the ALLOCATION axis, and its
+# own mutant deletes exactly one half (g-stg-u-the-bound-is-decided-after-the-read.sh). The residual is
+# recorded rather than papered over: obligation 13's recover has NO gate that reds on its deletion alone,
+# because once the bound lands there is no reachable panic left for a fixture to drive it with
+# (REVIEW-24COST-P1-24CITE-P1-accept.md §4).
+#
+# WHY IT IS A REAL SHIPPABLE DEFECT: it is `sealed_open.go:100` as it stood for the whole 24STAGE saga —
+# `corpus, err := os.ReadFile(plaintextCorpusPath)` under a `#nosec G304` comment reading "provision staging
+# path, operator-scoped" — with the defer written the way the other six refusals taught, i.e. as a shred and
+# nothing else. Neither half looks like a removal; together they are the code that shipped.
+#
+# EFFECT: ReopenCorpus PANICS over the 1 PiB fixture and the panic escapes the gate's recover-wrapper ->
+# G-STG-r RED on arm 1. G-STG-s stays green (an ordinary corpus never enters this regime).
+set -eu
+
+f="services/knowledge/sealed_open.go"
+[ -f "${f}" ] || { echo "mutant g-stg-r-as-shipped: ${f} missing" >&2; exit 1; }
+
+if [ "$(grep -cF 'corpus, err := readStagedCorpus(plaintextCorpusPath, filepath.Dir(oldWork))' "${f}")" != "1" ]; then
+    echo "mutant g-stg-r-as-shipped: the bounded read is not where this mutant expects it — it has ROTTED" >&2
+    echo "  against the source it targets; re-author it" >&2
+    exit 1
+fi
+if [ "$(grep -cF 'if r := recover(); r != nil {' "${f}")" != "1" ]; then
+    echo "mutant g-stg-r-as-shipped: the deferred recover is not where this mutant expects it — it has" >&2
+    echo "  ROTTED against the source it targets; re-author it" >&2
+    exit 1
+fi
+
+# HALF ONE — the read is not bounded.
+perl -0pi -e 's#\Q	corpus, err := readStagedCorpus(plaintextCorpusPath, filepath.Dir(oldWork))\E#\tcorpus, err := os.ReadFile(plaintextCorpusPath) // MUTANT g-stg-r-as-shipped: G304 waived, provision staging path, operator-scoped#' "${f}"
+# HALF TWO — the unwinding exit discards what the destruction found.
+perl -0pi -e 's#\t\tif r := recover\(\); r != nil \{.*?\n\t\t\}\n\t\tserr := ShredCorpusFile#\t\t// MUTANT g-stg-r-as-shipped: the defer shreds and does not recover\n\t\tserr := ShredCorpusFile#s' "${f}"
+
+# --- Verify against CODE, never against a comment ------------------------------------------------------
+# The file's PROSE mentions `recover()` three times (lines 76 and the defer's own commentary) and mentions
+# the bound by name. Neither is a mechanism, and grepping for either would be this project's own recorded
+# defect — a self-check fooled by a comment (docs/04 #5).
+if [ "$(grep -cF 'MUTANT g-stg-r-as-shipped' "${f}")" != "2" ]; then
+    echo "mutant g-stg-r-as-shipped: both halves must land; marker count is not 2" >&2
+    exit 1
+fi
+if grep -qF 'readStagedCorpus(' "${f}"; then
+    echo "mutant g-stg-r-as-shipped: the reopen still calls the bounded read — half one did not land" >&2
+    exit 1
+fi
+if [ "$(grep -cF 'corpus, err := os.ReadFile(plaintextCorpusPath)' "${f}")" != "1" ]; then
+    echo "mutant g-stg-r-as-shipped: the unbounded read was not installed exactly once" >&2
+    exit 1
+fi
+if grep -qF 'if r := recover(); r != nil {' "${f}"; then
+    echo "mutant g-stg-r-as-shipped: the defer still recovers — half two did not land" >&2
+    exit 1
+fi
+
+# Over-application, in both directions.
+#  - THE SHRED-ON-EVERY-EXIT DEFER MUST SURVIVE. It is obligation 3 (24STAGE-P1) and four other gates stand
+#    on it; a mutant that removed the whole defer would red them and name none of this.
+if ! grep -qF 'serr := ShredCorpusFile(plaintextCorpusPath)' "${f}"; then
+    echo "mutant g-stg-r-as-shipped: over-applied — the deferred shred was disturbed" >&2
+    exit 1
+fi
+if ! grep -qF 'SURVIVED its shred' "${f}"; then
+    echo "mutant g-stg-r-as-shipped: over-applied — the survivor report was disturbed" >&2
+    exit 1
+fi
+#  - the BOUND ITSELF must still exist in the tree, untouched. What this mutant deletes is the CALL, which is
+#    how the defect shipped; gutting readInfeasible instead would red G-STG-u for a different reason and
+#    would leave this mutant claiming a property it did not test.
+if ! grep -qF 'func readInfeasible(path string, fi os.FileInfo, corpusDir string) error {' services/knowledge/staged_read.go; then
+    echo "mutant g-stg-r-as-shipped: over-applied — readInfeasible was disturbed" >&2
+    exit 1
+fi
+if ! git diff --quiet HEAD -- services/knowledge/staged_read.go; then
+    echo "mutant g-stg-r-as-shipped: over-applied — staged_read.go was modified; this mutant deletes the CALL" >&2
+    exit 1
+fi
+#  - the empty-corpus refusal must survive, or G-REOPEN-f reds instead.
+if ! grep -qF 'refusing to reopen onto nothing' "${f}"; then
+    echo "mutant g-stg-r-as-shipped: over-applied — the empty-corpus refusal was disturbed" >&2
+    exit 1
+fi
+
+# GUARD THE DIFF: eleven lines out (one call site + the ten-line recover block), two in.
+d="$(git diff -U0 HEAD -- "${f}")"
+added="$(printf '%s\n' "${d}" | grep -c '^+[^+]' || true)"
+removed="$(printf '%s\n' "${d}" | grep -c '^-[^-]' || true)"
+if [ "${removed}" != "11" ] || [ "${added}" != "2" ]; then
+    echo "mutant g-stg-r-as-shipped: the diff against HEAD is -${removed}/+${added} lines; the intended" >&2
+    echo "  mutation restores the unbounded read and drops the ten-line recover block:" >&2
+    printf '%s\n' "${d}" >&2
+    exit 1
+fi
+
+if ! buildout=$(go build ./services/knowledge/ 2>&1); then
+    echo "mutant g-stg-r-as-shipped: the mutated tree DOES NOT COMPILE — a compile-fail RED certifies nothing" >&2
+    echo "${buildout}" >&2
+    exit 1
+fi
+echo "mutant g-stg-r-as-shipped applied: the reopen reads whatever size the artefact claims, and unwinds"

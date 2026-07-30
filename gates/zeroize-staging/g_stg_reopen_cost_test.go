@@ -63,6 +63,13 @@ import (
 // ignores setrlimit AS/DATA so it cannot be bounded cheaply.
 const stgSparseApparentBytes = 1 << 50
 
+// stgOrdinaryPadBytes is how much REAL, ALLOCATED content G-STG-s's ordinary corpus carries beyond the
+// empty store the product builds. It exists so the anti-vacuity control can refute a constant ceiling
+// somebody might actually ship: 8 MiB is above any hand-picked "a corpus is surely smaller than this"
+// number a reader would reach for on a first pass, and two orders of magnitude below the 64 MB scratch the
+// honest bound is computed from, so the corpus is one this box holds without effort.
+const stgOrdinaryPadBytes = 8 << 20
+
 // stgPlantSparseCorpus writes REAL mission plaintext into block 0 and then truncates the artefact out to an
 // apparent size no allocator will serve. It ASSERTS its own sparseness, because a 1 PiB file that is really
 // 1 PiB is not a lever, and a filesystem that materialises the zeroes would fill the operator's disk.
@@ -264,6 +271,19 @@ func TestG_STG_s_AnOrdinaryLargeCorpusStillReopens(t *testing.T) {
 	if rerr != nil {
 		t.Fatalf("G-STG-s SETUP: %v", rerr)
 	}
+	// AND IT IS ACTUALLY PADDED, which for one round it was not. The sentence above — "then padded with real
+	// bytes so its size is not a rounding error" — was written into this fixture and never implemented: the
+	// store the product builds is 57,344 bytes, so this control could only ever have refuted a constant
+	// ceiling BELOW 56 KiB, and no ceiling anybody would ship is that small. TEST THE PROPERTY THE COMMENT
+	// ASSERTS. Corrected at the 24COST-P1 acceptance with the reason recorded
+	// (REVIEW-24COST-P1-24CITE-P1-accept.md §3); the bytes are non-zero so the artefact is genuinely
+	// allocated rather than sparse, and sqlite ignores trailing bytes after the last page (MEASURED: an
+	// 8,445,952-byte padded store opens and serves).
+	pad := make([]byte, stgOrdinaryPadBytes)
+	for i := range pad {
+		pad[i] = byte(i % 251)
+	}
+	built = append(built, pad...)
 
 	stagingDir := filepath.Join(base, "staging")
 	if mkerr := os.MkdirAll(stagingDir, 0o755); mkerr != nil {

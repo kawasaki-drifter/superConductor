@@ -722,3 +722,102 @@ Status cells BLANK, which left the rows laneless and cost round 11 its product l
 `OPEN · <lane>` per the convention passes 31/37/38 use — routing only, not closure, which stays Dave's.
 
 Detail: `AUDIT-FINDINGS-2026-07-30-PROVER46.md`.
+
+## PROVER PASS 47 — 2026-07-30, HEAD `f1b113e2` (base for comparison: pass 46 at `01dac3b2`)
+
+**Delta:** the reviewer's three gates (`9942e48a`, `695fb1fa`) and the builder's three HIGH fixes
+(`aa6dc737` 24GUARD-P1, `5b60440a` 24COST-P4, `4db79391` 24STAGE-P9, `f1b113e2` REPORT). Worked in a
+throwaway `git clone` at `/tmp/prover47`; the live tree carries only the appended findings. Every number
+below is RUN, not READ.
+
+**All three fixes CONFIRMED EFFECTIVE on the arms they were written for** — and the confirmation is what
+makes the first finding attributable rather than a guess.
+
+**Two new HIGH rows, both the same defect class the round just closed, one arm / one tree over.**
+
+**`24STAGE-P10` (HIGH)** — `24STAGE-P9`'s check-then-use survives INTACT in `shredFile`'s **absent-directory**
+arm. Obligation 17 pinned the directory where `pinDirectory` succeeds; where it returns `ENOENT`, `shredFile`
+hands `shredTarget` a bare pathname and all three calls re-derive from the first component again. The fix's
+own comment asserts the arm is safe *"because the directory is ABSENT"* — **absent at the CHECK is not absent
+at the USE**, which is the sentence obligation 17 exists to install. MEASURED, a racer toggling `<staging>`
+between ABSENT and a SYMLINK: operator artefacts outside the validated directory **overwritten with
+`crypto/rand` and/or unlinked 5/5 runs, on calls 2/3/14/5/4**, with `ShredCorpusFile` returning **`<nil>` in
+4 of the 5**; run 1's refusal reads *"Nothing was overwritten and nothing was unlinked"* in the same call that
+unlinked the operator's file. Controls run first: an ordinary directory still destroys and returns `<nil>`;
+**106,044 shreds over a permanently-absent directory damaged nothing**, so refusing absence is NOT the fix.
+**THE INVERSION:** `G-STG-w` needed an ATOMIC swap to be attributable; after the fix the atomic attack FAILS
+and the naive `rename`-aside-then-`symlink` one WORKS.
+
+**Why the gate cannot see it, in the gate's own words** — `g_stg_two_calls_test.go:24-30`: it uses
+`RENAME_SWAP` *"so the name the appliance was pointed at is NEVER absent … `pointedAtDirRefusal` returns nil
+for an ABSENT directory, **which is a different arm of the same function**."* The fixture eliminates the
+absent state ON PURPOSE, because ambiguity with that arm would have made pass 46's observation
+unattributable. **The axis it had to hold constant to make its own measurement clean is the axis the residual
+lives on** — a new and sharper entry in the *one-instrument-one-axis* family: not a fixture that cannot vary
+the axis, but one deliberately prevented from doing so by sound measurement discipline.
+
+**`24COST-P7` (HIGH)** — BR-5's precondition never reached the STREAMING reads. `VerifyArtefact` →
+`verifyBlob` opens a content-addressed blob with plain `os.Open`: **`fifo blob` → DID NOT RETURN within 10s**,
+control with a regular blob → `RETURNED err=<nil>`. **And `verifyOnce` holds the Router's ONLY mutex across
+the verify**, so one unreadable blob wedges verification for every tag for the process lifetime — measured
+with a real `NewVerifying`, an unrelated healthy tag carrying a **2 s `context.WithTimeout`**: **DID NOT
+RETURN within 10s**, because `sync.Mutex.Lock` is not context-aware. Shipped serve path, first request per
+cold `(tag, digest)`, re-armed every `superd` restart. The class boundary is why nothing saw it: BR-1 is
+frozen on whole-**FILE** reads, and `verifyBlob` is both **invisible to a grep for the class AND ineligible
+for its fix** (it must not buffer a multi-GB blob, so `ReadWhole` is unavailable to it). `gates/loadverify`
+corrupts a blob IN PLACE — content, never entry type. Builder-flagged in REPORT §5 and never given a row, a
+lane or a grade; this row is that plus the lock amplification plus the measurement.
+
+**`24GUARD-P2` (LOW)** — the guard fix is confirmed, and its third arm moved `"unsafe."`, `"S1"` and a
+thinking-model preamble **out of BLOCKED into DEGRADED**, i.e. unscreened pass-through, in a direction the
+source's stated residual does not name. A single trailing period on `unsafe` is now the difference between a
+block and a pass. LOW because the degrade path is loud and was consciously ratified.
+
+**Re-verifications / cleared:** **C1** `24STAGE-P9` fixed on its own arm — 6,214 `ShredCorpusFile` calls
+against **33,987 atomic `RENAME_SWAP`s, ZERO escapes**, with an oracle only an escape can trip; the contrast
+with 5/5 hits on the absence arm is what attributes the window. *(Method note: my first oracle replanted
+through a PATHNAME, raced the swap and polluted the victim directory — a self-inflicted false positive,
+caught because the payload was 18 bytes and not `crypto/rand`, fixed by replanting through a pinned dirfd.
+Recorded because an oracle sharing the defect it tests for is a prover failure mode.)* **C2** `24COST-P4`
+fixed — full entry-type matrix RETURNS, including **fifo with no peer REFUSED**, plus socket and character
+device beyond the round's own matrix. **C3** `24GUARD-P1` fixed. **C4** `Seal`'s `os.ReadFile` re-read against
+`H-r10-6`'s argument and NOT reopened — the RAM scratch bounds it, and nothing in this diff touches it.
+**C5 all five §3 tripwires PROVEN BY EXECUTION**: seal fails closed (`gates/L2.3` ok 25.633s) · sandbox
+denies network (`TestG12a`, LIVE tags, **run not parked**, ok 0.305s) · provenance never launders
+(`TestG13e`, LIVE tags, **run not parked**, ok 1.927s) · record append-only (`gates/L2.2` ok 0.267s) · no
+unauthenticated file read on loopback (`gates/STORE` ok 0.349s); plus `just tripwire` deterministic subset
+GREEN. **`24TRIP-P11` CONFIRMED STILL LIVE** — the two I ran green in under two seconds each, so the park
+stays over-broad; six of eight unexamined. Also green at HEAD: `zeroize-staging` 36.111s,
+`zeroize-plaintext` 6.883s, `bounded-read` 7.212s, `guard-output` 16.069s. **The suite being green over both
+HIGH rows is the point.**
+
+**Probe classes — NEW:** taking a fix's own *"this arm is safe because X"* comment and asking whether X holds
+at the USE or only at the CHECK · **reading the reviewer's own FIXTURE-DESIGN RATIONALE as a map of the blind
+spot** — a fixture that documents what it holds constant has published its own residual · attributing a race
+win to one ARM by running the fixed arm and the suspect arm as two arms of ONE experiment (pass 46's
+attribute-by-removal, inverted: ADD the state the fixed fixture removed) · **following a non-returning call
+UP one layer to the lock it holds**, and testing whether a caller's context deadline rescues an unrelated
+request · driving a safety control's full reply VOCABULARY through the shipped `Screen` and reading the
+OPERATOR-VISIBLE outcome rather than the parse · asking of a newly-frozen obligation **which class members
+are ineligible for the class's own fix**. **REPEATED:** two-arm anti-vacuity control on every claim ·
+re-running the previous pass's attack against the fix that claims to close it · entry-type matrix with the
+bound in the probe, never in `timeout(1)` · **auditing my own oracle**. **NOT RUN, named:** `24SCRATCH-P1`'s
+cross-uid read (**SIXTH pass** — this should now be treated as a missing capability, not a to-do) · the
+true-OOM regime (MISSING CAPABILITY, needs a bounded VM) · `gates/D0` `G0.3b`'s no-op synthetic mutant ·
+the EPHEMERAL SE seal twins (screen locked) · six of eight `24TRIP-P11` parked LIVE entries · `24COST-P5`'s
+`resp.Body`, unchanged since pass 45 and a member of the class `24COST-P7` argues for widening to.
+
+**§4b run SELF-CHECK ONLY** (light; last full at 39). `docs/00` re-read FROM THE FILE before any judgement.
+**No drift in my own compression** on §1's captured-box-as-design-input, §2's confabulation invariant, §3's
+provenance/tier/passive-capture/one-key decisions and injection scope, §5's no-terminal rule. **One clause I
+had compressed away and now have on record:** the 2026-07-28 delegation is NOT unconditional — rows touching
+trust scope or **irreversible operator acts** should still be SURFACED to the operator before closure.
+`24STAGE-P10` is one, and its row says so. No units landed in this range whose existence needs tracing; the
+delta is three corrections *toward* intent, which is the healthy direction, so no drift candidate. Both new
+rows reach `docs/00` directly: `24STAGE-P10` → §3 crypto-shred and *"the system reports its own truth"*;
+`24COST-P7` → §3 *"fail-closed on mismatch"* and §5's no-terminal corollary, which a silent permanent hang
+fails harder than a stack trace does. `24INTENT-Q3` and `24PROVER-P1` unchanged and still OPEN for Dave.
+**Process note:** all three rows carry `OPEN · REVIEWER lane` — routing only, not closure, which stays
+Dave's. Pass 45's blank cells cost round 11 its product lane; not repeated.
+
+Detail: `AUDIT-FINDINGS-2026-07-30-PROVER47.md`.

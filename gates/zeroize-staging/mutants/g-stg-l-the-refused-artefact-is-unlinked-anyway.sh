@@ -57,11 +57,13 @@ if ! grep -qF 'window := int64(shredWindowBytes)' "${f}"; then
     exit 1
 fi
 
-# GUARD THE DIFF: two lines out, two in, nothing else in the file.
+# GUARD THE DIFF: one line out, one in, nothing else in the file. (Measured at authoring: the anchored
+# `_ = f.Close()` line is re-emitted unchanged, so git reports -1/+1. The first version of this guard asserted
+# -2/+2 and the runner correctly refused the mutant.)
 d="$(git diff -U0 HEAD -- "${f}")"
 added="$(printf '%s\n' "${d}" | grep -c '^+[^+]' || true)"
 removed="$(printf '%s\n' "${d}" | grep -c '^-[^-]' || true)"
-if [ "${removed}" != "2" ] || [ "${added}" != "2" ]; then
+if [ "${removed}" != "1" ] || [ "${added}" != "1" ]; then
     echo "mutant g-stg-l-unlinked-anyway: the mutation's diff against HEAD is -${removed}/+${added} lines; the" >&2
     echo "  intended mutation replaces the refusal's early return with a recorded cause:" >&2
     printf '%s\n' "${d}" >&2

@@ -54,11 +54,13 @@ if ! grep -qF 'if refusal := overwriteInfeasible(path, fi); refusal != nil {' "$
     exit 1
 fi
 
-# GUARD THE DIFF: one line out, two in, nothing else in the file.
+# GUARD THE DIFF: a pure INSERTION — nothing removed, one line added, nothing else in the file. (Measured at
+# authoring: the anchor line is re-emitted unchanged, so git reports -0/+1 rather than -1/+2. The first
+# version of this guard asserted the latter and the runner correctly refused the mutant.)
 d="$(git diff -U0 HEAD -- "${f}")"
 added="$(printf '%s\n' "${d}" | grep -c '^+[^+]' || true)"
 removed="$(printf '%s\n' "${d}" | grep -c '^-[^-]' || true)"
-if [ "${removed}" != "1" ] || [ "${added}" != "2" ]; then
+if [ "${removed}" != "0" ] || [ "${added}" != "1" ]; then
     echo "mutant g-pt-j-one-window: the mutation's diff against HEAD is -${removed}/+${added} lines; the" >&2
     echo "  intended mutation adds a break after the loop's advance:" >&2
     printf '%s\n' "${d}" >&2

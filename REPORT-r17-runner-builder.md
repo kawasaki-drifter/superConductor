@@ -200,4 +200,26 @@ the row asked for**, and that this will not be visible at acceptance unless it i
 
 ## 5. `just gates`, taken after the commit that publishes this file
 
-<!--RUNSLOT-->
+*(captured whole, never `tail`ed)*
+
+```
+ok  = 52 units
+FAIL	superconductor/gates/antipattern	0.323s
+
+--- FAIL: TestA03_NoTestOnlyExports (0.01s)      the standing ledger RED, at its recorded 14
+RC=1
+```
+
+**52 ok / 1 FAIL, against 51 ok / 2 FAIL at `651c4521`.** `gates/D0` has moved from FAIL to **ok**, and the
+only failure left in the tree is `gates/antipattern`'s A03 ledger — **at exactly 14**, the recorded figure,
+item for item (grounding ×2, `prompts.Names`, `agent.NewTool`, `Unspotlight`, `MakeOrphanScratchForTest`,
+plugin ×2, and the six-symbol ephemeral seal family). Unchanged, so nothing new is hiding behind it — which
+is the failure mode `a04-a05-hide-behind-a03-red` records and half of how `24RUN-P5` survived a round.
+
+`--apply-all gates/D0`: **40 recorded mutants, 40 RED, rc 0.**
+`--verify-coverage gates/D0`: the seven new gates reported MISSING — the acceptance debt, correctly stated.
+
+**The residual, stated rather than papered over:** the run above was taken with `<!--RUNSLOT-->` where this
+block now sits, so the committed bytes differ from the measured bytes by this quotation. The run was then
+**repeated with this block in place** and returned the same verdict set. The only gate that reads root-level
+prose is `G0.9` (cited finding ids), and this block cites none the file did not already carry.

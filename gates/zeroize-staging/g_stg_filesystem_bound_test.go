@@ -144,6 +144,21 @@ func TestG_STG_n_TheShredIsBoundedByFilesystemNotByDirectoryTree(t *testing.T) {
 			t.Fatalf("G-STG-n SETUP: could not write to the mounted volume: %v", err)
 		}
 
+		// AND AN ENTRY THAT IS NOT A REGULAR FILE, added at the 24STAGE-P5 acceptance against builder hole
+		// H-p5-3 (REVIEW-24STAGE-P5-accept.md §3). Obligation 10 is written about EVERY entry the traversal
+		// reaches; this fixture only ever held a regular file, so the arms that treat a NON-regular entry on
+		// another filesystem were unobserved — and the builder MEASURED that: with the device check narrowed to
+		// regular files, this gate stayed GREEN and the symlink below was REMOVED.
+		//
+		// Its target is INSIDE the staging root, which is exactly what makes it `prunable` to classifyLink —
+		// and the prune loop's os.Remove then writes to the OTHER filesystem's directory. A destruction can
+		// therefore cross the volume boundary without overwriting a single byte, which is why obligation 10
+		// cannot be a rule about regular files.
+		otherLink := filepath.Join(mountPoint, "shortcut-to-the-corpus")
+		if err := os.Symlink(corpus, otherLink); err != nil {
+			t.Fatalf("G-STG-n SETUP: could not create a symlink on the mounted volume: %v", err)
+		}
+
 		// THE FIXTURE IS THE FINDING, so every part of it is asserted rather than assumed. If any of these is
 		// not true, the mutation this gate is about has not been constructed and a pass would mean nothing.
 		rootDev, fileDev := stgDevOf(t, dir), stgDevOf(t, outside)
@@ -206,6 +221,19 @@ func TestG_STG_n_TheShredIsBoundedByFilesystemNotByDirectoryTree(t *testing.T) {
 				"mount point for another filesystem (err=%v). The observation must be able to DISAGREE with "+
 				"the destruction on exactly the axis in question (§3), and reachability across a volume "+
 				"boundary is what is in question here.", gerr)
+		}
+
+		// ...and the entry on that volume that is NOT a regular file is still there (H-p5-3). os.Remove on it is
+		// a write to the other filesystem's directory, and "there were no bytes to overwrite" is not a reason:
+		// the operator's volume is not this destruction's to tidy up, and a link they put there may be the only
+		// name they have for something.
+		if _, lerr := os.Lstat(otherLink); lerr != nil {
+			t.Errorf("G-STG-n FAILED (H-p5-3): the SYMLINK on the mounted volume at %s was REMOVED by the shred "+
+				"(%v). Obligation 10 is about every entry the traversal reaches, not only the regular files: this "+
+				"one is `prunable` to classifyLink because its target lies inside the staging root, and the prune "+
+				"loop's os.Remove writes to the OTHER filesystem's directory. Measured by the builder with the "+
+				"device check narrowed to regular files: this gate stayed GREEN and this entry was removed.",
+				otherLink, lerr)
 		}
 
 		// ANTI-VACUITY, half one: refusing the mount point is not a licence to abandon the artefact beside it.

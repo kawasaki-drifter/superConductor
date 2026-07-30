@@ -431,6 +431,15 @@ contract stops meaning what its gates observed.
    never come up — the worse version"* — and **a panic in the sweep is that `log.Fatalf` reached by another
    route.** The failure is REPORTED (`BOOT SWEEP FAILED`) and the daemon SERVES.
 
+**AS BUILT — obligation 8's refusal lives in `shredFile` (`services/knowledge/seal_db.go`), not in the
+traversal, and the prose above is corrected rather than the obligation** (`REPORT-24STAGE-P5-builder.md` §8,
+and the builder is right to file it: §6's citation-drift row exists for exactly this — *a contract that
+describes a mechanism the product does not have stops meaning what its gates observed*). The observable
+effect is identical and this section says explicitly that it says nothing about the mechanism, so nothing is
+blocked. **And the builder's choice of site is now load-bearing beyond this obligation:** `shredFile` is the
+one function ALL SIX callers of the destruction reach, and `24STAGE-P6` (§11) is what happens to every bound
+that is NOT there.
+
 **WHAT OBLIGATION 8 MAY NOT MEAN, and it is the anti-vacuity clause:** a bound achieved by refusing large
 artefacts is §7's refusal used as an excuse. A multi-gigabyte corpus is the ORDINARY case on this box, and
 refusing it brings down `provision_ingest.go`, which shreds one at the start of every ingest. **A size the
@@ -441,7 +450,7 @@ volume cannot hold is not a corpus; a size it can is.** The two ends are pinned 
 | the input | result | gate |
 |---|---|---|
 | `ShredCorpusFile` over a 64 KiB artefact and over a 512 MiB SPARSE one (4096 bytes on disk) | both **destroyed and reported clean**, and the allocation difference is **< 8 MiB** | `G-PT-j` (`gates/zeroize-plaintext`) |
-| an ordinary artefact, hard-linked so its bytes survive the unlink | the bytes were **OVERWRITTEN**, not merely unlinked | `G-PT-j` |
+| a MULTI-WINDOW artefact with canaries at start/middle/end, read back through a descriptor held open across the unlink | **no canary readable anywhere** — the overwrite reached all of it, not just its first window | `G-PT-j` (amended at the `24STAGE-P5` acceptance; the instrument was a second NAME, which obligation 12 makes a refusal) |
 | `cryptoshred.Shred(StagingHalf)` over a staging dir holding an artefact of apparent size 2^52, beside a canary-bearing `corpus.db` | no panic, RETURNS inside 20 s, non-nil naming the artefact, the artefact still THERE, `Gone`=(false,…), and the ordinary corpus DESTROYED | `G-STG-l` |
 | the same half over a 512 MiB sparse artefact + sidecar | `nil`, no canary anywhere | `G-STG-l` control |
 | the **shipped `scd`** booted with that artefact in `--provision-staging-dir` | the daemon **BINDS**, its log says `BOOT SWEEP FAILED`, no Go panic in the log, and the ordinary corpus is destroyed | `G-STG-m` |

@@ -1011,10 +1011,129 @@ passing (`24STAGE-P7`'s rule for a fixture whose ordering did not hold).
 
 ---
 
+## 16. AMENDMENT — the axis is the two CALLS, not the two sites (`24STAGE-P9`, HIGH, prover pass 46)
+
+Read OPEN-FINDINGS `24STAGE-P9` for the measurement. In one sentence: **`pointedAtDirRefusal` opens the
+staging directory and CLOSES it, and `shredTarget` then re-resolves the same pathname from its first
+component, so a swap landing between the two calls destroys an operator file outside the directory that was
+validated — and the call reports success.**
+
+`seal_db.go:157` opens the directory; `:159` discards the descriptor (`_ = f.Close()`); `:134` hands
+`shredTarget` a bare pathname; at `:217-223` `t.root` is nil and at `:252` `t.want` is nil, so neither the pin
+nor the identity check is armed. **MEASURED by the prover 5/5 runs, 1-8 attempts, under a second each**, with
+`renamex_np(RENAME_SWAP)` so the name is never absent: an operator file outside staging, classified by no
+traversal, **overwritten with the shred pattern and UNLINKED in every run.**
+
+### THIS SECTION IS THE REVIEWER'S DEFECT, AND §14 ALREADY WROTE IT DOWN
+
+**§14's blockquote names this window in the product's own terms** — *"`pointedAtDirRefusal` opens the
+directory; `shredTarget` then opens the artefact through the pathname again. A swap BETWEEN those two calls is
+not caught"* — and then §14's *does NOT observe* list declined the fixture: *"on the fixed-name sites there is
+no earlier pin for a fixture to establish an ordering against — the function is handed a pathname and nothing
+else."* **The window was identified, written down, and left ungated in the same section, one round before a
+HIGH was measured through it.**
+
+That is the SECOND time this contract family has done exactly this, and §12 already recorded the first:
+`gates/zeroize-plaintext/CONTRACT.md` §6 *"looked straight at"* the TIME axis, asserted obligations 11+12
+closed it, and declined the fixture as flake-prone — **"a declined fixture is a decision; a declined fixture
+recorded as a closed property is how it survived a round."** §14 repeated the shape with a better excuse. The
+excuse was also wrong, and the correction is worth more than the diagnosis:
+
+> **AN ORDERING CAN BE ESTABLISHED WITHOUT A PIN, BY MAKING THE ESCAPE SELF-IDENTIFYING AND THE WINDOW
+> INDEPENDENTLY WITNESSED.** §14 assumed the fixture needed something inside the product to order against.
+> `G-STG-w` needs three things, none of them a sleep and none of them in the product:
+>
+> 1. **the swap is ATOMIC** (`renameatx_np(RENAME_SWAP)`), so the name is never ABSENT and no observation is
+>    ambiguous with `pointedAtDirRefusal`'s absent-directory arm (`:163-164`);
+> 2. **the partner entry is a SYMLINK, not a second directory**, so a destruction that resolves the pathname
+>    CONSISTENTLY cannot reach the victim in either state — it destroys the mission's own corpus, or it
+>    refuses under obligation 15. **The victim's death is attributable to the ordering and to nothing else**;
+> 3. **the window is witnessed by something that is not the escape**: each directory holds a `witness` file
+>    naming itself and a read-only prober reads `<staging>/witness` throughout the call, so an attempt in
+>    which both names were seen is an attempt in which that one pathname demonstrably resolved to two
+>    different objects while the destruction ran.
+>
+> Without (3) the arm cannot distinguish *"the fix holds"* from *"the race did not happen"*, which is why a
+> run with no admitted window reports **FIXTURE FAILED**.
+
+**Why gate and mutant missed it, and it is not the same sentence as §12's.** §12's answer was *every fixture
+is a STATIC TREE*. That is now false — `G-STG-o` mutates a tree during a destruction — and the residue is
+narrower and worse: **`G-STG-o` mutates during a TRAVERSAL, where `root` and `want` are both non-nil, and the
+five fixed-name sites have no traversal at all.** So the one fixture in this unit that varies time exercises
+the one code path where the defect cannot exist. And no mutant of a single decision can express *"and
+concurrently something renames a directory"* — the axis is not perturbable from the code, so `--apply-all`
+cannot reach it however many mutants are recorded.
+
+### FROZEN — the additional obligation
+
+17. **The directory a fixed-name destruction CHECKS and the directory it resolves the artefact's final
+    component THROUGH must be the same OBJECT, not the same NAME.** A pathname re-resolved after the check is
+    not the object the check answered about. Where the two cannot be made one, the destruction refuses, NAMES
+    the artefact, and does not report it destroyed — and the refusal must not read as an absence
+    (`24STAGE-P7`'s rule), nor claim that nothing was unlinked when something was.
+
+**MECHANISM IS THE BUILDER'S**, and the row names the one this product already owns: resolve the final
+component through the descriptor the check is already holding (`os.Root`/`openat`), so **no window exists
+rather than a narrow one**. `destructionTarget.root` is that mechanism and it is nil at these five sites.
+**§14's blockquote is still governing and it constrains the repair:** `os.Root` resolves in-root symlinks
+itself, so a pin whose root is the staging directory makes `O_NOFOLLOW` a no-op on the final component and
+trades obligation 15 for obligation 11 unless `want` is armed too. Getting all three is what obligation 17
+asks for; how, is not frozen here.
+
+**ANTI-VACUITY, and it is the whole risk on this axis.** The cheapest green is *refuse whenever anything could
+be moving* — a mtime/ino re-check that fires on the ordinary path, or a blanket refusal on the shape. **An
+ordinary staging corpus in a directory nothing is touching must still be overwritten, unlinked, and reported
+`nil`, every time**, and the boot sweep runs this path on every boot (§9). A destruction that stops destroying
+the mission's plaintext has not been contained, it has been disarmed.
+
+### What §16's gate observes
+
+| the input | result | gate |
+|---|---|---|
+| the operator's four artefacts in a directory of their own; the entry the appliance is pointed at swapped ATOMICALLY with a SYMLINK to that directory, continuously, while `ShredCorpusFile` runs; the window independently witnessed per attempt | the operator's artefacts are **byte-intact and present**; and where the destruction refuses it names the artefact and does not read as an absence; and `nil` is never returned over surviving mission plaintext | `G-STG-w` |
+| the same shape with **nothing moving** — the symlink partner present and never swapped — 25 ordinary shreds | destroyed, `nil` returned, the operator's artefacts untouched | `G-STG-w` control |
+
+**MEASURED RED AT HEAD `01dac3b2`, ATTEMPT 1, 0.02 s**, with the control arm GREEN in 0.42 s:
+
+```
+UNLINKED <base>/operator/corpus.db      (6 atomic swaps in the call; <staging>/witness resolved to
+                                         [STAGING OPERATOR] while the call was running)
+returned: "<staging>/corpus.db IS STILL THERE after the shred: the plaintext survived the destruction …
+           <staging>/corpus.db-wal: it was NOT destroyed … Nothing was overwritten and nothing was
+           unlinked: point the appliance at a directory the product owns"
+```
+
+**THE REFUSAL IS A FALSE STATEMENT, AND IT IS THE THIRD TIME THIS FAMILY HAS PRODUCED ONE.** The error the
+operator reads says *"Nothing was overwritten and nothing was unlinked"* **in the same call that unlinked the
+operator's file**, and its first clause reports the mission's plaintext as SURVIVING — true of the artefact it
+names and irrelevant to what was destroyed. Compare `24STAGE-P4`'s *"whatever is at the far end is
+untouched"*, reproduced with every fix for it green (§12). The gate charges the EFFECT, not the wording,
+because an assertion over the product's error text would freeze a string; obligation 17's last clause is what
+carries the wording.
+
+### What §16 does NOT observe, said out loud
+
+- **The five call sites' adoption**, for the reason §14 records: four are `package main`. Obligation 17 is on
+  `ShredCorpusFile`, the ONE HOME all five reach.
+- **The sweep path** (`ShredStagingDir`). It carries `root` and `want` and obligation 11 governs it;
+  `G-STG-o`/`G-STG-p`/`G-STG-q` own it. This section is exclusively about the fixed-name sites.
+- **Non-darwin platforms.** `RENAME_SWAP` is a Darwin primitive and it is what makes the fixture deterministic
+  instead of flaky, so `G-STG-w` is `//go:build gate && darwin`. The appliance is macOS (`docs/00` §1), so the
+  shipped platform is covered; a linux build of this unit does not carry this gate, which is recorded here so
+  that it is a decision rather than an accident of where the fixture was written.
+- **The reach precondition.** The row grades HIGH on EFFECT and states plainly that *no-adversary-required is
+  FALSE*: something must replace the staging directory while the zeroize runs (a second appliance instance, an
+  operator or backup tool doing an atomic directory replace). The gate supplies that something. **It does not
+  claim the window opens by itself**, and MED is a defensible grade if the precondition is judged to dominate
+  — that is the operator's call and not this contract's.
+
+---
+
 ## Change log (`docs/06` §3)
 
 | # | Date | Change | Reason |
 |---|------|--------|--------|
+| 18 | 2026-07-30 | **§16 added: the axis is the two CALLS.** Obligation 17 frozen and `G-STG-w` authored — **MEASURED RED at HEAD on attempt 1 in 0.02 s** (the operator's `corpus.db` UNLINKED, the refusal claiming nothing was unlinked), control arm GREEN over 25 ordinary shreds. The fixture establishes its ordering with an ATOMIC swap, a SYMLINK partner that makes the escape self-identifying, and a read-only witness that makes the window observable independently of the escape; a run with no admitted window says **FIXTURE FAILED**. | OPEN-FINDINGS **`24STAGE-P9`** (HIGH), prover pass 46. **A reviewer defect, and the worst-shaped one this contract has recorded: §14's own blockquote names this window in the product's own line numbers, and §14's *does NOT observe* list declines to gate it in the same section** — the exact failure §12 diagnosed one section earlier (*a declined fixture recorded as a closed property is how it survived a round*), repeated with a better excuse. The excuse — *"there is no earlier pin for a fixture to establish an ordering against"* — is answered by the three constructions in §16: an ordering can be established from OUTSIDE the product when the escape is made self-identifying and the window is independently witnessed. |
 | 17 | 2026-07-30 | **AT THE ACCEPTANCE of `24COST-P2`/`24COST-P3`/`24STAGE-P8`.** (a) §14 gains a blockquote: **its own title names a mechanism that is not the fix** — passing the pin trades obligation 15 for obligation 11 — plus the restatement that `pointedAtDirRefusal` and `shredTarget` resolve the pathname twice, so the refusal's wording reads atomic and is not. (b) §15 gains a blockquote: **the `+1` is ungated**, with the measurement (`G-STG-t`/`G-BR-d`/`G-BR-a` all ok without it) and the named fixture, recorded OWED. (c) Obligations 15 and 16 **mutant-certified**: `G-STG-t` RED under the LimitReader removed with the growth check LEFT IN; `G-STG-v` RED on BOTH arms under two mutants — the call deleted (escape) and any symlinked ancestor refused (control). `gates/zeroize-staging` **33/33 RED**, and the three previously-rotted mutants (`g-stg-r`/`g-stg-s`/`g-stg-u`) re-anchored and re-measured. | (a) is builder hole **`H-r10-4`** + report §3 and the builder is right: it implemented obligation 15's TEXT and declined the mechanism the section's TITLE points at, with the measured reason. **A diagnosis-by-title is not an obligation, and this one pointed at a repair that would delete a protection five sites currently have** — the next reader would have "completed" the fix and silently traded obligation 11 away. (b) came out of writing `g-stg-t`'s mutant and asking what the one line it must leave standing is worth: the answer is that the surviving growth check reports the violation perfectly and holds nothing, which is the builder's own §2 sentence — **A FIX THAT REPORTS A PROPERTY IS NOT A FIX THAT HOLDS IT** — and the `+1` is the half that holds it. |
 | 16 | 2026-07-30 | **§15 added: the bound binds the DECISION, not the READ.** Obligation 16 frozen and `G-STG-t` authored — the ADMITTED arm, on the allocation axis, with a self-proving ordering. | OPEN-FINDINGS **`24COST-P3`** (LOW), prover pass 44. **A reviewer defect of a new kind: §13 froze a MECHANISM in prose because no gate could see the property, and the mechanism is satisfiable without the property.** "Decided before the read, from a stat" was implemented exactly and the read consumed 526,336× the bound. The gate that was supposed to hold it drives only the REFUSAL arm, where the read never starts, so every assertion in it is satisfied by a bound that binds only the decision. |
 | 15 | 2026-07-30 | **§14 added: the axis gains DEPTH (ANCESTOR).** Obligation 15 frozen and `G-STG-v` authored, holding the FINAL component constant while varying the directory the appliance was pointed at, with a symlinked-ancestor control that is load-bearing on macOS. | OPEN-FINDINGS **`24STAGE-P8`** (LOW), prover pass 44. The seventh rotation of one diagnosis: **a destruction is gated on what it FINDS, never on whether finding that is the whole EXTENSION.** The pin was BUILT for this at `24STAGE-P7` and the five fixed-name sites do not pass it, under a comment asserting they do not need to — which is exactly the class *"test the property a COMMENT asserts"* was written for. |

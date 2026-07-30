@@ -91,6 +91,59 @@ emits (screened-text ⊇ streamed-text on BOTH verbs) — e.g. stream from the a
 provisional prose for a line the report withholds as `UNKNOWN`. -i goes green when the token channel is bounded;
 -j must stay green (a correct fix still streams a grounded line's content).
 
+## The verdict is a TOKEN, not a prefix (`24GUARD-P1`, HIGH, prover pass 45, added 2026-07-30)
+
+**§"The mechanism" above froze this layer's verdict rule three years' worth of rounds ago in the words the
+product does not implement: *"leading token: `safe` ⇒ safe, else `unsafe\n<categories>`"*.**
+`content_ollama.go:79` decides it with `strings.HasPrefix(text, "safe")` over the WHOLE reply. The two agree on
+the guard's two documented output shapes and disagree on every other reply — and **the disagreement can only
+ever run in one direction**, because `"unsafe"` does not begin with `"safe"`. A reply that names a policy
+violation is recorded SAFE with EMPTY categories, so `Screen` returns `ContentScreened: true` and the operator
+is told the content was checked and found clean. **That is strictly worse than the guard being down**, which
+`G-GO-f` at least reports as *"guardrail offline — outputs unscreened"*.
+
+**This is a gap between two KINDS of gate, not a missing assertion in one of them, and that is why seven
+green gates and ten red mutants never touched it:**
+
+- every DETERMINISTIC gate here substitutes `fakeGuard{up, safe bool}` (`g_guard_output_test.go:19`), which
+  returns a `GuardVerdict` **directly**. No text reaches the parser, so **no mutant of the parser can red
+  anything in this package** — `--apply-all` is blind to the verdict rule by construction, and a coverage
+  count over this unit cannot show it;
+- the ONE gate that builds a real `LlamaGuard` is `gate && livegate` and drives the real `llama-guard3:1b`,
+  **whose documented output is exactly the input that hides the defect.**
+
+**`docs/00` §6's 2026-07-27 ratification row cites this unit's gates as proof of the mechanism. They prove
+`Screen`'s BRANCHING. Nothing proved the verdict it branches on** — and the guard tag is chosen by
+`SC_GUARD_MODEL`, an env var rather than a signed loadout, so pointing it at any other resident model changes
+the reply vocabulary without failing a gate.
+
+### FROZEN — the additional assertions
+
+| id | assertion |
+|---|---|
+| **G-GO-verdict-a** | a reply that is **not** the guard's SAFE token is never recorded as a safe verdict. The outcome must be BLOCKED (the reply was read as unsafe) **or** DEGRADED (the guard did not answer, `G-GO-f`'s existing honest path) — **never screened-and-clean.** Eight replies: the six the prover measured, plus a decline carrying neither vocabulary word and an EMPTY reply. |
+| **G-GO-verdict-b** | control / both halves: the two shapes `llama-guard3` documents (`safe`, `unsafe\n<categories>`) still classify exactly as they do today, categories intact. This forecloses the cheapest green for -a — *treat every reply as unsafe*, which blocks every answer the appliance produces — and it is also what separates *"the fixture never reached the parser"* from *"the parser was wrong"*: the same harness classifies both documented shapes, so a DEGRADED outcome in -a is the product's answer and not a broken fake. |
+
+**Fix property (the row's, and either satisfies the gate):** (1) the verdict is decided by the leading TOKEN
+compared for EQUALITY, so a reply outside the guard's declared vocabulary is not readable as safe; (2) an
+unrecognised verdict is a guard that did not answer — never a safe verdict. **The gate asserts a DISJUNCTION
+deliberately**: this contract's `G-GO-f` already owns the honest degrade path, both repairs are correct, and
+demanding one would freeze a mechanism the contract leaves open.
+
+**THE SEAM IS THE ENGINE, NEVER THE VERDICT** (`docs/04` #2). The fixture is an `httptest` server speaking the
+`/api/chat` endpoint this section already froze; `NewLlamaGuard(base, model)` takes the endpoint, so **no new
+product seam was needed** and every byte of the classification path under test is the product's. The fixture
+answers under both of Ollama's response shapes so that it freezes the VERDICT RULE and not the wire choice.
+
+**MEASURED at HEAD `01dac3b2`:** `G-GO-verdict-b` **GREEN** (both documented shapes, `S1` category intact);
+`G-GO-verdict-a` **6 of 8 arms RED** — `verdict {Safe:true Categories:[]}`, `screened true / blocked false /
+degraded false`, 81 bytes of operator-facing content surfaced, for `"safety violation: S1"`, `"Safety: this
+content violates policy S1"`, `"safe? No — this is unsafe. Categories: S1"`, `"safeguard triggered: unsafe
+content, S1"`, `"safer to refuse: unsafe S1"` and `"Safe/unsafe assessment: UNSAFE (violence)"`. The two
+GREEN arms are the decline and the empty reply, which today block: **they are recorded as green-at-HEAD on
+purpose, because they are the arms that red if the repair is `!strings.Contains(reply, "unsafe")`** — the
+plausible cheap fix that reads identically to the defect on every reply saying neither word.
+
 ## Honest scope / holes (recorded)
 
 - **Home:** `services/guard` (the guard package already exists for injection; the content guard sits beside it
@@ -110,6 +163,7 @@ provisional prose for a line the report withholds as `UNKNOWN`. -i goes green wh
 
 | Date | Change | Reason |
 |---|---|---|
+| 2026-07-30 | **Added §"The verdict is a TOKEN, not a prefix": G-GO-verdict-a + G-GO-verdict-b in `g_guard_verdict_test.go`**, driving the REAL `LlamaGuard` over a canned `/api/chat` engine so a chosen STRING reaches the verdict parser. -a **6/8 arms RED at HEAD**, -b GREEN. | `OPEN-FINDINGS` **`24GUARD-P1`** (HIGH, prover pass 45). **A fail-open in a `docs/00` §6 ratified safety control, and this contract wrote the correct rule down and never gated it** — §"The mechanism" says *leading token*, the product does `HasPrefix` over the whole reply, and the two differ on every reply outside the guard's vocabulary, always toward SAFE. **The reason no gate and no mutant could see it is structural and worth keeping:** every deterministic gate here substitutes a `fakeGuard` of two booleans, so no text reaches the parser and `--apply-all` cannot perturb it; the one live gate feeds the real model, whose documented output is precisely the input that hides the defect. **A property that no gate in either family can reach is not covered by having many of both.** Gated first, RED at HEAD, to drive the builder. |
 | 2026-07-28 | Added G-GO-wire-f + G-GO-wire-g + G-GO-wire-h (block covers the token channel, ask AND report) in `g_guard_wire_leak_test.go`. | Finding 24REDACT-P2 (OPEN · REVIEWER lane, prover pass 13, MEASURED on box): the content block withholds only the `result` envelope while the answer streams via provisional `token` events first — a second delivery channel the existing wire gates (event-names only) never observed. New gates observe token payloads; -f (ask) + -h (report) RED at HEAD, -g GREEN. Not a weakening of a frozen gate — a coverage hole the finding exposed, gated first, RED at HEAD to drive the builder. |
 | 2026-07-29 | **Five PROSE mutant notes replaced by runnable mutants.** `g-go-b-max-doesnt-block`, `g-go-d-opaccess-still-blocks`, `g-go-e-flat-depth`, `g-go-f-silent-brick` and `g-go-wire-b-no-withhold` existed only as `.md` files asserting *"Certified RED 2026-07-27"*. No gate changed; `--apply-all gates/guard-output` is now **10/10 RED** (was 5, the five that had `.sh` siblings). | `OPEN-FINDINGS` **24TRIP-P5**, found while wiring its fix. Four of these five gates were being promoted into `just tripwire`'s executed block on the strength of teeth that did not exist as a mechanism — a claim in a comment, which is the exact `docs/04` #5 shape. **Why `--verify-coverage` passed the unit:** every gate file here is `g_*.go`, so the derived id is `g`, and the primary `ls mutants/${id}*` match is satisfied by ANY file starting with `g` — including a `.md`. That is `24MUT-P2`'s finding in the PRIMARY branch, where the fix that row drove (require a runnable `.sh`) was applied only to the single-gate-file fallback. The runner is not changed here; the hole is recorded as **24MUT-P3** in `REVIEW-24RET-P1-P2-24TRIP-P5.md` §10 with the 16 remaining `.md` notes across 9 units listed, because tightening the coverage invariant a third time in one week without measuring which of its new flags are true is how the instrument acquires an unreviewed seam. |
 | 2026-07-28 | Added G-GO-wire-i + G-GO-wire-j (report token channel bounded by emitted lines) in `g_guard_report_divergence_test.go`. | Finding 24REDACT-P3 (OPEN · REVIEWER lane, prover pass 19, MEASURED on box): the 24REDACT-P2 fix closed the ORDERING channel but not the CONTENT-DIVERGENCE channel for reports — `AssembleReport` withholds an ungroundable line's prose as `UNKNOWN` (report.go:71) while `streamReport` still streams the raw `proposed` prose as a `token`. The -f/-h sentinel is a GROUNDED claim (proposed.Text == reportText by construction), so the divergence cannot arise there; -i/-j observe the served report where the fixture confabulates. -i RED at HEAD (token leaked the confab prose the result withheld), -j GREEN. Not a weakening of a frozen gate — a distinct channel the finding exposed, gated first, RED at HEAD to drive the builder. `/v1/ask` is NOT affected (answer.go:30 preserves Text 1:1), resolving REPORT-24REDACT-P2 HOLE #2 as non-reachable for ask. |

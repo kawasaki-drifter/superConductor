@@ -194,9 +194,106 @@ the asymmetry is worth stating, because it is the honest shape of a defence-in-d
 
 ---
 
+## 4. AMENDMENT — a refusal PRESENT is not a refusal REACHED (`24COST-P4`, HIGH, prover pass 45)
+
+Read OPEN-FINDINGS `24COST-P4`. In one sentence: **`read.go:85` opens with plain `os.Open`, `open(2)` on a
+FIFO blocks until a peer appears, and so the `!IsRegular()` refusal at `:96-101` — the defence this read's own
+longest paragraph is about — is never reached and the appliance HANGS instead.**
+
+`read.go:58-61` cites `ShredCorpusFile` hanging on a fifo as the reason defence 1 exists. It imported the
+destruction side's **conclusion** (*refuse a fifo*) and not its **precondition**:
+`services/knowledge/staging_links_unix.go:29` sets `destructionOpenFlags = O_NOFOLLOW | O_NONBLOCK` under a
+comment that states exactly what that flag is worth — *"the difference between a refusal and a HANG… an fstat
+that decides the bound is never reached."*
+
+**MEASURED**, 10 s watchdog: regular file `READ 51 bytes` · directory `REFUSED` · **fifo, no writer
+`>10s DID NOT RETURN`** · fifo, writer attached `REFUSED`. **The refusal fires for every entry type EXCEPT the
+one it was written for.** And on the boot path (`OpenSealedDB`, site 1): `OpenSealed HAS NOT RETURNED after
+20s`, leaving `/Volumes/sc-p45boot-a6d574f1` mounted with nobody holding a handle.
+
+**Why §1-§3 could not see it, and it is this unit's own lever that blinded it.** Every row in §3's table is a
+size-tampered REGULAR FILE, because `brPlantSparse` is the only instrument this unit has and a sparse file is
+the only thing it can lie about. The entry-type refusal MOVED into `ReadWhole` in the round that closed
+`24COST-P2` and **no fixture followed it** — `grep -rl Mkfifo gates/` returns only the two DESTRUCTION units.
+**A unit whose fixtures can vary one axis will gate one axis however many rows its table has.**
+
+### FROZEN — the additional obligations
+
+**BR-5 — THE READ REACHES ITS ENTRY-TYPE DECISION FOR EVERY ENTRY TYPE, INCLUDING ONE WITH NO PEER.** The
+descriptor is obtained in a way that cannot block on the object being classified, and the non-return case is
+observable. *A refusal that exists and is not reached is not a defence; it is a comment
+(`docs/04` #5).*
+
+**BR-6 — BR-4 EXTENDS TO THE EXIT THAT IS NOT AN EXIT.** No `sc-*` volume is left mounted that nobody holds a
+handle to, for an invocation that **never returns at all** — not only for return and unwind. *BR-4 was frozen
+per-EXIT and a hang is not an exit: it does not return, it does not unwind, and no `defer` in the call runs.
+This is `24COST-P1`'s own law — an enumeration is short by whichever case is added next — fired at BR-4 one
+round after BR-4 was written.*
+
+**ANTI-VACUITY.** `G-BR-d` stands unchanged and is the arm: a genuine loadout, a genuine DEK blob and an
+ordinary sealed mission must still load, be inspected and open. A read that refuses real artefacts bricks
+boot on sites 1, 5 and 6.
+
+### What §4's gates observe
+
+| the input | result | gate |
+|---|---|---|
+| a **FIFO with no peer** at the loadout path (site 2, **boot**) and at the DEK-blob path (site 4) — two different trees, because BR-3's one home is a claim about the CLASS | the call **RETURNS** inside the bound, with a non-nil error that NAMES the path | `G-BR-e` |
+| the same FIFO **with a writer attached** | refused, legibly | `G-BR-f` control |
+| a FIFO at the sealed-store path, through `OpenSealed`, with a volume census either side | if it does not return, **no `sc-*` volume is left mounted** | `G-BR-g` |
+
+**THE ASYMMETRY OF -e AND -f IS THE WHOLE CONSTRUCTION, and the builder named the trap twice before this
+file existed** (`REPORT-H-p10-3-runner-builder.md` §5): **a fifo fixture must attach a writer to get any
+answer at all, and attaching the writer is exactly what hides the defect.** Both existing fifo fixtures in
+this tree do that. So `G-BR-f` is not decoration — without it, `G-BR-e`'s red could be read as *"this product
+has no entry-type refusal"*, which is a different and larger claim; and without `G-BR-e`, `G-BR-f` is the
+green that has been available all along.
+
+**THE BOUND IS IN THE GATE, NOT IN THE RUNNER.** `timeout(1)` does not exist on macOS — a target wrapped in
+it exits 127 and the runner reports **exit 0**, a suite that never ran reading as a clean pass, a recorded
+gotcha that has cost this project a whole pass. `gates/zeroize-staging/g_stg_terminates_test.go` solved the
+same problem for the destruction side. The goroutine that does not return is **left blocked, deliberately**:
+that is what the daemon does, and a fixture that could cancel it would be measuring a call the product does
+not make.
+
+**MEASURED at HEAD `01dac3b2`:**
+
+```
+G-BR-e  the loadout manifest   DID NOT RETURN within 8s      RED   (boot path)
+G-BR-e  the wrapped-DEK blob   DID NOT RETURN within 8s      RED   (a second tree — the CLASS, not a site)
+G-BR-f  writer attached        REFUSED, legibly              GREEN "it is a named pipe (fifo) and not a
+                                                                   regular file … It was NOT read"
+G-BR-g  OpenSealed             DID NOT RETURN, and left [/Volumes/sc-gbrgprobe-29cafedf] mounted     RED
+        cleanup                detached=[/Volumes/sc-gbrgprobe-29cafedf] errs=[]
+```
+
+`G-BR-f`'s green **is the finding stated in the product's own words**: the refusal is present, correct and
+well-written, and nothing on the shipped path can reach it.
+
+### What §4 does NOT observe, said out loud
+
+- **`24COST-P5` (MED) — the unbounded `io.ReadAll(resp.Body)` in `services/inference/ollama.go`.** BR-1's
+  class is whole-**FILE** reads of an artefact this process did not create (§1), and a response body is not a
+  file: `brPlantSparse` has no analogue for it, since a body has no `stat` to lie about. **The row is right
+  that the honest class is *whole-object reads of things this process did not produce*, and widening BR-1 to
+  that is a class re-freezing and not a violation of what is frozen** — recorded here as the next amendment
+  rather than smuggled in, because widening a frozen obligation in the same pass that gates three others is
+  how an obligation acquires an unreviewed seam. **The fixture is named:** an `httptest` server that answers
+  the generate/embed call with `Transfer-Encoding: chunked` and never stops, asserting the call returns and
+  names what it refused — the same shape as `G-BR-e`, with the bound in the gate.
+- **`24COST-P6` (LOW).** The row is an argument about what an ADMITTED read costs (`ReadWhole` at 2.06× its
+  bound), and `gates/zeroize-staging` §13 offers that argument in place of gating the untestable
+  `runtime: out of memory` regime. `G-STG-t`/`G-STG-u` measure what a REFUSAL costs; nothing measures what an
+  admission costs. Not gated here and not dismissed: it is a measurement obligation on `zeroize-staging` §13's
+  reasoning, and it belongs in the amendment that widens BR-1, where the allocation instrument already exists.
+- **Sites 5-8**, unchanged from §3: `package main`, carried by BR-3, still owed.
+
+---
+
 ## Change log (`docs/06` §3)
 
 | # | Date | Change | Reason |
 |---|------|--------|--------|
+| 3 | 2026-07-30 | **§4 added: a refusal PRESENT is not a refusal REACHED.** BR-5 and BR-6 frozen; `G-BR-e` (two sites, two trees) and `G-BR-g` authored **RED at HEAD**, `G-BR-f` GREEN as the control that proves the refusal exists. `24COST-P5` and `24COST-P6` recorded as the next amendment with the fixture named. | OPEN-FINDINGS **`24COST-P4`** (HIGH), prover pass 45. **This unit's own instrument is what blinded it:** `brPlantSparse` can only lie about a regular file's size, so every row in §3 is a regular file, and the entry-type refusal moved into `ReadWhole` in the very round that closed `24COST-P2` with no fixture following it. The defect is `docs/04` #5 in its purest form — a defence that exists, is correct, is documented at length in its own source, and cannot be reached from the shipped path — and it hangs the BOOT under launchd `KeepAlive`, where there is no crash, no restart, no exit code and no terminal (`docs/00` §5) to find it with. **BR-6 fires this round's own law at last round's obligation:** BR-4 enumerated exits, and a hang is not an exit. |
 | 2 | 2026-07-30 | **AT ACCEPTANCE.** (a) §1's site table amended: **nine sites**, row 8 marked as **two reads**, and `Seal`'s read of its own working path recorded as MEASURED out of the class with both conditions under which that stops being true. (b) §3 gains one *does NOT observe* entry: **the `+1` overshoot detector is ungated**, with the measurement and the named fixture that would see it. (c) `G-BR-b` and `G-BR-c` given **separate mission ids** — a gate change, reason recorded. (d) `G-BR-a`/`G-BR-b`/`G-BR-c`/`G-BR-d` **mutant-certified 4/4 RED**. | (a) and the `Seal` note are builder holes **`H-r10-2`** and **`H-r10-6`**, both right. `H-r10-2` is this section's own law fired at this section: it wrote down *the class is enumerable by grep* and then enumerated from the row, which is how the ninth site was missed — §1 is the document a future round greps INSTEAD of grepping. (b) was found by writing `g-br-d`'s mutant and asking §4's question — *what would a defect look like that this cannot see?* — of the one line `g-br-d` is required to leave standing. (c) is builder hole **`H-r10-5`**: the two gates shared `gbrprobe` while `G-BR-c`'s census asserts `len(before) == 0`, so without `-p 1` one gate reads the other's scratch as a leak and reports FIXTURE FAILED where there is no defect. |
 | 1 | 2026-07-30 | Unit created. BR-1…BR-4 frozen over the eight-site class; `G-BR-a`/`G-BR-b`/`G-BR-c`/`G-BR-d` authored; no signature frozen, with the argument recorded; sites 5–8 recorded as unobserved and owed. | OPEN-FINDINGS **`24COST-P2`** (MED), prover pass 44. **The class is the finding.** `24COST-P1` was gated, built and accepted at one call site, and the round's own law — *a fix landed at one call site is a hypothesis about a class, and the class is enumerable by grep* — was written down in the same commit that shipped the partial fix. This unit is that law given a receptacle: the lever is the round's own, fired at every sibling a gate can reach. |

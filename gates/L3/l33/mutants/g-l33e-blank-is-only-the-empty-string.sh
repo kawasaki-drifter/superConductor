@@ -71,9 +71,12 @@ if [ "${removed}" != "2" ] || [ "${added}" != "1" ]; then
     printf '%s\n' "${d}" >&2
     exit 1
 fi
-if [ -n "$(git diff --name-only HEAD -- . ':!gates' | grep -v "^${f}$" || true)" ]; then
-    echo "mutant g-l33e-blank-only: it touched a file other than ${f}:" >&2
-    git diff --name-only HEAD -- . ':!gates' >&2
+# Scoped to the PRODUCT trees, not to the whole worktree: a root-level document that some other process left
+# dirty is not this mutant over-applying, and a guard that cannot tell those apart accuses the wrong party
+# (measured — AUDIT-LOG.md, dirty from an out-of-loop pass, failed this check on its first run).
+if [ -n "$(git diff --name-only HEAD -- api services cmd | grep -v "^${f}$" || true)" ]; then
+    echo "mutant g-l33e-blank-only: it touched a product file other than ${f}:" >&2
+    git diff --name-only HEAD -- api services cmd >&2
     exit 1
 fi
 

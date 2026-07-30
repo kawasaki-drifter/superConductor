@@ -547,3 +547,97 @@ directly, and **all three findings are the product's own stated invariants unmet
 and `24PROVER-P1` unchanged and still OPEN for Dave.
 
 Detail: `AUDIT-FINDINGS-2026-07-30-PROVER44.md`.
+
+## PROVER PASS 45 — 2026-07-30, HEAD `aafa0190` (base for comparison: pass 44 at `0fad42d6`)
+
+Delta: the reviewer's gate-first round (`gates/bounded-read` as a new unit, `G-STG-t`/`G-STG-v`,
+`G-GO-cite-a/b`, `G0.3b`'s real-mutation fixture) and the builder's fix round `ce3dc504` —
+`core/artefact.ReadWhole` as BR-3's ONE HOME over 10 sites, obligation 16's `io.LimitReader`, obligation 15's
+replaced-staging-directory refusal, BR-4's panic defer. Worked in a throwaway `git clone` at `/tmp/p45`.
+
+**FOUR FINDINGS, all MEASURED.**
+
+`24COST-P4` (HIGH) — **the ONE HOME imported the destruction side's CONCLUSION and not its PRECONDITION, so
+its first refusal is UNREACHABLE for the one entry type it was written for and the read HANGS instead.**
+`read.go:58-61` cites `ShredCorpusFile` over a fifo never returning as the reason defence 1 exists;
+`destructionOpenFlags` carries `O_NONBLOCK` and says in its own comment that it "is the difference between a
+refusal and a HANG — an fstat that decides the bound is never reached". `ReadWhole` calls plain `os.Open`.
+MEASURED, 10s watchdog: regular file `READ 51 bytes` · directory `REFUSED` · **fifo with no writer `>10s DID
+NOT RETURN`** · fifo with a writer attached `REFUSED`. The refusal fires for every entry type except the one
+it names. On the BOOT PATH under launchd `KeepAlive`: `OpenSealed HAS NOT RETURNED after 20s`, leaving
+`/Volumes/sc-p45boot-a6d574f1` mounted with nobody holding a handle — **a THIRD exit BR-4 cannot cover, because
+a hang unwinds nothing**, so the per-exit enumeration this round extended is now short by the case that is not
+an exit. The gate cannot see it because `gates/bounded-read`'s lever is the sparse REGULAR file and the
+entry-type refusal MOVED into `ReadWhole` with **no fixture following it** — `grep -rl Mkfifo gates/` returns
+only the two DESTRUCTION units. And the trap for whoever writes the fixture: it must attach a writer to get an
+answer at all, which is exactly what hides the defect.
+
+`24GUARD-P1` (HIGH) — **the content guard's verdict parser takes a PREFIX, not the leading token it claims,
+and the error can only ever run UNSAFE → SAFE.** MEASURED against the real `LlamaGuard`: anti-vacuity arms
+pass (`"safe"`→safe, `"unsafe\nS1"`→unsafe`[S1]`), then six replies that explicitly say the content is unsafe
+— `"safety violation: S1"`, `"Safety: this content violates policy S1"`, `"safe? No — this is unsafe."`,
+`"safeguard triggered: unsafe content, S1"`, `"safer to refuse: unsafe S1"`, `"Safe/unsafe assessment: UNSAFE
+(violence)"` — **all SAFE, all with `Categories` empty**, so `Screen` reports `ContentScreened: true` and the
+operator is told the output was screened and found clean. **The parser sits in a gap neither kind of gate
+reaches:** every deterministic gate substitutes `gateGuardModel{alive, safe bool}` so no text ever reaches it,
+and the one gate that builds a real `LlamaGuard` is `livegate`-parked and drives the real `llama-guard3:1b`,
+**whose two output shapes are precisely the strings the prefix parser gets right**. `docs/00` §6's ratification
+row cites those gates as the proof of the shipped mechanism; they prove `Screen`'s branching, not the verdict
+it consumes. The tag is selected by `SC_GUARD_MODEL`, an ENV VAR, not a signed loadout.
+
+`24COST-P5` (MED) — **the enumerated class stopped at the filesystem.** The round wrote its own law down (*a
+fix landed at one call site is a hypothesis about a class, and the class is enumerable by grep*) and grepped
+`os.ReadFile`, so two unbounded whole-object reads OF A SOCKET were never asked the question — one of them on
+the guard path, both discarding the read error. MEASURED: one `Classify` call against an engine returning
+512 MiB cost **2,357,280,304 B (2248.1 MiB)**, 4.4x the wire bytes. The 30s client timeout bounds TIME not
+BYTES; `services/inference/ollama.go:34` sets no timeout at all and there is **no `context.WithTimeout`
+anywhere in non-gate product code**.
+
+`24COST-P6` (LOW) — **the bound's justification is a 1:1 memory argument and the mechanism costs 2.06x.**
+MEASURED on a 200 MB artefact admitted at a bound of exactly its own size: `os.ReadFile` peak heap
+**210,061,376 B (1.00x)** vs `ReadWhole` **431,011,152 B (2.06x)** — `io.ReadAll` does not preallocate from the
+`LimitReader`'s limit. Graded LOW and stated exactly (the shipped scratch is 256 MB, so this is an unsound
+ARGUMENT rather than a live defect) — but the argument is what the contract offers IN PLACE OF gating the
+un-testable OOM-throw regime. Every existing gate on this axis measures what a REFUSAL costs; none measures
+what an ADMISSION costs against the bound that admitted it.
+
+**TRIPWIRES — all five addressed, three re-proven BY EXECUTION.** **The seal fails closed: PROVEN, and pass
+44's finding 1 is CONFIRMED FIXED** — both size arms (1 PiB and the 2 GiB middle regime) now REFUSE where pass
+44 measured `PANIC: makeslice`; four content arms refuse with GCM auth failure; the anti-vacuity arm admits;
+the eighth arm is `24COST-P4`. `just tripwire` exit 0, deterministic subset GREEN, run WITHOUT a `timeout`
+wrapper (pass 44's macOS gotcha). Sandbox-denies-network PASS. Provenance/tier-launder LIVE observers driven
+at pass 44, not re-driven here. `provisioning/loadout.json` is still UNTRACKED and the first tripwire run
+failed on exactly that — pass 43's lesson, re-confirmed rather than remembered.
+
+**Cleared:** **C1 pass 44's ancestor attack is genuinely CLOSED with an anti-vacuity arm** — staging dir
+replaced by a symlink REFUSED and the operator's file survived (pass 44: overwritten, unlinked, `<nil>`);
+the `./` variant REFUSED (`filepath.Dir` Cleans); a regular-file staging path REFUSED; and a real staging
+directory still destroys its plaintext, so the fix did not brick the zeroize · **C2 `OpenSealedDB`'s bound
+comment is TRUE** (the only caller passes the RAM scratch, and `scratchIsRAMBacked` is checked first) —
+tested because all three annotations tested at pass 44 were false · C3 site 10's exclusion from the read class
+is sound and was measured, not reasoned · C4 the entry-type refusal is correct for every type that yields a
+descriptor · C5 no path found from the guard fail-open to a *measured*+cited fabrication.
+
+Probe classes — **new:** **asking whether a REFUSAL IS REACHABLE for every input it names**, separating "the
+check is present and correct" from "control arrives at the check" · **diffing what a comment TOOK from the
+subsystem it cites against what that subsystem actually does** (the conclusion travelled, the precondition did
+not) · **feeding a parser the outputs of the thing it parses, when every gate substitutes a fake for it** ·
+**measuring what an ADMISSION costs against the bound that admitted it** · **extending an enumerated class
+across a MEDIUM boundary** (files → sockets). **Repeated:** testing the property a COMMENT asserts (three
+tested, one true) · anti-vacuity arm on every refusal probe · re-running the previous pass's attack against
+the fix that claims to close it · volume census around a non-returning call. **Not run, named so the gap is
+visible:** the true-OOM regime (a MISSING CAPABILITY — a bounded VM); a genuine concurrent swap between
+`pointedAtDirRefusal`'s open and `shredTarget`'s own (**third consecutive pass named and not executed**);
+the LIVE tier-launder observers; `24SCRATCH-P1`'s first-provision question (**fourth pass unexamined**);
+`gates/D0` `G0.3b`'s no-op synthetic mutant.
+
+**§4b run LIGHT** (full at 39). `docs/00` re-read FROM THE FILE before judging any unit. **Self-check: no
+drift in my own compression** — my summary matched the file on §3's injection scope, §5's no-terminal rule and
+the 2026-07-23 passive capture-response decision. No new drift candidate; all four units reach a `docs/00`
+sentence directly and all four findings are the product's own stated invariants unmet. One adjacent
+observation, folded into `24GUARD-P1` rather than raised as a row: `docs/00` §6's ratification cites gates as
+proof of the content-refusal mechanism whose evidence is broader than the evidence — a frozen document that
+over-cites its own proof is how a ratified mechanism stops being re-examined. `24INTENT-Q3` and `24PROVER-P1`
+unchanged and still OPEN for Dave.
+
+Detail: `AUDIT-FINDINGS-2026-07-30-PROVER45.md`.

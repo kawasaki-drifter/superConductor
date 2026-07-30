@@ -1099,3 +1099,99 @@ probe binaries and mutations torn down. Live-tree execution was limited to `go t
 `just tripwire`.
 
 Detail: `AUDIT-FINDINGS-2026-07-30-PROVER50.md`.
+
+---
+
+## PROVER PASS 51 — `572ebf26` (2026-07-30) — the exam deleted a tracked file and called it green, and `gates/D0` is RED at HEAD
+
+**Range `5a3353e9..572ebf26`.** **Zero production Go again** — the reviewer's `F-r13-1` triage / `24CITE-P2`
+acceptance plus builder round 16, whose two items are both edits to `scripts/mutants.sh`. So **the instrument
+that decides *done* for every other unit was the unit under test**, and it is where all three defect rows are.
+
+**THREE ROWS `OPEN · REVIEWER lane`, ONE `OPEN · OPERATOR lane` (a §4b question, not a defect). Two of the three
+defects are regressions this round's own fixes introduced**, which is the whole argument for the pass.
+
+**`24RUN-P4` (HIGH): a rename-shaped mutation leaves the tracked file DELETED and the sweep prints `rc 0`.**
+`restore_tree`'s new partition splits the dirty set by existence-at-base on the premise that one entry is one
+path — and **`git diff HEAD --name-only` performs RENAME DETECTION and prints only the destination**
+(`git status` shows `R  LICENSE -> LICENSE.moved`; `--name-only` shows `LICENSE.moved` alone). The created-path
+arm removes the destination; the source is never in the set, so it is never restored. Measured on a clean tree
+at HEAD, synthetic 1-gate:1-mutant unit: `all 1 recorded mutant(s) … still apply` / `rc=0`, tree left
+`D  LICENSE`, **both paths gone**. **Two-arm control ON THE FIX:** pre-fix (`a3f0ade5`) leaves the rename live
+but the **content intact**; post-fix (`572ebf26`) leaves the **content gone**. *The fix converted a poisoned
+tree into a deleted file.* The one diagnostic the builder added never prints — `applies_cached` routes all of
+`mutant_applies` into a log `verify_applies` reads **only on failure**, so destruction under a SUCCEEDING
+mutant is silent. No mutant has this shape today (hence HIGH, not CRITICAL) — but the runner's own doctrine
+**requires** a created path to be `git add`ed, `G0.2b` was declared certifiable on that basis, and **the mutation
+that observes a ONE-HOME property is a MOVE**.
+
+**`24RUN-P5` (HIGH): `gates/D0` is RED at HEAD and the round reported `0 rot / 40-40 RED / 52 ok`.** One
+captured whole `just gates` run: **51 ok, 2 FAIL** — `antipattern` (the intended A03 ledger RED, still 14) and
+**`D0`**, at **39/40**, because `g03b-missing-is-not-a-hard-stop.sh` FAILED TO APPLY: its guard requires exactly
+one `MISSING mutants for` emitter in `scripts/mutants.sh` and there are now two. **The second is PROSE** —
+a comment added by the **REPORT commit** `572ebf26` in a **comment-only** 25-line correction. Bisected:
+1 emitter / 0 rot at all four prior commits, **2 / 1 at `572ebf26`**; `-run TestG03c` is **`ok` at `4810ca78`**
+and **`FAIL` at HEAD**. Two structural reasons it survived: **a round's evidence is gathered one commit before
+the commit that publishes it**, and **`G0.3b` has two mutants naming one test**, so `--verify-coverage` prints
+the ROT lines and then `all gates in gates/D0 have a recorded mutant that still applies` in the SAME run — the
+rot never enters the `MISSING` set. And the mechanism is `24COST-P7`'s banked lesson (*a doc comment quoting
+the code defeats a textual count*) re-created in the same file; `g02c`, written the same round, **does** anchor.
+
+**`24MUT-P9` (MED): a NO-OP still counts as coverage on the per-GATE route.** `mutant_applies`' header, rewritten
+this round, declares NO-OP *"A DISQUALIFICATION FROM COVERAGE as of 2026-07-30"* and calls the old exemption
+*"the last carve-out … sitting inside the mechanism built to catch it."* `verify_coverage:529` disqualifies
+**only rc 1**. Two-arm control on one synthetic unit, identical but for exit mode: ROT → `MISSING mutants for:
+TestGP51_Probe`; NO-OP → `all gates … have a recorded mutant that still applies`, with the disqualification and
+the covered verdict in the same run. The change touched the producer and two of three consumers; **`id_evidence`'s
+new strict rc-0 rule is bypassable one line later**, because an `id_evidence` failure falls THROUGH to this route.
+
+**`24PLAN-P1` (OPERATOR lane, a QUESTION):** every remaining item in `docs/00`'s frozen v1.0 completion set
+appears to need a hardware session no role in the loop can hold, and the builder has now recorded **seven
+consecutive measure-report-stop passes**. The chain `scripts/mutants.sh` → `docs/03` §3 → `docs/00` §3 is sound
+in two links with nothing loop-introduced — **not drift** — but whether seven such passes is *patience* or
+*drift by exhaustion of reachable work* is Dave's to adjudicate, not mine.
+
+**TRIPWIRES — all five re-run at HEAD by execution; `just tripwire` deterministic subset GREEN, every line
+printing its own OBSERVED count.** Seal fails-closed: `G_L23j/m/n/p` green, **`TestG_L23[abcd]_` UNREACHABLE —
+the SEP will not issue a key, 1 ran / 3 skipped**. Sandbox: `G12g`/`G12j` green, **network-denial ENFORCEMENT is
+`livegate` and did not run**. Provenance never launders: `G12g` green; the tier half `G13e` did not run.
+Append-only: `G22a`/`G22g`/`G_L22h_` green — **caveat unchanged, `g-l22h-verify-noop` is PROSE ONLY**. Loopback
+file read: `gates/STORE` green — **caveat unchanged and it is the load-bearing half, `24SEC-2` is live**.
+**Tripwires 1 and 2 remain unreachable for this loop's entire automated history (`24TRIP-P11`'s shape).**
+**One thing DID change and it is not a tripwire regression: the deterministic SUITE is no longer green (§2);
+`just tripwire` passes because its standing subset excludes `gates/D0`.**
+
+**§4b run in FULL (owed since pass 39); `docs/00` re-read FROM THE FILE first.** No drift in my summary of the
+intent — pass 49's and pass 50's corrections both still hold against the file. **The self-check earned its
+keep: I nearly filed a FALSE drift row.** *"The loop has stopped touching the product"* is true of the 18
+commits since my last pass (zero non-gate `.go`) and false at any honest scale — per whole day, 2026-07-26..30:
+10/28, 17/45, 7/90, 15/126, **20/120** commits touched production Go. The dry window is the tail of a 120-commit
+day. **A prover whose view is the diff since its own last pass will read every instrument-hardening round as
+capitulation.**
+
+**PROBE CLASSES — NEW:** **probe the fix's ADJACENT SHAPE, not the shape it was written for** — when a fix
+partitions a set, probe the element belonging to both halves · **ask what the runner's own data source has
+already collapsed** (`--name-only` collapses a rename to one path; the premise fails below any reasoning about
+the code) · **two-arm control on the FIX, pre-commit vs post-commit** — what converts *"this is broken"* into
+*"this round broke it"* · **re-measure the round's own evidence AT HEAD, including the commit that publishes the
+report** · **diff a round's declared rule against EVERY consumer of it** · **count the whole run, never `tail`
+it** — the recorded gotcha bit inside this pass and hid `gates/D0` above the cut · **measure your own drift
+hypothesis at a scale wider than your context window**. **REPEATED:** synthetic 1-gate:1-mutant unit for
+attribution · bisect the round commit-by-commit · tree-wide `--verify-applies` on a COMMITTED tree · tripwire
+execution · reading the builder's own header as a blind-spot map. **CLEARED:** `restore_tree` against `create`
+(genuinely fixed, incl. the following mutant and the created directory) · `gate_is_livegate` cannot be fooled by
+prose · its word-boundary regex WOULD match a negated `&& !livegate` constraint — **latent, no such constraint
+in the tree** · tree-wide rot state (one rot, no no-ops, no self-mutations) · A03 still **14** · the rename
+destruction does not reach the object store, and `snapshot_dirty` still protects uncommitted work.
+**NOT RUN, named:** `24SCRATCH-P1`'s cross-uid read (**TENTH** pass — a missing capability, not a to-do) · the
+LIVE seal/SE twins and the sandbox enforcement arm · `gates/D0` under `--apply-live` · six of eight
+`24TRIP-P11` parked LIVE entries · the true-OOM regime · **the four pass-49 and two pass-50 rows, deliberately**
+— production Go is byte-identical since `111fcac7`, so each stands as filed · **`--apply-all`/`--apply-live`
+against a rename-shaped mutant: `restore_tree` is shared by all paths so the destruction is EXPECTED there,
+expected and NOT measured.**
+
+**Process:** three rows carry `OPEN · REVIEWER lane` and one `OPEN · OPERATOR lane` — routing only; closure is
+Dave's. Work was done in a disposable `/tmp/pv51` clone, restored to `572ebf26` and verified clean; every probe
+unit, probe commit and mutation torn down. Live-tree execution was limited to `just gates` and `just tripwire`.
+
+Detail: `AUDIT-FINDINGS-2026-07-30-PROVER51.md`.

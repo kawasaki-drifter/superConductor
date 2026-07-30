@@ -261,6 +261,12 @@ verify_applies() {
 # THAT DO NOT EXIST, in the same line as one that does — and a coverage check that cries wolf gets its output
 # skimmed, which is the argument F-vc-1 already wrote into this function.
 #
+# CORRECTED 2026-07-30 (F-r16-1, builder). The mechanism in that paragraph was wrong, and wrong in the
+# direction that matters: `id_evidence` did not short-circuit on finding a `.sh`, it short-circuited on the
+# `.gate` SIBLING (see that function's header). So the mask was not "one rot deep" — it was UNCONDITIONAL,
+# because no rot could ever reach the per-GATE scan. The claim above is true again as of this commit, which
+# is exactly why the lexer had to be in place first: fixing `id_evidence` is what makes this hazard live.
+#
 # WHY THIS IS A LEXER AND NOT A BACKTICK-PARITY TRACKER. The two directions are not symmetric: a phantom name
 # can only ADD to `uncovered` (a false ACCUSATION), while a scanner that mis-tracks its state SKIPS a real
 # declaration (a false COVER) — the failure this whole mechanism exists to prevent. A parity tracker was
@@ -432,7 +438,16 @@ verify_coverage() {
     # next, with the uncovered tally unchanged both times. Non-`.sh` evidence (a livegate dir's
     # box-deferred `.md` notes) is unchanged and still counts, exactly as 24MUT-P2 left it: there is
     # nothing to apply in a note, and narrowing that here would flip units this amendment is not about.
-    if [ "${id}" != "g" ] && id_evidence "${mut_dir}" "${id}"; then
+    #
+    # AMENDED 2026-07-30 (F-r16-1, builder — the SAME DAY, and it is the correction to the paragraph
+    # directly above). "A `.sh` mutant counts as coverage only if it still APPLIES" was not true on this
+    # path when it was written and was not true for the two rounds it has been quoted since: the `.gate`
+    # sibling short-circuited id_evidence before any `.sh` was examined. The amendment was real and its
+    # measurement was real; it simply never executed here. The whole mechanism is in id_evidence's header,
+    # including why the `.md` narrowing REVIEW-F-r13-1-24CITE-P2.md §4b asked for could not be applied on
+    # its own. The third argument is the gate file, because livegate-ness is a property of the GATE, not of
+    # the directory it sits in — gates/L2.4 holds both livegate and deterministic gates.
+    if [ "${id}" != "g" ] && id_evidence "${mut_dir}" "${id}" "${gate}"; then
       continue # a mutant file prefixed by a gate id that actually identifies a gate — covered
     fi
     # Fallback for a WHOLE-DIR gate whose mutants use a dir-specific prefix, not the gate-file id:
@@ -534,18 +549,83 @@ verify_coverage() {
   return 0
 }
 
-# id_evidence: is there an id-prefixed mutant that counts as coverage for this gate? A `.sh` counts only
-# if its mutation still lands; anything else counts as it always did. See the amendment note in
-# verify_coverage for why the two kinds are treated differently.
+# gate_is_livegate: does this gate FILE carry the `livegate` build constraint? The discriminator for the
+# one carve-out in id_evidence, and it reads the `//go:build` line and nothing else.
+#
+# NOT a grep of the file, and the difference is not theoretical: `grep -l livegate gates/*/g*_test.go`
+# returns 35 files here, and gates/D0/g06_tripwire_honesty_test.go is one of them — the word appears in its
+# prose TEN times and its constraint is `//go:build gate`. It is a deterministic gate. A carve-out keyed on
+# that grep would hand the "nothing can be applied in CI" exemption to a gate that runs in CI every round,
+# which is the whole defect this function exists to close, re-created by the fix for it. docs/04: comments
+# are not evidence — two reviewer mutants have already died on prose that described behaviour the code did
+# not have.
+#
+# The scan stops at `^package `, because that is where Go stops honouring build constraints: a `//go:build`
+# line below the package clause is an ordinary comment, and one inside a raw-string literal (this project
+# writes whole synthetic gate packages that way — see gate_tests) is not even that. Measured across the
+# tree: every g*_test.go carries its constraint on line 1, and there is no legacy `// +build` anywhere, so
+# the stop condition changes no verdict today. It is here so that it cannot start changing them silently.
+gate_is_livegate() {
+  gil_f="$1"
+  [ -f "${gil_f}" ] || return 1
+  gil_line="$(sed -n '/^package /q; /^\/\/go:build/{p;q;}' "${gil_f}")"
+  [ -n "${gil_line}" ] || return 1
+  # word-boundary, so a hypothetical `notlivegate` or `livegate2` term never satisfies it
+  printf '%s\n' "${gil_line}" | grep -Eq '(^|[^A-Za-z0-9_])livegate([^A-Za-z0-9_]|$)'
+}
+
+# id_evidence: is there an id-prefixed mutant that counts as coverage for <gate file>? A `.sh` counts only
+# if its mutation still lands. A `.gate` is not evidence at all. Anything else — prose — counts only for a
+# livegate gate, the one case where there is genuinely nothing a CI run could apply.
+#
+# REWRITTEN 2026-07-30 (F-r16-1, builder, MEASURED — and the measurement is why the shape is not the one
+# REVIEW-F-r13-1-24CITE-P2.md §4b asked for). That row asked for one change: narrow the non-`.sh` arm to
+# livegate. Applied literally to the old body it would have flipped EVERY id-carrying gate in the tree to
+# MISSING, because of a defect the row had not seen:
+#
+#   The old `case` had two arms, `*.sh` (applies-checked) and `*)` (counts unconditionally). Every mutant
+#   in this tree has a `.gate` control file — 346 `.sh`, 346 `.gate`, zero unpaired in either direction —
+#   and `.gate` sorts BEFORE `.sh`. So for every id the first glob hit was the `.gate`, it fell into `*)`,
+#   and the function returned 0 having never looked at the mutant.
+#
+# **The applies-check on this path had therefore never run once.** The H-p4-5 amendment in verify_coverage
+# ("a `.sh` counts as coverage only if it still APPLIES") was live only on the per-GATE fallback route and
+# was dead code here from the day it landed. Measured end-to-end in a throwaway clone at f0169194, rotting
+# g05d the realistic way — rename the local in Names() from `out` to `names`, product behaviour identical:
+#
+#   g05d-names-from-the-ledger.sh: ROTTED — the mutation no longer applies to the source it targets.
+#   ROT in gates/D0: ... the gate it certified is certified by nothing.
+#   all gates in gates/D0 have a recorded mutant that still applies       <-- SAME RUN, next line
+#
+# Two adjacent lines of one run contradicting each other, and the coverage verdict is the false one. That
+# is docs/04 #3 — a check that checks nothing and reports success — on a third distinct route into this
+# function, after 24MUT-P2 (the `ls -A` fallback) and F-r13-1 (the per-file collapse).
+#
+# So `.gate` is now skipped outright. It is not weaker evidence than a `.sh`; it is not evidence at all —
+# it is the `-run` pattern belonging to a `.sh`, and treating a mutant's own control file as proof that the
+# mutant works is circular. The `.sh` beside it is what decides, and it decides by APPLYING.
+#
+# Census before landing, over every id-carrying gate file, asking what this function matches with `.gate`
+# skipped: exactly TWO are not covered by a `.sh` first. gates/L1.3/g13_live_serving_test.go matches
+# g13a-query-blind-retrieve.md and is `//go:build livegate` — the carve-out's one intended case, preserved.
+# gates/L2.4/g24i_deterministic_stages_test.go matches nothing (the .md that falsely certified it was
+# deleted at 907c0344 and its five real replacements are named g-l24i-*), so it falls through to the
+# per-GATE check, which certifies it correctly. No other gate in the tree relies on prose.
 id_evidence() {
-  ie_dir="$1"; ie_id="$2"
+  ie_dir="$1"; ie_id="$2"; ie_gate="$3"
   for ie_f in "${ie_dir}/${ie_id}"*; do
     [ -f "${ie_f}" ] || continue
     case "${ie_f}" in
+      # The mutant's own control file. Never evidence — see the header.
+      *.gate) continue ;;
       # ONLY 0 is evidence. 1 is ROTTED (or self-mutating); 3 is a NO-OP, and a mutant that mutates nothing
       # certifies nothing — that used to read `-ne 1`, i.e. a no-op counted as coverage. See mutant_applies.
       *.sh) applies_cached "${ie_f}"; [ "$?" -eq 0 ] && return 0 ;;
-      *) return 0 ;;
+      # Prose. A livegate gate cannot be applied in CI at all, so a box-deferred note is the only evidence
+      # that can exist for it (24MUT-P2 wrote the carve-out for exactly that). For a DETERMINISTIC gate a
+      # note is a report, and G0.3c's own doc comment says what a report is worth: "the reviewer SAYING he
+      # ran them. That is a report." Four deterministic G24i gates were certified by one (§4b).
+      *) gate_is_livegate "${ie_gate}" && return 0 ;;
     esac
   done
   return 1

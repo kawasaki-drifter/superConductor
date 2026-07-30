@@ -108,21 +108,27 @@ refuse_on_index_lock() {
 # GATE and returns no verdict about RED — that is --apply-all's job and it costs minutes; this costs one
 # perl and two git calls.
 #
-# The three ways a mutant can be rotted are kept apart, because they need different repairs — and,
-# deliberately, they do not all carry the same weight here:
+# The three ways a mutant can be rotted are kept apart, because they need different repairs. ALL THREE ARE
+# NOW DISQUALIFYING, which for one round the third was not:
 #   ROTTED (1) the script exited non-zero — its anchor, its post-check or its guard no longer matches.
 #              This is the measured rot mode, all six of 24STAGE-P5's and all three of the round before.
 #   SELF   (1) it modified the gate dir it certifies — theatre, refused exactly as in apply_one.
-#   NO-OP  (3) it exited 0 and changed nothing. REPORTED AND COUNTED, but NOT a failure and NOT a
-#              disqualification from coverage, and the reason is a gate rather than a judgement:
-#              gates/D0's G0.3b certifies the covered DIRECTION of --verify-coverage with a synthetic
-#              mutant that is `#!/bin/sh\nexit 0` — a no-op by construction — and its scratch dir is
-#              untracked, so no mutation written there could ever show up in `git diff HEAD` either.
-#              Making a no-op disqualifying reds that gate, and gates/D0 is not the builder's to edit
-#              (docs/03 §4). --apply-all still refuses a no-op outright (return 3), so the class is
-#              enforced where it was already enforced; here it is made VISIBLE. Recorded as H-p5-6 in
-#              REPORT-24STAGE-P5-builder.md, with the one-line change to G0.3b that would let it be
-#              load-bearing — which is a change to a gate, so it is the reviewer's to make, or not.
+#   NO-OP  (3) it exited 0 and changed nothing. A DISQUALIFICATION FROM COVERAGE as of 2026-07-30, with a
+#              distinct exit code kept because it needs a distinct repair: a rotted mutant needs a new
+#              anchor, a no-op needs a mutation.
+#
+# WHY IT WAS NOT, AND WHY IT NOW IS. `--apply-all` always refused a no-op outright, but COVERAGE — the check
+# that decides whether a gate is certified by anything — exempted it, and the exemption was not a judgement.
+# gates/D0's G0.3b certifies the COVERED direction of --verify-coverage with a synthetic mutant, and that
+# mutant was `#!/bin/sh` + `exit 0`: a no-op by construction, in an untracked scratch dir, so no mutation it
+# wrote could have shown up in `git diff HEAD` either. Making a no-op disqualifying RED THAT GATE.
+#
+# So THE LAST CARVE-OUT FOR *a mutant that mutates nothing and reports success* — docs/04 #3, and the defect
+# this mechanism exists to catch — was sitting inside the mechanism built to catch it. The builder measured
+# that and recorded it three times (H-p5-6, H-r8-3, H-r9-7) naming the one line that would unblock it, and
+# could not make the change: gates/ is not the builder's (docs/03 §3). The reviewer landed it at ee0a5262 —
+# G0.3b's synthetic mutant now performs a REAL mutation of a TRACKED fixture
+# (gates/D0/fixtures/g99-synthetic-target.txt) which restore_tree puts back. This is the other half.
 # Echoes one line per mutant on stdout; returns 0 when the mutation still lands.
 mutant_applies() {
   ma_msh="$1"
@@ -160,8 +166,9 @@ mutant_applies() {
   ma_post="$(cd "${root}" && git diff HEAD | git hash-object --stdin)"
   restore_tree "${ma_head}" "${ma_snap}"; rm -rf "${ma_snap}"
   if [ "${ma_pre}" = "${ma_post}" ]; then
-    echo "  ${ma_name}: NO-OP — it applied and changed nothing (reported, not a hard stop here;"
-    echo "           --apply-all refuses it). A mutant that mutates nothing certifies nothing."
+    echo "  ${ma_name}: NO-OP — it exited 0 and changed nothing. A mutant that mutates nothing certifies"
+    echo "           nothing, so it does not count as coverage. The repair is a MUTATION, not a new anchor:"
+    echo "           an anchor that no longer matches exits non-zero and is reported as ROTTED instead."
     return 3
   fi
   echo "  ${ma_name}: applies"
@@ -207,7 +214,7 @@ verify_applies() {
     applies_cached "${va_msh}"
     case "$?" in
       0) ;;                                   # the mutation still lands
-      3) va_noop=$((va_noop + 1)); va_report=1 ;;
+      3) va_noop=$((va_noop + 1)); va_fail=1; va_report=1 ;; # a no-op certifies nothing — 2026-07-30
       *) va_fail=1; va_report=1 ;;
     esac
     if [ "${va_report:-0}" -eq 1 ] && [ -n "${ap_cache:-}" ]; then
@@ -220,14 +227,14 @@ verify_applies() {
     return 0
   fi
   if [ "${va_fail}" -ne 0 ]; then
+    if [ "${va_noop}" -ne 0 ]; then
+      echo "ROT in ${dir}: ${va_noop} recorded mutant(s) applied and MUTATED NOTHING (see above), so the"
+      echo "gate they certified is certified by nothing — docs/04 #3 wearing a mutant's name."
+    fi
     echo "ROT in ${dir}: a recorded mutant no longer applies, so the gate it certified is certified by"
     echo "nothing. Re-author it against the source as it now stands — this is the reviewer's file"
     echo "(docs/03-METHOD.md §3); the builder reports it and does not repair it."
     return 1
-  fi
-  if [ "${va_noop}" -ne 0 ]; then
-    echo "all ${va_n} recorded mutant(s) in ${dir} still apply (${va_noop} changed nothing — see above)"
-    return 0
   fi
   echo "all ${va_n} recorded mutant(s) in ${dir} still apply"
   return 0
@@ -368,8 +375,9 @@ id_evidence() {
   for ie_f in "${ie_dir}/${ie_id}"*; do
     [ -f "${ie_f}" ] || continue
     case "${ie_f}" in
-      # 1 is ROTTED (or self-mutating) and is not evidence; 0 and 3 both are. See mutant_applies.
-      *.sh) applies_cached "${ie_f}"; [ "$?" -ne 1 ] && return 0 ;;
+      # ONLY 0 is evidence. 1 is ROTTED (or self-mutating); 3 is a NO-OP, and a mutant that mutates nothing
+      # certifies nothing — that used to read `-ne 1`, i.e. a no-op counted as coverage. See mutant_applies.
+      *.sh) applies_cached "${ie_f}"; [ "$?" -eq 0 ] && return 0 ;;
       *) return 0 ;;
     esac
   done

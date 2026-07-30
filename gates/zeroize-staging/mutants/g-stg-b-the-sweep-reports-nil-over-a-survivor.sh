@@ -43,9 +43,9 @@ if ! perl -0ne 'exit(/for _, e := range sc.prunable \{
 fi
 # ...and no OTHER path may report a failed DESTRUCTION, or the gate would go red for a reason this mutant
 # did not cause. Exactly one shredClassified call site (this loop's), and it is now the discarding one.
-if [ "$(grep -c 'shredClassified(' "$f")" -ne 1 ] || ! grep -qF '_ = shredClassified(sc.root, e)' "$f"; then
+if [ "$(grep -c 'shredClassified(sc.root,' "$f")" -ne 1 ] || ! grep -qF '_ = shredClassified(sc.root, e)' "$f"; then
     echo "mutant g-stg-b: expected exactly one shredClassified call site and for it to discard its error, found:" >&2
-    grep -nF 'shredClassified(' "$f" >&2
+    grep -nF 'shredClassified(sc.root,' "$f" >&2
     exit 1
 fi
 # The REPORTING paths that are not the destruction's own must be intact — the refusals and the look-errors.

@@ -64,14 +64,54 @@ func dbWorkingSet(path string) []string {
 // the product, with the boot sweep reaching every regular file under the staging path unbidden at every
 // boot. Two things answer it here: overwriteInWindows bounds the WORKING SET, and overwriteInfeasible
 // refuses — before the unlink — an artefact whose overwrite this volume could never carry out.
+//
+// AND WHAT IT MAY NOT TOUCH IS NOW PART OF THE CONTRACT TOO (OPEN-FINDINGS 24STAGE-P6,
+// gates/zeroize-plaintext/CONTRACT.md §6 obligations 11 and 12), AND THIS IS THE FUNCTION THE BOUND
+// BELONGS TO. Every containment bound this product had lived in scanStagingDir — which ONE of the six
+// callers of this function performs. ShredCorpusFile -> shredDBFiles -> shredFile has no traversal on its
+// path, so 24STAGE-P3's and 24STAGE-P4's measured defects were reachable again, at a different call site,
+// WITH THEIR FIXES IN PLACE AND GREEN: a symlink planted at <staging>/corpus.db.staging (or at a SIDECAR
+// name — shredDBFiles hands four fixed paths to this function per call), or a hard link, gave <nil> with the
+// operator's file outside the staging directory overwritten with crypto/rand and unlinked. End to end on
+// the shipped binary: POST /v1/provision/ingest answered HTTP 422 "nothing written" while their file became
+// 1984 bytes of crypto/rand. THE SAME BOOT THAT PRINTED A PARAGRAPH EXPLAINING THAT FOLLOWING THAT LINK
+// WOULD BE CATASTROPHIC FOLLOWED IT ON THE NEXT REQUEST — and it is the traversal's guard that made it
+// possible, because classifyLink refuses an outbound link and therefore LEAVES IT IN PLACE for the caller
+// that has no guard.
+//
+// Two decisions answer it, and NEITHER REPLACES THE OTHER (measured, prover pass 41, re-measured here):
+//
+//   - the open never follows a LINK (destructionOpenFlags), because an fstat of the descriptor obtained by
+//     FOLLOWING one reports nlink=1 regular=true — it describes the TARGET, so every bound re-checked on it
+//     would pass;
+//   - every bound is decided about the OBJECT the overwrite is about to write (descriptorRefusal, on the
+//     descriptor and never on the path), because a HARD LINK is not a symlink: there is nothing to follow
+//     and O_NOFOLLOW opens it happily.
+//
+// AND EVERY REFUSAL RETURNS BEFORE THE UNLINK, which is the half that makes them mean anything. Before this
+// fix the open of a symlink failed, the cause was recorded, os.Remove unlinked THE LINK, and os.Lstat then
+// read ErrNotExist as an ABSENCE — so the function returned nil. An entry this destruction may not
+// overwrite is one it may not unlink: unlinking without overwriting leaves the plaintext on the medium with
+// nothing left to name it (24STAGE-P2), and here it would leave it readable at the operator's own name.
 func shredFile(path string) error {
 	var causes []error
 
-	f, err := os.OpenFile(path, os.O_WRONLY, 0) // #nosec G304 -- our own working path
+	// #nosec G304 -- our own working path, and it is opened O_NOFOLLOW: see destructionOpenFlags.
+	f, err := os.OpenFile(path, os.O_WRONLY|destructionOpenFlags, 0)
 	switch {
 	case err == nil:
 		if fi, statErr := f.Stat(); statErr != nil {
-			causes = append(causes, fmt.Errorf("could not size it before the overwrite: %w", statErr))
+			// OBLIGATION 12: a bound that must be decided about the object cannot be decided about an
+			// object that cannot be examined. This RETURNS rather than joining causes — it used to fall
+			// through to the unlink below, which is an artefact removed without being overwritten on the
+			// strength of a question nobody could answer.
+			_ = f.Close()
+			return fmt.Errorf("%s: it was NOT destroyed — the destruction could not examine the object it "+
+				"opened, so it cannot be established that these bytes are the mission's to overwrite: %w",
+				path, statErr)
+		} else if refusal := descriptorRefusal(path, fi); refusal != nil {
+			_ = f.Close()
+			return refusal
 		} else if refusal := overwriteInfeasible(path, fi); refusal != nil {
 			// OBLIGATION 8 (gates/zeroize-staging/CONTRACT.md §9): an artefact this destruction cannot
 			// process is a REFUSAL THAT NAMES IT, and the one thing it may not be is a dead appliance.
@@ -90,6 +130,31 @@ func shredFile(path string) error {
 		if cerr := f.Close(); cerr != nil {
 			causes = append(causes, fmt.Errorf("closing it after the overwrite failed: %w", cerr))
 		}
+	case openRefusedALink(err):
+		// OBLIGATION 11, and the kernel is the one that decided it: the open was declined because the final
+		// component IS a symlink. Asked of the error rather than of a second lstat on purpose — an
+		// lstat-then-open is two decisions about two different objects with a window in between.
+		//
+		// A DANGLING link takes this branch too (measured: ELOOP, not ENOENT), and that is the outcome to
+		// want. This function cannot tell a dangling link from one leading out of the directory the
+		// appliance was pointed at without following it, and the whole finding is that following it is what
+		// it must not do.
+		return fmt.Errorf("%s: is a SYMLINK%s — the destruction was pointed at a NAME, and a name is not the "+
+			"plaintext it names. It was NOT followed (whatever is at the far end is untouched), NOT "+
+			"overwritten and NOT unlinked, and this path is NOT reported clean: if the corpus was written "+
+			"THROUGH this link, the mission's plaintext is on durable storage where the zeroize will never "+
+			"reach it. Remove the link, or point the appliance at a directory the product owns",
+			path, readlinkForOperator(path))
+	case openFoundNothingWritable(err):
+		// OBLIGATION 12 where the object never yields a descriptor at all: a named pipe with no reader, or
+		// a device node with nothing behind it. Without O_NONBLOCK this branch does not exist because the
+		// open NEVER RETURNS — measured, 8s and unbounded, at the exact name provision_ingest.go constructs.
+		// It is refused rather than removed for the same reason as everything else here: nothing has been
+		// overwritten, so nothing may be unlinked.
+		return fmt.Errorf("%s: could not be opened for writing at all (%w) — it is not a regular file, so it "+
+			"is not the mission's plaintext and this destruction may neither overwrite nor remove it. The "+
+			"path cannot be certified free of mission plaintext while it is there: take it out of the "+
+			"directory the appliance was pointed at", path, err)
 	case errors.Is(err, fs.ErrNotExist):
 		// Nothing here. Absent is the outcome this function exists to produce, so it is not a failure —
 		// but it is not TAKEN ON TRUST either: the Lstat below is what decides.
@@ -111,6 +176,65 @@ func shredFile(path string) error {
 	}
 	return fmt.Errorf("%s IS STILL THERE after the shred: %w", path,
 		errors.Join(append(causes, errors.New("the plaintext survived the destruction"))...))
+}
+
+// descriptorRefusal decides whether the OBJECT the overwrite is about to write is the mission's plaintext to
+// destroy, and returns the refusal when it cannot be shown to be. It is obligation 12
+// (gates/zeroize-plaintext/CONTRACT.md §6, OPEN-FINDINGS 24STAGE-P6).
+//
+// IT TAKES THE FileInfo OF THE OPEN DESCRIPTOR, NEVER A PATH, and the signature is the property: fi comes
+// from f.Stat() — fstat(2) on the fd the overwrite will use — so there is no window between the object being
+// classified and the same object being written. Deciding this on the path is the defect one layer up in a
+// different disguise: every property containmentRefusal asks about an entry, it asks of an os.Lstat taken
+// during a traversal, which is sound there only because the traversal is also what hands the path on.
+//
+// WHY IT CANNOT BE REPLACED BY O_NOFOLLOW, and it is measured rather than argued (prover pass 41): a HARD
+// LINK is not a symlink. There is nothing to follow, O_NOFOLLOW opens it happily, and the entry is a bona
+// fide regular file with one perfectly ordinary path whose bytes simply also have a name outside anything
+// this destruction was pointed at. Overwriting it lands crypto/rand on every one of those names.
+//
+// AND WHY O_NOFOLLOW CANNOT BE REPLACED BY THIS: an fstat on a descriptor obtained by FOLLOWING a link
+// reports nlink=1 dev=16777230 regular=true, because IT DESCRIBES THE TARGET. The descriptor looks perfectly
+// legitimate; the bound is decided about the wrong object. Both, or neither is worth having.
+//
+// The three refusals are one sentence in three forms, and it is containmentRefusal's: an artefact that
+// cannot be SHOWN to be the mission's is left exactly where it is and named. Not overwritten and NOT
+// unlinked — gates/zeroize-staging/CONTRACT.md §7 forecloses the alternative, because bytes left readable at
+// a second name are, from inside the product, indistinguishable from the mission's own corpus.
+func descriptorRefusal(path string, fi os.FileInfo) error {
+	if !fi.Mode().IsRegular() {
+		return fmt.Errorf("%s: the destruction opened it and it is a %s, not a regular file — it is not the "+
+			"mission's plaintext, so it was NOT overwritten and NOT removed. The path cannot be certified "+
+			"free of mission plaintext while it is there: take it out of the directory the appliance was "+
+			"pointed at", path, entryKindName(fi.Mode()))
+	}
+	names, ok := hardLinkCount(fi)
+	if !ok {
+		return fmt.Errorf("%s: is a regular file whose NUMBER OF NAMES cannot be read on this platform, so "+
+			"it cannot be shown that overwriting it would destroy only the mission's copy — it was NOT "+
+			"overwritten and NOT removed. \"I could not establish it\" is never \"it is gone\"", path)
+	}
+	if names > 1 {
+		return fmt.Errorf("%s: is a regular file with %d names (hard links), so these bytes are reachable "+
+			"from somewhere this destruction is not scoped to — it was NOT overwritten and NOT removed. "+
+			"Overwriting it would land random bytes on every other name for it, wherever on the box those "+
+			"are; unlinking only this name would leave the bytes readable at a name the product cannot tell "+
+			"apart from the mission's own corpus. Remove the extra name, or point the appliance at a "+
+			"directory the product owns", path, names)
+	}
+	return nil
+}
+
+// readlinkForOperator renders " to \"<target>\"" for a refusal's message, or "" when the target cannot be
+// read. It is DESCRIPTION ONLY — obligation 11's decision was already made by the kernel declining the open,
+// and nothing here may depend on this answer. A refusal that names a path the operator can go and look at is
+// the difference between an instruction and a 500 (gates/zeroize-shred/CONTRACT.md Forbidden #4).
+func readlinkForOperator(path string) string {
+	target, err := os.Readlink(path)
+	if err != nil {
+		return ""
+	}
+	return fmt.Sprintf(" to %q", target)
 }
 
 // shredWindowBytes is how much of an artefact the overwrite holds in memory at once. It is a bound on the

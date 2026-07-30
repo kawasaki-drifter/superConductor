@@ -29,8 +29,15 @@ import (
 const costCanary = "BUILDER-P5-MISSION-CANARY-4a71"
 
 // TestOverwriteCoversEveryWindow is defect class 2. The artefact is deliberately several windows long and
-// carries the canary at the START, in the MIDDLE and at the END, and a second name keeps the inode alive
-// so the bytes can be read back after the unlink — the only way to see what the overwrite actually did.
+// carries the canary at the START, in the MIDDLE and at the END, and the inode is kept alive past the unlink
+// so the bytes can be read back — the only way to see what the overwrite actually did.
+//
+// THE INSTRUMENT IS A HELD DESCRIPTOR, and it used to be a second NAME (os.Link). Obligation 12
+// (CONTRACT.md §6, 24STAGE-P6) makes a second name a REFUSAL, so the old instrument asked the product to
+// destroy exactly what it must now refuse — a test whose fixture contradicts the contract, and it failed
+// loudly the moment the refusal landed rather than quietly measuring nothing. An unlinked inode stays
+// readable through an open fd, so the same bytes are observed with ONE name. G-PT-j's overwrite half now
+// uses the same instrument for the same reason.
 func TestOverwriteCoversEveryWindow(t *testing.T) {
 	dir := t.TempDir()
 	p := filepath.Join(dir, "corpus.db")
@@ -44,16 +51,21 @@ func TestOverwriteCoversEveryWindow(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	peek := filepath.Join(dir, "peek.db")
-	if err := os.Link(p, peek); err != nil {
-		t.Skipf("this filesystem cannot hard-link (%v), so the overwrite cannot be observed", err)
+	peek, err := os.Open(p) // the descriptor outlives the name; the artefact still has exactly one
+	if err != nil {
+		t.Fatal(err)
 	}
+	defer peek.Close()
+
 	if err := ShredCorpusFile(p); err != nil {
 		t.Fatalf("the shred did not complete over an ordinary %d-byte artefact: %v", size, err)
 	}
-	got, err := os.ReadFile(peek)
-	if err != nil {
-		t.Fatalf("could not read the surviving name: %v", err)
+	if _, serr := os.Lstat(p); serr == nil {
+		t.Fatalf("%s is still there after the shred — the instrument below would be measuring a live file", p)
+	}
+	got := make([]byte, size)
+	if _, err := peek.ReadAt(got, 0); err != nil {
+		t.Fatalf("could not read the unlinked inode back through the held descriptor: %v", err)
 	}
 	if n := bytes.Count(got, []byte(costCanary)); n != 0 {
 		var at []int

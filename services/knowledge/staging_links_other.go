@@ -4,6 +4,24 @@ package knowledge
 
 import "os"
 
+// destructionOpenFlags asks for nothing here, and the consequence is stated rather than discovered: this
+// platform has no O_NOFOLLOW, so obligation 11 (gates/zeroize-plaintext/CONTRACT.md §6) is not enforced at
+// the open. What backstops it is obligation 12 — hardLinkCount below cannot answer, so descriptorRefusal
+// refuses EVERY artefact BEFORE a byte is written and BEFORE the unlink. A symlink is therefore opened
+// (which writes nothing) and then refused, rather than followed and overwritten.
+//
+// That is the same "the appliance can never finish a zeroize" consequence hardLinkCount already carries
+// here, for the same reason, and it costs nothing today because this platform cannot provision a mission at
+// all (newRAMScratch needs /dev/shm, ramscratch_other.go).
+const destructionOpenFlags = 0
+
+// openRefusedALink and openFoundNothingWritable cannot be answered here: both name a POSIX errno. They say
+// no rather than guessing, which routes the failure to shredFile's ordinary cause path — where the Lstat
+// oracle, not the open, still has the last word on whether anything is left.
+func openRefusedALink(error) bool { return false }
+
+func openFoundNothingWritable(error) bool { return false }
+
 // hardLinkCount cannot be answered on this platform, and it says so rather than guessing 1.
 //
 // The consequence is stated rather than discovered: ShredStagingDir refuses every regular file here, so it

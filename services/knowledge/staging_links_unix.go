@@ -3,9 +3,44 @@
 package knowledge
 
 import (
+	"errors"
 	"os"
 	"syscall"
 )
+
+// destructionOpenFlags are the flags the DESTRUCTION opens an artefact with, and each one is an obligation
+// rather than a preference (gates/zeroize-plaintext/CONTRACT.md §6, OPEN-FINDINGS 24STAGE-P6).
+//
+// They live here, beside hardLinkCount, because seal_db.go carries NO BUILD TAG and syscall.O_NOFOLLOW does
+// not exist on every platform Go compiles for. This file pair is already the platform seam for every
+// question the destruction asks about an object; the flags it must ask them THROUGH belong in it too.
+//
+//   - O_NOFOLLOW is obligation 11. open(2) follows a symlink, and shredFile's open used to be the whole
+//     mechanism by which a name outside the staging directory got overwritten with crypto/rand and reported
+//     clean. MEASURED on this box: it gives ELOOP on a symlink whose target exists AND on a dangling one —
+//     the second matters, because ENOENT there would have been read as an absence and answered nil.
+//   - O_NONBLOCK is obligation 12's precondition, and it is the difference between a refusal and a HANG.
+//     open(2) O_WRONLY on a named pipe with no reader BLOCKS FOREVER, so an fstat that decides the bound is
+//     never reached — MEASURED: ShredCorpusFile over a fifo at <staging>/corpus.db.staging had not returned
+//     after 8s, which is the hang G-STG-k gates in the TRAVERSAL, at the entry point that performs none.
+//     It has no effect on regular-file I/O (measured: WriteAt and Sync both nil under it), which is the only
+//     reason it is safe to ask for on the one irreversible path in the product.
+const destructionOpenFlags = syscall.O_NOFOLLOW | syscall.O_NONBLOCK
+
+// openRefusedALink reports whether an open(2) failure is the kernel declining a SYMLINK because of
+// O_NOFOLLOW. It is asked of the ERROR the kernel returned rather than of a second lstat, and that is the
+// point: an lstat-then-open is two decisions about two different objects with a window between them, which
+// is the race obligation 12 exists to close.
+func openRefusedALink(err error) bool { return errors.Is(err, syscall.ELOOP) }
+
+// openFoundNothingWritable reports whether an open(2) failure means there is no object here that can be
+// opened for writing at all — ENXIO, which under O_NONBLOCK is what a named pipe with no reader gives back
+// (measured on this box) and what a device node with nothing behind it gives back.
+//
+// It is a REFUSAL and not a cause, for the reason obligation 12 gives: a bound that has to be decided about
+// the object that gets written cannot be decided about an object that never yields a descriptor, and
+// "I could not establish it" is never "it is gone".
+func openFoundNothingWritable(err error) bool { return errors.Is(err, syscall.ENXIO) }
 
 // hardLinkCount reports how many NAMES the entry's bytes have, and whether that could be established at all.
 //

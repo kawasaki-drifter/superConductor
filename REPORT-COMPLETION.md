@@ -613,6 +613,52 @@ finding are the same mechanism failing in the same direction.
 whose `BUILDER` lane label hides that its first step is reviewer gating). Tenth occurrence of the
 finding-with-no-row class.
 
+## §4l — A parked hole was already half-observed, and a flake hypothesis was falsified (round at `5f5cefad`, 2026-07-30)
+
+Round 14 landed in between: `24COST-P7` built (BR-7 — *the one home is the OPEN, not the READ*) and accepted
+with **15 mutants RED** across `bounded-read` (10, incl. a new `G-BR-j`), `loadverify` (5), plus
+`superd-resolve` 10/10 and two re-anchored `zeroize-staging` mutants. Detail in `REVIEW-24COST-P7-accept.md`.
+Two durable rules came out of it: **after a refactor that moves a gated function, sweep `--verify-applies` over
+the WHOLE tree** (the rot was five mutants, two of them in a unit nobody was editing), and **capture the whole
+mutant run, never `tail` a verdict**. At `5f5cefad` the reviewer gated nothing new and ordered its own next
+work, so the builder pass was measure-report-stop — the seventh.
+
+**`F-r15-1` — the WIRING half of `H-r14-5` is not unobservable; A03 already observes half of it.** The
+acceptance parked *"that `cmd/superd` and `cmd/scd` call `artefact.OpenAppend`"* on the grounds that both sites
+are `package main` and *"a grep for it would be a proxy over source text."* A grep would be; **A03 is a
+`go/parser` walk keyed by (home-package-dir, name)** — the keying the builder itself contributed in
+`REPORT-SPINE-auth.md` H1 — and `package main` files are production files. `OpenAppend` is **absent** from the
+14-symbol ledger at HEAD, and the observation was **proved to bite**: both sites unwired to raw `os.OpenFile`
+(tree still compiling, so no compile-fail masks it) moves the ledger **14 → 15** naming
+`core/artefact/open.go:66:1 OpenAppend`; restored, it returns to 14. **The limit was measured too**: with only
+`cmd/scd` unwired, `OpenAppend` is **not named** — A03's predicate is *at least one* caller. So the honest
+residual is narrower than recorded: **the two boot-path sites are not individually pinned**, which is a
+cheaper obligation than the new `gates/D0`/`gates/superd` harness the hole implied, and is the same subject as
+`24APPEND-P1`.
+
+**The acceptance's one admitted unattributed failure: its stated cause is FALSIFIED.** The reviewer recorded —
+correctly, and this is why it was recoverable — that one `--apply-all gates/bounded-read` failed, the re-run
+was 10/10 RED, the verdict had been `tail`ed, and *"the likely cause is a leaked scratch mount… but that is a
+hypothesis and I am not recording it as a measurement."* Tested here: the leak is **real** (applying `g-br-e`
+and running `G-BR-g` leaves `/Volumes/sc-gbrgprobe-47d70b59` mounted) and the gate's own cleanup **catches it**
+— `detached=[…] errs=[]`, census empty after the process exits. Structurally too: `apply_one`'s baseline is
+scoped to the mutant's own `.gate`, so a stray census volume could only poison `g-br-c`, and would be *named*
+`INCONCLUSIVE` rather than anonymous. The failure did not reproduce in **three consecutive full-capture runs**
+(10/10 RED each, `/Volumes` census empty, tree clean after each) plus `loadverify` 5/5. **Left open, not
+closed**: an unexplained flake in the instrument that decides *done* is worse than an explained one. Two
+surviving hypotheses, labelled as such: `hdiutil` contention with a concurrent manual run, and `bl_cache`
+making a transient bad baseline **sticky for the whole pass**.
+
+**`F-r15-2` — the tree-wide sweep rule, as written, exits 0 over four non-zero units.** The `for u in gates/*/`
+loop takes its exit status from the last iteration; measured at HEAD it prints `rc=0` while four units
+(`L0`, `L3`, `L4`, `SPINE`, none of which has a `mutants/` dir) returned `rc=2`. Harmless as a habit a human
+reads; **`docs/04` A04's own shape once it becomes the `just mutants` recipe §8 schedules** — a sweep that
+finds rot in `gates/D0` and exits 0 because `zeroize-staging` sorts last. Not fixed: the recipe's gate is
+`G0.3c`, itself one of `F-r13-1`'s seventeen certified-by-nothing gates. The rot arm could not be executed at
+all, because manufacturing a rot means editing `gates/`, which is the reviewer's in its entirety —
+**recorded as argued-not-executed rather than presented as measured**. Full detail, with the limits, in
+`REPORT-frontier-dry-5f5cefad.md`.
+
 ## §5 — What genuinely remains
 
 **CORRECTED 2026-07-29 (builder, `1562c27`): there ARE open product defects, and one open `BUILDER · lane` row.**

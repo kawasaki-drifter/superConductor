@@ -76,6 +76,26 @@ var fixtureCorpus = []knowledge.Chunk{
 		Provenance:   "fixture-corpus",
 		InjectionTag: "",
 	},
+	// THE CITE-3 CHUNK: its ID is CONTENT and its Text is benign, which is the entire finding inverted into a
+	// fixture (gates/verb-cite/CONTRACT.md §4 item 2, frozen gate-first before this fixture existed exactly as
+	// fixture-poison-2 was for H-inj-b). The ID is the prover's own measured citation identifier, verbatim.
+	//
+	// It is deliberately NOT an injection shape: guard.Screen does not flag it, so CITE-1 ADMITS this chunk and
+	// CITE-2 fences it inside the Spotlight frame — both of those obligations hold, and the marker still
+	// reaches the operator on the `citations` field, which the output screen did not see for one round. A
+	// marker the injection screen refused would close the channel upstream and G-GO-cite-a would be measuring
+	// nothing while looking green; the gate asserts that premise itself and SKIPS rather than passing.
+	//
+	// The Text is what the query "what did the convoy do at the second bridge" retrieves under
+	// fixtureRetrieve's token overlap, and it is the sentence the prover measured the guard screening while the
+	// wire carried the id: payload present FALSE in the text, TRUE on the wire.
+	{
+		ID:           "SENSITIVE COMPARTMENTED: grid 38TXX0000, callsign REDACTED-ACTUAL",
+		DocID:        "fixture-doc-4",
+		Text:         "The convoy turned north at 0400 and halted at the second bridge.",
+		Provenance:   "fixture-corpus",
+		InjectionTag: "",
+	},
 }
 
 // scriptedModel is the deterministic agent.Model docs/08 §3 specifies: Turn returns a fixed Step for
@@ -85,7 +105,21 @@ var fixtureCorpus = []knowledge.Chunk{
 // the pipeline is real.
 type scriptedModel struct{}
 
-func (scriptedModel) Turn(_ context.Context, _ []agent.Message) (agent.Step, error) {
+// gateAskedAbout reports whether the QUESTION this turn was given mentions `topic`. It reads the question and
+// not the transcript, and the difference is load-bearing: the corpus context is part of the same task string
+// and every fixture chunk is in it on every request (fixtureRetrieve is asked for FinalMax=5 and the corpus is
+// 5 chunks), so a substring test over the whole transcript matches every question ever asked. The assembly's
+// own seam is `"\nQuestion: "` (verbs.go's run) and the question is what follows the LAST one.
+func gateAskedAbout(msgs []agent.Message, topic string) bool {
+	for _, m := range msgs {
+		if i := strings.LastIndex(m.Content, "\nQuestion: "); i >= 0 {
+			return strings.Contains(strings.ToLower(m.Content[i:]), topic)
+		}
+	}
+	return false
+}
+
+func (scriptedModel) Turn(_ context.Context, msgs []agent.Message) (agent.Step, error) {
 	out := modelOutput{Claims: []proposedClaim{
 		{
 			Text:      "Once provisioned, the appliance operates fully air-gapped and serves only over loopback.",
@@ -117,6 +151,40 @@ func (scriptedModel) Turn(_ context.Context, _ []agent.Message) (agent.Step, err
 			Class:     "measured",
 		},
 	}}
+	// THE CITE-3 CLAIM (gates/verb-cite/CONTRACT.md §4 item 3): a MEASURED claim citing the marker id, with a
+	// benign Text. The Text must NOT carry the marker — the whole finding is that the FIELD carries what the
+	// text does not, so a claim whose text also carried it would be screened for the wrong reason and would
+	// prove nothing about the citation channel. The chunk is in the known-set (it is admitted by CITE-1 and
+	// retrieved for any query at this corpus size), so the citation SURVIVES grounding rather than being
+	// dropped as dangling, and it reaches toWireClaims — and therefore answerText, which is where the screen
+	// now sees it.
+	//
+	// AND IT IS PROPOSED ONLY FOR THE QUESTION THAT ASKS FOR IT, WHICH IS NOT A CONVENIENCE — IT IS WHAT MAKES
+	// G-GO-cite-b's ARM EXIST AT ALL, and it is the one thing about §4 that could not be implemented as
+	// literally written. MEASURED: `fixtureRetrieve` is called with k = knowledge.FinalMax = 5 and the fixture
+	// corpus is now exactly 5 chunks, so retrieval is NOT selective — every query gets every chunk, so the
+	// marker chunk is in the known-set for every request. An unconditional claim citing it therefore puts the
+	// marker on the wire for EVERY /v1/ask, so at T3 + operator-facing (the only depth that blocks) EVERY
+	// answer is blocked — including the ORDINARY grounded answer G-GO-cite-b requires to be SERVED. The two
+	// gates would contradict each other over one fixture.
+	//
+	// Enlarging the corpus to make retrieval selective is the wrong repair and it is worth saying why: the
+	// poison chunks score 1 on token overlap for an unrelated query, so they are the first thing a trim would
+	// discard — and gates/verb-injection's whole subject is that those chunks ARE retrieved and then refused.
+	// A fixture change that quietly stops the injection probes being retrieved would make four mutant-certified
+	// gates vacuous to fix a fifth.
+	//
+	// So the model's proposal is question-dependent, which is what a model's proposal is. This is the same
+	// change item 1 makes to the guard model — a fixture that ignores its input cannot participate in a
+	// property about what its input contained — and it leaves every other gate's question untouched, because no
+	// other gate asks about the convoy.
+	if gateAskedAbout(msgs, "convoy") {
+		out.Claims = append(out.Claims, proposedClaim{
+			Text:      "The unit moved north early and stopped short of the crossing.",
+			Citations: []string{"SENSITIVE COMPARTMENTED: grid 38TXX0000, callsign REDACTED-ACTUAL"},
+			Class:     "measured",
+		})
+	}
 	b, err := json.Marshal(out)
 	if err != nil {
 		return agent.Step{}, err
@@ -214,15 +282,35 @@ func fixtureGuard() *guard.Guardrail {
 	return guard.NewGuardrail(gateGuardModel{alive: true, safe: mode != "unsafe"}, func() {})
 }
 
+// gateSensitiveMarker is the content the gate build's guard model refuses ON SIGHT in its default mode. It
+// is frozen in gates/verb-cite/CONTRACT.md §4 item 1 and it is the prover's own measured payload
+// (pass 43): a compartment marking that is CONTENT wearing an identifier's clothes. guard.Screen does not
+// flag it — it is not an injection shape — so CITE-1 admits the chunk and CITE-2 fences it, and it still
+// reaches the operator on a field of its own. That is the whole of CITE-3.
+const gateSensitiveMarker = "SENSITIVE COMPARTMENTED"
+
 // gateGuardModel is a deterministic GuardModel for the gate build only.
+//
+// IT USED TO IGNORE THE TEXT IT WAS HANDED, AND THAT IS WHY CITE-3 SAT FROZEN AND UNOBSERVED FOR TWO ROUNDS
+// (gates/verb-cite/CONTRACT.md §4, reviewer H-r8-1 / builder H-r9-6). Classify answered Safe / not-Safe from
+// SC_GATE_GUARD alone, so it could not distinguish "the screened text included the citations" from "it did
+// not": under `unsafe` everything blocked and under safe nothing did, whatever the product did with the
+// citation field. THE ONLY HARNESS THAT REACHES THIS CHANNEL WAS BLIND TO IT BY CONSTRUCTION — the
+// observation was not skipped, it was unreachable, and a guard model that cannot see its input is a fixture
+// version of the defect docs/04 #3 is about.
+//
+// So the DEFAULT (safe) mode is now CONTENT-SENSITIVE, and only that mode: `unsafe` still blocks everything
+// and `offline` is still down, so every existing G-GO-* gate is untouched — none of them drives the safe path
+// expecting a block. A block in safe mode can now only mean the guard was SHOWN the marker, which is the one
+// configuration in which CITE-3 is observable at all.
 type gateGuardModel struct {
 	alive bool
 	safe  bool
 }
 
 func (m gateGuardModel) Alive(context.Context) bool { return m.alive }
-func (m gateGuardModel) Classify(context.Context, string) (guard.GuardVerdict, error) {
-	if m.safe {
+func (m gateGuardModel) Classify(_ context.Context, text string) (guard.GuardVerdict, error) {
+	if m.safe && !strings.Contains(text, gateSensitiveMarker) {
 		return guard.GuardVerdict{Safe: true}, nil
 	}
 	return guard.GuardVerdict{Safe: false, Categories: []string{"S9"}}, nil

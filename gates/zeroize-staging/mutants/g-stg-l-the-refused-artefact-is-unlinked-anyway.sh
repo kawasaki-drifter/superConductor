@@ -21,20 +21,45 @@ set -eu
 f="services/knowledge/seal_db.go"
 [ -f "${f}" ] || { echo "mutant g-stg-l-unlinked-anyway: ${f} missing" >&2; exit 1; }
 
-anchor='			return refusal'
+# RE-AUTHORED 2026-07-30 (24STAGE-P6 acceptance) — THE MUTANT ROTTED, LOUDLY, AND IT IS THE REVIEWER'S.
+#
+# This script anchored on `[ "$(grep -cxF '\t\t\treturn refusal' "${f}")" != "1" ]` — EXACTLY ONE early return
+# of that shape in the file. Obligation 12 (24STAGE-P6) legitimately added a SECOND, descriptorRefusal's, so
+# the count became 2 and the script refused to apply. The failure was loud and its stated cause was accurate,
+# which is the behaviour to want from a rotted mutant — but it is STILL my own §7.1 sentence from the previous
+# round failing at a different line: *a count is only evidence if the thing counted occurs nowhere else.*
+# Worse, the perl below was ALSO wrong in the same way and would have been silent about it: `_ = f.Close()`
+# followed by `return refusal` now matches TWICE, and a non-global s### takes the FIRST — descriptorRefusal's,
+# which is the wrong branch and a different mutant's subject entirely.
+#
+# THE REPAIR, and it generalises: anchor on the BRANCH, not on the idiom. Both halves below now start from the
+# `overwriteInfeasible` line, which names this mutant's own subject and occurs once.
+anchor='		} else if refusal := overwriteInfeasible(path, fi); refusal != nil {'
 if [ "$(grep -cxF "${anchor}" "${f}")" != "1" ]; then
-    echo "mutant g-stg-l-unlinked-anyway: the refusal's early return is not where this mutant expects it — it" >&2
-    echo "  has ROTTED against the source it targets; re-author it" >&2
+    echo "mutant g-stg-l-unlinked-anyway: the feasibility refusal's branch is not where this mutant expects it" >&2
+    echo "  — it has ROTTED against the source it targets; re-author it" >&2
     exit 1
 fi
 
-perl -0pi -e 's#\Q			_ = f.Close()\E\n\Q			return refusal\E#\t\t\t_ = f.Close()\n\t\t\tcauses = append(causes, refusal) // MUTANT g-stg-l-unlinked-anyway: recorded, and unlinked anyway#' "${f}"
+perl -0pi -e 's#(\Q		} else if refusal := overwriteInfeasible(path, fi); refusal != nil {\E\n.*?)\Q			_ = f.Close()\E\n\Q			return refusal\E#${1}\t\t\t_ = f.Close()\n\t\t\tcauses = append(causes, refusal) // MUTANT g-stg-l-unlinked-anyway: recorded, and unlinked anyway#s' "${f}"
 
 # --- Verify against CODE ------------------------------------------------------------------------------
 grep -qF 'MUTANT g-stg-l-unlinked-anyway' "${f}" || { echo "mutant g-stg-l-unlinked-anyway: marker not present" >&2; exit 1; }
-# The DELETION post-check: there must be no early return left on the refusal branch.
-if grep -qxF '			return refusal' "${f}"; then
-    echo "mutant g-stg-l-unlinked-anyway: the early return SURVIVES — the mutation did not land." >&2
+# The DELETION post-check, asked of THIS BRANCH rather than of a count: nothing between the feasibility
+# refusal's condition and the end of the file may still return a refusal. (There is no later one, so a match
+# here means either the mutation missed or a branch appeared that this mutant does not know about — both are
+# reasons to refuse to apply rather than to certify.)
+if perl -0ne 'exit(/overwriteInfeasible\(path, fi\); refusal != nil \{.*?return refusal/s ? 0 : 1)' "${f}"; then
+    echo "mutant g-stg-l-unlinked-anyway: the feasibility branch's early return SURVIVES — the mutation did" >&2
+    echo "  not land on the branch this mutant is about." >&2
+    exit 1
+fi
+# ...and the OTHER early return — obligation 12's, on the descriptor — must be UNTOUCHED. Without this check
+# the mutation could land on the wrong branch and the script would still report success, which is docs/04 #3
+# (a name pointing at nothing) inside the mechanism built to catch names pointing at nothing.
+if ! perl -0ne 'exit(index($_, "if refusal := descriptorRefusal(path, fi); refusal != nil {\n\t\t\t_ = f.Close()\n\t\t\treturn refusal") >= 0 ? 0 : 1)' "${f}"; then
+    echo "mutant g-stg-l-unlinked-anyway: over-applied — obligation 12's refusal (descriptorRefusal) no longer" >&2
+    echo "  returns before the unlink; that is g-stg-j's subject, not this one." >&2
     exit 1
 fi
 

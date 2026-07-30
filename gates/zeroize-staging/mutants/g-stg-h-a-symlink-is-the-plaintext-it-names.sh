@@ -17,10 +17,22 @@
 # walk-follows-the-configured-path is the mutant for that one. Kept separate deliberately — the two effects
 # were separate findings in the row and each gate must be certified by a mutant that reds IT.
 #
-# EFFECT: the operator's file outside the staging dir is overwritten with random bytes -> G-STG-h RED.
+# RE-AUTHORED 2026-07-30 (24STAGE-P6 acceptance, reviewer's, and it is not a repair of a broken mutant — it
+# is a SECOND SITE arriving). This mutant was ONE line and it MEASURED GREEN at a61d5b2, correctly: obligation
+# 11 put `O_NOFOLLOW` on the destruction's own open, so a symlink handed to shredFile by a mutated traversal is
+# refused by the kernel and the operator's bytes survive. THE LAW (REVIEW-24STAGE-P5-accept.md §2): a mutant
+# that removes only PART of a multi-decision fix MEASURES GREEN — the other decisions contain it. The builder
+# measured which decision holds this one, arm by arm, and handed the table over (REPORT-24STAGE-P6-builder.md
+# §4): D2, `O_NOFOLLOW`.
+#
+# So the mutation is now the PAIR, because the property is now held in two places and the defect is only a
+# defect when both are absent. It is still one believable regression: the traversal classifies on `!IsDir` and
+# the destruction opens the artefact the way it did for the whole life of the product before 24STAGE-P6.
 set -e
 f="services/knowledge/staging_shred.go"
+g="services/knowledge/staging_links_unix.go"
 [ -f "$f" ] || { echo "mutant g-stg-h: $f missing" >&2; exit 1; }
+[ -f "$g" ] || { echo "mutant g-stg-h: $g missing" >&2; exit 1; }
 
 if ! grep -qxF '		case info.Mode().IsRegular():' "$f"; then
     echo "mutant g-stg-h: the entry-type classification not found — the mutant has ROTTED against the source it targets; re-author it" >&2
@@ -49,9 +61,61 @@ fi
 grep -qF 'if err := shredFile(p); err != nil {' "$f" ||
     { echo "mutant g-stg-h: over-applied — the plaintext loop no longer calls shredFile." >&2; exit 1; }
 
+# --- SITE 2: the DESTRUCTION's own open stops declining a link (obligation 11, 24STAGE-P6) -------------
+# This is `os.OpenFile(path, os.O_WRONLY, 0)` as it stood for the whole life of the product before a61d5b2,
+# expressed at the one line that decides it. O_NONBLOCK is left alone deliberately: this mutant is about
+# FOLLOWING, and g-stg-k-the-fifo-is-opened-like-a-file is the one that removes the other flag.
+anchor2='const destructionOpenFlags = syscall.O_NOFOLLOW | syscall.O_NONBLOCK'
+if ! grep -qxF "${anchor2}" "$g"; then
+    echo "mutant g-stg-h: the destruction's open flags are not where this mutant expects them — it has ROTTED" >&2
+    echo "  against the source it targets; re-author it" >&2
+    exit 1
+fi
+perl -0pi -e 's#\Qconst destructionOpenFlags = syscall.O_NOFOLLOW | syscall.O_NONBLOCK\E#const destructionOpenFlags = syscall.O_NONBLOCK // MUTANT g-stg-h: the destruction FOLLOWS the name again#' "$g"
+
+# Verify against CODE. The paragraphs above this line still explain that O_NOFOLLOW is obligation 11 and cite
+# the ELOOP measurement, ON PURPOSE (docs/04 #5): a self-check that read them would certify a destruction
+# that follows links. The DELETION post-check is an exact-line check and not a count, because
+# `syscall.O_NOFOLLOW` also appears in that prose — a count guard on a recurring string is the rot class the
+# builder diagnosed at REPORT-24STAGE-P6-builder.md §4.
+grep -qxF 'const destructionOpenFlags = syscall.O_NONBLOCK // MUTANT g-stg-h: the destruction FOLLOWS the name again' "$g" ||
+    { echo "mutant g-stg-h: the mutated flags line is not in the source — the mutation did not land" >&2; exit 1; }
+if grep -qxF "${anchor2}" "$g"; then
+    echo "mutant g-stg-h: the O_NOFOLLOW flag SURVIVES — the mutation did not land" >&2
+    exit 1
+fi
+# Over-application: the fstat-based bound must be UNTOUCHED. If it went too, this stops being the symlink
+# mutant and becomes the hard-link one (g-stg-j-24stage-p4-as-it-shipped's second site).
+grep -qF 'names, ok := hardLinkCount(fi)' services/knowledge/seal_db.go ||
+    { echo "mutant g-stg-h: over-applied — descriptorRefusal's link count was disturbed" >&2; exit 1; }
+
+# GUARD THE DIFF, per file, and the two halves are guarded DIFFERENTLY on purpose.
+#
+# The flags line is one line and nothing else in that file may move, so it is pinned exactly. The traversal's
+# half deletes a THIRTEEN-LINE PROSE BLOCK along with the four lines of code (the perl anchors span it, which
+# is deliberate — docs/04 #5: the comments explaining the bound are left standing so that a self-check reading
+# them would certify a shred with no bound). Pinning that number would pin a paragraph any live row may
+# rewrite, which is the rot class this idiom exists to avoid — so the traversal half is guarded by ADDED lines
+# plus the deletion post-checks above, and the flags half carries the exact -1/+1.
+dg="$(git diff -U0 HEAD -- "$g")"
+ag="$(printf '%s\n' "${dg}" | grep -c '^+[^+]' || true)"
+rg="$(printf '%s\n' "${dg}" | grep -c '^-[^-]' || true)"
+if [ "${rg}" != "1" ] || [ "${ag}" != "1" ]; then
+    echo "mutant g-stg-h: the flags mutation's diff against HEAD is -${rg}/+${ag} lines; it must be exactly the" >&2
+    echo "  one destructionOpenFlags line:" >&2
+    printf '%s\n' "${dg}" >&2
+    exit 1
+fi
+af="$(git diff -U0 HEAD -- "$f" | grep -c '^+[^+]' || true)"
+if [ "${af}" != "1" ]; then
+    echo "mutant g-stg-h: the traversal mutation ADDED ${af} lines, not the single marker case:" >&2
+    git diff -U0 HEAD -- "$f" >&2
+    exit 1
+fi
+
 if ! buildout=$(go build ./services/knowledge/ 2>&1); then
     echo "mutant g-stg-h: the mutated tree DOES NOT COMPILE — a compile-fail RED certifies nothing." >&2
     echo "$buildout" >&2
     exit 1
 fi
-echo "mutant g-stg-h applied: the traversal classifies on !IsDir, so shredFile follows a link out of the staging dir"
+echo "mutant g-stg-h applied: the traversal classifies on !IsDir AND the destruction's open follows a link again"

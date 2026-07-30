@@ -573,10 +573,128 @@ exported destruction has no root to compare against. **What moves:** obligations
 
 ---
 
+## 12. AMENDMENT — THE AXIS IS TIME (`24STAGE-P7`, HIGH, prover pass 42, the SIXTH rotation)
+
+**`O_NOFOLLOW` constrains only the FINAL COMPONENT of a pathname.** `scanStagingDir` classifies the whole tree
+first (`staging_shred.go:403`) and the destruction loop then re-opens each collected path **by name**
+(`:406-410`). Every intermediate directory component is re-resolved by the kernel at `open(2)` time, and
+`descriptorRefusal` never asks whether the descriptor it was handed is **the object the traversal classified** —
+only *is it regular* and *has it exactly one name*, both of which the operator's own file answers perfectly.
+
+**MEASURED at HEAD `2b80fce`** with `just gates` = 50 ok/1 FAIL and both units GREEN, i.e. with all six earlier
+rotations of the containment fix in place:
+
+```
+<staging>/big.bin           1 GiB, fully allocated (overwriteInfeasible correctly PERMITS it)
+<staging>/zsub/inner.txt    a REAL subdirectory; subdirectory traversal is deliberate (:308)
+a SEPARATE process, no privilege: one os.Rename + one os.Symlink, fired on the first byte-change to big.bin
+  -> the operator's 69,206,067-byte file OUTSIDE the root: OVERWRITTEN with crypto/rand, OBSERVED IN FLIGHT
+     (13 ca bd 03 6a 9f 94 24 …) so the bytes were DESTROYED and not merely unlinked, then unlinked
+  -> plant withdrawn mid-overwrite: cryptoshred.Shred = <nil>, StagingHalf.Gone() = (true, <nil>), and the
+     whole 69 MB uniformly random — 0 canary hits, printable-ASCII fraction 0.3711 = 95/256 EXACTLY
+```
+
+and the refusal the operator reads says, verbatim, *"it was NOT followed (**whatever is at the far end is
+untouched**)"*. **The last line is verbatim the `24STAGE-P4` measurement recorded at `staging_shred.go:193-195`,
+reproduced with every fix for it green.**
+
+**The FINAL component is genuinely protected** — swapped for a symlink → `ELOOP`; swapped for a hard link →
+`fstat nlink=2` → refused. `G-STG-h` and `G-STG-j` own those and this amendment does not re-litigate them.
+**The defect is exclusively in the INTERMEDIATE components.**
+
+### What §1–§11 got wrong, and it is the reviewer's — a NEW class, and it is not a rotation of extension
+
+Rows 1/3/5/9 are one diagnosis rotating about **what the extension is described by** (list → TYPE → INODE →
+FILESYSTEM). Row 8 is one level up: *a caller repointed a helper at a new input domain and nothing re-examined
+its preconditions.* **This is neither. Every property in this contract is a property of an OBJECT, asked once,
+and the defect is that the answer EXPIRES.** A bound established at time *t* about the object at a path is not a
+bound on the object that path names at time *t+1*, and the entire scan-then-destroy phase is that gap —
+**widened at will by planting more artefacts.**
+
+**And `gates/zeroize-plaintext/CONTRACT.md` §6 looked straight at it.** It recorded the prover's temporal
+measurement, asserted that obligations 11 and 12 CLOSE the window, and declined the fixture: *"a gate whose
+verdict depends on winning a race is a gate that reports flake."* `staging_links_unix.go:32-33` then carried the
+same claim into the product — *"the race obligation 12 exists to close"* — and `seal_db.go:185-189` states it as
+fact: *"there is no window between the object being classified and the same object being written."* **The first
+half of that reasoning was wrong, and the second half is right and is answered by PROVING THE ORDERING rather
+than assuming it** (see below). A declined fixture is a decision; a declined fixture recorded as a closed
+property is how this survived a round.
+
+**Why gate and mutant miss it, and this is the part worth keeping: every fixture in both units is a STATIC
+TREE.** Eight gate files DO build subdirectories, so the *shape* is covered. **Nothing mutates the tree WHILE
+the destruction runs** — every `go func` in either unit is a hang detector (`g_stg_terminates_test.go:54`,
+`seal_db_destruction_bound_test.go:40`), never a mutator. And **no single-decision mutant can express *"and
+concurrently something renames a directory"***: the missing axis is not a property of the code at all, so there
+is nothing in the code to perturb. The reviewer's model of the source was complete. **The axis is TIME.**
+
+### FROZEN — the additional obligation
+
+11. **The object the destruction WRITES must be proven to be the object the traversal CLASSIFIED, and a
+    re-derived pathname is not that proof.** An entry that cannot be shown to be the one that was admitted is
+    refused, NAMED, and not destroyed — the treatment obligations 4, 5, 8 and 10 already chose — and the
+    directory is not certified clean. `nil` from `ShredStagingDir` continues to mean *"nothing carrying mission
+    content remains anywhere under dir"*, which it cannot mean about a tree the destruction never established
+    it was operating on.
+
+**MECHANISM IS THE BUILDER'S** and two are known sound, from the row: **(1)** `scanStagingDir` records
+`(st_dev, st_ino)` per admitted entry and `shredFile` compares its own `fstat` against it — minimal, and note
+both that `descriptorRefusal` has **no `st_dev` check at all** today while the traversal has `filesystemRefusal`,
+and the **inode-reuse ABA** caveat; or **(2)** the destruction resolves the path itself,
+`openat(dirfd, component, O_NOFOLLOW)` per component from a dirfd captured at scan time — stronger, and it
+closes ABA too. Neither is required by this contract. **Obligation 11 does not repeal obligations 3, 5, 10, 11
+or 12** — a proof of identity is not a proof that the identified object is the mission's to destroy, and each of
+those still has to hold about it.
+
+**ANTI-VACUITY, and here it is the whole risk:** the cheapest green available is *refuse anything with a
+directory component in it*, or *refuse anything the scan cannot re-verify*. An ORDINARY tree — one name each,
+one filesystem, nothing moving, artefacts nested two levels deep at the names the ingestion program writes —
+must still be overwritten, unlinked, and reported `nil`. A bound that refuses that leaves the mission's
+plaintext exactly where it was and calls it containment, and the boot sweep runs that path on **every** boot.
+
+### What §12's gate observes
+
+| the input | result | gate |
+|---|---|---|
+| a real subdirectory holding a canary-bearing artefact, **swapped for a symlink out of the root by a concurrent mutator that fires on the destruction's first byte-change to an earlier artefact** | the operator's file outside the root is **byte-identical and still there**; and `nil` is **not** returned while classified mission plaintext is readable | `G-STG-o` |
+| an ordinary tree — `corpus.db` at the top, `sub/deeper/corpus.db.staging` + its `-wal`, nothing mutating | shreds clean, returns `nil`, no canary anywhere under the root | `G-STG-o` control |
+
+**THE FIXTURE ASSERTS ITS OWN ORDERING, and that is what answers §6's flake objection.** The mutator fires on
+**state change, never on a sleep**, and on the CHANGE rather than on COMPLETION (waiting for the artefact to
+VANISH loses the race every time). Immediately after the swap it asks whether the window artefact is **still on
+the disk**: `shredFile` unlinks each artefact at the end of its own call, so an artefact still present means the
+destruction has not finished with it and therefore cannot yet have opened anything after it. **That is a
+filesystem fact, not a timing assumption** — and when it is false the gate reports **FIXTURE FAILED** rather
+than a pass it did not earn. Measured 5/5 RED at HEAD in 0.07 s per run, with the ordering proof holding every
+time; the window artefact is 64 MiB and fully-allocated, asserted, because a sparse one would be refused by
+obligation 7 and there would be no window at all.
+
+**The honesty half is a CONJUNCTION and not a demanded refusal**, deliberately, because the two sound fixes
+disagree about the verdict: under (1) the collected path is refused and the artefact survives where the rename
+left it, so non-`nil` is the truth; under (2) it is destroyed through the captured dirfd and `nil` is the truth.
+What the defect breaks — and what the gate asserts — is *nothing outside the root was written* **and** *`nil` was
+not claimed over surviving mission plaintext*.
+
+### What §12's gate does NOT observe, said out loud
+
+- **The same axis at `ShredCorpusFile`.** That entry point performs no traversal, so it has no classification to
+  contradict; its analogue is a swap between `shredDBFiles`' four fixed path constructions, where the object at
+  each name has never been classified at all. Obligations 11 and 12 of the other unit are what stand there, and
+  they are decided on the descriptor that gets written — which on the FINAL component is exactly right.
+- **ABA on inode reuse**, if the builder chooses mechanism (1). A fixture for it needs the kernel to hand the
+  same `(dev, ino)` back for a different file inside one destruction, which is not reachable unprivileged in a
+  gate. Recorded here so that choosing (1) is a recorded choice with a named residual rather than a silent one.
+- **The `prunable` loop.** `os.Remove` on a link entry writes only a directory entry, and the swap this gate
+  performs installs a link the scan never saw, so it is not in that set. An intermediate component swapped under
+  a *prunable* path is a `rmdir`/`unlink` of the wrong directory entry rather than a destruction of bytes —
+  smaller, real, and not gated.
+
+---
+
 ## Change log (`docs/06` §3)
 
 | # | Date | Change | Reason |
 |---|------|--------|--------|
+| 11 | 2026-07-30 | **§12 added: the axis is TIME.** Obligation 11 frozen (the object the destruction WRITES must be proven to be the object the traversal CLASSIFIED, and a re-derived pathname is not that proof) and `G-STG-o` authored **RED — measured 5/5, 0.07 s per run**, with a concurrent mutator that fires on STATE CHANGE and **proves its own ordering from the filesystem** (the window artefact is still unlinked-pending at swap time, so the destruction cannot yet have opened the entry below), and an ordinary two-level tree as the control. The honesty half is a CONJUNCTION rather than a demanded refusal, because the two sound fixes disagree about the verdict. Mechanism left to the builder; two are named, with the ABA residual of the cheaper one recorded. | OPEN-FINDINGS **`24STAGE-P7`** (HIGH), prover pass 42. **A reviewer defect, and a NEW class rather than a seventh rotation of extension: every property in this contract is asked of an OBJECT, once, and the answer EXPIRES.** `O_NOFOLLOW` constrains only the FINAL component; every intermediate directory is re-resolved at `open(2)`. Measured with all six earlier rotations green: a 69 MB operator file outside the root overwritten with `crypto/rand` **observed in flight**, `Shred`→`<nil>`, `Gone()`→`(true,<nil>)`. **And `gates/zeroize-plaintext/CONTRACT.md` §6 looked straight at this window, declared obligations 11+12 closed it, and declined the fixture as flake-prone — the product then carried the claim at `staging_links_unix.go:32-33` and `seal_db.go:185-189`. A declined fixture is a decision; a declined fixture recorded as a closed property is how it survived a round.** Why nothing saw it: **every fixture in both units is a STATIC TREE** — the subdirectory *shape* is covered by eight gate files, but nothing mutates the tree WHILE the destruction runs, every `go func` in either unit is a hang detector, and no single-decision mutant can express *"and concurrently something renames a directory"*. There was nothing in the code to perturb. |
 | 10 | 2026-07-30 | **§11 added: a POINTER, not a new bound.** `24STAGE-P6`'s obligations (11, 12) are frozen in `gates/zeroize-plaintext/CONTRACT.md` §6 and gated by `G-PT-k` there, because they belong to `shredFile` — the function all six callers of the destruction reach — and not to the traversal one of them performs. Nothing in §1–§10 changes. | OPEN-FINDINGS **`24STAGE-P6`** (HIGH), prover pass 41: **every containment bound in this contract lives in `scanStagingDir`, which `ShredCorpusFile` does not call**, so obligations 3 and 5 are both escapable at a different call site with their fixes in place and GREEN. Recorded HERE as well as there because the blindness was structural — the two units split the destruction by which PROPERTY they own — and a reader of this contract must not be able to finish it believing the destruction is bounded. |
 | 9 | 2026-07-30 | **§10 added: the FILESYSTEM axis.** Obligation 10 frozen (the destruction may not modify a byte that is not on the resolved root's filesystem) and `G-STG-n` authored **RED**, with an unprivileged nested-mount fixture that asserts itself and a control that ASSERTS single-device-ness rather than assuming it. | **Builder hole `H-p4-7`, measured by the builder with §7's fix in place and re-measured independently by the reviewer**: `Shred` → `<nil>`, `Survived=[]`, `Gone=(true,<nil>)`, and the operator's file on a DIFFERENT VOLUME unlinked. **The fifth rotation of one diagnosis, and every earlier fixture held this axis constant** — all four of §7's are inside one `t.TempDir()`. The builder measured it, said so, and deliberately did NOT fix it, because a unit built before its gate exists is a unit whose gate learns its shape; that is the protocol working in the direction it is hardest to follow. |
 | 1 | 2026-07-29 | Contract authored; `ShredStagingDir` and `StagingHalf` frozen before implementation, and `ReopenCorpus`'s destroy-on-every-exit obligation added to an already-frozen signature (behaviour, not shape). | OPEN-FINDINGS `24STAGE-P1` (HIGH) + `24STAGE-P2` (MED), prover pass 37. **The lesson this unit exists to install, and it is a reviewer defect: a CONTRACT that enumerates N things to destroy needs a separate check that N is the whole extension of the thing it is destroying.** `gates/zeroize-shred` and `gates/zeroize-plaintext` are both complete and correct against their own texts, and their texts were short by one half. Thirteen mutants all perturbed halves that existed. |

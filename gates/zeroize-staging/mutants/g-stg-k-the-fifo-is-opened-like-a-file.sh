@@ -19,9 +19,21 @@
 # EFFECT: ShredStagingDir blocks forever on the fifo; G-STG-k's own 15s bound fires -> G-STG-k RED. (The
 # bound is in the GATE and not in this script for the reason the gate's header gives: mutants.sh has no
 # timeout, and a mutant that hangs the runner is worse than no mutant at all.)
+# RE-AUTHORED 2026-07-30 (24STAGE-P6 acceptance, reviewer's). It MEASURED GREEN at a61d5b2, correctly:
+# obligation 12's precondition put `O_NONBLOCK` on the destruction's open, so a fifo handed to shredFile by a
+# mutated traversal comes back ENXIO and is refused by name instead of blocking. THE LAW
+# (REVIEW-24STAGE-P5-accept.md §2): a mutant that removes only PART of a multi-decision fix MEASURES GREEN.
+# The builder measured which decision holds this arm and handed the table over
+# (REPORT-24STAGE-P6-builder.md §4): D2, and specifically `O_NONBLOCK` — not the same flag that holds
+# g-stg-h, which is why these two remain SEPARATE mutants rather than becoming one.
+#
+# The pair is still one believable regression: the traversal classifies on `!IsDir` and the destruction opens
+# the artefact the way it did for the whole life of the product before 24STAGE-P6.
 set -e
 f="services/knowledge/staging_shred.go"
+g="services/knowledge/staging_links_unix.go"
 [ -f "$f" ] || { echo "mutant g-stg-k: $f missing" >&2; exit 1; }
+[ -f "$g" ] || { echo "mutant g-stg-k: $g missing" >&2; exit 1; }
 
 if ! grep -qxF '		case info.Mode().IsRegular():' "$f"; then
     echo "mutant g-stg-k: the entry-type classification not found — the mutant has ROTTED against the source it targets; re-author it" >&2
@@ -61,9 +73,56 @@ grep -qxF '		case !info.IsDir(): // MUTANT g-stg-k: !IsDir, as 24STAGE-P3 shippe
 grep -qF 'if err := shredFile(p); err != nil {' "$f" ||
     { echo "mutant g-stg-k: over-applied — the plaintext loop no longer calls shredFile." >&2; exit 1; }
 
+# --- SITE 2: the DESTRUCTION's open blocks again (obligation 12's precondition, 24STAGE-P6) -------------
+# `os.OpenFile(path, os.O_WRONLY, 0)` on a named pipe with NO READER blocks until one arrives, which is why
+# the bound has to be in the gate: there is no timeout, context or deadline anywhere on this path. O_NOFOLLOW
+# is left alone deliberately — g-stg-h is the mutant that removes THAT flag, and this one is about BLOCKING.
+anchor2='const destructionOpenFlags = syscall.O_NOFOLLOW | syscall.O_NONBLOCK'
+if ! grep -qxF "${anchor2}" "$g"; then
+    echo "mutant g-stg-k: the destruction's open flags are not where this mutant expects them — it has ROTTED" >&2
+    echo "  against the source it targets; re-author it" >&2
+    exit 1
+fi
+perl -0pi -e 's#\Qconst destructionOpenFlags = syscall.O_NOFOLLOW | syscall.O_NONBLOCK\E#const destructionOpenFlags = syscall.O_NOFOLLOW // MUTANT g-stg-k: the destruction BLOCKS on a pipe again#' "$g"
+
+# Verify against CODE. The paragraph above that line still explains that O_NONBLOCK "is the difference between
+# a refusal and a HANG" and cites the 8-second measurement — left standing ON PURPOSE (docs/04 #5). The
+# deletion post-check is an exact-line check, not a count: `syscall.O_NONBLOCK` also occurs in that prose and
+# in a builder test, and a count guard on a recurring string is the rot class the builder diagnosed at
+# REPORT-24STAGE-P6-builder.md §4.
+grep -qxF 'const destructionOpenFlags = syscall.O_NOFOLLOW // MUTANT g-stg-k: the destruction BLOCKS on a pipe again' "$g" ||
+    { echo "mutant g-stg-k: the mutated flags line is not in the source — the mutation did not land" >&2; exit 1; }
+if grep -qxF "${anchor2}" "$g"; then
+    echo "mutant g-stg-k: the O_NONBLOCK flag SURVIVES — the mutation did not land" >&2
+    exit 1
+fi
+# Over-application: the ENXIO refusal branch must still EXIST in shredFile. If it went too, the gate could red
+# for the wrong reason (a missing refusal rather than a missing return), and this mutant claims termination.
+grep -qF 'case openFoundNothingWritable(err):' services/knowledge/seal_db.go ||
+    { echo "mutant g-stg-k: over-applied — shredFile's unopenable-entry branch was disturbed" >&2; exit 1; }
+
+# GUARD THE DIFF, per file, and for the reason g-stg-h gives: the traversal's half deletes a thirteen-line
+# PROSE block along with the four lines of code, so pinning that count would pin a paragraph. The flags line
+# is pinned exactly.
+dg="$(git diff -U0 HEAD -- "$g")"
+ag="$(printf '%s\n' "${dg}" | grep -c '^+[^+]' || true)"
+rg="$(printf '%s\n' "${dg}" | grep -c '^-[^-]' || true)"
+if [ "${rg}" != "1" ] || [ "${ag}" != "1" ]; then
+    echo "mutant g-stg-k: the flags mutation's diff against HEAD is -${rg}/+${ag} lines; it must be exactly the" >&2
+    echo "  one destructionOpenFlags line:" >&2
+    printf '%s\n' "${dg}" >&2
+    exit 1
+fi
+af="$(git diff -U0 HEAD -- "$f" | grep -c '^+[^+]' || true)"
+if [ "${af}" != "1" ]; then
+    echo "mutant g-stg-k: the traversal mutation ADDED ${af} lines, not the single marker case:" >&2
+    git diff -U0 HEAD -- "$f" >&2
+    exit 1
+fi
+
 if ! buildout=$(go build ./services/knowledge/ 2>&1); then
     echo "mutant g-stg-k: the mutated tree DOES NOT COMPILE — a compile-fail RED certifies nothing." >&2
     echo "$buildout" >&2
     exit 1
 fi
-echo "mutant g-stg-k applied: the traversal classifies on !IsDir, so shredFile opens a named pipe and blocks"
+echo "mutant g-stg-k applied: the traversal classifies on !IsDir AND the destruction opens a pipe blocking again"

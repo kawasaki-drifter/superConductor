@@ -303,10 +303,23 @@ ingest, and leaves the plaintext exactly where it was.
 **Row 3 is the one that needs no race.** The prover also measured the guarded site failing TEMPORALLY — a
 432 MB in-bound artefact shredding first, with the second entry swapped for an outbound link mid-stream,
 `cryptoshred.Shred` = `<nil>`, `Gone()` = `(true, <nil>)`, OVERWRITTEN — and the trigger has to fire on the
-first overwrite having STARTED, because waiting for it to VANISH loses the race every time. **That window is
-closed by the same two obligations and is deliberately NOT the fixture**: a gate whose verdict depends on
+first overwrite having STARTED, because waiting for it to VANISH loses the race every time. ~~That window is
+closed by the same two obligations and is deliberately NOT the fixture~~: a gate whose verdict depends on
 winning a race is a gate that reports flake. `ShredCorpusFile` over a planted link at a fixed name is
 deterministic and it is the same defect at the same line.
+
+> **[RETRACTED 2026-07-30 — change log #7. THE STRUCK SENTENCE IS FALSE AND IT IS THE REVIEWER'S.]**
+> `O_NOFOLLOW` constrains **only the final component** of a pathname; every intermediate directory is
+> re-resolved by the kernel at `open(2)` time, so obligations 11 and 12 close the window **on the final
+> component only**. Measured false at `2b80fce` with both units green: an intermediate directory swapped for a
+> symlink mid-destruction put `crypto/rand` through a 69 MB operator file outside the root, **observed in
+> flight**, with `Shred` → `<nil>` and `Gone()` → `(true, <nil>)` (OPEN-FINDINGS `24STAGE-P7`, prover pass 42).
+> The product carried this claim at `staging_links_unix.go:32-33` and `seal_db.go:185-189`. The obligations
+> themselves are unaffected and `G-PT-k` stands; the axis is frozen as obligation 11 of
+> `gates/zeroize-staging/CONTRACT.md` §12 and gated by `G-STG-o`, in the unit that owns the classification.
+> **The second half of the struck passage stands, and it is what made the repair possible:** a race can be
+> gated when the fixture **proves its ordering from the filesystem** rather than assuming it. Declining the
+> fixture was defensible; recording a declined fixture as a closed property is what let this survive a round.
 
 ### What §6's gate does NOT observe, said out loud
 
@@ -323,10 +336,74 @@ deterministic and it is the same defect at the same line.
 
 ---
 
+## 7. AMENDMENT — the destruction TERMINATES AT EVERY ENTRY POINT (builder hole `H-p6-1`)
+
+**The builder measured this at HEAD before it changed a character of product code, said nothing gated it, and
+could not gate it itself** (`REPORT-24STAGE-P6-builder.md` §5):
+
+```
+ShredCorpusFile over a FIFO at <staging>/corpus.db.staging   ->   HAS NOT RETURNED after 8s
+```
+
+`G-STG-k` gates exactly this hang — **in the traversal.** `ShredCorpusFile` performs none, so **the one
+irreversible act in the product hung forever**, with no timeout, context or deadline anywhere on the path, over
+an entry planted at a **fixed predictable name** by anyone able to write the operator-supplied staging
+directory. `provision_ingest.go:74` runs that helper at the start of **every** ingest, so
+`POST /v1/provision/ingest` never answers; at boot the same helper is reached before the daemon binds, so the
+appliance never serves and launchd's `KeepAlive` cannot tell a wedged process from a working one.
+
+**It is §6's own sentence on a seventh axis** — a bound in the TRAVERSAL does not travel to the DESTRUCTION —
+and §6 is where it should have been noticed: the row listed four escapes at this entry point and the fifth shape
+is *the entry that cannot be opened at all.* The reviewer's §6 escape table reads as though the four are the
+set, and the builder said so (its §7(1), and it is right).
+
+**It is FIXED, as a side effect.** `O_NONBLOCK` turns the block into `ENXIO` and `openFoundNothingWritable`
+refuses it by name; a pipe that *does* open is refused by `descriptorRefusal`'s entry-type clause. **A property
+that is only true by accident is one commit from being false again** — which is precisely the state §5's own
+change-log row says no fix may be left in — and the flag it rests on reads like a performance preference to
+anyone who has not read the measurement.
+
+### FROZEN — the additional obligation
+
+13. **The destruction TERMINATES over an entry it cannot process, at every entry point, and an entry it cannot
+    process is a REFUSAL THAT NAMES IT and is LEFT WHERE IT IS.** Neither overwritten nor unlinked: this is
+    obligation 12's treatment, and it applies whether the object never yielded a descriptor at all or yielded
+    one that is not a regular file. `nil` is not available for a path it could not process.
+
+**ANTI-VACUITY:** a destruction that refuses everything terminates perfectly. The ordinary in-bound corpus and
+all four sidecars, at the paths the product constructs, must still be destroyed and still report `nil`.
+
+### What §7's gate observes
+
+| the input | result | gate |
+|---|---|---|
+| a FIFO with **no reader** at `<staging>/corpus.db.staging` | returns; non-nil naming the path; the fifo **still there** | `G-PT-l` |
+| a FIFO with no reader at the **`-wal` sidecar name**, an ordinary corpus at the main name | returns; non-nil; the fifo still there; **and the corpus destroyed** | `G-PT-l` |
+| a FIFO **WITH a reader** — the open SUCCEEDS | non-nil; **not unlinked** | `G-PT-l` |
+| an ordinary corpus + all four sidecars | `nil`, every one gone | `G-PT-l` control |
+
+**Row 3 is the one that separates the two decisions, and it is the builder's suggestion.** A pipe with a reader
+gives no `ENXIO` and has nothing to follow, so **only the `fstat` on the descriptor can refuse it.** Without that
+arm this gate would observe `O_NONBLOCK` twice and obligation 12's entry-type clause never — and its two mutants
+are disjoint on exactly that line: removing `O_NONBLOCK` hangs arms 1 and 2 and leaves arm 3 passing; removing
+the entry-type clause unlinks the pipe in arm 3 and leaves arms 1 and 2 passing.
+
+**The bound is in the GATE and not in the product**, for the reason `gates/zeroize-staging` §8 gives: `mutants.sh`
+has no timeout and there is no `timeout(1)` on macOS, so a gate that hangs is not a red gate — it is a runner
+that never finishes.
+
+**GREEN AT AUTHORING, and recorded as such** (`docs/03` §4 permits adding a gate at acceptance when the
+acceptance exposes a hole in the protocol; this is the second use of that clause for the same shape at a
+different entry point, after `G-STG-k`). Its teeth are the two mutants, measured RED, not its own green run.
+
+---
+
 ## Change log (`docs/06` §3)
 
 | # | Date | Change | Reason |
 |---|------|--------|--------|
+| 7 | 2026-07-30 | **§6's temporal claim RETRACTED. Obligations 11 and 12 do NOT close the window between a path being classified and the same path being opened** — `O_NOFOLLOW` constrains only the FINAL component of a pathname, and every intermediate directory is re-resolved by the kernel at `open(2)`. Nothing in §6's obligations changes and `G-PT-k` stands; the retraction is of the *reasoning*, and the axis it names is frozen as obligation 11 of `gates/zeroize-staging/CONTRACT.md` §12, where the classification lives. | OPEN-FINDINGS **`24STAGE-P7`** (HIGH), prover pass 42. **The reviewer's, and it is a claim rather than an omission — the worse kind.** §6 recorded the prover's temporal measurement, asserted the two obligations closed it, and declined the fixture as flake-prone; the product then carried the claim into `staging_links_unix.go:32-33` (*"the race obligation 12 exists to close"*) and `seal_db.go:185-189` (*"there is no window between the object being classified and the same object being written"*). **Measured false at `2b80fce` with all six rotations green: a 69 MB operator file outside the root overwritten with `crypto/rand`, observed IN FLIGHT.** The declined fixture was the right call for the wrong reason — a race can be gated when the fixture PROVES its ordering from the filesystem instead of assuming it, which is what `G-STG-o` does. |
+| 6 | 2026-07-30 | **§7 added: the destruction TERMINATES AT EVERY ENTRY POINT.** Obligation 13 frozen and `G-PT-l` authored **GREEN** (`docs/03` §4), with **two disjoint mutants certified RED** — `O_NONBLOCK` removed hangs arms 1–2 at 15 s, the entry-type clause removed unlinks the pipe in arm 3 — so neither decision can be traded away silently. | **Builder hole `H-p6-1`**, measured at HEAD and handed over: `ShredCorpusFile` over a fifo at `<staging>/corpus.db.staging` **HAD NOT RETURNED after 8s**, at the exact name `provision_ingest.go` constructs, with no timeout anywhere on the path — so `POST /v1/provision/ingest` never answers and at boot the daemon never binds. `G-STG-k` gates that hang **in the traversal**, and this entry point performs none: §6's own sentence on a seventh axis. **The fix arrived as a SIDE EFFECT of obligation 12's precondition**, which is the state §5's change log says no fix may be left in — and §6's escape table, which reads as though its four escapes are the set, is short by exactly this one. The builder said so (§7(1)) and was right. |
 | 5 | 2026-07-30 | **§6 added: the BOUND belongs to the DESTRUCTION.** Obligations 11 and 12 frozen (the destruction never opens a NAME that is a link; every bound is decided about the OBJECT that gets written) and `G-PT-k` authored **RED**, with the ordinary in-bound corpus and every sidecar as the anti-vacuity half in the same run. No frozen signature changed. `G-PT-j`'s overwrite half was also AMENDED at this acceptance: its instrument was a second NAME, which obligation 12 makes a refusal, and its fixture was smaller than one window — both replaced by a 12 MiB artefact with canaries at start/middle/end read back through a HELD DESCRIPTOR (builder hole `H-p5-2`). | OPEN-FINDINGS **`24STAGE-P6`** (HIGH), prover pass 41. **A reviewer defect, and it is a SEAM: the two units split the destruction by which PROPERTY they own and containment went to the unit that owns the TRAVERSAL — which only one of the six callers of the destruction performs.** `shredFile` is `os.OpenFile(path, os.O_WRONLY, 0)` and open(2) follows a symlink; `ShredCorpusFile` does not call `scanStagingDir`, so `24STAGE-P3`'s and `24STAGE-P4`'s defects are reachable again with their fixes GREEN. MEASURED: four escapes (symlink at `corpus.db.staging`, at the `-wal` sidecar name, a HARD LINK with `Nlink=2`, symlink at `corpus.db`) all `<nil>` with the operator's file OVERWRITTEN; and end to end on the shipped binary `POST /v1/provision/ingest` → HTTP 422 *"nothing written"* while their file became 1984 bytes of `crypto/rand`. This unit's own file says *"open(2) follows a symlink"* twice — as a reason to bound the traversal. |
 | 2 | 2026-07-29 | **Gates reopened AT ACCEPTANCE.** `G-PT-a` amended: the refusal must name **every** path of the working set, not just the main one. `G-PT-h` and `G-PT-i` added (`g_pt_destroy_propagation_test.go`) — the destroy chain in the FAILING direction, and the `Gone` conjunct. No frozen signature changed; §3 is untouched. | `REPORT-24ZERO-P3` §3 / `H-pt-7`: the **builder measured four defect classes GREEN, 7/7**, against the accepted set — `Zeroize` returning `nil` unconditionally (this unit's own fix property (2)), `Scrub` swallowing the shred, `shredDBFiles` short-circuiting, and `Gone` dropping the scratch-volume conjunct §3 spells out. The seven gates exercised the chain's failing direction only at its BOTTOM link and its succeeding direction only at the TOP. Reviewer's blind spot, filed by the builder against gates it could not change; the four mutants in `mutants/` are the certification. |
 | 1 | 2026-07-29 | Contract authored; `ShredCorpusFile`, `SealedDB.Scrub`, `SealedStore.Zeroize`, `WorkingPlaintextGone` and `SealedStore.ShredHalf` frozen before implementation. Three of the five are **signature changes from `void`**, which is the finding. | OPEN-FINDINGS `24ZERO-P3` (HIGH, prover pass 35). The sequel to `24ZERO-P2`, and its own blind spot: the rule that fix installed is about *discarded error values*, and a function returning `void` has no error to discard. `G-SHRED-a…h` are complete against a contract that was short by one half. |

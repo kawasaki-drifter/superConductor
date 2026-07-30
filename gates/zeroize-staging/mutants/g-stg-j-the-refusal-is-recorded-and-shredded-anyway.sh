@@ -74,9 +74,65 @@ if [ "${removed}" != "1" ] || [ "${added}" != "2" ]; then
     exit 1
 fi
 
+# --- SITE 2: the DESTRUCTION stops asking how many names the object has (obligation 12, 24STAGE-P6) -----
+#
+# RE-AUTHORED 2026-07-30 (24STAGE-P6 acceptance, reviewer's — the SECOND time this script has been re-authored,
+# and the two reasons are different: the first was a broken count guard of mine, this one is a second site
+# arriving). It MEASURED GREEN at a61d5b2, correctly: with the `break` gone the entry reaches shredFile, and
+# obligation 12 re-decides the link count on the OPEN DESCRIPTOR and refuses it there. The builder measured
+# which decision holds it (REPORT-24STAGE-P6-builder.md §4): D3.
+#
+# THE MUTANT'S THESIS IS UNCHANGED AND IS WHY THIS PAIRING IS THE RIGHT ONE — "the report is perfect and the
+# bytes are gone." The traversal still RECORDS the containment refusal (only the `break` goes), so
+# ShredStagingDir still returns non-nil, still names the entry, and stagingPlaintextGone still answers
+# (false, err): the operator gets a 500 they can act on. And the operator's bytes are overwritten with
+# crypto/rand anyway, because neither site now withholds the entry from the overwrite. That is precisely the
+# defect a code review passes, which is this mutant's whole reason to exist, and it is the same second site
+# g-stg-j-24stage-p4-as-it-shipped uses — deliberately, because the DESTRUCTION half of the fix is one
+# decision and the two traversal halves it pairs with are different defects.
+s="services/knowledge/seal_db.go"
+[ -f "${s}" ] || { echo "mutant g-stg-j-refusal: ${s} missing" >&2; exit 1; }
+
+anchor2='	names, ok := hardLinkCount(fi)'
+if ! grep -qxF "${anchor2}" "${s}"; then
+    echo "mutant g-stg-j-refusal: descriptorRefusal's link count is not where this mutant expects it — it has" >&2
+    echo "  ROTTED against the source it targets; re-author it" >&2
+    exit 1
+fi
+
+perl -0pi -e 's#\Q	names, ok := hardLinkCount(fi)\E\n.*?\Qdirectory the product owns", path, names)\E\n\Q	}\E\n#\t// MUTANT g-stg-j-refusal: the descriptor is checked for being a REGULAR FILE and nothing else.\n#s' "${s}"
+
+grep -qF 'MUTANT g-stg-j-refusal' "${s}" || { echo "mutant g-stg-j-refusal: marker not present in ${s}" >&2; exit 1; }
+# Deletion post-checks, exact-line rather than by count (staging_shred.go has its own hardLinkCount call, and a
+# count guard over a recurring idiom is the rot class REPORT-24STAGE-P6-builder.md §4 diagnosed).
+if grep -qxF "${anchor2}" "${s}"; then
+    echo "mutant g-stg-j-refusal: descriptorRefusal's link count SURVIVES — the mutation did not land." >&2
+    exit 1
+fi
+if grep -qF 'is a regular file with %d names (hard links)' "${s}"; then
+    echo "mutant g-stg-j-refusal: the descriptor's multiple-names refusal SURVIVES — the mutation did not land." >&2
+    exit 1
+fi
+# Over-application. Everything that makes this "the report is perfect" must survive: the entry-type half of
+# descriptorRefusal, its early RETURN before the unlink, and the feasibility refusal beside it.
+grep -qF 'if !fi.Mode().IsRegular() {' "${s}" ||
+    { echo "mutant g-stg-j-refusal: over-applied — descriptorRefusal's entry-type check was disturbed" >&2; exit 1; }
+grep -qF 'if refusal := descriptorRefusal(path, fi); refusal != nil {' "${s}" ||
+    { echo "mutant g-stg-j-refusal: over-applied — shredFile no longer consults descriptorRefusal at all" >&2; exit 1; }
+grep -qF 'if refusal := overwriteInfeasible(path, fi); refusal != nil {' "${s}" ||
+    { echo "mutant g-stg-j-refusal: over-applied — the feasibility refusal (G-STG-l) was disturbed" >&2; exit 1; }
+# GUARD THE DIFF for this file by ADDED lines only: the deleted block is two multi-line error MESSAGES, and
+# pinning their line count pins prose a contract amendment may reword — the guard would then accuse the fix.
+as="$(git diff -U0 HEAD -- "${s}" | grep -c '^+[^+]' || true)"
+if [ "${as}" != "1" ]; then
+    echo "mutant g-stg-j-refusal: the descriptor mutation ADDED ${as} lines, not the single marker comment:" >&2
+    git diff -U0 HEAD -- "${s}" >&2
+    exit 1
+fi
+
 if ! buildout=$(go build ./services/knowledge/ 2>&1); then
     echo "mutant g-stg-j-refusal: the mutated tree DOES NOT COMPILE — a compile-fail RED certifies nothing." >&2
     echo "${buildout}" >&2
     exit 1
 fi
-echo "mutant g-stg-j-refusal applied: the entry is refused in the report and destroyed on the disk"
+echo "mutant g-stg-j-refusal applied: the entry is refused in the report, at both sites, and destroyed on the disk"

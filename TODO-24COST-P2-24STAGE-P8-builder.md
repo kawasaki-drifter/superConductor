@@ -44,7 +44,7 @@ finds a ninth and a tenth:
 | 7 | `cmd/scd/provision_refresh_dark.go:81` | yes | `artefact.ControlFileMax` |
 | 8 | `cmd/superd/main.go:303` + `:429` — probe.json, deploy.json | yes (as one row; it is TWO reads) | `artefact.ControlFileMax` |
 | **9** | **`core/capability/capability.go:110` — the status ledger** | **NO** | bounded. §1's grep missed it. Recorded as a hole. |
-| 10 | `services/knowledge/seal_db.go:590` — `Seal` reads `s.workPath` | no | **NOT bounded, deliberately**: it is this process's own working DB, on the RAM scratch it mounted, so its size is bounded by construction. Recorded as a hole rather than changed. |
+| 10 | `services/knowledge/seal_db.go:590` — `Seal` reads `s.workPath` | no | **NOT bounded, and MEASURED out of the class rather than reasoned out of it** (report §5): the RAM scratch REFUSES `truncate` past its own free space (`truncate(work.db, 63 MiB)` → ENOSPC on a 64 MB volume), so the apparent size can never exceed the scratch. A bound here would have to be volume CAPACITY, not `availableBytes` — which excludes the file's own blocks and would brick the seal. `H-r10-6`. |
 | 11 | `services/knowledge/staged_read.go` — the staging corpus | it IS `24COST-P1` | moved INTO the one home (see above) |
 
 ## HOLES

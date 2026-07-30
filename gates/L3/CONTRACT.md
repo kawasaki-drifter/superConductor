@@ -253,6 +253,73 @@ asserts `Envelope.Class == envelope.Ungrounded` only for the **all-ungrounded** 
 `docs/01` §7 *does* pin); the per-claim downgrade (property 2) is asserted on `Claims`, which needs no
 whole-answer class rule. Recorded as a hole for the builder to argue.
 
+### AMENDMENT — A CITATION MUST BE AN IDENTIFIER (`24GROUND-P1`, MED, prover pass 42, `2026-07-30`)
+
+**The Forbidden list above already names this defect — *"a citation to an id outside `known`"*, the
+footnote-to-nothing, `docs/04` #3 — and it is reachable without ever leaving `known`.** `known[""]` is `true`
+when an empty id is in the set, so at `answer.go:68` the downgrade guard
+`class == envelope.Measured && len(kept) == 0` never fires and the claim ships **corpus-grounded with a footnote
+pointing at nothing**.
+
+```
+cmd/scd/verbs.go:328    known[c.ID] = true          <- no non-empty guard
+corpus_chunk.id TEXT PRIMARY KEY                    <- sqlite permits '' in a TEXT PRIMARY KEY
+answer.go:68            if known[cite] { kept = append(kept, cite) }
+```
+
+**MEASURED at each layer boundary** (prover pass 42): the schema accepts an empty chunk id (1 row); **the
+product's own reader returns it** — `Retrieve(text) -> 1 chunks`, `chunk id="" provenance="planted.txt"`, via
+the non-FTS branch at `store.go:392`; and `AssembleAnswer` with `known{"":true}` and a Measured claim citing
+`""` yields whole-answer class **`measured`** where `ungrounded` is required. **The prover's own honest limit is
+carried rather than laundered: `verbs.go:328` was READ, not RUN** — the three steps were each executed but not
+driven through one live `verbEngine` end to end. That does not weaken the obligation, because the property is
+not *"the empty id is reachable today"*.
+
+**What §L3.3 got wrong, and it is the reviewer's.** `G-L3.3a` asks whether an emitted citation is IN `known`;
+`G-L3.3b` asks what happens when there are NONE. **Neither asks whether a citation is a well-formed identifier
+— the id space is assumed to contain only ids** — so the one input that is simultaneously *present* and
+*nothing* passes both. And `api/grounding/provenance.go:65 CanCiteAs`, the function whose entire job is this
+decision, **has no production caller** (a standing A03 row, re-observed by the prover rather than re-rowed), so
+the rule ships as two informal copies at `answer.go:68` and `grounding.go:74`.
+
+### FROZEN — the additional obligation
+
+**L3.3-5. A citation is an IDENTIFIER, and a claim with no VALID citation is not grounded.** Membership in
+`known` is necessary and not sufficient: an entry that is empty, or whitespace-only, is not an identifier the
+operator can follow to a source, and a `Measured` claim whose surviving citations are all ill-formed
+**downgrades to `Ungrounded`** — text intact, no citation invented, and the ill-formed entry not emitted.
+
+**WHERE THE OBLIGATION IS PUT, and it is a recorded choice.** The row offers three fixes — reject `''` when
+building the `KnownSet`, refuse an empty `corpus_chunk.id` at the store's read boundary, or both. **It is frozen
+on the CLASS DECISION**, because that is the one site that closes the hole wherever the malformed id came from:
+an ingester bug, a hand-edited corpus, or a staged `corpus.db` the sanctioned ingester did not write. Defence in
+depth at the store or the `KnownSet` builder is welcome and is not required; **the class decision is what must
+hold alone.** No frozen signature changes.
+
+**ANTI-VACUITY, and it is not a formality:** an ordinary sha256 chunk id — what `ingestion/ingest.py:144` writes,
+64 hex characters — must still ground a `Measured` claim, keep its citation, and report the whole answer
+`measured`. A grounding check that rejects citations is trivially safe and destroys the product: every measured
+answer becomes "general reasoning", which is `docs/01` §7's over-refusal wearing the other hat.
+
+### What the amendment's gate observes
+
+| the input | result | gate |
+|---|---|---|
+| `known{"":true}`, one `Measured` claim citing `""` | the claim downgrades to `Ungrounded`, text intact, and the `""` is **not emitted** | `G-L3.3e` |
+| the same, read as the operator reads it | `Envelope.Class` is **not** `measured` (the all-ungrounded case, which `docs/01` §7 pins) | `G-L3.3e` |
+| citations of `" "`, `"\t"`, `"\n"`, `"  \t "` | none of them grounds a `Measured` claim | `G-L3.3e` |
+| a real 64-hex sha256 id in `known` | still `Measured`, citation kept, whole answer `measured` | `G-L3.3e` control |
+
+**Row 3 is what stops `if cite != ""` being the whole answer.** It is not wrong; it is short, and the difference
+is one space in a hand-edited corpus or a trailing newline from a text pipeline. **Row 4 is what stops the fix
+being "reject citations".**
+
+**Not observed, said out loud:** the ID SPACE itself. Whether `Retrieve` may hand out a chunk whose id is empty
+is a property of `services/knowledge`, not of this unit, and the prover measured that it does. It is not gated
+here because the obligation above is deliberately sited where it holds alone — but the residual is real and it
+is named: a store that admits a non-identifier will keep producing one, and every consumer other than
+`AssembleAnswer` decides for itself what to do about it.
+
 ---
 
 ## L3.4 — REPORT *(properties frozen round 1; deterministic-half signatures + executable gate AUTHORED this round — `2026-07-20`)* → `services/agent`

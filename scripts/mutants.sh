@@ -1208,12 +1208,31 @@ apply_one() {
 #   git diff HEAD            the CONTENT. A mutation that lands ON an already-dirty file leaves the
 #                            porcelain letter identical, so status alone reads that damage as no change.
 #
-# --untracked-files=no, deliberately, and this is the one judgement call in the function. An untracked path
-# is not something restore_tree can be held responsible for: a mutation that creates one is invisible to
-# `git diff HEAD`, so it is already refused as a NO-OP one check earlier. And gates/D0's own gate tests
-# create untracked scratch UNITS UNDER THE REPO ROOT and run this runner inside them — a fingerprint that
-# reads untracked state would trip on the exam observing itself. A hard refusal that fires at random is
-# worse than no hard refusal, because it is the one people learn to re-run past.
+# --untracked-files=no, deliberately, and this is the one judgement call in the function. gates/D0's own
+# gate tests create untracked scratch UNITS UNDER THE REPO ROOT and run this runner inside them — a
+# fingerprint that reads untracked state would trip on the exam observing itself, and a hard refusal that
+# fires at random is worse than no hard refusal, because it is the one people learn to re-run past. THAT
+# IS THE WHOLE OF THE REASON, and it is the reason recorded because it is the one that was measured.
+#
+# WHAT THE CARVE-OUT COSTS, AND THE ARGUMENT THAT USED TO HIDE IT (OPEN-FINDINGS 24RUN-P8, prover pass 52;
+# re-measured by the builder before this text was changed). This header also used to argue that an
+# untracked path is not restore_tree's responsibility because a mutation that creates one is invisible to
+# the content diff, "so it is already refused as a NO-OP one check earlier". FALSE — and false in a way
+# that mattered, because it read as though the carve-out cost nothing. Two arms, one-mutant synthetic unit,
+# throwaway clone, tracked state clean and committed before each run:
+#
+#   creation ONLY               refused, rc 3 (no-op) — AND BOTH CREATED PATHS ARE STILL THERE afterwards.
+#                               The refusal is a verdict about coverage. It removes nothing.
+#   creation PLUS a tracked     `all 1 recorded mutant(s) in gates/AAP still apply`, rc 0, tracked state
+#   edit (a real mutation)      clean, and both created paths still there.
+#
+# The no-op question is asked ONCE, of the WHOLE mutation's tracked diff (pre_sig, in apply_one) — never of
+# each created path. So the moment a mutant does anything to tracked source, which is what a mutant is for,
+# its untracked litter rides through a clean verdict untouched. That is outside what this fingerprint
+# promises, by choice and for the reason above; it is not something the refusal above ever prevented.
+# The standing measurement of what the choice permits is the gates/D0 mutant
+# g03e-created-path-is-left-behind: a path unstaged and left on disk is invisible HERE, and visible to
+# G0.3e, because the gate takes its porcelain observation WITHOUT this carve-out.
 #
 # --no-renames for the same reason it now appears at every dirty-set site in this file: a similarity
 # heuristic makes the fingerprint depend on how much the damage happens to RESEMBLE something else.

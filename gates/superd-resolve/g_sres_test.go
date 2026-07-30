@@ -486,10 +486,30 @@ func plantWorker(t *testing.T, path, evidence, tag string) *worker {
 	mkdirAll(t, filepath.Dir(path))
 	// printf/exec only: no dependence on the caller's shell. `exec sleep` means the recorded PID IS the
 	// process superd waits on and kills.
+	//
+	// THE ARGV RECORD IS COMPLETED BEFORE THE INCARNATION LINE IS WRITTEN, AND THAT ORDER IS THE FIX FOR A
+	// MEASURED RACE (builder, REPORT-24COST-P7-builder.md §4.4 — his finding, his diagnosis, and this file
+	// is the reviewer's). The stub used to write the PID first and then append ONE line PER ARGUMENT.
+	// `waitIncarnations` is a happens-before edge for the INCARNATIONS file only, so a gate that had seen
+	// the PID could read `.args` between `--run-dir` and its value: `runDirArg()` found `--run-dir` as the
+	// last element, `i+1 < len(a)` was false, and it returned "". The failure message printed by that path
+	// then called `argv()` a second time, by which point the file was complete — so the gate accused superd
+	// of spawning the child with NO --run-dir argument and printed the argument in the same line.
+	//
+	//   --- FAIL: TestGSResB_RunDirIsTheSharedRealOneNotCWD
+	//       G-SRES-b FAILED: superd spawned the bundled scd with NO --run-dir argument
+	//       (argv seen: [--run-dir /var/…/run])
+	//
+	// **A SELF-CONTRADICTORY FAILURE MESSAGE IS A RACE**, and this one could only ever produce a FALSE RED
+	// (a truncated read cannot invent the right run dir), so no past acceptance is undermined by it. It is
+	// fixed anyway, and by ORDER rather than by polling: a reader that has seen the PID is now guaranteed a
+	// complete argv record, because the shell wrote it before the line the reader waits on. Three call
+	// sites (:102, :297, :393) shared the exposure and none of them needs to change.
 	script := "#!/bin/sh\n" +
+		"rec='ARGV0'\n" +
+		"for a in \"$@\"; do rec=\"${rec}\n$a\"; done\n" +
+		"printf '%s\\n' \"$rec\" >> " + shQuote(w.args) + "\n" +
 		"printf '%s\\n' \"$$\" >> " + shQuote(w.inc) + "\n" +
-		"printf '%s\\n' 'ARGV0' >> " + shQuote(w.args) + "\n" +
-		"for a in \"$@\"; do printf '%s\\n' \"$a\" >> " + shQuote(w.args) + "; done\n" +
 		"exec sleep 3600\n"
 	if err := os.WriteFile(path, []byte(script), 0o755); err != nil {
 		t.Fatalf("harness: planting worker %s: %v", path, err)

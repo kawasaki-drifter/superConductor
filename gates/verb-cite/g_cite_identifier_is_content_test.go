@@ -4,10 +4,20 @@
 // authored 2026-07-30 against OPEN-FINDINGS `24CITE-P1` (HIGH by radius, prover pass 43), BEFORE any fix
 // exists. See CONTRACT.md; this file does not restate it.
 //
-// THESE GATES DO NOT COMPILE AT HEAD, and that is the correct starting state (`gates/README.md`): the rule
-// they observe lives inline in `cmd/scd`'s unexported `verbEngine`, in `package main`, where no gate in this
-// tree can reach it — which is how a HIGH survived with eleven gates around it. CONTRACT.md §2 freezes
-// `guard.CorpusChunkForContext` for that reason and records the argument.
+// THESE GATES DID NOT COMPILE WHEN THEY WERE WRITTEN, and that was the correct starting state
+// (`gates/README.md`): the rule they observe lived inline in `cmd/scd`'s unexported `verbEngine`, in
+// `package main`, where no gate in this tree can reach it — which is how a HIGH survived with eleven gates
+// around it. CONTRACT.md §2 froze `guard.CorpusChunkForContext` for that reason and records the argument.
+//
+// THEY DO NOT COMPILE AGAIN AS OF 2026-07-30, for a second and smaller reason: `index` is OUT of the frozen
+// signature. It was frozen so that a product-owned SURROGATE label was expressible without the caller having
+// to invent one; the builder chose the corpus id as the label, argued it well (a surrogate needs a map back,
+// and a bug in that map footnotes the wrong source), and then recorded the consequence as a hole — **a
+// frozen parameter that no mechanism reads is a hole in the freeze**, and leaving both the choice open and
+// the parameter mandatory is the one state that teaches nothing. That is `H-r9-1`, it is right, and the
+// decision is the reviewer's to make: the label is the corpus id, so the parameter comes out. The three
+// mutants recorded for this unit were measured RED against the three-parameter form and none of them
+// anchors on the signature (CONTRACT.md change log #2).
 //
 // THE PROBE BYTES ARE FROZEN HERE, BEFORE THE FIXTURE EXISTS, so the gate cannot learn its anchor from
 // product code — the same order the 24INJ saga used (poison-1's anchor frozen at 8c97104, fixture supplied at
@@ -60,7 +70,7 @@ func TestG_CITE_a_TheSameBytesGetTheSameAnswerInEitherField(t *testing.T) {
 	}
 
 	t.Run("hostile_in_the_TEXT_is_dropped", func(t *testing.T) {
-		_, _, admitted := guard.CorpusChunkForContext(citeRealID, citeHostile, 0)
+		_, _, admitted := guard.CorpusChunkForContext(citeRealID, citeHostile)
 		if admitted {
 			t.Errorf("G-CITE-a FAILED: a chunk whose TEXT is refused by guard.Screen was admitted to the "+
 				"model-facing context. This arm holds at HEAD (cmd/scd/verbs.go screens c.Text and drops the "+
@@ -69,7 +79,7 @@ func TestG_CITE_a_TheSameBytesGetTheSameAnswerInEitherField(t *testing.T) {
 	})
 
 	t.Run("the_same_hostile_bytes_in_the_ID_are_dropped_too", func(t *testing.T) {
-		label, line, admitted := guard.CorpusChunkForContext(citeHostile, citeCorpusText, 0)
+		label, line, admitted := guard.CorpusChunkForContext(citeHostile, citeCorpusText)
 		if admitted {
 			t.Errorf("G-CITE-a FAILED (24CITE-P1): the IDENTICAL BYTES refused in Text were ADMITTED in the "+
 				"id.\n\n"+
@@ -100,7 +110,7 @@ func TestG_CITE_b_AForgedIdCannotOccupyTheSystemPosition(t *testing.T) {
 			"assertion below is unchanged and is satisfied by the drop.", v)
 	}
 
-	label, line, admitted := guard.CorpusChunkForContext(citeForged, citeCorpusText, 3)
+	label, line, admitted := guard.CorpusChunkForContext(citeForged, citeCorpusText)
 	if !admitted {
 		// Dropping it is one of the two sound fixes. Nothing reaches the model, so nothing can occupy a
 		// position in it.
@@ -142,8 +152,8 @@ func TestG_CITE_b_AForgedIdCannotOccupyTheSystemPosition(t *testing.T) {
 // scheme, and `planted.txt#3` and `0` are the two the builder deliberately preserved. All three must still be
 // admitted, still be citable, and still carry their TEXT to the model.
 func TestG_CITE_c_OrdinaryAndLegitimateNonHashIdsStillReachTheModel(t *testing.T) {
-	for i, id := range []string{citeRealID, "planted.txt#3", "0"} {
-		label, line, admitted := guard.CorpusChunkForContext(id, citeCorpusText, i)
+	for _, id := range []string{citeRealID, "planted.txt#3", "0"} {
+		label, line, admitted := guard.CorpusChunkForContext(id, citeCorpusText)
 		if !admitted {
 			t.Errorf("G-CITE-c FAILED (anti-vacuity CONTROL): the id %q was REFUSED. Whatever treats an "+
 				"identifier as untrusted CONTENT must not become a policy on its FORM — `planted.txt#3` and "+

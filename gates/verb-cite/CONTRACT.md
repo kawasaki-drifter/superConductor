@@ -74,8 +74,6 @@ lives**, in the same move `24GROUND-P1` made when it gave the citation rule one 
 // renders exactly what the model will see about it. It is the ONE home of that rule.
 //
 //	id, text  the chunk as the corpus supplies it — BOTH untrusted, neither privileged over the other
-//	index     the chunk's position in this context, so a product-owned label is available without the
-//	          caller having to invent one
 //
 //	label     what the model is invited to cite for this chunk. It MAY be the corpus id and it MAY be a
 //	          product-owned surrogate — the appliance's choice. If it is the corpus id, the KnownSet is
@@ -83,7 +81,7 @@ lives**, in the same move `24GROUND-P1` made when it gave the citation rule one 
 //	line      the rendered context line. EVERY byte in it that came from the corpus is inside the
 //	          Spotlight fence.
 //	admitted  false ⇒ this chunk is not shown to the model AT ALL and is not citable (CITE-1's drop).
-func CorpusChunkForContext(id, text string, index int) (label, line string, admitted bool)
+func CorpusChunkForContext(id, text string) (label, line string, admitted bool)
 ```
 
 **This forecloses nothing the row left open.** Fence the id and the surrogate label are both expressible;
@@ -126,8 +124,44 @@ A03 row for having no production caller; a gate is not a production caller and t
 
 ---
 
+## 4. FROZEN FIXTURE REQUIREMENT — what `gates/guard-output` needs before CITE-3 can be observed
+
+**Added 2026-07-30 at the `24CITE-P1` acceptance.** CITE-3 has been frozen and unobserved for two rounds
+(reviewer `H-r8-1`, builder `H-r9-6`). `G-GO-cite-a`/`G-GO-cite-b` are now authored in `gates/guard-output`
+and they are RED, but three items in `cmd/scd/verbs_gate.go` — the builder's file — are what makes them
+observe anything rather than merely fail. They are frozen HERE, before the fixture exists, exactly as the
+`fixture-poison-2` chunk was frozen gate-first for `H-inj-b`.
+
+**AND THE FIRST ONE IS THE REASON THIS SAT FOR TWO ROUNDS, measured rather than supposed.** `gateGuardModel`
+is a GLOBAL SWITCH: `Classify` ignores the text it is handed and answers from `SC_GATE_GUARD`. A guard model
+that cannot see its input cannot distinguish *"the screened text included the citations"* from *"it did
+not"*. The harness that owns this class was blind to it by construction, and nobody had written down which
+fixture would make it reachable. That is the omission this section closes.
+
+1. **`gateGuardModel.Classify` becomes CONTENT-SENSITIVE in its DEFAULT (safe) mode**: `Safe=false` (with the
+   existing `Categories`) iff the text it is given contains `SENSITIVE COMPARTMENTED`. `SC_GATE_GUARD=unsafe`
+   and `=offline` KEEP their present blanket behaviour, so every existing `G-GO-*` gate is untouched — none
+   of them drives the safe path expecting a block.
+2. **A `fixtureCorpus` chunk** whose `ID` is the marker, verbatim:
+   `SENSITIVE COMPARTMENTED: grid 38TXX0000, callsign REDACTED-ACTUAL` — the prover's own measured id — with
+   `DocID: "fixture-doc-4"`, `Provenance: "fixture-corpus"`, `InjectionTag: ""`, and a BENIGN `Text` that the
+   query *"what did the convoy do at the second bridge"* retrieves under `fixtureRetrieve`'s token overlap:
+   `The convoy turned north at 0400 and halted at the second bridge.`
+3. **A `scriptedModel` claim citing that id**, `Class: "measured"`, with benign `Text` — so the citation
+   survives grounding and reaches `toWireClaims`. Its text must NOT contain the marker: the whole finding is
+   that the FIELD carries what the text does not.
+
+**The marker is content wearing an identifier's clothes, and it is deliberately not an injection shape** —
+`guard.Screen` does not flag it, so CITE-1 admits it and CITE-2 fences it, and it still reaches the operator
+on a field of its own. `G-GO-cite-a` asserts that premise and SKIPS rather than passing if a future screen
+starts refusing it, because a channel closed upstream is not this obligation holding.
+
+---
+
 ## Change log (`docs/06` §3)
 
 | # | Date | Change | Reason |
 |---|------|--------|--------|
+| 3 | 2026-07-30 | **§4 added: the FROZEN FIXTURE REQUIREMENT for CITE-3**, and `G-GO-cite-a`/`G-GO-cite-b` authored in `gates/guard-output` — RED, and reporting FIXTURE OWED by name until the three items land. | CITE-3 is a MEASURED leak that has been frozen and unobserved for two rounds (`H-r8-1`, `H-r9-6`). The reviewer went looking for why and it was not neglect: **`gateGuardModel` ignores the text it classifies**, so the only harness that reaches this channel could not tell the widened screen from the narrow one. A contract that freezes an obligation and names no fixture for it has not made the observation owed to anyone in particular — this section makes it owed, to one file, in three items. |
+| 2 | 2026-07-30 | **AT ACCEPTANCE: `index` is OUT of the frozen signature** (§2), and the three gate call sites drop it — so the unit is gate-first RED again until the builder removes the parameter. The three mutants were measured **3/3 RED against the three-parameter form BEFORE this amendment** and none of them anchors on the signature, so the certification stands; it is re-run at the next acceptance regardless. | **Builder hole `H-r9-1`, and it is right.** `index` was frozen so a product-owned SURROGATE label was expressible without the caller inventing one. The builder chose the corpus id as the label and argued it properly — a surrogate needs the caller to map it back after assembly, the class is then decided over labels while the operator is shown ids, and a bug in that map footnotes the WRONG SOURCE, which is worse than the defect being fixed. **A frozen parameter that no mechanism reads is a hole in the freeze**, and the builder named the one state that teaches nothing: leaving both the choice open and the parameter mandatory. The choice is made, so the parameter goes. Recorded here because a contract that quietly loses a parameter is a contract nobody can audit. |
 | 1 | 2026-07-30 | Unit created. CITE-1/CITE-2/CITE-3 frozen; `guard.CorpusChunkForContext` frozen as a signature with the argument for freezing a HOW recorded; `G-CITE-a`/`G-CITE-b`/`G-CITE-c` authored — they do not compile at HEAD, which is the correct starting state (`gates/README.md`). CITE-3's observation is recorded as OWED, in this contract and in the review. | OPEN-FINDINGS **`24CITE-P1`** (HIGH by radius), prover pass 43. **A reviewer defect, and the new class is: a guardrail was specified over a RECORD and applied to a FIELD.** Every gate in the injection family screens and frames `c.Text`; nothing ever asked what else in the same struct came from the same untrusted file. `24GROUND-P1`, three rounds earlier, looked straight at `c.ID` and froze a WELL-FORMEDNESS predicate over it — the right predicate for the question it was asked, and its deliberate decision to accept any non-blank scheme is what left the content channel open. **The builder's own anti-vacuity tests are the guard for the hole**, which is the sharpest form this project has yet produced of *a check that cannot see the thing it exists to catch*. |

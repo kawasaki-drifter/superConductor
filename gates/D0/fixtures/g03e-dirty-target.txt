@@ -1,0 +1,11 @@
+G0.3e's operator-dirty-work target. CLEAN
+
+This file is TRACKED on purpose, and its whole job is to be dirty BEFORE the runner starts.
+
+`G0.3e` half 2 is the anti-vacuity half, and without it half 1 is passable by a runner that "restores" with
+`git checkout -f .` or `git stash` — which would put every tracked file back and DESTROY the operator's
+uncommitted work in the same motion. A tree that is byte-identical to HEAD is not the property; a tree that is
+byte-identical to WHAT IT WAS is.
+
+So half 2 modifies this file and stages a new one before the sweep runs, and requires both to survive
+untouched. `snapshot_dirty` is the half of the mechanism that makes that true, and nothing observed it.

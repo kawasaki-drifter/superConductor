@@ -1,0 +1,18 @@
+G0.3e's move target. UNMUTATED
+
+This file is TRACKED on purpose, and its whole job is to be MOVED and put back.
+
+`G0.3e` observes the property `OPEN-FINDINGS` `24RUN-P4` names: **after a mutant is applied and the runner
+restores, the working tree must be byte-identical to what it was.** The runner cannot assume that — it has to
+be true of every mutation shape, and the dirty set the restore partitions is not a list of shapes.
+
+`git diff HEAD --name-only` performs RENAME DETECTION and prints only the DESTINATION. So for a mutation that
+moves a tracked file, the source path is never in the dirty set, is never checked out of the base tree, and
+the destination — absent at base — is deleted by the created-path arm. The file is gone from the worktree and
+from the index, and the sweep prints `all 1 recorded mutant(s) … still apply` and exits 0.
+
+A mutation that MOVES a file is not exotic here: a "one home" property (`24HOME-P1`) or a "gates live in
+`gates/` and nowhere else" property is observed by moving the thing, and the runner's own doctrine REQUIRES a
+created path to be `git add`ed.
+
+The gate repairs its own damage — it has to, because on the failing arm the damage is a deleted tracked file.

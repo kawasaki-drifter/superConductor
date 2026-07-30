@@ -1,0 +1,10 @@
+The ordinary-mutation target for the G0.3e/f/g scratch units. UNMUTATED
+
+TRACKED on purpose. A synthetic mutant that certifies something must perform a REAL mutation of a REAL
+tracked file, or it is a no-op — `docs/04` #3, and the exact carve-out that kept `mutant_applies` from
+disqualifying no-ops for a round (see `g99-synthetic-target.txt`, the same lesson in G0.3b).
+
+The gates that write mutants against this file replace the word above with a token naming the gate, assert
+the replacement landed, and leave `restore_tree` to put it back — exactly as every other mutant in the tree
+does. If you find this file reading anything but UNMUTATED on a quiet tree, a restore did not happen and
+that is `24RUN-P4`.

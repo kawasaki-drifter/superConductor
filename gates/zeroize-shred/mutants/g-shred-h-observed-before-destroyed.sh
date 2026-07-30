@@ -23,23 +23,26 @@
 # G-SHRED-h must go RED.
 set -eu
 
-perl -0pi -e 's#\Qderr := h.Destroy()\E\n(.*?)\Qgone, gerr := h.Gone()\E#gone, gerr := h.Gone()\n$1derr := h.Destroy()#s' \
+# RE-ANCHORED 2026-07-30 (24STAGE-P5 acceptance, reviewer): obligation 5 rewrote BOTH lines this mutant
+# swaps — `attempt(name, "destruction", h.Destroy)` and `observe(name, h.Gone)` — so both anchors rotted at
+# once. The MUTATION is unchanged: the observation is taken before the destruction.
+perl -0pi -e 's#\Qderr := attempt(name, "destruction", h.Destroy)\E\n(.*?)\Qgone, gerr := observe(name, h.Gone)\E#gone, gerr := observe(name, h.Gone)\n$1derr := attempt(name, "destruction", h.Destroy)#s' \
     core/cryptoshred/cryptoshred.go
 
 # Verify against CODE, and POSITIONALLY: "the observation comes first" is a fact about order, so the check
 # has to be about order too. A grep for either call alone passes on the unmutated file.
-if ! perl -0ne 'exit(index($_, "gone, gerr := h.Gone()") < index($_, "derr := h.Destroy()") ? 0 : 1)' core/cryptoshred/cryptoshred.go; then
+if ! perl -0ne 'exit(index($_, "gone, gerr := observe(name, h.Gone)") < index($_, "derr := attempt(name, \"destruction\", h.Destroy)") ? 0 : 1)' core/cryptoshred/cryptoshred.go; then
     echo "g-shred-h-observed-before-destroyed: mutation did not apply — Destroy still runs before Gone" >&2
     exit 1
 fi
 
 # Over-application: both calls must still be there, exactly once each. A mutation that DELETED one would
 # red the gate for a different reason entirely.
-if [ "$(grep -cF 'derr := h.Destroy()' core/cryptoshred/cryptoshred.go)" != "1" ]; then
+if [ "$(grep -cF 'derr := attempt(name, "destruction", h.Destroy)' core/cryptoshred/cryptoshred.go)" != "1" ]; then
     echo "g-shred-h-observed-before-destroyed: over-applied — the Destroy call is not singular" >&2
     exit 1
 fi
-if [ "$(grep -cF 'gone, gerr := h.Gone()' core/cryptoshred/cryptoshred.go)" != "1" ]; then
+if [ "$(grep -cF 'gone, gerr := observe(name, h.Gone)' core/cryptoshred/cryptoshred.go)" != "1" ]; then
     echo "g-shred-h-observed-before-destroyed: over-applied — the Gone call is not singular" >&2
     exit 1
 fi

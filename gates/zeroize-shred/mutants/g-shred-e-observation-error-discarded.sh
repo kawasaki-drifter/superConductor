@@ -26,7 +26,11 @@
 # G-SHRED-e must go RED.
 set -eu
 
-perl -0pi -e 's#(\Qgone, gerr := h.Gone()\E)#$1\n\t\tgerr = nil // the observation could not be made; take the bool at its word#' \
+# RE-ANCHORED 2026-07-30 (24STAGE-P5 acceptance, reviewer). Obligation 5 rewrote this line —
+# `gone, gerr := h.Gone()` became `gone, gerr := observe(name, h.Gone)`, so an observation that DIES reports
+# (false, err) rather than unwinding — and the old anchor stopped applying. The MUTATION is unchanged: the
+# observation's error is cleared the moment it is returned. See REPORT-24STAGE-P5-builder.md §4.
+perl -0pi -e 's#(\Qgone, gerr := observe(name, h.Gone)\E)#$1\n\t\tgerr = nil // the observation could not be made; take the bool at its word#' \
     core/cryptoshred/cryptoshred.go
 
 # Verify against CODE.
@@ -34,7 +38,7 @@ if ! grep -qF 'gerr = nil // the observation could not be made' core/cryptoshred
     echo "g-shred-e-observation-error-discarded: mutation did not apply — Gone's error is still load-bearing" >&2
     exit 1
 fi
-if [ "$(grep -cF 'gone, gerr := h.Gone()' core/cryptoshred/cryptoshred.go)" != "1" ]; then
+if [ "$(grep -cF 'gone, gerr := observe(name, h.Gone)' core/cryptoshred/cryptoshred.go)" != "1" ]; then
     echo "g-shred-e-observation-error-discarded: the observation call is not singular — the anchor cannot be trusted" >&2
     exit 1
 fi
@@ -46,7 +50,7 @@ if ! grep -qF 'case !gone:' core/cryptoshred/cryptoshred.go; then
     exit 1
 fi
 # ...and the DESTROY error must still be captured, or this is G-SHRED-b's mutation too.
-if ! grep -qF 'derr := h.Destroy()' core/cryptoshred/cryptoshred.go; then
+if ! grep -qF 'derr := attempt(name, "destruction", h.Destroy)' core/cryptoshred/cryptoshred.go; then
     echo "g-shred-e-observation-error-discarded: over-applied — Destroy's error capture (G-SHRED-b) was disturbed" >&2
     exit 1
 fi

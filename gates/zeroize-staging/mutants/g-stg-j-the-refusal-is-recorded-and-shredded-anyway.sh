@@ -41,8 +41,20 @@ if grep -qF 'break // NOT plaintext this destruction may touch' "${f}"; then
 fi
 # The refusal must still be RECORDED, or this mutant reds the gate as the plain no-bound mutant
 # (g-stg-j-24stage-p4-as-it-shipped) instead of as the report-without-the-act one it claims to be.
-if [ "$(grep -cF 'sc.refusals = append(sc.refusals, refusal)' "${f}")" != "1" ]; then
-    echo "mutant g-stg-j-refusal: the refusal is no longer recorded — this mutant deletes the BREAK only." >&2
+#
+# RE-AUTHORED 2026-07-30 (24STAGE-P5 acceptance, reviewer, and this one is MINE TWICE OVER). This guard
+# COUNTED `sc.refusals = append(sc.refusals, refusal)` and required exactly 1. Obligation 10 introduced a
+# SECOND, entirely legitimate refusal of the same shape (filesystemRefusal), so the count became 2 and the
+# mutant aborted with the message "the refusal is no longer recorded" — A FALSE STATEMENT NAMING THE WRONG
+# CAUSE. The refusal was recorded; the product grew another one. That is §3(a)'s own sentence — *a count is
+# only evidence if the thing counted occurs nowhere else* — failing inside a mutant written in the same hour
+# as the sentence, and the builder was right to refuse to repair it and right not to rename its variable to
+# keep my count at 1 (REPORT-24STAGE-P5-builder.md §4).
+#
+# The repair is the CONTAINMENT refusal's own recording, checked as the adjacent PAIR that is unique in this
+# file, plus the diff guard below which already proves nothing else moved.
+if ! perl -0ne 'exit(index($_, "if refusal := containmentRefusal(root, p, info); refusal != nil {\n\t\t\t\tsc.refusals = append(sc.refusals, refusal)") >= 0 ? 0 : 1)' "${f}"; then
+    echo "mutant g-stg-j-refusal: the CONTAINMENT refusal is no longer recorded — this mutant deletes the BREAK only." >&2
     exit 1
 fi
 if [ "$(grep -cF 'containmentRefusal(root, p, info)' "${f}")" != "1" ]; then

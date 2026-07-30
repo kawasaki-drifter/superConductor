@@ -20,13 +20,18 @@ f="cmd/scd/main.go"
 # Anchored on TWO lines, because `if *provisionStagingDir != "" {` occurs twice in this file — the boot
 # sweep and the fourth half's registration — and a mutant that lands on the wrong one certifies the wrong
 # thing. The pair below occurs exactly once; that is asserted, not assumed.
-n="$(grep -c 'if serr := knowledge.ShredStagingDir(\*provisionStagingDir); serr != nil {' "$f")"
+#
+# RE-ANCHORED 2026-07-30 (24STAGE-P5 acceptance, reviewer). The boot sweep no longer calls
+# `knowledge.ShredStagingDir` directly: obligation 9 (D5) routes it through the composition that assembles
+# the report — `cryptoshred.Shred(knowledge.StagingHalf(*provisionStagingDir))` — so the old anchor stopped
+# applying and this mutant silently certified nothing. The MUTATION is unchanged: the sweep does not run.
+n="$(grep -c 'if serr := cryptoshred.Shred(knowledge.StagingHalf(\*provisionStagingDir)); serr != nil {' "$f")"
 if [ "${n}" -ne 1 ]; then
     echo "mutant g-stg-e: expected exactly one boot-sweep call site in $f, found ${n} — the mutant has ROTTED; re-author it" >&2
     exit 1
 fi
 
-perl -0pi -e 's#\Q	if *provisionStagingDir != "" {\E\n\s*\Qif serr := knowledge.ShredStagingDir(*provisionStagingDir); serr != nil {\E#\tif false \&\& *provisionStagingDir != "" { // MUTANT g-stg-e: NOTHING sweeps the staging dir at boot — a prior mission survives every restart\n\t\tif serr := knowledge.ShredStagingDir(*provisionStagingDir); serr != nil {#' "$f"
+perl -0pi -e 's#\Q	if *provisionStagingDir != "" {\E\n\s*\Qif serr := cryptoshred.Shred(knowledge.StagingHalf(*provisionStagingDir)); serr != nil {\E#\tif false \&\& *provisionStagingDir != "" { // MUTANT g-stg-e: NOTHING sweeps the staging dir at boot — a prior mission survives every restart\n\t\tif serr := cryptoshred.Shred(knowledge.StagingHalf(*provisionStagingDir)); serr != nil {#' "$f"
 
 # Verify against CODE, both directions.
 grep -qF 'MUTANT g-stg-e' "$f" || { echo "mutant g-stg-e: marker not present after mutation" >&2; exit 1; }

@@ -15,7 +15,10 @@
 # G-SHRED-f must go RED.
 set -eu
 
-perl -0pi -e 's#(\Qderr := h.Destroy()\E)#$1\n\t\tif derr != nil {\n\t\t\treturn \&ShredError{survivors: append(survivors, survivor{name: name, cause: derr})}\n\t\t}#' \
+# RE-ANCHORED 2026-07-30 (24STAGE-P5 acceptance, reviewer): obligation 5 made the destruction call
+# `attempt(name, "destruction", h.Destroy)`. The MUTATION is unchanged — the first half that fails ends the
+# shred — and it is now also the loop that abandons the halves after one that DIED.
+perl -0pi -e 's#(\Qderr := attempt(name, "destruction", h.Destroy)\E)#$1\n\t\tif derr != nil {\n\t\t\treturn \&ShredError{survivors: append(survivors, survivor{name: name, cause: derr})}\n\t\t}#' \
     core/cryptoshred/cryptoshred.go
 
 # Verify against CODE.

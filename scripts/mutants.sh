@@ -568,19 +568,49 @@ verify_coverage() {
       fi
       continue
     fi
+    # THE SAME ONE DEFINITION AS id_evidence, and it is asked here in the same words: does EVERY recorded
+    # mutant naming this gate still apply? Two amendments landed here together on 2026-07-30 and they are
+    # two different findings that this loop was expressing as one line of code.
+    #
+    # 24RUN-P5 (3), gates/D0 G0.3g — the loop used to `break` on the first `.gate` whose `.sh` applied, so a
+    # gate's SECOND mutant could rot silently forever. This route is not a corner: bare-`g` filenames are 21
+    # of the 33 gate directories, gates/L2.3's twelve gate files and gates/guard-output's five among them.
+    #
+    # 24MUT-P9, gates/D0 G0.3f — the applies check read `-eq 1`, i.e. it dropped ROTTED and let a NO-OP
+    # (rc 3) through. `mutant_applies` has declared since 2026-07-30 that all three of its failure modes are
+    # disqualifying, and the change landed in the producer and in two of its three consumers; this was the
+    # third. So the strict rc-0 rule added to id_evidence the same day was bypassable one line later — a gate
+    # whose id-prefixed evidence fails does not go to MISSING, it FALLS THROUGH TO HERE. The predicate is now
+    # `-eq 0`, which is what "all three are disqualifying" says.
+    #
+    # AND THE COMMENT THAT USED TO SIT ON THAT LINE — "3 (NO-OP) still counts" — WAS PART OF THE FINDING.
+    # It was one line under a producer whose header said the exact opposite, and it is the third time in this
+    # file a comment has outlived its rule. docs/04: comments are not evidence.
+    #
+    # The pattern match now happens BEFORE the applies check, and that order is load-bearing in the new
+    # shape: a rotted mutant that does not name this gate must not be able to flag it, and under `break` the
+    # ordering was unobservable because the first match ended the loop.
     uncovered=""
     for t in ${gt_names}; do
       hit=0
+      rot=0
       for gf in "${mut_dir}"/*.gate; do
         [ -f "${gf}" ] || continue
         [ -f "${gf%.gate}.sh" ] || continue # a .gate with no runnable .sh certifies nothing
-        # ...and neither does one whose mutation has ROTTED. 3 (NO-OP) still counts — see mutant_applies.
-        applies_cached "${gf%.gate}.sh"; [ "$?" -eq 1 ] && continue
         # -run patterns are unanchored regexes, '/'-split per subtest level; the top-level segment is
         # what selects the Test function (gates/verbs-substance declares Top/Sub patterns).
         p="$(head -1 "${gf}")"
-        if printf '%s\n' "${t}" | grep -Eq "${p%%/*}"; then hit=1; break; fi
+        printf '%s\n' "${t}" | grep -Eq "${p%%/*}" || continue
+        # This mutant names this gate. Now: does it still apply? ONLY 0 is evidence — 1 is ROTTED or
+        # self-mutating, 3 is a NO-OP, 4 is a tree that did not come back. See mutant_applies.
+        applies_cached "${gf%.gate}.sh"
+        if [ "$?" -eq 0 ]; then hit=1; else rot=1; fi
       done
+      # One rot among this gate's mutants denies coverage even when a sibling applies. That sibling
+      # certifies its own half of the property and says nothing about the half whose mutant has rotted.
+      if [ "${rot}" -eq 1 ]; then
+        hit=0
+      fi
       [ "${hit}" -eq 0 ] && uncovered="${uncovered} ${t}"
     done
     missing="${missing}${uncovered}"
@@ -663,6 +693,34 @@ gate_is_livegate() {
 # it is the `-run` pattern belonging to a `.sh`, and treating a mutant's own control file as proof that the
 # mutant works is circular. The `.sh` beside it is what decides, and it decides by APPLYING.
 #
+# AMENDED 2026-07-30 (OPEN-FINDINGS 24RUN-P5 fix shape (3), gates/D0 G0.3g). THE QUESTION WAS THE WRONG
+# ONE. This function returned COVERED on the FIRST id-matching `.sh` that applied, i.e. it asked
+#
+#   does SOME recorded mutant naming this gate still apply?
+#
+# and the honest question — given that a gate has two mutants precisely because they observe two DIFFERENT
+# halves of its property — is
+#
+#   does EVERY recorded mutant naming this gate still apply?
+#
+# MEASURED, and it cost a whole round. At HEAD-of-round-16 gates/D0's `g03b-missing-is-not-a-hard-stop` had
+# rotted (a doc comment in the round's own REPORT commit defeated its census). `--verify-coverage gates/D0`
+# printed the ROT line from the sweep and then `all gates in gates/D0 have a recorded mutant that still
+# applies` IN THE SAME RUN — because G0.3b's OTHER mutant still applied. So the rot never entered the
+# MISSING set, and MISSING is the set this project's own standing instruction says to diff between rounds
+# ("MEASURE THE COVERAGE DELTA, NEVER THE EXIT CODE"). A rot that cannot reach the line everyone reads is a
+# rot nobody reads, and the round reported `0 rot`.
+#
+# G0.3b is exactly the case in point: half 1 asserts the word MISSING, half 2 asserts the hard stop, and an
+# applying sibling certifies its own half and nothing else. H-p4-5 already settled what happens to a rotted
+# mutant — it is RE-AUTHORED, not deleted — and MISSING is the only line that ever asks for that.
+#
+# THE COST, stated because it is real and is not a defect: at this route the granularity is the FILE, not
+# the gate (`g05` matches every `g05*` mutant, and g05_registration_test.go holds four gates). So one rot
+# now flags all four. That is F-r13-1's per-file collapse, which this change does not fix and does not
+# worsen — and it errs toward MISSING, which is a request to re-author a mutant somebody does have to
+# re-author. The opposite error hid a real rot for a round.
+#
 # Census before landing, over every id-carrying gate file, asking what this function matches with `.gate`
 # skipped: exactly TWO are not covered by a `.sh` first. gates/L1.3/g13_live_serving_test.go matches
 # g13a-query-blind-retrieve.md and is `//go:build livegate` — the carve-out's one intended case, preserved.
@@ -671,6 +729,9 @@ gate_is_livegate() {
 # per-GATE check, which certifies it correctly. No other gate in the tree relies on prose.
 id_evidence() {
   ie_dir="$1"; ie_id="$2"; ie_gate="$3"
+  ie_ok=0; ie_bad=0; ie_prose=0
+  # EVERY id-matching mutant is examined; the loop no longer leaves on the first one that applies. See the
+  # `does EVERY` paragraph in the header — the first-hit return is the defect, not the traversal.
   for ie_f in "${ie_dir}/${ie_id}"*; do
     [ -f "${ie_f}" ] || continue
     case "${ie_f}" in
@@ -678,14 +739,31 @@ id_evidence() {
       *.gate) continue ;;
       # ONLY 0 is evidence. 1 is ROTTED (or self-mutating); 3 is a NO-OP, and a mutant that mutates nothing
       # certifies nothing — that used to read `-ne 1`, i.e. a no-op counted as coverage. See mutant_applies.
-      *.sh) applies_cached "${ie_f}"; [ "$?" -eq 0 ] && return 0 ;;
+      # 4 is a tree that did not come back, which is not a fact about this mutant but is certainly not
+      # evidence from it.
+      *.sh)
+        applies_cached "${ie_f}"
+        if [ "$?" -eq 0 ]; then ie_ok=1; else ie_bad=1; fi
+        ;;
       # Prose. A livegate gate cannot be applied in CI at all, so a box-deferred note is the only evidence
       # that can exist for it (24MUT-P2 wrote the carve-out for exactly that). For a DETERMINISTIC gate a
       # note is a report, and G0.3c's own doc comment says what a report is worth: "the reviewer SAYING he
       # ran them. That is a report." Four deterministic G24i gates were certified by one (§4b).
-      *) gate_is_livegate "${ie_gate}" && return 0 ;;
+      *) ie_prose=1 ;;
     esac
   done
+  # ANY rot denies coverage, ahead of every other consideration and including for a livegate gate: the
+  # question this function answers is now `does EVERY recorded mutant naming this gate still apply`, and one
+  # that does not is a mutant somebody has to re-author. MISSING is the only line that ever asks for that.
+  if [ "${ie_bad}" -eq 1 ]; then
+    return 1
+  fi
+  if [ "${ie_ok}" -eq 1 ]; then
+    return 0
+  fi
+  if [ "${ie_prose}" -eq 1 ] && gate_is_livegate "${ie_gate}"; then
+    return 0
+  fi
   return 1
 }
 

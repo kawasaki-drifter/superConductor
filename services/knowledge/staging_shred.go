@@ -225,6 +225,50 @@ func containmentRefusal(root, p string, info os.FileInfo) error {
 	return nil
 }
 
+// filesystemRefusal decides whether an entry's bytes can be shown to lie on the SAME FILESYSTEM as the
+// resolved staging root, and returns the refusal when they cannot. It is the fix for OPEN-FINDINGS
+// 24STAGE-P5's fifth axis (gates/zeroize-staging/CONTRACT.md §10 obligation 10), found by measurement
+// rather than by inspection.
+//
+// WHAT §7's FIX GOT WRONG, and it is the FIFTH rotation of one diagnosis: containment was described by
+// PATH, then by PATH and NAME-COUNT, and never by FILESYSTEM. **A DIRECTORY TREE IS NOT A FILESYSTEM.**
+// An operator who mounts a volume — a DMG, a network share, a Time Machine disk, an external drive —
+// anywhere under the path they gave the appliance gets a mount point that is an ORDINARY DIRECTORY, so
+// filepath.Walk descends into it; the files on it are regular files (§6's IsRegular is RIGHT about them)
+// with exactly one name (§7's link count is right too); and withinDir is lexical, so it agrees. Every
+// bound this file had said CONTAINED. Measured, unprivileged, no sudo, with §7's fix in place:
+// ShredStagingDir returned <nil>, Gone was (true,<nil>), and the operator's file on the other volume was
+// UNLINKED — a whole volume as the blast radius, on every zeroize and at every boot.
+//
+// THE OTHER DIRECTION IS WHY THE COMPARISON IS AGAINST THE RESOLVED ROOT and why nothing here compares
+// paths: macOS firmlinks and APFS volume groups mean two paths can differ without an operator mount, and
+// /var -> /private/var already cost this contract one round. resolveStagingRoot has already
+// EvalSymlinks'd the root, and a device comparison done wrong refuses EVERY staging dir on the box —
+// which is the worse version of 24STAGE-P1, not a cautious one. Measured on this host: a t.TempDir, /tmp
+// and the repo working directory are one device.
+//
+// A device that could not be READ is refused on the same sentence as a link count that could not be read:
+// "I could not establish it" is never "it is gone". This is the OPPOSITE reading from shredFile's
+// overwriteInfeasible, deliberately and for the reason recorded there — the artefacts here are
+// OPERATOR-supplied and the question is whether this directory can be certified clean.
+func filesystemRefusal(root, p string, info os.FileInfo, rootDev uint64) error {
+	dev, ok := deviceOf(info)
+	if !ok {
+		return fmt.Errorf("%s: is a %s whose FILESYSTEM cannot be read on this platform, so it cannot be shown "+
+			"to lie on the same filesystem as the staging directory %q — it was NOT overwritten and NOT "+
+			"destroyed, and the directory cannot be certified free of mission plaintext while it is there",
+			p, entryKindName(info.Mode()), root)
+	}
+	if dev != rootDev {
+		return fmt.Errorf("%s: is a %s on a DIFFERENT FILESYSTEM (device %d) from the staging directory %q "+
+			"(device %d) — something is mounted under the path this appliance was pointed at. It was NOT "+
+			"overwritten, NOT removed and NOT descended into: a directory tree is not a filesystem, and these "+
+			"bytes cannot be shown to be the mission's. Unmount it, or point --provision-staging-dir at a "+
+			"directory the product owns", p, entryKindName(info.Mode()), dev, root, rootDev)
+	}
+	return nil
+}
+
 // scanStagingDir is the ONE traversal, and it now classifies. See stagingScan.
 //
 // A dir that does not exist yields nothing and no error: nothing is there, which is the question being
@@ -244,6 +288,23 @@ func scanStagingDir(dir string) stagingScan {
 		return sc
 	}
 
+	// The BOUND for obligation 10, read once from the resolved root. A root whose own filesystem cannot be
+	// established is not a bound at all, so nothing under it may be destroyed — the same treatment
+	// obligation 5 gives a link count that cannot be read, for the same reason.
+	rootInfo, rierr := os.Lstat(root)
+	if rierr != nil {
+		sc.unknown = append(sc.unknown, fmt.Errorf("staging dir %q (resolved to %q): cannot tell what it is: %w",
+			dir, root, rierr))
+		return sc
+	}
+	rootDev, rootDevOK := deviceOf(rootInfo)
+	if !rootDevOK {
+		sc.unknown = append(sc.unknown, fmt.Errorf("staging dir %q (resolved to %q): its FILESYSTEM cannot be "+
+			"read on this platform, so nothing under it can be shown to belong to it and nothing was "+
+			"destroyed", dir, root))
+		return sc
+	}
+
 	// filepath.Walk, not one ReadDir: a subdirectory is as durable as the top level, and an artefact moved
 	// into one is exactly the rename-instead-of-destroy that a name list cannot catch. Walk does not follow
 	// symlinks, which is what makes the classification below the only place link-following is decided.
@@ -254,7 +315,26 @@ func scanStagingDir(dir string) stagingScan {
 			sc.unknown = append(sc.unknown, fmt.Errorf("%s: cannot be examined for mission plaintext: %w", p, err))
 			return nil
 		}
-		if info == nil || info.IsDir() {
+		if info == nil {
+			return nil
+		}
+
+		// OBLIGATION 10, and it is asked of EVERY entry rather than only of the regular files. A symlink on
+		// a mounted volume is removed by the prune loop, and os.Remove on it writes to that volume's
+		// directory; a mount POINT is where the tree stops being one filesystem, so it is refused and NOT
+		// descended into — walking it would drag a network share or a Time Machine volume into a boot sweep
+		// that runs unauthenticated at every boot. The root itself is the bound and cannot be outside it.
+		if p != root {
+			if refusal := filesystemRefusal(root, p, info, rootDev); refusal != nil {
+				sc.refusals = append(sc.refusals, refusal)
+				if info.IsDir() {
+					return filepath.SkipDir
+				}
+				return nil
+			}
+		}
+
+		if info.IsDir() {
 			return nil
 		}
 		switch {

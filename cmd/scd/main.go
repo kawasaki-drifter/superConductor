@@ -116,8 +116,24 @@ func main() {
 	// can never come up — the worse version, exactly as the contract's anti-vacuity section warns for the
 	// zeroize itself. Recorded as a builder decision in TODO-24STAGE-builder.md (D3/H-stg-2), because the
 	// contract says "reported" and does not say which of the two.
+	//
+	// ...AND A PANIC IN THE SWEEP IS THAT log.Fatalf REACHED BY ANOTHER ROUTE (OPEN-FINDINGS 24STAGE-P5,
+	// CONTRACT.md §9 obligation 9). The decision above was right and nothing observed it: measured on the
+	// shipped binary, one sparse artefact under the staging path killed scd HERE — before the registry,
+	// before /v1/status, before it BINDS — and under launchd KeepAlive that is a permanent crash loop with
+	// the mission plaintext still readable, self-sustaining because the artefact that kills the process is
+	// the one the process would have had to destroy to stop killing itself.
+	//
+	// The cost defect itself is fixed where it lives (services/knowledge/seal_db.go). What is fixed HERE is
+	// the shape: this line called the destruction DIRECTLY, so it was the one destruction in the product
+	// outside the composition that assembles the report — and core/cryptoshred's obligation 5 (a half that
+	// DIES is a survivor, and the panic does not escape Shred) therefore did not cover the boot path at
+	// all. Routing the sweep through the same one-half composition the zeroize uses is what makes
+	// obligation 9 hold by MECHANISM rather than by the absence of the one bug we know about; it also gives
+	// the boot sweep the INDEPENDENT observation (Gone) it has never had, so "the sweep returned nil" stops
+	// being the only thing standing between a prior mission's plaintext and a new mission served over it.
 	if *provisionStagingDir != "" {
-		if serr := knowledge.ShredStagingDir(*provisionStagingDir); serr != nil {
+		if serr := cryptoshred.Shred(knowledge.StagingHalf(*provisionStagingDir)); serr != nil {
 			log.Printf("scd: BOOT SWEEP FAILED (24STAGE-P1) — a PRIOR mission's plaintext may still be readable "+
 				"in the staging dir %q, and this box is about to serve a new mission over it: %v",
 				*provisionStagingDir, serr)

@@ -55,7 +55,10 @@ if ! grep -qxF 'const readOpenFlags = syscall.O_NONBLOCK' "${o}"; then
     exit 1
 fi
 
-perl -0pi -e 's#\Q	f, err := os.OpenFile(path, os.O_RDONLY|readOpenFlags, 0) // #nosec G304 -- bounding a caller\E.*?\n#\tf, err := os.Open(path) // MUTANT g-br-e-blocking-open: #nosec G304 -- bounding a caller\x27s artefact path IS this function\x27s purpose\n#s' "${s}"
+# The delimiter is {} and not #: the line being matched CONTAINS a `// #nosec` annotation, and `s#…#…#`
+# terminates on it. Measured — perl reported "Backslash found where operator expected" and the runner
+# reported FAILED TO APPLY, which is the runner working (a mutation that does not take is never a pass).
+perl -0pi -e 's{\Q	f, err := os.OpenFile(path, os.O_RDONLY|readOpenFlags, 0)\E[^\n]*\n}{\tf, err := os.Open(path) // MUTANT g-br-e-blocking-open: \x23nosec G304 -- bounding a caller\x27s artefact path IS this function\x27s purpose\n}' "${s}"
 
 # --- Verify against CODE, never against a comment ------------------------------------------------------
 # `ReadWhole`'s doc comment states BR-5 in full, names 24COST-P4, quotes the prover's measurement and points

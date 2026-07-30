@@ -54,6 +54,36 @@ signal. **The map itself stays under `r.mu` throughout — LV-4's second half is
 - 3 is blocked on 1. 2 is blocked on 1. 5 is independent of 1–4 and can land either side.
 - Nothing here is blocked on the reviewer.
 
-## HOLES
+## State: ALL SIX ITEMS DONE. Four gates green, 9/9 + 4/4.
 
-*(filled as they are found; the report carries the final list)*
+```
+gates/bounded-read  ok 6.572s   9/9    (h, i were RED at f94345d1)
+gates/loadverify    ok 0.513s   4/4    (LVc was RED; LVd green before and after)
+gates/loadverify -race           ok
+gates/...                        only RED = antipattern A03, the committed ledger, 14 symbols
+go test ./...                    all ok
+skip-sweep (24MUT-P7)            13 PASS, 0 SKIP across the two units
+```
+
+## HOLES — the report carries the full text with the argument
+
+- `H-r14-1` — a same-key waiter still blocks forever; `Serve`'s ctx still unused. Deliberate: honouring it
+  turns a wait into a refusal for a good artefact, and it is only half a fix anyway.
+- `H-r14-2` — `24COST-P5` is inside BR-7 by the amendment's prose and outside it by BR-7's frozen sentence.
+  I read the frozen sentence as governing and did not build it.
+- `H-r14-3` — `F-r13-1` still unfixed; the `scripts/` rule is blocked behind the reviewer's triage.
+- `H-r14-4` — the `!unix` seam is a WIDER hole than the decision that ruled it documentation was priced over.
+- `H-r14-5` — `OpenAppend` has no anti-vacuity arm any gate can run. Both sites are `package main`, one is
+  the BOOT path, and my probe is deleted. **The weakest evidence in this round.**
+- `H-r14-6` — `OpenRegular` returns the `FileInfo` to avoid writing an unreachable second refusal. Choice
+  recorded because the alternative reads better and costs a dead branch.
+
+## HANDED BACK TO THE REVIEWER (four; two are defects in the exam)
+
+1. **Three mutants ROTTED** by the refactor — `g-br-d`, `g-br-e`, `g-br-f`. Reported, not repaired.
+2. **§9 item-5's mutant prediction is wrong against this build, MEASURED:** `G-BR-h` DOES red when the
+   entry-type decision is deleted, on its honesty half.
+3. **`G-BR-i` reports the defect it exists to catch as `FIXTURE FAILED`** — `EAGAIN` on an empty pipe is the
+   evidence, not a broken fixture. Reds either way, so not vacuous; the diagnosis is inverted.
+4. **`gates/superd-resolve` `G-SRES-b` is racy** — synchronises on `.inc` and then reads `.args`, a different
+   file written one append per argument. False RED only. Its own failure message contains the proof.

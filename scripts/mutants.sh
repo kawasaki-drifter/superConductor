@@ -1020,6 +1020,28 @@ snapshot_dirty() {
 # Restoring to <base> alone would be the old behaviour and would eat uncommitted work; restoring the
 # snapshot alone would leave files the mutant CREATED-as-tracked-changes behind. Both halves are needed.
 #
+# THE DIRTY SET IS PARTITIONED, and the partition is the difference between a repair and a report of one
+# (REVIEW-F-r13-1-24CITE-P2.md §4a, reviewer-measured; reproduced here against this exact function text
+# before changing it). A mutant that CREATES a file must `git add` it, or `git diff HEAD` cannot see the
+# mutation at all and the runner reads it as "changed nothing". But a created path does not exist at
+# <base>, and `git checkout <base> -- <paths>` VALIDATES THE WHOLE PATHSPEC FIRST AND ABORTS AS A UNIT:
+#
+#   $ printf 'mutated\n' > tracked.txt                      # the ordinary half of the mutation
+#   $ mkdir gate && printf … > gate/g_test.go && git add gate/g_test.go
+#   DIRTY SET: gate/g_test.go tracked.txt
+#   error: pathspec 'gate/g_test.go' did not match any file(s) known to git
+#   restore_tree rc=0
+#   AFTER: tracked.txt=mutated  gate-exists=yes
+#
+# So the created file survived AND the unrelated tracked file was left mutated — and the function
+# returned 0. That is 24RUN-P3's shape (a repair path that reports success and repairs nothing) inside
+# the mechanism built to catch exactly that, and the snapshot half cannot help: on a clean tree the
+# snapshot is empty. It is also why G0.2b — whose only red-making mutation CREATES the `gate/` directory
+# it forbids — was recorded UNCERTIFIABLE rather than merely uncovered.
+#
+# Hence: paths that exist at <base> are checked out ONE AT A TIME (a batch is what "aborts as a unit"
+# means), paths that do not are deleted and unstaged, and neither kind can abort the other.
+#
 # RE-ENTRANCY (added 2026-07-29 with the interrupt trap): POSIX sh has no locals, so every name here is
 # global. The first draft used `base`, `sd`, `c`, `p` — and the signal handler calls this function, so a
 # signal arriving while an ERROR path was already inside it re-entered with `c` half-assigned. MEASURED:
@@ -1035,7 +1057,40 @@ restore_tree() {
   # that and ended a green pass with three files still mutated.
   rt_c="$(cd "${root}" && git diff HEAD --name-only)"
   if [ -n "${rt_c}" ]; then
-    ( cd "${root}" && printf '%s\n' "${rt_c}" | xargs git checkout -q "${rt_base}" -- )
+    printf '%s\n' "${rt_c}" | while IFS= read -r rt_p; do
+      [ -n "${rt_p}" ] || continue
+      if ( cd "${root}" && git cat-file -e "${rt_base}:${rt_p}" 2>/dev/null ); then
+        # Exists at base: an ordinary restore. PER PATH, never `xargs ... --` over the whole set — see
+        # the header. A failure here reports and does NOT abort the paths behind it.
+        if ! ( cd "${root}" && git checkout -q "${rt_base}" -- "${rt_p}" 2>/dev/null ); then
+          echo "  restore_tree: could not restore ${rt_p} from ${rt_base} — CONTINUING with the rest." >&2
+        fi
+      else
+        # Absent at base: this path was CREATED. `git checkout` cannot restore a path that does not
+        # exist in the base tree, and that is the whole defect — it refuses the entire pathspec.
+        #
+        # …unless the SNAPSHOT holds it, and that third term is what keeps this non-destructive. The
+        # snapshot is taken BEFORE the mutant runs, so a created-path that appears in it is not the
+        # mutant's: it is the operator's own staged-new work, dirty before we started. Deleting that
+        # would make the runner destroy uncommitted work, which is the failure `snapshot_dirty` was
+        # added to prevent. We leave it, and the copy-back below restores its content.
+        if [ -n "${rt_sd}" ] && [ -f "${rt_sd}/${rt_p}" ]; then
+          continue
+        fi
+        ( cd "${root}" && git rm -q --cached --ignore-unmatch -- "${rt_p}" >/dev/null 2>&1 )
+        rm -f "${root}/${rt_p}"
+        echo "  restore_tree: removed ${rt_p} — created by this mutation, absent at ${rt_base}." >&2
+        # …and the DIRECTORIES it created with it. G0.2b's subject is a second gates-shaped DIRECTORY
+        # (`gate/` singular, which defeated G0.2a's first version in eleven minutes), so a restore that
+        # leaves an empty `gate/` behind has not restored the property the gate is about. `rmdir` only
+        # ever removes an EMPTY directory, so this cannot reach anything the mutation did not create.
+        rt_d="$(dirname "${rt_p}")"
+        while [ "${rt_d}" != "." ] && [ "${rt_d}" != "/" ] && [ -n "${rt_d}" ]; do
+          rmdir "${root}/${rt_d}" 2>/dev/null || break
+          rt_d="$(dirname "${rt_d}")"
+        done
+      fi
+    done
   fi
   if [ -d "${rt_sd}" ]; then
     ( cd "${rt_sd}" && find . -type f ) | sed 's#^\./##' | while IFS= read -r rt_p; do

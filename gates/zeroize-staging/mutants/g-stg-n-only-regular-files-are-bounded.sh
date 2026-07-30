@@ -52,7 +52,7 @@ if ! grep -qF 'return filepath.SkipDir' "${f}"; then
     echo "mutant g-stg-n-only-regular: over-applied — the withhold-and-skip was disturbed" >&2
     exit 1
 fi
-if ! grep -qF 'sc.prunable = append(sc.prunable, p)' "${f}"; then
+if ! grep -qF 'sc.prunable = append(sc.prunable, e)' "${f}"; then
     echo "mutant g-stg-n-only-regular: over-applied — classifyLink's prune path was disturbed" >&2
     exit 1
 fi

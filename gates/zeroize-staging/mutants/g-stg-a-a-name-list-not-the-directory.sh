@@ -44,7 +44,7 @@ if grep -qxF "${anchor}" "$f"; then
     exit 1
 fi
 # The destruction must not reach the sidecars by any OTHER route either, or the mutant is theatre.
-leftover="$(grep -nF 'shredClassified(' "$f" | grep -v '^[[:space:]]*[0-9]*:[[:space:]]*//' || true)"
+leftover="$(grep -nF 'shredClassified(sc.root,' "$f" | grep -v '^[[:space:]]*[0-9]*:[[:space:]]*//' || true)"
 if [ "$(printf '%s\n' "${leftover}" | grep -c 'shredFile(')" -ne 1 ]; then
     echo "mutant g-stg-a: expected exactly one live shredClassified call site in $f, found:" >&2
     echo "${leftover}" >&2

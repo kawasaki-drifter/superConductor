@@ -22,8 +22,15 @@ perl -0pi -e 's#\Q			survivors = append(survivors, err)\E#\t\t\treturn err // MU
 
 # Verify against CODE, both directions.
 grep -qF 'MUTANT g-stg-b2' "$f" || { echo "mutant g-stg-b2: marker not present after mutation" >&2; exit 1; }
-if grep -qF 'survivors = append(survivors, err)' "$f"; then
+# A COUNT, not an absence — see g-stg-b-the-sweep-reports-nil-over-a-survivor: the prunable loop collects
+# into the same slice with the identical line, so only the PLAINTEXT loop's occurrence may disappear.
+if [ "$(grep -cF 'survivors = append(survivors, err)' "$f")" != "1" ]; then
     echo "mutant g-stg-b2: the collect-and-continue branch survives — the mutation did not land" >&2
+    grep -nF 'survivors = append(survivors, err)' "$f" >&2
+    exit 1
+fi
+if ! grep -qF 'return err // MUTANT g-stg-b2' "$f"; then
+    echo "mutant g-stg-b2: the early return was not written" >&2
     exit 1
 fi
 

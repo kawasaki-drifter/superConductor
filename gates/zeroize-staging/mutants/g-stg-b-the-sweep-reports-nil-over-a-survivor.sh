@@ -26,8 +26,19 @@ perl -0pi -e 's#\Q	for _, e := range sc.plaintext {\E\n\s*\Qif err := shredClass
 
 # Verify against CODE, both directions.
 grep -qF 'MUTANT g-stg-b' "$f" || { echo "mutant g-stg-b: marker not present after mutation" >&2; exit 1; }
-if grep -qF 'survivors = append(survivors, err)' "$f"; then
-    echo "mutant g-stg-b: the shred's error is still collected — the mutation did not land" >&2
+# A COUNT, not an absence: the prunable loop (24STAGE-P3's link entries) collects into the same slice with
+# the same line, so "it is gone from the file" is unsatisfiable. What must be gone is the PLAINTEXT loop's
+# collection — one occurrence out of two.
+if [ "$(grep -cF 'survivors = append(survivors, err)' "$f")" != "1" ]; then
+    echo "mutant g-stg-b: the plaintext loop's error is still collected — the mutation did not land" >&2
+    grep -nF 'survivors = append(survivors, err)' "$f" >&2
+    exit 1
+fi
+# ...and it must be the PRUNE loop's that survived, not the shred's.
+if ! perl -0ne 'exit(/for _, e := range sc.prunable \{
+		if err := pruneClassified\(sc.root, e\); err != nil \{
+			survivors = append\(survivors, err\)/ ? 0 : 1)' "$f"; then
+    echo "mutant g-stg-b: the surviving collection is not the prune loop's — over-applied" >&2
     exit 1
 fi
 # ...and no OTHER path may report a failed DESTRUCTION, or the gate would go red for a reason this mutant

@@ -840,10 +840,146 @@ product and not to a careful reader.
 
 ---
 
+## 13a. AMENDMENT AT ACCEPTANCE — obligation 12 IS observable, on a different axis; obligation 13 is not
+
+**§13 froze a MECHANISM because no gate could see the property. The builder then measured what that cost**
+(`REPORT-24COST-P1-24CITE-P1-builder.md` §3), and the measurement is the reason this section exists:
+
+| state | `G-STG-r` | re-measured by the reviewer at acceptance |
+|---|---|---|
+| both halves (HEAD) | GREEN | GREEN |
+| bound present, `recover()` deleted | GREEN | **GREEN — confirmed** |
+| `recover()` present, **the frozen mechanism deleted** | GREEN | **GREEN — confirmed** |
+
+**Obligation 12 was dead code as far as the exam could tell**, inside a section that froze it precisely
+because it expected to be unable to see it. A CONTRACT THAT FREEZES A MECHANISM *BECAUSE* NO GATE CAN SEE IT
+SHOULD BE ASKED WHETHER A DIFFERENT AXIS CAN — and the builder found the axis and handed it over MEASURED
+rather than argued.
+
+**THE AXIS IS ALLOCATION.** A bound decided before the read allocates nothing; a read attempted first
+allocates the artefact's APPARENT size. `runtime.ReadMemStats().TotalAlloc` delta across `ReopenCorpus`, with
+an artefact of **2 GiB apparent / one block allocated** — the MIDDLE regime, below `maxAlloc` so nothing
+panics and above the 64 MB scratch so the bound must refuse:
+
+| state | `TotalAlloc` delta |
+|---|---|
+| bound present (HEAD) | **1,058,984 B** (reviewer) / 1,059,576 B (builder) |
+| bound deleted | **~2,148,555,472 B** |
+
+A 2000× separation, mechanical, no wall-clock heuristic, no memory-pressure regime. **`G-STG-u` is that
+measurement frozen**, authored at this acceptance under `docs/03` §4 with the reason recorded here and in
+`REVIEW-24COST-P1-24CITE-P1-accept.md` §4.
+
+**OBLIGATION 13's `recover()` HAS NO GATE, AND THAT IS RECORDED RATHER THAN PAPERED OVER.** Once the bound
+lands there is no reachable panic left for a fixture to drive it with, so its deletion is invisible to every
+arm — measured above, in both directions. It is defence-in-depth against the exit nobody has found yet. **A
+mutant that could isolate it would itself be a second, unfixed instance of obligation 12**, which is the same
+asymmetry `gates/bounded-read` §3 records for BR-4. The residual is real and it is small; what would be
+dishonest is a mutant deleting both halves at once filed as certifying either.
+
+---
+
+## 14. AMENDMENT — the axis gains DEPTH: the pin exists and is not passed (`24STAGE-P8`, LOW, prover pass 44)
+
+Read OPEN-FINDINGS `24STAGE-P8` for the measurement. In one sentence: **at all five `ShredCorpusFile` sites
+`O_NOFOLLOW` is the only containment, and it binds only the FINAL COMPONENT.**
+
+`shredFile` constructs `destructionTarget{name: path, display: path}` — `root` **nil**, `want` **nil** — and
+its comment says why: *"a fixed name under the operator's staging path, reached with no traversal on the way
+… and on the FINAL component they are exactly right."* **True about the final component, false about the
+path.** MEASURED with the staging **DIRECTORY** replaced by a symlink: `ShredCorpusFile(<base>/staging/
+corpus.db)` returned `<nil>` and a victim at `<base>/elsewhere/corpus.db`, outside the staging dir and never
+classified, was overwritten and UNLINKED — **the destruction reported SUCCESS.** `identityRefusal`'s own error
+text describes this exact scenario as what the pin is for.
+
+**Why nothing saw it: the axis sequence gains DEPTH.** extension → TYPE → INODE → FILESYSTEM → COST → TIME →
+**ANCESTOR**. Every fixture in this unit varies the symlink at the **FINAL component**
+(`g_stg_entry_type_test.go:178`, `g_stg_staging_path_survives_test.go:154`), and `G-STG-p`/`G-STG-q` exercise
+the SWEEP path where `root`/`want` are non-nil. **Nothing holds the final component constant while varying an
+ANCESTOR** — the diagnostic this family has now produced seven times.
+
+**REACH is LOW and the caveat is the point, not a footnote.** `scd` runs as the operator (a LaunchAgent, never
+root — `docs/00` §6), so a local process able to replace the staging dir already runs with the appliance's
+privileges. **This is not a privilege gain for a same-user adversary.** What it IS: a containment claim a
+comment asserts and the code does not hold, on the IRREVERSIBLE path, with the mechanism already built.
+
+### FROZEN — the additional obligation
+
+15. **A fixed-name destruction is confined to the directory the appliance was POINTED AT, and that directory
+    must be a directory rather than a NAME for one.** When the final directory component of the artefact's
+    path is a symbolic link, the destruction refuses; it does not follow it. The refusal NAMES the path, and
+    **it must not read as an absence** (`24STAGE-P7`'s rule: an escape is never `fs.ErrNotExist`).
+
+**ANTI-VACUITY, and it is load-bearing on macOS specifically.** *"Refuse any symlink anywhere in the path"* is
+the cheapest green and it bricks the appliance on its own platform: `/var` is a symlink to `private/var`, so
+every `t.TempDir()` and every default `$TMPDIR` staging path has a symlinked ANCESTOR. **Components above the
+directory the appliance was pointed at are the OPERATOR'S OWN CONFIGURATION and are resolved normally.** An
+ordinary staging corpus reached through a symlinked ancestor must still be destroyed and must still report
+`nil`. That is what makes obligation 15 a containment rule rather than a refusal-used-as-an-excuse (§9).
+
+### What §14's gate observes
+
+| the input | result | gate |
+|---|---|---|
+| a victim at `<base>/elsewhere/corpus.db`; `<base>/staging` is a SYMLINK to `<base>/elsewhere`; the final component `corpus.db` is an ordinary regular file | the victim's bytes are INTACT, its directory entry is PRESENT, and the shred REFUSED and named the path — and the refusal is not `fs.ErrNotExist` | `G-STG-v` |
+| an ordinary corpus at `<base>/link/staging/corpus.db` where `<base>/link` is a symlink to `<base>/real` — a symlinked ANCESTOR **above** the directory the appliance was pointed at | destroyed, and `nil` returned | `G-STG-v` control |
+
+### What §14 does NOT observe, said out loud
+
+- **Adoption at the five call sites.** Three are in `cmd/scd` (`provision_ingest.go:74/90/111`), one in
+  `cmd/scd/main.go:305`, one is `sealed_open.go`'s deferred shred; the first four are `package main` and no
+  gate in this tree can call them. The obligation is on `ShredCorpusFile`, which is the ONE HOME all five
+  reach, and that is what carries them.
+- **A swap that happens AFTER the destruction has resolved the directory.** That is §12's TIME axis, already
+  frozen, and on the fixed-name sites there is no earlier pin for a fixture to establish an ordering against
+  — the function is handed a pathname and nothing else. Named so the omission is a decision.
+
+---
+
+## 15. AMENDMENT — the bound binds the DECISION, not the READ (`24COST-P3`, LOW, prover pass 44)
+
+Read OPEN-FINDINGS `24COST-P3`. In one sentence: **`fi.Size()` bounds a DECISION and nothing bounds the READ —
+there is no `io.LimitReader`.** MEASURED: the bound passed on a 4096-byte artefact and the read then consumed
+**2,155,876,352 bytes — 526,336× the size the bound was computed from.**
+
+**A CONTRACT THAT FREEZES A *MECHANISM* HAS NOT FROZEN THE *PROPERTY*.** §13 handed the requirement to prose —
+*"the bound has to be decided BEFORE the read, from a `stat`"* — the builder implemented exactly that, and the
+sentence is satisfiable without binding a single byte. `staged_read.go:43-46` defends the choice — *"io.ReadAll
+… grows incrementally, so if the bound above were ever wrong the cost is paid gradually and observably"* — and
+**both halves of that are false: the growth is bounded by nothing and observed by nobody.**
+
+**REACH is LOW and exact.** On the shipped path the writer is SEQUENCED (`cmd.CombinedOutput()` waits, then
+`os.Rename` promotes, then `reopenStore` reads), so there is no concurrent writer today. It is a latent
+mechanism defect that becomes `24COST-P1` verbatim the moment anything appends to the staging path.
+
+### FROZEN — the additional obligation
+
+16. **The bytes the read CONSUMES are bounded, not merely the number the bound was decided from.** The
+    artefact may not cost this box more than the bound, whatever it does after the `stat`; exceeding it is a
+    refusal that names it.
+
+**ANTI-VACUITY:** an ordinary corpus of the admitted size must still read COMPLETELY and serve. A bound that
+truncates the corpus is worse than the unbounded read — `G-STG-s` is that arm and it stands unchanged.
+
+### What §15's gate observes
+
+`G-STG-t`, on the ADMITTED arm — **the arm `G-STG-r` and `G-STG-u` cannot reach**, because both of them drive
+the refusal. The fixture is a corpus that is inside the bound when it is stat'd and outside it by the time it
+is read, and it **PROVES ITS OWN ORDERING FROM THE PRODUCT'S ANSWER**: the grown size is above the mission's
+scratch, so an attempt in which the growth beat the `stat` is REFUSED and is therefore visibly not the arm
+under test. The assertion is ALLOCATION, as in §13a. The sweep over start delays is what makes the window
+certain rather than lucky, and a run in which no attempt was admitted says **FIXTURE FAILED** rather than
+passing (`24STAGE-P7`'s rule for a fixture whose ordering did not hold).
+
+---
+
 ## Change log (`docs/06` §3)
 
 | # | Date | Change | Reason |
 |---|------|--------|--------|
+| 16 | 2026-07-30 | **§15 added: the bound binds the DECISION, not the READ.** Obligation 16 frozen and `G-STG-t` authored — the ADMITTED arm, on the allocation axis, with a self-proving ordering. | OPEN-FINDINGS **`24COST-P3`** (LOW), prover pass 44. **A reviewer defect of a new kind: §13 froze a MECHANISM in prose because no gate could see the property, and the mechanism is satisfiable without the property.** "Decided before the read, from a stat" was implemented exactly and the read consumed 526,336× the bound. The gate that was supposed to hold it drives only the REFUSAL arm, where the read never starts, so every assertion in it is satisfied by a bound that binds only the decision. |
+| 15 | 2026-07-30 | **§14 added: the axis gains DEPTH (ANCESTOR).** Obligation 15 frozen and `G-STG-v` authored, holding the FINAL component constant while varying the directory the appliance was pointed at, with a symlinked-ancestor control that is load-bearing on macOS. | OPEN-FINDINGS **`24STAGE-P8`** (LOW), prover pass 44. The seventh rotation of one diagnosis: **a destruction is gated on what it FINDS, never on whether finding that is the whole EXTENSION.** The pin was BUILT for this at `24STAGE-P7` and the five fixed-name sites do not pass it, under a comment asserting they do not need to — which is exactly the class *"test the property a COMMENT asserts"* was written for. |
+| 14 | 2026-07-30 | **§13a added AT THE ACCEPTANCE of `24COST-P1`: obligation 12 is observable on the ALLOCATION axis and `G-STG-u` is authored for it; obligation 13's `recover()` is recorded as having no gate.** The three-state table is re-measured by the reviewer, not taken from the report. | **Builder hole `H-r9-4`, and it is a REVIEWER defect: `G-STG-r` measures GREEN with its own frozen mechanism deleted.** §13 froze a HOW because it expected the gate to be blind, and then did not ask whether a different axis could see it. The builder measured all three states, proposed `TotalAlloc` delta in the MIDDLE regime as the separator, measured a 2000× gap, deleted its probe because *"it was mine and it is not a gate"*, and handed the fixture over — the protocol working in the direction it is hardest to follow, for the second acceptance running. |
 | 13 | 2026-07-30 | **§13 added: the COST of the CONSTRUCTION, and the EIGHTH EXIT.** Three obligations frozen (12 the read is bounded BEFORE it is attempted · 13 `ReopenCorpus` returns rather than panics · 14 the destruction's verdict reaches the operator on non-return exits) and **`G-STG-r` authored RED — measured, both halves: `makeslice: cap out of range` escaped the reopen AND `err` came back `<nil>` with the canary readable** — with `G-STG-s` GREEN as the anti-vacuity control. **Obligation 12 freezes a MECHANISM, which this contract otherwise never does, and the argument is recorded: the gate cannot distinguish a `recover()` from a pre-read bound, and a `recover()` does not catch the OOM THROW.** | OPEN-FINDINGS **`24COST-P1`** (HIGH), prover pass 43. **A reviewer defect, and it is §9's OWN diagnosis applied to only one of two directions:** §9 froze the cost of the DESTRUCTION and closed the sparse lever on the write path; the same helper's caller reads the same operator-supplied artefact three metres away, and `os.ReadFile` sizes its buffer from the APPARENT size. The result is a shape this contract has met twice — the destruction's honest refusal assigned to a discarded named return, and `nil`-over-a-readable-canary at the boundary, except that `net/http` recovers per connection so the operator gets a **dropped connection** and `/v1/status` still answers `{"alive":true}`. **`24STAGE-P1` verbatim, and worse, because there is not even a 500 to notice.** The reviewer then wrote the same defect into the gate's own honesty arm (`os.ReadFile` on its own 1 PiB fixture) and had to bound that too. |
 | 12 | 2026-07-30 | **§12a added AT THE ACCEPTANCE of `24STAGE-P7`: obligation 11 restated as the two claims it actually makes (11a the in-root identity, 11b the unlink and the verdict), and `G-STG-p` + `G-STG-q` authored — GREEN at HEAD, each RED under a mutant that deletes exactly ONE half, with `G-STG-o` staying GREEN under both.** The oracle's own pin is recorded as defence in depth whose harm could not be constructed, deliberately, rather than left looking observed. | **Builder hole `H-p7-1`, and it is a REVIEWER defect: `G-STG-o` measures GREEN with EITHER half of the fix deleted**, so for one round each half was dead code as far as the exam could tell — `docs/04` #11/#12 inside the gate written to close a HIGH. Its fixture holds two axes constant at once: the swap leaves the root, so the pinned OPEN decides and `os.Root` FOLLOWING an **in-root** link is never exercised (`O_NOFOLLOW` is a **NO-OP through the pin**, measured, c726748c); and the open refuses, so the UNLINK and the ORACLE are never reached. The builder measured both, said so, named it *"the item I would gate first"*, and did not gate it because `gates/` is not its file — the protocol working in the direction it is hardest to follow. `docs/03` §4 permits a gate at acceptance exactly here. |
 | 11 | 2026-07-30 | **§12 added: the axis is TIME.** Obligation 11 frozen (the object the destruction WRITES must be proven to be the object the traversal CLASSIFIED, and a re-derived pathname is not that proof) and `G-STG-o` authored **RED — measured 5/5, 0.07 s per run**, with a concurrent mutator that fires on STATE CHANGE and **proves its own ordering from the filesystem** (the window artefact is still unlinked-pending at swap time, so the destruction cannot yet have opened the entry below), and an ordinary two-level tree as the control. The honesty half is a CONJUNCTION rather than a demanded refusal, because the two sound fixes disagree about the verdict. Mechanism left to the builder; two are named, with the ABA residual of the cheaper one recorded. | OPEN-FINDINGS **`24STAGE-P7`** (HIGH), prover pass 42. **A reviewer defect, and a NEW class rather than a seventh rotation of extension: every property in this contract is asked of an OBJECT, once, and the answer EXPIRES.** `O_NOFOLLOW` constrains only the FINAL component; every intermediate directory is re-resolved at `open(2)`. Measured with all six earlier rotations green: a 69 MB operator file outside the root overwritten with `crypto/rand` **observed in flight**, `Shred`→`<nil>`, `Gone()`→`(true,<nil>)`. **And `gates/zeroize-plaintext/CONTRACT.md` §6 looked straight at this window, declared obligations 11+12 closed it, and declined the fixture as flake-prone — the product then carried the claim at `staging_links_unix.go:32-33` and `seal_db.go:185-189`. A declined fixture is a decision; a declined fixture recorded as a closed property is how it survived a round.** Why nothing saw it: **every fixture in both units is a STATIC TREE** — the subdirectory *shape* is covered by eight gate files, but nothing mutates the tree WHILE the destruction runs, every `go func` in either unit is a hang detector, and no single-decision mutant can express *"and concurrently something renames a directory"*. There was nothing in the code to perturb. |

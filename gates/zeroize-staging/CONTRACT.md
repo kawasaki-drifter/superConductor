@@ -690,10 +690,162 @@ not claimed over surviving mission plaintext*.
 
 ---
 
+## 12a. AMENDMENT AT ACCEPTANCE — obligation 11 is TWO halves, and `G-STG-o` could not see either alone
+
+**Added 2026-07-30 at the acceptance of `24STAGE-P7`, on the builder's hole `H-p7-1`. It is a reviewer defect
+and `docs/03` §4's one permitted case: the acceptance exposed a hole in the exam, not in the fix.**
+
+`G-STG-o` **measures GREEN with EITHER half of the shipped fix deleted.** The builder measured that, called it
+*"the item I would gate first"*, and this reviewer re-measured it before authoring anything here. The
+consequence is precise and it is the reason a gate arrives late: the mutant pass could certify `G-STG-o` only
+with a mutation that deletes **both** halves at once, so each half alone was, as far as the exam could tell,
+**dead code** — and `docs/04` #11/#12 is exactly *a mechanism that exists and is not observed*.
+
+**Why one gate cannot see both.** `G-STG-o`'s fixture swaps an intermediate directory for a link **out of** the
+root, and the pinned OPEN refuses that on its own — before `identityRefusal` is ever consulted, and before the
+unlink or the oracle is reached. So its fixture holds two things constant that the fix separates:
+
+| held constant by `G-STG-o` | the axis it hides | gate |
+|---|---|---|
+| the swap leaves the root, so the pin decides | an in-root swap, which `os.Root` **follows** — `O_NOFOLLOW` is a **NO-OP through the pin** (measured, c726748c) | `G-STG-p` |
+| the OPEN refuses, so the call returns early | the UNLINK and the ORACLE, which happen **after** a successful open | `G-STG-q` |
+
+### FROZEN — obligation 11, restated as the two claims it actually makes
+
+11a. **Reaching an object inside the pinned root is not reaching THE object.** A final component replaced by a
+     link to another **in-root** artefact must not have its bytes overwritten in place of the classified one,
+     and the sweep must not return `nil` while the classified plaintext is readable under the root at a name
+     nothing will destroy.
+11b. **The unlink and the VERDICT are re-derivations too.** A destruction that opened the right object may
+     neither unlink, nor decide its verdict from, an object reached by re-resolving the pathname afterwards.
+     `fs.ErrNotExist` about somebody else's file is not *"the mission's plaintext is gone"*.
+
+Neither is a new mechanism: both are properties of the fix as built. What is new is that each is now
+**observed alone**, and each has a mutant that deletes **exactly one half** (`g-stg-p-the-identity-is-not-compared`,
+`g-stg-q-the-unlink-re-derives-the-pathname`) — both certified RED, with `G-STG-o` staying green under each,
+which is the measurement that makes this section necessary rather than tidy.
+
+### What §12a's gates observe
+
+| the input | result | gate |
+|---|---|---|
+| `zva.db` (classified) renamed aside to `survivor.txt` and its name replaced by a symlink to the in-root `zvb.db`, by a mutator firing on the window artefact's first byte-change | `nil` is **not** returned while the canary is readable at `survivor.txt`; and if the artefact was destroyed instead, no canary remains anywhere under the root | `G-STG-p` |
+| an ordinary tree with an **in-root** link to its own artefact plus a nested artefact, nothing moving | shreds clean, returns `nil`, no canary under the root | `G-STG-p` control |
+| a 64 MiB fully-allocated artefact inside `zsub`, with `zsub` swapped for a link to the operator's directory **mid-overwrite of that same artefact** | the operator's file outside the root is **still there and byte-identical**; and `nil` is not returned over a readable canary | `G-STG-q` |
+| an ordinary nested artefact, nothing moving | overwritten, **unlinked**, `nil` | `G-STG-q` control |
+
+**`G-STG-q`'s ordering proof is stronger than `G-STG-o`'s, and it has to be.** It needs the swap to land between
+one artefact's OPEN and its UNLINK, so it fires on the artefact's head changing and then asserts its **TAIL is
+still un-overwritten**. `overwriteInWindows` writes sequentially from offset 0 through a fixed window, so
+*head changed + tail intact* is a mechanical proof that the overwrite is IN FLIGHT and the unlink cannot have
+run. When it is false the gate says **FIXTURE FAILED** rather than passing.
+
+### What §12a does NOT observe, said out loud
+
+- **The ORACLE's pin, independently of the unlink's.** With `remove` pinned and only `lstat` re-derived, the
+  gate stays green **honestly**: the pinned remove refuses the escape, and the pathname `lstat` then finds the
+  operator's file and reports *"IS STILL THERE"* — a non-`nil` verdict. To make the oracle's own pin
+  load-bearing a fixture would need a swap that leaves **no file of that basename** at the far end AND
+  surviving readable plaintext, and the overwrite has already destroyed the plaintext by then. **So the
+  oracle's pin is defence in depth whose harm this reviewer could not construct, and that is recorded as a
+  decision rather than left to look like coverage.** It is not dead code — it is the branch that stops
+  `return nil` being reached on a foreign absence, and `g-stg-q-the-unlink-re-derives-the-pathname` guards it
+  against removal by over-application check, not by observation.
+- **ABA on inode reuse.** Unchanged from §12: not reachable unprivileged in a gate.
+- **The same two axes at `ShredCorpusFile`.** Unchanged from §12: no traversal, so no classification to
+  contradict.
+
+---
+
+## 13. AMENDMENT — the COST of the CONSTRUCTION, and the EIGHTH EXIT (`24COST-P1`, HIGH, prover pass 43)
+
+**Read `AUDIT-FINDINGS-2026-07-30-PROVER43.md` §2 for the measurement; it is not restated here.** In one
+sentence: **`ReopenCorpus` has an eighth exit its own contract does not enumerate — the PANIC exit — and on it
+the mission plaintext survives in the clear with nobody told.**
+
+### What §9 got wrong, and it is the reviewer's — the SAME class, one path over
+
+§9 froze *the COST of the destruction* and got it right: `overwriteInfeasible` refuses an artefact whose
+overwrite this volume cannot carry out, and `G-STG-l` observes it. **§9's own diagnosis was
+*"when a caller repoints a helper at a new INPUT DOMAIN, nothing re-examines the helper's implicit
+PRECONDITIONS"* — and this contract then applied that diagnosis to exactly one of the two directions.** The
+staging corpus is read as well as written. `os.ReadFile` sizes its buffer from the artefact's APPARENT size,
+so the sparse-file lever §9 closed on the write path was still wide open on the read path, three metres away,
+in a function this contract already owns two obligations of (§3).
+
+And the shape it produces is one this contract has met twice:
+
+- **The destruction's own verdict is discarded.** The deferred shred RUNS on the panic — it refuses correctly,
+  builds *"the promoted plaintext corpus SURVIVED its shred — the mission's content is readable in the clear
+  on durable storage"*, assigns it to `err`, and the unwinding panic throws the named return away. That is
+  §9's obligation 8 doing its job into a channel nobody receives.
+- **`nil`, over a readable canary, at the boundary.** `net/http` recovers per connection, so the operator gets
+  a **dropped connection** — no status, no body, no `{"ingested":false}` — and `GET /v1/status` still answers
+  `{"alive":true}`. Nothing crashes, so nothing alerts. **That is `24STAGE-P1` verbatim** (quoted in the
+  product at `sealed_open.go:64-66`) **and worse: the operator does not even see the 500.**
+
+### FROZEN — the additional obligations
+
+12. **The read is BOUNDED BEFORE IT IS ATTEMPTED, and the bound is a question about THIS BOX.** An artefact
+    whose apparent size this box cannot hold is not a corpus, and refusing it costs one `stat`. This is the
+    same question `overwriteInfeasible` already asks of the write, asked of the read.
+13. **`ReopenCorpus` returns. It does not panic**, whatever a staging artefact claims about itself — and its
+    seven-exit enumeration is not permitted to be short by an eighth.
+14. **The destruction's verdict reaches the operator on every exit, including the ones that are not returns.**
+    *"The plaintext SURVIVED its shred"* may not be assigned to a channel the exit discards.
+
+**MECHANISM: obligation 12 IS THE MECHANISM, and that is deliberate — this is the one place in this contract
+where the reviewer freezes a HOW.** The reason is that the gate cannot tell the two candidate fixes apart and
+one of them is not a fix: a `recover()` around the read satisfies every arm of `G-STG-r` while remaining
+**fatal** in the regime the prover reasoned about and deliberately did not execute — an apparent size between
+available memory and `maxAlloc` produces a genuine `runtime: out of memory` **THROW**, which no `recover()`
+catches. The daemon dies, `launchd` `KeepAlive` restarts it into the crash loop pass 40 measured on the
+destruction path, and the defer never runs at all. **A bound decided before the read is the only mechanism
+that covers both regimes, so it is frozen rather than left open, with the argument on the record.**
+
+**ANTI-VACUITY, and §9's is the precedent:** a CONSTANT CEILING is the cheapest green and it bricks
+`POST /v1/provision/ingest`. An ordinary corpus the product itself wrote must still reopen and SERVE. This is
+the explicit reason `overwriteInfeasible` compares against the volume rather than a constant, and it is
+24STAGE-P4's refusal-used-as-an-excuse one axis over (§9).
+
+### What §13's gates observe
+
+| the input | result | gate |
+|---|---|---|
+| a real sealed mission and a staging `corpus.db` of **1 PiB apparent / 4 KiB allocated**, mission canary in block 0 | **nothing escapes** `ReopenCorpus` (no panic); it **returns an error**; and if the canary is still readable the error **names that path** | `G-STG-r` |
+| the same, then the operator's `cryptoshred.Shred` composition | `nil` is not returned while the canary is readable at the staging path | `G-STG-r` |
+| an ordinary corpus **the product itself wrote**, fully allocated | reopens, **serves** (non-nil store, nil error), and its plaintext input is destroyed | `G-STG-s` control |
+
+**Measured at HEAD `aeffbac0`: `G-STG-r` RED on both halves** — `makeslice: cap out of range` escaped, and
+`err` was `<nil>` with the canary readable, which is the discarded-verdict half observed directly rather than
+inferred. **`G-STG-s` GREEN**, 2.09 s.
+
+**AND THE GATE'S OWN READ IS BOUNDED, which is worth recording because the first draft's was not:** it called
+`os.ReadFile` on its own 1 PiB fixture and panicked with the identical `makeslice` error, *after* correctly
+reporting the finding. A gate that dies of the defect cannot finish observing it, and the reviewer wrote that
+defect twice in twenty minutes — which is the best available argument that obligation 12 belongs to the
+product and not to a careful reader.
+
+### What §13 does NOT observe, said out loud
+
+- **The OOM-THROW regime.** Not executed, by the prover or here: it commits real memory and would thrash the
+  operator's box, and **Darwin ignores `setrlimit` AS/DATA** (the sandbox spike's own Caveat 1), so it cannot
+  be bounded cheaply. It is the MORE SEVERE arm — the daemon dies, so the defer never runs — and obligation 12
+  is what covers it. Recorded as reasoned, never as measured.
+- **The wire boundary's honesty (a dropped connection is not a refusal).** `POST /v1/provision/ingest`
+  answering `{"ingested":false}` rather than dropping the connection belongs to `cmd/scd` and to a unit with a
+  daemon harness (`gates/provision`). Obligation 12 removes THIS trigger, and an arbitrary panic in a handler
+  is a different, broader property. Not gated here, and named so the omission is a decision.
+- **Any other panic path in `ReopenCorpus`.** Obligation 13 is stated generally and observed on one trigger.
+
+---
+
 ## Change log (`docs/06` §3)
 
 | # | Date | Change | Reason |
 |---|------|--------|--------|
+| 13 | 2026-07-30 | **§13 added: the COST of the CONSTRUCTION, and the EIGHTH EXIT.** Three obligations frozen (12 the read is bounded BEFORE it is attempted · 13 `ReopenCorpus` returns rather than panics · 14 the destruction's verdict reaches the operator on non-return exits) and **`G-STG-r` authored RED — measured, both halves: `makeslice: cap out of range` escaped the reopen AND `err` came back `<nil>` with the canary readable** — with `G-STG-s` GREEN as the anti-vacuity control. **Obligation 12 freezes a MECHANISM, which this contract otherwise never does, and the argument is recorded: the gate cannot distinguish a `recover()` from a pre-read bound, and a `recover()` does not catch the OOM THROW.** | OPEN-FINDINGS **`24COST-P1`** (HIGH), prover pass 43. **A reviewer defect, and it is §9's OWN diagnosis applied to only one of two directions:** §9 froze the cost of the DESTRUCTION and closed the sparse lever on the write path; the same helper's caller reads the same operator-supplied artefact three metres away, and `os.ReadFile` sizes its buffer from the APPARENT size. The result is a shape this contract has met twice — the destruction's honest refusal assigned to a discarded named return, and `nil`-over-a-readable-canary at the boundary, except that `net/http` recovers per connection so the operator gets a **dropped connection** and `/v1/status` still answers `{"alive":true}`. **`24STAGE-P1` verbatim, and worse, because there is not even a 500 to notice.** The reviewer then wrote the same defect into the gate's own honesty arm (`os.ReadFile` on its own 1 PiB fixture) and had to bound that too. |
+| 12 | 2026-07-30 | **§12a added AT THE ACCEPTANCE of `24STAGE-P7`: obligation 11 restated as the two claims it actually makes (11a the in-root identity, 11b the unlink and the verdict), and `G-STG-p` + `G-STG-q` authored — GREEN at HEAD, each RED under a mutant that deletes exactly ONE half, with `G-STG-o` staying GREEN under both.** The oracle's own pin is recorded as defence in depth whose harm could not be constructed, deliberately, rather than left looking observed. | **Builder hole `H-p7-1`, and it is a REVIEWER defect: `G-STG-o` measures GREEN with EITHER half of the fix deleted**, so for one round each half was dead code as far as the exam could tell — `docs/04` #11/#12 inside the gate written to close a HIGH. Its fixture holds two axes constant at once: the swap leaves the root, so the pinned OPEN decides and `os.Root` FOLLOWING an **in-root** link is never exercised (`O_NOFOLLOW` is a **NO-OP through the pin**, measured, c726748c); and the open refuses, so the UNLINK and the ORACLE are never reached. The builder measured both, said so, named it *"the item I would gate first"*, and did not gate it because `gates/` is not its file — the protocol working in the direction it is hardest to follow. `docs/03` §4 permits a gate at acceptance exactly here. |
 | 11 | 2026-07-30 | **§12 added: the axis is TIME.** Obligation 11 frozen (the object the destruction WRITES must be proven to be the object the traversal CLASSIFIED, and a re-derived pathname is not that proof) and `G-STG-o` authored **RED — measured 5/5, 0.07 s per run**, with a concurrent mutator that fires on STATE CHANGE and **proves its own ordering from the filesystem** (the window artefact is still unlinked-pending at swap time, so the destruction cannot yet have opened the entry below), and an ordinary two-level tree as the control. The honesty half is a CONJUNCTION rather than a demanded refusal, because the two sound fixes disagree about the verdict. Mechanism left to the builder; two are named, with the ABA residual of the cheaper one recorded. | OPEN-FINDINGS **`24STAGE-P7`** (HIGH), prover pass 42. **A reviewer defect, and a NEW class rather than a seventh rotation of extension: every property in this contract is asked of an OBJECT, once, and the answer EXPIRES.** `O_NOFOLLOW` constrains only the FINAL component; every intermediate directory is re-resolved at `open(2)`. Measured with all six earlier rotations green: a 69 MB operator file outside the root overwritten with `crypto/rand` **observed in flight**, `Shred`→`<nil>`, `Gone()`→`(true,<nil>)`. **And `gates/zeroize-plaintext/CONTRACT.md` §6 looked straight at this window, declared obligations 11+12 closed it, and declined the fixture as flake-prone — the product then carried the claim at `staging_links_unix.go:32-33` and `seal_db.go:185-189`. A declined fixture is a decision; a declined fixture recorded as a closed property is how it survived a round.** Why nothing saw it: **every fixture in both units is a STATIC TREE** — the subdirectory *shape* is covered by eight gate files, but nothing mutates the tree WHILE the destruction runs, every `go func` in either unit is a hang detector, and no single-decision mutant can express *"and concurrently something renames a directory"*. There was nothing in the code to perturb. |
 | 10 | 2026-07-30 | **§11 added: a POINTER, not a new bound.** `24STAGE-P6`'s obligations (11, 12) are frozen in `gates/zeroize-plaintext/CONTRACT.md` §6 and gated by `G-PT-k` there, because they belong to `shredFile` — the function all six callers of the destruction reach — and not to the traversal one of them performs. Nothing in §1–§10 changes. | OPEN-FINDINGS **`24STAGE-P6`** (HIGH), prover pass 41: **every containment bound in this contract lives in `scanStagingDir`, which `ShredCorpusFile` does not call**, so obligations 3 and 5 are both escapable at a different call site with their fixes in place and GREEN. Recorded HERE as well as there because the blindness was structural — the two units split the destruction by which PROPERTY they own — and a reader of this contract must not be able to finish it believing the destruction is bounded. |
 | 9 | 2026-07-30 | **§10 added: the FILESYSTEM axis.** Obligation 10 frozen (the destruction may not modify a byte that is not on the resolved root's filesystem) and `G-STG-n` authored **RED**, with an unprivileged nested-mount fixture that asserts itself and a control that ASSERTS single-device-ness rather than assuming it. | **Builder hole `H-p4-7`, measured by the builder with §7's fix in place and re-measured independently by the reviewer**: `Shred` → `<nil>`, `Survived=[]`, `Gone=(true,<nil>)`, and the operator's file on a DIFFERENT VOLUME unlinked. **The fifth rotation of one diagnosis, and every earlier fixture held this axis constant** — all four of §7's are inside one `t.TempDir()`. The builder measured it, said so, and deliberately did NOT fix it, because a unit built before its gate exists is a unit whose gate learns its shape; that is the protocol working in the direction it is hardest to follow. |

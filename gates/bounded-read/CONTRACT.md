@@ -314,10 +314,134 @@ statement about what a seam MEANS is the contract's, and because a comment is wh
 
 ---
 
+## 5. AMENDMENT — the class is whole-OBJECT, and a STREAMING read is in it (`24COST-P7`, HIGH, prover pass 47)
+
+Read OPEN-FINDINGS `24COST-P7`. In one sentence: **`24COST-P4`'s precondition never reached the STREAMING
+reads, and `ollama_store.go:191` (`verifyBlob`) opens a content-addressed blob with plain `os.Open` and hashes
+it with `io.Copy`, so `open(2)` on a FIFO blocks exactly as `ReadWhole`'s did — on the function the shipped
+`cmd/scd` wiring injects into the router.**
+
+**MEASURED** by the prover, real `OllamaStore`, real manifest, blob planted as a FIFO with no writer, 10 s
+watchdog: **`VerifyArtefact, fifo blob` → DID NOT RETURN within 10s**; control, same store/manifest/digest/pin
+with the blob as an ordinary file → `RETURNED err=<nil>`.
+
+**Why §1–§4 could not see it, and this time it is the CLASS BOUNDARY and not the instrument.** BR-1's class is
+frozen as whole-**FILE** reads, and a streaming digest read is not one — it is the same boundary §4 already
+used to carve `24COST-P5`'s `resp.Body` out. So the site is **invisible to a grep for the class AND ineligible
+for the class's own fix**: `verifyBlob` must not buffer a multi-GB blob, so `ReadWhole` — BR-3's one home — is
+not available to it. It is the round's own law fired one function away: *a fix landed at one call site is a
+hypothesis about a class*, and the class was drawn around the mechanism (`ReadWhole`) rather than around the
+question. **The builder flagged this site in `REPORT-24STAGE-P9-24GUARD-P1-24COST-P4-builder.md` §5 and it was
+never given a row, a lane or a grade** — the eighth time this channel has been right, and the first time it
+was ignored.
+
+### FROZEN — the additional obligation
+
+**BR-7 — THE CLASS IS EVERY OPEN OF A PATH WHOSE ENTRY THIS PROCESS DID NOT CREATE — BUFFERED, STREAMING, OR
+FOR APPEND.** The entry-type precondition — `O_NONBLOCK` at the open, the entry type decided on the
+DESCRIPTOR, before any byte moves — **is separable from what the caller then does with the descriptor**, and
+there is ONE home for it, which a streaming read uses without inheriting `ReadWhole`'s allocation. *BR-1 said `stat`-then-bound and BR-5 said reach-the-decision;
+both were written inside a class whose members were the reads that BUFFER. This widens the class and nothing
+else: what a caller does with the descriptor after the entry type is decided stays the builder's, and a
+multi-GB blob must still stream.* `24COST-P5`'s `io.ReadAll(resp.Body)` is inside this widened class as of
+this amendment and is **not gated here** — see below.
+
+**BR-8 — A VERIFY THAT DOES NOT RETURN HAS NOT FAILED CLOSED.** `docs/00` §3 is a statement about what the
+appliance does when something is wrong, and a call that never returns does not do it: no error, no exit code,
+no log line, and under launchd `KeepAlive` no crash and no restart either. *This is BR-2 (a refusal is a
+RETURN, not an unwind) extended to the third exit BR-6 named, and stated on the load path because that is
+where the row measured its consequence.*
+
+### THE WIDENED CLASS, ENUMERATED BY GREP AND NOT BY MEMORY — and the builder enumerated it first
+
+`H-r10-2`'s lesson is that §1 became the document a future round greps INSTEAD of grepping. So this table is
+**the builder's**, from `REPORT-24STAGE-P9-24GUARD-P1-24COST-P4-builder.md` §5 (`api core services cmd`,
+non-test), reproduced with its own verdicts and two of them re-measured by the reviewer:
+
+| site | shape | state |
+|---|---|---|
+| `core/artefact/read.go:95` | whole-file read | fixed at `5b60440a` (BR-5) |
+| `services/inference/ollama_store.go:191` | **streaming read into a hash — the load-time act** | **MEASURED HANGS** (builder, then prover, then `G-BR-h`/`G-BR-i`) |
+| `cmd/superd/main.go:192` | `O_CREATE\|O_APPEND\|O_WRONLY` on `flight.jsonl`, **boot path** | **MEASURED HANGS** — reviewer, 2026-07-30, 3 s watchdog, `os.OpenFile(fifo, O_CREATE\|O_APPEND\|O_WRONLY)` with no reader: `DID NOT RETURN`. `package main` — **unobservable, carried by BR-3** |
+| `cmd/scd/main.go:567` | same append-log shape | same measurement; `package main` |
+| `core/capability/capability.go:97` | `os.Open(os.Executable())` | low — the path is the running binary |
+| `core/dekblob/dekblob.go:270` | `os.Open(dir)` for an fsync of a directory the product made | low |
+
+**AND THE OPEN THAT BLOCKS IS NOT ALWAYS A READ.** The builder recorded the two append-log sites as *"reasoned
+not measured"* and was right to mark them as reasoning; the reviewer has now measured them, and the reasoning
+was correct. **BR-7 is therefore a rule about the OPEN, not about the direction of travel**: an
+`O_WRONLY` open of a fifo with no reader blocks exactly as an `O_RDONLY` open with no writer does, and both
+sites are on a boot path where `docs/00` §5 leaves nobody to notice. Neither is gateable from this tree —
+`package main`, the same wall as §3's sites 5–8 — so they join the list BR-3 carries and this contract does
+not pretend otherwise.
+
+### What §5's gates observe
+
+| the input | result | gate |
+|---|---|---|
+| a named blob planted as a **FIFO with no peer**, driven through the EXACT adapter `cmd/scd/verbs_prod.go:65` and `cmd/scd/compute_prod.go:58` inject | the verify **RETURNS** inside the bound, with a non-nil error that NAMES the blob path | `G-BR-h` |
+| the same blob **with a writer attached** and a known payload in the pipe | refused, and **every byte of the payload survives** — the refusal is a decision on the descriptor, not a read | `G-BR-i` |
+
+**`G-BR-i` IS NOT DECORATION AND ITS ABSENCE IS A MEASURED DEFECT, NOT A HYPOTHETICAL.** `G-BR-h` is satisfied
+by `O_NONBLOCK` ALONE: with the flag and no entry-type check the open returns, the read gets `EAGAIN`, an
+error comes back inside the bound and the gate is green over a product with no entry-type decision at all.
+**That is exactly how `G-BR-f` was vacuous at last round's acceptance** (change log #4). This unit has now
+made the same mistake once and been told about it once; `G-BR-i` is that lesson spent before the fact rather
+than after it.
+
+### The reviewer's own measurement, and it QUALIFIES THE ROW'S REACH
+
+The row states the reach as *"shipped serve path… `verifyOnce` runs on the FIRST served request per cold
+`(tag, manifest-digest)`"*. **That is true of `verifyOnce` and NOT true of a statically-planted FIFO**, and
+the difference is a fact neither the row nor this contract had:
+
+```
+MEASURED (reviewer, 2026-07-30, Darwin 25.5):
+  fifo, no writer         os.Stat().Size() = 0    mode = prw-------
+  fifo, writer + 16 bytes buffered   os.Stat().Size() = 0
+```
+
+`(*OllamaStore).Available` requires `os.Stat().Size() > 0` for **every** named blob (`ollama_store.go:308`,
+the 23GATE-F1 zero-byte-blob guard), and `resolve()` calls `available` BEFORE `Serve` reaches `verifyOnce`. So
+through `router.Serve` a planted FIFO is screened out as *unavailable* and the appliance **refuses instead of
+hanging** — today, by accident, on a PERFORMANCE oracle. **The screen is a `stat` on a NAME that `verifyBlob`
+re-opens later, which is `24STAGE-P9`'s check-then-use in a third tree**: what stands between the shipped path
+and this hang is the ORDER of two questions asked about the same pathname by different functions for different
+reasons, one of which (`docs/01` §2 and `router.resolve`'s own comment) is explicitly a *performance* fact
+applied after policy and is free to be reordered or cached.
+
+**This is recorded, and it does NOT downgrade the obligation, for three reasons stated so a future round does
+not re-derive them:** (1) the gates drive the function the appliance's own wiring injects, and a defence that
+holds only because a different function screens the input first is `24SCRATCH-P1`'s safe-by-accident, which
+this project has already refused to accept once; (2) the screen is `Size() > 0`, so it is one `stat`-vs-`open`
+race away from being no screen at all, and the window is wide — manifest read, JSON parse, hash, map lookup;
+(3) `VerifyArtefact` is exported, and the next caller inherits whatever it does, which is the whole of BR-3.
+
+### What §5 does NOT observe, said out loud
+
+- **The swap window itself** — a blob that is a regular file at `Available`'s `stat` and a FIFO at
+  `verifyBlob`'s `open`. That is the only route from `router.Serve` to this hang, and it is **not gated
+  because a racer is not a gate**: the prover's own construction for the sibling defect (`24STAGE-P10`) needed
+  5 independent runs to land, and a gate that reds 4 times in 5 spends the exam's credibility on noise. **The
+  fixture that would see it is named**: a `available` seam the gate itself drives, which swaps the blob for a
+  FIFO between answering `true` and returning — deterministic, and honest only if the contract records that it
+  models the window rather than reproducing it. Recorded as OWED at this row's next round, in the terms §3
+  used for sites 5–8.
+- **`24COST-P5` (MED) — `io.ReadAll(resp.Body)` in `services/inference/ollama.go:151` and
+  `services/guard/content_ollama.go:66`.** BR-7 puts it INSIDE the class as of this amendment; the fixture (an
+  `httptest` server answering `Transfer-Encoding: chunked` and never stopping) is named in §4 and is still
+  unauthored. **The class moved and the gate did not, and that is stated rather than left for a grep to
+  discover** — the exact failure mode §1's `H-r10-2` amendment recorded.
+- **`24COST-P6` (LOW)**, unchanged from §4: what an ADMITTED read costs. The allocation instrument exists
+  (`G-STG-t`); nothing has been pointed at it.
+
+---
+
 ## Change log (`docs/06` §3)
 
 | # | Date | Change | Reason |
 |---|------|--------|--------|
+| 5 | 2026-07-30 | **§5 added: the class is whole-OBJECT, and a STREAMING read is in it.** BR-7 and BR-8 frozen; `G-BR-h` and `G-BR-i` authored and **measured RED at HEAD `f98ebede`** (both `DID NOT RETURN within 8s`, the genuine-artefact precondition green in both). The `Available` size-screen measured and recorded as a REACH qualification on the row, with the three reasons it does not downgrade the obligation. `24COST-P5` recorded as now inside the class and still ungated. | OPEN-FINDINGS **`24COST-P7`** (HIGH), prover pass 47. **The class was drawn around the MECHANISM (`ReadWhole`) instead of around the QUESTION**, so the one site that could not use the mechanism fell outside the class that the mechanism's own fix defined — invisible to the grep AND ineligible for the fix. `G-BR-i` exists before its own acceptance because change log #4 already paid for that lesson: `err != nil` is not the property, and `O_NONBLOCK` alone would green `G-BR-h` over a product with no entry-type decision at all. |
 | 4 | 2026-07-30 | **AT ACCEPTANCE.** (a) `G-BR-e`/`G-BR-f`/`G-BR-g` **mutant-certified 3/3 RED**, unit 7/7. (b) **`G-BR-f` AMENDED — it was VACUOUS.** It asserted `err != nil`; `g-br-f-nothing-asks-what-it-opened` deletes the entry-type refusal outright and the gate **STAYED GREEN**, because `O_NONBLOCK` reaches the READ and an empty non-blocking fifo gives `EAGAIN`. It now asserts the refusal's own claim — *"It was NOT read"* — as an EFFECT: a known payload in the pipe, every byte of which must survive the call. (c) §4 gains one *does NOT observe* entry: **the `!unix` seam is documentation of a decision, and the decision is recorded** rather than left as two options. | (a) is the mutant pass. (b) is **the reviewer's own defect, found by the reviewer's own mutant** — a gate that accepts ANY error accepts the absence of the thing it exists to prove exists, which is `docs/04` #1 wearing a control's badge. The gate change is a STRENGTHENING driven by a measurement, authorised by `docs/03` §4 and recorded in `REVIEW-24STAGE-P9-24GUARD-P1-24COST-P4-accept.md`. (c) is builder hole **`H-r12-3`**, and he was right on both counts: it is currently neither of his two options, and choosing between them is not a builder's call. |
 | 3 | 2026-07-30 | **§4 added: a refusal PRESENT is not a refusal REACHED.** BR-5 and BR-6 frozen; `G-BR-e` (two sites, two trees) and `G-BR-g` authored **RED at HEAD**, `G-BR-f` GREEN as the control that proves the refusal exists. `24COST-P5` and `24COST-P6` recorded as the next amendment with the fixture named. | OPEN-FINDINGS **`24COST-P4`** (HIGH), prover pass 45. **This unit's own instrument is what blinded it:** `brPlantSparse` can only lie about a regular file's size, so every row in §3 is a regular file, and the entry-type refusal moved into `ReadWhole` in the very round that closed `24COST-P2` with no fixture following it. The defect is `docs/04` #5 in its purest form — a defence that exists, is correct, is documented at length in its own source, and cannot be reached from the shipped path — and it hangs the BOOT under launchd `KeepAlive`, where there is no crash, no restart, no exit code and no terminal (`docs/00` §5) to find it with. **BR-6 fires this round's own law at last round's obligation:** BR-4 enumerated exits, and a hang is not an exit. |
 | 2 | 2026-07-30 | **AT ACCEPTANCE.** (a) §1's site table amended: **nine sites**, row 8 marked as **two reads**, and `Seal`'s read of its own working path recorded as MEASURED out of the class with both conditions under which that stops being true. (b) §3 gains one *does NOT observe* entry: **the `+1` overshoot detector is ungated**, with the measurement and the named fixture that would see it. (c) `G-BR-b` and `G-BR-c` given **separate mission ids** — a gate change, reason recorded. (d) `G-BR-a`/`G-BR-b`/`G-BR-c`/`G-BR-d` **mutant-certified 4/4 RED**. | (a) and the `Seal` note are builder holes **`H-r10-2`** and **`H-r10-6`**, both right. `H-r10-2` is this section's own law fired at this section: it wrote down *the class is enumerable by grep* and then enumerated from the row, which is how the ninth site was missed — §1 is the document a future round greps INSTEAD of grepping. (b) was found by writing `g-br-d`'s mutant and asking §4's question — *what would a defect look like that this cannot see?* — of the one line `g-br-d` is required to leave standing. (c) is builder hole **`H-r10-5`**: the two gates shared `gbrprobe` while `G-BR-c`'s census asserts `len(before) == 0`, so without `-p 1` one gate reads the other's scratch as a leak and reports FIXTURE FAILED where there is no defect. |

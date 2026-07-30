@@ -119,9 +119,69 @@ fails G-LVb.
   evidence (`docs/03` §3, §6). It revives on hardware; the deterministic gates above carry the **correctness**
   (fail-closed on first-use corruption), which is the load-bearing security property.
 
+## AMENDMENT 2026-07-30 — the EXTENT of the lock (`24COST-P7`, HIGH, prover pass 47)
+
+Read `OPEN-FINDINGS.md` **`24COST-P7`**. This unit froze *"once per `(tag, manifest-digest)`, cached for the
+process lifetime"* and the builder implemented it with one mutex held across the whole check
+(`services/router/router.go:232-241` — `r.mu.Lock()`, `defer r.mu.Unlock()`, `r.verify(...)` inside). `r.mu`
+is the Router's **only** mutex. **So a verify that does not return wedges verification for EVERY tag, for the
+process lifetime.**
+
+**MEASURED** by the prover: a real `router.NewVerifying`, two independent entries, the healthy one carrying a
+**2-second `context.WithTimeout`** — **`healthy, unrelated tag: DID NOT RETURN within 10s`.** A caller's
+deadline cannot rescue it, because `sync.Mutex.Lock` is not context-aware.
+
+**The obligation this unit already had is the one that produced it.** *"Once per `(tag, manifest-digest)`"* is
+a statement about how often the hash runs; it is not, and was never, a statement that one artefact's hash is a
+global barrier. The two are separable — serialise per KEY, or hold the lock across the cache and not across
+the store — and nothing in this contract asked for the second. **The gap was in the contract, not only in the
+build**, and that is why the obligation is being stated rather than the code being blamed.
+
+### FROZEN — the additional obligations
+
+**LV-3 — A VERIFY THAT HAS NOT RETURNED DOES NOT BLOCK AN UNRELATED TAG.** With step (2) in flight and not
+returning for one entry, a request for a different entry whose artefact is intact is **SERVED**. *"Served or
+refused, never blocked" admits a refusal only when something is wrong with the artefact being asked for; a
+build that refuses everything while any verify is in flight has converted a wedge into an outage with better
+logging.* A wedge is not a fail-closed (`docs/00` §3): it produces no error, no exit code and no log line, and
+under launchd `KeepAlive` no crash and no restart.
+
+**LV-4 — AND ONCE-NESS SURVIVES CONCURRENCY.** Concurrent FIRST requests for the same cold
+`(tag, manifest-digest)` run step (2) **exactly once**. *This is H1's cost decision — the operator rejected a
+per-request blob hash on the merits — under the one condition the existing gates never put it in. It is
+frozen here because it is what LV-3 may not be paid for with: deleting `r.mu` satisfies LV-3, runs the ~9 s
+hash N times on every cold burst, and leaves `r.verified` taking concurrent map writes, which is a Go
+`fatal error` that no `recover` catches and no restart diagnoses.*
+
+### What these gates observe
+
+| Gate | Observes the EFFECT | Kills the defect |
+|---|---|---|
+| **G-LVc** | With one tag's verify in flight and not returning, a request for a different capability's tag **returns AND is served**, inside a bound the gate carries itself. | `24COST-P7` property (2) verbatim: `verifyOnce` holds the Router's only mutex across `r.verify`. The *served* half kills a build that refuses everything while a verify is in flight. |
+| **G-LVd** | 8 concurrent first requests for the same cold `(tag, manifest-digest)` run the verify seam **exactly once**, and all return. **GREEN at HEAD.** | The cheap fix for G-LVc — delete the mutex. Also the concurrent-map-write `fatal error` that comes with it. |
+
+**THE STUCK VERIFY IS INJECTED, NOT PLANTED AS A FIFO, AND THAT IS THE CONSTRUCTION.** The row records the
+asymmetry — *"fixing (1) alone leaves (2) untestable, because (1) is the only known way to reach the unbounded
+call"* — and an injected seam is what removes it: `G-LVc` built on a FIFO blob would go green the moment
+`G-BR-h` was fixed, with the lock exactly as wide as it is now. The verifier is a seam by this package's own
+design (*"filesystem-free by construction… both injected"*), and *"a verify that has not returned"* is the
+whole precondition. `verifyBlob` is one way to get there; a stalled mount is another.
+
+### NOT observed here — recorded
+
+- **The store-side half of `24COST-P7`** — property (1), the streaming read's missing entry-type decision — is
+  `gates/bounded-read` §5 (`BR-7`, `G-BR-h`/`G-BR-i`). Two properties, two units, because they fail
+  independently and a fix for either leaves the other exactly as it was.
+- **Cancellation.** `Serve`'s `ctx` is currently unused and LV-3 does not require it to be honoured — it
+  requires the call not to be blocked by an unrelated artefact. A Router that returns a deadline error would
+  satisfy LV-3's *"returns"* half and fail its *"served"* half, which is correct: the artefact asked for is
+  intact.
+
 ## Forbidden
 
 - **No step (2) folded into the per-request path.** Once per `(tag, manifest-digest)`, cached; not per Serve.
+- **No global barrier standing in for per-artefact once-ness**, and **no once-ness dropped to remove one**
+  (LV-3 × LV-4). The two are separable; a fix that trades one for the other has not been made.
 - **No `verify` seam that normalises digest formats to accept both** (the 23STORE-F4 dodge) or that verifies
   the manifest only (that is step 1, already shipped — step 2 is every named blob's content).
 - **No gate over the accepted residual**, and **no LIVE-only gate** standing in for the deterministic effect.
@@ -134,4 +194,5 @@ gate. An empty table is the honest state.*
 | Date | Change | Reason |
 |---|---|---|
 | 2026-07-24 | **Unit created; gates G-LVa, G-LVb authored, RED at HEAD (`326f344`).** | `OPEN-FINDINGS.md` **23STORE-F3** restated under `docs/01` §2.3 **(H1)** (`986c378`): the operator decided the two-tier posture, dissolving the three reasons `REVIEW-23STORE-F3-handback.md` gave for declining this oracle and firing its recorded revival condition. The composition `gates/STORE` routed out as builder/operator-owned is now operator-decided; this gate is its resolution. RED reason: the seam `router.NewVerifying` (default) does not exist, so the package does not compile — the gate-precedes-code state (`docs/03` §4). Builder builds the two-tier wiring (conforming to the seam or counter-proposing one) and returns for the mutant pass; reviewer then writes the owed mutant (neuter the wired `verify` call → an in-place-corrupted blob serves again → G-LVa reds by effect). |
+| 2026-07-30 | **Amendment: the EXTENT of the lock. LV-3 and LV-4 frozen; `G-LVc` authored and measured RED at HEAD `f98ebede` (`DID NOT RETURN within 8s`, with a 2 s caller deadline on the call); `G-LVd` authored and GREEN at HEAD.** `G-LVa`/`G-LVb` re-measured green in the same run. | `OPEN-FINDINGS.md` **`24COST-P7`** (HIGH), prover pass 47, property (2). This unit froze *once per (tag, manifest-digest)* and never said with what EXTENT, so the build serialised every artefact behind one mutex and one unreadable blob wedges the whole appliance — with no error, no exit code and no restart. **The gap was in this contract, not only in the build.** `G-LVd` is authored GREEN on purpose: it is the half that forbids paying for `G-LVc` by deleting the lock, which would return the operator to the per-request-hash posture H1 rejected on the merits and add a concurrent-map-write `fatal error` on the way. |
 | 2026-07-24 | **Seam INJECTION re-authored (not the seam type) for 23STORE-F5. RED-by-compile at HEAD (`01867c3`).** | `OPEN-FINDINGS.md` **23STORE-F5** re-types `store.VerifyArtefact`'s second parameter to `inference.LoadoutPin` (frozen in `gates/STORE/CONTRACT.md` this pass). The gate injected the method value directly (`router.NewVerifying(..., store.VerifyArtefact)`), so the re-typing makes `store.VerifyArtefact` no longer assignable to the seam `verify func(name, pinnedDigest string) error` → compile break. **The seam TYPE is unchanged** — `inference` imports `router`, so `router` cannot import `inference` (cycle) and the seam stays `string`-typed; the `LoadoutPin` conversion is a *boundary* concern. Both `NewVerifying` sites now inject the production-shaped wrapper `func(name, pinnedDigest string) error { return store.VerifyArtefact(name, inference.LoadoutPin(pinnedDigest)) }` — exactly the adapter the builder will place at the `cmd/scd` wiring boundary. This is the loadverify touch the builder's `REPORT-23STORE-F5.md` HOLE asked be recorded in the right change log. INTENT unchanged; G-LVa/G-LVb observe the same effect. Verified RED at HEAD (*"undefined: inference.LoadoutPin"*), GREEN once the builder adds the type. `REVIEW-23STORE-F5-gate.md`. |

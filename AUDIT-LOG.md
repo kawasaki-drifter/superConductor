@@ -641,3 +641,84 @@ over-cites its own proof is how a ratified mechanism stops being re-examined. `2
 unchanged and still OPEN for Dave.
 
 Detail: `AUDIT-FINDINGS-2026-07-30-PROVER45.md`.
+
+2026-07-30 `d8b0d2f4` — **PROVER PASS 46.** Delta audited `aafa0190..d8b0d2f4` (8 commits): reviewer
+`e575a185` (24COST-P2/P3 + 24STAGE-P8 + CITE-3 accepted, 81 mutants) and builder round 11. **NO non-gate
+product `.go` file changed in the range** — outside `gates/` and `*.md` the delta is exactly `justfile` and
+`scripts/mutants.sh`. Toolchain Go 1.26.4 darwin/arm64, Darwin 26.5.1, Ollama DAEMON up (CLI symlink broken)
+— verdicts RUN (throwaway `git clone` at `/tmp/p46`). With no product delta the pass went to the INSTRUMENT
+(the round's only change, shipped UNGATED by the builder's own REPORT, and the oracle every other verdict
+rests on) and to the probes prior passes NAMED AND DID NOT RUN.
+
+**TWO NEW OPEN ROWS.** `24STAGE-P9` **HIGH** (REVIEWER): the destruction checks the staging DIRECTORY at
+`seal_db.go:157`, **closes it** at `:159`, then re-resolves the same pathname — 24STAGE-P8 closed the STATIC
+ancestor one round ago and the DYNAMIC one is at the same lines, with `root` and `want` both nil at these
+five sites. MEASURED 5/5 runs, 1–8 attempts, under a second each: an operator file outside staging,
+classified by no traversal, **overwritten with the shred pattern and UNLINKED**, while the non-atomic arm
+returned **`<nil>`** and the atomic arm returned a refusal whose own text says *"Nothing was overwritten and
+nothing was unlinked"*. ATTRIBUTED with `renamex_np(RENAME_SWAP)` (`staging` ABSENT 0 times over 38 atomic
+flips) so the win is the real-directory window and not the ErrNotExist branch. Both anti-vacuity controls
+measured: 200 ordinary shreds → victim intact, all nil; static symlink → REFUSED (**24STAGE-P8 CONFIRMED
+still holding**). Graded HIGH on EFFECT and offered for adjudication — a concurrent renamer is required, so
+*no-adversary-required is FALSE here* and is not claimed. `24MUT-P6` **LOW** (BUILDER): F-fd-2 upgraded the
+coverage scanner's STATE MACHINE to AST-grade and left its ANCHOR at grep-grade. The state machine is SOUND
+— an independently written `go/parser` oracle reproduces **143/143 AGREE, 0 DISAGREE** — but `^func Test`
+encodes *"and at column 0"*, which is gofmt's property, not Go's: a tab-indented top-level `func TestX` and
+`/* c */ func TestX` both return NOTHING (rc 0) while `go test -list` (the primitive `mutants.sh` already
+owns at `:580`) sees them. End-to-end in `gates/heal`: **ARM A column-0 → MISSING, EXIT=1; ARM B one tab →
+"all gates … have a recorded mutant", EXIT=0.** The methodology is the deeper defect — validating against
+`go/parser` over a tree where every file is gofmt'd cannot contain the counterexample, so 143/143 will still
+print 143/143 the day the anchor breaks. LOW: both constructs are gofmt-unstable, but nothing enforces gofmt
+(`.git/hooks/` = samples only; `scripts/hooks/gofmt-check.sh` has ZERO callers).
+
+**§3 — ALL FIVE TRIPWIRES DISCHARGED THIS PASS**, two of them by defeating an over-broad park. `just
+tripwire` exit 0, deterministic subset GREEN (not wrapped in `timeout`). Beyond it, RUN BY HAND:
+`TestG12a_NetworkDeniedByEnforcement` **PASS 0.09s** (sandbox denies network, by enforcement) and
+`TestG13e_MlxLabelledSwapStillRefused` **PASS 1.49s** against real weights (tier never launders) — both are
+entries `just tripwire` parks as LIVE-unreachable, so **`24TRIP-P11` (HIGH, OPEN since pass 31, ~15 passes
+unactioned) is re-confirmed BY EXECUTION**. Record append-only (surface + EFFECT + tamper-evident) and
+no-unauthenticated-file-read both GREEN. Seal fails closed GREEN in its PERSISTENT family; the EPHEMERAL SE
+twins are **unreachable-by-prover — the screen is locked, the SEP will not issue a key** (a SKIP is not a
+pass). NOTE FOR THE NEXT PASS: the host's `ollama` CLI is a BROKEN SYMLINK while the daemon is up and
+serving, and G1.3e genuinely uses `ollama cp` (my "it parks on a proxy it doesn't use" hypothesis was WRONG
+and was checked before claiming) — so **a broken CLI symlink is currently enough to park a `docs/00` §3
+tripwire**, and I discharged it with a 20-line HTTP shim (`/api/copy`, `/api/delete`) rather than record it
+unreachable.
+
+**Re-verifications:** `24SCRATCH-P1` **CONFIRMED STILL LIVE** at this HEAD, four passes on — both arms in
+one run under umask 0022, FIRST-PROVISION `work.db`/`-wal`/`-shm` all **0644** (`-wal` 103032 B, pass 35's
+exact figure) vs REOPEN all **0600**; its `noowners`⇒cross-uid step remains reasoned-not-executed (one local
+account, no sudo) — **fifth pass unexamined**. Pass 45's four rows all STILL LIVE and nothing closed
+incidentally: `read.go`, `staged_read.go`, `seal_db.go`, `ollama.go`, `content_ollama.go` all
+**byte-unchanged** since `aafa0190`. **Cleared:** C1 the `gate_tests` state machine (143/143 + adversarial
+probes incl. the backslash-before-closing-backtick case an escape-aware scanner gets wrong) · C2
+`enumerable_or_refuse`'s three refusals behave as documented · C3 the ordinary destruction is not bricked by
+P8's fix · C4 P8's static refusal still fires · C5 no path from the 0644 modes to a CONTENT leak the L2.3
+canary scan would catch.
+
+Probe classes — **new:** **writing an independent oracle for a claim the round validated against its own
+oracle, then asking what corpus the validation COULD NOT CONTAIN** (the evidence is sound and structurally
+blind to the anchor) · **separating a scanner's STATE rule from its ANCHOR rule and testing each against the
+language spec rather than against the tree** · **attributing a won race to ONE of two candidate windows by
+removing the other with an atomic primitive**, with an in-run counter proving the removed window never
+opened · **restoring a missing HOST CAPABILITY so a parked LIVE tripwire is executed rather than recorded
+unreachable** · **reading a refusal's own text against the effect measured in the same call**. **Repeated:**
+two-arm anti-vacuity control on every claim · re-running the previous pass's attack against the fix that
+claims to close it · testing the property a COMMENT asserts (three tested; the *"asked separately"*
+rationale IS the defect) · re-measuring an OPEN row's numbers at the current HEAD rather than assuming.
+**Not run, named so the gap is visible:** the true-OOM regime (MISSING CAPABILITY — a bounded VM) ·
+`24SCRATCH-P1`'s cross-uid read (**fifth pass**) · `gates/D0` `G0.3b`'s no-op synthetic mutant · the
+EPHEMERAL SE seal twins (screen locked) · the six remaining `24TRIP-P11` parked entries (I ran two of eight).
+
+**§4b run SELF-CHECK ONLY** (light; full at 39). `docs/00` re-read FROM THE FILE before any judgement. **No
+drift in my own compression** — my summary matched the file on §3's provenance-never-launders, the
+2026-07-23 passive-capture and total-scope-under-one-key decisions, sandbox denial as an ENFORCEMENT
+property, §5's no-terminal rule, and the injection scope being external data not the operator's query. **No
+units landed in this range, so there was nothing new to trace to a `docs/00` invariant** — no drift
+candidate. Finding 2 reaches `docs/00` §3's *"The system reports its own truth"* directly; finding 1 is an
+instrument row reaching `docs/03` §3 / `docs/04` #3, which is the correct shape for the instrument.
+`24INTENT-Q3` and `24PROVER-P1` unchanged and still OPEN for Dave. **Process note:** pass 45 left its four
+Status cells BLANK, which left the rows laneless and cost round 11 its product lane; both rows above carry
+`OPEN · <lane>` per the convention passes 31/37/38 use — routing only, not closure, which stays Dave's.
+
+Detail: `AUDIT-FINDINGS-2026-07-30-PROVER46.md`.

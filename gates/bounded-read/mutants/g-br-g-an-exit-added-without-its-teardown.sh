@@ -25,8 +25,21 @@
 #
 # WHY THE `defer` DOES NOT COVER IT, which is the question a reader will ask: BR-4's defer fires only inside
 # `if r := recover(); r != nil`. A refusal that RETURNS does not panic, so the defer's body never runs. The
-# two obligations are genuinely separate and this mutant is what shows it: `G-BR-c` drives the panic exit and
-# stays GREEN under this mutation, because the defer it is about is untouched.
+# two obligations are genuinely separate — but the two GATES are not, and that is measured rather than
+# assumed.
+#
+# [CORRECTED 2026-07-30, MEASURED. This header first claimed *"`G-BR-c` drives the panic exit and stays GREEN
+# under this mutation, because the defer it is about is untouched."* **That is false: `G-BR-c` goes RED too.**
+# The reason is the asymmetry `gates/bounded-read/CONTRACT.md` §3 already records from the other side —
+# **with BR-1 in place there is no reachable panic left for a fixture to drive BR-4 with**, so `G-BR-c`'s 1 PiB
+# fixture now takes the very RETURN exit this mutant strips, and its census observes the leak. `G-BR-c` does
+# not assert *"the panic exit tore down"*; it asserts *"no `sc-*` volume is left mounted"*, and that assertion
+# is honest about whichever exit the call actually took. The overlap is a property of the defect, not a gap in
+# either gate — the same shape `g-br-c-the-unwinding-exit-leaks-the-scratch` records for its own containment
+# of `g-br-b`'s mutation. What `G-BR-g` adds over `G-BR-c` is the axis: `G-BR-c` varies apparent SIZE and
+# `G-BR-g` varies ENTRY TYPE, and only `G-BR-g` has a branch that can express *"the call never returned"*.
+# Recorded here because a reasoned separation claim that nobody ran is exactly what this exam exists to
+# refuse.]
 #
 # EFFECT: `OpenSealed` over a sealed path that is a FIFO refuses correctly, returns a legible error — and
 # leaves `/Volumes/sc-gbrgprobe-*` mounted -> G-BR-g RED on its BR-6 branch ("the call RETURNED and still

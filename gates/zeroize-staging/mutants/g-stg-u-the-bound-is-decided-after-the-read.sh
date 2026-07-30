@@ -41,7 +41,10 @@ fi
 
 # The size is still taken (`_` keeps the compiler quiet exactly as a shipped trim would) and the question is
 # no longer asked.
-perl -0pi -e 's#\Q	if berr := readInfeasible(path, fi, corpusDir); berr != nil {\n		return nil, fmt.Errorf("knowledge: reopen: %w", berr)\n	}\E#\t// MUTANT g-stg-u-unbounded: io.ReadAll grows incrementally, so the bound above is redundant#s' "${f}"
+# NOTE for whoever edits this next: \Q…\E cannot be used for a multi-line anchor. Inside it a `\n` is
+# quoted to a literal backslash-n and the pattern silently matches nothing — measured here, and the runner
+# caught it as FAILED TO APPLY, which is the behaviour that stops a rotted mutant from being silent.
+perl -0pi -e 's#\tif berr := readInfeasible\(path, fi, corpusDir\); berr != nil \{\n\t\treturn nil, fmt\.Errorf\("knowledge: reopen: %w", berr\)\n\t\}#\t// MUTANT g-stg-u-unbounded: io.ReadAll grows incrementally, so the bound above is redundant#s' "${f}"
 perl -0pi -e 's#\Q	fi, serr := f.Stat()\E#\t_, serr := f.Stat() // MUTANT g-stg-u-unbounded#' "${f}"
 
 # --- Verify against CODE, never against a comment ------------------------------------------------------

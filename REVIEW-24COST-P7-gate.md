@@ -135,6 +135,33 @@ blocks exactly as an `O_RDONLY` open with no writer does. Both are `package main
 in this tree, the same wall as §3's sites 5–8 — so they join the list BR-3 carries, said out loud rather than
 implied.
 
+## 5b. `F-r13-1` REPRODUCED LIVE, ON THE GATES I WROTE TODAY
+
+Committing the four gates and re-running the coverage check over a CLEAN tree:
+
+```
+sh scripts/mutants.sh --verify-coverage gates/bounded-read
+  MISSING mutants for: TestG_BR_h_… TestG_BR_i_…            <- correct
+
+sh scripts/mutants.sh --verify-coverage gates/loadverify
+  all gates in gates/loadverify have a recorded mutant that still applies    <- FALSE
+```
+
+**Two gates authored today, with no mutant in existence, reported COVERED.** The mechanism is the one the
+builder's `F-r13-1` names: `verify_coverage` computes a per-FILE id as `basename | sed 's/_.*//'`, so
+`glv_verify_lock_test.go` → `glv`; `glv` is not the bare `g`, so `id_evidence` matches the pre-existing
+`glva-*.sh` and **short-circuits before the per-GATE check ever runs**. `gates/bounded-read` escapes it only
+because its files yield the bare `g` and fall through to the honest rule — **the directory whose filenames
+carry the WEAKER id gets the STRONGER check.**
+
+`scripts/` is the builder's file and I have not touched it. **The FILENAME is mine**, so I renamed the new
+file to `g_lv_verify_lock_test.go` (id `g`), and the check now reports
+`MISSING mutants for: TestG_LVc_… TestG_LVd_…`, which is the truth. That is a workaround for two gates, not a
+fix for the rule: any third gate added to `glv_loadpath_test.go` disappears the same way, and 17 gates across
+the tree are in that state now. **This is fresh, independent evidence for a finding that has sat in a report
+with no row for a pass** — and it is evidence collected by the defect biting the exam's own author, which is
+the strongest kind available.
+
 ## 6. THE BUILDER WAS RIGHT, AND THIS TIME HE WAS RIGHT FIRST
 
 **`REPORT-24STAGE-P9-24GUARD-P1-24COST-P4-builder.md` §5 measured this exact defect, named the class
@@ -162,7 +189,8 @@ his — a measured HIGH-shaped finding sat in a report for two passes because a 
   reviewer work, scheduled next, ahead of `24STAGE-P10` — a coverage invariant whose own gate (`G0.3b`) is
   uncovered is the exam's credibility, not a unit's. **DEFERRED ONE PASS, with the reason recorded**: this
   pass's row was the head of the owed queue and is HIGH; the 17 are a measured bookkeeping defect whose
-  consequence is unknown until they are triaged.
+  consequence is unknown until they are triaged. **§5b of this file is a fresh instance of it, measured on
+  this pass's own new gates**, which is the nearest thing to a row I can produce from this lane.
 - **`H-r13-2` — `24MUT-P6` is labelled BUILDER lane but its first step is a `gates/D0` gate, which is the
   reviewer's pen.** He is right, and this is the third row this quarter whose lane label routes past the
   party who must move first. Taken as reviewer work; it queues with `F-r13-1`, which is the same file.

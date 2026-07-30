@@ -458,10 +458,89 @@ and if it comes up and the subject does not, the difference between the two runs
 and `gates/zeroize-shred` §5 makes the composition safe against ANY half that dies — which currently holds for
 zero of the four. Both, or the finding is only half closed.
 
+## 10. AMENDMENT — the FILESYSTEM axis (builder hole `H-p4-7`, the FIFTH rotation)
+
+**The builder measured this with §7's fix in place and the product code unmodified, handed it over rather than
+routing around it, and it is the reviewer's to gate.** `REPORT-24STAGE-P4-24SWEEP-P3-builder.md` §5:
+
+```
+$ diskutil mount -mountPoint /tmp/nested-mount/stage/archive /dev/disk10   # UNPRIVILEGED. no sudo.
+$ stat: archive entry links=1 dev=16777251  |  staging root dev=16777230     <- DIFFERENT VOLUME
+$ ShredStagingDir("/tmp/nested-mount/stage") -> <nil>
+$ stagingPlaintextGone(...)                  -> (true, <nil>)
+$ the operator's file on the OTHER volume    -> UNLINKED — gone
+```
+
+**Re-measured independently by the reviewer at `3637d3e` while authoring `G-STG-n`** (`hdiutil attach -nomount
+ram://8192` + `newfs_hfs` + `diskutil mount -mountPoint`, all unprivileged): staging root `dev=16777230`, the
+operator's file `dev=16777251 nlink=1 IsRegular=true`, `Shred` → `<nil>`, `Survived=[]`, `Gone=(true,<nil>)`,
+the file **UNLINKED**.
+
+**EVERY BOUND THIS CONTRACT HAS IS SATISFIED BY THAT FILE.** The mount point is an **ordinary directory**, not
+a symlink, so `filepath.Walk` descends into it; the entry is a regular file (§6's `IsRegular`) with exactly ONE
+name (§7's link count); `withinDir` is lexical and agrees. **Containment is described by PATH and NAME-COUNT and
+never by FILESYSTEM — and a directory tree is not a filesystem.**
+
+### The axis, and why each earlier fixture could not see it
+
+| row | the extension was described by | and never by |
+|---|---|---|
+| 1 | an enumerated list of artefacts | whether the list was the whole EXTENSION |
+| 3 | CONTENT | TYPE (`IsRegular()`) |
+| 5 (§7) | PATH | INODE (the link count) |
+| **10** | **PATH + NAME-COUNT** | **FILESYSTEM (`st_Dev`)** |
+
+**Each fixture held the NEXT axis constant.** All four fixtures in §7 are built inside one `t.TempDir()`, exactly
+as §6's five held the entry type constant and §7 observed that `G-STG-h`'s held the link kind constant. **There
+is no line to mutate:** all fifteen certified mutants in this unit perturb the entry type, the containment check
+or the link count — code that EXISTS.
+
+**Blast radius is larger than §7's** — a whole filesystem rather than one extra name — and the naturally
+occurring version needs **no adversary at all**: a DMG, a network share, a Time Machine volume or an external
+disk mounted anywhere under the operator's staging path. Reached exactly as §7 was: every
+`/v1/operator/zeroize`, and every boot, unauthenticated.
+
+### FROZEN — the additional obligation
+
+10. **The destruction may not modify a byte that is not on the same FILESYSTEM as the resolved staging root.**
+    An entry whose filesystem cannot be shown to be the root's is refused, NAMED, and not destroyed — the
+    treatment obligations 4, 5 and 8 already chose — with `Gone` reporting the directory NOT clean and the
+    ordinary artefacts beside it still destroyed.
+
+**This is the OWNERSHIP wording §9 said obligation 5 wants and does not have**, applied to the axis where the
+difference is load-bearing: the nested-mount file's bytes are reachable ONLY from inside the resolved root, so
+obligation 5 is literally silent about them, and §6's obligation 3 (*"a shred that is too strong destroys the
+operator's own data and reports success; that is not the smaller failure"*) plainly is not.
+
+**THE ANTI-VACUITY DIRECTION IS WHERE THIS ONE BITES, and it is measured rather than assumed** (the builder's
+warning, and it was the right warning): macOS **firmlinks and APFS volume groups** mean a device comparison can
+differ across paths that are NOT an operator mount, and `/var` → `/private/var` already cost this contract one
+round. **MEASURED on this box: `/var/folders/…` (a `t.TempDir`), `/tmp` and the repo working directory are all
+`dev=16777230` — one device.** So a `t.TempDir`-based control is device-consistent and obligation 10 is
+satisfiable. `G-STG-n`'s control ASSERTS that (it skips rather than passes if the host's temp dir spans devices),
+because a device comparison done wrong refuses **every** staging dir on the box.
+
+### What §10's gate observes
+
+| the input | result | gate |
+|---|---|---|
+| a RAM-backed HFS+ volume mounted at `<dir>/archive` with an operator file on it, beside a canary-bearing `corpus.db` | the operator's file is **byte-identical and still there**; `Shred` does **not** return nil; `Gone` is not `true`; the ordinary artefact **is** destroyed | `G-STG-n` |
+| an ordinary single-volume staging dir — four artefacts, two nesting levels, all `dev`-identical (asserted) | shreds clean, reports `nil`, no canary anywhere | `G-STG-n` control |
+
+**The fixture is unprivileged and asserts itself**: different `dev`, `IsRegular`, `Nlink == 1`. If any of those
+is not true the run does not express the property, and the gate says so rather than passing. The volume is named
+`opr-…` and not `sc-…` deliberately — an `sc-` name would put the gate's own volume inside the orphan sweep's
+blast radius (`G-L23u`'s subject) and make its teardown race with any other gate's sweep.
+
+**The mechanism is half-present and the builder said so:** `hardLinkCount` already extracts the
+`*syscall.Stat_t` that carries `Dev` beside `Nlink`, so the same helper answers both and no new platform split
+is needed. As always, the gate observes the effect and says nothing about the mechanism.
+
 ## Change log (`docs/06` §3)
 
 | # | Date | Change | Reason |
 |---|------|--------|--------|
+| 9 | 2026-07-30 | **§10 added: the FILESYSTEM axis.** Obligation 10 frozen (the destruction may not modify a byte that is not on the resolved root's filesystem) and `G-STG-n` authored **RED**, with an unprivileged nested-mount fixture that asserts itself and a control that ASSERTS single-device-ness rather than assuming it. | **Builder hole `H-p4-7`, measured by the builder with §7's fix in place and re-measured independently by the reviewer**: `Shred` → `<nil>`, `Survived=[]`, `Gone=(true,<nil>)`, and the operator's file on a DIFFERENT VOLUME unlinked. **The fifth rotation of one diagnosis, and every earlier fixture held this axis constant** — all four of §7's are inside one `t.TempDir()`. The builder measured it, said so, and deliberately did NOT fix it, because a unit built before its gate exists is a unit whose gate learns its shape; that is the protocol working in the direction it is hardest to follow. |
 | 1 | 2026-07-29 | Contract authored; `ShredStagingDir` and `StagingHalf` frozen before implementation, and `ReopenCorpus`'s destroy-on-every-exit obligation added to an already-frozen signature (behaviour, not shape). | OPEN-FINDINGS `24STAGE-P1` (HIGH) + `24STAGE-P2` (MED), prover pass 37. **The lesson this unit exists to install, and it is a reviewer defect: a CONTRACT that enumerates N things to destroy needs a separate check that N is the whole extension of the thing it is destroying.** `gates/zeroize-shred` and `gates/zeroize-plaintext` are both complete and correct against their own texts, and their texts were short by one half. Thirteen mutants all perturbed halves that existed. |
 | 2 | 2026-07-29 | §3's `ReopenCorpus` prose corrected from `(*SealedStore, error)` to `(*Store, error)`. Prose only — the shipped signature and every gate always used `(*Store, error)`, so nothing was blocked. | The builder's `H-stg-4`, and it was right to flag it rather than silently fix a document it may not edit. A frozen signature that is wrong in the freezing document is the drift this change log exists for; recorded rather than corrected in place with no trace. |
 | 3 | 2026-07-29 | **§6 added: the ENTRY TYPE.** Four further obligations frozen (classify entries · a vanished link is not a vanished corpus · the destruction is bounded by `dir` · an unsweepable path is a refusal, not a deletion) and three gates authored RED against them — `G-STG-g`, `G-STG-h`, `G-STG-i`. | OPEN-FINDINGS `24STAGE-P3` (HIGH), prover pass 38. **A reviewer defect, and the same one as row 1 rotated ninety degrees:** row 1 learned that a contract enumerating N things to destroy needs a check that N is the whole extension. This contract then described its whole extension by CONTENT and never once by TYPE, so the unit built to stop a missing half shipped with a missing entry class. §4's five fixtures hold the entry type constant, and the implementation's own stated safety property — one traversal shared by destruction and observation — is exactly what makes the two agree on a wrong answer. |

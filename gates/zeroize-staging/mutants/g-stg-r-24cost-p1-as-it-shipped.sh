@@ -39,16 +39,25 @@ if [ "$(grep -cF 'corpus, err := readStagedCorpus(plaintextCorpusPath, filepath.
     echo "  against the source it targets; re-author it" >&2
     exit 1
 fi
-if [ "$(grep -cF 'if r := recover(); r != nil {' "${f}")" != "1" ]; then
-    echo "mutant g-stg-r-as-shipped: the deferred recover is not where this mutant expects it — it has" >&2
-    echo "  ROTTED against the source it targets; re-author it" >&2
+# ANCHORED ON THE SITE, NOT ON A COUNT OF THE IDIOM — RE-AUTHORED 2026-07-30 at the acceptance of
+# `24COST-P2`. ROT CLASS: **COUNT COLLISION**, and it is the reviewer's, diagnosed by the builder as a new
+# class (H-r10-1). This check used to be `grep -cF 'if r := recover(); r != nil {' == 1`. The ledger's rule
+# *"a line with a TWIN makes an ABSENCE guard unsatisfiable -> COUNT, or anchor on the BRANCH"* is what put
+# the count here, and BR-4 then legitimately added a SECOND deferred recover to this very file — the
+# teardown beside this shred. **A COUNT OF A PRODUCT IDIOM IS AN ASSERTION THAT THE IDIOM WILL NEVER BE
+# USED TWICE**, and *give the class one home* and *ask the same question one component up* are both
+# instructions to use it twice. The repair is the one `g-l33e` got: a distinctive line INSIDE the branch
+# being perturbed, which no second use of the idiom can collide with.
+if [ "$(grep -cF 'unwound := fmt.Errorf("knowledge: reopen: the reopen of %q did not return' "${f}")" != "1" ]; then
+    echo "mutant g-stg-r-as-shipped: ReopenCorpus's deferred recover is not where this mutant expects it —" >&2
+    echo "  it has ROTTED against the source it targets; re-author it" >&2
     exit 1
 fi
 
 # HALF ONE — the read is not bounded.
 perl -0pi -e 's#\Q	corpus, err := readStagedCorpus(plaintextCorpusPath, filepath.Dir(oldWork))\E#\tcorpus, err := os.ReadFile(plaintextCorpusPath) // MUTANT g-stg-r-as-shipped: G304 waived, provision staging path, operator-scoped#' "${f}"
 # HALF TWO — the unwinding exit discards what the destruction found.
-perl -0pi -e 's#\t\tif r := recover\(\); r != nil \{.*?\n\t\t\}\n\t\tserr := ShredCorpusFile#\t\t// MUTANT g-stg-r-as-shipped: the defer shreds and does not recover\n\t\tserr := ShredCorpusFile#s' "${f}"
+perl -0pi -e 's#\t\tif r := recover\(\); r != nil \{\n\t\t\tunwound := fmt\.Errorf\("knowledge: reopen: the reopen of.*?\n\t\t\}\n\t\tserr := ShredCorpusFile#\t\t// MUTANT g-stg-r-as-shipped: the defer shreds and does not recover\n\t\tserr := ShredCorpusFile#s' "${f}"
 
 # --- Verify against CODE, never against a comment ------------------------------------------------------
 # The file's PROSE mentions `recover()` three times (lines 76 and the defer's own commentary) and mentions
@@ -66,8 +75,15 @@ if [ "$(grep -cF 'corpus, err := os.ReadFile(plaintextCorpusPath)' "${f}")" != "
     echo "mutant g-stg-r-as-shipped: the unbounded read was not installed exactly once" >&2
     exit 1
 fi
-if grep -qF 'if r := recover(); r != nil {' "${f}"; then
-    echo "mutant g-stg-r-as-shipped: the defer still recovers — half two did not land" >&2
+# The DELETION post-check, asked of THIS BRANCH ONLY, for the same reason the pre-check is: BR-4's defer in
+# OpenSealed is a second `if r := recover(); r != nil {` in this file and it must survive untouched.
+if grep -qF 'unwound := fmt.Errorf("knowledge: reopen: the reopen of' "${f}"; then
+    echo "mutant g-stg-r-as-shipped: ReopenCorpus's defer still recovers — half two did not land" >&2
+    exit 1
+fi
+if ! grep -qF 'panic(r) // the panic is NOT swallowed' "${f}"; then
+    echo "mutant g-stg-r-as-shipped: over-applied — BR-4's teardown defer (G-BR-c) was disturbed; this" >&2
+    echo "  mutant deletes ReopenCorpus's recover and nothing else's" >&2
     exit 1
 fi
 
@@ -85,12 +101,16 @@ fi
 #  - the BOUND ITSELF must still exist in the tree, untouched. What this mutant deletes is the CALL, which is
 #    how the defect shipped; gutting readInfeasible instead would red G-STG-u for a different reason and
 #    would leave this mutant claiming a property it did not test.
-if ! grep -qF 'func readInfeasible(path string, fi os.FileInfo, corpusDir string) error {' services/knowledge/staged_read.go; then
-    echo "mutant g-stg-r-as-shipped: over-applied — readInfeasible was disturbed" >&2
+# (RE-ANCHORED 2026-07-30: `readInfeasible` no longer exists. BR-3 split it — WHAT THE BOUND IS stayed in
+#  staged_read.go as `readBound`, the ENFORCEMENT moved to core/artefact.ReadWhole, the one home over ten
+#  sites. Both halves must stand, and this mutant must touch neither: what it deletes is the CALL.)
+if ! grep -qF 'func readBound(path, corpusDir string) (int64, error) {' services/knowledge/staged_read.go; then
+    echo "mutant g-stg-r-as-shipped: over-applied — readBound was disturbed" >&2
     exit 1
 fi
-if ! git diff --quiet HEAD -- services/knowledge/staged_read.go; then
-    echo "mutant g-stg-r-as-shipped: over-applied — staged_read.go was modified; this mutant deletes the CALL" >&2
+if ! git diff --quiet HEAD -- services/knowledge/staged_read.go core/artefact/; then
+    echo "mutant g-stg-r-as-shipped: over-applied — the bound's own source was modified; this mutant" >&2
+    echo "  deletes the CALL, at the call site, and leaves the mechanism whole" >&2
     exit 1
 fi
 #  - the empty-corpus refusal must survive, or G-REOPEN-f reds instead.

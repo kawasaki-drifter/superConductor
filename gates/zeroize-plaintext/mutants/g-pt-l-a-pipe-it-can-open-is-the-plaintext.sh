@@ -62,8 +62,17 @@ if ! perl -0ne 'exit(index($_, "} else if refusal := descriptorRefusal(t.display
 fi
 grep -qF 'if rerr := t.remove(); rerr != nil && !errors.Is(rerr, fs.ErrNotExist) {' "${s}" ||
     { echo "mutant g-pt-l-opens: over-applied — the unlink was disturbed" >&2; exit 1; }
-grep -qF 'if _, serr := t.lstat(); serr != nil {' "${s}" ||
+# RE-ANCHORED 2026-07-30 at the acceptance of `24STAGE-P9`. ROT CLASS: **A RESHAPED PRODUCER ROTS ITS GATES**,
+# and this one rotted on an OVER-APPLICATION CHECK rather than on the mutation — the mutation landed and the
+# script then refused its own success, which is the honest direction for a rot to fail in. Obligation 17
+# replaced `lstat() (os.FileInfo, error)` with `entryPresent() (bool, error)`: through a pinned directory
+# there is no FileInfo to hand back without inventing one. The ORACLE IS THE SAME ORACLE and this mutant's
+# effect still depends on it — an absence read as success is what turns the unlink into a nil — so the check
+# is re-pointed at the line that now decides it, not deleted.
+grep -qF 'present, serr := t.entryPresent()' "${s}" ||
     { echo "mutant g-pt-l-opens: over-applied — the absence oracle was disturbed" >&2; exit 1; }
+grep -qF 'return nil // observed absent: whatever the attempts above said, the plaintext is not there' "${s}" ||
+    { echo "mutant g-pt-l-opens: over-applied — the oracle's SUCCESS arm was disturbed" >&2; exit 1; }
 grep -qxF 'const destructionOpenFlags = syscall.O_NOFOLLOW | syscall.O_NONBLOCK' services/knowledge/staging_links_unix.go ||
     { echo "mutant g-pt-l-opens: over-applied — obligation 11's open flags were disturbed" >&2; exit 1; }
 

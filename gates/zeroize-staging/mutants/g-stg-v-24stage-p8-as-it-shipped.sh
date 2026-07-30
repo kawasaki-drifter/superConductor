@@ -35,35 +35,58 @@ f="services/knowledge/seal_db.go"
 [ -f "${f}" ] || { echo "mutant g-stg-v-as-shipped: ${f} missing" >&2; exit 1; }
 
 # Anchored on the SITE — shredFile and its own call — not on a count of an idiom anywhere in the file. Both
-# of this round's count collisions (g-stg-r, g-pt-k) were caused by anchoring on a shape that a correct fix
+# of the earlier count collisions (g-stg-r, g-pt-k) were caused by anchoring on a shape that a correct fix
 # then used a second time, and obligation 15 is the fix that did it. This mutant does not repeat that.
+#
+# RE-ANCHORED 2026-07-30 at the acceptance of `24STAGE-P9`. ROT CLASS: **A RESHAPED PRODUCER ROTS ITS GATES**
+# — the anchor is a COPY OF A PRODUCT LINE and obligation 17 rewrote that line. `pointedAtDirRefusal(path)`
+# returned only an error and its descriptor was discarded three lines later; it is now `pinPointedAtDir(path)`
+# returning `(*pinnedDir, error)`, and the consultation is a five-line block with two `shredTarget` calls —
+# one through the pin, one for the arm where the directory is ABSENT.
+#
+# **WHAT THIS MUTANT DELETES IS UNCHANGED IN SUBSTANCE: THE WHOLE QUESTION.** It restores the state in which
+# `shredFile` does not ask about the directory at all and hands `shredTarget` a bare pathname — which is
+# 24STAGE-P8 exactly as it shipped, and is also, incidentally, the ABSENT-DIRECTORY arm the source now keeps
+# for a reason (OPEN-FINDINGS 24STAGE-P10 says that arm is a live residual; this mutant is not about that, and
+# a mutant is not the place to make that argument). It stays ONE DECISION — *the directory is not asked
+# about* — and the pin was always a consequence of asking, never a second question.
 if [ "$(grep -cF 'func shredFile(path string) error {' "${f}")" != "1" ]; then
     echo "mutant g-stg-v-as-shipped: shredFile is not where this mutant expects it — it has ROTTED against" >&2
     echo "  the source it targets; re-author it" >&2
     exit 1
 fi
-if [ "$(grep -cF '	if refusal := pointedAtDirRefusal(path); refusal != nil {' "${f}")" != "1" ]; then
-    echo "mutant g-stg-v-as-shipped: obligation 15's call is not where this mutant expects it — it has" >&2
+if [ "$(grep -cF '	pin, refusal := pinPointedAtDir(path)' "${f}")" != "1" ]; then
+    echo "mutant g-stg-v-as-shipped: obligation 15/17's call is not where this mutant expects it — it has" >&2
+    echo "  ROTTED against the source it targets; re-author it" >&2
+    exit 1
+fi
+if [ "$(grep -cF '	return shredTarget(destructionTarget{dir: pin, name: filepath.Base(path), display: path})' "${f}")" != "1" ]; then
+    echo "mutant g-stg-v-as-shipped: obligation 17's pinned dispatch is not where this mutant expects it —" >&2
     echo "  ROTTED against the source it targets; re-author it" >&2
     exit 1
 fi
 
-# The three-line consultation goes; the destruction itself is untouched. `pointedAtDirRefusal` is LEFT IN
-# THE FILE, uncalled — which is how this shipped in spirit at the five sites and is also what keeps the
+# The consultation goes; the destruction itself is untouched. `pinPointedAtDir` and `pinDirectory` are LEFT
+# IN THE FILE, uncalled — which is how this shipped in spirit at the five sites and is also what keeps the
 # mutation to one decision. Go does not object to an unused function, so no compile-fail masks the RED.
-perl -0pi -e 's#\tif refusal := pointedAtDirRefusal\(path\); refusal != nil \{\n\t\treturn refusal\n\t\}\n#\t// MUTANT g-stg-v-as-shipped: the open below is already O_NOFOLLOW\n#s' "${f}"
+perl -0pi -e 's#\tpin, refusal := pinPointedAtDir\(path\)\n\tif refusal != nil \{\n\t\treturn refusal\n\t\}\n\tdefer pin\.close\(\)\n\tif pin == nil \{\n.*?\n\t\}\n\treturn shredTarget\(destructionTarget\{dir: pin, name: filepath\.Base\(path\), display: path\}\)\n#\t// MUTANT g-stg-v-as-shipped: the open below is already O_NOFOLLOW\n\treturn shredTarget(destructionTarget{name: path, display: path})\n#s' "${f}"
 
 # --- Verify against CODE, never against a comment ------------------------------------------------------
 # This function carries a long comment describing obligation 15's measurement and another describing why the
 # directory is asked about separately. Neither is a mechanism, and both SURVIVE this mutation — which is the
 # shape docs/04 #5 names: the file still says it does the thing.
 grep -qF 'MUTANT g-stg-v-as-shipped' "${f}" || { echo "mutant g-stg-v-as-shipped: marker absent" >&2; exit 1; }
-if grep -qF 'if refusal := pointedAtDirRefusal(path); refusal != nil {' "${f}"; then
+if grep -qF 'pin, refusal := pinPointedAtDir(path)' "${f}"; then
     echo "mutant g-stg-v-as-shipped: the directory is still asked about — the mutation did not land" >&2
     exit 1
 fi
-if grep -qF 'pointedAtDirRefusal(path)' "${f}"; then
-    echo "mutant g-stg-v-as-shipped: obligation 15 is still consulted somewhere in this file" >&2
+if grep -qF 'pinPointedAtDir(path)' "${f}"; then
+    echo "mutant g-stg-v-as-shipped: obligation 15/17 is still consulted somewhere in this file" >&2
+    exit 1
+fi
+if grep -qF 'destructionTarget{dir:' "${f}"; then
+    echo "mutant g-stg-v-as-shipped: a pinned destruction target is still constructed — the mutation did" >&2
+    echo "  not land" >&2
     exit 1
 fi
 
@@ -75,11 +98,15 @@ if ! grep -qF 'return shredTarget(destructionTarget{name: path, display: path})'
     exit 1
 fi
 #  - THE REFUSAL'S OWN BODY MUST SURVIVE INTACT. What this mutant deletes is the CALL. Gutting
-#    pointedAtDirRefusal instead would be a second mutant for the same gate wearing the first one's name,
+#    pinPointedAtDir instead would be a second mutant for the same gate wearing the first one's name,
 #    and it would also silence the ancestor question for any future caller.
-if ! grep -qF 'func pointedAtDirRefusal(path string) error {' "${f}"; then
-    echo "mutant g-stg-v-as-shipped: over-applied — obligation 15's refusal was disturbed; this mutant" >&2
+if ! grep -qF 'func pinPointedAtDir(path string) (*pinnedDir, error) {' "${f}"; then
+    echo "mutant g-stg-v-as-shipped: over-applied — obligation 15/17's refusal was disturbed; this mutant" >&2
     echo "  deletes the CALL and leaves the mechanism whole" >&2
+    exit 1
+fi
+if ! grep -qF 'func pinDirectory(dir string) (*pinnedDir, error) {' services/knowledge/staging_links_unix.go; then
+    echo "mutant g-stg-v-as-shipped: over-applied — obligation 17's pinned open was disturbed" >&2
     exit 1
 fi
 if ! grep -qF 'a name for a directory is not the directory' "${f}"; then
@@ -96,18 +123,24 @@ if ! grep -qxF 'const destructionOpenFlags = syscall.O_NOFOLLOW | syscall.O_NONB
     echo "mutant g-stg-v-as-shipped: over-applied — obligation 11's open flags were disturbed" >&2
     exit 1
 fi
-#  - the Lstat oracle is what turns the escape into a `nil`, so it must survive: this mutant's effect
-#    depends on it, and if it went the gate would red for the oracle's absence instead.
-if ! grep -qF 'if _, serr := t.lstat(); serr != nil {' "${f}"; then
+#  - the absence oracle is what turns the escape into a `nil`, so it must survive: this mutant's effect
+#    depends on it, and if it went the gate would red for the oracle's absence instead. (RE-ANCHORED: it was
+#    `t.lstat()` and obligation 17 made it `t.entryPresent()`; the property did not move.)
+if ! grep -qF 'present, serr := t.entryPresent()' "${f}"; then
     echo "mutant g-stg-v-as-shipped: over-applied — the absence oracle was disturbed" >&2
     exit 1
 fi
+if ! grep -qF 'return nil // observed absent: whatever the attempts above said, the plaintext is not there' "${f}"; then
+    echo "mutant g-stg-v-as-shipped: over-applied — the oracle's SUCCESS arm was disturbed" >&2
+    exit 1
+fi
 
-# GUARD THE DIFF: three lines out, one in, one file.
+# GUARD THE DIFF: twelve lines out, two in, one file. (Re-measured 2026-07-30 against obligation 17's block;
+# the old figures were -3/+1 against the three-line `pointedAtDirRefusal` consultation.)
 d="$(git diff -U0 HEAD -- "${f}")"
 added="$(printf '%s\n' "${d}" | grep -c '^+[^+]' || true)"
 removed="$(printf '%s\n' "${d}" | grep -c '^-[^-]' || true)"
-if [ "${removed}" != "3" ] || [ "${added}" != "1" ]; then
+if [ "${removed}" != "12" ] || [ "${added}" != "2" ]; then
     echo "mutant g-stg-v-as-shipped: the diff against HEAD is -${removed}/+${added} lines; the intended" >&2
     echo "  mutation deletes exactly obligation 15's consultation:" >&2
     printf '%s\n' "${d}" >&2

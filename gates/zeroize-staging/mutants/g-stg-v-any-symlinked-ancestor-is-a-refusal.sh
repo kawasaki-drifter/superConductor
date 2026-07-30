@@ -34,13 +34,30 @@ f="services/knowledge/seal_db.go"
 [ -f "${f}" ] || { echo "mutant g-stg-v-any-ancestor: ${f} missing" >&2; exit 1; }
 
 # Anchored on the SITE: the enclosing function, then the one line the refusal is inserted before.
-if [ "$(grep -cF 'func pointedAtDirRefusal(path string) error {' "${f}")" != "1" ]; then
-    echo "mutant g-stg-v-any-ancestor: pointedAtDirRefusal is not where this mutant expects it — it has" >&2
+#
+# RE-ANCHORED 2026-07-30 at the acceptance of `24STAGE-P9`, and this one rotted in the most instructive way of
+# the six. ROT CLASS: **A RESHAPED PRODUCER ROTS ITS GATES — AND THE ANCHOR LINE SURVIVED VERBATIM IN ANOTHER
+# FILE.** `f, err := os.OpenFile(dir, pinnedDirOpenFlags, 0)` is still in the tree, character for character;
+# obligation 17 MOVED it, into `pinDirectory` in `staging_links_unix.go`, because the descriptor now has to
+# outlive the check. A `grep -c` on the old file returned 0 and the mutant refused — correctly, and by luck of
+# which file it was told to count in. **AN ANCHOR IS A (FILE, LINE) PAIR AND ONLY THE LINE WAS EVER CHECKED.**
+#
+# So the insertion point moves to the DECISION rather than to the syscall: `pinPointedAtDir` is where
+# obligation 15's classification happens and it is where a shipped over-refusal would be written. The
+# mechanism below — `pinDirectory`, now one file over — is still left in place and unreached, which is the
+# whole shape this mutant is about.
+if [ "$(grep -cF 'func pinPointedAtDir(path string) (*pinnedDir, error) {' "${f}")" != "1" ]; then
+    echo "mutant g-stg-v-any-ancestor: pinPointedAtDir is not where this mutant expects it — it has" >&2
     echo "  ROTTED against the source it targets; re-author it" >&2
     exit 1
 fi
-if [ "$(grep -cF '	f, err := os.OpenFile(dir, pinnedDirOpenFlags, 0)' "${f}")" != "1" ]; then
+if [ "$(grep -cF '	pin, err := pinDirectory(dir)' "${f}")" != "1" ]; then
     echo "mutant g-stg-v-any-ancestor: the pinned directory open is not where this mutant expects it —" >&2
+    echo "  ROTTED against the source it targets; re-author it" >&2
+    exit 1
+fi
+if [ "$(grep -cF '	f, err := os.OpenFile(dir, pinnedDirOpenFlags, 0)' services/knowledge/staging_links_unix.go)" != "1" ]; then
+    echo "mutant g-stg-v-any-ancestor: the pinned open itself is not where this mutant expects it —" >&2
     echo "  ROTTED against the source it targets; re-author it" >&2
     exit 1
 fi
@@ -48,7 +65,7 @@ fi
 # The whole path is resolved and any difference is a refusal. The pinned open is LEFT IN PLACE below it,
 # unreached on this input — a shipped over-refusal looks like an extra guard in front of a correct one, not
 # like a replacement of it, and that is what makes it survive review.
-perl -0pi -e 's#(\Q	f, err := os.OpenFile(dir, pinnedDirOpenFlags, 0)\E)#\tif resolved, eerr := filepath.EvalSymlinks(dir); eerr == nil \&\& resolved != dir \{ // MUTANT g-stg-v-any-ancestor\n\t\treturn fmt.Errorf("%s: it was NOT destroyed — a component of the path (%s) is a SYMLINK resolving to "+\n\t\t\t"%s, and a name for a directory is not the directory", path, dir, resolved)\n\t\}\n$1#' "${f}"
+perl -0pi -e 's#(\Q	pin, err := pinDirectory(dir)\E)#\tif resolved, eerr := filepath.EvalSymlinks(dir); eerr == nil \&\& resolved != dir \{ // MUTANT g-stg-v-any-ancestor\n\t\treturn nil, fmt.Errorf("%s: it was NOT destroyed — a component of the path (%s) is a SYMLINK resolving "+\n\t\t\t"to %s, and a name for a directory is not the directory", path, dir, resolved)\n\t\}\n$1#' "${f}"
 
 # --- Verify against CODE, never against a comment ------------------------------------------------------
 grep -qF 'MUTANT g-stg-v-any-ancestor' "${f}" || { echo "mutant g-stg-v-any-ancestor: marker absent" >&2; exit 1; }
@@ -61,14 +78,26 @@ fi
 # Over-application, in every direction that matters.
 #  - THE CALL SITE MUST SURVIVE. This mutant's claim is that obligation 15 is asked TOO WIDELY, not that it
 #    is not asked; deleting the call would be g-stg-v-as-shipped and would red the other arm.
-if ! grep -qF 'if refusal := pointedAtDirRefusal(path); refusal != nil {' "${f}"; then
-    echo "mutant g-stg-v-any-ancestor: over-applied — obligation 15's call site was disturbed" >&2
+if ! grep -qF 'pin, refusal := pinPointedAtDir(path)' "${f}"; then
+    echo "mutant g-stg-v-any-ancestor: over-applied — obligation 15/17's call site was disturbed" >&2
     exit 1
 fi
 #  - THE PINNED OPEN MUST SURVIVE, unreached but present. A mutant that also removed it would be testing
 #    "obligation 15 is implemented with the wrong mechanism", which is a different and much louder claim.
-if ! grep -qF 'f, err := os.OpenFile(dir, pinnedDirOpenFlags, 0)' "${f}"; then
+#    ASKED OF THE FILE IT NOW LIVES IN — that is the whole lesson of this mutant's rot, above.
+if ! grep -qF 'pin, err := pinDirectory(dir)' "${f}"; then
+    echo "mutant g-stg-v-any-ancestor: over-applied — the call to the pinned directory open was disturbed" >&2
+    exit 1
+fi
+if ! grep -qF 'f, err := os.OpenFile(dir, pinnedDirOpenFlags, 0)' services/knowledge/staging_links_unix.go; then
     echo "mutant g-stg-v-any-ancestor: over-applied — the pinned directory open was disturbed" >&2
+    exit 1
+fi
+#  - AND THE PIN MUST STILL BE KEPT (obligation 17). This mutant's claim is about the WIDTH of the ancestor
+#    question, not about whether the check's descriptor is held on to; if the dispatch through the pin went,
+#    the RED would be shared with G-STG-w.
+if ! grep -qF 'return shredTarget(destructionTarget{dir: pin, name: filepath.Base(path), display: path})' "${f}"; then
+    echo "mutant g-stg-v-any-ancestor: over-applied — obligation 17's pinned dispatch (G-STG-w) was disturbed" >&2
     exit 1
 fi
 #  - AN ABSENT DIRECTORY MUST STILL NOT BE A REFUSAL. That arm is what keeps "there is nothing to destroy"

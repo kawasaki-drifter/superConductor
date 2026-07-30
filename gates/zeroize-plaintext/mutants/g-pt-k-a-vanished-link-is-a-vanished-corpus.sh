@@ -92,17 +92,27 @@ grep -qF 'names, ok := hardLinkCount(fi)' "${s}" ||
     { echo "mutant g-pt-k-vanished: over-applied — obligation 12's link count was disturbed" >&2; exit 1; }
 grep -qxF 'const destructionOpenFlags = syscall.O_NOFOLLOW | syscall.O_NONBLOCK' services/knowledge/staging_links_unix.go ||
     { echo "mutant g-pt-k-vanished: over-applied — obligation 11's open flags were disturbed" >&2; exit 1; }
-# The Lstat oracle is what turns the unlink into a nil, so it must survive too — this mutant's effect depends
-# on it, and if it went the gate would red for the oracle's absence instead.
-grep -qF 'if _, serr := t.lstat(); serr != nil {' "${s}" ||
+# The absence oracle is what turns the unlink into a nil, so it must survive too — this mutant's effect
+# depends on it, and if it went the gate would red for the oracle's absence instead.
+#
+# RE-ANCHORED 2026-07-30 at the acceptance of `24STAGE-P9`, and BOTH of the two checks below rotted for the
+# SAME reason: obligation 17 reshaped the two lines it had to move. ROT CLASS: **a reshaped producer rots its
+# gates** — not a count collision this time, and not the mutation: the mutation landed and the script then
+# refused its own success. `lstat() (os.FileInfo, error)` became `entryPresent() (bool, error)` (through a
+# pinned directory there is no FileInfo to hand back without inventing one) and `pointedAtDirRefusal` became
+# `pinPointedAtDir` (a check whose object is let go is a check about a NAME). Both checks are re-pointed at
+# the lines that now carry the property, because the property did not move — only its spelling did.
+grep -qF 'present, serr := t.entryPresent()' "${s}" ||
     { echo "mutant g-pt-k-vanished: over-applied — the absence oracle was disturbed" >&2; exit 1; }
+grep -qF 'return nil // observed absent: whatever the attempts above said, the plaintext is not there' "${s}" ||
+    { echo "mutant g-pt-k-vanished: over-applied — the oracle's SUCCESS arm was disturbed" >&2; exit 1; }
 # ...and OBLIGATION 15's own link refusal — the second use of the idiom, one component up, that rotted this
 # mutant's old anchor — must be untouched. It is G-STG-v's subject and has its own mutants; a perturbation
 # that reached it would share this RED out between two findings.
 grep -qF 'a name for a directory is not the directory' "${s}" ||
     { echo "mutant g-pt-k-vanished: over-applied — obligation 15's ancestor refusal (G-STG-v) was disturbed" >&2; exit 1; }
-grep -qF 'if refusal := pointedAtDirRefusal(path); refusal != nil {' "${s}" ||
-    { echo "mutant g-pt-k-vanished: over-applied — obligation 15's call site (G-STG-v) was disturbed" >&2; exit 1; }
+grep -qF 'pin, refusal := pinPointedAtDir(path)' "${s}" ||
+    { echo "mutant g-pt-k-vanished: over-applied — obligation 15/17's call site (G-STG-v, G-STG-w) was disturbed" >&2; exit 1; }
 
 # GUARD THE DIFF: two lines out, two in, one file. The two perl passes each rewrite exactly one line of the
 # composed refusal — the first its `return`, the second its closing paren — and the message body in between is

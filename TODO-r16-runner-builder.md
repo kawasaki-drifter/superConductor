@@ -39,6 +39,16 @@ RC=1
 `verify_coverage` prints the sentence saying it is covered. rc is 1 only because the sweep set it; the
 coverage verdict itself is a false COVERED.
 
+> **CORRECTED after building the fix — THIS MEASUREMENT DOES NOT SUPPORT THE CLAIM ABOVE IT, and I nearly
+> shipped it in a code comment as if it did.** The output is real, but it is produced by `F-r13-1`'s
+> per-FILE collapse, not by the `.gate` short-circuit: `g05_registration_test.go` holds FOUR gates and its
+> id `g05` matches four mutants, so three still apply and the file reads covered whatever `id_evidence`
+> does. **With the fix in place the run is unchanged** — which is how I caught it. The attributable unit is
+> a gate file that is 1 gate : 1 mutant, and the real demonstration is `gates/STORE`'s `gstoreh`
+> (`info` → `st` in `services/inference/ollama_store.go`): old runner *"all gates … still apply"*, new
+> runner *"MISSING mutants for: … TestGStoreH_AvailableImpliesNonEmptyBlobs"*. A RED is not a right-reason
+> RED, and neither is a green.
+
 So the H-p4-5 amendment (lines 429-434: *"a `.sh` mutant counts as coverage only if it still APPLIES"*) is
 **dead code on the primary path**, and has been since it landed. It is live only on the per-GATE fallback
 (the `id == "g"` route), which does its own `.sh`-exists + `applies_cached` check at lines 512-514 and is
@@ -62,6 +72,15 @@ skipped:
 Everything else matches a `.sh` first. So the narrowing is **surgical**: exactly one gate relies on prose
 evidence today, and it is a genuine livegate gate — the carve-out's one intended case, preserved.
 
+> **CORRECTED after measuring (2026-07-30, same pass). THE TABLE ABOVE IS WRONG and the error is mine.**
+> It asks which file `id_evidence` matches FIRST, but the loop does not stop at a non-qualifying entry — it
+> continues. `gates/L1.3/g13_live_serving_test.go` is therefore covered by `g13b-neuter-digest.sh`, not by
+> the `.md` beside it. Measured directly, by disabling the carve-out entirely and re-running the tree:
+> **no coverage verdict changes anywhere.** Nothing in this tree is certified by prose, so the carve-out is
+> vacuous. Recorded as `F-r16-3` in the report, together with the measurement that its stated premise —
+> "the one case where nothing can be applied in CI" — is false of livegate mutants, which the runner DOES
+> apply in CI and defers only the verdict for. Kept anyway: what counts as evidence is a `gates/` judgement.
+
 `g24i` has no id-prefixed evidence at all now (the reviewer deleted `g24i-deterministic.md` and named the
 five replacements `g-l24i-*`, which do not match the `g24i*` glob). It therefore falls through to the
 per-GATE check, which certifies it correctly off the `.gate` `-run` patterns. Intended, per §4b.
@@ -77,14 +96,14 @@ Every gate file in the tree carries `//go:build` on line 1; no legacy `// +build
 
 ### 1. `id_evidence` — `.gate` is not evidence; prose is evidence only for a livegate gate  *(item B)*
 
-- [ ] 1a. Add `gate_is_livegate <gate_file>` — reads the `//go:build` constraint line ONLY, word-boundary
+- [x] 1a. Add `gate_is_livegate <gate_file>` — reads the `//go:build` constraint line ONLY, word-boundary
       match on `livegate`. Not a grep of the file.
-- [ ] 1b. `id_evidence` takes the gate file as a third argument. `*.gate` → `continue` (never evidence).
+- [x] 1b. `id_evidence` takes the gate file as a third argument. `*.gate` → `continue` (never evidence).
       `*.sh` → `applies_cached` == 0 (unchanged). `*)` → evidence only if `gate_is_livegate`.
-- [ ] 1c. **Prove it bites both ways before trusting the green** (my rule): a rotted `.sh` on the primary
+- [x] 1c. **Prove it bites both ways before trusting the green** (my rule): a rotted `.sh` on the primary
       path must now report MISSING; the livegate `.md` must still count; a deterministic gate whose only
       evidence is a `.md` must report MISSING.
-- [ ] 1d. Re-measure the whole tree — the coverage verdicts must be UNCHANGED at HEAD except for what the
+- [x] 1d. Re-measure the whole tree — the coverage verdicts must be UNCHANGED at HEAD except for what the
       fix newly and truly flags. Any flip is a finding to explain, not a number to accept.
 
 ### 2. `restore_tree` — partition the dirty set by existence at base  *(item A, §4a fix property)*
@@ -93,26 +112,26 @@ Reviewer's stated property: *"partition the dirty set into paths that exist at `
 not, `git checkout` the first and delete + unstage the second, and one unrestorable path must never abort
 the others."*
 
-- [ ] 2a. Per-path restore, not `xargs` batch — batch is what "aborts as a unit" means. One failure reports
+- [x] 2a. Per-path restore, not `xargs` batch — batch is what "aborts as a unit" means. One failure reports
       and continues.
-- [ ] 2b. Created path = in the dirty set, absent at base, **and absent from the snapshot**. The snapshot is
+- [x] 2b. Created path = in the dirty set, absent at base, **and absent from the snapshot**. The snapshot is
       taken before the mutant runs, so a path in it is the OPERATOR's pre-existing staged-new work and must
       never be deleted. This third term is mine, not the row's, and it is what keeps the fix non-destructive.
-- [ ] 2c. Delete + unstage a created path, and remove the directories it created if they are left empty —
+- [x] 2c. Delete + unstage a created path, and remove the directories it created if they are left empty —
       `G0.2b`'s subject is a DIRECTORY (`gate/`), so leaving an empty one behind may not restore the tree.
-- [ ] 2d. Prove it bites: reproduce the reviewer's §4a measurement against the REAL `restore_tree`, before
+- [x] 2d. Prove it bites: reproduce the reviewer's §4a measurement against the REAL `restore_tree`, before
       and after. Before must show `tracked.txt=mutated, gate-exists=yes`; after must show both restored.
-- [ ] 2e. Re-entrancy: every new name gets the `rt_` prefix. The signal handler calls this function and
+- [x] 2e. Re-entrancy: every new name gets the `rt_` prefix. The signal handler calls this function and
       POSIX sh has no locals — that defect is already recorded in the header and cost a whole pass.
 
 ### 3. Frontier re-measure and report
 
-- [ ] 3a. `just gates` — 52 ok / 1 FAIL (antipattern, the A03 ledger = 14). Any other number is a finding.
-- [ ] 3b. Full `--verify-applies` sweep tree-wide, from a COMMITTED tree (a dirty tree reports false rot
+- [x] 3a. `just gates` — 52 ok / 1 FAIL (antipattern, the A03 ledger = 14). Any other number is a finding.
+- [x] 3b. Full `--verify-applies` sweep tree-wide, from a COMMITTED tree (a dirty tree reports false rot
       tree-wide — recorded gotcha).
-- [ ] 3c. `--apply-all` over at least one real unit end-to-end, so `restore_tree`'s new partition is
+- [x] 3c. `--apply-all` over at least one real unit end-to-end, so `restore_tree`'s new partition is
       exercised on the path that actually uses it.
-- [ ] 3d. `REPORT-r16-runner-builder.md` with `## HOLES`.
+- [x] 3d. `REPORT-r16-runner-builder.md` with `## HOLES`.
 
 ---
 

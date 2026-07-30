@@ -590,16 +590,25 @@ gate_is_livegate() {
 #
 # **The applies-check on this path had therefore never run once.** The H-p4-5 amendment in verify_coverage
 # ("a `.sh` counts as coverage only if it still APPLIES") was live only on the per-GATE fallback route and
-# was dead code here from the day it landed. Measured end-to-end in a throwaway clone at f0169194, rotting
-# g05d the realistic way — rename the local in Names() from `out` to `names`, product behaviour identical:
+# was dead code here from the day it landed. Measured end-to-end in a throwaway clone at f0169194 by rotting
+# a mutant the realistic way — a behaviour-preserving rename in the production source it anchors on, here
+# `info` -> `st` in services/inference/ollama_store.go, go build clean:
 #
-#   g05d-names-from-the-ledger.sh: ROTTED — the mutation no longer applies to the source it targets.
-#   ROT in gates/D0: ... the gate it certified is certified by nothing.
-#   all gates in gates/D0 have a recorded mutant that still applies       <-- SAME RUN, next line
+#   gstoreh-revert-size-guard.sh: ROTTED — the mutation no longer applies to the source it targets.
+#   all gates in gates/STORE have a recorded mutant that still applies    <-- SAME RUN, next line
 #
-# Two adjacent lines of one run contradicting each other, and the coverage verdict is the false one. That
-# is docs/04 #3 — a check that checks nothing and reports success — on a third distinct route into this
-# function, after 24MUT-P2 (the `ls -A` fallback) and F-r13-1 (the per-file collapse).
+# Two adjacent lines of one run contradicting each other, and the coverage verdict is the false one. With
+# this rewrite the same rot reports `MISSING mutants for: … TestGStoreH_AvailableImpliesNonEmptyBlobs`.
+# That is docs/04 #3 — a check that checks nothing and reports success — on a third distinct route into
+# this function, after 24MUT-P2 (the `ls -A` fallback) and F-r13-1 (the per-file collapse).
+#
+# THE UNIT MUST BE A GATE FILE HOLDING ONE GATE WITH ONE MUTANT, and that is not fussiness — it is what
+# makes the RED attribute. The first attempt used gates/D0's g05d, and it produced the same two
+# contradictory lines but PROVES NOTHING HERE: g05_registration_test.go holds four gates and its id `g05`
+# matches four mutants, so three still apply and the file reads covered no matter what this function does.
+# That output is F-r13-1's per-FILE collapse, a different defect downstream of this one, and the rewrite
+# does not change it. gates/STORE/gstoreh_blob_nonempty_test.go is 1 gate : 1 mutant, so the flip is
+# attributable to this function and nothing else. A RED is not a right-reason RED.
 #
 # So `.gate` is now skipped outright. It is not weaker evidence than a `.sh`; it is not evidence at all —
 # it is the `-run` pattern belonging to a `.sh`, and treating a mutant's own control file as proof that the

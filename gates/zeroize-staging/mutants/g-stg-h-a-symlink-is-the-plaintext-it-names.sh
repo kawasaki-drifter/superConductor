@@ -89,6 +89,37 @@ fi
 grep -qF 'names, ok := hardLinkCount(fi)' services/knowledge/seal_db.go ||
     { echo "mutant g-stg-h: over-applied — descriptorRefusal's link count was disturbed" >&2; exit 1; }
 
+# --- SITE 3: the destruction resolves the collected PATHNAME again (obligation 11, 24STAGE-P7) ----------
+#
+# RE-AUTHORED 2026-07-30 (24STAGE-P7 acceptance, reviewer's, and again NOT a repair — a THIRD SITE arriving,
+# by exactly the law the site-2 note above records). At aeffbac0 the two-site mutant MEASURED GREEN and the
+# gate was not vacuous: `scanStagingDir` now takes `os.OpenRoot` before it walks and every destruction
+# resolves its name THROUGH that descriptor, and os.Root refuses a name that leaves the root whatever the
+# open flags say. So with the pin in place a symlink out of the staging directory cannot be followed even by
+# a destruction that has been told not to decline links — measured, this mutant GREEN, G-STG-h passing.
+#
+# WHICH MAKES O_NOFOLLOW A NO-OP THROUGH THE PIN, and that is the builder's measurement (H-p7-1, and the
+# commit message of c726748c): os.Root resolves in-root symlinks ITSELF. So the minimal set of decisions
+# whose absence breaks G-STG-h's property is now THREE — the classification admits the link, the pin stops
+# refusing the escape, and the open stops declining it — and a mutant short of any one of them measures
+# green because the others contain it. This is the product as it stood at 4597e00, one believable revert.
+if [ "$(grep -cF 'return shredTarget(destructionTarget{root: root, name: e.rel, display: e.path, want: &e.id})' "$f")" != "1" ]; then
+    echo "mutant g-stg-h: the destruction's target construction is not where this mutant expects it — it has" >&2
+    echo "  ROTTED against the source it targets; re-author it" >&2
+    exit 1
+fi
+perl -0pi -e 's#\Q	return shredTarget(destructionTarget{root: root, name: e.rel, display: e.path, want: &e.id})\E#\treturn shredTarget(destructionTarget{name: e.path, display: e.path}) // MUTANT g-stg-h site 3: the destruction resolves the collected pathname again#' "$f"
+
+grep -qF 'MUTANT g-stg-h site 3' "$f" || { echo "mutant g-stg-h: site 3 marker absent" >&2; exit 1; }
+if grep -qF 'destructionTarget{root: root, name: e.rel' "$f"; then
+    echo "mutant g-stg-h: the pin is still routed to the destruction — site 3 did not land" >&2
+    exit 1
+fi
+# The PIN ITSELF must survive, because pruneClassified still uses it and a mutant that removed os.OpenRoot
+# would red four other gates in this unit and name none of them.
+grep -qF 'pinned, perr := os.OpenRoot(root)' "$f" ||
+    { echo "mutant g-stg-h: over-applied — the scan's pin was disturbed" >&2; exit 1; }
+
 # GUARD THE DIFF, per file, and the two halves are guarded DIFFERENTLY on purpose.
 #
 # The flags line is one line and nothing else in that file may move, so it is pinned exactly. The traversal's
@@ -107,8 +138,9 @@ if [ "${rg}" != "1" ] || [ "${ag}" != "1" ]; then
     exit 1
 fi
 af="$(git diff -U0 HEAD -- "$f" | grep -c '^+[^+]' || true)"
-if [ "${af}" != "1" ]; then
-    echo "mutant g-stg-h: the traversal mutation ADDED ${af} lines, not the single marker case:" >&2
+if [ "${af}" != "2" ]; then
+    echo "mutant g-stg-h: the staging_shred.go mutation ADDED ${af} lines, not the marker case and the" >&2
+    echo "  pathname-resolved target (site 3):" >&2
     git diff -U0 HEAD -- "$f" >&2
     exit 1
 fi

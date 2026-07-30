@@ -1,6 +1,6 @@
 # REVIEW — `24STAGE-P4` + `24SWEEP-P3` ACCEPTED; `24STAGE-P5` GATED in three units
 
-**Reviewer pass, 2026-07-30. Base `ae5ea1c` (prover pass 40) → `43f0162` → `3637d3e` → this file.**
+**Reviewer pass, 2026-07-30. Base `ae5ea1c` (prover pass 40) → `43f0162` → `d8c3e8c` → `3637d3e` → `de10991` → this file.**
 Every number below was RUN on this box. **No product file was created, edited or deleted at any point in this
 pass** — `git diff ae5ea1c..HEAD --name-only` touches only `gates/` and this file.
 
@@ -115,7 +115,15 @@ overwrite"* was green. It is an `Errorf` now, and both halves are visible in one
 stated rule (*"a fix that trades one for the other looks like progress"*) applied to a gate I wrote after
 writing that sentence.
 
-**(c) §7's obligation 5 is written on the wrong noun, and the builder found it.** See §5(a) below.
+**(c) `git add -A` in `3637d3e` committed six files that are not mine.** Five `drive-unmanned-*.log` files and
+`memory/24rec-p3-built-genesis-anchor-keyed-marker.md` were **untracked in the working tree when this pass
+started**, and an unscoped `git add -A` swept them into a gates-only commit. Corrected with `git rm --cached`
+(the files are byte-identical on disk and untracked again, exactly as I found them) rather than by rewriting
+history, and recorded here rather than quietly fixed — **note that two OLDER `drive-unmanned-*.log` files are
+tracked in the repo, so whether these five belong in it is somebody's decision and it is not mine.** Every other
+commit in this pass was scoped (`git add -A gates/`).
+
+**(d) §7's obligation 5 is written on the wrong noun, and the builder found it.** See §5(a) below.
 
 ---
 
@@ -236,12 +244,131 @@ version of the obligation, and rests on the exclusivity question, which is Dave'
 
 ---
 
-## 6. `H-p4-7` — the fifth axis, and what I did about it
+## 6. `H-p4-7` — the fifth axis is GATED, and I measured it myself first
 
-**PLACEHOLDER — filled in below after the measurement.**
+**RESOLVED, not deferred: `G-STG-n` + `CONTRACT.md` §10, obligation 10.** The builder measured a nested MOUNT
+under the staging dir with §7's fix in place and product code unmodified, said the row was the reviewer's to
+gate, and did not fix it — *"a unit built before its gate exists is a unit whose gate learns its shape."* That
+is the protocol working in the direction it is hardest to follow, and it deserves to be said plainly.
+
+**I did not take the measurement on trust.** The builder also warned that the too-strong direction bites here —
+APFS volume groups and firmlinks mean a device comparison can differ across paths that are NOT an operator
+mount, and `/var` → `/private/var` already cost this contract one round — so the bound had to be shown
+SATISFIABLE before it could be required. Both halves, run on this box, unprivileged, no `sudo`:
+
+```
+$ hdiutil attach -nomount ram://8192 ; newfs_hfs -v opr-p41probe /dev/disk10
+$ diskutil mount -mountPoint <staging>/archive /dev/disk10
+  dev=16777230 nlink=3 <staging>              <- the staging root
+  dev=16777251 nlink=1 <staging>/archive/notes.txt   <- A DIFFERENT VOLUME, one name, regular file
+$ /var/folders/… (a t.TempDir)  ·  /tmp  ·  the repo working dir   -> ALL dev=16777230, one device
+```
+
+The second line is what makes obligation 10 requireable rather than a brick: a `t.TempDir`-based control is
+device-consistent on this host, and `G-STG-n`'s control **asserts** it (skipping, not passing, if a host's temp
+dir spans devices) instead of assuming it.
+
+`G-STG-n` then reproduced the finding independently at `3637d3e`:
+
+```
+Shred(StagingHalf(dir)) -> <nil>   Survived=[]   Gone=(true, <nil>)
+the operator's file on the other volume -> UNLINKED
+```
+
+**Every bound this contract has is satisfied by that file** — `IsRegular` is right about it, its link count is
+exactly 1, and `withinDir` agrees because the mount point is an ordinary directory that `filepath.Walk`
+descends into. The axis table is now in §10: extension → TYPE → INODE → **FILESYSTEM**, with the observation
+that each earlier fixture held the next axis constant, all four of §7's inside one `t.TempDir()`.
+
+**One thing I will not pretend:** §10 is the fifth rotation of a diagnosis I have now failed to generalise four
+times. The pattern that would have caught all of them is not *"check the next axis"* — it is that **a
+destruction's bound must be stated as what it OWNS, and an ownership claim is only as good as the property that
+distinguishes the product's artefacts from the operator's.** §9 records that obligation 5 is written on
+REACHABILITY where the property wanted is OWNERSHIP (the builder's finding), and §10's obligation is the first
+one written the other way round. Whether that is the last rotation depends on a question that is Dave's and not
+mine: **whether the product owns `--provision-staging-dir` exclusively** (`H-stg-1`). If it does, the axis game
+ends, because everything under the root is the product's by construction. If it does not, there is always
+another way for something that is not the mission's to appear under that path, and every future axis is another
+instance of the same unanswered question. That is worth an operator decision more than it is worth a sixth gate.
 
 ---
 
-## 7. State
+## 7. What I did NOT do, and why
 
-**PLACEHOLDER**
+- **No product code, at all.** `git diff ae5ea1c..HEAD --name-only` is `gates/` + this file.
+- **No tripwire `obs` line for the new gates.** `G0.10` requires a `declaredIndex` entry first and the
+  `justfile` is the builder's file. `H-p4-6` is answered in §5 by naming the referent rather than by editing it.
+- **`24SWEEP-P4` (MED, prover pass 40) is NOT gated this pass**, deliberately. The row's own body says
+  `24SWEEP-P3` is **measured EFFECTIVE** and that the residual is a held descriptor standing in for a lifetime —
+  window 1.56 s per provisioning, 99.98 % of it BEFORE `erasevolume` returns — whose fix is **the interlock, not
+  a better per-device check.** A gate authored now would either pin the current verb (the rot class this pass
+  exists to stop repeating) or specify an interlock the reviewer would be designing rather than observing. It is
+  the next pass's first item, and `H-p4-2` folds into it.
+- **`24SBOX-P1` and `24SCRATCH-P1` remain OPEN and ungated by me.** They are not this unit's and nothing in
+  this pass touched them; naming them here so their absence is a choice on the record rather than an oversight.
+
+---
+
+## 8. State
+
+| | |
+|---|---|
+| `ae5ea1c` → `43f0162` + `d8c3e8c` (mutants + rot repair) → `3637d3e` (24STAGE-P5 gates) → `de10991` (G-STG-n, the fifth axis) → this file | **nothing outside `gates/` touched** |
+| `sh scripts/mutants.sh --apply-all gates/zeroize-staging` | **15/15 RED**, exit 0, each GREEN before its mutation |
+| `sh scripts/mutants.sh --apply-all gates/L2.3` | **18/18 RED**, exit 0, each GREEN before its mutation |
+| `hdiutil info \| grep -c 'ram://'` | **0** before and after every run in this pass, including `G-STG-n`'s own RAM volume |
+| gates authored RED (gate-first, every one verified by reading the failing line) | `G-PT-j` · `G-STG-l` · `G-STG-m` · `G-STG-n` · `G-SHRED-i` |
+| contracts amended | `zeroize-plaintext` §5 · `zeroize-staging` §9 + §10 · `zeroize-shred` §5, each with a change-log row naming the reviewer defect |
+
+---
+
+## 9. The exam's own numbers, run ONCE each, after everything else had landed
+
+```
+$ just gates      -> 47 ok, 4 FAIL      (was 50 ok / 1 FAIL)
+      gates/antipattern      A03 = 14, UNCHANGED and item-for-item identical to the ledger
+      gates/zeroize-plaintext  G-PT-j                       gate-first RED
+      gates/zeroize-shred      G-SHRED-i                    gate-first RED
+      gates/zeroize-staging    G-STG-l · G-STG-m · G-STG-n   gate-first RED
+$ just mutants    -> RED, 39 uncovered: 1·5·9·1·2·9·4·3·1·1·3   (was 36: 1·5·10·1·2·9·4·3·1)
+$ hdiutil info | grep -c 'ram://'  -> 0, before and after every run in this pass
+```
+
+**Every failing test in the whole suite is one of my five new gates or `A03`.** I checked that rather than
+assuming it: `grep '\-\-\- FAIL'` over the full run lists exactly `TestA03_NoTestOnlyExports`, `TestGPTj_…`,
+`TestGShredI_…`, `TestG_STG_l_…`, `TestG_STG_m_…`, `TestG_STG_n_…` and nothing else. **No collateral: the
+`24STAGE-P4` and `24SWEEP-P3` fixes I just accepted stay green in the same run, and so do all 47 other units.**
+
+**The uncovered delta is fully accounted for, which is the only way that number means anything:**
+
+| | |
+|---|---|
+| `G-L23v` now COVERED (three mutants) | −1 |
+| `G-STG-j` now COVERED (three mutants) | −1 |
+| `G-PT-j` · `G-SHRED-i` · `G-STG-l` · `G-STG-m` · `G-STG-n` — uncovered BY DESIGN until the builder builds and the next acceptance certifies them | +5 |
+| net | 36 → **39** |
+
+The per-directory shape confirms it: the `L2.2`/`L2.3` group went `10 → 9` (`G-L23v`), `zeroize-staging` went
+`1 → 3` (`G-STG-j` out, three in), and `zeroize-plaintext` and `zeroize-shred` are new groups of one each.
+**`H-p4-5` is exactly why I did that arithmetic by hand: `verify_coverage` counts FILES, so this number cannot
+tell a covered gate from a rotted one, and the tally being "as expected" is not evidence that nothing rotted.**
+What is evidence is the two `--apply-all` passes in §1, which is where the three rots surfaced.
+
+### 10. For the builder — the shortest form of what is owed
+
+Five obligations are frozen and RED, in three contracts:
+
+| | obligation | gate |
+|---|---|---|
+| `zeroize-plaintext` §5 | 5 — the overwrite's working set is O(1) in `fi.Size()` | `G-PT-j` |
+| `zeroize-staging` §9 | 7, 8, 9 — bounded working set · an unprocessable artefact is a REFUSAL that names it and RETURNS · the boot sweep cannot stop the appliance coming up | `G-STG-l`, `G-STG-m` |
+| `zeroize-staging` §10 | 10 — the destruction may not modify a byte off the resolved root's FILESYSTEM | `G-STG-n` |
+| `zeroize-shred` §5 | 5 + Forbidden #5 — a half that DIES is a survivor and the report is still assembled | `G-SHRED-i` |
+
+**Two things I can hand over that are measurements rather than instructions**, since the mechanism is the
+builder's: `f.Truncate` to `1<<50` and `1<<52` both succeed on APFS and both make `make([]byte, n)` a
+**recoverable panic** (`makeslice: len out of range`) rather than an OOM kill, so the pathological end is
+testable without touching the disk; and `hardLinkCount` already extracts the `*syscall.Stat_t` that carries
+`Dev` beside `Nlink`, so obligation 10 needs no new platform split. **The gates observe the effect and say
+nothing about the mechanism — including which of `G-STG-l`'s two honest answers (refuse by size, refuse by
+free space) obligation 8 is met with.**

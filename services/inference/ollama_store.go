@@ -187,10 +187,28 @@ func (s *OllamaStore) VerifyArtefact(tag string, pin LoadoutPin) error {
 
 // verifyBlob checks one named blob is present on disk AND that its bytes hash to the digest the
 // manifest states. A missing blob and a content mismatch are both fail-closed errors.
+//
+// THE ENTRY TYPE IS DECIDED BEFORE THE HASH, AND THIS FUNCTION IS WHY THAT DECISION IS NOT INSIDE
+// ReadWhole (OPEN-FINDINGS 24COST-P7, HIGH, prover pass 47; gates/bounded-read/CONTRACT.md §5 BR-7).
+// It used to be a bare os.Open, which is O_RDONLY with no O_NONBLOCK: open(2) on a fifo waits for a
+// peer, so a blob planted as a named pipe hung the LOAD PATH — MEASURED three times independently,
+// by the builder, then the prover, then G-BR-h, all of them "DID NOT RETURN". `24COST-P4` had already
+// closed exactly this at core/artefact.ReadWhole one round earlier, and this site did not inherit it
+// for a reason that is the finding rather than an oversight: BR-1's class was whole-FILE reads, a
+// streaming digest read is not one, so the site was invisible to a grep for the class AND ineligible
+// for the class's own fix — a 21 GB NVFP4 shard must never be buffered, and buffering is all
+// ReadWhole does. **The precondition is separable from the buffering strategy**, so it now lives
+// alone in artefact.OpenRegular and this function takes it and streams.
+//
+// AND THE REFUSAL IS A DECISION, NOT A READ. A fifo WITH a writer opens fine even under O_NONBLOCK,
+// and io.Copy over one never reaches EOF while the writer lives — so an entry-type check that ran
+// after the first byte moved would still hang, and one that merely produced SOME error would be the
+// vacuity G-BR-f was measured to have. OpenRegular fstats the descriptor and consumes nothing, which
+// is what G-BR-i asserts by counting the bytes still in the pipe afterwards.
 func (s *OllamaStore) verifyBlob(digest string) error {
-	f, err := os.Open(s.blobPath(digest)) // #nosec G304 -- content-addressed path from the store, not user input
+	f, _, err := artefact.OpenRegular(s.blobPath(digest))
 	if err != nil {
-		return fmt.Errorf("named blob %s absent: %w", digest, err)
+		return fmt.Errorf("named blob %s cannot be hashed: %w", digest, err)
 	}
 	defer f.Close()
 	h := sha256.New()

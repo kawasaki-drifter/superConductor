@@ -4,9 +4,15 @@ package artefact
 
 import "syscall"
 
-// readOpenFlags are the flags a WHOLE-FILE READ opens an artefact with, over and above O_RDONLY, and the one
-// that is here is an obligation rather than a preference: gates/bounded-read/CONTRACT.md §4 BR-5,
-// OPEN-FINDINGS 24COST-P4 (HIGH, prover pass 45).
+// entryTypeOpenFlags are the flags EVERY open in the class carries, over and above the direction of travel,
+// and the one that is here is an obligation rather than a preference: gates/bounded-read/CONTRACT.md §4 BR-5
+// and §5 BR-7, OPEN-FINDINGS 24COST-P4 (HIGH, prover pass 45) and 24COST-P7 (HIGH, prover pass 47).
+//
+// IT WAS CALLED `readOpenFlags` UNTIL 24COST-P7, AND THE NAME WAS THE DEFECT IN MINIATURE. The class was
+// drawn around whole-file READS, so the constant was named for reads, so a streaming hash and an append log
+// were outside a rule that applies to them for exactly the same reason. `open(2)` on a fifo blocks in BOTH
+// directions — MEASURED by the reviewer, 3 s watchdog, O_CREATE|O_APPEND|O_WRONLY with no reader: DID NOT
+// RETURN — and it blocks whatever the opener intended to do next. The flag is a fact about the OPEN.
 //
 // O_NONBLOCK IS THE PRECONDITION OF EVERY DECISION ReadWhole MAKES ABOUT THE OBJECT. open(2) O_RDONLY on a
 // named pipe with NO WRITER blocks until a peer appears, so `f.Stat()` never runs and the entry-type refusal
@@ -37,4 +43,4 @@ import "syscall"
 // irreversible path in the product. A read has nothing to destroy, and three of these nine sites are on the
 // boot path where an operator's symlinked loadout or pubkey is their own configuration — refusing it would
 // stop the appliance booting for no confidentiality gain. Recorded so the asymmetry is a decision.
-const readOpenFlags = syscall.O_NONBLOCK
+const entryTypeOpenFlags = syscall.O_NONBLOCK

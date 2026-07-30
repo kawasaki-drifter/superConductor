@@ -50,25 +50,28 @@ const ControlFileMax = 1 << 20
 // volume its plaintext will land on, because that is a fact about THIS box rather than a number somebody
 // chose (`services/knowledge/staged_read.go`).
 //
-// AND THE OPEN ITSELF IS A DECISION, WHICH IS WHERE THIS WENT WRONG ONCE ALREADY. The four questions below
-// are asked of a descriptor, so a descriptor has to be obtainable: `os.Open` is `O_RDONLY` with no
-// `O_NONBLOCK`, and `open(2)` on a FIFO blocks until a peer appears — so `f.Stat()` never ran, and refusal 1
-// below, the defence the longest paragraph here is about, WAS NEVER REACHED (OPEN-FINDINGS `24COST-P4`,
-// HIGH, prover pass 45: the refusal fired for every entry type except the one it was written for, and on the
-// boot path the appliance HUNG and leaked a mounted scratch). `readOpenFlags` carries the precondition — see
-// open_unix.go, which is also where the reason it is a named constant lives.
+// AND THE OPEN ITSELF IS A DECISION, WHICH IS WHERE THIS WENT WRONG TWICE. `os.Open` is `O_RDONLY` with no
+// `O_NONBLOCK`, and `open(2)` on a FIFO blocks until a peer appears — so `f.Stat()` never ran and the
+// entry-type refusal was never REACHED (OPEN-FINDINGS `24COST-P4`, HIGH, prover pass 45: it fired for every
+// entry type except the one it was written for, and on the boot path the appliance HUNG and leaked a mounted
+// scratch). That was fixed HERE, welded to this function's `io.ReadAll` — and `24COST-P7` (HIGH, pass 47)
+// then measured the identical hang at a streaming Merkle hash that could not call this function at all,
+// because it must never buffer its artefact. **Both decisions have therefore MOVED to `OpenRegular`
+// (open.go), which is BR-7's one home and this function's first line.** What is enumerated below is what is
+// left: the two decisions that are genuinely about reading the WHOLE of something.
 //
-// FOUR THINGS ARE DECIDED, AND THREE OF THEM ARE DECIDED ON THE OPEN DESCRIPTOR rather than on a re-derived
-// pathname. That is `24STAGE-P6`'s rule arriving on the read side: the size the bound is computed from and the
-// bytes the read consumes then come from the same object, with no window for the path to be swapped between
-// them, and it costs nothing because the descriptor is already open.
+// FOUR THINGS ARE DECIDED ACROSS THE TWO FUNCTIONS, AND THREE OF THEM ARE DECIDED ON THE OPEN DESCRIPTOR
+// rather than on a re-derived pathname. That is `24STAGE-P6`'s rule arriving on the read side: the size the
+// bound is computed from and the bytes the read consumes come from the same object, with no window for the
+// path to be swapped between them, and it costs nothing because the descriptor is already open.
 //
-//  1. IT IS A REGULAR FILE. A size bound cannot bind a FIFO — its apparent size is 0 and its content is
-//     unbounded, so every arithmetic check below it passes and the read grows forever. Measured on the
-//     DESTRUCTION side of the same artefact class: `ShredCorpusFile` over a fifo never returned
+//  1. IT IS A REGULAR FILE — `OpenRegular`. A size bound cannot bind a FIFO: its apparent size is 0 and its
+//     content is unbounded, so every arithmetic check below it passes and the read grows forever. Measured
+//     on the DESTRUCTION side of the same artefact class: `ShredCorpusFile` over a fifo never returned
 //     (`REPORT-24STAGE-P6-builder.md`), which is why `descriptorRefusal` takes this same answer.
-//  2. IT CAN BE SIZED. A bound that cannot be computed is not a bound, and *"I could not establish it"* is
-//     never permission to allocate whatever size the artefact claims.
+//  2. IT CAN BE SIZED — `OpenRegular`. A bound that cannot be computed is not a bound, and *"I could not
+//     establish it"* is never permission to allocate whatever size the artefact claims. The `FileInfo` that
+//     answered it is handed back rather than re-derived, so decision 3 below binds THAT answer.
 //  3. IT CLAIMS NO MORE THAN max. This is the refusal that costs one `fstat` where reading first costs the
 //     artefact's claim — and it RETURNS, which is BR-2 and the half that decides the grade. The
 //     confidentiality property held on the panic exit; what failed was that nothing was reported, and
@@ -90,25 +93,21 @@ const ControlFileMax = 1 << 20
 // versus decrypt on it, and `dekblob.Inspect` must be able to keep ENOENT distinguishable because reading it
 // as *"there is no mission"* mints a new DEK over a provisioned one (`24PROV-P4`).
 func ReadWhole(path string, max int64) ([]byte, error) {
-	// O_NONBLOCK is BR-5 and it is not a performance flag: without it this open never returns on a fifo and
-	// every decision below it is unreachable (readOpenFlags, open_unix.go).
-	f, err := os.OpenFile(path, os.O_RDONLY|readOpenFlags, 0) // #nosec G304 -- bounding a caller's artefact path IS this function's purpose
+	// DECISIONS 1 AND 2 ARE NOT MADE HERE ANY MORE, AND THAT IS BR-7 (24COST-P7). They are the same
+	// questions asked by every open in the class, including two this function's allocation makes it useless
+	// to — a streaming Merkle hash over a 21 GB blob, and an append to a boot-time log — so they live in
+	// OpenRegular (open.go) and this function is a caller like the others. What is left here is the part
+	// that is genuinely about reading the WHOLE of something: the bound, and the read that respects it.
+	//
+	// Keeping a second copy of the entry-type decision would have been the fix re-arming the finding it was
+	// closing: BR-3's one home is a claim about the CLASS, and a precondition is part of the answer the
+	// class inherits.
+	f, fi, err := OpenRegular(path)
 	if err != nil {
 		return nil, err
 	}
 	defer func() { _ = f.Close() }()
 
-	fi, serr := f.Stat()
-	if serr != nil {
-		return nil, fmt.Errorf("%s: it was opened and could not be SIZED, so the read cannot be bounded and "+
-			"was NOT attempted: %w", path, serr)
-	}
-	if !fi.Mode().IsRegular() {
-		return nil, fmt.Errorf("%s: it is a %s and not a regular file, and the size of anything else is not a "+
-			"bound on what reading it would cost — a named pipe reports 0 bytes and delivers as many as it "+
-			"likes. It was NOT read: take it out of the path the appliance was pointed at",
-			path, kindName(fi.Mode()))
-	}
 	if fi.Size() > max {
 		return nil, fmt.Errorf("%s: it claims %d bytes and this read is bounded at %d, so reading it is not "+
 			"something this box can be asked to carry out and it was NOT read. This refusal costs one fstat "+

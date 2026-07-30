@@ -19,9 +19,13 @@
 # is a PERMANENT CRASH LOOP with the mission plaintext still readable. Self-sustaining, because the one
 # artefact that kills the process is the one the process would have had to destroy to stop killing itself.
 #
-# It is two lines in two files and ONE defect class: "the boot destruction is outside the report, and the
-# destruction can die". Neither half alone is this defect — which is the whole content of obligation 9, and
-# the reason the contract chose a MECHANISM (the composition) over an absence of the one bug we knew about.
+# It is three lines in two files and ONE defect class — the boot path exactly as it stood at `bcce818`: the
+# sweep outside the composition (D5), the window equal to the artefact (D1), and nothing refusing an overwrite
+# the volume cannot carry out (D2). NO SUBSET OF THE THREE IS THIS DEFECT, and I measured that rather than
+# reasoning about it: D1+D2 alone left the gate GREEN (the composition contains the panic), and D5+D1 alone
+# left it GREEN too (the feasibility refusal fires before the allocator is reached). That is the whole content
+# of obligation 9 — the contract chose a MECHANISM over the absence of the one bug we knew about, and the
+# mechanism is what has to be removed for the appliance to stop coming up.
 #
 # EFFECT: the daemon never binds over a staging dir holding one sparse artefact, while an identical boot over
 # an ordinary staging dir binds in ~2.4 s -> G-STG-m RED. Its control is what makes that a finding rather than
@@ -44,15 +48,30 @@ if [ "$(grep -cF 'window := int64(shredWindowBytes)' "${s}")" != "1" ]; then
     echo "mutant g-stg-m-outside-composition: the fixed window is not where this mutant expects it — ROTTED" >&2
     exit 1
 fi
+if [ "$(grep -cF 'if need := fi.Size() - allocated; need > available {' "${s}")" != "1" ]; then
+    echo "mutant g-stg-m-outside-composition: the feasibility refusal is not where this mutant expects it — ROTTED" >&2
+    exit 1
+fi
 
 # (1) the boot destruction leaves the composition — HEAD~1's line
 perl -0pi -e 's#\Q		if serr := cryptoshred.Shred(knowledge.StagingHalf(*provisionStagingDir)); serr != nil {\E#\t\tif serr := knowledge.ShredStagingDir(*provisionStagingDir); serr != nil { // MUTANT g-stg-m-outside-composition: the boot sweep is the one destruction outside the report#' "${m}"
-# (2) ...and the destruction can die again
+# (2) ...the window is the artefact again
 perl -0pi -e 's#\Q	window := int64(shredWindowBytes)\E\n\Q	if size < window {\E\n\Q		window = size\E\n\Q	}\E#\twindow := size // MUTANT g-stg-m-outside-composition: the window IS the artefact#' "${s}"
+# (3) ...and nothing refuses an overwrite this volume could never carry out, so the allocator is reached
+perl -0pi -e 's#\Q	if need := fi.Size() - allocated; need > available {\E#\tif need := fi.Size() - allocated; false \&\& need > available { // MUTANT g-stg-m-outside-composition: nothing is unprocessable#' "${s}"
 
 # --- Verify against CODE, both halves -----------------------------------------------------------------
 grep -qF 'MUTANT g-stg-m-outside-composition' "${m}" || { echo "mutant g-stg-m-outside-composition: marker absent from ${m}" >&2; exit 1; }
-grep -qF 'MUTANT g-stg-m-outside-composition' "${s}" || { echo "mutant g-stg-m-outside-composition: marker absent from ${s}" >&2; exit 1; }
+if [ "$(grep -cF 'MUTANT g-stg-m-outside-composition' "${s}")" != "2" ]; then
+    echo "mutant g-stg-m-outside-composition: both halves of the mutation in ${s} must land; markers found:" >&2
+    grep -nF 'MUTANT g-stg-m-outside-composition' "${s}" >&2 || true
+    exit 1
+fi
+if ! grep -qF 'false && need > available' "${s}"; then
+    echo "mutant g-stg-m-outside-composition: the feasibility refusal is still live — the allocator is never" >&2
+    echo "  reached, so this mutation is not the defect it claims to be." >&2
+    exit 1
+fi
 if grep -qF 'if serr := cryptoshred.Shred(knowledge.StagingHalf(*provisionStagingDir)); serr != nil {' "${m}"; then
     echo "mutant g-stg-m-outside-composition: the boot sweep still goes through the composition — half the" >&2
     echo "  mutation did not land." >&2
@@ -96,8 +115,8 @@ if [ "$(printf '%s\n' "${dm}" | grep -c '^-[^-]' || true)" != "1" ] || [ "$(prin
     exit 1
 fi
 ds="$(git diff -U0 HEAD -- "${s}")"
-if [ "$(printf '%s\n' "${ds}" | grep -c '^-[^-]' || true)" != "4" ] || [ "$(printf '%s\n' "${ds}" | grep -c '^+[^+]' || true)" != "1" ]; then
-    echo "mutant g-stg-m-outside-composition: the mutation's diff in ${s} is not -4/+1:" >&2
+if [ "$(printf '%s\n' "${ds}" | grep -c '^-[^-]' || true)" != "5" ] || [ "$(printf '%s\n' "${ds}" | grep -c '^+[^+]' || true)" != "2" ]; then
+    echo "mutant g-stg-m-outside-composition: the mutation's diff in ${s} is not -5/+2:" >&2
     printf '%s\n' "${ds}" >&2
     exit 1
 fi

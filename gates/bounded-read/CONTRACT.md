@@ -428,10 +428,13 @@ race away from being no screen at all, and the window is wide — manifest read,
   models the window rather than reproducing it. Recorded as OWED at this row's next round, in the terms §3
   used for sites 5–8.
 - **`24COST-P5` (MED) — `io.ReadAll(resp.Body)` in `services/inference/ollama.go:151` and
-  `services/guard/content_ollama.go:66`.** BR-7 puts it INSIDE the class as of this amendment; the fixture (an
+  `services/guard/content_ollama.go:66`.** **CORRECTED at this row's acceptance (builder `H-r14-2`): BR-7
+  does NOT contain it.** This bullet used to say the widened class did, and BR-7's frozen sentence says
+  otherwise — see the correction under BR-7 above. The row is live and ungated either way; the fixture (an
   `httptest` server answering `Transfer-Encoding: chunked` and never stopping) is named in §4 and is still
-  unauthored. **The class moved and the gate did not, and that is stated rather than left for a grep to
-  discover** — the exact failure mode §1's `H-r10-2` amendment recorded.
+  unauthored, and the obligation it needs is a bound on a stream with no `stat` behind it, not this one.
+  **The class moved, the gate did not, and the prose moved further than the class** — a variant of the exact
+  failure mode §1's `H-r10-2` amendment recorded.
 - **`24COST-P6` (LOW)**, unchanged from §4: what an ADMITTED read costs. The allocation instrument exists
   (`G-STG-t`); nothing has been pointed at it.
 

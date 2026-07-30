@@ -120,3 +120,96 @@ probes. **§4b run in full** (`docs/00` re-read from the file first; no self-dri
 question). **Honest coverage note: both findings came from ONE generative move — "the fix names an axis; what is the
 axis after it?" A pass that only finds defects of the shape the previous pass found is a pass running out of kinds;
 the un-run TOCTOU is the visible edge of that.** Detail: `AUDIT-FINDINGS-2026-07-29-PROVER39.md`.
+
+## 2026-07-30 — PROVER out-of-loop pass 40 (HEAD `aa43666`, delta since pass 39's `150d7a3`)
+
+Since pass 39 the reviewer ACCEPTED 24STAGE-P3 + 24SWEEP-P2 + 24SWEEP-P1 and gated 24STAGE-P4 + 24SWEEP-P3
+(`f7cf8e9`, `b082610`, `ad0e1e3`, `027c136`, `a36608f`); the builder built both (`225d2c7`, `965bc37`, `f4bc76f`,
+`aa43666`). All measurements RUN on this box in a `git clone` of `aa43666` at `/tmp/p40` with the product code
+UNMODIFIED; `ram://` census 0 before and 0 after every probe.
+
+**THE GENERATIVE MOVE CHANGED, deliberately.** Pass 39 closed by warning about its own coverage — both findings
+came from one move, *"the fix names an axis; what is the axis after it?"* — and the builder has since rotated
+that axis a fifth time themselves (`st_Dev`, measured and unfixed in `aa43666`), so the move is now inside the
+loop and no longer needs a prover. This pass asked two different questions of the same two units: **what does
+this destruction COST** (every gate observes *whether the artefact is gone*; nothing observes what it took, and
+*"is it gone"* is SCALE-INVARIANT), and **how does the destroying code itself DIE** (not "does it report failure
+honestly" — 24ZERO-P2/P3 settled that — but whether the composition's survivor report survives a crash).
+
+**`24STAGE-P5` (HIGH):** `shredFile`'s `buf := make([]byte, fi.Size())` (`seal_db.go:59`) allocates the
+artefact's whole APPARENT size, and 24STAGE-P1/P2 repointed that helper from a RAM scratch whose size the
+product chose at durable storage under an operator-supplied path with no documented constraint on its contents.
+MEASURED, peak RSS tracks apparent size exactly over sparse artefacts occupying ZERO BYTES ON DISK — 64 MB→74.6,
+256 MB→266.7, 1 GB→1035.8, 8 GB→8212.6 MB, all returning `<nil>`. Past the allocator it is not an error but a
+**PANIC**, and there is no `recover()` anywhere in the chain, so the two call sites diverge and both were run
+against the real binaries. **BOOT: `scd` dies at `main.go:120` before the registry, before `/v1/status`, before
+it binds** (run dir empty, no `address` file), artefact untouched, so under launchd `KeepAlive` that is a
+permanent crash loop with the plaintext still readable — **exactly the outcome the comment eleven lines above
+the call says it deliberately avoided by refusing `log.Fatalf`.** **ZEROIZE: the staging half is LAST, so the
+key halves have already run** — `net/http` recovers per-connection and the operator gets **`EOF`**: no status,
+no body, neither `{"zeroized":true}` nor the 500 that names survivors, with the key canary gone and the corpus
+present. `ShredError`/`survivors`/`Unwrap` — the whole reason `core/cryptoshred` exists — **never get
+assembled**: a third outcome the composition has no vocabulary for. Reach needs **no adversary and no sparse
+file** for the memory spike (`provision_ingest.go:74` shreds a prior run's COMPLETE corpus at the start of every
+ingest, on a 64 GB box with a ~18-20 GB model resident). **`24SWEEP-P4` (MED):** 24SWEEP-P3 is **measured
+EFFECTIVE** — the two probes that could have shown it ineffective were run FIRST and both cleared — and its
+residual is that the observation is a HELD DESCRIPTOR, a momentary I/O state standing in for a lifetime, one
+rotation on from `sc-` being a NAME standing in for one. MEASURED: live-with-`Store`-open → DECLINED (pass 39
+CLOSED); real aged orphan → RELEASED (24SWEEP-P2's ratchet NOT resurrected); mounted + `sc-`-named + **no
+descriptor** → DESTROYED. And the window is wide: **1.564 / 1.564 / 1.571 s, of which 1.564 / 1.564 / 1.570 s
+elapses BEFORE `diskutil erasevolume` returns to the caller** — ~1.56 s on every provisioning, 99.98 % of it
+while the calling Go code cannot open anything on the volume, so no caller discipline shortens it. The fix is
+the interlock, not a better per-device observation: during those 1.56 s there is genuinely nothing to observe.
+
+**THE RECURRING SHAPE, extended.** A destruction is gated on what it FINDS and never on whether finding that is
+the whole extension (24STAGE-P1/P3, 24SWEEP-P1/P2) — and now: **a destruction is gated on its EFFECT and never
+on its COST, and "is it gone" is scale-invariant, so no fixture can tell a bounded destruction from an unbounded
+one.** The structural cause of `24STAGE-P5` is a new class worth naming: **when a new caller repoints an
+existing helper at a new input domain, nothing re-examines the helper's IMPLICIT PRECONDITIONS.** The helper did
+not change; its precondition silently stopped holding; and no mutant can perturb a precondition that was never
+written down. This is the recorded gap *"nothing re-runs a unit's mutants when its product file moves"* one
+level up, from mutants to preconditions.
+
+Cleared (RUN, recorded so the next prover does not re-run them blind): **`hdiutil detach` WITHOUT `-force`
+releases a REAL aged orphan** — my hypothesis that macOS volume holders would accumulate and block it,
+resurrecting 24SWEEP-P2's 375-device ratchet, was **WRONG**: a scratch whose holder was SIGKILLed, aged ~2 min,
+carrying `.fseventsd` (written by the OS daemon), a live `work.db-wal` of 90672 B and a readable canary, was
+released cleanly and the census returned to 0; `fseventsd` is not a dissenter to this unmount. STATE 1 (the
+fix's headline case) holds. The `sweepError` two-message split produced the correct one. **`just gates` = 50 ok
+/ 1 FAIL** at `aa43666`, the single FAIL being `gates/antipattern` — the builder's claimed green is CONFIRMED by
+execution, incl. `zeroize-staging` and `L2.3`. **A03 = 14, unchanged**, matching the ledger. **Named and NOT
+run:** *does the overwrite overwrite?* (`shredFile` writes in place and `Sync`s; on a copy-on-write filesystem
+that may land on NEW blocks — and for the fourth half the overwrite is the WHOLE mechanism, since the staging
+corpus is plaintext with no key over it; testable unprivileged via `fcntl(F_LOG2PHYS_EXT)`) — **the probe I
+would run first next pass, the only listed one that could falsify the fourth half's MECHANISM rather than its
+cost**; the scan-then-destroy TOCTOU, now with a second edge (`Nlink` read at scan time, overwrite later); the
+`st_Dev` axis (builder-measured, reviewer's to gate); `dekblob.go:245`'s `Nlink==2` window.
+
+Standing tripwires (§3): seal-fails-closed / sandbox-denies-network / append-only-record / no-unauth-loopback-read
+**all HOLD by execution this pass** (L2.3, L1.2, L2.2, wire+STORE green). **provenance-never-launders
+UNREACHABLE-BY-PROVER for a 16th consecutive pass** (last genuinely proven pass 24, `e344b5d`) — and it is
+sharper than a build tag: `g13_live_serving_test.go` and `g13e_engine_effect_test.go` are both
+`//go:build livegate`, AND **`api/grounding/provenance.go:65 CanCiteAs` — the function deciding whether a tier
+may be cited — is on the A03 ledger, i.e. declared with no production caller.** The tripwire is guarded by a
+live-only observer over an enforcement function nothing in production calls. **Sandbox-contains-READS still
+FALSIFIED — 24SBOX-P1 HIGH, OPEN EIGHT rounds.** Re-measured in passing, not re-rowed: the orphan's `work.db`
+and `work.db-shm` were `-rw-r--r--` 0644 (standing `24SCRATCH-P1`). Pass 38's three falsifications remain
+CLOSED; pass 39's falsification in the other direction is built and awaiting the reviewer's mutant pass;
+**§1 is a THIRD direction — the zeroize cannot complete AND cannot report that it did not.**
+
+Probe classes — **new:** resource-boundedness of an irreversible act (peak RSS vs APPARENT size, sparse file as
+a zero-disk-cost lever); failure-mode class of the destroyer's own death (panic vs returned error, and
+`net/http`'s per-connection `recover` making TWO CALL SITES OF ONE FUNCTION BEHAVE DIFFERENTLY); input-domain
+widening audit (re-derive a helper's implicit preconditions when a new caller widens its domain);
+window-width measurement on a liveness proxy (timing the state the proxy cannot see, and locating the part the
+caller has no control over — 99.98 %); OS-holder accumulation on an aged orphan (NEGATIVE, cleared).
+**Repeated:** end-to-end effect at the importable layer via the product's own exported entry points; the real
+`scd` binary booted against a planted artefact; product-faithful reproduction of an unexported helper
+(`newRAMScratch`); real RAM disks with a census before/after; two-unit seam probing; `docs/00` clause
+comparison; whole-suite + A03 re-measurement; six negative probes. **§4b run LIGHT** (full at pass 39):
+`docs/00` §3 re-read from the file, **no self-drift**, no new OPERATOR row — §1 SHARPENS `24INTENT-Q3` instead
+(the automatic every-boot path is not only the one that reaches outside the bound, it is the one that BRICKS THE
+BOX and leaves the plaintext). **Honest coverage note: both findings came from the two cost/failure questions
+above — still only TWO questions, and §1's three sub-properties are one move applied to one function. The
+un-run "does the overwrite overwrite?" probe is the visible edge.** Detail:
+`AUDIT-FINDINGS-2026-07-30-PROVER40.md`.

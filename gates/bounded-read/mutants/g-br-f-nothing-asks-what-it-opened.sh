@@ -26,13 +26,22 @@
 # all" would be indistinguishable from "the refusal is present and unreached", and 24COST-P4 would be
 # unattributable in exactly the direction its own row warns about.
 #
-# EFFECT: with the entry-type refusal gone, a FIFO WITH A WRITER ATTACHED is read as an artefact and the read
-# does not come back -> G-BR-f RED. **THE RED LANDS ON G-BR-f's `!returned` BRANCH, NOT ITS `err == nil`
-# BRANCH, AND THAT IS MEASURED RATHER THAN ASSUMED** — the fixture's writer opens the pipe and never writes,
-# so with nothing left to refuse the object, `io.ReadAll` waits on a byte that never arrives. That branch's
-# own text says the outcome is *"a different and larger finding than 24COST-P4"*, and it is: a product with no
-# entry-type refusal hangs on a fifo whether or not anybody is holding the other end. Recorded here rather
-# than left for a future reader to rediscover from a confusing message.
+# EFFECT: with the entry-type refusal gone, a FIFO WITH A WRITER ATTACHED is read as an artefact — the read
+# reaches `io.ReadAll` and CONSUMES from the pipe -> G-BR-f RED on its consumed-bytes assertion.
+#
+# **THIS MUTANT FOUND A VACUOUS GATE ON ITS FIRST RUN, AND THE GATE WAS THE REVIEWER'S** (recorded in
+# REVIEW-24STAGE-P9-24GUARD-P1-24COST-P4-accept.md). G-BR-f originally asserted `err != nil` and nothing else,
+# and it STAYED GREEN under this mutation. The reason is a platform fact nobody had checked: **`O_NONBLOCK`
+# survives the open and reaches the READ**, so `read(2)` on an empty non-blocking fifo returns `EAGAIN` and
+# `io.ReadAll` hands back *"resource temporarily unavailable"*. An error came back, so the assertion passed,
+# with the refusal deleted outright.
+#
+# The first draft of this header predicted the RED would land on the gate's `!returned` branch — it reasoned
+# that the read would HANG. **That was wrong, and it was wrong in the direction that matters**: the mutation
+# was measured, the gate was green, and the gate was amended to assert the refusal's own claim (*"It was NOT
+# read"*) as an EFFECT — a known payload in the pipe, every byte of which must survive the call. Recorded
+# here rather than quietly corrected, because the lesson is the one this whole regime turns on: *measure the
+# mutation, never reason it*.
 set -eu
 
 s="core/artefact/read.go"

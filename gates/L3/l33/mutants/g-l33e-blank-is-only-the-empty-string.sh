@@ -56,8 +56,18 @@ if ! grep -qF 'func Citable(id string, known KnownSet) bool { return CitableID(i
     echo "mutant g-l33e-blank-only: over-applied — Citable itself was disturbed" >&2
     exit 1
 fi
-if ! grep -qF 'if !grounding.CitableID(c.ID) {' cmd/scd/verbs.go; then
-    echo "mutant g-l33e-blank-only: over-applied — the KnownSet builder's drop was disturbed" >&2
+# RE-ANCHORED 2026-07-30 at the 24CITE-P1 acceptance, and the class is worth naming because this project
+# keeps choosing the direction that breaks it. This guard used to read
+# `grep -qF 'if !grounding.CitableID(c.ID) {' cmd/scd/verbs.go`. The call did not go away — it MOVED, into
+# `services/guard.CorpusChunkForContext`, which is the one home gates/verb-cite/CONTRACT.md §2 froze the
+# rule into, and the guard then ACCUSED THE BUILDER OF DISTURBING A CALL IT STILL MAKES. AN
+# OVER-APPLICATION GUARD THAT PINS A CALL SITE CANNOT SURVIVE THE RULE MOVING TO ONE HOME. So it is pinned
+# on the PROPERTY instead: the product still consults the rule, wherever the product decided it lives. What
+# guarantees this mutant did not disturb that site is not this line — it is the two-line diff and the
+# product-tree scope check below, which are location-independent by construction.
+if ! grep -rqF 'grounding.CitableID(' --include='*.go' api services cmd; then
+    echo "mutant g-l33e-blank-only: over-applied — NOTHING in the product consults the citation rule any" >&2
+    echo "  more, so a RED here would be about the rule's absence and not about its predicate" >&2
     exit 1
 fi
 

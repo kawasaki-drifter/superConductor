@@ -108,7 +108,9 @@ if [ "$(grep -cE '^[[:space:]]+r\.mu\.Unlock\(\)' "${f}")" != "3" ]; then
 fi
 #  - THE LOCK MUST NOT SPAN THE VERIFY, or this would be g-lvc's mutant under another name and G-LVc would
 #    red alongside G-LVd. The two halves of LV-3/LV-4 must stay separately perturbable.
-if grep -qF 'defer r.mu.Unlock()' "${f}"; then
+# Anchored for the same measured reason as the census above: the doc comment quotes `defer r.mu.Unlock()` as
+# the thing it is arguing against, so the unanchored form fires on the UNMUTATED file.
+if grep -qE '^[[:space:]]+defer r\.mu\.Unlock\(\)' "${f}"; then
     echo "mutant g-lvd-fill-after-verify: over-applied — a deferred unlock would widen the lock across the" >&2
     echo "  verify, which is g-lvc's mutation and a different finding" >&2
     exit 1

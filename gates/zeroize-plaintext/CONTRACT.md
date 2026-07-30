@@ -167,10 +167,63 @@ reaches `Zeroize`'s error rather than the floor.
 
 ---
 
+## 5. AMENDMENT — the COST of the destruction (`24STAGE-P5`, HIGH, prover pass 40)
+
+**§3 froze what the destruction must ACHIEVE and never what it may SPEND, and *"is it gone"* is
+SCALE-INVARIANT.** `shredFile` (`seal_db.go:59`) is `buf := make([]byte, fi.Size())` — the artefact's
+**APPARENT** size — filled from `crypto/rand` and written back in one `WriteAt`. So an artefact with **zero
+bytes on disk** costs its whole nominal size in memory, and past the allocator it is a **PANIC**
+(`makeslice: len out of range`) on the one irreversible path in the product.
+
+**MEASURED** (prover pass 40; re-measured at `f4bc76f` through the exported `ShredCorpusFile` while authoring
+`G-PT-j`): 64 MB→74.6 MB, 256 MB→266.7 MB, 1 GB→1035.8 MB, 8 GB→8212.6 MB peak RSS, every one returning
+`<nil>`; a 512 MiB sparse file occupying **4096 bytes on disk** cost **536,805,248 bytes** of allocation.
+**FIVE production call sites** now reach this helper, including `provision_ingest.go:74` — which shreds a prior
+run's COMPLETE ingested corpus at the start of **every** ingest, on a 64 GB box with a ~18-20 GB resident model.
+
+### What §1–§4 got wrong, and it is the reviewer's
+
+**Every fixture in this unit is a ~30-40 byte literal**, so no fixture here can distinguish a bounded
+destruction from an unbounded one, and **no correctness mutant can perturb a cost** — the certified twelve all
+perturb the report, the observation or the working set's membership. **And the precondition was never written
+down:** the size-proportional buffer was SOUND while its only input was `work.db` on a RAM scratch whose size
+the PRODUCT chose (`OpenSealed(…, scratchSizeMB)`); `gates/zeroize-staging` repointed the same helper at
+durable storage under an **operator-supplied** path. The helper did not change — **its precondition silently
+stopped holding**, and nothing in this regime re-examines a helper's implicit preconditions when a new caller
+widens its input domain. That is the general lesson and it is recorded in
+`gates/zeroize-staging/CONTRACT.md` §9 as well, because the row spans both units.
+
+### FROZEN — the additional obligation
+
+5. **The overwrite's WORKING SET is bounded: peak allocation is O(1) in `fi.Size()`.** No signature changes.
+   It is a bound on the working set and **not** permission to skip the overwrite — an artefact that is
+   unlinked without being overwritten is a bare `os.Remove` and leaves the plaintext on the medium, which is
+   §1's whole reason for existing.
+
+**ANTI-VACUITY, and it is the half that makes obligation 5 mean anything:** a bound achieved by REFUSING large
+artefacts brings down the ingest path and leaves the plaintext exactly where it was. A multi-gigabyte corpus is
+the ORDINARY case here. The pathological end — an artefact whose apparent size no buffer can process at all —
+is gated at the fourth half in `gates/zeroize-staging` (`G-STG-l`, `G-STG-m`), where the boot path measured it.
+
+### What §5's gate observes
+
+| the input | result | gate |
+|---|---|---|
+| `ShredCorpusFile` over a 64 KiB artefact, then over a 512 MiB SPARSE one (4096 bytes on disk) | both **gone**, both `nil`, and the allocation difference **< 8 MiB** | `G-PT-j` |
+| an ordinary artefact whose inode is also named elsewhere, so its bytes outlive the unlink | the bytes were **OVERWRITTEN** — the canary is not readable off the surviving name | `G-PT-j` |
+
+**The oracle is the ALLOCATOR (`runtime.MemStats.TotalAlloc`), not the wall clock**: a clock is noisy and
+machine-dependent, an allocation count is deterministic and it is the thing that kills the process. The large
+fixture is SPARSE, so the gate measures the defect without a 512 MiB corpus needing to exist — which is also
+the reach, since sparse files are routine on macOS.
+
+---
+
 ## Change log (`docs/06` §3)
 
 | # | Date | Change | Reason |
 |---|------|--------|--------|
 | 2 | 2026-07-29 | **Gates reopened AT ACCEPTANCE.** `G-PT-a` amended: the refusal must name **every** path of the working set, not just the main one. `G-PT-h` and `G-PT-i` added (`g_pt_destroy_propagation_test.go`) — the destroy chain in the FAILING direction, and the `Gone` conjunct. No frozen signature changed; §3 is untouched. | `REPORT-24ZERO-P3` §3 / `H-pt-7`: the **builder measured four defect classes GREEN, 7/7**, against the accepted set — `Zeroize` returning `nil` unconditionally (this unit's own fix property (2)), `Scrub` swallowing the shred, `shredDBFiles` short-circuiting, and `Gone` dropping the scratch-volume conjunct §3 spells out. The seven gates exercised the chain's failing direction only at its BOTTOM link and its succeeding direction only at the TOP. Reviewer's blind spot, filed by the builder against gates it could not change; the four mutants in `mutants/` are the certification. |
 | 1 | 2026-07-29 | Contract authored; `ShredCorpusFile`, `SealedDB.Scrub`, `SealedStore.Zeroize`, `WorkingPlaintextGone` and `SealedStore.ShredHalf` frozen before implementation. Three of the five are **signature changes from `void`**, which is the finding. | OPEN-FINDINGS `24ZERO-P3` (HIGH, prover pass 35). The sequel to `24ZERO-P2`, and its own blind spot: the rule that fix installed is about *discarded error values*, and a function returning `void` has no error to discard. `G-SHRED-a…h` are complete against a contract that was short by one half. |
+| 4 | 2026-07-30 | **§5 added: the COST of the destruction.** Obligation 5 frozen (the overwrite's working set is O(1) in `fi.Size()`) and `G-PT-j` authored **RED**, with an anti-vacuity half in the same run: both artefacts must still be DESTROYED and the overwrite must still be an overwrite. No frozen signature changed. | OPEN-FINDINGS **`24STAGE-P5`** (HIGH), prover pass 40. **A reviewer defect: §3 froze what the destruction must ACHIEVE and never what it may SPEND, and "is it gone" is SCALE-INVARIANT.** Every fixture in this unit is a ~30-40 byte literal, so none of them can tell a bounded destruction from an unbounded one, and no correctness mutant can perturb a cost. The deeper cause is not this unit's: the size-proportional buffer was **sound** while its only input was `work.db` on a RAM scratch whose size the product chose, and `gates/zeroize-staging` repointed the same helper at an operator-supplied durable path — **its precondition silently stopped holding, and nothing re-examines a helper's implicit preconditions when a caller widens its input domain.** Measured: a 512 MiB sparse file occupying 4096 bytes on disk cost 536,805,248 bytes of allocation and returned `<nil>`; past the allocator it is `panic: makeslice: len out of range` with no `recover()` on the path, and `scd` dies at `main.go:120` before it binds. |
 | 3 | 2026-07-29 | **`ShredHalf().Gone`'s scratch clause AMENDED: "the mission's scratch volume is no longer mounted" → "the mission's scratch DEVICE has been released."** No gate in THIS unit changes. The device-level observation is gated in `gates/L2.3` (`G-L23q`/`G-L23r`/`G-L23s`) rather than here, and the cross-reference is deliberate: `24SWEEP-P1` is a SEAM finding — two teardowns of one resource in two units, compared by nothing — so the property lives with the RESOURCE (L2.3 owns the RAM scratch and the sweep) and this contract points at it, instead of each unit assuming the other holds it. `G-L23r` is the arm that watches this unit's half. | OPEN-FINDINGS **`24SWEEP-P1`** (HIGH, prover pass 36). The word "mounted" was mine, and it named the exact proxy the finding is about. **MEASURED at authoring: this half is not currently WRONG** — `G-L23r` is GREEN, because the mission's own teardown really does `hdiutil detach -force`, so `Gone`'s `os.Stat` answer happens to coincide with the truth. It is right by luck of what sits underneath it, and `G-PT-g` would not have noticed the day that changed: the finding's own measurement is a sweep that reported `errs=[]` over a device still holding a readable canary. |

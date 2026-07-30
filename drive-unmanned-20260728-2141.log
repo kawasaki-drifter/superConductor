@@ -1,0 +1,348 @@
+=== round 1 · REVIEWER ===============================================
+**Phase C — gated the next queued unit.** `BUILD-QUEUE.md` Q3 (superd self-resolves its target and run dir from its own executable path) had no gate; every `OPEN · REVIEWER` row is discharged, tree clean, no product diff. Committed `c09049c`.
+
+**`gates/superd-resolve/` — CONTRACT.md + nine gates, RED at HEAD** because the frozen seam `core/bundlepath` doesn't exist. Authored without reading `cmd/superd`; the derivation is taken from the two artefacts superd must *agree* with (`packaging/launchagents/*.plist`, `Anchors.swift`), not from what superd currently does.
+
+The gates observe effects, not proxies: told nothing, superd must spawn the **nested `scd.app`** while three planted decoys stay cold (the bare sibling among them — AMFI SIGKILLs it at exec with the keychain entitlement); superd's flight record and the child's `--run-dir` must be the *same* derived dir, proven by a real SIGKILL landing there; resolution anchored to `os.Executable()` under a lying `argv[0]`; outside a bundle, non-zero exit naming `ErrNotBundled` **and the path it looked at**, having spawned nothing and created no run dir; overrides still win, including a partial override that must keep the rendezvous; a bundle path with a space; the committed plist locked path-agnostic.
+
+**I didn't take my own word for it.** Nine gates on a brand-new process harness prove nothing by being red. In a throwaway `/tmp` clone (no product code in the repo, clone deleted) a scratch reference implementation ran **9/9 GREEN**, then eight defect classes each turned their own gate **RED** — `os.Args[0]`, bare-sibling fallback, CWD `.run`, generic error, mkdir-before-validate, compose-before-override, shell word-split, baked plist path. That is harness validation, **not** the acceptance mutant pass; `mutants/` stays empty until the unit is green.
+
+Recorded in `REVIEW-Q3-superd-resolve.md`: the bundle session's owed items each resolved or deferred with a reason; three things the attended builder was right about (option (b), refusing to touch `run.sh:214` in-session, and Finding A — without which I'd have gated resolution to the bare sibling and shipped a supervisor whose child dies on every spawn); and my own errors — a first G-SRES-b that would have redded *correct* code, and a worker script blind in exactly G-SRES-h's subject.
+
+**Q4 (`run.sh:214`) is deferred to the next reviewer pass** — queue order, and Q3's gate is the builder's whole next round.
+drive: reviewer added nothing — see REVIEW-*.md
+=== round 1 · BUILDER ===============================================
+**Q3 built and green. Stopping here — the reviewer's mutant pass is what makes green sufficient.**
+
+**Unit:** `BUILD-QUEUE.md` Q3 / `gates/superd-resolve` (nine gates, RED at HEAD because `core/bundlepath` didn't exist — the correct starting state).
+
+**Built** — two files, nothing under `gates/`, plist byte-unchanged:
+- `core/bundlepath/bundlepath.go` — `Resolve(execPath, homeDir)` derives the run dir and the nested `scd.app` helper's argv from superd's own executable path; refuses with a `%w`-wrapped `ErrNotBundled` naming the path examined, with no fallback to the bare sibling, `$PWD`, or `.run/`.
+- `cmd/superd/main.go` — anchored to `os.Executable()` with symlinks resolved; the env vars demoted to optional dev overrides; the run dir resolved **before** the target argv is composed and the composition consuming that value; `MkdirAll` moved after validation so a refusal creates nothing.
+
+**Measured:**
+- `go test -tags gate -count=1 -p 1 ./gates/superd-resolve/` → **9/9 PASS**
+- `gates/superd` + `gates/superd-deploy` green with `git status --short gates/` empty (acceptance obligation 2)
+- `go build -tags gate ./gates/...` exit 0 · `just tripwire` GREEN · A03 = **13**, the floor, unchanged
+
+I didn't take green as evidence. Two throwaway defects against my *own* code, then reverted: `os.Args[0]` anchoring reds **only** G-SRES-c (G-SRES-a stays green), and compose-before-override reds **only** G-SRES-f (G-SRES-b stays green) — confirming the gates observe my wiring, and confirming the contract's claim that F is the sole observer of that ordering. That is not the acceptance pass.
+
+**Two findings parked rather than fixed** (`REPORT-Q3-superd-resolve.md` §4):
+- **F-Q3-1** — the committed LaunchAgent plist's comment still describes the `launchctl setenv` injection that Finding B measured impossible and that Q3 replaces. G-SRES-g strips comments before scanning, so it structurally cannot see it. I left it alone: `packaging/` is Track B NOT-QUEUED, and a gate reads that file.
+- **F-Q3-2** — the contract twice cites `scripts/run.sh` as an env-override driver; `grep -rn superd scripts/*.sh justfile` returns nothing. The conclusion holds (the gates are reason enough), but the stated evidence is wrong and a future round will read it to decide whether the overrides can be dropped.
+
+**Sharpest hole:** `H-b-compose` — I added one exported function (`bundlepath.Compose`) to a seam I don't own. `Resolve`'s signature and `Layout`'s fields are exactly as frozen, but additive is still growth, and the alternative was positional surgery on `Target[2]`. Also `H-b-fields`: the env-override path still `strings.Fields`-splits, so a space in `SUPERD_TARGET_CMD` shreds it — frozen as unchanged by the contract, ungated, recorded rather than silently preserved.
+
+Q4 (`scripts/run.sh:214`) is next in queue and is not yet gated, so it is not mine to start.
+=== round 1 · PROVER ===============================================
+Prover pass complete at `7e05552`. **Three rows appended; the loop is not a fixed point.**
+
+## The finding
+
+**Q3 fixed one half of Finding B and declared the other half fixed. The other half is measured-broken today.**
+
+`bundlepath.go:61-63` and `gates/superd-resolve/CONTRACT.md:70` freeze `RunDir` as *"byte-identical to `Anchors.swift`'s `runDir`"*, and `H-sres-appsupport` dates any divergence to a hypothetical future Apple relocation — *"they agree today … one platform release away."*
+
+They diverge now. Measured by execution on both sides:
+
+```
+sandboxed shell   …/Containers/com.superconductor.app/Data/Library/Application Support/superConductor/run
+Go bundlepath     /Users/dave/Library/Application Support/superConductor/run
+```
+
+The mechanism is that the App Sandbox redirects **`HOME` itself** (`HOME=…/Containers/…/Data`), so no `$HOME`-relative spelling in the shell can agree with the Go side. On-box corroboration: the container run dir exists and is empty (created 20:57 by `Anchors.register()`); the real one does not exist at all.
+
+The deeper defect came from asking *who actually reads this value*: `Anchors.runDir` has **no consumer** — it's only `mkdir`ed and fed to the dead `launchctl setenv`. The shell's real discovery is `Wire.swift:54-70`, still doing the repo-era CWD walk-up for `.run/address`. Run verbatim inside a signed sandboxed bundle it returns `DISCOVER_FAILED`. **The bundled Ask surface cannot reach the appliance** — while `gates/superd-resolve` is 9/9 green, `just tripwire` is exit 0, and A03 sits at the floor of 13.
+
+No safety invariant is breached: superd↔scd rendezvous correctly, so tier-binding, provenance and the seal are untouched and nothing fails open. This is availability of `docs/00` §2's primary verb.
+
+**Why the gate missed it:** no gate in the tree executes any Swift. G-SRES-i asserts the Go value against a *Go literal* — a tautology with respect to a claim about agreement with another language's platform API.
+
+## Rows
+
+- **24BUNDLE-P1** (HIGH, REVIEWER) — the rendezvous seam. Note in the row: *"make Anchors agree with Go" is necessary but not sufficient* — a sandboxed process can't read `~/Library/Application Support` without an entitlement or bookmark, so the fix is a **design call for you before a gate is authored**.
+- **24BUNDLE-P2** (MED, BUILDER) — `Wire.swift:42` ships `Start it:  SC_LOADOUT=… just run` into `Text(err)`. `docs/00` §5 forbids a terminal *"not in an error message"* verbatim.
+- **24BUNDLE-P3** (OPERATOR-lane **question**) — ~700 lines of shipped Swift landed with zero gate coverage. Does the gate discipline extend there, or is that surface attended-session-governed? I did **not** call Recovery.swift's three label-only hold-to-confirm buttons a finding — they're declared stubs with an owed row — but they are exactly the shape `TestA01`/`A02` red on, on the lifeboat, and nothing can see them.
+
+## Cleared / tripwires
+
+Seven cleared items, including: the `launchctl setenv` override channel is genuinely dead (the sandboxed process *does* spawn `/bin/launchctl` — Finding B's "cannot spawn" is imprecise — but launchctl refuses `Not privileged to set domain environment`), with the latent hazard recorded that the var is sticky and overrides beat derivation by design, so any sandbox-relaxing fix must delete `Anchors.setLaunchdEnv` in the same change. `just mutants` exit 1 is `superd-resolve`'s **declared** pre-acceptance state, not a 24MUT-P1 regression.
+
+Deterministic tripwires green by execution; LIVE tier and Seatbelt carried with dates (product byte-identical); seal-fails-closed unreachable-by-prover. New coverage note: no-fake-controls now has zero reach over the L5 Swift surface.
+
+§4b ran in full (a whole vehicle landed). Re-read `docs/00` from file first — my summary matched, including all three 2026-07-28 vehicle amendments. **No prover self-drift, no drift candidate**; `core/bundlepath` traces to the §6 vehicle row via a *measured platform constraint*, not loop-invented capability.
+
+Live tree carries only `AUDIT-FINDINGS-2026-07-28-PROVER-24BUNDLE.md`, the three `OPEN-FINDINGS.md` rows, and the `AUDIT-LOG.md` entry. Probes torn down; no `gates/` or product touched. `Status` left blank — yours.
+drive: landed the prover's findings
+=== round 1 done ===================================================
+=== round 2 · REVIEWER ===============================================
+Done. Committed as `0ce7dc1`.
+
+## Phase A → C
+
+`gates/superd-resolve` was 9/9 green with **no `mutants/` directory at all** — built and unaccepted. That's the mutant pass.
+
+**Acceptance: 10/10 RED.** The contract pre-registered eight mutants; I added two, because G-SRES-e and G-SRES-i had none — two of nine gates certified by nothing. `--apply-all` came out clean first try, and again after the corrections below.
+
+RED isn't the finding, though — `24LOADOUT-P3` is this project's lesson that a gate can be red in both product states. I re-ran the three sharpest by hand and read the failing line: `f` fails at `:296` (the `--run-dir` mismatch, not "never spawned"), `i` at `:457`, `d-mkdir` at `:217` **only** — exit code, sentinel and path-naming all still pass, so that mutant isolates the ordering and nothing else. The contract's mechanical obligation also held: `git diff` on `gates/superd`/`gates/superd-deploy` is **empty**, byte-unmodified.
+
+## The builder was right twice, and one of them was about me
+
+**F-Q3-2**: my contract cited `scripts/run.sh` as an env-override driver. Nothing in `scripts/` launches superd. Corrected. (Its grep glob missed `scripts/xcode/`, which does mention superd — it signs it, doesn't launch it. Conclusion unaffected.)
+
+**F-Q3-1** (the plist comment describing the measured-impossible `launchctl setenv` injection) is confirmed and correctly parked — `packaging/` is NOT-QUEUED, and G-SRES-g strips comments *by design*, so no gate can see it. It needs an `OPEN-FINDINGS` row I can't write.
+
+All five HOLES resolved: `Compose` ratified into the seam, `H-b-fields` deferred with a revival condition, `H-b-appname` the builder's call was simply right.
+
+## My error, named
+
+I froze `RunDir` as *"byte-identical to `Anchors.swift`'s runDir"* and dated the divergence risk "one platform release away." The prover measured it: the shell is sandboxed, the sandbox redirects `HOME`, **they diverge today** — and G-SRES-i, which reads as though it checked this, compares a Go value to a Go literal. Corrected in the change log; derivation unchanged, no assertion touched, pass re-certified.
+
+## Q4 gated — `gates/runsh-banner`, RED
+
+The queue delegates the call: I ruled **DELETE**, not repoint. Repointing at the Xcode scheme ships an instruction whose result is a shell reporting "the appliance isn't running." G-Q4-a and G-Q4-b are RED, each naming exactly one line across 31 instruction lines; G-Q4-c is green by design — without it, printing *nothing* passes the other two.
+
+Two things to flag rather than let you find them: **`just mutants` is now RED once** (`MISSING mutants for: g` — the gate dir I just authored; that's the gate-first state, it clears at Q4's acceptance), and the three `24BUNDLE` rows have an **empty Status cell**. I deliberately didn't act on them — P1's own fix property says the remedy is your design call, and P2's companion gate is precisely what P3 asks you to rule on.
+drive: reviewer added nothing — see REVIEW-*.md
+=== round 2 · BUILDER ===============================================
+Q4 is built and green. Stopping here, as the method requires — green is not the verdict; the reviewer's mutant pass is.
+
+## What I did
+
+**Unit:** `gates/runsh-banner` (BUILD-QUEUE Q4 — the last queued Track A unit), authored RED by the reviewer at `0ce7dc1`.
+
+**The change** — two lines deleted from `scripts/run.sh`, nothing else in the repo (`bb7a1a8`):
+
+```diff
+-printf '\nLaunch the operator app (it discovers .run/ by climbing to the repo root):\n'
+-printf '  cd app && swift run\n'
+```
+
+`app/` was retired in `35ccdca`. I deleted the heading too even though **neither scanner observes it** — it asserts *"it discovers `.run/` by climbing to the repo root"*, the claim `24BUNDLE-P1` measured false. That's a builder judgement, not a gate requirement, and it's logged as one (`H-q4-b-heading`).
+
+## Gate state
+
+`gates/runsh-banner` **3/3 green** (a and b were red at HEAD naming exactly the deleted line; c green throughout as the anti-vacuity half). `go build -tags gate ./gates/...` exit 0 · `just tripwire` deterministic GREEN · A03 RED at exactly its floor of **13**, symbol-for-symbol unchanged · `just mutants` RED with one `MISSING mutants for: g` = this unit, which is the gate-first state the reviewer predicted verbatim.
+
+## The acceptance obligations, and one correction
+
+Obligations 1 and 2 measured, not asserted: the whole-tree diff is `1 file changed, 2 deletions(-)`, one hunk at `@@ -210,7 +210,5 @@` (step-7b's serve probe at `:177-203` is outside it); `gates/L1.3` byte-unmodified.
+
+Obligation 3 said the LIVE half would be deferred by `--apply-all` and must be recorded as deferred rather than counted. **I found L1.3's deterministic set is exactly one test** (`TestG13d`) — everything else is `livegate` — so reporting "L1.3 deterministic green" as discharging the queue's *"G1.3k must be green after"* would have been a green lie. Ollama and `olmo3-instruct:7b` are resident here, so I committed first and ran them: `TestG13k` 2/2 and `TestG13j` 2/2 PASS. `G13k_control` drives `just run` end-to-end and asserts the banner prints — the only observer of this edit that executes rather than scans text. Still box-deferred and not claimed: G13a/b/c, G13e/f, G13g/h/i.
+
+## Parked, in `REPORT-Q4-runsh-banner.md`
+
+**F-Q4-1:** `scripts/run.sh:6`'s header comment carries the same claim — accurate about `Wire.swift:54-70`'s algorithm, false about the outcome for the sandboxed shell. Not fixed, for two reasons: editing it would red acceptance obligation 1 with my own remediation, and `docs/04` #5 forbids answering a stale comment by widening a scanner over prose. It's the **third** instance of the shape after `F-Q3-1` and `24BUNDLE-P2` — the project has no channel for a comment that has become false, and it needs an `OPEN-FINDINGS.md` row I can't write.
+
+Files: `bb7a1a8` (fix + TODO), `18301ea` (report). Memory index was over its size limit and is now compacted to 15.3KB with every entry preserved.
+=== round 2 · PROVER ===============================================
+Prover pass 25 complete at HEAD `18301ea`, committed `c0735e5`. All verdicts RUN, not READ.
+
+## The finding that matters
+
+**24SRES-P1 (MED · BUILDER)** — Q3's `superd` **half-consumes a refused derivation.** `Resolve` populates `RunDir` *before* the bundle-shape check and returns it alongside `ErrNotBundled`; `loadConfig` falls back to it whenever `SUPERD_RUN_DIR` is unset — including when the derivation **failed** — and throws `resolveErr` away unread. Measured:
+
+```
+$ /tmp/p1/plain/superd          # NOT a bundle, only SUPERD_TARGET_CMD set
+superd: supervising [...] out of $HOME/Library/Application Support/superConductor/run
+→ created it, wrote flight.jsonl + served ("a")
+```
+
+That is the dir the bundled LaunchAgent derives, and where `scd` writes `token`, `address`, `store.db`, `status.ledger`. A dev `scd` handed `--run-dir <production dir>` overwrites the appliance's address/token and rewrites the L0.5 served slot. Latent today — that dir doesn't exist on this box — it arms on the hardware day.
+
+**The structural reason is more useful than the bug.** This wasn't an oversight; the contract *explicitly* permitted it, "recorded so the ambiguity reads decided, not overlooked." It was an **unmeasured justification**: the permission exists because it's "how `gates/superd` and `gates/superd-deploy` keep working" — and both of those gates set *both* vars. No caller in the tree exercises the path the permission protects, so no mutant could reach it. That's the second time this same permission's justification has been wrong (row 2 already repointed it off `scripts/run.sh`).
+
+## Also filed
+
+- **24SRES-P2 (LOW)** — the change log's measured-false sweep reached the contract and four gate strings but not the unit's own source: `bundlepath.go:61` still asserts byte-identity with `Anchors.swift`, still dating the divergence to the future. Fourth instance of the class.
+- **24TRIP-P4 (LOW)** — `just tripwire` calls `seal-fails-closed` *unreachable-per-round*. It isn't: 4/4 PASS in ~1s with one `codesign`. The gates `Skipf` when SE is absent, so the label is self-fulfilling — the project is voluntarily blind on tripwire #1.
+- **24INTENT-P1 (OPERATOR · §4b question, for you)** — `docs/00` re-read from the file first; my own summary hadn't drifted. Q1/Q2/Q3 each reach a `docs/00` invariant directly. **Q4 reaches none** — its contract disclaims the §5 link, and its authority is `docs/04` plus the 24LOADOUT precedent, an artefact the loop generated about itself. Surfaced with the chain shown and the counter-argument stated; it may be legitimate hygiene. Your call.
+
+## Tripwires — §3
+
+Deterministic set GREEN. Three upgraded from deferred to **RUN**: seal-fails-closed (4/4 on real SE), sandbox-denies-network (by enforcement), tier-launder (LIVE, against the real `loadout.json`). Record append-only, reopen-carry, and no-unauthenticated-file-read all GREEN by execution.
+
+Still **unreachable-by-prover**: the LIVE `provision` family and `operator-runtime`'s zeroize runtime trigger + op-access engage — they need an attended hardware session. Last genuinely proven 2026-07-26/27; nothing this pass changes that.
+
+Probe classes run are logged in the findings file (8 classes), along with what I did **not** probe — no concurrency testing on the shared run dir (F1 proves two supervisors *can* share one; what happens when they do is unmeasured), no run-dir permission probing, no path fuzzing on `Resolve`. Q3's supervision, spawn-target and override behaviour survived every probe I wrote — F1 is a gap in the fourth configuration cell, not a defect in what the unit set out to do.
+drive: prover reopened nothing this round
+=== round 2 done ===================================================
+=== round 3 · REVIEWER ===============================================
+**Phase A (acceptance) on `gates/runsh-banner`, plus both `OPEN · REVIEWER` rows.** Committed at `a508f00`.
+
+## Q4 — ACCEPTED, 8/8 mutants RED
+
+Eight mutants recorded and run; each re-applied by hand and its *failing line* read — all eight fail on an artifact assertion, none on a negative control.
+
+**Four of them were GREEN against the gate as I wrote it.** One root cause: I defined "instruction text" as `^(printf|say|die|warn)` — the shape I had in mind — rather than as the text the script shows a human. In a unit whose whole subject is a stale string, with a recorded hole (`H-q4-textual`) that named the risk and then didn't defend it.
+
+- `run.sh` emits user-facing text with `echo` (`:49`, `:164`, inside `:212`) — invisible to the scanner.
+- **`scripts/run.sh:46` is `sed -n '2,30p' "$0"` — lines 2-30 of the file *are* the `--help` text.** The largest instruction surface in the script was the one nothing read.
+- G-Q4-c searched the whole file for its four tokens, so deleting the banner's `.run/scd.log` line stayed green off a boot-failure `die` that mentions the same string.
+
+Amended (change-log row 1): (a)/(b) now scan the emitter idioms the script really uses **plus the real stdout of `run.sh --help`, obtained by executing it**; (c) is anchored to the success-banner block. No assertion weakened.
+
+## The builder was right, repeatedly
+
+Its parked **F-Q4-1** is worse than it graded: `run.sh --help` *prints* the stale claim, so it is not a comment but an operator-facing string that has become false. Its structural argument — "recorded in a `REPORT-*.md`, it rots, because no prompt reads these files" — is why `gates/retraction` now exists. It was also right to run the LIVE L1.3 observers instead of recording the deferral my contract expected, and right to correct its own measurement about L1.3's deterministic set being one test.
+
+## The two OPEN rows
+
+- **24TRIP-P4** — `just tripwire` now signs the L2.3 test binary on the fly and runs the seal family every round (4/4 EXECUTED, measured). Teeth added: `gates/L2.3` had no runnable mutant at all. Then, mid-pass, the same signed binary began skipping — **the SEP refuses to issue a key while the screen is locked**. So the row's "runs in ~1s on this box" holds only for an unlocked session, and the target now says which of the two it is instead of printing a bare SKIP.
+- **24SRES-P2** — new unit `gates/retraction`: a change-log row that retracts a claim declares it machine-readably, and G-RET-a asserts it survives nowhere in the unit. **It is RED on `core/bundlepath/bundlepath.go:55,61,88` — the row verbatim.** That sweep is three comment lines in the builder's file and I did not make it.
+
+Tree state: exactly two REDs — `gates/antipattern` (A03 at the recorded floor 13) and `gates/retraction` (gate-first). Seven of my own errors are named in `REVIEW-Q4-runsh-banner-accept.md`, including that `--apply-all` reverted my uncommitted `justfile` because I didn't commit first.
+drive: reviewer added nothing — see REVIEW-*.md
+=== round 3 · BUILDER ===============================================
+Unit built and green. Stopping here for the reviewer's mutant pass.
+
+## What I built
+
+`gates/retraction` — the reviewer's new unit — was RED on three comment sites in `core/bundlepath/bundlepath.go`, the three claims `gates/superd-resolve/CONTRACT.md` change-log rows 2 and 3 retracted (`24SRES-P2` verbatim). Each was **rewritten, not deleted**: the gate's own contract says a paraphrase passes it, so passing was never the job. Each site now states the derivation that is true *and* names the measurement that killed the old claim — `:61` no longer asserts cross-language agreement with `Anchors.swift` nor dates the divergence to the future (it is false today: the App Sandbox redirects `HOME`); `:88` keeps the `run.sh:151` argv-shape half, which is real and re-verified, and drops the dead-`launchctl setenv` comparison; `:55` cites the override drivers that exist.
+
+## Measurements
+
+- `go test -tags gate ./gates/retraction/ -count=1` → **2/2 PASS**
+- **Bite tests, 3/3**: each retracted string restored one at a time → RED on its own directive. The green isn't trusted without them.
+- **Comments only, proved**: all 32 non-comment lines byte-identical to `HEAD~1`; `gates/superd-resolve` 9/9 green and `--apply-all` re-run **10/10 RED**.
+- `./gates/... -p 1` → sole FAIL is `gates/antipattern`, A03 at its floor of 13. `gates/retraction` left the red list.
+- `just tripwire` deterministic subset GREEN; `seal-fails-closed` reports `UNREACHABLE-THIS-ROUND — screen LOCKED`, the state the reviewer documented, correctly not a pass.
+
+Commits `df51618` (sweep) and `7599def` (report).
+
+## Two findings handed back — read before writing this unit's mutants
+
+**F-RET-1 — G-RET-b has no runnable mutant available at all.** `mutants.sh:211` filters `gates/`-only mutations to the empty set → *"the mutation changed nothing"* → the pass fails. Two of the three mutants the contract pre-registers do exactly that. It's structural: `parseAll` reads only `gates/*/CONTRACT.md`, so a directive can't exist where a mutant may touch, and `unsweepable()` needs *all* declared paths dead while every directive names `gates/superd-resolve` as one of two. The `G-L23c/d` hand-certification from this same round is the obvious precedent; the choice is the reviewer's.
+
+**F-RET-2 — `just mutants` will report the dir COVERED off one mutant.** One gate *file*, two gates, tripping the worthalook fallback at `mutants.sh:101` — whose premise is true of the gate file and false of the gate. Combined with F-RET-1, G-RET-b ends up certified by nothing: `24MUT-P2`'s shape one layer up, in the branch that row didn't close.
+
+Both are in the reviewer's machinery; I diagnosed them and left them alone. Full detail plus five `## HOLES` in `REPORT-retraction.md`.
+=== round 3 · PROVER ===============================================
+## PROVER pass 26 — `7599def` — **2 findings, both REVIEWER lane**
+
+Delta since my last row (`c0735e5`): Q4 runsh-banner ACCEPTED, the retraction sweep, and **24TRIP-P4** — which promoted `seal-fails-closed` from *unreachable* to *executed every round*. That promotion is where the pass landed.
+
+### 24SEAL-P2 (HIGH) — tripwire #1 executes the seal family that has no production caller
+
+`justfile:174` now prints `seal-fails-closed (§3 #1) → L2.3/TestG_L23{a,b,c,d} … green (4/4 EXECUTED this round)`. Those four gates call `NewSEKey`/`NewSoftwareKey`/`SealDEK`/`UnsealDEK` — **all four are on the A03 dead-wire ledger**. `cmd/scd/provision.go` calls only the *persistent* family, a separate implementation carrying its own copies of the same two safety checks.
+
+**Measured**, not argued — three mutations to the production path (accept a software impostor wrapping key; degrade-to-open on tamper; drop the residency check on key load):
+
+- full suite verdict **byte-identical to baseline** — A03-red only, same 13 symbols, **zero gates red**
+- the signed L2.3 binary under mutation → **`PASS`**
+
+The mutant script found the seam and protected it without seeing it. Its own header: *"Only the EPHEMERAL path is mutated (`e.k`); the persistent path's identical refusal is left intact"* — then it asserts, as an over-application guard, that `if C.l23_is_se_resident(p.k) != 1 {` is still present. That is the exact line M1 deletes. Correct mutant discipline; no gate owns the wider seam.
+
+Why it matters: `docs/00` §6 (operator-decided 2026-07-27) makes `-se-custody` the **shipping default** that "delivers §3's crypto-shred promise". The gated half is the half being retired. HEAD is correct — the finding is that its correctness is unobserved while the round reads as though observed.
+
+### 24SEAL-P3 (MED) — a zero-byte `.dek` panics instead of failing closed
+
+`UnsealDEKPersistent` indexes `wrapped[0]` with no length guard. `os.ReadFile` on an empty file returns `err == nil`, so `provision.go:46` takes the reopen branch → `index out of range [0] with length 0`. `provision.go:67`'s `os.WriteFile` is non-atomic, so a crash mid-write creates the file. Bounded, no fail-open — but a panic is not the legible refusal the code promises.
+
+### Tripwires (§3)
+
+Executed: append-only (surface/EFFECT/DDL), no-unauth-read, computed-launder, injection-tag, no-fake-controls, record-survives-reopen unsealed **and** sealed — all green. **G12a sandbox-denies-network LIVE ok**; **G13e+G13b tier-launder LIVE ok** against the resident model. Seal (ephemeral family): **unreachable-this-round** — the console was locked all pass and the SEP refuses while locked. 24TRIP-P4's classification handled that correctly, verified by hand.
+
+### Cleared (9)
+
+Including: 24TRIP-P4's mechanism is sound and its PASS-count can't be inflated by subtests; the retraction sweep's three *replacement* claims all verify by measurement (`run.sh:151` really is `scd --run-dir`; `project.pbxproj:463,496` really are `ENABLE_APP_SANDBOX = YES`); A03 at the floor of 13.
+
+### One self-check
+
+My working summary held "`-se-custody` is the validated Track B design" and had compressed away that `docs/00` §6 makes it the shipping **default**. Corrected from the file, and load-bearing — it's the difference between "an optional path is un-gated" and "the path carrying `docs/00` §3 is un-gated".
+
+§4b not run in full (ran at pass 25; `24INTENT-P1` still open). Live tree carries only `AUDIT-FINDINGS-2026-07-28-PROVER26.md`, two `OPEN-FINDINGS.md` rows and an `AUDIT-LOG.md` row — nothing committed, `Status` untouched. `/tmp` clone torn down.
+drive: landed the prover's findings
+=== round 3 done ===================================================
+=== round 4 · REVIEWER ===============================================
+`gates/retraction` is **ACCEPTED** — 4/4 mutants RED, `1562c27`.
+
+## The pass
+
+Four mutants, each re-run by hand so I read the failing *line*, not just the exit code: two for G-RET-a (the retracted claim walking back into `core/bundlepath` — literally HEAD~1 restored — and into the directive's *second* declared path), and two for G-RET-b covering its vacuity branches **separately** (`unsweepable` at `:108`, `len(all)==0` at `:101`). No gate changed; `g_ret_sweep_test.go` and its contract are byte-identical to `df51618`.
+
+## The builder was right twice, and I didn't take the shortcut it predicted
+
+`REPORT-retraction.md` handed back F-RET-1 and F-RET-2 rather than fixing them (they're in `scripts/mutants.sh` and `gates/`, mine), and asked specifically that F-RET-2 not be "quietly rounded to *G-RET-a's mutant covers the dir*". Both were correct. Both are fixed in the runner:
+
+- **F-RET-1** — a mutant may now mutate anything *except the gate directory of the unit it is certifying*. The old `grep -v '^gates/'` assumed what a gate observes always lives outside `gates/`; G-RET-b is the counterexample. I declined the hand-certification precedent — that's right when a mutation needs hardware, wrong when the only obstacle is my own runner. Widening created a new hole, so the runner now refuses self-mutation, and I measured that guard both ways: strip it and a mutant injecting `t.Fatal` into its own gate is counted RED.
+- **F-RET-2** — single-gate-file coverage is now per *gate*, not per *file*. I measured the blast radius first: across all 18 such dirs it newly flags exactly one, and it's true — **`gates/worthalook`'s G-WAL-a had no mutant at all**. Written, RED. I did *not* extend this to multi-file dirs; that would flag nine more units and ~50 test functions, and it needs its own pass.
+
+## What the regression sweep found
+
+Re-running `--apply-all` across every unit turned up something worth more than the acceptance: **`gates/verbs`' fail-open mutant had rotted.** It targeted a route mount deleted at `8ca1664`, so from that commit the mutation silently stopped applying and **G-VERBS-a's auth floor on the six POST verbs was uncertified while the unit read as accepted**. A rotted mutant is worse than a rotted gate — it's silent, and nothing re-runs `--apply-all` on accepted units. Re-authored; now reds on `unauthed POST /v1/ask returned 200`.
+
+## My own errors
+
+Three, every one caught by the project's gates rather than by me reading. I wrote a fake control (A04). My first restore design **destroyed uncommitted work — the thing it was written to prevent** — letting D0's own mutant leave `calibrate` reporting `SOUND` unconditionally in the working tree (G0.3c). My first per-gate predicate read a zero-`Test`-function file as covered — `docs/04` #3 inside the amendment written to close #3 (G0.3b). A fourth I caught myself: a green pass that ended with three files still mutated, because I read `git diff` after `reset --soft`. Errors 2 and 4 are the same mistake twice — I reasoned about the restore instead of measuring it.
+
+Full sweep: one FAIL, `gates/antipattern`, A03 at the recorded floor of 13, unchanged. `just mutants` clean, tree clean.
+
+**Next reviewer work:** `24SEAL-P2` (HIGH) and `24SEAL-P3` (MED) landed OPEN·REVIEWER at `aef5f52`, after this unit was gated — the shipping-default persistent seal path observed by nothing. That's Phase C and a separate pass.
+drive: reviewer added nothing — see REVIEW-*.md
+=== round 4 · BUILDER ===============================================
+**Builder pass complete — no unit built, because none is gated. That is the correct output, and I verified it by execution rather than by reading.**
+
+## Measured at `1562c27`
+
+```
+go test -tags gate ./gates/... -p 1 -count=1  → 46 ok, 1 FAIL (gates/antipattern)
+just mutants   → exit 0      just tripwire → exit 0
+go build ./... → exit 0      go build -tags gate ./gates/... → exit 0
+git status     → clean (3 drive logs + 1 scratch memory file, untracked, not mine)
+```
+
+The single FAIL is A03 at its recorded floor of 13, symbol-for-symbol unchanged — the committed governance-precedes-consumer ledger. A gated-but-unbuilt unit cannot compile, so a green sweep *is* the mechanical proof that nothing gated is unbuilt.
+
+## Why nothing was built
+
+`BUILD-QUEUE.md` is exhausted (Q1–Q4 accepted, plus post-queue `gates/retraction`), and the newest `REVIEW-*.md` is a Phase-A acceptance that gates nothing — its own §7 says gating is Phase C. Every remaining `OPEN · BUILDER lane` row states *"property to gate (reviewer-first)"*. **The builder lane is now structurally downstream of the reviewer with no queue in between**; measure → report → stop is the right pass, and it is waiting, not stalling.
+
+## What I corrected — two claims in `REPORT-COMPLETION.md` had gone false
+
+1. **"No open product defect"** → there are three: `24SEAL-P3` (a zero-byte `.dek`, which `provision.go:67`'s non-atomic write can leave behind, panics on `wrapped[0]` where the doc comment promises `ErrUnsealTamper` — I read both call sites at HEAD, the finding is exact), `24SEAL-P2` (HIGH — the shipping *persistent* seal family is observed by no gate while tripwire #1 reports off the dead ephemeral twin), `24SRES-P1` (a refused bundle derivation half-consumed into the production rendezvous dir).
+2. **"No `OPEN · BUILDER lane` row is open"** → `24SRES-P1` is exactly that, and it is blocked on a gate that doesn't exist. I did not build it; building ahead of the gate is the shape this regime forbids. I recorded the two remedy arms with the caller measurement that distinguishes them, so the reviewer chooses with it in hand.
+
+Corrections are struck-and-superseded in place, not silently rewritten. Also added §4f covering Q3 / Q4 / `gates/retraction` / the `mutants.sh` repair and prover passes 25–26.
+
+## Three things worth your eye
+
+- **`F-Q4-1` is parked for the third pass running** — `scripts/run.sh:6` is a *printed* `--help` string asserting a rendezvous `24BUNDLE-P1` measured false, and `sed -n '2,30p'` overruns so `--help` also leaks shell source. Both are one-line fixes in code I own. Sweeping them before a change log declares the retraction directive would invert the order `gates/retraction` exists to enforce. **The remedy is one `OPEN-FINDINGS.md` row that neither the builder nor the reviewer may write** — that is now three passes saying so.
+- **Accepted units decay silently.** `gates/verbs`' fail-open mutant stopped applying at `8ca1664` and nothing noticed for the whole interval. `just mutants` checks a mutant *file exists*, never that it still *applies* — and the rot is caused by builder work reshaping producers.
+- **On an unmanned round the seal is observed by nothing:** the tripwire honestly reports `UNREACHABLE-THIS-ROUND` on a locked screen (the SEP refuses), *and* per `24SEAL-P2` the line watches the dead family anyway. Each row states only half of that.
+
+Committed as `ab800ea` (docs only — no `*.go`, no `gates/`, no `scripts/`, explicit paths).
+=== round 4 · PROVER ===============================================
+Pass complete. Everything was RUN on the box in throwaway clones; the live tree carries only three appended files.
+
+## What this pass targeted, and why
+
+`git diff 7599def..HEAD -- '*.go' | grep -v '^gates/'` is **empty** — no product code changed in the delta. What changed is **the instrument**: `scripts/mutants.sh` grew 160 lines (reach/restore/coverage). Every "N/N mutants RED" acceptance claim in this project comes out of that script, and `docs/06` §0 says nothing inside the loop can attack it — `gates/D0`'s G0.3a/b/c were written by the role that wrote the runner. So I attacked the instrument.
+
+## Five findings + one question
+
+**24RUN-P1 (HIGH)** — `apply_one` never establishes the gate was GREEN before it mutates. Measured both directions: with one plausible rot making `TestGRetB` fail at HEAD, `--apply-all gates/retraction` printed `MUTANT PASS: every recorded mutant made its gate RED`, 4/4, exit 0 — certifying the unit's own *anti-vacuity half* against a gate that was already failing. And a `t.Skip`ped gate is reported as `GREEN … the gate is VACUOUS`. The `ran -eq 0` backstop is blind here: `t.Fatalf` and `t.Skip` both emit `=== RUN`. The tell that it's oversight, not decision — the runner's own `calibrate()` *has* this check and says why at line ~48, on the synthetic broker that certifies nothing, while the path certifying all 33 units omits it. Three guards exist against the mirror failure; none against false RED.
+
+**24RUN-P2 (MED)** — `--apply-all` runs in `ci` mode, which **defers every livegate mutant** (35 of 183). So the rot remedy recorded at this very acceptance — "re-run `--apply-all` across ALL units" — is blind to a fifth of the corpus by construction. I ran `--apply-live` across all 24 units instead: **182/183 RED, one anomaly.** `g13j-force-self-provision.sh` has been dead since `2b6293a` (**39 commits**), because 24LOADOUT-P2 fix b duplicated its anchor in `run.sh`. Same silent-rot class as the `gates/verbs` one just fixed — invisible to the sweep that found that one.
+
+**24RET-P1 / P2 (MED)** — `gates/retraction` is narrower than its contract reads. Its "exact substring" matches a **line**, not the file, so the retracted claim restored verbatim but wrapped across two comment lines passes GREEN. And `unsweepable`'s `live == 0` can never fail for any directive in the tree: all three pair their at-risk path with `gates/superd-resolve`, the declaring unit's own directory. I executed the contract's own named failure mode (rename the path, carry the claim across) — both gates PASS.
+
+**24TRIP-P5 (MED)** — four deterministic content-guard gates sit under `justfile`'s "unreachable-per-round (LIVE)" heading while printing `-tags gate` commands. Measured: `rc=0 ran=1 skip=0`, 2.75s total. Exact recurrence, in the same list, of what 24MUT-P2 fixed for `worthalook`.
+
+**24INTENT-Q1 (OPERATOR)** — `gates/retraction`'s justification chain reaches no `docs/00` sentence. Surfaced as a question with the chain shown, per §4b — your call, not mine.
+
+## Cleared, with numbers
+
+149/149 RED deterministic; 182/183 live; **178/183 gates GREEN on the clean tree** — that last one is what grades 24RUN-P1 *latent* rather than *live*. All five §3 tripwires executed (sandbox network-denial GREEN by enforcement on hardware; the seal's known 24SEAL-P2 ephemeral-vs-persistent gap re-confirmed, not re-litigated). A03 = 13, no drift.
+
+One correction of my own worth stating: my first baseline sweep reported five `gates/L1.3` gates RED at HEAD. That was my clone missing `provisioning/`, not a regression — a throwaway clone has no such directory, so my `cp` failed silently. Recorded in the findings file so the next prover doesn't re-run it blind.
+
+Probe classes run: P-INSTRUMENT, P-ROT, P-BASELINE, P-PROXY, P-SEAM, P-LABEL, P-TRIPWIRE, P-INTENT. **Not run: P-HOSTILE-INPUT and P-RESOURCE** — skipped because there's no product-code delta; the next pass over changed product code must run them.
+
+Three files appended, uncommitted: `AUDIT-FINDINGS-2026-07-29-PROVER27.md`, `OPEN-FINDINGS.md` (+6 rows, no `Status` set), `AUDIT-LOG.md`. Prior prover passes landed as commits — want me to commit this one?
+drive: landed the prover's findings
+=== round 4 done ===================================================
+=== round 5 · REVIEWER ===============================================
+Re-authoring the two rotted S.1 mutants against the reshaped `Spotlight`:
+API Error: Connection closed mid-response. The response above may be incomplete.
+drive: reviewer session exited 1 — ABORTING (this is not an idle round).

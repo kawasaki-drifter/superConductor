@@ -372,6 +372,92 @@ destruction on a goroutine and gives up on it, so a regression fails in fifteen 
 pointed at the other of that word's two independent effects (too STRONG, and does not TERMINATE). Both must
 red under it; if only one does, the other has stopped observing.
 
+## 9. AMENDMENT — the COST of the destruction (`24STAGE-P5`, HIGH, prover pass 40)
+
+**Every obligation in §1–§8 specifies the EFFECT and not one of them specifies the COST — and *"is it gone"*
+is SCALE-INVARIANT.** `shredFile` allocates `make([]byte, fi.Size())`: the artefact's **APPARENT** size. So a
+file with **zero bytes on disk** is a lever on the whole appliance, and this unit is what put an
+operator-supplied path in front of it.
+
+**MEASURED (prover pass 40, and re-measured at `f4bc76f` while authoring §9's gates):** peak allocation
+tracks apparent size exactly over sparse artefacts — 64 MB→74.6 MB, 256 MB→266.7 MB, 1 GB→1035.8 MB,
+8 GB→8212.6 MB, all returning `<nil>`; a 512 MiB sparse file occupying **4096 bytes** cost 536,805,248 bytes
+of allocation. Past the allocator it is not an error but a **PANIC** (`makeslice: len out of range`) with **no
+`recover()` in `cmd/scd`, `services/knowledge` or `core/cryptoshred`**, so the two call sites DIVERGE:
+
+| call site | what happens | what the operator gets |
+|---|---|---|
+| **BOOT** `main.go:120`, every boot, unauthenticated | `scd` dies before the registry, before `/v1/status`, **before it BINDS** — run dir empty, no `address` file, artefact untouched | under launchd `KeepAlive`, a **permanent crash loop** with the mission plaintext readable |
+| **ZEROIZE** `main.go:293-306` — this half is **LAST** | the key halves have already run; `net/http` recovers per connection | a bare **`EOF`**: no status, no body, no survivor list |
+
+**THE REACH NEEDS NO ADVERSARY.** `provision_ingest.go:74` shreds a prior run's COMPLETE ingested corpus at
+the start of **every** ingest, and `docs/00` §1 is a 64 GB box with a ~18-20 GB resident model (`docs/01` §1)
+— a 10 GB corpus is a 10 GB allocation plus 10 GB of `crypto/rand`. Sparse files are routine on macOS
+(`.sparseimage`, container VM disks, simulator images), and they are what turns the spike into process death.
+**The crash loop is self-sustaining: the one artefact that kills the process is the one the process would have
+had to destroy to stop killing itself.**
+
+### What §1–§8 got wrong, and it is the reviewer's — a NEW class, one level up from rows 1/3/5
+
+Rows 1, 3, 5 and 6 are one diagnosis rotating: *a destruction is gated on what it FINDS and never on whether
+finding that is the whole extension.* This is not that. **When a new caller repoints a helper at a new INPUT
+DOMAIN, nothing re-examines the helper's IMPLICIT PRECONDITIONS.** The size-proportional buffer was **sound**
+while its only input was `work.db` on a RAM scratch whose size the PRODUCT chose (`OpenSealed(…,
+scratchSizeMB)`). `24STAGE-P1`/`P2` — this unit — pointed the same helper at durable storage under an
+**operator-supplied** path with no documented constraint on its contents (`H-stg-1`). The helper did not
+change; **its precondition silently stopped holding**, and **no mutant can perturb a precondition that was
+never written down.** Every fixture artefact in §1–§8 is a ~40-byte literal, so no fixture here could tell a
+bounded destruction from an unbounded one.
+
+**And §7's obligation 5 is written on the wrong noun, which is the smaller half of the same lesson** (the
+builder's `§6`, and it is right): it is scoped to *"any byte reachable ONLY from outside the resolved staging
+root"*, so it is literally silent about a cost, about a nested mount, and about anything else the destruction
+may own. **The obligation is written on REACHABILITY and the property it wants is OWNERSHIP.** Recorded here
+rather than rewritten, because rewriting a frozen obligation to cover a row it was not written for is how a
+contract stops meaning what its gates observed.
+
+### FROZEN — the additional obligations
+
+7. **The destruction's WORKING SET is bounded, and it is O(1) in the artefact's size.** The overwrite streams
+   through a fixed buffer. It is a bound on the working set and **not** permission to skip the overwrite —
+   the overwrite-before-unlink is this unit's whole reason for existing (§1), and a fixed buffer that is never
+   written is a bare `os.Remove`, which is `24STAGE-P2` in one character.
+8. **An artefact the destruction cannot process is a REFUSAL that NAMES it** — the treatment obligations 4
+   and 5 already chose — **with the process ALIVE, the entry left where it is (not unlinked), `Gone`
+   reporting it NOT gone, the ordinary artefacts beside it still destroyed, and the call RETURNING**
+   (obligation 6, for a cost rather than for a fifo). **`ShredStagingDir` may not stop.**
+9. **The boot sweep cannot stop the appliance coming up.** `main.go:113-118` already decided this — *"a
+   refusal to boot does not destroy the survivor either, and it converts a leak into an appliance that can
+   never come up — the worse version"* — and **a panic in the sweep is that `log.Fatalf` reached by another
+   route.** The failure is REPORTED (`BOOT SWEEP FAILED`) and the daemon SERVES.
+
+**WHAT OBLIGATION 8 MAY NOT MEAN, and it is the anti-vacuity clause:** a bound achieved by refusing large
+artefacts is §7's refusal used as an excuse. A multi-gigabyte corpus is the ORDINARY case on this box, and
+refusing it brings down `provision_ingest.go`, which shreds one at the start of every ingest. **A size the
+volume cannot hold is not a corpus; a size it can is.** The two ends are pinned by fixture, not by prose.
+
+### What §9's gates observe
+
+| the input | result | gate |
+|---|---|---|
+| `ShredCorpusFile` over a 64 KiB artefact and over a 512 MiB SPARSE one (4096 bytes on disk) | both **destroyed and reported clean**, and the allocation difference is **< 8 MiB** | `G-PT-j` (`gates/zeroize-plaintext`) |
+| an ordinary artefact, hard-linked so its bytes survive the unlink | the bytes were **OVERWRITTEN**, not merely unlinked | `G-PT-j` |
+| `cryptoshred.Shred(StagingHalf)` over a staging dir holding an artefact of apparent size 2^52, beside a canary-bearing `corpus.db` | no panic, RETURNS inside 20 s, non-nil naming the artefact, the artefact still THERE, `Gone`=(false,…), and the ordinary corpus DESTROYED | `G-STG-l` |
+| the same half over a 512 MiB sparse artefact + sidecar | `nil`, no canary anywhere | `G-STG-l` control |
+| the **shipped `scd`** booted with that artefact in `--provision-staging-dir` | the daemon **BINDS**, its log says `BOOT SWEEP FAILED`, no Go panic in the log, and the ordinary corpus is destroyed | `G-STG-m` |
+| the same boot over an ordinary staging dir | binds — **and this is the HOST CERTIFICATION, run FIRST** | `G-STG-m` control |
+| a half whose `Destroy` or `Gone` does not return at all | `cryptoshred.Shred` still assembles a `ShredError` naming it | `G-SHRED-i` (`gates/zeroize-shred` §5) |
+
+**`G-STG-m`'s skip discipline is the design problem of this amendment, stated out loud because getting it
+wrong would be a false green over the defect itself.** *"The daemon did not come up"* is EXACTLY what the
+finding looks like — and also what a host with no `hdiutil` looks like. So the host is certified first by an
+identical boot over an ordinary staging dir; if THAT does not come up the gate skips having asserted nothing,
+and if it comes up and the subject does not, the difference between the two runs is one artefact.
+
+**And the sub-property with the longest reach is not in this unit at all**: obligation 8 makes THIS half safe,
+and `gates/zeroize-shred` §5 makes the composition safe against ANY half that dies — which currently holds for
+zero of the four. Both, or the finding is only half closed.
+
 ## Change log (`docs/06` §3)
 
 | # | Date | Change | Reason |
@@ -382,4 +468,5 @@ red under it; if only one does, the other has stopped observing.
 | 4 | 2026-07-29 | `G-STG-b`'s unshreddable artefact renamed `locked` → `aa-locked` (gate amended at acceptance, `docs/03` §4). | **The mutant pass found this gate half vacuous and it is the reviewer's.** `filepath.Walk` is lexical, so `locked/` was visited AFTER every `corpus.db*`; the mutant *"abort on the first artefact you cannot destroy"* therefore aborted last and `G-STG-b` STAYED GREEN over it (measured: `g-stg-b-the-sweep-stops-at-the-first-survivor` reported VACUOUS on the first pass). Named to sort first, all six artefacts survive the mutant and the gate reds. The gate's *"it did not abandon the rest"* half was unfalsifiable until this rename. |
 | 5 | 2026-07-29 | **§7 added: the CONTAINMENT AXIS.** One further obligation frozen (the destruction must not modify a byte reachable only from outside the resolved root; for a regular file, path containment does not establish that) and `G-STG-j` authored RED against it, with an anti-vacuity control that varies the LINK KIND. The one alternative fix it forecloses — unlink the extra name and report clean — is named in §7 with the argument, not left implicit. | OPEN-FINDINGS `24STAGE-P4` (HIGH), prover pass 39. **A reviewer defect, and the third rotation of rows 1 and 3:** row 1 checked the extension was whole, row 3 described it by TYPE and not only CONTENT, and §6's own fix then described containment by PATH and never by INODE. `IsRegular()` is RIGHT about a hard link — the classification is not what is missing. `G-STG-h`'s fixture holds the LINK KIND constant exactly as §4's five fixtures held the entry TYPE constant, and its own comment claims the mechanism does not matter while expressing the property with one mechanism. **There was no line to mutate:** all eleven of this unit's certified mutants perturb code that exists. |
 | 6 | 2026-07-29 | **§6's DIAGNOSIS corrected** (obligations unchanged): the defect is the shared MISCLASSIFICATION, not the sharing, and the independence §3 demands is TEMPORAL rather than structural. The stale `staging_shred.go:29-32` citation is now to the symbol. | **The BUILDER's correction and it is right** (`REPORT-24STAGE-P3-24SWEEP-P2-builder.md` §5(a), and §5(d) for the citation). §6 said one shared traversal *"is exactly what makes the two agree on a WRONG answer"*, which taken literally prescribes duplicating the walk — and two subtly different traversals is a worse defect in the same family, because then an artefact really can be shredded but not looked for. `Gone` re-reads the filesystem AFTER `Destroy`, so it can still disagree about anything the destruction failed to do. A reviewer diagnosis that pointed at the shape instead of at what the shape was asked. |
+| 8 | 2026-07-30 | **§9 added: the COST of the destruction.** Three obligations frozen (bounded working set · an unprocessable artefact is a REFUSAL that names it and does not stop · the boot sweep cannot stop the appliance coming up) and **two gates authored RED** — `G-STG-l` (the composed fourth half) and `G-STG-m` (**the shipped binary**, with the host certified by a control boot FIRST so the finding cannot present as a skip). §7's obligation 5 is recorded as written on REACHABILITY where the property is OWNERSHIP, and deliberately NOT rewritten. | OPEN-FINDINGS **`24STAGE-P5`** (HIGH), prover pass 40. **A reviewer defect and a NEW class, one level up from rows 1/3/5/6:** those are one diagnosis rotating about extension; this is *when a caller repoints a helper at a new INPUT DOMAIN, nothing re-examines the helper's implicit PRECONDITIONS.* The size-proportional buffer was SOUND for a RAM scratch whose size the product chose; **this unit** pointed it at an operator-supplied path. **Every obligation §1–§8 specifies the EFFECT and never the COST, and "is it gone" is scale-invariant** — so no fixture (all ~40-byte literals) and no correctness mutant could reach it, and a precondition that was never written down cannot be perturbed by anything. Measured on the shipped binary: `scd` dies at `main.go:120` before it binds, permanent `KeepAlive` crash loop, plaintext untouched — the exact outcome the comment eleven lines above that call claims to have avoided. |
 | 7 | 2026-07-29 | **§8 added: the destruction TERMINATES.** Obligation 6 frozen and `G-STG-k` authored **GREEN**, with its mutant (`!info.IsDir()`, the same word `g-stg-h` restores) certified RED. | Builder hole **`H-p3-2`**. The 24STAGE-P3 fix removed an unbounded hang from `/v1/operator/zeroize` and from the boot path as a SIDE EFFECT of obligation 1; the builder measured it (>4s, unbounded, on a fifo with no reader), said nothing gated it, and could not gate it itself. A property nothing observes is a property the next fix may trade away without knowing it — and `docs/03` §4 permits adding a gate at acceptance exactly when the acceptance exposes a hole in the protocol. |

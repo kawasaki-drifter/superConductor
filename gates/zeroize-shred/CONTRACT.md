@@ -179,9 +179,80 @@ partial shred.
 
 ---
 
+## 5. AMENDMENT — the report survives a half that DIES (`24STAGE-P5`, HIGH, prover pass 40)
+
+**The defect is in another unit. The sub-property with the longest reach is this one's, and it currently holds
+for ZERO of the four halves.**
+
+`shredFile` allocates the artefact's APPARENT size, so past the allocator the fourth half **panics**
+(`makeslice: len out of range`) and there is **no `recover()` anywhere in `cmd/scd`, `services/knowledge` or
+`core/cryptoshred`**. The staging half is **LAST** (`cmd/scd/main.go:293-306`), so the key halves have already
+run. MEASURED with this package's own `Shred` behind an `http.HandlerFunc`:
+
+| | |
+|---|---|
+| the key canary | `exists=false` — destroyed, irreversibly, moments earlier |
+| the staging corpus | `exists=true` — mission plaintext, readable |
+| the operator's response | **`EOF`**. No status, no body, no survivor list |
+| `ShredError` / `survivors` / `Unwrap` | **never assembled at all** |
+
+**A third outcome this composition has no vocabulary for: not destroyed, not survived-and-named, but *the
+destroyer died holding the pen*.** At the boot call site there is no recover at all and `scd` dies before it
+binds — a permanent `KeepAlive` crash loop.
+
+### What §1–§4 got wrong, and it is the reviewer's
+
+**The whole frozen surface is about ERROR VALUES, and it presumes a RETURN.** `Half.Destroy` is *"its error is
+never discarded"*; `Half.Gone` *"reports (false, nil) … and a non-nil error when it cannot tell"*; §3's rule
+that THE ORACLE IS THE OBSERVATION assumes there is a moment at which an observation is made. **A half that
+does not return has no error to discard and no observation to disagree with** — which is the same shape as
+`24ZERO-P3` one layer down (a function returning `void` cannot be caught by a rule about discarded errors),
+and this contract's own §1 says that sentence about somebody else.
+
+Nothing in `G-SHRED-a … G-SHRED-h` can see it, and the reason is in the fixture: `half()` builds `Destroy` and
+`Gone` out of *values*, so **every half in this package's gated space returns**. Nine certified mutants, all
+perturbing which error came back.
+
+### FROZEN — the additional obligation
+
+5. **`Shred` completes over a half that does not.** A half whose `Destroy` or `Gone` **panics** is a
+   **SURVIVOR** whose cause carries the panic value; the halves AFTER it are still attempted; the return is a
+   `*ShredError` naming it; and the panic **does not escape `Shred`**. No exported signature changes.
+
+**Forbidden #5.** Any path on which one half's failure to complete prevents the report from being assembled.
+The halves are independent destructions and the operator's remedy differs per half; a composition that loses
+the report loses the only thing that distinguishes *"your mission is destroyed"* from *"your key is gone and
+your plaintext is not"*.
+
+**THE ALTERNATIVE THIS FORECLOSES, and it is a decision rather than a deduction.** Make every half
+individually panic-proof. It is correct, and it is refused for the reason §2 already gives about the error
+variable in `provision.go`'s closure: it is **per-half, unobservable, and spread across three packages**, so it
+is one new half away from being false again — and this project has now added a fourth half once. The
+composition is the one place the property can be stated once and DRIVEN by a gate. What §5 does **not** decide
+is the mechanism (a deferred recover per half, a wrapper around the two calls, something else).
+
+**And it is not a licence to swallow.** `Unwrap` and the `errors.Is` chain `gates/operator`'s `G-OP-e` depends
+on must survive whatever wraps a half, and a clean composition must still return `nil`. Both are asserted in
+the same run as the finding.
+
+### What §5's gate observes
+
+| the halves | result | gate |
+|---|---|---|
+| a destroyed half, then a half whose `Destroy` PANICS, then a surviving half | no panic escapes; non-nil; `Survived` names the dying half **and** the one after it and **not** the destroyed one; the half after the dying one RAN; the panic's text is in the message | `G-SHRED-i` |
+| a half whose `Gone` PANICS | non-nil naming it — *"I cannot tell"* is never *"it is gone"*, for the case where the observation did not fail but stopped | `G-SHRED-i` |
+| three clean halves; and an ordinarily-failing half | `nil`; and `errors.Is(err, cause)` still true | `G-SHRED-i` control |
+
+**The recover in the FIXTURE is not the property**: an escaping panic kills the test binary and prints a stack
+trace instead of a finding, so the gate catches it in order to REPORT it, and `escaped` is the first thing
+every subtest asserts on.
+
+---
+
 ## Change log (`docs/06` §3)
 
 | # | Date | Change | Reason |
 |---|------|--------|--------|
 | 1 | 2026-07-29 | Contract authored; `core/cryptoshred` and `seal.PersistentKeyPresent` frozen before implementation. | OPEN-FINDINGS `24ZERO-P2` (HIGH, prover pass 34). The reviewer's design call is §2 — a package rather than an error variable in a `main` closure — recorded so it can be contested. The measurement that settles it: a planted `panic()` in that closure left every gate's verdict byte-identical, so a fix left there would be gated by nothing at all. |
+| 3 | 2026-07-30 | **§5 added: the report survives a half that DIES.** Obligation 5 frozen (a half whose `Destroy` or `Gone` panics is a SURVIVOR; the halves after it still run; the panic does not escape `Shred`) plus Forbidden #5, and `G-SHRED-i` authored **RED** with its controls GREEN in the same run. No exported signature changes. The alternative — per-half panic-proofing — is named in §5 with the argument against it rather than left implicit. | OPEN-FINDINGS **`24STAGE-P5`** (HIGH), prover pass 40, whose defect is in another unit and whose **longest-reach sub-property is this one's**: *no reachable half may prevent `Shred` assembling a `ShredError` naming survivors* — true for **zero of the four halves**. **A reviewer defect: the whole frozen surface is about ERROR VALUES and presumes a RETURN**, and `half()` builds every fixture half out of values, so the gated space was only ever *which error came back*. MEASURED with this package's own `Shred` behind an `http.HandlerFunc`: the key destroyed, the staging corpus readable, and the operator receives a bare **`EOF`** — `ShredError`, `survivors` and `Unwrap` never assembled. *The destroyer died holding the pen*, which is the same shape as `24ZERO-P3` one layer down and this contract's §1 says that sentence about somebody else. |
 | 2 | 2026-07-29 | **AT ACCEPTANCE, both the reviewer's errors: `G-SHRED-e` AMENDED and `G-SHRED-h` ADDED** (frozen gates, changed with reason — `docs/06` §3). `G-SHRED-e` now also drives a half whose `Gone` returns `(gone=TRUE, goneErr != nil)`; `G-SHRED-h` is a NEW gate with a STATEFUL fixture asserting `Gone` is asked after `Destroy` ran. Nine mutants recorded, **9/9 RED, each GREEN before its mutation**. §4's `G-SHRED-s` is confirmed a naming slip for `G-OP-e` (`H-shred-1`, and the builder was right to flag rather than assume). | **The builder found both, by hand-certifying `core/cryptoshred` against ten defect classes before trusting its green — 8 RED, 2 GREEN — and neither had been handed to it** (`REPORT-24ZERO-P2` §4.2, §4.3). `G-SHRED-e`'s fixture was `(gone=false, goneErr=EACCES)`: the error sat beside a bool that already refused, so the survivor was recorded by the `!gone` arm and the `gerr` arm was never needed. **MEASURED: `gerr = nil` immediately after `h.Gone()` left all seven gates `ok`, 7/7** — the gate named for the unobservable half could not observe it. The shape it missed is the one this round's own wiring produces written the obvious way: `present, err := seal.PersistentKeyPresent(...); return !present, err` turns `(false, err)` — I COULD NOT LOOK — into `(true, err)` — IT IS GONE, on every zeroize against a locked keychain. Re-certified both ways: `g-shred-e-observation-error-discarded` is **GREEN against the pre-amendment gate file and RED against the amended one**. `G-SHRED-h`: the contract's word is AFTER, it is load-bearing, and nothing held it — the builder measured the swap leaving all seven `ok`, because `half()` deliberately shares no state between `Destroy` and `Gone`. That independence is the right choice for the other gates and is exactly why they cannot see order, so the property got its own fixture rather than a change to theirs. |

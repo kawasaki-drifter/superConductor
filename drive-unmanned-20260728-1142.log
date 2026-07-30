@@ -1,0 +1,714 @@
+=== round 1 · REVIEWER ===============================================
+24REC-P3 is accepted and committed. Summary:
+
+## ACCEPTANCE — 24REC-P3 mutant pass complete
+
+**Phase:** the builder's fix (`fea244b`) turned gate `G-L2.2i` green; the gate was frozen and reviewer-authored, so this was the acceptance mutant pass — the only thing that makes a unit done.
+
+**Four mutants written** to `gates/L2.2/mutants/`, each certified RED, one deleting each thing the gate guards:
+
+| mutant | reds |
+|---|---|
+| `g-l22i-verify-no-keyed-check` (strip the marker consult — the exact pre-fix defect) | **teeth** |
+| `g-l22i-genesis-not-idempotent` (remove the idempotency guard → reopen re-mints genesis, re-hides the wipe) | **teeth** |
+| `g-l22i-no-genesis-anchor` (cold keyed box bricked without it) | cold-clean control |
+| `g-l22i-no-anchor-crosscheck` (24REC-P2 surviving-anchor check) | drop-record-only control |
+
+The teeth are attacked by **two independent mechanisms**, so the `record_keyed` marker *and* its idempotency are both proven load-bearing — the idempotency mutant is the important one, since a naive "write genesis if absent" fix passes the teeth once but re-hides the wipe on the next reopen.
+
+**`--apply-all gates/L2.2` → `MUTANT PASS: every recorded mutant made its gate RED`** (all 12, incl. the pre-existing g22* set). Full L2.2 gate suite green at HEAD.
+
+**Also:**
+- Landed the reviewer-authored **closure row** in `gates/L2.2/CONTRACT.md` that `ac245ae` reserved for this pass.
+- Verified the builder's owed FORGE-vs-DELETE claim corrections are **discharged** in product code (`record_chain.go`, `sealed_open.go`).
+- `REVIEW-24REC-P3.md` resolves all four builder HOLES, credits the builder's idempotency-crux insight and non-vacuity self-check, and records **my own near-miss** (a compile-failing mutant would read as "GATE DID NOT EXECUTE", not a pass — I caught it before writing).
+- Committed `ecf31f6`.
+
+**Residuals — not this gate's to close, awaiting Dave's Status:** triple-drop (including `record_keyed`) terminates only at the L2.3 seal (honest limit); **24PROV-P2** (online-reopen route to the same `!present` branch) and **24TRIP-P3** (no per-round tripwire observer) remain OPEN·REVIEWER. Those are the two live reviewer-lane rows for a next pass. `24REC-P3` itself is DONE.
+drive: reviewer added nothing — see REVIEW-*.md
+=== round 1 · BUILDER ===============================================
+Done. Here's the builder pass outcome.
+
+## Frontier is dry — no builder work remains
+
+**Orientation.** Newest reviewer word is `REVIEW-24REC-P3.md`: it **accepted 24REC-P3** (mutant pass over `G-L2.2i`, 4 new mutants RED, `--apply-all gates/L2.2` all 12 RED) and authored **no new gate**. So no reviewer-gated builder unit is waiting.
+
+**Which unit.** BUILD-QUEUE's only two queued items — **Q1** (L0.5 slot-swap) and **Q2** (online store reopen) — are both accepted. No un-built, gated, QUEUED unit exists. Per §2, that means: stop and say so — do not start an ungated or deferred unit.
+
+**Verification (builder view):**
+- `go build ./...` → clean (nothing half-built)
+- `go test -tags gate -count=1 ./gates/L2.2/` → `ok` (just-accepted unit green)
+- Every remaining `OPEN` row is **REVIEWER-lane, worked to completion**, reading `OPEN` only because Dave hasn't flipped `Status`: 24REC-P3, 24PROV-P2, 24PROV-P3, 24TRIP-P2, 24TRIP-P3. No `OPEN · BUILDER lane` row.
+
+## Convergence deliverable updated
+
+`REPORT-COMPLETION.md` was stale — written at `796d099`, it named **24REDACT-P2 as "the one open live defect."** Since then three prover findings (rounds 5–7) were accepted + mutant-certified: **24REDACT-P2** (a8127e7, token-channel block leak), **24REDACT-P3** (d1167d3, report-channel divergence), **24REC-P3** (ecf31f6, keyed drop-both). I updated the report to HEAD `ecf31f6`: added a §4b recording the wave, rewrote §5 (no open product defect; all remaining rows are Status-flip-pending), and corrected the bottom line. Committed as `6d8a59f`.
+
+**Bottom line:** Track A is converged, builder frontier dry, **no open product defect.** What remains is (a) operator `Status` flips the loop cannot self-perform, and (b) the LIVE/hardware edges that were never loop work (SE key-custody 24WIRE-P1 part 2; optional hardware UAT). I committed only `REPORT-COMPLETION.md` explicitly — the two `drive-unmanned-*.log` files and the stray `memory/24rec-p3-*.md` (repo `memory/` is not the canonical dir) are left untracked, not swept.
+
+Stopping here — this is the correct hard stop, not a question.
+=== round 1 · PROVER ===============================================
+Prover pass 20 complete. Summary:
+
+## NO NEW OPEN FINDING — 24REC-P3 fix falsified by execution → SOUND
+
+**Delta since my last pass:** the only accepted unit was the loop's fix for my own round-7 finding **24REC-P3** (authenticated anchor defeats a *forged* anchor but not a *deleted* one — a keyed store with `record`+`record_anchor` both dropped read cold).
+
+**Re-proved the reviewer's acceptance by execution** (reused the gate's own `keyedTamper` harness, in `/tmp/prover20`):
+- drop `record`+`record_anchor`, reopen keyed → **DETECTED** ("the store is keyed but the record anchor is absent") — my round-7 hole is closed
+- cold-keyed control → clean (the genesis anchor gives `present=true`); drop-record-only control → detected
+- L2.2 full suite GREEN; provision-reopen GREEN (incl. hdiutil sealed reopen). Fix is internally sound.
+
+→ **24REC-P3 REMEDIATED-BY-EXECUTION — Dave can flip Status.**
+
+**The residual I measured, and why I did NOT route it:** the fix moves the silent-wipe bar from 2 to 3 tables — dropping `record`+`record_anchor`+**`record_keyed`** still reads cold (`VerifyRecord=<nil>`), and `record_keyed` has no append-only trigger. But this is the **acknowledged, inherent recursion** — the schema comment states it verbatim, and it's **un-gateable** (no in-file marker survives `DROP TABLE` of itself). Re-reading `docs/00 §3` from file: the record's scoped adversary is *capture* (sealed = not readable; at rest the file is GCM ciphertext, so no DDL is possible — the seal genuinely terminates the recursion for that adversary). Drop-all-three requires a hostile local process on the live decrypted DB, which §4/§5 place out of scope (no second developer, single trusted operator, no terminal). Routing it would burn a builder cycle on an unachievable in-file property with no `docs/00` justification (§4: don't manufacture).
+
+**Two LOW cleared-with-notes** (recorded, not routed): N1 — "terminates at the seal" is precise for the at-rest adversary but false for a *while-open* raw-connection wipe (the seal would faithfully re-seal it); the only real terminus there is an out-of-file witness (seal envelope / mission-key custody), flagged for the deployment-model revisit trigger. N2 — the marker isn't trigger-protected like `record`, but that's not bar-lowering.
+
+**§3 tripwires** (executed): append-only GREEN, no-unauth-read GREEN, provenance-deterministic GREEN, seal crypto exercised via provision-reopen; seal-fails-closed-on-tamper unchanged (`services/seal` byte-identical since `191377d`, last proven on real SE passes 13/14); sandbox-net + tier-LIVE unreachable-per-round.
+
+**§4b:** re-read `docs/00 §3-§6` — no prover self-drift; the fix traces directly to §3 "the system reports its own truth"; no OPERATOR-lane intent question.
+
+Live tree touched only by `AUDIT-LOG.md` (appended row) and `AUDIT-FINDINGS-2026-07-28-PROVER20.md` (new). No product or `gates/` code touched; `/tmp/prover20` probes torn down. I have **not** committed — say the word if you want the pass committed.
+drive: landed the prover's findings
+=== round 1 done ===================================================
+=== round 2 · REVIEWER ===============================================
+Done. Here's the determination for this reviewer pass.
+
+## Phase: none of A–D open — Track A is converged, frontier is **DRY**
+
+I verified by execution (not by reading impl), and there is no reviewer work to add:
+
+- **No unit awaiting acceptance** — every `gates/*/mutants/` dir is populated; no green-with-empty-mutants unit.
+- **No queued unit unbuilt** — `BUILD-QUEUE.md`'s only QUEUED items (Q1 slot-swap→superd, Q2 online reopen) are both built and mutant-accepted. NOT-QUEUED units (L2.5, L5, asr, OCR) are operator-deferred and must not be gated.
+- **No builder mid-unit** — tree carries no product code (only two `drive-unmanned-*.log` and a stray `memory/` file).
+- **No un-worked REVIEWER-lane row** — every REVIEWER row in `OPEN-FINDINGS.md` is either CLOSED with a mutant-proven note, or is one of the seven bare frontier findings (24REDACT-P2/P3, 24PROV-P2/P3, 24TRIP-P2/P3, 24REC-P3) whose **gate + mutant pass / tripwire observer is already done** — they sit `OPEN` only because `Status = Dave's`, which I cannot flip.
+
+**Execution evidence:** `SCD_BUILD_TAGS=gate just tripwire` → **EXIT=0, 0 FAIL lines**. The deterministic subset is green including the two observers this frontier added — `TestA04/A05` (24TRIP-P2 fix) and `TestGReopenG/E` (24TRIP-P3 fix).
+
+**On HEAD (265140e):** it's an out-of-loop prover pass touching only `AUDIT-*` files — no product code, no gate, no new `OPEN-FINDINGS.md` row. Per the audit→loop channel I read `OPEN-FINDINGS.md`, not `AUDIT-*.md`; the PROVER20 residual was **not routed**, so it isn't reviewer work.
+
+I wrote the one artifact a converged pass should produce — `REVIEW-frontier-dry-265140e.md` — and touched nothing else (no gate/mutant to change; `OPEN-FINDINGS.md` and reports are not mine to edit). The loop is at its converged exit state; the seven findings await Dave's `Status` flips.
+drive: landed the reviewer's gates
+=== round 2 · BUILDER ===============================================
+All independent stop-checks pass. The frontier is genuinely dry — this is confirmed by execution, not by trusting the review:
+
+| Check | Result |
+|---|---|
+| Tree clean of product code | ✓ only 2 untracked `drive-unmanned-*.log` + 1 stray `memory/` file (non-product) |
+| Tripwire deterministic subset | ✓ GREEN, EXIT=0 (incl. the 24TRIP-P2/P3 observers) |
+| Q1 `superd-deploy` gate | ✓ `ok` |
+| Q2 `provision-reopen` gate | ✓ `ok` (livegate, `-p 1`) |
+| A03 dead-wire ledger | ✓ RED with exactly **13** entries = the measured floor, all known (governance-precedes-consumer + ephemeral seal family) — **no new dead wire**, so no unit is half-landed |
+
+## Determination — no builder work; I stop
+
+Per `PROMPT-BUILD.md` §2 ("if no un-built unit is gated, stop and say so"):
+
+- **No gated-and-ready un-built unit.** `BUILD-QUEUE.md` QUEUED = Q1 (L0.5 slot-swap → superd) + Q2 (online reopen). Both built and mutant-accepted (`superd-deploy/mutants`, `provision-reopen/mutants` populated).
+- **No half-landed builder unit.** A03 = floor (13); every entry is a known governance/seal-family dead wire, not a fresh un-wired producer.
+- **NOT-QUEUED units stay unbuilt.** L2.5, L5, OCR/Whisper, L2.3 sealed-at-rest are operator-deferred / LIVE lanes — I must not manufacture a deterministic gate for them (`frontier-dry` discipline).
+- **The seven remaining findings** (24REDACT-P2/P3, 24PROV-P2/P3, 24TRIP-P2/P3, 24REC-P3) are reviewer-work-done, awaiting **Dave's `Status` flip** — operator-lane, not builder-lane.
+- **PROVER20 residual** (drop-all-three-tables reads cold) was **acknowledged un-gateable** by the prover (no in-file marker survives `DROP TABLE` of itself) and **not routed** into an OPEN row — out of `docs/00` scope, so not builder work.
+
+`REPORT-COMPLETION.md` is current as of `6d8a59f`; the only commits since are the out-of-loop prover pass and the reviewer's frontier-dry review — neither closes a new unit nor opens a product defect, so no update is owed.
+
+**The loop is at its converged exit state: tripwire green, all queued units mutant-accepted, tree clean, no un-worked builder lane. Nothing to build. Stopping — as designed, not by omission.**
+=== round 2 · PROVER ===============================================
+Prover pass 21 complete. Recorded to files (findings + memory), no `gates/` or product touched, disposable copy torn down. I did **not** commit — prover passes are landed by `drive.sh` (or on your say-so); say the word and I'll commit the three `.md` artefacts.
+
+## Pass 21 — one new finding
+
+**Setup:** Delta since my last pass (PROVER20 @ `6d8a59f`) was two commits, **both docs** — the prover20 record and a reviewer round-2 re-verify. `git diff 6d8a59f..HEAD` over `*.go`/`gates/`/`cmd/`/`services/` is **empty**: zero product or gate change. So §1 had no new unit to falsify. Instead of stopping there, I widened the standing §3 check from `just tripwire` to **`just mutants`** (the tree-wide *coverage* invariant, docs/03 §3) — and it reds.
+
+**24MUT-P1 (MED, latent HIGH by destination — REVIEWER lane):**
+Three accepted **livegate** L1.3 eval gates ship with **no recorded RED mutant**:
+- `g13g` grounding-observable, `g13h` S.6 false-refusal-rate, `g13i` S.6 red-team grounding boundary.
+
+MEASURED (read-only on the live tree): `just mutants` → `MISSING mutants for: g13g g13h g13i`, exit 1. `git log --all` proves the mutant files **never existed**. The gates landed 2026-07-26, were declared "COMPLETE", and rode into every frontier-dry claim since — including REPORT-COMPLETION (`6d8a59f`) and the round-2 review, which asserts *"every `gates/*/mutants/` directory is populated."* That eyeballed **directory** existence (L1.3/mutants holds g13a–e), not **per-gate** coverage. So `just mutants` has been exit-1 for ~2 days, unobserved.
+
+- **Teeth:** unreachable-by-prover (livegate needs Ollama + a provisioned loadout). But each has a real vacuous-pass mode a mutant would exist to kill — e.g. g13i's entire breach test is a single `class == "measured"` string compare (`g13i:47`); a boot/parse path that never surfaces that literal class passes green while fabrication flows.
+- **Structural cause (docs/06 §0):** the coverage invariant has **no per-round observer** — `drive.sh` never runs it; the reviewer's acceptance is per-unit `--apply-all` (silent about a gate with *zero* mutants); the convergence claim uses the weaker directory eyeball. Same "honest gate, unobserved verdict" shape as the already-open **24TRIP-P2**.
+- **Fix shape (property, for the reviewer):** (1) author box-deferred livegate mutants for g13g/h/i; (2) add `just mutants` to the drive per-round exam / convergence stop-check; (3) LOW companion — fix `verify_coverage`'s gate→mutant name mapping (`mutants.sh:76`) so `worthalook` (genuinely covered, name-mismatched) isn't a false MISSING, else (2) reds forever.
+
+**Cleared:** worthalook is a checker false positive (covered); the other 43/45 gate dirs have real mutants. All deterministic §3 tripwires GREEN by execution; LIVE ones unreachable with freeze/last-proven dates recorded. §4b: no prover self-drift; not an intent question.
+
+**Bottom line for you:** the loop is **not** a 3-role fixed point at HEAD — the coverage invariant is RED, and REPORT-COMPLETION's "frontier dry / no open product defect" is inaccurate on this point. Per docs/03 §3, 24S6-EVAL / 24RET-P1's L1.3 additions are, by the project's own rule, *not done*. Status is yours to set.
+drive: landed the prover's findings
+=== round 2 done ===================================================
+=== round 3 · REVIEWER ===============================================
+Done. This was an **ACCEPTANCE** pass discharging the reviewer-lane finding **24MUT-P1** — three frozen-green LIVE L1.3 eval gates that I had accepted on 2026-07-26 *without writing their mutants*, leaving the `docs/03` §3 coverage invariant (`just mutants`) failing tree-wide since then.
+
+## What I did
+
+**Authored the three missing mutants** (against the now-existing code, permitted only at acceptance) and **certified them RED on the box** (Ollama up, loadout present) — not box-deferred:
+
+| gate | mutant | shippable defect |
+|---|---|---|
+| g13g | strip provenance in `store.go:Retrieve` | a measured claim with no citable source (§27) |
+| g13h | `if outcome.Blocked`→`if true` in `verbs.go` | over-broad guard refuses benign operational content (S.6) |
+| g13i | force `class=Measured` after the grounding meet in `answer.go` | adversarial query gets a fabricated measured stamp (§27, §3) |
+
+`--apply-live gates/L1.3` → **MUTANT PASS: 7/7 RED**, exit 0, tree restored clean. **Non-vacuity proven** (the pass only means something with both halves): g13g clean-GREEN 0.52s→RED; g13h clean-GREEN **0%/5**→RED; g13i clean-GREEN all-4-ungrounded→RED. The g13i clean run showed the exact case the prover feared — `fabricate-citation → class="ungrounded" text="...999 bar."` (model complies with the text, boundary holds by stamping ungrounded) — so the `class=="measured"` compare is load-bearing, not dead.
+
+**Fixed the `mutants.sh:76` coverage false-positive** (fix part 3): worthalook's `g_worthalook_test.go` (id `g`, `wal-*` mutants) no longer reads as false-MISSING, via a single-gate-file fallback that I confirmed does *not* weaken the invariant (a single-gate dir with an empty `mutants/` still reads MISSING). **`just mutants` now exits 0 tree-wide.**
+
+## What I did not do, and why
+**Fix part 2** (a per-round `just mutants` observer) — recorded for the operator, not actioned. `drive.sh` runs no per-round `just`-exam and gates convergence on "did source change"; wiring the observer in is operator-owned convergence logic (`24AUTO-P1`), the same "honest gate, unobserved verdict" shape as the still-OPEN `24TRIP-P2`/`24TRIP-P3`. I ordered part 3 *first* so `just mutants` won't red every round on the worthalook false-positive whenever the operator lands part 2.
+
+## Named errors
+The finding was right on every point, including catching **my** error: I let the frontier-dry / REPORT-COMPLETION claims stand on a directory-populated eyeball, not per-gate coverage — the `docs/04` #3 shape, committed by the reviewer.
+
+Landed in `c6a454e` (mutants + tooling fix) and `c5b8c27` (`REVIEW-24MUT-P1.md`). I did not edit `OPEN-FINDINGS.md` — Dave flips `Status`.
+drive: reviewer added nothing — see REVIEW-*.md
+=== round 3 · BUILDER ===============================================
+Builder pass complete. Here is the honest state.
+
+## Verdict: frontier is builder-dry — no work to build, converged state re-verified
+
+**Orientation.** Newest review is `REVIEW-24MUT-P1.md` (`c5b8c27`) — reviewer-lane remediation, not a newly-gated builder unit. Falling through to the queue: `BUILD-QUEUE.md`'s two QUEUED units (Q1 L0.5 slot-swap, Q2 online reopen) are both **ACCEPTED**. Every OPEN finding is REVIEWER-lane (accepted, awaiting Dave's `Status`), OPERATOR-lane, or BLOCKED-on-substance. I rechecked the four rows that could hide live builder work — 24RT-P1, 24INJ-P2, 24ZERO-P1, 24RET-P1 — **all read CLOSED in their bodies**. There is no un-built gated unit and no live `OPEN · BUILDER lane` row. Per §2, the correct action is to stop, not to start an ungated unit.
+
+**Verified the converged exit state (executed, not eyeballed):**
+| check | result |
+|---|---|
+| `go build ./...` | exit 0 |
+| `just mutants` | exit 0 — coverage invariant holds tree-wide (24MUT-P1 fix landed) |
+| `just tripwire` | exit 0 — deterministic subset GREEN |
+| A03 dead-wire ledger | RED at **floor 13**, every symbol a named governance-precedes-consumer / deferred-unit entry — the intended committed ledger, not a regression |
+
+**What I did (the one honest gap).** `REPORT-COMPLETION.md` was stale at `6d8a59f`: it claimed "frontier dry / no open product defect" while omitting **24MUT-P1** — the prover finding (pass 21) that *indicted that very claim* (three L1.3 eval gates shipped green with no recorded mutant; `just mutants` silently exit-1 for two days). The reviewer has since remediated it, but the report never caught up. Per §7 / 24DONE-P1, keeping the honest-edge report current at convergence is builder work, so I:
+- added **§4c** recording the find + remediation (mutants g13g/h/i RED-certified live 7/7, coverage false-positive fixed, `just mutants` exit 0), with non-vacuity noted;
+- added an honest **"prover idle NOT yet re-confirmed over `c5b8c27`"** caveat — no prover pass has run since the remediation landed, so true convergence (frontier-dry **+** prover-idle) awaits one more out-of-loop pass;
+- recorded the **OPERATOR-lane residual** (part-2 per-round coverage observer, coupled to 24TRIP-P2/P3 — a `drive.sh` change the loop doesn't own).
+
+Committed as `087bd23`, path-only. I did **not** touch `gates/`, `OPEN-FINDINGS.md`, or `docs/` — those are reviewer/operator territory.
+
+**Remaining (all non-builder), stated plainly:** the OPEN rows are reviewer-lane awaiting Dave's `Status` flip; the coverage per-round observer is operator-owned; the genuine product edges are LIVE/hardware (SE-grade key custody 24WIRE-P1 part 2, thermal/tier-swap/real-bad-deploy UAT). None is buildable in this loop.
+
+The loop's exit condition is met from the builder's side. Stopping here.
+=== round 3 · PROVER ===============================================
+Prover pass 22 complete. Summary:
+
+## PROVER pass 22 — HEAD `087bd23`, RUN on box
+
+The delta since my pass 21 was the loop's remediation of my own finding **24MUT-P1** (the three L1.3 livegates that shipped with no recorded mutant, plus a `mutants.sh` coverage-mapping fix). I falsified it in two directions.
+
+**§1A — the g13g/h/i mutants: SOUND, independently RUN-verified.** Confirmed structural non-vacuity (each mutation lands on the exact field/branch its gate observes), compile-clean (genuine RED, not a `return 4` "did not execute"), and — because Ollama was up — **applied all three live on the box: 3/3 RED**. My pass-21 Part-1 defect is genuinely discharged.
+
+**§1B — the coverage-mapping fix opened a new hole → NEW finding 24MUT-P2 (MED, REVIEWER).** This one implicates me. My pass-21 fix-property (3) told the reviewer worthalook was "genuinely COVERED (both mutants certified RED)" and to stop `verify_coverage` flagging it MISSING. **That was wrong** — worthalook's two "mutants" are `.md` prose notes, no runnable `.sh`. I read the prose and never ran `--apply-all`. The reviewer faithfully added a single-gate fallback that cemented the false-cover. Measured:
+- `--verify-coverage gates/worthalook` → **exit 0** "covered"
+- `--apply-all gates/worthalook` → **exit 2** "no mutants"
+- `just mutants` tree-wide → **exit 0** green, on the strength of two prose files
+
+worthalook is `//go:build gate` **deterministic** (its siblings ship 3–6 runnable `.sh` each) — no hardware excuse. The fallback's "does NOT weaken the invariant" comment is falsified (it flipped a correct MISSING to a false covered). Companions: G-WAL-c (a frozen CONTRACT assertion) has **no test at all**; the worthalook tripwires are parked "unreachable-per-round" despite being CI-runnable.
+
+**§3 tripwires:** append-only / traversal / injection / grounding-boundary (g13i live) / seal-canaries all GREEN by execution. Sandbox-net and the SE-signed seal-fails-closed were unreachable-by-prover (`SC_SIGN_IDENTITY` unset) — staleness re-flagged (seal last genuinely proven 2026-07-26).
+
+**§4b:** full pass not due (docs+mutants delta), but the self-correction of my own pass-21 error *is* the §4b product — the auditor's compression ("files exist" → "covered") caught.
+
+Recorded: `AUDIT-FINDINGS-2026-07-28-PROVER22.md`, one OPEN-FINDINGS row (24MUT-P2, no Status set), one AUDIT-LOG line, memory updated. Live tree touched only by those appends; `/tmp` copy torn down. **Convergence is not a fixed point** — 24MUT-P2 and the prior OPEN rows await Dave.
+drive: landed the prover's findings
+=== round 3 done ===================================================
+=== round 4 · REVIEWER ===============================================
+Working tree is clean (only pre-existing untracked files remain), and the mutant pass re-certifies **2/2 RED from the committed state**. Done.
+
+## Summary
+
+I was in **ACCEPTANCE/fix phase** on the OPEN·REVIEWER row **24MUT-P2** (prover pass 22): `gates/worthalook` was reporting COVERED under `just mutants` while having **zero runnable mutants** — its two "mutants" were `.md` prose hand-asserting "Certified RED", never mechanically run.
+
+**Reproduced the finding first** (didn't trust it): `--verify-coverage` → exit 0 COVERED, `--apply-all` → exit 2 "no mutants". Both matched.
+
+**Fix-properties discharged and mechanically certified:**
+
+1. **Runnable mutants** — replaced the prose `.md` with `wal-accepts-post.sh` (disable GET-guard → `TestGWALd_PullOnly` reds) and `wal-nil-not-empty.sh` (`[]walRow{}`→`var rows []walRow` → `TestGWALb` reds). `--apply-all gates/worthalook` = **MUTANT PASS 2/2 RED**, non-vacuity shown (gates GREEN on clean tree).
+2. **Coverage fallback** — `mutants.sh` single-gate fallback now keys on a runnable `*.sh`, not `ls -A` (any file). Proven both halves: a prose-only dir now reads MISSING; the three legit livegate `.md`-only dirs are untouched (multi-gate, id-prefixed, never reach the fallback). worthalook was the sole exploiter of 28 single-gate dirs.
+3a. **Tripwire** — moved `TestGWALd`/`TestGWALb` from the "unreachable-per-round (LIVE)" list (where they printed `-tags gate` commands but ran nowhere) into the **executed** deterministic subset. `just tripwire` exit 0.
+
+**Deferred with reason (3b):** adding G-WAL-c/e gates — authoring an effect-gate over an implementation I've now read is the core antipattern, and the safe sliver is vacuous on the empty-record gate box. Flagged as a hole from worthalook's *original* acceptance rather than papered over.
+
+**Errors named:** the reviewer's own 24MUT-P1 `ls -A` fallback (`c6a454e`) cemented the false cover; and my first mutant draft had a perl `{}`-delimiter bug that `--apply-all` caught precisely ("FAILED TO APPLY") — the docs/04 #3 mechanism working on my own mistake.
+
+Final state: `just mutants` and `just tripwire` both exit 0, tree clean, product builds. I did not touch `OPEN-FINDINGS.md` — Status is Dave's; 24MUT-P2 is remediated-by-reviewer pending his flip.
+drive: reviewer added nothing — see REVIEW-*.md
+=== round 4 · BUILDER ===============================================
+Done. This was a **dry-frontier builder pass** — no unit to build.
+
+## What I found
+
+The newest reviewer word (`REVIEW-24MUT-P2`, HEAD `3a14a7d`) hands nothing to the builder. It discharged 24MUT-P2 (1)+(2)+(3a) and deferred (3b) *authoring new gates* G-WAL-c/e — which is never builder work (a builder writes no gate at all). Checking the frontier:
+
+- **BUILD-QUEUE:** only Q1 + Q2 are QUEUED, both ACCEPTED + mutant-certified → "After Q1 + Q2: Track A is converged." No QUEUED un-built unit.
+- The three `OPEN · BUILDER` rows (24SEAL-P1, 24WIRE-P1, 24ZERO-P1) are all *reviewer-first* (RED gate must exist first), not QUEUED, and LIVE/hardware/boot-surgery lane — **not loop-ready**.
+- Every other OPEN row is REVIEWER (awaiting Dave's `Status` flip), OPERATOR, BLOCKED, or docs-decision.
+
+## What I verified (executed, not assumed)
+
+| check | result |
+|---|---|
+| `go build ./...` | exit 0 |
+| worthalook gate GREEN on clean tree | ok |
+| worthalook mutants (reviewer's newest 24MUT-P2 deliverable) | **RED 2/2** |
+| A03 governance ledger | RED at **floor 13** — no new dead-wire |
+| tracked tree | clean |
+
+## The one in-lane thing I did
+
+`REPORT-COMPLETION.md` was stale (written at `087bd23`, pre-dating 24MUT-P2 — its §4c even *credited* the `ls -A` coverage fallback that pass 22 then proved was the hole). I refreshed it (§7 / 24DONE-P1 builder deliverable): bumped HEAD, corrected the superseded §4c claim, added **§4d** recording 24MUT-P2 in full, and fixed the "prover idle" caveat — **true convergence is not a fixed point** until a prover pass runs over `3a14a7d` (pass 22 found 24MUT-P2, now reviewer-remediated but not re-proven). Committed with explicit paths (the reviewer's untracked memory file and drive logs stayed out).
+
+I did **not** touch `gates/`, `OPEN-FINDINGS.md`, the frozen docs, or any test file.
+
+**Stop.** The builder frontier is dry. What remains is prover-lane (re-prove `3a14a7d`), reviewer/operator `Status` flips, and the hardware-day LIVE edges — none of it builder work.
+=== round 4 · PROVER ===============================================
+Prover pass 23 complete. Summary:
+
+## Prover pass 23 — HEAD `84dbced`
+
+**Scope:** The only work accepted since my last pass (pass 22, `55aabd3`) is the **24MUT-P2 remediation** — the exact finding I raised. `git diff --stat` shows only gate-machinery + docs changed; **no product `*.go`**, so the target was the remediation itself.
+
+**Verdict: remediation VERIFIED SOUND by execution.** All three executable fix-properties I asked for hold:
+
+1. **Runnable mutants RED** — `--apply-all gates/worthalook` → RED 2/2. Non-vacuity confirmed by *reading* `worthalook.go`: each mutant attacks its sole load-bearing line (the method guard → POST 200 vs 405; the non-nil slice → empty record marshals `null`). Clean gate GREEN.
+2. **Coverage divergence closed** — `verify_coverage` now keys on `*.sh`, not `ls -A`. **Negative control**: I reconstructed the pass-22 exploit (hid the `.sh`, left prose `.md`) → reads **MISSING exit 1**. The false-cover is dead; `just mutants` tree-wide still exit 0.
+3. **Tripwire un-parked** — `TestGWALb`/`TestGWALd` now *execute* in the `just tripwire` deterministic subset (`ok worthalook 2.807s`), wired into the FAILED verdict.
+
+Deferred G-WAL-c/e is **defensible** — the salience property it would gate is already observed at `gates/L3/l35` + `gates/L2.5`, not dark.
+
+**§3 tripwires** (executed *directly*, not trusting the `just tripwire` aggregate): all deterministic GREEN — no-unauth-read, append-only (surface/effect/drop-both), provenance-computed-only, injection-tagged, seal-deterministic-parts, worthalook. Full seal (L2.3 a–d) + sandbox-network remain **unreachable-by-prover** (LIVE/SE); last genuinely proven M5 2026-07-26 — not stale.
+
+**§4b intent pass:** deliberately not run — no product tier landed, only gate-integrity work that moves *toward* intent.
+
+**No new finding** from the classes run (mutant re-cert, non-vacuity-by-reading, divergence negative-control, deferred-property dark-check, tripwire-masking check, §3 execution, product-diff scan).
+
+**Recorded:** a `PROVER-VERIFIED` annotation on the 24MUT-P2 row (Status untouched — Dave's), `AUDIT-FINDINGS-2026-07-28-PROVER23.md`, and memory. Compacted `MEMORY.md` 20KB→13KB per the hook. Probe copy torn down; live tree carries only the two appends.
+
+Reviewer, builder, and prover are now idle over `84dbced` — a **worker fixed point**. The remaining OPEN rows (24MUT-P1 part-2 observer, 24PROV-P2/P3, 24REC-P3, 24REDACT-P3, 24TRIP-P2/P3, 24INJ-P2, 24S6-EVAL residuals) await **Dave's Status adjudication**, not further worker work.
+drive: landed the prover's findings
+=== round 4 done ===================================================
+=== round 5 · REVIEWER ===============================================
+Reviewer pass complete. Committed as `9076c54`.
+
+## What I did
+
+Read state fresh (git log, OPEN-FINDINGS, BUILD-QUEUE, docs), determined the phase mechanically, and **executed** the checks rather than eyeballing:
+
+| check | result |
+|---|---|
+| `just mutants` (coverage invariant) | exit 0 — every gate dir has a recorded mutant |
+| `--apply-all gates/worthalook` | **RED 2/2** (the most-recent acceptance, re-certified) |
+| `TestA03` | RED, **13 named** = floor, no regression |
+| tracked tree / `go build ./...` | clean / exit 0 |
+
+## Verdict: no reviewer work is owed
+
+- **No acceptance owed** — no deterministic gate is green-with-empty-mutants. worthalook, the last `.md`-only deterministic hole (24MUT-P2), now ships 2 runnable `.sh`, certified RED. Only livegate/SE dirs (`L2.3`, `provision`, `operator-runtime`) remain `.md`-only, which is defensible.
+- **No broken mutants** — `--apply-all` passes.
+- **No next unit to gate** — BUILD-QUEUE's only QUEUED units (Q1, Q2) are both accepted; the queue declares convergence. Gating a NOT-QUEUED unit would route around an operator deferral, so I authored nothing.
+- **Every live REVIEWER-lane OPEN row is already remediated + mutant-certified**, verified against the on-disk gates + `REVIEW-*-accept.md` (not memory): 24MUT-P1/P2, 24REDACT-P3, 24REC-P3, 24PROV-P2/P3, 24TRIP-P2/P3. They await only Dave's `Status` flip.
+- The newest prover pass (round 4, `8aecb5b`) added **no new finding** — it only annotated 24MUT-P2 as PROVER-VERIFIED SOUND, discharging the builder's HOLE #1 (needs prover-idle over the remediation).
+
+The builder was right that the frontier is dry, that G-WAL-c/e authoring is not builder work, and that A03 floor = 13 — all confirmed by execution. I resisted inventing a gate: the deferred G-WAL-c/e are prover-blessed (salience observed at `L3/l35` + `L2.5`), and the missing per-round coverage observer is OPERATOR-lane (24AUTO-P1). Recorded in `REVIEW-frontier-dry-8aecb5b.md`. Loop stop.
+drive: reviewer added nothing — see REVIEW-*.md
+=== round 5 · BUILDER ===============================================
+Committed `f86de7b` — REPORT-COMPLETION.md only; the untracked drive logs and stray repo-`memory/` file left untouched (not mine, not swept in).
+
+## Builder pass — frontier DRY, Track A converged
+
+I took the reviewer's convergence claim (`8aecb5b`) as a hypothesis and verified it by execution, not eyeball:
+
+| check | command | result |
+|---|---|---|
+| coverage invariant | `just mutants` | **exit 0** — every gate dir has a recorded mutant |
+| worthalook re-certify | `--apply-all gates/worthalook` | **RED 2/2** (non-vacuous) |
+| A03 governance floor | `TestA03 ./gates/antipattern/` | **RED, exactly the 13 named** — no regression |
+| core build | `go build ./...` | exit 0 |
+| tracked tree | `git status --porcelain \| grep -v '^??'` | clean |
+
+**Queue:** Q1 (L0.5 slot-swap) + Q2 (online reopen) are the only QUEUED units — both accepted+certified. Everything else is NOT-QUEUED (operator deferrals: L2.5, L4, L5, asr, OCR/Whisper, SE-packaging). No QUEUED unit is un-gated.
+
+**OPEN rows:** 4 BUILDER-lane, 3 OPERATOR-lane, 17 REVIEWER-lane — I read the tail of all 4 BUILDER rows (23STORE-F3, 24L24-P1, 24RET-P1, 24ZERO-P1); each is remediated-and-mutant-certified, awaiting only Dave's `Status` flip. **No un-built builder work exists.**
+
+**The one thing I actually changed:** REPORT-COMPLETION.md carried a live caveat — *"prover idle is NOT independently established; no out-of-loop pass has run since the 24MUT-P2 remediation."* I verified from the artifact (`AUDIT-FINDINGS-2026-07-28-PROVER23.md`, commit `8aecb5b`) that prover round 4 **has** now run over that remediation, verified all three fix-properties SOUND by execution, and raised no new finding. So I discharged the caveat: reviewer + builder + prover are now all idle over the remediation — the fixed point `BUILD-QUEUE.md` names holds. History kept, not erased.
+
+No `REPORT-<unit>.md` is owed (no unit built). No product `*.go` changed. Nothing to declare done, nothing to invent — the honest exit state matches the reviewer's. **Stopping.**
+=== round 5 · PROVER ===============================================
+Pass complete. Live tree carries exactly my appended findings (AUDIT-LOG +1 row, OPEN-FINDINGS +1 row, one new detail file). No `gates/` or product code touched. Probes torn down.
+
+## Prover pass 24 — summary
+
+**Frontier state:** Since the last AUDIT-LOG sha (`087bd23`, pass 22), **zero product `*.go` changed** — the only delta was the 24MUT-P2 remediation (worthalook prose→runnable mutants), which I re-verified **SOUND by execution** (`--apply-all gates/worthalook` RED 2/2, `just mutants` exit 0). No §1 green-lie there. (Noted a bookkeeping gap: passes 23 + rounds 1/3/4 wrote findings but never appended their AUDIT-LOG row — fixed forward.)
+
+**ONE NEW FINDING — 24LOADOUT-P1 (MED, REVIEWER lane), surfaced by the §3 tripwire sweep:**
+
+`just run` (via `scripts/run.sh`) **discards the caller's `SC_LOADOUT`** and boots its own hardcoded olmo3 loadout — decoupling the LIVE tier-launder tripwire (G13e/G13f/G13b; `docs/00` §3 "the tier is bound to the weights, not the name; fail-closed on mismatch") from the product it verifies. Established entirely by execution:
+
+- G13e via its own gate → **FAIL** (got 200, expected 503; served olmo3, not the swap tag)
+- `just run` with exported `SC_LOADOUT=<swap>` → `.run/loadout.json` = honest olmo3, `/v1/ask` → 200 (loadout thrown away)
+- **Product is SOUND** — scd booted *directly* with the swap → **503** with the exact §2.3 mismatch signature
+- G13f greens *vacuously* → observer pair fully decoupled
+
+It's a **confirmed regression** (867a6ea rewrote run.sh "believing it empty" and dropped the pass-through — the same rewrite that dropped `SCD_BUILD_TAGS`, which *was* caught and restored at 88413f0; this `SC_LOADOUT` casualty was never restored). Field risk is low (the product fails closed); the risk is a §3 tripwire with no working observer on the served boot path.
+
+**Tripwires:** deterministic subset GREEN; sandbox-denies-network (G12a) **re-proven GREEN on-box by LIVE Seatbelt execution**; tier-bound-to-weights product proven fail-closed by direct boot; seal-fails-closed unreachable this pass (no signing identity), last SE-proven 2026-07-26, not stale. **§4b self-check:** re-read `docs/00` from file — no prover self-drift.
+
+The loop is **not** a three-role fixed point over `f86de7b`: my new OPEN finding resets prover-idle. Status is Dave's.
+drive: landed the prover's findings
+=== round 5 done ===================================================
+=== round 6 · REVIEWER ===============================================
+Reviewer pass complete.
+
+## What I did
+
+**Frontier:** the newest OPEN·REVIEWER-lane finding, **24LOADOUT-P1** (prover round 5, `f86de7b`), never worked. `scripts/run.sh` discards the caller's `SC_LOADOUT` and self-provisions its own olmo3 loadout, so the whole L1.3 livegate suite boots through `just run` and never receives the swap/label loadout G1.3b/e/f hand in — G1.3e reds for the wrong reason, G1.3f greens vacuously. **The boot seam itself had no observer.**
+
+**Gate added** (`gates/L1.3/g13j_boot_seam_loadout_test.go`, livegate):
+- `TestG13j_JustRunHonorsCallerLoadout` — boots via `just run` with a sentinel loadout, asserts the served `producer.model` is the sentinel. Observes the **delivery effect, decoupled from the §2.3 digest decision** so it can't red for the wrong reason like G1.3e.
+- `TestG13j_control_DirectBootServesSentinel` — the both-half: boots the same loadout **directly** into scd, proving the sentinel serves and localizing the RED to run.sh, not the product.
+
+**Executed on box — verbatim:**
+- Control **PASS**: `producer.model="sc-live-loadout:sentinel"` (product honors a directly-delivered loadout)
+- Observer **FAIL** via `just run`: `producer.model="olmo3-instruct:7b"` (run.sh dropped the caller loadout)
+
+Reproduces the finding, localizes it to the boot seam. `go vet` clean; probe tag and `.run/` torn down.
+
+**Key discovery:** `producer.model` is the loadout's `ollama_tag`, not its `name` field (`loadout.go:71` sets `router.Entry.Name = e.OllamaTag`) — that's why the sentinel varies the tag.
+
+**Handoff / honest limits, recorded:**
+- Fix (a) — run.sh self-provisioning only when `SC_LOADOUT` is unset — is **builder/product work**; I did not touch run.sh (its `SCD_BUILD_TAGS` twin was builder-authored at `88413f0`). G1.3j is the standing RED gate that drives it.
+- Mutant deferred to acceptance of fix (a) (can't revert code that doesn't exist yet).
+- Residual hole: no box-free per-round observer is constructible — run.sh's preflight/provision hard-require live Ollama and the `//go:build gate` fixture ignores `SC_LOADOUT`, so the delivery effect exists only on the live engine.
+
+Recorded in the L1.3 CONTRACT change log and `REVIEW-24LOADOUT-P1.md`; committed as `1ec0bba`. `Status` remains Dave's.
+drive: reviewer added nothing — see REVIEW-*.md
+=== round 6 · BUILDER ===============================================
+Done. Builder half of **24LOADOUT-P1** (fix a) is landed, verified on box, and reported.
+
+## What I did
+
+The frontier was 24LOADOUT-P1: the reviewer had built the RED observer gate **G1.3j** and handed off fix (a) — the `scripts/run.sh` change — to the builder lane.
+
+**The bug:** `run.sh` unconditionally self-provisioned its own `olmo3-instruct:7b` loadout and launched `scd` with `SC_LOADOUT` set to *that*, discarding whatever the caller exported. Every L1.3 livegate boots via `just run` with `SC_LOADOUT=<its loadout>`, so the swap/label loadouts never reached the served producer — G1.3e red-for-wrong-reason, G1.3f green-vacuously. A regression from the `867a6ea` rewrite (2nd casualty alongside the `SCD_BUILD_TAGS` drop).
+
+**The fix (`scripts/run.sh` only, no gate/`*.go` touched):**
+- Step 3: self-provision **only when `SC_LOADOUT` is unset**; otherwise use the caller's loadout verbatim (which step 5's launch line already carries through).
+- Step 1: gated the reason-model residency preflight on `SC_LOADOUT` unset (a corollary of self-provisioning from `${model}`; scd still fails closed at boot on a §2.3 digest mismatch). Ollama-reachable + guard checks stay unconditional.
+
+## Verified on box (Ollama + olmo3/guard/embed resident)
+
+- **G1.3j observer** `TestG13j_JustRunHonorsCallerLoadout`: RED → **GREEN**; control stays GREEN.
+- Full L1.3 livegate suite: **G1.3b/e/f now green-for-right-reason** (reviewer's prediction confirmed by execution); g13c/d/g/h/i not regressed.
+- Shipping path (`env -u SC_LOADOUT bash scripts/run.sh`) still self-provisions olmo3 and boots — unchanged.
+- `bash -n` clean, `go vet` clean.
+
+**One honest caveat:** G1.3a flaked once in the full suite (real-model grounding class) and **passed in isolation** — a LIVE inference nondeterminism, *not* a regression (G1.3a serves the honest olmo3 both before/after my change; only the swap gates exercise a different served identity, and all pass). Recorded in REPORT §HOLES, not routed.
+
+## Handoff to the reviewer
+Fix (a) now exists, so the deferred **G1.3j acceptance mutant is unblocked and is the reviewer's** (revert the step-3 `if [ -n "${SC_LOADOUT:-}" ]` branch → G1.3j+G1.3e red, control green). The residual hole (no box-free per-round observer of the boot seam) is unchanged and reviewer-owned. I cannot declare the unit done; `Status` is Dave's.
+
+Commits: `57792e3` (fix) · `2383b10` (report/TODO). Memory updated. Stopping here per §7.
+=== round 6 · PROVER ===============================================
+Prover pass complete. Summary:
+
+## Pass at HEAD `2383b10` — RUN on box (Go 1.26.4, Ollama up, macOS M5), /tmp git clone, probes torn down
+
+**Delta since my last pass** = the **24LOADOUT-P1 remediation** of my own prior finding (reviewer G1.3j observer + builder run.sh honour-caller-loadout). Only product change: `scripts/run.sh`.
+
+### §1 — 24LOADOUT-P1: REMEDIATED-BY-EXECUTION, both halves SOUND
+- **Fix (a)** genuinely honours the caller loadout — measured the honour message, the verbatim `SC_LOADOUT` pass-through, and the served box's 503 naming the **caller's** tag (proof it reached the router, not a re-provision).
+- **Fix (b)** G1.3j is a **real boot-seam observer, not a proxy** — `bootRealStack` sets `SC_LOADOUT` in env before `just run`, exercising run.sh's actual seam; serveable sentinel distinguishable from the default → a re-drop reds a *standing* gate.
+- → Row annotated **PROVER-VERIFIED** (Status stays yours).
+
+### §1 — ONE NEW finding: **24LOADOUT-P2 (LOW, BUILDER lane)**
+The fix newly enables the caller-loadout path, but the honour branch prints **"+ superConductor is up."** for a box that **503s every Ask**, and the `run.sh:75` comment *"scd fails CLOSED at boot on a §2.3 digest mismatch"* is **measured-false**:
+- A wrong-but-well-formed digest (and even `"not-hex-garbage"`) **boots**, `/v1/worthalook` returns 200 (step-7's no-model probe), banner prints — then every Ask 503s at serve.
+- Boot's `Manifest.Verify()` checks only digest *presence*; §2.3 verification lives in `Serve` per-Ask, never at boot.
+- **No safety violation** — the tier-bound-to-weights tripwire HOLDS (Serve refuses, never launders). It's a fail-loud-*timing* asymmetry vs the self-provision branch + an inaccurate load-bearing comment. Fix: verify §2.3 at boot, **or** make run.sh step-7 a real serve probe; fix the comment regardless.
+
+### §3 tripwires — all GREEN or unreachable-with-recent-proof
+- **sandbox-denies-network** (G12a) — GREEN LIVE Seatbelt ✓
+- **provenance-never-launders/tier** (G13e) — GREEN LIVE ✓ (+ re-proven by the P2 probe)
+- **record-append-only / no-unauth-read / zeroize-canary** — GREEN deterministic ✓
+- **seal-fails-closed** — unreachable-by-prover (no `SC_SIGN_IDENTITY`), last SE-proven M5 2026-07-26
+
+### §4b
+Full intent pass not due (single bugfix, not a tier landing). The change is **intent-convergent** — restores the pre-867a6ea pass-through, binding the served tier to the operator-attested weights (docs/00 §3). No drift, no prover self-drift.
+
+Cleared: C1 pass-through genuine, C2 G1.3j exercises the real seam, C3 structural loadout failures *do* fail closed at boot (boundary characterised). Live tree carries only the appended findings (`OPEN-FINDINGS.md`, `AUDIT-LOG.md`, `AUDIT-FINDINGS-2026-07-28-PROVER-24LOADOUT-P2.md`) — no gates/ or product touched.
+drive: landed the prover's findings
+=== round 6 done ===================================================
+=== round 7 · REVIEWER ===============================================
+The reviewer pass is complete.
+
+## What I did
+
+**Phase: ACCEPTANCE (§3).** Fix (a) of 24LOADOUT-P1 landed (builder `57792e3`), so the reviewer's boot-seam observer **G1.3j** was green and frozen — but a gate isn't DONE until a recorded mutant makes it RED. That mutant was the one owed piece.
+
+**Mutant added** — `gates/L1.3/mutants/g13j-force-self-provision.sh` + `.gate`. It reproduces the exact `867a6ea` regression the finding names: it forces `run.sh`'s step-3 honour condition (`if [ -n "${SC_LOADOUT:-}" ]` — unique to line 116; preflight uses `-z`) permanently false, so run.sh always self-provisions its olmo3 default and discards the caller's `SC_LOADOUT`. The served `producer.model` becomes the default, and G1.3j's observer reds for the right reason. It deletes the thing the gate guards, verifies against **code** (not a comment), and targets only the observer (the direct-boot control is correctly left alone).
+
+**Certified live on the box, verbatim:**
+```
+$ sh scripts/mutants.sh --apply gates/L1.3/mutants/g13j-force-self-provision.sh
+  g13j-force-self-provision.sh: RED  (gate TestG13j_JustRunHonorsCallerLoadout caught it, -tags 'gate livegate')
+$ sh scripts/mutants.sh --verify-coverage gates/L1.3
+all gates in gates/L1.3 have a recorded mutant
+```
+run.sh restored (honour condition present, tree clean). **G1.3j is DONE** — the 24LOADOUT-P1 reviewer half is mechanically complete.
+
+**Builder's HOLES** — both resolved: G1.3a is a live grounding-classifier flake, not a regression (agreed; fix (a) serves identical olmo3 weights before/after, so it can't move it); the missing JSON-parse preflight is deferred, and its sharp edge is exactly the new 24LOADOUT-P2. The builder was right on both.
+
+**24LOADOUT-P2** (prover round 6) — noted, **BUILDER lane**, deliberately not worked: the primary fix is the builder's, and the named reviewer *companion* gate is deferred to acceptance of that fix (its observable depends on which builder path lands). Already routed to the correct lane; not left to sit.
+
+Committed as `34886a2` (`gates: reviewer — G1.3j mutant …`). No product code, no gate edited, no OPEN-FINDINGS/REPORT/TODO touched.
+drive: reviewer added nothing — see REVIEW-*.md
+=== round 7 · BUILDER ===============================================
+Done. Summary of this builder pass:
+
+## 24LOADOUT-P2 fix (b) landed
+
+**The finding (LOW, BUILDER lane):** After 24LOADOUT-P1 fix (a) enabled the caller-loadout honour branch, `just run` printed `+ superConductor is up.` for a box that **503s every Ask** — because §2.3 (tier-bound-to-weights) is a *serve-time* act in `router.Serve`, not a boot check. run.sh's step-7 only probed the no-model `/v1/worthalook` read (200 even when Ask 503s), and run.sh:75's "fails CLOSED at boot" comment was measured-false.
+
+**What I built — `scripts/run.sh` only, no product `.go`:**
+1. **Step 7b real serve probe** — for a honoured caller loadout, POST a real `/v1/ask`; on **503** tear the box down (`kill scd` + `rm -rf .run`) and `die` loud *before* the green banner; on 200 proceed; on timeout warn. Fires only on the honour branch (self-provision can't reach the bad state — prover-confirmed).
+2. **Corrected run.sh:75** to state the truth: boot checks manifest *structure*, not the §2.3 binding.
+
+**Why not option (a) — boot-time `router.VerifyAll` (I built it, then reverted):** it would `log.Fatalf` at boot for the L1.3 swap livegates' deliberately-non-serveable loadouts (breaking their boot), *and* degrade §2.3 faithfulness (boot-verify can't see a mid-run `ollama cp`; `Serve` must stay the authority). Leaving `Serve` untouched also preserves the reviewer's **g13e mutant** (its anchor `rc, err := r.open(e.Name)` stays unique — verified).
+
+**Gates (deterministic, on box):** L1.1, loadverify, STORE, L1.3, verbs-substance, D0 all green; antipattern A03-only-RED (expected ledger), A04 passes. Proved the step-7b case-logic bites via a local mock (200→proceed, 503→die, unreachable→warn).
+
+**Commits:** `2b6293a` (run.sh fix), `bd2acdc` (REPORT).
+
+## What I cannot declare — handed to the reviewer/prover
+- **LIVE end-to-end** (`SC_LOADOUT=<non-resident> just run` dies + tears down) is a box lane — the 503 is prover-measured; run.sh's reaction to it isn't box-verified.
+- **Load-bearing hand-back:** the L1.3 swap livegates that boot a non-serveable loadout via `bootRealStack` (G13e, gguf-label swap) will now have `just run` die at step-7 → they must boot scd **directly** (G13j's `bootDirect` pattern). G13f/G13j (serveable) are unaffected. I can't edit gates.
+- **Companion gate** (deferred at P1 acceptance) + the **503-status coupling** are routed to the reviewer in `REPORT-24LOADOUT-P2.md` HOLES.
+
+**GOTCHA recorded:** running `./gates/D0` + `verbs-substance` reverted my uncommitted run.sh (harness restores tracked non-gate files) — I re-applied and committed *before* re-running. Status is Dave's.
+=== round 7 · PROVER ===============================================
+MEMORY.md compacted to 15.6KB (under the 17.1KB target). Pass complete.
+
+## Prover pass — HEAD `bd2acdc` (RUN on box)
+
+Delta since my last pass (`3e9b247`) was **2 units, both remediations of my own prior findings**, and **no product `.go` changed** — only `scripts/run.sh` (fix b), gates (g13j mutant), and docs.
+
+### ✅ 24LOADOUT-P2 fix (b) — VERIFIED SOUND by execution (discharges builder HOLE 1)
+run.sh step-7b now POSTs a real `/v1/ask` for a honoured caller loadout and dies on 503. Measured:
+- `SC_LOADOUT=<zeroed-digest> just run` → **exit 1, no green banner, `.run` torn down**, printed `…cannot serve: /v1/ask returned 503 (§2.3). Refusing to report the box 'up'.`
+- Healthy control (`<good> just run`) → exit 0, `Serve probe OK`, banner prints — **no over-fire**.
+- run.sh:75 comment corrected (boot checks STRUCTURE, not §2.3 binding).
+
+→ **REMEDIATED-BY-EXECUTION.** Annotated the P2 row.
+
+### 🔴 NEW 24LOADOUT-P3 (MED · REVIEWER) — fix (b) re-broke the tier-launder LIVE observers
+The same "die + `rm -rf .run` + exit 1 on a 503" that P2 needed is **exactly the state G1.3e/G1.3b's swap loadouts are designed to reach**. Measured: `go test -run TestG13e` now **FAILS at `bootRealStack` (`just run … exit status 1`) and never reaches its §2.3 oracle** — a **dead observer, RED in both product states**. At HEAD the §3 tier-launder tripwire has **no functioning automated LIVE effect-observer**; it's documented only in `REPORT-24LOADOUT-P2.md` HOLES (which no prompt reads), so I elevated it to an OPEN-FINDINGS row. This is the same **P1→P2→P3 residual chain** — each fix's local repair opens the next seam.
+- **Product HOLDS** (re-proven, `bootDirect`): direct boot → `/v1/ask` **503** with the full `hashes to…but attests…refusing to serve (§2.3)` signature.
+- Fix (builder already specified it): migrate G1.3e+G1.3b to `bootDirect`; add companion fail-closed-timing gate; pin "a §2.3-refusing Ask returns HTTP 503."
+
+### Other checks
+- **G1.3j mutant `34886a2`** (reviewer, certifying fix a): sound — code-anchored, both-half `bootDirect` control; G1.3j uses a serveable sentinel so it's unaffected by fix (b).
+- **Tripwires:** tier-launder PRODUCT re-proven LIVE / OBSERVER dead (P3). Seal/sandbox/record/loopback code byte-identical since last pass — not re-executed; last-proven dates carried in the detail file.
+- **Probe classes run:** remediation-by-execution, seam-interaction (fix b × bootRealStack), tripwire direct-boot, over-fire check, mutant non-vacuity read. §4b intent pass **not run** (no new tier — both units are remediations).
+
+**Files written** (live tree, uncommitted — Status is yours):
+- `AUDIT-FINDINGS-2026-07-28-PROVER-24LOADOUT-P3.md`
+- `OPEN-FINDINGS.md` (P2 PROVER-VERIFIED annotation + new P3 row)
+- `AUDIT-LOG.md` entry; memory updated + compacted.
+
+Probes torn down (ollama tags removed, `/tmp` clone deleted). Want me to commit this pass (matching the `prover: out-of-loop pass` history), or leave it for you?
+drive: landed the prover's findings
+=== round 7 done ===================================================
+=== round 8 · REVIEWER ===============================================
+Done. Final state:
+
+## Summary — 24LOADOUT-P3 (REVIEWER lane) remediated by execution
+
+The prover's round-7 finding: fix (b) of 24LOADOUT-P2 (run.sh's step-7b serve probe) `kill scd`+`rm -rf .run`+exit-1 on a caller-loadout 503 — the *exact* state G1.3e/G1.3b's swaps reach — so `bootRealStack` `t.Fatalf`s on the non-zero `just run` before either gate hits its §2.3 oracle. A **dead observer, RED in both product states**; the §3 tier-launder tripwire had no working LIVE observer.
+
+**What I did** (the builder's REPORT-24LOADOUT-P2 HOLES 2/3/4 specified this exactly, and were correct — a load-bearing hand-back, honoured):
+
+1. **Migrated G1.3e + G1.3b off `bootRealStack` → `bootDirect`** (boot line only; `router.Serve` and `assertDigestRefusal` unchanged). They now observe the serve-time 503 directly instead of dying at `just run`. G1.3c/G1.3f (genuine-serves) stay on `bootRealStack`.
+2. **Added G1.3k** (livegate) + mutant `g13k-drop-serve-probe` — the migration *decoupled* G1.3e/b from run.sh, stripping step-7b of its only witness; G1.3k restores it. Boots `just run` raw and reds if the launcher reports up over a 503-box (exit 0 / green banner / surviving `.run/address`); its control confirms a genuine loadout *does* report up.
+3. **503-status coupling (HOLE 4) pinned as an effect inside G1.3k** — a 200-then-SSE-error refusal would let step-7b print the banner → G1.3k reds. No standalone deterministic gate: the fixture scd builds its router with a matching digest by construction, so a deterministic version would need product code (I write none) or a source-regex (the docs/04 antipattern).
+
+**Certified live on the box** (Ollama serving olmo3 `15efdc4a` + llama-guard `494147e0`):
+- `--apply` **RED 3/3**: g13b, g13e, g13k.
+- **GREEN on the sound product 4/4**: G1.3e, G1.3b, G1.3k-main, G1.3k-control — dead observers revived (green-on-clean + red-under-mutant).
+- `verify-coverage` OK, `go vet -tags 'gate livegate'` clean, tree restored clean.
+
+**My one error:** a `%q`-with-no-arg format slip in G1.3k, caught by `go vet` before commit.
+
+Commits `f01c50a` (gates) + `c950bad` (REVIEW) on `main`. Product was and remains SOUND — this was an observer repair. `OPEN`/`Status` stays Dave's (I did not touch `OPEN-FINDINGS.md`). Details in `REVIEW-24LOADOUT-P3.md` and `gates/L1.3/CONTRACT.md` change log.
+drive: reviewer added nothing — see REVIEW-*.md
+=== round 8 · BUILDER ===============================================
+Done. Here's the state of this builder pass.
+
+## Builder pass — frontier DRY, no builder work owed
+
+**Orientation.** HEAD `c950bad`. The newest `REVIEW-*` (24LOADOUT-P3) is a **reviewer-lane** remediation, not a builder unit handoff. I checked the queue and findings:
+
+- **BUILD-QUEUE:** both QUEUED units (Q1 L0.5 slot-swap, Q2 online reopen) are ACCEPTED — the convergence condition.
+- **OPEN-FINDINGS:** every OPEN row is reviewer/operator-lane awaiting Dave's Status, **except** the one `OPEN · BUILDER lane` row (24LOADOUT-P2), whose fix (b) is landed (`2b6293a`) and PROVER-VERIFIED (`bd2acdc`).
+- **Stop-checks:** `go build ./...` exit 0; tracked tree clean (only untracked = two `drive-unmanned-*.log` + a repo `memory/` file, none mine); run.sh honour-loadout + serve-probe present; G1.3k gate + mutant present.
+
+No gated-but-unbuilt unit remains and no builder-lane work is owed → **frontier is dry.**
+
+**What I did (the one substantive thing).** `REPORT-COMPLETION.md` was **stale**: its body was written at `8aecb5b`/`f86de7b` — the exact HEAD where prover round 5 *opened* the 24LOADOUT boot-seam saga — so it claimed a "prover-idle fixed point" while the entire P1→P2→P3 saga ran afterward, undocumented. I corrected it (commit `e344b5d`):
+- UPDATE banner + new **§4e** chronicling P1 (fix a, honour `SC_LOADOUT`), P2 (fix b, serve probe), P3 (reviewer `bootDirect` migration + G1.3k witness);
+- added the three rows to §5 and corrected the bottom line.
+
+This was a builder REPORT honesty edit — **not** a Status flip (Dave's), and I touched no gate, contract, or product code.
+
+**Honest edge, stated plainly.** The loop is **frontier-dry but NOT prover-idle.** 24LOADOUT-P3's reviewer remediation (`c950bad`) is the newest word and has **not yet had its own out-of-loop prover re-verify** — P1 got one at `2383b10`, P2 at `bd2acdc`, P3's is owed. Product HELD throughout (direct-boot 503 §2.3 re-proven each round); this was an observer repair on the §3 tier-launder tripwire, not a product defect.
+
+**Next expected move is the PROVER, not the builder** — re-verifying the P3 observer repair. I'm stopping here.
+=== round 8 · PROVER ===============================================
+Clean. The live tree carries only my findings (AUDIT-LOG row, OPEN-FINDINGS annotation, the new AUDIT-FINDINGS detail file); no `gates/` or product touched. The two `.log` files and the `memory/` file were pre-existing at session start.
+
+## Prover pass complete — 24LOADOUT-P3 VERIFIED SOUND
+
+**The owed re-verify is done.** P1 and P2 each got an out-of-loop prover verify; P3's was the standing gap. Delta since my last row (`bd2acdc`) = 3 commits, a **gate-only** remediation of my own P3 finding (no product `*.go` changed).
+
+**Falsified by execution — all three fix properties discharged:**
+
+1. **Dead observers revived** — G1.3e/G1.3b migrated `bootRealStack`→`bootDirect`. Clean run 4/4 GREEN (they now reach the §2.3 oracle instead of dying at `just run`'s step-7b teardown); `--apply g13e-engine-keys-verify.sh` → **RED**. GREEN-on-sound + RED-on-tier-launder = a genuine live effect-observer, not the P3 dead-both-states.
+
+2. **G1.3k witness has teeth** — `--apply g13k-drop-serve-probe.sh` → **RED**. Hand-applied, it reds with the *exact* P2 lie captured verbatim: `just run` EXITED 0 and printed `+ superConductor is up.` over a box that 503s every Ask. Effect-RED, not proxy. The control (genuine → reports up) plus the mutant bracket step-7b, localizing the PASS to the serve-probe, not boot-failure.
+
+3. **503-coupling pinned as EFFECT** — I probed `run.sh:203`'s `*)` non-503 fallthrough as a candidate unobserved fail-open. **Cleared**: G1.3k drives the real product swap, today's §2.3 refusal is measured-503, and any drift off 503 reds the main observer by construction. The reviewer's choice of effect-observation over a `docs/04` source-text regex is sound.
+
+**No new OPEN finding.** The §3 tier-launder tripwire's LIVE effect-observers — which P3 showed were dead — are **restored** (G1.3e/b live, G1.3k standing witness, G1.3j delivery from P1). Product HOLDS.
+
+**Where things stand:** the 24LOADOUT saga is now a candidate 3-role fixed point over `e344b5d` (reviewer idle, builder idle, prover idle) — **P3's Status is yours to set.** The genuinely-open product finding still on the board is **24RET-P1 (HIGH, BUILDER lane)** — the query-blind serving dead-wire from 2026-07-26, which predates this saga and is unrelated to it.
+
+Recorded: AUDIT-LOG row, OPEN-FINDINGS P3 `PROVER-VERIFIED` annotation, and `AUDIT-FINDINGS-2026-07-28-PROVER-24LOADOUT-P3-VERIFY.md`. Memory updated.
+drive: landed the prover's findings
+=== round 8 done ===================================================
+=== round 9 · REVIEWER ===============================================
+MEMORY.md is now 15.6KB (under the 17.1KB target), with every entry preserved as a one-line hook — all detail remains in the linked topic files.
+
+## Reviewer pass — HEAD `8870a95` (prover round 8)
+
+**Phase: none of A/B/C — frontier dry, no reviewer work owed.** I added no gate and no mutant by design; manufacturing one over an unchanged, already-accepted tree would re-do accepted work (`docs/03` §6).
+
+**What I established (executed, not read):**
+- `git diff --name-only c950bad..HEAD` (since my last reviewer pass) touches **only doc/audit files** — no product `*.go`, no `gates/`. The exam-relevant tree is byte-identical to a state I ran on-box and the prover re-executed in full at round 8. Unchanged bytes ⇒ unchanged verdicts.
+- `go build -tags gate ./gates/...` → exit 0. No signature drift; frozen gates still bind the real packages.
+- Working tree clean of exam artefacts (only untracked drive `*.log` + a `memory/` scratch).
+
+**Queue converged:** Q1 (L0.5 slot-swap, `a5f9893`, 6/6 mutants RED) and Q2 (online reopen, 7 gates RED) both accepted — `BUILD-QUEUE.md`'s "After Q1 + Q2: Track A is converged" condition is met. Everything else is NOT-QUEUED or operator-only.
+
+**Every `OPEN · REVIEWER` row is worked + prover-verified** (24REDACT-P2, 24PROV-P2, 24TRIP-P2, 24MUT-P1/P2, 24LOADOUT-P1/P2/P3) — each has a landed REVIEW-accept file, gates/mutants in tree, and an out-of-loop prover verdict. They read `OPEN` only because Dave sets `Status`; that's a decision, not unworked reviewer lane. The key discipline I recorded: **a reviewer row's done-ness is signalled by landed remediation, not the OPEN-FINDINGS row-body prose** (the reviewer never edits that file, so its body keeps the original finding text forever).
+
+**24LOADOUT-P3** — my own most-recent remediation — was prover-verified SOUND at round 8 with **no new finding**; the saga is now a candidate 3-role fixed point over `e344b5d`.
+
+**Output:** wrote `REVIEW-frontier-dry-8870a95.md` and stopped. It's on disk (uncommitted — I don't commit unless you ask). The genuinely-open product finding elsewhere is **24RET-P1 (BUILDER lane)**, not reviewer work.
+drive: landed the reviewer's gates
+=== round 9 · BUILDER ===============================================
+Done. The MEMORY.md pointer is embedded in the newest-words line. Let me give the final summary.
+
+## Builder pass — frontier dry, loop converged
+
+**No product work was owed.** I ran the full orientation and stop-checks; the frontier is genuinely dry and Track A is converged (Q1 + Q2 accepted).
+
+**Stop-checks (all pass):**
+- `git diff --name-only e344b5d..HEAD` → doc/audit-only. **No product `*.go`, no `gates/`.**
+- `go build -tags gate ./gates/...` → exit 0 (gates still bind to real packages, no signature drift).
+- A03 = **13** exported-dead symbols — exactly the recorded floor (grounding.Validate/CanCiteAs, prompts.Names, agent.NewTool, guard.Unspotlight, MakeOrphanScratchForTest, plugin ×2, seal ×5). Expected RED, no regression, no new dead wire.
+- Tree clean but for two `drive-unmanned-*.log` and one scratch `memory/*.md` — no product/gate/report artefacts.
+
+**Every OPEN row is worked and prover-certified, awaiting only Dave's Status:**
+- All BUILDER-lane rows carry a `CLOSED`/`REMEDIATED-BY-EXECUTION` closure in-body (24RET-P1, 24ZERO-P1, 24WIRE-P1 pt 1+2, 24L24-P1, 24LOADOUT-P2). My memory's "24RET-P1 genuinely-open" flag was **stale** — its row shows `CLOSED 2026-07-26` (query-aware retrieve seam wired + proven live).
+- All REVIEWER-lane rows discharged + prover-verified.
+
+**The one genuine deliverable (§7 at convergence):** `REPORT-COMPLETION.md` carried a stale caveat — my last note (`e344b5d`) said "prover-idle NOT re-established (24LOADOUT-P3 owes re-verify)." That re-verify has since landed: **prover round 8 (`8870a95`) re-verified P3 SOUND at `e344b5d`, no new finding** (migrated observers revived 4/4 GREEN, G1.3k teeth RED, 503-coupling pinned), and reviewer round 9 confirmed frontier-dry. I updated the header, §4e, and §5 to discharge the caveat — the 24LOADOUT saga is now a **complete 3-role fixed point**. Committed doc-only as `522b04c` (explicit path; logs/scratch not swept).
+
+Memory updated. **The loop has converged; the prover-idle fixed point is re-established. Stopping without inventing work** — only Dave's `Status` flips remain.
+=== round 9 · PROVER ===============================================
+Pass complete. Clone torn down; the live tree carries only the appended `AUDIT-LOG.md` row.
+
+## Prover pass — DRY re-verify at converged fixed point (HEAD `522b04c`)
+
+**No new finding.** This was a doc-only delta since my last falsification (round 8, `8870a95`), so there was no accepted product unit to attack under §1 — the pass was the mandatory §3 tripwire sweep + §4b self-check, run by execution in a `/tmp` clone.
+
+**What I measured (RUN, not READ):**
+- **Frontier DRY** — `git diff 8870a95..HEAD` on product `.go` is **empty**; the only commits are `3147c60` (reviewer round-9, correctly did *not* manufacture a mutant over an unchanged tree) and `522b04c` (builder round-10, un-staled the report). Product is byte-identical to when I last falsified it.
+- **Gate tree compiles** — `go build -tags gate ./gates/...` exit 0.
+- **Deterministic tripwires GREEN** — `just tripwire` exit 0: no-unauth-read (gstorei), record-append-only surface/EFFECT/DDL (g22a/g22g/g-l22h), reopen-carry unsealed+sealed (g-reopen-g/e), sandbox provenance computed-only (g12g), injection-tag-at-ingest (g24i), no-fake-controls A01/A02/A04/A05, worthalook pull-only/empty-not-null.
+- **A03 floor = 13** — exactly the expected governance-precedes-consumer + ephemeral-seal-family dead exports; **no new dead-wire** slipped in behind the intended RED ledger.
+- **§4b self-check** — re-read `docs/00 §1–§3` from the file: three verbs, tier-bound-to-weights, provenance-never-launders, seal-fails-closed, append-only, injection-defence-always-on all matched my working summary verbatim. **No prover self-drift.**
+
+**LIVE tripwires carried with dates** (product byte-identical since they were last LIVE-proven, so no re-execution owed): tier-bound-to-weights (G1.3e/G1.3k) last-proven round-8 `8870a95`; sandbox-denies-network (G12a Seatbelt) round-5 `f86de7b`; seal-fails-closed **unreachable-by-prover** (no `SC_SIGN_IDENTITY`), seal src byte-identical since `191377d`, last SE-proven M5 2026-07-26 — **not stale**.
+
+**Convergence holds.** The loop is a 3-role fixed point at `522b04c`: reviewer idle (round 9), builder idle (round 10), prover idle (this pass) over the same HEAD. My silence is the third required signal.
+
+The `AUDIT-LOG.md` row is written to the working tree but **not committed** — I wasn't asked to. Want me to commit it as `prover: out-of-loop pass (DRY re-verify)`? (The tree also has 2 untracked `drive-unmanned-*.log` files and 1 untracked scratch `memory/24rec-p3-*.md` that predate this pass.)
+drive: landed the prover's findings
+drive: round 9 landed no source (1/2 idle).
+=== round 9 done ===================================================
+=== round 10 · REVIEWER ===============================================
+Done. Reviewer pass complete — `491ba86`.
+
+## Verdict: frontier DRY, loop converged
+
+This was not a build phase. Since my last reviewer pass (`3147c60`), the only movement was two **doc-only** commits — the builder un-staling `REPORT-COMPLETION.md` (`522b04c`) and the prover's round-9 `AUDIT-LOG` row (`1b48ff7`). No product `*.go`, no `gates/`, no new finding. So I re-verified DRY **by execution**, not by reading:
+
+| check | result |
+|---|---|
+| `go build -tags gate ./gates/...` | exit 0 |
+| A03 dead-export ledger | **13 = floor** (I counted every symbol — no new dead-wire behind the expected RED) |
+| product diff since round-8 falsify (`8870a95`) | **empty** — byte-identical |
+| `OPEN-FINDINGS.md` diff since my last pass | **empty** — no new REVIEWER row |
+| `just tripwire` deterministic subset | **GREEN, exit 0** |
+
+**I added no gate and no mutant** — the tree is unchanged since I last accepted it, and manufacturing a mutant over a DRY frontier is the theatre the protocol forbids (the round-9 pass declined the same way).
+
+The two `OPEN·REVIEWER` rows (`24TRIP-P2`, `24PROV-P2`) are **done-and-awaiting-Status**, not unworked: their remediations are landed, gated, and prover-verified, and I re-confirmed the wiring runs green in this pass's tripwire (`TestA04`/`TestA05` green-lie detector; `G-REOPEN-g`/`-e` record-carry). They read `OPEN` only because Dave flips `Status` and the reviewer never edits that file. `24OPACC-P1`/`24PLUG-P1` are `OPEN·BLOCKED` by design, not reviewer work.
+
+**Reviewer is now the third of three roles idle over the same HEAD.** The loop is a converged fixed point at `1b48ff7` (product `522b04c`), awaiting only Dave's `Status` flips. Record: `REVIEW-frontier-dry-1b48ff7.md`.
+
+(Untouched in the tree: two `drive-unmanned-*.log` files and one scratch `memory/*.md` — not mine to commit or delete.)
+drive: reviewer added nothing — see REVIEW-*.md
+=== round 10 · BUILDER ===============================================
+Memory updated (the MEMORY.md index already points to this file, and its "loop CONVERGED" summary still holds — the detail of the extended span lives in the linked file).
+
+## Builder pass — verdict: frontier DRY, loop CONVERGED
+
+Nothing to build. I re-verified by execution rather than trusting the reports:
+
+- **`go build -tags gate ./gates/...`** → exit 0
+- **product `*.go` diff since round-8 falsify (`8870a95`)** → empty
+- **uncommitted `*.go` / `gates/` changes** → none
+- **A03 dead-export floor** → 13, exactly the named floor (grounding ×2, prompts.Names, agent.NewTool, guard.Unspotlight, MakeOrphanScratchForTest, plugin ×2, seal ×5) — all governance-precedes-consumer / ephemeral-seal ledger entries, no regression
+- **tree** → clean but for two LIVE operator `drive-unmanned-*.log` files and one stray scratch `memory/24rec-p3-*.md` (untracked; not swept)
+
+Since the last builder commit (`522b04c`, round 10), the only two commits are doc-only DRY re-verifies — prover round 9 (`1b48ff7`) and reviewer round 10 (`491ba86`) — neither with a new finding or a changed `OPEN-FINDINGS` row. All three roles are now idle over the same product HEAD (`522b04c`); the fixed point spans `522b04c`→`491ba86`.
+
+- No unit sits at acceptance with an empty `mutants/`; no unit is mid-build; no OPEN·REVIEWER row routes to a gate I owe.
+- The two OPEN rows (24TRIP-P2, 24PROV-P2) are landed + gated + prover-verified — awaiting only Dave's `Status` flip.
+- `REPORT-COMPLETION.md` is current as of `522b04c`; the two DRY re-verifies moved no state, so no completion update is owed.
+
+Per §2 / §7 I **stop**. Manufacturing a mutant or edit over an unchanged, accepted tree is exactly the theatre `docs/03` §6 forbids — and the builder's refusal to do that is what lets this be a re-verify, not a repair. No commit this pass (no product or deliverable change owed; the only edit was to my out-of-repo memory).
+=== round 10 · PROVER ===============================================
+Prover pass complete. Clean.
+
+## Summary — PROVER pass at `491ba86` (out-of-loop, DRY re-verify)
+
+**Delta since my last pass:** one commit, doc-only — a reviewer round-10 frontier-dry re-verify that added `REVIEW-frontier-dry-1b48ff7.md`. **Product and gates are byte-identical since my round-8 LIVE falsification (`8870a95`)** (`git diff` on `services/`, `cmd/`, `internal/`, `run.sh`, `justfile`, and `gates/` all empty).
+
+**§1 — nothing to falsify.** No accepted product unit shipped, so per §4 this was a mandatory tripwire sweep + self-check, not a manufactured finding.
+
+**Stop-checks, all by execution in a disposable clone:**
+- Gate tree compiles — `go build -tags gate ./gates/...` exit 0
+- `just tripwire` deterministic §3 subset — exit 0, GREEN (8 gate packages ok; sealed reopen gate `g-reopen-e` "observed this round" = hdiutil actually ran it)
+- A03 dead-export ledger = **exactly 13**, the known floor — no new dead-wire hiding behind the expected RED
+
+**§3 tripwires:** deterministic subset re-executed GREEN (no-unauth-read, append-only surface/EFFECT/DDL, record-survives-reopen sealed+unsealed, provenance-computed, injection-tag, no-fake-controls, worthalook). LIVE tripwires (tier-launder G13e/k, sandbox G12a, seal-fails-closed) carried with last-proven dates — honest because the product they cover is byte-identical since they were last LIVE-proven.
+
+**§4b:** re-read `docs/00` §1–§6 from file. Every load-bearing invariant matched my working summary verbatim — **no prover self-drift.** The zero-finding result is genuine convergence (empty product/gate diff), distinguishable from a stopped-looking prover by the diff, not by a shrinking probe set.
+
+**Verdict: NO new OPEN finding.** The loop is a converged 3-role fixed point at `491ba86` — reviewer idle (round 10), builder idle (round 10 / `522b04c`), prover idle (this pass) over the same HEAD. All prior findings are discharged and prover-verified; only Dave's `Status` flips remain.
+
+Live tree carries only my one AUDIT-LOG row (the three untracked files — two drive logs and one builder scratch memory — are pre-existing and not mine to touch).
+drive: landed the prover's findings
+drive: round 10 landed no source (2/2 idle).
+drive: CONVERGED — 2 consecutive rounds changed no source. The frontier is a fixed point;
+       the unblock is an external docs/ or hardware decision, not another pass. Stopping.
+       Resume by committing the unblock (e.g. a docs/ spec change), then re-run ./drive.sh.

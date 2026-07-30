@@ -93,11 +93,116 @@ func dbWorkingSet(path string) []string {
 // read ErrNotExist as an ABSENCE — so the function returned nil. An entry this destruction may not
 // overwrite is one it may not unlink: unlinking without overwriting leaves the plaintext on the medium with
 // nothing left to name it (24STAGE-P2), and here it would leave it readable at the operator's own name.
+// AND THE PATHNAME IS RE-DERIVED THREE TIMES, WHICH IS OPEN-FINDINGS 24STAGE-P7 (HIGH, prover pass 42,
+// gates/zeroize-staging/CONTRACT.md §12 obligation 11) — the open, the unlink, and THE ORACLE THAT DECIDES THE
+// VERDICT. O_NOFOLLOW constrains only the FINAL COMPONENT of a pathname, so every intermediate directory in it
+// is re-resolved by the kernel at each of those three calls. MEASURED with all six earlier rotations of the
+// containment fix green: a separate unprivileged process swapping one intermediate component for a symlink
+// out of the staging directory got the operator's 69 MB file OVERWRITTEN with crypto/rand (observed in
+// flight), then UNLINKED, with cryptoshred.Shred returning <nil> — and the refusal the operator reads saying
+// verbatim "it was NOT followed (whatever is at the far end is untouched)".
+//
+// So this function no longer names an object by a pathname when something classified it. destructionTarget
+// carries the name to resolve THROUGH A PINNED DIRECTORY DESCRIPTOR and the identity the traversal admitted,
+// and all three calls above go through it. An fstat identity check ALONE would not have been enough — it
+// proves what is being WRITTEN and says nothing about what is being unlinked or stat'd afterwards.
 func shredFile(path string) error {
+	// The five ShredCorpusFile production sites: a fixed name under the operator's staging path, reached with
+	// no traversal on the way. There is no classification for a re-derived pathname to contradict here, which
+	// is CONTRACT.md §12's own "what this gate does NOT observe" — obligations 11 and 12 of THIS unit are what
+	// stand at these sites, and on the FINAL component they are exactly right.
+	return shredTarget(destructionTarget{name: path, display: path})
+}
+
+// destructionTarget is WHERE the destruction names the object it is about to destroy, and it exists so that
+// "the object a traversal CLASSIFIED" and "whatever this pathname resolves to now" cannot be confused for one
+// another at the three sites below.
+//
+// A zero root and a nil want are the honest representation of "nothing classified this" — not a degraded mode.
+type destructionTarget struct {
+	// root is the directory the classifying traversal PINNED before it walked, or nil when no traversal
+	// happened. When it is set, every name below is resolved through it one component at a time and any
+	// component that leaves it is refused (measured: open, remove and stat all refuse, and the refusal is
+	// NOT fs.ErrNotExist — an escape must never read as an absence).
+	root *os.Root
+
+	// name is what gets resolved: relative to root when there is one, the absolute path otherwise.
+	name string
+
+	// display is the absolute path. It is what the OPERATOR reads, and it is what the volume query uses —
+	// available space is a property of a filesystem, not of an object (see availableBytes).
+	display string
+
+	// want is the identity the traversal classified, or nil when nothing did. It is compared against the
+	// fstat of the descriptor the overwrite will write, because reaching an object inside the pinned root is
+	// not the same as reaching THE object: os.Root resolves in-root symlinks itself, so O_NOFOLLOW is a
+	// no-op through it (measured), and a final component swapped for a link to another in-root artefact
+	// would otherwise be overwritten happily.
+	want *objectIdentity
+}
+
+// openForWrite, remove and lstat are the three sites 24STAGE-P7 lives at. They are three methods rather than
+// three inline branches so that adding a fourth re-derivation is a visible act.
+func (t destructionTarget) openForWrite() (*os.File, error) {
+	if t.root == nil {
+		// #nosec G304 -- our own working path, and it is opened O_NOFOLLOW: see destructionOpenFlags.
+		return os.OpenFile(t.name, os.O_WRONLY|destructionOpenFlags, 0)
+	}
+	return t.root.OpenFile(t.name, os.O_WRONLY|destructionOpenFlags, 0)
+}
+
+func (t destructionTarget) remove() error {
+	if t.root == nil {
+		return os.Remove(t.name)
+	}
+	return t.root.Remove(t.name)
+}
+
+// lstat is the ORACLE (see below), and it is Lstat through the pin for the same reason it is Lstat through the
+// path: what has to be gone is the DIRECTORY ENTRY. Measured: os.Root.Lstat does not follow a final symlink.
+func (t destructionTarget) lstat() (os.FileInfo, error) {
+	if t.root == nil {
+		return os.Lstat(t.name)
+	}
+	return t.root.Lstat(t.name)
+}
+
+// identityRefusal decides whether the object the overwrite is about to write IS the object the traversal
+// classified, and returns the refusal when it cannot be shown to be. It is obligation 11
+// (gates/zeroize-staging/CONTRACT.md §12, OPEN-FINDINGS 24STAGE-P7).
+//
+// It is asked of the fstat of the OPEN DESCRIPTOR, for descriptorRefusal's reason one paragraph down: there is
+// then no window between the object being identified and the same object being written. And it is a pair, never
+// an inode alone — an inode number is unique only within a filesystem (see objectIdentity).
+//
+// A nil want is not a weaker check, it is the absence of a claim: nothing classified this object, so there is
+// no classification to contradict.
+func (t destructionTarget) identityRefusal(fi os.FileInfo) error {
+	if t.want == nil {
+		return nil
+	}
+	got, ok := identityOf(fi)
+	if !ok {
+		return fmt.Errorf("%s: it was NOT destroyed — the destruction opened it and cannot read WHICH OBJECT it "+
+			"opened, so it cannot be shown to be the object the traversal classified. \"I could not establish "+
+			"it\" is never \"it is gone\"", t.display)
+	}
+	if got != *t.want {
+		return fmt.Errorf("%s: it was NOT overwritten and NOT removed — the destruction opened this name and got "+
+			"a DIFFERENT object (filesystem %d inode %d) from the one the traversal classified (filesystem %d "+
+			"inode %d). Something moved under the sweep while it was running: a pathname is re-resolved from its "+
+			"first component at every open, so a directory ANYWHERE above this artefact being replaced points the "+
+			"same name at somewhere else entirely. Nothing was written at that name. Re-run the zeroize with "+
+			"nothing else writing to the directory the appliance was pointed at",
+			t.display, got.dev, got.ino, t.want.dev, t.want.ino)
+	}
+	return nil
+}
+
+func shredTarget(t destructionTarget) error {
 	var causes []error
 
-	// #nosec G304 -- our own working path, and it is opened O_NOFOLLOW: see destructionOpenFlags.
-	f, err := os.OpenFile(path, os.O_WRONLY|destructionOpenFlags, 0)
+	f, err := t.openForWrite()
 	switch {
 	case err == nil:
 		if fi, statErr := f.Stat(); statErr != nil {
@@ -108,11 +213,17 @@ func shredFile(path string) error {
 			_ = f.Close()
 			return fmt.Errorf("%s: it was NOT destroyed — the destruction could not examine the object it "+
 				"opened, so it cannot be established that these bytes are the mission's to overwrite: %w",
-				path, statErr)
-		} else if refusal := descriptorRefusal(path, fi); refusal != nil {
+				t.display, statErr)
+		} else if refusal := t.identityRefusal(fi); refusal != nil {
+			// OBLIGATION 11, and it is FIRST because it is the narrowest claim: the other two ask what kind
+			// of object this is, and this one asks whether it is the object at all. It does not repeal them
+			// — a proof of identity is not a proof that the identified object is the mission's to destroy.
 			_ = f.Close()
 			return refusal
-		} else if refusal := overwriteInfeasible(path, fi); refusal != nil {
+		} else if refusal := descriptorRefusal(t.display, fi); refusal != nil {
+			_ = f.Close()
+			return refusal
+		} else if refusal := overwriteInfeasible(t.display, fi); refusal != nil {
 			// OBLIGATION 8 (gates/zeroize-staging/CONTRACT.md §9): an artefact this destruction cannot
 			// process is a REFUSAL THAT NAMES IT, and the one thing it may not be is a dead appliance.
 			//
@@ -144,7 +255,7 @@ func shredFile(path string) error {
 			"overwritten and NOT unlinked, and this path is NOT reported clean: if the corpus was written "+
 			"THROUGH this link, the mission's plaintext is on durable storage where the zeroize will never "+
 			"reach it. Remove the link, or point the appliance at a directory the product owns",
-			path, readlinkForOperator(path))
+			t.display, readlinkForOperator(t.display))
 	case openFoundNothingWritable(err):
 		// OBLIGATION 12 where the object never yields a descriptor at all: a named pipe with no reader, or
 		// a device node with nothing behind it. Without O_NONBLOCK this branch does not exist because the
@@ -154,27 +265,54 @@ func shredFile(path string) error {
 		return fmt.Errorf("%s: could not be opened for writing at all (%w) — it is not a regular file, so it "+
 			"is not the mission's plaintext and this destruction may neither overwrite nor remove it. The "+
 			"path cannot be certified free of mission plaintext while it is there: take it out of the "+
-			"directory the appliance was pointed at", path, err)
+			"directory the appliance was pointed at", t.display, err)
 	case errors.Is(err, fs.ErrNotExist):
 		// Nothing here. Absent is the outcome this function exists to produce, so it is not a failure —
 		// but it is not TAKEN ON TRUST either: the Lstat below is what decides.
+		//
+		// Through the pin this reading is SOUND rather than merely conventional, which is the part worth
+		// keeping: an entry whose directory was swapped away reports an ESCAPE and not an absence (measured —
+		// os.Root's refusal does not satisfy errors.Is(err, fs.ErrNotExist)), so it cannot land here. A
+		// pathname-resolved open cannot tell those two apart, and reading the second as the first is exactly
+		// how 24STAGE-P3's obligation 2 was violated one layer up.
+	case t.root != nil:
+		// OBLIGATION 11, and this branch exists only when something CLASSIFIED this object. The open failed
+		// for a reason that is not absence, so the destruction could not reach the object it was told about —
+		// whether because a component of the path no longer leads there, or because the object cannot be
+		// opened at all. Either way it is refused, NAMED, and NOT unlinked.
+		//
+		// IT RETURNS BEFORE THE UNLINK, for the reason every other refusal here does: this name may now
+		// resolve to something the traversal never admitted, and unlinking it would be a deletion the
+		// destruction cannot account for. The path-based branch below keeps its own behaviour, because there
+		// nothing was classified and the unlink is still the honest next attempt.
+		return fmt.Errorf("%s: it was NOT overwritten and NOT removed — the destruction could not reach the "+
+			"object the traversal classified: %w.\n\nA pathname is re-resolved from its first component at "+
+			"every open, so this name is only the artefact that was admitted for as long as every directory "+
+			"above it still leads there. The staging directory is NOT certified clean. Re-run the zeroize with "+
+			"nothing else writing to the directory the appliance was pointed at", t.display, err)
 	default:
 		causes = append(causes, fmt.Errorf("could not open it to overwrite the plaintext: %w", err))
 	}
 
-	if rerr := os.Remove(path); rerr != nil && !errors.Is(rerr, fs.ErrNotExist) {
+	if rerr := t.remove(); rerr != nil && !errors.Is(rerr, fs.ErrNotExist) {
 		causes = append(causes, fmt.Errorf("could not unlink it: %w", rerr))
 	}
 
-	// os.Lstat, not os.Stat: what has to be gone is the DIRECTORY ENTRY, and a dangling symlink left by a
+	// Lstat, not Stat: what has to be gone is the DIRECTORY ENTRY, and a dangling symlink left by a
 	// partial removal is not an absence (the same distinction gates/provision-dek row 6 turns on).
-	if _, serr := os.Lstat(path); serr != nil {
+	//
+	// AND THIS IS THE ORACLE, WHICH IS WHY IT GOES THROUGH THE PIN TOO. It is the line that decides the
+	// verdict whatever the attempts above said, so it is the third and most consequential of the three
+	// re-derivations 24STAGE-P7 names: a fix that closed only the open would leave THIS call reading a
+	// foreign object and answering nil about it — "the mission's plaintext is gone" asserted on the strength
+	// of a stat of somebody else's file.
+	if _, serr := t.lstat(); serr != nil {
 		if errors.Is(serr, fs.ErrNotExist) {
 			return nil // observed absent: whatever the attempts above said, the plaintext is not there
 		}
-		return fmt.Errorf("%s: it cannot be confirmed gone: %w", path, errors.Join(append(causes, serr)...))
+		return fmt.Errorf("%s: it cannot be confirmed gone: %w", t.display, errors.Join(append(causes, serr)...))
 	}
-	return fmt.Errorf("%s IS STILL THERE after the shred: %w", path,
+	return fmt.Errorf("%s IS STILL THERE after the shred: %w", t.display,
 		errors.Join(append(causes, errors.New("the plaintext survived the destruction"))...))
 }
 
@@ -184,9 +322,18 @@ func shredFile(path string) error {
 //
 // IT TAKES THE FileInfo OF THE OPEN DESCRIPTOR, NEVER A PATH, and the signature is the property: fi comes
 // from f.Stat() — fstat(2) on the fd the overwrite will use — so there is no window between the object being
-// classified and the same object being written. Deciding this on the path is the defect one layer up in a
+// EXAMINED and the same object being written. Deciding this on the path is the defect one layer up in a
 // different disguise: every property containmentRefusal asks about an entry, it asks of an os.Lstat taken
 // during a traversal, which is sound there only because the traversal is also what hands the path on.
+//
+// [RETRACTED 2026-07-30] The sentence above used to read "no window between the object being CLASSIFIED and
+// the same object being written", and stated as a fact it does not establish — OPEN-FINDINGS 24STAGE-P7 (HIGH,
+// prover pass 42). What an fstat proves is that the answers here describe THE DESCRIPTOR THIS CALL HOLDS. It
+// says nothing about whether that descriptor is the object some earlier traversal classified, because the
+// pathname in between was re-resolved from its first component: measured, an intermediate directory swapped
+// after the scan handed this function a descriptor for the operator's own file — regular, one name, every
+// question below answered perfectly. Obligation 11 (gates/zeroize-staging/CONTRACT.md §12) is what closes that,
+// and it is identityRefusal plus the pinned root, not this function.
 //
 // WHY IT CANNOT BE REPLACED BY O_NOFOLLOW, and it is measured rather than argued (prover pass 41): a HARD
 // LINK is not a symlink. There is nothing to follow, O_NOFOLLOW opens it happily, and the entry is a bona

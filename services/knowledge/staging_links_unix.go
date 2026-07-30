@@ -29,8 +29,16 @@ const destructionOpenFlags = syscall.O_NOFOLLOW | syscall.O_NONBLOCK
 
 // openRefusedALink reports whether an open(2) failure is the kernel declining a SYMLINK because of
 // O_NOFOLLOW. It is asked of the ERROR the kernel returned rather than of a second lstat, and that is the
-// point: an lstat-then-open is two decisions about two different objects with a window between them, which
-// is the race obligation 12 exists to close.
+// point: an lstat-then-open is two decisions about two different objects with a window between them.
+//
+// [RETRACTED 2026-07-30] This comment used to finish that sentence with "...which is the race obligation 12
+// exists to close", and that claim was FALSE — OPEN-FINDINGS 24STAGE-P7 (HIGH, prover pass 42). O_NOFOLLOW
+// constrains only the FINAL COMPONENT of a pathname, so obligations 11 and 12 close the window about the
+// object at the END of the path and leave every INTERMEDIATE directory re-resolved at each call. Measured with
+// both obligations green: the operator's 69 MB file outside the staging root overwritten with crypto/rand and
+// unlinked. What this line does establish is real and narrower than what it claimed; obligation 11 of
+// gates/zeroize-staging/CONTRACT.md §12 is what closes the rest, and it is the PIN and the classified identity
+// (see destructionTarget), not a flag.
 func openRefusedALink(err error) bool { return errors.Is(err, syscall.ELOOP) }
 
 // openFoundNothingWritable reports whether an open(2) failure means there is no object here that can be
@@ -58,6 +66,26 @@ func hardLinkCount(fi os.FileInfo) (uint64, bool) {
 		return 0, false
 	}
 	return uint64(st.Nlink), true
+}
+
+// inodeOf reports WHICH OBJECT on its filesystem the entry is, and whether that could be established.
+//
+// It is the second half of obligation 11 (gates/zeroize-staging/CONTRACT.md §12, OPEN-FINDINGS 24STAGE-P7) and
+// it reads the SAME *syscall.Stat_t the link count and the device come from — st_ino sits beside st_dev and
+// always has, which is why the sixth axis needed no new platform split either.
+//
+// It is meaningless ALONE and that is worth stating in the file rather than only in the contract: an inode
+// number is unique only within a filesystem, so the pair (st_dev, st_ino) is the identity and either half on
+// its own is a coincidence waiting to happen. See objectIdentity.
+//
+// The ok result carries the weight it does above: "this is the object the traversal classified" and "I do not
+// know which object this is" are different answers, and only the first one licenses an overwrite.
+func inodeOf(fi os.FileInfo) (uint64, bool) {
+	st, ok := fi.Sys().(*syscall.Stat_t)
+	if !ok || st == nil {
+		return 0, false
+	}
+	return uint64(st.Ino), true //nolint:unconvert // Ino is uint64 on darwin and linux; the conversion is the contract
 }
 
 // deviceOf reports which FILESYSTEM the entry is on, and whether that could be established.

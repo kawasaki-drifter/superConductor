@@ -38,6 +38,14 @@ func hardLinkCount(os.FileInfo) (uint64, bool) { return 0, false }
 // platform is every entry. See hardLinkCount — this platform cannot provision a mission at all.
 func deviceOf(os.FileInfo) (uint64, bool) { return 0, false }
 
+// inodeOf cannot be answered here, and the consequence is the SAME REFUSAL for the third time: an object whose
+// identity cannot be established cannot be shown to be the object the traversal classified (obligation 11,
+// gates/zeroize-staging/CONTRACT.md §12), so it is not overwritten and not unlinked.
+//
+// It is stated separately rather than folded into deviceOf's sentence because the two are independent
+// questions, and a platform that grows one of them must not be read as having grown both.
+func inodeOf(os.FileInfo) (uint64, bool) { return 0, false }
+
 // allocatedBytes and availableBytes answer "can this overwrite be carried out on this volume" (obligation
 // 8). Unanswerable here, and shredFile's own reading of that is to PROCEED with a bounded overwrite rather
 // than to refuse: the working set is bounded by the buffer whatever the answer, and declining to destroy

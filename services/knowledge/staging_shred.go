@@ -47,15 +47,25 @@ import (
 // destroyed", "what may be pruned" and "what must be refused" are three different fields and no caller has
 // to re-derive the distinction from a mode bit.
 type stagingScan struct {
+	// root is the PINNED directory this scan classified through, and it is the fix for OPEN-FINDINGS
+	// 24STAGE-P7 (HIGH, prover pass 42; CONTRACT.md §12 obligation 11). It is held from BEFORE the walk
+	// until the destruction is finished, and every destroying operation goes through it rather than through
+	// the pathname the walk assembled. See scanStagingDir and destructionTarget.
+	//
+	// It is nil when there was nothing to scan (an absent staging dir, or one that could not be resolved).
+	// Whoever obtains a stagingScan MUST call release.
+	root *os.Root
+
 	// plaintext is every REGULAR file under the resolved root: the mission's bytes, and the ONLY class
-	// shredFile is ever pointed at.
-	plaintext []string
+	// shredFile is ever pointed at. Each carries the IDENTITY the traversal classified, because a
+	// re-derived pathname is not a proof that the object being written is the object that was admitted.
+	plaintext []classifiedEntry
 
 	// prunable is every entry that is not a file but whose removal destroys nothing outside the root and
 	// hides nothing: a symlink whose target is INSIDE the staging dir (the walk reaches that target on its
 	// own entry and shreds it there), or a dangling one (there is nothing behind it at all). Only the
 	// directory ENTRY is removed — os.Remove on a symlink never touches its target.
-	prunable []string
+	prunable []classifiedEntry
 
 	// refusals is every entry the destruction may not reach and the observation may not guess about: a
 	// symlink pointing OUT of the staging dir, a link whose target cannot be resolved, a device node, a
@@ -65,6 +75,69 @@ type stagingScan struct {
 
 	// unknown is every place the traversal could not look. "I could not look" is never "it is gone".
 	unknown []error
+}
+
+// release closes the pinned root. It is a method rather than a bare Close so that a scan with nothing in it
+// is releasable too — nothing was there, which is the question being asked, and a caller should not have to
+// know which of the four early returns in scanStagingDir it got.
+func (sc *stagingScan) release() {
+	if sc.root != nil {
+		_ = sc.root.Close()
+		sc.root = nil
+	}
+}
+
+// objectIdentity is WHICH OBJECT on the box an entry is, and it is the pair rather than either half: an inode
+// number is unique only within a filesystem. It is obligation 11 (CONTRACT.md §12, OPEN-FINDINGS 24STAGE-P7)
+// made comparable.
+//
+// It is deliberately a comparable value type with no methods and no pointer, so that a mismatch is `!=` at the
+// one site that decides it and there is nowhere for a partial comparison to hide — the shape of defect §12's
+// change log calls the sixth rotation of one diagnosis.
+type objectIdentity struct {
+	dev uint64
+	ino uint64
+}
+
+// identityOf reads an entry's identity from the os.FileInfo a traversal or an fstat produced, and reports
+// whether it could be established at all.
+//
+// The ok result is the same sentence hardLinkCount, deviceOf and inodeOf all carry, for the third time: "I do
+// not know which object this is" is never "it is gone", so an entry whose identity cannot be read is refused
+// rather than destroyed. On a platform where it cannot be read that means the appliance cannot complete a
+// zeroize, which is obligation 12's `ok` result doing what it was written to do (CONTRACT.md §7, frozen as a
+// consequence).
+func identityOf(fi os.FileInfo) (objectIdentity, bool) {
+	dev, devOK := deviceOf(fi)
+	ino, inoOK := inodeOf(fi)
+	if !devOK || !inoOK {
+		return objectIdentity{}, false
+	}
+	return objectIdentity{dev: dev, ino: ino}, true
+}
+
+// classifiedEntry is one entry the traversal ADMITTED, and it carries the three things the destruction needs
+// that a pathname is not.
+//
+// WHY THERE ARE TWO NAMES IN HERE and it is the whole of 24STAGE-P7: `path` is what the operator reads and
+// `rel` is what the destruction resolves, THROUGH THE PINNED ROOT. They must never be interchanged. The scan
+// assembled `path` by walking pathnames, and every intermediate directory component in it is re-resolved by
+// the kernel at open(2) time — O_NOFOLLOW constrains only the FINAL component — so a separate process that
+// swaps one of those components between the classification and the open redirects the destruction at a file
+// the traversal never saw. MEASURED (prover pass 42) with all six earlier rotations of the containment fix
+// green: a 69 MB operator file outside the root overwritten with crypto/rand, observed in flight, then
+// unlinked, with cryptoshred.Shred returning <nil>.
+type classifiedEntry struct {
+	// path is the ABSOLUTE pathname, and it is for the operator's message and for the volume query
+	// (availableBytes is a question about a filesystem, not about an object). NOTHING is destroyed through it.
+	path string
+
+	// rel is the entry's name RELATIVE to the pinned root, which is the only name the destruction resolves.
+	rel string
+
+	// id is what the traversal classified. The destruction compares its own fstat against it and refuses on
+	// any mismatch, because reaching an object inside the root is not the same as reaching THE object.
+	id objectIdentity
 }
 
 // entryKindName names an entry's type in a word an operator can act on. os.FileMode.Type() renders a
@@ -150,17 +223,18 @@ func resolveStagingRoot(dir string) (string, error) {
 
 // classifyLink decides what a symlink under the staging dir IS. It is the narrowest and most consequential
 // function in this file, because both directions of being wrong have been measured on this box.
-func (sc *stagingScan) classifyLink(root, p string) {
+func (sc *stagingScan) classifyLink(root string, e classifiedEntry) {
+	p := e.path
 	target, err := filepath.EvalSymlinks(p)
 	switch {
 	case err == nil && withinDir(root, target):
 		// The target is under the staging dir, so the walk reaches it on its own entry and shreds it
 		// there. Removing this entry therefore destroys nothing that is not already being destroyed, and
 		// it is what lets Gone reach `true` at all.
-		sc.prunable = append(sc.prunable, p)
+		sc.prunable = append(sc.prunable, e)
 	case errors.Is(err, fs.ErrNotExist):
 		// Dangling. There is nothing behind it, so the entry is all there is.
-		sc.prunable = append(sc.prunable, p)
+		sc.prunable = append(sc.prunable, e)
 	case err != nil:
 		sc.refusals = append(sc.refusals, fmt.Errorf("%s: is a symlink whose target cannot be resolved, so "+
 			"it cannot be told apart from one leading out of the staging directory; it was NOT followed and "+
@@ -269,10 +343,54 @@ func filesystemRefusal(root, p string, info os.FileInfo, rootDev uint64) error {
 	return nil
 }
 
+// admittable turns a pathname the walk visited into a classifiedEntry the destruction can act on, or returns
+// the refusal saying why it cannot. It is obligation 11's half of the classification (CONTRACT.md §12).
+//
+// Two things have to hold, and NEITHER of them is a property of the entry's contents:
+//
+//   - the entry must have a name relative to the pinned root. filepath.Rel failing means the walk handed back
+//     a path that is not under the directory it was asked to walk, which there is no honest reading of;
+//   - its IDENTITY must be readable, because that is what the destruction will prove it reached. See
+//     objectIdentity.
+//
+// Both failures are REFUSALS rather than skips, and the difference matters at exactly one place: sc.refusals
+// makes stagingPlaintextGone answer (false, err), so an entry that could not be admitted can never be read as
+// an absence. Skipping it would leave mission plaintext under a directory reported clean.
+func admittable(root, p string, info os.FileInfo) (classifiedEntry, error) {
+	rel, rerr := filepath.Rel(root, p)
+	if rerr != nil {
+		return classifiedEntry{}, fmt.Errorf("%s: cannot be named relative to the staging directory %q, so it "+
+			"cannot be destroyed through it — it was NOT overwritten and NOT removed, and the directory cannot "+
+			"be certified free of mission plaintext while it is there: %w", p, root, rerr)
+	}
+	id, ok := identityOf(info)
+	if !ok {
+		return classifiedEntry{}, fmt.Errorf("%s: is a %s whose IDENTITY (filesystem and inode) cannot be read "+
+			"on this platform, so the destruction could never show that the object it writes is the object that "+
+			"was classified — it was NOT overwritten and NOT removed. \"I could not establish it\" is never "+
+			"\"it is gone\"", p, entryKindName(info.Mode()))
+	}
+	return classifiedEntry{path: p, rel: rel, id: id}, nil
+}
+
 // scanStagingDir is the ONE traversal, and it now classifies. See stagingScan.
 //
 // A dir that does not exist yields nothing and no error: nothing is there, which is the question being
 // asked. A dir that cannot be READ is an error, because "I could not look" is never "it is gone".
+//
+// IT PINS THE ROOT BEFORE IT WALKS IT (obligation 11, CONTRACT.md §12, OPEN-FINDINGS 24STAGE-P7), and the
+// ORDER is the property: os.OpenRoot is a descriptor for the directory, so everything classified below is
+// classified THROUGH an identity that a later os.Rename of that directory — or of any component of the path
+// leading to it — cannot change. Measured: the handle keeps working after the root is renamed away.
+//
+// The walk itself is still filepath.Walk over PATHNAMES, deliberately and with the residual named. It is the
+// classification, and every entry-type obligation in this file (3, 4, 10) depends on its os.Lstat semantics —
+// Walk does not follow symlinks, which is what makes classifyLink the only place link-following is decided.
+// A concurrent mutator can therefore still fool the walk into classifying an object outside the root; what it
+// CANNOT do is cause a destruction there, because the identity the walk captured is of the object it was
+// fooled by and that object is not reachable through the pinned root. The destruction refuses instead.
+//
+// EVERY CALLER MUST release THE RESULT. There are two, and both defer it.
 func scanStagingDir(dir string) stagingScan {
 	var sc stagingScan
 	if dir == "" {
@@ -288,10 +406,24 @@ func scanStagingDir(dir string) stagingScan {
 		return sc
 	}
 
-	// The BOUND for obligation 10, read once from the resolved root. A root whose own filesystem cannot be
-	// established is not a bound at all, so nothing under it may be destroyed — the same treatment
-	// obligation 5 gives a link count that cannot be read, for the same reason.
-	rootInfo, rierr := os.Lstat(root)
+	// THE PIN, and it is taken before a single entry is classified. A root that cannot be opened as a
+	// directory is not a bound, so nothing under it is destroyed — the same answer obligations 5 and 10 give
+	// to a link count and a device that cannot be read, and the same reason: "I could not establish it" is
+	// never "it is gone".
+	pinned, perr := os.OpenRoot(root)
+	if perr != nil {
+		sc.unknown = append(sc.unknown, fmt.Errorf("staging dir %q (resolved to %q) could not be opened as a "+
+			"directory to destroy through, so nothing under it can be shown to be the object it was classified "+
+			"as and NOTHING was destroyed: %w", dir, root, perr))
+		return sc
+	}
+	sc.root = pinned
+
+	// The BOUND for obligation 10, read once — and read off the PINNED DESCRIPTOR rather than off a second
+	// os.Lstat of the pathname, because a bound re-derived from a name is the defect of §12 in the one place
+	// this file establishes its own bound. A root whose own filesystem cannot be established is not a bound at
+	// all, so nothing under it may be destroyed.
+	rootInfo, rierr := sc.root.Stat(".")
 	if rierr != nil {
 		sc.unknown = append(sc.unknown, fmt.Errorf("staging dir %q (resolved to %q): cannot tell what it is: %w",
 			dir, root, rierr))
@@ -337,6 +469,17 @@ func scanStagingDir(dir string) stagingScan {
 		if info.IsDir() {
 			return nil
 		}
+
+		// OBLIGATION 11's half of the classification, and it is asked of every entry that is about to be
+		// ADMITTED to either set. `rel` is the only name the destruction will resolve and `id` is what it
+		// must prove it reached; an entry missing either cannot be destroyed through the pin, so it takes
+		// the treatment obligations 4, 5, 8 and 10 already chose — refused, NAMED, and left where it is.
+		entry, refusal := admittable(root, p, info)
+		if refusal != nil {
+			sc.refusals = append(sc.refusals, refusal)
+			return nil
+		}
+
 		switch {
 		case info.Mode().IsRegular():
 			// IsRegular, not !IsDir. That one word is 24STAGE-P3.
@@ -351,9 +494,9 @@ func scanStagingDir(dir string) stagingScan {
 				sc.refusals = append(sc.refusals, refusal)
 				break // NOT plaintext this destruction may touch. See containmentRefusal.
 			}
-			sc.plaintext = append(sc.plaintext, p)
+			sc.plaintext = append(sc.plaintext, entry)
 		case info.Mode()&os.ModeSymlink != 0:
-			sc.classifyLink(root, p)
+			sc.classifyLink(root, entry)
 		default:
 			// A device node, a socket or a fifo. None of them is the mission's plaintext, and a fifo is
 			// actively hostile to the destruction: shredFile's os.OpenFile(p, O_WRONLY, 0) BLOCKS FOREVER
@@ -370,6 +513,58 @@ func scanStagingDir(dir string) stagingScan {
 		sc.unknown = append(sc.unknown, fmt.Errorf("walking staging dir %q: %w", root, werr))
 	}
 	return sc
+}
+
+// shredClassified destroys ONE entry the traversal admitted, through the pin and against the identity.
+//
+// It is the whole of what obligation 11 changes about the destruction loop, and the argument list is the
+// property: shredFile is handed a name to resolve INSIDE sc.root, the absolute path for the operator's message
+// and the volume query, and the identity it must prove it reached. Nothing about "the object the traversal
+// classified" is re-derived from a pathname. See destructionTarget.
+func shredClassified(root *os.Root, e classifiedEntry) error {
+	return shredTarget(destructionTarget{root: root, name: e.rel, display: e.path, want: &e.id})
+}
+
+// pruneClassified removes ONE link entry the traversal admitted, through the pin.
+//
+// THE BOUND HERE IS THE PIN, AND THE IDENTITY CHECK IS NOT CLAIMED TO BE ATOMIC WITH THE REMOVAL — said out
+// loud because an overclaim in a comment is how 24STAGE-P7 survived a round (CONTRACT.md §12: a declined
+// fixture recorded as a closed property). root.Lstat and root.Remove are two calls, and something may move
+// between them. What CANNOT happen either way is a removal outside the staging directory, because both resolve
+// through the same pinned descriptor one component at a time; and what is at stake here is a DIRECTORY ENTRY
+// rather than bytes, which is why §12 records this loop as "smaller, real, and not gated".
+//
+// The comparison is worth making anyway: it is what turns "something moved under the sweep" from a silent
+// removal of an entry nobody classified into a named refusal the operator can act on.
+func pruneClassified(root *os.Root, e classifiedEntry) error {
+	fi, serr := root.Lstat(e.rel)
+	switch {
+	case errors.Is(serr, fs.ErrNotExist):
+		// The entry is already gone, which is the outcome this loop exists to produce. Not a failure — and
+		// NOT inferred from a path that merely stopped resolving, because Lstat here is relative to the pin:
+		// an entry whose directory was swapped away reports an ESCAPE, not an absence (measured).
+		return nil
+	case serr != nil:
+		return fmt.Errorf("%s: the entry was NOT removed — it cannot be reached through the staging directory "+
+			"it was classified in, so whatever that name resolves to now is not the entry the traversal "+
+			"admitted, and removing it would be a deletion this destruction cannot account for: %w", e.path, serr)
+	}
+	got, ok := identityOf(fi)
+	if !ok {
+		return fmt.Errorf("%s: the entry was NOT removed — its IDENTITY cannot be read, so it cannot be shown "+
+			"to be the entry the traversal classified", e.path)
+	}
+	if got != e.id {
+		return fmt.Errorf("%s: the entry was NOT removed — the name now resolves to a DIFFERENT object "+
+			"(filesystem %d inode %d) from the one the traversal classified (filesystem %d inode %d). "+
+			"Something moved under the sweep while it was running; nothing was deleted at that name and the "+
+			"staging directory is NOT certified clean. Re-run the zeroize with nothing else writing to "+
+			"--provision-staging-dir", e.path, got.dev, got.ino, e.id.dev, e.id.ino)
+	}
+	if err := root.Remove(e.rel); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return fmt.Errorf("%s: the entry could not be removed: %w", e.path, err)
+	}
+	return nil
 }
 
 // ShredStagingDir destroys every mission-plaintext artefact under the provisioning staging directory: the
@@ -400,20 +595,30 @@ func scanStagingDir(dir string) stagingScan {
 func ShredStagingDir(dir string) error {
 	// Scan BEFORE destroying: removing entries from a directory that filepath.Walk is mid-read of is a
 	// race with the readdir buffer, and the traversal is also the thing this function must not get wrong.
+	//
+	// AND THE GAP BETWEEN THE TWO IS THE SIXTH AXIS (obligation 11, CONTRACT.md §12, OPEN-FINDINGS
+	// 24STAGE-P7). Every property this file establishes is a property of an OBJECT, asked ONCE, and the
+	// answer EXPIRES: a bound established at time t about the object at a path is not a bound on the object
+	// that path names at t+1, and this whole phase is that gap — widened at will by planting more artefacts.
+	// What closes it is that nothing below is destroyed through a PATHNAME. sc.root is a descriptor taken
+	// before the walk and every destruction resolves a name through it, one component at a time, refusing any
+	// component that leaves it; and each entry's classified identity is re-proved on the descriptor the
+	// overwrite will actually write. See classifiedEntry and destructionTarget.
 	sc := scanStagingDir(dir)
+	defer sc.release()
 
 	var survivors []error
-	for _, p := range sc.plaintext {
-		if err := shredFile(p); err != nil {
+	for _, e := range sc.plaintext {
+		if err := shredClassified(sc.root, e); err != nil {
 			survivors = append(survivors, err)
 		}
 	}
 	// The link entries LAST, so their targets under dir have already been shredded on their own walk
-	// entries. os.Remove, never shredFile: there are no bytes here to overwrite, and shredFile's open(2)
-	// would follow the link back out of the bound this loop exists to respect.
-	for _, p := range sc.prunable {
-		if err := os.Remove(p); err != nil && !errors.Is(err, fs.ErrNotExist) {
-			survivors = append(survivors, fmt.Errorf("%s: the entry could not be removed: %w", p, err))
+	// entries. A REMOVE, never shredFile: there are no bytes here to overwrite, and an open(2) would follow
+	// the link back out of the bound this loop exists to respect.
+	for _, e := range sc.prunable {
+		if err := pruneClassified(sc.root, e); err != nil {
+			survivors = append(survivors, err)
 		}
 	}
 	survivors = append(survivors, sc.refusals...)
@@ -441,6 +646,7 @@ func ShredStagingDir(dir string) error {
 // is nothing for the destruction to unlink out from under this observation.
 func stagingPlaintextGone(dir string) (bool, error) {
 	sc := scanStagingDir(dir)
+	defer sc.release()
 	if len(sc.unknown) > 0 {
 		return false, errors.Join(sc.unknown...) // "I cannot tell" is never "it is gone"
 	}

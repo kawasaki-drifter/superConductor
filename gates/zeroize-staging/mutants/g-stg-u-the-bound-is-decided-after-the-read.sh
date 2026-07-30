@@ -32,6 +32,14 @@ set -eu
 f="core/artefact/read.go"
 [ -f "${f}" ] || { echo "mutant g-stg-u-unbounded: ${f} missing" >&2; exit 1; }
 
+# RE-ANCHORED 2026-07-30 at 24COST-P7's acceptance. The MUTATION — deleting obligation 12's pre-read size
+# bound — is untouched and still lives in ReadWhole. TWO of this script's over-application checks moved with
+# BR-7: the entry-type refusal and the descriptor stat are now in `core/artefact/open.go`, which ReadWhole
+# CALLS. Both are re-pointed rather than dropped; each is what stops this RED being read as some other
+# obligation's.
+o="core/artefact/open.go"
+[ -f "${o}" ] || { echo "mutant g-stg-u-unbounded: ${o} missing" >&2; exit 1; }
+
 # Anchored on the SITE: the enclosing function, then the one branch being perturbed. `ReadWhole` is BR-3's
 # one home, so "which function" is not a formality here — it is the whole reason this anchor is stable
 # across the next nine callers.
@@ -85,13 +93,13 @@ if ! grep -qF 'body, rerr := io.ReadAll(io.LimitReader(f, fi.Size()+1))' "${f}";
 fi
 #  - the NON-REGULAR refusal must survive: it is part of obligation 12 (no size bound binds a FIFO) and it is
 #    G-STG-k's subject on the destruction side. A mutant that removed it would red elsewhere.
-if ! grep -qF 'if !fi.Mode().IsRegular() {' "${f}"; then
+if ! grep -qF 'if !fi.Mode().IsRegular() {' "${o}"; then
     echo "mutant g-stg-u-unbounded: over-applied — the non-regular refusal was disturbed" >&2
     exit 1
 fi
 #  - and the artefact must still be SIZED on the descriptor, or the mutation would be "it is never stat'd",
 #    which is a louder and different defect.
-if ! grep -qF 'fi, serr := f.Stat()' "${f}"; then
+if ! grep -qF 'fi, serr := f.Stat()' "${o}"; then
     echo "mutant g-stg-u-unbounded: over-applied — the descriptor stat was disturbed" >&2
     exit 1
 fi

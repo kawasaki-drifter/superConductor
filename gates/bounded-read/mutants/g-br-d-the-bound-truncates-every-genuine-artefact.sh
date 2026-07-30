@@ -39,6 +39,15 @@ set -eu
 f="core/artefact/read.go"
 [ -f "${f}" ] || { echo "mutant g-br-d-refuses-everything: ${f} missing" >&2; exit 1; }
 
+# RE-ANCHORED 2026-07-30 at 24COST-P7's acceptance, and the diagnosis matters more than the repair. This
+# mutant's SUBJECT — the overshoot detector's comparison — did not move an inch: it is decision 4, one of the
+# two ReadWhole kept. What moved is one OVER-APPLICATION check. BR-7 took the entry-type refusal out of
+# read.go and into open.go, so a grep for it in read.go failed and the runner reported ROTTED over a mutation
+# that still applies perfectly. **That is the coverage check working, not misfiring** — the alternative is a
+# guard that silently stops guarding, which is how a mutant becomes theatre.
+o="core/artefact/open.go"
+[ -f "${o}" ] || { echo "mutant g-br-d-refuses-everything: ${o} missing" >&2; exit 1; }
+
 # Anchored on the SITE: the enclosing function, then the exact comparison being perturbed.
 if [ "$(grep -cF 'func ReadWhole(path string, max int64) ([]byte, error) {' "${f}")" != "1" ]; then
     echo "mutant g-br-d-refuses-everything: ReadWhole is not where this mutant expects it — it has ROTTED" >&2
@@ -78,7 +87,7 @@ if ! grep -qF 'if fi.Size() > max {' "${f}"; then
     echo "mutant g-br-d-refuses-everything: over-applied — the pre-read bound (BR-1) was disturbed" >&2
     exit 1
 fi
-if ! grep -qF 'if !fi.Mode().IsRegular() {' "${f}"; then
+if ! grep -qF 'if !fi.Mode().IsRegular() {' "${o}"; then
     echo "mutant g-br-d-refuses-everything: over-applied — the non-regular refusal was disturbed" >&2
     exit 1
 fi

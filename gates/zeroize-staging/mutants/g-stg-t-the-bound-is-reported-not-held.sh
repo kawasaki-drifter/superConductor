@@ -39,6 +39,15 @@ set -eu
 f="core/artefact/read.go"
 [ -f "${f}" ] || { echo "mutant g-stg-t-unwrapped: ${f} missing" >&2; exit 1; }
 
+# RE-ANCHORED 2026-07-30 at 24COST-P7's acceptance, and the repair is one line. The MUTATION below never
+# moved: it is obligation 16's LimitReader and that is still in ReadWhole. What moved is one of this script's
+# OVER-APPLICATION checks — the entry-type refusal is now in `core/artefact/open.go` (BR-7's one home for the
+# open), so grepping read.go for it reported ROTTED over a mutant whose subject was untouched. The check is
+# pointed at the new address rather than deleted: it is what keeps this RED attributable to obligation 16
+# instead of shared out with obligation 12.
+o="core/artefact/open.go"
+[ -f "${o}" ] || { echo "mutant g-stg-t-unwrapped: ${o} missing" >&2; exit 1; }
+
 # Anchored on the SITE: the enclosing function, then the exact expression being perturbed. `ReadWhole` is
 # BR-3's one home and will grow callers, not copies — so an anchor that named the idiom rather than the
 # function would be the count collision this round diagnosed (H-r10-1) waiting to happen.
@@ -95,8 +104,9 @@ if ! grep -qF 'if fi.Size() > max {' "${f}"; then
     echo "mutant g-stg-t-unwrapped: over-applied — the pre-read bound was disturbed; that is obligation 12" >&2
     exit 1
 fi
-#  - the non-regular refusal is obligation 12's other half and G-STG-k's subject on the destruction side.
-if ! grep -qF 'if !fi.Mode().IsRegular() {' "${f}"; then
+#  - the non-regular refusal is obligation 12's other half and G-STG-k's subject on the destruction side. It
+#    lives in open.go since 24COST-P7 (BR-7): ReadWhole is a CALLER of the precondition now, not its owner.
+if ! grep -qF 'if !fi.Mode().IsRegular() {' "${o}"; then
     echo "mutant g-stg-t-unwrapped: over-applied — the non-regular refusal was disturbed" >&2
     exit 1
 fi

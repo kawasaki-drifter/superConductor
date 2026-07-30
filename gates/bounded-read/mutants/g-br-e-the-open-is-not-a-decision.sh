@@ -2,7 +2,7 @@
 # MUTANT for G-BR-e (AN ENTRY WITH NO PEER MUST STILL REACH THE DECISION THAT REFUSES IT — BR-5,
 # gates/bounded-read/CONTRACT.md §4, OPEN-FINDINGS 24COST-P4). THE DEFECT EXACTLY AS IT SHIPPED.
 #
-# THE DEFECT: `ReadWhole` opens with `os.Open` — `O_RDONLY`, no `O_NONBLOCK`. `open(2)` on a FIFO BLOCKS
+# THE DEFECT: the open in the class's one home stops asking for `O_NONBLOCK`. `open(2)` on a FIFO BLOCKS
 # until a peer appears, so `f.Stat()` never runs and **the entry-type refusal fires for every entry type
 # EXCEPT the one it was written for.** A refusal PRESENT is not a refusal REACHED.
 #
@@ -21,35 +21,56 @@
 # **and attaching the writer is what hides the defect** (the builder named that trap twice before this gate
 # existed, REPORT-H-p10-3-runner-builder.md §5).
 #
-# THE PRECONDITION IS LEFT DECLARED AND DOCUMENTED, one file over. `readOpenFlags` keeps its whole
-# thirty-line justification in `open_unix.go` and simply stops being asked for — Go does not object to an
+# THE PRECONDITION IS LEFT DECLARED AND DOCUMENTED, one file over. `entryTypeOpenFlags` keeps its whole
+# forty-line justification in `open_unix.go` and simply stops being asked for — Go does not object to an
 # unused constant, so no compile-fail masks the RED, and the tree carries a named, measured, cited
 # precondition that nothing uses. That is exactly how this shipped and it is docs/04 #5 at its purest.
+#
+# ------------------------------------------------------------------------------------------------------
+# RE-AUTHORED 2026-07-30 at 24COST-P7's acceptance. THE MUTANT ROTTED BECAUSE ITS SUBJECT MOVED, AND WHERE
+# IT MOVED TO IS THE FIX.
+#
+# It targeted `f, err := os.OpenFile(path, os.O_RDONLY|readOpenFlags, 0)` in `core/artefact/read.go`. BR-7
+# (24COST-P7) took that open out of `ReadWhole` and into `openDecided` in `core/artefact/open.go`, because
+# the class was drawn around the MECHANISM (a whole-file read) instead of the QUESTION (what is at the other
+# end of this pathname), and a streaming Merkle hash could not call the one home at all. `readOpenFlags` was
+# renamed `entryTypeOpenFlags` in the same move — the old name carried a rule about opens under a word about
+# reads, which was the defect in miniature.
+#
+# SO THE MUTATION IS NOW ONE `|entryTypeOpenFlags` REMOVED FROM ONE LINE, AND IT REACHES MORE THAN IT USED
+# TO. `ReadWhole`, `verifyBlob`'s streaming hash and both boot-path append logs open through this line. That
+# is not over-application, it is BR-3's claim being TRUE: the class inherits one answer, so removing the
+# answer removes it everywhere. **G-BR-e is what this mutant is recorded against; G-BR-h reds under it too**,
+# and that is stated here rather than discovered later, because a mutant whose blast radius is undocumented
+# invites a future round to read a shared RED as two independent certifications. The narrow arm — this site,
+# and NOT the whole-file path — is `g-br-h-the-streaming-read-opts-out-of-the-one-home.sh`.
 #
 # EFFECT: `LoadManifest` and `dekblob.Inspect` over a FIFO with no peer DO NOT RETURN within G-BR-e's 8 s
 # bound -> G-BR-e RED on both of its arms. G-BR-f stays GREEN — with a writer attached the open completes and
 # the refusal fires — which is the asymmetry the pair exists for and the reason -f alone was never enough.
 set -eu
 
-s="core/artefact/read.go"
+s="core/artefact/open.go"
 o="core/artefact/open_unix.go"
+r="core/artefact/read.go"
 [ -f "${s}" ] || { echo "mutant g-br-e-blocking-open: ${s} missing" >&2; exit 1; }
 [ -f "${o}" ] || { echo "mutant g-br-e-blocking-open: ${o} missing" >&2; exit 1; }
+[ -f "${r}" ] || { echo "mutant g-br-e-blocking-open: ${r} missing" >&2; exit 1; }
 
 # Anchored on the SITE — the one open in the one home. NOT on a count of `os.OpenFile(`, which BR-3's whole
 # argument invites a future caller to reuse; a count of a product idiom is an assertion that the idiom will
 # never be used twice, and that is the COUNT COLLISION class measured next door in gates/zeroize-staging.
-if [ "$(grep -cF 'func ReadWhole(path string, max int64) ([]byte, error) {' "${s}")" != "1" ]; then
-    echo "mutant g-br-e-blocking-open: ReadWhole is not where this mutant expects it — it has ROTTED" >&2
+if [ "$(grep -cF 'func openDecided(path string, flags int, perm os.FileMode, verb string) (*os.File, os.FileInfo, error) {' "${s}")" != "1" ]; then
+    echo "mutant g-br-e-blocking-open: openDecided is not where this mutant expects it — it has ROTTED" >&2
     echo "  against the source it targets; re-author it" >&2
     exit 1
 fi
-if [ "$(grep -cF '	f, err := os.OpenFile(path, os.O_RDONLY|readOpenFlags, 0)' "${s}")" != "1" ]; then
+if [ "$(grep -cF '	f, err := os.OpenFile(path, flags|entryTypeOpenFlags, perm)' "${s}")" != "1" ]; then
     echo "mutant g-br-e-blocking-open: BR-5's open is not where this mutant expects it — ROTTED against" >&2
     echo "  the source it targets; re-author it" >&2
     exit 1
 fi
-if ! grep -qxF 'const readOpenFlags = syscall.O_NONBLOCK' "${o}"; then
+if ! grep -qxF 'const entryTypeOpenFlags = syscall.O_NONBLOCK' "${o}"; then
     echo "mutant g-br-e-blocking-open: BR-5's precondition constant is not where this mutant expects it —" >&2
     echo "  ROTTED against the source it targets; re-author it" >&2
     exit 1
@@ -58,20 +79,24 @@ fi
 # The delimiter is {} and not #: the line being matched CONTAINS a `// #nosec` annotation, and `s#…#…#`
 # terminates on it. Measured — perl reported "Backslash found where operator expected" and the runner
 # reported FAILED TO APPLY, which is the runner working (a mutation that does not take is never a pass).
-perl -0pi -e 's{\Q	f, err := os.OpenFile(path, os.O_RDONLY|readOpenFlags, 0)\E[^\n]*\n}{\tf, err := os.Open(path) // MUTANT g-br-e-blocking-open: \x23nosec G304 -- bounding a caller\x27s artefact path IS this function\x27s purpose\n}' "${s}"
+#
+# The `#nosec` annotation is CARRIED THROUGH deliberately. Prover pass 49's law is that a DELETED suppression
+# is a deleted hypothesis nobody re-tests; a mutant that silently dropped one would be perturbing the static
+# analyser's view as well as the product's behaviour, and the RED would no longer be attributable.
+perl -0pi -e 's{\Q	f, err := os.OpenFile(path, flags|entryTypeOpenFlags, perm)\E[^\n]*\n}{\tf, err := os.OpenFile(path, flags, perm) // MUTANT g-br-e-blocking-open: \x23nosec G304 -- deciding a caller\x27s artefact path IS this function\x27s purpose\n}' "${s}"
 
 # --- Verify against CODE, never against a comment ------------------------------------------------------
-# `ReadWhole`'s doc comment states BR-5 in full, names 24COST-P4, quotes the prover's measurement and points
-# at `open_unix.go` — and `open_unix.go` keeps every word of its own thirty-line justification. BOTH SURVIVE.
-# The mutated tree does not merely fail to say the precondition is gone; it argues, twice, at length, that it
-# is there. Nothing below reads a comment.
+# `openDecided`'s doc comment states THE ORDER IS THE MECHANISM in full, names 24COST-P4, and `open_unix.go`
+# keeps every word of its own forty-line justification including the prover's measurement. BOTH SURVIVE. The
+# mutated tree does not merely fail to say the precondition is gone; it argues, twice, at length, that it is
+# there. Nothing below reads a comment.
 grep -qF 'MUTANT g-br-e-blocking-open' "${s}" || {
     echo "mutant g-br-e-blocking-open: marker absent" >&2; exit 1; }
-if grep -qF 'os.O_RDONLY|readOpenFlags' "${s}"; then
+if grep -qF 'flags|entryTypeOpenFlags' "${s}"; then
     echo "mutant g-br-e-blocking-open: the open still asks for the precondition — the mutation did not land" >&2
     exit 1
 fi
-if [ "$(grep -cF 'f, err := os.Open(path)' "${s}")" != "1" ]; then
+if [ "$(grep -cF 'f, err := os.OpenFile(path, flags, perm)' "${s}")" != "1" ]; then
     echo "mutant g-br-e-blocking-open: the blocking open was not installed exactly once" >&2
     exit 1
 fi
@@ -85,29 +110,35 @@ if ! grep -qxF '	if !fi.Mode().IsRegular() {' "${s}"; then
     echo "  mutant makes it UNREACHABLE and leaves it entirely intact" >&2
     exit 1
 fi
-if ! grep -qF 'and the size of anything else is not a ' "${s}"; then
+if ! grep -qF 'A named pipe reports 0 bytes and ' "${s}"; then
     echo "mutant g-br-e-blocking-open: over-applied — the entry-type refusal's text was disturbed" >&2
     exit 1
 fi
 #  - THE PRECONDITION MUST SURVIVE AS A DECLARATION. Deleting the constant would be a different mutant ("the
 #    product never had the answer") and would also break the unix build's only use of syscall here.
-if ! grep -qxF 'const readOpenFlags = syscall.O_NONBLOCK' "${o}"; then
+if ! grep -qxF 'const entryTypeOpenFlags = syscall.O_NONBLOCK' "${o}"; then
     echo "mutant g-br-e-blocking-open: over-applied — BR-5's precondition constant was deleted; this mutant" >&2
     echo "  stops ASKING for it and leaves it declared, documented and unused" >&2
     exit 1
 fi
-#  - BR-1 AND 24COST-P3's LIMITREADER MUST SURVIVE. They are G-BR-a/G-BR-b/G-BR-d's subjects; a perturbation
-#    reaching them would share this RED out between findings.
-if ! grep -qF 'if fi.Size() > max {' "${s}"; then
+#  - THE DESCRIPTOR STAT MUST SURVIVE. It is what the blocking open never reaches; deleting it would be the
+#    claim that nothing is asked at all, which is g-br-f's territory on the other side of the same function.
+if ! grep -qF 'fi, serr := f.Stat()' "${s}"; then
+    echo "mutant g-br-e-blocking-open: over-applied — the descriptor stat was disturbed" >&2
+    exit 1
+fi
+#  - BR-1 AND 24COST-P3's LIMITREADER MUST SURVIVE, in the caller they stayed in. They are
+#    G-BR-a/G-BR-b/G-BR-d's subjects; a perturbation reaching them would share this RED out between findings.
+if ! grep -qF 'if fi.Size() > max {' "${r}"; then
     echo "mutant g-br-e-blocking-open: over-applied — BR-1's size bound was disturbed" >&2
     exit 1
 fi
-if ! grep -qF 'io.ReadAll(io.LimitReader(f, fi.Size()+1))' "${s}"; then
+if ! grep -qF 'io.ReadAll(io.LimitReader(f, fi.Size()+1))' "${r}"; then
     echo "mutant g-br-e-blocking-open: over-applied — 24COST-P3's LimitReader was disturbed" >&2
     exit 1
 fi
 #  - AND THE CALLERS ARE UNTOUCHED: BR-3's one home is the point, and this finding is about what that home
-#    does, never about who calls it.
+#    does, never about who calls it. `ReadWhole` is now one of those callers and read.go is checked too.
 if [ -n "$(git diff --name-only HEAD -- services/ cmd/ core/ api/ | grep -vxF "${s}" || true)" ]; then
     echo "mutant g-br-e-blocking-open: the mutation touched files other than ${s}:" >&2
     git diff --name-only HEAD -- services/ cmd/ core/ api/ >&2
@@ -130,4 +161,4 @@ if ! buildout=$(go build ./... 2>&1); then
     echo "${buildout}" >&2
     exit 1
 fi
-echo "mutant g-br-e-blocking-open applied: the read's open waits for a peer again"
+echo "mutant g-br-e-blocking-open applied: every open in the class waits for a peer again"

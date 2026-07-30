@@ -176,7 +176,36 @@ The obligation is sited on the CLASS DECISION and "must hold alone". `answer.go:
 P7 first — it is the HIGH, and it is the one with a reach that runs **unauthenticated at every boot**
 (`cmd/scd/main.go:135-136`). Then `24GROUND-P1`. Commit at every green.
 
+## 5. DONE — all three rows, and a third that was not owed
+
+Every box in §2 and §3 is built and green. `24SBOX-P1` (HIGH, open ten rounds) was taken as well, because its
+gate `G1.2j` now EXECUTES and was gate-first RED, and `H-r7-1` names it as what kept `just tripwire` red.
+
+| | |
+|---|---|
+| `c726748c` | `24STAGE-P7` — `G-STG-o` green, `gates/zeroize-staging` 15/15 |
+| `1e090847` | `24GROUND-P1` — `G-L3.3e` green, `gates/L3` 5/5 + `gates/SPINE` 6/6 |
+| `922930b5` | `24SBOX-P1` — `G1.2j` green, `gates/L1.2` 10/10, **`just tripwire` exit 0** |
+
+`just gates` = **50 ok / 1 FAIL** (A03 = 14, item-for-item the ledger) — was 48 ok / 3 FAIL.
+`just mutants` = **27 rotted, all mine, all diagnosed**; the reviewer re-authors them (`docs/03` §3).
+
+**G-5 and G-7 resolved as decisions, not omissions:** the KnownSet builder check WAS added (nothing reds);
+`CanCiteAs` was NOT wired and the store boundary was NOT touched, both argued in the report.
+
 ## HOLES
 
-*(Filled as they are found. Empty at the start of the pass is the honest state — anything here now would be
-a hole I inherited, and those live in the reviewer's `REVIEW-*.md` §6 until I hit them.)*
+Twelve, all carried into `REPORT-24STAGE-P7-24GROUND-P1-builder.md` with the measurements. The three that
+matter most:
+
+- **`H-p7-1`** — the identity half of the `24STAGE-P7` fix is **UNGATED**. `G-STG-o` measures GREEN with it
+  deleted, and with the pin alone the destruction FOLLOWS an in-root symlink and destroys the target's bytes
+  while returning `nil` — 24STAGE-P3's defect resurfacing inside the root, where `O_NOFOLLOW` is believed to
+  stand and is a no-op through `os.Root`. Measured both ways. **Gate this first.**
+- **`H-g1-1`** — `AssembleReport` is where `24GROUND-P1` is WORST (an ill-formed citation buys a drafted line
+  the right to state itself as fact, not merely a mis-class) and no gate reaches it.
+- **`H-sbox-1`** — `interpreterSystemRoots` is twelve system trees, not "the interpreter's paths"; mission-key
+  material under `/Library` or `/opt` stays readable by a compute job. I could not establish a tighter list
+  that boots the interpreter.
+
+Plus `H-p7-2/3/5/6/7`, `H-g1-2/3`, `H-sbox-2/3`.

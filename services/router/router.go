@@ -168,8 +168,22 @@ type Router struct {
 	// request (H1: the operator rejected a per-request blob hash on the merits). The RESULT is
 	// cached whether it passed or failed — a corrupt artefact refuses without re-hashing 21 GB each
 	// request; a fresh Router (a superd restart is a fresh process) re-verifies from empty.
+	//
+	// mu covers THIS MAP AND NOTHING ELSE. It used to be held across r.verify too, which made one
+	// artefact's hash a global barrier (24COST-P7; see verifyOnce). The entry is inserted before its
+	// verify starts, so a racer for the same key finds it and waits on the channel rather than
+	// starting a second hash — which is why the map's value cannot be a bare error.
 	mu       sync.Mutex
-	verified map[string]error
+	verified map[string]*verification
+}
+
+// verification is one (name, pinnedDigest)'s step (2), in flight or finished. done is closed exactly
+// once, by the goroutine that created the entry, immediately after err is set; err is written before
+// that close and read only after it, so the channel is the happens-before edge and err needs no lock
+// of its own.
+type verification struct {
+	done chan struct{}
+	err  error
 }
 
 // New builds a router from a signed manifest.
@@ -221,24 +235,56 @@ func NewVerifying(m Manifest, available func(name string) bool, open func(name s
 		return nil, err
 	}
 	r.verify = verify
-	r.verified = make(map[string]error)
+	r.verified = make(map[string]*verification)
 	return r, nil
 }
 
 // verifyOnce runs §2.3 step (2) at most once per (name, pinnedDigest) for this Router's lifetime and
-// caches the result (pass or fail). Under the lock the whole check is serialised, so the ~9 s/artefact
-// hash truly runs once even if two requests race the same cold (name, digest). A fresh Router starts
-// with an empty cache and re-verifies — which is how a superd restart re-checks the artefact (H1).
+// caches the result (pass or fail). A fresh Router starts with an empty cache and re-verifies — which
+// is how a superd restart re-checks the artefact (H1).
+//
+// THE LOCK IS NOT WRONG, ITS EXTENT WAS (OPEN-FINDINGS 24COST-P7, HIGH, prover pass 47; LV-3 and LV-4
+// in gates/loadverify/CONTRACT.md). This used to be `r.mu.Lock(); defer r.mu.Unlock()` around the whole
+// function, with `r.verify` called inside it. `r.mu` is this Router's ONLY mutex, so one verify that
+// did not return wedged verification for EVERY tag for the process lifetime — MEASURED by the prover
+// with two independent entries and a 2 s context deadline on the healthy one: "healthy, unrelated tag:
+// DID NOT RETURN within 10s". A caller's deadline cannot rescue it, because sync.Mutex.Lock is not
+// context-aware. And a wedge is not a fail-closed (docs/00 §3): no error, no exit code, no log line,
+// and under launchd KeepAlive no crash and no restart either.
+//
+// The gap was in the CONTRACT and not only here. "Once per (tag, manifest-digest)" is a statement about
+// how OFTEN the hash runs; it never said, and never meant, that one artefact's hash is a global
+// barrier. The two are separable, so they are separated: r.mu now covers the map and nothing else, and
+// what serialises a single key is that key's own completion channel.
+//
+// AND THE OBVIOUS FIX IS THE WRONG ONE, WHICH IS WHY THE MAP STAYS UNDER A LOCK. Deleting r.mu also
+// stops a stuck verify blocking unrelated tags — and returns the appliance to the per-request blob
+// hash the operator rejected on the merits (docs/01 §2.3 H1, ~9 s/artefact × every racer in a cold
+// burst), and leaves r.verified taking concurrent map writes, which is a Go `fatal error` that no
+// recover catches and no restart diagnoses. LV-3 and LV-4 are both halves of one property.
+//
+// A SECOND CALLER FOR THE SAME KEY STILL WAITS, and that is the once-ness rather than a residual: it
+// is asking about the artefact whose verify is in flight, so there is nothing else for it to be told
+// yet. What LV-3 forbids is an UNRELATED artefact paying for it.
 func (r *Router) verifyOnce(name, pinnedDigest string) error {
 	key := name + "\x00" + pinnedDigest
+
 	r.mu.Lock()
-	defer r.mu.Unlock()
-	if err, ok := r.verified[key]; ok {
-		return err
+	if v, ok := r.verified[key]; ok {
+		r.mu.Unlock()
+		<-v.done
+		return v.err
 	}
-	err := r.verify(name, pinnedDigest)
-	r.verified[key] = err
-	return err
+	v := &verification{done: make(chan struct{})}
+	r.verified[key] = v
+	r.mu.Unlock()
+
+	// OUTSIDE THE LOCK, DELIBERATELY. This is the ~9 s hash, and on the shipped path it is the call
+	// that was measured never to return. Every other key runs its own concurrently; every racer on
+	// THIS key blocks on v.done above and none of them re-runs it.
+	v.err = r.verify(name, pinnedDigest)
+	close(v.done)
+	return v.err
 }
 
 // classCeiling returns the least-trusted tier still eligible at a classification. Higher

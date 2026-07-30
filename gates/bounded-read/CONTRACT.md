@@ -288,12 +288,37 @@ well-written, and nothing on the shipped path can reach it.
   reasoning, and it belongs in the amendment that widens BR-1, where the allocation instrument already exists.
 - **Sites 5-8**, unchanged from §3: `package main`, carried by BR-3, still owed.
 
+### The `!unix` seam is DOCUMENTATION OF A DECISION, and this is where that is said (builder hole `H-r12-3`)
+
+**MEASURED by the builder, before the fix and after it alike:** `GOOS=windows go build ./services/knowledge/`
+fails at `695fb1fa` and at HEAD on `seal_crypto.go: undefined: unix.Mlock`. So `core/artefact/open_other.go`
+— the `!unix` half of BR-5's platform seam, added this round — **states its consequences for a build that
+cannot happen.** The builder offered two honest readings and declined to choose one for the reviewer: either
+the `!unix` files are documentation of a decision (*"fine, but say so"*), or the cross-build belongs in the
+exam so that *"the consequence is stated"* is a claim something checks. **He was right that it is currently
+neither, and right that the choice is not a builder's.**
+
+**IT IS THE FIRST, AND THE REASON IS `docs/00` §1: this is a macOS appliance.** A `GOOS=windows` build is not
+a build this product supports, has ever supported, or is owed. Putting the cross-build in the exam would
+freeze an obligation nobody has: the gate would be RED at HEAD for a platform the appliance does not ship on,
+and greening it would mean porting `unix.Mlock` — that is, doing real work on a target `docs/00` excludes, to
+satisfy a check the reviewer invented. That is the shape `docs/00` §6 and `docs/02` §5 call routing around an
+operator deferral.
+
+**So the `!unix` files are a COMPILE SEAM, not a port**, and what they are for is that the `//go:build unix`
+half can carry a platform constant without the package losing the ability to be read, vetted and reasoned
+about as one thing. **They are not a claim that the appliance runs there.** A future round that wants the
+cross-build must first put the platform in `docs/00`; until then, a `!unix` file whose body is a refusal or a
+no-op is correct and is not a hole. Recorded here rather than in a source comment because the binding
+statement about what a seam MEANS is the contract's, and because a comment is what `docs/04` #5 is about.
+
 ---
 
 ## Change log (`docs/06` §3)
 
 | # | Date | Change | Reason |
 |---|------|--------|--------|
+| 4 | 2026-07-30 | **AT ACCEPTANCE.** (a) `G-BR-e`/`G-BR-f`/`G-BR-g` **mutant-certified 3/3 RED**, unit 7/7. (b) **`G-BR-f` AMENDED — it was VACUOUS.** It asserted `err != nil`; `g-br-f-nothing-asks-what-it-opened` deletes the entry-type refusal outright and the gate **STAYED GREEN**, because `O_NONBLOCK` reaches the READ and an empty non-blocking fifo gives `EAGAIN`. It now asserts the refusal's own claim — *"It was NOT read"* — as an EFFECT: a known payload in the pipe, every byte of which must survive the call. (c) §4 gains one *does NOT observe* entry: **the `!unix` seam is documentation of a decision, and the decision is recorded** rather than left as two options. | (a) is the mutant pass. (b) is **the reviewer's own defect, found by the reviewer's own mutant** — a gate that accepts ANY error accepts the absence of the thing it exists to prove exists, which is `docs/04` #1 wearing a control's badge. The gate change is a STRENGTHENING driven by a measurement, authorised by `docs/03` §4 and recorded in `REVIEW-24STAGE-P9-24GUARD-P1-24COST-P4-accept.md`. (c) is builder hole **`H-r12-3`**, and he was right on both counts: it is currently neither of his two options, and choosing between them is not a builder's call. |
 | 3 | 2026-07-30 | **§4 added: a refusal PRESENT is not a refusal REACHED.** BR-5 and BR-6 frozen; `G-BR-e` (two sites, two trees) and `G-BR-g` authored **RED at HEAD**, `G-BR-f` GREEN as the control that proves the refusal exists. `24COST-P5` and `24COST-P6` recorded as the next amendment with the fixture named. | OPEN-FINDINGS **`24COST-P4`** (HIGH), prover pass 45. **This unit's own instrument is what blinded it:** `brPlantSparse` can only lie about a regular file's size, so every row in §3 is a regular file, and the entry-type refusal moved into `ReadWhole` in the very round that closed `24COST-P2` with no fixture following it. The defect is `docs/04` #5 in its purest form — a defence that exists, is correct, is documented at length in its own source, and cannot be reached from the shipped path — and it hangs the BOOT under launchd `KeepAlive`, where there is no crash, no restart, no exit code and no terminal (`docs/00` §5) to find it with. **BR-6 fires this round's own law at last round's obligation:** BR-4 enumerated exits, and a hang is not an exit. |
 | 2 | 2026-07-30 | **AT ACCEPTANCE.** (a) §1's site table amended: **nine sites**, row 8 marked as **two reads**, and `Seal`'s read of its own working path recorded as MEASURED out of the class with both conditions under which that stops being true. (b) §3 gains one *does NOT observe* entry: **the `+1` overshoot detector is ungated**, with the measurement and the named fixture that would see it. (c) `G-BR-b` and `G-BR-c` given **separate mission ids** — a gate change, reason recorded. (d) `G-BR-a`/`G-BR-b`/`G-BR-c`/`G-BR-d` **mutant-certified 4/4 RED**. | (a) and the `Seal` note are builder holes **`H-r10-2`** and **`H-r10-6`**, both right. `H-r10-2` is this section's own law fired at this section: it wrote down *the class is enumerable by grep* and then enumerated from the row, which is how the ninth site was missed — §1 is the document a future round greps INSTEAD of grepping. (b) was found by writing `g-br-d`'s mutant and asking §4's question — *what would a defect look like that this cannot see?* — of the one line `g-br-d` is required to leave standing. (c) is builder hole **`H-r10-5`**: the two gates shared `gbrprobe` while `G-BR-c`'s census asserts `len(before) == 0`, so without `-p 1` one gate reads the other's scratch as a leak and reports FIXTURE FAILED where there is no defect. |
 | 1 | 2026-07-30 | Unit created. BR-1…BR-4 frozen over the eight-site class; `G-BR-a`/`G-BR-b`/`G-BR-c`/`G-BR-d` authored; no signature frozen, with the argument recorded; sites 5–8 recorded as unobserved and owed. | OPEN-FINDINGS **`24COST-P2`** (MED), prover pass 44. **The class is the finding.** `24COST-P1` was gated, built and accepted at one call site, and the round's own law — *a fix landed at one call site is a hypothesis about a class, and the class is enumerable by grep* — was written down in the same commit that shipped the partial fix. This unit is that law given a receptacle: the lever is the round's own, fired at every sibling a gate can reach. |

@@ -19,18 +19,29 @@
 #
 # EFFECT: the mount point goes away, the device stays attached, the canary is recoverable by an unprivileged
 # remount, and the sweep reports it released -> G-L23q RED.
+#
+# RE-AUTHORED 2026-07-30 at the 24SWEEP-P3 acceptance, and the reason is the point. This script's anchor was
+# `hdiutil detach -force img.dev` — THE EXACT LINE 24SWEEP-P3 EXISTS TO CHANGE. The fix dropped `-force` (the
+# release verb IS the liveness observation) and the anchor stopped matching, so the mutant reported
+# `has ROTTED against the source it targets; re-author it` and the pass went 11/14. It failed LOUDLY and
+# honestly, which is the design working; the two siblings that anchored on the same line as an
+# ANTI-OVER-APPLICATION guard failed with a sentence that named the wrong cause, which is the defect
+# (see g-l23t / g-l23u, and REPORT-24STAGE-P4-24SWEEP-P3-builder.md §4 — the builder's diagnosis, correct).
+#
+# The mutation is UNCHANGED in substance: `diskutil unmount force` over the mount point, which is 24SWEEP-P1
+# verbatim. Only the anchor and the deletion post-check move to the verb that is now there.
 set -eu
 
 f="services/knowledge/scratch_sweep_darwin.go"
 [ -f "${f}" ] || { echo "mutant g-l23q: ${f} missing" >&2; exit 1; }
 
-anchor='		if out, derr := exec.Command("hdiutil", "detach", "-force", img.dev).CombinedOutput(); derr != nil { // #nosec G204 -- device node from hdiutil'"'"'s own output'
+anchor='		if out, derr := exec.Command("hdiutil", "detach", img.dev).CombinedOutput(); derr != nil { // #nosec G204 -- device node from hdiutil'"'"'s own output'
 if ! grep -qxF "${anchor}" "${f}"; then
     echo "mutant g-l23q: the sweep's release verb not found — the mutant has ROTTED against the source it targets; re-author it" >&2
     exit 1
 fi
 
-perl -0pi -e 's#\Q		if out, derr := exec.Command("hdiutil", "detach", "-force", img.dev).CombinedOutput(); derr != nil {\E#\t\t// MUTANT g-l23q: 24SWEEP-P1 restored — the MOUNT POINT is released and the device is left attached.\n\t\tif out, derr := exec.Command("diskutil", "unmount", "force", img.mountPoint).CombinedOutput(); derr != nil {#' "${f}"
+perl -0pi -e 's#\Q		if out, derr := exec.Command("hdiutil", "detach", img.dev).CombinedOutput(); derr != nil {\E#\t\t// MUTANT g-l23q: 24SWEEP-P1 restored — the MOUNT POINT is released and the device is left attached.\n\t\tif out, derr := exec.Command("diskutil", "unmount", "force", img.mountPoint).CombinedOutput(); derr != nil {#' "${f}"
 
 # --- Verification, against CODE and by COUNT ------------------------------------------------------------
 grep -qF 'MUTANT g-l23q' "${f}" || { echo "mutant g-l23q: marker not present after mutation" >&2; exit 1; }
@@ -39,16 +50,28 @@ if [ "$(grep -cF 'exec.Command("diskutil", "unmount", "force", img.mountPoint)' 
     exit 1
 fi
 # A DELETION-shaped half (H-p3-7): the detach must be GONE from the sweep, not merely joined by an unmount.
-if grep -qF 'exec.Command("hdiutil", "detach", "-force", img.dev)' "${f}"; then
+if grep -qF 'exec.Command("hdiutil", "detach", img.dev)' "${f}"; then
     echo "mutant g-l23q: the sweep still detaches the device — the mutation did not land." >&2
     exit 1
 fi
-# The ENUMERATION is G-L23t's subject and the OWNERSHIP test is G-L23u's. Both untouched, or this mutant
-# reds G-L23q for a reason it did not name.
-grep -qF 'images, err := ramBackedDevices()' "${f}" ||
-    { echo "mutant g-l23q: over-applied — the device-layer enumeration (G-L23t's subject) was disturbed." >&2; exit 1; }
-grep -qF 'if !strings.HasPrefix(name, scratchVolumePrefix) {' "${f}" ||
-    { echo "mutant g-l23q: over-applied — the ownership test (G-L23u's subject) was disturbed." >&2; exit 1; }
+# --- The anti-over-application guard, and it GUARDS THE DIFF rather than any other gate's line -----------
+#
+# The old form here was `grep -qF '<G-L23t's line>'` and `grep -qF '<G-L23u's line>'`: a guard that PINS
+# two neighbouring lines of the product, so a legitimate fix to either one makes this mutant fail with
+# "over-applied" — an accusation against the fix. The rot-proof form asserts the SHAPE OF THE MUTATION
+# instead: the diff against HEAD must be exactly the one hunk this script intends. It is anchored on HEAD,
+# so it moves with the product; it is strictly stronger than line presence (it also catches a mutation that
+# ADDS something unintended); and it names no defect, so no future row can delete what it depends on.
+d="$(git diff -U0 HEAD -- "${f}")"
+added="$(printf '%s\n' "${d}" | grep -c '^+[^+]' || true)"
+removed="$(printf '%s\n' "${d}" | grep -c '^-[^-]' || true)"
+if [ "${removed}" != "1" ] || [ "${added}" != "2" ]; then
+    echo "mutant g-l23q: the mutation's diff against HEAD is -${removed}/+${added} lines; the intended" >&2
+    echo "  mutation replaces exactly ONE line (the release verb) with TWO (a marker comment and the" >&2
+    echo "  downgraded verb). Either it under-applied or it disturbed something else in ${f}:" >&2
+    printf '%s\n' "${d}" >&2
+    exit 1
+fi
 # The mission's OWN teardown (ramscratch_darwin.go:45) is g-l23r/g-l23s's subject. Byte-identical to HEAD.
 if ! git diff --quiet HEAD -- services/knowledge/ramscratch_darwin.go; then
     echo "mutant g-l23q: over-applied — services/knowledge/ramscratch_darwin.go is modified relative to HEAD." >&2

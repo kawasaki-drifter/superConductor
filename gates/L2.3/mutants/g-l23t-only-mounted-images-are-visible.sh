@@ -34,15 +34,28 @@ if [ "$(grep -cF 'if img.mountPoint == "" {' "${f}")" != "1" ]; then
     echo "mutant g-l23t: the mount-point filter is not in the sweep exactly once — the mutation did not land." >&2
     exit 1
 fi
-# The RELEASE VERB must be untouched: this mutant is about the ENUMERATION, and a mutation that also
-# downgraded the verb would red the gate for 24SWEEP-P1's reason instead of this one.
-if [ "$(grep -cF 'exec.Command("hdiutil", "detach", "-force", img.dev)' "${f}")" != "1" ]; then
-    echo "mutant g-l23t: over-applied — the release verb (G-L23q's subject) was disturbed." >&2
+# The RELEASE VERB and the OWNERSHIP TEST must be untouched: this mutant is about the ENUMERATION, and a
+# mutation that also disturbed either would red the gate for another row's reason instead of this one.
+#
+# GUARD THE DIFF, NOT THE CONTENT (re-authored 2026-07-30). This check used to be
+# `grep -cF 'exec.Command("hdiutil", "detach", "-force", img.dev)' != 1` — it PINNED the exact line
+# 24SWEEP-P3 exists to change, so when the fix dropped `-force` this mutant failed with
+# "over-applied — the release verb was disturbed", which was FALSE: nothing over-applied, HEAD moved. A
+# guard that accuses the fix is worse than no guard, because it reads as a mutant catching something. The
+# form that cannot rot asserts the SHAPE of this script's own mutation against HEAD — one pure insertion,
+# no removals — which is strictly stronger (it also catches an unintended addition) and names no line any
+# future row could legitimately delete. The builder's diagnosis, and it is right
+# (REPORT-24STAGE-P4-24SWEEP-P3-builder.md §4).
+d="$(git diff -U0 HEAD -- "${f}")"
+added="$(printf '%s\n' "${d}" | grep -c '^+[^+]' || true)"
+removed="$(printf '%s\n' "${d}" | grep -c '^-[^-]' || true)"
+if [ "${removed}" != "0" ] || [ "${added}" != "3" ]; then
+    echo "mutant g-l23t: the mutation's diff against HEAD is -${removed}/+${added} lines; the intended" >&2
+    echo "  mutation INSERTS exactly three lines (the mount-point filter) and removes none. Either it" >&2
+    echo "  under-applied or it disturbed something else in ${f}:" >&2
+    printf '%s\n' "${d}" >&2
     exit 1
 fi
-# ...and so must the OWNERSHIP test, which is G-L23u's subject and a different mutant's.
-grep -qF 'if !strings.HasPrefix(name, scratchVolumePrefix) {' "${f}" ||
-    { echo "mutant g-l23t: over-applied — the ownership test (G-L23u's subject) was disturbed." >&2; exit 1; }
 # The mission's own teardown is a different file and a different gate (G-L23r/G-L23s). Byte-identical to
 # HEAD, which is the invariant form of this guard — see g-l23r-detach-downgraded-to-unmount.sh for why the
 # content form rots.

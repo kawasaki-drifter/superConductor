@@ -45,17 +45,30 @@ if [ "$(grep -cF 'continue' "${f}")" != "2" ]; then
     grep -nF 'continue' "${f}" >&2
     exit 1
 fi
-# The ENUMERATION and the RELEASE VERB are other gates' subjects (G-L23t, G-L23q) and must be untouched.
-if [ "$(grep -cF 'exec.Command("hdiutil", "detach", "-force", img.dev)' "${f}")" != "1" ]; then
-    echo "mutant g-l23u: over-applied — the release verb (G-L23q's subject) was disturbed." >&2
-    exit 1
-fi
-grep -qF 'images, err := ramBackedDevices()' "${f}" ||
-    { echo "mutant g-l23u: over-applied — the device-layer enumeration (G-L23t's subject) was disturbed." >&2; exit 1; }
 # The device whose volume name cannot be READ must still be left alone: that is the OTHER half of bounding,
-# and removing it too would make this a second defect.
+# and removing it too would make this a second defect. (Kept as CONTENT, deliberately: this line is part of
+# what THIS mutant must leave standing to be the single-defect mutation it claims to be, and it is the
+# refusal's own text, not another gate's subject.)
 grep -qF 'so it was left attached' "${f}" ||
     { echo "mutant g-l23u: over-applied — the unreadable-name refusal is gone; this mutant deletes the NAME TEST only." >&2; exit 1; }
+# The ENUMERATION and the RELEASE VERB are other gates' subjects (G-L23t, G-L23q) and must be untouched —
+# GUARDED AS A DIFF, NOT AS CONTENT (re-authored 2026-07-30). The old form was
+# `grep -cF 'exec.Command("hdiutil", "detach", "-force", img.dev)' != 1`, which pinned the exact line
+# 24SWEEP-P3 exists to change: when the fix dropped `-force`, this mutant failed with "over-applied — the
+# release verb was disturbed", a false statement naming the wrong cause. Nothing over-applied; HEAD moved.
+# The rot-proof form asserts the SHAPE of this script's own mutation against HEAD — three lines removed (the
+# `if`, its `continue`, its `}`) and two added (the marker comment) — which is stronger than line presence
+# and names no line a future row could legitimately delete.
+d="$(git diff -U0 HEAD -- "${f}")"
+added="$(printf '%s\n' "${d}" | grep -c '^+[^+]' || true)"
+removed="$(printf '%s\n' "${d}" | grep -c '^-[^-]' || true)"
+if [ "${removed}" != "3" ] || [ "${added}" != "2" ]; then
+    echo "mutant g-l23u: the mutation's diff against HEAD is -${removed}/+${added} lines; the intended" >&2
+    echo "  mutation REMOVES exactly three (the ownership test, its continue, its brace) and ADDS two (the" >&2
+    echo "  marker comment). Either it under-applied or it disturbed something else in ${f}:" >&2
+    printf '%s\n' "${d}" >&2
+    exit 1
+fi
 if ! git diff --quiet HEAD -- services/knowledge/ramscratch_darwin.go; then
     echo "mutant g-l23u: over-applied — services/knowledge/ramscratch_darwin.go is modified relative to HEAD." >&2
     exit 1

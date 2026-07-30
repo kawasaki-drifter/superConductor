@@ -1,0 +1,66 @@
+#!/usr/bin/env sh
+# MUTANT for G-STG-j (the shred is bounded by INODE, not by PATH — 24STAGE-P4, the CONTAINMENT AXIS).
+#
+# THE DEFECT, restored exactly as it shipped at 150d7a3: a regular file joins sc.plaintext on the strength of
+# being a regular file, and nothing asks how many names it has. Measured by prover pass 39 with os.Link
+# instead of os.Symlink — one character in the plant: ShredStagingDir returned <nil>, the operator's file
+# OUTSIDE the staging directory was overwritten with random bytes, Gone was (true,<nil>), and
+# /v1/operator/zeroize answered 200 {"zeroized":true} over it — on every zeroize AND at every boot,
+# unauthenticated.
+#
+# It is the whole of the row, in four lines, and it is the shape anyone writes: `IsRegular()` is not WRONG
+# about a hard link, it is RIGHT, so the classification the 24STAGE-P3 fix installed reads as sufficient.
+#
+# The comments above the deleted block — which name 24STAGE-P4 and say why the check sits exactly there — are
+# left in place ON PURPOSE. A self-check that read them would report success over a shred with no bound at
+# all, which is docs/04 #5 and is how the reviewer's own mutant #5 was once fooled.
+#
+# EFFECT: the operator's file at ../operator/notes.txt is overwritten with random bytes and the Shred reports
+# nil -> G-STG-j RED.
+set -eu
+
+f="services/knowledge/staging_shred.go"
+[ -f "${f}" ] || { echo "mutant g-stg-j: ${f} missing" >&2; exit 1; }
+
+anchor='			if refusal := containmentRefusal(root, p, info); refusal != nil {'
+if ! grep -qxF "${anchor}" "${f}"; then
+    echo "mutant g-stg-j: the containment check at the plaintext append not found — the mutant has ROTTED" >&2
+    echo "  against the source it targets; re-author it" >&2
+    exit 1
+fi
+
+perl -0pi -e 's#\Q			if refusal := containmentRefusal(root, p, info); refusal != nil {\E\n\Q				sc.refusals = append(sc.refusals, refusal)\E\n\Q				break // NOT plaintext this destruction may touch. See containmentRefusal.\E\n\Q			}\E\n#\t\t\t// MUTANT g-stg-j: 24STAGE-P4 restored — the bound is a PATH again and a second name for these bytes is invisible.\n#' "${f}"
+
+# --- Verification: the deleted thing must be GONE, and nothing else may have moved ---------------------
+grep -qF 'MUTANT g-stg-j' "${f}" || { echo "mutant g-stg-j: marker not present after mutation" >&2; exit 1; }
+# A DELETION mutant, so it carries the post-check H-p3-7 asks for: a deletion that did not happen looks
+# exactly like one that did, and that is how g-reopen-d rotted SILENTLY for a whole round.
+if grep -qF 'containmentRefusal(root, p, info)' "${f}"; then
+    echo "mutant g-stg-j: the containment check SURVIVES — the mutation did not land." >&2
+    exit 1
+fi
+# ...and the APPEND it used to guard must still be there, or this mutant reds the gate by shredding NOTHING
+# rather than by shredding through a hard link. It is the mutation's own subject line, not another gate's.
+if [ "$(grep -cF 'sc.plaintext = append(sc.plaintext, p)' "${f}")" != "1" ]; then
+    echo "mutant g-stg-j: the plaintext append is not present exactly once — the mutation over-applied." >&2
+    exit 1
+fi
+# GUARD THE DIFF, not the content of neighbouring lines (the rot class the builder diagnosed at
+# REPORT-24STAGE-P4-24SWEEP-P3-builder.md §4, and it is right): four lines removed, one added, nothing else
+# in this file touched. Anchored on HEAD, so it moves with the product and pins no defect.
+d="$(git diff -U0 HEAD -- "${f}")"
+added="$(printf '%s\n' "${d}" | grep -c '^+[^+]' || true)"
+removed="$(printf '%s\n' "${d}" | grep -c '^-[^-]' || true)"
+if [ "${removed}" != "4" ] || [ "${added}" != "1" ]; then
+    echo "mutant g-stg-j: the mutation's diff against HEAD is -${removed}/+${added} lines; the intended" >&2
+    echo "  mutation REMOVES exactly the four-line containment block and ADDS one marker comment:" >&2
+    printf '%s\n' "${d}" >&2
+    exit 1
+fi
+
+if ! buildout=$(go build ./services/knowledge/ 2>&1); then
+    echo "mutant g-stg-j: the mutated tree DOES NOT COMPILE — a compile-fail RED certifies nothing." >&2
+    echo "${buildout}" >&2
+    exit 1
+fi
+echo "mutant g-stg-j applied: a regular file is plaintext to destroy however many names it has"

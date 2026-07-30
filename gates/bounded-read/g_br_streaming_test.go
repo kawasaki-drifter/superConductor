@@ -31,6 +31,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -242,8 +243,29 @@ func TestG_BR_i_TheStreamingRefusalIsADecisionAndNotARead(t *testing.T) {
 		return
 	}
 
+	// AN EMPTY PIPE IS A MEASUREMENT, NOT A FIXTURE FAILURE. `holder` is open O_NONBLOCK, so a read of a
+	// pipe with nothing in it answers EAGAIN — and with a writer still attached and a payload written
+	// before the call, "nothing in it" has exactly one cause: the call under test consumed ALL of it. That
+	// is the strongest available evidence of the defect this gate exists to catch, and until 24COST-P7's
+	// acceptance this gate reported it as `FIXTURE FAILED` on a `t.Fatalf`.
+	//
+	// THE BUILDER FOUND THIS AND WAS RIGHT (REPORT-24COST-P7-builder.md §4.3), and it was re-measured here
+	// against a different mutant (`g-br-i-o-nonblock-alone-is-not-a-decision`) before being changed. The
+	// gate was never vacuous — it reds either way — but a reader who trusts `FIXTURE FAILED` goes looking
+	// for a broken fixture, and the cheapest way to make that message go away is to weaken the arm that
+	// produced it. Partial consumption gives a short read and total consumption gives EAGAIN; both are the
+	// same finding and both now land on the G-BR-i FAILED branch. Any OTHER error is still a fixture that
+	// did not work.
 	got := make([]byte, len(payload)+16)
 	n, rerr := syscall.Read(holder, got)
+	if errors.Is(rerr, syscall.EAGAIN) {
+		t.Errorf("G-BR-i FAILED: the refusal came back (%v) — and the pipe is EMPTY, so ALL %d bytes in the "+
+			"blob had already been CONSUMED.\n\n"+
+			"An entry-type decision is made on the `fstat` of the open descriptor and reads nothing. A load "+
+			"path that streams first and reports whatever that fails with has no entry-type decision — it "+
+			"has an error, and `err != nil` is not the property.", err, len(payload))
+		return
+	}
 	if rerr != nil {
 		t.Fatalf("G-BR-i FIXTURE FAILED: could not read the pipe back (%v), so what the call consumed cannot "+
 			"be established.", rerr)

@@ -4,9 +4,9 @@
 # WAS WRITTEN TO FORBID BEFORE ANY FIX EXISTED.**
 #
 # THE DEFECT: `verifyBlob` gets `O_NONBLOCK` and nothing else. The open no longer waits for a peer — so the
-# hang is gone, the row's headline measurement is gone, and `G-BR-h` goes GREEN — and the appliance still has
-# **no entry-type decision at this site at all**. It streams whatever is at the pathname into sha256 and
-# reports whatever that fails with.
+# hang is gone and the row's headline measurement is gone — and the appliance still has **no entry-type
+# decision at this site at all**. It streams whatever is at the pathname into sha256 and reports whatever
+# that fails with.
 #
 # WHY THAT IS NOT A FIX, and it is a distinction this project has already paid for once: a fifo WITH A PEER
 # opens perfectly well under `O_NONBLOCK`. `io.Copy` then follows the stream for as long as the writer lives,
@@ -16,10 +16,27 @@
 # artefact.
 #
 # WHY IT IS A REAL SHIPPABLE DEFECT — IT IS WHAT A COMPETENT ENGINEER WOULD SHIP AGAINST THE ROW. The row's
-# evidence is three measurements that all say DID NOT RETURN; `O_NONBLOCK` makes all three return; the gate
-# that carried the finding (G-BR-h) goes green. Every visible sign says fixed. The flag is a PRECONDITION OF
-# A DECISION, not the decision — it is what makes the `fstat` reachable — and a fix that installs the
-# precondition and never asks the question has closed the measurement and left the finding.
+# evidence is three measurements that all say DID NOT RETURN, and `O_NONBLOCK` makes all three return. Every
+# visible sign says fixed. The flag is a PRECONDITION OF A DECISION, not the decision — it is what makes the
+# `fstat` reachable — and a fix that installs the precondition and never asks the question has closed the
+# measurement and left the finding.
+#
+# AND THE ASYMMETRY THIS MUTANT WAS PREDICTED TO SHOW DOES NOT EXIST — MEASURED, AND THE PREDICTION WAS THE
+# REVIEWER'S OWN. REVIEW-24COST-P7-gate.md §4(a) says "G-BR-h is satisfiable by O_NONBLOCK ALONE", and §9
+# item 5 wrote that down as the asymmetry to record at acceptance. Run against this build, **G-BR-h reds
+# too** — on its HONESTY half, at g_br_streaming_test.go:166:
+#
+#   G-BR-h FAILED (the honesty half): the blob was refused and the refusal never names the artefact:
+#   inference: artefact "olmo3-instruct:7b": named blob content mismatch: file hashes to
+#   sha256:e3b0c442…b855, manifest states sha256:61e4…
+#
+# `e3b0c442…` is the sha256 of the EMPTY STRING: a peerless fifo read non-blocking yields zero bytes, so the
+# call returns a content mismatch composed of two hex strings and nothing else. The assertion that catches it
+# is the one §8 of that same review flagged as *"a constraint on the error text, which is a proxy, and I am
+# recording that I know it"*. **THE PROXY IS THE HALF THAT DOES THE WORK HERE.** The builder measured this
+# first (REPORT-24COST-P7-builder.md §4.2, against a different mutation) and was right; it is re-measured
+# here against this one. The prediction is corrected in REVIEW-24COST-P7-accept.md rather than quietly
+# dropped, because a wrong prediction that is silently deleted is how a gate's blind spot survives.
 #
 # **THIS IS NOT A HYPOTHETICAL. IT IS THE MEASURED HISTORY OF THIS UNIT'S OWN SIBLING GATE.** At last round's
 # acceptance `G-BR-f` asserted `err != nil` over a deleted entry-type refusal and STAYED GREEN, because
@@ -33,10 +50,16 @@
 # the STREAMING caller reimplement half of it. That is BR-7's actual subject: not "does the answer exist"
 # but "does this site inherit it". The two are separately perturbable and this is the narrow arm.
 #
-# EFFECT: over a FIFO blob WITH a writer attached and a known payload, the load path READS from the pipe
-# instead of refusing on the descriptor -> G-BR-i RED. Whether it reds on the consumed-bytes census or on the
-# 8 s bound depends on how far `io.Copy` gets before the writer stops; both are the same defect and both are
-# G-BR-i's own branches. MEASURED at acceptance rather than predicted — see REVIEW-24COST-P7-accept.md.
+# EFFECT, MEASURED over the whole unit (all nine gates, 2026-07-30):
+#
+#   RED   G-BR-i   the pipe is EMPTY after the call — every byte of the payload was consumed
+#   RED   G-BR-h   the refusal is a digest mismatch over the empty string and never names the blob
+#   green G-BR-a  G-BR-b  G-BR-c  G-BR-d  G-BR-e  G-BR-f  G-BR-g
+#
+# The whole-file class is untouched and stays green, which is what makes this RED BR-7's and not BR-5's.
+# G-BR-i's own RED arrived first as `FIXTURE FAILED` on the read-back's EAGAIN — the gate detecting the
+# defect and reporting it as its own fixture breaking. The builder found that (REPORT §4.3), it is his, and
+# the gate was amended at this acceptance so that a TOTAL consumption reports as the finding it is.
 set -eu
 
 s="services/inference/ollama_store.go"

@@ -40,10 +40,23 @@
 # SO THE MUTATION IS NOW ONE `|entryTypeOpenFlags` REMOVED FROM ONE LINE, AND IT REACHES MORE THAN IT USED
 # TO. `ReadWhole`, `verifyBlob`'s streaming hash and both boot-path append logs open through this line. That
 # is not over-application, it is BR-3's claim being TRUE: the class inherits one answer, so removing the
-# answer removes it everywhere. **G-BR-e is what this mutant is recorded against; G-BR-h reds under it too**,
-# and that is stated here rather than discovered later, because a mutant whose blast radius is undocumented
-# invites a future round to read a shared RED as two independent certifications. The narrow arm — this site,
-# and NOT the whole-file path — is `g-br-h-the-streaming-read-opts-out-of-the-one-home.sh`.
+# answer removes it everywhere. The narrow arm — the streaming site alone, with the one home left armed — is
+# `g-br-h-the-streaming-read-opts-out-of-the-one-home.sh`.
+#
+# BLAST RADIUS, MEASURED at acceptance over the whole unit rather than predicted (all nine gates run under
+# this mutation, 2026-07-30):
+#
+#   RED   G-BR-e   the whole-file read of a peerless fifo does not return          <- this mutant's gate
+#   RED   G-BR-g   the sealed-store open does not return, and leaves the scratch MOUNTED
+#   RED   G-BR-h   the streaming blob hash does not return either
+#   green G-BR-a  G-BR-b  G-BR-c  G-BR-d  G-BR-f  G-BR-i
+#
+# **G-BR-g's RED was not predicted and it is the most informative line in the table.** It is the boot path:
+# with the precondition gone the sealed-store open blocks inside a scratch volume that is already mounted, so
+# the appliance neither comes up nor tears down. That is one mutation reaching three gates in three different
+# obligations, which is what BR-3's "one home" MEANS when it is true — and it is stated here rather than
+# discovered later, because a mutant whose blast radius is undocumented invites a future round to read a
+# shared RED as three independent certifications.
 #
 # EFFECT: `LoadManifest` and `dekblob.Inspect` over a FIFO with no peer DO NOT RETURN within G-BR-e's 8 s
 # bound -> G-BR-e RED on both of its arms. G-BR-f stays GREEN — with a writer attached the open completes and

@@ -47,6 +47,23 @@ func dbWorkingSet(path string) []string {
 // THE ORACLE IS THE FILESYSTEM AFTERWARDS, NEVER THE CALLS ABOVE. Neither the overwrite's error nor the
 // unlink's decides the verdict — os.Lstat does. A Remove that reports EACCES having actually removed the
 // entry is a failure report about a file that is gone, and the caller's question is about the file.
+//
+// AND WHAT IT MAY SPEND IS NOW PART OF THE CONTRACT (OPEN-FINDINGS 24STAGE-P5,
+// gates/zeroize-plaintext/CONTRACT.md §5 obligation 5). This function used to be
+// `buf := make([]byte, fi.Size())` — the artefact's APPARENT size, in one allocation, filled from
+// crypto/rand and written back in one WriteAt. That was SOUND while its only input was work.db on a RAM
+// scratch whose size the PRODUCT chose (OpenSealed(..., scratchSizeMB)); 24STAGE-P1/P2 repointed the same
+// helper at durable storage under an OPERATOR-supplied path, and five production call sites now reach it.
+// The helper did not change and its precondition silently stopped holding — which is the general lesson,
+// recorded in two contracts: nothing re-examines a helper's implicit preconditions when a caller widens
+// its input domain, and no mutant can perturb a precondition that was never written down.
+//
+// MEASURED before the fix: peak allocation tracked apparent size exactly over SPARSE artefacts occupying
+// nothing on disk — 64 MB->74.6 MB, 1 GB->1035.8 MB, 8 GB->8212.6 MB, all returning <nil> — and past the
+// allocator it was not an error but a PANIC (makeslice: len out of range) on the ONE irreversible path in
+// the product, with the boot sweep reaching every regular file under the staging path unbidden at every
+// boot. Two things answer it here: overwriteInWindows bounds the WORKING SET, and overwriteInfeasible
+// refuses — before the unlink — an artefact whose overwrite this volume could never carry out.
 func shredFile(path string) error {
 	var causes []error
 
@@ -55,14 +72,19 @@ func shredFile(path string) error {
 	case err == nil:
 		if fi, statErr := f.Stat(); statErr != nil {
 			causes = append(causes, fmt.Errorf("could not size it before the overwrite: %w", statErr))
+		} else if refusal := overwriteInfeasible(path, fi); refusal != nil {
+			// OBLIGATION 8 (gates/zeroize-staging/CONTRACT.md §9): an artefact this destruction cannot
+			// process is a REFUSAL THAT NAMES IT, and the one thing it may not be is a dead appliance.
+			//
+			// IT RETURNS BEFORE THE UNLINK, and that is the whole reason this branch is here rather than
+			// in the causes list: an entry removed without its bytes being overwritten is 24STAGE-P2 —
+			// the directory entry goes, the plaintext stays on the medium, and nothing is left to name.
+			// Refusing means leaving it exactly where it is and SAYING SO.
+			_ = f.Close()
+			return refusal
 		} else if fi.Size() > 0 {
-			buf := make([]byte, fi.Size())
-			if _, rerr := io.ReadFull(rand.Reader, buf); rerr != nil {
-				causes = append(causes, fmt.Errorf("could not read random bytes for the overwrite: %w", rerr))
-			} else if _, werr := f.WriteAt(buf, 0); werr != nil {
-				causes = append(causes, fmt.Errorf("the overwrite failed: %w", werr))
-			} else if serr := f.Sync(); serr != nil {
-				causes = append(causes, fmt.Errorf("the overwrite could not be flushed: %w", serr))
+			if oerr := overwriteInWindows(f, fi.Size()); oerr != nil {
+				causes = append(causes, oerr)
 			}
 		}
 		if cerr := f.Close(); cerr != nil {
@@ -89,6 +111,92 @@ func shredFile(path string) error {
 	}
 	return fmt.Errorf("%s IS STILL THERE after the shred: %w", path,
 		errors.Join(append(causes, errors.New("the plaintext survived the destruction"))...))
+}
+
+// shredWindowBytes is how much of an artefact the overwrite holds in memory at once. It is a bound on the
+// WORKING SET, not on the artefact: everything is still overwritten, one window at a time, and a 10 GB
+// corpus costs the same megabyte as a 40-byte one.
+//
+// The constant itself is unobserved — obligation 5 bounds SCALING (peak allocation O(1) in fi.Size()), so
+// any fixed window satisfies it, and the gate measures the difference between a 64 KiB artefact and a
+// 512 MiB one rather than the number. 1 MiB is a syscall-efficiency choice and nothing more.
+const shredWindowBytes = 1 << 20
+
+// overwriteInWindows fills the file with random bytes through a FIXED buffer and flushes once at the end.
+//
+// It allocates min(size, shredWindowBytes) rather than a flat window, so the RAM-scratch work.db — the
+// input this helper was originally written for, and usually tens of kilobytes — does not cost a megabyte
+// to destroy. Peak allocation is bounded by the constant either way, which is the property.
+//
+// One error ends it, and the caller reports it: a partial overwrite followed by an unlink is worse than a
+// reported failure, and the Lstat oracle downstream still has the last word on whether anything is left.
+func overwriteInWindows(f *os.File, size int64) error {
+	window := int64(shredWindowBytes)
+	if size < window {
+		window = size
+	}
+	buf := make([]byte, window)
+	for off := int64(0); off < size; {
+		n := size - off
+		if n > int64(len(buf)) {
+			n = int64(len(buf))
+		}
+		if _, rerr := io.ReadFull(rand.Reader, buf[:n]); rerr != nil {
+			return fmt.Errorf("could not read random bytes for the overwrite (at offset %d of %d): %w", off, size, rerr)
+		}
+		if _, werr := f.WriteAt(buf[:n], off); werr != nil {
+			return fmt.Errorf("the overwrite failed at offset %d of %d: %w", off, size, werr)
+		}
+		off += n
+	}
+	if serr := f.Sync(); serr != nil {
+		return fmt.Errorf("the overwrite could not be flushed: %w", serr)
+	}
+	return nil
+}
+
+// overwriteInfeasible reports why this artefact's overwrite cannot be carried out on this volume, or nil
+// when it can. It is obligation 8's "an artefact the destruction cannot process" made COMPUTABLE, and the
+// contract's own sentence is the rule: A SIZE THE VOLUME CANNOT HOLD IS NOT A CORPUS; A SIZE IT CAN IS.
+//
+// The overwrite must write fi.Size() bytes over an artefact that currently occupies `allocated` of them,
+// so the blocks it must NEWLY allocate are (size - allocated) — zero for every fully-allocated artefact,
+// however large, and 4.5 PB for a file that has been truncated out to 1<<52 and occupies one block.
+// A 10 GB corpus is therefore never refused, which is the anti-vacuity half that matters: refusing large
+// artefacts would bring down provision_ingest.go, which shreds a prior run's COMPLETE ingested corpus at
+// the start of every ingest, and a bound achieved by refusing to destroy is 24STAGE-P4's refusal used as
+// an excuse (CONTRACT.md §9).
+//
+// WHY NOT A CONSTANT CEILING: any constant is either below a legitimate corpus (bricking the ingest path)
+// or above nothing worth refusing. And why this matters at all once the overwrite is bounded in MEMORY:
+// streaming an artefact whose apparent size the volume cannot hold fills the operator's disk and then
+// fails, on the one irreversible path in the product, with no timeout anywhere on it. A refusal costs one
+// statfs.
+//
+// A NUMBER THAT CANNOT BE READ IS NOT A REFUSAL HERE, and that is deliberate: this helper's ordinary input
+// is the product's own working DB, and declining to destroy plaintext because a statfs failed is the wrong
+// direction for the one function whose job is to make plaintext stop existing. The staging traversal — the
+// path where the artefacts are OPERATOR-supplied — takes the other answer and refuses what it cannot
+// establish (see stagingScan).
+func overwriteInfeasible(path string, fi os.FileInfo) error {
+	if !fi.Mode().IsRegular() || fi.Size() <= 0 {
+		return nil
+	}
+	allocated, aok := allocatedBytes(fi)
+	available, vok := availableBytes(path)
+	if !aok || !vok {
+		return nil
+	}
+	if need := fi.Size() - allocated; need > available {
+		return fmt.Errorf("%s: the overwrite cannot be carried out and the artefact was NOT destroyed: it "+
+			"claims %d bytes and occupies %d, so overwriting it would have to write %d bytes that this "+
+			"volume cannot hold (%d available). It was left where it is and NOT unlinked — unlinking without "+
+			"overwriting leaves the plaintext on the medium with nothing left to name it. If this is the "+
+			"mission's corpus, make room and re-run; if it is a sparse file that is not the product's, take "+
+			"it out of the path the appliance was pointed at",
+			path, fi.Size(), allocated, need, available)
+	}
+	return nil
 }
 
 // ShredCorpusFile overwrites-then-removes a sqlite corpus DB and its plaintext sidecars. It is the

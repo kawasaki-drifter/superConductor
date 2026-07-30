@@ -75,6 +75,11 @@ Plus `grounding.CitableID(id)`, called rather than copied (`api/grounding` is th
 - [x] `answerText` / `reportText` — CITE-3
 - [x] `go test -tags gate -count=1 ./gates/verb-cite/` and the whole 24INJ/L3/SPINE/guard-output family
 
+**DONE at `a11bb02d`.** `just gates` 51 ok / 1 FAIL (A03=14 only), `just tripwire` exit 0, `just mutants`
+5 rots (all the reviewer's, all stale anchors, every property proven intact) + G-STG-r/s MISSING (owed at
+acceptance). Full detail, every measurement and the holes below in expanded form:
+`REPORT-24COST-P1-24CITE-P1-builder.md`.
+
 ## HOLES
 
 **`H-r9-1` — `index` is a parameter of a frozen signature that my mechanism does not use.** It exists for

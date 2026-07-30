@@ -142,7 +142,30 @@ func TestG03b_GateWithoutMutantIsNotDone(t *testing.T) {
 	if err := os.MkdirAll(mutDir, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(mutDir, "g99-synthetic.sh"), []byte("#!/bin/sh\nexit 0\n"), 0o755); err != nil {
+	// AND THE SYNTHETIC MUTANT PERFORMS A REAL MUTATION OF A TRACKED FILE, which for one round it did not
+	// (it was `#!/bin/sh` + `exit 0`). That is the reviewer's change, made at the 24COST-P1 acceptance, and
+	// the reason is not tidiness — it is the last carve-out for `a mutant that mutates nothing and reports
+	// success`, which is docs/04 #3 and this reviewer's own first-round defect, sitting inside the mechanism
+	// built to catch it. Coverage is keyed on `mutant_applies`, which asks whether the mutation still LANDS;
+	// a no-op lands nothing, so scripts/mutants.sh:115-124 had to exempt no-ops from disqualifying COVERAGE
+	// **because doing otherwise reds this gate**. The builder recorded that three times (H-p5-6, H-r8-3,
+	// H-r9-7), named the one-line change that would unblock it, and could not make it: gates/ is not the
+	// builder's to edit. This is that line. Nothing G0.3b observes changes; the fixture stops being the
+	// exception that keeps the rule off.
+	//
+	// The target is TRACKED (gates/D0/fixtures/g99-synthetic-target.txt) so the mutation shows up in
+	// `git diff HEAD` and `restore_tree` puts it back, exactly as for every other mutant in the tree. The
+	// script asserts its own anchor and its own landing, because a synthetic mutant that silently did
+	// nothing would recreate the thing it exists to stop.
+	synthetic := "#!/bin/sh\n" +
+		"set -eu\n" +
+		"f=\"gates/D0/fixtures/g99-synthetic-target.txt\"\n" +
+		"[ -f \"$f\" ] || { echo \"g99-synthetic: $f missing\" >&2; exit 1; }\n" +
+		"grep -q 'UNMUTATED' \"$f\" || { echo \"g99-synthetic: anchor absent — the target is already mutated\" >&2; exit 1; }\n" +
+		"perl -pi -e 's/UNMUTATED/MUTATED-BY-G99/' \"$f\"\n" +
+		"grep -q 'MUTATED-BY-G99' \"$f\" || { echo \"g99-synthetic: the mutation did not land\" >&2; exit 1; }\n" +
+		"exit 0\n"
+	if err := os.WriteFile(filepath.Join(mutDir, "g99-synthetic.sh"), []byte(synthetic), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	out, err = runAllowFail(t, root, "sh", runner, "--verify-coverage", rel)

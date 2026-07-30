@@ -1,0 +1,19 @@
+G0.3b's synthetic mutant target. UNMUTATED
+
+This file exists to be changed and changed back, and it is TRACKED on purpose.
+
+`G0.3b` half 2 certifies the COVERED direction of `--verify-coverage`: a gate that HAS a recorded mutant
+must not be reported MISSING. To do that it writes a synthetic gate and a synthetic mutant into an untracked
+scratch dir. For one round that synthetic mutant was literally `#!/bin/sh` + `exit 0` — and coverage is now
+keyed on `mutant_applies`, which asks whether a mutation still LANDS. A mutant that changes nothing lands
+nothing, so `scripts/mutants.sh:115-124` had to carve out an exception: NO-OP is reported and counted but is
+NOT disqualifying, *because making it disqualifying would red this gate*.
+
+That exception is the last place the class `a mutant that mutates nothing and reports success` is not
+enforced — `docs/04` #3, and the reviewer's own first-round defect. The builder recorded it three times
+(`H-p5-6`, `H-r8-3`, `H-r9-7`) and could not close it from `scripts/`, because the blocker was one line in a
+gate and `gates/` is not the builder's to edit.
+
+So the synthetic mutant performs a REAL mutation of a TRACKED file: this one. It rewrites the word above and
+`restore_tree` puts it back, exactly as it does for every other mutant in the tree. Nothing about the
+property `G0.3b` observes changes; what changes is that the fixture is now honest about what a mutant is.

@@ -50,6 +50,14 @@ const ControlFileMax = 1 << 20
 // volume its plaintext will land on, because that is a fact about THIS box rather than a number somebody
 // chose (`services/knowledge/staged_read.go`).
 //
+// AND THE OPEN ITSELF IS A DECISION, WHICH IS WHERE THIS WENT WRONG ONCE ALREADY. The four questions below
+// are asked of a descriptor, so a descriptor has to be obtainable: `os.Open` is `O_RDONLY` with no
+// `O_NONBLOCK`, and `open(2)` on a FIFO blocks until a peer appears — so `f.Stat()` never ran, and refusal 1
+// below, the defence the longest paragraph here is about, WAS NEVER REACHED (OPEN-FINDINGS `24COST-P4`,
+// HIGH, prover pass 45: the refusal fired for every entry type except the one it was written for, and on the
+// boot path the appliance HUNG and leaked a mounted scratch). `readOpenFlags` carries the precondition — see
+// open_unix.go, which is also where the reason it is a named constant lives.
+//
 // FOUR THINGS ARE DECIDED, AND THREE OF THEM ARE DECIDED ON THE OPEN DESCRIPTOR rather than on a re-derived
 // pathname. That is `24STAGE-P6`'s rule arriving on the read side: the size the bound is computed from and the
 // bytes the read consumes then come from the same object, with no window for the path to be swapped between
@@ -82,7 +90,9 @@ const ControlFileMax = 1 << 20
 // versus decrypt on it, and `dekblob.Inspect` must be able to keep ENOENT distinguishable because reading it
 // as *"there is no mission"* mints a new DEK over a provisioned one (`24PROV-P4`).
 func ReadWhole(path string, max int64) ([]byte, error) {
-	f, err := os.Open(path) // #nosec G304 -- bounding a caller's artefact path IS this function's purpose
+	// O_NONBLOCK is BR-5 and it is not a performance flag: without it this open never returns on a fifo and
+	// every decision below it is unreachable (readOpenFlags, open_unix.go).
+	f, err := os.OpenFile(path, os.O_RDONLY|readOpenFlags, 0) // #nosec G304 -- bounding a caller's artefact path IS this function's purpose
 	if err != nil {
 		return nil, err
 	}

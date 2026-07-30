@@ -34,8 +34,18 @@ perl -0pi -e 's#\Q	for _, img := range images {\E#\tfor _, img := range images {
 
 # --- Verification, against CODE and by COUNT ------------------------------------------------------------
 grep -qF 'MUTANT g-l23v-mounted' "${f}" || { echo "mutant g-l23v-mounted: marker not present after mutation" >&2; exit 1; }
-if [ "$(grep -cF 'if img.mountPoint != "" {' "${f}")" != "1" ]; then
+# The inserted line is counted WITH its marker. Counting the bare idiom `if img.mountPoint != "" {` was this
+# script's first form and it was WRONG: `released()` already contains that exact line, so the count was 2 and
+# the mutant reported "the mutation did not land" over a mutation that HAD landed — a false accusation against
+# its own mutation, in the verification half. The runner caught it (FAILED TO APPLY, reviewer error, recorded in
+# REVIEW-24STAGE-P4-24SWEEP-P3-accept.md). A count is only evidence if the thing counted occurs nowhere else.
+if [ "$(grep -cF 'if img.mountPoint != "" { // MUTANT g-l23v-mounted' "${f}")" != "1" ]; then
     echo "mutant g-l23v-mounted: the mounted-is-live filter is not in the sweep exactly once — the mutation did not land." >&2
+    exit 1
+fi
+# ...and the sweep's own loop must still be there to have been filtered.
+if [ "$(grep -cxF '	for _, img := range images {' "${f}")" != "1" ]; then
+    echo "mutant g-l23v-mounted: the sweep's device loop is not present exactly once — the mutation over-applied." >&2
     exit 1
 fi
 # GUARD THE DIFF: a pure three-line insertion, nothing removed, nothing else in this file touched. This is the

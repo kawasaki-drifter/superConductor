@@ -104,6 +104,73 @@ func (e *ShredError) Unwrap() []error {
 // was destroyed without error AND then observed gone. Any other outcome returns a non-nil error naming
 // every half that survived or could not be observed, together with the cause for each.
 //
+// A HALF THAT DOES NOT RETURN IS ONE OF THOSE OUTCOMES, and it is the one this composition had no
+// vocabulary for (obligation 5, gates/zeroize-shred/CONTRACT.md §5): a half whose Destroy or Gone panics
+// is a SURVIVOR whose cause carries what killed it, the halves after it are still attempted, and the
+// panic does not escape. Nothing else about the report changes — see deathError. The alternative, making
+// every half individually panic-proof, is refused in §5 with the argument: it is per-half, unobservable,
+// and spread across three packages, so it is one new half away from being false again, and this project
+// has now added a fourth half once.
+//
+// deathError is what a half that DID NOT RETURN becomes: an ordinary error, in the ordinary place
+// (survivor.cause), so Error(), Unwrap() and Survived() need no special case for it. That is the whole
+// reason the recovery lives here rather than at the call sites — the report's shape does not change.
+//
+// OPEN-FINDINGS 24STAGE-P5, gates/zeroize-shred/CONTRACT.md §5. MEASURED before this type existed: the
+// fourth half's Destroy allocated an artefact's APPARENT size (services/knowledge/seal_db.go), so a sparse
+// file past the allocator killed it mid-flight; the staging half is LAST, so the key halves had already
+// run; and what the operator received at /v1/operator/zeroize was a bare EOF — no status, no body, no
+// survivor list, ShredError never assembled. A third outcome this package had no vocabulary for: not
+// destroyed, not survived-and-named, but the destroyer died holding the pen.
+//
+// THE WORD "panic" IS DELIBERATELY NOT IN THE MESSAGE. It is operator-facing text at a confirm boundary,
+// and "the destruction of X did not complete" is what they can act on; the runtime's own words for what
+// went wrong follow it verbatim.
+type deathError struct {
+	name  string // the half, as the operator reads it
+	stage string // "destruction" or "observation" — different remedies, so they are never merged
+	value any    // whatever was thrown
+}
+
+func (e *deathError) Error() string {
+	return fmt.Sprintf("the %s of the %s DID NOT COMPLETE — it stopped mid-flight and was caught here so that "+
+		"this report could be made at all: %v", e.stage, e.name, e.value)
+}
+
+// Unwrap reaches the thrown value when it is itself an error, so errors.Is/As keep working through a death
+// exactly as they do through a returned failure (gates/operator's G-OP-e depends on that chain). A thrown
+// value that is not an error has nothing to unwrap to, and saying so is better than inventing a cause.
+func (e *deathError) Unwrap() error {
+	if err, ok := e.value.(error); ok {
+		return err
+	}
+	return nil
+}
+
+// attempt runs one half's destruction and converts a death into a failure. It does NOT convert a death into
+// a success: the returned error is non-nil, so the half takes exactly the path a half that errored takes,
+// and the observation below still decides the verdict.
+func attempt(name, stage string, f func() error) (err error) {
+	defer func() {
+		if r := recover(); r != nil {
+			err = &deathError{name: name, stage: stage, value: r}
+		}
+	}()
+	return f()
+}
+
+// observe runs one half's observation under the same rule, and the direction it fails in is the one that
+// matters: an observation that DIED reports (false, err) — "I could not tell" — and never (true, ...).
+// CONTRACT.md §3's sentence for an observation that did not merely fail but stopped.
+func observe(name string, f func() (bool, error)) (gone bool, err error) {
+	defer func() {
+		if r := recover(); r != nil {
+			gone, err = false, &deathError{name: name, stage: "observation", value: r}
+		}
+	}()
+	return f()
+}
+
 // Zero halves is an error: a composition that destroys nothing may never report success.
 func Shred(halves ...Half) error {
 	if len(halves) == 0 {
@@ -133,12 +200,18 @@ func Shred(halves ...Half) error {
 		// failure — the loop anyone writes without thinking — leaves more of the mission recoverable
 		// than the operator asked for, and the report cannot name every survivor unless every half was
 		// tried. A locked keychain is not a reason to also leave the wrapped blob sitting on disk.
-		derr := h.Destroy()
+		//
+		// ...AND A HALF THAT DOES NOT RETURN AT ALL IS ONE OF THOSE FAILURES (obligation 5). attempt() is
+		// what makes "every half is attempted" true for a half that DIES rather than only for one that
+		// errors: without it the panic unwinds past this loop and the report is never assembled at all.
+		derr := attempt(name, "destruction", h.Destroy)
 
 		// THE ORACLE IS THE OBSERVATION, NEVER THE ATTEMPT. Gone is asked even when Destroy failed: a
 		// Destroy that errors after doing the work is possible (SecItemDelete's status is not the
-		// keychain's state), and the operator's question is about the thing, not about the call.
-		gone, gerr := h.Gone()
+		// keychain's state), and the operator's question is about the thing, not about the call. It is
+		// asked even when Destroy DIED, for the same reason and more so: a destruction that stopped
+		// half-way is exactly the state the observation exists to describe.
+		gone, gerr := observe(name, h.Gone)
 		switch {
 		case gerr != nil:
 			// "I cannot tell whether it is gone" is never "it is gone". This is the direction in which

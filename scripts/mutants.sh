@@ -10,6 +10,8 @@
 #   --verify-coverage <gatesdir> report MISSING for any gate that has no recorded mutant that still APPLIES
 #   --verify-applies <gatesdir>  APPLY-ONLY, verdict-free: run every mutation, assert it still lands, run no
 #                                gate. Seconds per unit; it is the ROT check, not the RED check.
+#                                EXIT 4 is distinct and means THE WORKING TREE WAS NOT RESTORED — see
+#                                tree_sig. It is not a coverage finding; it is lost source.
 #   --apply <mutant.sh>          apply one recorded mutant, assert its gate goes RED, restore
 #   --apply-all <gatesdir>       CI pass: apply every gate-tagged mutant; livegate ones are DEFERRED to the box
 #   --apply-live <gatesdir>      box pass: apply every recorded mutant, including //go:build livegate ones
@@ -117,6 +119,18 @@ refuse_on_index_lock() {
 #              distinct exit code kept because it needs a distinct repair: a rotted mutant needs a new
 #              anchor, a no-op needs a mutation.
 #
+# And a fourth state, which is NOT a fact about the mutant at all (2026-07-30, 24RUN-P4):
+#   DAMAGE (4) the mutation was applied and the tree DID NOT COME BACK. See tree_sig and restore_tree.
+#              It outranks all three above — a rotted mutant that also ate a tracked file is reported as
+#              the tree damage, because that is the one of the two facts that is losing source right now.
+#
+# WHY IT IS AN EXIT CODE AND NOT JUST A MESSAGE, and this is the whole of 24RUN-P4's last clause: the
+# caller of record is applies_cached, which sends this function's ENTIRE output — stdout and stderr — to a
+# per-mutant log file that verify_applies reads back ONLY WHEN THE MUTANT'S RC IS NON-ZERO. So a destructive
+# restore under a SUCCEEDING mutant printed its diagnostic into a temp file nobody opens. Making the damage
+# a non-zero rc is not a second way of saying it; it is what routes it to a reader, and it denies the clean
+# verdict in the same move.
+#
 # WHY IT WAS NOT, AND WHY IT NOW IS. `--apply-all` always refused a no-op outright, but COVERAGE — the check
 # that decides whether a gate is certified by anything — exempted it, and the exemption was not a judgement.
 # gates/D0's G0.3b certifies the COVERED direction of --verify-coverage with a synthetic mutant, and that
@@ -144,27 +158,51 @@ mutant_applies() {
   ma_head="$(cd "${root}" && git rev-parse HEAD)"
   ma_snap="$(mktemp -d)"
   snapshot_dirty "${ma_snap}"
+  # The tree as it was handed to us. Taken AFTER the snapshot, so the two describe the same instant.
+  ma_sig="$(tree_sig)"
   ma_pre="$(cd "${root}" && git diff HEAD | git hash-object --stdin)"
+  ma_dmg=0
 
   ma_out="$(cd "${root}" && sh "${ma_msh}" 2>&1)"
   ma_rc=$?
   if [ "${ma_rc}" -ne 0 ]; then
     echo "  ${ma_name}: ROTTED — the mutation no longer applies to the source it targets."
     printf '%s\n' "${ma_out}" | head -4 | sed 's/^/           /'
-    restore_tree "${ma_head}" "${ma_snap}"; rm -rf "${ma_snap}"
+    restore_tree "${ma_head}" "${ma_snap}" "${ma_sig}" || ma_dmg=1
+    rm -rf "${ma_snap}"
+    # DAMAGE outranks ROT: a mutant that half-applied and then could not be undone is losing source now,
+    # and "re-author this mutant" is not the instruction the reader needs first.
+    if [ "${ma_dmg}" -eq 1 ]; then
+      echo "  ${ma_name}: TREE NOT RESTORED (and the mutant is also ROTTED) — see the restore_tree report."
+      return 4
+    fi
     return 1
   fi
 
-  ma_changed="$(cd "${root}" && git diff HEAD --name-only)"
+  ma_changed="$(cd "${root}" && git diff HEAD --name-only --no-renames)"
   ma_self="$(printf '%s\n' "${ma_changed}" | grep "^${ma_esc}/")"
   if [ -n "${ma_self}" ]; then
     echo "  ${ma_name}: SELF-MUTATION — it modified the gate dir it certifies (${ma_unit}). Certifies nothing."
-    restore_tree "${ma_head}" "${ma_snap}"; rm -rf "${ma_snap}"
+    restore_tree "${ma_head}" "${ma_snap}" "${ma_sig}" || ma_dmg=1
+    rm -rf "${ma_snap}"
+    if [ "${ma_dmg}" -eq 1 ]; then
+      echo "  ${ma_name}: TREE NOT RESTORED (and the mutant is also SELF-MUTATING) — see above."
+      return 4
+    fi
     return 1
   fi
 
   ma_post="$(cd "${root}" && git diff HEAD | git hash-object --stdin)"
-  restore_tree "${ma_head}" "${ma_snap}"; rm -rf "${ma_snap}"
+  restore_tree "${ma_head}" "${ma_snap}" "${ma_sig}" || ma_dmg=1
+  rm -rf "${ma_snap}"
+  # Asked BEFORE the no-op question and before the success line, because either of those is a verdict about
+  # the mutant and there is no verdict to give about a mutant whose tree did not come back.
+  if [ "${ma_dmg}" -eq 1 ]; then
+    echo "  ${ma_name}: TREE NOT RESTORED — the mutation applied cleanly and the restore did not undo it."
+    echo "           This mutant certifies nothing here, and the tree needs repairing before anything else"
+    echo "           in this pass can be believed. See the restore_tree report above."
+    return 4
+  fi
   if [ "${ma_pre}" = "${ma_post}" ]; then
     echo "  ${ma_name}: NO-OP — it exited 0 and changed nothing. A mutant that mutates nothing certifies"
     echo "           nothing, so it does not count as coverage. The repair is a MUTATION, not a new anchor:"
@@ -208,6 +246,7 @@ verify_applies() {
   va_fail=0
   va_n=0
   va_noop=0
+  va_dmg=0
   for va_msh in "${va_mut}"/*.sh; do
     [ -f "${va_msh}" ] || continue
     va_n=$((va_n + 1))
@@ -215,12 +254,22 @@ verify_applies() {
     case "$?" in
       0) ;;                                   # the mutation still lands
       3) va_noop=$((va_noop + 1)); va_fail=1; va_report=1 ;; # a no-op certifies nothing — 2026-07-30
+      4) va_dmg=1; va_fail=1; va_report=1 ;;  # the tree did not come back — 2026-07-30, 24RUN-P4
       *) va_fail=1; va_report=1 ;;
     esac
     if [ "${va_report:-0}" -eq 1 ] && [ -n "${ap_cache:-}" ]; then
       cat "${ap_cache}/$(printf '%s' "${va_msh}" | git hash-object --stdin).log"
     fi
     va_report=0
+    # A rot is a fact about one mutant and the sweep goes on to measure the rest. TREE DAMAGE IS NOT: the
+    # next mutation would be applied to a tree that is already not what it was, so it would be measuring
+    # something nobody asked about while adding to the damage. Stop, with a code of its own.
+    if [ "${va_dmg}" -eq 1 ]; then
+      echo "STOPPED in ${dir} after ${va_n} of the recorded mutants: THE WORKING TREE WAS NOT RESTORED."
+      echo "This is not a coverage finding. It is lost source, and the remaining mutants in this unit were"
+      echo "NOT run — so this sweep says nothing about them in either direction."
+      return 4
+    fi
   done
   if [ "${va_n}" -eq 0 ]; then
     echo "no runnable mutants in ${dir}"
@@ -654,7 +703,21 @@ coverage_and_rot() {
   export ap_cache
   car_rc=0
   if [ -d "${root}/${car_dir}/mutants" ]; then
-    verify_applies "${car_dir}" || car_rc=1
+    verify_applies "${car_dir}"
+    car_va=$?
+    # 4 is tree damage, and it is the one sweep result that must not be followed by a coverage verdict:
+    # verify_coverage's whole method is applying more mutants, and applying them to a tree that is already
+    # not what it was would both compound the damage and produce a coverage answer about a tree nobody has.
+    # A finding, not a refusal — rc 1 — because something WAS observed and it was bad.
+    if [ "${car_va}" -eq 4 ]; then
+      echo "mutants: NOT judging the coverage of ${car_dir} — the tree is not what it was (see above)." >&2
+      echo "  Repair the tree first. A coverage verdict measured over a damaged tree is worth nothing," >&2
+      echo "  and reaching one costs applying every remaining mutant to that same damaged tree." >&2
+      rm -rf "${ap_cache}"
+      unset ap_cache
+      return 1
+    fi
+    [ "${car_va}" -eq 0 ] || car_rc=1
   fi
   verify_coverage "${car_dir}" || car_rc=1
   rm -rf "${ap_cache}"
@@ -670,6 +733,28 @@ count_matches() {
   _pkg="$1"; _pattern="$2"; _tags="$3"
   ( cd "${root}" && go test -tags "${_tags}" -list "${_pattern}" "${_pkg}/" 2>/dev/null ) \
     | grep -cE '^(Test|Example|Benchmark|Fuzz)'
+}
+
+# ao_restore is apply_one's restore, and it exists so that the check cannot be applied to six of the seven
+# paths. apply_one leaves through SEVEN exits after it has mutated the tree — livegate-failed-to-apply,
+# livegate-deferred, failed-to-apply, self-mutation, no-op, temp-commit-did-not-land, and the verdict path —
+# and a restore that is verified on six of them is a restore that is not verified. It reads apply_one's
+# globals (POSIX sh has no locals; the whole file works this way) and returns non-zero when the tree did not
+# come back, having already had restore_tree say why.
+ao_restore() {
+  restore_tree "${orig_head}" "${snap}" "${tree_before}"
+  aor_rc=$?
+  rm -rf "${snap}"
+  return "${aor_rc}"
+}
+
+# ao_damaged prints apply_one's half of the tree-damage report — the mutant's name, which restore_tree does
+# not know — and is the single place that decides what a damaged tree costs: rc 8, which apply_all counts
+# as a failure and stops the pass on.
+ao_damaged() {
+  echo "  ${name}: TREE NOT RESTORED — this mutant's verdict is VOID. Whatever the gate did, it did it" >&2
+  echo "         over a tree this runner could not hand back, and the next mutant would be applied to" >&2
+  echo "         that same tree. See the restore_tree report above (OPEN-FINDINGS 24RUN-P4)." >&2
 }
 
 # apply_one applies ONE recorded mutant and asserts its gate goes RED. This is what makes acceptance
@@ -771,6 +856,11 @@ apply_one() {
   snap="$(mktemp -d)"
   snapshot_dirty "${snap}"
   pre_sig="$(cd "${root}" && git diff HEAD | git hash-object --stdin)"
+  # …and the tree's IDENTITY, which is a different question from pre_sig and is asked for a different
+  # reason. pre_sig answers "did the mutation change anything" (the no-op check) and is content-only;
+  # tree_before answers "is this the tree we were handed" and includes the index/worktree split, because
+  # returning the operator's staged-new file as an untracked one is work lost. See tree_sig, 24RUN-P4.
+  tree_before="$(tree_sig)"
 
   # A KILLED pass leaves the product MUTATED. `restore_tree`'s comment says "used on every path, error or
   # success" — MEASURED FALSE 2026-07-29 for signals: `sh scripts/mutants.sh --apply-all gates/guard-output
@@ -807,13 +897,11 @@ apply_one() {
     if ! ( cd "${root}" && sh "${msh}" ); then
       echo "  ${name}: FAILED TO APPLY — the mutation did not take (livegate, verdict deferred). The"
       echo "         mutant has ROTTED against the source it targets; re-author it."
-      restore_tree "${orig_head}" "${snap}"
-      rm -rf "${snap}"
+      if ! ao_restore; then ao_damaged; return 8; fi
       return 3
     fi
     defer_sig="$(cd "${root}" && git diff HEAD | git hash-object --stdin)"
-    restore_tree "${orig_head}" "${snap}"
-    rm -rf "${snap}"
+    if ! ao_restore; then ao_damaged; return 8; fi
     if [ "${pre_sig}" = "${defer_sig}" ]; then
       echo "  ${name}: the mutation changed nothing (livegate, verdict deferred) — a mutant bug."
       return 3
@@ -915,12 +1003,14 @@ apply_one() {
   if ! ( cd "${root}" && sh "${msh}" ); then
     echo "  ${name}: FAILED TO APPLY — the mutation did not take. That is a bug in the mutant "
     echo "         (it misread the source), not in the code. Restoring and continuing."
-    restore_tree "${orig_head}" "${snap}"
-    rm -rf "${snap}"
+    if ! ao_restore; then ao_damaged; return 8; fi
     return 3
   fi
 
-  changed="$(cd "${root}" && git diff HEAD --name-only)"
+  # --no-renames: this set is what gets `git add`ed into the temp commit, so a heuristic that reports the
+  # destination of a move and not its source would temp-commit half a mutation and run the gate against a
+  # tree neither the mutant nor the restore ever described. Same reasoning as restore_tree's; see 24RUN-P4.
+  changed="$(cd "${root}" && git diff HEAD --name-only --no-renames)"
 
   # A mutant that edits the gate it is certifying reds by rewriting the exam. Refuse, never count it.
   # The grep below is deliberately UNMASKED: this script sets -u, not -e, so a non-matching grep yields
@@ -933,16 +1023,14 @@ apply_one() {
     echo "  ${name}: SELF-MUTATION — the mutant modified the gate dir it is certifying (${unit_rel}):"
     printf '%s\n' "${self}" | sed 's/^/           /'
     echo "         A gate made red by editing itself certifies nothing. Restoring and continuing." >&2
-    restore_tree "${orig_head}" "${snap}"
-    rm -rf "${snap}"
+    if ! ao_restore; then ao_damaged; return 8; fi
     return 3
   fi
 
   post_sig="$(cd "${root}" && git diff HEAD | git hash-object --stdin)"
   if [ "${pre_sig}" = "${post_sig}" ]; then
     echo "  ${name}: the mutation changed nothing — a mutant bug, not a passing gate. Skipping."
-    restore_tree "${orig_head}" "${snap}"
-    rm -rf "${snap}"
+    if ! ao_restore; then ao_damaged; return 8; fi
     return 3
   fi
 
@@ -955,8 +1043,7 @@ apply_one() {
   new_head="$(cd "${root}" && git rev-parse HEAD)"
   if [ "${new_head}" = "${orig_head}" ]; then
     echo "  ${name}: temp-commit did not land (git busy or a stale .git/index.lock?) — NOT resetting." >&2
-    restore_tree "${orig_head}" "${snap}"
-    rm -rf "${snap}"
+    if ! ao_restore; then ao_damaged; return 8; fi
     return 2
   fi
 
@@ -980,8 +1067,17 @@ apply_one() {
   # the tree back to its PRE-MUTATION state — checkout of ${orig_head} followed by the snapshot, so work
   # that was uncommitted before the pass is returned byte-for-byte rather than reverted to HEAD.
   ( cd "${root}" && git reset -q --soft "${orig_head}" )
-  restore_tree "${orig_head}" "${snap}"
-  rm -rf "${snap}"
+  ao_restore
+  ao_dmg=$?
+
+  # Asked FIRST, ahead of every verdict below, and that order is the property: a tree that is not what it
+  # was must never coexist with a clean verdict. RED, GREEN and UNREACHABLE are all statements about a tree
+  # this runner can no longer produce, so none of them may be printed here — including, and especially,
+  # `RED (caught it)`, which is the one that reads as success.
+  if [ "${ao_dmg}" -ne 0 ]; then
+    ao_damaged
+    return 8
+  fi
 
   # Zero tests ran under the mutant (compile failure under the mutation, or the pattern stopped matching)
   # — regardless of exit code, this is a runner error, never a passing gate. Classification made this
@@ -1011,12 +1107,40 @@ apply_one() {
   return 1
 }
 
+# tree_sig is the working tree's IDENTITY — what the runner borrowed and must hand back. It is taken before
+# a mutation is applied and again after the restore, and if the two differ the restore was NOT TOTAL and no
+# clean verdict may be reported over it (OPEN-FINDINGS 24RUN-P4; gates/D0 G0.3e).
+#
+# TWO OBSERVATIONS, not one, because each is blind where the other sees:
+#   git status --porcelain   the INDEX/worktree SPLIT. The operator's staged-new file coming back as `??`
+#                            where it went in as `A ` is work this runner lost, and no content digest of
+#                            any kind can see that difference.
+#   git diff HEAD            the CONTENT. A mutation that lands ON an already-dirty file leaves the
+#                            porcelain letter identical, so status alone reads that damage as no change.
+#
+# --untracked-files=no, deliberately, and this is the one judgement call in the function. An untracked path
+# is not something restore_tree can be held responsible for: a mutation that creates one is invisible to
+# `git diff HEAD`, so it is already refused as a NO-OP one check earlier. And gates/D0's own gate tests
+# create untracked scratch UNITS UNDER THE REPO ROOT and run this runner inside them — a fingerprint that
+# reads untracked state would trip on the exam observing itself. A hard refusal that fires at random is
+# worse than no hard refusal, because it is the one people learn to re-run past.
+#
+# --no-renames for the same reason it now appears at every dirty-set site in this file: a similarity
+# heuristic makes the fingerprint depend on how much the damage happens to RESEMBLE something else.
+tree_sig() {
+  ( cd "${root}" && { git status --porcelain --untracked-files=no; git diff HEAD --no-renames; } ) \
+    | git hash-object --stdin
+}
+
 # snapshot_dirty copies every dirty tracked file's CURRENT content into <snapdir>, preserving repo-relative
 # paths. This is the only record of uncommitted work that a mutant is about to overwrite; without it the
 # restore has nothing to return the tree to but HEAD, which is not where it started.
+#
+# --no-renames (2026-07-30, 24RUN-P4): without it a mutation that MOVES an operator's dirty file is reported
+# as the destination alone, the source is never snapshotted, and the copy-back has nothing to give back.
 snapshot_dirty() {
   sd="$1"
-  ( cd "${root}" && git diff HEAD --name-only ) | while IFS= read -r p; do
+  ( cd "${root}" && git diff HEAD --name-only --no-renames ) | while IFS= read -r p; do
     [ -n "${p}" ] || continue
     [ -f "${root}/${p}" ] || continue   # dirty-as-deleted: nothing to copy, checkout restores it
     mkdir -p "${sd}/$(dirname "${p}")"
@@ -1051,6 +1175,36 @@ snapshot_dirty() {
 # Hence: paths that exist at <base> are checked out ONE AT A TIME (a batch is what "aborts as a unit"
 # means), paths that do not are deleted and unstaged, and neither kind can abort the other.
 #
+# --no-renames, AND A THIRD ARGUMENT (2026-07-30, OPEN-FINDINGS 24RUN-P4, gates/D0 G0.3e). Both halves are
+# needed and they answer different questions.
+#
+# THE HEURISTIC. `git diff HEAD --name-only` PERFORMS RENAME DETECTION AND PRINTS ONLY THE DESTINATION.
+# Measured, git 2.50.1, `diff.renames` unset (it defaults to true):
+#
+#   $ git mv a.txt b.txt
+#   $ git diff HEAD --name-only                b.txt
+#   $ git diff HEAD --name-only --no-renames   a.txt
+#                                              b.txt
+#
+# So for a mutation that MOVES a tracked file the SOURCE was never in the dirty set — never checked out,
+# left deleted in the worktree AND in the index — while the DESTINATION, absent at <base>, was deleted by
+# the created-path arm below. Both paths left the tree, and the sweep printed `all 1 recorded mutant(s)
+# still apply` and exited 0. A TRACKED FILE DESTROYED BY THE EXAM, shipping on the next `git commit -a`.
+#
+# The fix is NOT "handle renames" — it is *never let a similarity heuristic collapse two paths into one*,
+# which is one layer up from rename and from copy, and is why no branch here mentions either.
+#
+# THE ASSERTION is the half that generalises past the heuristic. The partition models create and modify; it
+# does not model mode change, symlink or submodule, and the shape after those is not enumerable from here.
+# So the caller passes the tree_sig it took BEFORE the mutation and this function checks it afterwards: a
+# mismatch is a HARD REFUSAL, whatever produced it. That closes the class rather than one member of it —
+# and it is the sentence this function's own error path has been violating since it was written, which
+# prints `could not restore … CONTINUING with the rest.` and returns 0 regardless (docs/04 A04, a control
+# that reports success having observed a failure, inside the mechanism built to catch exactly that).
+#
+# The third argument is OPTIONAL only so that a caller which has not yet taken a fingerprint cannot silently
+# pass an empty one and get a green answer; every caller in this file passes it.
+#
 # RE-ENTRANCY (added 2026-07-29 with the interrupt trap): POSIX sh has no locals, so every name here is
 # global. The first draft used `base`, `sd`, `c`, `p` — and the signal handler calls this function, so a
 # signal arriving while an ERROR path was already inside it re-entered with `c` half-assigned. MEASURED:
@@ -1059,12 +1213,12 @@ snapshot_dirty() {
 # path that reports success and repairs nothing, inside the mechanism built to catch exactly that. The
 # `rt_` prefix is not decoration; it is what makes the handler safe to call from anywhere.
 restore_tree() {
-  rt_base="$1"; rt_sd="$2"
+  rt_base="$1"; rt_sd="$2"; rt_want="${3:-}"
   # `git diff HEAD`, not `git diff`: on the success path this runs AFTER `git reset --soft ${orig_head}`,
   # which leaves the mutation STAGED — so worktree-vs-index is empty and a plain `git diff` would find
   # nothing to restore and silently leave the mutation in the tree. Measured: the first draft did exactly
   # that and ended a green pass with three files still mutated.
-  rt_c="$(cd "${root}" && git diff HEAD --name-only)"
+  rt_c="$(cd "${root}" && git diff HEAD --name-only --no-renames)"
   if [ -n "${rt_c}" ]; then
     printf '%s\n' "${rt_c}" | while IFS= read -r rt_p; do
       [ -n "${rt_p}" ] || continue
@@ -1107,7 +1261,26 @@ restore_tree() {
       cp "${rt_sd}/${rt_p}" "${root}/${rt_p}"
     done
   fi
-  return 0
+
+  # AND NOW ASK WHETHER ANY OF THAT WORKED. Everything above is a hypothesis about the shapes a mutation
+  # can take; this is the measurement. It is deliberately the LAST thing the function does, and its answer
+  # is the function's return value, because a restore whose success is assumed is a restore that has
+  # already been observed to fail silently three times in this file's history.
+  [ -n "${rt_want}" ] || return 0
+  rt_got="$(tree_sig)"
+  if [ "${rt_got}" = "${rt_want}" ]; then
+    return 0
+  fi
+  echo "  restore_tree: THE TREE IS NOT WHAT IT WAS. The mutation was applied and the restore did not put" >&2
+  echo "         it back — some tracked path has gained or lost a difference against HEAD, or changed" >&2
+  echo "         content, across this apply/restore cycle. This is LOST SOURCE, not a wrong verdict: it" >&2
+  echo "         ships on the next \`git commit -a\`. Refusing to report a clean verdict over it, and" >&2
+  echo "         REFUSING TO MUTATE ANY FURTHER — a second mutation on a tree that is already not what it" >&2
+  echo "         was compounds the damage and makes every verdict after it uninterpretable (24RUN-P4)." >&2
+  echo "         \`git status --porcelain\` is now:" >&2
+  ( cd "${root}" && git status --porcelain --untracked-files=no ) | head -20 | sed 's/^/           /' >&2
+  echo "         Recover with \`git status\` and \`git checkout -- <path>\` before re-running." >&2
+  return 1
 }
 
 apply_all() {
@@ -1148,6 +1321,7 @@ apply_all() {
   bl_cache="$(mktemp -d)"
   export bl_cache
 
+  damaged=0
   for msh in "${mut_dir}"/*.sh; do
     [ -f "${msh}" ] || continue
     any=1
@@ -1156,8 +1330,17 @@ apply_all() {
       0) certified=$((certified + 1)) ;;      # RED — green before, red after: the gate caught its mutant
       5) deferred=$((deferred + 1)) ;;        # livegate mutant, verdict deferred to the box (CI mode)
       7) unreachable=$((unreachable + 1)) ;;  # the gate observed nothing here — missing ingredient
+      8) fail=1; damaged=1 ;;                 # the tree did not come back — 2026-07-30, 24RUN-P4
       *) fail=1 ;;                            # 1 vacuous / 2 infra / 3 no-op / 4 no-execute / 6 red-before
     esac
+    # Every other outcome is a fact about one mutant and the pass carries on to measure the next. This one
+    # is a fact about the TREE, and the next mutant would be applied on top of it: the damage compounds and
+    # every verdict after it describes a tree nobody has. Stop where the damage is still one mutant wide.
+    if [ "${damaged}" -eq 1 ]; then
+      echo "STOPPING THE PASS: the working tree was not restored (see above). The mutants after ${name}"
+      echo "in ${dir} were NOT run, so this pass says nothing about them in either direction."
+      break
+    fi
   done
   rm -rf "${bl_cache}"
   unset bl_cache
@@ -1165,6 +1348,11 @@ apply_all() {
   if [ "${any}" -eq 0 ]; then
     echo "mutants: no mutants in ${mut_dir}" >&2
     exit 2
+  fi
+  if [ "${damaged}" -ne 0 ]; then
+    echo "MUTANT PASS ABORTED: THE WORKING TREE WAS NOT RESTORED. This is not a verdict about any gate —"
+    echo "it is lost source in your checkout. Run \`git status\` and repair it before anything else."
+    exit 1
   fi
   if [ "${fail}" -ne 0 ]; then
     echo "MUTANT PASS FAILED: a gate stayed green under its mutant (vacuous), a gate was ALREADY RED"

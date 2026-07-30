@@ -124,12 +124,15 @@ if [ -n "$(git diff --name-only HEAD -- services/ cmd/ core/ api/ | grep -vxF "$
     exit 1
 fi
 
-# GUARD THE DIFF: two lines out, three in — the open, and the import the flag needs. Any more and the
-# mutation has reached something this header does not claim.
+# GUARD THE DIFF: one line out, two in — the open is REPLACED (-1/+1) and the import the flag needs is a
+# pure INSERTION (+1). MEASURED, not estimated: the first draft of this guard said -2/+3 on the reasoning
+# that a two-line import block edit removes a line, and the runner refused the mutant. That is the guard
+# working, and it is this project's own law arriving on the reviewer's own file — measure the mutation,
+# never reason it.
 d="$(git diff -U0 HEAD -- "${s}")"
 added="$(printf '%s\n' "${d}" | grep -c '^+[^+]' || true)"
 removed="$(printf '%s\n' "${d}" | grep -c '^-[^-]' || true)"
-if [ "${removed}" != "2" ] || [ "${added}" != "3" ]; then
+if [ "${removed}" != "1" ] || [ "${added}" != "2" ]; then
     echo "mutant g-br-i-nonblock-only: the diff against HEAD is -${removed}/+${added} lines; the intended" >&2
     echo "  mutation replaces the streaming open and adds one import:" >&2
     printf '%s\n' "${d}" >&2

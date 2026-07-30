@@ -1195,3 +1195,79 @@ Dave's. Work was done in a disposable `/tmp/pv51` clone, restored to `572ebf26` 
 unit, probe commit and mutation torn down. Live-tree execution was limited to `just gates` and `just tripwire`.
 
 Detail: `AUDIT-FINDINGS-2026-07-30-PROVER51.md`.
+
+## PROVER PASS 52 — `732d8385` (2026-07-30) — the refusal is real, and it is scoped one level below the loop that runs it
+
+**Range `572ebf26..732d8385`** — the reviewer's `651c4521` (`G0.3e`/`f`/`g`) and the builder's r17. **Zero
+production Go again**: the entire delta is `scripts/mutants.sh` (+340) and three new `gates/D0` gates, so this
+pass is aimed at the instrument, which is where the round put its work.
+
+**Round 17 built a genuine control and I could not break it.** `tree_sig` is a real fingerprint; the
+two-observation design (porcelain for the index/worktree split, `git diff HEAD` for content) genuinely sees
+what neither half sees alone — I confirmed the porcelain half catches a pure split change with byte-identical
+content, which no content digest could see. `--no-renames` at all four dirty-set sites genuinely closes
+24RUN-P4. **What I broke is the sentence around them:** *"both sweeps STOP rather than mutate on"*, and *"the
+restore is total"*.
+
+**`24RUN-P6` (HIGH): THE TREE-DAMAGE STOP IS SCOPED ONE LEVEL BELOW THE LOOP THAT RUNS THE SWEEP.** MEASURED
+in a clean clone, damaged the way an ordinary operator does — ONE `git add` — over the justfile's own loop
+body: `gates/D0` printed `STOPPED … THE WORKING TREE WAS NOT RESTORED` (rc 1), and `gates/L0/l01` then applied
+its 3 mutants and printed `all gates … have a recorded mutant that still applies` (rc 0), as did `l02`. The
+runner prints **"REFUSING TO MUTATE ANY FURTHER"** and six mutants later has mutated further. Three limbs:
+(1) the stop never reaches `justfile:79-86`; (2) **the distinct code is collapsed on the only route used
+tree-wide** — same trigger, `--verify-applies` exits **4**, `--verify-coverage` exits **1**, and `just
+mutants` uses the latter, where 1 is what every normal pass already exits; (3) **the damaged unit emits
+NOTHING to the census** — `grep -c MISSING` is **0** for the unit whose 40 gates went unjudged, identical to
+the fully-covered units, so under this project's own *"MEASURE THE COVERAGE DELTA, NEVER THE EXIT CODE"* a
+damaging round reports **no coverage regression at all**. `G0.3e/f/g` cannot see it: they invoke the runner on
+ONE synthetic gatesdir — correct attribution discipline and exactly why they are blind.
+
+**`24RUN-P7` (MED): THE RESTORE IS NOT TOTAL.** `git checkout <base> -- <path>` rewrites index AND worktree,
+and `snapshot_dirty` records worktree CONTENT only — so the index state has no copy anywhere in the runner.
+MEASURED: `MM f.txt` staged `"STAGED version"` → ` M f.txt` staged **`"HEAD content"`**, worktree returned
+byte-for-byte. **And `rt_c` is every dirty tracked path, not the mutant's targets** — the mutant that
+destroyed the staged `README.md` was `g01-break-run.sh`, payload `perl -pi -e … scripts/run.sh`, which never
+touched it. **DETECTION IS NOT RESTORATION**; the assertion half of r17 is sound and is what let me find this.
+
+**`24RUN-P8` (LOW):** `tree_sig`'s untracked carve-out rests on two reasons; the first (*"already refused as a
+NO-OP one check earlier"*) is MEASURED FALSE for a mutant that also touches a tracked file — rc 0, clean
+verdict, litter retained — and the second (the exam's own scratch units) is sound. The decision may stand; the
+recorded reason should be the measured one.
+
+**CLEARED:** `tree_sig` as a fingerprint · `--no-renames` at all four sites (24RUN-P4 genuinely closed) ·
+`restore_tree`'s created-path arm against the snapshot · file→directory replacement and staged deletion (both
+restore cleanly, not damage shapes) · **`apply_all`'s damage path — rc 8 → break → `MUTANT PASS ABORTED` →
+exit 1, and `--apply-all`/`--apply-live` are NOT looped tree-wide anywhere, so 24RUN-P6 does not reach them** ·
+damage arising inside `verify_coverage` (unreachable — `applies_cached` memoises and `verify_applies` sweeps
+first) · the subshell-pipe restore loops (the sig check sits outside them and absorbs the consequence).
+**TREE AT HEAD: `just gates` 52 ok / 1 FAIL, the FAIL being A03 with 14 ledger symbols — the builder's r17
+claim reproduces exactly.**
+
+**TRIPWIRES:** deterministic subsets GREEN (`just tripwire`); seal LIVE/SE twins, sandbox enforcement and the
+`G13e` tier arm **unreachable-by-prover**, as for this loop's entire automated history. `gates/STORE` green
+with **`24SEC-2` still live and load-bearing**. The standing staleness finding stands: tripwires 1 and 2 have
+never been genuinely proven by any automated pass.
+
+**PROBE CLASSES — NEW:** **take the round's headline sentence and ask at which LEVEL it is true** — the gap
+between the level a control is WRITTEN at and the level it is INVOKED at is a whole class, and single-gatesdir
+attribution discipline structurally cannot enter it · **ask what an error path emits to the CENSUS, not just
+what it returns** — an early return before the reporting step is silence that reads as success · **trigger a
+new control the way an ordinary operator would, not the way the finding that motivated it did** — a control
+whose only measured trigger is the original exploit is a control measured once · **distinguish DETECTION from
+REPAIR when a round claims both** · **read a justification's clauses separately and falsify each** ·
+**two-arm exit-code table across routes to the same event**. **REPEATED:** synthetic one-gate/one-mutant unit ·
+scratch-git-repo isolation of a single git primitive before reasoning about it · tree-wide `just gates` on a
+committed tree · tripwire execution · the builder's own header and commit titles as a blind-spot map.
+**NOT RUN, named:** `24SCRATCH-P1`'s cross-uid read (**ELEVENTH** pass — a missing capability, not a to-do) ·
+the LIVE seal/SE twins, the sandbox arm, `gates/D0` under `--apply-live`, six of eight `24TRIP-P11` parked
+entries, the true-OOM regime · the four pass-49 and two pass-50 rows and `24HOME-P1`/`24MUT-P8`,
+**deliberately** — production Go is byte-identical since `111fcac7`, so each stands as filed · **§4b NOT owed**
+(run in full at pass 51; the delta since is 340 lines of one shell script — next full §4b when a tier lands
+or in ~2 passes) · a full tree-wide `just mutants` under a damage trigger — the three-unit measurement
+establishes the loop's behaviour from the justfile's own loop body; **stated so the bound is visible.**
+
+**Process:** three rows appended, all `OPEN · REVIEWER lane` — routing only; closure is Dave's. Work done in a
+disposable `/tmp/pv52` clone plus two scratch git repos, all torn down and the clone verified clean at
+`732d8385`. Live-tree execution limited to `just gates` and `just tripwire`.
+
+Detail: `AUDIT-FINDINGS-2026-07-30-PROVER52.md`.

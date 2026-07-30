@@ -240,6 +240,78 @@ verify_applies() {
   return 0
 }
 
+# gate_tests: print the names of the TOP-LEVEL `func Test…` declarations in one gate file, one per line.
+# Exit 3 — and print nothing usable — if the file could not be scanned to the end.
+#
+# F-fd-2 (builder, standing since a027d83; recorded STANDS by REVIEW-24TRIP-P7-P8-P9 §, REVIEW-24TRIP-P10 §4
+# and two REPORT-frontier-dry-*.md). `grep -c '^func Test'` counts a declaration written inside a RAW-STRING
+# LITERAL, which is how this project writes a synthetic gate package. Its stated live-condition —
+# *"latent; live the moment the per-GATE form generalises"* — WAS MET on 2026-07-29, when F-vc-1 deleted the
+# `gate_count -eq 1` condition and the per-GATE rule started running in every directory.
+#
+# MEASURED at e575a185 with a go/parser oracle over all 143 `g*_test.go` files in the tree. Exactly ONE file
+# disagrees with the old grep, and it is the one that writes a whole gate package as a literal:
+#
+#   gates/D0/g03d_runner_baseline_test.go   grep = 4   AST = 1
+#     phantoms: TestA01Sound, TestA02AlreadyRed, TestA03Skips   (the synthetic fixture's own source)
+#
+# It is MASKED today and the mask is one rot deep, which is why this lands rather than waits: `g03d` carries
+# an id, so `id_evidence` finds mutants/g03d-*.sh and the primary match short-circuits before the per-GATE
+# scan ever reads the file. If either g03d mutant stops applying, gates/D0 reports MISSING for three gates
+# THAT DO NOT EXIST, in the same line as one that does — and a coverage check that cries wolf gets its output
+# skimmed, which is the argument F-vc-1 already wrote into this function.
+#
+# WHY THIS IS A LEXER AND NOT A BACKTICK-PARITY TRACKER. The two directions are not symmetric: a phantom name
+# can only ADD to `uncovered` (a false ACCUSATION), while a scanner that mis-tracks its state SKIPS a real
+# declaration (a false COVER) — the failure this whole mechanism exists to prevent. A parity tracker was
+# written first and MEASURED against real files in this tree, and it fails in the dangerous direction:
+#
+#   gates/retraction/g_ret_sweep_test.go:195   `"```"`   three backticks in an ORDINARY string
+#   gates/D0/g09_finding_routing_test.go:19    an unpaired backtick inside a `// comment`
+#   and on three minimal probes (a backtick in a comment / in a "…" string / as a '`' rune) the parity form
+#   returned ZERO top-level tests where the AST returns one. Zero tests in a file reads as "nothing here to
+#   certify" and the unit's coverage question is never asked.
+#
+# So the scan tracks the five states Go actually has — code, `//` comment, `/* */` comment, "…" string (with
+# escapes), '…' rune, `…` raw string — and a line is a declaration only if it begins in CODE state.
+#
+# VALIDATED, not asserted: 143/143 files agree with go/parser, including g03d, and six adversarial probes
+# (raw-string decoy, block-comment decoy, odd backtick in a comment, "```", '`' rune, escaped quote before a
+# backtick) all match the AST. The unterminated-raw-string case exits 3 rather than guessing.
+gate_tests() {
+  awk '
+    {
+      line = $0
+      # A declaration only counts if the scanner is in CODE state at the START of the line — that is the
+      # whole of F-fd-2. Inside a raw string or a block comment, `func Test…` is text.
+      if (state == "" && line ~ /^func Test/) {
+        name = line
+        sub(/^func /, "", name)
+        sub(/[^A-Za-z0-9_].*$/, "", name)
+        if (name != "") print name
+      }
+      n = length(line); i = 1
+      while (i <= n) {
+        c = substr(line, i, 1); d = substr(line, i+1, 1)
+        if (state == "raw")   { if (c == "`")  state = "";  i++; continue }
+        if (state == "block") { if (c == "*" && d == "/") { state = ""; i += 2; continue } i++; continue }
+        if (state == "str")   { if (c == "\\") { i += 2; continue } if (c == "\"") state = ""; i++; continue }
+        if (state == "rune")  { if (c == "\\") { i += 2; continue } if (c == "'"'"'") state = ""; i++; continue }
+        if (c == "/" && d == "/") break   # a line comment: nothing later on the line can change the state
+        if (c == "/" && d == "*") { state = "block"; i += 2; continue }
+        if (c == "\"")   { state = "str";  i++; continue }
+        if (c == "'"'"'") { state = "rune"; i++; continue }
+        if (c == "`")    { state = "raw";  i++; continue }
+        i++
+      }
+      # Only a raw string and a block comment may span lines in Go. Resetting the other two stops a
+      # malformed line leaking its state into the next one and silencing every declaration below it.
+      if (state == "str" || state == "rune") state = ""
+    }
+    END { if (state == "raw" || state == "block") exit 3 }
+  ' "$1"
+}
+
 # enumerable_or_refuse: the coverage check's ONE PREMISE is that it can enumerate the gates of the directory
 # it was handed. Where it cannot, the only honest answer is a REFUSAL — never the success line.
 #
@@ -387,8 +459,15 @@ verify_coverage() {
     # nothing. That is 24MUT-P2's own shape (an honest gate with an unobserved verdict) reappearing one
     # layer up, in the same function that row corrected. So in the single-file case coverage is now
     # decided per GATE: every top-level Test function in the file must be the -run target of some
-    # recorded .gate whose .sh sibling exists. Measured across all 18 single-gate-file dirs before
-    # landing: the only unit this newly flags is gates/worthalook (G-WAL-a), and it is a true flag.
+    # recorded .gate whose .sh sibling exists. Measured before landing across the single-gate-file dirs:
+    # the only unit this newly flags is gates/worthalook (G-WAL-a), and it is a true flag.
+    #
+    # CORRECTED 2026-07-30 (F-fd-3, builder, recorded STANDS by three reviews and unactioned in each). That
+    # sentence said "all 18 single-gate-file dirs". THE NUMBER WAS NEVER RIGHT: re-measured at e575a185 there
+    # are 33 such directories out of 54 holding gates, by either reading (exactly one g*_test.go, or exactly
+    # one g*_*.go — both are 33 here). The claim it supports is unaffected — worthalook is still the only unit
+    # the rule newly flagged — but the number IS the recorded evidence for a landed change, and an evidence
+    # figure that is wrong by 15 is worse than no figure: the next reader sizes the blast radius from it.
     #
     # AMENDED 2026-07-29 (F-vc-1, builder). The `gate_count -eq 1` condition is GONE. It was the other
     # half of the same defect: this per-GATE rule — the only rule in this function specific enough to
@@ -407,7 +486,18 @@ verify_coverage() {
     # shared fixtures and no top-level Test, and it is one of twelve files whose gates the other eleven
     # enumerate perfectly well. G0.3b's g99 is the ONLY file in its directory, so there is nothing else
     # to enumerate from and "no gates found" is a fact about the directory rather than about the file.
-    ngates="$(grep -c '^func Test' "${gate}")"
+    # gate_tests, not `grep '^func Test'` — F-fd-2, and see that function's header for the measurement.
+    # A REFUSAL (rc 3) is a file the scanner could not read to the end, and a coverage verdict over a file
+    # whose gate list is a guess is worth nothing.
+    gt_names="$(gate_tests "${gate}")"
+    gt_rc=$?
+    if [ "${gt_rc}" -ne 0 ]; then
+      echo "mutants: cannot enumerate the gates in ${gate} — REFUSING to judge this unit's coverage." >&2
+      echo "  The scan ended inside an unterminated raw string or block comment, so the gate list would be" >&2
+      echo "  a guess, and a guess in this direction READS AS COVERED (F-fd-2)." >&2
+      return 2
+    fi
+    ngates="$(printf '%s\n' "${gt_names}" | grep -c '^Test')"
     if [ "${ngates}" -eq 0 ]; then
       if [ "${gate_count}" -eq 1 ]; then
         missing="${missing} ${id}"
@@ -415,7 +505,7 @@ verify_coverage() {
       continue
     fi
     uncovered=""
-    for t in $(grep -h '^func Test' "${gate}" | sed 's/^func \([A-Za-z0-9_]*\).*/\1/'); do
+    for t in ${gt_names}; do
       hit=0
       for gf in "${mut_dir}"/*.gate; do
         [ -f "${gf}" ] || continue

@@ -86,24 +86,14 @@ func TestG22d_AppendRefusesInvalid(t *testing.T) {
 
 // G2.2e — a Chunk without provenance never leaves Retrieve.
 //
-// "Mandatory provenance metadata (citation is a requirement, not a nicety)" — docs/01 §7.
-// An uncitable chunk reaching the model is how an answer gets a source it cannot name.
-func TestG22e_NoChunkWithoutProvenance(t *testing.T) {
-	s := seeded(t)
-	chunks, err := s.Retrieve(context.Background(), knowledge.RetrieveQuery{Text: "anything", TopK: 5})
-	if err != nil {
-		t.Fatalf("setup: %v", err)
-	}
-	if len(chunks) == 0 {
-		t.Fatal("setup: the seeded corpus returned nothing — this gate cannot observe its effect")
-	}
-	for _, c := range chunks {
-		if c.Provenance == "" {
-			t.Fatalf("G2.2e FAILED: chunk %q left Retrieve with empty Provenance. Citation is a "+
-				"requirement, not a nicety — an uncitable chunk is how an answer gets a source it cannot name.", c.ID)
-		}
-	}
-}
+// MOVED to g_l22e_uncitable_never_leaves_retrieve_test.go and rebuilt (OPEN-FINDINGS 24CITE-P2,
+// HIGH). The version that stood here was VACUOUS BY CONSTRUCTION: it took its corpus from the
+// sanctioned ingester, whose provenance step refuses an uncitable document, so it could only ever
+// observe a corpus guaranteed not to contain the row it existed to catch — and it passed with all
+// three product defences deleted. The replacement PLANTS that row and drives BOTH Retrieve arms.
+// The move out of this file is deliberate and is explained there: a filename carrying a gate id
+// collapses `--verify-coverage` to a per-FILE verdict (F-r13-1), which is why no mutant ever
+// selected this gate.
 
 // G2.2f — ONE FILE.
 //

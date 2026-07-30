@@ -283,3 +283,87 @@ of the containment (falsified four ways).** The visible edge is the COST axis on
 bounds them, **and a fatal `runtime: out of memory` is not something `recover()` can catch, so D4's
 `attempt()` would not extend to it** — READ, not RUN, and the probe I would run first next pass. Detail:
 `AUDIT-FINDINGS-2026-07-30-PROVER41.md`.
+
+---
+
+## Prover pass 42 — 2026-07-30 — HEAD `2b80fce1e05b94f39791a8258d49ab51be137bd1`
+
+**THE FIRST FINDING IS ABOUT THIS PASS'S OWN METHOD, and it belongs at the top.**
+`provenance-never-launders` has been marked **UNREACHABLE-BY-PROVER since pass 24** and re-escalated every
+pass. **That was wrong for seventeen consecutive passes.** §1's *"copy the tree to /tmp"* is implemented as
+`git clone`, and `provisioning/loadout.json` **exists in the live tree but is UNTRACKED** (363 B, Jul 28
+15:28) — so the live tier-launder observers' honest refusal (*"the real loadout is missing … the gate refuses
+to invent this"*) arrived in my clone indistinguishable from missing hardware. `ollama` has had
+`olmo3-instruct:7b` resident **for two weeks**. Falsified in the one command the gate had been printing all
+along: **`gates/L1.3` 13/13 PASS live, 71.6 s, on a real model** — `G13b`/`G13e` tier swap refused, `G13d`
+engine-is-not-a-control, `G13k` fails closed. **The tripwire HOLDS.** §2's probe-class log and §3's staleness
+check both fired correctly; what they escalated was **the prover**, which is exactly what §4b says to check
+before checking any unit. Routed as `24PROVER-P1` (OPERATOR lane, a question) — and note it CONFLICTS with the
+standing "`/tmp` must be a `git clone` for `mutants.sh`" requirement, so one arm has to give.
+
+**`24STAGE-P7` (HIGH) — the SIXTH rotation of one diagnosis, on a new axis: TIME.** The five landed bounds are
+all correct and all evaluated at a moment that has passed by the time they are relied on. `O_NOFOLLOW`
+constrains **only the final component** of a pathname; `ShredStagingDir` classifies the whole tree at
+`staging_shred.go:403` and then re-opens each path BY NAME at `:406-410`, so every intermediate directory
+component is re-resolved by the kernel at `open(2)` time, and `descriptorRefusal` never asks whether the
+descriptor is the object the traversal classified. 24STAGE-P6 states the opposite in its own comments
+(*"there is no window between the object being classified and the same object being written"* /
+*"the race obligation 12 exists to close"*). **MEASURED with `just gates` = 50 ok/1 FAIL and BOTH
+`zeroize-staging` and `zeroize-plaintext` GREEN:** a separate process (one `os.Rename` + one `os.Symlink`, no
+privilege) firing on the destruction's first byte-change swapped a real subdirectory for a symlink out of the
+root; the operator's **69,206,067-byte file OUTSIDE the staging root** was overwritten with `crypto/rand`
+**observed IN FLIGHT** then unlinked, while the refusal said *"whatever is at the far end is untouched"*.
+**Arm C: `Shred` returned `<nil>`, `Gone()` returned `(true, <nil>)`, whole 69 MB uniformly random
+(printable fraction 0.3711 = 95/256 exactly)** — **verbatim the 24STAGE-P4 measurement, reproduced with all
+six rotations of the fix in place and green.** **Why nothing in the loop can see it: every gate in both units
+is a STATIC FIXTURE.** Eight gate files DO build subdirectories, so the shape is covered — but nothing mutates
+the tree while the destruction runs, every `go func` in them is a hang detector, and no single-decision mutant
+can express *"and concurrently something renames a directory."* Fix property: *the object the destruction
+WRITES must be proven to be the object the traversal CLASSIFIED, and that proof may not be a re-derived
+pathname* — `(st_dev, st_ino)` carried across the seam, or `openat(dirfd, component, O_NOFOLLOW)` per
+component. **CLEARED, and it sharpens the diagnosis: the FINAL component is genuinely protected** (symlink →
+`ELOOP` refused; hard link → `fstat nlink=2` refused). The defect is exclusively intermediate.
+
+**`24GROUND-P1` (MED, latent)** — found by probing T3 at the seam that ACTUALLY decides rather than through
+its gates. An **empty-string citation grounds a `measured` claim** when an empty id is in the KnownSet:
+`known[""]` is true, so `len(kept) != 0`, so `answer.go:68`'s downgrade never fires. Measured at each layer
+boundary (schema accepts `id=''`; `Retrieve` returns `chunk id=""`; `AssembleAnswer` yields `measured` where
+`ungrounded` is required). **Honest limit: not driven through one live `verbEngine` end to end —
+`verbs.go:328` is READ, not RUN.** The structural reason it has somewhere to hide: `CanCiteAs`, the function
+whose entire job is this decision, **has no production caller** (standing A03 entry), so the rule ships as two
+informal copies.
+
+**Standing tripwires (§3), all by execution:** seal-fails-closed **HOLDS** (3 tamper offsets + zero-byte +
+wrong key all refused, no plaintext left behind, anti-vacuity arm green) · sandbox-denies-network **HOLDS by
+enforcement** (TCP/DNS/HTTP/40 AF_UNIX all denied; write outside denied) · **provenance-never-launders HOLDS
+and is REACHABLE for the first time since pass 24** · append-only-record **HOLDS** (all raw DML refused by
+trigger; DROP-both on a keyed store DETECTED by 24REC-P3's genesis anchor + `record_keyed` marker) ·
+no-unauth-loopback-read **HOLDS** (13/14 surfaces 401, only the documented `/v1/status` carve-out 200; **13
+hostile tags, 0 escapes**, with `..%2f` and `~/.ssh` correctly treated as literal segment names).
+**`24SBOX-P1` FALSIFIED a TENTH round with a worse radius** — sandboxed code read `/Users/dave/.ssh/id_ed25519`,
+`.ssh/config`, `login.keychain-db`, `metadata.keychain-db`, `/etc/passwd` — and **`24SBOX-P2` is CONFIRMED by
+execution**: its own gate `TestG12j_ReadContainedByEnforcement` **is RED and invisible to `just gates`**
+(`//go:build livegate` alone), which is why the suite reads 50 ok/1 FAIL with a HIGH finding's observer
+failing.
+
+**`just gates` = 50 ok / 1 FAIL** at HEAD, the FAIL being `gates/antipattern` with **A03 = 14**, unchanged
+symbol-for-symbol — the builder's claimed green **CONFIRMED by execution**, not read from the report.
+
+Probe classes — **new:** **time as the missing axis on a bound** (mutate the filesystem *while* the
+irreversible destruction runs, from a separate process, triggered on a state CHANGE — the first concurrency
+probe in 42 passes; every prior containment probe was a static fixture, exactly like the gates);
+**path-resolution decomposition** (ask of each COMPONENT whether the bound covers it, not of the pathname);
+**three-arm severity laddering** on one exploit to find which arm makes the product report CLEAN;
+**probing the seam that decides vs the seam the contract names** (chosen because A03 says the named one is
+uncalled); **ill-formed identifiers in an id space**; **auditing my own reachability claims against the box**.
+**Repeated:** whole-suite + A03 executed at HEAD; the real `scd` binary over real HTTP; anti-vacuity arm on
+every refusal probe; in-package probes for unexported constructors; hostile-input sweep on a
+request→resource derivation; sandbox enforcement by effect; raw DML/DDL beneath every Go method.
+**§4b run LIGHT** (full at 39): `docs/00` re-read from the file, **no drift in the product's intent** — but §0
+is a drift finding about the PROVER, the first time that self-check has produced anything. `24INTENT-Q3`
+sharpened a third round: the automatic, unauthenticated, every-boot sweep is now measured destroying data the
+operator never pointed the appliance at. **Honest coverage note: still unrun and now ONE PASS OVERDUE** — the
+COST axis on the CONSTRUCTION path (`sealed_open.go:100`, `seal_db.go:413`, `:443` read whole artefacts with
+`os.ReadFile`, nothing bounds them, and a fatal `runtime: out of memory` is not catchable by `recover()`, so
+D4's `attempt()` does not extend to it). READ, confirmed in shape, NOT executed — §1 and §0 took the pass.
+Detail: `AUDIT-FINDINGS-2026-07-30-PROVER42.md`.

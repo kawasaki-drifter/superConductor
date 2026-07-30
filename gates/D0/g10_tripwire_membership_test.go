@@ -114,6 +114,26 @@ var declaredIndex = []declaredObs{
 		run: "TestGReopenE_RecordSurvivesCorpusReopen", pkg: "./gates/provision-reopen/", skip: "unreachable"},
 	{label: "provenance-never-launders", want: 1, sec3: 3,
 		run: "TestG12g_SandboxProvenanceIsComputedOnly", pkg: "./gates/L1.2/"},
+	// DECLARED 2026-07-30, OPEN-FINDINGS 24SBOX-P2 (MED, evidence defect, OPEN·REVIEWER since pass 38).
+	// G1.2j was authored to close 24SBOX-P1 (HIGH) and then appeared NOWHERE outside its own file — not in
+	// the justfile, not in docs/, not in this index. Nothing executed it, so no round learned whether the
+	// property held, and the project's per-round evidence would have looked identical whether the sandbox
+	// contained reads or not. THE ASYMMETRY IS THE FINDING: two HIGH rows of the same age, one whose gate
+	// reds every round and one whose gate reds nothing, ever, decided by a build tag.
+	//
+	// `tags` is declared because the whole L1.2 live family carries //go:build livegate — that is the
+	// family's design and NOT the defect; the defect was that no target named this member. `skip:
+	// unreachable` is declared for the reason the comment above the two reopen lines gives: the gate needs
+	// real sandbox-exec, /usr/bin/python3 and hdiutil, so a host without them must print a word that is
+	// not green. `sec3: 0` deliberately — read-containment is not one of the five PROMPT-PROVE §3
+	// properties, and whether it SHOULD be is the operator's call on a document the reviewer does not own
+	// (the prover raised exactly that, pass 38 §4). "Not §3" is not "deletable in silence", which is why
+	// it is declared here at all.
+	//
+	// EXPECTED RED until 24SBOX-P1 is fixed. That is what adding it is for.
+	{label: "sandbox-read-contained", want: 1,
+		run: "TestG12j_ReadContainedByEnforcement", pkg: "./gates/L1.2/",
+		tags: "gate livegate", skip: "unreachable"},
 	{label: "injection-tag-at-ingest", want: 1,
 		run: "TestG24i_InjectionTagged", pkg: "./gates/L2.4/"},
 	{label: "no-fake-controls (A04)", want: 1,

@@ -146,6 +146,30 @@ tripwire:
     obs --label "provenance-never-launders" --want 1 \
         --run 'TestG12g_SandboxProvenanceIsComputedOnly' --pkg ./gates/L1.2/ \
         --teeth 'g12g-launder-measured'
+    # sandbox READ containment (OPEN-FINDINGS 24SBOX-P2, and the fix property is that row's own words).
+    # G1.2j was authored 2026-07-29 to close 24SBOX-P1 (HIGH) and then appeared NOWHERE in the repository
+    # outside its own file — not here, not in docs/, not in gates/D0's index; `just mutants` saw it only to
+    # report MISSING. Nothing EXECUTED it, so no round learned whether the property held. THE ASYMMETRY IS
+    # THE FINDING: 24SWEEP-P1's gate reds `just gates` every round and cannot be ignored; 24SBOX-P1's gate
+    # red nothing, ever — two HIGH rows of the same age, one visible per round and one invisible, decided
+    # by a build tag.
+    #
+    # `--tags 'gate livegate'`: the whole L1.2 live family carries //go:build livegate, so `just gates`
+    # (-tags gate) cannot build it. That is BY DESIGN for the family and is not the defect — the defect was
+    # that no OTHER target named it either. This line is where it gets named.
+    #
+    # `--skip unreachable` is DECLARED, not inferred (the rule declaredIndex states): the gate needs real
+    # sandbox-exec, /usr/bin/python3 and hdiutil for its mounted-mission-scratch arm, so on a host without
+    # them a SKIP must print a different word from green. On this box it EXECUTES: measured 2026-07-30,
+    # 2.12s, honestly RED and non-vacuous — the two ALLOWED arms (corpusDir, scratchDir) came back READ OK
+    # in the same run while the sibling, the operator's HOME and a MOUNTED MISSION SCRATCH's work.db-wal
+    # all reached Result.Stdout, which is emitted as the operator-facing `computed` answer.
+    #
+    # SO THIS LINE IS EXPECTED RED UNTIL 24SBOX-P1 IS FIXED, and that is the point of adding it.
+    obs --label "sandbox-read-contained" --want 1 --skip unreachable \
+        --tags 'gate livegate' \
+        --run 'TestG12j_ReadContainedByEnforcement' --pkg ./gates/L1.2/ \
+        --teeth 'NO RUNNABLE MUTANT — 24SBOX-P1 is unfixed, so G1.2j is gate-first RED and its mutant is owed at ITS acceptance'
     obs --label "injection-tag-at-ingest" --want 1 \
         --run 'TestG24i_InjectionTagged' --pkg ./gates/L2.4/ \
         --teeth 'NO RUNNABLE MUTANT — 24MUT-P3 (the name this line used to carry resolved to no file of any kind, not even a note; a name pointing at nothing is docs/04 #3, so it is deleted rather than marked)'

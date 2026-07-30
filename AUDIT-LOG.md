@@ -213,3 +213,73 @@ BOX and leaves the plaintext). **Honest coverage note: both findings came from t
 above — still only TWO questions, and §1's three sub-properties are one move applied to one function. The
 un-run "does the overwrite overwrite?" probe is the visible edge.** Detail:
 `AUDIT-FINDINGS-2026-07-30-PROVER40.md`.
+
+## 2026-07-30 — PROVER out-of-loop pass 41 (HEAD `01c0ace`, delta since pass 40's `aa43666`)
+
+**ONE FINDING, HIGH, and it is pass 40's named-but-unrun probe answered in the OTHER direction.** Pass 40
+said the probe to run first was *does the overwrite overwrite?* — the only listed one that could falsify the
+fourth half's MECHANISM rather than its cost. It was RUN and it is **CLEARED**: canary corpus planted on a
+real filesystem inside a disk image whose backing file I can read, `sync`, detach, **re-attach** (so the
+plaintext genuinely reached the medium), then the product's own `shredFile`, detach, byte-level scan of the
+backing store — **APFS 0 hits, HFS+ 0 hits, against a bare-`os.Remove` control arm that leaves 93211 on
+both.** The control is what gives it teeth and it nearly wasn't there: `grep -c` over a 96 MiB image silently
+reports 0 because a disk image is one enormous "line", so the first run returned a clean-looking result on
+BOTH arms. D1's 1 MiB window also covers the WHOLE artefact (4 MiB over four windows, 0 survivors).
+
+**`24STAGE-P6` (HIGH): THE BOUND IS IN THE TRAVERSAL, NOT IN THE DESTRUCTION.** All five containment bounds
+that `24STAGE-P3`/`-P4`/`-P5` installed live inside `scanStagingDir`, which **only one of six callers of the
+destruction performs**. `ShredCorpusFile` is exported and goes straight to `shredFile`, whose
+`os.OpenFile(path, O_WRONLY, 0)` follows a symlink, and `sc.plaintext` is a list of STRINGS. MEASURED, four
+escapes at the importable layer — symlink at `corpus.db.staging`, symlink at the `-wal` SIDECAR name, **hard
+link `Nlink=2`**, symlink at `corpus.db` — every one returning `<nil>` with the operator's file OUTSIDE the
+bound OVERWRITTEN. **END TO END ON THE SHIPPED BINARY:** boot logged `BOOT SWEEP FAILED … it was NOT
+followed`, then `POST /v1/provision/ingest` → **HTTP 422 `ingest refused (fail-closed): … nothing written`**
+while the operator's file went to **1984 bytes of `crypto/rand`**, link unlinked so nothing remains to name
+it. **AND IT IS THE GUARD THAT MAKES IT POSSIBLE** — `classifyLink` refuses an outbound link and therefore
+LEAVES IT IN PLACE for the unguarded caller. The guarded site has the same defect temporally: triggering on
+the first artefact's overwrite having STARTED (waiting for it to VANISH loses the race every time — recorded
+as a failed design, not as a closed window), `Shred` = `<nil>`, `Gone` = `(true,<nil>)`, OVERWRITTEN.
+**WHY THE GATES MISSED IT, provable from the gate files: the two units split the destruction by which
+PROPERTY they own, and containment went to the unit that owns the TRAVERSAL** — every containment gate and
+all eleven certified mutants perturb `scanStagingDir`, which `ShredCorpusFile` does not call; `zeroize-
+plaintext` owns `shredFile` for the REPORT and the COST, never containment. `ShredCorpusFile` was exported
+for a caller in `cmd/scd` — **the same seam `staging_shred.go:16` names as the second reason 24STAGE-P1
+survived five reviewer rounds, now INSIDE the fix.** Fix property: `O_NOFOLLOW` **and** `fstat` the
+descriptor, because part 2 cannot replace part 1 — MEASURED, `fstat` on the fd obtained by following the link
+says `nlink=1 regular=true`, i.e. **the descriptor looks legitimate because it describes the TARGET.**
+
+**`just gates` = 50 ok / 1 FAIL** at `01c0ace`, the FAIL being `gates/antipattern` — the builder's claimed
+green is CONFIRMED by execution incl. `zeroize-staging` (21.9 s). **A03 = 14, unchanged**, symbol-for-symbol.
+`go test ./...` green except my own probe package. **Cleared (7):** the overwrite's mechanism on two
+filesystems; whole-artefact coverage of the window; no other size-proportional `make([]byte)` on any
+destruction path; no `os.Exit`/`log.Fatal`/`panic(` on it; whole suite; A03; **and two of my own probe
+designs that FAILED and are recorded as such** (`F_LOG2PHYS_EXT` returned offset 0 throughout — the
+instrument did not work; the first TOCTOU trigger lost the race every time).
+
+Standing tripwires (§3): seal-fails-closed / sandbox-denies-network / append-only-record /
+no-unauth-loopback-read **all HOLD by execution**. **provenance-never-launders UNREACHABLE-BY-PROVER for a
+17th consecutive pass** (last genuinely proven pass 24, `e344b5d`) — and re-confirmed sharper:
+`api/grounding/provenance.go:65 CanCiteAs`, the function deciding whether a tier may be cited, is **still on
+the A03 ledger with no production caller.** Seventeen passes is itself the finding. **`24SBOX-P1` FALSIFIED
+and OPEN a NINTH round**; `24SCRATCH-P1` re-observed, not re-rowed; `24STAGE-P5`/`24SWEEP-P4` await the
+reviewer's mutant pass over D1–D5.
+
+Probe classes — **new:** mechanism-vs-cost separation on an irreversible act (measured against a RAW BACKING
+STORE, not the filesystem's own view, with a no-overwrite control arm); **entry-point enumeration against a
+bound** (find every production path reaching the destruction WITHOUT the code that enforces it, and drive
+each — 5 sites × 4 axes × 4 fixed names per site); **guard-preserves-the-lever** (a refusal that deliberately
+does not destroy leaves the hostile object in place for a less careful caller — probe the two-step sequence,
+not either step); fix-primitive verification (measure that the proposed fix is sufficient AND non-vacuous,
+and that the cheaper alternative is NOT, before writing it as a property). **Repeated:** deterministic TOCTOU
+triggered on state-change rather than completion; the real `scd` binary over real HTTP with a real token;
+importable-layer probing via exported entry points; whole-suite + A03; `docs/00` clause comparison read from
+the file. **§4b run LIGHT** (full at 39): `docs/00` §3 re-read from the file, **no self-drift**, no new
+OPERATOR row — §1 SHARPENS `24INTENT-Q3` and partly answers it, since §3's stated rationale (*"an unattended
+appliance that can destroy its own data on a misread signal is a worse failure than capture"*) is §1 with two
+words changed: **the operator's** data, on a misread **name**. **Honest coverage note: §1 and C1 are ONE
+QUESTION asked twice — is the bound where the contract thinks it is? — first of the mechanism (cleared), then
+of the containment (falsified four ways).** The visible edge is the COST axis on the CONSTRUCTION path:
+`sealed_open.go:100`/`seal_db.go:319`/`:289` read whole artefacts into RAM with `os.ReadFile` and nothing
+bounds them, **and a fatal `runtime: out of memory` is not something `recover()` can catch, so D4's
+`attempt()` would not extend to it** — READ, not RUN, and the probe I would run first next pass. Detail:
+`AUDIT-FINDINGS-2026-07-30-PROVER41.md`.

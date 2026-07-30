@@ -169,26 +169,54 @@ func TestG_BR_e_AnEntryWithNoPeerStillReachesTheEntryTypeDecision(t *testing.T) 
 // the refusal EXISTS, so that G-BR-e's red is unambiguously about it being UNREACHED rather than absent —
 // and it forecloses the reading in which the product has no defence here at all. It is also the arm every
 // existing fifo fixture in this tree accidentally wrote INSTEAD of G-BR-e.
+//
+// [AMENDED 2026-07-30 AT ACCEPTANCE — THE REVIEWER'S OWN DEFECT, FOUND BY THE REVIEWER'S OWN MUTANT, and it
+// is the third time a gate in this project has been vacuous in the direction its author was not looking.]
+//
+// THIS ARM ASSERTED `err != nil` AND NOTHING ELSE, AND `err != nil` IS NOT THE PROPERTY. Measured:
+// `g-br-f-nothing-asks-what-it-opened` deletes the entry-type refusal outright and this gate STAYED GREEN.
+// The reason is one the fixture author (me) did not know and did not check: **`O_NONBLOCK` survives the open
+// and reaches the READ.** `read(2)` on an empty non-blocking fifo returns `EAGAIN`, so with the refusal gone
+// `io.ReadAll` does not hang and does not succeed — it comes back with *"resource temporarily unavailable"*,
+// which is an error, so the assertion passed. **A gate that accepts ANY error accepts the absence of the
+// thing it exists to prove exists.** That is `docs/04` #1 wearing a control's badge: a report about a
+// refusal standing in for the refusal.
+//
+// THE REPAIR IS AN EFFECT AND NOT A MESSAGE. Pinning the refusal's prose would swap one proxy for another
+// and would pin wording a contract amendment may reword. What the refusal CLAIMS is *"It was NOT read"*, and
+// that is observable: a writer puts a known payload into the pipe, and after the call every byte of it must
+// still be there. A product that refuses on the entry type consumes NOTHING; a product that reads first
+// consumes at least one byte, whatever error it eventually returns. So the assertion is now the claim.
+//
+// THE RENDEZVOUS IS EXPLICIT AND NOT A RACE. The fixture holds its OWN read fd (opened `O_NONBLOCK`, so it
+// returns at once with no peer), which is what lets the writer's blocking `O_WRONLY` open complete BEFORE
+// the call under test starts. Without that, "with a writer attached" would be a hope rather than a
+// precondition, and this arm's whole job is to be the precondition G-BR-e lacks.
 func TestG_BR_f_TheEntryTypeRefusalExistsWhenTheOpenCompletes(t *testing.T) {
 	base := t.TempDir()
 	path := brMkfifo(t, filepath.Join(base, "withPeer"))
 
-	// The peer. Opening a FIFO for writing blocks until a reader arrives, so it must be concurrent with the
-	// read under test; the two rendezvous in the kernel and both proceed.
-	opened := make(chan *fifoWriter, 1)
-	go func() {
-		f, err := openWriteOnly(path)
-		opened <- &fifoWriter{f: f, err: err}
-	}()
-	t.Cleanup(func() {
-		select {
-		case w := <-opened:
-			if w.f != nil {
-				_ = w.f.Close()
-			}
-		default:
-		}
-	})
+	// The fixture's own reader, held and never read from. It exists so the writer's open below cannot block,
+	// and so that the pipe's contents survive the call under test for the census at the end.
+	holder, herr := syscall.Open(path, syscall.O_RDONLY|syscall.O_NONBLOCK, 0)
+	if herr != nil {
+		t.Fatalf("G-BR-f FIXTURE FAILED: could not hold a read end open on %s: %v", path, herr)
+	}
+	t.Cleanup(func() { _ = syscall.Close(holder) })
+
+	w, werr := syscall.Open(path, syscall.O_WRONLY, 0)
+	if werr != nil {
+		t.Fatalf("G-BR-f FIXTURE FAILED: could not attach a writer to %s: %v — this arm cannot establish "+
+			"that the open completes, so it cannot establish that the refusal exists.", path, werr)
+	}
+	t.Cleanup(func() { _ = syscall.Close(w) })
+
+	// Well under PIPE_BUF, so the write is atomic and cannot block against the holder never draining it.
+	payload := []byte("G-BR-f: sc-fifo-payload-24cost-p4 — every one of these bytes must survive the refusal.")
+	if n, wrerr := syscall.Write(w, payload); wrerr != nil || n != len(payload) {
+		t.Fatalf("G-BR-f FIXTURE FAILED: wrote %d of %d bytes into %s (%v), so 'the read consumed nothing' "+
+			"cannot be observed.", n, len(payload), path, wrerr)
+	}
 
 	err, returned := brBoundedCall(func() error {
 		_, lerr := inference.LoadManifest(path)
@@ -206,25 +234,32 @@ func TestG_BR_f_TheEntryTypeRefusalExistsWhenTheOpenCompletes(t *testing.T) {
 			"error. The entry-type refusal the class depends on does not exist, so BR-5 has nothing to make "+
 			"reachable.")
 	}
-	t.Logf("G-BR-f: the refusal exists and is legible with the open completed: %v", err)
-}
 
-type fifoWriter struct {
-	f   interface{ Close() error }
-	err error
-}
-
-func openWriteOnly(path string) (interface{ Close() error }, error) {
-	fd, err := syscall.Open(path, syscall.O_WRONLY, 0)
-	if err != nil {
-		return nil, err
+	// THE OBLIGATION. The refusal says "It was NOT read", and this is that sentence checked rather than
+	// believed. Draining the holder is safe here because the call under test has already returned.
+	got := make([]byte, len(payload)+16)
+	n, rerr := syscall.Read(holder, got)
+	if rerr != nil {
+		t.Fatalf("G-BR-f FIXTURE FAILED: could not read the pipe back (%v), so what the call consumed cannot "+
+			"be established.", rerr)
 	}
-	return &rawFD{fd: fd}, nil
+	if n != len(payload) || string(got[:n]) != string(payload) {
+		t.Errorf("G-BR-f FAILED: the refusal came back (%v) — and %d of the %d bytes in the pipe had already "+
+			"been CONSUMED.\n\n"+
+			"An entry-type refusal is decided on the `fstat` of the open descriptor and reads nothing. A "+
+			"product that reaches `io.ReadAll` first and reports whatever that fails with has no entry-type "+
+			"refusal — it has an error, and `err != nil` is not the property.\n\n"+
+			"THIS ASSERTION EXISTS BECAUSE THIS GATE WAS VACUOUS WITHOUT IT (measured at acceptance, "+
+			"2026-07-30): `O_NONBLOCK` reaches the READ, an empty non-blocking fifo gives `EAGAIN`, and the "+
+			"old `err != nil` check passed with the refusal deleted outright. G-BR-e's finding is that a "+
+			"defence PRESENT was never REACHED; that claim means nothing unless something establishes the "+
+			"defence is present, and this is the something.",
+			err, len(payload)-n, len(payload))
+		return
+	}
+	t.Logf("G-BR-f: the refusal exists, is legible, and consumed none of the %d bytes in the pipe: %v",
+		len(payload), err)
 }
-
-type rawFD struct{ fd int }
-
-func (r *rawFD) Close() error { return syscall.Close(r.fd) }
 
 // G-BR-g — THE THIRD EXIT: the teardown must hold for an invocation that NEVER RETURNS.
 //

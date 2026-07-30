@@ -910,6 +910,24 @@ comment asserts and the code does not hold, on the IRREVERSIBLE path, with the m
     path is a symbolic link, the destruction refuses; it does not follow it. The refusal NAMES the path, and
     **it must not read as an absence** (`24STAGE-P7`'s rule: an escape is never `fs.ErrNotExist`).
 
+> **THIS SECTION'S TITLE NAMES A MECHANISM THAT IS NOT THE FIX, AND THE NEXT READER MUST NOT "COMPLETE" IT.**
+> *Amended at acceptance, 2026-07-30 — builder hole `H-r10-4` and report §3, and the builder is right.*
+> *"The pin exists and is not passed"* is an accurate description of the STATE and a wrong prescription for the
+> REPAIR. **Passing `destructionTarget{root: os.OpenRoot(dir), name: filepath.Base(path)}` at these five sites
+> would silently delete the final-component protection they currently have.** `os.Root` resolves in-root
+> symlinks ITSELF, so `O_NOFOLLOW` is a NO-OP through it — measured at `c726748c` and recorded in
+> `destructionTarget`'s own comment — and at these sites `want` is nil, so `identityRefusal` is inactive and
+> nothing else would catch it. A final component swapped for a link to another in-root artefact would then be
+> followed and overwritten, which is `G-STG-h`'s and `G-PT-k`'s subject. **PASSING THE PIN TRADES OBLIGATION 15
+> FOR OBLIGATION 11.** Getting both would need an `lstat`-then-open on the final component — the two-decisions-
+> about-two-objects window `shredTarget` explicitly refuses to open. So obligation 15's TEXT is what governs and
+> the directory is asked about SEPARATELY, before the open, which is how the builder implemented it.
+>
+> **AND THE REFUSAL'S WORDING READS AS THOUGH THE DECISION WERE ATOMIC, AND IT IS NOT.** `pointedAtDirRefusal`
+> opens the directory; `shredTarget` then opens the artefact through the pathname again. A swap BETWEEN those
+> two calls is not caught. That is §12's TIME axis, which the *does NOT observe* list below already owns at
+> these sites, and it is restated here because it is a property of THIS mechanism and not only of the family.
+
 **ANTI-VACUITY, and it is load-bearing on macOS specifically.** *"Refuse any symlink anywhere in the path"* is
 the cheapest green and it bricks the appliance on its own platform: `/var` is a symlink to `private/var`, so
 every `t.TempDir()` and every default `$TMPDIR` staging path has a symlinked ANCESTOR. **Components above the
@@ -961,6 +979,26 @@ mechanism defect that becomes `24COST-P1` verbatim the moment anything appends t
 **ANTI-VACUITY:** an ordinary corpus of the admitted size must still read COMPLETELY and serve. A bound that
 truncates the corpus is worse than the unbounded read — `G-STG-s` is that arm and it stands unchanged.
 
+> **THE HALF OF OBLIGATION 16 THAT MAKES THE OTHER HALF SAFE IS UNGATED, AND IT IS THE `+1`.** *Recorded at
+> acceptance, 2026-07-30, with the measurement.* The builder implemented the obligation as
+> `io.ReadAll(io.LimitReader(f, fi.Size()+1))` in `core/artefact.ReadWhole`, and the extra byte is the whole
+> mechanism of the sentence above: **exceeding the bound can only be *"a refusal that names it"* if exceeding
+> it is DETECTABLE**, and reading exactly the promised number of bytes cannot tell a complete artefact from a
+> truncation of a larger one. Drop the `+1` and the obligation's letter still holds — the read consumes no more
+> than the bound — while its purpose inverts: the artefact is silently TRUNCATED and served, which for a
+> loadout verifies a roster nobody provisioned and for a DEK blob derives a different key.
+>
+> **MEASURED at this acceptance** with `LimitReader(f, fi.Size()+1)` → `LimitReader(f, fi.Size())`: `G-STG-t`
+> **ok**, `G-BR-d` **ok**, `G-BR-a` **ok**. Nothing reds. The reason is structural: this fixture grows the
+> artefact with `os.Truncate`, so everything past the initial size is ZEROES and a 32 MiB read of it is
+> byte-for-byte the complete original — **the ALLOCATION axis, which is the axis §13a earned, is the wrong
+> axis for this half.** The fixture that would see it is named in `gates/bounded-read/CONTRACT.md` §3 (a writer
+> appending REAL content with a tail marker, asserting complete-or-refused rather than a byte count) and is
+> recorded there as OWED rather than landed, because it is not yet proven satisfiable and **a gate that cannot
+> go green is worse than none.** This is the same shape as §15's own finding one level further down: a
+> contract froze a mechanism, the mechanism was implemented exactly, and the exam observes the part of it that
+> is cheap to observe.
+
 ### What §15's gate observes
 
 `G-STG-t`, on the ADMITTED arm — **the arm `G-STG-r` and `G-STG-u` cannot reach**, because both of them drive
@@ -977,6 +1015,7 @@ passing (`24STAGE-P7`'s rule for a fixture whose ordering did not hold).
 
 | # | Date | Change | Reason |
 |---|------|--------|--------|
+| 17 | 2026-07-30 | **AT THE ACCEPTANCE of `24COST-P2`/`24COST-P3`/`24STAGE-P8`.** (a) §14 gains a blockquote: **its own title names a mechanism that is not the fix** — passing the pin trades obligation 15 for obligation 11 — plus the restatement that `pointedAtDirRefusal` and `shredTarget` resolve the pathname twice, so the refusal's wording reads atomic and is not. (b) §15 gains a blockquote: **the `+1` is ungated**, with the measurement (`G-STG-t`/`G-BR-d`/`G-BR-a` all ok without it) and the named fixture, recorded OWED. (c) Obligations 15 and 16 **mutant-certified**: `G-STG-t` RED under the LimitReader removed with the growth check LEFT IN; `G-STG-v` RED on BOTH arms under two mutants — the call deleted (escape) and any symlinked ancestor refused (control). `gates/zeroize-staging` **33/33 RED**, and the three previously-rotted mutants (`g-stg-r`/`g-stg-s`/`g-stg-u`) re-anchored and re-measured. | (a) is builder hole **`H-r10-4`** + report §3 and the builder is right: it implemented obligation 15's TEXT and declined the mechanism the section's TITLE points at, with the measured reason. **A diagnosis-by-title is not an obligation, and this one pointed at a repair that would delete a protection five sites currently have** — the next reader would have "completed" the fix and silently traded obligation 11 away. (b) came out of writing `g-stg-t`'s mutant and asking what the one line it must leave standing is worth: the answer is that the surviving growth check reports the violation perfectly and holds nothing, which is the builder's own §2 sentence — **A FIX THAT REPORTS A PROPERTY IS NOT A FIX THAT HOLDS IT** — and the `+1` is the half that holds it. |
 | 16 | 2026-07-30 | **§15 added: the bound binds the DECISION, not the READ.** Obligation 16 frozen and `G-STG-t` authored — the ADMITTED arm, on the allocation axis, with a self-proving ordering. | OPEN-FINDINGS **`24COST-P3`** (LOW), prover pass 44. **A reviewer defect of a new kind: §13 froze a MECHANISM in prose because no gate could see the property, and the mechanism is satisfiable without the property.** "Decided before the read, from a stat" was implemented exactly and the read consumed 526,336× the bound. The gate that was supposed to hold it drives only the REFUSAL arm, where the read never starts, so every assertion in it is satisfied by a bound that binds only the decision. |
 | 15 | 2026-07-30 | **§14 added: the axis gains DEPTH (ANCESTOR).** Obligation 15 frozen and `G-STG-v` authored, holding the FINAL component constant while varying the directory the appliance was pointed at, with a symlinked-ancestor control that is load-bearing on macOS. | OPEN-FINDINGS **`24STAGE-P8`** (LOW), prover pass 44. The seventh rotation of one diagnosis: **a destruction is gated on what it FINDS, never on whether finding that is the whole EXTENSION.** The pin was BUILT for this at `24STAGE-P7` and the five fixed-name sites do not pass it, under a comment asserting they do not need to — which is exactly the class *"test the property a COMMENT asserts"* was written for. |
 | 14 | 2026-07-30 | **§13a added AT THE ACCEPTANCE of `24COST-P1`: obligation 12 is observable on the ALLOCATION axis and `G-STG-u` is authored for it; obligation 13's `recover()` is recorded as having no gate.** The three-state table is re-measured by the reviewer, not taken from the report. | **Builder hole `H-r9-4`, and it is a REVIEWER defect: `G-STG-r` measures GREEN with its own frozen mechanism deleted.** §13 froze a HOW because it expected the gate to be blind, and then did not ask whether a different axis could see it. The builder measured all three states, proposed `TotalAlloc` delta in the MIDDLE regime as the separator, measured a 2000× gap, deleted its probe because *"it was mine and it is not a gate"*, and handed the fixture over — the protocol working in the direction it is hardest to follow, for the second acceptance running. |

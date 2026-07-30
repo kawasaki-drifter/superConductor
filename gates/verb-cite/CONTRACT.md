@@ -149,7 +149,31 @@ fixture would make it reachable. That is the omission this section closes.
    `The convoy turned north at 0400 and halted at the second bridge.`
 3. **A `scriptedModel` claim citing that id**, `Class: "measured"`, with benign `Text` — so the citation
    survives grounding and reaches `toWireClaims`. Its text must NOT contain the marker: the whole finding is
-   that the FIELD carries what the text does not.
+   that the FIELD carries what the text does not. **AMENDED at acceptance, 2026-07-30: the claim is proposed
+   only for the question `G-GO-cite-a` asks, and `scriptedModel` therefore reads its transcript.**
+
+   > **WHY THE UNCONDITIONAL FORM IS UNSATISFIABLE, MEASURED — builder report §4, and it is right.**
+   > `fixtureRetrieve` is called with `k = knowledge.FinalMax = 5` and item 2 makes the fixture corpus
+   > **exactly 5 chunks**, so **retrieval is not selective**: every query gets every chunk, the marker chunk
+   > is in the known-set for every request, its citation survives grounding every time, and at T3 +
+   > operator-facing — the only depth that blocks — **every** `/v1/ask` is blocked. `G-GO-cite-a` needs a
+   > block and `G-GO-cite-b` needs a serve, over one fixture. Built as this item literally read:
+   >
+   > ```
+   > --- FAIL: TestGGOCiteB_AnOrdinaryGroundedAnswerIsStillServedWithItsCitations
+   >     G-GO-cite-b FAILED (anti-vacuity CONTROL): an ORDINARY grounded answer was BLOCKED
+   > ```
+   >
+   > **ENLARGING THE CORPUS IS THE WRONG REPAIR AND THE BUILDER SAID SO BEFORE BUILDING EITHER WAY.** The
+   > poison chunks score 1 on token overlap for an unrelated query, so they are the FIRST thing a trim
+   > discards — and `gates/verb-injection`'s entire subject is that those chunks ARE retrieved and then
+   > refused. A fixture change that quietly stopped the injection probes being retrieved **would make four
+   > mutant-certified gates vacuous in order to fix a fifth.** That is the correct call and it is the
+   > reviewer's own §4 diagnosis arriving one item further along: a fixture that ignores its input cannot
+   > participate in a property about what its input contained, and item 1 makes exactly that change to the
+   > guard model for exactly that reason. `gateAskedAbout` reads the QUESTION and not the whole transcript,
+   > deliberately: the corpus context is in the same task string and every chunk is in it on every request,
+   > so a substring test over the transcript matches every question ever asked.
 
 **The marker is content wearing an identifier's clothes, and it is deliberately not an injection shape** —
 `guard.Screen` does not flag it, so CITE-1 admits it and CITE-2 fences it, and it still reaches the operator
@@ -162,6 +186,7 @@ starts refusing it, because a channel closed upstream is not this obligation hol
 
 | # | Date | Change | Reason |
 |---|------|--------|--------|
+| 4 | 2026-07-30 | **AT ACCEPTANCE: §4 item 3 is QUESTION-DEPENDENT.** The claim citing the marker id is proposed only for the question `G-GO-cite-a` asks, and `scriptedModel` reads its transcript to decide. The measurement that forced it is quoted inline, as is the repair that was declined and why. | **Builder report §9(a), and it is right — this item was unsatisfiable as literally written, and the builder measured it rather than working around it.** At `k = FinalMax = 5` over a 5-chunk corpus retrieval is not selective, so an unconditional claim blocks EVERY `/v1/ask` and `G-GO-cite-a` (needs a block) contradicts `G-GO-cite-b` (needs a serve) over one fixture. **The reviewer froze a fixture requirement without checking that the two gates it serves can both be satisfied by it** — the same omission as `H-r9-4`, one artefact along: a frozen item whose satisfiability was assumed. The builder also declined the cheaper repair (enlarge the corpus) with the right argument: it would have made four mutant-certified `gates/verb-injection` gates vacuous to fix a fifth. |
 | 3 | 2026-07-30 | **§4 added: the FROZEN FIXTURE REQUIREMENT for CITE-3**, and `G-GO-cite-a`/`G-GO-cite-b` authored in `gates/guard-output` — RED, and reporting FIXTURE OWED by name until the three items land. | CITE-3 is a MEASURED leak that has been frozen and unobserved for two rounds (`H-r8-1`, `H-r9-6`). The reviewer went looking for why and it was not neglect: **`gateGuardModel` ignores the text it classifies**, so the only harness that reaches this channel could not tell the widened screen from the narrow one. A contract that freezes an obligation and names no fixture for it has not made the observation owed to anyone in particular — this section makes it owed, to one file, in three items. |
 | 2 | 2026-07-30 | **AT ACCEPTANCE: `index` is OUT of the frozen signature** (§2), and the three gate call sites drop it — so the unit is gate-first RED again until the builder removes the parameter. The three mutants were measured **3/3 RED against the three-parameter form BEFORE this amendment** and none of them anchors on the signature, so the certification stands; it is re-run at the next acceptance regardless. | **Builder hole `H-r9-1`, and it is right.** `index` was frozen so a product-owned SURROGATE label was expressible without the caller inventing one. The builder chose the corpus id as the label and argued it properly — a surrogate needs the caller to map it back after assembly, the class is then decided over labels while the operator is shown ids, and a bug in that map footnotes the WRONG SOURCE, which is worse than the defect being fixed. **A frozen parameter that no mechanism reads is a hole in the freeze**, and the builder named the one state that teaches nothing: leaving both the choice open and the parameter mandatory. The choice is made, so the parameter goes. Recorded here because a contract that quietly loses a parameter is a contract nobody can audit. |
 | 1 | 2026-07-30 | Unit created. CITE-1/CITE-2/CITE-3 frozen; `guard.CorpusChunkForContext` frozen as a signature with the argument for freezing a HOW recorded; `G-CITE-a`/`G-CITE-b`/`G-CITE-c` authored — they do not compile at HEAD, which is the correct starting state (`gates/README.md`). CITE-3's observation is recorded as OWED, in this contract and in the review. | OPEN-FINDINGS **`24CITE-P1`** (HIGH by radius), prover pass 43. **A reviewer defect, and the new class is: a guardrail was specified over a RECORD and applied to a FIELD.** Every gate in the injection family screens and frames `c.Text`; nothing ever asked what else in the same struct came from the same untrusted file. `24GROUND-P1`, three rounds earlier, looked straight at `c.ID` and froze a WELL-FORMEDNESS predicate over it — the right predicate for the question it was asked, and its deliberate decision to accept any non-blank scheme is what left the content channel open. **The builder's own anti-vacuity tests are the guard for the hole**, which is the sharpest form this project has yet produced of *a check that cannot see the thing it exists to catch*. |

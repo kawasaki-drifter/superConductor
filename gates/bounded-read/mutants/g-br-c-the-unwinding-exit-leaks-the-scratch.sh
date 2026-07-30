@@ -32,7 +32,7 @@
 # copies joined into four returns — the shape every reviewer signs off, and the one that is short by
 # whichever exit is added next.
 #
-# EFFECT: `OpenSealed` unwinds over the 1 PiB fixture with no teardown -> a `/Volumes/sc-gbrprobe-*` RAM
+# EFFECT: `OpenSealed` unwinds over the 1 PiB fixture with no teardown -> a `/Volumes/sc-gbrcprobe-*` RAM
 # disk is left mounted that nobody holds a handle to -> G-BR-c RED. (The gate sweeps it afterwards; on the
 # operator's box nothing would have.)
 set -eu

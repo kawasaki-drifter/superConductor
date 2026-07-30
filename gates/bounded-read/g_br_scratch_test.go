@@ -30,24 +30,35 @@ import (
 	"superconductor/services/knowledge"
 )
 
-// brScratchMissionID is distinctive so the census is about THIS call and nothing else on the operator's
-// box. The scratch is mounted at /Volumes/sc-<missionID>-<8 hex> (services/knowledge/ramscratch_darwin.go).
-const brScratchMissionID = "gbrprobe"
+// The mission ids are distinctive so a census is about ONE call and nothing else on the operator's box. The
+// scratch is mounted at /Volumes/sc-<missionID>-<8 hex> (services/knowledge/ramscratch_darwin.go).
+//
+// G-BR-b AND G-BR-c HAVE DIFFERENT IDS, AND THAT IS A CORRECTION — builder hole `H-r10-5`, and it is right.
+// They shared `gbrprobe`, and G-BR-c's census asserts `len(before) == 0` as a FIXTURE FAILED. Sharing the id
+// means the two gates cannot tell each other's scratch from a leak: run without `-p 1`, or concurrently with
+// anything else globbing `/Volumes/sc-*`, and G-BR-c reports a fixture failure where there is no defect. It
+// behaved correctly under `just gates` and was one flag from a confusing red — which is the same family as
+// the recorded gotcha that hdiutil probes collide. A gate whose failure mode is "somebody used a different
+// flag" spends its credibility on noise, and the census is the only thing G-BR-c has.
+const (
+	brScratchMissionID  = "gbrprobe"  // G-BR-b's: the refusal arm, which never censuses
+	brScratchMissionIDc = "gbrcprobe" // G-BR-c's: the census arm, which must own its glob
+)
 
-// brVolumeCensus lists the mission scratches this gate's own calls could have created. It globs the
+// brVolumeCensus lists the mission scratches ONE gate's own calls could have created. It globs the
 // filesystem rather than asking the product, because "did the teardown run" answered by the thing that was
 // supposed to run it is the shape 24ZERO-P3 exists to stop accepting.
-func brVolumeCensus() []string {
-	got, _ := filepath.Glob("/Volumes/sc-" + brScratchMissionID + "-*")
+func brVolumeCensus(missionID string) []string {
+	got, _ := filepath.Glob("/Volumes/sc-" + missionID + "-*")
 	return got
 }
 
 // brSweep is the CLEANUP, not the observation. A gate that leaves a RAM disk mounted on the operator's box
 // has done the thing it is complaining about; the product's own sweeper is used because it detaches WITHOUT
 // -force, so a scratch some other gate is holding is refused rather than pulled out from under it.
-func brSweep(t *testing.T) {
+func brSweep(t *testing.T, missionID string) {
 	t.Helper()
-	if leaked := brVolumeCensus(); len(leaked) > 0 {
+	if leaked := brVolumeCensus(missionID); len(leaked) > 0 {
 		detached, errs := knowledge.SweepOrphanedScratch()
 		t.Logf("G-BR cleanup: leaked=%v detached=%v errs=%v", leaked, detached, errs)
 	}
@@ -56,7 +67,7 @@ func brSweep(t *testing.T) {
 // brOpenSealedSafely calls OpenSealed and CATCHES what escapes, because at HEAD what escapes is a panic and
 // a gate whose own process dies reports nothing legible — and, worse here, leaves the volume mounted with
 // no cleanup having run.
-func brOpenSealedSafely(sealedPath string) (err error, escaped any) {
+func brOpenSealedSafely(sealedPath, missionID string) (err error, escaped any) {
 	defer func() {
 		if r := recover(); r != nil {
 			escaped = r
@@ -66,7 +77,7 @@ func brOpenSealedSafely(sealedPath string) (err error, escaped any) {
 	if _, rerr := rand.Read(dek); rerr != nil {
 		return rerr, nil
 	}
-	ss, oerr := knowledge.OpenSealed(sealedPath, dek, brScratchMissionID, 64)
+	ss, oerr := knowledge.OpenSealed(sealedPath, dek, missionID, 64)
 	if ss != nil {
 		_ = ss.Zeroize()
 	}
@@ -80,9 +91,9 @@ func TestG_BR_b_ASizeTamperedSealedStoreIsRefusedNotUnwound(t *testing.T) {
 	// did not decrypt" and "it was never read" stay different statements.
 	brPlantSparse(t, sealedPath, []byte("\x00\x01nonce+ciphertext the seal would have to authenticate"))
 
-	t.Cleanup(func() { brSweep(t) })
+	t.Cleanup(func() { brSweep(t, brScratchMissionID) })
 
-	err, escaped := brOpenSealedSafely(sealedPath)
+	err, escaped := brOpenSealedSafely(sealedPath, brScratchMissionID)
 
 	if escaped != nil {
 		t.Fatalf("G-BR-b FAILED (24COST-P2): OpenSealed PANICKED over a sealed store claiming %d bytes and "+
@@ -117,11 +128,11 @@ func TestG_BR_c_TheUnwindingExitLeavesNoMountedVolume(t *testing.T) {
 	sealedPath := filepath.Join(base, "corpus.sealed")
 	brPlantSparse(t, sealedPath, []byte("\x00\x01nonce+ciphertext the seal would have to authenticate"))
 
-	before := brVolumeCensus()
-	t.Cleanup(func() { brSweep(t) })
+	before := brVolumeCensus(brScratchMissionIDc)
+	t.Cleanup(func() { brSweep(t, brScratchMissionIDc) })
 
-	err, escaped := brOpenSealedSafely(sealedPath)
-	after := brVolumeCensus()
+	err, escaped := brOpenSealedSafely(sealedPath, brScratchMissionIDc)
+	after := brVolumeCensus(brScratchMissionIDc)
 
 	if len(before) != 0 {
 		t.Fatalf("G-BR-c FIXTURE FAILED: %d scratch volume(s) named for this gate's mission were already "+

@@ -96,7 +96,13 @@ if [ "$(grep -cxF '	r.mu.Lock()' "${f}")" != "2" ]; then
     echo "  this mutant installs a well-behaved cache with the WRONG ORDER, not a data race" >&2
     exit 1
 fi
-if [ "$(grep -c 'r.mu.Unlock()' "${f}")" != "3" ]; then
+# The pattern is ANCHORED TO A CODE LINE, and that is not fussiness — MEASURED here, on the first run. The
+# unanchored form `grep -c 'r.mu.Unlock()'` counted FOUR, because `verifyOnce`'s doc comment REPRODUCES THE
+# PRE-FIX CODE VERBATIM to explain what was wrong with it: "This used to be `r.mu.Lock(); defer
+# r.mu.Unlock()` around the whole function". A textual count of the defect's own shape counts the ARGUMENT
+# AGAINST IT as an instance of it. That is this project's law — verify against CODE, never against a comment
+# — biting the check that enforces it.
+if [ "$(grep -cE '^[[:space:]]+r\.mu\.Unlock\(\)' "${f}")" != "3" ]; then
     echo "mutant g-lvd-fill-after-verify: over-applied — the unlocks do not pair with the locks" >&2
     exit 1
 fi

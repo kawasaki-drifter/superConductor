@@ -189,8 +189,15 @@ func main() {
 	recorder := repair.NewFlightRecorder(cfg.hystN, cfg.hystWindow)
 	loop := heal.NewLoop(broker, recorder, time.Now)
 
-	flight, err := os.OpenFile(filepath.Join(cfg.runDir, "flight.jsonl"),
-		os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o644)
+	// BR-7 (gates/bounded-read/CONTRACT.md §5, OPEN-FINDINGS 24COST-P7): the entry type is decided on
+	// the descriptor before anything is appended. This is the BOOT path and the open used to be bare —
+	// MEASURED by the reviewer, 2026-07-30, 3 s watchdog: O_CREATE|O_APPEND|O_WRONLY on a fifo with NO
+	// READER did not return. open(2) blocks in both directions, so a named pipe at flight.jsonl's name
+	// stops superd here, before the liveness loop exists to notice and before /v1/status can say so;
+	// under launchd KeepAlive that is no crash, no restart and no log line. The refusal is a Fatalf,
+	// which is the same failure this line already chose for an unopenable record — what changes is that
+	// there IS one.
+	flight, err := artefact.OpenAppend(filepath.Join(cfg.runDir, "flight.jsonl"), 0o644)
 	if err != nil {
 		log.Fatalf("opening flight record: %v", err)
 	}

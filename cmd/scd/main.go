@@ -563,8 +563,13 @@ func writeJSON(w http.ResponseWriter, v any) {
 	_, _ = w.Write(body)
 }
 
+// appendPID records a pid in the incarnations file. The open goes through artefact.OpenAppend for
+// BR-7 (gates/bounded-read/CONTRACT.md §5, OPEN-FINDINGS 24COST-P7): open(2) on a fifo blocks in
+// BOTH directions, and the reviewer measured this exact call shape not returning against a named
+// pipe with no reader. Unlike superd's flight record this one returns its error rather than dying,
+// so the refusal reaches the caller — but the hang it replaces would not have.
 func appendPID(path string, pid int) error {
-	f, err := os.OpenFile(path, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644) // #nosec G304
+	f, err := artefact.OpenAppend(path, 0o644)
 	if err != nil {
 		return err
 	}

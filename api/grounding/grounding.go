@@ -17,6 +17,7 @@ package grounding
 
 import (
 	"fmt"
+	"strings"
 
 	"superconductor/api/envelope"
 )
@@ -42,6 +43,36 @@ type Violation struct {
 	Reason     string
 }
 
+// CitableID reports whether id is an IDENTIFIER at all — something an operator could follow to a source.
+// It is obligation L3.3-5 (gates/L3/CONTRACT.md §L3.3 amendment, OPEN-FINDINGS 24GROUND-P1).
+//
+// MEMBERSHIP IN A KnownSet IS NECESSARY AND NOT SUFFICIENT, and that is the whole finding. `known[""]` is
+// `true` when an empty id is in the set, so a guard that counts surviving citations sees one and a Measured
+// claim ships corpus-grounded with a footnote pointing at nothing — docs/04 #3, reached WITHOUT ever leaving
+// `known`. The id space was assumed to contain only ids: sqlite permits the empty string in a TEXT PRIMARY
+// KEY, the store's own reader hands the row back, and nothing between there and the class decision asked the
+// question.
+//
+// WHY TrimSpace AND NOT `id != ""`. The latter is not wrong, it is SHORT — and the difference is one space in
+// a hand-edited corpus or a trailing newline from a text pipeline. A citation made of whitespace is not
+// something an operator can follow, and a fix that special-cases the empty string leaves it.
+//
+// AND WHY IT STOPS THERE, because a predicate that rejects too much is the same defect wearing the other hat
+// (docs/01 §7's over-refusal): an appliance that can never report anything measured has no reason to hold a
+// corpus. This does not police an id's FORM — the sanctioned ingester writes a 64-hex sha256
+// (ingestion/ingest.py), but a corpus the product did not write may legitimately use any non-blank scheme, and
+// inventing a format rule here would be freezing architecture docs/ does not pin.
+func CitableID(id string) bool { return strings.TrimSpace(id) != "" }
+
+// Citable reports whether a citation may be EMITTED: it must be an identifier, and it must be known.
+//
+// IT EXISTS SO THAT THERE IS EXACTLY ONE COPY OF THE RULE. Before 24GROUND-P1 the rule was `known[cite]`
+// written out informally at three sites — Validate below, services/agent's AssembleAnswer and its
+// AssembleReport — and the defect was reachable at every one of them because none of them was the place the
+// rule lived. A guardrail duplicated per consumer is a guardrail each consumer can drift from silently, which
+// is what the gates/L3 contract's own note about `CanCiteAs` having no production caller is describing.
+func Citable(id string, known KnownSet) bool { return CitableID(id) && known[id] }
+
 // Validate checks EACH claim independently and returns every violation, in claim order.
 //
 // Per-claim, not per-answer: there is no "≥ N% cited ⇒ pass" whole-answer shortcut. A report is
@@ -50,7 +81,10 @@ type Violation struct {
 // The rules, exactly as the contract and docs pin them:
 //
 //   - A citation naming an id absent from known is DANGLING and fails, whatever the claim's class
-//     — a footnote pointing at nothing (docs/04 #3 for citations).
+//     — a footnote pointing at nothing (docs/04 #3 for citations). So is a citation that is not an
+//     IDENTIFIER, even when the known-set contains it: see CitableID. An empty or whitespace-only
+//     entry is a footnote pointing at nothing that happens to be MEMBERS of the id space, and the
+//     two are the same defect (obligation L3.3-5, OPEN-FINDINGS 24GROUND-P1).
 //   - A MEASURED claim with no citation fails — a corpus-grounded fact must name its source.
 //   - An UNGROUNDED claim needs no citation and is never flagged for lacking one (docs/01 §7:
 //     the policy is NEITHER refuse NOR fabricate — answer, and say so).
@@ -65,10 +99,15 @@ func Validate(claims []Claim, known KnownSet) []Violation {
 	var violations []Violation
 	for i, c := range claims {
 		if dangling, id := firstDangling(c.Citations, known); dangling {
-			violations = append(violations, Violation{
-				ClaimIndex: i,
-				Reason:     fmt.Sprintf("dangling citation: id %q is not in the known-set", id),
-			})
+			// The two reasons are distinguished because the audit record is what an operator reads to decide
+			// what to DO: "not in the known-set" points at retrieval, and "not an identifier" points at the
+			// corpus. One remedy is re-running a query; the other is a row nothing should have written.
+			reason := fmt.Sprintf("dangling citation: id %q is not in the known-set", id)
+			if !CitableID(id) {
+				reason = fmt.Sprintf("ill-formed citation: %q is not an identifier, so it names no source "+
+					"whatever the known-set says about it", id)
+			}
+			violations = append(violations, Violation{ClaimIndex: i, Reason: reason})
 			continue
 		}
 		if c.Class == envelope.Measured && len(c.Citations) == 0 {
@@ -81,12 +120,14 @@ func Validate(claims []Claim, known KnownSet) []Violation {
 	return violations
 }
 
-// firstDangling reports the first citation whose id is not present-and-true in known. Absent id
-// and present-but-false both dangle; that is what makes an empty known-set reject rather than
-// wave everything through.
+// firstDangling reports the first citation that may not be emitted. Absent id and present-but-false both
+// dangle — that is what makes an empty known-set reject rather than wave everything through — and so does an
+// entry that is not an identifier, however present it is.
+//
+// It asks Citable rather than `known[id]` for the reason Citable exists: the rule has one home now.
 func firstDangling(citations []string, known KnownSet) (bool, string) {
 	for _, id := range citations {
-		if !known[id] {
+		if !Citable(id, known) {
 			return true, id
 		}
 	}

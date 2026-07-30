@@ -54,11 +54,20 @@ func AssembleReport(
 	emitted := make([]grounding.Claim, len(lines))
 	classes := make([]envelope.Class, len(lines))
 	for i, l := range lines {
-		// Drop every citation to an id outside `known` — a footnote pointing at nothing (docs/04 #3).
+		// Drop every citation that may not be emitted — a footnote pointing at nothing (docs/04 #3).
 		// Valid citations survive.
+		//
+		// grounding.Citable, not `known[cite]`, and the stake here is HIGHER than it is in ANSWER
+		// (obligation L3.3-5, gates/L3 §L3.3 amendment, OPEN-FINDINGS 24GROUND-P1). `known[""]` is true,
+		// so an ill-formed citation used to survive, `len(kept)` was 1, and the branch below never fired —
+		// which in a REPORT does not mean a downgrade, it means the drafted line gets to STATE ITSELF as a
+		// cited fact. That is a confabulated report line footnoted to nothing: docs/00 §2's worst failure,
+		// reached by a citation that never left `known`. The obligation is frozen on ANSWER's class
+		// decision; this site is the same rule at the sibling reached by the same map, and it shares the
+		// predicate rather than re-deciding it.
 		var kept []string
 		for _, cite := range l.Citations {
-			if known[cite] {
+			if grounding.Citable(cite, known) {
 				kept = append(kept, cite)
 			}
 		}

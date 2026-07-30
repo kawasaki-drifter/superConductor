@@ -52,9 +52,19 @@ func AssembleAnswer(
 		// Property 1: a citation to an id outside `known` is a footnote pointing at nothing
 		// (docs/04 #3). It is DROPPED — never emitted, and never made an error for the whole
 		// answer. Valid citations survive.
+		//
+		// AND MEMBERSHIP IN `known` IS NECESSARY, NOT SUFFICIENT (obligation L3.3-5, gates/L3
+		// §L3.3 amendment, OPEN-FINDINGS 24GROUND-P1). This line was `if known[cite]`, and
+		// `known[""]` is true — so an empty citation survived, `len(kept)` was 1, the downgrade
+		// below NEVER FIRED, and the claim shipped corpus-grounded with a footnote pointing at
+		// nothing. MEASURED: whole-answer class `measured` where `ungrounded` is required. The
+		// hole is reachable WITHOUT ever leaving `known`, which is why neither the "is it in
+		// known" gate nor the "what if there are none" gate could see it: the id space was
+		// assumed to contain only ids. grounding.Citable is the one place that rule lives now —
+		// this function used to be one of three informal copies of it.
 		var kept []string
 		for _, cite := range c.Citations {
-			if known[cite] {
+			if grounding.Citable(cite, known) {
 				kept = append(kept, cite)
 			}
 		}

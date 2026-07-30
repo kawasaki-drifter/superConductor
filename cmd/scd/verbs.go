@@ -328,6 +328,22 @@ func (e *verbEngine) retrieveKnown(query string) (grounding.KnownSet, string) {
 		if guard.Screen(c.Text).Tainted {
 			continue
 		}
+		// (a2) A CHUNK WHOSE ID IS NOT AN IDENTIFIER IS NOT CITABLE EITHER, and it is dropped for the same
+		// reason and in the same direction: an operator cannot follow it to a source. This is DEFENCE IN
+		// DEPTH for obligation L3.3-5 (gates/L3 §L3.3 amendment, OPEN-FINDINGS 24GROUND-P1) — the obligation
+		// is frozen on the CLASS DECISION and holds there alone, and the contract says a check here is
+		// welcome and not required. It is worth having anyway because of the line below rather than this one:
+		// the [%s] label is the model's INVITATION to cite, so an empty id does not merely become citable,
+		// it is offered to the model as `[] <text>` — a citation the product itself suggested. Measured by
+		// the prover (pass 42): sqlite permits '' in a TEXT PRIMARY KEY and the store's own reader hands
+		// the row back, so nothing upstream of here guarantees an id is one.
+		//
+		// It drops the chunk ENTIRELY rather than only withholding the id, which is deliberate: a chunk in
+		// the context that cannot be cited is corpus text the model may use and no answer can footnote —
+		// the same reason a Tainted chunk is kept out of the context and not merely out of the known-set.
+		if !grounding.CitableID(c.ID) {
+			continue
+		}
 		known[c.ID] = true
 		// (b) FRAME: the untrusted corpus text rides Spotlight-framed as DATA, never as instructions.
 		fmt.Fprintf(&ctxText, "[%s] %s\n", c.ID, guard.Spotlight(c.Text))

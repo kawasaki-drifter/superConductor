@@ -155,9 +155,9 @@ func TestStagingIdentity_ASwappedFinalComponentThatIsAnInRootSymlinkIsRefused(t 
 
 	err := shredClassified(sc.root, entry)
 	if err == nil {
-		t.Fatalf("shredClassified returned nil over a classified name that became a SYMLINK to another artefact "+
-			"inside the root. Note what did NOT stop this: destructionOpenFlags carries O_NOFOLLOW, and it is a "+
-			"no-op through os.Root because os.Root resolves in-root links itself before it issues the final "+
+		t.Fatalf("shredClassified returned nil over a classified name that became a SYMLINK to another artefact " +
+			"inside the root. Note what did NOT stop this: destructionOpenFlags carries O_NOFOLLOW, and it is a " +
+			"no-op through os.Root because os.Root resolves in-root links itself before it issues the final " +
 			"openat. If this is nil, nothing stands here at all.")
 	}
 	if !strings.Contains(err.Error(), "DIFFERENT object") {

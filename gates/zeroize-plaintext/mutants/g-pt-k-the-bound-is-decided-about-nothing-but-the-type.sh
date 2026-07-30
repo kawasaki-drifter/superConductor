@@ -57,12 +57,12 @@ fi
 # feasibility refusal beside it (G-STG-l / G-PT-j's subjects) and obligation 11's flags.
 grep -qF 'if !fi.Mode().IsRegular() {' "${s}" ||
     { echo "mutant g-pt-k-type-only: over-applied — descriptorRefusal's entry-type check was disturbed" >&2; exit 1; }
-if ! perl -0ne 'exit(index($_, "if refusal := descriptorRefusal(path, fi); refusal != nil {\n\t\t\t_ = f.Close()\n\t\t\treturn refusal") >= 0 ? 0 : 1)' "${s}"; then
+if ! perl -0ne 'exit(index($_, "} else if refusal := descriptorRefusal(t.display, fi); refusal != nil {\n\t\t\t_ = f.Close()\n\t\t\treturn refusal") >= 0 ? 0 : 1)' "${s}"; then
     echo "mutant g-pt-k-type-only: over-applied — the descriptor refusal no longer returns before the unlink;" >&2
     echo "  that is g-pt-k-the-refusal-is-recorded-and-shredded-anyway's subject, not this one." >&2
     exit 1
 fi
-grep -qF 'if refusal := overwriteInfeasible(path, fi); refusal != nil {' "${s}" ||
+grep -qF 'if refusal := overwriteInfeasible(t.display, fi); refusal != nil {' "${s}" ||
     { echo "mutant g-pt-k-type-only: over-applied — the feasibility refusal was disturbed" >&2; exit 1; }
 grep -qxF 'const destructionOpenFlags = syscall.O_NOFOLLOW | syscall.O_NONBLOCK' services/knowledge/staging_links_unix.go ||
     { echo "mutant g-pt-k-type-only: over-applied — obligation 11's open flags were disturbed" >&2; exit 1; }

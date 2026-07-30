@@ -44,7 +44,7 @@ fi
 # paren balanced by the extra `)` at the end of the composed message. The message text itself is untouched:
 # what this mutant deletes is the RETURN, which is the half that makes the refusal mean anything.
 perl -0pi -e 's#(\Q	case openRefusedALink(err):\E\n.*?)\Q		return fmt.Errorf("%s: is a SYMLINK%s\E#${1}\t\tcauses = append(causes, fmt.Errorf("%s: is a SYMLINK%s#s' "${s}"
-perl -0pi -e 's#(\Q	case openRefusedALink(err):\E\n.*?)\Q			path, readlinkForOperator(path))\E#${1}\t\t\tpath, readlinkForOperator(path))) // MUTANT g-pt-k-vanished: recorded, and the link unlinked anyway#s' "${s}"
+perl -0pi -e 's#(\Q	case openRefusedALink(err):\E\n.*?)\Q			t.display, readlinkForOperator(t.display))\E#${1}\t\t\tt.display, readlinkForOperator(t.display))) // MUTANT g-pt-k-vanished: recorded, and the link unlinked anyway#s' "${s}"
 
 # --- Verify against CODE ------------------------------------------------------------------------------
 grep -qF 'MUTANT g-pt-k-vanished' "${s}" || { echo "mutant g-pt-k-vanished: marker not present" >&2; exit 1; }
@@ -66,7 +66,7 @@ fi
 # subject), and obligation 12 must be untouched (g-pt-k-type-only's).
 grep -qF 'the destruction was pointed at a NAME, and a name is not the ' "${s}" ||
     { echo "mutant g-pt-k-vanished: over-applied — the refusal's text was disturbed" >&2; exit 1; }
-grep -qF 'if rerr := os.Remove(path); rerr != nil && !errors.Is(rerr, fs.ErrNotExist) {' "${s}" ||
+grep -qF 'if rerr := t.remove(); rerr != nil && !errors.Is(rerr, fs.ErrNotExist) {' "${s}" ||
     { echo "mutant g-pt-k-vanished: over-applied — the unlink was disturbed" >&2; exit 1; }
 grep -qF 'names, ok := hardLinkCount(fi)' "${s}" ||
     { echo "mutant g-pt-k-vanished: over-applied — obligation 12's link count was disturbed" >&2; exit 1; }
@@ -74,7 +74,7 @@ grep -qxF 'const destructionOpenFlags = syscall.O_NOFOLLOW | syscall.O_NONBLOCK'
     { echo "mutant g-pt-k-vanished: over-applied — obligation 11's open flags were disturbed" >&2; exit 1; }
 # The Lstat oracle is what turns the unlink into a nil, so it must survive too — this mutant's effect depends
 # on it, and if it went the gate would red for the oracle's absence instead.
-grep -qF 'if _, serr := os.Lstat(path); serr != nil {' "${s}" ||
+grep -qF 'if _, serr := t.lstat(); serr != nil {' "${s}" ||
     { echo "mutant g-pt-k-vanished: over-applied — the absence oracle was disturbed" >&2; exit 1; }
 
 # GUARD THE DIFF: two lines out, two in, one file. The two perl passes each rewrite exactly one line of the

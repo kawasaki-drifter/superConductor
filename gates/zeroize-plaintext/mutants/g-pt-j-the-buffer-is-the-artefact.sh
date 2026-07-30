@@ -47,7 +47,7 @@ if ! grep -qF 'for off := int64(0); off < size; {' "${f}"; then
     exit 1
 fi
 # ...and the feasibility refusal is a DIFFERENT obligation with its own gate (G-STG-l). Untouched here.
-if ! grep -qF 'if refusal := overwriteInfeasible(path, fi); refusal != nil {' "${f}"; then
+if ! grep -qF 'if refusal := overwriteInfeasible(t.display, fi); refusal != nil {' "${f}"; then
     echo "mutant g-pt-j-buffer: over-applied — the feasibility refusal was disturbed" >&2
     exit 1
 fi

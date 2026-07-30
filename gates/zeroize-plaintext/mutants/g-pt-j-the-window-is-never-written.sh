@@ -33,7 +33,7 @@ fi
 # Over-application: the unlink and the Lstat oracle must be untouched, or this reds G-PT-a/G-PT-b instead —
 # the artefact must still be REMOVED and still be reported clean. That is what makes this mutant the
 # "unlinked but never overwritten" defect rather than "the shred stopped working".
-if ! grep -qF 'if rerr := os.Remove(path); rerr != nil && !errors.Is(rerr, fs.ErrNotExist) {' "${f}"; then
+if ! grep -qF 'if rerr := t.remove(); rerr != nil && !errors.Is(rerr, fs.ErrNotExist) {' "${f}"; then
     echo "mutant g-pt-j-window-never-written: over-applied — the unlink was disturbed" >&2
     exit 1
 fi

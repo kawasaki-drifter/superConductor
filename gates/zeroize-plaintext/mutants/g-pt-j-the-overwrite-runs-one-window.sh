@@ -49,7 +49,7 @@ if ! grep -qF 'if _, werr := f.WriteAt(buf[:n], off); werr != nil {' "${f}"; the
     echo "mutant g-pt-j-one-window: over-applied — the overwrite itself was disturbed" >&2
     exit 1
 fi
-if ! grep -qF 'if refusal := overwriteInfeasible(path, fi); refusal != nil {' "${f}"; then
+if ! grep -qF 'if refusal := overwriteInfeasible(t.display, fi); refusal != nil {' "${f}"; then
     echo "mutant g-pt-j-one-window: over-applied — the feasibility refusal was disturbed" >&2
     exit 1
 fi

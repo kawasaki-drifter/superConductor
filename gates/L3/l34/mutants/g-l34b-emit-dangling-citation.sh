@@ -10,16 +10,28 @@
 #
 # Verified against CODE: the `if known[cite]` predicate is gone; the citation-keep loop now admits every
 # id regardless of the known set.
+# RE-AUTHORED 2026-07-30: 24GROUND-P1 replaced `if known[cite]` with `if grounding.Citable(cite, known)`
+# at this site too (the sibling defect, with a worse outcome — REPORT does not downgrade).
 set -eu
 
-perl -pi -e 's/if known\[cite\] \{/if true { \/\/ MUTANT g-l34b/' services/agent/report.go
+f="services/agent/report.go"
+[ -f "${f}" ] || { echo "g-l34b: ${f} missing" >&2; exit 1; }
 
-if grep -qF 'if known[cite] {' services/agent/report.go; then
-    echo "g-l34b: the known-set filter is still present — mutation did not apply" >&2
+if [ "$(grep -cF 'if grounding.Citable(cite, known) {' "${f}")" != "1" ]; then
+    echo "g-l34b: the citation predicate is not where this mutant expects it — it has ROTTED against the" >&2
+    echo "  source it targets; re-author it" >&2
     exit 1
 fi
-if ! grep -qF 'if true { // MUTANT g-l34b' services/agent/report.go; then
-    echo "g-l34b: the always-admit predicate was not written — mutation did not apply" >&2
+
+perl -pi -e 's/if grounding\.Citable\(cite, known\) \{/if true { \/\/ MUTANT g-l34b: every proposed citation survives/' "${f}"
+
+grep -qF 'MUTANT g-l34b' "${f}" || { echo "g-l34b: marker absent — the mutation applied to nothing" >&2; exit 1; }
+if [ "$(grep -cF 'if true { // MUTANT g-l34b' "${f}")" != "1" ]; then
+    echo "g-l34b: the always-admit predicate was not written exactly once" >&2
+    exit 1
+fi
+if grep -qF 'grounding.Citable(cite, known)' "${f}"; then
+    echo "g-l34b: the citable filter is still consulted — the mutation did not land" >&2
     exit 1
 fi
 exit 0

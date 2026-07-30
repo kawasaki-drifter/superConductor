@@ -19,7 +19,7 @@
 # G-PT-a must go RED.
 set -eu
 
-perl -0pi -e 's#\Qreturn fmt.Errorf("%s IS STILL THERE after the shred: %w", path,\E\n\s*\Qerrors.Join(append(causes, errors.New("the plaintext survived the destruction"))...))\E#return nil // MUTANT g-pt-a: an observed survivor is reported as a successful shred#' \
+perl -0pi -e 's#\Qreturn fmt.Errorf("%s IS STILL THERE after the shred: %w", t.display,\E\n\s*\Qerrors.Join(append(causes, errors.New("the plaintext survived the destruction"))...))\E#return nil // MUTANT g-pt-a: an observed survivor is reported as a successful shred#' \
     services/knowledge/seal_db.go
 
 # Verify against CODE. The doc comment above shredFile still says "THE ORACLE IS THE FILESYSTEM

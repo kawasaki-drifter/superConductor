@@ -50,7 +50,7 @@ fi
 # Over-application, and each of these is a different mutant's subject. If any went too, this one stops
 # certifying obligation 11 and starts certifying whatever it broke instead.
 s="services/knowledge/seal_db.go"
-grep -qF 'f, err := os.OpenFile(path, os.O_WRONLY|destructionOpenFlags, 0)' "${s}" ||
+grep -qF 'return os.OpenFile(t.name, os.O_WRONLY|destructionOpenFlags, 0)' "${s}" ||
     { echo "mutant g-pt-k-follows: over-applied — the destruction's open itself was disturbed" >&2; exit 1; }
 grep -qF 'names, ok := hardLinkCount(fi)' "${s}" ||
     { echo "mutant g-pt-k-follows: over-applied — descriptorRefusal's link count (obligation 12) was disturbed" >&2; exit 1; }

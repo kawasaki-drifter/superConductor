@@ -56,13 +56,13 @@ grep -qF 'names, ok := hardLinkCount(fi)' "${s}" ||
     { echo "mutant g-pt-l-opens: over-applied — obligation 12's link count was disturbed" >&2; exit 1; }
 grep -qF 'is a regular file with %d names (hard links)' "${s}" ||
     { echo "mutant g-pt-l-opens: over-applied — the multiple-names refusal was disturbed" >&2; exit 1; }
-if ! perl -0ne 'exit(index($_, "if refusal := descriptorRefusal(path, fi); refusal != nil {\n\t\t\t_ = f.Close()\n\t\t\treturn refusal") >= 0 ? 0 : 1)' "${s}"; then
+if ! perl -0ne 'exit(index($_, "} else if refusal := descriptorRefusal(t.display, fi); refusal != nil {\n\t\t\t_ = f.Close()\n\t\t\treturn refusal") >= 0 ? 0 : 1)' "${s}"; then
     echo "mutant g-pt-l-opens: over-applied — the descriptor refusal no longer returns before the unlink." >&2
     exit 1
 fi
-grep -qF 'if rerr := os.Remove(path); rerr != nil && !errors.Is(rerr, fs.ErrNotExist) {' "${s}" ||
+grep -qF 'if rerr := t.remove(); rerr != nil && !errors.Is(rerr, fs.ErrNotExist) {' "${s}" ||
     { echo "mutant g-pt-l-opens: over-applied — the unlink was disturbed" >&2; exit 1; }
-grep -qF 'if _, serr := os.Lstat(path); serr != nil {' "${s}" ||
+grep -qF 'if _, serr := t.lstat(); serr != nil {' "${s}" ||
     { echo "mutant g-pt-l-opens: over-applied — the absence oracle was disturbed" >&2; exit 1; }
 grep -qxF 'const destructionOpenFlags = syscall.O_NOFOLLOW | syscall.O_NONBLOCK' services/knowledge/staging_links_unix.go ||
     { echo "mutant g-pt-l-opens: over-applied — obligation 11's open flags were disturbed" >&2; exit 1; }

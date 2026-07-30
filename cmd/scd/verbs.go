@@ -334,11 +334,11 @@ func (e *verbEngine) retrieveKnown(query string) (grounding.KnownSet, string) {
 
 	known := grounding.KnownSet{}
 	var ctxText strings.Builder
-	for i, c := range kept {
+	for _, c := range kept {
 		// SCREEN, DECIDE AND RENDER, in the one place that owns the rule. A chunk the guard does not admit
 		// reaches neither the citable known-set nor the model context — and "does not admit" now covers a
 		// chunk whose ID carries what the screen refuses, not only one whose Text does.
-		label, line, admitted := guard.CorpusChunkForContext(c.ID, c.Text, i)
+		label, line, admitted := guard.CorpusChunkForContext(c.ID, c.Text)
 		if !admitted {
 			continue
 		}

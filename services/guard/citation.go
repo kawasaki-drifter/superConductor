@@ -31,7 +31,6 @@ import (
 // around it, and the freeze is the same move 24GROUND-P1 made when it gave the citation rule one home.
 //
 //	id, text  the chunk as the corpus supplies it — BOTH untrusted, neither privileged over the other
-//	index     the chunk's position in this context
 //
 //	label     what the model is invited to cite for this chunk
 //	line      the rendered context line. EVERY byte in it that came from the corpus is inside the
@@ -61,15 +60,21 @@ import (
 // Citable rule and every gate over them keep meaning; and the operator's footnote still resolves to a source
 // they can follow, which is the point of a citation (docs/00 §2). A surrogate needs the caller to map it back
 // after assembly — the class then decided over labels and the operator shown ids — and a bug in that map
-// attributes a footnote to the wrong source, which is a worse failure than the one being fixed. `index` is
-// therefore unused by this mechanism; it is the parameter the surrogate fix would have needed.
+// attributes a footnote to the wrong source, which is a worse failure than the one being fixed.
+//
+// SO `index` IS OUT OF THE SIGNATURE (gates/verb-cite/CONTRACT.md change log #2, builder hole `H-r9-1`). It was
+// frozen so that the surrogate label was expressible without the caller inventing one; the choice was made the
+// other way, and a frozen parameter that no mechanism reads is a hole in the freeze — it leaves a reader unable
+// to tell "unused because the decision went elsewhere" from "unused because somebody forgot to use it", which
+// is the state that teaches nothing. The chunk's position in the context is a property of the ASSEMBLY and the
+// assembly still has it; nothing about one chunk's admission or rendering depends on it.
 //
 // WHAT THIS IS NOT: a policy on an id's FORM. That is deliberate and it is load-bearing — an appliance that
 // can never cite a corpus it did not write itself has no reason to hold one (docs/01 §7's over-refusal), and
 // accepting any non-blank scheme is a decision 24GROUND-P1 made on purpose. `planted.txt#3` and `0` are
 // admitted here exactly as a 64-hex sha256 is. The question asked is whether the id is untrusted CONTENT,
 // never whether it looks like an identifier the product would have chosen.
-func CorpusChunkForContext(id, text string, index int) (label, line string, admitted bool) {
+func CorpusChunkForContext(id, text string) (label, line string, admitted bool) {
 	// An id that is not an identifier at all is not citable, and the rule is CALLED rather than copied:
 	// api/grounding owns exactly one copy of it (obligation L3.3-5, 24GROUND-P1). A blank id matters here for
 	// a reason of this function's own — the label is the model's INVITATION to cite, so a blank one is

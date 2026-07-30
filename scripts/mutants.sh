@@ -240,8 +240,85 @@ verify_applies() {
   return 0
 }
 
+# enumerable_or_refuse: the coverage check's ONE PREMISE is that it can enumerate the gates of the directory
+# it was handed. Where it cannot, the only honest answer is a REFUSAL — never the success line.
+#
+# H-p10-3 (reviewer, REVIEW-24COST-P2-24STAGE-P8-accept.md §1 + §6.6, handed to the builder because
+# scripts/ is the builder's file). MEASURED at e575a185, before this function existed:
+#
+#   $ sh scripts/mutants.sh --verify-coverage gates              -> "all gates in gates have a recorded
+#                                                                    mutant that still applies", EXIT 0
+#
+# over a tree the same reviewer knew held THREE rotted mutants. That was the baseline measurement for an
+# acceptance, and it reported success. The mechanism: verify_coverage globs `${gates_dir}/g*_test.go`, which
+# matches nothing at `gates/` itself, so `gate_count` is 0, the per-gate loop never executes, `missing` stays
+# empty and the function falls through to its success line — a directory holding FIFTY-FOUR units judges as
+# one unit holding zero gates. coverage_and_rot skips the apply sweep on the same argument, because
+# `gates/mutants` does not exist either. `docs/04` #3 — a check that checks nothing and reports success —
+# living in the instrument `docs/03` §3 makes load-bearing for *done*, and reachable by typing the obvious
+# thing.
+#
+# THE CLASS IS WIDER THAN THE ROW RECORDS, measured the same way (builder H-r11-3): a directory that does not
+# EXIST answers COVERED too, and that is what a misspelled unit name is —
+#
+#   $ sh scripts/mutants.sh --verify-coverage gates/does-not-exist   -> "all gates in … still applies", EXIT 0
+#   $ sh scripts/mutants.sh --verify-coverage ""                     -> "all gates in  … still applies", EXIT 0
+#
+# so `gates/zeroise-staging` was a green light for a unit nobody had checked. Both are the same hole; both are
+# refused here.
+#
+# The rule this restores is already written in verify_coverage, one level down, for the zero-`func Test` FILE:
+# "A directory this cannot enumerate gates from must NOT be reported covered by a rule whose entire premise is
+# enumerating them." It was never applied to the zero-gate-FILE DIRECTORY.
+#
+# WHY THIS CANNOT FIRE ON THE LOOP'S OWN TARGET, measured before it was written rather than reasoned: `just
+# mutants` walks `find gates -name 'g*_*.go' -not -path '*/mutants/*' -exec dirname`, which is 54 directories
+# at this HEAD, and every one of them holds at least one `g*_test.go` (loop run over all 54; zero hits). The
+# glob here is `g*_test.go` and the justfile's is `g*_*.go` — a directory holding only a NON-test gate seam
+# (gates/L2.3/g_l23n_plant.go is the shape) would be refused rather than false-covered, which is the correct
+# direction for a directory whose gates cannot be enumerated. G0.3b's synthetic scratch holds one
+# `g99_synthetic_test.go`, so both of its halves are untouched; G0.3c/G0.3d go through --apply-all/--apply.
+enumerable_or_refuse() {
+  eor_dir="$1"
+  if [ -z "${eor_dir}" ]; then
+    echo "mutants: --verify-coverage needs a gate directory (e.g. gates/D0). REFUSING." >&2
+    echo "  An empty argument used to report every gate covered, which is a check that checks nothing." >&2
+    return 2
+  fi
+  if [ ! -d "${root}/${eor_dir}" ]; then
+    echo "mutants: no such gate directory: ${eor_dir} — REFUSING, this is not coverage." >&2
+    echo "  A directory that does not exist has no gates to be uncovered, and answering COVERED for one" >&2
+    echo "  makes a MISSPELLED UNIT NAME read as a clean pass (builder H-r11-3)." >&2
+    return 2
+  fi
+  eor_n=0
+  for eor_g in "${root}/${eor_dir}"/g*_test.go; do
+    [ -f "${eor_g}" ] && eor_n=$((eor_n + 1))
+  done
+  if [ "${eor_n}" -eq 0 ]; then
+    eor_units="$(find "${root}/${eor_dir}" -name 'g*_test.go' -not -path '*/mutants/*' \
+      -exec dirname {} \; 2>/dev/null | sort -u | wc -l | tr -d ' ')"
+    echo "mutants: ${eor_dir} holds no gate files (g*_test.go) — REFUSING to judge its coverage." >&2
+    if [ "${eor_units}" -gt 0 ]; then
+      echo "  It is a directory of ${eor_units} gate UNIT(S), not a unit. Coverage is judged per unit:" >&2
+      echo "    just mutants                                  (every unit at any depth, + the rot sweep)" >&2
+      echo "    sh scripts/mutants.sh --verify-coverage gates/<unit>" >&2
+      echo "  Handed a tree root this used to print 'all gates … have a recorded mutant' and exit 0 — over a" >&2
+      echo "  tree with three known ROTS in it (H-p10-3). A check whose premise is enumerating this" >&2
+      echo "  directory's gates must refuse when it cannot enumerate them, not report success." >&2
+    else
+      echo "  There are no gate files anywhere beneath it either, so there is nothing here to certify." >&2
+    fi
+    return 2
+  fi
+  return 0
+}
+
 verify_coverage() {
   dir="$1"
+  # Defensive: coverage_and_rot refuses before it reaches the sweep, so this cannot fire through
+  # --verify-coverage. It is here so a FUTURE caller of verify_coverage cannot inherit the hole.
+  enumerable_or_refuse "${dir}" || return 2
   gates_dir="${root}/${dir}"
   mut_dir="${gates_dir}/mutants"
 
@@ -390,6 +467,10 @@ id_evidence() {
 # of this mechanism named that hazard as its one requirement.
 coverage_and_rot() {
   car_dir="$1"
+  # BEFORE the sweep, and with its own exit code. A refusal must not arrive as `1`, because 1 is the verdict
+  # "this unit has a rot or an uncovered gate" — a caller that cannot tell a refusal from a finding will
+  # eventually be written to tolerate one of them.
+  enumerable_or_refuse "${car_dir}" || return 2
   ap_cache="$(mktemp -d)"
   export ap_cache
   car_rc=0

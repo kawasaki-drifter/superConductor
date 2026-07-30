@@ -65,17 +65,36 @@ gates:
 # A ROT IS A FAILURE HERE, not a warning: a gate certified by a mutant that no longer applies is a gate
 # certified by nothing, which is the state docs/03 §3 says is not done. The repair is to re-author the
 # mutant against the source as it now stands — the reviewer's file, at acceptance.
+# AND A REFUSAL IS NOT A FINDING (2026-07-30, builder, the caller half of H-p10-3). `--verify-coverage` now
+# exits 2 when it CANNOT judge a directory — the argument names no directory, or names one holding no gate
+# files, or one whose gate list could not be scanned to the end. Collapsing that into `fail=1` would print
+# "a gate has no recorded mutant" about a unit nobody examined, which is the same class of lie as the one
+# the refusal exists to stop: this target's summary would be a confident diagnosis of a check that did not
+# run. The two are counted and reported separately, and a refusal is still a hard stop.
 mutants:
     #!/usr/bin/env bash
     set -uo pipefail
     fail=0
+    refused=0
     for d in $(find gates -name 'g*_*.go' -not -path '*/mutants/*' -exec dirname {} \; | sort -u); do
-      bash scripts/mutants.sh --verify-coverage "$d" || fail=1
+      bash scripts/mutants.sh --verify-coverage "$d"
+      case "$?" in
+        0) ;;
+        2) refused=$((refused + 1)) ;;
+        *) fail=1 ;;
+      esac
     done
+    if [ "$refused" -ne 0 ]; then
+      echo ""
+      echo "mutants: could not JUDGE $refused directory/-ies at all (see the REFUSING lines above)."
+      echo "That is not a coverage verdict in either direction — nothing was certified and nothing was cleared."
+    fi
     if [ "$fail" -ne 0 ]; then
       echo ""
       echo "mutants: a gate has no recorded mutant, or its recorded mutant no longer APPLIES. A gate with"
       echo "no recorded RED mutant is not done, and a mutant that cannot land certifies nothing."
+    fi
+    if [ "$fail" -ne 0 ] || [ "$refused" -ne 0 ]; then
       exit 1
     fi
 

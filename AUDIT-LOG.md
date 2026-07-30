@@ -821,3 +821,82 @@ fails harder than a stack trace does. `24INTENT-Q3` and `24PROVER-P1` unchanged 
 Dave's. Pass 45's blank cells cost round 11 its product lane; not repeated.
 
 Detail: `AUDIT-FINDINGS-2026-07-30-PROVER47.md`.
+
+---
+
+## PROVER PASS 48 — `2c7cba23`, 2026-07-30 — a gate that has never run, and would not see its subject if it did
+
+**Frontier DRY.** `git diff --name-only a2578858..HEAD` filtered of `gates/` and root `*.md` is **empty** — no
+product code has landed since pass 47, so §1's usual subject does not exist. This pass went at what a dry
+frontier leaves exposed: **the gates the exam reports as green.**
+
+**The move.** The builder's `F-r13-1` measured that `--verify-coverage` decides coverage per FILE, so 17 gates
+are *"certified by nothing"*. That is a claim about bookkeeping, and it stops one step short of the question
+that decides whether it matters: **of the gates certified by nothing, which are also VACUOUS?** I took the
+product-reaching members of the 17 and, for each, **wrote the mutant the reviewer didn't** — deleted the
+production property the gate claims to observe, in the shipped source, and ran the gate. **Five sound, one
+hole.**
+
+**`24CITE-P2` (HIGH)** — mandatory provenance on the READ path has no working defence. The product defences
+are sound and load-bearing (a planted `provenance=''` row is dropped on both `Retrieve` arms; with all three
+deleted, `Retrieve returned 2 chunks, 1 of them UNCITABLE` on both). Under that deletion `gates/L2.2` reports
+**`ok 0.359s`**. `G2.2e` is silent for FOUR independent reasons, each measured by removing the one before it:
+the fixture has never existed (SKIP → `ok`) · the seeder cannot run (`No module named ingestion.__main__`;
+the sanctioned seam is `python3 -m ingestion.ingest <dir> <path>`, positional) · the gate queries the literal
+token `"anything"` and trips its own anti-vacuity floor · **and with all three repaired it still PASSES with
+the defences deleted.** VACUOUS BY CONSTRUCTION: `seeded()` builds its corpus with the sanctioned ingester,
+whose `_provenance` REFUSES an uncitable document — **the gate's fixture is produced by the very refusal that
+makes its subject impossible.** Stopping at *"the fixture is missing"* would have produced a LOW housekeeping
+row and missed the HIGH.
+
+**`24MUT-P7` (HIGH)** — **`just gates` counts a SKIP as `ok`.** This project's own "A SKIP IS NOT A PASS"
+doctrine (`tripwire-observe.sh:28`, `G0.7`, `G0.3d`, earned by `24TRIP-P8`/`P9`) governs the tripwire round
+and the mutant runner, and **does not govern the one target the loop treats as the green signal**. Live tree,
+`-v`, D0 excluded: 51 ok / 1 FAIL (A03=14) / **3 SKIP** — two by-design livegate markers and `G2.2e`. `just
+gates` prints the identical verdict for *"51 units proven"* and *"50 units proven, 1 never executed"*, and has
+done so for the life of the project, 47 prover passes included. `--verify-coverage` counts `func Test`
+DECLARATIONS, so an always-skipping gate is fully present to it.
+
+**C1–C5 CLEARED.** **C1** the other five product-reaching gates among the builder's 17 are each NON-VACUOUS —
+`_provenance`'s refusal, `_merge_provenance`'s dedup, `_chunk`'s locator and `screen()`'s tagging each deleted
+in the shipped source, each gate **RED**; `F-r13-1` is an evidence defect for those four, not a hole, and the
+reviewer should know that before triaging it. **C2** `core/artefact/read.go:106` is `!IsRegular()`, not a
+`ModeNamedPipe`-only test — the entry-type extension I went looking for in the round-12 bounded-read fix is
+already whole (`seal_db.go:490`/`:591` likewise). **C3** `Retrieve`'s three defences WORK on both arms; the
+product half of `24CITE-P2` is cleared so it is not re-litigated. **C4 all five §3 tripwires PROVEN BY
+EXECUTION** on the live tree: seal fails closed (`gates/L2.3` ok 26.243s) · sandbox denies network (`TestG12a`,
+LIVE tags, **not parked**, ok 0.397s) · provenance never launders (`TestG13e`, LIVE tags, **not parked**, ok
+2.086s) · record append-only (`gates/L2.2` ok 0.487s) · no unauthenticated file read on loopback
+(`gates/STORE` ok 0.436s). **`24TRIP-P11` CONFIRMED STILL LIVE** — both parked entries I ran finished under
+2.1 s; six of eight unexamined. **C5** the clone showed 13 SKIPs and `FAIL gates/L2.3`, the live tree 3 and
+`ok 26.243s` — the ten-gate delta is `OpenSealed unavailable` / `needs hdiutil`. **`24PROVER-P1` now has a
+number: the prover's `/tmp` clone is blind to ten gates the live tree runs.**
+
+**Probe classes — NEW:** taking a coverage-bookkeeping finding and asking, gate by gate, whether the
+uncertified gate is also **VACUOUS** — converting *"certified by nothing"* into *"and here is the deletion
+that survives it"* · **sweeping the whole suite with `-v` for `--- SKIP`, because the green target's verdict
+string cannot distinguish "ran" from "never ran"** · **repairing a broken gate in the clone until it actually
+runs, and only THEN testing it for vacuity** — a gate that skips hides how many further defects sit behind
+the skip (three more, here) · **asking whether a gate's own SEEDER can produce the corpus its assertion exists
+to catch**. **REPEATED:** two-arm anti-vacuity control on every claim · executing BOTH arms of a branch when
+the gate drives only one · the entry-type extension sweep against a freshly-landed refusal · all five §3
+tripwires by execution · clone-vs-live differential to separate my harness's blindness from a real defect.
+**NOT RUN, named:** `24SCRATCH-P1`'s cross-uid read (**SEVENTH pass** — a missing capability, not a to-do) ·
+the true-OOM regime (needs a bounded VM) · `gates/D0` `G0.3b`'s no-op synthetic mutant · the EPHEMERAL SE
+seal twins (screen locked) · six of eight `24TRIP-P11` parked LIVE entries · `24COST-P5`'s `resp.Body` ·
+**`gates/D0` not run against the LIVE tree** — `G0.3c` drives `mutants.sh`, which leaves a `temp-mutant`
+commit as `HEAD` if interrupted; the reviewer's own `just gates` should produce D0's live verdict, not mine.
+
+**§4b run SELF-CHECK ONLY** (light; last full at 39). `docs/00` re-read FROM THE FILE before writing either
+row. **No drift in my own compression** — §2's citation invariant (*"cited to the source … Never a fabricated
+source"*, *"Every line is cited or says `UNKNOWN`"*, *"Grounding and citation are structural, not a prompt
+instruction"*) matched what I carried in. `24CITE-P2` reaches `docs/00` §2 **directly, one link, no
+scaffolding**; `24MUT-P7` reaches `docs/06`'s never-fired-vs-working distinction, which is correct for a row
+about the exam. No units landed in this range, so nothing whose EXISTENCE needs tracing; **the next full §4b
+is owed.**
+
+**Process note:** both rows carry `OPEN · REVIEWER lane` — routing only, not closure, which stays Dave's. The
+`/tmp` clone was removed; `git status --short` on the live tree is byte-identical to its state at the start of
+the pass.
+
+Detail: `AUDIT-FINDINGS-2026-07-30-PROVER48.md`.

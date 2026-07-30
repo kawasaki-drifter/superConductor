@@ -125,18 +125,42 @@ func shredFile(path string) error {
 	// is CONTRACT.md §12's own "what this gate does NOT observe" — obligations 11 and 12 of THIS unit are what
 	// stand at these sites, and on the FINAL component they are exactly right.
 	//
-	// SO THE DIRECTORY IS ASKED ABOUT SEPARATELY. It is the one question the final component's flags cannot
-	// carry, and it is asked BEFORE the open below rather than folded into it, because the two are about
-	// different objects and answering them in one call is what left this open for seven rotations.
-	if refusal := pointedAtDirRefusal(path); refusal != nil {
+	// SO THE DIRECTORY IS ASKED ABOUT SEPARATELY — AND THE ANSWER IS KEPT. It is the one question the final
+	// component's flags cannot carry, and it is asked BEFORE the open below rather than folded into it,
+	// because the two are about different objects and answering them in one call is what left this open for
+	// seven rotations.
+	//
+	// OBLIGATION 17 (gates/zeroize-staging/CONTRACT.md §16, OPEN-FINDINGS 24STAGE-P9) IS THE SECOND HALF OF
+	// THAT SENTENCE, and it is what the eighth rotation got wrong: this used to ask the question, CLOSE the
+	// descriptor, and then hand `shredTarget` a pathname to resolve from its first component again. The check
+	// and the use were about the same NAME and only by assumption about the same OBJECT — measured, an
+	// atomic directory swap landing between them destroyed an operator artefact outside the validated
+	// directory 5/5 runs and the call returned `<nil>`. The pin is the answer being kept: every one of the
+	// three calls below resolves the artefact's final component THROUGH the directory this refusal validated.
+	pin, refusal := pinPointedAtDir(path)
+	if refusal != nil {
 		return refusal
 	}
-	return shredTarget(destructionTarget{name: path, display: path})
+	defer pin.close()
+	if pin == nil {
+		// The directory is not there, so the artefact is not there either. There is nothing to resolve
+		// through, and the oracle below — which is what decides — is what says so. Refusing here would turn
+		// "there is nothing to destroy" into "the plaintext survived" (gates/zeroize-plaintext §3's iff).
+		return shredTarget(destructionTarget{name: path, display: path})
+	}
+	return shredTarget(destructionTarget{dir: pin, name: filepath.Base(path), display: path})
 }
 
-// pointedAtDirRefusal decides whether the DIRECTORY the appliance was pointed at is a directory the appliance
-// was pointed at — or merely a NAME that currently resolves to one. It returns the refusal when it cannot be
-// shown to be the former, and nil when the destruction may proceed. Obligation 15.
+// pinPointedAtDir decides whether the DIRECTORY the appliance was pointed at is a directory the appliance was
+// pointed at — or merely a NAME that currently resolves to one — and RETURNS THE DESCRIPTOR IT DECIDED THAT
+// ABOUT. It returns the refusal when it cannot be shown to be the former, and (pin, nil) when the destruction
+// may proceed. Obligations 15 and 17.
+//
+// IT RETURNS THE PIN BECAUSE A CHECK WHOSE OBJECT IS LET GO IS A CHECK ABOUT A NAME (obligation 17,
+// OPEN-FINDINGS 24STAGE-P9). It was `pointedAtDirRefusal` and it returned only the error; the descriptor that
+// makes the answer mean anything was already open and was discarded three lines later. A NIL PIN WITH A NIL
+// REFUSAL is the absent-directory arm below, and it is not a degraded mode: there is no object to pin because
+// there is no directory, and the oracle in shredTarget is what has the last word.
 //
 // WHAT IT DOES *NOT* DO IS RESOLVE THE WHOLE PATH, AND THAT IS THE LOAD-BEARING PART ON THIS PLATFORM. On
 // macOS `/var` is a symlink to `private/var`, so every default $TMPDIR staging path — and every t.TempDir() in
@@ -149,21 +173,20 @@ func shredFile(path string) error {
 // AN ABSENT DIRECTORY IS NOT A REFUSAL, and the reason is that this function is not the oracle. shredDBFiles
 // hands four fixed paths per call and a missing file is silently skipped by design (an absent artefact is the
 // outcome the destruction exists to produce). If the directory is not there then neither is the entry, and
-// shredTarget's Lstat — the one line that decides the verdict — is what says so. Refusing here would convert
+// shredTarget's oracle — the one call that decides the verdict — is what says so. Refusing here would convert
 // "there is nothing to destroy" into "the plaintext survived", which is the wrong direction to be wrong in for
 // the second half of gates/zeroize-plaintext §3's iff.
-func pointedAtDirRefusal(path string) error {
+func pinPointedAtDir(path string) (*pinnedDir, error) {
 	dir := filepath.Dir(path)
-	f, err := os.OpenFile(dir, pinnedDirOpenFlags, 0) // #nosec G304 -- the directory is what is being examined
+	pin, err := pinDirectory(dir)
 	if err == nil {
-		_ = f.Close()
-		return nil
+		return pin, nil
 	}
 	switch {
 	case errors.Is(err, fs.ErrNotExist):
-		return nil // not there, so the artefact is not there either; the Lstat oracle has the last word
+		return nil, nil // not there, so the artefact is not there either; the oracle has the last word
 	case openRefusedALink(err):
-		return fmt.Errorf("%s: it was NOT destroyed — the directory the appliance was pointed at (%s) is a "+
+		return nil, fmt.Errorf("%s: it was NOT destroyed — the directory the appliance was pointed at (%s) is a "+
 			"SYMLINK%s, and a name for a directory is not the directory. It was NOT followed (whatever is at the "+
 			"far end is untouched), nothing was overwritten and nothing was unlinked, and THIS PATH IS NOT "+
 			"REPORTED CLEAN.\n\nA pathname is re-resolved from its first component at every open, and O_NOFOLLOW "+
@@ -173,12 +196,12 @@ func pointedAtDirRefusal(path string) error {
 			"remove the link, or point the appliance at a directory the product owns",
 			path, dir, readlinkForOperator(dir))
 	case openFoundNoDirectory(err):
-		return fmt.Errorf("%s: it was NOT destroyed — the path the appliance was pointed at (%s) is not a "+
+		return nil, fmt.Errorf("%s: it was NOT destroyed — the path the appliance was pointed at (%s) is not a "+
 			"DIRECTORY, so the fixed name below it does not name an artefact this destruction can account for. "+
 			"Nothing was overwritten and nothing was unlinked: point the appliance at a directory the product "+
 			"owns", path, dir)
 	default:
-		return fmt.Errorf("%s: it was NOT destroyed — the directory the appliance was pointed at (%s) could not "+
+		return nil, fmt.Errorf("%s: it was NOT destroyed — the directory the appliance was pointed at (%s) could not "+
 			"be examined, so it cannot be shown that this fixed name resolves inside it: %w.\n\n\"I could not "+
 			"establish it\" is never \"it is gone\" — nothing was overwritten and nothing was unlinked",
 			path, dir, err)
@@ -197,7 +220,17 @@ type destructionTarget struct {
 	// NOT fs.ErrNotExist — an escape must never read as an absence).
 	root *os.Root
 
-	// name is what gets resolved: relative to root when there is one, the absolute path otherwise.
+	// dir is the DIRECTORY THE DESTRUCTION VALIDATED, held open, or nil when nothing validated one. It is
+	// obligation 17 (OPEN-FINDINGS 24STAGE-P9) and it is the fixed-name sites' answer to the question root
+	// answers for the traversal: the five ShredCorpusFile sites perform no walk, so there is no classifying
+	// traversal to take a root from — but there IS a directory that was checked, and letting go of it is what
+	// made the check a statement about a name.
+	//
+	// root and dir are never both set. They are two different claims: root is "a traversal pinned this and
+	// classified what is under it", dir is "this destruction validated this directory one component up".
+	dir *pinnedDir
+
+	// name is what gets resolved: relative to root or dir when there is one, the absolute path otherwise.
 	name string
 
 	// display is the absolute path. It is what the OPERATOR reads, and it is what the volume query uses —
@@ -212,10 +245,17 @@ type destructionTarget struct {
 	want *objectIdentity
 }
 
-// openForWrite, remove and lstat are the three sites 24STAGE-P7 lives at. They are three methods rather than
-// three inline branches so that adding a fourth re-derivation is a visible act.
+// openForWrite, remove and entryPresent are the three sites 24STAGE-P7 lives at. They are three methods rather
+// than three inline branches so that adding a fourth re-derivation is a visible act.
+//
+// EACH OF THEM NOW HAS THREE ARMS AND THE THIRD ONE IS 24STAGE-P9's. A pathname-resolved arm is the one that
+// re-derives from the first component, and it is reached only when nothing pinned anything — which, after
+// obligation 17, means only when the directory the appliance was pointed at is ABSENT.
 func (t destructionTarget) openForWrite() (*os.File, error) {
-	if t.root == nil {
+	switch {
+	case t.dir != nil:
+		return t.dir.openForWrite(t.name)
+	case t.root == nil:
 		// #nosec G304 -- our own working path, and it is opened O_NOFOLLOW: see destructionOpenFlags.
 		return os.OpenFile(t.name, os.O_WRONLY|destructionOpenFlags, 0)
 	}
@@ -223,19 +263,45 @@ func (t destructionTarget) openForWrite() (*os.File, error) {
 }
 
 func (t destructionTarget) remove() error {
-	if t.root == nil {
+	switch {
+	case t.dir != nil:
+		return t.dir.remove(t.name)
+	case t.root == nil:
 		return os.Remove(t.name)
 	}
 	return t.root.Remove(t.name)
 }
 
-// lstat is the ORACLE (see below), and it is Lstat through the pin for the same reason it is Lstat through the
-// path: what has to be gone is the DIRECTORY ENTRY. Measured: os.Root.Lstat does not follow a final symlink.
-func (t destructionTarget) lstat() (os.FileInfo, error) {
-	if t.root == nil {
-		return os.Lstat(t.name)
+// entryPresent is the ORACLE (see below), and it asks about the DIRECTORY ENTRY — Lstat through the path, Lstat
+// through the pinned root, fstatat with AT_SYMLINK_NOFOLLOW through the pinned directory. Never Stat: a
+// dangling symlink left by a partial removal is not an absence. Measured: os.Root.Lstat does not follow a
+// final symlink either.
+//
+// IT ANSWERS THE QUESTION ITS CALLER ASKS — "is the entry still there" — and it returns (false, err) for
+// "I could not tell", which is never "it is gone". It used to be `lstat() (os.FileInfo, error)` and hand back
+// a FileInfo nothing read; through a pinned directory there is no FileInfo to hand back without inventing one,
+// and inventing one to preserve a signature would be a fact about the object that nobody established.
+func (t destructionTarget) entryPresent() (bool, error) {
+	switch {
+	case t.dir != nil:
+		return t.dir.entryPresent(t.name)
+	case t.root == nil:
+		return statToPresence(os.Lstat(t.name))
 	}
-	return t.root.Lstat(t.name)
+	return statToPresence(t.root.Lstat(t.name))
+}
+
+// statToPresence maps an lstat outcome onto the oracle's three answers, so that the three arms above cannot
+// disagree about what ENOENT means.
+func statToPresence(_ os.FileInfo, err error) (bool, error) {
+	switch {
+	case err == nil:
+		return true, nil
+	case errors.Is(err, fs.ErrNotExist):
+		return false, nil
+	default:
+		return false, err
+	}
 }
 
 // identityRefusal decides whether the object the overwrite is about to write IS the object the traversal
@@ -377,11 +443,12 @@ func shredTarget(t destructionTarget) error {
 	// re-derivations 24STAGE-P7 names: a fix that closed only the open would leave THIS call reading a
 	// foreign object and answering nil about it — "the mission's plaintext is gone" asserted on the strength
 	// of a stat of somebody else's file.
-	if _, serr := t.lstat(); serr != nil {
-		if errors.Is(serr, fs.ErrNotExist) {
-			return nil // observed absent: whatever the attempts above said, the plaintext is not there
-		}
+	present, serr := t.entryPresent()
+	switch {
+	case serr != nil:
 		return fmt.Errorf("%s: it cannot be confirmed gone: %w", t.display, errors.Join(append(causes, serr)...))
+	case !present:
+		return nil // observed absent: whatever the attempts above said, the plaintext is not there
 	}
 	return fmt.Errorf("%s IS STILL THERE after the shred: %w", t.display,
 		errors.Join(append(causes, errors.New("the plaintext survived the destruction"))...))

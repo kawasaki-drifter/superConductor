@@ -2,7 +2,12 @@
 
 package knowledge
 
-import "os"
+import (
+	"errors"
+	"io/fs"
+	"os"
+	"path/filepath"
+)
 
 // destructionOpenFlags asks for nothing here, and the consequence is stated rather than discovered: this
 // platform has no O_NOFOLLOW, so obligation 11 (gates/zeroize-plaintext/CONTRACT.md §6) is not enforced at
@@ -24,6 +29,49 @@ const destructionOpenFlags = 0
 // It costs nothing today for the third time and for the same reason — this platform cannot provision a
 // mission at all (newRAMScratch needs /dev/shm, ramscratch_other.go).
 const pinnedDirOpenFlags = 0
+
+// pinnedDir carries a NAME here and not a descriptor, and the consequence is stated rather than discovered:
+// this platform has no `openat`/`unlinkat`/`fstatat` in the standard library and no `O_DIRECTORY` to pin
+// with, so obligation 17 (gates/zeroize-staging/CONTRACT.md §16, OPEN-FINDINGS 24STAGE-P9) is NOT enforced
+// here — the artefact's pathname is re-resolved from its first component at each of the three calls exactly
+// as it was before the fix, and a directory swapped between the check and the open is not caught.
+//
+// What backstops it is the same thing that backstops obligations 11 and 15 on this platform, for the fourth
+// time: hardLinkCount cannot answer, so descriptorRefusal refuses EVERY artefact before a byte is written and
+// before the unlink. And it costs nothing today for the fourth time and for the same reason — this platform
+// cannot provision a mission at all (newRAMScratch needs /dev/shm, ramscratch_other.go).
+//
+// It is a hole with a name, not a silence. A platform that grows the *at family grows this with it.
+type pinnedDir struct{ path string }
+
+func pinDirectory(dir string) (*pinnedDir, error) {
+	f, err := os.OpenFile(dir, pinnedDirOpenFlags, 0) // #nosec G304 -- the directory is what is being examined
+	if err != nil {
+		return nil, err
+	}
+	_ = f.Close() // there is nothing this platform can do with the descriptor: see the type's comment
+	return &pinnedDir{path: dir}, nil
+}
+
+func (p *pinnedDir) close() {}
+
+func (p *pinnedDir) display(name string) string { return filepath.Join(p.path, name) }
+
+func (p *pinnedDir) openForWrite(name string) (*os.File, error) {
+	return os.OpenFile(p.display(name), os.O_WRONLY|destructionOpenFlags, 0) // #nosec G304 -- see the type comment
+}
+
+func (p *pinnedDir) remove(name string) error { return os.Remove(p.display(name)) }
+
+func (p *pinnedDir) entryPresent(name string) (bool, error) {
+	if _, err := os.Lstat(p.display(name)); err != nil {
+		if errors.Is(err, fs.ErrNotExist) {
+			return false, nil
+		}
+		return false, err
+	}
+	return true, nil
+}
 
 // openRefusedALink, openFoundNothingWritable and openFoundNoDirectory cannot be answered here: each names a
 // POSIX errno. They say no rather than guessing, which routes the failure to shredFile's ordinary cause path

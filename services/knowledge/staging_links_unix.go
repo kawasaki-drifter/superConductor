@@ -4,8 +4,12 @@ package knowledge
 
 import (
 	"errors"
+	"io/fs"
 	"os"
+	"path/filepath"
 	"syscall"
+
+	"golang.org/x/sys/unix"
 )
 
 // destructionOpenFlags are the flags the DESTRUCTION opens an artefact with, and each one is an obligation
@@ -41,10 +45,106 @@ const destructionOpenFlags = syscall.O_NOFOLLOW | syscall.O_NONBLOCK
 // directory must be a directory rather than a NAME for one" a question the kernel answers.
 //
 // ASKED OF THE KERNEL, NOT OF AN LSTAT'S MODE BIT, for the reason openRefusedALink gives below: an
-// lstat-then-open is two decisions about two different objects. It does not close the window between THIS
-// decision and the destruction's own open — that is §12's TIME axis, which §14 explicitly does not gate at
-// these sites and which is recorded as a residual rather than implied away.
+// lstat-then-open is two decisions about two different objects.
+//
+// [RETRACTED 2026-07-30] This comment used to finish: "It does not close the window between THIS decision and
+// the destruction's own open — that is §12's TIME axis, which §14 explicitly does not gate at these sites and
+// which is recorded as a residual rather than implied away." The residual was recorded accurately and then
+// MEASURED — OPEN-FINDINGS 24STAGE-P9 (HIGH, prover pass 46): a directory swap landing in that window
+// destroyed an operator artefact outside the validated directory, 5/5 runs, with the call returning <nil>.
+// The window is closed by pinnedDir below: the descriptor this open returns is now KEPT, and the artefact's
+// final component is resolved through it. Obligation 17.
 const pinnedDirOpenFlags = syscall.O_RDONLY | syscall.O_NOFOLLOW | syscall.O_DIRECTORY
+
+// pinnedDir is THE DIRECTORY THE DESTRUCTION VALIDATED, HELD OPEN — obligation 17
+// (gates/zeroize-staging/CONTRACT.md §16, OPEN-FINDINGS 24STAGE-P9).
+//
+// THE DEFECT IT CLOSES: `pointedAtDirRefusal` opened the directory, asked the kernel whether it was a
+// directory rather than a NAME for one — and then CLOSED IT. `shredTarget` opened the artefact by re-resolving
+// the same pathname from its first component, so the object that ANSWERED the check and the object the final
+// component was resolved THROUGH were the same only by assumption. A check and a use over one NAME are two
+// decisions about two objects; what makes them one decision about one object is the DESCRIPTOR.
+//
+// MEASURED by the prover with an atomic `RENAME_SWAP` landing between the two calls: an operator artefact
+// outside the validated directory UNLINKED 5/5 runs, `ShredCorpusFile` returning `<nil>`, and the refusal the
+// operator reads saying *"Nothing was overwritten and nothing was unlinked"* in the same call that unlinked
+// their file.
+//
+// WHY THE *at FAMILY AND NOT os.Root, MEASURED BEFORE IT WAS CHOSEN. `os.Root` FOLLOWS a relative in-root
+// symlink even when the open asks for `O_NOFOLLOW` (the same behaviour H-p7-1 recorded from the other side),
+// and it declines an ESCAPING one with an error that is not `ELOOP`. Either one moves obligation 11's
+// final-component refusals off the branches that carry them — and at these five sites nothing classified the
+// artefact, so `want` is nil and `identityRefusal` would not catch what the flags stopped catching.
+// `openat`/`unlinkat`/`fstatat` keep every errno exactly where it was (measured through a pinned dirfd:
+// symlink ⇒ ELOOP, fifo with no reader ⇒ ENXIO, missing ⇒ ENOENT, regular ⇒ opens and writes), so this is a
+// RE-ANCHORING of the existing decisions and not a new set of them.
+//
+// darwin's stdlib `syscall` has no `Openat` (measured: undefined), so the calls come from `golang.org/x/sys/unix`,
+// which is already in this module's graph — nothing is downloaded, which matters on an appliance built offline.
+type pinnedDir struct {
+	f    *os.File // owns the descriptor's lifetime; the fd is what everything below resolves through
+	path string   // DISPLAY ONLY — what the operator reads. Nothing here resolves it a second time.
+}
+
+// pinDirectory opens dir the way obligation 15 requires and KEEPS it. The error is the open's, unwrapped, so
+// pointedAtDirRefusal can classify it exactly as it classified the old throw-away open's.
+func pinDirectory(dir string) (*pinnedDir, error) {
+	f, err := os.OpenFile(dir, pinnedDirOpenFlags, 0) // #nosec G304 -- the directory is what is being examined
+	if err != nil {
+		return nil, err
+	}
+	return &pinnedDir{f: f, path: dir}, nil
+}
+
+// close releases the pin. A nil pin closes nothing: "the directory is not there" is a state this destruction
+// has to be able to hold without a special case at every call site.
+func (p *pinnedDir) close() {
+	if p == nil || p.f == nil {
+		return
+	}
+	_ = p.f.Close()
+}
+
+// display renders the artefact's absolute path for the operator. It is not resolved and nothing is opened
+// through it.
+func (p *pinnedDir) display(name string) string { return filepath.Join(p.path, name) }
+
+// openForWrite opens the artefact THROUGH THE PINNED DIRECTORY, with destructionOpenFlags unchanged — the
+// same O_NOFOLLOW and the same O_NONBLOCK, so obligations 11 and 12 keep their kernel-answered branches.
+func (p *pinnedDir) openForWrite(name string) (*os.File, error) {
+	fd, err := unix.Openat(int(p.f.Fd()), name, os.O_WRONLY|destructionOpenFlags, 0)
+	if err != nil {
+		return nil, &os.PathError{Op: "openat", Path: p.display(name), Err: err}
+	}
+	return os.NewFile(uintptr(fd), p.display(name)), nil //nolint:gosec // the fd is this call's own
+}
+
+// remove unlinks the entry THROUGH THE PINNED DIRECTORY. It is the second of the three re-derivations
+// 24STAGE-P7 named, and the reason it needs the pin as much as the open does is that unlinking the wrong
+// object is not recoverable by noticing afterwards.
+func (p *pinnedDir) remove(name string) error {
+	if err := unix.Unlinkat(int(p.f.Fd()), name, 0); err != nil {
+		return &os.PathError{Op: "unlinkat", Path: p.display(name), Err: err}
+	}
+	return nil
+}
+
+// entryPresent is the ORACLE through the pin, and it is AT_SYMLINK_NOFOLLOW for the same reason the oracle
+// was Lstat and not Stat: what has to be gone is the DIRECTORY ENTRY, and a dangling symlink left by a partial
+// removal is not an absence.
+//
+// It answers (false, nil) for absent, (true, nil) for present, and (false, err) for "I could not tell" —
+// which is never "it is gone".
+func (p *pinnedDir) entryPresent(name string) (bool, error) {
+	var st unix.Stat_t
+	if err := unix.Fstatat(int(p.f.Fd()), name, &st, unix.AT_SYMLINK_NOFOLLOW); err != nil {
+		if errors.Is(err, fs.ErrNotExist) {
+			return false, nil
+		}
+		return false, &os.PathError{Op: "fstatat", Path: p.display(name), Err: err}
+	}
+	return true, nil
+}
 
 // openFoundNoDirectory reports whether an open(2) failure with pinnedDirOpenFlags means the path is not a
 // directory at all — ENOTDIR, which is what O_DIRECTORY gives back for a regular file, a fifo or a device.

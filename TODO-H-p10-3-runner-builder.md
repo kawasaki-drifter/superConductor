@@ -122,6 +122,26 @@ this item does not land. **Un-landable-as-specified is an outcome I record, not 
 **Every check I write gets probed against a real violation before its green is trusted** — for item 1 that
 means a rotted tree measured through the tree-root argument, not a reasoned claim that it would now fail.
 
+---
+
+## OUTCOME (measured, 2026-07-30)
+
+**All three items DONE, plus the caller half of item 1 that the plan had not identified.**
+
+| | |
+|---|---|
+| item 1 `H-p10-3` | `212ff450` — refusal on a tree root / a typo / an empty argument, exit **2**. Proved on a rotted tree in a clone: OLD tree-root **exit 0 "all gates covered"** vs NEW **exit 2 REFUSED**, unit path byte-identical. |
+| item 1, caller | `8df40fdb` — `just mutants` counts a REFUSAL apart from a FINDING (otherwise the distinct exit code was decorative). Measured on a clone carrying an unenumerable unit. |
+| item 2 `F-fd-2` | `c0107dbb` — a five-state Go lexer, **143/143 agreement with `go/parser`**, six adversarial probes, and the naive parity form MEASURED failing in the false-COVER direction on two real files in this tree. Landed, not parked. |
+| item 3 `F-fd-3` | same commit — **33**, not 18, of 54 dirs. |
+| `just gates` | **52 ok / 1 FAIL** (`antipattern`, A03 = **14**, item for item the recorded ledger) |
+| `just mutants` | 0 ROT · 7 MISSING · **0 REFUSING** · `MISSING` set **byte-identical** to a baseline clone at `e575a185` |
+| `gates/D0` | **ok** after each of the two changes (114.8s, 116.6s) |
+| product code | **untouched.** Not one non-gate `*.go` file changed this pass. |
+
+**And both landed properties are UNGATED, measured as two self-mutants rather than assumed** — reverting
+either leaves `gates/D0` **ok**. That is `H-r11-5` and it is the report's most important line.
+
 ## HOLES
 
 - **`H-r11-1`** — prover pass 45's four rows (`24COST-P4` HIGH, `24GUARD-P1` HIGH, `24COST-P5`, `24COST-P6`)

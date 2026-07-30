@@ -68,6 +68,15 @@ func (s *SealedStore) InstallAnchorKey(key []byte) error {
 // The shred's failure does not mask the reopen's: a reopen that succeeded and could not shred its input
 // returns the shred error; a reopen that failed returns its own error with the shred failure joined to it.
 //
+// IT RETURNS. IT DOES NOT PANIC (obligations 13 + 14, CONTRACT.md §13, OPEN-FINDINGS 24COST-P1). The
+// enumeration above is of RETURNS, and for one round that is exactly what it was short by: an artefact
+// claiming 1 PiB took this function out through an EIGHTH exit, the unwinding one, where the deferred shred
+// still ran and refused correctly and then had its verdict thrown away with the named return. The two things
+// that stop it are separate and both are here: the read is BOUNDED BEFORE IT IS ATTEMPTED (readStagedCorpus,
+// which is what covers the regime no recover() reaches — a genuine out-of-memory THROW kills the process
+// before any defer runs), and the defer RECOVERS, so no other unwinding exit can discard what the
+// destruction found either.
+//
 // THE COST IS STATED RATHER THAN DISCOVERED LATER (CONTRACT.md §3): a corrupt staging corpus is destroyed
 // instead of being kept for the operator to inspect. That is the correct trade on an appliance whose threat
 // model is capture (docs/00 §1) — the alternative is readable mission plaintext surviving a refusal — but
@@ -81,9 +90,36 @@ func (s *SealedStore) ReopenCorpus(plaintextCorpusPath string) (served *Store, e
 	ctx := context.Background()
 
 	// EVERY exit, which is why it is a defer and not a call before each `return nil, …`: this function has
-	// seven of them, six added one at a time as fail-closed refusals were built, and the defect being fixed
+	// seven RETURNS, six added one at a time as fail-closed refusals were built, and the defect being fixed
 	// is precisely that a destruction enumerated per-exit is short by whichever exit is added next.
+	//
+	// AND THE EXIT IT WAS SHORT BY WAS NOT A RETURN AT ALL (24COST-P1). Recovering here is what makes the
+	// rest of this defer mean anything: `err = survived` below writes to a NAMED RETURN, and a named return
+	// is only returned if the function returns. On the unwinding exit the shred ran, refused correctly, built
+	// "the promoted plaintext corpus SURVIVED its shred — the mission's content is readable in the clear on
+	// durable storage", assigned it — and the panic threw it away, so the operator got a dropped connection
+	// (net/http recovers per connection) with `/v1/status` still answering {"alive":true}. Nothing crashed,
+	// so nothing alerted, over readable mission plaintext. That is `sealed_open.go`'s own quoted lesson —
+	// THE FAIL-CLOSED PATH WAS THE ONE THAT LEAKED THE THING THE SEAL EXISTS FOR — on an exit the enumeration
+	// did not have.
+	//
+	// The recover runs BEFORE the shred so the shred's verdict joins onto the panic's report rather than the
+	// other way round: what the operator most needs to know is not that the reopen unwound, it is whether
+	// their plaintext is still on the disk. `served` needs no correction — it is assigned only by a return
+	// statement, so on any unwinding exit it is already nil, and this reports a refusal rather than inventing
+	// a store. The panic VALUE is reported and nothing else is: a stack trace is a terminal leaking through a
+	// failure path (docs/00 §5).
 	defer func() {
+		if r := recover(); r != nil {
+			unwound := fmt.Errorf("knowledge: reopen: the reopen of %q did not return — it UNWOUND, on an exit "+
+				"this function's enumeration did not have: %v. Nothing about the mission's plaintext may be "+
+				"inferred from that; what the destruction found is reported below or beside it", plaintextCorpusPath, r)
+			if err != nil {
+				err = errors.Join(err, unwound)
+			} else {
+				err = unwound
+			}
+		}
 		serr := ShredCorpusFile(plaintextCorpusPath)
 		if serr == nil {
 			return
@@ -97,9 +133,16 @@ func (s *SealedStore) ReopenCorpus(plaintextCorpusPath string) (served *Store, e
 		err = survived
 	}()
 	// Read the ingested corpus before disturbing the live working DB, so a bad path fails before teardown.
-	corpus, err := os.ReadFile(plaintextCorpusPath) // #nosec G304 -- provision staging path, operator-scoped
+	//
+	// BOUNDED BEFORE IT IS ATTEMPTED (obligation 12): the size the read would cost is a number the ARTEFACT
+	// supplies, and the artefact is operator-supplied at the path the whole 24STAGE family graded HIGH. The
+	// bound is the free space on the volume this corpus must be WRITTEN ONTO forty lines below — the
+	// mission's RAM-backed scratch — which is why it is a question about this box and not a ceiling somebody
+	// picked. See readInfeasible for why that one statfs also answers the memory question.
+	oldWork := s.sealed.WorkPath()
+	corpus, err := readStagedCorpus(plaintextCorpusPath, filepath.Dir(oldWork))
 	if err != nil {
-		return nil, fmt.Errorf("knowledge: reopen: read ingested corpus %q: %w", plaintextCorpusPath, err)
+		return nil, err
 	}
 	if len(corpus) == 0 {
 		return nil, fmt.Errorf("knowledge: reopen: ingested corpus %q is empty — refusing to reopen onto nothing", plaintextCorpusPath)
@@ -112,7 +155,6 @@ func (s *SealedStore) ReopenCorpus(plaintextCorpusPath string) (served *Store, e
 	// on the SAME RAM-backed scratch (no plaintext on durable storage); we alternate the basename so the new
 	// file never collides with the still-open old one. Any stale sidecars over the staging path are cleared
 	// first (a stale WAL over a new main file corrupts sqlite).
-	oldWork := s.sealed.WorkPath()
 	stageName := "work.reopen.db"
 	if filepath.Base(oldWork) == stageName {
 		stageName = "work.db"

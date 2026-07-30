@@ -1010,3 +1010,92 @@ graded `24LV-P1` lower without it.** Both in-range units reach `docs/00` §3 dir
 `/tmp` clone was removed; live-tree execution was limited to `go test` on existing gates.
 
 Detail: `AUDIT-FINDINGS-2026-07-30-PROVER49.md`.
+
+---
+
+## PROVER PASS 50 — `7e92a9d6` (2026-07-30)
+
+**Range `b9378bde..7e92a9d6`.** **NOT ONE LINE OF PRODUCTION GO CHANGED THIS ROUND** — the whole 1699-line
+diff is `gates/` plus three reports (`24COST-P7`'s mutant pass and acceptance). That fact set the pass: the
+four rows from pass 49 stand unchanged **by construction** and were deliberately not re-measured (the empty
+`git diff --stat b9378bde..HEAD -- '*.go' ':(exclude)gates'` *is* the measurement), and **the subject became
+the OBSERVERS the round produced about itself.**
+
+**TWO ROWS, both `OPEN · REVIEWER lane`, both measured.**
+
+**`24HOME-P1` (MED, evidence defect): BR-3's "one home" is frozen as a SYMBOL and observed as a SYMBOL, so
+five production call sites can leave it with every mechanism in the tree still green.** The builder's
+`F-r15-1` correctly offers A03 as the non-proxy wiring observer and correctly records its limit; **the limit
+is not a residual on `OpenAppend`, it is a property of the predicate.** A03 asks *is this symbol dead*; BR-3
+needs *does site N route through it* — they coincide only at one caller. `OpenAppend` has 2 and is A03's best
+case; **`ReadWhole` has 11.** MEASURED with five sites (capability **ledger**, operator **public key**,
+dark-refresh, `probe.json`, the **deploy** file) reverted to raw `os.ReadFile`, committed, build and vet
+clean: **51 ok / 1 FAIL, byte-identical to HEAD**, A03 at its ledger of **14** with `ReadWhole` not named,
+`just tripwire` **exit 0**, `--verify-applies` **0 rot**. Effect control: `capability.NewRegistry(ledger=FIFO)`
+**DID NOT RETURN within 3s** reverted, **RETURNED err=`<nil>`** at HEAD. **THE CLEARED HALF IS IN THE ROW
+BECAUSE IT BOUNDS THE CLAIM** — reverting 10 of 11 reds **7** gates, and two sites (`dekblob`,
+`ollama_store`) ARE observed: a hole in a wall, not a missing wall. Also measured, the direction the builder
+did not take: **`cmd/superd/main.go:200` — `flight.jsonl`, the BOOT path — unwired ALONE leaves A03 at 14 and
+`gates/bounded-read` `ok` INCLUDING `G-BR-j`, the gate authored for that exact hole**, while the reverted line
+hangs against a fifo.
+
+**`24MUT-P8` (LOW, method): `--verify-applies` reports ROT over a DIRTY tree, in units the edit never
+touched.** Same one-line edit to `cmd/superd/main.go` — a file in **no** gate unit — DIRTY → **ROT in six
+units** including `gates/L3/l33`, which has no relationship to it; COMMITTED, identical content → **0 rot**.
+Wider than the standing gotcha, which says "the edited unit". It is **a finding that is actually a refusal** —
+the exact inverse of the law `--verify-coverage`'s exit-2 path already encodes — and the fix is that channel:
+refuse an uncommitted tree, do not diagnose it.
+
+**A METHOD DEFECT AGAINST MYSELF, and it is a SIXTH route to a green verdict that never ran.** My first sweep
+was `go test … $(go list ./gates/... | …)` — **`exit=0`, one package out of fifty-three.** `go list` WITHOUT
+`-tags gate` cannot see packages whose every file is `//go:build gate`; it errors to stderr and prints nothing
+to stdout, command substitution swallows it, and 20 PASSes read as a clean sweep. Same collapse as the wrong
+build tag (pass 49) and SKIP-reads-`ok` (`24MUT-P7`), arriving through **package selection** rather than test
+selection — so `24MUT-P7`'s fix property should count **how many packages were selected**, not only how many
+tests ran. Every number in this pass rests on the corrected sweep: **51 ok, 358 PASS, 6 SKIP, 1 FAIL.**
+
+**CLEARED (recorded so the next prover does not re-run them blind):** two of seven candidate `ReadWhole` sites
+ARE observed · the class is substantially covered (7 gates red on the 10-of-11 revert) · **`G-BR-j` is
+non-vacuous and RED for the right reason, arm by arm** — hand-applied its mutation rather than trusting
+`--apply`, which restores before you can look: arm 1 *did not return within 8s*, arm 2 *open reported SUCCESS*
+**and the effect half fired — `73 bytes of the appliance's audit line arrived in a pipe it does not own`** —
+arm 3 anti-vacuity **PASS** · no mutant rot tree-wide at HEAD · the suite genuinely executes, every SKIP
+accounted.
+
+**TRIPWIRES — all five re-run by execution at HEAD on the live tree; `just tripwire` exit 0.** Seal
+fails-closed: `G-L23a` PASS, `G-L23b/c/d` **SKIP, unreachable-by-prover**. Sandbox: deterministic arms green,
+**enforcement is `livegate` and did NOT run**. Provenance never launders: `G12g` PASS. Append-only: `G22a`,
+`G22g` PASS — **caveat unchanged, `G22e` still SKIPPED (`24CITE-P2`)**. Loopback file read: `gates/STORE` all
+PASS — **caveat unchanged and it is the important half: the gate passes and the property does not hold
+(`24SEC-2`), and production is byte-identical, so the row stands exactly as filed.** **Tripwires 1 and 2 have
+now been unreachable for this loop's entire automated history — that staleness is itself the finding, and it
+is `24TRIP-P11`'s shape rather than a new row.**
+
+**§4b run as SELF-CHECK; `docs/00` re-read FROM THE FILE first.** No new drift in my compression: pass 49's
+correction (§5's *"no terminal, ever"* is a constraint on **failure paths**) holds against the file and was
+load-bearing again here. One thing put on the record: **`docs/00` §3's "fail-closed" is scoped to the
+loadout/tier bullet**, not a general appliance-wide warrant — the gates citing it for artefact verification
+are inside that scope, flagged only so the phrase does not drift. **No unit-level §4b, for a mechanical
+reason: no unit was introduced or changed.** A full §4b remains OWED (last full at 39).
+
+**PROBE CLASSES — NEW:** **unwire-one-of-N** — take a symbol the round's own evidence leans on as an observer
+and delete its use at each production SITE in turn, then run every mechanism; it asks what the observer's
+predicate actually quantifies over, and applies to any "X is the one home for Y" claim · **bisect the observed
+set** so the row NAMES the unobserved sites instead of asserting the class is unobserved (without this step §1
+would have been a false claim) · **two-arm control on the METHOD, not the product** — dirty vs committed tree,
+same edit — which is what stopped six units of phantom rot being filed · **when a round ships evidence instead
+of code, the evidence is the unit under test.** **REPEATED:** arm-level right-reason RED by hand-applying a
+mutation · `-v` SKIP-sweep · tree-wide `--verify-applies` · tripwire execution · two-arm product control ·
+reading the builder's HOLES as a blind-spot map. **NOT RUN, named:** `24SCRATCH-P1`'s cross-uid read (**NINTH**
+pass — a missing capability, not a to-do) · the LIVE seal/SE twins and the sandbox enforcement arms (now
+flagged in §5 as staleness findings) · `gates/D0` not run live · six of eight `24TRIP-P11` parked LIVE entries
+· the true-OOM regime · **the four pass-49 rows, deliberately, on the empty-diff reason above** · `24COST-P5`'s
+`resp.Body` (the reviewer has now CORRECTED the prose — BR-7 does not contain it; the row is live and ungated
+either way).
+
+**Process:** both rows carry `OPEN · REVIEWER lane` — routing only, closure stays Dave's. Work was done in a
+disposable `/tmp/pv50` clone, restored to `7e92a9d6` and verified clean before writing; all probe commits,
+probe binaries and mutations torn down. Live-tree execution was limited to `go test` on existing gates and
+`just tripwire`.
+
+Detail: `AUDIT-FINDINGS-2026-07-30-PROVER50.md`.

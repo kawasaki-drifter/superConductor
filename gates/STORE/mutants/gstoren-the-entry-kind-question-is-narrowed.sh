@@ -56,7 +56,11 @@ if [ "$(grep -cxF '	info, err := os.Lstat(path)' "${s}")" != "1" ]; then
     exit 1
 fi
 
-perl -0pi -e 's{\Q	if !info.Mode().IsRegular() {\E\n}{\tif info.Mode()&os.ModeSymlink != 0 { // MUTANT gstoren-narrowed-kind: 24SEC-3 is the symlink row, so refuse symlinks\n}' "${s}"
+# `#` as the s/// delimiter, NOT `{}`: both the pattern and the replacement carry an unbalanced `{` (they
+# are the head of an if-block), and perl's brace-delimited form counts them. Measured — the `{}` form
+# died with "Substitution pattern not terminated", which is at least a LOUD failure; a delimiter the text
+# contained silently would be the one that mutates nothing and reports success (docs/04 #3).
+perl -0pi -e 's#\Q	if !info.Mode().IsRegular() {\E\n#\tif info.Mode()&os.ModeSymlink != 0 { // MUTANT gstoren-narrowed-kind: 24SEC-3 is the symlink row, so refuse symlinks\n#' "${s}"
 
 # --- Verify against CODE, never against a comment (docs/04 #5) -----------------------------------------
 # statBlob's doc comment states the property this mutation breaks, in the sentence immediately above the

@@ -88,22 +88,37 @@ refuse for the wrong reason and make the mutant vacuous. It does not — `<store
 directory in that fixture (the legit in-root artefact is written first) and absence is tolerated
 anyway. Measured, not reasoned, in step 5 below.
 
+> **MEASURED AFTER — THE PREDICTION WAS WRONG. ONE ROT:
+> `gates/STORE/mutants/gstoren-the-presence-stat-follows-the-link.sh`.** Not its anchor — its
+> anchor still lands, one line out one line in, and the mutated tree still reds G-STOREn on exactly
+> its two `Available(…)==true` assertions. Its **post-condition** at line 72 is a WHOLE-FILE
+> `grep -qF 'os.Lstat('`, and `derivedDir` is a second `os.Lstat(` in the same file, so the check
+> reads the new call site as "the mutation did not land". `gstorei` was fine, as predicted.
+> **The gap in the prediction: I grepped every mutant's MUTATION ANCHOR and no mutant's
+> OVER-APPLICATION BLOCK.** Full diagnosis + the measured repair in
+> `REPORT-24SEC-6-24SEC-7.md` §3; the class is `H-r29-4`. The mutant is the reviewer's file and was
+> not touched.
+
 ---
 
 ## 3. Order of work
 
 1. [x] PHASE 1 — this file. No implementation.
-2. [ ] `derivedDir` + the two call sites.
-3. [ ] `go build ./...`, `go vet ./...`, `just lint`.
-4. [ ] `go test -tags gate -count=1 ./gates/STORE/ -v` — read the five arms LINE BY LINE, not by exit
-   code. A RED can be red for a subset of its clauses and a GREEN can be a skip.
-5. [ ] Scoped neighbours: `gates/bounded-read`, `gates/loadverify`, `gates/L1.3` (build only — LIVE),
-   `gates/provision-reopen`. Then `services/inference` unit tests (mine, they do not count).
-6. [ ] **COMMIT** — before any `--verify-applies`, because a dirty tree reports false ROT tree-wide.
-7. [ ] `sh scripts/mutants.sh --verify-applies` **TREE-WIDE**, not just `gates/STORE`. Then
-   `just mutants` and diff the MISSING set BY NAME against `feec8d67` swept in a clone.
-8. [ ] `just gates`, quiescent, TWICE.
-9. [ ] `REPORT-24SEC-6-24SEC-7.md` with `## HOLES`.
+2. [x] `derivedDir` + the two call sites.
+3. [x] `go build ./...`, `go vet ./...`, `golangci-lint` — 14 issues, the SAME 14 as `feec8d67`
+   measured in a clone. Nothing new.
+4. [x] `go test -tags gate -count=1 ./gates/STORE/ -v` — **all five arms PASS**, and the
+   construction-refusal escape hatch did NOT log, so these are greens that ran every clause.
+5. [x] Scoped neighbours `gates/{bounded-read,loadverify,provision-reopen}` ok; `services/inference` ok.
+6. [x] **PROVED THE CHECK BITES** in a clone: `case !fi.IsDir()` neutered → three defect arms RED,
+   both controls GREEN. The entry-kind question is the whole of the fix.
+7. [x] **COMMIT `27a42293`** — before any sweep, tracked tree clean.
+8. [x] `--verify-applies` gates/STORE (**1 ROT**, see above), bounded-read (11/11), loadverify (5/5);
+   `just mutants` TREE-WIDE → **455 swept / 53 units / 1 ROT / 47 MISSING**; MISSING diffed BY NAME
+   against `feec8d67` swept at `/tmp/r29base` (46 / 0 ROT) → exactly one added line.
+9. [x] `just gates` — **52 ok / 1 FAIL (A03=14) / 0 skips**, three runs, last two diffed
+   package-for-package IDENTICAL.
+10. [x] `REPORT-24SEC-6-24SEC-7.md` with `## HOLES` — four, `H-r29-1`…`-4`.
 
 ---
 
@@ -136,3 +151,16 @@ supply the first three. The gate asserts **neither direction** about them (`H-r2
 declining to widen). So after this fix the manifest route has one component the appliance owns and
 asks about, and four it does not. That is the reviewer's call and I am not widening it; it is recorded
 so the shape of what was closed is not read as more than it is.
+
+### `H-r29-3` — the ENOENT decision is UNOBSERVED by the gate, measured
+
+Both variants of `derivedDir` — tolerate `ENOENT`, or refuse it — leave
+`gates/{STORE,bounded-read,loadverify}` entirely green. Nothing in `gates/` tells them apart. Recorded
+so the tolerance reads as a builder's choice under a stated argument, not as a gated property.
+
+### `H-r29-4` — a mutant's POST-CONDITIONS are as rot-prone as its anchor, and only the anchor is predicted
+
+The measured casualty in §2 is the instance. `scripts/mutants.sh`'s own header already records one of
+`24STAGE-P5`'s four losses as *"one whose guard COUNTS an idiom the fix legitimately introduced a
+second instance of"* — this is that, one round later, in the same shape. Full argument and the
+measured repair in `REPORT-24SEC-6-24SEC-7.md` §3 and `## HOLES`.

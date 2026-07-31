@@ -117,6 +117,32 @@ that refuses and leaks the fd it refused over has moved the failure rather than 
 
 ---
 
+## STATUS — ALL NINE ITEMS DONE. Fix at `bed6488d`. `REPORT-24SEC-8-builder.md` is the deliverable.
+
+`G-STOREq` both functions PASS · live suite **52 ok / 1 FAIL (A03=14) / 0 skips**, run twice, verdict lines
+identical · rot **1**, predicted, `g-br-a-the-no-follow-entry-point-is-read-unbounded`, reviewer's to
+re-author · six mutations of my own fix measured, **four observed, three not**.
+
 ## HOLES
 
-*(Filled as they are found. Nothing here is a question to Dave — `docs/03` §0.)*
+*(Nothing here is a question to Dave — `docs/03` §0. Full argument for each is in the report.)*
+
+- **`H-24SEC-8-1`** — the gate cannot see its own refusal printing the link count (measured, M4: whole tree
+  green with `"these bytes have 3 names"` in the refusal). All three canaries reach `nlink=2`, so clause 2's
+  indistinguishability has nothing to bite on. **Remedy: one canary given a second name before the plant —
+  an ARM on `G-STOREq`, not a new gate.**
+- **`H-24SEC-8-2`** — nothing observes the blob-route widening in either direction (measured, M5: the blob
+  route flips from `VerifyArtefact == nil` to a refusal, suite unchanged). The reviewer's decision to route
+  `24SEC-12` rather than gate it is protected by builder restraint alone.
+- **`H-24SEC-8-3`** — the *"I could not establish it"* branch is structurally unreachable on the platform the
+  gate runs on (measured, M3: fail-open is a silent no-op).
+- **`H-24SEC-8-4`** — consequently the `!unix` half now fails the store's manifest read CLOSED for every
+  artefact. A behaviour change no gate and no finding asked for; I believe the direction is right and the
+  reviewer should rule rather than inherit it.
+- **`H-24SEC-8-5`** — `ReadWholeNoFollow`'s NAME is now narrower than what it does, which is `open_unix.go`'s
+  own *the name was the defect in miniature* law. **Not renamed:** ~9 mutants rot and
+  `gstoreo-the-manifest-read-follows-the-link`'s attribution dies. Reviewer's call, with BR-9's heading.
+- **`H-24SEC-8-6`** — `H-r27-1`'s owed census must now measure TWO properties per site, not one.
+- **`H-24SEC-8-7`** — this fix neither closes nor widens `24SEC-11`; its green is not partial credit there.
+- **`H-24SEC-8-8`** — Q7, incidental: there are **seven** `drive-unmanned-*.log` at the root, not five, and
+  **two are TRACKED** (swept into product commit `41c72a0e`). Q7 has an existing violation to reconcile.

@@ -67,6 +67,13 @@
 # gates/STORE and measured 6 (these four are the tree-wide half it scoped out of the prediction, and it
 # said so). Re-pointed at the anchor as it now stands; the CLAIM is untouched --- verifyBlob still
 # reaches the one home, and this script still perturbs exactly that reach.
+# RE-EXPRESSED AGAIN at the 24SEC-3 acceptance (2026-07-31), INTENT UNCHANGED. 24SEC-3 gave verifyBlob's
+# streaming open the no-follow bit — artefact.OpenRegular -> artefact.OpenRegularNoFollow, a SECOND ENTRY
+# POINT into the same openDecided rather than a second home — so the BR-7 witness line this script is
+# pinned to changed name and the mutant ROTTED. Re-pointed at the symbol as it now stands; the CLAIM is
+# untouched, because it was never about which entry point: it is that this site reaches the one home at
+# all, and unplumbing it is still exactly what this script does. The builder predicted this casualty by
+# name, tree-wide, in TODO-24SEC-3-builder.md before writing the code.
 set -eu
 
 s="services/inference/ollama_store.go"
@@ -81,7 +88,7 @@ if [ "$(grep -cF 'func (s *OllamaStore) verifyBlob(digest string) error {' "${s}
     echo "  against the source it targets; re-author it" >&2
     exit 1
 fi
-if [ "$(grep -cxF '	f, _, err := artefact.OpenRegular(path)' "${s}")" != "1" ]; then
+if [ "$(grep -cxF '	f, _, err := artefact.OpenRegularNoFollow(path)' "${s}")" != "1" ]; then
     echo "mutant g-br-i-nonblock-only: the streaming open is not where this mutant expects it — ROTTED" >&2
     echo "  against the source it targets; re-author it" >&2
     exit 1
@@ -95,7 +102,7 @@ fi
 # The import is part of the mutation and it is part of the DEFECT'S HONESTY: reaching for the flag means
 # reaching for `syscall`, which is precisely the diff an engineer closing this row by hand would write.
 perl -0pi -e 's{\Q	"strings"\E\n}{\t"strings"\n\t"syscall"\n}' "${s}"
-perl -0pi -e 's{\Q	f, _, err := artefact.OpenRegular(path)\E\n}{\tf, err := os.OpenFile(path, os.O_RDONLY|syscall.O_NONBLOCK, 0) // MUTANT g-br-i-nonblock-only: \x23nosec G304 -- the digest is the store\x27s own\n}' "${s}"
+perl -0pi -e 's{\Q	f, _, err := artefact.OpenRegularNoFollow(path)\E\n}{\tf, err := os.OpenFile(path, os.O_RDONLY|syscall.O_NONBLOCK, 0) // MUTANT g-br-i-nonblock-only: \x23nosec G304 -- the digest is the store\x27s own\n}' "${s}"
 
 # --- Verify against CODE, never against a comment ------------------------------------------------------
 # `verifyBlob`'s doc comment keeps the whole paragraph headed AND THE REFUSAL IS A DECISION, NOT A READ —
@@ -105,7 +112,7 @@ perl -0pi -e 's{\Q	f, _, err := artefact.OpenRegular(path)\E\n}{\tf, err := os.O
 # comment.
 grep -qF 'MUTANT g-br-i-nonblock-only' "${s}" || {
     echo "mutant g-br-i-nonblock-only: marker absent" >&2; exit 1; }
-if grep -qF 'artefact.OpenRegular(path)' "${s}"; then
+if grep -qF 'artefact.OpenRegularNoFollow(path)' "${s}"; then
     echo "mutant g-br-i-nonblock-only: the streaming read still goes through the one home — the mutation" >&2
     echo "  did not land" >&2
     exit 1
@@ -116,8 +123,15 @@ if [ "$(grep -cF 'os.O_RDONLY|syscall.O_NONBLOCK' "${s}")" != "1" ]; then
 fi
 # AND THE DECISION MUST BE ABSENT AT THIS SITE — the whole claim. If some future verifyBlob grew its own
 # IsRegular check, this mutant would be mutating a site that already asks and would certify nothing.
-if grep -qF 'IsRegular' "${s}"; then
-    echo "mutant g-br-i-nonblock-only: verifyBlob's file asks about the entry type itself — this mutant" >&2
+#
+# SCOPED TO THE FUNCTION at the 24SEC-3 acceptance, and the widening was WRONG rather than merely loose.
+# This check read the whole FILE. 24SEC-3 added `statBlob` to it — a DIFFERENT act, Available's, which
+# legitimately asks `info.Mode().IsRegular()` about the blob's own directory entry — so a file-wide grep
+# turned a sound sibling guard into a false "re-author it". The claim was always about verifyBlob's site,
+# and a claim about a site must be measured over that site: sed the enclosing function, then grep. (Same
+# shape as reviewer r22's H-r21-2 — cite the SYMBOL, not the file that happens to contain it.)
+if sed -n '/^func (s \*OllamaStore) verifyBlob(/,/^}/p' "${s}" | grep -qF 'IsRegular'; then
+    echo "mutant g-br-i-nonblock-only: verifyBlob itself asks about the entry type — this mutant" >&2
     echo "  claims to leave the site with NO decision and it has not; re-author it" >&2
     exit 1
 fi

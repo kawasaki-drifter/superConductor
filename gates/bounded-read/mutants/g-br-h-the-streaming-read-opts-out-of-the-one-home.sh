@@ -43,6 +43,13 @@
 # gates/STORE and measured 6 (these four are the tree-wide half it scoped out of the prediction, and it
 # said so). Re-pointed at the anchor as it now stands; the CLAIM is untouched --- verifyBlob still
 # reaches the one home, and this script still perturbs exactly that reach.
+# RE-EXPRESSED AGAIN at the 24SEC-3 acceptance (2026-07-31), INTENT UNCHANGED. 24SEC-3 gave verifyBlob's
+# streaming open the no-follow bit — artefact.OpenRegular -> artefact.OpenRegularNoFollow, a SECOND ENTRY
+# POINT into the same openDecided rather than a second home — so the BR-7 witness line this script is
+# pinned to changed name and the mutant ROTTED. Re-pointed at the symbol as it now stands; the CLAIM is
+# untouched, because it was never about which entry point: it is that this site reaches the one home at
+# all, and unplumbing it is still exactly what this script does. The builder predicted this casualty by
+# name, tree-wide, in TODO-24SEC-3-builder.md before writing the code.
 set -eu
 
 s="services/inference/ollama_store.go"
@@ -58,7 +65,7 @@ if [ "$(grep -cF 'func (s *OllamaStore) verifyBlob(digest string) error {' "${s}
     echo "  against the source it targets; re-author it" >&2
     exit 1
 fi
-if [ "$(grep -cxF '	f, _, err := artefact.OpenRegular(path)' "${s}")" != "1" ]; then
+if [ "$(grep -cxF '	f, _, err := artefact.OpenRegularNoFollow(path)' "${s}")" != "1" ]; then
     echo "mutant g-br-h-unplumbed-stream: the streaming open is not where this mutant expects it — ROTTED" >&2
     echo "  against the source it targets; re-author it" >&2
     exit 1
@@ -67,7 +74,7 @@ fi
 # The `#nosec G304` annotation is added WITH the mutation, deliberately, and it is what the defect looked
 # like when it shipped: a variable path handed to `os.Open` under a one-line justification. Prover pass 49's
 # law cuts both ways — a suppression that ARRIVES with a change is a hypothesis nobody has tested either.
-perl -0pi -e 's{\Q	f, _, err := artefact.OpenRegular(path)\E\n}{\tf, err := os.Open(path) // MUTANT g-br-h-unplumbed-stream: \x23nosec G304 -- the digest is the store\x27s own\n}' "${s}"
+perl -0pi -e 's{\Q	f, _, err := artefact.OpenRegularNoFollow(path)\E\n}{\tf, err := os.Open(path) // MUTANT g-br-h-unplumbed-stream: \x23nosec G304 -- the digest is the store\x27s own\n}' "${s}"
 
 # --- Verify against CODE, never against a comment ------------------------------------------------------
 # `verifyBlob`'s doc comment — the longest in the file — states BR-7 in full, cites 24COST-P7, names the three
@@ -76,7 +83,7 @@ perl -0pi -e 's{\Q	f, _, err := artefact.OpenRegular(path)\E\n}{\tf, err := os.O
 # above a function that opens the blob itself. docs/04 #5. Nothing below reads a comment.
 grep -qF 'MUTANT g-br-h-unplumbed-stream' "${s}" || {
     echo "mutant g-br-h-unplumbed-stream: marker absent" >&2; exit 1; }
-if grep -qF 'artefact.OpenRegular(path)' "${s}"; then
+if grep -qF 'artefact.OpenRegularNoFollow(path)' "${s}"; then
     echo "mutant g-br-h-unplumbed-stream: the streaming read still goes through the one home — the" >&2
     echo "  mutation did not land" >&2
     exit 1

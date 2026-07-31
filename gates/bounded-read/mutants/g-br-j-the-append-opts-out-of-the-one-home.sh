@@ -45,6 +45,13 @@
 # gates/STORE and measured 6 (these four are the tree-wide half it scoped out of the prediction, and it
 # said so). Re-pointed at the anchor as it now stands; the CLAIM is untouched --- verifyBlob still
 # reaches the one home, and this script still perturbs exactly that reach.
+# RE-EXPRESSED at the 24SEC-3 acceptance (2026-07-31), INTENT UNCHANGED, and this one is an
+# OVER-APPLICATION check rather than the mutation: 24SEC-3 gave verifyBlob's streaming open the
+# no-follow bit (artefact.OpenRegular -> artefact.OpenRegularNoFollow), so the witness line this script
+# asserts it did NOT disturb no longer existed and the mutant read as ROTTED. Re-pointed at the symbol
+# as it now stands. The claim is unchanged and is if anything stronger: verifyBlob still reaches BR-7's
+# one home, by a second ENTRY POINT into the same openDecided, and this script still asserts it was not
+# perturbed. Predicted by the builder in TODO-24SEC-3-builder.md before the code, and measured.
 set -eu
 
 s="core/artefact/open.go"
@@ -102,7 +109,7 @@ if ! grep -qF 'return openDecided(path, os.O_RDONLY, 0, "read")' "${s}"; then
     echo "mutant g-br-j-unplumbed-append: over-applied — OpenRegular's use of the one home was disturbed" >&2
     exit 1
 fi
-if ! grep -qF 'f, _, err := artefact.OpenRegular(path)' services/inference/ollama_store.go; then
+if ! grep -qF 'f, _, err := artefact.OpenRegularNoFollow(path)' services/inference/ollama_store.go; then
     echo "mutant g-br-j-unplumbed-append: over-applied — verifyBlob's use of the one home was disturbed" >&2
     exit 1
 fi

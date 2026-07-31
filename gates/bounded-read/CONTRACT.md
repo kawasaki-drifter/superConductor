@@ -440,10 +440,71 @@ race away from being no screen at all, and the window is wide — manifest read,
 
 ---
 
+## 6. AMENDMENT — the DESIGN CALL `24SEC-5` handed to the reviewer, resolved here (2026-07-31)
+
+`OPEN-FINDINGS.md` **`24SEC-5`** ends by declining to resolve one thing and naming who must: *"Second
+`ReadWhole` entry point, or `OpenRegularNoFollow`+bound at this one site, is the reviewer's call."* The fix
+lands in `services/inference`, but **both candidate shapes touch `core/artefact`, which is this unit's frozen
+surface**, so the decision is recorded here rather than only in `gates/STORE`. Builder **r27 priced both by
+measurement in a throwaway clone** (`REPORT-r27-dry-builder.md` §3) and the reviewer re-measured both against
+`G-STOREo` before ruling; the numbers below are the builder's and were reproduced.
+
+**THE CALL: shape B — a second ENTRY POINT in `core/artefact`, sharing the one bound.** Three reasons, in
+the order of their weight:
+
+1. **BR-3 is the reason this package exists, and shape A puts a second copy of the bound arithmetic in the
+   tree.** `read.go`'s own header says the class is enumerable and the answer is inherited rather than
+   remembered; a second `fi.Size() > max` in `services/inference` is the state BR-3 forbids in prose, and
+   `24COST-P7`'s fix note says in as many words that *"the fix that created the second copy would have
+   re-armed the finding it was closing."*
+2. **`open.go` has already made this exact decision once, and it is the precedent, not an analogy.**
+   `OpenRegularNoFollow` is *"A SECOND ENTRY POINT AND NOT A SECOND HOME"* — one bit in the direction of
+   travel, chosen by the caller, with everything below it shared and unchanged. The read side takes the same
+   shape for the same reason.
+3. **Measured cost: 1 mutant casualty against 4.** Shape A puts a SECOND `artefact.OpenRegularNoFollow(`
+   into `ollama_store.go`, so `gstoren-the-streaming-open-follows-the-link`'s *"unplumb THE ONE streaming
+   site"* substitutes the first occurrence and leaves one standing — a one-site perturbation silently
+   becoming a two-site one. **That is evidence FOR those over-application checks and AGAINST shape A**, and
+   it is the third reason rather than the first because a casualty count is a cost, not an argument.
+
+### FROZEN — the additional obligation
+
+**BR-9 — A NO-FOLLOW WHOLE-FILE READ IS A SECOND ENTRY POINT, NOT A SECOND HOME.** A caller whose artefact's
+NAME THE APPLIANCE DERIVED ITSELF gets the no-follow open and **the same bound, the same `LimitReader`, the
+same overshoot detector and the same refusals**, reached through one shared implementation. *BR-7 moved the
+entry-type decision to `OpenRegular` and made `ReadWhole` a caller of it; BR-9 says the direction-of-travel
+bit is chosen the same way on the read side. What is NOT frozen is any signature — mechanism stays the
+builder's, as §2 has said since this unit was created.*
+
+**AND THE CRITERION IS `open_unix.go`'s, UNWIDENED.** `ReadWhole` itself **must keep following symlinks**:
+six of its eleven production callers read artefacts the OPERATOR named (a loadout, a pubkey, a config on the
+boot path), and a symlink there is their configuration. Imposing no-follow on the class is the cheapest way
+to make `G-STOREo`'s defect arms green and it **bricks the boot** —
+`TestGStoreO_AnOperatorNamedArtefactMayStillBeASymlink` is what refuses it, and the reviewer **measured that
+route: it passes every defect clause and dies on the operator's loadout** (`REVIEW-24SEC-5-gate.md` §3).
+
+### What §6 does NOT observe, said out loud
+
+- **WHICH callers get the new entry point.** This amendment points exactly ONE — `ollama_store.go`'s manifest
+  read — because exactly one was measured and handed over. **That is `H-r27-1`'s concern and it is correct:**
+  a second entry point pointed at one of six appliance-derived callers is a hypothesis about a class, which
+  is the shape that produced `24SEC-5` from `24SEC-3` in the first place. **It is not resolvable by this
+  gate and it must not be resolved by invention** — the other five need a census with a measurement each,
+  which is prover work. Recorded as OWED, in the terms §3 used for sites 5–8, and carried into
+  `REVIEW-24SEC-5-gate.md` §7 as a row candidate rather than left in a report.
+- **The bound's ONE HOME as a mechanical property.** Shape A was measured to leave `gates/bounded-read`
+  **entirely `ok`** — no gate in this tree can see a second copy of the bound arithmetic. BR-3 is therefore
+  contracted and unobserved, which is the state this unit was created to end. The honest fixture is not
+  obvious (a source-text count is the *regex over source text* the reviewer has been wrong with before), so
+  it is recorded as a hole and not gated with a proxy.
+
+---
+
 ## Change log (`docs/06` §3)
 
 | # | Date | Change | Reason |
 |---|------|--------|--------|
+| 7 | 2026-07-31 | **§6 added: the `24SEC-5` design call RESOLVED — shape B, a second ENTRY POINT sharing the one bound. BR-9 frozen. NO gate is added to this unit; the observer is `G-STOREo` in `gates/STORE`, RED at HEAD.** | The row handed the choice to the reviewer and builder **r27 priced both shapes by measurement** rather than arguing them, which is the input that made this ruleable. **BR-3 decides it**: shape A puts a second copy of the bound arithmetic in the tree, which is what this package exists to forbid, and `open.go` has already taken the *second entry point, not a second home* shape once for the identical reason. The casualty count (1 vs 4) agrees and is the weakest of the three arguments. **BR-9 carries the criterion UNWIDENED**: `ReadWhole` keeps following links for the six of eleven callers reading operator-named artefacts, and the reviewer **measured the class-wide alternative** — it passes every defect clause of `G-STOREo` and dies on `LoadManifest` through the operator's own symlink, which is `log.Fatalf` at boot under `KeepAlive`. **Two things are recorded as UNOBSERVED rather than quietly fixed:** the other five appliance-derived `ReadWhole` callers (`H-r27-1`, correct, and prover work — it is the *fix at one site is a hypothesis about a class* shape that produced `24SEC-5` itself), and BR-3's one-home property, which shape A was measured to violate with `gates/bounded-read` **entirely `ok`**. |
 | 6 | 2026-07-30 | **AT ACCEPTANCE.** (a) `G-BR-h`/`G-BR-i` **mutant-certified RED**, unit **10/10**, and the three shapes BR-7 names are now separately perturbable by three separate mutants (`g-br-h` unplumbs the STREAM, `g-br-i` gives the stream the flag and no decision, `g-br-j` unplumbs the APPEND) with `g-br-e`/`g-br-f` perturbing the one home itself. (b) **`G-BR-j` ADDED** — the append side of BR-7 had no observer at all. (c) **`G-BR-i` AMENDED**: an EAGAIN read-back of the pipe is a MEASUREMENT (total consumption), not a `FIXTURE FAILED`. (d) **BR-7's reach CORRECTED: it does NOT contain `24COST-P5`** — see the block under BR-7. (e) The §9 mutant PREDICTION in `REVIEW-24COST-P7-gate.md` is **falsified by measurement**: deleting the entry-type decision reds `G-BR-h` as well as `G-BR-i`, and `O_NONBLOCK` alone does NOT green `G-BR-h`. | (a) is the mutant pass. (b) is builder hole **`H-r14-5`** and he was right that it was the round's weakest evidence: both call sites are `package main`, his probe was deleted, and `flight.jsonl` is opened at BOOT — an unobservable refusal on the path where `docs/00` §5 leaves nobody to notice. The gate is built from BR-7's frozen sentence and the reviewer's own PRE-FIX measurement, and the risk of authoring it after reading the code is recorded in its header. (c) and (e) are **the builder's, measured first by him** (REPORT §4.2, §4.3) and re-measured here against a different mutant. (e) matters beyond this row: the assertion that catches the vacuity is the one §8 of the gating review flagged as *"a proxy, and I am recording that I know it"* — **the proxy is the half that does the work**. (d) is builder hole **`H-r14-2`**: BR-7's frozen sentence and this document's prose disagreed, and a class widened by prose is not a class widened by its mechanism. |
 | 5 | 2026-07-30 | **§5 added: the class is whole-OBJECT, and a STREAMING read is in it.** BR-7 and BR-8 frozen; `G-BR-h` and `G-BR-i` authored and **measured RED at HEAD `f98ebede`** (both `DID NOT RETURN within 8s`, the genuine-artefact precondition green in both). The `Available` size-screen measured and recorded as a REACH qualification on the row, with the three reasons it does not downgrade the obligation. `24COST-P5` recorded as now inside the class and still ungated. | OPEN-FINDINGS **`24COST-P7`** (HIGH), prover pass 47. **The class was drawn around the MECHANISM (`ReadWhole`) instead of around the QUESTION**, so the one site that could not use the mechanism fell outside the class that the mechanism's own fix defined — invisible to the grep AND ineligible for the fix. `G-BR-i` exists before its own acceptance because change log #4 already paid for that lesson: `err != nil` is not the property, and `O_NONBLOCK` alone would green `G-BR-h` over a product with no entry-type decision at all. |
 | 4 | 2026-07-30 | **AT ACCEPTANCE.** (a) `G-BR-e`/`G-BR-f`/`G-BR-g` **mutant-certified 3/3 RED**, unit 7/7. (b) **`G-BR-f` AMENDED — it was VACUOUS.** It asserted `err != nil`; `g-br-f-nothing-asks-what-it-opened` deletes the entry-type refusal outright and the gate **STAYED GREEN**, because `O_NONBLOCK` reaches the READ and an empty non-blocking fifo gives `EAGAIN`. It now asserts the refusal's own claim — *"It was NOT read"* — as an EFFECT: a known payload in the pipe, every byte of which must survive the call. (c) §4 gains one *does NOT observe* entry: **the `!unix` seam is documentation of a decision, and the decision is recorded** rather than left as two options. | (a) is the mutant pass. (b) is **the reviewer's own defect, found by the reviewer's own mutant** — a gate that accepts ANY error accepts the absence of the thing it exists to prove exists, which is `docs/04` #1 wearing a control's badge. The gate change is a STRENGTHENING driven by a measurement, authorised by `docs/03` §4 and recorded in `REVIEW-24STAGE-P9-24GUARD-P1-24COST-P4-accept.md`. (c) is builder hole **`H-r12-3`**, and he was right on both counts: it is currently neither of his two options, and choosing between them is not a builder's call. |

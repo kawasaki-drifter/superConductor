@@ -2270,3 +2270,83 @@ an append to `OPEN-FINDINGS.md` made while `just gates` was live was silently re
 files only when the runner is quiescent.
 
 Detail: `AUDIT-FINDINGS-2026-07-31-PROVER64.md`.
+
+## PROVER PASS 66 — `4be26bf8` (2026-07-31) — the residue guard's precondition is destroyed by its own caller, and the live repo was sitting in the blind window while I measured it
+
+**Subject:** `24EXAM-P1` + `24RUN-P11`, built at `4be26bf8` (with `3ace4455`, reviewer round 5). Work in a
+disposable `/tmp/pv66` clone, torn down. **2 rows appended, both `OPEN · REVIEWER lane`.**
+
+**THE FIRST FINDING IS THE LIVE TREE, NOT A PROBE.** `HEAD` was `cf0d1d0a temp-mutant
+g03g2-break-on-the-first-applying-mutant.sh` on `main`, worktree **clean**, parked there from 21:47:46
+through 21:53:00+ with `drive.sh` alive (pid 47244) and **no exam process running** — an exam interrupted
+while its driver survived. The committed mutation is **in the exam instrument itself**
+(`scripts/mutants.sh:1053`, `hit=1; else` → `hit=1; break; else`), which stops the per-gate mutant walk at
+the first applying mutant so **a rotted sibling is never reached** — it under-reports rot, silently, and rot
+is the one thing only `--verify-applies` can see. **So this pass claims no baseline count**: measuring
+coverage against a mutated instrument is the "green verdict that never ran" the project already catalogues
+five routes to. Last honest commit `4be26bf8`; `cf0d1d0a` is in the reflog; repair is OPERATOR.
+
+**`24RUN-P12` (HIGH) — the `24RUN-P11` fix has a blind window the driver itself opens.** `--exam-residue`
+answers about `HEAD`; `drive.sh` moves `HEAD` off the residue **automatically, within the same round**, at
+`:167-169` (after the reviewer) and `:244-250` (after the prover). MEASURED by replaying `:167-169` verbatim
+in the clone: `--exam-mark` → detector **rc=1 DETECTED**, `git status` empty; one `git commit` later →
+detector **rc=0 CLEAN** while `git show HEAD:.exam-residue` still returns the payload. The `HEAD`-only bound
+is *stated deliberately* in `mutants.sh` and justified as *"its consumer is a guard whose job is to refuse to
+START an unmanned loop"* — **that justification assumes the residue survives to the next round start, and it
+does not.** `run_agent` is sound where it applies (a non-zero exit, a usage-limit banner or an empty log all
+`exit 2`, and there the residue *does* survive to a restart — confirmed); the uncovered channel is **the exam
+interrupted inside an otherwise-successful agent session** — a tool timeout mid-`apply_one`, the agent
+aborting its own long command, or **two runs racing**. The runner's own comment names five causes and **only
+two of them kill the driver**. **`H-24EXAM-4` predicted the class** (*"proves `drive.sh` at ROUND scope, not
+at SESSION scope"*); this is the measured instance inside that hole. A seam: detector correct, driver
+correct, join owned by neither.
+
+**`24EXAM-P2` (MED) — the round documented a defect, fixed it at one site, and left its sibling.**
+`drive.sh:237`'s code half still reads `^\s*[AM] +(core/|services/|…)`, blind to `??` — the exact defect
+`drive.sh:221-227` documents and fixes for the `gates/` half eleven lines above. MEASURED: an unstaged
+`core/probe/leak.go` walks straight past the guard, then `git add core/` stages it as somebody else's work.
+`G0.2g`'s `untracked-plain` arm plants a **`gates/`** path; every arm naming `core/` asserts **`false`** (the
+accept half). **No arm asserts the code guard fires**, so the owed mutant
+`g02g-prover-guard-ignores-untracked.sh` is satisfied without the code half being observed at all.
+
+**CLEARED / COULD NOT BREAK:** the `--exam-mark`/`--exam-residue` round trip works exactly as contracted, and
+`--exam-mark` correctly refuses a dirty tree with the right reason (it would reproduce `24RUN-P3`) · the
+accept half of `check-gates-protected.sh` — I could not get a non-`gates/` path rejected, which is the half
+that stops the fix being "drop the anchor" · unrecognised-mode fall-through is refused, and `gates_touched`
+treats anything but 0/1 as *failed to answer* and **stops**, fail-closed · the `grep -q` SIGPIPE class is
+closed at both rewritten sites · **the builder mutating the control itself is caught** — `check-gates-protected.sh`
+is not under `gates/`, but rewriting it to `exit 0` reds `G0.2d` under every fixture, so the trust root closes.
+
+**NOT RUN, named:** `just gates` and the `gates/D0` suite — **the live instrument is mutated** (above), and
+the `/tmp` clone is blind (36 ok vs 52 live) · a second concurrent exam, deliberately not started, since
+`24RUN-P11` was *caused* by two exam-applying targets at once · the cross-uid content oracle
+(`24SCRATCH-P1`), 23rd consecutive pass · a fresh encoding matrix against `check-gates-protected.sh` — the
+reviewer ran that and recorded in §6 that their first matrix was *wrong* because the fixture did not track
+`gates/`; I could not build a trustworthy fixture in the live tree's current state.
+
+**Tripwires:** **no product code moved this pass** — the nine-file diff `7d3c9544..4be26bf8` is markdown,
+`drive.sh`, `gates/D0/*` and `scripts/*`, with **nothing under `core/` `services/` `api/` `cmd/`
+`ingestion/`** — so every tripwire's subject is byte-identical to the tree pass 65 proved them against, and
+no regression entered through this round's diff. Stated honestly as an **unmoved-subject** argument, not a
+re-execution: I could not re-execute because the instrument is mutated. Tripwire 2 (sandbox denies network)
+**unreachable-by-prover, 24th consecutive pass** — hardware day.
+
+**Probe classes:** five, two re-aimed. **Falsify an ACCEPTED fix's *stated bound* by composing it with its
+consumer's control flow** (re-aimed from pass 64 — that falsified a fix property *before* it was built, this
+falsifies a documented limitation of one already accepted) → `24RUN-P12`. **Read the round's own fix comment
+as a specification and test it one identifier over** → `24EXAM-P2`; cheapest productive class in several
+passes, and it generalises: *when a round documents a defect and fixes it at one site, census the siblings in
+the same statement.* **Observe the live repository as a fixture before cloning** — found §1, which no probe
+of `4be26bf8` could have; worth keeping as a standing first move. Seam probe (detector × driver). Trust-root
+probe (can the loop modify its own guard? — cleared). **Coverage note:** both productive classes were
+*textual-adjacency* classes, which says this unit was examined shallower than the `24SEC` family, not that it
+is sounder — a `gates/D0` round has far less executable surface, so different classes pay.
+
+**§4b:** not run — slower cadence, last run at pass 64; `24INTENT-P1` stands. Nothing here is a drift
+candidate: both rows serve `docs/03-METHOD.md` §2, the method every `docs/00` invariant is held by. **One
+data point for `24INTENT-P1`:** this round was entirely **instrument maintenance** — the loop repairing the
+loop — and §1 is the instrument breaking itself while doing so. Not drift, but a cost that belongs in the
+termination question Dave already holds.
+
+**Process:** two rows appended, no `Status` touched, no existing row edited. No `gates/` file and no product
+file written. Detail: `AUDIT-FINDINGS-2026-07-31-PROVER66.md`.

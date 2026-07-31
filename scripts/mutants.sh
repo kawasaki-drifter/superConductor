@@ -533,8 +533,42 @@ verify_coverage() {
     # including why the `.md` narrowing REVIEW-F-r13-1-24CITE-P2.md §4b asked for could not be applied on
     # its own. The third argument is the gate file, because livegate-ness is a property of the GATE, not of
     # the directory it sits in — gates/L2.4 holds both livegate and deterministic gates.
-    if [ "${id}" != "g" ] && id_evidence "${mut_dir}" "${id}" "${gate}"; then
-      continue # a mutant file prefixed by a gate id that actually identifies a gate — covered
+    # NARROWED 2026-07-31 (OPEN-FINDINGS 24MUT-P10, gates/D0 G0.3i, reviewer-gated). THE ID ROUTE NO LONGER
+    # DECIDES COVERAGE, AND THE PER-GATE CHECK BELOW IS NOW THE ONE RULE. It used to answer "does SOME mutant
+    # in this file's id family still apply" and then go on to the next FILE, skipping the only code in this
+    # function that ever asks whether a mutant NAMES this gate. So the verdict was REPORTED per gate and
+    # DECIDED per file: in a file holding two gates, one mutant naming the first certified the second.
+    #
+    # THE COST WAS EIGHT GATES TREE-WIDE, all reading COVERED with no mutant naming them, three of them in
+    # this very directory — one of which is the gate this unit's own contract credits with catching two of
+    # the reviewer's restore bugs. The deferral that let it stand (H-r17-3) accepted the collapse because "it
+    # errs toward MISSING": true of ROT, false of ABSENCE. The same mechanism is fail-SAFE in the direction
+    # that was enumerated and fail-OPEN in the direction that was not.
+    #
+    # WHAT SURVIVES OF THE ID ROUTE, and it is the one thing the per-GATE rule cannot express: PROSE for a
+    # livegate gate (24MUT-P2's carve-out). A note has no `.gate` beside it, so it can never name a gate, and
+    # for a gate CI cannot run at all it is the only evidence that can exist. id_evidence answers that case
+    # with a code of its own; every other answer it can give now falls through to the rule below.
+    #
+    # WHAT THIS DELIBERATELY DOES NOT DO: flag the whole file when one gate in it is uncovered. That passes a
+    # "the missing gate is named" assertion and is still wrong — it is F-r13-1's per-FILE collapse wearing
+    # the fix's uniform, and it sends the reviewer to re-author a mutant that is fine.
+    #
+    # AND THE ROT DIRECTION IS NOT LOST WITH IT, which was the thing to check before removing a fail-safe: a
+    # rotted mutant that NAMES a gate is denied below (G0.3g), a rot that names no gate leaves that gate with
+    # no applying mutant and so reaches the same line by the absence rule, and a rot whose pattern names
+    # nothing at all is what the apply sweep is for — coverage_and_rot runs both and reports the sweep first.
+    # MEASURED tree-wide before and after this change: the rot count is 0 on both sides, so nothing that was
+    # being caught by the removed answer stopped being caught.
+    # Reset per FILE, and it is not decoration: this script has no locals (POSIX sh), so a stale value from
+    # the previous gate file would answer a question about this one.
+    ie_rc=1
+    if [ "${id}" != "g" ]; then
+      id_evidence "${mut_dir}" "${id}" "${gate}"
+      ie_rc=$?
+      if [ "${ie_rc}" -eq 5 ]; then
+        continue # prose, for a gate CI cannot run — the one evidence no `.gate` will ever name
+      fi
     fi
     # Fallback for a WHOLE-DIR gate whose mutants use a dir-specific prefix, not the gate-file id:
     # gates/worthalook holds one gate file g_worthalook_test.go (id "g") but its mutants are named for
@@ -600,6 +634,22 @@ verify_coverage() {
     fi
     ngates="$(printf '%s\n' "${gt_names}" | grep -c '^Test')"
     if [ "${ngates}" -eq 0 ]; then
+      # WHERE NO GATE CAN BE NAMED, THE FILE IS THE ONLY GRANULARITY THERE IS, and this is the one place the
+      # id route still decides anything (24MUT-P10 narrowed it everywhere else; see its comment above). The
+      # rule below asks *which gate does this mutant name* — of a file that declares none, that question
+      # cannot be put at all, and the paragraph above already settles that in a ONE-gate-file directory
+      # "no gates found" is a fact about the directory rather than about the file. So id-prefixed evidence
+      # that still applies is the whole of what can be known here, and it is accepted rather than the unit
+      # being flagged for a mutant nobody could write a `.gate` for.
+      #
+      # MEASURED, and it is why this branch is here rather than a paragraph in a report: with the id route
+      # narrowed and this case not carved out, G0.3b's ANTI-VACUITY half went red — one gate file whose
+      # contents are a one-line comment, one recorded mutant that really applies, reported MISSING. That is
+      # "a runner that flags everything", which is the failure this project has shipped twice and which
+      # G0.2a and G0.3a exist for. The fix for a false COVER must not be delivered as a false ACCUSATION.
+      if [ "${gate_count}" -eq 1 ] && [ "${ie_rc}" -eq 0 ]; then
+        continue
+      fi
       if [ "${gate_count}" -eq 1 ]; then
         missing="${missing} ${id}"
       fi
@@ -693,6 +743,14 @@ gate_is_livegate() {
 # id_evidence: is there an id-prefixed mutant that counts as coverage for <gate file>? A `.sh` counts only
 # if its mutation still lands. A `.gate` is not evidence at all. Anything else — prose — counts only for a
 # livegate gate, the one case where there is genuinely nothing a CI run could apply.
+#
+# READ THIS FIRST, 2026-07-31 (24MUT-P10, gates/D0 G0.3i): ITS ANSWER NO LONGER DECIDES COVERAGE, except for
+# the prose case, which returns 5 and is the only answer its caller now acts on. Everything below this line
+# is the history of a route that used to short-circuit the per-GATE rule, and it is kept because the per-GATE
+# rule inherited every one of its lessons — the `.gate`-is-not-evidence rule, the applies-check, and the
+# `does EVERY mutant naming this gate still apply` question, which is now asked in one place instead of two.
+# What none of those lessons ever asked is whether a mutant NAMES the gate it is credited with, and at FILE
+# granularity that question cannot even be put. See verify_coverage's id-route comment for the eight gates.
 #
 # REWRITTEN 2026-07-30 (F-r16-1, builder, MEASURED — and the measurement is why the shape is not the one
 # REVIEW-F-r13-1-24CITE-P2.md §4b asked for). That row asked for one change: narrow the non-`.sh` arm to
@@ -798,8 +856,13 @@ id_evidence() {
   if [ "${ie_ok}" -eq 1 ]; then
     return 0
   fi
+  # 5, not 0, since 2026-07-31 (24MUT-P10, gates/D0 G0.3i). This is the ONE answer of this function that
+  # still decides anything on its own, and it needed a code of its own to say so: a caller must be able to
+  # act on "prose, for a gate CI cannot run" without also acting on "some mutant in the family applies",
+  # which is the answer that used to certify gates no mutant had ever named. The two are one return value
+  # apart and were one return value the same for two rounds.
   if [ "${ie_prose}" -eq 1 ] && gate_is_livegate "${ie_gate}"; then
-    return 0
+    return 5
   fi
   return 1
 }

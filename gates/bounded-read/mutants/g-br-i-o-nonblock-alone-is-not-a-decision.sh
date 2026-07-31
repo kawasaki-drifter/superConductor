@@ -60,6 +60,13 @@
 # G-BR-i's own RED arrived first as `FIXTURE FAILED` on the read-back's EAGAIN — the gate detecting the
 # defect and reporting it as its own fixture breaking. The builder found that (REPORT §4.3), it is his, and
 # the gate was amended at this acceptance so that a TOTAL consumption reports as the finding it is.
+#
+# RE-EXPRESSED at the 24SEC-2 acceptance (2026-07-31), INTENT UNCHANGED. 24SEC-2's containment half
+# made blobPath return (string, error), which forced the derivation out of argument position and broke
+# the BR-7 one-home witness line this script is pinned to. The builder predicted 2 casualties in
+# gates/STORE and measured 6 (these four are the tree-wide half it scoped out of the prediction, and it
+# said so). Re-pointed at the anchor as it now stands; the CLAIM is untouched --- verifyBlob still
+# reaches the one home, and this script still perturbs exactly that reach.
 set -eu
 
 s="services/inference/ollama_store.go"
@@ -74,7 +81,7 @@ if [ "$(grep -cF 'func (s *OllamaStore) verifyBlob(digest string) error {' "${s}
     echo "  against the source it targets; re-author it" >&2
     exit 1
 fi
-if [ "$(grep -cxF '	f, _, err := artefact.OpenRegular(s.blobPath(digest))' "${s}")" != "1" ]; then
+if [ "$(grep -cxF '	f, _, err := artefact.OpenRegular(path)' "${s}")" != "1" ]; then
     echo "mutant g-br-i-nonblock-only: the streaming open is not where this mutant expects it — ROTTED" >&2
     echo "  against the source it targets; re-author it" >&2
     exit 1
@@ -88,7 +95,7 @@ fi
 # The import is part of the mutation and it is part of the DEFECT'S HONESTY: reaching for the flag means
 # reaching for `syscall`, which is precisely the diff an engineer closing this row by hand would write.
 perl -0pi -e 's{\Q	"strings"\E\n}{\t"strings"\n\t"syscall"\n}' "${s}"
-perl -0pi -e 's{\Q	f, _, err := artefact.OpenRegular(s.blobPath(digest))\E\n}{\tf, err := os.OpenFile(s.blobPath(digest), os.O_RDONLY|syscall.O_NONBLOCK, 0) // MUTANT g-br-i-nonblock-only: \x23nosec G304 -- the digest is the store\x27s own\n}' "${s}"
+perl -0pi -e 's{\Q	f, _, err := artefact.OpenRegular(path)\E\n}{\tf, err := os.OpenFile(path, os.O_RDONLY|syscall.O_NONBLOCK, 0) // MUTANT g-br-i-nonblock-only: \x23nosec G304 -- the digest is the store\x27s own\n}' "${s}"
 
 # --- Verify against CODE, never against a comment ------------------------------------------------------
 # `verifyBlob`'s doc comment keeps the whole paragraph headed AND THE REFUSAL IS A DECISION, NOT A READ —
@@ -98,7 +105,7 @@ perl -0pi -e 's{\Q	f, _, err := artefact.OpenRegular(s.blobPath(digest))\E\n}{\t
 # comment.
 grep -qF 'MUTANT g-br-i-nonblock-only' "${s}" || {
     echo "mutant g-br-i-nonblock-only: marker absent" >&2; exit 1; }
-if grep -qF 'artefact.OpenRegular(s.blobPath(digest))' "${s}"; then
+if grep -qF 'artefact.OpenRegular(path)' "${s}"; then
     echo "mutant g-br-i-nonblock-only: the streaming read still goes through the one home — the mutation" >&2
     echo "  did not land" >&2
     exit 1

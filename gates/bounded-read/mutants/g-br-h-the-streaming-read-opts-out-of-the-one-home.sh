@@ -36,6 +36,13 @@
 # EFFECT: `VerifyArtefact` over an artefact whose layer blob is a FIFO with no peer DOES NOT RETURN within
 # G-BR-h's 8 s bound -> G-BR-h RED on its `!returned` branch. G-BR-e and G-BR-f stay GREEN: the whole-file
 # class still asks, and the asymmetry between them is what makes this RED attributable to BR-7.
+#
+# RE-EXPRESSED at the 24SEC-2 acceptance (2026-07-31), INTENT UNCHANGED. 24SEC-2's containment half
+# made blobPath return (string, error), which forced the derivation out of argument position and broke
+# the BR-7 one-home witness line this script is pinned to. The builder predicted 2 casualties in
+# gates/STORE and measured 6 (these four are the tree-wide half it scoped out of the prediction, and it
+# said so). Re-pointed at the anchor as it now stands; the CLAIM is untouched --- verifyBlob still
+# reaches the one home, and this script still perturbs exactly that reach.
 set -eu
 
 s="services/inference/ollama_store.go"
@@ -51,7 +58,7 @@ if [ "$(grep -cF 'func (s *OllamaStore) verifyBlob(digest string) error {' "${s}
     echo "  against the source it targets; re-author it" >&2
     exit 1
 fi
-if [ "$(grep -cxF '	f, _, err := artefact.OpenRegular(s.blobPath(digest))' "${s}")" != "1" ]; then
+if [ "$(grep -cxF '	f, _, err := artefact.OpenRegular(path)' "${s}")" != "1" ]; then
     echo "mutant g-br-h-unplumbed-stream: the streaming open is not where this mutant expects it — ROTTED" >&2
     echo "  against the source it targets; re-author it" >&2
     exit 1
@@ -60,7 +67,7 @@ fi
 # The `#nosec G304` annotation is added WITH the mutation, deliberately, and it is what the defect looked
 # like when it shipped: a variable path handed to `os.Open` under a one-line justification. Prover pass 49's
 # law cuts both ways — a suppression that ARRIVES with a change is a hypothesis nobody has tested either.
-perl -0pi -e 's{\Q	f, _, err := artefact.OpenRegular(s.blobPath(digest))\E\n}{\tf, err := os.Open(s.blobPath(digest)) // MUTANT g-br-h-unplumbed-stream: \x23nosec G304 -- the digest is the store\x27s own\n}' "${s}"
+perl -0pi -e 's{\Q	f, _, err := artefact.OpenRegular(path)\E\n}{\tf, err := os.Open(path) // MUTANT g-br-h-unplumbed-stream: \x23nosec G304 -- the digest is the store\x27s own\n}' "${s}"
 
 # --- Verify against CODE, never against a comment ------------------------------------------------------
 # `verifyBlob`'s doc comment — the longest in the file — states BR-7 in full, cites 24COST-P7, names the three
@@ -69,7 +76,7 @@ perl -0pi -e 's{\Q	f, _, err := artefact.OpenRegular(s.blobPath(digest))\E\n}{\t
 # above a function that opens the blob itself. docs/04 #5. Nothing below reads a comment.
 grep -qF 'MUTANT g-br-h-unplumbed-stream' "${s}" || {
     echo "mutant g-br-h-unplumbed-stream: marker absent" >&2; exit 1; }
-if grep -qF 'artefact.OpenRegular(s.blobPath(digest))' "${s}"; then
+if grep -qF 'artefact.OpenRegular(path)' "${s}"; then
     echo "mutant g-br-h-unplumbed-stream: the streaming read still goes through the one home — the" >&2
     echo "  mutation did not land" >&2
     exit 1

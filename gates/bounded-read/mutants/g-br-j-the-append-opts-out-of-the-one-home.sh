@@ -38,6 +38,13 @@
 #   RED   G-BR-j/a_fifo_with_a_reader…       the audit line arrives in a pipe the appliance does not own
 #   green G-BR-j/an_ordinary_log…            the anti-vacuity arm — an ordinary log still works
 #   green G-BR-a…G-BR-i                      the read side is untouched; this RED is the APPEND's
+#
+# RE-EXPRESSED at the 24SEC-2 acceptance (2026-07-31), INTENT UNCHANGED. 24SEC-2's containment half
+# made blobPath return (string, error), which forced the derivation out of argument position and broke
+# the BR-7 one-home witness line this script is pinned to. The builder predicted 2 casualties in
+# gates/STORE and measured 6 (these four are the tree-wide half it scoped out of the prediction, and it
+# said so). Re-pointed at the anchor as it now stands; the CLAIM is untouched --- verifyBlob still
+# reaches the one home, and this script still perturbs exactly that reach.
 set -eu
 
 s="core/artefact/open.go"
@@ -95,7 +102,7 @@ if ! grep -qF 'return openDecided(path, os.O_RDONLY, 0, "read")' "${s}"; then
     echo "mutant g-br-j-unplumbed-append: over-applied — OpenRegular's use of the one home was disturbed" >&2
     exit 1
 fi
-if ! grep -qF 'f, _, err := artefact.OpenRegular(s.blobPath(digest))' services/inference/ollama_store.go; then
+if ! grep -qF 'f, _, err := artefact.OpenRegular(path)' services/inference/ollama_store.go; then
     echo "mutant g-br-j-unplumbed-append: over-applied — verifyBlob's use of the one home was disturbed" >&2
     exit 1
 fi

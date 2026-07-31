@@ -18,7 +18,13 @@
 # content-presence teeth are removed, exactly what G-STOREh guards.
 set -eu
 
-perl -0pi -e 's/\t\tinfo, err := os\.Stat\(s\.blobPath\(b\.Digest\)\)\n\t\tif err != nil \|\| info\.Size\(\) == 0 \{/\t\t_, err := os.Stat(s.blobPath(b.Digest))\n\t\tif err != nil {/' services/inference/ollama_store.go
+# RE-EXPRESSED at the 24SEC-2 acceptance (2026-07-31), INTENT UNCHANGED. blobPath now returns
+# (string, error) — the containment half of 24SEC-2 — so `os.Stat(s.blobPath(b.Digest))` no longer
+# exists as a line and this mutant had ROTTED (--verify-applies: "the Size()>0 guard is still present").
+# The target is now the two-line stat that follows the derivation. Note `_, err = os.Stat(path)` uses
+# plain `=`, not `:=`: `err` is already declared by the blobPath derivation above it and `_` is not a
+# new variable, so `:=` would be a compile error — and a compile-red mutant proves nothing (docs/04 #3).
+perl -0pi -e 's/\t\tinfo, err := os\.Stat\(path\)\n\t\tif err != nil \|\| info\.Size\(\) == 0 \{/\t\t_, err = os.Stat(path)\n\t\tif err != nil {/' services/inference/ollama_store.go
 
 # Verify against CODE (docs/04 #5): the Size()>0 guard must be gone AND the bare-stat form restored.
 # Comments are not evidence — grep the actual predicate.
@@ -26,7 +32,7 @@ if grep -q 'info.Size() == 0' services/inference/ollama_store.go; then
     echo "gstoreh: the Size()>0 guard is still present — mutation did not apply" >&2
     exit 1
 fi
-if ! grep -q '_, err := os.Stat(s.blobPath(b.Digest))' services/inference/ollama_store.go; then
+if ! grep -q '_, err = os.Stat(path)' services/inference/ollama_store.go; then
     echo "gstoreh: the bare-stat presence form was not restored — mutation did not apply" >&2
     exit 1
 fi

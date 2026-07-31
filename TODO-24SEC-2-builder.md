@@ -86,11 +86,39 @@ Changing `blobPath` to `(string, error)` forces `Available`'s per-blob line to s
 | `gstoref` | `if len(blobs) == 0 {` | **SURVIVES** — kept verbatim, and still reached (a blobless manifest has no digest to validate) |
 | `gstoreb`, `gstorec`, `gstoreg`, `gstorei`, `gstorej` | untouched sites | **SURVIVE** |
 
-**Predicted: 2 rot, 8 live.** This is the same pair, at the same line, that the `23GATE-F1` `Size()>0`
-reshape rotted — recorded in this CONTRACT's own change log. A mutant is not a frozen gate and I must not
-touch `gates/`; the reviewer re-expresses them at acceptance. **I do not route around the reviewer's stated
-shape to save them** — `blobPath` returning `(string, error)` is ONE HOME for the derivation, and a second
-checked-variant beside an unchecked one is the two-resolvers defect this CONTRACT already closed once (F2).
+**Predicted: 2 rot, 8 live. MEASURED: 2 rot, 8 live in `gates/STORE` — prediction met.** This is the same
+pair, at the same line, that the `23GATE-F1` `Size()>0` reshape rotted — recorded in this CONTRACT's own
+change log. A mutant is not a frozen gate and I must not touch `gates/`; the reviewer re-expresses them at
+acceptance. **I do not route around the reviewer's stated shape to save them** — `blobPath` returning
+`(string, error)` is ONE HOME for the derivation, and a second checked-variant beside an unchecked one is
+the two-resolvers defect this CONTRACT already closed once (F2).
+
+**But the prediction was INCOMPLETE. See §4b.**
+
+## 4b. Where the prediction was WRONG — four more, in another unit
+
+I scoped the casualty prediction to `gates/STORE/mutants/` and that was the error. `verifyBlob`'s open line
+is an anchor for **four mutants in `gates/bounded-read`**, and I found them only by sweeping tree-wide
+*after* the change — the standing law (*rot crosses UNIT boundaries*, `REVIEWER 24COST-P7`) applied one step
+too late to have been a prediction.
+
+| mutant | relationship to the line | measured |
+|---|---|---|
+| `g-br-h-the-streaming-read-opts-out-of-the-one-home` | **mutates** `\tf, _, err := artefact.OpenRegular(s.blobPath(digest))` (exact-line `grep -cxF` precondition) | ROTTED |
+| `g-br-i-o-nonblock-alone-is-not-a-decision` | **mutates** the same line | ROTTED |
+| `g-br-f-nothing-asks-what-it-opened` | mutates `core/artefact/open.go`; **asserts that line as the BR-7 one-home witness** | ROTTED — *"over-applied — verifyBlob's use of the one home (BR-7) was disturbed"* |
+| `g-br-j-the-append-opts-out-of-the-one-home` | same — mutates elsewhere, **witnesses that line** | ROTTED — same message |
+
+**Total measured casualties: 6** — `gstored`, `gstoreh` (STORE) + the four above (bounded-read).
+`gates/L1.3` 9/9 and `gates/loadverify` 5/5 still apply.
+
+**It is STRUCTURAL, and no shape available to me avoids it.** BR-7's "one home" invariant is *expressed as
+that exact source line* in four places. Any containment check at the derivation that reaches `verifyBlob`
+forces `blobPath` to return an error, which forces the call out of argument position, which breaks the line.
+The only shape that preserves all six is containment checked at `loadManifest` beside the shape rule — which
+is **not** what the row directed, and which loses the property the row wanted (a guard at the derivation,
+inherited by every caller). **I followed the row.** The trade is in `## HOLES` for the reviewer, who owns the
+mutants and did not have this cost in view when writing it.
 
 ## 5. Two textual traps found by reading the mutants, not by reasoning
 

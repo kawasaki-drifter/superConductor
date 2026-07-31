@@ -510,6 +510,79 @@ alternatives_resolve_to_one() {
   return 0
 }
 
+# run_pattern_heads: a `-run` pattern rewritten as THE SET OF TOP-LEVEL TEST NAMES IT SELECTS — every
+# top-level alternative reduced to its own first `/`-segment, the segments re-joined with `|`.
+#
+#   A/whole|B      -> A|B          B|A/whole -> B|A          A/whole -> A          A|B -> A|B
+#
+# 24MUT-P14 arm A, gates/D0 G0.3p (reviewer-gated 2026-07-31, authored before this function existed).
+#
+# THE DEFECT THIS CLOSES, and it is a defect in 24MUT-P12's own fix, one round old. That fix took care over
+# the ENGINE — `grep -E` on both sides, one engine one answer — and left the DECOMPOSITION split:
+# alternatives_resolve_to_one above splits the top-level alternation FIRST and then takes `%%/*` of each
+# alternative, while the line it guards (verify_coverage's per-gate `grep -Eq`) took `%%/*` of the WHOLE
+# pattern and discarded every alternative after the first `/`. So the guard and the line it guards read one
+# `.gate` file differently: `A/whole|B` credited both gates in the pre-pass and only `A` at the decision,
+# and B was reported MISSING while `--apply` on byte-identical input certified the same mutant RED.
+# **And the verdict turned on WORD ORDER** — `B|A/whole` has no `/` before its first alternative ends, so
+# `%%/*` left `B|A`, which matches both, and the same claim in the other spelling read COVERED.
+#
+# THE ORACLE IS `go test` ITSELF and the prover executed it — seven discriminating patterns against a
+# mutated scratch package (AUDIT-FINDINGS-2026-07-31-PROVER56.md §1):
+#
+#   A/whole|B -> both run      ZZZNOSUCH/whole|B -> B runs      A/whole|ZZZNOSUCH -> A runs
+#   A/who|le|B -> both run     A/nosuchsub -> A runs and PASSES
+#
+# The only rule that fits all seven is *split the top-level alternation first, then take each alternative's
+# first `/`-segment* — which is the rule alternatives_resolve_to_one was already applying. This function is
+# that one rule, named once, so that both halves can be made to call it instead of each open-coding a cut.
+#
+# WHY IT RETURNS A PATTERN AND NOT A LIST. The consumer is a `grep -Eq` that asks *does this gate name match*
+# of one gate at a time, and it is the verbatim anchor of gates/D0/mutants/g03i2-any-mutant-covers-any-gate.sh
+# (a whole-file `grep -cF`, eight-space indent included). Rewriting it into a loop over alternatives would rot
+# that mutant for no behavioural gain; a `|`-joined pattern asks the identical question and leaves the line
+# byte-identical. The heads carry no `/` by construction, so the `${p%%/*}` still written on that line is the
+# identity — see the note there, which records that the operator is now inert rather than leaving it to read
+# as if it were still deciding something.
+#
+# `grep -E`'s alternation, not a shell loop, is also the SAME ENGINE the pre-pass counts with, so the two
+# halves cannot disagree about what one head matches — the property 24MUT-P12's header stated and this row
+# extends from the engine to the decomposition.
+#
+# ZERO ALTERNATIVES yields the empty pattern, exactly as `${p%%/*}` did for an empty `.gate` file: `grep -Eq
+# ""` is true of every name. Nothing reaches the decision in that state — alternatives_resolve_to_one refuses
+# a zero-alternative pattern (H-r21-1, G0.3n) and the caller skips every `.gate` it refused — and this
+# function does not re-litigate it, because a second, differently-worded refusal is a second rule.
+#
+# AN ALTERNATIVE WHOSE `/` FALLS INSIDE A BRACKET OR GROUP (`A(x/y)`) is cut to an unparseable head, and the
+# joined pattern is then unparseable too, so `grep -E` fails and the mutant names NO gate. That is the same
+# fail-safe direction, reached by the same cut, as the pre-pass — which refuses the file first, so the case
+# is unreachable from the decision. Consistent by construction rather than by two matching accidents.
+#
+# PROVEN TO BITE BEFORE IT WAS TRUSTED (the standing rule), ten inputs, each read — see REPORT-r23 §2.
+run_pattern_heads() {
+  rph_pat="$1"
+  rph_out=""
+  rph_first=1
+  rph_oifs="${IFS}"
+  # Split on NEWLINE only, for alternatives_resolve_to_one's reason: an alternative may legitimately
+  # contain blanks, and the default IFS would tear one in half.
+  IFS='
+'
+  # shellcheck disable=SC2046
+  set -- $(top_alternatives "${rph_pat}")
+  IFS="${rph_oifs}"
+  for rph_a in "$@"; do
+    if [ "${rph_first}" -eq 1 ]; then
+      rph_out="${rph_a%%/*}"
+      rph_first=0
+    else
+      rph_out="${rph_out}|${rph_a%%/*}"
+    fi
+  done
+  printf '%s\n' "${rph_out}"
+}
+
 # enumerable_or_refuse: the coverage check's ONE PREMISE is that it can enumerate the gates of the directory
 # it was handed. Where it cannot, the only honest answer is a REFUSAL — never the success line.
 #
@@ -864,7 +937,20 @@ ${ug_names}"
         esac
         # -run patterns are unanchored regexes, '/'-split per subtest level; the top-level segment is
         # what selects the Test function (gates/verbs-substance declares Top/Sub patterns).
-        p="$(head -1 "${gf}")"
+        #
+        # 24MUT-P14 arm A, gates/D0 G0.3p: A PATTERN HAS AS MANY TOP-LEVEL SEGMENTS AS IT HAS TOP-LEVEL
+        # ALTERNATIVES, and the alternation is split FIRST. `A/whole|B` names two gates and `go test -run`
+        # runs both; `${p%%/*}` of the whole pattern is `A`, so B was reported MISSING while `--apply`
+        # certified the same mutant RED — and the verdict moved when the two alternatives were SWAPPED.
+        # run_pattern_heads is the one decomposition, shared with the pre-pass that guards this line.
+        #
+        # SO `${p%%/*}` BELOW IS NOW THE IDENTITY, and this comment is the record of that rather than a
+        # reader's discovery: run_pattern_heads returns the heads already cut, joined by `|`, and no head
+        # can contain a `/`. The cut is left on the line because that line is the verbatim anchor of
+        # gates/D0/mutants/g03i2-any-mutant-covers-any-gate.sh — rewriting it rots a live mutant and buys
+        # no behaviour. If a later round has reason to touch the line anyway, DELETE the cut with it; an
+        # operator kept only for an anchor must not outlive the anchor.
+        p="$(run_pattern_heads "$(head -1 "${gf}")")"
         printf '%s\n' "${t}" | grep -Eq "${p%%/*}" || continue
         # This mutant names this gate. Now: does it still apply? ONLY 0 is evidence — 1 is ROTTED or
         # self-mutating, 3 is a NO-OP, 4 is a tree that did not come back. See mutant_applies.

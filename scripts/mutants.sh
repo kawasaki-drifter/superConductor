@@ -16,9 +16,14 @@
 #   --apply-all <gatesdir>       CI pass: apply every gate-tagged mutant; livegate ones are DEFERRED to the box
 #   --apply-live <gatesdir>      box pass: apply every recorded mutant, including //go:build livegate ones
 #                                (needs Ollama + provisioning/loadout.json). Run by hand where the hardware is.
-#   --exam-residue               exit 1 iff HEAD is an interrupted exam's temp-commit, naming it; 0 = clean.
-#                                It asks HEAD, not the worktree — the residue is a COMMIT and `git status`
-#                                reports clean over it (24RUN-P11). drive.sh refuses to start a round on one.
+#   --exam-residue               exit 1 iff an interrupted exam's temp-commit has entered this repository's
+#                                history SINCE THE LAST RECORDED CLEAN POINT, naming it; 0 = clean.
+#                                It asks the REPOSITORY, not the worktree — the residue is a COMMIT and
+#                                `git status` reports clean over it (24RUN-P11) — and it asks a RANGE, not
+#                                HEAD alone, because the driver's own in-round commits bury it (24RUN-P12).
+#                                drive.sh refuses to start a round on one.
+#   --exam-clear                 record HEAD as the last known clean point: the deliberate act that closes
+#                                an incident, and the only thing that moves the bound above.
 #   --exam-mark <name>           create that residue, by this runner's own temp-commit path, so the marker
 #                                cannot drift in one of the two places unobserved.
 #
@@ -81,30 +86,167 @@ exam_temp_commit() {
       && git commit --no-verify -q -m "$(exam_marker "${etc_name}")" -- ${etc_paths} )
 }
 
-# --exam-residue — exit 1 iff the REPOSITORY carries an interrupted exam's residue, naming it.
+# --- THE BOUND (OPEN-FINDINGS 24RUN-P12) --------------------------------------------------------
 #
-# It asks HEAD, never `git status`: the residue lives in a commit, and the worktree is clean. THE
-# BOUND IS DELIBERATE and is stated rather than glossed — this answers about HEAD and not about
-# HEAD's ancestors. Once an honest round has committed on top, the marker is no longer at HEAD and
-# this says clean, while the mutation is still live in the tree. The wider scan is not free: a
-# detector that answers about HISTORY is permanently red the moment such a commit exists, including
-# after a human has repaired the tree, and its consumer is a guard whose job is to refuse to START an
-# unmanned loop. drive.sh:135-139 records what a guard that fires unconditionally costs. HEAD is what
-# that guard needs, it names a commit an operator can act on, and it cannot become permanent.
+# THE HEAD-ONLY BOUND WAS DESTROYED BY THE DETECTOR'S OWN CALLER. The bound was stated deliberately
+# and justified on the ground that the consumer is a guard which refuses to START a round — which
+# assumes the residue SURVIVES TO THE NEXT ROUND START. It does not: drive.sh commits at the reviewer
+# stage and again at the prover stage, IN THE SAME ROUND, so HEAD moves off the residue before the
+# guard can be asked again. MEASURED at 4be26bf8: --exam-mark → rc=1; one honest commit → rc=0, while
+# `git show HEAD:.exam-residue` still returned the payload. AND IT HAPPENED HERE — cf0d1d0a was
+# buried by 9591c320, carrying a mutation that made rot silently UNDER-report tree-wide.
+#
+# So the question is asked over a RANGE. The range is the whole design problem, because both obvious
+# answers are measurably wrong in THIS repository:
+#
+#   HEAD-only          is the defect above.
+#   the whole ancestry  is PERMANENTLY RED here: cf0d1d0a is in main's ancestry and history is not
+#                       being rewritten. A guard that can never go green is a guard everyone learns
+#                       to pass with --force.
+#
+# The answer is a LAST RECORDED CLEAN POINT, moved by a deliberate act (--exam-clear) and by nothing
+# else. It lives in the git directory, NOT in the tree: recording it must not be a commit, or the act
+# of closing an incident lands inside the very history being scanned, and the loop's own `git add`
+# stages would sweep it. It is per-clone, and that is the honest scope — "this clone has been
+# inspected and declared clean" is not a fact about the project.
+#
+# ABSENCE OF A CLEAN POINT IS NOT CLEANLINESS. With none recorded — a fresh clone, a wiped git dir, a
+# renamed file, a value that no longer resolves — the scan widens to the WHOLE history rather than
+# narrowing to nothing. Fail-safe for the thing the detector exists to find; the escape is an act.
+exam_clean_point_file() {
+  ecpf_dir="$(cd "${root}" && git rev-parse --absolute-git-dir 2>/dev/null)"
+  [ -n "${ecpf_dir}" ] || return 1
+  printf '%s/exam-clean-point' "${ecpf_dir}"
+}
+
+# The recorded clean point, or EMPTY. Empty means "no bound", never "clean" — see above. A recorded
+# value that does not resolve to a commit in THIS repository is treated as absent for the same
+# reason: a stale or forged bound must widen the scan, not silence it.
+exam_clean_point() {
+  ecp_file="$(exam_clean_point_file)" || return 0
+  [ -f "${ecp_file}" ] || return 0
+  ecp_rec="$(tr -d ' \t\n\r' < "${ecp_file}" 2>/dev/null)"
+  [ -n "${ecp_rec}" ] || return 0
+  ecp_ok="$(cd "${root}" && git rev-parse --verify --quiet "${ecp_rec}^{commit}" 2>/dev/null)"
+  [ -n "${ecp_ok}" ] || return 0
+  printf '%s' "${ecp_ok}"
+}
+
+# --exam-residue — exit 1 iff an interrupted exam's residue has entered this repository's history
+# SINCE THE LAST RECORDED CLEAN POINT, naming every one it finds.
+#
+# It asks the REPOSITORY, never `git status`: the residue lives in a commit and the worktree is clean
+# (24RUN-P11, and that is still the whole finding). It asks a RANGE, never HEAD alone (24RUN-P12).
+# Exit 0 = clean, 1 = residue, 2 = the question could not be answered — and 2 is never read as 0.
 exam_residue() {
-  er_subject="$(cd "${root}" && git log -1 --format=%s 2>/dev/null)"
-  case "${er_subject}" in
+  er_head="$(cd "${root}" && git rev-parse --verify --quiet HEAD 2>/dev/null)"
+  if [ -z "${er_head}" ]; then
+    # No commits at all. Nothing can have been buried in an empty history, and this is the one
+    # honest "clean" that does not depend on a bound.
+    return 0
+  fi
+
+  er_bound="$(exam_clean_point)"
+  if [ -n "${er_bound}" ]; then
+    er_range="${er_bound}..HEAD"
+    er_scope="the commits since the last recorded clean point (${er_bound})"
+  else
+    er_range="HEAD"
+    er_scope="THE WHOLE HISTORY — no clean point has ever been recorded in this clone"
+  fi
+
+  # THE LINE BELOW CARRIES THE HEAD-vs-HISTORY DECISION, and it is the one an exam mutant must
+  # perturb to keep 24RUN-P11's property honest: it is both the REPOSITORY read (rather than the
+  # worktree) and the RANGE read (rather than HEAD alone).
+  er_log="$(cd "${root}" && git log --format='%H %s' "${er_range}" 2>&1)"
+  er_rc=$?
+  if [ "${er_rc}" -ne 0 ]; then
+    echo "mutants: --exam-residue could not read this repository's history (git exit ${er_rc})." >&2
+    echo "         REFUSING TO ANSWER. This is not 'clean' — a detector that cannot run is not a" >&2
+    echo "         detector, and the quiet version of that is the one this project keeps paying for." >&2
+    printf '%s\n' "${er_log}" >&2
+    return 2
+  fi
+
+  # BOTH LOOPS READ FROM A HERE-DOCUMENT RATHER THAN A PIPE OR A COMMAND SUBSTITUTION, and neither is
+  # a style choice. (1) An unquoted `case` pattern's `)` inside `$( … )` is MIS-PARSED by bash 3.2,
+  # which is /bin/sh on this platform — and `sh -n` does NOT catch it, because the body of a command
+  # substitution is not parsed until it is executed. MEASURED: `sh -n` clean, every call
+  # `syntax error`. That is a validity check that passes over a file which cannot run. (2) A `while`
+  # on the right of a pipe runs in a SUBSHELL, so anything it accumulates is discarded at the `done`.
+  er_hits=""
+  while IFS= read -r er_line; do
+    case "${er_line#* }" in
+      "${exam_marker_prefix}"*) er_hits="${er_hits}${er_line}
+" ;;
+    esac
+  done <<EOF
+${er_log}
+EOF
+  [ -n "${er_hits}" ] || return 0
+
+  echo "EXAM RESIDUE: an interrupted exam's temp-commit is IN THIS REPOSITORY'S HISTORY."
+  echo "  scanned: ${er_scope}"
+  while IFS= read -r er_line; do
+    [ -n "${er_line}" ] || continue
+    er_sha="${er_line%% *}"
+    er_subj="${er_line#* }"
+    er_name="${er_subj#"${exam_marker_prefix}"}"
+    if [ "${er_sha}" = "${er_head}" ]; then
+      echo "  commit:  ${er_sha}   (and it is HEAD)"
+    else
+      echo "  commit:  ${er_sha}   (BURIED — honest work has been committed on top of it)"
+    fi
+    echo "  subject: ${er_subj}"
+    echo "  mutant:  ${er_name}"
+  done <<EOF
+${er_hits}
+EOF
+  echo "  \`git status\` is clean and will stay clean; that is the finding, not a symptom."
+  echo "  Inspect each (\`git show <commit>\`) before undoing it — they carry real mutations."
+  echo "  When the tree has been repaired, close the incident deliberately:"
+  echo "      sh scripts/mutants.sh --exam-clear"
+  return 1
+}
+
+# --exam-clear — record HEAD as the last known clean point. The deliberate act, and the ONLY thing
+# that moves the bound.
+#
+# It refuses at a residue HEAD. Declaring the repository clean while parked on the mutation is the
+# fake-control shape docs/04 records: the control still runs, still reports, and cannot fail. It
+# cannot stop someone committing on top and then clearing — nothing can — but it will not do it in
+# one step and call it a repair.
+exam_clear() {
+  ec_file="$(exam_clean_point_file)"
+  if [ -z "${ec_file}" ]; then
+    echo "mutants: --exam-clear cannot locate this repository's git directory, so there is nowhere" >&2
+    echo "         to record a clean point. Refusing to report success." >&2
+    return 2
+  fi
+  ec_head="$(cd "${root}" && git rev-parse --verify --quiet HEAD 2>/dev/null)"
+  if [ -z "${ec_head}" ]; then
+    echo "mutants: --exam-clear needs a commit to record and HEAD does not resolve." >&2
+    return 2
+  fi
+  ec_subject="$(cd "${root}" && git log -1 --format=%s 2>/dev/null)"
+  case "${ec_subject}" in
     "${exam_marker_prefix}"*)
-      er_name="${er_subject#"${exam_marker_prefix}"}"
-      echo "EXAM RESIDUE: HEAD is an interrupted exam's temp-commit — the mutation is IN HISTORY."
-      echo "  commit:  $(cd "${root}" && git rev-parse HEAD)"
-      echo "  subject: ${er_subject}"
-      echo "  mutant:  ${er_name}"
-      echo "  \`git status\` is clean and will stay clean; that is the finding, not a symptom."
-      echo "  Inspect it (\`git show HEAD\`) before undoing it — it carries a real mutation."
+      echo "mutants: --exam-clear REFUSES — HEAD is itself an interrupted exam's temp-commit." >&2
+      echo "         subject: ${ec_subject}" >&2
+      echo "         Repair the tree first. A clean point recorded here would declare the mutation" >&2
+      echo "         clean rather than remove it, which is a control that cannot fail." >&2
       return 1
       ;;
   esac
+  if ! printf '%s\n' "${ec_head}" > "${ec_file}"; then
+    echo "mutants: --exam-clear could not write ${ec_file}" >&2
+    return 1
+  fi
+  echo "EXAM CLEAN POINT RECORDED: ${ec_head}"
+  echo "  subject: ${ec_subject}"
+  echo "  --exam-residue now asks about the commits AFTER this one. Anything already in the"
+  echo "  ancestry is declared inspected — which is what makes the bound a decision and not a"
+  echo "  default. It lives in the git directory, so it is per-clone and is never committed."
   return 0
 }
 
@@ -1999,11 +2141,13 @@ case "${1:-}" in
   --apply-all)       apply_all "${2:-}" ci ;;
   --apply-live)      apply_all "${2:-}" live ;;
   --exam-residue)    exam_residue; exit $? ;;
+  --exam-clear)      exam_clear; exit $? ;;
   --exam-mark)       exam_mark "${2:-}"; exit $? ;;
   *)
     echo "usage: mutants.sh --calibrate <fixture> | --verify-coverage <dir> | --verify-applies <dir> |" >&2
     echo "       --apply <mutant> | --apply-all <dir> (CI, defers livegate) | --apply-live <dir> (box)" >&2
-    echo "       --exam-residue (is HEAD an interrupted exam's commit?) | --exam-mark <name>" >&2
+    echo "       --exam-residue (has a residue entered history since the last clean point?) |" >&2
+    echo "       --exam-clear (record HEAD as that clean point) | --exam-mark <name>" >&2
     exit 2
     ;;
 esac

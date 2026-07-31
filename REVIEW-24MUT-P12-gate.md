@@ -137,7 +137,7 @@ no unit was refused, and nothing rotted. **That is the correct state for a gate 
 
 **`G0.3c` PASSED in that run**, which means `--apply-all gates/D0` was executed end to end and all 58
 recorded mutants still made their gates RED with a GREEN baseline. The new gate is red in the package and
-did not disturb that: no existing `.gate` pattern in `gates/D0` selects `TestG03m*` (checked — all 50 D0
+did not disturb that: no existing `.gate` pattern in `gates/D0` selects `TestG03m*` (checked — all 58 D0
 patterns are full gate names), so no mutant inherited a red gate through its selection. This is the failure
 mode `24RUN-P1`/`G0.3d` exists for and it was checked rather than assumed.
 

@@ -46,6 +46,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"testing"
 
 	"superconductor/services/inference"
@@ -54,7 +55,10 @@ import (
 // G-STOREn — A NAMED BLOB MUST BE READ FROM AN OBJECT INSIDE THE BLOB DIRECTORY, NOT FROM A NAME
 // THAT MERELY SPELLS ONE.
 //
-// Two arms, because the defect has two faces and a fix could close one and leave the other:
+// Three arms. The first two are the finding's two faces — a fix could close one and leave the other,
+// and the two mutants beside this gate red them SEPARATELY, which is the measurement that says both
+// halves have teeth. The third was added at the 24SEC-3 acceptance on the builder's H-24SEC-3-4 and
+// is a strengthening; its reason is in gates/STORE/CONTRACT.md per docs/03 §6.
 //
 //	(1) MISMATCHED — the manifest states a well-formed digest the canary does not hash to. The store
 //	    must not stat it into availability, and its refusal must not carry the canary's sha256. This
@@ -64,6 +68,12 @@ import (
 //	    store here: today VerifyArtefact returns nil and the load-time act reports SUCCESS over bytes
 //	    outside the root. This is the arm a containment fix that only improved error messages would
 //	    fail, so it is what makes arm (1)'s red mean something.
+//	(3) ENTRY KIND — a DIRECTORY and a NAMED PIPE at well-formed blob paths. The name must denote a
+//	    REGULAR FILE, not merely something that exists: before 24SEC-3 a directory there read as
+//	    Available==true while VerifyArtefact refused it, which is docs/04 #6 and 23STORE-F1/F2's
+//	    *whatever is Available is Openable* broken at the blob level. It is a separate perturbable
+//	    clause from arms 1 and 2 — the mutation that narrows the kind refusal to *is a symlink*
+//	    leaves both of them green — so it needs its own arm and it has its own mutant.
 //
 // BOTH HALVES: an ordinary regular-file blob in THE SAME STORE must stay available, resolve and
 // verify. A fix that refused every blob, or one that refused everything in a store containing a
@@ -175,6 +185,79 @@ func TestGStoreN_ASymlinkedBlobIsNotReadThroughToOutsideTheRoot(t *testing.T) {
 			"whose bytes were never under the store root %q; they were read through a symlink from %q. "+
 			"docs/01 §2.3 makes verification the load-time act, and this is that act certifying an "+
 			"artefact the appliance does not hold.", matchedTag, store, canary)
+	}
+
+	// ---- ARM 3: the entry KIND at a well-formed blob name (added at the 24SEC-3 acceptance). ----
+	//
+	// A FROZEN GATE GAINED AN ARM, ON THE BUILDER'S H-24SEC-3-4, AND THE REASON IS RECORDED IN
+	// gates/STORE/CONTRACT.md PER docs/03 §6. It is a STRENGTHENING: nothing above was weakened,
+	// removed or relaxed, and the fix that made arms 1 and 2 green makes this arm green too.
+	//
+	// WHAT IT OBSERVES, AND WHY IT IS NOT REDUNDANT WITH ARMS 1 AND 2. Before 24SEC-3, os.Stat on a
+	// DIRECTORY planted at blobs/sha256-<64 hex> returned Size()>0, so Available reported TRUE while
+	// VerifyArtefact refused it — docs/04 #6, and a violation of 23STORE-F1/F2's *whatever is
+	// Available is Openable* one level below G-STOREf's blobless-manifest guard. statBlob closes that
+	// as a side effect of asking the right question, and the builder flagged it as an un-observed
+	// improvement riding on an observed one (24MUT-P10's shape) rather than letting it pass.
+	//
+	// THE MUTATION THIS ARM EXISTS FOR IS CONCRETE AND SHIPPABLE, and no other gate in the tree can
+	// see it: narrow statBlob's refusal from *not a regular file* to *is a symbolic link*. That is
+	// what an engineer who reads 24SEC-3 as "the symlink row" writes. Arms 1 and 2 stay GREEN under
+	// it — the symlink is still refused — and the directory walks back in. gstoren-the-entry-kind-
+	// question-is-narrowed is that mutation, and it reds THIS ARM ALONE.
+	//
+	// THE FIFO'S REFUSAL IS OVER-DETERMINED TODAY AND THIS GATE SAYS SO RATHER THAN TAKING CREDIT
+	// FOR IT: a fifo Lstats as 0 bytes, so Available's Size()>0 clause (G-STOREh's) refuses it even
+	// with the kind question gone. It is asserted anyway because it is required behaviour and
+	// because the two clauses are separately perturbable, but the arm's TEETH are the directory.
+	dirDigest := "sha256:" + strings.Repeat("cd", 32)
+	dirTag := "olmo3-directory-at-a-blob-name"
+	if err := os.MkdirAll(filepath.Join(blobPath(store, dirDigest), "child"), 0o755); err != nil {
+		t.Fatalf("FIXTURE BROKEN, not a verdict: plant a directory at the blob name: %v", err)
+	}
+	dirManifest := writeManifestNaming(t, store, dirTag, []jsonLayer{
+		{MediaType: mtModel, Digest: dirDigest, Size: len(secret)},
+	})
+	dirPin := inference.LoadoutPin(sha256Hex(dirManifest))
+
+	fifoDigest := "sha256:" + strings.Repeat("ef", 32)
+	fifoTag := "olmo3-fifo-at-a-blob-name"
+	if err := syscall.Mkfifo(blobPath(store, fifoDigest), 0o600); err != nil {
+		t.Fatalf("FIXTURE BROKEN, not a verdict: plant a fifo at the blob name: %v", err)
+	}
+	fifoManifest := writeManifestNaming(t, store, fifoTag, []jsonLayer{
+		{MediaType: mtModel, Digest: fifoDigest, Size: len(secret)},
+	})
+	fifoPin := inference.LoadoutPin(sha256Hex(fifoManifest))
+
+	// FIXTURE SELF-CHECK — a directory whose Size() is 0 would make this arm pass off the size clause
+	// with the kind question absent, and the arm would certify nothing (docs/04 #3 wearing a gate's
+	// clothes). Measured on APFS the entry is 64-96 bytes; assert it rather than assume it.
+	if fi, err := os.Lstat(blobPath(store, dirDigest)); err != nil || !fi.IsDir() || fi.Size() == 0 {
+		t.Fatalf("FIXTURE BROKEN, not a verdict: the planted directory at %q lstats as (isDir=%v, "+
+			"size=%v, err=%v). This arm's teeth require a directory the SIZE clause would admit, so "+
+			"that the refusal is attributable to the entry-KIND question.",
+			blobPath(store, dirDigest), err == nil && fi.IsDir(), err == nil && fi.Size() > 0, err)
+	}
+
+	if s.Available(dirTag) {
+		t.Errorf("Available(%q)==true — a DIRECTORY planted at the well-formed blob path %q reads as a "+
+			"loadable blob. os.Stat reports a non-zero size for a directory entry, so the presence "+
+			"oracle says the artefact is loadable and VerifyArtefact then refuses it: docs/04 #6, and "+
+			"23STORE-F1/F2's *whatever is Available is Openable* broken at the blob level. The blob's "+
+			"name must denote a REGULAR FILE, not merely something that exists.",
+			dirTag, blobPath(store, dirDigest))
+	}
+	if err := s.VerifyArtefact(dirTag, dirPin); err == nil {
+		t.Errorf("VerifyArtefact(%q) returned NIL over a DIRECTORY at a blob's name", dirTag)
+	}
+	if s.Available(fifoTag) {
+		t.Errorf("Available(%q)==true — a NAMED PIPE planted at the well-formed blob path %q reads as a "+
+			"loadable blob. A fifo reports 0 bytes and delivers as many as it likes, so nothing about "+
+			"it bounds what loading it would cost.", fifoTag, blobPath(store, fifoDigest))
+	}
+	if err := s.VerifyArtefact(fifoTag, fifoPin); err == nil {
+		t.Errorf("VerifyArtefact(%q) returned NIL over a NAMED PIPE at a blob's name", fifoTag)
 	}
 
 	// ---- BOTH HALVES ----

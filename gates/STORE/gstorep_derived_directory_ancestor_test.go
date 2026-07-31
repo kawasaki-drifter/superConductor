@@ -82,12 +82,24 @@
 // OVERSIGHTS:
 //
 //   - ANYTHING BELOW `<root>/manifests`. `manifestPath` derives
-//     `manifests/<registry>/<namespace>/<name>/<version>` and `parseTag` lets the TAG supply the
-//     first three — so those components are OPERATOR-SUPPLIED NAMES, on the far side of
-//     `OpenRegularNoFollow`'s own criterion, and builder r27 (H-r27-4) names widening there as
-//     brick-the-boot. This gate asserts NEITHER direction about them: asserting refusal would gate a
-//     brick, and asserting admission would build armour over a hole a later round may rightly want
-//     to close. Neither direction has been measured and the gate is not entitled to either verdict.
+//     `manifests/<registry>/<namespace>/<name>/<version>`. This gate asserts NEITHER direction about
+//     those four components: asserting refusal would gate a brick (H-r27-4), and asserting admission
+//     would build armour over a hole a later round may rightly want to close. Neither direction has
+//     been measured and the gate is not entitled to either verdict.
+//
+//     CORRECTED 2026-07-31 AT THE ACCEPTANCE, AND THE CORRECTION IS THE REVIEWER'S ERROR
+//     (REVIEW-24SEC-6-24SEC-7-accept.md §7). This paragraph used to give a REASON for the omission —
+//     *"`parseTag` lets the TAG supply the first three, so those components are OPERATOR-SUPPLIED
+//     NAMES"* — and prover pass 62 measured that reason FALSE for the shipped shape. `parseTag`'s
+//     `case 1` (a BARE tag, the form the loadout ships) HARD-CODES `registry.ollama.ai` and
+//     `library`: two of the three are appliance constants, exactly as appliance-derived as the string
+//     `"manifests"` is, and the exemption holds only for `case 2`/`default`. All four arms of
+//     24SEC-6/-7 were then reproduced one to three components deeper, at HEAD, WITH THIS FIX IN.
+//     The VERDICT is unchanged and deliberately so — the gate still asserts neither direction, and a
+//     widening is still not this gate's to make — but the false justification is removed rather than
+//     left standing as armour over the blind spot it named. `24SEC-9` (OPEN · REVIEWER) is the row,
+//     and it is a CONDITIONAL property (subject to the parse), which is why it is a row and not an
+//     arm bolted on here at acceptance.
 //   - THE HARD-LINK VARIANT AT THE MANIFEST (24SEC-8, prover pass 61). Orthogonal: `ln`, not `ln -s`,
 //     no symlink anywhere in the path, so no ancestor rule can observe it. It is a FIFTH probe in
 //     G-STOREo's table and a separate round; the reviewer must first establish Ollama's real on-disk

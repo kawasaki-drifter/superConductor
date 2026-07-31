@@ -404,6 +404,112 @@ gate_tests() {
   ' "$1"
 }
 
+# top_alternatives: split a `-run` pattern on its TOP-LEVEL `|`, one alternative per line.
+#
+# 24MUT-P12, gates/D0 G0.3m (reviewer-gated 2026-07-31). A `.gate` file holds a `go test -run` pattern,
+# which is an UNANCHORED ERE, and the coverage route below has to answer "which gates does this mutant
+# NAME" — not "which gates does this pattern happen to select". A pattern names one gate per alternative,
+# so the alternatives are the unit of that question and they must be split out before it can be asked.
+#
+# TOP-LEVEL, and the qualifier is the whole function. `A|B` is two claims; `A(B|C)` and `A[B|C]` are ONE
+# claim each, and a naive `tr '|' '\n'` would turn both into two half-patterns that are not even valid
+# EREs. Nothing in this tree writes either form today — the census in TODO-r21 §4 found one multi-
+# alternative `.gate` in 440 (`gates/L1.3/mutants/g13c-refuse-all.gate`, two plain names) — and that is
+# exactly why the parser is written now rather than when the first one appears: the failure mode of the
+# naive form is a pattern that resolves to nothing, which reads as an UNCOVERED gate, which is a false
+# accusation against a fixture that is fine.
+#
+# PROVEN TO BITE BEFORE IT WAS TRUSTED (the builder's standing rule), ten inputs, each read:
+#
+#   A|B -> <A> <B>          A(B|C) -> <A(B|C)>       A[B|C] -> <A[B|C]>      A\|B -> <A\|B>
+#   A[]|]B -> <A[]|]B>      A[^]|]B|C -> <A[^]|]B> <C>                       "" -> <>
+#   X[[:alpha:]|q]Y -> <X[[:alpha:]|q]Y>             Top/sub|Other/sub -> <Top/sub> <Other/sub>
+#   A(B|C)|D -> <A(B|C)> <D>
+#
+# so: paren depth, bracket expressions including the `[]…]` and `[^]…]` forms where the first `]` is a
+# LITERAL, POSIX `[: :] [. .] [= =]` classes (whose inner `[` must not open a second bracket expression),
+# and backslash escapes. An empty pattern yields one empty alternative, which resolves to nothing — see
+# alternatives_resolve_to_one.
+top_alternatives() {
+  printf '%s\n' "$1" | awk '
+    {
+      s = $0; n = length(s); d = 0; inb = 0; bs = 0; cur = ""
+      for (i = 1; i <= n; i++) {
+        c = substr(s, i, 1)
+        if (c == "\\") { cur = cur c substr(s, i + 1, 1); i++; continue }
+        if (inb) {
+          if (c == "[" && (substr(s, i+1, 1) == ":" || substr(s, i+1, 1) == "." || substr(s, i+1, 1) == "=")) {
+            k = index(substr(s, i + 2), substr(s, i+1, 1) "]")
+            if (k > 0) { cur = cur substr(s, i, k + 3); i += k + 2; continue }
+          }
+          if (c == "]" && i > bs + 1) inb = 0
+          cur = cur c; continue
+        }
+        if (c == "[") { inb = 1; bs = i; if (substr(s, i+1, 1) == "^") bs = i + 1; cur = cur c; continue }
+        if (c == "(") { d++; cur = cur c; continue }
+        if (c == ")") { if (d > 0) d--; cur = cur c; continue }
+        if (c == "|" && d == 0) { print cur; cur = ""; continue }
+        cur = cur c
+      }
+      print cur
+    }
+  '
+}
+
+# alternatives_resolve_to_one: does EVERY top-level alternative of this `-run` pattern name exactly one of
+# the gates the unit declares? rc 0 = yes, this mutant NAMES the gates it selects. rc 1 = no.
+#
+# 24MUT-P12, gates/D0 G0.3m. This is the predicate the whole finding turns on, and the reviewer's §1a
+# records where its shape came from: it was DISCOVERED IN THE TREE, not invented. `g13c-refuse-all.gate`
+# names both of its gates in an explicit alternation; `g-l23p-present-key-reads-absent.gate` named one and
+# swept up a second with the bare prefix `TestG_L23p_`. **The declaration is the evidence.**
+#
+# WHY NOT "a pattern must select exactly one gate" — the arity rule the finding first offered. `G0.3j2`, on
+# the certification route, requires that a mutant reddening EVERY gate its pattern selects still PASSES: one
+# mutation really can red two gates, that is a true statement about the product, and an exam that cannot
+# record a true statement gets routed around. A bare arity rule would make the two routes irreconcilable.
+# Per-ALTERNATIVE arity says the same thing about a single claim and lets an honest multi-gate mutant
+# declare itself. G0.3m arm 3 is that control on this route.
+#
+# THE SEGMENT, not the alternative: `${a%%/*}`, the top level of a `-run` path. `H-r20-2` asked which
+# granularity this rule means and the reviewer ruled it (REVIEW-24MUT-P12-gate.md §4): the GATE — a
+# top-level `func Test` — is the unit of certification, because that is what docs/03 §3 counts, what this
+# function reports, and what a `-run` pattern's top-level segment selects. 13 recorded `.gate` patterns in
+# this tree are written `Top/subtest` and 5 are anchored `Test…$`; a byte-equality rule would break all 18,
+# which is why the predicate is a MATCH COUNT and not a string compare. G0.3m arm 2 is that control.
+#
+# `grep -E`, NOT awk's regex engine, and that is deliberate: the selection at the bottom of verify_coverage
+# is `grep -Eq`, and a pre-pass that decides what a pattern matches with a DIFFERENT engine than the line it
+# guards can disagree with it. One engine, one answer.
+#
+# AN UNPARSEABLE ERE RESOLVES TO NOTHING (grep exits 2, the `||` takes it to 0 matches, the mutant names no
+# gate). That is the fail-safe direction and it is also the CONSISTENT one: `grep -Eq` on the same pattern
+# would have failed too, so the gate was never going to be credited by it either way.
+#
+# ZERO TOP-LEVEL ALTERNATIVES — an empty `.gate`, or a pattern that splits to nothing — is REFUSED (rc 1).
+# Today `grep -Eq ""` is true of every gate name, so an empty `.gate` beside a runnable `.sh` currently
+# certifies the entire unit. Nothing in the tree is in that state (TODO-r21 §4: 440 `.gate` files, 441
+# alternatives, 0 failing to resolve) and no finding named it; it is closed here because this is the
+# function that now owns the question, and it is recorded as H-r21-1 rather than smuggled.
+alternatives_resolve_to_one() {
+  ar_pat="$1"
+  ar_all="$2"
+  ar_oifs="${IFS}"
+  # Split on NEWLINE only: an alternative may legitimately contain blanks, and the default IFS would tear
+  # one in half and then judge the halves.
+  IFS='
+'
+  # shellcheck disable=SC2046
+  set -- $(top_alternatives "${ar_pat}")
+  IFS="${ar_oifs}"
+  [ "$#" -gt 0 ] || return 1
+  for ar_a in "$@"; do
+    ar_n="$(printf '%s\n' "${ar_all}" | grep -Ec -- "${ar_a%%/*}" 2>/dev/null)" || ar_n=0
+    [ "${ar_n}" -eq 1 ] || return 1
+  done
+  return 0
+}
+
 # enumerable_or_refuse: the coverage check's ONE PREMISE is that it can enumerate the gates of the directory
 # it was handed. Where it cannot, the only honest answer is a REFUSAL — never the success line.
 #
@@ -492,6 +598,72 @@ verify_coverage() {
   for gate in "${gates_dir}"/g*_test.go; do
     [ -f "${gate}" ] && gate_count=$((gate_count + 1))
   done
+
+  # ------------------------------------------------------------------------------------------------------
+  # THE PRE-PASS: WHICH RECORDED MUTANTS NAME A GATE AT ALL. 24MUT-P12, gates/D0 G0.3m, reviewer-gated.
+  #
+  # THE DEFECT IT CLOSES, in the finding's own one-byte control on the real gates/L2.3: with `.gate` = the
+  # exact gate name -> 10 MISSING, the second gate LISTED; with `.gate` = the bare prefix `TestG_L23p_` ->
+  # 9 MISSING, not listed. **Deleting characters from a `.gate` file moved a gate OUT of the MISSING set**,
+  # with no mutant written and nothing certified — and MISSING is the one figure this project's standing
+  # instruction says to diff between rounds. Meanwhile `--apply` on that same byte-identical input said
+  # `NOT CERTIFIED … the gate is VACUOUS`, because 24MUT-P11's fix landed on the CERTIFICATION route and
+  # this one was left alone on the argument (G0.3j:53-57) that the two compose. They do not: that
+  # composition's first link is a human narrowing the pattern, and `--verify-coverage` — the ONLY automated
+  # invocation of this runner in the repository — never asked the question.
+  #
+  # A PRE-PASS THAT REMOVES CREDIT, NOT A REPLACEMENT FOR THE SELECTION BELOW. Two reasons, and the second
+  # is the one that could not be seen from the report:
+  #
+  #   1. The pattern-match line in the per-gate loop is the exact-text anchor of
+  #      gates/D0/mutants/g03i2-any-mutant-covers-any-gate.sh (a whole-file `grep -cF … -ne 1`, eight-space
+  #      indent included). Rewriting it ROTS that mutant. Guarding beside it leaves it byte-identical.
+  #   2. If this rule REPLACED that line, deleting it would become a NO-OP and g03i2 would go VACUOUS —
+  #      applying cleanly, leaving its gate green, certifying nothing. A rotted mutant is loud
+  #      (`--verify-applies` sees it); a vacuous one is silent until the next `--apply-all`. Under a
+  #      pre-pass g03i2 stays live: a well-declared mutant passes here and is then credited to EVERY gate
+  #      in the file once the selection is gone, which is precisely what G0.3i arm 2 asserts against.
+  #      Predicted in TODO-r21 §1 before this was written, and measured after (REPORT-r21 §3).
+  #
+  # THE UNION, not this file's gates. A `.gate` lives in `mutants/` and belongs to the UNIT, so "exactly one
+  # gate" is asked of everything the unit declares — which is also the granularity the reviewer's own census
+  # used. Per-FILE would call a pattern naming a sibling file's gate under-declared and flag a fixture that
+  # is fine, and gates/L2.3 has twelve gate files.
+  #
+  # A FILE gate_tests CANNOT SCAN IS SKIPPED HERE RATHER THAN REFUSED HERE, and that is safe rather than
+  # lax: the per-gate loop below REFUSES (return 2) the moment it reaches such a file, and it returns before
+  # any MISSING line or covered line is printed. So an incomplete union can never reach a verdict.
+  unit_gates=""
+  for gate in "${gates_dir}"/g*_test.go; do
+    [ -f "${gate}" ] || continue
+    ug_names="$(gate_tests "${gate}")" || continue
+    unit_gates="${unit_gates}
+${ug_names}"
+  done
+  unit_gates="$(printf '%s\n' "${unit_gates}" | grep '^Test' | sort -u)"
+
+  undeclared=""
+  for ugf in "${mut_dir}"/*.gate; do
+    [ -f "${ugf}" ] || continue
+    [ -f "${ugf%.gate}.sh" ] || continue # a .gate with no runnable .sh certifies nothing either way
+    alternatives_resolve_to_one "$(head -1 "${ugf}")" "${unit_gates}" || undeclared="${undeclared} ${ugf}"
+  done
+  if [ -n "${undeclared}" ]; then
+    # SAY SO. A narrowing that is silent reads as a missing mutant, and the reviewer is then sent to write
+    # a second mutant for a gate that already has one — the false-ACCUSATION direction this function has
+    # already shipped twice (G0.2a, G0.3a). Fires ZERO times on this tree as landed (TODO-r21 §4), so the
+    # output of `just mutants` is unchanged by this paragraph today; it is here for the first pattern that
+    # earns it.
+    echo "mutants: in ${dir}, the following recorded mutant(s) do NOT name a single gate, so they were" >&2
+    echo "  credited to NONE. A -run pattern is an unanchored regex; each top-level alternative must" >&2
+    echo "  resolve to exactly one gate this unit declares." >&2
+    for ugf in ${undeclared}; do
+      echo "    ${ugf#"${root}/"}  ->  $(head -1 "${ugf}")" >&2
+    done
+    echo "  Narrow the pattern to the gate it certifies, or NAME every gate it reddens in an explicit" >&2
+    echo "  alternation — gates/L1.3/mutants/g13c-refuse-all.gate is that shape and it stays covered." >&2
+  fi
+  # ------------------------------------------------------------------------------------------------------
 
   missing=""
   # `g*_test.go`, not `g*_*.go` (F-vc-1, 2026-07-29). The old glob swept in ordinary .go files that live
@@ -684,6 +856,12 @@ verify_coverage() {
       for gf in "${mut_dir}"/*.gate; do
         [ -f "${gf}" ] || continue
         [ -f "${gf%.gate}.sh" ] || continue # a .gate with no runnable .sh certifies nothing
+        # 24MUT-P12, gates/D0 G0.3m: a mutant whose pattern does not NAME a single gate is credited to no
+        # gate at all. Decided once per unit in the pre-pass above; this is only the membership test, and
+        # it is a `case` rather than a grep so that a path holding a blank still matches as one word.
+        case " ${undeclared} " in
+          *" ${gf} "*) continue ;;
+        esac
         # -run patterns are unanchored regexes, '/'-split per subtest level; the top-level segment is
         # what selects the Test function (gates/verbs-substance declares Top/Sub patterns).
         p="$(head -1 "${gf}")"

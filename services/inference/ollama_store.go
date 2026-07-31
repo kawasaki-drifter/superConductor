@@ -99,6 +99,66 @@ type BlobRef struct {
 	Digest string // "sha256:<hex>" the manifest states for this blob
 }
 
+// derivedDir returns the appliance's own derivation `<root>/<name>` — "blobs" or "manifests", the only
+// two children of the store root this file derives — and asks the kernel WHAT IS AT THAT NAME at the
+// moment of use (OPEN-FINDINGS 24SEC-6 + 24SEC-7, MED, prover passes 59 and 60; gates/STORE G-STOREp).
+//
+// THE DEFECT, ONE SENTENCE: O_NOFOLLOW and Lstat bind the FINAL COMPONENT. Every directory above it is
+// re-resolved by the kernel at each open(2), and both derivations below re-built their string on every
+// call and pinned nothing — so replacing an appliance-DERIVED directory with a symlink relocated the
+// whole derivation at once, WITH ORDINARY REGULAR FILES AND DIRECTORIES THROUGHOUT. Measured over the
+// real store at the shipped entry points: `<root>/manifests` replaced gave Available==true, Resolve
+// returning the out-of-root file's own sha256 as this artefact's IDENTITY, Open handing back its bytes
+// through the seam router.NewVerifying is wired with, and VerifyArtefact returning nil against its pin;
+// `<root>/blobs` replaced gave Available==true, VerifyArtefact==nil over out-of-root blobs, and a
+// mismatched digest produced a refusal DISCLOSING the out-of-root file's sha256. Nothing on either
+// route was a link at a component the appliance opened, so every check 24SEC-1/-2/-3/-5 installed was
+// SATISFIED rather than evaded, and none of them could observe it.
+//
+// WHERE THE LINE IS DRAWN, AND IT IS THE REVIEWER'S CALL (gates/STORE/CONTRACT.md, G-STOREp's header,
+// builder hole H-r27-3, decided by building all four candidate shapes): everything AT and ABOVE
+// `<root>` is the OPERATOR'S OWN CONFIGURATION and keeps working — an operator keeping models on a
+// second disk points the root at that disk, and both shapes of that (a symlinked ancestor, and the root
+// ITSELF a symlink) are admitted. Everything the appliance DERIVES below the root is not the operator's
+// to redirect. That is G-STG-v's line one unit over, unchanged.
+//
+// ASKED AT EVERY USE, NOT PINNED AT CONSTRUCTION. cmd/scd/verbs_prod.go and compute_prod.go both call
+// NewOllamaStore("") at BOOT on a possibly-unprovisioned box and log.Fatalf on an error — under launchd
+// KeepAlive that is a crash loop, not a degraded appliance — so a pin taken at construction either
+// fails the box closed at boot or silently degrades to lazy resolution. And validating once then
+// re-deriving the STRING is check-then-use over a NAME, which is the window rather than the fix. Hence:
+// no state on the struct, one question per derivation, asked when the derivation happens.
+//
+// ABSENCE IS TOLERATED AND A NON-DIRECTORY IS REFUSED, deliberately. Lstat does not follow, so a
+// symlink here IS a symlink — dangling or not — and is refused; a regular file, a fifo or a device at
+// this name is refused for the same reason O_DIRECTORY is not decoration one unit over. But ENOENT
+// means there is NO ENTRY AT ALL, so there is nothing to be redirected through and every path beneath
+// it fails at the open regardless: turning that into a refusal here would change no outcome and would
+// wedge the unprovisioned-boot shape above, which is exactly the flow that populates these directories
+// after superd is already running. "I could not tell" (any other Lstat error) is NEVER "it is fine".
+//
+// WHAT IT DOES NOT CLOSE, recorded rather than implied away: the window between this Lstat and the open
+// below it. The relocation both rows measured is closed — the answer is about what the appliance's own
+// derivation names when it is used — but a swap landing INSIDE that window is not, and closing that
+// means resolving the final components THROUGH a held descriptor (obligation 17's shape,
+// services/knowledge/staging_links_unix.go). G-STOREp's swap arm is disjunctive for exactly this
+// reason. And this says NOTHING about the four components below `<root>/manifests`: parseTag lets the
+// TAG supply registry/namespace/name, so those are operator-supplied names, and the gate asserts
+// neither direction about them (H-r27-4).
+func (s *OllamaStore) derivedDir(name string) (string, error) {
+	dir := filepath.Join(s.root, name)
+	fi, err := os.Lstat(dir)
+	switch {
+	case os.IsNotExist(err):
+		return dir, nil
+	case err != nil:
+		return "", fmt.Errorf("inference: cannot establish what the store's %s directory is: %w", name, err)
+	case !fi.IsDir():
+		return "", fmt.Errorf("inference: the store's %s directory is not an ordinary directory (it is %s) — the appliance derives that name from the root it was pointed at, so it is not the operator's to redirect", name, fi.Mode().Type())
+	}
+	return dir, nil
+}
+
 // blobPath maps a content-addressed digest ("sha256:<hex>") to its on-disk file
 // (blobs/sha256-<hex>). It is the single place `:` → `-` happens.
 //
@@ -117,7 +177,10 @@ type BlobRef struct {
 // coupling 24SEC-1's own containment check exists to break at the sibling site. Returning the error
 // rather than checking at each call site keeps ONE home for the derivation: every caller inherits it.
 func (s *OllamaStore) blobPath(digest string) (string, error) {
-	blobsDir := filepath.Join(s.root, "blobs")
+	blobsDir, err := s.derivedDir("blobs")
+	if err != nil {
+		return "", err
+	}
 	path := filepath.Join(blobsDir, strings.Replace(digest, ":", "-", 1))
 	if !strings.HasPrefix(path, blobsDir+string(os.PathSeparator)) {
 		return "", fmt.Errorf("inference: refusing blob digest %q: derived path %q escapes the store's blob directory %q", digest, path, blobsDir)
@@ -389,8 +452,12 @@ func (s *OllamaStore) manifestPath(tag string) (string, error) {
 	if err := validateTag(tag); err != nil {
 		return "", fmt.Errorf("inference: refusing tag %q: %w", tag, err)
 	}
+	manifestsDir, err := s.derivedDir("manifests")
+	if err != nil {
+		return "", err
+	}
 	registry, namespace, name, version := parseTag(tag)
-	path := filepath.Join(s.root, "manifests", registry, namespace, name, version)
+	path := filepath.Join(manifestsDir, registry, namespace, name, version)
 	root := filepath.Clean(s.root)
 	if clean := filepath.Clean(path); clean != root && !strings.HasPrefix(clean, root+string(os.PathSeparator)) {
 		return "", fmt.Errorf("inference: refusing tag %q: manifest path %q escapes store root %q", tag, path, s.root)

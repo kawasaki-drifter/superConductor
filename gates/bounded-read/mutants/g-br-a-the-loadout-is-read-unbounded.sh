@@ -26,6 +26,21 @@
 # EFFECT: `LoadManifest` PANICS over the 1 PiB fixture and the panic is caught by the gate's own wrapper,
 # which reports it -> G-BR-a RED on `the_loadout_manifest`. The DEK-blob and Ollama-manifest subtests stay
 # GREEN, which is what makes this mutant a statement about a SITE rather than about the mechanism.
+#
+# RE-EXPRESSED 2026-07-31 at 24SEC-5's acceptance (reviewer round 29), and the diagnosis matters more than
+# the repair. THIS MUTANT'S SUBJECT DID NOT MOVE AN INCH: site 1 is `LoadManifest`'s read and it is
+# untouched by that row. What moved is one OVER-APPLICATION check — site 3, the Ollama manifest, now
+# reaches the same bound through `ReadWholeNoFollow` (BR-9), so a grep for `artefact.ReadWhole(` in
+# `ollama_store.go` failed over a mutation that still applies perfectly. **That is the coverage check
+# working, not misfiring**, and it is the third time it has been: 24COST-P7 re-anchored g-br-d for the
+# identical reason one round after 24STAGE-P5 re-anchored six others.
+#
+# The casualty was PREDICTED BEFORE THE FIX EXISTED — builder hole H-r27-2, filed in the dry pass, ruled on
+# in REVIEW-24SEC-5-gate.md §5, booked as reviewer debt in §8.1, and measured as exactly one. The check is
+# re-expressed against the entry point site 3 now uses; it is NOT weakened and NOT deleted (H-p4-5), and
+# what it asserts is unchanged: site 3 must still ask for a bound. What site 3 asks for that bound THROUGH
+# is BR-9's business, and g-br-a-the-no-follow-entry-point-is-read-unbounded.sh is the mutant that has an
+# opinion about it.
 set -eu
 
 f="services/inference/loadout.go"
@@ -92,7 +107,7 @@ if ! grep -qF 'blob, rerr := artefact.ReadWhole(blobPath, artefact.ControlFileMa
     echo "mutant g-br-a-loadout-unbounded: over-applied — the DEK blob's bound (site 4) was disturbed" >&2
     exit 1
 fi
-if ! grep -qF 'raw, err = artefact.ReadWhole(path, artefact.ControlFileMax)' services/inference/ollama_store.go; then
+if ! grep -qF 'raw, err = artefact.ReadWholeNoFollow(path, artefact.ControlFileMax)' services/inference/ollama_store.go; then
     echo "mutant g-br-a-loadout-unbounded: over-applied — the Ollama manifest's bound (site 3) was disturbed" >&2
     exit 1
 fi

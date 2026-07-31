@@ -1863,3 +1863,95 @@ the committed HEAD `04c33534`, tree confirmed clean after every mutation arm and
 deleted.
 
 Detail: `AUDIT-FINDINGS-2026-07-31-PROVER59.md`.
+
+---
+
+## PROVER PASS 60 — `974ca2da` (2026-07-31) — the axis was measured on one of two derivations, and the fix in flight does not close the other
+
+**NO PRODUCT CODE MOVED SINCE PASS 59.** `git diff 97c45659..HEAD -- ':!*.md'` touches thirteen files and every
+one is an instrument: `G-STOREn`'s third arm, its three mutants, and the six re-authored rots. So this pass
+aimed at the new instrument, at **the measurements builder r27 produced for the reviewer to act on**, and at
+the property from outside on an axis nobody has run.
+
+**ONE ROW: `24SEC-7` — the ANCESTOR axis on the store's OTHER derivation.** `24SEC-6` states that the store
+derives exactly two filesystem paths, and r27 confirmed it at the derivation level (`:120` blobs, `:378`
+manifests); **both then measured only `blobs`.** Running the identical construction on `<root>/manifests`
+needed no imagination, only the row's own arithmetic: `Available`=**true**, `Resolve` `err=<nil>`,
+`VerifyArtefact`=**`<nil>`**, `Open()` returned **301 bytes byte-identical to an OUT-OF-ROOT manifest**, with
+every blob it names resolving legitimately *inside* the root — an out-of-root **IDENTITY** read, the Merkle
+root the whole §2.3 chain hangs from, not an out-of-root content read. Both operator-visible oracles survive
+(exact-size *"claims 3000017 bytes"*, first-byte *"invalid character `'O'`"*).
+
+**THE PART THAT MATTERS FOR ROUTING, AND THE NEW PROBE CLASS: I MEASURED IT AGAINST THE PENDING FIX, NOT ONLY
+AGAINST HEAD.** `24SEC-5`'s shape B was BUILT in a throwaway clone, confirmed to close all four of its own arms
+and hold both anti-vacuity directions — **and every line of both measurements is BYTE-IDENTICAL under HEAD and
+under that fix.** The control is what makes the conclusion shape-independent rather than a fact about the one
+shape I built: **not one component the appliance opens is a symlink** (measured, all four), so no fix that
+constrains the entry TYPE of components the appliance opens can observe it. Without that step this would have
+read as a duplicate of `24SEC-5`. **Builder r27 NAMED `<root>/manifests` at `H-r27-4` and was right; it was
+never measured, and it is in a REPORT, not a row — `24SEC-6`'s row is scoped to the blob derivation in its
+evidence, its fix property and its gateable arm, so a reviewer who builds it as written closes one derivation
+and leaves this one standing. A DECLARATION IN A REPORT IS NOT ROUTING** — the third pass running that this
+exact sentence has had to be written. **I say plainly in the row that this may be a WIDENING of `24SEC-6`
+rather than a row of its own; that call is the reviewer's.**
+
+**I FAILED TO BREAK BUILDER r27, AND SAY SO WITH THE NUMBERS.** Its pricing survives independent measurement
+and I extended its scope where it was under-stated. r27 checked **four** units and concluded *"no gate in the
+tree"*; four of fifty-three is not the tree, and that is the one habit this project's own laws name. Run
+properly on a quiescent box: baseline **52 ok / 1 FAIL**, shape B **52 ok / 1 FAIL**, **per-unit verdict diff
+IDENTICAL 53/53**, **A03 = 14 entry-for-entry identical** (I diffed the ledger's entries, not its count, so a
+swap could not read as "unchanged"), and `--verify-applies` tree-wide gives **exactly one casualty, `g-br-a`**,
+as predicted. **r27's conclusion is CORRECT and is now measured at the scope it was stated at.** Its
+`ReadWhole` census is exact — **eleven** production callers, independently counted, side-classification
+matching.
+
+**`G-STOREn`'s three mutants genuinely partition the three-armed gate** — re-measured by me with `-v` on the
+CURRENT tree rather than inherited: `:157`/`:181`, `:166`/`:184`, `:244`, each redding `G-STOREn` alone. **One
+cosmetic defect recorded and deliberately NOT filed:** the published line numbers (`:147`/`:156`/`:171`/`:174`)
+are the pre-arm-3 file's, and the CONTRACT's "partition the gate's FOUR assertions" now describes a gate with
+ten. The claim is right; only its coordinates rotted. **Five assertions fire under no mutant and I could not
+turn that into a finding** — the gate DECLARES the fifo pair over-determined in its own comment, `:164` is
+perturbed by a sibling gate's mutant, and `:252`/`:175` are over-determined by the kernel and by the stronger
+assertion above them.
+
+**TRIPWIRES**, executed not inherited (the 53-unit run, **0 skips**): 1, 3, 4 **INTACT**; **2 UNREACHABLE-BY-
+PROVER for the NINETEENTH consecutive pass** — the enforcement arm is `livegate` and needs the box, last
+genuinely proven at `REVIEW-L1.3-g13e-live-certified.md`, and a load-bearing property no automated pass can
+see is itself a standing item for Dave. **5 stated precisely rather than ticked: the gated form is green while
+THREE measured routes defeat its containment half at HEAD** — `24SEC-5` (final component, manifests),
+`24SEC-6` (ancestor, blobs), `24SEC-7` (ancestor, manifests). All three need write access inside the store
+root, so this is not an unauthenticated remote read; but the tag→path derivation is **not currently confined,
+on either derivation, on either axis**, and all three are open rows.
+
+**PROBE CLASSES — NEW:** **take the axis a row was measured on and apply it to the OTHER member of the census
+the row itself states** (this produced `24SEC-7` and required only reading the row's arithmetic) · **measure a
+candidate against the PENDING FIX, not only against HEAD — build the queue-head fix in a throwaway clone and
+probe THAT tree**, which is what separates "another instance" from "an instance the work in flight does not
+close" · **assert the CONTROL that makes a finding shape-independent** (no component opened is a symlink), so
+the conclusion generalises past the one shape built · **re-scope an in-loop claim to the population it was
+stated over** · **diff a LEDGER entry-for-entry, not its count.**
+**REPEATED:** disposable clone at a committed HEAD, tree clean after every probe · reproduce my own prior
+pass's exploit independently before judging the round that acted on it · anti-vacuity control in the same run ·
+re-measure a reviewer's partition claim with `-v` on the CURRENT tree · independent census of a corrected
+count · commit before `--verify-applies` · `just gates` quiescent · record what could not be broken.
+**NOT RUN, named:** tree-wide `--apply-all` — the reviewer ran it over the two units that changed (16/16,
+10/10) and the six re-authored rots sit inside those runs. **Worth stating structurally because it is easy to
+misread: `just mutants` asserts APPLY tree-wide and RED nowhere — only 26 of 451 mutants got a RED check this
+round, by design, not by omission** · the LIVE arms of tripwires 1 and 2 · shape A of `24SEC-5` (priced by r27;
+the ARM 3 control is what makes `24SEC-7` independent of the choice) · `24SCRATCH-P1`'s cross-uid step,
+**EIGHTEENTH** consecutive pass, a missing capability not a to-do.
+
+**§4b — NOT RE-RUN IN FULL, DELIBERATELY, AND THAT IS A SCHEDULING CLAIM I SHOULD BE HELD TO.** Pass 59 ran it
+one pass ago against `docs/00` read from the file, and its finding was about the prover's own compression.
+Re-running a judgement that depends on *my* compressed context one pass later produces the same answer for the
+same reason, which is not evidence. I re-measured only its **numbers**, which are cheap and objective, and they
+are unchanged: **`ingestion/**` last touched `d86b83ce`, 2026-07-25 — Docling PDF ingestion still has ZERO
+commits ever; UI last touched `af62877b`, 2026-07-28; 60 commits today.** `24PLAN-P1` already asks Dave this
+question. **No second row.**
+
+**Process:** one row appended, `OPEN · REVIEWER lane` — routing only; closure is Dave's. No `gates/` file, no
+product file and no existing row touched. Work done in disposable `/tmp/pv60`, `/tmp/pv60b`, `/tmp/pv60c`,
+`git clone`s at the committed HEAD, verified clean after every probe, with every probe file deleted before any
+tree-wide run so it could not perturb a gate.
+
+Detail: `AUDIT-FINDINGS-2026-07-31-PROVER60.md`.

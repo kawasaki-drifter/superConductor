@@ -69,7 +69,37 @@ BECAUSE of the 24LOADOUT precedent (one believed-empty run.sh rewrite → three 
 decides whether the line is deleted or repointed at the Xcode scheme, and the LOADOUT observer gates
 (G1.3k etc.) must be green after. Smallest possible unit; do not let it grow.
 
-**After Q3 + Q4:** Track A re-converges. The loop's exit state is `just gates` green, A03 at its floor
+**Q3 + Q4: LANDED** (accepted 10/10 and 8/8; run of 2026-07-29→31). That run then lawfully discharged a
+long findings-driven campaign (r8–r28 / prover passes 44–61: seal/zeroize/staging/store families) and was
+STOPPED DELIBERATELY by the operator at the round-23/24 boundary — 24SEC-5 closed and accepted as its last
+complete act. The loop now runs SCHEDULED, not continuous: after each Track-B milestone and before the
+hardware day.
+
+### Q5 — close the 24SEC-6 + 24SEC-7 pair (the run's own queue head, interrupted)
+
+Prover pass 60/61 re-measured both against the SHIPPED 24SEC-5 fix: both hold. Work them together as the
+run intended; the round-24 reviewer was killed before gating them — nothing is half-landed (tree was
+clean). First pass of the next run also OWES §4b (named at pass 61 as due 62/63 so it cannot become
+deferral by increments) and the g-br-a re-expression already booked at the 24SEC-5 acceptance.
+
+### Q6 — 24SEC-8 (hard-link variant), reviewer-first with a NAMED precondition
+
+The prover's row stands on real measurement (Darwin lacks protected_hardlinks; nlink=2 control invisible
+to every fix in flight) with the honest uid counterweight that graded it MED. The reviewer MUST resolve
+the prover's stated caveat BEFORE freezing nlink as the mechanism: Ollama's real on-disk layout is
+unverified here — if it legitimately produces st_nlink>1, an nlink==1 refusal refuses a real artifact.
+That resolution is a measurement (hardware session or a fixture from a real Ollama tree), not an argument.
+
+### Q7 — runner snapshot-scope rule (24RUN-P10 residual)
+
+The runner's snapshot/restore of untracked files may touch only tracked files + a DECLARED scratch set;
+operator artifacts (drive logs, anything at repo root matching operator conventions) are out of scope.
+Reviewer decides the mechanism; the gate is that a planted untracked sentinel at repo root survives a
+full mutant pass byte-identical.
+
+**After Q5–Q7:** re-converge and STOP. Standing additions for the operator's calendar: tripwire 2 has
+been unreachable-by-prover for 20 consecutive passes — a load-bearing property no automated pass can see —
+and joins the hardware day next to the field-signing experiment (24SIGN-P1) and the 24COST-P1 OOM arm. The loop's exit state is `just gates` green, A03 at its floor
 (only governance-precedes-consumer rows remain, each named), tripwires green, and a refreshed
 `REPORT-COMPLETION.md`. Then the loop stops — everything else on the project is NOT loop work.
 

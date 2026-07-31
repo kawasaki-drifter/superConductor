@@ -13,6 +13,18 @@ set -uo pipefail
 cd "$(dirname "$0")"
 
 ROUNDS="${1:-0}"   # 0 = forever
+
+# 24RUN-P10: the operator's run log lives OUTSIDE the repo, beyond the reach of any
+# snapshot/restore of untracked files. On 2026-07-30 11:55 a restore resurrected a stale
+# copy of the tee'd log over the live path, severing tee's inode — the loop ran correctly
+# for ~26h while every on-path read of the log showed a fossil frozen mid-round-7. The
+# operator's observation channel must not be an untracked file inside the tree the
+# machinery snapshots. drive.sh now owns its log; an external `| tee` is redundant.
+SC_LOGDIR="${SC_LOGDIR:-$HOME/logs/superconductor}"
+mkdir -p "$SC_LOGDIR"
+SC_LOG="$SC_LOGDIR/drive-$(date +%Y%m%d-%H%M).log"
+exec > >(tee -a "$SC_LOG") 2>&1
+echo "drive: logging to $SC_LOG (24RUN-P10 — outside the repo, beyond snapshot reach)"
 n=0
 
 # Convergence stop. A round that lands NO source (only docs / review logs / reports) is idle:

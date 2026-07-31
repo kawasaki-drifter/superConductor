@@ -49,6 +49,34 @@ func OpenRegular(path string) (*os.File, os.FileInfo, error) {
 	return openDecided(path, os.O_RDONLY, 0, "read")
 }
 
+// OpenRegularNoFollow is OpenRegular for an artefact whose NAME the appliance derived itself, and it
+// additionally refuses when the final component of path is a symbolic link — gates/STORE (G-STOREn),
+// OPEN-FINDINGS 24SEC-3 (MED, prover pass 58).
+//
+// IT IS A SECOND ENTRY POINT AND NOT A SECOND HOME. Everything below the flag — the O_NONBLOCK
+// precondition, the fstat on the DESCRIPTOR, the entry-type refusal, the close on every refusal — is
+// openDecided's, unchanged and shared, because BR-7's class is every OPEN and this is one. What differs is
+// one bit in the direction of travel, chosen by the caller exactly as OpenRegular and OpenAppend choose
+// theirs. A caller that opened the file itself to get this bit would be g-br-h's defect wearing a security
+// fix's clothes.
+//
+// WHO IT IS FOR, AND WHY IT IS NOT EVERYONE. A content-addressed artefact's name is computed from its
+// bytes BY THE APPLIANCE, so a link at that name is a claim the producer never made and following it reads
+// an object the name does not denote — measured at 980c75c9 as a read primitive AND a content oracle over
+// any path the link reaches (open_unix.go's noFollowOpenFlag carries the measurement). An artefact the
+// OPERATOR named — a loadout, a pubkey, a config on the boot path — is the opposite case: a symlink there
+// is their configuration, and refusing it would stop the appliance booting for no confidentiality gain.
+// That is why this is opt-in, and open_unix.go is where the asymmetry is argued rather than repeated.
+//
+// THE REFUSAL IS THE KERNEL'S. O_NOFOLLOW on a link gives ELOOP, and openDecided returns the open's own
+// error UNWRAPPED — a compatibility obligation callers turn on (errors.Is over fs.ErrNotExist), not a
+// style. So the operator is told "too many levels of symbolic links" and the path, which is fail-closed and
+// discloses nothing about the target, but it is not this file's own voice. Recorded rather than fixed
+// here: translating it is a branch inside the shape g-br-e and g-br-f freeze, and it wants its own mutant.
+func OpenRegularNoFollow(path string) (*os.File, os.FileInfo, error) {
+	return openDecided(path, os.O_RDONLY|noFollowOpenFlag, 0, "read")
+}
+
 // OpenAppend opens path for appending, creating it with perm if it does not exist, with the same entry-type
 // decision made on the same descriptor.
 //

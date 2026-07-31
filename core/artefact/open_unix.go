@@ -43,4 +43,34 @@ import "syscall"
 // irreversible path in the product. A read has nothing to destroy, and three of these nine sites are on the
 // boot path where an operator's symlinked loadout or pubkey is their own configuration — refusing it would
 // stop the appliance booting for no confidentiality gain. Recorded so the asymmetry is a decision.
+//
+// [The conclusion above still holds and the flag below is still the whole of what EVERY open carries. Its
+// stated reason does not hold for every caller: OPEN-FINDINGS `24SEC-3` measured that a read has nothing to
+// destroy but something to DISCLOSE — see noFollowOpenFlag, which is why that flag is a caller's opt-in
+// beside this one rather than a widening of it.]
 const entryTypeOpenFlags = syscall.O_NONBLOCK
+
+// noFollowOpenFlag is asked for BY A CALLER, one open at a time, and it is not part of the class above —
+// gates/STORE (G-STOREn), OPEN-FINDINGS 24SEC-3 (MED, prover pass 58).
+//
+// IT IS A SEPARATE CONSTANT BECAUSE THE QUESTION IS A SEPARATE QUESTION, AND THE ASYMMETRY BESIDE IT IS
+// WHY. entryTypeOpenFlags is what the appliance must ask about EVERY artefact it opens, so it is welded to
+// openDecided and no caller may opt out (BR-3, BR-7). Whether a NAME may stand in for the object it points
+// at is the caller's own obligation, and the callers genuinely differ: an operator's symlinked loadout or
+// pubkey on the boot path IS their configuration, while a CONTENT-ADDRESSED blob is not a configuration at
+// all — its name is derived from its bytes by the appliance, so a link at that name is a claim the store
+// never made. Folding this into the constant above would refuse the first to close the second.
+//
+// WHAT IT COSTS TO OMIT IT, MEASURED at 980c75c9 rather than argued: a symlink planted at a PERFECTLY
+// WELL-FORMED blob path (blobs/sha256-<64 hex> — it passes every shape and containment rule 24SEC-2
+// installed, because the derived NAME is spotless) was followed out of the store root, and `verifyBlob`
+// opened, read, hashed and then PRINTED the sha256 of a file outside the root into an operator-facing
+// refusal. A read primitive plus a content oracle, which is 24SEC-2's own finding arriving by a route its
+// fix did not narrow. `filepath.Clean`+`HasPrefix` judges the NAME; `open(2)` resolves the OBJECT.
+//
+// IT BINDS THE FINAL COMPONENT ONLY, which is a limit and not an oversight — destructionOpenFlags'
+// sibling pinnedDirOpenFlags exists in services/knowledge because that same limit became `24STAGE-P8`.
+// Here the components above the blob name are the operator's own store root, so the same instrument would
+// refuse a legitimately symlinked ~/.ollama/models. The residual is HANDED BACK as a row candidate
+// (REPORT-24SEC-3-builder.md, H-24SEC-3-2) rather than closed by a guard nothing asked for.
+const noFollowOpenFlag = syscall.O_NOFOLLOW

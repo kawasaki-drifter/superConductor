@@ -125,6 +125,41 @@ func (s *OllamaStore) blobPath(digest string) (string, error) {
 	return path, nil
 }
 
+// statBlob answers ONE question — what OBJECT is at this blob's content-addressed name? — and refuses when
+// the answer is "a name for something else" (24SEC-3, G-STOREn, prover pass 58).
+//
+// blobPath above is the derivation and it was never the defect: 24SEC-2 made the derived name provably
+// spotless, and a symlink planted at blobs/sha256-<64 hex> satisfies every rule that round installed. The
+// defect was that containment survived CONSTRUCTION and not RESOLUTION — os.Stat follows a link, so the
+// per-routing-decision presence check became an existence-and-size oracle over any path the link reached.
+// os.Lstat is the same syscall asked without that credulity, and requiring a REGULAR entry is what turns
+// its answer into the property: the directory entry at this name must itself be the blob.
+//
+// IT IS A STAT AND NOT AN OPEN, DELIBERATELY. Available is frozen as presence-and-parse, consulted on every
+// routing decision over an artefact that may name hundreds of shards; opening each one to learn what it is
+// would answer a question nobody asked at a cost §2.3 refuses. verifyBlob, which DOES open, asks the same
+// question its own way (O_NOFOLLOW, decided by the kernel at its own open) rather than trusting this one —
+// two acts, two syscalls, neither asking twice about a name it already has an answer for.
+//
+// A HARD LINK IS ADMITTED, and that is a decision. A hard link at a blob name IS an object in this
+// directory — it has a directory entry here — so it does not fail the property this function enforces, and
+// it reads as a regular file to Lstat exactly as it does to the open below. Closing it is a different
+// question (st_nlink, ownership) belonging to a row that does not exist yet.
+func (s *OllamaStore) statBlob(digest string) (os.FileInfo, error) {
+	path, err := s.blobPath(digest)
+	if err != nil {
+		return nil, err
+	}
+	info, err := os.Lstat(path)
+	if err != nil {
+		return nil, err
+	}
+	if !info.Mode().IsRegular() {
+		return nil, fmt.Errorf("inference: named blob %s at %s is not a regular file: a content-addressed name must BE the blob, not point at one", digest, path)
+	}
+	return info, nil
+}
+
 // validateDigest rejects a manifest-named blob digest that is not a content address (24SEC-2). A
 // content address is `<algorithm>:<hex>`: a non-empty algorithm of ASCII alphanumerics, then a
 // non-empty run of hex digits. A path fragment, an absolute path, a bare relative path with no
@@ -277,7 +312,16 @@ func (s *OllamaStore) VerifyArtefact(tag string, pin LoadoutPin) error {
 // streaming digest read is not one, so the site was invisible to a grep for the class AND ineligible
 // for the class's own fix — a 21 GB NVFP4 shard must never be buffered, and buffering is all
 // ReadWhole does. **The precondition is separable from the buffering strategy**, so it now lives
-// alone in artefact.OpenRegular and this function takes it and streams.
+// alone in core/artefact and this function takes it and streams.
+//
+// AND IT OPENS THE OBJECT, NOT THE NAME (24SEC-3, G-STOREn). The no-follow entry point is the second half
+// of the same sentence: a blob's name is derived from its own bytes, so a symbolic link at that name is a
+// claim the store never made, and following one made this function open, read, hash and then PRINT the
+// digest of a file outside the root into the refusal below. That refusal is fail-closed and it was still a
+// content oracle — 24SEC-2's own finding by a route its fix did not narrow, because Clean+HasPrefix judges
+// the NAME one function up while open(2) resolves the OBJECT here. It is asked of the kernel at the open,
+// never by an lstat above it: a name checked and then opened is two questions about possibly two objects
+// (24STAGE-P6, 24STAGE-P9), which is the defect one unit over, not a fix for this one.
 //
 // AND THE REFUSAL IS A DECISION, NOT A READ. A fifo WITH a writer opens fine even under O_NONBLOCK,
 // and io.Copy over one never reaches EOF while the writer lives — so an entry-type check that ran
@@ -292,7 +336,7 @@ func (s *OllamaStore) verifyBlob(digest string) error {
 	if err != nil {
 		return err
 	}
-	f, _, err := artefact.OpenRegular(path)
+	f, _, err := artefact.OpenRegularNoFollow(path)
 	if err != nil {
 		return fmt.Errorf("named blob %s cannot be hashed: %w", digest, err)
 	}
@@ -401,10 +445,11 @@ func parseTag(tag string) (registry, namespace, name, version string) {
 // blob is "not available", never an assumed-loadable default (the L1.1 `available == nil` disease,
 // docs/04 #13).
 //
-// "Non-empty" is os.Stat's Size()>0 — the file metadata the presence stat ALREADY returns, not a
+// "Present" is statBlob's — an object of the right KIND at the blob's own name, since 24SEC-3 — and
+// "non-empty" is that same stat's Size()>0: the file metadata the presence check ALREADY returns, not a
 // read or hash of the blob's bytes, so it stays inside the frozen presence-and-parse semantics.
 // A present-but-ZERO-BYTE named blob (an interrupted/partial provisioning write at the
-// content-addressed path) would otherwise pass the bare os.Stat directory-entry check while
+// content-addressed path) would otherwise pass the bare directory-entry check while
 // holding no weights — docs/04 #6, one level below G-STOREf's blobless-manifest guard (23GATE-F1).
 // Content MISMATCH (right size, wrong bytes) stays VerifyArtefact's load-time Merkle job — G-STOREd
 // deliberately keeps Available==true over a present-but-corrupt blob — so this draws the line at
@@ -415,11 +460,7 @@ func (s *OllamaStore) Available(tag string) bool {
 		return false
 	}
 	for _, b := range blobs {
-		path, err := s.blobPath(b.Digest)
-		if err != nil {
-			return false
-		}
-		info, err := os.Stat(path)
+		info, err := s.statBlob(b.Digest)
 		if err != nil || info.Size() == 0 {
 			return false
 		}

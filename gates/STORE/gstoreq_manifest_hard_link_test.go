@@ -192,9 +192,14 @@ func assertNoSymlinkOnTheRoute(t *testing.T, store, derived string) {
 // G-STOREq — THE MANIFEST THE APPLIANCE READS IS THE OBJECT THE APPLIANCE'S OWN DERIVATION PUT THERE, NOT
 // BYTES THAT MERELY HAVE A NAME IN THE STORE.
 //
-// Three probes, all HARD LINKS at derived manifest paths, differing ONLY in what the other name holds: a
-// VALID manifest naming in-root blobs, a non-JSON secret, and an OVERSIZED artefact. There is no fourth
-// probe because there cannot be one — see the header on the existence oracle. Two clauses over them:
+// Three probes, all HARD LINKS at derived manifest paths, differing in what the other name holds: a VALID
+// manifest naming in-root blobs, a non-JSON secret, and an OVERSIZED artefact. There is no fourth probe
+// because there cannot be one — see the header on the existence oracle.
+//
+// AND SINCE THE 24SEC-8 ACCEPTANCE THEY ALSO DIFFER IN HOW MANY NAMES THE BYTES HAVE — the secret's have
+// three, the other two have two. That asymmetry is deliberate, it is asserted below rather than assumed,
+// and builder hole H-24SEC-8-1 is why: it is what makes clause 2 able to see a refusal that DISCLOSES the
+// count, which was MEASURED to leave this entire suite green. Two clauses over them:
 //
 //	(1) THE IDENTITY HALF — over the valid canary the store must not report Available, must not resolve an
 //	    identity, must not Open its bytes and must not VERIFY it against the canary's own pin. This is the
@@ -241,6 +246,31 @@ func TestGStoreQ_AHardLinkedManifestIsNotTheAppliancesOwnDerivation(t *testing.T
 	canaryNotJSON := filepath.Join(outside, "operator-secret.txt")
 	writeFile(t, canaryNotJSON, secretBody)
 
+	// AND CANARY 2 IS GIVEN A SECOND NAME OF ITS OWN, BEFORE ANYTHING IS PLANTED. This is the one respect
+	// in which the three probes are not symmetrical, and it was added AT THE 24SEC-8 ACCEPTANCE for builder
+	// hole H-24SEC-8-1, which was MEASURED rather than argued: with all three canaries reaching the same
+	// number of names, a refusal that DISCLOSES that number is constant across the probe set, so clause 2
+	// compares two identical strings and passes. The builder measured a tree in which the refusal says
+	// *"these bytes have 3 names"* and the ENTIRE SUITE stays green (REPORT-24SEC-8-builder.md §4, M4). The
+	// count is a fact about the OTHER object — a target that already had three names reads 4 — and link(2)
+	// needs no read permission on the source to obtain it, so disclosing it is an oracle of this row's own
+	// class. It was not printed, and until this line nothing but that decision was holding the line.
+	//
+	// TWO NAMES HERE, THREE AFTER THE PLANT, against TWO for the other probes — so any refusal carrying the
+	// count varies across the probe set and clause 2 bites it with no new wording frozen and no new clause.
+	//
+	// IT IS STILL AN EFFECT AND NOT A MECHANISM. Nothing here reads st_nlink; what is asserted is that N
+	// DIRECTORY ENTRIES THIS FIXTURE CREATED DENOTE ONE OBJECT, which is what a hard link IS. The
+	// alternative the builder offered — assert that no refusal contains a decimal rendering of any probe's
+	// link count — would have had the gate read st_nlink itself and freeze a shape, and
+	// gates/zeroize-staging/CONTRACT.md §7 is why it was declined.
+	canaryNotJSONSecond := filepath.Join(outside, "operator-secret-ALSO-KEPT-HERE.txt")
+	if err := os.Link(canaryNotJSON, canaryNotJSONSecond); err != nil {
+		t.Fatalf("FIXTURE BROKEN, not a verdict: give the secret canary a second name %q: %v\n\n"+
+			"Without it every probe's bytes have the same number of names and clause 2 cannot observe a "+
+			"refusal that discloses that number (H-24SEC-8-1, measured).", canaryNotJSONSecond, err)
+	}
+
 	// CANARY 3 — OVERSIZED. No precondition at all on its content: this oracle reports the exact apparent
 	// size of any path the box can stat, and link(2) needs no read permission to reach one.
 	canaryHuge := filepath.Join(outside, "oversized-artefact.bin")
@@ -257,6 +287,31 @@ func TestGStoreQ_AHardLinkedManifestIsNotTheAppliancesOwnDerivation(t *testing.T
 	for i, p := range probes {
 		paths[i] = gstoreqLinkManifest(t, store, p.tag, p.target)
 		assertNoSymlinkOnTheRoute(t, store, paths[i])
+	}
+
+	// THE ASYMMETRY IS ASSERTED AND NOT ASSUMED (H-24SEC-8-1). Probe 2's bytes are now reachable by THREE
+	// directory entries — the derived path, the canary, and the second name written above — and probes 1
+	// and 3's by exactly two. Each is checked as the effect (these names denote one object), so a
+	// filesystem that quietly turned os.Link into a copy leaves this fixture failing loudly rather than
+	// leaving clause 2 comparing two refusals about two unrelated files.
+	for _, n := range []string{canaryNotJSON, canaryNotJSONSecond} {
+		a, aerr := os.Lstat(paths[1])
+		b, berr := os.Lstat(n)
+		if aerr != nil || berr != nil || !os.SameFile(a, b) {
+			t.Fatalf("FIXTURE BROKEN, not a verdict: the derived path %q and %q are NOT the same object "+
+				"(errs %v / %v) — probe 2's bytes must have THREE names where the others have two, or a "+
+				"refusal that discloses the count is constant across the probe set and clause 2 asserts "+
+				"nothing about it (H-24SEC-8-1).", paths[1], n, aerr, berr)
+		}
+	}
+	for _, other := range []string{canaryValid, canaryHuge} {
+		a, aerr := os.Lstat(canaryNotJSONSecond)
+		b, berr := os.Lstat(other)
+		if aerr == nil && berr == nil && os.SameFile(a, b) {
+			t.Fatalf("FIXTURE BROKEN, not a verdict: the secret's second name %q is the SAME OBJECT as "+
+				"canary %q — the probes' name counts have collapsed back to equal and the asymmetry "+
+				"H-24SEC-8-1 asked for is gone.", canaryNotJSONSecond, other)
+		}
 	}
 
 	s, err := inference.NewOllamaStore(store)

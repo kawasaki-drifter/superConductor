@@ -1050,7 +1050,7 @@ ${ug_names}"
         # This mutant names this gate. Now: does it still apply? ONLY 0 is evidence — 1 is ROTTED or
         # self-mutating, 3 is a NO-OP, 4 is a tree that did not come back. See mutant_applies.
         applies_cached "${gf%.gate}.sh"
-        if [ "$?" -eq 0 ]; then hit=1; break; else rot=1; fi # MUTANT g03g2-break-on-the-first-applying-mutant
+        if [ "$?" -eq 0 ]; then hit=1; else rot=1; fi
       done
       # One rot among this gate's mutants denies coverage even when a sibling applies. That sibling
       # certifies its own half of the property and says nothing about the half whose mutant has rotted.

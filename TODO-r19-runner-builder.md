@@ -137,6 +137,39 @@ tree-wide — recorded gotcha):
 - `sh scripts/mutants.sh --apply gates/D0/mutants/g03g-first-hit-returns-covered.sh` — the predicted
   vacuity, measured.
 
+## 4. DONE — all three items built, `REPORT-r19-runner-builder.md` is the full account
+
+| item | commit | gate |
+|---|---|---|
+| R19-3 `gate_tests` anchor | `385938e3` | G0.3k, G0.3k2 PASS |
+| R19-1 per-GATE coverage | `637168f7` | G0.3i, G0.3i2, G0.3i3 PASS |
+| R19-2 certify what it reddens | `b0c56b3d` | G0.3j, G0.3j2 PASS |
+
+Measured: MISSING **40 → 48**, the eight gates `24MUT-P10` named and nothing else; **0 rot**, **0 REFUSING**,
+nothing lost from MISSING. `--verify-applies gates/D0` **49/49** after every prose edit. `just gates`
+**51 ok / 2 FAIL** — `gates/antipattern`'s A03 ledger at **14** (the recorded RED) and `gates/D0`'s G0.3c,
+which is `H-r19-1`.
+
 ## HOLES
 
-*(filled as they are found; this section is the report's spine)*
+**Seven, all written up in full in `REPORT-r19-runner-builder.md`; this is the index.**
+
+- **`H-r19-1` (the handback, and the one thing that blocks a clean `just gates`)** —
+  `gates/D0/mutants/g03g-first-hit-returns-covered` is **VACUOUS** under the `24MUT-P10` fix, which reds
+  `G0.3c`. **Predicted in §1 of this file before the fix was written, measured after.** The property is not
+  lost, it MOVED to the zero-enumerable-gates route, and the report carries the two-arm measurement that
+  shows exactly where. A mutant is `gates/`: I do not touch it.
+- **`H-r19-2`** — the zero-enumerable-gates carve-out is the last file-granular decision in the function; its
+  ROT direction is live and no gate observes it. The arm is the report's §3 probe verbatim.
+- **`H-r19-3`** — the certification set is read from POSITIVE evidence on both sides, so a gate that goes
+  PASS → *no result line at all* (a panic) is still credited if a sibling reddened. Deliberate; reachable
+  only through a multi-gate pattern, of which the tree has exactly one.
+- **`H-r19-4`** — the enumeration still cannot see `func` and the name split across lines. **Measured with
+  the compiler**: `go test -list` targets it, the scan misses it. NOT fixed — a third ungated fix to this
+  scanner is `24MUT-P6` repeated, not closed.
+- **`H-r19-5`** — three of the eight newly-MISSING gates are `livegate`, so closing them needs `--apply-live`
+  on the box; the deterministic route will report DEFERRED, not RED.
+- **`H-r19-6`** — `id_evidence` has almost nothing left to decide; collapsing it is a REFACTOR, and a
+  refactor rots the mutants anchored in it. Reviewer-first, after `H-r19-1`.
+- **`H-r19-7`** — my claim that NO fix of `24MUT-P10` keeps that mutant live is a claim about a space of
+  fixes, and I want it checked rather than believed.

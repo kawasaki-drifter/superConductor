@@ -1431,3 +1431,86 @@ no product file and no existing row touched. Work done in a disposable `/tmp/pv5
 `7753bac9` and removed.
 
 Detail: `AUDIT-FINDINGS-2026-07-31-PROVER54.md`.
+
+---
+
+## PROVER pass 55 — `0fd08013` — the directory the tree-wide walk does not walk
+
+**One row appended: `24MUT-P13` (MED), `OPEN · REVIEWER lane`.**
+
+The delta since pass 54 (`7753bac9`) is entirely gate-lane — nine mutants, two gate test files, four reports.
+Measured: **50 commits since `111fcac7` with zero changes to any non-gate `.go` file.** So this pass went at
+the instrument's own premises rather than at the product.
+
+**`24MUT-P13`:** `just mutants` discovers directories with `find gates -name 'g*_*.go'`. An independent
+`go/parser` oracle finds **383 gates in 56 directories**; the walk resolves to **54**; excluding
+`gates/D0/testdata/observer` (inert to the Go tool) the gate-bearing set is **55**. **Exactly one orphan —
+`gates/antipattern`**, whose five gates (A01, A02, **A03**, A04, A05) live in `antipattern_test.go` and
+`helpers_test.go` and match neither glob. A completed tree-wide `just mutants` (RC=1, 39 MISSING, 53 rot-sweep
+lines, 0 refusals) contains the string `antipattern` **zero times** — not covered, not MISSING, not refused.
+By hand the unit works fine: `--verify-applies` RC=0, `--apply` on its one mutant RED. Only
+`--verify-coverage` refuses, with the measurably false line *"There are no gate files anywhere beneath it
+either, so there is nothing here to certify."*
+
+**Demoted twice, by measurement, and both recorded.** Planted violations red A01/A02/A05 (`Built bool`; an
+exported constant predicate; a stray `.py` in `core/`) — all three **SOUND**; and their missing mutants are
+already declared in the tripwire index under `24MUT-P3`'s `NO RUNNABLE MUTANT` marker. What survives is a
+**rot channel with no observer on a §3 tripwire tooth**: `a04-fake-control-in-script` is the declared teeth of
+`no-fake-controls (A04)`, and `just tripwire` checks the gate EXECUTED, `G0.8` checks the tooth RESOLVES
+(`24TRIP-P13` verbatim), and `--verify-applies` — the only check that asks whether a mutation still lands —
+never runs here. This unit's recorded failure mode is *"a fake control regressed SILENTLY for 9 commits"*
+behind A03's permanent red.
+
+**The structural reason:** `enumerable_or_refuse`'s header justifies the walk with a measurement — *"measured
+before it was written rather than reasoned … 54 directories … every one of them holds at least one
+`g*_test.go`"* — **which verifies every WALKED directory is judgeable and never asks whether every GATE
+directory is walked.** `24MUT-P10`'s asymmetry one layer out: fail-safe for walked-but-unenumerable,
+**fail-OPEN for never-walked**, with the whole `H-p10-3`/`H-r11-3` refusal apparatus downstream of the walk.
+Three definitions of "gate file" coexist unheld against each other. `gates/L2.4` and `gates/compute` declare
+this exemption in-file; `gates/antipattern` declares none — the shape in the walk since `ca2e0d55`
+(2026-07-23), **the commit that closed `21-F2`/`23-F3` as "widen mutant coverage tree-wide"**, over a unit
+created six days earlier.
+
+**§3 TRIPWIRES EXECUTED, `TRIPWIRE_RC=0`, deterministic subset GREEN.** No-unauthenticated-file-read GREEN
+(`gstorei-revert-traversal-guard`); append-only GREEN both surface and EFFECT; provenance-never-launders GREEN
+on the deterministic half; seal-fails-closed GREEN on the persistent family, **ephemeral twins
+UNREACHABLE-THIS-ROUND — screen-locked SEP, 1 ran / 3 skipped, and the target says so rather than counting it**.
+**Sandbox-denies-network remains UNREACHABLE-BY-PROVER for many consecutive passes** — a load-bearing property
+no automated pass can see.
+
+**CLEARED:** `testdata/observer` fixtures · both declared-exempt `live_only_test.go` markers · no other
+enumeration divergence tree-wide · the nine new mutants (zero rot, MISSING 39 reproduces r20 exactly) ·
+**`apply_one`'s new certification block on the empty/absent-transcript direction** — the `ran -eq 0` backstop,
+the `base_green` refusal and the all-skipped branch between them leave no path where an empty transcript
+silently credits a gate. The r19 fix is sound on the direction probed.
+
+**§4b NOT RUN, deliberately.** Pass 53 ran it and produced no row; 54 and 55 fall on the same DAY and the delta
+is gate-lane only — re-running would measure the same thing three times inside one day, the error `24PLAN-P1`
+corrects (**per DAY, not per context window**). Owed on the next pass following a production-Go change. Recorded
+as an observation for whoever runs it, **not filed as a row**: 50 commits since `111fcac7` with no non-gate
+`.go` change — every round in that span went into the exam and its instrument. Equally consistent with "the
+instrument needed hardening" and with drift; it belongs in front of the frozen `docs/00`, not a compressed
+summary.
+
+**PROBE CLASSES — NEW:** **census the instrument's POPULATION, not its verdicts** — build an independent oracle
+for *what is a gate*, derive the directories holding one, diff against what the target actually walks · **read a
+guard's own justifying measurement and check which direction it runs** — "measured, not reasoned" is not a
+measurement of the complement · **diff two globs that name the same population** (three definitions of "gate
+file" in one instrument) · **grade an orphaned unit by PLANTING REAL VIOLATIONS** rather than assuming its gates
+rotted in the dark · **use a DECLARED EXEMPTION as the control** — the units that meant it said so, which is
+what proves the orphan is oversight rather than policy.
+**REPEATED:** independent `go/parser` oracle rather than the instrument under audit · disposable clone at a
+committed HEAD · tripwire execution · grade by MEASURING reach and record it when that demotes the row ·
+tree-wide census before claiming a class.
+**NOT RUN, named:** `--apply-all` tree-wide · the `apply_one` **abort-mid-selection** direction (the
+empty-transcript direction is now CLEARED; abort needs a multi-select pattern and the only one is livegate
+`g13c`) · the other four multi-gate tripwire lines, counted not graded · `24SCRATCH-P1`'s cross-uid step
+(**FOURTEENTH** pass — a missing capability, not a to-do) · the LIVE sandbox arm, `G13e`, the ephemeral seal
+twins, six of eight `24TRIP-P11` entries, `gates/D0` under `--apply-live`, the `g13c` alternation · the
+pass-49/50/52 rows, **deliberately** — production Go byte-identical since `111fcac7`, re-measured this pass.
+
+**Process:** one row appended, `OPEN · REVIEWER lane` — routing only; closure is Dave's. No `gates/` file, no
+product file and no existing row touched. Work done in disposable `/tmp/pv55` and `/tmp/pv55-probe` clones,
+both verified against the committed HEAD and removed.
+
+Detail: `AUDIT-FINDINGS-2026-07-31-PROVER55.md`.

@@ -92,6 +92,15 @@ const ControlFileMax = 1 << 20
 // `errors.Is(err, fs.ErrNotExist)`, and callers turn on exactly that: `OpenSealedDB` selects fresh-working-DB
 // versus decrypt on it, and `dekblob.Inspect` must be able to keep ENOENT distinguishable because reading it
 // as *"there is no mission"* mints a new DEK over a provisioned one (`24PROV-P4`).
+//
+// AND THIS FUNCTION FOLLOWS SYMLINKS, WHICH IS A DECISION AND NOT AN OVERSIGHT — BR-9, and it is stated
+// HERE rather than only at the sibling because this is the name a future caller will reach for by default.
+// Most of these artefacts the OPERATOR named, and a symlink at a loadout or a pubkey on the boot path is
+// their configuration; refusing it buys no confidentiality and stops the appliance coming up (MEASURED —
+// see ReadWholeNoFollow). A caller whose artefact's name THE APPLIANCE DERIVED ITSELF is the opposite case
+// and asks for ReadWholeNoFollow, one open at a time. Containment of the NAME says nothing about this:
+// `filepath.Clean`+`HasPrefix` judges the name, `open(2)` resolves the object, and `24SEC-5` is what
+// happens when the two are confused at a derived path.
 func ReadWhole(path string, max int64) ([]byte, error) {
 	// DECISIONS 1 AND 2 ARE NOT MADE HERE ANY MORE, AND THAT IS BR-7 (24COST-P7). They are the same
 	// questions asked by every open in the class, including two this function's allocation makes it useless
@@ -106,6 +115,79 @@ func ReadWhole(path string, max int64) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
+	return readWholeOpened(f, fi, path, max)
+}
+
+// ReadWholeNoFollow is ReadWhole for an artefact whose NAME THE APPLIANCE DERIVED ITSELF, and it
+// additionally refuses when the final component of path is a symbolic link —
+// `gates/bounded-read/CONTRACT.md` §6 obligation BR-9, `gates/STORE` (G-STOREo), OPEN-FINDINGS `24SEC-5`
+// (MED, prover pass 59).
+//
+// IT IS A SECOND ENTRY POINT AND NOT A SECOND HOME, and that sentence is `OpenRegularNoFollow`'s, taken
+// deliberately rather than by analogy. Everything below the flag is unchanged and SHARED: the same bound,
+// the same LimitReader, the same +1 overshoot detector, the same three refusals, reached through the same
+// implementation this function and ReadWhole both call. What differs is one bit in the direction of travel,
+// chosen by the caller. The alternative shape — `OpenRegularNoFollow` plus the bound arithmetic written out
+// again at the call site — was BUILT AND PRICED rather than argued (builder r27, reviewer round 28), and it
+// puts a second copy of `fi.Size() > max` in the tree, which is the exact state BR-3 and this file's own
+// header exist to forbid: *the fix that created the second copy would have re-armed the finding it was
+// closing* (`24COST-P7`).
+//
+// WHO IT IS FOR, AND WHY IT IS NOT EVERYONE — AND THIS IS THE HALF THAT IS MEASURED, NOT THE OTHER ONE.
+// `ReadWhole` KEEPS FOLLOWING LINKS. Six of its eleven production callers read artefacts the OPERATOR
+// named — a loadout, a pubkey, a mission key, a config on the boot path — and a symlink there is their
+// configuration, not an attack. Putting O_NOFOLLOW inside `ReadWhole` or `OpenRegular` for the whole class
+// is the cheapest way to make G-STOREo's defect arms green, and the reviewer MEASURED it: it passes every
+// defect clause in that file and dies on `inference.LoadManifest` through the operator's own symlinked
+// loadout, which `cmd/scd/verbs_prod.go:44` `log.Fatalf`s on under launchd `KeepAlive`. That is a crash
+// loop, not a degraded appliance. `TestGStoreO_AnOperatorNamedArtefactMayStillBeASymlink` is the gate that
+// refuses that shape, and it sits in the same file as the arms it constrains so that whoever satisfies the
+// refusal reads the permission in the same breath.
+//
+// WHAT IT COSTS TO OMIT IT, MEASURED at `d4fec4e1` over the store's manifest derivation rather than argued:
+// a symlink planted at `manifests/<registry>/<namespace>/<name>/<version>` — a path the appliance derives
+// itself, defaulting registry and namespace ITSELF, from a tag the operator merely names — was followed out
+// of the store root. `Available` returned TRUE, `Resolve` returned the OUTSIDE file's own sha256 as the
+// artefact's identity, `Open` handed back its bytes verbatim through the seam `router.NewVerifying` is
+// wired with, and `VerifyArtefact` returned NIL. The manifest is the Merkle root `docs/01` §2.3 hangs the
+// whole identity chain from, so this is an out-of-root IDENTITY read and not merely a content one. Beside
+// it and operator-visible: an EXACT-SIZE oracle over any path the box can stat (this file's own bound
+// refusal, a virtue over a contained path and a disclosure over an uncontained one), a FIRST-BYTE oracle
+// through `encoding/json`'s message, and an EXISTENCE oracle. `24SEC-3` taught the store's OTHER derivation
+// — the content-addressed blob — to ask the kernel this question at its own open; the manifest derivation,
+// in the same file and reached by the same four public methods, still resolved the NAME.
+//
+// THE REFUSAL IS THE KERNEL'S, AND THAT IS WHY THE SIZE ORACLE CLOSES. O_NOFOLLOW on a link gives ELOOP at
+// the OPEN, so no `fstat` is reached, there is no size to report, and the four probes above become
+// indistinguishable — which is the property G-STOREo asserts, rather than any wording. A shape that
+// refused AFTER opening would have had to suppress the bound's own message to satisfy the row, and that is
+// a weakening of `24COST-P2`'s virtue dressed as a security fix; the size must still be named for an
+// artefact the appliance really did open, which is what
+// `TestGStoreO_TheBoundStillNamesWhatItRefusedInsideTheRoot` holds it to.
+//
+// EXACTLY ONE CALLER IS POINTED AT THIS TODAY — `services/inference/ollama_store.go`'s manifest read, the
+// one that was measured and handed over. The other five appliance-derived callers are NOT converted here:
+// a second entry point pointed at one of six is a hypothesis about a class, and *a fix at one site is a
+// hypothesis about a CLASS* is the law that produced `24SEC-5` out of `24SEC-3` in the first place. That
+// census needs a measurement per site and it is recorded as owed (`H-r27-1`), not closed by invention.
+func ReadWholeNoFollow(path string, max int64) ([]byte, error) {
+	f, fi, err := OpenRegularNoFollow(path)
+	if err != nil {
+		return nil, err
+	}
+	return readWholeOpened(f, fi, path, max)
+}
+
+// readWholeOpened is the whole of what BR-9 means by "the same bound": both entry points above reach it
+// with a descriptor already opened and already decided, and NEITHER of them carries a copy of anything
+// below. The direction-of-travel bit is the caller's; the arithmetic is not, and it lives here once.
+//
+// fi is the FileInfo the open already paid for and it is NOT re-derived — `24STAGE-P6`'s rule on the read
+// side: the size the bound is computed from and the bytes the read consumes come from the same object,
+// with no window for the path to be swapped between them. path is carried in for the refusals alone, which
+// must name what was refused (`24STAGE-P5`, `24COST-P2`): the operator cannot remove what they are not
+// told about.
+func readWholeOpened(f *os.File, fi os.FileInfo, path string, max int64) ([]byte, error) {
 	defer func() { _ = f.Close() }()
 
 	if fi.Size() > max {

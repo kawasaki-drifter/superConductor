@@ -232,7 +232,22 @@ func (s *OllamaStore) loadManifest(tag string) (raw []byte, blobs []BlobRef, err
 	// one allocated block. Containment to the store root — which manifestPath does establish, 24SEC-1 — says
 	// where the artefact may be; it says nothing about what reading it costs, and those are different
 	// questions asked of the same path.
-	raw, err = artefact.ReadWhole(path, artefact.ControlFileMax)
+	//
+	// AND NO-FOLLOW, WHICH IS A THIRD QUESTION ABOUT THE SAME PATH (OPEN-FINDINGS 24SEC-5, MED, prover pass
+	// 59; gates/STORE G-STOREo; gates/bounded-read/CONTRACT.md §6 BR-9). manifestPath's Clean+HasPrefix
+	// judges the NAME; open(2) resolves the OBJECT. This name the APPLIANCE derived —
+	// manifests/<registry>/<namespace>/<name>/<version>, with registry and namespace defaulted by parseTag
+	// itself — so a symlink at it is a claim no producer made, and following it was measured to read an
+	// arbitrary out-of-root file as this artefact's IDENTITY: Available true, Resolve returning the outside
+	// file's own sha256, Open handing back its bytes through the seam router.NewVerifying is wired with, and
+	// VerifyArtefact returning nil against its pin. 24SEC-3 taught THIS FILE'S OTHER derivation (blobPath →
+	// statBlob/verifyBlob) to ask the kernel this at its own open; the criterion in OpenRegularNoFollow's
+	// doc comment selected this site too, and the fix did not visit it.
+	//
+	// The bound is unchanged and shared — ReadWholeNoFollow is a second ENTRY POINT and not a second home,
+	// so there is no copy of the bound arithmetic here. ReadWhole itself still follows links, for the
+	// operator-named artefacts on the boot path that BR-9 keeps that way.
+	raw, err = artefact.ReadWholeNoFollow(path, artefact.ControlFileMax)
 	if err != nil {
 		return nil, nil, fmt.Errorf("inference: no Ollama manifest for %q (looked in %s): %w", tag, path, err)
 	}

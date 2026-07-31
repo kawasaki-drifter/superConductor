@@ -1705,3 +1705,161 @@ product file and no existing row touched. Work done in disposable `/tmp/pv58`, v
 HEAD `980c75c9`, tree confirmed clean after every mutation arm.
 
 Detail: `AUDIT-FINDINGS-2026-07-31-PROVER58.md`.
+
+---
+
+## PROVER PASS 59 — `04c33534` (2026-07-31) — the fix's own criterion selects a site the fix did not reach, and containment is still lexical
+
+**Delta since the last prover base (`980c75c9`), measured:** four commits touching code —
+`a2be281a`/`38c86070`/`00128226`/`2e11c03f` (the reviewer's `24SEC-2` acceptance, `G-STOREl`'s empty-digest
+arm, `G-STOREm`, and `G-STOREn` authored gate-first RED), then `6b1085f4`/`04c33534` (the builder builds
+`24SEC-3`, `G-STOREn` green). Nineteen files, 801 lines of non-doc change. **This is the second consecutive
+production-Go round, and `24PLAN-P2` made the §4b intent pass OWED on exactly this trigger — it is run, in
+full, in §5 of the detail file.**
+
+**FIRST, THE NEGATIVE FINDINGS, BECAUSE THEY ARE WHAT THE ROUND WAS FOR.** `24SEC-3` is closed on the route
+it was filed for: my pass-58 exploit re-run through the shipped entry point gives `Available=false`, an ELOOP
+refusal **at the open** so nothing is read, no canary digest in the refusal, canary intact — and the relative
+form of the same link (`../../OUTSIDE/…`, which `G-STOREn`'s fixture does not plant) is refused identically.
+**And `G-STOREn`'s two guards are SYMMETRIC, which is the question that became `24SEC-4` one pass ago asked
+again and answered the other way:** reverting `Available` to `os.Stat` alone reds it at `:147`/`:171`;
+reverting `verifyBlob` to `OpenRegular` alone reds it at `:156`/`:174`; each half is independently observed,
+on its own assertion lines, for its own reason. **Recommendation offered because the measurement is already
+in hand: the mutant the reviewer owes should be TWO, one per half** — a single mutant reverting both would
+red and attribute to neither.
+
+**TWO ROWS APPENDED, both `OPEN · REVIEWER lane`, both MED, and both are the same law at two sites: *a fix at
+one site is a hypothesis about a CLASS*, with the class drawn one function too narrow.**
+
+**`24SEC-5` (MED)** — **`ollama_store.go` derives exactly TWO filesystem paths and `24SEC-3` taught one of
+them to resolve the OBJECT instead of the NAME.** `OpenRegularNoFollow`'s own comment states its criterion —
+*"an artefact whose NAME the appliance derived itself"* — and `manifestPath` satisfies it (the operator names
+a TAG; the appliance names the FILE, defaulting registry and namespace itself). It did not get the flag.
+**Measured through the shipped entry points, four arms:** an **exact-size oracle with no precondition at all
+on the target** (*"it claims **3000017** bytes and this read is bounded at 1048576"* — `24COST-P2`'s bound
+refusal working as designed and reporting what it refused); a **first-byte** oracle (`invalid character 'O'`
+— the canary begins `OPERATOR-SECRET…`) with an **existence** oracle beside it; `Available==true`,
+`Resolve()` returning the outside file's own sha256, and `Open()` returning **240 bytes byte-identical** to
+it; and **`VerifyArtefact` returning `<nil>`** — `G-STOREn` arm 2 verbatim, one element over, over the
+**manifest**, which is the Merkle root the whole §2.3 chain hangs from. **Censused tree-wide: no fixture
+anywhere in `gates/` varies the link kind of an Ollama MANIFEST**, so the owed `G-STOREn` mutant cannot see
+it either. Stated precisely and not overclaimed: `Open` is the production seam but the router hashes its
+bytes, so that arm is a read primitive at the API boundary, not operator-visible exfiltration; the size and
+first-byte arms are the operator-visible ones.
+
+**`24SEC-6` (MED)** — **the ANCESTOR axis: `H-24SEC-3-2`, executed.** The builder declared this honestly and
+this row does not dispute the declaration; it adds the measurement, the fact that **`G-STOREn`'s own two arms
+both invert on this route**, and a green gate in this tree that dissolves the stated reason for declining it.
+With `<root>/blobs` replaced by a symlink and **ordinary regular-file blobs throughout** — so `Lstat`+
+`IsRegular` and `O_NOFOLLOW` are both **satisfied**, not bypassed — `Available==true`,
+`VerifyArtefact==<nil>`, and the mismatched arm **discloses the out-of-root file's sha256**. The **swap** arm
+is the same store object after it had already answered correctly: one `mv` plus one `ln -s`, no race window,
+because `blobPath` re-derives `filepath.Join(s.root,"blobs")` on every call and nothing is pinned.
+**`H-24SEC-3-2`'s reason (b) — *"it would refuse an operator's legitimately symlinked `~/.ollama/models`"* —
+is answered by `G-STG-v`, green in this tree, which is BUILT out of that exact objection**
+(*"what obligation 15 asks about is the directory the appliance was POINTED AT — everything above it is the
+operator's own configuration"*): `<root>` is operator-pointed and stays admissible, `<root>/blobs` is
+appliance-derived and is the refusable case. Caveat recorded because I did not measure it: `pinnedDirOpenFlags`
+one unit over is `O_NOFOLLOW|O_DIRECTORY`, which would refuse a symlinked `blobs` outright rather than
+resolve-once-then-pin, and that choice is the reviewer's.
+
+**CLEARED, with the measurement, so the next prover does not re-run them blind:** C1 the relative-symlink
+blob · C2 `G-STOREn` guard symmetry (above) · **C3 `H-24SEC-3-6`'s `!unix` claim — `GOOS=windows go build
+./core/artefact/ ./services/inference/` builds clean and `noFollowOpenFlag = 0`, so the presence half holds
+and the content oracle is the half that does not, exactly as the builder wrote; the statement is accurate and
+it is a hole with a name** · C4 `24SEC-3` against the exploit that produced it. **Measured and NOT filed:** a
+hard link at a well-formed blob path with its source outside the store gives `Available=true`/`Verify=nil` —
+`G-STOREn`'s header rules this deliberately, in both directions, with the reason, and I am not re-litigating
+it.
+
+**TRIPWIRES:** full deterministic exam run **three times** in the clone at the committed HEAD.
+**Run 2, quiescent box: 52 ok / 1 FAIL, A03 = 14 — byte-for-byte the builder's and reviewer's baseline, and
+`OpenRegularNoFollow` is NOT among the 14 (it has a production caller).**
+
+**`-v` SKIP SWEEP (run 3, the standing `24MUT-P7` gotcha — `just gates` counts a SKIP as `ok`): 52 ok / 1
+FAIL and FIVE skips, all five identified, none of them masking a deterministic property.** Three are the LIVE
+twins of tripwire 1 — `TestG_L23b_SESealRoundTrip`, `TestG_L23c_TamperFailsClosed`, `TestG_L23d_CryptoShred`,
+all *"SE unavailable (unsigned/unentitled/non-Apple-Silicon)"* — which is the condition this log has recorded
+as unreachable for many passes; two are livegate marker tests (`TestL24IsLiveOnly`, `TestComputeIsLiveOnly`),
+skipping by design. **The deterministic arms of tripwire 1 DID execute and PASS in the same run** —
+`TestG_L23e_ZeroizeCanaryScan` (*"canary written, zeroized, whole-volume scan = ZERO plaintext hits"*) and
+`TestG_L23f_RealStoreSealedNoPlaintext` against the REAL knowledge store on a mounted volume — so the clone
+was **not** blind to the hdiutil-dependent gates this pass. **DISCREPANCY RECORDED, NOT ADJUDICATED:** pass 58
+reported *"0 skips in either arm"* at `980c75c9`, and none of these five files changed between that HEAD and
+this one, so one of the two sweeps did not see what the other did. Flagged for the next pass rather than
+resolved here; the figure above is what I measured.
+
+1 seal (deterministic arms executed and green, above; LIVE twins
+unreachable, the SEP will not issue a key on this host) · **2 sandbox network denial (PARTIAL — the
+enforcement arm is `livegate` and remains unreachable-by-prover; standing, repeated not re-filed)** ·
+3 provenance (executed, **and probed directly on all three of this pass's routes — on every one the bytes
+still hash to what the manifest states and the manifest still hashes to the pin; containment broke,
+attestation did not**) · 4 append-only (executed) · **5 no unauthenticated file read (executed; second
+consecutive pass to narrow it. Stated precisely: NEITHER new route is reachable from the loopback API by an
+unauthenticated caller — both need a symlink planted inside the store — so tripwire 5 AS WORDED is intact.
+What is narrower than it reads is the containment property underneath it.)**
+
+**AN EXAM OBSERVATION, RECORDED NOT FILED, because one flake is not a finding.** Run 1 was taken while I was
+running greps, `git log` loops and a cross-compile on the same box, and it reported **51 ok / 2 FAIL** — the
+extra failure `gates/zeroize-staging` `G-STG-w`, on its own FIXTURE SELF-CHECK: *"no attempt of 150 was
+ADMITTED — every call refused at the directory check and the destroying open was never reached … A run in
+which the destruction never ran cannot certify how it resolves."* Re-run in isolation **3/3 ok**; run 2 on a
+quiescent box **52 ok / 1 FAIL**. So: `G-STG-w` is load-sensitive, and **it fails LOUD rather than green when
+its race does not get admitted, which is the correct design and worth saying plainly.** The reason it is
+worth a line at all is the second-order risk: a FAIL that clears on re-run trains the loop to re-run until
+green, and that habit would also clear a real regression. Four observations, one failure, all under a
+condition I created.
+
+**PROBE CLASSES — NEW:** **apply the FIX'S OWN STATED CRITERION as a census over the file it landed in** (the
+comment defines *who it is for*; enumerate every site that satisfies the definition and diff against the
+sites that got it — this produced `24SEC-5` and needed no imagination, only reading the fix's words as a
+specification) · **count the DERIVATIONS in the unit, not the call sites of the fix** · **hold the FINAL
+component constant and vary an ANCESTOR** (imported wholesale from `gates/zeroize-staging`'s own diagnostic:
+any unit whose containment is a final-component check has this arm unwritten) · **read a DECLINED residual's
+stated REASON and test the REASON against the tree's own precedents** — not the residual, the reason ·
+**pre-measure the mutant the reviewer OWES as a symmetry question**, two arms, one per half of the fix, so
+its shape is decided by measurement · **cross-compile to verify a declared `!unix` hole** rather than
+inheriting the declaration.
+**REPEATED:** disposable `git clone` at a committed HEAD, tree verified clean after every mutation arm ·
+**reproduce my own prior exploit against the fix before judging it** · anti-vacuity control in the same run ·
+seam probe across the two acts and the production wiring in `cmd/scd` · entry-type and link-kind variation ·
+name-vs-object containment · tripwires executed not inherited · **grade by MEASURING reach even when it
+demotes my own row** · record what could not be broken · `24PLAN-P1`'s per-DAY instrument rather than the
+diff since my own last pass.
+**NOT RUN, named:** `just mutants` / the `MISSING` census, **deliberately** — the reviewer's declared owe at
+this HEAD is `G-STOREn`'s mutant plus re-authoring six rotted ones, so a census now would measure the
+instrument's known-incomplete state rather than a delta; my C2 arms are the pre-measurement instead and are
+flagged as a recommendation, not a verdict on a mutant that does not exist · the LIVE arms of tripwires 1 and
+2 · `24SCRATCH-P1`'s cross-uid step (**SEVENTEENTH** consecutive pass — a missing capability, not a to-do).
+
+**§4b — THE INTENT PASS, OWED SINCE `24PLAN-P2` AND RUN HERE. THE FIRST FINDING IS ABOUT ME.** `docs/00`
+re-read from the file before judging anything. **My compression HAS drifted, and pass 57's "no drift
+detected" is half true in the load-bearing direction.** My working index is 28 lines; **roughly 25 are about
+the gate/mutant exam**. `docs/00` is about a box that ANSWERS, REPORTS and COMPUTES for **operators who
+cannot build software**, whose completion is *"touching nothing but the UI"*. On the security/method half my
+summary and the file agree closely; **on the product half — three verbs, UI, Docling, the UAT sentence — it
+is very nearly empty.** That asymmetry is not neutral: it is exactly the compression that rates
+instrument-hardening as obviously sound and never notices the completion set standing still, because **drift
+toward the instrument is drift toward my own context.** **The units themselves are NOT drift:** `24SEC-2`/
+`-3` trace *containment of an appliance-derived path* → `docs/01` §2.3 → **`docs/00` §3 *"The tier is bound to
+the weights, not the name"*** (two links, frozen doc), and the **disclosure** half reaches `docs/00` in **one**
+link nobody had written down — **§5's hard rule, *"no terminal, ever … not as a stack trace leaking through a
+failure path"*: a refusal that fails closed and prints the sha256 of a file outside the store IS a leak
+through a failure path, so `G-STOREk`/`G-STOREn`'s non-disclosure assertion is a `docs/00` §5 sentence
+directly.** **`24PLAN-P1` re-measured on its own per-DAY instrument, not re-filed:** 07-26 10/28 · 07-27 17/45
+· 07-28 7/90 · 07-29 15/126 · 07-30 20/130 · **07-31 2/52, the lowest ratio in the series, and both of the
+two are `24SEC-2` and `24SEC-3`**. Completion set, measured: **UI last touched `af62877b`, 2026-07-28** (and
+that is packaging, not L5.1–L5.6) · **L0.5 last touched 2026-07-28** · **Docling PDF ingestion: ZERO commits
+ever** — the last `ingestion/**` commit is `d86b83ce`, 2026-07-25, the deterministic **text-only** pipeline.
+**No new row: `24PLAN-P1` already asks Dave this question and a second row would be the same question wearing
+a new number.** What is new and belongs in front of him is the last clause — **Docling is the one
+completion-set item that needs no hardware day, and it has never started** — and the caveat §5.1 obliges:
+a prover whose context is 25/28 exam machinery is the worst-placed observer in the loop to judge whether
+that is patience or drift. The numbers are measured; the adjudication is Dave's.
+
+**Process:** two rows appended, `OPEN · REVIEWER lane` — routing only; closure is Dave's. No `gates/` file, no
+product file and no existing row touched. Work done in disposable `/tmp/pv59`, a `git clone` verified against
+the committed HEAD `04c33534`, tree confirmed clean after every mutation arm and after the probes were
+deleted.
+
+Detail: `AUDIT-FINDINGS-2026-07-31-PROVER59.md`.

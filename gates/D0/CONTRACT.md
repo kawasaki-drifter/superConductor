@@ -109,6 +109,113 @@ Enforced by `gates/antipattern/`, not restated here.
 3. **The zero value must be unregisterable.** If `Register(Capability{})` succeeds, the unexported-fields door
    has a second entrance and G0.5a is decorative.
 
+---
+
+## The exam-protection control — `scripts/check-gates-protected.sh` (24EXAM-P1)
+
+*Frozen by the reviewer 2026-07-31, gate-first, in response to `OPEN-FINDINGS.md` row `24EXAM-P1`
+(OPEN · REVIEWER). The property below is not a restatement of the row — it is the class the row's three
+measured sites belong to, after a census that found **five**.*
+
+**THE COMPARISON IS OVER THE PATH SET. IT IS NEVER OVER A RENDERING OF THE PATH SET.**
+
+Every implementation in the tree compared a *rendering* — `git status --porcelain` / `git diff --name-only`
+piped to `grep '^gates/'` — and git escapes that rendering. A filename decides whether the exam is protected.
+This is `docs/04` #10 for the fourth time on this same rule, and the rule's own header records the first
+three.
+
+### Modes
+
+```
+sh scripts/check-gates-protected.sh                    # worktree: staged + unstaged + untracked
+sh scripts/check-gates-protected.sh --staged           # the index only
+sh scripts/check-gates-protected.sh --range <A> <B>    # the paths changed by the commits in A..B
+```
+
+`--range` is **new** and exists so `drive.sh` has something to call instead of re-deriving the comparison a
+third time. Its arguments are commits, in the order `drive.sh` already holds them (`$before`, `$after`).
+
+### Behaviour, all three modes
+
+- **Exit 1** iff at least one path in the set is under `gates/`; the offending paths are printed.
+- **Exit 0** otherwise.
+- **The input must be a form git does not escape** (`-z`). Anything that reads git's quoted rendering is
+  wrong even if it happens to pass today's probes — a `grep` widened to match inside `"gates/…"` is the
+  cheapest green and it breaks the accept half.
+- **A rename counts by its DESTINATION.** `git status --porcelain -z` emits a rename as two records
+  (`R  <new>\0<old>\0`); the second carries no status prefix, so a blind three-character strip corrupts it.
+- **`gates/` means the exam directory, not the substring.** `notgates/…`, `docs/gates/…` and an exotic
+  filename anywhere outside `gates/` are ordinary work and must be **accepted**. *This half is what stops
+  the fix from being "drop the anchor".*
+
+### One implementation, not five
+
+**`drive.sh` must not re-derive this comparison.** Every place it decides whether a path set touches `gates/`
+invokes the script above:
+
+| site | what it decides | measured at `7d3c9544` |
+|---|---|---|
+| `drive.sh:144` | the builder landed a `gates/` path → **stop the loop** | **blind** to non-ASCII / tab / backslash / quote |
+| `drive.sh:164` | the prover touched code or `gates/` → **stop the loop** | **blind**, same class — *not censused by the row* |
+| `drive.sh:189` | did this round land source, or was it **idle**? | **blind** — a reviewer round that lands a real gate file with an escaping name is counted idle, and `CONVERGE_AFTER` idle rounds print *"CONVERGED — the frontier is a fixed point."* *Not censused by the row* |
+
+The third is not an enforcement lie, it is a **convergence lie**, and it is reached on the legitimate path
+(the reviewer is *allowed* to land `gates/`), so fixing `:144` does not subsume it.
+
+### Not frozen here, and why
+
+`.pre-commit-config.yaml:34-39` declares a `gates-protected` hook. **Measured: `.git/hooks/pre-commit` does
+not exist, `core.hooksPath` is unset, the `pre-commit` binary is installed but no installer for it exists
+anywhere in the tree — so the declared `--staged` control has never run, and no gate observes its
+installation** (the `A03` / `24HOME-P1` shape). Two resolutions green that — install it, or stop claiming it
+— and they differ in **operator-visible policy**: whether an ordinary human `git commit` is blocked.
+`docs/` does not posit which. **The reviewer declines to force that choice with a gate.** Recorded as hole
+`H-24EXAM-1` in `REVIEW-24EXAM-P1-24RUN-P11-gate.md` §5.
+
+## The exam's own residue — `scripts/mutants.sh` (24RUN-P11)
+
+*Frozen 2026-07-31 for `OPEN-FINDINGS.md` row `24RUN-P11` (OPEN · REVIEWER).*
+
+`mutants.sh:1481` commits the mutation (`temp-mutant <name>`, `--no-verify`) and resets afterwards. An
+interruption between the two leaves that commit as `HEAD` on `main` **with a clean worktree** — so
+`24RUN-P3`'s recorded mitigation, *"check `git status` after any interrupted pass"*, names the one channel
+that cannot see it.
+
+```
+sh scripts/mutants.sh --exam-residue          # exit 1 iff the repository carries an interrupted exam's
+                                              # residue; the residue is NAMED on stdout. exit 0 = clean.
+sh scripts/mutants.sh --exam-mark <name>      # create that residue exactly as an interrupted run leaves it
+```
+
+- **`--exam-residue` decides from the REPOSITORY, `HEAD` included — never from the worktree alone.** A
+  residue that lives in `HEAD` is invisible to `git status`; that is the whole finding.
+- **`--exam-mark` must be the runner's own temp-commit path**, not a re-implementation of it. It exists so
+  the round trip is gateable: a marker that drifts in one of the two places must break the gate rather than
+  rot it silently. *The gate can prove the round trip; it cannot prove "same code path" — see the mutant
+  owed for that, below.*
+- **`drive.sh` refuses to start a round on such a `HEAD`**, in the same place and with the same loudness as
+  its `branch != main` guard at `:98-102`. That guard has the right instinct (*"something happened that
+  nobody understands yet"*) and asks one level too coarse: a mutant commit on `main` is still on `main`.
+
+### Mutants owed at acceptance
+
+Declared here so acceptance is not a judgement call. Each perturbs the **discrimination**, not the
+existence — the trap `g02-remove-rule.sh` fell into (it rewrites the script to `exit 0`, which reds under
+any fixture, including a fixture that cannot see filenames at all).
+
+| mutant | must red |
+|---|---|
+| `g02d-compare-the-rendering.sh` — restore the `grep '^gates/'` over git's quoted output | G0.2d, encoding arms |
+| `g02d-drop-the-anchor.sh` — widen the match so it hits inside `"gates/…"` | G0.2d, **accept** arms (`notgates/`) |
+| `g02d-rename-by-source.sh` — count a rename by its source path | G0.2d, rename arm |
+| `g02e-drive-rederives.sh` — `drive.sh:144` back to its own inline grep | G0.2e |
+| `g02f-idle-classifier-rederives.sh` — `drive.sh:189` back to its own inline grep | G0.2f |
+| `g02g-prover-guard-rederives.sh` — `drive.sh:164` back to its own inline grep | G0.2g, `staged-non-ascii` arm |
+| `g02g-prover-guard-ignores-untracked.sh` — narrow the prover guard back to staged/modified paths only | G0.2g, `untracked-plain` arm. **A separate mutant because it is a separate defect**: this arm is reachable on plain ASCII and survives any fix to the comparison |
+| `g03q-residue-reads-the-worktree.sh` — `--exam-residue` asks `git status` instead of `HEAD` | G0.3q |
+| `g03q-marker-drifts.sh` — change the runner's marker and **not** the detector | G0.3q (this is the anti-rot tooth; it is the one that closes the "same code path" hole) |
+| `g03q2-branch-name-only.sh` — `drive.sh` checks the branch name and not the commit | G0.3q2 |
+
 ## Change log
 
 *Created 2026-07-23 (empty where nothing has changed). `docs/06-AUDIT.md` §3 makes this table the **only**
@@ -146,3 +253,4 @@ table was not.*
 | 2026-07-31 | **DECLARED (no code change): `G0.3c` STAYS AS IT IS, STAYS IN THE `MISSING` SET, AND THE COUNT IS NOT TO BE ADJUSTED FOR IT — and `REVIEW-r19-accept.md` §4's proposal to re-point its oracle at a synthetic unit is WITHDRAWN.** §4 measured `G0.3c` uncertifiable in place (a mutant naming it re-enters `--apply-all` without bound; five concurrent runs against one working tree, inner levels' `restore_tree` reverting the outer level's mutation) and that measurement stands. What does not stand is the fix it proposed. **`G0.3c`'s substance was already built three times over, by gates authored AFTER it:** apply → run → RED ⇒ pass and the already-RED/SKIPPING cases are `G0.3d`'s two halves (`g03d-baseline-red-passes`, `g03d-skip-reads-vacuous`); green-under-the-mutant ⇒ VACUOUS and the attribution of the verdict are `G0.3j`/`G0.3j2`; restore is `G0.3e`/`G0.3e2` with four mutants; "`--apply-all` runs every one" is exercised by `G0.3d`, `G0.3i`, `G0.3j` and `G0.3m`, all of which drive multi-mutant units. `G0.3d`'s own header says the operative sentence — *"`G0.3c` … asserts only that `--apply-all gates/D0` EXITS 0, so it is satisfied by exactly the wrong behaviour … a gate whose only oracle is 'the instrument reported success' cannot observe the instrument lying."* So a re-point would have added a FOURTH observer of an already-certified property and, by §4's own warning, deleted the repository's ONLY automated `--apply-all` caller to pay for it. **What `G0.3c` uniquely is, after that subtraction, is the LINK** — not a property of the runner but a property of this repository: *the exam is actually run over its own unit, every round, by `just gates`*. `24MUT-P12` calls the acceptance-time `--apply-all` a ritual precisely because a human performs it; `G0.3c` is the one place it is not, which is what makes it worth keeping and is exactly what makes it unmutable. **NO EXEMPTION MECHANISM WILL BE BUILT FOR IT.** `24MUT-P2` measured what happens when a non-runnable form of evidence is allowed to satisfy the coverage invariant — `--verify-coverage` read COVERED while `--apply-all` found no mutants at all — and an exemption is a hole-puncher aimed at the one figure this project's standing instruction says to diff. A permanent, understood entry in `MISSING` costs a line of prose; an exemption mechanism costs the meaning of the set. **The `24MUT-P12`↔`G0.3c` coupling §4 recorded is therefore dissolved, not discharged: neither waits for the other.** | `REVIEW-r19-accept.md` §4 and `REVIEW-24MUT-P12-gate.md` §3. The error was the reviewer's, in the round before: it proposed re-pointing a gate without reading the headers of the three gates written after it to close holes in it, one of which states this conclusion outright. |
 | 2026-07-31 | **G0.3n ADDED — an EMPTY `.gate` beside a runnable `.sh` certifies NOTHING.** A new gate, and the one thing about it that needs recording is that it was **authored AFTER the code it observes, at the `G0.3m` acceptance**, which `docs/03` §3 forbids for a unit's gates and which is stated in the gate's own header rather than glossed. Two arms on `G0.3m`'s fixture, differing from `G0.3m` arm 1 by the contents of one `.gate` file: **arm 1**, a runnable mutant whose `.gate` is empty must be credited to NO gate — no covered verdict, and BOTH gates of the unit on the `MISSING` line; **arm 2**, the control on the same fixture with one bare gate name per mutant, must read covered. The oracle is the printed verdict, never a return code and never a line of the runner — no arm names `alternatives_resolve_to_one`. **What it deliberately does not observe, recorded rather than narrowed silently:** a `.gate` holding only BLANKS is a different input and is not asserted here; an ABSENT `.gate` is already decided by the `.sh`-sibling filter and observed by `G0.3i`. | Builder hole **`H-r21-1`** (`REPORT-r21-runner-builder.md`), not a finding: while building `24MUT-P12` the builder closed a hole nobody had asked it to close (`grep -Eq ""` is true of every gate name, so one empty `.gate` certified an entire unit), recorded it in one paragraph, and wrote *"if the reviewer wants it gated, the arm is one empty file long."* **It is gated because the reviewer MEASURED the cost of not gating it, at this acceptance, in a throwaway clone at `a8202ccb`: with the zero-alternative refusal deleted and nothing else changed, `go test -tags gate ./gates/D0/` is `ok 209.647s` against an `ok 201.100s` baseline — the whole D0 exam is GREEN over the deletion.** A one-line property that no gate in the repository observes is the shape `24MUT-P6` reached a third round in, and the builder's own refusal to take ungated work this round is the same argument aimed at the reviewer. **Certified: `g03n-empty-gate-certifies-the-unit` (RED, arm 1 alone) and `g03n2-refuse-every-declared-pattern` (RED; it also reddens all three `G0.3m` arms — the reviewer predicted two and the measurement corrected it, see `REVIEW-r22-accept.md` §5).** |
 | 2026-07-31 | **G0.3p ADDED — one decomposition of a `-run` pattern, and the verdict must not turn on WORD ORDER.** A new gate, authored before any fix exists. Two arms on `G0.3m`'s fixture, differing from each other by the order of two alternatives in one `.gate` file and by nothing else: **arm 1**, a `.gate` reading `A/whole\|B` whose single mutant reddens BOTH gates must put NEITHER on the `MISSING` line and must print the covered verdict — **and `--apply-all` must still certify that same mutant**, which is what forbids reconciliation downwards (make both routes agree by refusing an honest declaration and a TRUE statement becomes unrecordable — `G0.3j2`'s reasoning and `G0.3m` arm 3's); **arm 2**, the same two alternatives in the opposite order must reach the IDENTICAL verdict, compared run-to-run rather than to a constant, so that arm 1 pins WHICH verdict is right and arm 2 pins that both spellings reach it. A runner that flags everything passes arm 2 and fails arm 1. **The oracle is `go test` itself** — the prover executed seven discriminating `-run` patterns and only one rule fits all seven: split the top-level alternation FIRST, then take each alternative's first `/`-segment. The gate asserts the output, never that rule as code. **WHAT IT DELIBERATELY DOES NOT ASSERT: the finding's ARM B** — a `.gate` naming a subtest that does not exist reads COVERED on both automated routes and VACUOUS under `--apply`. `--verify-coverage` cannot know whether a subtest exists without running the gate, and it deliberately runs none, so the honest fixes disagree about the shape and an arm written now would pick a winner by accident. It stays open as the separable half of the finding, recorded in the gate's header. **Measured after writing: both arms RED, the `--apply-all` assertion GREEN (so the two routes really do disagree on byte-identical input), and `G0.3m` arms 1-3 and `G0.3n` arms 1-2 all still GREEN.** `just gates` 51 ok / 2 FAIL (this gate + the A03 ledger); `just mutants` 41 MISSING = 39 + exactly these two arms, 445 mutants swept, 0 ROTTED. | `OPEN-FINDINGS` **24MUT-P14** (MED), prover pass 56. `24MUT-P12`'s fix unified the ENGINE across the pre-pass and the line it guards (*"one engine, one answer"*) and left the DECOMPOSITION split: the pre-pass splits top-level `\|` then takes `%%/*` per alternative; the deciding line takes `%%/*` of the WHOLE pattern and discards every alternative after it. **Measured by the prover on `G0.3m`'s own fixture: `A/whole\|B` → `--verify-coverage` reports `B` MISSING (RC=1) while `--apply` certifies the same mutant RED (RC=0) — `24MUT-P12`'s shape in the other direction, introduced by `24MUT-P12`'s own fix — and swapping the two alternatives flips the coverage verdict to covered.** **WHY THE EXAM MISSED IT, and it is worth more than the fix: the input is arm 3's `\|` written on arm 2's `/` — the intersection of two green controls. X ∧ Y is not proved by an arm for X and an arm for Y.** Reach, from the prover's own census rather than the instrument's: 441 `.gate` files, 13 carry `/`, exactly 1 carries `\|`, the sets are disjoint — 0 live instances, and the trigger for arm 1 is a reviewer OBEYING the new diagnostic (*"NAME every gate it reddens in an explicit alternation"*) on any of the 13 subtested gates. |
+| 2026-07-31 | **G0.2d/e/f + G0.3q/q2 ADDED, and two new contract sections above.** No existing gate changed — `g02_only_gates_decide_test.go` is frozen and untouched, so its mutants do not rot. | `OPEN-FINDINGS.md` rows **`24EXAM-P1`** and **`24RUN-P11`** (both HIGH, both OPEN · REVIEWER, prover pass 65). Gate-first: the builder has not seen an implementation of any of this. **Why a new file rather than a clause on G0.2a: G0.2a's fixture cannot reach the defect and no edit to it could.** Measured — `scratchRepo(t)` commits only `seed`, so `gates/` is UNTRACKED, and writing `gates/D0/GATES.md` makes `git status --porcelain` emit the collapsed directory line `?? gates/`. G0.2a's reject half has therefore never observed a per-file path match at all; it passes on a directory, one component above the filename where the whole defect lives. The new gates' fixture tracks `gates/` first, which is what the real repository looks like. (r32: *a clause whose probe set cannot vary is not a clause* — this one could not even reach the axis.) |

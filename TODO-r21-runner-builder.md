@@ -131,11 +131,35 @@ row and not fixed here.** My gate total (375) is under both the reviewer's 386 a
 reason plus the `live_only_test.go` markers; the population `verify_coverage` judges is the smaller one,
 and that is the population this fix must not disturb.
 
+## 5. DONE — R21-2 … R21-7, all green (detail in `REPORT-r21-runner-builder.md`)
+
+| item | result |
+|---|---|
+| R21-2 splitter | 10/10 adversarial inputs correct: splits `A\|B`, refuses `A(B\|C)`, `A[B\|C]`, `A[]\|]B`, `A[^]\|]B`, `X[[:alpha:]\|q]Y`, `A\\\|B` |
+| R21-3 predicate | `grep -E`, one engine with the line it guards; unparseable ERE and zero-alternative both resolve to nothing (fail-safe) |
+| R21-4 pre-pass + guard | landed; the anchored selection line byte-identical, `grep -cF` → **1** |
+| R21-5 diagnostic | fires **0** times tree-wide, so `just mutants` output is unchanged |
+| R21-6 measure | `TestG03m` **3/3** · `just gates` **52 ok / 1 FAIL** (A03 = 14) · `just mutants` **42 MISSING, 0 ROTTED**, and the set **diffed against a clone at `b91e7cb1` → IDENTICAL, gate for gate** |
+| R21-7 casualties | `--apply-all gates/D0` → **58/58 RED**, `g03i2` RED and GREEN-before — **the plan's prediction, measured** |
+
+The one-byte control was re-run by hand against the fixed runner (`REPORT` §3.2): the bare prefix now
+reports both gates MISSING and names the pattern; the honest declaration reports one. Before the fix the
+first of those printed `all gates … have a recorded mutant that still applies`.
+
 ## HOLES
 
-*(Filled as they are found; carried into `REPORT-r21-runner-builder.md` in full.)*
+*(Full text in `REPORT-r21-runner-builder.md`.)*
 
 - **`H-r21-1`** — an EMPTY `.gate` (or one whose pattern splits to zero alternatives) currently matches
-  every gate in the unit at `:690`, because `grep -Eq ""` is true of everything. The pre-pass refuses it.
-  This is a real narrowing of a real hole that no finding named, and it fires zero times today — recorded
-  so it is a stated choice and not a smuggled one.
+  every gate in the unit at the selection line, because `grep -Eq ""` is true of everything. The pre-pass
+  refuses it. A real narrowing of a real hole that no finding named; fires zero times today — recorded so
+  it is a stated choice and not a smuggled one.
+- **`H-r21-2`** — my insertion drifted **6 of 29** `mutants.sh:NNN` prose citations, all in `gates/D0`
+  files I must not write. Not a rot (440/440 apply; 58/58 D0 red) — mutants anchor on TEXT. **Cite the
+  SYMBOL, not the line.**
+- **`H-r21-3`** — `24MUT-P13` will COLLIDE with this fix: **three globs now name one population**
+  (`enumerable_or_refuse`, the per-gate loop, the pre-pass union) and `gates/antipattern` has no
+  `g*_test.go` at all. Widen them together or not at all.
+- **`H-r21-4`** — the diagnostic's listing loop is IFS-split; the guard it describes is a `case` and is
+  not. Cosmetic; the verdict is never decided by the listing.
+- **`H-r21-5`** — `H-r20-5` re-verified unchanged and still not mine (ungated). Exposure still zero.

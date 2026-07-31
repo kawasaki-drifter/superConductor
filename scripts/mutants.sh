@@ -1266,7 +1266,63 @@ apply_one() {
     return 4
   fi
 
+  # WHICH GATES DID THIS MUTATION ACTUALLY REDDEN? (OPEN-FINDINGS 24MUT-P11, gates/D0 G0.3j, 2026-07-31.)
+  #
+  # `gate_rc` is the exit code of the PACKAGE for the WHOLE `-run` selection, and a `-run` pattern is an
+  # unanchored regex that may select more than one top-level gate. One failing test plus one passing test is
+  # indistinguishable, at that exit code, from all-failing — so a gate could be GREEN BEFORE the mutation and
+  # GREEN UNDER IT, which is this function's own definition of VACUOUS a few lines down, and be counted as
+  # caught. LIVE INSTANCE: gates/L2.3's presence/absence pair, where the mutant's own over-application guards
+  # assert that the arm the SECOND gate observes is left standing, so that gate could not have gone red under
+  # the only mutant recorded for it.
+  #
+  # The contract requires the TRANSCRIPT, not the pattern-arity proxy. Refusing every pattern that matches
+  # two gates would equalise the exit code with one gate's outcome without ever asking whether that gate went
+  # PASS → FAIL, and it would make a TRUE statement unrecordable — one mutation really can red two gates, and
+  # gates/L1.3's refuse-all mutant says so on purpose. Pattern arity is a fact about a filename; redness is
+  # the property. Observe the EFFECT.
+  #
+  # TOP-LEVEL LINES ONLY (no leading blanks in the match): a subtest result is indented, and a subtest is not
+  # a gate — the `.gate` pattern's top-level segment is what selects a Test function.
+  #
+  # AND THE VERDICT IS TAKEN FROM POSITIVE EVIDENCE ON BOTH SIDES — a gate is uncertified when it is observed
+  # PASS at baseline and observed PASS or SKIP under the mutation, never merely when a FAIL line is absent.
+  # A mutation that makes the gate package panic can leave no result line at all for a test that did red, and
+  # inferring "left green" from a missing line would refuse a mutant that certified everything it claimed.
+  post_red="$(printf '%s\n' "${run_out}" | sed -n 's/^--- FAIL: \([A-Za-z0-9_][A-Za-z0-9_]*\).*/\1/p')"
+  post_live="$(printf '%s\n' "${run_out}" | sed -n 's/^--- PASS: \([A-Za-z0-9_][A-Za-z0-9_]*\).*/\1/p'
+                printf '%s\n' "${run_out}" | sed -n 's/^--- SKIP: \([A-Za-z0-9_][A-Za-z0-9_]*\).*/\1/p')"
+  base_green="$(printf '%s\n' "${base_out}" | sed -n 's/^--- PASS: \([A-Za-z0-9_][A-Za-z0-9_]*\).*/\1/p')"
+
+  # The premise of everything below is that the baseline transcript is readable. A GREEN baseline with no
+  # named passing gate in it means the cached transcript is gone, not that there is nothing to certify, and
+  # answering the coverage question from an empty set is how a check reports success having checked nothing.
+  if [ -z "${base_green}" ]; then
+    echo "  ${name}: BASELINE TRANSCRIPT UNREADABLE — the gate passed before the mutation but no top-level" >&2
+    echo "         result line can be read back, so which gates this mutant certifies cannot be decided." >&2
+    echo "         Runner error (a lost baseline cache entry), NOT a verdict about the gate." >&2
+    return 2
+  fi
+
+  uncertified=""
+  for bg in ${base_green}; do
+    printf '%s\n' "${post_red}" | grep -qxF "${bg}" && continue
+    printf '%s\n' "${post_live}" | grep -qxF "${bg}" || continue
+    uncertified="${uncertified} ${bg}"
+  done
+
   if [ "${gate_rc}" -ne 0 ]; then
+    # Some gate in the selection went red — but not this one, and NAMING it is the actionable half. A
+    # refusal that says "something in this selection stayed green" leaves the reviewer to find which.
+    if [ -n "${uncertified}" ]; then
+      echo "  ${name}: NOT CERTIFIED —${uncertified}" >&2
+      echo "         was GREEN before this mutation and is GREEN (or SKIPPED) under it, while other gates" >&2
+      echo "         its \`-run\` pattern selects went red. A mutant certifies the gates it REDDENS, not the" >&2
+      echo "         gates its pattern selects; for the gate above this mutant is VACUOUS and the pass may" >&2
+      echo "         not count it. Narrow the pattern in ${name%.sh}.gate to the gate this mutation really" >&2
+      echo "         reddens, and record a mutant for the one it does not (OPEN-FINDINGS 24MUT-P11)." >&2
+      return 1
+    fi
     echo "  ${name}: RED  (gate ${pattern} caught it, -tags '${run_tags}'; GREEN before the mutation)"
     return 0
   fi

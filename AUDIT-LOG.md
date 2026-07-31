@@ -1596,3 +1596,112 @@ product file and no existing row touched. Work done in disposable `/tmp/pv56` an
 verified against the committed HEAD.
 
 Detail: `AUDIT-FINDINGS-2026-07-31-PROVER56.md`.
+
+## PROVER PASS 58 — `980c75c9` (2026-07-31) — the guard that cannot be reached, and the residual that was named but never routed
+
+**Delta since the last prover base (`5d897768`), measured:** three commits, seven files —
+`79f0a5d9` (reviewer gates `24SEC-2`: G-STOREk + G-STOREl, both RED at HEAD), `fe032745` (reviewer round 20),
+`980c75c9` (builder builds it). **This is the first production-Go change since `111fcac7`, 66 commits and
+five prover passes ago** — the trigger `24PLAN-P2` named. The subject is `24SEC-2`, the HIGH row this prover
+filed at pass 49, and it sits directly on §3 tripwire 5, so the whole pass went to falsifying the fix by
+execution.
+
+**THE FIRST FINDING IS A NEGATIVE ONE AND IT IS THE ONE THAT MATTERS: `24SEC-2` IS CLOSED.** I re-ran my own
+pass-49 exploit against the fix through the shipped entry point — real `OllamaStore`, manifest naming a
+traversing layer digest, pin set to the manifest's own hash so step (1) passes and the blob loop is REACHED.
+`Resolve` and `VerifyArtefact` both refuse at `loadManifest` (*"is not hex"*), **`Available=false`, the canary's
+sha256 `9d4f7b39…` is NOT disclosed, and the canary is intact.** Anti-vacuity in the same run: a genuine
+artefact still resolves, is available and verifies. The read primitive and the content oracle are gone on that
+route. **Unclaimed bonus, measured:** the shape rule incidentally closed a never-filed defect — pre-fix, a layer
+digest of `""` derived **the blobs directory itself** (stat `size=64`), so `Available` returned **TRUE** on the
+strength of that directory's own stat.
+
+**TWO ROWS APPENDED, both `OPEN · REVIEWER lane`, both MED, and both about what the EXAM can see rather than
+about what the code does.**
+
+**`24SEC-4` (MED)** — the containment half of the fix is **unreachable behind the shape half**, and deleting it
+is invisible tree-wide. Exhaustive sweep over every 1–3-token concatenation of a 24-token adversarial alphabet
+(`.` `..` `/` `\` `:` NUL `%` `..%2f` newline tab non-ASCII): **shape-ACCEPTED=88, containment-REFUSED=0,
+escapers=[]** — provable as well as observed, since a shape-valid digest yields a single path element with no
+separator and no dot. **Two-arm control, same clone, same commit, mutation = delete the four-line `HasPrefix`
+refusal and nothing else: baseline `just gates` 52 ok / 1 FAIL, A03 = 14, 0 SKIPs; containment-DELETED,
+IDENTICAL on every figure.** The reviewer anticipated a *ceiling* (*"no single-guard mutant reds it"*) — **but
+that presumes the two guards are SYMMETRIC, and measured they are not: shape strictly DOMINATES containment, so
+this is one live guard plus dead code, not defence-in-depth-with-a-ceiling.** The guard the CONTRACT says
+*"holds even if a future format widens digest syntax"* is exactly the guard no gate can tell is present — and
+`G-STOREl`'s header records the shape rule as *deliberately* not frozen on length/case/algorithm, making that
+widening likelier than not. The tree's own voice already condemns this (`core/artefact/open.go:44-47`:
+*"an unreachable defence written in the same commit as the fix for a defect that WAS an unreachable defence"*),
+as does pass 45's `24COST-P5`/`-P6`. Fix property: **the exam must be able to distinguish "containment present"
+from "containment absent"** — either make it observable (and the reviewer must resolve the tension that the
+derivation is unexported while `24ZERO-P2`/`-P3` says a unit's own exam cannot see its own fix property — I
+deliberately do not resolve it), or record the ceiling honestly, stop claiming the gate owns containment, and
+mark the absent containment-only mutant KNOWN-VACUOUS with its justification rather than silently missing.
+
+**`24SEC-3` (MED)** — the **symlink residual is real, MEASURED, and in no queue.** The reviewer *declared* it
+honestly at `gates/STORE/CONTRACT.md:164` residual (a); this row does not dispute the declaration, it disputes
+**where it lives**. Census: **0 rows in `OPEN-FINDINGS.md`** (whose own header says it is *"the only audit
+artefact the reviewer reads"*) and **0 mentions in the published queue `REVIEW-r22-accept.md` §8** — it exists
+only in three unit-local artefacts, none read as a work queue. **An acknowledged security residual that is in no
+queue waits for nothing.** Measured with a **perfectly well-formed** digest (`sha256:`+`ab`×32) and
+`blobs/sha256-abab…` symlinked to a canary outside the root: **`Available=true`**; `VerifyArtefact` refuses
+**while DISCLOSING the canary's sha256 `8edc7c06…`**; and with the manifest stating the target's true hash,
+**`VerifyArtefact` returned `<nil>` — the load-time act reported SUCCESS for an artefact whose bytes were never
+under the root.** **The sharpest of the three: `G-STOREk`'s own central assertion — that a refusal must not
+carry the canary's sha256, because *"failing closed after reading is not the property"* — is TRUE on the route
+the gate tests and FALSE on the route beside it, in the same function, at the same reach.** Provenance is NOT
+laundered (bytes still hash to the manifest, manifest still hashes to the pin), so tripwire 3 is intact; the
+broken property is containment, not attestation. **Graded MED and not HIGH on measured reach, which demotes it
+against my own `24SEC-2`:** that row was additionally reachable with NO adversary on the box via a hostile
+manifest in the provisioning window — **a registry can put any string in a `digest` field, but it cannot make
+the client create a symlink.**
+
+**CLEARED — seven items recorded so the next prover does not re-run them blind:** every form of the `24SEC-2`
+traversal · escaping the shape rule (88 accepted, 0 escaped) · `Available` over a non-regular blob (a
+**directory** gives `Available=true`, size 96 — `Available` never asks entry type — but `VerifyArtefact`
+refuses, and **both production wirings are `router.NewVerifying`** (`compute_prod.go:56`, `verbs_prod.go:63`)
+so §2.3 step 2 always runs; a **fifo** gives `Available=false` and does not hang, `24COST-P7`'s fix holds) ·
+uppercase hex (accepted by shape, resolves on this case-insensitive FS, refused by the lowercase-only
+comparison — fail-closed DoS against one's own artefact) · multiple `:` · the two gate-side private copies of
+the derivation (`bounded-read`, `loadverify` — they agree with production for every shape-valid digest and a
+divergence would RED loudly) · provenance laundering via the symlink route.
+
+**TRIPWIRES:** full deterministic exam run **twice** in the clone at the committed HEAD — **52 ok / 1 FAIL**
+(A03 = 14, the expected committed-RED ledger), **`-v` SKIP sweep: 0 skips in either arm**, so the standing
+"a SKIP reads `ok`" gotcha does not bite. 1 seal (executed, LIVE twins unreachable) · **2 sandbox network
+denial (PARTIAL — the enforcement arm is `livegate` and remains unreachable-by-prover; the standing staleness
+finding, repeated not re-filed)** · 3 provenance (executed, plus probed directly at the symlink arm) ·
+4 append-only (executed) · **5 no unauthenticated file read (executed, this pass is its deepest probe in the
+tree's history — `24SEC-2` closed, BUT `24SEC-3` shows the same primitive surviving one resolution step over,
+so tripwire 5 is NARROWER THAN IT READS until the symlink route is closed).**
+
+**PROBE CLASSES — NEW:** **exhaustively search for an input that reaches guard B past guard A** (the
+reachability question asked as a measurement, not an argument — this is what turned "defence in depth" into
+"one live guard plus dead code") · **delete guard B alone and diff the WHOLE exam, two arms** — the finding is
+the IDENTITY of the two figures, not either figure · **grade a DECLARED residual by executing it, then census
+which QUEUE it is in** — a declaration in a unit's CONTRACT is honest and is not routing · **test a gate's own
+central assertion on the OTHER route into its subject** · **ask what a fix incidentally closed.**
+**REPEATED:** disposable clone at a committed HEAD · **reproduce my own prior exploit against the fix before
+judging it** · anti-vacuity control in the same run · seam probe (`Available` × `VerifyArtefact` × the router's
+wiring) · entry-type and link-kind variation · name-vs-object containment · tripwires executed not inherited ·
+`-v` skip sweep · **grade by MEASURING reach and record it when that demotes my own row** · record what could
+not be broken.
+**NOT RUN, named:** `just mutants` / the `MISSING` census, **deliberately** — no `gates/STORE/mutants/` file was
+added and the two new gates have no mutants yet by the reviewer's own declared owe, so a census would measure
+the instrument rather than the delta · the `gstorek`/`gstorel` mutants themselves (**not written yet — my claim
+about their attribution is a PREDICTION from the reviewer's declared plan, flagged as such in the row, and is
+owed a measurement the round they land**) · the LIVE arms of tripwires 1 and 2 · `24SCRATCH-P1`'s cross-uid step
+(**SIXTEENTH** consecutive pass — a missing capability, not a to-do) · **the §4b intent pass, deferred on
+`24PLAN-P1`'s per-DAY rule but NO LONGER DEFERRABLE ON THAT GROUND: `24PLAN-P2` made "no production Go in 66
+commits" the reason to wait, and this pass is the first production-Go change since — the full §4b adjudication
+is OWED next pass.**
+
+**Process note, factual, not a fix:** prover pass 57 wrote `AUDIT-FINDINGS-2026-07-31-PROVER57.md` and two
+committed rows but **no `AUDIT-LOG.md` entry** — this log jumps 56 → 58. Recorded so the gap is visible rather
+than read as a pass that did not run.
+
+**Process:** two rows appended, `OPEN · REVIEWER lane` — routing only; closure is Dave's. No `gates/` file, no
+product file and no existing row touched. Work done in disposable `/tmp/pv58`, verified against the committed
+HEAD `980c75c9`, tree confirmed clean after every mutation arm.
+
+Detail: `AUDIT-FINDINGS-2026-07-31-PROVER58.md`.

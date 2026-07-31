@@ -71,6 +71,35 @@ run_agent() {
 
 idle=0
 
+# --- the exam-protection rule: ONE implementation, asked three times -----------------
+#
+# OPEN-FINDINGS 24EXAM-P1. This driver decided "does this path set touch gates/" in three separate
+# places, each with its own `grep '^gates/'` over a git RENDERING — and git ESCAPES that rendering.
+# So a FILENAME decided whether the exam was protected. MEASURED at 7d3c9544: a builder landing
+# `gates/D0/café_test.go` walked straight past the guard below, and the round that landed it was
+# additionally classified "landed no source".
+#
+# The comparison is therefore not re-derived here. scripts/check-gates-protected.sh owns it — its
+# header records why, and why -z rather than a wider grep — and this asks it.
+#
+# Exit 1 = the set touches gates/ (return 0, "yes"). Exit 0 = it does not (return 1, "no").
+# ANYTHING ELSE IS THE RULE FAILING TO ANSWER, and is never read as "no": a guard that cannot run is
+# not a guard, and the quiet version of that is the one this project keeps paying for.
+gates_touched() {
+  gates_touched_out="$(sh scripts/check-gates-protected.sh "$@" 2>&1)"
+  _gt_rc=$?
+  case "$_gt_rc" in
+    0) return 1 ;;
+    1) return 0 ;;
+    *)
+      echo "drive: the exam-protection rule could not answer (exit $_gt_rc) for: $*" >&2
+      printf '%s\n' "$gates_touched_out" >&2
+      echo "       Refusing to guess. Stopping." >&2
+      exit 1
+      ;;
+  esac
+}
+
 # Round 1 died here: PROMPT-BUILD.md did not exist, `cat` failed, claude errored on empty
 # stdin, and the loop sailed on. `set -uo pipefail` does not catch a failing `cat` in a pipe.
 # A driver that silently runs a no-op builder forever is a fake control (docs/03-METHOD.md).
@@ -99,6 +128,30 @@ while :; do
   if [ "$branch" != "main" ]; then
     echo "drive: HEAD left main ($branch). Stopping — something happened that nobody understands yet." >&2
     exit 1
+  fi
+
+  # 24RUN-P11 — the guard above with its question asked one level finer. A mutant commit on main is
+  # still on main. scripts/mutants.sh commits the mutation (`temp-mutant <name>`, --no-verify) and
+  # resets afterwards; anything between the two — ^C, a CI timeout, two runs racing — leaves a commit
+  # AUTHORED TO MAKE A GATE RED as HEAD, with a CLEAN worktree. 24RUN-P3's recorded mitigation
+  # ("check `git status` after any interrupted pass") names the one channel that cannot see it. It
+  # happened here on 2026-07-31. Whatever this round produced would land ON TOP of that mutation,
+  # under an honest message, and the reflog would be the only place it survived.
+  residue_out="$(sh scripts/mutants.sh --exam-residue 2>&1)"
+  residue_rc=$?
+  if [ "$residue_rc" -eq 1 ]; then
+    echo "drive: HEAD IS AN INTERRUPTED EXAM'S RESIDUE — refusing to start a round on it." >&2
+    printf '%s\n' "$residue_out" >&2
+    echo "       The mutation is in HEAD, not in the worktree, so \`git status\` is clean and says" >&2
+    echo "       nothing. Repair it deliberately before resuming." >&2
+    exit 1
+  elif [ "$residue_rc" -ne 0 ]; then
+    # Fail OPEN for ABSENCE, and loudly. A runner that cannot answer is a broken repository, not a
+    # residue — and a driver that refuses to start over a tooling error is the defect recorded at the
+    # builder guard below, which fired on round 1, falsely, unconditionally.
+    echo "drive: WARNING — \`mutants.sh --exam-residue\` answered $residue_rc, so NOTHING checked" >&2
+    echo "       whether HEAD is a temp-mutant commit (24RUN-P11). Continuing." >&2
+    printf '%s\n' "$residue_out" >&2
   fi
 
   # HEAD before either role runs — the baseline for the idle/convergence check at round end.
@@ -140,9 +193,15 @@ while :; do
   # registration, and a path rule defeated by a directory named `gate/`: MEASURING SOMETHING
   # NEAR THE EFFECT INSTEAD OF THE EFFECT. The effect is "commits authored by the builder
   # touched gates/", so that is what this now observes.
+  #
+  # AND THE COMPARISON IS NOT MADE HERE. It was, with `grep '^gates/'` over git's rendering of the
+  # diff, and that is the fourth proxy this one rule has been defeated by: an escaping filename
+  # leaves the prefix off column zero and the guard reads the commit as ordinary work. See
+  # gates_touched above and 24EXAM-P1.
   after="$(git rev-parse HEAD)"
-  if [ "$before" != "$after" ] && git diff --name-only "$before" "$after" | grep -q '^gates/'; then
+  if [ "$before" != "$after" ] && gates_touched --range "$before" "$after"; then
     echo "drive: THE BUILDER LANDED A gates/ PATH between $before and $after. Stopping." >&2
+    printf '%s\n' "$gates_touched_out" >&2
     exit 1
   fi
 
@@ -161,8 +220,25 @@ while :; do
   # It may touch ONLY findings/audit artefacts; a prover that lands code or gates/ is the same
   # violation as a builder landing gates/, and stops the loop loudly.
   clear_stale_lock
-  if git status --porcelain | grep -qE '^\s*[AM] +(core/|services/|api/|cmd/|gates/|ingestion/)'; then
+  # The gates/ half asks the rule, in WORKTREE mode — staged, unstaged AND untracked. The old test
+  # was `^\s*[AM] +…`, which is blind twice: to the rendering (as everywhere else), and to `??`.
+  # MEASURED at 7d3c9544: a prover that writes gates/D0/plain_test.go — plain ASCII — and simply
+  # does not stage it walks past, and the NEXT round's `git add gates/` three stages up lands it as
+  # the REVIEWER's own work. Fixing the comparison does not fix that; the question was wrong too.
+  if gates_touched; then
     echo "drive: THE PROVER TOUCHED CODE OR gates/. It may only write findings. Stopping." >&2
+    printf '%s\n' "$gates_touched_out" >&2
+    echo "       (this is the working tree at the prover stage; the builder's own commits are" >&2
+    echo "        checked separately, above)" >&2
+    exit 1
+  fi
+  # The code half is unchanged in what it asks, and is captured rather than piped into `grep -q`:
+  # under `set -o pipefail` a `-q` that exits on the first match can SIGPIPE the producer, and the
+  # pipeline's status then reads as NO MATCH — a guard that silently declines to fire.
+  prover_code="$(git status --porcelain | grep -E '^\s*[AM] +(core/|services/|api/|cmd/|ingestion/)')"
+  if [ -n "$prover_code" ]; then
+    echo "drive: THE PROVER TOUCHED CODE OR gates/. It may only write findings. Stopping." >&2
+    printf '%s\n' "$prover_code" >&2
     exit 1
   fi
   git add OPEN-FINDINGS.md AUDIT-*.md 2>/dev/null
@@ -184,10 +260,25 @@ while :; do
   # (docs/03 §4). This is the whole reason the loop can run unmanned.
   prover_reopened=false
   [ "$findings_before" != "$findings_after" ] && prover_reopened=true
-  if { [ "$round_start" = "$round_end" ] || \
-       ! git diff --name-only "$round_start" "$round_end" \
-         | grep -qE '^(core/|services/|api/|cmd/|gates/|ingestion/|app/|eval/|scripts/|justfile|go\.(mod|sum))'; } \
-     && [ "$prover_reopened" = false ]; then
+
+  # The gates/ half asks the rule, and gates/ has LEFT the alternation below — one implementation,
+  # not two. This is a CONVERGENCE lie rather than an enforcement one, and it is not subsumed by the
+  # builder guard: the REVIEWER is ALLOWED to land gates/, so that guard never inspects the commit.
+  # MEASURED at 7d3c9544 — a reviewer round landing `gates/D0/café_test.go` reads "landed no source",
+  # and CONVERGE_AFTER of those print "CONVERGED — the frontier is a fixed point" about a filename.
+  # (The non-gates half is still derived here; recorded as H-24EXAM-3, deliberately not gated.)
+  landed_source=false
+  if [ "$round_start" != "$round_end" ]; then
+    if gates_touched --range "$round_start" "$round_end"; then
+      landed_source=true
+    else
+      # Captured, not `grep -q`'d, for the SIGPIPE-under-pipefail reason recorded at the prover guard.
+      round_src="$(git diff --name-only "$round_start" "$round_end" \
+        | grep -E '^(core/|services/|api/|cmd/|ingestion/|app/|eval/|scripts/|justfile|go\.(mod|sum))')"
+      [ -n "$round_src" ] && landed_source=true
+    fi
+  fi
+  if [ "$landed_source" = false ] && [ "$prover_reopened" = false ]; then
     idle=$((idle + 1))
     echo "drive: round $n landed no source ($idle/$CONVERGE_AFTER idle)."
     if [ "$idle" -ge "$CONVERGE_AFTER" ]; then

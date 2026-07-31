@@ -16,6 +16,11 @@
 #   --apply-all <gatesdir>       CI pass: apply every gate-tagged mutant; livegate ones are DEFERRED to the box
 #   --apply-live <gatesdir>      box pass: apply every recorded mutant, including //go:build livegate ones
 #                                (needs Ollama + provisioning/loadout.json). Run by hand where the hardware is.
+#   --exam-residue               exit 1 iff HEAD is an interrupted exam's temp-commit, naming it; 0 = clean.
+#                                It asks HEAD, not the worktree — the residue is a COMMIT and `git status`
+#                                reports clean over it (24RUN-P11). drive.sh refuses to start a round on one.
+#   --exam-mark <name>           create that residue, by this runner's own temp-commit path, so the marker
+#                                cannot drift in one of the two places unobserved.
 #
 # WHY --verify-applies EXISTS, and why --verify-coverage is DOWNSTREAM of it (OPEN-FINDINGS 24STAGE-P5,
 # builder hole H-p4-5; authorised in REVIEW-24STAGE-P4-24SWEEP-P3-accept.md §5). A mutant's mutation is a
@@ -51,6 +56,96 @@
 set -u
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
+
+# --- THE EXAM'S OWN RESIDUE (OPEN-FINDINGS 24RUN-P11) -------------------------------------------
+#
+# apply_one puts a mutation in front of `go test` by COMMITTING it and resetting afterwards. Anything
+# between those two — ^C, SIGPIPE, a CI timeout, a session limit, two runs racing — leaves a commit
+# AUTHORED TO MAKE A GATE RED sitting on main. 24RUN-P3 records the working-tree half of this and
+# states the interim mitigation: "check `git status` after any interrupted pass." THAT MITIGATION
+# NAMES THE ONE CHANNEL THAT CANNOT SEE THIS ONE. The runner does not leave the mutation dirty; it
+# commits it and moves HEAD, so `git status` reports CLEAN and the next round commits honest work on
+# top. It happened here on 2026-07-31 — main parked on a temp-mutant of the justfile that made
+# `just tripwire` unable to carry a failure, printing "deterministic subset GREEN" while mutated.
+#
+# So the marker has ONE definition, written by the temp-commit and read by the detector, and
+# --exam-mark is that same path rather than a second implementation of it: a marker that drifts in
+# one place and not the other must BREAK gates/D0's G0.3q rather than rot it in silence.
+exam_marker_prefix='temp-mutant '
+exam_marker() { printf '%s%s' "${exam_marker_prefix}" "$1"; }
+
+# $1 root · $2 mutant name · $3 the path list, word-split exactly as it was when this was inline.
+exam_temp_commit() {
+  etc_root="$1"; etc_name="$2"; etc_paths="$3"
+  ( cd "${etc_root}" && git add -- ${etc_paths} \
+      && git commit --no-verify -q -m "$(exam_marker "${etc_name}")" -- ${etc_paths} )
+}
+
+# --exam-residue — exit 1 iff the REPOSITORY carries an interrupted exam's residue, naming it.
+#
+# It asks HEAD, never `git status`: the residue lives in a commit, and the worktree is clean. THE
+# BOUND IS DELIBERATE and is stated rather than glossed — this answers about HEAD and not about
+# HEAD's ancestors. Once an honest round has committed on top, the marker is no longer at HEAD and
+# this says clean, while the mutation is still live in the tree. The wider scan is not free: a
+# detector that answers about HISTORY is permanently red the moment such a commit exists, including
+# after a human has repaired the tree, and its consumer is a guard whose job is to refuse to START an
+# unmanned loop. drive.sh:135-139 records what a guard that fires unconditionally costs. HEAD is what
+# that guard needs, it names a commit an operator can act on, and it cannot become permanent.
+exam_residue() {
+  er_subject="$(cd "${root}" && git log -1 --format=%s 2>/dev/null)"
+  case "${er_subject}" in
+    "${exam_marker_prefix}"*)
+      er_name="${er_subject#"${exam_marker_prefix}"}"
+      echo "EXAM RESIDUE: HEAD is an interrupted exam's temp-commit — the mutation is IN HISTORY."
+      echo "  commit:  $(cd "${root}" && git rev-parse HEAD)"
+      echo "  subject: ${er_subject}"
+      echo "  mutant:  ${er_name}"
+      echo "  \`git status\` is clean and will stay clean; that is the finding, not a symptom."
+      echo "  Inspect it (\`git show HEAD\`) before undoing it — it carries a real mutation."
+      return 1
+      ;;
+  esac
+  return 0
+}
+
+# --exam-mark <name> — create that residue, exactly as an interruption leaves it.
+#
+# It exists so the round trip is gateable at all: the residue is made by the SAME temp-commit path
+# the exam uses, so the two markers cannot drift apart unobserved.
+exam_mark() {
+  em_name="${1:-}"
+  if [ -z "${em_name}" ]; then
+    echo "usage: mutants.sh --exam-mark <mutant-name>" >&2
+    return 2
+  fi
+  em_before_dirty="$(cd "${root}" && git status --porcelain)"
+  if [ -n "${em_before_dirty}" ]; then
+    echo "mutants: --exam-mark refuses to run on a dirty tree. The state it reproduces is the" >&2
+    echo "         COMMITTED one (24RUN-P11), which is defined by the worktree being clean; starting" >&2
+    echo "         from a dirty tree would reproduce 24RUN-P3 instead and prove something else." >&2
+    printf '%s\n' "${em_before_dirty}" >&2
+    return 2
+  fi
+  em_head="$(cd "${root}" && git rev-parse HEAD)"
+  printf 'an interrupted exam left this behind: %s\n' "${em_name}" >> "${root}/.exam-residue"
+  exam_temp_commit "${root}" "${em_name}" ".exam-residue"
+
+  em_new="$(cd "${root}" && git rev-parse HEAD)"
+  if [ "${em_new}" = "${em_head}" ]; then
+    echo "mutants: --exam-mark did not move HEAD (git busy, or a stale .git/index.lock?). The residue" >&2
+    echo "         this reproduces lives in a COMMIT, so nothing was reproduced." >&2
+    return 1
+  fi
+  em_after_dirty="$(cd "${root}" && git status --porcelain)"
+  if [ -n "${em_after_dirty}" ]; then
+    echo "mutants: --exam-mark left the worktree DIRTY, so it did NOT reproduce 24RUN-P11." >&2
+    printf '%s\n' "${em_after_dirty}" >&2
+    return 1
+  fi
+  echo "EXAM RESIDUE CREATED: ${em_new}  $(exam_marker "${em_name}")"
+  echo "  the worktree is clean, which is the whole point — \`git status\` cannot see this."
+  return 0
+}
 
 calibrate() {
   fixture="$1"
@@ -1478,7 +1573,7 @@ apply_one() {
 
   # Temp-commit only what the mutation dirtied. --no-verify: the mutated source may not pass the wall,
   # and this commit is internal and immediately undone.
-  ( cd "${root}" && git add -- ${changed} && git commit --no-verify -q -m "temp-mutant ${name}" -- ${changed} )
+  exam_temp_commit "${root}" "${name}" "${changed}"
 
   # Did the commit actually land? If not (git busy / lock), do NOT reset — that would destroy a real
   # commit. HEAD is still orig_head, so just clean the working tree back to it and bail loudly.
@@ -1903,9 +1998,12 @@ case "${1:-}" in
   --apply)           apply_one "${2:-}" live; exit $? ;;
   --apply-all)       apply_all "${2:-}" ci ;;
   --apply-live)      apply_all "${2:-}" live ;;
+  --exam-residue)    exam_residue; exit $? ;;
+  --exam-mark)       exam_mark "${2:-}"; exit $? ;;
   *)
     echo "usage: mutants.sh --calibrate <fixture> | --verify-coverage <dir> | --verify-applies <dir> |" >&2
     echo "       --apply <mutant> | --apply-all <dir> (CI, defers livegate) | --apply-live <dir> (box)" >&2
+    echo "       --exam-residue (is HEAD an interrupted exam's commit?) | --exam-mark <name>" >&2
     exit 2
     ;;
 esac

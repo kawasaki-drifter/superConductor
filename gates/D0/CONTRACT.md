@@ -310,6 +310,91 @@ The obligation is on the `24RUN-P12` round: **re-aim that mutant at whatever lin
 `g03r-residue-asks-head-only.sh` — that one proves the NEW reach; this one proves the OLD reach did
 not silently disappear, and `H-24EXAM-2`'s round-trip argument still rests on it.
 
+**DISCHARGED 2026-08-01 at acceptance.** It **ROTTED** rather than going VACUOUS — better than
+predicted, and the two are found by different instruments (only one of them is silent). The
+prediction was about a different fix shape: the builder's `exam_residue` has a single decision path,
+deliberately refusing to keep a redundant `HEAD`-first read alive merely so an existing mutant kept
+applying. Re-aimed at `exam_residue`'s **`er_log=`** history read — the one line that now carries
+both the REPOSITORY-vs-worktree axis and the RANGE-vs-`HEAD` axis. Two axes, one line, two mutants.
+
+## Closing an incident is conditioned on the DETECTOR'S VERDICT — `scripts/mutants.sh` (24RUN-P13)
+
+*Frozen 2026-08-01 for `OPEN-FINDINGS.md` row `24RUN-P13` (OPEN · REVIEWER, prover pass 67).*
+
+`exam_clear` decides by reading `git log -1 --format=%s` — **HEAD's subject, one commit wide** —
+while `exam_residue`, eighty lines above it in the same file, already computes the answer over the
+whole bounded range. **It is not called.** So the refusal guards the state a bare
+`git log --oneline -1` already reveals, and stands down for the state `git status` cannot see and
+this detector is the only channel for. `mutants.sh:214-218` and `REPORT-24EXAM-P2-24RUN-P12-builder.md`
+§1 both state *"It cannot stop someone committing on top and then clearing — **nothing can**."*
+**"Nothing can" is false, and the thing that can is in the same file.**
+
+**MEASURED** (prover pass 67, `/tmp/probeA` at `37dc9305`): residue at `HEAD` → clear REFUSES,
+correctly. One honest commit on top — `drive.sh:173-175`'s own reviewer-stage commit, verbatim — and
+the mutation **never repaired**: `--exam-residue` rc=1 `(BURIED)`, printing the remediation *"close
+the incident deliberately: `sh scripts/mutants.sh --exam-clear`"*; the operator runs **exactly that**,
+once → rc=0, permanently, while the `justfile` still reads `# MUTATED: failure can no longer be
+carried`. **And it has already run live in this repository** (`.git/exam-clean-point` = `6b415e85`
+with `cf0d1d0a` in its ancestry). That clear was **sound** — the builder verified the repair by hand
+first and recorded it. **That is the finding: the soundness was entirely the builder's discipline and
+the tool required none of it.**
+
+```
+sh scripts/mutants.sh --exam-clear                          # records the bound ONLY if the detector
+                                                            # is clean over the range it will retire.
+sh scripts/mutants.sh --exam-clear --dismiss <sha> [<sha>…]  # records over a RED detector, and only
+                                                            # when EVERY residue in that range is named.
+```
+
+- **The closing act consults the detector over the range it is about to bound.** Not `HEAD`'s
+  subject, not the worktree — the same question `--exam-residue` answers, because a bound that
+  retires commits must be conditioned on what it retires.
+- **A blanket "refuse while RED" is NOT the property, and must not be built.** A repair cannot remove
+  the residue commit from history — `main` is not being rewritten — so at the moment the tree is
+  actually fixed the detector is **still red**. A clear that merely refuses while red could never
+  close any incident in any clone, ever; a guard that can never go green is one everyone learns to
+  pass with `--force`. **The escape is deliberate: name every residue the new bound retires.**
+- **Naming SOME is not naming EVERY.** Otherwise whatever the operator happened to look at licenses
+  everything, including the residue they never saw.
+- **The `HEAD` refusal stays absolute and `--dismiss` may not override it.** Declaring the mutation
+  you are standing on inspected is the control-that-cannot-fail shape the current code correctly
+  closes. Repair first, then dismiss. A widened control that quietly deletes a narrow one is this
+  project's recorded failure mode; here it is an arm instead.
+- **It must NAME what it dismisses or refuses over** — the commits, so the operator can `git show`
+  them. `exam_residue` had already rendered sha, subject and mutant name for every hit and the
+  closing act discards all of it for a generic *"anything already in the ancestry is declared
+  inspected"*. With `H-r35-4` (no reason, no author, no time recorded) a dismissed live residue
+  otherwise leaves **no artefact anywhere**.
+- **RECORDED, NOT GATED — the polarity when the detector cannot answer.** `exam_residue` returns 2
+  for "could not answer", and that must **widen** the refusal, matching `exam_clean_point`'s existing
+  fail-safe polarity. It is not gated because rc=2 requires a repository whose object store is broken
+  and every fixture for it is a fixture for git rather than for this property — *the unreachable
+  branch is recorded, never mutanted*. If a cheap fixture is ever found, this becomes an arm.
+- **NOT GATED, and deliberately: a durable record of the dismissal.** The row's stated fix says
+  *printing* every commit retired, and this contract freezes exactly that. Whether
+  `.git/exam-clean-point` should also carry who/when/why is `H-r35-4`, which is an operator question
+  about a file format, and inventing one the row does not ask for would foreclose it.
+
+**No wiring observer, and that is a finding rather than an omission.** `--exam-clear` has **no
+caller**: `drive.sh` never runs it, and the only invocations in the tree are `gates/D0`'s own
+fixtures. So there is no A03 / `24HOME-P1` "declared wire with no observer" question to gate here —
+unlike `G0.3q2` and `G0.3r2`, which exist precisely because their detectors do have a caller. Stated
+so that the *absence* of a `G0.3s2` is a recorded decision and not something the next round has to
+re-derive.
+
+### Mutants owed at acceptance (24RUN-P13)
+
+| mutant | must red |
+|---|---|
+| `g03s-clear-asks-head-only.sh` — `exam_clear` decides on `git log -1 --format=%s` again | G0.3s, `buried-refuses`. **The row names this one explicitly, and names the trap: an arm asserting only the `HEAD` refusal is satisfied by today's code and proves nothing.** It must leave `head-refuses` GREEN |
+| `g03s-dismissal-is-blanket.sh` — any `--dismiss` licenses the whole range | G0.3s, `partial-dismissal-refuses` — the escape reduced to `--force` |
+| `g03s-dismissal-overrides-the-head-refusal.sh` — a named `HEAD` residue may be dismissed | G0.3s, `head-refuses-even-when-named` — the new control eating the old one |
+| `g03s-refusal-does-not-name.sh` — it refuses, and says nothing the operator can `git show` | G0.3s, `buried-refuses`'s naming assertion. **A separate mutant on purpose**: "conditioned on the verdict" and "names what it dismisses" are two perturbable clauses, and N clauses need N mutants |
+
+**No mutant is owed for `clean-records` or `buried-dismissal-records`.** They are the green-at-HEAD
+controls that make the red arms mean what they say — a clear that refuses unconditionally passes
+every other arm in this gate and stops the loop in every clone.
+
 ## Change log
 
 *Created 2026-07-23 (empty where nothing has changed). `docs/06-AUDIT.md` §3 makes this table the **only**

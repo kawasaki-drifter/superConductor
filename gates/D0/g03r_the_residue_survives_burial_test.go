@@ -149,7 +149,18 @@ func TestG03r_ABuriedResidueIsStillFound(t *testing.T) {
 		// deliberately still in HEAD's ancestry — that is this arm's whole point, and it is the live
 		// repository's own situation.
 		honestCommit(t, repo, "revert: the temp-mutant residue")
-		if out, code := examClear(t, repo); code != 0 {
+		// THE RESIDUE IS NAMED HERE, AND THE `--dismiss` IS NOT DECORATION — see CONTRACT.md's
+		// 24RUN-P13 section and the change-log row dated 2026-08-01. This arm's SUBJECT is
+		// exam_residue's bound: a repair that cannot remove the commit from history must still be
+		// declarable clean. Its FIXTURE is the closing act, and 24RUN-P13 is precisely that a BARE
+		// closing act may not be permitted in this state. Measured: under a reference fix for that
+		// row, the bare form used here refused and took this arm red — a gate collision the builder
+		// could not have resolved, because the file is the reviewer's. Naming the residue is what
+		// the operator is required to do from here on, so it is what the fixture does.
+		// At HEAD the extra argument is inert (the dispatch does not forward it), so this arm is
+		// green both before and after the fix — measured both ways, which is what stops a fixture
+		// change from being decoration.
+		if out, code := examClearArgs(t, repo, "--dismiss", residueShas(t, repo)[0]); code != 0 {
 			t.Fatalf("G0.3r FAILED: `--exam-clear` did not run after a repair: %s", out)
 		}
 		ancestry, _ := runAllowFail(t, repo, "git", "log", "--oneline")

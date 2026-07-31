@@ -2131,3 +2131,69 @@ closure is Dave's. No `gates/` file, no product file and no existing row touched
 the clone verified clean before the tree-wide `just gates` run.
 
 Detail: `AUDIT-FINDINGS-2026-07-31-PROVER62.md`.
+
+---
+
+## prover pass 63 — out-of-loop falsifier, HEAD `578a326f`, 2026-07-31
+
+**ONE FINDING: `24SEC-11` (MED, `OPEN · REVIEWER lane`) — THE `H-r29-1` WINDOW IS REACHABLE, 5/5.** This
+is the measurement `REVIEW-24SEC-6-24SEC-7-accept.md` §5 NAMED as the promotion criterion when it ruled
+the hole PROVER lane; running it is the prover doing its assigned job, not finding one more thing.
+`derivedDir` Lstats the derived directory, returns a STRING, and the open below re-resolves that name —
+a swap landing in between defeats a containment that is otherwise fully intact. **THE CONFOUND WAS
+EXCLUDED STRUCTURALLY, NOT STATISTICALLY:** an ATOMIC `renameatx_np(RENAME_SWAP)` racer means the derived
+name is never ABSENT, removing `derivedDir`'s `ENOENT` branch from the experiment — so no hit is
+explained by the `H-r29-3` ruling, **which is thereby CONFIRMED**. Three shipped acts fall, not one read:
+`Open` returned out-of-root bytes at the seam `router.NewVerifying` is wired with; `Resolve` returned the
+out-of-root sha256 as the artefact's IDENTITY; and **`VerifyArtefact` returned NIL against the
+out-of-root pin** — with blob digests held constant so the ONLY thing from outside was the attested
+identity. ≈0.14 % of `Open` calls, one unoptimised racer. **Why every gate and all six mutants missed it:
+`G-STOREp` arm 3 is DISJUNCTIVE BY DESIGN and the window is exactly the difference between its two
+disjuncts — no single-site mutation can perturb an INTERVAL.** **DISCLOSED: this row is subject to
+`24INTENT-P1`, the scope question I filed last pass; if Dave draws that boundary it closes as
+out-of-scope rather than being built.**
+
+**THE ROUND UNDER AUDIT HELD, INCLUDING UNDER THE PROBE THAT WAS MEANT TO BREAK IT.** The reviewer
+published failing LINES for the one re-authored mutant and only exit codes plus a pass/FAIL table for the
+six new ones; since every arm drives `gstorepBothHalves` FIRST, a mutant that merely broke the ordinary
+store would show FAIL and read as certification. **Measured: the 30-cell attribution table reproduces
+cell for cell, and all 8 FAIL cells die on a defect/control clause naming the property — no fixture
+abort, no accidental both-halves kill.** `G-STOREp`'s certification and the re-authored `gstoren` mutant
+are sound. The "comment only" claim on the frozen gate file is TRUE (24 lines, every one a `//` line).
+
+**THE GAP I NAMED AS NOT RUN LAST PASS IS CLOSED:** corpus swept per unit tree-wide — **37 units, 386
+recorded mutants, ALL STILL APPLY, 0 ROT.** Reconciliation, not filed as findings: the acceptance doc's
+census says 385 mutants / 10 function-scoped; I count **386** and **11**. Both understate the exposed
+population by one and neither disturbs the `H-r29-4` ruling.
+
+**BASELINE, LIVE TREE (the `/tmp` clone is blind to gates — it reports 36 ok where the live tree reports
+52, and that gotcha bit again this pass):** `just gates` → **52 ok / 1 FAIL / 0 skips**, the FAIL being
+`gates/antipattern`; **A03 = 14**, enumerated.
+
+**TRIPWIRES:** 1 GREEN on its deterministic arms (SE unreachable) · 2 **UNREACHABLE-BY-PROVER, 22nd
+consecutive pass — hardware day** · 3 GREEN and measured on this pass's own route (the substituted
+manifest still hashes to the identity served, so no laundering was constructible) · 4 GREEN · **5
+PARTIAL, and this pass moves the line again: now OPEN on FIVE measured routes** — `24SEC-8`, `24SEC-9`'s
+three intermediate components, and **`24SEC-11`, which defeats the containment that is otherwise intact**
+— plus absent entirely in the provisioning derivation (`24SEC-10`).
+
+**CLEARED / COULD NOT BREAK:** `G-STOREp` and its six mutants, under the strongest probe this pass
+brought · the `ENOENT` branch is NOT the way in · **`derivedDir` does not fail open under contention** —
+~26 000 legitimate reads served and ~243 000 symlink-present calls refused per trial, correct on every
+call where check and use agree.
+
+**NOT RUN, named so the gap is visible:** the LIVE arms of tripwires 1 and 2 · **the blob-side window
+(`:180`/`:417`) — identical shape, asserted by INSPECTION ONLY, not measured** · Ollama's real on-disk
+`st_nlink`, `24SEC-8`'s precondition, **fourth** consecutive pass · `24SCRATCH-P1`'s cross-uid step,
+**21st** consecutive pass, a missing capability not a to-do.
+
+**Probe-class coverage, honestly stated:** ONE novel probe and five verification probes — lower on
+novelty than passes 58–62. The structural reason is that the round under audit was a CERTIFICATION round
+shipping no product code, so there was one new mechanism to attack and the reviewer had already named it.
+**If the next pass is also mostly verification, that is the §2 signal and should be read as such.**
+
+**Process:** one row appended `OPEN · REVIEWER lane`; `H-r29-1` discharged into it. No `gates/` file, no
+product file, no existing row and no `Status` touched. Work in disposable `/tmp/pv63`, a `git clone` at
+the committed HEAD, every probe file deleted afterwards.
+
+Detail: `AUDIT-FINDINGS-2026-07-31-PROVER63.md`.

@@ -170,12 +170,99 @@ func ReadWhole(path string, max int64) ([]byte, error) {
 // a second entry point pointed at one of six is a hypothesis about a class, and *a fix at one site is a
 // hypothesis about a CLASS* is the law that produced `24SEC-5` out of `24SEC-3` in the first place. That
 // census needs a measurement per site and it is recorded as owed (`H-r27-1`), not closed by invention.
+// AND SINCE `24SEC-8` IT ALSO REFUSES AN ARTEFACT WHOSE BYTES HAVE A SECOND NAME, which is the SAME
+// criterion asked about the other link primitive — gates/STORE (G-STOREq), OPEN-FINDINGS `24SEC-8` (MED,
+// prover pass 61). O_NOFOLLOW establishes that the final component is not a POINTER to somewhere else. It
+// establishes nothing about whether the bytes at that component are ALSO somewhere else, and changing one
+// character in the plant — `ln` for `ln -s` — brought back every one of `24SEC-5`'s four measured effects
+// byte for byte, at a route on which NOT ONE COMPONENT is a symbolic link at any depth. See
+// refuseASecondName, which is where the reasoning lives; the point HERE is only that it is the same entry
+// point and not a third one. *A fix at one site is a hypothesis about a CLASS*, and this class was drawn one
+// PRIMITIVE too narrow.
 func ReadWholeNoFollow(path string, max int64) ([]byte, error) {
 	f, fi, err := OpenRegularNoFollow(path)
 	if err != nil {
 		return nil, err
 	}
+	if serr := refuseASecondName(fi, path); serr != nil {
+		// Closed HERE and not by readWholeOpened's defer, which this return never reaches. openDecided's
+		// own rule, and it is a rule because a function that refuses and leaks the fd it refused over has
+		// moved the failure rather than reported it.
+		_ = f.Close()
+		return nil, serr
+	}
 	return readWholeOpened(f, fi, path, max)
+}
+
+// refuseASecondName refuses an artefact whose bytes are reachable by a name other than the one the appliance
+// derived — gates/STORE (G-STOREq), OPEN-FINDINGS `24SEC-8` (MED, prover pass 61, RUN not READ).
+//
+// IT IS THE SECOND HALF OF ONE PROPERTY AND NOT A SECOND PROPERTY, which is why it lives at BR-9's existing
+// entry point rather than at a third one. `OpenRegularNoFollow` states who the opt-in is for as a CRITERION
+// — *"an artefact whose NAME THE APPLIANCE DERIVED ITSELF"* — and that criterion is about WHO NAMED THE
+// ARTEFACT, not about which link primitive is at it. A symlink at a derived name and a second name on the
+// object at a derived name are two symptoms of the one thing: the bytes the appliance is about to treat as
+// its own artefact are not the ones its own derivation put there. `24SEC-5` closed the first symptom at
+// `dbbed4c6`; `24SEC-8` was measured ON THAT DAY and reproduces all four of its arms with `ln` for `ln -s`.
+//
+// THE ANSWER COMES FROM THE DESCRIPTOR AND THAT IS THE LOAD-BEARING PART. fi is the FileInfo the open
+// already paid for — an `fstat` on the object, not an `lstat` on a name that could be re-resolved. The
+// obvious alternative, an `os.Lstat(path)` beside the open, is check-then-use over a NAME (`24STAGE-P6`,
+// `24STAGE-P9`) and its window is not hypothetical here: the same window at this store's OTHER derivation is
+// an OPEN ROW, `24SEC-11`, measured by prover pass 63 at **5/5** with an atomic `RENAME_SWAP`. A fix that
+// counted links by re-deriving the path would have shipped that row's defect inside the patch closing this
+// one. st_nlink sits in the same `struct stat` as st_size, so the answer is already in hand and costs
+// nothing.
+//
+// THE REFUSAL NAMES NO NUMBER, AND THAT IS A DECISION RATHER THAN AN OMISSION. The count is a fact about the
+// OTHER object: a target that already had three names would make this read 4, and `link(2)` needs no read
+// permission on the source, so printing it is an oracle over a file the linker cannot read — the exact class
+// `24SEC-8` is. The gate's indistinguishability clause would not have caught it (all three of its canaries
+// reach 2), so this is not the gate's restraint being obeyed, it is the row's own reasoning applied to the
+// fix's own message. Nor is the number actionable: *"it has more than one name"* is the whole of what the
+// operator must act on, and `docs/00` §5 asks for a diagnosis, not a datum.
+//
+// IT IS ASKED BEFORE ANY BYTE MOVES AND BEFORE THE BOUND, which is what closes the two operator-visible
+// oracles the row measured. The size refusal in readWholeOpened reports the artefact's exact apparent size —
+// a virtue over an artefact the appliance really did open and a DISCLOSURE over one whose bytes live outside
+// the root — and `encoding/json` leaks the first byte one caller up. Neither is reached. Nothing is
+// suppressed to achieve that: `TestGStoreO_TheBoundStillNamesWhatItRefusedInsideTheRoot` holds the size
+// message to still naming the size for an ordinary single-named file inside the store, and it does.
+//
+// WHY nlink AND NOT OWNERSHIP OR st_dev, both of which the gate left open. The reviewer discharged the
+// admissibility precondition `24SEC-8` attached, BY MEASUREMENT on the live store (Ollama 0.31.1, server up):
+// 7 of 7 real manifests and 1017 of 1017 real blobs at `nlink=1`, and `ollama cp` — the operation
+// `scripts/provision-loadout.sh`'s own header names as the operator's workflow for moving a tag — writes a
+// NEW INODE with `nlink=1` and byte-identical content, leaving the source untouched. So this refuses nothing
+// Ollama produces. Ownership would refuse an operator-provisioned store owned by anyone else, and st_dev
+// answers a different question (WHICH filesystem, not HOW MANY names) that the row did not ask. The gate
+// asserts the EFFECT and reads no st_nlink anywhere (gates/zeroize-staging/CONTRACT.md §7), so this mechanism
+// is one of the options it left open, not the one it demanded.
+//
+// WHAT IT DOES NOT CLOSE, recorded rather than implied away. The BLOB derivation is untouched and
+// deliberately so: `verifyBlob` opens through `OpenRegularNoFollow`, not through this function, and
+// `gates/STORE/CONTRACT.md:166` exempts a hard link there as *"an object inside the blob directory"*.
+// `24SEC-8` states its own scope as the manifest derivation only, and the reviewer measured a real
+// consequence on the blob side this round — the mismatch refusal discloses the out-of-root file's sha256 —
+// and routed it as candidate row `24SEC-12` rather than gating it, because the two honest fixes for it force
+// a decision on that exemption. Putting this test in `OpenRegularNoFollow` instead would have closed it
+// silently, by a builder, ahead of the row. It is not closed here.
+func refuseASecondName(fi os.FileInfo, path string) error {
+	names, ok := hardLinkCount(fi)
+	if !ok {
+		return fmt.Errorf("%s: the appliance could not establish HOW MANY NAMES this artefact's bytes have, "+
+			"and it derived this name itself, so it cannot tell its own artefact from bytes that merely have "+
+			"a name in the store. It was NOT read: not knowing is not the same as knowing it is fine", path)
+	}
+	if names > 1 {
+		return fmt.Errorf("%s: this artefact's bytes are reachable by ANOTHER NAME as well as the one the "+
+			"appliance derived, so they are not something the appliance's own derivation put here — a second "+
+			"directory entry is a claim no producer of this artefact made, and whoever made it needed no "+
+			"permission to READ these bytes to make it. It was NOT read, and nothing about what is in it is "+
+			"reported. Provision the artefact as a copy at the name the appliance derives, and take the other "+
+			"name out of that path", path)
+	}
+	return nil
 }
 
 // readWholeOpened is the whole of what BR-9 means by "the same bound": both entry points above reach it

@@ -1955,3 +1955,87 @@ product file and no existing row touched. Work done in disposable `/tmp/pv60`, `
 tree-wide run so it could not perturb a gate.
 
 Detail: `AUDIT-FINDINGS-2026-07-31-PROVER60.md`.
+
+## PROVER PASS 61 — `f7529a1e` (2026-07-31) — the fix was `ln -s` shaped, so I ran it with `ln`
+
+**`24SEC-5` CLOSED AT `dbbed4c6` THIS ROUND** — `ReadWholeNoFollow` added as a second entry point sharing one
+`readWholeOpened`, the store's manifest read pointed at it, `ReadWhole` still following links. The natural
+prover move on a just-closed row is not to re-open the route it closed but to ask **what the fix's own
+mechanism cannot see**, and `O_NOFOLLOW` answers exactly one question: is the final component a POINTER to
+somewhere else. It says nothing about whether the bytes at that component are ALSO somewhere else.
+
+**ONE ROW: `24SEC-8` — a HARD LINK at the derived manifest path.** All four of `24SEC-5`'s arms reproduce
+byte-for-byte on the day its fix landed: `Available`=**true**, `Resolve().ManifestDigest` == the out-of-root
+file's own sha256 with `err=<nil>`, `VerifyArtefact`=**`<nil>`**, `Open()` returning **241 bytes byte-identical
+to the OUT-OF-ROOT file** through the seam `router.NewVerifying` is wired with — plus the EXACT-SIZE oracle
+(*"it claims 3000017 bytes"*, **no precondition at all on the target's content**), the FIRST-BYTE oracle and
+the EXISTENCE oracle. **None of the last three exists on the blob route the reviewer's CONTRACT declaration
+covers.**
+
+**STANDING FIRST: the reviewer DECLARED the hard-link variant at `gates/STORE/CONTRACT.md:166`, and the row
+does not dispute the declaration.** It observes that the declaration is scoped throughout to the **blob**
+derivation, that it **predates the manifest having a no-follow property at all** (it was written at the
+`24SEC-3` acceptance, when the manifest still followed symlinks — that is `24SEC-5`, closed today), and that it
+appears in **0 rows of `OPEN-FINDINGS.md`**. **A CONTRACT DECLARATION IS NOT ROUTING — and that CONTRACT row
+is the one that says so about itself, in the same paragraph.** Third instance of the same shape after
+`24SEC-5`-from-`24SEC-3` and `24SEC-7`-from-`24SEC-6`: *a fix at one site is a hypothesis about a CLASS*, class
+drawn one derivation too narrow.
+
+**NEW PROBE CLASSES, and the second one is the pass's method contribution:** **RE-RUN A CLOSED ROW'S OWN
+EXPLOIT WITH A DIFFERENT PRIMITIVE ON THE SAME AXIS** · **MEASURE THE MUTATION OF THE FIX AGAINST YOUR OWN
+PROBE** — I set `noFollowOpenFlag = 0` in a second clone, deleting `24SEC-3`'s and `24SEC-5`'s fix outright,
+and **every line of the measurement was BYTE-IDENTICAL**, which states "the gate's mutant cannot see this" as a
+measurement rather than an argument · **TEST A DECLARED EXEMPTION'S SCOPE, NOT ITS CONCLUSION** · **MEASURE THE
+PLATFORM'S PERMISSION MODEL INCLUDING WHAT CUTS AGAINST THE ROW** — Darwin has no `fs.protected_hardlinks` and
+as an unprivileged user I hard-linked root's mode-0600 `/etc/master.passwd` (strengthens reach), *and*
+`superd.plist` says scd must never run as root, so appliance and store-writer share a uid and the broken
+property is containment, not privilege (**weakens it, and is why the grade did not move**).
+
+**THE CONTROL THAT MAKES IT SHAPE-INDEPENDENT:** every component from the store root down was Lstat'd — all
+ordinary directories, the final component an ordinary REGULAR FILE with `nlink=2`. **Not one component the
+appliance opens is a symlink**, so no entry-type fix can observe it: not the shipped `O_NOFOLLOW`, not the
+queued ancestor pin (`24SEC-6`/`24SEC-7`), not `openat` through a pinned dirfd. **The tree already owns the
+instrument and found this the same way one unit over** — `hardLinkCount` in `staging_links_unix.go`, gated by
+`G-STG-h`/`G-STG-j`, with `g_pt_no_follow_test.go:20` tabulating the identical discovery verbatim.
+
+**CORROBORATION, NO NEW ROW: `24SEC-7` re-measured against the SHIPPED fix.** Pass 60 measured it against
+shape B built in a throwaway clone; the real tree gives the same four results. The queue head is correct.
+
+**THE ROUND'S OWN EVIDENCE RE-VERIFIED INDEPENDENTLY, ALL FIVE CLAIMS CONFIRMED:** `just gates` **52 ok / 1
+FAIL / 0 skips**, twice quiescent · **A03 = 14**, enumerated entry-for-entry · `just mutants` **451 swept / 53
+units** · **exactly 1 ROT, `g-br-a`, predicted before the code was written** · **45 MISSING**, with the delta
+named — the three `TestGStoreO_*` plus `TestG_BR_a`. Nothing in the round's arithmetic is overstated.
+
+**TRIPWIRES:** 1 GREEN on its deterministic arms (SE arm unreachable) · **2 UNREACHABLE-BY-PROVER, 20th
+consecutive pass — a load-bearing property no automated pass can see, and that belongs in front of Dave as a
+standing item** · 3 GREEN and **measured on this pass's own new route**, not asserted: an out-of-root manifest
+hard-linked at a derived path fails the attested pin while the attested tag returns `<nil>` · 4 GREEN · **5
+PARTIAL — the tripwire this row bears on**: the tag→path derivation is confined by NAME, the object-resolution
+half is closed for symlinks at both derivations and open on three measured routes (`24SEC-6`, `24SEC-7`,
+`24SEC-8`).
+
+**CLEARED / COULD NOT BREAK:** `manifestPath`'s name derivation (`24SEC-1` held against every traversal shape)
+· the shared bound — one copy of `fi.Size() > max`, one `LimitReader`, the `+1` overshoot detector reached
+identically from both entry points, so BR-3's one-home claim survives the second entry point · the blob-side
+declared exemption, re-measured and holding on its own route.
+
+**CAVEAT I OWE:** Ollama's real on-disk manifest layout is **unverified** (it does not run on this box). An
+`nlink==1` refusal would refuse a legitimate artefact if Ollama ever produces `st_nlink>1`. APFS `clonefile`
+gives `nlink=1`, so copy-on-write cloning does not trip it. The reviewer must close this before freezing
+`nlink` as the mechanism.
+
+**§4b — NOT RUN, AND I AM NAMING THE PASS THAT OWES IT.** Pass 59 ran it in full against `docs/00` read from
+the file; pass 60 re-measured only its numbers. Two passes on, nothing has landed but one security fix inside a
+unit whose intent was never in question. **Pass 62 or 63 owes a full §4b re-read**, named here so this does not
+become a permanent deferral by increments.
+
+**NOT RUN, named:** `--apply-all` tree-wide (the sweep asserts APPLY; only the units the round touched got a
+RED check — by design, but easy to misread as full certification) · the LIVE arms of tripwires 1 and 2 ·
+Ollama's on-disk layout · `24SCRATCH-P1`'s cross-uid step, **NINETEENTH** consecutive pass, a missing
+capability not a to-do.
+
+**Process:** one row appended, `OPEN · REVIEWER lane` — routing only; closure is Dave's. No `gates/` file, no
+product file and no existing row touched. Work in disposable `/tmp/pv61` and `/tmp/pv61m`, `git clone`s at the
+committed HEAD, verified clean after every probe, with every probe file deleted before any tree-wide run.
+
+Detail: `AUDIT-FINDINGS-2026-07-31-PROVER61.md`.

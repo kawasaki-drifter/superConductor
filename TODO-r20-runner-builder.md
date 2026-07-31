@@ -87,3 +87,18 @@ Carried into `REPORT-r20-runner-builder.md` in full; this is the index.
 - **`H-r20-4`** — `24SRES-P1` is `OPEN · BUILDER lane` but its own body says *"for the reviewer to
   gate"*, and the fourth override cell (target set, run dir unset) still has no gate. It is not builder
   work until it does. Re-verified at HEAD.
+- **`H-r20-5`** — the runner classifies a gate that SKIPS for want of hardware as CI-runnable, because
+  `kind` keys on the BUILD TAG (`scripts/mutants.sh:1015-1021`) and the skip is a RUNTIME decision.
+  Three gates are in that state today (`G-L23b/c/d`) and all three are already in MISSING, so nothing is
+  mis-certified — but a mutant written for them would read as *not certified*, which is the exam's word
+  for a vacuity. Found while triaging the 39.
+
+## 3. DONE — nothing built, four things measured
+
+| item | result | §of the report |
+|---|---|---|
+| R20-1 state | `just gates` 52 ok / 1 FAIL (A03 = 14) · `just mutants` 39 MISSING / 0 rot / 0 REFUSING · tree clean. Reproduces `REVIEW-r19-accept.md` §9 exactly | §1 |
+| R20-2 `24MUT-P12` census | HOLDS at HEAD: 441 `.gate` / 441 `.sh`, 383 gates, 56 units, **exactly one** multi-gate pattern (`g13c`, livegate). `justfile:80` still the only automated caller, still `--verify-coverage` | §2 |
+| R20-3 `24TRIP-P13` arity | HOLDS at HEAD, five multi-gate lines, `--want` correct everywhere, teeth unaccounted | §3 |
+| R20-4 fix-shape casualties | 8 mutants on 6 exact-text anchors inside `verify_coverage`; the placement constraint on a per-gate teeth marker | §4 |
+| (bonus) the 39 MISSING | triaged: 19 need hardware, 19 writable today, 1 uncertifiable in place | §5, §6 |

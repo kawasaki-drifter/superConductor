@@ -8,9 +8,11 @@
 #                      and what G0.2a runs against a real uncommitted diff rather than a mock.
 #   --staged           the index only. What .pre-commit-config.yaml declares.
 #   --range <A> <B>    the paths changed by the commits in A..B. What drive.sh asks about a round.
+#   --code             the working tree again, asking the OTHER half of the same §2 lane rule: does the
+#                      path set contain PRODUCTION CODE (24EXAM-P2). See the block below.
 #
-# Exit 1 iff at least one path in the set is under gates/, and the offending paths are printed.
-# Exit 0 otherwise. Exit 2 if the question itself was malformed.
+# Exit 1 iff at least one path in the set is under gates/ (or, in --code, under a code prefix), and the
+# offending paths are printed. Exit 0 otherwise. Exit 2 if the question itself was malformed.
 #
 # ---------------------------------------------------------------------------------------------------
 # THE COMPARISON IS OVER THE PATH SET. IT IS NEVER OVER A RENDERING OF THE PATH SET.
@@ -51,7 +53,7 @@
 set -u
 
 usage() {
-  echo "usage: check-gates-protected.sh [--staged | --range <before> <after>]" >&2
+  echo "usage: check-gates-protected.sh [--code | --staged | --range <before> <after>]" >&2
   exit 2
 }
 
@@ -70,6 +72,10 @@ case "${mode}" in
     range_a="$2"
     range_b="$3"
     ;;
+  # --code is the WORKTREE scope with a different question. It is a mode of its own rather than a
+  # modifier because worktree is the only scope with a caller: the prover guard. A --staged or
+  # --range code mode would be a name with no handler behind it (docs/04 #3).
+  --code) strip=3 ;;
   worktree) strip=3 ;;
   *) usage ;;
 esac
@@ -82,6 +88,48 @@ emit_paths() {
     *)        git status --porcelain -z --no-renames ;;
   esac
 }
+
+# --- THE CODE HALF OF THE SAME RULE (OPEN-FINDINGS.md 24EXAM-P2) -----------------------------------
+#
+# docs/03-METHOD.md §2 gives the prover two prohibitions, not one: it may not write gates/, and it may
+# not write CODE. drive.sh had the two halves eleven lines apart, and the round that fixed the first
+# left the second asking `^\s*[AM] +(core/|services/|api/|cmd/|ingestion/)` — the exact question that
+# same round had just proved wrong, blind twice over: to git's rendering, and to `??`. MEASURED at
+# 4be26bf8: an unstaged core/probe/leak.go and the guard is SILENT; the next `git add -A` lands it as
+# somebody else's work, and `git add -A` in this project is not hypothetical.
+#
+# So it asks the PATH SET, over the same NUL record stream, one prefix comparison per path.
+#
+# THIS SITS BESIDE THE gates/ BLOCK BELOW AND NOT INSIDE IT, on purpose and at a cost. Folding the two
+# questions into one matcher would have to rewrite the `gates/*)` case arm and the xargs call around
+# it — and those are the anchors of g02d-drop-the-anchor and g02d-compare-the-rendering, whose splice
+# is terminated by that call's own last line. Replacing a mutated line makes its mutant VACUOUS,
+# silently; guarding BESIDE it does not. What IS shared is emit_paths, so the -z record stream still
+# has exactly one implementation.
+#
+# WHAT IT DELIBERATELY DOES NOT CLAIM: that the five prefixes are the right set. They are drive.sh's,
+# carried over unchanged, so this is a fix to HOW the question is asked and not a quiet re-scoping of
+# WHICH question. The idle classifier's wider list is a different question and is left where it is
+# (H-24EXAM-3).
+if [ "${mode}" = --code ]; then
+  code_hit="$(emit_paths | xargs -0 sh -c '
+    n="$1"; shift
+    for rec in "$@"; do
+      if [ "${n}" = 3 ]; then p="${rec#???}"; else p="${rec}"; fi
+      case "${p}" in
+        core/*|services/*|api/*|cmd/*|ingestion/*) printf "%s\n" "${p}" ;;
+      esac
+    done
+  ' _ "${strip}")"
+
+  if [ -n "${code_hit}" ]; then
+    echo "REJECTED: this path set contains PRODUCTION CODE — the prover may only write findings"
+    echo "(docs/03-METHOD.md §2). Offending paths:"
+    printf '%s\n' "${code_hit}" | sed 's/^/  /'
+    exit 1
+  fi
+  exit 0
+fi
 
 gates_hit="$(emit_paths | xargs -0 sh -c '
   n="$1"; shift

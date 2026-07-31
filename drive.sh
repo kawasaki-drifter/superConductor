@@ -82,7 +82,13 @@ idle=0
 # The comparison is therefore not re-derived here. scripts/check-gates-protected.sh owns it — its
 # header records why, and why -z rather than a wider grep — and this asks it.
 #
-# Exit 1 = the set touches gates/ (return 0, "yes"). Exit 0 = it does not (return 1, "no").
+# 24EXAM-P2 — and the PROVER's other prohibition, "may not write code", is asked through the same
+# helper (`gates_touched --code`), because it was the same defect: the same rendering, the same
+# blindness to `??`, eleven lines below the half that had just been fixed. The helper's NAME is the
+# gates/ half's and is deliberately left that way — three certified mutants anchor on it, and
+# renaming a gated function rots its mutants for a caption.
+#
+# Exit 1 = the set is in the asker's forbidden zone (return 0, "yes"). Exit 0 = it is not (return 1).
 # ANYTHING ELSE IS THE RULE FAILING TO ANSWER, and is never read as "no": a guard that cannot run is
 # not a guard, and the quiet version of that is the one this project keeps paying for.
 gates_touched() {
@@ -92,7 +98,7 @@ gates_touched() {
     0) return 1 ;;
     1) return 0 ;;
     *)
-      echo "drive: the exam-protection rule could not answer (exit $_gt_rc) for: $*" >&2
+      echo "drive: the docs/03 §2 lane rule could not answer (exit $_gt_rc) for: $*" >&2
       printf '%s\n' "$gates_touched_out" >&2
       echo "       Refusing to guess. Stopping." >&2
       exit 1
@@ -232,13 +238,19 @@ while :; do
     echo "        checked separately, above)" >&2
     exit 1
   fi
-  # The code half is unchanged in what it asks, and is captured rather than piped into `grep -q`:
-  # under `set -o pipefail` a `-q` that exits on the first match can SIGPIPE the producer, and the
-  # pipeline's status then reads as NO MATCH — a guard that silently declines to fire.
-  prover_code="$(git status --porcelain | grep -E '^\s*[AM] +(core/|services/|api/|cmd/|ingestion/)')"
-  if [ -n "$prover_code" ]; then
+  # 24EXAM-P2 — the code half now asks the SAME question the gates/ half asks, of the same rule.
+  # It used to ask `^\s*[AM] +(core/|services/|api/|cmd/|ingestion/)` over git's rendering, which is
+  # word for word the question the comment eleven lines above says was wrong: blind to the rendering,
+  # and blind to `??`. MEASURED at 4be26bf8 — an unstaged core/probe/leak.go walked straight past, and
+  # the NEXT round's `git add` lands the prover's code as somebody else's work.
+  #
+  # The five prefixes did not change; only what asks about them. The capture-rather-than-`grep -q`
+  # note that used to live here has moved WITH the comparison, into the rule: under `set -o pipefail`
+  # a `-q` that exits on the first match can SIGPIPE the producer and the pipeline's status then reads
+  # as NO MATCH — a guard that silently declines to fire.
+  if gates_touched --code; then
     echo "drive: THE PROVER TOUCHED CODE OR gates/. It may only write findings. Stopping." >&2
-    printf '%s\n' "$prover_code" >&2
+    printf '%s\n' "$gates_touched_out" >&2
     exit 1
   fi
   git add OPEN-FINDINGS.md AUDIT-*.md 2>/dev/null

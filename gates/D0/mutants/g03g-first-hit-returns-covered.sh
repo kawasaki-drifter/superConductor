@@ -14,6 +14,13 @@
 # certifies its own half and says nothing about the half whose mutant has rotted. H-p4-5 settled that a
 # rotted mutant is RE-AUTHORED, not deleted, and MISSING is the only line that ever asks for that.
 #
+# RE-POINTED 2026-07-31 (r19 acceptance, `H-r19-1`). THE SCRIPT IS UNCHANGED; ONLY THE `.gate` MOVED.
+# `24MUT-P10` took the id route out of the coverage decision on every unit that DECLARES a gate, so on the
+# arm this mutant used to certify the mutation changes no verdict — measured GREEN, i.e. that arm had gone
+# vacuous. The route where `id_evidence` still decides is the single-gate-file directory whose gate file
+# declares NO gate: there is no gate name for the per-GATE rule to ask about, so `does EVERY id-family
+# mutant still apply` is the whole of what can be known. Re-pointed at the arm that drives that route.
+#
 # Verified against CODE: eight-space indent, the whole one-line if/else in id_evidence's `*.sh` arm.
 set -eu
 

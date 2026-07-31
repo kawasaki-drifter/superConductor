@@ -216,6 +216,100 @@ any fixture, including a fixture that cannot see filenames at all).
 | `g03q-marker-drifts.sh` — change the runner's marker and **not** the detector | G0.3q (this is the anti-rot tooth; it is the one that closes the "same code path" hole) |
 | `g03q2-branch-name-only.sh` — `drive.sh` checks the branch name and not the commit | G0.3q2 |
 
+## The prover guard's CODE half — `drive.sh` (24EXAM-P2)
+
+*Frozen 2026-07-31 for `OPEN-FINDINGS.md` row `24EXAM-P2` (OPEN · REVIEWER, prover pass 66).*
+
+The prover guard has two halves. The `gates/` half now asks the one rule in worktree mode — staged,
+unstaged **and untracked**. The code half still asks `^\s*[AM] +(core/|services/|api/|cmd/|ingestion/)`,
+which is **the exact question the same round proved wrong eleven lines above**, and the round's own comment
+says so: *"blind twice: to the rendering, and to `??`."* That sentence is still true, word for word, of the
+five code prefixes.
+
+**The code half asks the same question its `gates/` half now asks — the PATH SET, worktree scope, untracked
+included.** MEASURED at `4be26bf8`: an unstaged `core/probe/leak.go` renders as `?? core/probe/` and the
+guard is **silent**; the next `git add` lands it as somebody else's work, and `git add -A` in this project is
+not hypothetical — a reviewer round has already swept five untracked `drive-unmanned-*.log` files into a
+commit.
+
+**Second-order, and recorded so the fix is not mistaken for complete:** `git status --porcelain` collapses an
+untracked directory to `?? core/probe/` — a **directory**, not the file. So a matcher widened to
+`^\s*(\?\?|[AM])` still never observes a per-file path. This is the same collapse that means `G0.2a`'s reject
+half has never observed a per-file path match. Whatever asks the question must therefore enumerate paths, not
+match a rendering — which is what `check-gates-protected.sh` already does with `-z` and `xargs -0`.
+
+## The residue survives BURIAL — `scripts/mutants.sh` (24RUN-P12)
+
+*Frozen 2026-07-31 for `OPEN-FINDINGS.md` row `24RUN-P12` (OPEN · REVIEWER, prover pass 66).*
+
+`--exam-residue`'s `HEAD`-only bound is stated deliberately and justified on the ground that its consumer is a
+guard that refuses to START a round — which assumes the residue **survives to the next round start**. **It
+does not, and the destroyer is the guard's own caller.** `drive.sh` commits at the reviewer stage and again at
+the prover stage, IN THE SAME ROUND, so `HEAD` moves off the residue before the guard runs again.
+
+**MEASURED at `4be26bf8`:** `--exam-mark` → rc=1 DETECTED; one honest `git commit` on top → rc=**0 CLEAN**,
+while `git show HEAD:.exam-residue` still returns the payload and the residue commit is still in `HEAD`'s
+ancestry. **AND IT HAPPENED: `cf0d1d0a` was buried by `9591c320` in this repository, in the round that filed
+the row.**
+
+```
+sh scripts/mutants.sh --exam-residue     # exit 1 iff a residue has entered this repository's history
+                                         # SINCE THE LAST RECORDED CLEAN POINT. 0 = clean.
+sh scripts/mutants.sh --exam-clear       # record HEAD as the last known clean point — the deliberate
+                                         # operator act that closes an incident.
+```
+
+**The bound is the whole design problem and it is not optional here.** An unbounded ancestry scan is
+permanently red in THIS repository: `cf0d1d0a` is in `main`'s ancestry and history is not being rewritten. A
+`HEAD`-only scan is the defect. So the answer is a **recorded clean point**, and `--exam-clear` is what moves
+it.
+
+- **Absence of a recorded clean point must NOT read as clean.** A repository that has never been cleared
+  answers about its whole history. Fail-safe for the thing the detector exists to find; the escape is a
+  deliberate act, not a default.
+- **A repair that leaves the residue commit in the ancestry must still be clearable.** This is the arm that
+  makes a bound necessary rather than decorative, and it is the live repository's own situation.
+- **The loop must ask the widened question.** A detector that answers correctly behind a flag `drive.sh`
+  never calls is the `A03` / `24HOME-P1` shape — a declared wire with no wiring observer — which is the
+  failure this unit has recorded three times.
+
+### Mutants owed at acceptance (24EXAM-P2 + 24RUN-P12)
+
+| mutant | must red |
+|---|---|
+| `g02h-code-half-ignores-untracked.sh` — the code half back to `^\s*[AM] +…` | G0.2h, `untracked-code` arm |
+| `g02h-code-half-matches-a-rendering.sh` — the code half greps the rendering, `??` included | G0.2h, `untracked-exotic-code` arm — the arm that survives merely adding `??` to the matcher |
+| `g03r-residue-asks-head-only.sh` — `--exam-residue` back to reading `HEAD`'s subject alone | G0.3r, `buried` arm |
+| `g03r-clear-is-ignored.sh` — `--exam-clear` records nothing, so the scan stays unbounded | G0.3r, `cleared-after-repair` arm. **A separate mutant**: it perturbs the BOUND, not the reach, and it is the one that would make the guard permanently red |
+| `g03r-absent-clean-point-reads-clean.sh` — a repository with no recorded clean point answers CLEAN | G0.3r, `never-cleared` arm — fail-safe inverted |
+| `g03r2-driver-asks-the-narrow-question.sh` — `drive.sh` calls the `HEAD`-only form | G0.3r2 — the wiring observer |
+
+### AN EXISTING MUTANT WILL ROT IN THIS ROUND — re-author it, do not delete it
+
+**`gates/D0/mutants/g03q-residue-reads-the-worktree.sh` GOES VACUOUS UNDER THE 24RUN-P12 FIX, AND
+`G0.3c` WILL GO RED WHEN IT DOES.** Recorded here so the builder meets it as a stated obligation
+rather than as a mystery, and so nobody "fixes" `G0.3c` by deleting the mutant.
+
+**MEASURED, both ways, in a throwaway clone at `37953390`** (a reference fix built only to establish
+this — thrown away, and deliberately not offered):
+
+| clone | `TestG03c` |
+|---|---|
+| this round's gates, **no** fix | **ok** |
+| this round's gates **+ a bounded-range `--exam-residue`** | **FAIL** — `g03q-residue-reads-the-worktree.sh`: *"STAYED GREEN under this mutant — the gate is VACUOUS"* |
+
+**Why, mechanically:** that mutant perturbs `exam_residue`'s `er_subject` read — the `HEAD`-only
+question. Any fix that answers the RANGE question *before* reaching that line makes the mutated line
+unreachable, so the mutation stops changing behaviour. **This is the standing law in its exact
+recorded form — *replacing a mutated line makes its mutant VACUOUS, silently; guard BESIDE it, not
+instead of it* — and it is the reviewer's own mutant, written one commit earlier, that it happens
+to.**
+
+The obligation is on the `24RUN-P12` round: **re-aim that mutant at whatever line then carries the
+`HEAD`-vs-history decision**, so the `24RUN-P11` property keeps a tooth. It is not made redundant by
+`g03r-residue-asks-head-only.sh` — that one proves the NEW reach; this one proves the OLD reach did
+not silently disappear, and `H-24EXAM-2`'s round-trip argument still rests on it.
+
 ## Change log
 
 *Created 2026-07-23 (empty where nothing has changed). `docs/06-AUDIT.md` §3 makes this table the **only**

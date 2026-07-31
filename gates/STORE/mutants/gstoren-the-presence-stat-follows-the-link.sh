@@ -40,10 +40,22 @@ set -eu
 s="services/inference/ollama_store.go"
 [ -f "${s}" ] || { echo "mutant gstoren-following-stat: ${s} missing" >&2; exit 1; }
 
-# Anchored on the SITE: the enclosing function first, then the exact line. `os.Lstat` appears once in the
-# whole file today, but anchoring on a bare count would let this mutant land in some future second Lstat
-# and certify nothing (REVIEW-24SEC-2-accept §6.3: gstorei's perl had no /g and took the FIRST match, and
-# blobPath sits 140 lines above manifestPath).
+# Anchored on the SITE: the enclosing function first, then the exact line. Anchoring on a bare
+# whole-file count would let this mutant land in some future second Lstat and certify nothing
+# (REVIEW-24SEC-2-accept §6.3: gstorei's perl had no /g and took the FIRST match, and blobPath sits 140
+# lines above manifestPath).
+#
+# RE-AUTHORED 2026-07-31 AT THE 24SEC-6/-7 ACCEPTANCE, AND THE ORIGINAL PREDICTED ITS OWN DEATH ONE
+# SECTION TOO EARLY. This block used to say "`os.Lstat` appears once in the whole file today" and then
+# guarded the APPLICATION against a second one while leaving the VERIFICATION below counting the whole
+# file. 24SEC-6/-7's fix added `derivedDir`, whose body Lstats the appliance's own derivation — a SECOND
+# `os.Lstat(` in this file, at a site this mutant has no business objecting to — so the post-check
+# `if grep -qF 'os.Lstat(' "${s}"` read that second call as proof the mutation had not landed, and this
+# mutant ROTTED on a tree where it still applies perfectly (builder REPORT-24SEC-6-24SEC-7 §3: the perl
+# lands, the diff is one line out and one in, and G-STOREn reds on exactly its two stated assertions).
+# EVERY predicate below is now scoped to the FUNCTION it is a claim about — REVIEW-24SEC-3-accept's law
+# (*a claim about a site must be measured over that site*) applied to the CHECKS and not only to the
+# mutation, which is where H-r29-4 says the class lives.
 if [ "$(grep -cF 'func (s *OllamaStore) statBlob(digest string) (os.FileInfo, error) {' "${s}")" != "1" ]; then
     echo "mutant gstoren-following-stat: statBlob is not where this mutant expects it — it has ROTTED" >&2
     echo "  against the source it targets; re-author it" >&2
@@ -69,12 +81,14 @@ perl -0pi -e 's{\Q	info, err := os.Lstat(path)\E\n}{\tinfo, err := os.Stat(path)
 # function it is wrong in. Nothing below reads a comment.
 grep -qF 'MUTANT gstoren-following-stat' "${s}" || {
     echo "mutant gstoren-following-stat: marker absent" >&2; exit 1; }
-if grep -qF 'os.Lstat(' "${s}"; then
-    echo "mutant gstoren-following-stat: the link-blind stat SURVIVES — the mutation did not land" >&2
+if [ "$(sed -n '/^func (s \*OllamaStore) statBlob(/,/^}/p' "${s}" | grep -c 'os.Lstat(')" != "0" ]; then
+    echo "mutant gstoren-following-stat: the link-blind stat SURVIVES IN statBlob — the mutation did" >&2
+    echo "  not land. (Scoped to statBlob on purpose: this file holds a SECOND os.Lstat in derivedDir" >&2
+    echo "  since 24SEC-6/-7, and a whole-file count reads that one as this one.)" >&2
     exit 1
 fi
-if [ "$(grep -cF 'os.Stat(path)' "${s}")" != "1" ]; then
-    echo "mutant gstoren-following-stat: the following stat was not installed exactly once" >&2
+if [ "$(sed -n '/^func (s \*OllamaStore) statBlob(/,/^}/p' "${s}" | grep -c 'os.Stat(path)')" != "1" ]; then
+    echo "mutant gstoren-following-stat: the following stat was not installed exactly once in statBlob" >&2
     exit 1
 fi
 
@@ -90,6 +104,15 @@ fi
 if ! grep -qxF '	f, _, err := artefact.OpenRegularNoFollow(path)' "${s}"; then
     echo "mutant gstoren-following-stat: over-applied — verifyBlob's no-follow open (the OTHER half of" >&2
     echo "  24SEC-3, and this gate's sibling mutant) was disturbed" >&2
+    exit 1
+fi
+# (b2) THE ANCESTOR QUESTION STAYS ARMED (24SEC-6/-7, G-STOREp). `derivedDir`'s Lstat is the SECOND
+#      os.Lstat in this file and the reason this mutant had to be re-authored. It is left standing
+#      deliberately: that is what makes this mutant's RED a statement about the BLOB'S OWN NAME rather
+#      than about the store's derived directories, which have their own five mutants.
+if ! grep -qxF '	fi, err := os.Lstat(dir)' "${s}"; then
+    echo "mutant gstoren-following-stat: over-applied — derivedDir's ancestor Lstat (24SEC-6/-7," >&2
+    echo "  G-STOREp) was disturbed; this mutant perturbs statBlob's question and no other" >&2
     exit 1
 fi
 # (c) G-STOREh's size clause and Available's use of statBlob.

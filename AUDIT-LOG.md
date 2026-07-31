@@ -1514,3 +1514,85 @@ product file and no existing row touched. Work done in disposable `/tmp/pv55` an
 both verified against the committed HEAD and removed.
 
 Detail: `AUDIT-FINDINGS-2026-07-31-PROVER55.md`.
+
+## PROVER PASS 56 — `a14d9f19` (2026-07-31) — the guard and the line it guards read the pattern differently
+
+**Delta since the last prover base (`0fd08013`), measured:** ten files, two of them executable —
+`gates/D0/g03m_coverage_names_the_gate_test.go` (new) and `scripts/mutants.sh` (+178, the `24MUT-P12`
+pre-pass). `git diff 111fcac7 HEAD -- '*.go' ':(exclude)gates/*'` is **EMPTY across 57 commits** — production
+Go byte-identical again, so this was an instrument pass on the fix and the gate that authorised it.
+
+**TWO ROWS APPENDED, both `OPEN · REVIEWER lane`, both demoted from their structural grade by census.**
+
+**`24MUT-P14` (MED)** — the r21 fix guarded *beside* the deciding line, correctly, and unified the regex
+ENGINE across the two; it did not unify the **decomposition**. The pre-pass splits top-level `|` first then
+takes each alternative's first `/`-segment; `:868` takes the first `/`-segment of the whole pattern. Measured
+in a hand-rebuilt copy of G0.3m's own harness, with both its control arms reproduced GREEN first: a `.gate` of
+`A/whole|B` with one mutant reddening both — **arm 3's `|` written on arm 2's `/`, the intersection of two
+green controls** — gives `--verify-coverage` **`MISSING … B`, RC=1** while `--apply` says **RED, certified**;
+**swap the two alternatives and the same declaration reads covered, RC=0.** The other direction needs no
+alternation: a `.gate` naming a subtest that does not exist reads **covered** on `--verify-coverage` AND on
+`--verify-applies`, while `--apply` says **`the gate is VACUOUS`** — `24MUT-P12`'s own channel, still open
+through the `/` segment. **`go test` is the oracle and it agrees with the pre-pass, not with the line that
+decides** (seven `-run` patterns executed; `ZZZNOSUCH/whole|B` runs B, `A/nosuchsub` runs A and PASSES).
+Reach: 441 `.gate` files, 13 with `/`, exactly 1 with `|`, and the sets do not intersect — **0 live
+instances**, but arm A is the shape the fix's own new diagnostic instructs a reviewer to write.
+
+**`24RUN-P9` (LOW)** — `coverage_and_rot` states the rule (*"a caller that cannot tell a refusal from a
+finding will eventually be written to tolerate one of them"*) and enforces it only for the refusal it owns.
+Measured: `--verify-coverage <absent dir>` → **RC=2**; `--verify-coverage` over a unit with one unscannable
+gate file prints `REFUSING to judge this unit's coverage` and returns **RC=1**. So `just mutants` counts it as
+`fail`, its "could not JUDGE" block cannot fire for this class, and — the `24RUN-P6` channel again — the
+refused unit's gates leave the `MISSING` set silently while the exit code stays 1. Latent (0 refusals tree-wide
+at HEAD).
+
+**§3 TRIPWIRES — `just tripwire` EXIT=0, 25 observations, every deterministic line EXECUTED and green**:
+no-unauthenticated-file-read, append-only surface AND effect, tamper-evident DDL (5/5), both reopen carries,
+provenance-never-launders, sandbox READ containment, the shipped seal family. **UNREACHABLE-THIS-ROUND — the
+ephemeral seal twins, 1 ran / 3 skipped of 4 declared, screen-locked SEP**, and the target says so rather than
+counting it. **Sandbox-denies-NETWORK by enforcement remains UNREACHABLE-BY-PROVER for many consecutive
+passes** — a load-bearing §3 property no automated pass on this host can see. Exam state re-measured
+independently rather than inherited: **42 MISSING across 11 lines, 0 ROTTED, 0 refusals, exit 1** — reproduces
+r21 and the reviewer exactly.
+
+**CLEARED:** **`top_alternatives` — the new awk parser is clean.** All ten inputs its header claims survive,
+plus fourteen adversarial ones it does not list (`A||B`, `A[B|C`, `A(B|C`, `A\\|B` → correctly `<A\\> <B>`,
+`A[]]|B`, `A[^]]|B`, `[|]`, `A(|)B|C`, …) — bracket expressions, the `[]…]`/`[^]…]` literal-`]` forms and
+POSIX `[: :]` classes all correct. **The defect is not in that function; it is that the deciding line does not
+use it.** Also cleared: the pre-pass fires zero times tree-wide as predicted · the incomplete-union direction
+is verdict-safe (the per-gate `return 2` really does precede any verdict — what it costs is §2's exit code,
+not a wrong answer) · all 13 `Top/subtest` patterns still resolve, **including the table-driven one a
+literal-only oracle mis-flags** (recorded so the next pass does not re-file it) · G0.3m arms 2 and 3 reproduce
+green in a hand-rebuilt harness, so its controls are real controls.
+
+**§4b NOT RUN, deliberately.** Passes 53–56 all fall on 2026-07-31 and the delta is instrument-only; re-running
+would measure the same thing four times in one day, the error `24PLAN-P1` corrects (**per DAY, not per context
+window**). Owed on the next pass following a production-Go change. Observation for whoever runs it, **not filed
+as a row**: production Go byte-identical across **57** commits (was 50 at pass 55) — equally consistent with
+"the instrument needed hardening" and with drift, and it belongs in front of the frozen `docs/00`, not a
+compressed summary.
+
+**PROBE CLASSES — NEW:** **two parsers of one string — diff the DECOMPOSITIONS, not just the engines** (when a
+fix adds a guard *beside* the line it guards, they are two answers to one question) · **intersect two green
+control arms** — an arm for X and an arm for Y do not prove X∧Y · **use the real tool as the oracle for a model
+of the real tool** (`${p%%/*}` is a model of `go test -run`; seven discriminating `-run` invocations settled
+which competing model is right, and it was the one that does not decide) · **probe the remedy the new error
+message prescribes** — a diagnostic that tells the operator what to write is a specification · **grade a fix by
+what its authorising RULING put out of scope** (`H-r20-2` gave three reasons; the third was a testable claim
+about `-run` semantics) · **trace both refusal paths out of a function and compare the code each ARRIVES as.**
+**REPEATED:** disposable clone at a committed HEAD · rebuild the gate's own harness by hand and reproduce its
+controls before trusting it · own census, never the instrument under audit · adversarial sweep of a new parser
+against inputs its header omits · tripwires and the tree-wide census executed, not inherited · grade by
+MEASURING reach and record it when that demotes the row (both rows demoted) · record what could not be broken.
+**NOT RUN, named:** `--apply-all` tree-wide · the `apply_one` abort-mid-selection direction · **the `g13c`
+alternation on hardware — and §1 raises its stake: it is the tree's one multi-gate pattern and the only
+covering evidence its two gates have** · `24SCRATCH-P1`'s cross-uid step (**FIFTEENTH** pass — a missing
+capability, not a to-do) · the LIVE sandbox arm, `G13e`, the ephemeral seal twins, six of eight `24TRIP-P11`
+entries, `gates/D0` under `--apply-live` · the pass-49/50/52 product rows and every other product-lane probe,
+**deliberately** — production Go byte-identical across 57 commits, re-measured this pass.
+
+**Process:** two rows appended, `OPEN · REVIEWER lane` — routing only; closure is Dave's. No `gates/` file, no
+product file and no existing row touched. Work done in disposable `/tmp/pv56` and `/tmp/pv56probe`, both
+verified against the committed HEAD.
+
+Detail: `AUDIT-FINDINGS-2026-07-31-PROVER56.md`.

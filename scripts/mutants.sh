@@ -345,15 +345,40 @@ verify_applies() {
 # VALIDATED, not asserted: 143/143 files agree with go/parser, including g03d, and six adversarial probes
 # (raw-string decoy, block-comment decoy, odd backtick in a comment, "```", '`' rune, escaped quote before a
 # backtick) all match the AST. The unterminated-raw-string case exits 3 rather than guessing.
+#
+# CORRECTED 2026-07-31 (OPEN-FINDINGS 24MUT-P6, gates/D0 G0.3k, reviewer-gated). The state machine above was
+# upgraded to AST grade and the ANCHOR was left at grep grade: a start-of-line anchor on the declaration
+# carries an unstated SECOND condition — *and at column 0* — which is a property of gofmt, not of Go. A
+# top-level declaration behind a tab is legal Go, is listed by `go test -list`, is targetable by `-run`, and
+# the scan returned nothing for it. In a multi-gate-FILE directory a file the scan finds zero names in falls
+# through with no entry recorded, so such a gate was not enumerated, not flagged, and read COVERED — the
+# false-cover direction this function's header names as the one it exists to prevent. The anchor now admits
+# leading blanks, in the test and in the extraction, which is what "top-level declaration" means in Go.
+#
+# AND THE VALIDATION ABOVE COULD NOT HAVE FOUND IT, which is the reusable half: every file in that corpus is
+# gofmt'd, so the corpus cannot contain the counterexample, and the run would still have printed 143/143 the
+# day the anchor broke. Ask what corpus a validation could not contain.
+#
+# RE-VALIDATED after this change, same oracle, every gate file in the tree — 156 of them now, not the 143 of
+# the earlier run: 156/156 agree with go/parser. The widening added no phantom, and a phantom is the
+# direction a widening fails in (a false ACCUSATION). And because that corpus still cannot hold the
+# counterexample, the widening was measured a second time on a probe file written to be everything the
+# corpus is not: a tab-indented declaration, a space-indented one, a tab between the keyword and the name, a
+# declaration inside a raw string, one inside a block comment, one inside a line comment, and a METHOD whose
+# name begins with Test. The scan returns the first three and the plain one, nothing else, and go/parser
+# agrees exactly. The one construct go/parser accepts and this still cannot see is a declaration whose
+# keyword and name are split across lines; that is recorded in REPORT-r19 as a known residual, measured
+# rather than guessed at.
 gate_tests() {
   awk '
     {
       line = $0
       # A declaration only counts if the scanner is in CODE state at the START of the line — that is the
-      # whole of F-fd-2. Inside a raw string or a block comment, `func Test…` is text.
-      if (state == "" && line ~ /^func Test/) {
+      # whole of F-fd-2. Inside a raw string or a block comment, `func Test…` is text. Leading BLANKS are
+      # not part of the question (24MUT-P6): Go does not require column 0, only gofmt does.
+      if (state == "" && line ~ /^[[:blank:]]*func[[:blank:]]+Test/) {
         name = line
-        sub(/^func /, "", name)
+        sub(/^[[:blank:]]*func[[:blank:]]+/, "", name)
         sub(/[^A-Za-z0-9_].*$/, "", name)
         if (name != "") print name
       }

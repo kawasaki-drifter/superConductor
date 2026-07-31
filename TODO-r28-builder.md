@@ -53,27 +53,27 @@ BEFORE the code, which is what `REVIEW-r19-accept` asked for; measured after.
 
 **Predicted casualty count: exactly 1.** Anything else that rots is a surprise and goes in `## HOLES`.
 
-## 3. Ordered work
+## 3. Ordered work — ALL DONE, `dbbed4c6`
 
-1. [ ] **Baseline, recorded** — `G-STOREo` RED at HEAD with the verdict lines read; `just gates`;
+1. [x] **Baseline, recorded** — `G-STOREo` RED at HEAD with the verdict lines read; `just gates`;
        `just mutants` (clean tree first — a rot count over a dirty tree is not evidence).
-2. [ ] `core/artefact/read.go` — extract the post-open half into an unexported shared implementation;
+2. [x] `core/artefact/read.go` — extract the post-open half into an unexported shared implementation;
        `ReadWhole` unchanged; add `ReadWholeNoFollow`. **Doc comment says WHO it is for and WHY it is not
        everyone**, mirroring `OpenRegularNoFollow` — that asymmetry is the whole of BR-9.
-3. [ ] `services/inference/ollama_store.go` — `loadManifest` points at it. One line + its comment.
-4. [ ] `core/artefact/open_other.go` — the `!unix` seam's comment enumerates WHICH HALF survives on a
+3. [x] `services/inference/ollama_store.go` — `loadManifest` points at it. One line + its comment.
+4. [x] `core/artefact/open_other.go` — the `!unix` seam's comment enumerates WHICH HALF survives on a
        platform where `noFollowOpenFlag == 0`. A second no-follow caller makes that enumeration stale, and
        a stale comment that quotes the code is the `24CITE-P2` shape. Re-state it.
-5. [ ] Run `gates/STORE` — all three of `G-STOREo`, plus `G-STOREn`'s three arms and the other 13.
-6. [ ] Run `gates/bounded-read` (10), `gates/loadverify`, `gates/L1.3` — the units r27 measured.
-7. [ ] `go build ./...`, `go vet -tags gate ./...`, lint.
-8. [ ] **COMMIT** — before `just gates` and before `just mutants` (`REVIEW-24COST-P7`: a dirty tree reports
+5. [x] Run `gates/STORE` — all three of `G-STOREo`, plus `G-STOREn`'s three arms and the other 13.
+6. [x] Run `gates/bounded-read` (10), `gates/loadverify`, `gates/L1.3` — the units r27 measured.
+7. [x] `go build ./...`, `go vet -tags gate ./...`, lint.
+8. [x] **COMMIT** — before `just gates` and before `just mutants` (`REVIEW-24COST-P7`: a dirty tree reports
        false ROT tree-wide; `24STAGE-P9`: commit before the sweep).
-9. [ ] `just gates` twice, quiescent. Expect **52 ok / 1 FAIL** — `gates/antipattern` A03 = 14, the standing
+9. [x] `just gates` twice, quiescent. Expect **52 ok / 1 FAIL** — `gates/antipattern` A03 = 14, the standing
        ledger, counted **entry-for-entry** and not by arithmetic.
-10. [ ] `just mutants` tree-wide. Expect 451 swept / 53 units / **1 rot: `g-br-a`** / 44 MISSING. Diff the
+10. [x] `just mutants` tree-wide. Expect 451 swept / 53 units / **1 rot: `g-br-a`** / 44 MISSING. Diff the
         MISSING set **BY NAME** against `a8beb059`, not by count.
-11. [ ] `REPORT-24SEC-5-builder.md` + `## HOLES`.
+11. [x] `REPORT-24SEC-5-builder.md` + `## HOLES`.
 
 ## 4. What I must NOT do
 
@@ -92,8 +92,22 @@ BEFORE the code, which is what `REVIEW-r19-accept` asked for; measured after.
 
 ## HOLES
 
-*(Filled as they are found. Empty is the honest state until then.)*
+*Full arguments in `REPORT-24SEC-5-builder.md` `## HOLES`. Kept here because this file is the memory.*
 
+- **`H-r28-2` — the tree now contains a no-follow read entry point with EXACTLY ONE caller, and that is
+  readable as a census.** Before this pass the criterion had no receptacle on the read side, so nobody
+  could mistake its emptiness for a finding. Now `grep -c ReadWholeNoFollow` returns 1 and the honest
+  answer — *five more callers qualify and none has been measured* — lives only in a doc comment and in
+  `H-r27-1`. That is the `24COST-P2` §1 shape exactly: **the document a future round greps INSTEAD of
+  grepping.** Reinforces the reviewer's own routing of `H-r27-1` to the prover; does not change it.
+- **`H-r28-3` — BR-3's one-home property IS mechanically observable now, and I have the measurement.**
+  The reviewer recorded it as contracted-but-unobserved with the fixture called *not obvious*, because a
+  source-text count is a regex over source text. It does not have to be: with ONE bound shared by two
+  entry points, a single perturbation of that one line reds gates on BOTH paths. **Measured this pass** —
+  `if false && fi.Size() > max` in `readWholeOpened` alone: `gates/bounded-read` **FAIL** (via `ReadWhole`,
+  the loadout) *and* `gates/STORE` `TestGStoreO_TheBoundStillNamesWhatItRefusedInsideTheRoot` **FAIL**
+  (via `ReadWholeNoFollow`, the manifest). Under shape A's two copies, perturbing one reds one. Offered as
+  a mutant the reviewer may want; **not built by me, because a mutant is a `gates/` file.**
 - **`H-r28-1` — the `!unix` half of this fix is a no-op, and it now has a second caller.**
   `open_other.go`'s `noFollowOpenFlag = 0`, so `ReadWholeNoFollow` and `ReadWhole` are the SAME FUNCTION
   on a non-unix platform: the manifest read follows the link and every clause of `G-STOREo` arm 1 is

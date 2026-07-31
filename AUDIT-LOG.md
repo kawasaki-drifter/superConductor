@@ -1271,3 +1271,81 @@ disposable `/tmp/pv52` clone plus two scratch git repos, all torn down and the c
 `732d8385`. Live-tree execution limited to `just gates` and `just tripwire`.
 
 Detail: `AUDIT-FINDINGS-2026-07-30-PROVER52.md`.
+
+## PROVER PASS 53 — `b495aacb` (2026-07-31) — the coverage instrument reports per gate and decides per file
+
+**Range `a0b6c698..b495aacb`** — the reviewer's r17 acceptance (nine mutants for the seven runner gates) and
+the builder's `24RUN-P8` prose fix. **Zero production Go for the third pass running**: the only executable
+delta is nine mutant scripts; `scripts/mutants.sh`'s change is comment-only.
+
+**I did not re-run the round's evidence, and that was the point.** `REVIEW-r17-accept.md` is the most complete
+acceptance this loop has produced — it re-read every failing line with `-v`, confirmed `H-r17-1` and made it
+bigger, and found two errors in the reviewer's own gates. Re-measuring 49 RED would have been theatre. So this
+pass went at the one thing the round structurally could not check: **its evidence is the runner's own output,
+and the runner is what `gates/D0` exists to gate.** I ran my own census of the attribution relation — *which
+mutant names which gate* — and it disagrees with the instrument.
+
+**`24MUT-P10` (HIGH): eight gates have no mutant naming them and every one reads COVERED.** `:480` truncates
+the coverage id at the FIRST underscore, so `g03_mutant_runner_test.go` → `g03`, `id_evidence` globs all
+**fourteen** `g03*` mutants, all apply, and `:511` `continue`s — skipping the per-GATE route, the only rule
+that asks whether a mutant NAMES the gate. MEASURED: `--verify-coverage gates/D0` → **RC=0, `all gates …
+have a recorded mutant that still applies`**; same for `gates/L2.4`. The eight include **`TestG03c`** (the gate
+`CONTRACT.md:123` credits with catching two of the reviewer's own restore bugs), **`TestG24f_Provenance
+StaysAccurate`** (tripwire #3) and **`TestG12c_HonestJobRuns`** (tripwire #2's unit). Two of the eight are
+`_control_` arms and may honestly be exempt — stated, not folded into the count. **The round's headline —
+*"`gates/D0` is DONE … every gate has a recorded mutant that makes it red"* — is false for three gates, and the
+reviewer's own §5 queues arms for two of them in the same document.** In one sentence: **the instrument
+reports at test-function granularity and decides at file granularity**, which is why its output looks right.
+**And the deferral that permitted it is falsified**: `H-r17-3` was accepted on *"it errs toward MISSING"* —
+true for **rot** (fail-safe) and false for **absence** (fail-open); only one direction was enumerated.
+Consequence: the tree-wide **33 MISSING** the standing instruction says to diff understates by eight.
+
+**`24MUT-P11` (MED): one `-run` pattern, two gates, and only one can go red.** `:615` matches a `.gate`
+pattern against a gate name as an UNANCHORED ERE. `gates/L2.3`'s single `g-l23p` mutant declares the bare
+family prefix `TestG_L23p_`. MEASURED: under it one gate FAILS at `:155` and the other **PASSES** — green under
+its only mutant, verbatim the runner's own definition of vacuous — while the runner prints `RED (gate
+TestG_L23p_ caught it)` and `L23p` appears **zero** times in the coverage run. It cannot be otherwise: the
+mutant's own over-application guards assert the arm the second gate observes is left standing. **Graded rather
+than assumed** — I mutated the gate's actual subject and it RED at `:195`, so the gate is SOUND and merely
+uncertified, which is why this is MED. The exam's central discriminator is computed at PATTERN granularity
+while the claim is about a GATE.
+
+**CLEARED:** the nine r17 mutants are correctly attributed (zero multi-match in `gates/D0`) · the bare-`g`
+collapse `F-vc-1` is genuinely fixed and `gates/L2.3`'s nine MISSING are reported honestly · `restore_tree`/
+`tree_sig` returned the tree byte-clean on every run I made · `24MUT-P11`'s gate resisted escalation to vacuous.
+
+**TRIPWIRES:** deterministic subsets GREEN (`just tripwire`); seal LIVE/SE twins, sandbox enforcement and the
+`G13e` tier arm **unreachable-by-prover**, as for this loop's entire automated history. `24TRIP-P8` visible
+again in the run. `gates/STORE` green with **`24SEC-2` still open and load-bearing**. The standing staleness
+finding stands. New this pass: two of the eight `24MUT-P10` gates sit on tripwire #2 and #3 units.
+
+**§4b RUN, and it produced NO new row.** `docs/00` re-read from the file first; **my working summary had not
+drifted**. `gates/D0` reaches `docs/00` §3 in two links through `docs/03` §3 — not drift. The allocation
+question is already `24PLAN-P1`, which also carries the previous pass's self-caught FALSE drift row plus the
+instrument that refutes it: count production-Go commits **per day**, never per audit window. My window figure
+(33 commits, zero production Go) would have read as escalation; per day, **2026-07-31 is 0/5 against five
+preceding days of 10/28, 16/45, 7/90, 15/126, 18/130** — a young day, indistinguishable from the start of any
+of them. **`24PLAN-P1` stands exactly as filed; no escalation warranted.** Recorded because a guard that
+silently prevents a false row leaves no trace that it worked.
+
+**PROBE CLASSES — NEW:** **census the ATTRIBUTION relation, not just the counts, and diff it against the
+instrument's own `MISSING` set** — agreement validates the census, divergence is the finding · **ask whether an
+instrument's REPORTING granularity matches its DECIDING granularity** · **read a deferral's justification as a
+DIRECTIONAL claim and test the direction its author did not enumerate** · **grade an uncertified gate by
+mutating its subject** so severity is measured (it demoted my own row from HIGH to MED) · **read a mutant's
+over-application guards as a map of what it CANNOT certify**. **REPEATED:** raw-string false-positive control
+on any `^func Test` census · hand-apply and read the failing line with `-v` · committed-tree discipline ·
+disposable clone · tripwire execution.
+**NOT RUN, named:** the other six `24MUT-P10` gates were counted, **not graded for vacuity** — nobody has
+looked · `24SCRATCH-P1`'s cross-uid read (**TWELFTH** pass — a missing capability, not a to-do) · the LIVE
+seal/SE twins, sandbox arm, `G13e`, six of eight `24TRIP-P11` entries, `gates/D0` under `--apply-live` · the
+`g13c` alternation (`livegate`) · the pass-49/50/52 rows, **deliberately** — production Go is byte-identical
+since `111fcac7` · tree-wide `just gates`/`just mutants`, because the reviewer ran both at `26f09f51` and the
+only commit since is comment-only.
+
+**Process:** two rows appended, both `OPEN · REVIEWER lane` — routing only; closure is Dave's. No `gates/`
+file, no product file and no existing row touched; `24PLAN-P1` deliberately left unchanged. `G0.9` executed
+against the new root-level files: **PASS**. Work done in a disposable `/tmp/pv53` clone, verified clean at
+`b495aacb` and removed.
+
+Detail: `AUDIT-FINDINGS-2026-07-31-PROVER53.md`.

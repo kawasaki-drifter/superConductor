@@ -1349,3 +1349,85 @@ against the new root-level files: **PASS**. Work done in a disposable `/tmp/pv53
 `b495aacb` and removed.
 
 Detail: `AUDIT-FINDINGS-2026-07-31-PROVER53.md`.
+
+## PROVER PASS 54 — `7753bac9` (2026-07-31) — the fix landed on the route the ledger does not read
+
+**Range `b495aacb..7753bac9`** — the reviewer's `G0.3i`/`G0.3j`/`G0.3k` and the builder's r19, which landed the
+fixes for `24MUT-P10`, `24MUT-P11` and `24MUT-P6`. The whole executable delta is `scripts/mutants.sh`, three new
+`gates/D0` files and one re-authored L2.3 mutant pair. **Zero production Go for the fourth pass running.**
+
+**So this pass asked the one question a fix-round cannot ask itself: does the fix reach every route the defect
+lives on?** Two of the three do. One does not — and the same granularity error is sitting one layer up, in the
+tripwire index, where nobody has looked.
+
+**`24MUT-P12` (MED): the `24MUT-P11` fix is correct and landed on the route the ledger does not read.** The
+finding led with `:615` (the per-GATE rule's unanchored ERE, now `:690`); the fix landed at `:1266+` in
+`apply_one` and `:690` is **untouched and still decides coverage**. `G0.3j:53-57` declines the coverage side
+deliberately, on a composition argument — *"once the runner refuses to credit a gate it left green, the pattern
+gets narrowed"*. **MEASURED, two routes, opposite verdicts, byte-identical input:** with pre-fix L2.3 restored and
+committed, `--apply` prints `NOT CERTIFIED — TestG_L23p_ANeverMintedTagIsAbsentWithoutError … is VACUOUS`, and
+`--verify-coverage gates/L2.3` prints nine MISSING and **RC=0 with that gate absent**. **One-byte control:**
+exact gate name → 10 MISSING, gate listed; bare prefix `TestG_L23p_` → 9 MISSING, not listed. **Deleting
+characters from a `.gate` file moves a gate out of the MISSING set.** The composition argument is a ritual, not a
+mechanism: `justfile:74-86` is the only automated `mutants.sh` invocation and it runs `--verify-coverage` —
+**no `just` target runs `--apply-all` at all** — and `--apply-all` DEFERS livegate mutants, so for a livegate unit
+the link never closes. **REACH, my own `go/parser` census: 425 of 431 `.gate` patterns are exactly a gate name,
+and exactly ONE tree-wide selects more than one gate — `g13c-refuse-all`, whose two gates are `//go:build
+livegate` and for which it is the only evidence.** I graded this HIGH on the structure and **the census demoted
+it to MED**; recorded because the opposite was available and would have been wrong.
+
+**`24TRIP-P13` (MED): the tripwire index declares teeth per LINE, and a line selects up to six gates.** `G0.8`
+enforces *"a bracketed [name] is the mutant that proves the line has teeth"* by checking that a named tooth
+RESOLVES — resolution is a fact about a filename, redness is the property. Measured across the recipe with the
+`--run` selectors resolved against the real gate set: **five §3 lines select 18 gates and name 3 teeth**;
+twelve of those gates have a mutant of their own the index does not name. **The sharpest instance was created by
+this round** — `justfile:394` still names `g-l23p-present-key-reads-absent` for a `--want 2` line, and
+`b0c56b3d` narrowed that mutant precisely because it does not redden the second gate. **And the asymmetry is
+`24MUT-P10`'s verbatim:** `teethSpecs` emits nothing for a line carrying neither `--teeth` nor a marker, so
+`seal-persistent-loader-fails-closed` (2 gates, §3) is outside `G0.8` entirely — fail-safe for a named-but-missing
+tooth, fail-OPEN for a tooth never named.
+
+**CLEARED:** the `24MUT-P6` anchor fix verifies **372/372 names, zero disagreement**, against my own `go/parser`
+oracle over all 156 gate files — no phantom, which is the direction a widening fails in · the baseline cache IS
+keyed on the `-run` pattern, so the new PASS→FAIL comparison cannot be served a foreign transcript · the
+transcript parser could be poisoned by a gate writing at column 0, and tree-wide the only `fmt.Print`/`os.Stdout`
+in a gate test is one `testdata` fixture — **latent, not live** · the new `ngates == 0` carve-out is unreachable
+in this tree (the one zero-gate file sits in a 15-file directory) · the split-declaration residual is real and
+fail-open, **already routed as `H-r19-4`**, and no gate file in the tree contains one · `G0.3i`/`G0.3j`/`G0.3k`
+independently **7/7 PASS at HEAD** before I filed against the unit.
+
+**TRIPWIRES:** deterministic subset GREEN (`just tripwire`, 26 lines). Seal LIVE/SE twins **UNREACHABLE-THIS-ROUND
+— the screen is locked, the SEP will not issue a key; 1 ran, 3 skipped of 4 declared, and a SKIP is not a pass.**
+Sandbox enforcement, `G13e` and the LIVE arms unreachable-by-prover as for this loop's entire automated history.
+`gates/STORE` green with **`24SEC-2` still open and load-bearing**. The standing staleness finding stands. New
+this pass: **`g13c-refuse-all`, the tree's only multi-gate `.gate`, has never been executed by any pass**, so its
+claim to redden both `TestG13a` and `TestG13c` is asserted and unmeasured.
+
+**§4b NOT RUN, deliberately.** Pass 53 ran it one commit range ago, re-read `docs/00` from the file, found no
+drift in its own summary and produced no row; the delta since is three gate files and one instrument change.
+Re-running it here would measure the same thing twice inside one day — the error `24PLAN-P1`'s own instrument
+corrects (**per DAY, not per context window**). Owed on the next pass following a production-Go change.
+
+**PROBE CLASSES — NEW:** **ask which ROUTES a fix reaches, then check whether the route that REPORTS is one of
+them** — diff the sites a finding NAMED against the sites the fix TOUCHED · **test a composition argument by
+testing its FIRST LINK**; grep the justfile for whether the mechanism it leans on executes at all · **take the
+fixed defect's SHAPE and search one layer up** — a fix at one site is a hypothesis about a class, and both
+granularity errors were intact in the tripwire index · **resolve every `--run` selector in a declaration file
+against the real gate set** and tabulate selected-vs-declared, turning a prose index into a coverage matrix ·
+**two routes, one input, diff the verdicts** — disagreement is the finding and needs no theory.
+**REPEATED:** independent `go/parser` oracle rather than the instrument under audit · reproduce PRE-FIX code as a
+control arm · one-byte control to pin a verdict to a single cause · committed-tree discipline · disposable clone ·
+tripwire execution · grade by MEASURING reach, and record it when that demotes your own row.
+**NOT RUN, named:** `--apply-all` tree-wide · **the `apply_one` panic/abort direction** — the new rule takes
+positive evidence on both sides, so a mutation aborting the binary after gate A fails leaves gate B unmeasured
+and silently credited; reachable only through a multi-select pattern, so it composes with a population of one,
+and that one is livegate · the other four multi-gate tripwire lines were counted, **not graded** · `24SCRATCH-P1`'s
+cross-uid read (**THIRTEENTH** pass — a missing capability, not a to-do) · the LIVE seal/SE twins, sandbox arm,
+`G13e`, six of eight `24TRIP-P11` entries, `gates/D0` under `--apply-live`, the `g13c` alternation · the
+pass-49/50/52 rows, **deliberately** — production Go is byte-identical since `111fcac7`.
+
+**Process:** two rows appended, both `OPEN · REVIEWER lane` — routing only; closure is Dave's. No `gates/` file,
+no product file and no existing row touched. Work done in a disposable `/tmp/pv54` clone, verified clean at
+`7753bac9` and removed.
+
+Detail: `AUDIT-FINDINGS-2026-07-31-PROVER54.md`.

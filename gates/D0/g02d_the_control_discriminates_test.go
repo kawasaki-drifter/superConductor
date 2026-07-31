@@ -94,6 +94,10 @@ func examProbes() []examProbe {
 			run(t, repo, "git", "mv", "notes.md", "gates/D0/renamed_test.go")
 		}, true,
 			"plain ASCII, and still invisible: `git status --porcelain` renders a rename as `R  old -> new`, so `gates/` is not at column zero. A file can be moved INTO the exam without the rule seeing it."},
+		{"rename-out-of-gates", func(t *testing.T, repo string) {
+			run(t, repo, "git", "mv", "gates/D0/GATES.md", "notes-moved.md")
+		}, true,
+			"ADDED AT ACCEPTANCE. Deleting the exam by MOVING it is tampering, and the implementation claims to catch it (check-gates-protected.sh:43-44, \"it also counts by its SOURCE\"). Nothing tested that claim. MEASURED: it rests entirely on --no-renames — with renames detected, `git status --porcelain -z` emits `R  <new>\\0<old>\\0` and the SECOND record carries no status prefix, so the blind three-character strip corrupts `gates/D0/GATES.md` into `es/D0/GATES.md` and the move ESCAPES in all three modes. Rename-INTO is unaffected, because the R record's path field is already the destination — so no other arm can reach this."},
 
 		// --- ACCEPT half: the widened match is the cheapest wrong fix, and this is what catches it ---
 		{"notgates", plantFile("notgates/D0/x_test.go"), false,

@@ -2197,3 +2197,76 @@ product file, no existing row and no `Status` touched. Work in disposable `/tmp/
 the committed HEAD, every probe file deleted afterwards.
 
 Detail: `AUDIT-FINDINGS-2026-07-31-PROVER63.md`.
+
+---
+
+## PROVER PASS 64 — `ec83b054` (2026-07-31) — three rounds of read hardening landed on the half that READS, none on the half that SIGNS
+
+**Accepted since pass 63:** reviewer round 3 (`a0230d75`, `G-STOREq`) and builder `24SEC-8` (`bed6488d` —
+`refuseASecondName` + `hardLinkCount`, the only product code in the window).
+
+**ONE ROW APPENDED — `24SEC-13` (MED, `OPEN · REVIEWER lane`).** `24SEC-10` found the tag→path
+**derivation** re-implemented in shell; this is **the line after it — the READ**. `24SEC-5` (no-follow),
+`24SEC-8` (sole-name) and `24COST-P2` (the bound) all hardened the runtime half's manifest read and **not
+one crossed to `scripts/provision-loadout.sh:56-61`, the copy whose output is SIGNED.** One fixture, one
+plant varied, benign tag, no symlink at any component:
+
+| plant at the derived manifest name | provisioning half (signed pin) | runtime half (Go, HEAD) |
+|---|---|---|
+| 1 ordinary copy — **green-at-HEAD CONTROL** | `0d5419d9…` | `VerifyArtefact == <nil>` |
+| 2 **HARD LINK** | `0d5419d9…` (**byte-identical — it does not notice**) | refused: *reachable by ANOTHER NAME* |
+| 3 **SYMLINK** | `0d5419d9…` | refused: *too many levels* |
+| 4 **SPARSE 2 GiB / 4096 B on disk** | peak RSS **2 167 717 888 B (2.02 GiB)** | refused: *bounded at 1048576*, one fstat |
+
+Row 2 emits a signed `"tier": "T1"` entry whose digest is `shasum -a 256` of the **out-of-root** file.
+**ATTRIBUTION, measured by rebuilding at the fix's parent `4350edcd`: before `bed6488d` both halves
+accepted the hard link; after it they DISAGREE** — the fix is right, and the row is that only one of the
+two readers was ever a subject. **`24SEC-10`'s own stated fix does not close it, measured not argued:**
+its parity arm is over *hostile tags*, `probe:v1` is benign, both derivations accept it, **the arm is
+GREEN**; its other option yields the right path and still opens it with `python3`.
+
+**Baseline (LIVE tree, quiescent):** `just gates` → **52 ok / 1 FAIL / 0 skips**, FAIL = `gates/antipattern`;
+`gates/STORE` **ok**. **A03 = 14**, enumerated. Identical to pass 63.
+
+**TRIPWIRES:** 1 GREEN on its deterministic arms (SE unreachable) · 2 **UNREACHABLE-BY-PROVER, 23rd
+consecutive pass — hardware day** · 3 **PARTIAL and this pass moves it: the RUNTIME half now refuses both
+link primitives at the manifest, and the PROVISIONING half — where the T1 binding is minted — refuses
+neither** · 4 GREEN · 5 **PARTIAL, and for the first time in several passes a `24SEC` route CLOSED**: the
+manifest read now refuses both link primitives, measured at HEAD. Still open on `-9`, `-10`, `-11`,
+candidate `-12`, and now `-13`.
+
+**CLEARED / COULD NOT BREAK:** **`refuseASecondName`'s load-bearing claim is TRUE** — `open.go:120` is
+`f.Stat()` on the descriptor, not an `lstat` on a re-derived name, so `24SEC-11`'s defect was **not**
+shipped inside `24SEC-8`'s fix · all four public arms inherit the refusal from `loadManifest`, measured ·
+the refusal names no `nlink` number in the shipped string (`H-24SEC-8-1`'s restraint is real) · a FIFO at
+the derived manifest name is refused by **both** halves.
+
+**STATED RESIDUAL ON `24SEC-8`, deliberately NOT filed as a row:** `nlink` is a proxy, and
+**link-then-unlink-the-source defeats it** (measured: `nlink=1`, `VerifyArtefact == <nil>`). Not filed
+because unlinking the source needs write on its parent, destroys the original, and is one-shot — recorded
+so the CONTRACT states what the criterion covers and the next prover does not re-file it.
+
+**NOT RUN, named so the gap is visible:** the LIVE arms of tripwires 1 and 2 · **the cross-uid
+content-oracle step of `24SEC-13` — argued, not measured**, the same missing second uid `24SCRATCH-P1`
+has recorded for 22 passes · the other shell entry points in the product, never censused as *subjects*.
+
+**Probe-class coverage:** six classes, three novel or re-aimed — **test a comment's asserted property
+against the code that implements it** (cleared C1); **count the derivations across LANGUAGE boundaries**,
+re-aimed from the derivation at the READ; **test a routed row's STATED FIX against an exploit it does not
+cover** (new to the project — a fix property is a specification and can be falsified before anyone builds
+it); vary-one-plant with a green control; **attribute an effect to a commit by rebuilding at its parent**;
+probe a fix's criterion for the proxy/property gap. The productive class is the same as pass 62's — the
+seam where the appliance is written in two languages — which says it is **under-explored, not exhausted**.
+
+**§4b:** no new intent row. `24INTENT-P1` gains a data point: this is an **eleventh** `24SEC` row the day
+after `-3`…`-10`, so the question compounds. But `24SEC-13` reaches `docs/00` §3 **directly** — *"The tier
+is bound to the weights, not the name"* — with no loop-introduced chain, so the open question is the
+family's **termination**, not its **legitimacy**.
+
+**Process:** one row appended, `OPEN · REVIEWER lane`. No `gates/` file, no product file, no existing row
+and no `Status` touched. Work in disposable `/tmp/pv64` (a `git clone` at HEAD) and `/tmp/pv64probe`, both
+torn down. **Operational note (known gotcha, hit anyway): the mutant runner reverts dirty TRACKED files —
+an append to `OPEN-FINDINGS.md` made while `just gates` was live was silently reverted.** Edit tracked
+files only when the runner is quiescent.
+
+Detail: `AUDIT-FINDINGS-2026-07-31-PROVER64.md`.

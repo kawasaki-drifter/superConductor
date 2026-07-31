@@ -81,7 +81,7 @@ if grep -qF 'artefact.OpenRegular(path)' "${s}"; then
     echo "  mutation did not land" >&2
     exit 1
 fi
-if [ "$(grep -cF 'f, err := os.Open(s.blobPath(digest))' "${s}")" != "1" ]; then
+if [ "$(grep -cF 'f, err := os.Open(path)' "${s}")" != "1" ]; then
     echo "mutant g-br-h-unplumbed-stream: the blocking open was not installed exactly once" >&2
     exit 1
 fi

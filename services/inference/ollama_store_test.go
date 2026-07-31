@@ -128,7 +128,11 @@ func TestOllamaStore_FailsClosedOnMissing(t *testing.T) {
 	root := t.TempDir()
 	mdir := filepath.Join(root, "manifests", "registry.ollama.ai", "library", "bad")
 	_ = os.MkdirAll(mdir, 0o755)
-	_ = os.WriteFile(filepath.Join(mdir, "latest"), []byte(`{"layers":[{"mediaType":"application/vnd.ollama.image.tensor","digest":"sha256:absent"}]}`), 0o644)
+	// The named shard is a WELL-FORMED content address that was simply never written — absence, which
+	// is what this case is about. It used to read `sha256:absent`, which 24SEC-2's shape check now
+	// refuses at loadManifest for being non-hex; that would have made this case pass for the wrong
+	// reason (refused as malformed, never reaching the presence check it exists to exercise).
+	_ = os.WriteFile(filepath.Join(mdir, "latest"), []byte(`{"layers":[{"mediaType":"application/vnd.ollama.image.tensor","digest":"sha256:1111111111111111111111111111111111111111111111111111111111111111"}]}`), 0o644)
 	s2 := &OllamaStore{root: root}
 	if s2.Available("bad:latest") {
 		t.Fatal("Available=true for a manifest naming an absent blob")

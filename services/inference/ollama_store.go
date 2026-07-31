@@ -101,8 +101,81 @@ type BlobRef struct {
 
 // blobPath maps a content-addressed digest ("sha256:<hex>") to its on-disk file
 // (blobs/sha256-<hex>). It is the single place `:` → `-` happens.
-func (s *OllamaStore) blobPath(digest string) string {
-	return filepath.Join(s.root, "blobs", strings.Replace(digest, ":", "-", 1))
+//
+// It fails closed on a digest that would derive a path outside the store's blob directory (24SEC-2,
+// 2026-07-31). 24SEC-1 hardened the TAG→path derivation in manifestPath and this one, a function
+// over, inherited neither of its guards — and the digest it joins comes from the manifest FILE's
+// JSON, data the appliance READS rather than a value it derived. MEASURED at the parent commit: a
+// manifest naming layer digest `sha256:../../../../OUTSIDE/operator-secret.txt` made Available stat,
+// and verifyBlob open, read and hash, a file outside the root — and print that file's sha256 into an
+// operator-facing refusal. A read primitive plus a content oracle (G-STOREk).
+//
+// This is the second of the two defence-in-depth guards; validateDigest at the loadManifest source is
+// the first, and it is the one that is REACHED today — a digest that satisfies the shape rule derives
+// a name with no separator and no dot, so it cannot leave this directory. This guard is what keeps
+// containment true if that shape rule is ever widened for a new digest format, which is precisely the
+// coupling 24SEC-1's own containment check exists to break at the sibling site. Returning the error
+// rather than checking at each call site keeps ONE home for the derivation: every caller inherits it.
+func (s *OllamaStore) blobPath(digest string) (string, error) {
+	blobsDir := filepath.Join(s.root, "blobs")
+	path := filepath.Join(blobsDir, strings.Replace(digest, ":", "-", 1))
+	if !strings.HasPrefix(path, blobsDir+string(os.PathSeparator)) {
+		return "", fmt.Errorf("inference: refusing blob digest %q: derived path %q escapes the store's blob directory %q", digest, path, blobsDir)
+	}
+	return path, nil
+}
+
+// validateDigest rejects a manifest-named blob digest that is not a content address (24SEC-2). A
+// content address is `<algorithm>:<hex>`: a non-empty algorithm of ASCII alphanumerics, then a
+// non-empty run of hex digits. A path fragment, an absolute path, a bare relative path with no
+// algorithm at all, a non-hex body and an empty body are none of them a digest, and each is a value
+// the derivation would otherwise join onto the blobs directory.
+//
+// IT ASSERTS NO LENGTH, NO CASE AND NO ALGORITHM NAME, deliberately. Those are strictness questions
+// the measured finding does not require, and G-STOREl was written not to freeze them (its header
+// records the same restraint on the gate side). The restraint is also load-bearing rather than
+// cosmetic: gates/bounded-read plants a real manifest naming `sha256:aa`, so a 64-character rule here
+// would fail a frozen gate in another unit over a property no finding asked for.
+func validateDigest(digest string) error {
+	algorithm, digits, hasAlgorithm := strings.Cut(digest, ":")
+	switch {
+	case !hasAlgorithm:
+		return fmt.Errorf("named blob digest %q is not a content address: no %q separating an algorithm from its hex", digest, ":")
+	case algorithm == "":
+		return fmt.Errorf("named blob digest %q is not a content address: empty algorithm", digest)
+	case !isAlphanumeric(algorithm):
+		return fmt.Errorf("named blob digest %q is not a content address: algorithm %q is not a plain name", digest, algorithm)
+	case digits == "":
+		return fmt.Errorf("named blob digest %q is not a content address: empty hex — it addresses no content", digest)
+	case !isHex(digits):
+		return fmt.Errorf("named blob digest %q is not a content address: %q is not hex", digest, digits)
+	}
+	return nil
+}
+
+// isAlphanumeric reports whether s is a non-empty run of ASCII letters and digits — no separator, no
+// dot, no NUL, nothing that survives into a path element with meaning.
+func isAlphanumeric(s string) bool {
+	for _, r := range s {
+		switch {
+		case r >= 'a' && r <= 'z', r >= 'A' && r <= 'Z', r >= '0' && r <= '9':
+		default:
+			return false
+		}
+	}
+	return s != ""
+}
+
+// isHex reports whether s is a non-empty run of hex digits, either case.
+func isHex(s string) bool {
+	for _, r := range s {
+		switch {
+		case r >= '0' && r <= '9', r >= 'a' && r <= 'f', r >= 'A' && r <= 'F':
+		default:
+			return false
+		}
+	}
+	return s != ""
 }
 
 // loadManifest reads the tag's manifest file and returns its raw bytes and the COMPLETE set of
@@ -133,9 +206,15 @@ func (s *OllamaStore) loadManifest(tag string) (raw []byte, blobs []BlobRef, err
 		return nil, nil, fmt.Errorf("inference: Ollama manifest for %q is not JSON: %w", tag, err)
 	}
 	if m.Config.Digest != "" {
+		if err := validateDigest(m.Config.Digest); err != nil {
+			return nil, nil, fmt.Errorf("inference: Ollama manifest for %q: %w", tag, err)
+		}
 		blobs = append(blobs, BlobRef{Digest: m.Config.Digest})
 	}
 	for _, l := range m.Layers {
+		if err := validateDigest(l.Digest); err != nil {
+			return nil, nil, fmt.Errorf("inference: Ollama manifest for %q: %w", tag, err)
+		}
 		blobs = append(blobs, BlobRef{Digest: l.Digest})
 	}
 	if len(blobs) == 0 {
@@ -206,7 +285,14 @@ func (s *OllamaStore) VerifyArtefact(tag string, pin LoadoutPin) error {
 // vacuity G-BR-f was measured to have. OpenRegular fstats the descriptor and consumes nothing, which
 // is what G-BR-i asserts by counting the bytes still in the pipe afterwards.
 func (s *OllamaStore) verifyBlob(digest string) error {
-	f, _, err := artefact.OpenRegular(s.blobPath(digest))
+	// The derivation is refused BEFORE the open, which is the whole of 24SEC-2's content-oracle half:
+	// a store that fails closed only after opening, reading and hashing the file has already read it,
+	// and its refusal can carry that file's digest to the operator.
+	path, err := s.blobPath(digest)
+	if err != nil {
+		return err
+	}
+	f, _, err := artefact.OpenRegular(path)
 	if err != nil {
 		return fmt.Errorf("named blob %s cannot be hashed: %w", digest, err)
 	}
@@ -329,7 +415,11 @@ func (s *OllamaStore) Available(tag string) bool {
 		return false
 	}
 	for _, b := range blobs {
-		info, err := os.Stat(s.blobPath(b.Digest))
+		path, err := s.blobPath(b.Digest)
+		if err != nil {
+			return false
+		}
+		info, err := os.Stat(path)
 		if err != nil || info.Size() == 0 {
 			return false
 		}

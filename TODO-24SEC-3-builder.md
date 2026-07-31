@@ -57,23 +57,27 @@ is the thing `24SEC-3` measures to be a category error. It is a note for the rev
 ## 3. Plan, in order
 
 - [x] **P0** — measure the gate RED at HEAD (§0). *Done.*
-- [ ] **P1** — `core/artefact/open_unix.go`: `const noFollowOpenFlag = syscall.O_NOFOLLOW`, **beside**
+- [x] **P1** — `core/artefact/open_unix.go`: `const noFollowOpenFlag = syscall.O_NOFOLLOW`, **beside**
       `entryTypeOpenFlags`, never merged into it.
-- [ ] **P2** — `core/artefact/open_other.go`: `const noFollowOpenFlag = 0`, with the hole stated in that
+- [x] **P2** — `core/artefact/open_other.go`: `const noFollowOpenFlag = 0`, with the hole stated in that
       file's existing voice (it is a hole with a name, not a silence).
-- [ ] **P3** — `core/artefact/open.go`: `OpenRegularNoFollow` → `openDecided(path,
+- [x] **P3** — `core/artefact/open.go`: `OpenRegularNoFollow` → `openDecided(path,
       os.O_RDONLY|noFollowOpenFlag, 0, "read")`.
-- [ ] **P4** — `services/inference/ollama_store.go`: `verifyBlob` takes it. *(This is the line that costs
+- [x] **P4** — `services/inference/ollama_store.go`: `verifyBlob` takes it. *(This is the line that costs
       four bounded-read mutants — §4.)*
-- [ ] **P5** — `services/inference/ollama_store.go`: `statBlob` (derive → `os.Lstat` → refuse a
+- [x] **P5** — `services/inference/ollama_store.go`: `statBlob` (derive → `os.Lstat` → refuse a
       non-regular entry) and `Available` asks through it.
-- [ ] **P6** — `go test -tags gate -count=1 ./gates/STORE/ ./gates/bounded-read/ ./gates/loadverify/`
-      and `go test ./services/inference/ ./core/artefact/`.
-- [ ] **P7** — commit, then `just gates` on a CLEAN tree (`builder r21`'s law, and `reviewer r24` §7.4 paid
-      for it again: D0's exam MUTATES THE TREE).
-- [ ] **P8** — `--verify-applies` TREE-WIDE (rot crosses unit boundaries) and compare against §4's
-      prediction.
-- [ ] **P9** — `REPORT-24SEC-3-builder.md`.
+- [x] **P6** — gates STORE / bounded-read / loadverify **ok**; `go test ./...` clean. Plus a throwaway
+      six-entry-kind probe through the shipped entry points (REPORT §3) — the green was tried before it
+      was trusted.
+- [x] **P7** — committed at `6b1085f4`, then `just gates` on a CLEAN tree:
+      **52 ok / 1 FAIL, A03 = 14, 0 skips, tree clean after.** Identical to the reviewer's own
+      pre-`G-STOREn` baseline; the intended gate-first RED is the only thing that moved.
+- [x] **P8** — `--verify-applies` TREE-WIDE. **Six predicted, six measured, the same six, in the same two
+      units.** Every other unit: all still apply. *(And it cost me an incident — REPORT §5(a): a
+      SIGTERM'd sweep left a mutation in the tree and the next sweep reported 24 false rots. A rot count
+      is not evidence until `git status` is clean.)*
+- [x] **P9** — `REPORT-24SEC-3-builder.md`.
 
 ## 4. PREDICTED MUTANT CASUALTIES — written BEFORE the edit, measured after
 

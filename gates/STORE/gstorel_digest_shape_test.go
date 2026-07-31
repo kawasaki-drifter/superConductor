@@ -71,6 +71,21 @@ func TestGStoreL_AManifestDigestThatIsNotADigestIsRefused(t *testing.T) {
 				"that names nothing is docs/04 #6 one level below G-STOREf",
 		},
 		{
+			// ADDED AT ACCEPTANCE, 2026-07-31, on the builder's H-24SEC-2-4 (gates/STORE/CONTRACT.md
+			// records the reason; docs/03 §6). The builder flagged that validateDigest now refuses a
+			// LAYER whose digest is the empty string — a behaviour change no gate and no finding asked
+			// for — and flagged it rather than hiding it. It is the right behaviour and it had no
+			// observer: BEFORE the fix an empty layer digest entered the blob set as a BlobRef naming
+			// nothing, blobPath joined "" onto the blobs directory and derived THE DIRECTORY ITSELF,
+			// os.Stat succeeded on it with a non-zero size, and Available reported TRUE. That is
+			// docs/04 #6 — a manifest naming a blob that is nothing reads as loadable — one level
+			// below G-STOREf's blobless-manifest guard, exactly as the builder argued.
+			"empty-layer-digest",
+			"",
+			"a layer naming nothing at all; it derived the blobs DIRECTORY, which stats non-empty, so " +
+				"the routing oracle read TRUE over an artefact with no weights",
+		},
+		{
 			"absolute",
 			"sha256:/etc/hosts",
 			"an absolute path; filepath.Join drops the leading separator and reasoning about that is " +

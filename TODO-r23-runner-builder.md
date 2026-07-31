@@ -64,6 +64,22 @@ comment claiming a behaviour; it is a comment recording that this operator has n
 | 4 | `--apply-all gates/D0` — every recorded mutant still RED, `g03i2` in particular | 5 | DONE |
 | 5 | `just gates`, `just mutants`, `MISSING` set DIFFED against pre-fix | — | DONE |
 
+**§5, measured (all on a COMMITTED tree, `b89f81e6`; the pre side is a clone at `6d1d8fcc`):**
+
+```
+go test -tags gate -count=1 -run 'TestG03p' ./gates/D0/ -v   2/2 PASS   (2/2 FAIL before)
+go test -tags gate -count=1 ./gates/D0/                      ok 207.678s
+sh scripts/mutants.sh --apply-all gates/D0                   63/63 RED, RC=0   (g03i2 among them)
+just gates                                                   52 ok / 1 FAIL — A03 alone, = 14
+just mutants                                                 41 MISSING · 445 swept · 0 ROTTED · 0 REFUSING
+                                                             the "does NOT name a single gate" diagnostic: 0
+diff <(pre MISSING) <(post MISSING)                          IDENTICAL, 41 = 41, gate for gate
+diff <(pre MISSING lines) <(post MISSING lines)              IDENTICAL, line for line, per unit
+```
+
+The prediction in §0 held: the fix is a no-op on all 446 live `.gate` files, and the one figure this project
+diffs between rounds did not move.
+
 ## 3. Predicted mutant casualties, written BEFORE the fix (r19's standing rule)
 
 - **`g03i2` (`:868` verbatim): SURVIVES.** The line is byte-identical, and deleting it still deletes the only
@@ -88,9 +104,11 @@ comment claiming a behaviour; it is a comment recording that this operator has n
 - **`H-r23-1` — `apply_one:1193` is a THIRD site with the same split decomposition, and it is not gated.**
   `list_pattern="${pattern%%/*}"` classifies a mutant's tier by asking `go test -list` about the first
   `/`-segment of the WHOLE pattern. For `ZZZNOSUCH/whole|B` — an alternation whose FIRST alternative names
-  nothing — it counts 0 matches under both tag sets and returns rc 4, `GATE DID NOT EXECUTE`, which
-  `verify_coverage` reads as a rot and turns into a MISSING line: a false accusation against a `.gate` that
-  `go test -run` resolves perfectly well. **Exposure today: 0** (0 of 446 `.gate` files carry both `/` and
+  nothing — it counts 0 matches under both tag sets and returns rc 4, `GATE DID NOT EXECUTE`, for a `.gate`
+  that `go test -run` resolves perfectly well. **MEASURED after this was written, and the measurement cut
+  the second half of the sentence I had reasoned here: `verify_coverage` does NOT turn it into a silent rot
+  — the pre-pass refuses that input BY NAME first. The corrected row, with both routes' output and the
+  residual that does survive, is `REPORT-r23` `## HOLES`.** **Exposure today: 0** (0 of 446 `.gate` files carry both `/` and
   `|`), and it stays 0 until someone writes the shape the pre-pass's own diagnostic now recommends. I did not
   fix it: `24MUT-P14` names `:868` and the pre-pass, `G0.3p` does not observe `:1193` (its fixture's first
   alternative exists, so the classification is correct there), and a behaviour change to the classifier with
@@ -103,12 +121,20 @@ comment claiming a behaviour; it is a comment recording that this operator has n
   **But it does change WHO discards it**: after this round the discard happens in one named function instead
   of in two places, so whoever takes arm B has one site to narrow rather than two. Recorded so that is not
   mistaken for the tail having been handled.
-- **`H-r23-3` — `run_pattern_heads` forks `awk` once per (gate × recorded mutant) pair**, because `:867` is
-  inside the per-gate loop and recomputes `head -1` per pair already. Measured, not assumed: §5 records
-  `just mutants` wall-clock either side. If it ever matters the hoist is obvious — the pre-pass already walks
-  every `.gate` in the unit once and could carry the composed pattern forward — but hoisting it today means
-  restructuring the loop `g03g2`, `g03f2` and `g03i2` all anchor, to buy a saving nobody has measured a need
-  for.
+- **`H-r23-3` — `run_pattern_heads` forks `awk` once per (gate × recorded mutant) pair, and it costs ~40% of
+  the coverage step. MEASURED, twice each side, and the numbers are stable to 0.15s:**
+
+  ```
+  sh scripts/mutants.sh --verify-coverage gates/D0    POST 27.25s / 27.13s     PRE 19.48s / 19.38s
+  ```
+
+  `gates/D0` is 3024 of the tree's 6430 (gate × recorded-mutant) pairs, so the tree-wide cost of this fix is
+  **≈16s** on a target that runs for minutes. I left it: the hoist that removes it is real — the pre-pass
+  already walks every `.gate` in the unit once and could carry the composed pattern forward in a temp dir,
+  making the inner loop's `cat` cost exactly what today's `head -1` costs — but it puts a temp-dir lifetime
+  across `verify_coverage`'s THREE return paths (including the `return 2` refusal), which is a new way for
+  the instrument to leak or to skip its own cleanup, bought with a saving nobody has measured a need for.
+  **Recorded with the numbers so the next reader decides from a figure rather than from my judgement.**
 - **`H-r21-3` (r21, still open, NOT mine to close) — three globs now name one population** and
   `gates/antipattern` is outside all three. My census above counts 446 `.gate` files with `find`, which
   INCLUDES `gates/antipattern`; the runner's walk does not reach it. Whoever takes `24MUT-P13` widens all

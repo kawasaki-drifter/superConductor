@@ -2350,3 +2350,68 @@ termination question Dave already holds.
 
 **Process:** two rows appended, no `Status` touched, no existing row edited. No `gates/` file and no product
 file written. Detail: `AUDIT-FINDINGS-2026-07-31-PROVER66.md`.
+
+2026-08-01 37dc9305 — **prover pass 67.** Newly built since `9591c320`: `24EXAM-P2` + `24RUN-P12`
+(and `24EXAM-P1` + `24RUN-P11` accepted). **3 findings: `24RUN-P13` (HIGH, REVIEWER),
+`24EXAM-P3` (MED, OPERATOR-then-REVIEWER), `24TRIP-P14` (MED, OPERATOR — and it is about this role).**
+All RUN, not READ; every probe in `/tmp`, `drive.sh` live (pid 47254) so no exam-applying target was
+run in the live tree.
+
+**§1 `24RUN-P13`.** `--exam-clear` refuses at a residue HEAD — the state `git log -1` already shows —
+and **permits a BURIED residue silently, in one step**, which is the case `24RUN-P12` was built to
+catch and the one no other channel can see. It decides on `git log -1 --format=%s`; `exam_residue`
+computes the real answer eighty lines above and is not called. MEASURED end to end: detector prints
+*"close the incident deliberately: `--exam-clear`"*, operator runs exactly that once, detector goes
+green permanently, **mutation still live in the worktree**. The report's *"nothing can"* is false.
+Already exercised live at `6b415e85` over `cf0d1d0a` — soundly, but only because the builder verified
+the repair by hand; the tool required nothing.
+
+**§2 `24EXAM-P3`.** `24EXAM-P2` fixed HOW the lane question is asked and said in writing it does not
+claim the five prefixes are the right SET. They are production code; **the instrument is not among
+them.** MEASURED: a prover editing `scripts/mutants.sh`, `scripts/check-gates-protected.sh`,
+`drive.sh`, `justfile`, `PROMPT-BUILD.md` passes **both** prover guards (rc=0/rc=0); the builder's
+`git add -A` then lands the runner under the builder's name and the builder guard passes too. The
+rule's TEXT has the hole first — `docs/03` §2 governs the builder only and says nothing about the
+prover, and `PROMPT-PROVE.md`'s *"no product code"* does not reach `scripts/`. Live instance from
+another lane: `2810ffd9` is a **reviewer** commit to `scripts/`, unobserved by any machinery.
+
+**§3 `24TRIP-P14` — the correction this pass owes its predecessors.** Tripwire 2 has been logged
+**unreachable-by-prover, "hardware day", ~24 consecutive passes**. It runs here in **0.09s**, by the
+command `justfile:462` prints verbatim, and it is not vacuous (live listener asserted reachable first,
+probe-wrote-nothing is fatal, `HonestJobRuns` negative control green, 9/9 live L1.2). Tripwire 3's
+LIVE arm (`TestG13e`) runs too, 1.69s. The `justfile` says **`unreachable-per-round`** and is right;
+the prover's log turned that into `unreachable-by-prover` and re-asserted it without re-testing while
+the repo printed the falsifier. A staleness marker inherited instead of re-derived is antipattern #1
+aimed at the auditor.
+
+**Tripwires: ALL FIVE EXECUTED, none inherited** — first pass in the series where 2 and 3 were RUN.
+Seal fails closed (`provision` under `gate livegate`, `provision-dek`, `provision-reopen`,
+`loadverify`) · sandbox denies network (`L1.2` livegate 9/9) · provenance never launders (`TestG13e`,
+`TestG12g`, `L2.1`/`L2.2`/`L2.3`) · record append-only (`retraction`, `SPINE/s1…s6`, `heal`) · no
+unauthenticated loopback read (`wire`, `verbs`, `verb-injection`, `bounded-read`). All **ok**. Two
+first-sweep FAILs were my invocation, not the tree (`provision` is `gate && livegate`; `SPINE` has no
+root Go files) — the WRONG-BUILD-TAG route firing in the negative direction; recorded so the next pass
+does not re-diagnose it.
+
+**Probe classes:** six, three re-aimed. **Falsify a report's "it cannot / nothing can"** (re-aimed
+from 66 — most productive class two passes running; the fix that closes the design question is
+usually in the same file) → §1. **Test the SET a round explicitly declined to test** — an honest
+round's own caveats are a map of where it is thin → §2. **Re-derive a staleness marker instead of
+inheriting it** → §3, and it should be standing procedure. **Follow the remediation the tool itself
+prints** — detectors get gated, the instructions they emit do not → §1. Seam probe (guard × the next
+stage's `git add`) → §2. **Trust-root probe, re-aimed:** pass 66 asked whether the loop could modify
+its own *guard* and recorded CLEARED; asked one directory wider about the *runner and driver*, the
+answer is **yes** — **that clearance was too narrow and is superseded.** *Coverage note:* three of six
+are read-the-round's-prose-as-spec probes, the same family that paid in 66 — instrument rounds are
+being probed precisely but shallowly, which is not evidence the product is sounder. §3 is the
+counterweight: the one place I stopped looking was the one I had told myself was out of reach.
+
+**§4b:** not run — slower cadence, last at 64; `24INTENT-P1` stands. One data point offered without
+judgement: rounds 33–35 and passes 65–67 have all been **the loop repairing and re-guarding the
+loop**, none touching a `docs/00` product invariant. Legitimate (`docs/03` §2 is the method every
+invariant is held by) and also three consecutive instrument rounds — and §3 is small evidence for the
+less comfortable reading, since while the instrument was gated three rounds deep, two product
+tripwires sat unexecuted behind a label nobody re-tested.
+
+**Process:** three rows appended, no `Status` touched, no existing row edited. No `gates/` file and no
+product file written. Detail: `AUDIT-FINDINGS-2026-08-01-PROVER67.md`.

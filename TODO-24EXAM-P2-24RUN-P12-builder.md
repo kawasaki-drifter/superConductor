@@ -114,3 +114,19 @@ not asserted.**
   A fresh clone of this repository reads RED until an operator runs `--exam-clear`, by design
   (`never-cleared`). That means the very first round in any new clone stops. Correct fail-safe,
   operator-visible cost, no gate observes it.
+
+---
+
+## STATUS AT HANDOFF (r35 builder done)
+
+All six work items DONE. `REPORT-24EXAM-P2-24RUN-P12-builder.md` is the deliverable; this file is
+memory only.
+
+- `db8a0ecc` 24EXAM-P2 — G0.2h ok, TestG02* all ok
+- `6b415e85` 24RUN-P12 — G0.3q/G0.3q2/G0.3r/G0.3r2 all ok
+- live `--exam-clear` run at `6b415e85` after verifying the `2810ffd9` repair independently
+- `gates/D0` FAILs on `G0.3c` ALONE — the contract-predicted rot, reviewer's file, NOT touched
+- tree-wide `--verify-applies`: exactly 1 rot; `MISSING` set +1 (`TestG03q_`), nothing else moved
+- `just gates` 51 ok / 2 FAIL / 0 skips, twice, SET-identical; A03 = 14, set unchanged
+
+Holes `H-r35-1`…`-5` and findings `F-r35-1`/`-2` are in the REPORT, not here.

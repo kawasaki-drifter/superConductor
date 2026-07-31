@@ -161,7 +161,8 @@ func TestG03j_AMutantDoesNotCertifyAGateItLeftGreen(t *testing.T) {
 
 	if err == nil {
 		t.Errorf("G0.3j FAILED: the pass exited 0. %s was GREEN before this mutation and GREEN under it — "+
-			"the runner's own definition of VACUOUS (`the gate is VACUOUS`, mutants.sh:1196) — and the only "+
+			"the runner's own definition of VACUOUS (`the gate is VACUOUS`, in mutants.sh's apply_one) — "+
+			"and the only "+
 			"mutant naming it was counted as having caught it.\n"+
 			"The verdict is the PACKAGE exit code for the whole `-run` selection, so one failing test plus "+
 			"one passing test is indistinguishable from all-failing. The exam's central discriminator — "+

@@ -148,7 +148,7 @@ func TestG03k_AnIndentedGateIsStillEnumerated(t *testing.T) {
 		t.Errorf("G0.3k FAILED: %s is a gate `go test -list` prints and `-run` targets — asserted above by "+
 			"the compiler, not by me — it has no recorded mutant, and the coverage run does not report it "+
 			"MISSING.\n"+
-			"`gate_tests` anchors on `^func Test` (mutants.sh:287): the state machine was upgraded to "+
+			"`gate_tests` anchors on `^func Test` (mutants.sh, gate_tests): the state machine was upgraded to "+
 			"AST-grade by F-fd-2 and the ANCHOR was left at grep-grade, so it carries an unstated second "+
 			"condition — AND AT COLUMN 0 — which is a property of gofmt, not of Go. In a multi-gate-file "+
 			"directory a file with zero enumerated names falls through with no `missing` entry, so the gate "+
@@ -165,7 +165,7 @@ func TestG03k_AnIndentedGateIsStillEnumerated(t *testing.T) {
 // ARM 2 — the control. The same indented gate, now named by a mutant that applies, must read covered. A
 // scanner made "safe" by refusing everything it does not recognise has moved the blindness, not removed
 // it — and the one case where the scan genuinely cannot be completed (an unterminated raw string, F-fd-2)
-// already has its own loud refusal at mutants.sh:570.
+// already has its own loud refusal in verify_coverage ("cannot enumerate the gates in … — REFUSING").
 func TestG03k2_AnIndentedGateWithAMutantStillReadsCovered(t *testing.T) {
 	dir := g03kScratch(t, true)
 	g03kAssertReallyAGate(t, dir)

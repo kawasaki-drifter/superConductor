@@ -2,7 +2,7 @@
 # MUTANT — G0.9: a finding id is cited in a script with no row in the ledger.
 #
 # OPEN-FINDINGS 24LEDGER-P1, reproduced in the same KIND of file where it actually happened:
-# `scripts/mutants.sh:285` says "Recorded as 24RUN-P3 ... to be built deliberately", and 24RUN-P3 has no
+# `scripts/mutants.sh` (in `apply_one`) says "Recorded as 24RUN-P3 ... to be built deliberately", and it has no
 # row. The word "recorded" was satisfied by writing the string somewhere, and the finding — an
 # interrupted mutant pass that LEAVES THE PRODUCT MUTATED — sits in no lane to this day.
 #

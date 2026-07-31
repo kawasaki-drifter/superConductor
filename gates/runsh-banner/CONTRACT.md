@@ -105,8 +105,14 @@ control** by making it flag nothing (both halves, red).
 **Written and certified 2026-07-28: 8/8 RED** (`REVIEW-Q4-runsh-banner-accept.md`). Three of the four
 pre-registrations landed as written. **The fourth could not be built as specified, and that is recorded
 rather than quietly dropped:** "defeat each scanner's negative control" requires mutating the scanner,
-which lives in `gates/`, and `scripts/mutants.sh:211` filters `gates/` out of the changed set — a mutant
-that touches only a gate file reports *"the mutation changed nothing"* and fails the pass. The negative
+which lives in this unit's own gate file, and `mutant_applies` refuses that as **SELF-MUTATION** — *"it
+modified the gate dir it certifies"* — so it certifies nothing and fails the pass. **[CITATION CORRECTED
+2026-07-31, reviewer, r22 acceptance.]** This sentence used to read *"`scripts/mutants.sh:211` filters
+`gates/` out of the changed set — a mutant that touches only a gate file reports 'the mutation changed
+nothing'"*. That rule is gone (see `mutant_applies`: the old `grep -v '^gates/'` was replaced by the
+own-gate-dir test), so the mechanism named here was stale while the conclusion it supports was not — a
+mutant against this unit's own scanner is still refused, now for the narrower and better reason. The
+negative
 controls are therefore certified by construction instead: each runs on every invocation of its gate, and
 four of the eight recorded mutants (`gq4a-echo-spelling`, `gq4a-help-header-cd`, `gq4b-help-swift-run`,
 `gq4c-drop-log-line`) exist precisely because a control was too narrow — they were GREEN against the

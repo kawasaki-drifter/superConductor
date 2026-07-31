@@ -11,7 +11,7 @@
 // already reserved for `H-r17-1`, so a skipped letter is this family's existing practice.)
 //
 // THE DEFECT, IN ONE SENTENCE. `24MUT-P11`'s fix landed on `apply_one` — the CERTIFICATION route — where it
-// now refuses to credit a gate the mutation left green (`mutants.sh:1305-1321`, the `NOT CERTIFIED` verdict).
+// now refuses to credit a gate the mutation left green (`apply_one`'s `NOT CERTIFIED` verdict).
 // `verify_coverage` — the COVERAGE route, the one that produces the `MISSING` set — was deliberately left
 // alone, on the argument recorded in `G0.3j:53-57` that *"once the runner refuses to credit a gate it left
 // green, the `.gate` pattern gets narrowed … the two findings compose"*. That composition's first link is
@@ -26,7 +26,8 @@
 // target) is the ONLY automated invocation of this runner in the repository; **no `just` target runs
 // `--apply-all` at all.** `PROMPT-REVIEW.md` mandates `--apply-all` per unit at acceptance, so for a
 // deterministic unit the link closes once, by hand — and `--apply-all` DEFERS livegate mutants
-// (`mutants.sh:1061-1066`), so for a livegate unit it never closes at all. The one surviving multi-gate
+// (`apply_one`'s `kind = livegate` + `mode = ci` branch), so for a livegate unit it never closes at all.
+// The one surviving multi-gate
 // pattern in the tree is a livegate one.
 //
 // WHY THIS IS A DEFECT AND NOT AN ACCOUNTING PREFERENCE: the prover's ONE-BYTE CONTROL. On the real
@@ -77,7 +78,8 @@
 // `g`), which is the route the live `gates/L2.3` instance takes and the route 21 of 33 gate directories
 // take. The id route is not a second arm here because `24MUT-P10`'s fix already made it fall through to
 // this same loop for everything except a livegate PROSE note, so both routes now decide on the one line
-// this gate is about — measured, not assumed: `mutants.sh:566-572` `continue`s only on `ie_rc -eq 5`.
+// this gate is about — measured, not assumed: `verify_coverage`'s per-gate loop `continue`s only on
+// `ie_rc -eq 5`.
 //
 // NOTHING HERE TOUCHES THIS REPOSITORY. Every arm builds a throwaway git repo holding a COPY of the runner
 // under test (the G0.3d harness), and asserts the scratch tree is clean afterwards.
@@ -239,7 +241,8 @@ func TestG03m_AGateSweptUpByAPrefixIsNotCovered(t *testing.T) {
 			"by no recorded mutant — the only mutant in the unit declares the bare prefix %q, which selects "+
 			"%s by accident and mutates a subject that gate does not read — so under the ONLY mutant that "+
 			"can be said to name it, that gate is GREEN before the mutation and GREEN under it. That is the "+
-			"runner's own definition of VACUOUS (mutants.sh:1338), and `--apply` says so in these words: "+
+			"runner's own definition of VACUOUS (apply_one's GREEN verdict), and `--apply` says so in these "+
+			"words: "+
 			"`NOT CERTIFIED`. The two routes disagree on byte-identical input.\n\n"+
 			"`--verify-coverage` is the route `just mutants` runs, and it is the only automated caller of "+
 			"this runner in the repository; the `MISSING` set it prints is the one figure this project's "+

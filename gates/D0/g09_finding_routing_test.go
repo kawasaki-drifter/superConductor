@@ -63,7 +63,8 @@ var knownUnrouted = map[string]string{
 		"REPORT-COMPLETION.md. G0.8 now holds the marking honest; the ROW is still owed.",
 	"24RUN-P3": "reviewer-self-recorded 2026-07-29 (9fd6185): an interrupted mutant pass LEAVES THE PRODUCT " +
 		"MUTATED (SIGPIPE from piping the runner into `head`; the restore trap was written and WITHDRAWN because " +
-		"it repaired nothing). Cited in scripts/mutants.sh:274-286, REVIEW-24RET-P1-P2-24TRIP-P5.md, " +
+		"it repaired nothing). Cited in scripts/mutants.sh (in apply_one and in snapshot_dirty — the " +
+		"SYMBOL, not the line: H-r21-2), REVIEW-24RET-P1-P2-24TRIP-P5.md, " +
 		"REPORT-COMPLETION.md. Live product defect, in no lane.",
 	"23L24-P1": "a MIS-CITATION, found by this gate on its first run and not by the pass that filed 24LEDGER-P1: " +
 		"the ledger row is `24L24-P1`. Cited in REVIEW-24L24-F1-accept.md (reviewer's, corrected there) and " +

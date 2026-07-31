@@ -33,9 +33,27 @@ set -eu
 # (manifestPath, blobPath, ReadWhole), so the imports do not go stale.
 #
 # THIS MUTATION ALSO SATISFIES G-STOREn, and that is checked below rather than hoped: verifyBlob opens
-# with O_NOFOLLOW, so a symlinked blob still reads as unavailable and G-STOREn stays green. The RED
-# attributes to G-STOREd — the forbidden performance trap — and to nothing else. MEASURED at this
-# acceptance.
+# with O_NOFOLLOW, so a symlinked blob still reads as unavailable and G-STOREn stays green. MEASURED at
+# this acceptance over the whole unit, all fourteen gates.
+#
+# IT REDS G-STOREm AS WELL, AND THE REVIEWER'S FIRST DRAFT OF THIS PARAGRAPH SAID IT DID NOT. That claim
+# was written before it was run; running it is what found it false, which is the standing law (MEASURE THE
+# MUTATION, NEVER REASON IT) catching the same reviewer in the same file for the second round running.
+# The collateral is NOT introduced by this re-expression — the 24SEC-2 form of this mutant folded the same
+# hash into the same oracle and nobody ran the unit under it — and it is HONEST rather than confusing,
+# because G-STOREm reds on its own anti-vacuity self-check and says so in its own voice:
+#
+#   FIXTURE BROKEN, not a verdict: digest "sha256:abab…" was ADMITTED by the shape rule and a non-empty
+#   blob was planted at …/blobs/sha256-abab…, but Available is false — so production's digest→path
+#   derivation is NOT the one this gate mirrors.
+#
+# The cause is a COUPLING in G-STOREm, recorded here because this is where it is measurable: G-STOREm uses
+# `Available` as its oracle for *is the mirrored derivation the real one*, so any mutation that changes
+# what Available MEANS breaks its instrument rather than its property. That is the price of the mirror not
+# being trusted (REVIEW-24SEC-2-accept §3) and it is the right price — a gate that cannot tell it has been
+# unplugged is worse — but it means G-STOREm is not an independent witness under mutations of Available.
+# The `.gate` beside this file names TestGStoreD, so the pass is decided on the property this mutant is
+# for; the collateral is recorded, not hidden.
 perl -0pi -e 's/\t\tinfo, err := s\.statBlob\(b\.Digest\)\n\t\tif err != nil \|\| info\.Size\(\) == 0 \{/\t\tif err := s.verifyBlob(b.Digest); err != nil {/' services/inference/ollama_store.go
 
 if ! grep -q 'if err := s.verifyBlob(b.Digest); err != nil {' services/inference/ollama_store.go; then

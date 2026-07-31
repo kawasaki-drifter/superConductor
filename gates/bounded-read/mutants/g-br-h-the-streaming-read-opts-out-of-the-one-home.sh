@@ -50,6 +50,14 @@
 # untouched, because it was never about which entry point: it is that this site reaches the one home at
 # all, and unplumbing it is still exactly what this script does. The builder predicted this casualty by
 # name, tree-wide, in TODO-24SEC-3-builder.md before writing the code.
+#
+# CROSS-UNIT COLLATERAL, MEASURED at the 24SEC-3 acceptance and recorded rather than engineered away:
+# this mutation now ALSO reds gates/STORE's G-STOREn. It cannot not — unplumbing verifyBlob's open is
+# the only way to ask BR-7's question at this site, and after 24SEC-3 the entry point being unplumbed
+# is the no-follow one, so the symlink property goes with it. The `.gate` beside this file names this
+# unit's gate, so the pass is decided on BR-7's property; but a reader running this mutation TREE-WIDE
+# must not read the G-STOREn red as evidence about BR-7. Narrowing the mutation to preserve G-STOREn
+# would mean leaving the caller plumbed, which is the one thing it exists to perturb.
 set -eu
 
 s="services/inference/ollama_store.go"

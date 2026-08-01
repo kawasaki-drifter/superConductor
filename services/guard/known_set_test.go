@@ -350,3 +350,110 @@ func TestDroppedChunk_ReasonIsOneLineWhateverTheCorpus(t *testing.T) {
 		t.Errorf("an ordinary collision must still be recorded and attributable: %v", dropped)
 	}
 }
+
+// ksFormSpace generates the strings a producer can write for one id under the two normalisations the
+// resolver declares: surrounding whitespace, and this package's label rendering, one level of each.
+func ksFormSpace(id string) []string {
+	pads := []string{"", " ", "\n"}
+	seen := map[string]bool{}
+	var out []string
+	for _, a := range pads {
+		for _, b := range pads {
+			inner := a + id + b
+			for _, form := range []string{inner, grounding.CiteLabel(inner)} {
+				for _, c := range pads {
+					for _, d := range pads {
+						if s := c + form + d; !seen[s] {
+							seen[s] = true
+							out = append(out, s)
+						}
+					}
+				}
+			}
+		}
+	}
+	return out
+}
+
+// TestKnownSetForContext_EverySurvivingIDResolvesToItself is the end property KS-1 and KS-2 are both about,
+// stated without reference to any route: after the set builder has run, NO id in the known-set is ambiguous.
+// Not "the plant was dropped" and not "the relation says X" — the resolver, asked about every chunk the model
+// was actually invited to cite, names that chunk and no other.
+//
+// ⚠️ THE FIXTURE IS SPARSE, AND THAT IS THE WHOLE POINT. I first wrote this over the WHOLE form space at
+// once, and it PASSED ON THE UNFIXED RELATION — measured, 130 chunks in, exactly the victim out, before and
+// after. A dense corpus carries the intermediate rungs, so `[ X ]` is CiteLabel(" X ") and the OLD
+// single-step relation catches it via a neighbour that happens to be present. THE ATTACK IS ONE PLANT.
+// A richer corpus is not a stronger test here; it is a test of a different thing, and it hid the finding.
+// (`24GROUND-P4`'s own arms are all sparse for the same reason, which I did not see until I measured it.)
+func TestKnownSetForContext_EverySurvivingIDResolvesToItself(t *testing.T) {
+	forms := ksFormSpace(ksVictimID)
+	if len(forms) < 90 {
+		t.Fatalf("the form space generated only %d strings; r40 measured 90", len(forms))
+	}
+	tested := 0
+	for _, plant := range forms {
+		if plant == ksVictimID {
+			continue // not a pair: H-b40-4's duplicate-id case, which KS-1 and KS-2 both miss by design.
+		}
+		// The victim LAST, so a builder that kept "the first one it saw" would keep the derived id.
+		known, _, dropped := KnownSetForContext([]CorpusChunk{
+			{ID: plant, Text: ksPlantTxt},
+			{ID: ksVictimID, Text: ksVictimTxt},
+		})
+		if !known[ksVictimID] {
+			t.Errorf("plant %q cost the CANONICAL id its place — the survivor rule is the obligation and "+
+				"not a detail of it: dropped=%v", plant, dropped)
+			continue
+		}
+		if len(known)+len(dropped) != 2 {
+			t.Errorf("plant %q: 2 chunks in, %d admitted + %d recorded refusals out — a chunk went missing "+
+				"with no record, which is the silent-drop shape KS-1(a) exists to close.",
+				plant, len(known), len(dropped))
+		}
+		for id := range known {
+			tested++
+			if got, ok := grounding.ResolveCitation(id, known); !ok || got != id {
+				t.Errorf("with the plant %q present, the model was invited to cite %q and a citation of it "+
+					"resolves to (%q, %v). An id in the known-set that does not designate itself is KS-1's "+
+					"finding, whatever dropped it — and the operator's record cannot tell that refusal from "+
+					"a corpus that never held the fact.", plant, id, got, ok)
+			}
+		}
+	}
+	// THE FLOOR: one plant is skipped (the victim itself), and every other pair must have reached the
+	// assertion at least once. Without this the loop passes by not running — the never-fired shape.
+	if tested < len(forms)-1 {
+		t.Fatalf("only %d survivor citations were checked over %d plants — the loop is not reaching its "+
+			"assertions and would pass by testing almost nothing.", tested, len(forms)-1)
+	}
+}
+
+// TestKnownSetForContext_TheWholeFormSpaceAtOnce is a SEPARATE and WEAKER thing, kept because it stresses the
+// single sweep at 130 chunks and the survivor rule against the worst retrieval order — and labelled because
+// it is NOT evidence for 24GROUND-P5. It is green before the fix and after it (measured, both).
+func TestKnownSetForContext_TheWholeFormSpaceAtOnce(t *testing.T) {
+	var chunks []CorpusChunk
+	for _, id := range ksFormSpace(ksVictimID) {
+		if id == ksVictimID {
+			continue
+		}
+		chunks = append(chunks, CorpusChunk{ID: id, Text: ksPlantTxt})
+	}
+	chunks = append(chunks, CorpusChunk{ID: ksVictimID, Text: ksVictimTxt})
+
+	known, _, dropped := KnownSetForContext(chunks)
+	if !known[ksVictimID] {
+		t.Fatalf("the CANONICAL id did not survive %d colliding forms of itself: dropped=%d",
+			len(chunks)-1, len(dropped))
+	}
+	if len(known)+len(dropped) != len(chunks) {
+		t.Errorf("%d chunks in, %d admitted + %d recorded refusals out — a chunk went missing with no record.",
+			len(chunks), len(known), len(dropped))
+	}
+	for id := range known {
+		if got, ok := grounding.ResolveCitation(id, known); !ok || got != id {
+			t.Errorf("the model was invited to cite %q and a citation of it resolves to (%q, %v).", id, got, ok)
+		}
+	}
+}

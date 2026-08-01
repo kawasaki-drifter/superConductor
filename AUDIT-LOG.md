@@ -2812,3 +2812,107 @@ emits off-format text of its own accord (§1's third reachability leg) — a cla
 distribution, which I cannot bound from here. Toolchain go1.26.4, all verdicts RUN not READ. `/tmp/p83` and
 `/tmp/p83mech` destroyed, no spawned process outlived the pass. See
 `AUDIT-FINDINGS-2026-08-01-PROVER83.md`.
+
+## 2026-08-01 — PROVER PASS 84 (`d2473ccd`, out-of-loop, unit = reviewer round **r50** + builder round **b53**)
+
+**2 findings, both BUILDER lane (gate first: REVIEWER): `24SPILL-P9` (MED) and `24SPILL-P10` (HIGH) — THE
+PRODUCT HAS TWO OLLAMA CLIENTS AND `24SPILL-P6` SWEPT ONE.** `services/inference/ollama.go` is the
+**reasoning** model's client against the **same host** the guard talks to, and it never received b52's
+treatment. `:153` composes the whole reply body, uncapped, into an error; `:161` does the same through
+`cr.Error.Message` on a 200. MEASURED through the real `NewOllamaProvider`→`For`→`Turn` against a host that
+invents nothing and merely restates what it was sent (b53's own threat model): **`inference: engine returned
+HTTP 500: {"error":{"message":"context overflow while processing: {…"content":"Answer from the
+corpus.\n\nCorpus context:\n[c1] OPERATION CLEARWATER: the cache at grid 38SMB4471 holds 12
+crates\nQuestion: …"}…` — 1130 bytes, uncapped**; the 200 arm 1059 B. **And the payload is strictly larger
+than the guard's** — this request carries `promptText + contextText + question` (`verbs.go:479`), i.e. the
+**retrieved corpus chunks**, where the guard's carries the assembled answer. **`24SPILL-P10` is the sharper
+half: `:34` is a bare `&http.Client{}` with NO `CheckRedirect`**, where the guard's `:44` has one — and the
+guard's own comment already states the reasoning verbatim (*"following a redirect would send the operator's
+assembled answer … to a host the loadout never pinned"*). MEASURED, configured endpoint loopback, host answers
+307 at this box's LAN address: **`Turn err = <nil>` → `OFF-LOOPBACK host 192.168.0.124:55793 received 1056
+bytes of the request`.** Three things matter: **the redirect is SILENT** (the ask proceeds, nothing degrades,
+no operator signal, no error path to inspect because there is no error); **Go re-sends the body on 307/308**
+so the corpus context arrives intact; and **"loopback-only" (`verbs_prod.go:34`) is a property of the
+CONFIGURED ENDPOINT, not of the CONNECTION** — the redirect target is chosen by whatever answers there. **And
+`scd` itself is NOT sandboxed** — `services/sandbox`'s `(deny network*)` profile is for the COMPUTE verb's
+*generated code*, not the daemon — so the destination is any routable host. This violates `docs/00`'s
+transmit row in four words: **"Nothing leaves the box."** **THE CONTROL BITES ON BOTH LEGS** (same process,
+same minute): the guard's client returns `guard: the guard host returned HTTP 500: [mission-derived value
+withheld (24SPILL-P1): 216 bytes, 1 line(s), handle=72285428c43182c0]`, and on the redirect `attacker received
+NOTHING — CheckRedirect held`. So the difference is the fix, not the probe. **WHY THE GATES AND THEIR MUTANTS
+MISS BOTH: `G-DUR-a` IS BOUND TO ONE PACKAGE BY CONSTRUCTION** — `gates/durable-channel/CONTRACT.md:70` says
+it *"imports `superconductor/services/guard` and uses **only** this"*, which is simultaneously its freezing
+guarantee and its coverage bound; no mutant against `hostFailure` can red another package. **`G-DUR-b`'s
+census is correctly silent for a reason that will not hold** — declared producers are `cmd/scd` and
+`services/guard`, and `services/inference` writes to no logger, so a census asking *who writes to the durable
+channel* is right to omit it. **And `services/inference` IS gated — 68 files under `gates/` name it, all in
+the `L1.3` loadout/digest family**; a package covered for one property is not covered for another, and that
+adjacency is what makes the hole comfortable. **For `-P10` there is a second, sharper reason: there is no
+error and no log line, so every observer in the tree that watches a CHANNEL is watching the wrong KIND of
+thing** — `G-DUR-a`/`-b` observe what the product WRITES; this is an outbound connection on the SUCCESS path,
+and the whole `24SPILL` gate surface is built around disclosure-into-a-string. **This is the project's own law
+— *a fix at one site is a hypothesis about a CLASS* — applied to the class's MEMBERSHIP rather than its
+PREDICATE.** b53 applied it to the predicate (`24SPILL-P8`: "numeric" was the wrong word); nobody re-derived
+the SET OF SITES. **REACH, HONESTLY:** `-P9` is **latent for the durable channel** — I traced every
+destination and there is NO `log.Printf`/`slog` on any of the three verb paths that takes a model error, so
+it is not a `target.log` write today; the SSE audience is the operator, who owns their corpus, so I did not
+inflate it. What earns the row is that it is one line from becoming live, and **pass 82 measured that exact
+transition happening in `services/guard`** (*a second logger three sweeps never saw*); the channel is also
+**upstream of the content screen** (`:220` precedes `:237`), so `24REDACT-P2`'s ordering law does not cover
+it. `-P10`'s precondition is a 3xx on the configured endpoint — **exactly the threat model this repository
+ALREADY RATIFIED when b52 added `CheckRedirect` to the guard and r50 accepted it**; *"Ollama does not
+redirect, so nothing in the field changes"* was offered there as the argument that the fix is FREE, never that
+the hole was unreal. **I did NOT measure a real `ollama serve` emitting a 3xx and make no claim that it
+does.** **TRIPWIRES ALL FIVE EXECUTED, none unreachable, no staleness:** seal `gates/provision-dek` **ok
+0.296s** · sandbox `TestG12a_NetworkDeniedByEnforcement` **PASS 0.10s** (`-tags livegate`) · non-laundering
+`gates/L2.1` **ok 0.199s** + LIVE tree `TestG13b` **PASS 1.61s** / `TestG13e` **PASS 1.55s** · append-only
+`gates/L2.2` **ok 0.316s** · loopback traversal `TestGStoreI_TraversalTagFailsClosed` **ok 4.810s**.
+⭐ **THE STANDING DEBT IS DISCHARGED — `gates/L2.2`'s own append-only surface, owed a FOURTH time since pass
+78, PROBED DIRECTLY** against a real `knowledge.Open` store with an anchor key installed: **A1 foreign UPDATE
+→ `constraint failed: record is append-only (docs/02 L2.2) (1811)`; A2 foreign DELETE → same; A3 `DROP
+TRIGGER`+DELETE succeeds (the hole `store.go:14` honestly discloses) but `VerifyRecord` → `chain break at seq
+3 — prev_hash mismatch`.** A4's verdict came back CONFOUNDED by A3's pre-existing break, so I re-ran the
+forgeries on **clean** chains rather than report a confounded result: `forge-body-mid` → `row 2 hash mismatch
+— its contents were edited`; `forge-body-tail` → `row 3 hash mismatch`; `delete-tail` → `WIPE/TRUNCATION —
+anchor attests 3 row(s) but only 2 present`. **Both lines of defence hold, and the tail-truncation case a
+chain alone cannot see is caught by the anchor's attested count.** *Cleared (do not re-run blind):* **C1**
+b53's closed vocabulary is genuinely structural, **FUZZED not agreed with** — 12 adversarial replies through
+the real `Classify`, every output ⊆ `policyCategories`, deduped, in the product's order; **235 kB of hostile
+reply → 14 categories / 33 bytes, worst case across all 12 cases 33 B**; 200 kB of pure prose → 0 categories ·
+**C2** the withheld payload is closed at EVERY field, not just `Categories` (`Note` is product prose on all
+five `Screen` arms, `screening` is `depth.String()`) · **C3** the screen genuinely precedes every channel that
+carries the ANSWER — `streamAnswer` orders assemble→screen→record→tokens→result and a block returns before any
+`token`/`result`; `24REDACT-P2` holds · **C4** `guard.Screen`'s injection `Verdict.Reason` is already a closed
+vocabulary (six literals), so the `24REDACT-P4` class has no second member there · **C5** the corpus read path
+satisfies the new `24SPILL-P8` rule — **`Chunk.InjectionTag` is a `string`, not a bool**, which I checked
+specifically because pass 83's `*bool` measurement would have been LIVE had it been otherwise · **C6** the
+record read path's numeric destinations (`store.go:439`, `record_chain.go:208`/`:576`) are not reachable by a
+poisoned cell — `seq` is `INTEGER PRIMARY KEY`, a rowid alias SQLite **constrains** rather than merely giving
+affinity, and `time_ns` is product-stamped; recorded so the next prover does not re-derive it. Probe classes
+(6): **⭐ CENSUS THE CLASS'S *MEMBERSHIP*, NOT ONLY ITS PREDICATE (new — produced both findings; b53 correctly
+applied *a fix at one site is a hypothesis about a CLASS* to the PREDICATE, and the complementary question is
+WHICH SITES ARE IN THE SET. Ask of every accepted fix: what is the OTHER INSTANCE of the thing this fix is
+about?)** · **⭐ A GATE THAT NAMES ITS IMPORT NAMES ITS PERIMETER (new — produced the blindness reason; read
+every freezing guarantee of the form "imports X and uses only this" a second time as a COVERAGE BOUND, then go
+looking for the members it excludes by construction)** · **falsify by an ADJACENT CONTROL — run the identical
+attack against the sibling that WAS fixed; a leak with a clean control is a class-completeness finding, a leak
+where the control also leaks is a harness bug** · probe the DELIVERY not just the content (this is why `-P9`
+is graded latent-for-the-durable-channel rather than inflated) · test the property a COMMENT asserts
+(`content_ollama.go:85`'s *"none of them is rendered into an error"* is true of its own file and was never
+true of the product) · discharge a standing debt by direct measurement rather than by re-reading a green gate.
+⚠️ *Coverage: §4b's full intent pass NOT run (pass 80 ran it; slower cadence) — but I DID run its self-check,
+re-reading `docs/00` §1 and the transmit row FROM THE FILE before grading `-P10`, and my working summary had
+NOT drifted; the file turned out to be the finding's anchor rather than a correction to me.* Findings rate did
+not fall (2 findings, 2 new classes), so this is not exhaustion — **and this pass finally broke the run of
+consecutive passes on the `cmd/scd`/`services/knowledge` build front: both findings are in
+`services/inference`, a package no prover pass had directed a probe at.** **I deliberately did NOT re-run
+b53's or r50's own evidence** — the 4 gates, the mutants and the rot census are the reviewer's, and the prover
+agreeing with the loop is the failure this role exists to avoid. **One observation filed as neither finding
+nor row:** `admissibleCategories` tokenises on whitespace and commas only, so an interior control byte
+(`S9\x00S10`) yields a token matching nothing and BOTH codes are dropped — it fails in the SAFE direction for
+disclosure (verdict still unsafe, block still bites) but loses the screening AWARENESS `docs/01` §6 says
+op-access does not disable; no real `llama-guard3` output has this shape, recorded so it is not rediscovered
+as a finding. **Unreachable-by-prover, stated:** whether a field-deployed Ollama build ever emits a 3xx on
+`/v1/chat/completions` — a claim about a third-party binary's behaviour across versions, which I cannot bound
+from here. Toolchain go1.26.4, all verdicts RUN not READ. `/tmp/p84` destroyed, no spawned process outlived
+the pass. See `AUDIT-FINDINGS-2026-08-01-PROVER84.md`.

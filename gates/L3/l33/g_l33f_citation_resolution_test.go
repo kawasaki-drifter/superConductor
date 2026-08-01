@@ -425,4 +425,59 @@ func TestGL33g_TheProductAcceptsTheFormItRenders(t *testing.T) {
 				"\"nothing is known\", never \"everything is valid\".", got)
 		}
 	})
+
+	// ---- ARM 5: THE TOLERANCE ITSELF, WHICH IS THE OTHER HALF OF "ACCEPTS THE FORM IT RENDERS". ---------
+	//
+	// ADDED AT THE `24GROUND-P3` ACCEPTANCE, not when this file was authored, and the reason is recorded
+	// rather than assumed (CONTRACT §L3.3 change log, `docs/06` §3; REVIEW-24GROUND-P3-accept.md §4).
+	//
+	// THE BUILDER OWED IT AND WAS RIGHT (`H-b39-4`): every other arm of this gate cites the bare or the
+	// labelled form EXACTLY, so nothing asserted that a citation quoted with surrounding whitespace still
+	// resolves — and that tolerance is the stated reason `TrimSpace` is in the resolver at all ("the model
+	// emits the label inside prose and a trailing newline is not a different citation"). It is the same
+	// justification `CitableID`'s own `TrimSpace` carries in this contract's first amendment: one space in a
+	// hand-edited corpus, one newline out of a text pipeline.
+	//
+	// I MEASURED THE HOLE BEFORE GATING IT, in an `rsync -a` copy with `consider(trimmed)` deleted, copy
+	// destroyed after: `gates/L3/...` 5/5 ok, `verb-cite` ok, `SPINE` 6/6 ok, `guard-output` ok, `L2.3` ok.
+	// **NOTHING IN THAT SET WENT RED.** So a future round could delete the tolerance as redundant trimming,
+	// green every gate in the tree, and silently re-break the in-prose case `24GROUND-P2` was raised for —
+	// which is the over-refusal direction of `docs/01` §7, the direction that ships quietly because it looks
+	// like caution. Three forms, because the resolver has three distinct clauses that could be deleted
+	// independently and each carries its own mutant (`N perturbable clauses need N mutants`).
+	//
+	// THE PRECONDITION STILL HOLDS HERE: `known` is the single-id collision-free set above, so nothing in
+	// this arm asks the resolver to prefer one admitted id over another — L3.3-6 is untouched and a
+	// collision would still have to REFUSE. That distinction is the whole reason this arm can coexist with
+	// G-L3.3f: tolerating whitespace is not the same act as choosing between two ids that differ by it.
+	t.Run("a_citation_quoted_with_surrounding_whitespace_still_resolves", func(t *testing.T) {
+		for _, cite := range []string{
+			" " + l33fVictim + " ",                      // the bare id, padded — clause: consider(trimmed)
+			" " + grounding.CiteLabel(l33fVictim) + "\n", // the label, padded — same clause
+			grounding.CiteLabel(" " + l33fVictim + " "),  // padded INSIDE the label — clause: the inner trim
+		} {
+			got, ok := grounding.ResolveCitation(cite, known)
+			if !ok {
+				t.Errorf("G-L3.3g FAILED (anti-vacuity, the whitespace tolerance — H-b39-4): the citation "+
+					"%q does not resolve, though it names the known chunk %q with nothing but surrounding "+
+					"whitespace to tell them apart. The model emits its citations inside prose; a trailing "+
+					"newline is not a different citation, and refusing one downgrades a measured claim "+
+					"against a corpus that contains it — `24GROUND-P2`'s defect reached by the "+
+					"over-refusal door (docs/01 §7).", cite, l33fVictim)
+				continue
+			}
+			if got != l33fVictim {
+				t.Errorf("G-L3.3g FAILED: the citation %q resolved to %q, not to the chunk %q it names. "+
+					"Tolerating whitespace may not change WHICH chunk a citation designates.",
+					cite, got, l33fVictim)
+			}
+		}
+		// AND IT IS A TOLERANCE, NOT A WIDENING: whitespace may not make an UNKNOWN id resolve. Without
+		// this line the arm above would be satisfied by a resolver that trims and then stops asking about
+		// membership, which is the fabrication direction of the same edit.
+		if got, ok := grounding.ResolveCitation("  ghost-9  ", known); ok {
+			t.Errorf("G-L3.3g FAILED (anti-laundering): a padded citation of an id NOT in the known-set "+
+				"resolved to %q. The tolerance is over the citation's FORM, never over its membership.", got)
+		}
+	})
 }

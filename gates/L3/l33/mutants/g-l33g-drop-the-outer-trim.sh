@@ -1,0 +1,101 @@
+#!/usr/bin/env sh
+# MUTANT for G-L3.3g ARM 5 (obligation L3.3-7's tolerance half — the product accepts the citation form it
+# renders, INCLUDING the form a model actually emits it in). The outer whitespace tolerance is deleted.
+#
+# THE DEFECT: the model writes its citations inside prose, so what arrives is `" <id> "` or `"[<id>]\n"` —
+# the right id with a space or a newline around it. With the trimmed candidate gone none of those resolve, the
+# citation is dropped as dangling, and a claim the corpus fully supports downgrades to "general reasoning,
+# not grounded in your data" (ANSWER) or becomes the literal `UNKNOWN` (REPORT). That is `24GROUND-P2`'s
+# defect — an appliance telling the operator it does not know something it does know — reached through the
+# OVER-REFUSAL door of `docs/01` §7 instead of the drift door.
+#
+# WHY IT IS A REAL SHIPPABLE DEFECT: `strings.TrimSpace` next to a verbatim candidate reads as redundant
+# ("we already tried the string as written"), and the round that ships this deletion will be a round
+# TIGHTENING the resolver — every gate in the tree stays green, so the only signal it removed anything is
+# this arm. The product's own justification for the tolerance is the one this contract's first amendment gives
+# for `CitableID`'s TrimSpace: one space in a hand-edited corpus, one newline out of a text pipeline.
+#
+# WHY THE ARM AND THIS MUTANT WERE WRITTEN AT THE ACCEPTANCE, AND MEASURED FIRST: the builder owed the hole
+# (`H-b39-4`) and was right that no gate held the tolerance. I measured it rather than believing it — an
+# `rsync -a` copy with this exact line deleted, copy destroyed after: `gates/L3/...` 5/5 ok, `verb-cite` ok,
+# `SPINE` 6/6 ok, `guard-output` ok, `L2.3` ok. NOTHING WENT RED. The arm is what makes this mutation
+# observable, and the mutation is the evidence that the arm is not decoration.
+#
+# EFFECT (measured, `--apply-all gates/L3/l33`): G-L3.3g arm 5 fails on the first two of its three forms —
+# the padded bare id and the padded label — while its third form (padding INSIDE the label) still resolves
+# through the INNER trim, which is a separate clause with its own mutant (`g-l33g-drop-the-inner-trim`).
+# Arms 1-4 pass. G-L3.3f stays green in all four arms: with the verbatim candidate still first, a colliding
+# known-set still produces two candidates and still refuses — this mutant removes a tolerance, not the
+# injectivity.
+set -eu
+
+f="api/grounding/grounding.go"
+[ -f "${f}" ] || { echo "g-l33g-outer-trim: ${f} missing" >&2; exit 1; }
+
+outer='	consider(trimmed)'
+if [ "$(grep -cF "${outer}" "${f}")" != "1" ]; then
+    echo "g-l33g-outer-trim: the trimmed candidate is not where this mutant expects it — it has ROTTED" >&2
+    echo "  against the source it targets; re-author it" >&2
+    exit 1
+fi
+# `trimmed` must remain USED after the deletion or the tree stops compiling and a compile-fail RED certifies
+# nothing. The unwrap consumes it; asserted rather than remembered, because if that ever changes this mutant
+# must delete the binding too.
+if ! grep -qF 'if inner, wrapped := unwrapCiteLabel(trimmed); wrapped {' "${f}"; then
+    echo "g-l33g-outer-trim: nothing else consumes `trimmed`, so removing this line leaves an unused" >&2
+    echo "  variable and the tree will not build — re-author the mutation to drop the binding too" >&2
+    exit 1
+fi
+
+BEFORE="${outer}" AFTER='	// MUTANT g-l33g-outer-trim: surrounding whitespace is no longer tolerated on a citation' \
+    perl -0pi -e 's/\Q$ENV{BEFORE}\E/$ENV{AFTER}/' "${f}"
+
+# --- Verify against CODE, never against a comment ------------------------------------------------------
+grep -qF 'MUTANT g-l33g-outer-trim' "${f}" || {
+    echo "g-l33g-outer-trim: marker absent — the mutation applied to nothing" >&2; exit 1; }
+if grep -qF '	consider(trimmed)' "${f}"; then
+    echo "g-l33g-outer-trim: the trimmed candidate is still considered — the mutation did not land" >&2
+    exit 1
+fi
+
+# Over-application: every other clause survives, so the RED localises to the outer tolerance.
+for clause in '	consider(cite)' '		consider(inner)' '		consider(strings.TrimSpace(inner))'; do
+    if ! grep -qF "${clause}" "${f}"; then
+        echo "g-l33g-outer-trim: over-applied — the candidate clause '${clause}' was disturbed too" >&2
+        exit 1
+    fi
+done
+if ! grep -qF 'if len(candidates) != 1 {' "${f}"; then
+    echo "g-l33g-outer-trim: over-applied — the uniqueness test was disturbed, so G-L3.3f would red and" >&2
+    echo "  the RED would stop being about the tolerance" >&2
+    exit 1
+fi
+# And CitableID's own TrimSpace is a DIFFERENT property (L3.3-5, G-L3.3e) with its own mutant. Disturbing it
+# here would red that gate too and merge two obligations into one uninterpretable failure.
+if ! grep -qF 'func CitableID(id string) bool { return strings.TrimSpace(id) != "" }' "${f}"; then
+    echo "g-l33g-outer-trim: over-applied — CitableID's whitespace test is a different obligation" >&2
+    exit 1
+fi
+
+# GUARD THE DIFF: one line out, one in, in ONE product file.
+d="$(git diff -U0 HEAD -- "${f}")"
+added="$(printf '%s\n' "${d}" | grep -c '^+[^+]' || true)"
+removed="$(printf '%s\n' "${d}" | grep -c '^-[^-]' || true)"
+if [ "${removed}" != "1" ] || [ "${added}" != "1" ]; then
+    echo "g-l33g-outer-trim: the diff against HEAD is -${removed}/+${added} lines; the intended mutation" >&2
+    echo "  replaces exactly the trimmed candidate with a comment (-1/+1):" >&2
+    printf '%s\n' "${d}" >&2
+    exit 1
+fi
+if [ -n "$(git diff --name-only HEAD -- api services cmd | grep -v "^${f}$" || true)" ]; then
+    echo "g-l33g-outer-trim: it touched a product file other than ${f}:" >&2
+    git diff --name-only HEAD -- api services cmd >&2
+    exit 1
+fi
+
+if ! buildout=$(go build ./api/grounding/ ./services/agent/ ./services/guard/ ./cmd/scd/ 2>&1); then
+    echo "g-l33g-outer-trim: the mutated tree DOES NOT COMPILE — a compile-fail RED certifies nothing" >&2
+    echo "${buildout}" >&2
+    exit 1
+fi
+echo "g-l33g-outer-trim applied: a citation quoted with surrounding whitespace no longer resolves"

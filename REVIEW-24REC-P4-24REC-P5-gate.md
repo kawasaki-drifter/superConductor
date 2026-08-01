@@ -324,7 +324,17 @@ already discharged, which is a judgement no mechanical check can make and which 
 
 ## 8. Tree-wide
 
-*Recorded in §8 of this file after the commit that lands it — `just gates` is an exam-applying target and a
-commit landed during it is erased silently (measured 2026-07-29), so the sweep runs after, and its verdict is
-taken on a tree that does not yet contain this document. **A report that certifies the tree is itself part of
-the tree, and the certification always predates it.***
+*Taken at `a7185d9c`, AFTER the commit that lands the unit and BEFORE this section existed — `just gates` is
+an exam-applying target and a commit landed during it is erased silently (measured 2026-07-29). **A report
+that certifies the tree is itself part of the tree, and the certification always predates it.***
+
+**`just gates` ⇒ 53 ok / 2 FAIL** (`grep -c '^ok'`, not `| tail`, which truncates the count):
+
+| package | verdict |
+|---|---|
+| `gates/antipattern` | **FAIL — expected.** `A03` = **exactly 14**, counted from the failure body, unchanged, none of them mine. The committed governance-precedes-consumer ledger; it discharges on production callers, never by greening it. |
+| `gates/record-wiring` | **FAIL — the correct starting state.** All three gates RED, each for its own property, `10.517s`. |
+| everything else | `ok`, **including `gates/D0` (`284.337s`)** — red at HEAD for the last two rounds, green here (§4). `gates/L2.2` and `gates/wire` both `ok` and untouched. |
+
+**Zero `SKIP` lines tree-wide** (`just gates` counts a SKIP as `ok` — `24MUT-P7` — so the sweep is checked
+for them explicitly, not assumed).

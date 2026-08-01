@@ -100,12 +100,26 @@ func (s *Store) keyedMarkerMAC() string {
 	return "hmac:" + hex.EncodeToString(m.Sum(nil))
 }
 
+// rowQueryer is the single-row read both *sql.DB and *sql.Tx provide. The anchor and the keyed marker are
+// read through it so the same code can ask the QUESTION OF THE TRANSACTION that is about to extend the
+// record, rather than of a second pool connection that is looking at a different moment. That distinction is
+// the whole of anchorAgreementTx below: a check-then-use whose check reads a DIFFERENT object from the one
+// the use writes has checked nothing.
+type rowQueryer interface {
+	QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row
+}
+
 // keyedMarkerPresent reports whether the record_keyed marker row exists — i.e. whether this store was ever
 // committed to keyed (authenticated) mode. It survives a DROP TABLE record / DROP TABLE record_anchor (separate
 // table), which is exactly what lets VerifyRecord tell a WIPED keyed store from a genuinely-cold one.
 func (s *Store) keyedMarkerPresent(ctx context.Context) (bool, error) {
+	return s.keyedMarkerPresentFrom(ctx, s.db)
+}
+
+// keyedMarkerPresentFrom is keyedMarkerPresent against a caller-chosen queryer (the Append transaction).
+func (s *Store) keyedMarkerPresentFrom(ctx context.Context, q rowQueryer) (bool, error) {
 	var one int
-	switch err := s.db.QueryRowContext(ctx, `SELECT 1 FROM record_keyed WHERE id = 0`).Scan(&one); err {
+	switch err := q.QueryRowContext(ctx, `SELECT 1 FROM record_keyed WHERE id = 0`).Scan(&one); err {
 	case sql.ErrNoRows:
 		return false, nil
 	case nil:
@@ -246,10 +260,104 @@ func carryRecord(ctx context.Context, dst, src *Store) error {
 	return nil
 }
 
+// attestedTail is the record's state BEFORE an append, as the anchor attests it and as the record has been
+// checked to agree with it: the number of rows the anchor signs for, and the tail row_hash it signs. It is
+// produced only by anchorAgreementTx, and it is the ONLY thing updateAnchorTx will extend.
+//
+// It is a type rather than two int64/string arguments for one reason (24REC-P6): the count that gets signed
+// must be derived from the count that was CHECKED, not from a second look at the table. Passing the checked
+// pre-state through means deleting the check does not weaken a guard — it removes the value the append needs,
+// and the package stops compiling.
+type attestedTail struct {
+	count int64  // rows the anchor attests existed before this append
+	hash  string // the tail row_hash the anchor attests, or genesisPrevHash for an honestly-cold record
+}
+
+// anchorAgreementTx establishes, INSIDE the append transaction and BEFORE any row is written, that the record
+// about to be extended ALREADY SATISFIES THE ANCHOR IT CARRIES — and returns that anchor's attested tail as
+// the thing the append will extend. On disagreement it REFUSES; nothing is written and the fault is left
+// exactly as it was found.
+//
+// 24REC-P6 — THE PRODUCT'S OWN WRITER LAUNDERED THE FORGERY THE PRODUCT'S OWN VERIFIER HAD CAUGHT. Append
+// used to read prev_hash from the table's tail and count from MAX(seq)+1 — every input taken from the record
+// an attacker had just edited — and then MAC'd the result with the sealed mission key. A raw INSERT (no DDL:
+// the append-only triggers refuse UPDATE/DELETE and do not refuse INSERT) made VerifyRecord refuse with
+// "anchor attests 2 row(s) but only 3 present"; ONE ordinary served /v1/ask then re-issued the anchor over
+// the attacker's row and the appliance attested the forgery on that boot and every boot after it. The
+// attacker never touched record_anchor. The product signed it for them.
+//
+// The chain cannot be the defence here and the reason is worth keeping next to the code: chainRow is an
+// UNKEYED SHA-256 over public columns, so a forger computes a valid prev_hash and row_hash with no secret.
+// The out-of-table anchor's (count, tail_hash) is the SOLE custodian — and it was exactly what Append
+// overwrote.
+//
+// WHAT IT IS AND IS NOT. It is the cheap STRUCTURAL subset of VerifyRecord: that function's anchor
+// cross-checks (count and tail) plus its seq-continuity check. It is NOT the chain walk — no per-row
+// SHA-256, no row decode — because putting an unbounded chain walk on every served operation is the cost
+// argument that already rejected per-read verification (cmd/scd/main.go), and because a full VerifyRecord
+// here would make every append depend on a context whose lifetime is a client's (24REC-P7, open). It does
+// not need the walk: the only tamper an anchor re-issue can LAUNDER is one that leaves a self-consistent
+// surviving chain and disagrees with the anchor alone. A middle-row EDIT is not laundered by a fresh anchor
+// — VerifyRecord recomputes that row's hash and still refuses, whatever the anchor says.
+func anchorAgreementTx(ctx context.Context, tx *sql.Tx, s *Store) (attestedTail, error) {
+	// The record as it stands, read through THIS transaction.
+	var count, lastSeq int64
+	if err := tx.QueryRowContext(ctx,
+		`SELECT COUNT(*), COALESCE(MAX(seq),0) FROM record`).Scan(&count, &lastSeq); err != nil {
+		return attestedTail{}, fmt.Errorf("record extent: %w", err)
+	}
+	tail, err := lastHashTx(ctx, tx)
+	if err != nil {
+		return attestedTail{}, fmt.Errorf("record tail: %w", err)
+	}
+
+	signedCount, signedTail, present, authentic, err := s.readAnchorFrom(ctx, tx)
+	if err != nil {
+		return attestedTail{}, err
+	}
+
+	if !present {
+		// No anchor. Legitimate ONLY for a store that has never appended and was never keyed — the same
+		// adjudication VerifyRecord makes, for the same reasons, in the same order.
+		if count > 0 {
+			return attestedTail{}, fmt.Errorf("REFUSING to extend an unattested record: %d row(s) present but the anchor is missing — the high-water anchor was removed (record_anchor dropped), so appending would mint a fresh anchor over rows nothing attests", count)
+		}
+		keyed, kerr := s.keyedMarkerPresentFrom(ctx, tx)
+		if kerr != nil {
+			return attestedTail{}, kerr
+		}
+		if keyed {
+			return attestedTail{}, fmt.Errorf("REFUSING to extend an unattested record: the store is keyed but the record anchor is absent — a keyed store's genesis anchor must persist, so its absence means record and record_anchor were dropped; appending would re-mint an anchor over a destroyed trail and make the wipe read cold")
+		}
+		return attestedTail{count: 0, hash: genesisPrevHash}, nil // honestly cold: the genesis is what we extend
+	}
+	if !authentic {
+		return attestedTail{}, fmt.Errorf("REFUSING to extend an unattested record: the anchor's MAC does not verify (count=%d, tail=%q) — the high-water anchor was tampered, and appending would replace it with one that does verify", signedCount, short(signedTail))
+	}
+	// The anchor authenticates. The record must ALREADY match it — these are VerifyRecord's own cross-checks,
+	// asked before the write rather than after it.
+	if count != signedCount {
+		return attestedTail{}, fmt.Errorf("REFUSING to extend an unattested record: the anchor attests %d row(s) but %d are present — rows were inserted or removed behind the append-only surface, and appending would re-sign the anchor over them (24REC-P6)", signedCount, count)
+	}
+	if tail != signedTail {
+		return attestedTail{}, fmt.Errorf("REFUSING to extend an unattested record: the anchor attests tail %q but the record's tail is %q — the tail row was altered or replaced, and appending would chain onto it and re-sign it (24REC-P6)", short(signedTail), short(tail))
+	}
+	if lastSeq != count {
+		return attestedTail{}, fmt.Errorf("REFUSING to extend an unattested record: seq discontinuity — %d row(s) present but the tail seq is %d, so %d row(s) were deleted from the middle", count, lastSeq, lastSeq-count)
+	}
+	return attestedTail{count: signedCount, hash: signedTail}, nil
+}
+
 // updateAnchorTx writes the high-water anchor (count, tail_hash, mac) inside the Append transaction, so the
-// anchor and the row it attests commit atomically. count is the NEW total after this insert; tailHash is
-// the new tail row_hash.
-func updateAnchorTx(ctx context.Context, tx *sql.Tx, s *Store, count int64, tailHash string) error {
+// anchor and the row it attests commit atomically.
+//
+// It takes the pre-state it is EXTENDING, not a finished count, and that is the 24REC-P6 fix: the new count
+// is `extending.count + 1` — one more than the count the ANCHOR SIGNED FOR and that the record was checked
+// to match — never MAX(seq)+1 read back off the table. Bare monotonicity is not enough and this is the
+// distinction: with a signed count of 2 and a forged row inserted, MAX(seq)+1 is 4, and 4 exceeds 2, so a
+// "the new count must be larger" rule passes and still launders. Only the DERIVATION closes it.
+func updateAnchorTx(ctx context.Context, tx *sql.Tx, s *Store, extending attestedTail, tailHash string) error {
+	count := extending.count + 1
 	_, err := tx.ExecContext(ctx,
 		`INSERT INTO record_anchor (id, count, tail_hash, mac) VALUES (0, ?, ?, ?)
 		 ON CONFLICT(id) DO UPDATE SET count=excluded.count, tail_hash=excluded.tail_hash, mac=excluded.mac`,
@@ -262,8 +370,13 @@ func updateAnchorTx(ctx context.Context, tx *sql.Tx, s *Store, count int64, tail
 // not verify (tampered anchor). The caller distinguishes cold-store from tamper by whether the record
 // itself has rows.
 func (s *Store) readAnchor(ctx context.Context) (count int64, tailHash string, present, authentic bool, err error) {
+	return s.readAnchorFrom(ctx, s.db)
+}
+
+// readAnchorFrom is readAnchor against a caller-chosen queryer (the Append transaction).
+func (s *Store) readAnchorFrom(ctx context.Context, q rowQueryer) (count int64, tailHash string, present, authentic bool, err error) {
 	var mac string
-	row := s.db.QueryRowContext(ctx, `SELECT count, tail_hash, mac FROM record_anchor WHERE id = 0`)
+	row := q.QueryRowContext(ctx, `SELECT count, tail_hash, mac FROM record_anchor WHERE id = 0`)
 	switch serr := row.Scan(&count, &tailHash, &mac); serr {
 	case sql.ErrNoRows:
 		return 0, "", false, false, nil

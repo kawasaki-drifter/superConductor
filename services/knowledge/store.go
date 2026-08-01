@@ -126,6 +126,13 @@ CREATE INDEX IF NOT EXISTS record_time ON record(time_unix_ns);
 -- APPEND-ONLY, enforced at the storage layer. The record is the audit trail; an audit trail you can
 -- edit is a diary. There is also no Update/Delete/Set Go method (gate G2.2a) — this is the second,
 -- deeper line: raw DML (UPDATE/DELETE) is refused; raw DDL is DETECTED by VerifyRecord — the hash chain (middle edits) + the out-of-table anchor (wipe/tail-truncation, 24REC-P2), not prevented; a PRESENT anchor is FORGE-resistant once MAC-keyed by the sealed mission key (24WIRE-P1), and a DELETED anchor on a keyed store is caught by the genesis anchor + record_keyed marker (24REC-P3).
+-- THE TRIGGERS REFUSE UPDATE AND DELETE AND DO NOT REFUSE INSERT. Stated here because it went undisclosed
+-- for four rounds of tamper-evidence work: a fabricated row needs no DDL at all, only a second connection to
+-- this file, and chainRow is an UNKEYED SHA-256 over public columns so the forger chains competently with no
+-- secret. The anchor's (count, tail_hash) is the SOLE custodian against an INSERT — and since 24REC-P6 so is
+-- Append's own precondition (anchorAgreementTx): the writer REFUSES to extend a record that no longer
+-- satisfies the anchor it carries, because re-MAC-ing a fresh anchor over an inserted row signed the very
+-- forgery the verifier had just caught.
 CREATE TRIGGER IF NOT EXISTS record_no_update
 	BEFORE UPDATE ON record
 	BEGIN SELECT RAISE(ABORT, 'record is append-only (docs/02 L2.2)'); END;
@@ -240,14 +247,21 @@ func (s *Store) Append(ctx context.Context, e envelope.Envelope) error {
 	}
 	defer func() { _ = tx.Rollback() }()
 
-	prevHash, err := lastHashTx(ctx, tx)
+	// 24REC-P6: ESTABLISH THAT THE RECORD STILL SATISFIES ITS OWN ANCHOR, BEFORE WRITING ANYTHING. This used
+	// to read prev_hash off the table's tail and the seq off MAX(seq)+1 — both taken from the record as
+	// found — and then re-MAC the anchor over the result, which signed an attacker's raw INSERT into
+	// attestation on the operator's behalf. The append now extends the anchor's ATTESTED tail or it does not
+	// happen: `attested` is the checked pre-state, and prev_hash, seq and the new anchor count are all
+	// derived from THAT ONE VALUE rather than from a second look at a table someone else can write to.
+	// A disagreement is a refusal — nothing is inserted, and the anchor is left exactly as it was found, so
+	// VerifyRecord's verdict on the next boot is the verdict on the tamper and not on the appliance's
+	// reaction to it.
+	attested, err := anchorAgreementTx(ctx, tx, s)
 	if err != nil {
-		return fmt.Errorf("knowledge: append prev-hash %q: %w", e.ID, err)
+		return fmt.Errorf("knowledge: refusing to append %q to the record: %w", e.ID, err)
 	}
-	var nextSeq int64
-	if serr := tx.QueryRowContext(ctx, `SELECT COALESCE(MAX(seq),0)+1 FROM record`).Scan(&nextSeq); serr != nil {
-		return fmt.Errorf("knowledge: append next-seq %q: %w", e.ID, serr)
-	}
+	prevHash := attested.hash
+	nextSeq := attested.count + 1
 	timeNS := e.Time.UnixNano()
 	rowHash := chainRow(nextSeq, e.ID, timeNS, string(e.Kind), string(e.Class), data, prevHash)
 	if _, err = tx.ExecContext(ctx,
@@ -256,8 +270,10 @@ func (s *Store) Append(ctx context.Context, e envelope.Envelope) error {
 		return fmt.Errorf("knowledge: appending %q: %w", e.ID, err)
 	}
 	// 24REC-P2: update the out-of-record-table high-water anchor in the SAME tx, so (count, tail_hash) and
-	// the row it attests commit atomically. count == nextSeq here (AUTOINCREMENT, no gaps on the append path).
-	if err = updateAnchorTx(ctx, tx, s, nextSeq, rowHash); err != nil {
+	// the row it attests commit atomically. It is handed the ATTESTED pre-state, not a count — the new count
+	// is one more than the count the anchor SIGNED FOR (24REC-P6), which is the same value nextSeq above is
+	// derived from, so the row's seq and the anchor's count cannot disagree.
+	if err = updateAnchorTx(ctx, tx, s, attested, rowHash); err != nil {
 		return fmt.Errorf("knowledge: append anchor %q: %w", e.ID, err)
 	}
 	if err = tx.Commit(); err != nil {

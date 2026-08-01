@@ -507,8 +507,9 @@ func (s *Store) Retrieve(ctx context.Context, q RetrieveQuery) ([]Chunk, error) 
 	var out []Chunk
 	for rows.Next() {
 		var c Chunk
-		// The three locator columns are scanned through intCell, not into the int fields directly: the
-		// destination being numeric is the whole mechanism of 24SPILL-P7 (see intCell). This frame is the
+		// The three locator columns are scanned through intCell, not into the int fields directly: a scan
+		// destination that is not a string and not a sql.Scanner is one database/sql may compose the CELL
+		// into an error about, which is the whole mechanism of 24SPILL-P7 (see intCell). This frame is the
 		// one that has no withholding at all — it fails BEFORE chunkSources is ever called, so
 		// corpusReadError cannot help it.
 		var start, end, page intCell
@@ -590,11 +591,16 @@ func (e *corpusReadError) Error() string {
 //
 // ⚠️ THIS COMMENT USED TO GIVE A REASON, AND THE REASON WAS FALSE (`24SPILL-P7`, prover pass 82). It said
 // the cause was safe to disclose because it is "product-fixed text from the driver". `database/sql`
-// composes the OFFENDING COLUMN VALUE into a Scan error with `%q` whenever the destination is numeric, so
-// the cause was product-fixed text WITH A CORPUS CELL INSIDE IT — and the withheld identity and the
-// disclosed cell arrived in the same log line. **The claim was not wrong about the code; it was wrong
-// about `database/sql`, which nobody had read.** What makes it true now is intCell below, not the driver's
-// good manners: the cause is safe because no destination on this path is numeric any more.
+// composes the OFFENDING COLUMN VALUE into a Scan error whenever the destination is off the SAFE side named
+// in intCell below, so the cause was product-fixed text WITH A CORPUS CELL INSIDE IT — and the withheld
+// identity and the disclosed cell arrived in the same log line. **The claim was not wrong about the code; it
+// was wrong about `database/sql`, which nobody had read.** What makes it true now is intCell below, not the
+// driver's good manners: the cause is safe because every destination on this path is a string or a
+// sql.Scanner.
+//
+// ⚠️ AND THE CORRECTION ITSELF WAS FIRST WRITTEN TOO NARROW — it said "no destination on this path is
+// NUMERIC any more" (`24SPILL-P8`, prover pass 83). See intCell: numeric is one member of the unsafe side,
+// not the boundary.
 func (e *corpusReadError) Unwrap() error { return e.err }
 
 func corpusReadFailure(op, identity string, cause error) error {
@@ -604,22 +610,49 @@ func corpusReadFailure(op, identity string, cause error) error {
 // intCell is a corpus INTEGER cell on its way into a Locator, and it exists so that the DATABASE DRIVER
 // never gets the chance to format the cell's contents into an error.
 //
-// OPEN-FINDINGS `24SPILL-P7` (prover pass 82), `gates/knowledge-spill/CONTRACT.md` §6 `G-KSP-b`.
+// OPEN-FINDINGS `24SPILL-P7` (prover pass 82), `gates/knowledge-spill/CONTRACT.md` §6 `G-KSP-b`; and the
+// CLASS RULE below is `24SPILL-P8` (prover pass 83), `gates/scan-destination/CONTRACT.md` `G-CELL-a`.
+//
+// ═══ THE CLASS RULE, STATED BY ITS SAFE SIDE. THIS IS THE PART TO GREP. ═══
+//
+// **A SCAN DESTINATION ON THE CORPUS READ PATH MUST BE A `string` OR A `sql.Scanner`. EVERYTHING ELSE MAY
+// HAVE THE CELL'S CONTENTS COMPOSED INTO ITS ERROR.** Those two are the whole safe side: a `*string` takes
+// the driver value as text and database/sql composes nothing, and a `sql.Scanner` is handed the raw
+// `driver.Value` and database/sql formats nothing at all. Anything else — int, uint, float, bool, time,
+// `any` — is off it.
+//
+// ⚠️ THE RULE THIS ONE REPLACES SAID "WHENEVER THE DESTINATION IS NUMERIC", AND THAT WORD WAS MEASURABLY
+// TOO NARROW (`24SPILL-P8`). There is not one composer, there are at least two, on different code paths:
+// convertAssign's reflection branch formats with `%q` for the numeric destinations, and
+// `driver.Bool.ConvertValue` formats with `%v` for a `*bool` — measured, `sql: Scan error on column index
+// 0, name "c": sql/driver: couldn't convert "SECRET-CELL-VALUE-38SMB4471" into type bool`. **THE CELL,
+// DISCLOSED, AND A BOOL IS NOT NUMERIC.** A future contributor adding a column that reads naturally as a
+// flag — `is_redacted`, `ocr_verified`, `has_table` — and consulting the old rule would CORRECTLY clear a
+// `*bool`, and the failure would be silent.
+//
+// WHICH IS WHY THE RULE IS STATED BY ITS SAFE SIDE AND NOT BY ITS LEAKING SIDE. What leaks is an open list
+// of stdlib code paths that grows when `database/sql` does, and nobody notices when it should have been
+// re-derived. What is safe is short, closed and checkable — and it is falsified LOUDLY the moment a member
+// of it stops being safe, which `gates/scan-destination` `G-CELL-a` measures on every exam run against the
+// real driver rather than taking this comment's word for it. It is the same inversion `core/opaque` already
+// made. ⚠️ The rule is stated by a MECHANISM, not by this fix's call sites: *a fix at one site is a
+// hypothesis about a CLASS*, and pass 83's finding was that the hypothesis, not the site, was wrong.
+//
+// ═══════════════════════════════════════════════════════════════════════════
 //
 // THE MECHANISM, WHICH IS NOT WHERE ANYONE WAS LOOKING. `corpusReadError` above withholds the IDENTITY a
 // failure is ABOUT, and its Unwrap comment claimed the CAUSE was safe because it is "product-fixed text
-// from the driver". It is not. `database/sql`'s convertAssign composes the OFFENDING COLUMN VALUE into a
-// Scan error with `%q` whenever the destination is NUMERIC — and SQLite's declared types are affinities,
-// not constraints, so an INTEGER-declared locator column holds whatever ingestion wrote to it. Measured:
-// the withheld identity and the disclosed corpus cell arrived in the SAME LOG LINE. The withholding was
-// working perfectly. **A PERIMETER DRAWN AROUND A KIND OF VALUE IS BLIND TO THE SAME BYTES IN ANOTHER
-// ROLE** — the identity the failure is about, and the cell value that caused it, are the same corpus.
+// from the driver". It is not — see the rule above. SQLite's declared types are affinities, not
+// constraints, so an INTEGER-declared locator column holds whatever ingestion wrote to it. Measured: the
+// withheld identity and the disclosed corpus cell arrived in the SAME LOG LINE. The withholding was working
+// perfectly. **A PERIMETER DRAWN AROUND A KIND OF VALUE IS BLIND TO THE SAME BYTES IN ANOTHER ROLE** — the
+// identity the failure is about, and the cell value that caused it, are the same corpus.
 //
-// WHY THE FIX REMOVES THE COMPOSITION RATHER THAN SCRUBBING AFTER IT. convertAssign formats the value ONLY
-// on the numeric-destination path; a destination that implements sql.Scanner is handed the raw
-// driver.Value and database/sql formats nothing at all. So the leak is closed at its mechanism instead of
-// by a filter over stdlib error text — and a filter would have to be right about every future message
-// database/sql learns to print, which is a scanner that misses reporting success (`docs/04` #3).
+// WHY THE FIX REMOVES THE COMPOSITION RATHER THAN SCRUBBING AFTER IT. The leak is closed by moving the
+// destination onto the safe side, instead of by a filter over stdlib error text — and a filter would have
+// to be right about every future message database/sql learns to print, which is a scanner that misses
+// reporting success (`docs/04` #3). The two-composer measurement above is why: a filter written against
+// `%q` would not have seen `%v`.
 //
 // THE SHAPE SURVIVES AND ONLY THE VALUE DOES NOT. database/sql still wraps this error as
 // `sql: Scan error on column index N, name "loc_start": …`; the index and the column name come from the
@@ -635,7 +668,9 @@ type intCell int
 func (c *intCell) Scan(src any) error {
 	switch v := src.(type) {
 	case nil:
-		// convertAssign's own answer for a numeric destination, and it says nothing about any value.
+		// convertAssign's own answer for the `*int` destination this type replaces — the point is that the
+		// ACCEPTANCE is unchanged, not that numeric is the boundary (the class rule is on the type above).
+		// It says nothing about any value.
 		return fmt.Errorf("converting NULL to int is unsupported")
 	case int64:
 		*c = intCell(v)

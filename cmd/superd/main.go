@@ -137,6 +137,72 @@ func loadConfig() (config, error) {
 	return c, nil
 }
 
+// bootNoteName is superd's own out-of-band channel: the file it writes conditions to when the channels it
+// normally reports on cannot carry them. It is a sibling of flight.jsonl (repair firings), served (the live
+// slot) and target.log (the CHILD's diagnostics), and it is none of those — it is the SUPERVISOR's, and only
+// ever for the boot path.
+//
+// IT IS NOT 24SPILL-P1 ALL OVER AGAIN, and that has to be argued rather than asserted, because this round
+// added a file to a run dir for the second time. superd never sees mission content: the corpus, the store
+// and the documents are all the child's, and everything written here is a path superd composed itself plus
+// an errno string. The perimeter is core/opaque's, applied to the supervisor: nothing here is determined by
+// the operator's corpus.
+const bootNoteName = "superd-boot.log"
+
+// bootNoteTruncated makes the first note of each process TRUNCATE, which is the whole of this file's size
+// bound and it is deliberate rather than incidental.
+//
+// 24SPILL-P2 is the row for a sink that grows without limit, and it is OPEN and deliberately ungated
+// (gates/operator-log H-oplog-4) — so adding a second unbounded sink while fixing the first would be the
+// same mistake with a fresh name. The condition this file records is a launchd KeepAlive boot loop, i.e.
+// exactly the shape that would write a line every few seconds forever. Truncate-per-process bounds it at
+// one boot's worth by construction, needs no rotation, no reaper and no ceiling to choose, and loses
+// nothing: for a boot refusal the LAST one is the informative one, and the loop repeats it.
+var bootNoteTruncated sync.Once
+
+// noteBootCondition records msg where it SURVIVES the process that noticed it.
+//
+// 24SPILL-P3's property, and it is the half that is orthogonal to the fail-closed/serve choice: whichever
+// answer the operator picks, a box that stops or degrades must not do it silently. docs/00 §5 forbids a
+// terminal, so "it exits 1" is not a channel; superd's own fd 2 is the null device under both committed
+// plists, so log.Fatalf is not one either. A file in the run dir is the only durable thing this daemon
+// owns at this point in the boot, and it is the one the recovery UI can be pointed at later.
+//
+// The open goes through artefact.OpenAppend — BR-7 — for the same reason every other open on this boot
+// path does: a fifo at this name would otherwise block the daemon here, which would turn the reporting of
+// a failure into a second, worse failure.
+func noteBootCondition(runDir, msg string) error {
+	f, err := artefact.OpenAppend(filepath.Join(runDir, bootNoteName), 0o600)
+	if err != nil {
+		return fmt.Errorf("opening %s: %w", bootNoteName, err)
+	}
+	defer f.Close()
+	var terr error
+	bootNoteTruncated.Do(func() { terr = f.Truncate(0) })
+	if terr != nil {
+		return fmt.Errorf("truncating %s: %w", bootNoteName, terr)
+	}
+	if _, werr := fmt.Fprintf(f, "%s superd: %s\n", time.Now().UTC().Format(time.RFC3339), msg); werr != nil {
+		return fmt.Errorf("writing %s: %w", bootNoteName, werr)
+	}
+	return nil
+}
+
+// bootFatalf is log.Fatalf for a refusal that has already decided to be fatal — it SAYS WHY somewhere that
+// survives first, then dies.
+//
+// This does not change any refusal's fail-closed decision and must not be read as doing so: 24SPILL-P3 is
+// about the diagnostic sink, which degrades above. What the row establishes about EVERY boot-path refusal
+// is that superd's own stderr is not a channel on this box, and that is true of the ones that were always
+// fail-closed and were always right to be.
+func bootFatalf(runDir, format string, v ...any) {
+	msg := fmt.Sprintf(format, v...)
+	if nerr := noteBootCondition(runDir, "REFUSING TO BOOT: "+msg); nerr != nil {
+		log.Printf("...and the refusal could not be recorded under the run dir either: %v", nerr)
+	}
+	log.Fatal(msg)
+}
+
 func main() {
 	log.SetPrefix("superd: ")
 	cfg, err := loadConfig()
@@ -147,6 +213,10 @@ func main() {
 	// Every value validated — only NOW may the daemon touch the disk. A superd that mkdirs a run dir and
 	// then dies leaves an operator a directory that looks like a working install; validate-before-act is
 	// the ordering this project already ratified for a failed sealed reopen (24PROV-P3: no half-swap).
+	//
+	// These two refusals — and loadConfig's above — are the only boot-path Fatalfs that do NOT say why
+	// durably (24SPILL-P3), and the reason is not a judgement call: there is nowhere to say it. The run
+	// dir is where superd's durable channel lives, and neither of them has one yet.
 	if err := os.MkdirAll(cfg.runDir, 0o755); err != nil {
 		log.Fatalf("creating run dir %s: %v", cfg.runDir, err)
 	}
@@ -166,16 +236,50 @@ func main() {
 	//
 	// Same BR-7 guard as the flight record below, for the same reason and on the same boot path: a fifo at
 	// this name with no reader blocks open(2) in both directions, before there is a daemon to report it
-	// (24COST-P7). The Fatalf matches the flight record's — a supervisor that cannot preserve its child's
-	// diagnostics is precisely the condition this row forbids, so booting anyway would reinstate the
-	// finding silently, which is the shape of the defect rather than a tolerance of it.
-	targetLog, err := artefact.OpenAppend(filepath.Join(cfg.runDir, "target.log"), 0o644)
+	// (24COST-P7).
+	//
+	// OPEN-FINDINGS 24SPILL-P3 (MED). WHAT STOOD HERE WAS `log.Fatalf`, and the argument for it was that
+	// "booting anyway would reinstate 24OPLOG-P1 silently". The argument is right about the word SILENTLY
+	// and wrong about everything else it concluded: before this sink existed the daemon booted and
+	// discarded, so the refusal is a failure mode the FIX invented. The prover measured it — sink
+	// unopenable, child processes spawned = 0, and under the shipped launchd configuration (neither
+	// committed plist sets StandardErrorPath, so superd's own fd 2 IS the null device — H-oplog-2) EXIT=1
+	// with no message anywhere. Composed with KeepAlive that is a boot loop that never serves and never
+	// says why, on a box docs/00 §5 leaves no terminal to ask.
+	//
+	// SO: SERVE, AND SAY WHY — both, not either. The row calls the choice a scope call between fail-closed
+	// and degraded-but-serving and routes it to the operator; the disjunction they are choosing between is
+	// only a disjunction because each answer alone is defensible, and nothing forbids doing both. Serving
+	// is chosen because this is a DIAGNOSTIC channel: an appliance that refuses to run because it cannot
+	// keep a log is a worse appliance than one that runs and reports that it could not. Saying why keeps
+	// the half of the original argument that was sound — the degradation is announced, durably, and it is
+	// announced BEFORE the child is spawned so the record exists even if the box dies a second later.
+	//
+	// The degraded descriptor is superd's OWN stream, not /dev/null: that is honest (the supervisor
+	// forwards what it was given) and it is strictly better than the alternative, because under scripts/
+	// run.sh it is a real file. Under launchd it is the null device, which is H-oplog-2 and property 2/3 —
+	// this boot's diagnostics are then genuinely lost, and the note written just below is the record that
+	// they were, which is the difference between this and the defect.
+	sinkPath := filepath.Join(cfg.runDir, "target.log")
+	diag, err := artefact.OpenAppend(sinkPath, 0o644)
 	if err != nil {
-		log.Fatalf("opening supervised target log: %v", err)
+		degraded := fmt.Sprintf("DEGRADED, SERVING: the supervised child's diagnostic sink %s could not be "+
+			"opened (%v), so the child's fd 1 and fd 2 are superd's own — which under launchd is the null "+
+			"device (gates/operator-log H-oplog-2). This boot's child diagnostics are LOST (24OPLOG-P1 "+
+			"reinstated for this incarnation) and this line is the record that they were. The appliance is "+
+			"serving: refusing to run because a log cannot be kept is 24SPILL-P3.", sinkPath, err)
+		log.Print(degraded)
+		if nerr := noteBootCondition(cfg.runDir, degraded); nerr != nil {
+			// There is no third channel. Said on the one that may be the null device, because the honest
+			// alternative — dying — is the finding.
+			log.Printf("...and the degradation could not be recorded under the run dir either: %v", nerr)
+		}
+		diag = os.Stderr
+	} else {
+		defer diag.Close()
 	}
-	defer targetLog.Close()
 
-	sup := &supervised{cmd: cfg.targetCmd, diag: targetLog}
+	sup := &supervised{cmd: cfg.targetCmd, diag: diag}
 	gov := &governor{}
 
 	// The blue-green slot manager, built ONCE for the daemon's lifetime (never per-deploy). Auto-revert
@@ -220,9 +324,15 @@ func main() {
 	// under launchd KeepAlive that is no crash, no restart and no log line. The refusal is a Fatalf,
 	// which is the same failure this line already chose for an unopenable record — what changes is that
 	// there IS one.
+	//
+	// THIS REFUSAL STAYS FAIL-CLOSED, and it is NOT 24SPILL-P3's sink. The diagnostic sink above degrades
+	// because losing a log is not losing the appliance; this is the APPEND-ONLY RECORD, and an appliance
+	// that heals itself while nothing records that it did is docs/00 §3's "the system reports its own
+	// truth" broken — the same condition cmd/scd/main.go:156 refuses to serve on. What it borrows from
+	// 24SPILL-P3 is only the half that is orthogonal to that choice: it says why, durably, first.
 	flight, err := artefact.OpenAppend(filepath.Join(cfg.runDir, "flight.jsonl"), 0o644)
 	if err != nil {
-		log.Fatalf("opening flight record: %v", err)
+		bootFatalf(cfg.runDir, "opening flight record: %v", err)
 	}
 	defer flight.Close()
 
@@ -237,7 +347,7 @@ func main() {
 	// Bring the target up once on our own — a supervisor that never starts what it supervises has
 	// nothing to keep alive.
 	if err := sup.spawn(); err != nil {
-		log.Fatalf("initial spawn of supervised target %v: %v", cfg.targetCmd, err)
+		bootFatalf(cfg.runDir, "initial spawn of supervised target %v: %v", cfg.targetCmd, err)
 	}
 
 	run(cfg, sup, dep, loop, flight)

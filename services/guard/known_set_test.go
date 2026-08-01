@@ -11,6 +11,7 @@ package guard
 // either — because the plant is what makes the control's own citation resolvable.
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 
@@ -294,5 +295,58 @@ func TestDerivedFrom_IsTheResolversOwnRelation(t *testing.T) {
 		t.Fatalf("only %d of %d generated forms were accepted as a citation of the victim; the axis this "+
 			"test ranges over has been NARROWED, so it would pass by testing almost nothing. r40 measured "+
 			"90 of 90 accepted against a collision-free set.", accepted, checked)
+	}
+}
+
+// TestDroppedChunk_ReasonIsOneLineWhateverTheCorpus is KS-3 (OPEN-FINDINGS 24GROUND-P6) held over the
+// EMITTED string rather than over the struct: the reason is composed here, so it is here that a
+// corpus-controlled id has to stop being able to write a line.
+//
+// It replays cmd/scd/verbs.go's emitter in shape — `log.Printf("scd: corpus chunk %q NOT shown to the model
+// — %s", d.ID, d.Reason)` — because the harm is not "Reason contains a newline", it is "an operator reads a
+// record the corpus wrote". Asserting the property at the struct alone would be asserting the mechanism and
+// not the effect.
+func TestDroppedChunk_ReasonIsOneLineWhateverTheCorpus(t *testing.T) {
+	const forged = `scd: corpus chunk "secrets.db#1" NOT shown to the model`
+
+	for _, hostile := range []string{
+		ksVictimID + "\n" + forged,
+		ksVictimID + "\r" + forged,
+		ksVictimID + "\n\n" + forged + "\n" + forged,
+	} {
+		known, _, dropped := KnownSetForContext([]CorpusChunk{
+			{ID: hostile, Text: ksVictimTxt},
+			{ID: grounding.CiteLabel(hostile), Text: ksPlantTxt},
+		})
+		// REACHABILITY, ASSERTED. If the guard stopped admitting a newline-bearing id, nothing would be
+		// dropped and the loop below would pass by testing nothing — the never-fired shape.
+		if !known[hostile] {
+			t.Fatalf("the hostile canonical id was not admitted, so this test asserts nothing: known=%v", known)
+		}
+		if len(dropped) != 1 {
+			t.Fatalf("want exactly one refusal for the pair {id, CiteLabel(id)}; got %v", dropped)
+		}
+
+		emitted := fmt.Sprintf("scd: corpus chunk %q NOT shown to the model — %s",
+			dropped[0].ID, dropped[0].Reason)
+		if n := strings.Count(emitted, "\n") + strings.Count(emitted, "\r"); n != 0 {
+			t.Errorf("ONE refused chunk rendered as %d physical operator lines, and the extra ones are "+
+				"written by the CORPUS:\n%s", n+1, emitted)
+		}
+		if !strings.Contains(dropped[0].Reason, ksVictimID) {
+			t.Errorf("the refusal no longer names the chunk it collided with, so it is not attributable: %q",
+				dropped[0].Reason)
+		}
+	}
+
+	// ANTI-VACUITY: an ordinary collision still produces a reason, and it still names the survivor. KS-3 is
+	// about RENDERING and is not a licence to empty the channel KS-1(a) depends on.
+	_, _, dropped := KnownSetForContext([]CorpusChunk{
+		{ID: ksVictimID, Text: ksVictimTxt},
+		{ID: grounding.CiteLabel(ksVictimID), Text: ksPlantTxt},
+	})
+	if len(dropped) != 1 || strings.TrimSpace(dropped[0].Reason) == "" ||
+		!strings.Contains(dropped[0].Reason, ksVictimID) {
+		t.Errorf("an ordinary collision must still be recorded and attributable: %v", dropped)
 	}
 }

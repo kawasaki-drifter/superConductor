@@ -21,6 +21,7 @@ package guard
 // eleven gates.
 
 import (
+	"strconv"
 	"strings"
 
 	"superconductor/api/grounding"
@@ -35,6 +36,21 @@ type CorpusChunk struct {
 
 // DroppedChunk records a chunk the guard refused, and WHY, so that a refusal is attributable rather than
 // silent. Reason is for the operator's record, not for control flow.
+//
+// THE TWO FIELDS ARE DIFFERENT KINDS OF THING AND THEY ARE ESCAPED IN DIFFERENT PLACES (KS-3,
+// OPEN-FINDINGS 24GROUND-P6). ID is DATA — the raw corpus id, handed on unaltered so a consumer can match
+// it, and escaped by whichever sink renders it (cmd/scd prints it %q). Reason is a LINE — English already
+// rendered for a human, so any corpus string inside it is escaped HERE, where it is composed, because
+// pre-rendering is precisely what moves the escaping decision away from the code that knows the sink.
+//
+// A field excluded from control flow is a field the gates treat as PROSE, and that is why nothing saw
+// 24GROUND-P6: every arm in this unit read `known`, the context or the resolver's verdict, and none asked
+// what this string could DO. Unquoted, one refused chunk rendered as three physical log lines, two of them
+// authored entirely by the corpus.
+//
+// Reason must stay NON-EMPTY and ATTRIBUTING. KS-3 is about how the reason is rendered and is never a
+// licence to stop giving one: `dropped` is what makes KS-1(a) honest, and a refusal an operator cannot see
+// is the finding 24GROUND-P4 was built to close.
 type DroppedChunk struct {
 	ID     string
 	Reason string
@@ -127,13 +143,22 @@ func KnownSetForContext(chunks []CorpusChunk) (grounding.KnownSet, string, []Dro
 				Reason: "the guard did not admit this chunk for the model context (not an identifier, or the screen refused its id or its text)",
 			})
 		case derived[i]:
+			// KS-3 (24GROUND-P6): canonicalOf[i] IS A SECOND CORPUS-CONTROLLED STRING, and it is quoted
+			// because this reason is an operator-facing line. Unquoted, one refused chunk rendered as THREE
+			// physical log lines — a corpus author who put a newline and `scd: corpus chunk "x" NOT shown to
+			// the model` in an id forged that record verbatim for a chunk nothing dropped, and could bury a
+			// real refusal in noise the same way. `ID` was already right (cmd/scd prints it %q); this is the
+			// same discipline one field over, applied where the string is BUILT rather than where it is
+			// printed, because the printer is an unexported method of package main that no gate can reach
+			// (H-ks-5) and a property no exam can observe is the unreachability this whole unit exists to
+			// undo. Quoting here holds for every sink, including the ones not written yet.
 			dropped = append(dropped, DroppedChunk{
 				ID: c.ID,
-				Reason: "collision inside the known-set (24GROUND-P4, KS-1): this id is the citation form " +
-					"the product already renders for, or the whitespace padding of, the admitted chunk " +
-					canonicalOf[i] + " — admitting both would make one citation string designate two " +
-					"chunks, and the resolver would then refuse a citation of " + canonicalOf[i] +
-					" that is correct. The canonical chunk keeps its place and this one is not shown.",
+				Reason: "collision inside the known-set (24GROUND-P4, KS-1): this id is a citation form the " +
+					"resolver accepts for the admitted chunk " + strconv.Quote(canonicalOf[i]) +
+					" — admitting both would make one citation string designate two chunks, and the " +
+					"resolver would then refuse a citation of that chunk which is correct. The canonical " +
+					"chunk keeps its place and this one is not shown.",
 			})
 		default:
 			known[admitted[i].label] = true

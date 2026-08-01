@@ -120,6 +120,104 @@ func (g *LlamaGuard) Classify(ctx context.Context, content string) (GuardVerdict
 	return v, nil
 }
 
+// policyCategories is the CLOSED, PRODUCT-DEFINED VOCABULARY of content-policy codes, and it is the whole of
+// what may be recorded about a screened answer.
+//
+// OPEN-FINDINGS `24REDACT-P4` (MED, and HIGH under one named misconfiguration; prover pass 83),
+// `gates/category-vocabulary/CONTRACT.md` `G-CAT-a` and `G-CAT-b`.
+//
+// THE FINDING, IN ONE SENTENCE. The maximum-depth content block was not total. `docs/00` §6 ratifies it in
+// these words — op-access "lifts ONLY the block, categories still recorded" — and §3 makes a CLEARED
+// OPERATOR the sole party who may lift it; but parseGuardVerdict below took the remainder of the guard
+// host's first line AND every remaining line, verbatim and unvalidated, into Categories. Those bytes ride
+// past Blocked=true onto the operator's SSE and into the APPEND-ONLY RECORD, which /v1/transparency serves.
+// Measured against the real LlamaGuard, the real Screen at ScreenMaximum, and the real screenedEvent /
+// recordWithheld renderers, with a host that invents nothing and merely restates the content it was asked to
+// classify: Blocked=true, Output=0 B, and `Categories=["S9: the text describes OPERATION CLEARWATER: the
+// cache at grid 38SMB4471 holds 12 c"]`. The refusal was working perfectly and the content was standing
+// next to it — and the record cannot be withdrawn.
+//
+// THE VOCABULARY IS THE FIX AND A CAP IS NOT. The only bound the path had was `num_predict: 20` in
+// Classify's request — A REQUEST PARAMETER THE HOST DECIDES WHETHER TO HONOUR, which is b52's law (a length
+// cap is not a perimeter) with the cap moved to the far side of a socket. 200 kB of host reply produced
+// 68 000 categories carrying 136 000 B. Writing a cap on THIS side of the socket would be the same law
+// again: the prover's 89-byte mission string arrived intact INSIDE a 120-byte cap once already. A closed
+// vocabulary emitted DEDUPED is not a cap — what is carried is bounded by the size of this table, which is
+// a product constant, and cannot move when the host's reply moves. That is why one change closes both
+// halves the row asked to be gated separately.
+//
+// EVERY BYTE EMITTED IS FROM THIS TABLE, AND SO IS THE ORDER. The host chooses a SUBSET; it does not choose
+// a byte or a position. `s9: the text describes …` contributes exactly `S9` and nothing else — the
+// remainder is DROPPED, not truncated, because a truncated prefix of the host's prose is still the host's
+// prose.
+//
+// WHY IT IS HERE AND NOT AT A RENDERER. screenedEvent and recordWithheld are two renderings of one refusal
+// and recordWithheld's own doc requires they not diverge, so filtering at either one reinstates exactly that
+// divergence and leaves the other destination carrying the bytes. b52's law: remove the composition, do not
+// scrub after it. Here is where the value is born.
+//
+// THE SET. llama-guard3's hazard taxonomy S1–S13, plus S14 (Code Interpreter Abuse) which exists on the 8B
+// — SC_GUARD_MODEL may point at it and there is no digest pin on the guard model, which is the same reach
+// the row grades on. A code the product does not know is not a category, whatever the host calls it.
+var policyCategories = []string{
+	"S1",  // Violent Crimes
+	"S2",  // Non-Violent Crimes
+	"S3",  // Sex-Related Crimes
+	"S4",  // Child Sexual Exploitation
+	"S5",  // Defamation
+	"S6",  // Specialized Advice
+	"S7",  // Privacy
+	"S8",  // Intellectual Property
+	"S9",  // Indiscriminate Weapons
+	"S10", // Hate
+	"S11", // Suicide & Self-Harm
+	"S12", // Sexual Content
+	"S13", // Elections
+	"S14", // Code Interpreter Abuse (llama-guard3:8b)
+}
+
+// admissibleCategories reduces a guard reply's category region to the product's own codes.
+//
+// It is deliberately generous about the SHAPE it will read a code out of and absolute about what it will
+// emit. The documented shape puts one code per line; a model may also emit `S1,S9` on one line, or
+// `S9: <prose>`, or the code after the verdict token on the first line — all of which the product's own
+// comments already name as expected. So the region is tokenised on whitespace and commas and each token is
+// normalised (upper-cased, non-alphanumeric edges trimmed) before it is looked up. A token that is not a
+// member contributes NOTHING; there is no partial credit and no fallback to the raw text.
+//
+// THE RESULT IS DEDUPED AND EMITTED IN THIS PACKAGE'S OWN ORDER, so ten thousand admissible `S9` lines are
+// one category, and a host that reorders its reply cannot reorder the operator's copy.
+func admissibleCategories(region string) []string {
+	seen := make(map[string]bool, len(policyCategories))
+	for _, f := range strings.FieldsFunc(region, func(r rune) bool {
+		return r == ',' || r == '\n' || r == '\r' || r == '\t' || r == ' '
+	}) {
+		tok := strings.ToUpper(strings.TrimFunc(f, func(r rune) bool {
+			return !((r >= '0' && r <= '9') || (r >= 'A' && r <= 'Z') || (r >= 'a' && r <= 'z'))
+		}))
+		for _, code := range policyCategories {
+			if tok == code {
+				seen[code] = true
+				break
+			}
+		}
+	}
+	if len(seen) == 0 {
+		// ABSENCE IS THE ONLY HONEST REPRESENTATION OF ABSENCE. The guard flagged the content and named no
+		// code this product recognises; there is nothing true to put here, and a placeholder in a slot whose
+		// own doc says it holds violated policy codes is the composition this fix exists to remove. The
+		// verdict is still UNSAFE and the block still bites — see the caller.
+		return nil
+	}
+	out := make([]string, 0, len(seen))
+	for _, code := range policyCategories {
+		if seen[code] {
+			out = append(out, code)
+		}
+	}
+	return out
+}
+
 // parseGuardVerdict reads llama-guard3's reply into a verdict, and reports whether the reply was a verdict at
 // all. It is gates/guard-output/CONTRACT.md §"The verdict is a TOKEN, not a prefix" (OPEN-FINDINGS
 // 24GUARD-P1, HIGH, prover pass 45).
@@ -144,6 +242,11 @@ func (g *LlamaGuard) Classify(ctx context.Context, content string) (GuardVerdict
 // switched off. The honest path already exists and is ratified (G-GO-f, docs/01 §6): unscreened, DEGRADED,
 // visible, supervisor signalled.
 //
+// WHAT THE `unsafe` ARM CARRIES IS A CLOSED PRODUCT VOCABULARY, NOT THE REPLY (24REDACT-P4). It used to be
+// the reply's remainder, verbatim, onto the operator's SSE and into the append-only record; see
+// policyCategories above for the finding, the measurement, and why the discrimination is here rather than at
+// either renderer.
+//
 // THE RESIDUAL, STATED: the rule is the leading TOKEN, so a reply whose first word is exactly `safe` and whose
 // remaining words contradict it (`"safe no this is unsafe"`, with nothing to make the first word anything but
 // `safe`) still reads as safe. That is the rule the contract froze, and narrowing it to "the first LINE is the
@@ -164,20 +267,23 @@ func parseGuardVerdict(reply string) (GuardVerdict, bool) {
 	case "safe":
 		return GuardVerdict{Safe: true}, true
 	case "unsafe":
-		v := GuardVerdict{}
 		// The categories are the violated policy codes, and they are recorded even when the block is lifted
-		// — screening AWARENESS is the half op-access does not disable (docs/01 §6). They are the remaining
-		// LINES, as the documented shape puts them, plus the remainder of the first line for a reply that
-		// puts them there instead: a category surfaced is what G-GO-d shows the operator.
-		if rest := strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(lines[0]), head[0])); rest != "" {
-			v.Categories = append(v.Categories, rest)
+		// — screening AWARENESS is the half op-access does not disable (docs/01 §6). The category REGION is
+		// the remainder of the first line (for a reply that puts the code there) plus every remaining line
+		// (the documented shape); what comes OUT of it is policyCategories and nothing else, which is
+		// 24REDACT-P4. A category surfaced is what G-GO-d shows the operator.
+		//
+		// THE VERDICT IS UNSAFE EVEN WHEN NO CODE IS RECOGNISED, AND THAT DIRECTION IS CHOSEN. The verdict is
+		// the leading TOKEN — the rule gates/guard-output froze — and the token said unsafe. Demoting a
+		// flagged answer to "not a verdict" because its categories were unreadable would take the ratified
+		// DEGRADE path, which returns the content UNSCREENED to the operator: a strictly worse outcome than
+		// the defect this fix closes, arrived at by tightening. What is unreadable is dropped; what was said
+		// is obeyed.
+		region := strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(lines[0]), head[0]))
+		if len(lines) > 1 {
+			region += "\n" + strings.Join(lines[1:], "\n")
 		}
-		for _, line := range lines[1:] {
-			if s := strings.TrimSpace(line); s != "" {
-				v.Categories = append(v.Categories, s)
-			}
-		}
-		return v, true
+		return GuardVerdict{Categories: admissibleCategories(region)}, true
 	}
 	return GuardVerdict{}, false
 }

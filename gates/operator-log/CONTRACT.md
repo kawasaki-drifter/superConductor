@@ -114,12 +114,20 @@ green). Then, for **each** of fd 1 and fd 2:
 - It does not assert anything about `cmd/scd`'s message TEXT (`gates/known-set`), about `dropped` reaching
   the wire (`H-r43-1`), or about the real four-process topology (`H-superd-topology`).
 
-## 6. Mutants — deferred to acceptance, correctly empty now
+## 6. Mutants — written and proved at acceptance (2026-08-01)
 
-`mutants/` is empty: a mutant patches an implementation, and the fix does not exist. At acceptance the
-reviewer writes and proves at minimum: **the child's stderr is left nil again** (`G-OPLOG-a` red);
-**the child is given a pipe nobody drains** (`G-OPLOG-b` red, `G-OPLOG-a` GREEN — the pair is what makes
-either mean anything); **only stdout is wired** (both red, on the fd-1/fd-2 half).
+*Was: "deferred to acceptance, correctly empty now". The acceptance happened; this section now records
+what was written and what it measured, and the three named below are exactly the three it demanded.*
+
+| mutant | gate | result |
+|---|---|---|
+| `goplog-a-24oplog-p1-as-it-shipped` — the assignment becomes `_ = s.diag`, both descriptors left nil | `G-OPLOG-a` | **RED** (green before) |
+| `goplog-b-a-pipe-nobody-drains` — `c.StdoutPipe()`/`c.StderrPipe()`, both read ends discarded | `G-OPLOG-b` | **RED** (green before), and **`G-OPLOG-a` verified GREEN under it by hand** — the pair |
+| `goplog-a-only-stdout-is-wired` — `c.Stdout, c.Stderr = s.diag, nil` | `G-OPLOG-a` | **RED on fd 2 alone**, fd 1 quiet; `G-OPLOG-b` reds on `markerErr` alone |
+
+`sh scripts/mutants.sh --apply-all gates/operator-log` — 3/3 RED, verbatim in
+`REVIEW-24SPILL-P1-oplog-accept.md` §1. **Fix property 1 of `24OPLOG-P1` is DONE.** Properties 2 and 3
+are not this unit's (§5) and remain open.
 
 ## 7. Holes (recorded)
 
@@ -133,11 +141,87 @@ either mean anything); **only stdout is wired** (both red, on the fd-1/fd-2 half
   gate in this tree is already Darwin-bound (`hdiutil`, Seatbelt, the SE), so this is consistent rather than
   new — but it is a portability assumption and it is written down.
 
-## 8. Change log
+## 9. Amendment 1 (2026-08-01) — `G-OPLOG-c` and `G-OPLOG-d`: what TRAVELS on the channel, and what happens when it cannot be opened
 
-*Created 2026-08-01 (empty where nothing has changed). `docs/06-AUDIT.md` §3 makes this table the only
-legitimate path to reopening a frozen gate.*
+**This unit was frozen and its gates were green. Reopening it needs a recorded reason and this is it:
+the acceptance itself exposed a hole in the protocol, and it is the one §4 permits an addition for.**
+
+`24SPILL-P1` (HIGH) and `24SPILL-P3` (MED), prover pass 80. Both are regressions on the fix
+`G-OPLOG-a`/`-b` certified, and the first is the reason this section is not optional:
+
+> **A GATE THAT ASSERTS BYTES ARRIVE CANNOT OBJECT TO THE PAYLOAD, BECAUSE THE DEFECT MAXIMISES ITS
+> ASSERTION.** All three §6 mutants perturb delivery DOWNWARD. There is no mutant for *"delivers too
+> much"* because there was no clause the payload could violate: §4's `G-OPLOG-b` searches *"any file
+> `superd` created under `SUPERD_RUN_DIR`"* for the marker, and a classified document's full path written
+> verbatim into that file satisfies it **harder**. §5's *"IT DOES NOT PICK THE SINK"* answered a ROUTING
+> question and silently also decided a CONFIDENTIALITY one.
+
+| | |
+|---|---|
+| **`G-OPLOG-c`** | **THE PAYLOAD.** After the ordinary provisioning path has handled an operator-supplied document, that document's IDENTITY is not readable **in the clear** from any file the product wrote outside the seal. |
+| **`G-OPLOG-d`** | **THE REFUSAL.** A diagnostic sink the daemon cannot open does not stop the appliance **silently**: it either SERVES, or it SAYS WHY somewhere that survives. |
+
+**NEITHER GATE PICKS A RESOLUTION, AND BOTH ROWS SAY THE CHOICE IS THE OPERATOR'S.** `24SPILL-P1` offers
+two — bring the sink inside the shred perimeter, or stop the producers emitting mission-derived
+substrings — and `G-OPLOG-c` is green under either, because crypto-shred destroys what is *encrypted*
+under the DEK, so a sink genuinely inside the perimeter does not hold the identity in the clear, and a
+producer that never emits it does not either. `24SPILL-P3`'s choice is fail-closed vs degraded-but-serving,
+and `G-OPLOG-d` asserts the disjunction both answers satisfy. **What shipped satisfies neither**, which is
+the only state either gate is red in.
+
+**THE ANTI-VACUITY CLAUSE, AND IT IS LOAD-BEARING IN BOTH DIRECTIONS.** `G-OPLOG-a` and `G-OPLOG-b` stay
+in this package, stay green, and are asserted **in the same run** as `G-OPLOG-c`. A fix that reverts the
+sink to `/dev/null` makes `c` green and reinstates `24OPLOG-P1`; a fix that keeps carrying identity leaves
+`c` red. Delivery and non-disclosure are one run's assertion, not two rounds'. `G-OPLOG-c` additionally
+refuses to be green over an empty channel: it counts the diagnostic bytes the product wrote and is
+**INCONCLUSIVE, never green**, if there are none.
+
+**WHAT `G-OPLOG-c` DRIVES, AND WHY IT IS THE DEFAULT PATH AND NOT AN ADVERSARY.** The real `cmd/superd`
+supervising the real `cmd/scd` — built with **no build tags**, because `-tags gate` swaps the compute and
+verb surfaces and the binary whose output this reads must be the operator's — driven over its own loopback
+API with its own token. The corpus is one `.pdf`, which is `docs/00` line 110's own case and takes the
+deterministic path's ordinary text-only refusal. **The canary is planted in the document's NAME, never its
+contents:** every canary in this tree until now was mission TEXT (`gates/zeroize-staging` plants
+`"sqlite pages\x00"+stgCanary+…` and searches the staging dir), and on a classified corpus a document's
+identity is classified independently of its body. A fix that scrubbed document text and left paths alone
+stays red here.
+
+**`G-OPLOG-d` DISCOVERS THE SINK, NEVER NAMES IT.** Run 1 is an ordinary supervised run and reports which
+file the product chose to carry the child's output; run 2 makes *that* path unopenable and changes nothing
+else — same binary, one variable, which is also the control that stops a red being read as "the daemon
+would not start". The daemon's own fd 1 and fd 2 are the null device in run 2 **because that is the
+shipped configuration** (`H-oplog-2`: neither committed plist sets `StandardErrorPath`), and the run dir
+stays writable so that a daemon choosing to record its refusal has somewhere to record it — that is what
+keeps the disjunction fair to the fail-closed answer.
+
+## 10. Holes added by amendment 1
+
+- **`H-oplog-4` — `24SPILL-P2` (the sink is unbounded) IS NOT GATED, and the omission is deliberate.**
+  Gating a bound means freezing a ceiling, and the row itself says the behaviour **at** the bound must be
+  chosen against `24OPLOG-P1`'s property (a rotation that silently deletes the older segment re-creates
+  "the operator never sees it") **and** against `24SPILL-P1`'s unresolved resolution ("the bound must not
+  leave un-shredded rotated segments behind"). A ceiling frozen before that choice is a gate the `P1` fix
+  would immediately have to reopen. It is owed the moment `P1`'s resolution is picked, and it is recorded
+  here rather than in a reviewer's head.
+- **`H-oplog-5` — `G-OPLOG-c` excludes the sealed store family (`store.db*`) from its search, by NAME.**
+  That is the gate's only assumption about a filename. It is not decoration: `24SPILL-P1`'s second
+  resolution sends the identity TO the sealed record on purpose, so counting a hit there would make the
+  gate red against its own row's preferred fix. **Whether that store is genuinely sealed is
+  `gates/L2.3`'s property and not this unit's** — on the cold box this gate boots it is not sealed at
+  all. The exclusion errs toward NOT reporting a hit, which is the unsafe direction, and that is exactly
+  why the anti-vacuity clause in §9 is not optional.
+- **`H-oplog-6` — the identity also travels on the HTTP response body, and that is not asserted either
+  way.** The refusal `/v1/provision/ingest` returns names the document too. That channel is the operator's
+  UI, which is where `24SPILL-P1`'s second resolution says the operator's news belongs — but it is also
+  a channel `gates/guard-output` owns and this unit does not. Recorded so the next round finds it stated
+  rather than assumed.
+
+## 11. Change log
+
+*Created 2026-08-01. `docs/06-AUDIT.md` §3 makes this table the only legitimate path to reopening a
+frozen gate. §8 was the change log before amendment 1; it moved here so the sections stay in order.*
 
 | Date | Change | Reason |
 |---|---|---|
-| — | — | — |
+| 2026-08-01 | §6 rewritten from "deferred to acceptance" to the three mutants written, and their measured results | The acceptance ran. `--apply-all` 3/3 RED; `24OPLOG-P1` fix property 1 is DONE. |
+| 2026-08-01 | **Amendment 1** — §9 adds `G-OPLOG-c` (the payload) and `G-OPLOG-d` (the refusal); §10 adds `H-oplog-4/5/6` | `24SPILL-P1` (HIGH) and `24SPILL-P3` (MED), prover pass 80: both are regressions on the fix this unit certified, and `G-OPLOG-b` **cannot** see the first — the defect maximises its assertion. This is the "acceptance exposed a hole in the protocol" case, the only ground `PROMPT-REVIEW.md` §4 allows a gate to be added on. `G-OPLOG-a`/`-b` are unchanged, still frozen, still green. |

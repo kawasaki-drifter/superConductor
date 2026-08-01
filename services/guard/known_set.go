@@ -113,9 +113,14 @@ func KnownSetForContext(chunks []CorpusChunk) (grounding.KnownSet, string, []Dro
 	// PASS 2 — over the survivors of pass 1, and over their LABELS, because the label is what the model is
 	// invited to quote and what `known` is keyed by. A chunk is derived if ANY other admitted chunk is the
 	// canonical id it was obtained from.
+	//
+	// `canonicalOf[i]` is the chunk THIS ONE COLLIDED WITH — the first admitted label it derives from — and
+	// that is all it is. It was read as the survivor until 24GROUND-P7 and as the walk's starting point
+	// until 24GROUND-P8; it is neither. Its one remaining reader is the refusal record's account of what
+	// became of the collision PARTNER, which is a different question from who keeps their place and is
+	// answered below by `shown` rather than by this array alone.
 	derived := make([]bool, len(chunks))
 	canonicalOf := make([]string, len(chunks))
-	derivedFrom := map[string]string{}
 	for i := range chunks {
 		if !admitted[i].ok {
 			continue
@@ -124,29 +129,37 @@ func KnownSetForContext(chunks []CorpusChunk) (grounding.KnownSet, string, []Dro
 			if grounding.DerivedFrom(admitted[i].label, other) {
 				derived[i] = true
 				canonicalOf[i] = other
-				derivedFrom[admitted[i].label] = other
 				break
 			}
 		}
 	}
 
-	// PASS 2b — WHO ACTUALLY KEEPS THEIR PLACE (KS-4, 24GROUND-P7), resolved before a single refusal is
-	// written down, because a record's claim about the survivor is only true or false against the whole
+	// PASS 2b — WHAT A CITATION OF EACH REFUSED ID NOW DESIGNATES (KS-5, 24GROUND-P8), resolved before a
+	// single refusal is written down, because a record's claim is only true or false against the whole
 	// call's outcome and the old one was composed while that outcome was still being decided.
 	//
-	// `canonicalOf[i]` is the first PASS-1 label `i` derives from, and pass 1's labels still hold the chunks
-	// pass 2 is about to drop. Over the chain {X, [X], [[X]]} the record for `[[X]]` named `[X]` as the
-	// chunk that "keeps its place", on the line below the record saying `[X]` went too. Both false, and X —
-	// which really did survive — was named nowhere.
+	// THE RESOLVER ANSWERS IT, AND THAT IS THE WHOLE OF THE FIX. What stood here until 24GROUND-P8 was a
+	// WALK up the derivation chain to the first label still shown — and that answers a DIFFERENT QUESTION
+	// from the one the record asks. The record's claim is "citing this id reaches that chunk". The walk's
+	// answer was "this is who the collision that removed me ultimately left standing". Over the chain
+	// {X, [X], [[X]]} the two come apart: the walk reached X, and a citation of `[[X]]` reaches NOTHING,
+	// because citationForms unwraps ONCE and never closes, so X is not a form of `[[X]]` at all. The
+	// operator was told the content was still recoverable through X. It was not. KS-4 made the id in that
+	// sentence true and left the sentence false (census, prover pass 73: C3 = 329 of 490).
 	//
-	// THIS IS THE ONE PLACE THE PARTITION IS RESTATED, and the restatement is deliberate rather than
-	// overlooked. `shown` answers the same question the switch below answers, over the same two arrays, both
-	// already final; the alternative — building `known` in its own loop first and letting the switch merely
-	// render it — was written, MEASURED, and rejected, because it moves the decision out of the switch and a
-	// defect at the switch then produces a chunk that is SHOWN to the model and RECORDED AS REFUSED at the
-	// same time, which nothing in the tree observes (b42 §4: it turned `g-ks-a-refuse-by-form` vacuous). The
-	// duplication that remains is the one G-KS-d itself watches: if `shown` and the switch ever disagree,
-	// the record names a chunk that is not in `known`, and that is precisely what KS-4 forbids.
+	// The walk could also be wrong the other way, which nothing had measured: `canonicalOf[i]` is the FIRST
+	// pass-1 label `i` derives from, so where that partner is itself dropped and a DIFFERENT form of `i` is
+	// shown, the walk follows the first one's chain straight past the chunk the resolver actually lands on.
+	//
+	// SO THE RELATION IS ASKED OF THE CODE THAT OWNS IT rather than restated beside it — 24GROUND-P5's own
+	// fix arriving at the record. There, DerivedFrom hand-restated citationForms and recognised 10 of the 90
+	// strings the package accepts; a second copy of "what a citation designates" in THIS package is that
+	// defect one package over, and it is the copy that would agree with a wrong implementation.
+	//
+	// IT IS ASKED OF THE RAW CORPUS ID, not of `admitted[i].label`, because the id is what the operator sees
+	// in the record and what a citation would be written as — and because a chunk pass 1 refused has no
+	// label at all while KS-5's second direction still binds its record. For an admitted chunk the two are
+	// the same string (CorpusChunkForContext returns the id as the label).
 	chunkOf := map[string]int{}
 	for i := range chunks {
 		if !admitted[i].ok {
@@ -160,27 +173,67 @@ func KnownSetForContext(chunks []CorpusChunk) (grounding.KnownSet, string, []Dro
 		i, ok := chunkOf[label]
 		return ok && admitted[i].ok && !derived[i]
 	}
+	// THIS IS THE ONE PLACE THE PARTITION IS RESTATED, and the restatement is deliberate rather than
+	// overlooked. `shown` answers the same question the switch below answers, over the same two arrays, both
+	// already final; the alternative — building `known` in its own loop first and letting the switch merely
+	// render it — was written, MEASURED, and rejected, because it moves the decision out of the switch and a
+	// defect at the switch then produces a chunk that is SHOWN to the model and RECORDED AS REFUSED at the
+	// same time (b42 §4, H-b42-4; it also turned g-ks-a-refuse-by-form vacuous). G-KS-f gates that state as
+	// of r42 — but the state being gated is a reason to keep the single switch, not a licence to add a
+	// second decision beside it.
+	//
+	// `kept` is a PROJECTION of `shown`, never a second decision, and BOTH directions of a disagreement with
+	// the switch are gated rather than argued: a label here and not there makes the record name a chunk this
+	// call did not return (G-KS-d arm 1), and a label there and not here makes the record fall silent where
+	// a citation does reach a survivor (G-KS-e arm 1(b) and arm 2). ResolveCitation's codomain is exactly
+	// this set, so nothing below can name anything outside it.
+	kept := grounding.KnownSet{}
+	for _, label := range labels {
+		if shown(label) {
+			kept[label] = true
+		}
+	}
 	survivor := make([]string, len(chunks))
 	survivorFound := make([]bool, len(chunks))
-	for i := range chunks {
-		if derived[i] {
-			survivor[i], survivorFound[i] = survivingCanonical(canonicalOf[i], derivedFrom, shown)
-		}
+	for i, c := range chunks {
+		survivor[i], survivorFound[i] = grounding.ResolveCitation(c.ID, kept)
 	}
 
 	known := grounding.KnownSet{}
 	var context strings.Builder
 	var dropped []DroppedChunk
 	for i, c := range chunks {
+		// KS-3 (24GROUND-P6) AND KS-5 (24GROUND-P8) MEET HERE, ONCE. The id a record is about to name is a
+		// SECOND corpus-controlled string, and both recording branches below may name it, so it is escaped
+		// exactly once and in the place that knows this string is destined for an operator-facing LINE.
+		// Composing it here rather than in each branch is what keeps ONE escaping decision in the file: two
+		// call sites are two chances for the next one to be hand-rolled, which is the defect
+		// g-ks-c-hand-roll-the-quoting models.
+		named := ""
+		if survivorFound[i] {
+			named = strconv.Quote(survivor[i])
+		}
 		switch {
 		case !admitted[i].ok:
 			// H-b40-1: CorpusChunkForContext reports admitted=false and not WHY, so this reason states the
 			// fact observed and no more. Re-asking CitableID/Screen here to name the field would be a second
 			// copy of a decision already made, and a reason that drifts from its decision is worse in an
 			// operator's record than a reason that is merely short.
+			//
+			// KS-5's SECOND DIRECTION BINDS THIS BRANCH TOO, and that is why it is here rather than only one
+			// case down. The obligation is over refusal RECORDS, not over collision records: a chunk the
+			// SCREEN refused can still have an id that a citation resolves through — plant `[X]` beside `X`
+			// with tainted text and `[X]` never reaches pass 2 at all, while a citation of `[X]` goes on
+			// designating `X`. Staying silent there costs the operator the same fact for the same reason.
+			// The clause is careful to claim only what is true: the resolved chunk is a DIFFERENT chunk that
+			// this call kept, never a place this one's text went.
+			reason := "the guard did not admit this chunk for the model context (not an identifier, or the screen refused its id or its text)"
+			if survivorFound[i] {
+				reason += ". A citation of this id designates " + named + ", which this call did keep — a different chunk, not this one's text."
+			}
 			dropped = append(dropped, DroppedChunk{
 				ID:     c.ID,
-				Reason: "the guard did not admit this chunk for the model context (not an identifier, or the screen refused its id or its text)",
+				Reason: reason,
 			})
 		case derived[i]:
 			// KS-3 (24GROUND-P6): the survivor's id IS A SECOND CORPUS-CONTROLLED STRING, and it is quoted
@@ -198,6 +251,13 @@ func KnownSetForContext(chunks []CorpusChunk) (grounding.KnownSet, string, []Dro
 			// this loop, because a claim about who kept their place cannot be composed honestly by a loop
 			// that is still deciding it.
 			//
+			// KS-5 (24GROUND-P8): AND THE CLAIM MADE ABOUT THAT ID MUST BE TRUE OF THE RESOLVER. "The chunk
+			// that keeps its place is K" is read by an operator the only way it can be read — these two
+			// collided, the content is still reachable through K, stop looking — so it may be said only
+			// where a citation of THIS id really does designate K. Pass 2b asks ResolveCitation exactly
+			// that, so the sentence below is now a rendering of the resolver's own answer rather than a
+			// second account of it.
+			//
 			// AND THE SENTENCE HAD TO CHANGE WITH THE ID, because naming the root in the old sentence would
 			// have swapped one false claim for another: `[[X]]` is a citation form of `[X]` and NEVER of `X`
 			// (citationForms: ONE UNWRAP, NEVER A CLOSURE). So the collision partner is described and the
@@ -207,17 +267,25 @@ func KnownSetForContext(chunks []CorpusChunk) (grounding.KnownSet, string, []Dro
 				"would make one citation string designate two chunks, and the resolver would then refuse a " +
 				"citation of that chunk which is correct. "
 			if survivorFound[i] {
-				reason += "The chunk that keeps its place is " + strconv.Quote(survivor[i]) +
+				reason += "The chunk that keeps its place is " + named +
 					" and this one is not shown."
 			} else {
-				// A REFUSAL TO CLAIM, NOT A GUESS, and it is why the walk returns a second value rather than
-				// a best effort. Nothing reaches here today — the relation is antisymmetric by strict length
-				// decrease — but that is a property of api/grounding, asserted THERE and depended on HERE,
-				// and a record is the one place in this unit where being wrong is silent. If the chain ever
-				// stops reaching a chunk that stayed, the operator is told less rather than told something
-				// false.
-				reason += "The chunk that keeps its place cannot be named: the chunk this one collides " +
-					"with was itself not shown, and following that back did not reach a chunk that stayed."
+				// A REFUSAL TO CLAIM, NOT A GUESS, and 24GROUND-P8 is what made this branch REACHABLE. It
+				// was written for a dead end the antisymmetry argument said could not happen; the live case
+				// is the chain's leaf, where a citation of `[[X]]` designates nothing at all because the
+				// acceptance rule unwraps once. A record is the one place in this unit where being wrong is
+				// silent, so where the claim cannot be made truthfully the operator is told less rather than
+				// told something false.
+				//
+				// THE PARTNER CLAUSE IS ASSERTED FROM `shown`, NOT FROM THE ABSENCE OF A KEEPER. It is a
+				// different fact — what became of the chunk this one collided with — and it is the
+				// actionable half: it tells the operator the whole chain went, rather than leaving them to
+				// infer it. Saying it only when the code has established it is docs/04 #14 read forwards.
+				reason += "The chunk that keeps its place cannot be named: a citation of this id designates " +
+					"no chunk this call kept."
+				if !shown(canonicalOf[i]) {
+					reason += " The chunk this one collides with was itself not shown."
+				}
 			}
 			dropped = append(dropped, DroppedChunk{ID: c.ID, Reason: reason})
 		default:
@@ -229,30 +297,17 @@ func KnownSetForContext(chunks []CorpusChunk) (grounding.KnownSet, string, []Dro
 	return known, context.String(), dropped
 }
 
-// survivingCanonical follows the derivation chain from `start` to the first label that is SHOWN, and reports
-// whether it got there. It is the whole of KS-4's mechanism (24GROUND-P7).
+// THE WALK THAT STOOD HERE IS GONE (24GROUND-P8), and its absence is the fix rather than a tidy-up.
 //
-// IT TERMINATES BY grounding's ANTISYMMETRY, AND IT DOES NOT TRUST IT. DerivedFrom(a, b) implies
-// len(b) < len(a) — every citation form but the citation itself is strictly shorter — so the chain is a
-// strictly decreasing sequence and cannot cycle. That argument lives in another package, which is exactly
-// the kind of dependency that a later change breaks without anybody hearing about it, so the loop is bounded
-// by the size of the relation as well. A bound that can only be hit by a broken invariant still gets tested
-// (known_set_internal_test.go) — an untested fail-safe is a comment.
+// `survivingCanonical` followed the derivation chain from the collision partner to the first label still
+// shown, and it was the whole of KS-4's mechanism. KS-5 is the discovery that it answered the wrong
+// question: the record's claim is about what a CITATION of the refused id designates, and the chain's root
+// is not that — `citationForms` unwraps ONCE, so over {X, [X], [[X]]} the walk reached X while a citation of
+// `[[X]]` reaches nothing. Pass 2b now asks grounding.ResolveCitation, which is the code that owns the
+// question, so there is no second traversal of the relation in this package to keep in step with it.
 //
-// `shown` IS PASSED IN RATHER THAN RE-DERIVED, so the only statement of the partition is its caller's and
-// this function cannot drift from it independently. It is also what makes the dead end reachable from a
-// test: the fail-safe below is unreachable through the product today and would otherwise be prose.
-func survivingCanonical(start string, derivedFrom map[string]string, shown func(string) bool) (string, bool) {
-	label := start
-	for steps := 0; steps <= len(derivedFrom); steps++ {
-		if shown(label) {
-			return label, true
-		}
-		next, ok := derivedFrom[label]
-		if !ok {
-			return "", false
-		}
-		label = next
-	}
-	return "", false
-}
+// WHAT WENT WITH IT: the `derivedFrom` map, which existed only to be walked, and the bound-and-fail-safe
+// this comment used to argue for. The termination argument that made the walk safe lived in api/grounding
+// (DerivedFrom is antisymmetric by strict length decrease) and was depended on here — the cross-package
+// obligation H-b42-3 names. That dependency is now discharged by deletion: there is no loop left to
+// terminate. H-b42-3 itself is NOT closed, because the same relation still decides who is dropped.

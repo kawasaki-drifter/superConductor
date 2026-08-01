@@ -6,6 +6,7 @@ package guard
 // missed; a fix at one site is a hypothesis about a CLASS, so the class gets measured.
 
 import (
+	"strconv"
 	"strings"
 	"testing"
 
@@ -45,14 +46,43 @@ func censusIDs() []string {
 	return out
 }
 
-// TestKS4CensusOverTriples asks KS-4 of every triple: no refusal record's REASON may name a corpus id that
-// is not in the known-set the same call returned. The ID field is excluded deliberately — it is the refused
-// chunk's own id and carries no claim about a survivor (H-b42-1).
-func TestKS4CensusOverTriples(t *testing.T) {
+// censusNames reports whether a record NAMES an id, and it reads the product's OWN escaping rather than the
+// raw id. That is the whole difference between this helper and `G-KS-d`'s `ksdNames`, and the difference is
+// forced — MEASURED HERE, not reasoned (H-b43-6).
+//
+// Over the padded corpus {" Y", "  Y", "[  Y]"} the record for `[  Y]` correctly names `"  Y"`, which is the
+// unique chunk `ResolveCitation("[  Y]", known)` reaches. A raw substring test reads that record as ALSO
+// naming `" Y"` — admitted, in `known`, and NOT the resolver's target — so KS-5(a) fires on a product that
+// is right. `H-r42-1` says a proxy's error direction belongs to the quantifier it is used under; the extra
+// clause it needs is that it belongs to the PREDICATE too. Under `G-KS-d` arm 1 the spurious name must
+// merely be in `known`, and it is, so the bias is safe. Under KS-5(a) the named id must be THE TARGET, and a
+// spurious admitted name that is not the target fails it. Same ∀, same proxy, opposite outcome.
+//
+// A gate may not do this — the escaping is the builder's choice and `H-r41-2` is why `ksdNames` must not
+// freeze one. A census of my own fix may, and must, or it measures its own proxy.
+func censusNames(d DroppedChunk, id string) bool {
+	return strings.Contains(d.Reason, strconv.Quote(id))
+}
+
+// TestKS4AndKS5CensusOverTriples asks BOTH obligations of every triple.
+//
+//	KS-4  no refusal record's REASON may name a corpus id absent from the known-set the same call returned.
+//	      The ID field is excluded deliberately — it is the refused chunk's own id and carries no claim
+//	      about a survivor (H-b42-1).
+//	KS-5  (a) every admitted id a record names must be the one ResolveCitation reaches from the refused id;
+//	      (b) wherever ResolveCitation reaches an admitted chunk, the record must name it.
+//
+// THE TWO ARE MEASURED IN ONE SWEEP BECAUSE THE SECOND WAS INVISIBLE UNDER THE FIRST. At the parent commit
+// this census reported C1 = 0 misattributions over the whole space — KS-4 held everywhere — while prover
+// pass 73 counted 329 records whose SENTENCE was false. A census that measures the obligation the last round
+// closed will keep saying yes; the point of adding (a) and (b) here is that the NEXT one has to survive both
+// at once, over ids nobody chose as a fixture.
+func TestKS4AndKS5CensusOverTriples(t *testing.T) {
 	ids := censusIDs()
 	t.Logf("census space: %d ids", len(ids))
 
 	var triples, dropping, records, misattributions, named int
+	var falseClaims, silentClaims, resolvable int
 	for i := 0; i < len(ids); i++ {
 		for j := i + 1; j < len(ids); j++ {
 			for k := j + 1; k < len(ids); k++ {
@@ -69,32 +99,55 @@ func TestKS4CensusOverTriples(t *testing.T) {
 				dropping++
 				records += len(dropped)
 				for _, d := range dropped {
+					target, reaches := grounding.ResolveCitation(d.ID, known)
 					namesASurvivor := false
 					for _, c := range chunks {
-						if c.ID == d.ID || !strings.Contains(d.Reason, c.ID) {
+						if c.ID == d.ID || !censusNames(d, c.ID) {
 							continue
 						}
-						if known[c.ID] {
-							namesASurvivor = true
+						if !known[c.ID] {
+							misattributions++
+							t.Errorf("KS-4 violated: the reason for %q names %q, not in known=%v\n  corpus: %q\n  %s",
+								d.ID, c.ID, known, []string{ids[i], ids[j], ids[k]}, d.Reason)
 							continue
 						}
-						misattributions++
-						t.Errorf("KS-4 violated: the reason for %q names %q, not in known=%v\n  corpus: %q\n  %s",
-							d.ID, c.ID, known, []string{ids[i], ids[j], ids[k]}, d.Reason)
+						namesASurvivor = true
+						if !reaches || target != c.ID {
+							falseClaims++
+							t.Errorf("KS-5(a) violated: the reason for %q names %q and a citation of it "+
+								"resolves to (%q, %v)\n  corpus: %q\n  %s",
+								d.ID, c.ID, target, reaches, []string{ids[i], ids[j], ids[k]}, d.Reason)
+						}
 					}
 					if namesASurvivor {
 						named++
+					}
+					if reaches {
+						resolvable++
+						if !censusNames(d, target) {
+							silentClaims++
+							t.Errorf("KS-5(b) violated: a citation of %q resolves to %q and the record names "+
+								"it nowhere\n  corpus: %q\n  %s",
+								d.ID, target, []string{ids[i], ids[j], ids[k]}, d.Reason)
+						}
 					}
 				}
 			}
 		}
 	}
-	t.Logf("triples=%d dropping=%d records=%d misattributions=%d records-naming-a-survivor=%d",
-		triples, dropping, records, misattributions, named)
+	t.Logf("triples=%d dropping=%d records=%d | KS-4 misattributions=%d records-naming-a-survivor=%d | "+
+		"KS-5 resolvable-records=%d false-claims=%d silent-claims=%d",
+		triples, dropping, records, misattributions, named, resolvable, falseClaims, silentClaims)
 	if dropping == 0 {
 		t.Fatal("the census dropped nothing anywhere — it is measuring nothing")
 	}
 	if named == 0 {
 		t.Fatal("no record anywhere named a survivor: KS-4 held vacuously, which is the anti-vacuity failure")
+	}
+	// ANTI-VACUITY FOR KS-5 ITSELF. Direction (a) is satisfied perfectly by a record that names nobody, and
+	// direction (b) is satisfied perfectly if no refused id ever resolves. If either count is zero, this
+	// census agreed with the fix instead of testing it.
+	if resolvable == 0 {
+		t.Fatal("no refused id anywhere resolved to a survivor: KS-5 held vacuously in both directions")
 	}
 }

@@ -84,8 +84,9 @@ func TestRevealIsTheOnlyWayOut(t *testing.T) {
 	if got := Wrap(secret).Reveal(); got != secret {
 		t.Errorf("Reveal did not return the value: %q", got)
 	}
-	if n := Wrap(secret).Len(); n != len(secret) {
-		t.Errorf("Len = %d, want %d", n, len(secret))
+	// And the rendering carries the count 24SPILL-P1's resolution asks for, without an exported accessor.
+	if want := fmt.Sprintf("%d bytes", len(secret)); !strings.Contains(fmt.Sprintf("%v", Wrap(secret)), want) {
+		t.Errorf("the rendering does not carry %q", want)
 	}
 }
 

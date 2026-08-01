@@ -103,9 +103,11 @@ func (r Ref) String() string { return fmt.Sprintf("%v", r) }
 // boot. It is what lets a withheld log line and the operator's UI refer to the same thing.
 func (r Ref) Handle() string { return r.handle }
 
-// Len is the byte count. `24SPILL-P1`'s own resolution sanctions it — "the operator gets a COUNT and an
-// opaque handle" — and it is what tells a reader that the channel carried something rather than nothing.
-func (r Ref) Len() int { return len(r.value) }
+// There is deliberately no exported Len: the count `24SPILL-P1`'s resolution asks for ("the operator gets
+// a COUNT and an opaque handle") is already in Format's rendering, so an exported accessor would have no
+// caller — and A03 could not tell anyone, because its scan is blind to exported METHODS (a03-method-
+// blindspot, measured at 34 by prover pass 75). An export the tree's own detector cannot see is one the
+// author has to decline by hand.
 
 // Reveal returns the mission-derived value itself.
 //

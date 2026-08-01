@@ -2415,3 +2415,79 @@ tripwires sat unexecuted behind a label nobody re-tested.
 
 **Process:** three rows appended, no `Status` touched, no existing row edited. No `gates/` file and no
 product file written. Detail: `AUDIT-FINDINGS-2026-08-01-PROVER67.md`.
+
+2026-08-01 58763342 — **prover pass 68.** Accepted since `6a8fa275`: `24EXAM-P2` + `24RUN-P12`
+(`226cbbd9`, 79/79 RED). Also probed: `24RUN-P13` (`a3002f8a`), built and NOT accepted, but it is the
+code the repository is running. **Four rows appended: `24EXAM-P4`, `24RUN-P14`, `24GROUND-P2`,
+`24INTENT-Q4`.** Copy method corrected per 67's `24PROVER-P1`: `rsync -a` (working tree AND `.git`),
+which satisfies both arms of the clone-vs-untracked conflict at once.
+
+**§1 `24EXAM-P4` — the lane rule cannot say "I could not answer", so it says "accepted".**
+`drive.sh:91-93` builds a three-way fail-safe on the words *"ANYTHING ELSE IS THE RULE FAILING TO
+ANSWER, and is never read as 'no'"*. `check-gates-protected.sh`'s only `exit 2` is `usage()` — a
+malformed *invocation*, never an unavailable *answer* — and no `drive.sh` call site can malform one,
+so **`drive.sh:100-105` is unreachable and git failure renders as `exit 0` = ACCEPT.** MEASURED three
+ways (`--range` bad revs, outside a repo ×2 modes) and, reachably, on a **corrupt `.git/index`** —
+the residue a killed git leaves, which `drive.sh:116-118` records as having bitten this repo three
+times. End to end with `gates_touched()` verbatim over an untracked `gates/D0/x_test.go`: *"guard
+PASSED the prover"*. Eleven `g02*` mutants all perturb *which paths match* or *whether drive asks*;
+none perturbs *whether the rule can answer* — the probe set is a partition of "which paths" and "no
+answer" is not in it. New gate axis, not a re-aim.
+
+**§2 `24RUN-P14` — same class, one file over, in code accepted-pending.** `exam_residue_scan`
+`:161-166` returns 0 = CLEAN when `git rev-parse HEAD` is empty, and its comment asserts that means
+*"No commits at all"* — a claim the code cannot verify, since an unreadable HEAD is indistinguishable
+from an unborn one. Measured: fixture with a buried residue + a vanished HEAD ref → rc 0 while
+`git log` still shows the residue. Reach is LOW and stated as such — `drive.sh`'s branch check
+`:133-137` shadows it; filed because §1 and §2 are one defect class in two files.
+
+**§3 `24GROUND-P2` — THE ONE PRODUCT FINDING, AND IT IS THE ANSWER VERB.** `TestG13a` returns
+`class="ungrounded"` against a corpus that contains the answer, **5 runs out of 9**. Three full L1.3
+suites: FAIL `G13a`, FAIL `G13j`, FAIL `G13a` — 12/13 each, a different arm each time. Suspecting
+load, ran `G13a` alone six times: **ok·FAIL·FAIL·ok·ok·FAIL. Not load, not ordering — 3/6 in
+isolation.** Envelope kind and producer identity assert clean every time, so the stack is up and the
+real model served; only grounding varies. **Not a laundering failure** — the tier observers held in
+all three runs — but `docs/00` §2's ANSWER failing half the time. **Pass 67 (mine) recorded "gates/L1.3
+13/13 PASS live" — one sample of a coin flip, entered in this log as proof.** The instrument property
+owed: *a LIVE gate whose subject is a sampled model may not be certified from a single execution.*
+
+**Tripwires: ALL FIVE EXECUTED, none inherited** (second consecutive pass). Seal fails closed
+(`provision` 5.1s · `provision-dek` · `provision-reopen` 35.7s · `loadverify`) · sandbox denies
+network (`TestG12a`, 0.46s, re-run under `-v` so execution is proven not assumed) · provenance never
+launders (`G13b`/`G13d`/`G13e`/`G13k` PASSED in **all three** L1.3 runs — the laundering property is
+the one part of that suite that is stable) · record append-only (`retraction`, `heal`, `SPINE/s1…s6`)
+· no unauthenticated loopback read (`wire`, `verbs`, `verb-injection`, `bounded-read`). **Read
+tripwire 3 carefully: the property HELD three times; §3 is a different property in the same suite.
+This table does not say "L1.3 green".**
+
+**Cleared (§6):** `24RUN-P13`'s printed remediation works end to end (bare `--exam-clear` refuses rc 1;
+`--dismiss <sha>` closes rc 0; detector green after) · `--exam-clear`'s controls survive six attacks,
+including the HEAD refusal being genuinely unreachable by `--dismiss` · the detector survives the
+corrupt index that defeats §1, because it asks the repository not the worktree — the contrast that
+makes §1 an asymmetry rather than a general complaint · `.git/index.lock` alone does NOT defeat the
+rule · `chmod 000` worktree dir does NOT · dubious-ownership did NOT reproduce · `H-b37-2` verified
+arithmetically: **exactly one** residue in the live whole history (`cf0d1d0a`), zero since the bound.
+
+**Probe classes:** six. **Falsify a stated fail-safe by removing the thing it depends on** (new) →
+§1, §2, the richest of the pass. **Execute the remediation the tool prints** (re-aimed from 67) →
+held. **Attack a new control's escape hatch** (new — `--dismiss` is the first deliberate escape this
+instrument has shipped) → held on six probes. **Re-derive a staleness marker** (standing) → paid
+again, but on a tripwire *result* rather than a *label*: §3 exists only because I ran L1.3 three times
+instead of copying 67's "13/13". **Test the SET a round declined to test** → C7. **Seam probe** →
+§1 is the join between the rule and drive.sh's rc dispatch, owned and gated by neither. *Coverage
+note, the uncomfortable one:* five of six classes were aimed at the instrument, because that is where
+the accepted work was and because — per §0 — that is what my compressed context thinks this project
+is. **The most serious finding came from the tripwire checklist, the one part of the method that does
+not depend on my judgement about where to look.** Second consecutive pass where the mechanical guard
+out-produced the reasoned probe selection.
+
+**§4b RUN this pass (last at 64).** §0: **my working summary of the project had drifted to the exam**
+— the product invariants survived in my context only as tripwire labels — recorded as the first
+finding, per §4b's own instruction to check the prover before the units. `24INTENT-Q4` appended:
+**28 commits and two calendar days since product code last moved** (`bed6488d`, `24SEC-8`), every one
+of them the loop working on the loop; the chain reaches `docs/00` only via `docs/03` §2, which is
+legitimate, while `docs/00` §6's frozen v1.0 completion set — written with the reason *"without a
+frozen definition, 'done' is decided by fatigue"* — did not move. Question for Dave, not a lane.
+
+**Process:** four rows appended, no `Status` touched, no existing row edited. No `gates/` file and no
+product file written. Detail: `AUDIT-FINDINGS-2026-08-01-PROVER68.md`.

@@ -586,8 +586,15 @@ func (e *corpusReadError) Error() string {
 }
 
 // Unwrap keeps errors.Is/As working through the withholding: the CAUSE is not withheld, only the identity.
-// An operator diagnosing this needs to know it was a missing table or an IO error, and that half is
-// product-fixed text from the driver.
+// An operator diagnosing this needs to know it was a missing table or an IO error.
+//
+// ⚠️ THIS COMMENT USED TO GIVE A REASON, AND THE REASON WAS FALSE (`24SPILL-P7`, prover pass 82). It said
+// the cause was safe to disclose because it is "product-fixed text from the driver". `database/sql`
+// composes the OFFENDING COLUMN VALUE into a Scan error with `%q` whenever the destination is numeric, so
+// the cause was product-fixed text WITH A CORPUS CELL INSIDE IT — and the withheld identity and the
+// disclosed cell arrived in the same log line. **The claim was not wrong about the code; it was wrong
+// about `database/sql`, which nobody had read.** What makes it true now is intCell below, not the driver's
+// good manners: the cause is safe because no destination on this path is numeric any more.
 func (e *corpusReadError) Unwrap() error { return e.err }
 
 func corpusReadFailure(op, identity string, cause error) error {

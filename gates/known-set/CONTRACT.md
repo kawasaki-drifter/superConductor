@@ -226,6 +226,69 @@ output. Every arm in this unit asks it of a **PAIR**, where the canonical member
 question cannot fail. Same shape as `H-b41-1` one round earlier and one level down, where a too-wide relation
 was asked of ids ALONE — **a property gated at a level where its failure mode cannot occur is not gated.**
 
+### 3c-bis. AMENDED r42, at the acceptance — the width of `G-KS-d` arm 1 is now a stated cost with an escape
+
+**`G-KS-d` arm 1 forbids a record from naming a DROPPED id in ANY role, which is wider than KS-4** — KS-4
+constrains the id named **as the surviving canonical**. `H-b42-2`, disclosed by the builder rather than
+inherited from a substring test, and **upheld**.
+
+**THE WIDTH IS FORCED BY THE PROXY, AND THE DIRECTION IS NOT NEGOTIABLE.** A free-text substring test cannot
+see ROLES. It also cannot be flipped into a requirement: `X` is a substring of `[X]`, so the pre-KS-4 record —
+which named `[X]` and nothing else — would have satisfied *"some named id is in `known`"* **on the finding
+itself**. Only the prohibition can fail on the defect, so only the prohibition is gated, and the cost is that
+the strictly more informative record b42 describes (*"a form of `[X]`, which was itself refused; the chunk
+that keeps its place is `X`"*) is refused by the exam though KS-4 permits it.
+
+**THE ESCAPE IS PRE-AUTHORISED IN SHAPE AND IT IS NOT A GATE TO ROUTE AROUND.** A builder who wants to name a
+dropped chunk in a non-survivor role must carry the survivor claim **structurally** — §4 already permits
+`DroppedChunk` to gain fields — and that is a **contract amendment plus a gate arm that reads the field
+exactly**, requested in a `## HOLES` entry, not a widening of `Reason` that quietly makes arm 1 vacuous.
+`H-r41-2` anticipated the field and called the substring test *"deliberately false-POSITIVE-bearing, because
+that direction can only make the assertion harder to satisfy"*: **that sentence is now known to be
+arm-dependent and it is corrected in `H-r42-1`.** It is true under arm 1's universal quantifier and FALSE
+under arm 2's existential — where the same bias made the anti-vacuity arm itself vacuous, measured.
+
+## 3d. FROZEN — the obligation, fourth reading (added r42, 2026-08-01)
+
+**KS-5. A REFUSAL RECORD'S CLAIM MUST BE TRUE OF THE RESOLVER, NOT MERELY OF THE ID IT NAMES.**
+
+**Whenever a refusal record names an admitted chunk `K` for a refused id `R`, `ResolveCitation(R, known)` must
+return `(K, true)` against the known-set that same call returns; and whenever `ResolveCitation(R, known)`
+returns some `(K, true)`, the record must name `K`.**
+
+**WHY KS-4 WAS NOT ENOUGH, AND IT IS THE SAME LESSON ONE CLAUSE FURTHER IN.** KS-4 landed and worked — the
+named id is now the chunk that really kept its place, **C1 = 0 over 3,428,425 triples** (prover pass 73, 275
+ids, 75× the builder's own space), and the dead-end fail-safe is confirmed unreachable 0/3.43M. What survives
+is the **sentence around the id**. Over the chain `{X, [X], [[X]]}` the record for `[[X]]` says this id *"is a
+citation form the resolver accepts for another chunk admitted from this same retrieval"* and that the chunk
+keeping its place is `X` — while **`DerivedFrom("[[X]]", "X")` is `false`** (the product's own collision
+relation: these two never collided, because `citationForms` unwraps ONCE and never closes) and
+**`ResolveCitation("[[X]]", known)` is `("", false)`** (a citation of the refused id reaches nothing at all).
+**CENSUS: C3 = 329** records where citing the refused id does not reach the named keeper, **C2 = 337** where
+the partner the sentence calls *"admitted"* was itself not shown.
+
+> **A REFUSAL PRESENT IS NOT A REFUSAL REACHED; A REASON PRESENT IS NOT A REASON TRUE; A REASON WHOSE NOUN IS
+> TRUE IS NOT A REASON WHOSE CLAIM IS TRUE.** Law #1 of this project, now three levels up, and the third level
+> was bought by a round that fixed the second and shipped the first two intact.
+
+**THE HARM IS THE ONE THE UNIT EXISTS TO UNDO, REACHED BY A DIFFERENT ROUTE.** An operator debugging *"why is
+my valve document never cited?"* is told the reservoir chunk kept its place; the natural reading is *they
+collided, the content is still reachable through that one, stop looking*. All three are false. `docs/00` §5 —
+they cannot build software — is why they cannot find that out, and `verbs.go:353` cites that line against
+precisely this.
+
+**IT IS DERIVED FROM THE RESOLVER, WHICH IS THE POINT.** The record's claim is *"citing this id reaches that
+chunk"*, so the obligation is stated over `ResolveCitation` rather than over `DerivedFrom` restated beside it
+— `24GROUND-P5`'s own law (a relation stated over the wrong domain) arriving at the record, and pass 70's
+warning that a gate re-implementing the relation would agree with a wrong implementation.
+
+**IT DOES NOT REOPEN `H-b40-2` AND IT DOES NOT REOPEN KS-4.** Nothing new is frozen about which chunks go, and
+the id KS-4 names is correct and stays. **Route is the builder's**: making the claim true where it can be made
+(the second direction is what forbids discharging this by silence), or **naming nobody and saying that the
+chunk this one collided with was itself not shown** — the branch KS-4 already built — where it cannot.
+**ANTI-VACUITY IS ALREADY MEASURED, so the honest-silence route cannot be taken everywhere:** 490 pair records
+name a keeper with **0 violations** of this property today, and `G-KS-e` arm 2 asks exactly that.
+
 ## 4. FROZEN — the signature
 
 **The set-level decision has no reachable home, and that is the whole reason this finding was not gateable.**
@@ -316,6 +379,13 @@ r39 recorded as *a gate must not hand-build the known-set*, arriving by a differ
 | **`G-KS-b`** (KS-2) | every generated form of the victim's id, planted as a chunk id and then cited, both axes varied | the accepted-form axis does not narrow · no form-shaped id is refused ALONE · no planted accepted form silences the victim · the act at both assembly sites · **(r41) a form the resolver does NOT accept still survives the PAIR** |
 | **`G-KS-c`** (KS-3) | a canonical id carrying a newline and a forged `scd:` line | a refusal record cannot forge operator lines · and the refusal is still attributable |
 | **`G-KS-d`** (KS-4) | the CHAIN `{X, [X], [[X]]}` — the first fixture in this unit above two chunks | no refusal record names a DROPPED chunk as the survivor · and over an ordinary collision the record still names one that really survived |
+| **`G-KS-e`** (KS-5) | the same CHAIN, and the ordinary PAIR — both asked of `ResolveCitation` against the known-set the same call returned | a named keeper is the chunk a citation of the refused id REACHES · a reachable keeper is NAMED · and over an ordinary collision the record makes the claim and the claim is true |
+
+**`G-KS-e` IS RED AT `6a309916` AND THAT IS THE FINDING** (`24GROUND-P8`, r42). Runtime red in a package that
+compiles, so the fifteen mutants certified at the `24GROUND-P7` acceptance keep their baselines; **it carries
+no mutant until it is green** (`H-r38-4`), the fourth deliberate `MISSING` this unit has run. **Arm 1 fires
+exactly once** — on the `[[X]]` record — while the `[X]` record of the same fixture satisfies BOTH directions,
+so the arm was observed discriminating rather than merely failing (r39: read the arms, never the pass).
 
 **`G-KS-d` IS RED AT `ce283bf7` AND THAT IS THE FINDING** (`24GROUND-P7`). It is a RUNTIME red in a package
 that compiles, so `G-KS-a`/`G-KS-b`/`G-KS-c` keep their green baselines and the 13/13 mutant pass of
@@ -399,10 +469,27 @@ narrowing what the resolver accepts. Narrowing below the floor is a **contract a
   is the unit's own precedent (`g-ks-a-admit-collision` / `-report`, r40) and it is recorded rather than
   presented as two independent certifications.
 
+- **`H-r42-1` (r42) — A PROXY'S ERROR DIRECTION IS A PROPERTY OF THE QUANTIFIER, NOT OF THE PROXY, and this
+  file asserted otherwise for one round.** `H-r41-2` justified `ksdNames`'s substring bias on the ground that
+  a spurious extra name *"can only make the assertion harder to satisfy, never easier"*. **True under arm 1's
+  ∀; false under arm 2's ∃** — and arm 2 is the anti-vacuity arm, so the bias hollowed out precisely the arm
+  written to stop KS-4 being discharged by silence. **MEASURED at this acceptance in a throwaway clone**, with
+  the removed `d.ID` term put back: `g-ks-d-name-nobody` goes from RED to **ok (VACUOUS)**, and an EMPTY
+  `Reason` passes arm 2 as well. The general rule: **when a proxy is used under both quantifiers in one file,
+  its safe direction must be argued twice, and one of the two arguments will be wrong.**
+- **`H-r42-2` (r42) — `G-KS-d` arm 1 and `G-KS-e` arm 1 read `Reason` as free text and cannot see ROLES**, so
+  KS-4 is gated by a prohibition wider than itself and KS-5 by an agreement narrower than the sentence. Both
+  are stated over the ids a record NAMES; neither can distinguish *"the chunk that keeps its place is K"* from
+  *"the chunk this one collided with was K"*. §3c-bis states the escape (carry the claim structurally, amend
+  the contract, read the field exactly). **The residue this leaves is real and is named here rather than in a
+  comment: a record could satisfy both obligations and still be misleading in prose neither arm parses** —
+  which is `H-ks-5`'s unreachable emitter one level up, and the reason `24OPLOG-P1` matters more than either.
+
 ## Change log
 
 | Date | Change | Reason |
 |---|---|---|
+| 2026-08-01 (r42, acceptance) | **`24GROUND-P7` ACCEPTED — 15/15 mutants RED.** `G-KS-d` arm 1 REPAIRED (`H-b42-1` upheld: the `\|\| strings.Contains(d.ID, id)` term is gone), the two KS-4-rotted `g-ks-c-*` mutants RE-ANCHORED, and `g-ks-d-name-the-partner` + `g-ks-d-name-nobody` written. **KS-5 FROZEN (§3d) and `G-KS-e` authored — RED at `6a309916`.** §3c-bis added; `H-r42-1`, `H-r42-2` added; `H-b42-2` upheld with a pre-authorised escape. | **`H-b42-1`, handed back rather than routed around, and RIGHT.** `d.ID` is the REFUSED chunk's own id and `"[[X]]"` contains `"[X]"`, so arm 1 failed for EVERY possible composition of the reason — **unsatisfiable without reopening `H-b40-2`**. Measured three ways by b42 in a clone, differentially by prover pass 73, and re-measured here before the edit. **TWO MORE DEFECTS IN THE SAME TERM:** the prose promised the arm skips a name that is *"the refused chunk itself"* while the code implements whole-string `c.ID == d.ID`, **and in a chain those differ, which IS the bug** (prover 73, law #16); and **the term made arm 2 VACUOUS** — measured here, an empty `Reason` passed the anti-vacuity arm through `d.ID`'s own substring. **`24GROUND-P8`** (prover 73): KS-4 made the named id true and **the sentence around it is still false** — `DerivedFrom("[[X]]","X")=false`, `ResolveCitation("[[X]]",known)=("",false)`, C3=329/C2=337 — and `G-KS-d` **passes over its own witness**, because it asserts the truth of the NOUN and nothing about the CLAIM. |
 | 2026-08-01 (r41, second act) | **KS-4 FROZEN (§3c) and `G-KS-d` authored** — RED at `ce283bf7`, arm 1 on the finding and arm 2 green. `H-r41-1`, `H-r41-2`, `H-r41-3` added. | **OPEN-FINDINGS `24GROUND-P7`** (LOW, prover pass 72). KS-1 asks that a refusal be RECORDED and KS-3 that the record not be corpus-WRITABLE; **neither asks that what it SAYS is true**, and `G-KS-c` is that gap made executable — arm 1 counts lines, arm 2 is satisfied by `d.ID` itself. Thirteen certified mutants are blind because **a mutant cannot red what no arm asserts**, and **no arm anywhere assembles a CHAIN** (`H-ks-4`, admitted before the code existed). Measured over `{X, [X], [[X]]}`: the record names the dropped intermediate `[X]` as the chunk that "keeps its place" and the real survivor `X` is named nowhere. **Not a regression** (196/15,292 at HEAD vs 79/6,649 at the parent, rate flat) and **not `H-b40-2` reopened** — it constrains the NAMING only. |
 | 2026-08-01 (r41) | **`G-KS-b` LEG 4 ADDED** — *a form the resolver does NOT accept survives the PAIR* — with a FIXED ceiling (`[[X]]` must not designate `X`) above a MEASURED complement (3,969 generated forms at HEAD). **§3b's closure warning CORRECTED**: it claimed the trap "reds `G-KS-a` arm 4", which is FALSE. `H-b41-2` recorded against the mutant discipline and `g-ks-a-silent-drop` re-anchored. | **`H-b41-1`, and the addition at acceptance is licensed by the acceptance itself.** b41 applied the closure (D3, D3b) and measured **every gate in the tree GREEN while a legal corpus id is refused for its shape** — so the contract's coverage claim was a false specification of its own gate. The structural cause is general and is why no amount of care in the existing arms would have found it: **over-refusal by FORM is a property of ONE id and was asked of one-chunk corpora where nothing can be dropped; collision is a property of a PAIR and every paired assertion was about the VICTIM.** Nothing asked that the NEWCOMER survives. **A relation that is too NARROW was gated (leg 2, `24GROUND-P5`); a relation that is too WIDE was gated at a level where its failure mode cannot occur** — and a relation only ever refuses IN COMPANY. r40's law from the other side: *ask each property at the level it lives at.* |
 | 2026-08-01 (r40) | **`G-KS-a` arms 1, 2 and 4 REPAIRED**; **KS-2 and KS-3 frozen**; `G-KS-b` and `G-KS-c` authored (RED at `f9171b91`); §4's `DroppedChunk` amended to permit additional fields; `H-ks-5`, `H-ks-6` added and `H-b40-2` adopted. | **Arms 1+2 were VACUOUS — they passed on the unfixed product** because their "honest miss" control was **the plant alone**, and a known-set holding only `[victim]` resolves `[victim]` TO ITSELF, so the control shipped `class=measured` footnoted to the attacker's chunk (builder `H-b40-6`, re-measured here by mutant `g-ks-a-admit-collision`). **Arm 4 did not fail a form policy** though its message said it did (`H-b40-7`), and **its classification of three plant shapes was wrong in two of three**, which would have forbidden KS-2's repair once the missing assertion was added. **A GATE AUTHORED RED-BY-COMPILE HAS NEVER BEEN OBSERVED AGAINST ITS OWN FINDING** — it carries no mutant, so it goes from *red because the signature is missing* straight to *green because the fix landed* with nothing in between. This unit is the first evidence for that law and the repair is what the mutants now certify. New obligations: **OPEN-FINDINGS `24GROUND-P5`** (prover pass 71) and **`24GROUND-P6`**. |

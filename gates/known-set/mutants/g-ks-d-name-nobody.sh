@@ -18,10 +18,16 @@
 #
 # THIS MUTANT ALSO CERTIFIES THE r42 REPAIR OF `ksdNames` (H-b42-1, third defect). Until r42 the helper read
 # `d.ID` as a NAMING, and in arm 2's PAIR fixture `d.ID` is `[X]` — which CONTAINS `X`, the survivor — so
-# arm 2 was satisfied THROUGH THE REFUSED CHUNK'S OWN ID and would have stayed green over this mutation, and
-# over an empty reason too. Measured: with that term restored this mutant goes VACUOUS. The anti-vacuity arm
-# was itself vacuous, and nothing in the round that authored it could see that, because a gate with no
-# mutant is a claim.
+# arm 2 was satisfied THROUGH THE REFUSED CHUNK'S OWN ID. MEASURED, not reasoned, in a throwaway clone at
+# `6a309916` with that one term put back:
+#
+#     this mutation applied, gate as repaired (r42)  --- FAIL   (the control: arm 2 bites)
+#     this mutation applied, `d.ID` term restored     ok         VACUOUS
+#     g-ks-c-empty-the-reason applied, term restored  ok         VACUOUS — an EMPTY Reason passed arm 2
+#     g-ks-c-empty-the-reason applied, gate as r42   --- FAIL
+#
+# The anti-vacuity arm was itself vacuous, in the exact way it was written to forbid one field over, and
+# nothing in the round that authored it could see that — because a gate with no mutant is a claim.
 #
 # TWO ANCHORS, BOTH PRE-CHECKED (`H-b41-2`). The `strconv` import cannot stay once its only use goes.
 set -eu

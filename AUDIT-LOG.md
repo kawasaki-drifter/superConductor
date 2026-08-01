@@ -2717,3 +2717,98 @@ avoid. **Unreachable-by-prover, stated:** driving a full ask end-to-end against 
 probe that would measure b50's `verbs.go` fix as an EFFECT rather than as an obligation (`H-ks-5`, and the
 builder's own §5.2, from the other side). Toolchain go1.26.4, all verdicts RUN not READ. `/tmp/p81` destroyed,
 no spawned process outlived the pass. See `AUDIT-FINDINGS-2026-08-01-PROVER81.md`.
+
+## 2026-08-01 — PROVER PASS 83 (`28763723`, out-of-loop, unit = reviewer round **r49** + builder round **b52**)
+
+**Two findings, from two probe classes new to this log — and neither is a `24SPILL` row, which is itself the
+result.** ⚠️ *Housekeeping first: **pass 82 left no `AUDIT-LOG` entry** (it wrote
+`AUDIT-FINDINGS-2026-08-01-PROVER82.md` and its OPEN-FINDINGS rows, and committed as `943af747`). This log is
+how the next prover finds their starting sha, so the gap is worth closing by whoever owns it.*
+
+**§1 `24REDACT-P4`** (MED, and HIGH under one named misconfiguration; BUILDER, gate first REVIEWER) — **THE
+MAXIMUM-DEPTH CONTENT BLOCK IS NOT TOTAL.** `docs/00` §6 ratifies this mechanism in these words —
+*"operationalMode lifts **ONLY the block**, categories still recorded"* — and §3 makes a **cleared** operator
+the sole party who may lift it. But `parseGuardVerdict` takes the remainder of the first line **and every
+remaining line** of the guard host's reply, verbatim and unvalidated, into `Categories`. MEASURED through the
+real `LlamaGuard`, real `Screen` at `ScreenMaximum`/`operationalMode=false`, and the real
+`screenedEvent`/`recordWithheld` renderers, against a fake host that **does not invent a canary** — it reads
+the content it was asked to classify out of the request and echoes a fragment back after the `unsafe` token,
+which is what a general model does when it explains itself: **`Blocked=true`, `Output="" (0 B)`,
+`Note="guardrail withheld…"` — and `Categories=["S9: the text describes OPERATION CLEARWATER: the cache at
+grid 38SMB4471 holds 12 c"]`, on BOTH the operator's `screened` event AND in the record body.** The refusal
+is working perfectly and the content is standing next to it. **The control bites** — `unsafe\nS9`, the shape
+`llama-guard3:1b` actually emits, yields `["S9"]`, clean — so this is the parser's widening, not chatty
+models. **And the product applies no bound of its own:** the only bound is `num_predict: 20`, **a request
+parameter the HOST decides whether to honour** — b52's own law (*a length cap is not a perimeter*) with the
+cap moved to the far side of a socket. 200 B / 20 kB / 200 kB of host reply → **3 / 254 / 2532 categories
+carrying 234 B / 19 812 B / 197 496 B**, `Blocked=true` and `Output=0 B` in all three. **The durable leg is
+the RECORD:** `recordWithheld`'s own comment asserts *"THE WITHHELD TEXT NEVER ENTERS THE RECORD.
+/v1/transparency serves Envelope.Body verbatim … which is 24REDACT-P2 exactly"* — the claim about the SURFACE
+is true (verified: `handleTransparency`→`writeJSON`, no filtering) and the claim about the RECORD is false,
+and the record is APPEND-ONLY so it cannot be withdrawn. **WHY THE GATE AND ITS MUTANT BOTH MISS IT: THE
+DEFECT MAXIMISES THE GATE'S ASSERTION** — `g_guard_verdict_test.go:145` fails when `len(v.Categories)==0` and
+`G-GO-d` asserts categories are *recorded*; both are LOWER bounds and the unit has no upper bound anywhere,
+so the more of the reply reaches `Categories` the greener the gate, and **no mutant here can express "carries
+too much" because no clause says what a category may CONTAIN** (`24GROUND-P4`'s shape — the gate and the
+attack agree). Second reason, a SEAM: the CONTENT is decided in `services/guard`, the DESTINATION in
+`cmd/scd`, and neither unit owns *"what may a category contain, given where it goes"*. **b52's census 1b
+cleared it in one line and that exclusion is CORRECT for the durable channel — I re-verified it (C1); it was
+asked "does this reach `target.log`?" and was silent about the two channels this row is on. AND IT IS THE
+AXIS b52's OWN FIX HELD FIXED:** `24SPILL-P6` withheld all three sites where `Classify` composes an ERROR out
+of the host's reply and held the SUCCESS path constant, so the same bytes from the same response body are
+withheld when the parse FAILS and carried verbatim when it SUCCEEDS. **Reach stated honestly: NOT reachable
+under the shipped, correctly-provisioned loadout** — via `SC_GUARD_MODEL`, which `verbs_prod.go:93` reads
+from the environment with **no digest pin on the guard model or its endpoint** unlike the reasoning models,
+and which `content_ollama.go:142` names as a configuration the product must not brick under, so it EXPECTS
+it. **§2 `24SPILL-P8`** (LOW, **latent, zero live reach today and it should stay LOW**; BUILDER) — **the class
+`24SPILL-P7` FROZE is narrower than the mechanism it names.** `intCell`'s doc and `c11942a7`'s correction
+both state it as *"whenever the destination is NUMERIC"*. MEASURED, a poisoned `INTEGER` cell into each
+destination type through the real driver: **`*bool` → `sql/driver: couldn't convert "SECRET-CELL-VALUE-…"
+into type bool` — THE CELL, DISCLOSED, AND A BOOL IS NOT NUMERIC**, through a different composer
+(`driver.Bool.ConvertValue`/`%v`) than the numeric branch (`%q`). `*string` measured clean, which confirms
+§1c's other half. The gate is GREEN and **correct** — no bool destination exists on the corpus read path
+(verified: `Retrieve` 7 strings + 3 `intCell`, `chunkSources` 1 string + 3 `intCell`) — **and a gate cannot
+fail on a member of a class that has no instance yet.** What is wrong is the rule frozen in the doc comment
+of the type that exists to enforce it, three commits after this repo paid for exactly that shape
+(`c11942a7`). Fix shape: **state the class by what is SAFE** (*not a string, not a `sql.Scanner`* — closed
+and checkable) rather than by what leaks, which is an open list of stdlib paths. **TRIPWIRES ALL FIVE
+EXECUTED, none unreachable, no staleness:** seal `gates/provision-dek` ok 0.358s · sandbox
+`TestG12a_NetworkDeniedByEnforcement` **PASS 0.10s** · non-laundering `gates/L2.1` ok 0.308s + LIVE in the
+live tree `TestG13b` PASS 1.61s / `TestG13e` PASS 1.56s · append-only `gates/L2.2` ok 0.423s · loopback
+traversal `TestGStoreI_TraversalTagFailsClosed` PASS. ⚠️ **AN EIGHTH FALSE-GREEN ROUTE, CAUGHT IN MY OWN
+PASS:** my first tripwire-2 invocation used `-tags gate` and read `ok superconductor/gates/L1.2 0.275s [no
+tests to run]` — `g12_sandbox_live_test.go` is `//go:build livegate`, **not `gate && livegate` and not
+`gate`**, so the file never compiled. The recorded gotcha (*`gates/L1.3` needs `-tags 'gate livegate'`, not
+`livegate` alone*) has a **mirror image: `gates/L1.2`'s sandbox tripwire needs `livegate`, and `gate` alone
+silently skips it** — two adjacent tripwires, each reading `ok` under the other's tag. *Cleared (do not
+re-run blind):* **C1** `ScreenOutcome`/`verdict.Categories` never reach the durable channel — b52's census 1b
+is CORRECT, no log call in the child takes an outcome or a verdict, and the guard's only two log calls are
+fixed prose and `"err", err` (withheld by `guardHostError`); **§1 is therefore NOT a `24SPILL` row and I did
+not file it as one** · **C2** `24SPILL-P7`'s destination census is COMPLETE for the current SELECT, which is
+why §2 is graded latent rather than inflated · **C3** `*string` destinations do not compose the cell value,
+so the string columns incl. `IngestTime` are correctly outside the class · **C4** `/v1/transparency` serves
+`Envelope.Body` verbatim, no filtering on the path · **C5** the shipped guard's documented shape is clean ·
+**C6** `guardHostError` withholds on all three arms b52 named. Probe classes (7): **⭐ CROSS THE FIX'S *ERROR*
+AXIS ONTO ITS *SUCCESS* AXIS (new — produced §1; when a fix enumerates every site where a foreign value is
+composed into an ERROR, ask what happens to the same bytes when the operation SUCCEEDS — a parsed reply reads
+as structured and here the parser constrained the leading token and nothing else)** · **⭐ MEASURE THE
+COMPOSER, NOT THE PRODUCT'S SUMMARY OF IT (new — produced §2; b52's own postmortem was "it was wrong about
+`database/sql`, which nobody had read", so read it AND EXECUTE IT across every destination type, not only the
+ones the product currently uses — the rule a fix freezes is itself a falsifiable claim)** · test the property
+a COMMENT asserts · re-check the prior clearance that licenses a sweep's completeness · trace the fix's new
+artefacts against the disclosure perimeter · prove the bound is the PRODUCT's and not the remote peer's ·
+tripwire execution. ⚠️ *Coverage: §4b's full intent pass NOT run (pass 80 ran it; slower cadence, and nothing
+in r49/b52 changes the justification chain) — but I DID run its self-check, re-reading `docs/00` §3 and §6
+from the file before judging §1, and my working summary did not disagree with it; the file turned out to be
+§1's anchor rather than a correction to me.* **Standing debt, now owed a FOURTH time: `gates/L2.2`'s own
+append-only surface has been seen only through tripwire 4 since pass 78.** Findings rate did not fall (2
+findings from 2 new classes), so this is not exhaustion. **I deliberately did NOT re-run b52's own evidence**
+— the 4 gates, 3 mutants and differential rot census are the reviewer's, and the prover agreeing with the
+loop is the failure this role exists to avoid — **and I did not adjudicate `H-b52-2`** (the `CheckRedirect`
+call), noting only that it trades a speculative leak for a **fail-open**, since a 3xx now degrades the guard
+and `Screen`'s degrade path passes output UNSCREENED; that is a sentence for the review, not a finding.
+**Unreachable-by-prover, stated:** driving a real `llama-guard3:1b` to measure whether the live model ever
+emits off-format text of its own accord (§1's third reachability leg) — a claim about a model's output
+distribution, which I cannot bound from here. Toolchain go1.26.4, all verdicts RUN not READ. `/tmp/p83` and
+`/tmp/p83mech` destroyed, no spawned process outlived the pass. See
+`AUDIT-FINDINGS-2026-08-01-PROVER83.md`.

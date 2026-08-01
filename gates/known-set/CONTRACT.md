@@ -146,9 +146,26 @@ antisymmetry survives, and `gates/L3` 5/5 + `gates/verb-cite` + `G-KS-a` stay gr
 property, never the code, and the route is the builder's.**
 
 **⚠️ THE TRANSITIVE CLOSURE IS THE WRONG ANSWER AND I WROTE IT FIRST.** Recursing the normalisation makes
-`[[X]]` reachable from `X` and drops it — over-refusal, and it reds `G-KS-a` arm 4 and the builder's own
-tests. The relation must stop where `resolutionCandidates` stops. **Measured, not reasoned; I reasoned it and
-was wrong (r40 §5).**
+`[[X]]` reachable from `X` and drops it — over-refusal. The relation must stop where `resolutionCandidates`
+stops. **Measured, not reasoned; I reasoned it and was wrong (r40 §5).**
+
+> **⚠️ CORRECTED 2026-08-01 (r41), AND THE CORRECTION MATTERS MORE THAN THE WARNING.** This paragraph used to
+> continue *"and it reds `G-KS-a` arm 4 and the builder's own tests."* **THE FIRST HALF WAS FALSE.** Builder
+> b41 applied the mutation both ways — the closure inside the shared enumeration (D3) and inside `DerivedFrom`
+> alone, which is what r40 actually described (D3b) — and **MEASURED: `gates/known-set` 10/10 GREEN,
+> `gates/L3` 5/5 GREEN, `gates/verb-cite` GREEN.** A legal corpus id refused for its SHAPE, and every gate in
+> the tree green. Only the builder's own unit test caught it (b41 §4).
+>
+> **A SENTENCE IN A FROZEN CONTRACT THAT SAYS "AND THE GATE CATCHES THIS" IS A SPECIFICATION OF THE GATE.**
+> It is not commentary: it is the sentence a builder reads to decide a trap is already held, and b41 records
+> nearly taking it. r40's own law — *a gate's PROSE is load-bearing even where its assertions are not* — was
+> earned by a wrong CLASSIFICATION; this is the same law with a wrong **coverage claim**, and the coverage
+> claim is the more dangerous of the two because nothing executes it.
+>
+> **THE ARM IS NOW WRITTEN**: `G-KS-b` leg 4 (`H-b41-1`). It asks the property the whole unit was missing —
+> *an id the resolver does NOT accept as a citation of the victim must still be admitted when planted beside
+> it* — and it carries a FIXED ceiling as well as a measured complement, because the closure widens what the
+> product accepts and would otherwise classify its own witness out of scope.
 
 **KS-3. THE REFUSAL RECORD IS NOT CORPUS-WRITABLE.**
 
@@ -256,7 +273,7 @@ r39 recorded as *a gate must not hand-build the known-set*, arriving by a differ
 
 | arm | input | required |
 |---|---|---|
-| **`G-KS-b`** (KS-2) | every generated form of the victim's id, planted as a chunk id and then cited, both axes varied | the accepted-form axis does not narrow · no form-shaped id is refused ALONE · no planted accepted form silences the victim · the act at both assembly sites |
+| **`G-KS-b`** (KS-2) | every generated form of the victim's id, planted as a chunk id and then cited, both axes varied | the accepted-form axis does not narrow · no form-shaped id is refused ALONE · no planted accepted form silences the victim · the act at both assembly sites · **(r41) a form the resolver does NOT accept still survives the PAIR** |
 | **`G-KS-c`** (KS-3) | a canonical id carrying a newline and a forged `scd:` line | a refusal record cannot forge operator lines · and the refusal is still attributable |
 
 **`G-KS-b`'s form axis is MEASURED, not listed.** The gate asks the product which forms it accepts against a
@@ -313,5 +330,6 @@ narrowing what the resolver accepts. Narrowing below the floor is a **contract a
 
 | Date | Change | Reason |
 |---|---|---|
+| 2026-08-01 (r41) | **`G-KS-b` LEG 4 ADDED** — *a form the resolver does NOT accept survives the PAIR* — with a FIXED ceiling (`[[X]]` must not designate `X`) above a MEASURED complement (3,969 generated forms at HEAD). **§3b's closure warning CORRECTED**: it claimed the trap "reds `G-KS-a` arm 4", which is FALSE. `H-b41-2` recorded against the mutant discipline and `g-ks-a-silent-drop` re-anchored. | **`H-b41-1`, and the addition at acceptance is licensed by the acceptance itself.** b41 applied the closure (D3, D3b) and measured **every gate in the tree GREEN while a legal corpus id is refused for its shape** — so the contract's coverage claim was a false specification of its own gate. The structural cause is general and is why no amount of care in the existing arms would have found it: **over-refusal by FORM is a property of ONE id and was asked of one-chunk corpora where nothing can be dropped; collision is a property of a PAIR and every paired assertion was about the VICTIM.** Nothing asked that the NEWCOMER survives. **A relation that is too NARROW was gated (leg 2, `24GROUND-P5`); a relation that is too WIDE was gated at a level where its failure mode cannot occur** — and a relation only ever refuses IN COMPANY. r40's law from the other side: *ask each property at the level it lives at.* |
 | 2026-08-01 (r40) | **`G-KS-a` arms 1, 2 and 4 REPAIRED**; **KS-2 and KS-3 frozen**; `G-KS-b` and `G-KS-c` authored (RED at `f9171b91`); §4's `DroppedChunk` amended to permit additional fields; `H-ks-5`, `H-ks-6` added and `H-b40-2` adopted. | **Arms 1+2 were VACUOUS — they passed on the unfixed product** because their "honest miss" control was **the plant alone**, and a known-set holding only `[victim]` resolves `[victim]` TO ITSELF, so the control shipped `class=measured` footnoted to the attacker's chunk (builder `H-b40-6`, re-measured here by mutant `g-ks-a-admit-collision`). **Arm 4 did not fail a form policy** though its message said it did (`H-b40-7`), and **its classification of three plant shapes was wrong in two of three**, which would have forbidden KS-2's repair once the missing assertion was added. **A GATE AUTHORED RED-BY-COMPILE HAS NEVER BEEN OBSERVED AGAINST ITS OWN FINDING** — it carries no mutant, so it goes from *red because the signature is missing* straight to *green because the fix landed* with nothing in between. This unit is the first evidence for that law and the repair is what the mutants now certify. New obligations: **OPEN-FINDINGS `24GROUND-P5`** (prover pass 71) and **`24GROUND-P6`**. |
 | 2026-08-01 | Unit created. KS-1 frozen; `guard.KnownSetForContext`, `guard.CorpusChunk`, `guard.DroppedChunk` frozen as signatures; `G-KS-a` authored (4 arms, RED — does not compile). | **OPEN-FINDINGS `24GROUND-P4`** (MEDIUM, prover pass 70). The precondition of a frozen obligation is chosen by the attacker: one planted chunk whose id is `CiteLabel(victim)` deletes the victim's citability, ANSWER downgrades, REPORT prints `UNKNOWN`, `Validate` reports 0 violations in both arms. Own directory because the gate cannot compile until the signature lands, and a compile-red inside `gates/L3/l33` would decertify that unit's 12 mutants. |

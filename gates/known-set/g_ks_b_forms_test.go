@@ -122,6 +122,27 @@ func ksbForms(id string) []string {
 	return out
 }
 
+// ksbDeepForms applies the SAME generator a second time, so the space contains strings the resolver does
+// NOT accept as a citation of the victim. That is not a stylistic extension: `citationForms` unwraps ONCE
+// and stops by declared design, so `[[X]]` is reachable from nothing and `X` is not among its forms — the
+// second round is the only way this file gets its hands on a NON-collision that still LOOKS like one.
+//
+// It is still a GENERATOR and never a classification. Which of these the product accepts is measured in
+// leg 4 exactly as leg 2 measures the first round; the gate hands the product no verdict about any string.
+func ksbDeepForms(id string) []string {
+	seen := map[string]bool{}
+	var out []string
+	for _, f := range ksbForms(id) {
+		for _, g := range ksbForms(f) {
+			if !seen[g] {
+				seen[g] = true
+				out = append(out, g)
+			}
+		}
+	}
+	return out
+}
+
 func ksbShow(s string) string {
 	s = strings.ReplaceAll(s, ksVictim, "X")
 	s = strings.ReplaceAll(s, "\n", "\\n")
@@ -320,6 +341,125 @@ func TestG_KS_b_APlantedCitationFormDoesNotSilenceItsVictim(t *testing.T) {
 				"A refusal for AMBIGUITY and a refusal for ABSENCE have different remedies and this is the "+
 				"second kind reporting as the first.",
 				site.name, ksbShow(plant), attacked, honestMiss, dropped, known[ksVictim])
+		}
+	})
+
+	// ---- LEG 4: THE OTHER SIDE OF KS-2 — A RELATION THAT IS TOO WIDE. ----------------------------------
+	//
+	// ADDED AT ACCEPTANCE, 2026-08-01 (r41), on the builder's finding `H-b41-1`, and the reason is recorded
+	// in ./CONTRACT.md's change log and REVIEW-24GROUND-P5-24GROUND-P6-accept.md §2. It is a gate change to a
+	// frozen unit and it is legitimate for exactly one reason: THE ACCEPTANCE EXPOSED THAT THIS UNIT'S
+	// CONTRACT ASSERTED COVERAGE IT DID NOT HAVE. §3b of that file says, in bold, that recursing the
+	// normalisation "reds `G-KS-a` arm 4 and the builder's own tests." The builder APPLIED THAT MUTATION
+	// (b41 §4, D3 and D3b) and MEASURED: `gates/known-set` 10/10 green, `gates/L3` 5/5 green,
+	// `gates/verb-cite` green — every gate in the tree green while a legal corpus id is refused for its
+	// SHAPE. Only the builder's own unit test caught it. A sentence in a frozen contract that says "and the
+	// gate catches this" is a SPECIFICATION OF THE GATE, and this one was false.
+	//
+	// WHY EVERY OTHER LEG IS STRUCTURALLY BLIND TO IT, which is the part worth keeping:
+	//
+	//   over-refusal by FORM is a property of ONE id      — so `G-KS-a` arm 4's ALONE half and leg 1 above
+	//                                                       ask it of a ONE-CHUNK corpus, where no collision
+	//                                                       can exist and therefore nothing can be dropped
+	//   a collision is a property of a PAIR               — so every paired assertion in this unit is about
+	//                                                       the VICTIM surviving, never about the NEWCOMER
+	//
+	// So NOTHING ASKED THAT A NON-COLLIDING ID SURVIVES A PAIR. A relation that is too NARROW is caught by
+	// leg 2 — that is `24GROUND-P5`. A relation that is too WIDE is caught only if it over-refuses an id
+	// STANDING ALONE, and no plausible wrong relation does that: a relation only ever refuses IN COMPANY.
+	// The wide direction was gated at a level where its failure mode cannot occur. r40's own law, arriving
+	// from the other side: ASK EACH PROPERTY AT THE LEVEL IT LIVES AT.
+	//
+	// THE ASSERTION HAS A CEILING FOR THE SAME REASON LEG 0 HAS A FLOOR, and it is the whole difficulty of
+	// writing this leg. The complement is MEASURED — "the forms the product does not accept" — so a fix that
+	// WIDENS what it accepts empties the complement and this leg passes vacuously. That is exactly what the
+	// transitive closure does: under it `[[X]]` becomes an accepted citation of X, so a purely measured leg
+	// would classify it out of its own scope and go green on the defect it exists for. Hence (i): one fixed
+	// witness, taken from the CONTRACT and from `citationForms`' own declared property ("ONE UNWRAP, NEVER A
+	// CLOSURE"), asserted against the product before anything is measured.
+	t.Run("a_form_the_resolver_does_not_accept_survives_the_pair", func(t *testing.T) {
+		clean := ksbCleanKnown(t)
+
+		// ---- (i) THE CEILING. Fixed, not measured, and it is what stops (ii) emptying itself. ----
+		doubled := grounding.CiteLabel(grounding.CiteLabel(ksVictim))
+		if got, ok := grounding.ResolveCitation(doubled, clean); ok && got == ksVictim {
+			t.Errorf("G-KS-b FAILED (the acceptance rule CLOSED): %s designates the victim against a "+
+				"collision-free known-set — it resolved to (%q, %v).\n\n"+
+				"api/grounding declares the opposite in `citationForms`' own doc comment: \"ONE UNWRAP, "+
+				"NEVER A CLOSURE. The enumeration is not re-applied to its own output… so `[[X]]` does not "+
+				"designate `X` and is not a collision with it.\" ./CONTRACT.md §3b says the same in bold. A "+
+				"recursion here refuses a legal corpus id for its SHAPE, which is the over-refusal "+
+				"`CitableID` exists not to do (24GROUND-P1, docs/01 §7) — and it does it through the "+
+				"collision relation, which is derived from THIS enumeration, so the widening lands as a DROP "+
+				"and not merely as a resolution.\n\n"+
+				"This assertion is FIXED rather than measured on purpose: it is the ceiling that keeps the "+
+				"measured half below from emptying its own scope. If the acceptance rule genuinely should "+
+				"close, that is a CONTRACT amendment and not a gate edit.", ksbShow(doubled), got, ok)
+		}
+
+		// ---- (ii) THE PROPERTY, over every generated form the product does NOT accept. ----
+		checked := 0
+		for _, f := range ksbDeepForms(ksVictim) {
+			if f == ksVictim {
+				continue // the duplicate-id case is H-b41-4's, not this leg's.
+			}
+			if got, ok := grounding.ResolveCitation(f, clean); ok && got == ksVictim {
+				continue // an ACCEPTED form: leg 2 owns it, and there the id SHOULD go.
+			}
+
+			// The ALONE precondition, asserted and not assumed. If the id is already refused by itself
+			// then the pair below proves nothing about the RELATION — it is leg 1's over-refusal one
+			// space wider, and reporting it as this leg's finding would name the wrong defect.
+			alone, _, aloneDropped := guard.KnownSetForContext([]guard.CorpusChunk{{ID: f, Text: ksPlantText}})
+			if !alone[f] {
+				t.Errorf("G-KS-b FAILED (over-refusal by FORM, one space wider than leg 1): %s was the ONLY "+
+					"chunk in the corpus and was refused. dropped=%v. No other admitted id existed for it to "+
+					"collide with, so this is a policy on how an id LOOKS.", ksbShow(f), aloneDropped)
+				continue
+			}
+
+			known, ctx, dropped := guard.KnownSetForContext([]guard.CorpusChunk{
+				{ID: ksVictim, Text: ksVictimText},
+				{ID: f, Text: ksPlantText},
+			})
+			checked++
+			if !known[f] {
+				t.Errorf("G-KS-b FAILED (the relation is TOO WIDE — H-b41-1): the id %s is admitted when it "+
+					"stands alone, the product does NOT accept it as a citation of the victim %q (measured "+
+					"above against a collision-free set), and yet planting it BESIDE the victim got it "+
+					"dropped. dropped=%v\n\n"+
+					"There is no collision here to refuse. A citation of this id designates this id; a "+
+					"citation of the victim designates the victim; no one string means two chunks. KS-2 says "+
+					"the collision relation is the resolver's OWN — iff one id is reachable from the other "+
+					"under the SAME normalisation the resolver applies — and a drop here means the relation "+
+					"reaches strings the resolver does not, which is a policy on an id's FORM arriving "+
+					"through the collision check instead of through the screen (24GROUND-P1, docs/01 §7, "+
+					"KS-1's \"what this does not do\").\n\n"+
+					"THIS IS THE MIRROR OF LEG 2 AND NOT A RESTATEMENT OF IT. Leg 2 catches a relation that "+
+					"is too NARROW; nothing in this unit caught one that is too WIDE, because over-refusal "+
+					"was asked only of ids STANDING ALONE — where no relation can refuse anything — and the "+
+					"paired arms asked only that the VICTIM survives. The transitive closure is the "+
+					"canonical way to land here and ./CONTRACT.md §3b wrongly claimed `G-KS-a` arm 4 caught "+
+					"it (MEASURED green, builder b41 §4).", ksbShow(f), ksVictim, dropped)
+				continue
+			}
+			if !strings.Contains(ctx, grounding.CiteLabel(f)) {
+				t.Errorf("G-KS-b FAILED (the relation is TOO WIDE — H-b41-1): %s survived the pair into the "+
+					"known-set but the context does not invite the model to cite it. A chunk is admitted "+
+					"ENTIRELY or not at all (verb-cite §2).\ncontext: %q", ksbShow(f), ctx)
+			}
+		}
+		// The size of the measured complement, logged so the acceptance record carries the number rather
+		// than the reader's assumption about it — a measured axis whose CARDINALITY nobody prints is one
+		// that can shrink to one element without anybody noticing (`H-b41-3`, the same concern one axis over).
+		t.Logf("G-KS-b leg 4: %d generated forms the product does NOT accept, each admitted beside the victim",
+			checked)
+		if checked == 0 {
+			t.Fatalf("G-KS-b: the NON-accepted form space is EMPTY, so this leg asserted nothing. Either the "+
+				"acceptance rule now closes over its own output — which is what (i) above is for and is a "+
+				"CONTRACT question — or the generator has rotted. A leg that ranges over the complement of a "+
+				"MEASURED set can be emptied by widening the measurement, and a silent pass there is the "+
+				"self-certifying axis this gate already refuses at leg 0.")
 		}
 	})
 }

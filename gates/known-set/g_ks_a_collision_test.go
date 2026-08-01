@@ -151,8 +151,29 @@ func ksReportRecord(t *testing.T, known grounding.KnownSet) ksRecord {
 }
 
 // ksGrounds reports whether the victim's fact survived as a cited, measured claim — KS-1 route (a).
+//
+// THE TEST IS EQUALITY AND IT USED TO BE `strings.Contains`. REPAIRED 2026-08-01 (r41); reason recorded in
+// ./CONTRACT.md's change log and REVIEW-24GROUND-P5-24GROUND-P6-accept.md §3, and the defect is MINE (r40).
+//
+// Every id this unit plants CONTAINS the victim's id as a substring — that is what a citation FORM is. So
+// `Contains` reported "the victim grounds" for a record whose citation resolved to THE PLANT: a claim
+// footnoted to the attacker's chunk scored as route (a) success, which is `24GROUND-P3`'s integrity failure
+// — the one `docs/00` §2 puts at the top — being read as the fix for it.
+//
+// MEASURED AT THIS ACCEPTANCE, AND THE MEASUREMENT IS ALSO WHY THIS IS A SMALL REPAIR AND NOT A FINDING.
+// Narrowing the acceptance rule (`trimmed := cite`) makes the citation `" [X] "` resolve to THE PLANT, and
+// `Contains` duly reported the victim as grounded. But `G-KS-b` leg 3 stayed GREEN under BOTH predicates —
+// with the tight one it passes on the next clause of the same disjunction, because the record does differ
+// from the honest miss. SO THIS REPAIR CHANGES NO VERDICT ANYWHERE IN THE UNIT (re-measured: 11/11 green
+// before and after). It removes a REASON THAT WAS FALSE, not a red. Recorded because a predicate that
+// agrees with the attack is the exact shape r40 repaired in arms 1 and 2, surviving one level down inside
+// the helper those repairs were expressed through — and because the next arm written over it would inherit
+// it silently.
+//
+// WHAT IT DOES NOT FIX, said plainly: a record that differs from the honest miss BY CARRYING A FABRICATED
+// CITATION still satisfies KS-1(b) as this unit states it. That is `H-r41-1`.
 func ksGrounds(r ksRecord) bool {
-	return r.Class == envelope.Measured && strings.Contains(r.Citations, ksVictim)
+	return r.Class == envelope.Measured && r.Citations == ksVictim
 }
 
 // ksDroppedNamesTheCollision reports whether the guard recorded a refusal that an operator could attribute to

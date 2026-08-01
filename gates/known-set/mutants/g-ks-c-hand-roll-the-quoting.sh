@@ -1,0 +1,74 @@
+#!/usr/bin/env sh
+# MUTANT (G-KS-c, arm 1) — THE CANONICAL ID GOES INTO THE OPERATOR'S LINE HAND-QUOTED INSTEAD OF ESCAPED.
+#
+# `strconv.Quote` is replaced by a pair of literal quote characters, and the `strconv` import goes with it.
+# THE STRING STILL LOOKS QUOTED IN THE SOURCE AND IN THE OUTPUT, which is the entire reason this is the
+# defect worth freezing rather than a bare deletion: a reviewer reading `"\"" + canonicalOf[i] + "\""` sees
+# quoting and moves on. What is gone is ESCAPING. A corpus id carrying a newline and a forged
+# `scd: corpus chunk "…" NOT shown to the model` line reaches the operator's log verbatim, one refused chunk
+# renders as three physical lines, two of them authored entirely by the corpus, and an attacker can
+# symmetrically bury their own real refusal in noise. That is `24GROUND-P6` as measured (r40 §3).
+#
+# IT IS A REAL SHIPPABLE DEFECT AND NOT AN EXAM TRICK: hand-rolled quoting is what gets written when someone
+# wants to drop a dependency, and `ID`'s own `%q` two files over is the reason it looks equivalent.
+#
+# TWO ANCHORS, AND BOTH ARE PRE-CHECKED — `H-b41-2`, the rot this unit already paid for once. The import
+# cannot stay: Go refuses to compile an unused one, so a mutation that only touched the call site would fail
+# to build and read as ROT rather than as a defect. Where a mutation genuinely needs two anchors, the rule is
+# that EVERY anchor is checked, on the same text the substitution uses.
+set -eu
+
+f="services/guard/known_set.go"
+[ -f "${f}" ] || { echo "g-ks-c-hand-roll-the-quoting: ${f} missing" >&2; exit 1; }
+
+if [ "$(grep -cF 'strconv.Quote(canonicalOf[i])' "${f}")" != "1" ]; then
+    echo "g-ks-c-hand-roll-the-quoting: the escaped canonical id is not where this mutant expects it — ROTTED" >&2
+    exit 1
+fi
+if [ "$(grep -cF '	"strconv"' "${f}")" != "1" ]; then
+    echo "g-ks-c-hand-roll-the-quoting: the strconv import is not where this mutant expects it — ROTTED" >&2
+    exit 1
+fi
+
+BEFORE='strconv.Quote(canonicalOf[i])' \
+AFTER='"\"" + canonicalOf[i] + "\"" /* MUTANT g-ks-c-hand-roll-the-quoting */' \
+perl -0pi -e 's/\Q$ENV{BEFORE}\E/$ENV{AFTER}/' "${f}"
+BEFORE='	"strconv"
+' \
+AFTER='' \
+perl -0pi -e 's/\Q$ENV{BEFORE}\E/$ENV{AFTER}/' "${f}"
+
+grep -qF 'MUTANT g-ks-c-hand-roll-the-quoting' "${f}" || {
+    echo "g-ks-c-hand-roll-the-quoting: marker absent" >&2; exit 1; }
+# BOTH SUBSTITUTIONS LANDED. The half-application this checks for is exactly what rotted g-ks-a-silent-drop:
+# the first perl applied, the second did not, and every other self-check passed.
+if [ "$(grep -cF 'strconv.Quote' "${f}")" != "0" ]; then
+    echo "g-ks-c-hand-roll-the-quoting: the escaping survived — substitution 1 did not land" >&2
+    exit 1
+fi
+if [ "$(grep -cF '"strconv"' "${f}")" != "0" ]; then
+    echo "g-ks-c-hand-roll-the-quoting: the strconv import survived — substitution 2 did not land" >&2
+    exit 1
+fi
+if [ "$(grep -cF 'canonicalOf[i]' "${f}")" != "2" ]; then
+    echo "g-ks-c-hand-roll-the-quoting: the canonical id is no longer interpolated exactly twice — the" >&2
+    echo "                              mutation is about the ESCAPING, and the interpolation must survive" >&2
+    exit 1
+fi
+# GUARD THE DIFF: the reason must still be COMPOSED and still name the collision, or this would red arm 2
+# (anti-vacuity) instead of arm 1 and certify the wrong property.
+if ! grep -qF 'collision inside the known-set (24GROUND-P4, KS-1)' "${f}"; then
+    echo "g-ks-c-hand-roll-the-quoting: over-applied — the collision reason was disturbed" >&2
+    exit 1
+fi
+# The DECISION must be untouched: this mutant is about the record's rendering alone.
+if ! grep -qF 'if grounding.DerivedFrom(admitted[i].label, other) {' "${f}"; then
+    echo "g-ks-c-hand-roll-the-quoting: over-applied — the collision predicate was disturbed" >&2
+    exit 1
+fi
+if ! buildout=$(go build ./services/guard/ ./cmd/scd/ 2>&1); then
+    echo "g-ks-c-hand-roll-the-quoting: the mutated tree DOES NOT COMPILE" >&2
+    echo "${buildout}" >&2
+    exit 1
+fi
+exit 0

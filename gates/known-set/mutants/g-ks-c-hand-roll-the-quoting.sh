@@ -50,9 +50,18 @@ if [ "$(grep -cF '"strconv"' "${f}")" != "0" ]; then
     echo "g-ks-c-hand-roll-the-quoting: the strconv import survived — substitution 2 did not land" >&2
     exit 1
 fi
-if [ "$(grep -cF 'canonicalOf[i]' "${f}")" != "2" ]; then
-    echo "g-ks-c-hand-roll-the-quoting: the canonical id is no longer interpolated exactly twice — the" >&2
-    echo "                              mutation is about the ESCAPING, and the interpolation must survive" >&2
+# THE MUTATION IS ABOUT THE ESCAPING, SO THE INTERPOLATION MUST SURVIVE — and these two checks name the
+# CODE that carries it rather than counting occurrences of the identifier. Written that way at the second
+# attempt: the first counted lines matching `canonicalOf[i]` and expected two, and there are THREE, because
+# `known_set.go:146` names it IN A COMMENT. A self-check that a comment can satisfy or break is the
+# project's own law arriving at my expense — VERIFY AGAINST CODE, COMMENTS ARE NOT EVIDENCE — and it
+# reported ROT against a mutation that had applied perfectly.
+if [ "$(grep -cF '"\"" + canonicalOf[i] + "\""' "${f}")" != "1" ]; then
+    echo "g-ks-c-hand-roll-the-quoting: the hand-quoted interpolation was not written exactly once" >&2
+    exit 1
+fi
+if [ "$(grep -cF 'canonicalOf[i] = other' "${f}")" != "1" ]; then
+    echo "g-ks-c-hand-roll-the-quoting: over-applied — the sweep that names the canonical id was disturbed" >&2
     exit 1
 fi
 # GUARD THE DIFF: the reason must still be COMPOSED and still name the collision, or this would red arm 2

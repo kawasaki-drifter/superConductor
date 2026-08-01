@@ -372,10 +372,19 @@ func (s *supervised) spawn() error {
 	// null device reports success. Measured on the production spawn: the child's inherited fd 2 stat-ed
 	// byte-identical in dev+ino to /dev/null.
 	//
-	// s.diag is an *os.File, and that is load-bearing rather than incidental: exec hands an *os.File to the
-	// child as a raw descriptor, with no copying goroutine. Any other io.Writer makes exec build a PIPE
-	// that something must then drain — which passes a descriptor check while still losing every byte, and
-	// wedges the child once the buffer fills. The concrete type is what makes that unavailable.
+	// s.diag is an *os.File so that exec hands the child a RAW DESCRIPTOR and no bytes ever sit in this
+	// process. MEASURED, because the obvious reason to say that is wrong: hiding the concrete type behind
+	// another io.Writer does NOT lose output — exec then builds a pipe and drains it with its own copying
+	// goroutine, and both arms of gates/operator-log stay green. The reason that matters is narrower and
+	// real: with a copy goroutine the child's bytes are in superd's address space between write and flush,
+	// so a superd that is killed takes them with it, and the delivery is only as durable as the supervisor.
+	// Writing to the descriptor direct makes the child's output independent of its supervisor's liveness,
+	// which is the whole point of keeping a dying appliance's diagnostics.
+	//
+	// The failure this shape really forecloses is c.StderrPipe(): a read end the CALLER owns and never
+	// drains. MEASURED at this site — the child's fd 2 is then a pipe, so a descriptor check passes, while
+	// every byte written to it is lost and the child wedges once the buffer fills. That asymmetry is why
+	// the descriptor and the delivery are two gates and not one.
 	//
 	// One descriptor for the daemon's lifetime, shared by every incarnation and opened O_APPEND: spawn() is
 	// the Restart playbook's real effect and runs again on each restart, so restarts must accumulate rather

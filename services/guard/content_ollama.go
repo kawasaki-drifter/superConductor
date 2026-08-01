@@ -15,6 +15,8 @@ import (
 	"net/http"
 	"strings"
 	"time"
+
+	"superconductor/core/opaque"
 )
 
 // LlamaGuard is a content-guard model served by Ollama. It classifies content as safe/unsafe.
@@ -27,7 +29,20 @@ type LlamaGuard struct {
 // NewLlamaGuard builds the production content guard. baseURL is the Ollama host (e.g. http://127.0.0.1:11434),
 // model the resident guard tag (e.g. llama-guard3:1b).
 func NewLlamaGuard(baseURL, model string) *LlamaGuard {
-	return &LlamaGuard{baseURL: strings.TrimRight(baseURL, "/"), model: model, http: &http.Client{Timeout: 30 * time.Second}}
+	return &LlamaGuard{baseURL: strings.TrimRight(baseURL, "/"), model: model, http: &http.Client{
+		Timeout: 30 * time.Second,
+		// REDIRECTS ARE NOT FOLLOWED, AND THAT CLOSES THE LAST WAY THE HOST'S BYTES REACH AN ERROR STRING
+		// (24SPILL-P6). Everything else this file composes out of the host's reply is withheld below, but
+		// http.Client's own *url.Error carries the request URL — and if the client FOLLOWS a redirect, the
+		// URL in that error is one the HOST chose. Refusing the redirect turns a 3xx into an ordinary
+		// non-200, which takes the withheld path that already exists, and leaves every url.Error carrying
+		// a URL this package composed from its own configuration.
+		//
+		// It is right for a second and independent reason: following a redirect would send the operator's
+		// assembled answer — the content being classified — to a host the loadout never pinned. Ollama does
+		// not redirect, so nothing in the field changes.
+		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+	}}
 }
 
 // Alive probes the Ollama endpoint — used by Screen's fail-degraded path.
@@ -66,9 +81,13 @@ func (g *LlamaGuard) Classify(ctx context.Context, content string) (GuardVerdict
 		return GuardVerdict{}, fmt.Errorf("call guard: %w", err)
 	}
 	defer func() { _ = resp.Body.Close() }()
+	// FROM HERE DOWN EVERY BYTE IS THE HOST'S, AND NONE OF THEM IS RENDERED INTO AN ERROR (24SPILL-P6 —
+	// see guardHostError). What this line reads is a function of the content the appliance sent, which is
+	// the assembled answer, which is mission-derived by core/opaque's own definition.
 	raw, _ := io.ReadAll(resp.Body)
 	if resp.StatusCode != http.StatusOK {
-		return GuardVerdict{}, fmt.Errorf("guard returned %d: %s", resp.StatusCode, raw)
+		// There was never a length cap on this arm: the WHOLE body went to the durable channel.
+		return GuardVerdict{}, hostFailure(fmt.Sprintf("the guard host returned HTTP %d", resp.StatusCode), raw)
 	}
 	var out struct {
 		Message struct {
@@ -76,7 +95,11 @@ func (g *LlamaGuard) Classify(ctx context.Context, content string) (GuardVerdict
 		} `json:"message"`
 	}
 	if err := json.Unmarshal(raw, &out); err != nil {
-		return GuardVerdict{}, err
+		// The decoder's own error is withheld WITH the body rather than reported beside it: a
+		// json.SyntaxError quotes the offending character, and one byte of the host's reply is still a byte
+		// of the host's reply. What an operator needs from this line is that the host answered and the
+		// answer was not the JSON this layer asked for, and that is what it says.
+		return GuardVerdict{}, hostFailure("the guard host's reply is not the JSON this layer asked for", raw)
 	}
 	v, ok := parseGuardVerdict(out.Message.Content)
 	if !ok {
@@ -84,9 +107,15 @@ func (g *LlamaGuard) Classify(ctx context.Context, content string) (GuardVerdict
 		// "safe" and is not the same thing as an answer of "unsafe" either. It is returned as an ERROR so
 		// that Screen takes the path docs/01 §6 already ratified for a guard that did not give a verdict —
 		// unscreened, flagged Degraded, supervisor signalled — instead of minting one it was never given.
-		return GuardVerdict{}, fmt.Errorf("guard %s replied outside its declared vocabulary (%q): the verdict "+
-			"is the leading token and it is one of exactly two words, so this reply is not a classification "+
-			"this layer may act on. It was NOT read as safe", g.model, firstLineForOperator(out.Message.Content))
+		//
+		// THE REPLY ITSELF IS NO LONGER IN THIS MESSAGE (24SPILL-P6). It used to be, capped at 120 bytes by
+		// firstLineForOperator — and a cap is not a perimeter: the prover's 89-byte mission string arrived
+		// on the durable channel intact and inside the cap. `g.model` stays, because it is SC_GUARD_MODEL,
+		// a configuration value identical on a blank box.
+		return GuardVerdict{}, hostFailure(fmt.Sprintf("guard %s replied outside its declared vocabulary: the "+
+			"verdict is the leading token and it is one of exactly two words, so this reply is not a "+
+			"classification this layer may act on. It was NOT read as safe", g.model),
+			[]byte(out.Message.Content))
 	}
 	return v, nil
 }
@@ -153,16 +182,50 @@ func parseGuardVerdict(reply string) (GuardVerdict, bool) {
 	return GuardVerdict{}, false
 }
 
-// firstLineForOperator renders the unreadable reply for the log line the supervisor raises, bounded so a
-// runaway generation cannot become the log. It is DESCRIPTION ONLY — the decision was made above.
-func firstLineForOperator(reply string) string {
-	s := strings.TrimSpace(reply)
-	if i := strings.IndexByte(s, '\n'); i >= 0 {
-		s = s[:i]
-	}
-	const max = 120
-	if len(s) > max {
-		return s[:max] + "…"
-	}
-	return s
+// guardHostError is how this package reports a failure whose CAUSE IS BYTES THE GUARD MODEL HOST SENT.
+//
+// OPEN-FINDINGS `24SPILL-P6` (MED, and HIGH under one named misconfiguration; prover pass 82),
+// `gates/durable-channel/CONTRACT.md` `G-DUR-a`.
+//
+// THE FINDING, IN ONE SENTENCE. `Guardrail` holds `slog.Default()`, which writes through the `log` package
+// to fd 2 — and `cmd/superd` has pointed the supervised child's fd 1 and fd 2 at `runDir/target.log`. So
+// `Screen`'s degrade line comes to rest in plaintext, mode 0644, on the volume that carries the sealed
+// store and OUTSIDE it: crypto-shred destroys what is encrypted under the DEK, this is not, and a
+// completed, honest zeroize leaves it byte-intact. What that line carried was the guard model's reply
+// verbatim on one path and the guard host's WHOLE response body on the other.
+//
+// AND THE BYTES ARE MISSION-DERIVED BY THE PERIMETER'S OWN WORDS. `core/opaque` defines the class as
+// including "the output of any program whose input is the corpus". `Screen` is called on the assembled
+// answer, so a guard model restating what it was asked to classify is that same class of value — which is
+// round b50's own stated reason for withholding the ingest pipeline's output WHOLE rather than scrubbing
+// it. Neither trigger is adversarial: a reply outside {safe, unsafe} is the case `24GUARD-P1` is entirely
+// about and `parseGuardVerdict`'s doc names the configuration where it is CERTAIN, and a non-200 needs
+// only a host that is restarting, OOM, or missing the model.
+//
+// WHY THE WITHHOLDING IS HERE AND NOT AT THE LOGGER. Three sweeps in three rounds each defined the durable
+// channel as "cmd/scd's log" and each was complete for what it looked at; this package was inside none of
+// them. A perimeter over call sites is blind to a value that arrives wrapped in an ERROR (`24SPILL-P4`'s
+// law), and the caller printing this has no idea what is inside it. So the discrimination is carried by
+// the value at its SOURCE — every error this file composes out of the host's reply carries an
+// `opaque.Ref`, and therefore EVERY renderer gets the withheld form: this logger, a future logger, and a
+// `%v` in a caller that has never heard of this package.
+//
+// WHAT IT IS NOT. It is not silence: `op` is product-fixed prose that still says the host answered and
+// what was wrong with the answer, `Screen` still degrades, still flags `Degraded`, and still signals the
+// supervisor (`docs/01` §6, fail-degraded-and-visible). And it is not a length cap — the reply used to be
+// truncated to 120 bytes and the prover's 89-byte mission string arrived intact and INSIDE the cap.
+type guardHostError struct {
+	// op names what the host did. It is product-fixed prose, identical on a blank box, and therefore
+	// outside core/opaque's perimeter by that package's own definition.
+	op string
+	// reply is what the host sent. It renders as a count and a keyed handle, never as itself; the handle
+	// is the correlation token `24SPILL-P1` resolution (B) promises, and Reveal is the audited route for
+	// anyone who genuinely needs the bytes.
+	reply opaque.Ref
+}
+
+func (e *guardHostError) Error() string { return fmt.Sprintf("guard: %s: %v", e.op, e.reply) }
+
+func hostFailure(op string, reply []byte) error {
+	return &guardHostError{op: op, reply: opaque.Wrap(string(reply))}
 }

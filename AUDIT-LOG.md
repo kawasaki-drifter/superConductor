@@ -2491,3 +2491,74 @@ frozen definition, 'done' is decided by fatigue"* — did not move. Question for
 
 **Process:** four rows appended, no `Status` touched, no existing row edited. No `gates/` file and no
 product file written. Detail: `AUDIT-FINDINGS-2026-08-01-PROVER68.md`.
+
+2026-08-01 d3ac0315 — **prover pass 69.** Accepted since `58763342`: `24RUN-P13` (84/84 RED). Landed
+but NOT accepted: the `24GROUND-P2` half-fix at `beae5378` — the first product commit in ~30 — and that
+is where the pass went, because the reviewer's next recorded act is to accept it and write its mutant.
+**1 finding: `24GROUND-P3` (MED-HIGH, PRODUCT, REVIEWER lane).** RUN not READ; `rsync -a` copies at
+`/tmp/p69` and `/tmp/p69par` (the latter with `api/grounding services/agent services/guard` checked out
+at the parent `5fd631a3`), both destroyed; live tree written only for this entry, the row, and the
+detail file.
+
+**§1 `24GROUND-P3`.** The landed fix declares an algebraic law — *"`ResolveCitation(CiteLabel(id),
+known) == id` holds by construction"*, *"no similarity, prefix or fuzzy match: those would let a
+citation designate a chunk the model never named"*. **The law is false, because `CiteLabel`'s domain
+and codomain OVERLAP:** the product deliberately admits any non-blank id scheme, so `[X]` is both the
+label of chunk `X` and a legal bare id, both branches of `ResolveCitation` fire on one input, and
+branch 1 wins. **Measured as an ACT, guard admission → context render → known-set → assembly → record
+body:** plant a chunk with id `[<victim>]` and text *"…3.0 bar"*; it is **`admitted=true`** (Screen does
+not stop it, and it is not Tainted); the model quotes the label shown for the VICTIM; the record ships
+`Citations:["[d45c2858…]"]`, `Class:"measured"`, on a claim about 47.3 bar. `AssembleReport` identical
+— both sites. `grounding.Validate`: **0 violations**. **A second, bracket-free half is NEW at
+`beae5378`, measured differentially in two trees with one probe file:** known `{" 4f1a ", "4f1a"}`,
+model cites `" 4f1a "` — **parent ships `[" 4f1a "]` (correct), HEAD ships `["4f1a"]` (redirected)**.
+The `TrimSpace` introduced a collision. The bracket half is pre-existing; what is new about it is that
+the code now swears it cannot happen. **Why gate+mutant miss it, measured:** `./gates/L3/...` 5/5 ok
+and every citation assertion in `l33` is membership-or-presence — `contains`, `len != 0` — **none asks
+WHICH known chunk, none builds a colliding known-set, and the redirect never leaves `known`.** That is
+`24GROUND-P1`'s shape verbatim, second occurrence, same predicate, same two call sites. The owed mutant
+("perturb the SHARED DELIMITERS") cannot see it either: perturbing them keeps render and recognise in
+agreement, which is the property that is not the problem.
+
+**§2 tripwires — ALL FIVE EXECUTED**, live tree, each re-run with `-v` and PASS/FAIL/SKIP counted
+because `ok` reads the same as a SKIP and the same as `[no tests to run]`; `timeout` absent on macOS,
+not used. Seal fails closed `gates/provision-dek` **10/0/0** · sandbox denies network by enforcement
+`TestG12a` **1/0/0** · provenance never launders `SPINE/s1…s6` 6/6 + `TestG21g` **1/0/0** + live
+`TestG13b`/`TestG13e` **2/0/0** · record append-only `TestG22a`+`TestG22g` **2/0/0** · no unauthenticated
+loopback read `TestGStoreI_TraversalTagFailsClosed` **1/0/0**. **None unreachable-by-prover this pass.**
+
+**CLEARED:** the codomain claim genuinely holds — nothing resolves outside `known` (five adversarial
+forms refused, none invented), so the defect is entirely INSIDE the retrieved set · no fuzzy/prefix
+admission · the unwrap does not recurse · **the un-updated THIRD site is not a drift** (`Validate`/
+`firstDangling` still take `Citable`, but `Validate` has no production caller and is applied to the
+EMITTED claims, which carry resolved bare ids — checked, not a finding) · **CITE-2 survives the
+substitution** (`citationLine` is byte-identical and compose-then-`Spotlight` is unchanged; the real
+chunk's rendered line contains `[<id>]` inside the fence) · `24INJ-P2` not re-probed, b38's
+measurements are fresh.
+
+**Probe classes:** five. **Falsify the round-trip LAW a landed fix names in its own comment** (new, and
+the productive one) — *when a fix declares "X ∘ Y = id, by construction", ask what the law's DOMAIN
+actually is, then find where the code's real domain is wider*. **Probe the pending fix BEFORE the
+reviewer gates it** (new) — findings are cheapest here; after acceptance the same finding costs a
+reopen. **Differential against the parent commit** (new) — the same probe in two trees is the only
+honest way to say "new at `beae5378`"; it is what separated the regression half from the pre-existing
+half, it is cheap, and I should have been doing it for passes. **The ACT not the call** (standing) —
+what turns "the resolver is ambiguous" into "the record ships `measured` with the wrong footnote".
+**Seam probe** (standing) — the join `beae5378` existed to close; it closed the DRIFT and left the
+AMBIGUITY. *Coverage note:* the last two passes recorded my selection collapsing onto the exam
+instrument, with the mechanical tripwire checklist out-producing my reasoning. **This pass reversed
+that — four of five classes aimed at product code, and the finding came from the reasoned selection —
+but the reason is that product code MOVED, not that my selection got sharper.** Worth remembering
+before reading a future quiet pass as evidence of soundness.
+
+**§4b:** not run — slower cadence, last run at pass 68, and `24INTENT-Q4` is live and unadjudicated.
+**One datum on that open question has changed, recorded without opening a row:** Q4 measured *"28
+commits / 2 days since product code last moved (`bed6488d`)"*. Product code has now moved — `beae5378`
+touches `api/grounding`, `services/agent`, `services/guard`. The loop working on the loop produced, at
+the end of it, a product fix. That is evidence FOR the loop and Dave should have it when he adjudicates.
+
+**Not re-probed at depth, stated so the gap is visible:** `24RUN-P13`, the one unit accepted since 68 —
+pass 68 probed its mechanism hard and its acceptance added mutants, not behaviour.
+
+**Process:** one row appended, no `Status` touched, no existing row edited. No `gates/` file and no
+product file written. Detail: `AUDIT-FINDINGS-2026-08-01-PROVER69.md`.

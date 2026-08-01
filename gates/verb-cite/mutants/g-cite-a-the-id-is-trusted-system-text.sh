@@ -57,8 +57,31 @@ if ! grep -qF 'if !grounding.CitableID(id) {' "${f}"; then
     exit 1
 fi
 #  - the anti-vacuity direction: ordinary chunks must still be admitted and still carry their text.
-if ! grep -qF 'return fmt.Sprintf("[%s] %s", id, text)' "${f}"; then
-    echo "mutant g-cite-a-id-trusted: over-applied — the rendered citation line was disturbed" >&2
+#
+#    RE-ANCHORED 2026-08-01 at the 24GROUND-P3 acceptance, and it had been ROTTED SINCE `beae5378` — five
+#    commits and one full reviewer sweep — because it was a COPY OF A FORMAT STRING. It read
+#    `grep -qF 'return fmt.Sprintf("[%s] %s", id, text)'`. That literal is gone, and it is gone for a good
+#    reason: 24GROUND-P2's fix made `grounding.CiteLabel` the ONE author of the label's shape, so this
+#    package stopped writing brackets of its own. The guard was pinning the very second-author defect the
+#    later fix removed, and it then accused the builder of "disturbing the rendered citation line" for
+#    repairing it. THE CLASS, and it is the sibling of the one recorded in g-l33e's re-anchoring: AN
+#    OVER-APPLICATION GUARD THAT COPIES A RENDERING CANNOT SURVIVE THE RENDERING GAINING ONE AUTHOR.
+#    (Found by the builder, differentially against `c222ab1e`, and reported rather than repaired — correctly,
+#    because `gates/` is not the builder's file. It is `H-r38-3`'s sixth instance and it argues the post-fix
+#    rot sweep must cover EVERY unit with a `mutants/` dir, not the ones a round predicts.)
+#
+#    So it is pinned on the PROPERTY instead, in two parts that are both location- and format-independent:
+#    the renderer still takes BOTH corpus fields, and the label it emits still comes from the one
+#    declaration rather than from a bracket this package knows. What actually guarantees this mutant did not
+#    disturb the rendering is neither line — it is the -1/+1 diff guard below.
+if ! grep -qF 'func citationLine(id, text string) string {' "${f}"; then
+    echo "mutant g-cite-a-id-trusted: over-applied — the context-line renderer no longer takes both corpus" >&2
+    echo "  fields, so a RED here would be about the rendering and not about the screen" >&2
+    exit 1
+fi
+if ! grep -qF 'grounding.CiteLabel(id)' "${f}"; then
+    echo "mutant g-cite-a-id-trusted: over-applied — the rendered label no longer derives from" >&2
+    echo "  grounding.CiteLabel, which is 24GROUND-P2's one-author property and not this mutant's to break" >&2
     exit 1
 fi
 

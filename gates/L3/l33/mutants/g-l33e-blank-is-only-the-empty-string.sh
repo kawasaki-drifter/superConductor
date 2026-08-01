@@ -12,9 +12,13 @@
 # when building the KnownSet"), and the product's own comment at grounding.go:56 exists BECAUSE that reading
 # is the tempting one. This mutant is the check that the comment is not the only thing holding the property.
 #
-# It also removes the now-unused `strings` import, deliberately: leaving it in is a compile failure, and a
-# compile-fail RED certifies nothing (it reds every arm for a reason the gate does not name). The two-line
-# diff is asserted below.
+# RE-AUTHORED 2026-08-01 at the 24GROUND-P2 review. This mutant USED TO also drop the `strings` import,
+# because CitableID was the only user of it and leaving an unused import in is a compile failure — and a
+# compile-fail RED certifies nothing. `beae5378` (grounding.CiteLabel / grounding.ResolveCitation) gave the
+# file three more uses of `strings`, so the import must now STAY and dropping it is what would break the
+# build. The mutant's own rot check caught this and refused to apply, which is the check working: it is
+# recorded in REVIEW-24GROUND-P2-24GROUND-P3.md as one of FIVE mutants the landed fix rotted.
+# The diff is now ONE line out, one in.
 #
 # EFFECT: G-L3.3e arm 3 (`a_whitespace_only_citation_is_not_an_identifier_either`) fails on all four
 # whitespace ids, while arms 1/2 (the empty string) and the anti-vacuity control still pass -> G-L3.3e RED
@@ -29,14 +33,18 @@ if [ "$(grep -cF 'func CitableID(id string) bool { return strings.TrimSpace(id) 
     echo "  the source it targets; re-author it" >&2
     exit 1
 fi
-if [ "$(grep -c 'strings\.' "${f}")" != "1" ]; then
-    echo "mutant g-l33e-blank-only: ${f} now uses strings elsewhere, so dropping the import is wrong —" >&2
-    echo "  this mutant has ROTTED; re-author it" >&2
+# The `strings` import stays, and this asserts WHY rather than assuming it: some OTHER function in the file
+# must still use the package, or removing CitableID's only use of it leaves an unused import and the tree
+# stops compiling. If this ever goes back to being CitableID's sole use, the mutant must drop the import
+# again — so the condition is measured here rather than remembered.
+if [ "$(grep -c 'strings\.' "${f}")" -lt "2" ]; then
+    echo "mutant g-l33e-blank-only: ${f} no longer uses strings anywhere but CitableID, so the import must" >&2
+    echo "  be dropped along with the predicate or the tree will not build — this mutant has ROTTED the" >&2
+    echo "  other way; re-author it" >&2
     exit 1
 fi
 
 perl -0pi -e 's#\Qfunc CitableID(id string) bool { return strings.TrimSpace(id) != "" }\E#func CitableID(id string) bool { return id != "" } // MUTANT g-l33e-blank-only: only the EMPTY STRING is not an identifier#' "${f}"
-perl -0pi -e 's#\n\t"strings"##' "${f}"
 
 # --- Verify against CODE, never against a comment ------------------------------------------------------
 grep -qF 'MUTANT g-l33e-blank-only' "${f}" || { echo "mutant g-l33e-blank-only: marker absent" >&2; exit 1; }
@@ -71,13 +79,13 @@ if ! grep -rqF 'grounding.CitableID(' --include='*.go' api services cmd; then
     exit 1
 fi
 
-# GUARD THE DIFF: exactly the predicate and the import it used, in one file, and NOTHING in any other.
+# GUARD THE DIFF: exactly the predicate, in one file, and NOTHING in any other.
 d="$(git diff -U0 HEAD -- "${f}")"
 added="$(printf '%s\n' "${d}" | grep -c '^+[^+]' || true)"
 removed="$(printf '%s\n' "${d}" | grep -c '^-[^-]' || true)"
-if [ "${removed}" != "2" ] || [ "${added}" != "1" ]; then
+if [ "${removed}" != "1" ] || [ "${added}" != "1" ]; then
     echo "mutant g-l33e-blank-only: the diff against HEAD is -${removed}/+${added} lines; the intended" >&2
-    echo "  mutation replaces the predicate and drops the import it used (-2/+1):" >&2
+    echo "  mutation replaces exactly the predicate (-1/+1):" >&2
     printf '%s\n' "${d}" >&2
     exit 1
 fi

@@ -20,17 +20,25 @@ set -eu
 f="services/agent/answer.go"
 [ -f "${f}" ] || { echo "mutant g-l33e-membership: ${f} missing" >&2; exit 1; }
 
-if [ "$(grep -cF 'if grounding.Citable(cite, known) {' "${f}")" != "1" ]; then
+# RE-AUTHORED 2026-08-01 at the 24GROUND-P2 review: `beae5378` replaced `grounding.Citable(cite, known)`
+# here with `grounding.ResolveCitation(cite, known)`, so the anchor moved and this mutant ROTTED. The
+# mutation is unchanged in substance — the predicate collapses back to the bare map index.
+if [ "$(grep -cF 'if id, ok := grounding.ResolveCitation(cite, known); ok {' "${f}")" != "1" ]; then
     echo "mutant g-l33e-membership: the citation predicate is not where this mutant expects it — it has" >&2
     echo "  ROTTED against the source it targets; re-author it" >&2
     exit 1
 fi
+if [ "$(grep -cF 'kept = append(kept, id)' "${f}")" != "1" ]; then
+    echo "mutant g-l33e-membership: the resolved-id append is not where this mutant expects it — ROTTED" >&2
+    exit 1
+fi
 
-perl -0pi -e 's#\Q			if grounding.Citable(cite, known) {\E#\t\t\tif known[cite] { // MUTANT g-l33e-membership: membership in the KnownSet is treated as SUFFICIENT#' "${f}"
+perl -pi -e 's/if id, ok := grounding\.ResolveCitation\(cite, known\); ok \{/if known[cite] { \/\/ MUTANT g-l33e-membership: membership in the KnownSet is treated as SUFFICIENT/' "${f}"
+perl -pi -e 's/kept = append\(kept, id\)/kept = append(kept, cite)/' "${f}"
 
 # --- Verify against CODE, never against a comment ------------------------------------------------------
 grep -qF 'MUTANT g-l33e-membership' "${f}" || { echo "mutant g-l33e-membership: marker absent" >&2; exit 1; }
-if grep -qF 'grounding.Citable(cite, known)' "${f}"; then
+if grep -qF 'grounding.ResolveCitation(cite, known)' "${f}"; then
     echo "mutant g-l33e-membership: the identifier predicate is still consulted — the mutation did not land" >&2
     exit 1
 fi
@@ -47,8 +55,11 @@ if ! grep -qF 'if class == envelope.Measured && len(kept) == 0 {' "${f}"; then
     exit 1
 fi
 # ...and the anti-vacuity direction: a real citation must still be KEPT, so the drop loop must survive.
-if ! grep -qF 'kept = append(kept, cite)' "${f}"; then
-    echo "mutant g-l33e-membership: over-applied — the surviving-citation append was disturbed" >&2
+# RE-ANCHORED 2026-08-01: this guard used to grep for `kept = append(kept, cite)`, which is a line THIS
+# MUTANT NOW WRITES ITSELF — a guard satisfied by the mutation is a guard that has stopped guarding. It is
+# pinned on the enclosing loop instead, which the mutation does not touch.
+if ! grep -qF 'for _, cite := range c.Citations {' "${f}"; then
+    echo "mutant g-l33e-membership: over-applied — the citation loop itself was disturbed" >&2
     exit 1
 fi
 
@@ -57,9 +68,9 @@ fi
 d="$(git diff -U0 HEAD -- "${f}")"
 added="$(printf '%s\n' "${d}" | grep -c '^+[^+]' || true)"
 removed="$(printf '%s\n' "${d}" | grep -c '^-[^-]' || true)"
-if [ "${removed}" != "1" ] || [ "${added}" != "1" ]; then
+if [ "${removed}" != "2" ] || [ "${added}" != "2" ]; then
     echo "mutant g-l33e-membership: the diff against HEAD is -${removed}/+${added} lines; the intended" >&2
-    echo "  mutation replaces exactly the citation predicate:" >&2
+    echo "  mutation replaces the citation predicate and the append it feeds (-2/+2):" >&2
     printf '%s\n' "${d}" >&2
     exit 1
 fi

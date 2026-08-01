@@ -21,13 +21,22 @@ set -eu
 f="services/agent/answer.go"
 [ -f "${f}" ] || { echo "g-l33a: ${f} missing" >&2; exit 1; }
 
-if [ "$(grep -cF 'if grounding.Citable(cite, known) {' "${f}")" != "1" ]; then
+# RE-AUTHORED 2026-08-01 at the 24GROUND-P2 review. `beae5378` replaced `grounding.Citable(cite, known)`
+# at this site with `grounding.ResolveCitation(cite, known)` — the citation is now RESOLVED and the
+# resolved id is what is appended — so the anchor below moved and this mutant ROTTED. The mutation is
+# unchanged in substance: the drop is defeated and every proposed citation is emitted verbatim.
+if [ "$(grep -cF 'if id, ok := grounding.ResolveCitation(cite, known); ok {' "${f}")" != "1" ]; then
     echo "g-l33a: the citation predicate is not where this mutant expects it — it has ROTTED against the" >&2
     echo "  source it targets; re-author it" >&2
     exit 1
 fi
+if [ "$(grep -cF 'kept = append(kept, id)' "${f}")" != "1" ]; then
+    echo "g-l33a: the resolved-id append is not where this mutant expects it — ROTTED; re-author it" >&2
+    exit 1
+fi
 
-perl -pi -e 's/if grounding\.Citable\(cite, known\) \{/if true { \/\/ MUTANT g-l33a: every proposed citation is emitted/' "${f}"
+perl -pi -e 's/if id, ok := grounding\.ResolveCitation\(cite, known\); ok \{/if true { \/\/ MUTANT g-l33a: every proposed citation is emitted/' "${f}"
+perl -pi -e 's/kept = append\(kept, id\)/kept = append(kept, cite)/' "${f}"
 
 # POSITIVE first: the marker must be in the file, or nothing happened.
 grep -qF 'MUTANT g-l33a' "${f}" || { echo "g-l33a: marker absent — the mutation applied to nothing" >&2; exit 1; }
@@ -35,13 +44,24 @@ if [ "$(grep -cF 'if true { // MUTANT g-l33a' "${f}")" != "1" ]; then
     echo "g-l33a: the always-admit predicate was not written exactly once" >&2
     exit 1
 fi
-if grep -qF 'grounding.Citable(cite, known)' "${f}"; then
-    echo "g-l33a: the citable filter is still consulted — the mutation did not land" >&2
+if grep -qF 'grounding.ResolveCitation(cite, known)' "${f}"; then
+    echo "g-l33a: the resolver is still consulted — the mutation did not land" >&2
+    exit 1
+fi
+if [ "$(grep -cF 'kept = append(kept, cite)' "${f}")" != "1" ]; then
+    echo "g-l33a: the verbatim-citation append was not written exactly once" >&2
     exit 1
 fi
 # Over-application: the downgrade must survive, or this reds G-L3.3b's arm instead of G-L3.3a's.
 if ! grep -qF 'if class == envelope.Measured && len(kept) == 0 {' "${f}"; then
     echo "g-l33a: over-applied — the uncited-measured downgrade was disturbed" >&2
+    exit 1
+fi
+# ADDED 2026-08-01 with the re-authoring: a compile-fail RED certifies nothing — it reds every arm for a
+# reason the gate does not name. This mutant now rewrites two lines, so the build is worth asserting.
+if ! buildout=$(go build ./services/agent/ 2>&1); then
+    echo "g-l33a: the mutated tree DOES NOT COMPILE — a compile-fail RED certifies nothing" >&2
+    echo "${buildout}" >&2
     exit 1
 fi
 exit 0

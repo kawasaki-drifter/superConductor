@@ -458,7 +458,6 @@ tripwire:
     echo "     && /tmp/l23.test -test.run 'TestG_L23[abcd]_' -test.v"
     echo ""
     echo "== TRIPWIRES — unreachable-per-round (LIVE hardware / unbuilt), NOT proven by this target =="
-    echo "  guard-wire-withholds-block -> guard-output/TestGGOWireB (LIVE)  go test -tags gate -count=1 -run TestGGOWireB_UnsafeOperatorFacingWithheld ./gates/guard-output/"
     echo "  sandbox-denies-network        -> L1.2/TestG12a_NetworkDeniedByEnforcement  (LIVE) "
     echo "        go test -tags 'gate livegate' -count=1 -run TestG12a_NetworkDeniedByEnforcement ./gates/L1.2/"
     echo "  provenance-never-launders(tier)-> L1.3/TestG13e_MlxLabelledSwapStillRefused (LIVE)"

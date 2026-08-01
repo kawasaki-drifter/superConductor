@@ -100,9 +100,20 @@ under `gates/L2.2`, `gates/L2.4`, `gates/known-set`, `gates/bounded-read`, `gate
 
 ---
 
+## STATUS AT CLOSE — ALL FIVE ITEMS DONE
+
+| | |
+|---|---|
+| B1 | DONE `e35470f8` — closure, no derived count fields, `Format` demoted and no longer calls `Reveal`. `G-OPQ-a` GREEN, denominator unchanged at 246/128. |
+| B2 | DONE `e35470f8` — the package's own test extended onto the UNEXPORTED axis, with a 7/7 per-shape control. |
+| B3 | DONE `a6d01dfb` — `chunkSources` composes its own failures, all THREE exits. `G-KSP-a` GREEN, error count unchanged at 11/16. |
+| B4 | DONE — differential rot over all 58 units: **exactly one new, mine**, handed back in `REPORT` §4. 11 pre-existing (r46 census) unchanged. All affected gates + D0 green; A03 = 14. |
+| B5 | DONE — `REPORT-24SPILL-P4-P5-builder.md`, nine holes. |
+
 ## HOLES
 
-*(filled as they are found; the report is where they land)*
+*(filled as they are found; the report is where they land — `REPORT-24SPILL-P4-P5-builder.md` §7 carries
+`H-b51-1` … `H-b51-9` in full)*
 
 - **`H-b51-1`** — `Retrieve`'s `knowledge: retrieve: %w` (`store.go:502`) wraps a driver error produced from
   an FTS `MATCH` expression built out of **the operator's question** (`ftsQuery(q.Text)`). The question is not

@@ -263,3 +263,31 @@ Four times this round, and one of them cost me a gate arm and two mutants:
   a gate that never runs is this project's worst failure shape.
 - **Tree-wide:** §10 records the single clean run's verdict; the expected shape is the permanent `antipattern`
   A03 ledger (`=14`) plus `known-set` build-failed, and **no existing gate red**.
+
+---
+
+## 10. THE TREE-WIDE VERDICT — one clean run, in a throwaway copy, on purpose
+
+**`52 ok / 2 FAIL`.** Measured in an `rsync -a` copy at `1cf0ab32` (copies destroyed after), **because the
+tree-wide gate run is an exam-applying target that commits to `main`** (`H-b39-5`) — so the reviewer's
+verification of its own round should not be the thing that rewrites the round's history.
+
+```
+ok      superconductor/gates/D0            293.014s      <- GREEN. This is the r36 check, and it is why §7.2
+ok      superconductor/gates/L3/l33          0.290s         is an error report and not a finding.
+ok      superconductor/gates/verb-cite       0.279s
+FAIL    superconductor/gates/antipattern     0.340s      <- the permanent A03 governance ledger, =14, unchanged
+FAIL    superconductor/gates/known-set  [build failed]   <- MINE, and it is the correct state (docs/03 §4)
+EXIT=1
+```
+
+**The delta against the builder's `52 ok / 1 FAIL` is exactly `+1 FAIL`, and it is the gate I authored for a
+finding whose fix does not exist yet.** No existing gate went red. **A03 is still the same fourteen symbols**
+— `Validate`, `CanCiteAs`, `Names`, `NewTool`, `Unspotlight`, `MakeOrphanScratchForTest`, `Load`,
+`NewManifest`, `NewSEKey`, `NewSoftwareKey`, `SealDEK`, `UnsealDEK`, `NewSealedStore`,
+`PersistentKeyFromEphemeralForTest` — the intended governance-precedes-consumer ledger, not to be greened.
+
+**AND THAT LEDGER IS WHERE `guard.KnownSetForContext` WILL SHOW UP IF THE BUILDER LANDS IT UNWIRED**, which is
+the mechanism `gates/known-set/CONTRACT.md` §4 relies on rather than a gate of its own: a set-level admission
+function with no production caller is a component standing in for a behaviour, and KS-1 is not discharged by
+one. `cmd/scd`'s `verbEngine` calls it, or A03 says so.

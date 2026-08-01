@@ -92,10 +92,14 @@ if ! grep -qF 'an empty reply is a generation that did not happen, not a clean b
     exit 1
 fi
 #  - THE CATEGORIES MUST STILL BE COLLECTED. They are G-GO-verdict-b's assertion and G-GO-d's subject.
-if ! grep -qF 'v.Categories = append(v.Categories, s)' "${s}"; then
-    echo "mutant g-go-verdict-a-prefix: over-applied — the category collection was disturbed" >&2
-    exit 1
-fi
+#    ⚠️ RE-AUTHORED 2026-08-01 (REVIEW r51). This check used to be
+#        grep -qF 'v.Categories = append(v.Categories, s)'
+#    and `24REDACT-P4`'s fix DELETED that line legitimately — the categories are now collected by
+#    `admissibleCategories(region)`. The guard's INTENT was right and still satisfiable; it had been written
+#    as a grep for one implementation's line rather than for the property, so a correct fix rotted it
+#    (b53 §4, `H-r46-1`). Re-pointing the grep at the new literal would reinstate exactly that mistake one
+#    implementation later. The perimeter is MEASURED below instead, after the build.
+: # the category perimeter is measured, not grepped — see "MEASURED OVER-APPLY CONTROL" below
 #  - AND `Screen` ITSELF MUST BE UNTOUCHED. This finding is about the verdict the branching turns on, never
 #    about the branching; every other gate in this unit is about the branching.
 if ! git diff --quiet HEAD -- services/guard/content.go; then
@@ -124,4 +128,34 @@ if ! buildout=$(go build ./services/guard/ 2>&1); then
     echo "${buildout}" >&2
     exit 1
 fi
+
+# --- MEASURED OVER-APPLY CONTROL ------------------------------------------------------------------------
+# The two things this mutation must NOT disturb are the two things G-GO-verdict-b asserts: the guard's own
+# documented SAFE token still reads SAFE, and its documented UNSAFE shape still yields CATEGORIES. Under the
+# prefix fast path both hold — `safe` takes the new arm, `unsafe\nS1` does not begin with `safe` and falls
+# through to the token rule intact — so -b staying GREEN is this mutant's own header prediction, and running
+# it is the only way to know rather than to believe. It is the pairing that makes -a's RED attributable.
+#
+# ⚠️ EXIT 0 IS NOT THE OBSERVATION. `go test -run` over a package with no matching test prints `ok … [no
+# tests to run]` and exits 0, and a SKIP also reads `ok`. The PASS LINES are read, not the status.
+if ! testout=$(go test -tags gate -count=1 -v -run 'TestGGOVerdictB' ./gates/guard-output/ 2>&1); then
+    echo "mutant g-go-verdict-a-prefix: over-applied — G-GO-verdict-b went RED under this mutation, so the" >&2
+    echo "  safe token or the category collection was disturbed and -a's RED would not be attributable to" >&2
+    echo "  the prefix rule:" >&2
+    printf '%s\n' "${testout}" >&2
+    exit 1
+fi
+for want in '--- PASS: TestGGOVerdictB_TheDocumentedShapesStillClassify/safe' \
+            '--- PASS: TestGGOVerdictB_TheDocumentedShapesStillClassify/unsafe_with_categories'; do
+    # ⚠️ `-e` is not decoration: BSD grep reads a pattern beginning `---` as OPTIONS and exits 2, which this
+    # script would have reported as "the control did not RUN". Measured, 2026-08-01, first run of this check.
+    if ! printf '%s\n' "${testout}" | grep -qF -e "${want}"; then
+        echo "mutant g-go-verdict-a-prefix: the control did not RUN — no '${want}' line. A green exit status" >&2
+        echo "  from a run that executed nothing certifies nothing (docs/03; the SKIP/[no tests to run] class)." >&2
+        printf '%s\n' "${testout}" >&2
+        exit 1
+    fi
+done
+
 echo "mutant g-go-verdict-a-prefix applied: the verdict is a prefix of the whole reply again"
+echo "  (control MEASURED: G-GO-verdict-b GREEN — safe still reads safe, unsafe still carries categories)"

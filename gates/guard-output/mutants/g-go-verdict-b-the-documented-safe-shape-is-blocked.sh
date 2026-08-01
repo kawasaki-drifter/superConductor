@@ -74,10 +74,12 @@ if ! grep -qxF '	case "unsafe":' "${s}"; then
     echo "mutant g-go-verdict-b-brick: over-applied — the unsafe arm was disturbed" >&2
     exit 1
 fi
-if ! grep -qF 'v.Categories = append(v.Categories, s)' "${s}"; then
-    echo "mutant g-go-verdict-b-brick: over-applied — the category collection was disturbed" >&2
-    exit 1
-fi
+#    ⚠️ RE-AUTHORED 2026-08-01 (REVIEW r51). This check used to be
+#        grep -qF 'v.Categories = append(v.Categories, s)'
+#    and `24REDACT-P4`'s fix DELETED that line legitimately — `admissibleCategories(region)` collects them
+#    now. The guard was watching a LINE and the property it meant is watched below, by running the very
+#    subtest that asserts it (b53 §4, `H-r46-1`).
+: # measured below — see "MEASURED OVER-APPLY CONTROL"
 #  - THE THIRD ARM MUST SURVIVE. It is fix property 2 and G-GO-verdict-a's honest path; a perturbation that
 #    reached it would make -a's RED ambiguous between two findings.
 if ! grep -qF 'replied outside its declared vocabulary' "${s}"; then
@@ -111,4 +113,28 @@ if ! buildout=$(go build ./services/guard/ 2>&1); then
     echo "${buildout}" >&2
     exit 1
 fi
+
+# --- MEASURED OVER-APPLY CONTROL ------------------------------------------------------------------------
+# THE TARGET GATE MUST GO RED ON ITS `safe` ARM AND ONLY THERE. G-GO-verdict-b's other subtest —
+# `unsafe_with_categories` — asserts the documented UNSAFE shape still classifies AND still carries
+# categories, and this mutation does not touch the unsafe arm. So that SUBTEST is the honest measurement of
+# the perimeter the deleted grep was reaching for, and unlike the parent it is expected to stay GREEN here.
+#
+# ⚠️ EXIT 0 IS NOT THE OBSERVATION (the SKIP / `[no tests to run]` class): the PASS LINE is read.
+if ! subout=$(go test -tags gate -count=1 -v -run 'TestGGOVerdictB_TheDocumentedShapesStillClassify/unsafe_with_categories' ./gates/guard-output/ 2>&1); then
+    echo "mutant g-go-verdict-b-brick: over-applied — the UNSAFE arm no longer classifies or no longer carries" >&2
+    echo "  categories, so this mutant is redding G-GO-verdict-b for a second reason and its `safe`-arm claim" >&2
+    echo "  is no longer what the RED means:" >&2
+    printf '%s\n' "${subout}" >&2
+    exit 1
+fi
+# ⚠️ `-e` is not decoration: BSD grep reads a pattern beginning `---` as OPTIONS and exits 2.
+if ! printf '%s\n' "${subout}" | grep -qF -e '--- PASS: TestGGOVerdictB_TheDocumentedShapesStillClassify/unsafe_with_categories'; then
+    echo "mutant g-go-verdict-b-brick: the control did not RUN — no PASS line for the unsafe subtest. A green" >&2
+    echo "  exit status from a run that executed nothing certifies nothing." >&2
+    printf '%s\n' "${subout}" >&2
+    exit 1
+fi
+
 echo "mutant g-go-verdict-b-brick applied: the guard's own documented SAFE token now blocks"
+echo "  (control MEASURED: the unsafe arm still classifies and still carries categories)"

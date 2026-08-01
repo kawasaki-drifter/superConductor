@@ -367,6 +367,79 @@ func anchorAgreementTx(ctx context.Context, tx *sql.Tx, s *Store) (attestedTail,
 	return attestedTail{count: signedCount, hash: signedTail}, nil
 }
 
+// attestedPrefix is the rows THIS PROCESS has already walked and found sound, plus the one reading that says
+// nobody else has touched the file since it did.
+//
+// It is the whole of 24REC-P9's cost answer, and the cost is real and was measured before the design was
+// chosen: the walk is linear at ~2.9 µs/row on a ~2 KB envelope (474 µs at 1e2 rows, 28.9 ms at 1e4, 143.7 ms
+// at 5e4) and the record has no retention policy, so an unconditional walk per append is O(n) per served
+// answer growing without bound and O(n²) over the appliance's life. That is the cost argument b45 rejected a
+// per-append walk on, and 24REC-P9 is explicit that — unlike 24REC-P8 — it is NOT falsified for this class.
+//
+// WHY THE PREFIX IS SOUND. The record is append-only through the product. If this process walked rows 1..k
+// and NOTHING BUT THIS PROCESS has written the file since, rows 1..k cannot have changed: the only rows that
+// could differ are ones this process itself wrote, whose hashes it computed. So a walk is owed exactly when
+// somebody else wrote — and PRAGMA data_version is precisely that signal.
+//
+// WHY THE WRITE PATH IS PINNED TO ONE CONNECTION. PRAGMA data_version is documented as A LOCAL PROPERTY OF
+// EACH DATABASE CONNECTION: two readings taken on different pool connections are not comparable at all, so
+// the comparison below is only meaningful because every Append runs on the same connection. Measured on
+// modernc.org/sqlite, all four directions the design rests on: a foreign connection's DROP TRIGGER + in-place
+// UPDATE moves it (twice running, so it is not a one-shot); a write on the pinned connection itself does not;
+// a POOL write does (which is why pinning is required and not tidiness); and it moves as read by the FIRST
+// statement of a fresh transaction, which is the position Append reads it in.
+//
+// EVERY OTHER OUTCOME FALLS THE SAFE WAY. Pragma unreadable → walk. Value moved → walk. Prefix absent (a
+// fresh store, a reopen, an append that failed for any reason at all) → walk. The single direction that
+// would be unsafe — "unchanged" while a foreign connection committed — is the one measured above, and it is
+// also the one gates/record-wiring G-REC-f drives end-to-end against the shipped binary: its tamper is
+// applied from a second connection while the box is serving. If this signal ever stops firing, that gate
+// goes RED. The optimisation cannot silently defeat the property it is an optimisation of.
+type attestedPrefix struct {
+	valid       bool
+	dataVersion int64
+	through     int64  // the seq of the last row walked and found sound
+	tail        string // that row's row_hash — the chain value the next walk continues from
+}
+
+// dataVersionOf reads SQLite's per-connection change counter. See attestedPrefix for what it means and for
+// what was measured about it.
+func dataVersionOf(ctx context.Context, q rowQueryer) (int64, error) {
+	var v int64
+	if err := q.QueryRowContext(ctx, `PRAGMA data_version`).Scan(&v); err != nil {
+		return 0, fmt.Errorf("record data_version: %w", err)
+	}
+	return v, nil
+}
+
+// chainAgreementTx is anchorAgreementTx's OTHER HALF — the two tamper classes the anchor's (count, tail,
+// lastSeq) comparison structurally cannot see, because both leave all three untouched (24REC-P9).
+//
+// It runs AFTER anchorAgreementTx and that order is deliberate: an inserted or deleted row is refused by the
+// anchor first, in the sentence it has always been refused in, so the class 24REC-P6 closed keeps its exact
+// message and the gates and mutants that read it keep meaning what they meant.
+//
+// THE SENTINEL DISCRIMINATION IS THE SAFETY HALF AND IT IS PRESERVED EXACTLY. A verdict — the walk's
+// statement about the RECORD — carries ErrRecordUnattested and becomes the appliance's published state. A
+// failure to READ the record does not, and that is where a cancelled client context lands: this walk gives
+// cancellation many more places to arrive than the old structural check did, which is precisely the
+// false-positive risk 24REC-P9 warns about, and the reason recordVerdict is a TYPE rather than a message
+// match. Both directions are gated by gates/L2.2 G-L2.2j against VerifyRecord as the oracle.
+func (s *Store) chainAgreementTx(ctx context.Context, tx *sql.Tx, prefix attestedPrefix, dataVersion int64, dataVersionRead bool) error {
+	afterSeq, prev := int64(0), genesisPrevHash
+	if dataVersionRead && prefix.valid && prefix.dataVersion == dataVersion {
+		afterSeq, prev = prefix.through, prefix.tail
+	}
+	if _, err := walkChainFrom(ctx, tx, afterSeq, prev); err != nil {
+		var verdict *recordVerdict
+		if errors.As(err, &verdict) {
+			return fmt.Errorf("%w: %s", ErrRecordUnattested, verdict.sentence)
+		}
+		return fmt.Errorf("record chain: %w", err)
+	}
+	return nil
+}
+
 // updateAnchorTx writes the high-water anchor (count, tail_hash, mac) inside the Append transaction, so the
 // anchor and the row it attests commit atomically.
 //
@@ -439,40 +512,100 @@ func lastHashTx(ctx context.Context, tx *sql.Tx) (string, error) {
 	return rh.String, nil
 }
 
+// recordVerdict is a statement ABOUT THE RECORD — a tamper the walk found — as opposed to a failure to READ
+// the record. It is the same discrimination ErrRecordUnattested carries one level up (24REC-P8), pushed down
+// to where the two are actually produced, and for the same reason: a cancelled client context, a closed
+// store and a disk error all arrive at the walk as errors, and NONE of them has detected anything. Only a
+// verdict may become the appliance's published state.
+//
+// It carries the SENTENCE and not the prefix, because the two callers say it differently on purpose:
+// VerifyRecord speaks as the boot-time verifier ("record verify: …") and the writer speaks as the writer
+// ("REFUSING to extend an unattested record: …"). The prefix is the caller's; the finding is the walk's.
+type recordVerdict struct{ sentence string }
+
+func (v *recordVerdict) Error() string { return v.sentence }
+
+// rowsQueryer is the multi-row read both *sql.DB and *sql.Tx provide — the multi-row twin of rowQueryer
+// above, and it exists for the identical reason: the WRITER must be able to ask the chain question OF THE
+// TRANSACTION that is about to extend the record, not of a second pool connection looking at a different
+// moment.
+type rowsQueryer interface {
+	QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error)
+}
+
+// chainWalk is what one walk of the record's hash chain established.
+type chainWalk struct {
+	rows    int64  // how many rows this walk covered (NOT necessarily the whole record — see afterSeq)
+	lastSeq int64  // the seq of the last row walked, or afterSeq if it covered none
+	tail    string // the row_hash of the last row walked (which the walk RECOMPUTED and matched), or prevHash
+}
+
+// walkChainFrom is THE ONE PLACE a row's chain link is checked and a row's hash is recomputed — and that is
+// the whole of 24REC-P9's fix (HIGH).
+//
+// THE PROPERTY IT EXISTS TO MAKE TRUE: *the set of tampers the WRITE PATH publishes must not be a proper
+// subset of the set the BOOT-TIME VERIFIER detects.* Before this function there were two detectors —
+// VerifyRecord walked the chain, anchorAgreementTx compared count/tail/lastSeq — and two tamper classes
+// lived in the gap between them: `chain break at seq N` and `row N hash mismatch — its contents were
+// edited`. An in-place edit of a NON-TAIL row moves neither the count, nor the tail row_hash, nor MAX(seq),
+// so the writer could not see it; the verifier named it precisely. Measured live: the appliance served the
+// edited answer 200 as fact, with the authentic id, time, producer and tier of an answer it really gave,
+// for the rest of the boot — on a box not expected to restart, with no amount of ordinary use revealing it.
+//
+// THE FIX IS NOT "ALSO CHECK ROW HASHES ON APPEND", AND 24REC-P9 SAYS SO IN ITS OWN TEXT: that closes
+// today's gap and leaves the RELATION ungated, which is the same mistake one class further along. What
+// closes the relation is that both detectors now call THIS function, so a class added to the walk is added
+// to both of them, in the same commit, by construction. *A fix at one site is a hypothesis about a class.*
+//
+// afterSeq/prevHash exist for the writer's amortisation ONLY (see attestedPrefix): a walk that starts at
+// genesis passes 0 and genesisPrevHash and is exactly what it always was.
+func walkChainFrom(ctx context.Context, q rowsQueryer, afterSeq int64, prevHash string) (chainWalk, error) {
+	rows, err := q.QueryContext(ctx,
+		`SELECT seq, id, time_unix_ns, kind, class, data, prev_hash, row_hash FROM record WHERE seq > ? ORDER BY seq ASC`,
+		afterSeq)
+	if err != nil {
+		return chainWalk{}, fmt.Errorf("query: %w", err)
+	}
+	defer rows.Close()
+
+	w := chainWalk{lastSeq: afterSeq, tail: prevHash}
+	for rows.Next() {
+		var seq, timeNS int64
+		var id, kind, class, rowPrev, rowHash string
+		var data []byte
+		if serr := rows.Scan(&seq, &id, &timeNS, &kind, &class, &data, &rowPrev, &rowHash); serr != nil {
+			return chainWalk{}, fmt.Errorf("scan: %w", serr)
+		}
+		if rowPrev != w.tail {
+			return chainWalk{}, &recordVerdict{fmt.Sprintf("chain break at seq %d — prev_hash mismatch (row references %q, chain tail is %q): a preceding row was deleted, reordered, or altered", seq, short(rowPrev), short(w.tail))}
+		}
+		want := chainRow(seq, id, timeNS, kind, class, data, rowPrev)
+		if want != rowHash {
+			return chainWalk{}, &recordVerdict{fmt.Sprintf("row %d hash mismatch — its contents were edited (stored %q, recomputed %q)", seq, short(rowHash), short(want))}
+		}
+		w.tail = rowHash
+		w.rows++
+		w.lastSeq = seq
+	}
+	if rerr := rows.Err(); rerr != nil {
+		return chainWalk{}, fmt.Errorf("iterate: %w", rerr)
+	}
+	return w, nil
+}
+
 // VerifyRecord walks the hash chain from genesis and returns an error at the first break — a deleted,
 // reordered, truncated, or edited row. A clean empty record verifies (genesis with no rows). This makes
 // DDL tampering DETECTABLE though not preventable (24REC-P1).
 func (s *Store) VerifyRecord(ctx context.Context) error {
-	rows, err := s.db.QueryContext(ctx,
-		`SELECT seq, id, time_unix_ns, kind, class, data, prev_hash, row_hash FROM record ORDER BY seq ASC`)
-	if err != nil {
-		return fmt.Errorf("record verify: query: %w", err)
-	}
-	defer rows.Close()
-
-	prev := genesisPrevHash
-	var count, lastSeq int64
-	for rows.Next() {
-		var seq, timeNS int64
-		var id, kind, class, prevHash, rowHash string
-		var data []byte
-		if serr := rows.Scan(&seq, &id, &timeNS, &kind, &class, &data, &prevHash, &rowHash); serr != nil {
-			return fmt.Errorf("record verify: scan: %w", serr)
+	walk, werr := walkChainFrom(ctx, s.db, 0, genesisPrevHash)
+	if werr != nil {
+		var verdict *recordVerdict
+		if errors.As(werr, &verdict) {
+			return fmt.Errorf("record verify: %s", verdict.sentence)
 		}
-		if prevHash != prev {
-			return fmt.Errorf("record verify: chain break at seq %d — prev_hash mismatch (row references %q, chain tail is %q): a preceding row was deleted, reordered, or altered", seq, short(prevHash), short(prev))
-		}
-		want := chainRow(seq, id, timeNS, kind, class, data, prevHash)
-		if want != rowHash {
-			return fmt.Errorf("record verify: row %d hash mismatch — its contents were edited (stored %q, recomputed %q)", seq, short(rowHash), short(want))
-		}
-		prev = rowHash
-		count++
-		lastSeq = seq
+		return fmt.Errorf("record verify: %w", werr)
 	}
-	if rerr := rows.Err(); rerr != nil {
-		return fmt.Errorf("record verify: iterate: %w", rerr)
-	}
+	prev, count, lastSeq := walk.tail, walk.rows, walk.lastSeq
 	// Continuity of seq: AUTOINCREMENT never reuses, so a gap where count < lastSeq means rows were
 	// deleted from the MIDDLE even if the remaining chain happens to be self-consistent.
 	if count > 0 && lastSeq != count {

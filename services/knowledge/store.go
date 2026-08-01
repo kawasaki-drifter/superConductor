@@ -32,6 +32,7 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"superconductor/api/envelope"
@@ -52,6 +53,16 @@ const MaxLimit = 1000
 type Store struct {
 	db        *sql.DB
 	anchorKey []byte // 24REC-P2: MAC key for the record anchor; nil = structural-only until the seal wires (24WIRE-P1)
+
+	// THE WRITE PATH, SERIALISED AND PINNED TO ONE CONNECTION (24REC-P9). SQLite has a single writer, so the
+	// serialisation costs nothing that was not already being paid; what it buys is that Append's readings of
+	// PRAGMA data_version are comparable at all — that pragma is a LOCAL PROPERTY OF EACH CONNECTION, and it
+	// is the signal that says whether anyone but this process has written the file since the writer last
+	// walked the record's hash chain. See attestedPrefix in record_chain.go for the measurement and for why
+	// every other outcome falls the safe way.
+	appendMu  sync.Mutex
+	writeConn *sql.Conn      // lazily pinned on the first Append; released by Close
+	attested  attestedPrefix // the prefix the NEXT append may skip; only a committed append establishes it
 }
 
 // Open opens (creating if absent) the one file. sqlite-vec + FTS5 + R-Tree in a single file is the
@@ -77,7 +88,47 @@ func Open(path string) (*Store, error) {
 }
 
 // Close releases the file. Kept minimal and separate from the deliverable surface.
-func (s *Store) Close() error { return s.db.Close() }
+//
+// The pinned write connection is released FIRST: an outstanding *sql.Conn is not an idle connection, so
+// db.Close would leave the file held open by it — and on a sealed mission the very next thing that happens
+// is Seal reading the working file and detachScratch tearing the RAM device down (sealed_open.go).
+func (s *Store) Close() error {
+	s.appendMu.Lock()
+	s.releaseWriteConn()
+	s.attested = attestedPrefix{}
+	s.appendMu.Unlock()
+	return s.db.Close()
+}
+
+// writeConn/releaseWriteConn manage the pinned write connection. Both are called under appendMu ONLY — the
+// pinning is what makes Append's data_version readings comparable, and a second caller taking a different
+// connection would silently turn the comparison into a coin toss.
+func (s *Store) pinWriteConn(ctx context.Context) (*sql.Conn, error) {
+	// THE CONTEXT IS CHECKED EVEN WHEN THE CONNECTION IS ALREADY PINNED, and this line is a measured
+	// regression rather than a precaution: database/sql checks the context when it HANDS OUT a connection,
+	// and a pinned connection is never handed out again — so without it a client that hung up before the
+	// transaction opened got the driver's "interrupted (9)" and errors.Is(err, context.Canceled) stopped
+	// holding, for the one failure the writer most needs to be honest about (24REC-P7, G-L2.2j).
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	if s.writeConn != nil {
+		return s.writeConn, nil
+	}
+	c, err := s.db.Conn(ctx)
+	if err != nil {
+		return nil, err
+	}
+	s.writeConn = c
+	return c, nil
+}
+
+func (s *Store) releaseWriteConn() {
+	if s.writeConn != nil {
+		_ = s.writeConn.Close()
+		s.writeConn = nil
+	}
+}
 
 // ReopenUnsealed opens a freshly-ingested plaintext corpus as a new served store and carries the
 // append-only record from the currently-served store `old` into it (Q2, 24PROV-P2), so an UNSEALED online
@@ -238,14 +289,36 @@ func (s *Store) Append(ctx context.Context, e envelope.Envelope) error {
 	if err != nil {
 		return fmt.Errorf("knowledge: marshalling envelope %q: %w", e.ID, err)
 	}
+	// 24REC-P9: the write path is SERIALISED and runs on ONE PINNED CONNECTION, because that is what makes
+	// the data_version reading below a comparison rather than a coin toss (attestedPrefix, record_chain.go).
+	s.appendMu.Lock()
+	defer s.appendMu.Unlock()
+
+	// The prefix this append may skip re-walking — AND ITS IMMEDIATE INVALIDATION. Nothing below
+	// re-establishes it except a commit that succeeded, so every early return (a refusal, a hung-up client, a
+	// disk error) leaves the NEXT append walking from genesis. Fail-safe by construction, rather than by an
+	// audit of the return paths that someone has to redo after every edit.
+	prefix := s.attested
+	s.attested = attestedPrefix{}
+
+	conn, err := s.pinWriteConn(ctx)
+	if err != nil {
+		return fmt.Errorf("knowledge: append connection %q: %w", e.ID, err)
+	}
 	// Tamper-evidence (24REC-P1): chain each row to its predecessor's hash. We compute the row hash
 	// over the seq the insert WILL get (max(seq)+1), inside a transaction so the read-then-insert is
 	// atomic against concurrent appends (one writer by design, but the tx makes the invariant explicit).
-	tx, err := s.db.BeginTx(ctx, nil)
+	tx, err := conn.BeginTx(ctx, nil)
 	if err != nil {
+		s.releaseWriteConn() // a connection that cannot begin is not one to keep pinned
 		return fmt.Errorf("knowledge: append tx %q: %w", e.ID, err)
 	}
 	defer func() { _ = tx.Rollback() }()
+
+	// THE FIRST STATEMENT IN THE TRANSACTION, and it is read here rather than later on purpose: measured in
+	// exactly this position, a foreign commit that landed before this transaction began is visible to it.
+	// An unreadable pragma is not an error — it is simply the absence of permission to skip anything.
+	dataVersion, dvErr := dataVersionOf(ctx, tx)
 
 	// 24REC-P6: ESTABLISH THAT THE RECORD STILL SATISFIES ITS OWN ANCHOR, BEFORE WRITING ANYTHING. This used
 	// to read prev_hash off the table's tail and the seq off MAX(seq)+1 — both taken from the record as
@@ -258,6 +331,15 @@ func (s *Store) Append(ctx context.Context, e envelope.Envelope) error {
 	// reaction to it.
 	attested, err := anchorAgreementTx(ctx, tx, s)
 	if err != nil {
+		return fmt.Errorf("knowledge: refusing to append %q to the record: %w", e.ID, err)
+	}
+	// 24REC-P9: ...AND THAT THE CHAIN ITSELF STILL HOLDS. The check above compares the anchor's count, the
+	// tail row_hash and MAX(seq); an in-place edit of a NON-TAIL row moves none of the three, so until this
+	// line the set of tampers the WRITE PATH could publish was a PROPER SUBSET of the set the BOOT-TIME
+	// verifier detects — the appliance could name a tamper at boot and not while it was serving, and served
+	// the edited answer as fact until a restart that on this box may never come. The relation is closed by
+	// both detectors calling ONE walk (walkChainFrom), not by this line naming a class.
+	if err = s.chainAgreementTx(ctx, tx, prefix, dataVersion, dvErr == nil); err != nil {
 		return fmt.Errorf("knowledge: refusing to append %q to the record: %w", e.ID, err)
 	}
 	prevHash := attested.hash
@@ -278,6 +360,14 @@ func (s *Store) Append(ctx context.Context, e envelope.Envelope) error {
 	}
 	if err = tx.Commit(); err != nil {
 		return fmt.Errorf("knowledge: append commit %q: %w", e.ID, err)
+	}
+	// The record is now walked-and-sound through the row just committed. Record that, together with the
+	// data_version reading that will later say whether anyone else has touched the file since. Read AFTER the
+	// commit deliberately: it makes the scheme correct whether or not this connection's own writes move the
+	// counter, because the value stored is the post-commit one either way. If it cannot be read there is no
+	// permission to skip anything and the prefix simply stays invalid.
+	if after, derr := dataVersionOf(ctx, conn); derr == nil {
+		s.attested = attestedPrefix{valid: true, dataVersion: after, through: nextSeq, tail: rowHash}
 	}
 	return nil
 }

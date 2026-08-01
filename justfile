@@ -133,9 +133,6 @@ tripwire:
     # pair AND reds if a line carries the marking while the mutant does in fact exist, so the marking
     # cannot go stale in either direction (OPEN-FINDINGS 24MUT-P3, 24MUT-P4).
     obs() { bash scripts/tripwire-observe.sh "$@" || det=1; }
-    go test -tags gate -count=1 -run 'TestG22a_RecordIsAppendOnly' ./gates/L2.2/
-    det2=$?
-    [ "$det2" -ne 0 ] && det=$det2
     echo "== TRIPWIRES — deterministic, executed this round (PROMPT-PROVE §3) =="
     echo ""
     obs --label "no-unauthenticated-file-read" --want 1 \

@@ -6,6 +6,11 @@
 # prose as a token. This mutant removes streamReport's entire token loop, so no token carries the grounded
 # phrase — G-GO-wire-j must go RED. (streamAnswer's loop and `proposed` (still used by toClaims) are untouched,
 # so the binary still builds and serves.)
+# ⚠️ RE-AUTHORED 2026-08-02 (REVIEW r51). ONE LINE: the positional cross-check named
+# `screenAndMaybeBlock(sw, entry.Tier, reportText(rep))`, which 24REC-P4 split into `e.screen(entry.Tier,
+# reportText(rep))` plus an explicit emit. The DELETION this mutant performs never rotted — only the check
+# that the surviving loop is streamAnswer's. It failed LOUDLY (empty line number), which is the direction a
+# rotted self-check must fail in.
 set -eu
 
 before="$(grep -c 'sw.event("token"' cmd/scd/verbs.go)"
@@ -29,7 +34,7 @@ if [ "$(grep -c 'rep.Lines\[i\].Text == agent.Unknown' cmd/scd/verbs.go)" -ne 0 
 fi
 # The surviving token emit must be streamAnswer's: it sits BEFORE the report screen (reportText(rep)).
 surviving_loop_ln="$(grep -n 'range proposed' cmd/scd/verbs.go | head -1 | cut -d: -f1)"
-rep_screen_ln="$(grep -n 'screenAndMaybeBlock(sw, entry.Tier, reportText(rep))' cmd/scd/verbs.go | head -1 | cut -d: -f1)"
+rep_screen_ln="$(grep -n 'e.screen(entry.Tier, reportText(rep))' cmd/scd/verbs.go | head -1 | cut -d: -f1)"
 if [ -z "${surviving_loop_ln}" ] || [ -z "${rep_screen_ln}" ] || [ "${surviving_loop_ln}" -ge "${rep_screen_ln}" ]; then
     echo "g-go-wire-j-delete-report-stream: streamReport loop not removed (surviving loop ${surviving_loop_ln}, report screen ${rep_screen_ln})" >&2
     exit 1

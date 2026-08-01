@@ -61,8 +61,19 @@ if ! grep -qF 'out[i] = wireClaim{Text: c.Text, Citations: cites, Class: string(
     exit 1
 fi
 #  - THE SCREEN MUST STILL RUN, BEFORE ANY TOKEN. That is 24REDACT-P2 and G-GO-b/G-GO-wire-* stand on it.
-if ! grep -qF 'if blocked := e.screenAndMaybeBlock(sw, entry.Tier, answerText(ans)); blocked {' "${f}"; then
-    echo "mutant g-go-cite-a-unscreened: over-applied — the screening call site was disturbed" >&2
+#    ⚠️ RE-AUTHORED 2026-08-02 (REVIEW r51). This was
+#        grep -qF 'if blocked := e.screenAndMaybeBlock(sw, entry.Tier, answerText(ans)); blocked {'
+#    and 24REC-P4 SPLIT that helper into `e.screen` (decide) plus an explicit emit, so the guard rotted
+#    against a correct change. Re-derived as the PROPERTY it was reaching for rather than re-pointed at the
+#    new literal (`H-r46-1`): the ask's screen runs, and it runs BEFORE the first token crosses the wire.
+#    That is 24REDACT-P2 stated as an ordering, which is what the fix's teeth actually are — and it now
+#    survives the next reshaping of the helper as well.
+screen_ln="$(grep -n 'e.screen(entry.Tier, answerText(ans))' "${f}" | head -1 | cut -d: -f1)"
+token_ln="$(grep -n 'sw.event("token"' "${f}" | head -1 | cut -d: -f1)"
+if [ -z "${screen_ln}" ] || [ -z "${token_ln}" ] || [ "${screen_ln}" -ge "${token_ln}" ]; then
+    echo "mutant g-go-cite-a-unscreened: over-applied — the ask's screen no longer runs before the first" >&2
+    echo "  token crosses the wire (screen line '${screen_ln}', first token line '${token_ln}'), so this RED" >&2
+    echo "  would be about 24REDACT-P2's ordering rather than about what the screen is SHOWN" >&2
     exit 1
 fi
 #  - reportText's widening SURVIVES: one site, one decision (see the header).

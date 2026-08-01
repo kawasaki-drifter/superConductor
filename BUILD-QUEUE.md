@@ -97,6 +97,26 @@ operator artifacts (drive logs, anything at repo root matching operator conventi
 Reviewer decides the mechanism; the gate is that a planted untracked sentinel at repo root survives a
 full mutant pass byte-identical.
 
+### Q8 — the QUESTION row: wire `envelope.Question`'s first production constructor (operator-ruled F5, docs/01 §6 2026-08-01)
+
+`docs/01`'s memory half is dead: the record captures answers/reports/computations (24REC-P4) but never the
+operator's QUESTION, so *"have I asked this before"* cannot work. The core already reserves `envelope.Kind =
+Question` with zero production constructors. **Property to gate (reviewer-first):** an ask appends a
+`Question`-kind record row carrying the question text (+ the model/tier/prompt-version the record already
+frames), verifiable through the record's own surfaces (the prover established `/v1/transparency` serves
+`Envelope.Body`, so this is assertable without a docs/07 wire change); a second identical question is
+observable as a prior row (the *"asked before"* property docs/01 promises), not merely stored.
+
+**Two BOUND sub-items — the unit is not done without them (both surfaced by the builder, do not drop):**
+- **a1 recount (blocking):** `G-REC-a1` asserts `rows == drivenOperations`, which REDS the fix (an ask now
+  writes TWO rows: question + answer). Recount to rows whose `kind` is in the produced set. If a1 is not
+  corrected first, the gate forbids the very behaviour F5 requires.
+- **G-REC-c strengthening (H-b45-4):** the forgery gate only ever tampers an EMPTY record (genesisPrev is
+  the empty string, so detection is always "break at seq 1"). It would pass a verifier that only checks row
+  1 chains to genesis. Strengthen it to forge onto a NON-EMPTY chain so the detector's real branch is exercised.
+
+**After Q5–Q8:** re-converge and STOP.
+
 **After Q5–Q7:** re-converge and STOP. Standing additions for the operator's calendar: tripwire 2 has
 been unreachable-by-prover for 20 consecutive passes — a load-bearing property no automated pass can see —
 and joins the hardware day next to the field-signing experiment (24SIGN-P1) and the 24COST-P1 OOM arm. The loop's exit state is `just gates` green, A03 at its floor

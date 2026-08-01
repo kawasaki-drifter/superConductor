@@ -70,14 +70,14 @@ that a preference rule can name, so the rule cannot be a preference. **Injective
 6. **[done]** Whole `gates/L3/...` + `gates/SPINE` + `gates/verbs-substance` + every unit that touches
    grounding — *a fix at one site is a hypothesis about a CLASS*, and r36's law: **a pending fix can make an
    older gate's FIXTURE illegal, and `--verify-applies` cannot see that.** Tree-wide run.
-7. **[IN PROGRESS — needs a committed tree]** `--verify-applies` per-unit on every unit whose mutants
+7. **[done — 9 units swept, 2 rots mine, 1 pre-existing]** `--verify-applies` per-unit on every unit whose mutants
    anchor on a line I moved. This is
    `H-r38-3` — the reviewer's own new hole says nothing in a round forces this sweep after a product change,
    and the last two product fixes rotted mutants silently. **I am doing it as a builder even though the
    instrument is the reviewer's, and I only REPORT — I do not re-author.**
 8. **[done]** The comment correction the contract records as owed (amendment 2, "A CORRECTION THE PRODUCT
    OWES") — product code, my lane, and it is `docs/04` #14: test the property a comment asserts.
-9. **[PENDING]** `REPORT-24GROUND-P3-builder.md`.
+9. **[done]** `REPORT-24GROUND-P3-builder.md`.
 
 ## HOLES
 
@@ -109,3 +109,17 @@ that a preference rule can name, so the rule cannot be a preference. **Injective
   `TrimSpace` is in the function at all, my candidate 1 preserves it, and I wrote my own test for it — but a
   future fix could delete `TrimSpace` entirely, green every gate in the tree, and silently re-break the
   prose-quoting case that motivated it. Owed as a `G-L3.3g` arm, not writable by me.
+- **`H-b39-5` — the tree-wide gate run is an exam-applying target that commits to `main`.** MEASURED this
+  round the hard way: `go test -tags gate ./gates/...` drove `scripts/mutants.sh` into six
+  commit-and-reset cycles, held `.git/index.lock`, and swept my entire uncommitted fix into a
+  `temp-mutant` commit that `main` was then parked on **with `git status` reading CLEAN**. Recovered via
+  `git reset --mixed` + `git checkout -- scripts/mutants.sh`. Full account in
+  `REPORT-24GROUND-P3-builder.md` §6. Nothing about `go test ./gates/...` looks like an exam-applying
+  target and `docs/03`'s "never run two at once" does not name it.
+- **`H-b39-6` — `--verify-applies` is per-unit and nothing knows the unit list.** I picked nine units by
+  grepping the mutant corpus for `grounding.go` symbols. It found my two rots and, by luck, a third
+  (`gates/verb-cite`) that is **pre-existing at `c222ab1e`** — measured differentially, not claimed.
+  There is no target that sweeps every unit holding a `mutants/` dir, so completeness is a function of how
+  well a builder guesses. Extends `H-r38-3` from "nothing requires the sweep" to "nothing scopes it either".
+- **`H-b39-7` — five untracked `drive-unmanned-*.log` at the repo root, still.** Unchanged from `H-b38-8` /
+  `H-r37-7` (Q7 datum). Not mine to sweep; re-measured, still five.

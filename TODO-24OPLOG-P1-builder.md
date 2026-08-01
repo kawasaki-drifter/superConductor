@@ -68,23 +68,31 @@ Property 2 turns on which reading of `docs/00` line 110 applies. **I do not choo
       product already writes `served` and reads `deploy.json` beyond `gates/superd/CONTRACT.md:83`'s
       descriptive two-file list — so that list is already non-exhaustive at HEAD. No frozen contract is
       reopened and no `docs/06` §3 row is owed.
-- [ ] **B4 — open the sink with `artefact.OpenAppend`.** Not `os.OpenFile`. BR-7 / `24COST-P7`: a fifo at
+- [x] **B4 — open the sink with `artefact.OpenAppend`.** Not `os.OpenFile`. BR-7 / `24COST-P7`: a fifo at
       this name with no reader blocks `open(2)` in both directions, at boot, before there is a daemon to
       report it — the identical hazard the flight record 40 lines below was hardened against, and this open
       is on the same boot path. Failure is `log.Fatalf`, matching the flight record: a supervisor that cannot
       preserve its child's diagnostics is exactly the condition this row forbids, so booting anyway would
       reinstate the finding silently.
-- [ ] **B5 — wire it as an `*os.File`, not a pipe.** `os/exec` passes an `*os.File` writer to the child as a
+- [x] **B5 — wire it as an `*os.File`, not a pipe.** `os/exec` passes an `*os.File` writer to the child as a
       raw descriptor with no copying goroutine. An `io.Writer` that is not an `*os.File` makes exec build a
       pipe **that somebody must drain** — and "a pipe nobody drains" is the exact mutant `CONTRACT.md` §6
       says the reviewer will write, passing `G-OPLOG-a` while losing every byte and wedging the child when
       the buffer fills. The `*os.File` shape makes that failure mode structurally unavailable rather than
       handled.
-- [ ] **B6 — one descriptor for the daemon's lifetime, shared across incarnations.** `spawn()` is the
+      > ⚠️ **B5 AS WRITTEN ABOVE IS FALSE, AND I MEASURED IT FALSE — see `REPORT` §3, P2a.** Hiding the
+      > `*os.File` behind another `io.Writer` does **not** lose output: `os/exec` builds the pipe **and
+      > drains it with its own copying goroutine**, and both arms stay GREEN (`ok 1.763s`, isolated clone,
+      > guard-verified). I reasoned a mutation instead of measuring it, in the plan for the round whose gate
+      > exists because a channel nobody measured was assumed to work. The real undrained-pipe defect is
+      > `c.StderrPipe()` (P2b), and the surviving reason to keep the concrete type is durability across a
+      > killed supervisor, not byte loss. **Left standing rather than rewritten, because a plan edited to
+      > match its outcome is not a record of what I believed.**
+- [x] **B6 — one descriptor for the daemon's lifetime, shared across incarnations.** `spawn()` is the
       Restart playbook's real effect and is called again on every restart. Append mode + one fd means
       restarts accumulate rather than truncate, and there is no per-spawn open to fail halfway.
-- [ ] **B7 — re-measure both arms; prove the fix bites** by reverting it in a scratch copy.
-- [ ] **B8 — `gates/superd` + `gates/superd-deploy` must stay green** (the frozen supervision units).
+- [x] **B7 — re-measure both arms; prove the fix bites** by reverting it in a scratch copy.
+- [x] **B8 — `gates/superd` + `gates/superd-deploy` must stay green** (the frozen supervision units).
 - [ ] **B9 — tree-wide `just gates`, attributing the known reds.**
 - [ ] **B10 — `REPORT-24OPLOG-P1-builder.md`.**
 
@@ -107,6 +115,14 @@ construction from a descriptor `main` has already `Fatalf`'d on, so the nil wind
   reverting it could destroy an in-flight measurement, and the commit subject is self-announcing. Recorded
   here so the next round finds it rather than re-deriving it. **Anyone baselining `just gates` at or after
   `28d16c7a` must attribute D0's red to this and not to their own change.**
+  > 🚨 **REVISED LATER IN THE ROUND — IT IS NOT ABANDONED, IT IS LIVE, AND THAT IS WORSE. See `REPORT`
+  > `H-b49-1`.** Process census: `bash ./drive.sh` (up 27h) and `sh scripts/mutants.sh --apply-all gates/D0`
+  > were **running concurrently with this builder pass**, committing a temp-mutant per mutation to `main`
+  > (`28d16c7a`, `8be82886`, `ead2123e` all observed in one round). It **reverted my uncommitted edit to
+  > `cmd/superd/main.go` mid-round** (the follow-up commit reported *"nothing added to commit"*), and it
+  > **invalidated my tree-wide `just gates`**, which I killed and discarded. Every perturbation was re-run
+  > in an isolated `/tmp` clone with a post-run guard as a result. **The builder and reviewer sharing one
+  > working tree is a route to a green verdict that never ran.**
 - **`H-b49-2` — the sink choice is mine only because §5 declined to make it, and it is reversible.** I picked
   a run-dir file on the argument in B2. If Dave's reading of `docs/00` line 110 makes the UI the sink
   (property 2), this file becomes *a* copy rather than *the* copy — which is what property 2 asks for anyway

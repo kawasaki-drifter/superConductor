@@ -522,6 +522,23 @@ narrowing what the resolver accepts. Narrowing below the floor is a **contract a
   comment: a record could satisfy both obligations and still be misleading in prose neither arm parses** —
   which is `H-ks-5`'s unreachable emitter one level up, and the reason `24OPLOG-P1` matters more than either.
 
+- **`H-b42-3` ADOPTED AND DEFERRED (r42) — nothing asserts the walk's termination argument at the place it is
+  stated.** `survivingCanonical`'s loop terminates because `DerivedFrom(a, b)` implies `len(b) < len(a)`; that
+  argument lives in `api/grounding` and is depended on in `services/guard`. The builder is right that this is
+  the `24CITE-P1` shape — a cross-package obligation with no home. **It is not this unit's to gate**: an arm
+  here asserting a property of another package's relation is this unit hand-building `grounding`'s invariant,
+  which is r39's rule met from the wrong side. What makes the deferral safe rather than convenient: the loop
+  is **bounded**, the fail-safe is **reachable from a test and tested**, and prover pass 73 measured the dead
+  end **unreachable, 0 / 3,428,425**. **It belongs to the next gating of `api/grounding`** and is recorded
+  here so it cannot leave with this file.
+- **`H-b42-5` ADOPTED AND DEFERRED (r42) — `chunkOf` keeps the FIRST chunk for a duplicated label.** Prover
+  pass 72 measured duplicate corpus ids **structurally unreachable** (`corpus_chunk.id` is `TEXT PRIMARY KEY`
+  in `store.go:180` **and byte-identically** in `ingestion/corpus.py:22`; plain `INSERT`; `IntegrityError`
+  observed). The builder is right that KS-4 added a second site assuming label uniqueness. **KS-6 was shaped
+  around this deferral rather than on top of it** — §3e's observable is the CONTEXT STRING precisely because a
+  `known`-based assertion would have made this gap load-bearing for a gate, and **a deferred hole that a gate
+  starts depending on has stopped being deferred.**
+
 ## Change log
 
 | Date | Change | Reason |

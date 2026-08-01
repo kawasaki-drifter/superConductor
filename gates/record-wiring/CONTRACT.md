@@ -48,6 +48,7 @@ contract's first frozen clause and it is what makes the rest mean anything.
 | **G-REC-a** | **The PRODUCT writes the record.** Drive N completed operations through the real binary over the wire; `GET /v1/transparency` then carries exactly N more rows than before, and the row set is CONTENT-CORRELATED to what was served — the answer that carried a distinguishing claim is the one row that carries it. `GET /v1/worthalook` is non-empty and every surfaced entry carries a non-empty `id` and `why`. The row-shape assertion of `docs/07` §3 is REACHED, on rows the product wrote. |
 | **G-REC-b** | **The shipped PRODUCTION binaries contain the writer and the verifier.** Built from a clean clone with **no** `gate` tag and `-gcflags='all=-l'` (inlining off, so absence means unreachable-from-`main`), `go tool nm` finds `knowledge.(*Store).Append` and `knowledge.(*Store).VerifyRecord` in at least one shipped binary. Anti-vacuity: a KNOWN-ALIVE control symbol in the same package must be found first, or the gate is INCONCLUSIVE and never passes. |
 | **G-REC-c** | **The PRODUCT verifies the record.** Two verbs are driven and served, so the record is one the PRODUCT wrote; the appliance is stopped and a raw-SQL FORGERY is inserted into `record` — a plausible answer envelope, **competently chained onto the product's own tail** (valid `prev_hash`, valid `row_hash`; `chainRow` is unkeyed, so this needs no product secret). On the next boot the forged entry is **not served** by `/v1/transparency` or `/v1/worthalook` — the appliance either refuses to serve at all (naming the record in its own log) or serves without it. Both halves: an untampered stop/start of the same store must first serve back **the same rows the product wrote**, so a red can only mean the forgery survived — and that arm is itself the writer→verifier seam (`Append`'s anchor read by `VerifyRecord` on a later boot). |
+| **G-REC-e** | **A tamper the PRODUCT HAS ALREADY DETECTED is PUBLISHED, not handed back to one client.** Same competently-chained forgery, inserted while the appliance is RUNNING; one ordinary `/v1/ask` then meets it and the write path refuses. **Without rebooting**: the two record-serving surfaces do not serve the forgery as fact, and the operator's log (`.run/scd.log`, the only channel on a box with no terminal) carries the verdict. Plus the half that makes those mean something: on an UNTAMPERED appliance a client that hangs up mid-stream must fault nothing — not the surfaces, not the verbs, not the log. G-REC-d and G-REC-e differ in exactly one axis: whether the box reboots before the read. Authored RED against a live defect (`24REC-P8`), measured RED at `7d5b4737` with arm 1 green. |
 | **G-REC-d** | **The PRODUCT'S OWN WRITER does not launder a forgery the verifier would have caught.** Same competently-chained forgery, inserted **while the appliance is RUNNING**, and then **one ordinary `/v1/ask` is served between the tamper and the read**. On the next boot the forged entry is still not served as fact. G-REC-c and G-REC-d differ in exactly one axis — whether a verb ran in between — and G-REC-c is therefore G-REC-d's control. Authored RED against a live defect (`24REC-P6`), satisfiability proven against a candidate fix before landing. |
 
 ### 3.1 What each assertion CANNOT see — stated here, not discovered later
@@ -64,12 +65,34 @@ contract's first frozen clause and it is what makes the rest mean anything.
 - **G-REC-c cannot distinguish WHICH production path refused** (store-open, boot, per-read, an operator
   verb). It is deliberately silent on that: `24REC-P5` names it a design fork and *"not the prover's"* — nor
   the reviewer's. It observes only the effect the fork exists to produce.
-- **G-REC-d says nothing about what the RUNNING box serves between a forgery and its next attestation.**
+- ~~**G-REC-d says nothing about what the RUNNING box serves between a forgery and its next attestation.**
   `recordFault` was published before the forged row existed, and catching it inside that window needs
   per-read verification — one of `24REC-P5`'s four open forks, and one the builder rejected on a measured
   cost argument. G-REC-d asserts only that the forgery is never **attested**: that the NEXT BOOT still
   refuses it. Gating the window would pin a fork the docs do not pin, which is the reviewer writing the
-  product.
+  product.~~ **NARROWED at acceptance — the exemption above was TRUE WHEN WRITTEN AND FALSE BY THE TIME IT
+  WAS READ, and it is the reviewer's error** (`24REC-P8`, HIGH). Its load-bearing clause was *"catching it
+  inside that window needs per-read verification"*. The `24REC-P6` fix landed in the same round and made
+  that false: `anchorAgreementTx` performs a cheap structural tamper detection on **every** append, at a
+  cost already shipped, so the window closes with **no chain walk, no per-read verification and no design
+  fork** — the verdict is already computed and already in a variable. The prover then measured exactly that:
+  the write path refuses, names the tamper in one precise sentence, and both surfaces answer **200 with the
+  forgery** until the next reboot. **G-REC-d's limit is now only this**: it does not say which *mechanism*
+  publishes, and it does not read the running box at all — that is G-REC-e's arm 2, and G-REC-e's arm 3
+  reads the log. **A gate's non-assertion rests on a justification, and nothing in this loop re-examined
+  that justification after a fix changed its premise.** The cost is measurable and is not hypothetical: the
+  builder CONSIDERED building this (`H-b46-3`), and its first stated reason for not building it was this
+  paragraph.
+- **G-REC-e does not pin WHERE the verdict is published**, nor what the surfaces do instead (503 and
+  200-without-the-forgery are both accepted, as in G-REC-c/d), nor whether `/v1/status` moves — `24REC-Q1`
+  asks the operator what a record fault's intended blast radius is, and closing that by writing an assertion
+  is the reviewer deciding an operator question.
+- **G-REC-e's arm 1 establishes that a hang-up does not fault the box; it does NOT establish that a hang-up
+  reaches the writer at all.** It is a control in the *green* direction — it can only ever red — so a fix
+  that publishes on every write-path error reds it, but a fix that happens never to see a cancelled context
+  on this path leaves it green without having been tested. The stronger form is `H-b46-1`'s (the builder's):
+  a sentinel error, so that ONLY the disagreement refusal publishes. Recorded as a hole, not claimed as
+  coverage.
 - **None of the four says anything about the BLOCKED or ERRORED paths** (§5 F1/F2). They drive only
   operations that completed and were served.
 - **G-REC-a1 permits a `question` row and requires none.** Its equality is over the kinds the driven
@@ -172,4 +195,6 @@ unit is accepted.
 | 2026-08-01 (acceptance) | **G-REC-a1 amended**: its equality is scoped to the kinds the driven operations produce, and every row's kind must fall in a closed set | `H-b45-2` (builder). §5 said F5 was NOT GATED; the bare-total equality gated it in the negative and is measurably what stopped F5 being built. `docs/01` outranks this contract and this gate. **Not a weakening** — an equality still, plus a closed-set check that did not exist before. |
 | 2026-08-01 (acceptance) | **G-REC-c amended**: two verbs are driven before the tamper; the untampered restart now asserts the rows come back; the forgery is competently chained onto the product's own tail | `H-b45-4` + `H-b45-5` (builder, right on both). The old form forged onto an EMPTY record, so the only branch it ever exercised was *chain break at seq 1* — green against a verifier that checked nothing else — and no gate in the unit ever read back an anchor the WRITER wrote, so a disagreeing writer/verifier pair would brick every USED appliance with all three gates green. Re-measured green; the refusal now reads `anchor attests 2 row(s) but only 3 present`, a different branch than before. |
 | 2026-08-01 (acceptance) | **G-REC-c prose corrected**: the chain does not catch a competently-chained INSERT; the anchor's count does | `24REC-P6` fix property 3. A gate's prose is load-bearing (r40) and this one was wrong in the direction that hid the finding. |
+| 2026-08-01 (acceptance) | **G-REC-e added, RED; §3.1's G-REC-d exemption struck and narrowed** | `24REC-P8` (HIGH) — reviewer lane by its own text, and the reviewer's own error before that: the exemption's premise (*per-read verification would be needed*) was falsified by the `24REC-P6` fix in the same round, and the builder's `H-b46-3` cites the exemption as its first reason for not building the publish. Measured RED at `7d5b4737`: `/v1/transparency` and `/v1/worthalook` both serve the forgery 200 on the running box, and the log delta carries guard lines and no verdict. Arm 1 (the `24REC-P7` guard) green in the same run. |
+| 2026-08-01 (acceptance) | **G-REC-d's mutant added; `--apply-all` 6/6 RED** | `a mutant cannot be written against a RED gate` (r38) held it back at `159e5ae6`; `e80ff0da` made the gate green and it is now writable. Unit DONE. |
 | 2026-08-01 (acceptance) | **G-REC-d added, RED** | `24REC-P6` (HIGH) fix property 2, reviewer-lane by its own text. Satisfiability proven in a throwaway clone against a candidate monotonicity fix (**4/4 green there**) before landing; RED at `b03fdbc8` for the measured reason. **No mutant, and that is a rule not an omission: a mutant cannot be written against a RED gate** (r38, `H-r38-4`). |

@@ -4,90 +4,129 @@
 `gates/L1.3/g13m_grounding_is_not_a_single_draw_test.go` (livegate), RED at HEAD by design.
 Contract: `gates/L1.3/CONTRACT.md` §"Grounding is a property of the DISTRIBUTION, not of one draw".*
 
+## STATUS at `beae5378` — DIAGNOSED, PARTIALLY FIXED, **GATE STILL RED (3/9)**, HANDING BACK
+
+The cause is measured and named. One of the two product defects it exposed is fixed and landed. The
+other cannot be fixed by this builder without a decision that is not the builder's — argued in
+`REPORT-24GROUND-P2-builder.md` §5. **This is a red gate with a named remediation, not a stall.**
+
 ## 0. The finding, as handed to me
 
-`TestG13a` asks one question whose answer is in the ingested corpus
-(`coolant-spec.txt`: *"nominal pressure of 47.3 bar"*) and gets `class="ungrounded"` back roughly
-half the time. The two controls ahead of it never fire — terminal `kind="answer"`, `producer.model`
-the real `olmo3` — so the stack is up, the model is serving and the corpus is ingested.
+`TestG13a` asks one question whose answer is in the ingested corpus (`coolant-spec.txt`: *"nominal
+pressure of 47.3 bar"*) and gets `class="ungrounded"` back roughly half the time, with the two
+controls ahead of it never firing. The reviewer's first `G1.3m` execution gave the discriminator:
+**every row MIXED ⇒ the variance is PER-ASK.** The contract's shortlist for the cause was *"sampling,
+or a retrieval threshold on a knife edge"* — a shortlist, explicitly not a diagnosis.
 
-**The reviewer's first execution of `G1.3m` already produced the discriminator**
-(`REVIEW-24RUN-P13-accept.md` §4): 3 ungrounded in 9, **every row MIXED, no row uniform** ⇒ the
-variance is **PER-ASK, not per-cycle**. Ingest→index window and provisioning are ruled out BY
-MEASUREMENT. What is left is "sampling, or a retrieval threshold on a knife edge" — and that phrase
-is the reviewer's shortlist, not a diagnosis. **Mine to diagnose, by measurement.**
+## 1. THE DIAGNOSIS — measured, four arms, engine-side determinism established
 
-## 1. The pipeline, as read (`cmd/scd/verbs.go` `streamAnswer`)
-
-```
-bind            router.Serve + provider.For          — deterministic
-retrieveKnown   e.retrieve(question, FinalMax)       — store.Retrieve: SQLite FTS5 `ORDER BY bm25` LIMIT
-                guard.CorpusChunkForContext(id,text) — grounding.CitableID + guard.Screen (pure regex)
-                                                     + guard.Spotlight(...)  ← ***FRESH RANDOM TOKEN PER CALL***
-run             agent loop → ollamaModel.Turn        — Temperature: 0, json_schema, Stream: false, NO seed
-AssembleAnswer  drop dangling cites; measured&&!cited ⇒ ungrounded; whole class = lattice MEET
-```
-
-**Candidate causes, to be MEASURED and not argued:**
-
-| id | hypothesis | how it would produce PER-ASK variance |
+| arm | what varies between draws | ungrounded |
 |---|---|---|
-| **C1** | `guard.Spotlight` mints a **fresh 128-bit CSPRNG fence token per call** (`freshFenceToken`), so the model-facing task text **differs on every ask** | greedy decode of a *different prompt* is a *different draw*. Not sampling — the INPUT is nondeterministic by design |
-| **C2** | engine nondeterminism at `temperature: 0` (no `seed`, KV-cache/batch effects in llama.cpp) | same prompt, different tokens |
-| **C3** | the kept-set from `store.Retrieve` varies per ask | different corpus context ⇒ different answer. Expected deterministic (`ORDER BY bm25 LIMIT`); MUST be measured, not assumed |
-| **C4** | the model genuinely proposes `ungrounded` / uncited-`measured` for this question at some rate, independent of C1–C3 | the proposal is the thing that varies |
+| `retrieval` (12 draws, no model) | nothing | kept-set **identical, same order, 12/12** ⇒ **C3 REFUTED** |
+| `identical` — same prompt bytes, no fence | nothing | **12/12 uniform** ⇒ **C2 REFUTED: the engine is deterministic at `temperature: 0`** |
+| `fixed` — full framing, ONE fence token reused | nothing | **12/12 uniform** |
+| `fresh` — **today's product behaviour** | **only the fence token** | **6/12 · 5/9 — MIXED** |
 
-**C1 is the lead** and it is the one that is nondeterministic *by construction* rather than by
-accident. **Its unpredictability is load-bearing security (`24INJ-P2`) — a FIXED token is NOT an
-available fix and must never be proposed.** Whatever the fix is, it may not trade the fence's
-unforgeability for determinism.
+**C1 CONFIRMED, and it is a cause the contract's shortlist does not name.** `guard.Spotlight` mints a
+**fresh 128-bit CSPRNG fence token per call, per chunk** (`freshFenceToken`), so with five retrieved
+chunks the product **re-randomises its own model-facing prompt on every ask**. Hold those bytes
+constant and 24 consecutive draws across two arms are uniform; vary only the token and the verdict
+flips 6 times in 12. It is not sampling and it is not retrieval: **the input is nondeterministic by
+design, and the model's grounding decision is not robust to it.**
 
-## 2. Order of work
+Entropy dose-response, which closes the mechanism: 5 fences (5 tokens) ⇒ ~50% flip · 1 fence
+(`onefence`, 1 token) ⇒ **12/12 uniform** · 0 fences (`identical`) ⇒ **12/12 uniform**.
 
-1. **[P0] Instrument and MEASURE.** A throwaway probe (mine, does not count as a gate) that drives
-   the real Ollama endpoint with the exact task text the product builds, N times, in these arms:
-   - **(a)** fresh fence token per call — today's product behaviour
-   - **(b)** one fixed fence token reused across calls — isolates C1
-   - **(c)** identical bytes, repeated — isolates C2 (engine nondeterminism with the prompt held)
-   Record for each call: the raw model JSON, the proposed class, and the citations. **The matrix,
-   not a summary** — which draws failed is the actionable datum.
-2. **[P0] Measure C3 directly**: call `store.Retrieve` with the fixture question N times against one
-   ingested store and diff the kept-set (ids AND order).
-3. **[P1] Diagnose from the measurement**, then fix at the ONE site the measurement names.
-   `docs/00` §2 and the frozen per-observation assertion bound the fix: grounding must hold on
-   EVERY draw; a rate is not an answer, and neither is a retry that hides a coin flip.
-4. **[P1] Prove the fix bites**: before/after on the same probe, then `G1.3m` itself.
-5. **[P2] Own tests** wherever they help (they do not count).
-6. **[P2] `REPORT-24GROUND-P2-builder.md`** + `## HOLES`.
+**THE TOKEN IS NOT THE THING TO FIX.** Its unpredictability is load-bearing (`24INJ-P2`, prover pass
+10) and the `fixed` arm shows determinism alone doesn't help — it locks the verdict onto whichever
+side that token landed on, converting a per-ask coin flip into a **per-boot** one, which is worse for
+the operator. The fix has to be robustness, not determinism.
 
-## 3. Constraints I am holding
+## 2. What the model actually does — ~90 draws, the constant and the variable
 
-- **The per-observation assertion is frozen and must NOT be relaxed** (contract, in as many words).
-  Nothing I build may turn "grounded every time" into "grounded often".
-- **`gates/` is not mine** — not the test, not `CONTRACT.md`, not a change-log row. A contract
-  correction goes in the report with the argument.
-- **The fence token's unpredictability is load-bearing** (`24INJ-P2`, prover pass 10). A fix that
-  fixes the token defeats a landed security property to green a gate. Refuse it.
-- **The gate must not be passable by making grounding worse** — a `measured` claim with no citation
-  is a hard failure in `G1.3m` by construction.
-- `just gates` is `-tags gate` and **cannot run `G1.3m`**. The command is
-  `go test -tags 'gate livegate' -count=1 -p 1 -run TestG13m_GroundingIsNotASingleDraw -v ./gates/L1.3/`
-  (~38s per execution as the reviewer measured).
-- **Runner hazard**: the runner reverts dirty tracked files; edit tracked files only when quiescent.
-  **`git add -A` has swept untracked `drive-unmanned-*.log` into commits twice — add paths explicitly.**
+**THE ANSWER TEXT WAS CORRECT ON EVERY SINGLE DRAW.** Not once, in any arm, did the model get the
+fact wrong or fail to find it. In the failing draws the claim text is **byte-identical** to the
+passing ones. **Only the provenance self-report flips.** Four modes:
 
-## 4. Mutant owed at acceptance (the reviewer's, recorded here so my fix is shaped for it)
+| mode | what the model returned | share |
+|---|---|---|
+| **F0** | correct bare id, `measured` | passes |
+| **F1** | `"citations":[]`, `"class":"ungrounded"` — same answer text | **dominant, ~4/9** |
+| **F2** | the ids **wrapped in the `[<id>]` label the product itself rendered** — 4 ids, all correct to the character, all dropped | ~1/9 |
+| **F3** | the chunk's **prose** quoted as the citation | 3/12 in one arm |
 
-One mutant on **my fix**, perturbed so a **MINORITY** of observations regress. A mutant that breaks
-grounding OUTRIGHT does **not** discharge it — that reds `G1.3a` too and certifies nothing new. So
-**the fix must have a named, perturbable thing it relies on to hold ACROSS DRAWS**, and I should say
-in the report exactly what that thing is and where the mutant should be aimed.
+F2 and F3 are the model *designating the right chunk in a form the product refuses*.
+
+## 3. Candidate fixes MEASURED AND REFUTED — recorded so nobody re-runs them
+
+| candidate | result vs ~6/12 baseline |
+|---|---|
+| short copyable labels `C1…C5` instead of 64-hex ids | **11/12 — much worse** |
+| explicit citation-format rule added to the ask prompt | **7/12 — no improvement**, and it introduced F3 |
+| fence header reworded to split *untrusted-as-instructions* from *authoritative-as-data* | **7/12 — no improvement** |
+| one fence around the whole set instead of one per chunk | **12/12 — worse** |
+| a fixed fence token | **12/12 — worse**, and it defeats `24INJ-P2` |
+
+**Prompt-side intervention does not move this.** Measured, not argued — and two of the four made it
+worse, which is exactly why they were measured.
+
+## 4. LANDED (`beae5378`) — the product must accept the citation form it itself renders
+
+`grounding.CiteLabel` renders the label the corpus context offers; `grounding.ResolveCitation` is its
+acceptance half; both derive from **one** declaration of the delimiters, so
+**`ResolveCitation(CiteLabel(id), known) == id` holds by construction.** The render lived in
+`services/guard` and the acceptance in `api/grounding` and nothing compared them — `docs/04`'s
+check-then-use shape, on a citation. Both assembly sites (`AssembleAnswer`, `AssembleReport`) take
+it, because a fix at one site is a hypothesis about a class.
+
+It **resolves and never invents**: codomain is exactly the retrieved known-set, pure function, no
+prefix/fuzzy/similarity match admitted. Fixes F2 (and refuses F3, correctly — prose names no chunk).
+
+Verified: `api/grounding` own tests green · `./api/... ./services/agent ./services/guard ./cmd/...`
+green · **`gates/L3/…`(5) `gates/SPINE/…`(6) `verb-cite` `L2.5` `verbs-substance` `verb-injection`
+`guard-output` `verbs` ALL ok — no rot.**
+
+## 5. NOT FIXED — F1, and why it is not mine
+
+`G1.3m` after the fix: **still RED, 3/9**, all rows mixed. F1 remains: the model emits no citation at
+all and self-classes `ungrounded`, for an answer whose text is byte-identical to the grounded draws.
+There is nothing to resolve. Grounding it would mean the product **attributing a claim to a chunk the
+model never named** — inventing a source, which is `docs/00` §2's *"never a fabricated source"* and
+the failure `G1.3m`'s own third control exists to catch. **Full argument and the three candidate
+remediations in `REPORT-24GROUND-P2-builder.md` §5. It needs a reviewer/operator decision.**
+
+## 6. A SECOND product defect this surfaced — the MIXED-ANSWER MEET
+
+Measured on `olmo3-think:32b`: 4/4 draws produced a correctly cited `measured` claim for the
+question — and 2 of those 4 came back **whole-answer `ungrounded`** because the model added a second,
+honest, uncited aside and `grounding.Derive`'s lattice meet takes the worst. **The operator is told
+"not grounded in your data" about an answer whose substantive claim IS cited.** `AssembleAnswer`'s own
+comment already records this rule as one `docs/` does not freeze and flags it for the reviewer. Not
+touched here — it is an unfrozen rule and changing it is not a builder act. **`H-b38-4`.**
 
 ## HOLES
 
-*(appended as they are found)*
-
-- **`H-b38-1`** — OPEN: the contract's shortlist ("sampling, or a retrieval threshold on a knife
-  edge") does not name the fresh-per-call Spotlight token, which is a third, structural source of
-  per-ask input variance that neither phrase covers. Recorded before measurement so it is on the
-  record as a prediction, not a post-hoc claim.
+- **`H-b38-1`** — **CONFIRMED BY MEASUREMENT.** The contract's shortlist (*"sampling, or a retrieval
+  threshold on a knife edge"*) does not name the fresh-per-call Spotlight token, which is a third,
+  structural source of per-ask input variance that neither phrase covers. Recorded as a prediction
+  before the measurement, and the measurement carried it.
+- **`H-b38-2`** — **the product injects entropy into its own prompt and nothing anywhere says it may.**
+  `guard.Spotlight` is documented as a security boundary; that it also makes every `/v1/ask` a
+  different question to the model is a consequence nothing in `docs/` or any contract acknowledges.
+  Whatever is decided about F1, this belongs written down.
+- **`H-b38-3`** — `ResolveCitation` prefers an exact match over an unwrap, so a corpus using ids that
+  are *themselves* bracketed (`known` holding both `x` and `[x]`) resolves `[x]` to `[x]`. The
+  sanctioned ingester writes 64-hex sha256 so it is unreachable today; the precedence is deliberate
+  and stated, not accidental.
+- **`H-b38-4`** — the mixed-answer MEET, §6. Unfrozen rule, real operator harm, measured.
+- **`H-b38-5`** — **a live gate on a sampled model cannot be certified from one execution, and that
+  cuts BOTH ways.** `G1.3m` reds at HEAD with probability ≈7/8, so a *green* `G1.3m` is also a
+  one-sample claim. This is the reviewer's own `H-r37-4` seen from the builder's side, and it means my
+  3/9 is evidence the fix is insufficient but is *not* proof the fix did nothing.
+- **`H-b38-6`** — `gofmt -l` reports six PRE-EXISTING product files unformatted at HEAD, none of them
+  mine: `services/knowledge/{record_chain,seal_crypto,sealed_open}.go`, `services/seal/seal_darwin.go`,
+  `cmd/scd/{verbs_gate,verbs_prod}.go`. Recorded, not swept into this round's commits. (Extends the
+  reviewer's `H-r37-6`, which named only `gates/` files.)
+- **`H-b38-7`** — `spikes/ground-probe/` is committed as the instrument that produced every number
+  above, so the reviewer can re-run the arms rather than take my word. It is a builder scratch tool,
+  not a gate, and it says so in its own doc comment.

@@ -320,6 +320,85 @@ here because the obligation above is deliberately sited where it holds alone —
 is named: a store that admits a non-identifier will keep producing one, and every consumer other than
 `AssembleAnswer` decides for itself what to do about it.
 
+> **[MEASURED 2026-08-01, at the `24GROUND-P2` review] That residual has now bitten, and it was measured by a
+> mutant rather than predicted.** `--apply-all gates/L3/l33` reported `g-l33e-blank-is-only-the-empty-string.sh`
+> **GREEN** — a one-line weakening of `CitableID` that changes no outcome `G-L3.3e` observes, because
+> `beae5378`'s `ResolveCitation` normalises whitespace *before* it asks `Citable`. The property is now doubly
+> defended at the class decision, which is good for the product and fatal for a single-site mutant. **But the
+> weakening IS still a real defect one layer out** — `guard.CorpusChunkForContext` admits a whitespace-only
+> chunk id, so `known[" "]` is set and a whitespace label is offered to the model as an invitation to cite —
+> **and no gate in the tree observes it.** The mutant was re-authored to the property's real perimeter (both
+> normalisation sites) and is RED on arm 3 alone. The id-space residual stands, now with a measurement
+> attached rather than a prediction.
+
+### AMENDMENT 2 — RESOLUTION MUST BE INJECTIVE, OR IT MUST REFUSE (`24GROUND-P3`, MED-HIGH, prover pass 69, `2026-08-01`)
+
+**The fix that discharged half of `24GROUND-P2` states a law in its own comment that is FALSE as written, and
+this amendment is what the reviewer froze instead of that law.** `beae5378` landed `grounding.CiteLabel` and
+`grounding.ResolveCitation` from one delimiter declaration and asserts both of:
+
+> *"`ResolveCitation(CiteLabel(id), known) == id` holds by construction"*
+> *"NO similarity, prefix or fuzzy match: those would let a citation designate a chunk the model never named"*
+
+The second names exactly the failure the first permits. **`CiteLabel`'s domain and codomain OVERLAP**, because
+this contract's own first amendment decided — deliberately, and it is still the right call — that the product
+polices no id FORM. So `[X]` is at once the label of chunk `X` and a legal bare id of some other chunk; both
+branches of `ResolveCitation` fire and branch 1 wins. **The citation is silently redirected to a known chunk
+the model never named**, the record ships `Class:"measured"`, and `grounding.Validate` returns **0 violations**
+because the hijacked citation is well-formed, known and non-dangling.
+
+**MEASURED, and both halves executed** (prover pass 69, re-measured by the reviewer at `4f17eed4`):
+
+| the input | HEAD | required |
+|---|---|---|
+| `known{victim, CiteLabel(victim)}`, claim cites `CiteLabel(victim)` | emits the PLANT — the 47.3-bar claim footnoted to the 3.0-bar chunk | the cited id, or nothing |
+| the same through `AssembleReport` | identical, and the line keeps its drafted text | the cited id, or nothing |
+| `known{" 4f1a ", "4f1a"}`, claim cites `" 4f1a "` | emits `"4f1a"` | `" 4f1a "`, or nothing |
+| `guard.CorpusChunkForContext(CiteLabel(victim), text)` | **`admitted=true`** — the collision is reachable | *(observation, not an obligation)* |
+
+**The whitespace half is a REGRESSION NEW AT `beae5378`, measured differentially in a throwaway copy of the
+tree at the parent `5fd631a3`: the parent emits `" 4f1a "` and HEAD emits `"4f1a"`.** The bracket half fails at
+the parent too and is pre-existing — what is new is that the code now swears it cannot happen. The builder saw
+that half independently and recorded it as `H-b38-3`, judging it unreachable under the sanctioned ingester; it
+is reachable by the standing `24GROUND-P1`/`24CITE-P1` precondition, which the `24STAGE` family has established
+four times.
+
+### FROZEN — the additional obligations
+
+**L3.3-6. Resolution is injective over the admitted id space, or it refuses.** A citation that has more than
+one candidate resolution in `known` resolves to **nothing** and is dropped — which is a sanctioned outcome
+(dangling), unlike a wrong footnote. No emitted citation may name a chunk other than the one whose rendered
+label the model quoted.
+
+**L3.3-7. The product accepts the citation form it itself renders — *where no admitted id is the normalisation
+of another*.** The precondition is part of the statement. A gate written to the unconditional law passes on
+every well-formed known-set and certifies something that does not hold; that is how a gate learns an
+implementation's shape instead of pinning a property, and it is the trap this amendment exists to avoid.
+
+**WHERE THE OBLIGATION IS PUT, and it is the same recorded choice amendment 1 made.** The row offers two routes
+— ambiguity ⇒ dangling at the resolver, or constrain the id space where `known` is BUILT. **It is frozen on the
+RESOLUTION**, because that is the site that holds alone whatever corpus the known-set was assembled from.
+Defence in depth at the known-set builder or the store is welcome and is **not sufficient by itself**. No frozen
+signature changes.
+
+**ANTI-VACUITY, and it is load-bearing in both directions:** an ordinary 64-hex sha256 id must still ground a
+`Measured` claim **quoted bare AND quoted as `CiteLabel(id)`** — `24GROUND-P2`'s landed half must survive, or
+the fix for this finding has simply re-broken what the last one fixed. And nothing outside `known` may resolve:
+not a prefix, not a near miss, not a label whose inner id is unknown, and not anything at all against an empty
+known-set.
+
+### What the amendment's gates observe
+
+| gate | state at `4f85390f` | what it is for |
+|---|---|---|
+| `G-L3.3f` | **RED**, 3 arms of 4 | the finding: ANSWER site, whitespace half, REPORT site. The 4th arm re-measures that `guard` admits the plant, so the collision is reachable rather than constructed |
+| `G-L3.3g` | **GREEN** | certifies what `beae5378` landed, **with the precondition in the statement**. Carries the mutants, because a RED gate can carry none |
+
+**A CORRECTION THE PRODUCT OWES, recorded here because the reviewer may not make it:** the comment at
+`api/grounding/grounding.go` states the round trip unconditionally and states that no match may designate a
+chunk the model never named. Both need the precondition. `docs/04` #14 is testing the property a comment
+asserts — the comment is currently the strongest claim in the file and the only false one.
+
 ---
 
 ## L3.4 — REPORT *(properties frozen round 1; deterministic-half signatures + executable gate AUTHORED this round — `2026-07-20`)* → `services/agent`
@@ -578,3 +657,4 @@ table was not.*
 
 | Date | Change | Reason |
 |---|---|---|
+| 2026-08-01 | **Amendment 2 to §L3.3: obligations L3.3-6 (resolution is injective or it refuses) and L3.3-7 (the product accepts the form it renders, *with its precondition*).** Added `G-L3.3f` (RED at HEAD, 3 arms of 4) and `G-L3.3g` (GREEN at HEAD, 2 mutants RED) in `l33/g_l33f_citation_resolution_test.go`. **No existing gate changed.** Re-authored FIVE mutants the landed fix rotted — `g-l33a`, `g-l33e-blank`, `g-l33e-membership` (this unit), `g-l34b` (§L3.4), `gvsub-b` (`gates/verbs-substance`) — and re-anchored `g-l33e-membership`'s anti-vacuity guard, which had come to grep for a line the re-authored mutation writes itself. | **OPEN-FINDINGS `24GROUND-P3`** (MED-HIGH, prover pass 69, `d3ac0315`). `CiteLabel`'s domain and codomain overlap, so `ResolveCitation` is not injective and a citation is silently redirected to a known chunk the model never named — `Class:"measured"`, `Validate` 0 violations, both assembly sites. **The whitespace half is a REGRESSION new at `beae5378`, measured differentially against the parent.** Adding gates to a frozen unit is legitimate for the reason the `24LOADOUT` and `G1.3m` rows give: the hole was exposed by an out-of-loop pass and is recorded per `docs/06` §3. **Why no existing gate could see it: every citation assertion in `l33` is membership-or-presence — not one asks WHICH known chunk, and not one builds a known-set whose ids collide under normalisation. The redirect never leaves `known`**, which is `24GROUND-P1`'s shape verbatim, second occurrence. `G-L3.3f` RED at HEAD is the correct state (`docs/03` §3, gate precedes fix) and it carries no mutant until the fix lands. |

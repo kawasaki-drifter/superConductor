@@ -137,8 +137,17 @@ func TestG13m_GroundingIsNotASingleDraw(t *testing.T) {
 			"FACT, so a coin-flip miss reads to them as \"the box does not know\", about a fact it holds.\n"+
 			"\nthe matrix — a row is one fresh ingest + boot, a column is one ask into that stack:\n%s\n"+
 			"Rows uniform and differing between rows ⇒ the variance is PER-CYCLE (an ingest→index window\n"+
-			"waitStatus does not cover, or provisioning). Mixed within a row ⇒ PER-ASK (sampling, or a\n"+
-			"retrieval threshold on a knife edge). That is the discriminator, not the diagnosis.",
+			"waitStatus does not cover, or provisioning). Mixed within a row ⇒ PER-ASK — sampling, or a\n"+
+			"retrieval threshold on a knife edge, OR AN INPUT THE PRODUCT ITSELF RANDOMISES PER ASK.\n"+
+			"That is the discriminator, not the diagnosis.\n"+
+			"\nThe third branch was added 2026-08-01 because the first two were MEASURED AND REFUTED, and\n"+
+			"the third is what it actually was: store.Retrieve is 12/12 identical and the engine is\n"+
+			"deterministic at temperature 0 (24/24 uniform with the prompt bytes held), while guard.Spotlight\n"+
+			"mints a fresh 128-bit fence token PER CALL, once per retrieved chunk — so every /v1/ask sends a\n"+
+			"DIFFERENT PROMPT. Dose-response closed it: 5 tokens ≈50%% mixed, 1 token 12/12, 0 tokens 12/12.\n"+
+			"The token is NOT the thing to fix (its unpredictability is 24INJ-P2, and a fixed token measured\n"+
+			"12/12 UNGROUNDED — a per-boot coin flip instead of a per-ask one, which is worse). Recorded so a\n"+
+			"later round reads a shortlist that has been measured rather than one that was reasoned.",
 			len(ungrounded), len(seen), groundingMatrix(seen))
 	}
 }

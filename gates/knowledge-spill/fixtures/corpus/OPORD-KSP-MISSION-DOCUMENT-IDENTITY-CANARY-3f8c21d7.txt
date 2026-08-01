@@ -1,0 +1,12 @@
+OPERATION ORDER — MAINTENANCE ANNEX
+
+The gearbox torque specification for the primary drive assembly is 42 newton metres.
+Torque is applied in a star pattern across the six retaining bolts, then re-checked
+after the assembly has been run under load for ten minutes.
+
+The secondary gearbox uses the same retaining hardware but a different torque value:
+99 newton metres, applied in the same star pattern. Confusing the two values is the
+single most common maintenance fault recorded against this assembly.
+
+Lubrication of the gearbox housing is scheduled at every second maintenance interval
+and is recorded in the maintenance log against the assembly serial number.

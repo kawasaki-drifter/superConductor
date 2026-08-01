@@ -121,7 +121,15 @@ happened, which is the shape of every false green this project has paid for.
 **Clause 3 — THE CHILD'S REPORT ARRIVES ON A SIDE FILE, NEVER ON THE CHANNEL UNDER TEST.** A harness that
 wrote its own evidence onto `target.log` would be planting the canary it then looks for.
 
-**Clause 4 — THE DETECTOR IS NOT LITERAL-ONLY.** Verbatim plus lower/upper hex, as in `gates/opaque`.
+**Clause 4 — THE DETECTOR IS NOT LITERAL-ONLY, AND IT PROVES ITSELF IN BOTH DIRECTIONS.** Verbatim, lower
+and upper hex, JSON/percent escapes, and base64 at all three offsets in both alphabets — and eight positive
+probes plus one decoy run BEFORE the arms, because an unexercised branch of a detector is a detector's
+comment about itself. **The encoded forms were added at r50 on the builder's measurement (`H-b52-8`), and
+the reason is specific to this gate:** on the non-200 arm the value under test is the RAW, UNDECODED HTTP
+response body, so any transport encoding is the guard HOST's choice — a verbatim-only detector would make
+this gate's ABSENCE verdict rest on an unmeasured property of a third-party server. ⚠️ `gates/opaque`
+`G-OPQ-a` still has the verbatim+hex shape (`H-b51-7`, latent there); it is not edited from here, and the
+two must not be assumed fixed together.
 
 **Clause 5 — THE FIX MUST NOT BE SILENCE.** Each degrade arm must write MORE to the channel than the
 product's ordinary, non-degraded arm writes through the same harness. **This clause replaces a prose
@@ -225,4 +233,5 @@ producer of durable plaintext is a reviewer's decision, taken once, in writing.
 |---|---|---|
 | 2026-08-01 | created, `G-DUR-a` (RED at HEAD) + `G-DUR-b` (GREEN at HEAD, one mutant) | `24SPILL-P6` (**OPEN · BUILDER**, gate first: REVIEWER). §0 records the after-the-code authoring and its mitigation. |
 | 2026-08-01 (r50) | **`G-DUR-a` clause 5 added**: each degrade arm must write more than the ordinary arm. §4b is the reason. | The ⚠️ prose it replaces was measured FALSE by the builder (`REPORT b52` §3 — deleting `Screen`'s log call left the gate green). A gate change at acceptance, on a hole the acceptance itself exposed; `docs/03` §4. |
+| 2026-08-01 (r50) | **`G-DUR-a`'s detector gains base64 (3 offsets, 2 alphabets) and JSON/percent escapes, plus a self-check** | `H-b52-8`, the builder's: on the non-200 arm the value is the RAW response body, so the encoding is the HOST's choice. A strengthening, not a widening — the assertion is unchanged and the three recorded mutants stay RED. |
 | 2026-08-01 (r50) | `declaredProducers["superconductor/services/guard"]` reason text corrected; **the entry is NOT deleted** | `H-b52-7`. The fix withheld the payload without removing the producer, which §5 allows; the entry's own instruction to delete itself contradicted §5 and would have blinded the census to the next `slog` call in that package. |

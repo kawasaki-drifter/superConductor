@@ -22,6 +22,7 @@ package durablechannel
 
 import (
 	"context"
+	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
@@ -45,6 +46,19 @@ import (
 const canaryDoc = "OPORD-DUR-MISSION-DOCUMENT-IDENTITY-CANARY-5b2ad41c.pdf"
 const missionContent = "Casualty figures from " + canaryDoc + " for OPERATION-DUR-CANARY are attached."
 
+// discloses reports whether the canary is present in the captured channel, VERBATIM OR TRANSPORT-ENCODED.
+//
+// THE ENCODED FORMS ARE HERE BECAUSE THE BUILDER MEASURED THE GAP AND IT IS LIVE ON THIS GATE (H-b52-8,
+// which raises H-b51-7's latent version to a concrete trigger). On the non-200 arm the value under test is
+// **the raw, undecoded HTTP response body**, so any transport encoding the guard host applies — base64, a
+// JSON `\/` escape, percent-encoding — would pass a verbatim-only detector unread, and the detector's
+// correctness would rest on an unmeasured property of a third-party server. A gate whose ABSENCE verdict
+// depends on the shape a stranger chose is not asserting what it says it asserts.
+//
+// ⚠️ THE LATENT HALF IS STILL OPEN ELSEWHERE. `gates/opaque` `G-OPQ-a`'s detector has the same
+// verbatim+hex shape (H-b51-7). It is not edited here: that unit is frozen with its own accepted mutants,
+// and its contract records the gap as latent ("no such route is in the matrix"). Named so the two are not
+// assumed to have been fixed together.
 func discloses(s string) (bool, string) {
 	if strings.Contains(s, canaryDoc) {
 		return true, "verbatim"
@@ -56,7 +70,35 @@ func discloses(s string) (bool, string) {
 	if strings.Contains(s, strings.ToUpper(h)) {
 		return true, "HEX"
 	}
+	// A JSON string escapes `/` as `\/` legally, and a percent-encoder writes `%2F`. Both are decodings the
+	// operator's eye does anyway when reading the file.
+	unescaped := strings.NewReplacer(`\/`, "/", `\\`, `\`, "%2F", "/", "%2f", "/").Replace(s)
+	if strings.Contains(unescaped, canaryDoc) {
+		return true, "escaped (JSON/percent)"
+	}
+	for _, core := range base64Cores(canaryDoc) {
+		if strings.Contains(s, core) {
+			return true, "base64"
+		}
+	}
 	return false, ""
+}
+
+// base64Cores renders the canary as it would appear INSIDE a larger base64 blob. The encoding of a
+// substring depends on its offset modulo 3, so all three alignments are generated, and the first and last
+// group of each is dropped because those groups mix the canary's bytes with its neighbours'. What remains
+// is ~64 characters of a 54-byte canary — long enough that a match is not a coincidence.
+func base64Cores(s string) []string {
+	var out []string
+	for shift := 0; shift < 3; shift++ {
+		for _, enc := range []*base64.Encoding{base64.StdEncoding, base64.URLEncoding} {
+			e := enc.EncodeToString([]byte(strings.Repeat("\x00", shift) + s))
+			if len(e) > 12 {
+				out = append(out, e[4:len(e)-4])
+			}
+		}
+	}
+	return out
 }
 
 // =============================================================================
@@ -117,6 +159,35 @@ func TestGDURa_NoBytesFromOutsideTheApplianceReachTheDurableChannelUnwithheld(t 
 	verdict := func(content string) string {
 		b, _ := json.Marshal(map[string]any{"message": map[string]string{"content": content}})
 		return string(b)
+	}
+
+	// --- THE DETECTOR PROVES ITSELF FIRST, IN BOTH DIRECTIONS. ------------------------------------
+	//
+	// Every arm below asserts an ABSENCE, and an absence reported by a detector that cannot see the thing is
+	// the failure `docs/04` #3 is about — the RAW CONTROL proves the CAPTURE bites, and this proves the
+	// DETECTOR does. It is here because the detector grew transport-encoded forms this round (H-b52-8) and
+	// an unexercised branch of a detector is a detector's comment about itself.
+	for _, probe := range []struct{ name, hay string }{
+		{"verbatim", "prefix " + canaryDoc + " suffix"},
+		{"hex", "prefix " + hex.EncodeToString([]byte(canaryDoc)) + " suffix"},
+		{"HEX", "prefix " + strings.ToUpper(hex.EncodeToString([]byte(canaryDoc))) + " suffix"},
+		{"JSON escape", `{"e":"` + strings.ReplaceAll(canaryDoc, "/", `\/`) + `"}`},
+		{"base64, offset 0", base64.StdEncoding.EncodeToString([]byte("xx: " + canaryDoc + " ;yy"))},
+		{"base64, offset 1", base64.StdEncoding.EncodeToString([]byte("x: " + canaryDoc + " ;yy"))},
+		{"base64, offset 2", base64.StdEncoding.EncodeToString([]byte("xxx: " + canaryDoc + " ;yy"))},
+		{"base64url", base64.URLEncoding.EncodeToString([]byte("xx: " + canaryDoc + " ;yy"))},
+	} {
+		if ok, _ := discloses(probe.hay); !ok {
+			t.Fatalf("G-DUR-a INCONCLUSIVE: the detector did not see the canary carried as %s. Every clean\n"+
+				"verdict this gate gives is an ABSENCE, and an absence produced by a detector that cannot see\n"+
+				"the encoded form is a fact about the detector. On the non-200 arm the value under test is the\n"+
+				"RAW HTTP response body, so the encoding is the HOST's choice, not the product's (H-b52-8).",
+				probe.name)
+		}
+	}
+	if ok, how := discloses("OPORD-DUR-MISSION-DOCUMENT-IDENTITY-DECOY-5b2ad41c.pdf and some prose"); ok {
+		t.Fatalf("G-DUR-a INCONCLUSIVE: the detector fired (%s) on a string that is NOT the canary. A detector\n"+
+			"that accuses everything reports nothing, and the failures below would not be evidence.", how)
 	}
 
 	arms := []arm{

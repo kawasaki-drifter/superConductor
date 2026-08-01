@@ -42,11 +42,11 @@ observe a real cancelled-context error NOT carrying it *and* a real disagreement
 
 | # | item | blocks | state |
 |---|---|---|---|
-| **T1** | `services/knowledge`: `ErrRecordUnattested` sentinel; all six `anchorAgreementTx` refusals wrap it with `%w`. Messages stay **byte-identical** — every one already begins `REFUSING to extend an unattested record: `, so the sentinel's own text IS that prefix and `%w: ` reproduces it exactly. | T2 | |
-| **T2** | `cmd/scd`: one `publishRecordFault` — the single place a tamper verdict becomes published state (store + log). `attestRecord` routed through it, so the boot verdict and the write verdict cannot drift. | T3 | |
-| **T3** | `recordEnvelope`: on `errors.Is(err, knowledge.ErrRecordUnattested)`, publish, THEN return the error unchanged. The four consuming sites keep their per-verb prose — the client still gets its precise sentence; it is no longer the only one who does. | T4 | |
-| **T4** | Prove the discrimination BOTH ways by hand (§4). Not the gate — the gate cannot see which branch produced the publish. | T5 | |
-| **T5** | `go test -tags gate ./gates/record-wiring/` — all five arms. Then the units that touch the record: `gates/L2.2`, `gates/provision-reopen`, `gates/verbs`, `gates/wire`. Then tree-wide. | | |
+| **T1** | `services/knowledge`: `ErrRecordUnattested` sentinel; all six `anchorAgreementTx` refusals wrap it with `%w`. Messages stay **byte-identical** — every one already begins `REFUSING to extend an unattested record: `, so the sentinel's own text IS that prefix and `%w: ` reproduces it exactly. | T2 | **DONE** `112712a1` |
+| **T2** | `cmd/scd`: one `publishRecordFault` — the single place a tamper verdict becomes published state (store + log). `attestRecord` routed through it, so the boot verdict and the write verdict cannot drift. | T3 | **DONE** `112712a1` |
+| **T3** | `recordEnvelope`: on `errors.Is(err, knowledge.ErrRecordUnattested)`, publish, THEN return the error unchanged. The four consuming sites keep their per-verb prose — the client still gets its precise sentence; it is no longer the only one who does. | T4 | **DONE** `112712a1` |
+| **T4** | Prove the discrimination BOTH ways by hand (§4). Not the gate — the gate cannot see which branch produced the publish. | T5 | **DONE — 4/4 tagged, 4/4 not tagged**, plus the live drive: the line is in `.run/scd.log` and the 503 body carries the WRITER's sentence, not the verifier's. |
+| **T5** | `go test -tags gate ./gates/record-wiring/` — all five arms. Then the units that touch the record: `gates/L2.2`, `gates/provision-reopen`, `gates/verbs`, `gates/wire`. Then tree-wide. | | **DONE — `G-REC-e` GREEN all three arms, 5/5 in `ok 20.247s`.** `just gates` 54 ok / 1 FAIL / 0 SKIPs (`A03` = 14, unmoved; `D0 ok 298.124s`). `just tripwire` GREEN. |
 
 **Blast radius is NOT a new decision.** The row's property is *"that verdict must reach the same places the
 boot-time verdict reaches"*, so the fix reuses `recordFault`/`recordBacked` exactly as they stand — two
@@ -66,4 +66,18 @@ this pass does not answer it, it makes the two detectors agree on the radius alr
 
 ## HOLES
 
-*(appended as they are found; this is the highest-value output of the pass)*
+**Full text in `REPORT-24REC-P8-builder.md` `## HOLES`.** Index:
+
+- **`H-b47-1`** — the safety half of this fix (the sentinel's NEGATIVE direction) is observed by nothing in
+  `gates/`. `G-REC-e` arm 1 is a green-direction control and `CONTRACT.md` §3.1 says so. The arm belongs in
+  `gates/L2.2`, which owns the mechanism and may construct a `Store`; `record-wiring` §0 rightly may not.
+- **`H-b47-2`** — the residual: the window closes at the first WRITE, not at the tamper. An idle box still
+  serves a forgery until a verb runs or it reboots. `G-REC-e` cannot see it (it drives a verb by construction).
+- **`H-b47-3`** — nothing UN-publishes a writer-raised fault; the writer is a third, set-only setter of
+  `recordFault`. Read `24REC-P7` (still ungated) knowing stickiness now has a second source.
+- **`H-b47-4`** — **measured, and I think it is a new finding.** ONE raw INSERT of a row whose `data` does not
+  decode makes `Query` fail whole-surface: `/v1/transparency` 500 (carrying a JSON parser's internal message),
+  `recordFault` nil, `/v1/worthalook` 200, verbs alive, log silent. `VerifyRecord` catches it — the same shape
+  as `24REC-P8` one step over. Not built, not gated: a distinct property, and it wants a prover pass for reach.
+- **`H-b47-5`** — `record_chain.go` is not `gofmt`-clean at HEAD (pre-existing, `:55-56`, already recorded by
+  the reviewer). Left alone deliberately: guarding a HIGH row's diff beats one blank line.

@@ -100,9 +100,18 @@ func TestG_KS_c_TheRefusalRecordIsNotCorpusWritable(t *testing.T) {
 					"verdict; none asked what this string could DO.\n\n"+
 					"THE FIX IS A PROPERTY, NOT A SHAPE: no corpus-controlled string reaches an "+
 					"operator-facing line unescaped. Quoting the canonical id inside Reason satisfies it; "+
-					"so does carrying it as a FIELD of DroppedChunk and letting the emitter — which is the "+
-					"only code that knows its sink — decide the escaping. The second is better and the "+
-					"contract permits it; this gate requires neither.",
+					"so does carrying it as a FIELD of DroppedChunk and letting the emitter decide the "+
+					"escaping. The contract permits both and this gate requires neither.\n\n"+
+					"(This message used to call the second BETTER, on the ground that the emitter is the "+
+					"only code that knows its sink. THE BUILDER REFUTED THAT WITH MY OWN FILE AND WAS "+
+					"RIGHT — b41 §7.1, corrected r41. H-ks-5, four paragraphs further down ./CONTRACT.md, "+
+					"records that the emitter is a log.Printf in an unexported method of package main THAT "+
+					"NO GATE CAN CALL — the same unreachability that let 24CITE-P1 survive eleven gates. "+
+					"Route two would move the escaping decision into the one place in this unit no exam "+
+					"can reach, and would satisfy this arm TRIVIALLY — a Reason with no corpus id in it "+
+					"has no newline in it — while making the real property depend on an unobserved line. "+
+					"A field of pre-rendered English IS its own sink: the code that composed it has "+
+					"already decided that the sink is a human-readable line.)",
 					len(lines), d.ID, strings.TrimSpace(d.Reason[i:]))
 			}
 		}

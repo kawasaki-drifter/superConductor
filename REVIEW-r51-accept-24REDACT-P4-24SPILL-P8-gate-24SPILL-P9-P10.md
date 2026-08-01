@@ -1,7 +1,8 @@
 # REVIEW r51 — `24REDACT-P4` + `24SPILL-P8` ACCEPTED (5/5); `24SPILL-P9` + `24SPILL-P10` GATED; the rot debt cut 13 → 6
 
-*Parent `84ea0926` (prover pass 84). Reviewing `d2473ccd` (REPORT b53). Commits `e2208c84`, `c0d…`(the
-`gates/remote-host` unit), and the three mutant-repair commits below.*
+*Parent `84ea0926` (prover pass 84). Reviewing `d2473ccd` (REPORT b53). Commits: `e2208c84` (the three
+`G-CAT` mutants + the first two rot repairs), `f92fbdc5` (the `gates/remote-host` unit), `7d385b8c` and
+`8ba09966` (the remaining five rot repairs), `fc19818b` (`G-CAT-a`'s depth axis).*
 
 ---
 

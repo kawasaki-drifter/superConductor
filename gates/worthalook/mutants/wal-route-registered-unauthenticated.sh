@@ -13,28 +13,51 @@
 #
 # G-WAL-a must red (it asserts no-token => 401). G-WAL-b and G-WAL-d present a valid token and are
 # unaffected, which is the point — this mutant attacks the one gate that had no observer.
+# RE-AUTHORED 2026-08-01 (reviewer, r47), ROTTED: the anchor was the WHOLE registration line, spelled
+# `s.product(s.handleWorthALook)`, and the 24REC arc wrapped this route in `s.recordBacked(...)` — so the
+# literal stopped matching and this mutant refused to apply. It refused LOUDLY, which is the only reason
+# it is repairable rather than silently vacuous; but G-WAL-a's teeth were uncertified for the interval,
+# and nothing in the loop noticed (H-r46-1). It is one of three in this repair CLASS: `gates/L1.3` g13h
+# and `gates/verbs` g-verbs-a-fail-open rotted on the same product edits, in the same two files.
+#
+# THE REPAIR IS NOT A LITERAL UPDATED — that would rot again on the next wrapper. The mutation now takes
+# whatever this route is mounted as and removes the AUTHENTICATION wrapper from around it, preserving
+# every other wrapper verbatim: `s.product(X)` -> `X`. That keeps the mutant about exactly one thing (the
+# token check on this route) no matter how the handler is composed, and if `s.product` ever stops being
+# the authentication wrapper the pre-check below fails rather than the mutation quietly meaning something
+# else.
 set -eu
 root="$(cd "$(dirname "$0")/../../.." && pwd)"
 f="${root}/cmd/scd/main.go"
 
-anchor='	mux.HandleFunc("/v1/worthalook", s.product(s.handleWorthALook))'
-bare='	mux.HandleFunc("/v1/worthalook", s.handleWorthALook)'
-
-if ! grep -qF "${anchor}" "${f}"; then
-  echo "mutant wal-route-unauthenticated: route not found in ${f} — the mutant misread the source" >&2
+if [ "$(grep -c 'mux.HandleFunc("/v1/worthalook", s.product(' "${f}")" -ne 1 ]; then
+  echo "mutant wal-route-unauthenticated: /v1/worthalook is not registered exactly once through" >&2
+  echo "  s.product(...) in ${f}. Either the route moved or it is no longer the authenticated" >&2
+  echo "  wrapper — re-author rather than letting this apply to something else." >&2
   exit 1
 fi
 
-perl -0pi -e "s#\Q${anchor}\E#${bare}#" "${f}"
+# s.product(<whatever>) -> <whatever>, on this route's line only. $1 carries any inner wrapper through
+# untouched, so the ONLY thing this mutation removes is the per-run token check.
+perl -pi -e 's{mux\.HandleFunc\("/v1/worthalook", s\.product\((.+)\)\)$}{mux.HandleFunc("/v1/worthalook", $1)}' "${f}"
 
 # Verify against the CODE that the wrapper is gone from this route and still present on its neighbours
 # (a mutant that unwrapped the whole surface would red every gate here and prove nothing about G-WAL-a).
-if ! grep -qF "${bare}" "${f}"; then
+if grep -q 'mux.HandleFunc("/v1/worthalook", s.product(' "${f}"; then
   echo "mutant wal-route-unauthenticated: the wrapper was NOT removed in ${f}" >&2
+  exit 1
+fi
+if ! grep -q 'mux.HandleFunc("/v1/worthalook", .*handleWorthALook' "${f}"; then
+  echo "mutant wal-route-unauthenticated: the route no longer reaches handleWorthALook — the substitution" >&2
+  echo "  removed more than the authentication wrapper, and a 404 is not the fail-open being measured." >&2
   exit 1
 fi
 if ! grep -qF 'mux.HandleFunc("/v1/library", s.product(s.handleLibrary))' "${f}"; then
   echo "mutant wal-route-unauthenticated: a neighbouring route lost s.product — over-applied" >&2
+  exit 1
+fi
+if ! gofmt -e "${f}" >/dev/null 2>&1; then
+  echo "mutant wal-route-unauthenticated: ${f} does not parse after the mutation." >&2
   exit 1
 fi
 echo "mutant applied: /v1/worthalook registered without s.product (no token check)"

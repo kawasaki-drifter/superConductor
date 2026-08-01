@@ -150,7 +150,28 @@ just gates                                                      # in the clone �
 
 ## 6. Tree-wide
 
-*(filled in below)*
+**Taken in the isolated clone at `66229893`, not in the live tree** — the live run had to be killed and
+discarded (`H-b49-1`). Counted **by unique package**, because `grep -c '^ok '` undercounts: `--apply-all`
+nests whole gate runs inside `D0`'s own output, so raw line counts include inner results.
+
+```
+go list -tags gate ./gates/...          56 packages
+  ok    54
+  FAIL   2
+  skips / no-test / no-tests-to-run   0
+  every one of the 56 accounted for (set difference of go list vs result lines is empty)
+```
+
+**Both FAILs are attributed, and neither is mine:**
+
+| package | cause |
+|---|---|
+| `gates/antipattern` | **A03, still exactly 14** — the committed governance-precedes-consumer ledger. Unmoved: my change adds no exported symbol. Symbols unchanged (`Validate`, `CanCiteAs`, `Names`, `NewTool`, `Unspotlight`, … `PersistentKeyFromEphemeralForTest`). |
+| `gates/D0` | **`H-b49-1`** — the leftover temp-mutant, via `G0.6` → `G0.3c`. |
+
+**This is exactly the expected delta from the `44e76772` baseline of 54 ok / 1 FAIL (55 packages):**
+`operator-log` adds one green (56 packages), and `D0` moves ok→FAIL. Nothing else moved. In particular
+`gates/superd`, `gates/superd-deploy`, `gates/wire`, `gates/record-wiring` and `gates/L2.2` are all green.
 
 ## HOLES
 

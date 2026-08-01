@@ -93,8 +93,8 @@ Property 2 turns on which reading of `docs/00` line 110 applies. **I do not choo
       restarts accumulate rather than truncate, and there is no per-spawn open to fail halfway.
 - [x] **B7 — re-measure both arms; prove the fix bites** by reverting it in a scratch copy.
 - [x] **B8 — `gates/superd` + `gates/superd-deploy` must stay green** (the frozen supervision units).
-- [ ] **B9 — tree-wide `just gates`, attributing the known reds.**
-- [ ] **B10 — `REPORT-24OPLOG-P1-builder.md`.**
+- [x] **B9 — tree-wide `just gates`** — 54 ok / 2 FAIL / 0 skips over 56 packages, in the ISOLATED clone (the live run was killed, `H-b49-1`). Both FAILs attributed: `antipattern` (A03, still exactly 14) and `D0` (the leftover temp-mutant).
+- [x] **B10 — `REPORT-24OPLOG-P1-builder.md`** written and committed.
 
 ## 4. Nil-writer trap to avoid (noted before writing it)
 

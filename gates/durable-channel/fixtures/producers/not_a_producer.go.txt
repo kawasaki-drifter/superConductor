@@ -1,0 +1,29 @@
+// FIXTURE — G-DUR-b's NEGATIVE control. Nothing in this file can write to fd 1 or fd 2, and every line of
+// it would match a text search for logging.
+//
+// The census must not accuse it. A gate that flagged every file naming the word is a gate whose output
+// gets skimmed, and a census nobody reads is a census that has stopped running — which is the same failure
+// as not having one, arriving politely.
+package fixture
+
+import "strings"
+
+// The audit log is written by the record chain, not by log/slog — this comment mentions log.Printf,
+// slog.Default() and os.Stderr, and none of them are calls.
+type entry struct {
+	log     string // a field called log
+	handler struct{ slog string }
+}
+
+func classify(line string) string {
+	log := strings.TrimSpace(line) // a LOCAL called log, shadowing nothing
+	if strings.HasPrefix(log, "slog.Default()") {
+		return "mentions the constructor"
+	}
+	if strings.Contains(log, "os.Stderr") {
+		return "mentions the descriptor"
+	}
+	return "log/slog"
+}
+
+func (e entry) render() string { return e.log + e.handler.slog }

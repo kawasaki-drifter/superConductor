@@ -1,0 +1,10 @@
+// FIXTURE — G-DUR-b's positive control for the producer that imports NOTHING.
+//
+// `println` is a builtin and writes to fd 2. It appears in no import list, so an import census alone can
+// never see it — which is why the detector also asks the call expressions. It is the one producer that
+// would survive a perfectly correct import-based sweep.
+package fixture
+
+func trace(v any) {
+	println("trace:", v)
+}

@@ -1,0 +1,18 @@
+// FIXTURE — G-DUR-b's positive control for a write straight at the descriptor.
+//
+// No logger at all: the file simply names the descriptor. A census defined over loggers would report this
+// package clean while it writes the same bytes to the same volume.
+package fixture
+
+import (
+	"fmt"
+	"os"
+)
+
+func complain(detail string) {
+	fmt.Fprintln(os.Stderr, "could not do the thing:", detail)
+}
+
+func announce(detail string) {
+	_, _ = os.Stdout.WriteString(detail + "\n")
+}

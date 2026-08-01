@@ -1,0 +1,22 @@
+// FIXTURE — G-DUR-b's positive control for the kind pass 81's sweep could not see.
+//
+// `slog.Default()` names no file, no writer and no destination. It resolves through the `log` package to
+// os.Stderr, which cmd/superd has pointed at runDir/target.log. A sweep for the token "log" does not
+// contain this line; a census that resolves imports does.
+//
+// Not compiled: the extension keeps it out of the build. go/parser does not care.
+package fixture
+
+import "log/slog"
+
+type guardrail struct {
+	log *slog.Logger
+}
+
+func newGuardrail() *guardrail {
+	return &guardrail{log: slog.Default()}
+}
+
+func (g *guardrail) degrade(err error) {
+	g.log.Error("guard model errored — degrading to unscreened", "event", "guard_degraded", "err", err)
+}

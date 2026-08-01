@@ -1,0 +1,16 @@
+// FIXTURE — G-DUR-b's positive control for an ALIASED import.
+//
+// A census that matched the text "slog." would miss every line in this file. The detector resolves the
+// import path and then follows the local name, which is what makes it a census rather than a grep.
+package fixture
+
+import (
+	structured "log/slog"
+	"os"
+)
+
+var journal = structured.New(structured.NewTextHandler(os.Stderr, nil))
+
+func note(msg, detail string) {
+	journal.Info(msg, "detail", detail)
+}

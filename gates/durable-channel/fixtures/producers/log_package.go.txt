@@ -1,0 +1,12 @@
+// FIXTURE — G-DUR-b's positive control for the standard `log` package.
+//
+// This is the kind every previous sweep DID find. It is here so that the control set covers what is
+// already known as well as what was missed: a detector rewritten to catch `log/slog` and no longer
+// catching this would pass a census with a hole in the half everyone remembers.
+package fixture
+
+import "log"
+
+func report(err error) {
+	log.Printf("scd: queryAwareRetrieve: %v", err)
+}

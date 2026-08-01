@@ -1,7 +1,9 @@
 package opaque
 
 import (
+	"encoding/hex"
 	"fmt"
+	"reflect"
 	"strings"
 	"testing"
 )
@@ -41,6 +43,94 @@ func TestEveryVerbIsOpaque(t *testing.T) {
 		if strings.Contains(got, secret) {
 			t.Errorf("LEAKED through a container/Sprint route: %s", got)
 		}
+	}
+}
+
+// hiddenRef reaches its Ref through an UNEXPORTED name. This is the axis prover pass 81 walked through, and
+// it is here because leaving this file as it was would leave the package's own test AGREEING with the defect
+// it shipped.
+type hiddenRef struct{ r Ref }
+
+type nestedHiddenRef struct{ Inner hiddenRef }
+
+// TestUnexportedContainersDoNotDiscloseEither is 24SPILL-P5, asserted where it was missed.
+//
+// WHY THE ORIGINAL CONTROL ABOVE MISSED IT, AND IT WAS A GOOD CONTROL. It varies nine VERBS and four
+// CONTAINERS — and every one of its container cases holds field visibility fixed at EXPORTED, because
+// `struct{ R Ref }` is what real code looks like and lower-casing the field reads as a pointless variation
+// until you know it is the whole defect. fmt consults Formatter only when `value.CanInterface()`, which is
+// false for a field reached through an unexported name; it then falls to reflection, and reflection read the
+// value straight out of the struct. The lesson is not "add this case" — it is that a method cannot be a wall,
+// so the value is no longer in a field at all.
+//
+// gates/opaque G-OPQ-a is the authority here and crosses three axes over ~250 cells. This is the package's
+// own copy of the same question, kept small and kept honest by the control below.
+func TestUnexportedContainersDoNotDiscloseEither(t *testing.T) {
+	r := Wrap(secret)
+	h := hiddenRef{r: r}
+	for _, c := range []struct {
+		name string
+		v    any
+	}{
+		{"struct, UNEXPORTED field", h},
+		{"pointer to struct, UNEXPORTED field", &h},
+		{"slice of struct, UNEXPORTED field", []hiddenRef{h}},
+		{"map of struct, UNEXPORTED field", map[string]hiddenRef{"k": h}},
+		{"nested: exported outer, UNEXPORTED inner", nestedHiddenRef{Inner: h}},
+		{"interface holding a struct with an UNEXPORTED field", any(h)},
+		{"error wrapping a struct with an UNEXPORTED field", fmt.Errorf("op failed: %v", h)},
+	} {
+		for _, format := range []string{"%v", "%+v", "%#v", "%s", "%x"} {
+			got := fmt.Sprintf(format, c.v)
+			if strings.Contains(got, secret) {
+				t.Errorf("%s of %s LEAKED the mission-derived value: %s", format, c.name, got)
+			}
+			// Hex is disclosure too — reversible by anyone, including whoever captured the box.
+			if strings.Contains(strings.ToLower(got), hex.EncodeToString([]byte(secret))) {
+				t.Errorf("%s of %s LEAKED the value HEX-ENCODED: %s", format, c.name, got)
+			}
+		}
+	}
+}
+
+// TestTheUnexportedCheckBites is the per-shape control, and it is the clause that stops the test above being
+// satisfied for free: a plain carrier of the same shape must disclose in every one of those cells. Without
+// it, "no leaks" would also be the answer if reflection could not reach an unexported field at all — which
+// is precisely what the original test assumed and precisely what is false.
+func TestTheUnexportedCheckBites(t *testing.T) {
+	type hiddenString struct{ s string }
+	h := hiddenString{s: secret}
+	bit := 0
+	for _, v := range []any{h, &h, []hiddenString{h}, map[string]hiddenString{"k": h},
+		struct{ Inner hiddenString }{h}, any(h), fmt.Errorf("op failed: %v", h)} {
+		if strings.Contains(fmt.Sprintf("%+v", v), secret) {
+			bit++
+		}
+	}
+	if bit != 7 {
+		t.Fatalf("the unexported-field detector does not bite: only %d/7 raw-carrier shapes disclosed, so\n"+
+			"TestUnexportedContainersDoNotDiscloseEither proves nothing about unexported containers", bit)
+	}
+}
+
+// TestTheValueIsNotInAReflectableField asserts the MECHANISM the fix rests on, separately from its effect,
+// because the effect above is a sample of routes and this is the reason the unsampled ones are safe too:
+// reflection over a Ref can reach a code pointer and the handle, and there is no string in there to find.
+func TestTheValueIsNotInAReflectableField(t *testing.T) {
+	v := reflect.ValueOf(Wrap(secret))
+	for i := 0; i < v.NumField(); i++ {
+		f := v.Type().Field(i)
+		if f.Type.Kind() == reflect.String {
+			// The handle is a string and is meant to be — it is the one thing safe to publish. Anything
+			// ELSE of string kind is a place the value could come to rest.
+			if f.Name != "handle" {
+				t.Errorf("Ref carries a reflectable string field %q: reflection reads unexported strings "+
+					"perfectly well, which is 24SPILL-P5", f.Name)
+			}
+		}
+	}
+	if got := v.FieldByName("handle").String(); strings.Contains(got, secret) {
+		t.Errorf("the handle field itself carries the value: %q", got)
 	}
 }
 
@@ -103,7 +193,7 @@ func TestLineCount(t *testing.T) {
 		in   string
 		want int
 	}{{"", 0}, {"a", 1}, {"a\n", 1}, {"a\nb", 2}, {"a\nb\n", 2}} {
-		if got := Wrap(c.in).lines(); got != c.want {
+		if got := lines(Wrap(c.in).plain()); got != c.want {
 			t.Errorf("lines(%q) = %d, want %d", c.in, got, c.want)
 		}
 	}

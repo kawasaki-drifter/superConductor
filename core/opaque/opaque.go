@@ -19,9 +19,24 @@
 // WHY A TYPE AND NOT A CAREFUL CALL SITE. `24SPILL-P1` is exactly the shape of defect that a rule in a
 // comment does not stop: the leaking line was written by a builder who had just read the contract, and it
 // leaked through `%s` of a value nobody thought of as mission data. So the discrimination is carried by
-// the COMPILER (b47's law): a Ref implements fmt.Formatter for EVERY verb, so `%v`, `%s`, `%q`, `%d`,
-// `%#v` and `%+v` all render the withheld form, and the value leaves only through a call named Reveal.
-// Disclosure becomes a thing you have to write down, and therefore a thing a grep can find.
+// the TYPE (b47's law) rather than by the caller's care, and the value leaves only through a call named
+// Reveal. Disclosure becomes a thing you have to write down, and therefore a thing a grep can find.
+//
+// WHY THE WALL IS NOT A METHOD, WHICH IS WHAT THIS PACKAGE FIRST SHIPPED (`24SPILL-P5`, prover pass 81).
+// The first version held the value in a string field and relied on fmt.Formatter to intercept every verb.
+// That is a wall exactly one method wide, and `fmt` walks round it: `printValue` consults Formatter only
+// when `value.CanInterface()`, which is FALSE for a field reached through an UNEXPORTED name — so
+// `struct{ r Ref }` under `%+v` fell through to reflection, and `reflect.Value.String()` reads an
+// unexported string field perfectly well. 128 of 246 informative cells of `gates/opaque`'s matrix
+// disclosed, and `Reveal` was called by none of them. WHETHER THE VALUE WAS WITHHELD DEPENDED ON THE FIELD
+// VISIBILITY OF SOMEBODY ELSE'S STRUCT.
+//
+// So the value is not in a field any more: it lives in a CLOSURE. Reflection over a func yields a code
+// pointer, and a closure's captured variables are not reachable through `reflect` at all — not by fmt's
+// good manners but by construction, which is the difference between a wall and a convention. Format and
+// String remain, and they are no longer the guarantee: they are what makes the withheld form READABLE.
+// A future verb, a future container, and any reflective printer that has never heard of this package all
+// get the same nothing.
 //
 // WHAT THIS PACKAGE DOES NOT DECIDE. It does not choose where the operator's copy goes. `24SPILL-P1`
 // gives two resolutions and routes the choice to the operator; this is the machinery of the second
@@ -70,8 +85,22 @@ func mintHandleKey() []byte {
 //
 // The zero Ref is a valid EMPTY ref and renders as one — a caller that forgot to Wrap gets an obviously
 // empty line rather than a leak.
+//
+// THE VALUE IS IN THE CLOSURE, NOT IN A FIELD, and that is the whole of `24SPILL-P5`'s fix (see the package
+// doc). Everything reflection can see of a Ref is a code pointer and the handle, and the handle is the one
+// thing that is SAFE to see — it is what the operator correlates on, and it is keyed (above).
+//
+// NOTHING DERIVED FROM THE VALUE IS STORED EITHER, and that is deliberate rather than tidy: a `bytes int`
+// field would be read by the same reflection that used to read the string, and the LENGTH of a document
+// path is not nothing. The counts Format publishes are computed at render time, so they exist only in the
+// rendering that was asked for.
+//
+// A func field makes Ref NON-COMPARABLE — `==` and use as a map key are compile errors. That is a real
+// cost and it is accepted rather than unnoticed: a Ref is a carrier for a value you have declared you will
+// not look at, so comparing two of them is a question about the values, and the answer to that question is
+// Handle() (equal within a process iff the values are equal), which is the audited route.
 type Ref struct {
-	value  string
+	reveal func() string
 	handle string
 }
 
@@ -80,19 +109,37 @@ type Ref struct {
 func Wrap(v string) Ref {
 	mac := hmac.New(sha256.New, handleKey)
 	_, _ = mac.Write([]byte(v)) // hash.Hash's Write never returns an error (documented, stdlib-wide)
-	return Ref{value: v, handle: hex.EncodeToString(mac.Sum(nil)[:8])}
+	return Ref{
+		reveal: func() string { return v },
+		handle: hex.EncodeToString(mac.Sum(nil)[:8]),
+	}
 }
 
-// Format renders the withheld form for EVERY verb, and that totality is the point.
+// plain is the package's own route to the value. It exists so that Format does NOT call Reveal: every
+// caller of Reveal is a disclosure and the name is the audit, so a Reveal call inside this package's own
+// renderer would make a grep for disclosures return a line that is not one.
 //
-// A String() method alone would not do: `fmt` consults Stringer only for %v/%s, so `%q` on a Stringer
-// prints the quoted String() (harmless here) but `%#v` prints the STRUCT — fields and all — and a future
-// %-verb nobody thought about would take whatever fmt decided. fmt checks Formatter FIRST, for every
-// verb, before Stringer and before reflection. So this method is the whole guarantee, and there is
-// exactly one rendering.
+// The nil check is the zero Ref, which is documented as valid and empty.
+func (r Ref) plain() string {
+	if r.reveal == nil {
+		return ""
+	}
+	return r.reveal()
+}
+
+// Format renders the withheld form for EVERY verb, so there is exactly one rendering of a Ref no matter
+// which verb a caller reached for.
+//
+// THIS IS NO LONGER THE GUARANTEE AND MUST NOT BE READ AS ONE (`24SPILL-P5`). fmt consults Formatter only
+// when it can take the value's interface, which it cannot for a field reached through an unexported name;
+// this method is therefore reached on the DIRECT routes and skipped on exactly the routes the finding was
+// about. What makes those routes safe is that there is nothing in the struct to print. Format's job is to
+// make the withheld form legible — the count and the handle `24SPILL-P1`'s resolution (B) promises the
+// operator — rather than to be the wall.
 func (r Ref) Format(f fmt.State, verb rune) {
+	v := r.plain()
 	_, _ = fmt.Fprintf(f, "[mission-derived value withheld (24SPILL-P1): %d bytes, %d line(s), handle=%s]",
-		len(r.value), r.lines(), r.handle)
+		len(v), lines(v), r.handle)
 }
 
 // String is Format's rendering by another route, for the callers that build a string rather than a
@@ -115,11 +162,11 @@ func (r Ref) Handle() string { return r.handle }
 // the operator's own channel — the HTTP response body a cleared operator is reading at their UI, which is
 // where `24SPILL-P1`'s second resolution says their news belongs — and it is never legitimate on a
 // channel that comes to rest on durable storage outside the seal.
-func (r Ref) Reveal() string { return r.value }
+func (r Ref) Reveal() string { return r.plain() }
 
-func (r Ref) lines() int {
-	if r.value == "" {
+func lines(v string) int {
+	if v == "" {
 		return 0
 	}
-	return strings.Count(strings.TrimSuffix(r.value, "\n"), "\n") + 1
+	return strings.Count(strings.TrimSuffix(v, "\n"), "\n") + 1
 }

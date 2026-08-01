@@ -382,9 +382,11 @@ func (s *supervised) spawn() error {
 	// which is the whole point of keeping a dying appliance's diagnostics.
 	//
 	// The failure this shape really forecloses is c.StderrPipe(): a read end the CALLER owns and never
-	// drains. MEASURED at this site — the child's fd 2 is then a pipe, so a descriptor check passes, while
-	// every byte written to it is lost and the child wedges once the buffer fills. That asymmetry is why
-	// the descriptor and the delivery are two gates and not one.
+	// drains. MEASURED at this site — the child's fd 2 is then a pipe, so a DESCRIPTOR check passes while
+	// every byte written to it is lost (G-OPLOG-a green, G-OPLOG-b red on fd 2 alone). That asymmetry is
+	// why the descriptor and the delivery are two gates and not one. The further consequence — a child that
+	// wedges once the unread buffer fills — is NOT measured here and is not claimed: the probe wrote one
+	// short line, far below the pipe buffer, so this comment stops where the measurement stopped.
 	//
 	// One descriptor for the daemon's lifetime, shared by every incarnation and opened O_APPEND: spawn() is
 	// the Restart playbook's real effect and runs again on each restart, so restarts must accumulate rather

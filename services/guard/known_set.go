@@ -115,6 +115,7 @@ func KnownSetForContext(chunks []CorpusChunk) (grounding.KnownSet, string, []Dro
 	// canonical id it was obtained from.
 	derived := make([]bool, len(chunks))
 	canonicalOf := make([]string, len(chunks))
+	derivedFrom := map[string]string{}
 	for i := range chunks {
 		if !admitted[i].ok {
 			continue
@@ -123,13 +124,29 @@ func KnownSetForContext(chunks []CorpusChunk) (grounding.KnownSet, string, []Dro
 			if grounding.DerivedFrom(admitted[i].label, other) {
 				derived[i] = true
 				canonicalOf[i] = other
+				derivedFrom[admitted[i].label] = other
 				break
 			}
 		}
 	}
 
+	// THE SET IS DECIDED BEFORE ANY REFUSAL IS WRITTEN DOWN, and the two loops are the point rather than a
+	// tidying (KS-4, 24GROUND-P7). A record's claim about who kept their place is a SET-LEVEL claim: it is
+	// only true or false against the whole call's `known`, and while that map is still being filled it is
+	// neither. Composing the reasons in the same pass that builds it is what let the old record name a chunk
+	// the very next iteration dropped. So `known` and `context` are complete first, and every reason below
+	// is checked against THE MAP THIS CALL RETURNS — the same object, not a second copy of the predicate
+	// that built it.
 	known := grounding.KnownSet{}
 	var context strings.Builder
+	for i := range chunks {
+		if admitted[i].ok && !derived[i] {
+			known[admitted[i].label] = true
+			context.WriteString(admitted[i].line)
+			context.WriteString("\n")
+		}
+	}
+
 	var dropped []DroppedChunk
 	for i, c := range chunks {
 		switch {
@@ -143,7 +160,7 @@ func KnownSetForContext(chunks []CorpusChunk) (grounding.KnownSet, string, []Dro
 				Reason: "the guard did not admit this chunk for the model context (not an identifier, or the screen refused its id or its text)",
 			})
 		case derived[i]:
-			// KS-3 (24GROUND-P6): canonicalOf[i] IS A SECOND CORPUS-CONTROLLED STRING, and it is quoted
+			// KS-3 (24GROUND-P6): the survivor's id IS A SECOND CORPUS-CONTROLLED STRING, and it is quoted
 			// because this reason is an operator-facing line. Unquoted, one refused chunk rendered as THREE
 			// physical log lines — a corpus author who put a newline and `scd: corpus chunk "x" NOT shown to
 			// the model` in an id forged that record verbatim for a chunk nothing dropped, and could bury a
@@ -152,19 +169,65 @@ func KnownSetForContext(chunks []CorpusChunk) (grounding.KnownSet, string, []Dro
 			// printed, because the printer is an unexported method of package main that no gate can reach
 			// (H-ks-5) and a property no exam can observe is the unreachability this whole unit exists to
 			// undo. Quoting here holds for every sink, including the ones not written yet.
-			dropped = append(dropped, DroppedChunk{
-				ID: c.ID,
-				Reason: "collision inside the known-set (24GROUND-P4, KS-1): this id is a citation form the " +
-					"resolver accepts for the admitted chunk " + strconv.Quote(canonicalOf[i]) +
-					" — admitting both would make one citation string designate two chunks, and the " +
-					"resolver would then refuse a citation of that chunk which is correct. The canonical " +
-					"chunk keeps its place and this one is not shown.",
-			})
-		default:
-			known[admitted[i].label] = true
-			context.WriteString(admitted[i].line)
-			context.WriteString("\n")
+			//
+			// KS-4 (24GROUND-P7): THE ID NAMED HERE IS THE ONE THAT REALLY SURVIVED, not the one this chunk
+			// collided with — and in a CHAIN those are different chunks. `canonicalOf[i]` is the first
+			// PASS-1 label `i` derives from, and pass 1's labels still hold chunks pass 2 is about to drop:
+			// over {X, [X], [[X]]} it named `[X]` as the chunk that "keeps its place", on the line below the
+			// record saying `[X]` went too. Both claims false, and the operator sent looking for a chunk
+			// that is not there is worse off than one told nothing, because they have no way to find out.
+			//
+			// AND THE SENTENCE HAD TO CHANGE WITH THE ID, because naming the root in the old sentence would
+			// have swapped one false claim for another: `[[X]]` is a citation form of `[X]` and NEVER of `X`
+			// (citationForms: ONE UNWRAP, NEVER A CLOSURE). So the collision partner is described and the
+			// KEEPER is named, which are two different chunks in a chain and the same chunk in a pair.
+			survivor, ok := survivingCanonical(canonicalOf[i], derivedFrom, known)
+			reason := "collision inside the known-set (24GROUND-P4, KS-1): this id is a citation form the " +
+				"resolver accepts for another chunk admitted from this same retrieval — admitting both " +
+				"would make one citation string designate two chunks, and the resolver would then refuse a " +
+				"citation of that chunk which is correct. "
+			if ok {
+				reason += "The chunk that keeps its place is " + strconv.Quote(survivor) +
+					" and this one is not shown."
+			} else {
+				// A REFUSAL TO CLAIM, NOT A GUESS, and it is why the walk returns a second value rather than
+				// a best effort. Nothing reaches here today — the relation is antisymmetric by strict length
+				// decrease — but that is a property of api/grounding, asserted THERE and depended on HERE,
+				// and a record is the one place in this unit where being wrong is silent. If the chain ever
+				// stops landing in `known`, the operator is told less rather than told something false.
+				reason += "The chunk that keeps its place cannot be named: the chunk this one collides " +
+					"with was itself not shown, and following that back did not reach a chunk that stayed."
+			}
+			dropped = append(dropped, DroppedChunk{ID: c.ID, Reason: reason})
 		}
 	}
 	return known, context.String(), dropped
+}
+
+// survivingCanonical follows the derivation chain from `start` to the first label that is IN `known`, and
+// reports whether it got there. It is the whole of KS-4's mechanism (24GROUND-P7).
+//
+// IT TERMINATES BY grounding's ANTISYMMETRY, AND IT DOES NOT TRUST IT. DerivedFrom(a, b) implies
+// len(b) < len(a) — every citation form but the citation itself is strictly shorter — so the chain is a
+// strictly decreasing sequence and cannot cycle. That argument lives in another package, which is exactly
+// the kind of dependency that a later change breaks without anybody hearing about it, so the loop is bounded
+// by the size of the relation as well. A bound that can only be hit by a broken invariant still gets tested
+// (known_set_internal_test.go) — an untested fail-safe is a comment.
+//
+// MEMBERSHIP IS ASKED OF `known` ITSELF and not of the predicate that built it. "Admitted and not derived"
+// is the same fact by a second route, and a second route is a thing that drifts; the caller has the finished
+// map, so the check reads the object the call is about to return.
+func survivingCanonical(start string, derivedFrom map[string]string, known grounding.KnownSet) (string, bool) {
+	label := start
+	for steps := 0; steps <= len(derivedFrom); steps++ {
+		if known[label] {
+			return label, true
+		}
+		next, ok := derivedFrom[label]
+		if !ok {
+			return "", false
+		}
+		label = next
+	}
+	return "", false
 }

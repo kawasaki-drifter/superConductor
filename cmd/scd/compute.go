@@ -93,7 +93,7 @@ func (s *server) handleCompute(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "compute: malformed request body (docs/07 §3: {question})", http.StatusBadRequest)
 		return
 	}
-	s.compute.streamComputation(w, r, req.Question)
+	s.compute.streamComputation(w, r, req.Question, s.recordEnvelope)
 }
 
 // streamComputation runs the compute pipeline and streams exactly one authoritative `result` envelope
@@ -101,7 +101,12 @@ func (s *server) handleCompute(w http.ResponseWriter, r *http.Request) {
 // run that completes at once, not a token-by-token generation, so there is no honest provisional text to
 // stream — and a fabricated one would be a stub. The terminal envelope carries the computed answer and
 // the derived prompt version; provenance lives ONLY there.
-func (e *computeEngine) streamComputation(w http.ResponseWriter, r *http.Request, question string) {
+//
+// It records the computed envelope before serving it (OPEN-FINDINGS 24REC-P4), by the same rule as the
+// other two verbs — docs/01 names computations among *"every question, answer, citation set, computation
+// and report"*, and a `computed` result is the class an operator most needs to be able to go back and
+// check, since it can never be cited as measured evidence.
+func (e *computeEngine) streamComputation(w http.ResponseWriter, r *http.Request, question string, record recordFunc) {
 	ctx := r.Context()
 
 	// Resolve + artefact-verify + bind the code model BEFORE opening the stream. A router REFUSAL (the
@@ -165,6 +170,16 @@ func (e *computeEngine) streamComputation(w http.ResponseWriter, r *http.Request
 		[]byte(answer))
 	if err != nil {
 		sw.event("error", map[string]string{"error": "compute: stamping the computed envelope: " + err.Error()})
+		return
+	}
+
+	// THE RECORD, before the one channel this verb has (24REC-P4). Compute emits no provisional tokens, so
+	// the terminal `result` IS the delivery — recording first makes "served ⇒ recorded" hold here by the
+	// same ordering the Ask/Report path uses, with no window in between.
+	if rerr := record(ctx, env); rerr != nil {
+		sw.event("error", map[string]string{"error": "compute: the computed answer could not be recorded, so it " +
+			"is not served — an ad-hoc computation the appliance cannot account for is the one class of answer " +
+			"that must never be un-auditable: " + rerr.Error()})
 		return
 	}
 

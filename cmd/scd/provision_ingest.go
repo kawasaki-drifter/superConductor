@@ -136,6 +136,11 @@ func (s *server) handleProvisionIngest(w http.ResponseWriter, r *http.Request) {
 		if newStore != nil {
 			// Atomic pointer swap: an in-flight /v1/library read keeps the store snapshot it Loaded.
 			s.store.Store(newStore)
+			// 24REC-P5: the verdict swaps WITH the store. An unsealed reopen CARRIES the record across
+			// (carryRecord, 24PROV-P2) and a sealed one re-seals it, so the store now serving has a record
+			// this process has never verified — and a boot-time-only attestation would leave it unchecked
+			// for the rest of the run. Re-asked here, at the only other seam where the pointer moves.
+			s.attestRecord(r.Context(), newStore)
 		}
 		if rerr != nil {
 			if newStore == nil {

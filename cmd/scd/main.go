@@ -85,6 +85,87 @@ type server struct {
 	// loadoutPath is the signed loadout manifest POST /v1/provision/refresh atomically swaps (Phase 4).
 	// Empty → refresh answers 501.
 	loadoutPath string
+	// recordFault carries the reason the SERVED store's record does not attest, or nil when it does
+	// (OPEN-FINDINGS 24REC-P5). It is written by attestRecord at every seam where a store BECOMES the
+	// served store, and read by recordBacked. Behind an atomic pointer for the same reason `store` is: a
+	// provision/ingest swaps the served store under a running process, and the verdict must swap with it.
+	//
+	// nil is the attested state. A non-nil pointer holds VerifyRecord's own message — operator-legible
+	// prose ("chain break at seq 3 …"), never a stack trace (docs/00 §5: no terminal, ever).
+	recordFault atomic.Pointer[string]
+}
+
+// recordEnvelope appends one envelope to the append-only record — THE PRODUCTION WRITER
+// (OPEN-FINDINGS 24REC-P4). `Store.Append` existed, was gated, and had no caller outside the exam: eight
+// `.Append(` sites across seven gate files seeded the rows whose tamper-evidence they then proved, so
+// `docs/01`'s *"what the system has done"* was a table that no amount of use could put a row in, and both
+// authenticated operator surfaces (`/v1/transparency`, `/v1/worthalook`) were permanently `[]`.
+//
+// IT LOADS THE STORE AT CALL TIME, AND THAT IS NOT AN INCIDENTAL. The served store lives behind an atomic
+// pointer because a provision/ingest REOPENS it in this running process (Q2, 24PROV-P1) — a recorder that
+// captured a *Store when it was wired would keep appending to a store that is no longer served, which is a
+// record that silently forks at the first ingest.
+func (s *server) recordEnvelope(ctx context.Context, e envelope.Envelope) error {
+	st := s.store.Load()
+	if st == nil {
+		return fmt.Errorf("scd: no served store to record into — the appliance cannot account for what it just did")
+	}
+	return st.Append(ctx, e)
+}
+
+// attestRecord asks the store whether the record it is about to serve is intact, and PUBLISHES THE VERDICT
+// — the production caller of VerifyRecord (OPEN-FINDINGS 24REC-P5). Called at every seam where a store
+// becomes the served store: the cold boot below, and the provision/ingest swap.
+//
+// WHY HERE AND NOT ANYWHERE ELSE. The record's schema comment has claimed since L2.2 that *"raw DDL is
+// DETECTED by VerifyRecord"*, and DETECTED is a claim about the appliance, not about a function. It was
+// false: the detector walked the chain correctly and nothing shipped ever called it, so a row fabricated by
+// raw SQL while the box was stopped was served to the operator as fact on the next boot. The three other
+// candidate homes were considered and rejected in TODO-24REC-P4-P5-builder.md §5 — per-read puts an
+// UNBOUNDED chain walk on a surface whose own Query is capped at MaxLimit; refuse-to-boot converts a
+// tampered record into an appliance that can never come up, which is the fork main() already resolved the
+// same way for the boot sweep above (and which launchd KeepAlive turns into a permanent crash loop,
+// 24STAGE-P5); and knowledge.Open cannot be the home because gates/L2.2 and gates/provision-reopen open a
+// store and THEN tamper it — verifying inside Open would red accepted gates for something that is not a
+// defect.
+//
+// It is NOT log.Fatalf and it does NOT refuse the boot. It refuses the SURFACES (recordBacked): an operator
+// whose box will not start cannot be told why it will not start.
+func (s *server) attestRecord(ctx context.Context, st *knowledge.Store) {
+	if st == nil {
+		return
+	}
+	if err := st.VerifyRecord(ctx); err != nil {
+		reason := err.Error()
+		s.recordFault.Store(&reason)
+		log.Printf("scd: RECORD DOES NOT ATTEST (24REC-P5) — the append-only record's hash chain or its "+
+			"out-of-table anchor does not verify, so what the appliance has done can no longer be read as "+
+			"fact. /v1/transparency, /v1/worthalook and the three verbs are REFUSED until the record is "+
+			"restored or the mission re-provisioned: %v", err)
+		return
+	}
+	s.recordFault.Store(nil)
+}
+
+// recordBacked refuses a surface while the served record does not attest — this is the ACT half of
+// 24REC-P5 fix property 1 (*a production path calls VerifyRecord AND ACTS ON ITS ERROR*). A detector whose
+// error is swallowed is worth exactly what a detector with no caller is worth.
+//
+// It wraps the two surfaces that SERVE the record and the three verbs that EXTEND it. It deliberately does
+// NOT wrap /v1/status, /v1/wire, /v1/roster or /v1/library: none of them serves record content, and
+// diagnosis needs a box that still answers. Refusing the verbs is not extra reach — an appliance whose
+// audit trail is compromised must not keep doing recordable work into it.
+func (s *server) recordBacked(h http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if fault := s.recordFault.Load(); fault != nil {
+			http.Error(w, "the appliance's append-only record does not verify, so this surface is refused: "+
+				*fault+" — what the system has done cannot be served as fact while the trail is unattested "+
+				"(docs/01: the record is the memory and the audit trail at once). Restore the record or "+
+				"re-provision the mission.", http.StatusServiceUnavailable)
+			return
+		}
+		h(w, r)
+	}
 }
 
 func main() {
@@ -229,6 +310,13 @@ func main() {
 	s.store.Store(store)                // the cold served store, swappable by a provision/ingest reopen (Q2)
 	s.loadout.Store(&router.Manifest{}) // empty cold roster until a provision/refresh reopens it (Q2)
 
+	// 24REC-P5: CHECK THE RECORD BEFORE SERVING IT. This is the appliance asking its own audit trail
+	// whether it is intact — the first production call of VerifyRecord in this tree. A genuinely cold store
+	// (no rows, no anchor, never keyed) attests, so a fresh box is not penalised for being new; a record
+	// whose chain is broken, whose rows were removed under a surviving anchor, or whose anchor was dropped
+	// is refused on the surfaces that would otherwise serve it as fact (recordBacked).
+	s.attestRecord(context.Background(), store)
+
 	// Q2 (24PROV-P1): how a provision/ingest reopens the SERVED store in THIS process. A SEALED mission
 	// re-seals the ingested corpus into its at-rest store (the seal survives the swap) and shreds the
 	// plaintext staging; an UNSEALED mission serves the ingestion-written corpus file directly. Either way
@@ -348,8 +436,11 @@ func main() {
 	mux.HandleFunc("/v1/wire", s.product(s.handleWire))
 	mux.HandleFunc("/v1/roster", s.product(s.handleRoster))
 	mux.HandleFunc("/v1/library", s.product(s.handleLibrary))
-	mux.HandleFunc("/v1/worthalook", s.product(s.handleWorthALook))
-	mux.HandleFunc("/v1/transparency", s.product(s.handleTransparency))
+	// The two surfaces DRAWN FROM THE RECORD are behind recordBacked as well as the token (24REC-P5): a
+	// record that does not attest is not served as fact. /v1/roster and /v1/library above are not — they
+	// read the loadout and the corpus, and an operator diagnosing a tampered box still needs them.
+	mux.HandleFunc("/v1/worthalook", s.product(s.recordBacked(s.handleWorthALook)))
+	mux.HandleFunc("/v1/transparency", s.product(s.recordBacked(s.handleTransparency)))
 
 	// The operator privileged surface (24ZERO-P1): a signed operator grant crypto-shreds the mission.
 	// Behind the per-run token (s.product) like every write, AND behind the operator's ed25519 grant
@@ -365,14 +456,18 @@ func main() {
 	// engine is nil (the LIVE Ollama provider is deferred, docs/08 §2), so they fall through to the
 	// honest 501 — absence, not a fabricated answer (docs/04 #11/#12). Under //go:build gate the
 	// fixture engine is wired and they stream a real grounded answer of record.
-	mux.HandleFunc("/v1/ask", s.product(s.handleAsk))
-	mux.HandleFunc("/v1/report", s.product(s.handleReport))
+	//
+	// AND behind recordBacked (24REC-P5): each of these verbs now APPENDS its answer of record before it
+	// serves it, so a box whose record does not attest must not keep extending it. Doing recordable work
+	// into a trail that cannot be read as fact is how a tampered record becomes a plausible one.
+	mux.HandleFunc("/v1/ask", s.product(s.recordBacked(s.handleAsk)))
+	mux.HandleFunc("/v1/report", s.product(s.recordBacked(s.handleReport)))
 	// Compute is BUILD-QUEUE Phase 3: behind auth, handleCompute runs the code-gen → sandbox →
 	// computed-envelope pipeline when a compute engine is wired (docs/07 §3-§4, docs/01 §8). In
 	// production the engine is nil unless a loadout is provisioned (the LIVE Ollama code provider is
 	// deferred, docs/08 §2), so it falls through to the honest 501. Under //go:build gate the fixture
 	// engine is wired and it streams a real `computed` answer over a genuinely sandboxed run.
-	mux.HandleFunc("/v1/compute", s.product(s.handleCompute))
+	mux.HandleFunc("/v1/compute", s.product(s.recordBacked(s.handleCompute)))
 	// /v1/provision/{ingest,refresh,dark} are WIRED (Phase 4): token-gated. ingest spawns the separate
 	// ingestion program; refresh atomically swaps the loadout; dark acknowledges end-of-provisioning.
 	mux.HandleFunc("/v1/provision/ingest", s.product(s.handleProvisionIngest))

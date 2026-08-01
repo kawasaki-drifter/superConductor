@@ -127,6 +127,21 @@ type tokenDelta struct {
 	Text string `json:"text"`
 }
 
+// recordFunc appends one envelope to the append-only record (OPEN-FINDINGS 24REC-P4). It is
+// server.recordEnvelope, and it is PASSED IN rather than held as an engine field — deliberately, and this
+// is the one design note worth reading before changing anything here.
+//
+// wireVerbs and wireCompute are //go:build split (verbs_prod.go vs verbs_gate.go). An engine FIELD would
+// have to be set in both compositions, and a writer wired into only the fixture one satisfies every
+// behavioural gate in gates/record-wiring — both drive the SCD_BUILD_TAGS=gate build — while the shipped
+// artifact carries nothing. That is precisely the failure G-REC-b was written to catch, and building the
+// thing a gate is watching for and trusting the gate to catch you is not a design.
+//
+// A parameter on the shared, UNTAGGED handlers cannot be forgotten by a future composition: production and
+// gate execute the identical wiring line, and the compiler requires it. (F4 in
+// TODO-24REC-P4-P5-builder.md §4; the fork the gate deliberately left open.)
+type recordFunc func(context.Context, envelope.Envelope) error
+
 // handleAsk is the /v1/ask verb. It runs behind s.product (the per-run token is already checked).
 // Without an engine wired it is the honest 501 (production, LIVE provider deferred).
 func (s *server) handleAsk(w http.ResponseWriter, r *http.Request) {
@@ -142,7 +157,7 @@ func (s *server) handleAsk(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "ask: malformed request body (docs/07 §3: {question})", http.StatusBadRequest)
 		return
 	}
-	s.verbs.streamAnswer(w, r, req.Question)
+	s.verbs.streamAnswer(w, r, req.Question, s.recordEnvelope)
 }
 
 // handleReport is the /v1/report verb. Same shape; drafts a report whose ungroundable lines are UNKNOWN.
@@ -158,7 +173,7 @@ func (s *server) handleReport(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "report: malformed request body (docs/07 §3: {request})", http.StatusBadRequest)
 		return
 	}
-	s.verbs.streamReport(w, r, req.Request)
+	s.verbs.streamReport(w, r, req.Request, s.recordEnvelope)
 }
 
 // streamAnswer runs the answer pipeline and streams it. The assembled answer of record is content-screened
@@ -166,7 +181,19 @@ func (s *server) handleReport(w http.ResponseWriter, r *http.Request) {
 // Otherwise it streams provisional token deltas, then exactly one authoritative `result` envelope (docs/07
 // §3-§4). The token deltas carry no provenance; the terminal envelope carries the grounded claims and the
 // derived prompt version.
-func (e *verbEngine) streamAnswer(w http.ResponseWriter, r *http.Request, question string) {
+//
+// AND IT RECORDS THE ANSWER BEFORE ANY CHANNEL DELIVERS IT (OPEN-FINDINGS 24REC-P4). The ordering is the
+// mechanism, not a preference — it is 24REDACT-P2's own law (*the screen precedes every channel that
+// carries the answer of record*) applied to the audit trail:
+//
+//	assemble -> screen -> RECORD -> token deltas -> terminal `result`
+//
+// RECORD sits AFTER the screen so withheld content never enters the record, and BEFORE the token loop so no
+// channel outruns the trail. That makes the fail-closed/best-effort fork (F3) structural rather than a
+// flag: if the append fails, nothing was served, so there is no un-recorded answer to explain afterwards.
+// Serving un-recorded is the 24REC-P4 state re-entering through a failure path — an operator can re-ask a
+// question, and cannot re-create an audit trail.
+func (e *verbEngine) streamAnswer(w http.ResponseWriter, r *http.Request, question string, record recordFunc) {
 	ctx := r.Context()
 
 	// Resolve + artefact-verify + bind the model BEFORE opening the stream. A router REFUSAL (the §2.3
@@ -206,7 +233,32 @@ func (e *verbEngine) streamAnswer(w http.ResponseWriter, r *http.Request, questi
 	// token stream below — NO provisional `token` carries the withheld content either. A block must cover
 	// EVERY channel that delivers the answer of record, not only the terminal `result`. A `screened` event
 	// carries the withheld note instead. op-access lifts ONLY the block.
-	if blocked := e.screenAndMaybeBlock(sw, entry.Tier, answerText(ans)); blocked {
+	outcome, depth := e.screen(entry.Tier, answerText(ans))
+	if outcome.Blocked {
+		// F1 — A BLOCKED ANSWER GETS A ROW, AND THE ROW CARRIES THE REFUSAL, NOT THE CONTENT. Both pulls
+		// in this fork are real and splitting the row from its body satisfies both: docs/01 makes the
+		// record *"the memory and the audit trail at once"* and an audit trail that omits the appliance's
+		// own refusals cannot show what was refused, while 24REDACT-P2 forbids withheld content
+		// reappearing on a channel the screen never saw — and /v1/transparency serves Envelope.Body
+		// verbatim. So the row's body is the withheld NOTE, byte-for-byte the payload the `screened` event
+		// below already puts on the operator's own wire, and nothing more: the record discloses nothing
+		// the operator was not already told. Recorded BEFORE the `screened` event, by the same rule as the
+		// answer path.
+		if err := recordWithheld(r.Context(), record, ans.Envelope, outcome, depth); err != nil {
+			sw.event("error", map[string]string{"error": "ask: the answer was withheld by content screening " +
+				"and the refusal could not be recorded, so the appliance cannot account for it: " + err.Error()})
+			return
+		}
+		sw.event("screened", screenedEvent(outcome, depth))
+		return
+	}
+
+	// THE RECORD, before any channel (see the function doc). This is the one authoritative envelope
+	// reaching the append-only trail — the same value the terminal `result` renders below, so the row and
+	// the answer served are two renderings of one envelope rather than two artefacts that can drift apart.
+	if err := record(r.Context(), ans.Envelope); err != nil {
+		sw.event("error", map[string]string{"error": "ask: the answer could not be recorded, so it is not " +
+			"served — an answer the appliance cannot account for is not an answer it should give: " + err.Error()})
 		return
 	}
 
@@ -227,7 +279,12 @@ func (e *verbEngine) streamAnswer(w http.ResponseWriter, r *http.Request, questi
 
 // streamReport runs the report pipeline. An ungroundable line surfaces as the literal UNKNOWN
 // (AssembleReport), never its drafted prose, never dropped (docs/00 §2).
-func (e *verbEngine) streamReport(w http.ResponseWriter, r *http.Request, request string) {
+//
+// It carries the identical record obligation as streamAnswer, for the identical reason: docs/01 names BOTH
+// (*"every question, answer, citation set, computation and report"*), and a writer wired into one verb and
+// not the others records half of what the appliance did — with the omitted half invisible on the operator's
+// own audit surface (G-REC-a3 asks exactly this).
+func (e *verbEngine) streamReport(w http.ResponseWriter, r *http.Request, request string, record recordFunc) {
 	ctx := r.Context()
 
 	// Bind before streaming — same reason as streamAnswer: a §2.3 refusal is a non-200, not a 200 stream.
@@ -261,7 +318,23 @@ func (e *verbEngine) streamReport(w http.ResponseWriter, r *http.Request, reques
 	// withholds the report `result` AND — because the screen precedes the token loop below — never lets a
 	// provisional `token` carry the withheld report content. streamReport has the identical ordering
 	// obligation as streamAnswer; the token channel is covered on both verbs.
-	if blocked := e.screenAndMaybeBlock(sw, entry.Tier, reportText(rep)); blocked {
+	outcome, depth := e.screen(entry.Tier, reportText(rep))
+	if outcome.Blocked {
+		// F1, report half — see streamAnswer. The withheld report's row carries the refusal note, never
+		// the drafted prose the screen refused.
+		if err := recordWithheld(r.Context(), record, rep.Envelope, outcome, depth); err != nil {
+			sw.event("error", map[string]string{"error": "report: the report was withheld by content screening " +
+				"and the refusal could not be recorded, so the appliance cannot account for it: " + err.Error()})
+			return
+		}
+		sw.event("screened", screenedEvent(outcome, depth))
+		return
+	}
+
+	// THE RECORD, before any channel (streamAnswer's doc carries the reasoning).
+	if err := record(r.Context(), rep.Envelope); err != nil {
+		sw.event("error", map[string]string{"error": "report: the report could not be recorded, so it is not " +
+			"served — a report the appliance cannot account for is not one it should give: " + err.Error()})
 		return
 	}
 
@@ -514,28 +587,69 @@ func tierToGuard(tier router.Tier) guard.Tier {
 	}
 }
 
-// screenAndMaybeBlock runs the content guard on the assembled answer/report text at a depth graduated by
-// tier + this engine's destination (docs/01 §6). It returns true (and emits a `screened` event INSTEAD of
-// the terminal `result`) iff the content is BLOCKED. Safe/flagged/degraded content returns false — the
-// caller emits the answer as normal. A nil guard (unprovisioned/degraded posture) never blocks.
-func (e *verbEngine) screenAndMaybeBlock(sw *sseWriter, tier router.Tier, text string) bool {
+// screen runs the content guard on the assembled answer/report text at a depth graduated by tier + this
+// engine's destination (docs/01 §6), and returns the outcome together with the depth it ran at. Safe,
+// flagged and degraded content all come back not-Blocked; a nil guard (unprovisioned/degraded posture)
+// never blocks.
+//
+// IT DECIDES AND DOES NOT EMIT, and that separation is what 24REC-P4 needed. It used to be
+// screenAndMaybeBlock, which wrote the `screened` event itself and returned a bool — so the caller learned
+// the answer was withheld only AFTER the operator had been told, and could not record the refusal before
+// serving it. Splitting the decision from the delivery restores the one ordering rule both this file's
+// obligations rest on: nothing about an answer of record reaches a channel before the record has it.
+func (e *verbEngine) screen(tier router.Tier, text string) (guard.ScreenOutcome, guard.ScreeningDepth) {
+	depth := guard.ScreeningDepthFor(tierToGuard(tier), e.path)
 	if e.guard == nil {
-		return false
+		return guard.ScreenOutcome{Output: text}, depth
 	}
 	op := false
 	if e.opAccess != nil {
 		op = e.opAccess()
 	}
-	depth := guard.ScreeningDepthFor(tierToGuard(tier), e.path)
-	outcome := e.guard.Screen(context.Background(), text, depth, op)
-	if outcome.Blocked {
-		sw.event("screened", map[string]any{
-			"blocked":    true,
-			"note":       outcome.Note,
-			"categories": outcome.Categories,
-			"screening":  depth.String(),
-		})
-		return true
+	return e.guard.Screen(context.Background(), text, depth, op), depth
+}
+
+// screenedEvent is the `screened` event's payload (docs/07 §4's withheld-note carrier): what the operator
+// is told when the guard blocks. It is ONE function because the same bytes are now also the body of the
+// record's withheld row (F1) — two renderings of one refusal, so the audit trail cannot say something
+// different from what the operator was shown.
+func screenedEvent(outcome guard.ScreenOutcome, depth guard.ScreeningDepth) map[string]any {
+	return map[string]any{
+		"blocked":    true,
+		"note":       outcome.Note,
+		"categories": outcome.Categories,
+		"screening":  depth.String(),
 	}
-	return false
+}
+
+// recordWithheld appends the row for an answer of record the content guard REFUSED (F1,
+// TODO-24REC-P4-P5-builder.md §4). The row is that answer's own envelope — same id, time, kind, class and
+// producer, because it IS that answer, and `kind:"answer"` is true of it — with its BODY replaced by the
+// refusal note.
+//
+// THE WITHHELD TEXT NEVER ENTERS THE RECORD. /v1/transparency serves Envelope.Body verbatim, so appending
+// the assembled answer here would re-serve blocked content on a surface the screen never saw, which is
+// 24REDACT-P2 exactly. What the body carries instead is the payload screenedEvent already sends to the
+// operator, so this row adds no disclosure and still lets the audit trail show that a refusal happened, at
+// what depth, and under which categories — which is the half docs/01's *"audit trail"* would otherwise
+// lose entirely.
+//
+// It goes through envelope.New, the one door: a row that skipped validation could carry an empty id or a
+// zero time onto the operator's audit surface (docs/04 #14).
+func recordWithheld(ctx context.Context, record recordFunc, served envelope.Envelope,
+	outcome guard.ScreenOutcome, depth guard.ScreeningDepth) error {
+	body, err := json.Marshal(map[string]any{
+		"withheld":   true,
+		"note":       outcome.Note,
+		"categories": outcome.Categories,
+		"screening":  depth.String(),
+	})
+	if err != nil {
+		return fmt.Errorf("rendering the withheld-answer record body: %w", err)
+	}
+	env, err := envelope.New(served.ID, served.Time, served.Kind, served.Class, served.Producer, body)
+	if err != nil {
+		return fmt.Errorf("stamping the withheld-answer record entry: %w", err)
+	}
+	return record(ctx, env)
 }

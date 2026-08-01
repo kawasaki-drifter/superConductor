@@ -22,8 +22,13 @@
 #                                `git status` reports clean over it (24RUN-P11) — and it asks a RANGE, not
 #                                HEAD alone, because the driver's own in-round commits bury it (24RUN-P12).
 #                                drive.sh refuses to start a round on one.
-#   --exam-clear                 record HEAD as the last known clean point: the deliberate act that closes
-#                                an incident, and the only thing that moves the bound above.
+#   --exam-clear [--dismiss <sha>…]
+#                                record HEAD as the last known clean point: the deliberate act that closes
+#                                an incident, and the only thing that moves the bound above. CONDITIONED ON
+#                                THE DETECTOR over the range it retires (24RUN-P13) — while that is red the
+#                                bare form refuses and names what it refused over, and the only way through
+#                                is to name EVERY residue in the range. Refusing outright would be
+#                                permanent: a repair cannot take the commit out of history.
 #   --exam-mark <name>           create that residue, by this runner's own temp-commit path, so the marker
 #                                cannot drift in one of the two places unobserved.
 #
@@ -138,7 +143,21 @@ exam_clean_point() {
 # It asks the REPOSITORY, never `git status`: the residue lives in a commit and the worktree is clean
 # (24RUN-P11, and that is still the whole finding). It asks a RANGE, never HEAD alone (24RUN-P12).
 # Exit 0 = clean, 1 = residue, 2 = the question could not be answered — and 2 is never read as 0.
-exam_residue() {
+#
+# THE QUESTION HAS ONE DEFINITION AND TWO CONSUMERS (24RUN-P13). exam_residue_scan is that
+# definition: --exam-residue RENDERS its answer, and --exam-clear is CONDITIONED on it. The two
+# alternatives are both defects this unit has already recorded — exam_clear asking its own, narrower
+# question (that is the row) and exam_clear parsing this one's RENDERING (three separate defects
+# whose root was comparing a rendering instead of the thing rendered).
+#
+# It publishes its findings in SHELL VARIABLES rather than on stdout: `er_hits` (one "<sha>
+# <subject>" line per residue, empty when clean), `er_scope`, `er_head`. POSIX sh has no other way
+# to hand a caller a list, and the caller rule that follows from it is absolute: A CALLER MAY NOT
+# WRAP THIS IN `$( )`, because a command substitution is a subshell and every finding would be
+# discarded at the closing paren. Exit 0 = answered (look at er_hits), 2 = could not answer.
+exam_residue_scan() {
+  er_hits=""
+  er_scope="an empty history"
   er_head="$(cd "${root}" && git rev-parse --verify --quiet HEAD 2>/dev/null)"
   if [ -z "${er_head}" ]; then
     # No commits at all. Nothing can have been buried in an empty history, and this is the one
@@ -183,6 +202,11 @@ exam_residue() {
   done <<EOF
 ${er_log}
 EOF
+  return 0
+}
+
+exam_residue() {
+  exam_residue_scan || return $?
   [ -n "${er_hits}" ] || return 0
 
   echo "EXAM RESIDUE: an interrupted exam's temp-commit is IN THIS REPOSITORY'S HISTORY."
@@ -204,19 +228,100 @@ ${er_hits}
 EOF
   echo "  \`git status\` is clean and will stay clean; that is the finding, not a symptom."
   echo "  Inspect each (\`git show <commit>\`) before undoing it — they carry real mutations."
-  echo "  When the tree has been repaired, close the incident deliberately:"
-  echo "      sh scripts/mutants.sh --exam-clear"
+  echo "  A repair cannot remove them from history, so when the tree HAS been repaired, close the"
+  echo "  incident by NAMING every one of them (a bare --exam-clear refuses while this is red):"
+  echo "      sh scripts/mutants.sh --exam-clear --dismiss <sha> [<sha>…]"
   return 1
 }
 
-# --exam-clear — record HEAD as the last known clean point. The deliberate act, and the ONLY thing
-# that moves the bound.
+# Renders the residue records held in $1 (exam_residue_scan's "<sha> <subject>" lines), indented by
+# $2. Only the RENDERING is duplicated from exam_residue above; the DECISION has one definition and
+# that is the part that must never be written twice.
+exam_render_hits() {
+  erh_list="$1"; erh_pad="$2"
+  while IFS= read -r erh_line; do
+    [ -n "${erh_line}" ] || continue
+    erh_subj="${erh_line#* }"
+    echo "${erh_pad}${erh_line%% *}"
+    echo "${erh_pad}  subject: ${erh_subj}"
+    echo "${erh_pad}  mutant:  ${erh_subj#"${exam_marker_prefix}"}"
+  done <<EOF
+${erh_list}
+EOF
+}
+
+# --exam-clear [--dismiss <sha>…] — record HEAD as the last known clean point. The deliberate act,
+# and the ONLY thing that moves the bound.
 #
-# It refuses at a residue HEAD. Declaring the repository clean while parked on the mutation is the
-# fake-control shape docs/04 records: the control still runs, still reports, and cannot fail. It
-# cannot stop someone committing on top and then clearing — nothing can — but it will not do it in
-# one step and call it a repair.
+# IT IS CONDITIONED ON THE DETECTOR, OVER THE RANGE IT IS ABOUT TO RETIRE (24RUN-P13). It used to
+# decide by reading `git log -1 --format=%s` — HEAD's subject, ONE COMMIT WIDE — while exam_residue,
+# eighty lines above it in this same file, already computed the answer over the bounded range and
+# was not called. So the refusal guarded the state a bare `git log --oneline -1` already reveals and
+# stood down for the state `git status` cannot see, which is the only state the detector exists for.
+# The comment that used to sit here said "it cannot stop someone committing on top and then clearing
+# — NOTHING CAN". That was false, and the thing that can was in the same file. It has already run
+# live in this repository: .git/exam-clean-point = 6b415e85 with cf0d1d0a in its ancestry, cleared
+# over a buried residue without a word. That clear was sound only because the repair had been
+# verified by hand first; the tool required none of it.
+#
+# A BLANKET "REFUSE WHILE RED" IS NOT THE PROPERTY AND IS NOT BUILT HERE. A repair cannot remove the
+# residue commit from history — main is not being rewritten — so at the moment the tree is actually
+# fixed the detector is STILL red. A clear that merely refused while red could never close any
+# incident, in any clone, ever, and a guard that can never go green is one everyone learns to pass
+# with --force. Hence --dismiss: the escape exists, and it costs NAMING EVERY residue the new bound
+# will retire. Naming some is not naming every, or whatever the operator happened to look at
+# licenses the one they never saw.
+#
+# THE HEAD REFUSAL STAYS ABSOLUTE AND --dismiss MAY NOT REACH IT. Declaring the mutation you are
+# standing on inspected is the control-that-cannot-fail shape; repair first, then dismiss. A widened
+# control that quietly deletes the narrow one it replaces is this project's recorded failure mode,
+# so the narrow one is still here, first, and unconditional.
 exam_clear() {
+  # --- what the operator named -------------------------------------------------------------------
+  # A leading and trailing newline are load-bearing: membership is tested by matching "\n<sha>\n",
+  # so a bare sha can never match a prefix of a longer one.
+  ec_dismiss="
+"
+  ec_named_count=0
+  ec_mode=""
+  for ec_arg in "$@"; do
+    case "${ec_arg}" in
+      --dismiss)
+        ec_mode="dismiss"
+        ;;
+      -*)
+        echo "mutants: --exam-clear does not understand ${ec_arg}. Refusing to report success —" >&2
+        echo "         an unrecognised argument on the act that CLOSES an incident is the one place" >&2
+        echo "         a typo must not be read as a plain --exam-clear." >&2
+        return 2
+        ;;
+      *)
+        if [ "${ec_mode}" != "dismiss" ]; then
+          echo "mutants: --exam-clear takes no bare arguments (got ${ec_arg}); commits are named" >&2
+          echo "         after --dismiss. Refusing to report success." >&2
+          return 2
+        fi
+        # Resolved to a full sha HERE, so that an abbreviation the operator read out of the
+        # detector's own report is accepted and an unresolvable one is refused rather than silently
+        # accounting for nothing.
+        ec_full="$(cd "${root}" && git rev-parse --verify --quiet "${ec_arg}^{commit}" 2>/dev/null)"
+        if [ -z "${ec_full}" ]; then
+          echo "mutants: --exam-clear --dismiss ${ec_arg} does not resolve to a commit in this" >&2
+          echo "         repository. Refusing to report success." >&2
+          return 2
+        fi
+        ec_dismiss="${ec_dismiss}${ec_full}
+"
+        ec_named_count=$((ec_named_count + 1))
+        ;;
+    esac
+  done
+  if [ "${ec_mode}" = "dismiss" ] && [ "${ec_named_count}" -eq 0 ]; then
+    echo "mutants: --exam-clear --dismiss needs at least one commit to name. A dismissal that names" >&2
+    echo "         nothing is exactly the blanket escape this refuses to be." >&2
+    return 2
+  fi
+
   ec_file="$(exam_clean_point_file)"
   if [ -z "${ec_file}" ]; then
     echo "mutants: --exam-clear cannot locate this repository's git directory, so there is nowhere" >&2
@@ -238,12 +343,63 @@ exam_clear() {
       return 1
       ;;
   esac
+
+  # THE CONDITIONING. The same question --exam-residue answers, over the same range this clean point
+  # is about to retire — not HEAD's subject, not the worktree. Called directly and never inside
+  # `$( )`: a subshell would discard er_hits and this would silently become an unconditional clear.
+  exam_residue_scan
+  ec_scan_rc=$?
+  if [ "${ec_scan_rc}" -ne 0 ]; then
+    echo "mutants: --exam-clear REFUSES — the detector could not answer (exit ${ec_scan_rc}), so" >&2
+    echo "         nothing is known about the range this clean point would retire. 'Cannot answer'" >&2
+    echo "         WIDENS the refusal; reading it as 'clean' is the quiet failure this whole" >&2
+    echo "         mechanism exists to stop." >&2
+    return 2
+  fi
+
+  ec_unnamed=""
+  ec_retired=""
+  while IFS= read -r ec_line; do
+    [ -n "${ec_line}" ] || continue
+    case "${ec_dismiss}" in
+      *"
+${ec_line%% *}
+"*)
+        ec_retired="${ec_retired}${ec_line}
+" ;;
+      *)
+        ec_unnamed="${ec_unnamed}${ec_line}
+" ;;
+    esac
+  done <<EOF
+${er_hits}
+EOF
+
+  if [ -n "${ec_unnamed}" ]; then
+    echo "mutants: --exam-clear REFUSES — the detector is RED over the range this clean point would" >&2
+    echo "         retire, and these residues are NOT accounted for:" >&2
+    exam_render_hits "${ec_unnamed}" "           " >&2
+    echo "         scanned: ${er_scope}" >&2
+    echo "         Recording the bound here would declare them inspected, which is the whole of" >&2
+    echo "         what a clean point means, on commits nobody has looked at." >&2
+    echo "         Inspect each (\`git show <commit>\`) and repair the tree. The repair cannot remove" >&2
+    echo "         them from history, so then close the incident by naming every one:" >&2
+    echo "             sh scripts/mutants.sh --exam-clear --dismiss <sha> [<sha>…]" >&2
+    return 1
+  fi
+
   if ! printf '%s\n' "${ec_head}" > "${ec_file}"; then
     echo "mutants: --exam-clear could not write ${ec_file}" >&2
     return 1
   fi
   echo "EXAM CLEAN POINT RECORDED: ${ec_head}"
   echo "  subject: ${ec_subject}"
+  if [ -n "${ec_retired}" ]; then
+    echo "  DISMISSED — named by this act, and therefore declared inspected:"
+    exam_render_hits "${ec_retired}" "    "
+    echo "  Nothing durable records who dismissed these, when, or why: this output is the only"
+    echo "  artefact there is, so keep it with the round it belongs to."
+  fi
   echo "  --exam-residue now asks about the commits AFTER this one. Anything already in the"
   echo "  ancestry is declared inspected — which is what makes the bound a decision and not a"
   echo "  default. It lives in the git directory, so it is per-clone and is never committed."
@@ -2141,13 +2297,14 @@ case "${1:-}" in
   --apply-all)       apply_all "${2:-}" ci ;;
   --apply-live)      apply_all "${2:-}" live ;;
   --exam-residue)    exam_residue; exit $? ;;
-  --exam-clear)      exam_clear; exit $? ;;
+  --exam-clear)      shift; exam_clear "$@"; exit $? ;;
   --exam-mark)       exam_mark "${2:-}"; exit $? ;;
   *)
     echo "usage: mutants.sh --calibrate <fixture> | --verify-coverage <dir> | --verify-applies <dir> |" >&2
     echo "       --apply <mutant> | --apply-all <dir> (CI, defers livegate) | --apply-live <dir> (box)" >&2
     echo "       --exam-residue (has a residue entered history since the last clean point?) |" >&2
-    echo "       --exam-clear (record HEAD as that clean point) | --exam-mark <name>" >&2
+    echo "       --exam-clear [--dismiss <sha>…] (record HEAD as that clean point, naming every" >&2
+    echo "       residue the bound retires when the detector is red) | --exam-mark <name>" >&2
     exit 2
     ;;
 esac

@@ -43,7 +43,16 @@ different question from the one the record asks:**
 **And the walk could be wrong in the other direction too, which nothing had measured.** `canonicalOf[i]` is
 the **first** pass-1 label `i` derives from. Where that partner is itself dropped and a **different** form of
 `i` is shown, the walk follows the first one's chain straight past the chunk the resolver lands on. Same
-class, opposite sign — and it would have been a `24GROUND-P9`.
+class, opposite sign — and it would have been a second finding of this class, had the same commit not
+dissolved it by deleting the walk.
+
+> **[b44 EDIT, `H-r43-3`.]** That sentence originally ended by MINTING a new finding id for the
+> opposite-sign case. It routed to no row in `OPEN-FINDINGS.md` — correctly, because there was nothing
+> left to route: the walk it describes was deleted in the same commit. **The id is removed and the class
+> is stated in prose; no finding is lost, which is the only condition under which `G0.9` tolerates this
+> route.** Nothing else in this file is altered. `REVIEW-24GROUND-P8-accept.md` §8 and its `## HOLES`
+> quote the original wording and therefore still carry the id, so `G0.9` remains RED on that file alone;
+> that half is the reviewer's and I do not edit it (`H-b44-2`).
 
 So there is nothing in the walk to repair. §3d of the contract already said where the answer lives: *"IT IS
 DERIVED FROM THE RESOLVER, WHICH IS THE POINT."* `survivingCanonical` and its `derivedFrom` map are deleted,

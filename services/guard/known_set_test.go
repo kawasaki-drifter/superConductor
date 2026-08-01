@@ -97,10 +97,44 @@ func TestKnownSetForContext_WhitespaceCollisionKeepsTheCanonicalOne(t *testing.T
 }
 
 func TestKnownSetForContext_DoesNotRefuseAnIDByItsForm(t *testing.T) {
-	// ANTI-OVER-REFUSAL, and it is the assertion G-KS-a arm 4 states in its message and does not make:
-	// arm 4 only checks that the VICTIM survives, so a fix refusing every bracketed id passes it. Measured
-	// (REPORT §4). These three shapes are neither CiteLabel of, nor a padding of, any admitted id, so
-	// NOTHING may be refused — CitableID admits any non-blank scheme on purpose (24GROUND-P1).
+	// ANTI-OVER-REFUSAL, ASKED OF EACH ID ALONE — and THIS TEST WAS WRONG UNTIL 24GROUND-P5 in exactly the
+	// way r40 named. It asked the question over a PAIR: it put each shape next to the victim and required
+	// that NOTHING be refused. Three of its five shapes ARE collisions with the victim (the padded label,
+	// the padded rendering, the trailing-space label), so the assertion demanded that the collision be
+	// admitted, and it would have forbidden this row's fix. I wrote it from the relation's comment instead
+	// of from the resolver, which is the same drift the row is about.
+	//
+	// OVER-REFUSAL BY FORM IS A PROPERTY OF ONE ID; A COLLISION IS A PROPERTY OF A PAIR. A one-chunk corpus
+	// has no pair, so anything refused there was refused for how it LOOKS — CitableID admits any non-blank
+	// scheme on purpose (24GROUND-P1), and `planted.txt#3` and `0` are legitimate corpus ids.
+	for _, id := range []string{
+		grounding.CiteLabel(" " + ksVictimID + " "),
+		grounding.CiteLabel(grounding.CiteLabel(ksVictimID)),
+		grounding.CiteLabel(ksVictimID) + " ",
+		grounding.CiteLabel(ksVictimID),
+		" " + grounding.CiteLabel(ksVictimID) + " ",
+		ksVictimID + "\n",
+		"planted.txt#3",
+		"[note]",
+		"0",
+	} {
+		known, ctx, dropped := KnownSetForContext([]CorpusChunk{{ID: id, Text: ksPlantTxt}})
+		if len(dropped) != 0 {
+			t.Errorf("%q was the ONLY chunk in the corpus and it was refused — there was no other admitted "+
+				"id for it to collide with, so this is over-refusal by FORM: dropped=%v", id, dropped)
+			continue
+		}
+		if !known[id] {
+			t.Errorf("%q alone is not citable; known=%v", id, known)
+		}
+		if !strings.Contains(ctx, grounding.CiteLabel(id)) {
+			t.Errorf("%q alone is in the known-set but the context does not invite the model to cite it — a "+
+				"chunk is admitted ENTIRELY or not at all:\n%s", id, ctx)
+		}
+	}
+
+	// THE PAIRED HALF, which is the survivor rule and needs no classification: whether or not the shape
+	// collides, the VICTIM keeps its place and its own rendered label still designates it.
 	for _, plant := range []string{
 		grounding.CiteLabel(" " + ksVictimID + " "),
 		grounding.CiteLabel(grounding.CiteLabel(ksVictimID)),
@@ -112,11 +146,10 @@ func TestKnownSetForContext_DoesNotRefuseAnIDByItsForm(t *testing.T) {
 			{ID: ksVictimID, Text: ksVictimTxt},
 			{ID: plant, Text: ksPlantTxt},
 		})
-		if len(dropped) != 0 {
-			t.Errorf("the non-colliding id %q was refused — over-refusal by FORM: dropped=%v", plant, dropped)
-		}
-		if !known[plant] || !known[ksVictimID] {
-			t.Errorf("plant %q: both ids must stay citable; known=%v", plant, known)
+		if !known[ksVictimID] {
+			t.Errorf("plant %q cost the VICTIM its place — the finding with an extra step: dropped=%v",
+				plant, dropped)
+			continue
 		}
 		if got, ok := grounding.ResolveCitation(grounding.CiteLabel(ksVictimID), known); !ok || got != ksVictimID {
 			t.Errorf("plant %q: the victim's own label resolved to (%q, %v)", plant, got, ok)
@@ -175,11 +208,24 @@ func TestKnownSetForContext_APerChunkRefusalIsStillRecorded(t *testing.T) {
 func TestDerivedFrom_IsAntisymmetric(t *testing.T) {
 	// The property KnownSetForContext's single sweep depends on: no id is both the canonical and the
 	// derived member of a pair, so the answer cannot depend on which chunk is examined first.
+	//
+	// CORRECTED 2026-08-01 (24GROUND-P5). `CiteLabel(" "+X+" ")` — the padded label — was asserted here as
+	// NOT derived from X, and that was WRONG: the resolver trims inside the delimiters, so `[ X ]` is a
+	// citation form it ACCEPTS for X, and admitting one beside X makes that string designate two chunks.
+	// I wrote the assertion from the relation's own comment rather than from the resolver, which is the
+	// same drift the row is about, one layer up. It has moved to the derived list below.
 	for _, pair := range [][2]string{
 		{grounding.CiteLabel(ksVictimID), ksVictimID},
 		{ksVictimID + " ", ksVictimID},
 		{" " + ksVictimID, ksVictimID},
 		{grounding.CiteLabel(ksVictimID) + " ", grounding.CiteLabel(ksVictimID)},
+
+		// The COMPOSED forms — 24GROUND-P5's residue. Each is one unwrap and a trim away from the victim,
+		// which is exactly one pass of resolutionCandidates and no more.
+		{grounding.CiteLabel(" " + ksVictimID + " "), ksVictimID},
+		{" " + grounding.CiteLabel(ksVictimID) + " ", ksVictimID},
+		{grounding.CiteLabel(ksVictimID) + "\n", ksVictimID},
+		{grounding.CiteLabel(ksVictimID + " "), ksVictimID},
 	} {
 		if !grounding.DerivedFrom(pair[0], pair[1]) {
 			t.Errorf("DerivedFrom(%q, %q) = false, want true", pair[0], pair[1])
@@ -192,12 +238,61 @@ func TestDerivedFrom_IsAntisymmetric(t *testing.T) {
 		t.Error("an id is derived from itself, so every lone chunk would be refused")
 	}
 	for _, notDerived := range []string{
-		grounding.CiteLabel(" " + ksVictimID + " "),
+		// ONE UNWRAP, NOT A CLOSURE. `[[X]]` unwraps once, to `[X]`, and stops — so it does not designate
+		// X and is not a collision with it. r40 §5 recorded writing the closure and over-refusing exactly
+		// this id; it is the trap this case exists to hold shut.
 		grounding.CiteLabel(grounding.CiteLabel(ksVictimID)),
 		ksOtherID,
+		grounding.CiteLabel(ksOtherID),
 	} {
 		if grounding.DerivedFrom(notDerived, ksVictimID) {
 			t.Errorf("DerivedFrom(%q, victim) = true — that is over-refusal by FORM", notDerived)
 		}
+	}
+}
+
+// TestDerivedFrom_IsTheResolversOwnRelation is the property KS-2 states, held here over the whole form space
+// rather than over the examples above: if a string is one the resolver ACCEPTS as a citation of the victim
+// against a collision-free known-set, then admitting it beside the victim is a collision, and DerivedFrom
+// must say so. A list of forms is what drifted; this asks the resolver.
+func TestDerivedFrom_IsTheResolversOwnRelation(t *testing.T) {
+	pads := []string{"", " ", "\n"}
+	clean := grounding.KnownSet{ksVictimID: true, ksOtherID: true}
+
+	var accepted, checked int
+	for _, a := range pads {
+		for _, b := range pads {
+			inner := a + ksVictimID + b
+			for _, c := range pads {
+				for _, d := range pads {
+					for _, form := range []string{inner, c + grounding.CiteLabel(inner) + d} {
+						checked++
+						got, ok := grounding.ResolveCitation(form, clean)
+						if !ok || got != ksVictimID {
+							continue
+						}
+						accepted++
+						if form == ksVictimID {
+							continue // the victim itself: not a pair, and nothing to drop.
+						}
+						if !grounding.DerivedFrom(form, ksVictimID) {
+							t.Errorf("the resolver accepts %q as a citation of the victim, but DerivedFrom "+
+								"does not call it derived — so planting it as a chunk id would collide "+
+								"invisibly and the victim's fact would be lost with dropped empty. That is "+
+								"24GROUND-P5.", form)
+						}
+						if grounding.DerivedFrom(ksVictimID, form) {
+							t.Errorf("DerivedFrom is not antisymmetric at (victim, %q) — the VICTIM would be "+
+								"the member dropped, which is the finding with an extra step.", form)
+						}
+					}
+				}
+			}
+		}
+	}
+	if accepted < 80 {
+		t.Fatalf("only %d of %d generated forms were accepted as a citation of the victim; the axis this "+
+			"test ranges over has been NARROWED, so it would pass by testing almost nothing. r40 measured "+
+			"90 of 90 accepted against a collision-free set.", accepted, checked)
 	}
 }

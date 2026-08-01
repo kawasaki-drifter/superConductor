@@ -62,10 +62,14 @@ type DroppedChunk struct {
 // not itself obtained from another admitted id by rendering or by padding — and grounding.DerivedFrom, which
 // owns the relation because it owns the forms, is what names it.
 //
-// ONE SWEEP, NO FIXPOINT, NO ORDERING. DerivedFrom is antisymmetric (CiteLabel lengthens by exactly two,
-// TrimSpace never lengthens), so no id is both the canonical and the derived member of a pair and the answer
-// does not depend on which chunk is examined first. Nothing is admitted here that was not admitted by the
-// first pass, so the second pass can only ever shrink what reaches the model.
+// ONE SWEEP, NO FIXPOINT, NO ORDERING. DerivedFrom is antisymmetric — every form the resolver reads a
+// citation as, other than the citation itself, is STRICTLY SHORTER than it — so no id is both the canonical
+// and the derived member of a pair and the answer does not depend on which chunk is examined first. Nothing
+// is admitted here that was not admitted by the first pass, so the second pass can only ever shrink what
+// reaches the model. (The reason stated here until 24GROUND-P5 was narrower — "CiteLabel lengthens by
+// exactly two, TrimSpace never lengthens" — which was the whole domain of the relation as it then was, and
+// the domain was the defect. The conclusion is unchanged and the argument that carries it is now the wider
+// one.)
 //
 // WHAT THIS IS NOT, and it is the failure mode worth naming because it is the cheap fix: a policy on an id's
 // FORM. "Refuse any id containing a bracket" would green the planted case and is WRONG — CitableID admits any

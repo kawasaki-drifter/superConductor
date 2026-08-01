@@ -161,9 +161,20 @@ func ResolveCitation(cite string, known KnownSet) (string, bool) {
 	return candidates[0], true
 }
 
-// resolutionCandidates returns every DISTINCT known chunk the citation could designate, under each form
-// the product accepts. Order is enumeration order and carries no authority — ResolveCitation refuses on
-// any length but one, so nothing may be read into which candidate came first.
+// citationForms enumerates every string a citation is READ AS — the acceptance rule itself, stated once and
+// in one place. It is the only declaration of what this package will recognise, and both readers of that
+// rule are below it: resolutionCandidates asks which of these forms names a KNOWN chunk, and DerivedFrom
+// asks whether one admitted id is among another's forms.
+//
+// IT IS ONE DECLARATION BECAUSE A SECOND ONE DRIFTED (OPEN-FINDINGS 24GROUND-P5, prover pass 71).
+// DerivedFrom used to hand-restate the rule — `derived == CiteLabel(canonical) || TrimSpace(derived) ==
+// canonical` — two SINGLE-STEP forms, twenty lines under a candidate enumeration that COMPOSES them into
+// four. It shipped already out of step: of the 90 strings this package accepts as a citation of one id, that
+// restatement recognised 10. So a chunk whose id was any of the other 80, planted beside its victim, made
+// one string designate two chunks while the collision check saw nothing, and the victim's fact left the
+// answer as `ungrounded` and the report as the literal UNKNOWN with `dropped` empty. That is 24GROUND-P2's
+// render/recognise drift at the shortest distance there is — two functions in one file — inside the fix
+// written to prevent it. A rule with two copies has no home; it has two houses that disagree.
 //
 // The forms, and each one is here because a real producer emits it:
 //
@@ -176,29 +187,60 @@ func ResolveCitation(cite string, known KnownSet) (string, bool) {
 //   - the LABEL unwrapped, and the unwrapped label trimmed. The product's own rendering handed back
 //     (24GROUND-P2), plus the same in-prose tolerance inside the delimiters.
 //
-// Nothing here invents: every candidate is filtered through Citable, so the codomain is exactly `known`.
-func resolutionCandidates(cite string, known KnownSet) []string {
-	var found []string
-	consider := func(candidate string) {
-		if !Citable(candidate, known) {
-			return
-		}
-		for _, seen := range found {
-			// Two forms landing on ONE chunk is agreement, not ambiguity: `"x"` and `TrimSpace("x")`
-			// are the same citation, and counting them twice would refuse every ordinary citation.
-			if seen == candidate {
+// ONE UNWRAP, NEVER A CLOSURE. The enumeration is not re-applied to its own output, and that is a property
+// and not an omission: `[[X]]` unwraps ONCE, to `[X]`, and stops. So `[[X]]` does not designate `X` and is
+// not a collision with it — a recursion here would make it one and refuse a legal corpus id for its SHAPE,
+// which is the over-refusal CitableID exists not to do (24GROUND-P1, docs/01 §7).
+//
+// EVERY FORM BUT THE FIRST IS STRICTLY SHORTER THAN THE CITATION. TrimSpace only removes; the unwrap removes
+// exactly the two delimiters; each later form is taken from an earlier one. DerivedFrom's antisymmetry — the
+// property that lets services/guard drop one member of a colliding pair in a single sweep, with no fixpoint
+// and no dependence on chunk order — is that fact and nothing weaker.
+func citationForms(cite string) []string {
+	forms := []string{cite}
+	add := func(form string) {
+		for _, seen := range forms {
+			if seen == form {
 				return
 			}
 		}
-		found = append(found, candidate)
+		forms = append(forms, form)
 	}
 
-	consider(cite)
 	trimmed := strings.TrimSpace(cite)
-	consider(trimmed)
+	add(trimmed)
 	if inner, wrapped := unwrapCiteLabel(trimmed); wrapped {
-		consider(inner)
-		consider(strings.TrimSpace(inner))
+		add(inner)
+		add(strings.TrimSpace(inner))
+	}
+	return forms
+}
+
+// resolutionCandidates returns every DISTINCT known chunk the citation could designate, under each form
+// the product accepts. Order is enumeration order and carries no authority — ResolveCitation refuses on
+// any length but one, so nothing may be read into which candidate came first.
+//
+// Nothing here invents: every candidate is filtered through Citable, so the codomain is exactly `known`.
+// The forms it ranges over are citationForms' and are not restated here.
+func resolutionCandidates(cite string, known KnownSet) []string {
+	var found []string
+	for _, candidate := range citationForms(cite) {
+		if !Citable(candidate, known) {
+			continue
+		}
+		// Two forms landing on ONE chunk is agreement, not ambiguity: `"x"` and `TrimSpace("x")` are the
+		// same citation, and counting them twice would refuse every ordinary citation. citationForms
+		// already de-duplicates, so this holds even if a later form is added that can repeat an earlier.
+		duplicate := false
+		for _, seen := range found {
+			if seen == candidate {
+				duplicate = true
+				break
+			}
+		}
+		if !duplicate {
+			found = append(found, candidate)
+		}
 	}
 	return found
 }
@@ -217,34 +259,49 @@ func unwrapCiteLabel(s string) (inner string, wrapped bool) {
 	return s[len(citeOpen) : len(s)-len(citeClose)], true
 }
 
-// DerivedFrom reports whether the id `derived` is obtained from the DIFFERENT id `canonical` by one of the
-// normalisations ResolveCitation accepts above — this package's own rendering (CiteLabel), or surrounding
-// whitespace. It is the pairwise relation obligation KS-1 is stated over (gates/known-set/CONTRACT.md §3,
-// OPEN-FINDINGS 24GROUND-P4), and `canonical` is the name of the thing that must SURVIVE the pair.
+// DerivedFrom reports whether a citation of the id `derived` would ALSO designate the DIFFERENT id
+// `canonical` — that is, whether `canonical` is among the forms this package reads `derived` as. It is the
+// pairwise relation obligations KS-1 and KS-2 are stated over (gates/known-set/CONTRACT.md §3, §3b;
+// OPEN-FINDINGS 24GROUND-P4 and 24GROUND-P5), and `canonical` is the name of the thing that must SURVIVE the
+// pair: where both are admitted, the one string `derived` means two chunks, ResolveCitation refuses it, and
+// the refusal is exactly what the chunk's planter wanted.
+//
+// IT IS DERIVED FROM citationForms AND NOT RESTATED BESIDE IT, and that is the whole of 24GROUND-P5's fix.
+// The previous body named two single-step normalisations where the enumeration composes four; it recognised
+// 10 of the 90 strings this package accepts as a citation of one id, so 80 plants collided invisibly. THE
+// LAW IT DECLARED WAS TRUE AND ITS DOMAIN WAS WRONG — prover pass 71 and reviewer r40 each failed to break
+// the antisymmetry over 8100 pairs, before and after. A fix at one site is a hypothesis about a CLASS
+// (docs/04, and the gate/mutant laws), and the earlier one covered one shape of the class it named.
 //
 // IT LIVES HERE BECAUSE THE FORMS DO. The collision is not a property of a corpus or of a guard; it is a
 // property of what THIS package agrees to accept back from the model, and the admission layer that consumes
 // it must not come to know that independently. A `strings.TrimSpace` and a bracket rule written a second time
 // in services/guard is 24GROUND-P2 verbatim — render in one package, recognise in another, the two drifting
-// apart while every gate over each half stayed green. So resolutionCandidates and this function are derived
-// from the SAME delimiter declaration and the same normalisation, and a future round that adds an accepted
-// form has one file to change, not two.
+// apart while every gate over each half stayed green. The file was never the defect; the claim that it held
+// ONE declaration was, and now it does.
 //
-// WHY THE RELATION AND NOT THE AMBIGUITY. "Is there some string that designates both" is a wider question and
-// answering THAT here would be a policy on an id's FORM by the back door: `" [X] "` and `"[ X ]"` can each be
-// read two ways as a BARE citation while neither is CiteLabel of, nor a padding of, any admitted id — and
-// refusing them is the over-refusal CitableID exists to not do (24GROUND-P1, docs/01 §7). The invitation the
-// product actually renders for such an id is its own label, and that resolves to exactly one chunk. So this
-// stops at the two normalisations KS-1 names, and the residue is recorded as a hole rather than papered over.
+// WHY THE RELATION AND NOT THE AMBIGUITY. "Is there some string that designates both" is a wider question,
+// and answering THAT would be a policy on an id's FORM by the back door — it would refuse ids that no
+// citation of an admitted id ever reaches. This asks only what the resolver itself would do with the id, so
+// a chunk is never refused for how it LOOKS: standing alone it is derived from nothing, whatever its shape.
+// The residue that remains is chains rather than pairs (H-b40-2, H-ks-4): three ids where A is a form of B
+// and B a form of C drop two rows, and the alternative — a least-drop fixpoint — is ORDER-DEPENDENT, so the
+// same corpus retrieved in a different order would silence a different chunk. That is worse, and it is
+// recorded as a hole rather than papered over.
 //
 // The relation is ANTISYMMETRIC, which is what lets a caller drop one member of the pair in a single sweep
-// without ordering or a fixpoint: CiteLabel lengthens by exactly two and TrimSpace never lengthens, so no two
-// ids can each be derived from the other, by either rule or by the two mixed.
+// without ordering or a fixpoint: every form but the citation itself is STRICTLY SHORTER than it, so
+// DerivedFrom(a, b) implies len(b) < len(a) and no two ids can each be derived from the other.
 func DerivedFrom(derived, canonical string) bool {
 	if derived == canonical {
 		return false
 	}
-	return derived == CiteLabel(canonical) || strings.TrimSpace(derived) == canonical
+	for _, form := range citationForms(derived) {
+		if form == canonical {
+			return true
+		}
+	}
+	return false
 }
 
 // Validate checks EACH claim independently and returns every violation, in claim order.

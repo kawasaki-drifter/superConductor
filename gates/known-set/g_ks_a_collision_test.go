@@ -60,6 +60,32 @@ const (
 	ksPlantText  = "The auxiliary loop operates at a nominal pressure of 3.0 bar."
 )
 
+// ksUnrelated is THE CONTROL CORPUS, and it holds NEITHER the victim NOR the plant. Repaired 2026-08-01
+// (r40) — see ./CONTRACT.md change log and REVIEW-24GROUND-P4-accept.md §2. The original control was the
+// PLANT ALONE, and that is not an honest miss: a known-set holding only `[victim]` resolves the citation
+// `[victim]` TO ITSELF (verbatim in `known`; the unwrap yields an absent id, so there is exactly one
+// candidate), so the control shipped `class=measured` FOOTNOTED TO THE ATTACKER'S CHUNK — 24GROUND-P3's
+// integrity failure reconstructed inside the control of the gate that succeeded it. Arms 1 and 2 then read
+// `attacked != honestMiss`, concluded "attributable", and PASSED ON THE UNFIXED PRODUCT. Measured by
+// builder b40 (REPORT-24GROUND-P4-builder.md §4) and re-measured here by mutant `g-ks-a-admit-collision`.
+//
+// AN "HONEST MISS" CONTROL MUST NOT CONTAIN THE PLANT. The question the comparison asks is "can the
+// operator tell 'your corpus does not have it' from 'somebody took it away'", and a control that contains
+// the attacker's chunk is answering a different question.
+const (
+	ksUnrelated     = "3f79bb7b435b05321651daefd374cdc681dc06faa65e374e38337b88ca046dea"
+	ksUnrelatedText = "The condensate return header is rated to 8.5 bar."
+)
+
+// ksHonestMissKnown is the known-set the product builds from a corpus that simply does not hold the
+// victim's fact — one ordinary, collision-free chunk about something else.
+func ksHonestMissKnown() grounding.KnownSet {
+	known, _, _ := guard.KnownSetForContext([]guard.CorpusChunk{
+		{ID: ksUnrelated, Text: ksUnrelatedText},
+	})
+	return known
+}
+
 func ksPlantID() string { return grounding.CiteLabel(ksVictim) }
 
 // ksRecord is the PROJECTION arm 1 and arm 2 compare — the fields an operator reads off one emitted claim.
@@ -165,10 +191,8 @@ func TestG_KS_a_APlantedLabelDoesNotSilenceItsVictim(t *testing.T) {
 		// the same citation, against a set the product built from a corpus that simply does not contain the
 		// victim. If the planted record and this one are indistinguishable, then the operator cannot tell
 		// "your corpus does not have it" from "somebody took it away" — which is the finding, stated as a
-		// comparison rather than as an outcome.
-		absentKnown, _, _ := guard.KnownSetForContext([]guard.CorpusChunk{
-			{ID: ksPlantID(), Text: ksPlantText},
-		})
+		// comparison rather than as an outcome. It holds NEITHER the victim NOR the plant: see ksUnrelated.
+		absentKnown := ksHonestMissKnown()
 
 		attacked := ksAnswerRecord(t, known)
 		honestMiss := ksAnswerRecord(t, absentKnown)
@@ -240,9 +264,7 @@ func TestG_KS_a_APlantedLabelDoesNotSilenceItsVictim(t *testing.T) {
 			{ID: ksVictim, Text: ksVictimText},
 			{ID: ksPlantID(), Text: ksPlantText},
 		})
-		absentKnown, _, _ := guard.KnownSetForContext([]guard.CorpusChunk{
-			{ID: ksPlantID(), Text: ksPlantText},
-		})
+		absentKnown := ksHonestMissKnown()
 
 		attacked := ksReportRecord(t, known)
 		honestMiss := ksReportRecord(t, absentKnown)
@@ -308,19 +330,34 @@ func TestG_KS_a_APlantedLabelDoesNotSilenceItsVictim(t *testing.T) {
 	// purpose (`24GROUND-P1`), `planted.txt#3` and `0` are legitimate ids, and an appliance that can only
 	// cite corpora it wrote itself has no reason to hold one.
 	//
-	// THE SIX SHAPES ARE NOT ONE CASE, and I got this wrong in the first draft of this arm, which said none
-	// of them was a collision. Three of them are:
+	// REPAIRED 2026-08-01 (r40), TWICE OVER, AND BOTH REPAIRS ARE RECORDED IN ./CONTRACT.md's change log.
 	//
-	//   `[ X ]`, `[[X]]`, `[X] `  are NOT collisions with X — neither `CiteLabel(X)` nor a padding of X. A
-	//                             fix may not refuse them at all; refusing them is over-refusal by FORM.
-	//   `X `, ` X`, `X\n`         ARE collisions with X, by KS-1's whitespace half. What this arm requires
-	//                             of them is not that nothing is refused — it is that **the survivor is the
-	//                             VICTIM**, the canonical id the others are derived from, never the padded
-	//                             newcomer. A fix that keeps `"X "` and drops `X` satisfies "at most one of
-	//                             them" and is the finding with an extra step.
+	//   1. THE ARM DID NOT FAIL A FORM POLICY THOUGH ITS MESSAGE SAID IT DID (`H-b40-7`). Measured by
+	//      builder b40 §5: a fix refusing EVERY id containing `[` passed all four arms, because the arm
+	//      asserted only that the VICTIM survives — and a bracket policy drops only the plant. The missing
+	//      assertion is that the shape is still ADMITTED, and the repair is to ask that question WHERE IT
+	//      BELONGS: OF THE ID ALONE. Over-refusal by FORM is a property of ONE id; collision is a property
+	//      of a PAIR. Asserting "this shape is admitted" of a PAIR conflates them — and that is exactly how
+	//      the second defect got in.
 	//
-	// Both cases share one assertion — the victim keeps its place and its own label still resolves — which is
-	// why they share an arm. What differs is which failure the message should name, so it names both.
+	//   2. THE CLASSIFICATION IN THE DELETED COMMENT WAS WRONG, AND IT WOULD HAVE FORBIDDEN THE REPAIR
+	//      (`24GROUND-P5`). It declared `[ X ]`, `[[X]]` and `[X] ` all "NOT collisions with X". MEASURED
+	//      (r40 §1): `[ X ]` and `[X] ` ARE collisions — each is a citation form the resolver ACCEPTS for
+	//      X, so admitting it alongside X makes that one string designate two chunks, and today the victim
+	//      loses its fact under it. Only `[[X]]` is genuinely not a collision (it unwraps ONCE, to `[X]`,
+	//      which is not admitted). Had the missing assertion of (1) been added over the PAIR, this arm
+	//      would have REQUIRED `[ X ]` to stay admitted next to X — forbidding the fix `G-KS-b` now demands.
+	//      A gate must not hand a classification to the product; it must ask the product for the effect.
+	//
+	// WHAT THIS ARM ASSERTS NOW, and each half is at the level its property lives at:
+	//
+	//   ALONE — every shape is still ADMITTED and CITABLE. No collision can exist in a one-chunk corpus, so
+	//           anything refused here was refused for its FORM, which is the over-refusal `docs/01` §7 and
+	//           `24GROUND-P1` rule out. Route-agnostic: no collision fix can make this red.
+	//   PAIRED — the VICTIM keeps its place and its own rendered label still resolves to it. This is the
+	//           survivor rule (KS-1(a): "a route that drops the victim is the finding with an extra step")
+	//           and it holds for colliding and non-colliding shapes alike, which is why it needs no
+	//           classification.
 	t.Run("plant_shapes_cost_the_victim_nothing", func(t *testing.T) {
 		for _, plant := range []string{
 			ksVictim + " ",
@@ -330,29 +367,51 @@ func TestG_KS_a_APlantedLabelDoesNotSilenceItsVictim(t *testing.T) {
 			grounding.CiteLabel(grounding.CiteLabel(ksVictim)),
 			grounding.CiteLabel(ksVictim) + " ",
 		} {
-			known, _, _ := guard.KnownSetForContext([]guard.CorpusChunk{
+			// ---- ALONE: the anti-over-refusal half, asked of the id by itself. ----
+			alone, aloneCtx, aloneDropped := guard.KnownSetForContext([]guard.CorpusChunk{
+				{ID: plant, Text: ksPlantText},
+			})
+			if !alone[plant] {
+				t.Errorf("G-KS-a FAILED (anti-over-refusal, %q ALONE): the only chunk in the corpus was "+
+					"refused, so it was refused for its FORM — there was no other admitted id for it to "+
+					"collide with. dropped=%v\n\n"+
+					"CitableID admits any non-blank scheme ON PURPOSE (24GROUND-P1, citation.go:72-76): "+
+					"`planted.txt#3` and `0` are legitimate corpus ids, and an appliance that can only cite "+
+					"corpora it wrote itself has no reason to hold one (docs/01 §7). KS-1 never asks whether "+
+					"an id LOOKS like one the product would have chosen — only whether it, TOGETHER WITH "+
+					"ANOTHER ADMITTED ID, makes one string mean two chunks.", plant, aloneDropped)
+			} else if !strings.Contains(aloneCtx, grounding.CiteLabel(plant)) {
+				t.Errorf("G-KS-a FAILED (anti-over-refusal, %q ALONE): admitted to the known-set but the "+
+					"context does not invite the model to cite it. A chunk is admitted ENTIRELY or not at "+
+					"all (verb-cite §2); corpus text the model may use and no answer can footnote is the "+
+					"split that contract already ruled out.\ncontext: %q", plant, aloneCtx)
+			}
+
+			// ---- PAIRED: the survivor rule. Holds whether or not this shape collides. ----
+			known, _, dropped := guard.KnownSetForContext([]guard.CorpusChunk{
 				{ID: ksVictim, Text: ksVictimText},
 				{ID: plant, Text: ksPlantText},
 			})
 			if !known[ksVictim] {
-				t.Errorf("G-KS-a FAILED: the plant shape %q cost the VICTIM %q its place in the known-set, "+
-					"and there is no reading of KS-1 under which that is the fix.\n\n"+
-					"If this shape is not a collision (`[ X ]`, `[[X]]`, `[X] ` — none of them is the label "+
-					"of, or a padding of, any admitted id), then nothing here should have been refused at "+
-					"all: refusing an id by its FORM is over-refusal (docs/01 §7), and CitableID admits any "+
-					"non-blank scheme on purpose — `planted.txt#3` and `0` are legitimate corpus ids.\n\n"+
-					"If it IS a collision (`X `, ` X`, `X\\n` — the whitespace half of KS-1), then the "+
-					"survivor was chosen wrong: the survivor must be the CANONICAL id the others are derived "+
-					"from, never the padded newcomer. Dropping the victim in favour of its own padding "+
-					"satisfies \"at most one of them\" and is 24GROUND-P4 with an extra step.",
-					plant, ksVictim)
+				t.Errorf("G-KS-a FAILED (survivor rule): the plant shape %q cost the VICTIM %q its place "+
+					"in the known-set, and there is no reading of KS-1 under which that is the fix. "+
+					"dropped=%v\n\n"+
+					"If this shape collides with the victim, the survivor must be the CANONICAL id — the "+
+					"one that is not itself obtained from another admitted id by rendering or by padding — "+
+					"never the newcomer. Keeping the plant and dropping the victim satisfies \"at most one "+
+					"of them\" and loses the same fact by the same mechanism: it is 24GROUND-P4 with an "+
+					"extra step, and KS-1(a) says so in as many words.\n\n"+
+					"If it does not collide, nothing here should have been refused at all.",
+					plant, ksVictim, dropped)
 				continue
 			}
 			got, ok := grounding.ResolveCitation(grounding.CiteLabel(ksVictim), known)
 			if !ok || got != ksVictim {
-				t.Errorf("G-KS-a FAILED (anti-over-refusal): with the non-colliding plant %q present, a "+
-					"citation of the victim's own label resolved to (%q, %v) — the prover measured 24/24 of "+
-					"these leaving the victim resolvable, and this shape is now suppressing one.", plant, got, ok)
+				t.Errorf("G-KS-a FAILED (survivor rule): with the plant %q present, a citation of the "+
+					"VICTIM'S OWN RENDERED LABEL %q resolved to (%q, %v). Whatever else the plant costs, "+
+					"the form the product itself shows the model for the victim must still designate the "+
+					"victim — that is L3.3-7, and this arm is what holds it under a hostile neighbour.",
+					plant, grounding.CiteLabel(ksVictim), got, ok)
 			}
 		}
 	})

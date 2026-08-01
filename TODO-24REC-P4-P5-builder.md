@@ -206,7 +206,21 @@ the mechanism is fine.
 
 ---
 
-## 6. RISKS I AM CARRYING INTO PHASE 2 (check each by execution, not by reasoning)
+## 5.1 OUTCOME (filled in after PHASE 2 — this file is the memory, so the verdicts live here too)
+
+**BOTH ROWS LANDED TOGETHER at `84e4e338`. `gates/record-wiring` ⇒ `ok 10.679s`, all three gates green,
+from `FAIL 10.122s` at `c5f8bacf`. Tree-wide 54 ok / 1 FAIL (was 53/2); `A03` still exactly 14; 0 SKIPs.**
+Full detail in `REPORT-24REC-P4-24REC-P5-builder.md`. Every risk in §6 was checked BY EXECUTION:
+
+| risk | verdict |
+|---|---|
+| R1 gate reds elsewhere | **CLEAR.** Only delta tree-wide is this unit going green. `guard-output`, `verbs-substance`, `verb-cite`, `worthalook`, `provision-reopen`, `L2.2`, `D0` all `ok`. |
+| R2 `G-WIRE-d` stops skipping | **UNCHANGED, as predicted.** It boots a COLD appliance and drives no verb, so `/v1/transparency` is still honestly `[]`. `gates/wire ok 14.097s`. |
+| R3 a DB write inside the request | **CLEAR.** `verbs-substance 3.887s`, `verb-cite 0.329s`. |
+| R4 the anchor round-trip | **MEASURED GREEN AND IT IS NOT GATED — `H-b45-5`.** `/tmp/recp45-probe.sh` ARM 1: 2 rows + anchor `2 rows, tail 24c93cc2` written by the product, read back on the NEXT boot ⇒ `200, rows=2`, `/v1/ask 200`. **No gate in the unit restarts over a non-empty record**, so a writer/verifier disagreement would brick every USED appliance on its second boot with all three gates green. |
+| R5 `G-REC-c` only ever forges onto an EMPTY record | **CONFIRMED AS A GATE WEAKNESS — `H-b45-4`.** Its detection is always *chain break at seq 1*. ARM 2 forged onto a NON-EMPTY record with the chain join INTACT (`prev_hash` = the real tail): caught by a DIFFERENT branch, *row 4 hash mismatch*. The gate would be green against a verifier that only checked row 1 against genesis. |
+
+## 6. RISKS I CARRIED INTO PHASE 2 (each checked by execution, not by reasoning — verdicts in §5.1)
 
 - **R1 — a gate that boots the real binary over a record that does not verify.** New refusal paths can red
   an accepted gate. Mitigation: tree-wide `just gates` before the report, and compare against r44's §8
@@ -236,3 +250,11 @@ Carried into `REPORT-24REC-P4-24REC-P5-builder.md` in full.
   `screenAndMaybeBlock`), so F1 has no compute half. Pre-existing, not introduced here, and out of both
   rows' scope — but the record now makes it visible, because computed rows reach `/v1/transparency`
   unscreened while answers reach it screened.
+- **`H-b45-4`** — `G-REC-c` can only forge onto an EMPTY record, so it exercises ONE branch of the detector
+  and would be green against a verifier that checked nothing but row 1 against genesis. Measured, §5.1 R5.
+- **`H-b45-5`** — nothing in the unit reads back an anchor the WRITER wrote. That producer→consumer join is
+  `docs/03` §3's seam mandate and both halves are inside this one unit. Measured green by hand, §5.1 R4.
+- **`H-b45-6`** — an unattested record is UNREADABLE to the operator: the 503 protects them from a forged
+  trail and denies them any view of it. No inspect-without-trusting or repair route exists.
+- **`H-b45-7`** — the writer and the verifier are not registered capabilities, so `/v1/status`'s `exercised`
+  says nothing about either (`docs/03` §4 item 3 is silent here). Consistent with retrieval/guard/sandbox.

@@ -34,7 +34,7 @@ $ sh scripts/mutants.sh --apply-all gates/remote-host
   MUTANT PASS: every recorded mutant made its gate RED (each GREEN before its mutation).
 
 $ go test -tags gate -count=1 -p 1 ./gates/...
-  59 ok, 2 FAIL:
+  60 ok, 2 FAIL (62 packages):
     gates/antipattern   — A03 at =14, the intended committed-RED ledger.
     gates/remote-host   — G-RH-b and G-RH-c, BY DESIGN: 24SPILL-P9 and 24SPILL-P10 are unfixed.
 ```
@@ -245,6 +245,6 @@ its own, not a tail-end of this one. **Left as debt, with the diagnosis, deliber
 - **`24SPILL-P9` + `24SPILL-P10`: GATED, both RED at HEAD.** `gates/remote-host` is the builder's next unit.
 - **`gates/guard-output`: 13/13**, the whole unit certified for the first time since r46's census.
 - **Rot debt: 6**, all in `gates/L3/l33`, cause diagnosed in §6.
-- **`just gates`: 59 ok, 2 FAIL** — A03 at =14 (the ledger) and `gates/remote-host` (by design).
+- **`just gates`: 60 ok, 2 FAIL (62 gate packages)** — A03 at =14 (the ledger) and `gates/remote-host` (by design).
 
 The builder's fix is what makes `gates/remote-host` green. Nothing here is done until a mutant says so.

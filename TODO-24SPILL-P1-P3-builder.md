@@ -95,29 +95,31 @@ correlate the two channels without either channel disclosing anything.
 
 ## 5. WORK ITEMS
 
-- [ ] **B0** — baseline both gates RED at HEAD. **DONE, §1.**
-- [ ] **B1** — `core/opaque`: `Ref`, `Wrap`, `Format` (all verbs), `Handle`, `Reveal`, `Len`. Own tests
+- [x] **B0** — baseline both gates RED at HEAD. **DONE, §1.**
+- [x] **B1** — `core/opaque`: `Ref`, `Wrap`, `Format` (all verbs), `Handle`, `Reveal`. Own tests
       (mine, they do not count) proving every verb is opaque and that `Reveal` is the only way out.
-- [ ] **B2** — `provision_ingest.go:91`: withhold `out` from the log; keep `lastLine(out)` in the 422 body
+      ⚠️ An exported `Len` was written and then DELETED: it had no caller, and A03 cannot see that because
+      its scan is blind to exported METHODS (`a03-method-blindspot`). The count is in the rendering.
+- [x] **B2** — `provision_ingest.go:91`: withhold `out` from the log; keep `lastLine(out)` in the 422 body
       and append the handle so the two channels correlate.
-- [ ] **B3** — `verbs.go:429`: withhold `d.ID` and `d.Reason`. ⚠️ See `H-b50-1` — this interacts with
+- [x] **B3** — `verbs.go:429`: withhold `d.ID` and `d.Reason`. ⚠️ See `H-b50-1` — this interacts with
       `gates/known-set` KS-1(a) and must be argued, not just done.
-- [ ] **B4** — `G-OPLOG-c` green, `G-OPLOG-a`/`-b` GREEN IN THE SAME RUN (`CONTRACT.md` §9 — the trade is
+- [x] **B4** — `G-OPLOG-c` green, `G-OPLOG-a`/`-b` GREEN IN THE SAME RUN (`CONTRACT.md` §9 — the trade is
       the failure mode).
-- [ ] **B5** — `24SPILL-P3`: `superd`'s unopenable sink → **SERVE, AND SAY WHY**. Both arms, not one:
+- [x] **B5** — `24SPILL-P3`: `superd`'s unopenable sink → **SERVE, AND SAY WHY**. Both arms, not one:
       degrade the child's descriptors to `superd`'s own stream, and record the condition durably under the
       run dir. ⚠️ Must NOT touch `c.Stdout, c.Stderr = s.diag, s.diag` — all three accepted mutants pin
       that line verbatim.
-- [ ] **B6** — the say-why file must not become `24SPILL-P2` again: **truncate at first write each boot**,
+- [x] **B6** — the say-why file must not become `24SPILL-P2` again: **truncate at first write each boot**,
       so a `KeepAlive` boot loop rewrites one line rather than growing forever.
-- [ ] **B7** — the class's other boot-path refusals in `superd` say why too (`flight.jsonl`, initial spawn)
+- [x] **B7** — the class's other boot-path refusals in `superd` say why too (`flight.jsonl`, initial spawn)
       — the SAY-WHY half is orthogonal to the fail-closed/serve choice and costs nothing.
-- [ ] **B8** — `G-OPLOG-d` green.
-- [ ] **B9** — regression sweep: `gates/known-set`, `gates/provision`, `gates/provision-reopen`,
+- [x] **B8** — `G-OPLOG-d` green.
+- [x] **B9** — regression sweep: `gates/known-set`, `gates/provision`, `gates/provision-reopen`,
       `gates/zeroize-*`, `gates/superd*`, `gates/bounded-read`, `gates/guard-output`, `gates/L2.3`.
-- [ ] **B10** — `--verify-applies` tree-wide AFTER committing (r46's law: every fix is a candidate rot
+- [x] **B10** — `--verify-applies` tree-wide AFTER committing (r46's law: every fix is a candidate rot
       event; and a dirty tree reports false ROT tree-wide).
-- [ ] **B11** — `REPORT-24SPILL-P1-P3-builder.md`.
+- [x] **B11** — `REPORT-24SPILL-P1-P3-builder.md`.
 
 ---
 

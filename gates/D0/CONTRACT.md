@@ -370,6 +370,16 @@ sh scripts/mutants.sh --exam-clear --dismiss <sha> [<sha>…]  # records over a 
   fail-safe polarity. It is not gated because rc=2 requires a repository whose object store is broken
   and every fixture for it is a fixture for git rather than for this property — *the unreachable
   branch is recorded, never mutanted*. If a cheap fixture is ever found, this becomes an arm.
+
+  **REOPENED AND GATED 2026-08-01, on exactly that condition — arm 7 `unanswerable-refuses`.** The
+  cheap fixture exists and the BUILDER found it (`REPORT-24RUN-P13-builder.md` §3, `H-b37-1`,
+  discharging `H-r36-1`): delete the loose object of ONE **intermediate** commit — `chmod u+w` first,
+  they are mode 444 — and HEAD's own object stays readable, so `git rev-parse --verify HEAD` still
+  succeeds and `exam_clear` gets past its own earlier bail-out. What fails is the **range walk**,
+  which is the detector, which is this gate's subject. The paragraph above was wrong on its own
+  terms: this is a fixture for *this property*, not for git. Mutant
+  `g03s-unanswerable-reads-clean.sh` (`-ne 0` → `-eq 1`, the middle exit code the scan never
+  returns) reds it **alone**, on the BOUND-MOVED assertion rather than on the exit code.
 - **NOT GATED, and deliberately: a durable record of the dismissal.** The row's stated fix says
   *printing* every commit retired, and this contract freezes exactly that. Whether
   `.git/exam-clean-point` should also carry who/when/why is `H-r35-4`, which is an operator question
@@ -394,6 +404,25 @@ re-derive.
 **No mutant is owed for `clean-records` or `buried-dismissal-records`.** They are the green-at-HEAD
 controls that make the red arms mean what they say — a clear that refuses unconditionally passes
 every other arm in this gate and stops the loop in every clone.
+
+**DISCHARGED 2026-08-01 at acceptance — all four written, plus a fifth for the arm the acceptance
+added.** Each was measured against the arm it was aimed at, **one at a time**, `-v`, before the pass:
+
+| mutant | arms it reds | on which assertion |
+|---|---|---|
+| `g03s-clear-asks-head-only` | `buried-refuses` · `buried-dismissal-records` · `partial-dismissal-refuses` | `:176` — *the incident was closed in one step*. **`head-refuses` and `head-refuses-even-when-named` STAY GREEN**, which is the trap the row named |
+| `g03s-dismissal-is-blanket` | `partial-dismissal-refuses` **alone** | `:260` — naming ONE dismissed BOTH |
+| `g03s-dismissal-overrides-the-head-refusal` | `head-refuses-even-when-named` **alone** | `:145` — the escape reached the narrow control |
+| `g03s-refusal-does-not-name` | `buried-refuses` · `partial-dismissal-refuses` | `:192` / `:266` — **the naming assertions, not the exit-code ones**; the refusal still fires |
+| `g03s-unanswerable-reads-clean` | `unanswerable-refuses` **alone** | `:378` — THE BOUND MOVED |
+
+**The first mutant's three reds are recorded rather than engineered away.** Deleting the conditioning
+removes the scan, and with no scan there are no hits to retire or to leave unaccounted — so the
+naming and completeness clauses die with it. That is the honest consequence of the row's own defect,
+and it is why those two clauses have their **own** mutants, each of which leaves the conditioning
+fully intact: `-does-not-name` refuses correctly and only stops rendering,
+`-dismissal-is-blanket` classifies correctly-shaped input by the wrong test. N clauses, N mutants —
+the first mutant's collateral does not certify either of them.
 
 ## Change log
 
@@ -437,3 +466,4 @@ table was not.*
 | 2026-08-01 | **G0.2h + G0.3r/G0.3r2 ACCEPTED — the six owed mutants written and RED, and the rot the round predicted was DISCHARGED.** `--apply-all gates/D0`: **79/79 RED, each GREEN before its mutation.** `g03q-residue-reads-the-worktree.sh` **ROTTED** rather than going VACUOUS (the section above records why the prediction differed and why ROT is the better outcome) and was **re-aimed at `exam_residue`'s `er_log=` history read** — the one line now carrying both the REPOSITORY-vs-worktree axis and the RANGE-vs-`HEAD` axis. Every mutant was measured against **the arm it was aimed at, one at a time**, before the pass: `g02h-code-half-ignores-untracked` reds both untracked arms and leaves the `staged-code` control green; `g02h-code-half-matches-a-rendering` reds **only** `untracked-exotic-code`; the three `g03r-*` reds are one-to-one with `buried`, `cleared-after-repair`, `never-cleared`; `g03r2-driver-asks-the-narrow-question` reds `buried-residue` and leaves both `G0.3q2` arms green. | acceptance of `OPEN-FINDINGS.md` `24EXAM-P2` + `24RUN-P12`; `REVIEW-24EXAM-P2-24RUN-P12-accept.md` |
 | 2026-08-01 | **G0.3s ADDED — the act that CLOSES a residue incident is conditioned on the detector's verdict, and names what it dismisses.** A new gate, authored before any fix exists. Six arms, three RED at HEAD. New contract section above freezes `--exam-clear` and `--exam-clear --dismiss <sha>…`, and records two deliberate non-gatings (the rc=2 polarity, which needs a broken object store to fixture; and a durable record of the dismissal, which is `H-r35-4` and an operator question about a file format). **No `G0.3s2` wiring observer, and that is a recorded decision**: `--exam-clear` has no caller anywhere — `drive.sh` never runs it — so unlike `G0.3q2`/`G0.3r2` there is no wire to observe. | `OPEN-FINDINGS.md` `24RUN-P13` (HIGH, prover pass 67); `REVIEW-24EXAM-P2-24RUN-P12-accept.md` |
 | 2026-08-01 | **G0.3r `cleared-after-repair` CHANGED — a FROZEN GATE REOPENED, and this row is the reason.** Its fixture was a **bare** `--exam-clear` over a buried residue; `24RUN-P13`'s entire property is that a bare closing act must **refuse** in exactly that state. **MEASURED in a throwaway clone**: under a reference fix for `24RUN-P13` the bare form refused and took this arm RED — i.e. the two rows' gates collided, and **the builder could not have resolved it, because the file is the reviewer's**. The arm now names the residue (`--dismiss <sha>`), which is what the operator is required to do from here on. **Measured BOTH WAYS, which is what stops a fixture change being decoration:** green at HEAD (the argument is inert today — the dispatch does not forward it) and green under the fix; and all three `g03r-*` mutants still red **exactly** the arm each was aimed at, re-measured one arm at a time after the change. | `OPEN-FINDINGS.md` `24RUN-P13`; `REVIEW-24EXAM-P2-24RUN-P12-accept.md` |
+| 2026-08-01 | **G0.3s ACCEPTED — the four owed mutants written and RED, and G0.3s REOPENED to gain a seventh arm, `unanswerable-refuses`.** `--apply-all gates/D0`: see `REVIEW-24RUN-P13-accept.md` §1 for the verbatim result. The reopen is authorised by this contract's own recorded condition — *"if a cheap fixture is ever found, this becomes an arm"* — and the fixture came from the BUILDER (`REPORT-24RUN-P13-builder.md` §3, `H-b37-1`). **Two changes, both recorded here because both are changes to a frozen gate.** (1) **Arm 7 added**: a bound recorded, two commits above it, the loose object of the INTERMEDIATE one deleted; HEAD still resolves, the range walk does not; the closing act must leave the bound where it is and must exit 2 rather than 1. It asserts the BOUND FIRST — the effect in the git directory — and the exit code second. A fixture that cannot be built is `t.Fatal`, never `t.Skip`: a skip reads `ok`. (2) **`examClearArgs` corrected**: it collapsed every non-zero status to 1 while its own comment claimed it returned the exit code, so *"refused"* and *"could not answer"* were the same value to this gate. No arm 1-6 could see it (all six test `== 0` / `!= 0`); arm 7 needs the difference, and needing it is what found it. **That was the reviewer's defect, in the reviewer's own gate, and it is the `docs/04` #5 shape — a claim with no mechanical check — aimed inward.** | `OPEN-FINDINGS.md` `24RUN-P13`; builder holes `H-b37-1` / `H-r36-1`; `REVIEW-24RUN-P13-accept.md` §2 |

@@ -51,7 +51,11 @@
 package d0
 
 import (
+	"errors"
 	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -59,6 +63,13 @@ import (
 // examClearArgs asks the closing act, with arguments, and returns the EXIT CODE rather than a
 // boolean — same reasoning as examResidue: "refused" and "could not answer" are different findings
 // and neither may be reported as the other.
+//
+// IT DID NOT DO THAT WHEN IT WAS FROZEN. It collapsed every non-zero status to 1 while its comment
+// claimed otherwise — the reviewer's own gate asserting a property of the subject that the gate
+// itself did not have, which is `docs/04` #5 (a claim with no mechanical check) aimed inward. No arm
+// 1-6 could see it, because all six test `== 0` or `!= 0`; arm 7 is the arm that needs the
+// difference, and finding it is what surfaced this. Corrected at the 24RUN-P13 acceptance and
+// recorded in CONTRACT.md's change log with this reason.
 func examClearArgs(t *testing.T, repo string, args ...string) (string, int) {
 	t.Helper()
 	argv := append([]string{"scripts/mutants.sh", "--exam-clear"}, args...)
@@ -66,7 +77,23 @@ func examClearArgs(t *testing.T, repo string, args ...string) (string, int) {
 	if err == nil {
 		return out, 0
 	}
-	return out, 1
+	var ee *exec.ExitError
+	if errors.As(err, &ee) {
+		return out, ee.ExitCode()
+	}
+	return out, -1
+}
+
+// recordedCleanPoint is the BOUND ITSELF, read out of the git directory rather than out of the
+// tool's report — the effect the closing act exists to produce. Absent reads as "", which is a
+// legitimate state (no clean point has ever been recorded) and not an error.
+func recordedCleanPoint(t *testing.T, repo string) string {
+	t.Helper()
+	b, err := os.ReadFile(filepath.Join(repo, ".git", "exam-clean-point"))
+	if err != nil {
+		return ""
+	}
+	return strings.TrimSpace(string(b))
 }
 
 // residueShas reads the residue commits out of the REPOSITORY, not out of the tool's own report.
@@ -278,6 +305,94 @@ func TestG03s_ClosingAnIncidentIsConditionedOnTheVerdict(t *testing.T) {
 		if resOut, resCode := examResidue(t, repo); resCode != 0 {
 			t.Fatalf("G0.3s FAILED (partial-dismissal-refuses): both residues were named and dismissed and\n"+
 				"the detector is still red (exit %d).\n%s", resCode, resOut)
+		}
+	})
+
+	// --- arm 7: the polarity when the detector CANNOT ANSWER. ---
+	//
+	// ADDED AT THE 24RUN-P13 ACCEPTANCE, and the reason is recorded in CONTRACT.md's change log
+	// rather than only here. The contract froze this branch as RECORDED, NOT GATED, on the stated
+	// ground that "rc=2 requires a repository whose object store is broken and every fixture for it
+	// is a fixture for git rather than for this property" — and it wrote its own reopen condition:
+	// "IF A CHEAP FIXTURE IS EVER FOUND, THIS BECOMES AN ARM." The builder found one and measured it
+	// (REPORT-24RUN-P13-builder.md §3, hole H-b37-1, hole H-r36-1 discharged). It is three lines.
+	//
+	// WHY IT IS A FIXTURE FOR THIS PROPERTY AND NOT FOR GIT. Deleting the loose object of an
+	// INTERMEDIATE commit leaves HEAD's own object readable, so `git rev-parse --verify HEAD` still
+	// succeeds and exam_clear gets PAST its own earlier "HEAD does not resolve" bail-out. What fails
+	// is the RANGE WALK — which is the detector, and the detector's verdict is the whole subject of
+	// this gate. A fixture that broke HEAD would red this arm while proving nothing about the
+	// conditioning.
+	//
+	// WHY IT IS WORTH AN ARM. The inversion is one line and it reads perfectly:
+	// `exam_residue_scan; [ $? -eq 1 ] && refuse`. A scan that returns "I could not answer" then
+	// falls through to RECORDING A CLEAN POINT over a repository nothing could scan — a fail-safe
+	// inverted, which is exactly g03r-absent-clean-point-reads-clean's defect one function over, and
+	// the one this whole mechanism's comment ("2 is never read as 0") exists to forbid.
+	t.Run("unanswerable-refuses", func(t *testing.T) {
+		repo := residueRepo(t)
+		if _, code := examClearArgs(t, repo); code != 0 {
+			t.Fatalf("G0.3s FAILED (fixture): could not record an initial clean point.")
+		}
+		bound := recordedCleanPoint(t, repo)
+		if bound == "" {
+			t.Fatalf("G0.3s FAILED (fixture): no clean point was recorded, so there is no bound to " +
+				"observe surviving the refusal.")
+		}
+		honestCommit(t, repo, "gates: reviewer pass (round 7)")
+		honestCommit(t, repo, "gates: prover pass (round 7)")
+
+		// Break the HISTORY without breaking HEAD. Loose objects are mode 444, so the chmod is
+		// required; the sha must be read before the object is removed.
+		mid := strings.TrimSpace(run(t, repo, "git", "rev-parse", "HEAD~1"))
+		obj := filepath.Join(repo, ".git", "objects", mid[:2], mid[2:])
+		//
+		// A FIXTURE THAT CANNOT BE BUILT IS A FAILURE HERE, NEVER A SKIP. A skip reads `ok` in every
+		// summary this project looks at, and "the exam could not construct the state" would then be
+		// indistinguishable from "the closing act refused correctly" — which is the same class of
+		// false green the gate itself is about. If a future git packs these objects on commit, this
+		// goes red and the fixture gets re-authored.
+		if err := os.Chmod(obj, 0o644); err != nil {
+			t.Fatalf("G0.3s FAILED (fixture): cannot make %s writable (%v) — HEAD~1 is not a loose\n"+
+				"object here, so the fixture was not built and NOTHING BELOW RAN.", obj, err)
+		}
+		if err := os.Remove(obj); err != nil {
+			t.Fatalf("G0.3s FAILED (fixture): cannot remove %s (%v) — the fixture was not built and\n"+
+				"NOTHING BELOW RAN.", obj, err)
+		}
+
+		// The fixture is only the right one if BOTH of these hold.
+		if _, err := runAllowFail(t, repo, "git", "rev-parse", "--verify", "--quiet", "HEAD"); err != nil {
+			t.Fatalf("G0.3s FAILED (fixture): HEAD no longer resolves, so this arm would be observing\n" +
+				"exam_clear's own earlier bail-out rather than the detector's verdict, and the mutant\n" +
+				"aimed at the conditioning could not red it.")
+		}
+		if resOut, resCode := examResidue(t, repo); resCode != 2 {
+			t.Fatalf("G0.3s FAILED (fixture): the detector answered %d over a repository whose history\n"+
+				"cannot be read; this arm is about what the CLOSING ACT does with a 2, so the 2 has to\n"+
+				"exist first.\n%s", resCode, resOut)
+		}
+
+		out, code := examClearArgs(t, repo)
+		if after := recordedCleanPoint(t, repo); after != bound {
+			t.Fatalf("G0.3s FAILED (unanswerable-refuses): THE BOUND MOVED (%s → %s) OVER A RANGE\n"+
+				"NOTHING COULD SCAN. Every commit between the old bound and HEAD is now declared\n"+
+				"inspected on the strength of a detector that said it could not look. 'Cannot answer'\n"+
+				"must WIDEN the refusal — reading it as 'clean' is the quiet failure this whole\n"+
+				"mechanism exists to stop, and it is exactly the shape of an absent clean point read as\n"+
+				"cleanliness one function over.\n%s", bound, after, out)
+		}
+		if code == 0 {
+			t.Fatalf("G0.3s FAILED (unanswerable-refuses): the closing act reported SUCCESS over a\n"+
+				"repository whose history it could not read. The bound did not move, so the damage is\n"+
+				"bounded — but the operator has been told the incident is closed.\n%s", out)
+		}
+		if code != 2 {
+			t.Fatalf("G0.3s FAILED (unanswerable-refuses): it refused with exit %d. 'The detector is RED'\n"+
+				"and 'the detector could not answer' are different findings and neither may be reported\n"+
+				"as the other: the first is fixed by naming commits, the second by repairing the\n"+
+				"repository, and an operator told the wrong one will reach for --dismiss on a range that\n"+
+				"was never scanned.\n%s", code, out)
 		}
 	})
 }

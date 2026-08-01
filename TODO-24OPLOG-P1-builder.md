@@ -115,14 +115,12 @@ construction from a descriptor `main` has already `Fatalf`'d on, so the nil wind
   reverting it could destroy an in-flight measurement, and the commit subject is self-announcing. Recorded
   here so the next round finds it rather than re-deriving it. **Anyone baselining `just gates` at or after
   `28d16c7a` must attribute D0's red to this and not to their own change.**
-  > 🚨 **REVISED LATER IN THE ROUND — IT IS NOT ABANDONED, IT IS LIVE, AND THAT IS WORSE. See `REPORT`
-  > `H-b49-1`.** Process census: `bash ./drive.sh` (up 27h) and `sh scripts/mutants.sh --apply-all gates/D0`
-  > were **running concurrently with this builder pass**, committing a temp-mutant per mutation to `main`
-  > (`28d16c7a`, `8be82886`, `ead2123e` all observed in one round). It **reverted my uncommitted edit to
-  > `cmd/superd/main.go` mid-round** (the follow-up commit reported *"nothing added to commit"*), and it
-  > **invalidated my tree-wide `just gates`**, which I killed and discarded. Every perturbation was re-run
-  > in an isolated `/tmp` clone with a post-run guard as a result. **The builder and reviewer sharing one
-  > working tree is a route to a green verdict that never ran.**
+  > 🚨 **REVISED TWICE — READ `REPORT` `H-b49-1` FOR THE FINAL VERSION.** The mutation is still applied at
+  > HEAD and D0 is red because of it (measured before I ran anything) — that part stands. But my mid-round
+  > claim that a REVIEWER PASS was running concurrently with this builder pass was **WRONG and is
+  > withdrawn**: `just gates` runs `gates/D0`, whose tests invoke `scripts/mutants.sh`, which commits
+  > temp-mutants and reverts tracked files. Those processes and commits were MY OWN run. My uncommitted
+  > edit was swept by my own `just gates` — the documented gotcha, walked into despite having read it.
 - **`H-b49-2` — the sink choice is mine only because §5 declined to make it, and it is reversible.** I picked
   a run-dir file on the argument in B2. If Dave's reading of `docs/00` line 110 makes the UI the sink
   (property 2), this file becomes *a* copy rather than *the* copy — which is what property 2 asks for anyway

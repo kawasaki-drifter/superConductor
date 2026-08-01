@@ -105,12 +105,57 @@ type server struct {
 // pointer because a provision/ingest REOPENS it in this running process (Q2, 24PROV-P1) — a recorder that
 // captured a *Store when it was wired would keep appending to a store that is no longer served, which is a
 // record that silently forks at the first ingest.
+// IT ALSO PUBLISHES A TAMPER IT DETECTS, AND THAT HALF IS 24REC-P8. The writer refuses to extend a record
+// that no longer satisfies its own anchor (knowledge.ErrRecordUnattested) — which means it has DETECTED a
+// tamper, in full, in a variable, in this process. Until this line the only thing that happened to that
+// verdict was that it became one SSE `error` event for whichever client happened to be asking: the operator
+// reading /v1/transparency directly kept getting 200 with the attacker's row, /v1/worthalook kept listing it
+// as something worth their attention, and .run/scd.log — the ONLY channel on a box with no terminal — carried
+// nothing at all, until the next reboot, on an appliance not expected to restart.
+//
+// A detection that only takes effect at the next boot is not a detection the operator has.
+//
+// ONLY THE SENTINEL PUBLISHES, and the discrimination is the whole safety property (G-REC-e arm 1). This runs
+// on the CLIENT's context: a closed browser tab cancels it, and `err != nil` here therefore includes
+// `context.Canceled` from the append transaction. Publishing on that would refuse both audit surfaces and all
+// three verbs because someone shut a laptop — 24REC-P7's live defect, installed at a second site, on the
+// operator's only box. errors.Is against the sentinel asks the question that actually matters: did the
+// appliance learn something about the RECORD, or did it merely fail to write?
 func (s *server) recordEnvelope(ctx context.Context, e envelope.Envelope) error {
 	st := s.store.Load()
 	if st == nil {
 		return fmt.Errorf("scd: no served store to record into — the appliance cannot account for what it just did")
 	}
-	return st.Append(ctx, e)
+	err := st.Append(ctx, e)
+	if err != nil && errors.Is(err, knowledge.ErrRecordUnattested) {
+		s.publishRecordFault("the appliance's own WRITER refused to extend the record: rows moved behind the "+
+			"append-only surface after the last attestation, and the write path detected it (24REC-P8)", err)
+	}
+	// The error is returned UNCHANGED. The client that asked still gets the precise sentence it always got —
+	// it is simply no longer the only party that gets it.
+	return err
+}
+
+// publishRecordFault is the ONE place a tamper verdict becomes the appliance's PUBLISHED STATE (24REC-P8).
+// Both detectors route through it — attestRecord, which walks the whole chain at a store-install seam, and
+// recordEnvelope, which meets the tamper structurally on the next write — so the two cannot drift on what a
+// tamper costs, and neither can quietly become a verdict that reaches nobody.
+//
+// It publishes to exactly TWO places and they are the two the boot-time verdict already reached: recordFault
+// (read by recordBacked, which refuses the two record-serving surfaces and the three verbs that extend it)
+// and the operator's log. It does NOT widen the blast radius — 24REC-Q1 asks the operator what a record
+// fault's radius SHOULD be, and answering that here would be the builder closing an operator question. What
+// this fixes is that one of the two detectors was not reaching the radius already shipped.
+//
+// `detected` says WHICH detector spoke and how, because the two mean different things to whoever reads the
+// log: the boot verifier says *the trail was already broken when I opened it*, the writer says *it broke
+// while I was serving*. The remedy differs and the operator has no terminal to ask with.
+func (s *server) publishRecordFault(detected string, err error) {
+	reason := err.Error()
+	s.recordFault.Store(&reason)
+	log.Printf("scd: RECORD DOES NOT ATTEST — %s. What the appliance has done can no longer be read as fact; "+
+		"/v1/transparency, /v1/worthalook and the three verbs are REFUSED until the record is restored or the "+
+		"mission re-provisioned: %v", detected, err)
 }
 
 // attestRecord asks the store whether the record it is about to serve is intact, and PUBLISHES THE VERDICT
@@ -136,12 +181,8 @@ func (s *server) attestRecord(ctx context.Context, st *knowledge.Store) {
 		return
 	}
 	if err := st.VerifyRecord(ctx); err != nil {
-		reason := err.Error()
-		s.recordFault.Store(&reason)
-		log.Printf("scd: RECORD DOES NOT ATTEST (24REC-P5) — the append-only record's hash chain or its "+
-			"out-of-table anchor does not verify, so what the appliance has done can no longer be read as "+
-			"fact. /v1/transparency, /v1/worthalook and the three verbs are REFUSED until the record is "+
-			"restored or the mission re-provisioned: %v", err)
+		s.publishRecordFault("the BOOT-TIME verifier walked the append-only record's hash chain and its "+
+			"out-of-table anchor at a store-install seam and they do not verify (24REC-P5)", err)
 		return
 	}
 	s.recordFault.Store(nil)

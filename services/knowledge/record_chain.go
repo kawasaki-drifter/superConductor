@@ -7,6 +7,7 @@ import (
 	"database/sql"
 	"encoding/binary"
 	"encoding/hex"
+	"errors"
 	"fmt"
 )
 
@@ -273,6 +274,24 @@ type attestedTail struct {
 	hash  string // the tail row_hash the anchor attests, or genesisPrevHash for an honestly-cold record
 }
 
+// ErrRecordUnattested is what every refusal below carries, and it is carried so a CALLER can tell a TAMPER
+// VERDICT apart from every other reason an append can fail (OPEN-FINDINGS 24REC-P8).
+//
+// WHY A SENTINEL AND NOT A MESSAGE MATCH. Append's error reaches cmd/scd on the client's own context, so the
+// same return value carries `context.Canceled` (a browser tab closed mid-stream), a disk error, an invalid
+// envelope, and — only sometimes — *"the record you are extending was edited behind your back"*. Only the
+// last of those is a statement about the RECORD, and only it may be published as the appliance's state: a
+// caller that publishes on `err != nil` takes the box down every time a client hangs up, which is 24REC-P7's
+// live defect installed at a second site. Discriminating on the prose would put that safety property at the
+// mercy of a word this file is free to reword; the sentinel makes it a thing the compiler carries.
+//
+// ITS TEXT IS THE PREFIX EVERY REFUSAL ALREADY HAD, so wrapping with `%w: ` reproduces each message byte for
+// byte — the operator's sentence does not change, and neither does what the gates read off the wire.
+//
+// It is deliberately NOT carried by the plumbing errors in the same function (extent read, tail read, anchor
+// read). Those are how a cancelled context ARRIVES here, and a cancelled context has detected nothing.
+var ErrRecordUnattested = errors.New("REFUSING to extend an unattested record")
+
 // anchorAgreementTx establishes, INSIDE the append transaction and BEFORE any row is written, that the record
 // about to be extended ALREADY SATISFIES THE ANCHOR IT CARRIES — and returns that anchor's attested tail as
 // the thing the append will extend. On disagreement it REFUSES; nothing is written and the fault is left
@@ -320,30 +339,30 @@ func anchorAgreementTx(ctx context.Context, tx *sql.Tx, s *Store) (attestedTail,
 		// No anchor. Legitimate ONLY for a store that has never appended and was never keyed — the same
 		// adjudication VerifyRecord makes, for the same reasons, in the same order.
 		if count > 0 {
-			return attestedTail{}, fmt.Errorf("REFUSING to extend an unattested record: %d row(s) present but the anchor is missing — the high-water anchor was removed (record_anchor dropped), so appending would mint a fresh anchor over rows nothing attests", count)
+			return attestedTail{}, fmt.Errorf("%w: %d row(s) present but the anchor is missing — the high-water anchor was removed (record_anchor dropped), so appending would mint a fresh anchor over rows nothing attests", ErrRecordUnattested, count)
 		}
 		keyed, kerr := s.keyedMarkerPresentFrom(ctx, tx)
 		if kerr != nil {
 			return attestedTail{}, kerr
 		}
 		if keyed {
-			return attestedTail{}, fmt.Errorf("REFUSING to extend an unattested record: the store is keyed but the record anchor is absent — a keyed store's genesis anchor must persist, so its absence means record and record_anchor were dropped; appending would re-mint an anchor over a destroyed trail and make the wipe read cold")
+			return attestedTail{}, fmt.Errorf("%w: the store is keyed but the record anchor is absent — a keyed store's genesis anchor must persist, so its absence means record and record_anchor were dropped; appending would re-mint an anchor over a destroyed trail and make the wipe read cold", ErrRecordUnattested)
 		}
 		return attestedTail{count: 0, hash: genesisPrevHash}, nil // honestly cold: the genesis is what we extend
 	}
 	if !authentic {
-		return attestedTail{}, fmt.Errorf("REFUSING to extend an unattested record: the anchor's MAC does not verify (count=%d, tail=%q) — the high-water anchor was tampered, and appending would replace it with one that does verify", signedCount, short(signedTail))
+		return attestedTail{}, fmt.Errorf("%w: the anchor's MAC does not verify (count=%d, tail=%q) — the high-water anchor was tampered, and appending would replace it with one that does verify", ErrRecordUnattested, signedCount, short(signedTail))
 	}
 	// The anchor authenticates. The record must ALREADY match it — these are VerifyRecord's own cross-checks,
 	// asked before the write rather than after it.
 	if count != signedCount {
-		return attestedTail{}, fmt.Errorf("REFUSING to extend an unattested record: the anchor attests %d row(s) but %d are present — rows were inserted or removed behind the append-only surface, and appending would re-sign the anchor over them (24REC-P6)", signedCount, count)
+		return attestedTail{}, fmt.Errorf("%w: the anchor attests %d row(s) but %d are present — rows were inserted or removed behind the append-only surface, and appending would re-sign the anchor over them (24REC-P6)", ErrRecordUnattested, signedCount, count)
 	}
 	if tail != signedTail {
-		return attestedTail{}, fmt.Errorf("REFUSING to extend an unattested record: the anchor attests tail %q but the record's tail is %q — the tail row was altered or replaced, and appending would chain onto it and re-sign it (24REC-P6)", short(signedTail), short(tail))
+		return attestedTail{}, fmt.Errorf("%w: the anchor attests tail %q but the record's tail is %q — the tail row was altered or replaced, and appending would chain onto it and re-sign it (24REC-P6)", ErrRecordUnattested, short(signedTail), short(tail))
 	}
 	if lastSeq != count {
-		return attestedTail{}, fmt.Errorf("REFUSING to extend an unattested record: seq discontinuity — %d row(s) present but the tail seq is %d, so %d row(s) were deleted from the middle", count, lastSeq, lastSeq-count)
+		return attestedTail{}, fmt.Errorf("%w: seq discontinuity — %d row(s) present but the tail seq is %d, so %d row(s) were deleted from the middle", ErrRecordUnattested, count, lastSeq, lastSeq-count)
 	}
 	return attestedTail{count: signedCount, hash: signedTail}, nil
 }

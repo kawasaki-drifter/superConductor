@@ -27,10 +27,15 @@
 # grep happy, and that is the correct order: a fix written to preserve a mutant's anchor string is the exam
 # learning the implementation's shape, backwards.
 #
-# MEASURED EFFECT (`--apply-all gates/L3/l33`, recorded verbatim in REVIEW-24GROUND-P3-accept.md), and it is
-# WIDER than the pre-fix version of this mutant claimed. G-L3.3g arms 1 and 3 fail — the assembly refuses
-# the label the product renders, observed both directly and through the production seam — while arm 2 (the
-# bare form) and arm 4 (the refusal set) still pass, so the RED is about the LABEL half specifically.
+# MEASURED EFFECT (`--apply-all gates/L3/l33`, arms read individually and recorded in
+# REVIEW-24GROUND-P3-accept.md), and it is WIDER than the pre-fix version of this mutant claimed — in two
+# ways, both measured rather than reasoned. G-L3.3g arms 1, 3 AND 5 fail: the assembly refuses the label the
+# product renders (arm 1), the production seam's own invitation does not resolve (arm 3), and the PADDED
+# label of arm 5 goes with them, because every one of those inputs reaches `known` only through the unwrap.
+# Arm 2 (the bare form) and arm 4 (the refusal set) still pass, so the RED is about the LABEL path
+# specifically. **Arm 5's inclusion was not predicted when this header was first written — the arm did not
+# exist yet — and it is stated rather than quietly absorbed: it is the second consumer of the outer trim,
+# which `g-l33g-drop-the-outer-trim` does NOT cover.**
 # **AND G-L3.3f REDS TOO, which is not over-application but the finding itself:** with the unwrap looking
 # for `(`, the string `[<victim>]` is no longer read as the victim's LABEL, so it is read as the PLANT's
 # bare id — which is in `known` — and it resolves to the plant. Breaking the label's one-author property

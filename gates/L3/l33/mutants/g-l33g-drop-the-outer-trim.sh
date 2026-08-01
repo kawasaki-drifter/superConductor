@@ -21,12 +21,18 @@
 # `SPINE` 6/6 ok, `guard-output` ok, `L2.3` ok. NOTHING WENT RED. The arm is what makes this mutation
 # observable, and the mutation is the evidence that the arm is not decoration.
 #
-# EFFECT (measured, `--apply-all gates/L3/l33`): G-L3.3g arm 5 fails on the first two of its three forms —
-# the padded bare id and the padded label — while its third form (padding INSIDE the label) still resolves
-# through the INNER trim, which is a separate clause with its own mutant (`g-l33g-drop-the-inner-trim`).
-# Arms 1-4 pass. G-L3.3f stays green in all four arms: with the verbatim candidate still first, a colliding
-# known-set still produces two candidates and still refuses — this mutant removes a tolerance, not the
-# injectivity.
+# EFFECT (MEASURED per form, and the measurement corrected what I first wrote here — the claim was "the
+# first two forms" and it is ONE): G-L3.3g arm 5 fails on exactly its FIRST form, the padded BARE id
+# (`" <id> "` does not resolve). Arms 1-4 pass and G-L3.3f stays green in all four arms — with the verbatim
+# candidate still first, a colliding known-set still produces two candidates and still refuses, so this
+# mutant removes a tolerance and not the injectivity.
+#
+# WHY THE PADDED LABEL SURVIVES IT, which is the part worth recording: `trimmed` is still COMPUTED and still
+# handed to `unwrapCiteLabel`, so `" [<id>] "` is still unwrapped and still resolves. The outer trim has TWO
+# consumers — the candidate list and the unwrap's input — and this mutation removes only the first. So the
+# clause is not one property but two, and the second is held by arm 5's form 2 through the LABEL path, where
+# `g-l33g-unwrap-with-its-own-delimiters` is the mutant that reds it. Stated because a reader would otherwise
+# take arm 5 form 2 to be certified by this mutant, and it is not.
 set -eu
 
 f="api/grounding/grounding.go"

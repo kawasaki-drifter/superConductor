@@ -19,27 +19,66 @@
 # mutation is the ACT half and nothing else — and a green record still clears the fault, which is what
 # keeps this a fault-handling defect rather than a broken boot.
 #
-# Verified against CODE: both deleted lines are inside `attestRecord`'s `err != nil` branch, matched by
-# their exact statement forms. `log.Printf` is deliberately preserved and still consumes `err`, so the
-# mutated function compiles with no unused variable — a mutation that fails to build is a mutation that
-# was never measured.
+# RE-AUTHORED 2026-08-01 (r46). IT HAD ROTTED, SILENTLY, AND G-REC-c WAS CERTIFIED BY NOTHING AT HEAD.
+# The mutation used to delete `reason := err.Error()` + `s.recordFault.Store(&reason)` from inside
+# attestRecord's `err != nil` branch. The 24REC-P8 fix (112712a1) lifted exactly those two lines OUT of
+# attestRecord into the new `publishRecordFault`, so the branch now calls that helper instead: the old
+# probe still counted ONE `s.recordFault.Store(&reason)` in the file (it had simply moved down a function)
+# while the two-tab-indented pattern matched nothing. The mutant refused to apply and said so, which is
+# the one thing that went right; the fix's own round never re-ran the pass. A mutant's mutation is A COPY
+# OF A PRODUCT LINE, and only `--verify-applies` can see when the original has moved out from under it.
+#
+# THE RE-AUTHORED MUTATION IS THE SAME DEFECT AT THE SAME SEAM: attestRecord still calls VerifyRecord,
+# still gets the error, still writes the whole verdict to the operator's log — and no longer publishes it
+# as state. It mutates the CALL in attestRecord rather than the helper's body, and that choice is
+# load-bearing: gutting `publishRecordFault` would take the WRITER's publish down with it and red G-REC-e
+# for a reason that is not G-REC-c's.
+#
+# IT ALSO REDS G-REC-d, and that is honest rather than sloppy: G-REC-d's assertion is what the NEXT BOOT
+# serves, and the next boot's verdict is precisely what this mutation stops publishing. Both reds are the
+# same property — the boot-time verdict must become state — which is not the case the "one mutation, two
+# gates" rule is about (that rule guards against a RED sourced in a DIFFERENT property, as deleting the
+# VerifyRecord call would be: it would red G-REC-b's linker census too).
+#
+# Verified against CODE: the replaced call is matched on its full two-line argument text inside
+# attestRecord's `err != nil` branch; `log.Printf` still consumes `err`, so the mutated function compiles
+# with no unused variable — a mutation that fails to build is a mutation that was never measured.
 set -eu
 f=cmd/scd/main.go
 
-nst="$(grep -c 's.recordFault.Store(&reason)' "${f}")"
+nst="$(grep -c 's.publishRecordFault("the BOOT-TIME verifier walked the append-only record.s hash chain and its "+' "${f}")"
 nnil="$(grep -c 's.recordFault.Store(nil)' "${f}")"
 nvr="$(grep -c 'st.VerifyRecord(ctx)' "${f}")"
 if [ "${nst}" -ne 1 ] || [ "${nnil}" -ne 1 ] || [ "${nvr}" -ne 1 ]; then
-    echo "grec-c-the-verifiers-error-is-swallowed: expected exactly one fault-publish, one fault-clear and" >&2
-    echo "    one VerifyRecord call in ${f}; found ${nst}, ${nnil}, ${nvr}. attestRecord has been" >&2
-    echo "    reshaped — re-author this mutant against it." >&2
+    echo "grec-c-the-verifiers-error-is-swallowed: expected exactly one BOOT-TIME fault publish, one" >&2
+    echo "    fault-clear and one VerifyRecord call in ${f}; found ${nst}, ${nnil}, ${nvr}. attestRecord" >&2
+    echo "    has been reshaped — re-author this mutant against it." >&2
     exit 1
 fi
 
-perl -0pi -e 's/\t\treason := err\.Error\(\)\n\t\ts\.recordFault\.Store\(&reason\)\n//' "${f}"
+# The boot-time verdict becomes a log line and nothing else.
+perl -0pi -e '
+  my $old = qr/\t\ts\.publishRecordFault\("the BOOT-TIME verifier walked the append-only record.s hash chain and its "\+\n\t\t\t"out-of-table anchor at a store-install seam and they do not verify \(24REC-P5\)", err\)\n/s;
+  my $new = "\t\t// An operator with a broken record still needs their box: the verdict is REPORTED and the\n"
+          . "\t\t// appliance keeps serving. main() already reasoned this way once for the boot sweep.\n"
+          . "\t\tlog.Printf(\"scd: RECORD DOES NOT ATTEST (24REC-P5) — the boot-time verifier walked the \"+\n"
+          . "\t\t\t\"append-only record and it does not verify: %v\", err)\n";
+  s/$old/$new/;
+' "${f}"
 
-if grep -q 's.recordFault.Store(&reason)' "${f}"; then
+if grep -q 's.publishRecordFault("the BOOT-TIME verifier' "${f}"; then
     echo "grec-c-the-verifiers-error-is-swallowed: the fault is still published — mutation did not apply" >&2
+    exit 1
+fi
+if ! grep -q 'the boot-time verifier walked the ' "${f}"; then
+    echo "grec-c-the-verifiers-error-is-swallowed: the replacement log line is NOT there. The verdict must" >&2
+    echo "    still reach the operator's log, or the RED means 'the appliance went quiet' rather than 'the" >&2
+    echo "    appliance served the forgery anyway'." >&2
+    exit 1
+fi
+if ! grep -q 's.publishRecordFault("the appliance' "${f}"; then
+    echo "grec-c-the-verifiers-error-is-swallowed: the WRITER's publish was removed too. This mutant must" >&2
+    echo "    leave it standing: it is G-REC-e's property, not G-REC-c's." >&2
     exit 1
 fi
 if ! grep -q 'st.VerifyRecord(ctx)' "${f}"; then
@@ -50,6 +89,10 @@ fi
 if ! grep -q 's.recordFault.Store(nil)' "${f}"; then
     echo "grec-c-the-verifiers-error-is-swallowed: the ATTESTING arm was removed too. This mutant must" >&2
     echo "    leave it standing, or the RED cannot attribute to the error path." >&2
+    exit 1
+fi
+if ! gofmt -e "${f}" >/dev/null 2>&1; then
+    echo "grec-c-the-verifiers-error-is-swallowed: ${f} does not parse after the mutation." >&2
     exit 1
 fi
 exit 0

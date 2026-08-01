@@ -507,10 +507,16 @@ func (s *Store) Retrieve(ctx context.Context, q RetrieveQuery) ([]Chunk, error) 
 	var out []Chunk
 	for rows.Next() {
 		var c Chunk
+		// The three locator columns are scanned through intCell, not into the int fields directly: the
+		// destination being numeric is the whole mechanism of 24SPILL-P7 (see intCell). This frame is the
+		// one that has no withholding at all — it fails BEFORE chunkSources is ever called, so
+		// corpusReadError cannot help it.
+		var start, end, page intCell
 		if err := rows.Scan(&c.ID, &c.DocID, &c.Text, &c.Provenance, &c.InjectionTag,
-			&c.Locator.Start, &c.Locator.End, &c.Locator.Page, &c.IngestID, &c.IngestTime); err != nil {
+			&start, &end, &page, &c.IngestID, &c.IngestTime); err != nil {
 			return nil, fmt.Errorf("knowledge: retrieve scan: %w", err)
 		}
+		c.Locator.Start, c.Locator.End, c.Locator.Page = int(start), int(end), int(page)
 		if c.Provenance == "" {
 			// Unreachable given the SQL filter, but the invariant is too important to leave implicit:
 			// a chunk with no provenance never leaves Retrieve, full stop.
@@ -588,6 +594,67 @@ func corpusReadFailure(op, identity string, cause error) error {
 	return &corpusReadError{op: op, ref: opaque.Wrap(identity), err: cause}
 }
 
+// intCell is a corpus INTEGER cell on its way into a Locator, and it exists so that the DATABASE DRIVER
+// never gets the chance to format the cell's contents into an error.
+//
+// OPEN-FINDINGS `24SPILL-P7` (prover pass 82), `gates/knowledge-spill/CONTRACT.md` §6 `G-KSP-b`.
+//
+// THE MECHANISM, WHICH IS NOT WHERE ANYONE WAS LOOKING. `corpusReadError` above withholds the IDENTITY a
+// failure is ABOUT, and its Unwrap comment claimed the CAUSE was safe because it is "product-fixed text
+// from the driver". It is not. `database/sql`'s convertAssign composes the OFFENDING COLUMN VALUE into a
+// Scan error with `%q` whenever the destination is NUMERIC — and SQLite's declared types are affinities,
+// not constraints, so an INTEGER-declared locator column holds whatever ingestion wrote to it. Measured:
+// the withheld identity and the disclosed corpus cell arrived in the SAME LOG LINE. The withholding was
+// working perfectly. **A PERIMETER DRAWN AROUND A KIND OF VALUE IS BLIND TO THE SAME BYTES IN ANOTHER
+// ROLE** — the identity the failure is about, and the cell value that caused it, are the same corpus.
+//
+// WHY THE FIX REMOVES THE COMPOSITION RATHER THAN SCRUBBING AFTER IT. convertAssign formats the value ONLY
+// on the numeric-destination path; a destination that implements sql.Scanner is handed the raw
+// driver.Value and database/sql formats nothing at all. So the leak is closed at its mechanism instead of
+// by a filter over stdlib error text — and a filter would have to be right about every future message
+// database/sql learns to print, which is a scanner that misses reporting success (`docs/04` #3).
+//
+// THE SHAPE SURVIVES AND ONLY THE VALUE DOES NOT. database/sql still wraps this error as
+// `sql: Scan error on column index N, name "loc_start": …`; the index and the column name come from the
+// product's own SELECT and are identical on a blank box. What the operator loses is the byte that came out
+// of their documents, which is the only thing they were never supposed to have here.
+//
+// ACCEPTANCE IS convertAssign's, DELIBERATELY. `*int` takes an int64 directly and otherwise stringifies
+// the driver value and runs ParseInt; NULL is an error. Scan below does the same, so the only observable
+// difference between the old destination and this one is the error TEXT. A poisoned store still FAILS —
+// making the read path quiet would be making the error clean by making the product blind.
+type intCell int
+
+func (c *intCell) Scan(src any) error {
+	switch v := src.(type) {
+	case nil:
+		// convertAssign's own answer for a numeric destination, and it says nothing about any value.
+		return fmt.Errorf("converting NULL to int is unsupported")
+	case int64:
+		*c = intCell(v)
+		return nil
+	case []byte:
+		return c.parse(string(v))
+	case string:
+		return c.parse(v)
+	default:
+		return c.parse(fmt.Sprint(src))
+	}
+}
+
+// parse converts the cell's text and, on failure, reports the SHAPE of what it found and withholds the
+// text itself. The count and the keyed handle are `24SPILL-P1` resolution (B)'s "a count and an opaque
+// handle" on the diagnostic channel, and the handle is what a developer correlates on.
+func (c *intCell) parse(s string) error {
+	n, err := strconv.ParseInt(s, 10, 64)
+	if err != nil {
+		return fmt.Errorf("this corpus cell is not an integer (%v); the cell's contents are mission-derived "+
+			"and are NOT written to this channel (24SPILL-P7)", opaque.Wrap(s))
+	}
+	*c = intCell(n)
+	return nil
+}
+
 // chunkSources reads the per-source locators for one chunk, accumulation-ordered (invariant (h); 24L24-F3C).
 //
 // It composes its own failures, because it is the function that HOLDS the chunk id — see corpusReadError.
@@ -606,9 +673,14 @@ func (s *Store) chunkSources(ctx context.Context, chunkID string) ([]SourceRef, 
 	var out []SourceRef
 	for rows.Next() {
 		var sr SourceRef
-		if err := rows.Scan(&sr.DocID, &sr.Locator.Start, &sr.Locator.End, &sr.Locator.Page); err != nil {
+		// Through intCell for 24SPILL-P7's reason (see the type). This is the frame where b51's withheld
+		// identity and the driver's disclosed cell landed in the SAME LINE: the withholding was working
+		// perfectly and the perimeter was drawn around the wrong thing.
+		var start, end, page intCell
+		if err := rows.Scan(&sr.DocID, &start, &end, &page); err != nil {
 			return nil, corpusReadFailure(op, chunkID, err)
 		}
+		sr.Locator.Start, sr.Locator.End, sr.Locator.Page = int(start), int(end), int(page)
 		out = append(out, sr)
 	}
 	if err := rows.Err(); err != nil {

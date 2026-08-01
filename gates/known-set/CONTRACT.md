@@ -186,6 +186,46 @@ amended to permit the second**: `DroppedChunk` may gain fields. It may not lose 
 `Reason` must stay non-empty and attributing — `G-KS-c` arm 2 is what stops KS-3 being discharged by deleting
 the channel KS-1(a) needs.
 
+## 3c. FROZEN — the obligation, third reading (added r41, 2026-08-01)
+
+**KS-4. A REFUSAL RECORD'S CLAIM ABOUT THE SURVIVOR MUST BE TRUE, NOT MERELY PRESENT.**
+
+**Whatever id a refusal record names as the surviving canonical must itself be a member of the known-set that
+same call returns.**
+
+**WHY KS-1 AND KS-3 WERE NOT ENOUGH, and it is a lesson about what an attributability obligation is.** KS-1(a)
+asks that the refusal be RECORDED. KS-3 asks that the record not be corpus-WRITABLE. Neither asks that what it
+SAYS is so, and `G-KS-c` is exactly that gap made executable: arm 1 counts physical lines, arm 2 asks
+non-empty and *some id is named* — and `ksDroppedNamesTheCollision`, the only reader of `Reason` in this unit,
+is satisfied by `d.ID`, the refused chunk's OWN id. **A mutant cannot red what no arm asserts**, so all
+thirteen certified mutants are blind here by construction rather than by oversight.
+
+> **A REFUSAL PRESENT IS NOT A REFUSAL REACHED; A REASON PRESENT IS NOT A REASON TRUE.** This project's law #1
+> one level up, and it generalises past this unit to every attributability obligation in the tree.
+
+**MEASURED (prover pass 72), and the fixture is a CHAIN rather than a pair.** Over `{X, [X], [[X]]}` driven
+through the real assembly and `verbs.go`'s exact `log.Printf`: `known = {X}`, and the operator is told
+*"…for the admitted chunk `"[X]"` … The canonical chunk keeps its place"* — **on the line below one recording
+that `[X]` was dropped too.** Both claims false; the real survivor `X` is named nowhere. `canonicalOf[i]` is
+the first admitted label `i` derives from, taken from pass 1's `labels`, **which still holds the chunks pass 2
+is about to drop.** CENSUS: HEAD **196 of 15,292** dropping triples mis-attribute; parent `d89e7ff8` **79 of
+6,649**. **PRE-EXISTING, NOT A REGRESSION — the rate is flat**, and the count rose only because `24GROUND-P5`'s
+widened relation drops more triples at all.
+
+**IT DOES NOT REOPEN `H-b40-2` AND IT CONSTRAINS ONLY THE NAMING.** That hole adjudicates the over-DROP and
+concludes a least-drop fixpoint is ORDER-DEPENDENT and worse; I agree and freeze nothing new about which
+chunks go. **The record is fixable without touching the drop policy at all** — following `canonicalOf` to its
+root terminates, because the relation is antisymmetric by strict length decrease (0 violations over 8,100
+ordered pairs, measured twice). **Route is the builder's**, as always: naming the root, naming nothing, or
+carrying the survivor in a new field of `DroppedChunk` (§4 already permits extra fields) each satisfy KS-4 —
+but see `H-r41-2` for what the last of those costs this gate.
+
+**AND IT IS r40's LAW FROM A THIRD DIRECTION — ASK EACH PROPERTY AT THE LEVEL IT LIVES AT.** The truth of the
+record is a **SET-level** property: whether the named survivor survived is a question about the whole call's
+output. Every arm in this unit asks it of a **PAIR**, where the canonical member trivially survives and the
+question cannot fail. Same shape as `H-b41-1` one round earlier and one level down, where a too-wide relation
+was asked of ids ALONE — **a property gated at a level where its failure mode cannot occur is not gated.**
+
 ## 4. FROZEN — the signature
 
 **The set-level decision has no reachable home, and that is the whole reason this finding was not gateable.**
@@ -275,6 +315,15 @@ r39 recorded as *a gate must not hand-build the known-set*, arriving by a differ
 |---|---|---|
 | **`G-KS-b`** (KS-2) | every generated form of the victim's id, planted as a chunk id and then cited, both axes varied | the accepted-form axis does not narrow · no form-shaped id is refused ALONE · no planted accepted form silences the victim · the act at both assembly sites · **(r41) a form the resolver does NOT accept still survives the PAIR** |
 | **`G-KS-c`** (KS-3) | a canonical id carrying a newline and a forged `scd:` line | a refusal record cannot forge operator lines · and the refusal is still attributable |
+| **`G-KS-d`** (KS-4) | the CHAIN `{X, [X], [[X]]}` — the first fixture in this unit above two chunks | no refusal record names a DROPPED chunk as the survivor · and over an ordinary collision the record still names one that really survived |
+
+**`G-KS-d` IS RED AT `ce283bf7` AND THAT IS THE FINDING** (`24GROUND-P7`). It is a RUNTIME red in a package
+that compiles, so `G-KS-a`/`G-KS-b`/`G-KS-c` keep their green baselines and the 13/13 mutant pass of
+2026-08-01 is untouched; it carries no mutant until it is green (`H-r38-4`), which is a deliberate and
+dischargeable `MISSING`. **Unlike `G-KS-a` it was not authored RED-BY-COMPILE**: the defect is live in the
+product, so the gate has been OBSERVED FIRING ON ITS OWN FINDING before any fix exists, and its arms were
+read rather than its verdict — arm 1 red on the misnamed survivor, **arm 2 GREEN**, so the finding leg is not
+vacuously red.
 
 **`G-KS-b`'s form axis is MEASURED, not listed.** The gate asks the product which forms it accepts against a
 collision-free set and ranges over the answer. **A gate that hand-lists the forms is `DerivedFrom` with a
@@ -326,10 +375,35 @@ narrowing what the resolver accepts. Narrowing below the floor is a **contract a
   the builder and freeze nothing new. **KS-2 does not change this**: it widens which pairs collide, not the
   pairwise reading. `H-ks-4`'s case, seen from the fix side; still no arm.
 
+- **`H-r41-1` (r41) — a record that differs from the honest miss BY CARRYING A FABRICATED CITATION still
+  satisfies KS-1(b) as this unit states it.** `G-KS-a` arms 1-2 and `G-KS-b` leg 3 pass on `attacked !=
+  honestMiss`, and a claim footnoted to the ATTACKER'S chunk differs from an honest miss. Measured at this
+  acceptance: narrowing the acceptance rule (`trimmed := cite`) makes the citation `" [X] "` resolve to the
+  plant, and leg 3 stayed green under both the loose and the tightened `ksGrounds`. **It reds leg 0 instead**,
+  so the class is held — but it is held by the FLOOR and not by the disjunction, and the disjunction is what
+  the contract states. The integrity half is `gates/L3`'s (`24GROUND-P3`, measured closed), which is why this
+  is a hole and not a row. **The honest fix is to state KS-1(b) as "distinguishable AND not a wrong
+  footnote"**, and that is a contract amendment I have not made without a measurement forcing it.
+- **`H-r41-2` (r41) — `G-KS-d` reads the projection {`ID`, `Reason`} by SUBSTRING, and §4 permits
+  `DroppedChunk` to gain fields.** A fix that carries the surviving canonical in a NEW FIELD and stops naming
+  it in `Reason` satisfies KS-4 in spirit and makes arm 2 red — the same false-negative-free choice `H-ks-1`
+  discloses one obligation over, and the same remedy: if the argument comes, the projection widens and this
+  file records it. **The substring test is deliberately false-POSITIVE-bearing** (`X` is a substring of `[X]`)
+  because that direction can only make the assertion harder to satisfy; a proxy that errs toward passing is
+  the one this project keeps paying for.
+- **`H-r41-3` (r41) — legs 2 and 3 of `G-KS-b` share a defect class and their mutants share a mutation.**
+  Measured, not assumed: leg 3 reds only when a form the resolver accepts is admitted beside the victim AND
+  the loss is silent, and every such state is a strict subset of leg 2's. Two candidate leg-3-only mutations
+  were applied and both left it green. Leg 3's value is REACH — the same input carried to the records an
+  operator reads — not a second defect, and `g-ks-b-restate-the-forms-act` says so in its own header. This
+  is the unit's own precedent (`g-ks-a-admit-collision` / `-report`, r40) and it is recorded rather than
+  presented as two independent certifications.
+
 ## Change log
 
 | Date | Change | Reason |
 |---|---|---|
+| 2026-08-01 (r41, second act) | **KS-4 FROZEN (§3c) and `G-KS-d` authored** — RED at `ce283bf7`, arm 1 on the finding and arm 2 green. `H-r41-1`, `H-r41-2`, `H-r41-3` added. | **OPEN-FINDINGS `24GROUND-P7`** (LOW, prover pass 72). KS-1 asks that a refusal be RECORDED and KS-3 that the record not be corpus-WRITABLE; **neither asks that what it SAYS is true**, and `G-KS-c` is that gap made executable — arm 1 counts lines, arm 2 is satisfied by `d.ID` itself. Thirteen certified mutants are blind because **a mutant cannot red what no arm asserts**, and **no arm anywhere assembles a CHAIN** (`H-ks-4`, admitted before the code existed). Measured over `{X, [X], [[X]]}`: the record names the dropped intermediate `[X]` as the chunk that "keeps its place" and the real survivor `X` is named nowhere. **Not a regression** (196/15,292 at HEAD vs 79/6,649 at the parent, rate flat) and **not `H-b40-2` reopened** — it constrains the NAMING only. |
 | 2026-08-01 (r41) | **`G-KS-b` LEG 4 ADDED** — *a form the resolver does NOT accept survives the PAIR* — with a FIXED ceiling (`[[X]]` must not designate `X`) above a MEASURED complement (3,969 generated forms at HEAD). **§3b's closure warning CORRECTED**: it claimed the trap "reds `G-KS-a` arm 4", which is FALSE. `H-b41-2` recorded against the mutant discipline and `g-ks-a-silent-drop` re-anchored. | **`H-b41-1`, and the addition at acceptance is licensed by the acceptance itself.** b41 applied the closure (D3, D3b) and measured **every gate in the tree GREEN while a legal corpus id is refused for its shape** — so the contract's coverage claim was a false specification of its own gate. The structural cause is general and is why no amount of care in the existing arms would have found it: **over-refusal by FORM is a property of ONE id and was asked of one-chunk corpora where nothing can be dropped; collision is a property of a PAIR and every paired assertion was about the VICTIM.** Nothing asked that the NEWCOMER survives. **A relation that is too NARROW was gated (leg 2, `24GROUND-P5`); a relation that is too WIDE was gated at a level where its failure mode cannot occur** — and a relation only ever refuses IN COMPANY. r40's law from the other side: *ask each property at the level it lives at.* |
 | 2026-08-01 (r40) | **`G-KS-a` arms 1, 2 and 4 REPAIRED**; **KS-2 and KS-3 frozen**; `G-KS-b` and `G-KS-c` authored (RED at `f9171b91`); §4's `DroppedChunk` amended to permit additional fields; `H-ks-5`, `H-ks-6` added and `H-b40-2` adopted. | **Arms 1+2 were VACUOUS — they passed on the unfixed product** because their "honest miss" control was **the plant alone**, and a known-set holding only `[victim]` resolves `[victim]` TO ITSELF, so the control shipped `class=measured` footnoted to the attacker's chunk (builder `H-b40-6`, re-measured here by mutant `g-ks-a-admit-collision`). **Arm 4 did not fail a form policy** though its message said it did (`H-b40-7`), and **its classification of three plant shapes was wrong in two of three**, which would have forbidden KS-2's repair once the missing assertion was added. **A GATE AUTHORED RED-BY-COMPILE HAS NEVER BEEN OBSERVED AGAINST ITS OWN FINDING** — it carries no mutant, so it goes from *red because the signature is missing* straight to *green because the fix landed* with nothing in between. This unit is the first evidence for that law and the repair is what the mutants now certify. New obligations: **OPEN-FINDINGS `24GROUND-P5`** (prover pass 71) and **`24GROUND-P6`**. |
 | 2026-08-01 | Unit created. KS-1 frozen; `guard.KnownSetForContext`, `guard.CorpusChunk`, `guard.DroppedChunk` frozen as signatures; `G-KS-a` authored (4 arms, RED — does not compile). | **OPEN-FINDINGS `24GROUND-P4`** (MEDIUM, prover pass 70). The precondition of a frozen obligation is chosen by the attacker: one planted chunk whose id is `CiteLabel(victim)` deletes the victim's citability, ANSWER downgrades, REPORT prints `UNKNOWN`, `Validate` reports 0 violations in both arms. Own directory because the gate cannot compile until the signature lands, and a compile-red inside `gates/L3/l33` would decertify that unit's 12 mutants. |

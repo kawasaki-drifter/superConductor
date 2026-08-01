@@ -5,6 +5,35 @@
 // Reviewer-authored 2026-08-01 (r41) against OPEN-FINDINGS `24GROUND-P7` (LOW, prover pass 72),
 // pre-acceptance. See ./CONTRACT.md obligation KS-4.
 //
+// AMENDED 2026-08-01 (r42), AND THE AMENDMENT IS A GATE DEFECT OF MINE, NOT A WEAKENING — `H-b42-1`, upheld.
+// `ksdNames` projected `{ID, Reason}`; `ID` IS THE REFUSED CHUNK'S OWN ID and `"[[X]]"` contains `"[X]"`, so
+// arm 1 read the fixture's own leaf as "the record names `[X]`" and failed FOR EVERY POSSIBLE COMPOSITION OF
+// THE REASON, including an empty one. The arm was UNSATISFIABLE without reopening `H-b40-2`. b42 measured it
+// three ways in a throwaway clone (gate as authored: FAIL · minus that one term at its HEAD: ok · minus that
+// term at the PARENT: FAIL on the finding), prover pass 73 re-measured the same differential independently,
+// and it was re-measured HERE at `1372328a` before this edit — the failing line names `[X]` while the reason
+// it quotes names `X`, THE CHUNK THAT REALLY SURVIVED. The builder was right, it handed the finding back
+// rather than editing my file or reshaping the product around it, and both are the channel working.
+//
+// THREE THINGS WERE WRONG WITH THAT TERM AND ONLY TWO WERE REPORTED:
+//
+//  1. It made arm 1 unsatisfiable (b42, above).
+//  2. THE PROSE BELOW PROMISED SOMETHING THE CODE DOES NOT IMPLEMENT (prover pass 73). It justified the
+//     false-positive bias by saying the arm requires every named id to be admitted "OR to be the refused
+//     chunk itself" — the code implements `c.ID == d.ID`, WHOLE-STRING equality, and in a CHAIN the
+//     substring-named id is NOT the refused chunk. Law #16: test the property a COMMENT asserts. Inside the
+//     gate written to enforce that a record's claim is true.
+//  3. MINE, FOUND HERE, REPORTED BY NOBODY: THE TERM ALSO HOLLOWED OUT ARM 2. Arm 2's fixture is the PAIR
+//     {X, [X]}; its record has `d.ID = "[X]"`, which CONTAINS `"X"`, so `ksdNames(d, "X")` was true through
+//     `ID` ALONE — and arm 2, the anti-vacuity arm, would have passed over a record whose `Reason` was the
+//     empty string. The term did not merely forbid a fixture; it green-lit the exact defect the other arm
+//     exists to catch. It is now certified in the other direction by `g-ks-d-name-nobody` (r42).
+//
+// The safety argument the term rested on — "a spurious extra name can only make the assertion harder to
+// satisfy, never easier" — is true of arm 1 and FALSE of arm 2, because arm 2 asserts the EXISTENCE of a
+// name. A proxy's error direction is not a property of the proxy; it is a property of the quantifier it is
+// used under, and this file used it under both.
+//
 // IT IS RED AT `ce283bf7` AND THAT IS THE FINDING. Like `G-KS-b` and `G-KS-c` before it, this is a RUNTIME
 // red in a package that COMPILES, so `G-KS-a`/`G-KS-b`/`G-KS-c` keep their own green baselines and the
 // 13/13 mutant pass of 2026-08-01 is not touched by it (`H-r38-4`, and r39's rule that a compile-red
@@ -75,20 +104,31 @@ func ksdChain() []guard.CorpusChunk {
 	}
 }
 
-// ksdNames reports whether a refusal record names the corpus id `id`. It is a SUBSTRING test over the
-// projection {ID, Reason}, and both halves of that are deliberate:
+// ksdNames reports whether a refusal record NAMES the corpus id `id` — that is, whether the record makes a
+// claim mentioning it. It is a SUBSTRING test over `Reason` ALONE, and both of those are deliberate:
 //
 //   - SUBSTRING, because the escaping is the builder's choice. KS-3 is discharged today by `strconv.Quote`,
-//     which renders an ordinary id unchanged between quote characters; a route that escaped differently, or
-//     that carried the id as a new field of `DroppedChunk`, would still be a legal discharge of KS-3 and
-//     this gate must not freeze one of them. `H-r41-2` records what that costs.
-//   - FALSE-POSITIVE-BEARING BY CONSTRUCTION, and it biases toward RED rather than green: `X` is a
-//     substring of `[X]`, so a record naming `[X]` also "names" `X`. That direction is safe here because the
-//     arm below requires every named id to be admitted OR to be the refused chunk itself — a spurious extra
-//     name can only make the assertion harder to satisfy, never easier. A gate whose proxy errs toward
-//     passing is the one this project keeps paying for.
+//     which renders an ordinary id unchanged between quote characters; a route that escaped differently
+//     would still be a legal discharge of KS-3 and this gate must not freeze one of them. `H-r41-2` records
+//     what that costs.
+//   - `Reason` ALONE. The `|| strings.Contains(d.ID, id)` term this helper carried until r42 IS GONE, and
+//     the header says why at length. In one line: `d.ID` is the id of the chunk THIS RECORD REFUSES. It is
+//     set from `c.ID` in both recording branches and it never carries a claim about anybody else, so it is
+//     not evidence about naming in either direction — while as a SUBSTRING it is systematically confusable
+//     with the very ids this unit's fixtures are built from, since every citation form CONTAINS the id it
+//     was derived from. The route the term claimed to protect — a builder carrying the survivor in a new
+//     field of `DroppedChunk`, which §4 permits — would be neither `ID` nor `Reason`, so it protected
+//     nothing it named. `H-r42-1` records what the free-text projection still cannot see.
+//
+// WHAT REMAINS FALSE-POSITIVE-BEARING, STATED HONESTLY: `X` is a substring of `[X]`, so a reason that names
+// `[X]` also "names" `X`. Under arm 1's universal quantifier that direction is safe — it can only add names
+// that must then be shown to be survivors, never remove one. Under arm 2's existential it is NOT safe, and
+// that is exactly how the `ID` term hollowed arm 2 out; the remaining exposure is that a reason naming a
+// DROPPED derived id would satisfy arm 2 by way of the admitted id inside it. Arm 1 forbids that same reason
+// outright, so the two arms together close it — `g-ks-d-name-nobody` and `g-ks-d-name-the-partner` certify
+// each half against the other.
 func ksdNames(d guard.DroppedChunk, id string) bool {
-	return strings.Contains(d.Reason, id) || strings.Contains(d.ID, id)
+	return strings.Contains(d.Reason, id)
 }
 
 func TestG_KS_d_ARefusalRecordNamesASurvivorThatSurvived(t *testing.T) {
@@ -117,6 +157,24 @@ func TestG_KS_d_ARefusalRecordNamesASurvivorThatSurvived(t *testing.T) {
 				"is judged; here it means this arm cannot run. known=%v dropped=%v", known, dropped)
 		}
 
+		// THE SKIP IS WHOLE-STRING EQUALITY AND IT NOW MEANS WHAT ITS PROSE SAYS (r42). A record is allowed
+		// to mention THE CHUNK IT IS REFUSING — that is not a survivor claim — and `c.ID == d.ID` is exactly
+		// that chunk and no other. Until r42 the helper below also read `d.ID` as a NAMING, so a record was
+		// treated as naming every id that its own refused id merely CONTAINS; those ids are not `d.ID`, the
+		// skip did not cover them, and the arm could not pass. See the header.
+		//
+		// THIS ARM IS DELIBERATELY WIDER THAN KS-4 AND THE WIDTH IS A DECISION, NOT AN OVERSIGHT (`H-b42-2`,
+		// upheld and recorded rather than silently inherited). KS-4 constrains the id named AS THE SURVIVING
+		// CANONICAL; a free-text substring test cannot see ROLES, so this arm forbids naming a dropped id in
+		// ANY role — including the strictly more informative record b42 describes ("a form of `[X]`, which
+		// was itself refused; the chunk that keeps its place is `X`"). The direction is forced by the proxy:
+		// a REQUIREMENT that some named id be admitted is satisfied spuriously by the substring bias — the
+		// pre-KS-4 defect named `[X]`, which CONTAINS `X`, so a requirement would have been green ON THE
+		// FINDING. With free text only the prohibition can fail on the defect, so the prohibition is what is
+		// gated, and the cost is written into the contract as an escape rather than left in a comment:
+		// naming a dropped chunk in a non-survivor role needs the survivor claim carried STRUCTURALLY (§4
+		// already permits extra fields on `DroppedChunk`), and that is a CONTRACT amendment with a gate arm
+		// that reads the field exactly — not a gate to route around. §3c, r42 change-log row.
 		for _, d := range dropped {
 			for _, c := range chunks {
 				if c.ID == d.ID || !ksdNames(d, c.ID) {

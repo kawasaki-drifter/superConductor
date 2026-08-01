@@ -62,10 +62,18 @@ func AssembleAnswer(
 		// known" gate nor the "what if there are none" gate could see it: the id space was
 		// assumed to contain only ids. grounding.Citable is the one place that rule lives now —
 		// this function used to be one of three informal copies of it.
+		//
+		// AND IT IS grounding.ResolveCitation, NOT grounding.Citable, BECAUSE THE PRODUCT MUST ACCEPT
+		// THE CITATION FORM IT ITSELF RENDERS (24GROUND-P2). The corpus context offers each chunk under
+		// grounding.CiteLabel — `[<id>] <text>` — and a model that copies that label back was having a
+		// correct, character-exact id dropped as dangling, which downgraded the whole answer to
+		// `ungrounded` against a corpus that contained the answer. MEASURED: four such citations in one
+		// reply, all four correct, all four dropped. What is EMITTED is the RESOLVED id, so the wire
+		// carries the citation an operator can follow and never the label's rendering.
 		var kept []string
 		for _, cite := range c.Citations {
-			if grounding.Citable(cite, known) {
-				kept = append(kept, cite)
+			if id, ok := grounding.ResolveCitation(cite, known); ok {
+				kept = append(kept, id)
 			}
 		}
 

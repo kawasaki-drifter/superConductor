@@ -73,6 +73,66 @@ func CitableID(id string) bool { return strings.TrimSpace(id) != "" }
 // is what the gates/L3 contract's own note about `CanCiteAs` having no production caller is describing.
 func Citable(id string, known KnownSet) bool { return CitableID(id) && known[id] }
 
+// --- the citation LABEL: what the model is invited to quote, and what that quote resolves to -------
+//
+// THE INVITATION AND THE ACCEPTANCE ARE ONE OBJECT, HERE, OR THEY DRIFT. The corpus context offers each
+// retrieved chunk to the model under a rendered label; the model quotes that label back; the algebra
+// then decides whether the quote names a known chunk. Those are a RENDER and a RECOGNISE of the same
+// thing, and while they lived in two packages that never referred to each other they disagreed —
+// services/guard rendered `[<id>] <text>` and api/grounding accepted only `<id>`, so a model that
+// copied the id EXACTLY AS THE PRODUCT DISPLAYED IT was told its citation named nothing.
+//
+// MEASURED, not reasoned (24GROUND-P2, REPORT-24GROUND-P2-builder.md §2): asked one question whose
+// answer is in the corpus, olmo3-instruct:7b returned
+// `"citations":["[d45c2858…]","[782b40d4…]","[6e48a934…]","[ecafc2e4…]"]` — four ids, every one of them
+// correct to the character, every one of them DROPPED, and the answer downgraded to `ungrounded`
+// against a corpus that contained it. This is docs/04's check-then-use shape on a citation: the same
+// NAME rendered two ways, compared as if it were the same OBJECT.
+//
+// The delimiters are declared ONCE, below, and both directions are derived from them, so the property
+// `ResolveCitation(CiteLabel(id), known) == id` holds by construction rather than by two authors
+// agreeing. That property is what this fix relies on to hold ACROSS DRAWS: nothing about it is
+// sampled, so a model that quotes the label wins on every draw or on none.
+const (
+	citeOpen  = "["
+	citeClose = "]"
+)
+
+// CiteLabel renders a citable id as the model SEES it in the corpus context — the invitation to cite.
+// services/guard's context renderer calls this rather than formatting brackets of its own, because a
+// second place that knows the label's shape is a second place that can drift from the acceptance below.
+func CiteLabel(id string) string { return citeOpen + id + citeClose }
+
+// ResolveCitation maps a citation string the model RETURNED to the known id it designates, reporting
+// ok=false when it designates nothing. It is the acceptance half of CiteLabel.
+//
+// IT RESOLVES, IT NEVER INVENTS. Its codomain is exactly `known` — the chunks the product itself
+// retrieved and put in the model's context — so no path through it can produce a citation to something
+// outside the known-set, and a claim it cannot resolve is dropped exactly as before. It is a pure
+// function of its arguments: no model, no corpus text, no similarity, nothing sampled.
+//
+// TWO FORMS, AND WHY IT STOPS THERE. The bare id is form one. The LABEL THIS PACKAGE ITSELF RENDERS is
+// form two — the product accepting its own output back. Surrounding whitespace is tolerated on both
+// because the model emits the label inside prose and a trailing newline is not a different citation.
+// Nothing else is accepted, and in particular NO similarity, prefix or fuzzy match: those would let a
+// citation designate a chunk the model never named, which is a fabricated source (docs/00 §2) wearing
+// the costume of a fix. A citation this function cannot resolve is still DANGLING and still dropped.
+func ResolveCitation(cite string, known KnownSet) (string, bool) {
+	id := strings.TrimSpace(cite)
+	if Citable(id, known) {
+		return id, true
+	}
+	// The product's own rendering, handed back. Unwrapped with the SAME delimiters CiteLabel adds —
+	// the unwrap is not allowed to know a bracket independently of the render.
+	if strings.HasPrefix(id, citeOpen) && strings.HasSuffix(id, citeClose) && len(id) > len(citeOpen)+len(citeClose) {
+		inner := strings.TrimSpace(id[len(citeOpen) : len(id)-len(citeClose)])
+		if Citable(inner, known) {
+			return inner, true
+		}
+	}
+	return "", false
+}
+
 // Validate checks EACH claim independently and returns every violation, in claim order.
 //
 // Per-claim, not per-answer: there is no "≥ N% cited ⇒ pass" whole-answer shortcut. A report is

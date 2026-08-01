@@ -96,8 +96,12 @@ func CorpusChunkForContext(id, text string) (label, line string, admitted bool) 
 // invited to quote, then the chunk's text. It is a separate function so that the thing being fenced is
 // nameable, and so that a future change to the entry's shape cannot accidentally be made OUTSIDE the frame
 // — anything added here is framed by construction, which is the property CITE-2 asks for.
+// The label is grounding.CiteLabel and NOT a bracket format of this package's own: the string the model
+// is invited to quote and the string the algebra accepts back must be one object, or they drift — and
+// they had (24GROUND-P2). This line used to be `fmt.Sprintf("[%s] %s", id, text)`, which is the same
+// bytes today and was a second author of the label's shape.
 func citationLine(id, text string) string {
-	return fmt.Sprintf("[%s] %s", id, text)
+	return fmt.Sprintf("%s %s", grounding.CiteLabel(id), text)
 }
 
 // CitationsForScreening renders the citation identifiers of one emitted claim as text the OUTBOUND content

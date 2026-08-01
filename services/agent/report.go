@@ -65,10 +65,17 @@ func AssembleReport(
 		// reached by a citation that never left `known`. The obligation is frozen on ANSWER's class
 		// decision; this site is the same rule at the sibling reached by the same map, and it shares the
 		// predicate rather than re-deciding it.
+		//
+		// AND IT IS grounding.ResolveCitation FOR THE SAME REASON ANSWER'S IS (24GROUND-P2): the corpus
+		// context renders each chunk under grounding.CiteLabel, and a model that quotes that label back
+		// was having a character-exact id dropped. Here the consequence is worse than a downgrade — an
+		// unresolved citation turns a line the corpus DOES support into the literal UNKNOWN, so the
+		// report loses a fact it holds. A fix at one site is a hypothesis about a class, and this is the
+		// same class at the sibling site; sharing the predicate is what keeps them from drifting again.
 		var kept []string
 		for _, cite := range l.Citations {
-			if grounding.Citable(cite, known) {
-				kept = append(kept, cite)
+			if id, ok := grounding.ResolveCitation(cite, known); ok {
+				kept = append(kept, id)
 			}
 		}
 

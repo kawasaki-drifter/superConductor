@@ -25,10 +25,15 @@ survivor is named nowhere.
 2. **[DONE] Walk `canonicalOf` to a member of `known`.** A derived chunk's record names the id at the ROOT of
    its derivation chain. Terminates by antisymmetry (`DerivedFrom(a,b) ⇒ len(b) < len(a)`), and the walk is
    **bounded and fail-safe** anyway — see 4.
-3. **[DONE] Split the composition loop in two.** `known`/`context` first, records second, so the membership
-   test reads **the map the call actually returns** rather than a second copy of the predicate that builds it
-   (law: *check-then-use must be the same OBJECT, not the same NAME*). `context` and `dropped` both stay in
-   input order.
+3. **[TRIED, REFUTED BY THE EXAM, REVERTED — `4dd59ad8` → `bd5018f1`] Split the composition loop in two.**
+   The argument was *check-then-use must be the same OBJECT*: build `known` first, then check each record
+   against the map the call returns. `--apply-all` answered — **`g-ks-a-refuse-by-form` went GREEN,
+   VACUOUS.** It mutates `case derived[i]:`, and with the decision moved out of that switch the mutation
+   stops refusing anything: it emits a refusal record for a chunk that is still SHOWN to the model, and
+   nothing in the tree observes that state. The split traded a structural impossibility for a redundancy
+   nothing guards. **The switch is the single decision point again**; the walk moved above it (pass 2b) and
+   the partition is restated exactly once, in `shown` — the copy `G-KS-d` itself watches. *Measure the
+   mutation, never reason it* — I reasoned it and the runner knew better.
 4. **[DONE] The dead end is a REFUSAL TO CLAIM, not a guess.** If the walk cannot reach a member of `known`
    the reason names no survivor at all — a short record instead of a false one. Reachable and proven by
    `services/guard/known_set_internal_test.go` (my own test; it does not count), which hands the helper a
@@ -51,11 +56,19 @@ survivor is named nowhere.
   row's own fixture `d.ID = "[[X]]"` **contains** `"[X]"` as a substring, so the arm reports that the record
   *"names"* `[X]` however the record is composed — even for a record that mentions no id at all. The only
   way to green it is to put `[X]` in `known`, which is the drop policy the row explicitly does not reopen.
-  **MEASURED both ways** (`REPORT-24GROUND-P7-builder.md` §3). Reviewer's pen: the gate.
+  **MEASURED THREE WAYS in a throwaway clone** (`REPORT-24GROUND-P7-builder.md` §3): the gate as authored is
+  RED at my HEAD; **with that one term removed it is GREEN at my HEAD and still RED on the finding at the
+  parent**, with its intended message. The term is the only thing between the gate and its own finding.
+  Reviewer's pen: the gate.
 - **`H-b42-2` — in a chain the operator is no longer told WHICH chunk it collided with, only which one
   kept its place.** That is arm 1's projection choosing for us: naming the intermediate truthfully — *"a form
   of `[X]`, which was itself refused"* — is strictly more informative and satisfies KS-4 as §3c states it,
   but arm 1 forbids naming a dropped id in ANY role. Disclosed, not routed around.
+- **`H-b42-4` — KS-4's DUAL is unasserted, and `g-ks-a-refuse-by-form`'s green measured it.** *A chunk
+  recorded as refused must not be in the known-set the same call returns.* Under the rejected shape the
+  product showed a chunk to the model AND recorded it as refused, and all sixteen arms stayed green. Today
+  that state is unreachable by construction — one switch — which is why the shape was reverted rather than
+  gated. It is the same sentence as KS-4 pointing the other way.
 - **`H-b42-3` — nothing anywhere asserts the walk's termination argument.** Antisymmetry is a property of
   `api/grounding` that `services/guard` depends on for a loop bound; the code is fail-safe if it breaks, but
   the dependency is invisible from `grounding`'s side. `H-r41-3`'s neighbour.

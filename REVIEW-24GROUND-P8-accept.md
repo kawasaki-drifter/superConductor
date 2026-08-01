@@ -250,17 +250,25 @@ ba690b4b HEAD@{2}: reset: moving to ba690b4bf0b2905484d05b2536ff07f237460a32
 restored it byte-for-byte (`git diff --stat 46017ec4 -- gates/` empty), and it is re-committed as `9664f031`.
 `--exam-residue` EXIT=0, `--verify-applies` 21/21, the unit green, tracked tree clean.
 
-**THE RECORDED GOTCHA IS ONE CASE OF A WIDER RULE AND SAYING SO IS THE POINT.** The operational file already
-warns that *"the runner REVERTS DIRTY TRACKED FILES — edit tracked files only when quiescent"* and that
-*"`just gates` ERASED A COMMIT MID-RUN"*. Both are true and neither covers this: I did not edit a dirty
-tracked file and I did not run `just gates`. **A plain `go test ./gates/...` contains the mutant runner,
-because `gates/D0` gates the runner** — so any tree-wide gate run is a `git reset` loop against a HEAD
-snapshotted at second zero.
+**AND THIS WAS ALREADY WRITTEN DOWN. I RAN INTO A GOTCHA THE PROJECT HAD ALREADY PAID FOR, TWICE.** The
+operational record has it as *"`just gates` IS AN EXAM-APPLYING TARGET, AND A COMMIT LANDED DURING IT IS
+ERASED SILENTLY"* (builder `24RUN-P13`) **with a sub-bullet that names my exact command**: *"IT IS THE BARE
+`go test -tags gate -p 1 ./gates/...` TOO, NOT ONLY THE `just` RECIPE — and nothing about that command looks
+like an exam-applying target"* (re-measured by builder b39). **DO EVERY COMMIT BEFORE STARTING THE RUN, NEVER
+DURING.** I started a five-minute tree-wide run and then committed into it. That is not a new law; it is me
+not reading one, and the honest entry in this file is the second sentence of this paragraph rather than a
+freshly-minted aphorism.
 
-> **A TREE-WIDE GATE RUN OWNS THE BRANCH FOR ITS WHOLE DURATION. DO NOT COMMIT WHILE ONE IS IN FLIGHT — NOT
-> EVEN TO `gates/`, NOT EVEN TO A `.md`.** The window is ~5 minutes and the failure is silent: the work stays
-> in the worktree, `git log` simply stops showing it, and only counting your own commits finds it. I found it
-> because a hash I had written into this file was not in `git log -4`.
+**WHAT *IS* NEW IS THE SHAPE OF THE DAMAGE, AND IT IS THE HALF THAT WOULD HAVE SHIPPED.** The recorded gotcha
+describes losing a whole commit. **Here the worktree came back PARTIALLY restored** — holding §3c-ter and the
+change-log row but **not** the `H-b43-4` paragraph — because the runner had snapshotted the dirty tree between
+my two edits. So `git status` was clean, the file was *nearly* right, and the loss was invisible to reading.
+
+> **AFTER A MID-RUN RESET, DIFF THE WORKTREE AGAINST THE ERASED COMMIT — DO NOT READ IT.** `git diff <erased
+> sha> -- <path>` is the only thing that distinguishes *recovered* from *plausible*. "It looks like my work is
+> still there" is exactly the reading that would have committed a silently truncated contract.
+
+I found the loss at all only because a commit hash I had written into this file was not in `git log -4`.
 
 **AND THE PARTIAL RESTORE IS THE HALF THAT WOULD HAVE BITTEN.** The worktree came back holding §3c-ter but
 **not** the `H-b43-4` paragraph — the runner had snapshotted the dirty tree between my two edits, so the

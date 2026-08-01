@@ -19,6 +19,15 @@
 # escaped expression is now `survivor[i]`, the id the walk resolved. THE MUTATION IS UNCHANGED IN SUBSTANCE:
 # the same call, the same two anchors, the same defect.
 #
+# RE-ANCHORED AGAIN 2026-08-01 (r43) AFTER KS-5 ROTTED THE GUARD, AND ONLY THE GUARD. `24GROUND-P8` DELETED
+# the walk outright — `survivingCanonical` answered the wrong question, so the fix was a deletion — and this
+# mutant's "the walk was not disturbed" check went with it. THE MUTATION ITSELF DID NOT MOVE ONE BYTE:
+# `strconv.Quote(survivor[i])` still exists exactly once, at the composition site above the switch, and the
+# import still has exactly one use. The guard now names the RESOLVER CALL that decides which id is escaped,
+# which is the same role the walk held. r42 wrote of this file's last re-anchoring that "no fix for that row
+# could have left this anchor standing"; that is now true twice, for the same reason, and both times the
+# builder predicted the rot before editing and left it for this bench.
+#
 # TWO ANCHORS, AND BOTH ARE PRE-CHECKED — `H-b41-2`, the rot this unit already paid for once. The import
 # cannot stay: Go refuses to compile an unused one, so a mutation that only touched the call site would fail
 # to build and read as ROT rather than as a defect. Where a mutation genuinely needs two anchors, the rule is
@@ -73,10 +82,10 @@ if [ "$(grep -cF '"\"" + survivor[i] + "\""' "${f}")" != "1" ]; then
     echo "g-ks-c-hand-roll-the-quoting: the hand-quoted interpolation was not written exactly once" >&2
     exit 1
 fi
-# GUARD THE DIFF: the WALK that decides WHICH id is escaped must be untouched, or this would be
+# GUARD THE DIFF: the RESOLUTION that decides WHICH id is escaped must be untouched, or this would be
 # g-ks-d-name-the-partner wearing another name and it would red a different gate for another reason.
-if [ "$(grep -cF 'survivingCanonical(canonicalOf[i], derivedFrom, shown)' "${f}")" != "1" ]; then
-    echo "g-ks-c-hand-roll-the-quoting: over-applied — the survivor walk was disturbed" >&2
+if [ "$(grep -cF 'survivor[i], survivorFound[i] = grounding.ResolveCitation(c.ID, kept)' "${f}")" != "1" ]; then
+    echo "g-ks-c-hand-roll-the-quoting: over-applied — the resolution of the named survivor was disturbed" >&2
     exit 1
 fi
 # The reason must still be COMPOSED and still name the collision, or this would red arm 2 (anti-vacuity)

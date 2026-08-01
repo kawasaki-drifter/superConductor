@@ -2,30 +2,38 @@
 # MUTANT (G-KS-d, arm 1 — THE FINDING) — THE RECORD NAMES THE CHUNK THIS ONE COLLIDED WITH, NOT THE CHUNK
 # THAT KEPT ITS PLACE.
 #
-# The walk is skipped and `canonicalOf[i]` — the FIRST pass-1 label `i` derives from — is reported as the
-# survivor, unconditionally. That is `24GROUND-P7` restored EXACTLY: pass 1's labels still hold the chunks
-# pass 2 is about to drop, so over the chain {X, [X], [[X]]} the record for `[[X]]` says the chunk that keeps
-# its place is `[X]` — on the line below the record saying `[X]` went too. Both claims false, and `X`, which
-# really did survive, is named nowhere.
+# `canonicalOf[i]` — the FIRST pass-1 label `i` derives from — is reported as the survivor instead of asking
+# the resolver. That is `24GROUND-P7` restored EXACTLY: pass 1's labels still hold the chunks pass 2 is about
+# to drop, so over the chain {X, [X], [[X]]} the record for `[[X]]` says the chunk that keeps its place is
+# `[X]` — on the line below the record saying `[X]` went too. Both claims false, and `X`, which really did
+# survive, is named nowhere.
 #
-# THIS IS THE DEFECT AS IT SHIPPED, NOT A CARICATURE OF IT. `canonicalOf[i], true` is what the product did
-# at `2a0c634a`, one commit ago, in a tree where every gate in this unit was green and thirteen certified
-# mutants were blind to it — because no arm anywhere assembled a CHAIN, and because a reason that EXISTS,
-# is ONE LINE and NAMES SOMETHING was all any arm asked for. It is also the shape a later refactor reaches
-# for: the walk looks like an indirection over a value that is already sitting there.
+# THIS IS THE DEFECT AS IT SHIPPED, NOT A CARICATURE OF IT. `canonicalOf[i]` is what the product named at
+# `2a0c634a`, in a tree where every gate in this unit was green and thirteen certified mutants were blind to
+# it — because no arm anywhere assembled a CHAIN, and because a reason that EXISTS, is ONE LINE and NAMES
+# SOMETHING was all any arm asked for. It is also the shape a later refactor reaches for: the resolver call
+# looks like an indirection over a value that is already sitting there in an array.
 #
-# ONE ANCHOR (`H-b41-2`). `_ = shown` rides along because `shown` is a local closure whose only use is the
-# call being replaced, and a "declared and not used" compile error would read as ROT rather than as a defect
-# — the same trap that made this file's neighbour delete an import. It changes nothing observable; the
-# assertion below proves the mutation is the naming and nothing else.
+# RE-ANCHORED 2026-08-01 (r43), AND THE ROT WAS PREDICTED BY THE BUILDER BEFORE IT EDITED. `24GROUND-P8`
+# deleted the walk this mutant used to skip — `survivingCanonical` answered the wrong question, so the fix
+# was a DELETION and no fix for that row could have left the anchor standing. THE DEFECT IS UNCHANGED IN
+# SUBSTANCE and is now one line rather than a skipped call: where the product asks
+# `grounding.ResolveCitation(c.ID, kept)` — what a citation of THIS id designates — the mutation answers with
+# the collision partner instead. `canonicalOf[i] = other` still exists for the second pre-check to anchor on,
+# which is what keeps this the HISTORICAL defect rather than an invented one.
+#
+# ONE ANCHOR (`H-b41-2`). `_ = c` rides along because `c` is the range variable whose only remaining reader
+# is the call being replaced, and a "declared and not used" compile error would read as ROT rather than as a
+# defect — the same trap that made this file's neighbour delete an import. It changes nothing observable; the
+# assertions below prove the mutation is the naming and nothing else.
 set -eu
 
 f="services/guard/known_set.go"
 [ -f "${f}" ] || { echo "g-ks-d-name-the-partner: ${f} missing" >&2; exit 1; }
 
 # THE ROT PRE-CHECK ANCHORS ON THE SAME TEXT THE SUBSTITUTION ANCHORS ON, AND THERE IS ONE OF EACH.
-if [ "$(grep -cF 'survivor[i], survivorFound[i] = survivingCanonical(canonicalOf[i], derivedFrom, shown)' "${f}")" != "1" ]; then
-    echo "g-ks-d-name-the-partner: the survivor walk is not where this mutant expects it — ROTTED" >&2
+if [ "$(grep -cF 'survivor[i], survivorFound[i] = grounding.ResolveCitation(c.ID, kept)' "${f}")" != "1" ]; then
+    echo "g-ks-d-name-the-partner: the survivor resolution is not where this mutant expects it — ROTTED" >&2
     exit 1
 fi
 # The id this mutation names instead must still be the one the OLD code named, or the mutation is not the
@@ -36,20 +44,20 @@ if [ "$(grep -cF 'canonicalOf[i] = other' "${f}")" != "1" ]; then
     exit 1
 fi
 
-BEFORE='survivor[i], survivorFound[i] = survivingCanonical(canonicalOf[i], derivedFrom, shown)' \
-AFTER='_ = shown // MUTANT g-ks-d-name-the-partner: the collision partner is named as the keeper
-			survivor[i], survivorFound[i] = canonicalOf[i], true' \
+BEFORE='survivor[i], survivorFound[i] = grounding.ResolveCitation(c.ID, kept)' \
+AFTER='_ = c // MUTANT g-ks-d-name-the-partner: the collision partner is named as the keeper
+		survivor[i], survivorFound[i] = canonicalOf[i], canonicalOf[i] != ""' \
 perl -0pi -e 's/\Q$ENV{BEFORE}\E/$ENV{AFTER}/' "${f}"
 
 grep -qF 'MUTANT g-ks-d-name-the-partner' "${f}" || {
     echo "g-ks-d-name-the-partner: marker absent" >&2; exit 1; }
 # THE SUBSTITUTION LANDED WHERE IT WAS AIMED.
-if [ "$(grep -cF 'survivor[i], survivorFound[i] = canonicalOf[i], true' "${f}")" != "1" ]; then
-    echo "g-ks-d-name-the-partner: the unconditional naming was not written exactly once" >&2
+if [ "$(grep -cF 'survivor[i], survivorFound[i] = canonicalOf[i], canonicalOf[i] != ""' "${f}")" != "1" ]; then
+    echo "g-ks-d-name-the-partner: the partner naming was not written exactly once" >&2
     exit 1
 fi
-if [ "$(grep -cF 'survivingCanonical(canonicalOf[i]' "${f}")" != "0" ]; then
-    echo "g-ks-d-name-the-partner: the walk is still called — the mutation did not land" >&2
+if [ "$(grep -cF 'grounding.ResolveCitation(c.ID, kept)' "${f}")" != "0" ]; then
+    echo "g-ks-d-name-the-partner: the resolver is still asked — the mutation did not land" >&2
     exit 1
 fi
 # GUARD THE DIFF, AND THIS ONE IS THE WHOLE POINT OF THE MUTANT. The RECORD must still be composed, still
@@ -76,6 +84,12 @@ if ! grep -qF 'if grounding.DerivedFrom(admitted[i].label, other) {' "${f}"; the
 fi
 if ! grep -qF 'case derived[i]:' "${f}"; then
     echo "g-ks-d-name-the-partner: over-applied — the drop branch was disturbed" >&2
+    exit 1
+fi
+# The PARTITION the record is checked against must be untouched, or a disagreement between `kept` and the
+# switch would red G-KS-e for a reason that is not this mutation. That is g-ks-e-keep-the-dropped-in-kept.
+if [ "$(grep -cF 'if shown(label) {' "${f}")" != "1" ]; then
+    echo "g-ks-d-name-the-partner: over-applied — the projection of the known-set was disturbed" >&2
     exit 1
 fi
 if ! buildout=$(go build ./services/guard/ ./cmd/scd/ 2>&1); then

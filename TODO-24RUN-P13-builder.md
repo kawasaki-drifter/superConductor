@@ -47,14 +47,24 @@ the GREEN arms would pass for a reason unrelated to the property. **The whole fi
 7. **The remediation text `exam_residue` prints** now names an act that will refuse in exactly the
    state it prints in. Update it to name `--dismiss`.
 
+## DONE — measured at `a3002f8a`
+
+1–5 and 7 built. **6 measured:** `TestG03s` six arms PASS (each RUN and PASSED explicitly — not a
+skip reading `ok`) · whole `gates/D0` suite `ok 283.679s` · `--verify-applies gates/D0` → all 79
+still apply · the four at-risk mutants applied one at a time, each still reddening **exactly** its
+arm (`g03q`→`TestG03q`; `g03r-residue-asks-head-only`→`buried`; `g03r-clear-is-ignored`→
+`cleared-after-repair`; `g03r-absent-clean-point-reads-clean`→`never-cleared`; every other arm PASS).
+
 ## HOLES
 
-- **`H-b37-1`** — `--exam-clear --dismiss <sha>` where the sha is a real commit but **not** a residue
-  in range: contract is silent. Implemented as *accepted and ignored* (it accounts for nothing, so it
-  cannot license anything). The alternative — refusing — would make a stale operator note fatal.
-- **`H-b37-2`** — a dismissal is still recorded nowhere durable (`H-r35-4`). The printed output is
-  now the only artefact, and stdout is not an artefact. Operator question about a file format;
-  deliberately not invented here.
-- **`H-b37-3`** — `exam_residue_scan` publishes through globals because POSIX `sh` has no other way
-  to return a list without a subshell. Documented at the definition, and the one caller-side rule
-  (*never in `$( )`*) is stated there. Nothing gates it.
+**The numbered list is in `REPORT-24RUN-P13-builder.md` `## HOLES` (`H-b37-1`…`H-b37-7`) — read it
+there, not from a second copy that can drift.** Two headlines:
+
+- **`H-r36-1` IS DISCHARGEABLE.** The contract records the rc=2 polarity as ungatable because "every
+  fixture for it is a fixture for git rather than for this property". Deleting the loose object of
+  ONE INTERMEDIATE commit leaves `HEAD` resolving, so `exam_clear` reaches the detector instead of
+  bailing out at its own earlier rc=2. Measured, three lines. Report §3.
+- **`just gates` IS AN EXAM-APPLYING TARGET.** It landed `temp-mutant` commits and reset over them,
+  and **it destroyed a commit of mine, silently, leaving `git status` clean.** Do every commit
+  BEFORE starting one, never during. Killing it parked `main` on a `temp-mutant` of `drive.sh` —
+  which this round's own detector caught and named. Report §5.

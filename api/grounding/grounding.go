@@ -89,10 +89,26 @@ func Citable(id string, known KnownSet) bool { return CitableID(id) && known[id]
 // against a corpus that contained it. This is docs/04's check-then-use shape on a citation: the same
 // NAME rendered two ways, compared as if it were the same OBJECT.
 //
-// The delimiters are declared ONCE, below, and both directions are derived from them, so the property
-// `ResolveCitation(CiteLabel(id), known) == id` holds by construction rather than by two authors
-// agreeing. That property is what this fix relies on to hold ACROSS DRAWS: nothing about it is
-// sampled, so a model that quotes the label wins on every draw or on none.
+// The delimiters are declared ONCE, below, and both directions are derived from them, so render and
+// recognise cannot drift by two authors disagreeing. Nothing about that is sampled, so a model that
+// quotes the label wins on every draw or on none.
+//
+// AND THE ROUND TRIP IS CONDITIONAL, WHICH THIS COMMENT USED TO DENY. It said
+// "`ResolveCitation(CiteLabel(id), known) == id` holds by construction" and, two paragraphs down, that no
+// match may "let a citation designate a chunk the model never named". The second named exactly the failure
+// the first permitted: CiteLabel's domain and codomain OVERLAP, because this package deliberately polices
+// no id FORM (CitableID), so `[X]` is at once the LABEL of chunk `X` and a legal BARE ID of some other
+// chunk. Where `known` holds both, the citation was silently REDIRECTED to a chunk the model never named,
+// shipped `Class:"measured"`, and Validate below returned zero violations because the hijacked citation is
+// well-formed, known and non-dangling. MEASURED end to end (OPEN-FINDINGS 24GROUND-P3, prover pass 69): a
+// 47.3-bar claim footnoted to a 3.0-bar chunk, at BOTH assembly sites. What is true, and what ResolveCitation
+// now enforces rather than assumes, is obligation L3.3-6:
+//
+//	where no admitted id is the normalisation of another, ResolveCitation(CiteLabel(id), known) == id;
+//	where one is, resolution REFUSES — it never returns the other chunk.
+//
+// docs/04 #14 is testing the property a comment asserts. This comment was the strongest claim in the file
+// and the only false one; the gate that now holds it is G-L3.3g, whose statement carries the precondition.
 const (
 	citeOpen  = "["
 	citeClose = "]"
@@ -117,20 +133,88 @@ func CiteLabel(id string) string { return citeOpen + id + citeClose }
 // Nothing else is accepted, and in particular NO similarity, prefix or fuzzy match: those would let a
 // citation designate a chunk the model never named, which is a fabricated source (docs/00 §2) wearing
 // the costume of a fix. A citation this function cannot resolve is still DANGLING and still dropped.
+//
+// IT IS INJECTIVE OVER THE ADMITTED ID SPACE, OR IT REFUSES — obligation L3.3-6, and it is the reason this
+// is a candidate SET and not a preference order. Those forms are NORMALISATIONS, and this package admits
+// any non-blank id, so two of them can land on two DIFFERENT known chunks at once: `known` holding both `X`
+// and `CiteLabel(X)` makes the one string `[X]` mean either, and `known` holding both `" x "` and `"x"`
+// makes the one string `" x "` mean either. The code this replaced tried each form in a fixed order and
+// returned the first hit, so it did not fail on that input — it CHOSE, silently, and shipped a claim
+// footnoted to the chunk the model never named (24GROUND-P3, measured at both assembly sites).
+//
+// A PREFERENCE ORDER CANNOT BE MADE RIGHT, which is why the shape had to change rather than the order.
+// "Prefer the exact match" fixes the whitespace collision and re-commits the label one: there the exact
+// match IS the impostor. There is no ranking of these forms under which the winner is always the chunk the
+// model meant, because the model emitted one string and the string genuinely denotes two sources.
+//
+// SO AMBIGUITY IS A DROP, and a drop is the outcome the product already handles honestly: the claim
+// downgrades to "general reasoning, not grounded in your data" (ANSWER) or the line becomes the literal
+// UNKNOWN (REPORT). Both are VISIBLE. A wrong footnote is not — it is the failure docs/00 §2 puts at the
+// top, and it survives Validate, which is why the choice is not close.
 func ResolveCitation(cite string, known KnownSet) (string, bool) {
-	id := strings.TrimSpace(cite)
-	if Citable(id, known) {
-		return id, true
+	candidates := resolutionCandidates(cite, known)
+	if len(candidates) != 1 {
+		// Zero: the citation designates nothing — dangling, exactly as before. More than one: it
+		// designates two known chunks and this function will not pick between them.
+		return "", false
 	}
-	// The product's own rendering, handed back. Unwrapped with the SAME delimiters CiteLabel adds —
-	// the unwrap is not allowed to know a bracket independently of the render.
-	if strings.HasPrefix(id, citeOpen) && strings.HasSuffix(id, citeClose) && len(id) > len(citeOpen)+len(citeClose) {
-		inner := strings.TrimSpace(id[len(citeOpen) : len(id)-len(citeClose)])
-		if Citable(inner, known) {
-			return inner, true
+	return candidates[0], true
+}
+
+// resolutionCandidates returns every DISTINCT known chunk the citation could designate, under each form
+// the product accepts. Order is enumeration order and carries no authority — ResolveCitation refuses on
+// any length but one, so nothing may be read into which candidate came first.
+//
+// The forms, and each one is here because a real producer emits it:
+//
+//   - the citation VERBATIM. The id the model actually wrote, unmodified. It is first because it is the
+//     only form that is not a normalisation of something else, and omitting it was the whitespace half of
+//     24GROUND-P3: TrimSpace ran unconditionally, so a cited id that was itself admitted was never asked
+//     about and was answered with its trimmed neighbour.
+//   - the citation with surrounding whitespace removed. The model emits a citation inside prose and a
+//     trailing newline is not a different citation.
+//   - the LABEL unwrapped, and the unwrapped label trimmed. The product's own rendering handed back
+//     (24GROUND-P2), plus the same in-prose tolerance inside the delimiters.
+//
+// Nothing here invents: every candidate is filtered through Citable, so the codomain is exactly `known`.
+func resolutionCandidates(cite string, known KnownSet) []string {
+	var found []string
+	consider := func(candidate string) {
+		if !Citable(candidate, known) {
+			return
 		}
+		for _, seen := range found {
+			// Two forms landing on ONE chunk is agreement, not ambiguity: `"x"` and `TrimSpace("x")`
+			// are the same citation, and counting them twice would refuse every ordinary citation.
+			if seen == candidate {
+				return
+			}
+		}
+		found = append(found, candidate)
 	}
-	return "", false
+
+	consider(cite)
+	trimmed := strings.TrimSpace(cite)
+	consider(trimmed)
+	if inner, wrapped := unwrapCiteLabel(trimmed); wrapped {
+		consider(inner)
+		consider(strings.TrimSpace(inner))
+	}
+	return found
+}
+
+// unwrapCiteLabel is CiteLabel read backwards, and it is written from the SAME delimiter declaration so
+// the unwrap cannot come to know a bracket independently of the render. It reports wrapped=false for
+// anything that is not a label, including the empty label `[]` — which is not the rendering of any
+// citable id, since CitableID admits no blank one.
+func unwrapCiteLabel(s string) (inner string, wrapped bool) {
+	if len(s) <= len(citeOpen)+len(citeClose) {
+		return "", false
+	}
+	if !strings.HasPrefix(s, citeOpen) || !strings.HasSuffix(s, citeClose) {
+		return "", false
+	}
+	return s[len(citeOpen) : len(s)-len(citeClose)], true
 }
 
 // Validate checks EACH claim independently and returns every violation, in claim order.

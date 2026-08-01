@@ -34,6 +34,7 @@ import (
 	"superconductor/api/envelope"
 	"superconductor/api/grounding"
 	"superconductor/api/prompts"
+	"superconductor/core/opaque"
 	"superconductor/services/agent"
 	"superconductor/services/guard"
 	"superconductor/services/knowledge"
@@ -425,8 +426,27 @@ func (e *verbEngine) retrieveKnown(query string) (grounding.KnownSet, string) {
 	// that silently never reaches the model is a retrieval they end up debugging blind, and `docs/00` §5 says
 	// they cannot build software. This is the same operator-facing channel the boot sweep and the op-access
 	// engagement already report through.
+	//
+	// OPEN-FINDINGS 24SPILL-P1 (HIGH): THE ID AND THE REASON ARE WITHHELD FROM THIS CHANNEL, and the row
+	// names this site. A corpus chunk id IS a document identity — the row's class is "paths, filenames,
+	// chunk and document IDs, not only body text" — and `Reason` embeds a SECOND corpus-controlled id by
+	// construction (gates/known-set KS-3 is the whole subject of that). This log goes to superd's
+	// runDir/target.log, so before this change every ask that dropped a chunk wrote a document identity in
+	// plaintext outside the seal, on every ask, for as long as the box lives. That was never measured by
+	// G-OPLOG-c, which drives only the ingest path; it is the same defect one route over.
+	//
+	// WHAT THIS COSTS, STATED PLAINLY RATHER THAN GLOSSED. The rendering below no longer says WHICH chunk
+	// went quiet. I claim it costs the operator nothing they had: target.log is readable only with a
+	// terminal, and docs/00 §5 forbids a terminal — this was never their channel, which is 24INTENT-Q5's
+	// own point. It does cost a developer diagnosing on the box, and the handles are what is left of that.
+	// It does NOT weaken gates/known-set: `dropped` and its `Reason` are unchanged, and G-KS-c asserts on
+	// the DroppedChunk struct, not on this line. But KS-1(a)'s practical discharge now depends entirely on
+	// 24GUARD-P3 wiring `dropped` to the wire and the record (H-r43-1) — which was already true and was
+	// merely masked by a line the operator could not read.
 	for _, d := range dropped {
-		log.Printf("scd: corpus chunk %q NOT shown to the model — %s", d.ID, d.Reason)
+		log.Printf("scd: a corpus chunk was NOT shown to the model — its id and the reason are mission-derived "+
+			"and are withheld from this channel (24SPILL-P1): id %v, reason %v",
+			opaque.Wrap(d.ID), opaque.Wrap(d.Reason))
 	}
 	return known, ctxText
 }

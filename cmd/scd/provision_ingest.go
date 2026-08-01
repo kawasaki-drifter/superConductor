@@ -8,6 +8,7 @@ import (
 	"os/exec"
 	"path/filepath"
 
+	"superconductor/core/opaque"
 	"superconductor/services/knowledge"
 )
 
@@ -88,19 +89,50 @@ func (s *server) handleProvisionIngest(w http.ResponseWriter, r *http.Request) {
 		// carrying committed mission content — the prover SIGKILLed a writer in ingestion/corpus.py's exact
 		// shape and read the mission's document text back out of the surviving -wal.
 		serr := knowledge.ShredCorpusFile(tmpPath)
-		log.Printf("scd: provision/ingest REFUSED (fail-closed): %v\n%s", err, out)
+
+		// OPEN-FINDINGS 24SPILL-P1 (HIGH). WHAT STOOD HERE PRINTED `out` — the pipeline's ENTIRE
+		// CombinedOutput — onto this process's log, which superd hands to the child as fd 1 and fd 2
+		// (cmd/superd/main.go). That comes to rest in runDir/target.log: plaintext, mode 0644, on the volume
+		// carrying the sealed store and OUTSIDE it. The prover measured a classified document's full path
+		// there after this exact refusal — the DEFAULT provisioning path on a PDF corpus, no adversary — and
+		// no destruction the product has can reach it: crypto-shred destroys what is ENCRYPTED under the DEK,
+		// and services/operator/operator.go's shred enumerates three halves, none of them superd's run dir.
+		// A completed, honest zeroize leaves it byte-intact.
+		//
+		// `out` IS MISSION-DERIVED BY CONSTRUCTION, which is why it is withheld whole rather than scrubbed.
+		// It is the output of a program (scripts/ingest.sh -> ingestion/ingest.py) whose only input is the
+		// operator's corpus; a filter over it would be a scanner that has to be right about every future
+		// message the pipeline learns to print, and a scanner that misses reports success (docs/04 #3).
+		// Today it is ingest.py:193's text-only refusal carrying the document path; tomorrow it is a
+		// traceback. The type carries the decision (core/opaque): there is no format verb that prints it.
+		//
+		// THE OPERATOR STILL LEARNS WHICH DOCUMENT FAILED, and the two channels are correlated by handle.
+		// 24SPILL-P1's second resolution is "the operator gets a count and an opaque handle" on the
+		// diagnostic channel while the identity goes somewhere they can actually read — and docs/00 §5
+		// ("no terminal, ever") means target.log was never that place. The HTTP response below is: it is
+		// the UI's channel, it is not durable storage, and it is unchanged apart from the handle.
+		pipeline := opaque.Wrap(string(out))
+		log.Printf("scd: provision/ingest REFUSED (fail-closed): %v — the pipeline's own diagnostics are "+
+			"mission-derived and are NOT written to this channel (24SPILL-P1); the operator's copy is in the "+
+			"HTTP response: %v", err, pipeline)
 		if serr != nil {
 			// The refusal is the operator's news, but a REFUSED ingest that left mission plaintext behind is
 			// the more serious of the two and it must not be reported as a clean fail-closed 422 — that is
 			// the "refused, nothing written" claim the row proves false. Both are said, and the status is
 			// the one that means "this box is in a state you need to act on".
+			//
+			// serr is NOT withheld: ShredCorpusFile was pointed at tmpPath, which is
+			// <staging>/corpus.db.staging — a path this daemon composed from its own flags, identical on a
+			// blank box, and mission-derived in no sense. Withholding it would cost the operator the one
+			// sentence that says which destruction failed and buy nothing.
 			log.Printf("scd: provision/ingest REFUSED **AND** the partially-written plaintext corpus SURVIVED (24STAGE-P2): %v", serr)
-			http.Error(w, "ingest refused (fail-closed): "+lastLine(string(out))+
+			http.Error(w, "ingest refused (fail-closed) ["+pipeline.Handle()+"]: "+lastLine(pipeline.Reveal())+
 				" — AND the partially-written plaintext corpus survived its destruction, so mission content is "+
 				"readable on durable storage: "+serr.Error(), http.StatusInternalServerError)
 			return
 		}
-		http.Error(w, "ingest refused (fail-closed): "+lastLine(string(out)), http.StatusUnprocessableEntity)
+		http.Error(w, "ingest refused (fail-closed) ["+pipeline.Handle()+"]: "+lastLine(pipeline.Reveal()),
+			http.StatusUnprocessableEntity)
 		return
 	}
 	// Success: promote the temp corpus to the live staging path atomically.

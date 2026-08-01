@@ -152,7 +152,30 @@ func main() {
 	}
 	log.Printf("supervising %v out of %s", cfg.targetCmd, cfg.runDir)
 
-	sup := &supervised{cmd: cfg.targetCmd}
+	// The supervised child's diagnostic sink (24OPLOG-P1). Opened here, before the child exists, because
+	// the struct must be complete at construction: c.Stdout is an io.Writer, so a nil *os.File in that
+	// field is a non-nil interface over a nil pointer and exec would call Write on it.
+	//
+	// WHY A FILE UNDER THE RUN DIR AND NOT superd's OWN STREAM. gates/operator-log/CONTRACT.md §5 accepts
+	// either and declines to choose, but it names the trap: neither committed plist sets StandardErrorPath,
+	// so under launchd superd's own fd 2 is the null device too, and forwarding the child's output into it
+	// would move the discard one process up rather than end it — green gate, same lost bytes. A file the
+	// daemon owns survives that. Which sink the OPERATOR finally reads is fix property 2 of the row, it
+	// turns on which reading of docs/00 line 110 applies, and it is not mine: this is a copy that exists,
+	// not a claim that the operator has seen it.
+	//
+	// Same BR-7 guard as the flight record below, for the same reason and on the same boot path: a fifo at
+	// this name with no reader blocks open(2) in both directions, before there is a daemon to report it
+	// (24COST-P7). The Fatalf matches the flight record's — a supervisor that cannot preserve its child's
+	// diagnostics is precisely the condition this row forbids, so booting anyway would reinstate the
+	// finding silently, which is the shape of the defect rather than a tolerance of it.
+	targetLog, err := artefact.OpenAppend(filepath.Join(cfg.runDir, "target.log"), 0o644)
+	if err != nil {
+		log.Fatalf("opening supervised target log: %v", err)
+	}
+	defer targetLog.Close()
+
+	sup := &supervised{cmd: cfg.targetCmd, diag: targetLog}
 	gov := &governor{}
 
 	// The blue-green slot manager, built ONCE for the daemon's lifetime (never per-deploy). Auto-revert
@@ -333,6 +356,7 @@ func readProbe(runDir string) (probe, bool) {
 
 type supervised struct {
 	cmd  []string
+	diag *os.File // fd 1 and fd 2 of EVERY incarnation (24OPLOG-P1) — see spawn
 	mu   sync.Mutex
 	done chan struct{} // closed by the current incarnation's sole Wait goroutine when it exits
 }
@@ -342,6 +366,21 @@ type supervised struct {
 // group (no Setpgid) so the supervising group-kill reaps them at teardown.
 func (s *supervised) spawn() error {
 	c := exec.Command(s.cmd[0], s.cmd[1:]...)
+	// 24OPLOG-P1: a nil Stdout/Stderr here is NOT "inherit" — os/exec opens /dev/null for the child, so
+	// every log.Printf in the supervised service was discarded, including the honest-failure
+	// self-disclosures of 24STAGE-P1 and 24ZERO-P2. A fail-safe that announces "I may have failed" into the
+	// null device reports success. Measured on the production spawn: the child's inherited fd 2 stat-ed
+	// byte-identical in dev+ino to /dev/null.
+	//
+	// s.diag is an *os.File, and that is load-bearing rather than incidental: exec hands an *os.File to the
+	// child as a raw descriptor, with no copying goroutine. Any other io.Writer makes exec build a PIPE
+	// that something must then drain — which passes a descriptor check while still losing every byte, and
+	// wedges the child once the buffer fills. The concrete type is what makes that unavailable.
+	//
+	// One descriptor for the daemon's lifetime, shared by every incarnation and opened O_APPEND: spawn() is
+	// the Restart playbook's real effect and runs again on each restart, so restarts must accumulate rather
+	// than truncate, and there is no per-spawn open left to fail halfway.
+	c.Stdout, c.Stderr = s.diag, s.diag
 	if err := c.Start(); err != nil {
 		return fmt.Errorf("starting supervised target: %w", err)
 	}

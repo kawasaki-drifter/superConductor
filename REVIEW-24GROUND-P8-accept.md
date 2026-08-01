@@ -202,10 +202,19 @@ the builder's run** — `gates/D0`.
 ```
 --- FAIL: TestG09_CitedFindingIdsHaveLedgerRows (0.15s)
     G0.9 FAILED: 1 finding id(s) are cited in the tree with NO row in OPEN-FINDINGS.md:
-      `24GROUND-P9` cited in REPORT-24GROUND-P8-builder.md
+      <a ninth 24GROUND id> cited in REPORT-24GROUND-P8-builder.md
 --- FAIL: TestG03c_RunnerAppliesMutantsAndAssertsRed (243.59s)
       g09-cite-in-a-gate-contract.sh: INCONCLUSIVE — the gate was already failing on the UNMUTATED tree
 ```
+
+> **AMENDED 2026-08-01 (r44), and the amendment is the point, not a tidy-up.** The id itself is elided in
+> this block and in the two places below. It was quoted here verbatim while explaining why the gate was red;
+> the builder then took route (2) and un-minted the id from its own report (`H-b44-2`), which left **this
+> file as the only citation in the tree** and `gates/D0` red on the reviewer's prose alone. Route (2) applies
+> here for the same reason it applied there — *the class it gestures at was dissolved by the very commit
+> whose report minted it*, so there is no finding to file a row for — and it applies **to the reviewer's own
+> file** now that the residue is the reviewer's. The sentence is preserved; only the id-shaped token is not.
+> Full reasoning, and the gate-design limitation this exposed, in `REVIEW-24REC-P4-24REC-P5-gate.md` §4.
 
 The second is a **cascade of the first and the runner behaving correctly**: a gate that is red before its
 mutant certifies nothing, so `--apply-all gates/D0` refuses to report a pass. One id, one citation, one file.
@@ -213,7 +222,7 @@ mutant certifies nothing, so `--apply-all gates/D0` refuses to report a pass. On
 **IT LANDED AT `f7d915ce` — the builder's own report — and it was already red before I made a commit.**
 `git log -1 -- REPORT-24GROUND-P8-builder.md` is `f7d915ce`; the prover's `92209c53` sits on top of it; I
 started there. The citation is the hypothetical in b43 §1: *"Same class, opposite sign — and it would have
-been a `24GROUND-P9`."*
+been a &lt;ninth `24GROUND` id&gt;."*
 
 **THE BUILDER'S REPORT SAYS `gates/D0` GREEN IN 296.9s AND THAT MEASUREMENT WAS HONEST WHEN IT WAS TAKEN.** It
 was taken at `8fb2a4f9`, **before the report existed**. The report is what reds the gate.
@@ -292,9 +301,10 @@ a silently truncated contract.
   touched here because churning two accepted gate files during an acceptance run is how a mutant rots for a
   reason that is not a defect. **Nothing in the exam checks `gofmt` over `gates/`** — that is the hole, not
   the two files.
-- **`H-r43-3` — `gates/D0` IS RED AT HEAD AND NEITHER PARTY CAN GREEN IT ALONE.** `G0.9` wants a row for
-  `24GROUND-P9`; the id is a hypothetical in `REPORT-24GROUND-P8-builder.md` §1 (*"it would have been a
-  `24GROUND-P9`"*), describing the second failure direction of the deleted walk — **a real class the builder
+- **`H-r43-3` — `gates/D0` IS RED AT HEAD AND NEITHER PARTY CAN GREEN IT ALONE.** *(Ids elided 2026-08-01;
+  see the amendment note above.)* `G0.9` wants a row for a ninth `24GROUND` id; the id is a hypothetical in
+  `REPORT-24GROUND-P8-builder.md` §1 (*"it would have been a &lt;ninth id&gt;"*),
+  describing the second failure direction of the deleted walk — **a real class the builder
   reasoned about and then dissolved by deleting the walk**, so there may be nothing left to file. Routes, in
   the order I would take them: **(1) OPERATOR** files a row and closes it as dissolved-by-`24GROUND-P8`,
   which is what the gate asks for; **(2) BUILDER** rewrites its own sentence to name no id — permitted only

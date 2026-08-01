@@ -99,13 +99,23 @@ contract's first frozen clause and it is what makes the rest mean anything.
 - **G-REC-a1 permits a `question` row and requires none.** Its equality is over the kinds the driven
   operations produce; F5 stays a fork (see §5, amended).
 
-- **G-REC-f cannot see `/v1/worthalook` at all for this class, and that is a real narrowing.** Its
+- ~~**G-REC-f cannot see `/v1/worthalook` at all for this class, and that is a real narrowing.** Its
   discriminator is the edited answer TEXT, because the row's id, time and producer are AUTHENTIC — the
   attack is what the appliance is recorded as having SAID, so there is no fabricated identifier to look
   for. `/v1/worthalook` was measured answering 200 without the marker in its body while
-  `/v1/transparency` served it, so the arm reds on `/v1/transparency` alone. Whether worthalook LISTS the
-  tampered entry (by its genuine id) is not asked here and `24REC-P9`'s row does assert it; a gate for
-  that needs a per-surface identity the reviewer does not have without pinning the surface's shape.
+  `/v1/transparency` served it, so the arm reds on `/v1/transparency` alone.~~ **CORRECTED at acceptance
+  (`H-b48-2`, the builder's, and it is right): this describes the PRE-FIX world in the GREEN direction.**
+  The RED direction is unchanged and the narrowing was true when written — a surface that answers 200
+  without the marker cannot fail the `edited` test. What changed is that the fix routes both surfaces
+  through one refusal, so under it `/v1/worthalook` answers **503 in the same run** and the arm reads
+  **both** surfaces, which the acceptance run measured (`REPORT-24REC-P9` §4, and again in this round's
+  three mutant applications). So the honest statement is: *the arm's RED can only ever come from
+  `/v1/transparency`; its GREEN now covers both.* **This is the r45 law paid a second time in two rounds —
+  a gate's non-assertion rests on a justification, and nothing re-examines that justification after a fix
+  changes its premise.** It was caught here only because the builder read its own fix against this
+  paragraph and said so. Whether worthalook LISTS the tampered entry by its genuine id is still not asked;
+  a gate for that needs a per-surface identity the reviewer does not have without pinning the surface's
+  shape.
 - **G-REC-f does not pin the MECHANISM, and `24REC-P9` is explicit that the cost argument is NOT
   falsified here.** Unlike `24REC-P8`, this verdict is genuinely not already computed: making the writer
   call `VerifyRecord` is a full chain walk per append — the fork `b45` rejected on measured cost — and it
@@ -114,8 +124,14 @@ contract's first frozen clause and it is what makes the rest mean anything.
   per-read check are equally admissible. **The fix must not narrow to "also check row hashes on append":
   that is the same mistake one class further along.** The property is the RELATION between the two
   detectors.
-- **G-REC-f has NO MUTANT, and that is a rule rather than an omission: a mutant cannot be written against
-  a RED gate** (r38, `H-r38-4`). It becomes writable the moment the gate is green.
+- ~~**G-REC-f has NO MUTANT, and that is a rule rather than an omission: a mutant cannot be written against
+  a RED gate** (r38, `H-r38-4`). It becomes writable the moment the gate is green.~~ **DISCHARGED at
+  acceptance (r47): three, all certified RED.** `the-write-path-stops-asking-the-chain-question` (the
+  finding restored), `the-verified-prefix-is-trusted-unconditionally` (the amortisation's BOUND, not the
+  check — the builder asked for exactly this one and was right that it is the one that decides whether the
+  `PRAGMA data_version` dependency is gated or merely correct today, `H-b48-4`), and
+  `the-writer-gets-its-own-cheaper-walk` (the two detectors forked apart again, both present and both
+  looking fine — the RELATION, which is the property this gate states).
 - **THE AXIS THE UNIT HAD NEVER VARIED, recorded here so it is not lost.** `G-REC-c`, `-d` and `-e` all
   call the same `forge()` helper: the unit shipped ONE tamper class, and no arm anywhere edited a row in
   place. Three gates and six certified mutants were blind to `24REC-P9` for that reason alone, and **no
@@ -225,3 +241,4 @@ unit is accepted.
 | 2026-08-01 (acceptance) | **G-REC-d added, RED** | `24REC-P6` (HIGH) fix property 2, reviewer-lane by its own text. Satisfiability proven in a throwaway clone against a candidate monotonicity fix (**4/4 green there**) before landing; RED at `b03fdbc8` for the measured reason. **No mutant, and that is a rule not an omission: a mutant cannot be written against a RED gate** (r38, `H-r38-4`). |
 | 2026-08-01 (r46) | **G-REC-e's three mutants added; `--apply-all` 9/9 RED — the unit is DONE.** A FOURTH was written, measured and WITHDRAWN: widening `cmd/scd`'s publish to `err != nil` (the cheapest thing that satisfies arms 2 and 3, and exactly what arm 1 names) left the gate GREEN — VACUOUS. §3.1's *"arm 1 can only ever red"* is therefore MEASURED, not noted: the aborted client's cancellation never produces a failing `Append` on that path. `H-b47-1` is discharged by `gates/L2.2` `G-L2.2j` (both directions, against `VerifyRecord` as the oracle), which is where the builder said it belonged and where a `Store` may be constructed. **AND TWO OF THIS UNIT'S OWN MUTANTS HAD ROTTED SILENTLY**, both by the `24REC-P8` fix (`112712a1`) that landed after they were certified 6/6 at `dcd491df`: `grec-b` anchored on `return st.Append(ctx, e)`, which the fix split; `grec-c` deleted two lines out of `attestRecord` that the fix lifted into `publishRecordFault`. G-REC-b and G-REC-c had been certified by NOTHING at HEAD. Both re-authored and RED. |
 | 2026-08-01 (r46) | **G-REC-f added, RED; §3.1 gains four entries** | `24REC-P9` (HIGH), reviewer-lane by its own text, which states the property and instructs *"gate the PROPERTY and leave the mechanism to the builder"*. Measured RED at `2224ab8b` for the measured reason, with the control arm and the premise arm both GREEN in the same run — the same box refuses after a restart and serves 200 before one. **No mutant, and that is a rule not an omission** (r38). The reviewer had read `cmd/scd`'s publish at this round's G-REC-e acceptance before authoring this gate; the mitigation is that it names no product symbol and asserts no mechanism, and the limitation is recorded in `REVIEW-24REC-P9-gate.md` rather than left implicit. |
+| 2026-08-01 (r47 acceptance) | **G-REC-f's three mutants added; `--apply-all` 14/14 RED — the unit is DONE.** One of them, `the-verified-prefix-is-trusted-unconditionally`, exists to certify the fix's BOUND rather than its check: it deletes the `PRAGMA data_version` comparison and leaves `if prefix.valid {`, which is a one-line simplification that reads as a tautology, leaves every other gate in the tree green, and re-installs `24REC-P9` exactly. It reds. **That is `H-b48-4` (`data_version` is a driver behaviour the fix depends on and nothing in `gates/` names it) substantially discharged** — the dependency is now named in a file whose whole job is to fail when it is removed. **§3.1's `/v1/worthalook` narrowing CORRECTED** (`H-b48-2`, the builder's): true in the RED direction, stale in the GREEN one after the fix routed both surfaces through one refusal. |

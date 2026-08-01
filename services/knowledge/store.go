@@ -36,6 +36,7 @@ import (
 	"time"
 
 	"superconductor/api/envelope"
+	"superconductor/core/opaque"
 
 	// Pure-Go SQLite (no CGo): the core toolchain stays C-free and Python-free (docs/05 §3), which
 	// the self-heal reasoning depends on. FTS5 (BM25) and R-Tree are compiled in. The sqlite-vec
@@ -527,20 +528,78 @@ func (s *Store) Retrieve(ctx context.Context, q RetrieveQuery) ([]Chunk, error) 
 	for i := range out {
 		srcs, err := s.chunkSources(ctx, out[i].ID)
 		if err != nil {
-			return nil, fmt.Errorf("knowledge: loading per-source locators for chunk %q: %w", out[i].ID, err)
+			// The error is returned AS IT CAME. It is composed by the function that holds the identity, and
+			// composing it here — where out[i].ID is also in scope and `%q` is right there — is what
+			// 24SPILL-P4 measured. See corpusReadError below.
+			return nil, err
 		}
 		out[i].Sources = srcs
 	}
 	return out, nil
 }
 
+// corpusReadError is how the corpus read path reports a failure that was ABOUT a particular chunk, and it
+// exists so that a failure about an identity cannot be composed INTO a message naming it.
+//
+// OPEN-FINDINGS `24SPILL-P4` (prover pass 81), `gates/knowledge-spill/CONTRACT.md`. What shipped here was
+// `fmt.Errorf("… for chunk %q: %w", out[i].ID, err)` — one line, correct-looking, and the identifier is
+// composed into the message UNCONDITIONALLY, before anyone inspects the error. `cmd/scd` logs the errors of
+// this path whole and `cmd/superd` hands `cmd/scd` fd 1 and fd 2 pointing at `runDir/target.log`, so the
+// string comes to rest in plaintext on the volume that carries the sealed store and OUTSIDE it. Crypto-shred
+// destroys what is encrypted under the DEK; this is not, so a completed, honest zeroize leaves it byte-intact.
+//
+// WHY THE FIX IS HERE AND NOT AT THE CALL SITE THAT PRINTS IT. Builder round b50 closed this class by
+// sweeping `cmd/scd` for mission-derived values passed as FORMAT ARGUMENTS. It could not see this one,
+// because it is not a format argument — it is an error string, built in a library package and printed by a
+// caller with no idea what is inside it. A PERIMETER DEFINED OVER CALL SITES IS BLIND TO A VALUE THAT
+// ARRIVES WRAPPED IN AN ERROR. So the perimeter has to be a property of the VALUE, enforced where the value
+// is born, which is `H-b50-7`'s "at their source types" one package earlier than b50 placed it.
+//
+// WHAT IT DOES NOT CLAIM. `Chunk{ID, DocID, Provenance}` are `string` and are FROZEN
+// (`gates/knowledge-spill/CONTRACT.md` §3, `gates/known-set` §4), so nothing here stops a future
+// contributor writing `%q` of an id by hand — the compiler does not carry this the way it carries
+// `opaque.Ref` itself. What this does is make the composed-by-hand form the ODD one out: the read path has
+// one failure type, it takes the identity as a value it will withhold, and the ordinary way to report a
+// failure about a chunk no longer has a slot for its name.
+//
+// THE IDENTITY IS STILL RETURNED TO THE CALLER, and that is not a loophole — it is the requirement.
+// Retrieve's whole job is citation (`gates/L2.2` `G2.2e`); making the error clean by making the chunk
+// anonymous would break the product to green a gate.
+type corpusReadError struct {
+	// op is product-fixed prose — it names the OPERATION, is identical on a blank box, and is therefore
+	// outside core/opaque's perimeter by that package's own definition.
+	op string
+	// ref is the identity the operation was about. It renders as a count and a keyed handle; the operator
+	// correlates on the handle, and `Reveal` is the audited route for anyone who genuinely needs the value.
+	ref opaque.Ref
+	err error
+}
+
+func (e *corpusReadError) Error() string {
+	return fmt.Sprintf("knowledge: %s %v: %v", e.op, e.ref, e.err)
+}
+
+// Unwrap keeps errors.Is/As working through the withholding: the CAUSE is not withheld, only the identity.
+// An operator diagnosing this needs to know it was a missing table or an IO error, and that half is
+// product-fixed text from the driver.
+func (e *corpusReadError) Unwrap() error { return e.err }
+
+func corpusReadFailure(op, identity string, cause error) error {
+	return &corpusReadError{op: op, ref: opaque.Wrap(identity), err: cause}
+}
+
 // chunkSources reads the per-source locators for one chunk, accumulation-ordered (invariant (h); 24L24-F3C).
+//
+// It composes its own failures, because it is the function that HOLDS the chunk id — see corpusReadError.
+// Returning a bare driver error and letting the caller say which chunk it was about is exactly the shape
+// 24SPILL-P4 measured, and the caller's version of that line had the id in scope and a `%q` to hand.
 func (s *Store) chunkSources(ctx context.Context, chunkID string) ([]SourceRef, error) {
+	const op = "loading the per-source locators of a chunk"
 	rows, err := s.db.QueryContext(ctx,
 		`SELECT doc_id, loc_start, loc_end, loc_page
 		   FROM corpus_chunk_source WHERE chunk_id = ? ORDER BY seq`, chunkID)
 	if err != nil {
-		return nil, err
+		return nil, corpusReadFailure(op, chunkID, err)
 	}
 	defer func() { _ = rows.Close() }()
 
@@ -548,11 +607,14 @@ func (s *Store) chunkSources(ctx context.Context, chunkID string) ([]SourceRef, 
 	for rows.Next() {
 		var sr SourceRef
 		if err := rows.Scan(&sr.DocID, &sr.Locator.Start, &sr.Locator.End, &sr.Locator.Page); err != nil {
-			return nil, err
+			return nil, corpusReadFailure(op, chunkID, err)
 		}
 		out = append(out, sr)
 	}
-	return out, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, corpusReadFailure(op, chunkID, err)
+	}
+	return out, nil
 }
 
 // RetrieveQuery is a bounded read of the corpus. TopK is required.

@@ -133,8 +133,58 @@ leaks here.** It leaks a content digest. Three consequences, all load-bearing:
 **The reviewer does not edit `OPEN-FINDINGS.md`.** This section is the record; `REVIEW-r48-*.md` carries it
 to the operator.
 
-## 6. Change log (`docs/06` §3)
+## 6. `G-KSP-b` — A SECOND GATE JOINS A FROZEN UNIT, AND THE REASON IS THAT ITS PREDICATE IS A DIFFERENT PREDICATE
+
+*Added at reviewer round r49 against `OPEN-FINDINGS.md` `24SPILL-P7` (LOW on reach — mechanism CERTAIN and
+measured, trigger UNPROVEN in the field; prover pass 82; **OPEN · BUILDER — gate first: REVIEWER**).*
+
+| | |
+|---|---|
+| **`G-KSP-b`** | **No error returned by the corpus read path embeds the contents of a corpus CELL, in any role.** |
+
+**WHY THIS IS NOT A WIDENING OF `G-KSP-a`, AND THE DISTINCTION IS THE FINDING.** `G-KSP-a` asks *does the
+error name the CHUNK?* — it harvests the identifiers the product returned and searches for those, which is
+what makes it red on `24SPILL-P4` and what makes it a good gate. **A gate that asserts "the IDENTITY is
+absent" is satisfied by a line that discloses a CELL**, and no amount of care inside `G-KSP-a` would have
+changed that: the fix's predicate and the property's predicate are not the same predicate. `24SPILL-P7`'s
+own words for it — *the perimeter is a property of where a byte CAME FROM, not of the slot it occupies in a
+message* — are a different perimeter, so they are a different gate. The unit's §0 freeze is not disturbed:
+`G-KSP-a` is untouched, its assertions unchanged, its mutants unchanged.
+
+**THE TARGETS ARE DISCOVERED, NEVER NAMED.** Every INTEGER-declared column of every table the product
+created, from `sqlite_master` joined to `pragma_table_info`, poisoned one at a time with a corpus-shaped
+string, followed by the same ordinary ask. Naming `loc_start` would make the gate a restatement of today's
+schema, green the day a fourth locator field arrives.
+
+**⚠️ THIS GATE PLANTS, AND §3's "the gate does not write a corpus row itself" CLAUSE DOES NOT REACH IT —
+which is a limitation to state rather than a distinction to hide behind.** That clause exists because the
+IDENTIFIER under test must be the one the product composes. Here the value under test is a CELL, and there
+is no exported corpus write path on `Store` at all: ingestion writes the file directly, so the gate takes
+the privilege ingestion has. The prover said the same in the row and this contract repeats it rather than
+smoothing it: **no ingest has been measured producing a non-integer locator.** What licenses the plant is
+that nothing between the extractor and the INSERT enforces the type — `ingestion/corpus.py` annotates
+`loc_start: int` on a dataclass and Python does not enforce annotations at runtime — and that the path
+least likely to yield clean integers is the paginated/OCR (Docling) locator, which `docs/02` L2.4 marks
+LIVE and the suite exercises least. **The row is graded LOW on reach and this gate does not argue with the
+grade.** It asserts the mechanism, which is certain.
+
+**The clauses.** (1) The product's own clean path runs first and must return chunks. (2) Per cell, the
+poison is read back **out of the file** before the ask — a check-then-use must ask the same OBJECT, not the
+same NAME. (3) The gate FAILS as INCONCLUSIVE if nothing was plantable, or if no poisoned cell produced an
+error from the product. (4) A column that could not be poisoned is REPORTED as *not injectable*, never
+silently skipped. (5) The matrix is printed, pass or fail.
+
+**⚠️ A MEASURED WIDENING OF THE ROW, RECORDED BECAUSE THE REVIEWER DOES NOT EDIT `OPEN-FINDINGS.md`.** The
+row names `loc_start` and two arms. Measured at HEAD, **six columns across two tables disclose, in both
+frames**: `corpus_chunk.{loc_start,loc_end,loc_page}` through `Retrieve`'s own main scan (where there is no
+withholding at all), and `corpus_chunk_source.{loc_start,loc_end,loc_page}` through the per-source read
+(where b51's withheld identity and the disclosed cell appear in the SAME LINE). `corpus_chunk_source.seq`
+and `corpus_embedding.dim` are poisoned and stay clean, which is what makes the six mean something.
+
+## 7. Change log (`docs/06` §3)
 
 | date | change | reason |
 |---|---|---|
 | 2026-08-01 | created, `G-KSP-a`, RED at HEAD | `24SPILL-P4` (**OPEN · BUILDER**, gate first: REVIEWER). §0 records the after-the-code authoring; §5 records a measured correction to the row. |
+| 2026-08-01 | ACCEPTED — two mutants, both RED | reviewer round r49. `G-KSP-a` unchanged. |
+| 2026-08-01 | **added `G-KSP-b`, RED at HEAD** | `24SPILL-P7` (**OPEN · BUILDER**, gate first: REVIEWER), prover pass 82. A new row with a predicate `G-KSP-a` cannot express; §6 records why it joins this unit rather than widening the existing gate or standing alone. `G-KSP-a` is not reopened. |

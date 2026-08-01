@@ -186,6 +186,31 @@ The throwaway clones are **destroyed**. The builder gets the property, not the c
    because r34's law says to run the pending fix against the *whole* unit suite. Satisfiability was green
    and the round was one step from shipping a deadlock at the builder.
 
+## 8a. The baseline and the coverage delta
+
+**`just gates`, twice, quiescent: `51 ok / 2 FAIL / 0 skips`, and the two runs are SET-identical**
+(diffed as sorted package verdicts, not compared as counts). The 2 FAIL:
+
+- `gates/antipattern` — `TestA03_NoTestOnlyExports`, the standing governance-precedes-consumer ledger.
+  **A03 = 14 and the SET is unchanged** — I checked the fourteen symbols, not the number, because a count
+  that moves by one is exactly what gets waved through. I touched no Go product code this round.
+- `gates/D0` — **`TestG03s` ALONE.** Before this round `gates/D0` failed on `G0.3c` (the rot). **`G0.3c`
+  is now GREEN**; the only red left in the unit is the row that was just gated, which is builder lane.
+
+**`MISSING` set, diffed as SETS against `6a8fa275` in a `/tmp` clone (destroyed), tree-wide:**
+
+```
+gates/D0's line, before: G02h  G03c  G03p  G03p2  G03q  G03r  G03r2
+gates/D0's line, after:        G03c  G03p  G03p2              G03s
+  −4  TestG02h_  TestG03q_  TestG03r_  TestG03r2_     (mutants written; the rot re-aimed)
+  +1  TestG03s_                                        (newly gated, mutants owed at acceptance)
+   0  changes anywhere else in the tree — the other 10 MISSING lines are byte-identical
+```
+
+`TestG03q_` leaving that set is the rot being discharged, observed by `G0.3g` doing its job — the same
+instrument that put it there last round. **Tree-wide `--verify-applies` across every unit with mutants:
+no rot anywhere.**
+
 ## 8. `F-r35-2`'s sweep — RE-DERIVED, and deliberately NOT done in this round
 
 The builder reported **47 of 356**. I re-derived rather than inheriting the figure, at this HEAD:

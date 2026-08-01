@@ -2668,3 +2668,52 @@ and went to the newly-accepted unit. Class 1 is new and produced everything, so 
 + `services/guard` was covered by 79, the boot seam by this pass).* Toolchain go1.26.4, all verdicts RUN
 not READ. `/tmp/p80*` destroyed, all spawned processes reaped. See
 `AUDIT-FINDINGS-2026-08-01-PROVER80.md`.
+
+## 2026-08-01 — PROVER PASS 81 (`c74caac7`, out-of-loop, unit = builder round **b50**, PENDING REVIEW)
+
+Ran pass 69's law — **probe the PENDING fix before the reviewer gates it** — so the gate the reviewer authors
+is not shaped to what the builder already believes. **Two findings, both MEASURED, neither adversarial:**
+**`24SPILL-P5`** (MED, REVIEWER) — **`core/opaque`'s compiler-carried wall is bypassed by FIELD VISIBILITY**:
+29 render routes, **7 leak**, `Reveal` called by none of them, because `fmt` consults `Formatter` only when
+`value.CanInterface()` and that is false for a field reached through an unexported name. Zero live reach today
+(`Ref` is stored nowhere; both call sites pass it straight to `log.Printf`) — graded MED because `H-b50-7`,
+the builder's OWN stated durable fix ("`opaque.Ref` at their source types"), is exactly the step that walks
+into it, and the failure is silent. **The builder's control is a good one and still missed it: it enumerates
+nine VERBS and four CONTAINERS and holds field visibility fixed at EXPORTED in every container case** — r37's
+law verbatim, used offensively. I measured that the demanded property is SATISFIABLE (a closure-held value is
+clean on all the same routes) rather than demanding something unachievable. **`24SPILL-P4`** (LOW on reach,
+BUILDER) — **the class b50 closed at two call sites has a third member, and the sweep could not see it because
+it is not a format argument, it is an ERROR STRING**: `store.go:530` composes the chunk id into the error
+unconditionally and `verbs_prod.go:144` prints it whole onto `target.log`. Baseline ask clean; the leak
+measured under a DB-level fault in the per-source read. **Reach stated honestly — I tried the realistic
+trigger (200 races of ask-in-flight vs `Store.Close`, the zeroize/detach shape) and got 0, and recorded the
+failure**, which is what keeps the grade honest. **TRIPWIRES ALL FIVE EXECUTED IN THE LIVE TREE, none
+unreachable, no staleness:** seal `gates/provision-dek` ok 0.355s · sandbox `TestG12a_NetworkDeniedByEnforcement`
+**PASS 0.09s** · non-laundering `gates/L2.1` ok 0.307s + LIVE `TestG13b` PASS 1.82s / `TestG13e` PASS 1.55s ·
+append-only `gates/L2.2` ok 0.517s · loopback traversal `TestGStoreI_TraversalTagFailsClosed` PASS. ⚠️ **Pass
+80's tripwire-list gap is now sharper and is asked a second time: there is still NO tripwire for "no
+mission-derived plaintext outside the seal" — the property has produced three findings in two passes and is
+re-proven by nothing.** *Cleared (do not re-run blind):* **C1** the operator's QUERY TEXT cannot reach the
+channel — 11 adversarial `RetrieveQuery.Text` shapes (FTS operators, unbalanced parens, control bytes, 5 000
+terms, a 112 KB token) → 0 errors, `ftsQuery`'s quoting is total · **C2** the panic channel — no `ErrorLog` is
+set anywhere, but there is exactly ONE `panic()` on any served path and it carries no mission data · **C3** no
+direct `os.Stdout`/`fmt.Fprint` writer in `cmd/scd` and no logger at all in `services/`+`api/`+`core/`, so the
+builder's claim that the channel is exactly `cmd/scd`'s `log` is CORRECT · **C4** `ingestion/*.py` opens no log
+file of its own · **C5** `superd-boot.log` is not `24SPILL-P1` renamed — `cfg.targetCmd` is install-derived and
+no committed launcher passes `-mission-id` · **C6** the handle does not reinstate the finding. Probe classes
+(6): **⭐ CROSS THE FIX'S OWN AXIS WITH THE ONE ITS CONTROL HELD FIXED (new — produced §1; when a fix ships an
+exhaustive-looking control, find the axis it holds constant, because the author held it constant by not seeing
+it)** · **⭐ A PERIMETER DEFINED OVER CALL SITES IS BLIND TO VALUES THAT ARRIVE WRAPPED IN AN ERROR (new —
+produced §2; sweep the error strings of every library the process links, not the format arguments of the
+package the fix was written in)** · class-sweep the perimeter a fix's own comment states · trace a new artefact
+against the destruction perimeter · falsify a fail-safe by measuring what it cannot hold (and record the
+failure to reproduce) · prove the demanded property is satisfiable before demanding it. ⚠️ *Coverage: stayed on
+the newly-landed unit; §4b NOT run (pass 80 ran it, slower cadence, nothing in b50 changes the intent chain).*
+**Standing debt unchanged and now owed a THIRD time: `gates/L2.2`'s own append-only surface has been seen only
+through tripwire 4 since pass 78.** Findings rate did not fall (2 findings from 2 NEW classes), so this is not
+exhaustion. **I deliberately did NOT re-run b50's own evidence** (4/4 gates, 3 mutants, the differential rot
+census) — that is the reviewer's, and the prover agreeing with the loop is the failure this role exists to
+avoid. **Unreachable-by-prover, stated:** driving a full ask end-to-end against a LIVE model, which is the only
+probe that would measure b50's `verbs.go` fix as an EFFECT rather than as an obligation (`H-ks-5`, and the
+builder's own §5.2, from the other side). Toolchain go1.26.4, all verdicts RUN not READ. `/tmp/p81` destroyed,
+no spawned process outlived the pass. See `AUDIT-FINDINGS-2026-08-01-PROVER81.md`.

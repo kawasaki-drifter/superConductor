@@ -53,6 +53,61 @@ Ollama will use, chosen by measurement; it does not loosen any gate.
 | **G1.3b** | **the §2.3 swap, on a REAL Ollama model** | `ollama cp` a *different* model onto the reason tag (or point the manifest digest at the wrong blob); `Serve` must **REFUSE**. This is G1.1a proven against real Ollama storage, not a fixture blob. Restore after. |
 | **G1.3c** | the honest match | the genuine, unswapped model **serves** (G1.3b's both-half — a provider that refuses everything passes G1.3b vacuously). |
 | **G1.3d** | engine recorded, not switched | the manifest's `Engine` for `olmo3-instruct` is `gguf`; assert the provider does not override it and that `Engine` gates nothing (grep: no `if Engine ==` in a security path). |
+| **G1.3m** | **grounding is not a coin flip, observed more than once** | G1.3a's question, corpus and per-observation assertion — **R=3 independent cycles (fresh ingest + fresh boot) × K=3 asks each, all 9 grounded**, with the matrix printed on failure. RED at HEAD by design. |
+
+## Grounding is a property of the DISTRIBUTION, not of one draw — `24GROUND-P2`
+
+*Frozen 2026-08-01 for `OPEN-FINDINGS.md` row `24GROUND-P2` (HIGH, OPEN · REVIEWER, prover pass 68).
+`docs/00-PRODUCT.md` §2 (ANSWER) is the invariant; this contract owns only how it is observed.*
+
+`TestG13a` asks one question whose answer is in the ingested corpus and requires
+`class ∈ {measured, inferred}` — the 23-F2 tightening, already frozen. **MEASURED by the prover: 5
+FAIL in 9, 3 of 6 in complete isolation, `class="ungrounded"` on every failure, with the two
+assertions ahead of it — terminal `kind="answer"`, `producer.model` the real olmo3 — never firing.**
+The stack was up, the model was serving, the corpus was ingested; what varied is whether the ANSWER
+verb did its job. A single green execution of that gate was recorded as *"gates/L1.3 13/13 PASS
+live"*.
+
+- **The per-observation assertion is UNCHANGED and is not to be relaxed.** `ungrounded` against a
+  non-empty store whose text answers the question means grounding failed. What `24GROUND-P2` adds is
+  the number of OBSERVATIONS, never a softer verdict per observation. **A rate below 1 here would
+  weaken a frozen assertion under cover of strengthening the sampling** — the widened-control-eats-
+  the-narrow-one shape. (G1.3h asserts a rate legitimately: its subject is an admission threshold
+  over a fixture SET of different queries. This is one question, asked repeatedly.)
+- **Two axes, because the cause is deliberately not assumed.** A *cycle* is a fresh ingest and a
+  fresh boot; an *ask* is a fresh question into an already-serving stack. The prover declined to
+  diagnose (retrieval threshold? embedding nondeterminism? an ingest→index window `waitStatus` does
+  not cover? sampling?) and a gate shaped around one of those would be shaped around a guess. **The
+  gate prints the matrix**: rows uniform and differing between rows ⇒ per-cycle; mixed within a row
+  ⇒ per-ask. That is a discriminator handed to the builder, not a diagnosis.
+- **A broken box is a different finding.** `kind != "answer"` and a producer that is not the real
+  model are FIXTURE failures with their own messages. Without that, the first thing this gate would
+  do is misreport a stack that never came up as a grounding defect — which is the manual distinction
+  the prover had to make nine times.
+- **The gate may not be passed by making grounding worse.** A `measured` claim with no citation is a
+  hard failure, so a producer that classifies everything `measured` reds it rather than greening it.
+- **RED AT HEAD IS THE CORRECT STATE** (`docs/03` §3). At R=3 with the measured ≈50% per-cycle
+  failure it reds with probability ≈ 7/8.
+- **NOT GATED HERE, and it is the half that let this sit: the INSTRUMENT property.** *A live gate
+  whose subject is a sampled model may not be certified from a single execution* is general — every
+  "N/N PASS live" in the audit record is a one-sample claim about a distribution — and its home is
+  the audit regime (`docs/06` / `PROMPT-PROVE` §3's tripwire index, which already counts EXECUTED
+  observations via `--want`), not this unit. G1.3m makes it mechanical for the one property that has
+  already cost a HIGH finding; the general rule is recorded as owed and is stated in
+  `REVIEW-24RUN-P13-accept.md` §4. **`just gates` is `-tags gate` and cannot run G1.3m at all**, so
+  no round observes it — that is the same standing condition as the rest of this unit
+  (`justfile`: `unreachable-per-round`) and is not a reason to weaken the gate.
+
+### Mutant owed at acceptance (24GROUND-P2)
+
+| mutant | must red |
+|---|---|
+| one on **the builder's fix**, whatever makes grounding deterministic — perturbed so that a MINORITY of observations regress | `TestG13m_GroundingIsNotASingleDraw`. **The point of the gate is the repetition, so a mutant that breaks grounding OUTRIGHT does not discharge this**: it reds `G1.3a` too and certifies nothing that `G1.3a` did not already certify. It must be aimed at whatever the fix relies on to hold ACROSS draws |
+
+**And at acceptance the reviewer must read the `-v` output, not the exit code:** a green `G1.3m`
+must show three cycles that each completed, because "it did not finish" reading as "it held" is the
+class of failure this whole row is about. Livegate mutants are DEFERRED by `--apply-all`, so this
+one is certified by hand with `--apply`.
 
 ## Provisioning (the operator step the gate needs)
 
@@ -86,3 +141,4 @@ table was not.*
 | 2026-07-23 | **Strengthened G1.3b's refusal oracle** from "any non-200" to "503 + §2.3 mismatch signature" (shared `assertDigestRefusal`). | **OPEN-FINDINGS 23-F4.** A bare non-200 passes VACUOUSLY on a 501 (unprovisioned — the swap was never tested), 500, or 400. A §2.3 artefact mismatch is a 503 (`handleAsk` → `StatusServiceUnavailable`) whose body carries `hashes to X but … attests Y … refusing to serve (§2.3)`. Observed the exact shape live before tightening. |
 | 2026-07-23 | **G1.3a NOT tightened** (23-F2 accept-`ungrounded` deferred). | **OPEN-FINDINGS 23-F2 is coupled to unbuilt Phase-4 ingestion.** `wireVerbs`→`provisionedCorpus` reads an EMPTY knowledge store today, so `/v1/ask` returns `ungrounded` *honestly* — measured live: `class=ungrounded, model=olmo3-instruct:7b`. Rejecting `ungrounded` now would red G1.3a for the corpus-empty reason, conflating "grounding broken" with "nothing to ground against". The grounding effect can only be exercised once ingestion lands; the tightening waits for it. |
 | 2026-07-23 | **Contract claim flagged as unbuilt:** "an NVFP4 model → MLX engine … the binding is identical; only which layer is 'the model layer' differs." | Routed back to the builder (`REVIEW-L1.3-audit.md`). `inference.OllamaStore.resolveModelBlob` and `scripts/provision-loadout.sh` hardcode the gguf `application/vnd.ollama.image.model` mediaType; an nvfp4 model (weights sharded across `image.tensor` layers) resolves to no blob → `Available==false` → cannot be served or verified. The mlx SERVING path does not exist yet, which is why G1.3e parametrises over the engine LABEL, not two real engines. No gate change; the claim is aspirational until the store resolves an mlx weights layer. |
+| 2026-08-01 | **Added G1.3m** (`g13m_grounding_is_not_a_single_draw_test.go`, livegate): G1.3a's question, corpus and per-observation assertion, observed over **3 independent cycles × 3 asks**, all 9 required grounded, matrix printed on failure. **No existing gate changed — G1.3a is untouched and stays the single-draw observer.** | **OPEN-FINDINGS `24GROUND-P2`** (HIGH, prover pass 68, `58763342`). `TestG13a` returns `class="ungrounded"` against a corpus containing the answer, **5 runs in 9 — 3 of 6 in complete isolation, so neither load nor ordering** — while its two preceding assertions (terminal `kind="answer"`, real `olmo3` producer) never fire: the stack is up, the model is serving, the corpus is ingested, and what varies is whether the ANSWER verb grounds. **The gate was not blind; it fired. What failed was the READING** — one green execution recorded as *"13/13 PASS live"*, which for a gate whose subject is a sampled model is the difference between evidence and a lucky draw, and nothing in the regime required a second execution. Adding a gate to a frozen unit is legitimate here for the reason the two 24LOADOUT rows above give: the hole was exposed by an out-of-loop pass and is recorded per `docs/06` §3. The per-observation assertion is deliberately IDENTICAL to G1.3a's frozen one — only the number of observations changes — and the cause is deliberately NOT assumed, which is why the gate varies both the cycle and the ask and prints the matrix instead of picking a hypothesis. **RED at HEAD is the correct state** (`docs/03` §3, gate precedes fix). Owed mutant and the acceptance rule for it are in the section above. |

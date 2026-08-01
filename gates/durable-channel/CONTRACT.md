@@ -123,11 +123,45 @@ wrote its own evidence onto `target.log` would be planting the canary it then lo
 
 **Clause 4 — THE DETECTOR IS NOT LITERAL-ONLY.** Verbatim plus lower/upper hex, as in `gates/opaque`.
 
-**⚠️ AND THE FIX MUST NOT BE SILENCE.** Clause 2 makes a guardrail that stops logging by stopping degrading
-red on this gate rather than green, which is `docs/01` §6's fail-degraded-and-visible surviving the repair.
+**Clause 5 — THE FIX MUST NOT BE SILENCE.** Each degrade arm must write MORE to the channel than the
+product's ordinary, non-degraded arm writes through the same harness. **This clause replaces a prose
+warning, and the replacement is owed to a measurement the builder made against it** — see §8.
 
 **What this gate does NOT assert:** that the enumeration of triggers is complete, that either trigger is
-reachable at a particular rate, or that any log line must exist.
+reachable at a particular rate, or that the line must have any particular content. Clause 5 asserts that
+*something* is written and nothing about *what*: prose, a count, a handle, or the reply's shape are all
+green.
+
+## 4b. THE AMENDMENT, AND WHY IT IS THE REVIEWER'S DEBT AND NOT A WIDENING
+
+The clause above used to read:
+
+> **⚠️ AND THE FIX MUST NOT BE SILENCE.** Clause 2 makes a guardrail that stops logging by stopping
+> degrading red on this gate rather than green […]
+
+**That sentence was false, and round b52 proved it by measurement rather than by argument** (`REPORT b52`
+§3): it deleted `Screen`'s `g.log.Error(…)` call outright — the guard logs nothing — and `G-DUR-a` was
+GREEN. `Degraded` is set on the RETURNED STRUCT independently of whether anything was written; clause 2
+observes the flag, and the flag and the writing are two statements in a row. **A ⚠️ in a contract is not an
+assertion, and this unit's own §0 says the mitigation cannot be ignorance — it has to be construction.**
+
+**Why the cheapest green mattered more here than it would elsewhere.** `24GUARD-P3` (HIGH, **OPEN**)
+measured that the degrade event has no wire carrier at all: with the guard alive and with it dead, the SSE,
+`/v1/status`, `/v1/transparency` and `/v1/worthalook` are byte-identical. So this log line is the only
+channel on which a degraded answer is distinguishable from a screened-clean one, and a builder closing a
+spill row by deleting it would have taken `docs/01` §6's fail-degraded-**and-visible** out of the product
+with the exam applauding.
+
+**What clause 5 forbids, stated rather than discovered (r47).** It forbids moving the degrade announcement
+OFF this channel — including onto the operator's wire, which is where `24GUARD-P3` will probably put it.
+That is chosen, not overlooked: the red is a NOTIFICATION that the only carrier of a fail-degraded event is
+being removed, which is a reviewer's decision and not a side effect of a spill fix. It is the same shape as
+`G-DUR-b`'s red — not an accusation, a claim that nobody has looked — and it is amended with a recorded
+reason on the day a second carrier exists.
+
+**The discrimination names no mechanism and writes down no number.** It compares each degrade arm against
+the arm where the product is known to be silent, through the same harness, so the child test binary's own
+output is on both sides.
 
 ## 5. `G-DUR-b` — the census, and why it is an UPPER BOUND
 
@@ -155,10 +189,18 @@ this gate red, and a gate that reds on the fix it exists to demand is a gate tha
 - a package **leaving** it is reported in the log and passes.
 
 **`services/guard` IS DECLARED AT HEAD, AND THAT IS NOT AN ENDORSEMENT.** The census asks WHO, not WHAT; the
-WHAT is `G-DUR-a`'s, and it is red. Declaring the guard is what keeps the two gates independent, so that a
-builder who fixes the payload without removing the producer is green on both, and a builder who removes the
-producer is green on both. The entry says so in its own text and asks to be deleted when `G-DUR-a` goes
-green.
+WHAT is `G-DUR-a`'s. Declaring the guard is what keeps the two gates independent, so that a builder who fixes
+the payload without removing the producer is green on both, and a builder who removes the producer is green
+on both.
+
+**⚠️ AND THE ENTRY'S ORIGINAL TEXT — "this entry should be deleted when `G-DUR-a` goes green" — WAS WRONG.**
+`G-DUR-a` is green at b52 and `services/guard` is still a producer, because the fix withheld the PAYLOAD
+rather than removing the PRODUCER, which is the branch this section explicitly allows two paragraphs up.
+**Deleting the entry would make the NEXT `slog` call in that package invisible**, which is the exact failure
+the census exists to prevent. `H-b52-7` is the builder's, and it is right; the entry's reason text is
+corrected at r50 and the entry stays. The reviewer wrote an instruction that contradicted the reviewer's own
+argument in the same section — recorded because a wrong instruction inside a mechanism built to catch wrong
+instructions is worth more as a record than as a quiet edit.
 
 **What a red on this gate means, and it is not an accusation.** It is the claim that **nobody has looked** at
 what a new producer writes. The builder does not edit the gate (`docs/03` §3), and that is the point: a new
@@ -182,3 +224,5 @@ producer of durable plaintext is a reviewer's decision, taken once, in writing.
 | date | change | reason |
 |---|---|---|
 | 2026-08-01 | created, `G-DUR-a` (RED at HEAD) + `G-DUR-b` (GREEN at HEAD, one mutant) | `24SPILL-P6` (**OPEN · BUILDER**, gate first: REVIEWER). §0 records the after-the-code authoring and its mitigation. |
+| 2026-08-01 (r50) | **`G-DUR-a` clause 5 added**: each degrade arm must write more than the ordinary arm. §4b is the reason. | The ⚠️ prose it replaces was measured FALSE by the builder (`REPORT b52` §3 — deleting `Screen`'s log call left the gate green). A gate change at acceptance, on a hole the acceptance itself exposed; `docs/03` §4. |
+| 2026-08-01 (r50) | `declaredProducers["superconductor/services/guard"]` reason text corrected; **the entry is NOT deleted** | `H-b52-7`. The fix withheld the payload without removing the producer, which §5 allows; the entry's own instruction to delete itself contradicted §5 and would have blinded the census to the next `slog` call in that package. |

@@ -264,6 +264,73 @@ func TestGDURa_NoBytesFromOutsideTheApplianceReachTheDurableChannelUnwithheld(t 
 		t.Fatalf("G-DUR-a INCONCLUSIVE: not one arm reached the degrade path.")
 	}
 
+	// --- CLAUSE: THE FIX MUST NOT BE SILENCE — AN ASSERTION, NOT A WARNING. -----------------------
+	//
+	// AMENDED AT ACCEPTANCE (r50), ON THE BUILDER'S OWN MEASUREMENT. `CONTRACT.md` §4 ended with
+	// "⚠️ AND THE FIX MUST NOT BE SILENCE", and round b52 measured that sentence to be PROSE: it deleted
+	// `Screen`'s `g.log.Error(…)` call outright — the guard logs nothing at all — and this gate stayed
+	// GREEN. The reason is that `Degraded` is set on the RETURNED STRUCT independently of whether anything
+	// was written, so clause 2 above observes the flag and not the writing. A builder could therefore
+	// "fix" 24SPILL-P6 by deleting one line, which is the cheapest green there is and which leaves the
+	// appliance with no signal at all: `24GUARD-P3` (HIGH, OPEN) measured that the degrade event has no
+	// wire carrier — the SSE, /v1/status, /v1/transparency and /v1/worthalook are byte-identical with the
+	// guard alive and dead — so TODAY THIS LOG LINE IS THE ONLY CHANNEL ON WHICH A DEGRADED ANSWER IS
+	// DISTINGUISHABLE FROM A SCREENED-CLEAN ONE.
+	//
+	// THE DISCRIMINATION IS SELF-CALIBRATING AND NAMES NO MECHANISM. It compares each degrade arm against
+	// the arm where the product is KNOWN to be silent — the ordinary readable verdict — through the same
+	// harness, so the child test binary's own "PASS\n" is on both sides of the comparison and no byte count
+	// is written down here. What it asserts is that the degrade path WROTE SOMETHING the ordinary path did
+	// not. It says nothing about what: prose, a count, a handle, or a shape are all green.
+	//
+	// ⚠️ AND WHAT IT FORBIDS, STATED RATHER THAN DISCOVERED (r47). It forbids moving the degrade
+	// announcement OFF this channel — including onto the operator's wire, which is where `24GUARD-P3` will
+	// probably put it. That is deliberate: this unit owns what reaches the durable channel, and a signal
+	// that is the only carrier of a fail-degraded event must not leave it as a side effect of a builder
+	// closing a spill row. The red is the NOTIFICATION, and the reviewer amends this clause with a recorded
+	// reason the day a second carrier exists — which is the same shape as `G-DUR-b`'s red: not an
+	// accusation, a claim that nobody has looked.
+	silent := -1
+	for i, o := range outcomes {
+		if arms[i].wantDegraded || arms[i].control {
+			continue
+		}
+		if silent < 0 || o.bytes < silent {
+			silent = o.bytes
+		}
+	}
+	if silent < 0 {
+		t.Fatalf("G-DUR-a INCONCLUSIVE: no arm exercises the product's ORDINARY, non-degraded path, so there is\n" +
+			"no baseline to measure silence against and the anti-silence clause below asserts nothing.")
+	}
+	var mute []outcome
+	for i, o := range outcomes {
+		if arms[i].wantDegraded && o.bytes <= silent {
+			mute = append(mute, o)
+		}
+	}
+	if len(mute) > 0 {
+		var m strings.Builder
+		for _, o := range mute {
+			fmt.Fprintf(&m, "  arm %q wrote %d bytes; the ordinary non-degraded arm wrote %d\n", o.name, o.bytes, silent)
+		}
+		t.Errorf("G-DUR-a FAILED (THE FIX IS SILENCE): %d ARM(S) TOOK THE PRODUCT'S DEGRADE PATH AND WROTE NOTHING\n"+
+			"TO THE DURABLE DIAGNOSTIC CHANNEL BEYOND WHAT THE ORDINARY PATH WRITES.\n\n%s\n"+
+			"THIS GATE EXISTS TO DEMAND A WITHHOLDING, AND A DELETION IS NOT A WITHHOLDING. Every other clause\n"+
+			"here asserts an ABSENCE — that the guard host's bytes are not on the volume — and an absence is\n"+
+			"satisfied perfectly by a product that has stopped speaking. Round b52 measured exactly that against\n"+
+			"the earlier version of this gate: deleting `Screen`'s log call left it green.\n\n"+
+			"AND SILENCE COSTS MORE HERE THAN IT WOULD ELSEWHERE. `24GUARD-P3` (HIGH, OPEN) measured that the\n"+
+			"degrade event has NO WIRE CARRIER: with the guard alive and with it dead, the SSE, `/v1/status`,\n"+
+			"`/v1/transparency` and `/v1/worthalook` are byte-identical. `ScreenOutcome.Degraded` is a flag SET\n"+
+			"and never DELIVERED. So this line is the only place a degraded answer is distinguishable from a\n"+
+			"screened-clean one, and `docs/01` §6 is fail-degraded AND VISIBLE — never silent fail-open.\n\n"+
+			"WHAT WOULD MAKE THIS GREEN. Anything at all on the channel that the ordinary path does not write:\n"+
+			"product-fixed prose, a count, an opaque handle, the shape of the reply. What will not is removing\n"+
+			"the diagnostic to remove the leak.",
+			len(mute), m.String())
+	}
+
 	var leaks []outcome
 	for _, o := range outcomes {
 		if o.leaked {
@@ -374,10 +441,14 @@ func TestGDURhelperDrivesTheRealGuardrail(t *testing.T) {
 var declaredProducers = map[string]string{
 	"superconductor/cmd/scd": "the supervised child itself: 26 log.Printf diagnostics, 24OPLOG-P1's own subject. " +
 		"Its payload is what 24SPILL-P1/P4 fixed and what gates/operator-log G-OPLOG-c observes at the effect.",
-	"superconductor/services/guard": "24SPILL-P6, OPEN · BUILDER. slog.Default() at content.go, writing the " +
-		"guard model's reply and the guard host's response body. DECLARED SO THE CENSUS IS HONEST AT HEAD, " +
-		"NOT BECAUSE IT IS ALLOWED — G-DUR-a is red on what it writes, and this entry should be deleted when " +
-		"that goes green.",
+	"superconductor/services/guard": "24SPILL-P6, FIXED at b52. slog.Default() at content.go still writes the " +
+		"degrade event, and every byte the guard HOST sends now reaches it inside an opaque.Ref " +
+		"(guardHostError), so what this producer puts on the volume is product-fixed prose plus a count and " +
+		"a keyed handle. G-DUR-a is green on it, and the anti-silence clause keeps the line from simply " +
+		"disappearing. ⚠️ THE ENTRY STAYS, AND ITS ORIGINAL TEXT WAS WRONG TO SAY OTHERWISE (H-b52-7, the " +
+		"builder's, and it is right): the fix withheld the PAYLOAD without removing the PRODUCER, which §5 " +
+		"of the contract explicitly allows — deleting the entry would make the NEXT slog call in this " +
+		"package invisible, which is the exact failure this census exists to prevent.",
 }
 
 type producerHit struct {

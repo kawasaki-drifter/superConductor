@@ -58,7 +58,7 @@ if [ "$(grep -cF 'for _, label := range labels {' "${f}")" != "1" ]; then
 fi
 
 BEFORE='survivor[i], survivorFound[i] = grounding.ResolveCitation(c.ID, kept)' \
-AFTER='_ = c // MUTANT g-ks-e-walk-the-chain: the derivation walk answers the record'"'"'s claim
+AFTER='_ = c // MUTANT g-ks-e-walk-the-chain: the derivation walk answers the claim
 		for at := canonicalOf[i]; at != ""; {
 			if shown(at) {
 				survivor[i], survivorFound[i] = at, true
@@ -79,7 +79,7 @@ grep -qF 'MUTANT g-ks-e-walk-the-chain' "${f}" || {
     echo "g-ks-e-walk-the-chain: marker absent" >&2; exit 1; }
 # THE SUBSTITUTION LANDED WHERE IT WAS AIMED, AND THE WALK IS REALLY THERE.
 if [ "$(grep -cF 'survivor[i], survivorFound[i] = at, true' "${f}")" != "1" ]; then
-    echo "g-ks-e-walk-the-chain: the walk'"'"'s naming was not written exactly once" >&2
+    echo "g-ks-e-walk-the-chain: the walk naming was not written exactly once" >&2
     exit 1
 fi
 if [ "$(grep -cF 'for at := canonicalOf[i]; at != ""; {' "${f}")" != "1" ]; then

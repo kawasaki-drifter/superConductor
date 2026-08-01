@@ -74,9 +74,10 @@ go test -tags gate -count=1 -p 1 ./gates/superd/ ./gates/superd-deploy/
 
 Three perturbations. **All three were re-measured in an isolated `/tmp` clone pinned to `66229893`**, each
 with a guard that re-greps the perturbation *after* the run — because the first pass was taken in the live
-tree while a concurrent process was reverting tracked files (`H-b49-1`), and a revert would have restored
-the working fix and produced a false GREEN. The numbers below are the isolated ones; the live-tree pass
-agreed with them in all three cases.
+tree while my own `just gates` was reverting dirty tracked files underneath it (`H-b49-1`), and a revert
+would have restored the working fix and produced a false GREEN. **The numbers below are the isolated,
+guard-verified ones**; the live-tree pass agreed with them in all three cases, but I could not have known
+that without re-running.
 
 | # | perturbation | measured (isolated, guard-verified) |
 |---|---|---|
@@ -95,8 +96,10 @@ never reason it. Comments are not evidence.)*
 The comment is now the claim that survives measurement: a copy goroutine holds the child's bytes **in
 superd's address space** between write and flush, so a superd that is killed takes them with it. A raw
 descriptor makes the child's output independent of its supervisor's liveness — which is the entire point
-of keeping a dying appliance's diagnostics. Commit `572052be`'s successor records the correction with the
-measurement.
+of keeping a dying appliance's diagnostics (`a7dd09db`). A second pass (`66229893`) then bounded the
+`StderrPipe` paragraph too: it had carried one clause past the evidence — *"the child wedges once the
+buffer fills"* — which I did **not** measure, because the probe writes one short line far below the pipe
+buffer. It now says where the measurement stopped.
 
 **P2b is `CONTRACT.md` §6's predicted mutant, confirmed live before the reviewer writes it.** It is the
 one that shows why the descriptor and the delivery had to be two gates: the descriptor arm cannot see it.

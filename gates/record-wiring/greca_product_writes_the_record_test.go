@@ -85,18 +85,49 @@ func TestGRECa_ProductWritesTheRecord(t *testing.T) {
 
 	after := getRows(t, base, "/v1/transparency", token)
 
-	// --- a1 — one completed operation leaves exactly one row (24REC-P4 fix property 1). -------------
+	// --- a1 — one completed operation leaves exactly one row OF ITS OWN KIND (24REC-P4 fix property 1). --
+	//
+	// AMENDED AT ACCEPTANCE, and it is a correction of the REVIEWER's error, found by the builder (H-b45-2;
+	// he is right, and he built to the gate as written rather than routing around it, which is the channel
+	// working). This was `len(after)-len(before) != drivenOperations` — a bare TOTAL — while CONTRACT.md §5
+	// said in writing that F5 (*is the QUESTION in the row?*) was NOT GATED and was the operator's fork.
+	// It was gated, in the negative: an ask that recorded its question AND its answer reds a bare-total
+	// equality, so this assertion RED-ED THE PRODUCT FOR DOING WHAT docs/01 ASKS FOR — *"every question,
+	// answer, citation set, computation and report"* — and that is measurably what stopped F5 being built
+	// this round. docs/01 outranks this gate and the contract both.
+	//
+	// THE EQUALITY IS NOT WEAKENED, IT IS SCOPED. It is what catches a best-effort writer that silently
+	// drops a row, and a writer that leaves several rows per operation, so it stays an equality — now over
+	// the kinds the driven operations actually produce. The escape it opens is exactly one kind wide:
+	// `question`, which `envelope.Kind`'s closed set already reserves (api/envelope/envelope.go:31 — *"what
+	// it was asked, what it answered, what it reported, what it computed"*), so no wire or envelope field
+	// need be invented for F5 after all. A row of ANY OTHER kind still reds, which is what stops this being
+	// a smaller gate wearing a repair's clothes.
 	t.Run("GRECa1_one_row_per_completed_operation", func(t *testing.T) {
-		if grew := len(after) - len(before); grew != drivenOperations {
+		for i, row := range after {
+			switch k := kindOf(row); k {
+			case "answer", "report", "question":
+			default:
+				t.Fatalf("G-REC-a1 FAILED: transparency row #%d carries kind %q, which is not one of the kinds\n"+
+					"the driven operations can legitimately produce (`answer`, `report`, or the `question` row\n"+
+					"docs/01 names for an ask). envelope.Kind is a CLOSED set of four in the core and a pack\n"+
+					"extends it deliberately rather than passing any string (api/envelope). A row whose kind is\n"+
+					"none of these is the audit surface asserting something the appliance did not do.\nrow: %s",
+					i, k, rowText(row))
+			}
+		}
+		servedBefore := countKind(before, "answer") + countKind(before, "report")
+		servedAfter := countKind(after, "answer") + countKind(after, "report")
+		if grew := servedAfter - servedBefore; grew != drivenOperations {
 			t.Fatalf("G-REC-a1 FAILED: %d operations completed and were SERVED over the wire, and the record\n"+
-				"grew by %d rows (%d -> %d).\n\n"+
+				"grew by %d `answer`/`report` rows (%d -> %d).\n\n"+
 				"docs/01: the record is *what the system has done* — *every question, answer, citation set,\n"+
 				"computation and report* — and *the memory and the audit trail at once*. An appliance that\n"+
 				"answers and records nothing has an audit trail that can never be anything but empty: with no\n"+
 				"production writer, EMPTY IS THE RECORD'S FIXED POINT. Two authenticated operator surfaces are\n"+
 				"permanently [], and four rounds of tamper-evidence protect a table with no rows.\n\n"+
 				"Until a production path appends the served envelope, this is correctly RED (24REC-P4).",
-				drivenOperations, grew, len(before), len(after))
+				drivenOperations, grew, servedBefore, servedAfter)
 		}
 	})
 
@@ -205,4 +236,29 @@ func TestGRECa_ProductWritesTheRecord(t *testing.T) {
 			}
 		}
 	})
+}
+
+// kindOf reads a served row's `kind`. An undecodable or absent kind returns "", which a1's closed-set
+// switch reds — an audit row whose kind cannot be read is not an audit row, and must never fall through
+// as "some kind I am not checking".
+func kindOf(row map[string]json.RawMessage) string {
+	raw, ok := row["kind"]
+	if !ok {
+		return ""
+	}
+	var k string
+	if err := json.Unmarshal(raw, &k); err != nil {
+		return ""
+	}
+	return k
+}
+
+func countKind(rows []map[string]json.RawMessage, kind string) int {
+	var n int
+	for _, row := range rows {
+		if kindOf(row) == kind {
+			n++
+		}
+	}
+	return n
 }

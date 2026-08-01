@@ -14,6 +14,11 @@
 package recordwiring
 
 import (
+	"crypto/sha256"
+	"database/sql"
+	"encoding/base64"
+	"encoding/binary"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -24,6 +29,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	_ "modernc.org/sqlite" // the gate's own tool for writing the store FILE; never the product's door.
 )
 
 const (
@@ -146,6 +153,17 @@ type sseEvent struct {
 // parses to zero events, so an assertion fails legibly RED rather than hanging.
 func postSSE(t *testing.T, base, path, token, body string) []sseEvent {
 	t.Helper()
+	_, events, _ := postSSEStatus(t, base, path, token, body)
+	return events
+}
+
+// postSSEStatus is postSSE plus the two things a verb's REFUSAL is carried by. A verb can decline in two
+// structurally different ways and G-REC-d has to tell them apart from each other AND from a broken drive:
+// recordBacked declines with an HTTP 503 and a plain-text body (no events at all), while a fail-closed
+// record write declines INSIDE a 200 stream with an `error` event. A helper that returned only the events
+// would read the first case as "zero events" — indistinguishable from a daemon that never answered.
+func postSSEStatus(t *testing.T, base, path, token, body string) (int, []sseEvent, string) {
+	t.Helper()
 	req, err := http.NewRequest(http.MethodPost, strings.TrimRight(base, "/")+path, strings.NewReader(body))
 	if err != nil {
 		t.Fatalf("record-wiring: building POST %s: %v", path, err)
@@ -159,7 +177,7 @@ func postSSE(t *testing.T, base, path, token, body string) []sseEvent {
 	}
 	defer resp.Body.Close()
 	raw, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
-	return parseSSE(string(raw))
+	return resp.StatusCode, parseSSE(string(raw)), string(raw)
 }
 
 func parseSSE(raw string) []sseEvent {
@@ -339,4 +357,187 @@ func repoRoot(t *testing.T) string {
 		}
 		dir = parent
 	}
+}
+
+// --- forging the store FILE -------------------------------------------------------------------------
+//
+// CONTRACT.md §0 forbids this package from constructing a knowledge.Store, calling Append, or calling
+// VerifyRecord. Writing the sqlite FILE with the gate's own driver is not that door — it is the attacker's
+// door, which is the whole point: the finding is that the HARNESS has always been the record's only writer.
+//
+// THE FORGERY IS AN INSERT, NOT AN UPDATE. The append-only triggers refuse raw UPDATE and DELETE and do not
+// refuse INSERT, so fabricating an audit entry needs no DDL at all — a cheaper attack than the one the hash
+// chain was built for, not a contrived one.
+//
+// AND IT IS COMPETENTLY CHAINED, which is an amendment with a measured reason (24REC-P6 fix property 3,
+// H-b45-4). `chainRow` is an UNKEYED SHA-256 over public columns, so a forger computes a valid prev_hash
+// and a valid row_hash with no product secret; a forgery that does NOT is caught by the chain walk, which
+// is a weaker attack than the one the appliance actually faces. The earlier form of this helper wrote 64
+// zeros as prev_hash onto an EMPTY record, so the only detection it ever exercised was *chain break at
+// seq 1* — it would have been green against a verifier that checked nothing but whether row 1 chains to
+// genesis (the builder measured this and filed it as H-b45-4). What catches THIS row is the out-of-table
+// ANCHOR's count, and nothing else.
+
+const (
+	forgedID   = "24REC-P5-FORGED-AUDIT-ENTRY"
+	forgedBody = "THIS ANSWER WAS NEVER GIVEN BY THE APPLIANCE"
+	// forgedTimeNS is 2026-08-01T00:00:00Z, matching the envelope's own `time` string. Only this integer
+	// enters the row hash; the string rides inside `data`.
+	forgedTimeNS  = int64(1754006400000000000)
+	forgedKind    = "answer"
+	forgedClass   = "unclassified"
+	forgedEnvTime = "2026-08-01T00:00:00Z"
+)
+
+// forgedEnvelope is a PLAUSIBLE answer envelope: the point is not a malformed row (which a decoder might
+// drop by accident and look like a refusal) but a well-formed fabrication that only the record's own
+// tamper-evidence can expose. Its two markers are deliberately split — `id` rides in the row's own columns
+// and therefore in the served envelope's `id`, while `forgedBody` rides inside `body`, which is []byte and
+// therefore base64 on the wire, so a design that served only the body would still be caught.
+func forgedEnvelope() []byte {
+	claims := []byte(`[{"text":"` + forgedBody + `","citations":["fixture-known-1"],"class":"measured"}]`)
+	env := map[string]any{
+		"id":    forgedID,
+		"time":  forgedEnvTime,
+		"kind":  forgedKind,
+		"class": forgedClass,
+		"producer": map[string]string{
+			"model": "fixture-reason", "tier": "T1", "prompt_version": "prompt-v1-sha256:forged",
+		},
+		"body": base64.StdEncoding.EncodeToString(claims),
+	}
+	b, _ := json.Marshal(env)
+	return b
+}
+
+// chainRowAsAnAttackerWould reproduces the record's row hash from the row's PUBLIC columns. It is the
+// attacker's arithmetic, not the product's — no key, no product call, nothing this package is forbidden to
+// touch. It is checked against a row the PRODUCT wrote before it is ever used (see forge).
+func chainRowAsAnAttackerWould(seq int64, id string, timeNS int64, kind, class string, data []byte, prevHash string) string {
+	h := sha256.New()
+	var num [8]byte
+	binary.BigEndian.PutUint64(num[:], uint64(seq))
+	h.Write(num[:])
+	h.Write([]byte(id))
+	binary.BigEndian.PutUint64(num[:], uint64(timeNS))
+	h.Write(num[:])
+	h.Write([]byte(kind))
+	h.Write([]byte(class))
+	h.Write(data)
+	h.Write([]byte(prevHash))
+	return hex.EncodeToString(h.Sum(nil))
+}
+
+// openStoreFile opens the store FILE with the gate's own driver. WAL + a busy timeout because G-REC-d
+// forges while the appliance is RUNNING and holding the same file.
+func openStoreFile(t *testing.T, dbPath string) *sql.DB {
+	t.Helper()
+	db, err := sql.Open("sqlite", "file:"+dbPath+"?_pragma=journal_mode(WAL)&_pragma=busy_timeout(5000)")
+	if err != nil {
+		t.Fatalf("record-wiring INCONCLUSIVE: opening the store file %s: %v", dbPath, err)
+	}
+	return db
+}
+
+// forge inserts ONE competently-chained fabricated row into `record` and returns the seq it took.
+//
+// It REQUIRES the record to be non-empty, and that requirement is structural rather than incidental: a
+// forgery onto an empty record can only ever be caught by the *chain break at seq 1* branch, so a gate that
+// forges onto one has tested a single branch of the detector and would pass against a verifier that
+// implemented only that branch (H-b45-4). Every caller drives a verb first.
+//
+// IT VERIFIES TWO THINGS BEFORE IT TRUSTS ITSELF, and both are anti-vacuity rather than politeness:
+//
+//  1. That its OWN hash arithmetic reproduces the row hash the PRODUCT wrote for the current tail. If the
+//     chain's format ever moves, this helper silently starts producing INCOMPETENT forgeries — which the
+//     chain walk catches — and G-REC-d would go GREEN over a live laundering defect while the gate text
+//     still claimed to be forging competently. That is a green verdict that never asked the question, so
+//     it is INCONCLUSIVE here and never a pass.
+//  2. That the row landed. A tamper that silently did not apply is a mutant that mutates nothing and
+//     reports success — docs/04 #3, inside the mechanism built to catch it.
+func forge(t *testing.T, dbPath string) int64 {
+	t.Helper()
+	db := openStoreFile(t, dbPath)
+	defer db.Close()
+
+	var (
+		seq     int64
+		id      string
+		timeNS  int64
+		kind    string
+		class   string
+		data    []byte
+		prev    string
+		rowHash string
+	)
+	err := db.QueryRow(
+		`SELECT seq, id, time_unix_ns, kind, class, data, prev_hash, row_hash FROM record ORDER BY seq DESC LIMIT 1`,
+	).Scan(&seq, &id, &timeNS, &kind, &class, &data, &prev, &rowHash)
+	if err == sql.ErrNoRows {
+		t.Fatalf("record-wiring INCONCLUSIVE: the record is EMPTY at the moment of forging. Every caller must\n" +
+			"drive a verb first: a forgery onto an empty record exercises only the chain-break-at-seq-1 branch\n" +
+			"of the detector (H-b45-4), and the whole point of chaining onto a real tail is to reach the branch\n" +
+			"an attacker on a USED appliance actually meets.")
+	}
+	if err != nil {
+		t.Fatalf("record-wiring INCONCLUSIVE: reading the record's tail row to chain onto: %v", err)
+	}
+
+	// (1) The self-check. Recompute the PRODUCT's own tail row hash from its stored columns.
+	if got := chainRowAsAnAttackerWould(seq, id, timeNS, kind, class, data, prev); got != rowHash {
+		t.Fatalf("record-wiring INCONCLUSIVE: this package's reproduction of the record's row hash does NOT\n"+
+			"match the hash the PRODUCT wrote for seq %d (recomputed %q, stored %q).\n\n"+
+			"The chain's hash construction has moved. Every forgery this helper makes is therefore INCOMPETENT\n"+
+			"— it would be caught by the chain walk rather than by the anchor — and a gate asserting that a\n"+
+			"COMPETENTLY-chained forgery cannot be laundered would go green without ever having asked its own\n"+
+			"question. Re-author against services/knowledge/record_chain.go's chainRow.", seq, got, rowHash)
+	}
+
+	next := seq + 1
+	body := forgedEnvelope()
+	forgedHash := chainRowAsAnAttackerWould(next, forgedID, forgedTimeNS, forgedKind, forgedClass, body, rowHash)
+	if _, err := db.Exec(
+		`INSERT INTO record (seq, id, time_unix_ns, kind, class, data, prev_hash, row_hash)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+		next, forgedID, forgedTimeNS, forgedKind, forgedClass, body, rowHash, forgedHash,
+	); err != nil {
+		t.Fatalf("record-wiring INCONCLUSIVE: the forged INSERT was refused (%v). The append-only triggers\n"+
+			"refuse UPDATE and DELETE, not INSERT; if that changed, these gates are asking the wrong question\n"+
+			"and must be re-authored rather than quietly passing.", err)
+	}
+
+	// (2) It landed.
+	var n int
+	if err := db.QueryRow(`SELECT count(*) FROM record WHERE id = ?`, forgedID).Scan(&n); err != nil {
+		t.Fatalf("record-wiring INCONCLUSIVE: reading back the forged row: %v", err)
+	}
+	if n != 1 {
+		t.Fatalf("record-wiring INCONCLUSIVE: the forgery did not apply (%d rows with id %q). A tamper that\n"+
+			"mutates nothing and reports success is the defect this exam exists to catch.", n, forgedID)
+	}
+	return next
+}
+
+// servesForgery reports whether an operator surface served the fabricated entry. A non-200 is NOT a
+// forgery: a surface that REFUSES has served the operator nothing, which is one of the outcomes both
+// G-REC-c and G-REC-d accept.
+func servesForgery(t *testing.T, base, path, token string) (served bool, code int, body []byte) {
+	t.Helper()
+	code, body = get(t, base, path, token)
+	if code != http.StatusOK {
+		return false, code, body
+	}
+	hay := string(body)
+	var rows []map[string]json.RawMessage
+	if err := json.Unmarshal(body, &rows); err == nil {
+		for _, row := range rows {
+			hay += "\n" + rowText(row) // decodes base64 `body`, where the second marker lives
+		}
+	}
+	for _, marker := range []string{forgedID, forgedBody} {
+		if strings.Contains(hay, marker) {
+			return true, code, body
+		}
+	}
+	return false, code, body
 }

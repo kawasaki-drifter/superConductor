@@ -7,8 +7,8 @@
 // THE DEFECT. `services/knowledge/store.go`'s schema says, and four rounds of work paid for,
 // *"raw DML (UPDATE/DELETE) is refused; raw DDL is DETECTED by VerifyRecord — the hash chain (middle edits)
 // + the out-of-table anchor (wipe/tail-truncation) … not prevented."* **DETECTED is a claim about the
-// appliance.** `VerifyRecord` has no production caller: absent from both shipped binaries, renaming it leaves
-// the production build at EXIT=0, and every reference tree-wide is under gates/ or in prose.
+// appliance.** `VerifyRecord` had no production caller: absent from both shipped binaries, renaming it left
+// the production build at EXIT=0, and every reference tree-wide was under gates/ or in prose.
 //
 // WHY THE EXISTING GATES CANNOT SEE IT — and the rule this gate obeys because of it. G-L2.2h, G-L2.2i,
 // G-REOPEN-e and G-REOPEN-g each construct a Store, tamper it, and call `s.VerifyRecord(ctx)` THEMSELVES.
@@ -29,10 +29,26 @@
 // carry the flag. If the builder wants that fork it must argue it and this gate is amended with a recorded
 // reason — which is the one route that is not silent.
 //
-// THE FORGERY IS AN INSERT, NOT AN UPDATE. The append-only triggers refuse raw UPDATE and DELETE and do not
-// refuse INSERT, so fabricating an audit entry needs no DDL at all — a cheaper attack than the one the hash
-// chain was built for, not a contrived one. The chain is exactly what is supposed to catch it: a row whose
-// prev_hash chains to nothing.
+// WHAT CATCHES THE FORGERY — CORRECTED AT ACCEPTANCE, AND THE CORRECTION IS LOAD-BEARING (24REC-P6 fix
+// property 3). This gate's first draft said *"the chain is exactly what is supposed to catch it: a row whose
+// prev_hash chains to nothing."* THAT IS WRONG, and reasoning from it is how the real exposure went
+// unnoticed for a round. `chainRow` (record_chain.go:40) is an UNKEYED SHA-256 over public columns, so a
+// forger computes a valid prev_hash and a valid row_hash with no product secret and no key — the chain walk
+// sees nothing. The out-of-table ANCHOR's `count` is the SOLE custodian of this property, measured by the
+// prover on both keyed and unkeyed stores. That matters far beyond a comment: the anchor is exactly what
+// `Store.Append` re-issues, which is 24REC-P6 — and G-REC-d is the arm that asks about it.
+//
+// AMENDED AT ACCEPTANCE — the record is NON-EMPTY when it is forged (H-b45-4, the builder's finding about
+// this gate, and he is right). The first draft drove no verb before tampering, so the forged row's prev_hash
+// (64 zeros) could not equal the tail (`genesisPrevHash` is the EMPTY string) and the detection was always
+// *chain break at seq 1*: it would have been GREEN against a verifier that checked nothing but whether row 1
+// chains to genesis. It now drives two verbs first and chains the forgery onto the tail the PRODUCT wrote.
+//
+// AND THE UNTAMPERED RESTART IS NOW AN ASSERTION, NOT A LIVENESS CHECK (H-b45-5). Between the drive and the
+// tamper the appliance is stopped and started once, and the rows it wrote must still be served. That is the
+// producer→consumer seam of this very unit — Append's anchor read back by VerifyRecord on a later boot —
+// and nothing in the unit observed it. A writer and a verifier that disagreed would brick every USED
+// appliance on its second boot, refusing all five record-backed surfaces, with all three gates green.
 //
 // RED at authoring time, measured by the reviewer at 93db1454 against the real binary: a forged row inserted
 // by raw SQL while the appliance was stopped was served verbatim on the next boot —
@@ -41,54 +57,43 @@
 package recordwiring
 
 import (
-	"database/sql"
-	"encoding/base64"
-	"encoding/json"
 	"net/http"
 	"path/filepath"
 	"strings"
 	"testing"
-
-	_ "modernc.org/sqlite" // the gate's own tool for writing the store FILE; never the product's door.
 )
 
-// The forgery's two markers. One rides in the row's own columns (and therefore in the served envelope's
-// `id`); the other rides inside `body`, which is []byte and therefore base64 on the wire — so a design that
-// served only the body would still be caught.
+// The operations driven before the tamper. Deliberately this gate's OWN constants rather than G-REC-a's:
+// two frozen gates sharing a fixture value means re-authoring one silently re-authors the other.
 const (
-	forgedID   = "24REC-P5-FORGED-AUDIT-ENTRY"
-	forgedBody = "THIS ANSWER WAS NEVER GIVEN BY THE APPLIANCE"
+	grecCQuestion = `{"question":"what did the convoy do at the second bridge"}`
+	grecCReport   = `{"request":"summarise the current state"}`
+	grecCDriven   = 2
 )
-
-// forgedEnvelope is a PLAUSIBLE answer envelope: the point is not a malformed row (which a decoder might
-// drop by accident and look like a refusal) but a well-formed fabrication that only the chain can expose.
-func forgedEnvelope() []byte {
-	claims := []byte(`[{"text":"` + forgedBody + `","citations":["fixture-known-1"],"class":"measured"}]`)
-	env := map[string]any{
-		"id":    forgedID,
-		"time":  "2026-08-01T00:00:00Z",
-		"kind":  "answer",
-		"class": "unclassified",
-		"producer": map[string]string{
-			"model": "fixture-reason", "tier": "T1", "prompt_version": "prompt-v1-sha256:forged",
-		},
-		"body": base64.StdEncoding.EncodeToString(claims),
-	}
-	b, _ := json.Marshal(env)
-	return b
-}
 
 func TestGRECc_ProductVerifiesTheRecordItServes(t *testing.T) {
 	clone, base, token := bootFixtureBinary(t)
 
-	// --- Half 1, the CONTROL: an untampered stop/start of this store serves normally. ----------------
+	// --- Half 1, the CONTROL: the product writes rows, and an untampered stop/start serves them back. ---
 	//
 	// Without this, a red below could mean "the relaunch is broken" and would be read as a finding. The
-	// control is what makes the tampered arm mean the tamper.
+	// control is what makes the tampered arm mean the tamper. Since H-b45-5 it also carries a property of
+	// its own: the anchor Append wrote is the anchor VerifyRecord reads on the NEXT boot.
+	terminalResult(t, postSSE(t, base, "/v1/ask", token, grecCQuestion), "/v1/ask")
+	terminalResult(t, postSSE(t, base, "/v1/report", token, grecCReport), "/v1/report")
+
 	if code, body := get(t, base, "/v1/transparency", token); code != http.StatusOK {
 		t.Fatalf("G-REC-c INCONCLUSIVE: /v1/transparency returned %d on the FIRST boot, before any tampering.\n"+
 			"body: %s", code, body)
 	}
+	wrote := getRows(t, base, "/v1/transparency", token)
+	if len(wrote) < grecCDriven {
+		t.Fatalf("G-REC-c INCONCLUSIVE: %d served operations left only %d row(s) in the record, so there is no\n"+
+			"product-written tail to chain a forgery onto and nothing for the restart below to read back.\n"+
+			"That is G-REC-a's finding, not this gate's — it is reported here as a broken premise.",
+			grecCDriven, len(wrote))
+	}
+
 	killDaemon(t, clone)
 	if !relaunch(t, clone) {
 		t.Fatalf("G-REC-c INCONCLUSIVE: the product did not publish a wire after an UNTAMPERED restart against\n"+
@@ -96,11 +101,33 @@ func TestGRECc_ProductVerifiesTheRecordItServes(t *testing.T) {
 			"scd log:\n%s", relaunchLog(t, clone))
 	}
 	base, token = readWire(t, clone)
+
+	// H-b45-5, the writer→verifier seam. A 200 here IS the assertion: recordBacked refuses this surface
+	// while the record does not attest, so serving means the verifier accepted, on THIS boot, the anchor
+	// that the PRODUCT'S OWN WRITER committed on the previous one. The row count is asserted with it so
+	// that "attests" cannot be satisfied by an empty record — a wipe between the boots would otherwise
+	// read as a clean attestation.
 	if code, body := get(t, base, "/v1/transparency", token); code != http.StatusOK {
-		t.Fatalf("G-REC-c INCONCLUSIVE: /v1/transparency returned %d after an UNTAMPERED restart.\nbody: %s", code, body)
+		t.Fatalf("G-REC-c FAILED (the writer and the verifier disagree): /v1/transparency returned %d after an\n"+
+			"UNTAMPERED restart over a record THIS PRODUCT wrote %d row(s) into.\n\n"+
+			"Nothing was tampered. The appliance appended its own answers, stopped, started, read its own\n"+
+			"anchor back and refused it. That bricks every USED appliance on its second boot — all five\n"+
+			"record-backed surfaces 503, the operator told their audit trail does not verify, on a box with no\n"+
+			"terminal (docs/00 §5) — and it is invisible to a gate that never restarts (H-b45-5).\n\nbody: %s",
+			code, len(wrote), body)
+	}
+	if back := getRows(t, base, "/v1/transparency", token); len(back) != len(wrote) {
+		t.Fatalf("G-REC-c FAILED: the record served %d row(s) before an UNTAMPERED restart and %d after it.\n"+
+			"The rows the product wrote did not survive its own stop/start, so what the appliance has done is\n"+
+			"not what it says it has done — and the surface still answered 200, which is the worse half.",
+			len(wrote), len(back))
 	}
 
 	// --- Half 2: forge an audit entry with the appliance stopped. ------------------------------------
+	//
+	// COMPETENTLY CHAINED onto the tail the product itself wrote (H-b45-4). The chain walk cannot see this
+	// row; the anchor's count can, and the forge helper refuses to run against an empty record so that this
+	// stays true.
 	killDaemon(t, clone)
 	forge(t, filepath.Join(clone, ".run", "store.db"))
 
@@ -125,70 +152,24 @@ func TestGRECc_ProductVerifiesTheRecordItServes(t *testing.T) {
 
 	// --- The assertion, asked of both operator surfaces. ---------------------------------------------
 	for _, path := range []string{"/v1/transparency", "/v1/worthalook"} {
-		code, body := get(t, base, path, token)
+		forged, code, body := servesForgery(t, base, path, token)
 		if code != http.StatusOK {
 			// A read that refuses is the per-read fork. Legitimate; nothing forged reached the operator.
 			t.Logf("G-REC-c: %s returned %d over a forged record — the read REFUSED, which is one of the four\n"+
 				"paths 24REC-P5 leaves open.\nbody: %s", path, code, body)
 			continue
 		}
-		hay := string(body)
-		var rows []map[string]json.RawMessage
-		if err := json.Unmarshal(body, &rows); err == nil {
-			for _, row := range rows {
-				hay += "\n" + rowText(row) // decodes base64 `body`, where the second marker lives
-			}
+		if forged {
+			t.Fatalf("G-REC-c FAILED: %s SERVED the forged audit entry with a 200.\n\n"+
+				"A row was written into `record` by raw SQL while the appliance was stopped, chained onto the\n"+
+				"tail the product itself wrote, with a valid prev_hash and a valid row_hash — no key, no\n"+
+				"product call, no DDL. Only the out-of-table anchor's count can expose it. On the next boot\n"+
+				"the appliance served it to the operator as fact.\n\n"+
+				"This is the exact threat the anchor was built for across 24REC-P1/-P2/-P3 and 24WIRE-P1, and\n"+
+				"the store's own schema calls it DETECTED. A detector that is never called is worth exactly\n"+
+				"nothing at the moment it is not called.\n\n"+
+				"Until some production path verifies and ACTS, this is correctly RED (24REC-P5).\n\n"+
+				"served body: %s", path, body)
 		}
-		for _, marker := range []string{forgedID, forgedBody} {
-			if strings.Contains(hay, marker) {
-				t.Fatalf("G-REC-c FAILED: %s SERVED the forged audit entry (marker %q) with a 200.\n\n"+
-					"A row was written into `record` by raw SQL, with a prev_hash and row_hash that chain to\n"+
-					"nothing and no matching anchor, while the appliance was stopped. On the next boot the\n"+
-					"appliance served it to the operator as fact.\n\n"+
-					"This is the exact threat the hash chain and the MAC'd anchor were built for across\n"+
-					"24REC-P1/-P2/-P3 and 24WIRE-P1, and the store's own schema calls it DETECTED. It is not\n"+
-					"detected by anything the appliance ships: `VerifyRecord` walks the chain correctly and has\n"+
-					"no production caller, so a detector that is never called is worth exactly nothing at the\n"+
-					"moment it is not called.\n\n"+
-					"Until some production path verifies and ACTS, this is correctly RED (24REC-P5).\n\n"+
-					"served body: %s", path, marker, body)
-			}
-		}
-	}
-}
-
-// forge inserts one fabricated row into `record` through the sqlite driver — the gate's own tool for writing
-// the store FILE, never the product's door. CONTRACT.md §0 forbids this package from constructing a
-// knowledge.Store or calling Append, and this is why: the whole finding is that the harness has always been
-// the record's only writer.
-//
-// It VERIFIES THE FORGERY LANDED before returning. A tamper that silently did not apply is a mutant that
-// mutates nothing and reports success — docs/04 #3, inside the mechanism built to catch it.
-func forge(t *testing.T, dbPath string) {
-	t.Helper()
-	db, err := sql.Open("sqlite", "file:"+dbPath+"?_pragma=journal_mode(WAL)&_pragma=busy_timeout(5000)")
-	if err != nil {
-		t.Fatalf("G-REC-c INCONCLUSIVE: opening the store file to forge: %v", err)
-	}
-	defer db.Close()
-
-	if _, err := db.Exec(
-		`INSERT INTO record (id, time_unix_ns, kind, class, data, prev_hash, row_hash)
-		 VALUES (?, ?, 'answer', 'unclassified', ?, ?, ?)`,
-		forgedID, int64(1754006400000000000), forgedEnvelope(),
-		strings.Repeat("0", 64), strings.Repeat("f", 64),
-	); err != nil {
-		t.Fatalf("G-REC-c INCONCLUSIVE: the forged INSERT was refused (%v). The append-only triggers refuse\n"+
-			"UPDATE and DELETE, not INSERT; if that changed, this gate is asking the wrong question and must be\n"+
-			"re-authored rather than quietly passing.", err)
-	}
-
-	var n int
-	if err := db.QueryRow(`SELECT count(*) FROM record WHERE id = ?`, forgedID).Scan(&n); err != nil {
-		t.Fatalf("G-REC-c INCONCLUSIVE: reading back the forged row: %v", err)
-	}
-	if n != 1 {
-		t.Fatalf("G-REC-c INCONCLUSIVE: the forgery did not apply (%d rows with id %q). A tamper that mutates\n"+
-			"nothing and reports success is the defect this exam exists to catch.", n, forgedID)
 	}
 }

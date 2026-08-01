@@ -47,7 +47,8 @@ contract's first frozen clause and it is what makes the rest mean anything.
 |---|---|
 | **G-REC-a** | **The PRODUCT writes the record.** Drive N completed operations through the real binary over the wire; `GET /v1/transparency` then carries exactly N more rows than before, and the row set is CONTENT-CORRELATED to what was served — the answer that carried a distinguishing claim is the one row that carries it. `GET /v1/worthalook` is non-empty and every surfaced entry carries a non-empty `id` and `why`. The row-shape assertion of `docs/07` §3 is REACHED, on rows the product wrote. |
 | **G-REC-b** | **The shipped PRODUCTION binaries contain the writer and the verifier.** Built from a clean clone with **no** `gate` tag and `-gcflags='all=-l'` (inlining off, so absence means unreachable-from-`main`), `go tool nm` finds `knowledge.(*Store).Append` and `knowledge.(*Store).VerifyRecord` in at least one shipped binary. Anti-vacuity: a KNOWN-ALIVE control symbol in the same package must be found first, or the gate is INCONCLUSIVE and never passes. |
-| **G-REC-c** | **The PRODUCT verifies the record.** With the appliance stopped, a raw-SQL FORGERY is inserted into `record` (a plausible answer envelope with a chain that does not chain). On the next boot of the real binary the forged entry is **not served** by `/v1/transparency` or `/v1/worthalook` — the appliance either refuses to serve at all (naming the record in its own log) or serves without it. Both halves: an untampered stop/start of the same store must serve normally first, so a red can only mean the forgery survived. |
+| **G-REC-c** | **The PRODUCT verifies the record.** Two verbs are driven and served, so the record is one the PRODUCT wrote; the appliance is stopped and a raw-SQL FORGERY is inserted into `record` — a plausible answer envelope, **competently chained onto the product's own tail** (valid `prev_hash`, valid `row_hash`; `chainRow` is unkeyed, so this needs no product secret). On the next boot the forged entry is **not served** by `/v1/transparency` or `/v1/worthalook` — the appliance either refuses to serve at all (naming the record in its own log) or serves without it. Both halves: an untampered stop/start of the same store must first serve back **the same rows the product wrote**, so a red can only mean the forgery survived — and that arm is itself the writer→verifier seam (`Append`'s anchor read by `VerifyRecord` on a later boot). |
+| **G-REC-d** | **The PRODUCT'S OWN WRITER does not launder a forgery the verifier would have caught.** Same competently-chained forgery, inserted **while the appliance is RUNNING**, and then **one ordinary `/v1/ask` is served between the tamper and the read**. On the next boot the forged entry is still not served as fact. G-REC-c and G-REC-d differ in exactly one axis — whether a verb ran in between — and G-REC-c is therefore G-REC-d's control. Authored RED against a live defect (`24REC-P6`), satisfiability proven against a candidate fix before landing. |
 
 ### 3.1 What each assertion CANNOT see — stated here, not discovered later
 
@@ -63,8 +64,16 @@ contract's first frozen clause and it is what makes the rest mean anything.
 - **G-REC-c cannot distinguish WHICH production path refused** (store-open, boot, per-read, an operator
   verb). It is deliberately silent on that: `24REC-P5` names it a design fork and *"not the prover's"* — nor
   the reviewer's. It observes only the effect the fork exists to produce.
-- **None of the three says anything about the BLOCKED or ERRORED paths** (§5 F1/F2). They drive only
+- **G-REC-d says nothing about what the RUNNING box serves between a forgery and its next attestation.**
+  `recordFault` was published before the forged row existed, and catching it inside that window needs
+  per-read verification — one of `24REC-P5`'s four open forks, and one the builder rejected on a measured
+  cost argument. G-REC-d asserts only that the forgery is never **attested**: that the NEXT BOOT still
+  refuses it. Gating the window would pin a fork the docs do not pin, which is the reviewer writing the
+  product.
+- **None of the four says anything about the BLOCKED or ERRORED paths** (§5 F1/F2). They drive only
   operations that completed and were served.
+- **G-REC-a1 permits a `question` row and requires none.** Its equality is over the kinds the driven
+  operations produce; F5 stays a fork (see §5, amended).
 
 ## 4. Fixture requirement (frozen; the gate asserts this premise rather than assuming it)
 
@@ -98,7 +107,7 @@ that pins a fork the docs do not pin is the reviewer writing the product.
 | F2 | does an `error` event get a row? | **NOT GATED**, same reason. |
 | F3 | fail-closed or best-effort on an `Append` failure after the stream? | **NOT GATED here**, but note G-REC-a's *exactly N* is an equality: a best-effort writer that silently drops a row on failure reds it whenever the failure occurs. Neither shape is pinned. |
 | F4 | writer in the verb engine or a `services/` recorder? | **NOT GATED.** No assertion above can distinguish them, which is the correct amount of freedom. |
-| F5 | is the QUESTION in the row? | **NOT GATED, AND IT IS THE ONE I WOULD FLAG HARDEST TOO** (`H-b44-4`). `docs/01` names *"every **question**, answer, citation set…"* and *"have I asked this before"*; `envelope.Envelope` has no question field. Closing `24REC-P4` by appending only the answer envelope leaves that half exactly as dead as it is today while the HIGH row reads closed. **It is not gated because the gate cannot invent a wire/envelope field — that is a `docs/02`/`docs/07` contract decision and it is the operator's.** Recorded as a REVIEWER-lane hole, surfaced in `REVIEW-24REC-P4-24REC-P5-gate.md`. |
+| F5 | is the QUESTION in the row? | **NOT GATED — AND AS FIRST WRITTEN THAT WAS FALSE, WHICH IS THE REVIEWER'S ERROR AND IT COST THE FORK A ROUND** (`H-b45-2`, the builder's; resolved at acceptance). `docs/01` names *"every **question**, answer, citation set…"* and *"have I asked this before"*. The original exemption said *"the gate cannot invent a wire/envelope field"* — **and no field needs inventing: `envelope.Kind`'s closed set already reserves `Question` (`api/envelope/envelope.go:31`), with zero production constructors today.** Worse, `G-REC-a1`'s bare-total equality *did* gate it, in the negative: an ask recording its question AND its answer would have RED-ed the gate for complying with `docs/01`, and the builder declined to build F5 for exactly that reason. `G-REC-a1` is amended to scope its equality to the kinds the driven operations produce, permitting a `question` row and requiring none. **The fork is now genuinely open, and it was not before.** |
 
 ## 6. `24REC-P4` fix property 3 — the empty-array escape clause
 
@@ -140,12 +149,27 @@ unit is accepted.
   tamper cannot survive a `just run-stop`/`just run` cycle, and a tamper that cannot survive a restart cannot
   test a boot-time verifier. The control arm exists precisely so a broken relaunch cannot be read as a
   finding.
-- **G-REC-c's forgery is an INSERT, not an UPDATE.** The append-only triggers refuse raw UPDATE/DELETE and do
+- **The forgery is an INSERT, not an UPDATE.** The append-only triggers refuse raw UPDATE/DELETE and do
   not refuse INSERT — so the forgery needs no DDL at all, which makes it a *cheaper* attack than the one the
   chain was built for, not a contrived one.
+- **WHAT CATCHES IT IS THE ANCHOR, NOT THE CHAIN — corrected at acceptance** (`24REC-P6` fix property 3).
+  This contract's first draft, and G-REC-c's prose, said the chain catches a forged row. It does not:
+  `chainRow` is an UNKEYED SHA-256 over public columns, so a forger computes a valid `prev_hash` and
+  `row_hash` with no key. The out-of-table anchor's `count` is the **sole** custodian — measured, and the
+  reason `Store.Append` re-issuing that anchor (`24REC-P6`) went unnoticed for a round. **Reasoning from the
+  wrong mechanism is how the sole custodian's sole custodianship stayed invisible.**
+- **The gate reproduces the record's row hash in `harness_test.go` (`chainRowAsAnAttackerWould`).** That is
+  the attacker's arithmetic, not a product call, so §0's prohibition holds — but it *is* a duplication of a
+  product format, and a drift would silently make every forgery INCOMPETENT (caught by the chain walk) and
+  turn G-REC-d green over a live defect. **Guarded**: the helper recomputes a row the PRODUCT wrote and
+  requires a match before it forges, reporting INCONCLUSIVE otherwise.
 
 ## Change log
 
 | date | change | reason |
 |---|---|---|
 | 2026-08-01 | unit created; G-REC-a, G-REC-b, G-REC-c frozen | `OPEN-FINDINGS` `24REC-P4` (fix properties 2–4) and `24REC-P5` (fix property 2), both HIGH, both routing their gate half to the REVIEWER lane. Authored before any producer or verify call exists; RED at `93db1454` and measured RED — see `REVIEW-24REC-P4-24REC-P5-gate.md`. |
+| 2026-08-01 (acceptance) | **G-REC-a1 amended**: its equality is scoped to the kinds the driven operations produce, and every row's kind must fall in a closed set | `H-b45-2` (builder). §5 said F5 was NOT GATED; the bare-total equality gated it in the negative and is measurably what stopped F5 being built. `docs/01` outranks this contract and this gate. **Not a weakening** — an equality still, plus a closed-set check that did not exist before. |
+| 2026-08-01 (acceptance) | **G-REC-c amended**: two verbs are driven before the tamper; the untampered restart now asserts the rows come back; the forgery is competently chained onto the product's own tail | `H-b45-4` + `H-b45-5` (builder, right on both). The old form forged onto an EMPTY record, so the only branch it ever exercised was *chain break at seq 1* — green against a verifier that checked nothing else — and no gate in the unit ever read back an anchor the WRITER wrote, so a disagreeing writer/verifier pair would brick every USED appliance with all three gates green. Re-measured green; the refusal now reads `anchor attests 2 row(s) but only 3 present`, a different branch than before. |
+| 2026-08-01 (acceptance) | **G-REC-c prose corrected**: the chain does not catch a competently-chained INSERT; the anchor's count does | `24REC-P6` fix property 3. A gate's prose is load-bearing (r40) and this one was wrong in the direction that hid the finding. |
+| 2026-08-01 (acceptance) | **G-REC-d added, RED** | `24REC-P6` (HIGH) fix property 2, reviewer-lane by its own text. Satisfiability proven in a throwaway clone against a candidate monotonicity fix (**4/4 green there**) before landing; RED at `b03fdbc8` for the measured reason. **No mutant, and that is a rule not an omission: a mutant cannot be written against a RED gate** (r38, `H-r38-4`). |

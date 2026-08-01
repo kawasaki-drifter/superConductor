@@ -108,3 +108,36 @@ COMMITTED tree, never a dirty one (it reports false ROT tree-wide otherwise).
 ## HOLES
 
 *(Empty at planning time. Filled as measured, and carried into `REPORT-24GROUND-P5-P6-builder.md`.)*
+
+---
+
+## DONE (b41) — both rows built, 10/10 arms green, tree-wide 53 ok / 1 FAIL
+
+Steps 1–7 all executed. See `REPORT-24GROUND-P5-P6-builder.md`.
+
+## HOLES
+
+*(Filled as measured. Full statements with the evidence are in the report §8 — these are the pointers.)*
+
+- **`H-b41-1`** — **nothing gates a relation that is too WIDE.** The transitive-closure trap the CONTRACT
+  warns about in bold reds NOTHING in `gates/` (measured: known-set 3/3 green, L3 5/5 green, verb-cite
+  green). Over-refusal is asked of ONE id ALONE, where no refusal can occur; collision is asked of PAIRS but
+  only about the victim. **The missing property: a NON-colliding id must survive a pair.** Reviewer's pen.
+- **`H-b41-2`** — `g-ks-a-silent-drop` half-applied with BOTH declared ROT pre-checks passing; only its
+  trailing `go build` caught it. Its pre-check greps the reason's PREFIX, its mutation anchors on the SUFFIX.
+- **`H-b41-3`** — corpus CARDINALITY is an axis nothing varies, and it varies in the direction that hides:
+  the 130-form corpus is green before and after the fix.
+- **`H-b41-4`** — `H-b40-4`'s duplicate id, measured through the set builder: ONE `known` entry, TWO context
+  lines, no record.
+- **`H-b41-5`** — `ID` is escaped only at the emitter, which `H-ks-5` says no gate can reach.
+- **`H-b41-6`** — `H-ks-1`'s projection unexercised for a second round (route (a) taken again).
+- **`H-b41-7`** — five untracked `drive-unmanned-*.log`, unchanged, not swept. Operator lane.
+
+## TRAPS WALKED INTO THIS ROUND, recorded so the next pass does not pay for them again
+
+- **A tree-wide copy made with `rsync -a --exclude .git/` reported `47 ok / 7 FAIL`** — six gates need the
+  repository and fail without it. It reads as six regressions and is a broken harness. **`rsync -a`, no
+  excludes.**
+- **A dense fixture hid the finding** — the first end-property test passed on the unfixed relation. §6.
+- **The contract's own bold warning claimed a coverage that does not exist.** Applying the mutation is the
+  only thing that caught it.

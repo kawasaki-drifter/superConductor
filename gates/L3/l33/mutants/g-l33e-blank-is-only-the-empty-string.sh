@@ -12,13 +12,36 @@
 # when building the KnownSet"), and the product's own comment at grounding.go:56 exists BECAUSE that reading
 # is the tempting one. This mutant is the check that the comment is not the only thing holding the property.
 #
-# RE-AUTHORED 2026-08-01 at the 24GROUND-P2 review. This mutant USED TO also drop the `strings` import,
-# because CitableID was the only user of it and leaving an unused import in is a compile failure — and a
-# compile-fail RED certifies nothing. `beae5378` (grounding.CiteLabel / grounding.ResolveCitation) gave the
-# file three more uses of `strings`, so the import must now STAY and dropping it is what would break the
-# build. The mutant's own rot check caught this and refused to apply, which is the check working: it is
-# recorded in REVIEW-24GROUND-P2-24GROUND-P3.md as one of FIVE mutants the landed fix rotted.
-# The diff is now ONE line out, one in.
+# RE-AUTHORED TWICE ON 2026-08-01, at the 24GROUND-P2 review, and the second reason is the interesting one.
+#
+# (1) It used to also drop the `strings` import, because CitableID was the only user of it and an unused
+#     import is a compile failure — and a compile-fail RED certifies nothing. `beae5378` gave the file
+#     three more uses of `strings`, so the import must now STAY. The mutant's own rot check caught that and
+#     refused to apply: the check working. One of FIVE mutants the landed fix rotted.
+#
+# (2) THE ONE-LINE MUTATION THEN APPLIED CLEANLY AND RED NOTHING. MEASURED, `--apply-all gates/L3/l33`:
+#     *"g-l33e-blank-is-only-the-empty-string.sh: GREEN (gate STAYED GREEN under this mutant)"*. The cause
+#     is not a weak gate — it is that `beae5378` added a SECOND, INDEPENDENT defence of the same property
+#     at the same site. `ResolveCitation` now does `strings.TrimSpace(cite)` BEFORE it asks `Citable`, so a
+#     whitespace-only citation is already the empty string by the time `CitableID` sees it, and weakening
+#     `CitableID` alone changes no outcome the gate observes.
+#
+#     THE PROPERTY IS THEREFORE DOUBLY DEFENDED AT THE CLASS DECISION, and a mutant that takes out one
+#     guard while the other still stands certifies NOTHING — it is the silent no-op this project has
+#     shipped before (docs/04 #3 inside the mechanism built to catch it). So the mutation is now the
+#     property's real perimeter: whitespace stops being normalised in BOTH places. That is one coherent
+#     defect — *the grounding algebra stops treating whitespace as a non-identifier* — expressed at the
+#     two lines that now implement it, and it is a plausible edit (removing "redundant" trimming, or
+#     deciding ids are compared byte-exact).
+#
+#     SAID PLAINLY BECAUSE IT IS A GAP AND NOT A WIN: weakening `CitableID` alone IS still a real defect —
+#     `guard.CorpusChunkForContext` admits a whitespace-only chunk id, so `known[" "]` is set and a
+#     whitespace label is offered to the model as an invitation to cite — and NO GATE IN THE TREE OBSERVES
+#     THAT. The obligation was frozen on the class decision (L3.3-5, "the class decision is what must hold
+#     alone") and the id space was named as a residual then. It is still a residual, it has now been
+#     measured rather than predicted, and it is recorded in REVIEW-24GROUND-P2-24GROUND-P3.md.
+#
+# The diff is TWO lines out, two in.
 #
 # EFFECT: G-L3.3e arm 3 (`a_whitespace_only_citation_is_not_an_identifier_either`) fails on all four
 # whitespace ids, while arms 1/2 (the empty string) and the anti-vacuity control still pass -> G-L3.3e RED
@@ -44,7 +67,16 @@ if [ "$(grep -c 'strings\.' "${f}")" -lt "2" ]; then
     exit 1
 fi
 
+# The SECOND site, and without it this mutant is a no-op — see (2) in the header. Anchored on its own line
+# so that a change to either guard rots this mutant loudly instead of quietly halving it.
+if [ "$(grep -cF 'id := strings.TrimSpace(cite)' "${f}")" != "1" ]; then
+    echo "mutant g-l33e-blank-only: ResolveCitation's normalisation is not where this mutant expects it —" >&2
+    echo "  the property's second guard has moved or gone; re-author it" >&2
+    exit 1
+fi
+
 perl -0pi -e 's#\Qfunc CitableID(id string) bool { return strings.TrimSpace(id) != "" }\E#func CitableID(id string) bool { return id != "" } // MUTANT g-l33e-blank-only: only the EMPTY STRING is not an identifier#' "${f}"
+perl -0pi -e 's#\Qid := strings.TrimSpace(cite)\E#id := cite#' "${f}"
 
 # --- Verify against CODE, never against a comment ------------------------------------------------------
 grep -qF 'MUTANT g-l33e-blank-only' "${f}" || { echo "mutant g-l33e-blank-only: marker absent" >&2; exit 1; }
@@ -54,6 +86,21 @@ if grep -qF 'strings.TrimSpace(id)' "${f}"; then
 fi
 if [ "$(grep -cF 'func CitableID(id string) bool { return id != "" }' "${f}")" != "1" ]; then
     echo "mutant g-l33e-blank-only: the short predicate was not installed exactly once" >&2
+    exit 1
+fi
+if [ "$(grep -cF 'id := cite' "${f}")" != "1" ]; then
+    echo "mutant g-l33e-blank-only: the second site was not mutated — this mutant is a NO-OP without it" >&2
+    exit 1
+fi
+if grep -qF 'id := strings.TrimSpace(cite)' "${f}"; then
+    echo "mutant g-l33e-blank-only: ResolveCitation still normalises whitespace, so CitableID's weakening" >&2
+    echo "  is masked and the mutation certifies nothing" >&2
+    exit 1
+fi
+# The UNWRAP's own TrimSpace must survive: it defends a different case (a label quoted out of prose) and
+# disturbing it would red G-L3.3g as well, so the RED would stop localising to the whitespace arm.
+if ! grep -qF 'inner := strings.TrimSpace(id[len(citeOpen) : len(id)-len(citeClose)])' "${f}"; then
+    echo "mutant g-l33e-blank-only: over-applied — the unwrap's normalisation was disturbed too" >&2
     exit 1
 fi
 
@@ -83,9 +130,9 @@ fi
 d="$(git diff -U0 HEAD -- "${f}")"
 added="$(printf '%s\n' "${d}" | grep -c '^+[^+]' || true)"
 removed="$(printf '%s\n' "${d}" | grep -c '^-[^-]' || true)"
-if [ "${removed}" != "1" ] || [ "${added}" != "1" ]; then
+if [ "${removed}" != "2" ] || [ "${added}" != "2" ]; then
     echo "mutant g-l33e-blank-only: the diff against HEAD is -${removed}/+${added} lines; the intended" >&2
-    echo "  mutation replaces exactly the predicate (-1/+1):" >&2
+    echo "  mutation replaces the predicate and ResolveCitation's normalisation (-2/+2):" >&2
     printf '%s\n' "${d}" >&2
     exit 1
 fi

@@ -217,6 +217,36 @@ func unwrapCiteLabel(s string) (inner string, wrapped bool) {
 	return s[len(citeOpen) : len(s)-len(citeClose)], true
 }
 
+// DerivedFrom reports whether the id `derived` is obtained from the DIFFERENT id `canonical` by one of the
+// normalisations ResolveCitation accepts above — this package's own rendering (CiteLabel), or surrounding
+// whitespace. It is the pairwise relation obligation KS-1 is stated over (gates/known-set/CONTRACT.md §3,
+// OPEN-FINDINGS 24GROUND-P4), and `canonical` is the name of the thing that must SURVIVE the pair.
+//
+// IT LIVES HERE BECAUSE THE FORMS DO. The collision is not a property of a corpus or of a guard; it is a
+// property of what THIS package agrees to accept back from the model, and the admission layer that consumes
+// it must not come to know that independently. A `strings.TrimSpace` and a bracket rule written a second time
+// in services/guard is 24GROUND-P2 verbatim — render in one package, recognise in another, the two drifting
+// apart while every gate over each half stayed green. So resolutionCandidates and this function are derived
+// from the SAME delimiter declaration and the same normalisation, and a future round that adds an accepted
+// form has one file to change, not two.
+//
+// WHY THE RELATION AND NOT THE AMBIGUITY. "Is there some string that designates both" is a wider question and
+// answering THAT here would be a policy on an id's FORM by the back door: `" [X] "` and `"[ X ]"` can each be
+// read two ways as a BARE citation while neither is CiteLabel of, nor a padding of, any admitted id — and
+// refusing them is the over-refusal CitableID exists to not do (24GROUND-P1, docs/01 §7). The invitation the
+// product actually renders for such an id is its own label, and that resolves to exactly one chunk. So this
+// stops at the two normalisations KS-1 names, and the residue is recorded as a hole rather than papered over.
+//
+// The relation is ANTISYMMETRIC, which is what lets a caller drop one member of the pair in a single sweep
+// without ordering or a fixpoint: CiteLabel lengthens by exactly two and TrimSpace never lengthens, so no two
+// ids can each be derived from the other, by either rule or by the two mixed.
+func DerivedFrom(derived, canonical string) bool {
+	if derived == canonical {
+		return false
+	}
+	return derived == CiteLabel(canonical) || strings.TrimSpace(derived) == canonical
+}
+
 // Validate checks EACH claim independently and returns every violation, in claim order.
 //
 // Per-claim, not per-answer: there is no "≥ N% cited ⇒ pass" whole-answer shortcut. A report is

@@ -26,6 +26,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"log"
 	"net/http"
 	"strings"
 	"time"
@@ -332,21 +333,29 @@ func (e *verbEngine) retrieveKnown(query string) (grounding.KnownSet, string) {
 		}
 	}
 
-	known := grounding.KnownSet{}
-	var ctxText strings.Builder
+	// SCREEN, DECIDE AND RENDER, in the one place that owns the rule — and the rule is now stated over the
+	// SET, not one chunk at a time. What stood here was a loop calling guard.CorpusChunkForContext per chunk,
+	// which is correct about each chunk alone and cannot ask the question 24GROUND-P4 is about: whether two
+	// ADMITTED ids make one citation string designate two chunks. One planted row whose id is the literal
+	// grounding.CiteLabel(victim) is screened clean, admitted, and silently deletes the victim's citability
+	// under the exact label this context renders for it — the answer downgrades to `ungrounded`, the report
+	// prints the literal UNKNOWN, and Validate reports nothing wrong. THE SET-LEVEL DECISION HAD NO HOME A
+	// GATE COULD REACH while it was this loop in an unexported method of package main, which is the same
+	// unreachability that let 24CITE-P1's HIGH survive eleven gates at these very lines.
+	chunks := make([]guard.CorpusChunk, 0, len(kept))
 	for _, c := range kept {
-		// SCREEN, DECIDE AND RENDER, in the one place that owns the rule. A chunk the guard does not admit
-		// reaches neither the citable known-set nor the model context — and "does not admit" now covers a
-		// chunk whose ID carries what the screen refuses, not only one whose Text does.
-		label, line, admitted := guard.CorpusChunkForContext(c.ID, c.Text)
-		if !admitted {
-			continue
-		}
-		known[label] = true
-		ctxText.WriteString(line)
-		ctxText.WriteString("\n")
+		chunks = append(chunks, guard.CorpusChunk{ID: c.ID, Text: c.Text})
 	}
-	return known, ctxText.String()
+	known, ctxText, dropped := guard.KnownSetForContext(chunks)
+
+	// A refusal an operator cannot see is the half of KS-1 that makes the other half honest: a corpus chunk
+	// that silently never reaches the model is a retrieval they end up debugging blind, and `docs/00` §5 says
+	// they cannot build software. This is the same operator-facing channel the boot sweep and the op-access
+	// engagement already report through.
+	for _, d := range dropped {
+		log.Printf("scd: corpus chunk %q NOT shown to the model — %s", d.ID, d.Reason)
+	}
+	return known, ctxText
 }
 
 // bind resolves + ARTEFACT-VERIFIES the reasoning model (router.Serve, §2.3) and binds it to a

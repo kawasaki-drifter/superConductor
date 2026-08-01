@@ -248,6 +248,62 @@ that direction can only make the assertion harder to satisfy"*: **that sentence 
 arm-dependent and it is corrected in `H-r42-1`.** It is true under arm 1's universal quantifier and FALSE
 under arm 2's existential — where the same bias made the anti-vacuity arm itself vacuous, measured.
 
+### 3c-ter. AMENDED r43, at the acceptance — `H-r42-1` was one clause short, and the missing clause cost a FALSE RED
+
+**`H-r42-1` says a proxy's error direction is a property of the QUANTIFIER it is used under. IT IS A PROPERTY
+OF THE QUANTIFIER *AND THE PREDICATE* TOGETHER.** `H-b43-6`, raised by the builder against the reviewer's own
+gate at the round where that gate first went green, **upheld and re-measured in the live tree before the
+amendment**.
+
+r42 learned the arm-dependence from an ∃/∀ split — safe under arm 1's universal, fatal under arm 2's
+existential — and generalised it **one step short**. `G-KS-d` arm 1 and `G-KS-e` arm 1(a) are the **same ∀**,
+over the **same records**, through the **same proxy**, and the substring bias is safe in one and fatal in the
+other:
+
+| arm | what a spurious extra name must satisfy | safe? |
+|---|---|---|
+| `G-KS-d` arm 1 | be **in `known`** | **yes** — a padded twin is admitted, so it passes |
+| `G-KS-e` arm 1(a), as authored | be **THE RESOLVER'S ONE TARGET** | **no** — there is exactly one, and the spurious name is not it |
+
+**MEASURED, over a corpus on which the product is CORRECT.** `citationForms` TRIMS and does not PAD, so over
+`{" X", "  X", "[  X]"}` the two padded ids are not derived from each other and **both are admitted**;
+`"[  X]"` unwraps to `"  X"` and goes; `ResolveCitation("[  X]", known) = ("  X", true)` and the record names
+exactly that. `ksdNames` is `strings.Contains`, and `" X"` **is a substring of** `"  X"`:
+
+```
+dropped "[  d45c…]" -> resolve ("  d45c…",true)
+   substring-names " d45c…"   *** OLD ARM 1(a) FIRES ***
+   substring-names "  d45c…"  OK
+```
+
+**WHY NOTHING SAW IT:** arm 1's fixture is the chain and arm 2's is the pair — **no padded ids in either** —
+and `G-KS-b`, this unit's padded-id gate, never reads a refusal record. The arm was satisfiable on its own
+fixture and honestly green; it was **latently** unsatisfiable, one fixture line away, in a unit whose KS-2 is
+*about* padded collisions.
+
+**THE REPAIR, AND WHAT IT COSTS.** Arm 1(a) is restated as an implication whose antecedent is EXISTENTIAL over
+the named survivors — *the record names some admitted chunk ⇒ a citation of the refused id reaches one* —
+with (b) unchanged beneath it. Over-naming can then only make the antecedent true where the true name already
+made it true. **The arm can no longer see a record that names the resolver's target AND some other admitted
+chunk**, which is exactly the case the substring proxy cannot distinguish from the artefact above. That is a
+stated cost, not a discovery deferred: **no free-text arm can hold it.**
+
+**THE WEAKENING IS PAID FOR IN THE SAME COMMIT.** `G-KS-e` arm 3 puts the padded corpus IN the gate, so the
+whole class of defect that pads, trims or normalises the id it names can now fail somewhere, and
+`g-ks-e-trim-the-named-id` is the measurement that it does. A predicate made to ask less, with no fixture
+added, is a smaller gate wearing a repair's clothes.
+
+**`H-r43-1` — THE STRUCTURAL ESCAPE IS NOW OWED BY TWO ARMS, NOT ONE.** §3c-bis records that naming a dropped
+chunk in a non-survivor role needs the survivor claim carried as a FIELD of `DroppedChunk` (§4 permits it).
+That same field dissolves this defect **completely** — a field read exactly is not a substring test at all —
+and would also make KS-5(b) exact on both recording branches. **THREE separate defects in this unit now trace
+to reading a structured claim out of English prose** (`H-b42-1`'s three ways, `H-r42-1`, `H-b43-6`), and *a fix
+at one site is a hypothesis about a CLASS*. **It is not taken this round** and the reason is recorded rather
+than implied: it is a product change with a blast radius (`cmd/scd`'s printer, every consumer of `Reason`),
+the free-text arms are sound as amended, and **the round in front of this one is `24REC-P4` — an append-only
+record with no production writer at all**, which outranks making a record's claim machine-readable. It is the
+first item for the next gating of this unit.
+
 ## 3d. FROZEN — the obligation, fourth reading (added r42, 2026-08-01)
 
 **KS-5. A REFUSAL RECORD'S CLAIM MUST BE TRUE OF THE RESOLVER, NOT MERELY OF THE ID IT NAMES.**
@@ -530,7 +586,10 @@ narrowing what the resolver accepts. Narrowing below the floor is a **contract a
   which is r39's rule met from the wrong side. What makes the deferral safe rather than convenient: the loop
   is **bounded**, the fail-safe is **reachable from a test and tested**, and prover pass 73 measured the dead
   end **unreachable, 0 / 3,428,425**. **It belongs to the next gating of `api/grounding`** and is recorded
-  here so it cannot leave with this file.
+  here so it cannot leave with this file. **UPDATED r43 (`H-b43-4`): the DEPENDENCY is discharged by deletion
+  — `24GROUND-P8` removed the walk, so there is no loop in `known_set.go` to terminate and the bounded
+  fail-safe is gone with it. `H-b42-3` ITSELF IS NOT CLOSED**, because the same relation still decides who is
+  dropped; the deferral to the next gating of `api/grounding` stands and is now the only thing holding it.
 - **`H-b42-5` ADOPTED AND DEFERRED (r42) — `chunkOf` keeps the FIRST chunk for a duplicated label.** Prover
   pass 72 measured duplicate corpus ids **structurally unreachable** (`corpus_chunk.id` is `TEXT PRIMARY KEY`
   in `store.go:180` **and byte-identically** in `ingestion/corpus.py:22`; plain `INSERT`; `IntegrityError`
@@ -543,6 +602,7 @@ narrowing what the resolver accepts. Narrowing below the floor is a **contract a
 
 | Date | Change | Reason |
 |---|---|---|
+| 2026-08-01 (r43, acceptance) | **`24GROUND-P8` ACCEPTED — 21/21 mutants RED, each GREEN before its mutation; `--verify-coverage` reports NO `MISSING`, the first time this unit has been fully certified.** `G-KS-e` arm 1(a) REPAIRED, arms 3 and 4 ADDED, the three KS-5-rotted mutants RE-ANCHORED and four written (`g-ks-e-walk-the-chain`, `-trim-the-named-id`, `-silence-the-pass-one-claim`, `-keep-the-dropped-in-kept`). §3c-ter added; `H-r43-1` added; `H-b43-6` and `H-b43-1` upheld. | **BOTH REPAIRS ARE THE BUILDER'S FINDINGS AGAINST THE REVIEWER'S OWN GATE, HANDED BACK RATHER THAN ROUTED AROUND, AND BOTH WERE RIGHT.** `H-b43-6`: arm 1(a)'s substring proxy **would have RED A CORRECT PRODUCT** on a padded corpus — re-measured here before the edit — because a spurious extra name must be *the resolver's one target*, not merely *in `known`*; `H-r42-1` was one clause short and §3c-ter corrects it. `H-b43-1`: KS-5(b) is quantified over refusal RECORDS and the builder implemented it on BOTH branches, then measured that **deleting it from the pass-1 branch left all six gates GREEN** — an obligation implemented against contract text rather than against a red, observed by nothing. Arm 4 gates it structurally, through `CorpusChunkForContext` rather than through the reason's prose. **`g-ks-e-keep-the-dropped-in-kept` also corrects the builder's §2 table**: an over-wide `kept` does NOT red `G-KS-d` arm 1 as reported — the resolver refuses, the record names nobody, and a PROHIBITION is discharged by silence. It is arm 2 of `G-KS-e` that catches it. A claim in a report is not evidence. |
 | 2026-08-01 (r42, acceptance) | **KS-6 FROZEN (§3e) and `G-KS-f` authored — GREEN at HEAD and certified by TWO mutants in the same pass.** | **`H-b42-4`, the builder's own hole, and the licence is the measurement inside it**: under b42's rejected two-loop shape a chunk could be SHOWN to the model and RECORDED AS REFUSED in one call, and **all sixteen arms of this unit stayed green**. Every other obligation is satisfied in that state — recorded, unforgeable, names a survivor, claims truly — **and the record is still a lie.** The state is unreachable through today's single switch, which is precisely what `24GROUND-P4` was told about the set-level decision. The observable is the CONTEXT STRING and not `known`, because two ids may legitimately share a label (`X` and `X `) and a `known`-based assertion would forbid KS-2's own repair. Also law #16: `known_set.go`'s comment claims `G-KS-d` watches this duplication, and **it watches one of the two directions**. |
 | 2026-08-01 (r42, acceptance) | **`24GROUND-P7` ACCEPTED — 15/15 mutants RED.** `G-KS-d` arm 1 REPAIRED (`H-b42-1` upheld: the `\|\| strings.Contains(d.ID, id)` term is gone), the two KS-4-rotted `g-ks-c-*` mutants RE-ANCHORED, and `g-ks-d-name-the-partner` + `g-ks-d-name-nobody` written. **KS-5 FROZEN (§3d) and `G-KS-e` authored — RED at `6a309916`.** §3c-bis added; `H-r42-1`, `H-r42-2` added; `H-b42-2` upheld with a pre-authorised escape. | **`H-b42-1`, handed back rather than routed around, and RIGHT.** `d.ID` is the REFUSED chunk's own id and `"[[X]]"` contains `"[X]"`, so arm 1 failed for EVERY possible composition of the reason — **unsatisfiable without reopening `H-b40-2`**. Measured three ways by b42 in a clone, differentially by prover pass 73, and re-measured here before the edit. **TWO MORE DEFECTS IN THE SAME TERM:** the prose promised the arm skips a name that is *"the refused chunk itself"* while the code implements whole-string `c.ID == d.ID`, **and in a chain those differ, which IS the bug** (prover 73, law #16); and **the term made arm 2 VACUOUS** — measured here, an empty `Reason` passed the anti-vacuity arm through `d.ID`'s own substring. **`24GROUND-P8`** (prover 73): KS-4 made the named id true and **the sentence around it is still false** — `DerivedFrom("[[X]]","X")=false`, `ResolveCitation("[[X]]",known)=("",false)`, C3=329/C2=337 — and `G-KS-d` **passes over its own witness**, because it asserts the truth of the NOUN and nothing about the CLAIM. |
 | 2026-08-01 (r41, second act) | **KS-4 FROZEN (§3c) and `G-KS-d` authored** — RED at `ce283bf7`, arm 1 on the finding and arm 2 green. `H-r41-1`, `H-r41-2`, `H-r41-3` added. | **OPEN-FINDINGS `24GROUND-P7`** (LOW, prover pass 72). KS-1 asks that a refusal be RECORDED and KS-3 that the record not be corpus-WRITABLE; **neither asks that what it SAYS is true**, and `G-KS-c` is that gap made executable — arm 1 counts lines, arm 2 is satisfied by `d.ID` itself. Thirteen certified mutants are blind because **a mutant cannot red what no arm asserts**, and **no arm anywhere assembles a CHAIN** (`H-ks-4`, admitted before the code existed). Measured over `{X, [X], [[X]]}`: the record names the dropped intermediate `[X]` as the chunk that "keeps its place" and the real survivor `X` is named nowhere. **Not a regression** (196/15,292 at HEAD vs 79/6,649 at the parent, rate flat) and **not `H-b40-2` reopened** — it constrains the NAMING only. |

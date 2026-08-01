@@ -121,20 +121,20 @@ func TestArm1FailsOnTheIDProjectionNotTheReason(t *testing.T) {
 // guessing. Antisymmetry makes both of these unreachable through KnownSetForContext today; that is exactly
 // why the helper takes its relation as an argument.
 func TestSurvivingCanonicalFailSafeBites(t *testing.T) {
-	known := grounding.KnownSet{"root": true}
+	shown := func(label string) bool { return label == "root" }
 
-	if got, ok := survivingCanonical("a", map[string]string{"a": "b", "b": "root"}, known); !ok || got != "root" {
+	if got, ok := survivingCanonical("a", map[string]string{"a": "b", "b": "root"}, shown); !ok || got != "root" {
 		t.Errorf("the ordinary walk: got (%q, %v), want (\"root\", true)", got, ok)
 	}
-	if got, ok := survivingCanonical("root", map[string]string{}, known); !ok || got != "root" {
+	if got, ok := survivingCanonical("root", map[string]string{}, shown); !ok || got != "root" {
 		t.Errorf("a one-step chain: got (%q, %v), want (\"root\", true)", got, ok)
 	}
 	// A CYCLE. Without the bound this call does not return, so a green here is the bound firing.
-	if got, ok := survivingCanonical("a", map[string]string{"a": "b", "b": "a"}, known); ok {
+	if got, ok := survivingCanonical("a", map[string]string{"a": "b", "b": "a"}, shown); ok {
 		t.Errorf("a cyclic relation must not yield a survivor; got %q", got)
 	}
-	// A DEAD END: the chain leaves the relation at a label nothing admitted.
-	if got, ok := survivingCanonical("a", map[string]string{"a": "gone"}, known); ok {
-		t.Errorf("a chain that never reaches `known` must not yield a survivor; got %q", got)
+	// A DEAD END: the chain leaves the relation at a label nothing shows.
+	if got, ok := survivingCanonical("a", map[string]string{"a": "gone"}, shown); ok {
+		t.Errorf("a chain that never reaches a shown chunk must not yield a survivor; got %q", got)
 	}
 }

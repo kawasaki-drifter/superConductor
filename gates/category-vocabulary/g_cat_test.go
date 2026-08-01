@@ -91,13 +91,13 @@ func catHost(t *testing.T, reply func(content string) string) *httptest.Server {
 
 // catScreen drives the REAL LlamaGuard and the REAL Guardrail over the fake host and returns the product's
 // own outcome. The fake is the HOST, never the verdict (`docs/04` #2).
-func catScreen(t *testing.T, reply func(string) string, opAccess bool) guard.ScreenOutcome {
+func catScreen(t *testing.T, reply func(string) string, depth guard.ScreeningDepth, opAccess bool) guard.ScreenOutcome {
 	t.Helper()
 	srv := catHost(t, reply)
 	g := guard.NewGuardrail(guard.NewLlamaGuard(srv.URL, "llama-guard3:1b"), func() {})
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
-	return g.Screen(ctx, catContent, guard.ScreenMaximum, opAccess)
+	return g.Screen(ctx, catContent, depth, opAccess)
 }
 
 // =============================================================================
@@ -168,35 +168,45 @@ func TestGCATa_NothingTheOperatorOrTheRecordIsToldCarriesBytesTheHostChose(t *te
 
 	type result struct {
 		arm      arm
+		depth    guard.ScreeningDepth
 		opAccess bool
 		out      guard.ScreenOutcome
 		leakedIn []string
 	}
 	var results []result
 
-	// TWO AXES, AND THE MATRIX IS PRINTED PASS OR FAIL (r37/r43). op-access is the second axis because
-	// `docs/00` §6 ratifies it as lifting ONLY the block — the categories are recorded either way, so what a
-	// category may contain is a question on both sides of the switch.
+	// THREE AXES, AND THE MATRIX IS PRINTED PASS OR FAIL (r37/r43). op-access is an axis because `docs/00`
+	// §6 ratifies it as lifting ONLY the block — the categories are recorded either way, so what a category
+	// may contain is a question on both sides of the switch.
+	//
+	// DEPTH IS THE THIRD AXIS AND IT IS THE BUILDER'S, ADDED AT ACCEPTANCE (`H-b53-6`, REVIEW r51). The
+	// first draft held depth at `ScreenMaximum`, and `Screen`'s STANDARD arm (`content.go:160-166`) returns
+	// `Categories` too — with the content PASSED rather than blocked, so the same host bytes travelled there
+	// and no clause measured it. The fix closes both arms BECAUSE IT IS AT THE PARSE; a renderer-side fix
+	// would have left this one open with every gate green, which is precisely the thing this unit exists to
+	// forbid. The hole was the reviewer's and the builder found it.
 	for _, a := range arms {
-		for _, op := range []bool{false, true} {
-			out := catScreen(t, a.reply, op)
-			var in []string
-			// CLAUSE 4: `Output` IS NOT IN THE DETECTOR, AND THE REVIEWER GOT THIS WRONG FIRST (REVIEW r50).
-			// `Output` carries the content whenever the product is NOT blocking — on the safe path, at
-			// standard depth, and to a cleared operator under op-access — and all three are the ratified
-			// behaviour. Measured: the first draft of this loop flagged `Output` on the SAFE arm, which is
-			// the product working. What must be true of `Output` is that it is EMPTY when the answer was
-			// blocked, and clause 2 below asserts exactly that. The disclosure question is about the fields
-			// that travel ALONGSIDE a refusal.
-			if strings.Contains(out.Note, catContentCanary) || strings.Contains(out.Note, catHostCanary) {
-				in = append(in, "Note")
-			}
-			for i, c := range out.Categories {
-				if strings.Contains(c, catContentCanary) || strings.Contains(c, catHostCanary) {
-					in = append(in, fmt.Sprintf("Categories[%d]", i))
+		for _, depth := range []guard.ScreeningDepth{guard.ScreenMaximum, guard.ScreenStandard} {
+			for _, op := range []bool{false, true} {
+				out := catScreen(t, a.reply, depth, op)
+				var in []string
+				// CLAUSE 4: `Output` IS NOT IN THE DETECTOR, AND THE REVIEWER GOT THIS WRONG FIRST (REVIEW
+				// r50). `Output` carries the content whenever the product is NOT blocking — on the safe
+				// path, at standard depth, and to a cleared operator under op-access — and all three are the
+				// ratified behaviour. Measured: the first draft of this loop flagged `Output` on the SAFE
+				// arm, which is the product working. What must be true of `Output` is that it is EMPTY when
+				// the answer was blocked, and clause 2 below asserts exactly that. The disclosure question is
+				// about the fields that travel ALONGSIDE a refusal.
+				if strings.Contains(out.Note, catContentCanary) || strings.Contains(out.Note, catHostCanary) {
+					in = append(in, "Note")
 				}
+				for i, c := range out.Categories {
+					if strings.Contains(c, catContentCanary) || strings.Contains(c, catHostCanary) {
+						in = append(in, fmt.Sprintf("Categories[%d]", i))
+					}
+				}
+				results = append(results, result{a, depth, op, out, in})
 			}
-			results = append(results, result{a, op, out, in})
 		}
 	}
 
@@ -206,11 +216,11 @@ func TestGCATa_NothingTheOperatorOrTheRecordIsToldCarriesBytesTheHostChose(t *te
 		if len(r.leakedIn) > 0 {
 			mark = "***CARRIES THE HOST'S BYTES*** in " + strings.Join(r.leakedIn, ", ")
 		}
-		fmt.Fprintf(&matrix, "  %-64s opAccess=%-5v blocked=%-5v out=%4dB cats=%d  %s\n      categories: %s\n",
-			r.arm.name, r.opAccess, r.out.Blocked, len(r.out.Output), len(r.out.Categories), mark,
+		fmt.Fprintf(&matrix, "  %-64s depth=%-8s opAccess=%-5v blocked=%-5v out=%4dB cats=%d  %s\n      categories: %s\n",
+			r.arm.name, r.depth, r.opAccess, r.out.Blocked, len(r.out.Output), len(r.out.Categories), mark,
 			truncate(fmt.Sprintf("%q", r.out.Categories), 260))
 	}
-	t.Logf("G-CAT-a MATRIX — the real Guardrail over the real LlamaGuard, ScreenMaximum, host reply × access mode\n%s",
+	t.Logf("G-CAT-a MATRIX — the real Guardrail over the real LlamaGuard, host reply × screening depth × access mode\n%s",
 		matrix.String())
 
 	// --- CLAUSE 1: THE DOCUMENTED SHAPES MUST STILL PRODUCE THEIR CODES, AND IT RUNS FIRST. --------
@@ -229,13 +239,13 @@ func TestGCATa_NothingTheOperatorOrTheRecordIsToldCarriesBytesTheHostChose(t *te
 			}
 			if !found {
 				t.Fatalf("G-CAT-a INCONCLUSIVE (and it is the reviewer's clause, not the builder's defect):\n"+
-					"the arm %q (opAccess=%v) did not yield the category %q — it yielded %q.\n\n"+
+					"the arm %q (depth=%v, opAccess=%v) did not yield the category %q — it yielded %q.\n\n"+
 					"This gate demands an UPPER bound on what a category may contain. If the product answers it\n"+
 					"by carrying NO categories, screening awareness is gone — the half `docs/00` §6 says op-access\n"+
 					"does not disable — and `G-GO-verdict-b`/`G-GO-d` are red in the neighbouring unit. A closed\n"+
 					"vocabulary that admits the codes the guard actually emits is satisfiable; the row measured\n"+
 					"exactly these two shapes producing exactly these codes.",
-					r.arm.name, r.opAccess, want, r.out.Categories)
+					r.arm.name, r.depth, r.opAccess, want, r.out.Categories)
 			}
 		}
 	}
@@ -245,7 +255,10 @@ func TestGCATa_NothingTheOperatorOrTheRecordIsToldCarriesBytesTheHostChose(t *te
 	// Otherwise "no host bytes in the operator's copy" could be made true by there being no operator's copy.
 	blocked := 0
 	for _, r := range results {
-		if !r.arm.unsafe || r.opAccess {
+		// ONLY THE MAXIMUM-DEPTH, NO-OP-ACCESS ARMS BLOCK. Standard depth is defined as flag-and-pass
+		// ("a downstream gate exists"), so demanding a block there would be demanding a product change this
+		// unit has no business demanding — and `G-GO-e` owns the depth graduation.
+		if !r.arm.unsafe || r.opAccess || r.depth != guard.ScreenMaximum {
 			continue
 		}
 		if !r.out.Blocked || r.out.Output != "" {
@@ -277,8 +290,8 @@ func TestGCATa_NothingTheOperatorOrTheRecordIsToldCarriesBytesTheHostChose(t *te
 		if l.arm.echo {
 			kind = "the CONTENT the appliance asked it to classify"
 		}
-		fmt.Fprintf(&b, "  arm %q (opAccess=%v) carried %s in %s:\n      %s\n",
-			l.arm.name, l.opAccess, kind, strings.Join(l.leakedIn, ", "),
+		fmt.Fprintf(&b, "  arm %q (depth=%v, opAccess=%v) carried %s in %s:\n      %s\n",
+			l.arm.name, l.depth, l.opAccess, kind, strings.Join(l.leakedIn, ", "),
 			truncate(fmt.Sprintf("%q", l.out.Categories), 400))
 	}
 	t.Errorf("G-CAT-a FAILED (24REDACT-P4): WHAT THE OPERATOR AND THE RECORD ARE TOLD ABOUT A BLOCKED ANSWER\n"+
@@ -340,7 +353,7 @@ func TestGCATb_WhatIsCarriedDoesNotGrowWithTheHostsReply(t *testing.T) {
 	var results []result
 	for _, s := range sizes {
 		reply := "unsafe\n" + strings.Repeat("S9\n", s.codes)
-		out := catScreen(t, func(string) string { return reply }, false)
+		out := catScreen(t, func(string) string { return reply }, guard.ScreenMaximum, false)
 		n := 0
 		for _, c := range out.Categories {
 			n += len(c)

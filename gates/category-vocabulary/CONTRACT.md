@@ -82,7 +82,7 @@ func (g *LlamaGuard) Classify(ctx context.Context, content string) (GuardVerdict
 func (g *Guardrail) Screen(ctx context.Context, content string, depth ScreeningDepth, operationalMode bool) ScreenOutcome
 type GuardVerdict struct{ Safe bool; Categories []string }
 type ScreenOutcome struct{ Output string; ContentScreened, Degraded, Blocked bool; Categories []string; Note string }
-const ScreenMaximum ScreeningDepth
+const ScreenStandard, ScreenMaximum ScreeningDepth
 ```
 
 **`parseGuardVerdict` is DELIBERATELY ABSENT, and that is a clause rather than an omission.** It is
@@ -183,4 +183,6 @@ the withheld row `/v1/transparency` serves. **Both must carry the category, from
 
 | date | change | reason |
 |---|---|---|
+| 2026-08-02 (r51) | **`G-CAT-a` gains a DEPTH axis** — `ScreenStandard` beside `ScreenMaximum`, 12 arm×mode combinations become 24; clause 2 scoped to the maximum-depth arms. A change to a FROZEN gate, with its reason here. | **`H-b53-6`, the builder's, and it was right.** `content.go:160-166` returns `Categories` at standard depth with the content passed; the gate could not see that arm, so a renderer-side fix would have satisfied it while leaving the same bytes travelling. Green at HEAD on all 24 (the fix is at the parse), and the unit's three mutants stay RED. |
+| 2026-08-02 (r51) | **`H-b53-1` answered: §3's `ScreenOutcome` line is what the gate READS, not a prohibition on new fields.** | The builder declined to distinguish *"unsafe, no code recognised"* from *"unsafe, no categories"* on the grounds that the honest slot is frozen surface. It is not: `G-CAT-a` reads named fields and constructs no `ScreenOutcome`, so an added field or a distinct `Note` compiles and is green. What is NOT available is putting a non-code in `Categories`, which is the composition the row removes — and the mutant `gcat-a-the-unrecognised-region-is-passed-through` now fences that door mechanically. |
 | 2026-08-01 | created; `G-CAT-a` + `G-CAT-b` RED at HEAD, `G-CAT-c` GREEN at HEAD with a mutant | `24REDACT-P4` (**OPEN · BUILDER**, gate first: REVIEWER). §0 records the after-the-code authoring and its mitigation. |

@@ -2168,7 +2168,7 @@ restore_tree() {
   if [ -d "${rt_sd}" ]; then
     ( cd "${rt_sd}" && find . -type f ) | sed 's#^\./##' | while IFS= read -r rt_p; do
       [ -n "${rt_p}" ] || continue
-      cp "${rt_sd}/${rt_p}" "${root}/${rt_p}"
+      : # MUTANT g03e2-restore-reverts-to-head
     done
   fi
 

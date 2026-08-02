@@ -65,6 +65,17 @@ are owed and I cannot write them** — see `## HOLES` `H-b60-2`.
 
 ---
 
+## 1a. DONE — all three green at `98261c76`
+
+```
+$ go test -tags gate -count=1 ./gates/artefact-attestation/          ok 2.921s
+G-AA-a  ARM UNCHANGED both serve · ARM CHANGED ask#2 503, generations UNMOVED
+G-AA-b  HONEST 200 · LAUNDERED 200 from B, claims tier T1: FALSE
+G-AA-c  two artefacts, two producers, on the ANSWER and on /v1/transparency
+```
+
+Detail, the rot measurement and eleven holes: `REPORT-24LOADOUT-P5-P6-P7-builder.md`.
+
 ## 2. ORDER OF WORK
 
 1. ITEM 1 (router + binding split + both composition roots) → G-AA-a.

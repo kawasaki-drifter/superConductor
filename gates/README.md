@@ -26,6 +26,17 @@ gates/
 means **the gate does not compile — and a gate that does not compile is red.** That *is* the signature check;
 there is no separate one.
 
+> **⚠️ EVERY PACKAGE IN HERE IS ENTIRELY `_test.go` BEHIND `//go:build gate`, AND THAT BREAKS `go list` IN
+> TWO DIFFERENT WAYS, BOTH OF WHICH EXIT 0.**
+>
+> | you write | you get | the reliable form |
+> |---|---|---|
+> | `go list ./gates/...` | **1** package, not 66 — no buildable files without the tag. A sweep built from it runs almost nothing and prints `ok`. | `go list -tags gate ./gates/...` — **and print the count** |
+> | `go list -tags gate -deps <gatepkg>` | **nothing, exit 0** — `-deps` does not follow TEST imports, so *"which gates depend on `services/sandbox`?"* answers *"none, no regression possible"* when the true answer is the two that matter | `grep -rln '<import path>' gates/` |
+>
+> Both cost a whole pass, one round apart (r59 §7; `H-P18-5`). **Count what you swept, before believing what
+> it said.**
+
 **The gates do not compile until the implementation exists. That is the correct starting state, not a bug.**
 
 ## Why `mutants/` is empty

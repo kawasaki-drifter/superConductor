@@ -228,10 +228,10 @@ func (r *seatbeltRunner) Run(ctx context.Context, code, corpusDir, scratchDir st
 	}
 	// THE TEARDOWN IS THE CALLER'S WHEN THE CALLER OWNS THE TREE (OPEN-FINDINGS 24SPILL-P18).
 	//
-	// This used to be an unconditional `defer os.RemoveAll(work)`, justified — three lines up, in a comment
-	// that no longer stands — on the grounds that "the guarantee is cmd/scd's per-run shred of the enclosing
-	// root, its boot sweep and its zeroize half, all of which name r.workBase's tree". Every clause of that
-	// was true and the composition was false: this defer fires when Run RETURNS, and the caller's shred runs
+	// This used to be an unconditional `defer os.RemoveAll(work)`, justified in the comment that stood here
+	// and is struck rather than deleted, on the grounds that "the guarantee is cmd/scd's per-run shred of the
+	// enclosing root, its boot sweep and its zeroize half, all of which name r.workBase's tree". Every clause
+	// of that was true and the composition was false: this defer fires when Run RETURNS, the caller's shred runs
 	// when the caller's HANDLER returns, so all three named mechanisms walked a tree job.py had already left.
 	// MEASURED: `l12run-*` dirs present when cmd/scd's cleanup() was about to run: 0. The generated code was
 	// overwritten only on the runs that DIED — never on the runs that finished, i.e. never on the normal path.

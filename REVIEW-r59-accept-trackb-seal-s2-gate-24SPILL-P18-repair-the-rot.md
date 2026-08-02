@@ -272,7 +272,10 @@ on the hardware day. Saying otherwise would be the exact false-green the runner'
    edits with it.** No loss beyond redoing them, and the rule it violates is already written down (*edit
    tracked files only when quiescent*). Recorded because the next person will reach for the same command.
 4. **I ran the tree-wide sweep from `go list` without `-tags gate` and got a green `ok` over 1 package
-   instead of 64** (§7). Exit 0, no error, nothing to notice unless you count the packages.
+   instead of 64** (§7). Exit 0, no error, nothing to notice unless you count the packages — **and it was
+   already in the operational record, filed by prover pass 50, which I did not consult before running the
+   sweep.** The error is not the mistake; it is that I treated a written-down hazard list as reference
+   material rather than as a pre-flight check.
 5. **I started `gates/D0` with this review file `git add`ed but not committed, and D0 aborted with `THE
    WORKING TREE WAS NOT RESTORED`.** The gotchas already say *commit first* for `--verify-applies` /
    `--apply-all`; D0 runs the same machinery from inside a test and the rule is the same. **The abort is the
@@ -282,7 +285,7 @@ on the hardware day. Saying otherwise would be the exact false-green the runner'
 
 ---
 
-## 7. The tree-wide sweep, and a false result I nearly reported as one
+## 7. The tree-wide sweep, and a false result I nearly reported as one — from a hazard already on file
 
 **64 gate packages, ONE serial `-p 1` invocation** (`H-b60-12`: two concurrent `./gates/…` runs manufacture
 failures), `gates/D0` excluded from it because it is tree-mutating and run separately below.
@@ -303,13 +306,22 @@ EARLIER.** I wrote `go list ./gates/...` — **without `-tags gate`**. Every gat
 `go test` then ran that one package, printed `ok`, and **exited 0**. The tell was a package count of 1 in a
 tree with 64 gate directories; there was no error message anywhere.
 
-This is the **ninth** route to a green verdict that never ran, and it belongs beside the other eight:
+**AND THE HONEST VERSION OF THIS, WHICH IS WORSE AND MORE USEFUL: IT WAS ALREADY WRITTEN DOWN.** Prover pass
+50 recorded it verbatim — *"`go list ./gates/...` WITHOUT `-tags gate` returns ONE package of fifty-three;
+packages whose every file is `//go:build gate` error to stderr and print nothing to stdout; command
+substitution swallows it, `go test` gets one package, and the shell exits 0. Always `go list -tags gate
+./gates/...`."* It sits in the operational record between two other false-green routes.
 
-> **`go list ./gates/...` WITHOUT `-tags gate` RETURNS ALMOST NOTHING AND EXITS 0.** Any sweep that derives
-> its package list that way tests a fraction of the exam and reports `ok`. Count the packages before
-> trusting the run — the builder's `H-S2-5` is the same defect one step later, at the word-splitting.
+So this is not a ninth route. **It is a recorded route, walked into, by the party whose own prompt says to
+read that record before running the exam.** The builder's `H-S2-5` is the same hole one step later (at the
+word-splitting) and it also found it by walking into it. Two consecutive sessions have now manufactured a
+sweep that never ran, in adjacent ways, with the answer already on file.
 
-Recorded for the operator's gotchas file; the count is now printed in the command itself.
+That is a finding about the *record's reachability*, not about either of us: an eleven-entry list of
+false-green routes is consulted after the fact, when you are already suspicious, and never before. **The
+durable fix is mechanical, not mnemonic** — a sweep should print its package count, which this round's
+command now does, because a number you can compare against `ls -d gates/*/` needs no one to have read
+anything.
 
 ## 8. State at the end
 

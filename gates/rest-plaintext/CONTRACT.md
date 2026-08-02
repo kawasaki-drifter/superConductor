@@ -114,6 +114,7 @@ future logger leaks to it, this sweep reds, which is the whole point.
 | `g-rest-b-the-compute-half-destroys-nothing` | `knowledge.ComputeHalf`'s `Destroy` returns nil without destroying | G-REST-a and G-REST-c |
 | `g-rest-d-the-half-unlinks-instead-of-shredding` | `knowledge.ComputeHalf`'s `Destroy` reduced to a bare `os.RemoveAll(dir)` — `24STAGE-P2` in one character | **G-REST-d only** (through its CONTROL branch) |
 | `g-rest-d-the-jail-unlinks-under-the-callers-base` | `services/sandbox`'s `Run` removes its work dir even under a caller-supplied base — the `24SPILL-P18` fix reverted | **G-REST-d only** (through its MAIN assertion) |
+| `g-rest-e-the-handler-does-not-rebase-the-jail` | `cmd/scd`'s compute handler stops rebasing the jail onto the tree it destroys (`24SPILL-P21`'s M2 — **it compiles**) | **G-REST-e only** — and NOT `G-REST-a`/`-b`/`-c`/`-d`, which is §9's entire finding |
 
 **AMENDMENT 2 (r60): the fourth row is new, and §7.1 said it could not exist.** §7.1 argued that *"there is
 no wrong line for a mutant to express — the defect is the ORDER of two correct ones"*, and that was true of
@@ -247,10 +248,59 @@ halves; this arm calibrates its instrument on the compute root only. `ShredHalf`
 graded on existence alone by every arm here, so either could be reduced to an unlink with this unit green.
 Extending the descriptor instrument to them is a smaller job than authoring it was, and it is not done.
 
+## §9 `G-REST-e` — an arm that observes a composition must not compose it (AMENDMENT 3, r60)
+
+**The property, one sentence:** *the runner whose destruction-reach this unit grades must be the one the
+PRODUCT rebased onto the tree the PRODUCT destroys.*
+
+**`24SPILL-P21` (MED, REVIEWER lane) is a finding about this unit.** §7.1's own text — carried into
+`cmd/scd/compute.go:326-330` — says *"TWO LINES IN TWO PACKAGES ARE WHAT MAKE THE SENTENCE ABOVE TRUE;
+removing either one restores the finding, and only the gate holding a descriptor across this call can
+tell."* **First half true, second half false, and the asymmetry is total:**
+
+| | mutation | measured |
+|---|---|---|
+| **M1** | the jail's half → unconditional `defer os.RemoveAll(work)` | `--- FAIL: TestGRestD` — load-bearing exactly as recorded; §6's fourth mutant |
+| **M2** | the handler's half → `runner := e.runner` (**it compiles**) | **65 packages, 64 `ok`.** `rest-plaintext ok`, `compute ok`, `zeroize-plaintext ok`. The only movement in the entire exam was the permanently-RED `A03` ledger, 14 → 15. |
+
+Under M2 the generated code goes to the **process temp dir** — `inside the appliance's compute root? false`,
+`/dev/disk3s5 /System/Volumes/Data` — and is **unlinked, not overwritten**: `CENSUS-TRACKB-SEAL-S1 §4` and
+`24SPILL-P18` restored simultaneously, exam green.
+
+**Why `G-REST-d` is blind to it, and it is not an oversight in the assertion.** `G-REST-d` calls
+`sandbox.NewRunner()` at `:60` and `sandbox.WithWorkBase(runner, runRoot)` at `:81`. **It composes the
+rebase**, so it observes the jail's half and is structurally incapable of observing the handler's. No mutant
+could be owed for M2, because it would have to be written against a line this unit cannot observe.
+
+⭐ **AN ARM THAT OBSERVES A COMPOSITION MUST NOT COMPOSE IT.**
+
+**What `G-REST-e` is, stated without flattery.** A **source** check inside an effect unit — the same trade
+`G-REST-b` makes, for the reason §3 already gives. `cmd/scd` is `package main` and cannot be imported;
+`gates/compute` is livegate-only; and `G-REST-c`, the one fixture-free arm, plants into a `run-crashed/` tree
+rather than driving a live compute request, so it never reaches `compute.go:167` either.
+
+It is **not a regex**. It parses the file and asserts a three-link **data flow by AST identity**, not by
+spelling: the runner passed to `.Run(…)` is the value returned by `sandbox.WithWorkBase(…)`, whose base
+argument is the same identifier produced by the statement that also produced the func value the handler
+`defer`s. Rename every identifier in `streamComputation` and it still passes; sever any one link and it
+fails, at a named link.
+
+**What it does NOT cover, so it is not discovered later.** It observes that the composition is WRITTEN, never
+that it is REACHED at run time — *a refusal present is not a refusal reached*, which is one of this
+project's own sixteen laws being knowingly traded here. **The EFFECT observation of this composition is OWED
+and UNBUILT**: it belongs to `G-REST-c`, extended to drive a real compute request end to end, and lands on
+the hardware day. Until then this arm is the only thing standing between the effect arms' green and a
+`cmd/scd` whose composition has drifted from them.
+
+**And `24SPILL-P21`'s second remedy is discharged elsewhere.** *A permanently-RED ledger cannot carry a
+signal* — `gates/antipattern/g_a03_ledger_test.go` (r60) freezes A03's membership so a movement reds with the
+entries and the direction named. A03's own red is untouched and must stay red.
+
 ## §8 Change log (`docs/06` §3)
 
 | date | change | reason |
 |---|---|---|
 | 2026-08-02 (S1) | created — G-REST-a, G-REST-b, G-REST-c; two mutants | the anti-snapshot half of SESSION-TRACKB-SEAL Session 1 |
+| 2026-08-03 (r60) | **AMENDMENT 3: `G-REST-e` added (§9), with one recorded mutant (`24SPILL-P21`'s own M2), GREEN at HEAD and RED under it.** §6 gains its fifth row. No existing arm changed. | `24SPILL-P21` (MED, REVIEWER lane): one of the two lines `24SPILL-P18`'s fix names is observed by NOTHING, and the whole exam is green without it. |
 | 2026-08-03 (r60) | **AMENDMENT 2: §6 gains two `G-REST-d` mutants and the paragraph explaining why the second one is now writable; §7.1's "no mutant is recorded" note is discharged and its "no wrong line" claim struck.** No arm's assertion changed; no arm's code changed. | The acceptance of `24SPILL-P18`. The first mutant was named in advance by AMENDMENT 1 and is simply owed. The second exists because the fix changed what is expressible — argued by the builder in `H-P18-1`, adopted here. |
 | 2026-08-02 (r59) | **AMENDMENT 1: `G-REST-d` added (§7); §3's description of G-REST-a corrected; §6 records the owed mutant and the measured blindness.** No existing arm's assertion changed. | `24SPILL-P18` (HIGH), `24REST-P1` (MED), `24REST-P2` (LOW) — one defect at one seam, filed as three rows because their remediations differ. The unit's own detector could not see the class the family is made of, and its contract claimed a coverage it did not have. |

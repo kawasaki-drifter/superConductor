@@ -77,7 +77,14 @@ func TestA02_NoConstantPredicate(t *testing.T) {
 // name): a bare ident resolves in its own file's package; a selector `q.Name` credits `Name` only
 // when `q` is an import that resolves to the home package. A cross-package internal call
 // (`capability.NewRegistry`) still counts; a foreign call that merely shares the name does not.
-func TestA03_NoTestOnlyExports(t *testing.T) {
+// AMENDMENT (r60, OPEN-FINDINGS `24SPILL-P21`): the census is EXTRACTED from the assertion, unchanged, so
+// that a SECOND gate can read the same one list. A03 is COMMITTED RED by design — it is the
+// governance-precedes-consumer ledger — and a permanently-red verdict cannot carry a signal: `24SPILL-P21`
+// measured a real product mutation whose ONLY effect anywhere in the 65-package exam was this ledger moving
+// from 14 entries to 15, inside a failure body a human has to count by hand. `g_a03_ledger_test.go` is the
+// readable half. Two lists would be `24TRIP-P6`'s defect, so there is one, and it is this one.
+func a03DeadSet(t *testing.T) map[string]string {
+	t.Helper()
 	const modPrefix = "superconductor/"
 
 	type fileInfo struct {
@@ -165,18 +172,33 @@ func TestA03_NoTestOnlyExports(t *testing.T) {
 		})
 	}
 
-	var dead []string
+	// Keyed WITHOUT the position, because a file:line moves on every unrelated edit and the ledger's
+	// membership does not. The value keeps the position for the human-facing failure body.
+	dead := map[string]string{} // "<pkg dir>/<Name>" -> "<file:line:col> <Name>"
 	for key, pos := range declPos {
 		name := key[strings.LastIndex(key, "\x00")+1:]
 		if !called[key] && !isEntrypoint(name) {
-			dead = append(dead, pos+" "+name)
+			dead[strings.Replace(key, "\x00", "/", 1)] = pos + " " + name
 		}
+	}
+	return dead
+}
+
+func TestA03_NoTestOnlyExports(t *testing.T) {
+	dead := make([]string, 0, 16)
+	for _, pos := range a03DeadSet(t) {
+		dead = append(dead, pos)
 	}
 	sort.Strings(dead)
 	if len(dead) > 0 {
-		t.Fatalf("A03 FAILED — exported symbol(s) with no production caller:\n  %s\n"+
-			"docs/04 #11/#12. Wire it or delete it. A stub is a lie with a timestamp.",
-			strings.Join(dead, "\n  "))
+		// THE COUNT IS PRINTED, and that is `24SPILL-P21`'s own secondary remedy applied at the cheapest
+		// site: this body is the only place the ledger's size was ever visible, and it was visible only to a
+		// reader willing to count lines.
+		t.Fatalf("A03 FAILED — %d exported symbol(s) with no production caller:\n  %s\n"+
+			"docs/04 #11/#12. Wire it or delete it. A stub is a lie with a timestamp.\n"+
+			"A03 LEDGER SIZE: %d. If this number moved, `TestA03Ledger_TheStandingSetIsFrozen` says WHICH "+
+			"entries moved and in which direction — read that failure, not this one.",
+			len(dead), strings.Join(dead, "\n  "), len(dead))
 	}
 }
 

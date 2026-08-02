@@ -180,6 +180,13 @@ type bDestination struct {
 // call, an operator, a literal or a `*` in it fails this and is COMPUTED.
 var bColumnRef = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)?$`)
 
+// bRowType is the set of `database/sql` receivers a real row scan is called on. It is used ONLY to rule a
+// receiver OUT of the census when its type is resolvable and is not one of these — never to rule one in, so
+// a receiver this census cannot type still takes the loud path.
+var bRowType = map[string]bool{
+	"*sql.Rows": true, "sql.Rows": true, "*sql.Row": true, "sql.Row": true,
+}
+
 func TestGCELLb_EveryStoredCellDestinationIsOnTheMeasuredSafeSide(t *testing.T) {
 	kinds := bMeasureKinds(t)
 
@@ -401,6 +408,26 @@ func bCensus(t *testing.T, dir string, kinds map[string]bKindResult) ([]bDestina
 					skipped = append(skipped, fmt.Sprintf("%s (%s:%d) — `%s.Scan()` takes no destination",
 						fn.Name.Name, file, fset.Position(call.Lparen).Line, exprString(sel.X)))
 					return true
+				}
+				// AND THE OTHER ONE, WHICH THIS ROUND'S OWN MUTANT FOUND. A `sql.Scanner` implementation
+				// forwarding to another Scanner — `n64.Scan(src)` — is a `.Scan(` WITH an argument and no
+				// query anywhere near it, so the zero-arg rule above does not catch it and the join below
+				// hard-stops on correct code. MEASURED: applying
+				// `gcell-c-a-scanner-that-delegates-to-database-sql` turned this gate INCONCLUSIVE on
+				// `intCell.Scan` instead of leaving it red on what it was already red about.
+				//
+				// THE DISCRIMINATOR IS THE RECEIVER, AND ONLY WHEN IT RESOLVES. A bare identifier whose
+				// type this package DECLARES, and which is not one of `database/sql`'s row types, is not a
+				// row scan. Everything else — a receiver from `rows, err := …Query(…)` (which resolves to
+				// nothing here), a chained `…QueryRowContext(…).Scan(…)`, anything not a plain identifier —
+				// still goes through the join and its hard stop. The loud direction is kept exactly where it
+				// was: this narrows only the case where the census can PROVE the receiver is not a row.
+				if id, ok := sel.X.(*ast.Ident); ok {
+					if rt, resolved := locals[id.Name]; resolved && !bRowType[rt] {
+						skipped = append(skipped, fmt.Sprintf("%s (%s:%d) — `%s.Scan(…)` receiver is a %s, not a sql row",
+							fn.Name.Name, file, fset.Position(call.Lparen).Line, id.Name, rt))
+						return true
+					}
 				}
 				// THE ASSOCIATION, AND ITS SELF-CHECK. A Scan is joined to the nearest SQL literal that
 				// begins BEFORE it — anchored on the call's Lparen, not its Pos, because in the chained

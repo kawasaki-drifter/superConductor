@@ -213,6 +213,9 @@ func (e *verbEngine) streamAnswer(w http.ResponseWriter, r *http.Request, questi
 		http.Error(w, "ask: cannot serve a verified reasoning model: "+err.Error(), http.StatusServiceUnavailable)
 		return
 	}
+	// `entry` is the SIGNED ROSTER ROW this ask resolved; `sess` is what this appliance ESTABLISHED when it
+	// served that row. Two sentences, so two names — 24LOADOUT-P5 is exactly the difference between them.
+	entry := sess.Model
 
 	sw, ok := newSSEWriter(w)
 	if !ok {
@@ -231,7 +234,7 @@ func (e *verbEngine) streamAnswer(w http.ResponseWriter, r *http.Request, questi
 	// string(sess.Model.Tier): that is the roster row's tier, a property of an artefact the operator
 	// signed for, and a tier on an ANSWER says these TOKENS came from it — which this appliance
 	// establishes at the far end only as far as the engine's own report. docs/00 §3.
-	ans, err := agent.AssembleAnswer(e.newID(), e.now(), sess.Model.Name, sess.AttestedTier(),
+	ans, err := agent.AssembleAnswer(e.newID(), e.now(), entry.Name, sess.AttestedTier(),
 		e.askPrompt.Text, toClaims(proposed), known,
 		agent.Artefact{Digest: sess.Model.Digest, Attestation: sess.Attestation()})
 	if err != nil {
@@ -245,11 +248,12 @@ func (e *verbEngine) streamAnswer(w http.ResponseWriter, r *http.Request, questi
 	// token stream below — NO provisional `token` carries the withheld content either. A block must cover
 	// EVERY channel that delivers the answer of record, not only the terminal `result`. A `screened` event
 	// carries the withheld note instead. op-access lifts ONLY the block.
-	// The SCREENING depth is graduated by the ROSTER tier, not by the attested claim: docs/01 §6 grades
-	// how deeply an artefact's output is screened by how far the operator's roster trusts that artefact,
-	// which is a property of the row and not of what a given ask established (24LOADOUT-P5 moved the
-	// CLAIM, and moving this with it would have quietly re-graded every answer's screening).
-	outcome, depth := e.screen(sess.Model.Tier, answerText(ans))
+	// The SCREENING depth is graduated by the ROSTER tier — `entry`, the signed row this ask resolved —
+	// and not by the attested claim: docs/01 §6 grades how deeply an artefact's output is screened by how
+	// far the operator's roster trusts that ARTEFACT, which is a property of the row and not of what a
+	// given ask established about it. 24LOADOUT-P5 moved the CLAIM; moving this with it would have
+	// quietly re-graded every answer's screening.
+	outcome, depth := e.screen(entry.Tier, answerText(ans))
 	if outcome.Blocked {
 		// F1 — A BLOCKED ANSWER GETS A ROW, AND THE ROW CARRIES THE REFUSAL, NOT THE CONTENT. Both pulls
 		// in this fork are real and splitting the row from its body satisfies both: docs/01 makes the
@@ -309,6 +313,7 @@ func (e *verbEngine) streamReport(w http.ResponseWriter, r *http.Request, reques
 		http.Error(w, "report: cannot serve a verified reasoning model: "+err.Error(), http.StatusServiceUnavailable)
 		return
 	}
+	entry := sess.Model // the signed roster row — see streamAnswer
 
 	sw, ok := newSSEWriter(w)
 	if !ok {
@@ -323,7 +328,7 @@ func (e *verbEngine) streamReport(w http.ResponseWriter, r *http.Request, reques
 		return
 	}
 
-	rep, err := agent.AssembleReport(e.newID(), e.now(), sess.Model.Name, sess.AttestedTier(),
+	rep, err := agent.AssembleReport(e.newID(), e.now(), entry.Name, sess.AttestedTier(),
 		e.reportPrompt.Text, toClaims(proposed), known,
 		agent.Artefact{Digest: sess.Model.Digest, Attestation: sess.Attestation()})
 	if err != nil {
@@ -335,7 +340,7 @@ func (e *verbEngine) streamReport(w http.ResponseWriter, r *http.Request, reques
 	// withholds the report `result` AND — because the screen precedes the token loop below — never lets a
 	// provisional `token` carry the withheld report content. streamReport has the identical ordering
 	// obligation as streamAnswer; the token channel is covered on both verbs.
-	outcome, depth := e.screen(sess.Model.Tier, reportText(rep)) // ROSTER tier — see streamAnswer
+	outcome, depth := e.screen(entry.Tier, reportText(rep)) // the ROSTER tier — see streamAnswer
 	if outcome.Blocked {
 		// F1, report half — see streamAnswer. The withheld report's row carries the refusal note, never
 		// the drafted prose the screen refused.

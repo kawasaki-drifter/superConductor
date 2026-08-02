@@ -35,8 +35,17 @@ package inference
 // the one input a wrong composition produces. The router's seam has neither problem: `router.Serve` refuses
 // on a non-nil verify BEFORE it returns a `Session`, and `cmd/scd` calls `Serve` before the SSE stream opens
 // (`verbs.go` `bind`, `compute.go`), so a refusal is a non-200 with **zero generations** — AB-1's ordering
-// clause, structurally, with no new ordering to get right. `router.verifyOnce` also caches per
-// `(name, pinnedDigest)` for the process lifetime, so the engine is asked once per artefact per boot.
+// clause, structurally, with no new ordering to get right. ~~`router.verifyOnce` also caches per~~
+// ~~`(name, pinnedDigest)` for the process lifetime, so the engine is asked once per artefact per boot.~~
+//
+// THAT LAST SENTENCE WAS TRUE, IT WAS WRITTEN AS A BENEFIT, AND IT WAS THE NEXT FINDING (`24LOADOUT-P6`,
+// HIGH, prover pass 90 — MEASURED: ask #1 200 from artefact A, the engine's artefact changed under the
+// running appliance, ask #2 200 from artefact B, `/api/tags` asked ONCE in total, two generations driven).
+// It is STRUCK IN PLACE rather than deleted, because the sentence is the evidence: a cache bought for a
+// ~9 s local hash was charged to a ~1 ms question about somebody else's process, and the binding was then
+// not weak but EXPIRED. The two ends are now two methods on two clocks (`VerifyOnDisk` cached by
+// `verifyOnce` exactly as before, `EstablishAtEngine` run by `Serve` on every ask) and `verifyOnce` itself
+// is untouched — `gates/loadverify` LV-3/LV-4 own it and the 9 s is still not paid per request.
 
 import (
 	"encoding/json"
@@ -53,24 +62,38 @@ import (
 const apiTagsMax = 1 << 20
 
 // engineAskTimeout bounds the one metadata call. It is a client timeout and not a context deadline because
-// the router's verify seam is `func(name, pinnedDigest string) error` — frozen by `router.NewVerifying`,
-// which carries no context — so the caller's deadline cannot reach this call. `24COST-P7` is why that
-// matters and why the bound is here: a verify that does not return used to wedge every tag, and now wedges
-// only its own key (`router.verifyOnce`), but "only its own key" forever is still forever.
+// the router's seams are `func(name, pinnedDigest string) error` — carrying no context — so the caller's
+// deadline cannot reach this call. `24COST-P7` is why that matters and why the bound is here: a verify that
+// does not return used to wedge every tag, and now wedges only its own key (`router.verifyOnce`), but "only
+// its own key" forever is still forever.
+//
+// AND THE COST THIS BOUND CARRIES MOVED WITH THE CLOCK (24LOADOUT-P6). This call is no longer answered from
+// `verifyOnce`'s cache, so a dead or slow engine costs up to `engineAskTimeout` on EVERY ask rather than
+// once per key per boot. That is the honest direction of the trade and it is bounded in both places: the
+// wedge `24COST-P7` measured is a verify that never returns, and this one always returns. The old shape
+// also cached the FAILURE for the process lifetime, so a single transient engine hiccup refused that
+// artefact until the daemon restarted; per-ask, a recovered engine serves the next ask.
 const engineAskTimeout = 30 * time.Second
 
-// engineBinding holds the two ends of the sentence: the filesystem store whose artefact §2.3 verifies, and
-// the engine that will be asked to produce the tokens.
-type engineBinding struct {
+// ArtefactBinding holds the two ends of the sentence: the filesystem store whose artefact §2.3 verifies,
+// and the engine that will be asked to produce the tokens.
+//
+// IT EXPOSES THEM AS TWO METHODS BECAUSE THEY ARE ESTABLISHED TO DIFFERENT DEPTHS AND ON DIFFERENT CLOCKS
+// (OPEN-FINDINGS 24LOADOUT-P5 and -P6, prover pass 90; `gates/artefact-attestation` AA-1/AA-3). It used to
+// be one closure, and one closure is one clock: `router.verifyOnce` caches its seam for the process
+// lifetime — correctly, for a ~9 s Merkle hash the operator rejected paying per request (`docs/01` §2.3 H1)
+// — so a ~1 ms metadata round trip to somebody else's process inherited that cache by sharing a seam with
+// it. The join is unchanged and the comparison is unchanged; what is separated is WHEN each half runs.
+type ArtefactBinding struct {
 	store  *OllamaStore
 	root   string // the engine's NATIVE root, e.g. http://127.0.0.1:11434 — `/api/tags` is root-relative
 	client *http.Client
 }
 
-// BindStoreToEngine returns the router's §2.3 verify seam with AB-1 attached: the local artefact is
-// verified exactly as before, AND the engine that will generate is required to hold THAT artefact under
-// THAT tag. It is the ONE home of the join, and `cmd/scd`'s two composition roots (`verbs_prod.go`,
-// `compute_prod.go`) both wire it.
+// BindStoreToEngine returns the appliance's ONE artefact binding: the local artefact is verified exactly
+// as before, AND the engine that will generate is required to hold THAT artefact under THAT tag. It is the
+// ONE home of the join, and `cmd/scd`'s two composition roots (`verbs_prod.go`, `compute_prod.go`) both
+// wire both of its ends into `router.NewAttesting`.
 //
 // IT TAKES THE SAME `endpoint` STRING THE PROVIDER TAKES, AND THAT IS THE POINT. The binding is worth
 // nothing unless it is checked at the engine that will actually answer, so both call sites pass the value
@@ -82,7 +105,7 @@ type engineBinding struct {
 // It fails closed on a nil store or an empty endpoint, mirroring `router.New`'s nil-seam rule and
 // `NewOllamaProvider`'s empty-endpoint rule: a verifier that cannot reach one of the two ends cannot bind
 // them, so it refuses to be constructed rather than existing as a check that always passes.
-func BindStoreToEngine(store *OllamaStore, endpoint string) (func(name, pinnedDigest string) error, error) {
+func BindStoreToEngine(store *OllamaStore, endpoint string) (*ArtefactBinding, error) {
 	if store == nil {
 		return nil, fmt.Errorf("inference: nil store — the artefact binding has no verified end to bind, so it refuses (fail closed; 24LOADOUT-P4)")
 	}
@@ -90,7 +113,7 @@ func BindStoreToEngine(store *OllamaStore, endpoint string) (func(name, pinnedDi
 	if root == "" {
 		return nil, fmt.Errorf("inference: empty engine endpoint — the artefact binding has no serving end to bind, so it refuses (fail closed; 24LOADOUT-P4)")
 	}
-	b := &engineBinding{
+	b := &ArtefactBinding{
 		store: store,
 		root:  root,
 		client: &http.Client{
@@ -109,26 +132,44 @@ func BindStoreToEngine(store *OllamaStore, endpoint string) (func(name, pinnedDi
 			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 		},
 	}
-	return b.verify, nil
+	return b, nil
 }
 
-// verify is the seam `router.NewVerifying` is wired with. Order is load-bearing: §2.3 step (2) FIRST, so
-// the artefact this appliance is talking about is established on disk before the engine is asked anything
-// about it. A store that fails step (2) never causes an outbound call at all.
-func (b *engineBinding) verify(name, pinnedDigest string) error {
-	if err := b.store.VerifyArtefact(name, LoadoutPin(pinnedDigest)); err != nil {
-		return err
-	}
+// VerifyOnDisk is the LOCAL end, and it is the seam `router.NewVerifying`/`NewAttesting` cache per
+// (name, pinnedDigest) for the process lifetime. That cache is correct and is not touched: this is §2.3
+// step (2), the manifest→blobs content hash the operator priced at ~9 s an artefact and decided against
+// paying per request (`docs/01` §2.3 H1, `gates/loadverify` LV-3/LV-4).
+//
+// It carries the bare-hex→LoadoutPin conversion (23STORE-F5) at inference's own boundary, which is where
+// the router's string-typed seam stops being string-typed.
+func (b *ArtefactBinding) VerifyOnDisk(name, pinnedDigest string) error {
+	return b.store.VerifyArtefact(name, LoadoutPin(pinnedDigest))
+}
 
+// EstablishAtEngine is the ENGINE end, and `router.Serve` runs it on EVERY ask (24LOADOUT-P6, AA-1).
+//
+// ORDER IS STILL LOAD-BEARING AND IT IS STILL THE SAME ORDER: `Serve` runs the cached local half FIRST, so
+// the artefact this appliance is talking about is established on disk before the engine is asked anything
+// about it, and a store that fails step (2) never causes an outbound call at all. What changed is only
+// that this half is no longer answered from a cache bought for the other one.
+//
+// WHAT IT ESTABLISHES IS BOUNDED AND THE BOUND IS THE POINT: the engine's answer is its own report of a
+// manifest NAME, not a fact about the bytes it will generate from. See `router.Session.AttestedTier` —
+// this call is why the appliance refuses a DIVERGENT peer, and its depth is why the appliance does not
+// claim T1 on an agreeing one.
+func (b *ArtefactBinding) EstablishAtEngine(name, pinnedDigest string) error {
 	held, err := b.heldByEngine(name)
 	if err != nil {
 		return err
 	}
 
-	// pinnedDigest is bare lowercase hex — `provision-loadout.sh`'s `hexdigest()`, and `VerifyArtefact`
-	// above has already compared it byte-for-byte against the manifest file's own sha256, so by this line it
-	// IS the identity of the bytes on disk. heldByEngine normalises the engine's answer into the same form.
-	// Bare hex to bare hex, no normalise-to-accept-both (`23STORE-F4`'s law, one object along).
+	// pinnedDigest is bare lowercase hex — `provision-loadout.sh`'s `hexdigest()` — and by the time this
+	// line runs `VerifyOnDisk` has compared it byte-for-byte against the manifest file's own sha256, so it
+	// IS the identity of the bytes on disk. That ordering is `router.Serve`'s and is stated there; it is not
+	// re-asserted here, because the two halves no longer share a call frame and a comment claiming a
+	// neighbour it does not have is the shape this file already struck once.
+	// heldByEngine normalises the engine's answer into the same form. Bare hex to bare hex, no
+	// normalise-to-accept-both (`23STORE-F4`'s law, one object along).
 	if held != pinnedDigest {
 		return fmt.Errorf("inference: the artefact this appliance VERIFIED is not the artefact the engine "+
 			"ANSWERS with. Tag %q resolves in the store at %s to manifest sha256 %s, which is what the signed "+
@@ -213,7 +254,7 @@ type tagsDocument struct {
 // and the caller renders it into an operator-facing refusal, so a host that answered with prose — or with
 // four kilobytes of hex — would be choosing bytes on this appliance's error channel. A fixed-width,
 // fixed-alphabet field is not a channel. Anything else is withheld and named as malformed.
-func (b *engineBinding) heldByEngine(tag string) (string, error) {
+func (b *ArtefactBinding) heldByEngine(tag string) (string, error) {
 	req, err := http.NewRequest(http.MethodGet, b.root+"/api/tags", nil)
 	if err != nil {
 		return "", fmt.Errorf("inference: building the artefact-binding request to the engine at %s: %w", b.root, err)

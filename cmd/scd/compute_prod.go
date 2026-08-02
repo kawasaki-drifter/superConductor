@@ -66,11 +66,14 @@ func (s *server) wireCompute() {
 	// the tier is bound to the weights and not the name, and a generated program is not a safer thing to get
 	// from unattested weights than a sentence is. Same seam, same one home (verbs_prod.go carries the full
 	// argument).
-	bound, err := inference.BindStoreToEngine(store, endpoint)
+	// AND ITS TWO ENDS ARE WIRED ON THEIR TWO CLOCKS (24LOADOUT-P6, AA-1): the ~9 s local blob hash keeps
+	// verifyOnce's per-boot cache, and the engine end is established on every ask.
+	binding, err := inference.BindStoreToEngine(store, endpoint)
 	if err != nil {
 		log.Fatalf("scd: LIVE compute artefact binding: %v", err)
 	}
-	rtr, err := router.NewVerifying(manifest, store.Available, store.Open, bound)
+	rtr, err := router.NewAttesting(manifest, store.Available, store.Open,
+		binding.VerifyOnDisk, binding.EstablishAtEngine)
 	if err != nil {
 		log.Fatalf("scd: LIVE compute router: %v", err)
 	}

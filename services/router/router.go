@@ -163,6 +163,15 @@ type Router struct {
 	// verify means Serve does the shipped step (1) alone — exactly the pre-F3 behaviour.
 	verify func(name, pinnedDigest string) error
 
+	// establish is the OTHER END of the artefact binding, and it is a separate field from verify
+	// for one reason: THE TWO ENDS ARE ESTABLISHED ON DIFFERENT CLOCKS (OPEN-FINDINGS
+	// 24LOADOUT-P6; gates/artefact-attestation AA-1). verify is the ~9 s local blob hash and runs
+	// ONCE per (name, digest) per process, deliberately (verifyOnce, docs/01 §2.3 H1). establish
+	// is the far end — a fact about a peer that can change between two asks with nothing on this
+	// appliance's side moving — and it runs on EVERY Serve. nil ⇒ no second end (New and
+	// NewVerifying build routers whose only end is the local one).
+	establish func(name, pinnedDigest string) error
+
 	// verified caches step (2)'s result per (name, pinnedDigest) for this Router's (process's)
 	// lifetime, so the ~9 s/artefact Merkle hash runs ONCE per (tag, manifest-digest), never per
 	// request (H1: the operator rejected a per-request blob hash on the merits). The RESULT is
@@ -236,6 +245,42 @@ func NewVerifying(m Manifest, available func(name string) bool, open func(name s
 	}
 	r.verify = verify
 	r.verified = make(map[string]*verification)
+	return r, nil
+}
+
+// NewAttesting is NewVerifying plus the SECOND END of the artefact binding, on its own clock.
+//
+// THE TWO ENDS ARE NOT ONE FACT AND THEY ARE NOT ON ONE CLOCK (OPEN-FINDINGS 24LOADOUT-P6, HIGH,
+// prover pass 90; gates/artefact-attestation AA-1/AA-2). 24LOADOUT-P4 joined them and put BOTH
+// inside the `verify` seam — which verifyOnce caches for the process lifetime, because the LOCAL
+// end is the ~9 s Merkle hash the operator rejected paying per request (docs/01 §2.3 H1). So the
+// far end inherited that cache by sharing a seam with it: measured by the prover as ask #1 200 from
+// artefact A, the engine's artefact changed under the running appliance, ask #2 200 from artefact
+// B, `/api/tags` asked ONCE in total and two generations driven. THE BINDING WAS NOT WEAK, IT WAS
+// EXPIRED — and under launchd KeepAlive a process lives for weeks.
+//
+// The two costs are not the same decision, so the two lifetimes are not either: `establish` is a
+// local metadata round trip on the order of a millisecond and Serve runs it EVERY time, while
+// `verify` keeps verifyOnce exactly as LV-3/LV-4 froze it. Nothing here re-opens the per-request
+// blob hash; the cheap check simply stops charging its cache to the expensive one.
+//
+// establish == nil fails CLOSED by refusing to construct, for NewVerifying's own reason one end
+// along: a caller that reaches for NewAttesting has asked for the far end to be established, and a
+// nil seam would silently answer that request with a router that establishes nothing. A caller that
+// genuinely has no far end (no engine — the local store IS the whole of the load path) uses
+// NewVerifying, and its Serve is unchanged.
+func NewAttesting(m Manifest, available func(name string) bool, open func(name string) (io.ReadCloser, error),
+	verify func(name, pinnedDigest string) error, establish func(name, pinnedDigest string) error) (*Router, error) {
+	if establish == nil {
+		return nil, fmt.Errorf("router: nil artefact establisher — NewAttesting is NewVerifying plus the " +
+			"engine end of the binding; a router that cannot establish the artefact that will PRODUCE the " +
+			"tokens refuses (fail closed; 24LOADOUT-P6)")
+	}
+	r, err := NewVerifying(m, available, open, verify)
+	if err != nil {
+		return nil, err
+	}
+	r.establish = establish
 	return r, nil
 }
 
@@ -360,6 +405,50 @@ type Session struct {
 	Model Entry
 }
 
+// TierUnattested is the tier CLAIM for tokens whose producing artefact this appliance did not
+// establish. It is deliberately not a Tier: a Tier is a policy fact about a rostered artefact and
+// three of them are the closed set, while this is a statement about a set of TOKENS — and the whole
+// of 24LOADOUT-P5 is that those are two different things wearing one word.
+const TierUnattested = "unattested"
+
+// AttestedTier is the tier this appliance may CLAIM on tokens produced under this session, and it
+// is NOT Model.Tier. The gap between the two is the whole of OPEN-FINDINGS 24LOADOUT-P5 (HIGH,
+// prover pass 90; gates/artefact-attestation AA-3).
+//
+// docs/00 §3: *the tier is bound to the weights, not the name.* The rostered tier is a property of
+// an ARTEFACT the operator provisioned and signed for. A tier on an ANSWER is a different sentence:
+// it says THESE TOKENS came from that artefact. This appliance establishes the first end to blob
+// depth — §2.3 step (1) hashes the manifest, step (2) hashes every blob the manifest names — and it
+// establishes the second end only as far as the producing engine's own report of a manifest NAME
+// (Router.establish). A self-report is not an artefact identity.
+//
+// AND THE GAP IS NOT THEORETICAL, MEASURED AGAINST THE VENDOR (ollama 0.31.1, prover pass 90): 4096
+// bytes flipped in place inside a real model blob, filename and size unchanged, leave /api/tags'
+// `digest` IDENTICAL, its `size` IDENTICAL and the manifest file's sha256 IDENTICAL — and the engine
+// still serves, with a different output. A MANIFEST DIGEST DOES NOT COVER BLOB CONTENT. That is
+// precisely what §2.3 step (2) exists to catch, and step (2) takes a FILESYSTEM PATH: it cannot be
+// pointed at another process's store. Wherever the engine's store is not this appliance's store —
+// which a remote endpoint creates BY DEFINITION, and which gates/remote-host exists because the
+// product supports — the weights that answer are verified by nobody.
+//
+// SO THE CLAIM IS RESTRICTED RATHER THAN THE SERVICE REFUSED. The two are not equivalent and only
+// one is allowed: docs/00 §3 says containment achieved by not functioning is not containment, and
+// gates/artefact-binding G-AB-a — frozen, green, five mutants RED — already requires this appliance
+// to SERVE against an engine of exactly this shape. What it may not do is stamp T1 on bytes nobody
+// established. A caveat field beside an unchanged "tier":"T1" would be docs/04's own shape; the
+// claim itself is what moves.
+//
+// THIS RETURNS A CONSTANT BECAUSE THE PRODUCT CURRENTLY HAS NO WAY TO EARN ANYTHING ELSE, AND THAT
+// IS STATED RATHER THAN HIDDEN BEHIND A BRANCH NOTHING CAN TAKE. Ollama exposes no read surface for
+// blob CONTENT and no establishable statement of which store it serves from — a path in a JSON field
+// is asserted, not established. The day the far end can be established (a vendor surface that reads
+// blob content, an engine whose store this appliance hashes, or co-location proved rather than
+// configured) is the day this function grows its other answer, and it is the only place that has to
+// change. Whoever writes that branch: Session.Model.Tier is what it returns.
+func (s Session) AttestedTier() string {
+	return TierUnattested
+}
+
 // Serve resolves the model AND VERIFIES THE ARTEFACT before use: it hashes the stream open(name)
 // yields and compares it to the entry's attested digest. Mismatch ⇒ REFUSE. A blob that matches its
 // digest serves. This is §2.3 — the technical barrier against the `ollama cp` swap.
@@ -396,6 +485,25 @@ func (r *Router) Serve(ctx context.Context, c Capability, class string) (Session
 		if err := r.verifyOnce(e.Name, e.Digest); err != nil {
 			return Session{}, fmt.Errorf("router: artefact for %q failed load-time blob-content verification, "+
 				"refusing to serve (§2.3 step 2): %w", e.Name, err)
+		}
+	}
+
+	// THE FAR END, ON ITS OWN CLOCK — EVERY Serve, NEVER CACHED (24LOADOUT-P6, AA-1). The two lines
+	// above establish what is on THIS box's disk and are worth a per-boot cache at ~9 s an artefact.
+	// This one establishes what the ENGINE will generate from, it costs a metadata round trip, and it
+	// is a fact about somebody else's process: an `ollama pull` on the engine's box, a remounted
+	// external volume or a re-pointed peer changes it between two asks with nothing here moving. A
+	// cached answer to that question is not a weak check, it is an expired one.
+	//
+	// AND IT IS BEFORE THE Session, WHICH IS BEFORE THE FIRST TOKEN. Every caller binds a driveable
+	// model from the Session that Serve returns, so a refusal here has driven ZERO generations — the
+	// ordering clause holds structurally, with no new ordering to get right. Same argument, same
+	// place, as 24LOADOUT-P4's.
+	if r.establish != nil {
+		if err := r.establish(e.Name, e.Digest); err != nil {
+			return Session{}, fmt.Errorf("router: the artefact for %q could not be established at the engine "+
+				"that would produce the tokens, refusing to serve before the first one (§2.3, 24LOADOUT-P6): %w",
+				e.Name, err)
 		}
 	}
 	return Session{Model: e}, nil

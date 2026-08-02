@@ -74,17 +74,32 @@ func tagsBody(digest string) string {
 	return `{"models":[{"name":"ab-probe:7b","model":"ab-probe:7b","digest":"` + digest + `"}]}`
 }
 
-func boundVerifier(t *testing.T, root, endpoint string) func(string, string) error {
+func bindingOver(t *testing.T, root, endpoint string) *ArtefactBinding {
 	t.Helper()
 	store, err := NewOllamaStore(root)
 	if err != nil {
 		t.Fatal(err)
 	}
-	v, err := BindStoreToEngine(store, endpoint)
+	b, err := BindStoreToEngine(store, endpoint)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return v
+	return b
+}
+
+// boundVerifier composes the binding's two ends IN THE ORDER router.Serve runs them, so every case below
+// reads as the one refusal decision an ask actually makes. The two ends are two methods because they are on
+// two CLOCKS (24LOADOUT-P6) — that property is the router's and is pinned in services/router; the ORDER is
+// this package's and is pinned by TestBindingRunsTheStoreCheckFirst.
+func boundVerifier(t *testing.T, root, endpoint string) func(string, string) error {
+	t.Helper()
+	b := bindingOver(t, root, endpoint)
+	return func(name, pin string) error {
+		if err := b.VerifyOnDisk(name, pin); err != nil {
+			return err
+		}
+		return b.EstablishAtEngine(name, pin)
+	}
 }
 
 // TestBindingAgreesWhenTheEngineHoldsTheVerifiedArtefact is the control. Without it every case below is
@@ -178,15 +193,7 @@ func TestBindingRunsTheStoreCheckFirst(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	store, err := NewOllamaStore(root)
-	if err != nil {
-		t.Fatal(err)
-	}
-	verify, err := BindStoreToEngine(store, srv.URL+"/v1")
-	if err != nil {
-		t.Fatal(err)
-	}
-	err = verify("ab-probe:7b", pin)
+	err = boundVerifier(t, root, srv.URL+"/v1")("ab-probe:7b", pin)
 	if err == nil {
 		t.Fatal("a blob altered in place was served")
 	}
@@ -195,6 +202,33 @@ func TestBindingRunsTheStoreCheckFirst(t *testing.T) {
 	}
 	if asked != 0 {
 		t.Errorf("the engine was asked %d time(s) about an artefact this box had already refused", asked)
+	}
+}
+
+// TestTheEngineEndAsksEveryTimeItIsCalled is the unit-level half of 24LOADOUT-P6. The CACHE that made the
+// finding lives in router.verifyOnce and the property is pinned there; what is pinned here is that this
+// method holds no memory of its own, so moving it off the cached seam actually moved it.
+func TestTheEngineEndAsksEveryTimeItIsCalled(t *testing.T) {
+	root, pin := plantStore(t, "A")
+	var asked int
+	held := pin
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		asked++
+		_, _ = w.Write([]byte(tagsBody(held)))
+	}))
+	defer srv.Close()
+
+	b := bindingOver(t, root, srv.URL+"/v1")
+	if err := b.EstablishAtEngine("ab-probe:7b", pin); err != nil {
+		t.Fatalf("the engine holds the pinned artefact and the far end refused: %v", err)
+	}
+	// The engine's artefact changes with nothing on this side moving — the finding's own scenario.
+	held = strings.Repeat("c", 64)
+	if err := b.EstablishAtEngine("ab-probe:7b", pin); err == nil {
+		t.Fatal("the engine's artefact changed and the far end answered from a memory of the old one")
+	}
+	if asked != 2 {
+		t.Errorf("the engine was asked %d time(s) for 2 establishments", asked)
 	}
 }
 

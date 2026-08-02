@@ -73,11 +73,17 @@ func (s *server) wireVerbs() {
 	// the same tag, or Serve refuses before a Session exists and therefore before the first token. It is
 	// handed the SAME endpoint string the provider below is given, which is what makes it a check at the
 	// engine that will actually generate rather than at some other host.
-	bound, err := inference.BindStoreToEngine(store, endpoint)
+	// AND ITS TWO ENDS ARE WIRED ON THEIR TWO CLOCKS (24LOADOUT-P6, AA-1). VerifyOnDisk is §2.3 step (2),
+	// the ~9 s hash, and keeps router.verifyOnce's per-boot cache — LV-3/LV-4 own that and it is not
+	// reopened here. EstablishAtEngine is the far end and Serve runs it on EVERY ask, because it is a fact
+	// about somebody else's process that can change between two asks with nothing here moving, and because
+	// it costs a metadata round trip rather than a Merkle hash. One closure was one clock; two ends need two.
+	binding, err := inference.BindStoreToEngine(store, endpoint)
 	if err != nil {
 		log.Fatalf("scd: LIVE artefact binding: %v", err)
 	}
-	rtr, err := router.NewVerifying(manifest, store.Available, store.Open, bound)
+	rtr, err := router.NewAttesting(manifest, store.Available, store.Open,
+		binding.VerifyOnDisk, binding.EstablishAtEngine)
 	if err != nil {
 		log.Fatalf("scd: LIVE router: %v", err)
 	}

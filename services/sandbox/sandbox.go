@@ -78,13 +78,17 @@ const interpreter = "/usr/bin/python3"
 const pollInterval = 100 * time.Millisecond
 
 // seatbeltRunner is the macOS Seatbelt runner. It holds no per-run state — every Run builds its own
-// profile and script in a private temp dir and tears them down.
+// profile and script in a private work dir. Whether it also tears that dir down depends on WHO OWNS THE
+// TREE it was created in: it does when the dir is in the process temp dir, and it deliberately does NOT
+// when a caller supplied the base, because there the removal would disarm the caller's own destroyer
+// (OPEN-FINDINGS 24SPILL-P18 — the reasoning is at the one line that decides it, in Run).
 type seatbeltRunner struct {
 	sandboxExec string // resolved path to sandbox-exec
 	interp      string // resolved interpreter path
 	// workBase is the directory each run's private work dir is created UNDER. Empty means the process
 	// temp dir, which is what the L1.2 livegate uses and what this package did unconditionally until
-	// TRACKB-SEAL Session 1 — see NewRunnerIn for why the SHIPPED path no longer does.
+	// TRACKB-SEAL Session 1 — see WithWorkBase for why the SHIPPED path no longer does, and Run for what
+	// the emptiness of this field now decides besides the location.
 	workBase string
 }
 
@@ -135,11 +139,21 @@ func NewRunner() (Runner, error) {
 // made `24STAGE-P1` a finding. (3) No zeroize half named it, so a completed, honest zeroize answered
 // `{"zeroized":true}` and left these bytes byte-intact.
 //
-// WHAT THIS FIXES IS THE LOCATION, AND ONLY THE LOCATION. Placing the work dir inside the caller's per-run
-// tree is what lets `cmd/scd` reach it with the three mechanisms this product already has and this package
-// must not grow: a per-run directory shred, a boot sweep and a zeroize half. `services/sandbox` is the
-// jail, not the shredder — a second destruction with its own idea of what "gone" means is how the two
-// halves of a class drift apart, which is `ComputeHalf`'s own argument for reusing `ShredStagingDir`.
+// WHAT THIS FIXES IS THE LOCATION. Placing the work dir inside the caller's per-run tree is what lets
+// `cmd/scd` reach it with the three mechanisms this product already has and this package must not grow: a
+// per-run directory shred, a boot sweep and a zeroize half. `services/sandbox` is the jail, not the
+// shredder — a second destruction with its own idea of what "gone" means is how the two halves of a class
+// drift apart, which is `ComputeHalf`'s own argument for reusing `ShredStagingDir`.
+//
+// AND CALLING THIS IS TAKING RESPONSIBILITY FOR DESTROYING THAT TREE. That obligation was implicit and
+// unmet for as long as this function existed, and `24SPILL-P18` is what the gap cost: placing the bytes
+// where the caller's destroyer can reach them accomplishes nothing while `Run`'s own teardown unlinks them
+// first, which it did, on every run that SUCCEEDED. So `Run` no longer removes a work dir it created under
+// a base given here — the caller's destroyer is the last writer, by construction, and it overwrites. The
+// reciprocal is now load-bearing: a caller that supplies a base and does not destroy the tree leaves the
+// generated code at a path, which is the one failure mode this arrangement can still have and the reason
+// it is written down at both ends. `cmd/scd/compute.go` discharges it with `defer cleanup()`, on the same
+// return the base was created for.
 //
 // IT REFUSES RATHER THAN SILENTLY NO-OPPING, and that is not defensive habit. An earlier draft returned the
 // runner unchanged for a type it did not recognise, on the reasoning that the fallback base was still
@@ -206,17 +220,49 @@ func (r *seatbeltRunner) Run(ctx context.Context, code, corpusDir, scratchDir st
 		return Result{}, fmt.Errorf("sandbox: Limits has a zero/negative field (%+v) — an unbounded sandbox is not a sandbox, refusing", lim)
 	}
 
-	// r.workBase, not "" — see NewRunnerIn. The run dir holds job.py, which IS the generated code, so where
+	// r.workBase, not "" — see WithWorkBase. The run dir holds job.py, which IS the generated code, so where
 	// this lands is where the appliance's compute plaintext lives.
 	work, err := os.MkdirTemp(r.workBase, "l12run-")
 	if err != nil {
 		return Result{}, fmt.Errorf("sandbox: cannot create work dir: %w", err)
 	}
-	// STILL BEST-EFFORT, AND DELIBERATELY STILL AN UNLINK. It is the fast path, not the guarantee: the
-	// guarantee is cmd/scd's per-run shred of the enclosing root, its boot sweep and its zeroize half, all
-	// of which name r.workBase's tree. Overwriting here as well would put a second destroyer with its own
-	// idea of "gone" on the same bytes (see NewRunnerIn).
-	defer os.RemoveAll(work)
+	// THE TEARDOWN IS THE CALLER'S WHEN THE CALLER OWNS THE TREE (OPEN-FINDINGS 24SPILL-P18).
+	//
+	// This used to be an unconditional `defer os.RemoveAll(work)`, justified — three lines up, in a comment
+	// that no longer stands — on the grounds that "the guarantee is cmd/scd's per-run shred of the enclosing
+	// root, its boot sweep and its zeroize half, all of which name r.workBase's tree". Every clause of that
+	// was true and the composition was false: this defer fires when Run RETURNS, and the caller's shred runs
+	// when the caller's HANDLER returns, so all three named mechanisms walked a tree job.py had already left.
+	// MEASURED: `l12run-*` dirs present when cmd/scd's cleanup() was about to run: 0. The generated code was
+	// overwritten only on the runs that DIED — never on the runs that finished, i.e. never on the normal path.
+	//
+	// So the unlink was not a tidy-up, it was a DISARMING action: it took the bytes out of reach of the
+	// destroyer before the destroyer arrived, and left them recoverable behind a name that no longer existed
+	// — invisible to every sweep in the product, because a filepath.Walk cannot observe an inode with no name.
+	//
+	// THE RULE, AND WHY IT IS NOT AN INFERENCE. A non-empty workBase can only have come from WithWorkBase,
+	// whose entire purpose — stated there — is to bring the generated code INSIDE THE CALLER'S DESTROYABLE
+	// TREE. Supplying a base IS the act of taking responsibility for destroying the region, so "the caller
+	// owns this tree" and "r.workBase != ''" are the same sentence, not a guess about the caller's habits.
+	// Leaving job.py at a path for that destroyer is what makes it reachable: overwritten by the per-run
+	// shred, and by the boot sweep and the zeroize half if the process dies before the per-run shred runs.
+	// Today it is reachable by none of them.
+	//
+	// AND THE JAIL STILL DOES NOT GROW A SHREDDER. Overwriting here would put a SECOND destroyer with its own
+	// idea of "gone" on the same bytes — one that would not carry shredFile's pinned-descriptor, O_NOFOLLOW
+	// and re-proved-identity discipline (24STAGE-P3/-P7/-P8/-P9), i.e. a weaker destruction wearing the same
+	// word, invisibly. services/sandbox is the jail, not the shredder; this change hands the bytes TO the
+	// shredder rather than competing with it.
+	//
+	// THE UNREBASED PATH KEEPS THE REMOVAL, and that is the whole of the condition below. With no base the
+	// work dir is in the PROCESS TEMP DIR, where no other component has taken responsibility for anything —
+	// removing nothing would leave generated code there indefinitely, which is CENSUS-TRACKB-SEAL-S1 §4's
+	// defect restored. It remains an unlink and not a destruction, which is honest about what it is: the
+	// shipped appliance never takes this path (cmd/scd refuses to run rather than fall back to it — see
+	// compute.go's WithWorkBase call), and the one caller that does is the L1.2 livegate.
+	if r.workBase == "" {
+		defer os.RemoveAll(work)
+	}
 
 	profilePath := filepath.Join(work, "profile.sb")
 	// `work` is READ-allowed because the generated script lives in it (below) and a job must be readable to

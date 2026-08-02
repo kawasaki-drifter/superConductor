@@ -323,6 +323,17 @@ func runDirs(runDir string) (runRoot, corpusDir, scratchDir string, cleanup func
 		// generated code entirely while this comment claimed otherwise. Caught by driving the fix rather
 		// than by reading it. If the rebase is ever removed, job.py silently leaves this destruction's
 		// reach and stays readable until the next boot sweep or zeroize.
+		//
+		// AND THE REBASE IS ONLY HALF OF WHY THE SECOND SENTENCE IS TRUE — THE OTHER HALF IS IN THE JAIL
+		// (OPEN-FINDINGS 24SPILL-P18). Being inside this tree does not put job.py within reach of this call
+		// if something removes it before this call runs, and for the whole of the rebase's first life
+		// something did: `sandbox.Run`'s own `defer os.RemoveAll(work)` fires when RUN returns, and this
+		// cleanup fires when the HANDLER returns. MEASURED: l12run-* dirs still present here, 0. So this
+		// comment was correct about every run that DIED and false about every run that finished — the
+		// normal path — and no sweep in the product could see the difference, because an unlinked inode has
+		// no name for a filepath.Walk to find. `Run` now leaves the removal to this call whenever it was
+		// given a base. TWO LINES IN TWO PACKAGES ARE WHAT MAKE THE SENTENCE ABOVE TRUE; removing either
+		// one restores the finding, and only the gate holding a descriptor across this call can tell.
 		if serr := knowledge.ShredStagingDir(runRoot); serr != nil {
 			log.Printf("scd: compute run plaintext SURVIVED its destruction at %s — the generated code and the "+
 				"job's scratch are readable on durable storage until the next boot sweep or zeroize "+

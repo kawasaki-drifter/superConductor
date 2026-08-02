@@ -66,6 +66,12 @@ pinned one not an answer.*
 
 ## HOLES
 
+***`REPORT-24SPILL-P13-P14-builder.md` IS AUTHORITATIVE AND CARRIES EIGHT (`H-b56-1` … `H-b56-8`). The five
+below were written during PLANNING and are kept for the record of what was known before the build; three
+more — `H-b56-6` (the control arm can be satisfied by the box's real Ollama), `H-b56-7` (the broad clause
+makes the pipeline's own bugs undiagnosable) and `H-b56-8` (nothing drives the `run.sh:139` spawn site) —
+were only findable by building it.***
+
 **`H-b56-1` — THE TIGHTEST FIX FOR `24SPILL-P14` (2) IS NOT AVAILABLE WHILE `G-RH-f` ARMS 0–3 CONFIGURE THE
 SEAM THROUGH `OLLAMA_HOST`.** The row says *the destination must be pinned by the appliance, not by the
 environment*; the tightest reading is that `OLLAMA_HOST` is not an appliance knob at all. `G-RH-f`'s arms

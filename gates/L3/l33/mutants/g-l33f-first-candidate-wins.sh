@@ -70,9 +70,14 @@ if ! grep -qF 'candidates := resolutionCandidates(cite, known)' "${f}"; then
     echo "g-l33f-first-wins: over-applied — the candidate set is no longer built by resolutionCandidates" >&2
     exit 1
 fi
-for clause in '	consider(cite)' '	consider(trimmed)' '		consider(inner)' '		consider(strings.TrimSpace(inner))'; do
+#    RE-DERIVED 2026-08-02 (REVIEW r57): `24GROUND-P5` moved the enumeration into `citationForms`, so the
+#    four `consider(…)` anchors reported ROTTED. The property this guard measures is unchanged — ALL FOUR
+#    FORMS ARE STILL ENUMERATED, so the mutant changes only how ambiguity is DECIDED and not what resolves —
+#    and it is stated against the enumeration as it now stands. The verbatim form is the slice SEED rather
+#    than a call, which is why the first entry is a declaration and not an `add`.
+for clause in '	forms := []string{cite}' '	add(trimmed)' '		add(inner)' '		add(strings.TrimSpace(inner))'; do
     if ! grep -qF "${clause}" "${f}"; then
-        echo "g-l33f-first-wins: over-applied — the candidate clause '${clause}' was disturbed, so this" >&2
+        echo "g-l33f-first-wins: over-applied — the enumerated form '${clause}' was disturbed, so this" >&2
         echo "  mutant would change WHICH forms resolve and G-L3.3g would red as well" >&2
         exit 1
     fi

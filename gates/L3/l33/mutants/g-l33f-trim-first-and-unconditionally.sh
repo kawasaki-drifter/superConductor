@@ -34,36 +34,49 @@ set -eu
 f="api/grounding/grounding.go"
 [ -f "${f}" ] || { echo "g-l33f-trim-first: ${f} missing" >&2; exit 1; }
 
-verbatim='	consider(cite)'
+# RE-ANCHORED AND RE-DERIVED 2026-08-02 (REVIEW r57). `24GROUND-P5` moved the candidate enumeration OUT of
+# `resolutionCandidates` and into `citationForms`, which is now the ONE declaration of what this package
+# reads a citation AS — so the four `consider(…)` calls this mutant and its five siblings anchored on no
+# longer exist and every one of them reported ROTTED. THE LAW IS RE-DERIVE, NEVER RE-POINT: what follows is
+# not `consider` swapped for `add`. The property this mutant removes is *the citation VERBATIM is one of the
+# enumerated forms* — the only form that is not a normalisation of something else — and in the shape as it
+# now stands that form is not a call at all. It is the SEED of the slice. So the mutation removes the seed
+# and leaves the enumeration to begin empty, which is the same defect at the same depth: the string the
+# model actually wrote is never asked about.
+verbatim='	forms := []string{cite}'
 if [ "$(grep -cF "${verbatim}" "${f}")" != "1" ]; then
-    echo "g-l33f-trim-first: the verbatim candidate is not where this mutant expects it — it has ROTTED" >&2
+    echo "g-l33f-trim-first: the verbatim form is not where this mutant expects it — it has ROTTED" >&2
     echo "  against the source it targets; re-author it" >&2
     exit 1
 fi
 # The mutation is only the SHIPPED defect if a normalised form remains to answer with. Delete both and the
 # resolver refuses everything, which reds every gate in the unit and localises nothing.
-if [ "$(grep -cF '	consider(trimmed)' "${f}")" != "1" ]; then
-    echo "g-l33f-trim-first: there is no trimmed candidate left for the citation to be answered WITH, so" >&2
+if [ "$(grep -cF '	add(trimmed)' "${f}")" != "1" ]; then
+    echo "g-l33f-trim-first: there is no trimmed form left for the citation to be answered WITH, so" >&2
     echo "  removing the verbatim one would be a refusal and not a redirect; re-author it" >&2
     exit 1
 fi
 
-BEFORE="${verbatim}" AFTER='	// MUTANT g-l33f-trim-first: the citation the model WROTE is not a candidate; normalisation runs first and unconditionally' \
+BEFORE="${verbatim}" AFTER='	var forms []string // MUTANT g-l33f-trim-first: the citation the model WROTE is not a form; normalisation runs first and unconditionally' \
     perl -0pi -e 's/\Q$ENV{BEFORE}\E/$ENV{AFTER}/' "${f}"
 
 # --- Verify against CODE, never against a comment ------------------------------------------------------
 grep -qF 'MUTANT g-l33f-trim-first' "${f}" || {
     echo "g-l33f-trim-first: marker absent — the mutation applied to nothing" >&2; exit 1; }
-if grep -qF '	consider(cite)' "${f}"; then
-    echo "g-l33f-trim-first: the verbatim candidate is still considered — the mutation did not land" >&2
+if grep -qF '	forms := []string{cite}' "${f}"; then
+    echo "g-l33f-trim-first: the verbatim form is still seeded — the mutation did not land" >&2
+    exit 1
+fi
+if [ "$(grep -cF '	var forms []string' "${f}")" != "1" ]; then
+    echo "g-l33f-trim-first: the empty enumeration was not installed exactly once" >&2
     exit 1
 fi
 
-# Over-application. The other three clauses must ALL survive: this mutant's claim is about the ONE form it
+# Over-application. The other three forms must ALL survive: this mutant's claim is about the ONE form it
 # removes, and taking any other with it would move the RED to a different arm.
-for clause in '	consider(trimmed)' '		consider(inner)' '		consider(strings.TrimSpace(inner))'; do
+for clause in '	add(trimmed)' '		add(inner)' '		add(strings.TrimSpace(inner))'; do
     if ! grep -qF "${clause}" "${f}"; then
-        echo "g-l33f-trim-first: over-applied — the candidate clause '${clause}' was disturbed too" >&2
+        echo "g-l33f-trim-first: over-applied — the enumerated form '${clause}' was disturbed too" >&2
         exit 1
     fi
 done

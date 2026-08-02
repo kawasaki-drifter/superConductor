@@ -78,15 +78,36 @@ if [ "$(grep -c 'strings\.' "${f}")" -lt "2" ]; then
 fi
 
 # THE PERIMETER CHECK, and it is the reason this mutant is one line again rather than two — see (3) in the
-# header. The mutation is a NO-OP unless the citation reaches `Citable` UNNORMALISED, which is exactly what
-# `consider(cite)` — the VERBATIM candidate, considered before any trimmed form — guarantees. If a future
-# round re-introduces an unconditional normalisation ahead of the membership test, `CitableID`'s weakening
-# is masked again and this mutant must widen again. So the condition is ASSERTED here rather than assumed:
-# it fails loudly instead of silently certifying nothing.
-if [ "$(grep -cF '	consider(cite)' "${f}")" != "1" ]; then
-    echo "mutant g-l33e-blank-only: the VERBATIM candidate is gone from resolutionCandidates, so the" >&2
-    echo "  citation may no longer reach Citable unnormalised and this one-line mutation may be a NO-OP." >&2
+# header. The mutation is a NO-OP unless the citation reaches `Citable` UNNORMALISED. If a future round
+# re-introduces an unconditional normalisation ahead of the membership test, `CitableID`'s weakening is
+# masked again and this mutant must widen again. So the condition is ASSERTED here rather than assumed: it
+# fails loudly instead of silently certifying nothing.
+#
+# RE-DERIVED 2026-08-02 (REVIEW r57), and this is the one of the six repairs where re-pointing the grep
+# would have been WRONG rather than merely lazy. It used to rest on a single line — `consider(cite)`, the
+# verbatim candidate — because at that time the enumeration and the membership test were the same loop, so
+# one anchor carried both halves of the perimeter. `24GROUND-P5` SPLIT THEM: `citationForms` now enumerates
+# and `resolutionCandidates` now tests, in two functions. The perimeter is therefore two facts that must
+# JOIN, and it is stated as two:
+#   (a) the citation VERBATIM is one of the enumerated forms — now the slice SEED, not a call; and
+#   (b) the membership test ranges over exactly those forms and filters each through `Citable`.
+# A guard that asserted only (a) would pass over a `resolutionCandidates` that had stopped consulting
+# `citationForms` at all, and this mutant would then certify nothing while reporting that it applied.
+if [ "$(grep -cF '	forms := []string{cite}' "${f}")" != "1" ]; then
+    echo "mutant g-l33e-blank-only: the citation VERBATIM is no longer one of the enumerated forms, so it" >&2
+    echo "  may never reach Citable unnormalised and this one-line mutation may be a NO-OP." >&2
     echo "  Re-derive the property's perimeter and re-author (see header (2) and (3))." >&2
+    exit 1
+fi
+if [ "$(grep -cF '	for _, candidate := range citationForms(cite) {' "${f}")" != "1" ]; then
+    echo "mutant g-l33e-blank-only: the membership test no longer ranges over citationForms, so the" >&2
+    echo "  enumerated verbatim form is not evidence that Citable is asked about it — the perimeter's two" >&2
+    echo "  halves no longer JOIN. Re-derive and re-author." >&2
+    exit 1
+fi
+if [ "$(grep -cF '		if !Citable(candidate, known) {' "${f}")" != "1" ]; then
+    echo "mutant g-l33e-blank-only: the enumerated forms are no longer filtered through Citable, so" >&2
+    echo "  weakening CitableID would not change what resolves; re-derive and re-author." >&2
     exit 1
 fi
 if grep -qE '^	id := strings\.TrimSpace\(cite\)' "${f}"; then

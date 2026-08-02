@@ -26,14 +26,20 @@ set -eu
 f="api/grounding/grounding.go"
 [ -f "${f}" ] || { echo "g-l33g-inner-trim: ${f} missing" >&2; exit 1; }
 
-inner='		consider(strings.TrimSpace(inner))'
+# RE-ANCHORED AND RE-DERIVED 2026-08-02 (REVIEW r57). `24GROUND-P5` moved the candidate enumeration out of
+# `resolutionCandidates` into `citationForms` and renamed the accumulator; every `consider(…)` anchor in
+# this unit reported ROTTED. RE-DERIVE, NEVER RE-POINT: the property removed here is *whitespace is tolerated
+# INSIDE the label*, and it is enumerated at exactly one place — the `add` of the trimmed unwrapped form.
+# The two trims are still independently deletable and still fail on different inputs, which is the whole
+# reason this is a separate mutant from its outer sibling.
+inner='		add(strings.TrimSpace(inner))'
 if [ "$(grep -cF "${inner}" "${f}")" != "1" ]; then
-    echo "g-l33g-inner-trim: the inner-trim candidate is not where this mutant expects it — it has ROTTED" >&2
+    echo "g-l33g-inner-trim: the inner-trim form is not where this mutant expects it — it has ROTTED" >&2
     echo "  against the source it targets; re-author it" >&2
     exit 1
 fi
-# `inner` must remain USED after the deletion or the tree stops compiling — the sibling clause consumes it.
-if [ "$(grep -cF '		consider(inner)' "${f}")" != "1" ]; then
+# `inner` must remain USED after the deletion or the tree stops compiling — the sibling form consumes it.
+if [ "$(grep -cF '		add(inner)' "${f}")" != "1" ]; then
     echo "g-l33g-inner-trim: nothing else consumes \`inner\`, so removing this line leaves an unused" >&2
     echo "  variable and the tree will not build — re-author the mutation" >&2
     exit 1
@@ -51,15 +57,16 @@ BEFORE="${inner}" AFTER='		// MUTANT g-l33g-inner-trim: whitespace inside the la
 # --- Verify against CODE, never against a comment ------------------------------------------------------
 grep -qF 'MUTANT g-l33g-inner-trim' "${f}" || {
     echo "g-l33g-inner-trim: marker absent — the mutation applied to nothing" >&2; exit 1; }
-if grep -qF 'consider(strings.TrimSpace(inner))' "${f}"; then
-    echo "g-l33g-inner-trim: the inner trim is still considered — the mutation did not land" >&2
+if grep -qF 'add(strings.TrimSpace(inner))' "${f}"; then
+    echo "g-l33g-inner-trim: the inner trim is still enumerated — the mutation did not land" >&2
     exit 1
 fi
 
-# Over-application: every other clause survives, so the RED localises to the inner tolerance.
-for clause in '	consider(cite)' '	consider(trimmed)' '		consider(inner)'; do
+# Over-application: every other form survives, so the RED localises to the inner tolerance. The verbatim
+# form is the slice SEED rather than a call — enumerated by construction — so it is asserted in that shape.
+for clause in '	forms := []string{cite}' '	add(trimmed)' '		add(inner)'; do
     if ! grep -qF "${clause}" "${f}"; then
-        echo "g-l33g-inner-trim: over-applied — the candidate clause '${clause}' was disturbed too" >&2
+        echo "g-l33g-inner-trim: over-applied — the enumerated form '${clause}' was disturbed too" >&2
         exit 1
     fi
 done

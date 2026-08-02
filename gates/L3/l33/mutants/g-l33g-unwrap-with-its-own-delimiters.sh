@@ -94,14 +94,19 @@ if ! grep -qF 'citeOpen  = "["' "${f}"; then
     exit 1
 fi
 # And the bare form must survive, or arm 2 reds too and the RED stops localising to the label. The bare
-# form is now the VERBATIM candidate plus its trimmed sibling; both are asserted, because dropping either
-# one would change which arms fail and this mutant's recorded effect would stop being true.
-if ! grep -qF '	consider(cite)' "${f}"; then
-    echo "g-l33g-own-delimiters: over-applied — the verbatim candidate was disturbed" >&2
+# form is the VERBATIM one plus its trimmed sibling; both are asserted, because dropping either one would
+# change which arms fail and this mutant's recorded effect would stop being true.
+#
+# RE-DERIVED 2026-08-02 (REVIEW r57). This mutant's MUTATION never rotted — it targets `unwrapCiteLabel`,
+# which `24GROUND-P5` did not touch. What rotted is this guard, because the enumeration it quantifies over
+# moved into `citationForms`. The question it asks is identical: are the two bare forms still enumerated?
+# The verbatim one is now the slice SEED rather than a call, so it is asserted in that shape.
+if ! grep -qF '	forms := []string{cite}' "${f}"; then
+    echo "g-l33g-own-delimiters: over-applied — the verbatim form was disturbed" >&2
     exit 1
 fi
-if ! grep -qF '	consider(trimmed)' "${f}"; then
-    echo "g-l33g-own-delimiters: over-applied — the trimmed candidate was disturbed" >&2
+if ! grep -qF '	add(trimmed)' "${f}"; then
+    echo "g-l33g-own-delimiters: over-applied — the trimmed form was disturbed" >&2
     exit 1
 fi
 

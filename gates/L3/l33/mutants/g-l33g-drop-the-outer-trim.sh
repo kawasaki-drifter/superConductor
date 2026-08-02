@@ -38,9 +38,15 @@ set -eu
 f="api/grounding/grounding.go"
 [ -f "${f}" ] || { echo "g-l33g-outer-trim: ${f} missing" >&2; exit 1; }
 
-outer='	consider(trimmed)'
+# RE-ANCHORED AND RE-DERIVED 2026-08-02 (REVIEW r57). `24GROUND-P5` moved the candidate enumeration out of
+# `resolutionCandidates` into `citationForms`, the ONE declaration of what this package reads a citation AS,
+# and renamed the accumulator; every `consider(…)` anchor in this unit reported ROTTED. RE-DERIVE, NEVER
+# RE-POINT: the property this mutant removes is *surrounding whitespace is tolerated on the citation as the
+# model emitted it*, which is enumerated at exactly one place, and that place is the `add` of the trimmed
+# form inside `citationForms`. The mutation's shape, its effect and its arm are unchanged.
+outer='	add(trimmed)'
 if [ "$(grep -cF "${outer}" "${f}")" != "1" ]; then
-    echo "g-l33g-outer-trim: the trimmed candidate is not where this mutant expects it — it has ROTTED" >&2
+    echo "g-l33g-outer-trim: the trimmed form is not where this mutant expects it — it has ROTTED" >&2
     echo "  against the source it targets; re-author it" >&2
     exit 1
 fi
@@ -59,15 +65,17 @@ BEFORE="${outer}" AFTER='	// MUTANT g-l33g-outer-trim: surrounding whitespace is
 # --- Verify against CODE, never against a comment ------------------------------------------------------
 grep -qF 'MUTANT g-l33g-outer-trim' "${f}" || {
     echo "g-l33g-outer-trim: marker absent — the mutation applied to nothing" >&2; exit 1; }
-if grep -qF '	consider(trimmed)' "${f}"; then
-    echo "g-l33g-outer-trim: the trimmed candidate is still considered — the mutation did not land" >&2
+if grep -qF '	add(trimmed)' "${f}"; then
+    echo "g-l33g-outer-trim: the trimmed form is still enumerated — the mutation did not land" >&2
     exit 1
 fi
 
-# Over-application: every other clause survives, so the RED localises to the outer tolerance.
-for clause in '	consider(cite)' '		consider(inner)' '		consider(strings.TrimSpace(inner))'; do
+# Over-application: every other form survives, so the RED localises to the outer tolerance. The verbatim
+# form is the slice SEED rather than a call — it is enumerated by construction, which is why it is asserted
+# in that shape and not as an `add`.
+for clause in '	forms := []string{cite}' '		add(inner)' '		add(strings.TrimSpace(inner))'; do
     if ! grep -qF "${clause}" "${f}"; then
-        echo "g-l33g-outer-trim: over-applied — the candidate clause '${clause}' was disturbed too" >&2
+        echo "g-l33g-outer-trim: over-applied — the enumerated form '${clause}' was disturbed too" >&2
         exit 1
     fi
 done

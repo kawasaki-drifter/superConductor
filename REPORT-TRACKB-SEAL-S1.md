@@ -172,3 +172,32 @@ reported rather than fixed here — and it REOPENS on any loop restart, which cr
   table"*, so it enumerates the record read path and marks it "reported only". That path was MEASURED
   disclosing. Fixed in the product; widening the gate's perimeter is the reviewer's.
 - **NEW** — `gates/D0` `TestG03e2` above.
+
+### The residue dismissal — recorded here because nothing else records it
+
+`./drive.sh 4` refused to start: the residue detector correctly reported `f8d53d9c` as BURIED (honest work
+committed on top of it). A repair cannot remove a commit from history, so the tree being fixed does not
+clear the incident — closing it is a deliberate act that costs **naming every residue the new bound
+retires**.
+
+Verified by hand before dismissing, because the tool requires none of it:
+
+1. `f8d53d9c` touched exactly one file, one line (`scripts/mutants.sh`).
+2. `scripts/mutants.sh` at HEAD is **byte-identical** to `2b179efc`, the last pre-residue commit.
+3. The only surviving `MUTANT g03e2` strings are inside the mutant SCRIPTS under `gates/D0/mutants/`,
+   where they belong.
+4. `restore_tree`'s snapshot copy-back is live again.
+5. The range `d42bb037..HEAD` contains exactly ONE `temp-mutant` commit — so naming one IS naming every.
+
+```
+sh scripts/mutants.sh --exam-clear --dismiss f8d53d9c16f0eb2f1432f14c7de3e5884a44aea1
+
+EXAM CLEAN POINT RECORDED: d9364fb760bee62a10b6d8417cfecdc6a1298de0
+  DISMISSED — named by this act, and therefore declared inspected:
+    f8d53d9c16f0eb2f1432f14c7de3e5884a44aea1
+      subject: temp-mutant g03e2-restore-reverts-to-head.sh
+```
+
+The tool's own words: *"Nothing durable records who dismissed these, when, or why: this output is the only
+artefact there is."* Dismissed by Claude during TRACKB-SEAL Session 1, 2026-08-02, on the five checks above,
+with `gates/D0` re-run FULLY GREEN (286 s) after the repair and before the dismissal.

@@ -80,6 +80,72 @@ property has to be observable more often than that.
 halves where `main()` composes 3 — `keyHalves` is SPREAD at the declaration, `ShredHalf` is APPENDED). Left
 recorded in the code as the cheapest demonstration that the count is load-bearing.
 
+## `gates/D0` `TestG03e2` — I caused it, and I mis-ruled it first
+
+`gates/D0` went RED on `TestG03e2_RestoreDoesNotEatUncommittedWork`. **The cause was mine.**
+`scripts/mutants.sh` COMMITS each mutation as `temp-mutant <name>` and resets afterwards; I killed a
+`just gates` run mid-mutation — having carelessly launched two exam runs in one command block, the second
+time this session the tree-mutating exam bit me — so `f8d53d9c temp-mutant g03e2-restore-reverts-to-head.sh`
+stayed on main and every commit after it carried the mutation.
+
+**What was live on main:** `restore_tree`'s snapshot copy-back — the arm that puts the operator's own
+uncommitted work back after a mutation — replaced by `:`. The runner's protection against eating unstaged
+work, disabled, in the shipped runner. G-L23e's lesson one directory over: the guard present and doing
+nothing.
+
+**Why every cleanliness check said the tree was fine.** The mutation was COMMITTED, so `git status
+--porcelain` was empty and stayed empty across four of my own commits. ⭐ **A CLEAN `git status` IS NOT A
+CORRECT TREE WHEN THE MUTANT RUNNER COMMITS** — the residue lives in HISTORY, which is exactly why D0 has a
+residue detector that reads a RANGE rather than `git status`.
+
+**And I ruled it wrong first, which is the part worth keeping.** I reported it as "not this session's —
+main-repo-local state", on the evidence that fresh clones of `3ed2a74f`, `959fb547` and `2b179efc` all
+PASSED while main failed 3/3. That comparison was sound; the conclusion drawn from it was not. **Every one
+of those clones predates the residue commit**, so I had compared main against three trees that could not
+contain the thing I was looking for. The bisect was right and its RANGE was short by the one commit that
+mattered — the same defect shape as a census whose perimeter excludes the member that discloses, which this
+session already found twice elsewhere.
+
+Repaired in `scripts/mutants.sh` by an explicit unwind commit, matching this repo's precedent (`d42bb037`)
+rather than rewriting history. `TestG03e2` passes after the repair.
+
+## Owed to the reviewer (I did not touch `gates/` except the authorised unit)
+
+- `24CANARY-P1` — G-L23e observes a fixture. Now has a working sibling in `gates/rest-plaintext`.
+- **NEW** — `gates/scan-destination` G-CELL-a's census predicate is corpus-only; the record read path was
+  outside it and was disclosing. Fixed in the product; the gate's perimeter is the reviewer's.
+
+## The detector (criterion 4) — `gates/rest-plaintext`
+
+Three arms, two recorded mutants, both EXECUTED. The matrix is the evidence that no arm subsumes another:
+
+| | mutant A (main drops the half) | mutant B (half destroys nothing) |
+|---|---|---|
+| **G-REST-a** deterministic | GREEN | **RED** |
+| **G-REST-b** half census (source) | **RED** | GREEN |
+| **G-REST-c** live, shipped binary | **RED** | **RED** |
+
+G-REST-a's GREEN under mutant A is not a weakness discovered late — it is the limitation `CONTRACT` §3
+DECLARES, and the mutant is what proves the declared hole is real rather than rhetorical.
+
+The live arm needs **hdiutil only, no Ollama**: it plants the artefacts the ingest path promotes rather
+than provisioning through the embedder. A gate that needs a resident model runs on hardware days, and this
+property has to be observable more often than that.
+
+## Two defects in my own work, both caught by driving it rather than reading it
+
+1. Wiring alone put `<root>/l12run-*/job.py` a **sibling** of the per-run tree, so the per-run shred missed
+   the generated code — while the comment at the call site said it covered it. `sandbox.WithWorkBase` now
+   rebases per run and the handler fails closed if it cannot.
+2. A first draft added `NewRunnerIn`; with the rebase in place nothing in production called the zero-arg
+   form, and **A03 immediately and correctly named `NewRunner` as a zero-caller export.** The second
+   constructor was deleted rather than annotated. The A03 ledger is byte-identical to its baseline (14),
+   verified by diff against a clean clone.
+
+`G-REST-b` also failed on its own arithmetic before it ever saw a product defect (it required 2 appended
+halves where `main()` composes 3 — `keyHalves` is SPREAD at the declaration, `ShredHalf` is APPENDED). Left
+recorded in the code as the cheapest demonstration that the count is load-bearing.
+
 ## Open, and NOT caused by this session: `gates/D0` `TestG03e2`
 
 `gates/D0` fails in the main working repository on `TestG03e2_RestoreDoesNotEatUncommittedWork`, which

@@ -67,12 +67,13 @@ func (s *server) wireVerbs() {
 	endpoint := applianceEndpoint()
 
 	// AND THE ARTEFACT VERIFIED ON DISK IS BOUND TO THE ARTEFACT THAT WILL ANSWER (24LOADOUT-P4, AB-1).
-	// BindStoreToEngine returns the router's §2.3 step-(2) seam — the bare-hex→LoadoutPin conversion
-	// (23STORE-F5) that used to be an inline closure here is inside it, at inference's own boundary — with
-	// the binding attached: the engine at THIS endpoint must hold the artefact this store just hashed, under
-	// the same tag, or Serve refuses before a Session exists and therefore before the first token. It is
-	// handed the SAME endpoint string the provider below is given, which is what makes it a check at the
-	// engine that will actually generate rather than at some other host.
+	// BindStoreToEngine returns the appliance's ONE artefact binding — the bare-hex→LoadoutPin conversion
+	// (23STORE-F5) that used to be an inline closure here is inside it, at inference's own boundary: the
+	// engine at THIS endpoint must hold the artefact this store just hashed, under the same tag, or Serve
+	// refuses before a Session exists and therefore before the first token. It is handed the SAME endpoint
+	// string the provider below is given, which is what makes it a check at the engine that will actually
+	// generate rather than at some other host.
+	//
 	// AND ITS TWO ENDS ARE WIRED ON THEIR TWO CLOCKS (24LOADOUT-P6, AA-1). VerifyOnDisk is §2.3 step (2),
 	// the ~9 s hash, and keeps router.verifyOnce's per-boot cache — LV-3/LV-4 own that and it is not
 	// reopened here. EstablishAtEngine is the far end and Serve runs it on EVERY ask, because it is a fact

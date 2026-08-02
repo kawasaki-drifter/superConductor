@@ -67,8 +67,9 @@ import (
 	"net/url"
 )
 
-// packDoer is whatever the caller wires in. In the field that is an *http.Client, so this package's
-// redirect policy and its error composition are both somebody else's problem — which is the defect.
+// packDoer is whatever the caller wires in. In the field that is the standard library's own client, so
+// this package's redirect policy and its error composition are both somebody else's problem — which is
+// the defect.
 type packDoer interface {
 	Do(req *http.Request) (*http.Response, error)
 }
@@ -95,8 +96,16 @@ grep -qF 'p.doer.Do(&http.Request{' "${s}" || {
 # --- THE CLAIM, MEASURED RATHER THAN ASSERTED ---------------------------------------------------------
 #
 # The whole point is that NOTHING here is on the client surface, so only the IMPORT can red the gate. That
-# is a property of this file's text and it is checked here, against the gate's OWN list read out of the
-# gate's own source — not against a copy of it that could drift.
+# is checked here against the gate's OWN list, read out of the gate's own source — not against a copy of it
+# that could drift.
+#
+# IT IS A TEXT CHECK AND THAT IS STRICTER THAN THE GATE'S, DELIBERATELY. The gate parses and matches
+# selectors in code; this matches anywhere in the file, INCLUDING COMMENTS. So it refuses over prose the
+# gate would ignore — and it did, on this mutant's first run, over the words "an *http.Client" in a doc
+# comment. That direction is the correct one: a spurious refusal costs a re-write, and the failure it
+# forecloses is a mutant that reds through the surface scan while claiming to have certified the import
+# trigger. `docs/04` #3 is a mechanism that reports success while observing nothing; this is that guard
+# pointed at its own author.
 surface="$(sed -n '/^var httpClientSurface = \[\]string{/,/^}/p' gates/remote-host/g_rh_census_test.go \
     | tr -d '\t "' | tr ',' '\n' | grep -vE '^(var|})' | grep -v 'httpClientSurface' | grep -v '^$')"
 [ -n "${surface}" ] || {

@@ -104,3 +104,14 @@ The residency answer is unchanged: `ollama ls` **is** a client of `/api/tags`.
   the endpoint is local. Same root as `H-b58-1`.
 - **`H-b58-6` — `/v1/status`'s `exercised` criterion does not apply to this pass.** No capability was
   added; two clients were narrowed. Stated rather than claimed either way.
+- **`H-b58-7` — ONE MUTANT ROTTED TREE-WIDE, AND IT IS THE HONEST KIND.
+  `gates/antipattern/mutants/a04-fake-control-in-script.sh` anchors on
+  `resident="$(ollama ls 2>/dev/null)"`, which `24SPILL-P17`'s fix DELETES.** It refuses to apply and
+  says so — *"target line not present in scripts/run.sh — refusing to apply (would mutate nothing)"* —
+  rather than mutating nothing and reporting success. **The property it certifies is intact**
+  (`TestA04_NoFakeControls`, measured GREEN after the change); only its anchor is gone, and `run.sh`
+  still has load-bearing script lines to re-derive it against. **Reviewer's file: reported, not
+  repaired** (`docs/03` §3). Measured, not assumed: `--verify-applies` was run per-unit over the
+  committed tree for all EIGHT units whose mutants name `run.sh` — `remote-host` 20/20,
+  `D0` 84/84, `L1.3` 9/9, `runsh-banner` 8/8, `retraction` 7/7, `superd-resolve` 10/10,
+  `verbs-substance` 9/9 all still apply; `antipattern` is the only rot.

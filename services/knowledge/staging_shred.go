@@ -67,6 +67,20 @@ type stagingScan struct {
 	// directory ENTRY is removed — os.Remove on a symlink never touches its target.
 	prunable []classifiedEntry
 
+	// surplusNames is every entry that is a SECOND (or third...) NAME for bytes this scan is already going to
+	// shred at another entry in plaintext. It carries prunable's sentence exactly — "the walk reaches those
+	// bytes on their own entry and shreds them there" — and it is a separate field for one reason only: THE
+	// ORDER. See ShredStagingDir.
+	//
+	// It is the fix for OPEN-FINDINGS 24SPILL-P19 (HIGH, prover pass 93; gates/hostile-job/CONTRACT.md §3),
+	// and it exists rather than a relaxation of the destruction's own bound because the bound is RIGHT: an
+	// overwrite may only ever land on bytes with exactly one name, and descriptorRefusal proves that on the
+	// fstat of the descriptor it is about to write (obligation 12, unchanged by this fix). What was wrong was
+	// upstream — the traversal treated a surplus name as an unreachable BOUND when it is a removable ENTRY,
+	// on the one condition containmentRefusal now establishes: that every name the object has is inside this
+	// root.
+	surplusNames []classifiedEntry
+
 	// refusals is every entry the destruction may not reach and the observation may not guess about: a
 	// symlink pointing OUT of the staging dir, a link whose target cannot be resolved, a device node, a
 	// socket, a fifo. These are not artefacts to destroy; they are reasons the directory cannot be
@@ -138,6 +152,14 @@ type classifiedEntry struct {
 	// id is what the traversal classified. The destruction compares its own fstat against it and refuses on
 	// any mismatch, because reaching an object inside the root is not the same as reaching THE object.
 	id objectIdentity
+
+	// names is HOW MANY NAMES FOR THESE BYTES THE TRAVERSAL FOUND INSIDE THE ROOT, and it is the fix for
+	// OPEN-FINDINGS 24SPILL-P19 (HIGH, prover pass 93; gates/hostile-job/CONTRACT.md §3). It is a COUNT the
+	// traversal established, never a permission a caller granted — see multiNamed and descriptorRefusal.
+	//
+	// Zero means nothing counted them. Every other value is a claim the destruction re-proves against the
+	// fstat of the descriptor it is about to write.
+	names uint64
 }
 
 // entryKindName names an entry's type in a word an operator can act on. os.FileMode.Type() renders a
@@ -274,29 +296,69 @@ func (sc *stagingScan) classifyLink(root string, e classifiedEntry) {
 // one alternative this forecloses (unlink the extra name without overwriting and report clean) and why: the
 // bytes it would leave readable are, from inside the product, indistinguishable from the mission's own corpus.
 //
-// A count that could not be READ is refused on the same sentence, not waved through. See hardLinkCount.
+// A count that could not be READ is refused on the same sentence, not waved through. See hardLinkCount —
+// that arm is at the one place the count is taken, in scanStagingDir, because this function is asked only
+// about entries whose count IS known.
 //
-// A hard link whose other name is also INSIDE the staging dir is refused too, and §7 leaves that case
-// deliberately ungated ("the product may destroy it or refuse it") because it is the unresolved question of
-// whether the product owns --provision-staging-dir exclusively. Refusing is the answer that needs no second
-// traversal to justify itself, and it is chosen here rather than fallen into.
-func containmentRefusal(root, p string, info os.FileInfo) error {
-	names, ok := hardLinkCount(info)
-	if !ok {
-		return fmt.Errorf("%s: is a regular file whose NUMBER OF NAMES cannot be read on this platform, so it "+
-			"cannot be shown to lie inside the staging directory %q — it was NOT overwritten and NOT "+
-			"destroyed, and the directory cannot be certified free of mission plaintext while it is there",
-			p, root)
+// WHAT THE SENTENCE ABOVE GOT WRONG, and it is the SEVENTH rotation of one diagnosis: OPEN-FINDINGS
+// 24SPILL-P19 (HIGH, prover pass 93; gates/hostile-job/CONTRACT.md §3). This paragraph used to read "a hard
+// link whose other name is also INSIDE the staging dir is refused too, and §7 leaves that case deliberately
+// ungated … because it is the unresolved question of whether the product owns --provision-staging-dir
+// exclusively." Every word of that was true of --provision-staging-dir. TRACKB-SEAL Session 1 then reused
+// this destruction VERBATIM for the COMPUTE ROOT (ComputeHalf), whose only writer is MODEL-GENERATED CODE —
+// and there the question is not unresolved. The refusal moved; the threat model did not; nothing re-asked.
+//
+//	⭐ WHEN A DESTROYER IS REUSED IN A NEW TREE, RE-ASK WHO IS ALLOWED TO WRITE THERE.
+//
+// MEASURED (prover pass 93, and reproduced independently by G-HJ-a before this fix): a job whose `os.link`
+// SUCCEEDS under the real Seatbelt profile gives its own output a second name inside its own run root, and
+// BOTH names are then refused by all three destroyers — the per-run cleanup, the boot sweep and the zeroize's
+// compute half — with the mission-derived plaintext verbatim on the durable volume after each, and every
+// subsequent /v1/operator/zeroize a standing HTTP 500 whose own remedy text names two actions neither of
+// which exists (docs/00 §5: no terminal, ever).
+//
+// THE FIX IS A CENSUS, NOT AN OWNERSHIP FLAG, and the distinction is the whole of it. A destruction bounded
+// by a directory is bounded by the INODES that directory names — that sentence is already this file's, from
+// §7 and §10. So: if the traversal found AS MANY NAMES FOR THESE BYTES INSIDE THE ROOT AS THE OBJECT HAS,
+// then every name is inside the root, and overwriting them reaches nothing this destruction is not scoped
+// to. That is a PROOF about the object, established by the one traversal that already walks the whole tree,
+// and it needs no list of "roots the product owns" — a second policy list that could drift from the first is
+// 24TRIP-P6's defect, which this project has already paid for.
+//
+// AND THE REFUSAL IS NOT DELETED, WHICH IS THE OTHER HALF. The cheapest green for 24SPILL-P19 is to drop the
+// names > 1 arm entirely, and that restores 24STAGE-P4 (HIGH, pass 39: the operator's file OUTSIDE the
+// staging dir overwritten with random bytes, Gone=(true,<nil>), 200 {"zeroized":true} over it). A name this
+// traversal cannot account for is still a name it cannot show to be inside the root, and it still refuses.
+// G-HJ-a and G-HJ-b assert the two sides, one each.
+//
+// THE CENSUS MUST BE COMPLETE OR IT IS NOT A PROOF. censusComplete is false when the walk could not look
+// somewhere (sc.unknown) or could not read some entry's identity, and then this function refuses exactly as
+// it did before — "I could not establish it" is never "it is gone", for the fourth time in this file.
+func containmentRefusal(root string, e classifiedEntry, foundInRoot uint64, censusComplete bool) error {
+	if e.names <= 1 {
+		return nil
 	}
-	if names > 1 {
-		return fmt.Errorf("%s: is a regular file with %d names (hard links), so these bytes are reachable from "+
-			"somewhere this destruction is not scoped to and %q cannot be shown to contain them — the file was "+
-			"NOT overwritten and NOT destroyed. Overwriting it would land random bytes on every other name for "+
-			"it, wherever on the box those are; unlinking only this name would leave the bytes readable at a "+
-			"name the product cannot tell apart from the mission's own corpus. Remove the extra name, or point "+
-			"--provision-staging-dir at a directory the product owns", p, names, root)
+	if censusComplete && foundInRoot == e.names {
+		// Every name this object has is inside the root this destruction is scoped to. See above.
+		return nil
 	}
-	return nil
+	// The two ways the census fails to discharge the refusal have DIFFERENT remedies, so they must not print
+	// the same sentence: names elsewhere is the operator removing a name, an incomplete census is the
+	// operator making the tree readable. The counts are stated either way, because an operator with no
+	// terminal (docs/00 §5) reads this in a 500 body and nothing else.
+	tally := fmt.Sprintf("this destruction accounted for %d of them inside %q", foundInRoot, root)
+	if !censusComplete {
+		tally = fmt.Sprintf("this destruction found %d of them inside %q AND COULD NOT COMPLETE ITS CENSUS OF "+
+			"THAT DIRECTORY (see the other refusals reported with this one), so even a matching count would "+
+			"not show where the rest are", foundInRoot, root)
+	}
+	return fmt.Errorf("%s: is a regular file with %d names (hard links) and %s — these bytes are reachable "+
+		"from somewhere this destruction is not scoped to and that directory cannot be shown to contain them, "+
+		"so the file was NOT overwritten and NOT destroyed. Overwriting it would land random bytes on every "+
+		"other name for it, wherever on the box those are; unlinking only this name would leave the bytes "+
+		"readable at a name the product cannot tell apart from the mission's own corpus. Remove the extra "+
+		"name, or point --provision-staging-dir at a directory the product owns",
+		e.path, e.names, tally)
 }
 
 // filesystemRefusal decides whether an entry's bytes can be shown to lie on the SAME FILESYSTEM as the
@@ -437,6 +499,19 @@ func scanStagingDir(dir string) stagingScan {
 		return sc
 	}
 
+	// THE CENSUS OF NAMES (OPEN-FINDINGS 24SPILL-P19, containmentRefusal). regulars holds every regular file
+	// the walk ADMITTED, in walk order, and nameCensus tallies how many names each OBJECT was found under
+	// inside this root. Neither can be decided during the walk: whether an object's other name is inside the
+	// root is a question about the WHOLE tree, and the walk has not finished seeing it yet.
+	//
+	// censusGap is the honest half. A count the traversal could not read, or an identity it could not read,
+	// means a name may exist inside this root that nothing tallied — and a census with a hole in it proves
+	// nothing. It is tracked separately from sc.unknown because the two are different failures with the same
+	// consequence: sc.unknown is "I could not look there", this is "I looked and could not tell what I saw".
+	var regulars []classifiedEntry
+	nameCensus := map[objectIdentity]uint64{}
+	censusGap := false
+
 	// filepath.Walk, not one ReadDir: a subdirectory is as durable as the top level, and an artefact moved
 	// into one is exactly the rename-instead-of-destroy that a name list cannot catch. Walk does not follow
 	// symlinks, which is what makes the classification below the only place link-following is decided.
@@ -477,6 +552,11 @@ func scanStagingDir(dir string) stagingScan {
 		entry, refusal := admittable(root, p, info)
 		if refusal != nil {
 			sc.refusals = append(sc.refusals, refusal)
+			if info.Mode().IsRegular() {
+				// A regular file whose identity is unreadable is a name for SOME object that this census
+				// cannot attribute — so the census has a hole in it and may not discharge anything below.
+				censusGap = true
+			}
 			return nil
 		}
 
@@ -486,15 +566,29 @@ func scanStagingDir(dir string) stagingScan {
 			//
 			// ...and being right about the KIND is not being right about the BOUND, which is 24STAGE-P4: a
 			// second name for these bytes puts them outside this destruction's scope while the entry itself
-			// stays a perfectly ordinary regular file. The check sits HERE, between the classification and
-			// the append, because sc.plaintext is the only set shredFile is ever pointed at and this is the
-			// only place a regular file joins it — so the destruction and the observation inherit the bound
-			// from the one traversal instead of each deciding it.
-			if refusal := containmentRefusal(root, p, info); refusal != nil {
-				sc.refusals = append(sc.refusals, refusal)
-				break // NOT plaintext this destruction may touch. See containmentRefusal.
+			// stays a perfectly ordinary regular file.
+			//
+			// THE BOUND IS DECIDED AFTER THE WALK AND NOT HERE, and that is 24SPILL-P19 (containmentRefusal).
+			// "Are all of this object's names inside this root" is a question about the whole tree; asked
+			// here, mid-walk, the only answer available is "I have not seen another one YET", which is what
+			// made the refusal unconditional. So the count is READ here — on the os.Lstat the walk already
+			// did, and read once — and the entry is held for the tally below. sc.plaintext is still the only
+			// set shredFile is ever pointed at, and it is still filled from this one traversal, so the
+			// destruction and the observation still inherit the same bound.
+			names, ok := hardLinkCount(info)
+			if !ok {
+				sc.refusals = append(sc.refusals, fmt.Errorf("%s: is a regular file whose NUMBER OF NAMES "+
+					"cannot be read on this platform, so it cannot be shown to lie inside the staging "+
+					"directory %q — it was NOT overwritten and NOT destroyed, and the directory cannot be "+
+					"certified free of mission plaintext while it is there", p, root))
+				// ...and no other entry sharing these bytes may be discharged by the census either: this
+				// name was never tallied, so every tally that could include it is short by an unknown amount.
+				censusGap = true
+				break
 			}
-			sc.plaintext = append(sc.plaintext, entry)
+			entry.names = names
+			nameCensus[entry.id]++
+			regulars = append(regulars, entry)
 		case info.Mode()&os.ModeSymlink != 0:
 			sc.classifyLink(root, entry)
 		default:
@@ -512,6 +606,38 @@ func scanStagingDir(dir string) stagingScan {
 	if werr != nil {
 		sc.unknown = append(sc.unknown, fmt.Errorf("walking staging dir %q: %w", root, werr))
 	}
+
+	// THE CENSUS IS CLOSED HERE, and only now can containmentRefusal be asked (OPEN-FINDINGS 24SPILL-P19).
+	//
+	// censusComplete is the precondition of the whole proof: every place under this root was looked at, and
+	// every entry that was looked at could be named and identified. sc.unknown is "I could not look" — the
+	// walk error above, an undescendable directory, an unresolvable root — and censusGap is "I looked and
+	// could not tell what I saw". Either one and a matching tally means nothing, because the name that would
+	// have broken the match is precisely the one that was not counted.
+	//
+	// THE ORDER IS THE WALK'S, deliberately: the entries are decided in the sequence they were found, so the
+	// destruction below writes in the same order it did before this change and a reader comparing two runs is
+	// comparing the same list. A map's iteration order is not a thing an operator should have to read a 500
+	// body through.
+	// AND ONE NAME PER OBJECT IS THE ONE THAT GETS SHREDDED. The others are surplus DIRECTORY ENTRIES for
+	// bytes that are about to be overwritten at the retained name, so they are removed rather than written
+	// through — see surplusNames, and ShredStagingDir for why the order is not free. The retained one is the
+	// FIRST the walk found, so which name an operator reads in a refusal does not change between two runs
+	// over the same tree.
+	censusComplete := len(sc.unknown) == 0 && !censusGap
+	shreddingAt := map[objectIdentity]bool{}
+	for _, e := range regulars {
+		if refusal := containmentRefusal(root, e, nameCensus[e.id], censusComplete); refusal != nil {
+			sc.refusals = append(sc.refusals, refusal)
+			continue // NOT plaintext this destruction may touch. See containmentRefusal.
+		}
+		if shreddingAt[e.id] {
+			sc.surplusNames = append(sc.surplusNames, e)
+			continue
+		}
+		shreddingAt[e.id] = true
+		sc.plaintext = append(sc.plaintext, e)
+	}
 	return sc
 }
 
@@ -525,7 +651,11 @@ func shredClassified(root *os.Root, e classifiedEntry) error {
 	return shredTarget(destructionTarget{root: root, name: e.rel, display: e.path, want: &e.id})
 }
 
-// pruneClassified removes ONE link entry the traversal admitted, through the pin.
+// pruneClassified removes ONE entry the traversal admitted whose BYTES are not this call's business: a link
+// entry (prunable), or a surplus NAME for bytes being shredded at another entry (surplusNames, OPEN-FINDINGS
+// 24SPILL-P19). One function for both because it is one act with one justification — the walk reaches those
+// bytes on their own entry and destroys them there, so removing this entry destroys nothing that is not
+// already being destroyed, and NOTHING here opens anything for writing.
 //
 // THE BOUND HERE IS THE PIN, AND THE IDENTITY CHECK IS NOT CLAIMED TO BE ATOMIC WITH THE REMOVAL — said out
 // loud because an overclaim in a comment is how 24STAGE-P7 survived a round (CONTRACT.md §12: a declined
@@ -608,6 +738,22 @@ func ShredStagingDir(dir string) error {
 	defer sc.release()
 
 	var survivors []error
+	// THE SURPLUS NAMES FIRST, AND THE ORDER IS THE WHOLE OF WHY THIS LOOP IS SEPARATE (OPEN-FINDINGS
+	// 24SPILL-P19). These are additional directory entries for bytes the next loop is about to overwrite at
+	// their retained name, and the overwrite REFUSES a descriptor with more than one name — correctly, and
+	// that refusal is not touched by this fix (descriptorRefusal, obligation 12). So the surplus entries have
+	// to be gone before the shred, or the shred refuses the very object this loop exists to let it reach.
+	//
+	// NOTHING IS LOST IF THIS FAILS PART-WAY, and that is why the order is safe in the other direction too: a
+	// removed surplus name destroys no bytes (they are still named, and still about to be overwritten), and a
+	// surplus name that could NOT be removed leaves the retained descriptor showing more than one name, so
+	// the shred below refuses and NAMES it. The failure mode is a refusal, never a silent unlink of the last
+	// name — which is the alternative gates/zeroize-staging §7 forecloses.
+	for _, e := range sc.surplusNames {
+		if err := pruneClassified(sc.root, e); err != nil {
+			survivors = append(survivors, err)
+		}
+	}
 	for _, e := range sc.plaintext {
 		if err := shredClassified(sc.root, e); err != nil {
 			survivors = append(survivors, err)
@@ -657,7 +803,7 @@ func stagingPlaintextGone(dir string) (bool, error) {
 		// this observation is not allowed to look and not allowed to guess about.
 		return false, errors.Join(sc.refusals...)
 	}
-	if len(sc.plaintext) > 0 || len(sc.prunable) > 0 {
+	if len(sc.plaintext) > 0 || len(sc.prunable) > 0 || len(sc.surplusNames) > 0 {
 		return false, nil
 	}
 	return true, nil

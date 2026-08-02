@@ -82,9 +82,29 @@ grep -qF 'except Exception as e:' "${s}" || {
     echo "  rendering from the grammar (that is mutant grh-f-grammar's property)" >&2
     exit 1; }
 # AND THE REDIRECT REFUSAL MUST SURVIVE, or arm 3 would red too and the mutant would stop isolating.
-grep -qF 'build_opener(_RefuseRedirect())' "${s}" || {
-    echo "mutant grh-f-render: the redirect refusal is gone — the RED would not isolate the disclosure" >&2
-    exit 1; }
+#
+# RE-DERIVED AT r55, AND THE REASON IS THE POINT (b57 `H-b57-2`). What stood here was
+# `grep -qF 'build_opener(_RefuseRedirect())'` — the opener's whole ARGUMENT LIST as a substring. It
+# asserted *the call has one argument*, which is not the property; `24SPILL-P15`'s fix installed a second
+# handler and this check reported the refusal GONE when it was untouched. Worse: `grep -qF` is a substring
+# match over the WHOLE FILE, so a comment quoting that call satisfied it — which is exactly how this mutant
+# and `grh-f-grammar` were both held FALSELY UN-ROTTED until the builder deleted a comment. The property is
+# *the refusal is INSTALLED IN THE OPENER*. It is read off the opener ASSIGNMENT, anchored at column 0
+# where no comment in this file can reach.
+if [ "$(grep -c '^_OPENER = ' "${s}" || true)" != "1" ]; then
+    echo "mutant grh-f-render: ${s} no longer has exactly one column-0 _OPENER assignment, so 'the refusal" >&2
+    echo "  is still installed' cannot be read off it — ROTTED. Re-derive against wherever the opener is" >&2
+    echo "  now built; do not fall back to an unanchored substring match (H-b57-2)." >&2
+    exit 1
+fi
+_refusal='_RefuseRedirect()'
+case "$(grep '^_OPENER = ' "${s}")" in
+    *"${_refusal}"*) : ;;
+    *)  echo "mutant grh-f-render: the redirect refusal is not installed in this client's opener — the RED" >&2
+        echo "  would not isolate the disclosure. The opener line reads:" >&2
+        grep '^_OPENER = ' "${s}" >&2
+        exit 1 ;;
+esac
 
 # --- OVER-APPLICATION ---------------------------------------------------------------------------------
 if [ -n "$(git diff --name-only HEAD -- services/ cmd/ core/ api/ ingestion/ scripts/ | grep -vxF "${s}" || true)" ]; then

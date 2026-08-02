@@ -2,8 +2,11 @@
 # MUTANT (G-RH-f, THE PROPERTY — 24SPILL-P14 (1)) — THE REFUSING HANDLER IS STILL DEFINED, STILL
 # DOCUMENTED, AND NOT INSTALLED.
 #
-# WHAT IT DOES. One argument in `ingestion/embed.py`: `build_opener(_RefuseRedirect())` becomes
-# `build_opener()`. The `_RefuseRedirect` class survives untouched, along with its fourteen lines of
+# RE-AUTHORED AT r55 (it ROTTED at b57, honestly and by design — see the note at the foot of this header).
+#
+# WHAT IT DOES. One argument in `ingestion/embed.py`: the refusing redirect handler is dropped from the
+# opener's argument list, and the empty proxy handler `24SPILL-P15` put there is LEFT IN PLACE. The
+# `_RefuseRedirect` class survives untouched, along with its fourteen lines of
 # docstring explaining that the refusal is at `redirect_request` so the away host is never OPENED; the
 # `_PeerRedirect` exception survives; the `except _PeerRedirect` arm in `embed()` survives, with the
 # refusal message the operator would have been shown. `urllib` follows the `302`.
@@ -30,31 +33,49 @@
 # embedding, and that the run REPORTS SUCCESS with the peer's vector staged as the corpus's retrieval index
 # (pass 83's law: the same defect on its success axis).
 #
+# WHY IT DROPS ONE ARGUMENT AND KEEPS THE OTHER, WHICH IS THE r55 RE-AUTHORING. Before `24SPILL-P15` this
+# opener took one argument and the mutation was `build_opener()`. It now takes two, and emptying the list
+# would remove BOTH mechanisms — reddening `G-RH-h` as well, so the RED would no longer be attributable to
+# the redirect refusal. The mutation is *the refusal is WRITTEN AND NOT WIRED*, and it is still exactly
+# expressible: drop the refusing handler and leave the empty proxy handler standing. Its sibling — dropping
+# the proxy handler and leaving the refusal — is `grh-h-proxy`, and the two together are why this line's two
+# arguments are graded separately rather than as a pair. The mutant's ROT at b57 was the honest kind: the
+# line it edited stopped existing, which is what a rot report is FOR.
+#
 # EFFECT: G-RH-f RED on `a well-formed 302 naming a host the configuration never named` with
 # `FAILED (24SPILL-P14, the destination)` — away host contacted, HTTP 2xx, staged corpus written. The
 # disclosure arms stay clean (the withholding is untouched) and arm 4 stays clean (the pin is untouched),
-# so the RED isolates the destination. G-RH-c is unaffected: it drives the two GO clients.
+# so the RED isolates the destination. G-RH-c is unaffected: it drives the two GO clients. G-RH-h stays
+# GREEN, and that is this mutant's other in-file control.
 set -eu
 
 s="ingestion/embed.py"
 [ -f "${s}" ] || { echo "mutant grh-f-opener: ${s} missing" >&2; exit 1; }
 
 # --- PRECONDITIONS ------------------------------------------------------------------------------------
-old='_OPENER = urllib.request.build_opener(_RefuseRedirect())'
-if ! grep -qF "${old}" "${s}"; then
+#
+# ANCHORED, NOT SUBSTRING (r55, b57's `H-b57-2`). `grep -qF` is a substring match over the whole file, and
+# this file's house style quotes the code it replaced in prose — so an unanchored anchor can BIND TO A
+# COMMENT, and `perl -0777 s///` replaces the FIRST occurrence, which would be that comment. That is
+# `docs/04` #3, measured, inside the mechanism built to catch it. Every match below is either whole-line
+# (`-qxF`) or read off a column-0 assignment.
+old='_OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}), _RefuseRedirect())'
+if ! grep -qxF "${old}" "${s}"; then
     echo "mutant grh-f-opener: this client's opener is no longer built by the line this mutant edits — it" >&2
     echo "  has ROTTED. DO NOT re-point its grep: the mutation is 'the refusal is WRITTEN and NOT WIRED'," >&2
     echo "  and it must be re-derived against whatever now refuses a peer-chosen destination. If the" >&2
     echo "  refusal has moved into a custom opener class, a transport, or a pinned connection, this mutant" >&2
-    echo "  is the wrong SHAPE and needs re-authoring, not re-pointing." >&2
+    echo "  is the wrong SHAPE and needs re-authoring, not re-pointing. Whatever it becomes, it must leave" >&2
+    echo "  the DESTINATION mechanism (24SPILL-P15) standing, or the RED stops being attributable." >&2
     exit 1
 fi
 # The class must be defined, or "still declared, not installed" is not the claim being made.
-grep -qF 'class _RefuseRedirect(urllib.request.HTTPRedirectHandler):' "${s}" || {
+grep -qxF 'class _RefuseRedirect(urllib.request.HTTPRedirectHandler):' "${s}" || {
     echo "mutant grh-f-opener: _RefuseRedirect is not defined — ROTTED" >&2; exit 1; }
 # There must be exactly one opener, or removing the handler from this one proves nothing about the request.
-if [ "$(grep -cF 'build_opener(' "${s}")" != "1" ]; then
-    echo "mutant grh-f-opener: ${s} does not build exactly one opener — a RED could not be attributed" >&2
+if [ "$(grep -c '^_OPENER = ' "${s}" || true)" != "1" ]; then
+    echo "mutant grh-f-opener: ${s} does not build exactly one opener at column 0 — a RED could not be" >&2
+    echo "  attributed" >&2
     exit 1
 fi
 grep -qF '_OPENER.open(req, timeout=120)' "${s}" || {
@@ -62,7 +83,7 @@ grep -qF '_OPENER.open(req, timeout=120)' "${s}" || {
     echo "  no-op that reports success" >&2
     exit 1; }
 
-new='_OPENER = urllib.request.build_opener()  # MUTANT grh-f-opener: make me an opener'
+new='_OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}))  # MUTANT grh-f-opener: proxies off, redirects on'
 
 OLD="${old}" NEW="${new}" perl -0777 -i -pe '
     my $o = quotemeta($ENV{OLD});
@@ -70,14 +91,28 @@ OLD="${old}" NEW="${new}" perl -0777 -i -pe '
 ' "${s}"
 
 # --- VERIFY AGAINST CODE, NEVER AGAINST A COMMENT -----------------------------------------------------
-grep -qF 'MUTANT grh-f-opener' "${s}" || { echo "mutant grh-f-opener: marker absent" >&2; exit 1; }
-grep -qF 'urllib.request.build_opener()' "${s}" || {
-    echo "mutant grh-f-opener: the defaulted opener was not installed" >&2; exit 1; }
-# THE HANDLER MUST BE OUT OF THE CHAIN, or this is a NO-OP THAT REPORTS SUCCESS (docs/04 #3).
-if grep -qF 'build_opener(_RefuseRedirect())' "${s}"; then
-    echo "mutant grh-f-opener: the refusing handler is STILL installed — the mutation removed nothing" >&2
-    exit 1
-fi
+grep -qxF "${new}" "${s}" || { echo "mutant grh-f-opener: the mutated opener line is not present" >&2; exit 1; }
+# THE HANDLER MUST BE OUT OF THE CHAIN, or this is a NO-OP THAT REPORTS SUCCESS (docs/04 #3). Read off the
+# column-0 assignment, so no comment mentioning the handler can answer for the code.
+_opener_line="$(grep '^_OPENER = ' "${s}")"
+_refusal='_RefuseRedirect()'
+case "${_opener_line}" in
+    *"${_refusal}"*)
+        echo "mutant grh-f-opener: the refusing handler is STILL installed — the mutation removed nothing" >&2
+        exit 1 ;;
+esac
+# AND THE DESTINATION MECHANISM MUST SURVIVE, or `G-RH-h` reds too and the RED stops isolating the
+# REDIRECT. This is the half that did not exist when this mutant was first written, and it is why the
+# mutation drops one argument instead of emptying the list.
+_noproxy='ProxyHandler({})'
+case "${_opener_line}" in
+    *"${_noproxy}"*) : ;;
+    *)  echo "mutant grh-f-opener: the empty proxy handler (24SPILL-P15) is gone from the opener, so this" >&2
+        echo "  mutation would red G-RH-h as well and the RED would not isolate the destination the PEER" >&2
+        echo "  chose from the destination an AMBIENT VARIABLE chose. The opener line reads:" >&2
+        printf '%s\n' "${_opener_line}" >&2
+        exit 1 ;;
+esac
 # AND THE CLASS MUST STILL BE THERE, WITH ITS OVERRIDE. The whole claim is that a presence check — the
 # check a reviewer reads for, and the check a future 'is the redirect refused?' grep would run — cannot
 # see this.

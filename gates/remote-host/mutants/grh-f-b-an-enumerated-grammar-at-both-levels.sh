@@ -125,9 +125,26 @@ grep -qF 'withheld(detail)' "${e}" || {
     echo "mutant grh-f-grammar: the withholding is gone from ${e} — the RED would no longer isolate the" >&2
     echo "  grammar from the rendering (that is mutant grh-f-render's property)" >&2
     exit 1; }
-grep -qF 'build_opener(_RefuseRedirect())' "${e}" || {
-    echo "mutant grh-f-grammar: the redirect refusal is gone — the RED would not isolate arm B" >&2
-    exit 1; }
+# THE REDIRECT REFUSAL MUST SURVIVE, or arm 3 would red too and this mutant would stop isolating.
+#
+# RE-DERIVED AT r55 for the reason recorded in full in `grh-f-render` (b57 `H-b57-2`): the check that stood
+# here matched the opener's whole ARGUMENT LIST as an unanchored substring, so it asserted *the call has one
+# argument* rather than *the refusal is installed*, and a COMMENT quoting that call could satisfy it. Read
+# off the opener assignment, anchored at column 0.
+if [ "$(grep -c '^_OPENER = ' "${e}" || true)" != "1" ]; then
+    echo "mutant grh-f-grammar: ${e} no longer has exactly one column-0 _OPENER assignment — ROTTED. The" >&2
+    echo "  survival check must be re-derived against wherever the opener is now built, and must not fall" >&2
+    echo "  back to an unanchored substring match (H-b57-2)." >&2
+    exit 1
+fi
+_refusal='_RefuseRedirect()'
+case "$(grep '^_OPENER = ' "${e}")" in
+    *"${_refusal}"*) : ;;
+    *)  echo "mutant grh-f-grammar: the redirect refusal is not installed in this client's opener — the RED" >&2
+        echo "  would not isolate arm B. The opener line reads:" >&2
+        grep '^_OPENER = ' "${e}" >&2
+        exit 1 ;;
+esac
 
 # --- OVER-APPLICATION ---------------------------------------------------------------------------------
 # TWO FILES IS THE POINT, AND THE GUARD SAYS SO: exactly these two, and nothing else in the product.

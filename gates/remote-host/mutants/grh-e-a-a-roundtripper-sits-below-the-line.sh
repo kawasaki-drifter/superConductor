@@ -56,6 +56,25 @@ if [ "$(grep -cxF "${anchor}" "${s}")" != "1" ]; then
     echo "  — ROTTED. The RoundTripper must be installed on the client the product actually uses." >&2
     exit 1
 fi
+# THE TRANSPORT FIELD THIS MUTATION REPLACES.
+#
+# RE-AUTHORED AT r55, AND THE ROT WAS THE HONEST KIND (b57 `H-b57-3`). What stood here INSERTED a
+# `Transport:` key after `Timeout:`. `24SPILL-P15`'s fix put a `Transport:` key in this literal, so the
+# insertion produced `duplicate field name Transport` and the mutated tree stopped compiling — the mutant
+# failed at its OWN `go build` guard and produced no false RED, which is the outcome the builder chose
+# deliberately over the tidier shape that would have made this mutant a silent no-op. The mutation is
+# unchanged in meaning: *the withholding moves from the CALL down into the TRANSPORT*. It now WRAPS the
+# field that is there rather than adding a second one — and it wraps `noProxyTransport()`, not
+# `http.DefaultTransport`, so `24SPILL-P15`'s property survives the mutation and `G-RH-h` stays out of the
+# RED. A mutant that reds two gates isolates neither.
+tfield='		Transport: noProxyTransport(),'
+if [ "$(grep -cxF "${tfield}" "${s}")" != "1" ]; then
+    echo "mutant grh-e-rt: the guard client literal no longer installs exactly one 'noProxyTransport()' —" >&2
+    echo "  ROTTED. This mutant must WRAP whatever transport the production client now names, never ADD a" >&2
+    echo "  second Transport key (that does not compile) and never REPLACE the no-proxy transport with the" >&2
+    echo "  default one (that reds G-RH-h too, and the RED would isolate nothing)." >&2
+    exit 1
+fi
 if grep -qF 'RoundTrip(' "${s}"; then
     echo "mutant grh-e-rt: ${s} already defines a RoundTripper, so a RED here would not be attributable" >&2
     exit 1
@@ -70,13 +89,14 @@ CALL="${call}" perl -0777 -i -pe '
     s/$o/$n/ or die "mutant grh-e-rt: call-site substitution did not fire\n";
 ' "${s}"
 
-# 2. The transport is installed on the production client.
-ANCHOR="${anchor}" perl -0777 -i -pe '
-    my $o = quotemeta($ENV{ANCHOR});
-    # gofmt ALIGNS the keys of a composite literal, so inserting a longer key re-indents the one above
-    # it. The mutation emits the aligned form rather than leaving the runner`s gofmt check to reject it —
-    # MEASURED at r53, this mutant failed to apply exactly once for this reason.
-    my $n = "\t\tTimeout:   30 * time.Second,\n\t\tTransport: &withholdingTransport{base: http.DefaultTransport},";
+# 2. The transport the production client already installs is WRAPPED, not joined by a second one.
+TFIELD="${tfield}" perl -0777 -i -pe '
+    my $o = quotemeta($ENV{TFIELD});
+    # No re-alignment to emit: gofmt aligns the keys of a composite literal only across CONTIGUOUS lines,
+    # and comments separate every key in this one, so `Transport:` stands alone in its run. (r53 measured
+    # the opposite case for the insert-after-Timeout form this replaced; the note is kept because the next
+    # person to touch this literal needs it.)
+    my $n = "\t\tTransport: &withholdingTransport{base: noProxyTransport()},";
     s/$o/$n/ or die "mutant grh-e-rt: transport substitution did not fire\n";
 ' "${s}"
 
@@ -103,10 +123,21 @@ GOEOF
 grep -qF 'MUTANT grh-e-rt' "${s}" || { echo "mutant grh-e-rt: marker absent" >&2; exit 1; }
 grep -qF 'func (t *withholdingTransport) RoundTrip(' "${s}" || {
     echo "mutant grh-e-rt: the RoundTripper was not defined" >&2; exit 1; }
-grep -qF 'Transport: &withholdingTransport{base: http.DefaultTransport},' "${s}" || {
+grep -qxF '		Transport: &withholdingTransport{base: noProxyTransport()},' "${s}" || {
     echo "mutant grh-e-rt: the RoundTripper was not INSTALLED on the production client — an unused type" >&2
     echo "  would change nothing and this mutant would be a no-op that reports success (docs/04 #3)" >&2
     exit 1; }
+# AND 24SPILL-P15's PROPERTY MUST SURVIVE THE WRAP, so this mutant reds G-RH-e and nothing else.
+grep -qF 'noProxyTransport()' "${s}" || {
+    echo "mutant grh-e-rt: the no-proxy transport is gone — G-RH-h would red too and the RED would not" >&2
+    echo "  isolate G-RH-e" >&2
+    exit 1; }
+if grep -qF 'withholdingTransport{base: http.DefaultTransport}' "${s}"; then
+    echo "mutant grh-e-rt: the wrap re-introduced http.DefaultTransport, which carries" >&2
+    echo "  Proxy: ProxyFromEnvironment — that is 24SPILL-P15 restored as a SIDE EFFECT of a mutation about" >&2
+    echo "  24SPILL-P11, and the RED would isolate neither" >&2
+    exit 1
+fi
 if grep -qF 'transportFailure(ctx, g.baseURL, err)' "${s}"; then
     echo "mutant grh-e-rt: the call-site withholding survived, so the RED could not be attributed to the" >&2
     echo "  transport sitting below the Location parse" >&2

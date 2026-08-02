@@ -59,10 +59,32 @@ const (
 // PromptVersion is here because a prompt edit is an AI-behaviour change: prompts are versioned
 // artifacts in api/prompts/, never string literals, and the version is logged in every
 // answer's provenance (docs/02 S.6).
+//
+// Artefact and Attestation are here because docs/00 §3 says THE TIER IS BOUND TO THE WEIGHTS, NOT
+// THE NAME — and Model is a name (OPEN-FINDINGS 24LOADOUT-P7, prover pass 90;
+// gates/artefact-attestation AA-4). Two DIFFERENT artefacts served under one tag, each honestly
+// verified, produced a byte-identical Producer, so the append-only record could not tell them
+// apart and neither 24LOADOUT-P5 nor -P6 was detectable after the fact. A tier claim whose subject
+// the record does not identify is not auditable, and docs/00 §3 also says the system reports its
+// own truth.
 type Producer struct {
-	Model         string `json:"model"`
+	Model string `json:"model"`
+
+	// Tier is the tier CLAIMED for this entry's content, and it is not necessarily the roster tier
+	// of Model: those are two sentences (see router.Session.AttestedTier). A claim this appliance
+	// cannot establish is not made — the value carries the absence rather than a caveat beside an
+	// unchanged claim, which is docs/04's own shape.
 	Tier          string `json:"tier"`
 	PromptVersion string `json:"prompt_version"`
+
+	// Artefact identifies the BYTES, not the name they were reached by: the manifest sha256 this
+	// appliance hash-verified (docs/01 §2.3). Empty where nothing was established — an absent
+	// identity is written as an absence, never as an empty claim.
+	Artefact string `json:"artefact,omitempty"`
+
+	// Attestation says, in one sentence, what was established about Artefact and to what depth, so
+	// an operator auditing this row tomorrow reads the basis of Tier rather than inferring it.
+	Attestation string `json:"attestation,omitempty"`
 }
 
 // Envelope — the record's entry type. GENERIC ONLY (see the package doc).

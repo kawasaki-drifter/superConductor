@@ -40,10 +40,15 @@ type Answer struct {
 // Producer.PromptVersion cannot drift from the text the answer was actually produced with — the
 // same content-derived discipline as api/prompts (docs/04 #15). It errors ONLY for a genuinely
 // un-constructable envelope (empty id, zero time) — NEVER for an ungrounded answer (property 3).
+//
+// `from` is the ARTEFACT the tokens came out of (24LOADOUT-P7; see artefact.go for why it is trailing and
+// variadic rather than positional). `tier` is the tier CLAIMED for this answer, which is not necessarily
+// the roster tier of `model` — see router.Session.AttestedTier.
 func AssembleAnswer(
 	id string, t time.Time,
 	model, tier, promptText string,
 	claims []grounding.Claim, known grounding.KnownSet,
+	from ...Artefact,
 ) (Answer, error) {
 	// Emit each proposed claim, post-grounding, preserving input order and count (1:1).
 	emitted := make([]grounding.Claim, len(claims))
@@ -106,14 +111,14 @@ func AssembleAnswer(
 		return Answer{}, err
 	}
 
-	prod := envelope.Producer{
+	prod := stamp(envelope.Producer{
 		Model: model,
 		Tier:  tier,
 		// Property 4: the version is DERIVED from the exact prompt text, never hand-set — so it
 		// cannot drift from what produced the answer (docs/04 #15). This is where S.6's "prompt
 		// version logged in every answer" effect lands (REPORT-SPINE-prompts.md H1).
 		PromptVersion: prompts.VersionOf(promptText),
-	}
+	}, from)
 
 	// envelope.New is the only door; it validates. The only error path reachable here is an
 	// un-constructable identity (empty id / zero time) — Kind is always Answer and class always a

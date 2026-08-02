@@ -113,7 +113,7 @@ func (e *computeEngine) streamComputation(w http.ResponseWriter, r *http.Request
 	// §2.3 artefact mismatch) or a bind failure is a refusal-to-serve, NOT an answer: a non-200, never a
 	// 200-SSE stream that then carries an error (docs/07 §3 governs an ANSWER; a model that fails
 	// verification produced none).
-	model, entry, err := e.bind(ctx)
+	model, sess, err := e.bind(ctx)
 	if err != nil {
 		http.Error(w, "compute: cannot serve a verified code model: "+err.Error(), http.StatusServiceUnavailable)
 		return
@@ -164,9 +164,13 @@ func (e *computeEngine) streamComputation(w http.ResponseWriter, r *http.Request
 
 	// Stamp the computation envelope. envelope.New refuses an unknown/zero class, so `computed` is stamped
 	// through the one door — an ad-hoc code result can never reach the wire as `measured`/`inferred`
-	// (docs/00 §3). Provenance is the VERIFIED entry (name/tier) + the content-derived prompt version.
+	// (docs/00 §3). Provenance is the VERIFIED session — the artefact that was established, the tier that
+	// was ESTABLISHED rather than the roster row's (24LOADOUT-P5/-P7, router.Session.AttestedTier) — plus
+	// the content-derived prompt version. A generated program is not a safer thing to get from unattested
+	// weights than a sentence is, so this verb makes the same claim, to the same depth, as the other two.
 	env, err := envelope.New(e.newID(), e.now(), envelope.Computation, envelope.Computed,
-		envelope.Producer{Model: entry.Name, Tier: string(entry.Tier), PromptVersion: e.prompt.Version},
+		envelope.Producer{Model: sess.Model.Name, Tier: sess.AttestedTier(), PromptVersion: e.prompt.Version,
+			Artefact: sess.Model.Digest, Attestation: sess.Attestation()},
 		[]byte(answer))
 	if err != nil {
 		sw.event("error", map[string]string{"error": "compute: stamping the computed envelope: " + err.Error()})
@@ -196,18 +200,19 @@ func (e *computeEngine) streamComputation(w http.ResponseWriter, r *http.Request
 
 // bind resolves + ARTEFACT-VERIFIES the code model (router.Serve at the Code capability, §2.3) and binds
 // it to a driveable agent.Model (provider.For). Called BEFORE the SSE stream opens so a router refusal
-// becomes a non-200 refusal-to-serve. It returns the callable model and the verified Entry — provenance
-// is stamped from the model that was actually verified, never a name that could point elsewhere.
-func (e *computeEngine) bind(ctx context.Context) (agent.Model, router.Entry, error) {
+// becomes a non-200 refusal-to-serve. It returns the callable model and the whole SESSION — provenance is
+// stamped from what was actually established, never from a name that could point elsewhere, and the roster
+// row and what an ask established about it are two different sentences (router.Session.AttestedTier).
+func (e *computeEngine) bind(ctx context.Context) (agent.Model, router.Session, error) {
 	sess, err := e.rtr.Serve(ctx, router.Code, e.class)
 	if err != nil {
-		return nil, router.Entry{}, fmt.Errorf("routing a code model: %w", err)
+		return nil, router.Session{}, fmt.Errorf("routing a code model: %w", err)
 	}
 	model, err := e.provider.For(ctx, sess)
 	if err != nil {
-		return nil, router.Entry{}, fmt.Errorf("binding the model: %w", err)
+		return nil, router.Session{}, fmt.Errorf("binding the model: %w", err)
 	}
-	return model, sess.Model, nil
+	return model, sess, nil
 }
 
 // generate drives the bound model through the real agent loop (agent.NewLoop/Run) and returns the

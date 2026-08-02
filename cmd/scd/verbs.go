@@ -96,10 +96,16 @@ type modelOutput struct {
 
 // --- the wire envelopes (docs/07 §4 shape; json tags are the app-facing contract) --------------------
 
+// wireProducer is envelope.Producer's app-facing rendering, and the CONVERSION between them is the
+// mechanism that keeps the two from drifting: `wireProducer(p)` compiles only while the two structs carry
+// the same fields in the same order, so a provenance fact added to the record and forgotten on the wire is
+// a build failure rather than an answer that says less than the row behind it (24LOADOUT-P7).
 type wireProducer struct {
 	Model         string `json:"model"`
 	Tier          string `json:"tier"`
 	PromptVersion string `json:"prompt_version"`
+	Artefact      string `json:"artefact,omitempty"`
+	Attestation   string `json:"attestation,omitempty"`
 }
 
 type wireClaim struct {
@@ -202,7 +208,7 @@ func (e *verbEngine) streamAnswer(w http.ResponseWriter, r *http.Request, questi
 	// a refusal-to-serve, NOT an answer: it must be a non-200, never a 200-SSE stream that then carries
 	// an error event. docs/07 §3's "a built verb streams 200-SSE" governs an ANSWER; a model that fails
 	// verification produced none. (An ungroundable ANSWER still terminates `ungrounded` at 200 below.)
-	model, entry, err := e.bind(ctx)
+	model, sess, err := e.bind(ctx)
 	if err != nil {
 		http.Error(w, "ask: cannot serve a verified reasoning model: "+err.Error(), http.StatusServiceUnavailable)
 		return
@@ -221,8 +227,13 @@ func (e *verbEngine) streamAnswer(w http.ResponseWriter, r *http.Request, questi
 		return
 	}
 
-	ans, err := agent.AssembleAnswer(e.newID(), e.now(), entry.Name, string(entry.Tier),
-		e.askPrompt.Text, toClaims(proposed), known)
+	// THE TIER STAMPED IS THE TIER ESTABLISHED, AND THE ARTEFACT IS NAMED (24LOADOUT-P5/-P7). Not
+	// string(sess.Model.Tier): that is the roster row's tier, a property of an artefact the operator
+	// signed for, and a tier on an ANSWER says these TOKENS came from it — which this appliance
+	// establishes at the far end only as far as the engine's own report. docs/00 §3.
+	ans, err := agent.AssembleAnswer(e.newID(), e.now(), sess.Model.Name, sess.AttestedTier(),
+		e.askPrompt.Text, toClaims(proposed), known,
+		agent.Artefact{Digest: sess.Model.Digest, Attestation: sess.Attestation()})
 	if err != nil {
 		sw.event("error", map[string]string{"error": err.Error()})
 		return
@@ -234,7 +245,11 @@ func (e *verbEngine) streamAnswer(w http.ResponseWriter, r *http.Request, questi
 	// token stream below — NO provisional `token` carries the withheld content either. A block must cover
 	// EVERY channel that delivers the answer of record, not only the terminal `result`. A `screened` event
 	// carries the withheld note instead. op-access lifts ONLY the block.
-	outcome, depth := e.screen(entry.Tier, answerText(ans))
+	// The SCREENING depth is graduated by the ROSTER tier, not by the attested claim: docs/01 §6 grades
+	// how deeply an artefact's output is screened by how far the operator's roster trusts that artefact,
+	// which is a property of the row and not of what a given ask established (24LOADOUT-P5 moved the
+	// CLAIM, and moving this with it would have quietly re-graded every answer's screening).
+	outcome, depth := e.screen(sess.Model.Tier, answerText(ans))
 	if outcome.Blocked {
 		// F1 — A BLOCKED ANSWER GETS A ROW, AND THE ROW CARRIES THE REFUSAL, NOT THE CONTENT. Both pulls
 		// in this fork are real and splitting the row from its body satisfies both: docs/01 makes the
@@ -289,7 +304,7 @@ func (e *verbEngine) streamReport(w http.ResponseWriter, r *http.Request, reques
 	ctx := r.Context()
 
 	// Bind before streaming — same reason as streamAnswer: a §2.3 refusal is a non-200, not a 200 stream.
-	model, entry, err := e.bind(ctx)
+	model, sess, err := e.bind(ctx)
 	if err != nil {
 		http.Error(w, "report: cannot serve a verified reasoning model: "+err.Error(), http.StatusServiceUnavailable)
 		return
@@ -308,8 +323,9 @@ func (e *verbEngine) streamReport(w http.ResponseWriter, r *http.Request, reques
 		return
 	}
 
-	rep, err := agent.AssembleReport(e.newID(), e.now(), entry.Name, string(entry.Tier),
-		e.reportPrompt.Text, toClaims(proposed), known)
+	rep, err := agent.AssembleReport(e.newID(), e.now(), sess.Model.Name, sess.AttestedTier(),
+		e.reportPrompt.Text, toClaims(proposed), known,
+		agent.Artefact{Digest: sess.Model.Digest, Attestation: sess.Attestation()})
 	if err != nil {
 		sw.event("error", map[string]string{"error": err.Error()})
 		return
@@ -319,7 +335,7 @@ func (e *verbEngine) streamReport(w http.ResponseWriter, r *http.Request, reques
 	// withholds the report `result` AND — because the screen precedes the token loop below — never lets a
 	// provisional `token` carry the withheld report content. streamReport has the identical ordering
 	// obligation as streamAnswer; the token channel is covered on both verbs.
-	outcome, depth := e.screen(entry.Tier, reportText(rep))
+	outcome, depth := e.screen(sess.Model.Tier, reportText(rep)) // ROSTER tier — see streamAnswer
 	if outcome.Blocked {
 		// F1, report half — see streamAnswer. The withheld report's row carries the refusal note, never
 		// the drafted prose the screen refused.
@@ -453,19 +469,23 @@ func (e *verbEngine) retrieveKnown(query string) (grounding.KnownSet, string) {
 
 // bind resolves + ARTEFACT-VERIFIES the reasoning model (router.Serve, §2.3) and binds it to a
 // driveable agent.Model (provider.For). It is called BEFORE the SSE stream opens so a router refusal
-// (the artefact-mismatch swap) becomes a non-200 refusal-to-serve, not a 200 stream. It returns both
-// the callable model and the verified Entry — the Entry's Name/Tier stamp provenance from the model
-// that was actually verified, never from a name that could point elsewhere (§2.3, one layer up).
-func (e *verbEngine) bind(ctx context.Context) (agent.Model, router.Entry, error) {
+// (the artefact-mismatch swap, and the engine end of the binding — 24LOADOUT-P4/-P6) becomes a non-200
+// refusal-to-serve, not a 200 stream.
+//
+// IT RETURNS THE WHOLE SESSION AND NOT ONLY ITS ENTRY. The Entry is the signed roster row; the Session is
+// what this appliance ESTABLISHED when it served that row, and the two are different sentences
+// (router.Session.AttestedTier, 24LOADOUT-P5/-P7). Provenance is stamped from the session that was
+// actually verified, never from a name that could point elsewhere.
+func (e *verbEngine) bind(ctx context.Context) (agent.Model, router.Session, error) {
 	sess, err := e.rtr.Serve(ctx, router.Reason, e.class)
 	if err != nil {
-		return nil, router.Entry{}, fmt.Errorf("routing a reasoning model: %w", err)
+		return nil, router.Session{}, fmt.Errorf("routing a reasoning model: %w", err)
 	}
 	model, err := e.provider.For(ctx, sess)
 	if err != nil {
-		return nil, router.Entry{}, fmt.Errorf("binding the model: %w", err)
+		return nil, router.Session{}, fmt.Errorf("binding the model: %w", err)
 	}
-	return model, sess.Model, nil
+	return model, sess, nil
 }
 
 // run drives the bound model through the real agent loop (agent.NewLoop/Run) and parses the model's

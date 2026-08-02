@@ -45,10 +45,14 @@ type Report struct {
 // cannot drift from the text the report was actually produced with (docs/04 #15). It errors ONLY for a
 // genuinely un-constructable envelope (empty id, zero time) — NEVER because a report is all-Unknown (an
 // empty-but-honest report is a valid result, not a refusal).
+//
+// `from` is the ARTEFACT the tokens came out of (24LOADOUT-P7; artefact.go carries the argument for why it
+// is trailing and variadic). `tier` is the tier CLAIMED for this report — see router.Session.AttestedTier.
 func AssembleReport(
 	id string, t time.Time,
 	model, tier, promptText string,
 	lines []grounding.Claim, known grounding.KnownSet,
+	from ...Artefact,
 ) (Report, error) {
 	// Emit each proposed line, post-grounding, preserving input order and count (1:1).
 	emitted := make([]grounding.Claim, len(lines))
@@ -110,11 +114,11 @@ func AssembleReport(
 		return Report{}, err
 	}
 
-	prod := envelope.Producer{
+	prod := stamp(envelope.Producer{
 		Model:         model,
 		Tier:          tier,
 		PromptVersion: prompts.VersionOf(promptText), // DERIVED, never hand-set (docs/04 #15)
-	}
+	}, from)
 
 	// envelope.New is the only door; it validates. The only error path reachable here is an
 	// un-constructable identity (empty id / zero time) — Kind is always Report and class always a known

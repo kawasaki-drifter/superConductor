@@ -449,6 +449,23 @@ func (s Session) AttestedTier() string {
 	return TierUnattested
 }
 
+// Attestation is the one sentence that says what this appliance ESTABLISHED about the artefact
+// behind these tokens and to what depth — the basis of AttestedTier, written down rather than left
+// to be inferred (OPEN-FINDINGS 24LOADOUT-P7; gates/artefact-attestation AA-4).
+//
+// It names the rostered tier because an operator needs to know WHICH signed roster row served, and
+// naming it inside the sentence that says it is not attested is the opposite of asserting it. What
+// would be wrong is the roster tier sitting in the Tier field with a caveat beside it.
+//
+// It is the same sentence for every ask of a given artefact, deliberately: what distinguishes two
+// artefacts served under one tag is Session.Model.Digest, which is an IDENTITY. Prose is not one.
+func (s Session) Attestation() string {
+	return fmt.Sprintf("the artefact was established on this appliance's own disk to blob depth "+
+		"(docs/01 §2.3: the manifest's identity, then every blob it names); the engine that produced these "+
+		"tokens is bound to it only by its own report of a manifest name, which does not cover blob content, "+
+		"so the rostered tier %s is NOT attested for them (docs/00 §3, 24LOADOUT-P5)", s.Model.Tier)
+}
+
 // Serve resolves the model AND VERIFIES THE ARTEFACT before use: it hashes the stream open(name)
 // yields and compares it to the entry's attested digest. Mismatch ⇒ REFUSE. A blob that matches its
 // digest serves. This is §2.3 — the technical barrier against the `ollama cp` swap.

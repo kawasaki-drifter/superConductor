@@ -46,7 +46,15 @@ func (s *server) wireCompute() {
 	// docs/01 §2.3 H1 — once per (tag, manifest-digest) for the process lifetime). All fail closed.
 	// NewVerifying (not New) makes this a PRODUCTION caller of VerifyArtefact (23STORE-F3): a Code
 	// blob altered in place with the manifest untouched is refused, not served on its name.
-	store, err := inference.NewOllamaStore("")
+	//
+	// THE SAME ROOT THE VERB HALF USES, from the appliance's one resolution (store.go, 24LOADOUT-P4 AB-3).
+	// This call site is the reason that resolution exists: two independent reads of $OLLAMA_MODELS is two
+	// stores that can disagree about which directory this appliance's attestation is about.
+	storeRoot, err := applianceStoreRoot()
+	if err != nil {
+		log.Fatalf("scd: LIVE compute ollama store: %v", err)
+	}
+	store, err := inference.NewOllamaStore(storeRoot)
 	if err != nil {
 		log.Fatalf("scd: LIVE compute ollama store: %v", err)
 	}

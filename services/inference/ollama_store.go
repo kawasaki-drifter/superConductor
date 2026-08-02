@@ -33,20 +33,49 @@ type OllamaStore struct {
 	root string // ~/.ollama/models, or an override (tests, non-default OLLAMA_MODELS)
 }
 
-// NewOllamaStore roots the store at models. An empty models resolves to $OLLAMA_MODELS, else
-// ~/.ollama/models (Ollama's default). It never creates the directory — it reads an already-populated
-// store the operator provisioned; an absent store surfaces as Available==false, not a fabricated blob.
+// ResolveStoreRoot is THE derivation of the appliance's model store root, and it is exported so there can
+// be exactly ONE of it (OPEN-FINDINGS 24LOADOUT-P4 AB-3, gates/artefact-binding).
+//
+// It was inline in NewOllamaStore, which the shipped composition calls TWICE — verbs_prod.go and
+// compute_prod.go — so the environment was read independently by each half of the appliance and NEITHER
+// read was recorded anywhere an operator could see. AB-3's complaint is the disclosure; the fact that a
+// caller could not obtain the root WITHOUT constructing a store is what made the disclosure awkward to
+// write, and that is what this function fixes. cmd/scd now resolves once, LOGS it, and hands the resolved
+// root to both stores — endpoint.go's shape ("THERE IS ONE RESOLUTION AND EVERY HALF OBEYS IT") applied to
+// the store half, which is the argument gates/artefact-binding/CONTRACT.md §2 AB-3 makes in its own words.
+//
+// THE DERIVATION IS UNCHANGED, BYTE FOR BYTE, and deliberately so: $OLLAMA_MODELS if it is set to anything
+// non-empty, else ~/.ollama/models, else a fail-closed error. Ollama's own variable, Ollama's own default.
+// This is a MOVE, not a re-decision — a fix that tightened the derivation while relocating it would be two
+// changes wearing one commit, and the operator whose models live on an external volume is precisely the
+// person AB-3 exists for.
+func ResolveStoreRoot() (string, error) {
+	if root := os.Getenv("OLLAMA_MODELS"); root != "" {
+		return root, nil
+	}
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return "", fmt.Errorf("inference: cannot locate ~/.ollama/models: %w", err)
+	}
+	return filepath.Join(home, ".ollama", "models"), nil
+}
+
+// NewOllamaStore roots the store at models. An empty models resolves through ResolveStoreRoot above —
+// $OLLAMA_MODELS, else ~/.ollama/models (Ollama's default). It never creates the directory — it reads an
+// already-populated store the operator provisioned; an absent store surfaces as Available==false, not a
+// fabricated blob.
+//
+// The shipped composition now passes a NON-empty root (cmd/scd/store.go), so the empty case is the
+// hermetic-test and third-party shape rather than the field one. It is kept, and kept identical, because
+// removing it would change every caller in the tree for no property.
 func NewOllamaStore(models string) (*OllamaStore, error) {
 	root := models
 	if root == "" {
-		root = os.Getenv("OLLAMA_MODELS")
-	}
-	if root == "" {
-		home, err := os.UserHomeDir()
+		resolved, err := ResolveStoreRoot()
 		if err != nil {
-			return nil, fmt.Errorf("inference: cannot locate ~/.ollama/models: %w", err)
+			return nil, err
 		}
-		root = filepath.Join(home, ".ollama", "models")
+		root = resolved
 	}
 	return &OllamaStore{root: root}, nil
 }

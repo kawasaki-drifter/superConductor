@@ -49,7 +49,15 @@ func (s *server) wireVerbs() {
 	// process lifetime). All fail closed. NewVerifying (not New) is what makes this the PRODUCTION
 	// caller of VerifyArtefact — the wiring 23STORE-F3 found built-but-unwired: a blob altered in place
 	// with the manifest untouched is now refused, not served on the strength of its name.
-	store, err := inference.NewOllamaStore("")
+	//
+	// THE ROOT COMES FROM THE APPLIANCE'S ONE RESOLUTION (store.go, 24LOADOUT-P4 AB-3), not from a second
+	// silent read of the environment here. It is resolved once per process and LOGGED, so the store this
+	// appliance's T1 attestation is about is a thing the operator can see.
+	storeRoot, err := applianceStoreRoot()
+	if err != nil {
+		log.Fatalf("scd: LIVE ollama store: %v", err)
+	}
+	store, err := inference.NewOllamaStore(storeRoot)
 	if err != nil {
 		log.Fatalf("scd: LIVE ollama store: %v", err)
 	}

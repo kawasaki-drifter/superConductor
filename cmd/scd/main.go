@@ -85,6 +85,10 @@ type server struct {
 	// loadoutPath is the signed loadout manifest POST /v1/provision/refresh atomically swaps (Phase 4).
 	// Empty → refresh answers 501.
 	loadoutPath string
+	// runDir is the appliance's run directory. wireCompute hands it to the compute engine and to
+	// sandbox.NewRunnerIn so that every byte a compute run writes lands under computeRoot(runDir) — the
+	// one place main()'s boot sweep and knowledge.ComputeHalf can both name (CENSUS-TRACKB-SEAL-S1 §4).
+	runDir string
 	// recordFault carries the reason the SERVED store's record does not attest, or nil when it does
 	// (OPEN-FINDINGS 24REC-P5). It is written by attestRecord at every seam where a store BECOMES the
 	// served store, and read by recordBacked. Behind an atomic pointer for the same reason `store` is: a
@@ -263,6 +267,30 @@ func main() {
 		}
 	}
 
+	// THE SAME BOOT SWEEP FOR THE COMPUTE ROOT (CENSUS-TRACKB-SEAL-S1 §4), and it is here — beside the
+	// staging sweep, before anything serves — because it is the same fact about the same volume: what may
+	// be sitting under it is a PRIOR mission's plaintext.
+	//
+	// THIS IS THE HALF runDirs's per-run shred STRUCTURALLY CANNOT BE. That shred is a `defer`, and a
+	// `defer` needs a normal return: a SIGKILL, a panic, an OOM or a `log.Fatalf` anywhere else in the
+	// process leaves the run's generated code and scratch on durable storage with no destroyer at all. The
+	// staging sweep above exists for the identical reason ("a run that died between that promote and its
+	// reopen"), and it is the mechanism that made 24STAGE-P1 closable rather than merely narrower.
+	//
+	// UNCONDITIONAL, unlike the staging sweep's `!= ""` guard, because the compute root is not a flag an
+	// operator may leave unset — it is derived from the run dir this process just created. There is always
+	// one, so there is always something to sweep, and a sweep skipped on a blank box is a sweep that is not
+	// there on the box that needed it. ShredStagingDir treats an absent directory as nothing to do.
+	//
+	// NOT log.Fatalf, for the reason written out at the staging sweep: a refusal to boot destroys nothing
+	// either, and under launchd KeepAlive it is a permanent crash loop with the plaintext still readable
+	// (24STAGE-P5).
+	if serr := cryptoshred.Shred(knowledge.ComputeHalf(computeRoot(*runDir))); serr != nil {
+		log.Printf("scd: BOOT SWEEP FAILED (CENSUS-TRACKB-SEAL-S1 §4) — a PRIOR run's COMPUTE plaintext (the "+
+			"model-generated code and the job's scratch) may still be readable under %q, and this box is about "+
+			"to serve over it: %v", computeRoot(*runDir), serr)
+	}
+
 	// The SAME sweep for the other place a prior mission's plaintext survives: its RAM scratch DEVICE
 	// (24SWEEP-P1 + 24SWEEP-P2). OpenSealed already runs this before it attaches a new scratch, and that
 	// call is the one that enforces the invariant — but it happens in a package with no logger, so until
@@ -347,7 +375,7 @@ func main() {
 		log.Fatalf("scd: writing token: %v", err)
 	}
 
-	s := &server{reg: reg, token: token, provisionStagingDir: *provisionStagingDir, loadoutPath: *loadoutFile}
+	s := &server{reg: reg, token: token, provisionStagingDir: *provisionStagingDir, loadoutPath: *loadoutFile, runDir: *runDir}
 	s.store.Store(store)                // the cold served store, swappable by a provision/ingest reopen (Q2)
 	s.loadout.Store(&router.Manifest{}) // empty cold roster until a provision/refresh reopens it (Q2)
 
@@ -454,6 +482,18 @@ func main() {
 			if *provisionStagingDir != "" {
 				shredHalves = append(shredHalves, knowledge.StagingHalf(*provisionStagingDir))
 			}
+			// THE FIFTH HALF (CENSUS-TRACKB-SEAL-S1 §4): the COMPUTE working root. The fourth half's own
+			// comment above is the argument, one writer over: the compute root holds the model-generated
+			// code and the job's scratch, both mission-derived by core/opaque's definition, on the same
+			// durable device as the sealed store — and until this line no half named it, so
+			// /v1/operator/zeroize answered 200 {"zeroized":true} with Survived=[] in a run that correctly
+			// destroyed everything else. docs/00 §3 promises "one zeroize renders the whole workspace
+			// unrecoverable"; four halves made that sentence false for anyone who had run COMPUTE.
+			//
+			// UNCONDITIONAL for the same reason as the boot sweep: the root is derived, not configured.
+			// Never conditioned on whether a compute has actually run, because the run that leaves plaintext
+			// behind is by definition the one that did not finish telling anyone.
+			shredHalves = append(shredHalves, knowledge.ComputeHalf(computeRoot(*runDir)))
 			shredEffect := func() error { return cryptoshred.Shred(shredHalves...) }
 			if len(keyHalves) == 0 {
 				log.Printf("scd: zeroize is PBKDF2-mode — the box destroys the in-memory key and the working plaintext (observed), but true crypto-shred also needs the OPERATOR to destroy the key material file (outside the box). Use -se-custody for a genuine box-only crypto-shred.")

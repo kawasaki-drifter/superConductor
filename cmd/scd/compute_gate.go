@@ -105,6 +105,9 @@ func (s *server) wireCompute() {
 
 	// The REAL OS sandbox — the same jail gates/L1.2 proved contains. If sandbox-exec or the interpreter
 	// is absent NewRunner refuses (docs/04 #1); that is the LIVE precondition this gate declares.
+	//
+	// The per-run work-dir placement is the handler's (sandbox.WithWorkBase), identically to the production
+	// wiring — so gates/compute drives end to end the SAME placement the shipped binary uses.
 	runner, err := sandbox.NewRunner()
 	if err != nil {
 		log.Fatalf("scd: compute sandbox: %v", err)
@@ -119,5 +122,6 @@ func (s *server) wireCompute() {
 		limits:   computeLimits,
 		now:      time.Now,
 		newID:    genID,
+		runDir:   s.runDir,
 	}
 }

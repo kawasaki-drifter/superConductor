@@ -687,3 +687,38 @@ func StagingHalf(dir string) cryptoshred.Half {
 		Gone:    func() (bool, error) { return stagingPlaintextGone(dir) },
 	}
 }
+
+// ComputeHalf is StagingHalf for the COMPUTE working root — the fifth half of the zeroize composition.
+//
+// TRACKB-SEAL Session 1, the compute member of the 24SPILL family (CENSUS-TRACKB-SEAL-S1.md §4). What lives
+// under this root is `job.py` — the model-generated analysis code — the job's writable scratch, and the
+// read-only corpus mount a future provisioning export will fill. All three are mission-derived: they are the
+// output of a program whose input is the operator's question and corpus, which is `core/opaque`'s own
+// definition of the class, and the same definition round b50 used to withhold the ingest pipeline's output
+// whole rather than scrub it.
+//
+// WHY IT IS A HALF AT ALL, which is the same argument StagingHalf makes and worth not compressing. Before
+// this, the compute root was `$TMPDIR` and its only destroyer was `os.RemoveAll` behind a `defer`: an
+// UNLINK rather than an overwrite, unreached on any abnormal exit, and named by NO zeroize half — so
+// `/v1/operator/zeroize` answered `{"zeroized":true}` with `Survived=[]` over the operator's generated code
+// sitting readable on the same durable device as the sealed store. MEASURED on that device, not inferred.
+// docs/00 §3 says "one zeroize renders the whole workspace unrecoverable"; a zeroize that does not reach
+// this makes that sentence false, which is verbatim why the fourth half exists.
+//
+// IT REUSES THE STAGING DESTRUCTION RATHER THAN GROWING A SECOND ONE, and that is the load-bearing choice.
+// `ShredStagingDir` is not "the staging dir's function" — it is this product's ONE hardened destruction of a
+// DIRECTORY of mission plaintext, carrying the whole 24STAGE family's earnings: descriptor-pinned
+// traversal, symlink and entry-type classification, the filesystem bound, the cost bound that turns an
+// unprocessable artefact into a refusal instead of a dead appliance (24STAGE-P5), and an INDEPENDENT `Gone`
+// that is allowed to disagree with it. A second destruction written for this root would be a second opinion
+// about what "gone" means, and the two would drift on the axis nobody re-tested.
+//
+// The Name is distinct because the REMEDY is distinct: an operator reading "compute working plaintext" in a
+// 500 body must not go looking for a staging corpus.
+func ComputeHalf(dir string) cryptoshred.Half {
+	return cryptoshred.Half{
+		Name:    "compute working plaintext",
+		Destroy: func() error { return ShredStagingDir(dir) },
+		Gone:    func() (bool, error) { return stagingPlaintextGone(dir) },
+	}
+}

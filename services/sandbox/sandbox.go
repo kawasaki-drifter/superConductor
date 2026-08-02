@@ -82,12 +82,23 @@ const pollInterval = 100 * time.Millisecond
 type seatbeltRunner struct {
 	sandboxExec string // resolved path to sandbox-exec
 	interp      string // resolved interpreter path
+	// workBase is the directory each run's private work dir is created UNDER. Empty means the process
+	// temp dir, which is what the L1.2 livegate uses and what this package did unconditionally until
+	// TRACKB-SEAL Session 1 — see NewRunnerIn for why the SHIPPED path no longer does.
+	workBase string
 }
 
 // NewRunner constructs the macOS Seatbelt runner. It fails closed: it refuses if sandbox-exec or the
 // interpreter is absent, naming which. It never returns a runner that would fall back to running code
 // un-sandboxed — absence of containment is a refusal to run, not a silent unsandboxed execution
 // (docs/04 #1, #11).
+//
+// The returned runner creates each run's private work dir under the PROCESS TEMP DIR. On the appliance
+// that is not where the work dir ends up: `cmd/scd` rebases it per run (WithWorkBase), for the reason
+// written out there. There is deliberately no second constructor taking a base — one existed briefly in
+// this session's own working tree and A03 immediately and correctly named it, because with the per-run
+// rebase in place nothing in production called the zero-argument form any more. An exported constructor
+// kept alive only because a frozen gate greps for its name is *a stub with better grammar*.
 func NewRunner() (Runner, error) {
 	sb, err := exec.LookPath("sandbox-exec")
 	if err != nil {
@@ -101,6 +112,55 @@ func NewRunner() (Runner, error) {
 		return nil, err
 	}
 	return &seatbeltRunner{sandboxExec: sb, interp: real}, nil
+}
+
+// WithWorkBase returns a runner identical to r except that each run's private work dir is created under
+// base. It shares r's already-resolved sandbox-exec and interpreter paths, so it costs nothing — which is
+// the point: it is called PER RUN, and resolveInterpreter execs the interpreter.
+//
+// TRACKB-SEAL Session 1, the compute member of the 24SPILL family (CENSUS-TRACKB-SEAL-S1.md §4).
+//
+// THE FINDING, IN ONE SENTENCE. `Run` writes the MODEL-GENERATED CODE to `<work>/job.py` — mission-derived
+// by `core/opaque`'s own definition, since it is the output of a program whose input is the operator's
+// question and corpus — and `work` came from `os.MkdirTemp("")`. MEASURED, not reasoned: driving the real
+// runner through `gates/L1.2 TestG12d` and reading the filesystem DURING the run showed `job.py`, mode
+// 0600, verbatim plaintext, on the same device as `.run` and the sealed store (`/dev/disk3s5`,
+// `/System/Volumes/Data` — both, measured with `df`).
+//
+// WHY THE EXISTING TEARDOWN WAS NOT ENOUGH, in three parts, because any one alone would be arguable.
+// (1) `defer os.RemoveAll(work)` is an UNLINK, not an overwrite — verbatim the defect `24STAGE-P2` was
+// about ("performs no OVERWRITE, so the bytes of the main file outlive the unlink"), at a path no sweep had
+// named. (2) A `defer` needs a normal return: a SIGKILL, a panic or a `log.Fatalf` elsewhere in the process
+// leaves the generated code on disk indefinitely — the "survived every subsequent restart" condition that
+// made `24STAGE-P1` a finding. (3) No zeroize half named it, so a completed, honest zeroize answered
+// `{"zeroized":true}` and left these bytes byte-intact.
+//
+// WHAT THIS FIXES IS THE LOCATION, AND ONLY THE LOCATION. Placing the work dir inside the caller's per-run
+// tree is what lets `cmd/scd` reach it with the three mechanisms this product already has and this package
+// must not grow: a per-run directory shred, a boot sweep and a zeroize half. `services/sandbox` is the
+// jail, not the shredder — a second destruction with its own idea of what "gone" means is how the two
+// halves of a class drift apart, which is `ComputeHalf`'s own argument for reusing `ShredStagingDir`.
+//
+// IT REFUSES RATHER THAN SILENTLY NO-OPPING, and that is not defensive habit. An earlier draft returned the
+// runner unchanged for a type it did not recognise, on the reasoning that the fallback base was still
+// inside the swept tree. Deleting the second constructor made that sentence false — the fallback is now the
+// PROCESS TEMP DIR, i.e. exactly the defect — so the same silence would put the generated code back where
+// it started with nothing saying so. A justification that stops being true when the code around it moves is
+// the thing this project keeps finding; the refusal cannot rot the same way.
+func WithWorkBase(r Runner, base string) (Runner, error) {
+	if base == "" {
+		return nil, fmt.Errorf("sandbox: WithWorkBase needs a base directory — an empty base is the process " +
+			"temp dir, which is where the generated code must NOT be written (CENSUS-TRACKB-SEAL-S1 §4)")
+	}
+	sr, ok := r.(*seatbeltRunner)
+	if !ok {
+		return nil, fmt.Errorf("sandbox: WithWorkBase cannot rebase a %T — it is not this package's runner, so "+
+			"where it writes the generated code is unknown and cannot be brought inside the caller's "+
+			"destroyable tree", r)
+	}
+	rebased := *sr
+	rebased.workBase = base
+	return &rebased, nil
 }
 
 // resolveInterpreter asks the interpreter where it actually lives, ONCE, outside the sandbox.
@@ -146,10 +206,16 @@ func (r *seatbeltRunner) Run(ctx context.Context, code, corpusDir, scratchDir st
 		return Result{}, fmt.Errorf("sandbox: Limits has a zero/negative field (%+v) — an unbounded sandbox is not a sandbox, refusing", lim)
 	}
 
-	work, err := os.MkdirTemp("", "l12run-")
+	// r.workBase, not "" — see NewRunnerIn. The run dir holds job.py, which IS the generated code, so where
+	// this lands is where the appliance's compute plaintext lives.
+	work, err := os.MkdirTemp(r.workBase, "l12run-")
 	if err != nil {
 		return Result{}, fmt.Errorf("sandbox: cannot create work dir: %w", err)
 	}
+	// STILL BEST-EFFORT, AND DELIBERATELY STILL AN UNLINK. It is the fast path, not the guarantee: the
+	// guarantee is cmd/scd's per-run shred of the enclosing root, its boot sweep and its zeroize half, all
+	// of which name r.workBase's tree. Overwriting here as well would put a second destroyer with its own
+	// idea of "gone" on the same bytes (see NewRunnerIn).
 	defer os.RemoveAll(work)
 
 	profilePath := filepath.Join(work, "profile.sb")

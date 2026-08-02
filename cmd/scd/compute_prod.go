@@ -90,6 +90,9 @@ func (s *server) wireCompute() {
 
 	// The REAL OS sandbox — the jail generated code runs through (docs/01 §8, L1.2). NewRunner fails
 	// closed if sandbox-exec or the interpreter is absent (docs/04 #1): never an unsandboxed fallback.
+	//
+	// Where it puts the run's work dir — which holds job.py, the model-generated code — is decided PER RUN
+	// by sandbox.WithWorkBase in the handler, not here (CENSUS-TRACKB-SEAL-S1 §4).
 	runner, err := sandbox.NewRunner()
 	if err != nil {
 		log.Fatalf("scd: LIVE compute sandbox: %v", err)
@@ -104,5 +107,6 @@ func (s *server) wireCompute() {
 		limits:   computeLimits,
 		now:      time.Now,
 		newID:    genID,
+		runDir:   s.runDir,
 	}
 }

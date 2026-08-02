@@ -579,7 +579,9 @@ func walkChainFrom(ctx context.Context, q rowsQueryer, afterSeq int64, prevHash 
 	w := chainWalk{lastSeq: afterSeq, tail: prevHash}
 	for rows.Next() {
 		// THROUGH intCell, NOT INTO *int64 (CENSUS-TRACKB-SEAL-S1 §5, measured). 24SPILL-P8's class rule
-		// is that a scan destination reading a stored cell must be a `string` or a `sql.Scanner`, and it
+		// is that a scan destination reading a stored cell must be of a type the exam has MEASURED clean
+		// (see intCell; when this line was written the rule still said "a `string` or a `sql.Scanner`",
+		// which REVIEW r58 measured false — four of the standard library's own Scanners disclose), and it
 		// was applied to the CORPUS read path only — `gates/scan-destination` G-CELL-a's census marks
 		// these very lines "reported only — not a corpus read". MEASURED HERE, on the real driver:
 		// `time_unix_ns` is plain INTEGER, so affinity (not a constraint) lets it hold text, and

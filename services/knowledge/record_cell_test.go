@@ -7,14 +7,26 @@ package knowledge
 // this: its census predicate is "the enclosing function reads a CORPUS table", which marks these very
 // record reads "reported only". Widening that predicate is the reviewer's, and is owed.
 //
-// THE QUESTION. 24SPILL-P8's class rule is: A SCAN DESTINATION ON THE CORPUS READ PATH MUST BE A `string`
-// OR A `sql.Scanner`; everything else may have the CELL'S CONTENTS composed into its error. That fix was
-// applied to the CORPUS read path (store.go, via intCell). The RECORD read path (record_chain.go) scans
-// `time_unix_ns` into `*int64` and `data` into `*[]byte`, and its errors reach log.Printf on the durable
-// channel (.run/target.log). Is the rule violated in a way that DISCLOSES?
+// ⚠️ THAT DEBT IS NOW DISCHARGED (REVIEW r58): `G-CELL-b` has no table predicate at all and `G-CELL-c`
+// drives every exported read against a poisoned store, so the record path IS gated. This file is kept
+// anyway — it is the only thing that measures the ORIGINAL disclosure end-to-end through log.Printf, and a
+// measurement is worth more than the memory of one.
+//
+// THE QUESTION. 24SPILL-P8's class rule is: A SCAN DESTINATION THAT RECEIVES A STORED CELL MUST BE OF A
+// TYPE THE EXAM HAS MEASURED CLEAN; everything else may have the CELL'S CONTENTS composed into its error.
+// ⚠️ When this file was written that rule read "must be a `string` or a `sql.Scanner`", and REVIEW r58
+// MEASURED the second half false — `sql.NullInt64`, `sql.NullInt32`, `sql.NullBool` and `sql.NullFloat64`
+// are all `sql.Scanner`s and all disclose. See intCell's doc comment for the corrected rule and both
+// superseded ones. The fix was applied to the CORPUS read path (store.go, via intCell). The RECORD read
+// path (record_chain.go) scans `time_unix_ns` into `*int64` and `data` into `*[]byte`, and its errors reach
+// log.Printf on the durable channel (.run/target.log). Is the rule violated in a way that DISCLOSES?
 //
 // `seq` is INTEGER PRIMARY KEY — a rowid alias, which SQLite genuinely enforces — so it cannot hold
-// non-numeric text and is not a candidate. `time_unix_ns` is plain INTEGER: affinity, not a constraint,
+// non-numeric text and is not a candidate. ⭐ REASONED HERE IN SESSION 1, MEASURED IN SESSION 2, and it
+// held: `INSERT INTO record (seq,…) VALUES ('STORED-CELL-CANARY-…',…)` → `datatype mismatch (20)`, nothing
+// stored. It is still routed through intCell at all three readers, because the rule is stated by its safe
+// side exactly so a destination need not be proven unexploitable to be made safe — and because that
+// enforcement is one ALTER TABLE from ending. `time_unix_ns` is plain INTEGER: affinity, not a constraint,
 // which is 24SPILL-P7's own premise. `data` is BLOB.
 
 import (

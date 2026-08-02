@@ -528,8 +528,10 @@ func (s *Store) Retrieve(ctx context.Context, q RetrieveQuery) ([]Chunk, error) 
 	for rows.Next() {
 		var c Chunk
 		// The three locator columns are scanned through intCell, not into the int fields directly: a scan
-		// destination that is not a string and not a sql.Scanner is one database/sql may compose the CELL
-		// into an error about, which is the whole mechanism of 24SPILL-P7 (see intCell). This frame is the
+		// destination of a type the exam has not MEASURED clean is one database/sql may compose the CELL
+		// into an error about, which is the whole mechanism of 24SPILL-P7 (see intCell — and note that
+		// "is a sql.Scanner" is NOT the test; four of the standard library's own are on the leaking side).
+		// This frame is the
 		// one that has no withholding at all — it fails BEFORE chunkSources is ever called, so
 		// corpusReadError cannot help it.
 		var start, end, page intCell
@@ -615,8 +617,14 @@ func (e *corpusReadError) Error() string {
 // in intCell below, so the cause was product-fixed text WITH A CORPUS CELL INSIDE IT — and the withheld
 // identity and the disclosed cell arrived in the same log line. **The claim was not wrong about the code; it
 // was wrong about `database/sql`, which nobody had read.** What makes it true now is intCell below, not the
-// driver's good manners: the cause is safe because every destination on this path is a string or a
-// sql.Scanner.
+// driver's good manners: the cause is safe because every destination on this path is of a type the exam
+// MEASURED clean this run, or is intCell, whose withholding is driven rather than assumed
+// (`gates/scan-destination` `G-CELL-b` + `G-CELL-c`).
+//
+// ⚠️ AND THAT SENTENCE HAS NOW BEEN WRONG TWICE, WHICH IS WHY IT NO LONGER NAMES A TYPE PROPERTY. Until
+// REVIEW r58 it read "…is a string or a sql.Scanner", and `sql.NullInt64`, `sql.NullInt32`, `sql.NullBool`
+// and `sql.NullFloat64` are all `sql.Scanner`s that compose the cell verbatim. Same shape as the 24SPILL-P7
+// correction above, one level up: a reason that sounded like a mechanism and was a guess about one.
 //
 // ⚠️ AND THE CORRECTION ITSELF WAS FIRST WRITTEN TOO NARROW — it said "no destination on this path is
 // NUMERIC any more" (`24SPILL-P8`, prover pass 83). See intCell: numeric is one member of the unsafe side,
@@ -631,7 +639,8 @@ func corpusReadFailure(op, identity string, cause error) error {
 // never gets the chance to format the cell's contents into an error.
 //
 // It began as the CORPUS path's (a Locator's span). Since CENSUS-TRACKB-SEAL-S1 §5 it is also the RECORD
-// path's: `record.time_unix_ns` and `record_anchor.count` in record_chain.go. That was not a generalisation
+// path's: `record.time_unix_ns`, `record_anchor.count` and `record.seq` in record_chain.go, and since
+// TRACKB-SEAL Session 2 the third reader of `record.seq`, in `Query` above. That was not a generalisation
 // for its own sake — the record path was MEASURED disclosing a planted cell verbatim through
 // `converting driver.Value type string ("…") to a int64`, onto the same durable channel, because the class
 // rule below had been applied to the corpus reads and `gates/scan-destination` G-CELL-a's census marks the
@@ -639,32 +648,66 @@ func corpusReadFailure(op, identity string, cause error) error {
 // THE CLASS CLEAN.
 //
 // OPEN-FINDINGS `24SPILL-P7` (prover pass 82), `gates/knowledge-spill/CONTRACT.md` §6 `G-KSP-b`; and the
-// CLASS RULE below is `24SPILL-P8` (prover pass 83), `gates/scan-destination/CONTRACT.md` `G-CELL-a`.
+// CLASS RULE below is `24SPILL-P8` (prover pass 83, as corrected by REVIEW r58's measurement),
+// `gates/scan-destination/CONTRACT.md` `G-CELL-a` + Amendment 1 (`G-CELL-b`/`-c`).
 //
 // ═══ THE CLASS RULE, STATED BY ITS SAFE SIDE. THIS IS THE PART TO GREP. ═══
 //
-// **A SCAN DESTINATION ON THE CORPUS READ PATH MUST BE A `string` OR A `sql.Scanner`. EVERYTHING ELSE MAY
-// HAVE THE CELL'S CONTENTS COMPOSED INTO ITS ERROR.** Those two are the whole safe side: a `*string` takes
-// the driver value as text and database/sql composes nothing, and a `sql.Scanner` is handed the raw
-// `driver.Value` and database/sql formats nothing at all. Anything else — int, uint, float, bool, time,
-// `any` — is off it.
+// **A SCAN DESTINATION THAT RECEIVES A STORED CELL MUST BE OF A TYPE THE EXAM HAS MEASURED CLEAN AGAINST
+// THIS DRIVER. BELONGING TO `sql.Scanner` CLEARS NOTHING, AND NEITHER DOES ANY OTHER PROPERTY YOU CAN READ
+// OFF A TYPE'S NAME.** The safe side is a MEASUREMENT, not a predicate — that is the whole correction, and
+// it is the third revision of this rule (both earlier ones are below, kept because each was believed).
 //
-// ⚠️ THE RULE THIS ONE REPLACES SAID "WHENEVER THE DESTINATION IS NUMERIC", AND THAT WORD WAS MEASURABLY
-// TOO NARROW (`24SPILL-P8`). There is not one composer, there are at least two, on different code paths:
-// convertAssign's reflection branch formats with `%q` for the numeric destinations, and
+// The measurement, run against the product's own driver and re-run on every exam by
+// `gates/scan-destination` `G-CELL-b`, which PRINTS THE MATRIX pass or fail:
+//
+//	CLEAN (the cell does not appear in the Scan error)   `string`  `[]byte`  `any`  `time.Time`
+//	                                                     `sql.NullString`  `sql.NullTime`  `sql.RawBytes`
+//	DISCLOSES THE CELL, VERBATIM                         `int` `int32` `int64` `uint64` `float64` `bool`
+//	                                                     `sql.NullInt64`  `sql.NullInt32`
+//	                                                     `sql.NullBool`   `sql.NullFloat64`
+//
+// ⚠️ DO NOT COPY THAT TABLE ANYWHERE AS A LIST OF NAMES. It is a photograph of a measurement, and its only
+// authority is that `G-CELL-b` takes the photograph again every run and hard-stops INCONCLUSIVE — never
+// clean — on a destination type it did not measure. A type that is on the clean side here and not on the
+// clean side there is the gate being right and this comment being stale.
+//
+// ⚠️ "CLEAN" IS A CLAIM ABOUT THE ERROR TEXT AND NOTHING ELSE. `string`, `[]byte`, `any`, `sql.RawBytes`
+// and `sql.NullString` are clean because they ACCEPT the cell with no error at all — the bytes still flow
+// into the program, which is what a read is for. This rule bounds what `database/sql` COMPOSES INTO A
+// FAILURE, which is the byte that ends up in a log line or an HTTP body next to an operator's own text.
+//
+// ⚠️ AN IN-PACKAGE `sql.Scanner` — `intCell` itself — IS NOT CLEARED BY ITS INTERFACE EITHER. It is clean
+// because `Scan` and `parse` below WITHHOLD, and `gates/scan-destination` `G-CELL-c` drives that behaviour
+// against a real poisoned store rather than trusting the type. Write a Scanner that delegates —
+// `func (c *cell) Scan(v any) error { return c.n.Scan(v) }` with an `sql.NullInt64` inside — and it
+// discloses while reading as a careful fix; both censuses in that unit clear it and only the drive catches
+// it. That is a recorded mutant (`gcell-c-a-scanner-that-delegates-to-database-sql`), not a worry.
+// ⭐ A CENSUS CLEARS A NAME; ONLY A DRIVE CLEARS A BEHAVIOUR.
+//
+// ⚠️ REVISION 2 OF THIS RULE SAID "A `string` OR A `sql.Scanner`", AND THE `sql.Scanner` HALF WAS
+// MEASURABLY FALSE (REVIEW r58, 2026-08-02). Four standard-library implementations of that very interface
+// compose the cell verbatim — see the matrix. The rule cleared them because pass 83 measured the interface
+// through ONE implementation, written by the gate itself, which returned a constant error.
+// ⭐ A MEASUREMENT OF ONE IMPLEMENTATION IS NOT A MEASUREMENT OF AN INTERFACE.
+//
+// ⚠️ REVISION 1 SAID "WHENEVER THE DESTINATION IS NUMERIC", AND THAT WORD WAS MEASURABLY TOO NARROW
+// (`24SPILL-P8`, prover pass 83). There is not one composer, there are at least two, on different code
+// paths: convertAssign's reflection branch formats with `%q` for the numeric destinations, and
 // `driver.Bool.ConvertValue` formats with `%v` for a `*bool` — measured, `sql: Scan error on column index
 // 0, name "c": sql/driver: couldn't convert "SECRET-CELL-VALUE-38SMB4471" into type bool`. **THE CELL,
 // DISCLOSED, AND A BOOL IS NOT NUMERIC.** A future contributor adding a column that reads naturally as a
-// flag — `is_redacted`, `ocr_verified`, `has_table` — and consulting the old rule would CORRECTLY clear a
+// flag — `is_redacted`, `ocr_verified`, `has_table` — and consulting that rule would CORRECTLY clear a
 // `*bool`, and the failure would be silent.
 //
-// WHICH IS WHY THE RULE IS STATED BY ITS SAFE SIDE AND NOT BY ITS LEAKING SIDE. What leaks is an open list
-// of stdlib code paths that grows when `database/sql` does, and nobody notices when it should have been
-// re-derived. What is safe is short, closed and checkable — and it is falsified LOUDLY the moment a member
-// of it stops being safe, which `gates/scan-destination` `G-CELL-a` measures on every exam run against the
-// real driver rather than taking this comment's word for it. It is the same inversion `core/opaque` already
-// made. ⚠️ The rule is stated by a MECHANISM, not by this fix's call sites: *a fix at one site is a
-// hypothesis about a CLASS*, and pass 83's finding was that the hypothesis, not the site, was wrong.
+// THE TWO CORRECTIONS ARE THE SAME MISTAKE, MADE TWICE, IN THE SAME DIRECTION: each stated the perimeter
+// as a PROPERTY OF THE DESTINATION'S TYPE — numeric, then implements-an-interface — when the mechanism has
+// no such property. What leaks is an open list of stdlib code paths that grows when `database/sql` does,
+// and nobody notices when it should have been re-derived; so the rule is stated by its SAFE side, and the
+// safe side is held by an executing measurement rather than by a sentence, precisely because a sentence is
+// what was wrong both times. It is the same inversion `core/opaque` already made.
+// ⚠️ The rule is a hypothesis about a MECHANISM, not a summary of this fix's call sites: *a fix at one site
+// is a hypothesis about a CLASS*, and twice now the hypothesis, not the site, is what was wrong.
 //
 // ═══════════════════════════════════════════════════════════════════════════
 //

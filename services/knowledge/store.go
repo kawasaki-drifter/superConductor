@@ -432,10 +432,30 @@ func (s *Store) Query(ctx context.Context, q Query) ([]envelope.Envelope, error)
 
 	var out []envelope.Envelope
 	for rows.Next() {
-		var (
-			seq  int64
-			data []byte
-		)
+		// THROUGH intCell, NOT INTO *int64. This is the THIRD reader of record.seq; 85ccaf3b routed the
+		// other two (walkChainFrom, carryRecord) and did not reach this one, in a different file —
+		// ⭐ A FIX AT ONE SITE IS A HYPOTHESIS ABOUT A CLASS, AND A SWEEP THAT STOPS AT A FILE BOUNDARY
+		// TESTS THE HYPOTHESIS ON PART OF THE CLASS. `gates/scan-destination` G-CELL-b was RED at HEAD on
+		// exactly this line (CONTRACT.md §8.5) and this is its named remediation.
+		//
+		// TWO FACTS ABOUT ITS REACH, BOTH MEASURED THIS SESSION RATHER THAN REASONED, because between them
+		// they are the whole severity argument and one of them was recorded the wrong way round:
+		//
+		//   1. THE CELL CANNOT BE POISONED HERE TODAY — seq is INTEGER PRIMARY KEY AUTOINCREMENT, a rowid
+		//      alias, and SQLite refuses text in it outright: an INSERT of a corpus-shaped string into
+		//      record.seq returns `datatype mismatch (20)` and stores nothing. That is affinity being an
+		//      actual CONSTRAINT here, unlike every plain-INTEGER column around it.
+		//   2. THE CHANNEL, HOWEVER, IS OPEN AND WIDE. §8.5 states that Store.Query's only production
+		//      caller is cmd/scd/worthalook.go:36, which drops the error. There is a SECOND:
+		//      cmd/scd/main.go:719 (handleTransparency) does `http.Error(w, err.Error(), 500)`. Measured:
+		//      a failing Query renders as the response body `knowledge: query: sql: database is closed`,
+		//      HTTP 500 — Query's composed text, verbatim, into an HTTP response.
+		//
+		// So the safety here rests ENTIRELY on fact 1, a schema property one ALTER TABLE from changing,
+		// and not at all on the delivery. That is precisely the position the safe-side rule exists to
+		// refuse: a destination should not have to be individually proven unexploitable to be made safe.
+		var seq intCell
+		var data []byte
 		if err := rows.Scan(&seq, &data); err != nil {
 			return nil, fmt.Errorf("knowledge: scan: %w", err)
 		}

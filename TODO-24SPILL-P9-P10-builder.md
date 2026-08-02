@@ -75,12 +75,47 @@ Nothing here blocks anything else; all four edits are in one file. Ordered by th
 
 | # | item | file | discharges | state |
 |---|---|---|---|---|
-| 1 | `CheckRedirect` refusing the peer-chosen destination on the reasoning client | `services/inference/ollama.go:32-35` | **`24SPILL-P10`** / `G-RH-c` | TODO |
-| 2 | the non-200 arm withholds the host's body | `ollama.go:152-154` | `24SPILL-P9` / `G-RH-b` | TODO |
-| 3 | the not-our-JSON arm withholds the decoder error WITH the body | `ollama.go:157-159` | `H-r51-1` (below the gate's detector) | TODO |
-| 4 | the `cr.Error` arm withholds the host's error message | `ollama.go:160-162` | `24SPILL-P9` / `G-RH-b` | TODO |
-| 5 | `engineHostError` + `hostFailure` — the withholding carried by the TYPE, at the SOURCE | `ollama.go` (new) | both | TODO |
-| 6 | prove each check bites: gate RED→GREEN, and the two OTHER gates over this file stay green | — | — | TODO |
+| 1 | `CheckRedirect` refusing the peer-chosen destination on the reasoning client | `services/inference/ollama.go:32-35` | **`24SPILL-P10`** / `G-RH-c` | **DONE** `f396308f` |
+| 2 | the non-200 arm withholds the host's body | `ollama.go:152-154` | `24SPILL-P9` / `G-RH-b` | **DONE** `f396308f` |
+| 3 | the not-our-JSON arm withholds the decoder error WITH the body | `ollama.go:157-159` | `H-r51-1` (below the gate's detector) | **DONE** `f396308f` |
+| 4 | the `cr.Error` arm withholds the host's error message | `ollama.go:160-162` | `24SPILL-P9` / `G-RH-b` | **DONE** `f396308f` |
+| 5 | `engineHostError` + `hostFailure` — the withholding carried by the TYPE, at the SOURCE | `ollama.go` (new) | both | **DONE** `f396308f` |
+| 6 | prove each check bites: gate RED→GREEN, and the two OTHER gates over this file stay green | — | — | **DONE** — §4 |
+
+## 4. THE MEASUREMENTS THAT CLOSED ITEM 6
+
+**The gate, both directions.** RED at `a0e96fd2` on exactly the reasoning client's cells; GREEN at
+`f396308f`. I read the printed MATRIX, not the exit code:
+
+```
+G-RH-b MATRIX — 6 of 6 cells   hits=1  err=true  clean
+    the reasoning model's client / non-200            -> inference: the engine host returned HTTP 500:
+                                                         [mission-derived value withheld (24SPILL-P1): 507 bytes, …]
+    the reasoning model's client / 200 + error field  -> inference: the engine host reported an error:
+                                                         [mission-derived value withheld (24SPILL-P1): 435 bytes, …]
+    the reasoning model's client / 200 + host's prose -> inference: the engine host's reply is not the JSON
+                                                         this layer asked for: [… 88 bytes, handle=bddb6c…]
+G-RH-c clause 0 — the fixture BITES: a stdlib default client delivered 1 request, 102 body bytes to away
+G-RH-c MATRIX — both clients: ordinary path hits=1 err=<nil> | 307 served=1 -> held — away received nothing
+```
+
+`hits=1` on every cell is clause 1 (**the client REACHED the host** — an INCONCLUSIVE must not read as
+green) and `err=true` is clause 2 (**the failure is still REPORTED** — the cheapest green here is silence).
+Both are the gate's own clauses, so a green that skipped them cannot happen; I read them anyway.
+
+**A detail worth keeping:** the not-our-JSON arm now renders `handle=bddb6c3665c41f2e` in BOTH clients —
+the same keyed handle for the same bytes within one process. That is `24SPILL-P1` resolution (B)'s
+correlation token working across two packages that share no code.
+
+**The tree.** `go test -tags gate -count=1 -p 1 ./gates/...` → **61 ok, 1 FAIL of 62** (was 60/2). The delta
+is exactly `gates/remote-host` FAIL→ok; nothing else moved. **A03 re-counted by hand at =14**, unchanged —
+my two new symbols are unexported. `go test ./services/... ./core/... ./cmd/... ./api/...` all ok.
+`gofmt -e -l` clean, `go vet ./services/inference/` clean.
+
+**The rot check, run on a COMMITTED tree** (a dirty tree reports false rot tree-wide):
+`gates/remote-host` — all 1 still applies. `gates/durable-channel` — **1 ROTTED, and I caused it**
+(`H-b54-4` below). The three `gdur-a-*` still apply, which is the measured payoff of not touching
+`services/guard`.
 
 **Item 1's mechanism, and why `ErrUseLastResponse` and not an error:** returning `http.ErrUseLastResponse`
 turns a 3xx into an ORDINARY NON-200, which then takes the withheld path item 2 builds — so the two rows'
@@ -138,3 +173,18 @@ matrix, not the exit code.
   and I am not asking for it to change; the note is that the census's detector and the DRY reflex point in
   opposite directions, and the next builder will hit the same wall. Worth stating in the contract so it is
   declined for the measured reason rather than re-derived each time.
+- **`H-b54-4` — MY FIX ROTTED ONE MUTANT, MEASURED AND HANDED BACK:
+  `gates/durable-channel/mutants/gdur-b-a-new-package-starts-logging.sh`.** Its second `perl` anchors on
+  the exact line `24SPILL-P9` told me to delete. **Its own PARTIAL self-check caught it correctly** (the
+  import lands, the call does not) rather than letting an unused import red `G-DUR-b` on a compile error.
+  **It is the reviewer's file and I have not touched it** (`docs/03` §3; the runner says so itself).
+  **And the re-authoring is more than a re-point — see `REPORT` §4, it is now a SHARPER mutant.**
+- **`H-b54-5` — a mutant that still APPLIES can still have a STALE REASON, and nothing looks.**
+  `gdur-a-the-hosts-whole-body-back-in-the-error.sh` applies and reds; its executable anchors are all in
+  `services/guard`. But its justification for being *"a real, shippable defect"* is the prose *"`services/
+  inference/ollama.go` composes the reasoning engine's WHOLE non-200 body into an error in exactly this
+  shape, **today**, and prover pass 82 cleared it CONDITIONALLY"* — **which I have just made false.** The
+  mutant is sound; the argument that earned it is now citing evidence that no longer exists. This is the
+  r45/r46 law (*a gate's NON-assertion rests on a justification nothing re-examines*) one level down, at
+  the mutant, and `--verify-applies` is structurally blind to it because it asks only whether the anchor
+  matches.

@@ -23,9 +23,16 @@
 # the very thing that has stopped being complete. **The only observer that can object is one whose perimeter
 # comes from the LINKER**, and this mutant is the measurement of whether that is what `G-RH-a` is.
 #
-# EFFECT: `go list -deps ./cmd/...` still reports `superconductor/cmd/scd`, the census now finds a client
-# site in it, and the roster does not name it -> G-RH-a RED on the UN-ROSTERED direction, naming
-# `cmd/scd/provision_refresh_dark.go` and its line.
+# EFFECT: `go list -deps ./cmd/...` still reports `superconductor/cmd/scd`, and the census finds a
+# client-surface reference in it -> G-RH-a RED naming `cmd/scd/provision_refresh_dark.go` and its line.
+#
+# [r52, 24SPILL-P12: THE DIRECTION THIS REDS ON HAS CHANGED AND THE REASON ABOVE HAS NOT. It used to red as
+# UN-ROSTERED. `cmd/scd` is now DECLARED server-only in `serverOnlyPackages()` — because membership is
+# triggered by the IMPORT and `cmd/scd` imports net/http to LISTEN — so this mutation now reds on the
+# DECLARATION direction: the written reason ("references nothing on the client surface") has stopped being
+# true and the gate re-derives it every run. THE MUTATION IS UNCHANGED AND SO IS ITS ARGUMENT; only the
+# clause that catches it moved. Recorded rather than silently re-pointed, because `H-b54-5` is exactly
+# this: a mutant can APPLY, RED, and still carry a reason nothing re-examines.]
 set -eu
 
 s="cmd/scd/provision_refresh_dark.go"

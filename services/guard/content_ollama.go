@@ -31,6 +31,23 @@ type LlamaGuard struct {
 func NewLlamaGuard(baseURL, model string) *LlamaGuard {
 	return &LlamaGuard{baseURL: strings.TrimRight(baseURL, "/"), model: model, http: &http.Client{
 		Timeout: 30 * time.Second,
+		// AND NOWHERE AN AMBIENT PROXY VARIABLE RE-TARGETS IT EITHER (24SPILL-P15). `http.DefaultTransport`
+		// — what an `http.Client` with no Transport uses — sets `Proxy: http.ProxyFromEnvironment`, so
+		// `http_proxy`/`HTTPS_PROXY` and darwin's system network configuration choose the socket while this
+		// package's configured URL is obeyed only as a STRING. What travels this client is the CONTENT BEING
+		// CLASSIFIED — the operator's assembled answer — so a moved destination here is the same disclosure
+		// the redirect refusal below it exists to prevent, one layer down and chosen by nobody in this tree.
+		//
+		// NOT A LIVE HOLE IN THIS CLIENT TODAY AND STILL THE FIX, for the reason stated in full at
+		// services/inference/ollama.go: Go's `httpproxy.useProxy` exempts loopback, so at the default
+		// endpoint the standard library declines to proxy — and `gates/remote-host` `H-r54-4` records that
+		// pointing `SC_OLLAMA_ENDPOINT` off-loopback makes all three of this appliance's clients proxy, with
+		// the discharge condition written down: *a fix at the CLIENT in all three languages discharges this.*
+		// `ingestion/embed.py` is where it was measured false; this is the same property at the member of the
+		// class the standard library happens to be holding up. `Proxy: nil` is "never proxy", not a list of
+		// variable names refused — fail-CLOSED on names nobody thought of, and it reaches the system
+		// configuration that no environment strip can touch.
+		Transport: noProxyTransport(),
 		// REDIRECTS ARE NOT FOLLOWED, AND THAT CLOSES THE LAST WAY THE HOST'S BYTES REACH AN ERROR STRING
 		// (24SPILL-P6). Everything else this file composes out of the host's reply is withheld below, but
 		// http.Client's own *url.Error carries the request URL — and if the client FOLLOWS a redirect, the
@@ -52,6 +69,21 @@ func NewLlamaGuard(baseURL, model string) *LlamaGuard {
 		// disclosure safe is transportFailure below.]
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 	}}
+}
+
+// noProxyTransport is `http.DefaultTransport` with `Proxy` — the one field that lets something other than
+// this package choose the destination — removed. Cloned rather than re-declared so the dialer, pool and
+// timeouts are the standard library's and the ONE field that differs is the one 24SPILL-P15 is about.
+//
+// DELIBERATELY DUPLICATED from services/inference/ollama.go and not shared: b54 measured that ⭐ A SHARED
+// HOME FOR A CLASS CAN RED THE VERY CENSUS THAT DEFINES THE CLASS — `G-RH-a`'s perimeter is every linked
+// package importing an outbound-capable package, so a package existing only to hold this would join the
+// census as a member that is neither a rostered client nor server-only. The class is kept honest by the
+// CENSUS, not by a helper; `transportFailure` (b55) and the endpoint literal (b56) are the same call.
+func noProxyTransport() *http.Transport {
+	tr := http.DefaultTransport.(*http.Transport).Clone()
+	tr.Proxy = nil
+	return tr
 }
 
 // Alive probes the Ollama endpoint — used by Screen's fail-degraded path.

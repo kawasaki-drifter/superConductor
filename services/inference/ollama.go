@@ -33,6 +33,29 @@ func NewOllamaProvider(endpoint string) (agent.ModelProvider, error) {
 	return &ollamaProvider{
 		endpoint: strings.TrimRight(endpoint, "/"),
 		client: &http.Client{
+			// AND NOWHERE AN AMBIENT PROXY VARIABLE RE-TARGETS IT EITHER (24SPILL-P15, the same property one
+			// layer down). `http.DefaultTransport` — what an `http.Client` with no Transport uses — sets
+			// `Proxy: http.ProxyFromEnvironment`, so `http_proxy`/`HTTPS_PROXY` and darwin's system network
+			// configuration choose the socket while this package's configured URL is obeyed as a STRING.
+			//
+			// THIS IS NOT A LIVE HOLE IN THIS CLIENT TODAY AND IT IS STILL THE FIX. Go's `httpproxy.useProxy`
+			// exempts loopback, so at `defaultOllamaEndpoint` the standard library declines to proxy and an
+			// arm asserting it would be green by construction — `gates/remote-host/CONTRACT.md` §7 declares
+			// exactly that, and `H-r54-4` records the LATENT EXTENSION that discharges it: point
+			// `SC_OLLAMA_ENDPOINT` off-loopback, a configuration `cmd/scd/endpoint.go` supports, and ALL
+			// THREE of this appliance's outbound clients proxy, Go included. The reviewer wrote the
+			// discharge condition down: *a fix at the CLIENT in all three languages discharges this; a fix
+			// that satisfies `G-RH-h`'s three arms does not.* `ingestion/embed.py` is where the property was
+			// MEASURED false (Python has no loopback exemption); this is the same property at the member of
+			// the class where the standard library happens to be holding it up. ⭐ A CLEARED PROBE IS
+			// CLEARED FOR A CENSUS, AND THE CENSUS MOVES — pass 85's C7 cleared this channel for the two Go
+			// clients, correctly, and nothing re-runs a prover's CLEARED column when the endpoint changes.
+			//
+			// `Proxy: nil` is "never proxy", read on every request by the transport itself — not a list of
+			// variable names refused, which is fail-OPEN on every name its author did not think of and
+			// cannot reach a system-configured proxy at all. Cloned from the default so the dial, pool and
+			// timeout behaviour of the field client is unchanged; the ONE field that differs is this one.
+			Transport: noProxyTransport(),
 			// THE APPLIANCE'S OUTBOUND HTTP GOES WHERE ITS OWN CONFIGURATION POINTS AND NOWHERE A REMOTE
 			// PEER REDIRECTS IT (24SPILL-P10). `docs/00`'s transmit row is "Nothing leaves the box" and §1
 			// says the box is provisioned while briefly online, then RUNS DARK, and that IT CAN BE CAPTURED.
@@ -76,6 +99,24 @@ func NewOllamaProvider(endpoint string) (agent.ModelProvider, error) {
 			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 		},
 	}, nil
+}
+
+// noProxyTransport is `http.DefaultTransport` with the one field that lets something other than this
+// package choose the destination removed: `Proxy`. Everything else — the dialer, the keep-alive pool, the
+// TLS and expect-continue timeouts — is the standard library's, cloned rather than re-declared so this
+// client's field behaviour is the default's in every respect except the one 24SPILL-P15 is about.
+//
+// IT IS DELIBERATELY DUPLICATED IN services/guard/content_ollama.go RATHER THAN SHARED. b54 measured that
+// ⭐ A SHARED HOME FOR A CLASS CAN RED THE VERY CENSUS THAT DEFINES THE CLASS: `gates/remote-host`'s
+// perimeter (`G-RH-a`) is *every linked package that imports an outbound-capable package*, so a new package
+// existing only to hold this would enter the census as a member and have to be rostered or declared
+// server-only, neither of which is true of it. b55 set the same precedent for `transportFailure` and b56
+// for the default endpoint literal — the rule this tree has converged on is that a two-line safety property
+// is stated at each member of the class, in full, and the CENSUS is what keeps the members enumerated.
+func noProxyTransport() *http.Transport {
+	tr := http.DefaultTransport.(*http.Transport).Clone()
+	tr.Proxy = nil
+	return tr
 }
 
 // For binds the verified Session to a driveable Model. It NEVER re-verifies the blob — router.Serve

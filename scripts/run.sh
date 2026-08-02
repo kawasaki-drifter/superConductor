@@ -64,8 +64,21 @@ if [ -f "${root}/.run/pids" ]; then
 fi
 
 # ---- 1. preflight: Ollama up, models resident -----------------------------------------------------------
+#
+# `--noproxy '*'` ON EVERY curl IN THIS FILE (OPEN-FINDINGS 24SPILL-P15, the fourth language). curl honours
+# `http_proxy`/`HTTP_PROXY` and does NOT exempt loopback, exactly as Python's urllib does not and Go's
+# transport does — so an ambient proxy variable on the operator's shell re-targets these requests while the
+# URL this script composed from the appliance's own configuration is obeyed as a STRING. Two of the three
+# carry the appliance's own BEARER TOKEN in a header (${tok}, read from .run/token), which would then be
+# handed to a host nothing in this tree named. `--noproxy '*'` is "no proxy for any host", read by curl
+# itself: it is the same shape as `ProxyHandler({})` in ingestion/embed.py and `Proxy: nil` in the two Go
+# clients — removed AT THE CLIENT, never by curating the variable names the client might read.
+#
+# THIS SITE IS IN NOBODY'S CENSUS AND I FOUND IT BY LOOKING (H-b57-1). `G-RH-a` computes its perimeter from
+# `go list -deps` + `go/ast` and `G-RH-g` extends it across the Go/Python boundary; a shell script that
+# shells out to curl is a fifth language and no gate in this tree can form the question about it.
 say "Preflight: checking Ollama at ${ollama_root}"
-curl -s --max-time 5 -o /dev/null "${ollama_root}/api/version" \
+curl -s --noproxy '*' --max-time 5 -o /dev/null "${ollama_root}/api/version" \
   || die "Ollama is not reachable at ${ollama_root}. Start it (ollama serve), then re-run."
 
 resident="$(ollama ls 2>/dev/null)"
@@ -171,7 +184,7 @@ done
 # ---- 7. sanity: the box is up AND can actually SERVE the loadout it came up with -------------------------
 tok="$(cat "${root}/.run/token")"
 # 7a. cheap liveness: an authenticated no-model read answers (the daemon is wired and reachable).
-code="$(curl -s --max-time 8 -o /dev/null -w '%{http_code}' "${addr}/v1/worthalook" -H "Authorization: Bearer ${tok}" || echo 000)"
+code="$(curl -s --noproxy '*' --max-time 8 -o /dev/null -w '%{http_code}' "${addr}/v1/worthalook" -H "Authorization: Bearer ${tok}" || echo 000)"
 [ "${code}" = "200" ] || say "note: /v1/worthalook returned ${code} (the daemon is up; investigate if this isn't 200)."
 
 # 7b. real serve probe (24LOADOUT-P2). The no-model read above proves the daemon is UP, never that it can
@@ -185,7 +198,7 @@ code="$(curl -s --max-time 8 -o /dev/null -w '%{http_code}' "${addr}/v1/worthalo
 # probing it would only add a model generation to every default `just run`.
 if [ -n "${SC_LOADOUT:-}" ]; then
   say "Serve probe: confirming the honoured loadout can actually serve (§2.3 is a serve-time act)"
-  ask_code="$(curl -s --max-time 90 -o /dev/null -w '%{http_code}' \
+  ask_code="$(curl -s --noproxy '*' --max-time 90 -o /dev/null -w '%{http_code}' \
     -X POST "${addr}/v1/ask" \
     -H "Authorization: Bearer ${tok}" \
     -H 'Content-Type: application/json' \

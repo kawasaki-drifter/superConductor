@@ -18,6 +18,9 @@ services/guard/content_ollama.go — and every rule they carry applies here, in 
     that came off that host's socket (b55's rule, at the third member of the class).
   - THE DESTINATION IS THE APPLIANCE'S TO PIN. Not the environment's second, unlinked knob, and not a
     peer's redirect.
+  - THE DESTINATION IS THE SOCKET, NOT THE STRING (24SPILL-P15). Obeying the appliance's pin as a URL is
+    not obeying it as a host: this client inherits no ambient network configuration that could re-target
+    the connection below the URL it composed.
   - THE EXCEPT CLAUSE IS THE SAFE SIDE. An enumerated list of exception types is someone else's grammar.
 """
 
@@ -98,9 +101,52 @@ class _RefuseRedirect(urllib.request.HTTPRedirectHandler):
         raise _PeerRedirect()
 
 
-# One opener, built once: build_opener replaces the default HTTPRedirectHandler with the refusing subclass,
-# so every request this module makes is covered by construction rather than by each call site remembering.
-_OPENER = urllib.request.build_opener(_RefuseRedirect())
+# THE APPLIANCE'S DESTINATION IS THE SOCKET IT OPENS, NOT THE URL IT COMPOSED.
+#
+# OPEN-FINDINGS 24SPILL-P15 (HIGH), prover pass 87, gates/remote-host/CONTRACT.md §4e. What stood here was
+#
+#     _OPENER = urllib.request.build_opener(_RefuseRedirect())
+#
+# and its comment said the opener was "covered by construction". It was — for REDIRECTS. `build_opener`
+# replaces a default handler CLASS only when it is handed an instance of it, and keeps every other default;
+# the default set contains **ProxyHandler**. `ProxyHandler()` with no argument calls `getproxies()`, so an
+# ambient `http_proxy` re-targeted the connection BELOW the URL this module composed and BELOW the redirect
+# refusal, which sits under the proxy decision and never sees it.
+#
+# THE STRING WAS OBEYED AND THE SOCKET WENT SOMEWHERE ELSE. b56's fix — one endpoint, resolved once in
+# cmd/scd/endpoint.go, handed to this seam under the appliance's own name — is intact and correct, and what
+# it bought was agreement about the URL. The prover held every appliance-named value constant, added only an
+# ambient `http_proxy`, and drove the shipped POST /v1/provision/ingest: the PINNED host received NOTHING,
+# a listener on this machine's LAN address received the mission corpus IN THE POST BODY, and the route
+# answered 200 {"ingested":true} with the peer's vector staged as the corpus's retrieval index. Worse than
+# the redirect arm on every axis — HTTPRedirectHandler converts the POST to a GET and DROPS the body; a
+# proxy forwards it verbatim — and it is a MOVE, not a tee, so no observer on this side sees a missing
+# request. **THERE IS NO ADVERSARY**: `http_proxy` is set by VPN clients, MDM profiles and corporate egress,
+# and docs/00 §1 puts this box on a customer's own network.
+#
+# GO EXEMPTS LOOPBACK FROM PROXYING AND PYTHON DOES NOT, which is why prover pass 85's C7 cleared this
+# channel CORRECTLY for the two Go clients and why that clearance said nothing about the third one this
+# file is. ⭐ A CLEARED PROBE IS CLEARED FOR A CENSUS, AND THE CENSUS MOVES.
+#
+# WHY AN EMPTY ProxyHandler AND NOT A STRIPPED ENVIRONMENT. Removing the names at the spawn site is the
+# cheapest green and it is refused by the row's own fix shape: it is a curated list of the values the client
+# might read (24SPILL-P12's law, pointed at an environment), it is fail-OPEN on every name its author did
+# not think of, it does not run at all at scripts/run.sh:139 — which composes no environment — and it cannot
+# reach the SECOND channel at all. On darwin `getproxies()` is `getproxies_environment() or
+# getproxies_macosx_sysconf()`, and the prover measured `proxy_bypass_macosx_sysconf('127.0.0.1') -> False`
+# against this box's real exceptions list: **loopback is not in macOS's default bypass list**, so a
+# system-configured proxy diverts with nothing in the launch environment to strip. `ProxyHandler({})` closes
+# BOTH, because `ProxyHandler.__init__` consults `getproxies()` ONLY when its argument is None — an empty
+# mapping is not None, so no proxy configuration of any kind is ever read, from anywhere. That is what
+# "removed at the client BY CONSTRUCTION" means: not a list of names refused, but no lookup performed.
+#
+# MEASURED, NOT REASONED (the skip is `isinstance(check, klass)` in build_opener):
+#     http_proxy=… build_opener(_RefuseRedirect())              -> ProxyHandler(proxies={'http': …})
+#     http_proxy=… build_opener(ProxyHandler({}), _Refuse…)     -> no ProxyHandler in the opener at all
+# The empty handler installs no `<scheme>_open` method, so `add_handler` does not even retain it — the
+# opener that results is built from the handlers this client actually needs. THIS LINE IS LOAD-BEARING AND
+# IT LOOKS LIKE A NO-OP: deleting the `ProxyHandler({})` argument reinstates the default one silently.
+_OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}), _RefuseRedirect())
 
 
 def _failure(op: str, detail: object) -> str:

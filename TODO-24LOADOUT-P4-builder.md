@@ -103,11 +103,24 @@ artefact per boot, not per request.
 
 ---
 
+## 5. DONE — both gates GREEN (`68ac4968`)
+
+All six items built. `G-AB-a` and `G-AB-b` `ok`; no `gates/` file written (`grep -c '^gates/'` over the
+whole diff → `0`). Every risk in §4 landed as a hole rather than as a surprise, and **one of them was a live
+defect in a commit I had already made** — see `REPORT-24LOADOUT-P4-builder.md` §1.2 (2): the two ends
+defaulted a colon-less tag differently, so the appliance would have refused to serve on a correct
+configuration with both gates green. Found by measuring the vendor, not by reasoning about it.
+
 ## HOLES
 
-*(Filled as they are found; the report carries the final list.)*
+**Eleven, all in `REPORT-24LOADOUT-P4-builder.md` — do not re-inline them here.** The two that matter most:
 
-- **`H-b59-1` — `H-r56-2` is an OPERATOR question and I cannot avoid answering it.** What the appliance
-  does when the engine will not say what it holds. `CONTRACT.md` §5 records that `docs/` has not decided and
-  that the fixture engine always answers, so **neither posture is graded**. I must write one. Stated loudly
-  rather than chosen quietly — see the report.
+- **`H-b59-1` — `H-r56-2` is an OPERATOR question and I could not avoid answering it. FOR DAVE.** What the
+  appliance does when the engine will not say what it holds. `CONTRACT.md` §5 records that `docs/` has not
+  decided and that the fixture engine always answers, so **neither posture is graded in either direction**.
+  **I chose FAIL CLOSED** — the tree's own standing discipline — and pinned it in a named test so changing
+  it is a change somebody has to read. The cost is the reviewer's stated one: an engine that predates
+  `/api/tags` now stops serving.
+- **`H-b59-4` — the content-refusal layer's model is unbound at BOTH ends**, checked only by `run.sh:136`'s
+  name-prefix grep over the LOCAL store. `24LOADOUT-P4`'s own sentence at `docs/01` §6, and strictly worse
+  than the row just fixed. **The row I would file if I could file rows.**

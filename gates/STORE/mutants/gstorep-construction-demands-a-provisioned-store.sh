@@ -87,9 +87,21 @@ if [ "$(sed -n '/^func NewOllamaStore(/,/^}/p' "${s}" | grep -c 'os.Lstat(filepa
     echo "  anything — the mutation did not land" >&2
     exit 1
 fi
-if [ "$(sed -n '/^func NewOllamaStore(/,/^}/p' "${s}" | grep -c 'return nil, fmt.Errorf')" != "2" ]; then
+# ⚠️ RE-AUTHORED r59 (rot repair). This counted `return nil, fmt.Errorf` and expected 2 — the home-dir
+# refusal plus this mutant's. The home-dir refusal was later extracted into `ResolveStoreRoot`, so the
+# constructor's own line became `return nil, err` and the count went to 1 for a reason that has nothing to
+# do with this mutation. ⭐ IT IS THE OVER-APPLY SELF-CHECK THAT ROTS, NOT THE MUTATION. It now counts
+# REFUSALS — which is the property it was always asking about — rather than one spelling of one refusal.
+if [ "$(sed -n '/^func NewOllamaStore(/,/^}/p' "${s}" | grep -c 'return nil,')" != "2" ]; then
     echo "mutant gstorep-construction-demands-provisioning: construction does not REFUSE on the answer" >&2
-    echo "  (expected the home-dir refusal plus this mutant's); the mutation did not land" >&2
+    echo "  (expected the root-resolution refusal plus this mutant's); the mutation did not land" >&2
+    exit 1
+fi
+# AND THE SECOND REFUSAL IS THIS MUTANT'S, not a third one the constructor grew. Counting alone would be
+# satisfied by any new refusal appearing beside an unapplied mutation.
+if [ "$(sed -n '/^func NewOllamaStore(/,/^}/p' "${s}" | grep -c "inference: the store's %s directory is not there")" != "1" ]; then
+    echo "mutant gstorep-construction-demands-provisioning: the second refusal in the constructor is not" >&2
+    echo "  this mutant's — the mutation did not land where the count says it did" >&2
     exit 1
 fi
 if [ "$(sed -n '/^func NewOllamaStore(/,/^}/p' "${s}" | grep -c '"blobs", "manifests"')" != "1" ]; then

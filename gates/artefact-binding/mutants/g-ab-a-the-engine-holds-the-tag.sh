@@ -35,8 +35,13 @@ f="services/inference/artefact_binding.go"
 [ -f "${f}" ] || { echo "mutant g-ab-a-the-engine-holds-the-tag: ${f} missing" >&2; exit 1; }
 
 # --- Anchored on the SITE, then on the exact comparison being removed. ----------------------------------
-if [ "$(grep -cxF 'func (b *engineBinding) verify(name, pinnedDigest string) error {' "${f}")" != "1" ]; then
-    echo "mutant g-ab-a-the-engine-holds-the-tag: the verify seam is not where this mutant expects it —" >&2
+#
+# ⚠️ RE-AUTHORED r59 (rot repair). The seam used to be `func (b *engineBinding) verify(…)`. `24LOADOUT-P6`
+# split the binding's two ends onto their two clocks (⭐ ONE CLOSURE IS ONE CLOCK), so the type is exported
+# as `ArtefactBinding` and the far end is `EstablishAtEngine`. The comparison this mutant deletes did not
+# move at all — only the frame around it was renamed — and the mutant went silently inert.
+if [ "$(grep -cxF 'func (b *ArtefactBinding) EstablishAtEngine(name, pinnedDigest string) error {' "${f}")" != "1" ]; then
+    echo "mutant g-ab-a-the-engine-holds-the-tag: the engine-end seam is not where this mutant expects it —" >&2
     echo "  it has ROTTED against the source it targets; re-author it" >&2
     exit 1
 fi

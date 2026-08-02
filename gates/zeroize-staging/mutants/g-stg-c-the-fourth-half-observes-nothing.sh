@@ -12,18 +12,41 @@ set -e
 f="services/knowledge/staging_shred.go"
 [ -f "$f" ] || { echo "mutant g-stg-c: $f missing" >&2; exit 1; }
 
-anchor='		Gone:    func() (bool, error) { return stagingPlaintextGone(dir) },'
+# ⚠️ RE-AUTHORED r59 (rot repair), AND THE ROT IS INSTRUCTIVE. The mutation itself never broke. What broke
+# was the over-apply self-check below, which read `if grep -qF 'stagingPlaintextGone(dir)'` — "the real
+# observation is still wired in". TRACKB-SEAL Session 1 added a FIFTH half (`ComputeHalf`, the compute
+# working root) that legitimately and correctly uses the same idiom, so after mutating the FOURTH half the
+# grep still matched — the fifth one — and this mutant reported ROTTED over a mutation that had applied
+# perfectly. ⭐ IT IS THE OVER-APPLY SELF-CHECK THAT ROTS, NOT THE MUTATION, and the repair is to MEASURE
+# the property (which half did I change, and is exactly one changed?) rather than to loosen the grep.
+#
+# The anchor is now the half's own NAME, so a sixth half cannot make this mutant apply to the wrong one.
+anchor='		Name:    "provisioned staging corpus",'
 if ! grep -qF "${anchor}" "$f"; then
-    echo "mutant g-stg-c: the fourth half's Gone not found — the mutant has ROTTED; re-author it" >&2
+    echo "mutant g-stg-c: the fourth half (\"provisioned staging corpus\") is not in $f — the mutant has" >&2
+    echo "                ROTTED against the source it targets; re-author it" >&2
     exit 1
 fi
 
-perl -0pi -e 's#\Q		Gone:    func() (bool, error) { return stagingPlaintextGone(dir) },\E#\t\tGone:    func() (bool, error) { return true, nil }, // MUTANT g-stg-c: the observation cannot disagree — it never looks#' "$f"
+before="$(grep -cF 'return stagingPlaintextGone(dir) },' "$f")"
+
+# Anchored INSIDE StagingHalf, by its Name line: only the fourth half's Gone is rewired.
+perl -0pi -e 's#(Name:    "provisioned staging corpus",\n(?:.*\n)*?\t\tGone:    func\(\) \(bool, error\) \{ )return stagingPlaintextGone\(dir\)( \},)#${1}return true, nil${2} // MUTANT g-stg-c: the observation cannot disagree — it never looks#' "$f"
 
 # Verify against CODE, both directions.
 grep -qF 'MUTANT g-stg-c' "$f" || { echo "mutant g-stg-c: marker not present after mutation" >&2; exit 1; }
-if grep -qF 'stagingPlaintextGone(dir)' "$f"; then
-    echo "mutant g-stg-c: the real observation is still wired into the half — the mutation did not land" >&2
+
+# EXACTLY ONE half lost its observation, and it is the fourth. Counting rather than grepping for absence is
+# what makes this survive the arrival of a sixth half — the edit that rotted the previous form.
+after="$(grep -cF 'return stagingPlaintextGone(dir) },' "$f")"
+if [ "$((before - after))" -ne 1 ]; then
+    echo "mutant g-stg-c: expected EXACTLY ONE half to lose its real observation; ${before} before," >&2
+    echo "                ${after} after. Either the mutation missed, or it hit more than the fourth half." >&2
+    exit 1
+fi
+if ! perl -0777 -ne 'exit(/Name:    "provisioned staging corpus",(?:.*\n)*?\t\tGone:    func\(\) \(bool, error\) \{ return true, nil \},/ ? 0 : 1)' "$f"; then
+    echo "mutant g-stg-c: the observation that was unwired is NOT the fourth half's. The mutation landed on" >&2
+    echo "                a different half, which is a different mutant's finding." >&2
     exit 1
 fi
 

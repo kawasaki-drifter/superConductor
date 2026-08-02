@@ -22,7 +22,17 @@ fi
 perl -0pi -e 's/\t"os"\n/\t"os"\n\t"os\/exec"\n/' "${target}"
 
 # 2. Divert the one Runner.Run call to an unsandboxed exec helper (bypasses the jail).
-perl -0pi -e 's/e\.runner\.Run\(ctx, code, corpusDir, scratchDir, e\.limits\)/e.runUnsandboxed(ctx, code, corpusDir, scratchDir)/' "${target}"
+#
+# ⚠️ RE-AUTHORED r59 (rot repair). The anchor used to be `e.runner.Run(…)`. TRACKB-SEAL Session 1 put a
+# per-run rebase in front of it — `runner, err := sandbox.WithWorkBase(e.runner, runRoot)` — so the call
+# site is now `runner.Run(…)` and this mutation silently stopped applying. Nothing in the loop noticed; the
+# gate it certifies was certified by nothing from that commit onward (`H-r46-1`).
+#
+# THE `_ = runner` IS NOT PADDING. With the rebase in place, diverting the call leaves `runner` declared and
+# unused, which is a COMPILE error — and a mutant that fails to build reds every gate in the package for a
+# reason that is not this property. It is also the honest shape of the defect: the jail is constructed, its
+# work dir is rebased, and then the code is run around it.
+perl -0pi -e 's/\tres, err := runner\.Run\(ctx, code, corpusDir, scratchDir, e\.limits\)/\t_ = runner \/\/ MUTANT g-compd: the jail is built, then bypassed\n\tres, err := e.runUnsandboxed(ctx, code, corpusDir, scratchDir)/' "${target}"
 
 # 3. Define the helper: a bare exec.Command, no Seatbelt profile, no write confinement.
 cat >> "${target}" <<'GO'
@@ -42,12 +52,26 @@ if ! grep -q '"os/exec"' "${target}"; then
     echo "g-compd: the os/exec import did not land in ${target} — mutation did not apply" >&2
     exit 1
 fi
-if ! grep -q 'e.runUnsandboxed(ctx, code, corpusDir, scratchDir)' "${target}"; then
+if ! grep -q 'res, err := e.runUnsandboxed(ctx, code, corpusDir, scratchDir)' "${target}"; then
     echo "g-compd: the Run->runUnsandboxed diversion did not land in ${target} — mutation did not apply" >&2
     exit 1
 fi
 if ! grep -q 'func (e \*computeEngine) runUnsandboxed' "${target}"; then
     echo "g-compd: the runUnsandboxed helper did not land in ${target} — mutation did not apply" >&2
+    exit 1
+fi
+# THE PROPERTY, NOT THE ANCHOR (r59). The claim is that the compute path no longer runs the generated code
+# through the jail. That is falsified by ANY surviving sandboxed Run call in this file, whatever the
+# receiver is spelled — which is the check that would have caught this mutant's own rot, because it fails
+# when the CALL SITE moves rather than when a literal moves.
+if grep -qE '(e\.runner|runner)\.Run\(ctx, code' "${target}"; then
+    echo "g-compd: a sandboxed Run call SURVIVES in ${target} — the compute path still runs the generated" >&2
+    echo "         code through the jail, so this mutation is inert and would certify nothing" >&2
+    exit 1
+fi
+if ! go build ./cmd/scd/ >/dev/null 2>&1; then
+    echo "g-compd: cmd/scd does not BUILD after the mutation. A compile error reds every gate in the" >&2
+    echo "         package for a reason that is not this property." >&2
     exit 1
 fi
 exit 0

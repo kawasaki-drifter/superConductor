@@ -27,6 +27,17 @@
 #
 # EXPECTED RED: arm 2, and arm 2 alone. Arm 1 is untouched. Arm 3 is the point — the boot verifier still
 # names the class, so the gate is measuring a proper subset and not a hole in both.
+#
+# ⚠️ RE-AUTHORED r59 (rot repair, and the repair is the point). The recompute probe below used to read
+# `want := chainRow(seq, id, timeNS, kind, class, data, rowPrev)` — the argument list, verbatim. `85ccaf3b`
+# routed `seq` and `timeNS` through `intCell` for `24SPILL-P8`, so the locals became `seqN`/`timeNSN`, the
+# probe found 0 occurrences, and this mutant stopped applying against a walk that had not changed in any
+# way this mutant cares about. ⭐ IT IS THE OVER-APPLY SELF-CHECK THAT ROTS, NOT THE MUTATION.
+#
+# So the probe is re-expressed as the PROPERTY it was always asking about — *does the full walk recompute a
+# row hash at all* — rather than as a copy of the line that happened to express it. It is still a hard
+# `-eq 1` count, so a SECOND recompute site would still stop the mutant rather than let it apply to the
+# wrong one.
 set -eu
 f=services/knowledge/record_chain.go
 
@@ -34,7 +45,7 @@ for probe in \
     'if _, err := walkChainFrom(ctx, tx, afterSeq, prev); err != nil {' \
     'walkChainFrom(ctx, s.db, 0, genesisPrevHash)' \
     'func walkChainFrom(ctx context.Context, q rowsQueryer, afterSeq int64, prevHash string) (chainWalk, error) {' \
-    'want := chainRow(seq, id, timeNS, kind, class, data, rowPrev)'
+    'want := chainRow('
 do
     n="$(grep -cF -- "${probe}" "${f}" || true)"
     if [ "${n}" -ne 1 ]; then
@@ -106,7 +117,7 @@ if ! grep -q 'walkChainFrom(ctx, s.db, 0, genesisPrevHash)' "${f}"; then
     echo "    gate reports INCONCLUSIVE over a wider finding instead of RED over this one." >&2
     exit 1
 fi
-if ! grep -q 'want := chainRow(seq, id, timeNS, kind, class, data, rowPrev)' "${f}"; then
+if ! grep -qF 'want := chainRow(' "${f}"; then
     echo "grec-f-the-writer-gets-its-own-cheaper-walk: the FULL walk no longer recomputes row hashes, so" >&2
     echo "    the two walks no longer differ and this mutation is inert." >&2
     exit 1

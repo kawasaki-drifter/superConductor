@@ -39,30 +39,47 @@ if [ "$(grep -cxF 'func (s *server) wireVerbs() {' "${f}")" != "1" ]; then
     echo "  against the source it targets; re-author it" >&2
     exit 1
 fi
-if [ "$(grep -cxF '	bound, err := inference.BindStoreToEngine(store, endpoint)' "${f}")" != "1" ]; then
+# ⚠️ RE-AUTHORED r59 (rot repair). Both anchors below moved, for one reason: `24LOADOUT-P6` split the
+# binding's two ends onto their two clocks (⭐ ONE CLOSURE IS ONE CLOCK). `bound` became `binding`, and
+# `router.NewVerifying(…, bound)` became `router.NewAttesting(…, binding.VerifyOnDisk,
+# binding.EstablishAtEngine)`. The DEFECT this mutant restores is unchanged — the answer path verified by
+# the store's own check and nothing binding it to the engine — so what is re-authored is the shape of the
+# revert, not the finding.
+if [ "$(grep -cxF '	binding, err := inference.BindStoreToEngine(store, endpoint)' "${f}")" != "1" ]; then
     echo "mutant g-ab-a-unwire-the-binding: the binding's construction is not where this mutant expects" >&2
     echo "  it — ROTTED against the source it targets; re-author it" >&2
     exit 1
 fi
-if [ "$(grep -cxF '	rtr, err := router.NewVerifying(manifest, store.Available, store.Open, bound)' "${f}")" != "1" ]; then
+if [ "$(grep -cxF '	rtr, err := router.NewAttesting(manifest, store.Available, store.Open,' "${f}")" != "1" ]; then
     echo "mutant g-ab-a-unwire-the-binding: the router construction that CONSUMES the binding is not where" >&2
     echo "  this mutant expects it — ROTTED against the source it targets; re-author it" >&2
     exit 1
 fi
+if [ "$(grep -cxF '		binding.VerifyOnDisk, binding.EstablishAtEngine)' "${f}")" != "1" ]; then
+    echo "mutant g-ab-a-unwire-the-binding: the router is not handed the binding's two ends — ROTTED" >&2
+    echo "  against the source it targets; re-author it" >&2
+    exit 1
+fi
 
-perl -0pi -e 's{\Q	bound, err := inference.BindStoreToEngine(store, endpoint)\E\n\Q	if err != nil {\E\n\Q		log.Fatalf("scd: LIVE artefact binding: %v", err)\E\n\Q	}\E\n\Q	rtr, err := router.NewVerifying(manifest, store.Available, store.Open, bound)\E\n}{\t// MUTANT g-ab-a-unwire-the-binding: the router seam is string-typed, so the bare-hex->LoadoutPin\n\t// conversion (23STORE-F5) happens here at the wiring boundary. This is the exact adapter.\n\trtr, err := router.NewVerifying(manifest, store.Available, store.Open,\n\t\tfunc(name, pinnedDigest string) error {\n\t\t\treturn store.VerifyArtefact(name, inference.LoadoutPin(pinnedDigest))\n\t\t})\n}' "${f}"
+# BOTH SEAMS GET THE STORE-ONLY ADAPTER, which is what "nothing binds the two" means once the seam is two
+# seams: the appliance hash-verifies a directory on the filesystem, then asks the filesystem AGAIN at the
+# moment it should be asking the engine. The engine is never consulted. That is 24LOADOUT-P4 restored at
+# the composition root, in the form the two-clock refactor makes available — and it is the ordinary
+# regression: a later hand collapsing a binding it reads as indirection back into the store call it wraps.
+perl -0pi -e 's{\Q	binding, err := inference.BindStoreToEngine(store, endpoint)\E\n\Q	if err != nil {\E\n\Q		log.Fatalf("scd: LIVE artefact binding: %v", err)\E\n\Q	}\E\n\Q	rtr, err := router.NewAttesting(manifest, store.Available, store.Open,\E\n\Q		binding.VerifyOnDisk, binding.EstablishAtEngine)\E\n}{\t// MUTANT g-ab-a-unwire-the-binding: the router seams are string-typed, so the bare-hex->LoadoutPin\n\t// conversion (23STORE-F5) happens here at the wiring boundary. This is the exact adapter.\n\tverifyArtefact := func(name, pinnedDigest string) error {\n\t\treturn store.VerifyArtefact(name, inference.LoadoutPin(pinnedDigest))\n\t}\n\trtr, err := router.NewAttesting(manifest, store.Available, store.Open,\n\t\tverifyArtefact, verifyArtefact)\n}' "${f}"
 
 # --- Verify against CODE, never against a comment ------------------------------------------------------
 #
 # The marker comment is checked, and then DISREGARDED as evidence: every assertion below is about an
 # executable line. `docs/04` #5 and this exam's own history (a reviewer mutant whose self-check was fooled
 # by a comment) are why.
-if [ "$(grep -cxF '			return store.VerifyArtefact(name, inference.LoadoutPin(pinnedDigest))' "${f}")" != "1" ]; then
+if [ "$(grep -cxF '		return store.VerifyArtefact(name, inference.LoadoutPin(pinnedDigest))' "${f}")" != "1" ]; then
     echo "mutant g-ab-a-unwire-the-binding: the store-only adapter was not installed exactly once" >&2
     exit 1
 fi
-if [ "$(grep -cxF '	rtr, err := router.NewVerifying(manifest, store.Available, store.Open,' "${f}")" != "1" ]; then
-    echo "mutant g-ab-a-unwire-the-binding: the reverted router construction is not present exactly once" >&2
+if [ "$(grep -cxF '		verifyArtefact, verifyArtefact)' "${f}")" != "1" ]; then
+    echo "mutant g-ab-a-unwire-the-binding: the router is not being handed the store-only adapter for BOTH" >&2
+    echo "  seams — the engine end may still be bound, so the mutation did not land" >&2
     exit 1
 fi
 # THE PROOF THE BINDING IS ACTUALLY OUT OF THE ANSWER PATH, and it is structural rather than textual: no
@@ -76,7 +93,7 @@ if grep -vE '^[[:space:]]*//' "${f}" | grep -qF 'BindStoreToEngine'; then
     echo "  path may still be bound, so the mutation did not land" >&2
     exit 1
 fi
-if grep -qxF '	rtr, err := router.NewVerifying(manifest, store.Available, store.Open, bound)' "${f}"; then
+if grep -qF 'binding.VerifyOnDisk' "${f}"; then
     echo "mutant g-ab-a-unwire-the-binding: the bound router construction SURVIVES — the mutation did not land" >&2
     exit 1
 fi

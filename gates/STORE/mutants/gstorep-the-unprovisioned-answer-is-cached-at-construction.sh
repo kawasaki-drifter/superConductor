@@ -100,7 +100,13 @@ if [ "$(sed -n '/^func (s \*OllamaStore) derivedDir(/,/^}/p' "${s}" | grep -c 'i
 fi
 # CLAUSE 1 MUST SURVIVE: construction must still SUCCEED on an unprovisioned root, or this mutant is its
 # own sibling and the two certify one clause between them.
-if [ "$(sed -n '/^func NewOllamaStore(/,/^}/p' "${s}" | grep -c 'return nil, fmt.Errorf')" != "1" ]; then
+#
+# ⚠️ RE-AUTHORED r59 (rot repair), same cause as the sibling's. This counted `return nil, fmt.Errorf` and
+# expected 1 — the constructor's home-dir refusal. That refusal was later extracted into
+# `ResolveStoreRoot`, so the line became `return nil, err` and the count went to 0 while this mutation
+# stayed perfectly correct. ⭐ IT IS THE OVER-APPLY SELF-CHECK THAT ROTS, NOT THE MUTATION. It counts
+# REFUSALS now — the property the clause is actually about.
+if [ "$(sed -n '/^func NewOllamaStore(/,/^}/p' "${s}" | grep -c 'return nil,')" != "1" ]; then
     echo "mutant gstorep-provisioning-cached: construction gained a REFUSAL. It must only REMEMBER —" >&2
     echo "  refusing is gstorep-construction-demands-a-provisioned-store.sh's perturbation, and a mutant" >&2
     echo "  that did both would certify one clause while claiming two" >&2

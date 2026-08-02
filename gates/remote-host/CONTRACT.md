@@ -369,6 +369,115 @@ down.
 thing that will notice the FOURTH client, in whatever language it is written, on the day it is written —
 `§6`'s argument for `G-RH-a`, made honest.
 
+## 4f. `G-RH-i` — the launcher's own clients, and the mechanism that is REFUSED rather than NOT PERFORMED (`24SPILL-P16`, added r55)
+
+> `24SPILL-P16` — **b57's FIX IS *NO LOOKUP PERFORMED* IN THREE LANGUAGES AND *ONE KNOB REFUSED* IN THE
+> FOURTH, AND ITS OWN COMMENT SAYS THEY ARE THE SAME SHAPE.** […] **FIX SHAPE:** *where the appliance's
+> destination is removed AT THE CLIENT, it is removed by PERFORMING NO LOOKUP, never by refusing one named
+> mechanism — and a client that reads a CONFIGURATION FILE has a channel no `cmd.Env` and no flag-per-knob
+> can enumerate, which is the same argument b57 correctly used to reject the spawn-site strip-list, turned
+> on b57's own fourth language.*
+
+**THIS IS `G-RH-h`'S OWN LAW, TURNED ON `G-RH-h`.** §4e says *"WHAT IS NOT GREEN IS A CURATED LIST OF THE
+NAMES THE CLIENT MIGHT READ"*, and it says it about an ENVIRONMENT. `--noproxy '*'` is a curated list of
+length one, pointed at a MECHANISM instead of at a name — and curl has more than one mechanism for choosing
+a destination, one of which it reads out of a **configuration file whose location is an environment
+variable**. ⭐ **A DECLARED NON-ASSERTION IS A HOLE SOMEBODY WROTE DOWN** (r50) and ⭐ **A MECHANISM A
+CONTRACT DECLARES GREEN IS A HYPOTHESIS THE CONTRACT HAS NOT TESTED** (r53): §4e listed *"a connection made
+to a resolved address"* among its green mechanisms and never asked which of them the fourth language got.
+
+**AND THE ROOT IS A DECLARATION, NOT A CLIENT.** `scripts/run.sh` is a declared exemption from `G-RH-g`'s
+seam census (`declaredUnspawnedInterpreted`) whose written reason has two clauses — an ARROW (*the launcher
+spawns the appliance, not the reverse*) and a DESTINATION (*its curls are addressed to the appliance's own
+loopback address*). **The arrow is re-derived every run and is true. The destination clause was re-derived
+by nothing**, and it is a claim about a URL STRING inside the unit whose newest gate exists because the
+string is not the destination. It is also FALSE ON ITS FACE for `run.sh:81`, which is addressed to
+`${ollama_root}` — derived from `SC_OLLAMA_ENDPOINT`, which `H-r54-4` records as supporting an off-loopback
+value. **r55 amended that declaration to state only what it re-derives and to name the gates that now carry
+the rest.** A declaration is not made true by being rewritten; it is made unnecessary by being asserted.
+
+| clause | |
+|---|---|
+| **0/b — THE CHANNEL MUST BITE, IN THE LANGUAGE OF THE CLIENT UNDER TEST** | `G-RH-h` clause 0/b is the right idea and the row that filed this gate is a correction to its *instance*: that clause runs a bare `python3`, and ⭐ **A PYTHON BITE PROBE IS STRUCTURALLY INCAPABLE OF BITING ON A CHANNEL ONLY `curl` READS.** A bare `curl`, no product code, must land on the peer or the gate is INCONCLUSIVE. |
+| **0/a — THE LAUNCHER MUST REACH THE POINT UNDER TEST** | With nothing varied, the shipped launcher's preflight must reach the resolved host. A launcher that died earlier satisfies "the peer got nothing" for free. |
+| **0/c — EVERY CENSUSED SITE MUST BE DRIVABLE, AND THIS IS THE MOST IMPORTANT CLAUSE IN THE GATE** | Each site is executed with the gate supplying only the DESTINATION. If that execution does not reach the resolved host, the arm below would find the peer empty and read **GREEN over a request that was never made** — `docs/04` #3 at the gate's own fixture rather than at a mutant's. A site the extraction cannot drive is INCONCLUSIVE, never clean. |
+| **1 — SOMETHING MUST HAVE BEEN REACHED** | Keyed on EITHER listener (`G-RH-h` clause 1's law): at HEAD the resolved host receives nothing and **that is the finding**. |
+| **the property** | The host named only by a configuration file the appliance never mentions received **0** requests. |
+| **2 — AND THE LAUNCHER MUST STILL WORK** | Speaks only when the clause above is silent (`H-b55-7`). A launcher that refuses to run whenever a `~/.curlrc` exists is the appliance switched off (`docs/00` §3); a `.curlrc` is an ordinary thing to have. |
+
+**TWO HALVES, AND THE SECOND IS WHAT MAKES THE FIRST MEAN ANYTHING.** Arm 1 EXECUTES `scripts/run.sh` — the
+product's own file, byte-identical, verified before the run — and measures where its preflight landed. That
+arm can only reach the FIRST of the launcher's three curls: the other two run after `go build`, and **they
+are the ones carrying the appliance's `.run/token` BEARER and the operator's question body.** So arms 2..N
+are a CENSUS of every `curl` invocation in every shell file this repository ships, and each one is driven by
+**executing that site's own text, read out of the product file at run time**, with the gate supplying the
+destination and nothing else. That is not a transcription: it cannot go stale, and a `curl` added to any
+script tomorrow is covered the day it lands. `H-b57-1` is the hole this closes — *"I fixed it; nothing gates
+it, and a future `curl` added to any script is invisible again."*
+
+**WHY THE LAUNCHER RUNS FROM A COPIED ROOT, STATED SO IT IS NOT MISTAKEN FOR CONVENIENCE.** `run.sh` derives
+its root from its own path and then owns `${root}/.run`; run in this repository it would stomp the
+operator's live wire files and launch a daemon out of an exam. From a root with no `go.mod` it stops at
+`run.sh:117` — **after** both decisions §4f and §4g are about, both of which are in step 1 — so clause 0/a
+asserts the run reached the point under test and a run that died earlier is INCONCLUSIVE.
+
+**What `G-RH-i` does NOT assert:** any mechanism (an invocation that performs no configuration lookup, a
+destination resolved and connected by the appliance itself — both green); anything about `XDG_CONFIG_HOME`,
+which the prover measured NOT diverting on this curl build; that the launcher must refuse to run when a
+curl configuration file exists (clause 2 refuses that reading); and see §7 for what the census's shape
+leaves out.
+
+## 4g. `G-RH-j` — the consumer the appliance INVOKES rather than COMPILES (`24SPILL-P17`, added r55)
+
+> `24SPILL-P17` — **THE APPLIANCE HAS A SIXTH OUTBOUND CLIENT AND IT IS A VENDORED BINARY: `ollama ls` AT
+> `run.sh:84`.** […] **FIX SHAPE:** *"one resolution, every half obeys it" must quantify over every consumer
+> of the engine endpoint the appliance INVOKES, not every consumer it COMPILES — including vendored binaries
+> that carry their own endpoint variable, which must be HANDED the appliance's resolution rather than left
+> to read their own.*
+
+**b56's CLAIM IS TRUE AND ITS QUANTIFIER IS WRONG.** `cmd/scd/endpoint.go` says *"THERE IS ONE RESOLUTION
+AND EVERY HALF OBEYS IT"*, and pass 87 re-derived it by hand as genuinely the one resolution — four readers
+tree-wide, no fifth. **That is a statement about the halves this tree COMPILES.** `run.sh:81` asks the
+appliance's own resolved endpoint whether it is ALIVE; `run.sh:84` asks a program for the RESIDENCY answer,
+and that program reads `OLLAMA_HOST` — Ollama's own variable, the exact knob `24SPILL-P14` (2) was about,
+which the launcher never sets for it. `run.sh:101`'s own `die` text says the guard model is what *"the
+content-refusal/redaction layer needs (docs/01 §6)"*: **the boot-time check on the appliance's
+content-refusal layer is answered by a host the appliance never named.** This tree's own law — *check-then-use
+must be the same OBJECT, not the same NAME* — and here it is not even the same name.
+
+⭐ **A PERIMETER COMPUTED OVER THE FILES A REPOSITORY CONTAINS CANNOT SEE A PROGRAM IT MERELY INVOKES.** Pass
+86 earned *a perimeter computed by a linker is a perimeter in one language*; `G-RH-g` answered it by adding
+an interpreted sweep over the files this repo ships. A vendored binary is neither linked nor shipped as
+source. It is a SIXTH language and **no detector in this tree can parse it** — which is exactly why this
+gate observes an EFFECT and asks the binary nothing.
+
+**THE MATRIX IS TWO AXES AND THE REQUIRED OUTCOME IS A FUNCTION OF ONE OF THEM** (r43: *vary two axes and
+print the matrix*). The appliance's resolution and the vendored binary's own variable name DIFFERENT hosts,
+and the two hosts give DIFFERENT residency answers:
+
+| the resolved host says the guard model is | the peer says | required | why |
+|---|---|---|---|
+| resident | resident | **proceed** | CONTROL — proves "proceed" is reachable at all |
+| **MISSING** | resident | **die** | THE PROPERTY — a peer that PASSES a check the resolved engine would fail |
+| resident | **MISSING** | **proceed** | THE PROPERTY — a peer that FAILS one it would pass (boot denial over a good box) |
+| **MISSING** | **MISSING** | **die** | CONTROL — proves "die" is reachable at all |
+
+**The two controls are clause 0/a**: if the launcher can never proceed, or can never refuse, then *"it
+refused because the resolved host said so"* is unfalsifiable and every cell is vacuous. **Clause 0/b** is a
+bare `ollama ls` under an ambient `OLLAMA_HOST`, which must be answered by the gate's listener AND must
+print the residency table it was handed — whether the vendored binary honours its own variable is a property
+of that binary on this box, not of this repository.
+
+**WHY GATE-TAGGED AND NOT `livegate`.** The subject is the CLI's choice of host, not a model. No weights are
+pulled, no inference runs, and the binary talks to a listener of the gate's own standing-up. What it does
+need is the binary itself: **no `ollama` on `PATH` is INCONCLUSIVE and fails loudly** — never a skip that
+reads as green (`docs/03`, and the eighth route to a verdict that never ran).
+
+**What `G-RH-j` does NOT assert:** any mechanism (handing the vendored binary the appliance's resolution, or
+asking the resolved endpoint the residency question directly — both green); the reason-model decision at
+`run.sh:98`, which rides the same table and is not separately varied; and anything about what the appliance
+does at SERVE time, which `services/router` owns and `docs/01` §6 governs.
+
 ## 5. `G-RH-c` — the redirect, and why the away-host is on loopback
 
 Two listeners. **`endpoint`** is what the appliance is configured with and answers `307` naming **`away`**;
@@ -485,6 +594,32 @@ They fail separately, and each is satisfiable without the others:
 - **Whether `ollama serve` ever emits a 3xx.** The row states plainly that it did not measure this and makes
   no claim. Neither does this unit: the property is that the confinement is the appliance's, not the peer's
   good manners.
+- **THE SHAPE OF `G-RH-i`'S CURL CENSUS, WHICH IS THE PART OF IT THAT CAN BE WRONG (r55).** The census reads
+  SHELL files (`.sh`, or a shell shebang), skips comment lines, and joins `\`-continuations. A `curl`
+  invoked from a heredoc, through `xargs`, behind a variable holding the program name, or from a non-shell
+  script the appliance ships is **outside it**. That bound is real and it is the same shape as `G-RH-a`'s
+  and `G-RH-g`'s — a census is a detector, and a detector has a vocabulary. Two things bound the damage and
+  neither is a substitute for the other: the census is **printed every run**, and a cross-check fails the
+  gate CLOSED if arm 1 measures the launcher making a curl request while the census finds no site in
+  `scripts/run.sh` — **two independent methods must agree**. **Declared, not covered.**
+- **THAT THE LAUNCHER, FULLY BOOTED, REACHES ITS SECOND AND THIRD `curl` AT ALL.** Arm 1 stops at
+  `run.sh:117`'s `go build` (§4f), so the two token-bearing calls are graded by EXECUTING THEIR OWN TEXT
+  rather than by a boot that reached them. What that arm asserts is the invocation's property, not its
+  reachability — a `curl` line the launcher can never actually run would still be graded here. Reachability
+  is what `24LOADOUT-P2` and `gates/L1.3` own. **Declared, not asserted.**
+- **THE PACKAGED `.app` / launchd LAUNCH PATH.** `scripts/run.sh` is referenced nowhere under
+  `scripts/xcode/`, so neither `G-RH-i` nor `G-RH-j` claims anything about how the bundle brings the
+  appliance up. **That is a BOUND, not a clearance** — the row files it the same way, and the question of
+  what the bundle's own launch path does with an ambient configuration is unasked by anything in this tree.
+- **A `$HOME/.curlrc` AS A CHANNEL IN ITS OWN RIGHT.** `G-RH-i` sets `HOME` to a clean directory so the
+  operator's real one cannot answer for the product in either direction, and varies `CURL_HOME`. The prover
+  measured both diverting; the gate asserts over the variable, because a gate that varied `HOME` would be
+  varying a name the appliance's own launcher depends on. `XDG_CONFIG_HOME` was measured NOT to divert on
+  this curl build and is **not** asserted — the same precision `G-RH-h` applies to `ALL_PROXY`.
+- **WHAT `run.sh` DOES WITH THE ENDPOINT AFTER STEP 1.** `G-RH-j` varies the residency decision only. That
+  the daemon `run.sh` launches at `:161-164` is handed the same resolution is `G-RH-f` arm 4's question, at
+  the seam rather than at the launcher. **Declared, not covered**, and it is the shape `H-b57-4` names for
+  the Go clients one channel over.
 
 ## 8. Change log (`docs/06` §3)
 
@@ -501,3 +636,7 @@ They fail separately, and each is satisfiable without the others:
 | 2026-08-02 (r54) | **`G-RH-f` AMENDED** (`docs/03` §4 — recorded reason: `H-b56-1`, the builder's own find, `REVIEW-r54-*.md` §2). Arms 0–3 configure the seam through `SC_OLLAMA_ENDPOINT` instead of `OLLAMA_HOST`; `runIngest` now strips the proxy names as well as the two endpoint knobs. No assertion changed — only what the gate HOLDS CONSTANT. §4c's *"the property (P14, the environment)"* row is unchanged and arm 4 still names both knobs. | b56 built the TIGHTEST fix for `24SPILL-P14` (2) — nothing reads `OLLAMA_HOST` — and MEASURED `G-RH-f` RED at clause 0/a, because arms 0–3 configured the fixture through the very knob the row says must go. ⭐ **A GATE'S CONFIGURATION CHANNEL IS PART OF ITS PERIMETER, AND IT CAN BE THE DEFECT'S.** Re-measured at r54: with that fix applied, `G-RH-f` is now GREEN. |
 | 2026-08-02 (r54) | `G-RH-f` mutants 1–4 recorded — **4/4 RED, each green before its mutation.** | `H-r53-1` discharged. |
 | 2026-08-02 (r53) | `G-RH-d` mutants 1–3 recorded (the standing `H-r52-3`/`H-b55-7` debt), `G-RH-e` 1, `G-RH-g` 2. **`G-RH-d` clause 0 is declared UN-MUTATABLE from product code** — it drives `http.DefaultClient` against the fixture, so no change to `services/` can perturb it; the same is true of `G-RH-g` directions 3, 4 and 6, whose subject is the declaration list. Recorded rather than faked with a `gates/` mutation. | `H-r52-3` discharged for `G-RH-d`. `H-b55-7`'s warning honoured: `grh-d-response` states which clause it reds and which gates it reds INCIDENTALLY, and `grh-e-rt` is the mutant that separates `G-RH-e` from `G-RH-d` by leaving `G-RH-d` green. |
+| 2026-08-02 (r55) | **`G-RH-h` mutant recorded (`grh-h-proxy`), and the FOUR mutants b57's fix ROTTED re-authored** — `grh-e-rt`, `grh-f-render`, `grh-f-grammar`, `grh-f-opener`. **20/20 RED, each green before its mutation.** `grh-h-proxy` removes exactly the argument b57 added, so the tree it produces is byte-identical AT THAT LINE to `0568c808` — the shipped defect, not a model of one. | `H-r54-2` discharged (a mutant cannot be written against a RED gate; `G-RH-h` was red at r54 and is green now). `H-b57-2` applied to the reviewer's own files: two survival checks were UNANCHORED substring matches on the opener's whole argument list, which asserted *the call has one argument* and could be satisfied by a COMMENT quoting it. Both re-derived against the column-0 `_OPENER` assignment. |
+| 2026-08-02 (r55) | **`G-RH-i` ADDED, RED AT HEAD on all four arms** (§4f). New fixture kind: the shipped LAUNCHER, executed from a copied root; and a CENSUS of every `curl` invocation in every shell file the repository ships, each driven by executing that site's own text with the gate supplying only the destination. §7 gains five declared non-assertions. | `24SPILL-P16` (**OPEN · REVIEWER**, gate first). Reproduced at the reviewer's own hand: the resolved host **0** hits on every arm, the host named only by `CURL_HOME` receiving the preflight, the `.run/token` bearer header, and the operator's question body. Satisfiability measured in both directions — GREEN under a candidate fix, RED again on restore. |
+| 2026-08-02 (r55) | **`G-RH-j` ADDED, RED AT HEAD on both property cells** (§4g). New subject: a VENDORED BINARY, which no detector in this tree can parse. | `24SPILL-P17` (**OPEN · REVIEWER**, gate first). Measured: in every cell the resolved host was asked only whether it was ALIVE (`asked for the model list: false`) and the peer answered the residency question, so both the guard-PASS and the boot-DENIAL direction reproduce. |
+| 2026-08-02 (r55) | **`G-RH-g`'s `scripts/run.sh` DECLARATION AMENDED** (`docs/03` §4 — recorded reason: `24SPILL-P16`, `REVIEW-r55-*.md`). Its DESTINATION clause — *"its curls are addressed to the appliance's own loopback address"* — was re-derived by nothing and is false on its face for `run.sh:81`. The declaration now states only the ARROW, which the gate re-derives, and names `G-RH-i`/`G-RH-j` as the gates that carry the rest. No assertion in `G-RH-g` changed. | ⭐ **A DECLARED NON-ASSERTION IS A HOLE SOMEBODY WROTE DOWN** (r50). A declaration is not made true by being rewritten; it is made unnecessary by being asserted, and that is what the two new gates do. |

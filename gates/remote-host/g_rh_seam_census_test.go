@@ -220,12 +220,20 @@ func declaredNonOutboundSeams() map[string]seamDecl {
 // closure and be named at no spawn site (or it is inside the join after all and the entry is FALSE).
 func declaredUnspawnedInterpreted() map[string]string {
 	return map[string]string{
-		"scripts/run.sh": "THE OPERATOR'S LAUNCHER, WHICH SPAWNS THE APPLIANCE RATHER THAN BEING SPAWNED BY IT. " +
-			"Its curls are addressed to the appliance's OWN loopback address, read out of the .run/address " +
-			"file the appliance itself just wrote, using the .run/token the appliance itself just minted. It " +
-			"is on the operator's side of the boot seam: `docs/00` §5's transmit row is about what the " +
-			"APPLIANCE originates, and no shipped command spawns this file. The direction of the arrow is the " +
-			"whole reason, and the arrow is re-derived below.",
+		"scripts/run.sh": "THE OPERATOR'S LAUNCHER, WHICH SPAWNS THE APPLIANCE RATHER THAN BEING SPAWNED BY " +
+			"IT. It is on the operator's side of the boot seam: `docs/00` §5's transmit row is about what the " +
+			"APPLIANCE originates, and no shipped command spawns this file. **THE DIRECTION OF THE ARROW IS " +
+			"THE WHOLE REASON, AND THE ARROW — AND ONLY THE ARROW — IS RE-DERIVED BELOW.** " +
+			"[r55, 24SPILL-P16: WHAT STOOD HERE ALSO CLAIMED THAT THIS FILE'S CURLS ARE ADDRESSED TO THE " +
+			"APPLIANCE'S OWN LOOPBACK ADDRESS. That clause was re-derived by NOTHING, it is a claim about a " +
+			"URL STRING inside the unit whose newest gates exist because the string is not the destination, " +
+			"and it is FALSE ON ITS FACE for run.sh:81 — which is addressed to ${ollama_root}, derived from " +
+			"SC_OLLAMA_ENDPOINT, which H-r54-4 records as supporting an off-loopback value. The prover then " +
+			"measured all three of this file's curls moving to a peer under an ambient CURL_HOME, carrying " +
+			"the appliance's own bearer token. It is deleted rather than reworded: a declaration is not made " +
+			"true by being rewritten, it is made unnecessary by being ASSERTED, and G-RH-i and G-RH-j now " +
+			"assert it — G-RH-i executes this file and drives every curl invocation it contains, G-RH-j " +
+			"drives its boot-time residency decision. This entry is now about the ARROW alone.]",
 	}
 }
 

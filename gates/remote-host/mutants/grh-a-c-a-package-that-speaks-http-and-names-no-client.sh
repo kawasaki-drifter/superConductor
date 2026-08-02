@@ -112,8 +112,11 @@ surface="$(sed -n '/^var httpClientSurface = \[\]string{/,/^}/p' gates/remote-ho
     echo "mutant grh-a-import: could not read httpClientSurface out of the gate — this mutant's central" >&2
     echo "  claim (that it names nothing on that list) would be unverified, and an unverified claim in a" >&2
     echo "  mutant is the no-op that reports success. Refusing." >&2; exit 1; }
+# WORD-BOUNDED, and that was paid for: the first version used a plain substring match and refused this
+# mutant over `http.Header{}`, because `Head` IS on the surface and `Header` contains it. `[[:<:]]`/`\b`
+# are not portable across BSD and GNU grep, so the boundary is spelt as an explicit character class.
 for name in ${surface}; do
-    if grep -qF "http.${name}" "${s}"; then
+    if grep -qE "http\.${name}(\$|[^A-Za-z0-9_])" "${s}"; then
         echo "mutant grh-a-import: the mutation names http.${name}, which IS on the gate's client surface." >&2
         echo "  This mutant would then red through the surface scan and would certify NOTHING about the" >&2
         echo "  import trigger — which is the only thing it exists to certify." >&2

@@ -56,31 +56,36 @@ system-configured proxy (`H-r54-5`). **`provision_ingest.go`'s env composition i
 
 ## THE WORK, IN ORDER
 
-- [ ] **1. `ingestion/embed.py` — install an explicitly EMPTY proxy configuration in the opener.**
+**ALL NINE DONE — `22e96c8b` + `a9e73c9c`. `G-RH-h` GREEN 3/3, unit 8/8, tree 61 ok / 1 FAIL (A03=14).
+See `REPORT-24SPILL-P15-builder.md`; its eight HOLES are the output that matters. FOUR MUTANTS ROTTED
+(`grh-e-rt`, `grh-f-render`, `grh-f-grammar`, `grh-f-opener`) — all in this unit, all reported, none
+repaired: they are the reviewer's file. Rot debt 6 → 10.**
+
+- [x] **1. `ingestion/embed.py` — install an explicitly EMPTY proxy configuration in the opener.**
       `build_opener(urllib.request.ProxyHandler({}), _RefuseRedirect())`. `build_opener` skips a default
       class when an instance of it is passed, so the inherited `ProxyHandler` is REPLACED, not supplemented.
       `ProxyHandler.__init__` only calls `getproxies()` when `proxies is None`; `{}` is not `None`, so
       **neither the environment nor `getproxies_macosx_sysconf()` is ever consulted** — one edit covering
       both channels, which is why it is at the client and not at a spawn site. *Blocks: the gate.*
-- [ ] **2. `services/inference/ollama.go` — an explicit `Transport` with `Proxy: nil`.**
+- [x] **2. `services/inference/ollama.go` — an explicit `Transport` with `Proxy: nil`.**
       `http.DefaultTransport.(*http.Transport).Clone()` keeps the pool/dial defaults; `Proxy = nil` is
       "never proxy", by construction, at the client. Discharges half of `H-r54-4`.
-- [ ] **3. `services/guard/content_ollama.go` — the same, stated the same way.** Two files deliberately,
+- [x] **3. `services/guard/content_ollama.go` — the same, stated the same way.** Two files deliberately,
       not a shared helper: b54 measured that ⭐ **a shared home for a class can red the very census that
       defines the class**, and `G-RH-a`'s perimeter is *packages that import an outbound-capable package*.
       b55 set the precedent (`transportFailure` at both call sites); b56 duplicated the endpoint literal
       for the same reason.
-- [ ] **4. `scripts/run.sh` — `--noproxy '*'` on all three `curl` calls.** Same property, fourth language.
-- [ ] **5. RUN THE GATE.** `go test -tags gate -count=1 -run TestGRHh ./gates/remote-host/`
-- [ ] **6. FALSIFY EACH HALF ALONE** before believing the green (⭐ *falsify the narrow fix before you
+- [x] **4. `scripts/run.sh` — `--noproxy '*'` on all three `curl` calls.** Same property, fourth language.
+- [x] **5. RUN THE GATE.** `go test -tags gate -count=1 -run TestGRHh ./gates/remote-host/`
+- [x] **6. FALSIFY EACH HALF ALONE** before believing the green (⭐ *falsify the narrow fix before you
       write the wide one*, b55): revert item 1 only and confirm the gate goes RED again, so the green is
       attributable to the edit and not to the box.
-- [ ] **7. Prove items 2–4 bite on a real violation.** The gate does not cover them (`H-r54-4`, §7). A
+- [x] **7. Prove items 2–4 bite on a real violation.** The gate does not cover them (`H-r54-4`, §7). A
       green I cannot demonstrate is a claim, and a claim is not evidence — measure them with my own probe
       at an OFF-LOOPBACK endpoint, before and after, and put the transcript in the report.
-- [ ] **8. THE WHOLE UNIT, then the tree.** `go test -tags gate -count=1 ./gates/remote-host/` ·
+- [x] **8. THE WHOLE UNIT, then the tree.** `go test -tags gate -count=1 ./gates/remote-host/` ·
       `go build ./...` · `go test -count=1 ./...`. `G-RH-f` clause 0/a is the one most likely to move.
-- [ ] **9. `REPORT-24SPILL-P15-builder.md`** with `## HOLES`, and commit `TODO`/`REPORT` explicitly by path
+- [x] **9. `REPORT-24SPILL-P15-builder.md`** with `## HOLES`, and commit `TODO`/`REPORT` explicitly by path
       (`git add -A` has swept the reviewer's untracked gates in twice).
 
 ---
@@ -92,3 +97,10 @@ system-configured proxy (`H-r54-5`). **`provision_ingest.go`'s env composition i
 - **`H-b57-?`** — `run.sh`'s `curl` calls were found by MY census, not by any gate or row. `G-RH-a`/`G-RH-g`
   compute the perimeter from `go list -deps` + `go/ast` + the Python roster; **a shell script is a fifth
   language and it is in nobody's census.** Fixing it is not the same as gating it.
+
+- **`H-b57-1`** — CONFIRMED and fixed: `scripts/run.sh`'s three `curl` calls, two carrying the bearer token.
+- **`H-b57-2`** — a mutant's `grep -qF` precondition matched my COMMENT quoting its anchor. Measured.
+- **`H-b57-3`** — `grh-e-rt`'s rot was unavoidable; the shape that avoided it silently no-ops the mutant.
+- **`H-b57-4`** — the two Go clients' fix is graded by nothing; `Proxy: nil` is deletable, exam unchanged.
+- **`H-b57-5`** — the parallel `./gates/...` sweep gave two different answers over one committed tree.
+- **`H-b57-6`/`-7`/`-8`** — the fix is wider than the gate; `file://` handlers left; `exercised` N/A here.

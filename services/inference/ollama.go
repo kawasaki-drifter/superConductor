@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"strings"
 
+	"superconductor/core/opaque"
 	"superconductor/services/agent"
 	"superconductor/services/router"
 )
@@ -31,7 +32,40 @@ func NewOllamaProvider(endpoint string) (agent.ModelProvider, error) {
 	}
 	return &ollamaProvider{
 		endpoint: strings.TrimRight(endpoint, "/"),
-		client:   &http.Client{},
+		client: &http.Client{
+			// THE APPLIANCE'S OUTBOUND HTTP GOES WHERE ITS OWN CONFIGURATION POINTS AND NOWHERE A REMOTE
+			// PEER REDIRECTS IT (24SPILL-P10). `docs/00`'s transmit row is "Nothing leaves the box" and §1
+			// says the box is provisioned while briefly online, then RUNS DARK, and that IT CAN BE CAPTURED.
+			//
+			// WHAT WAS MEASURED, AND IT IS THE LARGER PAYLOAD OF THE TWO CLIENTS. With the configured
+			// endpoint on loopback and the host answering 307 at it, Go re-sends the body on 307/308: the
+			// prover posted 1056 bytes of the REQUEST — the prompt, the retrieved corpus chunks, and the
+			// operator's question (verbs.go composes them) — to this box's non-loopback LAN address, and
+			// `Turn` returned err == nil. NOTHING BELOW THIS LINE CONFINES IT: `services/sandbox` builds the
+			// Seatbelt `(deny network*)` profile for the COMPUTE verb's GENERATED CODE, not for the daemon,
+			// so the destination was any host `scd` can route to.
+			//
+			// "LOOPBACK-ONLY" IS A PROPERTY OF THE CONFIGURED ENDPOINT, NOT OF THE CONNECTION. The
+			// confinement documented at `cmd/scd/verbs_prod.go:34` binds `defaultOllamaEndpoint`; it does
+			// not bind the socket that actually carries the mission text, because the redirect target is
+			// chosen by whatever answers on the endpoint.
+			//
+			// AND THE SILENCE IS WHY NO OBSERVER IN THE TREE CAUGHT IT. There is no error and no log line
+			// on this leg — it is an outbound connection on the SUCCESS path, and every gate watching a
+			// CHANNEL is looking at the wrong KIND of thing. Worse than silent: the off-endpoint host's
+			// answer came back through this method as a completed turn, so the appliance would have served
+			// a reply from a host the loadout never pinned.
+			//
+			// WHY ErrUseLastResponse AND NOT AN ERROR OF OUR OWN: it turns a 3xx into an ordinary non-200,
+			// which takes the withholding path below (hostFailure) that already exists — the two halves of
+			// this file's fix compose instead of each needing its own branch. It also leaves every
+			// *url.Error carrying a URL THIS PACKAGE composed from its own configuration, never one the host
+			// chose. The sibling client states both reasons verbatim (services/guard/content_ollama.go:35).
+			//
+			// Ollama does not redirect, so nothing in the field changes — that is the argument that this is
+			// FREE, and it was never the argument that the hole was unreal.
+			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+		},
 	}, nil
 }
 
@@ -148,22 +182,111 @@ func (m *ollamaModel) Turn(ctx context.Context, transcript []agent.Message) (age
 		return agent.Step{}, fmt.Errorf("inference: reaching the engine at %s: %w", m.provider.endpoint, err)
 	}
 	defer resp.Body.Close()
+	// FROM HERE DOWN EVERY BYTE IS THE HOST'S, AND NONE OF THEM IS RENDERED INTO AN ERROR (24SPILL-P9 —
+	// see engineHostError). That sentence is written in the sibling client too, where it was true of its
+	// own file and never true of the product; this is the second site, and what makes it a claim about the
+	// PRODUCT rather than about a file is `gates/remote-host`'s census, not this comment.
+	//
+	// WHAT THIS LINE READS IS MISSION-DERIVED BY core/opaque's OWN DEFINITION — "the output of any program
+	// whose input is the corpus". The request this host is answering carries the prompt, THE RETRIEVED
+	// CORPUS CHUNKS and the operator's question (verbs.go:479), so a host that merely restates what it was
+	// sent — which is what a general model does — hands back the corpus.
 	raw, _ := io.ReadAll(resp.Body)
 	if resp.StatusCode != http.StatusOK {
-		return agent.Step{}, fmt.Errorf("inference: engine returned HTTP %d: %s", resp.StatusCode, strings.TrimSpace(string(raw)))
+		// There was never a length cap on this arm: the WHOLE body went into the error, uncapped, measured
+		// at 1130 bytes. A cap would not have helped — A LENGTH CAP IS NOT A PERIMETER (b52: an 89-byte
+		// mission string arrived intact inside a 120-byte cap).
+		//
+		// THIS IS ALSO THE ARM A REFUSED REDIRECT ARRIVES ON. CheckRedirect above returns
+		// ErrUseLastResponse, so a 3xx reaches here as an ordinary non-200 and is withheld like any other.
+		return agent.Step{}, hostFailure(fmt.Sprintf("the engine host returned HTTP %d", resp.StatusCode), raw)
 	}
 
 	var cr chatResponse
 	if err := json.Unmarshal(raw, &cr); err != nil {
-		return agent.Step{}, fmt.Errorf("inference: engine reply is not JSON: %w", err)
+		// The decoder's own error is withheld WITH the body rather than reported beside it. A
+		// json.SyntaxError quotes the offending character — this arm used to render as `invalid character
+		// 'H' looking for beginning of value`, which is ONE byte of the host's reply, and one byte of the
+		// host's reply is still a byte of the host's reply. It sat below `gates/remote-host`'s token
+		// detector and the reviewer declared it rather than asserted it (`H-r51-1`); a disclosure a gate
+		// cannot see is not a disclosure that is allowed. What an operator needs from this line is that the
+		// engine answered and the answer was not the JSON this layer asked for, and that is what it says.
+		return agent.Step{}, hostFailure("the engine host's reply is not the JSON this layer asked for", raw)
 	}
 	if cr.Error != nil {
-		return agent.Step{}, fmt.Errorf("inference: engine error: %s", cr.Error.Message)
+		// THIS LEG NEEDS NO HTTP ERROR AT ALL: a 200 whose `error.message` restates the request leaked 1059
+		// bytes through a wholly successful response. Withholding only the non-200 arm would have left the
+		// class open on the arm that does not look like a failure.
+		return agent.Step{}, hostFailure("the engine host reported an error", []byte(cr.Error.Message))
 	}
 	if len(cr.Choices) == 0 || strings.TrimSpace(cr.Choices[0].Message.Content) == "" {
 		return agent.Step{}, fmt.Errorf("inference: engine returned no content")
 	}
 	return agent.Step{Final: extractJSONObject(cr.Choices[0].Message.Content)}, nil
+}
+
+// engineHostError is how this package reports a failure whose CAUSE IS BYTES THE ENGINE HOST SENT.
+//
+// OPEN-FINDINGS `24SPILL-P9` (MED, prover pass 84), `gates/remote-host/CONTRACT.md` `G-RH-b`.
+//
+// THE FINDING, IN ONE SENTENCE. THE PRODUCT HAS TWO OLLAMA CLIENTS AND `24SPILL-P6` SWEPT ONE. b52
+// established and r50 accepted 4/4 that a host's reply bytes must not be composed into a product error
+// string — and the file that says so says it about ITSELF. `services/inference` is the REASONING model's
+// client against the SAME host, and it composed the whole reply body, uncapped, into an error: 1130 bytes
+// on the non-200 arm and 1059 on the 200/`error.message` arm, measured through the real
+// NewOllamaProvider→For→Turn against a host that invents nothing and merely restates what it was sent.
+//
+// AND THE PAYLOAD IS STRICTLY LARGER THAN THE SWEPT CLIENT'S. The guard's request carries the assembled
+// answer; this one carries `promptText + "\n\nCorpus context:\n" + contextText + "\nQuestion: " + question`
+// (verbs.go:479) — the retrieved corpus chunks and the operator's question. The channel is also UPSTREAM of
+// the content screen (verbs.go:220 precedes :237), so `24REDACT-P2`'s ordering law does not cover it.
+//
+// WHY IT SURVIVED THREE ROUNDS OF SWEEPS, WHICH IS THE PART WORTH KEEPING. `gates/durable-channel`'s
+// `G-DUR-a` is frozen as "imports superconductor/services/guard and uses ONLY this" — simultaneously its
+// correctness guarantee and its coverage bound, so no mutant written against the guard's `hostFailure` can
+// red anything here. THE PROJECT'S OWN LAW IS THAT A FIX AT ONE SITE IS A HYPOTHESIS ABOUT A CLASS, and
+// nobody had re-derived the class's MEMBERSHIP. `gates/remote-host`'s `G-RH-a` is the machine that now
+// does: it asks the LINKER which packages the shipped commands link, parses them, and reds on a client no
+// gate drives. This type is the application at the second site; the census is what makes it a claim about
+// the product.
+//
+// WHY THE WITHHOLDING IS HERE AND NOT AT A CALLER. A perimeter over call sites is blind to a value that
+// arrives wrapped in an ERROR (`24SPILL-P4`'s law), and the caller rendering this has no idea what is
+// inside it — `cmd/scd` puts `err.Error()` on the operator's SSE at verbs.go:220, :307 and compute.go:132.
+// So the discrimination is carried by the TYPE, at the SOURCE (b47's law): every error this file composes
+// out of the host's reply carries an `opaque.Ref`, and therefore EVERY renderer gets the withheld form —
+// today's SSE, a future logger, and a `%v` in a caller that has never heard of this package.
+//
+// WHAT IT IS NOT. It is not silence: `op` is product-fixed prose that still says the host answered and what
+// was wrong with the answer, and the error is still returned, so the ask still fails loudly. A degraded
+// appliance that has merely stopped speaking is a different defect wearing this one's clothes.
+//
+// AND IT IS DELIBERATELY THE SAME RULE, SPELT THE SAME WAY, AS services/guard's. `hostFailure` has the
+// identical name and signature in both packages, so `grep -rn 'func hostFailure' services/` returns the
+// membership of the class — which is the visibility that was missing when this file went unswept. The DRY
+// move (one shared home) is NOT taken here and the reason is measured, not aesthetic: `G-RH-a` reds when a
+// roster package stops constructing its own client, and all three `gates/durable-channel/mutants/gdur-a-*`
+// scripts carry a precondition that greps `func hostFailure` inside `services/guard/content_ollama.go`.
+// See `TODO-24SPILL-P9-P10-builder.md` §1 and `H-b54-1`.
+type engineHostError struct {
+	// op names what the host did. It is product-fixed prose, identical on a blank box, and therefore
+	// outside core/opaque's perimeter by that package's own definition.
+	op string
+	// reply is what the host sent. It renders as a count and a keyed handle, never as itself; the handle is
+	// the correlation token `24SPILL-P1` resolution (B) promises, and Reveal is the audited route for
+	// anyone who genuinely needs the bytes.
+	reply opaque.Ref
+}
+
+// Error renders the failure with the host's bytes withheld.
+//
+// THERE IS DELIBERATELY NO Unwrap. `G-RH-b` reads every error in the chain under Error(), %v, %s, %q and
+// %+v, and an Unwrap that handed back a wrapped host error would put the bytes one call away from a
+// renderer that has never heard of this package — which is the whole shape of `24SPILL-P4`.
+func (e *engineHostError) Error() string { return fmt.Sprintf("inference: %s: %v", e.op, e.reply) }
+
+func hostFailure(op string, reply []byte) error {
+	return &engineHostError{op: op, reply: opaque.Wrap(string(reply))}
 }
 
 // openAIRole maps an agent transcript role to the OpenAI chat role. A tool reply is fed back as a user

@@ -340,7 +340,8 @@ func (e *verbEngine) streamReport(w http.ResponseWriter, r *http.Request, reques
 	// withholds the report `result` AND — because the screen precedes the token loop below — never lets a
 	// provisional `token` carry the withheld report content. streamReport has the identical ordering
 	// obligation as streamAnswer; the token channel is covered on both verbs.
-	outcome, depth := e.screen(entry.Tier, reportText(rep)) // the ROSTER tier — see streamAnswer
+	// The ROSTER tier grades the screening depth here too — see streamAnswer.
+	outcome, depth := e.screen(entry.Tier, reportText(rep))
 	if outcome.Blocked {
 		// F1, report half — see streamAnswer. The withheld report's row carries the refusal note, never
 		// the drafted prose the screen refused.

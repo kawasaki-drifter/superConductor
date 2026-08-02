@@ -271,6 +271,14 @@ on the hardware day. Saying otherwise would be the exact false-green the runner'
 3. **I ran `git checkout -- .` to restore a product file mid-repair and reverted my own in-progress mutant
    edits with it.** No loss beyond redoing them, and the rule it violates is already written down (*edit
    tracked files only when quiescent*). Recorded because the next person will reach for the same command.
+4. **I ran the tree-wide sweep from `go list` without `-tags gate` and got a green `ok` over 1 package
+   instead of 64** (§7). Exit 0, no error, nothing to notice unless you count the packages.
+5. **I started `gates/D0` with this review file `git add`ed but not committed, and D0 aborted with `THE
+   WORKING TREE WAS NOT RESTORED`.** The gotchas already say *commit first* for `--verify-applies` /
+   `--apply-all`; D0 runs the same machinery from inside a test and the rule is the same. **The abort is the
+   mechanism working** — `git status`, `git log` and `--exam-residue` all confirmed nothing was lost — but
+   for a few minutes the loudest failure in the tree was one I had manufactured, and that is precisely how a
+   real one gets read as noise. Committed, re-ran on a clean tree, `ok 294.872s`.
 
 ---
 
@@ -305,6 +313,9 @@ Recorded for the operator's gotchas file; the count is now printed in the comman
 
 ## 8. State at the end
 
+- **`gates/D0` GREEN** — `ok superconductor/gates/D0 294.872s`, run last, alone, on a committed tree. The
+  standing ⚠️ carried since `fea9ceaf` is cleared. Tree clean after; `--exam-residue` rc 0; no `temp-mutant`
+  in `git log`.
 - **`gates/scan-destination` DONE** — 4/4 recorded mutants RED, contract amended, no debt outstanding.
 - **`gates/rest-plaintext` `G-REST-d` RED at HEAD by design** — `24SPILL-P18` is the builder's to fix; its
   mutant is owed at that acceptance and is named in §6 of the contract.

@@ -58,19 +58,24 @@ func (s *server) wireCompute() {
 	if err != nil {
 		log.Fatalf("scd: LIVE compute ollama store: %v", err)
 	}
-	// The router seam is string-typed (func(name, pinnedDigest string) error) — it CANNOT take a
-	// LoadoutPin because inference imports router (cycle), so the bare-hex→LoadoutPin conversion
-	// (23STORE-F5) happens here at the wiring boundary, cmd/scd. This is the exact adapter.
-	rtr, err := router.NewVerifying(manifest, store.Available, store.Open,
-		func(name, pinnedDigest string) error {
-			return store.VerifyArtefact(name, inference.LoadoutPin(pinnedDigest))
-		})
+	// The appliance's ONE endpoint, resolved in ONE place (endpoint.go, 24SPILL-P14).
+	endpoint := applianceEndpoint()
+
+	// AND THE ARTEFACT VERIFIED ON DISK IS BOUND TO THE ARTEFACT THAT WILL ANSWER (24LOADOUT-P4, AB-1).
+	// The Code capability carries the same obligation as the Reason one, for a reason the row makes plainly:
+	// the tier is bound to the weights and not the name, and a generated program is not a safer thing to get
+	// from unattested weights than a sentence is. Same seam, same one home (verbs_prod.go carries the full
+	// argument).
+	bound, err := inference.BindStoreToEngine(store, endpoint)
+	if err != nil {
+		log.Fatalf("scd: LIVE compute artefact binding: %v", err)
+	}
+	rtr, err := router.NewVerifying(manifest, store.Available, store.Open, bound)
 	if err != nil {
 		log.Fatalf("scd: LIVE compute router: %v", err)
 	}
 
-	// The appliance's ONE endpoint, resolved in ONE place (endpoint.go, 24SPILL-P14).
-	provider, err := inference.NewOllamaProvider(applianceEndpoint())
+	provider, err := inference.NewOllamaProvider(endpoint)
 	if err != nil {
 		log.Fatalf("scd: LIVE compute provider: %v", err)
 	}

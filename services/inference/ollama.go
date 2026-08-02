@@ -121,8 +121,18 @@ func noProxyTransport() *http.Transport {
 
 // For binds the verified Session to a driveable Model. It NEVER re-verifies the blob — router.Serve
 // already hashed it against the attested digest and refused otherwise (§2.3). It reads the served
-// model's identity (Session.Model.Name, which the loadout set to the Ollama tag) so the client drives
-// exactly the artefact the router verified — no name-to-name indirection where a swap could hide.
+// model's identity (Session.Model.Name, which the loadout set to the Ollama tag).
+//
+// [24LOADOUT-P4, 2026-08-02: THE SENTENCE THAT USED TO CLOSE THIS COMMENT WAS FALSE AND IS STRUCK RATHER
+// THAN QUIETLY DELETED. It read: *"so the client drives exactly the artefact the router verified — no
+// name-to-name indirection where a swap could hide."* What this line hands the engine is `s.Model.Name`, A
+// TAG, and the engine resolves that tag in ITS OWN store. The router verified bytes on THIS box's
+// filesystem. Prover pass 89 measured the two being different artefacts under one tag, end to end, with
+// §2.3 alive and fail-closed throughout and a `T1` producer envelope on the answer. The indirection this
+// sentence denied is exactly what the line does; what closes it is `BindStoreToEngine` in
+// `artefact_binding.go`, wired as the router's verify seam, which refuses BEFORE `Serve` returns a Session —
+// so by the time this method is reached, the claim is true because something made it true, not because a
+// comment said so. ⭐ A COMMENT IS NOT EVIDENCE.]
 func (p *ollamaProvider) For(_ context.Context, s router.Session) (agent.Model, error) {
 	if s.Model.Name == "" {
 		return nil, fmt.Errorf("inference: session carries no model name — nothing to drive")

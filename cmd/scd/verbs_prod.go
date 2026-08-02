@@ -61,21 +61,27 @@ func (s *server) wireVerbs() {
 	if err != nil {
 		log.Fatalf("scd: LIVE ollama store: %v", err)
 	}
-	// The router seam is string-typed (func(name, pinnedDigest string) error) — it CANNOT take a
-	// LoadoutPin because inference imports router (cycle), so the bare-hex→LoadoutPin conversion
-	// (23STORE-F5) happens here at the wiring boundary, cmd/scd. This is the exact adapter.
-	rtr, err := router.NewVerifying(manifest, store.Available, store.Open,
-		func(name, pinnedDigest string) error {
-			return store.VerifyArtefact(name, inference.LoadoutPin(pinnedDigest))
-		})
+	// The appliance's ONE endpoint, resolved in ONE place (endpoint.go, 24SPILL-P14): the guard client
+	// below, the artefact binding just above and the spawned ingestion seam all take this same value, so no
+	// two halves of this appliance can resolve the engine differently.
+	endpoint := applianceEndpoint()
+
+	// AND THE ARTEFACT VERIFIED ON DISK IS BOUND TO THE ARTEFACT THAT WILL ANSWER (24LOADOUT-P4, AB-1).
+	// BindStoreToEngine returns the router's §2.3 step-(2) seam — the bare-hex→LoadoutPin conversion
+	// (23STORE-F5) that used to be an inline closure here is inside it, at inference's own boundary — with
+	// the binding attached: the engine at THIS endpoint must hold the artefact this store just hashed, under
+	// the same tag, or Serve refuses before a Session exists and therefore before the first token. It is
+	// handed the SAME endpoint string the provider below is given, which is what makes it a check at the
+	// engine that will actually generate rather than at some other host.
+	bound, err := inference.BindStoreToEngine(store, endpoint)
+	if err != nil {
+		log.Fatalf("scd: LIVE artefact binding: %v", err)
+	}
+	rtr, err := router.NewVerifying(manifest, store.Available, store.Open, bound)
 	if err != nil {
 		log.Fatalf("scd: LIVE router: %v", err)
 	}
 
-	// The appliance's ONE endpoint, resolved in ONE place (endpoint.go, 24SPILL-P14): the guard client
-	// below and the spawned ingestion seam both take this same value, so no two halves of this appliance
-	// can resolve the engine differently.
-	endpoint := applianceEndpoint()
 	provider, err := inference.NewOllamaProvider(endpoint)
 	if err != nil {
 		log.Fatalf("scd: LIVE provider: %v", err)

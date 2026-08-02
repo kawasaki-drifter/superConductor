@@ -73,6 +73,11 @@ def refresh(store_path: str) -> int:
     return len(manifest)
 PYEOF
 
+# A CREATED FILE MUST BE `git add`ed, or `git diff HEAD` cannot see it: the runner's NO-OP check and its
+# restore both ask the INDEX, so an untracked plant reads as "the mutation changed nothing" and is skipped.
+# MEASURED at r53 — this mutant was skipped exactly that way on its first run.
+git add -- "${target}"
+
 # --- VERIFY AGAINST CODE, NEVER AGAINST A COMMENT -----------------------------------------------------
 [ -f "${target}" ] || { echo "mutant grh-g-fourth: ${target} was not created" >&2; exit 1; }
 grep -qF 'MUTANT grh-g-fourth' "${target}" || { echo "mutant grh-g-fourth: marker absent" >&2; exit 1; }
@@ -85,16 +90,23 @@ grep -qF 'urllib.request.urlopen' "${target}" || {
 
 # --- OVER-APPLICATION ---------------------------------------------------------------------------------
 # THIS MUTATION CREATES A FILE AND MODIFIES NOTHING. Anything else is over-application.
-if [ -n "$(git diff --name-only HEAD -- . || true)" ]; then
-    echo "mutant grh-g-fourth: the mutation MODIFIED tracked files; it must only create ${target}:" >&2
-    git diff --name-only HEAD -- . >&2
+touched="$(git diff --name-only HEAD -- . | grep -vxF "${target}" || true)"
+if [ -n "${touched}" ]; then
+    echo "mutant grh-g-fourth: the mutation touched files other than ${target}:" >&2
+    printf '%s\n' "${touched}" >&2
     exit 1
 fi
-others="$(git status --porcelain --untracked-files=all -- services/ cmd/ core/ api/ ingestion/ scripts/ gates/ \
-    | awk '{print $2}' | grep -vxF "${target}" || true)"
-if [ -n "${others}" ]; then
-    echo "mutant grh-g-fourth: the mutation created files other than ${target}:" >&2
-    printf '%s\n' "${others}" >&2
+if [ -z "$(git diff --name-only HEAD -- "${target}" || true)" ]; then
+    echo "mutant grh-g-fourth: ${target} is not visible in \`git diff HEAD\` — the runner would read this" >&2
+    echo "  mutation as a NO-OP and skip it, which is a mutant that reports success having mutated nothing" >&2
+    echo "  (docs/04 #3, inside the mechanism built to catch exactly that)." >&2
+    exit 1
+fi
+untracked="$(git status --porcelain --untracked-files=all -- services/ cmd/ core/ api/ ingestion/ scripts/ gates/ \
+    | grep '^??' | awk '{print $2}' || true)"
+if [ -n "${untracked}" ]; then
+    echo "mutant grh-g-fourth: the mutation left untracked files the runner cannot restore:" >&2
+    printf '%s\n' "${untracked}" >&2
     exit 1
 fi
 

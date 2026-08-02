@@ -73,7 +73,10 @@ CALL="${call}" perl -0777 -i -pe '
 # 2. The transport is installed on the production client.
 ANCHOR="${anchor}" perl -0777 -i -pe '
     my $o = quotemeta($ENV{ANCHOR});
-    my $n = $ENV{ANCHOR} . "\n\t\tTransport: &withholdingTransport{base: http.DefaultTransport},";
+    # gofmt ALIGNS the keys of a composite literal, so inserting a longer key re-indents the one above
+    # it. The mutation emits the aligned form rather than leaving the runner`s gofmt check to reject it —
+    # MEASURED at r53, this mutant failed to apply exactly once for this reason.
+    my $n = "\t\tTimeout:   30 * time.Second,\n\t\tTransport: &withholdingTransport{base: http.DefaultTransport},";
     s/$o/$n/ or die "mutant grh-e-rt: transport substitution did not fire\n";
 ' "${s}"
 

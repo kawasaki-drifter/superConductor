@@ -58,7 +58,13 @@ type Result struct {
 // Runner executes generated code under the OS sandbox. corpusDir is READ-ONLY and scratchDir is the ONLY
 // writable path; READS ARE SCOPED TO THOSE TWO plus the interpreter's own system paths, and everything else
 // on the box — the operator's home, a mounted mission scratch, the per-user temp tree — is DENIED BY
-// ENFORCEMENT, as is the network, inherited by child processes (spike 2026-07-23).
+// ENFORCEMENT, as is the network.
+//
+// THE JOB IS ALSO A SINGLE PROCESS: the profile denies process-fork (buildProfile, OPEN-FINDINGS
+// 24SPILL-P20), so a run cannot start anything that outlives it. The clause this replaces read "inherited by
+// child processes (spike 2026-07-23)" and it was true — Seatbelt IS inherited across fork and setsid, which
+// the prover re-measured while escaping this jail's watchdog, its resource caps and its caller's destroyer.
+// What is inherited is the KERNEL's half; what was escaping is everything the GO PARENT enforces.
 //
 // THE READ SCOPING IS OPEN-FINDINGS 24SBOX-P1 (HIGH, prover pass 35) and it replaced a blanket allowance;
 // buildProfile carries the measurement. Two things this comment used to imply and must not: corpusDir is
@@ -283,7 +289,11 @@ func (r *seatbeltRunner) Run(ctx context.Context, code, corpusDir, scratchDir st
 	stderr := &cappedWriter{max: 8 * 1024} // captured for outcome classification; NEVER surfaced
 	cmd.Stdout = stdout
 	cmd.Stderr = stderr
-	// New process group so a shelled-out child (which inherits the sandbox) is killed with the parent.
+	// Its own process group, so the watchdog's kill names the run and nothing else. It was put here so a
+	// shelled-out child would be killed with the parent; the profile no longer permits one to exist
+	// (buildProfile, 24SPILL-P20), so this is now a bound on WHAT THE KILL REACHES rather than on how many
+	// processes it reaches. It stays: a signal sent to a group is what makes killGroup's -pid legal, and a
+	// containment that rests on ONE mechanism is the shape this finding was made of.
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 
 	if err := cmd.Start(); err != nil {
@@ -467,9 +477,42 @@ func buildProfile(corpusDir, scratchDir, workDir, interpreterPath string) string
 	var b strings.Builder
 	b.WriteString("(version 1)\n")
 	b.WriteString("(deny default)\n")
-	// The job must run: exec the interpreter, fork threads, look up services, read sysctl, self-signal.
+	// The job must run: exec the interpreter, look up services, read sysctl, self-signal.
+	//
+	// THERE IS NO (allow process-fork), AND ITS ABSENCE IS THE FIX FOR OPEN-FINDINGS 24SPILL-P20 (HIGH,
+	// prover pass 93; gates/hostile-job/CONTRACT.md §4). The clause used to be here, under a comment that
+	// said the job must "fork threads" — which is not what process-fork governs, and nothing had asked
+	// whether the interpreter needs it. MEASURED both ways on this box, with the real sandbox-exec and the
+	// real resolved interpreter: without the clause the interpreter STARTS AND RUNS, and os.fork() returns
+	// PermissionError(1, 'Operation not permitted').
+	//
+	// WHAT THE CLAUSE COST. A job that forks, setsid()s out of the process group killGroup kills, and closes
+	// the stdio cmd.Wait is draining: Run returns outcome=ok inside its wall, the caller's destruction walks
+	// a CLEAN tree and returns <nil>, Gone() is truthfully true — and then the detached process writes
+	// mission-derived plaintext back at a name with no destroyer left scheduled. compute.go's honest
+	// "plaintext SURVIVED its destruction" log never fires, because nothing survived the destruction: the
+	// write happened after it. It also falsified WithWorkBase's "the caller's destroyer is the last writer,
+	// by construction" BY EXECUTION, and it took the resource caps with it (200 MB burned 20 s after Run
+	// returned, against a 64 MiB MaxRSSKB, one such child per request).
+	//
+	//	⭐ A DESTRUCTION THAT REPORTS SUCCESS OVER AN EMPTY TREE HAS ANSWERED A QUESTION ABOUT ONE INSTANT.
+	//
+	// WHY IT IS DENIED RATHER THAN REAPED, and the alternative was tried on paper first. Once the child has
+	// setsid'd, its pgid is its own, so killGroup cannot name it; the parent then exits and the child is
+	// reparented to launchd, so no ancestry links it to the run either. There is no unprivileged, race-free
+	// way to enumerate "the processes this run started" after the fact — a ps sweep would be a guess wearing
+	// a measurement's clothes, and the one thing worse than this finding is a reap that reports success.
+	// Denying the fork is the KERNEL enforcing it, which is this package's own doctrine (see the package
+	// comment: containment is by ENFORCEMENT, not by absence) and the property stated exactly: a run is over
+	// when nothing it started can still write, because nothing could be started.
+	//
+	// WHAT IT COSTS, said out loud rather than discovered. A job can no longer shell out at all — no
+	// subprocess, no os.system, no multiprocessing. Two things that were TRUE become UNREACHABLE rather than
+	// false: docs/01 §8's "the denial is inherited by child processes" (measured in the 2026-07-23 spike, and
+	// still true of any child that could exist), and rssKB's summing across the process group. Both are
+	// strictly weaker claims than "there is no child", and both are now observed by nothing — which is the
+	// honest cost and is written down at the seam rather than left in a report.
 	b.WriteString("(allow process-exec*)\n")
-	b.WriteString("(allow process-fork)\n")
 	b.WriteString("(allow mach-lookup)\n")
 	b.WriteString("(allow sysctl-read)\n")
 	b.WriteString("(allow signal (target self))\n")
@@ -518,9 +561,15 @@ func killGroup(pid int) {
 	_ = syscall.Kill(pid, syscall.SIGKILL)
 }
 
-// rssKB returns the resident-set size in KB of the child's process group, summed across it and any
-// descendants (a memory bomb in a shelled-out child is caught too). 0 if nothing is measurable —
-// the process has already gone.
+// rssKB returns the resident-set size in KB of the child's process group, summed across every process in it.
+// 0 if nothing is measurable — the process has already gone.
+//
+// THE SUM USED TO BE THE POINT ("a memory bomb in a shelled-out child is caught too") AND IT IS NOW A SUM
+// OVER ONE. The profile denies process-fork (buildProfile, 24SPILL-P20), so the group has exactly one member
+// and there is no descendant to catch. 24SPILL-P20 measured what the sum was worth while there was: 200 MB
+// resident 20 s AFTER Run returned, unwatched, because the escaped child had left the group being polled.
+// The sum is kept rather than replaced by a single-pid read — it is correct either way, and it is what stops
+// this from being the only place that has to change if the profile ever grants the fork again.
 func rssKB(pgid int) int64 {
 	out, err := exec.Command("ps", "-axo", "pgid=,rss=").Output()
 	if err != nil {

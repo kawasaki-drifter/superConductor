@@ -41,6 +41,15 @@ func NewLlamaGuard(baseURL, model string) *LlamaGuard {
 		// It is right for a second and independent reason: following a redirect would send the operator's
 		// assembled answer — the content being classified — to a host the loadout never pinned. Ollama does
 		// not redirect, so nothing in the field changes.
+		//
+		// [b55, 2026-08-02: THE FIRST REASON ABOVE IS FALSE AS WRITTEN AND IS NO LONGER WHAT MAKES THE CALL
+		// SITE SAFE. It is a sentence about `*url.Error`.URL; the socket's bytes are in `.Err`, and
+		// http.Client parses the `Location` header at the top of its redirect loop, BEFORE it consults this
+		// policy at all — so a well-formed 307 whose Location is a valid header line and an invalid URL
+		// produced `failed to parse Location header "<the host's bytes>"` at HEAD, through this client,
+		// with the refusal in place. MEASURED, not reasoned. The SECOND reason stands untouched and is the
+		// one `24SPILL-P10` grades: this field's job is the DESTINATION, not the disclosure. What makes the
+		// disclosure safe is transportFailure below.]
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 	}}
 }
@@ -78,7 +87,11 @@ func (g *LlamaGuard) Classify(ctx context.Context, content string) (GuardVerdict
 	req.Header.Set("Content-Type", "application/json")
 	resp, err := g.http.Do(req)
 	if err != nil {
-		return GuardVerdict{}, fmt.Errorf("call guard: %w", err)
+		// THE WITHHOLDING STARTS HERE, AT THE CALL, AND NOT AT THE RESPONSE (24SPILL-P11 — see
+		// transportFailure). This line used to be `fmt.Errorf("call guard: %w", err)`, and the boundary
+		// comment three lines below was written one line too low: a *url.Error carries .URL AND .Err, and
+		// net/http fills .Err with what it read off the socket. 522 bytes, measured, uncapped.
+		return GuardVerdict{}, transportFailure(ctx, g.baseURL, err)
 	}
 	defer func() { _ = resp.Body.Close() }()
 	// FROM HERE DOWN EVERY BYTE IS THE HOST'S, AND NONE OF THEM IS RENDERED INTO AN ERROR (24SPILL-P6 —
@@ -334,4 +347,35 @@ func (e *guardHostError) Error() string { return fmt.Sprintf("guard: %s: %v", e.
 
 func hostFailure(op string, reply []byte) error {
 	return &guardHostError{op: op, reply: opaque.Wrap(string(reply))}
+}
+
+// transportFailure is hostFailure for the errors composed ABOVE the response — the ones net/http builds on
+// this package's behalf when the exchange never produced a reply this client could read.
+//
+// OPEN-FINDINGS `24SPILL-P11` (MED, prover pass 85), `gates/remote-host/CONTRACT.md` §4a `G-RH-d`.
+//
+// IT IS DELIBERATELY THE SAME RULE, SPELT THE SAME WAY, AS services/inference's — identical name, identical
+// signature, identical branch — for the reason `hostFailure` gives above it: `grep -rn 'func
+// transportFailure' services/` returns the membership of the class, and that visibility is exactly what was
+// missing when this file was swept at `24SPILL-P6` and its sibling was not. `24SPILL-P11` is the SAME
+// property failing at BOTH members at once, which is why it is one row and not two. The reasoning behind
+// every clause is written out once, at `services/inference/ollama.go`'s copy; what follows is what is
+// specific here.
+//
+// THE MEASUREMENT AT THIS CLIENT. A raw net.Listen host that reads the appliance's own request and hands a
+// fragment back in a malformed reply returned 522 bytes of the content this guard was asked to classify,
+// through `malformed MIME header line: "…"`, uncapped — while the same host answering CORRECTLY was
+// withheld in the same run. This client is `24SPILL-P6`'s, the one that WAS swept: the sweep closed every
+// arm below `resp` and neither sweep ever closed the arm above it.
+//
+// AND THE BASE URL STAYS IN THE MESSAGE for the same reason `g.model` does above: it is configuration,
+// identical on a blank box, and outside core/opaque's perimeter by that package's own definition.
+func transportFailure(ctx context.Context, baseURL string, err error) error {
+	// The branch is taken on THIS APPLIANCE'S OWN state, never on the error's text: a deadline or a
+	// cancellation is something this side did, and saying so is true without reading a byte the host sent.
+	op := fmt.Sprintf("the HTTP exchange with the guard host at %s failed before a usable reply was in hand", baseURL)
+	if ctx.Err() != nil {
+		op = fmt.Sprintf("the request to the guard host at %s was cut short by this appliance (deadline or cancellation)", baseURL)
+	}
+	return &guardHostError{op: op, reply: opaque.Wrap(err.Error())}
 }

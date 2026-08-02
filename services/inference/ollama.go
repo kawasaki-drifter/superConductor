@@ -62,6 +62,15 @@ func NewOllamaProvider(endpoint string) (agent.ModelProvider, error) {
 			// *url.Error carrying a URL THIS PACKAGE composed from its own configuration, never one the host
 			// chose. The sibling client states both reasons verbatim (services/guard/content_ollama.go:35).
 			//
+			// [b55, 2026-08-02: THE SECOND REASON IS FALSE AS WRITTEN AND IS NO LONGER WHAT MAKES THE `%w`
+			// BELOW SAFE. It is a sentence about `*url.Error`.URL; the socket's bytes are in `.Err`, and
+			// http.Client parses the `Location` header at the top of its redirect loop, BEFORE it consults
+			// this policy at all — so a well-formed 307 whose Location is a valid header line and an
+			// invalid URL produced `failed to parse Location header "<the host's bytes>"` at HEAD, through
+			// this client, with the refusal in place. MEASURED, not reasoned. The first reason stands and
+			// is untouched; what makes the transport error safe now is transportFailure, and this field's
+			// job is what `24SPILL-P10` says it is — the DESTINATION, not the disclosure.]
+			//
 			// Ollama does not redirect, so nothing in the field changes — that is the argument that this is
 			// FREE, and it was never the argument that the hole was unreal.
 			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
@@ -179,7 +188,11 @@ func (m *ollamaModel) Turn(ctx context.Context, transcript []agent.Message) (age
 
 	resp, err := m.provider.client.Do(req)
 	if err != nil {
-		return agent.Step{}, fmt.Errorf("inference: reaching the engine at %s: %w", m.provider.endpoint, err)
+		// THE WITHHOLDING STARTS HERE, AT THE CALL, AND NOT AT THE RESPONSE (24SPILL-P11 — see
+		// transportFailure). This line used to be `fmt.Errorf("… %w", err)`, and the boundary comment
+		// twelve lines below — "FROM HERE DOWN EVERY BYTE IS THE HOST'S" — was written one line too low:
+		// a *url.Error carries .URL AND .Err, and net/http fills .Err with what it read off the socket.
+		return agent.Step{}, transportFailure(ctx, m.provider.endpoint, err)
 	}
 	defer resp.Body.Close()
 	// FROM HERE DOWN EVERY BYTE IS THE HOST'S, AND NONE OF THEM IS RENDERED INTO AN ERROR (24SPILL-P9 —
@@ -287,6 +300,59 @@ func (e *engineHostError) Error() string { return fmt.Sprintf("inference: %s: %v
 
 func hostFailure(op string, reply []byte) error {
 	return &engineHostError{op: op, reply: opaque.Wrap(string(reply))}
+}
+
+// transportFailure is hostFailure for the errors composed ABOVE the response — the ones net/http builds on
+// this package's behalf when the exchange never produced a reply this client could use.
+//
+// OPEN-FINDINGS `24SPILL-P11` (MED, prover pass 85), `gates/remote-host/CONTRACT.md` §4a `G-RH-d`.
+//
+// THE FINDING, IN ONE SENTENCE. THE WITHHOLDING PERIMETER WAS DRAWN ONE LINE TOO LOW AND THE HOST CHOSE
+// WHICH SIDE OF IT ITS BYTES ARRIVED ON. Every arm below `resp` withheld; the arm above it wrapped the
+// transport's error with `%w`. Measured through the real NewOllamaProvider→For→Turn against a raw
+// net.Listen host that reads this appliance's own request and hands a fragment back inside a MALFORMED
+// reply: 508 bytes of the mission text, the prompt and the corpus context back through
+// `malformed HTTP response "…"`, and UNCAPPED — 1000, 4000, 8000 and 60000 host-chosen bytes all arrived
+// verbatim. The same host answering CORRECTLY was withheld in the same run. A control the defended-against
+// party steps around at will, by malforming its own reply, is not a perimeter.
+//
+// WHY THE REASON THIS FILE ALREADY GAVE WAS NOT ENOUGH, AND IT IS THE PART WORTH KEEPING. The constructor
+// above argues that refusing the peer's redirect "leaves every *url.Error carrying a URL THIS PACKAGE
+// composed from its own configuration". That sentence is about `.URL`. A `*url.Error` has TWO fields, and
+// `.Err` is where the socket's bytes are. b55 measured a second route with the same shape and no malformed
+// reply at all: a well-formed `307` whose `Location` is a valid header line and an invalid URL produces
+// `failed to parse Location header "<the host's bytes>"` — composed by `http.Client`'s own redirect loop,
+// which parses `Location` BEFORE it consults the redirect policy, so the refusal never sees it.
+//
+// SO THE WITHHOLDING IS APPLIED TO WHATEVER `Do` RETURNED, WITHOUT ASKING WHAT KIND OF FAILURE IT WAS, and
+// that breadth is the fix rather than a rough edge. A perimeter that classified the transport's errors
+// would be drawn around the failures this package's author had heard of — net/http's error strings are
+// unexported, version-dependent and composed in more than one place, and `24SPILL-P12` is the record of
+// what a detector whose vocabulary is someone else's grammar costs. STATE THE PERIMETER BY ITS SAFE SIDE.
+//
+// WHAT IS EMITTED IS A CLOSED, PRODUCT-FIXED VOCABULARY OF TWO SENTENCES, chosen on this appliance's OWN
+// context and on nothing the host sent. The host chooses a branch; it does not choose a byte or a
+// position. That is `24REDACT-P4`'s law one channel over, and it is why a cap or a scrub is not offered
+// here: A LENGTH CAP IS NOT A PERIMETER (b52 — an 89-byte mission string arrived intact inside a 120-byte
+// cap), and the whole of what a length cap would truncate is the host's.
+//
+// THE ENDPOINT STAYS IN THE MESSAGE. It is configuration — `cmd/scd/verbs_prod.go`'s
+// `defaultOllamaEndpoint` or its environment override — identical on a blank box, and therefore outside
+// core/opaque's perimeter by that package's own definition. The sibling client makes the same argument for
+// `g.model`. What an operator needs from this line is that the engine at the endpoint they configured did
+// not complete an exchange, and that is what it says.
+//
+// AND IT IS NOT SILENCE. The error is returned, it renders non-empty, and it still says a HOST failed —
+// `G-RH-d` clause 2 and `G-DUR-a` clause 5 are the same clause, and the cheapest green on this property is
+// an appliance that has quietly stopped talking.
+func transportFailure(ctx context.Context, endpoint string, err error) error {
+	// The branch is taken on THIS APPLIANCE'S OWN state, never on the error's text: a deadline or a
+	// cancellation is something this side did, and saying so is true without reading a byte the host sent.
+	op := fmt.Sprintf("the HTTP exchange with the engine host at %s failed before a usable reply was in hand", endpoint)
+	if ctx.Err() != nil {
+		op = fmt.Sprintf("the request to the engine host at %s was cut short by this appliance (deadline or cancellation)", endpoint)
+	}
+	return &engineHostError{op: op, reply: opaque.Wrap(err.Error())}
 }
 
 // openAIRole maps an agent transcript role to the OpenAI chat role. A tool reply is fed back as a user

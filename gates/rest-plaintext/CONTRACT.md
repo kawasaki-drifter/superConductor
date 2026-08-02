@@ -112,6 +112,43 @@ future logger leaks to it, this sweep reds, which is the whole point.
 |---|---|---|
 | `g-rest-a-main-drops-the-compute-half` | `cmd/scd/main.go` stops composing `knowledge.ComputeHalf` | G-REST-b (census) and G-REST-c (live effect) |
 | `g-rest-b-the-compute-half-destroys-nothing` | `knowledge.ComputeHalf`'s `Destroy` returns nil without destroying | G-REST-a and G-REST-c |
+| `g-rest-d-the-half-unlinks-instead-of-shredding` | `knowledge.ComputeHalf`'s `Destroy` reduced to a bare `os.RemoveAll(dir)` — `24STAGE-P2` in one character | **G-REST-d only** (through its CONTROL branch) |
+| `g-rest-d-the-jail-unlinks-under-the-callers-base` | `services/sandbox`'s `Run` removes its work dir even under a caller-supplied base — the `24SPILL-P18` fix reverted | **G-REST-d only** (through its MAIN assertion) |
+
+**AMENDMENT 2 (r60): the fourth row is new, and §7.1 said it could not exist.** §7.1 argued that *"there is
+no wrong line for a mutant to express — the defect is the ORDER of two correct ones"*, and that was true of
+the tree it was written against. **The fix made it false.** `24SPILL-P18`'s remedy is a single conditional in
+`services/sandbox`, and deleting it restores the finding exactly — MEASURED, both by the builder (`§2.2` of
+its report) and here (§6.1). The builder argued for this mutant in its HOLE `H-P18-1` and did not write it,
+because `gates/` is not the builder's; it was right, and it is adopted on its merits.
+
+⭐ **A FIX CAN CONVERT AN UNEXPRESSIBLE DEFECT INTO AN EXPRESSIBLE ONE — RE-ASK *"CAN A MUTANT EXPRESS
+THIS?"* AFTER THE FIX, NOT ONLY BEFORE IT.** A gate authored against a defect nothing can mutate is accepted
+with an empty mutant set by necessity; the moment the defect acquires a line, the mutant set stops being
+complete and nothing in the loop re-asks.
+
+The two `G-REST-d` mutants are **not redundant, and the split is the point**: one mutates
+`services/knowledge` and asks *does the destroyer OVERWRITE*; the other mutates `services/sandbox` and asks
+*does anything UNLINK before the destroyer arrives*. They are the two clauses of §7's property, and each
+reds through a **different branch** of this arm — the first through the adjacent control's
+unlink-discrimination, the second through the main assertion. A mutant on `ComputeHalf` alone cannot see the
+`24SPILL-P18` fix regress.
+
+⚠️ **The second one's self-check is where this could have gone wrong, and it is worth reading before writing
+another mutant on that file.** `defer os.RemoveAll(work)` appears **three times** in `sandbox.go` — once as
+live code and twice inside comments that quote it — so the natural `grep -qF 'defer os.RemoveAll(work)'`
+self-check **passes before the mutation runs**. That is reviewer mutant #3 (`docs/04` #3, a name pointing at
+nothing) and `gvsub-e`'s r59 repair, verbatim. Every check in that script is anchored at its own
+indentation, where a comment line cannot satisfy it, and the counts were measured on the unmutated tree
+before the script was trusted: one-tab exact `0`, two-tab exact `1`, naive substring **`3`**.
+
+### §6.1 The mutant pass, verbatim (r60 acceptance of `24SPILL-P18`)
+
+```
+$ sh scripts/mutants.sh --apply-all gates/rest-plaintext
+```
+
+*(result recorded in `REVIEW-r60-…`; all four RED, each GREEN before its mutation.)*
 
 Both are EFFECT mutants on the product, not edits to this unit. `docs/03` §3: a gate is not accepted until a
 recorded mutant makes it fail, and — the harder half — **a mutant reds by EFFECT, so it is EXECUTED, never
@@ -199,6 +236,12 @@ RED gate (`H-r38-4`): a red that goes redder certifies nothing. It is **OWED at 
 the fix**, and it is named above in §6 rather than left to be re-derived — `ComputeHalf.Destroy` → bare
 `os.RemoveAll`, the family's own historical defect, verbatim.
 
+> **DISCHARGED, r60.** The named mutant is written, executed and RED. **And the paragraph above it is now
+> false**: *"structurally there is no wrong line for a mutant to express"* was a property of the BROKEN
+> tree, not of the property — the fix gave the defect a line, and §6's fourth row is that line. The
+> sentences are struck rather than deleted because the reasoning was correct when it was written and the
+> lesson is in the transition, not in either endpoint.
+
 **What this arm does NOT cover, stated so it is not discovered later.** `24REST-P1`'s reach is all five
 halves; this arm calibrates its instrument on the compute root only. `ShredHalf` and `StagingHalf` are still
 graded on existence alone by every arm here, so either could be reduced to an unlink with this unit green.
@@ -209,4 +252,5 @@ Extending the descriptor instrument to them is a smaller job than authoring it w
 | date | change | reason |
 |---|---|---|
 | 2026-08-02 (S1) | created — G-REST-a, G-REST-b, G-REST-c; two mutants | the anti-snapshot half of SESSION-TRACKB-SEAL Session 1 |
+| 2026-08-03 (r60) | **AMENDMENT 2: §6 gains two `G-REST-d` mutants and the paragraph explaining why the second one is now writable; §7.1's "no mutant is recorded" note is discharged and its "no wrong line" claim struck.** No arm's assertion changed; no arm's code changed. | The acceptance of `24SPILL-P18`. The first mutant was named in advance by AMENDMENT 1 and is simply owed. The second exists because the fix changed what is expressible — argued by the builder in `H-P18-1`, adopted here. |
 | 2026-08-02 (r59) | **AMENDMENT 1: `G-REST-d` added (§7); §3's description of G-REST-a corrected; §6 records the owed mutant and the measured blindness.** No existing arm's assertion changed. | `24SPILL-P18` (HIGH), `24REST-P1` (MED), `24REST-P2` (LOW) — one defect at one seam, filed as three rows because their remediations differ. The unit's own detector could not see the class the family is made of, and its contract claimed a coverage it did not have. |

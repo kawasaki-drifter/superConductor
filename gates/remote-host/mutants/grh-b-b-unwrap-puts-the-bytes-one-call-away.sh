@@ -96,11 +96,16 @@ if ! git diff --quiet HEAD -- core/opaque/; then
     echo "mutant grh-b-unwrap: over-applied — core/opaque was modified" >&2
     exit 1
 fi
-#  - THIS MUTATION ONLY ADDS AND RE-WRITES TWO LINES; a wholesale rewrite would not be this defect.
+#  - THIS MUTATION IS THREE INSERTIONS AND ONE REWRITTEN LINE — the constructor's `return`. Everything else
+#    (the struct field, the Unwrap, the import) is a pure addition, which is exactly why the defect is easy
+#    to ship: nothing that already existed is removed, so a diff review sees only new code.
+#    [r52: this guard originally read `!= "2"` — the reviewer's own arithmetic, not measured, and it
+#    FAILED TO APPLY on the first pass. Measured at 1 and corrected. A mutant's self-check is code and is
+#    wrong as often as any other code.]
 d="$(git diff -U0 HEAD -- "${s}")"
 removed="$(printf '%s\n' "${d}" | grep -c '^-[^-]' || true)"
-if [ "${removed}" != "2" ]; then
-    echo "mutant grh-b-unwrap: the diff removes ${removed} line(s); this mutation replaces exactly 2:" >&2
+if [ "${removed}" != "1" ]; then
+    echo "mutant grh-b-unwrap: the diff removes ${removed} line(s); this mutation rewrites exactly 1:" >&2
     printf '%s\n' "${d}" >&2
     exit 1
 fi

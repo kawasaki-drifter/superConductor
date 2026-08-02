@@ -130,9 +130,16 @@ func noProxyTransport() *http.Transport {
 // filesystem. Prover pass 89 measured the two being different artefacts under one tag, end to end, with
 // §2.3 alive and fail-closed throughout and a `T1` producer envelope on the answer. The indirection this
 // sentence denied is exactly what the line does; what closes it is `BindStoreToEngine` in
-// `artefact_binding.go`, wired as the router's verify seam, which refuses BEFORE `Serve` returns a Session —
+// `artefact_binding.go`, wired into the router's TWO seams, which refuse BEFORE `Serve` returns a Session —
 // so by the time this method is reached, the claim is true because something made it true, not because a
 // comment said so. ⭐ A COMMENT IS NOT EVIDENCE.]
+//
+// [24LOADOUT-P5/-P6, 2026-08-02: AND THE CLAIM ABOVE IS BOUNDED, WHICH IS WHY IT IS NOT RE-STATED AS A
+// GUARANTEE. What the binding establishes at the far end is the engine's own REPORT of a manifest name,
+// re-established on every ask (`EstablishAtEngine`) but not deeper than the peer chose to answer. So the
+// tag this line hands the engine resolves in the engine's own store, and the appliance no longer claims the
+// roster tier for the tokens that come back — `router.Session.AttestedTier` is where that is decided and
+// why. The indirection is bounded and disclosed; it is not gone.]
 func (p *ollamaProvider) For(_ context.Context, s router.Session) (agent.Model, error) {
 	if s.Model.Name == "" {
 		return nil, fmt.Errorf("inference: session carries no model name — nothing to drive")

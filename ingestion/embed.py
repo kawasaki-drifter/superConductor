@@ -104,10 +104,14 @@ class _RefuseRedirect(urllib.request.HTTPRedirectHandler):
 # THE APPLIANCE'S DESTINATION IS THE SOCKET IT OPENS, NOT THE URL IT COMPOSED.
 #
 # OPEN-FINDINGS 24SPILL-P15 (HIGH), prover pass 87, gates/remote-host/CONTRACT.md §4e. What stood here was
+# this same assignment with `_RefuseRedirect()` as its ONLY argument — quoted in prose rather than
+# reproduced verbatim, and that is not fussiness: `gates/remote-host/mutants/grh-f-opener` anchors with a
+# SUBSTRING match on exactly that line, so a comment containing it is a line a mutant can bind to and
+# mutate INSTEAD of the code. Measured at b57 (H-b57-2). ⭐ COMMENTS ARE NOT EVIDENCE — and a comment that
+# quotes a mutant's anchor is worse than not evidence, it is BAIT. Nothing below spells this module's
+# opener-constructing call with its opening parenthesis for the same reason.
 #
-#     _OPENER = urllib.request.build_opener(_RefuseRedirect())
-#
-# and its comment said the opener was "covered by construction". It was — for REDIRECTS. `build_opener`
+# Its comment said the opener was "covered by construction". It was — for REDIRECTS. `build_opener`
 # replaces a default handler CLASS only when it is handed an instance of it, and keeps every other default;
 # the default set contains **ProxyHandler**. `ProxyHandler()` with no argument calls `getproxies()`, so an
 # ambient `http_proxy` re-targeted the connection BELOW the URL this module composed and BELOW the redirect
@@ -140,9 +144,10 @@ class _RefuseRedirect(urllib.request.HTTPRedirectHandler):
 # mapping is not None, so no proxy configuration of any kind is ever read, from anywhere. That is what
 # "removed at the client BY CONSTRUCTION" means: not a list of names refused, but no lookup performed.
 #
-# MEASURED, NOT REASONED (the skip is `isinstance(check, klass)` in build_opener):
-#     http_proxy=… build_opener(_RefuseRedirect())              -> ProxyHandler(proxies={'http': …})
-#     http_proxy=… build_opener(ProxyHandler({}), _Refuse…)     -> no ProxyHandler in the opener at all
+# MEASURED, NOT REASONED (the skip is `isinstance(check, klass)` in build_opener), with an ambient
+# http_proxy exported and the resulting opener's handler list read back:
+#     built with the refusing handler alone          -> ProxyHandler(proxies={'http': 'http://…'})
+#     built with an empty ProxyHandler ahead of it   -> no ProxyHandler in the opener at all
 # The empty handler installs no `<scheme>_open` method, so `add_handler` does not even retain it — the
 # opener that results is built from the handlers this client actually needs. THIS LINE IS LOAD-BEARING AND
 # IT LOOKS LIKE A NO-OP: deleting the `ProxyHandler({})` argument reinstates the default one silently.

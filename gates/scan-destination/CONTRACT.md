@@ -209,10 +209,13 @@ There is also a **false-GREEN** in the interface clearance itself (§8.2) — an
 delegates. It is not patched into `G-CELL-a` because `G-CELL-c` observes it by effect, which is strictly
 stronger than any edit to a census could be.
 
-### 8.5 `G-CELL-b` is RED at HEAD, and what it is red about
+### 8.5 What `G-CELL-b` was RED at HEAD about — and the false sentence this section used to carry
 
-`Store.Query` (`store.go:439`) scans the stored column `record.seq` into a `*int64` — measured this run as a
-destination `database/sql` composes the cell into. It is the **third** reader of that column; `85ccaf3b`
+*(r58 authored this section while the gate was red; `da262d3c` fixed the product and the gate is GREEN.
+Amendment 2, r59, corrects the paragraph marked below. The finding is the builder's — `H-S2-1`.)*
+
+`Store.Query` (`store.go:439`) scanned the stored column `record.seq` into a `*int64` — measured this run as
+a destination `database/sql` composes the cell into. It is the **third** reader of that column; `85ccaf3b`
 routed the other two (`walkChainFrom`, `carryRecord`) through `intCell`, on this reasoning, in its own
 commit message:
 
@@ -220,15 +223,44 @@ commit message:
 > stated by its SAFE SIDE exactly so a destination need not be individually proven exploitable to be made
 > safe — ⭐ a fix at one site is a hypothesis about a CLASS."*
 
-**The delivery, probed rather than assumed, because it bounds the severity.**
-`cmd/scd/worthalook.go:36` is the only production caller of `Store.Query` and it **drops** the error
-(`if err == nil { … }`), so nothing composed here reaches a channel today. This is a RULE finding, not a
-live spill — and that is precisely the argument the safe-side statement exists to refuse: `Store.Query` is
-exported, and its next caller is the class's next member.
+#### The delivery bound — WITHDRAWN, and what replaced it
 
-**No mutant is recorded for `G-CELL-b` in this round, deliberately.** A mutant cannot be written against a
-RED gate (`H-r38-4`) — a red that goes redder certifies nothing. It is OWED at the acceptance that follows
-the fix, and `REVIEW-r58-*.md` records the debt.
+> ~~*"`cmd/scd/worthalook.go:36` is the only production caller of `Store.Query` and it **drops** the error
+> (`if err == nil { … }`), so nothing composed here reaches a channel today."*~~
+>
+> **FALSE. Measured by the TRACKB-SEAL S2 builder (`H-S2-1`), through `httptest` against a real store, not
+> read:** `cmd/scd/main.go:719` (`handleTransparency`) is a **second** production caller and it does the
+> opposite of dropping the error — `http.Error(w, err.Error(), 500)`. A failing `Query` renders as the
+> HTTP response body `knowledge: query: sql: database is closed`. **The channel is not closed; it is the
+> app-facing API.**
+
+**What actually bounded it, measured (probe P1b): the SCHEMA.** `record.seq` is `INTEGER PRIMARY KEY
+AUTOINCREMENT`, a rowid alias, and SQLite enforces it as a real constraint rather than an affinity — an
+INSERT of a corpus-shaped string returns `datatype mismatch (20)` and stores nothing. So the verdict *rule
+finding, not live spill* survives, **for a completely different reason than the one this section recorded**,
+and the reason is the load-bearing half: a schema property one `ALTER TABLE` from ending, on a destination
+whose error text goes straight to an HTTP body. That is precisely the position the safe-side rule exists to
+refuse.
+
+> ⭐ **A DELIVERY PROBE IS A CENSUS, AND A CENSUS OF ONE IS THE SHAPE THIS UNIT EXISTS TO CATCH.** §8.4's
+> own law — *a census whose predicate excludes a member reports the class clean* — turned on the SEVERITY
+> ARGUMENT instead of on the perimeter. The bound was computed from an enumeration of callers, the
+> enumeration was short, and nothing in the unit re-derives it. `grep -rn '\.Query(' cmd/ services/ api/`
+> falsifies it in one line, and no arm of this gate runs that line.
+
+#### What this makes `G-CELL-c` (§8.3)
+
+`G-CELL-c` asserts that **no stored cell reaches the error text of any exported read**, wherever that text
+is later handed to. That property is indifferent to which channel exists this week, so it is the only arm of
+this unit whose reach does not depend on a caller census being complete. **A destination census plus a
+channel-specific severity argument are two things that can each be right while the pair is wrong** — the
+`c` arm is the one that does not have that shape. (Builder's `H-S2-3`, adopted: `cmd/scd` composes
+`err.Error()` into an operator-visible channel at 34 sites, and both exported store reads are among them —
+`handleLibrary:708` for `Retrieve`, `handleTransparency:721` for `Query`.)
+
+**The mutant OWED here is now recorded** (`gcell-b-the-third-reader-goes-back-to-int64`): a mutant could not
+be written while the gate was red (`H-r38-4`), and `REVIEW-r58` booked the debt at the acceptance that
+follows the fix. This is that acceptance.
 
 ## 7. Change log (`docs/06` §3)
 

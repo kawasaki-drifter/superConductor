@@ -205,7 +205,13 @@ func TestGCELLb_EveryStoredCellDestinationIsOnTheMeasuredSafeSide(t *testing.T) 
 		case k.leaked:
 			mark = "***DISCLOSES THE CELL***"
 		case !k.errored:
-			mark = "accepted the value (no error at all)"
+			// NOT THE SAME KIND OF CLEAN AS `string`, and the matrix must not let them read alike
+			// (builder's `H-S2-4`, adopted r59). `string` is clean because the conversion SUCCEEDS and
+			// composes nothing; `any` is clean because a scan into it CANNOT FAIL, so there is no error
+			// text for the cell to be composed into — the cell lands in the destination and whatever the
+			// caller does with it two frames up is outside this census entirely. Cleared, and cleared for
+			// a reason that does not generalise past the composition. `G-CELL-c` is what covers it.
+			mark = "accepted it — CLEAN BY NOT FAILING (⚠️)"
 		}
 		iface := ""
 		if k.isScanner {
@@ -224,7 +230,11 @@ func TestGCELLb_EveryStoredCellDestinationIsOnTheMeasuredSafeSide(t *testing.T) 
 		"      sql.Null* type above implements sql.Scanner. A gate that FAILED when one of them stopped\n"+
 		"      leaking would be a gate defending the defect (CONTRACT §4's own rule), so the failure below\n"+
 		"      is not about this count — it is that NOTHING is cleared for belonging to that interface.\n"+
-		"      The census clears a type only if THIS RUN measured THAT TYPE clean.",
+		"      The census clears a type only if THIS RUN measured THAT TYPE clean.\n\n"+
+		"  ⚠️  AND `CLEAN BY NOT FAILING` IS NOT THE SAME CLEARANCE AS `clean`. A destination marked so —\n"+
+		"      `any` — is cleared because the conversion cannot error, so nothing is composed HERE. The cell\n"+
+		"      still arrives, and this census stops at the composition. It is `G-CELL-c`, which drives every\n"+
+		"      exported read by effect, that covers what a later frame does with it.",
 		km.String(), scannerLeaks)
 
 	// --- CLAUSE 1 — ANTI-VACUITY ON THE MEASUREMENT. ----------------------------------------------
@@ -303,12 +313,17 @@ func TestGCELLb_EveryStoredCellDestinationIsOnTheMeasuredSafeSide(t *testing.T) 
 		"KEY is genuinely enforced by SQLite today: the rule is stated by its SAFE SIDE exactly so a\n"+
 		"destination need not be individually proven exploitable to be made safe — a fix at one site is a\n"+
 		"hypothesis about a CLASS.\"* The class has a member that fix did not reach, in a different file.\n\n"+
-		"THE DELIVERY, STATED HONESTLY BECAUSE IT BOUNDS THE SEVERITY. Probed at the caller, not assumed:\n"+
-		"`cmd/scd/worthalook.go:36` is the only production caller of `Store.Query`, and it DROPS the error\n"+
-		"(`if err == nil { … }`) — so this destination's composed text reaches no channel today. That is why\n"+
-		"this is a rule finding and not a live spill, and it is exactly the argument the frozen rule exists to\n"+
-		"refuse: `Store.Query` is EXPORTED, its next caller is the class's next member, and `24SPILL-P4`,\n"+
-		"`24SPILL-P7` and the record path itself each became live between one round and the next.\n\n"+
+		"THE DELIVERY. DO NOT BOUND THIS FROM A CALLER COUNT — THIS GATE ONCE DID, AND THE COUNT WAS WRONG.\n"+
+		"The superseded sentence read: *`cmd/scd/worthalook.go:36` is the ONLY production caller of\n"+
+		"`Store.Query`, and it DROPS the error, so this reaches no channel today.* MEASURED FALSE (builder\n"+
+		"`H-S2-1`, httptest against a real store): `cmd/scd/main.go:719` (handleTransparency) is a SECOND\n"+
+		"caller and does `http.Error(w, err.Error(), 500)` — the composed text, verbatim, into an HTTP body.\n"+
+		"⭐ A DELIVERY PROBE IS A CENSUS, AND A CENSUS OF ONE IS THE SHAPE THIS UNIT EXISTS TO CATCH.\n"+
+		"What bounds a destination here is a SCHEMA fact if it is anything (`record.seq` is a rowid alias, and\n"+
+		"SQLite refuses text in it outright: `datatype mismatch (20)`) — one ALTER TABLE from ending, which is\n"+
+		"exactly the argument the frozen rule exists to refuse: `Store.Query` is EXPORTED, its next caller is\n"+
+		"the class's next member, and `24SPILL-P4`, `24SPILL-P7` and the record path itself each became live\n"+
+		"between one round and the next.\n\n"+
 		"WHAT MAKES A DESTINATION GREEN HERE. Its Go type was MEASURED CLEAN in this same process, this same\n"+
 		"run, against this same driver (the matrix above) — or it is a `sql.Scanner` DECLARED IN\n"+
 		"`services/knowledge`, whose behaviour is not asserted here but driven by effect in `G-CELL-c`.\n"+

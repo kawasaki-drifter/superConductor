@@ -2916,3 +2916,80 @@ as a finding. **Unreachable-by-prover, stated:** whether a field-deployed Ollama
 `/v1/chat/completions` — a claim about a third-party binary's behaviour across versions, which I cannot bound
 from here. Toolchain go1.26.4, all verdicts RUN not READ. `/tmp/p84` destroyed, no spawned process outlived
 the pass. See `AUDIT-FINDINGS-2026-08-01-PROVER84.md`.
+
+## 2026-08-02 — PROVER PASS 85 (`353b04ad`, out-of-loop, unit = reviewer round **r51** + builder round **b54**)
+
+**TWO OPEN FINDINGS, BOTH MED, BOTH INSIDE THE UNIT ACCEPTED THIS ROUND.**
+
+**`24SPILL-P11` — THE WITHHOLDING PERIMETER IS DRAWN ONE LINE TOO LOW, AND THE HOST CHOOSES WHICH SIDE OF IT
+ITS BYTES ARRIVE ON.** b54's boundary comment (*"FROM HERE DOWN EVERY BYTE IS THE HOST'S, AND NONE OF THEM IS
+RENDERED INTO AN ERROR"*) is at `services/inference/ollama.go:185`; the leak is at `:182`. The reason both
+clients give for why that line is safe — `services/guard/content_ollama.go:36`, *"`http.Client`'s own
+`*url.Error` **carries the request URL**"* — names one field. **A `*url.Error` carries `.URL` AND `.Err`, and
+`net/http` fills `.Err` with bytes it read off the socket.** MEASURED through both real constructors against
+a raw `net.Listen` host that echoes the appliance's own request in a MALFORMED reply: **508 B / 522 B of the
+mission text and request body verbatim, on BOTH clients — and UNCAPPED, 60 000 host-chosen bytes arriving
+intact (product error = host line + 203 B).** **THE CONTROL IS INSIDE THE PROBE AND IT BITES:** the same
+harness, same run, on a malformed chunked body and a non-JSON 200 → the withheld form on both clients. So
+`hostFailure`/`guardHostError` do exactly what r50 and b54 claim — **what is measured is that the HOST
+decides which path its bytes travel on.** Both clients leaking is the finding, not a harness bug: pass 84's
+*a leak where the control also leaks is a harness bug* does not apply when a positive control in the same
+run shows the withholding biting. **WHY IT WAS INVISIBLE: `G-RH-b` DRIVES EVERY ROSTER ENTRY AGAINST AN
+`httptest.NewServer`, AND AN `httptest.Server` IS A CORRECT HTTP SPEAKER — the fixture is structurally
+incapable of emitting a response the PARSER rejects, and the leak lives entirely inside the parser's error.**
+REACH, traced not assumed: `verbs.go:220` SSE, no record write and no logger on the leg — `-P9`'s channel,
+not the durable one, and not inflated. What earns the row is that it is uncapped where `-P9` measured 1130 B,
+that it carries **no type discrimination at all** (b54's own comment argues the withholding must be carried
+by the TYPE at the SOURCE *so every future renderer gets the withheld form* — and `:182` returns a bare
+wrapped `*url.Error`, so **the fix's own rationale applies to the line above it and was not applied there**),
+and that its precondition is the one b52's `CheckRedirect` was accepted on eleven commits ago.
+
+**`24SPILL-P12` — THE CENSUS THAT MAKES THE ROSTER MEAN "ALL OF THEM" MATCHES SYNTAX.** `G-RH-a`'s CONTRACT
+§2 claims it *"finds every construction of an outbound HTTP client"*. **THE LINKER CHOOSES ONLY THE PACKAGE
+SET**; inside a package the detector is a hand-rolled matcher over four shapes. Planted one at a time in
+`services/knowledge`: **`&http.Client{}` → FAIL (positive control) · `new(http.Client)` → ok · a
+package-level `var zeroClient http.Client` → ok** — and both escapes are measured to be real clients that
+**silently follow a peer-chosen redirect** (`err=<nil>`), i.e. exactly the `24SPILL-P10` defect. **A
+DETECTOR'S MUTANT IS DRAWN FROM THE DETECTOR'S OWN VOCABULARY**, so `grh-a-a-third-client-nobody-drives.sh`
+can only prove the detector sees what it sees. This is `G-DUR-a`'s defect one level up — pass 84 found a gate
+whose IMPORT LIST was its perimeter, this is a gate whose SYNTAX LIST is its perimeter, in the unit authored
+to close exactly that. **LATENT and graded as such** (no client in the tree uses either shape; `G-RH-a` is
+green at HEAD and green correctly); its reach profile is `24SPILL-P9`'s before pass 84 measured it. Routed
+**OPEN · REVIEWER**, since the defect is the gate.
+
+**TRIPWIRES.** Seal fails closed **HELD** (`provision-reopen`, `provision-dek`) · sandbox denies network
+**HELD BY ENFORCEMENT** — executed through the real `sandbox.NewRunner()` against a live listener reachable
+from outside the sandbox in the same second; the job got `tcp denied: PermissionError | http denied: URLError`
+and the listener received nothing · provenance never launders **HELD** (`L4/l41`, `L4/l42`) · record
+append-only **HELD** (`L5`, `record-wiring`, `retraction`) · no unauthenticated loopback file read **HELD**
+(`verbs`, `wire`). Spill surface re-checked green (`knowledge-spill`, `durable-channel`, `guard-output`).
+**Two reds seen, NEITHER a regression:** `L1.3`'s `TestG13m` is the committed-RED gate (`H-r38-4`), and
+`L2.3`'s `G-L23t`/`G-L23v` failed on an unbuildable `hdiutil` RAM-scratch fixture in the clone — the gates
+fail-CLOSED on that, which is right, so **the orphan-scratch sweep is marked unreachable-by-prover this
+pass** (no fixture volume leaked; verified). `G13e` remains unreachable in any `/tmp` clone by construction.
+
+**CLEARED (7):** `24SPILL-P10`'s `CheckRedirect` holds on its own axis and composes with the withholding arm
+· all three `hostFailure` arms measured withheld on both clients, and `H-r51-1`'s one-byte `json.SyntaxError`
+leak is genuinely closed · the `opaque` handle is keyed per-process, so it is not a cross-boot oracle · the
+census's `vanished` direction is real and reached · `spikes/ground-probe` is out by the linker, not by excuse
+· `go.mod` ships no third-party HTTP client (an assumption with a shelf life) · proxy env is not a live
+egress while the endpoint is loopback, **but becomes one the day it is configured off-loopback** — filed as
+an observation, not a row, because the destination is then the box's own environment and not a remote peer.
+
+**PROBE CLASSES (6):** **⭐ FALSIFY A FIXTURE'S EXPRESSIVE RANGE, NOT THE PRODUCT (new — produced §1: ask of
+every behavioural gate *what can the fake NOT say?* An `httptest.Server` cannot speak HTTP badly; the arms a
+fixture is structurally incapable of producing are the arms with no gate over them, and they are findable
+from the fixture's TYPE alone, before reading a line of product)** · **⭐ A DETECTOR'S MUTANT IS DRAWN FROM
+THE DETECTOR'S OWN VOCABULARY (new — produced §2: when a gate is a census/grep/AST matcher, falsify it with a
+member drawn from the underlying grammar, never from the detector's `switch`)** · census the class's
+MEMBERSHIP, not only its predicate (pass 84's law, re-run one level up — on the census itself) · test the
+property a COMMENT asserts · falsify by an ADJACENT CONTROL (every measurement ran both clients in one
+process, one second, each leak arm beside its withheld arm) · tripwire by ENFORCEMENT, never by assertion.
+⚠️ *Coverage: §4b's full intent pass NOT run (pass 80 ran it; slower cadence) — but I ran its self-check,
+re-reading `docs/00`'s transmit row and §1 FROM THE FILE before grading, and my working summary had not
+drifted.* **I deliberately did NOT re-run r51's mutant certifications or b54's own 3/3** — that is the loop's
+evidence, and the prover agreeing with the loop is the failure this role exists to avoid. Findings rate did
+not fall (2 findings, 2 new classes). **Unreachable-by-prover, stated:** whether a field Ollama build ever
+emits malformed HTTP or a 3xx (same limit as pass 84); `L2.3`'s RAM scratch this pass; `G13e` in any clone.
+Toolchain go1.26.4, all verdicts RUN not READ. `/tmp/p85` destroyed, no spawned process outlived the pass.
+See `AUDIT-FINDINGS-2026-08-02-PROVER85.md`.

@@ -65,23 +65,59 @@ fi
 
 # ---- 1. preflight: Ollama up, models resident -----------------------------------------------------------
 #
-# `--noproxy '*'` ON EVERY curl IN THIS FILE (OPEN-FINDINGS 24SPILL-P15, the fourth language). curl honours
-# `http_proxy`/`HTTP_PROXY` and does NOT exempt loopback, exactly as Python's urllib does not and Go's
-# transport does — so an ambient proxy variable on the operator's shell re-targets these requests while the
-# URL this script composed from the appliance's own configuration is obeyed as a STRING. Two of the three
-# carry the appliance's own BEARER TOKEN in a header (${tok}, read from .run/token), which would then be
-# handed to a host nothing in this tree named. `--noproxy '*'` is "no proxy for any host", read by curl
-# itself: it is the same shape as `ProxyHandler({})` in ingestion/embed.py and `Proxy: nil` in the two Go
-# clients — removed AT THE CLIENT, never by curating the variable names the client might read.
+# WHERE EVERY curl IN THIS FILE GETS ITS DESTINATION (OPEN-FINDINGS 24SPILL-P15 and 24SPILL-P16). The URL
+# below is composed from the appliance's own configuration, and the appliance's guarantee is about the
+# SOCKET, not about the string: docs/00 §4's transmit row is "Nothing leaves the box." Two of these calls
+# carry the appliance's own BEARER TOKEN in a header (${tok}, read from .run/token) and one carries the
+# operator's question in its body, so a destination that moves under any of them hands those to a host
+# nothing in this tree named.
 #
-# THIS SITE IS IN NOBODY'S CENSUS AND I FOUND IT BY LOOKING (H-b57-1). `G-RH-a` computes its perimeter from
-# `go list -deps` + `go/ast` and `G-RH-g` extends it across the Go/Python boundary; a shell script that
-# shells out to curl is a fifth language and no gate in this tree can form the question about it.
+# Two channels, and they are not the same kind of thing.
+#
+#   -q, FIRST on every invocation (24SPILL-P16). It makes the call perform NO configuration-file lookup at
+#   all. It is deliberately not one more refusal to add to a list: curl chooses a destination from a config
+#   file by several keywords, of which `connect-to` is only the one that was measured moving these exact
+#   lines, and the file's LOCATION is itself an environment variable — so neither a strip-list at a spawn
+#   site nor a flag-per-keyword here can enumerate the channel. Consulting nothing is what closes it, and
+#   it closes the keywords a future curl adds at the same time. This is the same argument this appliance
+#   already uses at three other clients; b57 wrote that the four fixes were the same shape, and pass 88
+#   MEASURED that they were not. Three performed no lookup. This one refused one knob. Now it looks up
+#   nothing.
+#
+#   --noproxy '*' (24SPILL-P15). A separate channel with no config file in it: curl honours the ambient
+#   proxy variables and does NOT exempt loopback, exactly as Python's urllib does not and Go's transport
+#   does. This says "no proxy for any host" to curl itself — never-proxy at the client, which is what
+#   `Proxy: nil` is in the two Go clients. -q does not cover it and it does not cover -q.
+#
+# THESE SITES WERE IN NOBODY'S CENSUS AND b57 FOUND THEM BY LOOKING (H-b57-1). `G-RH-a` computes its
+# perimeter from `go list -deps` + `go/ast` and `G-RH-g` extends it across the Go/Python boundary; a shell
+# script that shells out is a fifth language, and until `G-RH-i` no gate in this tree could form the
+# question. That gate now censuses these invocations out of this file and drives each one, so a call added
+# here tomorrow is covered the day it lands rather than the day someone remembers it.
 say "Preflight: checking Ollama at ${ollama_root}"
-curl -s --noproxy '*' --max-time 5 -o /dev/null "${ollama_root}/api/version" \
+curl -q -s --noproxy '*' --max-time 5 -o /dev/null "${ollama_root}/api/version" \
   || die "Ollama is not reachable at ${ollama_root}. Start it (ollama serve), then re-run."
 
-resident="$(ollama ls 2>/dev/null)"
+# THE RESIDENCY QUESTION IS ASKED OF THE HOST THE APPLIANCE RESOLVED (OPEN-FINDINGS 24SPILL-P17). This
+# used to run `ollama ls`, and that program reads OLLAMA_HOST — Ollama's own variable, which this launcher
+# never set for it. So the line above asked ${ollama_root} whether it was ALIVE and the line here asked a
+# host the appliance never named whether the content-refusal layer's weights were present: check-then-use
+# across two different objects, and not even the same name. cmd/scd/endpoint.go's "there is one resolution
+# and every half obeys it" is true of every half this tree COMPILES and was false of the one it INVOKES —
+# a perimeter computed over the files a repository contains cannot see a program it merely runs.
+#
+# The fix is to stop invoking it. `ollama ls` is itself a client of /api/tags, so the answer is identical
+# and it now comes from the endpoint the appliance resolved, over the same client, with the same
+# destination discipline as every other call in this file. It fails CLOSED and LOUD: a body this launcher
+# cannot read is a refusal to boot, never a silent "nothing is resident" (docs/04: a control that reports
+# a clean result it did not compute is a fake control).
+tags="$(curl -q -sf --noproxy '*' --max-time 8 "${ollama_root}/api/tags")" \
+  || die "could not read the resident-model list from ${ollama_root} (it answered the version probe, but /api/tags did not). Refusing to decide residency from anywhere else."
+case "${tags}" in
+  *'"models"'*) ;;
+  *) die "${ollama_root} answered /api/tags with a body this launcher cannot read as a model list. Refusing to treat an unreadable answer as 'nothing is resident'." ;;
+esac
+resident="$(printf '%s' "${tags}" | tr ',' '\n' | sed -n 's/.*"name"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p')"
 # The reason-model residency check is a corollary of self-provisioning from ${model} (step 3). When the
 # caller/operator hands in a loadout via SC_LOADOUT (24LOADOUT-P1 fix a), run.sh does NOT provision from
 # ${model}, so requiring ${model} resident would wrongly block a legitimate loadout that attests other
@@ -95,10 +131,10 @@ resident="$(ollama ls 2>/dev/null)"
 # (guard is passed via env at launch regardless of the loadout).
 if [ -z "${SC_LOADOUT:-}" ]; then
   printf '%s\n' "${resident}" | grep -q "^${model}\b" \
-    || die "reason model '${model}' is not resident. Pull it first:  ollama pull ${model}"
+    || die "reason model '${model}' is not resident at ${ollama_root}. Pull it first:  ollama pull ${model}"
 fi
 printf '%s\n' "${resident}" | grep -q "^${guard}\b" \
-  || die "guard model '${guard}' is not resident. Pull it first:  ollama pull ${guard}  (the content-refusal/redaction layer needs it, docs/01 6)"
+  || die "guard model '${guard}' is not resident at ${ollama_root}. Pull it first:  ollama pull ${guard}  (the content-refusal/redaction layer needs it, docs/01 6)"
 if [ -z "${SC_LOADOUT:-}" ]; then
   say "Ollama up; reason='${model}', guard='${guard}' both resident."
 else
@@ -184,7 +220,7 @@ done
 # ---- 7. sanity: the box is up AND can actually SERVE the loadout it came up with -------------------------
 tok="$(cat "${root}/.run/token")"
 # 7a. cheap liveness: an authenticated no-model read answers (the daemon is wired and reachable).
-code="$(curl -s --noproxy '*' --max-time 8 -o /dev/null -w '%{http_code}' "${addr}/v1/worthalook" -H "Authorization: Bearer ${tok}" || echo 000)"
+code="$(curl -q -s --noproxy '*' --max-time 8 -o /dev/null -w '%{http_code}' "${addr}/v1/worthalook" -H "Authorization: Bearer ${tok}" || echo 000)"
 [ "${code}" = "200" ] || say "note: /v1/worthalook returned ${code} (the daemon is up; investigate if this isn't 200)."
 
 # 7b. real serve probe (24LOADOUT-P2). The no-model read above proves the daemon is UP, never that it can
@@ -198,7 +234,7 @@ code="$(curl -s --noproxy '*' --max-time 8 -o /dev/null -w '%{http_code}' "${add
 # probing it would only add a model generation to every default `just run`.
 if [ -n "${SC_LOADOUT:-}" ]; then
   say "Serve probe: confirming the honoured loadout can actually serve (§2.3 is a serve-time act)"
-  ask_code="$(curl -s --noproxy '*' --max-time 90 -o /dev/null -w '%{http_code}' \
+  ask_code="$(curl -q -s --noproxy '*' --max-time 90 -o /dev/null -w '%{http_code}' \
     -X POST "${addr}/v1/ask" \
     -H "Authorization: Bearer ${tok}" \
     -H 'Content-Type: application/json' \

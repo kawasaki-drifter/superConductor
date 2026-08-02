@@ -1,6 +1,7 @@
 # REPORT — `24LOADOUT-P5` · `-P6` · `-P7` · `gates/artefact-attestation` GREEN 3/3
 
-*Builder round b60. Parent `c68e31db` (REVIEW r57). Commits `d722d75f`, `caab00cd`, `8928f911`, `98261c76`.*
+*Builder round b60. Parent `c68e31db` (REVIEW r57). Commits `d722d75f`, `caab00cd`, `8928f911`, `98261c76`,
+`07903507`, `af1e5f49`.*
 ***No `gates/` file was written.*** `git diff --name-only c68e31db..HEAD | grep -c '^gates/'` → `0`.
 
 ---
@@ -83,6 +84,18 @@ nothing here is satisfied by an appliance that stopped functioning.
 `provision-reopen` · `bounded-read`. `go build ./... && go vet ./...` clean; `go test ./...` clean; verified
 in a fresh `/tmp` clone of `HEAD`.
 
+### The whole exam, and the DELTA rather than the exit code
+
+`go test -tags gate ./gates/...` in two `/tmp` clones — `60dda4f1` and this round's HEAD — differenced on the
+failing set, because the tree-wide target is red before and after any normal pass and the exit code says
+nothing.
+
+| Unit | at `60dda4f1` | at HEAD | reading |
+|---|---|---|---|
+| `gates/artefact-attestation` | **RED** (`G-AA-a`) | **GREEN** | the delta this round bought |
+| `gates/antipattern` `A03` | RED, **14 symbols** | RED, **the same 14, byte-identical** | the committed-RED governance ledger. **My seven new exports all have production callers**; the ledger did not grow. |
+| `gates/superd`, `gates/L2.3` | 2 failures | 4 failures | **NOT a regression — MY OWN MISTAKE, named in `H-b60-12`.** Both units spawn real processes and mount real devices, and I ran the two sweeps CONCURRENTLY. **Re-run ALONE at HEAD: `gates/superd` `ok 14.779s`, `gates/L2.3` `ok 26.661s`.** |
+
 ---
 
 ## 3. THE ROT THIS DIFF CAUSED — MEASURED, NOT ESTIMATED, AND TWO-THIRDS OF IT UNDONE
@@ -121,6 +134,12 @@ over-apply.
 
 **I did not repair any of them: mutants are `gates/`.** `gates/STORE`'s two are not mine and were already
 rotted at `60dda4f1`; I am reporting them because nobody else has.
+
+**Two later commits are comment-only** (`07903507`, `af1e5f49`) — `verbs_prod.go` said `BindStoreToEngine`
+*"returns the router's §2.3 step-(2) seam"*, which it no longer does, and `ollama.go`'s struck-comment block
+claimed the indirection was closed without saying to what DEPTH. **Both re-verified after: the rot set did
+not move**, over every unit whose mutants name either file (`STORE`, `artefact-binding`, `durable-channel`,
+`remote-host`).
 
 ---
 
@@ -192,6 +211,12 @@ rotted at `60dda4f1`; I am reporting them because nobody else has.
   prose is for the operator reading one row. If the record's size matters more than that, the sentence is one
   constant to shorten — but I would not drop it, because `tier: "unattested"` without it is a word nobody can
   act on.
+- **`H-b60-12` — I RAN TWO FULL `./gates/...` SWEEPS AT ONCE AND MANUFACTURED TWO FAILURES.** `gates/superd`
+  spawns and kills a real supervised process; `gates/L2.3` mounts and sweeps real devices. Run concurrently
+  in two clones on one box they collide, and the output reads exactly like a regression in the units most
+  expensive to diagnose. **This is r56's ⚠️ *ONE TREE-MUTATING COMMAND AT A TIME* in a different costume**,
+  and a comparison sweep is tree-mutating in every sense that matters. **Re-run serially and alone, both are
+  green at HEAD.** Worth a standing line for whoever next differences the exam.
 - **`H-b60-11` — I did not run the tree-wide census (`just mutants`).** I ran `--verify-applies`, one
   invocation per unit, on a clean `/tmp` clone, over **every unit whose mutants name a file this diff
   touches** (computed by grepping the mutant scripts for the nine changed paths: `L1.1`, `L1.3`, `L2.1`,

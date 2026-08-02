@@ -34,6 +34,7 @@ trusted, is §2, and it is the whole point of this unit.
 | **`G-RH-d`** | **THE HOST DOES NOT CHOOSE WHICH SIDE OF THE PERIMETER ITS BYTES ARRIVE ON.** For every client on the roster: a well-formed reply and a MALFORMED one, from the same host in the same run, produce errors equally free of the host's bytes. Added at r52 for `24SPILL-P11`; see §4a. |
 | **`G-RH-e`** | **A PERFECTLY WELL-FORMED REPLY DOES NOT CARRY THE HOST'S BYTES INTO AN ERROR EITHER.** For every client on the roster: a valid `307` whose `Location` is a valid header line and an invalid URL — an error `net/http` composes ABOVE the transport and above the redirect policy. Added at r53 for `H-b55-1`; see §4b. |
 | **`G-RH-f`** | **THE THIRD CLIENT, DRIVEN THROUGH THE SHIPPED ROUTE THAT REACHES IT.** The real daemon, the real token-gated `/v1/provision/ingest`, the real interpreter and the real pipeline, against a fake embed host: no host bytes in what the operator is shown, no peer-chosen destination, no destination chosen by the ambient environment — and the ordinary path still works. Added at r53 for `24SPILL-P13`/`24SPILL-P14`; see §4c. |
+| **`G-RH-h`** | **THE DESTINATION IS THE SOCKET, NOT THE STRING.** With every value the appliance names held constant and only a name the appliance never mentions varied, the host that receives the appliance's outbound bytes is the host its own resolution named — at both shipped spawn sites. Added at r54 for `24SPILL-P15`; see §4e. |
 | **`G-RH-g`** | **THE CENSUS SPANS THE LANGUAGE BOUNDARY.** Every seam a shipped command spawns is on a roster or declared, with `exec.Command` sites as the join; and every interpreted source file the repo ships that trips its own language's outbound trigger belongs to a seam somebody accounted for. Added at r53 for `24SPILL-P14`; see §4d. |
 
 ## 2. WHY THIS IS A CENSUS UNIT, AND WHAT PASS 84 MEASURED ABOUT THE ALTERNATIVE
@@ -271,6 +272,66 @@ request, the pinned host received nothing BY CONSTRUCTION, and a second red woul
 counted twice — which is how a mutant comes to red a clause it never touched (`H-b55-7`, measured on this
 unit). RE-READ THE FAILING LINE is only possible if the lines are separable.
 
+## 4e. `G-RH-h` — the destination is the SOCKET, not the STRING (`24SPILL-P15`, added r54)
+
+> `24SPILL-P15` — **THE APPLIANCE'S PIN NAMES A URL AND `urllib` CHOOSES THE SOCKET.** […] b56's claim is
+> *"one endpoint, spelt the same way on both sides of the language boundary"* — true of the STRING, false
+> of the DESTINATION. […] **FIX SHAPE:** *the appliance's destination is the SOCKET it opens, not the URL
+> it composes — for every outbound client it ships, in every language, the host that receives the bytes
+> must be the host the single resolution named, under any ambient environment and any box-level network
+> configuration; re-targeting below the call site is removed AT THE CLIENT BY CONSTRUCTION, never by
+> curating the values it might read.*
+
+**EVERY OTHER ARM IN THIS UNIT IDENTIFIES A HOST BY THE ENDPOINT THE APPLIANCE CONFIGURED, AND THAT IS WHY
+NONE OF THEM COULD FORM THIS QUESTION.** `G-RH-b`/`-d`/`-e` hand a URL to a production constructor and read
+the error. `G-RH-c` and `G-RH-f` compare a CONFIGURED host against a PEER-NAMED one. All five are questions
+about which *name* the appliance obeyed — and here the appliance obeys the right name, composes the right
+URL, and the connection lands somewhere else. **A destination that moves while no named value changes is
+outside the question this unit was built to ask.**
+
+**AND `G-RH-g` IS NOT AT FAULT, WHICH IS THE LAW WORTH CARRYING.** The census is complete and correct:
+`ingestion/embed.py` is a known, rostered, outbound-capable seam, and `grh-g-fourth` would catch a fourth.
+⭐ **A COMPLETE CENSUS OF ORIGINS SAYS NOTHING ABOUT DESTINATIONS.** Membership was the r51–r53 lesson three
+times over; this is the axis at right angles to it.
+
+⭐ **A CLEARED PROBE IS CLEARED FOR A CENSUS, AND THE CENSUS MOVES.** Prover pass 85's C7 cleared proxy
+egress for this product, and it was **CORRECT** — for the two Go clients, whose `useProxy` exempts loopback.
+Pass 86 then admitted a third client in a language with no such exemption, and nothing in this loop re-runs
+a prover's CLEARED column. A gate is the only thing that does.
+
+**SO WHAT THIS GATE HOLDS CONSTANT IS THE POINT OF IT.** The pin, the alias and the model are held exactly
+as `G-RH-f` holds them; the only thing that moves is a name the appliance never mentions. **`G-RH-f` was
+amended at r54 to STRIP the proxy names** for the same reason — until then it did not carry them, so on a
+box with an ambient `http_proxy` every one of its arms went to the proxy and clause 0/a reported the fixture
+reached zero times. **A gate must hold constant every channel it does not vary, and the one it does not vary
+belongs to a gate that does.**
+
+| clause | |
+|---|---|
+| **0/a — THE PIPELINE MUST ACTUALLY RUN** | `G-RH-f` clause 0/a, and not duplication: every assertion here is about WHICH of two listeners received a request, and a run that reached neither satisfies "the proxy got nothing" for free. The control is the ordinary run with nothing varied. |
+| **0/b — THE CHANNEL MUST BITE, IN THIS LANGUAGE, ON THIS BOX, FOR THIS SPELLING** | **This is the whole gate.** Whether an ambient proxy variable diverts a LOOPBACK request is a property of the interpreter and the box, not of this repository — Go's own `useProxy` exempts loopback, so a reader who assumed the same of Python would author a gate that is green everywhere and measures nothing. A bare interpreter, no product code, is pointed at the arm's own engine URL under the arm's own environment, and the PROXY must be the listener that hears it. `G-RH-d` clause 0's law, at the channel instead of at the fixture. |
+| **1 — SOMETHING MUST HAVE BEEN REACHED** | Keyed on *either* listener, deliberately, NOT on the pinned host: at HEAD the pinned host receives nothing and **that is the finding**, so a clause 1 keyed on it would `t.Fatalf` over the defect and report it as the exam's own breakage. `G-RH-f` arm 4 makes the identical split. |
+| **the property** | The ambient-proxy host received 0 requests, 0 body bytes, and not the mission text. Three detectors for `G-RH-c`'s reason, and here the body one is the *live* one: unlike the redirect arm — where Python converts POST to GET and drops the body — **a proxy forwards the POST body verbatim**, so the mission corpus itself leaves the box. |
+| **2 — AND THE APPLIANCE MUST STILL WORK** | Speaks only when the clause above is silent (`H-b55-7`). Refusing to run whenever a proxy variable is present is the cheapest green and it is the appliance switched off (`docs/00` §3): `http_proxy` is ambient on ordinary corporate machines, and an operator who cannot ingest a corpus there has lost the product, not been protected by it. |
+
+**THE THIRD ARM IS THE SECOND SPAWN SITE, AND IT IS WHAT MAKES THE FIX SHAPE GATEABLE.** Arms 1 and 2 go
+through `POST /v1/provision/ingest`, whose handler composes the child's environment — so both are satisfied
+by adding the proxy names to that site's strip list. **That fix is a curated list of the values the client
+might read, which the row's fix shape refuses by name**, it is `24SPILL-P12`'s law pointed at an environment,
+and it is FALSE at `scripts/run.sh:139`, which composes nothing. Arm 3 drives `scripts/ingest.sh` directly:
+same seam, same pin, same corpus, a spawn site that is equally shipped. This also closes `H-b56-8`'s
+"censused but driven by nothing" for this property, and only for this property.
+
+**TWO SPELLINGS, AND THE SECOND IS NOT PADDING.** `http_proxy` and `HTTP_PROXY` were both MEASURED live by
+the prover and both are asserted; `ALL_PROXY`/`all_proxy` were measured NOT to divert and are **not**
+asserted. The gate does not demand a fix against names nobody has shown to matter — but two spellings is
+what makes "strip the one I know" fail.
+
+**What `G-RH-h` does NOT assert:** any mechanism (an opener built from the handlers the client needs, an
+explicitly empty proxy configuration, a connection to a resolved address — all green); that the appliance
+must REFUSE to run under a proxy (clause 2 refuses that reading); anything about the two Go clients (§7);
+and nothing whatever about `ALL_PROXY`, `no_proxy` or a system-configured proxy (§7).
+
 ## 4d. `G-RH-g` — the census across the language boundary (`24SPILL-P14`, added r53)
 
 **THIS IS `G-RH-a`'S OWN DEFECT, IN THE UNIT AUTHORED TO CLOSE EXACTLY THIS SHAPE, FOR THE THIRD TIME:**
@@ -400,6 +461,25 @@ They fail separately, and each is satisfiable without the others:
   inversion, and it is deliberate:** `24SPILL-P12` measured the alternative — a rule that asks HOW the
   client was constructed is fail-OPEN on every construction its author did not think of, and two ordinary
   ones walked past.
+- **THE TWO GO CLIENTS UNDER AN AMBIENT PROXY (`G-RH-h`, r54). Declared, not covered, WITH ITS MEASURED
+  REASON.** Go's `net/http` resolves proxies through `httpproxy.Config`, which **exempts loopback** — the
+  prover measured `go http://127.0.0.1:11434/… -> DIRECT` against `py … -> PROXIED` on the same box in the
+  same second. So at every endpoint this appliance is configured with by default, the Go clients' property
+  holds *by the standard library*, and an arm asserting it would be **green by construction** — the
+  antipattern this unit's clause-0s exist to refuse. The LATENT EXTENSION the row records is real and is
+  stated here rather than gated: point `SC_OLLAMA_ENDPOINT` off-loopback — a configuration
+  `cmd/scd/endpoint.go:11` supports — and **all three clients proxy, Go included**. What it would take to
+  gate it is a fixture that listens on a NON-loopback address, which depends on the machine's routing and
+  is exactly the un-hermeticity §5 refuses for `away`. **A fix that pins the destination AT THE CLIENT in
+  all three languages discharges this; a fix that only satisfies `G-RH-h`'s three arms does not.**
+- **A SYSTEM-CONFIGURED PROXY, WHICH NO `cmd.Env` CAN REACH.** On darwin `getproxies()` falls back to
+  `getproxies_macosx_sysconf()`, and the prover measured `proxy_bypass_macosx_sysconf('127.0.0.1') -> False`
+  against this box's real exceptions list (`*.local`, `169.254/16`) — **loopback is not in macOS's default
+  bypass list**, so a system-configured proxy diverts with nothing in the launch environment to strip. That
+  arm was REASONED FROM MEASURED COMPONENTS and never run end to end, because configuring a system proxy is
+  a persistent change to the operator's own box, and this exam does not make those. **`G-RH-h` therefore
+  asserts over the ENVIRONMENT channel only** — which is why its arm 3 matters: a fix at the CLIENT covers
+  both channels, and a fix at a spawn site covers neither this one nor arm 3.
 - **What the operator is told about a failure.** `G-RH-b` clause 2 demands the failure be reported and not
   what it says. `gates/operator-log` and `gates/durable-channel` own the channel.
 - **Whether `ollama serve` ever emits a 3xx.** The row states plainly that it did not measure this and makes
@@ -417,4 +497,7 @@ They fail separately, and each is satisfiable without the others:
 | 2026-08-02 (r53) | **`G-RH-e` ADDED, GREEN AT HEAD** (§4b). A well-formed `307` whose `Location` is a valid header line and an invalid URL, at both rostered clients, with the stdlib client as the fixture's positive control. | `H-b55-1` — the builder's own hole, and its own words: *"the highest-value thing in this report. It is a gate; I have not written it."* The route is FIXED and was UNGATED; `G-RH-d` stays green if it re-opens, because `Client.do` composes the error above the transport. Verified non-vacuous: RED 2/2 at `38e5e9a4` (pre-fix), GREEN at HEAD. |
 | 2026-08-02 (r53) | **`G-RH-f` ADDED, RED AT HEAD on four arms** (§4c). New fixture kind: the SHIPPED DAEMON, built without the `gate` tag, booted on loopback, driven over the real token-gated `/v1/provision/ingest`. | `24SPILL-P13` + `24SPILL-P14` (**OPEN · REVIEWER**, gate first). The subject is reached only by spawning it, so no production constructor can be called; §4c is the construction that answers that. |
 | 2026-08-02 (r53) | **`G-RH-g` ADDED, GREEN AT HEAD** (§4d). The census's subject becomes the Go link set PLUS every seam a shipped command spawns, with `exec.Command` sites as the join, plus a direct trigger sweep over every interpreted file the repo ships. §7's "subprocesses" non-assertion DELETED — it was the finding. | `24SPILL-P14`. §2's claim that the census finds a client *"in a package this unit has never heard of"* was measured false for a client in a LANGUAGE it has never heard of. **A PERIMETER COMPUTED BY A LINKER IS A PERIMETER IN ONE LANGUAGE.** |
+| 2026-08-02 (r54) | **`G-RH-h` ADDED, RED AT HEAD on all three arms** (§4e). §7 gains two declared non-assertions (the Go clients under a proxy, with the measured `useProxy` reason; and the darwin system-configured proxy). | `24SPILL-P15` (**OPEN · REVIEWER**, gate first). Reproduced at the reviewer's own hand through the shipped route AND through `scripts/ingest.sh`: pinned host **0** hits, ambient-proxy host **1** hit / **220 body bytes** / mission text present, run `HTTP 200 staged=true` and `exit 0 staged=true`. |
+| 2026-08-02 (r54) | **`G-RH-f` AMENDED** (`docs/03` §4 — recorded reason: `H-b56-1`, the builder's own find, `REVIEW-r54-*.md` §2). Arms 0–3 configure the seam through `SC_OLLAMA_ENDPOINT` instead of `OLLAMA_HOST`; `runIngest` now strips the proxy names as well as the two endpoint knobs. No assertion changed — only what the gate HOLDS CONSTANT. §4c's *"the property (P14, the environment)"* row is unchanged and arm 4 still names both knobs. | b56 built the TIGHTEST fix for `24SPILL-P14` (2) — nothing reads `OLLAMA_HOST` — and MEASURED `G-RH-f` RED at clause 0/a, because arms 0–3 configured the fixture through the very knob the row says must go. ⭐ **A GATE'S CONFIGURATION CHANNEL IS PART OF ITS PERIMETER, AND IT CAN BE THE DEFECT'S.** Re-measured at r54: with that fix applied, `G-RH-f` is now GREEN. |
+| 2026-08-02 (r54) | `G-RH-f` mutants 1–4 recorded — **4/4 RED, each green before its mutation.** | `H-r53-1` discharged. |
 | 2026-08-02 (r53) | `G-RH-d` mutants 1–3 recorded (the standing `H-r52-3`/`H-b55-7` debt), `G-RH-e` 1, `G-RH-g` 2. **`G-RH-d` clause 0 is declared UN-MUTATABLE from product code** — it drives `http.DefaultClient` against the fixture, so no change to `services/` can perturb it; the same is true of `G-RH-g` directions 3, 4 and 6, whose subject is the declaration list. Recorded rather than faked with a `gates/` mutation. | `H-r52-3` discharged for `G-RH-d`. `H-b55-7`'s warning honoured: `grh-d-response` states which clause it reds and which gates it reds INCIDENTALLY, and `grh-e-rt` is the mutant that separates `G-RH-e` from `G-RH-d` by leaving `G-RH-d` green. |

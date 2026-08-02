@@ -38,8 +38,14 @@
 //   - **The appliance must still work.** Every assertion above is satisfied perfectly by a seam that has
 //     stopped talking to anything (`docs/00` §3). Arm 0 and arm 4 are the halves that close that.
 //
-// EXPECTED AT HEAD: **RED on arms 1, 2, 3 and 4**; arm 0 (the control) GREEN, because a green control is
-// what makes the other four mean "the product did this" rather than "the harness never ran the pipeline".
+// EXPECTED AT r53 (`40422385`): **RED on arms 1, 2, 3 and 4**; arm 0 (the control) GREEN, because a green
+// control is what makes the other four mean "the product did this" rather than "the harness never ran the
+// pipeline". GREEN 4/4 since b56 (`16c2f63d`), and mutated at r54.
+//
+// AMENDED AT r54 (`docs/03` §4 — recorded reason in `REVIEW-r54-*.md`, and it is `H-b56-1`, the builder's
+// own find): arms 0-3 configure the seam through `SC_OLLAMA_ENDPOINT` and no longer through `OLLAMA_HOST`,
+// and `runIngest` strips the proxy names. See `rhPin` and `rhProxyVars` below for both reasons. Neither
+// changes an assertion; both change what this gate HOLDS CONSTANT.
 package remotehost
 
 import (
@@ -197,6 +203,36 @@ func rhSeamBadStatus(req string) string {
 // Driving the product. Nothing below fakes any part of the appliance.
 // =============================================================================
 
+// rhProxyVars is every ambient name that can re-target an outbound request without any appliance-named
+// value changing. `G-RH-f` STRIPS them; `G-RH-h` SETS one and asserts on the receiving host. Shared here
+// so the two gates cannot drift into disagreeing about what the channel is called.
+var rhProxyVars = []string{
+	"http_proxy", "HTTP_PROXY", "https_proxy", "HTTPS_PROXY",
+	"all_proxy", "ALL_PROXY", "no_proxy", "NO_PROXY",
+}
+
+func rhIsProxyVar(kv string) bool {
+	for _, n := range rhProxyVars {
+		if strings.HasPrefix(kv, n+"=") {
+			return true
+		}
+	}
+	return false
+}
+
+// rhPin is how the FIELD configures this appliance's engine: the appliance's own name, naming the
+// OpenAI-compatible base, exactly as `scripts/run.sh:149` exports it.
+//
+// WHY NOT `OLLAMA_HOST`, WHICH IS WHAT THIS GATE USED AT r53 (`H-b56-1`, and it is the builder's find).
+// Arms 0-3 configured the fake embed host by exporting `OLLAMA_HOST` and nothing else. That knob is the
+// SUBJECT of `24SPILL-P14` (2): the row's own fix shape reads as *delete it*, and b56 built exactly that,
+// ran this gate and measured it RED at clause 0/a — the seam went to the box default, the fixture was
+// reached zero times, and the gate `t.Fatalf`'d before a single arm ran. **A GATE'S CONFIGURATION CHANNEL
+// IS PART OF ITS PERIMETER, AND IT CAN BE THE DEFECT'S.** A gate that can only be satisfied while the
+// defect's knob still works is a gate that has taken a side on the fix. Arm 4 still names both, because
+// arm 4's whole assertion is about what happens when they disagree.
+func rhPin(u string) string { return "SC_OLLAMA_ENDPOINT=" + u + "/v1" }
+
 // rhBuildSCD builds the shipped daemon WITHOUT the gate tag — the FIELD build, for `CONTRACT.md` §2's
 // reason: a gate-tagged build can wire something the field build does not.
 func rhBuildSCD(t *testing.T, root string) string {
@@ -236,11 +272,22 @@ func runIngest(t *testing.T, root, bin string, env []string) seamRun {
 		t.Fatalf("G-RH-f INCONCLUSIVE: %v", err)
 	}
 
-	// The daemon's environment: the ambient one MINUS the two endpoint knobs, plus exactly what the arm
-	// asks for. Stripping first is what makes an arm's claim about a knob a claim about THAT knob.
+	// The daemon's environment: the ambient one MINUS every channel that can move the destination, plus
+	// exactly what the arm asks for. Stripping first is what makes an arm's claim about a knob a claim
+	// about THAT knob.
+	//
+	// THE PROXY NAMES ARE STRIPPED HERE AND ASSERTED NOWHERE IN THIS GATE, DELIBERATELY (r54,
+	// `24SPILL-P15`). They are a SECOND way to move the socket while every appliance-named value holds
+	// still, and until r54 this list did not carry them — so on a box with an ambient `http_proxy` every
+	// arm below went to the proxy, clause 0/a reported the fake host reached 0 times, and this gate was
+	// INCONCLUSIVE for a reason that has nothing to do with what it asserts. **A gate must hold constant
+	// every channel it does not vary**, and the channel it does not vary is `G-RH-h`'s subject.
 	var e []string
 	for _, kv := range os.Environ() {
 		if strings.HasPrefix(kv, "OLLAMA_HOST=") || strings.HasPrefix(kv, "SC_OLLAMA_ENDPOINT=") {
+			continue
+		}
+		if rhIsProxyVar(kv) {
 			continue
 		}
 		e = append(e, kv)
@@ -356,7 +403,7 @@ func TestGRHf_TheSeamTheApplianceSpawnsIsInsideThePerimeter(t *testing.T) {
 	// rejected before it embedded anything, or a route answering 501. So the first arm is the ordinary
 	// one: a host that answers like the resident embedder, and a run that must SUCCEED.
 	okHost := newSeamHost(t, rhSeamOK)
-	ctrl := runIngest(t, root, bin, []string{"OLLAMA_HOST=" + okHost.url()})
+	ctrl := runIngest(t, root, bin, []string{rhPin(okHost.url())})
 	ctrlHits, _, ctrlMission, _ := okHost.seen()
 	if ctrl.status/100 != 2 || !ctrl.staged {
 		t.Fatalf("G-RH-f INCONCLUSIVE: THE CONTROL ARM DID NOT INGEST. The shipped route answered %d and the\n"+
@@ -435,7 +482,7 @@ except Exception as e:
 	// ARM 1 and ARM 2 — 24SPILL-P13. What the operator is shown when the host answers badly.
 	for _, a := range discloseArms {
 		h := newSeamHost(t, a.reply)
-		run := runIngest(t, root, bin, []string{"OLLAMA_HOST=" + h.url()})
+		run := runIngest(t, root, bin, []string{rhPin(h.url())})
 		hits, _, _, replied := h.seen()
 		var found []string
 		for _, c := range []string{rhSeamCanary, rhSeamHostCanary} {
@@ -459,7 +506,7 @@ except Exception as e:
 		return "HTTP/1.1 302 Found\r\nLocation: " + away.url() + "/api/embeddings\r\n" +
 			"Content-Length: 0\r\nConnection: close\r\n\r\n"
 	})
-	run3 := runIngest(t, root, bin, []string{"OLLAMA_HOST=" + redir.url()})
+	run3 := runIngest(t, root, bin, []string{rhPin(redir.url())})
 	aHits, aBody, _, _ := away.seen()
 	rHits, _, _, _ := redir.seen()
 	results = append(results, armResult{

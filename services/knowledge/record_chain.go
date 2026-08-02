@@ -53,7 +53,6 @@ func chainRow(seq int64, id string, timeNS int64, kind, class string, data []byt
 	return hex.EncodeToString(h.Sum(nil))
 }
 
-
 // anchorMACKey is the key that authenticates the record anchor (24REC-P2). When nil (the unsealed store
 // today), the anchor is written with a fixed structural tag and provides STRUCTURAL detection only — it
 // catches an attacker who truncates/wipes the record but does not also REWRITE the anchor row. When the
@@ -187,9 +186,12 @@ func (s *Store) ensureKeyedGenesis(ctx context.Context) error {
 // deferral).
 func carryRecord(ctx context.Context, dst, src *Store) error {
 	type recRow struct {
-		seq         int64
+		// intCell, not int64 — the same class rule as walkChainFrom below, at the OTHER reader of the same
+		// two columns. carryRecord's scan error goes to cmd/scd's provision/ingest log line, which is the
+		// same durable channel by a different route.
+		seq         intCell
 		id          string
-		timeNS      int64
+		timeNS      intCell
 		kind, class string
 		data        []byte
 		prevHash    string
@@ -218,7 +220,9 @@ func carryRecord(ctx context.Context, dst, src *Store) error {
 	_ = rows.Close()
 
 	// The out-of-table anchor (may be absent for a genuinely cold record that never appended).
-	var aCount int64
+	// intCell for `count` for the class rule's reason: record_anchor.count is plain INTEGER, so it is a
+	// STORED cell with affinity rather than a constraint, exactly like time_unix_ns.
+	var aCount intCell
 	var aTail, aMAC string
 	haveAnchor := true
 	switch serr := src.db.QueryRowContext(ctx,
@@ -243,7 +247,7 @@ func carryRecord(ctx context.Context, dst, src *Store) error {
 	for _, r := range recs {
 		if _, err := tx.ExecContext(ctx,
 			`INSERT INTO record (seq, id, time_unix_ns, kind, class, data, prev_hash, row_hash) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-			r.seq, r.id, r.timeNS, r.kind, r.class, r.data, r.prevHash, r.rowHash); err != nil {
+			int64(r.seq), r.id, int64(r.timeNS), r.kind, r.class, r.data, r.prevHash, r.rowHash); err != nil {
 			return fmt.Errorf("carry record: insert row seq=%d: %w", r.seq, err)
 		}
 	}
@@ -251,7 +255,7 @@ func carryRecord(ctx context.Context, dst, src *Store) error {
 		if _, err := tx.ExecContext(ctx,
 			`INSERT INTO record_anchor (id, count, tail_hash, mac) VALUES (0, ?, ?, ?)
 			 ON CONFLICT(id) DO UPDATE SET count=excluded.count, tail_hash=excluded.tail_hash, mac=excluded.mac`,
-			aCount, aTail, aMAC); err != nil {
+			int64(aCount), aTail, aMAC); err != nil {
 			return fmt.Errorf("carry record: insert anchor: %w", err)
 		}
 	}
@@ -468,11 +472,15 @@ func (s *Store) readAnchor(ctx context.Context) (count int64, tailHash string, p
 // readAnchorFrom is readAnchor against a caller-chosen queryer (the Append transaction).
 func (s *Store) readAnchorFrom(ctx context.Context, q rowQueryer) (count int64, tailHash string, present, authentic bool, err error) {
 	var mac string
+	// `count` is a STORED cell (record_anchor.count, plain INTEGER = affinity, not a constraint), so it is
+	// scanned through intCell for 24SPILL-P8's class rule and only then assigned to the int64 return.
+	var countCell intCell
 	row := q.QueryRowContext(ctx, `SELECT count, tail_hash, mac FROM record_anchor WHERE id = 0`)
-	switch serr := row.Scan(&count, &tailHash, &mac); serr {
+	switch serr := row.Scan(&countCell, &tailHash, &mac); serr {
 	case sql.ErrNoRows:
 		return 0, "", false, false, nil
 	case nil:
+		count = int64(countCell)
 		return count, tailHash, true, hmac.Equal([]byte(mac), []byte(s.anchorMAC(count, tailHash))), nil
 	default:
 		return 0, "", false, false, fmt.Errorf("record anchor read: %w", serr)
@@ -570,22 +578,42 @@ func walkChainFrom(ctx context.Context, q rowsQueryer, afterSeq int64, prevHash 
 
 	w := chainWalk{lastSeq: afterSeq, tail: prevHash}
 	for rows.Next() {
-		var seq, timeNS int64
+		// THROUGH intCell, NOT INTO *int64 (CENSUS-TRACKB-SEAL-S1 §5, measured). 24SPILL-P8's class rule
+		// is that a scan destination reading a stored cell must be a `string` or a `sql.Scanner`, and it
+		// was applied to the CORPUS read path only — `gates/scan-destination` G-CELL-a's census marks
+		// these very lines "reported only — not a corpus read". MEASURED HERE, on the real driver:
+		// `time_unix_ns` is plain INTEGER, so affinity (not a constraint) lets it hold text, and
+		// database/sql composed the cell into
+		//   `Scan error on column index 2, name "time_unix_ns": converting driver.Value type string
+		//    ("<the cell, verbatim>") to a int64: invalid syntax`
+		// which VerifyRecord's caller hands to log.Printf — i.e. onto runDir/target.log, plaintext, mode
+		// 0644, on the volume carrying the sealed store and OUTSIDE it, where no crypto-shred reaches it.
+		//
+		// `seq` goes through it too, and that is the class rule being obeyed rather than the exploit being
+		// patched: seq is INTEGER PRIMARY KEY, which SQLite genuinely enforces, so it cannot hold text
+		// today. The rule is stated by its SAFE SIDE precisely so a destination does not have to be
+		// individually proven exploitable to be made safe — ⭐ A FIX AT ONE SITE IS A HYPOTHESIS ABOUT A
+		// CLASS, and pass 83's finding was that the hypothesis, not the site, was wrong.
+		var seq, timeNS intCell
 		var id, kind, class, rowPrev, rowHash string
 		var data []byte
 		if serr := rows.Scan(&seq, &id, &timeNS, &kind, &class, &data, &rowPrev, &rowHash); serr != nil {
 			return chainWalk{}, fmt.Errorf("scan: %w", serr)
 		}
+		// Back to int64 for everything downstream: the ONLY thing intCell changes is the error text on a
+		// cell that is not an integer. Acceptance is unchanged (see the type), so chainRow hashes exactly
+		// the values it always did and no verdict moves.
+		seqN, timeNSN := int64(seq), int64(timeNS)
 		if rowPrev != w.tail {
-			return chainWalk{}, &recordVerdict{fmt.Sprintf("chain break at seq %d — prev_hash mismatch (row references %q, chain tail is %q): a preceding row was deleted, reordered, or altered", seq, short(rowPrev), short(w.tail))}
+			return chainWalk{}, &recordVerdict{fmt.Sprintf("chain break at seq %d — prev_hash mismatch (row references %q, chain tail is %q): a preceding row was deleted, reordered, or altered", seqN, short(rowPrev), short(w.tail))}
 		}
-		want := chainRow(seq, id, timeNS, kind, class, data, rowPrev)
+		want := chainRow(seqN, id, timeNSN, kind, class, data, rowPrev)
 		if want != rowHash {
-			return chainWalk{}, &recordVerdict{fmt.Sprintf("row %d hash mismatch — its contents were edited (stored %q, recomputed %q)", seq, short(rowHash), short(want))}
+			return chainWalk{}, &recordVerdict{fmt.Sprintf("row %d hash mismatch — its contents were edited (stored %q, recomputed %q)", seqN, short(rowHash), short(want))}
 		}
 		w.tail = rowHash
 		w.rows++
-		w.lastSeq = seq
+		w.lastSeq = seqN
 	}
 	if rerr := rows.Err(); rerr != nil {
 		return chainWalk{}, fmt.Errorf("iterate: %w", rerr)

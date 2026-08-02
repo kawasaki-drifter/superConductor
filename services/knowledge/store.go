@@ -607,8 +607,16 @@ func corpusReadFailure(op, identity string, cause error) error {
 	return &corpusReadError{op: op, ref: opaque.Wrap(identity), err: cause}
 }
 
-// intCell is a corpus INTEGER cell on its way into a Locator, and it exists so that the DATABASE DRIVER
+// intCell is a STORED INTEGER cell on its way into a Go integer, and it exists so that the DATABASE DRIVER
 // never gets the chance to format the cell's contents into an error.
+//
+// It began as the CORPUS path's (a Locator's span). Since CENSUS-TRACKB-SEAL-S1 §5 it is also the RECORD
+// path's: `record.time_unix_ns` and `record_anchor.count` in record_chain.go. That was not a generalisation
+// for its own sake — the record path was MEASURED disclosing a planted cell verbatim through
+// `converting driver.Value type string ("…") to a int64`, onto the same durable channel, because the class
+// rule below had been applied to the corpus reads and `gates/scan-destination` G-CELL-a's census marks the
+// record reads "reported only — not a corpus read". ⭐ A CENSUS WHOSE PREDICATE EXCLUDES A MEMBER REPORTS
+// THE CLASS CLEAN.
 //
 // OPEN-FINDINGS `24SPILL-P7` (prover pass 82), `gates/knowledge-spill/CONTRACT.md` §6 `G-KSP-b`; and the
 // CLASS RULE below is `24SPILL-P8` (prover pass 83), `gates/scan-destination/CONTRACT.md` `G-CELL-a`.
@@ -690,7 +698,12 @@ func (c *intCell) Scan(src any) error {
 func (c *intCell) parse(s string) error {
 	n, err := strconv.ParseInt(s, 10, 64)
 	if err != nil {
-		return fmt.Errorf("this corpus cell is not an integer (%v); the cell's contents are mission-derived "+
+		// "stored cell", not "corpus cell": since CENSUS-TRACKB-SEAL-S1 §5 this type also carries the RECORD
+		// read path's time_unix_ns and record_anchor.count, and an operator-facing line that names the wrong
+		// table is the small, ordinary way a message stops being true. Nothing in gates/ anchors on this
+		// text (checked) — the mutants for this unit are anchored on the destination type, which is the
+		// mechanism, not on the prose.
+		return fmt.Errorf("this stored cell is not an integer (%v); the cell's contents are mission-derived "+
 			"and are NOT written to this channel (24SPILL-P7)", opaque.Wrap(s))
 	}
 	*c = intCell(n)

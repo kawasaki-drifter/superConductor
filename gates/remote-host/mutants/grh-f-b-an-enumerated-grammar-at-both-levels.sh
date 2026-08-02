@@ -140,9 +140,9 @@ if [ "${changed}" != "${expected}" ]; then
 fi
 d="$(git diff -U0 HEAD -- "${e}" "${i}")"
 removed="$(printf '%s\n' "${d}" | grep -c '^-[^-]' || true)"
-if [ "${removed}" != "3" ]; then
-    echo "mutant grh-f-grammar: the diff removes ${removed} line(s); this mutation replaces exactly 3 (the" >&2
-    echo "  import line it splits, and one except clause per file):" >&2
+if [ "${removed}" != "2" ]; then
+    echo "mutant grh-f-grammar: the diff removes ${removed} line(s); this mutation replaces exactly 2 —" >&2
+    echo "  ONE except clause per file. The urllib.error import is a pure INSERT and removes nothing:" >&2
     printf '%s\n' "${d}" >&2
     exit 1
 fi

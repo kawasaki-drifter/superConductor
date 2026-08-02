@@ -27,6 +27,7 @@ from dataclasses import replace
 from datetime import datetime, timezone
 
 from . import corpus, embed, screen
+from .withhold import withheld
 
 # The deterministic path is text-only (operator §6). Other document kinds — PDF/scan/audio — are the LIVE
 # Docling/OCR/Whisper lanes and are refused here rather than silently skipped: "cannot be fully ingested"
@@ -190,7 +191,35 @@ def main(argv: list[str]) -> int:
     try:
         n = ingest_dir(argv[1], argv[2])
     except (IngestError, embed.EmbedError) as e:
+        # The pipeline's OWN refusals. Both are composed here, from this appliance's state, and both are
+        # safe to render: IngestError names the operator's own document, and EmbedError has already
+        # withheld whatever the embed host sent (ingestion/embed.py).
         sys.stderr.write(f"ingestion: FAILED (fail-closed, nothing written): {e}\n")
+        return 1
+    except Exception as e:
+        # THE SAME CLAUSE, ONE LEVEL UP, AND IT IS THE ONE THAT ACTUALLY REACHED THE OPERATOR
+        # (OPEN-FINDINGS 24SPILL-P13, arm B).
+        #
+        # The clause above is an ENUMERATED GRAMMAR, and everything outside it left this process as an
+        # UNHANDLED exception: 38 lines of traceback carrying absolute interpreter paths, of which
+        # cmd/scd/provision_ingest.go's lastLine() puts the LAST — `http.client.BadStatusLine: <the
+        # mission chunk verbatim>` — into the operator's 422 body. docs/00 §5 is a hard rule with no
+        # channel exemption: no terminal, ever, "not as a stack trace leaking through a failure path".
+        #
+        # embed.py's own except clause is now the safe side, so BadStatusLine specifically is caught there.
+        # This clause exists because that fix is about one stage and this is about the property: any stage
+        # of this pipeline — the reader, the screener, the sqlite writer — can raise something nobody
+        # enumerated, and the channel that carries it is the same one. A REFUSAL PRESENT IS NOT A REFUSAL
+        # REACHED, so the refusal must be reachable from every failure and not from a list.
+        #
+        # WHAT IS SAID. That the run failed closed and wrote nothing (true — corpus.write commits only on
+        # full success), plus a keyed handle over the withheld detail so a developer can correlate this
+        # line with the same failure elsewhere in the run. NOT the exception's text and NOT its type name:
+        # both are chosen by whatever failed, and a class name off a traceback is what the row objected to.
+        sys.stderr.write(
+            f"ingestion: FAILED (fail-closed, nothing written): the provisioning pipeline stopped on a "
+            f"failure it does not classify {withheld(e)}\n"
+        )
         return 1
     sys.stderr.write(f"ingestion: wrote {n} chunk(s) to {argv[2]}\n")
     return 0

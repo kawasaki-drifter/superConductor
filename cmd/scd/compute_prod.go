@@ -61,11 +61,8 @@ func (s *server) wireCompute() {
 		log.Fatalf("scd: LIVE compute router: %v", err)
 	}
 
-	endpoint := os.Getenv("SC_OLLAMA_ENDPOINT")
-	if endpoint == "" {
-		endpoint = defaultOllamaEndpoint
-	}
-	provider, err := inference.NewOllamaProvider(endpoint)
+	// The appliance's ONE endpoint, resolved in ONE place (endpoint.go, 24SPILL-P14).
+	provider, err := inference.NewOllamaProvider(applianceEndpoint())
 	if err != nil {
 		log.Fatalf("scd: LIVE compute provider: %v", err)
 	}

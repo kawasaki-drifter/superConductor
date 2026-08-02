@@ -30,10 +30,6 @@ import (
 	"superconductor/services/router"
 )
 
-// defaultOllamaEndpoint is Ollama's OpenAI-compatible base on loopback (docs/01 §3). Overridable via
-// SC_OLLAMA_ENDPOINT for a non-default host/port; loopback-only by default (docs/05 §4).
-const defaultOllamaEndpoint = "http://127.0.0.1:11434/v1"
-
 func (s *server) wireVerbs() {
 	loadoutPath := os.Getenv("SC_LOADOUT")
 	if loadoutPath == "" {
@@ -68,10 +64,10 @@ func (s *server) wireVerbs() {
 		log.Fatalf("scd: LIVE router: %v", err)
 	}
 
-	endpoint := os.Getenv("SC_OLLAMA_ENDPOINT")
-	if endpoint == "" {
-		endpoint = defaultOllamaEndpoint
-	}
+	// The appliance's ONE endpoint, resolved in ONE place (endpoint.go, 24SPILL-P14): the guard client
+	// below and the spawned ingestion seam both take this same value, so no two halves of this appliance
+	// can resolve the engine differently.
+	endpoint := applianceEndpoint()
 	provider, err := inference.NewOllamaProvider(endpoint)
 	if err != nil {
 		log.Fatalf("scd: LIVE provider: %v", err)

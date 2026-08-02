@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 
 	"superconductor/core/opaque"
 	"superconductor/services/knowledge"
@@ -80,6 +81,31 @@ func (s *server) handleProvisionIngest(w http.ResponseWriter, r *http.Request) {
 
 	ingestSh := filepath.Join("scripts", "ingest.sh")
 	cmd := exec.Command("/bin/bash", ingestSh, req.CorpusDir, tmpPath) // #nosec G204 -- fixed script, operator-supplied corpus dir validated above
+	// OPEN-FINDINGS 24SPILL-P14 (2). WHAT STOOD HERE SET NO cmd.Env AT ALL, so the child inherited this
+	// process's environment whole — and the pipeline it spawns is the appliance's THIRD outbound HTTP
+	// client, which read its destination from OLLAMA_HOST while this half read SC_OLLAMA_ENDPOINT. Two
+	// halves of one appliance, two unlinked knobs, and the mission corpus went wherever the ambient
+	// environment said: measured end to end with exit 0 and "wrote 2 chunk(s)", NO ADVERSARY ANYWHERE.
+	//
+	// So the spawn site hands the seam THE APPLIANCE'S OWN RESOLVED ENDPOINT (endpoint.go — the same
+	// function the verbs use, which is what makes "one endpoint, spelt the same way on both sides of the
+	// language boundary" a fact rather than a convention), and REMOVES the alias from the child's
+	// environment so nothing downstream of here can be steered by it. ingestion/embed.py reads
+	// SC_OLLAMA_ENDPOINT and nothing else; stripping OLLAMA_HOST is the same rule stated at the seam,
+	// where it also covers whatever is added under ingestion/ next.
+	//
+	// EVERYTHING ELSE IS INHERITED, DELIBERATELY. A curated allow-list here would be a second place that
+	// has to be right about every variable the interpreter, the sqlite driver and the operator's box need
+	// — a mechanism that fails CLOSED in the worst way (an unrunnable pipeline) on every name its author
+	// did not think of, which is 24SPILL-P12's law pointed at an environment instead of a syntax.
+	childEnv := make([]string, 0, len(os.Environ())+1)
+	for _, kv := range os.Environ() {
+		if strings.HasPrefix(kv, "SC_OLLAMA_ENDPOINT=") || strings.HasPrefix(kv, "OLLAMA_HOST=") {
+			continue
+		}
+		childEnv = append(childEnv, kv)
+	}
+	cmd.Env = append(childEnv, "SC_OLLAMA_ENDPOINT="+applianceEndpoint())
 	out, err := cmd.CombinedOutput()
 	if err != nil {
 		// Fail-closed: the pipeline refused (unprovenanceable, empty, etc.). Nothing is promoted.

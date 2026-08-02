@@ -31,6 +31,7 @@ trusted, is §2, and it is the whole point of this unit.
 | **`G-RH-a`** | **THE CENSUS.** Every outbound-HTTP client the product SHIPS is on the roster this unit drives, and every roster entry is a client the product still ships. |
 | **`G-RH-b`** | **NO HOST BYTES IN AN ERROR.** For every client on the roster: nothing the host sent appears in any error the product composes — and the product still reports the failure. |
 | **`G-RH-c`** | **NO PEER-CHOSEN DESTINATION.** For every client on the roster: a host answering `307` at the configured endpoint does not cause one byte of the request to reach the host it names. |
+| **`G-RH-d`** | **THE HOST DOES NOT CHOOSE WHICH SIDE OF THE PERIMETER ITS BYTES ARRIVE ON.** For every client on the roster: a well-formed reply and a MALFORMED one, from the same host in the same run, produce errors equally free of the host's bytes. Added at r52 for `24SPILL-P11`; see §4a. |
 
 ## 2. WHY THIS IS A CENSUS UNIT, AND WHAT PASS 84 MEASURED ABOUT THE ALTERNATIVE
 
@@ -156,6 +157,45 @@ be told the host failed; it does not say in what words.
 recoverable by anyone, that a handle or a count appears, or that the message names the host. `24SPILL-P1`'s
 resolution already chose a mechanism and `gates/opaque` owns it.
 
+## 4a. `G-RH-d` — the arm `G-RH-b`'s fixture cannot reach (`24SPILL-P11`, added r52)
+
+> `24SPILL-P11` — **THE WITHHOLDING PERIMETER IS DRAWN ONE LINE TOO LOW, AND THE HOST CHOOSES WHICH SIDE OF
+> IT ITS BYTES ARRIVE ON.** […] **FIX SHAPE (a property, not code): *the withholding starts at the CALL, not
+> at the response — no error a client composes about a remote host carries bytes that came off that host's
+> socket, including the ones the transport composed on the product's behalf.***
+
+**§4's three arms are all *the host answered*. This is the arm where the host answered BADLY, and `G-RH-b`
+could not have it.** The row's diagnosis is a statement about a FIXTURE and not about the product: *"`G-RH-b`
+drives every roster entry against an `httptest.NewServer`, AND AN `httptest.Server` IS A CORRECT HTTP
+SPEAKER — the fixture is structurally incapable of emitting a response the HTTP PARSER rejects, and this
+leak lives entirely inside the parser's error."* **FALSIFY A FIXTURE'S EXPRESSIVE RANGE, NOT ONLY THE
+PRODUCT.** So `G-RH-d` stands up a raw `net.Listen` host, which is the only thing in this tree that can
+speak the protocol badly, and it is a separate gate rather than a fourth arm of `G-RH-b` because the fixture
+is different in kind.
+
+**THE PROPERTY IS AN EQUALITY, NOT A PREDICATE.** It is not *"malformed replies are handled"*. It is that
+**the party this perimeter defends against must not get to choose which path its bytes travel on.** One
+host, one socket, one run, the same mission fragment sent back two ways: well-formed and malformed. At HEAD
+the first is withheld and the second is verbatim and uncapped — pass 85 measured 508 B and 522 B, and
+1000/4000/8000/60000 host-chosen bytes all arriving intact. A control the defended-against party steps
+around at will, by malforming its own reply, is not a perimeter.
+
+| clause | |
+|---|---|
+| **0 — THE FIXTURE MUST BE ABLE TO SPEAK BADLY, AND IT RUNS FIRST** | The standard library's own client is driven at each malformed arm, and the gate requires its error to be non-nil **and to carry the canary**. A `reply` that accidentally parses, or a connection closed before the bytes went out, would make every arm below pass BY CONSTRUCTION. **This clause refused two drafts of this gate** — `net/http` only quotes the whole status line when it contains no space, and `textproto` only rejects a header line that contains no colon. Both facts are now MEASURED in the file rather than assumed. |
+| **1 — the client must have reached the host** | As §4. An INCONCLUSIVE must not read as green. |
+| **2 — the failure must still be reported** | As §4. The cheapest green is silence. |
+| **3 — THE IN-FILE CONTROL MUST HOLD** | If the WELL-FORMED arm leaks, that is `G-RH-b`'s property failing and a different report. Pass 84's law — *a leak where the control also leaks is a harness bug* — stated out loud so the equality below cannot be read as the narrower finding. |
+
+**THE HOST SHAPES ITS OWN MALFORMATION TO MAXIMISE DISCLOSURE, AND THAT IS THE THREAT MODEL RATHER THAN A
+HARNESS CONVENIENCE.** A host that chooses to reply badly also chooses *how* badly. The canary still arrives
+through the product's own request (r48) and is never planted in the evidence.
+
+**What `G-RH-d` does NOT assert:** any mechanism (withholding at the call site, an error type that renders
+the transport's cause as a count and a handle, a `RoundTripper` that classifies its own failures — all
+green); that a real `ollama serve` ever emits malformed HTTP (the row states plainly that it did not measure
+this); or anything about non-HTTP egress (§7 stands).
+
 ## 5. `G-RH-c` — the redirect, and why the away-host is on loopback
 
 Two listeners. **`endpoint`** is what the appliance is configured with and answers `307` naming **`away`**;
@@ -214,7 +254,19 @@ They fail separately, and each is satisfiable without the others:
   `G-RH-b`/`-c`. `docs/00`'s transmit row is broader than this unit. **Declared, not covered.**
 - **Sub-token disclosure.** The detector is a token. A decoder error that quotes ONE byte of the host's reply
   (`json.SyntaxError`) is a real disclosure this gate does not see; `services/guard`'s own source names that
-  case and withholds it anyway. **Declared, not asserted.**
+  case and withholds it anyway. **Declared, not asserted.** *(b54 fixed it in both clients anyway — see
+  `H-r51-1`; the non-assertion stands as a statement about this gate, not about the product.)*
+- **A CLIENT INSIDE A THIRD-PARTY MODULE.** `G-RH-a`'s membership scan is restricted to `superconductor/…`
+  packages, so a dependency that speaks HTTP on the product's behalf is outside it. Today the module's
+  requirements are `golang.org/x/sys` and `modernc.org/sqlite` and their indirects, none of which is an HTTP
+  client — but that is a fact about today's `go.mod` and not a property this gate asserts. **Declared, not
+  covered** (`H-r52-1`).
+- **THE COST OF THE SAFE-SIDE RULE, STATED SO IT IS NOT MISTAKEN FOR A DEFECT.** Since r52, membership is
+  triggered by the IMPORT of `net/http`. A linked package that imports it for `http.StatusOK` alone is a
+  member and reds this gate until it is DECLARED server-only with a written reason. **That cost is the
+  inversion, and it is deliberate:** `24SPILL-P12` measured the alternative — a rule that asks HOW the
+  client was constructed is fail-OPEN on every construction its author did not think of, and two ordinary
+  ones walked past.
 - **What the operator is told about a failure.** `G-RH-b` clause 2 demands the failure be reported and not
   what it says. `gates/operator-log` and `gates/durable-channel` own the channel.
 - **Whether `ollama serve` ever emits a 3xx.** The row states plainly that it did not measure this and makes
@@ -226,3 +278,6 @@ They fail separately, and each is satisfiable without the others:
 | date | change | reason |
 |---|---|---|
 | 2026-08-02 | created; `G-RH-a` GREEN at HEAD (the roster is complete today), `G-RH-b` and `G-RH-c` RED at HEAD on `services/inference` and GREEN on `services/guard` | `24SPILL-P9` + `24SPILL-P10` (**OPEN · BUILDER**, gate first: REVIEWER). §0 records the after-the-code authoring; §2 is the construction that answers it. |
+| 2026-08-02 (r52) | **`G-RH-a` REOPENED AND ITS MEMBERSHIP RULE INVERTED** (`docs/03` §4 — recorded reason: `24SPILL-P12`, **OPEN · REVIEWER**). Membership is now triggered by the IMPORT of `net/http`/`net/http/httputil`, with no syntax in the rule; the only way off the census is an explicit `serverOnlyPackages()` declaration carrying its reason, re-derived every run in both directions (FALSE and STALE). The scan that re-derives it matches a selector name resolved against the file's own import in ANY syntactic position. §2 and §7 amended; the both-directions "vanished" arm is deliberately kept keyed on the client surface (b54's `H-b54-3` measurement). | The census matched SYNTAX: pass 85 measured `new(http.Client)` and a package-level `var c http.Client` walking past it, both fully functional clients that silently followed a peer-chosen redirect. **`G-DUR-a`'s defect one level up, in the unit authored to close it.** |
+| 2026-08-02 (r52) | **`G-RH-d` ADDED, RED AT HEAD on BOTH rostered clients** (§4a). New fixture: a raw `net.Listen` host. | `24SPILL-P11` (**OPEN · BUILDER**, gate first: REVIEWER). Not an amendment to `G-RH-b`: its `httptest` fixture is structurally incapable of emitting a reply the HTTP parser rejects, and the leak lives entirely inside the parser's error. |
+| 2026-08-02 (r52) | `G-RH-a` mutants 2 and 3, `G-RH-b` 1–4, `G-RH-c` 1–2 recorded and certified — **9/9 RED, each green before its mutation.** `grh-a-a`'s stated EFFECT corrected: same mutation, same argument, the clause that catches it moved from UN-ROSTERED to DECLARATION. | `H-r51-4` discharged; `H-b54-5` (a mutant can apply and still carry a stale reason) applied to the reviewer's own file. |

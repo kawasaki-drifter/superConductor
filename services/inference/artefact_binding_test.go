@@ -115,6 +115,40 @@ func TestBindingRefusesADifferentArtefactUnderTheSameTag(t *testing.T) {
 	}
 }
 
+// TestTheTwoEndsDefaultTheTagTheSameWay is the near-miss this fix nearly shipped. parseTag defaults a
+// colon-less tag to :latest, so such a loadout entry hash-verifies on disk — and the engine ALWAYS spells
+// the version, so a string compare would find no entry and the appliance would refuse to serve on a
+// correct configuration, with gates/artefact-binding green (its fixture spells the tag on both sides).
+func TestTheTwoEndsDefaultTheTagTheSameWay(t *testing.T) {
+	root := t.TempDir()
+	// The store side: a colon-less tag resolves to .../latest.
+	sub, pin := plantStore(t, "A")
+	if err := os.MkdirAll(filepath.Join(root, "manifests", "registry.ollama.ai", "library", "ab-probe"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	man, err := os.ReadFile(filepath.Join(sub, "manifests", "registry.ollama.ai", "library", "ab-probe", "7b"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "manifests", "registry.ollama.ai", "library", "ab-probe", "latest"), man, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(filepath.Join(sub, "blobs"), filepath.Join(root, "blobs")); err != nil {
+		t.Fatal(err)
+	}
+
+	// The engine side spells it, exactly as the real engine does for a model pulled without a version.
+	body := `{"models":[{"name":"ab-probe:latest","model":"ab-probe:latest","digest":"` + pin + `"}]}`
+	if err := boundVerifier(t, root, engineSaying(t, http.StatusOK, body))("ab-probe", pin); err != nil {
+		t.Fatalf("the store verified %q at .../latest and the engine reports %q for the same artefact, and the\n"+
+			"binding refused a correct configuration: %v", "ab-probe", "ab-probe:latest", err)
+	}
+	// And it is not simply matching everything: a genuinely different tag must still miss.
+	if err := boundVerifier(t, root, engineSaying(t, http.StatusOK, body))("ab-other", pin); err == nil {
+		t.Fatal("sameTag matched a tag the engine does not hold")
+	}
+}
+
 // TestBindingRefusesWhenTheEngineDoesNotHoldTheTag — a definite answer that the binding cannot hold.
 func TestBindingRefusesWhenTheEngineDoesNotHoldTheTag(t *testing.T) {
 	root, pin := plantStore(t, "A")

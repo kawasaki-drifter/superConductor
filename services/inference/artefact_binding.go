@@ -140,6 +140,30 @@ func (b *engineBinding) verify(name, pinnedDigest string) error {
 	return nil
 }
 
+// sameTag reports whether two Ollama tags name the same model, comparing them STRUCTURALLY — through
+// parseTag, the store's own single tag→path derivation — rather than as strings.
+//
+// IT IS A STRING COMPARISON THAT WOULD HAVE REFUSED A PERFECTLY GOOD BOX, AND THAT IS MEASURED. `parseTag`
+// defaults a colon-less tag to `:latest` (matching `ollama run name`), so a loadout entry whose
+// `ollama_tag` is `nomic-embed-text` resolves on disk to `manifests/registry.ollama.ai/library/
+// nomic-embed-text/latest` and hash-verifies perfectly. The ENGINE always spells the version out. Measured
+// against the resident engine, 2026-08-02 — every one of the seven artefacts on this box is reported with
+// an explicit version, and the one pulled without a version reads back as `nomic-embed-text:latest`:
+//
+//	name=olmo3-instruct:7b   name=nomic-embed-text:latest   name=llama-guard3:1b   …
+//
+// So `m.Name != tag` would have found NO entry for a tag the store had just verified, and this appliance
+// would have refused to serve, fail-closed and loud, on a correct configuration — with `gates/artefact-
+// binding` green throughout, because its fixture plants and asks for the same fully-spelt tag on both
+// sides. The two ends must default the tag the SAME WAY, and the way to be sure of that is to use the
+// store's own parse rather than to write a second one here. Registry and namespace defaulting comes free
+// with it, which matters for a `hf.co/…` tag where one side omits what the other supplies.
+func sameTag(a, b string) bool {
+	ar, an, am, av := parseTag(a)
+	br, bn, bm, bv := parseTag(b)
+	return ar == br && an == bn && am == bm && av == bv
+}
+
 // tagsDocument is the subset of Ollama's `/api/tags` this appliance reads. `digest` is the sha256 of the
 // model's MANIFEST FILE — the same artefact identity `provision-loadout.sh` pins and `OllamaStore.Resolve`
 // computes — which is why the two ends can be compared at all without either side being taught a new
@@ -216,7 +240,7 @@ func (b *engineBinding) heldByEngine(tag string) (string, error) {
 	}
 
 	for _, m := range doc.Models {
-		if m.Name != tag && m.Model != tag {
+		if !sameTag(m.Name, tag) && !sameTag(m.Model, tag) {
 			continue
 		}
 		digest := strings.ToLower(strings.TrimSpace(m.Digest))

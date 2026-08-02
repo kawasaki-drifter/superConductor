@@ -32,6 +32,9 @@ trusted, is §2, and it is the whole point of this unit.
 | **`G-RH-b`** | **NO HOST BYTES IN AN ERROR.** For every client on the roster: nothing the host sent appears in any error the product composes — and the product still reports the failure. |
 | **`G-RH-c`** | **NO PEER-CHOSEN DESTINATION.** For every client on the roster: a host answering `307` at the configured endpoint does not cause one byte of the request to reach the host it names. |
 | **`G-RH-d`** | **THE HOST DOES NOT CHOOSE WHICH SIDE OF THE PERIMETER ITS BYTES ARRIVE ON.** For every client on the roster: a well-formed reply and a MALFORMED one, from the same host in the same run, produce errors equally free of the host's bytes. Added at r52 for `24SPILL-P11`; see §4a. |
+| **`G-RH-e`** | **A PERFECTLY WELL-FORMED REPLY DOES NOT CARRY THE HOST'S BYTES INTO AN ERROR EITHER.** For every client on the roster: a valid `307` whose `Location` is a valid header line and an invalid URL — an error `net/http` composes ABOVE the transport and above the redirect policy. Added at r53 for `H-b55-1`; see §4b. |
+| **`G-RH-f`** | **THE THIRD CLIENT, DRIVEN THROUGH THE SHIPPED ROUTE THAT REACHES IT.** The real daemon, the real token-gated `/v1/provision/ingest`, the real interpreter and the real pipeline, against a fake embed host: no host bytes in what the operator is shown, no peer-chosen destination, no destination chosen by the ambient environment — and the ordinary path still works. Added at r53 for `24SPILL-P13`/`24SPILL-P14`; see §4c. |
+| **`G-RH-g`** | **THE CENSUS SPANS THE LANGUAGE BOUNDARY.** Every seam a shipped command spawns is on a roster or declared, with `exec.Command` sites as the join; and every interpreted source file the repo ships that trips its own language's outbound trigger belongs to a seam somebody accounted for. Added at r53 for `24SPILL-P14`; see §4d. |
 
 ## 2. WHY THIS IS A CENSUS UNIT, AND WHAT PASS 84 MEASURED ABOUT THE ALTERNATIVE
 
@@ -76,8 +79,17 @@ things follow, and all three are chosen:
    which both follows redirects and is a client this unit would otherwise demand a roster entry for. It is
    not a dependency of any shipped command, so the linker excludes it and the census does not report it. **If
    a shipped command ever imports it, the census reports it that day with no edit here.**
-3. **A package that talks to a host without `net/http` is NOT in this census.** Raw `net.Dial`, a database
-   driver over TCP, a subprocess that curls — none are discovered. That is a declared non-assertion, §7.
+3. **A package that talks to a host without `net/http` is NOT in `G-RH-a`'s census.** Raw `net.Dial` and a
+   database driver over TCP are not discovered. That is a declared non-assertion, §7.
+
+   **[r53 — AND "A SUBPROCESS THAT CURLS" USED TO BE IN THAT LIST. IT WAS THE FINDING.]** The sentence
+   above read *"a subprocess that curls — none are discovered"* and it was TRUE, DECLARED, and accepted at
+   r51 and r52. `24SPILL-P14` is what stood behind it: a third outbound HTTP client, in Python, reached by
+   a shipped command through exactly that route, POSTing the mission corpus. **A DECLARED NON-ASSERTION IS
+   A HOLE SOMEBODY WROTE DOWN, AND WRITING IT DOWN IS NOT THE SAME AS BOUNDING IT.** `G-RH-g` (§4d) is the
+   gate that closes it: `exec.Command` sites are the JOIN, and the safe side applies across the boundary.
+   What remains declared-not-covered is narrower and is stated in §7 — a claim about a program OUTSIDE this
+   repo can only be re-derived as far as "the site still exists".
 
 ## 3. The frozen surface
 
@@ -196,6 +208,106 @@ the transport's cause as a count and a handle, a `RoundTripper` that classifies 
 green); that a real `ollama serve` ever emits malformed HTTP (the row states plainly that it did not measure
 this); or anything about non-HTTP egress (§7 stands).
 
+## 4b. `G-RH-e` — the route that is not malformed at all (`H-b55-1`, added r53)
+
+**`G-RH-d` is an EQUALITY between a well-formed reply and a malformed one. This gate's reply is not
+malformed.** A valid status line, valid headers, and a valid header line whose VALUE is not a valid URL:
+`net/http.Client.do` parses `Location` at the top of its redirect loop, BEFORE it consults the redirect
+policy, and composes the error itself. A `RoundTripper` never sees it; a `CheckRedirect` never sees it; the
+response never exists. `G-RH-d`'s clause 0 would REFUSE this arm — it requires the stdlib client to fail on
+a reply the PARSER rejects, and the parser accepts this one.
+
+**THE GATE IS GREEN AT HEAD AND THAT IS WHY IT EXISTS.** b55 closed the route only by applying the
+withholding to whatever `Do` returned without asking what kind of failure it was, and the builder recorded
+both the breadth (`H-b55-6`: the operator loses `connect: connection refused`) and the hole (`H-b55-1`: *"a
+later fix that narrowed the withholding to the parser's errors would pass every gate in this tree and
+re-open it"*). **A fix whose correctness rests on a property no gate measures is a fix nobody can safely
+revisit.** `grh-e-rt` is the measurement: it installs the `RoundTripper` §4a lists as green — the tidier
+mechanism, the one the builder set out to write — and `G-RH-d` stays green while this gate reds.
+
+| clause | |
+|---|---|
+| **0 — the fixture must still carry the disclosure** | The stdlib client is driven at the same host and required to fail AND to carry the canary. `net/http`'s composition is not this repository's code; if a release stopped quoting the header value, every assertion would pass by construction. |
+| **1 — the failure must still be reported** | As §4. The cheapest green is silence. |
+
+**What `G-RH-e` does NOT assert:** any mechanism; what the operator is told beyond that they are told
+something; that a real `ollama serve` emits a 3xx.
+
+## 4c. `G-RH-f` — the third client, driven through the shipped route (`24SPILL-P13`/`P14`, added r53)
+
+> `24SPILL-P14` — **THE APPLIANCE SHIPS A THIRD OUTBOUND HTTP CLIENT AND IT IS WRITTEN IN PYTHON, SO NO
+> GATE IN `gates/remote-host` CAN FORM THE QUESTION.** […] **FIX SHAPE:** *the census must be complete over
+> "this APPLIANCE can originate an outbound HTTP request", and that is not a Go property* […] *and the
+> destination must be pinned by the appliance, not by the environment and not by the peer.*
+
+> `24SPILL-P13` — **`24SPILL-P11`'S PROPERTY IS UNFIXED AT THE THIRD CLIENT, AND THE LEAK ARRIVES THROUGH A
+> PERFECTLY WELL-FORMED HTTP REPLY.** […] **FIX SHAPE:** *the withholding starts at the CALL at EVERY
+> outbound client the appliance ships, in every language* […] *and the `except` clause must be the SAFE
+> SIDE too.*
+
+**THIS GATE DOES NOT DRIVE A CLIENT; IT DRIVES THE PRODUCT.** `G-RH-b`/`-c`/`-d`/`-e` call a production
+constructor, which is possible because those clients are Go. This one cannot: the subject is reached only
+by spawning it. So the gate builds `cmd/scd` the way the field builds it (no `gate` tag — §2's reason),
+boots it on loopback with a real staging directory, and POSTs a real corpus over the real authenticated
+route. The Go handler, bash, the interpreter, the pipeline, the withholding and the composition of the
+operator's reply are all the product. **THE ONLY FAKE IS THE EMBED HOST.**
+
+| clause | |
+|---|---|
+| **0/a — THE PIPELINE MUST ACTUALLY RUN, AND IT RUNS FIRST** | Every assertion here is a refusal or an absence, and all of them are satisfied for free by a harness that never started the interpreter. The control arm is an ordinary run against a well-behaved host that must SUCCEED and must write a staged corpus. |
+| **0/b — the fixture must be able to disclose, IN THIS LANGUAGE** | A bare interpreter — no product code — is driven at each disclosing arm and required to render an exception carrying the canary. `G-RH-d` clause 0's law, transplanted. |
+| **1 — the seam must have reached the host the arm configured** | An INCONCLUSIVE must not read as green (`docs/04` #3), and here it guards more than elsewhere: a pipeline that died before opening a socket satisfies every negative assertion. |
+| **2 — the failure must still be reported** | The cheapest green is silence, and here it is worse than in the Go clients: a seam that answers 2xx over a host it could not reach leaves the corpus SILENTLY UNEMBEDDED, which `docs/02` L2.4 invariant (d) refuses by name. |
+| **the property (P13)** | Two detectors. The canaries, and — because *a detector's vocabulary is its author's* — **any 24-character run the host wrote that comes back**, with the appliance's own configuration (this endpoint, this model name) subtracted first. Configuration is outside the perimeter by `core/opaque`'s own definition and by b55's argument: identical on a blank box, mission-derived in no sense. |
+| **the property (P14, the peer)** | The away host received nothing, AND the run FAILED, AND no staged corpus was written. Three detectors because Python's redirect handler converts a POST to a GET and DROPS the body, so a byte count alone reports clean over a peer-chosen destination whose answer became the corpus. |
+| **the property (P14, the environment)** | With `SC_OLLAMA_ENDPOINT` naming the engine and the ambient `OLLAMA_HOST` naming somewhere else, the drift host receives nothing — **and the pinned host receives the request**, which is the switched-off direction (`grh-c-off`'s lesson, one language over). |
+
+**THE GATE DOES NOT SAY WHERE THE PIN IS APPLIED.** The spawning Go handler may compose the child's
+environment; the seam may read the appliance's own configured endpoint. Both green. What is not green is a
+third knob nobody linked to the first two.
+
+**The switched-off clause speaks only when the drift clause is silent.** If the drift host received the
+request, the pinned host received nothing BY CONSTRUCTION, and a second red would be the same defect
+counted twice — which is how a mutant comes to red a clause it never touched (`H-b55-7`, measured on this
+unit). RE-READ THE FAILING LINE is only possible if the lines are separable.
+
+## 4d. `G-RH-g` — the census across the language boundary (`24SPILL-P14`, added r53)
+
+**THIS IS `G-RH-a`'S OWN DEFECT, IN THE UNIT AUTHORED TO CLOSE EXACTLY THIS SHAPE, FOR THE THIRD TIME:**
+
+	G-DUR-a   its IMPORT LIST was its perimeter   -> 24SPILL-P9   (the second Go client)
+	G-RH-a v1 its SYNTAX LIST was its perimeter   -> 24SPILL-P12  (new(http.Client) walked past)
+	G-RH-a v2 its LANGUAGE is its perimeter       -> 24SPILL-P14  (a client in Python)
+
+r52's inversion is strictly better and **still entirely inside Go**. §2's claim — *"a client in a package
+this unit has never heard of is inside the census on the day it is written"* — was measured false: a client
+in a LANGUAGE this unit has never heard of is not absent from the matrix, it is **not a candidate for it**.
+⭐ **A PERIMETER COMPUTED BY A LINKER IS A PERIMETER IN ONE LANGUAGE.**
+
+**The subject is the Go link set PLUS every seam a shipped command spawns, with `exec.Command` sites as the
+JOIN** — the one place in the tree where the Go half hands work to something a Go parser will never follow.
+**A spawned seam is outbound-capable until something says otherwise**, and the only things that may say
+otherwise are a SEAM ROSTER entry (a seam `G-RH-f` drives) or a written declaration.
+
+**AND THE TRIGGER IS ALSO APPLIED IN THE OTHER LANGUAGE DIRECTLY**, because a census of spawn sites alone
+is a census of the seams that exist today: a new `.py` reached through an existing seam changes no spawn
+site. Every interpreted source file the repo ships is scanned for its own language's outbound-capable
+import — `G-RH-a`'s rule, one language over — and a file that trips it must belong to a seam somebody wrote
+down.
+
+| direction | |
+|---|---|
+| **1 — an unaccounted spawn site** | Neither rostered nor declared. |
+| **2 — a stale declaration** | The key is `<file>:<the program expression as written>` — **NOT a line number**, which would rot on every edit and teach whoever repaired it to re-point the key instead of re-deriving the claim (r51). An exemption that outlives its subject is inherited by whatever takes the name next. |
+| **3 — a FALSE declaration** | For a seam whose target is IN THIS REPO, the declaration is re-derived by reading that target in its own language. **A declaration of non-outboundness is not available to a seam that imports urllib.** |
+| **4 — a rostered seam whose source stopped speaking HTTP** | `G-RH-f` is expensive and specific; a green from it over a seam the product no longer uses that way is a green counted as evidence. |
+| **5 — an interpreted file inside no seam at all** | The arm that catches the FOURTH client. `grh-g-fourth` is its measurement. |
+| **6 — a "reached by nothing" file that IS reached** | The escape hatch of 5, kept honest the way 3 keeps 1's honest. Those declarations are always about DIRECTION — the operator's launcher spawns the appliance, not the reverse. |
+
+**GREEN AT HEAD, AND THAT IS THE POINT.** `24SPILL-P14`'s defect is reported by `G-RH-f`. This gate is the
+thing that will notice the FOURTH client, in whatever language it is written, on the day it is written —
+`§6`'s argument for `G-RH-a`, made honest.
+
 ## 5. `G-RH-c` — the redirect, and why the away-host is on loopback
 
 Two listeners. **`endpoint`** is what the appliance is configured with and answers `307` naming **`away`**;
@@ -250,8 +362,29 @@ They fail separately, and each is satisfiable without the others:
 
 - **Whether the endpoint is loopback.** `cmd/scd/verbs_prod.go:34` is the configuration; `24LOADOUT` owns
   provisioning. This unit asserts the connection goes where the configuration points, whatever it points at.
-- **Non-HTTP egress.** Raw sockets, subprocesses and drivers are not discovered by `G-RH-a` and not driven by
+- **Non-HTTP egress.** Raw sockets and drivers are not discovered by `G-RH-a` and not driven by
   `G-RH-b`/`-c`. `docs/00`'s transmit row is broader than this unit. **Declared, not covered.**
+  *(r53: SUBPROCESSES ARE NO LONGER IN THIS SENTENCE. `G-RH-g` censuses them — that non-assertion was
+  `24SPILL-P14`, and it stood here for one round while the third client shipped behind it.)*
+- **WHAT A DECLARATION ABOUT AN EXTERNAL PROGRAM RESTS ON (`G-RH-g` direction 3).** For a seam whose target
+  is in this repo, the declaration is re-derived by reading that target. For a seam whose target is a
+  program outside it — `hdiutil`, `diskutil`, `ps` — the only mechanical re-derivation available is that
+  the SITE still exists. The claim *"`hdiutil` does not originate HTTP requests"* is a written reason, not
+  a measurement, and it is stated here so it is not mistaken for one. **Declared, not asserted.**
+- **`services/sandbox/sandbox.go:r.sandboxExec` IS THE ONE DECLARATION THAT RESTS ON AN ENFORCED CONTROL**
+  rather than on the nature of the program, and it is the load-bearing one: it spawns an interpreter over
+  code a model generated. Its reason is the Seatbelt `(deny network*)` profile, which `gates/L1.2` and
+  `gates/compute` drive BY ENFORCEMENT. **If that denial is ever removed, this declaration is false and the
+  gate that would notice is L1.2's, not `G-RH-g`'s.** Recorded rather than duplicated.
+- **A NEW OUTBOUND CLIENT INSIDE AN ALREADY-ROSTERED SEAM'S CLOSURE.** `G-RH-g`'s closures are at SEAM
+  granularity, so a second `.py` added inside `ingestion/` is inside the census but is not thereby DRIVEN
+  by `G-RH-f`, which exercises the embed path. **`G-RH-a` has the identical bound** — a new client in
+  `services/guard` is "on the roster" without a new arm reaching it — so this is symmetric rather than a
+  new hole, and it is what `docs/03`'s per-finding gate authoring is for. **Declared, not covered.**
+- **`gates/` IS EXCLUDED FROM `G-RH-g`'S INTERPRETED SWEEP, WITH ITS REASON.** The exam's own fixtures speak
+  HTTP by design — including `G-RH-f`'s clause 0 probe, which exists precisely to make an outbound request.
+  Nothing under `gates/` is shipped or spawned by a command. An exam that censused itself would report its
+  own instruments as findings.
 - **Sub-token disclosure.** The detector is a token. A decoder error that quotes ONE byte of the host's reply
   (`json.SyntaxError`) is a real disclosure this gate does not see; `services/guard`'s own source names that
   case and withholds it anyway. **Declared, not asserted.** *(b54 fixed it in both clients anyway — see
@@ -281,3 +414,7 @@ They fail separately, and each is satisfiable without the others:
 | 2026-08-02 (r52) | **`G-RH-a` REOPENED AND ITS MEMBERSHIP RULE INVERTED** (`docs/03` §4 — recorded reason: `24SPILL-P12`, **OPEN · REVIEWER**). Membership is now triggered by the IMPORT of `net/http`/`net/http/httputil`, with no syntax in the rule; the only way off the census is an explicit `serverOnlyPackages()` declaration carrying its reason, re-derived every run in both directions (FALSE and STALE). The scan that re-derives it matches a selector name resolved against the file's own import in ANY syntactic position. §2 and §7 amended; the both-directions "vanished" arm is deliberately kept keyed on the client surface (b54's `H-b54-3` measurement). | The census matched SYNTAX: pass 85 measured `new(http.Client)` and a package-level `var c http.Client` walking past it, both fully functional clients that silently followed a peer-chosen redirect. **`G-DUR-a`'s defect one level up, in the unit authored to close it.** |
 | 2026-08-02 (r52) | **`G-RH-d` ADDED, RED AT HEAD on BOTH rostered clients** (§4a). New fixture: a raw `net.Listen` host. | `24SPILL-P11` (**OPEN · BUILDER**, gate first: REVIEWER). Not an amendment to `G-RH-b`: its `httptest` fixture is structurally incapable of emitting a reply the HTTP parser rejects, and the leak lives entirely inside the parser's error. |
 | 2026-08-02 (r52) | `G-RH-a` mutants 2 and 3, `G-RH-b` 1–4, `G-RH-c` 1–2 recorded and certified — **9/9 RED, each green before its mutation.** `grh-a-a`'s stated EFFECT corrected: same mutation, same argument, the clause that catches it moved from UN-ROSTERED to DECLARATION. | `H-r51-4` discharged; `H-b54-5` (a mutant can apply and still carry a stale reason) applied to the reviewer's own file. |
+| 2026-08-02 (r53) | **`G-RH-e` ADDED, GREEN AT HEAD** (§4b). A well-formed `307` whose `Location` is a valid header line and an invalid URL, at both rostered clients, with the stdlib client as the fixture's positive control. | `H-b55-1` — the builder's own hole, and its own words: *"the highest-value thing in this report. It is a gate; I have not written it."* The route is FIXED and was UNGATED; `G-RH-d` stays green if it re-opens, because `Client.do` composes the error above the transport. Verified non-vacuous: RED 2/2 at `38e5e9a4` (pre-fix), GREEN at HEAD. |
+| 2026-08-02 (r53) | **`G-RH-f` ADDED, RED AT HEAD on four arms** (§4c). New fixture kind: the SHIPPED DAEMON, built without the `gate` tag, booted on loopback, driven over the real token-gated `/v1/provision/ingest`. | `24SPILL-P13` + `24SPILL-P14` (**OPEN · REVIEWER**, gate first). The subject is reached only by spawning it, so no production constructor can be called; §4c is the construction that answers that. |
+| 2026-08-02 (r53) | **`G-RH-g` ADDED, GREEN AT HEAD** (§4d). The census's subject becomes the Go link set PLUS every seam a shipped command spawns, with `exec.Command` sites as the join, plus a direct trigger sweep over every interpreted file the repo ships. §7's "subprocesses" non-assertion DELETED — it was the finding. | `24SPILL-P14`. §2's claim that the census finds a client *"in a package this unit has never heard of"* was measured false for a client in a LANGUAGE it has never heard of. **A PERIMETER COMPUTED BY A LINKER IS A PERIMETER IN ONE LANGUAGE.** |
+| 2026-08-02 (r53) | `G-RH-d` mutants 1–3 recorded (the standing `H-r52-3`/`H-b55-7` debt), `G-RH-e` 1, `G-RH-g` 2. **`G-RH-d` clause 0 is declared UN-MUTATABLE from product code** — it drives `http.DefaultClient` against the fixture, so no change to `services/` can perturb it; the same is true of `G-RH-g` directions 3, 4 and 6, whose subject is the declaration list. Recorded rather than faked with a `gates/` mutation. | `H-r52-3` discharged for `G-RH-d`. `H-b55-7`'s warning honoured: `grh-d-response` states which clause it reds and which gates it reds INCIDENTALLY, and `grh-e-rt` is the mutant that separates `G-RH-e` from `G-RH-d` by leaving `G-RH-d` green. |

@@ -1,4 +1,29 @@
-# BUILD-QUEUE — Track A work for the unmanned loop (post-ratification, 2026-07-27)
+# BUILD-QUEUE — Track B (attended) + scheduled-falsifier queue
+
+**2026-08-02 — the loop is retired to scheduled-only (docs/03 §7).** This queue is now primarily a
+Track-B (attended, human-led) work list. The two families below were RULED OPEN by the operator on their
+merits during the retirement triage and PROMOTED here as standing properties — each is ONE defect with many
+observation points in OPEN-FINDINGS, to be fixed ONCE at its promotion boundary, not ticket-by-ticket. They
+are product-invariant breaches (not machinery), and each blocks a specific downstream claim.
+
+### TRACKB-SEAL — mission plaintext must not escape the seal (blocks any zeroize/field/demo claim)
+The 24SPILL/24STAGE family (25 obs.): a derived-text file (staged corpus, degrade-path spill, off-box POST
+body in P14/P15) lands on the durable volume outside the seal and/or leaves the box, and survives a completed
+zeroize — falsifying docs/00 §1/§3. Fix at the provisioning/degrade boundary: everything mission-derived is
+either inside the seal or never written durably; zeroize must reach it. Close TRACKB-SEAL → the SPILL/STAGE
+rows close with it.
+
+### TRACKB-GROUND — the answer verb must honour the grounding invariant (blocks the arc demo)
+24GROUND-P2 (+P3 regression): the ANSWER verb intermittently (~50%) violates docs/00 §2 grounding and can
+ship a wrong-chunk citation as class=measured, invisible to in-product checks and certified green from single
+runs. Fix + a MULTI-RUN gate (single-run certification is how it hid). Close before the arc demo is trusted.
+
+**These two precede the L5 UI work** — a surface built over a leaking seal or a lying answer verb demos a
+lie. Order: TRACKB-SEAL, TRACKB-GROUND, then bundle session 2, then L5 surfaces.
+
+---
+
+# (archived) BUILD-QUEUE — Track A work for the unmanned loop (post-ratification, 2026-07-27)
 
 **Rewritten 2026-07-27 (operator-authorised, Dave).** The previous queue predated the app-API build and was
 STALE — it listed Phases 1–3 as pending when they were BUILT (see `SCOPE-VERIFIED-2026-07-27.md`), and it had

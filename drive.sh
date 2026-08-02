@@ -14,6 +14,18 @@ cd "$(dirname "$0")"
 
 ROUNDS="${1:-0}"   # 0 = forever
 
+# 2026-08-02: the loop is RETIRED to SCHEDULED-ONLY (docs/03 §7). It no longer runs forever or
+# unattended. A bounded round count is now REQUIRED and capped; `0`/forever is refused. To run a
+# scheduled falsification burst: ./drive.sh <N>  (N in 1..12). Override only with eyes open:
+# SC_ALLOW_FOREVER=1 restores the old behaviour and is deliberately awkward.
+if [ "${SC_ALLOW_FOREVER:-0}" != "1" ]; then
+  if [ "$ROUNDS" -eq 0 ] || [ "$ROUNDS" -gt 12 ]; then
+    echo "drive: loop is scheduled-only (docs/03 §7). Pass a bounded round count 1..12, e.g. ./drive.sh 6." >&2
+    echo "drive: refusing forever/unbounded run. (SC_ALLOW_FOREVER=1 overrides, intentionally awkward.)" >&2
+    exit 3
+  fi
+fi
+
 # 24RUN-P10: the operator's run log lives OUTSIDE the repo, beyond the reach of any
 # snapshot/restore of untracked files. On 2026-07-30 11:55 a restore resurrected a stale
 # copy of the tee'd log over the live path, severing tee's inode — the loop ran correctly

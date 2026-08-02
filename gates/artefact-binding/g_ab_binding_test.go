@@ -250,39 +250,6 @@ func (e *abEngine) generations() int { return e.hit("/v1/chat/completions") }
 // The appliance: the PRODUCTION binary, built with no tags, booted between the two.
 // =============================================================================
 
-var (
-	builtBin string
-	buildErr string
-)
-
-// TestMain builds `./cmd/scd` with NO build tags — the shippable composition, in which the `//go:build
-// gate` fixture provider is compiled OUT (docs/08 §3). A gate that drove the fixture-tagged daemon would
-// be asking a different binary this question.
-//
-// It is built ONCE, here, rather than in a `sync.Once` behind a `t.TempDir()`: that directory is removed
-// when the FIRST test that touched it finishes, and the second test would then boot a path that no longer
-// exists — a harness failure that looks like a daemon which would not start.
-func TestMain(m *testing.M) {
-	dir, err := os.MkdirTemp("", "gates-artefact-binding-")
-	if err != nil {
-		fmt.Fprintf(os.Stderr, "gates/artefact-binding: %v\n", err)
-		os.Exit(1)
-	}
-	bin := filepath.Join(dir, "scd-production")
-	cmd := exec.Command("go", "build", "-o", bin, "./cmd/scd")
-	if wd, werr := os.Getwd(); werr == nil {
-		cmd.Dir = filepath.Dir(filepath.Dir(wd)) // <repo>/gates/artefact-binding -> <repo>
-	}
-	if out, berr := cmd.CombinedOutput(); berr != nil {
-		buildErr = fmt.Sprintf("%v\n%s", berr, out)
-	} else {
-		builtBin = bin
-	}
-	code := m.Run()
-	_ = os.RemoveAll(dir)
-	os.Exit(code)
-}
-
 func buildProductionSCD(t *testing.T) string {
 	t.Helper()
 	if builtBin == "" {

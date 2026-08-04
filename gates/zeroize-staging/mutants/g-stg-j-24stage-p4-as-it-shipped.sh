@@ -17,31 +17,40 @@
 #
 # EFFECT: the operator's file at ../operator/notes.txt is overwritten with random bytes and the Shred reports
 # nil -> G-STG-j RED.
+# RE-ANCHORED 2026-08-04 (r61) — 24SPILL-P19's CENSUS. containmentRefusal is no longer asked inside the
+# walk about a PATH and an os.FileInfo: "are all of this object's names inside this root" is a question
+# about the WHOLE tree, so it is asked AFTER the walk, over the collected `regulars`, with the tallied name
+# count and the census's own completeness. The signature, the arguments, the indentation and the `break`
+# (now a `continue`) all moved. THE MUTATION IS UNCHANGED IN SUBSTANCE: the traversal stops asking how many
+# names the bytes have, so the bound is a PATH again — 24STAGE-P4 as it shipped.
+#
+# `_ = censusComplete` is not decoration. With the block gone, that variable's only reader goes with it and
+# the mutation would NOT COMPILE; a mutant that does not build is evidence of nothing.
 set -eu
 
 f="services/knowledge/staging_shred.go"
 [ -f "${f}" ] || { echo "mutant g-stg-j: ${f} missing" >&2; exit 1; }
 
-anchor='			if refusal := containmentRefusal(root, p, info); refusal != nil {'
+anchor='		if refusal := containmentRefusal(root, e, nameCensus[e.id], censusComplete); refusal != nil {'
 if ! grep -qxF "${anchor}" "${f}"; then
     echo "mutant g-stg-j: the containment check at the plaintext append not found — the mutant has ROTTED" >&2
     echo "  against the source it targets; re-author it" >&2
     exit 1
 fi
 
-perl -0pi -e 's#\Q			if refusal := containmentRefusal(root, p, info); refusal != nil {\E\n\Q				sc.refusals = append(sc.refusals, refusal)\E\n\Q				break // NOT plaintext this destruction may touch. See containmentRefusal.\E\n\Q			}\E\n#\t\t\t// MUTANT g-stg-j: 24STAGE-P4 restored — the bound is a PATH again and a second name for these bytes is invisible.\n#' "${f}"
+perl -0pi -e 's#\Q		if refusal := containmentRefusal(root, e, nameCensus[e.id], censusComplete); refusal != nil {\E\n\Q			sc.refusals = append(sc.refusals, refusal)\E\n\Q			continue // NOT plaintext this destruction may touch. See containmentRefusal.\E\n\Q		}\E\n#\t\t_ = censusComplete // MUTANT g-stg-j: 24STAGE-P4 restored — the bound is a PATH again and a second name for these bytes is invisible.\n#' "${f}"
 
 # --- Verification: the deleted thing must be GONE, and nothing else may have moved ---------------------
 grep -qF 'MUTANT g-stg-j' "${f}" || { echo "mutant g-stg-j: marker not present after mutation" >&2; exit 1; }
 # A DELETION mutant, so it carries the post-check H-p3-7 asks for: a deletion that did not happen looks
 # exactly like one that did, and that is how g-reopen-d rotted SILENTLY for a whole round.
-if grep -qF 'containmentRefusal(root, p, info)' "${f}"; then
+if grep -qF 'containmentRefusal(root, e, nameCensus' "${f}"; then
     echo "mutant g-stg-j: the containment check SURVIVES — the mutation did not land." >&2
     exit 1
 fi
 # ...and the APPEND it used to guard must still be there, or this mutant reds the gate by shredding NOTHING
 # rather than by shredding through a hard link. It is the mutation's own subject line, not another gate's.
-if [ "$(grep -cF 'sc.plaintext = append(sc.plaintext, entry)' "${f}")" != "1" ]; then
+if [ "$(grep -cF 'sc.plaintext = append(sc.plaintext, e)' "${f}")" != "1" ]; then
     echo "mutant g-stg-j: the plaintext append is not present exactly once — the mutation over-applied." >&2
     exit 1
 fi

@@ -17,25 +17,30 @@
 #
 # EFFECT: the operator's file outside the staging dir is overwritten with random bytes while the refusal names
 # it correctly -> G-STG-j RED.
+# RE-ANCHORED 2026-08-04 (r61) — 24SPILL-P19's CENSUS moved the containment decision out of the walk and
+# into a loop over the collected `regulars`, so the statement that withholds a refused entry from
+# sc.plaintext is now a `continue` at three tabs, not a `break` at four, and containmentRefusal's arguments
+# changed with it. THE MUTATION IS UNCHANGED IN SUBSTANCE: delete the statement, and the entry is refused
+# in the report AND shredded on the disk.
 set -eu
 
 f="services/knowledge/staging_shred.go"
 [ -f "${f}" ] || { echo "mutant g-stg-j: ${f} missing" >&2; exit 1; }
 
-anchor='				break // NOT plaintext this destruction may touch. See containmentRefusal.'
+anchor='			continue // NOT plaintext this destruction may touch. See containmentRefusal.'
 if ! grep -qxF "${anchor}" "${f}"; then
     echo "mutant g-stg-j-refusal: the break that withholds a refused entry from sc.plaintext not found — the" >&2
     echo "  mutant has ROTTED against the source it targets; re-author it" >&2
     exit 1
 fi
 
-perl -0pi -e 's#\Q				break // NOT plaintext this destruction may touch. See containmentRefusal.\E#\t\t\t\t// MUTANT g-stg-j-refusal: the refusal is RECORDED and the file is shredded anyway — the report is\n\t\t\t\t// perfect and the operator'"'"'s bytes are gone.#' "${f}"
+perl -0pi -e 's#\Q			continue // NOT plaintext this destruction may touch. See containmentRefusal.\E#\t\t\t// MUTANT g-stg-j-refusal: the refusal is RECORDED and the file is shredded anyway — the report is\n\t\t\t// perfect and the operator'"'"'s bytes are gone.#' "${f}"
 
 # --- Verification: the deleted thing must be GONE, and nothing else may have moved ---------------------
 grep -qF 'MUTANT g-stg-j-refusal' "${f}" || { echo "mutant g-stg-j-refusal: marker not present after mutation" >&2; exit 1; }
 # The DELETION post-check (H-p3-7). There must be no `break` left in the traversal's switch: the one this
 # mutant removes is the only one, and a mutation that did not land looks exactly like one that did.
-if grep -qF 'break // NOT plaintext this destruction may touch' "${f}"; then
+if grep -qF 'continue // NOT plaintext this destruction may touch' "${f}"; then
     echo "mutant g-stg-j-refusal: the break SURVIVES — the mutation did not land." >&2
     exit 1
 fi
@@ -53,11 +58,11 @@ fi
 #
 # The repair is the CONTAINMENT refusal's own recording, checked as the adjacent PAIR that is unique in this
 # file, plus the diff guard below which already proves nothing else moved.
-if ! perl -0ne 'exit(index($_, "if refusal := containmentRefusal(root, p, info); refusal != nil {\n\t\t\t\tsc.refusals = append(sc.refusals, refusal)") >= 0 ? 0 : 1)' "${f}"; then
+if ! perl -0ne 'exit(index($_, "if refusal := containmentRefusal(root, e, nameCensus[e.id], censusComplete); refusal != nil {\n\t\t\tsc.refusals = append(sc.refusals, refusal)") >= 0 ? 0 : 1)' "${f}"; then
     echo "mutant g-stg-j-refusal: the CONTAINMENT refusal is no longer recorded — this mutant deletes the BREAK only." >&2
     exit 1
 fi
-if [ "$(grep -cF 'containmentRefusal(root, p, info)' "${f}")" != "1" ]; then
+if [ "$(grep -cF 'containmentRefusal(root, e, nameCensus[e.id], censusComplete)' "${f}")" != "1" ]; then
     echo "mutant g-stg-j-refusal: the containment check itself was disturbed — this mutant deletes the BREAK only." >&2
     exit 1
 fi

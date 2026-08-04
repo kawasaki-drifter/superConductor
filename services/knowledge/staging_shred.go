@@ -432,10 +432,28 @@ func (sc *stagingScan) classifyLink(root string, e classifiedEntry, own treeOwne
 // 24TRIP-P6's defect, which this project has already paid for.
 //
 // AND THE REFUSAL IS NOT DELETED, WHICH IS THE OTHER HALF. The cheapest green for 24SPILL-P19 is to drop the
-// names > 1 arm entirely, and that restores 24STAGE-P4 (HIGH, pass 39: the operator's file OUTSIDE the
-// staging dir overwritten with random bytes, Gone=(true,<nil>), 200 {"zeroized":true} over it). A name this
+// names > 1 arm entirely; 24STAGE-P4 (HIGH, pass 39) is what that costs — the operator's file OUTSIDE the
+// staging dir overwritten with random bytes, Gone=(true,<nil>), 200 {"zeroized":true} over it. A name this
 // traversal cannot account for is still a name it cannot show to be inside the root, and it still refuses.
 // G-HJ-a and G-HJ-b assert the two sides, one each.
+//
+// BUT THE RULE IS ENFORCED AT TWO SITES AND DELETING THIS ONE IS NOT DELETING THE RULE, which this comment
+// used to get wrong and which is worth the lines because it decides whether a future deletion here is caught.
+// The second site is descriptorRefusal (seal_db.go), which re-proves the name count on the FSTAT of the
+// descriptor the overwrite is about to write — after the open, on the object rather than on the walk's
+// bookkeeping. MEASURED, this arm deleted at THIS SITE ONLY, path A given an operator tree holding a hard
+// link to a file outside it: Destroy() refused in descriptorRefusal's words ("is a regular file with 2 names
+// (hard links), so these bytes are reachable from somewhere this destruction is not scoped to"), Gone()=false,
+// and the outside file was 58 B with its bytes intact. 24STAGE-P4 needs BOTH deletions, and that is what the
+// recorded mutant does (gates/hostile-job/mutants/g-hj-b-the-multi-name-refusal-is-deleted.sh, two sites;
+// CONTRACT.md §6 — the one-site version of it left G-HJ-b GREEN).
+//
+//	⭐ A RULE ENFORCED AT TWO SITES NEEDS A MUTANT THAT DELETES BOTH — AND UNTIL ONE IS WRITTEN, NOTHING IN
+//	   THE EXAM KNOWS THERE ARE TWO.
+//
+// 24SPILL-P19's fix did NOT relax the descriptor's copy. It made it unreachable for the case it legalised, by
+// removing the surplus names FIRST (stagingScan.surplusNames, "THE ORDER"), so a discharged object genuinely
+// has one name by the time anything writes to it.
 //
 // THE CENSUS MUST BE COMPLETE OR IT IS NOT A PROOF. censusComplete is false when the walk could not look
 // somewhere (sc.unknown) or could not read some entry's identity, and then this function refuses exactly as
@@ -1034,9 +1052,26 @@ func shredTree(dir string, own treeOwnership) error {
 // treeOwnership exists to make unstatable-by-accident.
 //
 // NOTHING ROUTES A TREE THROUGH THE OTHER PATH BY ACCIDENT, which is the point of there being two named
-// functions instead of one function with a flag: pointing this tree at ShredOwnedRoot restores 24STAGE-P4 (the
-// operator's file OUTSIDE the tree overwritten with random bytes, 200 {"zeroized":true} over it) and that
-// mutation is one identifier a reviewer can see — G-HJ-f goes RED for it (CONTRACT.md §6).
+// functions instead of one function with a flag: pointing this tree at ShredOwnedRoot is a regression that is
+// one identifier wide, and a reviewer can see it in a diff — G-HJ-f goes RED for it (CONTRACT.md §6).
+//
+// AND THE REGRESSION IS NARROWER THAN THIS COMMENT USED TO CLAIM, which matters because the wrong bound sends
+// the next reader looking for the wrong damage. It said pointing this tree at ShredOwnedRoot "restores
+// 24STAGE-P4 (the operator's file OUTSIDE the tree overwritten with random bytes)". That was an OVERCLAIM, and
+// the mutant is what found it: G-HJ-f's first fixture asserted exactly that and stayed GREEN under g-hj-f —
+// the gate passing under the very mutation it exists to catch (gates/hostile-job/CONTRACT.md §5.6).
+// containmentRefusal and the no-follow rule protect an out-of-bound target in BOTH threat models; path A and
+// path B reach outside this root identically, which is to say not at all. MEASURED here, path B given an
+// operator tree holding a hard link to a file outside it: the refusal fires and the outside file is 50 B with
+// its bytes intact.
+//
+// THE REAL BOUND IS THE MODE. In an operator-supplied tree the destroyer must not silently RESTORE a
+// permission the OPERATOR set and descend to destroy what is behind it: a mode-0 directory here is a fact the
+// operator is TOLD about, not a wall the product quietly removes. MEASURED on one fixture through both paths —
+// a mode-0 dir with a file behind it — PATH A: Destroy err="cannot be examined for mission plaintext:
+// permission denied", mode still ----------, the file behind it SURVIVES. PATH B: Destroy err=<nil>, mode
+// restored to -rwx------, the file behind it DESTROYED. That difference needs nothing out-of-bound in the
+// fixture at all, and it is what G-HJ-f asserts today.
 func ShredStagingDir(dir string) error { return shredTree(dir, operatorSupplied) }
 
 // ShredOwnedRoot is PATH B: the destruction of a tree THIS APPLIANCE CREATED whose only writer is sandboxed
@@ -1136,9 +1171,12 @@ func StagingHalf(dir string) cryptoshred.Half {
 	// PATH A, AND THE DESTROY AND GONE BELOW ARE WHERE THAT IS DECIDED (OPEN-FINDINGS 24SPILL-P22/P23,
 	// gates/hostile-job/CONTRACT.md §5.5). This is the OPERATOR's tree: it keeps every refusal, and the
 	// owned-root power to restore modes and remove litter must never reach it — routing those two lines
-	// through ShredOwnedRoot is 24STAGE-P4 restored, and it is the mutation G-HJ-f goes RED for. They name the
-	// same tree as each other, because a Destroy and a Gone that disagreed about which tree this is would be
-	// two halves.
+	// through ShredOwnedRoot is the mutation G-HJ-f goes RED for. What it costs is a mode-0 directory the
+	// OPERATOR set being quietly made descendable and whatever is behind it destroyed, MEASURED on one
+	// fixture through both paths (see ShredStagingDir) — NOT, as this comment used to say, "24STAGE-P4
+	// restored": neither path reaches outside this root, and the mutant on the fixture that claimed
+	// otherwise left the gate GREEN (CONTRACT.md §5.6). They name the same tree as each other, because a
+	// Destroy and a Gone that disagreed about which tree this is would be two halves.
 	return cryptoshred.Half{
 		// Verbatim and operator-facing: this is what an operator reads in the 500 body when this half
 		// survives, and it is the only thing telling them WHICH copy of their mission is still on the box.

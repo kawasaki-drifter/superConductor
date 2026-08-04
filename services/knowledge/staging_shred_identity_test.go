@@ -85,7 +85,7 @@ func TestStagingIdentity_ASwappedFinalComponentIsRefused(t *testing.T) {
 	mission := filepath.Join(root, "sub", "corpus.db")
 	plantIdentityArtefact(t, mission)
 
-	sc := scanStagingDir(root)
+	sc := scanStagingDir(root, operatorSupplied)
 	defer sc.release()
 	entry := classifiedFor(t, &sc, filepath.Join("sub", "corpus.db"))
 
@@ -136,7 +136,7 @@ func TestStagingIdentity_ASwappedFinalComponentThatIsAnInRootSymlinkIsRefused(t 
 		t.Fatal(err)
 	}
 
-	sc := scanStagingDir(root)
+	sc := scanStagingDir(root, operatorSupplied)
 	defer sc.release()
 	entry := classifiedFor(t, &sc, "corpus.db")
 
@@ -194,7 +194,7 @@ func TestStagingIdentity_AnAbsoluteInRootSymlinkTargetIsRefusedByThePin(t *testi
 		t.Fatal(err)
 	}
 
-	sc := scanStagingDir(root)
+	sc := scanStagingDir(root, operatorSupplied)
 	defer sc.release()
 	entry := classifiedFor(t, &sc, "corpus.db")
 
@@ -235,7 +235,7 @@ func TestStagingIdentity_AnUnmovedTreeIsStillDestroyed(t *testing.T) {
 			t.Errorf("%s is still there after the shred", p)
 		}
 	}
-	gone, err := stagingPlaintextGone(root)
+	gone, err := stagingPlaintextGone(root, operatorSupplied)
 	if err != nil || !gone {
 		t.Errorf("the independent observation disagrees: gone=%v err=%v", gone, err)
 	}

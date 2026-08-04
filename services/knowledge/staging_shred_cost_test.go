@@ -151,7 +151,7 @@ func TestFilesystemRefusalCoversEveryEntryKind(t *testing.T) {
 			"mount point is refused and NOT descended into: walking it would drag a network share or a Time "+
 			"Machine volume into a boot sweep that runs unauthenticated at every boot.", rerr)
 	}
-	if gone, gerr := stagingPlaintextGone(dir); gone {
+	if gone, gerr := stagingPlaintextGone(dir, operatorSupplied); gone {
 		t.Errorf("stagingPlaintextGone answered TRUE (err=%v) over a staging dir spanning two filesystems", gerr)
 	}
 }

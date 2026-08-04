@@ -307,7 +307,11 @@ func runDirs(runDir string) (runRoot, corpusDir, scratchDir string, cleanup func
 			// The half-built run dir is destroyed on the way out rather than unlinked: it may already
 			// carry whichever of the two was created first, and this is the failure path — the one this
 			// whole family keeps finding plaintext on.
-			if serr := knowledge.ShredStagingDir(runRoot); serr != nil {
+			//
+			// ShredOwnedRoot, not ShredStagingDir (OPEN-FINDINGS 24SPILL-P22/P23): this tree is one THIS
+			// PROCESS just created, three lines up, and its only other writer will be model-generated code in
+			// the jail. See knowledge.ShredOwnedRoot and gates/hostile-job/CONTRACT.md §3.5/§3.6.
+			if serr := knowledge.ShredOwnedRoot(runRoot); serr != nil {
 				err = errors.Join(err, serr)
 			}
 			return "", "", "", nil, fmt.Errorf("compute: cannot create run dirs under %s: %w", runRoot, err)
@@ -334,7 +338,16 @@ func runDirs(runDir string) (runRoot, corpusDir, scratchDir string, cleanup func
 		// no name for a filepath.Walk to find. `Run` now leaves the removal to this call whenever it was
 		// given a base. TWO LINES IN TWO PACKAGES ARE WHAT MAKE THE SENTENCE ABOVE TRUE; removing either
 		// one restores the finding, and only the gate holding a descriptor across this call can tell.
-		if serr := knowledge.ShredStagingDir(runRoot); serr != nil {
+		//
+		// AND IT IS ShredOwnedRoot, WHICH IS THE THIRD LINE IN A THIRD PACKAGE THAT MAKES THE SENTENCE ABOVE
+		// TRUE (OPEN-FINDINGS 24SPILL-P22 HIGH / 24SPILL-P23 MED). Being inside this tree does not put the
+		// generated code within reach of this call if the JOB can make this call refuse — and it could, with
+		// one `os.chmod(d, 0)` or one `mkfifo` in its own scratch: the destruction refused, this log line
+		// fired, and the plaintext stayed readable until a boot sweep or a zeroize that were refusing for the
+		// same reason. This tree is appliance-created and jail-written, so a mode the job set is restored and
+		// litter it left is removed. See knowledge.ShredOwnedRoot; the OPERATOR's staging dir must never be
+		// routed here (gates/hostile-job G-HJ-f).
+		if serr := knowledge.ShredOwnedRoot(runRoot); serr != nil {
 			log.Printf("scd: compute run plaintext SURVIVED its destruction at %s — the generated code and the "+
 				"job's scratch are readable on durable storage until the next boot sweep or zeroize "+
 				"(CENSUS-TRACKB-SEAL-S1 §4): %v", runRoot, serr)

@@ -39,7 +39,7 @@ func TestStagingEntryType_InBoundLink(t *testing.T) {
 	if err := ShredStagingDir(d); err != nil {
 		t.Fatalf("in-bound link must not block the shred: %v", err)
 	}
-	gone, gerr := stagingPlaintextGone(d)
+	gone, gerr := stagingPlaintextGone(d, operatorSupplied)
 	if !gone || gerr != nil {
 		t.Fatalf("want (true,nil), got (%v,%v) — a zeroize that cannot complete", gone, gerr)
 	}
@@ -75,7 +75,7 @@ func TestStagingEntryType_OutOfBoundLink(t *testing.T) {
 	if b, e := os.ReadFile(filepath.Join(d, "corpus.db")); e == nil && strings.Contains(string(b), entryTypeCanary) {
 		t.Fatal("the ordinary artefact beside the link was abandoned")
 	}
-	gone, gerr := stagingPlaintextGone(d)
+	gone, gerr := stagingPlaintextGone(d, operatorSupplied)
 	if gone {
 		t.Fatalf("Gone must not say true over an unreachable path (err=%v)", gerr)
 	}
@@ -130,7 +130,7 @@ func TestStagingEntryType_DanglingRoot(t *testing.T) {
 	if _, serr := os.Lstat(link); serr != nil {
 		t.Fatal("the dangling link itself was removed — that is the operator's path")
 	}
-	gone, gerr := stagingPlaintextGone(link)
+	gone, gerr := stagingPlaintextGone(link, operatorSupplied)
 	if !gone || gerr != nil {
 		t.Fatalf("want (true,nil), got (%v,%v)", gone, gerr)
 	}

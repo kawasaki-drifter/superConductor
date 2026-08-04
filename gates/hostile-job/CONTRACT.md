@@ -265,20 +265,49 @@ framing. Flagged, not edited, to keep lane hygiene.
 
 ## §6 What must go RED (the recorded mutants)
 
-**None yet, and that is the correct state (`gates/README.md`).** `G-HJ-a` and `G-HJ-c` are **RED at HEAD** —
-they reproduce two open findings — and **a mutant cannot be written against a RED gate** (`H-r38-4`): a red
-that goes redder certifies nothing. `G-HJ-b` is **GREEN at HEAD by design** (§5) and a mutant *could* be
-written for it today; it is deliberately deferred to the same acceptance, because the mutant that matters for
-it is *"the fix deleted the refusal"* and that mutation cannot be authored before the fix exists.
+**ALL EIGHT ARMS ARE COVERED AND ALL EIGHT MUTANTS ARE RED (r61, 2026-08-04).** `sh scripts/mutants.sh
+--apply-all gates/hostile-job` → *"MUTANT PASS: every recorded mutant made its gate RED (each GREEN before
+its mutation)"*; `--verify-coverage` → *"all gates in gates/hostile-job have a recorded mutant that still
+applies."* The paragraph this replaces said *"None yet, and that is the correct state"* — true while
+`G-HJ-a` and `G-HJ-c` were RED at HEAD, because **a mutant cannot be written against a RED gate**
+(`H-r38-4`), and discharged the moment the `24SPILL-P19`/`P20` and `P22`/`P23` fixes flipped them.
 
-The mutants are **OWED at the acceptance that follows the fix**, and are named here now so they are not
-re-derived from whatever shape the fix happens to take:
+| recorded mutant | must red | measured |
+|---|---|---|
+| `g-hj-a` — the ownership distinction is deleted: `containmentRefusal`'s census discharge removed, so every multi-named regular file is refused again | `G-HJ-a` | **RED** 2026-08-04. Also reds `G-HJ-d` and the `HLINK` control (same discharge); **`G-HJ-b` stays GREEN**, which is §5 |
+| `g-hj-b` — the refusal is deleted outright | `G-HJ-b` **and** `G-STG-j` — and NOT `G-HJ-a`, which is the whole point of §5 | **RED** 2026-08-04, and `G-HJ-a`/`G-HJ-d` measured GREEN under it. ⚠️ **IT TAKES TWO SITES — see §6.1** |
+| `g-hj-c` — the profile permits `process-fork` again | `G-HJ-c` | **RED** 2026-08-04, at the second look. See §6.2: this mutant is the only thing that has ever executed this arm's assertions |
+| `g-hj-d` — the census's precondition is left adversary-armed: the owned-root destroyer treats a job's `chmod(d,0)` as `censusComplete=false` instead of restoring descendability and re-descending | `G-HJ-d` | **RED** 2026-08-04 |
+| `g-hj-e` — a job-authored fifo / socket / unreadable node in the owned root is REFUSED instead of removed | `G-HJ-e` | **RED** 2026-08-04 |
+| `g-hj-e-controls` — a DANGLING symlink is refused instead of pruned, so an ordinary owned tree never comes back clean | `G-HJ-e`'s CONTROLS | **RED** 2026-08-04 at the `DANGLING` sub-case; the four denial arms measured GREEN under it |
+| `g-hj-f` — the owned-root power is given to the OPERATOR staging half | `G-HJ-f` (the operator's mode-0 dir restored + the canary behind it destroyed) | **RED** 2026-08-04; first fixture was vacuous, see §5.6 |
+| `g-hj-g` — the litter-removal FOLLOWS a symlink out of the root instead of removing the link from inside | `G-HJ-g` (the outside canary is touched) | **RED** 2026-08-04 |
 
-| owed mutant | must red |
-|---|---|
-| the ownership distinction is deleted — whatever `24SPILL-P19`'s remedy is, remove the arm that lets the compute root destroy a both-names-inside entry | `G-HJ-a` |
-| the refusal is deleted outright (`containmentRefusal`'s `names > 1` arm removed) | `G-HJ-b` **and** `G-STG-j` — and NOT `G-HJ-a`, which is the whole point of §5 |
-| whatever reaps or waits out the run's descendants is removed | `G-HJ-c` |
+### §6.1 THE REFUSAL IS ENFORCED TWICE, AND THE ONE-SITE MUTANT PROVED IT (r61)
+
+The first `g-hj-b` deleted `containmentRefusal`'s arm **alone** — the only site this contract, the
+`24SPILL-P19` row and `staging_shred.go`'s own commentary ever name — and **`G-HJ-b` STAYED GREEN.** The
+destruction still refused, still named the entry, still left the operator's bytes intact and still reported
+`Gone()=false`; the refusal simply came from `seal_db.go:502` instead, where `descriptorRefusal` re-proves
+`nlink == 1` **on the fstat of the descriptor the overwrite is about to write**.
+
+⭐ **A RULE ENFORCED AT TWO SITES NEEDS A MUTANT THAT DELETES BOTH — AND UNTIL ONE IS WRITTEN, NOTHING IN
+THE EXAM KNOWS THERE ARE TWO.** The green was not vacuity: the product was still correct in every respect
+`G-HJ-b` asserts, so green was the right answer. What the one-site run measured is the *product's* defence
+in depth, and it is worth having in writing — `24SPILL-P19`'s fix never relaxed the descriptor's proof, it
+made it unreachable for the case it legalised, by removing the surplus names FIRST so the object really does
+have one name by the time it is written (`stagingScan.surplusNames`, *"THE ORDER"*). The recorded mutant now
+deletes both guards and `G-HJ-b` reds with `24STAGE-P4` verbatim: the operator's file outside the root
+overwritten, `Destroy()` `<nil>`, `Gone()` `true`.
+
+### §6.2 `g-hj-c` IS THE ONLY THING THAT HAS EVER RUN THIS ARM'S ASSERTIONS (r61)
+
+`G-HJ-c` passes at HEAD **by refusal** (§4 anti-vacuity 1): the profile denies the fork, the arm logs it and
+returns in about a second, and the destruction, the 9 s wait and the re-walk — the whole subject of the arm —
+are never reached. That is the correct behaviour and it is the property holding. It also means the arm's
+load-bearing half is **dead code on this box until something permits the fork again**, and the recorded
+mutant is the only thing that does. A gate whose assertions have never executed is certified by nothing, so
+this mutant is not a formality on a green arm: it is the arm's first and only execution.
 | the census's precondition is left adversary-armed — the owned-root destroyer treats a job's `chmod(d,0)` as `censusComplete=false` instead of restoring descendability and re-descending | `G-HJ-d` |
 | a job-authored fifo / socket / unreadable node in the owned root is REFUSED instead of removed (route the litter to `refusals` not `os.Remove`) | `G-HJ-e` |
 | the owned-root power is given to the OPERATOR staging half — route `ShredStagingDir` through the owned-root threat model (`g-hj-f`) | `G-HJ-f` (operator's mode-0 dir restored + canary destroyed) — VERIFIED RED 2026-08-04; first fixture was vacuous, see §5.6 |
@@ -312,6 +341,8 @@ one round ago, on this same seam, and these three rows exist so it is not re-ear
 | 2026-08-03 (operator) | added `G-HJ-d` (RED), `G-HJ-e` + controls (RED / GREEN), `G-HJ-f` (GREEN), `G-HJ-g` (RED); §3.5/§3.6/§5.5; four owed mutants named | `OPEN-FINDINGS` `24SPILL-P22` (HIGH) + `24SPILL-P23` (MED), prover pass 94, operator-promoted to TRACKB-SEAL — same destroyer, one threat-model axis wider than P19: the census's PRECONDITION and the refusal SINK |
 
 | 2026-08-04 (reviewer/prover) | authored + RAN the four owed mutants (`g-hj-d/e/f/g`, each RED on its arm); rewrote `G-HJ-f` after `g-hj-f` proved the hard-link fixture VACUOUS; corrected the '24STAGE-P4 restored' overclaim (§5.6) | the mutant step catching a vacuous gate is the step working; the bound is real but narrower (mode preservation, not outside-reach) |
+
+| 2026-08-04 (r61, ACCEPTANCE) | authored + RAN the **remaining four** mutants (`g-hj-a`, `g-hj-b`, `g-hj-c`, `g-hj-e-controls`); §6 rewritten from "none yet, and that is the correct state" to the measured 8/8 table; §6.1 and §6.2 added | the `24SPILL-P19`/`P20` fixes flipped `G-HJ-a`/`G-HJ-c` to GREEN, which is what `H-r38-4` was waiting for. §6.1 records that the one-site `g-hj-b` left `G-HJ-b` green because the refusal is enforced twice; §6.2 records that `g-hj-c` is the only thing that has ever executed `G-HJ-c`'s assertions |
 ### §8.2 The state after `24SPILL-P19`/`P20` landed AND `24SPILL-P22`/`P23` authored (2026-08-03, operator)
 
 `G-HJ-a` and `G-HJ-c` are **GREEN now** — the `24SPILL-P19`/`P20` remedy they were authored RED against

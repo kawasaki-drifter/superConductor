@@ -45,7 +45,14 @@ fi
 # artefacts stopped being shredded the gate would red for 24STAGE-P1's reason instead of this one.
 grep -qF 'if err := shredClassified(sc.root, e); err != nil {' "$f" ||
     { echo "mutant g-stg-i: over-applied — the plaintext loop no longer shreds." >&2; exit 1; }
-grep -qxF '			sc.plaintext = append(sc.plaintext, entry)' "$f" ||
+# RE-ANCHORED 2026-08-04 (r61): THE OVER-APPLY SELF-CHECK ROTTED, NOT THE MUTATION. This line used to
+# read `grep -qxF '\t\t\tsc.plaintext = append(sc.plaintext, entry)'`. 24SPILL-P19's census moved the
+# plaintext append OUT of the walk — the walk now collects `regulars` and the plaintext set is decided
+# after it, one tab shallower and over `e`, not `entry` — so this check reported the mutant ROTTED while
+# the RemoveAll it actually applies landed perfectly.
+#
+#   ⭐ IT IS THE OVER-APPLY SELF-CHECK THAT ROTS, NOT THE MUTATION.
+grep -qxF '		sc.plaintext = append(sc.plaintext, e)' "$f" ||
     { echo "mutant g-stg-i: over-applied — the traversal no longer collects plaintext." >&2; exit 1; }
 
 if ! buildout=$(go build ./services/knowledge/ 2>&1); then

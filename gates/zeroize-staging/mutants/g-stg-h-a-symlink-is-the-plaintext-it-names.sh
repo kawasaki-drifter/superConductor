@@ -39,7 +39,17 @@ if ! grep -qxF '		case info.Mode().IsRegular():' "$f"; then
     exit 1
 fi
 
-perl -0pi -e 's#\Q		case info.Mode().IsRegular():\E\n.*?\n\Q			sc.plaintext = append(sc.plaintext, entry)\E\n\Q		case info.Mode()&os.ModeSymlink != 0:\E\n\Q			sc.classifyLink(root, entry)\E#\t\tcase !info.IsDir(): // MUTANT g-stg-h: !IsDir, as 24STAGE-P3 shipped — a symlink IS taken to be the plaintext it names\n\t\t\tsc.plaintext = append(sc.plaintext, entry)#s' "$f"
+# RE-ANCHORED 2026-08-04 (r61) — 24SPILL-P19's CENSUS. The regular-file case no longer appends to
+# sc.plaintext at all: it reads the entry's link count, tallies it in nameCensus and holds the entry in
+# `regulars`, and the plaintext set is decided AFTER the walk. The symlink case also gained an `own`
+# argument (24SPILL-P23). So the old site-1 pattern matched nothing and this mutant reported ROT.
+#
+# THE MUTATION IS UNCHANGED IN SUBSTANCE: the classification becomes `!info.IsDir()`, so a symlink is
+# admitted as though it were the plaintext it names, and the symlink case — the one thing standing between
+# this destruction and a file outside the staging directory — stops existing. It admits into `regulars`
+# rather than sc.plaintext because that is where an admitted entry goes now; with no link count read, the
+# census discharges it (names 0 <= 1) and it reaches the shred exactly as before.
+perl -0pi -e 's#\Q		case info.Mode().IsRegular():\E.*?\Q			sc.classifyLink(root, entry, own)\E#\t\tcase !info.IsDir(): // MUTANT g-stg-h: !IsDir, as 24STAGE-P3 shipped — a symlink IS taken to be the plaintext it names\n\t\t\tregulars = append(regulars, entry)#s' "$f"
 
 # Verify against CODE, both directions. A comment is never evidence (docs/04 #5): the doc comment above
 # still says "IsRegular, not !IsDir" and every paragraph about the bound is still in the file, deliberately.
@@ -53,7 +63,7 @@ fi
 # A DELETION mutant needs a post-check that the deleted thing is GONE (H-p3-7, the builder's, and it is
 # right: g-reopen-d rotted SILENTLY last round precisely because a deletion that did not happen looks
 # exactly like one that did). The link classifier must no longer be REACHED from the traversal.
-if grep -qF 'sc.classifyLink(root, entry)' "$f"; then
+if grep -qF 'sc.classifyLink(root, entry, own)' "$f"; then
     echo "mutant g-stg-h: the traversal still routes symlinks to the classifier — the mutation did not land" >&2
     exit 1
 fi

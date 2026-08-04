@@ -336,8 +336,32 @@ func runDirs(runDir string) (runRoot, corpusDir, scratchDir string, cleanup func
 		// comment was correct about every run that DIED and false about every run that finished — the
 		// normal path — and no sweep in the product could see the difference, because an unlinked inode has
 		// no name for a filepath.Walk to find. `Run` now leaves the removal to this call whenever it was
-		// given a base. TWO LINES IN TWO PACKAGES ARE WHAT MAKE THE SENTENCE ABOVE TRUE; removing either
-		// one restores the finding, and only the gate holding a descriptor across this call can tell.
+		// given a base. TWO LINES IN TWO PACKAGES ARE WHAT MAKE THE SENTENCE ABOVE TRUE, AND REMOVING EITHER
+		// ONE RESTORES THE FINDING — BUT A DIFFERENT ARM TELLS FOR EACH, WHICH IS NOT WHAT THIS COMMENT USED
+		// TO SAY (OPEN-FINDINGS 24SPILL-P21, prover pass 93; gates/rest-plaintext/CONTRACT.md §9). It said
+		// "only the gate holding a descriptor across this call can tell", and that is TRUE OF THE JAIL'S LINE
+		// AND FALSE OF THIS ONE:
+		//
+		//   - the JAIL's line (sandbox.Run's conditional teardown) → G-REST-d, the EFFECT arm that holds a
+		//     descriptor on job.py across the destruction. Revert that line and it FAILS, as written here.
+		//   - THIS handler's line (the WithWorkBase rebase above) → G-REST-e, an AST-identity arm over THIS
+		//     FILE. G-REST-d is structurally blind to it, because it calls sandbox.NewRunner() and
+		//     sandbox.WithWorkBase() ITSELF: it composes the rebase, so it can only ever observe a rebased
+		//     runner, whatever this handler does.
+		//
+		//	⭐ AN ARM THAT OBSERVES A COMPOSITION MUST NOT COMPOSE IT.
+		//
+		// MEASURED, both arms in ONE run, with the rebase above deleted (`runner := e.runner`, a mutation
+		// that COMPILES — gates/rest-plaintext/mutants/g-rest-e-the-handler-does-not-rebase-the-jail.sh):
+		// G-REST-d PASS (1.59s), G-REST-e FAIL, G-REST-a PASS, G-REST-b PASS. Before G-REST-e existed the
+		// prover ran the whole exam under that mutation: 65 packages, 64 ok, and the only movement anywhere
+		// was the permanently-RED A03 ledger going 14 → 15.
+		//
+		// AND G-REST-e IS A SOURCE ARM, WHICH IS THE HONEST BOUND ON THIS PARAGRAPH: it observes that the
+		// composition is WRITTEN, never that it is REACHED at run time. The EFFECT observation of this line
+		// — a real compute request driven end to end — is OWED AND UNBUILT (CONTRACT §9; it belongs to
+		// G-REST-c and lands on the hardware day). Until then, deleting the rebase above is caught by a
+		// parser, not by bytes.
 		//
 		// AND IT IS ShredOwnedRoot, WHICH IS THE THIRD LINE IN A THIRD PACKAGE THAT MAKES THE SENTENCE ABOVE
 		// TRUE (OPEN-FINDINGS 24SPILL-P22 HIGH / 24SPILL-P23 MED). Being inside this tree does not put the

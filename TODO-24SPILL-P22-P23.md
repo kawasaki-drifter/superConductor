@@ -97,6 +97,25 @@ target byte-identical).
 
 ---
 
+## 3.0 GATE RECONCILIATION — THE UNIT DECISION IS MADE, GATES ARE ON DISK (2026-08-03)
+
+**The reviewer lane is DONE and committed (`2fbe1d4d`).** The §3 below was written before the unit
+decision; the gates were authored by EXTENDING `gates/hostile-job` (operator decision, not a new
+`gates/owned-root-shred` unit). Read the on-disk CONTRACT (`gates/hostile-job/CONTRACT.md` §3.5/§3.6/§5.5)
+and the arms as authoritative; the §3 names below map to them:
+
+| §3 plan name | committed arm | property | state at HEAD |
+|---|---|---|---|
+| G-OWN-a | **G-HJ-d** (`g_hj_census_test.go`) | P22 census-blind: a job's `chmod(d,0)` must not blind the census; linked plaintext must not survive, box not bricked | RED (builder greens) |
+| G-OWN-b | **G-HJ-e** + controls (`g_hj_denial_test.go`) | P23 denial: fifo/symlink-out/chmod000-dir/chmod000-file each must clear to `Destroy=nil,Gone=true`; controls prove non-vacuous | RED / controls GREEN |
+| G-OWN-c | **G-HJ-f** (`g_hj_bound_test.go`) | the bound: the owned-root power must NOT reach the OPERATOR staging half (`24STAGE-P4` must not return) | GREEN (mutant owed) |
+| G-OWN-d | **G-HJ-g** (`g_hj_bound_test.go`) | filesystem bound: a symlink OUT of the owned root is removed from inside (tree clears) but NEVER followed (canary byte-identical) | RED (builder greens the denial half; the not-followed half already holds) |
+
+**Builder done-signal:** `go test -tags gate ./gates/hostile-job/` all GREEN (incl. controls), `go build ./...`
+clean, `just tripwire` green. Builder writes ONLY `services/knowledge/staging_shred.go` (and callers if the
+split needs it) — it touches NO file under `gates/`. The four owed mutants (CONTRACT §6) are NOT the
+builder's — they return to the reviewer/prover hand for acceptance.
+
 ## 3. THE GATES (reviewer-first, RED before any fix)
 
 New unit **`gates/owned-root-shred`** (or extend `gates/hostile-job` — reviewer decides; the CONTRACT must

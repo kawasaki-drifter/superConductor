@@ -734,6 +734,23 @@ func OpenSealedDB(sealedPath, workPath string, key *MissionKey) (*SealedDB, erro
 		// ANY wrapped ENOENT as "not absent" and would send an absent sealed store down the default arm.
 		// ReadWhole returns the open's *PathError unwrapped for exactly this reason, but a caller's
 		// discriminator must not depend on that — the one that unwraps is the one to use.
+		//
+		// AND THE CIPHERTEXT'S ABSENCE IS ONLY HALF THE EVIDENCE (OPEN-FINDINGS 24SPILL-P24,
+		// gates/seal-absence). This arm used to be the whole decision, and it decided "there is no mission
+		// here" from the one fact an attacker needs no key, no DEK, no SQL and no decryption to arrange:
+		// whether a file is present in a directory they can write. One unlink over a keyed mission with
+		// three authenticated record rows returned openErr=<nil> rows=0 verifyErr=<nil> — the box came up
+		// clean over a destroyed audit trail, and store.go's schema comment had discharged 24REC-P3's whole
+		// DROP-recursion onto this very branch. The other half is the mission commitment published at every
+		// successful Seal: a cold open needs POSITIVE evidence that nothing was ever sealed here, and
+		// "I could not tell" is not that evidence either.
+		sealedBefore, cerr := missionWasSealedHere(sealedPath, key)
+		if cerr != nil {
+			return nil, cerr
+		}
+		if sealedBefore {
+			return nil, absentStoreRefusal(sealedPath)
+		}
 		_ = os.Remove(workPath) // no stale plaintext
 	default:
 		return nil, fmt.Errorf("knowledge: sealed store: %w", err)
@@ -764,13 +781,33 @@ func (s *SealedDB) Seal() error {
 	if err := os.WriteFile(s.sealedPath, ct, 0o600); err != nil {
 		return err
 	}
+	// THE COMMITMENT, PUBLISHED HERE AND NOWHERE ELSE (OPEN-FINDINGS 24SPILL-P24, gates/seal-absence).
+	// After the ciphertext lands, so the record that a mission was sealed at this path never outruns the
+	// seal it attests; and at the SEAL rather than at the open, because the wrapped-DEK blob is published a
+	// whole session earlier and a commitment written at open would refuse the next boot of every box
+	// interrupted during its first mission — docs/00 §5 is "no terminal, ever". It is what stops the next
+	// OpenSealedDB reading a REMOVED sealed store as a virgin path.
+	//
+	// Its failure is REPORTED, for this function's own recorded reason one artefact over: a seal whose
+	// commitment did not publish has sealed the mission and lost the box's ability to notice if it is
+	// later removed, and a Seal that returns nothing about that is 24ZERO-P3's shape again.
+	cerr := publishSealCommitment(s.sealedPath, s.key)
+	if cerr != nil {
+		cerr = fmt.Errorf("sealed at rest, but the mission commitment was NOT published — a later boot "+
+			"cannot tell this mission's removal from a virgin path (24SPILL-P24): %w", cerr)
+	}
 	// Overwrite-then-remove main DB + journal/WAL sidecars: no plaintext left. Its failure is REPORTED —
 	// a Seal that wrote the ciphertext and left the plaintext beside it has not sealed anything
 	// (docs/00 §3), and this call returning nothing was half of 24ZERO-P3.
+	//
+	// JOINED, not returned first: these are two independent things that can survive one seal, and an
+	// operator who is told about the plaintext and not about the commitment has been told half of what
+	// happened. errors.Join(nil, nil) is nil, so the clean path is unchanged.
+	var serr error
 	if err := shredDBFiles(s.workPath); err != nil {
-		return fmt.Errorf("sealed at rest, but the working plaintext survived the seal: %w", err)
+		serr = fmt.Errorf("sealed at rest, but the working plaintext survived the seal: %w", err)
 	}
-	return nil
+	return errors.Join(serr, cerr)
 }
 
 // Scrub SHREDS the working plaintext without sealing — used by emergency zeroize, where we destroy

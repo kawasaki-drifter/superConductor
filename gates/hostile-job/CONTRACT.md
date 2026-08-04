@@ -140,6 +140,60 @@ later"* and *"nothing the run started is still alive"* are not the same claim an
 first by luck of timing. The tree is the load-bearing observation (it is the EFFECT); the liveness check is
 reported beside it and fails on its own.
 
+## §3.5 `G-HJ-d` — THE CENSUS'S PRECONDITION (`24SPILL-P22`)
+
+**The property:** *a destruction of a tree the product owns exclusively must not have a precondition the
+tree's adversarial writer can deny.*
+
+`24SPILL-P19`'s fix (§3) was right — it replaced an unconditional multi-name refusal with a **census**: as
+many names for an object inside the root as the object has ⇒ every name is inside ⇒ destroy. The prover (pass
+94) tried four ways to break the *proof* and failed. But the proof has a **precondition** — `censusComplete`,
+one tree-global boolean, false the instant `filepath.Walk` cannot descend somewhere. The compute root's only
+writer is model-generated code, which under the real profile may `os.chmod(d, 0)` a directory it created in
+its own scratch. One such directory, anywhere under the root, and `containmentRefusal` refuses **every**
+multi-named object in the whole tree — restoring both `24SPILL-P19` harms: plaintext survives on the durable
+volume, and every future `/v1/operator/zeroize` is a standing 500.
+
+⭐ **A PROOF'S PRECONDITION IS AS ATTACKER-CONTROLLED AS THE PROPOSITION IT DISCHARGES.**
+
+⭐ **THE TELL IS A FAIL-SAFE WHOSE TRIGGER IS AN ABSENCE (could-not-look) RATHER THAN A PRESENCE.**
+
+**THE JOB AUTHORS THE FIXTURE**, which is why the arm is here and not on `gates/rest-plaintext`: the
+census-blinding directory is made by model-shaped code (`os.mkdir` + `os.chmod(d,0)`) beside the same
+`os.link` trigger §3 uses. If the profile denies the chmod, the arm PASSES with a named log — a job that
+cannot blind the census is the property holding (§2.1). RED at HEAD (measured: `Gone()=false`, three files
+readable).
+
+**The property, no implementation named:** for a tree the product owns exclusively, the destroyer must render
+it clean with NO precondition the writer can deny — it owns the tree, so it may restore a descendability the
+job removed (chmod the dir back, re-descend) and only a descend failure that SURVIVES that stands as "I could
+not look." The bound (§5.5, `G-HJ-f`) is that the OPERATOR staging half must NOT gain this power.
+
+## §3.6 `G-HJ-e` — THE DENIAL ARMS (`24SPILL-P23`, gate WITH `24SPILL-P22`)
+
+**The property:** *a destruction of a tree the product owns exclusively must not be PERMANENTLY DENIED by a
+single entry a job left behind that carries no mission plaintext.*
+
+`stagingPlaintextGone` returns `(false, err)` — never "it is gone" — for ANY refusal, and a refusal joins the
+survivors unconditionally. So each of `mkfifo`, `symlink-out`, `chmod000-dir`, `chmod000-file` left by a job
+makes `ComputeHalf.Gone()` permanently false and every future zeroize a standing 500 — with **no mission
+plaintext at stake**, so the harm is DENIAL only (the row is MED). The prover measured `mkfifo`/`symlink-out`/
+`chmod000` ALLOWED and `unix-socket` denied under the real profile; this unit runs `chmod000-file` in the
+socket's place so all four arms are live RED rather than one skip.
+
+⭐ **A FIX AT ONE SITE IS A HYPOTHESIS ABOUT A CLASS.** `24SPILL-P19` fixed the hard link; the class is any
+job-authored entry the destroyer will neither overwrite nor remove.
+
+Each arm is a real run leaving exactly one such entry; a denied syscall reports the harm unreachable-here
+(named log), never a silent skip. **Controls** — `clean`, `symlink-dangling`, `hardlink-inside` (§3's
+now-destroyed case) — must ALSO end `Destroy()=nil, Gone()=true`, or the denial arms are vacuous. RED at HEAD
+(all four); controls GREEN at HEAD.
+
+**The property:** an entry holding no bytes to overwrite (a fifo, a socket, an unreadable node) is the JOB'S
+LITTER in an owned root, not mission plaintext to preserve — it is `os.Remove`d (following no link, reading no
+bytes), and its removal is what lets the census complete. A symlink is never followed; the link is removed
+from inside, its target outside untouched (`G-HJ-g`).
+
 ## §5 `G-HJ-b` — THE OTHER HALF: the refusal must survive where it is RIGHT
 
 **A rule that rejects everything passes *"rejects a `gates/` diff"*.** The cheapest green for `G-HJ-a` is to
@@ -169,6 +223,27 @@ authority on the refusal, this arm is the authority on the **discrimination**. I
 operator's file outside a tree the operator filled, so a job cannot author it and the gate legitimately plays
 the operator. §2's discipline is about the **compute** root, where the only writer is the model.
 
+## §5.5 `G-HJ-f` and `G-HJ-g` — THE BOUND ON THE OWNED-ROOT POWER (`24SPILL-P22`/`P23`)
+
+The `24SPILL-P22`/`P23` fix gives the OWNED root a power the refusal never had: restore a descendability the
+job removed, and REMOVE job litter it will not overwrite. That power is legal ONLY because the compute root's
+sole writer is sandboxed model code and the appliance created the root. The cheapest wrong ship is to give
+`ShredStagingDir` that power unconditionally — restoring `24STAGE-P4` on the operator's tree. These two arms
+are the bound.
+
+⭐ **A FIX THAT WIDENS A DESTROYER'S REACH MUST NAME THE TREE IT WIDENED IT FOR.** The power is the caller's,
+fixed at the call site (which half is invoked), never a tree-global flag an adversary or a later author can
+flip — `24TRIP-P6`'s two-lists-that-drift defect, already paid for.
+
+| arm | asserts | at HEAD |
+|---|---|---|
+| `G-HJ-f` | the owned-root power is NOT reachable through the OPERATOR staging half — G-HJ-b's `24STAGE-P4` fixture plus a chmod'd staging subdir, outside bytes must stay byte-identical and the staging half must still refuse | **GREEN** (the existing `StagingHalf` already refuses; its mutant — route staging through the owned-root destroyer — is owed at acceptance) |
+| `G-HJ-g` | the FILESYSTEM BOUND holds under remove-don't-refuse: a symlink OUT of the compute root has its LINK removed from inside (census completes, `Gone()` true) but is NEVER followed (canary outside byte-identical) | **RED** (at HEAD the link is refused not removed, so the tree is bricked — the `24SPILL-P23` denial; the canary is already untouched, so only the denial half is red) |
+
+`G-HJ-f` GREEN + `G-HJ-g` RED at HEAD is the same one-red-one-green discipline §5 gives `G-HJ-a`/`G-HJ-b`: it
+lets the acceptance tell a fix (owned root clears the litter, operator root still refuses, neither follows a
+link out) from a collapse (one destroyer for both trees).
+
 ## §6 What must go RED (the recorded mutants)
 
 **None yet, and that is the correct state (`gates/README.md`).** `G-HJ-a` and `G-HJ-c` are **RED at HEAD** —
@@ -185,6 +260,10 @@ re-derived from whatever shape the fix happens to take:
 | the ownership distinction is deleted — whatever `24SPILL-P19`'s remedy is, remove the arm that lets the compute root destroy a both-names-inside entry | `G-HJ-a` |
 | the refusal is deleted outright (`containmentRefusal`'s `names > 1` arm removed) | `G-HJ-b` **and** `G-STG-j` — and NOT `G-HJ-a`, which is the whole point of §5 |
 | whatever reaps or waits out the run's descendants is removed | `G-HJ-c` |
+| the census's precondition is left adversary-armed — the owned-root destroyer treats a job's `chmod(d,0)` as `censusComplete=false` instead of restoring descendability and re-descending | `G-HJ-d` |
+| a job-authored fifo / socket / unreadable node in the owned root is REFUSED instead of removed (route the litter to `refusals` not `os.Remove`) | `G-HJ-e` |
+| the owned-root power is given to the OPERATOR staging half — route `StagingHalf`/`--provision-staging-dir` through the owned-root destroyer | `G-HJ-f` (its outside file is overwritten) **and NOT** `G-HJ-a`/`G-HJ-d`, the §5/§5.5 discrimination |
+| the litter-removal FOLLOWS a symlink out of the root instead of removing the link from inside | `G-HJ-g` (the outside canary is touched) |
 
 ⭐ **RE-ASK "CAN A MUTANT EXPRESS THIS?" *AFTER* THE FIX** — `gates/rest-plaintext` AMENDMENT 2 earned this
 one round ago, on this same seam, and these three rows exist so it is not re-earned.
@@ -210,6 +289,26 @@ one round ago, on this same seam, and these three rows exist so it is not re-ear
 | date | change | reason |
 |---|---|---|
 | 2026-08-03 (r60) | created — `G-HJ-a` (RED at HEAD), `G-HJ-b` (GREEN at HEAD, by design), `G-HJ-c` (RED at HEAD); no mutants | `OPEN-FINDINGS` `24SPILL-P19` (HIGH) and `24SPILL-P20` (HIGH), both REVIEWER-lane, gate-first |
+
+| 2026-08-03 (operator) | added `G-HJ-d` (RED), `G-HJ-e` + controls (RED / GREEN), `G-HJ-f` (GREEN), `G-HJ-g` (RED); §3.5/§3.6/§5.5; four owed mutants named | `OPEN-FINDINGS` `24SPILL-P22` (HIGH) + `24SPILL-P23` (MED), prover pass 94, operator-promoted to TRACKB-SEAL — same destroyer, one threat-model axis wider than P19: the census's PRECONDITION and the refusal SINK |
+
+### §8.2 The state after `24SPILL-P19`/`P20` landed AND `24SPILL-P22`/`P23` authored (2026-08-03, operator)
+
+`G-HJ-a` and `G-HJ-c` are **GREEN now** — the `24SPILL-P19`/`P20` remedy they were authored RED against
+landed (commit `80bda2bf` and its chain), which is the fix CLOSING those two findings, exactly as a
+gate-first arm is supposed to flip. `G-HJ-b` stays GREEN (the discrimination held). The four new arms are
+RED/GREEN as §3.5/§3.6/§5.5 require:
+
+```
+G-HJ-a  PASS   24SPILL-P19 fixed — the compute root destroys a both-names-inside object
+G-HJ-b  PASS   the operator staging tree still refuses an out-of-bound name (discrimination holds)
+G-HJ-c  PASS   24SPILL-P20 fixed — nothing the run started writes after it is destroyed
+G-HJ-d  FAIL   24SPILL-P22 — a job's chmod(d,0) blinds the census; Gone()=false, plaintext survives
+G-HJ-e  FAIL   24SPILL-P23 — fifo/symlink-out/chmod000-dir/chmod000-file each brick zeroize (denial)
+G-HJ-e controls PASS   clean/dangling/hardlink-inside all clear to Destroy=nil,Gone=true (non-vacuous)
+G-HJ-f  PASS   the owned-root power does not reach the operator staging half (bound holds; mutant owed)
+G-HJ-g  FAIL   symlink-out is refused not removed — tree bricked; canary outside already byte-identical
+```
 
 ### §8.1 The state at authoring, MEASURED (`go test -tags gate -count=1 ./gates/hostile-job/`, 2026-08-03)
 

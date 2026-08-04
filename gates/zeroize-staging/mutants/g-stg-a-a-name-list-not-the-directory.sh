@@ -16,31 +16,41 @@
 # RE-ANCHORED 2026-07-29 at the 24STAGE-P3 acceptance (reviewer; the builder found and diagnosed the rot in
 # REPORT-24STAGE-P3-24SWEEP-P2-builder.md §4(a) and correctly refused to touch it, because it is under
 # gates/). The old anchor was the flat slice `found = append(found, p)`. 24STAGE-P3's fix replaced the flat
-# traversal with a CLASSIFYING one, so the append is now `sc.plaintext = append(sc.plaintext, entry)` inside a
-# switch on the entry's mode. The MUTATION is unchanged and still encodes exactly the same shippable defect
-# — a name list instead of the directory's extension — because the classification changed WHICH FIELD the
-# regular files land in, not that they are enumerated by walking. This is anchor rot, not obsolescence.
+# traversal with a CLASSIFYING one, so the append moved into a switch on the entry's mode.
+#
+# RE-ANCHORED AGAIN 2026-08-04 (r61) — 24SPILL-P19's CENSUS. The append is no longer inside the walk at
+# all: whether an object's other names are inside the root is a question about the WHOLE tree, so the walk
+# now only collects `regulars`, and the plaintext set is decided AFTER it in a second loop over them
+# (staging_shred.go:858-869). Two things moved with it and both are why the old script could not apply —
+# the indentation dropped a level (out of the walk's switch), and the entry variable is `e`, not `entry`,
+# with no `p` in scope: the path is `e.path`.
+#
+# THE MUTATION IS UNCHANGED IN SUBSTANCE for the third time: a name list instead of the directory's
+# extension. What the census changed is WHEN a regular file is admitted, not that it is admitted by
+# WALKING. This is anchor rot, not obsolescence — and being the third rotation of one diagnosis is itself
+# the evidence that the mutation is aimed at the property and not at a line.
 set -e
 f="services/knowledge/staging_shred.go"
 [ -f "$f" ] || { echo "mutant g-stg-a: $f missing" >&2; exit 1; }
 
-anchor='			sc.plaintext = append(sc.plaintext, entry)'
+anchor='		sc.plaintext = append(sc.plaintext, e)'
 if ! grep -qxF "${anchor}" "$f"; then
     echo "mutant g-stg-a: the traversal's plaintext append not found — the mutant has ROTTED against the source it targets; re-author it" >&2
     exit 1
 fi
 
-perl -0pi -e 's#\Q			sc.plaintext = append(sc.plaintext, entry)\E#\t\t\tif base := filepath.Base(p); base == "corpus.db" || base == "corpus.db.staging" { // MUTANT g-stg-a\n\t\t\t\tsc.plaintext = append(sc.plaintext, entry) // MUTANT g-stg-a: a NAME LIST, not the extension of the directory — no sidecar is named\n\t\t\t}#' "$f"
+perl -0pi -e 's#\Q		sc.plaintext = append(sc.plaintext, e)\E#\t\tif base := filepath.Base(e.path); base == "corpus.db" || base == "corpus.db.staging" { // MUTANT g-stg-a\n\t\t\tsc.plaintext = append(sc.plaintext, e) // MUTANT g-stg-a: a NAME LIST, not the extension of the directory — no sidecar is named\n\t\t}#' "$f"
 
 # Verify against CODE, both directions.
 grep -qF 'MUTANT g-stg-a' "$f" || { echo "mutant g-stg-a: marker not present after mutation" >&2; exit 1; }
-grep -qF 'if base := filepath.Base(p); base == "corpus.db" || base == "corpus.db.staging" {' "$f" ||
+grep -qF 'if base := filepath.Base(e.path); base == "corpus.db" || base == "corpus.db.staging" {' "$f" ||
     { echo "mutant g-stg-a: the name-list guard is not in the source — the mutation did not land" >&2; exit 1; }
 # grep -x, an EXACT LINE match, not -F: the mutation's own replacement line is the SAME append one tab
-# deeper, so it CONTAINS the anchor as a substring and a `grep -qF "${anchor}"` here reports "did not land"
-# over a mutation that landed perfectly. Measured — this script failed its own check on its first run.
+# deeper AND carrying a comment, so it CONTAINS the anchor as a substring and a `grep -qF "${anchor}"` here
+# reports "did not land" over a mutation that landed perfectly. Measured — this script failed its own check
+# on its first run, back when the anchor had three tabs.
 if grep -qxF "${anchor}" "$f"; then
-    echo "mutant g-stg-a: an UNGUARDED append survives at the top level — the mutation did not land" >&2
+    echo "mutant g-stg-a: an UNGUARDED append survives at the census loop's level — the mutation did not land" >&2
     exit 1
 fi
 # The destruction must not reach the sidecars by any OTHER route either, or the mutant is theatre.

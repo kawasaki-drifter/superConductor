@@ -26,21 +26,28 @@ perl -0pi -e 's#\Q	for _, e := range sc.plaintext {\E\n\s*\Qif err := shredClass
 
 # Verify against CODE, both directions.
 grep -qF 'MUTANT g-stg-b' "$f" || { echo "mutant g-stg-b: marker not present after mutation" >&2; exit 1; }
-# A COUNT, not an absence: the prunable loop (24STAGE-P3's link entries) collects into the same slice with
-# the same line, so "it is gone from the file" is unsatisfiable. What must be gone is the PLAINTEXT loop's
-# collection — one occurrence out of two.
-if [ "$(grep -cF 'survivors = append(survivors, err)' "$f")" != "1" ]; then
-    echo "mutant g-stg-b: the plaintext loop's error is still collected — the mutation did not land" >&2
-    grep -nF 'survivors = append(survivors, err)' "$f" >&2
+# THE SELF-CHECK IS PER-LOOP, NOT A COUNT — RE-AUTHORED 2026-08-04 (r61), AND THE COUNT IS WHY THIS SCRIPT
+# ROTTED. It used to assert exactly ONE `survivors = append(survivors, err)` survived the mutation, on the
+# reasoning that the prunable loop collects with the identical line so an absence is unsatisfiable. That
+# reasoning was right and the NUMBER was a hostage: 24SPILL-P19 added a surplus-names loop and 24SPILL-P23
+# added a litter loop, both collecting with the same line, so the survivor count went 2 -> 4 and this
+# script reported ROT over a mutation that had landed perfectly.
+#
+#   ⭐ IT IS THE OVER-APPLY SELF-CHECK THAT ROTS, NOT THE MUTATION. REPAIR BY MEASURING THE PROPERTY.
+#
+# The property is per-loop and states itself: the PLAINTEXT loop must no longer collect, and each of the
+# three REMOVAL loops must still collect. A fifth loop added tomorrow leaves all four of these true, which
+# is the point — this check is about which loops report, not how many there are.
+if perl -0ne 'exit(/for _, e := range sc\.plaintext \{\n\t\tif err := shredClassified/ ? 0 : 1)' "$f"; then
+    echo "mutant g-stg-b: the plaintext loop still collects its error — the mutation did not land" >&2
     exit 1
 fi
-# ...and it must be the PRUNE loop's that survived, not the shred's.
-if ! perl -0ne 'exit(/for _, e := range sc.prunable \{
-		if err := pruneClassified\(sc.root, e\); err != nil \{
-			survivors = append\(survivors, err\)/ ? 0 : 1)' "$f"; then
-    echo "mutant g-stg-b: the surviving collection is not the prune loop's — over-applied" >&2
-    exit 1
-fi
+for loop in surplusNames prunable litter; do
+    if ! perl -0ne 'exit(/for _, e := range sc\.'"${loop}"' \{\n\t\tif err := pruneClassified\(sc\.root, e\); err != nil \{\n\t\t\tsurvivors = append\(survivors, err\)/ ? 0 : 1)' "$f"; then
+        echo "mutant g-stg-b: over-applied — the sc.${loop} removal loop no longer collects its error; this mutant is about the SHRED's error only." >&2
+        exit 1
+    fi
+done
 # ...and no OTHER path may report a failed DESTRUCTION, or the gate would go red for a reason this mutant
 # did not cause. Exactly one shredClassified call site (this loop's), and it is now the discarding one.
 if [ "$(grep -c 'shredClassified(sc.root,' "$f")" -ne 1 ] || ! grep -qF '_ = shredClassified(sc.root, e)' "$f"; then

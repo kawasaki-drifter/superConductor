@@ -90,7 +90,8 @@ func Create(blobPath string, blob []byte) error
 
 | blob at `blobPath`         | store at `storePath` | result                          | gate |
 |----------------------------|----------------------|---------------------------------|------|
-| present, readable, `n > 0` | anything             | `(bytes, Reopen, nil)`          | `G-DEK-d` |
+| present, readable, `n > 0` | **present**          | `(bytes, Reopen, nil)`          | `G-DEK-d` |
+| present, readable, `n > 0` | **absent**           | **must be DISTINGUISHABLE from the row above** | `G-DEK-i` |
 | absent                     | absent               | `(nil, FirstProvision, nil)`    | `G-DEK-c` |
 | present, unreadable        | anything             | `(nil, 0, err)`                 | `G-DEK-a` |
 | absent                     | present              | `(nil, 0, err)`                 | `G-DEK-b` |
@@ -121,6 +122,27 @@ error string.
 Row 4 is the builder's `H-p3` observation, and it is the reason `Inspect` takes the store path at all: with
 an atomic create, a *vanished* blob is a state that can occur, and it must be as loud as a truncated one —
 never "this looks like a first provision" against a store already sealed under the old DEK.
+
+**Rows 1 and 2 were ONE row reading `| present, readable, n > 0 | anything |` until change log #4, and
+that wildcard is `OPEN-FINDINGS` `24SPILL-P24`.** Every other row in this table varies the store axis or
+refuses; that one declared it irrelevant, so no gate here could reach the corner and `g-dek-b` — the
+mutant nearest it — mutates the *other* diagonal. Row 4's own sentence convicts the corner: **a live blob
+beside a missing store is evidence of loss too, and it is silent.** Measured in SE custody, the strongest
+configuration (prover pass 95 §1): the wrapped DEK survives at `<sealedPath>.dek`, `Inspect` answers
+`Reopen`, the DEK unwraps, `seal_db.go:732-737` opens the absent store cold, and the appliance re-seals a
+fresh **empty** store under that same DEK — provisioned-and-healthy over a destroyed audit trail.
+
+⭐ **AN AXIS A FROZEN CONTRACT WRITES AS `anything` IS AN AXIS NO GATE OR MUTANT CAN REACH.** Not a
+statement that the axis does not matter — a statement that no one will ever look. **No row in this table
+may write a wildcard over an axis again.**
+
+**Row 2 requires DISTINGUISHABILITY, not a refusal, and the difference is load-bearing.** `Create`
+publishes the blob at first provision; the mission's sealed store appears only at the first `Seal`, a whole
+session later. A refusal here would brick a box interrupted between the two, and `docs/00` §5 is *"no
+terminal, ever."* What row 2 requires is that a caller can tell the two corners apart from the return value
+alone — a third `State`, a distinct error, or a refusal all satisfy it. **The CONSEQUENCE of the corner —
+that the box must not serve a mission whose sealed store was removed — is not this unit's; it is
+`gates/seal-absence` (`24SPILL-P24`, P1/P2).**
 
 Row 5 refuses at this layer as well as at `seal.UnsealDEKPersistent` (`24SEAL-P3`, gated by `G-L23m`). That
 duplication is deliberate and in the fail-closed direction: the blob layer can say *"this file is not a
@@ -174,4 +196,5 @@ coverage: what is gated is the decision, which is where the defect is.
 |---|------|--------|--------|
 | 1 | 2026-07-29 | Contract authored; `core/dekblob` frozen before implementation. | OPEN-FINDINGS `24PROV-P4` + `H-p3-atomic-write-unassigned`. The reviewer's design call is §2 (a package rather than a branch fix), recorded so it can be contested: the branch fix is correct and unobservable, and this build has learned what an unobserved fix is worth. |
 | 2 | 2026-07-29 | Truth-table **row 6** added (an entry that cannot be resolved is a refusal), and §4's "temp + `rename`/`link`" corrected to **`link`**. Gate `G-DEK-g`, RED at `14a44a8`. | OPEN-FINDINGS `24PROV-P5` (prover pass 34) and the builder's REPORT §4.1. Both are the reviewer's errors, in the same place from two directions: §1 named a dangling symlink as an arrival this unit closes, §3's truth table had no row for it, and §4 offered as equivalent the two publish syscalls that differ *precisely* on it. The containment that made the box safe anyway lives in `Create` — a different function under a different contract section — so the document stated as closed a case the *decision* did not close. |
+| 4 | 2026-08-04 | Truth-table **row 1 split into rows 1 and 2**: the store axis is no longer `anything` on the blob-present diagonal, and the two corners must be DISTINGUISHABLE. Gate `G-DEK-i`, **RED at `2804337b`**. No mutant yet — a mutant cannot be written against a red gate; it is owed at acceptance. | `OPEN-FINDINGS` `24SPILL-P24` (prover pass 95 §1). **This is the reviewer's error, and it is a new shape of it.** Rows 6 and 7 were gaps in an *enumeration* — a case the table did not list. This one was listed and then quantified away: the wildcard is an affirmative statement that the axis does not matter, written into a frozen document, which no gate can contradict and no mutant can reach. The standing law *vary TWO axes and print the MATRIX* was defeated by a contract that wrote one axis as `anything`. Note also what this amendment does **not** do: it does not make the corner refuse. Refusing it would brick a box interrupted between `Create` and the first `Seal`, which is the same class of over-correction row 4 exists to prevent, one direction over. |
 | 3 | 2026-07-29 | Truth-table **row 7** added (blob absent + store **unexaminable** ⇒ refuse), gate `G-DEK-h`, GREEN at `14a44a8` with a recorded RED mutant. `Create`'s refusal of a zero-length blob ratified. | The builder's `H-dek-1` and `H-dek-3` (REPORT-24SEAL-P5). Both are choices it made in the fail-closed direction with no contract text to lean on, and both are right: an unreadable store is not evidence of absence (the opposite choice is `24PROV-P4` displaced from the blob onto the store), and a `Create` that can manufacture the exact state `Inspect` refuses to read is a box that provisions "successfully" and then cannot reopen. The gap was the reviewer's: the truth table enumerated `os.Stat`'s outcomes as if there were two. |

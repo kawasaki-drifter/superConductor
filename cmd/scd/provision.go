@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"log"
 	"os"
 
 	"superconductor/core/artefact"
@@ -73,7 +74,31 @@ func provisionDEKWithSE(missionID, sealedPath, wrappedPath string) ([]byte, func
 	shred := func() error { return seal.DeletePersistentKey(seCustodyKeyID(missionID), seCustodyGroup()) }
 
 	// Reopen: unwrap the persisted wrapped-DEK blob.
-	if state == dekblob.Reopen {
+	//
+	// BOTH REOPEN STATES UNWRAP, AND ONLY THESE TWO ARE A REOPEN (OPEN-FINDINGS 24SPILL-P24, G-DEK-i).
+	// ReopenStoreAbsent is a blob whose sealed store is not beside it — a state Inspect returned as a plain
+	// Reopen until this round, because the frozen truth table wrote the store axis as `anything` on that
+	// row. The DEK is still this mission's and unwrapping it is still right; what must NOT happen is this
+	// falling through to the mint branch below, which would ask dekblob.Create to publish a second blob
+	// over a live one. Create refuses that in the kernel, so the box would fail closed — but it would fail
+	// closed saying "a wrapped-DEK blob already exists" to a box whose real condition is "my sealed store
+	// is missing", on every boot thereafter. An enumeration that gained a third member while an `if` still
+	// named one of them is the class of slip no compiler catches.
+	//
+	// The CONSEQUENCE of the store being absent is adjudicated where the evidence for it lives — the
+	// mission commitment beside the sealed store (services/knowledge, gates/seal-absence) — and not here:
+	// this function cannot tell a first mission interrupted before its first Seal from a sealed mission
+	// whose store was removed, and the commitment can.
+	if state == dekblob.Reopen || state == dekblob.ReopenStoreAbsent {
+		if state == dekblob.ReopenStoreAbsent {
+			// The operator is the only one who can put this in context, so they are told. It is NOT a
+			// refusal and must not read as one: on a box interrupted before its first seal this line is
+			// the normal, correct next boot.
+			log.Printf("scd: mission %q has a wrapped-DEK blob at %s and NO sealed store at %s. That is the "+
+				"expected state of a mission interrupted before its first seal; if this mission HAS sealed "+
+				"before, its store has been removed and the open below will refuse (24SPILL-P24).",
+				missionID, wrappedPath, sealedPath)
+		}
 		dek, uerr := seal.UnsealDEKPersistent(key, blob)
 		key.Close()
 		if uerr != nil {

@@ -51,6 +51,24 @@ const (
 	Reopen State = iota + 1
 	// FirstProvision — there is demonstrably no mission here. Mint a DEK.
 	FirstProvision
+	// ReopenStoreAbsent — a blob is present and was read whole, AND the sealed store it was minted for is
+	// not there. Unwrap it exactly as for Reopen: the DEK is still the mission's, and this is NOT an
+	// authority to mint a new one. What is different is the FACT the caller is now holding, which it could
+	// not hold before (OPEN-FINDINGS 24SPILL-P24, gates/provision-dek/CONTRACT.md §3 row 2, G-DEK-i).
+	//
+	// IT IS A STATE AND NOT A REFUSAL, and the difference is the whole of the non-bricking half. Create
+	// publishes the blob at first provision and the sealed store appears only at the first Seal, a whole
+	// session later — so this corner is the LEGITIMATE state of every box interrupted during its first
+	// mission, and refusing it would refuse that box's next boot with docs/00 §5 offering no terminal to
+	// get out of it. docs/00 §3 forbids exactly that class: "an unattended appliance that can destroy its
+	// own data on a misread signal is a worse failure."
+	//
+	// The CONSEQUENCE — that a box must not serve a mission whose sealed store was removed — is not this
+	// package's and is deliberately not decided here. It belongs to whatever holds the evidence that a
+	// mission was ever SEALED at that path, which is services/knowledge's mission commitment
+	// (gates/seal-absence). This state exists so the adjudicator carries the distinction its caller needs
+	// instead of returning the two corners byte-identically.
+	ReopenStoreAbsent
 )
 
 // String keeps the zero value legible in a failure message. A state printed as "0" reads as a value the
@@ -61,6 +79,8 @@ func (s State) String() string {
 		return "Reopen"
 	case FirstProvision:
 		return "FirstProvision"
+	case ReopenStoreAbsent:
+		return "ReopenStoreAbsent"
 	default:
 		return fmt.Sprintf("INVALID(%d)", int(s))
 	}
@@ -155,6 +175,35 @@ func Inspect(storePath, blobPath string) ([]byte, State, error) {
 	if len(blob) == 0 {
 		return nil, 0, fmt.Errorf("%w at %s: a crashed provision or an interrupted copy leaves this, "+
 			"and it is neither a mission to reopen nor an absence to provision over", errBlobEmpty, blobPath)
+	}
+
+	// THE STORE AXIS IS CONSULTED ON THIS DIAGONAL TOO (OPEN-FINDINGS 24SPILL-P24, CONTRACT.md §3 rows 1
+	// and 2, G-DEK-i). It was not, and that was not an oversight in the code — the frozen truth table wrote
+	// the store axis as `anything` on this exact row, so no gate here could reach the corner and the
+	// nearest mutant, g-dek-b, mutates the OTHER diagonal.
+	//
+	// ⭐ AN AXIS A FROZEN CONTRACT WRITES AS `anything` IS AN AXIS NO GATE OR MUTANT CAN REACH. A wildcard
+	// in a frozen table is not a statement that the axis does not matter — it is a statement that no one
+	// will ever look.
+	//
+	// Row 4's own sentence convicts the corner from the other side: "A missing blob beside a live store is
+	// evidence of loss, not of newness — it must be exactly as loud as a truncated one." A live blob beside
+	// a missing store is evidence of loss too, and it was silent. Measured in SE custody, the STRONGEST
+	// configuration (prover pass 95 §1): the wrapped DEK survives at <sealedPath>.dek, Inspect said Reopen,
+	// the DEK unwrapped, the sealed open read the absent store as cold, and the appliance re-sealed a fresh
+	// EMPTY store under that same DEK — provisioned-and-healthy over a destroyed audit trail.
+	//
+	// os.Stat and not os.Lstat, for inspectStore's reason: a symlinked store is still a store, and
+	// following it is what the sealed open does.
+	//
+	// A STORE THAT CANNOT BE STAT'D STAYS Reopen, and this is a deliberate asymmetry with inspectStore's
+	// default arm, not a copy of it that was forgotten. There the consequence of guessing wrong is minting
+	// a DEK over a provisioned mission — irreversible destruction — so "I cannot tell" must refuse. Here
+	// the consequence is unwrapping the blob that already exists, which destroys nothing, and refusing
+	// would brick a box for an unreadable directory. The truth table has no row for this corner; the
+	// choice is argued in REPORT-24SPILL-P24-builder.md (H-b63-3) rather than made silently.
+	if _, serr := os.Stat(storePath); serr != nil && errors.Is(serr, fs.ErrNotExist) {
+		return blob, ReopenStoreAbsent, nil
 	}
 	return blob, Reopen, nil
 }

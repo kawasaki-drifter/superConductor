@@ -220,7 +220,30 @@ CREATE TABLE IF NOT EXISTS record_anchor (
 -- genuinely-cold appliance". A genesis anchor (count=0) is written alongside it at keying so a cold keyed store
 -- reads present=true; the marker gates that genesis so it is NEVER re-written on a reopen-after-wipe. Single-row
 -- invariant: id=0. (A DDL attacker who ALSO drops THIS table returns to cold-shaped — the same recursion the
--- anchor has; it terminates only at the seal, docs/00 §3.)
+-- anchor has.)
+--
+-- WHERE THAT RECURSION ACTUALLY STOPS, CORRECTED (OPEN-FINDINGS 24SPILL-P24, prover pass 95). This comment
+-- used to end "it terminates only at the seal, docs/00 §3", and that discharged the whole ladder onto a
+-- branch that did not hold it: OpenSealedDB read an ABSENT sealed store as "there is no mission here", so
+-- one unlink — no mission key, no DEK, no SQL, no decryption, only write access to a directory — returned
+-- rows=0 with VerifyRecord nil and the box came up clean over three authenticated rows. Measured, and
+-- reproduced to the byte over 57372 bytes of ciphertext by gates/seal-absence G-ABS-a.
+--
+-- What is true now, in two parts, because the two attackers are not the same attacker:
+--
+--   INSIDE THE STORE, the ladder does terminate at the seal. A DDL attacker is writing to the working DB,
+--   which exists only on the RAM scratch of a running mission; at rest there is one ciphertext file and
+--   every content tamper of it refuses (gates/L2.3's seven arms, re-proved by the same prover pass).
+--
+--   AT THE FILESYSTEM, it does not terminate — it is BOUNDED. Removing the sealed store is now refused
+--   rather than answered as newness, because a successful Seal publishes a mission commitment beside it
+--   (seal_commitment.go) and a cold open requires positive evidence that no mission was ever sealed at
+--   that path. THE RESIDUE, NAMED RATHER THAN DISCHARGED AGAIN: a writer who can delete the store can
+--   generally delete the commitment beside it, and a box with neither is indistinguishable from a box that
+--   has never run. The commitment is sealed under the mission key, so it cannot be FORGED; nothing here
+--   makes it undeletable. What this closes is the SILENT case — the box can no longer come up reporting
+--   never-fired having fired. gates/seal-absence/CONTRACT.md §5 and REVIEW-r62 H-r62-2 hold that level
+--   open deliberately; it is not claimed here.
 CREATE TABLE IF NOT EXISTS record_keyed (
 	id  INTEGER PRIMARY KEY CHECK (id = 0),
 	mac TEXT    NOT NULL

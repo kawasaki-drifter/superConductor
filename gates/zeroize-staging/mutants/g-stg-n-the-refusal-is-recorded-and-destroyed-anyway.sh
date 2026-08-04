@@ -19,6 +19,16 @@
 # -> G-STG-n RED on the BYTES, not on the verdict.
 set -eu
 
+# RE-ANCHORED 2026-08-04 (r61): THE OVER-APPLY SELF-CHECK ROTTED, NOT THE MUTATION. This script's mutation
+# — the filesystem bound (24STAGE-P5's fifth axis) — is untouched by 24SPILL-P19/P22/P23 and still applies
+# exactly. What stopped it was the guard-the-diff block below, which asserts that the OTHER bounds this
+# mutant must not disturb are still in place: it named `containmentRefusal(root, p, info)` and the in-walk
+# `sc.plaintext = append(sc.plaintext, entry)`, and 24SPILL-P19's census moved both out of the walk. The
+# checks now name them as they now stand — the bound they guard is the same one.
+#
+#   ⭐ IT IS THE OVER-APPLY SELF-CHECK THAT ROTS, NOT THE MUTATION.
+
+
 f="services/knowledge/staging_shred.go"
 [ -f "${f}" ] || { echo "mutant g-stg-n-recorded-anyway: ${f} missing" >&2; exit 1; }
 
@@ -45,7 +55,7 @@ if ! perl -0ne 'exit(index($_, "if refusal := filesystemRefusal(root, p, info, r
     echo "  WITHHOLD only." >&2
     exit 1
 fi
-if ! grep -qF 'if refusal := containmentRefusal(root, p, info); refusal != nil {' "${f}"; then
+if ! grep -qF 'if refusal := containmentRefusal(root, e, nameCensus[e.id], censusComplete); refusal != nil {' "${f}"; then
     echo "mutant g-stg-n-recorded-anyway: over-applied — the link-count bound (24STAGE-P4) was disturbed" >&2
     exit 1
 fi

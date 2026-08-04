@@ -19,6 +19,16 @@
 # -> G-STG-n RED.
 set -eu
 
+# RE-ANCHORED 2026-08-04 (r61): THE OVER-APPLY SELF-CHECK ROTTED, NOT THE MUTATION. This script's mutation
+# — the filesystem bound (24STAGE-P5's fifth axis) — is untouched by 24SPILL-P19/P22/P23 and still applies
+# exactly. What stopped it was the guard-the-diff block below, which asserts that the OTHER bounds this
+# mutant must not disturb are still in place: it named `containmentRefusal(root, p, info)` and the in-walk
+# `sc.plaintext = append(sc.plaintext, entry)`, and 24SPILL-P19's census moved both out of the walk. The
+# checks now name them as they now stand — the bound they guard is the same one.
+#
+#   ⭐ IT IS THE OVER-APPLY SELF-CHECK THAT ROTS, NOT THE MUTATION.
+
+
 f="services/knowledge/staging_shred.go"
 [ -f "${f}" ] || { echo "mutant g-stg-n-as-shipped: ${f} missing" >&2; exit 1; }
 
@@ -44,7 +54,7 @@ fi
 # Over-application: the OTHER two axes must be untouched, because this gate's fixture is deliberately built to
 # satisfy both — a regular file with exactly ONE name — and a mutant that also disabled them would red
 # G-STG-n for a reason it did not name (and would red G-STG-j and G-STG-k as well).
-if ! grep -qF 'if refusal := containmentRefusal(root, p, info); refusal != nil {' "${f}"; then
+if ! grep -qF 'if refusal := containmentRefusal(root, e, nameCensus[e.id], censusComplete); refusal != nil {' "${f}"; then
     echo "mutant g-stg-n-as-shipped: over-applied — the link-count bound (24STAGE-P4) was disturbed" >&2
     exit 1
 fi
@@ -54,7 +64,7 @@ if ! grep -qF 'case info.Mode().IsRegular():' "${f}"; then
 fi
 # ...and the anti-vacuity direction: the ordinary corpus in the staging ROOT must still be shredded, which
 # means the walk and the plaintext set are untouched.
-if ! grep -qF 'sc.plaintext = append(sc.plaintext, entry)' "${f}"; then
+if ! grep -qF 'sc.plaintext = append(sc.plaintext, e)' "${f}"; then
     echo "mutant g-stg-n-as-shipped: over-applied — the plaintext set was disturbed" >&2
     exit 1
 fi

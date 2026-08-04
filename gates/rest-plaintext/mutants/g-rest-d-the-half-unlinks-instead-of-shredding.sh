@@ -26,12 +26,12 @@ fi
 # mutant would be "mutating" a line that is already something else and the RED it produced would be about
 # an unknown tree. The anchor is the Name that precedes it, which is unique to this half — StagingHalf's
 # Destroy line is byte-identical and must not be touched.
-if ! perl -0ne 'exit(index($_, "Name:    \"compute working plaintext\",\n\t\tDestroy: func() error { return ShredStagingDir(dir) },") >= 0 ? 0 : 1)' "$f"; then
+if ! perl -0ne 'exit(index($_, "Name:    \"compute working plaintext\",\n\t\tDestroy: func() error { return ShredOwnedRoot(dir) },") >= 0 ? 0 : 1)' "$f"; then
     echo "mutant g-rest-d-unlink: the compute half's Destroy is not \`ShredStagingDir(dir)\` at the expected site — the mutant has ROTTED; re-author it against ComputeHalf's current destruction" >&2
     exit 1
 fi
 
-perl -0pi -e 's#Name:\s+"compute working plaintext",\n\t\tDestroy: func\(\) error \{ return ShredStagingDir\(dir\) \},#Name:    "compute working plaintext",\n\t\t// MUTANT g-rest-d-unlink: the half removes the NAME and leaves the bytes on the medium\n\t\tDestroy: func() error { return os.RemoveAll(dir) },#' "$f"
+perl -0pi -e 's#Name:\s+"compute working plaintext",\n\t\tDestroy: func\(\) error \{ return ShredOwnedRoot\(dir\) \},#Name:    "compute working plaintext",\n\t\t// MUTANT g-rest-d-unlink: the half removes the NAME and leaves the bytes on the medium\n\t\tDestroy: func() error { return os.RemoveAll(dir) },#' "$f"
 
 # --- THE SELF-CHECK, AGAINST CODE. -------------------------------------------------------------
 # The marker is a comment, so it is evidence the substitution RAN and nothing more. What proves the

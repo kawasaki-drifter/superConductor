@@ -28,17 +28,17 @@ if ! grep -qF "${anchor}" "$f"; then
     exit 1
 fi
 
-before="$(grep -cF 'return stagingPlaintextGone(dir) },' "$f")"
+before="$(grep -cF 'return stagingPlaintextGone(dir, operatorSupplied) },' "$f" || true)"
 
 # Anchored INSIDE StagingHalf, by its Name line: only the fourth half's Gone is rewired.
-perl -0pi -e 's#(Name:    "provisioned staging corpus",\n(?:.*\n)*?\t\tGone:    func\(\) \(bool, error\) \{ )return stagingPlaintextGone\(dir\)( \},)#${1}return true, nil${2} // MUTANT g-stg-c: the observation cannot disagree — it never looks#' "$f"
+perl -0pi -e 's#(Name:    "provisioned staging corpus",\n(?:.*\n)*?\t\tGone:    func\(\) \(bool, error\) \{ )return stagingPlaintextGone\(dir, operatorSupplied\)( \},)#${1}return true, nil${2} // MUTANT g-stg-c: the observation cannot disagree — it never looks#' "$f"
 
 # Verify against CODE, both directions.
 grep -qF 'MUTANT g-stg-c' "$f" || { echo "mutant g-stg-c: marker not present after mutation" >&2; exit 1; }
 
 # EXACTLY ONE half lost its observation, and it is the fourth. Counting rather than grepping for absence is
 # what makes this survive the arrival of a sixth half — the edit that rotted the previous form.
-after="$(grep -cF 'return stagingPlaintextGone(dir) },' "$f")"
+after="$(grep -cF 'return stagingPlaintextGone(dir, operatorSupplied) },' "$f" || true)"
 if [ "$((before - after))" -ne 1 ]; then
     echo "mutant g-stg-c: expected EXACTLY ONE half to lose its real observation; ${before} before," >&2
     echo "                ${after} after. Either the mutation missed, or it hit more than the fourth half." >&2

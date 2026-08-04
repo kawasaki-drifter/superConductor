@@ -14,8 +14,8 @@ set -e
 f="services/knowledge/staging_shred.go"
 [ -f "$f" ] || { echo "mutant g-rest-b: $f missing" >&2; exit 1; }
 
-anchor='		Destroy: func() error { return ShredStagingDir(dir) },
-		Gone:    func() (bool, error) { return stagingPlaintextGone(dir) },
+anchor='		Destroy: func() error { return ShredOwnedRoot(dir) },
+		Gone:    func() (bool, error) { return stagingPlaintextGone(dir, applianceOwned) },
 	}
 }
 
@@ -27,7 +27,7 @@ fi
 
 # Neuter ONLY ComputeHalf's Destroy, leaving StagingHalf's identical line untouched: the substitution is
 # anchored on the Name that follows, which is unique to this half.
-perl -0pi -e 's#Name:\s+"compute working plaintext",\n\t\tDestroy: func\(\) error \{ return ShredStagingDir\(dir\) \},#Name:    "compute working plaintext",\n\t\tDestroy: func() error { return nil }, // MUTANT g-rest-b: the half destroys NOTHING and reports success#' "$f"
+perl -0pi -e 's#Name:\s+"compute working plaintext",\n\t\tDestroy: func\(\) error \{ return ShredOwnedRoot\(dir\) \},#Name:    "compute working plaintext",\n\t\tDestroy: func() error { return nil }, // MUTANT g-rest-b: the half destroys NOTHING and reports success#' "$f"
 
 grep -qF 'MUTANT g-rest-b' "$f" || { echo "mutant g-rest-b: marker not present after mutation" >&2; exit 1; }
 

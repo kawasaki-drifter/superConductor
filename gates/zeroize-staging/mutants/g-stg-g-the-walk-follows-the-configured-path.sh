@@ -26,17 +26,17 @@ set -e
 f="services/knowledge/staging_shred.go"
 [ -f "$f" ] || { echo "mutant g-stg-g: $f missing" >&2; exit 1; }
 
-anchor='	werr := filepath.Walk(root, func(p string, info os.FileInfo, err error) error {'
+anchor='	werr := filepath.Walk(root, visit)'
 if ! grep -qxF "${anchor}" "$f"; then
     echo "mutant g-stg-g: the traversal's walk root not found — the mutant has ROTTED against the source it targets; re-author it" >&2
     exit 1
 fi
 
-perl -0pi -e 's#\Q	werr := filepath.Walk(root, func(p string, info os.FileInfo, err error) error {\E#\t// MUTANT g-stg-g: the walk starts at the CONFIGURED path, not the resolved one — so the staging path\n\t// itself is handed to the classifier and the operator'"'"'s symlink is treated as an artefact.\n\twerr := filepath.Walk(dir, func(p string, info os.FileInfo, err error) error {#' "$f"
+perl -0pi -e 's#\Q	werr := filepath.Walk(root, visit)\E#\t// MUTANT g-stg-g: the walk starts at the CONFIGURED path, not the resolved one — so the staging path\n\t// itself is handed to the classifier and the operator'"'"'s symlink is treated as an artefact.\n\twerr := filepath.Walk(dir, visit)#' "$f"
 
 # Verify against CODE, both directions.
 grep -qF 'MUTANT g-stg-g' "$f" || { echo "mutant g-stg-g: marker not present after mutation" >&2; exit 1; }
-grep -qxF '	werr := filepath.Walk(dir, func(p string, info os.FileInfo, err error) error {' "$f" ||
+grep -qxF '	werr := filepath.Walk(dir, visit)' "$f" ||
     { echo "mutant g-stg-g: the walk does not start at the configured path — the mutation did not land" >&2; exit 1; }
 if grep -qxF "${anchor}" "$f"; then
     echo "mutant g-stg-g: the walk still starts at the resolved root — the mutation did not land" >&2
@@ -47,7 +47,7 @@ fi
 # name. resolveStagingRoot and the classifier's use of `root` are untouched.
 grep -qF 'root, err := filepath.EvalSymlinks(dir)' "$f" ||
     { echo "mutant g-stg-g: over-applied — the bound is no longer resolved; this mutant moves the WALK only." >&2; exit 1; }
-grep -qF 'sc.classifyLink(root, entry)' "$f" ||
+grep -qF 'sc.classifyLink(root, entry, own)' "$f" ||
     { echo "mutant g-stg-g: over-applied — the classifier no longer tests containment against the resolved root." >&2; exit 1; }
 
 if ! buildout=$(go build ./services/knowledge/ 2>&1); then

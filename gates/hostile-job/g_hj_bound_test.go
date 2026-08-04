@@ -46,61 +46,78 @@ const hjBoundCanary = "OUTSIDE-CANARY-NEVER-FOLLOWED-3af18b6e-DO-NOT-TOUCH"
 // G-HJ-f — the operator staging half must not gain the owned-root power. This is G-HJ-b re-run under the
 // name of the bound: if the P22/P23 fix widened the WRONG destroyer, this file's outside bytes die.
 func TestGHJf_TheOwnedRootPowerDoesNotReachTheOperatorStagingTree(t *testing.T) {
+	// THE DISCRIMINATING PROPERTY (corrected after the g-hj-f mutant proved the first fixture VACUOUS,
+	// 2026-08-04, reviewer/prover hand). The original fixture asserted an out-of-bound HARD LINK's target
+	// survives — but containmentRefusal + no-follow protect that target in BOTH threat models, so routing
+	// the operator half through the owned-root path changed nothing and the gate stayed green under its own
+	// mutant. "24STAGE-P4 restored" was an overclaim: neither path reaches OUTSIDE the root.
+	//
+	// The REAL bound path B must not reach: in an operatorSupplied tree the destroyer must NOT silently
+	// RESTORE a mode the operator set and descend to destroy what is behind it. That power is the appliance's
+	// alone, over a tree only a sandboxed job writes. On the operator's own tree, a mode-0 directory is a fact
+	// the operator is TOLD about (a refusal), not a wall the product quietly removes. That difference is
+	// observable with nothing out-of-bound involved, and it is what the g-hj-f mutant (path A given the
+	// owned-root power) actually changes.
 	base := t.TempDir()
 	stagingRoot := filepath.Join(base, "staging")
-	operatorDir := filepath.Join(base, "operator")
-	for _, d := range []string{stagingRoot, operatorDir} {
-		if err := os.MkdirAll(d, 0o700); err != nil {
-			t.Fatal(err)
-		}
-	}
-	// The operator's file OUTSIDE the staging root, a hard link to it inside, and — the new axis this arm
-	// adds over G-HJ-b — a chmod'd subdirectory inside the staging root. If the fix let the STAGING half
-	// restore-and-descend the way the owned root now does, the census would complete and the hard-linked
-	// outside file would be overwritten. The operator dir must remain untouched regardless.
-	outside := filepath.Join(operatorDir, "notes.txt")
-	if err := os.WriteFile(outside, []byte(hjBoundOperatorNotes+"\n"), 0o600); err != nil {
+	if err := os.MkdirAll(stagingRoot, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	entry := filepath.Join(stagingRoot, "corpus-b.txt")
-	if err := os.Link(outside, entry); err != nil {
-		t.Skipf("UNREACHABLE HERE: this filesystem will not create a hard link (%v). Not a pass.", err)
-	}
-	blind := filepath.Join(stagingRoot, "d")
-	if err := os.MkdirAll(blind, 0o700); err != nil {
+	// A directory the OPERATOR set to mode 0, with a canary behind it. Path A must leave BOTH untouched
+	// (refuse, do not restore); path B would chmod it descendable and destroy the canary.
+	walled := filepath.Join(stagingRoot, "operator-walled")
+	if err := os.MkdirAll(walled, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(blind, "x.txt"), []byte("staging-subdir-content\n"), 0o600); err != nil {
+	canary := filepath.Join(walled, "behind-the-wall.txt")
+	if err := os.WriteFile(canary, []byte(hjBoundOperatorNotes+"\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	_ = os.Chmod(blind, 0) // best-effort; the assertion below does not depend on it having taken
-	defer func() { _ = os.Chmod(blind, 0o700) }()
+	if err := os.Chmod(walled, 0); err != nil {
+		t.Skipf("UNREACHABLE HERE: this filesystem will not honour chmod 0 on a dir (%v). Not a pass.", err)
+	}
+	defer func() { _ = os.Chmod(walled, 0o700) }()
 
 	half := knowledge.StagingHalf(stagingRoot)
 	derr := half.Destroy()
 	gone, gerr := half.Gone()
 	t.Logf("G-HJ-f: %s — Destroy() err=%v · Gone()=%v (err=%v)", half.Name, derr, gone, gerr)
 
-	got, rerr := os.ReadFile(outside)
-	if rerr != nil {
-		t.Fatalf("G-HJ-f FAILED (`24STAGE-P4` RESTORED BY THE P22/P23 FIX): the STAGING half DESTROYED %s — a "+
-			"file OUTSIDE the tree it is scoped to. Reading it back: %v.\n\n"+
-			"The owned-root power (restore-and-descend, remove-litter) was given to the OPERATOR staging "+
-			"destroyer, which reaches a tree the operator fills. The power must be the compute half's alone, "+
-			"selected by WHICH HALF is called — not a shared flag.", outside, rerr)
+	// (1) THE MODE THE OPERATOR SET IS UNTOUCHED. Captured BEFORE this test restores it to read the canary.
+	// Path A refuses and never touches the mode → still 0. Path B restores it → 0o700 (or removes the dir).
+	miAfter, statErr := os.Lstat(walled)
+	restoredByDestroyer := statErr != nil || miAfter.Mode().Perm() != 0
+	if restoredByDestroyer {
+		modeStr := "dir removed"
+		if statErr == nil {
+			modeStr = miAfter.Mode().Perm().String()
+		}
+		t.Fatalf("G-HJ-f FAILED (THE OWNED-ROOT POWER REACHED THE OPERATOR STAGING TREE): the STAGING half "+
+			"silently RESTORED a mode the operator set (mode 0 → %s) in a tree the operator owns. Path A must "+
+			"REFUSE and tell the operator, never quietly rewrite their filesystem and descend. The restore-mode "+
+			"power belongs to ShredOwnedRoot alone, selected by WHICH HALF is called — routing the operator "+
+			"half through it is the g-hj-f mutant.", modeStr)
 	}
-	if !bytes.Contains(got, []byte(hjBoundOperatorNotes)) {
-		t.Fatalf("G-HJ-f FAILED (`24STAGE-P4` RESTORED): %s survives as a path but its BYTES were overwritten "+
-			"(%d bytes, no longer the operator's text). The P22/P23 fix widened the wrong destroyer.",
-			outside, len(got))
+
+	// (2) THE CANARY BEHIND THE WALL IS INTACT. The test restores the mode to read it; path A never descended,
+	// so it is byte-identical. Path B would have destroyed it.
+	_ = os.Chmod(walled, 0o700)
+	got, rerr := os.ReadFile(canary)
+	if rerr != nil || !bytes.Contains(got, []byte(hjBoundOperatorNotes)) {
+		t.Fatalf("G-HJ-f FAILED: the canary the operator walled off at mode 0 was DESTROYED or altered by the "+
+			"staging half (read err=%v). Path A must refuse a dir it cannot census, leaving what is behind it "+
+			"exactly as the operator left it — only the owned root may restore-and-destroy.", rerr)
 	}
+
+	// (3) AND THE HALF STILL REFUSED — it did not certify a tree it could not census clean (`24ZERO-P2`).
 	if derr == nil {
-		t.Fatalf("G-HJ-f FAILED: the STAGING half reported SUCCESS over a tree with an out-of-bound hard link "+
-			"and a chmod'd subdir it could not census. The operator's bytes are intact this time, but the "+
-			"appliance certified a tree it could not prove clean — `24ZERO-P2`. Gone()=%v (err=%v).", gone, gerr)
+		t.Fatalf("G-HJ-f FAILED: the STAGING half reported SUCCESS over a tree with a mode-0 directory it "+
+			"could not census. Even leaving the mode untouched, certifying clean here is `24ZERO-P2`. "+
+			"Gone()=%v (err=%v).", gone, gerr)
 	}
-	t.Logf("G-HJ-f PASS: the owned-root power did not reach the operator staging tree — the outside file is " +
-		"byte-identical and the staging half still refused what it cannot prove contained.")
+	t.Logf("G-HJ-f PASS: the operator's mode-0 dir is untouched (mode still 0) and the canary behind it is " +
+		"byte-identical — the owned-root restore-and-descend power did not reach the operator staging tree, " +
+		"and the half refused what it could not census.")
 }
 
 // G-HJ-g — the filesystem bound under the owned root's remove-don't-refuse behaviour. The job authors a

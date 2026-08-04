@@ -237,12 +237,31 @@ flip — `24TRIP-P6`'s two-lists-that-drift defect, already paid for.
 
 | arm | asserts | at HEAD |
 |---|---|---|
-| `G-HJ-f` | the owned-root power is NOT reachable through the OPERATOR staging half — G-HJ-b's `24STAGE-P4` fixture plus a chmod'd staging subdir, outside bytes must stay byte-identical and the staging half must still refuse | **GREEN** (the existing `StagingHalf` already refuses; its mutant — route staging through the owned-root destroyer — is owed at acceptance) |
+| `G-HJ-f` | the owned-root RESTORE-AND-DESCEND power is NOT reachable through the OPERATOR staging half: an operator's mode-0 directory (and the canary behind it) is left UNTOUCHED — path A refuses and never rewrites a mode the operator set | **GREEN**, and **RED under `g-hj-f`**. NOTE: the FIRST fixture (an out-of-bound hard link) was **VACUOUS** — see §5.6. |
 | `G-HJ-g` | the FILESYSTEM BOUND holds under remove-don't-refuse: a symlink OUT of the compute root has its LINK removed from inside (census completes, `Gone()` true) but is NEVER followed (canary outside byte-identical) | **RED** (at HEAD the link is refused not removed, so the tree is bricked — the `24SPILL-P23` denial; the canary is already untouched, so only the denial half is red) |
 
 `G-HJ-f` GREEN + `G-HJ-g` RED at HEAD is the same one-red-one-green discipline §5 gives `G-HJ-a`/`G-HJ-b`: it
 lets the acceptance tell a fix (owned root clears the litter, operator root still refuses, neither follows a
 link out) from a collapse (one destroyer for both trees).
+
+## §5.6 THE `g-hj-f` VACUITY FINDING AND THE CORRECTED BOUND (2026-08-04, reviewer/prover hand)
+
+The first `G-HJ-f` fixture asserted an out-of-bound HARD LINK's target survives when the operator half is
+routed through the owned-root destroyer. **The `g-hj-f` mutant proved it VACUOUS: the gate stayed GREEN
+under the very mutation it exists to catch.** containmentRefusal + the no-follow rule protect an out-of-bound
+target in BOTH threat models — path A and path B reach outside the root identically (not at all) — so the
+fixture tested containment, which is path-independent, not the A/B boundary.
+
+⭐ **'24STAGE-P4 RESTORED' WAS AN OVERCLAIM.** Routing the operator half through path B does NOT overwrite a
+file OUTSIDE the root — neither of path B's two added powers (restore-a-mode, remove-litter) follows a link or
+leaves the root. The bound is REAL but NARROWER: in an operatorSupplied tree the destroyer must not silently
+RESTORE a mode the operator set and descend to destroy what is behind it. On the operator's own tree a mode-0
+directory is a fact the operator is TOLD about (a refusal), not a wall the product quietly removes. The
+corrected fixture asserts exactly that: GREEN at HEAD, RED under `g-hj-f`.
+
+**Owed to the builder (code, not this lane):** `StagingHalf`'s comment in staging_shred.go still says routing
+through `ShredOwnedRoot` 'is 24STAGE-P4 restored' — the same overclaim; correct it to the mode-preservation
+framing. Flagged, not edited, to keep lane hygiene.
 
 ## §6 What must go RED (the recorded mutants)
 
@@ -262,7 +281,7 @@ re-derived from whatever shape the fix happens to take:
 | whatever reaps or waits out the run's descendants is removed | `G-HJ-c` |
 | the census's precondition is left adversary-armed — the owned-root destroyer treats a job's `chmod(d,0)` as `censusComplete=false` instead of restoring descendability and re-descending | `G-HJ-d` |
 | a job-authored fifo / socket / unreadable node in the owned root is REFUSED instead of removed (route the litter to `refusals` not `os.Remove`) | `G-HJ-e` |
-| the owned-root power is given to the OPERATOR staging half — route `StagingHalf`/`--provision-staging-dir` through the owned-root destroyer | `G-HJ-f` (its outside file is overwritten) **and NOT** `G-HJ-a`/`G-HJ-d`, the §5/§5.5 discrimination |
+| the owned-root power is given to the OPERATOR staging half — route `ShredStagingDir` through the owned-root threat model (`g-hj-f`) | `G-HJ-f` (operator's mode-0 dir restored + canary destroyed) — VERIFIED RED 2026-08-04; first fixture was vacuous, see §5.6 |
 | the litter-removal FOLLOWS a symlink out of the root instead of removing the link from inside | `G-HJ-g` (the outside canary is touched) |
 
 ⭐ **RE-ASK "CAN A MUTANT EXPRESS THIS?" *AFTER* THE FIX** — `gates/rest-plaintext` AMENDMENT 2 earned this
@@ -292,6 +311,7 @@ one round ago, on this same seam, and these three rows exist so it is not re-ear
 
 | 2026-08-03 (operator) | added `G-HJ-d` (RED), `G-HJ-e` + controls (RED / GREEN), `G-HJ-f` (GREEN), `G-HJ-g` (RED); §3.5/§3.6/§5.5; four owed mutants named | `OPEN-FINDINGS` `24SPILL-P22` (HIGH) + `24SPILL-P23` (MED), prover pass 94, operator-promoted to TRACKB-SEAL — same destroyer, one threat-model axis wider than P19: the census's PRECONDITION and the refusal SINK |
 
+| 2026-08-04 (reviewer/prover) | authored + RAN the four owed mutants (`g-hj-d/e/f/g`, each RED on its arm); rewrote `G-HJ-f` after `g-hj-f` proved the hard-link fixture VACUOUS; corrected the '24STAGE-P4 restored' overclaim (§5.6) | the mutant step catching a vacuous gate is the step working; the bound is real but narrower (mode preservation, not outside-reach) |
 ### §8.2 The state after `24SPILL-P19`/`P20` landed AND `24SPILL-P22`/`P23` authored (2026-08-03, operator)
 
 `G-HJ-a` and `G-HJ-c` are **GREEN now** — the `24SPILL-P19`/`P20` remedy they were authored RED against

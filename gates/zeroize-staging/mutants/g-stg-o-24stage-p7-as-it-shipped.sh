@@ -29,6 +29,16 @@
 # is overwritten and unlinked -> G-STG-o RED on its first arm, with the anti-vacuity control still green.
 set -eu
 
+# RE-ANCHORED 2026-08-04 (r61): THE OVER-APPLY SELF-CHECKS ROTTED, NOT THE MUTATION. This script's mutation
+# — the destruction's target construction — is untouched by 24SPILL-P19/P22/P23 and still applies exactly.
+# What stopped it was the guard-the-diff block below, which asserts that the bounds this mutant must NOT
+# disturb are still in place: it named `containmentRefusal(root, p, info)` and the in-walk
+# `sc.plaintext = append(sc.plaintext, entry)`, and the census moved both. The checks now name them as they
+# now stand.
+#
+#   ⭐ IT IS THE OVER-APPLY SELF-CHECK THAT ROTS, NOT THE MUTATION.
+
+
 f="services/knowledge/staging_shred.go"
 [ -f "${f}" ] || { echo "mutant g-stg-o-as-shipped: ${f} missing" >&2; exit 1; }
 
@@ -67,7 +77,7 @@ fi
 #  - the five earlier containment bounds must be untouched, because G-STG-o's fixture is built to SATISFY
 #    every one of them (a regular file, one name, one filesystem, inside the root) and a mutant that also
 #    disabled any of them would red G-STG-g/h/j/n instead.
-if ! grep -qF 'if refusal := containmentRefusal(root, p, info); refusal != nil {' "${f}"; then
+if ! grep -qF 'if refusal := containmentRefusal(root, e, nameCensus[e.id], censusComplete); refusal != nil {' "${f}"; then
     echo "mutant g-stg-o-as-shipped: over-applied — the link-count bound (24STAGE-P4) was disturbed" >&2
     exit 1
 fi
@@ -81,7 +91,7 @@ if ! grep -qF 'case info.Mode().IsRegular():' "${f}"; then
 fi
 #  - and the anti-vacuity direction: an ordinary artefact must still be collected and destroyed, so the
 #    plaintext set and the destruction loop must both survive.
-if ! grep -qF 'sc.plaintext = append(sc.plaintext, entry)' "${f}"; then
+if ! grep -qF 'sc.plaintext = append(sc.plaintext, e)' "${f}"; then
     echo "mutant g-stg-o-as-shipped: over-applied — the plaintext set was disturbed" >&2
     exit 1
 fi

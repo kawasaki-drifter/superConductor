@@ -21,6 +21,16 @@
 # in the old one (the pin refuses G-STG-o's out-of-root swap on its own).
 set -eu
 
+# RE-ANCHORED 2026-08-04 (r61): THE OVER-APPLY SELF-CHECKS ROTTED, NOT THE MUTATION. This script's mutation
+# — the destruction's target construction — is untouched by 24SPILL-P19/P22/P23 and still applies exactly.
+# What stopped it was the guard-the-diff block below, which asserts that the bounds this mutant must NOT
+# disturb are still in place: it named `containmentRefusal(root, p, info)` and the in-walk
+# `sc.plaintext = append(sc.plaintext, entry)`, and the census moved both. The checks now name them as they
+# now stand.
+#
+#   ⭐ IT IS THE OVER-APPLY SELF-CHECK THAT ROTS, NOT THE MUTATION.
+
+
 f="services/knowledge/staging_shred.go"
 [ -f "${f}" ] || { echo "mutant g-stg-p-no-identity: ${f} missing" >&2; exit 1; }
 
@@ -66,7 +76,7 @@ if ! grep -qF 'if got != e.id {' "${f}"; then
     exit 1
 fi
 # ...and the anti-vacuity direction: ordinary artefacts must still be classified and destroyed.
-if ! grep -qF 'sc.plaintext = append(sc.plaintext, entry)' "${f}"; then
+if ! grep -qF 'sc.plaintext = append(sc.plaintext, e)' "${f}"; then
     echo "mutant g-stg-p-no-identity: over-applied — the plaintext set was disturbed" >&2
     exit 1
 fi

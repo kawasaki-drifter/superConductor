@@ -30,6 +30,12 @@
 # The pair is still one believable regression: the traversal classifies on `!IsDir` and the destruction opens
 # the artefact the way it did for the whole life of the product before 24STAGE-P6.
 set -e
+# RE-ANCHORED 2026-08-04 (r61) — 24SPILL-P19's CENSUS and 24SPILL-P23's LITTER ARM. The regular-file case no
+# longer appends to sc.plaintext: it reads the link count, tallies it and holds the entry in `regulars`,
+# with the plaintext set decided after the walk. The symlink case gained an `own` argument, and the switch
+# gained a third arm for an appliance-owned root's litter. THE MUTATION IS UNCHANGED IN SUBSTANCE: the
+# classification becomes `!info.IsDir()`, so a FIFO is admitted as though it were a file and shredFile's
+# blocking open is reached — with O_NONBLOCK removed at the second site, the destruction never returns.
 f="services/knowledge/staging_shred.go"
 g="services/knowledge/staging_links_unix.go"
 [ -f "$f" ] || { echo "mutant g-stg-k: $f missing" >&2; exit 1; }
@@ -40,7 +46,7 @@ if ! grep -qxF '		case info.Mode().IsRegular():' "$f"; then
     exit 1
 fi
 
-perl -0pi -e 's#\Q		case info.Mode().IsRegular():\E\n.*?\n\Q			sc.plaintext = append(sc.plaintext, entry)\E\n\Q		case info.Mode()&os.ModeSymlink != 0:\E\n\Q			sc.classifyLink(root, entry)\E#\t\tcase !info.IsDir(): // MUTANT g-stg-k: !IsDir, as 24STAGE-P3 shipped — a fifo is opened O_WRONLY and the destruction never returns\n\t\t\tsc.plaintext = append(sc.plaintext, entry)#s' "$f"
+perl -0pi -e 's#\Q		case info.Mode().IsRegular():\E.*?\Q			sc.classifyLink(root, entry, own)\E#\t\tcase !info.IsDir(): // MUTANT g-stg-k: !IsDir, as 24STAGE-P3 shipped — a fifo is opened O_WRONLY and the destruction never returns\n\t\t\tregulars = append(regulars, entry)#s' "$f"
 
 # Verify against CODE, both directions.
 grep -qF 'MUTANT g-stg-k' "$f" || { echo "mutant g-stg-k: marker not present after mutation" >&2; exit 1; }
@@ -50,7 +56,7 @@ if grep -qF 'case info.Mode().IsRegular():' "$f"; then
 fi
 # The DELETED thing must be gone (H-p3-7): nothing may route a non-regular entry away from shredFile any
 # more, or the fifo never reaches the open(2) this mutant is about.
-if grep -qF 'sc.classifyLink(root, entry)' "$f"; then
+if grep -qF 'sc.classifyLink(root, entry, own)' "$f"; then
     echo "mutant g-stg-k: the traversal still routes symlinks to the classifier — the mutation did not land" >&2
     exit 1
 fi
@@ -60,9 +66,13 @@ fi
 # Checked by COUNT, and measured: the first draft of this script asserted the DEFAULT branch was gone, which
 # is false — the mutation leaves it in place and merely unreachable for non-directory entries. The script
 # refused to apply, which is the failure mode this project wants (loud), but the check was still wrong.
+# TWO, NOT ONE, SINCE 24SPILL-P23: the switch gained an `own == applianceOwned` litter arm, so collapsing
+# the regular-file and symlink arms into the !IsDir one leaves that arm plus this mutant's own — and the
+# `default:` has never been a `case`. The count is a GUARD ON THE DIFF (this mutation must collapse exactly
+# two arms, not three), which is why it stays a count and is simply re-measured.
 ncase="$(grep -cE '^		case ' "$f")"
-if [ "${ncase}" -ne 1 ]; then
-    echo "mutant g-stg-k: expected exactly one case in the traversal's switch after the mutation, found ${ncase}:" >&2
+if [ "${ncase}" -ne 2 ]; then
+    echo "mutant g-stg-k: expected exactly two cases in the traversal's switch after the mutation, found ${ncase}:" >&2
     grep -nE '^		case ' "$f" >&2
     exit 1
 fi
@@ -113,6 +123,11 @@ if [ "${rg}" != "1" ] || [ "${ag}" != "1" ]; then
     printf '%s\n' "${dg}" >&2
     exit 1
 fi
+# STILL ONE, MEASURED: the mutation's second line (`regulars = append(regulars, entry)`) is byte-identical
+# to a line inside the block it replaces, so git aligns it and the -U0 diff records ONE addition, not two.
+# This was measured after a first attempt raised the bound to 2 on the reasoning that the replacement is
+# two lines — reasoning, not measurement, and wrong. (g-stg-h's bound IS 2 because it mutates this file at
+# two separate sites, not because its replacement is two lines.)
 af="$(git diff -U0 HEAD -- "$f" | grep -c '^+[^+]' || true)"
 if [ "${af}" != "1" ]; then
     echo "mutant g-stg-k: the traversal mutation ADDED ${af} lines, not the single marker case:" >&2

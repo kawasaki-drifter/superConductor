@@ -117,7 +117,7 @@ if [ "${mode}" = --code ]; then
     for rec in "$@"; do
       if [ "${n}" = 3 ]; then p="${rec#???}"; else p="${rec}"; fi
       case "${p}" in
-        core/*|services/*|api/*|cmd/*|ingestion/*) case "${rec}" in "?? "*) : ;; *) printf "%s\n" "${p}" ;; esac ;; # MUTANT g02h-code-half-ignores-untracked
+        core/*|services/*|api/*|cmd/*|ingestion/*) printf "%s\n" "${p}" ;;
       esac
     done
   ' _ "${strip}")"

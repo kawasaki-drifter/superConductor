@@ -487,6 +487,49 @@ func (s *Store) readAnchorFrom(ctx context.Context, q rowQueryer) (count int64, 
 	}
 }
 
+// recordMark returns the high-water mark this PROCESS has established for the record, and whether it has
+// one at all (24SPILL-P25, gates/seal-checkpoint). It is what Seal attests.
+//
+// Under appendMu, because the writer is what maintains it (see Store.mark). Reading it costs the append
+// path nothing that matters: Seal is called after the sqlite handle has been closed, so there is no append
+// left to contend with, and the lock is here for the invariant rather than for the contention.
+func (s *Store) recordMark() (recordCheckpoint, bool) {
+	s.appendMu.Lock()
+	defer s.appendMu.Unlock()
+	return s.mark, s.markKnown
+}
+
+// adoptRecordMark installs the high-water mark a reopened store starts from. It is called by OpenSealed
+// AFTER the sealed checkpoint has been compared against the record that actually arrived, so what is adopted
+// is a value that has been CHECKED — never one read straight off the working DB and believed.
+//
+// It also carries the mark across an online corpus reopen (ReopenCorpus), which is the one other way a
+// SealedStore's served *Store is replaced.
+func (s *Store) adoptRecordMark(cp recordCheckpoint) {
+	s.appendMu.Lock()
+	defer s.appendMu.Unlock()
+	s.mark, s.markKnown = cp, true
+}
+
+// recordExtent is THE RECORD'S OWN ANSWER to the question the mark answers from memory: how many rows are in
+// this table right now, and what is the tail's hash. It is the untrusted half of the comparison — the half
+// a writer on the mission's scratch controls — and it exists so that the two can be put side by side.
+//
+// COUNT(*) is COMPUTED BY SQLITE, so no stored byte reaches the int64 below (gates/scan-destination
+// G-CELL-b's own perimeter rule); the tail goes through lastHash, whose destination is sql.NullString and is
+// on the measured-clean side of 24SPILL-P8's class rule.
+func (s *Store) recordExtent(ctx context.Context) (recordCheckpoint, error) {
+	var count int64
+	if err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM record`).Scan(&count); err != nil {
+		return recordCheckpoint{}, fmt.Errorf("record extent: %w", err)
+	}
+	tail, err := s.lastHash(ctx)
+	if err != nil {
+		return recordCheckpoint{}, fmt.Errorf("record extent tail: %w", err)
+	}
+	return recordCheckpoint{Count: count, Tail: tail}, nil
+}
+
 // lastHash returns the row_hash of the current tail (the highest seq), or genesis if the record is empty.
 func (s *Store) lastHash(ctx context.Context) (string, error) {
 	var rh sql.NullString

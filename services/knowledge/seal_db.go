@@ -685,10 +685,34 @@ type SealedDB struct {
 	// Scrub calls it FIRST: shredding while sqlite is still open lets the eventual close flush cached
 	// plaintext pages back to disk, undoing the shred. Close the handle, then overwrite the files.
 	closeDB func() error
+	// recordMark reports the served store's record high-water mark, and whether it has one (24SPILL-P25,
+	// gates/seal-checkpoint). Seal calls it to attest how far the record had got — IN MEMORY, because the
+	// working DB it is about to encrypt is the artefact the attacker rewrote. See seal_checkpoint.go.
+	//
+	// It is a func and not a value for bindStore's reason one field up: an online corpus reopen replaces the
+	// served *Store, and a value captured at open would go on describing a store that is no longer serving.
+	recordMark func() (recordCheckpoint, bool)
+	// checkpoint is what the sealed store this SealedDB was opened FROM attested, and whether it carried
+	// anything at all. Set by OpenSealedDB at the decrypt; read by OpenSealed once the working store is up
+	// and there is a record to compare it against.
+	checkpoint        recordCheckpoint
+	checkpointCarried bool
 }
 
 // bindStore registers the sqlite closer so an emergency Scrub closes the connection before shredding.
 func (s *SealedDB) bindStore(closeDB func() error) { s.closeDB = closeDB }
+
+// bindRecordMark registers the served store's high-water mark reader, which is what Seal attests
+// (24SPILL-P25). It is separate from bindStore because the two are different claims — one is how to close
+// the file, the other is what the record reached — and folding them into one call would make forgetting the
+// second invisible at the call site.
+func (s *SealedDB) bindRecordMark(mark func() (recordCheckpoint, bool)) { s.recordMark = mark }
+
+// sealedCheckpoint reports what the store this SealedDB was opened from attested about its record, and
+// whether it attested anything (a store sealed before 24SPILL-P25 carries nothing — see decodeSealEnvelope).
+func (s *SealedDB) sealedCheckpoint() (recordCheckpoint, bool) {
+	return s.checkpoint, s.checkpointCarried
+}
 
 // OpenSealedDB prepares a working DB from an encrypted sealed file. If the sealed file
 // exists it is decrypted to the working path (GCM auth fails for the wrong/destroyed
@@ -726,7 +750,20 @@ func OpenSealedDB(sealedPath, workPath string, key *MissionKey) (*SealedDB, erro
 		if derr != nil {
 			return nil, fmt.Errorf("cannot decrypt sealed store (wrong or destroyed key): %w", derr)
 		}
-		if werr := os.WriteFile(workPath, pt, 0o600); werr != nil {
+		// THE CHECKPOINT RIDES IN THE PLAINTEXT, AHEAD OF THE DATABASE IMAGE (OPEN-FINDINGS 24SPILL-P25,
+		// gates/seal-checkpoint). It is split off here and NOT written to the working path: what sqlite opens
+		// is the database image exactly as the previous Seal read it. The comparison happens in OpenSealed,
+		// once there is a record to compare it against — this function has no store.
+		//
+		// A malformed header is an ERROR and not a fall-through to "no checkpoint". That direction is the one
+		// this package has already been wrong in once: an artefact that demonstrably exists and cannot be read
+		// is never an absence (24SPILL-P24, missionWasSealedHere's own rule one file over).
+		cp, carried, dbImage, cerr := decodeSealEnvelope(pt)
+		if cerr != nil {
+			return nil, cerr
+		}
+		s.checkpoint, s.checkpointCarried = cp, carried
+		if werr := os.WriteFile(workPath, dbImage, 0o600); werr != nil {
 			return nil, werr
 		}
 	case errors.Is(err, fs.ErrNotExist):
@@ -774,6 +811,40 @@ func (s *SealedDB) Seal() error {
 	if err != nil {
 		return err
 	}
+	// THE CHECKPOINT IS CAPTURED HERE, INSIDE THE SEAL, AND IT IS TAKEN FROM MEMORY (OPEN-FINDINGS
+	// 24SPILL-P25, gates/seal-checkpoint/CONTRACT.md §3.3). This function is the whole finding: it used to be
+	// `WriteFile(sealed, Encrypt(key, ReadFile(work)))` — it encrypts whatever is on the scratch and never
+	// verifies it, so a separate process that dropped the record tables on the RAM scratch got its empty
+	// state AUTHENTICALLY SEALED under the real mission key and the next boot came up clean over three
+	// authenticated rows.
+	//
+	// WHAT IT MUST NOT DO IS ASK THE WORKING DB, and that is the trap this fix is one line away from at all
+	// times: `pt` above IS the artefact the attacker rewrote, so a count taken from it records 0, agrees with
+	// the 0 the reopen finds, and greens the gate having changed nothing.
+	// ⭐ A CHECKPOINT DERIVED FROM THE ATTACKER'S OWN ARTEFACT IS NOT A CHECKPOINT.
+	// The mark comes from Store.recordMark — advanced only by a committed Append, from the (count, tail) that
+	// transaction derived and signed — which is the one state on this box a writer holding a path on the
+	// scratch cannot reach.
+	//
+	// ITS ABSENCE IS REPORTED AND DOES NOT STOP THE SEAL, exactly as the commitment's failure below is. A
+	// SealedDB whose served store never bound a mark is a wiring fault, not an attack; refusing here would
+	// leave the mission's plaintext unsealed and unshredded on the scratch, which is a worse answer to a
+	// wiring fault than sealing and saying so. The reopen then reads a store with no checkpoint, which is the
+	// same reading a pre-24SPILL-P25 store gets.
+	var mark recordCheckpoint
+	var marked bool
+	if s.recordMark != nil {
+		mark, marked = s.recordMark()
+	}
+	var merr error
+	if !marked {
+		merr = fmt.Errorf("sealed at rest, but NO RECORD CHECKPOINT was attested — this sealed store cannot "+
+			"tell a later boot how far its record had got, so a destruction of the record on the working "+
+			"scratch would reopen as a cold appliance (24SPILL-P25). The served store bound no high-water "+
+			"mark to %q", s.sealedPath)
+	} else if pt, err = encodeSealEnvelope(mark, pt); err != nil {
+		return err
+	}
 	ct, err := Encrypt(s.key, pt)
 	if err != nil {
 		return err
@@ -807,7 +878,7 @@ func (s *SealedDB) Seal() error {
 	if err := shredDBFiles(s.workPath); err != nil {
 		serr = fmt.Errorf("sealed at rest, but the working plaintext survived the seal: %w", err)
 	}
-	return errors.Join(serr, cerr)
+	return errors.Join(serr, cerr, merr)
 }
 
 // Scrub SHREDS the working plaintext without sealing — used by emergency zeroize, where we destroy

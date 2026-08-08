@@ -190,10 +190,27 @@ func (s *SealedStore) ReopenCorpus(plaintextCorpusPath string) (served *Store, e
 	// Carry the append-only record + anchor across the swap (24PROV-P2): the ingested corpus holds only
 	// corpus tables, so without this the mission's record would read as a cold appliance. On failure the old
 	// store is still untouched and serving.
-	if err := carryRecord(ctx, st, s.Store); err != nil {
+	//
+	// THE CARRY AND THE HIGH-WATER MARK ARE TAKEN UNDER THE OLD STORE'S WRITER (24SPILL-P25), and that lock
+	// is load-bearing rather than tidy. carryRecord's own doc records the edge it accepts: "src is read
+	// best-effort as of now; a row appended concurrently during the carry may be missed". With a mark that
+	// outlives the swap, THAT EDGE STOPS BEING A LOST ROW AND BECOMES A REFUSAL ON THE NEXT BOOT — the seal
+	// would attest a count the carried record cannot show, over a race the product itself lost and no
+	// operator act can undo. That is 24SPILL-P26's shape, manufactured by the fix for 24SPILL-P25 in the same
+	// commit. Holding appendMu across both closes the race instead of inheriting it: no Append can land
+	// between the rows being read and the mark being read, so the mark and the carried record describe the
+	// same moment.
+	s.Store.appendMu.Lock()
+	cerr := carryRecord(ctx, st, s.Store)
+	mark, marked := s.Store.mark, s.Store.markKnown
+	s.Store.appendMu.Unlock()
+	if cerr != nil {
 		_ = st.Close()
 		cleanStage()
-		return nil, fmt.Errorf("knowledge: reopen: carry record across reopen: %w", err)
+		return nil, fmt.Errorf("knowledge: reopen: carry record across reopen: %w", cerr)
+	}
+	if marked {
+		st.adoptRecordMark(mark)
 	}
 
 	// COMMIT the swap: the new store is validated and carries the record. Retarget the seal to the new
@@ -202,6 +219,10 @@ func (s *SealedStore) ReopenCorpus(plaintextCorpusPath string) (served *Store, e
 	// the new working file, so at rest the ciphertext is the reopened corpus.
 	s.sealed.retargetWork(stagePath)
 	s.sealed.bindStore(st.Close)
+	// ...and repoint the mark the deferred Seal attests at the store that is now serving (24SPILL-P25). A
+	// Seal that attested the mark of a store torn down forty lines ago would be attesting a record that is
+	// not the one it is encrypting.
+	s.sealed.bindRecordMark(st.recordMark)
 	old := s.Store
 	s.Store = st
 	closeErr := old.Close()
@@ -319,8 +340,68 @@ func OpenSealed(sealedPath string, dek []byte, missionID string, scratchSizeMB i
 	// Register the sqlite closer so an emergency Scrub closes the connection BEFORE shredding
 	// (else a later close flushes cached plaintext pages back to disk, undoing the shred).
 	sdb.bindStore(st.Close)
+	// ...and the record high-water mark the deferred Seal will attest (24SPILL-P25, gates/seal-checkpoint).
+	sdb.bindRecordMark(st.recordMark)
+
+	// THE SEAL'S CHECKPOINT, CHECKED AGAINST THE RECORD THAT ACTUALLY ARRIVED (OPEN-FINDINGS 24SPILL-P25).
+	//
+	// This is the second half of the fix and it belongs HERE rather than in OpenSealedDB for one reason: the
+	// checkpoint is a statement about the RECORD, and until Open has run there is no record to put beside it.
+	// It runs BEFORE the store is handed back and therefore before InstallAnchorKey — which is the call that
+	// mints a fresh genesis anchor and record_keyed marker on an empty store, i.e. the call that LAUNDERS a
+	// destroyed record into a "genuinely cold appliance" (24REC-P3). Asking afterwards would be asking after
+	// the evidence had been rewritten.
+	if err := checkSealedRecord(context.Background(), sealedPath, sdb, st); err != nil {
+		cerr := st.Close()
+		serr := sdb.Scrub()
+		derr := detachOnFailure()
+		key.destroy()
+		return nil, errors.Join(err, cerr, serr, derr)
+	}
 
 	return &SealedStore{Store: st, sealed: sdb, key: key, scratchDir: scratchDir, scratchStop: stop}, nil
+}
+
+// checkSealedRecord compares what the sealed store ATTESTED about its record against what the store it
+// decrypted into actually carries, and REFUSES on any disagreement (OPEN-FINDINGS 24SPILL-P25,
+// gates/seal-checkpoint/CONTRACT.md §2 P1).
+//
+// WHICH OF P1'S TWO OUTCOMES THIS IS, AND WHY (CONTRACT.md §6 obligation 1). P1 permits either a refusal or a
+// store whose record REPORTS the loss. This refuses, for two reasons that are measurements and not taste.
+// First, docs/00 §3: "a tampered or ABSENT sealed store refuses, never degrades to open" — a record destroyed
+// under the seal is the tampered case, one layer in. Second, the delivery: a refusal from here stops the boot
+// serving and gates/seal-absence G-ABS-d already drives exactly that end to end against the shipped binary,
+// whereas "the record reports the loss" would have to be PUBLISHED by recordFault, the audit surfaces and the
+// three verbs — and REVIEW-r63 H-r63-1 records that no arm in this exam covers that publication, because the
+// loop has no engine to write a record row through a boot-level fixture. ⭐ A VERDICT COMPUTED IS NOT A
+// VERDICT PUBLISHED, and choosing the branch whose delivery is already gated is choosing the one this exam
+// can hold.
+//
+// A STORE CARRYING NO CHECKPOINT IS NOT A DISAGREEMENT. It is a store sealed by a build from before this
+// commit; see decodeSealEnvelope for why an attacker cannot manufacture that state (it takes the mission key)
+// and why bricking every such mission would be gates/seal-checkpoint/CONTRACT.md §2 P2's own failure. What is
+// adopted then is the extent the record itself reports — the honest starting claim, and the same one a
+// genuine first provision makes.
+func checkSealedRecord(ctx context.Context, sealedPath string, sdb *SealedDB, st *Store) error {
+	extent, err := st.recordExtent(ctx)
+	if err != nil {
+		return fmt.Errorf("knowledge: sealed store %q: the record it carries could not be measured, so the "+
+			"checkpoint the seal attested cannot be checked against it, and \"I could not establish it\" is "+
+			"never \"nothing was lost\" (24SPILL-P25): %w", sealedPath, err)
+	}
+	attested, carried := sdb.sealedCheckpoint()
+	if carried && attested != extent {
+		return recordLossRefusal(sealedPath, attested, extent)
+	}
+	// The mark this mission continues from is the CHECKED value: what the seal attested when there is one,
+	// and the record's own extent when there is not. Appends advance it from here, and the next Seal attests
+	// it — so the chain of custody across a mission's seal cycles is unbroken and every link was compared.
+	if carried {
+		st.adoptRecordMark(attested)
+	} else {
+		st.adoptRecordMark(extent)
+	}
+	return nil
 }
 
 // WorkingDir is the RAM-backed scratch dir holding the open plaintext working DB.

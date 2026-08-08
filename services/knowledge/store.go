@@ -64,6 +64,19 @@ type Store struct {
 	appendMu  sync.Mutex
 	writeConn *sql.Conn      // lazily pinned on the first Append; released by Close
 	attested  attestedPrefix // the prefix the NEXT append may skip; only a committed append establishes it
+
+	// THE RECORD'S HIGH-WATER MARK, HELD WHERE THE RECORD'S TABLES ARE NOT (24SPILL-P25,
+	// gates/seal-checkpoint). It is (count, tail) as of the last committed Append — the same pair the
+	// out-of-table anchor signs, kept in this process's memory, which is the one place on this box a writer
+	// holding a path on the mission's RAM scratch cannot reach. Seal writes it into the ciphertext and the
+	// next OpenSealed compares it against the record it actually got: that comparison is the difference
+	// between a seal that is a CHECKPOINT and a seal that is an ENCODER. See seal_checkpoint.go for why it
+	// cannot be read out of the working DB at seal time, which is the naive form of the same fix and a no-op.
+	//
+	// Guarded by appendMu, like `attested` beside it and for the same reason: the writer is what maintains
+	// it, and a value maintained off the write path is a value two appends can disagree about.
+	mark      recordCheckpoint
+	markKnown bool
 }
 
 // Open opens (creating if absent) the one file. sqlite-vec + FTS5 + R-Tree in a single file is the
@@ -385,6 +398,18 @@ func (s *Store) Append(ctx context.Context, e envelope.Envelope) error {
 	if err = tx.Commit(); err != nil {
 		return fmt.Errorf("knowledge: append commit %q: %w", e.ID, err)
 	}
+	// THE HIGH-WATER MARK ADVANCES HERE, AND ONLY HERE (24SPILL-P25, gates/seal-checkpoint). It is set from
+	// `nextSeq` and `rowHash` — the values this transaction DERIVED from the anchor's attested pre-state and
+	// then committed — and never from a second look at `record`. That is 24REC-P6's rule ("the count that
+	// gets signed must be derived from the count that was CHECKED") applied to the value the SEAL will
+	// attest, and it is what makes the mark say what the record *reached* rather than what the table
+	// currently *says*: a writer who drops the table after this line cannot walk it back.
+	//
+	// Unconditional, and BEFORE the data_version read below on purpose: that read is an optimisation whose
+	// failure means "walk from genesis next time", and a failure to read a pragma must not cost the mission
+	// the fact that it wrote a row.
+	s.mark, s.markKnown = recordCheckpoint{Count: nextSeq, Tail: rowHash}, true
+
 	// The record is now walked-and-sound through the row just committed. Record that, together with the
 	// data_version reading that will later say whether anyone else has touched the file since. Read AFTER the
 	// commit deliberately: it makes the scheme correct whether or not this connection's own writes move the

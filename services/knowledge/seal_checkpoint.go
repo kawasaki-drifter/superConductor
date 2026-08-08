@@ -64,9 +64,27 @@ package knowledge
 // commit — which must still open, because bricking every existing mission to close a detection gap is the
 // over-correction gates/seal-absence/CONTRACT.md §2 P2 exists to refuse.
 //
-// NOT COVERED, NAMED HERE RATHER THAN DISCOVERED: an attacker who keeps an OLDER ciphertext of this same
-// mission and puts it back (a rollback) presents a checkpoint that agrees with its own DB image. Nothing
-// here sees that, it is not what 24SPILL-P25 measured, and it is in the REPORT's HOLES.
+// ═══ THE PARAGRAPH ABOVE WAS WRONG, AND 24SPILL-P27 IS WHERE IT WAS MEASURED ═══
+//
+// It used to end: "NOT COVERED, NAMED HERE RATHER THAN DISCOVERED: an attacker who keeps an OLDER
+// ciphertext of this same mission and puts it back (a rollback) presents a checkpoint that agrees with its
+// own DB image. Nothing here sees that." That naming was honest and it was not enough — the prover put one
+// `cp` aside and one `cp` back against the real cmd/scd and the box CAME UP SERVING, three authenticated
+// rows short, every artefact at rest intact and valid (OPEN-FINDINGS 24SPILL-P27, gates/seal-generation).
+//
+// ⭐ EVIDENCE THAT TRAVELS INSIDE THE ARTEFACT IT CERTIFIES CANNOT DETECT THE REPLACEMENT OF THAT ARTEFACT.
+//
+// The three measurements above are all still true and none of them is about REPLACEMENT, which is the
+// attack the choice creates: gen1's header agrees PERFECTLY with gen1's database image, so checkSealedRecord
+// passes and then adopts gen1's mark as the value the mission continues from. Internally consistent,
+// externally blind.
+//
+// So the checkpoint stays here — it is a statement ABOUT this ciphertext's own contents and this is where it
+// belongs — and the GENERATION added below is a different kind of value with a different home. The header
+// carries a LABEL saying which generation this artefact is; the EVIDENCE of which generation is the mission's
+// newest lives in the commitment beside the store (seal_commitment.go), because a discriminator that travels
+// inside the file whose replacement it is meant to detect agrees with every replacement.
+// See sealEnvelopeHeader.Gen and the state matrix at generationRefusal.
 
 import (
 	"bytes"
@@ -87,6 +105,34 @@ type recordCheckpoint struct {
 	Tail  string `json:"tail"`
 }
 
+// sealEnvelopeHeader is what a sealed plaintext carries ahead of the database image: the record checkpoint
+// this file is named for, plus the ciphertext's own GENERATION (24SPILL-P27, gates/seal-generation).
+//
+// THE GENERATION IS NOT PART OF recordCheckpoint AND MUST NOT BECOME PART OF IT. checkSealedRecord compares
+// the attested checkpoint against the record that arrived with `attested != extent` — a struct comparison —
+// and recordExtent answers from the record's two columns and knows nothing about seals. A generation folded
+// into that type would make every reopen of a store past its first generation report a record loss, which is
+// this package's loudest refusal fired over nothing.
+//
+// `gen` is omitempty so a header written before this commit and one written after are the same bytes for a
+// mission that has no generation yet, and so a v1 header (count+tail only) decodes here with Gen == 0. Zero
+// IS the "no generation" value and it is never a legitimate seal's: generations start at 1.
+// NoCheckpoint IS SPELLED IN THE NEGATIVE ON PURPOSE, and it is the price of the envelope now carrying two
+// independent claims. Before 24SPILL-P27 a Seal with no record mark wrote NO ENVELOPE AT ALL, so "there is a
+// header" and "there is a checkpoint" were the same fact. They are not any more: a seal must publish its
+// generation even when a wiring fault left it no mark to attest, or the store would carry no generation
+// under a commitment that carries one and the NEXT boot would refuse — a wiring fault turned into a brick.
+//
+// So the header has to be able to say "generation yes, checkpoint no", and it has to say it in a way a v1
+// header written by 24SPILL-P25 still reads correctly. A v1 header was only ever written WITH a mark, so
+// the absent field must mean "marked", and the field that is absent by default is the one that is false.
+type sealEnvelopeHeader struct {
+	Count        int64  `json:"count"`
+	Tail         string `json:"tail"`
+	NoCheckpoint bool   `json:"no_checkpoint,omitempty"`
+	Gen          int64  `json:"gen,omitempty"`
+}
+
 // sealEnvelopeMagic prefixes a sealed plaintext that carries a checkpoint. It is chosen to be
 // unmistakable for a sqlite database image (which begins "SQLite format 3\x00"), because the discrimination
 // between the two is what lets a store sealed before this commit still open.
@@ -104,8 +150,10 @@ const sealHeaderMax = 64 << 10
 // carried VERBATIM — Seal writes what it read, and the reopen writes to the working path exactly the bytes
 // sqlite handed over. Anything else would make the seal a re-encoder of the mission's database, which is a
 // far larger claim than this finding needs.
-func encodeSealEnvelope(cp recordCheckpoint, dbImage []byte) ([]byte, error) {
-	head, err := json.Marshal(cp)
+func encodeSealEnvelope(cp recordCheckpoint, marked bool, gen int64, dbImage []byte) ([]byte, error) {
+	head, err := json.Marshal(sealEnvelopeHeader{
+		Count: cp.Count, Tail: cp.Tail, NoCheckpoint: !marked, Gen: gen,
+	})
 	if err != nil {
 		return nil, fmt.Errorf("knowledge: seal checkpoint: encode: %w", err)
 	}
@@ -125,38 +173,53 @@ func encodeSealEnvelope(cp recordCheckpoint, dbImage []byte) ([]byte, error) {
 
 // decodeSealEnvelope splits a decrypted sealed plaintext into its checkpoint and the working-DB image.
 //
-// `carried` false means there is no checkpoint in this store — a plaintext with no magic, i.e. a store
-// sealed by a build from before 24SPILL-P25. See the file comment for why that reading cannot be reached by
-// this finding's attacker.
+// `carried` false means there is no RECORD CHECKPOINT in this store. Two shapes reach it: a plaintext with
+// no magic (a store sealed by a build from before 24SPILL-P25), and an envelope whose NoCheckpoint is set
+// (a seal whose served store had bound no high-water mark — a wiring fault, reported at the Seal). Neither
+// is reachable by this finding's attacker; see the file comment, and sealEnvelopeHeader for why the second
+// shape had to exist once the header started carrying a generation as well.
 //
 // A plaintext that DOES carry the magic and is then malformed is an ERROR and never a silent fall-through to
 // the headerless reading. That direction is the one that matters: "I could not parse the evidence" read as
 // "there is no evidence" is 24SPILL-P24's own conflation — an unreadable artefact answered as an absent one
 // — and this file would be repeating it in the same package.
-func decodeSealEnvelope(pt []byte) (cp recordCheckpoint, carried bool, dbImage []byte, err error) {
+// `gen` is the generation this ciphertext IS, or 0 for a store sealed before 24SPILL-P27. It is returned
+// separately from cp for sealEnvelopeHeader's reason: the two are compared against different things, by
+// different code, against different artefacts.
+func decodeSealEnvelope(pt []byte) (cp recordCheckpoint, gen int64, carried bool, dbImage []byte, err error) {
 	if !bytes.HasPrefix(pt, []byte(sealEnvelopeMagic)) {
-		return recordCheckpoint{}, false, pt, nil
+		return recordCheckpoint{}, 0, false, pt, nil
 	}
 	rest := pt[len(sealEnvelopeMagic):]
 	if len(rest) < 4 {
-		return recordCheckpoint{}, false, nil, fmt.Errorf("knowledge: seal checkpoint: the sealed store " +
+		return recordCheckpoint{}, 0, false, nil, fmt.Errorf("knowledge: seal checkpoint: the sealed store " +
 			"carries a checkpoint header that is truncated before its length")
 	}
 	n := int(binary.BigEndian.Uint32(rest[:4]))
 	rest = rest[4:]
 	if n > sealHeaderMax {
-		return recordCheckpoint{}, false, nil, fmt.Errorf("knowledge: seal checkpoint: the sealed store's "+
+		return recordCheckpoint{}, 0, false, nil, fmt.Errorf("knowledge: seal checkpoint: the sealed store's "+
 			"checkpoint header claims %d bytes, over the %d-byte bound", n, sealHeaderMax)
 	}
 	if n > len(rest) {
-		return recordCheckpoint{}, false, nil, fmt.Errorf("knowledge: seal checkpoint: the sealed store's "+
+		return recordCheckpoint{}, 0, false, nil, fmt.Errorf("knowledge: seal checkpoint: the sealed store's "+
 			"checkpoint header claims %d bytes and only %d follow it", n, len(rest))
 	}
-	if err := json.Unmarshal(rest[:n], &cp); err != nil {
-		return recordCheckpoint{}, false, nil, fmt.Errorf("knowledge: seal checkpoint: the sealed store's "+
+	var head sealEnvelopeHeader
+	if err := json.Unmarshal(rest[:n], &head); err != nil {
+		return recordCheckpoint{}, 0, false, nil, fmt.Errorf("knowledge: seal checkpoint: the sealed store's "+
 			"checkpoint header does not decode: %w", err)
 	}
-	return cp, true, rest[n:], nil
+	// A NEGATIVE GENERATION IS AN ERROR AND NOT A ZERO. Zero means "sealed before 24SPILL-P27" and opens the
+	// upgrade path; letting a malformed value fall into that reading would be answering "I could not make
+	// sense of the evidence" with "there is no evidence", which is 24SPILL-P24's own conflation and the
+	// reason the malformed-header branch above is an error rather than a fall-through.
+	if head.Gen < 0 {
+		return recordCheckpoint{}, 0, false, nil, fmt.Errorf("knowledge: seal generation: the sealed store's "+
+			"checkpoint header claims generation %d, and a generation is minted by counting seals from 1",
+			head.Gen)
+	}
+	return recordCheckpoint{Count: head.Count, Tail: head.Tail}, head.Gen, !head.NoCheckpoint, rest[n:], nil
 }
 
 // recordLossRefusal is what OpenSealed returns when the record the sealed store came back with is not the

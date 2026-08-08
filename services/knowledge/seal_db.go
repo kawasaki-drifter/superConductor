@@ -697,6 +697,15 @@ type SealedDB struct {
 	// and there is a record to compare it against.
 	checkpoint        recordCheckpoint
 	checkpointCarried bool
+	// generation is the mission generation this SealedDB is CONTINUING FROM (24SPILL-P27,
+	// gates/seal-generation): the value the sealed store carried, once it has been checked against the
+	// commitment beside it, or 0 for a cold provision and for a store sealed before that commit. Seal
+	// advances it and writes the advanced value into both artefacts.
+	//
+	// It is held HERE and not re-read from either file at Seal, for the same reason recordMark is taken from
+	// memory: the two writes have to be one decision. A generation re-derived at Seal from the artefact on
+	// disk would be a generation an attacker who edited that artefact chose.
+	generation int64
 }
 
 // bindStore registers the sqlite closer so an emergency Scrub closes the connection before shredding.
@@ -758,11 +767,40 @@ func OpenSealedDB(sealedPath, workPath string, key *MissionKey) (*SealedDB, erro
 		// A malformed header is an ERROR and not a fall-through to "no checkpoint". That direction is the one
 		// this package has already been wrong in once: an artefact that demonstrably exists and cannot be read
 		// is never an absence (24SPILL-P24, missionWasSealedHere's own rule one file over).
-		cp, carried, dbImage, cerr := decodeSealEnvelope(pt)
+		cp, gen, carried, dbImage, cerr := decodeSealEnvelope(pt)
 		if cerr != nil {
 			return nil, cerr
 		}
 		s.checkpoint, s.checkpointCarried = cp, carried
+
+		// AND WHICH GENERATION OF THIS MISSION THIS CIPHERTEXT IS, CHECKED AGAINST THE ARTEFACT BESIDE IT
+		// (OPEN-FINDINGS 24SPILL-P27, gates/seal-generation). One `cp` aside and one `cp` back put an older
+		// ciphertext of this same mission at this path and the box served it, three authenticated rows short,
+		// with every artefact at rest intact and valid. The header this function just decoded cannot see that
+		// — it travelled inside the file that was replaced, so it agrees with the replacement.
+		//
+		// ⭐ EVIDENCE THAT TRAVELS INSIDE THE ARTEFACT IT CERTIFIES CANNOT DETECT THE REPLACEMENT OF THAT
+		// ARTEFACT. What the comparison needs is the OTHER artefact, and checkSealGeneration is the whole
+		// decision.
+		//
+		// IT IS ANSWERED HERE, AND BEFORE THE WORKING FILE IS WRITTEN, for two reasons. The generation is a
+		// question about ARTEFACTS and needs no record, so unlike checkSealedRecord it can be answered before
+		// anything is decrypted onto the scratch — a refusal at this point has landed no mission plaintext
+		// anywhere. And its refusal leaves OpenSealed through the exit that already exists for this call, so
+		// it adds no `return` to that function: gates/bounded-read's g-br-c and g-br-g self-check an EXACT
+		// LINE COUNT of the teardown idiom there, and 24SPILL-P25's fifth exit already had to be spelled
+		// around them (sealed_open.go's own comment records the two ROTTED reports it cost).
+		reading, rerr := readSealCommitment(sealedPath, key)
+		if rerr != nil {
+			return nil, fmt.Errorf("%w\n%s", rerr, generationRecoveryRoute(sealedPath))
+		}
+		if gerr := checkSealGeneration(sealedPath, gen, reading); gerr != nil {
+			return nil, gerr
+		}
+		// The generation this mission continues from is the CHECKED value — the store's own, having been put
+		// beside the commitment's — exactly as adoptRecordMark installs the checked record mark one file over.
+		s.generation = gen
+
 		if werr := os.WriteFile(workPath, dbImage, 0o600); werr != nil {
 			return nil, werr
 		}
@@ -836,13 +874,29 @@ func (s *SealedDB) Seal() error {
 	if s.recordMark != nil {
 		mark, marked = s.recordMark()
 	}
+	// THE GENERATION IS MINTED HERE, ONCE, AND THE SAME VALUE GOES INTO BOTH ARTEFACTS (OPEN-FINDINGS
+	// 24SPILL-P27, gates/seal-generation). It advances from the value this SealedDB was opened at — which was
+	// CHECKED against the commitment at OpenSealedDB — so a mission's generations are 1, 2, 3 … across its
+	// seal cycles and a store that is behind its own commitment is an artefact from an earlier moment.
+	//
+	// ONE ADVANCE, TWO WRITES, NO RE-READ. Deriving the commitment's generation separately, or reading either
+	// artefact back to compute the other's, would make the pair the next boot compares the product of two
+	// decisions that can differ — and the whole fix is that they cannot.
+	//
+	// THE ENVELOPE IS WRITTEN EVEN WHEN THERE IS NO RECORD MARK, and that is a change from 24SPILL-P25's
+	// shape. Sealing without a header at all would publish a store carrying no generation while the
+	// commitment beside it carries one, which the next reopen reads — correctly — as an artefact from before
+	// this commit standing under a current commitment, and refuses. A wiring fault that loses the record
+	// checkpoint must not also brick the next boot; it is reported below and the generation still travels.
+	next := s.generation + 1
 	var merr error
 	if !marked {
 		merr = fmt.Errorf("sealed at rest, but NO RECORD CHECKPOINT was attested — this sealed store cannot "+
 			"tell a later boot how far its record had got, so a destruction of the record on the working "+
 			"scratch would reopen as a cold appliance (24SPILL-P25). The served store bound no high-water "+
 			"mark to %q", s.sealedPath)
-	} else if pt, err = encodeSealEnvelope(mark, pt); err != nil {
+	}
+	if pt, err = encodeSealEnvelope(mark, marked, next, pt); err != nil {
 		return err
 	}
 	ct, err := Encrypt(s.key, pt)
@@ -852,6 +906,9 @@ func (s *SealedDB) Seal() error {
 	if err := os.WriteFile(s.sealedPath, ct, 0o600); err != nil {
 		return err
 	}
+	// The advance is committed to memory only once the ciphertext carrying it has landed, so a Seal that
+	// failed to write does not leave this process believing the mission moved on.
+	s.generation = next
 	// THE COMMITMENT, PUBLISHED HERE AND NOWHERE ELSE (OPEN-FINDINGS 24SPILL-P24, gates/seal-absence).
 	// After the ciphertext lands, so the record that a mission was sealed at this path never outruns the
 	// seal it attests; and at the SEAL rather than at the open, because the wrapped-DEK blob is published a
@@ -862,10 +919,19 @@ func (s *SealedDB) Seal() error {
 	// Its failure is REPORTED, for this function's own recorded reason one artefact over: a seal whose
 	// commitment did not publish has sealed the mission and lost the box's ability to notice if it is
 	// later removed, and a Seal that returns nothing about that is 24ZERO-P3's shape again.
-	cerr := publishSealCommitment(s.sealedPath, s.key)
+	//
+	// AND IT CARRIES THE GENERATION THE CIPHERTEXT ABOVE WAS JUST WRITTEN WITH (24SPILL-P27). The ciphertext
+	// is written first and this second, so a failure here leaves the store exactly ONE generation ahead of
+	// its commitment. That asymmetry is deliberate and checkSealGeneration serves it rather than refusing on
+	// it: the ordering is 24SPILL-P24's, chosen so a failed FIRST seal never leaves a commitment standing
+	// over a store that does not exist, and turning a reported soft failure into a next-boot brick would be
+	// gates/seal-generation/CONTRACT.md §2 P2's own failure.
+	cerr := publishSealCommitment(s.sealedPath, s.key, next)
 	if cerr != nil {
-		cerr = fmt.Errorf("sealed at rest, but the mission commitment was NOT published — a later boot "+
-			"cannot tell this mission's removal from a virgin path (24SPILL-P24): %w", cerr)
+		cerr = fmt.Errorf("sealed at rest at generation %d, but the mission commitment was NOT published — a "+
+			"later boot cannot tell this mission's removal from a virgin path (24SPILL-P24), and the "+
+			"commitment beside this store now records an earlier generation than the store does "+
+			"(24SPILL-P27): %w", next, cerr)
 	}
 	// Overwrite-then-remove main DB + journal/WAL sidecars: no plaintext left. Its failure is REPORTED —
 	// a Seal that wrote the ciphertext and left the plaintext beside it has not sealed anything

@@ -43,7 +43,7 @@ func TestCommitmentVirginPathIsPositiveEvidenceOfAbsence(t *testing.T) {
 func TestCommitmentRoundTrips(t *testing.T) {
 	sealed := filepath.Join(t.TempDir(), "store.db")
 	key := testKey(t, 2)
-	if err := publishSealCommitment(sealed, key); err != nil {
+	if err := publishSealCommitment(sealed, key, 1); err != nil {
 		t.Fatalf("publish: %v", err)
 	}
 	was, err := missionWasSealedHere(sealed, key)
@@ -71,7 +71,7 @@ func TestCommitmentRepublishReplaces(t *testing.T) {
 	sealed := filepath.Join(t.TempDir(), "store.db")
 	key := testKey(t, 3)
 	for i := 0; i < 3; i++ {
-		if err := publishSealCommitment(sealed, key); err != nil {
+		if err := publishSealCommitment(sealed, key, 1); err != nil {
 			t.Fatalf("publish %d: %v", i, err)
 		}
 	}
@@ -107,7 +107,7 @@ func TestCommitmentCannotBeForged(t *testing.T) {
 // artefact over.
 func TestCommitmentFromAnotherMissionRefuses(t *testing.T) {
 	sealed := filepath.Join(t.TempDir(), "store.db")
-	if err := publishSealCommitment(sealed, testKey(t, 5)); err != nil {
+	if err := publishSealCommitment(sealed, testKey(t, 5), 1); err != nil {
 		t.Fatalf("publish: %v", err)
 	}
 	if was, err := missionWasSealedHere(sealed, testKey(t, 6)); err == nil {
@@ -139,7 +139,7 @@ func TestCommitmentDanglingSymlinkIsNotAnAbsence(t *testing.T) {
 func TestCommitmentTruncatedRefuses(t *testing.T) {
 	sealed := filepath.Join(t.TempDir(), "store.db")
 	key := testKey(t, 8)
-	if err := publishSealCommitment(sealed, key); err != nil {
+	if err := publishSealCommitment(sealed, key, 1); err != nil {
 		t.Fatalf("publish: %v", err)
 	}
 	full, rerr := os.ReadFile(commitmentPathFor(sealed))

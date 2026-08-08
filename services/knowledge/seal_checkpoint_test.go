@@ -84,7 +84,7 @@ func TestARecordLossRefusalNamesAnActThatBringsTheBoxBack(t *testing.T) {
 	// ...over the database image of a mission with none. THE ATTACK, in one line.
 	emptyImage, _ := sealFixture(t, t.TempDir(), 0)
 
-	pt, err := encodeSealEnvelope(mark, emptyImage)
+	pt, err := encodeSealEnvelope(mark, true, 1, emptyImage)
 	if err != nil {
 		t.Fatalf("compose the sealed plaintext: %v", err)
 	}
@@ -97,7 +97,7 @@ func TestARecordLossRefusalNamesAnActThatBringsTheBoxBack(t *testing.T) {
 	}
 	// The commitment a real seal publishes beside it, so the recovery act below is graded against the state
 	// an operator actually meets and not a simplified one.
-	if perr := publishSealCommitment(sealed, key); perr != nil {
+	if perr := publishSealCommitment(sealed, key, 1); perr != nil {
 		t.Fatalf("publish the commitment: %v", perr)
 	}
 
@@ -199,7 +199,7 @@ func TestAMalformedCheckpointHeaderIsNeverReadAsAnAbsence(t *testing.T) {
 	}
 	for name, pt := range cases {
 		t.Run(name, func(t *testing.T) {
-			_, carried, _, err := decodeSealEnvelope(pt)
+			_, _, carried, _, err := decodeSealEnvelope(pt)
 			if err == nil {
 				t.Fatalf("a malformed checkpoint header decoded without error (carried=%v) — an unreadable "+
 					"artefact answered as an absent one", carried)
@@ -216,11 +216,11 @@ func TestAMalformedCheckpointHeaderIsNeverReadAsAnAbsence(t *testing.T) {
 // reopen depends on.
 func TestTheEnvelopeCarriesTheDatabaseImageVerbatim(t *testing.T) {
 	img, mark := sealFixture(t, t.TempDir(), 2)
-	pt, err := encodeSealEnvelope(mark, img)
+	pt, err := encodeSealEnvelope(mark, true, 1, img)
 	if err != nil {
 		t.Fatalf("encode: %v", err)
 	}
-	cp, carried, back, derr := decodeSealEnvelope(pt)
+	cp, _, carried, back, derr := decodeSealEnvelope(pt)
 	if derr != nil || !carried {
 		t.Fatalf("decode: carried=%v err=%v", carried, derr)
 	}

@@ -40,6 +40,7 @@ package knowledge
 
 import (
 	"bytes"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -54,6 +55,84 @@ import (
 // moment when the mission's own ciphertext is gone, so anything it carried about the mission would be
 // mission plaintext living outside the seal. What must survive is the FACT, and the fact is one bit.
 const commitmentSentinel = "superconductor: a mission has been sealed at this path (24SPILL-P24)"
+
+// ═══ AND THE GENERATION (OPEN-FINDINGS 24SPILL-P27, gates/seal-generation) ═══
+//
+// The paragraph above says the fact is one bit, and one bit is what 24SPILL-P24 needed. It is not enough for
+// the next artefact along: ONE BIT CANNOT ORDER TWO ARTEFACTS. The prover put an older ciphertext of the
+// same mission back over the sealed store — one `cp` aside, one `cp` back, no mission key, no DEK, no
+// decryption, no SQL — and the box came up serving, three authenticated record rows short, with this
+// commitment sitting beside it saying nothing more than "yes, a mission was sealed here". It was right, and
+// it was useless: the store was gen1's and the artefact beside it was gen2's and nothing compared them.
+//
+// ⭐ EVIDENCE THAT TRAVELS INSIDE THE ARTEFACT IT CERTIFIES CANNOT DETECT THE REPLACEMENT OF THAT ARTEFACT.
+//
+// So the commitment now carries a GENERATION: a counter minted by counting seals from 1, rewritten at every
+// seal, and written IDENTICALLY into the sealed store's own header in the same Seal. A reopen puts the two
+// side by side. A store BEHIND its commitment is a rollback and refuses; a store that AGREES with it serves,
+// which is what makes a coherent backup restore still work (gates/seal-generation/CONTRACT.md §2 P2).
+//
+// WHY IT IS STILL NOT MISSION CONTENT. The commitment is ENCRYPTED under the mission key before it lands, so
+// what is at rest is ciphertext either way; a seal count is not mission plaintext living outside the seal,
+// it is the mission's own count of how many times it has been sealed. What has changed is only that the
+// artefact now says WHICH mission-moment it belongs to instead of only THAT one exists.
+//
+// WHY THE COUNTER AND NOT A HASH OF THE PREVIOUS CIPHERTEXT. CONTRACT.md §3.3 leaves the form to the
+// builder and asks only that it ADVANCE. A counter advances by construction and needs no second read of the
+// artefact it is about; a chain over the ciphertext would make every seal depend on reading back the file it
+// had just written, which is one more failure mode on the path that must not brick.
+//
+// THE VALUE IS SEPARATED FROM THE SENTINEL BY A NEWLINE and is JSON, so a commitment published before this
+// commit — the bare sentinel, exactly — is still readable and still means "a mission was sealed here, and I
+// do not know which generation". That reading is the upgrade path and it is bounded: see generationVerdict.
+const commitmentGenPrefix = commitmentSentinel + "\n"
+
+// commitmentBody is what follows the sentinel. A struct rather than a bare integer so the artefact can grow
+// a field without the reader having to guess which shape it is looking at — 24SPILL-P25's header made the
+// same choice one file over, and this one has now been widened once already.
+type commitmentBody struct {
+	Gen int64 `json:"gen"`
+}
+
+// encodeCommitment renders the commitment plaintext for a seal at generation gen.
+func encodeCommitment(gen int64) ([]byte, error) {
+	if gen < 1 {
+		return nil, fmt.Errorf("knowledge: seal commitment: refusing to publish generation %d — generations "+
+			"are minted by counting seals from 1, and 0 is the value a reader takes to mean \"this artefact "+
+			"predates 24SPILL-P27\"", gen)
+	}
+	body, err := json.Marshal(commitmentBody{Gen: gen})
+	if err != nil {
+		return nil, fmt.Errorf("knowledge: seal commitment: encode generation: %w", err)
+	}
+	return append([]byte(commitmentGenPrefix), body...), nil
+}
+
+// decodeCommitment reads a commitment plaintext that has ALREADY been decrypted under this mission's key.
+//
+// It returns gen == 0 for the bare sentinel — a commitment published before 24SPILL-P27, which is the one
+// state the upgrade path has to be able to read. Every other unreadable shape is an ERROR, never a 0:
+// "I could not parse the evidence" answered as "there is no evidence" is 24SPILL-P24's own conflation, and
+// here it would be worse than that, because 0 is the value that OPENS the upgrade path.
+func decodeCommitment(pt []byte) (gen int64, err error) {
+	if bytes.Equal(pt, []byte(commitmentSentinel)) {
+		return 0, nil
+	}
+	if !bytes.HasPrefix(pt, []byte(commitmentGenPrefix)) {
+		return 0, errors.New("knowledge: seal commitment: it opened under this mission's key but does not " +
+			"carry this appliance's sentinel")
+	}
+	var body commitmentBody
+	if uerr := json.Unmarshal(pt[len(commitmentGenPrefix):], &body); uerr != nil {
+		return 0, fmt.Errorf("knowledge: seal commitment: it carries this appliance's sentinel and a "+
+			"generation that does not decode: %w", uerr)
+	}
+	if body.Gen < 1 {
+		return 0, fmt.Errorf("knowledge: seal commitment: it carries generation %d, and a generation is "+
+			"minted by counting seals from 1", body.Gen)
+	}
+	return body.Gen, nil
+}
 
 // commitmentSuffix names the artefact beside the sealed store. `.mission` rather than `.seal` so it is not
 // read as a second copy of the ciphertext, and beside the store rather than under it because the sealed
@@ -77,8 +156,16 @@ func commitmentPathFor(sealedPath string) string { return sealedPath + commitmen
 // replace the previous commitment, so the primitive that refuses in the kernel is the wrong one here. What
 // matters is the same in both: the name never points at a half-written artefact, because a torn commitment
 // is unopenable and an unopenable commitment refuses the next boot.
-func publishSealCommitment(sealedPath string, key *MissionKey) error {
-	ct, err := Encrypt(key, []byte(commitmentSentinel))
+// IT CARRIES THE SAME GENERATION THE SEAL WROTE INTO THE CIPHERTEXT (24SPILL-P27). `gen` is not derived
+// here and it is not read back off either artefact: Seal holds the mission's generation in memory across
+// the process, advances it once, and hands the SAME value to both writes — so the pair the next reopen
+// compares was produced by one decision and not by two readings that could disagree.
+func publishSealCommitment(sealedPath string, key *MissionKey, gen int64) error {
+	pt, err := encodeCommitment(gen)
+	if err != nil {
+		return err
+	}
+	ct, err := Encrypt(key, pt)
 	if err != nil {
 		return fmt.Errorf("knowledge: seal commitment: %w", err)
 	}
@@ -121,11 +208,24 @@ func publishSealCommitment(sealedPath string, key *MissionKey) error {
 	return nil
 }
 
-// missionWasSealedHere answers the question OpenSealedDB has to answer before it may treat a missing
-// sealed store as a first provision: HAS a mission ever been sealed at this path?
+// commitmentReading is what the artefact beside the sealed store turned out to say. `gen` is 0 when the
+// commitment carries no generation — a bare sentinel published before 24SPILL-P27 — and is never 0 when
+// present is true and the commitment is a current one.
 //
-// (false, nil) — POSITIVE EVIDENCE OF ABSENCE, and the only answer that permits a cold open. Every other
-// outcome is a non-nil error, including "I could not tell", for core/dekblob's reason in the direction
+// A STRUCT AND NOT (bool, int64): the two fields are read together and there is exactly one combination
+// that is not a state (`present == false` with a non-zero gen), so making them one value is what stops a
+// caller from testing the generation of a commitment that is not there. That combination is the whole of
+// this finding's bypass — see generationVerdict's `commitment absent` row.
+type commitmentReading struct {
+	present bool
+	gen     int64
+}
+
+// readSealCommitment reads the artefact beside the sealed store: is one there, and which generation does it
+// say the mission's newest seal was?
+//
+// (present=false, nil) — POSITIVE EVIDENCE OF ABSENCE, and the only answer that permits a cold open. Every
+// other outcome is a non-nil error, including "I could not tell", for core/dekblob's reason in the direction
 // where being wrong destroys an audit trail: "I could not look" is not "there is nothing there".
 //
 // Absence is decided by os.Lstat and never by what reading through the entry yields (24PROV-P5,
@@ -133,18 +233,24 @@ func publishSealCommitment(sealedPath string, key *MissionKey) error {
 // ENOENT, which is byte-for-byte the answer an empty directory gives — so a dangling symlink planted at
 // the commitment path would read as "no mission was ever sealed here" and hand the whole finding straight
 // back, one indirection along.
-func missionWasSealedHere(sealedPath string, key *MissionKey) (bool, error) {
+//
+// IT RETURNS ITS REFUSALS WITHOUT A RECOVERY ROUTE, and that is not an omission. This function now has two
+// callers in opposite states — one where the sealed store is ABSENT and one where it is PRESENT — and the
+// act that clears the refusal is not the same in both. commitmentRecoveryRoute's own sentence opens "the
+// sealed store at %q is ABSENT"; appending it on the present-store path would tell an operator to remove
+// the artefact holding their mission, over a box whose mission is intact. Each caller appends its own.
+func readSealCommitment(sealedPath string, key *MissionKey) (commitmentReading, error) {
 	path := commitmentPathFor(sealedPath)
 
 	if _, lerr := os.Lstat(path); lerr != nil {
 		if !errors.Is(lerr, fs.ErrNotExist) {
-			return false, fmt.Errorf("knowledge: the mission commitment at %q could not be examined (%v), so "+
-				"whether a mission was ever sealed at %q is UNKNOWN — and only positive evidence that none was "+
-				"may open this path as a cold appliance (24SPILL-P24).\n%s", path, lerr, sealedPath,
-				commitmentRecoveryRoute(sealedPath))
+			return commitmentReading{}, fmt.Errorf("knowledge: the mission commitment at %q could not be "+
+				"examined (%v), so whether a mission was ever sealed at %q is UNKNOWN — and only positive "+
+				"evidence that none was may open this path as a cold appliance (24SPILL-P24).", path, lerr,
+				sealedPath)
 		}
 		// Both halves absent: no ciphertext, and no record that there ever was any. A genuinely new box.
-		return false, nil
+		return commitmentReading{}, nil
 	}
 
 	// BOUNDED BEFORE IT IS ATTEMPTED (gates/bounded-read/CONTRACT.md §1, BR-3): this is a boot-path read of
@@ -153,27 +259,41 @@ func missionWasSealedHere(sealedPath string, key *MissionKey) (bool, error) {
 	// unbounded on purpose.
 	ct, rerr := artefact.ReadWhole(path, artefact.ControlFileMax)
 	if rerr != nil {
-		return false, fmt.Errorf("knowledge: there IS a mission commitment entry at %q and it could not be "+
-			"read through (%v) — a permission, an I/O fault, or a link that resolves to nothing. Refusing: an "+
-			"entry that demonstrably exists is never an absence, and reading it as one would open %q as a cold "+
-			"appliance over a mission that may have been sealed here (24SPILL-P24).\n%s", path, rerr, sealedPath,
-			commitmentRecoveryRoute(sealedPath))
+		return commitmentReading{}, fmt.Errorf("knowledge: there IS a mission commitment entry at %q and it "+
+			"could not be read through (%v) — a permission, an I/O fault, or a link that resolves to nothing. "+
+			"Refusing: an entry that demonstrably exists is never an absence, and reading it as one would open "+
+			"%q as a cold appliance over a mission that may have been sealed here (24SPILL-P24).", path, rerr,
+			sealedPath)
 	}
 
 	pt, derr := Decrypt(key, ct)
 	if derr != nil {
-		return false, fmt.Errorf("knowledge: the mission commitment at %q does not open under this mission's "+
-			"key (%v). It was either sealed under a different mission, or it was tampered with. Either way it "+
-			"is not evidence that %q is a virgin path, and docs/00 §3's rule for a tampered artefact is the "+
-			"same as for an absent one — refuse, never degrade to open (24SPILL-P24).\n%s", path, derr, sealedPath,
-			commitmentRecoveryRoute(sealedPath))
+		return commitmentReading{}, fmt.Errorf("knowledge: the mission commitment at %q does not open under "+
+			"this mission's key (%v). It was either sealed under a different mission, or it was tampered with. "+
+			"Either way it is not evidence that %q is a virgin path, and docs/00 §3's rule for a tampered "+
+			"artefact is the same as for an absent one — refuse, never degrade to open (24SPILL-P24).", path,
+			derr, sealedPath)
 	}
-	if !bytes.Equal(pt, []byte(commitmentSentinel)) {
-		return false, fmt.Errorf("knowledge: the mission commitment at %q opened under this mission's key but "+
-			"does not carry this appliance's sentinel — refusing rather than guessing what it is "+
-			"(24SPILL-P24).\n%s", path, commitmentRecoveryRoute(sealedPath))
+	gen, cerr := decodeCommitment(pt)
+	if cerr != nil {
+		return commitmentReading{}, fmt.Errorf("knowledge: the mission commitment at %q: %v — refusing rather "+
+			"than guessing what it is (24SPILL-P24, 24SPILL-P27).", path, cerr)
 	}
-	return true, nil
+	return commitmentReading{present: true, gen: gen}, nil
+}
+
+// missionWasSealedHere answers the question OpenSealedDB's absent-store arm has to answer before it may
+// treat a missing sealed store as a first provision: HAS a mission ever been sealed at this path?
+//
+// It is readSealCommitment with the ABSENT-store recovery route attached, and it deliberately discards the
+// generation: with no ciphertext at the path there is nothing for a generation to be compared against, and
+// a mission that was sealed here is a refusal whichever generation it reached.
+func missionWasSealedHere(sealedPath string, key *MissionKey) (bool, error) {
+	r, err := readSealCommitment(sealedPath, key)
+	if err != nil {
+		return false, fmt.Errorf("%w\n%s", err, commitmentRecoveryRoute(sealedPath))
+	}
+	return r.present, nil
 }
 
 // commitmentRecoveryRoute is the sentence every refusal above ends with: the OPERATOR ACT that clears it.

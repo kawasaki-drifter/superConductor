@@ -145,6 +145,72 @@ func TestDeletingTheCompanionDoesNotBypassTheGeneration(t *testing.T) {
 	}
 }
 
+// TestAnUnreadableCompanionBesideAPresentStoreRefusesAndNamesAnAct — THE NEW DENIAL SURFACE, measured
+// rather than reasoned, because it is 24SPILL-P26's own class and this round created it.
+//
+// Before this commit the commitment was consulted ONLY when the sealed store was absent, so an object
+// planted at that name beside a PRESENT store changed nothing. It is consulted on both paths now, so the
+// same single `create` any writer of the run directory can perform denies the boot of a provisioned box.
+//
+// THAT IS NOT A DEFECT AND IT IS NOT FREE, and both halves are worth stating. It cannot be avoided: if an
+// unreadable companion were served, an attacker would corrupt it and roll the store back, and the fix would
+// be a comment. What it costs is what 24SPILL-P26 measured, so what 24SPILL-P26 bought has to hold here —
+// the refusal must NAME AN ACT, and the act must work.
+func TestAnUnreadableCompanionBesideAPresentStoreRefusesAndNamesAnAct(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		plant func(t *testing.T, path string)
+	}{
+		{"a directory", func(t *testing.T, p string) {
+			if err := os.Mkdir(p, 0o755); err != nil {
+				t.Fatalf("plant: %v", err)
+			}
+		}},
+		{"96 bytes no key ever produced", func(t *testing.T, p string) {
+			mustWrite(t, p, make([]byte, 96))
+		}},
+		{"a dangling symlink", func(t *testing.T, p string) {
+			if err := os.Symlink(p+".nowhere", p); err != nil {
+				t.Fatalf("plant: %v", err)
+			}
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := t.TempDir()
+			key := testKey(t, 31)
+			sealed := filepath.Join(dir, "store.db")
+
+			genFixture(t, t.TempDir(), sealed, key, 3, 1)
+			if err := os.Remove(commitmentPathFor(sealed)); err != nil {
+				t.Fatalf("clear the real commitment: %v", err)
+			}
+			tc.plant(t, commitmentPathFor(sealed))
+
+			_, err := openAt(t, dir, sealed, key)
+			if err == nil {
+				t.Fatalf("an unreadable object at the commitment path beside a PRESENT store was served — an " +
+					"attacker who can write this directory would corrupt it and roll the store back")
+			}
+			acts := actsNamedIn(err.Error(), dir)
+			if len(acts) == 0 {
+				t.Fatalf("the refusal names no act — 24SPILL-P26 exactly, on the surface this round "+
+					"created:\n%v", err)
+			}
+			for _, p := range acts {
+				if !strings.HasPrefix(p, dir) {
+					t.Fatalf("the refusal names a path outside the run directory: %s", p)
+				}
+				if rerr := os.RemoveAll(p); rerr != nil {
+					t.Fatalf("carrying out %q: %v", p, rerr)
+				}
+			}
+			if _, oerr := openAt(t, dir, sealed, key); oerr != nil {
+				t.Fatalf("after carrying out every act the refusal named the box still does not open: %v", oerr)
+			}
+		})
+	}
+}
+
 // TestTheDestructiveActNamedByTheRefusalProvisionsCleanly — the LAST act, carried out. It is the one an
 // operator deliberately starting a new mission needs, and if it did not work the refusal would be a brick
 // with a paragraph.

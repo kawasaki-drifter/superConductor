@@ -140,7 +140,8 @@ func missionWasSealedHere(sealedPath string, key *MissionKey) (bool, error) {
 		if !errors.Is(lerr, fs.ErrNotExist) {
 			return false, fmt.Errorf("knowledge: the mission commitment at %q could not be examined (%v), so "+
 				"whether a mission was ever sealed at %q is UNKNOWN — and only positive evidence that none was "+
-				"may open this path as a cold appliance (24SPILL-P24)", path, lerr, sealedPath)
+				"may open this path as a cold appliance (24SPILL-P24).\n%s", path, lerr, sealedPath,
+				commitmentRecoveryRoute(sealedPath))
 		}
 		// Both halves absent: no ciphertext, and no record that there ever was any. A genuinely new box.
 		return false, nil
@@ -155,7 +156,8 @@ func missionWasSealedHere(sealedPath string, key *MissionKey) (bool, error) {
 		return false, fmt.Errorf("knowledge: there IS a mission commitment entry at %q and it could not be "+
 			"read through (%v) — a permission, an I/O fault, or a link that resolves to nothing. Refusing: an "+
 			"entry that demonstrably exists is never an absence, and reading it as one would open %q as a cold "+
-			"appliance over a mission that may have been sealed here (24SPILL-P24)", path, rerr, sealedPath)
+			"appliance over a mission that may have been sealed here (24SPILL-P24).\n%s", path, rerr, sealedPath,
+			commitmentRecoveryRoute(sealedPath))
 	}
 
 	pt, derr := Decrypt(key, ct)
@@ -163,14 +165,58 @@ func missionWasSealedHere(sealedPath string, key *MissionKey) (bool, error) {
 		return false, fmt.Errorf("knowledge: the mission commitment at %q does not open under this mission's "+
 			"key (%v). It was either sealed under a different mission, or it was tampered with. Either way it "+
 			"is not evidence that %q is a virgin path, and docs/00 §3's rule for a tampered artefact is the "+
-			"same as for an absent one — refuse, never degrade to open (24SPILL-P24)", path, derr, sealedPath)
+			"same as for an absent one — refuse, never degrade to open (24SPILL-P24).\n%s", path, derr, sealedPath,
+			commitmentRecoveryRoute(sealedPath))
 	}
 	if !bytes.Equal(pt, []byte(commitmentSentinel)) {
 		return false, fmt.Errorf("knowledge: the mission commitment at %q opened under this mission's key but "+
-			"does not carry this appliance's sentinel — refusing rather than guessing what it is (24SPILL-P24)",
-			path)
+			"does not carry this appliance's sentinel — refusing rather than guessing what it is "+
+			"(24SPILL-P24).\n%s", path, commitmentRecoveryRoute(sealedPath))
 	}
 	return true, nil
+}
+
+// commitmentRecoveryRoute is the sentence every refusal above ends with: the OPERATOR ACT that clears it.
+//
+// OPEN-FINDINGS 24SPILL-P26 (MED), gates/seal-absence G-ABS-e. THE DEFECT, measured by the prover (pass 96
+// §2) with the real cmd/scd and one run dir: four objects planted at store.db.mission on a VIRGIN box — 96
+// random bytes, a 0-byte file, a directory, a dangling symlink — each a SINGLE `create` by any writer of the
+// run directory, and each ⇒ DID NOT SERVE (exit=1), PERMANENTLY. The differential is what made it a finding
+// rather than an opinion: the same planted state against the pre-fix binary at 2804337b SERVED. So
+// 24SPILL-P24's fix bought an adversary who can only ADD a name a permanent denial of first provision where
+// they previously had nothing — and two ROUTINE OPERATOR ACTS land on the same branch: re-missioning a run
+// directory, and key rotation, both of which leave a commitment that does not open under the new key.
+//
+// THE REFUSAL IS NOT THE DEFECT and this fix does not remove it. gates/seal-absence/CONTRACT.md §2 chose
+// fail-closed deliberately and it is right: an artefact at this path that cannot be shown to be nothing may
+// be evidence of a mission, and docs/00 §3's rule for a tampered artefact is the same as for an absent one.
+// What was missing is §6's obligation applied to ALL of these returns rather than to one of them: the
+// absent-store branch (absentStoreRefusal) ends "remove %q as well" and the prover verified that route works
+// end to end; these three named the artefact that caused the refusal and no act at all.
+// ⭐ A REFUSAL THAT NAMES A CAUSE AND NO ACT IS HOW A FAIL-CLOSED BECOMES A BRICK, and on a box docs/00 §5
+// gives no terminal, that is one inference away from a hardware-service event.
+//
+// WHY THE ACT IS HONEST HERE, WHICH IS THE ONLY THING THAT MAKES IT WORTH PRINTING. Every caller of this
+// function is OpenSealedDB's fs.ErrNotExist arm, so THE SEALED STORE IS ALREADY ABSENT: there is no mission
+// at this path to reopen, nothing at this path can be recovered by leaving the entry alone, and the
+// commitment carries one bit and no mission content (see commitmentSentinel). Removing it therefore destroys
+// no recoverable thing — it forfeits the box's ability to say "a mission was once sealed here", which is
+// precisely what an operator deliberately starting a new mission is asserting.
+//
+// WHAT IT DELIBERATELY DOES NOT DO IS REPLACE THE ARTEFACT SILENTLY. The prover left that open for the
+// reviewer ("refuse-vs-report-and-replace is a real design question this pass does not answer"). Replacing
+// would give an attacker who deletes the sealed store AND corrupts the commitment the cold boot 24SPILL-P24
+// exists to refuse — a strictly weaker product — so the choice here is the conservative one, and the
+// argument is in REPORT-24SPILL-P25-P26-builder.md rather than settled by a commit.
+func commitmentRecoveryRoute(sealedPath string) string {
+	return fmt.Sprintf("RECOVERY: the sealed store at %q is ABSENT, so there is no mission at this path to "+
+		"reopen and nothing here is recovered by leaving the entry where it is. To start a NEW mission at "+
+		"this path, remove %q — with neither artefact present the box provisions cleanly, which is what a "+
+		"re-missioned run directory and a rotated mission key both need. If you did NOT expect this path to "+
+		"be empty, take the box out of service instead: the sealed store is gone and this entry is the only "+
+		"remaining evidence that a mission was ever sealed here. (docs/02 L5.6's recovery shell is where this "+
+		"belongs; L5.6 is Track B and not built, so today it is an operator action at the box.)",
+		sealedPath, commitmentPathFor(sealedPath))
 }
 
 // absentStoreRefusal is what OpenSealedDB returns when the sealed store is gone and the commitment says a

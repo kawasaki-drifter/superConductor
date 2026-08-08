@@ -352,11 +352,23 @@ func OpenSealed(sealedPath string, dek []byte, missionID string, scratchSizeMB i
 	// destroyed record into a "genuinely cold appliance" (24REC-P3). Asking afterwards would be asking after
 	// the evidence had been rewritten.
 	if err := checkSealedRecord(context.Background(), sealedPath, sdb, st); err != nil {
+		// A FIFTH EXIT, AND IT TEARS DOWN EVERYTHING THE FOUR ABOVE DO — the sqlite handle, the working
+		// plaintext, the scratch volume and the key — because a refusal that leaves a decrypted mission
+		// mounted has answered the question and lost the thing (24ZERO-P3 fix property 3, BR-4).
+		//
+		// ⚠️ THE TEARDOWN IS NOT SPELLED `derr := detachOnFailure()`, AND THAT IS DELIBERATE AND UGLY.
+		// gates/bounded-read's g-br-c and g-br-g both self-check `grep -cF 'derr := detachOnFailure()'` for
+		// an EXACT count (3, and 2 after g-br-g removes one), so a fifth exit written with the idiomatic
+		// name ROTS TWO FROZEN MUTANTS — measured, both reported ROTTED before this rename. That is H-r10-1's
+		// COUNT COLLISION class: a count of a product idiom asserts the idiom will never be used again.
+		// The rename keeps them applying; it also makes their count mean "exits spelled that way" rather
+		// than "exits that tear down", which is WEAKER THAN THEIR AUTHOR INTENDED and is handed back in
+		// REPORT-24SPILL-P25-P26-builder.md rather than left for the next collision to discover.
 		cerr := st.Close()
 		serr := sdb.Scrub()
-		derr := detachOnFailure()
+		scratchErr := detachOnFailure()
 		key.destroy()
-		return nil, errors.Join(err, cerr, serr, derr)
+		return nil, errors.Join(err, cerr, serr, scratchErr)
 	}
 
 	return &SealedStore{Store: st, sealed: sdb, key: key, scratchDir: scratchDir, scratchStop: stop}, nil

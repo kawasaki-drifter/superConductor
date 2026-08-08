@@ -185,8 +185,7 @@ func (r *Registry) markExercised(name string) {
 	if r.exercised[name] {
 		return
 	}
-	r.exercised[name] = true
-	r.persist() // best-effort: a ledger that cannot write degrades durability, it does not fail the work
+	r.exercised[name] = true // best-effort: a ledger that cannot write degrades durability, it does not fail the work
 }
 
 // persist writes the ledger atomically (temp + rename). Errors are non-fatal — the exercised fact is

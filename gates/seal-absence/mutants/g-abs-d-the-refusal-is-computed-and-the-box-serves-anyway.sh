@@ -21,14 +21,19 @@
 # costing three real boots and a `go build`, and it is asserted below rather than argued.
 set -eu
 
+# NO TABS INSIDE \Q...\E. \Q quotes the BACKSLASH too, so `\Q\tfoo\E` matches a literal backslash-t and
+# never the indentation it was meant to skip — this mutant's first run reported FAILED TO APPLY for exactly
+# that reason. Both patterns below start at the first non-whitespace character; the existing indentation is
+# left in front of the replacement, which is why the replacement's own first line carries no leading tab.
+#
 # (A) The refusal is demoted from fail-closed to a log line, and the boot continues on an unsealed store.
-perl -0pi -e 's#\Q\t\t\tlog.Fatalf("scd: provision sealed store (mission %q): %v", *missionID, perr)\E#\t\t\tlog.Printf("scd: provision sealed store (mission %q): %v", *missionID, perr)\n\t\t\tvar oerr error\n\t\t\tif store, oerr = knowledge.Open(storePath); oerr != nil {\n\t\t\t\tlog.Fatalf("scd: store: %v", oerr)\n\t\t\t}\n\t\t\tdefer func() { _ = store.Close() }()#s' \
+perl -0pi -e 's#\Qlog.Fatalf("scd: provision sealed store (mission %q): %v", *missionID, perr)\E#log.Printf("scd: provision sealed store (mission %q): %v", *missionID, perr)\n\t\t\tvar oerr error\n\t\t\tif store, oerr = knowledge.Open(storePath); oerr != nil {\n\t\t\t\tlog.Fatalf("scd: store: %v", oerr)\n\t\t\t}\n\t\t\tdefer func() { _ = store.Close() }()#s' \
     cmd/scd/main.go
 
 # (B) The sealed close is now conditional, because on the fallback path there is no sealed store to close.
 # Without this the mutation would take the box down with a nil dereference at shutdown, and a mutant that
 # reds its gate by crashing has measured the crash, not the defect.
-perl -0pi -e 's#\Q\t\tdefer func() { _ = sealed.Close() }() // seals working DB back to ciphertext, scrubs RAM scratch\E#\t\tif sealed != nil {\n\t\t\tdefer func() { _ = sealed.Close() }() // seals working DB back to ciphertext, scrubs RAM scratch\n\t\t}#s' \
+perl -0pi -e 's#\Qdefer func() { _ = sealed.Close() }() // seals working DB back to ciphertext, scrubs RAM scratch\E#if sealed != nil {\n\t\t\tdefer func() { _ = sealed.Close() }() // seals working DB back to ciphertext, scrubs RAM scratch\n\t\t}#s' \
     cmd/scd/main.go
 
 # Verify against CODE. The fail-closed line is the whole subject: if it is still there, nothing happened.

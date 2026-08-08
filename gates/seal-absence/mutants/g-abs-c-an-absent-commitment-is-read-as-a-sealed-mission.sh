@@ -46,7 +46,13 @@ if ! grep -qF 'return nil, absentStoreRefusal(sealedPath)' services/knowledge/se
 fi
 # 2. The three error returns of missionWasSealedHere are other rules (unexaminable entry, unreadable
 #    entry, wrong-key/mismatched sentinel) and none of them is this mutant's subject.
-for sentence in 'could not be examined' 'could not be read through' 'does not open under this mission'; do
+# Each fragment is chosen to lie WHOLLY ON ONE SOURCE LINE. The first draft of this check looked for
+# "could not be read through", which is split across a Go string concatenation and therefore appears
+# nowhere in the file — so a correctly applied mutation was reported as over-applied. A did-it-apply check
+# that accuses correct code is worse than none (REPORT-24SEAL-P5 H-2, the builder's, and it was right);
+# this one paid for the same lesson a second time, and the fix is to measure against the file, not the
+# sentence as it reads in the error message.
+for sentence in 'could not be examined' 'demonstrably exists is never an absence' 'does not open under this mission'; do
     if ! grep -qF "${sentence}" services/knowledge/seal_commitment.go; then
         echo "g-abs-c-an-absent-commitment-is-read-as-a-sealed-mission: over-applied — the refusal containing '${sentence}' was disturbed" >&2
         exit 1

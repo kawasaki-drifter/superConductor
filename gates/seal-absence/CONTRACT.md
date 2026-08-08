@@ -143,6 +143,32 @@ does NOT settle** — a fail-closed `log.Fatalf` and a quarantined boot that sti
 asserts only that **the mission is not served**, which is what `docs/00` §3 requires and all this reviewer
 can defend. The recovery route is named in §6 as an obligation on the builder's REPORT, not invented here.
 
+### `G-ABS-e` — EVERY refusal on this path names an act that clears it (AMENDMENT, RED at HEAD)
+
+Added r63 (change log #2) against `OPEN-FINDINGS` `24SPILL-P26`, which is §6 of this contract **measured**:
+the obligation was discharged for one of the two refusal branches. `absentStoreRefusal` ends *"remove
+`<path>.mission` as well"* and that route works; the other branch — **commitment present but not this
+mission's** — has three error returns and none names an act. **One `create` by any writer of the run dir,
+on a box that has NEVER been provisioned, is now a permanent denial of first provision**, and the prover's
+differential against the pre-fix binary (which SERVED) is what makes it a new capability rather than an
+opinion. Two legitimate operator flows — re-missioning a run dir, and key rotation — land on the same
+un-actionable refusal.
+
+**The refusal is not the defect.** §2's fail-closed choice stands. What is owed is §6 applied to *every*
+refusal on the boot path: name the operator ACT, not only the artefact that caused it.
+
+**It observes an effect, not prose.** The arm reads the act out of the refusal and **carries it out**, and
+requires the box to come back; a message that names a path in a sentence with no verb fails exactly as a
+silent one does, and a message whose named act does not work fails too. The **DELETE branch is run first as
+the control** — it is the branch the prover verified recoverable, so a harness that could not see a working
+route there would be certifying its own reader. The boot-deciding artefacts are **discovered** from a run
+dir the box itself provisioned, never hard-coded: which artefact carries the evidence is §2's choice to
+make, and an arm naming `store.db.mission` would gate this implementation instead of the property.
+
+**`store.db` itself is excluded, with the reason recorded:** a junk sealed store refuses with *"cannot
+decrypt sealed store"*, which is `gates/L2.3`'s subject, pre-existing, correct, and outside `24SPILL-P26`.
+Widening a MED row's scope is not the reviewer's call.
+
 ### `G-DEK-i` — the corner the wildcard hid (in `gates/provision-dek`, RED at HEAD)
 
 `dekblob.Inspect`'s two blob-present corners must be **distinguishable by the caller from the return value
@@ -176,4 +202,5 @@ none of them is the reviewer's to choose, and *not answering it* is how a fail-c
 
 | # | Date | Change | Reason |
 |---|------|--------|--------|
+| 2 | 2026-08-08 | **AMENDMENT: `G-ABS-e` added to a frozen unit** (§4). No existing arm, assertion or mutant changed; `G-ABS-a`…`-d` and their five recorded mutants are untouched and were accepted the same round (5/5 RED, each GREEN before its mutation). | `OPEN-FINDINGS` `24SPILL-P26` (`OPEN · REVIEWER`, prover pass 96 §2) is **this contract's own §6 obligation measured and found half-discharged**, so it belongs to this unit rather than a new one — the same route by which `G-DEK-i` was added to the frozen `gates/provision-dek` (that contract's change log #4). The reviewer's decision recorded so it can be contested: the arm asserts **recoverability**, not message shape, and it takes a deliberate vocabulary risk (`recoveryVerbs`) whose only failure direction is being too generous. |
 | 1 | 2026-08-04 | Unit authored, gate-first, all arms frozen. `G-ABS-a`/`-d` RED at HEAD; `G-ABS-b`/`-c` GREEN. | `OPEN-FINDINGS` `24SPILL-P24` (prover pass 95 §1). The reviewer's own two decisions, recorded so they can be contested: **§3** freezes `OpenSealed`'s signature against the fix (nineteen frozen call sites the builder cannot repair), and **§4 `G-ABS-d`** declines to choose between a fail-closed boot and a quarantined one, converting that choice into §6's obligation on the REPORT instead. |

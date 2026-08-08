@@ -58,6 +58,12 @@ either. The header wins on three measurements, not on taste:
 | 6 | `gates/seal-checkpoint` green 4/4 | 7 | |
 | 7 | `gates/seal-absence` green 5/5, then the tree-wide baseline | — | |
 
+**ALL DONE.** `gates/seal-checkpoint` 4/4, `gates/seal-absence` 5/5, tree-wide **67 ok / 1 FAIL**
+(`antipattern`, A03 = 14, unmoved), tree-wide mutant rot **zero** in a clean `/tmp` clone. Two extra items
+appeared and are done: **(8)** the `derr := detachOnFailure()` count collision that rotted `g-br-c`/`g-br-g`
+twice, and **(9)** `REPORT-24SPILL-P24-builder.md`, the previous round's undischarged §6 obligation that
+`core/dekblob/dekblob.go:204` has been citing by name since `fc3b4842`.
+
 **Item 4 is not optional and it is not tidiness.** `carryRecord` is documented as best-effort — *"a row
 appended concurrently during the carry may be missed"*. With a mark that outlives the swap, that accepted
 edge stops being a silently-lost row and becomes a REFUSAL ON THE NEXT BOOT with no operator act behind it —
@@ -68,4 +74,22 @@ across the carry closes the race instead of inheriting it.
 
 ## 3. HOLES
 
-*(filled as they are found; the REPORT is where they are argued)*
+**Eight, `H-b64-1`…`-8`, argued in `REPORT-24SPILL-P25-P26-builder.md` §6. Headlines only, so this file
+does not become a second copy of the report:**
+
+1. no arm drives a boot at which the record-loss refusal fires (livegate, with `H-r63-1`)
+2. a ROLLBACK of an older ciphertext is invisible — the natural next rung, not gated
+3. `CONTRACT.md` §5's TOCTOU residual does not describe this shape (the contract is conservative, HEAD is
+   safer than it says)
+4. every non-record table is out of scope and the same attack reaches them
+5. a `Seal` with no mark bound seals anyway and only reports
+6. `ReopenCorpus`'s accepted carry race had to be closed to avoid manufacturing `24SPILL-P26`
+7. the upgrade path (a headerless sealed store) is reachable by no gate
+8. `g-br-c`/`g-br-g`'s count anchors are now weaker than their author intended — REVIEWER
+
+## 4. What the round cost that the plan did not predict
+
+**The rot, twice.** The plan named `derr := detachOnFailure()` as a hazard only after `--verify-applies`
+said so, and then the COMMENT explaining the hazard rotted the same two mutants a second time, because
+`grep -c` counts lines and prose about a grep target is a grep target. Both were found by running the tool
+in a clean clone, not by reading — which is the only way either would have been found.

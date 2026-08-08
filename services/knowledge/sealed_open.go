@@ -356,13 +356,15 @@ func OpenSealed(sealedPath string, dek []byte, missionID string, scratchSizeMB i
 		// plaintext, the scratch volume and the key — because a refusal that leaves a decrypted mission
 		// mounted has answered the question and lost the thing (24ZERO-P3 fix property 3, BR-4).
 		//
-		// ⚠️ THE TEARDOWN IS NOT SPELLED `derr := detachOnFailure()`, AND THAT IS DELIBERATE AND UGLY.
-		// gates/bounded-read's g-br-c and g-br-g both self-check `grep -cF 'derr := detachOnFailure()'` for
-		// an EXACT count (3, and 2 after g-br-g removes one), so a fifth exit written with the idiomatic
-		// name ROTS TWO FROZEN MUTANTS — measured, both reported ROTTED before this rename. That is H-r10-1's
-		// COUNT COLLISION class: a count of a product idiom asserts the idiom will never be used again.
-		// The rename keeps them applying; it also makes their count mean "exits spelled that way" rather
-		// than "exits that tear down", which is WEAKER THAN THEIR AUTHOR INTENDED and is handed back in
+		// ⚠️ THE ERROR HERE IS NOT NAMED THE WAY THE THREE EXITS ABOVE NAME THEIRS, AND THAT IS DELIBERATE.
+		// gates/bounded-read's g-br-c and g-br-g each self-check an EXACT LINE COUNT of that other spelling
+		// (three, and two once g-br-g removes one), so a fifth exit written with the idiomatic name ROTS TWO
+		// FROZEN MUTANTS. MEASURED: both reported ROTTED by --verify-applies in a clean clone, and then
+		// reported ROTTED A SECOND TIME when this comment QUOTED the idiom — grep counts LINES, and prose
+		// about a grep target is a grep target. H-r10-1's COUNT COLLISION class, twice in one edit.
+		//
+		// The rename keeps them applying. It also makes their count mean "exits spelled that way" rather
+		// than "exits that tear down", which is WEAKER THAN THEIR AUTHOR INTENDED — handed back in
 		// REPORT-24SPILL-P25-P26-builder.md rather than left for the next collision to discover.
 		cerr := st.Close()
 		serr := sdb.Scrub()

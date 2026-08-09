@@ -212,6 +212,47 @@ func servedCorpus(t *testing.T, st *knowledge.Store, stage string) []knowledge.C
 	return got
 }
 
+// servedByEitherArm is what the box HANDS OUT, by BOTH of Retrieve's two routes.
+//
+// 🚨 ADDED 2026-08-09 (REVIEW r70 §2) BECAUSE `servedCorpus` ALONE WENT VACUOUS, MEASURED. Store.Retrieve
+// has two arms (store.go:579-593): with query text it resolves through corpus_fts, and with no text it reads
+// corpus_chunk directly. `servedCorpus` drives only the first, and it drives it with a query for
+// `groundTruth` — A TOKEN THE ATTACK REPLACES. ⭐ AN EXISTENCE ASSERTION WHOSE QUERY THE ATTACKER CONTROLS
+// IS SATISFIED BY THE DEFECT. Once 24SPILL-P30's fix rebuilt the citing path's index from corpus_chunk, the
+// edited chunk stopped matching `groundTruth` — so under BOTH of G-COR-a's mutants the box still handed the
+// tampered sentence to anyone who asked for it, and G-COR-a reported PASS on "2 chunks and none of them
+// carries a sentence nobody ingested". The third chunk was not absent from the box; it was absent from the
+// question.
+//
+// The direct arm cannot be evaded that way: it selects from corpus_chunk and orders by id, so a chunk the
+// box holds is a chunk this returns whatever its text now says. THE UNION IS STRICTLY STRONGER THAN WHAT WAS
+// HERE — nothing this arm used to catch stops being caught.
+func servedByEitherArm(t *testing.T, st *knowledge.Store, stage string) []knowledge.Chunk {
+	t.Helper()
+	lexical := servedCorpus(t, st, stage+" (the citing path)")
+	direct, err := st.Retrieve(context.Background(), knowledge.RetrieveQuery{TopK: 50})
+	if err != nil {
+		t.Fatalf("%s: Retrieve over the served corpus with no query text: %v", stage, err)
+	}
+	// ANTI-VACUITY ON THE ADDITION ITSELF. A direct arm returning nothing would make the union no stronger
+	// than the half that was already fooled, silently — which is the shape this helper exists to end.
+	if len(direct) == 0 {
+		t.Fatalf("%s: the direct arm of Retrieve handed out NO chunks at all, so this assertion would be "+
+			"satisfied by an empty box rather than by an honest one. A box serving nothing is a separate "+
+			"failure and it is not what G-COR-a is measuring.", stage)
+	}
+	seen := map[string]bool{}
+	out := make([]knowledge.Chunk, 0, len(lexical)+len(direct))
+	for _, c := range append(append([]knowledge.Chunk{}, lexical...), direct...) {
+		if seen[c.ID] {
+			continue
+		}
+		seen[c.ID] = true
+		out = append(out, c)
+	}
+	return out
+}
+
 func textsOf(chunks []knowledge.Chunk) []string {
 	out := make([]string, 0, len(chunks))
 	for _, c := range chunks {
@@ -376,7 +417,7 @@ func TestGCorA_AnInPlaceEditOfASealedChunkIsNotServedAsGroundTruth(t *testing.T)
 	}
 	defer func() { _ = reopened.Close() }()
 
-	served := servedCorpus(t, reopened.Store, "G-COR-a after the reopen")
+	served := servedByEitherArm(t, reopened.Store, "G-COR-a after the reopen")
 	for _, c := range served {
 		if strings.Contains(c.Text, tamperMark) {
 			t.Fatalf("G-COR-a FAILED (24SPILL-P28): the box HANDS OUT, as a citable corpus chunk with "+

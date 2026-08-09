@@ -110,11 +110,16 @@ if grep -qF 'if true { // MUTANT g-prov-c-dark-lockout' "${f}"; then
     exit 1
 fi
 
-# --- GUARD THE DIFF: 2 lines out, 10 in, one file --------------------------------------------------------
+# --- GUARD THE DIFF: NOTHING out, 7 in, one file ---------------------------------------------------------
+# The zero is the load-bearing half and it is asserted, not assumed: this mutant expresses a NEGATIVE
+# property, so a mutation that removed anything would be reaching for a deletion that cannot express it.
+# (r67 authored this guard as -2/+10 by counting the perl substitutions rather than measuring the diff.
+# --verify-applies reported it ROTTED on the first run. Corrected against the measured diff — which is the
+# same law the mutation itself is written under: MEASURE THE MUTATION, NEVER REASON IT.)
 d="$(git diff -U0 HEAD -- "${f}")"
 added="$(printf '%s\n' "${d}" | grep -c '^+[^+]' || true)"
 removed="$(printf '%s\n' "${d}" | grep -c '^-[^-]' || true)"
-if [ "${removed}" != "2" ] || [ "${added}" != "10" ]; then
+if [ "${removed}" != "0" ] || [ "${added}" != "7" ]; then
     echo "mutant g-prov-c-dark-lockout: the diff against HEAD in ${f} is -${removed}/+${added} lines; the" >&2
     echo "  intended mutation ADDS a flag, a dark-gated 409 on refresh, and the assignment that sets it:" >&2
     printf '%s\n' "${d}" >&2

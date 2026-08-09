@@ -77,6 +77,21 @@ moves no existing line, no SQL text and no scan destination.**
 
 ⚠️ **ONE ROT IS STRUCTURAL AND UNAVOIDABLE — SEE `## HOLES` H-b75-1.**
 
+## §6 The result (all items done; full argument in `REPORT-24SPILL-P33-builder.md`)
+
+`gates/corpus-live` **4/4 GREEN**. 219 insertions, 0 deletions.
+`corpus_inventory.go` / `seal_corpus.go` / `sealed_open.go` byte-identical to `77157295`.
+
+- **Cost, five interleaved pairs of `G-LIV-d`:** base median 186.0 µs → fix median 255.4 µs (+69.4 µs).
+  Steady state on an honest sealed mission, 300 answers: citing 51.1 → 73.4 µs, library 38.4 → 62.2 µs.
+- **Concurrency, 8 readers × 10 plants:** forged answers served **12 014 / 27 998 (42.9 %)** before →
+  **8 / 16 984 (0.047 %)** after, and every planted object gone.
+- **Rot:** `--verify-applies` clean over EVERY unit in the tree. `--apply-all` red everywhere except
+  `g-inv-d-the-custody-runs-at-the-boot-seam-only`, now GREEN — `H-b75-1`, predicted and unavoidable.
+- 🚨 **§6.6's cookie mutant is 4/4 GREEN under these frozen arms — MEASURED, not feared** (`H-b75-2`).
+- **`ANALYZE` question settled:** `/usr/bin/sqlite3` 3.51.0 → `sqlite_stat1`; `modernc.org/sqlite` →
+  `sqlite_stat1` + `sqlite_stat4` (`ENABLE_STAT4`). `b73` measured the Go driver; r72 measured the CLI.
+
 ## HOLES
 
 - **`H-b75-1` — THE FIX ROTS `gates/corpus-inventory`'s `g-inv-d-the-custody-runs-at-the-boot-seam-only`

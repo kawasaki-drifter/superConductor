@@ -226,6 +226,7 @@ func TestG_STG_w_TheDestructionResolvesTheFinalComponentThroughTheDirectoryItChe
 			attempts      int
 			sawBothInCall int
 			admitted      int
+			slowAttempts  int
 			nilOverAlive  string
 			refusalUnnamd string
 			refusalAbsent string
@@ -233,6 +234,26 @@ func TestG_STG_w_TheDestructionResolvesTheFinalComponentThroughTheDirectoryItChe
 		)
 
 		for attempts = 1; attempts <= maxAttempts && time.Now().Before(deadline); attempts++ {
+			// ⚠️ THE SWAP CADENCE IS VARIED ACROSS ATTEMPTS, AND IT IS THE FIXTURE'S OWN LOAD-SENSITIVITY
+			// BEING REPAIRED RATHER THAN THE CLAIM BEING WEAKENED (H-b71-6, REVIEW r71 §4). An unthrottled
+			// swapper wins the check-then-open race so consistently on a loaded box that EVERY call refuses
+			// at the directory check: `admitted` stays 0, the destroying open is never reached, and the
+			// fixture correctly refuses to certify a window that never opened — 2 runs in 3 when the package
+			// runs whole, at b71's HEAD and at the reviewer's own HEAD before it. A guard that fires on two
+			// runs in three makes this unit's green a coin toss, and a coin-toss gate teaches the loop to
+			// re-run rather than to read.
+			//
+			// EVERY ATTEMPT STILL SWAPS AND EVERY ATTEMPT STILL CHECKS THE VICTIM. What changes is that on
+			// one attempt in three the swapper pauses between swaps, which lets the destruction be ADMITTED
+			// while the pathname is still being exchanged underneath it — so `admitted` counts attempts in
+			// which the destroying open was actually reached WITH the swapper running, never an attempt in
+			// which nothing was racing. Both anti-vacuity guards below are untouched: `sawBothInCall` is
+			// still supplied by the unthrottled attempts, and `admitted == 0` is still a FIXTURE FAILURE.
+			swapPause := time.Duration(0)
+			if attempts%3 == 0 {
+				swapPause = 2 * time.Millisecond
+				slowAttempts++
+			}
 			stgwNormalise(t, stagingName, partnerName)
 			stgwPlantMission(t, stagingName)
 			if v := stgwVictimVerdict(operatorDir); v != "" {
@@ -263,6 +284,9 @@ func TestG_STG_w_TheDestructionResolvesTheFinalComponentThroughTheDirectoryItChe
 						return
 					}
 					swaps.Add(1)
+					if swapPause > 0 {
+						time.Sleep(swapPause)
+					}
 				}
 			}()
 
@@ -368,7 +392,11 @@ func TestG_STG_w_TheDestructionResolvesTheFinalComponentThroughTheDirectoryItChe
 		if admitted == 0 {
 			t.Fatalf("G-STG-w FIXTURE FAILED: no attempt of %d was ADMITTED — every call refused at the "+
 				"directory check and the destroying open was never reached, so nothing was ever resolved "+
-				"twice. A run in which the destruction never ran cannot certify how it resolves.", attempts)
+				"twice. A run in which the destruction never ran cannot certify how it resolves. (%d of "+
+				"those attempts ran the swapper at the slow cadence, which exists precisely so that an "+
+				"admission is reachable on a loaded box; if none of THOSE was admitted either, the "+
+				"cadence is not the reason and this is a real change in the destruction's behaviour.)",
+				attempts, slowAttempts)
 		}
 
 		// ---- the honesty half, reported after the loop so one bad verdict does not mask the others -----
@@ -390,9 +418,10 @@ func TestG_STG_w_TheDestructionResolvesTheFinalComponentThroughTheDirectoryItChe
 				"conclude the plaintext is gone: %s", refusalAbsent)
 		}
 
-		t.Logf("G-STG-w: %d attempts, %d atomic swaps, %d attempts in which the pathname resolved to BOTH "+
-			"directories during the call, %d attempts in which the destruction was admitted; the operator's "+
-			"four artefacts byte-intact throughout.", attempts, totalSwaps, sawBothInCall, admitted)
+		t.Logf("G-STG-w: %d attempts (%d at the slow swap cadence), %d atomic swaps, %d attempts in which "+
+			"the pathname resolved to BOTH directories during the call, %d attempts in which the destruction "+
+			"was admitted; the operator's four artefacts byte-intact throughout.",
+			attempts, slowAttempts, totalSwaps, sawBothInCall, admitted)
 	})
 
 	// ---- ANTI-VACUITY. The cheapest green available is "refuse whenever anything could be moving". ------

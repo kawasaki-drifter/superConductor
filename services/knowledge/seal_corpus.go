@@ -72,15 +72,14 @@ package knowledge
 // "there is no evidence" is 24SPILL-P24's conflation, and this file would be repeating it in the same package.
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
-	"database/sql"
 	"encoding/binary"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
-
-	"bytes"
+	"hash"
 )
 
 // corpusCheckpoint is what a seal attests about the ground truth it is encrypting: how many chunks the
@@ -237,91 +236,135 @@ func (s *Store) adoptCorpusMark(cm corpusCheckpoint) {
 // c.rowid = f.rowid: a writer who left every column alone and permuted the rowids would have re-pointed the
 // index at different chunks without changing one byte of any chunk's content.
 //
-// ⚠️ EVERY CELL LANDS IN A sql.NullString, AND THAT IS THE CLASS RULE AND NOT A CONVENIENCE. A scan
-// destination that receives a stored cell must be of a type the exam has MEASURED clean against this driver
-// (gates/scan-destination, 24SPILL-P8 as corrected by REVIEW r58); the three locator columns are declared
-// INTEGER, SQLite's declared types are affinities and not constraints, and an integer destination composes
-// the offending cell verbatim into a Scan error that reaches a log line. sql.NullString is on the measured
-// side of that matrix. It also means a poisoned cell FLOWS INTO THE DIGEST rather than failing the read,
-// which is the behaviour this function wants: it attests what is there.
+// ⚠️ EVERY CELL LANDS IN A `string`, AND THAT IS THE CLASS RULE AND NOT A CONVENIENCE. A scan destination
+// that receives a stored cell must be of a type the exam has MEASURED clean against this driver
+// (gates/scan-destination, 24SPILL-P8 as corrected by REVIEW r58); the locator columns are declared INTEGER,
+// SQLite's declared types are affinities and not constraints, so the cell that arrives is whatever ingestion
+// wrote, and an integer destination composes it verbatim into a Scan error that cmd/scd logs whole onto
+// durable storage outside the seal. `string` is on the side G-CELL-b measures clean every run.
 //
-// COUNT(*) is COMPUTED BY SQLITE, so no stored byte reaches the int64 — recordExtent's own note, and the
-// same perimeter.
+// ⚠️ AND THE DESTINATIONS ARE SPELLED OUT ONE PER COLUMN RATHER THAN BUILT AS A []any. That is not style:
+// this function was first written with a shared `rows.Scan(dest...)` helper over both tables, and G-CELL-b
+// reported it **INCONCLUSIVE — "the census can find no SQL literal before it in this function, so it cannot
+// tell which of these destinations receive stored cells"**, which that gate hard-stops on rather than
+// clearing. It was right to. ⭐ A CENSUS CANNOT CLEAR WHAT IT CANNOT RESOLVE, and a helper that is generic
+// over its columns is a helper that takes every one of its destinations out of the exam's sight — the
+// cheapest possible way to make this whole class of finding invisible again. The duplication is the price of
+// remaining measurable.
+//
+// A NULL CELL IS AN ERROR HERE AND THE ERROR IS A REFUSAL. Every column read below is NOT NULL in the
+// schema, so a NULL is a store somebody rebuilt; `*string` refuses it, corpusExtent returns the failure and
+// checkSealedCorpus turns it into "the corpus could not be measured", which is the fail-closed direction —
+// "I could not establish it" is never "nothing was changed".
 func (s *Store) corpusExtent(ctx context.Context) (corpusCheckpoint, error) {
-	var count int64
-	if err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM corpus_chunk`).Scan(&count); err != nil {
-		return corpusCheckpoint{}, fmt.Errorf("corpus extent: %w", err)
-	}
-
 	h := sha256.New()
-	// The ordering is BY THE PRIMARY KEY, so the digest is a property of the corpus's contents and not of
-	// the order sqlite happened to return them in. An unordered scan would make an honest corpus disagree
-	// with itself between two boots, which is G-COR-c's failure and a brick.
-	chunks, err := s.db.QueryContext(ctx,
+	count, err := s.digestChunkTable(ctx, h)
+	if err != nil {
+		return corpusCheckpoint{}, err
+	}
+	if serr := s.digestSourceTable(ctx, h); serr != nil {
+		return corpusCheckpoint{}, serr
+	}
+	return corpusCheckpoint{Count: count, Digest: hex.EncodeToString(h.Sum(nil))}, nil
+}
+
+// digestChunkTable folds corpus_chunk into the running digest and returns how many chunks there were.
+//
+// THE COUNT IS THE ROWS THIS LOOP WALKED, NOT A `SELECT COUNT(*)`. Two reasons and neither is economy: a
+// separate count is a second question about a table that could answer the two differently, and — measured —
+// the int64 that count landed in was a destination on the CORPUS READ PATH that G-CELL-a failed on. Counting
+// what was actually digested removes the destination instead of arguing that sqlite computed it.
+//
+// The ordering is BY THE PRIMARY KEY, so the digest is a property of the corpus's contents and not of the
+// order sqlite happened to return them in. An unordered scan would make an honest corpus disagree with
+// itself between two boots, which is G-COR-c's failure and a brick.
+func (s *Store) digestChunkTable(ctx context.Context, h hash.Hash) (int64, error) {
+	rows, err := s.db.QueryContext(ctx,
 		`SELECT rowid, id, doc_id, text, provenance, injection_tag,
 		        loc_start, loc_end, loc_page, ingest_id, ingest_time
 		   FROM corpus_chunk ORDER BY id`)
 	if err != nil {
-		return corpusCheckpoint{}, fmt.Errorf("corpus extent: reading the corpus: %w", err)
+		return 0, fmt.Errorf("corpus extent: reading the corpus: %w", err)
 	}
-	if derr := digestRows(h, "chunk", chunks, 11); derr != nil {
-		return corpusCheckpoint{}, fmt.Errorf("corpus extent: %w", derr)
-	}
+	defer func() { _ = rows.Close() }()
 
-	sources, err := s.db.QueryContext(ctx,
+	digestField(h, 'T', "corpus_chunk")
+	var count int64
+	for rows.Next() {
+		var rowID, id, docID, text, provenance, injectionTag string
+		var locStart, locEnd, locPage, ingestID, ingestTime string
+		if serr := rows.Scan(&rowID, &id, &docID, &text, &provenance, &injectionTag,
+			&locStart, &locEnd, &locPage, &ingestID, &ingestTime); serr != nil {
+			// THE CELL IS NOT COMPOSED IN HERE. Every destination above is a string, so database/sql has
+			// nothing to render; what this adds is the operation, which is product-fixed text.
+			return 0, fmt.Errorf("corpus extent: reading a corpus chunk: %w", serr)
+		}
+		digestField(h, 'R', "")
+		digestField(h, 'S', rowID)
+		digestField(h, 'S', id)
+		digestField(h, 'S', docID)
+		digestField(h, 'S', text)
+		digestField(h, 'S', provenance)
+		digestField(h, 'S', injectionTag)
+		digestField(h, 'S', locStart)
+		digestField(h, 'S', locEnd)
+		digestField(h, 'S', locPage)
+		digestField(h, 'S', ingestID)
+		digestField(h, 'S', ingestTime)
+		count++
+	}
+	if rerr := rows.Err(); rerr != nil {
+		return 0, fmt.Errorf("corpus extent: reading the corpus: %w", rerr)
+	}
+	digestField(h, 'E', "corpus_chunk")
+	return count, nil
+}
+
+// digestSourceTable folds corpus_chunk_source — the per-source locators, docs/02 L2.4 invariant (h) — into
+// the running digest. See corpusExtent for why this table is covered at all and why its destinations are
+// written out one per column.
+func (s *Store) digestSourceTable(ctx context.Context, h hash.Hash) error {
+	rows, err := s.db.QueryContext(ctx,
 		`SELECT chunk_id, seq, doc_id, loc_start, loc_end, loc_page
 		   FROM corpus_chunk_source ORDER BY chunk_id, seq`)
 	if err != nil {
-		return corpusCheckpoint{}, fmt.Errorf("corpus extent: reading the per-source locators: %w", err)
+		return fmt.Errorf("corpus extent: reading the per-source locators: %w", err)
 	}
-	if derr := digestRows(h, "source", sources, 6); derr != nil {
-		return corpusCheckpoint{}, fmt.Errorf("corpus extent: %w", derr)
-	}
-
-	return corpusCheckpoint{Count: count, Digest: hex.EncodeToString(h.Sum(nil))}, nil
-}
-
-// digestRows folds one result set into the running digest, UNAMBIGUOUSLY.
-//
-// Every cell is length-prefixed and every row and table is delimited, so no two different corpora can
-// produce the same bytes by moving a boundary — "ab"+"c" and "a"+"bc" are the ordinary way a digest over
-// concatenated fields is defeated by an attacker who chooses the fields. NULL is a distinct byte from an
-// empty string for the same reason: they are different states of a citation.
-func digestRows(h interface{ Write([]byte) (int, error) }, table string, rows *sql.Rows, cells int) error {
 	defer func() { _ = rows.Close() }()
 
-	writeField := func(tag byte, b []byte) {
-		var n [8]byte
-		binary.BigEndian.PutUint64(n[:], uint64(len(b)))
-		_, _ = h.Write([]byte{tag})
-		_, _ = h.Write(n[:])
-		_, _ = h.Write(b)
-	}
-	writeField('T', []byte(table))
-
-	dest := make([]any, cells)
-	cellv := make([]sql.NullString, cells)
-	for i := range cellv {
-		dest[i] = &cellv[i]
-	}
+	digestField(h, 'T', "corpus_chunk_source")
 	for rows.Next() {
-		if err := rows.Scan(dest...); err != nil {
-			return fmt.Errorf("scanning a %s row: %w", table, err)
+		var chunkID, seq, docID, locStart, locEnd, locPage string
+		if serr := rows.Scan(&chunkID, &seq, &docID, &locStart, &locEnd, &locPage); serr != nil {
+			return fmt.Errorf("corpus extent: reading a per-source locator: %w", serr)
 		}
-		writeField('R', nil)
-		for _, c := range cellv {
-			if !c.Valid {
-				writeField('0', nil)
-				continue
-			}
-			writeField('S', []byte(c.String))
-		}
+		digestField(h, 'R', "")
+		digestField(h, 'S', chunkID)
+		digestField(h, 'S', seq)
+		digestField(h, 'S', docID)
+		digestField(h, 'S', locStart)
+		digestField(h, 'S', locEnd)
+		digestField(h, 'S', locPage)
 	}
-	if err := rows.Err(); err != nil {
-		return fmt.Errorf("reading the %s rows: %w", table, err)
+	if rerr := rows.Err(); rerr != nil {
+		return fmt.Errorf("corpus extent: reading the per-source locators: %w", rerr)
 	}
-	writeField('E', []byte(table))
+	digestField(h, 'E', "corpus_chunk_source")
 	return nil
+}
+
+// digestField folds one tagged, LENGTH-PREFIXED field into the digest.
+//
+// The length prefix is what makes the digest a statement about the corpus rather than about its
+// concatenation: without it "ab"+"c" and "a"+"bc" hash identically, and the fields are chosen by whoever
+// wrote the corpus. The row and table delimiters are there for the same reason one level up — a chunk moved
+// between two documents must not be able to produce the bytes of the corpus it came from.
+func digestField(h hash.Hash, tag byte, s string) {
+	var n [8]byte
+	binary.BigEndian.PutUint64(n[:], uint64(len(s)))
+	_, _ = h.Write([]byte{tag})
+	_, _ = h.Write(n[:])
+	_, _ = h.Write([]byte(s))
 }
 
 // checkSealedMission is the one call OpenSealed makes to put everything the seal ATTESTED beside what the

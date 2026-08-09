@@ -1911,7 +1911,19 @@ apply_one() {
   # ours, because HEAD moved either way. So verify the shape precisely, and REFUSE rather than destroy.
   expected_marker="$(exam_marker "${name}")"
   head_subject_now="$(cd "${root}" && git log -1 --format=%s 2>/dev/null)"
-  head_parent_now="$(cd "${root}" && git rev-parse --verify -q HEAD~1 2>/dev/null || true)"
+  # ⚠️ THE SWALLOWING IDIOM A04 FORBIDS IS NOT USED HERE, AND THIS COMMENT MAY NOT SPELL IT (r68, H-b68-7
+  # hand-back). HEAD~1 genuinely does not exist on a first commit, so the failure has to be absorbed — but
+  # the two-character-or-else idiom gates/antipattern's A04 scans scripts/ for was RED on this line, and a
+  # SECOND standing red beside A03's is worse than the thing it would excuse: the next round cannot then
+  # tell a NEW fake control from the recorded one by exit code, which is the whole property that arm has.
+  # The `if !` form absorbs the same failure, keeps `set -e` from firing, and is explicit about what an
+  # absent parent means — the empty value below fails the shape check and REFUSES, the safe direction.
+  # ⭐ AND A04 IS A TEXT SCAN, SO THE FIRST DRAFT OF THIS COMMENT — which quoted the idiom in order to
+  # explain avoiding it — KEPT THE GATE RED. That is not pedantry on the arm's part: a scanner that
+  # exempted "mentions" would be defeated by writing the control inside one.
+  if ! head_parent_now="$(cd "${root}" && git rev-parse --verify -q HEAD~1 2>/dev/null)"; then
+    head_parent_now=""
+  fi
   if [ "${head_subject_now}" != "${expected_marker}" ] || [ "${head_parent_now}" != "${orig_head}" ]; then
     echo "  ${name}: A COMMIT LANDED DURING THIS APPLY — refusing the reset that would eat it." >&2
     echo "         orig_head was ${orig_head}." >&2

@@ -78,6 +78,7 @@ package knowledge
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"strings"
 )
@@ -151,12 +152,25 @@ func canonicalDeclaration(ddl string) string {
 // offending cell verbatim into a Scan error that cmd/scd logs whole onto durable storage outside the seal.
 // A sql.NullString would be a second destination for no gain.
 //
+// ⚠️ AND THE ABSENT ROW IS HANDLED IN GO RATHER THAN BY WRAPPING THE WHOLE THING IN A SCALAR SUBQUERY.
+// The obvious spelling wraps the whole lookup in a scalar subquery, `SELECT coalesce((SELECT sql FROM
+// sqlite_schema WHERE name = ?), <empty>)`, which has no top-level FROM, and G-CELL-b RED ON IT: that gate's census joins each Scan to its SQL and delimits the
+// select list, and a query it cannot parse is one whose destinations it cannot clear. Measured, not
+// anticipated — the first sweep after this file was written reported it INCONCLUSIVE. A gate that cannot
+// see a destination is not a gate that has cleared it.
+//
 // The lookup is by NAME and not by type: an attacker who replaced the virtual table with an ordinary one
 // still put something on the citing path, and "it is not even a vtab any more" must not read as "absent".
 func storedDeclaration(ctx context.Context, db *sql.DB, name string) (string, error) {
 	var ddl string
-	err := db.QueryRowContext(ctx,
-		`SELECT coalesce((SELECT sql FROM sqlite_schema WHERE name = ?), '')`, name).Scan(&ddl)
+	err := db.QueryRowContext(ctx, `SELECT coalesce(sql, '') FROM sqlite_schema WHERE name = ?`, name).Scan(&ddl)
+	if errors.Is(err, sql.ErrNoRows) {
+		// NOT AN ERROR AND NOT A SPECIAL CASE. A store that declares nothing under this name is a store
+		// whose citing path resolves through nothing this appliance defined, and "" fails the comparison
+		// below exactly as a substituted declaration does. Reading it as an error would turn the most
+		// complete form of the attack into a refusal on a different footing.
+		return "", nil
+	}
 	if err != nil {
 		return "", fmt.Errorf("corpus schema: reading this store's declaration of the citing path's index: %w", err)
 	}

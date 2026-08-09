@@ -1901,6 +1901,29 @@ apply_one() {
   # Restore: unwind the temp-commit by resetting to the RECORDED sha (absolute, never HEAD~1), then put
   # the tree back to its PRE-MUTATION state — checkout of ${orig_head} followed by the snapshot, so work
   # that was uncommitted before the pass is returned byte-for-byte rather than reverted to HEAD.
+  # COMMIT-SAFETY GUARD (24RUN — the sweep's commit-eating engine, measured H-b65-1/H-b65-11). The reset
+  # below is `--soft ${orig_head}`, ABSOLUTE: safe ONLY if HEAD is exactly THIS runner's temp-mutant sitting
+  # directly on orig_head. If a concurrent writer committed into the tree during this apply — a role
+  # committing a report mid-sweep is the MEASURED case — then orig_head..HEAD holds THEIR commit too, and
+  # `reset --soft ${orig_head}` discards it; restore_tree then reverts its file and `git status` goes clean,
+  # which is the 24RUN lost-source class that ships on the next `git commit -a`. The "did it land" check
+  # above only catches HEAD == orig_head (nothing committed); it CANNOT see a commit that landed alongside
+  # ours, because HEAD moved either way. So verify the shape precisely, and REFUSE rather than destroy.
+  expected_marker="$(exam_marker "${name}")"
+  head_subject_now="$(cd "${root}" && git log -1 --format=%s 2>/dev/null)"
+  head_parent_now="$(cd "${root}" && git rev-parse --verify -q HEAD~1 2>/dev/null || true)"
+  if [ "${head_subject_now}" != "${expected_marker}" ] || [ "${head_parent_now}" != "${orig_head}" ]; then
+    echo "  ${name}: A COMMIT LANDED DURING THIS APPLY — refusing the reset that would eat it." >&2
+    echo "         orig_head was ${orig_head}." >&2
+    echo "         HEAD is now: '${head_subject_now}' (parent ${head_parent_now})." >&2
+    echo "         Expected HEAD to be exactly this runner's temp-commit ('${expected_marker}') on orig_head." >&2
+    echo "         \`git reset --soft \${orig_head}\` here would discard the intervening commit and restore_tree" >&2
+    echo "         would wipe its file, leaving \`git status\` clean — the 24RUN lost-source class (H-b65-1)." >&2
+    echo "         REFUSING, and NOT restoring: the temp-mutant is left committed (\`--exam-residue\` will name" >&2
+    echo "         it) and the other commit is intact beneath it. No role may commit during a D0/mutant sweep;" >&2
+    echo "         resolve deliberately — drop only the temp-mutant, keep the rest. STOPPING (24RUN-P4 class)." >&2
+    return 4
+  fi
   ( cd "${root}" && git reset -q --soft "${orig_head}" )
   ao_restore
   ao_dmg=$?

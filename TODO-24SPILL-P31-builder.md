@@ -69,18 +69,20 @@ Verified before starting: no mutant in the tree (638 scripts) anchors on `corpus
 
 1. ~~Read the gate, the contract, the finding; measure the RED.~~ **DONE.**
 2. ~~Work out the rot perimeter above.~~ **DONE.**
-3. **`corpus_schema.go`** — `corpusIndexDDL`/`corpusIndexName`/`corpusIndexContent`, the defined set,
-   `canonicalDeclaration`, `storedDeclaration`, `takeCorpusSchemaCustody`. **← IN PROGRESS**
-4. **`store.go`** — `migrate()` builds the schema from the constant.
-5. **`corpus_index.go`** — one call site; `CorpusIndexFinding.Redeclared`; `Operator()` names it.
-6. **Measure the canonical form against what sqlite actually stores** (never reason it) — builder test.
-7. Run `gates/corpus-schema` → want 4/4.
-8. Run `gates/corpus-index` (must stay 5/5), `gates/seal-corpus`, `gates/L2.2`, `gates/seal-absence`,
-   `gates/scan-destination`, `gates/provision*`, `gates/bounded-read`, `gates/record-wiring`.
-9. `--verify-applies` per unit for every unit whose mutants touch the files I edited (ONE UNIT PER
-   INVOCATION — the root exits 0 having checked nothing).
-10. Cost measurement on the boot path (§3.6): O(schema) or O(corpus)?
-11. `REPORT-24SPILL-P31-builder.md` with §6's five obligations answered.
+3. ~~**`corpus_schema.go`** — the constant, the defined set, `canonicalDeclaration`, `storedDeclaration`,
+   `takeCorpusSchemaCustody`.~~ **DONE.**
+4. ~~**`store.go`** — `migrate()` builds the schema from the constant.~~ **DONE.**
+5. ~~**`corpus_index.go`** — one call site; `CorpusIndexFinding.Redeclared`; `Operator()` names it.~~ **DONE.**
+6. ~~Measure the canonical form against what sqlite actually stores.~~ **DONE** — `corpus_schema_test.go`;
+   sqlite stores the statement back without `IF NOT EXISTS` and the round trip holds.
+7. ~~`gates/corpus-schema`.~~ **DONE — 4/4.**
+8. ~~Neighbours + the full tree.~~ **DONE — 72 ok / 1 FAIL (`antipattern` A03=14, the known ledger).**
+   🚨 `gates/scan-destination` `G-CELL-b` WAS RED ON MY FIRST SPELLING and the gate was right — fixed at
+   `7acfc157`. 🚨 `gates/zeroize-staging` `G-STG-w` is flaky **at `9c784601` too** → hand-back `H-b71-6`.
+9. ~~`--verify-applies`, one unit per invocation.~~ **DONE — 23 units, 328 mutants, ROT: ZERO.**
+10. ~~Cost.~~ **DONE — O(schema): 4–9 µs, FLAT from 0 to 20 000 chunks.**
+11. ~~`REPORT-24SPILL-P31-builder.md`.~~ **DONE**, incl. all three owed mutants written, run and deleted —
+    two of the contract's three §6.5 predictions confirmed, **one measured wrong**.
 
 ---
 

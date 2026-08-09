@@ -482,18 +482,38 @@ func TestGIdxB_ARepointedIndexDoesNotChooseWhichAttestedDocumentAnswers(t *testi
 	victim, decoy := chunkID(1, 0), chunkID(1, 1)
 	victimRow, decoyRow := rowidOf(t, db, victim), rowidOf(t, db, decoy)
 
-	// THE ATTACK: the victim's tokens are removed from its own index entry and installed against the DECOY's
-	// rowid. Three statements, all against the shadow. The row COUNT of every table — including corpus_fts —
-	// is what it was.
+	// THE ATTACK: the victim's and the decoy's index entries are SWAPPED. Four statements, all against the
+	// shadow. Every row count is what it was — including the index's own.
+	//
+	// 🚨 IT IS A SWAP AND NOT A MOVE, AND THAT CHANGED AT ACCEPTANCE (REVIEW r70 §3). This arm used to
+	// delete both entries and re-insert ONE, which left the index holding two entries where the corpus holds
+	// three — so the act this arm ran DID change the index's extent, while its own failure text told the
+	// reader that "this act changed no row count anywhere, so an attestation of the index's EXTENT would
+	// pass it". MEASURED FALSE: CONTRACT.md §6.5's first owed mutant replaces the check with exactly that
+	// extent comparison, and under the old act it caught the repoint and every arm stayed green. ⭐ A GATE'S
+	// OWN PROSE IS A CITATION — the asymmetry in §2 P2 is the entire reason this arm is run separately from
+	// G-IDX-a, and until now nothing drove it. The swap is strictly the stronger act: it is still a repoint,
+	// it additionally preserves the extent, and it is what an attacker who had read this product's source
+	// would do. The reviewer's error, found by the mutant pass and not by reading.
 	sqlite3(t, db,
 		"DELETE FROM corpus_fts WHERE rowid="+victimRow+";\n"+
 			"DELETE FROM corpus_fts WHERE rowid="+decoyRow+";\n"+
-			"INSERT INTO corpus_fts (rowid, text) VALUES ("+decoyRow+", '"+chunkText(1, 0)+"');")
+			"INSERT INTO corpus_fts (rowid, text) VALUES ("+decoyRow+", '"+chunkText(1, 0)+"');\n"+
+			"INSERT INTO corpus_fts (rowid, text) VALUES ("+victimRow+", '"+chunkText(1, 1)+"');")
 
 	// MEASURED, BY A THIRD PROCESS: the victim's own sentence now resolves to the decoy's row.
 	if got := ask(t, db, "SELECT rowid FROM corpus_fts WHERE corpus_fts MATCH '"+token(1, 0)+"';"); got != decoyRow {
 		t.Fatalf("SETUP: after the repoint, %q resolves to rowid %q and the decoy is at %q — the attack did "+
 			"not land, so nothing below would be measuring 24SPILL-P30", token(1, 0), got, decoyRow)
+	}
+	// AND MEASURED, NOT ASSERTED: THE INDEX'S OWN EXTENT IS UNCHANGED. This is the fact the arm's failure
+	// text rests on and the fact that separates this arm from G-IDX-a. Without it the sentence "an
+	// attestation of extent would pass this" is a claim nobody checked — which is what it was.
+	if after := ask(t, db, "SELECT count(*) FROM corpus_fts_docsize;"); after != strconv.Itoa(chunkCount) {
+		t.Fatalf("SETUP: after the repoint the index holds %s entries and the attested corpus holds %d — this "+
+			"act was supposed to change no extent, and it did. An arm whose act shrinks the index is measuring "+
+			"suppression (G-IDX-a's axis) under the SELECTION arm's name, and CONTRACT.md §2 P2's asymmetry "+
+			"would be ungated with both arms reporting green.", after, chunkCount)
 	}
 	requireAttestedTablesUntouched(t, db, before, "G-IDX-b after the attack")
 	t.Logf("G-IDX-b ATTACK: the index entry for %q now sits at the rowid of %q. Both chunks are still in "+

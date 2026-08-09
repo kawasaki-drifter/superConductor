@@ -469,11 +469,19 @@ tripwire:
     # mutant, and it is the one that caught this: "a stale marking is a lie that outlived its defect".
     echo "  zeroize-RUNTIME-trigger       -> operator-runtime/TestGOprtA_ZeroizeRuntimeTrigger (LIVE — hdiutil seal) [g-oprt-a-noop-shred]"
     echo "        go test -tags 'gate livegate' -count=1 -run TestGOprtA ./gates/operator-runtime/"
-    echo "  provision-ingest-wiring       -> provision/TestGProvA_IngestWiring (LIVE — resident embedder) [g-prov-a-hollow-200, g-prov-a-promote-on-failure: NO RUNNABLE MUTANT — 24MUT-P4]"
+    # The `NO RUNNABLE MUTANT — 24MUT-P4` marking came OFF these three lines at r67 (2026-08-09), the same
+    # way and for the same reason it came off zeroize-RUNTIME-trigger on 2026-07-29: gates/provision's four
+    # "mutants" were .md prose ending "Certified RED 2026-07-27" that no runner had ever executed, and they
+    # are now four runnable .sh/.gate pairs anchored on cmd/scd/provision_{ingest,refresh_dark}.go
+    # (`--verify-applies gates/provision`: "all 4 recorded mutant(s) still apply"). THE TEETH ARE REAL AND
+    # THEIR RED IS STILL DEFERRED — these are livegate lines, so `--apply-all` reports the mutations applied
+    # and the verdicts NOT certified. That is what this block has always meant by an unreachable-per-round
+    # tripwire; it is not a claim that the hardware day will pass.
+    echo "  provision-ingest-wiring       -> provision/TestGProvA_IngestWiring (LIVE — resident embedder) [g-prov-a-the-ingestion-program-is-never-spawned, g-prov-a-the-refusal-is-not-surfaced]"
     echo "        go test -tags 'gate livegate' -count=1 -run TestGProvA ./gates/provision/"
-    echo "  provision-refresh-atomicity   -> provision/TestGProvB_RefreshAtomic (LIVE) [g-prov-b-refresh-nonatomic: NO RUNNABLE MUTANT — 24MUT-P4]"
+    echo "  provision-refresh-atomicity   -> provision/TestGProvB_RefreshAtomic (LIVE) [g-prov-b-the-live-loadout-is-written-before-it-is-validated]"
     echo "        go test -tags 'gate livegate' -count=1 -run TestGProvB ./gates/provision/"
-    echo "  provision-dark-acknowledges     -> provision/TestGProvC_DarkAcknowledgesTransition (LIVE) [g-prov-c-dark-invents-lockout: NO RUNNABLE MUTANT — 24MUT-P4]"
+    echo "  provision-dark-acknowledges     -> provision/TestGProvC_DarkAcknowledgesTransition (LIVE) [g-prov-c-dark-invents-a-provisioning-lockout]"
     echo "        go test -tags 'gate livegate' -count=1 -run TestGProvC ./gates/provision/"
     echo "  opaccess-engage-trigger       -> operator-runtime/TestGOPRTb_ValidGrantEngagesOpAccess (LIVE) [g-oprt-b-engage-noop: NO RUNNABLE MUTANT — 24MUT-P4]"
     echo "        go test -tags 'gate livegate' -count=1 -run TestGOPRTb ./gates/operator-runtime/"
@@ -486,12 +494,17 @@ tripwire:
     # So the marking was updated and the sentence that COUNTS the markings was not: the same staleness one
     # line down, and nothing gates this sentence (G0.8 reads the markings, not the prose about them). It now
     # counts the MARKING rather than the bracket, so the next de-marking cannot leave it false in silence.
+    # COUNT CORRECTED AGAIN at r67 (2026-08-09), six -> two, for the same reason and by the same route: the
+    # reviewer made gates/provision's four teeth runnable and took the marking off three lines above, so the
+    # sentence that COUNTS the markings had to move with them. It has now been stale-then-corrected twice,
+    # which is the argument for gating it rather than commenting it — G0.8 reads the markings and nothing
+    # reads this prose about them. Recorded in REVIEW-r67 §6 as owed, not taken.
     # MEASURED at this commit, by resolving every `--teeth` name in this file against `gates/*/mutants/*.sh`:
-    # exactly six have no runnable file — g-prov-a-hollow-200, g-prov-a-promote-on-failure,
-    # g-prov-b-refresh-nonatomic, g-prov-c-dark-invents-lockout, g-oprt-b-engage-noop,
-    # g-oprt-b-engage-skips-gatematch — and every other named tooth, g-oprt-a-noop-shred included, resolves.
-    echo "  The six names above marked NO RUNNABLE MUTANT are the tripwire teeth of this LIVE block that do"
-    echo "  not exist as runnable mutants — their units hold .md notes and nothing --apply-live can run"
+    # exactly two have no runnable file — g-oprt-b-engage-noop and g-oprt-b-engage-skips-gatematch, both in
+    # gates/operator-runtime — and every other named tooth, the four g-prov-* and g-oprt-a-noop-shred
+    # included, resolves.
+    echo "  The two names above marked NO RUNNABLE MUTANT are the tripwire teeth of this LIVE block that do"
+    echo "  not exist as runnable mutants — their unit holds .md notes and nothing --apply-live can run"
     echo "  (24MUT-P4). The marking is what stops the hardware day discovering that at the moment it needs"
     echo "  them. (One more sits in the deterministic block above, marked PROSE ONLY: g-l22h-verify-noop,"
     echo "  24MUT-P3.)"

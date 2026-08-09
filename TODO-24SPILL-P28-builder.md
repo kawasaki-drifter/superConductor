@@ -108,6 +108,13 @@ Also frozen by the exam and checked before naming anything:
 
 ---
 
+## STATUS — COMPLETE. See `REPORT-24SPILL-P28-builder.md`.
+
+`gates/seal-corpus` 4/4; whole-tree rot zero (53 units, 547 mutants); `gates/D0` ok 304.267s;
+`--exam-residue` rc=0 in the real repo. Both r67 builder-lane items taken. `gates/scan-destination`
+caught two real defects in this fix and both are fixed (§4 of the REPORT). Eight holes filed, one of
+them a hand-back (`H-b68-7`, `A04` red on `scripts/mutants.sh`).
+
 ## ORDER OF WORK
 
 1. [x] PHASE 1 — read the contract, the arms, the four frozen files; measure the rot perimeter above.

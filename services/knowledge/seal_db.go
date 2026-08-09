@@ -706,6 +706,19 @@ type SealedDB struct {
 	// memory: the two writes have to be one decision. A generation re-derived at Seal from the artefact on
 	// disk would be a generation an attacker who edited that artefact chose.
 	generation int64
+	// corpusMark reports the served store's corpus attestation, and whether it has one (24SPILL-P28,
+	// gates/seal-corpus). Seal calls it to attest what the corpus was when it was PROMOTED — IN MEMORY,
+	// because the working DB it is about to encrypt is the artefact a scratch writer rewrote. See
+	// seal_corpus.go.
+	//
+	// A func and not a value for recordMark's reason one field up: an online corpus reopen replaces the
+	// served *Store, and a value captured at open would go on describing a corpus that is no longer there.
+	corpusMark func() (corpusCheckpoint, bool)
+	// corpusCheckpoint is what the sealed store this SealedDB was opened FROM attested about its corpus, and
+	// whether it attested anything at all. Set by OpenSealedDB at the decrypt; read by OpenSealed once the
+	// working store is up and there is a corpus to compare it against.
+	corpusCheckpoint corpusCheckpoint
+	corpusCarried    bool
 }
 
 // bindStore registers the sqlite closer so an emergency Scrub closes the connection before shredding.
@@ -772,6 +785,21 @@ func OpenSealedDB(sealedPath, workPath string, key *MissionKey) (*SealedDB, erro
 			return nil, cerr
 		}
 		s.checkpoint, s.checkpointCarried = cp, carried
+
+		// AND WHAT IT ATTESTED ABOUT THE GROUND TRUTH THAT RECORD POINTS AT (OPEN-FINDINGS 24SPILL-P28,
+		// gates/seal-corpus). The corpus attestation rides in its OWN frame INSIDE the database image the
+		// record's envelope carries — seal_corpus.go records why inside and not beside it — so it is split
+		// off here, from the image that call just returned, and what remains is what sqlite opens.
+		//
+		// A malformed corpus frame is an ERROR and not a fall-through to "no attestation", for the reason the
+		// header above is one: an artefact that demonstrably exists and cannot be read is never an absence
+		// (24SPILL-P24). An image carrying NO corpus magic is a store sealed before this commit, and it opens.
+		ccp, ccarried, image, ccerr := decodeCorpusEnvelope(dbImage)
+		if ccerr != nil {
+			return nil, ccerr
+		}
+		s.corpusCheckpoint, s.corpusCarried = ccp, ccarried
+		dbImage = image
 
 		// AND WHICH GENERATION OF THIS MISSION THIS CIPHERTEXT IS, CHECKED AGAINST THE ARTEFACT BESIDE IT
 		// (OPEN-FINDINGS 24SPILL-P27, gates/seal-generation). One `cp` aside and one `cp` back put an older
@@ -884,6 +912,38 @@ func (s *SealedDB) Seal() error {
 	if s.recordMark != nil {
 		mark, marked = s.recordMark()
 	}
+	// AND THE CORPUS IS ATTESTED HERE, FROM MEMORY, FOR EXACTLY THE SAME REASON (OPEN-FINDINGS 24SPILL-P28,
+	// gates/seal-corpus/CONTRACT.md §3.1). `pt` above is the artefact a scratch writer rewrote; a digest of
+	// the corpus taken from it attests the tamper, agrees at every reopen, and closes nothing. The value used
+	// here was established at the PROMOTION — SealedStore.ReopenCorpus, the corpus's one in-process writer —
+	// and has been held in this process's memory ever since.
+	//
+	// IT IS A FRAME OF ITS OWN, WRAPPED AROUND THE DATABASE IMAGE AND CARRIED INSIDE THE RECORD'S ENVELOPE,
+	// so the two attestations stay two independent claims about two independent tables. The nesting direction
+	// is load-bearing and seal_corpus.go records why: the other way round, decodeSealEnvelope's magic check
+	// fails and the RECORD checkpoint is silently lost.
+	//
+	// ITS ABSENCE IS REPORTED AND DOES NOT STOP THE SEAL, exactly as the record mark's is: a served store that
+	// bound no corpus mark is a wiring fault, not an attack, and refusing here would leave the mission's
+	// plaintext unsealed and unshredded on the scratch.
+	var corpus corpusCheckpoint
+	var corpusMarked bool
+	if s.corpusMark != nil {
+		corpus, corpusMarked = s.corpusMark()
+	}
+	// ITS OWN VARIABLE, NOT merr BELOW. The two reports are about two different halves of the mission and a
+	// seal can lose either without losing the other; assigning both to one variable would silently drop
+	// whichever fired first, which is the ordinary way an operator is told half of what happened.
+	var cmerr error
+	if !corpusMarked {
+		cmerr = fmt.Errorf("sealed at rest, but NO CORPUS ATTESTATION was made — this sealed store cannot tell "+
+			"a later boot what corpus it was sealed over, so a rewrite of the mission's ground truth on the "+
+			"working scratch would reopen and be CITED (24SPILL-P28). The served store bound no corpus mark "+
+			"to %q", s.sealedPath)
+	}
+	if pt, err = encodeCorpusEnvelope(corpus, corpusMarked, pt); err != nil {
+		return err
+	}
 	// THE GENERATION IS MINTED HERE, ONCE, AND THE SAME VALUE GOES INTO BOTH ARTEFACTS (OPEN-FINDINGS
 	// 24SPILL-P27, gates/seal-generation). It advances from the value this SealedDB was opened at — which was
 	// CHECKED against the commitment at OpenSealedDB — so a mission's generations are 1, 2, 3 … across its
@@ -954,7 +1014,7 @@ func (s *SealedDB) Seal() error {
 	if err := shredDBFiles(s.workPath); err != nil {
 		serr = fmt.Errorf("sealed at rest, but the working plaintext survived the seal: %w", err)
 	}
-	return errors.Join(serr, cerr, merr)
+	return errors.Join(serr, cerr, merr, cmerr)
 }
 
 // Scrub SHREDS the working plaintext without sealing — used by emergency zeroize, where we destroy

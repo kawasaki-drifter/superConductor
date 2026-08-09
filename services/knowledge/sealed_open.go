@@ -177,6 +177,36 @@ func (s *SealedStore) ReopenCorpus(plaintextCorpusPath string) (served *Store, e
 		cleanStage()
 		return nil, fmt.Errorf("knowledge: reopen: open reopened working store: %w", err)
 	}
+	// THE CORPUS ATTESTATION IS ESTABLISHED HERE, AND ONLY HERE (OPEN-FINDINGS 24SPILL-P28,
+	// gates/seal-corpus). This is the corpus's analogue of Append advancing Store.mark: the promotion is the
+	// corpus's one in-process writer, and it writes the whole table at once rather than a row at a time.
+	//
+	// IT IS TAKEN AS CLOSE TO THE WRITE ABOVE AS THIS FUNCTION CAN GET IT — before the record is carried,
+	// before the swap commits, and long before any Seal. CONTRACT.md §3.1 freezes that the attested value may
+	// not be read out of the working DB AT THE MOMENT OF SEALING, because by then a scratch writer's UPDATE is
+	// already in it; the point of taking it here is that these are the rows this process itself just installed
+	// from the ingestion program's artefact, and from here they are held in memory where that writer cannot
+	// reach them.
+	//
+	// ⚠️ THE WINDOW IS NAMED RATHER THAN CLAIMED SHUT (H-b68-1, and CONTRACT.md §5's last bullet asks for
+	// exactly this in writing): the rows are read back from a file on the mission's RAM scratch, so a writer
+	// who reaches that file BETWEEN the WriteFile above and this read gets their corpus attested. It is not
+	// closable by moving the read — the only value comparable at a later reopen is a row-level digest and rows
+	// come from a file — so what this converts is a leisurely write at any time before the seal into a race in
+	// a millisecond-wide promotion window.
+	//
+	// A FAILURE HERE IS A REFUSAL, and it is fail-closed like every refusal above it: the old store has not
+	// been touched and is still serving. A promotion whose corpus cannot be attested must not become a
+	// mission that seals an unattested corpus, because that is the state this whole unit exists to refuse.
+	promoted, cmErr := st.corpusExtent(ctx)
+	if cmErr != nil {
+		_ = st.Close()
+		cleanStage()
+		return nil, fmt.Errorf("knowledge: reopen: the promoted corpus could not be attested, so this mission "+
+			"cannot seal a corpus it is able to recognise again (24SPILL-P28): %w", cmErr)
+	}
+	st.adoptCorpusMark(promoted)
+
 	// Re-arm the record anchor MAC key so the carried record stays AUTHENTICATED (no silent downgrade). This
 	// also re-persists the keyed marker + genesis anchor on the fresh store (24REC-P3); carryRecord then
 	// overwrites the genesis with the real carried anchor.
@@ -223,6 +253,10 @@ func (s *SealedStore) ReopenCorpus(plaintextCorpusPath string) (served *Store, e
 	// Seal that attested the mark of a store torn down forty lines ago would be attesting a record that is
 	// not the one it is encrypting.
 	s.sealed.bindRecordMark(st.recordMark)
+	// ...and the corpus attestation with it (24SPILL-P28). A Seal that attested the corpus of a store torn
+	// down forty lines ago would be attesting a corpus that is not the one it is encrypting — which is
+	// 24SPILL-P25's own sentence one table over, and it is why this line sits beside that one.
+	s.sealed.bindCorpusMark(st.corpusMark)
 	old := s.Store
 	s.Store = st
 	closeErr := old.Close()
@@ -342,6 +376,10 @@ func OpenSealed(sealedPath string, dek []byte, missionID string, scratchSizeMB i
 	sdb.bindStore(st.Close)
 	// ...and the record high-water mark the deferred Seal will attest (24SPILL-P25, gates/seal-checkpoint).
 	sdb.bindRecordMark(st.recordMark)
+	// ...and the corpus attestation the deferred Seal will make (24SPILL-P28, gates/seal-corpus). A separate
+	// call from the one above because they are separate claims about separate tables: forgetting one must be
+	// visible at the call site.
+	sdb.bindCorpusMark(st.corpusMark)
 
 	// THE SEAL'S CHECKPOINT, CHECKED AGAINST THE RECORD THAT ACTUALLY ARRIVED (OPEN-FINDINGS 24SPILL-P25).
 	//
@@ -351,7 +389,13 @@ func OpenSealed(sealedPath string, dek []byte, missionID string, scratchSizeMB i
 	// mints a fresh genesis anchor and record_keyed marker on an empty store, i.e. the call that LAUNDERS a
 	// destroyed record into a "genuinely cold appliance" (24REC-P3). Asking afterwards would be asking after
 	// the evidence had been rewritten.
-	if err := checkSealedRecord(context.Background(), sealedPath, sdb, st); err != nil {
+	//
+	// AND THE SAME QUESTION ABOUT THE CORPUS RIDES THIS ONE CALL (OPEN-FINDINGS 24SPILL-P28,
+	// gates/seal-corpus). checkSealedMission asks both and this exit serves both: gates/bounded-read's g-br-c
+	// and g-br-g each self-check an EXACT COUNT of the teardown idiom below, so a corpus refusal spelled as a
+	// SIXTH exit would rot two frozen mutants — the collision this fifth exit was already written around, and
+	// whose two ROTTED reports are recorded inside it.
+	if err := checkSealedMission(context.Background(), sealedPath, sdb, st); err != nil {
 		// A FIFTH EXIT, AND IT TEARS DOWN EVERYTHING THE FOUR ABOVE DO — the sqlite handle, the working
 		// plaintext, the scratch volume and the key — because a refusal that leaves a decrypted mission
 		// mounted has answered the question and lost the thing (24ZERO-P3 fix property 3, BR-4).

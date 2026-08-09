@@ -77,6 +77,20 @@ type Store struct {
 	// it, and a value maintained off the write path is a value two appends can disagree about.
 	mark      recordCheckpoint
 	markKnown bool
+
+	// THE CORPUS'S ATTESTATION, HELD WHERE THE CORPUS TABLE IS NOT (24SPILL-P28, gates/seal-corpus). It is
+	// (count, digest) as of the last PROMOTION — the corpus's one in-process writer is SealedStore.
+	// ReopenCorpus, which installs the whole table at once rather than a row at a time — kept in this
+	// process's memory for the same reason `mark` above is, and never re-read from the working DB at the
+	// moment of sealing. See seal_corpus.go: at that moment the working DB is the artefact the attacker
+	// rewrote.
+	//
+	// Its OWN mutex, and not appendMu: the record's mark is guarded by the record's writer because that
+	// writer is what maintains it, and borrowing that lock for a value the append path neither reads nor
+	// advances would make two unrelated claims contend and imply a relation between them that there is not.
+	corpusMu    sync.Mutex
+	corpusCP    corpusCheckpoint
+	corpusKnown bool
 }
 
 // Open opens (creating if absent) the one file. sqlite-vec + FTS5 + R-Tree in a single file is the

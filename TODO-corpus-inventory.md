@@ -109,3 +109,13 @@ declaration first.
   a reason the inventory custody must run BEFORE the digest and it is written down.
 - **H-b73-4 — a foreign object added INSIDE the promotion window** is `H-b68-1`'s race unchanged; §5 already
   scopes it out.
+
+---
+
+## DONE (b73)
+
+`gates/corpus-inventory` 5/5 green at `0c808a56`. Full account in `REPORT-24SPILL-P32-builder.md`.
+Zero mutant rot (126 still apply across 10 units); 13 mutants of the three units this fix runs ahead of were
+RE-EXECUTED and are all still RED. `gates/D0` ok 304.373s. Cost: **24–27 µs, flat, O(schema)**.
+
+The four holes above are superseded by `REPORT` §6's seven (`H-b73-1` … `H-b73-7`).

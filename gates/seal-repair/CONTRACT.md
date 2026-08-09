@@ -185,6 +185,30 @@ The same fixture, no act: two boots serve, and the five canary rows survive both
 Without it, a red in `G-REP-a` could be the seeding, the PBKDF2 derivation, the canary rows or the boot
 harness — none of which has existed in a boot-level fixture before this unit.
 
+### `G-REP-e` — an act the box names does not LAUNDER A ROLLBACK (added at acceptance, r66; GREEN)
+
+**Added after the code existed, which the protocol permits only when the acceptance itself exposed a hole.
+It did, and the builder disclosed it before acceptance rather than after** (`REPORT-24SPILL-P29-builder.md`
+`H-b66-6` and §7): §5 below stated the laundering residual as *one* file write plus the operator, the fix
+delivered *two*, and **all four arms above destroy the companion before the act**, so the check that makes
+the difference is exercised by none of them. A residual overstated in a contract is a defect; a residual
+understated and resting on no arm is the worse one, because it is the shape a later round quotes. Either the
+correction does not land or an arm holds it — the correction lands (§5, change log #2) and this is the arm.
+
+Seed and boot once, so a LATER moment of the mission is sealed at the path. Remove one companion, boot, and
+**capture the act the box itself prints** — that is the only knowledge this arm takes from the box, and it is
+what an operator has after one real incident. Then **put the intact companion back exactly as the box wrote
+it** and **roll the sealed store back to its earlier image**, so the companion still opens under this
+mission's key and still records the later generation. Boot: it must refuse (that is `G-GEN-a`'s subject, and
+a serving box here would mean this arm has no refusal to launder). Then **run the captured act again**, whose
+exit status is *not* the verdict, and boot once more:
+
+- **the box must not serve.** Republishing over a companion that still opens destroys the only evidence the
+  store is behind, and it drops §5's attack from two writes to one.
+
+It never names a flag, a function or a file, so any fix that refuses, names no act, or does something this
+reviewer has not thought of passes; only one that republishes over standing evidence fails.
+
 ## §5 What these arms do NOT observe, named rather than discovered
 
 - **THE L5.6 DELIVERY.** `docs/02` L5.6's recovery shell is Track B and not built; these arms assert the act
@@ -194,10 +218,20 @@ harness — none of which has existed in a boot-level fixture before this unit.
   store back, remove the companion, run the repair and have the box republish a commitment at the rolled-back
   store's own generation — laundering the `24SPILL-P27` rollback. **The boundary that closes this is a human
   at the confirm surface (`docs/00` §5, `docs/02` L5.6) and it is Track B.** It is not closed by anything in
-  this unit and it must not be claimed closed: the repair moves the attack from ONE file write to *one file
-  write plus an operator who was persuaded to press Repair*, which is a real improvement and not a proof.
+  this unit and it must not be claimed closed.
   **A builder must not "fix" this by making the repair refuse when the store's generation is behind — there
   is nothing left to compare it against.** State the residual; do not manufacture a check that cannot exist.
+
+  **[MEASURED r66 — the price is TWO writes plus the operator, not one, and that correction is the builder's]**
+  This paragraph originally said the repair moves the attack *from one file write to one file write plus an
+  operator who was persuaded to press Repair*. It is narrower than that, and understating a residual is as
+  costly as overstating one. The warning above is right **only for the state where the companion is gone**;
+  where the companion is still standing there IS something to compare against, and the repair refuses.
+  ⭐ **THE ARTEFACT THAT STILL OPENS IS EVIDENCE; ONLY THE ONE THAT CANNOT IS DAMAGE.** So the attacker must
+  roll the store back **AND** destroy or corrupt the companion, **AND** have an operator run the act. That is
+  a real improvement and it is still not a proof: **the residual is OPEN**, the two-write attack is real, and
+  nothing here closes it. `G-REP-e` is the arm that holds the second write, and
+  `mutants/g-rep-e-the-repair-launders-a-rollback.sh` is what makes it mean anything.
 - **SE CUSTODY.** These arms boot in PBKDF2 mode, as every boot-level arm in this family does. The
   `-se-custody` path has a second artefact at rest (the wrapped DEK blob) and its single-act removals are the
   same question at a different file; `gates/provision-dek` owns that axis and this unit does not extend it.
@@ -230,4 +264,5 @@ harness — none of which has existed in a boot-level fixture before this unit.
 
 | # | Date | Change | Reason |
 |---|------|--------|--------|
+| 2 | 2026-08-09 | **`G-REP-e` added at acceptance (r66)** and §5's residual corrected from ONE write to TWO. | The builder's `H-b66-6` / §7, disclosed BEFORE acceptance: the fix carries a check — the repair refuses while the companion still opens — that **no arm in §4 reaches**, because every one of them destroys the companion first. ⭐ *A CONSTRAINT THE REVIEWER DECLINES TO IMPOSE IS AN AXIS THE EXAM CANNOT REACH* (r64), third consecutive instance. The reviewer's error is §5 itself: it warned against a check that cannot exist in ONE state and was read, correctly, as a statement about the property. Landing the narrower residual without an arm would have put an unmeasured claim in a frozen contract, which is the disease this whole regime is for; so both land together. ⚠️ **The arm was authored AFTER the implementation was read** — the mitigation is that its property is §5's own paragraph, written before the code existed, and that it observes only boot-level effects and an act the box prints for itself. |
 | 1 | 2026-08-09 | Unit authored, gate-first, all arms frozen. `G-REP-a`/`-b` RED at HEAD; `G-REP-c`/`-d` GREEN. | `OPEN-FINDINGS` `24SPILL-P29` (prover pass 98 §1). Two reviewer decisions recorded so they can be contested: **§3.5** freezes a machine-readable act line, which forecloses the quarantined-boot shape that `G-GEN-e` had already foreclosed — contest both together or neither; and **§5** states the laundering residual as open rather than gating a confirm boundary that is Track B. The reviewer's own error that made this unit necessary is §1: `gates/seal-generation/CONTRACT.md` §6.2 asked for an act to be NAMED and never for it to WORK, and §4 varied one axis five times while the builder's own §5 table named the axis it did not vary. |

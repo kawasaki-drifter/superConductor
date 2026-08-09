@@ -19,6 +19,7 @@ package knowledge
 // artefact is composed, so a legacy store can be built and a torn seal can be staged.
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"strings"
@@ -52,6 +53,22 @@ func genFixture(t *testing.T, dir, sealed string, key *MissionKey, rows int, gen
 func openAt(t *testing.T, dir, sealed string, key *MissionKey) (*SealedDB, error) {
 	t.Helper()
 	return OpenSealedDB(sealed, filepath.Join(dir, "work.db"), key)
+}
+
+// corpusExtentOf is the corpus attestation a fully-wired seal would carry (24SPILL-P28, gates/seal-corpus).
+//
+// THESE FIXTURES WORK BELOW OpenSealed, so nothing binds the mission's marks for them and each one has to
+// state its own wiring. A seal makes TWO claims about what it is encrypting — how far the record had got,
+// and what corpus it was over — and a fixture that wires one and not the other is staging a WIRING FAULT
+// rather than a seal, which Seal correctly reports and which is a different test (see the one that stages
+// exactly that, deliberately, below).
+func corpusExtentOf(t *testing.T, st *Store) corpusCheckpoint {
+	t.Helper()
+	cm, err := st.corpusExtent(context.Background())
+	if err != nil {
+		t.Fatalf("fixture: attesting the corpus of the working store: %v", err)
+	}
+	return cm
 }
 
 // TestARolledBackStoreRefusesAndANamedActBringsItBackWithItsRecord — the finding, and §6.2's obligation
@@ -304,6 +321,8 @@ func TestTheUpgradePathOpensAndMintsItsFirstGeneration(t *testing.T) {
 			if serr != nil {
 				t.Fatalf("open the working store: %v", serr)
 			}
+			sdb.bindCorpusMark(st.corpusMark)
+			st.adoptCorpusMark(corpusExtentOf(t, st))
 			sdb.bindRecordMark(st.recordMark)
 			st.adoptRecordMark(mark)
 			if cerr := st.Close(); cerr != nil {
@@ -439,6 +458,8 @@ func TestATornSealServesAndTheNextSealConverges(t *testing.T) {
 	if serr != nil {
 		t.Fatalf("open the working store: %v", serr)
 	}
+	sdb.bindCorpusMark(st.corpusMark)
+	st.adoptCorpusMark(corpusExtentOf(t, st))
 	sdb.bindRecordMark(st.recordMark)
 	st.adoptRecordMark(mark)
 	if cerr := st.Close(); cerr != nil {
@@ -469,11 +490,23 @@ func TestASealWithNoRecordMarkStillCarriesItsGeneration(t *testing.T) {
 	if err != nil {
 		t.Fatalf("SETUP: %v", err)
 	}
-	// NO bindRecordMark: this is the wiring fault, staged exactly.
-	if sealErr := sdb.Seal(); sealErr == nil {
-		t.Fatalf("a seal with no bound record mark reported nothing — the fault is invisible")
-	} else if !strings.Contains(sealErr.Error(), "NO RECORD CHECKPOINT") {
-		t.Fatalf("a seal with no bound record mark reported the wrong thing: %v", sealErr)
+	// NO bindRecordMark and NO bindCorpusMark: this is the wiring fault, staged exactly.
+	//
+	// BOTH HALVES ARE READ OUT OF THE ONE REPORT (24SPILL-P28). A seal makes two claims about the mission it
+	// is encrypting, and they are carried in two separate variables joined at the end precisely so that
+	// losing both is reported as losing both: an operator told about the record and not about the corpus has
+	// been told half of what happened, and the ordinary way that goes wrong is one `err =` overwriting
+	// another. Asserted here rather than trusted, because that is the shape the assignment would take.
+	sealErr := sdb.Seal()
+	if sealErr == nil {
+		t.Fatalf("a seal with neither mark bound reported nothing — the fault is invisible")
+	}
+	if !strings.Contains(sealErr.Error(), "NO RECORD CHECKPOINT") {
+		t.Fatalf("a seal with no bound record mark did not report the record half: %v", sealErr)
+	}
+	if !strings.Contains(sealErr.Error(), "NO CORPUS ATTESTATION") {
+		t.Fatalf("a seal with no bound corpus mark did not report the corpus half — the two reports share one "+
+			"return and the second one was lost: %v", sealErr)
 	}
 
 	reopened, rerr := openAt(t, dir, sealed, key)
@@ -487,6 +520,16 @@ func TestASealWithNoRecordMarkStillCarriesItsGeneration(t *testing.T) {
 	if _, carried := reopened.sealedCheckpoint(); carried {
 		t.Fatalf("a seal with no record mark published a checkpoint anyway — the reopen would then compare " +
 			"an empty attestation against a real record and fire a record-loss refusal over a wiring fault")
+	}
+	// AND THE SAME FOR THE CORPUS, WHICH IS THE HALF THAT WOULD BRICK HARDER (24SPILL-P28). A frame that said
+	// "attested, 0 chunks, empty digest" over a mission with a real corpus is not a lost claim, it is a FALSE
+	// one: the next boot would compare it against the corpus that is really there, disagree, and fire a
+	// corpus-loss refusal naming an attack that never happened — over a wiring fault. That is why
+	// corpusEnvelopeHeader.Marked is spelled in the POSITIVE, and this is the assertion that spelling has to
+	// answer to.
+	if _, carried := reopened.sealedCorpusCheckpoint(); carried {
+		t.Fatalf("a seal with no corpus mark published an attestation anyway — the next boot would refuse a " +
+			"mission whose corpus nobody touched")
 	}
 }
 
@@ -508,6 +551,8 @@ func TestGenerationsAdvanceAcrossSeals(t *testing.T) {
 		if serr != nil {
 			t.Fatalf("cycle %d: open working store: %v", cycle, serr)
 		}
+		sdb.bindCorpusMark(st.corpusMark)
+		st.adoptCorpusMark(corpusExtentOf(t, st))
 		sdb.bindRecordMark(st.recordMark)
 		st.adoptRecordMark(recordCheckpoint{Count: int64(cycle), Tail: "t"})
 		if cerr := st.Close(); cerr != nil {

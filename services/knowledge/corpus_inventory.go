@@ -342,7 +342,7 @@ func (s *Store) takeCorpusInventoryCustody(ctx context.Context, seam string) err
 		if own, defined := authority[o.name]; defined && own.sameAs(o) {
 			continue
 		}
-		finding.Foreign = append(finding.Foreign, describeForeign(o, tables))
+		finding.Foreign = append(finding.Foreign, describeForeign(o, authority, tables))
 		if !removable(o, tables) {
 			// OUT OF THE CLASS AND SAID SO. It cannot change what Retrieve returns, it may hold a mission's
 			// data, and the real ingestion program ships one (corpus_embedding). Reported, never removed.
@@ -357,7 +357,7 @@ func (s *Store) takeCorpusInventoryCustody(ctx context.Context, seam string) err
 				"custody check in this product covers the SET of objects a store declares",
 				o.kind, o.tblName, rerr)
 		}
-		finding.Removed = append(finding.Removed, describeForeign(o, tables))
+		finding.Removed = append(finding.Removed, describeForeign(o, authority, tables))
 	}
 	if len(finding.Foreign) == 0 {
 		return nil
@@ -392,20 +392,37 @@ func (s *Store) verifyInventoryRemedy(ctx context.Context, authority map[string]
 }
 
 // describeForeign is the ONLY rendering of a foreign object that leaves this package, and it deliberately
-// carries NOTHING THE ATTACKER WROTE (H-b71-4). The kind is sqlite's own closed vocabulary; the table is
-// named only when it is one of THIS APPLIANCE's, which is a product constant. An object over a table the
-// appliance did not define is rendered without either name.
-func describeForeign(o schemaObject, tables map[string]bool) string {
+// carries NOTHING THE ATTACKER WROTE (H-b71-4). The kind is sqlite's own closed vocabulary; a NAME is
+// composed in only when it is one THIS APPLIANCE ITSELF DECLARES, which makes it a product constant however
+// it got there. Everything else is rendered by kind alone.
+//
+// THE RE-DECLARED CASE IS TESTED FIRST AND THAT IS NOT COSMETIC. `DROP INDEX record_time; CREATE INDEX
+// record_time ON corpus_chunk(…)` is a foreign object standing under a name the appliance defines, and
+// "an index over corpus_chunk" would tell an operator the truth while hiding the louder half: the
+// appliance's OWN object was displaced to make room for it.
+func describeForeign(o schemaObject, authority map[string]schemaObject, tables map[string]bool) string {
 	switch {
 	case statisticsTables[o.name]:
 		return "optimiser statistics (" + o.name + ")"
+	case authority[o.name].name != "":
+		return "a re-declared " + o.kind + " under this appliance's own name " + o.name
 	case tables[o.tblName] && o.tblName != o.name:
-		return "a " + o.kind + " over " + o.tblName
-	case tables[o.name]:
-		return "a re-declared " + o.kind + " (" + o.name + ")"
+		return article(o.kind) + " " + o.kind + " over " + o.tblName
+	case o.kind == "table" || o.kind == "view":
+		return article(o.kind) + " " + o.kind + " this appliance did not declare"
 	default:
-		return "a " + o.kind + " over something this appliance did not declare"
+		return article(o.kind) + " " + o.kind + " over a table this appliance did not declare"
 	}
+}
+
+// article keeps the operator's sentence readable. sqlite's kind vocabulary is closed — table, index,
+// trigger, view — so this is exhaustive over what can actually arrive, and it falls through harmlessly on
+// anything a future sqlite adds.
+func article(kind string) string {
+	if kind == "index" {
+		return "an"
+	}
+	return "a"
 }
 
 // publishCorpusInventoryFinding hands the verdict to whoever serves this store, behind indexMu for
@@ -440,12 +457,19 @@ func (s *Store) publishCorpusInventoryFinding(f CorpusIndexFinding) {
 // durable storage outside the seal.
 func (f CorpusIndexFinding) foreignSentence() string {
 	kept := len(f.Foreign) - len(f.Removed)
-	what := "THEY WERE REMOVED"
-	if len(f.Removed) == 0 {
+	what := "THEY WERE ALL REMOVED"
+	left := ""
+	switch {
+	case len(f.Removed) == 0:
 		what = "NONE OF THEM COULD REACH THE CITING PATH, SO NONE WAS REMOVED"
-	} else if kept > 0 {
-		what = fmt.Sprintf("%d WAS REMOVED and %d LEFT STANDING", len(f.Removed), kept)
-	} else if len(f.Removed) == 1 {
+		left = "NOTHING WAS REMOVED because nothing found is in that class: an object that cannot change " +
+			"what the citing path returns is evidence, not a lever, and this appliance does not delete what " +
+			"it cannot identify — the ingestion program's own sidecar tables arrive this way. "
+	case kept > 0:
+		what = fmt.Sprintf("%d OF THEM WERE REMOVED AND %d LEFT STANDING", len(f.Removed), kept)
+		left = "WHAT WAS LEFT is out of that class — it cannot change what the citing path returns, and this " +
+			"appliance does not delete what it cannot identify. "
+	case len(f.Removed) == 1:
 		what = "IT WAS REMOVED"
 	}
 	return fmt.Sprintf("THIS STORE DECLARED %d OBJECT(S) THIS APPLIANCE NEVER DEFINED, AND %s (24SPILL-P32) — "+
@@ -457,12 +481,11 @@ func (f CorpusIndexFinding) foreignSentence() string {
 		"mission generation and both index custody checks all still report true, because none of them is "+
 		"about the SET. Writing it needs no mission key, no DEK and no decryption: either write access to the "+
 		"mission's scratch, or the objects inside the provisioning artefact, which needs no access to this box "+
-		"at all. WHAT WAS LEFT is out of that class — it cannot change what the citing path returns, and this "+
-		"appliance does not delete what it cannot identify. THE OBJECTS' NAMES ARE DELIBERATELY NOT IN THIS "+
-		"LINE: they are strings whoever did this chose, and this file is durable storage outside the seal. "+
+		"at all. %sTHE OBJECTS' NAMES ARE DELIBERATELY NOT IN THIS LINE unless this appliance declares one "+
+		"itself: they are strings whoever did this chose, and this file is durable storage outside the seal. "+
 		"They are in the sealed store, which you still have. CHECK THE PROVENANCE OF THE INGESTED CORPUS AS "+
 		"WELL AS THE BOX.",
-		len(f.Foreign), what, f.Seam, strings.Join(sorted(f.Foreign), "; "), joinOrNone(sorted(f.Removed)))
+		len(f.Foreign), what, f.Seam, strings.Join(sorted(f.Foreign), "; "), joinOrNone(sorted(f.Removed)), left)
 }
 
 func sorted(in []string) []string {

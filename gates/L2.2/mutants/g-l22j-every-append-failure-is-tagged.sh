@@ -57,11 +57,14 @@ if [ "${nc}" -ne 1 ]; then
     exit 1
 fi
 # THE PERIMETER CENSUS. This mutant is only as good as its claim to cover the failure paths the gate's
-# non-verdict cases traverse. Two wrappers precede the transaction body today; a THIRD would be a new early
-# exit this mutation does not tag, and the gate would go green while claiming to have been tested.
+# non-verdict cases traverse. Append carries FOUR `knowledge: append …` wrappers today: `connection` and
+# `tx` BEFORE the transaction body, which is where a cancelled context, a past deadline and a closed store
+# land and which this mutation tags; and `anchor` and `commit` INSIDE it, which none of those three can
+# reach. A change in that count means the shape moved and the reachability argument above has to be re-made
+# — which is precisely what nobody did when `connection` was added and this mutant went quietly vacuous.
 nw="$(grep -c 'fmt\.Errorf("knowledge: append ' "${f}" || true)"
-if [ "${nw}" -ne 2 ]; then
-    echo "g-l22j-every-append-failure-is-tagged: Append's pre-transaction error wrappers number ${nw}, not 2." >&2
+if [ "${nw}" -ne 4 ]; then
+    echo "g-l22j-every-append-failure-is-tagged: Append's error wrappers number ${nw}, not 4." >&2
     echo "    A wrapper has been ADDED or REMOVED, so this mutation no longer covers every path the gate's" >&2
     echo "    non-verdict cases take — which is exactly how it went vacuous for 241 commits (REVIEW r70 §2)." >&2
     echo "    Re-author against the current shape; do not widen this census to make it pass." >&2

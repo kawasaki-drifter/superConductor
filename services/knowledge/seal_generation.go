@@ -84,6 +84,15 @@ import "fmt"
 //	no gen   present, no gen      serve  — THE UPGRADE PATH: adopt 0, the next seal mints 1
 //	no gen   absent               serve  — a box from before 24SPILL-P24; behaviour unchanged
 //
+// TWO OF THE THREE REFUSALS CARRY A WAY BACK, AND THE THIRD MUST NOT (OPEN-FINDINGS 24SPILL-P29,
+// gates/seal-repair). The first two rows are an INCOMPLETE pair: the companion is gone, or it predates the
+// generation entirely, and the store beside it is intact, valid and decryptable — so a route exists that
+// keeps the mission, and `repairable` marks the refusal as having one (seal_repair.go). The third row,
+// S < C, is an INCOHERENT pair: the companion opened under this mission's key and records a LATER
+// generation, which makes it evidence rather than damage, and republishing over it would launder the very
+// rollback this function exists to catch. It is deliberately left unmarked. ⭐ THE ARTEFACT THAT STILL
+// OPENS IS EVIDENCE; ONLY THE ONE THAT CANNOT IS DAMAGE.
+//
 // WHY S > C SERVES, DECIDED BEFORE IT WAS WRITTEN RATHER THAN DISCOVERED BY A GREEN ARM. Seal writes the
 // ciphertext and THEN publishes the commitment — 24SPILL-P24's ordering, chosen so a failed first seal never
 // leaves a commitment standing over a store that does not exist. If the publish fails, the store is exactly
@@ -102,19 +111,21 @@ func checkSealGeneration(sealedPath string, storeGen int64, c commitmentReading)
 		if storeGen == 0 {
 			return nil
 		}
-		return generationRefusal(sealedPath, storeGen, "the mission commitment beside it is GONE",
+		return repairable(generationRefusal(sealedPath, storeGen, "the mission commitment beside it is GONE",
 			fmt.Sprintf("this sealed store was written by generation %d of this mission, and every seal "+
 				"publishes the commitment beside it, so an artefact recording generation %d or later stood at "+
-				"that path when this store was written. It is not there now.", storeGen, storeGen))
+				"that path when this store was written. It is not there now.", storeGen, storeGen)),
+			sealedPath, storeGen)
 	case c.gen == 0:
 		if storeGen == 0 {
 			return nil
 		}
-		return generationRefusal(sealedPath, storeGen, "the mission commitment beside it is an OLDER one",
+		return repairable(generationRefusal(sealedPath, storeGen, "the mission commitment beside it is an OLDER one",
 			fmt.Sprintf("this sealed store was written by generation %d of this mission, and the commitment "+
 				"beside it records no generation at all — which only a build of this appliance from before "+
 				"OPEN-FINDINGS 24SPILL-P27 ever published. The two artefacts were written by different builds "+
-				"of this product, so they are not two halves of one mission-moment.", storeGen))
+				"of this product, so they are not two halves of one mission-moment.", storeGen)),
+			sealedPath, storeGen)
 	case storeGen < c.gen:
 		return generationRefusal(sealedPath, storeGen, "it is an OLDER GENERATION of this same mission",
 			fmt.Sprintf("the commitment beside it records that generation %d of this mission was sealed at "+

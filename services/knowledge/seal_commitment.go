@@ -165,6 +165,21 @@ func publishSealCommitment(sealedPath string, key *MissionKey, gen int64) error 
 	if err != nil {
 		return err
 	}
+	return publishCommitmentPlaintext(sealedPath, key, pt)
+}
+
+// publishCommitmentPlaintext is the write, and it is ONE HOME for it (24SPILL-P29, seal_repair.go). The
+// seal publishes a generation; the operator's repair republishes either the store's own generation or the
+// bare pre-24SPILL-P27 sentinel for a store that carries none — three decisions, one artefact, and the
+// alternative was a second temp-then-rename in the repair, which is the shape 24ZERO-P2 already cost this
+// product once (a destroy and an observation keyed by two spellings of one string).
+//
+// It is split off BELOW publishSealCommitment and nowhere else, deliberately: gates/seal-absence's
+// g-abs-a-commitment-published-under-a-name-nothing-reads anchors on the FIRST
+// `path := commitmentPathFor(sealedPath)` after `func publishSealCommitment`, and crosses a write to that
+// name against readSealCommitment's read of it. Keeping the write here keeps that mutant measuring the
+// divergence it was written for, and keeps BOTH publishers on the mutated name when it applies.
+func publishCommitmentPlaintext(sealedPath string, key *MissionKey, pt []byte) error {
 	ct, err := Encrypt(key, pt)
 	if err != nil {
 		return fmt.Errorf("knowledge: seal commitment: %w", err)

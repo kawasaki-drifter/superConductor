@@ -792,7 +792,17 @@ func OpenSealedDB(sealedPath, workPath string, key *MissionKey) (*SealedDB, erro
 		// around them (sealed_open.go's own comment records the two ROTTED reports it cost).
 		reading, rerr := readSealCommitment(sealedPath, key)
 		if rerr != nil {
-			return nil, fmt.Errorf("%w\n%s", rerr, generationRecoveryRoute(sealedPath))
+			// AND THIS REFUSAL HAS A WAY BACK (24SPILL-P29, gates/seal-repair). The companion is there and
+			// unusable — 96 random bytes over a 106-byte file is one `create` and removes nothing — while the
+			// store beside it has just decrypted under this mission's key and told us which generation it is.
+			// `gen` is that value, and it is the whole of what the repair needs, which is why the mark is taken
+			// HERE and not by classifying the refusal's text at the boot seam.
+			//
+			// readSealCommitment's OTHER caller is deliberately not marked: missionWasSealedHere runs on the
+			// ABSENT-store path, where the mission is already gone and republishing a commitment would recover
+			// nothing while making a cold provision over a destroyed record look like a repair.
+			return nil, repairable(fmt.Errorf("%w\n%s", rerr, generationRecoveryRoute(sealedPath)),
+				sealedPath, gen)
 		}
 		if gerr := checkSealGeneration(sealedPath, gen, reading); gerr != nil {
 			return nil, gerr

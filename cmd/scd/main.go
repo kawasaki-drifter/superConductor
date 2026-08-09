@@ -223,7 +223,23 @@ func main() {
 	opPubFile := flag.String("op-pubkey-file", "", "path to the operator's ed25519 public key (raw 32 bytes); when set with a sealed mission, /v1/operator/zeroize accepts a signed operator grant to crypto-shred the mission (24ZERO-P1). Empty = no runtime zeroize trigger.")
 	provisionStagingDir := flag.String("provision-staging-dir", "", "directory where POST /v1/provision/ingest writes the STAGING corpus (Phase 4). The running process shells out to the SEPARATE ingestion program (scripts/ingest.sh) — it never gains an in-process corpus write path (G2.2b). Empty = provision answers 501.")
 	loadoutFile := flag.String("loadout-file", "", "path to the signed loadout manifest that POST /v1/provision/refresh atomically swaps (Phase 4). Empty = refresh answers 501.")
+	repairCommitment := flag.String(repairFlagName, "", "OPERATOR REPAIR (24SPILL-P29): path to a SEALED STORE whose mission commitment beside it is missing or unreadable. Republishes that commitment at the generation the store's own header carries, then EXITS — this box does not serve in this mode, and nothing on the boot path performs the repair on its own behalf. The refusal that names this act prints the exact command to run.")
 	flag.Parse()
+
+	// THE OPERATOR'S REPAIR, BEFORE ANYTHING ELSE IN THIS PROCESS (24SPILL-P29, gates/seal-repair).
+	//
+	// It is dispatched HERE — above the run directory's MkdirAll, the three boot sweeps, the capability
+	// registry and everything that binds — because a repair invocation must leave nothing behind but the one
+	// artefact it republishes. Placed lower it would create a `.run` beside whatever directory the operator
+	// happened to run it from, shred the staging and compute roots of a box that is not booting, and write a
+	// status ledger for a process that never serves. The act runs at the WORST moment of a deployment; it may
+	// not have side effects nobody asked for.
+	//
+	// It returns an exit status rather than calling log.Fatalf, because §3.5 requires the act to exit 0 when
+	// the repair is done — and "nothing to repair" is done.
+	if *repairCommitment != "" {
+		os.Exit(runCommitmentRepair(*repairCommitment, *missionKeyFile, *missionID, *seCustody))
+	}
 
 	if err := os.MkdirAll(*runDir, 0o755); err != nil {
 		log.Fatalf("scd: %v", err)
@@ -350,6 +366,13 @@ func main() {
 		var perr error
 		store, sealed, keyHalves, perr = provisionSealedStore(storePath, *missionKeyFile, *missionID, *seCustody)
 		if perr != nil {
+			// AND IF THERE IS A WAY BACK THAT KEEPS THE MISSION, THE BOX NAMES IT AS A COMMAND (24SPILL-P29,
+			// gates/seal-repair §3.5). It is printed BEFORE the refusal because log.Fatalf does not return, and
+			// that Fatalf line is frozen by two mutants (gates/L2.3 g-l23j-refusal-half-provisions requires it
+			// verbatim; gates/seal-absence g-abs-d replaces it) — so the act is emitted beside it rather than
+			// folded into it. ⭐ A REFUSAL THAT NAMES A CAUSE AND NO ACT IS HOW A FAIL-CLOSED BECOMES A BRICK,
+			// and r64's correction to that law is that naming an act is not the same as the act WORKING.
+			nameRepairAct(perr, *missionKeyFile, *missionID, *seCustody)
 			// Fail-closed: a mission we cannot seal is not served (no unsealed fallback — G-L23h guards this).
 			log.Fatalf("scd: provision sealed store (mission %q): %v", *missionID, perr)
 		}

@@ -236,6 +236,15 @@ builder's licence to sample.
   operator's log. **But the reason is one function, and nothing measures it.** ⭐ *A CENSUS CLEARS A NAME;
   ONLY A DRIVE CLEARS A BEHAVIOUR* — this is a behaviour, and `H-b68-5` already records that this unit's
   predicate excludes a path. Named for the round that widens it.
+- **`H-b69-10` — `H-b68-6`'s CLEARED PERIMETER IS HALF THE ACTUAL ONE, so I did not take the unblocked
+  reformat.** REVIEW r68 §3 discharged `H-b68-6` by measuring the rot perimeter of **three** `gofmt`-unclean
+  files (`seal_darwin.go`, `verbs_gate.go`, `verbs_prod.go`) across 81 mutants and clearing them.
+  `gofmt -e -l` over the tree today reports **six**: those three plus `eval/refusal.go`,
+  `packaging/scd-seal-e2e/main.go` and `packaging/se-persist-gate/main.go`. The clearance is sound for the
+  three it measured and says nothing about the other three, so a tree-wide `gofmt` is **not** the cleared
+  act. I have left all six alone: reformatting three files would land an unrelated diff in the same round as
+  a red gate I caused, and reformatting six would be doing an unmeasured act under a measured act's licence.
+  ⭐ *A CENSUS CLEARS A NAME; ONLY A DRIVE CLEARS A BEHAVIOUR*, and here the census's own membership moved.
 
 ## §6 🚨 HAND-BACK 1 of 2 — one mutant of `gates/seal-corpus` ROTTED, it is mine, and I have not touched it
 

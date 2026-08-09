@@ -24,6 +24,17 @@
 // WHAT THIS CANNOT SEE, said plainly: that a mutant which exists actually makes its gate RED. That is
 // `scripts/mutants.sh --apply-all`'s job and nothing here duplicates it. This gate observes only that
 // the index does not name teeth that are not there.
+//
+// FIXTURE REPOINTED r67 (2026-08-09), and the reason is recorded because this gate is FROZEN. The
+// "marked-and-noted" honest shape below used to cite `g-prov-a-hollow-200` / `g-prov-a-promote-on-failure`
+// — two of the four `.md` notes in `gates/provision/mutants/`. r67 replaced all four with runnable
+// `.sh`/`.gate` pairs, so those names stopped resolving to a recorded note and THIS GATE WENT RED ON ITS
+// OWN NEGATIVE CONTROL. It was right to: a fixture asserting "this shape is honest" over a referent that
+// has ceased to exist is the same defect the gate exists to catch, pointed at itself. The citation now
+// names `gates/operator-runtime`'s two surviving notes. NOTHING IS WEAKENED — all four violation shapes
+// and all three honest shapes are unchanged, and the marked-and-noted example is still a real pair of
+// `.md`-only names measured in the tree. ⭐ A GATE'S OWN FIXTURE IS A CITATION, AND A CITATION ROTS WHEN
+// ITS REFERENT MOVES. See REVIEW-r67 §4.
 package d0
 
 import (
@@ -85,7 +96,7 @@ func TestG08_IndexTeethResolveToRunnableMutants(t *testing.T) {
     obs --label "b" --want 5 --run 'TestB' --pkg ./gates/L2.2/ --teeth 'g-l22h-verify-noop: PROSE ONLY, ` + noTeethMarker + ` — 24MUT-P3'
     obs --label "c" --want 1 --run 'TestC' --pkg ./gates/L2.4/ --teeth '` + noTeethMarker + ` — 24MUT-P3'
     echo "== TRIPWIRES — unreachable-per-round (LIVE hardware / unbuilt) =="
-    echo "  parked -> provision/TestGProvA (LIVE) [g-prov-a-hollow-200, g-prov-a-promote-on-failure: ` + noTeethMarker + ` — 24MUT-P4]"
+    echo "  parked -> operator-runtime/TestGOPRTb (LIVE) [g-oprt-b-engage-noop, g-oprt-b-engage-skips-gatematch: ` + noTeethMarker + ` — 24MUT-P4]"
 `, false},
 	} {
 		problems := teethProblems(teethSpecs(c.body), runnable, recorded)

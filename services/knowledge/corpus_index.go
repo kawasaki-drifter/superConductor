@@ -121,6 +121,19 @@ type CorpusIndexFinding struct {
 	// Repaired is whether the rebuild took, RE-VERIFIED. False here never reaches a caller: a rebuild that
 	// does not verify is a refusal, not a finding.
 	Repaired bool
+	// Redeclared names the indexes whose DECLARATION — the sentence in sqlite_schema that says what the
+	// structure IS — was not the one this appliance defines, and which were therefore re-declared from the
+	// product's own schema and rebuilt from the attested corpus (24SPILL-P31, gates/corpus-schema).
+	//
+	// IT IS A STRICTLY LOUDER FACT THAN Diverged AND IT IS KEPT SEPARATE FOR THAT REASON. A diverged index
+	// is a structure this appliance defined whose CONTENT stopped matching; a re-declared one is a
+	// structure this appliance did not define at all, standing where the citing path resolves. Nothing an
+	// honest ingestion run or an honest seal cycle does produces the second.
+	//
+	// ⚠️ IT HOLDS PRODUCT CONSTANTS AND NEVER A STRING READ BACK OUT OF THE STORE. The substituted DDL text
+	// is deliberately not carried here — see corpus_schema.go's closing note and H-b71-4: this value
+	// reaches .run/scd.log, which is durable storage outside the seal.
+	Redeclared []string
 }
 
 // Operator is the sentence an operator reads on the morning this fires. Written once, here, beside the
@@ -130,7 +143,46 @@ type CorpusIndexFinding struct {
 // It says WHAT WAS FOUND, WHAT WAS DONE and WHAT IT MEANS, because CONTRACT.md §3.1 requires a repair to
 // report "that it found a divergence AND what it did about it". A line that said only "index rebuilt" would
 // satisfy the letter and destroy the point.
+//
+// IT COMPOSES UP TO TWO SENTENCES BECAUSE THERE ARE TWO CUSTODY FACTS AND THEY ARE NOT THE SAME NEWS
+// (24SPILL-P31, gates/corpus-schema). A DIVERGED index is a structure this appliance defined whose content
+// stopped matching the corpus. A RE-DECLARED one is a structure this appliance did not define at all,
+// standing exactly where the citing path resolves — a strictly louder fact, and the one an operator must
+// not have to infer from the other. Collapsing them into one line would tell an operator that the index
+// "diverged" when what actually happened is that somebody replaced its definition.
 func (f CorpusIndexFinding) Operator() string {
+	var parts []string
+	if len(f.Redeclared) > 0 {
+		parts = append(parts, f.redeclaredSentence())
+	}
+	if len(f.Diverged) > 0 {
+		parts = append(parts, f.divergedSentence())
+	}
+	return strings.Join(parts, " ")
+}
+
+// redeclaredSentence is 24SPILL-P31's half. ⚠️ Every name it interpolates is a PRODUCT CONSTANT — the
+// substituted declaration's own text is never composed in, because this sentence lands in .run/scd.log,
+// which is durable storage outside the seal (H-b69-9, H-b71-4).
+func (f CorpusIndexFinding) redeclaredSentence() string {
+	return fmt.Sprintf("CORPUS INDEX DECLARATION WAS NOT THIS APPLIANCE'S AND HAS BEEN RE-DECLARED "+
+		"(24SPILL-P31) — at %s, the sentence this store holds for the search index the citing path resolves "+
+		"through (%s) was not the one this appliance defines. THE STRUCTURE WAS DISCARDED AND RE-DECLARED "+
+		"from this build's own schema, then rebuilt from corpus_chunk — the table the APPLIANCE's declaration "+
+		"names, never the one the found declaration named — and the result was re-verified against both. "+
+		"WHAT THIS MEANS: the declaration decides what the index IS and which table it is checked against, so "+
+		"whoever writes it chooses which attested document answers a question — with genuine provenance on "+
+		"every chunk returned, and with the corpus digest, the record checkpoint and the mission generation "+
+		"all still true, because none of them covers a declaration. Writing it needs no mission key, no DEK "+
+		"and no decryption: either write access to the mission's scratch, or a substituted declaration inside "+
+		"the provisioning artefact, which needs no access to this box at all. This appliance put the "+
+		"structure back; it cannot undo the access, and it cannot tell you which of those two routes was "+
+		"used. CHECK THE PROVENANCE OF THE INGESTED CORPUS AS WELL AS THE BOX.",
+		f.Seam, strings.Join(f.Redeclared, ", "))
+}
+
+// divergedSentence is 24SPILL-P30's half, unchanged.
+func (f CorpusIndexFinding) divergedSentence() string {
 	shape := "the index is internally well-formed and simply describes a DIFFERENT corpus — which is the " +
 		"signature of something having WRITTEN it, not of a damaged file"
 	if !f.WellFormed {
@@ -260,6 +312,14 @@ func fts5Rebuild(ctx context.Context, db *sql.DB, table string) error {
 // A CLEAN STORE COSTS ONE PASS AND PRODUCES NO FINDING AND NO LOG LINE. The rebuild and the triage question
 // run only when the first check has already said no.
 func (s *Store) takeCorpusIndexCustody(ctx context.Context, seam string) error {
+	// ⭐ THE DECLARATION FIRST, AND THE ORDER IS THE WHOLE OF 24SPILL-P31 (gates/corpus-schema). Everything
+	// below asks the index questions, and every one of those questions is answered THROUGH the declaration
+	// this store happens to hold — including "which content table should I be compared against". A question
+	// asked through a declaration the attacker wrote is a question the attacker answers, honestly. So the
+	// structure is made this appliance's own BEFORE it is asked anything about its contents.
+	if serr := s.takeCorpusSchemaCustody(ctx, seam); serr != nil {
+		return serr
+	}
 	tables, err := fts5Tables(ctx, s.db)
 	if err != nil {
 		return err

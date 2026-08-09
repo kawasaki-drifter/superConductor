@@ -309,7 +309,15 @@ CREATE TABLE IF NOT EXISTS corpus_chunk (
 );
 -- FTS5 gives BM25 over exact tokens (part numbers, callsigns, IDs) — the lexical half of L2.5's
 -- funnel. The store provides the index; the dense+RRF+rerank funnel is L2.5.
-CREATE VIRTUAL TABLE IF NOT EXISTS corpus_fts USING fts5(text, content='corpus_chunk', content_rowid='rowid');
+--
+-- ⭐ THE DECLARATION IS SPLICED IN FROM corpusIndexDDL AND IS NOT WRITTEN OUT HERE (24SPILL-P31,
+-- gates/corpus-schema). This statement is not only what CREATES the structure the citing path resolves
+-- through; it is also what the appliance COMPARES the store's own stored declaration against at both
+-- custody seams, because an attacker who writes sqlite_schema chooses that declaration and no digest in
+-- this product covers it. A second hand-written copy of it would be free to drift, and a drifted
+-- authority does not fail open — it re-declares every honest mission back to a shape this product no
+-- longer creates, on every boot. One constant, spliced into the act that establishes it.
+` + corpusIndexDDL + `;
 
 -- Per-source locators (docs/02 L2.4 invariant (h); 24L24-F1/24L24-F3C). chunk↔provenance is many-to-many:
 -- dedup accumulates every contributing source onto one chunk (24L24-F1). The locator MUST follow — the same

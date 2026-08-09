@@ -19,11 +19,18 @@
 # G-COR-c and G-COR-d must NOT: nothing an honest mission does passes through the dropped return.
 set -eu
 
-perl -0pi -e 's#\n\t\Qreturn checkSealedCorpus(ctx, sealedPath, sdb, st)\E\n#\n\t_ = checkSealedCorpus(ctx, sealedPath, sdb, st)\n\treturn nil\n#s' \
+# ⚠️ ANCHOR RE-POINTED 2026-08-09 (REVIEW r70 §1, hand-back 1 of b69). The mutation is UNCHANGED in
+# substance; only the statement it replaces moved. b69 added the 24SPILL-P30 index custody call to
+# checkSealedMission, which HAS to run after the corpus comparison (a rebuild from an unchecked content table
+# launders a tamper), so `return checkSealedCorpus(...)` became `if err := checkSealedCorpus(...); err != nil
+# { return err }`. The builder measured, before reporting the rot, that the EQUIVALENT mutation applied by
+# hand reds TestGCorB and ONLY TestGCorB; the reviewer re-measured it after re-pointing (⭐ REPAIR A ROT BY
+# MEASURING THE PROPERTY, NEVER BY RE-POINTING A GREP ON FAITH — r46).
+perl -0pi -e 's#\n\tif err := \QcheckSealedCorpus(ctx, sealedPath, sdb, st)\E; err != nil \{\n\t\treturn err\n\t\}\n#\n\t_ = checkSealedCorpus(ctx, sealedPath, sdb, st)\n#s' \
     services/knowledge/seal_corpus.go
 
 # Verify against CODE.
-if grep -qF 'return checkSealedCorpus(ctx, sealedPath, sdb, st)' services/knowledge/seal_corpus.go; then
+if grep -qF 'if err := checkSealedCorpus(ctx, sealedPath, sdb, st); err != nil {' services/knowledge/seal_corpus.go; then
     echo "g-cor-b-the-corpus-verdict-is-computed-and-the-box-opens-anyway: mutation did not apply — the corpus verdict is still returned to the caller" >&2
     exit 1
 fi
@@ -47,6 +54,13 @@ fi
 # gates/seal-checkpoint and would tell this unit nothing about its own arm.
 if ! grep -qF 'if err := checkSealedRecord(ctx, sealedPath, sdb, st); err != nil {' services/knowledge/seal_corpus.go; then
     echo "g-cor-b-the-corpus-verdict-is-computed-and-the-box-opens-anyway: over-applied — the RECORD check's verdict was silenced too" >&2
+    exit 1
+fi
+# And the statement this anchor now sits ABOVE must survive. If a future re-point swallowed the 24SPILL-P30
+# index custody call along with the corpus return, this would be "two checks were deleted" and the arm would
+# be red for a reason that is not this mutant's.
+if ! grep -qF 'if err := st.takeCorpusIndexCustody(ctx, corpusIndexSeamOpen); err != nil {' services/knowledge/seal_corpus.go; then
+    echo "g-cor-b-the-corpus-verdict-is-computed-and-the-box-opens-anyway: over-applied — the 24SPILL-P30 index custody call went with the corpus return" >&2
     exit 1
 fi
 # And OpenSealed must still be asking the question at all.

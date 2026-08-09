@@ -58,8 +58,29 @@ var cDrivenReads = []string{"Retrieve", "Query", "VerifyRecord", "Append", "Inst
 
 // cNotAReadPath is the declared exception set, each with the reason it is not a read. A gate's exclusions
 // are written down or they are invisible.
+//
+// ⚠️ AN EXCLUSION MUST NOT LOOK CLEANER THAN IT IS. `CorpusIndexCustody`'s reason below is the honest answer
+// to THIS gate's question and is NOT the whole truth about the method — see H-b69-9 and the note under it.
 var cNotAReadPath = map[string]string{
 	"Close": "releases the handle; issues no query and scans no destination",
+
+	// Added 2026-08-09 (REVIEW r70 §1, hand-back 2 of b69). b69's 24SPILL-P30 fix put a new exported method
+	// on *knowledge.Store and THE CENSUS CLAUSE MADE THE NOISE IT WAS BUILT TO MAKE — this gate was RED, and
+	// the builder handed it back untouched rather than dodging it by moving the accessor onto *SealedStore.
+	// That is the channel working in both directions and it is recorded, not just accepted.
+	//
+	// ⚠️ AND THE REASON IS BOUNDED, DELIBERATELY. What this says is that G-CELL-c's POISON CANNOT REACH IT:
+	// there is no query and no Scan, so there is no destination for a stored cell to be composed into an
+	// error at. What it does NOT say is that no stored cell reaches target.log through this method —
+	// H-b69-9 measured that one does: CorpusIndexFinding.Diverged holds table names read from sqlite_schema
+	// and cmd/scd's reportCorpusIndex composes them into that same file, DELIBERATELY, not via a Scan error.
+	// The bound on that route is services/knowledge/corpus_index.go's `safeIdentifier` whitelist, and
+	// ⭐ A CENSUS CLEARS A NAME; ONLY A DRIVE CLEARS A BEHAVIOUR — nothing in this tree drives it. This gate's
+	// threat model is the composed-cell route and widening it here to cover a route it was not built for
+	// would be the reviewer greening a red gate by broadening a word. Carried instead as reviewer-lane work
+	// in REVIEW-r70 §5 (H-r70-1), where it can be gated rather than declared.
+	"CorpusIndexCustody": "returns a verdict held in memory; issues no query and scans no destination " +
+		"(NOT a claim that no stored cell reaches target.log through it — see H-b69-9 and the note above)",
 }
 
 type cPlant struct {

@@ -485,18 +485,33 @@ func (f CorpusIndexFinding) foreignSentence() string {
 		"itself: they are strings whoever did this chose, and this file is durable storage outside the seal. "+
 		"They are in the sealed store, which you still have. CHECK THE PROVENANCE OF THE INGESTED CORPUS AS "+
 		"WELL AS THE BOX.",
-		len(f.Foreign), what, f.Seam, strings.Join(sorted(f.Foreign), "; "), joinOrNone(sorted(f.Removed)), left)
+		len(f.Foreign), what, f.Seam, summarise(f.Foreign), summarise(f.Removed), left)
 }
 
-func sorted(in []string) []string {
-	out := append([]string(nil), in...)
-	sort.Strings(out)
-	return out
-}
-
-func joinOrNone(in []string) string {
+// summarise renders a list of descriptions with duplicates COLLAPSED AND COUNTED. It is not tidiness: a
+// single foreign fts5 index arrives as FIVE objects (the virtual table and its four shadow tables), all
+// rendered identically because none of their names may be composed in, and five copies of one sentence in
+// .run/scd.log is a line an operator skims past. Sorted so two boots of the same store read the same.
+func summarise(in []string) string {
 	if len(in) == 0 {
 		return "nothing"
 	}
-	return strings.Join(in, "; ")
+	count := map[string]int{}
+	var order []string
+	for _, s := range in {
+		if count[s] == 0 {
+			order = append(order, s)
+		}
+		count[s]++
+	}
+	sort.Strings(order)
+	out := make([]string, 0, len(order))
+	for _, s := range order {
+		if count[s] > 1 {
+			out = append(out, fmt.Sprintf("%d × %s", count[s], s))
+			continue
+		}
+		out = append(out, s)
+	}
+	return strings.Join(out, "; ")
 }

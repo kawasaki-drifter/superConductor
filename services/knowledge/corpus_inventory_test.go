@@ -212,3 +212,63 @@ func TestInventoryCustodyCatchesTheOneLineBypass(t *testing.T) {
 	}
 	t.Fatal("record_time is gone — docs/02 L2.2 requires the record's time window to be an indexed range scan")
 }
+
+// TestInventoryCustodyOnTheSHAPESCONTRACTSection5DoesNotDrive answers the question
+// gates/corpus-inventory/CONTRACT.md §5 asks out loud — "a second fts5 index, an R-Tree or a foreign table
+// with a corpus_-shaped name are NOT DRIVEN and are not claimed covered" — and REVIEW r71's H-b71-2, which
+// asks whoever fixes P32 to say what happens to an fts5 index the appliance never defined. MEASURED, not
+// reasoned: the arms drive an index and a statistics row, so everything here is outside what the gate sees.
+func TestInventoryCustodyOnTheSHAPESCONTRACTSection5DoesNotDrive(t *testing.T) {
+	for _, tc := range []struct {
+		name        string
+		ddl         []string
+		wantRemoved []string
+		wantFoundGE int
+	}{
+		{
+			name:        "a foreign TRIGGER on the corpus table",
+			ddl:         []string{`CREATE TRIGGER tr_hostile AFTER INSERT ON corpus_chunk BEGIN SELECT 1; END`},
+			wantRemoved: []string{"a trigger over corpus_chunk"},
+			wantFoundGE: 1,
+		},
+		{
+			name:        "a foreign VIEW",
+			ddl:         []string{`CREATE VIEW v_hostile AS SELECT * FROM corpus_chunk`},
+			wantRemoved: nil,
+			wantFoundGE: 1,
+		},
+		{
+			name: "a SECOND fts5 index the appliance never defined (H-b71-2)",
+			ddl: []string{`CREATE VIRTUAL TABLE corpus_fts2 USING fts5(text, content='corpus_chunk',
+			    content_rowid='rowid')`},
+			wantRemoved: nil,
+			wantFoundGE: 5, // the vtab plus its four shadow tables
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "work.db")
+			st, err := Open(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer func() { _ = st.Close() }()
+			seedOneChunk(t, st, "the valve rating is 301 psi")
+			mustExec(t, openRaw(t, path), tc.ddl...)
+
+			if err := st.takeCorpusInventoryCustody(context.Background(), corpusIndexSeamOpen); err != nil {
+				t.Fatalf("the custody REFUSED: %v", err)
+			}
+			finding, found := st.CorpusIndexCustody()
+			if !found {
+				t.Fatal("an object this appliance never defined was found and nobody was told")
+			}
+			if len(finding.Foreign) < tc.wantFoundGE {
+				t.Fatalf("found %v, want at least %d object(s)", finding.Foreign, tc.wantFoundGE)
+			}
+			if len(finding.Removed) != len(tc.wantRemoved) {
+				t.Fatalf("removed %v, want %v", finding.Removed, tc.wantRemoved)
+			}
+			t.Logf("OPERATOR: %s", finding.Operator())
+		})
+	}
+}

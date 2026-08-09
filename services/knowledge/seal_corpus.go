@@ -388,6 +388,15 @@ func digestField(h hash.Hash, tag byte, s string) {
 // would launder a tamper into the one structure a grounded answer resolves through — the attacker's corpus,
 // re-indexed by the appliance, and now findable.
 func checkSealedMission(ctx context.Context, sealedPath string, sdb *SealedDB, st *Store) error {
+	// ⭐ THE INVENTORY IS ASKED FIRST, AND THE ORDER IS THE WHOLE OF 24SPILL-P32 (gates/corpus-inventory).
+	// Everything below this line reads THROUGH the objects this store declares — the record walk, the corpus
+	// digest, and every question the index custody asks — and a covering index somebody else added over
+	// corpus_chunk is available to any query whose columns it covers, INCLUDING the digest that is supposed
+	// to notice. A check answered out of an object this appliance never defined is a check the attacker
+	// answered. It costs one scan of sqlite_schema against a constant, so it is O(schema) and adds no exit.
+	if err := st.takeCorpusInventoryCustody(ctx, corpusIndexSeamOpen); err != nil {
+		return fmt.Errorf("knowledge: sealed store %q: %w", sealedPath, err)
+	}
 	if err := checkSealedRecord(ctx, sealedPath, sdb, st); err != nil {
 		return err
 	}

@@ -134,6 +134,22 @@ type CorpusIndexFinding struct {
 	// is deliberately not carried here — see corpus_schema.go's closing note and H-b71-4: this value
 	// reaches .run/scd.log, which is durable storage outside the seal.
 	Redeclared []string
+
+	// Foreign and Removed are 24SPILL-P32's half (gates/corpus-inventory): the objects this store declared
+	// that this appliance never defined at all, and which of them were REMOVED because they could re-aim the
+	// citing path. See corpus_inventory.go — that is where they are computed and where the sentence for them
+	// is written.
+	//
+	// IT IS A STRICTLY LOUDER FACT AGAIN THAN Redeclared. A diverged index is a structure this appliance
+	// defined whose CONTENT stopped matching; a re-declared one is a structure whose DEFINITION was
+	// substituted; a foreign one was never this appliance's at all, and the appliance's checks of the first
+	// two are BLIND to it because both iterate a set the appliance itself defines.
+	//
+	// ⚠️ NEITHER HOLDS A NAME THE ATTACKER CHOSE. describeForeign renders each object as sqlite's own kind
+	// vocabulary over one of THIS APPLIANCE's table names, for H-b71-4's reason one unit on: this value
+	// reaches .run/scd.log, which is durable storage outside the seal.
+	Foreign []string
+	Removed []string
 }
 
 // Operator is the sentence an operator reads on the morning this fires. Written once, here, beside the
@@ -144,14 +160,22 @@ type CorpusIndexFinding struct {
 // report "that it found a divergence AND what it did about it". A line that said only "index rebuilt" would
 // satisfy the letter and destroy the point.
 //
-// IT COMPOSES UP TO TWO SENTENCES BECAUSE THERE ARE TWO CUSTODY FACTS AND THEY ARE NOT THE SAME NEWS
-// (24SPILL-P31, gates/corpus-schema). A DIVERGED index is a structure this appliance defined whose content
-// stopped matching the corpus. A RE-DECLARED one is a structure this appliance did not define at all,
-// standing exactly where the citing path resolves — a strictly louder fact, and the one an operator must
-// not have to infer from the other. Collapsing them into one line would tell an operator that the index
-// "diverged" when what actually happened is that somebody replaced its definition.
+// IT COMPOSES UP TO THREE SENTENCES BECAUSE THERE ARE THREE CUSTODY FACTS AND THEY ARE NOT THE SAME NEWS
+// (24SPILL-P30, -P31, -P32). A DIVERGED index is a structure this appliance defined whose content stopped
+// matching the corpus. A RE-DECLARED one is a structure whose DEFINITION was somebody else's. A FOREIGN one
+// was never this appliance's at all — an object nobody here declared, standing exactly where the citing path
+// resolves, which is the only one of the three that can make this box quote a sentence nobody ingested.
+// Each is strictly louder than the one before it, and an operator must not have to infer any of them from
+// another: collapsing them would say the index "diverged" when what actually happened is that somebody
+// added one.
+//
+// THE LOUDEST GOES FIRST. .run/scd.log is read under pressure and the foreign-object sentence is the one
+// that says a citation may already have been fabricated.
 func (f CorpusIndexFinding) Operator() string {
 	var parts []string
+	if len(f.Foreign) > 0 {
+		parts = append(parts, f.foreignSentence())
+	}
 	if len(f.Redeclared) > 0 {
 		parts = append(parts, f.redeclaredSentence())
 	}

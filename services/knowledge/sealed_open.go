@@ -185,6 +185,22 @@ func (s *SealedStore) ReopenCorpus(plaintextCorpusPath string) (served *Store, e
 		cleanStage()
 		return nil, fmt.Errorf("knowledge: reopen: open reopened working store: %w", err)
 	}
+	// ⭐ AND THE INVENTORY IS TAKEN CUSTODY OF BEFORE ANYTHING IS ATTESTED (OPEN-FINDINGS 24SPILL-P32,
+	// gates/corpus-inventory). This is the same order as the open seam and for the same reason: the objects
+	// a store DECLARES are read through by every check below, and an ingestion artefact is the cheapest reach
+	// this finding has — no scratch access, no live box, no mission key. ReopenCorpus copies the staged file
+	// byte-for-byte onto the working DB, so a covering index and a hostile statistics row travel through the
+	// promotion intact, and the corpus this promotion is about to attest would be digested through them.
+	//
+	// A FAILURE HERE IS A REFUSAL, fail-closed like every refusal above it — the old store is untouched and
+	// still serving. An artefact declaring objects this appliance cannot remove must not become the mission
+	// that answers out of them.
+	if ierr := st.takeCorpusInventoryCustody(ctx, corpusIndexSeamPromotion); ierr != nil {
+		_ = st.Close()
+		cleanStage()
+		return nil, fmt.Errorf("knowledge: reopen: %w", ierr)
+	}
+
 	// THE CORPUS ATTESTATION IS ESTABLISHED HERE, AND ONLY HERE (OPEN-FINDINGS 24SPILL-P28,
 	// gates/seal-corpus). This is the corpus's analogue of Append advancing Store.mark: the promotion is the
 	// corpus's one in-process writer, and it writes the whole table at once rather than a row at a time.

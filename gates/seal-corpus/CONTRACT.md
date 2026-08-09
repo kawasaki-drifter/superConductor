@@ -156,8 +156,15 @@ provisioning run the product has. It is GREEN at HEAD and it must STAY green.
   certified by nothing today. That is a hole in a different unit and it is not repaired by this one.
 - **`corpus_fts`.** The FTS index shadows `corpus_chunk`; an attestation over the chunk table says nothing
   about the index, and a retrieval funnel that consults the index first could serve a tampered token
-  ranking over an attested table. Stated, not gated: `gates/L2.2` owns the funnel and this unit must not
-  quietly become its second contract.
+  ranking over an attested table. Stated, not gated. ~~`gates/L2.2` owns the funnel and this unit must not
+  quietly become its second contract.~~ **CORRECTED r68 (change-log row 2) — that sentence was wrong in both
+  halves and it routed a live residual to a unit that does not hold it. `gates/L2.2`'s arms are record
+  append-only/tamper/DML plus `NoChunkWithoutProvenance`, nothing about retrieval, and its `CONTRACT.md`
+  never uses the word *funnel*; the funnel is `gates/L2.5`. THE RESIDUAL IS NOW OWNED BY
+  `gates/corpus-index` (`OPEN-FINDINGS` `24SPILL-P30`), where `G-IDX-a`/`-b` are RED at HEAD.** The prover
+  measured the residual live and stronger than stated here: an index-only write needs no consistency work at
+  all, leaves this unit's digest TRUE, and lets an attacker CHOOSE which attested document grounds a chosen
+  question — not merely rank it.
 - **THE `corpus_chunk_source` LOCATORS.** The per-source spans (`docs/02` L2.4 invariant (h)) are the other
   half of a citation and the same attack reaches them. The arms below attest TEXT and EXTENT; a fix that
   covers the chunk table and not its locator table would pass here and mis-cite. Stated so the next round
@@ -194,4 +201,5 @@ provisioning run the product has. It is GREEN at HEAD and it must STAY green.
 
 | # | Date | Change | Reason |
 |---|------|--------|--------|
+| 2 | 2026-08-09 | **§5 bullet 2's routing of the `corpus_fts` residual CORRECTED, and the residual re-homed to `gates/corpus-index`.** No arm, no assertion and no constraint changed — this is prose that was a CITATION, and the citation was false. | ⭐ **A GATE'S OWN PROSE IS A CITATION, AND A CITATION ROTS WHEN ITS REFERENT MOVES** (r67). `OPEN-FINDINGS` `24SPILL-P30` (prover pass 99 §1) measured both halves of the sentence false: `gates/L2.2` has no retrieval arm and never says *funnel*, and the funnel is `gates/L2.5`, whose arms are RRF arithmetic over supplied inputs. **So the effect of this bullet was to hand a live residual, in writing and with the authority of a frozen contract, to a unit that could not act on it — `24SPILL-P27`'s *axis that fell between owners*, except deliberate.** The reviewer's error, recorded rather than quietly rewritten: the original text is struck through, not deleted. |
 | 1 | 2026-08-09 | Unit authored, gate-first, all arms frozen. `G-COR-a`/`-b` RED at HEAD; `G-COR-c`/`-d` GREEN. | `OPEN-FINDINGS` `24SPILL-P28` (prover pass 97 §2), REVIEWER lane. One reviewer decision is recorded so it can be contested: **§3.1** freezes that the attested value may not be read from the working database at seal time. That forecloses the cheapest shape — a digest taken at `Seal` — and the builder's own stated obstacle (`H-b64-4`: no in-process writer maintains a corpus mark) is exactly the difficulty that decision refuses to route around. A builder who believes the seal-time digest is defensible should contest §3.1 in a `REPORT`, not satisfy §2 and leave §3.1 unmentioned. **§5** states the where-does-the-evidence-live residual as open rather than choosing the storage, because choosing it here would be this reviewer designing the fix. |

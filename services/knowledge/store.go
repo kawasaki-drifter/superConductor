@@ -578,6 +578,23 @@ func (s *Store) Retrieve(ctx context.Context, q RetrieveQuery) ([]Chunk, error) 
 		q.TopK = MaxLimit
 	}
 
+	// ⭐ AND THE SET OF OBJECTS THIS STORE DECLARES IS TAKEN CUSTODY OF HERE, BEFORE THE QUESTION IS ASKED
+	// (OPEN-FINDINGS 24SPILL-P33, gates/corpus-live). ⭐ A CHECK AT THE SEAM IS A CLAIM ABOUT THE SEAM, NOT
+	// ABOUT THE MISSION: 24SPILL-P32's custody was called from the two BOOTS and from nowhere else, and
+	// docs/00 §1's box "runs dark" — it does not reboot between the plant and the next question. A covering
+	// index added over corpus_chunk while this mission is up is answered out of INSTEAD OF the rows, so the
+	// same live handle that served the truth a second earlier serves a genuine chunk id, under a genuine
+	// provenance, carrying text that is in no document this box holds. See corpus_live.go for the
+	// measurement, for why the cheap schema-cookie gate is deliberately NOT taken, and for the window this
+	// does not close.
+	//
+	// IT IS BEFORE BOTH ARMS BECAUSE BOTH ARMS ARE FORGED BY IT, and the library arm is the cheaper of the
+	// two (its ORDER BY id is served by the foreign index's own first column, so it needs no statistics row
+	// at all). It costs one scan of sqlite_schema against a product constant — O(schema), not O(corpus).
+	if err := s.takeCorpusInventoryCustodyAtRead(ctx); err != nil {
+		return nil, err
+	}
+
 	var (
 		rows *sql.Rows
 		err  error

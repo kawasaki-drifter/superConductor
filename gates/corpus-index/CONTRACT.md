@@ -215,6 +215,23 @@ STAY green.
 - **THE CONFIDENTIALITY DIRECTION.** Nothing here is about the corpus LEAKING; integrity only.
 - **THE ATTACKER INSIDE THE PROMOTION WINDOW.** `H-b68-1`'s race is unchanged by anything here and is not
   re-gated.
+- **🚨 AND §6.5's THIRD OWED MUTANT IS NOT WRITTEN, FOR A REASON THAT IS NOT "IT IS HARD" (added r70).** A
+  mutant replacing `fts5Tables`'s enumeration with the literal `corpus_fts` passes ALL FIVE arms, and the
+  builder said so (`REPORT` §6.5 #3). **The reviewer considered an arm that would red it — plant a second
+  fts5 index on the working scratch and require the appliance to take custody of it too — AND REFUSED TO
+  WRITE IT, because it would have frozen the WRONG ANSWER into the tree.** `OPEN-FINDINGS` `24SPILL-P31`
+  (filed against this unit's fix the same day) measures that an attacker who writes `sqlite_schema` chooses
+  the DECLARATION the class is enumerated from; its `P-a` is that *the structure the citing path resolves
+  through must be one the appliance DEFINED, not one it FOUND*. An arm here demanding that the appliance
+  adopt-and-repair a structure it did NOT define is the opposite of that, and would have to be repealed by
+  the very next round. **AND UNDER THAT ANSWER THE MUTANT STOPS DESCRIBING A DEFECT:** if the appliance
+  defines the structure instead of finding it, a fix naming `corpus_fts` and a fix enumerating the class
+  converge — the too-narrow direction only exists while the enumeration is the thing standing between the
+  citing path and an attacker-written schema. **So it is not deferred and not quietly dropped: it is
+  answered at `gates/corpus-schema`, and the answer is that it dissolves there.** ⭐ **RE-ROUTE THE RESIDUAL
+  BEFORE RE-STATING IT** — `24SPILL-P30`'s own `P-c`, applied to this contract rather than to the one it was
+  written about. **This is the reviewer conceding a mutant it cannot write; the builder's `REPORT` §6.5 #3
+  said the same thing first and was right.**
 
 ## §6 The obligations this contract puts on the builder's REPORT
 
@@ -238,4 +255,5 @@ STAY green.
 
 | # | Date | Change | Reason |
 |---|------|--------|--------|
+| 2 | 2026-08-09 | **ACCEPTANCE (REVIEW r70 §3). Two changes to FROZEN arms, both recorded because §4 of the protocol requires it and both found by the mutant pass rather than by reading.** (a) **`G-IDX-e` ADDED** — an arm on `Store.CorpusIndexCustody()`, both halves (an honest mission reports NOTHING; an attacked one reports the structure, the act and a sentence naming it). §6.5 pre-declared that the silent-repair mutant might be unreddable and asked the builder to say so plainly; it did (`H-b69-5`), and it was right — §3.1, the ONE constraint this contract puts on the fix's shape, was the one clause nothing executed. §4 admits a gate added at acceptance when the acceptance exposes a hole in the protocol, and this is that case. The builder named the arm before the reviewer did. (b) **`G-IDX-b`'s ATTACK STRENGTHENED from a move to a SWAP** — the old act deleted two index entries and re-inserted ONE, so it *did* change the index's extent, while the arm's own failure text told the reader that "this act changed no row count anywhere, so an attestation of the index's EXTENT would pass it". MEASURED FALSE by §6.5's first owed mutant: under the old act the extent check caught the repoint and every arm stayed green. §2 P2's asymmetry is the entire reason this arm runs separately from `G-IDX-a` and nothing drove it. The swap is strictly stronger and the extent is now measured, not asserted. ⭐ **A GATE'S OWN PROSE IS A CITATION** — the reviewer's error. | Mutant pass: **4/4 RED**, arms **5/5 green**. §6.5's third owed mutant (covers `corpus_fts` by name, leaves the class open) is **NOT written and NOT reddable here** — see §5's new final bullet. |
 | 1 | 2026-08-09 | Unit authored, gate-first, all arms frozen. `G-IDX-a`/`-b` RED at HEAD; `G-IDX-c`/`-d` GREEN. | `OPEN-FINDINGS` `24SPILL-P30` (prover pass 99 §1), REVIEWER lane. Two reviewer decisions are recorded so they can be contested: **§3.1** freezes that a repair may not be silent while explicitly permitting the rebuild shape the finding itself calls defensible — the reviewer is refusing to choose the mechanism and refusing to allow the intrusion signal to be lost with it; and **§5 bullet 2** deliberately gates MEMBERSHIP rather than RANK, which is strictly weaker than the defect the prover measured, for a stated reason. A builder who thinks §3.1's no-silence rule is unbuildable at this layer should contest it in a `REPORT` rather than satisfy §2 and leave §3.1 unmentioned — that is what the b68 REPORT did with `gates/seal-corpus` §3.1 and it is the channel working. |

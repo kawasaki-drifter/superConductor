@@ -72,21 +72,35 @@ launder exactly what `24SPILL-P27` closed. Repairable is only where the companio
    - `g-br-b` / `g-br-c` self-check counts of `\tct, err := artefact.ReadWhole(sealedPath, bound)` and
      `\tbound, ok := availableBytes(filepath.Dir(workPath))` **within `seal_db.go`** → the repair's own
      bounded read lives in a NEW file and must not reuse those spellings.
-3. [ ] `services/knowledge/seal_repair.go` — the marker + the repair, with a TOTAL decision table.
-4. [ ] Mark the two repairable rows inside `checkSealGeneration`'s existing arms (no signature change, no
+3. [x] `services/knowledge/seal_repair.go` — the marker + the repair, with a TOTAL decision table.
+4. [x] Mark the two repairable rows inside `checkSealGeneration`'s existing arms (no signature change, no
        new import) and the `readSealCommitment` failure at `OpenSealedDB` (no anchor line touched).
-5. [ ] Split `publishSealCommitment`'s write half so the repair can publish a BARE pre-P27 sentinel for a
+5. [x] Split `publishSealCommitment`'s write half so the repair can publish a BARE pre-P27 sentinel for a
        store that carries no generation, without loosening `encodeCommitment`'s gen ≥ 1 refusal.
-6. [ ] `cmd/scd`: the `-repair-mission-commitment` flag, the repair runner, the `SC-REPAIR-ACT:` composer.
-7. [ ] `go build ./...`, `go vet ./...`, my own throwaway tests.
-8. [ ] `go test -tags gate -count=1 -p 1 ./gates/seal-repair/...` → all four arms.
-9. [ ] Regression, in this order (they are the ones this fix can break):
+6. [x] `cmd/scd`: the `-repair-mission-commitment` flag, the repair runner, the `SC-REPAIR-ACT:` composer.
+7. [x] `go build ./...`, `go vet ./...`, my own throwaway tests.
+8. [x] `go test -tags gate -count=1 -p 1 ./gates/seal-repair/...` → all four arms.
+9. [x] Regression, in this order (they are the ones this fix can break):
        `gates/seal-generation`, `gates/seal-absence`, `gates/seal-checkpoint`, `gates/bounded-read`,
        `gates/L2.3`, `gates/provision-dek`, `gates/zeroize-staging`, `gates/rest-plaintext`, `gates/D0`.
-10. [ ] **ROT CHECK — the law says every fix is a candidate rot event.** `--verify-applies` ONE UNIT PER
+10. [x] **ROT CHECK — the law says every fix is a candidate rot event.** `--verify-applies` ONE UNIT PER
         INVOCATION over a COMMITTED tree for every unit whose mutants patch a file this round touched.
-11. [ ] `REPORT-24SPILL-P29-builder.md` with CONTRACT §6's five obligations answered, especially §6.4 (the
+11. [x] `REPORT-24SPILL-P29-builder.md` with CONTRACT §6's five obligations answered, especially §6.4 (the
         laundering residual, re-asked AFTER the fix).
+
+## OUTCOME
+
+`gates/seal-repair` **4/4** (`ok 59.828s`); regression + `gates/D0` (`ok 306.187s`) + `go test ./...` all
+green; `--exam-residue` clean before and after. Committed `a1ea3c91`. Report:
+`REPORT-24SPILL-P29-builder.md`.
+
+🚨 **THE ROT CHECK FOUND ELEVEN, AND NONE OF THEM ARE MINE.** `24SPILL-P27` rotted every mutant in
+`gates/seal-absence` (6/6) and `gates/seal-checkpoint` (5/5) — 0 rotted at `dc60fd57` (pre-P27), 11 at
+`0932ec38` (r65's HEAD, before my round), 11 at `a1ea3c91` (mine). Two signature widenings: the `g-abs-*`
+self-checks grep the two-argument `publishSealCommitment(s.sealedPath, s.key)` and the `g-chk-*` mutations
+target the two-parameter `encodeSealEnvelope(cp, dbImage)`. **REVIEWER's file; reported, not repaired.**
+See `REPORT` §5 — including why the loop could not see it (`--verify-applies` was asked of the one unit
+whose mutants cannot have rotted).
 
 ## HOLES
 

@@ -78,7 +78,6 @@ func (k *MissionKey) destroy() {
 	k.buf = nil
 }
 
-
 // Encrypt seals plaintext under the mission key with AES-256-GCM (authenticated). The
 // random nonce is prepended.
 func Encrypt(key *MissionKey, plaintext []byte) ([]byte, error) {
@@ -129,4 +128,3 @@ func Decrypt(key *MissionKey, ciphertext []byte) ([]byte, error) {
 	})
 	return out, err
 }
-

@@ -23,9 +23,9 @@ import (
 // SealedStore is a knowledge Store plus its sealed-at-rest backing and RAM scratch.
 type SealedStore struct {
 	*Store
-	sealed      *SealedDB
-	key         *MissionKey
-	scratchDir  string
+	sealed     *SealedDB
+	key        *MissionKey
+	scratchDir string
 	// scratchStop detaches the RAM disk and reports whether it managed to; nil if none, and set to nil
 	// once it has SUCCEEDED. That is not tidiness: Zeroize is reachable twice on one mission (an operator
 	// who re-fires zeroize, and cryptoshred calling Destroy on a half whose mission is already destroyed),
@@ -89,9 +89,17 @@ func (s *SealedStore) InstallAnchorKey(key []byte) error {
 func (s *SealedStore) ReopenCorpus(plaintextCorpusPath string) (served *Store, err error) {
 	ctx := context.Background()
 
-	// EVERY exit, which is why it is a defer and not a call before each `return nil, …`: this function has
-	// seven RETURNS, six added one at a time as fail-closed refusals were built, and the defect being fixed
-	// is precisely that a destruction enumerated per-exit is short by whichever exit is added next.
+	// EVERY exit, which is why it is a defer and not a call before each `return nil, …`: this function's
+	// refusals were added ONE AT A TIME as fail-closed paths were built, and the defect being fixed is
+	// precisely that a destruction enumerated per-exit is short by whichever exit is added next.
+	//
+	// ⚠️ THE COUNT THAT USED TO STAND HERE — "seven RETURNS, six added one at a time" — IS DELIBERATELY GONE,
+	// and the reason is this comment's own thesis turned on itself. 24SPILL-P28 added another refusal above
+	// (the promoted corpus could not be attested); the defer covered it with nobody touching the defer, which
+	// is the property working, and the SENTENCE went stale in the same commit, which is the property's own
+	// prose failing to hold. A number here is a claim that has to be re-derived by every future editor and is
+	// checked by nothing — *comments are not evidence* — so what is asserted is the invariant that does not
+	// rot: whatever exit this function takes, including the unwinding one, the destruction runs.
 	//
 	// AND THE EXIT IT WAS SHORT BY WAS NOT A RETURN AT ALL (24COST-P1). Recovering here is what makes the
 	// rest of this defer mean anything: `err = survived` below writes to a NAMED RETURN, and a named return

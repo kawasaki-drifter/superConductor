@@ -43,7 +43,15 @@ fi
 
 # Over-application. Every other half of the fix must be intact: this mutant changes WHICH value Seal
 # attests and nothing else.
-if ! grep -qF 'pt, err = encodeSealEnvelope(mark, pt); err != nil {' services/knowledge/seal_db.go; then
+# ⚠️ REPAIRED r66 (H-r46-1, found by REPORT-24SPILL-P29-builder.md §5). This read
+# `grep -qF 'pt, err = encodeSealEnvelope(mark, pt); err != nil {'`; 24SPILL-P27 widened the encoder to
+# `encodeSealEnvelope(mark, marked, next, pt)` so the literal stopped matching, and ALL FIVE MUTANTS OF THIS
+# UNIT REPORTED ROTTED over a Seal that frames the checkpoint perfectly.
+# ⭐ IT IS THE OVER-APPLY SELF-CHECK THAT ROTS, NOT THE MUTATION. The repair measures THE PROPERTY — the
+# checkpoint `mark` is among the things Seal hands the envelope encoder — and is deliberately
+# ORDER- AND ARITY-INDEPENDENT, so the next parameter this envelope grows cannot rot it again.
+if ! perl -0ne 'exit(!(/encodeSealEnvelope\(([^)]*)\)/ && $1 =~ /(?:^|[\s,])mark(?:[\s,]|$)/))' \
+        services/knowledge/seal_db.go; then
     echo "g-chk-d-the-checkpoint-is-minted-once-and-never-maintained: over-applied — the checkpoint is no longer framed into the sealed plaintext" >&2
     exit 1
 fi

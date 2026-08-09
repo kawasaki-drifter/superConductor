@@ -22,29 +22,41 @@
 # whole reason this arm was added to a frozen unit.
 set -eu
 
-# ⚠️ THE LINE BREAK AND ITS INDENT LIVE OUTSIDE \Q...\E. The `\n%s` in the middle of the pattern is
-# DIFFERENT: that one is inside the Go string literal, so the source really does contain a backslash and an
-# `n`, and \Q quoting the backslash is what makes it match. Both spellings appear in one pattern here, which
-# is exactly the trap.
-perl -0pi -e 's#\Q"same as for an absent one — refuse, never degrade to open (24SPILL-P24).\n%s", path, derr, sealedPath,\E\n\t\t\t\QcommitmentRecoveryRoute(sealedPath))\E#"same as for an absent one — refuse, never degrade to open (24SPILL-P24)", path, derr, sealedPath)#s' \
+# ⚠️ REPAIRED r66 (H-r46-1), AND THE SHAPE OF THE DEFECT CHANGED UNDER IT — this is recorded rather than
+# papered over, because it is the only honest thing to do with a rotted mutant.
+#
+# BEFORE 24SPILL-P27 this function carried four refusals and each appended `commitmentRecoveryRoute` for
+# itself, so the shippable regression was ONE of four losing its act and the mutation stripped exactly one.
+# P27 split the reading out as `readSealCommitment` — which deliberately carries NO route, because it now
+# has two callers in opposite states — and left `missionWasSealedHere` as a four-line wrapper that attaches
+# the route ONCE for all of them. So the four-site class is now a ONE-SITE class, the old pattern matches
+# nothing, and a per-branch regression is no longer a shape this code can take.
+#
+# WHAT IS UNCHANGED IS THE PROPERTY (⭐ A REFUSAL THAT NAMES A CAUSE AND NO ACT IS HOW A FAIL-CLOSED BECOMES
+# A BRICK) AND THE PLAUSIBILITY: the wrapper's single line is now the whole of 24SPILL-P26's fix, which
+# makes losing it in a rebase cheaper than it was before, not dearer. What IS weaker is the mutant's second
+# claim — it can no longer show the exam catching a class LOSING ONE MEMBER, because there is no longer more
+# than one member. That is noted in REVIEW-r66 as owed, not silently dropped.
+perl -0pi -e 's#\t\t\Qreturn false, fmt.Errorf("%w\n%s", err, commitmentRecoveryRoute(sealedPath))\E\n#\t\treturn false, err\n#s' \
     services/knowledge/seal_commitment.go
 
 # Verify against CODE. The refusal must still be there — the mutant removes the ACT, not the refusal — and
-# it must no longer carry the route.
-if ! grep -qF 'does not open under this mission'"'"'s "+' services/knowledge/seal_commitment.go; then
+# it must no longer carry the route. The fragment is chosen to lie WHOLLY ON ONE SOURCE LINE: P27's reflow
+# split "does not open under this mission's key" across a Go string concatenation, which is what broke the
+# check that used to stand here.
+if ! grep -qF 'It was either sealed under a different mission, or it was tampered with' services/knowledge/seal_commitment.go; then
     echo "g-abs-e-the-tampered-commitment-refusal-names-no-act: mutation broke the wrong thing — the does-not-decrypt refusal itself must survive" >&2
     exit 1
 fi
-if ! grep -qF 'refuse, never degrade to open (24SPILL-P24)", path, derr, sealedPath)' services/knowledge/seal_commitment.go; then
-    echo "g-abs-e-the-tampered-commitment-refusal-names-no-act: mutation did not apply — the does-not-decrypt branch still ends with a recovery route" >&2
+if ! grep -qF 'return false, err' services/knowledge/seal_commitment.go; then
+    echo "g-abs-e-the-tampered-commitment-refusal-names-no-act: mutation did not apply — the wrapper still attaches a recovery route" >&2
     exit 1
 fi
-# Counted, not matched. `commitmentRecoveryRoute(sealedPath))` appears at four call sites before this
-# mutation and must appear at three after it — a bare -qF would report success on the three survivors and
-# certify a mutation that never landed (H-r10-1's COUNT COLLISION class). The `))` is deliberate: it counts
-# CALL SITES and not the definition line or the doc comment above it.
-if [ "$(grep -cF 'commitmentRecoveryRoute(sealedPath))' services/knowledge/seal_commitment.go)" != "3" ]; then
-    echo "g-abs-e-the-tampered-commitment-refusal-names-no-act: mutation did not apply cleanly — expected exactly three surviving recovery-route call sites, so either nothing landed or more than one branch was stripped" >&2
+# Counted, not matched (H-r10-1's COUNT COLLISION class): every call site of the route must be gone, and the
+# `))` is deliberate — it counts CALL SITES and not the definition line or the doc comment above it. If a
+# future round re-splits the attachment across branches, this count goes back above zero and says so.
+if [ "$(grep -cF 'commitmentRecoveryRoute(sealedPath))' services/knowledge/seal_commitment.go)" != "0" ]; then
+    echo "g-abs-e-the-tampered-commitment-refusal-names-no-act: mutation did not apply cleanly — a refusal on this path still names the act" >&2
     exit 1
 fi
 

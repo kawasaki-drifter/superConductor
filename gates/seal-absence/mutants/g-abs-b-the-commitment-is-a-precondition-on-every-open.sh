@@ -52,7 +52,14 @@ fi
 # 3. Seal must still publish, or a first provision would leave no commitment and this mutant would refuse
 #    nothing at all — green for the wrong reason, which is the failure mode a mutant exists to make
 #    impossible.
-if ! grep -qF 'publishSealCommitment(s.sealedPath, s.key)' services/knowledge/seal_db.go; then
+# ⚠️ REPAIRED r66 (H-r46-1, and it is REPORT-24SPILL-P29-builder.md §5 that found it). This read
+# `grep -qF 'publishSealCommitment(s.sealedPath, s.key)'`; 24SPILL-P27 widened the call to
+# `(s.sealedPath, s.key, next)` and the trailing `)` made the two-argument literal stop being a substring,
+# so this check accused a Seal that publishes perfectly and ALL SIX MUTANTS OF THIS UNIT REPORTED ROTTED.
+# ⭐ IT IS THE OVER-APPLY SELF-CHECK THAT ROTS, NOT THE MUTATION — so the repair MEASURES THE PROPERTY (the
+# seal path calls the publisher) instead of re-pointing the grep at today's argument list, which would rot
+# again at the next parameter.
+if ! grep -qE '(^|[^[:alnum:]_])publishSealCommitment\(' services/knowledge/seal_db.go; then
     echo "g-abs-b-the-commitment-is-a-precondition-on-every-open: over-applied — Seal no longer publishes the commitment, so the precondition can never fire" >&2
     exit 1
 fi

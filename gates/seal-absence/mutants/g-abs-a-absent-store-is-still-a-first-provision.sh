@@ -52,7 +52,14 @@ if ! grep -qF '_ = os.Remove(workPath)' services/knowledge/seal_db.go; then
 fi
 # 3. The PUBLISH side is a different file and a different arm's subject. If it went too, this mutant would
 #    be two defects wearing one name and G-ABS-a's red would not say which.
-if ! grep -qF 'publishSealCommitment(s.sealedPath, s.key)' services/knowledge/seal_db.go; then
+# ⚠️ REPAIRED r66 (H-r46-1, and it is REPORT-24SPILL-P29-builder.md §5 that found it). This read
+# `grep -qF 'publishSealCommitment(s.sealedPath, s.key)'`; 24SPILL-P27 widened the call to
+# `(s.sealedPath, s.key, next)` and the trailing `)` made the two-argument literal stop being a substring,
+# so this check accused a Seal that publishes perfectly and ALL SIX MUTANTS OF THIS UNIT REPORTED ROTTED.
+# ⭐ IT IS THE OVER-APPLY SELF-CHECK THAT ROTS, NOT THE MUTATION — so the repair MEASURES THE PROPERTY (the
+# seal path calls the publisher) instead of re-pointing the grep at today's argument list, which would rot
+# again at the next parameter.
+if ! grep -qE '(^|[^[:alnum:]_])publishSealCommitment\(' services/knowledge/seal_db.go; then
     echo "g-abs-a-absent-store-is-still-a-first-provision: over-applied — Seal no longer publishes the commitment, which is a DIFFERENT mutation" >&2
     exit 1
 fi

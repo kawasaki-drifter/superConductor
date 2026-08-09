@@ -22,7 +22,12 @@ set -eu
 
 # The whole body of encodeSealEnvelope is replaced by a pass-through. `.*?\n}` stops at the first line-start
 # closing brace — every brace INSIDE the function is tab-indented, so this cannot run past the function.
-perl -0pi -e 's#\Qfunc encodeSealEnvelope(cp recordCheckpoint, dbImage []byte) ([]byte, error) {\E.*?\n\}#func encodeSealEnvelope(cp recordCheckpoint, dbImage []byte) ([]byte, error) {\n\treturn dbImage, nil\n}#s' \
+# ⚠️ REPAIRED r66 (H-r46-1). Both the MUTATION and its did-it-apply check spelled the encoder's signature
+# out in full; 24SPILL-P27 widened it to `(cp recordCheckpoint, marked bool, gen int64, dbImage []byte)` and
+# the mutation silently stopped landing — the worst of the two failure modes, because a mutation that does
+# not apply certifies nothing while still being counted. The signature line is now CAPTURED and re-emitted
+# rather than retyped, so the encoder may grow any parameter it likes and this still replaces its body.
+perl -0pi -e 's#(^func encodeSealEnvelope\([^\n]*\{\n).*?\n\}#${1}\treturn dbImage, nil\n}#sm' \
     services/knowledge/seal_checkpoint.go
 
 # Verify against CODE. The magic prefix is what a checkpoint-carrying plaintext IS; if it is still being
@@ -31,7 +36,7 @@ if grep -qF 'out = append(out, sealEnvelopeMagic...)' services/knowledge/seal_ch
     echo "g-chk-a-the-seal-attests-nothing: mutation did not apply — the envelope still writes the checkpoint magic" >&2
     exit 1
 fi
-if ! grep -qF 'func encodeSealEnvelope(cp recordCheckpoint, dbImage []byte) ([]byte, error) {' services/knowledge/seal_checkpoint.go; then
+if ! grep -qE '^func encodeSealEnvelope\(.*\) \(\[\]byte, error\) \{$' services/knowledge/seal_checkpoint.go; then
     echo "g-chk-a-the-seal-attests-nothing: mutation did not apply — the encoder's signature was lost, so this is a compile failure and not a measured defect" >&2
     exit 1
 fi
@@ -53,7 +58,11 @@ if ! grep -qF 'return recordLossRefusal(sealedPath, attested, extent)' services/
 fi
 # The DECODER must be intact: the mutant's claim is that a reader which would happily accept a checkpoint is
 # never given one. If the decoder had gone too, the red would be ambiguous between the two halves.
-if ! grep -qF 'func decodeSealEnvelope(pt []byte) (cp recordCheckpoint, carried bool, dbImage []byte, err error) {' services/knowledge/seal_checkpoint.go; then
+# The DECODER must be intact. Measured as the property it names — it still returns the checkpoint, whether
+# the frame it reads carries it and the image beneath it — and not as a retyped return list, which is the
+# spelling that rotted here.
+if ! perl -0ne 'my $r = /^func decodeSealEnvelope\(pt \[\]byte\) \(([^)]*)\)/m ? $1 : ""; exit(!($r =~ /cp recordCheckpoint/ && $r =~ /carried bool/ && $r =~ /dbImage \[\]byte/))' \
+        services/knowledge/seal_checkpoint.go; then
     echo "g-chk-a-the-seal-attests-nothing: over-applied — the decoder was disturbed; only the ENCODER may change" >&2
     exit 1
 fi

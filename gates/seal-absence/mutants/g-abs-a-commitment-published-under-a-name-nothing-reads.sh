@@ -30,9 +30,23 @@ if ! grep -qF 'path := sealedPath + ".mission-commitment"' services/knowledge/se
     echo "g-abs-a-commitment-published-under-a-name-nothing-reads: mutation did not apply — the publish still uses commitmentPathFor" >&2
     exit 1
 fi
-if [ "$(grep -cF 'path := commitmentPathFor(sealedPath)' services/knowledge/seal_commitment.go)" != "1" ]; then
-    echo "g-abs-a-commitment-published-under-a-name-nothing-reads: the READ side is not where this mutant needs it — expected exactly one" >&2
-    echo "  remaining commitmentPathFor call site (missionWasSealedHere's). A mutation that moved both spellings is not this defect." >&2
+# ⚠️ REPAIRED r66 (H-r46-1). This counted `path := commitmentPathFor(sealedPath)` and required exactly ONE
+# survivor. 24SPILL-P27 split the reader out as `readSealCommitment` and 24SPILL-P29 split the write half out
+# as `publishCommitmentPlaintext` — and the builder's comment above that split QUOTES the anchor line to
+# explain why it must stay put, so the literal now appears three times (one comment, one write, one read) and
+# twice after the mutation. ⭐ A COUNT OVER A LITERAL COUNTS COMMENTS TOO. The property was never an
+# arithmetic one: it is that THE WRITE MOVED AND THE READ DID NOT, so it is measured inside the reader's own
+# body, where a doc comment cannot reach it.
+if ! perl -0ne 'exit(!(/^func readSealCommitment\b.*?\n\}/sm && $& =~ /commitmentPathFor\(sealedPath\)/))' \
+        services/knowledge/seal_commitment.go; then
+    echo "g-abs-a-commitment-published-under-a-name-nothing-reads: the READ side is not where this mutant needs it —" >&2
+    echo "  readSealCommitment must still compute its path through commitmentPathFor. A mutation that moved BOTH" >&2
+    echo "  spellings is not this defect: the point of this mutant is the DIVERGENCE between writer and reader." >&2
+    exit 1
+fi
+# And exactly one writer moved — measured on the mutated name, which no comment in the tree carries.
+if [ "$(grep -cF 'path := sealedPath + ".mission-commitment"' services/knowledge/seal_commitment.go)" != "1" ]; then
+    echo "g-abs-a-commitment-published-under-a-name-nothing-reads: the mutation landed at more than one site" >&2
     exit 1
 fi
 
@@ -46,7 +60,14 @@ if ! grep -qF 'if _, lerr := os.Lstat(path); lerr != nil {' services/knowledge/s
 fi
 # 2. The publish must still be CALLED from Seal, and still be the whole temp-then-rename write: a mutation
 #    that stopped the write happening at all is g-abs-a's sibling wearing this name.
-if ! grep -qF 'publishSealCommitment(s.sealedPath, s.key)' services/knowledge/seal_db.go; then
+# ⚠️ REPAIRED r66 (H-r46-1, and it is REPORT-24SPILL-P29-builder.md §5 that found it). This read
+# `grep -qF 'publishSealCommitment(s.sealedPath, s.key)'`; 24SPILL-P27 widened the call to
+# `(s.sealedPath, s.key, next)` and the trailing `)` made the two-argument literal stop being a substring,
+# so this check accused a Seal that publishes perfectly and ALL SIX MUTANTS OF THIS UNIT REPORTED ROTTED.
+# ⭐ IT IS THE OVER-APPLY SELF-CHECK THAT ROTS, NOT THE MUTATION — so the repair MEASURES THE PROPERTY (the
+# seal path calls the publisher) instead of re-pointing the grep at today's argument list, which would rot
+# again at the next parameter.
+if ! grep -qE '(^|[^[:alnum:]_])publishSealCommitment\(' services/knowledge/seal_db.go; then
     echo "g-abs-a-commitment-published-under-a-name-nothing-reads: over-applied — Seal no longer publishes at all" >&2
     exit 1
 fi

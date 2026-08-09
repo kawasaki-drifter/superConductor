@@ -21,18 +21,36 @@
 # G-ABS-c must go RED.
 set -eu
 
-perl -0pi -e 's#(func missionWasSealedHere.*?)return false, nil#${1}return true, nil#s' \
+# ⚠️ REPAIRED r66 (H-r46-1). This mutated `(func missionWasSealedHere.*?)return false, nil`. 24SPILL-P27
+# SPLIT that function in two — the reading is now `readSealCommitment`, returning a `commitmentReading`, and
+# `missionWasSealedHere` is a four-line wrapper that attaches the absent-store route — so `return false, nil`
+# no longer exists anywhere in the file and the mutation silently stopped landing. THE PROPERTY IS UNCHANGED
+# and it is not a spelling: THE ONE ANSWER THAT PERMITS A COLD OPEN IS DESTROYED. It is now expressed at the
+# branch that actually produces that answer, and the mutant is stronger for it — the wrapper propagates
+# `r.present`, so both callers see it.
+perl -0pi -e 's#(\Q// Both halves absent: no ciphertext, and no record that there ever was any. A genuinely new box.\E\n\t\t)\Qreturn commitmentReading{}, nil\E#${1}return commitmentReading{present: true}, nil#s' \
     services/knowledge/seal_commitment.go
 
-# Verify against CODE: positive evidence of absence is no longer expressible by this function. It has
-# exactly one (false, nil) return by construction — that is the property the doc comment claims and the
-# only route to a cold open — so counting it is measuring the property, not matching a line.
-if [ "$(grep -cF 'return false, nil' services/knowledge/seal_commitment.go)" != "0" ]; then
-    echo "g-abs-c-an-absent-commitment-is-read-as-a-sealed-mission: mutation did not apply — missionWasSealedHere can still report positive evidence of absence" >&2
+# Verify against CODE: positive evidence of absence is no longer expressible. `commitmentReading{}, nil` is
+# the ONLY (absent, no-error) answer the reader has — every other return either carries `present: true` or an
+# error — so counting it to zero is measuring the property, not matching a line.
+if [ "$(grep -cF 'return commitmentReading{}, nil' services/knowledge/seal_commitment.go)" != "0" ]; then
+    echo "g-abs-c-an-absent-commitment-is-read-as-a-sealed-mission: mutation did not apply — the reader can still report positive evidence of absence" >&2
     exit 1
 fi
-if ! grep -qF 'return true, nil' services/knowledge/seal_commitment.go; then
+if ! grep -qF 'return commitmentReading{present: true}, nil' services/knowledge/seal_commitment.go; then
     echo "g-abs-c-an-absent-commitment-is-read-as-a-sealed-mission: mutation did not apply — the ENOENT branch does not report a sealed mission" >&2
+    exit 1
+fi
+# The comment is LEFT THERE on purpose (see the header) and must be verified to still sit over the mutated
+# line: a self-check that read it would report a working first provision over a function that refuses one.
+if ! grep -qF 'A genuinely new box.' services/knowledge/seal_commitment.go; then
+    echo "g-abs-c-an-absent-commitment-is-read-as-a-sealed-mission: the lying comment was removed, so this mutant no longer tests docs/04 #5" >&2
+    exit 1
+fi
+# And the wrapper must still PROPAGATE the reading, or the absent-store caller would never see the lie.
+if ! grep -qF 'return r.present, nil' services/knowledge/seal_commitment.go; then
+    echo "g-abs-c-an-absent-commitment-is-read-as-a-sealed-mission: over-applied — missionWasSealedHere no longer reports what the reader read" >&2
     exit 1
 fi
 
@@ -52,7 +70,11 @@ fi
 # that accuses correct code is worse than none (REPORT-24SEAL-P5 H-2, the builder's, and it was right);
 # this one paid for the same lesson a second time, and the fix is to measure against the file, not the
 # sentence as it reads in the error message.
-for sentence in 'could not be examined' 'demonstrably exists is never an absence' 'does not open under this mission'; do
+# ⚠️ 'does not open under this mission' REPAIRED r66: 24SPILL-P27's rewrap split that sentence across a Go
+# string concatenation ("...does not open under " + "this mission's key..."), so it lies on NO single line —
+# which is the exact trap this loop's own comment above describes, sprung a second time by a reflow rather
+# than by a first draft. The replacement fragment is chosen the same way: wholly on one source line.
+for sentence in 'is UNKNOWN — and only positive ' 'demonstrably exists is never an absence' 'It was either sealed under a different mission, or it was tampered with'; do
     if ! grep -qF "${sentence}" services/knowledge/seal_commitment.go; then
         echo "g-abs-c-an-absent-commitment-is-read-as-a-sealed-mission: over-applied — the refusal containing '${sentence}' was disturbed" >&2
         exit 1

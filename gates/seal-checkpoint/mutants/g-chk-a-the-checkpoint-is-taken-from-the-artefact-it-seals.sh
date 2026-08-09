@@ -51,7 +51,15 @@ fi
 # Over-application, measured as properties. This mutant's claim is that the defect is ENTIRELY in where the
 # attested value comes from; every other half of the fix must be found intact, or G-CHK-a's red would be a
 # different mutant's red arriving under this name.
-if ! grep -qF 'pt, err = encodeSealEnvelope(mark, pt); err != nil {' services/knowledge/seal_db.go; then
+# ⚠️ REPAIRED r66 (H-r46-1, found by REPORT-24SPILL-P29-builder.md §5). This read
+# `grep -qF 'pt, err = encodeSealEnvelope(mark, pt); err != nil {'`; 24SPILL-P27 widened the encoder to
+# `encodeSealEnvelope(mark, marked, next, pt)` so the literal stopped matching, and ALL FIVE MUTANTS OF THIS
+# UNIT REPORTED ROTTED over a Seal that frames the checkpoint perfectly.
+# ⭐ IT IS THE OVER-APPLY SELF-CHECK THAT ROTS, NOT THE MUTATION. The repair measures THE PROPERTY — the
+# checkpoint `mark` is among the things Seal hands the envelope encoder — and is deliberately
+# ORDER- AND ARITY-INDEPENDENT, so the next parameter this envelope grows cannot rot it again.
+if ! perl -0ne 'exit(!(/encodeSealEnvelope\(([^)]*)\)/ && $1 =~ /(?:^|[\s,])mark(?:[\s,]|$)/))' \
+        services/knowledge/seal_db.go; then
     echo "g-chk-a-the-checkpoint-is-taken-from-the-artefact-it-seals: over-applied — Seal no longer frames the checkpoint into the plaintext" >&2
     exit 1
 fi
@@ -63,7 +71,12 @@ if ! grep -qF 's.mark, s.markKnown = recordCheckpoint{Count: nextSeq, Tail: rowH
     echo "g-chk-a-the-checkpoint-is-taken-from-the-artefact-it-seals: over-applied — the record writer no longer advances the in-memory mark; the mark must still be MAINTAINED, it must simply not be the value the seal attests" >&2
     exit 1
 fi
-if ! grep -qF 'cp, carried, dbImage, cerr := decodeSealEnvelope(pt)' services/knowledge/seal_db.go; then
+# ⚠️ REPAIRED r66 (H-r46-1). This read `grep -qF 'cp, carried, dbImage, cerr := decodeSealEnvelope(pt)'`;
+# 24SPILL-P27 threaded the generation through the same envelope and the reopen now destructures FIVE values.
+# The property is that the reopen DECODES THE ENVELOPE and binds the checkpoint out of it — not how many
+# other things travel in the same frame — so it is measured that way and cannot rot at the next value.
+if ! perl -0ne 'exit(!(/^\s*([\w, ]+):=\s*decodeSealEnvelope\(pt\)/m && $1 =~ /(?:^|[\s,])cp(?:[\s,])/))' \
+        services/knowledge/seal_db.go; then
     echo "g-chk-a-the-checkpoint-is-taken-from-the-artefact-it-seals: over-applied — the decrypt no longer splits the checkpoint off the plaintext" >&2
     exit 1
 fi

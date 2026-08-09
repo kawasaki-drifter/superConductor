@@ -21,16 +21,50 @@
 # Verified against CODE: the mutated line is Append's BeginTx wrapper, matched on its full statement text,
 # and the sentinel's definition and all six refusals are asserted still present afterwards — if the
 # mutation had removed one instead, the RED would attribute to the opposite defect.
+#
+# 🚨 RE-AUTHORED 2026-08-09 (REVIEW r70 §2) BECAUSE THIS MUTANT WAS VACUOUS AND HAD BEEN FOR 241 COMMITS.
+# It mutated the BeginTx wrapper ALONE. `2cf103d3` (24REC-P9, the pinned write connection) put a wrapper
+# EARLIER in Append — `knowledge: append connection %q` — and every one of this gate's three non-verdict
+# failure cases (cancelled context, past deadline, closed store) now fails THERE and returns before BeginTx
+# is ever called. Measured: under the old mutation all three logged `not a verdict, correctly untagged:
+# knowledge: append connection …` and the gate reported PASS.
+#
+# ⭐ A MUTANT ROTS WHEN THE PATH TO IT MOVES, NOT ONLY WHEN ITS TEXT DOES — and `--verify-applies` CANNOT
+# SEE THAT: the anchored text was still present and still applied, for 241 commits, while the mutation had
+# stopped being reachable by anything the gate drives. Only `--apply-all` sees it.
+#
+# The repair widens the mutation to BOTH wrappers on the pre-transaction path, which is what "tag the append
+# path" would actually look like, and adds a PERIMETER CENSUS below: if a THIRD `knowledge: append …`
+# wrapper appears, this mutant refuses to apply rather than going quietly vacuous a third time.
 set -eu
 f=services/knowledge/store.go
 c=services/knowledge/record_chain.go
 
 probe='		return fmt.Errorf("knowledge: append tx %q: %w", e.ID, err)'
+connprobe='		return fmt.Errorf("knowledge: append connection %q: %w", e.ID, err)'
 n="$(grep -cF -- "${probe}" "${f}" || true)"
 if [ "${n}" -ne 1 ]; then
     echo "g-l22j-every-append-failure-is-tagged: expected exactly one BeginTx wrapper in ${f}; found ${n}." >&2
     echo "    Append has been reshaped — re-author this mutant against it rather than letting it apply to" >&2
     echo "    something else." >&2
+    exit 1
+fi
+nc="$(grep -cF -- "${connprobe}" "${f}" || true)"
+if [ "${nc}" -ne 1 ]; then
+    echo "g-l22j-every-append-failure-is-tagged: expected exactly one write-connection wrapper in ${f};" >&2
+    echo "    found ${nc}. That wrapper is the one this gate's non-verdict cases actually reach, and this" >&2
+    echo "    mutant is vacuous without it." >&2
+    exit 1
+fi
+# THE PERIMETER CENSUS. This mutant is only as good as its claim to cover the failure paths the gate's
+# non-verdict cases traverse. Two wrappers precede the transaction body today; a THIRD would be a new early
+# exit this mutation does not tag, and the gate would go green while claiming to have been tested.
+nw="$(grep -c 'fmt\.Errorf("knowledge: append ' "${f}" || true)"
+if [ "${nw}" -ne 2 ]; then
+    echo "g-l22j-every-append-failure-is-tagged: Append's pre-transaction error wrappers number ${nw}, not 2." >&2
+    echo "    A wrapper has been ADDED or REMOVED, so this mutation no longer covers every path the gate's" >&2
+    echo "    non-verdict cases take — which is exactly how it went vacuous for 241 commits (REVIEW r70 §2)." >&2
+    echo "    Re-author against the current shape; do not widen this census to make it pass." >&2
     exit 1
 fi
 nref="$(grep -c 'ErrRecordUnattested' "${c}" || true)"
@@ -42,8 +76,18 @@ fi
 
 perl -0pi -e '
   s/\t\treturn fmt\.Errorf\("knowledge: append tx %q: %w", e\.ID, err\)\n/\t\t\/\/ A caller cannot act on a failure it cannot classify: tag the append path so cmd\/scd sees it.\n\t\treturn fmt.Errorf("knowledge: append tx %q: %w: %w", e.ID, ErrRecordUnattested, err)\n/;
+  s/\t\treturn fmt\.Errorf\("knowledge: append connection %q: %w", e\.ID, err\)\n/\t\treturn fmt.Errorf("knowledge: append connection %q: %w: %w", e.ID, ErrRecordUnattested, err)\n/;
 ' "${f}"
 
+if grep -qF -- "${connprobe}" "${f}"; then
+    echo "g-l22j-every-append-failure-is-tagged: the write-connection wrapper is unchanged — the half of" >&2
+    echo "    this mutation the gate's non-verdict cases actually reach did not apply." >&2
+    exit 1
+fi
+if ! grep -q 'knowledge: append connection %q: %w: %w' "${f}"; then
+    echo "g-l22j-every-append-failure-is-tagged: the widened connection wrapper was NOT inserted." >&2
+    exit 1
+fi
 if grep -qF -- "${probe}" "${f}"; then
     echo "g-l22j-every-append-failure-is-tagged: the wrapper is unchanged — the mutation did not apply," >&2
     echo "    and an unapplied mutant that reports success is the defect this exam exists to catch" >&2

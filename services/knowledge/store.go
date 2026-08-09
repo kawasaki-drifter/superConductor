@@ -91,6 +91,16 @@ type Store struct {
 	corpusMu    sync.Mutex
 	corpusCP    corpusCheckpoint
 	corpusKnown bool
+
+	// WHAT TAKING CUSTODY OF THE CITING PATH'S INDEX FOUND (24SPILL-P30, gates/corpus-index), or nil when it
+	// found nothing — which is the ordinary state and means the index agreed with the attested corpus.
+	//
+	// A VALUE ON THE STORE AND NOT A LOCAL, because ⭐ A VERDICT COMPUTED IS NOT A VERDICT PUBLISHED: the
+	// divergence is found in services/knowledge and the only channel an operator reads is in cmd/scd, so a
+	// finding that did not outlive the function that computed it would be the silent repair
+	// gates/corpus-index/CONTRACT.md §3.1 forbids. Its own mutex for corpusMu's reason one field up.
+	indexMu      sync.Mutex
+	indexFinding *CorpusIndexFinding
 }
 
 // Open opens (creating if absent) the one file. sqlite-vec + FTS5 + R-Tree in a single file is the

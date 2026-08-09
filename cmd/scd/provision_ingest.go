@@ -199,6 +199,12 @@ func (s *server) handleProvisionIngest(w http.ResponseWriter, r *http.Request) {
 			// this process has never verified — and a boot-time-only attestation would leave it unchecked
 			// for the rest of the run. Re-asked here, at the only other seam where the pointer moves.
 			s.attestRecord(r.Context(), newStore)
+			// 24SPILL-P30: and the citing path's index verdict swaps with the store too. The promotion took
+			// custody of the search index that arrived inside the SEPARATE ingestion program's artefact; if
+			// that index did not agree with the corpus it indexes, it was rebuilt and the operator hears so
+			// here. A boot-time-only report would never see this seam at all, and this is the seam where a
+			// corpus this process did not write arrives.
+			s.reportCorpusIndex(newStore)
 		}
 		if rerr != nil {
 			if newStore == nil {

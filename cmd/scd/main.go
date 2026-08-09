@@ -192,6 +192,43 @@ func (s *server) attestRecord(ctx context.Context, st *knowledge.Store) {
 	s.recordFault.Store(nil)
 }
 
+// reportCorpusIndex IS THE CONSUMER OF THE CITING PATH'S INDEX VERDICT (OPEN-FINDINGS 24SPILL-P30,
+// gates/corpus-index/CONTRACT.md §6.3). ⭐ A VERDICT COMPUTED IS NOT A VERDICT PUBLISHED.
+//
+// services/knowledge finds the divergence and repairs it, at the two seams where this process takes custody
+// of a corpus. §3.1 of that contract permits the repair and forbids it being SILENT — so without this
+// function the fix would satisfy all four of that unit's arms and destroy the one fact the operator most
+// needs: that something which was not this appliance wrote to their mission's scratch. That is the cheapest
+// green available on this finding, and it is refused here rather than argued about.
+//
+// IT IS CALLED AT EVERY SEAM WHERE A STORE BECOMES THE SERVED STORE, beside attestRecord and for the same
+// reason that one is: the cold boot below, and the provision/ingest swap. A boot-time-only report would miss
+// every divergence an ingested artefact carries in, on a box not expected to restart.
+//
+// WHY A LOG LINE. `docs/07` §3's endpoint table is the frozen wire and `docs/07` opens by forbidding the
+// invention of product API, so a served field is not the builder's to add; `.run/scd.log` is what this file
+// already calls "the ONLY channel on a box with no terminal" (recordEnvelope, above), and §3.1 admits an
+// operator log line by name. ⚠️ It is weaker than this finding deserves and the weakness is recorded as
+// H-b69-1 rather than left looking like a decision.
+//
+// IT DOES NOT REFUSE A SURFACE, and that is the difference between this and publishRecordFault. A record
+// that does not attest is still broken while it is served, so recordBacked refuses the surfaces that would
+// serve it as fact. This index HAS BEEN PUT RIGHT — the corpus the box cites is once again the corpus it
+// attested — so refusing would deny an operator a working appliance over damage that is already repaired.
+// What survives the repair is the ACCESS, which no refusal here undoes and which is what the sentence says.
+func (s *server) reportCorpusIndex(st *knowledge.Store) {
+	if st == nil {
+		return
+	}
+	// The ordinary state is `false` — the index agreed with the attested corpus and there is nothing to
+	// tell anybody. A line on every boot would be noise that trains an operator to skip the one that matters.
+	finding, found := st.CorpusIndexCustody()
+	if !found {
+		return
+	}
+	log.Printf("scd: %s", finding.Operator())
+}
+
 // recordBacked refuses a surface while the served record does not attest — this is the ACT half of
 // 24REC-P5 fix property 1 (*a production path calls VerifyRecord AND ACTS ON ITS ERROR*). A detector whose
 // error is swallowed is worth exactly what a detector with no caller is worth.
@@ -408,6 +445,12 @@ func main() {
 	// whose chain is broken, whose rows were removed under a surviving anchor, or whose anchor was dropped
 	// is refused on the surfaces that would otherwise serve it as fact (recordBacked).
 	s.attestRecord(context.Background(), store)
+
+	// 24SPILL-P30: AND TELL THE OPERATOR IF THE CITING PATH'S INDEX HAD TO BE PUT RIGHT. The open of a sealed
+	// mission has already checked, repaired and re-verified it (services/knowledge, gates/corpus-index); this
+	// is where that verdict reaches a human. Beside attestRecord because both are the same act — the
+	// appliance saying what it found when it picked this store up.
+	s.reportCorpusIndex(store)
 
 	// Q2 (24PROV-P1): how a provision/ingest reopens the SERVED store in THIS process. A SEALED mission
 	// re-seals the ingested corpus into its at-rest store (the seal survives the swap) and shreds the

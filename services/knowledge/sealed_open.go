@@ -215,6 +215,29 @@ func (s *SealedStore) ReopenCorpus(plaintextCorpusPath string) (served *Store, e
 	}
 	st.adoptCorpusMark(promoted)
 
+	// AND THE CITING PATH'S INDEX IS TAKEN CUSTODY OF IN THE SAME BREATH (24SPILL-P30, gates/corpus-index).
+	// The corpus is attested one line up; this is the structure a grounded answer actually resolves THROUGH,
+	// and it arrives inside the same operator-supplied artefact, written by the same separate program.
+	//
+	// IT IS BELOW adoptCorpusMark FOR checkSealedMission'S REASON: a rebuild reads corpus_chunk, so the rows
+	// it rebuilds from must be the rows this promotion just attested — not rows that arrived afterwards.
+	//
+	// ⚠️ AND THE SENTENCE IT PUBLISHES IS NOT THE OPEN SEAM'S SENTENCE, deliberately. Here the index came out
+	// of an artefact a SEPARATE PROGRAM wrote (docs/02 L2.4, G2.2b), so a divergence says the ingestion run
+	// did not leave a matching index — a provisioning-quality fact. At the open seam nothing should have
+	// touched the structures under the seal, so the same divergence says a writer reached the scratch. Same
+	// detector, two meanings, and publishRecordFault's own comment is why they are not collapsed: the remedy
+	// differs and the operator has no terminal to ask with.
+	//
+	// A FAILURE HERE IS A REFUSAL, fail-closed like every refusal above it — the old store is untouched and
+	// still serving. A promotion whose index cannot be made to agree with its own corpus must not become the
+	// mission that answers out of it.
+	if ierr := st.takeCorpusIndexCustody(ctx, corpusIndexSeamPromotion); ierr != nil {
+		_ = st.Close()
+		cleanStage()
+		return nil, fmt.Errorf("knowledge: reopen: %w", ierr)
+	}
+
 	// Re-arm the record anchor MAC key so the carried record stays AUTHENTICATED (no silent downgrade). This
 	// also re-persists the keyed marker + genesis anchor on the fresh store (24REC-P3); carryRecord then
 	// overwrites the genesis with the real carried anchor.

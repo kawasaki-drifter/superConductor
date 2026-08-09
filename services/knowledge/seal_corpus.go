@@ -381,11 +381,23 @@ func digestField(h hash.Hash, tag byte, s string) {
 // seal is a mission whose audit trail is gone; a store whose corpus was rewritten is a mission whose ground
 // truth is wrong. Both refuse, and when both are true the operator should be told about the irrecoverable
 // one.
+// THE INDEX IS ASKED LAST, AND THE ORDER IS THE WHOLE REASON IT MAY REPAIR RATHER THAN REFUSE (24SPILL-P30,
+// gates/corpus-index/CONTRACT.md §3.1). takeCorpusIndexCustody rebuilds the citing path's search index FROM
+// corpus_chunk, so it may not run until checkSealedCorpus has put corpus_chunk beside the seal's own
+// attestation of it and refused on any disagreement. Rebuilding an index from an UNCHECKED content table
+// would launder a tamper into the one structure a grounded answer resolves through — the attacker's corpus,
+// re-indexed by the appliance, and now findable.
 func checkSealedMission(ctx context.Context, sealedPath string, sdb *SealedDB, st *Store) error {
 	if err := checkSealedRecord(ctx, sealedPath, sdb, st); err != nil {
 		return err
 	}
-	return checkSealedCorpus(ctx, sealedPath, sdb, st)
+	if err := checkSealedCorpus(ctx, sealedPath, sdb, st); err != nil {
+		return err
+	}
+	if err := st.takeCorpusIndexCustody(ctx, corpusIndexSeamOpen); err != nil {
+		return fmt.Errorf("knowledge: sealed store %q: %w", sealedPath, err)
+	}
+	return nil
 }
 
 // checkSealedCorpus compares what the sealed store ATTESTED about its corpus against the corpus it decrypted

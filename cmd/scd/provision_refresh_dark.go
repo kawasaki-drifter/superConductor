@@ -16,7 +16,21 @@ import (
 // atomicity"). Token-gated. The incoming loadout is written to a temp path and VALIDATED by the exact
 // production loader (inference.LoadManifest — parses + rejects empty/malformed); only on success is it
 // atomically renamed over the live loadout. A malformed loadout is REFUSED and the previous loadout
-// survives intact — never a half-swapped portfolio. Refused once the provisioning window is closed (dark).
+// survives intact — never a half-swapped portfolio.
+//
+// ⚠️ IT IS NOT GATED ON THE DARK TRANSITION, AND THIS SENTENCE REPLACES ONE THAT SAID IT WAS. The comment
+// used to end "Refused once the provisioning window is closed (dark)". No such refusal exists here or in
+// handleProvisionDark below, and none may be added: G-PROV-c (gates/provision) drives a post-dark refresh
+// and REQUIRES 200. Dark is the environmental RESTING STATE (docs/00, docs/02 L5.1) and no document gives
+// it a server-side behavioural effect; an earlier implementation did close a provisioning window here and
+// that was corrected on 2026-07-27, which is what the mutant recorded against that gate reproduces.
+//
+// THE CODE WAS RIGHT AND THE COMMENT DESCRIBED THE DEFECT ITS OWN GATE FORBIDS (REVIEW-r67 §5), which is a
+// standing invitation to a future reader to "fix" the code to match its documentation. It is worth this
+// many lines because the only thing that would catch that edit — G-PROV-c — is `//go:build gate &&
+// livegate` and runs ONLY on hardware, so on every ordinary exam run there is nothing between the invitation
+// and the regression. docs/04 #5 is the antipattern with no mechanical check; this is it, aimed at a
+// behaviour the product deliberately removed.
 func (s *server) handleProvisionRefresh(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)

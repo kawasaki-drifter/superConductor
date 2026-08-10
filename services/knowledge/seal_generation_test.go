@@ -325,6 +325,7 @@ func TestTheUpgradePathOpensAndMintsItsFirstGeneration(t *testing.T) {
 			st.adoptCorpusMark(corpusExtentOf(t, st))
 			sdb.bindRecordMark(st.recordMark)
 			st.adoptRecordMark(mark)
+			sdb.bindImageFoldIn(st.imageFoldIn)
 			if cerr := st.Close(); cerr != nil {
 				t.Fatalf("close the working store: %v", cerr)
 			}
@@ -462,6 +463,7 @@ func TestATornSealServesAndTheNextSealConverges(t *testing.T) {
 	st.adoptCorpusMark(corpusExtentOf(t, st))
 	sdb.bindRecordMark(st.recordMark)
 	st.adoptRecordMark(mark)
+	sdb.bindImageFoldIn(st.imageFoldIn)
 	if cerr := st.Close(); cerr != nil {
 		t.Fatalf("close: %v", cerr)
 	}
@@ -490,13 +492,19 @@ func TestASealWithNoRecordMarkStillCarriesItsGeneration(t *testing.T) {
 	if err != nil {
 		t.Fatalf("SETUP: %v", err)
 	}
-	// NO bindRecordMark and NO bindCorpusMark: this is the wiring fault, staged exactly.
+	// NO bindRecordMark, NO bindCorpusMark and NO bindImageFoldIn: this is the wiring fault, staged exactly.
 	//
-	// BOTH HALVES ARE READ OUT OF THE ONE REPORT (24SPILL-P28). A seal makes two claims about the mission it
-	// is encrypting, and they are carried in two separate variables joined at the end precisely so that
-	// losing both is reported as losing both: an operator told about the record and not about the corpus has
-	// been told half of what happened, and the ordinary way that goes wrong is one `err =` overwriting
-	// another. Asserted here rather than trusted, because that is the shape the assignment would take.
+	// EVERY HALF IS READ OUT OF THE ONE REPORT (24SPILL-P28). A seal makes three claims about the mission it
+	// is encrypting, and they are carried in separate variables joined at the end precisely so that
+	// losing all of them is reported as losing all of them: an operator told about the record and not about
+	// the corpus has been told part of what happened, and the ordinary way that goes wrong is one `err =`
+	// overwriting another. Asserted here rather than trusted, because that is the shape the assignment
+	// would take.
+	//
+	// ⚠️ THE THIRD CLAIM WAS ADDED BY 24SPILL-P37 AND THIS ASSERTION WAS NOT. Until this line, the test
+	// asserted two of three and passed — a fixture whose own stated law had outgrown it. Measured at
+	// 72147b87, before the assertion was added: the fold-in sentence was already in the report and nothing
+	// read it.
 	sealErr := sdb.Seal()
 	if sealErr == nil {
 		t.Fatalf("a seal with neither mark bound reported nothing — the fault is invisible")
@@ -507,6 +515,10 @@ func TestASealWithNoRecordMarkStillCarriesItsGeneration(t *testing.T) {
 	if !strings.Contains(sealErr.Error(), "NO CORPUS ATTESTATION") {
 		t.Fatalf("a seal with no bound corpus mark did not report the corpus half — the two reports share one "+
 			"return and the second one was lost: %v", sealErr)
+	}
+	if !strings.Contains(sealErr.Error(), "NO WAL CHECKPOINT WAS TAKEN") {
+		t.Fatalf("a seal with no bound fold-in did not report that the image was never made whole "+
+			"(24SPILL-P37) — three reports share one return and the third one was lost: %v", sealErr)
 	}
 
 	reopened, rerr := openAt(t, dir, sealed, key)
@@ -555,6 +567,7 @@ func TestGenerationsAdvanceAcrossSeals(t *testing.T) {
 		st.adoptCorpusMark(corpusExtentOf(t, st))
 		sdb.bindRecordMark(st.recordMark)
 		st.adoptRecordMark(recordCheckpoint{Count: int64(cycle), Tail: "t"})
+		sdb.bindImageFoldIn(st.imageFoldIn)
 		if cerr := st.Close(); cerr != nil {
 			t.Fatalf("cycle %d: close: %v", cycle, cerr)
 		}

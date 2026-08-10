@@ -135,6 +135,7 @@ func TestAMissionSealedBeforeThisFixStillOpens(t *testing.T) {
 	}
 	sdb.bindRecordMark(st.recordMark)
 	sdb.bindCorpusMark(st.corpusMark)
+	sdb.bindImageFoldIn(st.imageFoldIn)
 	if ccerr := st.Close(); ccerr != nil {
 		t.Fatalf("close the working store: %v", ccerr)
 	}

@@ -1,0 +1,45 @@
+#!/bin/sh
+# 24EXAM-P1 ENFORCEMENT — make the exam-residue check RUN, not be remembered.
+#
+# The failure this closes (third occurrence, 2026-08-10): an interrupted exam strands a `temp-mutant`
+# commit, and a later HONEST commit lands on top of it under an honest message, burying it. `git status`
+# stays clean over the loss; only `--exam-residue` and the gate can see it, and nothing ran them between
+# the strand and the burial. `drive.sh` checks once at round-start, so a strand created MID-round (a
+# builder exam) is buried by a later role (the prover) before the next check.
+#
+# This hook runs the check on EVERY honest commit, so a residue cannot be buried:
+#   - Exam temp-mutant commits use `git commit --no-verify` (scripts/mutants.sh:91) and NEVER reach this
+#     hook, so the mutant machinery is untouched.
+#   - A deliberate residue REPAIR also commits with `--no-verify` (the operator's conscious bypass).
+#   - Every other commit — the roles, the loop, a person — is refused while a residue is un-dismissed.
+#
+# Fail OPEN on a detector error (rc 2), loudly: a runner that cannot answer is a broken repo, not a
+# residue, and blocking all commits over a tooling fault is the very defect drive.sh records at its guard.
+
+root="$(git rev-parse --show-toplevel 2>/dev/null)" || exit 0
+[ -f "${root}/scripts/mutants.sh" ] || exit 0
+
+out="$(sh "${root}/scripts/mutants.sh" --exam-residue 2>&1)"; rc=$?
+
+if [ "${rc}" -eq 1 ]; then
+  echo "" >&2
+  echo "COMMIT REFUSED (24EXAM-P1) — an interrupted exam's residue is in this repository's history." >&2
+  echo "Committing honest work now would BURY it, and \`git status\` would stay clean over the loss." >&2
+  echo "" >&2
+  printf '%s\n' "${out}" >&2
+  echo "" >&2
+  echo "Repair the tree deliberately, then close the incident:" >&2
+  echo "  1. git show <sha>            # read the mutation it carries" >&2
+  echo "  2. <restore the mutated file to its pre-mutation state>" >&2
+  echo "  3. git commit --no-verify    # the deliberate repair bypasses THIS hook on purpose" >&2
+  echo "  4. sh scripts/mutants.sh --exam-clear --dismiss <sha>   # record the clean point" >&2
+  echo "" >&2
+  exit 1
+fi
+
+if [ "${rc}" -ne 0 ]; then
+  echo "pre-commit: \`mutants.sh --exam-residue\` answered ${rc}, so NOTHING was checked (24RUN-P11)." >&2
+  echo "            Allowing the commit (fail-open on a detector fault), but inspect the repository." >&2
+  printf '%s\n' "${out}" >&2
+fi
+exit 0

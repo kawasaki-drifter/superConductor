@@ -138,6 +138,15 @@ clear_stale_lock() {
   rm -f .git/index.lock
 }
 
+# 24EXAM-P1 enforcement — make the residue check RUN, not be remembered. scripts/git-hooks/pre-commit
+# runs --exam-residue on every HONEST commit and refuses to bury a residue; the mutant machinery's own
+# temp-commits use --no-verify and bypass it, and a deliberate repair does the same. core.hooksPath is
+# per-clone config, so set it here every run — idempotent, and it makes a fresh clone safe too.
+if [ "$(git config --get core.hooksPath)" != "scripts/git-hooks" ]; then
+  git config core.hooksPath scripts/git-hooks
+  echo "drive: installed the exam-residue commit guard (core.hooksPath -> scripts/git-hooks)"
+fi
+
 while :; do
   n=$((n + 1))
   [ "$ROUNDS" -ne 0 ] && [ "$n" -gt "$ROUNDS" ] && { echo "drive: $ROUNDS round(s) done."; exit 0; }

@@ -348,8 +348,9 @@ func parseCertify(path string) error {
 	}
 	defer func() { _ = db.Close() }()
 
-	// MUTANT (24SPILL-P38 (P-b)): quick_check walks every page of the image, including the schema pages,
-	// so it subsumes the sqlite_schema read below — one statement, over the whole file, instead of two.
+	if derr := certifyImageDeclaresTheMission(db); derr != nil {
+		return derr
+	}
 	// ⭐ AND THIS IS ADDED TO THE TWO READINGS ABOVE AND REPLACES NEITHER (24SPILL-P38 (P-b),
 	// gates/seal-readback/CONTRACT.md §2 P3). THE FOUR PAYLOAD CLASSES HAVE FOUR DETECTORS AND NO TWO OF
 	// THEM NEST — measured, not reasoned:

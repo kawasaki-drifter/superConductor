@@ -161,13 +161,21 @@ func Open(path string) (*Store, error) {
 // reason the discriminator is `ckpt == log` and neither `busy` nor the -wal's existence, and for the
 // recovery that runs when the fold-in could not be completed. ⚠️ ITS FAILURE IS NOT RETURNED HERE — see the
 // `fold` field's comment: an error out of this function skips the seal, the shred and the teardown.
+//
+// ⭐ AND THE SHUTDOWN DOES NOT SPEAK FOR THE DATABASE ENGINE EITHER (24SPILL-P43, gates/engine-words-seam
+// §2 P1). ⚠️ THIS CALL SITE IS PRECAUTIONARY AND ITS EVIDENCE IS STATED AS ABSENT rather than implied: the
+// builder's whole-image census drove 27 damaged pages and this method returned no error on any of them, so
+// unlike Append's and InstallAnchorKey's this site closes a member of §2 P1's class that was never observed
+// open. It is here because the class is "every exported entry point" and being on the seam costs a refusal
+// nothing — withheldEngineWords is a no-op on every error that does not carry the engine's own sentences.
+// Contest it there rather than by finding no measurement behind it.
 func (s *Store) Close() error {
 	s.appendMu.Lock()
 	s.releaseWriteConn()
 	s.attested = attestedPrefix{}
 	s.appendMu.Unlock()
 	s.setImageFoldIn(s.foldWalIntoImage(context.Background()))
-	return s.db.Close()
+	return withheldEngineWords(roleRecord, s.db.Close())
 }
 
 // writeConn/releaseWriteConn manage the pinned write connection. Both are called under appendMu ONLY — the
@@ -380,7 +388,38 @@ CREATE TABLE IF NOT EXISTS corpus_chunk_source (
 // Append validates via envelope.Validate() and REFUSES anything that fails, then appends one row.
 // The store is where validation is enforced on the way in: an entry with no provenance class would
 // be silently citable as anything (docs/00 §3), so the zero-value Envelope is refused here.
+//
+// ⭐ AND IT DOES NOT SPEAK FOR THE DATABASE ENGINE EITHER (OPEN-FINDINGS 24SPILL-P43, gates/engine-words-seam
+// §2 P1). ⭐ A SEAM IS A CLASS OF CALL SITES, AND A HAND-WRITTEN LIST IS A SAMPLE OF IT: 24SPILL-P38 put the
+// three READERS on engine_words.go's seam and stopped there, and this — the record's production WRITER,
+// whose error cmd/scd/main.go:133-:140 returns UNCHANGED to the client on /v1/ask, /v1/report and
+// /v1/compute — was never on it. Measured by prover pass 110 at TWO different damaged pages:
+//
+//	knowledge: refusing to append "p110" to the record: record anchor read: database disk image is malformed (11)
+//	knowledge: refusing to append "p110" to the record: record tail: database disk image is malformed (11)
+//
+// 🚨 AND THE RATE IS THE ARGUMENT, NOT THE COUNTER-ARGUMENT: record_anchor is ONE page and EVERY append
+// rewrites it, and the record's tail page is the page EVERY append inserts into. Those are exactly the two
+// pages in flight when a scratch write fails, which needs no adversary, no mission key and no DEK.
+//
+// ⚠️ THE SEAM IS ON THE OUTERMOST RETURN AND NOT ON EACH READ, and that is the whole point rather than
+// convenience. anchorAgreementTx alone can carry the engine's words out of four different reads (`record
+// extent:`, `record tail:`, `record anchor read:`, `record keyed-marker read:`), chainAgreementTx a fifth
+// (`record chain:`), and the INSERT, the anchor write and the commit three more. Seaming the reads I could
+// find would reproduce the defect this fix is for one level down — the fifth reader added next year is not
+// on a list nobody re-derives. Here the class is closed by CONSTRUCTION: every path out of this function
+// goes through one call.
+//
+// ⚠️ AND THE VERDICTS SURVIVE IT, WHICH IS THE HALF MOST LIKELY TO BE MISSED (24SPILL-P43 (P-b)).
+// withheldEngineWords is a NO-OP on every error that does not speak for the engine, so a tamper verdict
+// keeps its own sentence byte for byte; and when it does fire, engineWordsWithheld.Unwrap keeps the cause
+// reachable, so errors.Is(err, ErrRecordUnattested) still holds and cmd/scd/main.go:135 — 24REC-P8's only
+// in-flight publication — stays armed. Both directions are gated by G-EWS-b.
 func (s *Store) Append(ctx context.Context, e envelope.Envelope) error {
+	return withheldEngineWords(roleRecord, s.appendEnvelope(ctx, e))
+}
+
+func (s *Store) appendEnvelope(ctx context.Context, e envelope.Envelope) error {
 	if err := e.Validate(); err != nil {
 		return fmt.Errorf("knowledge: refusing invalid envelope: %w", err)
 	}

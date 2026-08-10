@@ -86,9 +86,20 @@ func (s *Store) anchorMAC(count int64, tailHash string) string {
 // anchor-absence on this keyed store is detectable as tamper rather than read cold. It is called on every open
 // of a keyed store (provision re-installs the mission key each open); after the first it is idempotent — it
 // NEVER re-writes the genesis, so a wiped anchor stays absent and detectable.
+//
+// ⭐ AND IT DOES NOT SPEAK FOR THE DATABASE ENGINE (OPEN-FINDINGS 24SPILL-P43, gates/engine-words-seam §2 P1;
+// docs/00 §5). ⚠️ THIS ONE IS NOT WHAT THE FINDING MEASURED AND IT LEAKS ANYWAY, which is the finding's own
+// law arriving a second time inside the fix for it: a census over EVERY damageable b-tree page of an honest
+// mission (27 pages, builder's probe) found this method handing the operator
+//
+//	record keyed-marker read: database disk image is malformed (11)
+//
+// on the page record_keyed lives on — a page the gate's two damage sites never touch. It reads record_keyed
+// and record_anchor on EVERY OPEN OF EVERY KEYED STORE, which is every boot of every sealed mission, so it
+// is on the operator's path more often than any reader is.
 func (s *Store) InstallAnchorKey(key []byte) error {
 	s.anchorKey = append([]byte(nil), key...)
-	return s.ensureKeyedGenesis(context.Background())
+	return withheldEngineWords(roleRecord, s.ensureKeyedGenesis(context.Background()))
 }
 
 // keyedMarkerMAC authenticates the record_keyed marker over a fixed domain label with the installed anchor key.

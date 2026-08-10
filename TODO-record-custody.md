@@ -39,3 +39,18 @@ and `/v1/worthalook` — has no custody check at all.
 
 ## HOLES
 *(none yet — filled as they are found)*
+
+---
+
+## STATE at 5d2b5d17 — BUILT, gate GREEN 3/3
+
+- [x] items 1–3 — `record_custody.go` names THE CLASS; the seam reuses the shipped comparison; the seam
+      string names the record read.
+- [x] item 4 — `VerifyRecord` MEASURED, not reasoned: it FAILS CLOSED under the forged plan.
+- [x] items 5–7 — gate `ok 19.572s`; 7 neighbours green; cost re-measured against this fix (~22–40 µs, flat).
+
+## HOLES
+1. ⚠️ `VerifyRecord` says *"its contents were edited"* when nothing was edited and the READ was re-aimed.
+   `G-IMG-d`'s law one table over. Not this unit's subject; filed in the REPORT.
+2. (P-e) is only half discharged: an object over `record` found at a CORPUS read still reads
+   "a corpus read on the LIVE mission".

@@ -61,3 +61,23 @@ measured the path-parse defeated by the same writer it was written against (DIRE
 
 ## HOLES
 *(none yet — filled as they are found)*
+
+---
+
+## STATE at 8693f157 — BUILT, gate GREEN 4/4
+
+- [x] item 1 — MEASURED. ⭐ `ckpt == log` is the discriminator; `busy` and `log` are BOTH false
+      (`busy=1 log=36 ckpt=36` over a COMPLETE main file). `p37_checkpoint_probe_test.go`.
+- [x] item 2 — MEASURED on the product's own close, honest and held, before and after the fix.
+- [x] item 3 — MEASURED. `sql.Open` and `PRAGMA schema_version` both 100 % blind; `sqlite_schema` reads bite.
+- [x] items 4–7 — built. `gates/seal-image` `ok 57.243s`.
+- [x] item 8 — 11 seal/zeroize neighbours green; 20 units `--verify-applies` clean, rot debt ZERO.
+
+## HOLES
+1. `G-IMG-a` cannot red the `parse-the-path-not-the-bytes` mutant once the fold-in is ordered first — the
+   interlock is closed by construction and enforced by no arm. Contract §5 predicts this shape.
+2. The `ckpt < log` recovery limb is UN-GATED: no arm reaches the reader-pinned-first state.
+3. 🚨 `gates/scan-destination` `G-CELL-b` goes INCONCLUSIVE on `PRAGMA wal_checkpoint(TRUNCATE)` —
+   `bSelectList` hard-codes ONE expression for every PRAGMA and this one returns THREE. **Gate-side; handed
+   back, not routed around.**
+4. `gofmt -e -l` is dirty on three pre-existing files nobody touched this round.

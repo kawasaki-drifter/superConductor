@@ -3231,3 +3231,71 @@ exhausted.
 **§4b NOT RE-RUN** — `24INTENT-Q6` is still un-adjudicated and a second operator question would not resolve
 the first. Neither row filed here rests on that adversary (both have **no adversary at all**), so both route
 without waiting on the ruling.
+
+2026-08-10 5b44d1e1 — PROVER PASS 108. Newly landed since dd6630b2: reviewer r77's `gates/seal-space` (four
+arms, gate first) and the builder's `24SPILL-P39`/`-P40` fix (`92b99d80`→`5b44d1e1`, four arms green).
+**ONE FINDING, and it has NO ADVERSARY.** See AUDIT-FINDINGS-2026-08-10-PROVER108.md.
+
+🚨 **`24SPILL-P41` (MED, OPEN · REVIEWER, gate first) — THE PUBLISH REMOVES ITS TEMP ON EVERY PATH IT
+*RETURNS* BY, AND THE EXIT THAT KILLED IT IS NOT A RETURN.** `seal_db.go:1052`'s `publishSealedCiphertext` —
+the `-P39` fix's own new function — is `os.CreateTemp` + `defer os.Remove`, and its own comment names the
+hazard in full (*"a leftover temp is a second copy of the whole mission's ciphertext at rest, under a name
+nothing reads, **nothing removes**, and no zeroize reaches"*) before closing it only for exits that return.
+⭐ `24COST-P1`'s law, quoted verbatim in `sealed_open.go` thirty lines above the sibling site, arriving by
+the other door. **MEASURED on the product's own route against a real fixed-size 220 MB volume, a child
+`SIGKILL`ed while the temp is open: ONE interrupted shutdown leaves a 42 275 072 B orphan beside a
+41 922 752 B artefact — A FULL COPY OF THE MISSION.** ⭐ **NOTHING ON THIS BOX EVER TAKES IT AWAY** — three
+complete boots, serving and sealing clean, and it is there after every one; the tree's only three `.tmp-*`
+creators (`dekblob.go:274`, `seal_commitment.go:189`, this one) have **zero reapers between them**. **AND
+THEY ACCUMULATE UNTIL THE MISSION CAN NEVER BE SEALED AGAIN:** free 183 328 768 → 14 213 120 B over four
+events, then every `Close()` refuses **permanently** — safely (the previous seal is intact and reopens; the
+`-P39` fix genuinely works) but for the rest of the mission's life, each session's work lost at every
+shutdown, the operator told **`no space left on device` about an internal temp path** — `24SPILL-P40`'s own
+sentence, verbatim, on the OTHER volume. `gates/seal-space` §3.2 asked for exactly this in advance: *"§6 must
+state the new peak, for BOTH volumes, or `24SPILL-P40` has simply moved."* The peak was stated; **the residue
+that reaches it by accumulation was not.** ⭐ **THE CONTRAST IS THE GRADE: the same SIGKILL also orphans the
+mission's mounted `sc-*` RAM scratch and the product DOES reclaim that** (`SweepOrphanedScratch` at the top
+of every `OpenSealed`; `/Volumes/sc-*` empty after all eleven killed children). The box has the discipline;
+the artefact the fix introduced is outside it, on the one volume that is durable. **Why the exam misses it:**
+§5's first bullet names crash-**ATOMICITY** (which the fix HAS — `os.Rename`) and this is crash-**RESIDUE**;
+⭐ **NO MUTANT CAN EXPRESS AN ABSENT SWEEP** (13th consecutive instance in this family); and ⚠️ **the
+builder's own residue check was `ls -d /Volumes/*` — VOLUMES, the one class that already has a reaper.**
+
+✅ **ALL FIVE TRIPWIRES EXECUTED, ALL FIVE HELD**, positive control first on every one. **T1** six states,
+six refusals, non-vacuous control. **T2** the prover's own listener, the same code unsandboxed **ARRIVED**,
+real `Limits{20s, 512Mi, 64Ki}` (never the vacuous zero) ⇒ `denied` and nothing arrived. **T3** at
+`Store.Query` — the seam `24SPILL-P35` shipped — 4 rows `T3/T3/T2/T1` served with every tier and class as
+appended. **T4** five DML statements refused from a separate connection, ⭐ **and the DDL half the triggers
+deliberately do not prevent driven end to end: the record DROPped on the scratch, sealed over, and THE NEXT
+BOOT REFUSED — `24SPILL-P25`'s fix is prover-verified this pass.** **T5** 13 routes × {GET,POST} = 26
+unauthenticated ⇒ 401 with both controls green, five traversals 404, zero request-derived paths in `cmd/scd`.
+
+✅ **CLEARED:** the `-P39` fix holds at its own property (artefact byte-exact across five killed publishes,
+mission reopened and served every time — pass 107's 0-byte state is unreachable this way now) · `-P40`'s
+promotion guard is arithmetically honest (`available + workingSetBytes(oldWork) ≥ 2×corpus` IS the
+post-promotion condition; the record-growth hole is real and **the builder priced it**) · the commitment is
+consulted as evidence and the key is not accused when it is fine · **`superd` discards `scd`'s exit status**
+— confirmed, **already handed back as `H-spc-4`**, not re-filed. ⚠️ **OBSERVED, NOT FILED:**
+`SealedStore.Close`'s opening `if err := s.Store.Close(); err != nil { return err }` sits ABOVE the teardown
+`8693f157` made unconditional — on that exit there is no `Seal`, no shred **and no `detachScratch`**, so the
+plaintext stays on a MOUNTED volume (§2 P5's exact words). I could not drive `sql.DB.Close()` to fail without
+an adversary: **reasoned, not measured**, recorded so it is not mistaken for tested ground.
+
+**PROBE CLASSES: 5, TWO NEW** — (1) ⭐ **FALSIFY THE EXIT, NOT THE PATH**: every `defer`ed cleanup is a claim
+about the exits its author enumerated, and `SIGKILL` is in none of them. *The generalisation to run next: for
+every deferred removal in the product, what does the process dying at that instant leave, and who reclaims
+it?* (2) ⭐ **THE RESIDUE LEDGER — WHO CREATES, WHO REAPS**: enumerate every creator of an artefact class and
+every reaper of it, rather than checking the site in front of you. `24COST-P2`'s law pointed at **cleanup**:
+the fix installed a third creator into a class with zero reapers, and the other two members were small enough
+that nobody noticed there were none. Also: the fix's own comment as the hypothesis; the arm's **named**
+non-observation read adversarially (*a named blind spot narrows where to look; it does not mean the
+neighbourhood was looked at*); and the consequence driven to its fixed point rather than reported as hygiene.
+
+⚠️ **A NOTE ON MY OWN COVERAGE:** pass 107 recorded that its findings all came from *failure-of-the-machinery*
+classes after several uniformly attacker-shaped passes. **This is the second consecutive pass in that same
+register.** T4's DDL arm was the only adversarial probe this pass and it held. Named so the asymmetry is
+visible rather than silent.
+
+**§4b NOT RE-RUN** — `24INTENT-Q6` is still un-adjudicated and a second operator question would not resolve
+the first. `24SPILL-P41` has no adversary at all, so it routes without waiting on the ruling. On re-reading
+`docs/00` from the file first: my working summary of the intent and the file did not disagree.

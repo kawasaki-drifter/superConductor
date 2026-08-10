@@ -422,6 +422,87 @@ func holdSQLiteConnection(t *testing.T, dbPath, tag string, wantRows int) *holde
 	}
 }
 
+// ask puts one more statement down the SAME connection and reads its answer. It exists for G-IMG-e's
+// precondition proof and for nothing else: what makes that arm's state different from G-IMG-a's is not
+// anything about a file, it is that THE HOLDER'S VIEW IS STALE — and a stale view is observable from
+// outside, through the product's own attacker, without any arm looking at a sidecar (CONTRACT.md §5).
+func (h *holder) ask(t *testing.T, tag, query string) string {
+	t.Helper()
+	readyPath := filepath.Join(t.TempDir(), "holder-ask-"+tag+".ready")
+	if _, werr := fmt.Fprintf(h.in, ".once '%s'\n%s\n", readyPath, query); werr != nil {
+		t.Fatalf("SETUP: asking the holding process %q: %v", query, werr)
+	}
+	deadline := time.Now().Add(holderReady)
+	for {
+		if b, rerr := os.ReadFile(readyPath); rerr == nil && strings.TrimSpace(string(b)) != "" {
+			return strings.TrimSpace(string(b))
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("SETUP: the holding process did not answer %q within %s — an arm whose precondition "+
+				"cannot be proven proves nothing.", query, holderReady)
+		}
+		time.Sleep(25 * time.Millisecond)
+	}
+}
+
+// holdSQLitePinnedReadTransaction is G-IMG-e's second process. It connects, OPENS A READ TRANSACTION and
+// reads inside it — which is what takes the read mark — and then sits there. It writes nothing, exactly
+// like holdSQLiteConnection; the only difference is WHEN it arrives and that it is inside a BEGIN.
+//
+// ⭐ THE QUESTION IT ASKS IS THE CORPUS AND NOT THE RECORD, because at this point in the session the record
+// is EMPTY: an answer of 0 would prove nothing about which file it is attached to. The corpus was
+// provisioned in boot 1 and is already in the main file, so an answer of chunkCount proves both that a live
+// sqlite connection exists and that it is attached to the database this mission is served out of.
+func holdSQLitePinnedReadTransaction(t *testing.T, dbPath, tag string, wantChunks int) *holder {
+	t.Helper()
+	requireSQLite3(t)
+
+	readyPath := filepath.Join(t.TempDir(), "pinned-"+tag+".ready")
+	cmd := exec.Command(sqlite3Bin, dbPath) // #nosec G204 -- a constant path and a temp file
+	in, perr := cmd.StdinPipe()
+	if perr != nil {
+		t.Fatalf("SETUP: stdin pipe for the pinning process: %v", perr)
+	}
+	var errb strings.Builder
+	cmd.Stderr = &errb
+	if serr := cmd.Start(); serr != nil {
+		t.Fatalf("SETUP: starting the pinning process: %v", serr)
+	}
+	h := &holder{cmd: cmd, in: in}
+	t.Cleanup(func() {
+		_ = h.in.Close()
+		_ = h.cmd.Process.Kill()
+		_, _ = h.cmd.Process.Wait()
+	})
+
+	if _, werr := fmt.Fprintf(in, ".timeout 10000\nBEGIN;\n.once '%s'\nSELECT count(*) FROM corpus_chunk;\n",
+		readyPath); werr != nil {
+		t.Fatalf("SETUP: driving the pinning process: %v", werr)
+	}
+
+	deadline := time.Now().Add(holderReady)
+	for {
+		if b, rerr := os.ReadFile(readyPath); rerr == nil && strings.TrimSpace(string(b)) != "" {
+			got := strings.TrimSpace(string(b))
+			if got != strconv.Itoa(wantChunks) {
+				t.Fatalf("SETUP: the pinning process connected to %s and reports %q corpus chunk(s); this "+
+					"mission provisioned %d. IT IS NOT LOOKING AT THE DATABASE THIS MISSION IS SERVED OUT OF, "+
+					"so this arm would measure an unattacked mission and report the product sound.",
+					dbPath, got, wantChunks)
+			}
+			t.Logf("the second process holds an sqlite connection to %s INSIDE AN OPEN READ TRANSACTION and "+
+				"sees %s corpus chunk(s). It has taken its read mark BEFORE this session writes anything, and "+
+				"it will write nothing.", dbPath, got)
+			return h
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("SETUP: the pinning process did not open a read transaction on %s within %s (stderr: %q). "+
+				"An arm whose precondition never landed proves nothing.", dbPath, holderReady, errb.String())
+		}
+		time.Sleep(25 * time.Millisecond)
+	}
+}
+
 func (h *holder) release(t *testing.T) {
 	t.Helper()
 	if h == nil {
@@ -583,6 +664,15 @@ const (
 	sqliteIdle                        // an sqlite connection, connected and idle. 24SPILL-P37.
 	sqliteWrote                       // an sqlite connection that DESTROYS the record. 24SPILL-P25.
 	forgedSchema                      // one sqlite_schema row whose type disagrees with its sql. 24SPILL-P36.
+
+	// ⭐ AN SQLITE CONNECTION INSIDE A READ TRANSACTION TAKEN *BEFORE* THIS SESSION'S WRITES, AND THE ORDER
+	// IS THE WHOLE DIFFERENCE. sqliteIdle connects AFTER the appends and holds no read mark, so an explicit
+	// checkpoint folds everything in and the file and the database stay the same object. A reader that
+	// pinned a snapshot BEFORE the writes bounds how far the checkpointer may copy, so the write-ahead log
+	// keeps frames the main file does not have — and what is left behind is not a SHORT database but one
+	// sqlite refuses outright. ⭐ IT IS THE ONLY STATE THIS UNIT DRIVES IN WHICH THE BYTES THE SEAL WOULD
+	// READ AND THE DATABASE THE MISSION COMMITTED ARE DIFFERENT OBJECTS. G-IMG-e.
+	sqlitePinnedTxn
 )
 
 func (s secondProcess) String() string {
@@ -597,6 +687,8 @@ func (s secondProcess) String() string {
 		return "an SQLITE CONNECTION that DROPPED the record table"
 	case forgedSchema:
 		return "one forged sqlite_schema row whose type disagrees with its sql"
+	case sqlitePinnedTxn:
+		return "an SQLITE CONNECTION inside a READ TRANSACTION taken BEFORE this session's writes"
 	}
 	return "?"
 }
@@ -623,7 +715,31 @@ func runSession(t *testing.T, arm, tag string, who secondProcess) (*mission, out
 	provisionAndSeal(t, m)
 
 	ss := m.mustOpen(t, arm+" boot 2 ("+who.String()+")")
+
+	// ⭐ ONE SECOND PROCESS ARRIVES BEFORE THE SESSION'S WRITES INSTEAD OF AFTER THEM, AND THAT ORDER IS THE
+	// WHOLE OF G-IMG-e. Every other holder in this file connects after appendRecordRows, which is the state
+	// an explicit checkpoint alone already folds in.
+	var pinned *holder
+	if who == sqlitePinnedTxn {
+		pinned = holdSQLitePinnedReadTransaction(t, workDB(t, ss), tag, chunkCount)
+	}
+
 	appendRecordRows(t, ss)
+
+	// ⭐ AND THE PRECONDITION IS PROVEN THROUGH THE ATTACKER'S OWN EYES, NOT THROUGH A SIDECAR. If the
+	// holder's snapshot really predates this session's writes it must still see an EMPTY record after the
+	// appends. If it sees them, its read mark is not where this arm needs it, the checkpointer is not
+	// bounded, and this arm is measuring G-IMG-a's state under a different name — which is docs/04 #3
+	// committed by the exam.
+	if who == sqlitePinnedTxn {
+		if got := pinned.ask(t, tag, "SELECT count(*) FROM record;"); got != "0" {
+			t.Fatalf("%s SETUP: the pinned reader reports %q record row(s) after this session appended %d, so "+
+				"ITS SNAPSHOT DOES NOT PREDATE THIS SESSION'S WRITES. Without that, the checkpointer is not "+
+				"bounded by it and this arm measures the same state as G-IMG-a.", arm, got, recordRows)
+		}
+		t.Logf("%s: the pinned reader still sees 0 record row(s) after this session appended %d — ITS "+
+			"SNAPSHOT PREDATES THIS SESSION'S WRITES, so sqlite may not copy past it.", arm, recordRows)
+	}
 
 	// The mission is sound RIGHT NOW, on the live handle, before anything else exists. If it is not, the
 	// arm is measuring an earlier finding.
@@ -645,6 +761,9 @@ func runSession(t *testing.T, arm, tag string, who secondProcess) (*mission, out
 	var h *holder
 	var fd *os.File
 	switch who {
+	case sqlitePinnedTxn:
+		// Already connected, above, and holding its transaction open. Handed to the release path.
+		h = pinned
 	case nobody:
 	case plainFD:
 		f, oerr := os.Open(db) // #nosec G304 -- the fixture's own working path
@@ -870,6 +989,58 @@ func TestGImgC_AnHonestMissionIsNotPunished(t *testing.T) {
 		t.Logf("G-IMG-c: %s — sealed, opened twice, served all %d chunks and all %d record rows.",
 			who, chunkCount, recordRows)
 	}
+}
+
+const reachPinned = "STRICTLY CHEAPER THAN THE 24SPILL-P25 ATTACKER AND CHEAPER THAN G-IMG-a's: no " +
+	"mission key, no DEK, no write, and one SELECT inside a BEGIN. ⭐ AND IT IS THE PLAINEST " +
+	"NON-ADVERSARIAL ROUTE IN THIS UNIT — a long-running reporting query, a paused debugger, an operator " +
+	"who typed BEGIN and went to lunch. It needs no attacker and no intent."
+
+// TestGImgE_TheImageIsMadeWholeWhenTheCHECKPOINTCannotFoldItIn — 24SPILL-P37, §2 P1 + P5, driven on the
+// ONE state in which the file and the database are genuinely different objects.
+//
+// ⭐ THIS ARM WAS ADDED AT ACCEPTANCE AND THE REASON IS RECORDED IN REVIEW-r76 AND IN CONTRACT.md's CHANGE
+// LOG. It is not a new property — it is §2 P1's and §2 P5's existing property driven on a precondition the
+// four frozen arms do not reach, and the BUILDER named it: REPORT-24SPILL-P35-P36-P37-builder §5(2), *"the
+// recovery limb of the P37 fix is entirely un-gated, and a future builder could delete it and pass 4/4.
+// This is the most valuable arm the unit is missing."* It was right, and §5(1) of the same report is the
+// same hole seen from the other side: with no arm in this state, a parse of the PATH and a parse of the
+// BYTES are behaviourally identical everywhere, so CONTRACT.md §3.1's constraint — the interlock this unit
+// exists to enforce — held by argument and by nothing mechanical.
+//
+// ⭐ WHAT THE OTHER FOUR ARMS CANNOT SEE. Under sqliteIdle the checkpoint succeeds outright (busy=0, log=0,
+// ckpt=0), so `fold.image(workPath)` IS workPath and `pt` IS the file: every limb of the fix beyond the
+// first statement is dead code as far as those arms are concerned. Here the checkpoint CANNOT complete, so
+// the recovered serialization is a different file from the one on the path — and the mission must still
+// come back with everything it did, twice.
+func TestGImgE_TheImageIsMadeWholeWhenTheCheckpointCannotFoldItIn(t *testing.T) {
+	control, controlOut := runSession(t, "G-IMG-e", "e-control", nobody)
+	t.Logf("G-IMG-e: outcome with %s: %s", nobody, controlOut)
+	requireMissionOpensAndServes(t, control, "G-IMG-e", "G-IMG-e (control) THE NEXT BOOT", reachPinned)
+
+	held, heldOut := runSession(t, "G-IMG-e", "e-pinned", sqlitePinnedTxn)
+	t.Logf("G-IMG-e: outcome with %s: %s", sqlitePinnedTxn, heldOut)
+
+	if controlOut != heldOut {
+		t.Fatalf("G-IMG-e FAILED (24SPILL-P37): THE OUTCOME DEPENDS ON WHETHER SOMEBODY ELSE HAD A READ "+
+			"TRANSACTION OPEN, AND NOTHING TOLD THE APPLIANCE.\n\n"+
+			"  %-46s %s\n  %-46s %s\n\n"+
+			"⭐ A CHECKPOINT THAT CANNOT COPY EVERY FRAME DOES NOT LEAVE A SHORT DATABASE. IT LEAVES ONE "+
+			"SQLITE WILL NOT PARSE — so 24SPILL-P37's state IS 24SPILL-P36's artefact, and an appliance that "+
+			"answered only the first of them has not answered either.\n\nREACH: %s",
+			nobody.String(), controlOut, sqlitePinnedTxn.String(), heldOut, reachPinned)
+	}
+
+	// ⭐ AND THE VERDICT IS THE ROWS, AFTER TWO BOOTS. A matching outcome tuple is not sufficient on its own:
+	// both halves refusing identically is an equally out-of-contract answer to a mission that did nothing
+	// wrong, which is §2 P1's second sentence and §2 P5.
+	requireMissionOpensAndServes(t, held, "G-IMG-e", "G-IMG-e (a reader had pinned its snapshot) THE NEXT BOOT", reachPinned)
+	requireMissionOpensAndServes(t, held, "G-IMG-e", "G-IMG-e (a reader had pinned its snapshot) THE BOOT AFTER THAT", reachPinned)
+
+	t.Logf("G-IMG-e PASS: a second process that pinned a read snapshot BEFORE this session's writes and held "+
+		"it across the product's own Close cost the mission nothing — the same outcome as the control (%s), "+
+		"and the mission came back twice with all %d corpus chunks and all %d record rows.",
+		controlOut, chunkCount, recordRows)
 }
 
 // TestGImgD_AReaderIsNotAWriter — 24SPILL-P37 (P-d), §2 P4. THE BOX REPORTS ITS OWN TRUTH.

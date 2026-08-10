@@ -468,6 +468,24 @@ func (s *Store) Query(ctx context.Context, q Query) ([]envelope.Envelope, error)
 			"advisory", q.Limit, MaxLimit)
 	}
 
+	// ⭐ AND THE SET OF OBJECTS THIS STORE DECLARES IS TAKEN CUSTODY OF HERE TOO, BEFORE THE ROWS ARE READ
+	// (OPEN-FINDINGS 24SPILL-P35, gates/record-custody). 24SPILL-P33 put this question in front of
+	// Retrieve; removable() admits an index over ANY table this appliance defines, so the REMEDY was never
+	// corpus-scoped — ITS INVOCATION WAS. A covering index added over `record` while this mission is up is
+	// answered out of INSTEAD OF the rows, so the same live handle that served the truth a second earlier
+	// serves genuine ids under a genuine anchor carrying a tier this mission never claimed. See
+	// record_custody.go for the measurement, for the CLASS this is one member of, and for the window this
+	// does not close.
+	//
+	// IT IS AFTER THE BOUND AND BEFORE THE READ, and both halves are load-bearing. Before the read, because
+	// a check that runs once the rows have been scanned reports correctly to a caller already holding the
+	// forged envelopes. After the bound, because Limit is docs/02 L2.2's frozen property and a seam that
+	// took an early return past it would answer this finding by re-opening the one a previous build shipped
+	// (gates/record-custody/CONTRACT.md §2 P4, §6.6).
+	if err := s.takeRecordCustodyAtRead(ctx); err != nil {
+		return nil, err
+	}
+
 	var where []string
 	var args []any
 

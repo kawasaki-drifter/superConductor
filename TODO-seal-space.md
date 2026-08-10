@@ -75,12 +75,14 @@ Commit at every green. Nothing is done until the reviewer's mutant pass says so.
 ## STATE
 
 - [x] PHASE 1 — plan written
-- [ ] 1 · P39-a publish — `G-SPC-a`
-- [ ] 2 · P39-d refusal — `G-SPC-c`
-- [ ] 3 · P40 promotion — `G-SPC-d`
-- [ ] 4 · P39-c exit status — `G-SPC-b`
-- [ ] 5 · regression sweep
-- [ ] REPORT-seal-space-builder.md
+- [x] 1 · P39-a publish — `G-SPC-a` GREEN (`92b99d80`)
+- [x] 2 · P39-d refusal — `G-SPC-c` GREEN (`b427e2fe`)
+- [x] 3 · P40 promotion — `G-SPC-d` GREEN (`1a275f48`)
+- [x] 4 · P39-c exit status — `G-SPC-b` GREEN (`13a63bf0`) — whole package **ok 51.1 s, 4/4**
+- [x] 5 · regression sweep — 40 gate units re-run green, `go test ./...` clean, 21 units' mutants
+      re-verified; **1 forced rot (`g-abs-d`), 2 avoidable rots paid** (`d9df2e35`, `ee216970`)
+- [x] all six owed mutants written as probes and EXECUTED — **four cannot be red**, REPORT §4/6.7
+- [x] `REPORT-seal-space-builder.md`
 
 ## HOLES
 
@@ -103,3 +105,10 @@ Everything the docs and the contract did not answer. Carried into the REPORT.
 - **H-spc-5 — `os.Rename` over a symlinked sealed path replaces the LINK, where `os.WriteFile` followed it.**
   Nothing in the tree symlinks `store.db`, and `dekblob.Create` chose `os.Link` partly for this reason. It is
   a behaviour change on a path no arm drives.
+- **H-spc-6 — four of the six owed mutants cannot be red by these arms, MEASURED not reasoned.** REPORT
+  §4/6.7 has each one, its probe and a proposed arm. The one the contract said mattered most
+  (`the-publish-is-atomic-only-for-enospc`) is among them, and so is one owed by `gates/seal-image`.
+- **H-spc-7 — `gates/provision` and `gates/operator-runtime` cannot be run under `-tags gate` at all**, so
+  no `--verify-applies` covers their arms and `just gates` reports `[setup failed]` for both.
+- **H-spc-8 — `gates/antipattern`'s A03 arm is committed-RED and only a memory file says so.** I established
+  it was pre-existing by checking out `762590db` and re-running it.

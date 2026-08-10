@@ -502,11 +502,6 @@ func (s *Store) Append(ctx context.Context, e envelope.Envelope) error {
 // gates/seal-readback §5's named residual and H-r72-1's territory — no arm asserts it, and answering it here
 // would be a second finding's fix smuggled into this one.
 func (s *Store) Query(ctx context.Context, q Query) ([]envelope.Envelope, error) {
-	out, err := s.queryRecord(ctx, q)
-	return out, withheldEngineWords(roleRecord, err)
-}
-
-func (s *Store) queryRecord(ctx context.Context, q Query) ([]envelope.Envelope, error) {
 	if q.Limit <= 0 {
 		return nil, fmt.Errorf("knowledge: Query needs Limit > 0 — bounded means the bound is REQUIRED, "+
 			"not defaulted (a default is a number someone raises later); got %d", q.Limit)
@@ -515,7 +510,17 @@ func (s *Store) queryRecord(ctx context.Context, q Query) ([]envelope.Envelope, 
 		return nil, fmt.Errorf("knowledge: Query Limit %d exceeds MaxLimit %d — the cap is enforced, not "+
 			"advisory", q.Limit, MaxLimit)
 	}
+	// ⚠️ THE BOUND STAYS IN THIS FUNCTION AND THE READ IS WHAT MOVED, AND THAT IS THE EXAM'S SHAPE RATHER
+	// THAN THE PRODUCT'S. gates/record-custody's g-rec-c anchors on this function's OPENING TWO LINES —
+	// the signature and `if q.Limit <= 0 {` — because docs/02 L2.2's cap is the thing the custody seam must
+	// not be moved above. Extracting the whole body rotted it; extracting everything BELOW the bound leaves
+	// both of that mutant's anchors byte-identical and its guards (seam line > cap line) still true.
+	// Measured with --verify-applies, not assumed. ⭐ H-r46-1 / REVIEW-r74.
+	out, err := s.queryRecordRows(ctx, q)
+	return out, withheldEngineWords(roleRecord, err)
+}
 
+func (s *Store) queryRecordRows(ctx context.Context, q Query) ([]envelope.Envelope, error) {
 	// ⭐ AND THE SET OF OBJECTS THIS STORE DECLARES IS TAKEN CUSTODY OF HERE TOO, BEFORE THE ROWS ARE READ
 	// (OPEN-FINDINGS 24SPILL-P35, gates/record-custody). 24SPILL-P33 put this question in front of
 	// Retrieve; removable() admits an index over ANY table this appliance defines, so the REMEDY was never

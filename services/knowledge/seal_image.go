@@ -348,6 +348,39 @@ func parseCertify(path string) error {
 	}
 	defer func() { _ = db.Close() }()
 
+	if derr := certifyImageDeclaresTheMission(db); derr != nil {
+		return derr
+	}
+	// ⭐ AND THIS IS ADDED TO THE TWO READINGS ABOVE AND REPLACES NEITHER (24SPILL-P38 (P-b),
+	// gates/seal-readback/CONTRACT.md §2 P3). THE FOUR PAYLOAD CLASSES HAVE FOUR DETECTORS AND NO TWO OF
+	// THEM NEST — measured, not reasoned:
+	//
+	//	a forged sqlite_schema row      the schema read DETECTS   ·  quick_check DETECTS
+	//	two bytes on a data leaf        the schema read BLIND     ·  quick_check DETECTS   ← 24SPILL-P38
+	//	DROP TABLE record               the membership DETECTS    ·  quick_check BLIND, it answers "ok"
+	//	a well-formed foreign index     both BLIND                ·  the inventory custody's question
+	//
+	// So the membership test above is NOT redundant with this one: `DROP TABLE record` leaves a database
+	// quick_check calls "ok" (measured by the gate's own fixture before it plants it), and a fix that had
+	// swapped one statement for the other would have closed 24SPILL-P38 and reopened 24SPILL-P36's other half.
+	return certifyImageReadsOut(db)
+}
+
+// certifyImageDeclaresTheMission is 24SPILL-P36's reading, MOVED INTO A FUNCTION OF ITS OWN AND OTHERWISE
+// UNTOUCHED — not one byte of it changed, deliberately.
+//
+// ⚠️ THE SHAPE IS CHOSEN BY THE EXAM AND THE REASON IS RECORDED BECAUSE IT IS NOT AN IMPROVEMENT TO THE
+// PRODUCT. gates/seal-image's g-img-b-the-parse-is-asked-as-pragma-schema_version anchors on this block
+// ENDING at its `return nil`, and 24SPILL-P38's fix had to add a second reading after it. Appending inside
+// parseCertify rewrote that terminal statement and ROTTED the mutant — measured, `--verify-applies`, not
+// feared. Lifting the block out whole leaves the anchor byte-identical. ⭐ H-r46-1 / REVIEW-r74: where a fix
+// can hold the property without spending a reviewer's re-authoring, it should — the same fork seal_db.go's
+// shred/commitment ordering settled the same way.
+//
+// ⚠️ AND THAT IS NOT THE SAME AS SAYING g-img-b IS UNHARMED. It applies again; whether it still REDS is a
+// question about EFFECT and not about anchors, and REPORT-seal-readback-builder.md §5 answers it by running
+// it rather than by arguing about it.
+func certifyImageDeclaresTheMission(db *sql.DB) error {
 	rows, qerr := db.QueryContext(context.Background(), `SELECT type, name FROM sqlite_schema`)
 	if qerr != nil {
 		return unopenableImage()
@@ -374,19 +407,7 @@ func parseCertify(path string) error {
 				"(24SPILL-P36). %s", missionTableRole(want), imageRecoveryAdvice())
 		}
 	}
-	// ⭐ AND THIS IS ADDED TO THE TWO READINGS ABOVE AND REPLACES NEITHER (24SPILL-P38 (P-b),
-	// gates/seal-readback/CONTRACT.md §2 P3). THE FOUR PAYLOAD CLASSES HAVE FOUR DETECTORS AND NO TWO OF
-	// THEM NEST — measured, not reasoned:
-	//
-	//	a forged sqlite_schema row      the schema read DETECTS   ·  quick_check DETECTS
-	//	two bytes on a data leaf        the schema read BLIND     ·  quick_check DETECTS   ← 24SPILL-P38
-	//	DROP TABLE record               the membership DETECTS    ·  quick_check BLIND, it answers "ok"
-	//	a well-formed foreign index     both BLIND                ·  the inventory custody's question
-	//
-	// So the membership test above is NOT redundant with this one: `DROP TABLE record` leaves a database
-	// quick_check calls "ok" (measured by the gate's own fixture before it plants it), and a fix that had
-	// swapped one statement for the other would have closed 24SPILL-P38 and reopened 24SPILL-P36's other half.
-	return certifyImageReadsOut(db)
+	return nil
 }
 
 // certifyImageReadsOut is 24SPILL-P38's fix: it asks whether the mission can still be READ OUT of the image

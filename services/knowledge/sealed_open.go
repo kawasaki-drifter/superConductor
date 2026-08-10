@@ -155,6 +155,18 @@ func (s *SealedStore) ReopenCorpus(plaintextCorpusPath string) (served *Store, e
 	if len(corpus) == 0 {
 		return nil, fmt.Errorf("knowledge: reopen: ingested corpus %q is empty — refusing to reopen onto nothing", plaintextCorpusPath)
 	}
+	// ⭐ AND A MISSION THIS APPLIANCE ACCEPTS IS A MISSION THIS APPLIANCE CAN SEAL (OPEN-FINDINGS 24SPILL-P40,
+	// gates/seal-space §2 P4). The seal's peak on this volume is TWO copies of the mission — the working
+	// database and certifySealedImage's materialisation of the exact bytes being encrypted — and until this
+	// line nothing asked whether that would fit, at the promotion or anywhere else. A corpus over about half
+	// the scratch was accepted here and then reported "no space left on device" at every shutdown for the
+	// rest of the mission's life, about an internal temp path, over a mission with nothing wrong with it.
+	//
+	// It is HERE, above the WriteFile, rather than after it: refusing before the staged corpus is written is
+	// refusing before the volume has been made tight, and the operator is still standing at the ingest.
+	if herr := refuseCorpusThisMissionCannotSeal(filepath.Dir(oldWork), oldWork, int64(len(corpus))); herr != nil {
+		return nil, herr
+	}
 
 	// FAIL-CLOSED (24PROV-P3): build the new served store on a FRESH working file and prove it opens AND
 	// carries the record BEFORE tearing down the currently-served store. The old store is never closed until

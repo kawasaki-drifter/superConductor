@@ -244,6 +244,94 @@ func certifySealedImage(pt []byte, workPath string) error {
 	return errors.Join(cerr, shredFile(check))
 }
 
+// sealScratchCopies is HOW MANY COPIES OF THE MISSION THE SCRATCH MUST CARRY AT THE SEAL'S PEAK, and it is
+// the number 24SPILL-P40 exists because nobody wrote down.
+//
+// TWO. certifySealedImage above materialises the exact bytes being sealed as a file, because sqlite parses
+// files and not byte slices (24SPILL-P36's fix, and `pt` rather than a path is the whole of that finding),
+// and it does so on the SAME fixed-size RAM scratch the mission is being served from. So at that instant
+// the volume holds the working database AND a second full copy of it.
+//
+// ⚠️ IT IS A RATIO AND NOT A SIZE. Nothing here reads provisionScratchMB and nothing asserts a percentage:
+// the requirement is expressed against the volume the mission is actually on, so it survives the appliance's
+// scratch constant moving in either direction.
+//
+// ⚠️ AND THE THIRD COPY IS NOT COUNTED, DELIBERATELY. foldWalIntoImage writes a recovered serialization
+// beside the working DB when the write-ahead log could not be folded in — a 3× peak — but that limb fires
+// only when something ELSE held an sqlite connection across the shutdown, which is already an anomaly this
+// seal reports through ferr. Pricing every mission at 3× would cost a third of every box's capacity to
+// insure against a state that is itself a reported fault. It is recorded in REPORT-seal-space-builder.md as
+// a residual rather than left to be discovered.
+const sealScratchCopies = 2
+
+// workingSetBytes is what the mission's working files occupy on the scratch right now — the main file and
+// every sidecar or appliance working copy dbWorkingSet knows about, which is the one list the destruction
+// and the observation already share.
+func workingSetBytes(path string) int64 {
+	var n int64
+	for _, p := range dbWorkingSet(path) {
+		if fi, err := os.Stat(p); err == nil && fi.Mode().IsRegular() {
+			n += fi.Size()
+		}
+	}
+	return n
+}
+
+// refuseCorpusThisMissionCannotSeal is 24SPILL-P40's fix, and it is a REFUSAL AT THE PROMOTION rather than
+// a smaller seal (gates/seal-space/CONTRACT.md §2 P4, §3.10).
+//
+// ⭐ AN HONEST MISSION WITH NOTHING WRONG WITH IT WAS ACCEPTED BY THE APPLIANCE AND THEN ACCUSED BY IT AT
+// EVERY SHUTDOWN FOR THE REST OF ITS LIFE. Measured by prover pass 107 on a 32 MB scratch: 4 000 chunks
+// (16.7 % of the volume) sealed clean; 12 000 chunks (49.7 %) were accepted at this promotion and then
+// answered "the image about to be sealed could not be certified: write …-sealcheck: no space left on
+// device" at every shutdown thereafter. The seal itself completed, so what that costs is not data — it is a
+// FALSE ACCUSATION and a halved capacity, and docs/00 §5's answer to the sentence itself is that "no space
+// left on device" plus an internal temp path is a fact about the appliance's own sizing, not about the
+// operator's mission.
+//
+// ⭐ SO THE ANSWER IS GIVEN WHERE THE OPERATOR IS STILL ASKING. "This corpus is too large for this box's
+// scratch", said at the ingest, is honest and timely, and CONTRACT §2 P4 names it as in contract; what is
+// out of contract is accepting the corpus and then failing at every shutdown. It is fail-closed exactly like
+// every other refusal in ReopenCorpus: the old store has not been touched and is still serving.
+//
+// ⚠️ WHAT IT CANNOT SEE IS THE RECORD'S GROWTH. The rows a mission appends after this promotion are written
+// to the same working DB and nothing re-asks this question, so a mission accepted here can still outgrow its
+// scratch through use. That is priced in the REPORT rather than silently claimed covered.
+func refuseCorpusThisMissionCannotSeal(scratchDir, oldWork string, corpusBytes int64) error {
+	available, ok := availableBytes(scratchDir)
+	if !ok {
+		// readBound's direction, for readBound's reason and not by analogy: this is the volume decision for
+		// an OPERATOR-SUPPLIED artefact, and "I could not establish it" is not permission to promote a
+		// mission this box may then be unable to seal.
+		return fmt.Errorf("knowledge: reopen: the free space on the mission's working volume %q could not be "+
+			"read, so it cannot be shown that a corpus of %d bytes is one this box would be able to SEAL "+
+			"(24SPILL-P40). Refusing at the promotion, where the mission that is serving is untouched, rather "+
+			"than at a shutdown that has no way back", scratchDir, corpusBytes)
+	}
+	// The working files this promotion is REPLACING come back when the swap commits (shredDBFiles(oldWork)
+	// below), so they are headroom rather than occupancy. Without this a re-ingest of a similar-sized corpus
+	// onto a healthy mission would be refused for space the promotion itself is about to release.
+	need := corpusBytes * sealScratchCopies
+	if available+workingSetBytes(oldWork) >= need {
+		return nil
+	}
+	return fmt.Errorf("knowledge: reopen: THIS CORPUS IS TOO LARGE FOR THIS MISSION'S SCRATCH, and this is "+
+		"the moment to say so. The ingested corpus is %d bytes; sealing it needs room on %q for the corpus "+
+		"AND a second full copy of it (%d bytes in all) at the instant of the seal, because the image is "+
+		"certified as a database before it is encrypted (24SPILL-P36) and that certification is a copy on "+
+		"this same volume. There are %d bytes to work with.\n"+
+		"WHAT THIS MEANS: nothing is wrong with the corpus and nothing is wrong with this box. The mission "+
+		"that is serving has NOT been touched and is still serving — this refusal costs the promotion and "+
+		"nothing else. An appliance that accepted this corpus would answer \"no space left on device\" at "+
+		"EVERY shutdown for the rest of the mission's life, about an internal path the operator has no way "+
+		"to act on (24SPILL-P40).\n"+
+		"RECOVERY: ingest a corpus this box can seal. The mission's scratch is sized by the appliance when "+
+		"the mission is provisioned and is not an operator setting on this build, so a larger corpus needs a "+
+		"box provisioned with a larger scratch — which is a provisioning decision, made where the appliance "+
+		"is built, and not something this refusal can carry out.",
+		corpusBytes, scratchDir, need, available+workingSetBytes(oldWork))
+}
+
 // parseCertify asks sqlite the question §2 P2 is written in: is this a database this product can open?
 func parseCertify(path string) error {
 	// immutable=1 promises sqlite there is no other connection, so it neither creates nor deletes a sidecar

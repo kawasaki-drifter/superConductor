@@ -104,8 +104,24 @@ func p38PlantPayload(t *testing.T, honest, dst string) (page int) {
 		if werr := os.WriteFile(dst, b, 0o600); werr != nil {
 			t.Fatalf("SETUP: write payload: %v", werr)
 		}
-		if parseCertify(dst) != nil {
-			continue // this page is G-IMG-b's class, not P38's — the seal already refuses it
+		// ⚠️ THIS ASKS THE SCHEMA HALF AND NO LONGER THE WHOLE CERTIFICATION, AND THE EDIT IS THE FIX
+		// LANDING RATHER THAN A WEAKENING. This probe's subject is THE DOMAIN OF THE CERTIFYING STATEMENT,
+		// and until 24SPILL-P38 was fixed that statement WAS the whole of parseCertify. It is now
+		// parseCertify's first half; the second half (certifyImageReadsOut) refuses every payload this
+		// search is looking for, so a search asking parseCertify finds nothing — measured: "none of 121
+		// non-empty leaf pages produced P38's precondition", which is exactly the number the fix is for.
+		// Asking the half whose domain is the subject keeps this probe measuring what it was written to
+		// measure, and the coverage sweep in p38_readback_coverage_probe_test.go is where the OTHER half
+		// is counted.
+		if _, declaresErr := func() (struct{}, error) {
+			db, oerr := sql.Open("sqlite", "file:"+dst+"?mode=ro&immutable=1")
+			if oerr != nil {
+				return struct{}{}, oerr
+			}
+			defer func() { _ = db.Close() }()
+			return struct{}{}, certifyImageDeclaresTheMission(db)
+		}(); declaresErr != nil {
+			continue // this page is G-IMG-b's class, not P38's — the schema read already refuses it
 		}
 		if p38ReadsOut(dst) == nil {
 			continue // no harm: nothing to detect here
@@ -138,12 +154,17 @@ func TestP38Probe_TheDomainOfTheCertifyingStatement(t *testing.T) {
 	t.Logf("PAYLOAD: two bytes at page %d's cell-count field (0xFFF0); schema pages untouched.", page)
 
 	// ---- Q0. THE PRECONDITION, restated as an assertion rather than inherited from the search. -------
-	if err := parseCertify(corrupt); err != nil {
-		t.Fatalf("PRECONDITION FAILED: the shipped certification REFUSED the payload (%v), so this is not "+
-			"P38's payload class at all and no comparison below means anything.", err)
+	//
+	// ⭐ AND IT IS NOW ASSERTED IN BOTH DIRECTIONS, WHICH IS THE FIX BEING MEASURED RATHER THAN CLAIMED:
+	// the SCHEMA half must still be blind (or this is not P38's payload class and nothing below means
+	// anything), and the WHOLE certification must now REFUSE (or 24SPILL-P38 is not fixed).
+	if err := parseCertify(corrupt); err == nil {
+		t.Fatalf("24SPILL-P38 IS NOT FIXED: the whole certification answered CLEAN over a payload that "+
+			"leaves the mission unreadable (%v).", p38ReadsOut(corrupt))
 	}
-	t.Logf("Q0 PRECONDITION: shipped parseCertify over the corrupt image => <nil>. It parses, it declares " +
-		"both tables, and the seal says CLEAN. This is the finding.")
+	t.Logf("Q0 PRECONDITION: the SCHEMA half is blind over the corrupt image (the search above required " +
+		"it), and the WHOLE certification now REFUSES. The image parses and declares both tables; what " +
+		"changed is that the seal no longer reports it clean. That is 24SPILL-P38's fix.")
 	if err := parseCertify(honest); err != nil {
 		t.Fatalf("PRECONDITION FAILED: the shipped certification refused the HONEST image: %v", err)
 	}

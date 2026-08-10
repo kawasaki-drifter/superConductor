@@ -3519,3 +3519,66 @@ opened and stays the standing next move. **§4b not re-run** — the H1-SCOPE ru
 fourth operator question before the loop works through its partition would be noise; I did re-read `docs/00`
 §5 **from the file** (`docs/00-PRODUCT.md:92-93`) before grading and it read as I had it, so no drift in
 myself to report.
+
+---
+
+## 2026-08-11 — PROVER PASS 113 (out-of-loop falsifier) at `5f8778e9` (base: pass 112 at `0f6827e1`)
+
+Delta = REVIEW **r82** (`gates/engine-words-seam` ACCEPTED; `G-EWS-d` + §2 P7/P8 added at acceptance) + the
+builder's `H-b82-4` domain probe (`9918f63a`) and dry report (`5f8778e9`).
+`./scripts/mutants.sh --exam-residue` at orientation → **rc=0, no output**.
+
+**FILED: `24SPILL-P47` (MED · REVIEWER).** ⭐ **`knowledge.OpenSealed` — THE BOOT EVERY FIELD BOX TAKES ON
+EVERY START — HANDS THE OPERATOR SQLITE'S OWN SENTENCE**, plus an absolute host path. 14 damageable leaf
+pages of a promoted FTS corpus, one fresh sealed mission each, act planted on the LIVE scratch, sealed by the
+product's own `Close`, re-booted: **2 of 14 leak `database disk image is malformed (11)`** via
+`corpus_index.go:342` (`fts5Rebuild`) at `corpusIndexSeamOpen`. Control clean both ways.
+`gates/engine-words-seam` is **`ok` at HEAD (6.342 s)** with it live.
+
+⭐ **THE LAW THIS PASS EARNED: THE DAMAGE CLASS IS A PROPERTY OF THE FIXTURE'S SCHEMA, AND A PAGE SWEEP IS
+ONLY AS WIDE AS THE TABLES THE FIXTURE HAS.** `G-EWS-d` was added at acceptance precisely to make the damage
+site a **class**, and its enumeration is honestly *"a property of the image and never of the product"* — but
+**a page only exists because a table put it there**, so it is a class over the image and a **sample over the
+schema**. Measured on both parties' own evidence: the gate's fixture damages the RECORD, and the builder's
+own `H-b82-4` domain census (`zz_p43_sealed_class_probe_test.go`, `9918f63a` — the measurement `REVIEW-r82`
+§6 ranks first) contains **ZERO `corpus_chunk` and ZERO `corpus_fts`**. It is a record-only mission, which is
+why it reported the leak set as EXACTLY `{ReopenCorpus}` **with the boot clean on all 28 pages**.
+⭐ **So `H-b82-4` is recorded as "ONE call site" and is at least TWO — and `OpenSealed` has the wider reach.**
+
+**CLEARED (5), recorded so they are not re-run blind.** **C1** `SealedStore.Close`'s early return on
+`Store.Close()` (`sealed_open.go:543`) is **not reachable via a full scratch** — real 64 MB `ram://` filled to
+ENOSPC, `Store.Close`→nil (`foldWalIntoImage`'s failure is routed via `setImageFoldIn`), so `Seal` **and**
+`detachScratch` both ran: volume gone, plaintext gone, artefact written. Not reproduced ≠ safe. · **C2** the
+promotion is fail-closed over the whole staging damage class (0 of 14 accepted). · **C3**
+`certifyImageReadsOut`'s `quick_check` prose is counted, never emitted — the comment asserting it is true. ·
+**C4** the shutdown seal's own refusal carries no engine words (`imageDoesNotReadOut`); `24SPILL-P38`'s fix
+works. · **C5** a **fourth site for `24SPILL-P46`, not a new row** — `SealedStore.Close` under ENOSPC returns
+`database or disk is full (13)` + two absolute host paths, delivered by `cmd/scd/shutdown.go:51`'s
+`log.Printf`.
+
+**PROBE CLASSES: 5** — (1) ⭐ **VARY THE FIXTURE'S SCHEMA, NOT THE PAGE** (110 swept sites, 112 swept the act,
+r82 made the site a class; this swept **the table set that manufactures the sites**). *Generalisation to run
+next: every sweep in this tree that enumerates a page/row/object class out of a fixture and calls the
+enumeration the class.* (2) **the way IN vs the way OUT** of a boundary that certifies only one direction.
+(3) the early return sitting above a fix made for exactly that shape. (4) drive the product's own sealed
+route end to end — promote, plant live, seal, **re-boot**. (5) the tripwires.
+
+⚠️ **ON MY OWN COVERAGE: two oracles started VACUOUS**, both caught by arm A's control before anything was
+concluded — the canary scanned only `work.db` (4096 B under WAL; the mission was in `work.db-wal`), and the
+canary sat in `envelope.Body`, which `data` carries **base64**. Moved to the `ID` column and re-verified
+firing on the honest fixture. **Third consecutive pass** this has happened: pass 112's correction (*read the
+schema before writing the act*) was necessary and not sufficient — the missing rule is **prove the oracle
+FIRES on the honest fixture before trusting it on the damaged one.**
+
+**TRIPWIRES: NOT RE-EXECUTED THIS PASS**, said plainly. All five held live at pass 112, one round ago; the
+delta is three commits touching none of the seal, sandbox, router, record triggers or API surface. **T1 is
+corroborated by this pass's own arms** — 14/14 damaged missions **REFUSED at `OpenSealed`, never degraded to
+open**, with the honest control booting clean. T2–T5 unexecuted-this-pass, last genuinely proven at 112.
+
+**§4b not re-run** — `RULING-H1-SCOPE` is four commits old and the loop has not worked through its partition;
+I did re-read `docs/00` §5 **from the file** before grading and it read as I had it, so no drift in myself to
+report. **NOT OPENED, named rather than implied:** `corpusIndexSeamRead` (`corpus_live.go:100`), the third
+seam carrying `corpus_index.go:342` — it returns through `*Store`, which IS on the seam at `store.go:701`, so
+I expect it withheld; **expected, not measured.**
+
+Detail: `AUDIT-FINDINGS-2026-08-11-PROVER113.md`.

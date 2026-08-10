@@ -921,6 +921,78 @@ func (s *SealedDB) WorkPath() string { return s.workPath }
 // capture IT, not the now-shredded old path. Both paths live on the same RAM-backed scratch.
 func (s *SealedDB) retargetWork(newPath string) { s.workPath = newPath }
 
+// publishSealedCiphertext makes the mission's new ciphertext visible at sealedPath WHOLE OR NOT AT ALL
+// (OPEN-FINDINGS 24SPILL-P39, gates/seal-space/CONTRACT.md §2 P1 and §3.1).
+//
+// 🚨 THIS CALL SITE WAS `os.WriteFile(s.sealedPath, ct, 0o600)`, WHICH IS `O_CREATE|O_WRONLY|O_TRUNC`: THE
+// TRUNCATION HAPPENS FIRST AND UNCONDITIONALLY. The only copy of the mission that is not on a RAM disk was
+// released before a byte of its replacement had landed, so on a volume with no room the write then failed
+// and Seal returned from that line — past the shred, past the commitment, past errors.Join — leaving a
+// 0-byte file where the mission was. SealedStore.Close's teardown, unconditional since 8693f157 and
+// correctly so, then detached the scratch and took the working plaintext too. ⭐ BOTH COPIES, with no
+// attacker, no attack surface, no key and no signal of any kind. Measured by prover pass 107 on the
+// product's own route: artefact 385 215 B → 0 B, scratch gone with a 10 694 656 B work.db on it, and the
+// next boot answering "wrong or destroyed key" about a key that was fine.
+//
+// TEMP + SYNC + RENAME IN THE SAME DIRECTORY, and rename rather than the os.Link core/dekblob.Create chose
+// one artefact over: dekblob must NEVER replace an existing blob and this must ALWAYS replace the previous
+// ciphertext, so the primitive that refuses in the kernel is the wrong one here. That argument is already
+// written out at publishCommitmentPlaintext — the COMMITMENT beside this store has been published this way
+// since 24SPILL-P24, for exactly this reason, and the mission itself was the one artefact left without it.
+//
+// ⚠️ IT IS A SECOND COPY OF THAT CONSTRUCTION AND NOT A SHARED HELPER, and that is a measured choice rather
+// than a lazy one: gates/seal-absence's g-abs-a asserts `os.Rename(tmpName, path)` IN seal_commitment.go,
+// so hoisting the commitment's publish into a shared home would rot an accepted mutant of a frozen unit
+// (REPORT §"the fix I did not make"). The duplication is recorded there for the reviewer to rule on.
+//
+// ⚠️ AND IT COSTS THE DURABLE VOLUME 2× THE CIPHERTEXT AT ONE INSTANT (CONTRACT §3.2, §6.1). The old bytes
+// are not released until the new ones exist, which IS the property; the price is that a durable volume
+// without room for one further copy of the mission now REFUSES to seal — reporting, with the previous seal
+// intact and reopenable — where it previously destroyed the mission and said nothing.
+func publishSealedCiphertext(sealedPath string, ct []byte) error {
+	dir := filepath.Dir(sealedPath)
+	tmp, err := os.CreateTemp(dir, filepath.Base(sealedPath)+".tmp-*")
+	if err != nil {
+		return fmt.Errorf("create temporary beside %s: %w", sealedPath, err)
+	}
+	tmpName := tmp.Name()
+	// On EVERY path including the successful one, where the rename has already consumed the name: a
+	// leftover temp is a second copy of the whole mission's ciphertext at rest, under a name nothing reads,
+	// nothing removes, and no zeroize reaches (provision.go removes the wrapped DEK and the sealed path).
+	defer func() { _ = os.Remove(tmpName) }()
+
+	// os.CreateTemp opens 0600 and rename preserves it. Set it explicitly anyway, for dekblob's reason:
+	// this is the mission at rest and its mode must not depend on a stdlib default staying what it is.
+	if err := tmp.Chmod(0o600); err != nil {
+		_ = tmp.Close()
+		return fmt.Errorf("chmod temporary for %s: %w", sealedPath, err)
+	}
+	if _, err := tmp.Write(ct); err != nil {
+		_ = tmp.Close()
+		return fmt.Errorf("writing the new ciphertext for %s: %w", sealedPath, err)
+	}
+	// Sync before the rename publishes the name, not after: reversed, a power loss between them yields a
+	// NAMED mission with no content — which is precisely the state 24SPILL-P39 produced by other means, and
+	// which the next boot reads as a destroyed key.
+	if err := tmp.Sync(); err != nil {
+		_ = tmp.Close()
+		return fmt.Errorf("syncing the new ciphertext for %s: %w", sealedPath, err)
+	}
+	if err := tmp.Close(); err != nil {
+		return fmt.Errorf("close temporary for %s: %w", sealedPath, err)
+	}
+	if err := os.Rename(tmpName, sealedPath); err != nil {
+		return fmt.Errorf("publish %s: %w", sealedPath, err)
+	}
+	// The directory entry is what makes the new ciphertext findable after a power loss, and it is not
+	// durable because the file's contents are (core/dekblob.Create's own note).
+	if d, derr := os.Open(dir); derr == nil {
+		_ = d.Sync()
+		_ = d.Close()
+	}
+	return nil
+}
+
 // Seal encrypts the working DB to the sealed file and scrubs the working plaintext, so
 // only ciphertext is left at rest. Call after the sqlite connection is closed.
 func (s *SealedDB) Seal() error {
@@ -1035,12 +1107,27 @@ func (s *SealedDB) Seal() error {
 	if err != nil {
 		return err
 	}
-	if err := os.WriteFile(s.sealedPath, ct, 0o600); err != nil {
-		return err
+	// ⭐ THE PUBLISH IS WHOLE OR NOT AT ALL (OPEN-FINDINGS 24SPILL-P39, gates/seal-space §2 P1, §3.1). This
+	// line was `os.WriteFile(s.sealedPath, ct, 0o600)`, and the truncation that call opens with is the whole
+	// finding — see publishSealedCiphertext for what it cost and what replaced it.
+	//
+	// ITS FAILURE IS REPORTED AND JOINED, NOT RETURNED HERE, and that is CONTRACT §3.3: a Seal that returned
+	// from this line skipped the shred, so the mission's plaintext survived on the scratch and only the
+	// unconditional teardown one function out took it. The discriminator the rest of this function needs is
+	// whether the ciphertext LANDED, and this is the only place that knows it.
+	perr := publishSealedCiphertext(s.sealedPath, ct)
+	if perr != nil {
+		perr = fmt.Errorf("THE MISSION WAS NOT SEALED, AND THE PREVIOUS SEAL IS INTACT: the new ciphertext "+
+			"could not be published at %q, so nothing was written over it and the mission as it stood at the "+
+			"last successful seal is still there. What this session did since then is NOT in it — the working "+
+			"copy is on a RAM scratch that this shutdown tears down, and a seal that could not write has not "+
+			"sealed (24SPILL-P39): %w", s.sealedPath, perr)
 	}
 	// The advance is committed to memory only once the ciphertext carrying it has landed, so a Seal that
 	// failed to write does not leave this process believing the mission moved on.
-	s.generation = next
+	if perr == nil {
+		s.generation = next
+	}
 	// THE COMMITMENT, PUBLISHED HERE AND NOWHERE ELSE (OPEN-FINDINGS 24SPILL-P24, gates/seal-absence).
 	// After the ciphertext lands, so the record that a mission was sealed at this path never outruns the
 	// seal it attests; and at the SEAL rather than at the open, because the wrapped-DEK blob is published a
@@ -1058,12 +1145,21 @@ func (s *SealedDB) Seal() error {
 	// it: the ordering is 24SPILL-P24's, chosen so a failed FIRST seal never leaves a commitment standing
 	// over a store that does not exist, and turning a reported soft failure into a next-boot brick would be
 	// gates/seal-generation/CONTRACT.md §2 P2's own failure.
-	cerr := publishSealCommitment(s.sealedPath, s.key, next)
-	if cerr != nil {
-		cerr = fmt.Errorf("sealed at rest at generation %d, but the mission commitment was NOT published — a "+
-			"later boot cannot tell this mission's removal from a virgin path (24SPILL-P24), and the "+
-			"commitment beside this store now records an earlier generation than the store does "+
-			"(24SPILL-P27): %w", next, cerr)
+	//
+	// AND IT IS NOT ATTEMPTED AT ALL WHEN THE CIPHERTEXT DID NOT LAND (OPEN-FINDINGS 24SPILL-P39). The
+	// ordering above is a claim about which artefact may be ahead of which: publishing a commitment at a
+	// generation the store never reached would put the commitment ONE AHEAD in the direction
+	// checkSealGeneration refuses, over a mission whose previous seal is intact and reopenable. The old
+	// commitment still describes the old ciphertext exactly, which is the pair the next boot must find.
+	var cerr error
+	if perr == nil {
+		cerr = publishSealCommitment(s.sealedPath, s.key, next)
+		if cerr != nil {
+			cerr = fmt.Errorf("sealed at rest at generation %d, but the mission commitment was NOT published — a "+
+				"later boot cannot tell this mission's removal from a virgin path (24SPILL-P24), and the "+
+				"commitment beside this store now records an earlier generation than the store does "+
+				"(24SPILL-P27): %w", next, cerr)
+		}
 	}
 	// Overwrite-then-remove main DB + journal/WAL sidecars: no plaintext left. Its failure is REPORTED —
 	// a Seal that wrote the ciphertext and left the plaintext beside it has not sealed anything
@@ -1081,6 +1177,19 @@ func (s *SealedDB) Seal() error {
 	// of them is reported AFTER the mission has been made safe: the ciphertext has landed, the commitment
 	// has been published and the plaintext has been shredded. ⭐ A SEAL THAT REFUSES BEFORE IT SHREDS HAS
 	// ANSWERED AN AVAILABILITY FINDING BY OPENING A CONFIDENTIALITY ONE.
+	//
+	// ⭐ AND WHEN THE CIPHERTEXT DID NOT LAND, WHAT THE OPERATOR IS TOLD IS THAT — NOT THREE SENTENCES
+	// OPENING "sealed at rest" (OPEN-FINDINGS 24SPILL-P39). merr, cmerr and ferr each report a thing that
+	// was not attested ABOUT A SEAL, and over a publish that did not happen every one of them asserts, in
+	// its first three words, something that is false; docs/00 §3 is "the system reports its own truth" and
+	// that has to survive the failure path, which is the only path an operator reads it on. Nothing
+	// actionable is lost with them: what the operator does next is decided entirely by perr — the mission as
+	// of the last successful seal is intact at that path, and this session's work is not in it. The shred
+	// and the certification are kept because they are claims about what THIS shutdown did, not about an
+	// artefact that was never written.
+	if perr != nil {
+		return errors.Join(perr, serr, ierr)
+	}
 	return errors.Join(serr, cerr, merr, cmerr, ferr, ierr)
 }
 

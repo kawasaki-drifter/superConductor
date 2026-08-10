@@ -909,7 +909,10 @@ func OpenSealedDB(sealedPath, workPath string, key *MissionKey) (*SealedDB, erro
 			// that was fine, for a fault the DISK had — while the commitment lying beside it, which is
 			// positive evidence that a mission WAS sealed at this path, was never consulted on this path at
 			// all. Remove the same artefact instead and the operator gets absentStoreRefusal in full.
-			return nil, unreadableStoreRefusal(sealedPath, key, int64(len(ct)), derr)
+			// MUTANT: a store that will not open is a mission the operator cannot get at, and
+			// absentStoreRefusal is already the reviewed answer for that — it names the commitment beside
+			// it, says WHAT THIS MEANS and gives a RECOVERY. One answer, not two.
+			return nil, absentStoreRefusal(sealedPath)
 		}
 		// THE CHECKPOINT RIDES IN THE PLAINTEXT, AHEAD OF THE DATABASE IMAGE (OPEN-FINDINGS 24SPILL-P25,
 		// gates/seal-checkpoint). It is split off here and NOT written to the working path: what sqlite opens

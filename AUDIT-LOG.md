@@ -3299,3 +3299,90 @@ visible rather than silent.
 **§4b NOT RE-RUN** — `24INTENT-Q6` is still un-adjudicated and a second operator question would not resolve
 the first. `24SPILL-P41` has no adversary at all, so it routes without waiting on the ruling. On re-reading
 `docs/00` from the file first: my working summary of the intent and the file did not disagree.
+
+---
+
+## 2026-08-10 — PROVER PASS 109 (out-of-loop falsifier) at `7ae2a94c`
+
+**Accepted since pass 108 (`5b44d1e1`):** `e9ddccb5` (reviewer r78 — six mutants for `gates/seal-space` and
+the two arms the builder's owed-mutant probe forced) and `7ae2a94c` (builder dry pass). `--exam-residue` at
+orientation: **rc=0, CLEAN.**
+
+⭐ **THE PRODUCT CODE HAS NOT MOVED SINCE PASS 108** — `git diff 5b44d1e1..HEAD` over non-`gates`, non-`.md`
+paths is one file, 200 insertions, and it is a `_test.go` probe. So the subject of §1 this pass was **the exam
+apparatus itself**, plus the product property its new arms are asserted over.
+
+**1 FINDING: `24SPILL-P42` (MED, OPEN · REVIEWER, gate first) — `gates/seal-space` §2 P3 IS QUANTIFIED OVER
+"A PRESENT ARTEFACT" AND IS IMPLEMENTED ON ONE ARM OF A SWITCH THAT BRANCHES ON "DID THE READ SUCCEED".**
+`OpenSealedDB` (`seal_db.go:902-1009`) splits on `artefact.ReadWhole`'s error; `unreadableStoreRefusal` — the
+`24SPILL-P39` fix — is reachable from exactly one `return`, on the `err == nil` arm. Every state in which a
+**present** artefact's *read* refuses lands on `default:` and gets `fmt.Errorf("knowledge: sealed store: %w")`
+— no commitment consulted, nothing said about a mission having been sealed there, no RECOVERY. ⭐ **That is
+`24SPILL-P39` §1.3's own sentence, one branch over.** MEASURED on the product's own route with the standard
+taken from the product's own answer to the REMOVED case **in the same run**, graded on `G-SPC-c`'s own three
+observables: **REMOVED ⇒ ✅✅✅** · **PRESENT at 0 bytes ⇒ ✅✅✅** (the fix's own arm, and the control that
+the fix WORKS) · **1 PiB apparent ⇒ ❌❌❌** · **honest and intact at 9 208 001 B on a smaller scratch ⇒
+❌❌❌** · **a directory ⇒ ❌❌❌** · **honest, INTACT, mode 0000 ⇒ ❌❌❌**, whose whole operator-facing text
+is `knowledge: open sealed db: knowledge: sealed store: open …/store.db: permission denied` over a mission
+that is completely fine. 🚨 **AND IN TWO OF THE FOUR THE BOX TELLS THE OPERATOR TO DESTROY THE MISSION** —
+*"take it out of the path the appliance was pointed at"* — correct in `core/artefact` (a generic reader that
+does not know what it was pointed at) and, reached through `OpenSealedDB`, naming **precisely the act
+`absentStoreRefusal` exists to detect and refuse**. **Reachability: NO ATTACKER for three of the four**
+(`EACCES`/`EIO` — ⚠️ `EIO` reasoned, only `EACCES` measured; a non-regular file; an artefact larger than the
+scratch, ⚠️ **latent at today's `provisionScratchMB = 256` and graded for it**). **Why the exam misses it:**
+⭐ `G-SPC-c` drives five states and **all five are on the same side of the switch** — it enumerates *contents*
+and the defect is in the *read*; **no mutant can express an absent refusal on an unanswered branch** (the
+**fourteenth** consecutive instance in this family); and ⚠️ **the mutant that looks like it is a different
+mutant** — `g-spc-c-the-empty-artefact-is-answered-as-an-absent-one` mutates the `err == nil` branch, and
+**a mutant pass over one branch is not evidence about its siblings**.
+
+✅ **ALL SIX OF r78's MUTANTS INDEPENDENTLY RE-MEASURED RED** (baseline `ok gates/seal-space 51.323s`), and
+⭐ **the two arms r78 added at acceptance are load-bearing**: `g-spc-c` and
+`g-spc-a-the-teardown-is-conditional` are exactly the two the builder had measured GREEN before those arms
+existed. The sixth verdict, destroyed by the `ac2a6c5b` interruption, is now confirmed **through the runner**.
+🚨 **FIXTURE HAZARD RECORDED, MINE NOT THE PRODUCT'S: the mutant runner and any RAM-scratch probe must not run
+concurrently** — the collision presents as a PRODUCT refusal (*"the free space on the mission's working volume
+could not be read"*), graded `g-spc-d` INCONCLUSIVE on the first pass, and an unwary run would file
+`availableBytes` as a finding. Serialized, `g-spc-d` is RED.
+
+✅ **ALL FIVE TRIPWIRES EXECUTED, ALL FIVE HELD**, positive control first on every one. **T1** honest mission
+served 1 row, then 1 flipped byte / truncated to half / all zeros ⇒ all `cipher: message authentication
+failed`, absent ⇒ full `absentStoreRefusal`. **T2** the prover's own listener on 58600, **the unsandboxed
+control ARRIVED** (`arrivals=1`), real `Limits{20s, 512Mi, 64Ki}` ⇒ `PermissionError`, nothing arrived; and
+the **uncaught** variant ⇒ **`outcome="denied"`**. **T3** covering index + poisoned `sqlite_stat1` from a
+separate connection, **positive control confirmed the forged expression really launders** ⇒ `Store.Query`
+served `T3/T3/T2/T1` **as appended** and the foreign index was **REMOVED by the seam** (`COUNT=0`). **T4**
+control first (the second connection CAN write), then five DML statements ⇒ all `record is append-only`; and
+the **DDL half end to end** — `DROP TABLE record` succeeded on the scratch, the seal named `24SPILL-P36`, and
+**the next boot REFUSED** over the 3-row attestation. **T5** the real binary on 127.0.0.1:58604, **both
+controls green** (token ⇒ 200, wrong token ⇒ 401, never 403/200), **26 unauthenticated requests ⇒ 26 × 401**,
+`/v1/status` the deliberate carve-out at 200 passing `nil` args, five traversals ⇒ 404, and **zero
+request-derived filesystem paths** among 11 constructions in `cmd/scd`.
+
+✅ **CLEARED:** the `-P39` fix is genuinely whole-or-nothing on its own arm and **State B of my probe is the
+positive control for it** — the fix WORKS, this finding is about where it is not reached ·
+`unreadableStoreRefusal` puts **no key material** in an operator-facing string (I went looking) · the durable
+2× peak is disclosed, measured and handed back as **`H-spc-1`** with a committed fixture — **not re-filed**,
+nor are `H-spc-2`…`H-spc-8` · `superd` discarding `scd`'s exit status is **`H-spc-4`**, **not re-filed** ·
+r78's two acceptance-time arms are **not proxies** — `st_dev` against the parent is the right observable for
+"still a mounted filesystem", and the `G-SPC-c` differential freezes no wording.
+
+**PROBE CLASSES: 4, ONE NEW** — (1) ⭐ **FALSIFY THE BRANCH, NOT THE FUNCTION**: given a correct check, ask
+*by how many routes is the condition it answers reachable, and does the check sit on all of them?* Enumerate
+the **returns of the callee**, not the states of the caller's fixture. *The generalisation to run next: the
+same question over `Seal`'s joined reports and `ReopenCorpus`'s refusals — both compose one answer from
+several sites.* (2) **THE ACCEPTED EXAM AS THE SUBJECT** — when no product code has moved, the gate is what
+was accepted, and a gate is falsifiable. (3) **THE PRODUCT'S OWN ANSWER AS THE STANDARD, TAKEN IN THE SAME
+RUN**, borrowed from `G-SPC-c` and turned on states it does not drive. (4) the tripwires.
+
+⚠️ **ON MY OWN COVERAGE:** passes 107 and 108 both recorded findings from *failure-of-the-machinery* classes
+after several attacker-shaped passes. `24SPILL-P42` is again non-adversarial — but the **adversarial** work
+this pass did was real and it all **HELD**: T2's sandbox escape, T3's covering-index laundering with a live
+positive control, T4's second-connection DML and DDL, T5's 26 unauthenticated requests and five traversals.
+**Four adversarial probe families executed, zero escaped** — a better-supported statement than the last two
+passes could make. ⚠️ **AND ONE ROUTE I COULD NOT EXECUTE:** `EIO` on the durable read reaches the same
+`default` arm by construction, but I could not manufacture a failing disk — **reasoned, not measured**.
+
+**§4b NOT RE-RUN** — `24INTENT-Q6` is still un-adjudicated and a second operator question would not resolve
+the first; `24SPILL-P42` has three non-adversarial routes so it routes without waiting on the ruling. On
+re-reading `docs/00` from the file first: my working summary of the intent and the file did not disagree.

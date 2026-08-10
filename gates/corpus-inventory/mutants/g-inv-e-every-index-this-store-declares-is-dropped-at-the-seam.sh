@@ -33,9 +33,22 @@ if [ "${n}" -ne 1 ]; then
     echo "    takeCorpusInventoryCustody in ${f}; found ${n}. Re-author against the current shape." >&2
     exit 1
 fi
-if ! grep -qF 'safeIdentifier(o.name)' "${f}"; then
-    echo "g-inv-e-every-index-this-store-declares-is-dropped-at-the-seam: safeIdentifier is no longer the" >&2
-    echo "    way an object name is quoted here. Re-author against the current shape." >&2
+# ⭐ THE PRECONDITION ASSERTS THE PROPERTY THIS MUTANT DESTROYS, NOT THE MECHANISM THAT HAPPENS TO CARRY IT.
+# It used to read `grep -qF 'safeIdentifier(o.name)'` — "this is still the shape I was written against",
+# evidenced by naming the function that quoted an object's name. 24SPILL-P34's fix deleted that call site
+# (it WAS the defect), the mutant stopped applying, and the gate it certified was certified by nothing.
+# Declared in advance by the builder (REPORT-24SPILL-P34-builder §8) and repaired by the reviewer at r74,
+# per H-r46-1: repair by measuring the property, never by re-pointing the grep at the mechanism's new name.
+#
+# The property is SELECTIVITY. This mutant replaces a custody that COMPARES and acts only on what is both
+# foreign and in the removable class with one that drops every index it meets. If the shipped custody had
+# itself become unselective, there would be nothing here to take away and the mutant would be a no-op that
+# reports success (docs/04 #3). `if !removable(o, tables) {` is that discrimination, stated without naming
+# any quoting, escaping or alphabet — none of which this mutant is about, and one of which has now moved.
+if [ "$(grep -cF 'if !removable(o, tables) {' "${f}")" -ne 1 ]; then
+    echo "g-inv-e-every-index-this-store-declares-is-dropped-at-the-seam: the seam custody is no longer" >&2
+    echo "    SELECTIVE — expected exactly one 'if !removable(o, tables) {' in ${f}, the branch that keeps" >&2
+    echo "    an out-of-class object standing. Without it this mutant removes no property." >&2
     exit 1
 fi
 
@@ -71,10 +84,11 @@ func (s *Store) takeCorpusInventoryCustody(ctx context.Context, seam string) err
 	}
 	finding := CorpusIndexFinding{Seam: seam, WellFormed: true, Repaired: true}
 	for _, name := range names {
-		if !safeIdentifier(name) {
-			return fmt.Errorf("knowledge: this store declares an index under a name this appliance cannot "+
-				"address (%d bytes) at %s (24SPILL-P32)", len(name), seam)
-		}
+		// (The original mutation body refused here over a name outside safeIdentifier. That was this
+		// mutant's own prose rather than a copy of the product's, it is dead in a remedy that does not
+		// discriminate at all, and after 24SPILL-P34 it names a function whose job has moved — so it is
+		// gone. Nothing this mutant measures depends on it: G-INV-e's mission is honest and every name in
+		// it is the appliance's own.)
 		if _, derr := s.db.ExecContext(ctx, `DROP INDEX IF EXISTS "`+name+`"`); derr != nil {
 			return fmt.Errorf("knowledge: an index this appliance never defined could not be discarded at "+
 				"%s (24SPILL-P32): %w", seam, derr)

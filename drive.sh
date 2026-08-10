@@ -138,6 +138,35 @@ clear_stale_lock() {
   rm -f .git/index.lock
 }
 
+# Land a role's work, and if the residue guard (scripts/git-hooks/pre-commit, 24EXAM-P1) REFUSES the
+# commit — a role stranded an interrupted exam's temp-mutant this round and this commit would bury it —
+# STOP IMMEDIATELY with a pointed message, rather than letting the next round-start check surface it a
+# round later. A commit that fails for any OTHER reason is also a stop: an uncommitted role result is
+# not a state to continue from. The exam machinery's own temp-commits use --no-verify and never reach
+# the hook, so this only ever fires on honest work landing on a residue.
+drive_commit() {
+  dc_msg="$1"
+  if git commit -q -m "${dc_msg}"; then
+    return 0
+  fi
+  # The commit failed. If it was the residue guard, its listing is already ABOVE (the hook printed it
+  # when git commit ran). Detect quietly and add drive-level framing; do not re-dump the listing.
+  echo "" >&2
+  if ! sh scripts/mutants.sh --exam-residue >/dev/null 2>&1; then
+    echo "drive: STOPPING — the residue guard (24EXAM-P1) refused to land \"${dc_msg}\"." >&2
+    echo "       A role stranded an interrupted exam's temp-mutant this round; this commit would have" >&2
+    echo "       BURIED it under an honest message with a clean git status. The strand is unburied and" >&2
+    echo "       repairable — see the guard's listing above for the sha, then:" >&2
+    echo "         git show <sha>; restore the file to pre-mutation; git commit --no-verify" >&2
+    echo "         sh scripts/mutants.sh --exam-clear --dismiss <sha>" >&2
+  else
+    echo "drive: STOPPING — git commit failed while landing \"${dc_msg}\" for a reason OTHER than the" >&2
+    echo "       residue guard (--exam-residue is clean). An uncommitted role result is not a state to" >&2
+    echo "       continue from." >&2
+  fi
+  exit 1
+}
+
 # 24EXAM-P1 enforcement — make the residue check RUN, not be remembered. scripts/git-hooks/pre-commit
 # runs --exam-residue on every HONEST commit and refuses to bury a residue; the mutant machinery's own
 # temp-commits use --no-verify and bypass it, and a deliberate repair does the same. core.hooksPath is
@@ -193,7 +222,7 @@ while :; do
   clear_stale_lock
   git add gates/ REVIEW-*.md 2>/dev/null
   if ! git diff --cached --quiet; then
-    git commit -q -m "gates: reviewer pass (round $n)"
+    drive_commit "gates: reviewer pass (round $n)"
     echo "drive: landed the reviewer's gates"
   else
     echo "drive: reviewer added nothing — see REVIEW-*.md"
@@ -276,7 +305,7 @@ while :; do
   fi
   git add OPEN-FINDINGS.md AUDIT-*.md 2>/dev/null
   if ! git diff --cached --quiet; then
-    git commit -q -m "prover: out-of-loop pass (round $n)"
+    drive_commit "prover: out-of-loop pass (round $n)"
     echo "drive: landed the prover's findings"
   else
     echo "drive: prover reopened nothing this round"

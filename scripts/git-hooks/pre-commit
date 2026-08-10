@@ -15,9 +15,31 @@
 #
 # Fail OPEN on a detector error (rc 2), loudly: a runner that cannot answer is a broken repo, not a
 # residue, and blocking all commits over a tooling fault is the very defect drive.sh records at its guard.
+#
+# 🚨 AND EVERY FAIL-OPEN HERE IS LOUD, INCLUDING THE TWO BELOW (H-r81-1, REVIEW r81 §5). Both of the next
+# two guards shipped as a bare short-circuit to a zero exit with no output at all — SILENT fail-opens in a
+# guard whose entire job is to refuse, which is 24EXAM-P4's recorded shape ("a lane control that fails OPEN
+# exactly when the repository is already damaged, i.e. when enforcement matters most") arriving in the file
+# written to close 24EXAM-P1. gates/antipattern A04 was RED from the commit that introduced them (7e7d600e)
+# until this one. A control that permits the act without saying it did not check is indistinguishable, from
+# the outside, from a control that checked and found nothing.
+#
+# ⚠️ AND NOTHING IN THIS COMMENT SPELLS THE OPERATOR A04 MATCHES ON. An earlier draft of this note quoted it
+# to name what was removed; A04 walks scripts/ line by line and matched the PROSE, so the repair reported
+# itself unfixed at a line that is a sentence. ⭐ A GREP CANNOT TELL CODE FROM PROSE (docs/04 #5).
 
-root="$(git rev-parse --show-toplevel 2>/dev/null)" || exit 0
-[ -f "${root}/scripts/mutants.sh" ] || exit 0
+root="$(git rev-parse --show-toplevel 2>/dev/null)"
+if [ -z "${root}" ]; then
+  echo "pre-commit: not inside a git work tree, so the exam-residue check DID NOT RUN (24EXAM-P1)." >&2
+  echo "            Allowing the commit; this is not a report that the repository is clean." >&2
+  exit 0
+fi
+if [ ! -f "${root}/scripts/mutants.sh" ]; then
+  echo "pre-commit: ${root}/scripts/mutants.sh is ABSENT, so NOTHING was checked (24EXAM-P1)." >&2
+  echo "            Allowing the commit; a missing detector is not a clean repository — a stranded" >&2
+  echo "            temp-mutant commit would be buried by this commit and git status would stay clean." >&2
+  exit 0
+fi
 
 out="$(sh "${root}/scripts/mutants.sh" --exam-residue 2>&1)"; rc=$?
 

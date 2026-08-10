@@ -263,6 +263,26 @@ func main() {
 	repairCommitment := flag.String(repairFlagName, "", "OPERATOR REPAIR (24SPILL-P29): path to a SEALED STORE whose mission commitment beside it is missing or unreadable. Republishes that commitment at the generation the store's own header carries, then EXITS — this box does not serve in this mode, and nothing on the boot path performs the repair on its own behalf. The refusal that names this act prints the exact command to run.")
 	flag.Parse()
 
+	// 🚨 THE SHUTDOWN'S VERDICT IS THIS PROCESS'S EXIT STATUS, AND THIS IS THE DEFER THAT DELIVERS IT
+	// (OPEN-FINDINGS 24SPILL-P39 (P-c), gates/seal-space/CONTRACT.md §2 P2 and §3.6).
+	//
+	// ⭐ A VERDICT COMPUTED IS NOT A VERDICT PUBLISHED, and the exit status is half of the publication. An
+	// appliance under a supervisor that reaps it — superd, and launchd KeepAlive above that — cannot tell a
+	// clean shutdown from one that could not seal if both are `exit 0`, and docs/00 §5 gives the operator no
+	// terminal to ask with. The stderr line below and this status are asserted INDEPENDENTLY by G-SPC-b,
+	// because a fix that prints and exits 0 is invisible to the supervisor and one that exits non-zero and
+	// prints nothing tells nobody why.
+	//
+	// IT IS REGISTERED FIRST SO IT RUNS LAST. os.Exit does not run deferred functions, so an exit taken from
+	// inside a defer must be the final one — and the only way to guarantee that against a main that grows a
+	// new defer next round is to be the defer at the bottom of the stack, here, above everything.
+	//
+	// AND IT FIRES ONLY ON A NORMAL RETURN, which is what `normal` is for: on a panic the defers still run,
+	// and an os.Exit taken during that unwinding would swallow the panic's report — converting a crash into
+	// a quiet status, which is this finding's own shape arriving by the other door.
+	shutdown := shutdownVerdict{}
+	defer shutdown.exit()
+
 	// THE OPERATOR'S REPAIR, BEFORE ANYTHING ELSE IN THIS PROCESS (24SPILL-P29, gates/seal-repair).
 	//
 	// It is dispatched HERE — above the run directory's MkdirAll, the three boot sweeps, the capability
@@ -414,7 +434,14 @@ func main() {
 			log.Fatalf("scd: provision sealed store (mission %q): %v", *missionID, perr)
 		}
 		log.Printf("scd: mission %q provisioned — store SEALED at rest (24WIRE-P1)", *missionID)
-		defer func() { _ = sealed.Close() }() // seals working DB back to ciphertext, scrubs RAM scratch
+		// 🚨 AND THE SEAL'S VERDICT IS NOT DISCARDED (OPEN-FINDINGS 24SPILL-P39, gates/seal-space §2 P2 and
+		// §3.5). This was `defer func() { _ = sealed.Close() }()`, and that one underscore was the whole
+		// delivery: SealedStore.Close is where the mission is sealed, shredded and torn down, and its joined
+		// answer — the commitment, the record checkpoint, the generation, the corpus attestation, the image
+		// certification, the WAL fold-in, and now whether the ciphertext landed at all — arrived here and
+		// stopped. docs/00 §3: "The system reports its own truth." A shutdown that did not seal is a fact
+		// about this mission that only this process knows.
+		defer func() { shutdown.sealReported(*missionID, storePath, sealed.Close()) }() // seals working DB back to ciphertext, scrubs RAM scratch
 	} else {
 		var oerr error
 		store, oerr = knowledge.Open(storePath)
@@ -648,6 +675,11 @@ func main() {
 	if err := srv.Serve(ln); err != nil && err != http.ErrServerClosed {
 		log.Fatalf("scd: serve: %v", err)
 	}
+	// main is returning normally, so the deferred close below this line — and the verdict defer beneath IT,
+	// registered above everything — may take this process's exit status (24SPILL-P39 (P-c)). A panic reaches
+	// this point too, but never through this statement, which is exactly the distinction shutdownVerdict.exit
+	// is asked to make.
+	shutdown.normal = true
 }
 
 // mintToken returns a fresh random per-run token (docs/07 §2). 32 bytes of crypto/rand, hex-encoded:

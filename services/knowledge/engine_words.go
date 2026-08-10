@@ -25,7 +25,6 @@ package knowledge
 // never printed.
 
 import (
-	"errors"
 	"fmt"
 	"strings"
 )
@@ -34,9 +33,8 @@ import (
 // are the roles missionTableRole names, in the same voice, because an operator does not have a `record`
 // table — they have a record of what the box has done.
 const (
-	roleRecord  = "THE RECORD OF WHAT IT HAS DONE"
-	roleCorpus  = "THE CORPUS IT WAS PROVISIONED WITH"
-	roleMission = "THIS MISSION'S CONTENT"
+	roleRecord = "THE RECORD OF WHAT IT HAS DONE"
+	roleCorpus = "THE CORPUS IT WAS PROVISIONED WITH"
 )
 
 // engineWordsWithheld is an error whose text is this appliance's, and whose cause is the engine's and is
@@ -99,21 +97,4 @@ func withheldEngineWords(role string, err error) error {
 			"Track B and not built, so there is no in-product act that returns this mission today.", role),
 		cause: err,
 	}
-}
-
-// withheldEngineWordsJoined is withheldEngineWords for a path that composes several failures at once. Each
-// member is answered on its own, so a composed error that carries one engine sentence and one of this
-// appliance's own keeps the second and loses only the first.
-//
-// ⭐ IT IS NOT errors.Join(withheld, rest) OVER THE WHOLE — joining the ORIGINAL back in would put the
-// engine's words straight back into the composed text, which is the wrapper mistake one level up.
-func withheldEngineWordsJoined(role string, errs ...error) error {
-	out := make([]error, 0, len(errs))
-	for _, e := range errs {
-		if e == nil {
-			continue
-		}
-		out = append(out, withheldEngineWords(role, e))
-	}
-	return errors.Join(out...)
 }

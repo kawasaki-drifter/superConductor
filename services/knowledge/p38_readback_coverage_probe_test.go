@@ -19,6 +19,7 @@ package knowledge
 // is a fraction with a denominator, and that is what the reviewer asked for instead of an adjective.
 
 import (
+	"context"
 	"database/sql"
 	"encoding/binary"
 	"fmt"
@@ -30,6 +31,8 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"superconductor/api/envelope"
 )
 
 // p38CertifyHalves runs the two halves of the shipped certification SEPARATELY over one image, through the
@@ -51,31 +54,53 @@ func p38CertifyHalves(path string) (declares, readsOut error) {
 // corrupt image returns <nil> and the right number, because it is answered off sqlite_autoindex_* and never
 // touches the damaged leaf. AN ARM THAT PROVES HARM WITH count(*) PROVES NOTHING.
 func p38Harm(path string) error {
-	db, err := sql.Open("sqlite", "file:"+path+"?mode=ro&immutable=1")
-	if err != nil {
-		return err
-	}
-	defer func() { _ = db.Close() }()
-	for _, stmt := range []string{
-		`SELECT sum(length(text)) FROM corpus_chunk`,
-		`SELECT sum(length(data)) FROM record`,
-	} {
-		var n sql.NullInt64
-		if serr := db.QueryRow(stmt).Scan(&n); serr != nil {
-			return serr
+	for _, table := range []string{"corpus_chunk", "record"} {
+		if err := p38HarmTable(path, table); err != nil {
+			return err
 		}
 	}
 	return nil
 }
 
+// p38HarmTable is the harm oracle for ONE half of the mission.
+//
+// ⚠️ IT EXISTS BECAUSE THE FIRST VERSION OF THIS PROBE DID NOT HAVE IT, AND THAT COST A MEASUREMENT. The
+// census below searched for "a page whose mutation harms the mission", found one on a corpus_chunk leaf, and
+// then reported Store.Query answering <nil> — because the RECORD was untouched. ⭐ AN OBSERVABLE CHOSEN BY
+// THE HALF THE FIXTURE HAPPENED TO DRIVE IS THIS FINDING'S OWN LAW ONE LEVEL UP, and gates/seal-readback
+// §2 P2 drives both halves for exactly this reason.
+func p38HarmTable(path, table string) error {
+	db, err := sql.Open("sqlite", "file:"+path+"?mode=ro&immutable=1")
+	if err != nil {
+		return err
+	}
+	defer func() { _ = db.Close() }()
+	col := "text"
+	if table == "record" {
+		col = "data"
+	}
+	var n sql.NullInt64
+	return db.QueryRow(`SELECT sum(length(` + col + `)) FROM ` + table).Scan(&n)
+}
+
 // p38BuildMission makes an image with BOTH appliance tables populated, through the product's own schema, so
 // the sweep below covers the pages the record lives on as well as the corpus's.
+//
+// ⭐ THE RECORD ROWS ARRIVE THROUGH Store.Append AND THE ANCHOR IS INSTALLED FIRST, WHICH IS NOT COSMETIC.
+// An earlier version wrote them with direct SQL and synthetic hashes; VerifyRecord then refused with a
+// CHAIN BREAK before it ever reached the damaged page, and Append refused for a missing anchor — so the
+// census below was inspecting two refusals that had nothing to do with 24SPILL-P38. ⭐ FIELD-REAL MEANS THE
+// INPUT COMES FROM THE REAL PRODUCER; a fixture that injects the record is not measuring the record's
+// readers. The corpus still arrives by direct SQL because that IS how the product's corpus arrives.
 func p38BuildMission(t *testing.T, chunks, rows int) string {
 	t.Helper()
 	path := filepath.Join(t.TempDir(), "work.db")
 	s, err := Open(path)
 	if err != nil {
 		t.Fatalf("SETUP: open: %v", err)
+	}
+	if aerr := s.InstallAnchorKey([]byte("p38-probe-anchor-key-0123456789ab")); aerr != nil {
+		t.Fatalf("SETUP: install anchor key: %v", aerr)
 	}
 	tx, terr := s.db.Begin()
 	if terr != nil {
@@ -95,18 +120,21 @@ func p38BuildMission(t *testing.T, chunks, rows int) string {
 			t.Fatalf("SETUP: fts %d: %v", i, ferr)
 		}
 	}
-	for i := 0; i < rows; i++ {
-		if _, ierr := tx.Exec(
-			`INSERT INTO record(id,time_unix_ns,kind,class,data,prev_hash,row_hash)
-			 VALUES(?,?,?,?,?,?,?)`,
-			fmt.Sprintf("r%06d", i), int64(i), "answer", "measured",
-			[]byte(fmt.Sprintf(`{"n":%d,"pad":"%s"}`, i, strings.Repeat("y", 400))),
-			"p", "h"); ierr != nil {
-			t.Fatalf("SETUP: insert record %d: %v", i, ierr)
-		}
-	}
 	if cerr := tx.Commit(); cerr != nil {
 		t.Fatalf("SETUP: commit: %v", cerr)
+	}
+	base := time.Date(2026, 8, 10, 3, 0, 0, 0, time.UTC)
+	for i := 0; i < rows; i++ {
+		e, eerr := envelope.New(fmt.Sprintf("r%06d", i), base.Add(time.Duration(i)*time.Second),
+			envelope.Answer, envelope.Measured,
+			envelope.Producer{Model: "m", Tier: "T1", PromptVersion: "v1"},
+			[]byte(fmt.Sprintf(`{"n":%d,"pad":"%s"}`, i, strings.Repeat("y", 400))))
+		if eerr != nil {
+			t.Fatalf("SETUP: envelope %d: %v", i, eerr)
+		}
+		if aerr := s.Append(context.Background(), e); aerr != nil {
+			t.Fatalf("SETUP: append record %d: %v", i, aerr)
+		}
 	}
 	if cerr := s.Close(); cerr != nil {
 		t.Fatalf("SETUP: close: %v", cerr)

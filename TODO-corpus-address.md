@@ -68,10 +68,32 @@ discovered after it.
 `g-inv-a` anchors the custody loop body and `g-liv-a/-b/-c/-d` anchor `store.go`/`corpus_live.go`/
 `seal_corpus.go`/`sealed_open.go` — none of them touches `removeForeignObject`. Aim: those five survive.
 
+## 5. DONE — all nine items closed
+
+Everything in §3 ran. The unit is **4/4 GREEN** at `f986eedd`; 28 gate units re-run; `--verify-applies` and
+`--apply-all` on all four sibling units; §6.1–§6.6 answered by measurement.
+
 ## HOLES
 
-*(filled as they are found; this section is the report's spine)*
+**Filed in full, with their measurements, in `REPORT-24SPILL-P34-builder.md`.** Headlines only here:
 
-- **`H-b76-1` (open):** does `removable()`'s name-keyed first clause (`statisticsTables[o.name]`) admit an
-  object of any KIND under those four names? If so it is the reviewer's `H-r73-1`, and the class and the
-  capability disagree a second time — this time about *kind* instead of *name*.
+- **`H-b76-1`** `removable()` decides statistics membership by NAME ALONE, so it admits any KIND — which is
+  what made `H-r73-1` reachable. Symptom closed (`case "view"`); the two-enumerations shape remains.
+- **`H-b76-2`** 🚨 a row forged straight into `sqlite_schema` does not move the schema cookie, so
+  `DROP … IF EXISTS` is a silent no-op on a connection that parsed earlier, `verifyInventoryRemedy` refuses,
+  and the LIVE mission answers nothing until the next boot. **Measured: the BOOT seam clears it.**
+  Pre-existing, not introduced here. `H-b75-6`/`H-b75-7`'s snapshot route is where it closes.
+- **`H-b76-3`** ⚠️ `G-ADR-c`'s outcome CHANGED (the hostile artefact is now promoted-and-cleaned, not
+  refused). Still green, still in contract (§2 P4) — but `OPEN-FINDINGS` `24SPILL-P34` and `CONTRACT.md` §4
+  both describe the old behaviour as fact.
+- **`H-b76-4`** the custody compares FOUND→AUTHORITY and never AUTHORITY→FOUND: a deleted appliance object is
+  invisible to it.
+- **`H-b76-5`** an ADDRESSABLE foreign fts5 table still composes its name onto `.run/scd.log`, outside the
+  seal. Pre-existing; my skip makes the asymmetry visible.
+- **`H-b76-6`** `safeIdentifier` has two jobs and one name; a rename is a rot decision, so the reviewer's.
+- **`H-b76-7`** the `default:` branch is unreachable but still a fail-closed BOOT refusal with no route back
+  if sqlite ever grows a fifth kind. Deliberate; stated because §3.4 asks.
+- **`H-b76-8`** a removal is not attested anywhere the operator can check at a later boot (`H-r72-1` across
+  time). Sharper now that the remedy acts on strictly more objects.
+- **`H-b76-9`** every arm's hostile name turns on a hyphen or a double quote; a fix reading *"admit
+  everything except `\"`"* would green this whole unit. A gap in the arms, not the fix.

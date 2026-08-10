@@ -333,6 +333,11 @@ func refuseCorpusThisMissionCannotSeal(scratchDir, oldWork string, corpusBytes i
 }
 
 // parseCertify asks sqlite the question §2 P2 is written in: is this a database this product can open?
+//
+// ⭐ AND THEN IT ASKS WHETHER THE MISSION CAN BE READ OUT OF IT, WHICH IS A DIFFERENT QUESTION AND WAS THE
+// WHOLE OF 24SPILL-P38 (gates/seal-readback). The schema read below is bounded by the DOMAIN of its
+// statement: sqlite_schema lives on the schema pages, so it reads 1 page in 61 of a 250 KB mission and 1 in
+// 2 470 of a 10 MB one. ⭐ THE SEAL CERTIFIED THE TABLE OF CONTENTS, NOT THE BOOK.
 func parseCertify(path string) error {
 	// immutable=1 promises sqlite there is no other connection, so it neither creates nor deletes a sidecar
 	// and never replays a write-ahead log — which is also the semantically correct question here, because
@@ -369,7 +374,106 @@ func parseCertify(path string) error {
 				"(24SPILL-P36). %s", missionTableRole(want), imageRecoveryAdvice())
 		}
 	}
+	// ⭐ AND THIS IS ADDED TO THE TWO READINGS ABOVE AND REPLACES NEITHER (24SPILL-P38 (P-b),
+	// gates/seal-readback/CONTRACT.md §2 P3). THE FOUR PAYLOAD CLASSES HAVE FOUR DETECTORS AND NO TWO OF
+	// THEM NEST — measured, not reasoned:
+	//
+	//	a forged sqlite_schema row      the schema read DETECTS   ·  quick_check DETECTS
+	//	two bytes on a data leaf        the schema read BLIND     ·  quick_check DETECTS   ← 24SPILL-P38
+	//	DROP TABLE record               the membership DETECTS    ·  quick_check BLIND, it answers "ok"
+	//	a well-formed foreign index     both BLIND                ·  the inventory custody's question
+	//
+	// So the membership test above is NOT redundant with this one: `DROP TABLE record` leaves a database
+	// quick_check calls "ok" (measured by the gate's own fixture before it plants it), and a fix that had
+	// swapped one statement for the other would have closed 24SPILL-P38 and reopened 24SPILL-P36's other half.
+	return certifyImageReadsOut(db)
+}
+
+// certifyImageReadsOut is 24SPILL-P38's fix: it asks whether the mission can still be READ OUT of the image
+// about to be encrypted, over every page of it rather than over its table of contents.
+//
+// 🚨 THE SPELLING IS THE FIX, AND THE OBVIOUS SPELLING IS 100 % BLIND WHILE LOOKING EXACTLY LIKE IT. Measured
+// at HEAD through this product's own driver over this exact payload (p38_image_domain_probe_test.go, the
+// builder's dry pass at 72147b87 §3.1):
+//
+//	QueryRow(`PRAGMA quick_check`).Scan(&s); if err != nil   BLIND     err=<nil>, and the row is the report
+//	the SAME statement, comparing the ROW to "ok"            DETECTS
+//	every row read                                           DETECTS   2 rows, then rows.Err() is the engine's
+//	CONTROL — the honest image                                         one row, "ok"
+//
+// ⭐ SQLITE'S INTEGRITY PRAGMAS DO NOT FAIL. THEY RETURN PROSE IN A ROW — one per problem, and the single
+// string "ok" when there is none. So the verdict here is the ROW'S VALUE; an answer of NO rows is a refusal,
+// because a check that returned nothing is not a check that passed; and rows.Err() is read as well, because
+// on this payload the walk itself ends in the engine's own error partway through the report.
+//
+// ⚠️ AND NOTHING IT READS IS EVER EMITTED. quick_check's prose is sqlite's own words about sqlite's own
+// b-trees ("Tree 7 page 15: btreeInitPage() returns error code 11"), and docs/00 §5 is "no terminal, ever …
+// NOT IN AN ERROR MESSAGE". The lines are COUNTED and the count is what the operator is told — the same
+// decision unopenableSealedMission already makes one function down, arriving at the second seam.
+func certifyImageReadsOut(db *sql.DB) error {
+	rows, qerr := db.QueryContext(context.Background(), `PRAGMA quick_check`)
+	if qerr != nil {
+		return imageCouldNotBeRead()
+	}
+	defer func() { _ = rows.Close() }()
+
+	faults, answers := 0, 0
+	for rows.Next() {
+		var line string
+		if serr := rows.Scan(&line); serr != nil {
+			return imageCouldNotBeRead()
+		}
+		answers++
+		if strings.TrimSpace(line) != "ok" {
+			faults++
+		}
+	}
+	// ⭐ WHAT WAS FOUND IS REPORTED BEFORE THE FACT THAT THE WALK BROKE OFF, and that order is deliberate.
+	// On this payload the pragma reports two problems and THEN ends in the engine's own error, so a function
+	// that let the broken-off walk overwrite the count would tell the operator "I could not finish" when it
+	// had in fact found the damage and could say how much. docs/00 §3, "the system reports its own truth".
+	if faults > 0 {
+		return imageDoesNotReadOut(faults)
+	}
+	if rerr := rows.Err(); rerr != nil {
+		// Nothing was reported and the report itself broke off. That is not "no problems found" —
+		// 24SPILL-P28's own sentence is the rule: "I could not establish it" is never "nothing was changed".
+		return imageCouldNotBeRead()
+	}
+	if answers == 0 {
+		return imageCouldNotBeRead()
+	}
 	return nil
+}
+
+// imageDoesNotReadOut is the sentence for an image that parses, declares every table this mission keeps its
+// content in, and whose pages this appliance cannot walk. It is 24SPILL-P38's operator-facing half.
+//
+// 🚨 IT CARRIES NONE OF THE ENGINE'S OWN WORDS AND IT NAMES NO DESTRUCTION. The count is this appliance's own
+// observation; quick_check's prose is sqlite's (docs/00 §5). And gates/corpus-address §2 P2's ⭐ a refusal
+// with no route back is a destruction with better manners — imageRecoveryAdvice is what stands in its place.
+func imageDoesNotReadOut(faults int) error {
+	return fmt.Errorf("knowledge: THE IMAGE THIS SEAL WAS ABOUT TO ENCRYPT IS THIS MISSION'S DATABASE AND "+
+		"THIS APPLIANCE CANNOT READ THE MISSION OUT OF IT (24SPILL-P38). It parses and it declares every "+
+		"table this mission's content lives in — which is why the seal used to report this shutdown CLEAN — "+
+		"but %d of the checks this appliance makes over the whole file came back wrong, so the pages the "+
+		"corpus and the record actually live on cannot all be walked. The mission's working database on the "+
+		"RAM scratch was damaged while the mission was live; ⚠️ TWO BYTES AT ONE OFFSET IS ENOUGH, and that "+
+		"needed no mission key, no DEK and no decryption, only write access to the scratch — or a failing "+
+		"scratch and no attacker at all. %s", faults, imageRecoveryAdvice())
+}
+
+// imageCouldNotBeRead is the sentence for the case where the reading itself did not finish — the pragma
+// could not be asked, answered nothing, or broke off partway through its own report.
+//
+// ⭐ IT IS A REFUSAL AND NOT A PASS, which is the half a check of this shape loses first. 24SPILL-P28's own
+// sentence is the rule this follows: "I could not establish it" is never "nothing was changed".
+func imageCouldNotBeRead() error {
+	return fmt.Errorf("knowledge: THE IMAGE THIS SEAL WAS ABOUT TO ENCRYPT COULD NOT BE CHECKED THROUGH TO "+
+		"THE END (24SPILL-P38). It parses and it declares every table this mission's content lives in, and "+
+		"then this appliance's read of the whole file stopped before it had an answer — so this shutdown is "+
+		"NOT being reported as clean, because an appliance that could not establish that the mission is "+
+		"readable has not established that it is. %s", imageRecoveryAdvice())
 }
 
 // unopenableImage is the sentence for an image sqlite will not parse.

@@ -256,14 +256,20 @@ func (s *Store) adoptCorpusMark(cm corpusCheckpoint) {
 // schema, so a NULL is a store somebody rebuilt; `*string` refuses it, corpusExtent returns the failure and
 // checkSealedCorpus turns it into "the corpus could not be measured", which is the fail-closed direction —
 // "I could not establish it" is never "nothing was changed".
+// ⭐ AND ITS FAILURES DO NOT SPEAK FOR THE DATABASE ENGINE (24SPILL-P38 (P-f), gates/seal-readback §2 P4).
+// This is the SECOND SEAM the finding names and it was found by measurement, not by inspection: over two
+// bytes on a corpus_chunk leaf the boot refuses HERE — the working store opened perfectly, so
+// unopenableSealedMission is never reached — and checkSealedCorpus's %w carried "database disk image is
+// malformed (11)" verbatim into the sentence an operator reads on the worst morning of a deployment.
+// Withheld at this return and not at the two composers above it, because both of them wrap this one.
 func (s *Store) corpusExtent(ctx context.Context) (corpusCheckpoint, error) {
 	h := sha256.New()
 	count, err := s.digestChunkTable(ctx, h)
 	if err != nil {
-		return corpusCheckpoint{}, err
+		return corpusCheckpoint{}, withheldEngineWords(roleCorpus, err)
 	}
 	if serr := s.digestSourceTable(ctx, h); serr != nil {
-		return corpusCheckpoint{}, serr
+		return corpusCheckpoint{}, withheldEngineWords(roleCorpus, serr)
 	}
 	return corpusCheckpoint{Count: count, Digest: hex.EncodeToString(h.Sum(nil))}, nil
 }

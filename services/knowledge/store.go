@@ -490,7 +490,23 @@ func (s *Store) Append(ctx context.Context, e envelope.Envelope) error {
 //
 // A previous build shipped a /picture endpoint with no limit cap and a /purge that accepted an
 // unbounded future cutoff (which wipes everything) on an unauthenticated socket (docs/02 L2.2).
+// ⭐ AND IT DOES NOT SPEAK FOR THE DATABASE ENGINE (OPEN-FINDINGS 24SPILL-P38 (P-f), gates/seal-readback
+// §2 P4). This is the reader 24SPILL-P38 measured handing the operator "database disk image is malformed
+// (11)" verbatim — the box OPENS over that payload, so seal_image.go's unopenableSealedMission is never
+// reached, and docs/00 §5 forbids the sentence BY NAME. See engine_words.go for why the text is REPLACED
+// rather than wrapped.
+//
+// ⚠️ THE PAIR IS UNCHANGED AND THAT IS DELIBERATE. Over 24SPILL-P38's payload this call returns 57 of the 60
+// rows the mission appended TOGETHER WITH the error, and a caller that logs the error and serves the rows
+// publishes a short audit trail as if it were the trail. What a caller should do with that pair is
+// gates/seal-readback §5's named residual and H-r72-1's territory — no arm asserts it, and answering it here
+// would be a second finding's fix smuggled into this one.
 func (s *Store) Query(ctx context.Context, q Query) ([]envelope.Envelope, error) {
+	out, err := s.queryRecord(ctx, q)
+	return out, withheldEngineWords(roleRecord, err)
+}
+
+func (s *Store) queryRecord(ctx context.Context, q Query) ([]envelope.Envelope, error) {
 	if q.Limit <= 0 {
 		return nil, fmt.Errorf("knowledge: Query needs Limit > 0 — bounded means the bound is REQUIRED, "+
 			"not defaulted (a default is a number someone raises later); got %d", q.Limit)
@@ -620,7 +636,15 @@ type Query struct {
 // This is the store's read primitive over the corpus. The precision funnel — dense + BM25 → RRF →
 // cross-encoder rerank → 3-5 (docs/01 §7) — is L2.5 and consumes this. When Text is present it
 // ranks by FTS5/BM25; otherwise it returns a bounded slice of the corpus.
+// ⭐ AND IT DOES NOT SPEAK FOR THE DATABASE ENGINE EITHER (24SPILL-P38 (P-f), gates/seal-readback §2 P4).
+// This is the CITING path, and 24SPILL-P38 measured it answering "knowledge: retrieve: database disk image
+// is malformed (11)" over an image whose seal had reported the shutdown clean. engine_words.go.
 func (s *Store) Retrieve(ctx context.Context, q RetrieveQuery) ([]Chunk, error) {
+	out, err := s.retrieveCorpus(ctx, q)
+	return out, withheldEngineWords(roleCorpus, err)
+}
+
+func (s *Store) retrieveCorpus(ctx context.Context, q RetrieveQuery) ([]Chunk, error) {
 	if q.TopK <= 0 {
 		return nil, fmt.Errorf("knowledge: Retrieve needs TopK > 0; got %d", q.TopK)
 	}

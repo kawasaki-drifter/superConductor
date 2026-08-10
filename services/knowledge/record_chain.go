@@ -669,7 +669,18 @@ func walkChainFrom(ctx context.Context, q rowsQueryer, afterSeq int64, prevHash 
 // VerifyRecord walks the hash chain from genesis and returns an error at the first break — a deleted,
 // reordered, truncated, or edited row. A clean empty record verifies (genesis with no rows). This makes
 // DDL tampering DETECTABLE though not preventable (24REC-P1).
+//
+// ⭐ AND IT DOES NOT SPEAK FOR THE DATABASE ENGINE (24SPILL-P38 (P-f), gates/seal-readback §2 P4). Over two
+// bytes on a `record` leaf this is the reader that refuses while every other surface stays up, and at HEAD
+// it handed the operator "record verify: query: database disk image is malformed (11)". ⚠️ EVERY VERDICT
+// BELOW IS THIS APPLIANCE'S OWN SENTENCE AND NONE OF THEM IS TOUCHED — withheldEngineWords is a no-op on an
+// error that does not carry the engine's words, which is what keeps this from becoming a blanket that loses
+// the operator the tamper diagnosis. engine_words.go.
 func (s *Store) VerifyRecord(ctx context.Context) error {
+	return withheldEngineWords(roleRecord, s.verifyRecord(ctx))
+}
+
+func (s *Store) verifyRecord(ctx context.Context) error {
 	walk, werr := walkChainFrom(ctx, s.db, 0, genesisPrevHash)
 	if werr != nil {
 		var verdict *recordVerdict

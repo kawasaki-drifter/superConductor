@@ -85,6 +85,32 @@ asserted *"the text still contains `refusing invalid envelope`"* would pin the f
 the next rephrase; a blanket is observable as **collapse**, which distinctness catches and a substring does
 not.
 
+**P7 — AND THE DAMAGE SITE IS A CLASS TOO. ⭐ ADDED AT ACCEPTANCE (r82), AND THE REASON IS THAT P2's OWN
+LAW APPLIES TO P2.** Every leaf b-tree page of an honest mission that the two-byte act can damage at all is
+driven through the whole entry-point set, and none of them may produce the engine's sentence from any of
+them. **P1–P3 make the ENTRY POINTS a class and then hand-list TWO PAGES** — and a property quantified over
+a product of two sets needs both to be classes, because `24SPILL-P43`'s law does not care which axis is
+sampled. 🚨 **THIS IS NOT AN ARGUMENT: IT IS MEASURED, BY BOTH PARTIES.**
+`REPORT-engine-words-seam-builder.md` §5 measured the owed mutant — `Store.InstallAnchorKey` off the seam —
+leaving **all three arms GREEN** while it hands the operator `record keyed-marker read: database disk image
+is malformed (11)` on the page `record_keyed` lives on, **on every open of every keyed store**, which is
+every boot of every sealed mission. The reviewer re-measured it independently before writing the arm.
+⚠️ **P7 IS WIDER AND SHALLOWER THAN P2 AND DOES NOT REPLACE IT** — P2's two sites are *proven different* by
+§4's exclusion clause, which is a stronger statement about those two pages than P7 makes about any page.
+
+**P8 — AND THE SEAM MUST HAVE FIRED, WITH THE CAUSE STILL BEHIND IT. ⭐ ADDED AT ACCEPTANCE (r82) WITH P7,
+AND IT IS THE HALF THAT KEEPS P7 FROM BEING A TAUTOLOGY.** Across the sweep, at least one refusal must render
+*without* the engine's sentence while the engine's sentence is still reachable through `errors.Unwrap`. Two
+distinct defects red it and the arm says which: a fixture in which the seam **never fired** (so *"nothing
+rendered the engine's words"* was measured over a run with no engine words in it — `gates/seal-readback`'s
+`g-img-b` is what that costs), and a seam that fired and **discarded the cause**. 🚨 **THE SECOND IS §3.3's
+OTHER DIRECTION AND IT HAD NO GRADER**: §3.3 names `G-EWS-b`'s P4 as Unwrap's exam, but P4 drives a **tamper
+verdict**, which carries no engine sentence — so `withheldEngineWords` is a **no-op** on it and `errors.Is`
+holds whatever `Unwrap` does. **Measured at acceptance: `Unwrap() error { return nil }` left ALL THREE FROZEN
+ARMS GREEN** (`REVIEW-r82` §3). ⚠️ **It pins no product string** — it never looks for the withheld sentence's
+own wording (`docs/04` #3), only for whether sqlite's words are still *behind* a rendering that does not
+carry them.
+
 **P6 — AND IT HOLDS THROUGH THE PRODUCT'S OWN SEALED ROUTE.** The same act, planted on a live mission's
 scratch, sealed by the product's own `Close`, and met by `Append` on the **next boot** through `OpenSealed` —
 the shape an appliance in the field is actually in. ⚠️ **The arms of P1–P5 drive `*Store` directly and that is
@@ -164,7 +190,10 @@ boot** — where the reader is a fresh connection and the cache question does no
   class* — this contract narrows the class from *"one reader"* to *"`*Store`'s exported surface × two damage
   sites"* and that is still not *"every operator-facing exit"*. **Named because it will not fall out of these
   arms.**
-- ⚠️ **EVERY OTHER DAMAGE SITE.** Two pages are driven. `corpus_chunk`'s pages, the FTS index, `record_time`,
+- ⚠️ **EVERY OTHER DAMAGE SITE.** ⭐ **NARROWED AT ACCEPTANCE BY `G-EWS-d`/P7, WHICH NOW DRIVES EVERY
+  DAMAGEABLE LEAF PAGE OF THE RECORD FIXTURE (24, measured).** What remains out is everything the *act* is
+  not: a page the cell-count inflation cannot damage, and every damage shape other than this one. Two pages
+  are driven *with the exclusion clause*. `corpus_chunk`'s pages, the FTS index, `record_time`,
   `record_keyed`, `corpus_chunk_source` and the schema page are the same class and are not driven here;
   `gates/seal-readback` `G-RBK-d` drives the corpus half through the boot, and `24REC-P3`'s custody is the
   anchor tables' detector.
@@ -228,4 +257,5 @@ sentinel with a new one would satisfy every arm here and break `cmd/scd/main.go:
 
 | # | date | what | why |
 |---|---|---|---|
+| 2 | 2026-08-10 | **`G-EWS-d` ADDED AT ACCEPTANCE (r82) and §2 P7 **and P8** with it; §5's *"every other damage site"* narrowed accordingly.** ⚠️ **A GATE IS FROZEN ONCE THE CODE EXISTS AND THIS IS A CHANGE TO ONE, SO IT IS RECORDED HERE AND ARGUED IN `REVIEW-r82-accept-engine-words-seam.md` §2 RATHER THAN MADE QUIETLY.** `docs/03` §4 allows an arm added at acceptance only when the acceptance itself exposed a hole in the protocol, and this is that case: the builder's owed mutant (§6.5) is `InstallAnchorKey` off the seam, **and all three frozen arms stay GREEN over it** — measured by the builder (`REPORT` §5) and re-measured independently by the reviewer before a line of `G-EWS-d` was written. ⭐ **THE HOLE IS THIS CONTRACT'S OWN LAW AT NINETY DEGREES**: change-log 1 (ii) reflected over the entry points *because a hand-written list is a sample*, and then §2 P2 hand-listed two pages. **Without the widening the unit's best mutant could not be shipped, which would make the acceptance a report rather than evidence.** ⚠️ **The frozen arms were NOT touched** — `g_ews_engine_words_seam_test.go` is byte-identical to `f2042602`; `G-EWS-d` is a new file, so `G-EWS-a`'s own mutants bind to exactly what they bound to. **Green at HEAD in 0.05 s over 24 pages, RED under the owed mutant at page 6** with the sentence the builder recorded. ⭐ **P8 IS A SECOND HOLE THE SAME ACCEPTANCE EXPOSED, AND IT WAS FOUND BY TRYING TO WRITE A MUTANT FOR §3.3 AND FINDING IT GREEN**: `Unwrap() error { return nil }` reds nothing in `-a`/`-b`/`-c`, because P4's tamper verdict never reaches the seam. Measured, then gated. |
 | 1 | 2026-08-10 | Unit authored, gate first, before the fix. `G-EWS-a`/`-b`/`-c` frozen. | `OPEN-FINDINGS` `24SPILL-P43` (MED, prover pass 110, REVIEWER lane), head of `REVIEW-seal-readback-accept.md` §5's queue. **Four reviewer decisions recorded so they can be contested.** (i) ⭐ **A NEW UNIT, NOT AN ARM ON `gates/seal-readback`** — §1. (ii) ⭐ **THE ENTRY-POINT SET IS REFLECTED OVER, NOT LISTED** (§2 P3) — the finding's own law is that a hand-written list is a sample, and a gate that hand-lists the class reproduces the defect it was written for; the cost (a new exported method reds the arm) is accepted deliberately. (iii) ⭐ **THE PAYLOAD SEARCH'S DISCRIMINATOR IS RAW SQLITE AND REQUIRES THE OTHER SITE TO STILL ANSWER** (§4) — a search qualifying on *"the product leaked"* passes vacuously the day the fix lands, and a search without the exclusion clause can return the same page twice and call it a sweep. (iv) ⚠️ **P5 IS DISTINCTNESS, NOT A SUBSTRING** (§2 P5) — the blanket is the failure mode `engine_words.go` names for itself, it is observable as collapse, and pinning a product string would be `docs/04` #3. |

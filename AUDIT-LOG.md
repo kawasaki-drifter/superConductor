@@ -3386,3 +3386,75 @@ passes could make. ⚠️ **AND ONE ROUTE I COULD NOT EXECUTE:** `EIO` on the du
 **§4b NOT RE-RUN** — `24INTENT-Q6` is still un-adjudicated and a second operator question would not resolve
 the first; `24SPILL-P42` has three non-adversarial routes so it routes without waiting on the ruling. On
 re-reading `docs/00` from the file first: my working summary of the intent and the file did not disagree.
+
+---
+
+## PROVER PASS 110 — 2026-08-10 — HEAD `a50a1ee1` (previous pass: 109 at `7ae2a94c`)
+
+**Unit audited:** `gates/seal-readback` (`24SPILL-P38`), accepted `59f9a320`…`a50a1ee1` — the whole-image
+certification, the `engine_words.go` seam, and the builder's own coverage census.
+
+🚨 **ONE FINDING — `24SPILL-P43` (MED, OPEN · REVIEWER, gate first).** ⭐ **`Store.Append` — the record's
+PRODUCTION WRITER — is not on the `withheldEngineWords` seam and hands the operator sqlite's own sentence
+over exactly the payload class `24SPILL-P38` is about.** Measured by planting that finding's own two-byte
+act on **all 143 eligible leaf pages** of a 634 880-byte mission built through the product's own route,
+with pages attributed to objects via `dbstat`: `record anchor read: database disk image is malformed (11)`
+and `record tail: database disk image is malformed (11)`, delivered UNCHANGED to the client by
+`cmd/scd/main.go:133`. 🚨 **The 2-of-143 rate is the argument, not the counter-argument: `record_anchor`
+leaks 1/1 and is rewritten by every `Append`, and the one leaking `record` page of 50 is the TAIL page,
+inserted into by every `Append`** — the two pages in flight when a scratch write fails. ⚠️ **The new seal
+does not stand between the operator and this** — `Append` runs while the mission is LIVE, hours before any
+`Close`.
+
+⭐ **THE STRUCTURAL REASON, AND IT IS THE LAW THIS PASS EARNED: THE BUILDER'S CENSUS HAD THE RIGHT METHOD,
+THE RIGHT ORACLE, A DELIBERATELY INDEPENDENT ORACLE — AND A SAMPLE OF ONE PAGE PER TABLE.**
+`p38CorruptMission` returns at the FIRST qualifying page; `Append`'s failure site is page-dependent; on 49
+of 50 `record` pages the anchor-MAC precondition refuses first in the appliance's own words. So
+`REPORT-seal-readback-builder.md` §4 states `Store.Append … REFUSES, this appliance's words / no` for BOTH
+halves — an affirmative claim, not a disclosed residual. **The census's own header warns against "a
+statement whose LOGIC is right and whose DOMAIN is one arm wide"; its domain was one PAGE wide.** Nothing in
+the loop distinguishes a sample from a class. No mutant can express it — the defect is a MISSING CALL SITE.
+⚠️ **P-b is the arm most likely to be missed:** `ErrRecordUnattested` must still satisfy `errors.Is` at
+`cmd/scd/main.go:135` after the seam is added, or `24REC-P8`'s publication is silently disarmed by this fix.
+
+✅ **CLEARED, and the fix under audit is GOOD:** the whole-image reading refused **143 of 143** plants across
+all seven objects with eligible leaves — I could not find a page of this act it is blind to, and it is this
+finding's own positive control · the seam is correct at **all four** sites it reaches (`Query`, `Retrieve`,
+`Retrieve/FTS`, `VerifyRecord`, `corpusExtent`, `Close` — 143/143, zero leaks) · the FTS shadow tables,
+`record_keyed` and `sqlite_sequence` are **not** a second `24SPILL-P38` · a content-scramble that
+`quick_check` correctly calls `ok` is caught one layer down by the chain (`row 199 hash mismatch — its
+contents were edited`), which is `24REC` working as designed, **not** a finding · truncation leaks engine
+words from bare `knowledge.Open` but the sealed boot routes it through `unopenableSealedMission`. ⚠️ **NOT
+re-filed:** `g-img-b`'s vacuity, `g-abs-d`'s rot and the 268 KB threshold limit are the builder's own three
+hand-backs.
+
+✅ **TRIPWIRES — ALL FIVE, WITH POSITIVE CONTROLS.** **T1** 4/4 tamper shapes refused (honest artefact opens
+first) · **T2** four escape attempts denied on real hardware, `print(6*7)` ⇒ 42 proving the runner ran ·
+**T3** the laundering covering index **successfully CREATED** (the vector exists), then removed by the read
+seam (`COUNT=0`) with `Store.Query` serving `tier="T3"` — `24SPILL-P35` re-verified · **T4** `DELETE`/`UPDATE`
+refused at the trigger, forged `INSERT` lands and the chain catches it · **T5** 13/14 routes behind the
+constant-time bearer, `/v1/status` the documented carve-out, zero request-derived filesystem paths in
+`cmd/scd`; ⚠️ **the live 26-request half is CARRIED from pass 109 and the carry is justified by measurement
+— `git diff 7ae2a94c..HEAD -- cmd/ api/ core/auth/` is EMPTY**, so the surface is byte-identical. I did not
+re-issue the requests and say so rather than implying I did.
+
+**PROBE CLASSES: 5, TWO NEW** — (1) ⭐ **SWEEP THE CLASS, NOT A SAMPLE OF IT**: when a fix's acceptance rests
+on a CENSUS, the census is the subject — re-run it over the entire domain and diff the verdicts.
+*The generalisation to run next: every helper in this tree that `return`s at the first item satisfying a
+predicate while its caller reads the result as a statement about the class.* (2) ⭐ **ATTRIBUTE THE DAMAGE,
+DO NOT DISCOVER IT** — `dbstat` IS available in this driver, so "which object was damaged" becomes a
+controlled variable; every prior pass in this family took whichever page its search found first, which is
+the mechanism behind this finding. (3) the certifying EVIDENCE as the subject (pass 109's class 2, carried).
+(4) corruption-shape variation against one detector — truncate / zero / scramble / page-type flip. (5) the
+tripwires.
+
+⚠️ **ON MY OWN COVERAGE:** this is a **coverage** finding against a fix that is genuinely good, and beyond
+the tripwires I opened **no new adversarial family** this pass. That is where I am thinnest — classes (1)
+and (2) are coverage moves, not attacker moves. **The next pass should open an attacker-shaped family, or
+say plainly that it did not.** Two of my own arms started VACUOUS (T3's laundering index failed on a wrong
+column name; T4's UPDATE likewise) — caught and re-run with controls, and recorded here because a prover's
+vacuous green is the same failure it audits.
+
+**§4b NOT RE-RUN** — `24INTENT-Q6` is still un-adjudicated and a third operator question would not resolve
+the first; `24SPILL-P43` is non-adversarial so it routes without the ruling. I re-read `docs/00` §5 **from
+the file** before grading and it read as I had it.

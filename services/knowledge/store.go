@@ -101,6 +101,24 @@ type Store struct {
 	// gates/corpus-index/CONTRACT.md §3.1 forbids. Its own mutex for corpusMu's reason one field up.
 	indexMu      sync.Mutex
 	indexFinding *CorpusIndexFinding
+
+	// THE PATH THIS STORE IS SERVED OUT OF, kept because 24SPILL-P37's remedy has to write a recovered
+	// serialization BESIDE it and only the live connection can produce one. It is set right after the
+	// struct literal below rather than inside it, deliberately: `s := &Store{db: db}` is the anchor of
+	// gates/L2.2's accepted mutant g22f-second-file, and moving a field into that literal would rot an
+	// accepted mutant for no property (H-r46-1 — every fix is a candidate rot event).
+	path string
+
+	// WHETHER THE WRITE-AHEAD LOG WAS FOLDED INTO THE FILE THIS MISSION IS ABOUT TO SEAL, and what this
+	// appliance did when it could not be (24SPILL-P37, gates/seal-image). See seal_image.go.
+	//
+	// A VALUE ON THE STORE AND NOT A RETURN OF Close, for the reason that whole finding turns on:
+	// SealedStore.Close is Store.Close → Seal → detachScratch, so an error out of the FIRST of those skips
+	// the seal, skips the shred and leaves the mission's plaintext on a mounted RAM volume. The report has
+	// to travel THROUGH the seal, the way the record mark's absence already does. Its own mutex for
+	// corpusMu's reason above.
+	foldMu sync.Mutex
+	fold   walFoldIn
 }
 
 // Open opens (creating if absent) the one file. sqlite-vec + FTS5 + R-Tree in a single file is the
@@ -118,6 +136,7 @@ func Open(path string) (*Store, error) {
 		return nil, fmt.Errorf("knowledge: open %q: %w", path, err)
 	}
 	s := &Store{db: db}
+	s.path = path
 	if err := s.migrate(); err != nil {
 		_ = db.Close()
 		return nil, fmt.Errorf("knowledge: schema %q: %w", path, err)
@@ -130,11 +149,24 @@ func Open(path string) (*Store, error) {
 // The pinned write connection is released FIRST: an outstanding *sql.Conn is not an idle connection, so
 // db.Close would leave the file held open by it — and on a sealed mission the very next thing that happens
 // is Seal reading the working file and detachScratch tearing the RAM device down (sealed_open.go).
+// ⭐ AND THE WRITE-AHEAD LOG IS FOLDED INTO THE FILE HERE, EXPLICITLY, BECAUSE THIS IS THE LAST MOMENT ANY
+// CONNECTION CAN DO IT (OPEN-FINDINGS 24SPILL-P37, gates/seal-image). Open uses journal_mode(WAL), so from
+// that line on this store's database is the main file PLUS its -wal; folding them together was sqlite's
+// IMPLICIT, CONDITIONAL, UNREPORTED last-connection checkpoint, and a second process merely HOLDING a
+// connection takes it away — sqlite skips it, says nothing, and this function returned <nil> either way.
+// Seal is os.ReadFile(workPath) and runs AFTER this, with no handle left to ask.
+//
+// It is asked for on EVERY close and not only on a sealed one: a store whose WAL was not folded in is a
+// store whose file is not its database, whoever reads that file next. See seal_image.go for the measured
+// reason the discriminator is `ckpt == log` and neither `busy` nor the -wal's existence, and for the
+// recovery that runs when the fold-in could not be completed. ⚠️ ITS FAILURE IS NOT RETURNED HERE — see the
+// `fold` field's comment: an error out of this function skips the seal, the shred and the teardown.
 func (s *Store) Close() error {
 	s.appendMu.Lock()
 	s.releaseWriteConn()
 	s.attested = attestedPrefix{}
 	s.appendMu.Unlock()
+	s.setImageFoldIn(s.foldWalIntoImage(context.Background()))
 	return s.db.Close()
 }
 

@@ -20,7 +20,17 @@ import (
 //
 // ONE list, used by BOTH the destruction (shredDBFiles) and the observation (WorkingPlaintextGone), so a
 // sidecar can never be shredded but not looked for, or looked for but not shredded.
-var dbSidecars = []string{"-wal", "-shm", "-journal"}
+//
+// ⭐ AND THE TWO FILES THE SEAL'S OWN CERTIFICATION MAY CREATE ARE MEMBERS OF IT (24SPILL-P36/-P37,
+// gates/seal-image §3.4). `-recovered` is a complete serialization taken when the write-ahead log could not
+// be folded in; `-sealcheck` is the materialisation of the exact bytes being encrypted, so the parse is a
+// claim about THEM rather than about a path a second process still owns. Both are mission plaintext. Naming
+// them HERE rather than shredding them at their own call site is the point: the builder's own dry pass
+// (REPORT-frontier-dry-builder Q4) recorded that shredDBFiles walks dbWorkingSet and "would not reach a temp
+// name of its own", so a fix for an availability finding would have manufactured new mission plaintext on
+// the durable side of this family's own TRACKB-SEAL boundary. In this list they are destroyed by
+// shredDBFiles and looked for by WorkingPlaintextGone BY CONSTRUCTION.
+var dbSidecars = []string{"-wal", "-shm", "-journal", sealRecoverSuffix, sealCheckSuffix}
 
 // dbWorkingSet is the main path followed by every sidecar sqlite may have written beside it.
 func dbWorkingSet(path string) []string {
@@ -719,6 +729,14 @@ type SealedDB struct {
 	// working store is up and there is a corpus to compare it against.
 	corpusCheckpoint corpusCheckpoint
 	corpusCarried    bool
+	// imageFoldIn reports whether the served store's write-ahead log was folded into the file this Seal is
+	// about to read, and what was done when it could not be (24SPILL-P37, gates/seal-image). Seal calls it
+	// to decide WHICH BYTES TO SEAL and to compose the operator's sentence when the answer is bad.
+	//
+	// A func and not a value for recordMark's reason two fields up, and read at Seal rather than at Close
+	// because Store.Close cannot report it: an error out of Store.Close skips the seal, the shred and the
+	// teardown, which is 24SPILL-P36/-P37 §2 P3.
+	imageFoldIn func() (walFoldIn, bool)
 }
 
 // bindStore registers the sqlite closer so an emergency Scrub closes the connection before shredding.
@@ -729,6 +747,12 @@ func (s *SealedDB) bindStore(closeDB func() error) { s.closeDB = closeDB }
 // the file, the other is what the record reached — and folding them into one call would make forgetting the
 // second invisible at the call site.
 func (s *SealedDB) bindRecordMark(mark func() (recordCheckpoint, bool)) { s.recordMark = mark }
+
+// bindImageFoldIn registers the served store's account of whether its write-ahead log reached the file
+// (24SPILL-P37). Separate from bindStore and bindRecordMark for bindRecordMark's own reason: it is a third
+// distinct claim — how to close the file, what the record reached, and whether the file IS the database —
+// and folding any of them together would make forgetting one invisible at the call site.
+func (s *SealedDB) bindImageFoldIn(fold func() (walFoldIn, bool)) { s.imageFoldIn = fold }
 
 // sealedCheckpoint reports what the store this SealedDB was opened from attested about its record, and
 // whether it attested anything (a store sealed before 24SPILL-P25 carries nothing — see decodeSealEnvelope).
@@ -883,10 +907,31 @@ func (s *SealedDB) retargetWork(newPath string) { s.workPath = newPath }
 // Seal encrypts the working DB to the sealed file and scrubs the working plaintext, so
 // only ciphertext is left at rest. Call after the sqlite connection is closed.
 func (s *SealedDB) Seal() error {
-	pt, err := os.ReadFile(s.workPath) // #nosec G304 -- our own working path
+	// ⭐ WHICH BYTES ARE *THE* DATABASE IS ASKED BEFORE THEY ARE READ (OPEN-FINDINGS 24SPILL-P37,
+	// gates/seal-image). Store.Close has just folded this mission's write-ahead log into the main file and
+	// said whether it managed to; when it could not, it left a complete recovered serialization beside it and
+	// THAT is what is read here. This line used to be os.ReadFile(s.workPath) unconditionally, which is a
+	// file, while sqlite's database is a file PLUS ITS WAL — and a second process merely HOLDING a connection
+	// across the close silently made those two different things. See seal_image.go for the measurement,
+	// including why the discriminator is `ckpt == log` and neither `busy` nor the -wal's existence.
+	var fold walFoldIn
+	if s.imageFoldIn != nil {
+		fold, _ = s.imageFoldIn()
+	}
+	// ITS REPORT IS COMPOSED HERE AND JOINED AT THE BOTTOM, NEVER RETURNED EARLY, for this function's own
+	// recorded reason: refusing here "would leave the mission's plaintext unsealed and unshredded on the
+	// scratch, which is a worse answer" — and SealedStore.Close calls detachScratch AFTER this.
+	ferr := fold.report(s.sealedPath)
+	pt, err := os.ReadFile(fold.image(s.workPath)) // #nosec G304 -- our own working path
 	if err != nil {
 		return err
 	}
+	// ⭐ AND WHETHER THEY ARE *A* DATABASE IS ASKED OF THE BYTES THEMSELVES (OPEN-FINDINGS 24SPILL-P36).
+	// `pt` is what Encrypt is about to be handed, so nothing a second process does to the scratch from here
+	// changes what was certified — which is the whole difference between this and a parse of s.workPath, the
+	// shape the builder's own dry pass measured being defeated by the same writer it was written against.
+	// Its refusal is joined at the bottom too, and for the same reason ferr is.
+	ierr := certifySealedImage(pt, s.workPath)
 	// THE CHECKPOINT IS CAPTURED HERE, INSIDE THE SEAL, AND IT IS TAKEN FROM MEMORY (OPEN-FINDINGS
 	// 24SPILL-P25, gates/seal-checkpoint/CONTRACT.md §3.3). This function is the whole finding: it used to be
 	// `WriteFile(sealed, Encrypt(key, ReadFile(work)))` — it encrypts whatever is on the scratch and never
@@ -1014,7 +1059,12 @@ func (s *SealedDB) Seal() error {
 	if err := shredDBFiles(s.workPath); err != nil {
 		serr = fmt.Errorf("sealed at rest, but the working plaintext survived the seal: %w", err)
 	}
-	return errors.Join(serr, cerr, merr, cmerr)
+	// ferr and ierr are 24SPILL-P37's and 24SPILL-P36's, and they arrive LAST rather than FIRST on purpose.
+	// Every failure this function reports is a thing the operator has to be told AT THE TIME, and every one
+	// of them is reported AFTER the mission has been made safe: the ciphertext has landed, the commitment
+	// has been published and the plaintext has been shredded. ⭐ A SEAL THAT REFUSES BEFORE IT SHREDS HAS
+	// ANSWERED AN AVAILABILITY FINDING BY OPENING A CONFIDENTIALITY ONE.
+	return errors.Join(serr, cerr, merr, cmerr, ferr, ierr)
 }
 
 // Scrub SHREDS the working plaintext without sealing — used by emergency zeroize, where we destroy

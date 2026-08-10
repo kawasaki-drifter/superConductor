@@ -304,6 +304,10 @@ func (s *SealedStore) ReopenCorpus(plaintextCorpusPath string) (served *Store, e
 	// down forty lines ago would be attesting a corpus that is not the one it is encrypting — which is
 	// 24SPILL-P25's own sentence one table over, and it is why this line sits beside that one.
 	s.sealed.bindCorpusMark(st.corpusMark)
+	// ...and the account of whether the WAL reached the file (24SPILL-P37, gates/seal-image). Same reason a
+	// third time: a Seal that read the fold-in of a store torn down forty lines ago would be deciding WHICH
+	// BYTES TO ENCRYPT from a claim about a file it is not encrypting.
+	s.sealed.bindImageFoldIn(st.imageFoldIn)
 	old := s.Store
 	s.Store = st
 	closeErr := old.Close()
@@ -416,7 +420,14 @@ func OpenSealed(sealedPath string, dek []byte, missionID string, scratchSizeMB i
 		serr := sdb.Scrub()
 		derr := detachOnFailure()
 		key.destroy()
-		return nil, errors.Join(fmt.Errorf("knowledge: open working store: %w", err), serr, derr)
+		// 🚨 AND THE OPERATOR DOES NOT GET THE ENGINE'S SENTENCE (docs/00 §5, "no terminal, ever. Not in the
+		// recovery UI, NOT IN AN ERROR MESSAGE, not as a stack trace leaking through a failure path").
+		// 24SPILL-P36 measured this line delivering `database disk image is malformed: malformed database
+		// schema (sc_img_p36_mismatch) (11)` verbatim to whoever booted the box. That sentence is sqlite's:
+		// it names no act the operator can take and nothing that happened to their appliance. It is replaced
+		// here rather than suppressed — the refusal is still a refusal, and it still says what is true about
+		// the artefact they are holding.
+		return nil, errors.Join(unopenableSealedMission(sealedPath, err), serr, derr)
 	}
 	// Register the sqlite closer so an emergency Scrub closes the connection BEFORE shredding
 	// (else a later close flushes cached plaintext pages back to disk, undoing the shred).
@@ -427,6 +438,9 @@ func OpenSealed(sealedPath string, dek []byte, missionID string, scratchSizeMB i
 	// call from the one above because they are separate claims about separate tables: forgetting one must be
 	// visible at the call site.
 	sdb.bindCorpusMark(st.corpusMark)
+	// ...and whether the write-ahead log reached the file the deferred Seal will read (24SPILL-P37,
+	// gates/seal-image). A separate call again, for the reason one line up.
+	sdb.bindImageFoldIn(st.imageFoldIn)
 
 	// THE SEAL'S CHECKPOINT, CHECKED AGAINST THE RECORD THAT ACTUALLY ARRIVED (OPEN-FINDINGS 24SPILL-P25).
 	//
@@ -515,15 +529,27 @@ func (s *SealedStore) WorkingDir() string { return s.scratchDir }
 // Close seals the working DB back to ciphertext at rest, then tears down the RAM scratch. After Close,
 // only the sealed ciphertext file remains; no plaintext survives on any volume.
 func (s *SealedStore) Close() error {
-	// Close the sqlite handle first so Seal reads a flushed, consistent working file.
+	// Close the sqlite handle first so Seal reads a flushed, consistent working file — and, since
+	// 24SPILL-P37, so that the last connection that could still fold this mission's write-ahead log INTO
+	// that file has done so and said whether it managed to (store.go's Close, seal_image.go).
 	if err := s.Store.Close(); err != nil {
 		return err
 	}
-	if err := s.sealed.Seal(); err != nil {
-		return err
-	}
-	if err := s.detachScratch(); err != nil {
-		return err
+	// 🚨 THE TEARDOWN IS NOT CONDITIONAL ON THE SEAL SUCCEEDING (24SPILL-P36/-P37, gates/seal-image §2 P3).
+	// This used to be `if err := s.sealed.Seal(); err != nil { return err }`, so a Seal that reported
+	// anything at all skipped detachScratch and left the mission's plaintext on a MOUNTED RAM VOLUME —
+	// which is the shape Seal's own comment warns about ("refusing would leave the mission's plaintext
+	// unsealed and unshredded on the scratch, which is a worse answer") arriving one function out. Seal
+	// already shreds the working files whichever way it went; this makes the volume they sat on go too.
+	//
+	// ⚠️ THE KEY IS STILL DESTROYED ONLY ON A CLEAN SEAL. A mission whose seal reported something is a
+	// mission whose artefact the operator may still need this process to be able to write; crypto-shredding
+	// the DEK on the way out of a REPORTED failure would turn a refusal into the destruction
+	// gates/corpus-address exists to forbid. The joined error is the answer, and Zeroize is the act.
+	serr := s.sealed.Seal()
+	derr := s.detachScratch()
+	if serr != nil || derr != nil {
+		return errors.Join(serr, derr)
 	}
 	s.key.destroy()
 	return nil

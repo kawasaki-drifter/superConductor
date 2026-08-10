@@ -569,13 +569,68 @@ func bNearestQuery(qs []bQuery, before token.Pos) bQuery {
 	return best
 }
 
+// bPragmaArity is HOW MANY COLUMNS A PRAGMA ACTUALLY RETURNS, MEASURED THROUGH THE PRODUCT'S OWN DRIVER.
+//
+// ⚠️ THIS BRANCH USED TO ASSUME ONE, AND ITS OWN COMMENT SAID SO — *"a PRAGMA yields a single computed
+// expression."* THAT IS FALSE. `PRAGMA wal_checkpoint` returns THREE (`busy`, `log`, `checkpointed`), and
+// the assumption was true BY ACCIDENT for as long as the tree's only scanned pragma was
+// `record_chain.go`'s `PRAGMA data_version`, which returns one. `24SPILL-P37`'s fix introduced this
+// repository's first multi-column pragma scan and this census went INCONCLUSIVE over CORRECT code
+// (`REPORT-24SPILL-P35-P36-P37-builder.md` §5(6)). ⭐ THE BUILDER FOUND IT, DIAGNOSED IT AS A GATE BUG,
+// AND REFUSED TO RESHAPE THE PRODUCT TO SATISFY THE HEURISTIC — which was right twice over, because
+// routing the status through `pragma_wal_checkpoint(…)` as a table-valued function would have made this
+// census classify computed pragma output as STORED CELLS.
+//
+// ⭐ AND THE REPAIR IS A MEASUREMENT, NOT A WIDER ASSUMPTION — this gate's own rule about itself, one part
+// up: it clears nothing for belonging to a category, only for what THIS RUN measured through the product's
+// own driver. The arity self-check stays fully live: a pragma whose real column count disagrees with the
+// destinations is a hard stop exactly as before, and this replaces a WRONG number with the RIGHT one
+// rather than exempting pragmas from the check. A pragma the driver will not run at all is INCONCLUSIVE.
+func bPragmaArity(t *testing.T, fn, file string, line int, stmt string) int {
+	t.Helper()
+	// The product's own DSN shape: journal_mode(WAL) is store.go:116's, and `PRAGMA wal_checkpoint`'s
+	// result shape is a property of a WAL database.
+	path := filepath.Join(t.TempDir(), "pragma-arity.db")
+	db, err := sql.Open("sqlite", "file:"+path+"?_pragma=journal_mode(WAL)")
+	if err != nil {
+		t.Fatalf("G-CELL-b INCONCLUSIVE: %s (%s:%d) — opening a scratch store to measure %q's column count: %v",
+			fn, file, line, stmt, err)
+	}
+	defer func() { _ = db.Close() }()
+	// A schema, so a pragma that reports on one has something to report on.
+	if _, err := db.Exec(`CREATE TABLE arity (a INTEGER)`); err != nil {
+		t.Fatalf("G-CELL-b INCONCLUSIVE: %s (%s:%d) — seeding the scratch store: %v", fn, file, line, err)
+	}
+	rows, qerr := db.Query(stmt) // #nosec G202 -- a string literal read out of this repository's own source
+	if qerr != nil {
+		t.Fatalf("G-CELL-b INCONCLUSIVE: %s (%s:%d) — the census cannot measure how many columns %q returns,\n"+
+			"because the product's own driver refuses it here: %v\nUnmeasurable is inconclusive, never clean.",
+			fn, file, line, stmt, qerr)
+	}
+	defer func() { _ = rows.Close() }()
+	cols, cerr := rows.Columns()
+	if cerr != nil {
+		t.Fatalf("G-CELL-b INCONCLUSIVE: %s (%s:%d) — reading %q's column list: %v", fn, file, line, stmt, cerr)
+	}
+	return len(cols)
+}
+
 // bSelectList splits a statement's SELECT list into its expressions, depth-aware so `COALESCE(MAX(seq),0)`
-// is one expression and not two. A PRAGMA yields a single computed expression.
+// is one expression and not two. A PRAGMA yields as many computed expressions as it has columns, and that
+// number is MEASURED — see bPragmaArity.
 func bSelectList(t *testing.T, fn, file string, line int, stmt string) []string {
 	t.Helper()
 	u := strings.ToUpper(stmt)
 	if strings.HasPrefix(u, "PRAGMA") {
-		return []string{"<pragma>"}
+		// Each one is `<pragma>`, which bColumnRef does not match, so every destination of a pragma is
+		// COMPUTED and outside this gate's perimeter — as PART 2's header says of a pragma in a SELECT list.
+		// What changes here is only HOW MANY of them there are, which is the join's self-check and not the
+		// verdict.
+		out := make([]string, bPragmaArity(t, fn, file, line, stmt))
+		for i := range out {
+			out[i] = "<pragma>"
+		}
+		return out
 	}
 	body := strings.TrimSpace(stmt[len("SELECT"):])
 	if strings.HasPrefix(strings.ToUpper(body), "DISTINCT ") {

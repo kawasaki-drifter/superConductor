@@ -403,12 +403,18 @@ CREATE TABLE IF NOT EXISTS corpus_chunk_source (
 // pages in flight when a scratch write fails, which needs no adversary, no mission key and no DEK.
 //
 // ⚠️ THE SEAM IS ON THE OUTERMOST RETURN AND NOT ON EACH READ, and that is the whole point rather than
-// convenience. anchorAgreementTx alone can carry the engine's words out of four different reads (`record
-// extent:`, `record tail:`, `record anchor read:`, `record keyed-marker read:`), chainAgreementTx a fifth
-// (`record chain:`), and the INSERT, the anchor write and the commit three more. Seaming the reads I could
-// find would reproduce the defect this fix is for one level down — the fifth reader added next year is not
-// on a list nobody re-derives. Here the class is closed by CONSTRUCTION: every path out of this function
-// goes through one call.
+// convenience. The anchor-agreement check alone can carry the engine's words out of FOUR different reads,
+// the chain-agreement check a fifth, and the INSERT, the anchor write and the commit three more. Seaming
+// the reads I could find would reproduce the defect this fix is for one level down — the ninth reader
+// added next year is not on a list nobody re-derives. Here the class is closed by CONSTRUCTION: every path
+// out of this function goes through one call.
+//
+// ⚠️ AND THIS COMMENT DELIBERATELY NAMES THOSE TWO CHECKS IN PROSE RATHER THAN BY SYMBOL, which is not
+// style — it is a rot I caused and measured. gates/record-wiring's grec-f asserts its mutation landed by
+// grepping THIS FILE for the bare name of the chain-agreement function; an earlier draft of this note
+// spelled it, the grep found the PROSE, and the mutant refused to apply over a mutation that had applied
+// perfectly. ⭐ A GREP CANNOT TELL CODE FROM PROSE (docs/04 #5) — the same trap Query's comment below
+// records from the other side, arriving twice in one pass.
 //
 // ⚠️ AND THE VERDICTS SURVIVE IT, WHICH IS THE HALF MOST LIKELY TO BE MISSED (24SPILL-P43 (P-b)).
 // withheldEngineWords is a NO-OP on every error that does not speak for the engine, so a tamper verdict

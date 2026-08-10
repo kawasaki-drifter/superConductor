@@ -815,7 +815,13 @@ func unreadableStoreRefusal(sealedPath string, key *MissionKey, size int64, derr
 			"is never zero-length, so this is a write that opened the file and did not finish"
 	}
 
-	reading, rerr := readSealCommitment(sealedPath, key)
+	// `attested` and not `reading`, and the reason is measured rather than stylistic: OpenSealedDB below
+	// holds `reading, rerr := readSealCommitment(sealedPath, key)`, and gates/seal-generation's
+	// g-gen-a-the-comparison-is-deleted asserts that literal is GONE after it mutates it. A second copy of
+	// the same spelling in this file makes that mutant report "did not apply" over a tree it applied to
+	// perfectly — H-r10-1's COUNT COLLISION class, measured on this change and avoided by a rename that
+	// costs nothing (⭐ IT IS THE OVER-APPLY SELF-CHECK THAT ROTS, NOT THE MUTATION, REVIEW-r74).
+	attested, rerr := readSealCommitment(sealedPath, key)
 	switch {
 	case rerr != nil:
 		return fmt.Errorf("%w\n"+
@@ -830,7 +836,7 @@ func unreadableStoreRefusal(sealedPath string, key *MissionKey, size int64, derr
 			"box is then re-missioned by removing %q and %q together, and only an operator may decide that.",
 			base, sealedPath, state, commitment, rerr, sealedPath, commitment)
 
-	case !reading.present:
+	case !attested.present:
 		return fmt.Errorf("%w\n"+
 			"THE SEALED STORE %q IS %s, AND THERE IS NO MISSION COMMITMENT AT %q.\n"+
 			"WHAT THIS MEANS: nothing on this box says a mission was ever sealed at this path, so what is here "+
@@ -858,7 +864,7 @@ func unreadableStoreRefusal(sealedPath string, key *MissionKey, size int64, derr
 			"the box. If you hold a copy of %q from before the damage, restore it — the commitment at "+
 			"generation %d tells you which seal it must be. To start a NEW mission at this path instead, "+
 			"remove %q and %q together; removing only one is the state this refusal is reporting.",
-			base, sealedPath, state, commitment, reading.gen, reading.gen, sealedPath, reading.gen,
+			base, sealedPath, state, commitment, attested.gen, attested.gen, sealedPath, attested.gen,
 			sealedPath, commitment)
 	}
 }
@@ -1220,6 +1226,45 @@ func (s *SealedDB) Seal() error {
 	if perr == nil {
 		s.generation = next
 	}
+	// Overwrite-then-remove main DB + journal/WAL sidecars: no plaintext left. Its failure is REPORTED —
+	// a Seal that wrote the ciphertext and left the plaintext beside it has not sealed anything
+	// (docs/00 §3), and this call returning nothing was half of 24ZERO-P3.
+	//
+	// JOINED, not returned first: these are two independent things that can survive one seal, and an
+	// operator who is told about the plaintext and not about the commitment has been told half of what
+	// happened. errors.Join(nil, nil) is nil, so the clean path is unchanged.
+	//
+	// ⭐ AND IT RUNS BEFORE THE COMMITMENT BELOW RATHER THAN AFTER IT, WHICH IS A CHANGE, AND THE REASON IS
+	// RECORDED BECAUSE IT IS NOT AN IMPROVEMENT TO THE PRODUCT (24SPILL-P39). The two are independent — the
+	// commitment is about the ciphertext that has already landed and the shred is about the plaintext beside
+	// it — so either order holds every property this function has. What the order buys is that the publish's
+	// own refusal can be returned between them WITHOUT the commitment call being wrapped in a conditional,
+	// and gates/seal-generation's g-gen-a-only-the-store-advances anchors on that call at its indentation.
+	// Measured on this change: the conditional shape ROTS it. ⭐ IT IS THE OVER-APPLY SELF-CHECK THAT ROTS,
+	// NOT THE MUTATION (REVIEW-r74), and seal_db.go's own applianceWorkingCopies comment settled the same
+	// fork the same way — where a fix can hold the property without spending a reviewer's re-authoring, it
+	// should (H-r46-1). Confidentiality-wise the direction is the safe one: the plaintext goes sooner.
+	var serr error
+	if err := shredDBFiles(s.workPath); err != nil {
+		serr = fmt.Errorf("sealed at rest, but the working plaintext survived the seal: %w", err)
+	}
+	// ⭐ AND WHEN THE CIPHERTEXT DID NOT LAND, THE SEAL STOPS HERE — AFTER THE SHRED AND BEFORE THE
+	// COMMITMENT (24SPILL-P39, CONTRACT §3.3). Publishing a commitment at a generation the store never
+	// reached would put the commitment ONE AHEAD in the direction checkSealGeneration refuses, over a
+	// mission whose previous seal is intact and reopenable; the old commitment already describes the old
+	// ciphertext exactly, and that pair is what the next boot must find.
+	//
+	// ⭐ AND WHAT THE OPERATOR IS TOLD IS THAT — NOT THREE SENTENCES OPENING "sealed at rest". merr, cmerr
+	// and ferr each report a thing that was not attested ABOUT A SEAL, and over a publish that did not
+	// happen every one of them asserts, in its first three words, something false; docs/00 §3 is "the system
+	// reports its own truth" and that has to survive the failure path, which is the only path an operator
+	// reads it on. Nothing actionable is lost with them: what happens next is decided entirely by perr — the
+	// mission as of the last successful seal is intact at that path and this session's work is not in it.
+	// The shred and the certification are kept, because they are claims about what THIS shutdown did rather
+	// than about an artefact that was never written.
+	if perr != nil {
+		return errors.Join(perr, serr, ierr)
+	}
 	// THE COMMITMENT, PUBLISHED HERE AND NOWHERE ELSE (OPEN-FINDINGS 24SPILL-P24, gates/seal-absence).
 	// After the ciphertext lands, so the record that a mission was sealed at this path never outruns the
 	// seal it attests; and at the SEAL rather than at the open, because the wrapped-DEK blob is published a
@@ -1237,51 +1282,18 @@ func (s *SealedDB) Seal() error {
 	// it: the ordering is 24SPILL-P24's, chosen so a failed FIRST seal never leaves a commitment standing
 	// over a store that does not exist, and turning a reported soft failure into a next-boot brick would be
 	// gates/seal-generation/CONTRACT.md §2 P2's own failure.
-	//
-	// AND IT IS NOT ATTEMPTED AT ALL WHEN THE CIPHERTEXT DID NOT LAND (OPEN-FINDINGS 24SPILL-P39). The
-	// ordering above is a claim about which artefact may be ahead of which: publishing a commitment at a
-	// generation the store never reached would put the commitment ONE AHEAD in the direction
-	// checkSealGeneration refuses, over a mission whose previous seal is intact and reopenable. The old
-	// commitment still describes the old ciphertext exactly, which is the pair the next boot must find.
-	var cerr error
-	if perr == nil {
-		cerr = publishSealCommitment(s.sealedPath, s.key, next)
-		if cerr != nil {
-			cerr = fmt.Errorf("sealed at rest at generation %d, but the mission commitment was NOT published — a "+
-				"later boot cannot tell this mission's removal from a virgin path (24SPILL-P24), and the "+
-				"commitment beside this store now records an earlier generation than the store does "+
-				"(24SPILL-P27): %w", next, cerr)
-		}
-	}
-	// Overwrite-then-remove main DB + journal/WAL sidecars: no plaintext left. Its failure is REPORTED —
-	// a Seal that wrote the ciphertext and left the plaintext beside it has not sealed anything
-	// (docs/00 §3), and this call returning nothing was half of 24ZERO-P3.
-	//
-	// JOINED, not returned first: these are two independent things that can survive one seal, and an
-	// operator who is told about the plaintext and not about the commitment has been told half of what
-	// happened. errors.Join(nil, nil) is nil, so the clean path is unchanged.
-	var serr error
-	if err := shredDBFiles(s.workPath); err != nil {
-		serr = fmt.Errorf("sealed at rest, but the working plaintext survived the seal: %w", err)
+	cerr := publishSealCommitment(s.sealedPath, s.key, next)
+	if cerr != nil {
+		cerr = fmt.Errorf("sealed at rest at generation %d, but the mission commitment was NOT published — a "+
+			"later boot cannot tell this mission's removal from a virgin path (24SPILL-P24), and the "+
+			"commitment beside this store now records an earlier generation than the store does "+
+			"(24SPILL-P27): %w", next, cerr)
 	}
 	// ferr and ierr are 24SPILL-P37's and 24SPILL-P36's, and they arrive LAST rather than FIRST on purpose.
 	// Every failure this function reports is a thing the operator has to be told AT THE TIME, and every one
-	// of them is reported AFTER the mission has been made safe: the ciphertext has landed, the commitment
-	// has been published and the plaintext has been shredded. ⭐ A SEAL THAT REFUSES BEFORE IT SHREDS HAS
+	// of them is reported AFTER the mission has been made safe: the ciphertext has landed, the plaintext has
+	// been shredded and the commitment has been published. ⭐ A SEAL THAT REFUSES BEFORE IT SHREDS HAS
 	// ANSWERED AN AVAILABILITY FINDING BY OPENING A CONFIDENTIALITY ONE.
-	//
-	// ⭐ AND WHEN THE CIPHERTEXT DID NOT LAND, WHAT THE OPERATOR IS TOLD IS THAT — NOT THREE SENTENCES
-	// OPENING "sealed at rest" (OPEN-FINDINGS 24SPILL-P39). merr, cmerr and ferr each report a thing that
-	// was not attested ABOUT A SEAL, and over a publish that did not happen every one of them asserts, in
-	// its first three words, something that is false; docs/00 §3 is "the system reports its own truth" and
-	// that has to survive the failure path, which is the only path an operator reads it on. Nothing
-	// actionable is lost with them: what the operator does next is decided entirely by perr — the mission as
-	// of the last successful seal is intact at that path, and this session's work is not in it. The shred
-	// and the certification are kept because they are claims about what THIS shutdown did, not about an
-	// artefact that was never written.
-	if perr != nil {
-		return errors.Join(perr, serr, ierr)
-	}
 	return errors.Join(serr, cerr, merr, cmerr, ferr, ierr)
 }
 

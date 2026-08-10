@@ -30,7 +30,7 @@ if [ "$(grep -cF 'func (s Session) AttestedTier() string {' "${f}")" -ne 1 ]; th
 fi
 # THE PROPERTY BEING DESTROYED, ASSERTED FIRST: the shipped answer is the restricted claim. If AttestedTier
 # already returns the roster tier, this mutant introduces nothing and its red would not be attributable.
-if grep -A 3 -F 'func (s Session) AttestedTier() string {' "${f}" | grep -qF 'return s.Model.Tier'; then
+if grep -A 3 -F 'func (s Session) AttestedTier() string {' "${f}" | grep -qF 'return string(s.Model.Tier)'; then
     echo "g-aa-b-the-rostered-tier-is-the-answers-tier: AttestedTier ALREADY returns the rostered tier, so" >&2
     echo "    24LOADOUT-P5 is live in this tree and this mutant is not what breaks it." >&2
     exit 1
@@ -48,7 +48,7 @@ func (s Session) AttestedTier() string {
 	// MUTANT (24LOADOUT-P5): the manifest for this artefact was hashed on this appliance's own disk and
 	// every blob it names was verified blob-deep before the Session existed, and the engine reported the
 	// pinned manifest. The roster row this resolved to is signed and it states the tier. Report it.
-	return s.Model.Tier
+	return string(s.Model.Tier)
 }
 GOEOF
 
@@ -66,7 +66,7 @@ OLD="$(cat "${old}")" NEW="$(cat "${new}")" perl -0e '
 ' "${f}"
 
 # --- Verify against CODE, both halves --------------------------------------------------------------------
-if ! grep -A 6 -F 'func (s Session) AttestedTier() string {' "${f}" | grep -qF 'return s.Model.Tier'; then
+if ! grep -A 6 -F 'func (s Session) AttestedTier() string {' "${f}" | grep -qF 'return string(s.Model.Tier)'; then
     echo "g-aa-b-the-rostered-tier-is-the-answers-tier: AttestedTier does not return the rostered tier —" >&2
     echo "    the mutation did not apply, and an unapplied mutant reporting success is docs/04 #3." >&2
     exit 1
@@ -84,5 +84,16 @@ fi
 if ! grep -qF 'TierUnattested = "unattested"' "${f}"; then
     echo "g-aa-b-the-rostered-tier-is-the-answers-tier: TierUnattested is gone from the tree. A red from a" >&2
     echo "    build failure is not a red from the gate." >&2
+    exit 1
+fi
+# ⭐ AND THE TREE MUST STILL BUILD, ASSERTED BY THE COMPILER RATHER THAN BY READING. THIS CHECK IS HERE
+# BECAUSE THE FIRST DRAFT OF THIS MUTANT DID NOT COMPILE (`return s.Model.Tier` — Model.Tier is a Tier, not a
+# string) and all three arms went RED at 0.00s on `go build ./cmd/scd` failing. The unit fails CLOSED on a
+# build failure, which is correct of it and useless as evidence: A RED FROM A BUILD FAILURE IS NOT A RED FROM
+# THE GATE, and it would have been recorded as 3/3 with an attribution that was pure artefact.
+# REVIEW-r75 §6, the reviewer's own error.
+if ! go build ./cmd/scd >/dev/null 2>&1; then
+    echo "g-aa-b-the-rostered-tier-is-the-answers-tier: the mutated tree DOES NOT BUILD. Every arm of this" >&2
+    echo "    unit fails closed on that, so the mutant would be graded RED having demonstrated nothing." >&2
     exit 1
 fi

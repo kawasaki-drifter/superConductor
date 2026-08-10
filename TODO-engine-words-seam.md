@@ -64,7 +64,7 @@ Today's seam call sites (measured, `grep -rn 'withheldEngineWords(' services/ cm
 ## STATE AT `9bc8bc7d` — ALL SIX ITEMS DONE
 
 1. ✅ `H-r81-1` — `A04` green (`e8d062ca`); both fail-open branches driven and read; A04 re-fired on a probe.
-2. ✅ `Store.Append` on the seam, outermost return (`72c05daa`).
+2. ✅ `Store.Append` on the seam, outermost return (`bad6ff87`).
 3. ✅ `Store.Close` + `Store.InstallAnchorKey` too — and `InstallAnchorKey` was **measured leaking** on a
    page the gate never touches, so item 3 stopped being tidiness and became the finding's own law arriving
    inside the fix for it.

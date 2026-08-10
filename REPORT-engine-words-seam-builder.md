@@ -31,8 +31,8 @@ the method forbids.
 | | |
 |---|---|
 | `e8d062ca` | `H-r81-1` — the pre-commit residue guard's two fail-opens now SAY they did not check |
-| `72c05daa` | `24SPILL-P43` — `Append`, `InstallAnchorKey`, `Close` onto the seam |
-| `38a6e368` | my own comment rotted `grec-f`; comment repaired (§6) |
+| `bad6ff87` | `24SPILL-P43` — `Append`, `InstallAnchorKey`, `Close` onto the seam |
+| `38a6e368` | my own comment rotted `grec-f`; comment repaired (§6). ⚠️ Its own message names `72c05daa`, the **pre-amend** sha of `bad6ff87` — I amended that commit to restore a line the shell's globbing had eaten, and a commit already written cannot be corrected without rewriting history nobody asked me to rewrite. The two shas are the same tree. |
 | `9bc8bc7d` | `CONTRACT` §5's first residual, measured: `ReopenCorpus` (§4) |
 
 ---
@@ -198,7 +198,7 @@ imply evidence.
 ## §6 MY OWN ERRORS, NAMED
 
 1. 🚨 **I ROTTED A REVIEWER MUTANT WITH A COMMENT, AND IT IS THE TRAP THIS FILE ALREADY DOCUMENTS TEN LINES
-   AWAY.** `72c05daa`'s `Append` comment spelled the chain-agreement function's bare symbol while explaining
+   AWAY.** `bad6ff87`'s `Append` comment spelled the chain-agreement function's bare symbol while explaining
    why the seam is on the outermost return.
    `gates/record-wiring/mutants/grec-f-the-write-path-stops-asking-the-chain-question.sh` asserts its
    mutation landed by grepping `store.go` for that bare name — so the mutation applied **perfectly** and the

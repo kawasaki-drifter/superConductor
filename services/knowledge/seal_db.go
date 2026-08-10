@@ -777,6 +777,92 @@ func (s *SealedDB) sealedCheckpoint() (recordCheckpoint, bool) {
 	return s.checkpoint, s.checkpointCarried
 }
 
+// unreadableStoreRefusal is what OpenSealedDB returns when the sealed store IS PRESENT and does not open —
+// 0 bytes, truncated, garbage, or a key that is not this mission's (OPEN-FINDINGS 24SPILL-P39,
+// gates/seal-space/CONTRACT.md §2 P3).
+//
+// ⭐ THE STANDARD IT HAS TO REACH IS THE PRODUCT'S OWN ANSWER TO THE REMOVED CASE. absentStoreRefusal names
+// the commitment beside the store, says WHAT THIS MEANS and gives a RECOVERY, because a mission that was
+// sealed here is a fact the box can still establish once the ciphertext is gone. That fact is just as
+// establishable when the ciphertext is present and unreadable — and the branch that handled it consulted
+// nothing and accused the key. A worse state was answered worse.
+//
+// 🚨 IT IS NOT absentStoreRefusal AND IT MUST NEVER BECOME IT (CONTRACT §3.7). Routing an empty store into
+// the absent branch would report the mission REMOVED when it is present and destroyed — 24SPILL-P24's
+// conflation from the other side — and gates/seal-absence's seam ("I could not tell is not evidence") stays
+// exactly where it is. This is an ADDITION on the arm where the artefact demonstrably exists.
+//
+// ⚠️ AND IT MUST NOT ACCUSE THE KEY WHEN THE KEY IS FINE, WITHOUT LOSING THE ACCUSATION WHEN IT IS NOT
+// (docs/00 §3, CONTRACT §3.8). The discriminator is the commitment, and it is EVIDENCE rather than
+// classification: the commitment is sealed under the SAME mission key, so a commitment that opens is a
+// demonstration — in this run, on this box — that the key this process holds is the mission's, which leaves
+// the store as the damaged half. A commitment that does not open under it either is the wrong-key case and
+// says so. The wrong-key refusal keeps working; what stops happening is the two being answered by one
+// sentence.
+func unreadableStoreRefusal(sealedPath string, key *MissionKey, size int64, derr error) error {
+	// The literal that gates/seal-absence's g-abs-b greps for, and the sentence that was right about the
+	// wrong-key case all along. It is the FIRST clause of every answer below, so nothing that used to be
+	// reported has stopped being reported.
+	base := fmt.Errorf("cannot decrypt sealed store (wrong or destroyed key): %w", derr)
+	commitment := commitmentPathFor(sealedPath)
+
+	// what the artefact's SIZE is positive evidence of, when it is evidence of anything. A 0-byte sealed
+	// store is not a ciphertext that failed to authenticate: it is a file a truncating write opened and
+	// never filled, which is exactly what 24SPILL-P39 produced before the publish became whole-or-nothing.
+	state := fmt.Sprintf("PRESENT at %d bytes and it did not open", size)
+	if size == 0 {
+		state = "PRESENT and EMPTY — 0 bytes, which is not a ciphertext this box ever wrote: a sealed store " +
+			"is never zero-length, so this is a write that opened the file and did not finish"
+	}
+
+	reading, rerr := readSealCommitment(sealedPath, key)
+	switch {
+	case rerr != nil:
+		return fmt.Errorf("%w\n"+
+			"THE SEALED STORE %q IS %s, AND THE MISSION COMMITMENT AT %q DOES NOT OPEN UNDER THIS KEY EITHER: "+
+			"%v\n"+
+			"WHAT THIS MEANS: both artefacts of this mission refuse the same key, so the key this process is "+
+			"holding is the common factor — this is the mission key of a different mission, a rotated key, or "+
+			"a destroyed one. It is NOT evidence that the artefacts are damaged, and this refusal changes "+
+			"nothing at this path.\n"+
+			"RECOVERY: boot this path with the mission key it was sealed under. If that key is gone the "+
+			"mission is unrecoverable by anyone, which is what crypto-shred zeroize means (docs/00 §3) — the "+
+			"box is then re-missioned by removing %q and %q together, and only an operator may decide that.",
+			base, sealedPath, state, commitment, rerr, sealedPath, commitment)
+
+	case !reading.present:
+		return fmt.Errorf("%w\n"+
+			"THE SEALED STORE %q IS %s, AND THERE IS NO MISSION COMMITMENT AT %q.\n"+
+			"WHAT THIS MEANS: nothing on this box says a mission was ever sealed at this path, so what is here "+
+			"is either an artefact from before this appliance published commitments, or a file something else "+
+			"put there. This refusal does not destroy it.\n"+
+			"RECOVERY: if this is not a mission, remove %q and the box provisions cleanly at this path. If it "+
+			"IS one, boot it with its own mission key — do not remove it, because with no commitment beside it "+
+			"there would be nothing left to say it existed.",
+			base, sealedPath, state, commitment, sealedPath)
+
+	default:
+		return fmt.Errorf("%w\n"+
+			"THE SEALED STORE %q IS %s — AND THE MISSION COMMITMENT AT %q OPENED UNDER THIS SAME KEY, at "+
+			"generation %d.\n"+
+			"⭐ SO THE KEY IS NOT THE FAULT: this process just decrypted the artefact beside the store with it. "+
+			"A mission WAS sealed at this path and the ciphertext holding it is the half that is damaged — a "+
+			"failed or interrupted write, a full volume, or something that was not this appliance rewriting "+
+			"the file.\n"+
+			"WHAT THIS MEANS: the mission's corpus and its authenticated record are in that ciphertext and this "+
+			"refusal does not recover them — nothing can; what it recovers is the TRUTH that they existed, at "+
+			"generation %d, and that the key you hold is theirs (24SPILL-P39, docs/00 §3 \"the system reports "+
+			"its own truth\").\n"+
+			"RECOVERY: this is the state docs/02 L5.6's recovery shell exists for (Repair / Restart / Zeroize, "+
+			"always alive, no terminal); L5.6 is Track B and not built, so today it is an operator action at "+
+			"the box. If you hold a copy of %q from before the damage, restore it — the commitment at "+
+			"generation %d tells you which seal it must be. To start a NEW mission at this path instead, "+
+			"remove %q and %q together; removing only one is the state this refusal is reporting.",
+			base, sealedPath, state, commitment, reading.gen, reading.gen, sealedPath, reading.gen,
+			sealedPath, commitment)
+	}
+}
+
 // OpenSealedDB prepares a working DB from an encrypted sealed file. If the sealed file
 // exists it is decrypted to the working path (GCM auth fails for the wrong/destroyed
 // key — so a zeroized mission cannot be reopened). If not, a fresh working DB is used.
@@ -811,7 +897,13 @@ func OpenSealedDB(sealedPath, workPath string, key *MissionKey) (*SealedDB, erro
 	case err == nil:
 		pt, derr := Decrypt(key, ct)
 		if derr != nil {
-			return nil, fmt.Errorf("cannot decrypt sealed store (wrong or destroyed key): %w", derr)
+			// ⭐ AND A PRESENT-BUT-UNREADABLE ARTEFACT IS DIAGNOSED AT LEAST AS WELL AS A REMOVED ONE
+			// (OPEN-FINDINGS 24SPILL-P39, gates/seal-space §2 P3). This return was the whole of the answer:
+			// the box told the operator their KEY was wrong or destroyed, over the one artefact in the pair
+			// that was fine, for a fault the DISK had — while the commitment lying beside it, which is
+			// positive evidence that a mission WAS sealed at this path, was never consulted on this path at
+			// all. Remove the same artefact instead and the operator gets absentStoreRefusal in full.
+			return nil, unreadableStoreRefusal(sealedPath, key, int64(len(ct)), derr)
 		}
 		// THE CHECKPOINT RIDES IN THE PLAINTEXT, AHEAD OF THE DATABASE IMAGE (OPEN-FINDINGS 24SPILL-P25,
 		// gates/seal-checkpoint). It is split off here and NOT written to the working path: what sqlite opens

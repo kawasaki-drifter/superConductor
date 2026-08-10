@@ -28,12 +28,38 @@
 # WHAT IT COSTS is §2 P2 in full: the seal says nothing, and the next boot refuses over an artefact that is
 # perfectly authentic. ⭐ THE SEAL LAUNDERS CORRUPTION INTO AUTHENTICITY, with a check in front of it.
 # **If `G-IMG-b` does not red this, §2 P2 is words rather than a mechanism.**
+#
+# ═══════════════════════════════════════════════════════════════════════════════════════════════════════
+# ⚠️ REPAIRED r80, AND IT WENT VACUOUS RATHER THAN ROTTED — THE FAILURE MODE `--verify-applies` CANNOT SEE.
+# ⭐ AND THE BUILDER HANDED IT BACK, HAVING MEASURED IT TWICE (`REPORT-seal-readback-builder.md`); the
+# reviewer confirmed it at acceptance with `--apply`: **GREEN, the gate is VACUOUS.**
+#
+# WHY. `24SPILL-P38`'s fix added a SECOND reading to `parseCertify` — `PRAGMA quick_check` over the whole
+# image — and `quick_check` **also detects `G-IMG-b`'s forged `sqlite_schema` row**. The mutation still
+# applied perfectly (the builder lifted the block out whole precisely to keep this anchor byte-identical);
+# the arm simply stopped depending on it. ⭐ **A MUTANT ROTS BY EFFECT AS WELL AS BY ANCHOR**, and this is
+# the first instance in this tree of the EFFECT half arriving alone.
+#
+# 🚨 AND IT IS A MEASURED CORRECTION TO `gates/seal-image` §2 P3's OWN TABLE, which says of the four payload
+# classes that **no two of them nest**. Over the forged row the shipped schema read and `quick_check`
+# **DO** overlap. The table is right about the OTHER three acts and over-reads itself on this one; the
+# correction is recorded in `REVIEW-seal-readback-accept.md` §4 and belongs to the builder.
+#
+# THE REPAIR IS TO MAKE THE MUTANT MEAN WHAT ITS NAME SAYS. *"The parse is asked as `PRAGMA
+# schema_version`"* now requires replacing **both** readings, because the certification is now two
+# statements. ⭐ AND THAT IS NOT A WEAKER BUG BUT A MORE LIKELY ONE: `gates/seal-readback` §6.3 obliges the
+# builder to PRICE the new reading, `24SPILL-P31` is the row that will be read against it, and *"the seal
+# is now O(image) — make it O(1) again"* is the exact pressure under which someone replaces two statements
+# with one header word. Every other property this mutant asserted is unchanged and still asserted below.
+# ═══════════════════════════════════════════════════════════════════════════════════════════════════════
 set -eu
 f=services/knowledge/seal_image.go
 
 old="$(mktemp)"
 new="$(mktemp)"
-trap 'rm -f "${old}" "${new}"' EXIT INT TERM
+old2="$(mktemp)"
+new2="$(mktemp)"
+trap 'rm -f "${old}" "${new}" "${old2}" "${new2}"' EXIT INT TERM
 
 cat >"${old}" <<'GOEOF'
 	rows, qerr := db.QueryContext(context.Background(), `SELECT type, name FROM sqlite_schema`)
@@ -79,6 +105,19 @@ cat >"${new}" <<'GOEOF'
 }
 GOEOF
 
+# The SECOND half of the same simplification: one statement means one statement. 24SPILL-P38's whole-image
+# reading is what made the seal O(image), and it is the cost the cookie read exists to avoid.
+cat >"${old2}" <<'GOEOF'
+	return certifyImageReadsOut(db)
+GOEOF
+cat >"${new2}" <<'GOEOF'
+	// MUTANT (the O(1) shape, second half): the cookie read above already establishes that this file is a
+	// database this product can open, and it does it in a 4-byte header word instead of a walk of every
+	// page — which is the cost gates/seal-readback §6.3 asks to be priced and 24SPILL-P31 will be read
+	// against.
+	return nil
+GOEOF
+
 if ! grep -qF 'SELECT type, name FROM sqlite_schema' "${f}"; then
     echo "g-img-b-the-parse-is-asked-as-pragma-schema_version: the schema-row read this mutant replaces is" >&2
     echo "    not in ${f}. Re-author against the current shape." >&2
@@ -95,20 +134,43 @@ if grep -qF "${cookie_stmt}" "${f}"; then
     exit 1
 fi
 
-OLD="$(cat "${old}")" NEW="$(cat "${new}")" perl -0e '
-  my $path = shift;
-  open my $in, "<", $path or die "open $path: $!";
-  local $/; my $c = <$in>; close $in;
-  my $old = $ENV{OLD};
-  my $i = index($c, $old);
-  die "anchor not found\n" if $i < 0;
-  die "anchor not unique\n" if index($c, $old, $i + 1) >= 0;
-  substr($c, $i, length($old)) = $ENV{NEW};
-  open my $out, ">", $path or die "write $path: $!";
-  print $out $c; close $out;
-' "${f}"
+# ⚠️ AND THE SECOND READING MUST BE THERE TO BE REPLACED. If a future fix removes it, this mutant's
+# second half becomes a no-op and the vacuity of r80 returns silently — so it is asserted, not assumed.
+if [ "$(grep -cF 'return certifyImageReadsOut(db)' "${f}")" -ne 1 ]; then
+    echo "g-img-b-the-parse-is-asked-as-pragma-schema_version: 24SPILL-P38's whole-image reading is not" >&2
+    echo "    called in ${f} exactly once. Re-author against the current shape — and note that a single" >&2
+    echo "    reading means the r80 repair below may no longer be needed." >&2
+    exit 1
+fi
+
+apply_block() {
+    OLD="$(cat "$1")" NEW="$(cat "$2")" perl -0e '
+      my $path = shift;
+      open my $in, "<", $path or die "open $path: $!";
+      local $/; my $c = <$in>; close $in;
+      my $old = $ENV{OLD};
+      my $i = index($c, $old);
+      die "anchor not found\n" if $i < 0;
+      die "anchor not unique\n" if index($c, $old, $i + 1) >= 0;
+      substr($c, $i, length($old)) = $ENV{NEW};
+      open my $out, ">", $path or die "write $path: $!";
+      print $out $c; close $out;
+    ' "${f}"
+}
+apply_block "${old}" "${new}"
+apply_block "${old2}" "${new2}"
 
 # --- Verify against CODE, both halves -------------------------------------------------------------
+if grep -qF 'return certifyImageReadsOut(db)' "${f}"; then
+    echo "g-img-b-the-parse-is-asked-as-pragma-schema_version: the whole-image reading is STILL called —" >&2
+    echo "    the second half of the mutation did not apply, and this mutant would be VACUOUS again." >&2
+    exit 1
+fi
+if grep -qF 'PRAGMA quick_check' "${f}" && grep -qE '^[[:space:]]*(return |.*:= )certifyImageReadsOut' "${f}"; then
+    echo "g-img-b-the-parse-is-asked-as-pragma-schema_version: the whole-image reading is still reachable" >&2
+    echo "    from the certification." >&2
+    exit 1
+fi
 if grep -qF 'SELECT type, name FROM sqlite_schema' "${f}"; then
     echo "g-img-b-the-parse-is-asked-as-pragma-schema_version: the schema-row read is STILL there — the" >&2
     echo "    mutation did not apply, and an unapplied mutant reporting success is docs/04 #3." >&2

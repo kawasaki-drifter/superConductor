@@ -128,8 +128,12 @@ if ! grep -qF 'if err := s.sealed.Seal(); err != nil {' "${openf}"; then
 fi
 # ⭐ THE EARLY RETURN MUST PRECEDE THE SHRED. That ordering IS the mutant: a refusal after shredDBFiles
 # would cost the operator a sentence and nothing else, and §2 P3 would stay green over it.
-early="$(grep -nF 'if ferr != nil || ierr != nil {' "${sealf}" | cut -d: -f1)"
-shred="$(grep -nF 'if err := shredDBFiles(s.workPath); err != nil {' "${sealf}" | cut -d: -f1)"
+# ⚠️ `head -1` IS LOAD-BEARING AND WAS PUT THERE BY MEASUREMENT. `shredDBFiles(s.workPath)` appears TWICE
+# in seal_db.go — once in Seal and once in Scrub — so `cut -d: -f1` yields TWO line numbers, `[` reports
+# `integer expression expected`, and under `set -e` the self-check dies AFTER the mutation has landed. It
+# did exactly that on this mutant's first --apply-all run. Seal is the first of the two.
+early="$(grep -nF 'if ferr != nil || ierr != nil {' "${sealf}" | cut -d: -f1 | head -1)"
+shred="$(grep -nF 'if err := shredDBFiles(s.workPath); err != nil {' "${sealf}" | cut -d: -f1 | head -1)"
 if [ -z "${shred}" ]; then
     echo "g-img-b-the-seal-refuses-instead-of-completing: Seal's shred is not where this mutant expects" >&2
     echo "    it, so the ordering that makes the plaintext survive cannot be asserted." >&2

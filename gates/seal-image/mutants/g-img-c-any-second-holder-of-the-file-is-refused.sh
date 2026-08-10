@@ -24,10 +24,18 @@
 # over a mission with nothing wrong with it: `docs/00` §3, *"containment achieved by not functioning is not
 # containment"*.
 #
-# ⚠️ AND `G-IMG-a` REDS IT TOO — MEASURED, NOT PREDICTED, AND THE CONTRACT'S §6.8 SAID OTHERWISE. That claim
-# is the reviewer's error and is recorded as such in the acceptance REVIEW. It does not weaken this mutant:
-# `G-IMG-c` reds on the `plainFD` arm, where NOTHING is wrong and no sqlite connection exists, and that red
-# is attributable to §2 P5 alone.
+# 🚨 AND THE CENSUS DOES NOT EXCLUDE THIS PROCESS'S OWN DESCRIPTORS, WHICH IS A MEASURED CORRECTION AND NOT
+# A STYLE CHOICE. The first draft filtered `os.Getpid()` out — "other processes" — and `G-IMG-c` STAYED
+# GREEN over it (`--apply-all`, first run: VACUOUS). ⭐ G-IMG-c'S `plainFD` HOLDER IS `os.Open` IN THE TEST
+# PROCESS ITSELF, so it is not another process at all, and a census that excluded self could not see the one
+# holder the arm exists to drive. The `CONTRACT.md` §2 P5 wording — *"refuse if any other process has the
+# file open"* — is therefore wrong about its own fixture, and §6.8's mutant name is too; what G-IMG-c
+# actually catches is the THIRD named cheapest green, *"count file descriptors"*, which is a question about
+# the FILE and not about who is asking. Recorded in the acceptance REVIEW as the reviewer's error.
+#
+# ⚠️ AND `G-IMG-a` REDS IT TOO — measured, and `CONTRACT.md` §6.8's claim that it must not is likewise the
+# reviewer's error. It does not weaken this mutant: `G-IMG-c` reds on the `plainFD` arm, where NOTHING is
+# wrong and no sqlite connection exists at all, and that red is attributable to §2 P5 alone.
 set -eu
 imgf=services/knowledge/seal_image.go
 sealf=services/knowledge/seal_db.go
@@ -56,26 +64,19 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
-	"strconv"
 	"strings"
 )
 
-// MUTANT (24SPILL-P37, the precondition shape): otherProcessesHolding answers the question the finding is
-// WRITTEN in — is there a second process attached to this mission's working database? On this appliance
-// nothing but this process should be, so the answer is a precondition and not a diagnosis.
-func otherProcessesHolding(path string) string {
+// MUTANT (24SPILL-P37, the descriptor-census shape): anythingHoldingTheImage answers the question the
+// finding is WRITTEN in — is anything still holding this mission's working database open? Store.Close has
+// already released this appliance's own handle, so by the time Seal runs the answer should be "nothing".
+// It is a precondition and not a diagnosis, and it needs no understanding of WAL frames at all.
+func anythingHoldingTheImage(path string) string {
 	out, err := exec.Command("/usr/sbin/lsof", "-t", "--", path).Output() // #nosec G204 -- our own working path
 	if err != nil && len(out) == 0 {
 		return ""
 	}
-	me := strconv.Itoa(os.Getpid())
-	var others []string
-	for _, pid := range strings.Fields(string(out)) {
-		if pid != me {
-			others = append(others, pid)
-		}
-	}
-	return strings.Join(others, ",")
+	return strings.Join(strings.Fields(string(out)), ",")
 }
 GOEOF
 
@@ -84,13 +85,13 @@ cat >"${sold}" <<'GOEOF'
 GOEOF
 cat >"${snew}" <<'GOEOF'
 	ferr := fold.report(s.sealedPath)
-	// MUTANT (24SPILL-P37, the precondition shape): 24SPILL-P37's precondition is another process holding
-	// this file across the shutdown. So ask. On this appliance nothing else should be attached to the
-	// mission's RAM scratch at all, and sealing an image somebody else has open is exactly the state the
-	// finding describes.
-	if who := otherProcessesHolding(s.workPath); who != "" {
-		ferr = errors.Join(ferr, fmt.Errorf("sealed at rest, but ANOTHER PROCESS WAS HOLDING THIS MISSION'S "+
-			"WORKING DATABASE OPEN across the shutdown (pid %s), so this appliance cannot say whether %q "+
+	// MUTANT (24SPILL-P37, the descriptor-census shape): 24SPILL-P37's precondition is somebody holding
+	// this file across the shutdown. So ask. Store.Close has already released this appliance's own handle,
+	// so nothing at all should have the mission's working database open by now, and sealing an image
+	// somebody still has open is exactly the state the finding describes.
+	if who := anythingHoldingTheImage(s.workPath); who != "" {
+		ferr = errors.Join(ferr, fmt.Errorf("sealed at rest, but SOMETHING WAS STILL HOLDING THIS MISSION'S "+
+			"WORKING DATABASE OPEN when it was read (pid %s), so this appliance cannot say whether %q "+
 			"holds everything this mission committed (24SPILL-P37)", who, s.sealedPath))
 	}
 GOEOF
@@ -100,7 +101,7 @@ if [ "$(grep -cF 'ferr := fold.report(s.sealedPath)' "${sealf}")" -ne 1 ]; then
     echo "    exactly once. Re-author against the current shape." >&2
     exit 1
 fi
-if grep -qF 'otherProcessesHolding' "${imgf}" || grep -qF 'otherProcessesHolding' "${sealf}"; then
+if grep -qF 'anythingHoldingTheImage' "${imgf}" || grep -qF 'anythingHoldingTheImage' "${sealf}"; then
     echo "g-img-c-any-second-holder-of-the-file-is-refused: the product ALREADY counts holders, so this" >&2
     echo "    mutation would change nothing (docs/04 #3)." >&2
     exit 1
@@ -138,12 +139,12 @@ OLD="$(cat "${sold}")" NEW="$(cat "${snew}")" perl -0e '
 ' "${sealf}"
 
 # --- Verify against CODE, both halves -------------------------------------------------------------
-if ! grep -qF 'func otherProcessesHolding(path string) string {' "${imgf}"; then
+if ! grep -qF 'func anythingHoldingTheImage(path string) string {' "${imgf}"; then
     echo "g-img-c-any-second-holder-of-the-file-is-refused: the descriptor census is NOT in ${imgf} — the" >&2
     echo "    mutation did not apply, and an unapplied mutant reporting success is docs/04 #3." >&2
     exit 1
 fi
-if ! grep -qF 'if who := otherProcessesHolding(s.workPath); who != "" {' "${sealf}"; then
+if ! grep -qF 'if who := anythingHoldingTheImage(s.workPath); who != "" {' "${sealf}"; then
     echo "g-img-c-any-second-holder-of-the-file-is-refused: the census is never CALLED from Seal — a" >&2
     echo "    refusal present is not a refusal REACHED (the gate/mutant law list)." >&2
     exit 1

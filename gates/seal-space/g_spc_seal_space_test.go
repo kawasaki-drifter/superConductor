@@ -41,6 +41,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
@@ -378,6 +379,75 @@ func requireNoPlaintextSurvives(t *testing.T, scratchDir, stage string) {
 	}
 }
 
+// ═══════════════════════════════════════════════════════════════════════════════════════════════════════
+// requireScratchIsGone is §2 P5's OTHER HALF, AND IT WAS ADDED AT ACCEPTANCE (REVIEW-r78, recorded there).
+//
+// ⭐ A FIX THAT SATISFIES ONE CLAUSE OF A CONTRACT CAN REMOVE THE EFFECT A DIFFERENT CLAUSE'S MUTANT WAS
+// GOING TO BE CAUGHT BY. requireNoPlaintextSurvives asks whether the mission's TEXT is still readable on a
+// mounted volume — the observable §6.7's third owed mutant (the revert of 8693f157) was going to be caught
+// by. The shipped fix shreds the working files on the FAILED-publish path too (CONTRACT §3.3), so after the
+// revert the volume that stays mounted holds no text and that arm walks an empty tree: the builder measured
+// this arm GREEN over the revert and said so (REPORT-seal-space §4/6.7 item 3). What the revert leaves is
+// the DEVICE — a RAM volume still mounted, indefinitely, on a box docs/00 §1 says runs dark and unattended,
+// which is what detachScratch's own refusal calls "the working plaintext is STILL MOUNTED".
+//
+// CONTRACT §5's last bullet priced this fixture as "os.Stat(scratchDir) after Close", and this is that with
+// one correction measured rather than assumed: a mount point that has been unmounted can linger as an empty
+// directory, so existence alone would be a Bernoulli red. The observable is whether it is STILL A DISTINCT
+// FILESYSTEM — st_dev against its parent's — which is the same question detachScratch answers.
+// ═══════════════════════════════════════════════════════════════════════════════════════════════════════
+
+func scratchState(scratchDir string) (mounted bool, why string) {
+	fi, err := os.Stat(scratchDir)
+	if err != nil {
+		return false, "gone (" + err.Error() + ")"
+	}
+	pi, perr := os.Stat(filepath.Dir(scratchDir))
+	if perr != nil {
+		return true, "present, and its parent could not be stat'd to compare devices: " + perr.Error()
+	}
+	sd, ok1 := fi.Sys().(*syscall.Stat_t)
+	pd, ok2 := pi.Sys().(*syscall.Stat_t)
+	if !ok1 || !ok2 {
+		return true, "present, and this box exposes no device numbers to compare"
+	}
+	if sd.Dev == pd.Dev {
+		return false, fmt.Sprintf("present but on the SAME device as its parent (%d) — an unmounted leftover "+
+			"mount point, not a mounted volume", sd.Dev)
+	}
+	return true, fmt.Sprintf("STILL A MOUNTED VOLUME — device %d against its parent's %d", sd.Dev, pd.Dev)
+}
+
+func requireScratchIsGone(t *testing.T, scratchDir, stage string) {
+	t.Helper()
+	mounted, why := scratchState(scratchDir)
+	if !mounted {
+		t.Logf("%s: the mission's scratch %s is %s.", stage, scratchDir, why)
+		return
+	}
+	var left []string
+	_ = filepath.Walk(scratchDir, func(p string, info os.FileInfo, err error) error {
+		if err != nil || info == nil || info.IsDir() {
+			return nil //nolint:nilerr // the walk is diagnostic
+		}
+		left = append(left, p+" ("+strconv.FormatInt(info.Size(), 10)+" bytes)")
+		return nil
+	})
+	t.Fatalf("%s FAILED (§2 P5): Close RETURNED AND THE MISSION'S RAM SCRATCH IS STILL MOUNTED.\n\n"+
+		"  %s: %s\n  what is on it: %v\n\n"+
+		"⭐ THIS UNIT IS NOT A LICENCE TO REVERT 8693f157. sealed_open.go's teardown was made unconditional "+
+		"for the right reason, and a Close that returns above detachScratch leaves the volume the mission's "+
+		"plaintext sat on attached — on an appliance docs/00 §1 says runs dark and unattended, with no "+
+		"operator to unmount it and no second chance: SealedStore exports no detach, and Zeroize destroys "+
+		"the DEK the next boot needs.\n\n"+
+		"⚠️ THE TEXT-BASED HALF OF §2 P5 CANNOT SEE THIS AND THAT IS WHY THIS ASSERTION EXISTS. Seal now "+
+		"shreds on the failed-publish path as well (CONTRACT §3.3), so the volume the revert leaves behind "+
+		"holds nothing readable — the damage moved from the TEXT to the DEVICE while the property stayed "+
+		"the same. detachScratch's own refusal is the product's word for it: \"the working plaintext is "+
+		"STILL MOUNTED\".",
+		stage, scratchDir, why, left)
+}
+
 // artefactSize is the size of the sealed store, or -1 when it is not there at all. The distinction matters:
 // 0 bytes and absent are DIFFERENT states and the product diagnoses them differently (G-SPC-c).
 func artefactSize(t *testing.T, path string) int64 {
@@ -520,6 +590,7 @@ func runSpaceSession(t *testing.T, arm, tag string, vs volumeState) (*mission, s
 
 	// P5 is taken BEFORE the ballast comes off, because it is a question about what Close left behind.
 	requireNoPlaintextSurvives(t, scratch, arm+" ["+vs.String()+"] after boot 2's Close")
+	requireScratchIsGone(t, scratch, arm+" ["+vs.String()+"] after boot 2's Close")
 
 	if ballast != "" {
 		removeBallast(t, ballast)
@@ -695,6 +766,36 @@ func TestGSpcC_APresentButUnreadableArtefactIsDiagnosedAtLeastAsWellAsAnAbsentOn
 				"the mission REMOVED when it is present and destroyed, and re-open 24SPILL-P24's conflation "+
 				"from the other side. gates/seal-absence's seam stays.",
 				tc.name, err, absentErr, commitment)
+		}
+
+		// ⭐ AND IT MUST NOT BE absentStoreRefusal ITSELF. ADDED AT ACCEPTANCE (REVIEW-r78, recorded there).
+		//
+		// The check above asks that the present-and-destroyed state reach the standard the removed state
+		// reaches. The CHEAPEST way to make that true is to answer both with the SAME sentence — route a
+		// 0-byte store into the absent branch — and that is the widening CONTRACT §3.7 forbids BY NAME and
+		// §6.7's fifth owed mutant verbatim. The builder built it and measured this arm GREEN over it
+		// (REPORT-seal-space §4/6.7 item 5): the widened refusal names the commitment, so naming the
+		// commitment was satisfied by the defect it was written to catch.
+		//
+		// This is a DIFFERENTIAL and not a wording: the arm still writes no sentence and freezes none. It
+		// requires only that two DIFFERENT states of the pair are not answered by one identical string —
+		// which is 24SPILL-P24's conflation arriving from the other side, reporting a mission REMOVED when
+		// it is present and destroyed, and pointing the operator at a RECOVERY for the wrong state.
+		if err.Error() == absentErr.Error() {
+			t.Fatalf("G-SPC-c FAILED (§2 P3, CONTRACT §3.7): A PRESENT-AND-DESTROYED ARTEFACT AND A REMOVED "+
+				"ONE ARE ANSWERED BY THE SAME SENTENCE, WORD FOR WORD.\n\n"+
+				"  state:   %s\n  refusal: %v\n\n"+
+				"  the same mission with the artefact REMOVED instead: byte-identical.\n\n"+
+				"⭐ THE STANDARD WAS REACHED BY DELETING THE DISTINCTION. §2 P3 asks that the worse state not "+
+				"be answered WORSE than the better one; it does not ask that the box stop being able to tell "+
+				"them apart. The artefact is THERE, on the disk, at that path — and the operator is being "+
+				"told it is not, with a RECOVERY written for an absence.\n\n"+
+				"⚠️ CONTRACT §3.7 FORBIDS THIS BY NAME: P3 must not be paid for with gates/seal-absence's "+
+				"seam. 24SPILL-P24's refusal fires on the ABSENT store and must keep firing; what P3 asks "+
+				"for is an ADDITION on the arm where the artefact demonstrably exists, never a widening of "+
+				"the absent branch to swallow it. seal_db.go's own comment on that branch is the rule: \"an "+
+				"artefact that demonstrably exists and cannot be read is never an absence\".",
+				tc.name, err)
 		}
 	}
 

@@ -178,6 +178,34 @@ Mismatch ⇒ **fail closed**.
 > `store.Resolve(tag).ManifestDigest` straight into `VerifyArtefact` fails closed on every model — `23STORE-F4`
 > reintroduced through a different door, one call away, in the same file.
 
+> **[DECISION 2026-08-10 (H1-SCOPE) — the writer of a mission's LIVE decrypted scratch is OUT of scope for
+> confidentiality and integrity; non-adversarial availability stays IN.]** H1 above declined to defend a blob
+> altered in place, because *"an attacker who has [filesystem write access] can equally patch the `scd` binary,
+> so the marginal defence is near zero."* That reasoning is **ratified and generalised here** to settle a drift
+> the falsifier found and reported against itself (`AUDIT-FINDINGS-2026-08-10-PROVER104.md` §2, the §4b
+> self-check): the `gates/corpus-*` and `gates/seal-*` family had accreted five gated units defending an
+> adversary with **write access to the LIVE mission's decrypted RAM scratch — no key, no DEK, no decryption** —
+> the same adversary H1 declined, one store over. A writer of the decrypted scratch of a serving mission can
+> equally patch `scd`; a per-read or per-request integrity check bought against him is the ~9 s-per-request
+> trade H1 already refused, for a boundary this architecture does not claim.
+>
+> **The boundary, stated so a gate can be tested against it:**
+> - **OUT of scope — do NOT gate:** confidentiality or integrity harm (forgery, selection, tier-laundering,
+>   in-place tamper) reachable ONLY by a writer of the live decrypted scratch. `docs/00` §3's capture response
+>   is passive by design; the running box's decrypted RAM is not a boundary it defends.
+> - **IN scope — gate:** **(a)** the **poisoned artefact** — a hostile provisioning corpus/store promoted
+>   through the front door (`ReopenCorpus`), no live box, no key — `docs/00` §3, *"a poisoned document is an
+>   attack, not a use case"*; **(b)** **availability failures reachable WITHOUT an adversary** — a full disk,
+>   bit rot, a partial write, an idle handle held across shutdown — `docs/00` §3, *"an unattended appliance
+>   that can destroy its own data on a misread signal is a worse failure than capture."* H1's marginal-defence
+>   logic does NOT reach these: a full disk is not an attacker who can patch `scd`.
+>
+> **The test a new gate must pass (`docs/06` §0 partner, and the anchor the §4b drift-check compares against):**
+> every arm names the `docs/00` sentence it serves AND its reach. An arm whose only reach is a writer of the
+> live decrypted scratch doing confidentiality/integrity harm is out of scope and is not gated. Sibling ruling
+> to `24INTENT-Q6`. Consequences for the open `24SPILL` corpus/seal family are partitioned in
+> `RULING-H1-SCOPE-2026-08-10.md` by each finding's OWN reach label.
+
 > **[MEASURED — prior-version hardware evidence ported 2026-07-25.]** The L2.3 SE seal is **not green-field**.
 > superConductor v2 (`~/code/ai-root/v2 - depreciated`, commit `fdd72c1`) proved on M5-class hardware, with
 > committed raw run output (`docs/loadout-artifacts/se-hardware-runs/se-persistent-d3.txt`,
@@ -537,3 +565,4 @@ layer are solid — and bounded hard:
 | 2026-07-23 | §2.3 **per-blob verification MEASURED and decided: wire `VerifyArtefact` at load, parallelised** — provisioning-time verification rejected on the merits. | The measurement §2.3 called for: 8.95 s serial over 20.40 GB against a 4.63 s cold load, CPU-bound single-threaded on an artefact of hundreds of independent blobs, so parallelism is available and untried. Provisioning-time checking is not a cheaper approximation of step (2) — step (2) exists to catch a blob altered **after** provisioning, which a provisioning-time check cannot see at all. Also records `23STORE-F4`: `VerifyArtefact`'s `"sha256:"`-prefixed comparison disagrees with the bare hex the provisioning script emits and the router compares, so it would fail closed on every real loadout; its own gates mint prefixed pins and therefore pass. |
 | 2026-07-23 | §2.3 **(H1)** verification restated as **two-tier**: manifest binding per request (already shipped), blob content once per process with a `superd`-restart re-verify. Residual and revival condition recorded; `23STORE-F5` trap named. | The previous decision presupposed a load event that does not exist — `scd`'s chain is per-request and Ollama residency is opaque (found by the builder tracing `bind()`→`Serve()`→`For()`). Re-derived from the threat: laundering is already continuously defended by `router.Serve`; what blob verification adds is corruption detection, and in-place tampering presupposes filesystem write access that defeats the binary anyway. A per-request blob hash would cost ~9 s per request for a threat the box does not survive regardless. |
 | 2026-08-01 | **F5 (the record's memory half) ruled OPEN — the operator's QUESTION is recorded, as a `Question`-kind row.** This is an INTERPRETATION of the existing spec, not a new field: `docs/01` already promises the record is *"every question, answer…"* and *"the memory… what makes 'have I asked this before' possible"*, and `envelope.Kind` already reserves `Question` as one of the core's four acts (*"what it was asked"*) — with zero production constructors, which is 24REC-P4's own dead-definition shape one level down. No envelope or wire FIELD is invented; the seat the architecture already typed gets its first production writer. Operator-ruled (Dave, on the reviewer's H-r44-1 / builder's H-b45-2). Bound consequence, recorded so the row cannot close on a false reading: `G-REC-a1`'s `rows==drivenOperations` assertion currently REDS an ask that records both question and answer — the gate must recount (rows whose `kind` is in the produced set) in the SAME unit, or it forbids the fix. | The audit half of the record (24REC-P4) shipped; the memory half was still dead — *"have I asked this before"* could never work, leaving the record's defining dual purpose half-fictional against `docs/01`. Ruling it open restores the promise using only what the core already defines; it stays inside the delegation and the loop's competence because it is wiring, not scope. |
+| 2026-08-10 | §2.3 **(H1-SCOPE)** — H1's declined adversary RATIFIED and generalised: the writer of a mission's LIVE decrypted RAM scratch is OUT of scope for confidentiality/integrity (he can equally patch `scd` — H1's own logic); the poisoned provisioning artefact and availability failures reachable with NO adversary stay IN. A new gate must name a `docs/00` sentence AND an in-scope reach. | Operator-ruled (Dave), on the falsifier's §4b self-check (`AUDIT-FINDINGS-2026-08-10-PROVER104.md` §2): the `corpus-*`/`seal-*` family had accreted five gated units defending the exact scratch-write adversary H1 declined — a finding per round and two fix-induced permanent-denial surfaces — against a boundary `docs/01` says the box does not survive; the two documents were contradicting silently and this reconciles them. The availability spine (P36/P37/P39, reachable with no attacker) is UNTOUCHED by the ruling and remains the work. |

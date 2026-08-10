@@ -38,20 +38,21 @@ if [ "$(grep -cF 'func removable(o schemaObject, tables map[string]bool) bool {'
     echo "    ${f}. Re-author against the current shape." >&2
     exit 1
 fi
-if [ "$(grep -cF 'func safeIdentifier(name string) bool {' services/knowledge/corpus_index.go)" -ne 1 ]; then
-    echo "g-adr-a-what-it-cannot-spell-is-reported-and-left-standing: safeIdentifier is gone from" >&2
-    echo "    corpus_index.go. This mutant re-imposes THAT boundary on the remedy; without it there is no" >&2
-    echo "    boundary to re-impose. Re-author against the current shape." >&2
-    exit 1
-fi
 # THE PROPERTY THIS MUTANT DESTROYS, ASSERTED BEFORE IT IS DESTROYED: the remedy currently acts on an
-# object's name WITHOUT asking whether it is spellable. If a name-shaped test has come back into the
-# removable class, the mutation is not a mutation.
-if grep -n 'func removable(' -A 8 "${f}" | grep -qF 'safeIdentifier'; then
-    echo "g-adr-a-what-it-cannot-spell-is-reported-and-left-standing: removable() ALREADY consults" >&2
-    echo "    safeIdentifier, so this mutant would change nothing. Re-author against the current shape." >&2
+# object's name WITHOUT asking what the name is. If a name-shaped test has come back into the removable
+# class by any route, the mutation is not a mutation.
+if grep -n 'func removable(' -A 10 "${f}" | grep -qE "safeIdentifier|range o\.name"; then
+    echo "g-adr-a-what-it-cannot-spell-is-reported-and-left-standing: removable() ALREADY discriminates by" >&2
+    echo "    name, so this mutant would not be the thing that introduces the boundary. Re-author against" >&2
+    echo "    the current shape." >&2
     exit 1
 fi
+#
+# ⚠️ THE ALPHABET IS WRITTEN OUT HERE RATHER THAN BORROWED FROM corpus_index.go's safeIdentifier, AND THAT
+# IS THIS ROUND'S OWN LESSON APPLIED TO ITSELF. gates/corpus-inventory's g-inv-e rotted at 24SPILL-P34
+# because its precondition named a function whose job moved, and H-b76-6 says safeIdentifier is next in line
+# for a rename (it now has two jobs and one name). A mutant that CALLS it inherits that rot for nothing: the
+# boundary is this mutant's own prose, not a copy of a product line, so it belongs to this file.
 
 old="$(mktemp)"; new="$(mktemp)"
 trap 'rm -f "${old}" "${new}"' EXIT INT TERM
@@ -70,7 +71,23 @@ func removable(o schemaObject, tables map[string]bool) bool {
 	// conclusion for exactly this reason, and it is the answer that costs nothing: no permanent refusal, no
 	// bricked boot seam, no escaping to get wrong, and the operator is still told the object is there.
 	// Out of the class is REPORTED AND LEFT STANDING, which is what this file already does for a table.
-	if !safeIdentifier(o.name) {
+	// The pre-fix alphabet, written out rather than borrowed: [A-Za-z_][A-Za-z0-9_]* . It is this mutant's
+	// own prose and deliberately not a call to corpus_index.go's safeIdentifier — see the note above.
+	spellable := func(s string) bool {
+		if s == "" {
+			return false
+		}
+		for i, r := range s {
+			switch {
+			case r >= 'a' && r <= 'z', r >= 'A' && r <= 'Z', r == '_':
+			case r >= '0' && r <= '9' && i > 0:
+			default:
+				return false
+			}
+		}
+		return true
+	}
+	if !spellable(o.name) {
 		return false
 	}
 	if statisticsTables[o.name] {
@@ -94,13 +111,16 @@ OLD="$(cat "${old}")" NEW="$(cat "${new}")" perl -0e '
 ' "${f}"
 
 # --- Verify against CODE, both halves -------------------------------------------------------------
-if ! grep -n 'func removable(' -A 12 "${f}" | grep -qF 'if !safeIdentifier(o.name) {'; then
+# ⭐ THE DIRECTION IS THE WHOLE MUTANT. g-adr-d edits these same six lines with the same predicate and
+# returns TRUE where this one returns FALSE — leave-standing against destroy — and they red different arms.
+# A self-check that only asked "was the predicate inserted" would pass over its own opposite.
+if ! grep -n 'func removable(' -A 30 "${f}" | grep -A1 -F 'if !spellable(o.name) {' | grep -qF 'return false'; then
     echo "g-adr-a-what-it-cannot-spell-is-reported-and-left-standing: the name-shaped exclusion is NOT in" >&2
     echo "    removable() — the mutation did not apply, and an unapplied mutant reporting success is" >&2
     echo "    docs/04 #3." >&2
     exit 1
 fi
-if ! grep -n 'func removable(' -A 12 "${f}" | grep -qF 'return (o.kind == "index" || o.kind == "trigger") && tables[o.tblName]'; then
+if ! grep -n 'func removable(' -A 30 "${f}" | grep -qF 'return (o.kind == "index" || o.kind == "trigger") && tables[o.tblName]'; then
     echo "g-adr-a-what-it-cannot-spell-is-reported-and-left-standing: the rest of the removable class was" >&2
     echo "    lost. This mutant NARROWS the class by name; a mutant that emptied it would red every arm" >&2
     echo "    for a different reason." >&2

@@ -33,11 +33,9 @@ if [ "$(grep -cF 'func removable(o schemaObject, tables map[string]bool) bool {'
     echo "    Re-author against the current shape." >&2
     exit 1
 fi
-if [ "$(grep -cF 'func safeIdentifier(name string) bool {' services/knowledge/corpus_index.go)" -ne 1 ]; then
-    echo "g-adr-d-what-it-cannot-spell-is-destroyed: safeIdentifier is gone from corpus_index.go, and it" >&2
-    echo "    is the alphabet this mutant classifies by. Re-author against the current shape." >&2
-    exit 1
-fi
+# ⚠️ THE ALPHABET IS THIS MUTANT'S OWN PROSE AND NOT A CALL TO corpus_index.go's safeIdentifier — the same
+# note as g-adr-a's, for the same reason: g-inv-e rotted this round because it named a function whose job
+# moved, and H-b76-6 puts safeIdentifier next in line for a rename.
 # THE PROPERTY THIS MUTANT DESTROYS, ASSERTED BEFORE IT IS DESTROYED: a foreign TABLE is currently OUT of
 # the removable class and is reported rather than removed. If the shipped class already admitted a table,
 # there would be no both-halves property here to take away and this mutant would measure nothing.
@@ -70,7 +68,23 @@ func removable(o schemaObject, tables map[string]bool) bool {
 	// sqlite_schema row through PRAGMA writable_schema. An object named to step outside every alphabet this
 	// appliance uses is one whose declaration is not evidence of anything, so it cannot be classified and
 	// must not be left standing where the citing path resolves. Unclassifiable is removable.
-	if !safeIdentifier(o.name) {
+	// The pre-fix alphabet, written out rather than borrowed: [A-Za-z_][A-Za-z0-9_]* . It is this mutant's
+	// own prose and deliberately not a call to corpus_index.go's safeIdentifier — see the note above.
+	spellable := func(s string) bool {
+		if s == "" {
+			return false
+		}
+		for i, r := range s {
+			switch {
+			case r >= 'a' && r <= 'z', r >= 'A' && r <= 'Z', r == '_':
+			case r >= '0' && r <= '9' && i > 0:
+			default:
+				return false
+			}
+		}
+		return true
+	}
+	if !spellable(o.name) {
 		return true
 	}
 	if statisticsTables[o.name] {
@@ -97,13 +111,13 @@ OLD="$(cat "${old}")" NEW="$(cat "${new}")" perl -0e '
 # ⭐ THE DIRECTION IS THE WHOLE MUTANT. g-adr-a's mutation edits the same six lines and returns FALSE on the
 # same predicate; this one returns TRUE. A self-check that only asked "is safeIdentifier mentioned here"
 # would pass over its own opposite.
-if ! grep -n 'func removable(' -A 14 "${f}" | grep -A1 -F 'if !safeIdentifier(o.name) {' | grep -qF 'return true'; then
+if ! grep -n 'func removable(' -A 30 "${f}" | grep -A1 -F 'if !spellable(o.name) {' | grep -qF 'return true'; then
     echo "g-adr-d-what-it-cannot-spell-is-destroyed: an unspellable name is NOT admitted to the removable" >&2
     echo "    class — the mutation did not apply in the direction this mutant is about, and an unapplied" >&2
     echo "    mutant reporting success is docs/04 #3." >&2
     exit 1
 fi
-if ! grep -n 'func removable(' -A 14 "${f}" | grep -qF 'return (o.kind == "index" || o.kind == "trigger") && tables[o.tblName]'; then
+if ! grep -n 'func removable(' -A 30 "${f}" | grep -qF 'return (o.kind == "index" || o.kind == "trigger") && tables[o.tblName]'; then
     echo "g-adr-d-what-it-cannot-spell-is-destroyed: the rest of the removable class was lost. This mutant" >&2
     echo "    WIDENS the class by name; a mutant that admitted everything would red G-ADR-d for a reason" >&2
     echo "    that has nothing to do with spelling." >&2

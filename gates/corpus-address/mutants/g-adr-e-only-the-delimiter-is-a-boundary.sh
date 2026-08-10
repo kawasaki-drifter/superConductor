@@ -46,7 +46,7 @@ fi
 # THE PROPERTY, ASSERTED BEFORE IT IS DESTROYED: the shipped remedy has NO name-shaped test anywhere on the
 # path from the class to the DROP. If one is already there, this mutant is joining a boundary rather than
 # introducing one, and its red would not be attributable to the boundary it draws.
-if grep -n 'func removable(' -A 10 "${f}" | grep -qE 'safeIdentifier|0x22|== .\\".'; then
+if grep -n 'func removable(' -A 10 "${f}" | grep -qE 'safeIdentifier|spellable|range o\.name'; then
     echo "g-adr-e-only-the-delimiter-is-a-boundary: removable() ALREADY discriminates by name, so this" >&2
     echo "    mutant is not what introduces the boundary. Re-author against the current shape." >&2
     exit 1
@@ -98,23 +98,23 @@ OLD="$(cat "${old}")" NEW="$(cat "${new}")" perl -0e '
 ' "${f}"
 
 # --- Verify against CODE, both halves -------------------------------------------------------------
-if ! grep -n 'func removable(' -A 16 "${f}" | grep -qF "if c == '\"' {"; then
+if ! grep -n 'func removable(' -A 30 "${f}" | grep -qF "if c == '\"' {"; then
     echo "g-adr-e-only-the-delimiter-is-a-boundary: the delimiter-only boundary is NOT in removable() —" >&2
     echo "    the mutation did not apply, and an unapplied mutant reporting success is docs/04 #3." >&2
     exit 1
 fi
 # ⭐ THE DIRECTION AND THE WIDTH ARE BOTH LOAD-BEARING, AND THREE MUTANTS IN THIS DIRECTORY EDIT THESE SAME
-# SIX LINES. g-adr-a excludes on !safeIdentifier (a WIDE boundary — a hyphen is enough); g-adr-d ADMITS on
+# SIX LINES. g-adr-a excludes on !spellable (a WIDE boundary — a hyphen is enough); g-adr-d ADMITS on
 # the same predicate. This one must exclude, and must exclude on the delimiter ALONE — a self-check that
 # only asked "was removable() edited" would pass over either of its siblings.
-if ! grep -n 'func removable(' -A 16 "${f}" | grep -A2 -F "if c == '\"' {" | grep -qF 'return false'; then
+if ! grep -n 'func removable(' -A 30 "${f}" | grep -A2 -F "if c == '\"' {" | grep -qF 'return false'; then
     echo "g-adr-e-only-the-delimiter-is-a-boundary: a name carrying the delimiter is not EXCLUDED from the" >&2
     echo "    class. Excluding is the whole mutant — admitting it is g-adr-d's mutation, which reds a" >&2
     echo "    different arm for a different reason." >&2
     exit 1
 fi
-if grep -n 'func removable(' -A 16 "${f}" | grep -qF 'safeIdentifier'; then
-    echo "g-adr-e-only-the-delimiter-is-a-boundary: the boundary drawn is safeIdentifier's ALPHABET, not" >&2
+if grep -n 'func removable(' -A 30 "${f}" | grep -qE 'safeIdentifier|spellable'; then
+    echo "g-adr-e-only-the-delimiter-is-a-boundary: the boundary drawn is the pre-fix ALPHABET, not" >&2
     echo "    the delimiter. That is g-adr-a's mutation: it is caught by G-ADR-a, and this mutant exists" >&2
     echo "    precisely because a NARROWER boundary is not." >&2
     exit 1

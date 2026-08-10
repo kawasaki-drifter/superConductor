@@ -126,9 +126,20 @@ anything.
 **P4 — AND THE HONEST BOUND STAYS: A HOSTILE ARTEFACT IS STILL HANDLED WITHOUT COSTING THE MISSION.** The
 same object shipped **inside a provisioning artefact** — no live box, no scratch access, no mission key —
 must leave the mission openable and serving the corpus it actually has, whichever way the promotion went.
-GREEN at HEAD and measured by the prover (`ReopenCorpus` REFUSED, `Close <nil>`, `boot3 OpenSealed
-err=<nil>`): **the artefact is rejected rather than the mission destroyed, which is the right shape.** This
-forecloses the cheapest green in the other direction — *address everything, admit everything*.
+This forecloses the cheapest green in the other direction — *address everything, admit everything*.
+
+⚠️ **THE PROPERTY IS UNCHANGED; THE MEASUREMENT UNDER IT IS NOT (change log #2, `H-b76-3`).** This paragraph
+used to record the prover's measurement at `8e2c5c2d` as though it were a statement of the product —
+*"`ReopenCorpus` REFUSED … the artefact is rejected rather than the mission destroyed, which is the right
+shape"*. **It is no longer what the product does.** With `24SPILL-P34` fixed, the promotion is **TAKEN**: the
+appliance addresses the object in the artefact, removes it, and the mission serves generation 2. That is
+**in contract** — P4 and `G-ADR-c` were both written to permit either outcome, deliberately — and it is the
+better behaviour, because it is one remedy applied consistently rather than one that depended on what the
+object was called. It is recorded here because **a reviewer re-reading a measurement as a statement of fact
+would be misled**, which is `docs/06` §3's whole reason for existing. ⚠️ **The same stale sentence is in
+`g_adr_address_test.go`'s `reachArtefact` constant, which is FROZEN and is not edited** — it appears only in
+a failure message, and re-opening a frozen arm to correct prose is a worse precedent than a stale comment
+(`REVIEW-r74` §5).
 
 **P5 — AND AN OBJECT OUT OF THE REMOVABLE CLASS IS LEFT STANDING, WHATEVER IT IS CALLED. THIS IS THE HALF
 THAT MAKES THE OTHERS MEAN ANYTHING.** A TABLE this appliance never declared holds something and cannot
@@ -225,6 +236,32 @@ STAY green.**
 A foreign TABLE named `corpus-embedding`, carrying rows. The live read must not refuse, the mission must
 open, and **the table and its two rows must still be there**. §2 P5. **GREEN at HEAD; it must STAY green.**
 
+### `G-ADR-e` — the outcome is independent of the name over a SET, not a pair (ADDED AT ACCEPTANCE, r74)
+
+⚠️ **NOT GATE-FIRST, AND THE DEVIATION IS THE FIRST THING TO SAY ABOUT IT** (change log #3;
+`gates/corpus-address/g_adr_names_test.go`'s own header carries the same statement). `docs/03` freezes a
+unit's gates once its code exists; the sanctioned exception is a hole in the protocol that **the acceptance
+itself** exposed, and the exposure here was mechanical rather than a second thought — writing the mutants
+§6.6 owes turned up a fifth mutation that **no arm in this unit could red**.
+
+🚨 **THE HOLE: A DIFFERENTIAL OVER TWO NAMES IS A SET THE FIX CAN ENUMERATE.** `G-ADR-a` drives the FORGING
+act under a hyphen and `G-ADR-b` drives a PLAIN index under a double quote — **two hostile characters
+between them, and never both halves at once.** So a remedy that admits every character except the delimiter
+and **leaves the rest standing** is **4/4 GREEN** over the frozen arms (measured, `ok 40.884s`) while an
+attacker who puts one double quote in a forging covering index's name owns the citing path permanently —
+`24SPILL-P32` reopened, which is a **strictly worse class** than the availability defect this unit was
+opened for. The builder named the shape first (`H-b76-9`) and was right; `REVIEW-r74` §4 measured it in both
+directions.
+
+The arm runs `runForgingPlant` **called unchanged** — the frozen file is byte-identical — under the
+addressable name and eight names covering eight different reasons a name is hard to spell (the delimiter,
+the doubled delimiter, a hyphen, a space, a newline, a semicolon, a non-ASCII rune, a backtick-and-bracket).
+All must reach **the same outcome tuple** and every mission must open twice and serve what was ingested.
+⭐ **THE ASSERTION IS §2 P1 VERBATIM OVER A LARGER SET — NOT "THESE NINE ARE HANDLED"**, because an arm that
+enumerated would be doing to the exam exactly what §3.1 forbids the fix. GREEN at HEAD **by construction**
+(`quoteIdentifier` is total), and its whole value is in what it reds:
+`mutants/g-adr-e-only-the-delimiter-is-a-boundary.sh`.
+
 ## §5 What these arms do NOT observe, named rather than discovered
 
 - **WHETHER THE APPLIANCE SAYS ANYTHING, AND WHAT.** Every arm **prints** `Store.CorpusIndexCustody()` and no
@@ -256,6 +293,11 @@ open, and **the table and its two rows must still be there**. §2 P5. **GREEN at
 - ⚠️ **AND ONE FIXTURE RISK, NAMED:** `G-ADR-a`'s differential depends on the planner choosing the foreign
   index under **both** names. `requireForgeryReachable` proves it per run, so a build where it does not
   fails **loudly** rather than passing with half a differential.
+- ⚠️ **AND `G-ADR-c` HAS NO RECORDED MUTANT OF ITS OWN** (r74). It is not vacuous — `g-adr-a`'s mutation reds
+  it as well as `G-ADR-a`, measured — but no mutation in this directory reds `G-ADR-c` and nothing else, so
+  its *"must STAY green"* is certified only jointly. The reviewer could not name a defect a real person
+  ships that costs the mission on a **rejected** artefact without also breaking the custody in general, and
+  **an invented one would be theatre** (`docs/03` §3). Said here rather than left to look like coverage.
 
 ## §6 The obligations this contract puts on the builder's REPORT
 
@@ -295,4 +337,6 @@ open, and **the table and its two rows must still be there**. §2 P5. **GREEN at
 
 | # | Date | Change | Reason |
 |---|------|--------|--------|
+| 3 | 2026-08-10 | **`G-ADR-e` ADDED AT ACCEPTANCE** (§4), with `mutants/g-adr-e-only-the-delimiter-is-a-boundary.sh`. Unit re-run: **5 arms GREEN, 5/5 mutants RED.** | ⚠️ **A DEVIATION FROM GATE-FIRST, RECORDED AS THE REVIEWER'S.** The mutant pass — not a re-reading — measured a mutation that is **4/4 GREEN over the frozen arms** and reopens `24SPILL-P32`: *admit every character except the delimiter; report and leave standing anything else.* `G-ADR-a`'s hostile character (a hyphen) and `G-ADR-b`'s (a double quote) are in different arms driving different acts, so no frozen arm ever runs the FORGING act under a name carrying a quote. Measured both ways (`REVIEW-r74` §4): frozen ⇒ `ok 40.884s`; with `G-ADR-a`'s `unaddressableName` set to `` ix"sc-p34-cov `` ⇒ **FAIL, serving `SC-24SPILL-P34-FORGED-NEVER-INGESTED`**. The builder predicted the shape (`H-b76-9`) and its own guess at where it would bite — §6.6's mutant (1) — was **wrong in the product's favour**: that one IS caught, by `G-ADR-b`. ⭐ **THE FIX FOR A DIFFERENTIAL IS A SET, NOT A THIRD NAME**, or the exam moves the boundary exactly as §3.1 forbids the product to. `g_adr_address_test.go` is **byte-identical**; the new arm calls its `runForgingPlant` unchanged. |
+| 2 | 2026-08-10 | §2 P4's parenthetical measurement corrected (`H-b76-3`). **The property and every arm are unchanged.** | `b76`'s fix changed `G-ADR-c`'s OUTCOME — the promotion is now TAKEN rather than REFUSED, and the mission serves generation 2 with the object removed. Both are in contract and the arm asserts the right thing; what was stale was a **prover measurement recorded as a statement of the product**. `H-b76-3`, raised by the builder, and it was right to raise it. ⚠️ The same sentence survives in `g_adr_address_test.go`'s frozen `reachArtefact` constant and is **deliberately not edited** (`REVIEW-r74` §5). |
 | 1 | 2026-08-10 | Unit authored, gate-first, all arms frozen. `G-ADR-a`/`-b` RED at HEAD; `G-ADR-c`/`-d` GREEN. | `OPEN-FINDINGS` `24SPILL-P34` (prover pass 103 §1), REVIEWER lane, HIGH. **Four reviewer decisions are recorded so they can be contested.** (i) ⭐ **`G-ADR-a` IS A DIFFERENTIAL RATHER THAN AN ASSERTION, AND THAT IS THIS UNIT'S ONE IDEA.** The defect is not that a particular name breaks the appliance; it is that **the outcome depends on the name at all**, and a name is the attacker's to choose. An arm that asserted "a hyphenated object is removed" would be gating a mechanism and would go green over the next boundary. The differential asks the question the finding asks. (ii) **§2 P2's VERDICT IS `OpenSealed` SUCCEEDING, AND IT DELIBERATELY DOES NOT FORBID A REFUSED READ.** `gates/corpus-live` §2 P1 grades a live refusal in-contract; re-litigating that here would freeze two contracts against each other. What is out of contract is the refusal that does not end — hence **two boots**, because permanence is a claim about the second one. (iii) 🚨 **§2 P3 EXISTS BECAUSE THE REVIEWER MEASURED THE CHEAPEST GREEN BEFORE FREEZING THE ARM, AND IT WAS WORSE THAN THE DEFECT.** `modernc.org/sqlite` executes multiple statements; the naive fix drops `corpus_chunk` and returns `err=<nil>`. A contract that demanded P1 without P3 would have been an instruction to ship a remote table-drop. **This is the one place this unit asserts a mechanism-shaped thing, and it asserts the EFFECT (the corpus survives) rather than the escaping.** (iv) ⚠️ **NO ARM REQUIRES A NAMED RECOVERY ACT, AND THAT IS A DELIBERATE GAP** (§5). The product has no repair verb for this class and `docs/02` L5.6 is unbuilt; an arm frozen against an API that does not exist is an arm frozen against a guess. If the builder's answer to P2 is an operator act rather than a clean boot, that act is the next unit's subject. |

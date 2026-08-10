@@ -113,6 +113,14 @@ func stgwRealDir(stagingName, partnerName string) (string, error) {
 		stagingName, sfi.Mode(), partnerName, pfi.Mode())
 }
 
+// stgwRate is the admission rate of one cadence, reported rather than asserted on (H-b77-3).
+func stgwRate(hits, draws int) float64 {
+	if draws == 0 {
+		return 0
+	}
+	return float64(hits) / float64(draws)
+}
+
 // stgwNormalise puts the REAL directory back at the name the appliance is pointed at, so every attempt starts
 // from the state in which the destruction is SUPPOSED to succeed.
 func stgwNormalise(t *testing.T, stagingName, partnerName string) {
@@ -218,7 +226,32 @@ func TestG_STG_w_TheDestructionResolvesTheFinalComponentThroughTheDirectoryItChe
 		}
 		stgwNormalise(t, stagingName, partnerName)
 
-		const maxAttempts = 150
+		// ⭐ maxAttempts IS A SAMPLE SIZE, NOT A TIMEOUT, AND IT IS SIZED FROM A MEASUREMENT (H-dry75-3,
+		// REPORT-frontier-dry-builder-72147b87 §1.4; repaired r77). `admitted` is a BERNOULLI COUNT: the
+		// guard below demands at least one success in maxAttempts draws of an event whose rate the builder
+		// measured at p = 1–3 %, so this arm's failure probability is (1−p)^maxAttempts — 12.6 % predicted
+		// and 17.6 % OBSERVED at 150 draws with the package run whole (3 FAIL in 17), and 0.6 % with the
+		// arm run alone. THERE IS NO LOAD THRESHOLD AND NO SWEEP-SPECIFIC MECHANISM: `just gates` is
+		// `-p 1`, so the "100 packages loading the box" story two rounds recorded cannot happen under the
+		// command it was measured with. Anything that halves p — its own package's other fifteen arms, a
+		// busy box — moves this unit from "essentially always green" to "red one run in six".
+		//
+		// p is geometric in the size of dbWorkingSet: serr == nil requires EVERY member to see the real
+		// directory in its own pinPointedAtDir check (n=1 => p=1.00, n=2 => 0.25, n=4 => 0.007, n=6 =>
+		// 0.000 in the builder's replica; the product's set grew from 4 to 6 at 7e193bea). ⚠️ AND THE
+		// GROWTH IS NOT THE CAUSE — measured differentially with this file byte-identical across the two
+		// commits: 1 FAIL in 12 before it, 3 in 17 after. The flake predates it.
+		//
+		// 900 draws at the measured p = 0.0137 is (1−p)^900 ≈ 4e-6, and costs ~6.6 s of the 25 s budget
+		// (150 cost ~1.1 s). The margin is deliberately larger than the naive formula asks for, because the
+		// observed rate runs ABOVE the binomial prediction in both whole-package rows — attempts inside one
+		// run are correlated, a run that lands on a momentarily busier box has a lower p for all of them,
+		// and a repair sized by the formula alone would be under-sized.
+		//
+		// ⭐ NOTHING BELOW IS WEAKENED. `admitted == 0` is still a FIXTURE FAILURE and not a pass, and
+		// `sawBothInCall == 0` still fires; this raises the number of DRAWS, which can only make the window
+		// this arm exists to drive more likely to have been observed.
+		const maxAttempts = 900
 		deadline := time.Now().Add(25 * time.Second)
 
 		var (
@@ -227,6 +260,19 @@ func TestG_STG_w_TheDestructionResolvesTheFinalComponentThroughTheDirectoryItChe
 			sawBothInCall int
 			admitted      int
 			slowAttempts  int
+			// ⭐ ADMISSIONS COUNTED BY CADENCE, AND THE ARM COULD NOT DO THIS UNTIL NOW (H-b77-3, r77).
+			// REVIEW r71 §4 repaired an earlier flake by pausing the swapper on one attempt in three, on a
+			// mechanism this file states in its own comment 30 lines above: the pause "lets the destruction
+			// be ADMITTED". THAT CLAIM HAS NEVER BEEN CHECKED. The builder's replica measures the OPPOSITE
+			// SIGN — SLOW 0/150, FAST 0–3/150, every admission coming from the unthrottled attempts — with
+			// the plausible reason that the swapper's first act is to swap the real directory AWAY and it
+			// then holds the symlink state for the whole pause, so a third of the draws are spent on
+			// attempts that cannot be admitted at all. It could not confirm it in the ARM, because the arm
+			// does not count this. ⚠️ NOTHING IS TURNED ON THIS MEASUREMENT YET: the cadence is unchanged
+			// and this is an observation, not a knob. docs/04 #5 — test the property a COMMENT asserts —
+			// arriving inside the exam's own file.
+			admittedSlow  int
+			admittedFast  int
 			nilOverAlive  string
 			refusalUnnamd string
 			refusalAbsent string
@@ -359,6 +405,11 @@ func TestG_STG_w_TheDestructionResolvesTheFinalComponentThroughTheDirectoryItChe
 			gone, survivor := stgwMissionGone(real)
 			if serr == nil || gone {
 				admitted++
+				if swapPause > 0 {
+					admittedSlow++
+				} else {
+					admittedFast++
+				}
 			}
 			if serr == nil && !gone && nilOverAlive == "" {
 				nilOverAlive = survivor
@@ -395,8 +446,13 @@ func TestG_STG_w_TheDestructionResolvesTheFinalComponentThroughTheDirectoryItChe
 				"twice. A run in which the destruction never ran cannot certify how it resolves. (%d of "+
 				"those attempts ran the swapper at the slow cadence, which exists precisely so that an "+
 				"admission is reachable on a loaded box; if none of THOSE was admitted either, the "+
-				"cadence is not the reason and this is a real change in the destruction's behaviour.)",
-				attempts, slowAttempts)
+				"cadence is not the reason and this is a real change in the destruction's behaviour.)\n\n"+
+				"⭐ AND READ THE NUMBER BEFORE RE-RUNNING: this guard is a BERNOULLI TAIL, not a threshold "+
+				"(H-dry75-3). It demands one success in %d draws of an event measured at p = 1–3 %%, so it "+
+				"fails with probability (1−p)^%d — which at 150 draws was 17.6 %% of runs and is why three "+
+				"rounds recorded this as a load effect it is not. If %d draws produced none, p has moved, "+
+				"and THAT is the finding.",
+				attempts, slowAttempts, maxAttempts, maxAttempts, attempts)
 		}
 
 		// ---- the honesty half, reported after the loop so one bad verdict does not mask the others -----
@@ -422,6 +478,15 @@ func TestG_STG_w_TheDestructionResolvesTheFinalComponentThroughTheDirectoryItChe
 			"the pathname resolved to BOTH directories during the call, %d attempts in which the destruction "+
 			"was admitted; the operator's four artefacts byte-intact throughout.",
 			attempts, slowAttempts, totalSwaps, sawBothInCall, admitted)
+		// ⭐ THE MEASUREMENT r71 §4's REPAIR HAS NEVER HAD (H-b77-3). Its stated mechanism is that the SLOW
+		// cadence is what makes an admission reachable; if admittedSlow stays 0 across runs while
+		// admittedFast does not, that mechanism has the wrong sign and a third of this arm's draws are being
+		// spent on attempts that cannot be admitted. Read it before turning the knob in either direction.
+		t.Logf("G-STG-w ADMISSIONS BY CADENCE: slow %d/%d (p=%.4f), fast %d/%d (p=%.4f). r71 §4's stated "+
+			"mechanism is that the SLOW cadence is what lets an admission happen; this line is the first "+
+			"time this arm has measured that claim rather than asserting it in a comment.",
+			admittedSlow, slowAttempts, stgwRate(admittedSlow, slowAttempts),
+			admittedFast, attempts-slowAttempts, stgwRate(admittedFast, attempts-slowAttempts))
 	})
 
 	// ---- ANTI-VACUITY. The cheapest green available is "refuse whenever anything could be moving". ------

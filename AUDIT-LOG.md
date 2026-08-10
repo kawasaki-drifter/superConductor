@@ -3150,3 +3150,84 @@ at two image scales so the reviewer freezes a priced property.
 
 **§4b NOT RE-RUN** — `24INTENT-Q6` is still un-adjudicated, and a second question would not resolve the
 first. `24SPILL-P38` does **not** rest on that adversary, so it routes without waiting on the ruling.
+
+## 2026-08-10 — PROVER PASS 107 (`e8e53942`, out-of-loop, unit = REVIEW **r76**'s two accepted units + builder dry r76)
+
+**2 FINDINGS, AND THE FIRST IS THE FIRST REGRESSION THIS LOOP HAS SHIPPED THROUGH A GREEN ACCEPTANCE.**
+`24SPILL-P39` (**HIGH**) and `24SPILL-P40` (**MED**), both **REVIEWER lane, gate first**, both with **NO
+ADVERSARY AT ALL**. Detail in `AUDIT-FINDINGS-2026-08-10-PROVER107.md`.
+
+⭐ **NEW LAW: A ONE-DIRECTIONAL PROPERTY IS SATISFIED MOST CHEAPLY BY DESTROYING ITS COMPLEMENT — ASK OF
+EVERY ACCEPTED PROPERTY WHAT THE CHEAPEST WAY TO MAKE IT TRUE COSTS.** `gates/seal-image` §2 P3 is *"no
+plaintext survives `Close`"*. The cheapest satisfaction is to tear the volume down unconditionally, and that
+is what `8693f157` did — past `Seal`'s **five early returns**, which fire *before* any ciphertext has landed.
+The unit asks *did plaintext survive*; **nothing anywhere asks whether the mission survived.**
+
+🚨 **`24SPILL-P39` — A FULL VOLUME DESTROYS THE MISSION AND THE BOX EXITS 0 WITHOUT A WORD.** Measured on the
+product's own route: session 1 seals clean (**385215 B**); session 2 appends 2 500 rows; the volume fills;
+`Close()` ⇒ `write …/store.db: no space left on device`, **THE ARTEFACT IS 0 BYTES**, **THE SCRATCH IS
+DETACHED** (10.5 MB `work.db` + 4.1 MB `-wal` gone with it), next boot ⇒ `cannot decrypt sealed store (wrong
+or destroyed key): ciphertext too short`. ⭐ **THE DIFFERENTIAL IS WHAT MAKES IT ATTRIBUTABLE:** with
+`SealedStore.Close` restored to its **pre-`8693f157`** shape and nothing else changed, **the scratch survives
+holding a 10 694 656-byte `work.db`** — the operator still had their mission. **END TO END ON THE SHIPPED
+BINARY:** `scd` served, took `SIGTERM` with the volume full ⇒ **not one line on stderr, `SCD EXIT CODE: 0`,
+`store.db` 0 bytes** — `cmd/scd/main.go:417` is `defer func() { _ = sealed.Close() }()`, so **six rounds of
+sentence-craft (`-P24/-P25/-P27/-P28/-P36/-P37`) are assigned to `_`**. ⚠️ **NOT `24OPLOG-P1`** — that row is
+`/dev/null` behind `log.Printf`; this is upstream, nothing is put in the channel at all. 🚨 **AND THE TREE
+ALREADY LEARNED THE OTHER HALF'S LESSON:** `cmd/scd/provision.go:124` says in its own words *"`dekblob.Create`,
+never `os.WriteFile`: the old call was truncate-then-write, so a partial write left a short blob a later boot
+reads as a real one"* — **applied to the wrapped DEK, not to the mission**, while `seal_db.go:1038` is
+`os.WriteFile(s.sealedPath, ct, 0o600)`. 🚨 **AND A PRESENT-BUT-EMPTY ARTEFACT IS DIAGNOSED WORSE THAN A
+REMOVED ONE:** same commitment beside it, *removed* ⇒ the full `absentStoreRefusal`; *0 bytes* ⇒ *"wrong or
+destroyed key"* — the box accuses the operator's key of a fault the disk had.
+
+🚨 **`24SPILL-P40` — THE CERTIFICATION NEEDS A SECOND FULL COPY OF THE MISSION ON A FIXED-SIZE SCRATCH.**
+Measured at 32 MB: 16.7 % of the volume ⇒ `Close() => <nil>`; **49.7 % ⇒ `the image about to be sealed could
+not be certified: write …-sealcheck: no space left on device`** on an **honest mission with nothing wrong with
+it**. Usable fraction of the shipped 256 MB scratch ≤ **~50 %**, ≤ **~33 %** when the `P37` recovery limb
+fires. The builder recorded the **confidentiality** half of this trade knowingly (§5(5)); **the capacity half
+is recorded nowhere.** LATENT at today's loadout sizes (20 000 chunks ≈ 16.7 MB) and graded MED for it.
+
+**Why five gated units and nine accepted mutants miss both:** ⭐ **NO FIXTURE IN THIS TREE HAS EVER MADE A
+WRITE FAIL**, and every fixture in `gates/seal-image` uses a 64 MB scratch with a 1–3 row corpus. That is
+`24GROUND-P4`'s shape — *the arms and the attack agree* — arriving at the **storage layer**. **No mutant can
+express either half:** one defect is an `os.WriteFile` that is *not* a two-phase publish, the other is an `if`
+that was **deleted**, and a statement absent cannot be mutated (the twelfth consecutive instance in this
+family). And `cmd/scd/main.go:417` is out of scope by **every** contract's own words (`H-r72-1`).
+
+✅ **ALL FIVE TRIPWIRES EXECUTED, ALL FIVE HELD.** **T1** over five shapes with an untampered positive control
+first. **T2** genuinely executed again — the prover's own `127.0.0.1` listener, an unsandboxed control that
+**arrived**, real `Limits{}` (not the vacuous zero), sandboxed ⇒ `PermissionError` and **nothing arrived**.
+⭐ **T3 DRIVEN AT `Store.Query` — THE SEAM `24SPILL-P35` SHIPPED THIS ROUND, NOT AT `Retrieve` WHERE PASS 106
+DROVE IT** — non-vacuously (an unseamed connection's plan is `SCAN record USING COVERING INDEX ix_p107`), and
+the seamed read served **3/3 rows `tier=T3`** with the appended bodies and a plan reverted to `SCAN record`:
+**`24SPILL-P35`'s fix is prover-verified at `Store.Query`.** **T4** three statements refused by a separate
+process. **T5** every endpoint 401 but the deliberate `/v1/status` carve-out, traversal 404, **zero
+request-derived filesystem paths** in `cmd/scd`.
+
+✅ **CLEARED:** `certifySealedImage` really does certify the bytes (`DIRECTION B` closed by construction) ·
+**no `-sealcheck` or `-recovered` temporary survived any probe, including the runs where the certification
+FAILED** · `Seal`'s joined errors really are joined (ciphertext landed, commitment published, mission reopened
+with `ierr` non-nil) · the append-only triggers hold at HEAD. ⚠️ **OBSERVED, NOT FILED:** T3's
+`CorpusIndexCustody()` returned `Seam:"the promotion of an ingested corpus"` with `Removed:[an index over
+record, …]` — a memo whose **seam names one event and whose removals come from another**; that is
+`gates/record-custody` (P-e)'s residue, already open and already conceded by the builder.
+
+**PROBE CLASSES: 6, THREE NEW** — (1) ⭐ **FALSIFY THE *WRITE*, NOT THE READ**: every pass in this family has
+attacked what the box reads; this one asked what happens when it cannot write; (2) ⭐ **THE DIFFERENTIAL
+AGAINST THE PREVIOUS HEAD'S SHAPE** — restoring the pre-fix conditional in a disposable clone is the only way
+to grade a **regression introduced by an accepted fix**, and the rule generalises: *when a fix deletes a
+conditional, run the probe against both shapes*; (3) ⭐ **THE PROPERTY'S OTHER DIRECTION** — for every
+accepted property, what is the cheapest way to make it true and what does that cost? Also: the verdict's
+delivery at the **last call site** (a `defer func() { _ = … }()`, not a log channel); the fixed-size resource
+the fixture never fills, probed as a **ratio at three points** to find the threshold rather than assert it;
+and pass 106's positive-control-plus-non-vacuity discipline on every tripwire.
+
+⚠️ **A NOTE ON MY OWN COVERAGE:** both findings came from the three NEW classes, all of which ask about
+**failure of the appliance's own machinery** rather than about an attacker. The previous several passes were
+uniformly attacker-shaped. That asymmetry is the shape of my blind spot, not evidence the attacker classes are
+exhausted.
+
+**§4b NOT RE-RUN** — `24INTENT-Q6` is still un-adjudicated and a second operator question would not resolve
+the first. Neither row filed here rests on that adversary (both have **no adversary at all**), so both route
+without waiting on the ruling.

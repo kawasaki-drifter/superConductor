@@ -10,7 +10,7 @@ inheriting the builder's measurement.
 |---|---|---|
 | `gates/record-custody` | 4 | **4/4 RED** |
 | `gates/seal-image` | 5 | **5/5 RED** |
-| `gates/scan-destination` | (6, pre-existing) | **repaired from RED to green** |
+| `gates/scan-destination` | (4, pre-existing) | **repaired from RED to green** |
 
 ---
 
@@ -206,9 +206,9 @@ foldWalIntoImage  seal_image.go:175  &f.log   <- <pragma>  not judged  computed 
 foldWalIntoImage  seal_image.go:175  &f.ckpt  <- <pragma>  not judged  computed by SQLite — no stored byte reaches it
 ```
 
-Unit 4/4 green. I did not run its six mutants again; the change is in the census's arity model only and
-none of them anchors on it — ⚠️ **that is a judgement, not a measurement, and it is the one thing in this
-review I am asserting rather than showing.**
+Unit 4/4 green, and its four recorded mutants re-verified rather than assumed:
+`sh scripts/mutants.sh --verify-applies gates/scan-destination` ⇒ *"all 4 recorded mutant(s) in
+gates/scan-destination still apply"*.
 
 ---
 

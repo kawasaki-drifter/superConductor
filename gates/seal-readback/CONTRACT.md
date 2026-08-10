@@ -127,8 +127,17 @@ that refuses; on the **corpus** half the box **refuses to open at all**, through
 An arm that drove one half would be an arm whose observable was chosen by the half it happened to drive —
 which is this row's own law one level up.
 
-**P3 — AND THE ANSWER MUST NOT BE A SWAP.** ⭐ **THE PAYLOAD CLASSES HAVE DIFFERENT DETECTORS AND NO TWO OF
-THEM NEST — MEASURED, not reasoned** (prover pass 106; builder dry pass at `72147b87` §3.1):
+**P3 — AND THE ANSWER MUST NOT BE A SWAP.** ⭐ **THE PAYLOAD CLASSES HAVE DIFFERENT DETECTORS AND NO ONE OF
+THEM SUBSUMES THE OTHERS — MEASURED, not reasoned** (prover pass 106; builder dry pass at `72147b87` §3.1):
+
+⚠️ **CORRECTED r80, AND IT IS THE BUILDER'S CORRECTION** (`REPORT-seal-readback-builder.md` §8.1). This read
+*"and NO TWO OF THEM NEST"*, which **the table below does not say**: its own first row is `DETECTS ·
+DETECTS`, so the schema read and a structural reading **do** overlap on the forged-row payload. The
+conclusion the sentence carries — ⭐ *a fix may ADD a reading and may not REPLACE one* — is **correct and now
+measured**, and it rests on rows 2 and 3, not on row 1. 🚨 **THE OVER-READING WAS NOT FREE:** it is exactly
+why `gates/seal-image`'s `g-img-b` went **VACUOUS** under this unit's fix and nobody expected it — the
+overlap the sentence denied is the overlap that took the mutant's job away (`REVIEW-seal-readback-accept.md`
+§4).
 
 | act | shipped `sqlite_schema` read | `PRAGMA quick_check` | what the mission does at the next boot, at HEAD |
 |---|---|---|---|

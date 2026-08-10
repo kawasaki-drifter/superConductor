@@ -18,25 +18,42 @@ import (
 // work.db-wal — 103032 bytes, read out of a live mission — with the main DB already gone
 // (OPEN-FINDINGS 24ZERO-P3 / 24SBOX-P1).
 //
-// ONE list, used by BOTH the destruction (shredDBFiles) and the observation (WorkingPlaintextGone), so a
-// sidecar can never be shredded but not looked for, or looked for but not shredded.
-//
-// ⭐ AND THE TWO FILES THE SEAL'S OWN CERTIFICATION MAY CREATE ARE MEMBERS OF IT (24SPILL-P36/-P37,
-// gates/seal-image §3.4). `-recovered` is a complete serialization taken when the write-ahead log could not
-// be folded in; `-sealcheck` is the materialisation of the exact bytes being encrypted, so the parse is a
-// claim about THEM rather than about a path a second process still owns. Both are mission plaintext. Naming
-// them HERE rather than shredding them at their own call site is the point: the builder's own dry pass
-// (REPORT-frontier-dry-builder Q4) recorded that shredDBFiles walks dbWorkingSet and "would not reach a temp
-// name of its own", so a fix for an availability finding would have manufactured new mission plaintext on
-// the durable side of this family's own TRACKB-SEAL boundary. In this list they are destroyed by
-// shredDBFiles and looked for by WorkingPlaintextGone BY CONSTRUCTION.
-var dbSidecars = []string{"-wal", "-shm", "-journal", sealRecoverSuffix, sealCheckSuffix}
+// The list both the destruction and the observation reach is dbWorkingSet below, never this one directly.
+var dbSidecars = []string{"-wal", "-shm", "-journal"}
 
-// dbWorkingSet is the main path followed by every sidecar sqlite may have written beside it.
+// applianceWorkingCopies are the files THIS APPLIANCE may write beside the working database, as opposed to
+// the ones sqlite writes (24SPILL-P36/-P37, gates/seal-image §3.4). `-recovered` is a complete serialization
+// taken when the write-ahead log could not be folded into the main file; `-sealcheck` is the materialisation
+// of the exact bytes being encrypted, so the parse is a claim about THEM rather than about a path a second
+// process still owns. Both are mission PLAINTEXT and both are transient — created and destroyed inside one
+// Seal — which is exactly why they are declared here rather than shredded at their own call sites: the
+// builder's own dry pass (REPORT-frontier-dry-builder §2 Q4) recorded that shredDBFiles walks dbWorkingSet
+// and "would not reach a temp name of its own", so a fix for an availability finding would have
+// manufactured new mission plaintext on the durable side of this family's own TRACKB-SEAL boundary.
+//
+// ⚠️ A SECOND LIST AND NOT AN EXTENSION OF THE FIRST, AND THAT IS A DELIBERATE CHOICE WITH TWO REASONS.
+// (i) They are not the same kind of thing: dbSidecars is a fact about sqlite that this appliance must know,
+// and this is a fact about this appliance. Folding them together would have made dbWorkingSet's own name for
+// them — "every sidecar sqlite may have written" — false. (ii) Two of gates/zeroize-plaintext's accepted
+// mutants (g-pt-b, g-pt-d) pin the sqlite list's literal text in their OVER-APPLY self-checks, and extending
+// it ROTS BOTH — measured, not predicted. ⭐ IT IS THE OVER-APPLY SELF-CHECK THAT ROTS, NOT THE MUTATION
+// (REVIEW-r74's law), and where a fix can hold the same property without spending a reviewer's re-authoring,
+// it should (H-r46-1). The property is unchanged: dbWorkingSet is still the ONE place both the destruction
+// and the observation get their list from.
+var applianceWorkingCopies = []string{sealRecoverSuffix, sealCheckSuffix}
+
+// dbWorkingSet is the main path followed by every sidecar sqlite may have written beside it, and by every
+// working copy this appliance may have written beside it.
+//
+// ONE function, used by BOTH the destruction (shredDBFiles) and the observation (WorkingPlaintextGone), so a
+// file can never be shredded but not looked for, or looked for but not shredded.
 func dbWorkingSet(path string) []string {
-	out := make([]string, 0, len(dbSidecars)+1)
+	out := make([]string, 0, len(dbSidecars)+len(applianceWorkingCopies)+1)
 	out = append(out, path)
 	for _, suffix := range dbSidecars {
+		out = append(out, path+suffix)
+	}
+	for _, suffix := range applianceWorkingCopies {
 		out = append(out, path+suffix)
 	}
 	return out

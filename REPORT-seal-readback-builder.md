@@ -5,8 +5,8 @@
 
 ⚠️ **This report is not evidence.** Done is the gate green **+** a recorded RED mutant per gate **+** the
 reviewer's mutant pass. §5 below says plainly which of the five owed mutants I believe this unit's arms can
-red and which one it **cannot**, and §7 carries five holes, two of them about the exam rather than about the
-fix.
+red and which one it **cannot**, and §7 carries ten holes, five of them about the exam rather than about the
+fix, five of them measured this pass.
 
 ---
 
@@ -99,21 +99,21 @@ count — to **every leaf page in a real mission image** and classifies each by 
 read of **both** appliance tables, never a `count(*)`):
 
 ```
-532 480-byte image · 130 pages of 4 096 · 400 chunks + 200 record rows
+634 880-byte image · 155 pages of 4 096 · 400 chunks + 200 record rows appended through Store.Append
 
-leaf pages carrying 24SPILL-P38's act ................ 116
-... whose mutation COSTS THE MISSION a full row read . 105
+leaf pages carrying 24SPILL-P38's act ................ 143
+... whose mutation COSTS THE MISSION a full row read . 130
     caught by the PRE-P38 reading (sqlite_schema) ....   0     <-- the finding
-    caught by the reading THIS FIX ADDS ..............  105
+    caught by the reading THIS FIX ADDS ..............  130
     caught by NEITHER (still laundered) ..............   0     []
-... whose mutation costs the mission NOTHING .........  11
-    refused by the new reading anyway ................  11
+... whose mutation costs the mission NOTHING .........  13
+    refused by the new reading anyway ................  13
 ```
 
-⭐ **OF 105 SINGLE-ACT CORRUPTIONS THAT COST THIS MISSION ITS DATA, THE CERTIFICATION BEFORE THIS FIX CAUGHT
-0 (0.0 %) AND THE CERTIFICATION AFTER IT CATCHES 105 (100.0 %).** Zero laundered.
+⭐ **OF 130 SINGLE-ACT CORRUPTIONS THAT COST THIS MISSION ITS DATA, THE CERTIFICATION BEFORE THIS FIX CAUGHT
+0 (0.0 %) AND THE CERTIFICATION AFTER IT CATCHES 130 (100.0 %).** Zero laundered.
 
-⚠️ **AND THE 11 ARE STATED HONESTLY RATHER THAN BURIED.** They are pages whose mutation leaves both tables'
+⚠️ **AND THE 13 ARE STATED HONESTLY RATHER THAN BURIED.** They are pages whose mutation leaves both tables'
 row reads working, and the new reading refuses them anyway. **They are not honest images** — they are
 genuinely corrupt files that happen not to harm the two tables this oracle reads — so refusing them is
 `§2 P1`'s "the seal REFUSED at the time", which is in contract. But it is a real widening of what gets
@@ -127,23 +127,27 @@ this act over this image, and that is strictly more than an adjective.**
 ### 3.2 §6.3 — the cost, on this host, at two sizes, as a MEASUREMENT
 
 ```
-139 264-byte image (60 chunks, 40 record rows), mean of 20
-  the PRE-P38 reading (sqlite_schema + membership) .    124 µs
-  the reading THIS FIX ADDS .......................    504 µs
-  the whole certification now .....................    628 µs
+159 744-byte image (60 chunks, 40 record rows), mean of 20
+  the PRE-P38 reading (sqlite_schema + membership) .     87 µs
+  the reading THIS FIX ADDS .......................    366 µs
+  the whole certification now .....................    453 µs
 
-4 190 208-byte image (4 000 chunks, 800 record rows), mean of 20
-  the PRE-P38 reading .............................    115 µs
-  the reading THIS FIX ADDS .......................  18.471 ms
-  the whole certification now .....................  18.586 ms
+4 608 000-byte image (4 000 chunks, 800 record rows), mean of 20
+  the PRE-P38 reading .............................    110 µs
+  the reading THIS FIX ADDS .......................  18.558 ms
+  the whole certification now .....................  18.668 ms
 ```
 
 **Read against which column:** the prover's was `374 µs / 6.17 ms` for `quick_check` at 250 KB / 10.1 MB; my
-own dry pass measured `982 µs` on a 602 KB image. 🚨 **MINE IS SUBSTANTIALLY HIGHER PER BYTE AND THE REASON
-IS THE FIXTURE, NOT THE HOST: this image has a POPULATED FTS5 INDEX and the prover's did not.** `quick_check`
-walks every b-tree, and `corpus_fts`'s shadow tables are several of them. **~4.4 ms/MB is the field-real
-number and ~0.6 ms/MB is the corpus-only one.** It is once per shutdown, so it is affordable — but see
-`H-rbk-4`: this is O(image), and a 1 GB mission pays ~4.5 s at **every** shutdown.
+own dry pass measured `989 µs` on a 602 KB image at this HEAD. 🚨 **MINE IS SUBSTANTIALLY HIGHER PER BYTE AND
+THE REASON IS THE FIXTURE, NOT THE HOST: this image has a POPULATED FTS5 INDEX and the prover's did not.**
+`quick_check` walks every b-tree and `corpus_fts`'s shadow tables are several of them. **~4.0 ms/MB is the
+field-real number and ~0.6 ms/MB is the corpus-only one — a factor of about seven.** It is once per shutdown,
+so it is affordable — but see `H-rbk-4`: this is O(image), and a 1 GB mission pays ~4 s at **every** shutdown.
+
+⚠️ **THE PRE-P38 READING IS FLAT IN IMAGE SIZE (87 µs → 110 µs across a 29× image) AND THE NEW ONE IS NOT
+(366 µs → 18.6 ms).** That is the arithmetic of the finding restated as a cost: a check whose price does not
+grow with the file is a check that is not reading the file.
 
 ### 3.3 §6.4 — the scratch peak
 
@@ -152,9 +156,11 @@ refused before.** The new reading is asked **through the connection `parseCertif
 already-materialised `-sealcheck` copy, so it creates nothing.
 
 ```
-certifySealedImage over a 2 121 728-byte image
-  sampled PEAK bytes in the working directory ... 4 243 456 (2.00 x the image)
-  the files at that peak ........................ [work.db(2121728) work.db-sealcheck(2121728)]
+certifySealedImage over a 2 334 720-byte image
+  certification verdict ......................... <nil>
+  sampled PEAK bytes in the working directory ... 4 669 440 (2.00 x the image)
+  the files at that peak ........................ [work.db(2334720) work.db-sealcheck(2334720)]
+  sealScratchCopies (the product's own constant)  2
   files beside the image afterwards ............. []
 ```
 
@@ -192,6 +198,37 @@ about a class; the census is the test of the hypothesis.*
 
 **The census's oracle is deliberately NOT the product's `speaksForTheEngine`** — a census that asked the fix
 whether the fix worked would agree with itself.
+
+⭐ **AND IT DRIVES BOTH HALVES, WHICH IS A CORRECTION I MADE BY MEASUREMENT AND NOT A STYLE.** The first run
+searched for *"a page that harms the mission"*, landed on a `corpus_chunk` leaf, and duly reported
+`Store.Query` answering `<nil>` — **a reader it therefore said nothing about, while appearing to clear it.**
+That is this finding's own law one level up, inside my own probe. The fixture also had to change: its record
+rows were written with direct SQL and synthetic hashes, so `VerifyRecord` refused with a **chain break**
+before it ever reached the damaged page. ⭐ *Field-real means the input comes from the real producer* — the
+rows now arrive through `Store.Append` with the anchor installed first.
+
+```
+=== record half ===                                      ⛔ engine words?
+  Store.Query .................. REFUSES, this appliance's words        no
+  Store.VerifyRecord ........... REFUSES, this appliance's words        no
+  Store.Append ................. REFUSES, this appliance's words        no
+  Store.Retrieve (both arms) ... <nil>   (the corpus is intact — correct)
+  Store.corpusExtent ........... <nil>   (       "                     )
+  3 reader(s) refused; 0 handed over the engine's sentence.
+
+=== corpus_chunk half ===
+  Store.Retrieve (library arm) . REFUSES, this appliance's words        no
+  Store.Retrieve (FTS arm) ..... REFUSES, this appliance's words        no
+  Store.corpusExtent ........... REFUSES, this appliance's words        no
+  Store.VerifyRecord ........... REFUSES, this appliance's words        no
+  Store.Append ................. REFUSES, this appliance's words        no
+  Store.Query .................. <nil>   (the record is intact — correct)
+  5 reader(s) refused; 0 handed over the engine's sentence.
+```
+
+**Eight refusals inspected across the two halves; none carries sqlite's words.** ⚠️ `Store.Close` answers
+`<nil>` on both, correctly: the certification hangs off `SealedStore.Close` → `Seal`, and a plain
+`Store.Close` never reaches it.
 
 ## §4 §6.2 — the neighbouring units
 
@@ -257,9 +294,80 @@ neutralises the whole-image reading — which its own comment forbids ("*a red w
 a different mutant*") — or if the arm's payload moves to one the schema read alone catches. **That is a
 reviewer's call about an accepted unit, and it is exactly the kind of call this rule keeps out of my hands.**
 
+### 5.4 The effect sweep — the three units whose product code this fix touched, run WHOLE
+
+⭐ *A mutant rots by EFFECT as well as by anchor, and only `--apply-all` sees the second kind* (REVIEW-r73).
+`--verify-applies` said my fix rots nothing (§6). That is a claim about **anchors**. This is the claim about
+**effects**, and it is the one that found `g-img-b`:
+
+```
+gates/seal-image      4 of 5 RED   ·  g-img-b-the-parse-is-asked-as-pragma-schema_version: GREEN — VACUOUS
+gates/record-custody  4 of 4 RED   ·  MUTANT PASS
+gates/seal-corpus     5 of 5 RED   ·  MUTANT PASS
+```
+
+**Every RED is annotated `GREEN before the mutation` by the runner's own baseline**, which is the half that
+makes the first half mean anything.
+
+⭐ **`g-rec-c-the-seam-returns-early-past-the-limit-validation` IS RED**, which is the measurement that
+settles §6.1's shape question: the anchor-preserving restructure of `Store.Query` leaves that mutant both
+**applying** and **redding**. Had I taken the obvious extraction, it would have done neither.
+
 ## §6 Everything I ran
 
-*(filled in below)*
+```
+./scripts/mutants.sh --exam-residue                       rc=0, clean  (at orientation AND at the end)
+go build ./...                                            rc=0
+go vet ./services/knowledge/                              rc=0
+gofmt -l services/knowledge/                              no output
+go test -count=1 ./services/knowledge/                    ok  69.335s
+go test -tags gate -count=1 ./gates/seal-readback/        FAIL 69.854s  (at HEAD, 3 arms RED)
+go test -tags gate -count=1 ./gates/seal-readback/        ok   57.773s  (final)
+
+the nine neighbouring units, INDIVIDUALLY                 all ok — §4
+--verify-applies over every gates/*/mutants dir           §6.1
+--apply gates/seal-image/mutants/g-img-b-…schema_version  GREEN — VACUOUS  (§5.2)
+--apply-all gates/seal-image                              4 of 5 RED       (§5.4)
+--apply-all gates/record-custody                          4 of 4 RED       (§5.4)
+--apply-all gates/seal-corpus                             5 of 5 RED       (§5.4)
+
+the builder's own probes (NOT gates, and they do not count):
+  TestP38Probe_TheDomainOfTheCertifyingStatement          the spelling matrix, re-measured at HEAD
+  TestP38Coverage_…                                       §6.1's fraction
+  TestP38Attribution_…                                    §2 P3's table, re-measured against the FIX
+  TestP38Cost_…                                           §6.3
+  TestP38ScratchPeak_…                                    §6.4
+  TestP38HonestCadence_…                                  §6.5
+  TestP38Census_NoReaderSpeaksForTheEngine                §6.6, both halves
+```
+
+⚠️ **`gates/D0`, `L1.2`, `L1.3` and `L2.3` were deliberately not run** — `D0`'s temp-mutant commit destroys
+concurrent commits, and the others need `livegate` or a RAM scratch probe. ⚠️ **The mutant runner and every
+gate run were SERIALISED**, never concurrent (prover 109: the collision presents as a PRODUCT refusal and
+grades a mutant INCONCLUSIVE).
+
+### 6.1 The rot census, taken THREE times, and my fix rots NOTHING
+
+`--verify-applies` over every `gates/*/mutants/` directory, on a **clean tree** each time:
+
+| when | rotted |
+|---|---|
+| a `git worktree` at `2ec25af5` — **before my first product change** | `gates/seal-absence` `g-abs-d` |
+| after the first shape of the fix | `g-abs-d` · **`g-img-b`** · **`g-rec-c`** |
+| after the anchor-preserving reshape and the comment repair | `g-abs-d` **only** |
+
+⭐ **THE FIRST ROW IS WHY THE THIRD ROW IS A RESULT AND NOT A CLAIM.** `g-abs-d` was rotted before I touched
+anything, measured in a worktree at the pre-fix commit rather than argued from plausibility — `H-rbk-3`.
+
+⚠️ **AND A FOURTH SWEEP, WHICH IS `H-rbk-6`:** the same command over a **dirty** tree reported rot in **ten
+units and 60+ mutants**. Same HEAD, same mutants, two uncommitted product files. **A rot report taken over
+uncommitted work is not a rot report.**
+
+🚨 **AND ONE MORE OPERATIONAL FACT, PAID FOR IN LOST WORK — `H-rbk-10`.** `scripts/mutants.sh --apply-all`
+restores the working tree, and that restore **destroys uncommitted changes to any tracked file — including
+the builder's own `TODO-` and `REPORT-` files.** It happened to this pass's `TODO-seal-readback.md` mid-run.
+The driver prompt's *"an uncommitted memory is one `git clean` from gone — that has happened"* has a second,
+unnamed mechanism, and it is the exam's own runner.
 
 ## §7 `## HOLES`
 
@@ -295,10 +403,10 @@ mine. `MEMORY` records *"THE ROT DEBT IS ZERO (r74)"*. It is not zero, and nothi
 noticed. ⭐ **`H-r46-1` is not just true, it is currently unpaid.** OPERATOR/REVIEWER lane; I did not repair
 it because `gates/` is not mine to write.
 
-### `H-rbk-4` — the certification is O(image), and the honest per-byte number is 7× the prover's
+### `H-rbk-4` — the certification is O(image), and the honest per-byte number is ~7× the prover's
 
-§3.2. **~4.4 ms/MB with a populated FTS index**, against the prover's ~0.6 ms/MB on a corpus-only fixture. At
-this appliance's scale a 1 GB mission pays **~4.5 s at every shutdown**. That is affordable and I am not
+§3.2. **~4.0 ms/MB with a populated FTS index**, against the prover's ~0.6 ms/MB on a corpus-only fixture. At
+this appliance's scale a 1 GB mission pays **~4 s at every shutdown**. That is affordable and I am not
 proposing to skip it — ⚠️ **`the-whole-image-reading-is-skipped-when-the-image-is-large` is an owed mutant
 precisely because skipping is the cheapest answer to this number, and it must stay red.** But
 `24SPILL-P31`'s cost argument will be read against this figure and it should be the FTS-inclusive one.
@@ -332,6 +440,29 @@ the other side (`g-img-b`'s own guard has a comment about exactly this trap). **
 `--verify-applies` can see it**, and it is invisible to `just mutants`' `MISSING` sets. Repaired by rewording
 my comment; recorded because the next builder will write a comment quoting a line too.
 
+### `H-rbk-8` — a BATCH of gate runs in one shell disagrees with the same runs taken singly
+
+§4. Eight of nine units reported `FAIL` in a back-to-back loop and `ok` individually, at the same HEAD with no
+change between, and no orphaned `/Volumes/sc-*` remained either way. **Cause not isolated; the disagreement
+is the measurement.** Operator lane. It matters because `just gates` and every sweep script is a batch, and a
+builder or reviewer reading a batch `FAIL` as a real red would chase a defect that is not there — the same
+shape as `H-rbk-6` one tool over.
+
+### `H-rbk-9` — this unit cannot see a size threshold above 268 KB
+
+§5.3, and it is the contract's own invited hole. `gates/seal-readback`'s fixture image is **274 432 bytes**,
+so the owed mutant `the-whole-image-reading-is-skipped-when-the-image-is-large` reds only for thresholds
+below that — and every threshold worth writing is above it. **The repair is a larger fixture and it belongs
+to the reviewer.** Named here rather than discovered at the next acceptance.
+
+### `H-rbk-10` — 🚨 THE MUTANT RUNNER'S TREE RESTORE DESTROYS THE BUILDER'S OWN UNCOMMITTED NOTES
+
+§6.1's last paragraph. `--apply-all` restored the working tree over `TODO-seal-readback.md` **mid-run** and
+the edits were gone. The driver prompt already says an uncommitted memory is one `git clean` from gone;
+**the second mechanism is the exam's own runner, and nothing warns about it.** Operator lane. Cheap repair:
+commit before every runner invocation — which `H-rbk-6` independently requires for a *truthful* rot report,
+so one rule covers both.
+
 ## §8 Contract corrections I believe are owed
 
 **None to the property.** §2's six halves held up under measurement and §2 P3's central claim — that the
@@ -350,4 +481,4 @@ membership test may not be replaced — is now confirmed by direct measurement (
 built on — *the payload must be SEARCHED FOR* and *the harm oracle is a full row read and never a
 `count(*)`* — were both load-bearing again this pass. The coverage sweep in §3.1 is only meaningful because
 the harm oracle is a row read: `count(*)` is answered off `sqlite_autoindex_*` and would have classified
-**105 harmful pages as harmless**, and the fraction would have read `0/0`.
+**130 harmful pages as harmless**, and the fraction would have read `0/0`.

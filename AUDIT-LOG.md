@@ -3458,3 +3458,64 @@ vacuous green is the same failure it audits.
 **§4b NOT RE-RUN** — `24INTENT-Q6` is still un-adjudicated and a third operator question would not resolve
 the first; `24SPILL-P43` is non-adversarial so it routes without the ruling. I re-read `docs/00` §5 **from
 the file** before grading and it read as I had it.
+
+2026-08-10 audited at `0f6827e1` — **PROVER PASS 112 (out-of-loop falsifier).** Delta since pass 111
+(`d3e16b22`) = 10 commits: `r81`'s `gates/engine-words-seam` (gate-first), the builder's `24SPILL-P43` fix
+(`bad6ff87`), `H-r81-1`'s pre-commit repair, the §5 `*SealedStore` residual probe (`9bc8bc7d`), REPORT/TODO.
+Toolchain go1.26.4 darwin/arm64, macOS 26.5.1, real hardware; throwaway clone `/tmp/pv112`, torn down —
+**ALL VERDICTS RUN, NOT READ**, with the single READ hop named in the finding rather than implied. Orientation:
+`--exam-residue` **exit 0, clean, and not vacuously** (clean point `8872b7df`, 10-commit range). **1 FINDING:
+`24SPILL-P46` (MED · REVIEWER).**
+
+✅ **THE ROUND'S FIX DELIVERS AND WAS FALSIFIED FIRST.** Over `24SPILL-P43`'s own act, across every exported
+method of `*Store` and every damageable page, **0 leaks / 27 pages × 7 methods**; `gates/engine-words-seam`
+genuinely green (`ok`, 6.8 s); `errors.Is(err, ErrRecordUnattested)` still holds through the new seam. The
+CALL-SITE axis is closed and reflection was the right mechanism.
+
+🚨 **`24SPILL-P46` MEASURED: THE SEAM IS A CLASS IN THE CALL-SITE AXIS AND A SAMPLE IN THE *SENTENCE* AXIS.**
+`speaksForTheEngine` is `strings.Contains` over **four** strings whose own comment scopes them to *"sqlite's
+own words for **I will not parse this file**"*, while the property is *"THE OPERATOR NEVER READS A DATABASE
+ENGINE'S DIAGNOSTICS"*. Three leaks, **no adversary, no key, no live box** — `RULING-H1-SCOPE` (b)'s reach by
+name: **(A)** `Store.Append` on a real 8 MB `ram://` volume filled until the kernel refuses a 4 KB write ⇒
+`append commit "…": database or disk is full (13)`, while `Query`/`Retrieve`/`VerifyRecord`/`Close` are all
+`<nil>` — the scratch is a **fixed-size 256 MB** volume shared with a record that only grows; **(B)** a
+read-only store ⇒ `attempt to write a readonly database (1544)`, wrapped-and-composed by
+`unopenableSealedMission`'s default branch; **(C)** **the shipped `scd` binary's own cold boot on a full
+volume, end to end, on the operator's only channel** ⇒ `scd: store: knowledge: schema "/Volumes/…/run/store.db":
+unable to open database file (14)` — engine sentence, engine result code **and an absolute host path**.
+
+⭐ **THE STRUCTURAL REASON, AND IT IS THE ROUND'S OWN LAW ONE AXIS OVER FOR THE THIRD CONSECUTIVE ROUND: THE
+BUILDER'S CENSUS IS A CLASS IN THE PAGE AND METHOD AXES AND A SAMPLE IN THE *ACT* AXIS — AND THE ACT IS WHAT
+CHOOSES THE SENTENCE.** 189 cells, one value of the only variable that could have found it. ⚠️ **AND THE
+OBVIOUS FIX IS THE WRONG ONE:** growing `engineImageSentences` would tell an operator whose mission is
+perfectly intact that their file will not parse — the list is `seal_image.go`'s CLASSIFICATION vocabulary and
+§3.1 forbids forking it; the two consumers want two different questions.
+
+✅ **TRIPWIRES — ALL FIVE, EXECUTED THIS PASS, ALL HELD, ALL WITH POSITIVE CONTROLS.** **T1** 5/5 tamper
+shapes refused (`cipher: message authentication failed`), honest 65 779 B artefact opened and served first ·
+**T2** real Seatbelt: `NET=DENIED PermissionError [Errno 1]` with an **ARRIVING** unsandboxed control
+(`NET=OPEN HELLO`) and `ALIVE=42` proving the sandboxed interpreter ran; real `Limits`, never `Limits{}` ·
+**T3** T3/T1 rows read back at their own tiers, no promotion · **T4** 5/5 UPDATE/DELETE refused at the trigger
+(`record is append-only … (1811)`), count unchanged, and **the INSERT half driven to completion** — forged row
+lands, `VerifyRecord` catches it, next `Append` refuses with `ErrRecordUnattested` true · **T5**
+**RE-RUN LIVE, the pass-110 carry DISCHARGED** — 56 requests, 14 routes × {GET,POST} × {no bearer, bearer},
+13/14 route 401 with `/v1/status` the carve-out, 7 traversal shapes ⇒ `[]`/404 and `grep -c root:x` = 0.
+
+**PROBE CLASSES: 5, and class (1) IS the attacker-shaped family pass 111 asked for** — (1) ⭐ **VARY THE
+DAMAGE ACT, NOT THE DAMAGE SITE**: pass 110's law and the round that answered it both swept SITES; the act is
+what selects the SENTENCE. *Generalisation to run next: every predicate in this tree that decides a SAFETY
+question by `strings.Contains` against a curated list of a dependency's messages.* (2) ⭐ **MAKE THE
+ENVIRONMENT FAIL, NOT THE DATA** — a filled fixed-size volume and a `chmod`; the whole `24SPILL` family's
+fixtures damage BYTES and so cannot reach this. (3) **DRIVE THE SHIPPED BINARY, NOT THE PACKAGE** — what
+turned a package measurement into an operator-facing one and added the host path. (4) re-run the round's own
+evidence and ask which variable it held FIXED. (5) the tripwires.
+
+⚠️ **ON MY OWN COVERAGE:** two of my arms started **VACUOUS** and were caught by their own controls (T4's
+first UPDATE named a column that does not exist; the forged INSERT was rejected by the SCHEMA, not by a
+product control) — both re-run against the real schema before anything was concluded. Second consecutive pass
+this has happened: my fixtures need the schema read BEFORE the act is written. **NOT RUN, named rather than
+implied:** pass 111's *"durable staging path between `ingest.sh`'s write and `ReopenCorpus`'s read"* was not
+opened and stays the standing next move. **§4b not re-run** — the H1-SCOPE ruling is three commits old and a
+fourth operator question before the loop works through its partition would be noise; I did re-read `docs/00`
+§5 **from the file** (`docs/00-PRODUCT.md:92-93`) before grading and it read as I had it, so no drift in
+myself to report.

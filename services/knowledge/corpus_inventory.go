@@ -275,25 +275,36 @@ func removable(o schemaObject, tables map[string]bool) bool {
 // would leave the record's time window a full-table scan — docs/02 L2.2 requires it to be an indexed range
 // scan, and G-INV-e asserts record_time is still there.
 //
-// Every statement here is built from the AUTHORITY, never from anything read out of the store: the name is
-// whitelisted by safeIdentifier before it is interpolated (there is no bind-parameter form for an object
-// name), and the DDL is the appliance's own.
+// ⭐ EVERY OBJECT SQLITE CAN NAME, THIS APPLIANCE CAN ADDRESS (24SPILL-P34, gates/corpus-address). The DDL
+// is still the appliance's own and the shape of every statement is still a product constant; what changed is
+// that the object's NAME is RENDERED by quoteIdentifier (corpus_address.go) rather than admitted by a
+// whitelist. There is no bind-parameter form for an object name, and there was never a name sqlite permits
+// that could not be addressed — safeIdentifier was a whitelist written for fts5 command syntax over product
+// constants, and here it was a self-imposed limit THE ATTACKER TRIGGERS BY CHOOSING WHAT TO CALL THE OBJECT.
+// The refusal it produced is taken on the BOOT seam, so it was not a refusal but a permanent denial of the
+// operator's own authenticated record: ⭐ A REFUSAL WITH NO ROUTE BACK IS A DESTRUCTION WITH BETTER MANNERS.
+//
+// ⚠️ AND THE FOUR KINDS ARE SQLITE'S WHOLE VOCABULARY, WHICH IS THE OTHER HALF OF THE SAME FIX (H-r73-1).
+// sqlite_schema.type holds table, index, view or trigger and nothing else. `view` was missing, and
+// removable()'s FIRST clause admits an object of ANY kind under one of the four statistics names — so a view
+// forged as `sqlite_stat1` reached the default: branch and bricked the mission by the second door of the
+// same finding. Measured before and after (REPORT-24SPILL-P34-builder §1, door 2). With all four handled the
+// default: is unreachable for anything sqlite_schema can hold, and it stays as the honest answer to a kind
+// this build has never seen rather than as a route.
 func removeForeignObject(ctx context.Context, db *sql.DB, o schemaObject, authority map[string]schemaObject) error {
-	if !safeIdentifier(o.name) {
-		// A name this cannot quote is an object this cannot REMOVE, and an unremoved member of the class is
-		// the whole finding. "I could not establish it" is never "nothing was changed".
-		return fmt.Errorf("it is declared under a name this appliance cannot address (%s, %d bytes)", o.kind, len(o.name))
-	}
+	name := quoteIdentifier(o.name)
 	var drop string
 	switch o.kind {
 	case "index":
-		drop = `DROP INDEX IF EXISTS "` + o.name + `"`
+		drop = `DROP INDEX IF EXISTS ` + name
 	case "trigger":
-		drop = `DROP TRIGGER IF EXISTS "` + o.name + `"`
+		drop = `DROP TRIGGER IF EXISTS ` + name
 	case "table":
-		drop = `DROP TABLE IF EXISTS "` + o.name + `"`
+		drop = `DROP TABLE IF EXISTS ` + name
+	case "view":
+		drop = `DROP VIEW IF EXISTS ` + name
 	default:
-		return fmt.Errorf("it is a %q, which this appliance has no remedy for", o.kind)
+		return fmt.Errorf("it is a %q, which is not one of the four kinds sqlite declares", o.kind)
 	}
 	if _, err := db.ExecContext(ctx, drop); err != nil {
 		return fmt.Errorf("discarding it failed: %w", err)

@@ -261,11 +261,28 @@ func fts5Tables(ctx context.Context, db *sql.DB) ([]string, error) {
 			continue
 		}
 		if !safeIdentifier(name) {
-			// A name this cannot quote is a name this cannot CHECK, and an unchecked member of the class is
-			// the whole finding. "I could not establish it" is never "nothing was changed".
-			return nil, fmt.Errorf("corpus index: the store declares an fts5 index whose name is not a plain "+
-				"identifier (%d bytes), so the citing path resolves through a structure this appliance cannot "+
-				"address to verify", len(name))
+			// ⭐ NOT MINE TO CHECK, AND NOT A REASON TO STOP (24SPILL-P34's THIRD DOOR, gates/corpus-address
+			// §2 P2 — measured a permanent brick before this change and not after,
+			// REPORT-24SPILL-P34-builder §1 door 3).
+			//
+			// This used to return an error, and an error here is taken at both boot seams, so an fts5 table
+			// somebody else created under a hyphenated name made the sealed mission unopenable forever. That
+			// is 24SPILL-P34's shape at a third site: the class this appliance takes responsibility for and
+			// the identifiers it was willing to spell were two different sets.
+			//
+			// SKIPPING IS THE CORRECT ANSWER HERE AND IT IS NOT SILENCE. An fts5 table this appliance never
+			// declared cannot re-aim the citing path — Retrieve names corpus_fts LITERALLY — which is the
+			// same reason removable() puts a foreign TABLE out of its class. And it is already REPORTED: at
+			// both seams takeCorpusInventoryCustody runs BEFORE this (seal_corpus.go, sealed_open.go) and
+			// publishes every object it did not declare, this one included.
+			//
+			// ⚠️ AND IT IS DELIBERATELY NOT "ADDRESS IT AND CHECK IT ANYWAY", WHICH WAS THE OTHER CANDIDATE.
+			// quoteIdentifier could put this name into the fts5 command syntax safely. What it cannot do is
+			// keep the name out of the OPERATOR'S SENTENCE: a foreign fts5 table that fails integrity-check
+			// lands in CorpusIndexFinding.Diverged, which divergedSentence composes and cmd/scd writes to
+			// .run/scd.log — durable storage OUTSIDE the seal (H-b71-4 / 24SPILL-P1,
+			// gates/corpus-address/CONTRACT.md §3.3). Buying this property with a spill is not buying it.
+			continue
 		}
 		out = append(out, name)
 	}
@@ -280,6 +297,12 @@ func fts5Tables(ctx context.Context, db *sql.DB) ([]string, error) {
 // whose alphabet cannot close a quote or introduce a statement. It is a whitelist and not an escape for the
 // reason every such choice in this tree is: an escape is a claim about every input, a whitelist is a claim
 // about the ones it admits.
+//
+// ⚠️ AND THAT RULE DECIDED 24SPILL-P34 THE OTHER WAY ONE FILE OVER, WHICH IS WORTH SAYING HERE RATHER THAN
+// leaving the next reader to find two answers and guess. corpus_address.go's quoteIdentifier is an ESCAPE,
+// because the object it names is one THE ATTACKER CREATED and a refusal there is taken on the boot seam.
+// Here the inputs are product constants, so the weaker claim is the honest one — but this function is no
+// longer anybody's answer to a name somebody else chose, and it no longer decides whether a mission opens.
 func safeIdentifier(name string) bool {
 	if name == "" {
 		return false

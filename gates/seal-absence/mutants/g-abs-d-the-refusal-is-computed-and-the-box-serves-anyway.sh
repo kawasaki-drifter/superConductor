@@ -33,7 +33,26 @@ perl -0pi -e 's#\Qlog.Fatalf("scd: provision sealed store (mission %q): %v", *mi
 # (B) The sealed close is now conditional, because on the fallback path there is no sealed store to close.
 # Without this the mutation would take the box down with a nil dereference at shutdown, and a mutant that
 # reds its gate by crashing has measured the crash, not the defect.
-perl -0pi -e 's#\Qdefer func() { _ = sealed.Close() }() // seals working DB back to ciphertext, scrubs RAM scratch\E#if sealed != nil {\n\t\t\tdefer func() { _ = sealed.Close() }() // seals working DB back to ciphertext, scrubs RAM scratch\n\t\t}#s' \
+#
+# ⚠️ REPAIRED r80 (H-r46-1 again, and the BUILDER handed it back — REPORT-seal-readback-builder.md).
+# This matched the deferred close as a LITERAL: `defer func() { _ = sealed.Close() }() // seals working DB
+# back to ciphertext, scrubs RAM scratch`. 24SPILL-P39 rewrote that line to
+# `defer func() { shutdown.sealReported(*missionID, storePath, sealed.Close()) }() // …` — the seal's verdict
+# stopped being discarded, which is a FIX and not a regression — and half (B) silently stopped applying. The
+# script then failed its own half-applied self-check, which is the mechanism working: ⭐ IT IS THE SELF-CHECK
+# THAT CATCHES THE ROT, and a mutant without one would have reported a red it did not cause.
+#
+# ⭐ SO THE REPAIR MATCHES THE PROPERTY, NOT THE ARGUMENT LIST — the r66 repair's own law, one half over.
+# What this mutant needs is "the line that DEFERS the sealed store's Close", whatever that deferred call
+# now composes. ⚠️ AND IT IS ANCHORED TO THE START OF A LINE ON PURPOSE: main.go carries a COMMENT quoting
+# the old form verbatim thirteen lines above, and a pattern that could match prose is docs/04 #5 — the trap
+# that has now been paid for twice in this tree.
+if [ "$(grep -cE '^[[:space:]]*defer func\(\).*sealed\.Close\(\)' cmd/scd/main.go)" != "1" ]; then
+    echo "g-abs-d-the-refusal-is-computed-and-the-box-serves-anyway: the deferred sealed close is not a" >&2
+    echo "    single statement line in cmd/scd/main.go. Re-author against the current shape." >&2
+    exit 1
+fi
+perl -0pi -e 's#(?m)^([\t ]*)(defer func\(\).*sealed\.Close\(\).*)$#$1if sealed != nil {\n$1\t$2\n$1}#' \
     cmd/scd/main.go
 
 # Verify against CODE. The fail-closed line is the whole subject: if it is still there, nothing happened.

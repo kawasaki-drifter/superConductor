@@ -815,12 +815,12 @@ func unreadableStoreRefusal(sealedPath string, key *MissionKey, size int64, derr
 			"is never zero-length, so this is a write that opened the file and did not finish"
 	}
 
-	// `attested` and not `reading`, and the reason is measured rather than stylistic: OpenSealedDB below
-	// holds `reading, rerr := readSealCommitment(sealedPath, key)`, and gates/seal-generation's
-	// g-gen-a-the-comparison-is-deleted asserts that literal is GONE after it mutates it. A second copy of
-	// the same spelling in this file makes that mutant report "did not apply" over a tree it applied to
-	// perfectly — H-r10-1's COUNT COLLISION class, measured on this change and avoided by a rename that
-	// costs nothing (⭐ IT IS THE OVER-APPLY SELF-CHECK THAT ROTS, NOT THE MUTATION, REVIEW-r74).
+	// ⚠️ THE RESULT IS BOUND AS `attested` RATHER THAN UNDER OpenSealedDB'S OWN NAME FOR IT, AND THAT IS
+	// MEASURED RATHER THAN STYLISTIC. gates/seal-generation's g-gen-a-the-comparison-is-deleted mutates that
+	// binding in OpenSealedDB and then asserts, by grep of the whole FILE, that the old spelling is gone. A
+	// second copy of it anywhere in seal_db.go — including inside a comment, which is how this was measured —
+	// makes that mutant report "did not apply" over a tree it applied to perfectly. H-r10-1's COUNT COLLISION
+	// class, and ⭐ IT IS THE OVER-APPLY SELF-CHECK THAT ROTS, NOT THE MUTATION (REVIEW-r74).
 	attested, rerr := readSealCommitment(sealedPath, key)
 	switch {
 	case rerr != nil:

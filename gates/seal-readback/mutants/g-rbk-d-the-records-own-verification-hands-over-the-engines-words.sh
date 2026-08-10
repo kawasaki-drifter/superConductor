@@ -47,6 +47,15 @@ if [ "$(grep -cF 'func (s *Store) verifyRecord(ctx context.Context) error {' "${
     echo "    calls directly is not where it expects it." >&2
     exit 1
 fi
+# ⚠️ COUNT THE SEAM BEFORE AND AFTER, DO NOT MATCH IT (H-r10-1's COUNT COLLISION class, and this file's own
+# rot). withheldEngineWords is now called at more than one site in ${f} — 24SPILL-P43 put InstallAnchorKey on
+# the seam at record_chain.go:102 — so a bare `-ne 0` afterwards reports an UNAPPLIED mutation over one that
+# applied perfectly. That is exactly what happened (H-b82-1, REPORT-engine-words-seam-builder.md §7): the
+# substitution landed, the anchor check passed, and only this post-check refused. ⭐ IT IS THE OVER-APPLY
+# SELF-CHECK THAT ROTS, NOT THE MUTATION — H-r46-1's shape, and the sibling
+# g-rbk-d-the-operators-record-read-hands-over-the-engines-words.sh has had the correct form since it was
+# written, for the reason that has now become true here too.
+before="$(grep -cF 'withheldEngineWords(' "${f}")"
 
 OLD="$(cat "${old}")" NEW="$(cat "${new}")" perl -0e '
   my $path = shift;
@@ -67,14 +76,23 @@ if grep -qF 'return withheldEngineWords(roleRecord, s.verifyRecord(ctx))' "${f}"
     echo "    VerifyRecord is still on the seam (docs/04 #3)." >&2
     exit 1
 fi
-if [ "$(grep -cF 'withheldEngineWords(' "${f}")" -ne 0 ]; then
-    echo "g-rbk-d-the-records-own-verification-hands-over-the-engines-words: ${f} still calls the seam" >&2
-    echo "    $(grep -cF 'withheldEngineWords(' "${f}") time(s); this file had exactly one call site." >&2
+after="$(grep -cF 'withheldEngineWords(' "${f}")"
+if [ "${after}" -ne "$((before - 1))" ]; then
+    echo "g-rbk-d-the-records-own-verification-hands-over-the-engines-words: the seam count in ${f} went" >&2
+    echo "    ${before} -> ${after}; exactly one call site was to be removed." >&2
     exit 1
 fi
 if ! grep -qF 'return s.verifyRecord(ctx)' "${f}"; then
     echo "g-rbk-d-the-records-own-verification-hands-over-the-engines-words: the unseamed return did not" >&2
     echo "    land." >&2
+    exit 1
+fi
+# ⭐ AND THE OTHER SEAM IN THIS FILE STAYS. InstallAnchorKey came onto the seam with 24SPILL-P43 and shares
+# record_chain.go with VerifyRecord; this mutant is about ONE call site, and if both came off a red would no
+# longer say which reader the arm can see.
+if ! grep -qF 'return withheldEngineWords(roleRecord, s.ensureKeyedGenesis(context.Background()))' "${f}"; then
+    echo "g-rbk-d-the-records-own-verification-hands-over-the-engines-words: InstallAnchorKey's seam was" >&2
+    echo "    disturbed." >&2
     exit 1
 fi
 # ⭐ THE OTHER READERS STAY ON THE SEAM. This mutant is about ONE call site: if Query's came off too, a red

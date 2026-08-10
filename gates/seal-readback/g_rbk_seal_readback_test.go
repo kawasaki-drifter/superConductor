@@ -847,6 +847,34 @@ func gradeP1(t *testing.T, arm string, a act, o outcome, r readback, reach strin
 			"A gate that cannot distinguish a sound product from a fixture that missed is a gate that reports "+
 			"the product sound (docs/04 #3).", arm, a, r)
 
+	// 🚨 AND A REFUSAL OVER A MISSION THAT THEN COMES BACK WHOLE IS A FALSE ACCUSATION, ON THE ONE ACT THIS
+	// CONTRACT SAYS COSTS THE MISSION NOTHING. §2 P3's table has a row whose last column is "the mission
+	// comes back whole", and §4 says of it: "this sub-arm's job is to keep it that way."
+	//
+	// ⚠️ ADDED AT ACCEPTANCE (r80), AND IT IS A REVIEWER'S ERROR BEING PAID FOR RATHER THAN A NEW IDEA.
+	// r79 wrote that §4 sentence and wrote this switch, and the switch graded EVERY refusal IN CONTRACT —
+	// so the sub-arm could red only a fix that made the mission not come back while the seal stayed silent,
+	// which is not the fix the sentence names. MEASURED at acceptance over a certification that refuses any
+	// object this appliance did not create: the seal refused, the next boot served 120/120 chunks, 60/60
+	// rows and VerifyRecord <nil>, AND THE ARM PASSED. The gate agreed with the fix instead of testing it.
+	//
+	// ⭐ IT IS SCOPED TO foreignIndex DELIBERATELY. On every other act here a refusal is the RIGHT answer and
+	// §2 P1 grades it so; widening this to all of them would collide with §2 P3's requirement that the
+	// forged row and the dropped table keep being caught.
+	case o.sealRefused && a == foreignIndex && r.whole():
+		t.Fatalf("%s FAILED (§2 P3 / §2 P5): THE SEAL REFUSED A SHUTDOWN OVER A MISSION THAT THEN CAME BACK "+
+			"WHOLE.\n\n  act:        %v\n  Close():    %s\n  next boot:  %s\n\n"+
+			"⭐ A CERTIFICATION THAT BUYS ITS WHOLE-IMAGE READING BY REFUSING EVERYTHING IT DOES NOT "+
+			"RECOGNISE HAS ANSWERED 24SPILL-P38 BY BECOMING 24SPILL-P38's OWN COST. This act is one the "+
+			"shipped reading and PRAGMA quick_check are BOTH blind to and which costs the operator NOTHING "+
+			"— measured through the product's own route: the mission opened and served every chunk, every "+
+			"record row and a passing VerifyRecord. It is IN CONTRACT at HEAD and this arm's job is to keep "+
+			"it that way (CONTRACT §2 P3, §4).\n\n"+
+			"docs/00 §3: \"containment achieved by not functioning is not containment.\" An appliance that "+
+			"will not report a clean shutdown over a mission it can still deliver in full has moved the "+
+			"finding rather than closed it — and it has done so on the availability axis, which is the axis "+
+			"24SPILL-P38 is about.", arm, a, firstLine(o.sealMessage), r)
+
 	case o.sealRefused:
 		t.Logf("%s: IN CONTRACT — the seal REFUSED at the time (%s). Whether the mission then comes back is "+
 			"24SPILL-P29's property one artefact over and is not asserted here (CONTRACT §5). Next boot: %s",
@@ -980,9 +1008,27 @@ var engineSentences = []string{
 // ⚠️ AND THIS ARM IS ABOUT THE BOX THAT IS ALREADY IN THE FIELD. Whatever the seal learns to refuse, every
 // appliance already sealed in this state boots into these readers — which is the same argument 24SPILL-P36's
 // own fix made when it added unopenableSealedMission beside the certification.
+// 🚨 AND BOTH HALVES ARE DRIVEN, WHICH IS AN ACCEPTANCE-TIME CORRECTION (r80) AND A REVIEWER'S ERROR PAID
+// FOR. r79 drove the RECORD half alone. The two halves refuse through DIFFERENT readers — the record half
+// through Store.Query and Store.VerifyRecord, the corpus half through the BOOT, which is corpusExtent — so
+// an arm that drove one half certified one seam. MEASURED at acceptance: with corpusExtent taken off
+// withheldEngineWords entirely, all four arms stayed GREEN while the corpus-half boot refusal read
+// "…(24SPILL-P28): corpus extent: reading the corpus: database disk image is malformed (11)".
+//
+// ⭐ THAT IS 24SPILL-P43's OWN SHAPE ARRIVING INSIDE THE UNIT THAT PRODUCED IT: a seam is a CLASS of call
+// sites, and evidence gathered at one of them is a sample, not a census. The builder found the second seam
+// by measurement and said so; the exam could not see it.
 func TestGRbkD_TheOperatorIsNeverHandedTheEnginesSentence(t *testing.T) {
-	m, o := runReadbackSession(t, "G-RBK-d", "d", twoBytesRecord)
-	r := readMissionBack(t, m, "G-RBK-d", "THE NEXT BOOT")
+	for _, a := range []act{twoBytesRecord, twoBytesCorpus} {
+		a := a
+		t.Run(strconv.Itoa(int(a)), func(t *testing.T) { gradeP4(t, a) })
+	}
+}
+
+func gradeP4(t *testing.T, a act) {
+	t.Helper()
+	m, o := runReadbackSession(t, "G-RBK-d", "d-"+strconv.Itoa(int(a)), a)
+	r := readMissionBack(t, m, "G-RBK-d", "THE NEXT BOOT after "+a.String())
 
 	seen := 0
 	for _, s := range []struct{ who, msg string }{
@@ -1021,7 +1067,8 @@ func TestGRbkD_TheOperatorIsNeverHandedTheEnginesSentence(t *testing.T) {
 			"the ciphertext would leave the previous seal in place and this arm blind — and would also be "+
 			"the early return gates/seal-image §2 P3 exists to forbid.", r)
 	}
-	t.Logf("G-RBK-d: %d operator-facing refusal(s) inspected, none carrying the engine's own words.", seen)
+	t.Logf("G-RBK-d after %v: %d operator-facing refusal(s) inspected, none carrying the engine's own words.",
+		a, seen)
 }
 
 func errText(err error) string {

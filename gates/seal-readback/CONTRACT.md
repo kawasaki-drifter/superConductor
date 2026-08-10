@@ -277,6 +277,16 @@ working halves are: **the dropped table**, which reds any fix that replaces the 
 structural reading (`quick_check` answers `ok` over it — measured), and **the foreign index**, which reds any
 fix that buys its whole-image reading by refusing everything it does not recognise.
 
+🚨 **AND THE SECOND OF THOSE TWO SENTENCES WAS FALSE WHEN IT WAS WRITTEN — REPAIRED AT ACCEPTANCE (r80,
+change-log 2).** `gradeP1`'s switch graded **every** refusal `IN CONTRACT`, so the foreign-index sub-arm
+could red only a fix that made the mission *not* come back **while the seal stayed silent** — which is not
+the fix this paragraph names. **MEASURED**: a certification that refuses any object this appliance did not
+create refused the shutdown, the next boot then served **120/120 chunks, 60/60 rows and `VerifyRecord`
+`<nil>`**, and the arm **PASSED**. ⭐ **THE GATE AGREED WITH THE FIX INSTEAD OF TESTING IT** — the reviewer's
+own recurring failure, inside the unit that wrote a warning about it. The repair is one `case`, scoped to
+`foreignIndex` alone (on every other act a refusal is the right answer and §2 P1 grades it so), and it is
+certified by `g-rbk-b-the-seal-refuses-every-object-it-did-not-create`.
+
 Each sub-arm proves its own act landed by the observable that act is about, **asked of the LIVE path**.
 ⚠️ **AND THAT IS A CORRECTION MADE DURING AUTHORING, NOT A STYLE:** `store.go` opens in `journal_mode(WAL)`,
 so a statement executed against the working path lands in `work.db-wal` and **not** in `work.db`. The first
@@ -290,10 +300,20 @@ clean re-seal each time.
 
 ### `G-RBK-d` — the operator is never handed the engine's own sentence (§2 P4)
 
-Over the artefact `G-RBK-a`'s record-half act produces: every operator-facing message in the run — the
-seal's own refusal, the boot, `Retrieve`, `Query`, `VerifyRecord` — is checked against sqlite's own
-sentences. ⚠️ **It fails as VACUOUS if nothing refused anywhere**, because then there is no sentence to
-inspect and §3.4's join order has moved.
+Over the artefact `G-RBK-a`'s acts produce: every operator-facing message in the run — the seal's own
+refusal, the boot, `Retrieve`, `Query`, `VerifyRecord` — is checked against sqlite's own sentences. ⚠️ **It
+fails as VACUOUS if nothing refused anywhere**, because then there is no sentence to inspect and §3.4's join
+order has moved.
+
+🚨 **BOTH HALVES ARE DRIVEN, AND THAT IS AN ACCEPTANCE-TIME CORRECTION (r80, change-log 2).** r79 drove the
+**record** half alone. The halves refuse through **different readers** — the record half through
+`Store.Query` and `Store.VerifyRecord`, the corpus half through the **BOOT**, which is `corpusExtent` — so a
+one-half arm certified one seam. **MEASURED**: with `corpusExtent` taken off `withheldEngineWords`
+**entirely**, all four arms stayed **GREEN** while the corpus-half boot refusal read *"…(24SPILL-P28):
+corpus extent: reading the corpus: `database disk image is malformed (11)`"*. ⭐ **A SEAM IS A CLASS OF CALL
+SITES AND EVIDENCE AT ONE OF THEM IS A SAMPLE** — `24SPILL-P43`'s own shape arriving inside the unit that
+produced it, and the builder had already named this second seam by measurement in its own report while the
+exam could not see it. Certified by `g-rbk-d-the-corpus-measurement-hands-over-the-engines-words`.
 
 ## §5 What these arms do NOT observe, named rather than discovered
 
@@ -373,3 +393,4 @@ inspect and §3.4's join order has moved.
 | # | Date | Change | Reason |
 |---|------|--------|--------|
 | 1 | 2026-08-10 | Unit authored, gate-first. `G-RBK-a`/`-b`/`-c`/`-d` frozen. | `OPEN-FINDINGS` `24SPILL-P38` (HIGH, prover pass 106 §1, REVIEWER lane), **un-gated for three consecutive rounds** and ranked first on `REVIEW-r77` §5's board. **Five reviewer decisions are recorded so they can be contested.** (i) ⭐ **A SEPARATE UNIT AND NOT AN ARM ADDED TO `gates/seal-image`** — that unit's gates are frozen and green, its P2 is written over *"an act that makes the image unparseable"*, and widening a frozen contract's wording to swallow a new finding is how a unit's accepted mutants go vacuous. The complement is stated here and the original stays exactly as it is. (ii) ⭐ **THE VERDICT IS THE READ AND NEVER THE OPEN** (§2 P2): at HEAD `knowledge.Open` returns `<nil>` and every surface stays up, which is the single reason six gated units could not see this. (iii) ⭐ **THE PAYLOAD IS SEARCHED FOR AND THEN PROVEN, AND THE HARM ORACLE IS A ROW READ AND NEVER A `count(*)`** (§4) — both traps were measured by the **builder's** dry pass before this contract was written, and both are credited rather than rediscovered. (iv) 🚨 **`(SEAL SILENT ∧ MISSION WHOLE)` ON A TWO-BYTE ACT IS A FIXTURE FAILURE, NOT A PASS** (§4): the arm cannot distinguish a product that repaired the image from a plant that did not reach the sealed bytes, and a gate that cannot tell those apart reports the product sound. (v) ⭐ **`G-RBK-b` IS EXPECTED GREEN AT HEAD AND EXISTS TO RED THE CHEAPEST FIX** (§2 P3): the four payload classes have four detectors and no two of them nest, which is measured rather than feared, so the swap is the failure mode this unit must survive. |
+| 2 | 2026-08-10 | **ACCEPTANCE (r80). Two arms STRENGTHENED, both to close holes the acceptance itself measured, both certified by a new mutant.** (a) `gradeP1` gains one `case`, scoped to `foreignIndex`: a seal that REFUSES over a mission that then comes back **whole** is a false accusation and out of contract. (b) `G-RBK-d` now drives **both** halves (`twoBytesRecord`, `twoBytesCorpus`) instead of the record half alone. §4's own text is corrected in place rather than quietly satisfied. | ⚠️ **BOTH ARE THE REVIEWER'S ERRORS, MEASURED AND NAMED.** (a) §4 already claimed the foreign-index sub-arm *"reds any fix that buys its whole-image reading by refusing everything it does not recognise"* — and it did not: over a certification that refuses any object the appliance did not create, the seal refused, the next boot served **120/120 chunks, 60/60 rows, `VerifyRecord` `<nil>`**, and the arm **PASSED**. ⭐ **A GATE THAT AGREES WITH THE FIX INSTEAD OF TESTING IT**, inside the unit that wrote the warning about exactly that. (b) The two halves refuse through **different readers**; with `corpusExtent` off `withheldEngineWords` entirely — the SECOND seam, the one the builder found by measurement and disclosed in its own report — **all four arms stayed GREEN** over a boot refusal ending in `database disk image is malformed (11)`. ⭐ **A SEAM IS A CLASS OF CALL SITES; EVIDENCE AT ONE OF THEM IS A SAMPLE** — `24SPILL-P43`'s own law, arriving one level down inside the unit that produced it. **Neither change weakens an arm; both are additions, and each is certified by a mutant that reds the arm it was written for** (`docs/03` §3 / `gates/README`). No product code was touched by this pass. |

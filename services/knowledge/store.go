@@ -511,11 +511,18 @@ func (s *Store) Query(ctx context.Context, q Query) ([]envelope.Envelope, error)
 			"advisory", q.Limit, MaxLimit)
 	}
 	// ⚠️ THE BOUND STAYS IN THIS FUNCTION AND THE READ IS WHAT MOVED, AND THAT IS THE EXAM'S SHAPE RATHER
-	// THAN THE PRODUCT'S. gates/record-custody's g-rec-c anchors on this function's OPENING TWO LINES —
-	// the signature and `if q.Limit <= 0 {` — because docs/02 L2.2's cap is the thing the custody seam must
-	// not be moved above. Extracting the whole body rotted it; extracting everything BELOW the bound leaves
-	// both of that mutant's anchors byte-identical and its guards (seam line > cap line) still true.
-	// Measured with --verify-applies, not assumed. ⭐ H-r46-1 / REVIEW-r74.
+	// THAN THE PRODUCT'S. gates/record-custody's g-rec-c anchors on this function's OPENING TWO LINES — the
+	// signature and the lower-bound guard just above — because docs/02 L2.2's cap is the thing the custody
+	// seam must not be moved above. Extracting the whole body rotted it; extracting everything BELOW the
+	// bound leaves both of that mutant's anchors byte-identical and its guards (seam line > cap line) still
+	// true. Measured with --verify-applies, not assumed. ⭐ H-r46-1 / REVIEW-r74.
+	//
+	// ⚠️ AND NOTHING IN THIS COMMENT QUOTES THE GUARD'S SOURCE LINE, WHICH IS NOT PEDANTRY — IT IS A ROT I
+	// CAUSED AND MEASURED. gates/L2.2's g22c mutates the FIRST occurrence of that line and then greps the
+	// file to prove it is gone; an earlier draft of this comment quoted it verbatim, the grep found the
+	// PROSE, and the mutant reported "guard still present" and refused to apply over a mutation that had
+	// applied perfectly. ⭐ A GREP CANNOT TELL CODE FROM PROSE (docs/04 #5) — the same trap seal-image's own
+	// g-img-b documents from the other side, arriving here through a builder's comment.
 	out, err := s.queryRecordRows(ctx, q)
 	return out, withheldEngineWords(roleRecord, err)
 }

@@ -49,6 +49,15 @@ type rtrAct struct {
 	// seamFile is the file holding the call site that would re-run the clearing writer for this act, "" if
 	// no act reaches one. THE FINDING IS THAT `restore the record` HAS NONE.
 	seamFile string
+	// removesTheCause: performing this act is what puts the damaged cell back (CONTRACT.md §3). It is a
+	// per-act FACT and it lives here, beside the other two, for the reason this arc keeps re-learning:
+	// `G-RTR-b`'s failure message used to assert "with the cause of the fault removed" over EVERY channel,
+	// including channels whose named acts do not include the restore — a per-call-site CONSTANT asserted
+	// over a set whose members disagree, which is `H-b88-1`'s law and `24REC-P12`'s finding, committed by
+	// the failure message of the arm that grades the next instance of it. THE BUILDER CAUGHT IT
+	// (`REPORT-24REC-P13` HOLE 4) and could not fix it, because this file is `gates/`. Changing a
+	// diagnostic changes no verdict; the fix is recorded in `REVIEW-r91` §3.
+	removesTheCause bool
 }
 
 var rtrActs = []rtrAct{
@@ -56,10 +65,11 @@ var rtrActs = []rtrAct{
 		// The FIRST act the 503 names, and the only one an operator can perform against a running box
 		// without destroying anything. It reaches NO clearing seam: `attestRecord` runs where a store
 		// BECOMES the served store, and repairing the file underneath a serving process is not that.
-		name:     "restore the record",
-		phrases:  []string{"restore"},
-		drivable: true,
-		seamFile: "",
+		name:            "restore the record",
+		phrases:         []string{"restore"},
+		drivable:        true,
+		seamFile:        "",
+		removesTheCause: true,
 	},
 	{
 		// The act the sentence does NOT name, and the one prover 120 measured working.

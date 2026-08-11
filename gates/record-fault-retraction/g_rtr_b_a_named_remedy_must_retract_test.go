@@ -213,9 +213,22 @@ func TestGRTRb_ANamedRemedyMustRetractTheState(t *testing.T) {
 			measured[key] = got
 		}
 		if got != 200 {
+			// ⚠️ THE CLAUSE IS COMPUTED FROM THE SET, NOT ASSERTED OVER IT. This message used to close
+			// "with the cause of the fault removed" for every failing channel — TRUE when the named acts
+			// include the restore, FALSE when they do not, which is exactly the per-call-site constant
+			// H-b88-1 and 24REC-P12 are about, committed by the arm that grades the next instance of it.
+			// Caught by the builder (REPORT-24REC-P13 HOLE 4), who could not fix it because this file is
+			// gates/. No verdict changes: the red is correct either way, and only its last line moves.
+			cause := ", and THE CAUSE OF THE FAULT WAS NEVER REMOVED — no act this channel names does that,\n" +
+				"    so this appliance offers an operator no route back at all"
+			for _, a := range performable {
+				if a.removesTheCause {
+					cause = ", with the cause of the fault removed"
+				}
+			}
 			failures = append(failures, "  "+ch.name+"\n"+
 				"    DOING EVERYTHING IT NAMES — "+key+" — LEAVES THE STATE EXACTLY WHERE IT WAS:\n"+
-				"    "+theSurface+" still answers "+itoa(got)+", with the cause of the fault removed.")
+				"    "+theSurface+" still answers "+itoa(got)+cause+".")
 		}
 	}
 

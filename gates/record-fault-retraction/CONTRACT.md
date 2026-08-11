@@ -242,3 +242,30 @@ as it is and corrects the sentence is a full pass here — deliberately, because
 re-ask the question is `24REC-Q1`'s radius and §5.3's refused green. ⚠️ So *"the appliance cannot recover
 without a restart"* survives this unit in full. That is a product decision nobody has ratified, and it is the
 operator's to take.
+
+### §8.5 ⭐⭐ §4'S *"OVER-MATCHING IS THE SAFE DIRECTION"* IS FALSE UNDER §7'S WHOLE-INSTRUCTION RULE — MEASURED AT `r91`
+**Added at acceptance, after the mutant pass, and it is the reviewer's own defect.** §4 argues that a phrase
+set matching too widely is conservative: *"A false 'this act is named' makes the arm demand MORE (that act
+must then be shown to retract), never less."* **That argument was written for a PER-ACT rule, and §7 then
+replaced the per-act rule with a whole-instruction one — and nobody re-read §4 against it.** Under a
+SET-valued measurement the implication inverts: a spurious act added to `named` is added to `performable`,
+which makes the SEQUENCE longer, and a longer sequence retracts MORE, not less. **A false positive in the
+vocabulary is not the safe direction here. It is the failure mode.**
+
+**MEASURED, not argued** (`REVIEW-r91` §4, probe P1). The log channel's text is the WHOLE of `.run/scd.log`,
+so the vocabulary is satisfied by any line the daemon prints, not by the sentence composed about this state.
+With `publishRecordFault`'s remedy reverted to *"Restore the record or re-provision the mission"* — which
+`g-rtr-b-the-log-line-reverts-to-the-old-remedy` reds on, on its own — **plus one unrelated boot line
+carrying the word `restart`, this unit goes `ok 3.284s`.** One log line defeats a recorded mutant.
+
+⚠️ **THE 503 CHANNEL HAS THE SAME SHAPE IN MINIATURE:** its text embeds `*fault`, the detector's own
+sentence, so a detector whose wording ever contained an act phrase would lend that act to the channel that
+merely quotes it.
+
+**WHY IT IS RECORDED AND NOT REPAIRED HERE.** Both mechanical narrowings available to this reviewer are
+refused by rules this file already carries. Keying the channel on the log's headline (`RECORD DOES NOT
+ATTEST`) makes the arm assume a word the fixed sentence uses, which §6 forbids and which is `r89`'s law (a
+mutant anchored on a sentence rots when the sentence is edited). Having the product MARK its own
+operator-facing lines is product code, which the reviewer does not write. **So the repair is a contract
+question for the next round and not a green to be taken quietly**, and it is filed as the reviewer's own,
+not the builder's.

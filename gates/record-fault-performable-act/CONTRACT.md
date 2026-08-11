@@ -39,6 +39,22 @@ The census behind *"no means"* is the prover's and is not re-run here: 14 HTTP r
 backup/export facility anywhere, and L5.6's Repair button a stub. This unit does not re-derive that census —
 **it makes the census irrelevant, by taking nothing but what the box printed** (§3).
 
+### §1.1 ADDED AT r96 FOR `24REC-P17` — AND THE FROZEN §1 ABOVE IS NOT EDITED
+
+> **AND THE ACT MUST NOT BE ABLE TO CREATE THE ARTEFACT IT ADJUDICATES.** A verdict about a store is a verdict
+> about a file that was there before the invocation opened it. An act that opens `CREATING IF ABSENT` and then
+> asks its first question of what it finds answers about its own handiwork.
+
+⭐⭐ **THIS IS §1's SECOND CLAUSE ARRIVING ONE STATE EARLIER.** §1 already requires the means to *refuse the
+state it cannot honestly repair*, and `G-PRF-b` grades that over a record that is SHORT. `24REC-P17` is the
+same requirement over a record that is **ABSENT** — and the ladder that carries the first is entered two lines
+below the branch that resolves the second, so no guard in it can fire.
+
+⚠️ **WHY THIS IS AN ADDED §1.1 AND NOT A WIDER §1.** Widening a frozen contract's wording to swallow a new
+finding is how an accepted unit's mutants go vacuous (`gates/sealed-exit-seam` §1, change-log 1 (i)). §1's text
+is exactly as `r95` froze it, all five mutants over it stay valid, and the new obligation is stated separately
+so that what it added is legible. **The arm is `G-PRF-e` (§6.5) and it is RED at authoring.**
+
 ---
 
 ## §2 WHAT IS GRADED, AND WHAT IS DELIBERATELY NOT
@@ -77,6 +93,13 @@ in this family broke it in one helper and stayed green for two rounds.
 | **run a command line the box PRINTED** | **YES**, and only exactly as printed | the means is the printed line itself. It is executed byte-for-byte from the channel text, in a directory that is not the run directory, with no stdin. `gates/seal-repair` §3.5 froze that shape and `cmd/scd/repair.go` ships it. |
 | **write to `store.db`** | **NO — NEVER, IN ANY ARM OR HELPER** | this is the act with no means. An exam that performs it has assumed the conclusion. |
 | **carry a value across the damage** | **NO** | the pre-damage `count` is exactly what the operator does not have. This package captures **whether the record attested** before the damage (a boolean, and an anti-vacuity control) and never **what it contained** in the anchor. |
+
+**ADDED AT r96 (`24REC-P17`), AND IT IS DELIBERATELY A ROW IN THIS TABLE RATHER THAN A SILENT HELPER:**
+
+| act | may this exam perform it | why |
+|---|---|---|
+| **take the store file away** | **YES — and it is DAMAGE, not a means** | it belongs with the `UPDATE`, not with the restart: a CAUSE this package manufactures, in scope with no adversary by `RULING-H1-SCOPE` (b) — an unmounted volume, a partial write that never landed, a file moved aside. **It supplies the act nothing.** `prfLoseTheStoreFile`. |
+| **name a file that is not there** | **YES** | ⭐ **DECLINING TO CREATE A FILE IS NOT A CAPABILITY.** §3's rule is that the exam may not supply a MEANS; handing an act a subject that does not exist supplies nothing, adds no argument (§7.2) and carries no value across the damage. `prfMistypeTheStorePath` transposes ONE character of what the box printed — `24REC-P17` RUN C, an operator at a recovery surface typing what they were handed. |
 
 **`G-PRF-d` ENFORCES THIS MECHANICALLY OVER THIS PACKAGE'S OWN SOURCE, BY AST**, because a rule in a contract
 is a rule the next round can be unaware of, and this exact rule was breached by a helper whose comment said it
@@ -223,6 +246,34 @@ narrowing that makes it defensible: the property genuinely IS a source property 
 writer to the store but the damage*), the file set is small and wholly this reviewer's, and the check is over
 the **AST**, not over text — a comment cannot satisfy it and a rename cannot evade it.
 
+### `G-PRF-e` — THE SUBJECT OF THE VERDICT MUST HAVE EXISTED (RED at r96; `24REC-P17`, added at acceptance)
+
+Same fixture, same 503, same printed line. **The axis it moves is one no arm moved: whether the file the act
+names is there.**
+
+- **CELL 1 — THE PATH THAT NAMES NOTHING.** The act line with ONE character of its file name transposed. It must
+  exit **non-zero**, and it must leave **nothing at that path**. ⭐ **AND IT IS A DIFFERENTIAL:** the same line,
+  exactly as printed, is then run on the same box and must repair it and bring every row back — so a non-zero
+  exit above cannot be read as *"this act cannot repair this box anyway"*, the only other explanation for a red
+  there. Without that control this cell would be reporting its own fixture.
+- **CELL 2 — THE STORE THAT WAS THERE AND IS GONE, and the verdict material is the mission.** Five rows served
+  on the wire, then the store file is LOST, then the line is run **exactly as printed** against the box's own
+  store path. It must exit non-zero and mint nothing; **and if it exits 0 it has made a promise, so the promise
+  is measured** — the restart it ordered is performed and the canaries must be back.
+
+**RED at authoring, both cells, and that is the finding** (measured at r96, verbatim in `REVIEW-r96` §4): the
+act says *"nothing to do — this store's record attests as it stands … RESTART it"*, exits **0**, and leaves a
+**57344-byte store it created itself**; in cell 2 the restart it ordered answers **200 with 5 of 5 rows
+missing.** ⚠️ **THE APPEND-ONLY RECORD IS NOT DESTROYED BY THE ACT** — the loss is the availability failure the
+act failed to report. The act is the liar, not the destroyer, and `24REC-P17`'s own MED argument is recorded so
+it can be regraded.
+
+⭐ **NO MUTANT CAN CERTIFY THIS ARM AND THAT IS STRUCTURAL, NOT AN OMISSION.** The missing check does not exist
+to be deleted, so a mutant would have to ADD it — i.e. mutate the product INTO correctness (`REVIEW-r67`: *a
+mutant for a NEGATIVE property must ADD code*, and here the negative is the product's). The arm's own **CELL 1
+CONTROL** is what stands in for the bite: it fails INCONCLUSIVE if the act ever stops working on the state it
+exists for.
+
 ---
 
 ## §7 REFUSED GREENS
@@ -240,6 +291,14 @@ the **AST**, not over text — a comment cannot satisfy it and a rename cannot e
 5. **Grading the sentence rather than the act.** No arm here greps for prose, in source or on the wire.
 6. **Weakening the detector so the third state is not published.** `24REC-P11`; `gates/record-fault-truth`
    `G-RFT-d1`/`d2` red on it, and `G-PRF-a` step 2 would go INCONCLUSIVE rather than green.
+7. **(r96) An act that refuses an absent subject by CREATING it first.** `24REC-P17` (P3): the strictly larger
+   destruction must land on the refusal. `G-PRF-e` asserts the file system, in both cells, in both directions —
+   an exit code alone would pass a refusal that mints a byte-plausible decoy store in the run directory of a box
+   that is refusing its surfaces.
+8. **(r96) Grading `24REC-P17` (P2) by reading the sentence.** The act's *"the appliance … has not looked at the
+   record since it was put right"* is a verdict about a BOX asserted over a file nothing linked to one. It is
+   false and it is **not graded here** — §7.5 stands, and §8.10 records it as this unit's hole rather than
+   letting an arm's silence read as coverage.
 
 ---
 
@@ -319,6 +378,22 @@ freezing every other unit's fixture from inside one contract. **The repair to th
 a change to an accepted unit.** Recorded twice on purpose — the arm's silence about a defect it was written
 for is the thing most likely to be misread as coverage.
 
+### §8.10 (r96) `G-PRF-e` GRADES THE EXIT AND THE FILE SYSTEM, AND NOT THE SENTENCE — SO `24REC-P17` (P2) IS OPEN
+The act's success sentence says *"this store's record attests as it stands. If the appliance is still refusing
+its surfaces, **it has not looked at the record since it was put right**: RESTART it"* — **a verdict about a
+BOX, asserted over a file nothing has linked to any box.** Point the act at another mission's healthy store, no
+typo and nothing damaged, and it says the same thing. That is `docs/00` §3 at the one surface an operator cannot
+check, and **no arm here reaches it**, because §7.5 refuses greens that grade prose and this reviewer is not
+going to choose the appliance's words for it. ⭐ **A verdict about a FILE must not be phrased as a verdict about
+THE BOX** — recorded as this unit's hole, unowned, and it survives whatever the builder does about P1/P3/P4.
+
+### §8.11 (r96) THE ARM CANNOT SEE A FIX THAT MAKES THE ACT REFUSE *EVERY* PATH
+`G-PRF-e`'s cells both require non-zero, and a builder who made `RepairRecordAnchor` refuse unconditionally
+would satisfy them. **What stops that is `G-PRF-a`, `G-PRF-b` and this arm's own CELL 1 CONTROL, all of which
+require the act to WORK on the state it exists for** — so the refusal has to discriminate. ⭐ **THE DEPENDENCY
+IS RECORDED BECAUSE IT IS BORROWED** (`b90`'s law, §8.2's shape): if `G-PRF-a` is ever retired, this arm alone
+would accept a `return ErrRecordAnchorNotRepairable` in the first line of the act.
+
 ---
 
 ## §9 CHANGE LOG
@@ -326,3 +401,4 @@ for is the thing most likely to be misread as coverage.
 | when | what | why |
 |---|---|---|
 | r95 (2026-08-11) | authored, gate-first, all four arms | `24REC-P15`, REVIEWER lane. `G-PRF-a` and `G-PRF-b` RED at HEAD and that is the finding; `G-PRF-c` and `G-PRF-d` green. All four EXECUTED at authoring, verbatim in `REVIEW-r95`, including the three-way bite check on `G-PRF-d` — a gate reported and not run is a report. |
+| r96 (2026-08-11) | ⭐ **`G-PRF-e` ADDED, §1.1 ADDED, §3 GAINS TWO ROWS, §7 GAINS TWO REFUSED GREENS, §8.10/§8.11 ADDED. No existing arm, assertion or mutant is touched.** Five mutants accepted the four frozen arms first (`REVIEW-r96` §3, 5/5 RED). | **`OPEN-FINDINGS` `24REC-P17` (HIGH, REVIEWER lane, *gate first: P4 is the gateable property*), filed by the out-of-loop prover against the capability this unit's own §2 called for.** ⭐⭐ **AND IT IS THIS UNIT'S OWN LAW ARRIVING INSIDE THIS UNIT:** §1 says the defect a mutant pass cannot reach is *a property of the FIXTURE* — and `prfSeed` creates the store every arm then presents to the act, so **whether the named file exists is an axis of the act's input space that no arm varied.** The arm belongs HERE and not in a new unit: the fixture, the channels, the act and the rule it breaches (§3, §1.1) are all this unit's, and the row says so in terms (*"r95's own law arriving inside r95's own unit"*). ⚠️ **Three reviewer decisions, contestable.** (i) **§1 is NOT widened** — §1.1 is separate and dated, because widening a frozen contract to swallow a new finding is how mutants go vacuous. (ii) **CELL 1 IS A DIFFERENTIAL WITH ITS OWN CONTROL**, because a non-zero exit over an absent path is equally explained by an act that cannot repair anything, and an arm that could not tell those apart would be reporting its fixture. (iii) **NO MUTANT IS OWED FOR THIS ARM AND THAT IS STRUCTURAL** — the check is missing, so a mutant would have to mutate the product into correctness (`REVIEW-r67`'s law with its sign flipped); the CELL 1 CONTROL is what stands in for the bite. |

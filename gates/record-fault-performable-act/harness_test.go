@@ -256,6 +256,66 @@ func prfShortenTheRecord(t *testing.T, b *prfBox) {
 	prfDamageTheAnchorCell(t, b)
 }
 
+// prfLoseTheStoreFile is `G-PRF-e`'s CAUSE, and it is DAMAGE — not an act performed on the operator's behalf,
+// so CONTRACT.md §3's table does not reach it (§6.5 says so and declares it). The store file, and the two
+// sidecars any of its content could be sitting in, are GONE: an unmounted volume, a partial write that never
+// landed, a file moved aside by whoever was trying to help. `RULING-H1-SCOPE-2026-08-10` (b) — no adversary,
+// no key, no live box.
+//
+// ⚠️ IT EXECUTES NO STATEMENT, so `G-PRF-d` has nothing to say about it, and that is correct rather than lucky:
+// §3's rule is about the exam SUPPLYING A MEANS. Taking a file away supplies nothing.
+func prfLoseTheStoreFile(t *testing.T, b *prfBox) {
+	t.Helper()
+	for _, p := range []string{b.storePath, b.storePath + "-wal", b.storePath + "-shm"} {
+		if err := os.Remove(p); err != nil && !os.IsNotExist(err) {
+			t.Fatalf("record-fault-performable-act INCONCLUSIVE: losing %s: %v", p, err)
+		}
+	}
+	if _, err := os.Stat(b.storePath); !os.IsNotExist(err) {
+		t.Fatalf("record-fault-performable-act INCONCLUSIVE: the store file is STILL THERE after this package\n"+
+			"removed it (stat: %v). The state below is not the state this arm is about.", err)
+	}
+}
+
+// prfMistypeTheStorePath returns the act line with ONE TRANSPOSITION in the file name it names — `store.db`
+// becomes `stroe.db` — which is `24REC-P17` RUN C: an operator at a recovery surface, typing what the box
+// printed, one character wrong.
+//
+// ⭐ NOTHING IS ADDED AND NOTHING IS SUPPLIED (CONTRACT.md §3, §7.2). The exam does not hand the act a value,
+// an argument or a capability; it hands it a subject that is not there. Declining to create a file is not a
+// capability, so this is not the exam performing an act the product provides no means for.
+func prfMistypeTheStorePath(t *testing.T, act string) (string, string) {
+	t.Helper()
+	if n := strings.Count(act, "store.db"); n != 1 {
+		t.Fatalf("record-fault-performable-act INCONCLUSIVE: the act line names \"store.db\" %d time(s), so a\n"+
+			"single transposition is not a well-defined mistype of it.\n  act: %s", n, act)
+	}
+	mistyped := strings.Replace(act, "store.db", "stroe.db", 1)
+	if mistyped == act {
+		t.Fatalf("record-fault-performable-act INCONCLUSIVE: the mistype changed nothing (docs/04 #3).")
+	}
+	i := strings.Index(mistyped, "stroe.db")
+	// The path as it appears in the line, back to the preceding shell quote or space — the file the mutated
+	// line will actually name, so this arm can assert about the FILE and not about the text.
+	start := strings.LastIndexAny(mistyped[:i], " '\"")
+	path := strings.Trim(mistyped[start+1:], "'\" \t\n")
+	if _, err := os.Stat(path); !os.IsNotExist(err) {
+		t.Fatalf("record-fault-performable-act INCONCLUSIVE: the mistyped path %q ALREADY EXISTS (stat: %v).\n"+
+			"This cell is about an act whose subject is not there.", path, err)
+	}
+	return mistyped, path
+}
+
+// prfWhatIsAt reports whether anything is at a path and how big it is — the verdict material for *the act
+// created the artefact it then adjudicated*.
+func prfWhatIsAt(path string) (int64, bool) {
+	fi, err := os.Stat(path)
+	if err != nil {
+		return 0, false
+	}
+	return fi.Size(), true
+}
+
 // =====================================================================================================
 // THE ACTS THE EXAM MAY PERFORM — and there are exactly two (CONTRACT.md §3).
 // =====================================================================================================

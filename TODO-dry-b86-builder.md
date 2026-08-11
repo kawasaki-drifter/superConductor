@@ -65,6 +65,30 @@ reach its own precondition, which is what `H-b85-3` says nobody has done.
 - ⚠️ Gate runs need `-tags gate`. `./scripts/mutants.sh --verify-applies` needs a directory argument.
 - ⚠️ `for x in $var` is a no-op loop under zsh — `find … | while IFS= read -r d`, and assert the count.
 
+## RESULTS — all seven items DONE; the report is `REPORT-frontier-dry-builder-258635cc.md`
+
+1. **[DONE] M1** — the provenance law, measured against the product's own functions:
+   `speaksForTheEngine(withheldEngineWords(engineErr)) == FALSE`, and so is any join containing it.
+   ⇒ a strand from a seamed callee is silent forever. Parsed census: **10 seamed functions**, and **2 bare
+   method names reported as UNRESOLVABLE rather than guessed** (`Close`, `InstallAnchorKey`).
+2. **[DONE] M2** — `(*Store).Close()` over **17/17** damageable pages: nil every time, engine-speaking zero
+   times. §4(c)'s precondition does not exist.
+3. **[DONE] M3** — §4(c) driven, not read. **DEAD**: a structural exposure with no demonstrated trigger.
+4. **[DONE] M4** — ⭐⭐ **the fifth exit (`sealed_open.go:536`) DOES reach the conjunction.** BENIGN 2 of 2
+   strands reach the operator; ENGINE **0 of 2**, one of them carrying no engine word at all. The jam is an
+   un-shreddable `work.db-journal` DIRECTORY — no race, ~2 500 polls/boot, planted on every attempt.
+5. **[DONE] Controls** — anti-vacuity asserted in both directions before any reading, and the ENGINE arm
+   re-checked for P3.
+6. **[DONE] Rot debt** — 84 unit dirs swept, **ZERO rotted**; `--exam-residue` rc=0; tree clean; `/Volumes`
+   free of `sc-*` before and after.
+7. **[DONE]** Report written.
+
 ## HOLES
 
-Filled at the end of the pass; the copy the reviewer reads is the `REPORT`'s.
+The copy the reviewer reads is the `REPORT`'s §6. Headlines:
+`H-b86-1` the package suite is RED at HEAD **and was RED at `HEAD~1`** (verified in a worktree) on two
+deliberate stale-baseline guards — a deliberate red is indistinguishable from an accidental one ·
+`H-b86-2` §4(c) is measured dead and the contract says the opposite · `H-b86-3` `G-DW-b` as specified would
+over-report at a dynamically-silent site · `H-b86-4` `--verify-applies` takes the UNIT dir, not `mutants/` ·
+`H-b86-5` an uninvited index is REPAIRED, not refused — a fixture that looks like it works ·
+`H-b86-6` 3 of 17 damaged artefacts boot clean, so the ENGINE arm must SEARCH the class, never pin a page.

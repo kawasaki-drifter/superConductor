@@ -229,6 +229,51 @@ wraps when the engine speaks, so its sentence carries no engine words and the se
 claim `sealed_open.go:381-384` makes about it holds. **Read and confirmed at `r84`** — recorded because an
 arm that assumed otherwise would report a destruction that is not there.
 
+**(f) ⭐⭐ ADDED AT `r87` — THE SITE WHERE THIS UNIT'S PROPERTY AND THE EXAM'S OWN COVERAGE ARE THE SAME
+QUESTION, AND WHERE A DESTRUCTION IS HELD OFF BY AN INNER SEAM THAT NOTHING CAN CERTIFY.**
+`checkSealedCorpus` (`seal_corpus.go:439`), composed under `OpenSealed`'s defer (`sealed_open.go:389`).
+
+**At HEAD this is NOT an instance, and the reason is the point.** Driven at `r87` through `G-RBK-d`'s corpus
+arm — a run, not a reading — the boot's refusal is:
+
+```
+knowledge: sealed store ".../store.db": the corpus it carries could not be measured, so the attestation the
+seal made about it cannot be checked against it, and "I could not establish it" is never "nothing was
+changed" (24SPILL-P28): knowledge: THIS APPLIANCE CANNOT READ THE CORPUS IT WAS PROVISIONED WITH OUT OF
+THIS MISSION'S DATABASE (24SPILL-P38). …
+```
+
+The composition carries no engine sentence — because `corpusExtent` seams its own two returns
+(`seal_corpus.go:269`, `:272`) **before** the value is composed — so the outer seam is a no-op and every
+warning survives. ⭐ **P4 READ IN THE OTHER DIRECTION: AN INNER SEAM DOES NOT ONLY SILENCE A STRAND, IT
+PROTECTS EVERY WARNING COMPOSED ABOVE IT.** That is why `G-DW-b`'s provenance condition must classify this
+composition PROTECTED and not exposed, and it is a second reason for the condition beyond `H-b86-3`'s.
+
+**And here is what that costs the exam.** Take `corpusExtent` off the seam — one plausible tidy-up, since the
+two callers above it both compose their own sentence — and the engine's words reach `OpenSealed`'s defer
+inside the composition, the seam fires on the whole value, and the operator gets the `roleMission` blanket
+instead: **no artefact path, no *"could not be measured / the attestation cannot be checked"*, no finding
+number, and `THE CORPUS IT WAS PROVISIONED WITH` becomes `WHAT THIS MISSION IS MADE OF`.** That is this
+unit's property, at a site `24SPILL-P48`'s row does not name.
+
+🚨 **AND NO MUTANT CAN SEE IT.** `gates/seal-readback`'s `g-rbk-d-the-corpus-measurement-hands-over-the-
+engines-words` was exactly that mutation, and it was **MEASURED VACUOUS** at HEAD and at `HEAD~1`
+(`REPORT-record-fault-truth.md` §7; reproduced at `r87`, `--apply-all` reports `GREEN … the gate is
+VACUOUS`) — the arm asks about the engine's words and the outer seam has already removed them. It was
+**RETIRED at `e5de0322`**, and `REVIEW-r87` §3/§4 record what that cost.
+
+> ⭐⭐ **A WHOLE-VALUE REPLACEMENT DOES NOT ONLY DESTROY THE OPERATOR'S WARNINGS. IT DESTROYS THE EXAM'S
+> ABILITY TO GRADE ITS OWN DEFENCE IN DEPTH: AN INNER SEAM ENCLOSED BY ONE IS UNOBSERVABLE, SO NO MUTANT
+> CERTIFIES IT, SO IT CAN BE DELETED IN A TIDY-UP AND NOTHING GOES RED ANYWHERE.**
+
+**What this obliges, and it is a bound on the FIX rather than a new arm.** Whatever narrows the seam's domain
+(§2 P2) must be checked against this site at acceptance: **does removing `corpusExtent`'s seam become
+observable again?** ⚠️ **Do not assume it does.** The engine's words arrive here inside a `%w` chain, so a
+narrowing that still withholds them from the rendering leaves the retired mutant exactly as dead as it is
+today — in which case this contract must say so, in writing, rather than let a re-authored mutant fail
+silently a third time. Either way the answer is a MEASUREMENT taken at `24SPILL-P48`'s mutant pass, and
+`REVIEW-r87` §4 hands it forward.
+
 ---
 
 ## §5 The arms this unit requires — and the vacuity trap that decides their shape
@@ -339,3 +384,12 @@ work (`H-b86-5`) and one is a page number that must not be pinned (`H-b86-6`).
    ⚠️ **The reviewer authored §4(c)'s dead route at `r84` and nominated it. That was the reviewer's error**,
    caught by the builder driving it rather than reading it, which is the whole reason §4 marks its readings
    as readings.
+3. **2026-08-11, `r87`** — **§4(f) added**, on a measurement taken while repairing a vacuous mutant in
+   another unit: `checkSealedCorpus` under `OpenSealed`'s defer is a warning-destruction site held off ONLY
+   by `corpusExtent`'s inner seam, and the mutant that would have certified that inner seam is
+   **unobservable because of the very blanket replacement this unit is filed against** (retired at
+   `e5de0322`; `REVIEW-r87` §3/§4). Two consequences for the un-authored arms, both of which make them
+   harder: **`G-DW-b` must classify this composition PROTECTED** (a second, independent reason for the
+   provenance condition), and **`24SPILL-P48`'s acceptance owes a measurement** — whether a narrowed domain
+   makes the inner seam observable again — rather than an assumption that it does. **No arm exists to have
+   been weakened.** Nothing in §2, §3, §5 or §7 changed; §4(d′) is still the recommended manufacture.

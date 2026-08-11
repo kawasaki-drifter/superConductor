@@ -107,6 +107,23 @@ type server struct {
 	// census that enforced it was keyed on publishRecordFault, and recordBacked — a READER, one
 	// composition layer up, and the site the operator's client actually reads — inherited none of it and
 	// went on announcing a failed verification over a record nobody had managed to read.
+	//
+	// ⭐ AND THE SECOND RULE, WHICH IS ABOUT HOW THIS STATE ENDS (OPEN-FINDINGS 24REC-P13): AN ACT NAMED
+	// HERE AS A REMEDY MUST BE AN ACT THAT ACTUALLY RETRACTS IT. This pointer is cleared in exactly one
+	// place — attestRecord storing nil on a clean read — and attestRecord runs only where a store BECOMES
+	// the served store. So THE STATE IS LATCHED for the life of the process: nothing re-asks the question
+	// in between, and a repair performed on the store file underneath a running appliance is not seen at
+	// all. Both sentences composed around this state used to close "Restore the record or re-provision the
+	// mission", and MEASURED END TO END through the shipped binary that was false in both directions at
+	// once: restoring the record left the surfaces refusing, and the act that does clear it — a restart —
+	// was not named. The remaining named act, re-provision, is DESTRUCTIVE against a mission that, for
+	// 24REC-P11's member, nothing has established anything about. On a box with no terminal (docs/00 §5) a
+	// remedy that does not remedy is the appliance being wrong about itself on the only channel it has.
+	//
+	// ⚠️ THE LATCH ITSELF IS NOT A BUILDER'S TO CHANGE, and that is why this is a rule about what the
+	// sentences may SAY. Clearing the fault on a re-read is 24REC-Q1's radius (the operator's question),
+	// and it would let a read that established nothing retire a verdict some earlier read established —
+	// which attestRecord's `default:` branch refuses ON PURPOSE (24REC-P10).
 	recordFault atomic.Pointer[string]
 }
 
@@ -177,12 +194,24 @@ func (s *server) recordEnvelope(ctx context.Context, e envelope.Envelope) error 
 // this line prints after the colon; what the constant may assert is only the detector's own act, which is
 // true of every member. A constant that names the finding is a claim this file cannot check, on a channel
 // with no second page, in front of someone whose remedy is destructive (H-b88-1, ruled at REVIEW-r88 §3).
+//
+// ⭐ AND THE REMEDY IT NAMES IS AN ACT THAT ENDS THE STATE (24REC-P13) — the rule is stated in full at the
+// state's own declaration. The order matters and the sentence says so: the restore removes the cause, the
+// restart is what makes this process ask the question again, and NEITHER ONE ALONE GETS THE OPERATOR SERVED.
+// This line and recordBacked's 503 are the two places the appliance names a remedy for this state, and they
+// are corrected in the same commit — the property is the QUANTIFIER and not the site, which is the mistake
+// this arc has now made four times at four different sentences.
 func (s *server) publishRecordFault(detected string, err error) {
 	reason := err.Error()
 	s.recordFault.Store(&reason)
 	log.Printf("scd: RECORD DOES NOT ATTEST — %s. What the appliance has done can no longer be read as fact; "+
-		"/v1/transparency, /v1/worthalook and the three verbs are REFUSED until the record is restored or the "+
-		"mission re-provisioned: %v", detected, err)
+		"/v1/transparency, /v1/worthalook and the three verbs are REFUSED. WHAT ENDS THIS: restore the record, "+
+		"and then RESTART the appliance — both acts, in that order. This appliance puts the record to the "+
+		"question only where a store BECOMES the store it serves, so a repair made underneath a running process "+
+		"is not looked at until the next start, and the surfaces go on refusing until then; a restart on its "+
+		"own, over a record still in the state described below, arrives at the same refusal. If the record "+
+		"cannot be put back, re-provision the mission — that discards what this mission has stored, so it is "+
+		"the way back only when there is no record left to restore: %v", detected, err)
 }
 
 // attestRecord asks the store whether the record it is about to serve is intact, and PUBLISHES THE VERDICT
@@ -319,6 +348,15 @@ func (s *server) reportCorpusIndex(st *knowledge.Store) {
 // member; what a constant here may assert is only this appliance's own act — that the record has not come
 // back attested and that this surface is therefore refused — which is true of every member of the set.
 //
+// ⭐ AND WHAT IT TELLS THE OPERATOR TO DO MUST BE SOMETHING THAT ENDS THE STATE (OPEN-FINDINGS 24REC-P13,
+// the rule in full at the state's declaration). This is the sentence the operator's own client receives, so
+// it is the one that most has to be actionable — and it closed "Restore the record or re-provision the
+// mission" while restoring the record retracted NOTHING under a running appliance and the act that does was
+// not named at all. ⚠️ The remedy is now the SEQUENCE, because that is what was measured to work: neither
+// half on its own gets the operator served, and a sentence that named either alone would be false in a
+// quieter way. re-provision stays named and is stated as what it is — the way back when there is no record
+// left to put right, not a peer of the first two.
+//
 // ⚠️ THE PROPERTY IS THE QUANTIFIER, NOT THIS SITE: it binds every function that READS this state and
 // composes text around it, including one added after this line was written. The rule is stated at the
 // state's own declaration for that reason, and gates/record-fault-readers G-RFR-a is the census that makes
@@ -331,8 +369,14 @@ func (s *server) recordBacked(h http.HandlerFunc) http.HandlerFunc {
 				"record was read and did not hold, or that it could not be read at all, in which case "+
 				"nothing was established about the trail either way (24REC-P11): "+
 				*fault+" — what the system has done cannot be served as fact while the trail is unattested "+
-				"(docs/01: the record is the memory and the audit trail at once). Restore the record or "+
-				"re-provision the mission.", http.StatusServiceUnavailable)
+				"(docs/01: the record is the memory and the audit trail at once). WHAT ENDS THIS: restore "+
+				"the record, and then RESTART the appliance — both acts, in that order. This appliance puts "+
+				"the record to the question only where a store BECOMES the store it serves, so a repair made "+
+				"underneath a running process is not looked at until the next start, and this surface goes "+
+				"on refusing until then; a restart on its own, over a record still in the state described "+
+				"above, arrives at the same refusal. If the record cannot be put back, re-provision the "+
+				"mission — that discards what this mission has stored, so it is the way back only when there "+
+				"is no record left to restore.", http.StatusServiceUnavailable)
 			return
 		}
 		h(w, r)

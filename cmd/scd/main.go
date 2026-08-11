@@ -120,6 +120,27 @@ type server struct {
 	// 24REC-P11's member, nothing has established anything about. On a box with no terminal (docs/00 §5) a
 	// remedy that does not remedy is the appliance being wrong about itself on the only channel it has.
 	//
+	// ⭐ AND THE THIRD RULE, WHICH IS ABOUT THE ONE ACT THE SECOND ONE LET THROUGH (OPEN-FINDINGS 24REC-P14):
+	// A NON-DESTRUCTIVE ACT IS A STEP IN A SEQUENCE; AN ACT THAT COSTS THE MISSION IS A ROUTE OF ITS OWN AND
+	// MUST ARRIVE ALONE. The correction above made the remedy a SEQUENCE and kept the destructive act named
+	// beside it as the way back "when there is no record left to restore" — and nothing had ever driven it.
+	// MEASURED end to end, on all three members of the published set, through the shipped binary: it arrives
+	// on NONE of them. Where the record was read and rejected the ingest answers 200, the swap COMMITS, the
+	// corpus the appliance serves is genuinely replaced — and the surface refuses exactly as before, because
+	// carryRecord carries the record VERBATIM (24PROV-P2) so the new store reproduces the state the fault was
+	// published for. Where the record could not be READ — which is that clause's own precondition — the
+	// reopen's first act is to read it, and the ingest answers 500. The operator pays the whole price and
+	// gets nothing.
+	//
+	// ⚠️ AND IT CANNOT BE MADE TO ARRIVE FROM HERE, WHICH IS WHY THE FIX IS THE SENTENCE AND NOT THE ROUTE.
+	// An ingest that ended this state would have to drop or re-mint a record it could not attest — one
+	// authenticated POST that launders tamper evidence, which is the wiped==cold case 24REC-P2's anchor
+	// exists to defeat and which gates/corpus-inventory G-INV-e and gates/corpus-schema G-SCH-d assert
+	// against by name. So the clause is GONE from both sentences, and what replaces it is the true half: a
+	// fresh corpus does not end this, and this appliance has nothing else to offer. ⚠️ THAT IS NOT A CLAIM
+	// THAT WHAT REMAINS IS SUFFICIENT — whether an operator with no terminal can perform the restore at all
+	// is 24REC-P15, and it is open.
+	//
 	// ⚠️ THE LATCH ITSELF IS NOT A BUILDER'S TO CHANGE, and that is why this is a rule about what the
 	// sentences may SAY. Clearing the fault on a re-read is 24REC-Q1's radius (the operator's question),
 	// and it would let a read that established nothing retire a verdict some earlier read established —
@@ -209,9 +230,11 @@ func (s *server) publishRecordFault(detected string, err error) {
 		"and then RESTART the appliance — both acts, in that order. This appliance puts the record to the "+
 		"question only where a store BECOMES the store it serves, so a repair made underneath a running process "+
 		"is not looked at until the next start, and the surfaces go on refusing until then; a restart on its "+
-		"own, over a record still in the state described below, arrives at the same refusal. If the record "+
-		"cannot be put back, re-provision the mission — that discards what this mission has stored, so it is "+
-		"the way back only when there is no record left to restore: %v", detected, err)
+		"own, over a record still in the state described below, arrives at the same refusal. AND IF THE RECORD "+
+		"CANNOT BE PUT BACK, THIS APPLIANCE HAS NOTHING ELSE TO OFFER: loading a fresh corpus does not end this "+
+		"state — the record is carried across that reload VERBATIM, on purpose, so that a mission's history "+
+		"cannot be made to read as a box that never did anything — and there is no other act here that puts an "+
+		"unattested record right: %v", detected, err)
 }
 
 // attestRecord asks the store whether the record it is about to serve is intact, and PUBLISHES THE VERDICT
@@ -354,8 +377,17 @@ func (s *server) reportCorpusIndex(st *knowledge.Store) {
 // mission" while restoring the record retracted NOTHING under a running appliance and the act that does was
 // not named at all. ⚠️ The remedy is now the SEQUENCE, because that is what was measured to work: neither
 // half on its own gets the operator served, and a sentence that named either alone would be false in a
-// quieter way. re-provision stays named and is stated as what it is — the way back when there is no record
-// left to put right, not a peer of the first two.
+// quieter way.
+//
+// ⭐ AND THE DESTRUCTIVE ACT THAT USED TO CLOSE IT IS NO LONGER NAMED, HERE OR AT THE LOG LINE
+// (OPEN-FINDINGS 24REC-P14; the rule in full at the state's declaration). It stood as "the way back when
+// there is no record left to restore" for a round, and it was never driven — an act bucketed DESTRUCTIVE is
+// excluded before a sequence is built, so the one named act nobody had measured was the one that costs
+// everything. Driven alone, on every member, it arrives on none: the record is carried across a corpus
+// reload verbatim, so the box comes back refusing with its mission gone. ⚠️ What replaces it says only what
+// was measured — that a fresh corpus does not end this state, and that nothing else here does either. It
+// does NOT say the operator has a route: whether the restore is an act this box gives them any means to
+// perform is 24REC-P15, which is open, and this sentence must never be read as answering it.
 //
 // ⚠️ THE PROPERTY IS THE QUANTIFIER, NOT THIS SITE: it binds every function that READS this state and
 // composes text around it, including one added after this line was written. The rule is stated at the
@@ -374,9 +406,11 @@ func (s *server) recordBacked(h http.HandlerFunc) http.HandlerFunc {
 				"the record to the question only where a store BECOMES the store it serves, so a repair made "+
 				"underneath a running process is not looked at until the next start, and this surface goes "+
 				"on refusing until then; a restart on its own, over a record still in the state described "+
-				"above, arrives at the same refusal. If the record cannot be put back, re-provision the "+
-				"mission — that discards what this mission has stored, so it is the way back only when there "+
-				"is no record left to restore.", http.StatusServiceUnavailable)
+				"above, arrives at the same refusal. AND IF THE RECORD CANNOT BE PUT BACK, THIS APPLIANCE "+
+				"HAS NOTHING ELSE TO OFFER: loading a fresh corpus does not end this state — the record is "+
+				"carried across that reload VERBATIM, on purpose, so that a mission's history cannot be "+
+				"made to read as a box that never did anything — and there is no other act here that puts "+
+				"an unattested record right.", http.StatusServiceUnavailable)
 			return
 		}
 		h(w, r)

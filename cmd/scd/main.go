@@ -132,8 +132,11 @@ func (s *server) recordEnvelope(ctx context.Context, e envelope.Envelope) error 
 	}
 	err := st.Append(ctx, e)
 	if err != nil && errors.Is(err, knowledge.ErrRecordUnattested) {
-		s.publishRecordFault("the appliance's own WRITER refused to extend the record: rows moved behind the "+
-			"append-only surface after the last attestation, and the write path detected it (24REC-P8)", err)
+		s.publishRecordFault("the appliance's own WRITER refused to extend the record: it asked the chain "+
+			"question of the very transaction that was about to extend the trail, and the trail did not "+
+			"come back attested (24REC-P8) — the writer's own sentence, at the end of this line, says "+
+			"WHICH: that rows MOVED behind the append-only surface after the last attestation, or that "+
+			"the record COULD NOT BE READ (24REC-P11)", err)
 	}
 	// The error is returned UNCHANGED. The client that asked still gets the precise sentence it always got —
 	// it is simply no longer the only party that gets it.
@@ -154,6 +157,15 @@ func (s *server) recordEnvelope(ctx context.Context, e envelope.Envelope) error 
 // `detected` says WHICH detector spoke and how, because the two mean different things to whoever reads the
 // log: the boot verifier says *the trail was already broken when I opened it*, the writer says *it broke
 // while I was serving*. The remedy differs and the operator has no terminal to ask with.
+//
+// ⭐ AND IT SAYS WHAT THE DETECTOR DID — NEVER WHAT IT FOUND. It is a per-call-site CONSTANT and the
+// published set is not (24REC-P11 added a member: a record that CANNOT BE ATTESTED because it could not be
+// read). Both constants used to name the finding — "they do not verify", "rows moved behind the append-only
+// surface" — and both went false the day the third state joined the set, at both detectors, announcing an
+// edited trail over a record neither one had managed to read. The finding travels in `err`, whose sentence
+// this line prints after the colon; what the constant may assert is only the detector's own act, which is
+// true of every member. A constant that names the finding is a claim this file cannot check, on a channel
+// with no second page, in front of someone whose remedy is destructive (H-b88-1, ruled at REVIEW-r88 §3).
 func (s *server) publishRecordFault(detected string, err error) {
 	reason := err.Error()
 	s.recordFault.Store(&reason)
@@ -190,7 +202,11 @@ func (s *server) publishRecordFault(detected string, err error) {
 // call "not expected to restart". The sentence the operator got — "the BOOT-TIME verifier walked the
 // append-only record's hash chain … and they do not verify" — was FALSE IN ITS PARTICULARS, because the
 // verifier never walked anything, and the remedy it names is a DESTRUCTIVE act against an undamaged mission
-// (docs/00 §3: the system reports its own truth).
+// (docs/00 §3: the system reports its own truth). ⚠️ THAT SENTENCE IS NO LONGER IN THIS FILE: the guard
+// below stopped the cancelled ingest from reaching it, and 24REC-P11 then put a record that could not be
+// READ into the published set — for which "walked … and they do not verify" was false all over again, on a
+// path the guard is right to let through. It was reworded at H-b88-1 (REVIEW-r88 §3), here and at the
+// WRITER; publishRecordFault's own doc carries the rule that came out of it.
 //
 // ⚠️ THE FIX IS THE DISCRIMINATION AND NOT THE CONTEXT. Passing context.Background() at the ingest seam
 // would silence the measured trigger and leave the class untouched — the closed store and the expired
@@ -208,8 +224,10 @@ func (s *server) attestRecord(ctx context.Context, st *knowledge.Store) {
 	case errors.Is(err, knowledge.ErrRecordUnattested):
 		// A VERDICT. The verifier read the record and the record does not attest. Unchanged: same sentence,
 		// same two places, same blast radius (24REC-Q1 is the operator's question, not this function's).
-		s.publishRecordFault("the BOOT-TIME verifier walked the append-only record's hash chain and its "+
-			"out-of-table anchor at a store-install seam and they do not verify (24REC-P5)", err)
+		s.publishRecordFault("the BOOT-TIME verifier put the append-only record's hash chain and its "+
+			"out-of-table anchor to the question at a store-install seam, and they did not come back "+
+			"attested (24REC-P5) — the verifier's own sentence, at the end of this line, says WHICH: that "+
+			"they DISAGREE, or that the record COULD NOT BE READ (24REC-P11)", err)
 
 	default:
 		// A FAILURE TO READ. The appliance learned NOTHING about this record, so it says nothing about it.

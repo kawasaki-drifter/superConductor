@@ -449,6 +449,7 @@ CREATE TABLE IF NOT EXISTS corpus_chunk_source (
 // keeps its own sentence byte for byte; and when it does fire, engineWordsWithheld.Unwrap keeps the cause
 // reachable, so errors.Is(err, ErrRecordUnattested) still holds and cmd/scd/main.go:135 — 24REC-P8's only
 // in-flight publication — stays armed. Both directions are gated by G-EWS-b.
+//
 // ⭐ AND THE WRITER'S HALF OF 24REC-P11 IS TAKEN HERE, FOR THE SAME REASON THE VERIFIER'S IS (record_chain.go,
 // attestationOutcome): outside withheldEngineWords, so the third state's sentence composes around the
 // withheld paragraph rather than being destroyed by it, and at ONE exit, so a return added below inherits it.

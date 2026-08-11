@@ -180,16 +180,54 @@ func (s *server) publishRecordFault(detected string, err error) {
 //
 // It is NOT log.Fatalf and it does NOT refuse the boot. It refuses the SURFACES (recordBacked): an operator
 // whose box will not start cannot be told why it will not start.
+//
+// ⭐ AND ONLY THE SENTINEL PUBLISHES — the same guard recordEnvelope has carried since 24REC-P8, at the
+// detector that had never asked the question (OPEN-FINDINGS 24REC-P10, HIGH). This function is called at
+// the provision/ingest swap on THE CLIENT'S OWN CONTEXT (provision_ingest.go), so `err != nil` here has
+// always included `context.Canceled` from a browser tab that closed mid-ingest — and it published that as a
+// TAMPER. MEASURED end to end: the ingest completes, the store swaps, the new record is intact, and
+// /v1/transparency, /v1/worthalook and all three verbs answer 503 until reboot, on a box the comments below
+// call "not expected to restart". The sentence the operator got — "the BOOT-TIME verifier walked the
+// append-only record's hash chain … and they do not verify" — was FALSE IN ITS PARTICULARS, because the
+// verifier never walked anything, and the remedy it names is a DESTRUCTIVE act against an undamaged mission
+// (docs/00 §3: the system reports its own truth).
+//
+// ⚠️ THE FIX IS THE DISCRIMINATION AND NOT THE CONTEXT. Passing context.Background() at the ingest seam
+// would silence the measured trigger and leave the class untouched — the closed store and the expired
+// deadline still publish, here and at the next detector somebody wires. Whether that attestation should run
+// on the client's context at all is a separate question and is not answered here.
 func (s *server) attestRecord(ctx context.Context, st *knowledge.Store) {
 	if st == nil {
 		return
 	}
-	if err := st.VerifyRecord(ctx); err != nil {
+	err := st.VerifyRecord(ctx)
+	switch {
+	case err == nil:
+		s.recordFault.Store(nil)
+
+	case errors.Is(err, knowledge.ErrRecordUnattested):
+		// A VERDICT. The verifier read the record and the record does not attest. Unchanged: same sentence,
+		// same two places, same blast radius (24REC-Q1 is the operator's question, not this function's).
 		s.publishRecordFault("the BOOT-TIME verifier walked the append-only record's hash chain and its "+
 			"out-of-table anchor at a store-install seam and they do not verify (24REC-P5)", err)
-		return
+
+	default:
+		// A FAILURE TO READ. The appliance learned NOTHING about this record, so it says nothing about it.
+		//
+		// IT DOES NOT CLEAR THE FAULT EITHER, and that is the half that is easy to get wrong: a read that
+		// established nothing cannot retire a verdict some earlier read established. Clearing here would let
+		// any cancelled ingest launder a published tamper away.
+		//
+		// ⚠️ AND THE ERROR IS NOT RENDERED. It is this appliance's own diagnostic of a failed read, but the
+		// operator's log is a channel with no second page: a line carrying the verifier's error text beside
+		// the word "record" is read as a record verdict by the person it wakes at 03:00, which is the exact
+		// harm above in a quieter font. What they can act on is the state, and the state is that the box is
+		// still serving and this seam went unverified.
+		log.Printf("scd: the record could NOT BE READ at a store-install seam, so the appliance has not " +
+			"checked it — and it is NOT saying anything is wrong with it. Nothing is refused and nothing " +
+			"is cleared on this reading; the record is checked again at the next store-install seam and at " +
+			"the next boot. A read that establishes nothing is not a finding (24REC-P10).")
 	}
-	s.recordFault.Store(nil)
 }
 
 // reportCorpusIndex IS THE CONSUMER OF THE CITING PATH'S INDEX VERDICT (OPEN-FINDINGS 24SPILL-P30,

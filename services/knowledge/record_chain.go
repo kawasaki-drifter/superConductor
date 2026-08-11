@@ -290,7 +290,17 @@ type attestedTail struct {
 }
 
 // ErrRecordUnattested is what every refusal below carries, and it is carried so a CALLER can tell a TAMPER
-// VERDICT apart from every other reason an append can fail (OPEN-FINDINGS 24REC-P8).
+// VERDICT apart from every other reason a read or a write of the record can fail (OPEN-FINDINGS 24REC-P8,
+// then 24REC-P10).
+//
+// ⭐ IT IS ONE SYMBOL AND BOTH DETECTORS ANSWER IT, WHICH IS 24REC-P10's WHOLE FIX. It began as the writer's
+// discriminator alone; VerifyRecord — the BOOT/SEAM verifier — composed the same distinction away at its own
+// boundary and handed cmd/scd an error that said nothing about which kind of failure it was. Its caller
+// therefore published on `err != nil`, and a client closing a browser tab mid-ingest refused five operator
+// surfaces until reboot over a record the appliance had measured intact. publishRecordFault's comment
+// already claimed the two detectors could not drift on what a tamper COSTS; they drifted on what a tamper
+// IS. ⚠️ A SECOND SENTINEL WOULD HAVE REINSTATED THE DRIFT — see unattested, below, for why the verifier's
+// verdicts carry THIS one without carrying its words.
 //
 // WHY A SENTINEL AND NOT A MESSAGE MATCH. Append's error reaches cmd/scd on the client's own context, so the
 // same return value carries `context.Canceled` (a browser tab closed mid-stream), a disk error, an invalid
@@ -587,6 +597,42 @@ type recordVerdict struct{ sentence string }
 
 func (v *recordVerdict) Error() string { return v.sentence }
 
+// unattested marks an error as A STATEMENT ABOUT THE RECORD — it makes errors.Is(err, ErrRecordUnattested)
+// true — WITHOUT putting the sentinel's own words in front of the caller's sentence (OPEN-FINDINGS
+// 24REC-P10, gates/record-fault-truth §1/§2).
+//
+// ⭐ WHY NOT `fmt.Errorf("%w: …", ErrRecordUnattested, …)`, WHICH IS WHAT THE WRITER USES TWENTY LINES UP.
+// The sentinel's TEXT is the writer's own prefix — "REFUSING to extend an unattested record" — chosen so
+// that anchorAgreementTx's `%w: ` reproduces each of its refusals byte for byte (see the sentinel's doc).
+// The BOOT-TIME verifier's prefix is "record verify: ". Wrapping with `%w` here would prepend the WRITER's
+// sentence to the VERIFIER's, which is both a rewrite of every operator sentence VerifyRecord has ever
+// emitted and a lie about which detector spoke — the exact distinction recordVerdict above exists to keep
+// ("the prefix is the caller's; the finding is the walk's"). The classification must travel WITHOUT the
+// prose, so it travels in the unwrap tree and not in the text.
+//
+// ⚠️ AND THAT IS NOT A SECOND DISCRIMINATOR. It is the SAME symbol, frozen by gates/L2.2 G-L2.2j and
+// guarded on by cmd/scd's writer, now answerable at the other detector's oracle. A caller asks one question
+// — errors.Is(err, ErrRecordUnattested) — and gets the same answer from both. What differs between the two
+// detectors is what a tamper COSTS, which publishRecordFault already unifies; what must NOT differ is what a
+// tamper IS, and at HEAD it did.
+//
+// The product already ships this exact shape and its reasoning one file over: engineWordsWithheld
+// (engine_words.go) is an error whose Error() is its own sentence and whose Unwrap keeps errors.Is/As alive
+// for callers that reason programmatically. Rendering goes through Error(); classification goes through
+// Unwrap. Here both branches of the tree matter, so Unwrap returns both: the sentence's own chain (so
+// nothing an existing caller can already ask stops being askable) and the sentinel.
+type unattested struct{ err error }
+
+func (u *unattested) Error() string { return u.err.Error() }
+
+func (u *unattested) Unwrap() []error { return []error{u.err, ErrRecordUnattested} }
+
+// unattestedf builds a verdict — a refusal that IS a statement about the record — from the caller's own
+// sentence. Every call site below keeps its format string byte-identical to the one it has always had.
+func unattestedf(format string, a ...any) error {
+	return &unattested{fmt.Errorf(format, a...)}
+}
+
 // rowsQueryer is the multi-row read both *sql.DB and *sql.Tx provide — the multi-row twin of rowQueryer
 // above, and it exists for the identical reason: the WRITER must be able to ask the chain question OF THE
 // TRANSACTION that is about to extend the record, not of a second pool connection looking at a different
@@ -687,6 +733,14 @@ func walkChainFrom(ctx context.Context, q rowsQueryer, afterSeq int64, prevHash 
 // BELOW IS THIS APPLIANCE'S OWN SENTENCE AND NONE OF THEM IS TOUCHED — withheldEngineWords is a no-op on an
 // error that does not carry the engine's words, which is what keeps this from becoming a blanket that loses
 // the operator the tamper diagnosis. engine_words.go.
+//
+// ⭐ AND ITS ERROR SAYS WHICH KIND OF FAILURE IT IS (24REC-P10, gates/record-fault-truth). A VERDICT — a
+// tamper this function established by reading the record — satisfies errors.Is(err, ErrRecordUnattested).
+// A FAILURE TO READ — a cancelled client context, an expired deadline, a closed store, a disk error — does
+// NOT, because it established nothing. That is the same question the WRITER's caller has asked since
+// 24REC-P8, asked of the same symbol, so the two detectors cannot disagree about what a tamper is; the
+// publication decision belongs to cmd/scd's attestRecord and this function does not make it. ⚠️ The
+// distinction survives withheldEngineWords: its Unwrap keeps the cause's chain reachable.
 func (s *Store) VerifyRecord(ctx context.Context) error {
 	return withheldEngineWords(roleRecord, s.verifyRecord(ctx))
 }
@@ -696,15 +750,21 @@ func (s *Store) verifyRecord(ctx context.Context) error {
 	if werr != nil {
 		var verdict *recordVerdict
 		if errors.As(werr, &verdict) {
-			return fmt.Errorf("record verify: %s", verdict.sentence)
+			return unattestedf("record verify: %s", verdict.sentence)
 		}
-		return fmt.Errorf("record verify: %w", werr)
+		// NOT A VERDICT, AND THE SENTENCE MUST NOT SAY IT IS ONE (24REC-P10). The walk did not finish, so
+		// nothing about the record was established: this is a cancelled client context, an expired deadline,
+		// a closed store or a disk error arriving where a verification was ATTEMPTED. "record verify: …"
+		// claims a verification happened and its finding was bad — the appliance published exactly that
+		// sentence over an intact record and told the operator to restore or re-provision an undamaged
+		// mission. The prefix is now the truth: the record could not be READ.
+		return fmt.Errorf("record read: %w", werr)
 	}
 	prev, count, lastSeq := walk.tail, walk.rows, walk.lastSeq
 	// Continuity of seq: AUTOINCREMENT never reuses, so a gap where count < lastSeq means rows were
 	// deleted from the MIDDLE even if the remaining chain happens to be self-consistent.
 	if count > 0 && lastSeq != count {
-		return fmt.Errorf("record verify: seq discontinuity — %d rows present but tail seq is %d: %d row(s) deleted", count, lastSeq, lastSeq-count)
+		return unattestedf("record verify: seq discontinuity — %d rows present but tail seq is %d: %d row(s) deleted", count, lastSeq, lastSeq-count)
 	}
 
 	// 24REC-P2: cross-check the walked chain against the out-of-record-table anchor. The in-record chain
@@ -719,7 +779,7 @@ func (s *Store) verifyRecord(ctx context.Context) error {
 		// No anchor row. Legitimate ONLY for a cold store that has never appended (count==0). If the record
 		// has rows but no anchor, the anchor was dropped/never-written — treat as tamper, not cold.
 		if count > 0 {
-			return fmt.Errorf("record verify: %d rows present but the anchor is missing — the high-water anchor was removed (record_anchor dropped); the trail cannot be attested", count)
+			return unattestedf("record verify: %d rows present but the anchor is missing — the high-water anchor was removed (record_anchor dropped); the trail cannot be attested", count)
 		}
 		// count==0 AND no anchor. On an UNSEALED store this is a genuinely-cold appliance. But a KEYED store
 		// persists a genesis anchor at InstallAnchorKey (24REC-P3): if it was ever keyed yet the anchor is now
@@ -730,20 +790,20 @@ func (s *Store) verifyRecord(ctx context.Context) error {
 			return kerr
 		}
 		if keyed {
-			return fmt.Errorf("record verify: the store is keyed but the record anchor is absent — a keyed store's genesis anchor must persist, so its absence means record and record_anchor were dropped (DROP TABLE record; DROP TABLE record_anchor): the authenticated trail was destroyed and reads cold")
+			return unattestedf("record verify: the store is keyed but the record anchor is absent — a keyed store's genesis anchor must persist, so its absence means record and record_anchor were dropped (DROP TABLE record; DROP TABLE record_anchor): the authenticated trail was destroyed and reads cold")
 		}
 		return nil // genuinely cold: no rows, no anchor, never keyed
 	}
 	if !authentic {
-		return fmt.Errorf("record verify: anchor MAC does not verify — the high-water anchor was tampered (count=%d, tail=%q)", anchorCount, short(anchorTail))
+		return unattestedf("record verify: anchor MAC does not verify — the high-water anchor was tampered (count=%d, tail=%q)", anchorCount, short(anchorTail))
 	}
 	// The anchor authenticates. The surviving record MUST match it exactly, or rows were removed.
 	tail := prev // prev now holds the last walked row_hash (genesis if empty)
 	if count != anchorCount {
-		return fmt.Errorf("record verify: WIPE/TRUNCATION — anchor attests %d row(s) but only %d present: %d row(s) removed (the wiped==cold and tail-truncation cases)", anchorCount, count, anchorCount-count)
+		return unattestedf("record verify: WIPE/TRUNCATION — anchor attests %d row(s) but only %d present: %d row(s) removed (the wiped==cold and tail-truncation cases)", anchorCount, count, anchorCount-count)
 	}
 	if tail != anchorTail {
-		return fmt.Errorf("record verify: tail hash mismatch — anchor tail %q but record tail %q: the tail row was altered or replaced", short(anchorTail), short(tail))
+		return unattestedf("record verify: tail hash mismatch — anchor tail %q but record tail %q: the tail row was altered or replaced", short(anchorTail), short(tail))
 	}
 	return nil
 }

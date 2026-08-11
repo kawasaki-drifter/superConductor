@@ -76,13 +76,23 @@ The replacement may keep only what has been measured end to end:
 
 | # | item | blocks | state |
 |---|---|---|---|
-| 1 | **Both channels lose the terminality clause, in ONE commit** — the quantifier, not the site | everything | PENDING |
-| 2 | **The comments that describe the removed clause go false with it** — `recordFault`'s declaration (rule 3's closing) and `recordBacked`'s ⚠️ paragraph both assert *"and this appliance has nothing else to offer"* / *"nothing else here does either"* in prose | — | PENDING |
-| 3 | **A fourth rule at the state's declaration** — `24REC-P16`: a channel composed around this state may not assert the state is terminal. Stated where the other three are, because the property binds every reader | — | PENDING |
-| 4 | **Re-run `gates/record-fault-terminal-claim`** — `G-TRM-b` must go GREEN *by measuring no claim*, not by an act arriving | — | PENDING |
-| 5 | **Re-run the three neighbours the sentences are shared with** — `record-fault-retraction`, `record-fault-destructive-route`, `record-fault-readers`, plus `record-fault-truth`/`record-wiring` | — | PENDING |
-| 6 | **Re-verify every mutant anchored on `cmd/scd/main.go`'s two calls** — `--verify-applies` on the four `record-fault-*` units + `record-wiring`. `r93` re-anchored 5 `G-RTR-b` mutants on the CALL *because this fix was coming*; that must be measured, not assumed | — | PENDING |
-| 7 | `REPORT-24REC-P16-terminal-claim.md` + `## HOLES` | — | PENDING |
+| 1 | **Both channels lose the terminality clause, in ONE commit** — the quantifier, not the site | everything | DONE |
+| 2 | **The comments that describe the removed clause go false with it** — `recordFault`'s declaration (rule 3's closing) and `recordBacked`'s ⚠️ paragraph both assert *"and this appliance has nothing else to offer"* / *"nothing else here does either"* in prose | — | DONE |
+| 3 | **A fourth rule at the state's declaration** — `24REC-P16`: a channel composed around this state may not assert the state is terminal. Stated where the other three are, because the property binds every reader | — | DONE |
+| 4 | **Re-run `gates/record-fault-terminal-claim`** — `G-TRM-b` must go GREEN *by measuring no claim*, not by an act arriving | — | DONE |
+| 5 | **Re-run the three neighbours the sentences are shared with** — `record-fault-retraction`, `record-fault-destructive-route`, `record-fault-readers`, plus `record-fault-truth`/`record-wiring` | — | DONE |
+| 6 | **Re-verify every mutant anchored on `cmd/scd/main.go`'s two calls** — `--verify-applies` on the four `record-fault-*` units + `record-wiring`. `r93` re-anchored 5 `G-RTR-b` mutants on the CALL *because this fix was coming*; that must be measured, not assumed | — | DONE |
+| 7 | `REPORT-24REC-P16-terminal-claim.md` + `## HOLES` | — | DONE |
+
+### §3.0 OUTCOME — all seven done, commit `654f3c4a` (product) + this file
+
+`G-TRM-b` GREEN, **SILENT on all three members** (no channel asserts terminality); `G-TRM-a` still drives the
+act every run. Five neighbours green at `-p 1`. **14 mutants EXECUTED red** on the edited file — 8/8
+`record-fault-retraction` (the five `r93` re-anchored on the CALL *for this edit*, holding), 6/6
+`record-fault-readers` — `--exam-residue` rc=0 after each. **Tree-wide rot sweep: `--verify-applies` over all
+88 units with a `mutants/` dir ⇒ ZERO ROT**, tree clean afterwards. Report:
+`REPORT-24REC-P16-terminal-claim.md`, six holes, of which **HOLE 3 (the ungraded box-configuration axis /
+armed `zeroize`) is new and is the cheapest high-value probe I can hand over.**
 
 ### §3.1 ANCHORS THIS EDIT MUST NOT ROT — counted before editing, re-counted after
 

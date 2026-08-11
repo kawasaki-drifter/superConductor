@@ -35,7 +35,9 @@ re-run after the repair: `ok superconductor/gates/sealed-exit-seam 81.803s`. Inc
 
 ### ✅ AND `24EXAM-P1`'s ENFORCEMENT HALF IS LIVE AND IT WORKED — RECORD THIS, IT IS LISTED AS OPEN
 
-`MEMORY`/`OPEN-FINDINGS` still carry *"the enforcement half is the work."* **It landed** (`7e7d600e`,
+`OPEN-FINDINGS`'s live `24EXAM-P1` row still reads *"enforced by no hook, no gate, no pre-commit"* and is
+**`OPEN · OPERATOR`**, and `REPORT-EXAM-RESIDUE-g-rbk-b-2026-08-10.md` still closes with *"the enforcement
+half is the work."* **Both are stale: it landed** (`7e7d600e`,
 hardened at `e8d062ca`; `core.hooksPath = scripts/git-hooks`). **It refused my repair commit** — correctly,
 loudly, with the four-step remedy in the refusal text — and I completed it with `--no-verify`, which is the
 path the hook itself prints. The third incident's lesson was *"the detector worked and nothing ran it."*

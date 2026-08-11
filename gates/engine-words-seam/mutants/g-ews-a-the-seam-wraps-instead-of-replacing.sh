@@ -27,6 +27,29 @@
 set -eu
 f=services/knowledge/engine_words.go
 
+# ⭐ RE-AUTHORED 2026-08-11 (REVIEW-r84). ROT CLASS: **A FIXTURE-SCALED CONSTANT**, and it is the reviewer's.
+# The over-apply checks below used to read `grep -cF 'withheldEngineWords(' store.go -ne 4`. `43c5e069`
+# (the 24SPILL-P47 fix) installed a FIFTH seam call site at `store.go:227` — a legitimate widening of exactly
+# the class this unit exists to enforce — and this mutant ROTTED, silently, in the same commit that made the
+# property stronger. It then survived a seven-mutant pass, a repair and an acceptance unnoticed (H-b85-2).
+# ⭐ A COUNT OF A PRODUCT IDIOM IS AN ASSERTION THAT THE IDIOM WILL NEVER BE USED AGAIN, and every law this
+# family has earned — *give the class one home*, *a fix at one site is a hypothesis about a class* — is an
+# instruction to use it again. Bumping 4 to 5 would re-arm the trap for the sixth call site.
+# THE REPAIR IS THE PROPERTY THE CONSTANT WAS STANDING IN FOR: this mutant edits engine_words.go and NOTHING
+# ELSE, so the honest question is not *how many* call sites there are but whether THIS MUTATION DISTURBED
+# THEM — asked of the files themselves, against HEAD, with no number in it at all.
+# ⚠️ AND THE FLOOR IS NOT DECORATION: `git diff --quiet` over a file with zero call sites passes, so a
+# refactor that moved the seam out of store.go entirely would leave this check green while asserting nothing.
+# The floor is what makes the undisturbed-ness mean something. It is a `>= 1`, never an `== N`.
+sites_store="$(grep -cF 'withheldEngineWords(' services/knowledge/store.go)"
+sites_chain="$(grep -cF 'withheldEngineWords(' services/knowledge/record_chain.go)"
+if [ "${sites_store}" -lt 1 ] || [ "${sites_chain}" -lt 1 ]; then
+    echo "g-ews-a-the-seam-wraps-instead-of-replacing: the seam is installed at ${sites_store} site(s) in" >&2
+    echo "    store.go and ${sites_chain} in record_chain.go. With none in a file, 'this mutation left the" >&2
+    echo "    call sites undisturbed' is a claim about nothing. Re-author against the current shape." >&2
+    exit 1
+fi
+
 old="$(mktemp)"
 new="$(mktemp)"
 trap 'rm -f "${old}" "${new}"' EXIT INT TERM
@@ -93,13 +116,11 @@ if ! grep -qF 'if !speaksForTheEngine(err) {' "${f}"; then
     echo "    turn the seam into a blanket as well." >&2
     exit 1
 fi
-if [ "$(grep -cF 'withheldEngineWords(' services/knowledge/store.go)" -ne 4 ]; then
-    echo "g-ews-a-the-seam-wraps-instead-of-replacing: store.go's four seam call sites were disturbed." >&2
-    exit 1
-fi
-if [ "$(grep -cF 'withheldEngineWords(' services/knowledge/record_chain.go)" -ne 2 ]; then
-    echo "g-ews-a-the-seam-wraps-instead-of-replacing: record_chain.go's two seam call sites were" >&2
-    echo "    disturbed." >&2
+if ! git diff --quiet HEAD -- services/knowledge/store.go services/knowledge/record_chain.go; then
+    echo "g-ews-a-the-seam-wraps-instead-of-replacing: the seam's call sites were disturbed — this mutant" >&2
+    echo "    edits engine_words.go and nothing else, so a red must be about the RENDERING and not about a" >&2
+    echo "    call site that came off. Changed:" >&2
+    git diff --name-only HEAD -- services/knowledge/store.go services/knowledge/record_chain.go >&2
     exit 1
 fi
 # ⚠️ A RED FROM A BUILD FAILURE IS INDISTINGUISHABLE FROM A RED FROM THE GATE (REVIEW-r75's law).

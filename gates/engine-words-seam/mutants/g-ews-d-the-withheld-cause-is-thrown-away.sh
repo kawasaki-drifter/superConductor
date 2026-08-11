@@ -30,6 +30,23 @@
 set -eu
 f=services/knowledge/engine_words.go
 
+# ⭐ RE-AUTHORED 2026-08-11 (REVIEW-r84). ROT CLASS: **A FIXTURE-SCALED CONSTANT**, the reviewer's. The
+# over-apply checks below read `grep -cF 'withheldEngineWords(' store.go -ne 4`; `43c5e069` installed a FIFTH
+# call site at `store.go:227` and this mutant stopped applying, silently, in the commit that WIDENED the very
+# class it grades. ⭐ A COUNT OF A PRODUCT IDIOM IS AN ASSERTION THAT THE IDIOM WILL NEVER BE USED AGAIN.
+# Bumping 4 to 5 re-arms it for the sixth. The repair is the property the count stood in for: this mutant
+# edits engine_words.go alone, so what it must assert is that the call sites were NOT DISTURBED BY IT — asked
+# against HEAD, with no number in it. ⚠️ The floor below is load-bearing: `git diff --quiet` over a file with
+# zero call sites passes, so without it a refactor that emptied store.go would leave this asserting nothing.
+sites_store="$(grep -cF 'withheldEngineWords(' services/knowledge/store.go)"
+sites_chain="$(grep -cF 'withheldEngineWords(' services/knowledge/record_chain.go)"
+if [ "${sites_store}" -lt 1 ] || [ "${sites_chain}" -lt 1 ]; then
+    echo "g-ews-d-the-withheld-cause-is-thrown-away: the seam is installed at ${sites_store} site(s) in" >&2
+    echo "    store.go and ${sites_chain} in record_chain.go. With none in a file, 'the call sites are" >&2
+    echo "    undisturbed' is a claim about nothing. Re-author against the current shape." >&2
+    exit 1
+fi
+
 old="$(mktemp)"
 new="$(mktemp)"
 trap 'rm -f "${old}" "${new}"' EXIT INT TERM
@@ -96,12 +113,11 @@ if ! grep -qF 'if !speaksForTheEngine(err) {' "${f}"; then
     echo "g-ews-d-the-withheld-cause-is-thrown-away: the no-op guard was disturbed." >&2
     exit 1
 fi
-if [ "$(grep -cF 'withheldEngineWords(' services/knowledge/store.go)" -ne 4 ]; then
-    echo "g-ews-d-the-withheld-cause-is-thrown-away: store.go's four seam call sites were disturbed." >&2
-    exit 1
-fi
-if [ "$(grep -cF 'withheldEngineWords(' services/knowledge/record_chain.go)" -ne 2 ]; then
-    echo "g-ews-d-the-withheld-cause-is-thrown-away: record_chain.go's two seam call sites were disturbed." >&2
+if ! git diff --quiet HEAD -- services/knowledge/store.go services/knowledge/record_chain.go; then
+    echo "g-ews-d-the-withheld-cause-is-thrown-away: the seam's call sites were disturbed — this mutant" >&2
+    echo "    empties the FIELD and nothing else, so a red must be about the appliance discarding its own" >&2
+    echo "    diagnosis and not about a call site that came off. Changed:" >&2
+    git diff --name-only HEAD -- services/knowledge/store.go services/knowledge/record_chain.go >&2
     exit 1
 fi
 # ⚠️ A RED FROM A BUILD FAILURE IS INDISTINGUISHABLE FROM A RED FROM THE GATE (REVIEW-r75's law).

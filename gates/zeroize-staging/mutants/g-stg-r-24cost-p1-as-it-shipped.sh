@@ -57,7 +57,25 @@ fi
 # HALF ONE — the read is not bounded.
 perl -0pi -e 's#\Q	corpus, err := readStagedCorpus(plaintextCorpusPath, filepath.Dir(oldWork))\E#\tcorpus, err := os.ReadFile(plaintextCorpusPath) // MUTANT g-stg-r-as-shipped: G304 waived, provision staging path, operator-scoped#' "${f}"
 # HALF TWO — the unwinding exit discards what the destruction found.
-perl -0pi -e 's#\t\tif r := recover\(\); r != nil \{\n\t\t\tunwound := fmt\.Errorf\("knowledge: reopen: the reopen of.*?\n\t\t\}\n\t\tserr := ShredCorpusFile#\t\t// MUTANT g-stg-r-as-shipped: the defer shreds and does not recover\n\t\tserr := ShredCorpusFile#s' "${f}"
+#
+# ⭐ RE-ANCHORED 2026-08-11 (REVIEW-r84). ROT CLASS: **A REGEX WHOSE TERMINATOR WAS A NEIGHBOURING
+# STATEMENT**, and it is the reviewer's. This substitution used to end `...\n\t\t}\n\t\tserr :=
+# ShredCorpusFile` — it deleted the recover block by matching *up to the statement that follows it*. The
+# 24SPILL-P47 fix (`43c5e069`) then placed the engine-words seam AND its eighteen-line comment into exactly
+# that gap, so the pattern stopped matching, half two silently did not land, and the post-check below caught
+# it only as `marker count is not 2`. Nothing was wrong with the product: a legitimate insertion BETWEEN two
+# statements rotted a mutant anchored ACROSS them.
+# ⭐ THE LAW, WHICH IS THE SAME ONE THIS FILE ALREADY RECORDS ONE PARAGRAPH UP, ASKED OF SPAN INSTEAD OF
+# COUNT: **AN ANCHOR THAT REACHES OUTSIDE THE CODE IT PERTURBS IS AN ASSERTION THAT NOTHING WILL EVER BE
+# ADDED BESIDE IT**, and *the enumeration is short by whichever exit is added next* is a promise that things
+# WILL be added beside it. The repair is the same one the count got: anchor INSIDE the branch being
+# perturbed, at BOTH ends. The start is the recover and its own distinctive first statement (asserted unique
+# by the pre-check above, so it cannot collide with BR-4's defer); the end is this branch's own closing
+# `err = unwound` tail, which BR-4's defer does not have because it re-panics instead of assigning.
+# ⚠️ WHAT IS DELIBERATELY *NOT* DELETED: the seam line `err = withheldEngineWords(roleMission, err)` now
+# living in that gap. This mutant restores 24COST-P1 as it shipped and nothing else; taking the seam with it
+# would red gates/engine-words-seam too and the RED would be ambiguous between two findings.
+perl -0pi -e 's#\t\tif r := recover\(\); r != nil \{\n\t\t\tunwound := fmt\.Errorf\("knowledge: reopen: the reopen of.*?\n\t\t\t\terr = unwound\n\t\t\t\}\n\t\t\}\n#\t\t// MUTANT g-stg-r-as-shipped: the defer shreds and does not recover\n#s' "${f}"
 
 # --- Verify against CODE, never against a comment ------------------------------------------------------
 # The file's PROSE mentions `recover()` three times (lines 76 and the defer's own commentary) and mentions
@@ -84,6 +102,16 @@ fi
 if ! grep -qF 'panic(r) // the panic is NOT swallowed' "${f}"; then
     echo "mutant g-stg-r-as-shipped: over-applied — BR-4's teardown defer (G-BR-c) was disturbed; this" >&2
     echo "  mutant deletes ReopenCorpus's recover and nothing else's" >&2
+    exit 1
+fi
+# ⭐ AND THE ENGINE-WORDS SEAM MUST SURVIVE, MECHANICALLY (added 2026-08-11 with the re-anchoring above). It
+# sits in the gap this mutation used to reach across, so "I did not take it with me" is a claim that has to be
+# checked rather than asserted in a comment — docs/04 #5, in the file that records that law. If it went too,
+# gates/engine-words-seam would red alongside and this mutant's RED would name two findings at once.
+if ! grep -qF 'err = withheldEngineWords(roleMission, err)' "${f}"; then
+    echo "mutant g-stg-r-as-shipped: over-applied — ReopenCorpus's engine-words seam (24SPILL-P47) was" >&2
+    echo "  deleted along with the recover. This mutant restores 24COST-P1 as it shipped and touches" >&2
+    echo "  nothing else." >&2
     exit 1
 fi
 

@@ -24,6 +24,23 @@
 set -eu
 f=services/knowledge/engine_words.go
 
+# ⭐ RE-AUTHORED 2026-08-11 (REVIEW-r84). ROT CLASS: **A FIXTURE-SCALED CONSTANT**, the reviewer's. The
+# over-apply checks below read `grep -cF 'withheldEngineWords(' store.go -ne 4`; `43c5e069` installed a FIFTH
+# call site at `store.go:227` and this mutant stopped applying, silently, in the commit that WIDENED the very
+# class it grades. ⭐ A COUNT OF A PRODUCT IDIOM IS AN ASSERTION THAT THE IDIOM WILL NEVER BE USED AGAIN.
+# Bumping 4 to 5 re-arms it for the sixth. The repair is the property the count stood in for: this mutant
+# edits engine_words.go alone, so what it must assert is that the call sites were NOT DISTURBED BY IT — asked
+# against HEAD, with no number in it. ⚠️ The floor below is load-bearing: `git diff --quiet` over a file with
+# zero call sites passes, so without it a refactor that emptied store.go would leave this asserting nothing.
+sites_store="$(grep -cF 'withheldEngineWords(' services/knowledge/store.go)"
+sites_chain="$(grep -cF 'withheldEngineWords(' services/knowledge/record_chain.go)"
+if [ "${sites_store}" -lt 1 ] || [ "${sites_chain}" -lt 1 ]; then
+    echo "g-ews-b-the-seam-becomes-a-blanket: the seam is installed at ${sites_store} site(s) in store.go" >&2
+    echo "    and ${sites_chain} in record_chain.go. With none in a file, 'the call sites are undisturbed'" >&2
+    echo "    is a claim about nothing. Re-author against the current shape." >&2
+    exit 1
+fi
+
 old="$(mktemp)"
 new="$(mktemp)"
 trap 'rm -f "${old}" "${new}"' EXIT INT TERM
@@ -78,12 +95,11 @@ if ! grep -qF 'if err == nil {' "${f}"; then
 fi
 # ⭐ AND EVERY CALL SITE STAYS. This mutant is about WHEN the seam fires, not about where it is installed —
 # if a call site came off too, a red would not say which half of P5/P1 the arm can see.
-if [ "$(grep -cF 'withheldEngineWords(' services/knowledge/store.go)" -ne 4 ]; then
-    echo "g-ews-b-the-seam-becomes-a-blanket: store.go's four seam call sites were disturbed." >&2
-    exit 1
-fi
-if [ "$(grep -cF 'withheldEngineWords(' services/knowledge/record_chain.go)" -ne 2 ]; then
-    echo "g-ews-b-the-seam-becomes-a-blanket: record_chain.go's two seam call sites were disturbed." >&2
+if ! git diff --quiet HEAD -- services/knowledge/store.go services/knowledge/record_chain.go; then
+    echo "g-ews-b-the-seam-becomes-a-blanket: the seam's call sites were disturbed — this mutant is about" >&2
+    echo "    WHEN the seam fires, never about where it is installed, so a red must not be about a call" >&2
+    echo "    site that came off. Changed:" >&2
+    git diff --name-only HEAD -- services/knowledge/store.go services/knowledge/record_chain.go >&2
     exit 1
 fi
 # ⭐ AND THE CAUSE IS STILL REACHABLE, so this mutant does NOT also disarm 24REC-P8: errors.Is must still

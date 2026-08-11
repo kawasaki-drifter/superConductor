@@ -53,7 +53,18 @@ o="services/knowledge/sealed_open.go"
 # Anchored on the SITE — the whole refusal block, matched as one unit. NOT a count of
 # `derr := detachOnFailure()`: there are THREE of them and they are meant to be three, so a count would
 # assert the enumeration never grows, which is the very thing this mutant exists to say cannot be asserted.
-if [ "$(grep -cF 'func OpenSealed(sealedPath string, dek []byte, missionID string, scratchSizeMB int) (*SealedStore, error) {' "${o}")" != "1" ]; then
+# ⭐ RE-AUTHORED 2026-08-11 (REVIEW-r84). ROT CLASS: **AN ANCHOR ON A NEIGHBOURING DECLARATION RATHER THAN ON
+# THE MUTATED CODE.** This read
+#     `func OpenSealed(sealedPath string, dek []byte, missionID string, scratchSizeMB int) (*SealedStore, error) {`
+# and `43c5e069` (the 24SPILL-P47 fix) changed the RETURN LIST to `(ss *SealedStore, err error)` — named
+# returns, which is precisely what the engine-words seam's top-level defer needs in order to rewrite `err` on
+# every exit. A legitimate, in-scope strengthening rotted this mutant, and nothing in four subsequent passes
+# noticed (H-b85-2). ⭐ THE MUTATION DOES NOT TOUCH THE SIGNATURE — it edits one refusal block in the body —
+# so pinning the return list made this mutant hostage to a line it has no opinion about. What it must assert
+# is that there is exactly ONE `OpenSealed` and that its PARAMETERS (the frozen call contract, 19 call sites)
+# are the ones this mutant reasons about. The load-bearing anchor was always the next check: the refusal
+# block itself, byte-exact, unchanged below.
+if [ "$(grep -cF 'func OpenSealed(sealedPath string, dek []byte, missionID string, scratchSizeMB int)' "${o}")" != "1" ]; then
     echo "mutant g-br-g-exit-without-teardown: OpenSealed is not where this mutant expects it — it has" >&2
     echo "  ROTTED against the source it targets; re-author it" >&2
     exit 1

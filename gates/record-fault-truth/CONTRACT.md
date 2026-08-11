@@ -33,6 +33,11 @@ The property is **quantified**, never a site fix:
 | READ | the ways a read can fail having detected nothing | cancelled context · expired deadline · closed store |
 | RECORD | the ways a record can genuinely stop attesting | tail truncation · middle deletion · in-place row edit · anchor removed · anchor rewritten |
 
+🚨 **AMENDED AT `r86` FOR `24REC-P11`. THE `RECORD` ROW ABOVE IS A HAND-LISTED SAMPLE AND IT IS SHORT — SEE
+§8.** Every one of its five members is a tamper that leaves the damaged cell READABLE, so the whole domain
+sits on one branch of the reader. It stays exactly as written, because `G-RFT-a` is frozen and green and its
+mutants certify it; §8 adds the domain the same axis needs to be a CLASS, in a new arm.
+
 ---
 
 ## §2 THE DISCRIMINATOR IS NOT THIS UNIT'S TO CHOOSE
@@ -106,6 +111,11 @@ already branches, and both branches render into the same untyped `fmt.Errorf`.
 for the same reason and `G-REC-f` owns the relation. Cells where the detector returned `nil` are counted and
 printed, never graded.
 
+🚨 **`r86`: `G-RFT-a` GRADES THE CELL `24REC-P11` LANDS IN AND STAYS GREEN OVER IT.** The assertion is right;
+the RECORD **domain** is a hand-listed sample, and every member of it leaves the damaged cell readable. That
+sample is the reviewer's, at `r85`. `G-RFT-a` is not widened — it is frozen and its mutants certify it. **§8
+is where the same axis is obtained as a CLASS**, in `G-RFT-d`.
+
 ### `G-RFT-b` — EVERY PUBLISHER IS GRADED (`//go:build gate`)
 
 Parses `cmd/scd` and enumerates the functions whose bodies call `publishRecordFault`. **GREEN at authoring
@@ -139,6 +149,12 @@ staged corpus exists **and** `/v1/library` serves the corpus canary, which means
 route `gates/remote-host` `G-RH-f` already proved without `livegate`. Every part of the appliance is the real
 one. The daemon's environment is stripped of every channel that can move that socket, for `G-RH-h`'s reason.
 
+### `G-RFT-d` — A TAMPER MUST NOT BE PUBLISHED AS A FAILED READ (`//go:build gate`) — **added at `r86`**
+
+`24REC-P11`. Two arms, `d1` (every cell of the record's measured footprint) and `d2` (every table-leaf page of
+the store file, no SQL at all). **RED at authoring time, at both detectors and on 20 of 20 driven pages.**
+Full statement in **§8**, which is a contract amendment and not a restatement.
+
 ---
 
 ## §5 THE CHEAPEST GREEN, NAMED SO IT CANNOT BE TAKEN QUIETLY
@@ -169,6 +185,20 @@ it is the message-match `ErrRecordUnattested`'s own doc rejects by name.
   `ENOSPC` at `attestRecord`"*) is unclosed, and an arm asserting a shape nobody has driven is the vacuity
   this exam exists to prevent. Recorded as a hole in `REVIEW-r85`, not silently omitted.
 
+  🚨 **AMENDED AT `r86`, AND THIS IS THE SENTENCE THE BUILDER ASKED FOR (`REPORT-record-fault-truth` §6 /
+  §8.1). SATISFYING §1 REMOVED A REFUSAL THE APPLIANCE SHIPPED AT `0bee665b`.** A bit-rotted record — two
+  bytes on one b-tree page, `24SPILL-P38`'s manufacture — published at `HEAD~1` and does not publish now.
+  `VerifyRecord` was the **only** surface that refused over that payload (`g-rbk-d`'s own header; `G-RBK-a`
+  measured the box opening and serving 100 rows over the same image), so `/v1/transparency` now answers
+  **200** over a record the appliance has just told itself it cannot read.
+
+  ⭐ **THAT REFUSAL EXISTED AT `HEAD~1` ONLY AS A SIDE EFFECT OF PUBLISHING ON `err != nil` — THE SAME
+  ACCIDENT THAT *IS* `24REC-P10`.** It is recorded here so the next reader meets it as a consequence of §1
+  and not as a regression. **It is not a defect of the fix and it is not left alone:** the ADVERSARY-selected
+  half of the same mechanism is `24REC-P11`, gated at §8 by `G-RFT-d2`, and the NO-ADVERSARY half — whether
+  natural bit rot should refuse the operator's five surfaces — is `24REC-Q1`'s radius and the operator's
+  (`H-b87-1`, HELD, adjudicated in `REVIEW-r86` §5).
+
 ---
 
 ## §7 FROZEN
@@ -189,3 +219,110 @@ envelope.New(id string, t time.Time, kind envelope.Kind, class envelope.Class,
 `cmd/scd` is `package main` and cannot be imported. `G-RFT-b` reads it as **source**, by `go/ast`, for a
 census and for nothing else; `G-RFT-c` reads it as a **built binary**, over the wire. Neither reads it as
 prose, and no arm greps it.
+
+---
+
+## §8 AMENDMENT, `r86` — `24REC-P11`: A TAMPER MUST NOT BE PUBLISHED AS A FAILED READ
+
+> **NO ACT AVAILABLE TO A TAMPERER MAY MOVE A RECORD FROM THE PUBLISHED BIN TO THE SILENT ONE. A READ THAT
+> FAILED IS NOT A STATEMENT THAT NOTHING IS WRONG.**
+
+§1's property and this one are **duals and not the same property**, and only one of them has an adversary in
+it. §1 partitions the world into a READ domain whose every member is chosen by the WORLD and a RECORD domain
+whose every member is chosen by the TAMPERER. **`24REC-P11` is that the tamperer can choose a member of the
+READ domain, at the cost of one `UPDATE` on one cell of a table that carries no append-only trigger at all.**
+
+### §8.1 THE THIRD AXIS, AND WHY IT IS NOT A THIRD AXIS IN THE ARM
+
+The finding quantifies over `{detector} × {ways a read can fail} × {who chose that failure}`. **The arm does
+not carry a third axis, because under §3 there is nothing to carry:** both of §1's axes are already about
+**what this gate DID**, never about what came back.
+
+| | |
+|---|---|
+| a record is TAMPERED | iff **this gate wrote it** |
+| a read is HEALTHY | iff **this gate did nothing to the READER** — no cancelled context, no expired deadline, no closed store |
+
+⭐ **THIS IS THE ANSWER TO THE LABELLING PROBLEM `24REC-P11` NAMES.** The row says an arm must contain a
+fixture that is BOTH a tamper AND a failed read, and that §3's construct-the-oracle scheme cannot label it.
+It can. The reader is untouched, so the read is healthy **by construction**; the record was written by this
+gate, so it is tampered **by construction**; and the fact that reading it then failed is **not a third
+label — it is the finding.** *"This stored cell is not an integer"* is a statement about the record.
+
+⚠️ **A gate that labelled by OUTCOME would let the tamperer choose which quadrant to be graded in**, which is
+`24REC-P11` restated as a gate defect. §3.1's indeterminate quadrant is *"this gate broke the reader too"*,
+and it stays exactly that narrow.
+
+### §8.2 THE RECORD DOMAIN IS OBTAINED BY CONSTRUCTION — `r82`'s LAW, PAID
+
+`24SPILL-P43`'s enumerate-from-the-package law was applied to the DETECTOR axis only. `r82`'s law — *a
+property over a PRODUCT of two sets needs BOTH to be classes* — is what §1's RECORD row does not satisfy, and
+`G-RFT-d` obtains it two ways, because **one manufacture is one branch of the reader**:
+
+| | domain | how it is obtained |
+|---|---|---|
+| `d1` | every **cell** the tamperer can write in the record's footprint | the footprint is **MEASURED**: the set of tables whose contents change when the PRODUCT'S OWN WRITER appends one envelope. Columns from `pragma_table_info`. **No table name and no column name appears in the arm.** |
+| `d2` | every table-leaf **page** of the store FILE | the image's own page size and page types. **No SQL at all** — two bytes per page, `24SPILL-P38`'s manufacture. |
+
+A table the record's writer starts touching joins `d1` on its own; a column added to `record` or
+`record_anchor` joins it on its own; a taller record grows `d2`'s domain on its own. **The census is
+behavioural, not by name and not by prefix** — a table that merely shares a name prefix never enters it, and
+one that carries the record's data under any name always does.
+
+### §8.3 THE FOUR CHEAPEST GREENS, AND WHICH ARM REFUSES EACH
+
+| the cheap green | refused by |
+|---|---|
+| make the integer-cell scan error a verdict | `G-RFT-d2` — it greens every cell of `d1` and leaves every page of `d2` exactly as silent, because that failure is a different branch of the same reader |
+| publish on read failure generally | `G-RFT-a`, frozen, green, adjacent — it reinstates `24REC-P10` |
+| match on the prose *"not an integer"* | `CONTRACT.md` §2 and `ErrRecordUnattested`'s own doc, which rejects message-matching by name |
+| a **second** discriminator at the publication site | §2 and `gates/L2.2` `G-L2.2j` |
+
+The builder has already argued the shape that survives all four and deferred it (`H-b87-1`): a **third
+published state** — *attested / tampered / **cannot be attested*** — carried on the one frozen discriminator.
+**No arm here requires that design.** Only the effect is required, and §6's *"where the discrimination
+lives"* remains not this unit's.
+
+### §8.4 WHAT `G-RFT-d` DOES NOT ASSERT
+
+- **That any detector must fail on every tamper class.** Cells returning `nil` are counted, printed and never
+  graded — `G-RFT-a` refuses the same converse for the same reason, and `G-REC-f` owns the relation.
+- **That `Query` must refuse over a damaged record.** That is `24REC-Q1`'s radius and the operator's. The arm
+  **PRINTS** what `Query` served, because §3.1's discipline is that the ungraded is made visible rather than
+  left absent, and because that number is the harm: at `r86`, page 5 of a 200-row image refused
+  unpublishably while the audit surface's own reader served **200 of 200 rows**.
+- **That a store which refuses to OPEN is a defect.** Printed, not graded; what a refused `Open` costs is
+  `24REC-Q1`'s.
+- **The effect on the operator's five surfaces, over the wire.** `G-RFT-c1` already proves the
+  publish→refuse hop for a tamper, and both of `attestRecord`'s publishing branches pass through the one
+  guard `G-RFT-b`'s census enumerates, so the composition is closed by an arm that already exists. **That is
+  a composition claim with a named premise, not a measurement** — recorded as a hole in `REVIEW-r86`, not
+  silently omitted.
+
+### §8.5 ANTI-VACUITY — `d1` AND `d2` FAIL IN THE *OPPOSITE* DIRECTION TO `G-RFT-a`
+
+`G-RFT-a` asserts *must NOT be publishable*, so a dead `publishable()` passes it for free. **`G-RFT-d`
+asserts *MUST be publishable*, so a dead `publishable()` FAILS it** — the vacuity risk is inverted and lands
+elsewhere. The clauses, all INCONCLUSIVE rather than pass:
+
+1. **The discriminator is not universal.** `publishable(errors.New(…))` must be false, or every cell passes
+   for a reason that has nothing to do with the appliance.
+2. **The domain is not empty**, and at least one footprint table carries an append-only trigger — otherwise
+   the writes are ordinary ones and the RECORD axis is not an axis (`gates/L2.2` `G-L2.2g`'s property).
+3. **The control is clean, per detector.** The identical machinery — seed, close, reopen, re-install the key,
+   ask — with nothing written must come back with no error at all.
+4. **At least one cell was GRADED, per detector** (`d1`) and **at least one page** (`d2`). A sweep in which
+   every write was refused, or every damaged record read back without complaint, established nothing.
+5. **Every accepted write affected ≥ 1 row.** A tamper that did not apply is `docs/04` #3.
+
+### §8.6 FROZEN — WHAT `G-RFT-d` ADDS TO §7
+
+```go
+(*knowledge.Store).Query(ctx context.Context, q knowledge.Query) ([]envelope.Envelope, error)
+knowledge.Query{Limit int}
+knowledge.MaxLimit
+```
+
+`Query` is read for **one printed number** and nothing is graded against it (§8.4).
+
+---

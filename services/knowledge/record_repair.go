@@ -45,6 +45,8 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"io/fs"
+	"os"
 )
 
 // RecordAnchorRepair is what one invocation established, so the operator running it is TOLD rather than left
@@ -98,6 +100,23 @@ func RepairRecordAnchor(ctx context.Context, storePath string) (out RecordAnchor
 	defer func() { err = withheldEngineWords(roleRecord, err) }()
 	out = RecordAnchorRepair{StorePath: storePath}
 
+	// ⭐⭐ THE SUBJECT OF THE VERDICT MUST HAVE EXISTED BEFORE THIS INVOCATION OPENED IT — and it is asked
+	// HERE, above the open, because that is the only place it can be asked (24REC-P17,
+	// gates/record-fault-performable-act §1.1, G-PRF-e).
+	//
+	// Open's contract is "opens (CREATING IF ABSENT) the one file": it initialises the whole schema, the
+	// append-only triggers and a genesis row. An empty store minted one line up honestly attests, so every
+	// question below it — including the refusal ladder that guards against minting an ANCHOR over surviving
+	// rows — is being asked about this invocation's own handiwork. ⚠️ A GUARD PLACED BELOW THE BRANCH THAT
+	// PERFORMS THE ACT IT FORBIDS IS NOT A GUARD.
+	//
+	// ⭐ AND THE FIX IS PLACEMENT, NOT A NEW OPENER. Open's create-if-absent is CORRECT on the boot path —
+	// a box provisioning its first store depends on it — so it is not touched. The obligation is this ACT's:
+	// an act invoked to adjudicate an existing record has no business creating one.
+	if xerr := storeFileMustAlreadyExist(storePath); xerr != nil {
+		return out, xerr
+	}
+
 	s, err := Open(storePath)
 	if err != nil {
 		return out, fmt.Errorf("this act could not open the appliance's store at %q: %w", storePath, err)
@@ -107,10 +126,22 @@ func RepairRecordAnchor(ctx context.Context, storePath string) (out RecordAnchor
 	// NOTHING TO DO IS A DONE STATE, AND IT IS ASKED FIRST. The act is printed on both channels, so it is
 	// run more than once by anyone who does what they were told; a second run over a record that attests
 	// must exit 0 saying so, or the operator's second reading of their own screen contradicts the first.
+	//
+	// ⭐ AND WHAT IT SAYS IS A VERDICT ABOUT A FILE, SO IT IS PHRASED AS ONE (24REC-P17 P2). This invocation
+	// was handed a path and adjudicated what was at it. It cannot establish that the path is the store the
+	// appliance the operator is recovering actually serves — nothing here links a file to a box — so a
+	// sentence asserting that THE APPLIANCE's record has been put right is a claim this act does not hold,
+	// at the one surface an operator cannot check (docs/00 §3). It names the file, gives the operator the
+	// other reading, and keeps the act.
 	if verr := s.VerifyRecord(ctx); verr == nil {
-		out.Note = "nothing to do — this store's record attests as it stands. If the appliance is still " +
-			"refusing its surfaces, it has not looked at the record since it was put right: RESTART it. " +
-			"(This appliance puts the record to the question only where a store becomes the store it serves.)"
+		out.Note = fmt.Sprintf("nothing to do — the record in the store file at %q attests as it stands, and "+
+			"this act has written nothing to it. THAT IS A VERDICT ABOUT THAT FILE AND NOTHING MORE: this "+
+			"invocation adjudicated the path it was handed, and it cannot tell whether that path is the store "+
+			"the appliance you are recovering serves. So if that appliance is still refusing its surfaces, "+
+			"either this is not the file it serves — check the path against the one it printed you — or it "+
+			"has not looked at THIS record since it was put right, in which case RESTART it and read the "+
+			"surface again. (This appliance puts the record to the question only where a store becomes the "+
+			"store it serves.)", storePath)
 		return out, nil
 	}
 
@@ -204,6 +235,67 @@ func RepairRecordAnchor(ctx context.Context, storePath string) (out RecordAnchor
 		"authentication tag and tail are exactly the bytes it carried before this act ran, and they are what "+
 		"proved the value. The record now attests", walk.rows)
 	return out, nil
+}
+
+// storeFileMustAlreadyExist is 24REC-P17's whole discharge, and everything about it is in WHERE IT IS CALLED
+// FROM: the first statement of the act, above Open.
+//
+// ⭐⭐ AN ACT THAT CAN CREATE THE ARTEFACT IT ADJUDICATES CANNOT REPORT ON IT. Measured on the shipped binary
+// before this guard existed: `scd -repair-record-anchor <path that names nothing>` created a 57344-byte
+// fully-formed store there, asked its own creation whether it attested, was told yes, printed "nothing to do
+// … RESTART it" and exited 0. On a box whose store had genuinely been lost, that is the appliance certifying
+// the mission it just failed to notice was gone — and CONTRACT.md §5 freezes exit 0 as DONE, with an L5.6
+// Repair BUTTON as the intended caller, so no human reads the sentence underneath it.
+//
+// ⭐ IT REFUSES THE EMPTY FILE TOO, AND THAT IS THE SAME DEFECT ONE STATE OVER. SQLite treats a zero-length
+// file as a valid EMPTY database, so a bare existence check would hand Open a file it would then fill with a
+// whole schema — the act adjudicating its own handiwork again, through a path an existence check declares
+// safe. A partial write that never landed reaches exactly that state, with no actor at all
+// (RULING-H1-SCOPE-2026-08-10 (b)).
+//
+// ⚠️ AND THE LAST BRANCH IS DELIBERATELY NOT A DECLINE. A stat that fails for any other reason — a permission,
+// an I/O error, a filesystem that went away — is "this act could not run", not "this act adjudicated and
+// refused": the record may be perfectly whole and the operator's next move is different (that one is worth
+// retrying; the three above never are). ErrRecordAnchorNotRepairable is the discrimination that carries it,
+// so it must not be spent on a state that says nothing about the record.
+//
+// EVERY SENTENCE HERE IS A VERDICT ABOUT A PATH, and says so: this act cannot establish which box, if any,
+// serves the file it was pointed at (24REC-P17 P2).
+func storeFileMustAlreadyExist(storePath string) error {
+	info, serr := os.Stat(storePath)
+	switch {
+	case errors.Is(serr, fs.ErrNotExist):
+		return fmt.Errorf("%w: THERE IS NO STORE AT THAT PATH. Nothing exists at %q, so there is no record "+
+			"here for this act to adjudicate — and it has NOT created one: an act that opened this path "+
+			"would have made an empty store, asked that store whether it attested, and told you yes. Check "+
+			"the path against the one the appliance printed you: a single mistyped character, a volume that "+
+			"is not mounted, and a file moved aside all arrive here. Nothing was read and nothing was written",
+			ErrRecordAnchorNotRepairable, storePath)
+
+	case serr != nil:
+		return fmt.Errorf("this act could not establish whether anything is at %q, and it will not open a "+
+			"path it cannot say that much about — opening CREATES, so an act that guessed here could mint "+
+			"the very store it came to adjudicate. Nothing was read and nothing was written: %w",
+			storePath, serr)
+
+	case info.IsDir():
+		return fmt.Errorf("%w: what is at %q is a DIRECTORY, not this appliance's store. A store is one "+
+			"file; this act has read nothing and written nothing",
+			ErrRecordAnchorNotRepairable, storePath)
+
+	case !info.Mode().IsRegular():
+		return fmt.Errorf("%w: what is at %q is not a regular file (mode %s), so it is not a store this act "+
+			"can adjudicate. Nothing was read and nothing was written",
+			ErrRecordAnchorNotRepairable, storePath, info.Mode().String())
+
+	case info.Size() == 0:
+		return fmt.Errorf("%w: there is a file at %q and it is EMPTY — zero bytes. That is not a record: an "+
+			"empty file is an empty DATABASE, so opening it would write a whole new store into it, and this "+
+			"act would then be reporting on what it had just made. Whatever was at this path is not there "+
+			"any more — a write that never landed, or a truncation. This act has written nothing",
+			ErrRecordAnchorNotRepairable, storePath)
+	}
+	return nil
 }
 
 // readAnchorRaw reads the two anchor cells the third state does NOT damage, as stored text.

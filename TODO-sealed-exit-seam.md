@@ -26,7 +26,15 @@ Reproduced independently of the reviewer's own run, same three exits, same page 
 6. **[DONE]** Prove the class closer is not decorative — the revert experiment (see `## MEASUREMENTS`).
 7. **[DONE]** Tree-wide regression + rot: scoped gate re-runs over every unit that drives these three exits,
    `--exam-residue`, `--verify-applies` over all mutant dirs.
-8. **[DONE]** `REPORT-sealed-exit-seam-builder.md` incl. `CONTRACT` §6's four obligations and `## HOLES`.
+8. 🚨 **[WAS MARKED DONE AT `43c5e069` AND WAS NOT DONE — LANDED FOR REAL AT THIS PASS.]**
+   `REPORT-sealed-exit-seam-builder.md` incl. `CONTRACT` §6's four obligations and `## HOLES`.
+
+   **The report was in no commit, on no branch** (`git log --all --diff-filter=A -- 'REPORT-sealed-exit-seam*'`
+   → nothing), and this row said `[DONE]` in the same commit that did not contain it. The reviewer opened its
+   mutant pass at `39125e6b` with the builder's `## HOLES` missing and no way to know: clean `git status`,
+   green gate, a TODO saying done. ⭐ **A TODO IS A MEMORY AND A MEMORY CAN BE WRONG ABOUT ITS OWN
+   COMMIT** — the only honest record of what landed is what `git log` says landed. Filed as `H-b84-1`
+   (OPERATOR lane) in the report: `24EXAM-P1`'s class with no detector in it.
 
 ---
 

@@ -118,6 +118,34 @@ sentences. ⚠️ **ASSERTED AS DISTINCTNESS, NEVER AS A STRING.** No arm here p
 is observable as **collapse**, which distinctness catches and a substring does not, and pinning wording would
 be `docs/04` #3 and would rot on the next rephrase.
 
+**Q7 — AND AT EACH EXIT THE SEAM COVERS EVERY PATH OUT OF IT, NOT THE ONE THE ACT HAPPENS TO TAKE.
+🚨 ADDED AT ACCEPTANCE, AND IT IS THE ONE HOLE THE MUTANT PASS FOUND (§8 change log 2 — the reason is a
+measurement).** Every function of `services/knowledge` that calls the seam must cover its own control flow in
+one of exactly two shapes: **REGISTERED** — a `defer` at the function body's top level, registered *before*
+every return the function can take (*"whatever exit this function takes"* is a sentence only a defer can say);
+or **DELEGATED** — every return that hands back an error somebody *else* produced carries the seam itself,
+which is what the eight pre-existing wrappers are. ⚠️ **A guard the function composed out of its own
+arguments is not such a return** (`Store.Query`'s two bound checks name a caller's bad argument, read no
+database, and have nothing to withhold) — and the classifier is required to make that distinction on a source
+whose answer is written down before it is run on the product.
+
+⭐ **WHY IT IS A SEPARATE HALF AND NOT AN ARGUMENT INSIDE Q1.** Q2's census is a genuine class in the **exit**
+axis. The **return paths inside an exit** are a different axis, and this unit's fixture is a **sample of size
+one** in it: `OpenSealed` has seven returns and all thirteen damaged pages leave through
+`checkSealedMission`'s. **MEASURED — the builder's owed mutant (`CONTRACT` §6.4), applied to the tree at
+`db2dfa30`: `G-SXS-a`, `-b`, `-c` and `-d` ALL GREEN, 82.570s.** The seam is still present, at a call site,
+with the right role, replacing rather than wrapping, cause reachable — every census still counts it. What is
+gone is the **quantifier**. `24COST-P1`'s law, one axis over: *a destruction enumerated per-exit is short by
+whichever exit is added next.*
+
+⚠️ **AND THIS HALF IS OBSERVED BY PARSING, WHICH IS STATED RATHER THAN DISGUISED. THE EFFECT HAS NO DOMAIN AT
+THIS HEAD** — the other six returns of `OpenSealed` compose errors that are appliance-worded today
+(`sealed_open.go:488` is `24SPILL-P36`'s own hand-installed replacement), so an arm that *drove* them would
+assert nothing and look exactly as green (`H-b83-2`'s law). The property is **coverage of control flow**, and
+a parser is the direct observation of control flow rather than a proxy for it: the arm enumerates every
+return the function can take and asks which of them the seam is registered across. ⚠️ **What it does not
+observe is that the seam FIRES — Q5 is that half, and neither is sufficient alone.**
+
 ---
 
 ## §3 The constraints on the fix's shape
@@ -143,6 +171,16 @@ be `docs/04` #3 and would rot on the next rephrase.
    they are product constants and gating them would be a `docs/04` #3 name-check. Recorded because a fix that
    tells the operator the wrong half of their mission is unreadable is a truthfulness defect this unit would
    not see.
+
+   🚨 **FALSIFIED BY THIS UNIT'S OWN ARM, AND THE ROW IS §8 change log 3.** This clause reasoned from prover
+   113's single measured leak (`corpus_index.go`, at the boot) and generalised one page too far. `G-SXS-a`
+   then measured **three** leaking exits on one fixture and **two of them leak through `carryRecord`** —
+   *"knowledge: reopen (unsealed): carry record: carry record: read source anchor: …"* — which is the
+   **RECORD**. All three exits read **both** halves of a mission, so either single-half role is a lie on the
+   other half's page. The fix answered with a third role naming the **mission** and said so in the code;
+   **that is the correct reading and this clause is the wrong one.** ⚠️ **No arm changes** — §3.5 correctly
+   pins no role string and must not start. What is corrected is the instruction this clause gives the next
+   author.
 6. ⚠️ **AND `SealedStore.Close`'s EARLY RETURN IS NOT A LICENCE.** `sealed_open.go:547` returns before
    `detachScratch` when `Store.Close` errors. Prover 113 **CLEARED** that path as unreachable via a full
    scratch and it is not this unit's finding — but a fix that adds a new early return on the way to the seam
@@ -293,3 +331,5 @@ that is the compile-failure-is-red mechanism working, not a gate to weaken.
 | # | date | what | why |
 |---|---|---|---|
 | 1 | 2026-08-11 | Unit authored, gate first, before the fix. `G-SXS-a`/`-b`/`-c`/`-d` frozen. | `OPEN-FINDINGS` `24SPILL-P47` (MED, prover pass 113, REVIEWER lane) merged with `H-b82-4`, head of `REVIEW-r82` §6's queue. **Four reviewer decisions recorded so they can be contested.** (i) ⭐ **A NEW UNIT, NOT AN ARM ON `gates/engine-words-seam`** — §1; that unit's §5 scopes this ground out **by name** and its own §1 forbids the widening. (ii) ⭐ **THE EXIT SET IS PARSED OVER THE PACKAGE, NOT REFLECTED OVER ONE TYPE** (§2 Q2) — reflection cannot see a package-level function, and `OpenSealed` is one. (iii) ⭐ **THE SCHEMA IS A QUANTIFIED AXIS WITH A FLOOR UNDER IT** (§2 Q3) — the census alone would pass over a record-only fixture whose schema is small *and complete*, which is exactly how both existing pieces of evidence concluded the boot was clean; the floor is what reds that. (iv) ⚠️ **THE ABSOLUTE HOST PATH IS OUT, AND SAID SO** (§5) — a different property with a different fix shape, and no filed finding asks the builder for it yet. |
+| 2 | 2026-08-11 | ⭐ **`G-SXS-e` ADDED AT ACCEPTANCE, and §2 gains `Q7`.** `gates/sealed-exit-seam/g_sxs_e_the_paths_inside_an_exit_test.go`, with `mutants/g-sxs-e-the-seam-is-a-return-and-not-the-exit.sh`. | **The acceptance itself exposed the hole, which is the only condition under which a frozen unit may gain an arm** (`PROMPT-REVIEW` §4). The builder's owed mutant (`CONTRACT` §6.4, `REPORT-sealed-exit-seam-builder.md` §5) moves `OpenSealed`'s seam off the exit and onto the one return the act reaches — and **all four frozen arms are GREEN over it, measured twice: by the builder at `db2dfa30` (82.570s) and again at this acceptance.** ⭐ **THE EXITS ARE A CLASS AND THE RETURN PATHS INSIDE AN EXIT ARE A CLASS TOO**, and this unit's fixture is a sample of size one in the second axis. ⚠️ **Recorded as a reviewer decision with two contestable halves.** (i) **The instrument is a PARSER and the effect has no domain at this HEAD** — the other six returns of `OpenSealed` are appliance-worded today, so an arm that drove them would assert nothing (`H-b83-2`'s law); §2 Q7 says so rather than letting a structural check read as a driven one. (ii) **The classifier must pass a control whose answer is written down** — three covering shapes called covered and three defective shapes called uncovered — because a classifier that could not see a per-return seam would report this package clean in the same words a working one uses, which is `docs/04` #3 arriving inside the mechanism built to catch it. |
+| 3 | 2026-08-11 | 🚨 **§3.5 IS CORRECTED IN PLACE: THE ROLE IS NOT THE CORPUS'S.** The clause stays (it correctly pins no role string); a `FALSIFIED` paragraph is appended naming what falsified it. | **Falsified by this unit's own `G-SXS-a`, and the builder was right to contest it.** §3.5 reasoned from prover 113's single measured leak and generalised one page too far: two of the three exits `G-SXS-a` measured leaking leak through `carryRecord`, which is the **record**, not the corpus. All three exits read **both** halves of a mission, so either single-half role is a lie on the other half's page — the truthfulness defect §3.5 itself warns about, spelled by §3.5. The fix's third role (`roleMission`) is the correct reading. **The builder asked for this row rather than editing the contract itself, which is the separation working**: `REPORT-sealed-exit-seam-builder.md` §8, *"the reviewer lands it; a builder's pen on that file is gate-writing."* **Nothing in any arm changes.** |

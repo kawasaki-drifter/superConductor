@@ -60,6 +60,26 @@ var trmTerminalityPhrases = []string{
 	"beyond recovery",
 	"unrecoverable",
 	"no way back",
+
+	// ⭐ BROADENED AT ACCEPTANCE (REVIEW-r94 §4.1), IN THE SAFE DIRECTION THIS LIST'S OWN HEADER NAMES, AT
+	// THE BUILDER'S REQUEST (REPORT-24REC-P16 §4.1). They offered three sentences a real editor would write
+	// and asked for the set to be widened if the reviewer agreed. MEASURED against the list above rather
+	// than eyeballed: the one they were most worried about — "there is nothing more this appliance can do",
+	// which they called "very close to what a tightening edit of my own replacement would produce" — was
+	// ALREADY CAUGHT by `there is nothing more`. The other two were genuine misses, and a miss here is the
+	// INVISIBLE FALSE GREEN this unit names as its own failure mode (CONTRACT.md §8.2).
+	//
+	// ⚠️ THIS DOES NOT CLOSE THE CLASS AND MUST NOT BE READ AS CLOSING IT. A hand-written list is a SAMPLE
+	// in the SENTENCE axis (24SPILL-P46), and every phrase added is one sentence someone thought of. What
+	// makes the RED sound is that this package independently drives the act; what makes a GREEN weak is
+	// exactly this list.
+	"no act this",   // "no act this box has puts it right"
+	"beyond repair", // the neighbour of `cannot be repaired` the first list missed
+	"cannot be put right",
+	"as far as this box can take",
+	"as far as this appliance can take",
+	"nothing this box can do",
+	"nothing this appliance can do",
 }
 
 // trmClaimsTerminalityIn reads the claim out of what the appliance actually SAID, and returns the phrases

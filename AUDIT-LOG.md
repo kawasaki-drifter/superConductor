@@ -3805,3 +3805,60 @@ fail-closed reflex is mis-sized.** (3) ⭐ composition-by-effect canary plant. (
 about STATE rather than TEXT. The residual: **every probe here is a BOOT-PATH probe.** The next pass should
 stay mechanism-shaped and move from BOOT to RUNTIME (the compute jail's lifecycle, the ingest subprocess
 boundary, the record under a live reopen).
+
+2026-08-11 cca5bae6 — **PROVER PASS 125 (out-of-loop falsifier).** Delta audited `e712c373..cca5bae6` (4
+commits): r94's review round (acceptance mutants for `record-fault-terminal-claim` and
+`record-fault-destructive-route`, the `G-DRT-a` mutant replaced, the terminality vocabulary broadened) and
+b95's dry pass. **No product code changed in this delta.** Toolchain go1.26.4 darwin/arm64, macOS 26.5.1,
+real hardware, stock `/usr/bin/sqlite3`, resident `nomic-embed-text` — throwaway clone `/tmp/sc125`, daemons
+and probes under `/tmp/p125`, live tree never dirtied, torn down. **ALL VERDICTS RUN, NOT READ.**
+**1 FINDING: `24PROV-P6` (HIGH, REVIEWER, gate first).** ⭐⭐ **THE LAW: A PROGRAM RESOLVED BY A RELATIVE
+PATH IS NOT AN ARTEFACT THE APPLIANCE OWNS — IT IS WHATEVER IS THERE WHEN THE PROCESS HAPPENS TO BE STANDING
+SOMEWHERE.** I followed pass 124's own directive (BOOT → RUNTIME, the ingest subprocess boundary) and the
+finding is not about the subprocess's content but about **how the appliance finds the program at all**.
+`provision_ingest.go:82` resolves `scripts/ingest.sh` **relative to the daemon's inherited CWD**. MEASURED,
+same binary and corpus, only the box configuration varied: CWD = repo root ⇒ **200 `{"ingested":true}`**;
+CWD = anywhere else ⇒ **422 `/bin/bash: scripts/ingest.sh: No such file or directory`, exit 127**; argv
+exactly as `bundlepath.Compose` builds it ⇒ **501 `provision not configured (no staging dir)`**. **A launchd
+agent's CWD on this box is `/`** (measured with a throwaway `launchctl submit`, removed). Three
+independently fatal legs on the shipped configuration — **UNARMED** (Compose passes no staging dir),
+**UNFINDABLE** (`/scripts/ingest.sh`), **UNSHIPPED** (the `.app` embeds 4 executables + 2 plists; no
+`scripts/`, no `ingestion/`) ⇒ **the field appliance cannot ingest a corpus and cannot perform the
+destructive remedy it names to an operator with no terminal** — `24REC-P15`'s "act with no MEANS" by a
+second mechanism, untouched by b95's discharge (a). Fourth, smaller: `exit 127` (the program never ran) is
+reported through the same **422 fail-closed** path as a rejected corpus, and `opaque.Wrap` withholds bash's
+ENOENT from the log as **mission-derived** — the rule cannot tell *"the pipeline said something about your
+documents"* from *"there is no pipeline"*. Latent second-order, graded down honestly: a **different program**
+planted at the same relative path was executed and its corpus taken into custody (**200**, `/v1/library`
+serving `provenance:"UNITED NATIONS FIELD MANUAL 2026, page 7"` over forged text, 58 lines of the daemon's
+env handed to it) — needs write access to `<cwd>/scripts/ingest.sh`, **not attempted and not claimed
+reachable** under CWD `/`. ⭐ **WHY NO ARM AND NO MUTANT SEES IT:** `gates/provision`'s helper says it out
+loud — *"execCommand builds an `*exec.Cmd` rooted at dir (so `go build` and the daemon resolve the repo +
+scripts)"* — **the arm supplies the box configuration it is grading over** (pass 122's law, pointed at a
+working directory), and a mutant edits product source; it cannot reach an argv the supervisor composes or a
+CWD launchd sets. `b94`'s ungraded box-configuration axis, with a measured consequence.
+✅ **TRIPWIRES — T1 GREEN** (`seal-absence` ok 37.9s + `artefact-attestation` ok 2.8s, `-tags gate -p 1`) ·
+**T2 GREEN** (`gates/L1.2`, `-tags 'gate livegate' -p 1`, ok 6.3s) · **T3 UNREACHABLE-BY-SURFACE, re-measured
+not assumed** — `/v1/ask` answers *"verb not yet built … blocked on H-verbs-a and the LIVE inference
+binding"*, so no tier-carrying response exists to promote (last genuinely proven pass 121); ⚠️ RUN C is a
+provenance question T3's wording does not cover — **T3 guards the wire, nothing guards the ORIGIN** ·
+**T4 GREEN and NON-VACUOUS** — precondition asserted first (3 real rows through the store's writer,
+`VerifyRecord=<nil>`), then `DELETE`/`DELETE WHERE`/`UPDATE WHERE` ⇒ each `record is append-only (docs/02
+L2.2) (19)`, rows 3→3 · **T5 GREEN** — 14 routes swept unauthenticated: **13 × 401**, `/v1/status` the
+carve-out; 7 traversal shapes ⇒ **0** `root:`.
+**CLEARED:** `ingest.sh` is not itself CWD-sensitive (`root` from `$0`) — only the finding is broken · both
+refusals are honest fail-closed (staging dir empty, library `[]`, nothing half-written) · the planted corpus
+still had to satisfy the store schema (**the schema is checked, the AUTHOR is not**) · exam-residue clean at
+orientation and after every run; no `/Volumes/sc-*` before or after; no gate run concurrently with a daemon.
+**PROBE CLASSES: 5, and (1) is NEW** — (1) ⭐⭐ **THE CONFIGURATION-DIFFERENTIAL PROBE: run the same binary
+with the same flags from a DIFFERENT WORKING DIRECTORY, and with the argv the SUPERVISOR composes rather
+than the one the harness writes.** (2) ⭐ the substituted-seam probe (a different program at the sanctioned
+path — does anything verify who wrote the corpus?). (3) the shipped-artefact census (what the bundle
+contains vs what the running code expects beside it). (4) the refusal-attribution probe (can the status and
+the log tell the operator whether the input or the appliance failed?). (5) tripwire re-execution.
+⚠️ **ON MY OWN BLIND SPOT:** the BOOT→RUNTIME correction landed and class (1) is new — but note what it says
+about the previous 124 passes: **every probe this project has ever run has stood the appliance in the repo
+root, because that is where the prover works too.** The prover shares the harness's blind spot exactly. The
+residual: the same question is unasked of **every other relative path, ambient environment variable and
+inherited descriptor the daemon consumes**, and of the compute jail's lifecycle under a live re-entry, which
+I did not reach.

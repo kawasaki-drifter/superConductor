@@ -58,6 +58,30 @@ the operator's channel — that is `G-EWS-a`'s mutant, already recorded and alre
 still says *"NOT IN AN ERROR MESSAGE."* **Both halves at once: the warning survives AND the engine's words do
 not appear.** An arm that grades only the first is the mirror of the defect this unit was filed against.
 
+**P4 — STRAND PROVENANCE IS A THIRD AXIS, AND WITHOUT IT §4(b)'s POSITION RULE OVER-REPORTS.**
+**MEASURED by the builder at `258635cc`** against the product's own `speaksForTheEngine` and
+`withheldEngineWords` (`TestP48bControls_ASeamedStrandCannotSpeakForTheEngine`, and it is a measurement, not
+a reading):
+
+```
+speaksForTheEngine(engine)                       = true    (the instrument bites)
+speaksForTheEngine(applianceWarning)             = false   (it discriminates)
+speaksForTheEngine(Join(engine, warning))        = true    (P2 holds)
+speaksForTheEngine(withheldEngineWords(engine))  = FALSE
+speaksForTheEngine(Join(seamed, warning))        = FALSE
+```
+
+> ⭐⭐ **A STRAND RETURNED BY AN ALREADY-SEAMED CALLEE CAN NEVER CARRY THE ENGINE'S WORDS — THE SEAM REPLACED
+> THEM AT THAT CALLEE'S OWN RETURN. A COMPOSITION ALL OF WHOSE STRANDS COME FROM SEAMED CALLEES IS
+> POSITIONALLY EXPOSED AND DYNAMICALLY SILENT FOREVER.**
+
+So POSITION decides whether the seam *runs after* a composition; it does not decide whether the seam can ever
+**fire on** it. A composition is EXPOSED only if it is positionally exposed **AND at least one of its strands
+is produced by an UNSEAMED call.** Both conditions are parse-decidable. ⚠️ The parser **must not key methods
+by bare name**: the builder's own census could not resolve `Close` (`(*Store).Close` is seamed,
+`(*SealedStore).Close` is not) or `InstallAnchorKey`, and **refused to guess** — that refusal is the correct
+behaviour and an arm that merges them is `docs/04` #3 inside the instrument.
+
 ---
 
 ## §3 The constraints on the fix's shape
@@ -100,8 +124,32 @@ the distinction the author of `43c5e069` drew by hand at `sealed_open.go:148` �
 (exposed, and that is the finding), the shred's join below (protected, and that is why the finding is not
 about the shred warning).
 
-**(c) ⭐ THE SHARPEST INSTANCE IN THE PACKAGE IS NOT THE ONE THE FINDING'S ROW NAMES, AND IT IS ON THE
-SUCCESS PATH.** `sealed_open.go:353`:
+**(c) 🚨 MEASURED AND DEAD — THE REASONING HOLDS AND ITS PREMISE IS FALSE. `sealed_open.go:353` IS A
+STRUCTURAL EXPOSURE WITH NO DEMONSTRATED TRIGGER.** *(Corrected at `r85`. As frozen at `r84` this paragraph
+was titled "the sharpest instance in the package" and §5 nominated its route as the recommended manufacture;
+both were premises, both are now measured false. The paragraph is kept, not deleted — its reasoning about
+what would happen IF `closeErr` spoke is sound and is why the matrix exists.)*
+
+**What the measurement says**, driven by the builder at `258635cc` over the whole damage class of an honest
+mission (`TestP48bCloseStrand_DrivenOverTheWholeDamageClass`, 4.90 s) — a run, not a reading:
+
+```
+17 damageable leaf pages
+  Open refused (no close to observe) : 0
+  Close returned nil                 : 17
+  Close returned non-nil             : 0
+  ...and SPOKE FOR THE ENGINE        : 0
+```
+
+**Both halves fail at once, and the second is structural.** `closeErr := old.Close()` binds to
+`(*Store).Close`, whose body ends `return withheldEngineWords(roleRecord, s.db.Close())` — **an already-seamed
+callee**, so by P4 that strand could never have spoken for the engine even if it had been non-nil. This route
+cannot reach the conjunction, and **an arm frozen over it would be permanently and silently vacuous** — which
+is precisely what §7 exists to prevent, arriving through this contract's own recommendation (`H-b86-2`).
+
+The paragraph as it was reasoned, retained:
+
+`sealed_open.go:353`:
 
 ```go
 return st, fmt.Errorf("knowledge: reopen: the swap COMMITTED and the new corpus is serving, but the "+
@@ -120,15 +168,61 @@ top-level defer, so it fires on this return too. If `closeErr` carries an engine
 ⚠️ **A destroyed warning replaced by an assertion that is false on the path it fired on.** This is why the
 unit's arms must be a matrix over warnings and not a re-test of the unwinding report.
 
-⚠️ **STATED AS WHAT IT IS: this is a reading of `sealed_open.go:342-355`, not a driven run.** Whether
-`old.Close()` returns an `engineImageSentences` member over a damaged working image is **UNMEASURED** and is
-the first thing §5's arm must establish. If it does not, the route is a structural exposure with no
-demonstrated trigger and the arm must say so rather than assert it.
+✅ **THE `r84` TEXT ASKED FOR EXACTLY THIS AND GOT IT**: *"whether `old.Close()` returns an
+`engineImageSentences` member over a damaged working image is UNMEASURED and is the first thing §5's arm must
+establish. If it does not, the route is a structural exposure with no demonstrated trigger and the arm must
+say so rather than assert it."* It does not. The arm says so here, and does not go there.
 
 **(d) `H-b85-4` — the row's site list is short by four**, all at `OpenSealed` (`:465`, `:473`, `:488`,
 `:536`), whose sibling strands are the teardown verdicts (`st.Close()`, `sdb.Scrub()`, `detachOnFailure()`) —
 *"the plaintext survived the destruction"*, *"the scratch holding your mission's plaintext is still
 mounted"*.
+
+**(d′) ⭐⭐ AND THE FIFTH EXIT IS WHERE THE CONJUNCTION IS ACTUALLY REACHABLE — `sealed_open.go:536`.**
+Promoted at `r85` from §4(d)'s list to this unit's **recommended manufacture**, on the builder's measurement
+at `258635cc` (`TestP48bManufacture_TheFifthExitMatrix`, 35.61 s), driven twice with one variable:
+
+```go
+cerr := st.Close()            // seamed callee — silent by construction (P4)
+serr := sdb.Scrub()           // "the plaintext survived the destruction" — an operator warning
+scratchErr := detachOnFailure()
+return nil, errors.Join(err, cerr, serr, scratchErr)
+```
+
+`err` is `checkSealedMission`'s and **it is the one UNSEAMED strand in this package's exposed compositions**,
+which by P4 is why this exit and not `:353` can reach the conjunction.
+
+```
+                                       BENIGN            ENGINE
+composition speaks for engine          false             true
+top-level independent strands          2                 2
+seam REPLACED the whole message        false             true
+strands REACHING the operator          2 of 2            0 of 2
+```
+
+- **BENIGN** = `recordLossRefusal` (`24SPILL-P25`) — a long sentence of this appliance's with no engine word.
+  ⚠️ **`H-b86-5`, paid for once: an uninvited index over `corpus_chunk` does NOT work as the benign fixture** —
+  `takeCorpusInventoryCustody` REPAIRS it and returns nil, so the boot succeeds and the arm grades nothing.
+  The fixture that refuses benignly at this exit is **one un-attested `record` row** (the triggers refuse
+  UPDATE and DELETE and **do not refuse INSERT**).
+- **ENGINE** = a two-byte write at offset 32771 of a leaf page ⇒ `… database disk image is malformed (11)`.
+  ⚠️ **`H-b86-6`: 3 of 17 damaged pages boot CLEAN.** The arm must **SEARCH the damage class**, never pin a
+  page number — a pinned page rots at the first fixture-schema change (`24SPILL-P47`'s own lesson).
+
+**THE SECOND FAILURE IS MANUFACTURED WITHOUT A RACE**, and that is what makes this route gateable: `Scrub`
+shreds `work.db` *and its sidecars*, and **a non-empty DIRECTORY cannot be unlinked**. A watcher plants a
+directory at `work.db-journal`; the window opens when `work.db-wal` appears (sqlite is in WAL mode from `Open`
+and never consults `-journal` again) and closes when the function returns — the whole of `checkSealedMission`,
+~2 500 polls per boot, planted on every attempt.
+
+⚠️ **THE QUALIFICATION THE ARM MUST CARRY, AND MUST NOT OVERCLAIM PAST.** At this exit `workPath` is always on
+the RAM scratch and `detachOnFailure()` runs immediately after `Scrub`; in the builder's runs it **succeeded**
+(`/Volumes` censused before and after, zero `sc-*` left). So the plaintext the destroyed warning names is torn
+down by physics moments later. **The destroyed fact is still a destroyed fact** — this unit is about
+independent facts being deleted, and the operator's report of what its own destruction did is one — **but an
+arm written here must not say "the plaintext is still on the disk", because at this exit it is not.** The
+`scratchErr` strand, which *would* carry that meaning, did not fire: `hdiutil detach -force` succeeds through
+an open handle. **Unmeasured, and marked as such.**
 
 **(e) What is NOT this finding.** `unopenableSealedMission` (`seal_image.go:556`) **replaces** rather than
 wraps when the engine speaks, so its sentence carries no engine words and the seam is a no-op on it. The
@@ -150,9 +244,13 @@ chain, i.e. the seam working as designed.
 
 **G-DW-a — THE EFFECT ARM. A MATRIX OVER {WARNING} × {ENGINE, BENIGN}, PRINTED.** Drive a real exit twice,
 differing in ONE variable: whether the error the exit composes speaks for the engine. Assert every operator
-warning present in the BENIGN rendering is still present in the ENGINE rendering. The `:353` route of §4(c)
-is the recommended manufacture, because both strands are externally forceable — a read-only scratch dir for
-`shredErr` (benign, no engine words) and a damaged working image for `closeErr` (engine words).
+warning present in the BENIGN rendering is still present in the ENGINE rendering.
+
+**THE RECOMMENDED MANUFACTURE IS `sealed_open.go:536` — §4(d′), with its recipe, its two named fixture traps
+and its qualification.** *(Moved here at `r85` from §4(c)'s `:353` route, which is measured dead: `closeErr`
+is nil on 17 of 17 damageable pages and comes from an already-seamed callee, so an arm frozen over it could
+never reach its own precondition. `H-b86-2`.)* This is the only route the natural fixtures reach the
+conjunction on, because `checkSealedMission`'s `err` is the package's one unseamed exposed strand (P4).
 
 - **THE ARM MUST MANUFACTURE THE SECOND FAILURE AND ASSERT THAT IT DID.** If the conjunction was not
   reached, the arm **FAILS** — it graded nothing, and *nothing was destroyed over zero compositions* is
@@ -165,8 +263,15 @@ is the recommended manufacture, because both strands are externally forceable �
   warning that survives inside a longer message with sqlite's words in it is `G-EWS-a`'s defect.
 
 **G-DW-b — THE CLASS ARM. THE EXPOSED-COMPOSITION CENSUS, PARSED FROM THE PACKAGE.** Enumerate every seam
-call site and every `errors.Join` in every seam-calling function; classify each by §4(b); the exposed count
-must be **ZERO**.
+call site and every `errors.Join` in every seam-calling function; classify each by §4(b) **AND by P4**; the
+exposed count must be **ZERO**.
+
+- 🚨 **THE PROVENANCE CONDITION IS NOT OPTIONAL, AND WITHOUT IT THIS ARM DRIVES A FIX AT A DEAD SITE
+  (`H-b86-3`).** As frozen at `r84` this arm graded POSITION alone, and `sealed_open.go:353` is positionally
+  exposed and dynamically silent forever — so the census would have demanded a "fix" at a site where nothing
+  can ever be destroyed. That is §5's own *"the gate driving the wrong fix"* hazard, one axis over from the
+  one this arm already anticipates. **A composition counts as EXPOSED only if at least one strand's producing
+  call is UNSEAMED**, and the parser must resolve methods by RECEIVER TYPE, never by bare name (P4).
 
 - ⚠️ **THE DISCRIMINATOR IS MECHANICAL, NEVER TEXTUAL.** A `%w` chain is ONE event at rising altitude and
   replacing it is what the seam is FOR; an `errors.Join` composes **independent facts about different
@@ -199,17 +304,20 @@ product of two sets needs both.
 
 ---
 
-## §7 Status at `r84` — **THIS UNIT IS NOT YET GATED**
+## §7 Status at `r85` — **STILL NOT GATED, AND THE BLOCKER HAS CHANGED**
 
 🚨 **CONTRACT ONLY. NO ARM IS AUTHORED. THE BUILDER MUST NOT TREAT THIS DIRECTORY AS BUILDABLE WORK**, and
 the absence of a `g_dw_*_test.go` is the mechanical fact that says so — there is nothing here to run, so
 there is no green to mistake for done.
 
-The reviewer's reason, recorded rather than dressed up: `G-DW-a`'s manufacture is **unmeasured** (§4(c)), and
-an arm whose fixture cannot reach its own precondition is **permanently and silently vacuous** — the exact
-failure this unit was filed to describe. Authoring it against an unverified trigger would be the reviewer
-committing the defect it is grading. **The next reviewer pass's first work is to drive §4(c)'s manufacture
-and then author both arms.**
+**At `r84` the blocker was that `G-DW-a`'s manufacture was unmeasured. It is now measured, and the answer
+moved the arm** (§4(c) dead, §4(d′) live). What remains is authoring work, not a question: both arms now have
+a measured domain, a named fixture recipe, four paid-for traps and a qualification that bounds what they may
+claim. **`24REC-P10` (HIGH) took `r85` ahead of it on grade** — `gates/record-fault-truth` — and this unit is
+next in the reviewer's queue.
+
+⚠️ **Whoever authors `G-DW-a` reads §4(d′) FIRST.** Two of its four warnings are traps that look like they
+work (`H-b86-5`) and one is a page number that must not be pinned (`H-b86-6`).
 
 ---
 
@@ -219,3 +327,15 @@ and then author both arms.**
    before the fix exists. §4(c) added: the `sealed_open.go:353` success-path route, found by reading during
    this authoring and **not named by `24SPILL-P48`'s row** — the row should be read as short by it. §4(e)
    records `unopenableSealedMission` as confirmed NOT an instance. §7 records the unit as un-gated and why.
+2. **2026-08-11, `r85`** — amended on the builder's dry-pass measurements at `258635cc`
+   (`REPORT-frontier-dry-builder-258635cc.md` §7, holes `H-b86-2/3/5/6`), which this contract's own §4(c)
+   asked for by name. **No arm existed to be weakened; the amendments make the un-authored arms harder, not
+   easier.** Four changes: **P4** added (strand provenance, measured); **§4(c)** re-marked MEASURED AND DEAD
+   with its reasoning retained and its premise replaced; **§4(d′)** added and nominated in §5 as the
+   recommended manufacture, carrying the recipe, the two fixture traps and the scratch-detach qualification;
+   **`G-DW-b`** conditioned on provenance so it cannot demand a fix at a dynamically-silent site. §4(a)'s
+   "eleven sites in ten functions" and the builder's parsed "ten functions call the seam" **agree** —
+   `(*Store).corpusExtent` makes two calls — recorded so the next reader does not read a discrepancy into it.
+   ⚠️ **The reviewer authored §4(c)'s dead route at `r84` and nominated it. That was the reviewer's error**,
+   caught by the builder driving it rather than reading it, which is the whole reason §4 marks its readings
+   as readings.

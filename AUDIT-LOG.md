@@ -3750,3 +3750,58 @@ passes. Long enough to name — I am reading the appliance's SENTENCES well and 
 pass should open a mechanism-shaped family**, not another sentence: the provisioning boundary's staging volume,
 `gates/record-fault-destructive-route` §8.6's unmeasured cost, or the sealed zeroize→restart route this pass
 left unmeasured.
+
+---
+
+## Prover pass 124 — out-of-loop, MECHANISM-shaped, at `adff5eff` (2026-08-11)
+
+**Pass 123 closed with the prover's own warning:** four of five probe classes were PROSE-AND-QUANTIFIER
+shaped and had been for three passes — *"the next pass must be MECHANISM-shaped."* This pass boots the
+shipped binary and damages the box three ways no adversary is needed for.
+
+🚨 **FILED `24ZERO-P4` (HIGH) — THE APPLIANCE'S ONE CAPTURE RESPONSE IS REGISTERED AFTER EVERY REFUSAL THAT
+CAN PREVENT IT, AND THE MISSION SURVIVES THOSE REFUSALS INTACT.** `/v1/operator/zeroize` is wired at
+`main.go:812`, `net.Listen` at `845`, and **11 `log.Fatalf` sites precede it**. `docs/00` §3 makes this the
+only wipe. MEASURED: (a) bit rot ⇒ exit 1, route gone (refusal excellent, mission unrecoverable anyway — the
+CONTRAST); (b) **RAM scratch unattachable ⇒ exit 1, route gone, mission BYTE-IDENTICAL `sha256:d10db470…`
+and provably recoverable — it served again when the scratch returned**, with the operator handed
+`hdiutil attach ram disk: exit status 1`, a second engine's sentence nothing withholds; (c) **a 31-byte
+operator pubkey kills the box one line after `store SEALED at rest`, while an ABSENT pubkey serves fine** ⇒
+⭐ **THE ARTEFACT THAT ARMS THE CAPTURE RESPONSE, WHEN DAMAGED, DISARMS THE ENTIRE APPLIANCE.**
+
+⭐ **WHY NO ARM SEES IT: A REFUSAL GATE THAT GRADES *"NOTHING SERVES"* CANNOT DISTINGUISH THE SURFACE THAT
+MUST GO DOWN FROM THE SURFACE THAT MUST STAY UP.** `G-GEN-e` reduces the whole boot to
+`bootOutcome{served bool}` and `repair.go:131` cites it as REQUIRING no listener — the exam certifies the
+absence. `G-REST-c` fires a real signed zeroize only on a HEALTHY box. **Nothing in the tree boots a
+REFUSING box and then asks it for an act** — `24REC-P15`'s law one level up: here the arm supplies the BOOT.
+
+✅ **TRIPWIRES — T1 GREEN** (`seal-absence` + `artefact-attestation`, `-tags gate -p 1`, ok 38.3s/cached; and
+INDEPENDENTLY measured this pass — the bit-rotted store refused with no unsealed fallback on the shipped
+binary) · **T2 GREEN** (`gates/L1.2`, `-tags "gate livegate" -p 1`, ok 6.3s) · **T3 DISCHARGED** (pass 121,
+no new surface) · **T4 GREEN, EXECUTED** — `DELETE`/`UPDATE` ⇒ `constraint failed: record is append-only
+(docs/02 L2.2) (1811)`, rows unchanged 3→3 · **T5 GREEN, EXECUTED** — 13/14 routes 401 with `/v1/status` the
+carve-out, 7 traversal shapes ⇒ **0** `root:`.
+
+**CLEARED:** C1 the plaintext halves survive nothing — canary at all 3 appliance writer sites, present 3/3
+before, **0 after** the refusing reboot; the boot sweeps reach them exactly as `main.go` claims (this is what
+narrows `24ZERO-P4` to the key halves and the promised act) · C2 no sixth zeroize half from a full
+durable-write census (`status.ledger` carries capability names only, and is inside the swept run dir) · C3 no
+durable fallback for the RAM scratch · C4 exam-residue clean at orientation and after every run.
+
+🚨 **TWO ERRORS OF MY OWN, RECORDED BECAUSE THEY ARE THE METHOD.** (1) **My first T4 run reported `DELETE FROM
+record` → ACCEPTED and it was VACUOUS** — the table had 0 rows and a row trigger cannot fire over zero rows.
+**A tripwire probe must assert its own precondition.** (2) **I red `gates/seal-absence` by running the shipped
+binary beside it** — `SweepOrphanedScratch` is **BOX-GLOBAL**, so every `scd` boot releases every
+orphaned-looking `/Volumes/sc-*` on the machine, including one a running gate is serving off. Green alone.
+**Never run `scd` or any scratch-touching probe concurrently with a gate that mounts scratch volumes.**
+
+**PROBE CLASSES: 6, and (1) and (2) are NEW** — (1) ⭐⭐ **THE REFUSAL-STATE ACT PROBE: put the box in the
+state a promised act exists FOR, then ask for the act.** (2) ⭐⭐ **THE DAMAGED-VS-ABSENT ASYMMETRY PROBE: for
+every optional control measure ABSENT and DAMAGED separately — where damaged is worse than absent, the
+fail-closed reflex is mis-sized.** (3) ⭐ composition-by-effect canary plant. (4) ⭐ the second-engine probe.
+(5) the durable-write census. (6) tripwire re-execution.
+
+⚠️ **ON MY OWN BLIND SPOT:** the correction landed — this pass is mechanism-shaped and both new classes are
+about STATE rather than TEXT. The residual: **every probe here is a BOOT-PATH probe.** The next pass should
+stay mechanism-shaped and move from BOOT to RUNTIME (the compute jail's lifecycle, the ingest subprocess
+boundary, the record under a live reopen).

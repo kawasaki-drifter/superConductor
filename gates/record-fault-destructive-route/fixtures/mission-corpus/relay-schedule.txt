@@ -1,0 +1,7 @@
+Relay schedule — WESTERN APPROACH.
+
+MB-4471 holds the primary window: 0400 to 0730 local, then 1900 to 2215 local.
+MB-4478 holds the secondary window only, and only when the primary is confirmed down.
+
+Handover between the two windows is manual and takes four minutes. Nothing in this
+schedule is carried in any other document.

@@ -1,0 +1,7 @@
+Torque table — fastener reference.
+
+Manifold bolts on the primary loop are torqued to 42 newton-metres, in a crosswise
+sequence, in two passes. The secondary loop's manifold bolts take 28 newton-metres.
+
+Retorque after the first thermal cycle. Anti-seize compound is not permitted on either
+manifold; it changes the achieved clamp load by roughly a fifth.

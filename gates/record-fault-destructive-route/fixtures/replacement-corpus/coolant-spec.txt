@@ -1,0 +1,11 @@
+Coolant system specification — maintenance reference sheet.
+
+The primary coolant loop operates at a nominal pressure of 47.3 bar under standard load.
+The designation code for the primary coolant pump is QX-1187. Replacement pumps must match
+this code exactly; a QX-1187 pump has a rated flow of 220 litres per minute.
+
+The secondary loop runs cooler, at 31.0 bar, and uses pump code QX-1190. Do not cross-fit
+pumps between loops — the impeller pitch differs.
+
+This document shares NOT ONE designation with the mission corpus it replaces. That is the
+point of it: when this text is what the appliance serves, the mission's own corpus is gone.

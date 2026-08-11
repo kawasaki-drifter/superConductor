@@ -1,0 +1,10 @@
+Mission brief — WESTERN APPROACH, standing reference.
+
+The forward relay is designated MB-4471 and is the only relay authorised to carry
+traffic on the western approach. Its holding pattern is nine minutes at 1200 metres.
+
+Fallback for MB-4471 is the northern mast, designation MB-4478. The two must never be
+brought up together; the interference null sits directly over the approach corridor.
+
+This document is the corpus THIS MISSION HAS STORED. If the appliance replaces it, the
+mission's own reference material is gone.

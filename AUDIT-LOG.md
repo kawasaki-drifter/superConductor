@@ -3658,3 +3658,33 @@ re-read `docs/00` §3/§5 **from the file** before grading and they read as I ha
 to report.
 
 Detail: `AUDIT-FINDINGS-2026-08-11-PROVER115.md`.
+
+2026-08-11 15d7601a — PROVER pass 116. No unit accepted in the delta (b85 dry REPORT/TODO + two P48 probe
+commits), so the pass was led by the stale tripwire, as the standing state asked. **T3's consumer half is
+EXECUTED — both halves closed for the first time, after three passes carrying it.** ⭐ The strongest
+laundering vector is CLOSED BY CONSTRUCTION: `retrieveKnown` (cmd/scd/verbs.go:411) builds `known` from
+CORPUS CHUNKS ONLY, so no stored envelope — whatever tier it claims — can be cited as a source in a later
+answer. MEASURED: a competently-chained raw INSERT on a KEYED store (second connection, the prover's OWN
+reimplementation of chainRow, no secret) IS served by `Store.Query` as `class=measured tier=T1`, and reaches
+`/v1/transparency` and `/v1/worth-a-look` at HTTP 200 — the latter RANKING IT FIRST and restating the forged
+class in the appliance's own prose (`"why":"measured answer record"`). The read path takes STRUCTURAL custody
+(takeRecordCustodyAtRead → corpus inventory, 24SPILL-P35) and NEVER re-walks the chain; the two custodians are
+the WRITER and the BOOT VERIFIER, and the READER has neither. **NO FINDING FILED** — the actor is the live
+decrypted RAM scratch writer, which 24INTENT-Q6 puts OUT of scope (do-not-re-file), and the in-scope
+no-adversary reach was ATTEMPTED AND FAILED: bit rot on a quiescent image IS caught at the next store-install
+seam (recordFault published, both surfaces refused by recordBacked). ⭐ The same rot applied in-process
+changed nothing because the running process serves its own CACHED PAGES — a negative result from a live
+process is a claim about the page cache until a quiescent control says otherwise. ⚠️ Recorded not filed:
+publishRecordFault's comment reads as though boot-verifier and writer partition the timeline; the writer only
+speaks IF A WRITE HAPPENS, and a read-only interval has no writer — a prose overclaim, one sentence to correct
+whenever that file is next touched. ⚠️ Flagged, seen but NOT tested: /v1/library is deliberately not wrapped by
+recordBacked, Retrieve validates provenance non-empty AND NOTHING ELSE (store.go:781), and corpus chunks carry
+NO CLASS — reduces to artefact attestation, already H-p114-1's open question. TRIPWIRES: T1 ✅ (sealed-exit-seam
+ok 82.416s), T3 ✅ (both halves), T4 ✅ (4/4 raw DML refused 1811, row byte-identical); T2/T5 carried ONE pass
+(proven at 115, empty product delta). The three-pass T3 debt is paid and nothing is on a multi-pass carry.
+⚠️ Blind spot named: this pass over-corrected 115's "no adversarial probe at all" into almost nothing but
+adversarial probes — NO availability shape (full disk, partial write, ENOSPC mid-append) was run against the
+record path, and that is half the in-scope surface. NEXT PASS SHOULD TAKE IT. ⚠️ One probe produced a FALSE
+CLEAR (malformed forged blob ⇒ Query refused on the unmarshal ⇒ the probe printed "tripwire holds"); caught by
+reading the output. §4b not run (not due); RULING-H1-SCOPE re-read FROM THE FILE and it decided this pass's
+only candidate finding. See AUDIT-FINDINGS-2026-08-11-PROVER116.md.

@@ -86,8 +86,17 @@ var ErrRecordAnchorNotRepairable = errors.New("this record cannot be put back by
 // Open uses WAL with a busy timeout, so a second connection writing one cell is exactly what that
 // configuration is for; the appliance does not look at the record again until a store BECOMES its served
 // store, which is why the operator is told to restart AFTER this.
-func RepairRecordAnchor(ctx context.Context, storePath string) (RecordAnchorRepair, error) {
-	out := RecordAnchorRepair{StorePath: storePath}
+//
+// ⭐ AND IT DOES NOT SPEAK FOR THE DATABASE ENGINE (24SPILL-P43/-P47, gates/engine-words-seam §2 P1,
+// gates/sealed-exit-seam §2 Q2). It is an EXPORTED, ERROR-RETURNING, OPERATOR-FACING exit of this package —
+// its return is rendered straight onto the operator's screen by cmd/scd's dispatch — and the state it is
+// invoked in is precisely one where the stored bytes did not come back, so it is on the seam at its
+// OUTERMOST return, the way VerifyRecord is. The seam REPLACES the text and is a no-op on every error that
+// does not carry the engine's own sentences, so each decline below keeps its own words and stays
+// distinguishable by errors.Is.
+func RepairRecordAnchor(ctx context.Context, storePath string) (out RecordAnchorRepair, err error) {
+	defer func() { err = withheldEngineWords(roleRecord, err) }()
+	out = RecordAnchorRepair{StorePath: storePath}
 
 	s, err := Open(storePath)
 	if err != nil {
@@ -110,9 +119,8 @@ func RepairRecordAnchor(ctx context.Context, storePath string) (RecordAnchorRepa
 	// number this act DERIVED, never one it was given.
 	walk, werr := walkChainFrom(ctx, s.db, 0, genesisPrevHash)
 	if werr != nil {
-		return out, withheldEngineWords(roleRecord, fmt.Errorf("%w: the rows of the record itself did not come "+
-			"back, so there is no candidate to authenticate and this act will not guess at one: %w",
-			ErrRecordAnchorNotRepairable, werr))
+		return out, fmt.Errorf("%w: the rows of the record itself did not come back, so there is no candidate "+
+			"to authenticate and this act will not guess at one: %w", ErrRecordAnchorNotRepairable, werr)
 	}
 
 	// THE HALF OF THE ANCHOR THAT DID NOT BREAK. Read as text, deliberately: the whole state is that one of
@@ -120,9 +128,8 @@ func RepairRecordAnchor(ctx context.Context, storePath string) (RecordAnchorRepa
 	// fail exactly where this act has to succeed.
 	tail, mac, present, aerr := readAnchorRaw(ctx, s.db)
 	if aerr != nil {
-		return out, withheldEngineWords(roleRecord, fmt.Errorf("%w: the surviving half of the anchor did not "+
-			"come back either, so there is nothing left to authenticate a candidate against: %w",
-			ErrRecordAnchorNotRepairable, aerr))
+		return out, fmt.Errorf("%w: the surviving half of the anchor did not come back either, so there is "+
+			"nothing left to authenticate a candidate against: %w", ErrRecordAnchorNotRepairable, aerr)
 	}
 	if !present {
 		return out, fmt.Errorf("%w: this store has NO anchor row at all. That is a different state — the "+
@@ -137,9 +144,9 @@ func RepairRecordAnchor(ctx context.Context, storePath string) (RecordAnchorRepa
 	// over a record that may be perfectly whole. The keyed marker is the box's own record of which kind of
 	// store this is, it lives outside the record tables, and it survives everything this state does.
 	if keyed, kerr := s.keyedMarkerPresent(ctx); kerr != nil {
-		return out, withheldEngineWords(roleRecord, fmt.Errorf("%w: this act could not establish whether this "+
-			"store's anchor is authenticated with a mission key, and it will not adjudicate a record it "+
-			"cannot say that much about: %w", ErrRecordAnchorNotRepairable, kerr))
+		return out, fmt.Errorf("%w: this act could not establish whether this store's anchor is authenticated "+
+			"with a mission key, and it will not adjudicate a record it cannot say that much about: %w",
+			ErrRecordAnchorNotRepairable, kerr)
 	} else if keyed {
 		return out, fmt.Errorf("%w: this store's anchor is authenticated with THIS MISSION'S OWN KEY, and "+
 			"this act does not hold it. It can neither authenticate a candidate here nor tell you anything "+
@@ -177,8 +184,8 @@ func RepairRecordAnchor(ctx context.Context, storePath string) (RecordAnchorRepa
 	// the damage.
 	if _, werr := s.db.ExecContext(ctx,
 		`UPDATE record_anchor SET count = ? WHERE id = 0`, walk.rows); werr != nil {
-		return out, withheldEngineWords(roleRecord, fmt.Errorf("this act could not write the anchor's count "+
-			"cell back; the store is exactly as it was: %w", werr))
+		return out, fmt.Errorf("this act could not write the anchor's count cell back; the store is exactly "+
+			"as it was: %w", werr)
 	}
 
 	// AND THE VERDICT IS THE APPLIANCE'S OWN, ASKED AGAIN. This act does not form a second opinion about a

@@ -386,8 +386,8 @@ func OpenSealed(sealedPath string, dek []byte, missionID string, scratchSizeMB i
 	// ⚠️ AND IT IS REGISTERED FIRST SO IT RUNS LAST, after the teardown defer below has done its work. The
 	// panicking exit is deliberately NOT covered: that defer re-panics, so this function returns nothing for
 	// this one to correct, and BR-4's teardown is what that exit owes.
-	defer func() { err = withheldEngineWords(roleMission, err) }()
-
+	// MUTANT (24SPILL-P47 / CONTRACT §2 Q1): the boot's seam is gone. unopenableSealedMission still answers
+	// the mission that cannot be opened at all, so this reads as a redundant line removed.
 	key, err := missionKeyFromRaw(dek)
 	if err != nil {
 		return nil, fmt.Errorf("knowledge: mission key: %w", err)

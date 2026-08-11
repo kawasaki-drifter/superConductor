@@ -3582,3 +3582,79 @@ seam carrying `corpus_index.go:342` — it returns through `*Store`, which IS on
 I expect it withheld; **expected, not measured.**
 
 Detail: `AUDIT-FINDINGS-2026-08-11-PROVER113.md`.
+
+## 2026-08-11 — PROVER PASS 115 (out-of-loop falsifier) at `10ffa727` (previous pass: 114 at `3a7e3cf0`)
+
+⭐ **NEW LAW: A SWAP HAS TWO SIDES AND EVERY ARM GRADES THE ONE THAT ARRIVES.** The store a reopen
+*replaces* has no custodian, no destruction and no observer — it is unreachable from the API the instant the
+pointer moves, so there is no product surface through which any test can ask about it.
+
+**THE PRODUCT CODE HAS NOT MOVED SINCE PASS 114** — `git diff 3a7e3cf0..HEAD` over non-`gates`, non-`.md`
+paths is EMPTY (the four commits are the sealed-exit-seam mutants, the exam-residue repair and two
+REPORT/TODO corrections). So §1 had no newly-accepted unit; this pass led with the overdue tripwires, then
+opened the standing PROVER-lane item deferred for four passes. `--exam-residue` at orientation: **clean,
+exit 0** — no fifth residue.
+
+**`24SPILL-P50` (MED, OPEN · REVIEWER, gate first).** `ReopenUnsealed` (`store.go:226`) takes `old *Store`
+and **never closes it**; `provision_ingest.go:189` drops the pointer it overwrites; `main.go:452`'s `defer`
+captures the **boot** store only. **MEASURED on the real binary through the real token-gated
+`/v1/provision/ingest`, three sequential ingests of three disjoint corpora, all answering
+`{"ingested":true}`: `lsof` shows THREE LIVE CONNECTIONS ON THREE DISTINCT DATABASE INODES, two UNLINKED by
+the rename and still 53 248 B each, ALL THREE SHARING ONE `-wal` INODE AND ONE `-shm` INODE** (the sidecars
+resolve by path; the main file was swapped underneath them; `-shm` is sqlite's WAL-index). ⭐ **`ls`/`du`
+report ONE 53 KB corpus while consumption is N × 53 KB** — each unlinked inode is a complete prior mission
+corpus in the clear, outside every destruction the product owns because `ShredCorpusFile` is path-based.
+The `-wal`/`-shm` **survive a clean shutdown** (sqlite removes the WAL only on last-connection-close, and
+none ever closes). ⚠️ **NOT MEASURED AND SAID SO: no corruption or contamination reproduced** —
+`integrity_check` `ok` throughout, served rows always correct — **but the probe was WEAK BY CONSTRUCTION**
+(the shared WAL held only schema pages, byte-similar between missions, so a cross-recovery would have been
+invisible). **That question is OPEN, not cleared.** Gate+mutant blind for two reasons: every arm observes
+the object that ARRIVES, and ⭐ **a mutant deleting a `Close` leaves every arm green because there is no
+`Close` to delete** — the absence is the shipped state. ⭐ **Third appearance of `24STAGE-P2`'s sidecar law:
+learned for `os.Remove`, applied to every DESTRUCTION in that very file, never carried to the RELOCATION
+verb one line away.** ⚠️ **Fix must observe the INODE, not the path** — an arm asserting "the staging dir
+contains one `corpus.db`" is GREEN ON THE SHIPPED DEFECT.
+
+✅ **TRIPWIRES T2 AND T5 EXECUTED — THE TWO-PASS STALENESS IS DISCHARGED.** **T2 widened from pass 106's
+single TCP dial to a NINE-SHAPE MATRIX** (tcp `create_connection` · tcp raw · **udp** · tcp outbound public ·
+**dns** · **http** · **inbound bind/listen** · **AF_UNIX inside scratch** · **AF_UNIX outside scratch**) —
+**all denied, zero arrivals**, against a live prover listener, with an unsandboxed control proven to ARRIVE
+first and real `Limits{10s, 262144, 65536}`. **T5**: token control 200s first, then **13/14 routes × {GET,
+POST} ⇒ 401** with `/v1/status` the documented carve-out, **9 traversal shapes authed AND unauthed ⇒
+`grep -c root:x` = 0 everywhere** (the 307s are `net/http`'s own path-cleaning into a 404), and the
+`filepath.Join`/`os.ReadFile`/`os.Open` census in `cmd/scd` re-run at **zero request-derived paths**.
+**T1/T3/T4 NOT re-executed this pass, said plainly** — T1 last proven at 113, T3 and T4 at 114, and the
+product delta is empty. ⚠️ **T3's storage-read laundering half has now never been closed by any pass and
+should LEAD the next one** — the budget rotation memory warned about has simply moved to the other three.
+
+⚠️ **ON MY OWN COVERAGE: an arm started VACUOUS for the FOURTH CONSECUTIVE PASS.** The first AF_UNIX arm
+globbed `/var/run/*.sock` for a target and reported `ok` with `UNIX-CANDIDATES 0` — the sandbox denies the
+very reads that would have found a socket, so the connect was never attempted and "ok" meant "did nothing".
+Rewritten to plant the prover's own listening socket and assert the unsandboxed control reaches it first.
+**Pass 113's rule — prove the oracle FIRES on the honest fixture before trusting it on the damaged one — is
+what caught it, and only because it was applied deliberately.** (macOS `sun_path` is 104 B; `t.TempDir()`
+overruns it.)
+
+✅ **CLEARED (do not re-run blind):** the ingestion writer leaves **NO `-wal` at the promotion on the success
+path** (`commit` → `wal_checkpoint(TRUNCATE)` → `close`; staging dir holds `corpus.db.staging` alone), so the
+rename-orphans-a-live-WAL hypothesis **did not reproduce** — ⚠️ **but that pragma's return row is never read**
+(`corpus.py:136`), which is this family's own *pragmas return prose in a row* law and exactly what
+`24SPILL-P37` fixed on the Go side; a busy checkpoint makes the orphan reachable — **not filed, I could not
+produce the contention** · no cross-mission contamination (⚠️ weak probe, see above) · no superseded canary
+on durable storage · `integrity_check` `ok` at every point · **`WorkingPlaintextGone` is NOT called on the
+staging path** (only `sealed_open.go:676` on `WorkPath()`), so the `24ZERO-P3` "reports gone about an
+unlinked-but-open inode" shape **does not apply here** — ⚠️ though it would apply verbatim if a fix for
+`P50` pointed it at a path whose inode is still held open.
+
+**PROBE CLASSES: 5, three new** — (1) ⭐ **VARY THE NETWORK SHAPE, NOT THE DIAL** (pass 112's *the act
+chooses the sentence* pointed at a containment boundary); (2) ⭐ **THE OBJECT THAT LEAVES THE SYSTEM** — this
+produced `P50`; (3) ⭐ **CARRY A FIXED LAW TO ITS SIBLING VERB** (destruction vs relocation); (4) the
+operator surface driven for real with a positive control first; (5) ⭐ **THE REPEATED ORDINARY OPERATION** —
+not one ingest but three, because a leak is invisible to any probe that runs the happy path once;
+`RULING-H1-SCOPE` (b)'s "no adversary" reach is usually reached by **repetition, not cleverness**.
+⚠️ **THE PASS RAN NO ADVERSARIAL PROBE AT ALL** — every measurement is ordinary operation. That is the shape
+of my blind spot this pass, and it is the opposite of the one pass 110 recorded. **§4b not re-run**; I did
+re-read `docs/00` §3/§5 **from the file** before grading and they read as I had them, so no drift in myself
+to report.
+
+Detail: `AUDIT-FINDINGS-2026-08-11-PROVER115.md`.

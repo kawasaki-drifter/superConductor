@@ -89,6 +89,20 @@ type server struct {
 	// sandbox.NewRunnerIn so that every byte a compute run writes lands under computeRoot(runDir) — the
 	// one place main()'s boot sweep and knowledge.ComputeHalf can both name (CENSUS-TRACKB-SEAL-S1 §4).
 	runDir string
+	// recordRepairStore is the store file this box can hand the operator a RECORD REPAIR command for, or ""
+	// when it cannot (OPEN-FINDINGS 24REC-P15, gates/record-fault-performable-act). It is a plain string
+	// rather than a bool because the act line has to NAME the file: the operator is being handed a command,
+	// not told a fact about their box.
+	//
+	// ⚠️ IT IS EMPTY FOR A SEALED MISSION AND THAT IS NOT AN OVERSIGHT. That store is ciphertext at rest and
+	// its anchor is authenticated with the mission's own key, so no command this process could print would
+	// do what it said — and a marker over a command that does not work has told the operator the box had an
+	// answer as well as failing (gates/record-fault-performable-act §5, §7.1, §8.6). Both channels say which
+	// configuration they are in instead.
+	//
+	// IT IS SET ONCE AT BOOT AND NEVER WRITTEN AGAIN: which kind of store this box serves is decided before
+	// anything is served, so unlike `store` and `recordFault` it does not swap under a provision/ingest.
+	recordRepairStore string
 	// recordFault carries the reason the SERVED store's record does not attest, or nil when it does
 	// (OPEN-FINDINGS 24REC-P5). It is written by attestRecord at every seam where a store BECOMES the
 	// served store, and read by recordBacked. Behind an atomic pointer for the same reason `store` is: a
@@ -247,7 +261,8 @@ func (s *server) publishRecordFault(detected string, err error) {
 	s.recordFault.Store(&reason)
 	log.Printf("scd: RECORD DOES NOT ATTEST — %s. What the appliance has done can no longer be read as fact; "+
 		"/v1/transparency, /v1/worthalook and the three verbs are REFUSED. WHAT ENDS THIS: restore the record, "+
-		"and then RESTART the appliance — both acts, in that order. This appliance puts the record to the "+
+		"and then RESTART the appliance — both acts, in that order."+escapePercent(s.recordRepairSentence())+
+		" This appliance puts the record to the "+
 		"question only where a store BECOMES the store it serves, so a repair made underneath a running process "+
 		"is not looked at until the next start, and the surfaces go on refusing until then; a restart on its "+
 		"own, over a record still in the state described below, arrives at the same refusal. AND IF THE RECORD "+
@@ -425,7 +440,8 @@ func (s *server) recordBacked(h http.HandlerFunc) http.HandlerFunc {
 				"nothing was established about the trail either way (24REC-P11): "+
 				*fault+" — what the system has done cannot be served as fact while the trail is unattested "+
 				"(docs/01: the record is the memory and the audit trail at once). WHAT ENDS THIS: restore "+
-				"the record, and then RESTART the appliance — both acts, in that order. This appliance puts "+
+				"the record, and then RESTART the appliance — both acts, in that order."+
+				s.recordRepairSentence()+" This appliance puts "+
 				"the record to the question only where a store BECOMES the store it serves, so a repair made "+
 				"underneath a running process is not looked at until the next start, and this surface goes "+
 				"on refusing until then; a restart on its own, over a record still in the state described "+
@@ -450,6 +466,7 @@ func main() {
 	opPubFile := flag.String("op-pubkey-file", "", "path to the operator's ed25519 public key (raw 32 bytes); when set with a sealed mission, /v1/operator/zeroize accepts a signed operator grant to crypto-shred the mission (24ZERO-P1). Empty = no runtime zeroize trigger.")
 	provisionStagingDir := flag.String("provision-staging-dir", "", "directory where POST /v1/provision/ingest writes the STAGING corpus (Phase 4). The running process shells out to the SEPARATE ingestion program (scripts/ingest.sh) — it never gains an in-process corpus write path (G2.2b). Empty = provision answers 501.")
 	loadoutFile := flag.String("loadout-file", "", "path to the signed loadout manifest that POST /v1/provision/refresh atomically swaps (Phase 4). Empty = refresh answers 501.")
+	repairRecord := flag.String(repairRecordFlagName, "", "OPERATOR REPAIR (24REC-P15): path to an UNSEALED store whose append-only record cannot be attested because its high-water anchor's count cell could not be read. Re-derives what the record holds, authenticates that against the surviving half of the anchor, puts back ONLY that cell — it re-signs nothing and DECLINES on a record it cannot honestly put right — then EXITS: this box does not serve in this mode, and nothing on the boot path performs the repair on its own behalf. The refusal that names this act prints the exact command to run.")
 	repairCommitment := flag.String(repairFlagName, "", "OPERATOR REPAIR (24SPILL-P29): path to a SEALED STORE whose mission commitment beside it is missing or unreadable. Republishes that commitment at the generation the store's own header carries, then EXITS — this box does not serve in this mode, and nothing on the boot path performs the repair on its own behalf. The refusal that names this act prints the exact command to run.")
 	flag.Parse()
 
@@ -486,6 +503,20 @@ func main() {
 	// the repair is done — and "nothing to repair" is done.
 	if *repairCommitment != "" {
 		os.Exit(runCommitmentRepair(*repairCommitment, *missionKeyFile, *missionID, *seCustody))
+	}
+
+	// AND THE OTHER OPERATOR REPAIR, IN THE SAME PLACE AND FOR THE SAME REASONS (24REC-P15,
+	// gates/record-fault-performable-act). This one is the way back from a record whose high-water anchor
+	// holds a cell the reader cannot scan — the state in which the appliance refuses its two record-serving
+	// surfaces and all three verbs, and names *restore the record, then RESTART* on both channels.
+	//
+	// ⭐ IT IS A SEPARATE INVOCATION AND NOT A BRANCH OF THE BOOT PATH, WHICH IS THE HALF THAT MATTERS. A box
+	// that put its own anchor back on sight would let a reading that established nothing retire a verdict
+	// some earlier reading established — 24REC-Q1's radius, which is the operator's question — and it is the
+	// same bypass gates/seal-repair §2 P2 refused one artefact over: automatic republication IS the bypass.
+	// So the appliance names the act and the operator takes it.
+	if *repairRecord != "" {
+		os.Exit(runRecordAnchorRepair(*repairRecord))
 	}
 
 	if err := os.MkdirAll(*runDir, 0o755); err != nil {
@@ -608,6 +639,10 @@ func main() {
 	// The SE-custody halves of the crypto-shred (EMPTY in PBKDF2 mode); composed with the mission's
 	// working-plaintext half into the zeroize effect below.
 	var keyHalves []cryptoshred.Half
+	// The store file this box can hand the operator a record-repair command for — empty until the branch
+	// below establishes that this mission is unsealed (24REC-P15; see the server field's own comment for
+	// why a sealed mission gets no command rather than one that cannot work).
+	recordRepairStore := ""
 	storePath := filepath.Join(*runDir, "store.db")
 	if *missionKeyFile != "" {
 		var perr error
@@ -640,6 +675,11 @@ func main() {
 		}
 		log.Printf("scd: no mission key — honest COLD state (unsealed store; supply -mission-key-file to seal, 24WIRE-P1)")
 		defer func() { _ = store.Close() }()
+		// AND ON THIS BOX THE RECORD REPAIR IS PERFORMABLE, SO THE REFUSALS BELOW MAY HAND IT OVER
+		// (24REC-P15, gates/record-fault-performable-act). It is set HERE — inside the branch that decided
+		// what kind of store this is — rather than derived later from `sealed == nil`, so that the fact the
+		// two channels publish is the fact this line established.
+		recordRepairStore = storePath
 	}
 
 	// Mint the per-run capability token (docs/07 §2). It is written to .run/token BEFORE .run/address
@@ -652,7 +692,7 @@ func main() {
 		log.Fatalf("scd: writing token: %v", err)
 	}
 
-	s := &server{reg: reg, token: token, provisionStagingDir: *provisionStagingDir, loadoutPath: *loadoutFile, runDir: *runDir}
+	s := &server{reg: reg, token: token, provisionStagingDir: *provisionStagingDir, loadoutPath: *loadoutFile, runDir: *runDir, recordRepairStore: recordRepairStore}
 	s.store.Store(store)                // the cold served store, swappable by a provision/ingest reopen (Q2)
 	s.loadout.Store(&router.Manifest{}) // empty cold roster until a provision/refresh reopens it (Q2)
 

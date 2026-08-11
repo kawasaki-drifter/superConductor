@@ -534,6 +534,7 @@ var drivenExits = []string{
 	"SealedStore.Close",
 	"Open",
 	"WorkingPlaintextGone",
+	"RepairRecordAnchor",
 	"RepairMissionCommitment",
 	"ShredCorpusFile",
 	"ShredStagingDir",
@@ -642,6 +643,21 @@ func driveEveryExit(t *testing.T, m *mission, d damage, damagedWork string) []re
 	_, gerr := knowledge.WorkingPlaintextGone(copyOfImage)
 	out = append(out, reading{"WorkingPlaintextGone",
 		"the plaintext-gone check (knowledge.WorkingPlaintextGone)", gerr})
+
+	// ⭐ THE OPERATOR'S OTHER REPAIR VERB — cmd/scd/record_repair.go:137, which renders what this returns
+	// STRAIGHT ONTO THE OPERATOR'S SCREEN (24REC-P15, gates/record-fault-performable-act §5). It is driven on
+	// its OWN throwaway copy of the damaged working image because it WRITES: the one cell it puts back would
+	// otherwise change a reading taken above.
+	//
+	// ⚠️ AND THE ARGUMENT IS THE PLAINTEXT WORK IMAGE, NEVER THE SEALED ARTEFACT — the same correction this
+	// arm already paid for on knowledge.Open two blocks up. cmd/scd hands this verb `<run-dir>/store.db`,
+	// which is the unsealed store; a sealed mission gets NO command at all (record_repair.go:89).
+	recordRepairDir := t.TempDir()
+	recordRepairTarget := filepath.Join(recordRepairDir, "work.db")
+	copyFile(t, damagedWork, recordRepairTarget)
+	_, rrerr := knowledge.RepairRecordAnchor(ctx, recordRepairTarget)
+	out = append(out, reading{"RepairRecordAnchor",
+		"the operator's record-anchor repair verb (knowledge.RepairRecordAnchor)", rrerr})
 
 	// The operator's repair verb — cmd/scd/repair.go:147 — on a full copy of the sealed artefact.
 	repairDir := t.TempDir()

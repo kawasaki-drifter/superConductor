@@ -219,3 +219,40 @@ never-told`, `grec-e-the-verdict-is-logged-but-never-published`; `record-fault-t
 four anchors and reds an accepted arm, and leaving it costs nothing. **That asymmetry is a mechanical reason
 a reword stops where it does, and it is the reviewer's to pay, not the builder's** — the re-anchor is
 `gates/`. Recorded now so the next round does not read the exam's silence as the exam's agreement.
+
+### §8.5 🚨 THE ARM IS SATISFIED BY SILENCE — THE FIFTH ANSWER, AND IT WAS THE BUILDER THAT FOUND IT
+**MEASURED TWICE: `b90` (REPORT-24REC-P12 §4 HOLE 2) and again by the reviewer at acceptance (`r90`), the
+same verdict to the millisecond of runtime — `ok 2.376s` with `recordBacked`'s constant PREFIX deleted
+outright, so the 503 opens with the detector's raw sentence and says nothing about what the appliance did.**
+
+⭐ **THE LAW THIS UNIT ENFORCES IS A CONJUNCTION AND EVERY ARM IN THE ARC GRADES ONE CONJUNCT.** *A
+per-call-site constant says what the appliance DID, never what it FOUND* — the arc has only ever graded
+*never what it found*. Nothing anywhere requires a reader to say anything at all, so **the cheapest way to
+green this arm for any future member is to delete the sentence**, and the arm applies a gradient toward an
+operator surface that states nothing. §8's four authoring answers all asked *what can a defect SAY that this
+misses*; not one asked what it can OMIT.
+
+**THE ASYMMETRY IS AN ARTEFACT OF THE INSTRUMENT, AND HALF OF IT IS CERTIFIED.** The isolation needs a
+differential, so deleting the part this arm does NOT grade (the detector's varying sentence) destroys the
+precondition and reds — `mutants/g-rfr-b-the-detectors-sentence-is-dropped.sh`, accepted at `r90`. Deleting
+the part it DOES grade leaves it green. The arm is blind in exactly the direction it grades.
+
+**NOT REPAIRED HERE, AND THE REFUSED REPAIRS ARE NAMED** so that a later round argues with the reasons rather
+than rediscovering them:
+- **a non-empty-constant assertion** — does not even catch the measured probe (the suffix survived it), and
+  a length floor is a fixture-scaled constant (`REVIEW-r84`: repair by the property, never by the number);
+- **a REQUIRED-phrase list** — flatly contradicts §7 (*the arms may not assume which words the fixed sentence
+  uses*), is `REVIEW-r80`'s gate-that-agrees-with-the-fix, and is `REVIEW-r89`'s anchor-on-a-sentence rot in
+  gate form: it would red on every honest reword;
+- **a cross-channel overlap floor** (require the reader's constant to share text with the publisher's log
+  constant) — a threshold with no natural scale, i.e. the first bullet wearing a differential.
+- ⭐ **WHY IT IS NOT MERELY A MISSING ARM HERE:** the property is *the operator must be told what the
+  appliance DID*, which is a claim about INFORMATIVENESS, not about truthfulness — §1 is true of a deleted
+  constant, **vacuously**. Widening §4 to grade it would make this unit answer a question it was not opened
+  for with an instrument that cannot see it. The nearest owner is the SENTENCE axis (`24SPILL-P46`, REVIEWER
+  lane, queued: the measured shape there is an operator surface handed raw engine text — which is precisely
+  what the deleted prefix produces), and the honest statement is that **the positive conjunct is unowned by
+  any unit in the tree.**
+
+**RECORDED AS THE REVIEWER'S OWN ERROR AT AUTHORING** (`REVIEW-r90` §4). The channel that found it is the
+builder's `## HOLES`, measured rather than suspected, on a hole in the reviewer's own arm.

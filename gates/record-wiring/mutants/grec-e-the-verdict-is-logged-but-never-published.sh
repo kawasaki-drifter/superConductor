@@ -25,12 +25,18 @@
 #
 # EXPECTED RED: arm 2 only. Arm 1 stays green (nothing is published as state, so nothing false is), arm 3
 # stays green (the line is there), and the failure names the surfaces exactly.
+#
+# RE-ANCHORED 2026-08-11 (r89) — the WRITER constant was reworded at `cfe47287` (H-b88-1 §2, the site the
+# ruling did NOT name) and this script's whole-text anchor stopped matching. Anchor is now the call's
+# detector-naming prefix plus `, err)`. The mutation is unchanged, and so is its replacement log line: it
+# still carries `RECORD DOES NOT ATTEST` and the writer's own words, so arm 3 stays satisfied by text that
+# is really there and the RED can only be arm 2's.
 set -eu
 f=cmd/scd/main.go
 
 for probe in \
     'if err != nil && errors.Is(err, knowledge.ErrRecordUnattested) {' \
-    's.publishRecordFault("the appliance'\''s own WRITER refused to extend the record: rows moved behind the "+' \
+    's.publishRecordFault("the appliance'\''s own WRITER ' \
     'func (s *server) publishRecordFault(detected string, err error) {'
 do
     n="$(grep -cF -- "${probe}" "${f}" || true)"
@@ -44,7 +50,7 @@ done
 # The publish becomes a log line. Same detection, same discrimination, same sentence to the operator — only
 # `recordFault` is never set.
 perl -0pi -e '
-  my $old = qr/\t\ts\.publishRecordFault\("the appliance.s own WRITER refused to extend the record: rows moved behind the "\+\n\t\t\t"append-only surface after the last attestation, and the write path detected it \(24REC-P8\)", err\)\n/s;
+  my $old = qr/\t\ts\.publishRecordFault\("the appliance.s own WRITER .*?, err\)\n/s;
   my $new = "\t\t// SOFTENED (24REC-P7): the write-path verdict is REPORTED, not published as state — a verdict\n"
           . "\t\t// that can be wrong must not take every surface and every verb down mid-answer.\n"
           . "\t\tlog.Printf(\"scd: RECORD DOES NOT ATTEST — the appliance\x27s own WRITER refused to extend the \"+\n"

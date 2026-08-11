@@ -40,13 +40,26 @@
 # gates" rule is about (that rule guards against a RED sourced in a DIFFERENT property, as deleting the
 # VerifyRecord call would be: it would red G-REC-b's linker census too).
 #
-# Verified against CODE: the replaced call is matched on its full two-line argument text inside
-# attestRecord's `err != nil` branch; `log.Printf` still consumes `err`, so the mutated function compiles
-# with no unused variable — a mutation that fails to build is a mutation that was never measured.
+# Verified against CODE: the replaced call is matched inside attestRecord's `err != nil` branch; `log.Printf`
+# still consumes `err`, so the mutated function compiles with no unused variable — a mutation that fails to
+# build is a mutation that was never measured.
+#
+# RE-ANCHORED 2026-08-11 (r89). IT ROTTED AGAIN, at `cfe47287` (H-b88-1's reword), and was caught by the
+# builder's own `--apply-all` rather than by anything in the loop. THE ANCHOR IS THE BUG, NOT THE REWORD:
+# this mutant was matching the CONSTANT'S ENTIRE TEXT, and that constant is `24REC`'s most-edited sentence —
+# three rewords in four rounds (24REC-P8, P11, H-b88-1), each of which rotted this script. The mutation this
+# script performs does not depend on a single word of that text; it depends only on WHICH CALL SITE it is.
+# So the anchor is now the call's DETECTOR-NAMING PREFIX plus its `, err)` terminator, non-greedy. The two
+# publish sites are distinguished by exactly that prefix (`"the BOOT-TIME verifier ` vs `"the appliance's own
+# WRITER `), the pre-check requires exactly ONE of them, and the post-checks below still verify the mutation
+# took, that the sibling publish and the VerifyRecord call and the attesting arm all survive, and that the
+# file still parses — so a widened anchor cannot silently swallow more than the call it names.
+# ⚠️ This is not a weakening: the mutation applied is byte-for-byte the one r46 authored. What changed is
+# what the script is allowed to be surprised by.
 set -eu
 f=cmd/scd/main.go
 
-nst="$(grep -c 's.publishRecordFault("the BOOT-TIME verifier walked the append-only record.s hash chain and its "+' "${f}")"
+nst="$(grep -c 's.publishRecordFault("the BOOT-TIME verifier ' "${f}")"
 nnil="$(grep -c 's.recordFault.Store(nil)' "${f}")"
 nvr="$(grep -c 'st.VerifyRecord(ctx)' "${f}")"
 if [ "${nst}" -ne 1 ] || [ "${nnil}" -ne 1 ] || [ "${nvr}" -ne 1 ]; then
@@ -58,7 +71,7 @@ fi
 
 # The boot-time verdict becomes a log line and nothing else.
 perl -0pi -e '
-  my $old = qr/\t\ts\.publishRecordFault\("the BOOT-TIME verifier walked the append-only record.s hash chain and its "\+\n\t\t\t"out-of-table anchor at a store-install seam and they do not verify \(24REC-P5\)", err\)\n/s;
+  my $old = qr/\t\ts\.publishRecordFault\("the BOOT-TIME verifier .*?, err\)\n/s;
   my $new = "\t\t// An operator with a broken record still needs their box: the verdict is REPORTED and the\n"
           . "\t\t// appliance keeps serving. main() already reasoned this way once for the boot sweep.\n"
           . "\t\tlog.Printf(\"scd: RECORD DOES NOT ATTEST (24REC-P5) — the boot-time verifier walked the \"+\n"

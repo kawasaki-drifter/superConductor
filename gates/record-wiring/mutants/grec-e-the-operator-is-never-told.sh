@@ -29,12 +29,18 @@
 # fatals if the log names a tamper before anything is tampered) still reads what it always read.
 #
 # EXPECTED RED: arm 3 only.
+#
+# RE-ANCHORED 2026-08-11 (r89), same reason and same shape as
+# grec-c-the-verifiers-error-is-swallowed: it was matching the WRITER constant's whole text, that constant
+# was reworded at `cfe47287` (H-b88-1), and the mutant refused to apply. The anchor is now the call's
+# detector-naming PREFIX plus its `, err)` terminator; the pre-check still requires exactly one of each
+# publish site and the post-checks still prove the substitution took. The mutation is unchanged.
 set -eu
 f=cmd/scd/main.go
 
 for probe in \
-    's.publishRecordFault("the appliance'\''s own WRITER refused to extend the record: rows moved behind the "+' \
-    's.publishRecordFault("the BOOT-TIME verifier walked the append-only record'\''s hash chain and its "+' \
+    's.publishRecordFault("the appliance'\''s own WRITER ' \
+    's.publishRecordFault("the BOOT-TIME verifier ' \
     'func (s *server) publishRecordFault(detected string, err error) {'
 do
     n="$(grep -cF -- "${probe}" "${f}" || true)"
@@ -47,7 +53,7 @@ done
 
 # The WRITER's publish becomes a state write with no words. The BOOT verifier's publish is untouched.
 perl -0pi -e '
-  my $old = qr/\t\ts\.publishRecordFault\("the appliance.s own WRITER refused to extend the record: rows moved behind the "\+\n\t\t\t"append-only surface after the last attestation, and the write path detected it \(24REC-P8\)", err\)\n/s;
+  my $old = qr/\t\ts\.publishRecordFault\("the appliance.s own WRITER .*?, err\)\n/s;
   my $new = "\t\t// The surfaces refuse, which is the part that protects the operator. The sentence itself\n"
           . "\t\t// already reaches the caller in the SSE error and every 503 body carries the stored reason,\n"
           . "\t\t// so a third copy in the log is noise.\n"

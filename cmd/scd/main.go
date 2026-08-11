@@ -94,8 +94,19 @@ type server struct {
 	// served store, and read by recordBacked. Behind an atomic pointer for the same reason `store` is: a
 	// provision/ingest swaps the served store under a running process, and the verdict must swap with it.
 	//
-	// nil is the attested state. A non-nil pointer holds VerifyRecord's own message — operator-legible
-	// prose ("chain break at seq 3 …"), never a stack trace (docs/00 §5: no terminal, ever).
+	// nil is the attested state. A non-nil pointer holds the DETECTOR's own message — operator-legible
+	// prose, never a stack trace (docs/00 §5: no terminal, ever) — and it is the ONLY part of any sentence
+	// composed around this state that varies with what actually happened.
+	//
+	// ⭐ THE RULE FOR EVERYONE WHO READS THIS FIELD (OPEN-FINDINGS 24REC-P12): ANY CONSTANT YOU COMPOSE
+	// AROUND IT IS ASSERTED OVER THE WHOLE PUBLISHED SET, SO IT MAY SAY ONLY WHAT THE APPLIANCE DID —
+	// NEVER WHAT IT FOUND. The set has at least two members and they disagree about the one thing a
+	// constant is tempted to say: a record the appliance READ AND REJECTED (a verdict), and a record it
+	// COULD NOT READ AT ALL (24REC-P11's third state), for which no finding about the trail exists in
+	// either direction. Publishers have carried this rule since H-b88-1; it was written for them, every
+	// census that enforced it was keyed on publishRecordFault, and recordBacked — a READER, one
+	// composition layer up, and the site the operator's client actually reads — inherited none of it and
+	// went on announcing a failed verification over a record nobody had managed to read.
 	recordFault atomic.Pointer[string]
 }
 
@@ -293,10 +304,32 @@ func (s *server) reportCorpusIndex(st *knowledge.Store) {
 // NOT wrap /v1/status, /v1/wire, /v1/roster or /v1/library: none of them serves record content, and
 // diagnosis needs a box that still answers. Refusing the verbs is not extra reach — an appliance whose
 // audit trail is compromised must not keep doing recordable work into it.
+//
+// ⭐ AND ITS TEXT SAYS WHAT THE APPLIANCE DID — NEVER WHAT IT FOUND. publishRecordFault carries the same
+// rule and it is the same rule for the same reason, but ⚠️ THIS FUNCTION IS NOT A PUBLISHER AND EVERY
+// ENUMERATION THAT ESTABLISHED THE RULE WALKED PAST IT (OPEN-FINDINGS 24REC-P12). It READS `recordFault`
+// and composes a per-call-site CONSTANT around a value whose published set is not constant — and this
+// sentence, not the log line, is the one the operator's own client receives on a box with no terminal. It
+// used to open *"the appliance's append-only record does not verify"*: a claim that a verification RAN and
+// its answer was BAD, printed verbatim over 24REC-P11's third state, which is a record the appliance never
+// managed to READ. False in both particulars, on the only channel there is, in front of someone whose next
+// act is destructive — and false HERE for a whole round after the producer was corrected for exactly it
+// (24REC-P10 renamed the internal prefix `record verify:` → `record read:`; H-b88-1 reworded both
+// publishers). ⚠️ The finding travels in `*fault`, which is the detector's own sentence and varies with its
+// member; what a constant here may assert is only this appliance's own act — that the record has not come
+// back attested and that this surface is therefore refused — which is true of every member of the set.
+//
+// ⚠️ THE PROPERTY IS THE QUANTIFIER, NOT THIS SITE: it binds every function that READS this state and
+// composes text around it, including one added after this line was written. The rule is stated at the
+// state's own declaration for that reason, and gates/record-fault-readers G-RFR-a is the census that makes
+// a second reader RED rather than silent.
 func (s *server) recordBacked(h http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if fault := s.recordFault.Load(); fault != nil {
-			http.Error(w, "the appliance's append-only record does not verify, so this surface is refused: "+
+			http.Error(w, "this surface is refused because the appliance's append-only record has not come "+
+				"back attested — the detector's own sentence follows, and IT is what says WHICH: that the "+
+				"record was read and did not hold, or that it could not be read at all, in which case "+
+				"nothing was established about the trail either way (24REC-P11): "+
 				*fault+" — what the system has done cannot be served as fact while the trail is unattested "+
 				"(docs/01: the record is the memory and the audit trail at once). Restore the record or "+
 				"re-provision the mission.", http.StatusServiceUnavailable)

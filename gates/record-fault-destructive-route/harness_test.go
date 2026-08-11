@@ -78,6 +78,101 @@ func drtDestructiveActsNamedIn(text string) []drtAct {
 }
 
 // =====================================================================================================
+// ATTRIBUTION — CONTRACT.md §4.1, added at r93 (REVIEW-r93 records the reason and the measurement).
+//
+// ⭐⭐ A READER THAT QUOTES A DETECTOR IS NOT THE AUTHOR OF THE DETECTOR'S WORDS. Both channels embed
+// `*fault` — the detector's own sentence — and CONTRACT.md §8.2 named that borrow as a ceiling before the
+// fix existed. It then arrived, measured, at `24REC-P14`'s acceptance: on the member whose damage is a
+// DELETED ROW the product's verifier says `record verify: WIPE/TRUNCATION …`, §4's phrase `wipe` matched
+// THAT, and this arm demanded that a channel naming no remedy at all drive a destructive route. The red was
+// the ARM's and the builder said so and was right.
+//
+// THE NARROWING ASSUMES NO WORDING. It does not delete `wipe` from the phrase set — that would trade a
+// visible false RED for §8.2's invisible false GREEN, in a unit whose stated failure mode is the miss. It
+// removes the detector's contribution from the channel BEFORE matching, and it obtains that contribution by
+// EXECUTING the product's verifier over a COPY of this box's own file. Three properties make it safe:
+//
+//   - it can only ever REMOVE TEXT THAT IS VERBATIM PRESENT, so it cannot manufacture a match or a miss for
+//     any word the reader itself wrote — one occurrence, the detector's;
+//   - §3's rule is untouched. The ground truth for WHICH STATE the box is in is still this package's own
+//     construction. The verifier is not asked whether the record is well; it is asked WHICH WORDS ARE ITS
+//     OWN, so they can be charged to their author instead of to the reader that quotes them;
+//   - it runs against a COPY (`drtCopyStore`), so nothing the product does on open can touch the file the
+//     appliance is about to be booted over.
+//
+// AND WHEN IT CANNOT ATTRIBUTE, IT DEGRADES TOWARDS THE RED. If the detector says nothing, or says
+// something this channel does not contain, no subtraction happens and the whole text is graded exactly as
+// before — the over-matching direction §4 calls this unit's safe one. It is logged, never silent: a
+// narrowing that quietly failed open would be the invisible green this unit is most afraid of.
+// =====================================================================================================
+
+// drtCopyStore copies the box's store FILE and its sidecars to a scratch path. WAL mode means committed
+// content can live in `-wal`; a copy that took only the main file would be a different database.
+func drtCopyStore(t *testing.T, b *drtBox) string {
+	t.Helper()
+	dst := filepath.Join(t.TempDir(), "store.db")
+	for _, suffix := range []string{"", "-wal", "-shm"} {
+		data, err := os.ReadFile(b.storePath + suffix)
+		if err != nil {
+			if suffix != "" && os.IsNotExist(err) {
+				continue
+			}
+			t.Fatalf("record-fault-destructive-route INCONCLUSIVE: copying %q for attribution: %v",
+				b.storePath+suffix, err)
+		}
+		if werr := os.WriteFile(dst+suffix, data, 0o644); werr != nil {
+			t.Fatalf("record-fault-destructive-route INCONCLUSIVE: writing the attribution copy: %v", werr)
+		}
+	}
+	return dst
+}
+
+// drtDetectorSentence returns the DETECTOR'S OWN sentence for the state this box's file is in, obtained by
+// running the product's verifier over a copy of it. Empty means the detector said nothing here, in which
+// case nothing is subtracted and the channel is graded whole.
+func drtDetectorSentence(t *testing.T, b *drtBox) string {
+	t.Helper()
+	path := drtCopyStore(t, b)
+	s, err := knowledge.Open(path)
+	if err != nil {
+		// The open itself refused. That refusal IS the detector speaking about this file, and it is the
+		// sentence a boot would carry.
+		return err.Error()
+	}
+	verr := s.VerifyRecord(context.Background())
+	_ = s.Close()
+	if verr == nil {
+		return ""
+	}
+	return verr.Error()
+}
+
+// drtNormaliseSentence puts one sentence into the LOG CHANNEL'S alphabet — the same collapse
+// drtNormaliseLog performs on the lines it is compared against (§7.1). Without it the detector's `8 row(s)`
+// would never match the channel's `# row(s)` and nothing would ever be attributed.
+func drtNormaliseSentence(b *drtBox, s string) string {
+	s = strings.ReplaceAll(s, b.dir, "<box>")
+	s = strings.ReplaceAll(s, repoRootPath, "<repo>")
+	s = drtDigits.ReplaceAllString(s, "#")
+	return strings.ToLower(strings.TrimSpace(s))
+}
+
+// drtWithoutDetector removes ONE verbatim occurrence of the detector's sentence from a channel's text and
+// reports whether it found it. Both arguments must already be in the SAME alphabet: the 503 body and the
+// detector's raw sentence, or a normalised log line and drtNormaliseSentence's output. The comparison is
+// case-insensitive, which is byte-offset-preserving over this ASCII, so the index is an index into `text`.
+func drtWithoutDetector(text, detector string) (string, bool) {
+	if strings.TrimSpace(detector) == "" {
+		return text, false
+	}
+	idx := strings.Index(strings.ToLower(text), strings.ToLower(detector))
+	if idx < 0 {
+		return text, false
+	}
+	return text[:idx] + " " + text[idx+len(detector):], true
+}
+
+// =====================================================================================================
 // THE MEMBER AXIS — the published set, constructed here (CONTRACT.md §3). Shape and reasoning inherited
 // from gates/record-fault-readers' own member table, which two acceptances have already run against.
 // =====================================================================================================

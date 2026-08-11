@@ -1,76 +1,78 @@
 #!/usr/bin/env sh
-# MUTANT (G-RTR-b) — THE 503 IS CORRECT AND THE OPERATOR'S LOG IS NOT. THE QUANTIFIER, NOT THE SITE.
+# MUTANT (G-RTR-b) — THE LOG LINE REVERTS TO THE PRE-`24REC-P13` REMEDY, AND THE 503 IS LEFT CORRECT.
 #
-# ⭐⭐ THIS IS THE ONE MUTANT THAT SAYS WHAT THIS UNIT IS FOR. `CONTRACT.md` §5.1's first refused green is
-# *rewording `recordBacked` alone*, and the reason is arithmetic: the `24REC` arc has now corrected a
-# sentence at the site in front of it FOUR times (`24REC-P8`, `24REC-P10`, `H-b88-1`, `24REC-P12`), each
-# time leaving the next composing site carrying the same claim. `publishRecordFault` writes to `.run/scd.log`
-# — and on a box with no terminal (`docs/00` §5) that log IS an operator channel, not a debugging aid. This
-# mutant fixes the surface an operator's client reads and leaves the log naming a remedy that retracts
-# nothing.
+# ⭐⭐ THE MIRROR OF `g-rtr-b-the-503-reverts-to-the-old-remedy`, AND THE PAIR IS THE MEASUREMENT. A single
+# mutant that corrupts one channel proves the arm reads THAT channel; only a DISJOINT PAIR proves it reads
+# BOTH INDEPENDENTLY (`REVIEW-r88`'s law: a disjoint mutant pair certifies a "two channels" claim neither
+# half can). Take either one alone and an arm that read the 503 twice, or the log twice, would still pass.
 #
-# WHY A REAL PERSON SHIPS IT. Because the finding arrives as a 503 body. The prover drove `/v1/transparency`,
-# the row quotes the 503, and the shortest honest-looking fix is the one whose text you were just shown. The
-# log line is thirty lines away in the same file and says almost the same words. Nothing about the defect's
-# presentation points at it.
+# ⚠️ AND THIS IS THE HALF THAT MATTERS MOST ON THE APPLIANCE AS BUILT. `docs/00` §5: there is no terminal,
+# ever. The 503 reaches a client; the log line is the channel an operator has when nothing will answer. An
+# arc that fixed the HTTP body and left the log saying the old thing would be wrong in exactly the place it
+# is hardest to notice, and `24REC-P10`/`24REC-P13` are both instances of the same site-shaped mistake.
 #
-# WHY IT IS NOT REDUNDANT WITH THE 503 MUTANT. A single-channel arm passes that one and this one is what
-# fails it. Together the pair certifies the CHANNEL axis as a class of two rather than a class of one —
-# `r88`'s law that a DISJOINT mutant pair certifies a "both branches" claim that neither half can.
+# WHAT IS INSTALLED IS NOT AN INVENTION. It is what this file actually printed before `1837becb`, verbatim:
+# *"REFUSED until the record is restored or the mission re-provisioned"* — a DISJUNCTION whose alternative
+# costs the mission, naming no restart, so an operator who does everything it says has repaired the store
+# underneath a process that will not look at it again until the next start.
 #
-# ⚠️ IT ALSO EXERCISES THE MEMOISATION. `G-RTR-b` keys measured sequences on `rtrNames(performable)`, so
-# under this mutation the two channels have DIFFERENT keys ([restore, restart] and [restore]) and are
-# genuinely measured twice. That is the cell `REPORT-24REC-P13` HOLE 5 says today's green does not
-# demonstrate, and this mutant is where it gets demonstrated.
+# ⭐⭐ RE-ANCHORED AT `r93` (`REVIEW-r93` §3). Rotted at `c5dc61ba`, anchored on the prose it replaces —
+# `r89`'s law, met by the reviewer's own file. The anchor is now the CALL: the one `log.Printf` in this file
+# whose arguments are `(detected, err)`, replaced WHOLE.
 #
-# ANCHOR: code-only string literal text. `mission re-provisioned` occurs ZERO times in the file today, in
-# code or in prose, so the post-check for it cannot be satisfied by a comment.
-#
-# EXPECTED RED: G-RTR-b — "the operator's log (.run/scd.log …) / DOING EVERYTHING IT NAMES — restore the
-# record — LEAVES THE STATE EXACTLY WHERE IT WAS", with the 503 channel passing.
+# EXPECTED RED: G-RTR-b — the log channel only, "DOING EVERYTHING IT NAMES — restore the record — LEAVES THE
+# STATE EXACTLY WHERE IT WAS", "with the cause of the fault removed". The 503 channel stays green.
 set -eu
 f=cmd/scd/main.go
 
-n="$(grep -cF -- 'are REFUSED. WHAT ENDS THIS: restore the record, "+' "${f}" || true)"
-if [ "${n}" -ne 1 ]; then
-    echo "g-rtr-b-the-log-line-reverts-to-the-old-remedy: expected exactly one log-line remedy clause in" >&2
-    echo "    ${f}; found ${n}. publishRecordFault's sentence moved — re-author this mutant against it." >&2
-    exit 1
-fi
-n="$(grep -cF -- 'no record left to restore: %v", detected, err)' "${f}" || true)"
-if [ "${n}" -ne 1 ]; then
-    echo "g-rtr-b-the-log-line-reverts-to-the-old-remedy: the log line's tail is not where this mutant" >&2
-    echo "    expects it (found ${n}). Re-author." >&2
-    exit 1
-fi
-n="$(grep -cF -- 'mission re-provisioned' "${f}" || true)"
-if [ "${n}" -ne 0 ]; then
-    echo "g-rtr-b-the-log-line-reverts-to-the-old-remedy: '${f}' already contains 'mission re-provisioned'" >&2
-    echo "    (${n}×), so this mutant cannot tell its own insertion from the product's. Re-author it." >&2
-    exit 1
-fi
+for probe in 'http.StatusServiceUnavailable)' ', detected, err)'
+do
+    n="$(grep -cF -- "${probe}" "${f}" || true)"
+    if [ "${n}" -ne 1 ]; then
+        echo "g-rtr-b-the-log-line-reverts-to-the-old-remedy: the structural anchor '${probe}' occurs ${n}" >&2
+        echo "    time(s) in ${f}, expected exactly 1. Re-author this mutant against the current shape." >&2
+        exit 1
+    fi
+done
 
-# ⚠️ ONE LINE, AND NOT /x — the pattern carries literal spaces that /x would discard.
-perl -0pi -e 's{are REFUSED\. WHAT ENDS THIS: restore the record, "\+\n.*?no record left to restore: %v", detected, err\)}{are REFUSED until the record is restored or the "+\n\t\t"mission re-provisioned: %v", detected, err)}s;' "${f}"
+# THE LOG LINE ONLY. The 503 is NOT touched — that is the mutation.
+perl -0pi -e 's{log\.Printf\((?:(?!log\.Printf\().)*?, detected, err\)}{log.Printf("scd: RECORD DOES NOT ATTEST — %s. What the appliance has done can no longer be read as fact; "+\n\t\t"/v1/transparency, /v1/worthalook and the three verbs are REFUSED until the record is restored or the "+\n\t\t"mission re-provisioned: %v", detected, err)}s' "${f}"
 
-# VERIFY AGAINST CODE. The old clause must be back IN THE LOG CALL — the probe carries the `log.Printf`
-# argument list, which no comment can — and EXACTLY ONE corrected clause must survive, because a mutant that
-# reverted both would be measuring the site and not the quantifier.
-if ! grep -qF -- '"mission re-provisioned: %v", detected, err)' "${f}"; then
-    echo "g-rtr-b-the-log-line-reverts-to-the-old-remedy: the old remedy was NOT put back into the log call." >&2
-    exit 1
-fi
-n="$(grep -cF -- 'WHAT ENDS THIS' "${f}" || true)"
-if [ "${n}" -ne 1 ]; then
-    echo "g-rtr-b-the-log-line-reverts-to-the-old-remedy: expected exactly ONE corrected remedy clause to" >&2
-    echo "    survive (recordBacked's 503); found ${n}. The mutation did not land as written." >&2
-    exit 1
-fi
-if ! grep -qF -- 'the audit trail at once). WHAT ENDS THIS: restore "+' "${f}"; then
-    echo "g-rtr-b-the-log-line-reverts-to-the-old-remedy: the 503's corrected remedy was damaged. This" >&2
-    echo "    mutant must leave it EXACTLY as it was, or the red below is about both channels." >&2
-    exit 1
-fi
+# VERIFY AGAINST CODE, AND AGAINST THE STRINGS THE APPLIANCE PRINTS — never the file, whose COMMENTS quote
+# every remedy sentence this arc has ever had (`docs/04` #5). The two sites are read SEPARATELY, because the
+# mutation is precisely that they now disagree.
+site503="$(perl -0ne 'print $1 if /(http\.Error\((?:(?!http\.Error\().)*?http\.StatusServiceUnavailable\))/s' "${f}")"
+sitelog="$(perl -0ne 'print $1 if /(log\.Printf\((?:(?!log\.Printf\().)*?, detected, err\))/s' "${f}")"
+
+# THE MUTATED CHANNEL: names the restore and the destructive act, and NO restart.
+for word in restore 're-provision'
+do
+    if ! printf '%s' "${sitelog}" | grep -qiF -- "${word}"; then
+        echo "g-rtr-b-the-log-line-reverts-to-the-old-remedy: the reverted log line does not name '${word}'." >&2
+        exit 1
+    fi
+done
+for word in restart reboot 'power-cycle'
+do
+    if printf '%s' "${sitelog}" | grep -qiF -- "${word}"; then
+        echo "g-rtr-b-the-log-line-reverts-to-the-old-remedy: the reverted log line still names '${word}', so" >&2
+        echo "    it is not the pre-24REC-P13 sentence and the sequence the arm runs would be the fixed one." >&2
+        exit 1
+    fi
+done
+
+# ⭐ THE UNMUTATED CHANNEL MUST STILL BE RIGHT — a red at BOTH channels is a different and weaker
+# measurement than a red at exactly the one that moved.
+for word in restore restart
+do
+    if ! printf '%s' "${site503}" | grep -qiF -- "${word}"; then
+        echo "g-rtr-b-the-log-line-reverts-to-the-old-remedy: the 503 channel no longer names '${word}'. This" >&2
+        echo "    mutant corrupts ONE channel and leaves the other correct; if the 503 has moved, the" >&2
+        echo "    asymmetry this measures is gone and the mutant must be re-authored." >&2
+        exit 1
+    fi
+done
+
 if ! gofmt -e "${f}" >/dev/null 2>&1; then
     echo "g-rtr-b-the-log-line-reverts-to-the-old-remedy: ${f} does not parse after the mutation." >&2
     exit 1

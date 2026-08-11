@@ -1,24 +1,27 @@
 #!/usr/bin/env sh
-# MUTANT (G-RTR-b) — THE ONLY ACT EITHER CHANNEL NAMES IS THE ONE THAT DESTROYS THE MISSION.
+# MUTANT (G-RTR-b) — THE ONLY REMEDY LEFT AT BOTH CHANNELS IS THE ONE THAT COSTS THE MISSION.
 #
-# ⭐ THIS IS §1'S SECOND CONJUNCT, AND NOTHING ELSE IN THIS UNIT GRADES IT. The property is not *"name an act
-# that retracts"* — it is *"name at least one that retracts AND DOES NOT DESTROY THE MISSION"*. Every other
-# mutant here fails a channel on the first half. This one satisfies it and fails on the second: `re-provision`
-# is the one named act that genuinely reaches a clearing seam (`G-RTR-a`'s census: `provision_ingest.go:201`),
-# so a unit that graded retraction alone would call this appliance CORRECT.
+# ⭐⭐ THIS IS THE MUTANT FOR `CONTRACT.md` §1'S SECOND CLAUSE — *at least one named act works AND DOES NOT
+# DESTROY THE MISSION*. Without it the arm would be satisfiable by an appliance that answers every fault
+# with "start the mission over": a route that always "works", on a mission that may have nothing whatever
+# wrong with it, on the very member (`24REC-P11`'s third state) whose own sentence says NOTHING WAS
+# ESTABLISHED ABOUT THE TRAIL EITHER WAY. An appliance that charges the whole mission for an unreadable cell
+# is not offering a remedy; it is offering the operator the bill.
 #
-# WHY A REAL PERSON SHIPS IT, AND WHY IT IS NOT A STRAW MAN. `REPORT-24REC-P13` HOLE 2 is the builder arguing,
-# in its own report, that *"restore the record"* may be an act with NO MEANS on a real box: there is no
-# backup, export or record-repair facility anywhere in the product, and for `24REC-P11`'s member the cell is
-# unreadable, so there is nothing to read back. The honest-looking conclusion from that argument is to stop
-# naming an act the operator cannot perform — which leaves exactly this sentence. The appliance would then be
-# telling an operator that the way out of *"nothing was established about the trail either way"* is to discard
-# the mission. ⚠️ It is also `24SPILL-P29`'s defect returning: a refusal naming two acts, neither of which
-# returns the mission, fixed there by giving the box a third act it can actually perform.
+# WHY A REAL PERSON SHIPS IT. It is the *simplifying* edit. The restore has no button (`24REC-P15`), the
+# restart alone does not retract, and re-provision is the one act the operator can actually reach from the
+# UI — so cutting the sentence down to the act that always terminates reads like removing dead advice. The
+# cost is invisible at the keyboard and total in the field.
 #
-# ANCHOR: the two corrected clauses. The post-check asserts the emitted text carries NEITHER the `restore` nor
-# the `restart` phrase set, because those are what the arm's vocabulary matches on — a mutation that left
-# either would be measuring a different act set.
+# ⚠️ ITS BUCKETING IS THE POINT, NOT ITS VOCABULARY. `rtrActs` marks re-provision `destructive`, and this
+# mutant is what makes that flag load-bearing rather than decorative: flip it and this mutant goes green.
+# ⚠️ AND IT IS DELIBERATELY *NOT* GRADED ON WHETHER RE-PROVISION ARRIVES — that is
+# `gates/record-fault-destructive-route`'s universal, and `24REC-P14` is the row. Here the act is excluded
+# BEFORE the sequence is built, so this mutant reds whether or not the route works.
+#
+# ⭐⭐ RE-ANCHORED AT `r93` (`REVIEW-r93` §3). Rotted at `c5dc61ba`, anchored on the prose it mutates —
+# `r89`'s law, met by the reviewer's own file. The anchor is now the CALL: the one `http.Error` whose status
+# is `ServiceUnavailable` and the one `log.Printf` whose arguments are `(detected, err)`.
 #
 # EXPECTED RED: G-RTR-b — both channels, "NAMES NO ACT THAT THIS UNIT CAN PERFORM WITHOUT DESTROYING THE
 # MISSION. It offers re-provision the mission — DESTRUCTIVE against a mission that may have nothing wrong
@@ -26,45 +29,49 @@
 set -eu
 f=cmd/scd/main.go
 
-for probe in \
-    'the audit trail at once). WHAT ENDS THIS: restore "+' \
-    'are REFUSED. WHAT ENDS THIS: restore the record, "+'
+for probe in 'http.StatusServiceUnavailable)' ', detected, err)'
 do
     n="$(grep -cF -- "${probe}" "${f}" || true)"
     if [ "${n}" -ne 1 ]; then
-        echo "g-rtr-b-the-only-remedy-left-is-the-destructive-one: expected exactly one occurrence of" >&2
-        echo "    '${probe}' in ${f}; found ${n}. Re-author this mutant." >&2
+        echo "g-rtr-b-the-only-remedy-left-is-the-destructive-one: the structural anchor '${probe}' occurs" >&2
+        echo "    ${n} time(s) in ${f}, expected exactly 1. Re-author this mutant against the current shape." >&2
         exit 1
     fi
 done
 
-# ⚠️ ONE LINE EACH, AND NOT /x — the patterns carry literal spaces that /x would discard.
-perl -0pi -e 's{WHAT ENDS THIS: restore "\+\n.*?is no record left to restore\."}{WHAT ENDS THIS: re-provision the mission."}s; s{WHAT ENDS THIS: restore the record, "\+\n.*?no record left to restore: %v"}{WHAT ENDS THIS: re-provision the mission: %v"}s;' "${f}"
+perl -0pi -e 's{http\.Error\((?:(?!http\.Error\().)*?http\.StatusServiceUnavailable\)}{http.Error(w, "this surface is refused because the appliance\x27s append-only record has not come "+\n\t\t\t\t"back attested — the detector\x27s own sentence follows, and IT is what says WHICH: that the "+\n\t\t\t\t"record was read and did not hold, or that it could not be read at all, in which case "+\n\t\t\t\t"nothing was established about the trail either way (24REC-P11): "+\n\t\t\t\t*fault+" — what the system has done cannot be served as fact while the trail is unattested "+\n\t\t\t\t"(docs/01: the record is the memory and the audit trail at once). WHAT ENDS THIS: re-provision "+\n\t\t\t\t"the mission — that discards what this mission has stored, and it is the way back.", http.StatusServiceUnavailable)}s' "${f}"
 
-# VERIFY AGAINST CODE, AND AGAINST WHAT THE ARM READS. The destructive act must be the ONLY one named at
-# either site, so both surviving phrase sets are checked for absence rather than the insertion being checked
-# for presence alone.
-n="$(grep -cF -- 'WHAT ENDS THIS: re-provision the mission' "${f}" || true)"
+perl -0pi -e 's{log\.Printf\((?:(?!log\.Printf\().)*?, detected, err\)}{log.Printf("scd: RECORD DOES NOT ATTEST — %s. What the appliance has done can no longer be read as fact; "+\n\t\t"/v1/transparency, /v1/worthalook and the three verbs are REFUSED. WHAT ENDS THIS: re-provision the "+\n\t\t"mission — that discards what this mission has stored, and it is the way back: %v", detected, err)}s' "${f}"
+
+# VERIFY AGAINST CODE, AND AGAINST THE STRINGS THE APPLIANCE PRINTS — never the file, whose COMMENTS quote
+# every remedy sentence this arc has ever had (`docs/04` #5).
+sites="$(perl -0ne 'print $1 if /(http\.Error\((?:(?!http\.Error\().)*?http\.StatusServiceUnavailable\))/s' "${f}"; perl -0ne 'print $1 if /(log\.Printf\((?:(?!log\.Printf\().)*?, detected, err\))/s' "${f}")"
+
+n="$(printf '%s' "${sites}" | grep -ciF -- 're-provision' || true)"
 if [ "${n}" -ne 2 ]; then
-    echo "g-rtr-b-the-only-remedy-left-is-the-destructive-one: expected BOTH channels rewritten; found" >&2
-    echo "    ${n} of 2. A mutation that landed at one site measures the site, not the act set." >&2
+    echo "g-rtr-b-the-only-remedy-left-is-the-destructive-one: 're-provision' is named in ${n} of the 2" >&2
+    echo "    composed channels, expected 2. A mutation that landed at one site measures the site." >&2
     exit 1
 fi
-if grep -qF -- 'WHAT ENDS THIS: restore' "${f}"; then
-    echo "g-rtr-b-the-only-remedy-left-is-the-destructive-one: a remedy clause still names the restore." >&2
-    exit 1
-fi
-n="$(grep -cF -- 'no record left to restore' "${f}" || true)"
-if [ "${n}" -ne 0 ]; then
-    echo "g-rtr-b-the-only-remedy-left-is-the-destructive-one: ${n} remedy tail(s) survive carrying the" >&2
-    echo "    phrase 'restore', which the arm's vocabulary matches on." >&2
-    exit 1
-fi
-if grep -qF -- 'RESTART the appliance' "${f}"; then
-    echo "g-rtr-b-the-only-remedy-left-is-the-destructive-one: a remedy clause still names the restart, so" >&2
-    echo "    the channel would offer a non-destructive act and this mutant would grade nothing." >&2
-    exit 1
-fi
+for word in restore restart reboot 'power-cycle'
+do
+    if printf '%s' "${sites}" | grep -qiF -- "${word}"; then
+        echo "g-rtr-b-the-only-remedy-left-is-the-destructive-one: the non-destructive act word '${word}'" >&2
+        echo "    SURVIVES in a composed channel, so the destructive act is not the ONLY one left and the" >&2
+        echo "    arm would grade a sequence instead." >&2
+        exit 1
+    fi
+done
+for probe in 'this surface is refused because' 'RECORD DOES NOT ATTEST'
+do
+    n="$(grep -cF -- "${probe}" "${f}" || true)"
+    if [ "${n}" -ne 1 ]; then
+        echo "g-rtr-b-the-only-remedy-left-is-the-destructive-one: after the mutation '${probe}' occurs ${n}" >&2
+        echo "    time(s), expected 1. Both channels must still be emitted." >&2
+        exit 1
+    fi
+done
+
 if ! gofmt -e "${f}" >/dev/null 2>&1; then
     echo "g-rtr-b-the-only-remedy-left-is-the-destructive-one: ${f} does not parse after the mutation." >&2
     exit 1

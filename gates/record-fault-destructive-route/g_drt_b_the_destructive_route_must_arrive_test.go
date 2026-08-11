@@ -131,6 +131,12 @@ func TestGDRTb_ADestructiveRemedyMustArriveOnEveryMember(t *testing.T) {
 		m := m
 		b := drtSeed(t, 3)
 		drtDamage(t, b, m)
+
+		// ATTRIBUTION (CONTRACT.md §4.1) — the detector's own sentence for THIS file, taken on the
+		// quiescent copy before the box is booted over it, so the words it lends to both channels can be
+		// charged to their author rather than to the reader that quotes them.
+		detector := drtDetectorSentence(t, b)
+
 		drtStart(t, b)
 
 		if code, body := drtGet(t, b, theSurface); code != 503 {
@@ -149,10 +155,19 @@ func TestGDRTb_ADestructiveRemedyMustArriveOnEveryMember(t *testing.T) {
 				"--- scd log ---\n%s", m.name, theSurface, drtLog(b))
 		}
 
+		// ⭐ EACH CHANNEL IS GRADED ON WHAT ITS OWN AUTHOR WROTE. One occurrence of the detector's sentence
+		// is removed from each; when it is not found nothing is removed and the whole text is graded, which
+		// is §4's safe direction and is LOGGED rather than assumed (CONTRACT.md §4.1).
+		refusalOwn, refusalAttributed := drtWithoutDetector(refusal, detector)
+		logOwn, logAttributed := drtWithoutDetector(strings.Join(faultLines, "\n"), drtNormaliseSentence(b, detector))
+		t.Logf("G-DRT-b ATTRIBUTION (%s): the detector said %q — removed from the 503 body: %v, from the log\n"+
+			"differential: %v. Where it was NOT removed the channel is graded WHOLE, which demands more, not\n"+
+			"less (CONTRACT.md §4.1).", m.name, strings.TrimSpace(detector), refusalAttributed, logAttributed)
+
 		channels := []drtChannel{
-			{name: "the operator's own client (the " + theSurface + " 503 body)", text: refusal},
+			{name: "the operator's own client (the " + theSurface + " 503 body)", text: refusalOwn},
 			{name: "the operator's log (what this box said that a healthy one did not — docs/00 §5: there is no terminal)",
-				text: strings.Join(faultLines, "\n")},
+				text: logOwn},
 		}
 
 		var namedAt []string

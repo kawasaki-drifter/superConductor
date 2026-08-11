@@ -274,6 +274,66 @@ today — in which case this contract must say so, in writing, rather than let a
 silently a third time. Either way the answer is a MEASUREMENT taken at `24SPILL-P48`'s mutant pass, and
 `REVIEW-r87` §4 hands it forward.
 
+**(g) ⭐⭐ ADDED AT `r88`, AND IT IS A RUN RATHER THAN A READING — THE SITE WHERE A FIX'S MOST LOAD-BEARING
+DECISION IS *WHICH SIDE OF THE SEAM IT STANDS ON*, AND NOTHING IN THE TREE CAN TELL THE TWO SIDES APART.**
+`(*Store).VerifyRecord` (`record_chain.go:898`) and `(*Store).Append` (`store.go:463`), `24REC-P11`'s two
+exits, measured at `gates/record-fault-truth`'s acceptance.
+
+**At HEAD this is NOT an instance, and — exactly as in (f) — the reason is the point.** `b88` placed
+`attestationOutcome` on a **top-level `defer`**, so the third state's sentence is composed **around**
+`withheldEngineWords` rather than inside it. `REPORT-record-fault-truth-24REC-P11.md` §8.3 named the move
+that undoes it and could not write the mutant. **It was written and driven here**, one plausible tidy-up —
+fold the defer into the expression and drop the named result, which is the single most-refactored-away idiom
+in Go:
+
+```go
+-func (s *Store) VerifyRecord(ctx context.Context) (err error) {
+-	defer func() { err = s.attestationOutcome(ctx, err) }()
+-	return withheldEngineWords(roleRecord, s.verifyRecord(ctx))
++func (s *Store) VerifyRecord(ctx context.Context) error {
++	return withheldEngineWords(roleRecord, s.attestationOutcome(ctx, s.verifyRecord(ctx)))
+ }
+```
+
+**WHAT IT COSTS THE OPERATOR — driven through `G-RFT-d2`, every table-leaf page of a 200-row image, two
+bytes on each page header, no SQL:**
+
+| | the sentence the operator reads on a graded page |
+|---|---|
+| HEAD | `THE RECORD COULD NOT BE READ, SO IT CANNOT BE ATTESTED (24REC-P11). This is NOT a finding that the trail was edited … THIS MISSION'S OWN STORED BYTES DID NOT COME BACK …` |
+| moved | `knowledge: THIS APPLIANCE CANNOT READ THE RECORD OF WHAT IT HAS DONE OUT OF THIS MISSION'S DATABASE (24SPILL-P38)` — **and nothing else** |
+
+The whole of `24REC-P11`'s classification is destroyed for the operator: no finding number, no *"this is NOT
+a finding that the trail was edited"*, no *"an unreadable record is not an intact one"*. This unit's
+property, at a site `24SPILL-P48`'s row does not name.
+
+🚨 **AND FOUR UNITS STAY GREEN UNDER IT — MEASURED, NOT READ.** `gates/record-fault-truth` (all six arms),
+`gates/engine-words-seam`, `gates/seal-readback` and `gates/L2.2`, driven under the move: `ok`, `ok`, `ok`,
+`ok`. `G-RFT-d` cannot see it because `engineWordsWithheld.Unwrap` keeps the cause's chain reachable, so
+`errors.Is(err, ErrRecordUnattested)` still holds and every cell still reads `PUB ✓` — **the classification
+survives and only the WORDS die**, which is the one axis `record-fault-truth` deliberately does not grade
+(its `CONTRACT.md` §2: the discriminator is a type, never prose).
+
+> ⭐⭐ **(f) SAID AN INNER SEAM ENCLOSED BY A WHOLE-VALUE REPLACEMENT IS UNOBSERVABLE. THIS IS ITS DUAL AND IT
+> IS WIDER: THE EXAM CANNOT DISTINGUISH A SENTENCE COMPOSED *ABOVE* THE SEAM FROM ONE COMPOSED *BELOW* IT,
+> SO EVERY FIX IN THIS PACKAGE THAT DEPENDS ON THAT PLACEMENT IS HELD IN PLACE BY ITS AUTHOR'S CARE AND BY
+> NOTHING ELSE.** `b88` got it right and said in its own commit message why; the next author has no such
+> comment and no red to stop them.
+
+**WHY THIS ROUTE MATTERS TO `G-DW-a`/`G-DW-b` BEYOND BEING ONE MORE SITE: ITS MANUFACTURE IS CHEAP AND
+DETERMINISTIC.** §4(d′)'s fifth exit needs a watcher planting a directory at `work.db-journal`, ~2 500 polls
+per boot, a window that opens and closes, and a damage class that must be SEARCHED because 3 of 17 pages
+boot clean. This one needs a 200-row store, two bytes on a page header, and no race at all — and it reaches
+the conjunction for the same reason (d′) does: **`attestationOutcome`'s sentence is an UNSEAMED strand.**
+⚠️ It is therefore a candidate for the arm's *instrument-bites control* even if (d′) stays the headline
+manufacture: an arm that cannot red over THIS is not measuring what it says it measures.
+
+⚠️ **WHAT AN ARM HERE MUST NOT OVERCLAIM.** At HEAD the composition is not exposed, so this is a
+**structural** exposure with a **demonstrated** trigger — the category §4(c) failed and (d′) passed. The
+trigger is demonstrated only under the move above; an arm must therefore grade the PLACEMENT (is the
+operator's independent fact reachable through the seam on a failure that carries engine words?) and must not
+assert that HEAD destroys anything, because it does not.
+
 ---
 
 ## §5 The arms this unit requires — and the vacuity trap that decides their shape
@@ -393,3 +453,15 @@ work (`H-b86-5`) and one is a page number that must not be pinned (`H-b86-6`).
    provenance condition), and **`24SPILL-P48`'s acceptance owes a measurement** — whether a narrowed domain
    makes the inner seam observable again — rather than an assumption that it does. **No arm exists to have
    been weakened.** Nothing in §2, §3, §5 or §7 changed; §4(d′) is still the recommended manufacture.
+4. **2026-08-11, `r88`** — **§4(g) added**, and unlike (c) it is **a run, not a reading**. Measured at
+   `gates/record-fault-truth`'s acceptance pass, on the move
+   `REPORT-record-fault-truth-24REC-P11.md` §8.3 named and could not write a mutant for: putting
+   `24REC-P11`'s `attestationOutcome` INSIDE `withheldEngineWords` destroys the whole of the third state's
+   operator sentence on every malformed-image page, and **`gates/record-fault-truth`, `gates/engine-words-
+   seam`, `gates/seal-readback` and `gates/L2.2` all stay green** — driven, four `ok`s. It is §4(f)'s law in
+   its dual and wider form: **the exam cannot tell a sentence composed ABOVE the seam from one composed
+   BELOW it.** Two consequences for the un-authored arms, both of which make them harder: the site joins the
+   domain, and its manufacture — 200 rows, two bytes on a page header, **no race** — is nominated as
+   `G-DW-a`'s *instrument-bites control*, because an arm that cannot red over this one is not measuring
+   placement at all. **No arm exists to have been weakened**; §2, §3, §5, §7 unchanged and §4(d′) remains
+   the headline manufacture.

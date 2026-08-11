@@ -35,6 +35,21 @@ import (
 const (
 	roleRecord = "THE RECORD OF WHAT IT HAS DONE"
 	roleCorpus = "THE CORPUS IT WAS PROVISIONED WITH"
+
+	// ⭐ AND A THIRD ROLE, BECAUSE THE EXITS 24SPILL-P47 NAMES READ BOTH HALVES AND A SINGLE-HALF ROLE WOULD
+	// BE FALSE ON THE OTHER ONE'S FAILURE (gates/sealed-exit-seam §3.5, contested there and answered here with
+	// a measurement rather than an argument). That contract's §3.5 says "the role is the CORPUS's, not the
+	// record's", reasoning from the one leak prover 113 measured — corpus_index.go, at the boot. The unit's
+	// own G-SXS-a then measured THREE leaking exits on ONE fixture, and the other two leak through
+	// carryRecord, which is the RECORD: "knowledge: reopen (unsealed): carry record: carry record: read
+	// source anchor: …". OpenSealed, ReopenUnsealed and ReopenCorpus each read the record AND the corpus, so
+	// whichever single half were named would be a lie on the other half's page — and telling the operator that
+	// the wrong half of their mission is unreadable is precisely the truthfulness defect §3.5 warns about.
+	//
+	// ⚠️ IT IS NOT A FORK OF THE SEAM. §3.1 protects ONE list (engineImageSentences) and ONE replacement
+	// (withheldEngineWords); the role is that replacement's PARAMETER and always was. Nothing here grows the
+	// list — "database disk image is malformed" was already on it — and no arm pins a role string (§3.5).
+	roleMission = "WHAT THIS MISSION IS MADE OF"
 )
 
 // engineWordsWithheld is an error whose text is this appliance's, and whose cause is the engine's and is

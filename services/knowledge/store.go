@@ -215,7 +215,17 @@ func (s *Store) releaseWriteConn() {
 // failure this returns an error and the caller keeps serving the prior store (fail-closed, 24PROV-P3).
 // `old` may be nil (a cold boot store with no record to carry). The corpus content arrives as a file this
 // process OPENS — the serving process never gains an in-process corpus write path (G2.2b).
-func ReopenUnsealed(newCorpusPath string, old *Store) (*Store, error) {
+//
+// ⭐ AND IT DOES NOT SPEAK FOR THE DATABASE ENGINE EITHER (OPEN-FINDINGS 24SPILL-P47, gates/sealed-exit-seam
+// §2 Q1; docs/00 §5). MEASURED, not precautionary, and it is the exit NEITHER 24SPILL-P47's row NOR the
+// builder's own H-b82-4 census named: on 4 of 13 damageable leaf pages of an ordinary mission this returned
+// `knowledge: reopen (unsealed): carry record: carry record: read source anchor: database disk image is
+// malformed (11)` to whoever reloaded the corpus (cmd/scd/main.go's reload path is this function's caller).
+// The DEFER is the shape for the same reason ReopenCorpus's teardown is a defer — the property is "whatever
+// exit this function takes", and an enumeration per return is short by whichever return is added next.
+func ReopenUnsealed(newCorpusPath string, old *Store) (served *Store, err error) {
+	defer func() { err = withheldEngineWords(roleMission, err) }()
+
 	st, err := Open(newCorpusPath)
 	if err != nil {
 		return nil, fmt.Errorf("knowledge: reopen (unsealed): %w", err)

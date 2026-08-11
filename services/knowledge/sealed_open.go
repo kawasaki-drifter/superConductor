@@ -128,6 +128,25 @@ func (s *SealedStore) ReopenCorpus(plaintextCorpusPath string) (served *Store, e
 				err = unwound
 			}
 		}
+		// ⭐ AND THE PROMOTION FRONT DOOR DOES NOT SPEAK FOR THE DATABASE ENGINE (OPEN-FINDINGS 24SPILL-P47,
+		// gates/sealed-exit-seam §2 Q1; docs/00 §5). RULING-H1-SCOPE (a) reaches this exit BY NAME — a
+		// poisoned provisioning artefact promoted through the front door — and at HEAD it returned
+		// `knowledge: reopen: carry record across reopen: carry record: read source anchor: database disk
+		// image is malformed (11)` on 4 of 13 damageable pages. It rides THIS defer rather than a wrapper per
+		// return for the reason the paragraphs above give at length: the enumeration is short by whichever
+		// exit is added next, and that includes the UNWINDING one — the panic value is composed into `err`
+		// eight lines up, so a panic carrying the engine's sentence is covered here too.
+		//
+		// 🚨 IT IS PLACED HERE, AFTER THE RECOVER AND BEFORE THE SHRED, AND THE ORDER IS LOAD-BEARING. The
+		// shred's own verdict — "the promoted plaintext corpus SURVIVED its shred, the mission's content is
+		// readable in the clear on durable storage" — is this appliance's words about the operator's most
+		// urgent fact, and withheldEngineWords REPLACES a message rather than editing it. Seaming after the
+		// join would let one engine sentence anywhere in the reopen's own error DELETE the warning that their
+		// plaintext is still on the disk. That is 24COST-P1's lesson (a fail-closed path losing the thing the
+		// seal exists for) arriving through the fix for a different finding, and it is why this line is here
+		// and not at the bottom of this function.
+		err = withheldEngineWords(roleMission, err)
+
 		serr := ShredCorpusFile(plaintextCorpusPath)
 		if serr == nil {
 			return
@@ -341,7 +360,34 @@ func (s *SealedStore) ReopenCorpus(plaintextCorpusPath string) (served *Store, e
 // services/seal). sealedPath is the ciphertext-at-rest file; the working DB lives on a RAM-backed scratch
 // (fail-closed: if the RAM disk can't be made, the caller decides — we do NOT silently fall back to
 // durable storage for the working plaintext). The caller MUST scrub its `dek` copy after this returns.
-func OpenSealed(sealedPath string, dek []byte, missionID string, scratchSizeMB int) (*SealedStore, error) {
+func OpenSealed(sealedPath string, dek []byte, missionID string, scratchSizeMB int) (ss *SealedStore, err error) {
+	// ⭐ THE BOOT DOES NOT SPEAK FOR THE DATABASE ENGINE (OPEN-FINDINGS 24SPILL-P47, gates/sealed-exit-seam
+	// §2 Q1; docs/00 §5, verbatim: "no terminal, ever. Not in the recovery UI, NOT IN AN ERROR MESSAGE, not
+	// as a stack trace leaking through a failure path").
+	//
+	// THIS IS THE EXIT EVERY FIELD BOX TAKES ON EVERY START, and cmd/scd/main.go renders what it returns. At
+	// HEAD it handed the operator `database disk image is malformed (11)` on 4 of 13 damageable leaf pages of
+	// an ordinary mission — measured by G-SXS-a, composed at corpus_index.go's fts5Rebuild through
+	// checkSealedMission. The reach needs NO adversary and NO key: two bytes at one offset, or a scratch that
+	// failed a write (RULING-H1-SCOPE (b)).
+	//
+	// ⭐ IT IS A DEFER AND NOT A WRAPPER PER RETURN, AND THAT IS THIS FILE'S OWN LESSON APPLIED BEFORE THE
+	// NEXT EXIT IS ADDED RATHER THAN AFTER. ReopenCorpus one screen down carries the same defer for the same
+	// reason, in its own words: "a destruction enumerated per-exit is short by whichever exit is added next",
+	// and 24COST-P1 paid for that once already. The property asserted here is "whatever exit this function
+	// takes, the operator gets this appliance's words" — and only a defer says that. gates/sealed-exit-seam's
+	// whole thesis is that A FIX AT ONE SITE IS A HYPOTHESIS ABOUT A CLASS; this is the class.
+	//
+	// ⚠️ IT IS A NO-OP ON EVERY REFUSAL THAT DOES NOT CARRY THE ENGINE'S SENTENCES, which is what keeps it
+	// from becoming the BLANKET §2 Q6 grades. unopenableSealedMission (24SPILL-P36) already answers the boot
+	// that cannot open, in this appliance's words, and passes through here untouched — measured: G-SXS-d's
+	// three structurally different refusals stay three different sentences.
+	//
+	// ⚠️ AND IT IS REGISTERED FIRST SO IT RUNS LAST, after the teardown defer below has done its work. The
+	// panicking exit is deliberately NOT covered: that defer re-panics, so this function returns nothing for
+	// this one to correct, and BR-4's teardown is what that exit owes.
+	defer func() { err = withheldEngineWords(roleMission, err) }()
+
 	key, err := missionKeyFromRaw(dek)
 	if err != nil {
 		return nil, fmt.Errorf("knowledge: mission key: %w", err)

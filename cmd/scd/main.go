@@ -137,9 +137,29 @@ type server struct {
 	// authenticated POST that launders tamper evidence, which is the wiped==cold case 24REC-P2's anchor
 	// exists to defeat and which gates/corpus-inventory G-INV-e and gates/corpus-schema G-SCH-d assert
 	// against by name. So the clause is GONE from both sentences, and what replaces it is the true half: a
-	// fresh corpus does not end this, and this appliance has nothing else to offer. ⚠️ THAT IS NOT A CLAIM
-	// THAT WHAT REMAINS IS SUFFICIENT — whether an operator with no terminal can perform the restore at all
-	// is 24REC-P15, and it is open.
+	// fresh corpus does not end this. ⚠️ THAT IS NOT A CLAIM THAT WHAT REMAINS IS SUFFICIENT — whether an
+	// operator with no terminal can perform the restore at all is 24REC-P15, and it is open.
+	//
+	// ⭐ AND THE FOURTH RULE, WHICH IS ABOUT WHAT THE THIRD ONE'S REPLACEMENT WENT ON TO SAY (OPEN-FINDINGS
+	// 24REC-P16): A SENTENCE COMPOSED AROUND THIS STATE MAY NOT TELL THE OPERATOR THAT THE STATE IS
+	// TERMINAL. The prose that filled the hole did not stop at the measured half. It closed with a UNIVERSAL
+	// NEGATIVE over this appliance's acts — that once the record could not be put back, the appliance had run
+	// out of them — written on the evidence of the ONE act that had just been driven, on the only two
+	// channels a field operator has. MEASURED end to end through the shipped binary, on all three members of
+	// the published set: discard what this mission has stored, start the appliance again, and
+	// /v1/transparency answers 200 with the mission's history gone from N rows to 0. THE BOX COMES BACK. It
+	// costs the whole of what the mission recorded, and it is the act this product's own intent document
+	// designs — docs/00 §3 ("one zeroize renders the whole workspace unrecoverable") and §4 ("Missions are a
+	// scope for shredding"). An appliance that denies the existence of an act it has is wrong about ITSELF,
+	// in front of an operator with no terminal to check it with (docs/00 §5), on a box whose §3 says the
+	// system reports its own truth.
+	//
+	// ⚠️ AND THE REPLACEMENT NAMES NO ACT IN ITS PLACE, ON PURPOSE — WHICH LEAVES THE OPERATOR UNINFORMED
+	// RATHER THAN MISINFORMED, AND THAT IS THE HONEST TRADE AND NOT AN OVERSIGHT. To name it would be to
+	// name an act this box gives them no means to reach (24REC-P15, open) — the very defect the third rule
+	// removed, re-installed one sentence later — and it would name a destructive act that no route here can
+	// make arrive (24REC-P14). So the sentences say what this appliance has measured and then STOP. A claim
+	// about what does NOT exist is a claim this file cannot check, and both channels made one.
 	//
 	// ⚠️ THE LATCH ITSELF IS NOT A BUILDER'S TO CHANGE, and that is why this is a rule about what the
 	// sentences may SAY. Clearing the fault on a re-read is 24REC-Q1's radius (the operator's question),
@@ -231,10 +251,10 @@ func (s *server) publishRecordFault(detected string, err error) {
 		"question only where a store BECOMES the store it serves, so a repair made underneath a running process "+
 		"is not looked at until the next start, and the surfaces go on refusing until then; a restart on its "+
 		"own, over a record still in the state described below, arrives at the same refusal. AND IF THE RECORD "+
-		"CANNOT BE PUT BACK, THIS APPLIANCE HAS NOTHING ELSE TO OFFER: loading a fresh corpus does not end this "+
-		"state — the record is carried across that reload VERBATIM, on purpose, so that a mission's history "+
-		"cannot be made to read as a box that never did anything — and there is no other act here that puts an "+
-		"unattested record right: %v", detected, err)
+		"CANNOT BE PUT BACK, LOADING A FRESH CORPUS DOES NOT END THIS STATE EITHER: the record is carried "+
+		"across that reload VERBATIM, on purpose, so that a mission's history cannot be made to read as a box "+
+		"that never did anything. That is the whole of what this appliance has measured about this state, and "+
+		"the whole of what it claims: %v", detected, err)
 }
 
 // attestRecord asks the store whether the record it is about to serve is intact, and PUBLISHES THE VERDICT
@@ -385,9 +405,12 @@ func (s *server) reportCorpusIndex(st *knowledge.Store) {
 // excluded before a sequence is built, so the one named act nobody had measured was the one that costs
 // everything. Driven alone, on every member, it arrives on none: the record is carried across a corpus
 // reload verbatim, so the box comes back refusing with its mission gone. ⚠️ What replaces it says only what
-// was measured — that a fresh corpus does not end this state, and that nothing else here does either. It
-// does NOT say the operator has a route: whether the restore is an act this box gives them any means to
-// perform is 24REC-P15, which is open, and this sentence must never be read as answering it.
+// was measured — that a fresh corpus does not end this state — AND THEN STOPS. It used to go on to say that
+// the appliance had run out of acts, and that was FALSE (OPEN-FINDINGS 24REC-P16; the fourth rule at the
+// state's declaration): what this mission has stored can be discarded, and the box then comes back at the
+// price of everything it recorded. It does NOT say the operator has a route either: whether the restore is
+// an act this box gives them any means to perform is 24REC-P15, which is open, and this sentence must never
+// be read as answering it.
 //
 // ⚠️ THE PROPERTY IS THE QUANTIFIER, NOT THIS SITE: it binds every function that READS this state and
 // composes text around it, including one added after this line was written. The rule is stated at the
@@ -406,11 +429,11 @@ func (s *server) recordBacked(h http.HandlerFunc) http.HandlerFunc {
 				"the record to the question only where a store BECOMES the store it serves, so a repair made "+
 				"underneath a running process is not looked at until the next start, and this surface goes "+
 				"on refusing until then; a restart on its own, over a record still in the state described "+
-				"above, arrives at the same refusal. AND IF THE RECORD CANNOT BE PUT BACK, THIS APPLIANCE "+
-				"HAS NOTHING ELSE TO OFFER: loading a fresh corpus does not end this state — the record is "+
-				"carried across that reload VERBATIM, on purpose, so that a mission's history cannot be "+
-				"made to read as a box that never did anything — and there is no other act here that puts "+
-				"an unattested record right.", http.StatusServiceUnavailable)
+				"above, arrives at the same refusal. AND IF THE RECORD CANNOT BE PUT BACK, LOADING A FRESH "+
+				"CORPUS DOES NOT END THIS STATE EITHER: the record is carried across that reload VERBATIM, "+
+				"on purpose, so that a mission's history cannot be made to read as a box that never did "+
+				"anything. That is the whole of what this appliance has measured about this state, and the "+
+				"whole of what it claims.", http.StatusServiceUnavailable)
 			return
 		}
 		h(w, r)

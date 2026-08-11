@@ -466,8 +466,14 @@ func TestP48Controls_TheInstrumentBitesAndDiscriminates(t *testing.T) {
 			"say so: %+v", o.branches)
 	}
 
-	t.Logf("P48 CONTROLS: all four fired. no-op ✓ · join detected ✓ · %%w chain discriminated ✓ · " +
-		"inner replacement recognised ✓")
+	// ⚠️ THE SUMMARY IS CONDITIONAL, AND THE NEGATIVE CONTROL BELOW IS WHY. t.Errorf does not stop the
+	// function, so an unconditional "all four fired" prints on a run in which none of them did — a line that
+	// says the instrument is sound underneath the evidence that it is not. Measured: with p48Strands cut down
+	// to `return []error{err}`, CONTROL 2 and CONTROL 4 both failed and this line still claimed four passes.
+	if !t.Failed() {
+		t.Logf("P48 CONTROLS: all four fired. no-op ✓ · join detected ✓ · %%w chain discriminated ✓ · " +
+			"inner replacement recognised ✓")
+	}
 }
 
 // ═══════════════════════════════════════════════════════════════════════════════════════════════════════

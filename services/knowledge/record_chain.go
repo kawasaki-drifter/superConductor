@@ -136,7 +136,10 @@ func (s *Store) keyedMarkerPresentFrom(ctx context.Context, q rowQueryer) (bool,
 	case nil:
 		return true, nil
 	default:
-		return false, fmt.Errorf("record keyed-marker read: %w", err)
+		// 24REC-P11: a read of the record's own tables that did not deliver. The marker travels in the
+		// unwrap tree; the sentence is untouched, which is why gates/engine-words-seam G-EWS-d still reads
+		// exactly what it read before.
+		return false, readFailed(fmt.Errorf("record keyed-marker read: %w", err))
 	}
 }
 
@@ -343,12 +346,22 @@ var ErrRecordUnattested = errors.New("REFUSING to extend an unattested record")
 // not need the walk: the only tamper an anchor re-issue can LAUNDER is one that leaves a self-consistent
 // surviving chain and disagrees with the anchor alone. A middle-row EDIT is not laundered by a fresh anchor
 // — VerifyRecord recomputes that row's hash and still refuses, whatever the anchor says.
+//
+// ⚠️ ITS REFUSALS ARE FINDINGS AND ARE NEVER RE-CLASSIFIED (24REC-P11). Everything below this function's
+// three reads is a comparison the appliance made having READ the record successfully, so a refusal here is
+// a statement about the record already; only the reads themselves can fail without establishing anything,
+// and only they are marked (readFailed). An earlier draft of the 24REC-P11 fix classified this whole
+// function's error space, which both attached "the record could not be READ" to refusals produced by a
+// completed read AND made gates/L2.2's g-l22j-a-refusal-carries-only-its-sentence VACUOUS — measured, not
+// reasoned: the mutant applied, and the gate stayed green because the fail-safe re-added the sentinel the
+// mutation had removed. ⭐ A FAIL-SAFE WIDE ENOUGH TO COVER A CLASSIFICATION MAKES THAT CLASSIFICATION
+// UNOBSERVABLE.
 func anchorAgreementTx(ctx context.Context, tx *sql.Tx, s *Store) (attestedTail, error) {
 	// The record as it stands, read through THIS transaction.
 	var count, lastSeq int64
 	if err := tx.QueryRowContext(ctx,
 		`SELECT COUNT(*), COALESCE(MAX(seq),0) FROM record`).Scan(&count, &lastSeq); err != nil {
-		return attestedTail{}, fmt.Errorf("record extent: %w", err)
+		return attestedTail{}, readFailed(fmt.Errorf("record extent: %w", err))
 	}
 	tail, err := lastHashTx(ctx, tx)
 	if err != nil {
@@ -450,6 +463,12 @@ func dataVersionOf(ctx context.Context, q rowQueryer) (int64, error) {
 // cancellation many more places to arrive than the old structural check did, which is precisely the
 // false-positive risk 24REC-P9 warns about, and the reason recordVerdict is a TYPE rather than a message
 // match. Both directions are gated by gates/L2.2 G-L2.2j against VerifyRecord as the oracle.
+//
+// ⭐ AND THE WALK'S FAILURE TO READ CARRIES THAT FACT OUT OF HERE (24REC-P11). `record chain: %w` composes
+// over an error walkChainFrom has already marked with readFailed when the ROWS THEMSELVES WOULD NOT READ —
+// a stored cell that is not the integer the schema says it is, a b-tree page whose header the engine will
+// not follow. Nothing is added or decided here; Store.Append's exit is where a marked read becomes the
+// appliance's published state, because that is the one place outside the engine-words seam.
 func (s *Store) chainAgreementTx(ctx context.Context, tx *sql.Tx, prefix attestedPrefix, dataVersion int64, dataVersionRead bool) error {
 	afterSeq, prev := int64(0), genesisPrevHash
 	if dataVersionRead && prefix.valid && prefix.dataVersion == dataVersion {
@@ -504,7 +523,11 @@ func (s *Store) readAnchorFrom(ctx context.Context, q rowQueryer) (count int64, 
 		count = int64(countCell)
 		return count, tailHash, true, hmac.Equal([]byte(mac), []byte(s.anchorMAC(count, tailHash))), nil
 	default:
-		return 0, "", false, false, fmt.Errorf("record anchor read: %w", serr)
+		// 24REC-P11: the anchor's own cells are stored bytes like any other. This is the read the prover's
+		// cheapest reach breaks — `UPDATE record_anchor SET count='not-a-number'`, on a table that carries
+		// no append-only trigger at all — and until it was marked, both detectors refused and neither said
+		// anything, while the audit surfaces served all 60 rows 200 as fact.
+		return 0, "", false, false, readFailed(fmt.Errorf("record anchor read: %w", serr))
 	}
 }
 
@@ -542,7 +565,7 @@ func (s *Store) adoptRecordMark(cp recordCheckpoint) {
 func (s *Store) recordExtent(ctx context.Context) (recordCheckpoint, error) {
 	var count int64
 	if err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM record`).Scan(&count); err != nil {
-		return recordCheckpoint{}, fmt.Errorf("record extent: %w", err)
+		return recordCheckpoint{}, readFailed(fmt.Errorf("record extent: %w", err))
 	}
 	tail, err := s.lastHash(ctx)
 	if err != nil {
@@ -560,7 +583,7 @@ func (s *Store) lastHash(ctx context.Context) (string, error) {
 		return genesisPrevHash, nil
 	}
 	if err != nil {
-		return "", err
+		return "", readFailed(err)
 	}
 	if !rh.Valid {
 		return genesisPrevHash, nil
@@ -576,7 +599,7 @@ func lastHashTx(ctx context.Context, tx *sql.Tx) (string, error) {
 		return genesisPrevHash, nil
 	}
 	if err != nil {
-		return "", err
+		return "", readFailed(err)
 	}
 	if !rh.Valid {
 		return genesisPrevHash, nil
@@ -633,6 +656,125 @@ func unattestedf(format string, a ...any) error {
 	return &unattested{fmt.Errorf(format, a...)}
 }
 
+// recordReadFailure marks an error as A READ OF THE RECORD'S OWN STORED BYTES THAT DID NOT DELIVER — the
+// domain 24REC-P11 quantifies over, carried out of the reader that met it and into the detector that has to
+// decide what it means.
+//
+// ⭐ IT IS A PROVENANCE MARK AND NOT A DECISION, AND THE SPLIT IS THE FIX'S SHAPE. The decision needs two
+// facts the reader does not have — whether the caller withdrew the question, and whether this process closed
+// the store — and it has to be taken OUTSIDE withheldEngineWords or the sentence it composes is replaced on
+// exactly the failures that most need it (24SPILL-P48). So the reader says *"this was a read and it did not
+// deliver"*, in the unwrap tree and never in the text (Error() is its cause's, so nothing renders
+// differently and no gate that reads an operator sentence moves), and Store.VerifyRecord and Store.Append
+// decide at their exits.
+type recordReadFailure struct{ err error }
+
+func (r *recordReadFailure) Error() string { return r.err.Error() }
+
+func (r *recordReadFailure) Unwrap() error { return r.err }
+
+// readFailed marks a read of the record's own tables that did not deliver. Every reader of those tables in
+// this package calls it on its plumbing returns, and ONLY on those: a verdict is a finding the walk made by
+// reading the record successfully, and re-marking it would say that a completed read had failed.
+func readFailed(err error) error {
+	if err == nil {
+		return nil
+	}
+	var verdict *recordVerdict
+	if errors.As(err, &verdict) {
+		return err
+	}
+	return &recordReadFailure{err}
+}
+
+// attestationOutcome IS THE THIRD STATE, AND IT IS THE WHOLE OF 24REC-P11 (HIGH, gates/record-fault-truth
+// G-RFT-d): *attested / tampered / **CANNOT BE ATTESTED***, carried on the ONE frozen discriminator.
+//
+// ⭐⭐ 24REC-P10 FIXED "A FAILED READ MUST NOT BE PUBLISHED AS A TAMPER". ITS DUAL — "A TAMPER MUST NOT BE
+// PUBLISHED AS A FAILED READ" — IS NOT THE SAME PROPERTY, AND IT IS THE ONE THE ADVERSARY CHOOSES. That fix
+// partitioned this function's world into a READ domain (cancelled context · expired deadline · closed
+// store — every member chosen by the WORLD) and a RECORD domain (five tampers — every member chosen by the
+// TAMPERER), and left no cell for a read failure THE TAMPERER CHOSE. The prover measured that the cell is
+// not empty and costs one statement: `UPDATE record_anchor SET count='not-a-number'` on a table that
+// carries no append-only trigger at all — no DDL, no key, no DEK, no live box — after which NEITHER
+// detector published anything and both audit surfaces served the whole unattestable trail 200 as fact.
+// Two bytes on one b-tree page of the file reach the same bin with NO SQL AT ALL.
+//
+// ⭐ THE INVERSION IS THE FIX, AND IT IS WHY THIS IS A CLASS RATHER THAN A LIST. Every cheap green
+// gates/record-fault-truth/CONTRACT.md §8.3 names is a POSITIVE list of failures that count — "the integer
+// cell", "the malformed image" — and a positive list is wrong the day the storage layer learns a new
+// sentence. intCell's own doc records that exact mistake being made TWICE, in the same direction, and says
+// why: the perimeter has no property to enumerate. So the rule is stated by its SAFE side, which is this
+// package's own law where it already faces this question (attestedPrefix: *"EVERY OTHER OUTCOME FALLS THE
+// SAFE WAY"*):
+//
+//	A FAILURE TO ATTEST IS A STATEMENT THAT THE RECORD CANNOT BE ATTESTED, UNLESS THE APPLIANCE CAN NAME
+//	THE ACT — ITS OWN, OR ITS CALLER'S — THAT STOPPED IT ASKING.
+//
+// There are exactly two such acts and NEITHER IS A PROPERTY OF WHAT CAME BACK, which is the whole point:
+// a bin selected by the failure the tamperer induces is a bin the tamperer picks.
+//
+//  1. THE CALLER WITHDREW THE QUESTION. Asked two ways on purpose. ctx.Err() is the AMBIENT fact and it is
+//     the load-bearing half: pinWriteConn's own comment records the measurement that a cancellation
+//     arriving mid-statement reaches the caller as the driver's `interrupted (9)`, at which point
+//     errors.Is(err, context.Canceled) stops holding. The errors.Is pair is asked as well so that a
+//     withdrawal that outlives its context — an error carried past the read — is still recognised.
+//  2. THIS PROCESS CLOSED THE DOOR IT WAS READING THROUGH. Store.Close sets s.closed, and that flag exists
+//     because database/sql's errDBClosed is UNEXPORTED: errors.Is cannot reach it, and matching its prose
+//     is the message match ErrRecordUnattested's own doc rejects by name. The appliance answers this one
+//     from what it DID, not from what it was told.
+//
+// Everything else — an unreadable cell, a malformed page, a disk error, a failure shape nobody has
+// enumerated yet — is the third state. ⚠️ THAT INCLUDES SHAPES WITH NO ADVERSARY IN THEM AT ALL (bit rot, a
+// scratch that failed a write). This function does not distinguish them and must not: which of the two it
+// was is exactly what an unread record cannot tell you, and RULING-H1-SCOPE-2026-08-10 (b) puts the
+// no-adversary member in scope for the same property. What the operator's five surfaces should cost in the
+// natural case is 24REC-Q1's, and no arm here answers it.
+//
+// ⚠️ IT IS NOT A SECOND DISCRIMINATOR AND cmd/scd IS NOT TOUCHED. The publication guard stays the single
+// errors.Is(err, ErrRecordUnattested) that both detectors have asked since 24REC-P8 — one symbol, one
+// question, one cost (CONTRACT.md §2, gates/L2.2 G-L2.2j). What is added is a MEMBER of the published set,
+// not a second way to ask about it, and the member carries its own sentence rather than a second flag,
+// because ⭐ a classification that travels in the PROSE cannot ride a sentence owed to somebody else.
+func (s *Store) attestationOutcome(ctx context.Context, err error) error {
+	if err == nil {
+		return nil
+	}
+	// ⚠️ ONLY A READ THAT DID NOT DELIVER IS IN THIS DOMAIN, AND THE NARROWNESS IS LOAD-BEARING TWICE OVER.
+	// A wider version of this function — one that classified everything an attestation could return — was
+	// written first and MEASURED wrong in both directions: it attached "the record could not be READ" to
+	// refusals the appliance composed having read it perfectly well, and it made gates/L2.2's
+	// g-l22j-a-refusal-carries-only-its-sentence go GREEN under its own mutation, because a fail-safe wide
+	// enough to cover a classification makes that classification unobservable (gates/destroyed-warning
+	// CONTRACT.md §4(f)'s law, at a second site). Store.Append reaches this line with marshalling failures,
+	// invalid envelopes and failed INSERTs too; none of them is an attestation and none may be published as
+	// one.
+	var failed *recordReadFailure
+	if !errors.As(err, &failed) {
+		return err
+	}
+	// Already a verdict: the walk or the anchor comparison established a tamper and said so in its own
+	// words. Nothing here re-classifies a finding that was made.
+	if errors.Is(err, ErrRecordUnattested) {
+		return err
+	}
+	// (1) the caller withdrew the question.
+	if ctx.Err() != nil || errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+		return err
+	}
+	// (2) this process closed the door.
+	if s.closed.Load() {
+		return err
+	}
+	return &unattested{fmt.Errorf("THE RECORD COULD NOT BE READ, SO IT CANNOT BE ATTESTED (24REC-P11). "+
+		"This is NOT a finding that the trail was edited — the appliance did not get far enough to have "+
+		"one — and it is NOT a statement that the trail is sound. What it is: the question was asked "+
+		"correctly, on a store this process had not closed, with nobody waiting on a request that had "+
+		"already been withdrawn, and THIS MISSION'S OWN STORED BYTES DID NOT COME BACK. An unreadable "+
+		"record is not an intact one, so what the appliance has done is not served as fact while it "+
+		"cannot be read: %w", err)}
+}
+
 // rowsQueryer is the multi-row read both *sql.DB and *sql.Tx provide — the multi-row twin of rowQueryer
 // above, and it exists for the identical reason: the WRITER must be able to ask the chain question OF THE
 // TRANSACTION that is about to extend the record, not of a second pool connection looking at a different
@@ -672,7 +814,12 @@ func walkChainFrom(ctx context.Context, q rowsQueryer, afterSeq int64, prevHash 
 		`SELECT seq, id, time_unix_ns, kind, class, data, prev_hash, row_hash FROM record WHERE seq > ? ORDER BY seq ASC`,
 		afterSeq)
 	if err != nil {
-		return chainWalk{}, fmt.Errorf("query: %w", err)
+		// 24REC-P11: the three plumbing returns of this function are marked and the two VERDICT returns
+		// below are not, which is the same distinction this function has always drawn — a verdict is what
+		// the walk FOUND, these are the walk not happening. This one and `iterate` are where a b-tree page
+		// the engine will not follow arrives; `scan` below is where a stored cell that is not the integer
+		// the schema declares arrives. Both are statements about the record and neither is a tamper.
+		return chainWalk{}, readFailed(fmt.Errorf("query: %w", err))
 	}
 	defer rows.Close()
 
@@ -700,7 +847,7 @@ func walkChainFrom(ctx context.Context, q rowsQueryer, afterSeq int64, prevHash 
 		var id, kind, class, rowPrev, rowHash string
 		var data []byte
 		if serr := rows.Scan(&seq, &id, &timeNS, &kind, &class, &data, &rowPrev, &rowHash); serr != nil {
-			return chainWalk{}, fmt.Errorf("scan: %w", serr)
+			return chainWalk{}, readFailed(fmt.Errorf("scan: %w", serr))
 		}
 		// Back to int64 for everything downstream: the ONLY thing intCell changes is the error text on a
 		// cell that is not an integer. Acceptance is unchanged (see the type), so chainRow hashes exactly
@@ -718,7 +865,7 @@ func walkChainFrom(ctx context.Context, q rowsQueryer, afterSeq int64, prevHash 
 		w.lastSeq = seqN
 	}
 	if rerr := rows.Err(); rerr != nil {
-		return chainWalk{}, fmt.Errorf("iterate: %w", rerr)
+		return chainWalk{}, readFailed(fmt.Errorf("iterate: %w", rerr))
 	}
 	return w, nil
 }
@@ -741,7 +888,15 @@ func walkChainFrom(ctx context.Context, q rowsQueryer, afterSeq int64, prevHash 
 // 24REC-P8, asked of the same symbol, so the two detectors cannot disagree about what a tamper is; the
 // publication decision belongs to cmd/scd's attestRecord and this function does not make it. ⚠️ The
 // distinction survives withheldEngineWords: its Unwrap keeps the cause's chain reachable.
-func (s *Store) VerifyRecord(ctx context.Context) error {
+//
+// ⭐ AND A READ THAT FAILED IS NOT A STATEMENT THAT NOTHING IS WRONG (24REC-P11, gates/record-fault-truth
+// G-RFT-d). The defer below is the BOOT/SEAM detector's half of that fix, and it decides here rather than
+// where the read failed for one reason: it must run OUTSIDE withheldEngineWords. The third state's sentence
+// then composes AROUND the withheld paragraph instead of being replaced by it, so on a malformed image the
+// operator reads both what the appliance cannot do and what that means for the trail — and no engine
+// sentence is reachable through either, because engineWordsWithheld.Error() is the paragraph alone.
+func (s *Store) VerifyRecord(ctx context.Context) (err error) {
+	defer func() { err = s.attestationOutcome(ctx, err) }()
 	return withheldEngineWords(roleRecord, s.verifyRecord(ctx))
 }
 

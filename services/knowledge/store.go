@@ -33,6 +33,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"superconductor/api/envelope"
@@ -54,6 +55,17 @@ const MaxLimit = 1000
 type Store struct {
 	db        *sql.DB
 	anchorKey []byte // 24REC-P2: MAC key for the record anchor; nil = structural-only until the seal wires (24WIRE-P1)
+
+	// THIS PROCESS CLOSED THE DOOR IT WAS READING THROUGH — a fact the appliance OWNS (24REC-P11,
+	// attestationOutcome in record_chain.go). It is one of exactly two acts that let a failed attestation
+	// stay silent, and it is held here rather than read off an error string for a reason that is not
+	// tidiness: database/sql's `errDBClosed` ("sql: database is closed") is UNEXPORTED, so errors.Is cannot
+	// reach it and the only alternative is matching its prose — the message match ErrRecordUnattested's own
+	// doc rejects by name and gates/record-fault-truth/CONTRACT.md §8.3 refuses as a cheapest green.
+	//
+	// atomic rather than under appendMu: it is read by VerifyRecord, which is a READER and takes no write
+	// lock, and borrowing the writer's lock to read it would make a boot-time verify contend with an append.
+	closed atomic.Bool
 
 	// THE WRITE PATH, SERIALISED AND PINNED TO ONE CONNECTION (24REC-P9). SQLite has a single writer, so the
 	// serialisation costs nothing that was not already being paid; what it buys is that Append's readings of
@@ -171,6 +183,12 @@ func Open(path string) (*Store, error) {
 // Contest it there rather than by finding no measurement behind it.
 func (s *Store) Close() error {
 	s.appendMu.Lock()
+	// 24REC-P11: recorded BEFORE anything is torn down, and before db.Close's own error is even known,
+	// because what this flag states is THE DECISION and not its outcome. From this line on, a read of the
+	// record that fails because the door is shut is a failure THIS PROCESS CAUSED — see attestationOutcome
+	// in record_chain.go. A reader racing the teardown must land on "the appliance closed it", never on an
+	// unexplained refusal that becomes a published tamper.
+	s.closed.Store(true)
 	s.releaseWriteConn()
 	s.attested = attestedPrefix{}
 	s.appendMu.Unlock()
@@ -431,7 +449,18 @@ CREATE TABLE IF NOT EXISTS corpus_chunk_source (
 // keeps its own sentence byte for byte; and when it does fire, engineWordsWithheld.Unwrap keeps the cause
 // reachable, so errors.Is(err, ErrRecordUnattested) still holds and cmd/scd/main.go:135 — 24REC-P8's only
 // in-flight publication — stays armed. Both directions are gated by G-EWS-b.
-func (s *Store) Append(ctx context.Context, e envelope.Envelope) error {
+// ⭐ AND THE WRITER'S HALF OF 24REC-P11 IS TAKEN HERE, FOR THE SAME REASON THE VERIFIER'S IS (record_chain.go,
+// attestationOutcome): outside withheldEngineWords, so the third state's sentence composes around the
+// withheld paragraph rather than being destroyed by it, and at ONE exit, so a return added below inherits it.
+//
+// ⚠️ IT IS SAFE TO PUT ON THE WHOLE OF Append ONLY BECAUSE attestationOutcome ASKS FOR THE MARK. This
+// function's error space is much wider than an attestation — an invalid envelope, a failed marshal, a
+// connection that would not open, an INSERT that would not commit — and none of those is a statement about
+// the record. Only a read of the record's own tables that did not deliver carries recordReadFailure, and
+// only that is classified. A defer here that classified everything would publish a record fault over a
+// malformed envelope.
+func (s *Store) Append(ctx context.Context, e envelope.Envelope) (err error) {
+	defer func() { err = s.attestationOutcome(ctx, err) }()
 	return withheldEngineWords(roleRecord, s.appendEnvelope(ctx, e))
 }
 

@@ -274,6 +274,14 @@ mutant for a NEGATIVE property must ADD code*, and here the negative is the prod
 CONTROL** is what stands in for the bite: it fails INCONCLUSIVE if the act ever stops working on the state it
 exists for.
 
+> **⭐ (r97, at acceptance) THAT PARAGRAPH HELD ONLY WHILE THE ARM WAS RED.** It is a statement about the
+> *authoring* state, when the check was missing. The builder built it (`storeFileMustAlreadyExist`, commit
+> `4a3e0fbf`), so the negative became a POSITIVE guard that a mutant CAN delete — and a gate that grades a
+> guard must red when the guard is gone, or it grades the builder's word. The owed mutant is
+> `mutants/g-prf-e-the-guard-that-establishes-the-subject-is-gone.sh` (delete the call; `Open` re-mints the
+> subject; both cells red). Verified 6/6 in `REVIEW-r97`. The CELL 1 CONTROL still stands in as the
+> anti-vacuity check; it is no longer the *only* thing that can bite.
+
 ---
 
 ## §7 REFUSED GREENS
@@ -402,3 +410,4 @@ would accept a `return ErrRecordAnchorNotRepairable` in the first line of the ac
 |---|---|---|
 | r95 (2026-08-11) | authored, gate-first, all four arms | `24REC-P15`, REVIEWER lane. `G-PRF-a` and `G-PRF-b` RED at HEAD and that is the finding; `G-PRF-c` and `G-PRF-d` green. All four EXECUTED at authoring, verbatim in `REVIEW-r95`, including the three-way bite check on `G-PRF-d` — a gate reported and not run is a report. |
 | r96 (2026-08-11) | ⭐ **`G-PRF-e` ADDED, §1.1 ADDED, §3 GAINS TWO ROWS, §7 GAINS TWO REFUSED GREENS, §8.10/§8.11 ADDED. No existing arm, assertion or mutant is touched.** Five mutants accepted the four frozen arms first (`REVIEW-r96` §3, 5/5 RED). | **`OPEN-FINDINGS` `24REC-P17` (HIGH, REVIEWER lane, *gate first: P4 is the gateable property*), filed by the out-of-loop prover against the capability this unit's own §2 called for.** ⭐⭐ **AND IT IS THIS UNIT'S OWN LAW ARRIVING INSIDE THIS UNIT:** §1 says the defect a mutant pass cannot reach is *a property of the FIXTURE* — and `prfSeed` creates the store every arm then presents to the act, so **whether the named file exists is an axis of the act's input space that no arm varied.** The arm belongs HERE and not in a new unit: the fixture, the channels, the act and the rule it breaches (§3, §1.1) are all this unit's, and the row says so in terms (*"r95's own law arriving inside r95's own unit"*). ⚠️ **Three reviewer decisions, contestable.** (i) **§1 is NOT widened** — §1.1 is separate and dated, because widening a frozen contract to swallow a new finding is how mutants go vacuous. (ii) **CELL 1 IS A DIFFERENTIAL WITH ITS OWN CONTROL**, because a non-zero exit over an absent path is equally explained by an act that cannot repair anything, and an arm that could not tell those apart would be reporting its fixture. (iii) **NO MUTANT IS OWED FOR THIS ARM AND THAT IS STRUCTURAL** — the check is missing, so a mutant would have to mutate the product into correctness (`REVIEW-r67`'s law with its sign flipped); the CELL 1 CONTROL is what stands in for the bite. |
+| r97 (2026-08-12) | **`24REC-P17` ACCEPTED. G-PRF-e's OWED MUTANT WRITTEN** (`g-prf-e-the-guard-that-establishes-the-subject-is-gone`) and `--apply-all` = **6/6 RED**, each GREEN before its mutation. `§4.3`'s r96 note annotated: *no mutant / structural* held only while the arm was RED. **No arm, assertion, `§1.1`, or the five earlier mutants touched.** | The builder built `storeFileMustAlreadyExist` (commit `4a3e0fbf`, `REPORT-24REC-P17-builder.md`) as the act's first statement, above `Open`. The r96 decision (iii) was correct FOR ITS STATE and is now spent: the guard exists, so it is deletable, so the mutant is owed — deleting the call lets `Open` re-mint the subject and both cells red (measured, `REVIEW-r97` §3). The arm and its differential control are unchanged; this only adds the bite the r96 finding could not yet have. |

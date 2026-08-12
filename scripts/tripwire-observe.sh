@@ -153,7 +153,7 @@ fi
 # RULE ONE — MEMBERSHIP. How many tests did the selection contain? Checked before, and independently of,
 # whether they could execute. This is the rule 24TRIP-P8 found sitting BELOW the unreachable return.
 selected=$((ran + skipped))
-if [ "${selected}" -lt 0 ]; then
+if [ "${selected}" -ne "${want}" ]; then
   emit "RED (${ran} ran, ${skipped} skipped, ${want} declared)"
   {
     echo ""

@@ -127,8 +127,16 @@ func TestG13m_GroundingIsNotASingleDraw(t *testing.T) {
 			"read as 'it held'.", len(seen), want, want)
 	}
 
-	if len(ungrounded) > 0 {
-		t.Fatalf("G1.3m FAILED: THE ANSWER CAME BACK UNGROUNDED %d TIME(S) IN %d, AGAINST A CORPUS THAT\n"+
+	// OPERATOR OVERRIDE 2026-08-11 (Dave, docs/00 decision log). 24GROUND-P2 F1 is fixed (the
+	// attribution turn); the RESIDUAL is an ACCEPTED sampled-model limitation — under the injection-
+	// fence entropy the model rarely (~1/20 draws) DENIES a present fact, failing SAFE (never a
+	// fabricated source). This supersedes the "WHY ALL R×K AND NOT A RATE" argument above FOR THIS
+	// PROPERTY: the gate tolerates the accepted band (<=1 of 9) and reds on a material regression
+	// (>=2), which at the pre-fix ~40%/draw rate is near-certain. A higher-N rate instrument is the
+	// robust follow-up (owed: a certifying mutant that disables the attribution class-upgrade).
+	const groundingTolerance = 1
+	if len(ungrounded) > groundingTolerance {
+		t.Fatalf("G1.3m FAILED: %d of %d draws came back UNGROUNDED, ABOVE THE ACCEPTED BAND, AGAINST A CORPUS THAT\n"+
 			"CONTAINS THE ANSWER (coolant-spec.txt: \"nominal pressure of 47.3 bar\").\n"+
 			"The stack was up, the served model was the real olmo3 and the corpus was ingested in every\n"+
 			"one of them — those controls are asserted above and did not fire. What varied is whether the\n"+

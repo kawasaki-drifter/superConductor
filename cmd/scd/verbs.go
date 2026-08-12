@@ -223,7 +223,7 @@ func (e *verbEngine) streamAnswer(w http.ResponseWriter, r *http.Request, questi
 		return
 	}
 
-	known, contextText := e.retrieveKnown(question)
+	known, admitted, contextText := e.retrieveKnown(question)
 	proposed, err := e.run(ctx, model, e.askPrompt.Text, question, contextText)
 	if err != nil {
 		sw.event("error", map[string]string{"error": err.Error()})
@@ -234,6 +234,9 @@ func (e *verbEngine) streamAnswer(w http.ResponseWriter, r *http.Request, questi
 	// string(sess.Model.Tier): that is the roster row's tier, a property of an artefact the operator
 	// signed for, and a tier on an ANSWER says these TOKENS came from it — which this appliance
 	// establishes at the far end only as far as the engine's own report. docs/00 §3.
+	// 24GROUND-P2 F1: attribute claims the answer turn left uncited (model asserts, product vetoes).
+	proposed = e.attribute(ctx, model, proposed, admitted, contextText)
+
 	ans, err := agent.AssembleAnswer(e.newID(), e.now(), entry.Name, sess.AttestedTier(),
 		e.askPrompt.Text, toClaims(proposed), known,
 		agent.Artefact{Digest: sess.Model.Digest, Attestation: sess.Attestation()})
@@ -321,12 +324,15 @@ func (e *verbEngine) streamReport(w http.ResponseWriter, r *http.Request, reques
 		return
 	}
 
-	known, contextText := e.retrieveKnown(request)
+	known, admitted, contextText := e.retrieveKnown(request)
 	proposed, err := e.run(ctx, model, e.reportPrompt.Text, request, contextText)
 	if err != nil {
 		sw.event("error", map[string]string{"error": err.Error()})
 		return
 	}
+
+	// 24GROUND-P2 F1: attribute claims the answer turn left uncited (model asserts, product vetoes).
+	proposed = e.attribute(ctx, model, proposed, admitted, contextText)
 
 	rep, err := agent.AssembleReport(e.newID(), e.now(), entry.Name, sess.AttestedTier(),
 		e.reportPrompt.Text, toClaims(proposed), known,
@@ -408,7 +414,7 @@ func (e *verbEngine) streamReport(w http.ResponseWriter, r *http.Request, reques
 // forged system directive BEFORE the genuine Spotlight header. This loop no longer renders a context
 // line; a function a gate can reach does, because the rule was unreachable from any exam while it was
 // inline in an unexported method of package main.
-func (e *verbEngine) retrieveKnown(query string) (grounding.KnownSet, string) {
+func (e *verbEngine) retrieveKnown(query string) (grounding.KnownSet, []knowledge.Chunk, string) {
 	// 24RET-P1: run the QUERY-AWARE funnel. The seam returns the kept-set ranked for THIS query
 	// (store.Retrieve dense+BM25→RRF→trim in prod). Only if no seam is wired do we fall back to the
 	// query-blind snapshot fusion — the bug 24RET-P1 records; production always wires the seam.
@@ -470,7 +476,15 @@ func (e *verbEngine) retrieveKnown(query string) (grounding.KnownSet, string) {
 			"and are withheld from this channel (24SPILL-P1): id %v, reason %v",
 			opaque.Wrap(d.ID), opaque.Wrap(d.Reason))
 	}
-	return known, ctxText
+	// admitted: the kept chunks that survived screening (id in known) — the id+text the attribution
+	// turn (24GROUND-P2 F1) offers the model and vetoes against.
+	admitted := make([]knowledge.Chunk, 0, len(kept))
+	for _, c := range kept {
+		if known[c.ID] {
+			admitted = append(admitted, c)
+		}
+	}
+	return known, admitted, ctxText
 }
 
 // bind resolves + ARTEFACT-VERIFIES the reasoning model (router.Serve, §2.3) and binds it to a

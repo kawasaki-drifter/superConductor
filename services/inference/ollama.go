@@ -202,7 +202,7 @@ type chatRequest struct {
 	Messages       []chatMessage  `json:"messages"`
 	Stream         bool           `json:"stream"`
 	Temperature    float64        `json:"temperature"`
-	ResponseFormat map[string]any `json:"response_format"`
+	ResponseFormat map[string]any `json:"response_format,omitempty"`
 }
 
 type chatResponse struct {

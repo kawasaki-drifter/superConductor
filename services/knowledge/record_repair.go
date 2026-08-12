@@ -117,6 +117,18 @@ func RepairRecordAnchor(ctx context.Context, storePath string) (out RecordAnchor
 		return out, xerr
 	}
 
+	// ⭐⭐ AND EXISTING-AND-NON-EMPTY IS NOT THE SAME AS ALREADY-A-STORE (24REC-P18,
+	// gates/record-fault-mintable-subject). storeFileMustAlreadyExist refuses the ZERO-BYTE file because an
+	// empty file is an empty DATABASE that Open would fill — but size==0 is a proper SUBSET of "this file
+	// carries no record". A NON-ZERO, valid, openable SQLite file that never finished being written (a
+	// partial init, an interrupted provision — RULING-H1-SCOPE (b), no adversary) is size>0, slips every
+	// branch of the guard above, and Open→migrate's `CREATE TABLE IF NOT EXISTS record …` mints the whole
+	// store into it just the same. The act would again be adjudicating its own handiwork. The real predicate
+	// is "Open would not have to CREATE anything here", and only the file's own schema answers it.
+	if xerr := storeFileMustAlreadyCarryTheRecordSchema(storePath); xerr != nil {
+		return out, xerr
+	}
+
 	s, err := Open(storePath)
 	if err != nil {
 		return out, fmt.Errorf("this act could not open the appliance's store at %q: %w", storePath, err)
@@ -294,6 +306,70 @@ func storeFileMustAlreadyExist(storePath string) error {
 			"act would then be reporting on what it had just made. Whatever was at this path is not there "+
 			"any more — a write that never landed, or a truncation. This act has written nothing",
 			ErrRecordAnchorNotRepairable, storePath)
+	}
+	return nil
+}
+
+// storeFileMustAlreadyCarryTheRecordSchema is 24REC-P18's whole discharge (gates/record-fault-mintable-subject),
+// and like storeFileMustAlreadyExist its entire meaning is in being called ABOVE Open. It is the same defect
+// as 24REC-P17 one state over on the same axis (*does the file the act names already carry the record
+// schema*): the size==0 branch above refuses one way a file can lack that schema, and this refuses the other.
+//
+// ⭐⭐ size==0 IS A PROXY, AND A NON-ZERO TABLELESS FILE IS THE HOLE IN IT. Open→migrate runs
+// `CREATE TABLE IF NOT EXISTS record …`, which mints the store into ANY openable SQLite file that lacks the
+// tables — regardless of size. A file that is a valid database, is non-zero, and carries no `record` is a
+// textbook interrupted / partial init: it passes every stat branch above and Open fills it, so the act
+// answers "nothing to do — the record attests … RESTART it" over a store that came into existence one line
+// earlier (measured RED on the shipped binary, REVIEW-r98 / OPEN-FINDINGS 24REC-P18).
+//
+// ⭐ THE PREDICATE IS *"Open WOULD NOT HAVE TO CREATE ANYTHING TO ADJUDICATE THIS FILE"*, and only the file's
+// own schema answers it. It is asked through a NON-CREATING read-write connection (`mode=rw`) — so it can
+// never itself mint the file the way `Open`'s default `rwc` would, and so a LIVE box's un-checkpointed WAL is
+// fully visible (this act runs against an appliance that is still up; record_repair.go's own second-connection
+// design). Opening this way MINTS NOTHING; only migrate does, and this connection never calls migrate — it
+// reads `sqlite_master` and closes.
+//
+// ⭐⭐ AND IT MUST NOT CATCH THE ABSENT PATH — THAT IS storeFileMustAlreadyExist'S JOB, AND G-PRF-e PROVES IT.
+// `mode=rw` does NOT create: a path that names nothing fails to open (SQLITE_CANTOPEN), which lands in the
+// `qerr != nil` arm below and falls through, exactly so this guard stays SOLELY about the tableless-non-zero
+// state and does not become a second, redundant existence check that would rot G-PRF-e's mutant (the one that
+// deletes storeFileMustAlreadyExist to prove IT is load-bearing on the absent path).
+//
+// ⚠️ AND THE FIX IS PLACEMENT, NOT A NEW OPENER. Open's create-if-absent is CORRECT on the boot path — a box
+// provisioning its first store depends on it — so it is not touched. The obligation is this ACT's: an act
+// invoked to adjudicate an existing record has no business creating one.
+//
+// ⚠️ IT DOES NOT SPEAK FOR A FILE IT CANNOT READ AS A DATABASE. If the file will not answer as SQLite at all
+// — a non-empty non-database file (P17 builder's HOLE 5) — that is a DIFFERENT state, not this one: it
+// declines to judge a schema it cannot read and lets Open meet the path, whose migrate fails to open a
+// non-database and returns non-zero WITHOUT minting. That keeps this branch about exactly one thing, a valid
+// store-shaped-but-tableless file, so the size-only mutant reintroduces precisely the gap it closes.
+func storeFileMustAlreadyCarryTheRecordSchema(storePath string) error {
+	db, oerr := sql.Open("sqlite", "file:"+storePath+"?mode=rw&_pragma=busy_timeout(5000)")
+	if oerr != nil {
+		// Could not even construct a handle — a "could not run" state, not a verdict about the record. Let
+		// Open meet the path; it fails the same way, non-zero, and mints nothing.
+		return nil
+	}
+	defer func() { _ = db.Close() }()
+
+	var name string
+	qerr := db.QueryRow(
+		`SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'record'`).Scan(&name)
+	switch {
+	case errors.Is(qerr, sql.ErrNoRows):
+		return fmt.Errorf("%w: there is a valid database at %q, but it is not this appliance's store — it "+
+			"carries NO `record` table at all. Opening it would run CREATE TABLE and write a whole new, "+
+			"EMPTY store into it, and this act would then be reporting on what it had just made. Whatever was "+
+			"at this path is a store that never finished being written — a partial init, an interrupted "+
+			"provision. This act has read nothing it can adjudicate and has written nothing",
+			ErrRecordAnchorNotRepairable, storePath)
+	case qerr != nil:
+		// The file did not answer as a store-shaped database — it names nothing (SQLITE_CANTOPEN, because
+		// mode=rw does not create) or it is a non-empty non-database file (SQLITE_NOTADB, P17 HOLE 5). Either
+		// way that is NOT this state: let Open (or storeFileMustAlreadyExist, when it is present) meet the
+		// path and fail non-zero without minting. Nothing was written here.
+		return nil
 	}
 	return nil
 }

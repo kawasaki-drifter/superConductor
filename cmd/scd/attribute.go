@@ -4,6 +4,7 @@ import (
 	"context"
 	"strings"
 
+	"superconductor/api/envelope"
 	"superconductor/api/grounding"
 	"superconductor/services/agent"
 	"superconductor/services/knowledge"
@@ -61,7 +62,11 @@ func (e *verbEngine) attribute(ctx context.Context, model agent.Model, proposed 
 		if !supportsClaim(byID[id], c.Text) {
 			continue // VETO: the asserted chunk does not contain the claim's content
 		}
-		c.Citations = []string{id} // the model asserted it and the chunk backs it
+		// The model asserted the source in the attribution turn and the chunk backs it, so upgrade the
+		// F1 ungrounded self-report to measured. NOT laundering: the citation and the class both
+		// originate with the model (asserted), the product only vetoed (docs/00 §2).
+		c.Citations = []string{id}
+		c.Class = string(envelope.Measured)
 	}
 	return proposed
 }

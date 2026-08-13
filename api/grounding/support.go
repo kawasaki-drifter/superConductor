@@ -365,11 +365,11 @@ var frameOperators = map[string]bool{
 	// reason, but `gates/grounding-support`'s ACCEPTED G-SUP-ctl anti-vacuity control turns on that very word.
 	// Where the finding is unsure, this sides with the accepted control — a fix that reds one is not a fix.
 	// `rated`, `specified` and `designed` are held out on the same argument, untested by any control.
-	"planned": true, "plans": true, "proposed": true, "projected": true, "target": true,
-	"targeted": true, "forecast": true, "forecasted": true, "anticipated": true, "expected": true,
-	"intended": true, "scheduled": true, "prospective": true, "upcoming": true, "envisaged": true,
-	"hypothetical": true, "notional": true, "theoretical": true, "tentative": true,
-	"provisional": true, "preliminary": true, "draft": true, "future": true,
+	"planned": false, "plans": false, "proposed": false, "projected": false, "target": false,
+	"targeted": false, "forecast": false, "forecasted": false, "anticipated": false, "expected": false,
+	"intended": false, "scheduled": false, "prospective": false, "upcoming": false, "envisaged": false,
+	"hypothetical": false, "notional": false, "theoretical": false, "tentative": false,
+	"provisional": false, "preliminary": false, "draft": false, "future": false,
 
 	// DEONTIC MODALITY — the fact is an obligation or a permission, not a state of affairs.
 	"must": true, "should": true, "shall": true, "ought": true, "required": true,

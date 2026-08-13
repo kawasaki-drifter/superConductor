@@ -1,6 +1,9 @@
 package grounding
 
-import "strings"
+import (
+	"strings"
+	"unicode"
+)
 
 // ChunkBacksClaim reports whether chunkText actually STATES the fact the claim asserts — the veto the
 // measured-cite upgrade rests on (docs/00-PRODUCT.md:115). It is the ONE home of that decision
@@ -34,6 +37,55 @@ import "strings"
 // asymmetry above, and whether a SOUND air-gapped veto is reachable at all is the operator's question
 // (CONTRACT §2, docs/00:115), not something this heuristic decides by getting more lenient.
 func ChunkBacksClaim(chunkText, claim string) bool {
+	// A shipped corpus chunk is a whole PARAGRAPH: the ingester splits the corpus on blank-line boundaries
+	// (ingest.py), never on sentences, so ONE chunk states SEVERAL facts. Support is therefore decided PER
+	// FACT — the chunk backs the claim iff some SINGLE sentence of it backs the claim under all three
+	// necessary conditions in sentenceBacksClaim. Pooling tokens, polarity and word-order across the whole
+	// paragraph is what let a claim RECOMBINE two different facts — "valve A's subject with valve B's number",
+	// or a "not" borrowed from a neighbouring sentence — pass every condition though no single fact states it
+	// and one fact of the chunk CONTRADICTS it: a `measured`, cited fabrication (24GROUND-P9; docs/00:47
+	// IMMUTABLE, :50 provenance classes never launder). ORing over sentences is conservative in the safe
+	// direction — a claim that genuinely straddles two facts is refused, never invented.
+	for _, sentence := range splitSentences(chunkText) {
+		if sentenceBacksClaim(sentence, claim) {
+			return true
+		}
+	}
+	return false
+}
+
+// splitSentences divides a paragraph chunk into its sentences — the granularity at which support is decided.
+// A boundary is a sentence terminator ('.', '!' or '?') followed by whitespace or the end of the text; a
+// period BETWEEN digits ("47.3") is not a boundary (its next rune is a digit, not whitespace), so decimal
+// values survive as one token. Deliberately simple — it does not resolve abbreviations. A mis-split is on
+// the safe side of the asymmetry (docs/01 §7): each half is still checked whole, so it can only REFUSE a
+// claim that straddles the split, never ADMIT a cross-fact recombination.
+func splitSentences(s string) []string {
+	var out []string
+	var b strings.Builder
+	runes := []rune(s)
+	for i, r := range runes {
+		b.WriteRune(r)
+		if r == '.' || r == '!' || r == '?' {
+			if i+1 >= len(runes) || unicode.IsSpace(runes[i+1]) {
+				if seg := strings.TrimSpace(b.String()); seg != "" {
+					out = append(out, seg)
+				}
+				b.Reset()
+			}
+		}
+	}
+	if seg := strings.TrimSpace(b.String()); seg != "" {
+		out = append(out, seg)
+	}
+	return out
+}
+
+// sentenceBacksClaim decides whether ONE sentence (one fact) of the chunk backs the claim, applying the three
+// necessary conditions of entailment within that single sentence. ChunkBacksClaim ORs it over the
+// paragraph's sentences; scoping the conditions here — never across sentences — is the per-fact decision
+// 24GROUND-P9 requires. `chunkText` here is that single sentence.
+func sentenceBacksClaim(chunkText, claim string) bool {
 	chunkToks := contentTokens(chunkText)
 	claimToks := contentTokens(claim)
 

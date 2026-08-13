@@ -210,6 +210,54 @@ func sentenceBacksClaim(chunkText, claim string) bool {
 		return false
 	}
 
+	// (6) THE DROPPED SCOPE ADJUNCT — the same property as (4) and (5) again, decided WHEREVER the adjunct
+	// sits. This is the condition that makes the verdict a property of the material dropped rather than of
+	// the position it was dropped from.
+	//
+	// 24GROUND-P16 measured (5)'s ceiling and it is the same shape as (4)'s, one level down. (5) reads the
+	// segment before the FIRST comma, so it closes the POSITION the fixture instantiates and not the position
+	// class: MEASURED against this function, 4 of 4 non-lexicon adjuncts were ADMITTED trailing and refused
+	// only when fronted — `under sustained thermal load`, `absent a redundant controller`, `per Annex C of
+	// the vendor submission`, `for factory acceptance builds only` — and so was the SHIPPED corpus row
+	// (`coolant-spec.txt` line 3: *"… operates at a nominal pressure of 47.3 bar under standard load."* ⊢
+	// *"… operates at a nominal pressure of 47.3 bar."*). Outside the fronted position the reach was exactly
+	// (4)'s lexicon again — the state 24GROUND-P15 was filed to end.
+	//
+	// SO THIS IS NOT A SECOND POSITIONAL RULE, AND THAT IS THE WHOLE DESIGN. Adding "the trailing site"
+	// beside "the fronted site" is this finding again with the MEDIAL site as the next round, and a rule
+	// that enumerates positions is what 24GROUND-P16 named. (6) never asks where anything is: it finds the
+	// adjunct by its HEAD, at any offset, and asks the one question (5) asks — did the claim keep any of it.
+	// *"Under X, the pump delivers 300 l/min."*, *"The pump delivers 300 l/min under X."* and *"The pump
+	// delivers 300 l/min, under X."* are then decided by ONE mechanism reading ONE thing, which is what the
+	// finding's fix shape ("the rule must decide on the ADJUNCT, not on its SITE") asks for. The comma in
+	// particular is not consulted, because it is not the discriminator — the third form above is punctuated
+	// and was ADMITTED at HEAD exactly like the second.
+	//
+	// AND IT IS AN ENUMERATION OVER PHRASE HEADS. Said here, in the commit that lands it, rather than left
+	// for the next round to measure: `scopeAdjunctHeads` below is a LIST. The class boundary it approximates
+	// — *"under sustained thermal load"* refused but *"from the Denver depot"*, *"in a star pattern"* and
+	// *"of the initiating alarm"* admitted — is a fact about which SENSE a preposition is carrying, and
+	// those four phrases are the same part of speech in the same position. No syntactic rule separates them;
+	// (5) could be syntax because English MARKS a fronted adjunct with a comma, and there is no comparable
+	// mark trailing. What separates them is meaning, which is docs/00:116's (b)-redirect and not this
+	// heuristic. What the list buys over (4)'s is only that it is drawn from a CLOSED word class (function
+	// words and participial prepositions) instead of an open one — cheaper to enumerate, not closed.
+	//
+	// MEASURED AND REJECTED, so the next reader does not re-derive them:
+	//   - adding `only` to (4)'s lexicon closes the `for factory acceptance builds only` row
+	//     position-independently, and REDS A SERVED CLAIM: *"Once provisioned, the appliance operates fully
+	//     air-gapped and serves only over loopback."* ⊢ *"Once provisioned, the appliance operates fully
+	//     air-gapped."* (cmd/scd/verbs_gate.go:357/:375, gates/grounding-projection's accepted admit floor)
+	//     drops an `only` the claim lacks, and (4) is a parity test with no notion of a span.
+	//   - refusing every projection that drops trailing material closes every row of the finding and reds
+	//     gates/verb-cite and gates/grounding-projection on the wire (verbs_gate.go:240 and :357/:375 are
+	//     both trailing drops the product serves `measured` and cited today).
+	//   - mirroring (5) onto the segment after the LAST comma reaches ONE of the six rows: the other five
+	//     carry no comma at all.
+	if dropsScopeAdjunct(chunkText, claimToks) {
+		return false
+	}
+
 	return true
 }
 
@@ -239,6 +287,163 @@ func dropsFrontedAdjunct(sentence string, claimToks []string) bool {
 	}
 	return true
 }
+
+// dropsScopeAdjunct reports whether `claim` discarded the whole of some SCOPE ADJUNCT the sentence carries,
+// wherever in the sentence that adjunct sits. `claimToks` is the claim's already-computed content tokens, so
+// what the claim COVERS and what it DROPPED are answered off the same tokenisation — as in dropsFrontedAdjunct.
+//
+// THE PHRASE IS FOUND BY ITS HEAD AND BOUNDED BY THE NEXT CLAUSE BREAK, and neither step consults an offset:
+// the head is matched at EVERY position, and the phrase runs from it to the next comma, semicolon, colon,
+// coordinating conjunction or the end of the sentence. So the same adjunct fronted, trailing, or trailing with
+// a comma yields the same phrase and therefore the same verdict.
+//
+// EVERY OCCURRENCE IS TESTED, NOT THE FIRST. *"The pump delivers 300 litres per minute under sustained
+// thermal load."* has TWO heads: `per`, whose phrase (*"per minute"*) survives into the claim, and `under`,
+// whose phrase does not. A first-match rule admits the sentence; the finding is the second head.
+//
+// COORDINATORS BOUND THE PHRASE RATHER THAN JOINING IT, which is the same decision condition (5) records and
+// the same one `gates/grounding-support-per-clause`'s accepted, mutant-certified control requires: `and`,
+// `but` and `or` join INDEPENDENTLY ASSERTED clauses, so a claim taking one of them states something the
+// sentence states. Without this bound, *"The valve opens at 300 psi for factory builds and closes at 250."*
+// would read as one phrase from `for` to the end.
+//
+// "NONE OF IT SURVIVED", inherited verbatim from condition (5). A phrase the claim SHORTENED is not a phrase
+// it DROPPED, so the rate reading of `per` (*"300 litres per minute"*, which the claim keeps) never fires,
+// and a claim that keeps part of a real adjunct still slips through. That is this rule's recorded ceiling and
+// it is (5)'s, deliberately: the stricter reading refuses plain projections of a main clause, docs/01 §7's
+// over-refusal wall.
+func dropsScopeAdjunct(sentence string, claimToks []string) bool {
+	fields := strings.Fields(sentence)
+	clean := make([]string, len(fields))
+	for i, raw := range fields {
+		clean[i] = strings.ToLower(strings.Trim(raw, ".,;:!?()[]\"'"))
+	}
+	claimSet := make(map[string]bool, len(claimToks))
+	for _, t := range claimToks {
+		claimSet[t] = true
+	}
+
+	for i := range fields {
+		n := scopeAdjunctHeadLen(clean, i)
+		if n == 0 {
+			continue
+		}
+		end := i + n
+		if !endsClause(fields[end-1]) {
+			for j := end; j < len(fields); j++ {
+				if clauseCoordinators[clean[j]] {
+					break // an independently asserted clause starts here; the adjunct ended before it
+				}
+				end = j + 1
+				if endsClause(fields[j]) {
+					break
+				}
+			}
+		}
+		phraseToks := contentTokens(strings.Join(fields[i:end], " "))
+		if len(phraseToks) == 0 {
+			continue // a phrase of pure structure asserts nothing, so dropping it drops nothing
+		}
+		dropped := true
+		for _, t := range phraseToks {
+			if claimSet[t] {
+				dropped = false // some of the phrase survived into the claim: shortened, not dropped
+				break
+			}
+		}
+		if dropped {
+			return true
+		}
+	}
+	return false
+}
+
+// scopeAdjunctHeadLen returns the length in tokens of the LONGEST scope-adjunct head starting at clean[i], or
+// 0 if none does. Longest-match here (unlike frameOperatorsIn's record-every-n-gram) because this is a phrase
+// BOUNDARY question, not a parity question: *"as per Annex C"* is one adjunct, and matching the `per` inside
+// it would start the phrase one token late and change nothing else.
+func scopeAdjunctHeadLen(clean []string, i int) int {
+	for n := maxScopeAdjunctHeadWords; n >= 1; n-- {
+		if i+n > len(clean) {
+			continue
+		}
+		if scopeAdjunctHeads[strings.Join(clean[i:i+n], " ")] {
+			return n
+		}
+	}
+	return 0
+}
+
+// endsClause reports whether this surface token carries a clause-internal break — the mark that ends an
+// adjunct phrase without ending the sentence. The sentence's own terminator needs no case: the phrase stops
+// at the last field.
+func endsClause(raw string) bool {
+	trimmed := strings.TrimRight(raw, "\"')]")
+	if trimmed == "" {
+		return false
+	}
+	switch trimmed[len(trimmed)-1] {
+	case ',', ';', ':':
+		return true
+	}
+	return false
+}
+
+// clauseCoordinators join two INDEPENDENTLY ASSERTED clauses. They are absent from frameOperators for exactly
+// this reason (see that table's comment) and they bound an adjunct phrase here for the same one.
+var clauseCoordinators = map[string]bool{
+	"and": true, "but": true, "or": true, "nor": true, "yet": true,
+}
+
+// scopeAdjunctHeads head a phrase that states the CONDITION, CIRCUMSTANCE, RESTRICTION or AUTHORITY under
+// which the main clause holds — as opposed to naming a participant, a source, a destination, a time-point or
+// a manner of what the clause reports. Dropping one asserts flatly what the corpus asserts only within it.
+//
+// THEY ARE THE ONES CONDITION (4) STRUCTURALLY CANNOT CARRY, which is why this is a second table and not four
+// more rows in the first. `under`, `for` and `per` are structural stopwords: contentTokens drops them, so a
+// parity test over frame operators can only see them by promoting a function word to an operator — and (4)
+// fires on PRESENCE anywhere in the sentence, with no notion of a phrase, so promoting `for` would refuse
+// every claim projecting a sentence that happens to contain one. Here the same word is read as the START OF A
+// SPAN, and the span has to be dropped WHOLE before anything is refused.
+//
+// THIS IS A LIST AND THE COMMENT ON CONDITION (6) SAYS SO RATHER THAN CALLING IT A CLASS. 24GROUND-P15 found
+// (4) closing a list; 24GROUND-P16 found (5) closing a position; this closes a set of heads. The boundary it
+// approximates — `under sustained thermal load` refused, `from the Denver depot` and `in a star pattern` and
+// `of the initiating alarm` admitted — is a fact about preposition SENSE that no air-gapped syntactic rule
+// reaches. What it has over (4)'s lexicon is only that it is drawn from a CLOSED word class rather than an
+// open one: a specification writer can invent an unlisted scope-bearing ADVERB every day, and cannot invent
+// an unlisted PREPOSITION. That is cheaper to enumerate. It is not closed, and `docs/00:116`'s meaning-aware
+// (b)-redirect is what closes it.
+//
+// SHORT RATHER THAN EXHAUSTIVE, on the same argument the frameOperators table makes: a head added on a rare
+// scope-bearing reading over-refuses a claim on all its ordinary ones, and over-refusal is the safe side of
+// the asymmetry but is not free (docs/01 §7). `from`, `in`, `of`, `at`, `to`, `with` and `by` are DELIBERATELY
+// ABSENT — each heads a scope-bearing phrase sometimes and a participant, source or manner phrase far more
+// often, and three of them head rows that gates/grounding-frame-position pins ADMITTED.
+var scopeAdjunctHeads = map[string]bool{
+	// CIRCUMSTANCE / CONDITION — the clause holds in the stated circumstance, not in general.
+	"under": true, "given": true, "absent": true, "notwithstanding": true,
+	"in the absence of": true, "in the case of": true,
+
+	// RESTRICTION — the clause holds of the stated case only.
+	"for": true, "excluding": true, "except for": true, "other than": true,
+
+	// AUTHORITY — the clause is asserted on a named authority, not on the corpus's own account.
+	"per": true, "as per": true, "pursuant to": true, "in accordance with": true,
+}
+
+// maxScopeAdjunctHeadWords is the longest head in the table, in words. Derived from the table for the same
+// reason maxFrameOperatorWords is: a hand-written bound silently stops recognising the longest entry the day
+// somebody adds a longer one.
+var maxScopeAdjunctHeadWords = func() int {
+	n := 1
+	for head := range scopeAdjunctHeads {
+		if w := len(strings.Fields(head)); w > n {
+			n = w
+		}
+	}
+	return n
+}()
 
 // frameOperatorsIn is the set of frame operators s uses. Like negationParity it reads the RAW string, not
 // contentTokens: a frame operator is not content to be covered, it is scope over the content, and the two

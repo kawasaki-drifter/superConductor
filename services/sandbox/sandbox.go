@@ -89,6 +89,20 @@ const interpreter = "/usr/bin/python3"
 // unchanged — only the substitution hole is closed.
 const jailBinary = "/usr/bin/sandbox-exec"
 
+// psBinary is the watchdog's process-table tool, PINNED to its SIP-protected absolute path exactly as
+// interpreter and jailBinary are. The RSS/OOM watchdog reads each process's resident-set size by forking
+// `ps` (rssKB) to enforce Limits.MaxRSSKB and issue the SIGKILL — so which binary the name `ps` resolves
+// to decides whether the memory cap is enforced at all. Resolving it by bare name off the ambient PATH
+// (exec.Command("ps", …) → the ambient PATH's FIRST match) fails OPEN on substitution: a decoy `ps` earlier
+// on an unpinned launchd PATH would emit bogus process rows whose pgid can never match the run's group, the
+// per-pgid RSS sum stays 0, `rssKB > MaxRSSKB` is never true, and the OOM watchdog NEVER fires — MaxRSSKB
+// silently unenforceable on every 100 ms poll of every compute request, while foreign code runs as the
+// daemon (OPEN-FINDINGS 24SBOX-P4, prover pass 142). This is 24SBOX-P3's jail-binary asymmetry one seam
+// over, on the containment watchdog's own tool. The appliance owns its watchdog tool the same way it owns
+// its interpreter and jail binary: by NAMING it, not by looking it up. Absence of this exact binary stays a
+// refusal (NewRunner), so the fail-closed guarantee is unchanged — only the substitution hole is closed.
+const psBinary = "/bin/ps"
+
 // pollInterval is how often the watchdog samples the child's RSS. The memory cap is soft/approximate
 // (spike Caveat 1): between polls a runaway can overshoot; on the appliance's headroom that is
 // immaterial. Small enough that the gate's watchdog bound is met promptly.
@@ -135,6 +149,13 @@ func NewRunner() (Runner, error) {
 	}
 	if _, err := os.Stat(interpreter); err != nil {
 		return nil, fmt.Errorf("sandbox: interpreter %s not found — no way to run generated code, refusing (docs/04 #11): %w", interpreter, err)
+	}
+	// THE WATCHDOG TOOL IS PINNED, NOT LOOKED UP (OPEN-FINDINGS 24SBOX-P4). rssKB reads psBinary absolute;
+	// this guard fails closed on its absence exactly as the jail-binary and interpreter guards above do, so
+	// the RSS/OOM cap can never be silently unenforceable because `ps` is missing. See psBinary for why a
+	// bare-name lookup here fails OPEN on a decoy. This is the P3 pin one seam over — on the watchdog's tool.
+	if _, err := os.Stat(psBinary); err != nil {
+		return nil, fmt.Errorf("sandbox: watchdog tool %s not found — the RSS/OOM cap cannot be enforced without the genuine process-table tool, refusing to run (docs/04 #1): %w", psBinary, err)
 	}
 	real, err := resolveInterpreter()
 	if err != nil {
@@ -590,7 +611,7 @@ func killGroup(pid int) {
 // The sum is kept rather than replaced by a single-pid read — it is correct either way, and it is what stops
 // this from being the only place that has to change if the profile ever grants the fork again.
 func rssKB(pgid int) int64 {
-	out, err := exec.Command("ps", "-axo", "pgid=,rss=").Output()
+	out, err := exec.Command(psBinary, "-axo", "pgid=,rss=").Output()
 	if err != nil {
 		return 0
 	}

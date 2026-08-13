@@ -47,6 +47,8 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
+	"sort"
+	"strings"
 )
 
 // RecordAnchorRepair is what one invocation established, so the operator running it is TOLD rather than left
@@ -310,30 +312,42 @@ func storeFileMustAlreadyExist(storePath string) error {
 	return nil
 }
 
-// storeFileMustAlreadyCarryTheRecordSchema is 24REC-P18's whole discharge (gates/record-fault-mintable-subject),
-// and like storeFileMustAlreadyExist its entire meaning is in being called ABOVE Open. It is the same defect
-// as 24REC-P17 one state over on the same axis (*does the file the act names already carry the record
-// schema*): the size==0 branch above refuses one way a file can lack that schema, and this refuses the other.
+// storeFileMustAlreadyCarryTheRecordSchema is 24REC-P18 + 24REC-P19's whole discharge
+// (gates/record-fault-mintable-subject, gates/record-fault-partial-schema), and like storeFileMustAlreadyExist
+// its entire meaning is in being called ABOVE Open. It is the same defect as 24REC-P17 one state over on the
+// same axis (*does the file the act names already carry the record STORE*): the size==0 branch above refuses
+// one way a file can lack that store, and this refuses every other.
 //
-// ⭐⭐ size==0 IS A PROXY, AND A NON-ZERO TABLELESS FILE IS THE HOLE IN IT. Open→migrate runs
-// `CREATE TABLE IF NOT EXISTS record …`, which mints the store into ANY openable SQLite file that lacks the
-// tables — regardless of size. A file that is a valid database, is non-zero, and carries no `record` is a
-// textbook interrupted / partial init: it passes every stat branch above and Open fills it, so the act
-// answers "nothing to do — the record attests … RESTART it" over a store that came into existence one line
-// earlier (measured RED on the shipped binary, REVIEW-r98 / OPEN-FINDINGS 24REC-P18).
+// ⭐⭐ size==0 IS A PROXY, AND SO IS name='record'. Open→migrate runs `CREATE TABLE IF NOT EXISTS record …`
+// followed by the rest of the schema — `record_anchor`, the append-only triggers, the corpus tables and the
+// FTS index — and it mints WHATEVER of those is missing into ANY openable SQLite file, regardless of size and
+// regardless of whether a table named `record` is already there. 24REC-P18 refused the file that carries NO
+// `record` table (measured RED, REVIEW-r98). But `record` is the FIRST object migrate emits, so a file that
+// carries the `record` table and NONE of the rest — a first provision interrupted one CREATE in — passed a
+// `name='record'` check while Open still minted `record_anchor` and the whole rest of the store, and the act
+// again answered "nothing to do — the record attests … RESTART it" over a store it created one line earlier
+// (measured RED on the shipped binary, REVIEW-r100 / OPEN-FINDINGS 24REC-P19).
 //
-// ⭐ THE PREDICATE IS *"Open WOULD NOT HAVE TO CREATE ANYTHING TO ADJUDICATE THIS FILE"*, and only the file's
-// own schema answers it. It is asked through a NON-CREATING read-write connection (`mode=rw`) — so it can
-// never itself mint the file the way `Open`'s default `rwc` would, and so a LIVE box's un-checkpointed WAL is
-// fully visible (this act runs against an appliance that is still up; record_repair.go's own second-connection
-// design). Opening this way MINTS NOTHING; only migrate does, and this connection never calls migrate — it
-// reads `sqlite_master` and closes.
+// ⭐⭐ A TABLE NAMED `record` IS NOT THE RECORD SCHEMA, AND NEITHER IS ANY HAND-LIST OF NAMES. The predicate is
+// *"Open WOULD NOT HAVE TO CREATE ANYTHING TO ADJUDICATE THIS FILE"*, and the honest way to ask it is by the
+// CLASS, not by enumerating tables — a check that also names `record_anchor` is the same proxy one table on,
+// and the ninth object added to migrate next year is not on a list nobody re-derives (24REC-P19). So the
+// complete object set is read back from the product's OWN migrate (completeStoreObjectNames, run against a
+// private in-memory database that touches no disk), and this refuses the file if it is MISSING any of them —
+// i.e. if Open would have to create even one. Only the file's own schema answers the question, so only it is
+// consulted.
+//
+// ⭐ IT IS ASKED THROUGH A NON-CREATING read-write connection (`mode=rw`) — so it can never itself mint the
+// file the way `Open`'s default `rwc` would, and so a LIVE box's un-checkpointed WAL is fully visible (this
+// act runs against an appliance that is still up; record_repair.go's own second-connection design). Opening
+// this way MINTS NOTHING; only migrate does, and this connection reads `sqlite_master` and closes.
 //
 // ⭐⭐ AND IT MUST NOT CATCH THE ABSENT PATH — THAT IS storeFileMustAlreadyExist'S JOB, AND G-PRF-e PROVES IT.
 // `mode=rw` does NOT create: a path that names nothing fails to open (SQLITE_CANTOPEN), which lands in the
-// `qerr != nil` arm below and falls through, exactly so this guard stays SOLELY about the tableless-non-zero
-// state and does not become a second, redundant existence check that would rot G-PRF-e's mutant (the one that
-// deletes storeFileMustAlreadyExist to prove IT is load-bearing on the absent path).
+// read-error arm below and falls through, exactly so this guard stays SOLELY about the store-shaped file that
+// carries only part of the schema and does not become a second, redundant existence check that would rot
+// G-PRF-e's mutant (the one that deletes storeFileMustAlreadyExist to prove IT is load-bearing on the absent
+// path).
 //
 // ⚠️ AND THE FIX IS PLACEMENT, NOT A NEW OPENER. Open's create-if-absent is CORRECT on the boot path — a box
 // provisioning its first store depends on it — so it is not touched. The obligation is this ACT's: an act
@@ -343,7 +357,8 @@ func storeFileMustAlreadyExist(storePath string) error {
 // — a non-empty non-database file (P17 builder's HOLE 5) — that is a DIFFERENT state, not this one: it
 // declines to judge a schema it cannot read and lets Open meet the path, whose migrate fails to open a
 // non-database and returns non-zero WITHOUT minting. That keeps this branch about exactly one thing, a valid
-// store-shaped-but-tableless file, so the size-only mutant reintroduces precisely the gap it closes.
+// store-shaped file whose schema is incomplete, so the name-only mutant reintroduces precisely the gap it
+// closes.
 func storeFileMustAlreadyCarryTheRecordSchema(storePath string) error {
 	db, oerr := sql.Open("sqlite", "file:"+storePath+"?mode=rw&_pragma=busy_timeout(5000)")
 	if oerr != nil {
@@ -353,25 +368,95 @@ func storeFileMustAlreadyCarryTheRecordSchema(storePath string) error {
 	}
 	defer func() { _ = db.Close() }()
 
-	var name string
-	qerr := db.QueryRow(
-		`SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'record'`).Scan(&name)
-	switch {
-	case errors.Is(qerr, sql.ErrNoRows):
-		return fmt.Errorf("%w: there is a valid database at %q, but it is not this appliance's store — it "+
-			"carries NO `record` table at all. Opening it would run CREATE TABLE and write a whole new, "+
-			"EMPTY store into it, and this act would then be reporting on what it had just made. Whatever was "+
-			"at this path is a store that never finished being written — a partial init, an interrupted "+
-			"provision. This act has read nothing it can adjudicate and has written nothing",
-			ErrRecordAnchorNotRepairable, storePath)
-	case qerr != nil:
+	have, qerr := schemaObjectNames(db)
+	if qerr != nil {
 		// The file did not answer as a store-shaped database — it names nothing (SQLITE_CANTOPEN, because
 		// mode=rw does not create) or it is a non-empty non-database file (SQLITE_NOTADB, P17 HOLE 5). Either
 		// way that is NOT this state: let Open (or storeFileMustAlreadyExist, when it is present) meet the
 		// path and fail non-zero without minting. Nothing was written here.
 		return nil
 	}
+
+	// THE CLASS THE GUARD ASKS AGAINST — the exact objects the product's own migrate creates, never a
+	// hand-list. If the file is missing even one of them, Open would have to CREATE it, which is the whole of
+	// what this guard exists to refuse.
+	want, werr := completeStoreObjectNames()
+	if werr != nil {
+		// Could not establish what a store carries at all — a "could not run" state, not a verdict about this
+		// record. Fail closed (refuse rather than open a file whose completeness is unknown), but do not spend
+		// ErrRecordAnchorNotRepairable on it: nothing here is a statement about the record.
+		return fmt.Errorf("this act could not establish which objects this appliance's store carries, so it "+
+			"will not open %q — opening CREATES, and it must not mint a schema it could not check for. Nothing "+
+			"was read from the store and nothing was written: %w", storePath, werr)
+	}
+
+	if missing := missingFrom(want, have); len(missing) > 0 {
+		return fmt.Errorf("%w: there is a valid database at %q, but it is not this appliance's store — it is "+
+			"MISSING the schema object(s) a store carries (%s). A table NAMED `record` is not the record store: "+
+			"opening this file would run CREATE TABLE / CREATE TRIGGER for every one of those and write the rest "+
+			"of a whole new, EMPTY store into it, and this act would then be reporting on what it had just made. "+
+			"Whatever was at this path is a store that never finished being written — a partial init, an "+
+			"interrupted provision. This act has read nothing it can adjudicate and has written nothing",
+			ErrRecordAnchorNotRepairable, storePath, strings.Join(missing, ", "))
+	}
 	return nil
+}
+
+// schemaObjectNames reads the names of the schema objects a database carries — tables, indexes, triggers and
+// views, excluding SQLite's own internal objects (`sqlite_*`) — through the connection it is handed. It only
+// reads `sqlite_master`; it creates nothing. Used on both sides of the completeness question: the subject
+// file (through its non-creating mode=rw connection) and the reference migrate below.
+func schemaObjectNames(db *sql.DB) (map[string]struct{}, error) {
+	rows, err := db.Query(
+		`SELECT name FROM sqlite_master WHERE type IN ('table','index','trigger','view') ` +
+			`AND name NOT LIKE 'sqlite_%'`)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	names := make(map[string]struct{})
+	for rows.Next() {
+		var name string
+		if serr := rows.Scan(&name); serr != nil {
+			return nil, serr
+		}
+		names[name] = struct{}{}
+	}
+	return names, rows.Err()
+}
+
+// completeStoreObjectNames is the CLASS the schema guard asks against: the exact set of schema objects the
+// product's OWN migrate creates — never a hand-list of table names (24REC-P19: an enumerated list is the same
+// proxy one table on, and it drifts from migrate the moment migrate gains an object). It gets the set the only
+// way that cannot drift — by RUNNING migrate — against a private in-memory database, so it creates nothing on
+// disk and speaks for exactly what Open would create.
+func completeStoreObjectNames() (map[string]struct{}, error) {
+	db, err := sql.Open("sqlite", ":memory:")
+	if err != nil {
+		return nil, err
+	}
+	// A :memory: database lives only for the connection that created it, so migrate and the read-back must
+	// land on the same one — pin the pool to a single connection.
+	db.SetMaxOpenConns(1)
+	defer func() { _ = db.Close() }()
+	ref := &Store{db: db}
+	if merr := ref.migrate(); merr != nil {
+		return nil, merr
+	}
+	return schemaObjectNames(db)
+}
+
+// missingFrom returns, sorted, the names in `want` that are absent from `have` — the objects Open would have
+// to create in the file whose object set is `have`. Empty means the file already carries the whole store.
+func missingFrom(want, have map[string]struct{}) []string {
+	var missing []string
+	for name := range want {
+		if _, ok := have[name]; !ok {
+			missing = append(missing, name)
+		}
+	}
+	sort.Strings(missing)
+	return missing
 }
 
 // readAnchorRaw reads the two anchor cells the third state does NOT damage, as stored text.

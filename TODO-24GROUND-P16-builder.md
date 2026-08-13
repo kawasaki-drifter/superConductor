@@ -129,9 +129,16 @@ content, and words whose ordinary reading is not scope-bearing.
 
 ---
 
+## 5. DONE
+
+All six arms green at `0d4c292b`; probes at `8a3ef91c`. Steps 1–7 complete.
+**`REPORT-24GROUND-P16-builder.md` carries the holes below with the measurements attached — read that, not
+this.** Two additions this file did not predict: the medial site closed as a side effect of (6)'s
+position-independence, and the `--exam-residue` stale-marker deadlock (report HOLE 7).
+
 ## HOLES
 
-*(filled as measured; carried into `REPORT-24GROUND-P16-builder.md`)*
+*(measured; the full versions with evidence are in `REPORT-24GROUND-P16-builder.md`)*
 
 1. **`-p 1` is mandatory and still ungated — FIFTH round.** `REVIEW-r127` §5 hole 1 records the reviewer
    choosing to carry it again. Restating, not re-arguing.
@@ -144,10 +151,16 @@ content, and words whose ordinary reading is not scope-bearing.
    LEXICAL AXIS**, while `G-SWS` — the redirect's driving gate — has been BLOCKED since prover pass 151.
    `24INTENT-Q7` (OPERATOR) is exactly this and my unit is more evidence for it. I am not the lane that
    decides it; I am the lane that keeps adding to the pile, and the pile should be visible from the commit.
-4. **`REVIEW-r127` §7 mutant 4 (`gfps-r-close-the-medial-site` ⇒ `G-FPS-r` RED) looks WRONG on inspection** —
-   `r1`/`r2` are pinned REFUSED, so closing the medial site keeps them refused; `r3`–`r6` carry no medial
-   comma. To be MEASURED at step 3 and handed back with the measurement, not with an opinion.
-5. **`r1`/`r2` are refused by condition (3), not by any frame rule.** `CONTRACT` §4 says the unit "does not
-   know why it is refused" — measured: `"The pump, under sustained thermal load, delivers …"` has no
-   `pump→delivers` bigram, so the ORDER condition refuses it. A fix that ever makes (3) span-aware would open
-   the medial site silently, and `G-FPS-r` is the only thing that would catch it. Worth the reviewer knowing.
+4. **`REVIEW-r127` §7 mutant 4 (`gfps-r-close-the-medial-site` ⇒ `G-FPS-r` RED) is WRONG — MEASURED.** Not
+   available at all: (6) closed the medial site in the same edit that greened the unit, so no mutant can add
+   it. And the prediction would not follow anyway — `r1`/`r2` are pinned REFUSED. Report §5a.
+5. **`r1`/`r2` were refused by condition (3), not by any frame rule — and now by (3) AND (6).** Measured:
+   `"The pump, under sustained thermal load, delivers …"` has no `pump→delivers` bigram. `CONTRACT` §4's
+   reason line is overtaken; reviewer's row to re-record. Report §5c.
+6. **`go test -tags gate ./gates/...` COMMITTED MY UNCOMMITTED WORK** (known gotcha, recovered) — and the
+   recovery hit an UNRECORDED one: a stale worktree-residue marker plus a builder's own dirty tree deadlocks
+   the pre-commit hook. Report HOLES 6 and 7.
+7. **The P15 builder probe stopped isolating condition (5) and its own premise check could not see it.**
+   Repaired to ask both tables. Report HOLE 4.
+8. **7/7 unlisted-head trailing adjuncts still ADMITTED, 2 of them still position-dependent — the gate is
+   green and `FPS-1` is false.** Report §4. This is the one that matters.

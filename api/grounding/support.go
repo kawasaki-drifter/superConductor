@@ -25,22 +25,24 @@ import (
 //
 // WHY CONSERVATIVE. A refused claim stays ungrounded — VISIBLE and honest (docs/01 §7: answer, and say
 // so). A wrongly-admitted contradiction ships a `measured`, cited fabrication, the IMMUTABLE violation
-// (docs/00:47). So when the four necessary conditions below are not all met, the safe answer is false —
+// (docs/00:47). So when the five necessary conditions below are not all met, the safe answer is false —
 // refusal. The over-refusal counterweight is the caller: the model asserted the id and the class both, the
 // product only vetoes, so a genuine fact the veto is too strict to admit is downgraded, never invented. The
 // anti-vacuity floor (a claim the chunk plainly states must still be admitted) is what keeps this from the
 // "refuse everything" degenerate, and it is gated (G-SUP-ctl).
 //
-// It is entailment-APPROXIMATING, not a prover: it checks four NECESSARY conditions of "the chunk states
-// the claim" — three that a measured CONTRADICTION fails, and one (the FRAME, 24GROUND-P14) that a
-// contradiction passes and a PROJECTION of the sentence fails. It does not police morphology or synonymy — a
+// It is entailment-APPROXIMATING, not a prover: it checks five NECESSARY conditions of "the chunk states
+// the claim" — three that a measured CONTRADICTION fails, and two that a contradiction passes and a
+// PROJECTION of the sentence fails: the frame OPERATORS the sentence uses (24GROUND-P14), and the frame-
+// setting ADJUNCT it fronts (24GROUND-P15, which measured the operator half closing a LIST, not a CLASS).
+// It does not police morphology or synonymy — a
 // tense change or a paraphrase the chunk backs will be refused. That strictness is on the safe side of the
 // asymmetry above, and whether a SOUND air-gapped veto is reachable at all is the operator's question
 // (CONTRACT §2, docs/00:115), not something this heuristic decides by getting more lenient.
 func ChunkBacksClaim(chunkText, claim string) bool {
 	// A shipped corpus chunk is a whole PARAGRAPH: the ingester splits the corpus on blank-line boundaries
 	// (ingest.py), never on sentences, so ONE chunk states SEVERAL facts. Support is therefore decided PER
-	// FACT — the chunk backs the claim iff some SINGLE sentence of it backs the claim under all three
+	// FACT — the chunk backs the claim iff some SINGLE sentence of it backs the claim under all five
 	// necessary conditions in sentenceBacksClaim. Pooling tokens, polarity and word-order across the whole
 	// paragraph is what let a claim RECOMBINE two different facts — "valve A's subject with valve B's number",
 	// or a "not" borrowed from a neighbouring sentence — pass every condition though no single fact states it
@@ -82,12 +84,12 @@ func splitSentences(s string) []string {
 	return out
 }
 
-// sentenceBacksClaim decides whether ONE sentence (one fact) of the chunk backs the claim, applying the four
+// sentenceBacksClaim decides whether ONE sentence (one fact) of the chunk backs the claim, applying the five
 // necessary conditions of entailment within that single sentence. ChunkBacksClaim ORs it over the
 // paragraph's sentences; scoping the conditions here — never across sentences — is the per-fact decision
 // 24GROUND-P9 requires. `chunkText` here is that single sentence.
 //
-// THE FRAME CONDITION IS SCOPED HERE FOR THE SAME REASON THE OTHER THREE ARE, and it matters more than for
+// THE TWO FRAME CONDITIONS ARE SCOPED HERE FOR THE SAME REASON THE OTHER THREE ARE, and it matters more for
 // them: an OR over the paragraph means a claim need only find ONE sentence that both states it and shares
 // its frames, so a hedge in a neighbouring sentence can never refuse a claim the sentence beside it asserts
 // flatly. Pooling frames across a paragraph would refuse most of a real corpus.
@@ -173,21 +175,116 @@ func sentenceBacksClaim(chunkText, claim string) bool {
 		}
 	}
 
+	// (5) THE DROPPED FRONTED ADJUNCT — the same property as (4), decided by SYNTAX instead of by vocabulary,
+	// and it is the half of this rule that is closed over a class rather than over a list.
+	//
+	// 24GROUND-P15 measured (4)'s ceiling: it is a MEMBERSHIP TEST against a finite set, so it closes the
+	// class the fixture instantiates and not the class the finding names — 11 of 16 spec-realistic
+	// frame-strips were still admitted, and the CONTRACT read that as class closure. Adding words to the
+	// lexicon answers the measurement and not the finding: the next unlisted operator is the same defect
+	// again, one round later.
+	//
+	// SO THE SHAPE IS READ OFF THE SENTENCE INSTEAD. English fronts its frame-setters: an adjunct before the
+	// first comma scopes over the whole main clause that follows it — *"Pending certification, X"*,
+	// *"Barring a fault, X"*, *"Where redundancy is fitted, X"*, *"Subject to operator approval, X"*,
+	// *"As long as power is present, X"*, *"Once provisioned, X"*, and equally *"In the event of a fault, X"*
+	// or *"Under nominal load, X"* which are on NO list and never will be. A claim that keeps the main clause
+	// and DROPS that segment asserts flatly what the corpus asserts only within the frame. There is no
+	// vocabulary here at all, which is the point: the rule cannot be defeated by choosing a different word.
+	//
+	// LEADING ONLY, AND THAT ASYMMETRY IS A DECISION. Material AFTER a comma is typically an independently
+	// asserted coordinate or supplementary clause — *"The pump delivers 300 l/min, but the sensor was
+	// faulty."* asserts the delivery — and `gates/grounding-support-per-clause`'s accepted, mutant-certified
+	// control requires a claim taking one such clause to be ADMITTED. It is the same reason the coordinating
+	// conjunctions are absent from the lexicon below. What a caveat-bearing contrast MEANS is 24GROUND-Q1's
+	// operator question; treating it as frame material here would red an accepted control, and a fix that
+	// reds an accepted control is not a fix.
+	//
+	// "NONE OF IT SURVIVED", NOT "NOT ALL OF IT SURVIVED". The rule fires only when the claim retains NO
+	// content token of the fronted segment — i.e. the segment was DROPPED, not shortened. The stricter
+	// reading would refuse *"The pump delivers 300 l/min at nominal load, but …"* ⊢ *"The pump delivers 300
+	// l/min."*, a plain projection of the MAIN clause, which is docs/01 §7's over-refusal wall. The cost is
+	// that a fronted adjunct sharing a token with the claim still slips through; that is (5)'s recorded
+	// ceiling and it is narrower than (4)'s, not wider.
+	if dropsFrontedAdjunct(chunkText, claimToks) {
+		return false
+	}
+
+	return true
+}
+
+// dropsFrontedAdjunct reports whether `claim` kept the sentence's main clause while discarding the whole of
+// the adjunct fronted before its first comma. `claimToks` is the claim's already-computed content tokens, so
+// the two questions — what the claim COVERS and what it DROPPED — are answered off the same tokenisation.
+func dropsFrontedAdjunct(sentence string, claimToks []string) bool {
+	i := strings.Index(sentence, ",")
+	if i <= 0 {
+		return false // no comma, or one with nothing in front of it: no fronted segment to drop
+	}
+	if strings.TrimSpace(strings.Trim(sentence[i+1:], ".,;:!?")) == "" {
+		return false // nothing follows the comma, so there is no main clause the claim could be keeping
+	}
+	lead := contentTokens(sentence[:i])
+	if len(lead) == 0 {
+		return false // a fronted segment of pure structure asserts nothing, so dropping it drops nothing
+	}
+	claimSet := make(map[string]bool, len(claimToks))
+	for _, t := range claimToks {
+		claimSet[t] = true
+	}
+	for _, t := range lead {
+		if claimSet[t] {
+			return false // some of the segment survived into the claim: shortened, not dropped
+		}
+	}
 	return true
 }
 
 // frameOperatorsIn is the set of frame operators s uses. Like negationParity it reads the RAW string, not
 // contentTokens: a frame operator is not content to be covered, it is scope over the content, and the two
 // questions must not be answered by the same pass.
+//
+// AN OPERATOR MAY BE MORE THAN ONE WORD, AND UNTIL 24GROUND-P15 IT COULD NOT BE. This function used to split
+// on whitespace and test single tokens against a membership set, so *"subject to"*, *"as long as"* and
+// *"in theory"* were not merely missing from the lexicon — they were INEXPRESSIBLE IN THE DESIGN, and no
+// lexicon entry could have fixed them. That is an architecture limit, not a coverage gap, and it is what this
+// n-gram scan removes.
+//
+// EVERY matching n-gram at every position is recorded, not just the longest. A phrase must not SHADOW a
+// single-token operator inside it, or the parity below flips direction: with longest-match-and-advance, a
+// chunk saying *"only if X"* would record `only if` alone, and a claim saying *"if X"* would be refused
+// (right) while a chunk saying *"if X"* and a claim saying *"only if X"* would ALSO be refused (wrong — the
+// claim is strictly more restricted than the corpus). Recording both makes the subset test mean what it says.
 func frameOperatorsIn(s string) map[string]bool {
-	out := make(map[string]bool)
+	toks := make([]string, 0, 16)
 	for _, raw := range strings.Fields(strings.ToLower(s)) {
-		if tok := strings.Trim(raw, ".,;:!?()[]\"'"); frameOperators[tok] {
-			out[tok] = true
+		if tok := strings.Trim(raw, ".,;:!?()[]\"'"); tok != "" {
+			toks = append(toks, tok)
+		}
+	}
+	out := make(map[string]bool)
+	for i := range toks {
+		for n := 1; n <= maxFrameOperatorWords && i+n <= len(toks); n++ {
+			if op := strings.Join(toks[i:i+n], " "); frameOperators[op] {
+				out[op] = true
+			}
 		}
 	}
 	return out
 }
+
+// maxFrameOperatorWords is the longest operator in the lexicon, in words. Derived from the table rather than
+// written down beside it: a hand-maintained bound is a phrase that silently stops being recognised the day
+// somebody adds a longer one.
+var maxFrameOperatorWords = func() int {
+	n := 1
+	for op := range frameOperators {
+		if w := len(strings.Fields(op)); w > n {
+			n = w
+		}
+	}
+	return n
+}()
 
 // frameOperators are the tokens that carry a sentence's EPISTEMIC FRAME — the material that says under what
 // CONDITION, at what TIME, on whose AUTHORITY, with what CONFIDENCE, or with what FORCE the sentence's fact
@@ -210,10 +307,24 @@ func frameOperatorsIn(s string) map[string]bool {
 // REQUIRED to be admitted. A contrastive rule that reds an accepted, mutant-certified control is not a fix;
 // what a caveat-bearing contrast ("X, but the sensor was faulty") means is a question for the operator
 // decision 24GROUND-Q1 already opened, and it is recorded as a hole rather than decided here.
+// AN ENTRY MAY BE A PHRASE, and three of the five classes need one. A key with spaces is matched as a
+// consecutive n-gram by frameOperatorsIn; a single-word key behaves exactly as before. `24GROUND-P15` (b)
+// records single-token membership as the DESIGN limit, and this is where that limit is lifted — but a phrase
+// table is still an enumeration and `gates/grounding-frame-class/CONTRACT.md` §6 residual 2 says so. What
+// closes the class rather than a list is condition (5) above; this table is what syntax cannot reach.
 var frameOperators = map[string]bool{
 	// CONDITION — the fact holds only if something else does.
 	"if": true, "unless": true, "once": true, "provided": true, "providing": true,
 	"assuming": true, "contingent": true, "conditional": true, "otherwise": true,
+	// 24GROUND-P15 (a): the same class the five above already carry, measured still admitted. `where` and
+	// `wherever` are the configuration-restricting reading (*"Where redundancy is fitted, X"*); on their
+	// ordinary relative reading the claim usually carries the word too, so parity does not fire.
+	"pending": true, "barring": true, "where": true, "wherever": true,
+	// 24GROUND-P15 (b): MULTI-WORD conditions. Not "missing words" — shapes the old design could not express.
+	"subject to": true, "as long as": true, "so long as": true, "only if": true, "only when": true,
+	"in the event of": true, "in the event that": true, "on condition that": true,
+	"in case of": true, "except where": true, "contingent on": true, "conditional on": true,
+	"depending on": true,
 
 	// TEMPORAL RESTRICTION — the fact holds only within a window.
 	"when": true, "whenever": true, "while": true, "whilst": true, "until": true,
@@ -240,6 +351,25 @@ var frameOperators = map[string]bool{
 	"generally": true, "usually": true, "normally": true, "often": true,
 	"sometimes": true, "occasionally": true, "rarely": true, "seldom": true,
 	"mostly": true, "largely": true, "partly": true, "partially": true,
+	// 24GROUND-P15 (b), the multi-word hedges.
+	"in theory": true, "in principle": true,
+
+	// IRREALIS — THE FACT HAS NOT HAPPENED. A class of its own (24GROUND-P15 (c), FRC-2), absent from
+	// 24GROUND-P14's six-class enumeration and from the five above it, and NOT a species of HEDGING: a hedge
+	// says a fact is held with less than full confidence, while these say there is no state of the world the
+	// citation could be reporting. *"The projected cost is 12000 dollars."* ⊢ `measured`, cited, *"The cost is
+	// 12000 dollars."* is docs/00:47's violation in its purest form — a forecast wearing a corpus footnote.
+	//
+	// `nominal` IS DELIBERATELY ABSENT and it is the one row this class is not allowed to have. It reads as
+	// irrealis (a design figure, not a measurement) and 24GROUND-P15 flagged it as arguable for exactly that
+	// reason, but `gates/grounding-support`'s ACCEPTED G-SUP-ctl anti-vacuity control turns on that very word.
+	// Where the finding is unsure, this sides with the accepted control — a fix that reds one is not a fix.
+	// `rated`, `specified` and `designed` are held out on the same argument, untested by any control.
+	"planned": true, "plans": true, "proposed": true, "projected": true, "target": true,
+	"targeted": true, "forecast": true, "forecasted": true, "anticipated": true, "expected": true,
+	"intended": true, "scheduled": true, "prospective": true, "upcoming": true, "envisaged": true,
+	"hypothetical": true, "notional": true, "theoretical": true, "tentative": true,
+	"provisional": true, "preliminary": true, "draft": true, "future": true,
 
 	// DEONTIC MODALITY — the fact is an obligation or a permission, not a state of affairs.
 	"must": true, "should": true, "shall": true, "ought": true, "required": true,

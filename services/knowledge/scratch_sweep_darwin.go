@@ -6,8 +6,28 @@ import (
 	"bufio"
 	"errors"
 	"fmt"
+	"os"
 	"os/exec"
 	"strings"
+)
+
+// hdiutilBinary and diskutilBinary are the disk-image tools this file's crypto-shred boot sweep relies on,
+// PINNED to their SIP-protected absolute paths exactly as services/sandbox pins its interpreter, jail binary
+// and `ps` (24SBOX-P1/P3/P4). `hdiutil info` enumerates the orphan set, `hdiutil detach` releases it, and
+// `diskutil info` reads the volume name that decides ownership — so which binary each name resolves to
+// decides whether a predecessor mission's decrypted plaintext is found and released at all. Resolving them
+// by bare name off the daemon's ambient (unpinned launchd) PATH — exec.Command("hdiutil", …) → the PATH's
+// FIRST match — fails OPEN on substitution: a decoy `hdiutil info` earlier on PATH emitting an empty device
+// list makes ramBackedDevices enumerate ZERO orphans, so the sweep returns detached=[] errs=[] — a
+// reported-CLEAN boot sweep while a poisoned tool ran, over a REAL orphan whose decrypted plaintext survives
+// mounted and remountable (OPEN-FINDINGS 24SWEEP-P4, prover pass 143). The appliance owns its scratch tools
+// the same way services/sandbox owns its jail binary: by NAMING them, not by looking them up. exec.Command
+// given a path containing a slash does NO PATH search, so the genuine SIP-pinned tool is bound regardless of
+// PATH; and an os.Stat guard at each entry fails CLOSED — a reported error, never a silent clean report — if
+// the genuine tool is absent, keeping the sweep's own "I could not look" is never "there are none" discipline.
+const (
+	hdiutilBinary  = "/usr/bin/hdiutil"
+	diskutilBinary = "/usr/sbin/diskutil"
 )
 
 // THE ORPHAN SWEEP, and it is the third attempt at one sentence: "release every RAM scratch a crashed
@@ -120,7 +140,13 @@ type ramImage struct {
 // `====` rule, one `image-path` line per block, and TAB-separated device entries
 // (`/dev/disk4s3\tApple_HFSX\t/Volumes/Google Chrome`; an unmounted whole disk is `/dev/disk10\t\t`).
 func ramBackedDevices() ([]ramImage, error) {
-	out, err := exec.Command("hdiutil", "info").CombinedOutput() // #nosec G204 -- fixed verb, no arguments
+	// Fail CLOSED if the genuine tool is absent (24SWEEP-P4): report an error rather than let a bare-name
+	// lookup bind a decoy or silently return "no orphans". See hdiutilBinary for the substitution argument.
+	if _, err := os.Stat(hdiutilBinary); err != nil {
+		return nil, fmt.Errorf("hdiutil info: %s not found, so attached disk images cannot be enumerated with "+
+			"the genuine tool and no orphan can be ruled out: %w", hdiutilBinary, err)
+	}
+	out, err := exec.Command(hdiutilBinary, "info").CombinedOutput() // #nosec G204 -- pinned absolute (hdiutilBinary), fixed verb, no arguments
 	if err != nil {
 		// "I could not look" is never "there are none" — the same rule the staging shred applies to a
 		// directory it cannot read. A sweep that silently reports zero orphans because the tool failed is
@@ -181,7 +207,13 @@ func ramBackedDevices() ([]ramImage, error) {
 // and would be cheaper, but it TRUNCATES the name to `sc-uat-mission-f187...` — enough for the prefix test
 // and useless for telling an operator which volume was released, so it is not used.
 func deviceVolumeName(dev string) (string, error) {
-	out, err := exec.Command("diskutil", "info", dev).CombinedOutput() // #nosec G204 -- a device node parsed from hdiutil's own output
+	// Fail CLOSED if the genuine tool is absent (24SWEEP-P4): ownership cannot be established, so the device
+	// is left alone — never bind a decoy `diskutil`. See hdiutilBinary for the substitution argument.
+	if _, err := os.Stat(diskutilBinary); err != nil {
+		return "", fmt.Errorf("diskutil info %s: %s not found, so this device's volume name cannot be read "+
+			"with the genuine tool and it will NOT be touched: %w", dev, diskutilBinary, err)
+	}
+	out, err := exec.Command(diskutilBinary, "info", dev).CombinedOutput() // #nosec G204 -- pinned absolute (diskutilBinary), a device node parsed from hdiutil's own output
 	if err != nil {
 		return "", fmt.Errorf("diskutil info %s: %w: %s", dev, err, strings.TrimSpace(string(out)))
 	}
@@ -239,7 +271,7 @@ func SweepOrphanedScratch() (detached []string, errs []error) {
 		//
 		// AND WITHOUT -force, WHICH IS 24SWEEP-P3 AND THE WHOLE LIVENESS OBSERVATION. See the paragraph on
 		// scratchVolumePrefix above: the name is a proxy for a LIFETIME property. This call is not one.
-		if out, derr := exec.Command("hdiutil", "detach", img.dev).CombinedOutput(); derr != nil { // #nosec G204 -- device node from hdiutil's own output
+		if out, derr := exec.Command(hdiutilBinary, "detach", img.dev).CombinedOutput(); derr != nil { // #nosec G204 -- pinned absolute (hdiutilBinary), device node from hdiutil's own output
 			errs = append(errs, &sweepError{vol: released(img, name), msg: strings.TrimSpace(string(out)),
 				err: derr, inUse: detachRefusedAsBusy(derr)})
 			continue

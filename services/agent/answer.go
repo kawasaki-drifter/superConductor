@@ -92,7 +92,15 @@ func AssembleAnswer(
 		// keptCitations (backing.go) is now the one place both assemblers ask both questions.
 		kept := keptCitations(c, known, back)
 
-		class := c.Class
+		// PCC-1 (24GROUND-P13, gates/provenance-class-closure): the class SERVED is one of docs/07 §4's
+		// four, byte for byte, whatever the model proposed — class.go carries the argument. It runs BEFORE
+		// the downgrade below and that order is deliberate: every rule on this path selects with an equality
+		// against `measured`, so a token the product does not recognise must be resolved into the closed set
+		// first or it simply walks past each of them in turn. The claim's TEXT is untouched (CONTRACT §2:
+		// downgrade, never delete, never refuse) and its citations have already died in keptCitations, so
+		// what reaches the operator is the model's sentence marked as general reasoning — which is what it
+		// is, once the product cannot vouch for the class it arrived under.
+		class := closeClass(c.Class)
 		// Property 2: an uncited MEASURED claim cannot be shown as corpus-grounded (laundering,
 		// docs/00 §3) and cannot be silently dropped (a guess by omission). The one honest move is
 		// to DOWNGRADE it to Ungrounded — "general reasoning, not grounded in your data" — text

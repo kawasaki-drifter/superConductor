@@ -128,7 +128,7 @@ func (e Envelope) Validate() error {
 		return fmt.Errorf("envelope %q: unknown Kind %q — the four kinds are a closed set; a pack extends "+
 			"the core deliberately, it does not pass any string", e.ID, e.Kind)
 	}
-	if !e.Class.known() {
+	if !e.Class.Known() {
 		return fmt.Errorf("envelope %q: unknown or empty Class %q — the four classes are the laundering "+
 			"boundary (docs/00 §3); an entry with no class could be cited as anything", e.ID, e.Class)
 	}
@@ -143,7 +143,15 @@ func (k Kind) known() bool {
 	return false
 }
 
-func (c Class) known() bool {
+// Known reports whether c is one of the four canonical classes, BYTE FOR BYTE — docs/07-APP-API.md §4's
+// closed set, of which this switch is the one home. It is EXPORTED (OPEN-FINDINGS 24GROUND-P13,
+// gates/provenance-class-closure PCC-1) because the closed set was closed only HERE, at the envelope's own
+// door, and a class the product never recognised rode a CLAIM past it: the per-claim class is a string the
+// model proposed and nothing on that path could ask this question, because the answer to it was unexported.
+// A second copy of the four tokens in the assembler would be a second home of the laundering boundary and
+// would drift; asking this one is what keeps `docs/00:105`'s model-independence a property of the product
+// rather than of whatever the inference engine's response schema happens to enforce today.
+func (c Class) Known() bool {
 	switch c {
 	case Measured, Inferred, Computed, Ungrounded:
 		return true

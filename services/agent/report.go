@@ -100,9 +100,17 @@ func AssembleReport(
 		}
 
 		// At least one citation survives: the line is grounded. Its text stands, cited into `known`,
-		// with the dangling citations already dropped. Its class is preserved.
-		emitted[i] = grounding.Claim{Text: l.Text, Citations: kept, Class: l.Class}
-		classes[i] = l.Class
+		// with the dangling citations already dropped. Its class is preserved — through closeClass, so
+		// that what is preserved is a class docs/07 §4 contains (PCC-1, 24GROUND-P13; class.go).
+		//
+		// A non-canonical class cannot reach this branch today, because keptCitations refuses every
+		// citation under one and the branch above takes the line instead. It is asked anyway, and NOT
+		// because a belt-and-braces check is free: "unreachable given the other rule" is precisely the
+		// harmless-today that 24GROUND-P1, P12 and P13 each turned into a laundering path one refactor
+		// later. The class SERVED is closed at every site that serves one.
+		class := closeClass(l.Class)
+		emitted[i] = grounding.Claim{Text: l.Text, Citations: kept, Class: class}
+		classes[i] = class
 	}
 
 	// The whole-report class is the lattice MEET of its emitted lines (api/grounding S.3): the report is

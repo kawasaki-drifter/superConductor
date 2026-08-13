@@ -127,6 +127,22 @@ func keptCitations(c grounding.Claim, known grounding.KnownSet, b backing) []str
 		if !ok {
 			continue
 		}
+		// AND NO CITATION SURVIVES A CLASS THE PRODUCT DOES NOT RECOGNISE (24GROUND-P13,
+		// gates/provenance-class-closure PCC-1; class.go carries the argument). This is the same
+		// coverage question the veto below is the answer to, asked of the SELECTOR rather than of the
+		// caller: every rule on this path selects with an equality against `measured`, so a claim wearing
+		// a token the product never recognised satisfies none of them and sails past all of them. A
+		// citation is the operator's route back to the corpus (docs/00 §2-§3); the product must not serve
+		// a footnote under a class it cannot even name, whatever else it does with the claim.
+		//
+		// IT IS HERE, IN THE ONE CITATION-SURVIVAL RULE, AND NOT BESIDE THE DOWNGRADE. A citation dying in
+		// a second place is exactly the drift 24GROUND-P1's fix consolidated away, and it is what lets the
+		// two assemblers keep their DIFFERENT dispositions over one shared predicate: the answer downgrades
+		// a claim with no surviving citation, the report turns it into the literal UNKNOWN, and neither has
+		// to learn what a non-canonical class is.
+		if !c.Class.Known() {
+			continue
+		}
 		if c.Class == envelope.Measured && !b.backs(id, c.Text) {
 			continue
 		}

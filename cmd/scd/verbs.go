@@ -584,9 +584,19 @@ func toWireClaims(claims []grounding.Claim) []wireClaim {
 	return out
 }
 
-// envClass converts a model-proposed class string to the envelope class. An unknown/empty string maps
-// to the zero Class, which AssembleAnswer/AssembleReport (via envelope.New) refuse — a proposed class
-// outside the closed set never becomes a shipped one.
+// envClass carries a model-proposed class string across as the envelope class type. It is a CAST and it
+// makes no promise: the string is the model's, not the product's.
+//
+// ITS PREVIOUS COMMENT SAID OTHERWISE AND WAS FALSE, WHICH IS THE WHOLE OF 24GROUND-P13 (gates/
+// provenance-class-closure). It claimed "an unknown/empty string maps to the zero Class, which
+// AssembleAnswer/AssembleReport (via envelope.New) refuse". `envelope.Class("Measured")` is not the zero
+// Class, and nothing refused it: `envelope.New` validates the ENVELOPE's class, which the lattice meet had
+// already folded to `ungrounded`, so the envelope passed while the CLAIM inside it kept the model's own
+// token and its corpus footnote. A comment is not evidence (docs/04) and this one described a guarantee the
+// code never had, for as long as it stood.
+//
+// WHERE THE GUARANTEE ACTUALLY LIVES NOW: services/agent/class.go, at both assemblers, on the class SERVED —
+// the place a served-surface gate can see it. Nothing is asserted here.
 func envClass(s string) envelope.Class { return envelope.Class(s) }
 
 // --- SSE encoder (docs/07 §3: text/event-stream; one authoritative terminal envelope) ----------------

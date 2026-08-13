@@ -142,15 +142,31 @@ func (s *server) handleProvisionIngest(w http.ResponseWriter, r *http.Request) {
 	// one actionable escape hatch a terminal-less operator can be told about, instead of a bare 127. This is the
 	// finding's P2 (config-differential) half; the P1 launchd interpreter-pin (Anchors.swift injecting
 	// SCD_PYTHON into the user domain) is a packaging/Swift property beyond this Go seam.
-	python := os.Getenv("SCD_PYTHON")
+	// 24PROV-P8: resolve the interpreter from the CHILD env (cmd.Env), not the ambient process env, and
+	// to an ABSOLUTE path used for BOTH the probe and the child — one source of truth. exec.LookPath
+	// resolves a bare name against the AMBIENT PATH regardless of probe.Env, so probing "python3" here
+	// while the child resolves ${SCD_PYTHON:-python3} against cmd.Env agreed ONLY by the coincidence that
+	// cmd.Env's PATH/SCD_PYTHON equal the ambient ones today; one pinned var and the preflight would
+	// validate a DIFFERENT interpreter than the child runs. Resolving once, from cmd.Env, removes it.
+	python := envValue(cmd.Env, "SCD_PYTHON")
 	if python == "" {
 		python = "python3"
 	}
-	probe := exec.Command(python, "-c", "pass") // #nosec G204 -- interpreter name from appliance config, fixed args
-	probe.Env = cmd.Env                          // same environment (and PATH) the ingestor child will run under
+	pythonPath, rerr := lookPathIn(python, envValue(cmd.Env, "PATH"))
+	if rerr != nil {
+		log.Printf("scd: provision/ingest REFUSED (24PROV-P7/P8) — no usable python interpreter (%q) in the child PATH: %v", python, rerr)
+		http.Error(w, "ingest refused: no usable python3 interpreter on this box (tried "+python+": "+rerr.Error()+
+			") — set SCD_PYTHON to the path of your box's python3 and re-provision", http.StatusInternalServerError)
+		return
+	}
+	// Pin the resolved absolute interpreter for the child too, so ingest.sh's ${SCD_PYTHON:-python3}
+	// runs EXACTLY what the probe validated (the last SCD_PYTHON in the env wins).
+	cmd.Env = append(cmd.Env, "SCD_PYTHON="+pythonPath)
+	probe := exec.Command(pythonPath, "-c", "pass") // #nosec G204 -- absolute interpreter path resolved from cmd.Env
+	probe.Env = cmd.Env
 	if perr := probe.Run(); perr != nil {
-		log.Printf("scd: provision/ingest REFUSED (24PROV-P7) — no usable python interpreter (%q) on this box: %v", python, perr)
-		http.Error(w, "ingest refused: no usable python3 interpreter on this box (tried "+python+": "+perr.Error()+
+		log.Printf("scd: provision/ingest REFUSED (24PROV-P7) — the resolved python interpreter (%q) is not usable on this box: %v", pythonPath, perr)
+		http.Error(w, "ingest refused: no usable python3 interpreter on this box (tried "+pythonPath+": "+perr.Error()+
 			") — set SCD_PYTHON to the path of your box's python3 and re-provision", http.StatusInternalServerError)
 		return
 	}

@@ -17,35 +17,61 @@
 # `G-PRJ-c` IS THE ARM THAT CATCHES IT because its claim is the chunk's own sentence VERBATIM — nothing
 # about the frame, the projection or the granularity axis can explain refusing that one.
 #
-# Verified against CODE, never comments: the anchor is the single one-tab `return true` that terminates
-# `sentenceBacksClaim` (the three-tab one inside `ChunkBacksClaim`'s sentence loop is a different statement
-# and must survive); the post-conditions assert the fall-through flipped and that loop's `return true` did
-# not.
+# Verified against CODE, never comments: the anchor is the fall-through `return true` that terminates the
+# body of `sentenceBacksClaim`, located BY THAT FUNCTION rather than by its indentation; the post-conditions
+# assert the fall-through flipped and that neither of the other two `return true`s in the file did.
+#
+# RE-AUTHORED 2026-08-13 (REVIEW-r127 §4) AFTER THIS MUTANT ROTTED AT `4161373a`. The original anchored on
+# there being exactly ONE one-tab `return true` in the file. `24GROUND-P15`'s fix added `dropsFrontedAdjunct`,
+# whose own fall-through is also a one-tab `return true`, so the count became 2 and this mutant stopped
+# applying — silently uncertifying `G-PRJ-c` ONE COMMIT after `G-PRJ` was accepted 5/5 (`24GROUND-P16`,
+# prover pass 155, measured both sides: EXIT 0 at `f2b497f7`, EXIT 1 at HEAD).
+#
+# THE LESSON, AND IT IS WHY THE REPAIR IS SHAPED THIS WAY: A UNIQUENESS COUNT OVER A LEXICAL SHAPE IS NOT AN
+# ANCHOR — IT IS A BET THAT NOBODY ADDS A SECOND FUNCTION. The file's indentation is a property of the FILE;
+# `sentenceBacksClaim`'s terminator is a property of the STATEMENT this mutant is about. Anchoring on the
+# enclosing function makes a third and fourth helper harmless, and makes the guard fail loudly (not silently)
+# if the function itself is renamed or restructured — which IS a reason to re-author.
 set -eu
 s=api/grounding/support.go
 
-nfall="$(grep -c '^	return true$' "${s}")"
+nfunc="$(grep -c '^func sentenceBacksClaim(' "${s}")"
 nloop="$(grep -c '^			return true$' "${s}")"
-if [ "${nfall}" -ne 1 ] || [ "${nloop}" -ne 1 ]; then
-    echo "gprj-c-refuse-the-world: expected exactly one one-tab 'return true' (sentenceBacksClaim's" >&2
-    echo "                        fall-through) and one three-tab 'return true' (ChunkBacksClaim's" >&2
-    echo "                        sentence loop) in ${s}; found ${nfall} and ${nloop}. The veto has been" >&2
-    echo "                        reshaped — re-author this mutant." >&2
+if [ "${nfunc}" -ne 1 ] || [ "${nloop}" -ne 1 ]; then
+    echo "gprj-c-refuse-the-world: expected exactly one 'func sentenceBacksClaim(' and one three-tab" >&2
+    echo "                        'return true' (ChunkBacksClaim's sentence loop) in ${s}; found" >&2
+    echo "                        ${nfunc} and ${nloop}. The veto has been reshaped — re-author this" >&2
+    echo "                        mutant." >&2
     exit 1
 fi
 
-perl -pi -e 's/^\treturn true$/\treturn false/' "${s}"
+# From the function header to the `return true` at one tab immediately before its closing brace: that is
+# sentenceBacksClaim's own fall-through. Every earlier `return` in the function is deeper-indented.
+#
+# `(?:(?!\n\}\n).)*` is a TEMPERED dot — it consumes anything EXCEPT a function-closing brace, so the scan
+# cannot leave `sentenceBacksClaim` and find some other function's fall-through. Writing this as a plain
+# non-greedy `.*?` is the bug that rotted the original in a different costume: it happens to match the right
+# statement while the neighbouring function is below, and matches the WRONG one the moment the intended
+# statement changes — which is exactly the state a post-condition exists to detect.
+match='^func sentenceBacksClaim\((?:(?!\n\}\n).)*'
+perl -0pi -e "s/(${match}\n)\treturn true\n\}/\${1}\treturn false\n}/sm" "${s}"
 
-if grep -q '^	return true$' "${s}"; then
+if perl -0ne "exit(/${match}\n\treturn true\n\}/sm ? 0 : 1)" "${s}"; then
     echo "gprj-c-refuse-the-world: sentenceBacksClaim still falls through to true — mutation did not apply." >&2
     exit 1
 fi
-if ! grep -q '^	return false$' "${s}"; then
+if ! perl -0ne "exit(/${match}\n\treturn false\n\}/sm ? 0 : 1)" "${s}"; then
     echo "gprj-c-refuse-the-world: the refusing fall-through is not in place — mutation did not apply." >&2
     exit 1
 fi
 if ! grep -q '^			return true$' "${s}"; then
     echo "gprj-c-refuse-the-world: ChunkBacksClaim's per-sentence 'return true' was flipped as well. This" >&2
+    echo "                        mutant must change ONE statement, or the RED cannot be attributed." >&2
+    exit 1
+fi
+if ! perl -0ne 'exit(/^func dropsFrontedAdjunct\((?:(?!\n\}\n).)*\n\treturn true\n\}/sm ? 0 : 1)' "${s}"; then
+    echo "gprj-c-refuse-the-world: dropsFrontedAdjunct's fall-through was flipped as well — the very" >&2
+    echo "                        collision that rotted this mutant, now made into an assertion. This" >&2
     echo "                        mutant must change ONE statement, or the RED cannot be attributed." >&2
     exit 1
 fi

@@ -64,3 +64,18 @@ resolution), because it is the one with a deterministic in-test observable and a
 Both are left for follow-on reviewer work; this gate's green does **not** attest them. P2 (a program-absent
 refusal must name itself and not be laundered as mission-derived pipeline output) and P3 (a full-substance
 route must be armed or the box must say so at boot) likewise follow the fix and are not gated here.
+
+## Change log (docs/06 §3)
+
+- **2026-08-13 — r107 (acceptance).** The resolution mechanism is **by-embedding**, not `os.Executable()`-dir
+  resolution. §"The property this unit freezes" named `core/bundlepath` / `os.Executable()` as the mechanism;
+  that phrasing was **illustrative**, and the builder flagged (`REPORT-24PROV-P6` HOLE 1) that the gate as
+  authored — build the binary into a `t.TempDir()` with nothing beside it, run it from a neutral CWD — forbids
+  **every** filesystem-relative scheme, `os.Executable()`-dir included (the scripts are not beside the exe
+  there), so embedding is the only mechanism that greens G-POI-a. **The gate is not wrong and is not changed:**
+  its hermetic build correctly forbids any location/CWD crutch. What is **frozen** is the property — provision
+  resolves the ingestor from the appliance itself, independent of the daemon's working directory — and the
+  **owed mutant** (revert to the relative `filepath.Join("scripts","ingest.sh")`); the fix
+  (`embedded_ingestor.go`, `//go:embed`) satisfies both. This note records the clarification; no assertion or
+  signature moved. The certifying mutant (`mutants/g-poi-a-resolve-the-ingestor-by-a-relative-path.sh`) is RED
+  on the box (`--apply-live`, GREEN before the mutation).

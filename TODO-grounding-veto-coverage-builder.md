@@ -62,9 +62,29 @@ change is invisible to it)
 - **One filter, used by both assemblers**, not two copies — `report.go`'s own comment (*"a fix at one site
   is a hypothesis about a class, and this is the same class at the sibling site"*) is the standing rule.
 
+## 5. FINAL STATE (2026-08-13, HEAD `4913bbde`) — G-VCV GREEN
+
+All six steps done. `24GROUND-P12` closed on the deterministic path AND reproduced-then-closed LIVE on the
+box (the QX-1190 fabrication: `measured` cites=[ecafc2e4…] before, `ungrounded` uncited 4/4 after). The four
+CONTRACT §6 mutant SHAPES were applied, committed, run and reverted — each reds exactly the arms §6 names.
+Step 4's collision landed differently than §5 predicted, twice over: see HOLE 3.
+**Full argument and every measurement: `REPORT-grounding-veto-coverage-builder.md`.**
+
 ## HOLES
 
-*(filled as they are found; the report carries the argument)*
+*(the report carries the argument for each)*
+
+1. The seam is FAIL-OPEN when no `Backing` is supplied — the shape of the fixed defect, one level down.
+2. `inferred`/`computed` citations are unvetoed by design; `docs/` does not freeze what they mean.
+3. **`G-VCV` CONTRACT §5 names the wrong arm (`G-GO-cite-a`, not `-b`) and its resolution 2 is unavailable
+   as written** — `gates/record-wiring/CONTRACT.md` §4 freezes that same sentence for a different property.
+   Resolved by SPLITTING the fixture claim; both gates green, no frozen text edited.
+4. **The fix makes the lexical veto's Wall-B over-refusal visible on the served surface for the first time**
+   — measured live, one word-order apart. `24GROUND-Q1`'s (b)-redirect is now load-bearing for USEFULNESS,
+   not only correctness. The operator item of this pass.
+5. `attribute()`'s veto is now the second consultation on its path; left in place, with the argument.
+6. `gates/L3` + `gates/known-set` certify the pre-veto behaviour only; `G-VCV` alone certifies the reach.
+7. No contract row landed by me — three are owed (reviewer's pen).
 
 1. **A caller that omits the `Backing` gets no veto.** The widening cannot be mandatory without reding three
    frozen units (§2), so absence must mean "nothing was established" — the same rule `stamp` already uses

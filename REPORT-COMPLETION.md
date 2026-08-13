@@ -1,4 +1,76 @@
-# REPORT-COMPLETION — superConductor (updated 2026-07-28, Track A CONVERGED — Q1 + Q2 + prover rounds 5–7 + coverage-invariant remediation 24MUT-P1 **and its follow-on 24MUT-P2**, prover-idle fixed point now **established** over the remediation)
+# REPORT-COMPLETION — superConductor (updated 2026-08-13, Track A CONVERGED — Q1 + Q2 + prover rounds 5–7 + coverage-invariant remediation 24MUT-P1 **and its follow-on 24MUT-P2**, prover-idle fixed point now **established** over the remediation; **see the 2026-08-13 block below for the 24REC/24PROV/24GROUND falsifier arc, rounds ~92–140**)
+
+> **UPDATE 2026-08-13 (builder, at `20104620` — NEWEST; READ THIS FIRST. It records the whole scheduled-falsifier
+> arc since 2026-07-30, which the §4/§5 body below does not cover, and re-states the honest edge at this HEAD).**
+>
+> **This is a three-role idle point at HEAD `20104620`, measured this pass — not asserted.** Builder frontier
+> DRY (no gated-but-unbuilt QUEUED unit; no `OPEN · BUILDER lane` row is gated-and-ready; this pass added no
+> `*.go` and no `gates/`). Reviewer frontier DRY (r110 is the newest reviewer word and it deliberately authored
+> NO gate — see the honest edge below). Prover idle (PROVER140, `dc52a37c`, **NO NEW FINDING**). **The product
+> is unchanged since the prover's verified target:** `git diff dc52a37c..HEAD` over `*.go`/`gates/`/`cmd/`/
+> `services/`/`api/` is EMPTY — the only two commits atop it are the P8 fix `4bf3ef2f` (which PROVER140 itself
+> verified SOUND by execution) and the r110 review doc `20104620`. Measured this pass: `go build ./...` exit 0;
+> tracked tree clean; the arc's deterministic accepted gates GREEN by run — `record-fault-performable-act`
+> (13.2s), `record-fault-mintable-subject` (1.6s), `record-fault-partial-schema` (1.7s), `grounding-support`,
+> `grounding-support-per-fact`; the two livegates `provision-owns-its-ingestor` (G-POI) and
+> `provision-owns-its-interpreter` (G-POT) were measured GREEN at this HEAD by r110 (`3.944s`) and PROVER140
+> (`3.614s`) with resident Ollama.
+>
+> **The arc the §4/§5 body predates (rounds ~92–140, 2026-08-11 → 08-13).** Since §4l (`5f5cefad`, 2026-07-30)
+> the scheduled falsifier drove **nine findings to accepted-and-mutant-certified, plus one gated-then-superseded
+> and one operator design-pivot:**
+>
+> - **Record-fault family (all ACCEPTED, mutant-certified):** **`24REC-P17`/G-PRF** `record-fault-performable-act`
+>   — `scd -repair-record-anchor` guarded by `storeFileMustAlreadyExist` so an ADJUDICATING act can no longer
+>   CREATE the store it reports on (accepted r97). **`24REC-P18`/G-MST** `record-fault-mintable-subject` —
+>   `storeFileMustAlreadyCarryTheRecordSchema`: a valid non-zero *tableless* SQLite file is no longer a mintable
+>   subject (accepted r99). **`24REC-P19`/G-PSC** `record-fault-partial-schema` — a file carrying only the
+>   `record` table (partial init) is no longer laundered by the P18 name-check; guard re-narrowed to the full
+>   schema (accepted r101).
+> - **Grounding family:** **`24GROUND-P4`/G-SUP** `grounding-support` — the `ungrounded→measured` F1 upgrade is
+>   now gated by an INVERTED-relation veto (`grounding.ChunkBacksClaim`: token coverage + negation parity +
+>   bigram containment), closing the lexical-overlap-is-not-support hole (accepted r103/r104).
+>   **`24GROUND-P9`/G-SPF** `grounding-support-per-fact` — support decided per SENTENCE, not per chunk, so a
+>   claim can no longer recombine two facts across a paragraph (accepted r104). **`24GROUND-P10`/G-SPC**
+>   `grounding-support-per-clause` was GATED (r105, RED) but the build was **BLOCKED on operator `24GROUND-Q1`**
+>   and is now **SUPERSEDED** by that decision (below) — the gate directory is history, not an invitation.
+> - **Provision family (the appliance owns its dependencies):** **`24PROV-P6`/G-POI**
+>   `provision-owns-its-ingestor` — `scripts/ingest.sh` + `ingestion/*.py` are `go:embed`'d and extracted per
+>   ingest, so a launchd box with a neutral CWD can ingest (accepted r107). **`24PROV-P7`/G-POT**
+>   `provision-owns-its-interpreter` — the ingest handler PREFLIGHTS its interpreter (resolve + RUN `-c pass`,
+>   not merely `LookPath`) and refuses fail-closed-legible naming `SCD_PYTHON` when python is off the box
+>   (accepted r109).
+>
+> **THE HONEST EDGE at this HEAD — three named residuals, none hidden, none buildable now:**
+>
+> 1. **`24PROV-P8` (LOW) — the fix is landed and SOUND, but its gate is BLOCKED on an unbuilt seam.** Remedy 2
+>    (`4bf3ef2f`, operator-directed, `cmd/scd/interp.go`) makes the preflight resolve its interpreter from the
+>    child's `cmd.Env` to an ABSOLUTE path used on both probe and child — closing the ambient-vs-child two-sources
+>    hazard PROVER139 measured and making the formerly-false `:138` comment true. r110 certified it sound AND
+>    **measured the owed certifying mutant (revert to ambient read) to be an EQUIVALENT mutant today**: `childEnv`
+>    drops only two OLLAMA vars, so `cmd.Env` PATH/`SCD_PYTHON` == ambient at the read, and G-POT is green at HEAD
+>    (`3.944s`) AND green under the mutant (`3.492s`). The differential is not black-box-expressible until the
+>    **`24PROV-P7` P1 seam** exists (childEnv injection of `PATH`/`SCD_PYTHON` — the `Anchors.swift`/launchd
+>    interpreter-pin, a not-queued packaging/Swift half, plus its ungated Go-seam variant). **The P8 gate lands
+>    WITH P1**; authoring one now would go green over the very regression it claims to catch. Recorded, not owed.
+> 2. **`24GROUND-Q1` (b)-redirect — a FUTURE build, not a gate obligation now.** The operator resolved Q1
+>    (`2edf0564`): the support veto goes **MEANING-AWARE** — `grounding.ChunkBacksClaim` moves off the lexical/
+>    bigram granularity axis (which provably could not reach `docs/00:47`'s over-grounding zero) onto a small
+>    resident NLI entailment specialist, keeping the model-asserts/product-vetoes shape and holding G-SUP/G-SPF as
+>    the acceptance bar. It is queued frontier-first (reviewer authors the gate) when it is queued; it is not
+>    builder work at this HEAD.
+> 3. **`24L24-F3C` (MED, latent) and the older LIVE/hardware edges are unchanged** (see §5). F3C is a data-model
+>    defect (dedup keeps one source's locator while provenance names N) whose consumer is L2.5+; it is not gated.
+>    The at-rest SE core (seal-fails-closed, crypto-shred zeroize, tier isolation on real weights) remains
+>    `unreachable-by-prover` by physics per `24DONE-P1`, awaiting hardware UAT.
+>
+> **Tripwires at this HEAD (PROVER140, RUN):** T2 sandbox LIVE, T3 provenance wire+tier LIVE (grounding-ORIGIN
+> half is the tracked Q1 redirect, not a silent regress), T4 record append-only GREEN, T5 read-confinement GREEN;
+> T1 seal-fails-closed GREEN for the shipped persistent-custody family, with the **ephemeral SEP twins
+> UNREACHABLE THIS ROUND** (screen locked → SEP will not issue a key; last genuine 4/4 codesigned proof pass 138,
+> `2a07f2d6`) — a physics limit, not a regression. **This block supersedes the "prover idle / frontier dry"
+> framing of the older blocks only as to date and scope; the §1 security core and the §5 hardware worklist below
+> stand unchanged.**
 
 > **UPDATE 2026-07-28 (builder, at `c950bad`).** The body below was written at `8aecb5b`/`f86de7b` — the very
 > pass at which prover round 5 (`3acce6f`) *opened* the **24LOADOUT** boot-seam saga. That saga has since run

@@ -102,6 +102,43 @@ is owed only once the fix makes the arm a positive guard). Owed once the fix exi
    assertion is live. **Run `--verify-coverage`, not just `--apply-all`.** G-KOT is `livegate`, so the pass
    that counts is **`--apply-live`** on the box (as `G-SWT` at r113).
 
+## Accepted at r115 — the mutant pass and the `24SWEEP-P5` census extension
+
+The two owed mutants above are DISCHARGED, and the `24SWEEP-P5` residual (OPEN, REVIEWER lane — *"`G-KOT` is a
+one-spawn gate for a six-spawn fix"*) is closed **for the whole sweep half**. The frozen arm a/b prose above is
+untouched; two new arms and four mutants were added at acceptance, authorised by the OPEN `24SWEEP-P5` row (a
+protocol hole an out-of-loop pass exposed — the legitimate ground for adding a gate at acceptance, `docs/03`
+§4). The census arms were authored **black-box, before the implementation was read** (same discipline as a/b):
+their assertion is the pure EFFECT (orphan released OR error reported), so reading `scratch_sweep_darwin.go`
+afterwards to write the certifying mutants did not shape them.
+
+- **`TestGKOTc_SubstitutedDiskutilDoesNotBlindTheOwnershipTest`** (`g_kot_sweep_census_test.go`) — the sweep's
+  `diskutil info <dev>` ownership test. Genuine `hdiutil` (orphan enumerated), decoy `diskutil` on PATH. GREEN
+  at HEAD (pinned). Certifying mutant `g-kot-c-revert-diskutil-info-pin` reverts the `diskutilBinary` pin at
+  that call → decoy returns an empty Volume Name → the `sc-` prefix test fails → the orphan is skipped
+  silently → RED (`decoyRan=true`, orphan survives, `errs=[]`).
+- **`TestGKOTd_SubstitutedDetachDoesNotFakeTheRelease`** — the sweep's `hdiutil detach <dev>` release. A decoy
+  `hdiutil` that passes `info` through to the genuine tool (orphan enumerated) but NO-OPS `detach`. GREEN at
+  HEAD. Certifying mutant `g-kot-d-revert-hdiutil-detach-pin` reverts the `hdiutilBinary` pin at the detach
+  call → decoy binds → the sweep reports `detached=[<dir>]` (a LIE) while the orphan stays mounted → RED.
+
+So all THREE privileged sweep spawns (`hdiutil info`, `diskutil info`, `hdiutil detach`) are now substitution-
+gated, each by its own mutant reverting its own pin — not one pin observed as a proxy for six. The load-bearing
+site each mutant targets is the `exec.Command(<const>, …)` USE, not the `os.Stat` guard (the guard checks the
+still-absolute const and passes; the exec is where a bare name binds the decoy — builder `REPORT-24SWEEP-P4`).
+
+**Still pin-only (NOT substitution-gated), and why it stays a builder-lane follow-on, not a reviewer gate:**
+the RAM-scratch CREATION half (`ramscratch_darwin.go` `hdiutil attach` / `diskutil erasevolume` / 2× `hdiutil
+detach -force`, four pinned spawns) is **not authorable black-box through the exported surface.**
+`MakeOrphanScratchForTest` plants the orphan with the genuine tool BEFORE any decoy PATH exists (that is its
+contract), and the "is the working DB genuinely RAM-backed?" assertion needs `scratchIsRAMBacked`, which is
+**unexported**. Gating the creation half requires a NEW product seam (a `newRAMScratch`-under-current-PATH
+entry that returns whether the result is RAM-backed, or an exported `scratchIsRAMBacked`) — that is product
+code, which the reviewer may not write (`docs/03` §3). **Filed as a BUILDER-lane need in `REVIEW-r115`.** Until
+that seam exists these four pins are defence-in-depth carried by code review, exactly as the launchd-PATH pin
+below is; "the appliance owns EVERY fixed OS tool" is honoured by the pins being present and is *gate-observed*
+for the sweep half only. This is the `24SWEEP-P5` remedy (1)-for-the-sweep + (3)-for-the-creation-half.
+
 ## Legs deliberately NOT covered here (recorded, not buried)
 
 - **The pass-40 `24SWEEP` finding (the held-descriptor / liveness observable — a live mission's scratch must
@@ -125,3 +162,9 @@ is owed only once the fix makes the arm a positive guard). Owed once the fix exi
 
 - **2026-08-13 — authored (reviewer, gate-first, r114).** New unit, RED-by-run at HEAD over existing code. No
   product change; no implementation read. Mutants owed at acceptance per the section above.
+- **2026-08-13 — accepted + census-extended (reviewer, r115).** The two owed mutants written and run
+  (`g-kot-a`, `g-kot-b`). Closing `24SWEEP-P5` (OPEN, REVIEWER): added arms `TestGKOTc`/`TestGKOTd` +
+  `g-kot-c`/`g-kot-d` so the diskutil-info and detach sweep pins are substitution-gated, not just `hdiutil
+  info`. Census arms authored black-box before reading the impl; `--apply-live` 4/4 RED green-before,
+  `--verify-coverage` clean (verbatim in `REVIEW-r115`). Creation-half four pins left pin-only pending a
+  builder-authored seam (filed BUILDER-lane in `REVIEW-r115`); no product change this pass.

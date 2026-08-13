@@ -26,8 +26,11 @@ fi
 
 A="${old}" B="${new}" perl -0pi -e 's|\Q$ENV{A}\E|$ENV{B}|' "${f}"
 
-if grep -qF -- 'go test' "${f}"; then
-  echo "mutant g13-backstop-runs-nothing: the script STILL runs go test — nothing was mutated" >&2
+# Verify against the EXECUTING line, not the whole file — the script's comments mention `go test` and a
+# whole-file grep would be fooled by them (docs/04 #5), which is the same trap this gate's own
+# backstopProblems fell into in its first draft (REVIEW-r120 §errors).
+if grep -qF -- "${old}" "${f}"; then
+  echo "mutant g13-backstop-runs-nothing: the exec line is STILL present — nothing was mutated" >&2
   exit 1
 fi
 echo "mutant applied: the membership backstop runs nothing and always succeeds (24TRIP-P18 re-opened)"

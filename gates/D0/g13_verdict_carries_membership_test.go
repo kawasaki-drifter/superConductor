@@ -151,17 +151,29 @@ func backstopProblems(root string) []string {
 			"backstop the fix installs is missing, so the verdict's call fails closed (correct) but the " +
 			"mechanism is not present: " + err.Error()}
 	}
-	s := string(b)
+	// Read only the EXECUTABLE lines. This script's own comments mention `go test`, the membership test
+	// name and `./gates/D0/` (they explain the mechanism), so a substring check over the whole file is
+	// fooled by a mutation that neuters the executing line while leaving the prose — the `docs/04` #5
+	// shape, and the mutant pass caught exactly this in the first draft of this gate (REVIEW-r120 §errors).
+	var code []string
+	for _, l := range strings.Split(string(b), "\n") {
+		t := strings.TrimSpace(l)
+		if t == "" || strings.HasPrefix(t, "#") {
+			continue
+		}
+		code = append(code, l)
+	}
+	s := strings.Join(code, "\n")
 	var problems []string
 	if !strings.Contains(s, "go test") {
-		problems = append(problems, backstopScript+" never runs `go test` — it cannot run the membership meta-gate")
+		problems = append(problems, backstopScript+" never runs `go test` on an executable line — it cannot run the membership meta-gate")
 	}
 	if !strings.Contains(s, membershipTest) {
-		problems = append(problems, backstopScript+" does not select `"+membershipTest+"` — it runs some other "+
+		problems = append(problems, backstopScript+" does not select `"+membershipTest+"` on an executable line — it runs some other "+
 			"test (or all of them), not the membership meta-gate the verdict needs")
 	}
 	if !strings.Contains(s, "./gates/D0/") {
-		problems = append(problems, backstopScript+" does not target `./gates/D0/` — the membership meta-gate "+
+		problems = append(problems, backstopScript+" does not target `./gates/D0/` on an executable line — the membership meta-gate "+
 			"lives there, and a run against another package observes nothing about membership")
 	}
 	return problems

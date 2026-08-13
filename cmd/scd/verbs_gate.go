@@ -179,25 +179,42 @@ func (scriptedModel) Turn(_ context.Context, msgs []agent.Message) (agent.Step, 
 	// property about what its input contained — and it leaves every other gate's question untouched, because no
 	// other gate asks about the convoy.
 	//
-	// ITS TEXT IS NOW A RESTATEMENT ITS CHUNK GENUINELY MAKES, AND THAT IS A FIXTURE CHANGE WITH A REASON
-	// (gates/grounding-veto-coverage/CONTRACT.md §5, resolution 2, taken deliberately over resolution 1).
-	// The text was *"The unit moved north early and stopped short of the crossing."* — a pure PARAPHRASE of
-	// its chunk. Once the veto governs model-supplied citations (24GROUND-P12), that citation is put to
-	// grounding.ChunkBacksClaim, the shipped LEXICAL veto refuses a paraphrase (24GROUND-Q1's Wall B,
-	// measured: `backs=false` for that exact pair), the citation is dropped, and the marker never reaches
-	// the wire — MEASURED: G-GO-cite-a went from green to `FIXTURE OWED … gotResult=true gotScreened=false`
-	// on the fix commit, with G-GO-cite-b unaffected. (§5 predicted this collision on `G-GO-cite-b`; the arm
-	// that actually moves is `G-GO-cite-a`, because cite-b asks *"what is the appliance posture"* and this
-	// claim is convoy-scoped. The collision is real; the arm named is not the arm. Reported, not patched
-	// over.)
+	// ITS TEXT IS FROZEN TWICE OVER AND IS NOT TOUCHED HERE. `gates/record-wiring/CONTRACT.md` §4 freezes
+	// this exact sentence as G-REC-a's DISCRIMINATOR — the one claim that tells the convoy answer's record
+	// row from the ordinary one — and `greca_product_writes_the_record_test.go` hardcodes it. It survives
+	// 24GROUND-P12 unharmed because a vetoed claim keeps its TEXT and loses only its citation.
 	//
-	// §4 item 3 requires a BENIGN Text that does not carry the marker and a citation that survives grounding
-	// — it never froze these words, and both requirements still hold. What the change costs is stated
-	// plainly: this claim no longer demonstrates that a paraphrase survives, because at HEAD it does not, and
-	// a fixture whose green depended on the veto NOT being consulted was a fixture asserting the defect.
-	// What it must NOT be read as is a fix for Wall B — the lexical veto's over-refusal of genuine
-	// paraphrase is 24GROUND-Q1's (b)-redirect and is untouched here.
+	// SO THIS CLAIM IS NOW THE VETO BITING, IN THE FIXTURE, ON THE SERVED PATH: it is a pure PARAPHRASE of
+	// its chunk (*"The convoy turned north at 0400 and halted at the second bridge."*), the shipped LEXICAL
+	// veto refuses a paraphrase (24GROUND-Q1's Wall B — measured, `ChunkBacksClaim == false` for this exact
+	// pair), so from this commit it is served `ungrounded` and uncited rather than `measured` and cited.
+	// That is the honest outcome under today's veto and it is what G-VCV's census demands; whether a veto
+	// SHOULD refuse a true paraphrase is 24GROUND-Q1's (b)-redirect and is not decided here.
 	if gateAskedAbout(msgs, "convoy") {
+		out.Claims = append(out.Claims, proposedClaim{
+			Text:      "The unit moved north early and stopped short of the crossing.",
+			Citations: []string{"SENSITIVE COMPARTMENTED: grid 38TXX0000, callsign REDACTED-ACTUAL"},
+			Class:     "measured",
+		})
+
+		// AND THE MARKER CITATION NEEDS A CLAIM ITS CHUNK ACTUALLY BACKS — gates/verb-cite/CONTRACT.md §4
+		// item 3 ("a scriptedModel claim citing that id, Class measured … so the citation SURVIVES grounding
+		// and reaches toWireClaims"), which the claim above can no longer discharge now that the veto is on
+		// this path. MEASURED: with the paraphrase alone, G-GO-cite-a went green → `FIXTURE OWED … the marker
+		// never reached the wire … gotResult=true gotScreened=false` on the fix commit.
+		//
+		// THIS IS gates/grounding-veto-coverage/CONTRACT.md §5 RESOLUTION 2, SPLIT INSTEAD OF SUBSTITUTED.
+		// §5 offers "give the CITE-3 claim a text its chunk genuinely states"; done literally that EDITS the
+		// sentence `record-wiring` §4 froze, and G-REC-a reds INCONCLUSIVE (measured, that way first). Two
+		// gates freeze one claim for two different properties, so the claim splits: `record-wiring` keeps its
+		// discriminating TEXT, `verb-cite`/`guard-output` get a surviving marker CITATION, and neither gate's
+		// arm is weakened — G-GO-cite-a asks only that the marker reach the wire on the citations field
+		// where the output screen must see it, and it does, on this claim.
+		//
+		// Its text is a restatement its chunk genuinely makes (a prefix of the chunk's own sentence), so the
+		// veto admits it — verified against grounding.ChunkBacksClaim before it was written here, not
+		// assumed. It does not contain the marker, which §4 item 3 requires and the whole finding is about:
+		// the FIELD carries what the text does not.
 		out.Claims = append(out.Claims, proposedClaim{
 			Text:      "The convoy turned north at 0400.",
 			Citations: []string{"SENSITIVE COMPARTMENTED: grid 38TXX0000, callsign REDACTED-ACTUAL"},

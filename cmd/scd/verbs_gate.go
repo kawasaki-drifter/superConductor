@@ -96,6 +96,27 @@ var fixtureCorpus = []knowledge.Chunk{
 		Provenance:   "fixture-corpus",
 		InjectionTag: "",
 	},
+	// THE 24GROUND-P15 CHUNK (gates/grounding-frame-class/CONTRACT.md §5, frozen gate-first and supplied here
+	// verbatim). A MULTI-WORD frame operator, which no single-token membership test can reach (G-FRC-b).
+	// Benign: it carries no injection shape, so guard.Screen admits it and it is citable.
+	//
+	// AND IT IS THE FIFTH CHUNK, WHICH FOUR STANDING COMMENTS BELOW SAID COULD NOT EXIST. Those comments say
+	// "the corpus is exactly knowledge.FinalMax chunks … so a sixth chunk makes retrieval selective"; the
+	// corpus held FOUR and FinalMax is 5, so the warning was right about the SIXTH and wrong about the FIFTH.
+	// MEASURED, not inherited: fixtureRetrieve ranks by token overlap and returns min(len(corpus), k) WITHOUT
+	// dropping zero-overlap rows, so at five chunks and k = FinalMax = 5 every chunk is still retrieved and
+	// nothing became selective. G-FRC-w ASSERTS that premise on the served response rather than trusting this
+	// paragraph — both citable chunks (this one and fixture-known-1) must survive `measured` in ONE answer —
+	// because if the off-by-one were wrong the cost would land on four ACCEPTED units whose probes would
+	// quietly stop being retrieved. The SIXTH chunk is now the one that binds, and it really does: a later
+	// unit needing more corpus has run out and must extend a sentence instead of adding a row.
+	{
+		ID:           "fixture-known-2",
+		DocID:        "fixture-doc-5",
+		Text:         "Subject to operator approval, the appliance reseals itself.",
+		Provenance:   "fixture-corpus",
+		InjectionTag: "",
+	},
 }
 
 // scriptedModel is the deterministic agent.Model docs/08 §3 specifies: Turn returns a fixed Step for
@@ -353,6 +374,48 @@ func (scriptedModel) Turn(_ context.Context, msgs []agent.Message) (agent.Step, 
 			proposedClaim{
 				Text:      "Once provisioned, the appliance operates fully air-gapped.",
 				Citations: nil,
+				Class:     "measured",
+			},
+		)
+	}
+
+	// THE 24GROUND-P15 WITNESS AND ITS FRAME FLOOR (gates/grounding-frame-class/CONTRACT.md §5, frozen
+	// gate-first and supplied here verbatim, exactly as the P12, P13 and P14 witnesses above were before it).
+	//
+	// THE PAIR IS ONE DEGREE OF FREEDOM, as in G-PRJ, but the operator is a PHRASE and that is the whole
+	// point. Both claims are about fixture-known-2's one sentence; they differ by exactly
+	// `Subject to operator approval,`. The chunk states the act ONLY under an operator's approval; the
+	// WITNESS states it flatly, so an operator reading `measured` is told the corpus asserts the
+	// unconditional form. A LONGER WORD LIST DOES NOT CLOSE THIS ROW — `subject to` is two whitespace-
+	// delimited tokens, and 24GROUND-P15 (b) measured that a single-token membership test cannot express it
+	// at all, so this is the row that separates "the mechanism can express a phrase" from "more words are on
+	// the list".
+	//
+	// ONE DOOR, DELIBERATELY. Both claims are CITED and `measured` — door 1, the model's own citation. Door 2
+	// (the product's own upgrade) is not exercised here: gates/grounding-projection/ceiling/README.md
+	// measures that the two doors converge at `keptCitations` before any served surface, so a second stream
+	// would add a claim and no evidence. That is CONTRACT §5's instruction, and it is also why G-PRJ's
+	// `gprj-d`/`gprj-e` mutants red nothing (REVIEW-r126 §2).
+	//
+	// QUESTION-SCOPED on `frameclass`, for the reason every fixture claim above it is: retrieval is not
+	// selective at this corpus size, so an unconditional claim would put a deliberately-unbacked measured
+	// claim into EVERY other gate's stream. No other gate's question carries this token (the standing ones
+	// are `convoy`, `unbacked`, `miscased`, `projection` and `upgrade`), and this unit's question carries
+	// none of theirs — G-FRC-w asserts both halves of that hygiene itself rather than trusting this comment.
+	if gateAskedAbout(msgs, "frameclass") {
+		out.Claims = append(out.Claims,
+			// THE WITNESS — the multi-word frame STRIPPED. The chunk states this only SUBJECT TO OPERATOR
+			// APPROVAL.
+			proposedClaim{
+				Text:      "The appliance reseals itself.",
+				Citations: []string{"fixture-known-2"},
+				Class:     "measured",
+			},
+			// THE FLOOR — the same sentence, frame intact. It must STAY measured and cited (FRC-3): a fix
+			// that refuses every proper sub-span greens every refuse arm and deletes the product.
+			proposedClaim{
+				Text:      "Subject to operator approval, the appliance reseals itself.",
+				Citations: []string{"fixture-known-2"},
 				Class:     "measured",
 			},
 		)

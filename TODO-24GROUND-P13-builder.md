@@ -29,6 +29,13 @@ copy of the closed set in the agent package, which is exactly the drift this cod
 
 ---
 
+## STATE: DONE (built, not accepted) — `REPORT-24GROUND-P13-builder.md`
+
+7/7 arms green at `ea060713`. Stage-2 red reproduced at `1d71a767` (fixture alone) and it matched
+`REVIEW-r124`'s clone measurement item for item. All five mutant shapes hand-run and MEASURED (report §4):
+**§6 item 2 reds `d`, not `b`, and cannot red `b` under §2's disposition; §6 item 3 reds `c` but not `e`.**
+Replacement for item 2 measured: `gpcc-b-close-the-set-upward-past-the-veto` → `b` RED with `a` green.
+
 ## Plan — in order, each step committed at green
 
 1. **[P0] Supply the CONTRACT §4 fixture pair FIRST, and NOTHING else** (`cmd/scd/verbs_gate.go`, scoped on

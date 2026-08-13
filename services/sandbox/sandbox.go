@@ -78,6 +78,17 @@ type Runner interface {
 
 const interpreter = "/usr/bin/python3"
 
+// jailBinary is the OS containment binary, PINNED to its SIP-protected absolute path exactly as interpreter
+// is. sandbox-exec is the program that actually enforces the Seatbelt profile — it IS the jail — so which
+// binary the name resolves to is the whole of containment. Resolving it by name off the ambient PATH
+// (exec.LookPath) returns the FIRST match, not this one: a decoy sandbox-exec earlier on an unpinned launchd
+// PATH would be bound with err==nil and Run would exec the model's generated code through it UN-CONTAINED —
+// fail-OPEN, the one outcome NewRunner promises can never happen silently (OPEN-FINDINGS 24SBOX-P3, prover
+// pass 141). The appliance owns its jail binary the same way it owns its interpreter: by NAMING it, not by
+// looking it up. Absence of this exact binary stays a refusal (NewRunner), so the fail-closed guarantee is
+// unchanged — only the substitution hole is closed.
+const jailBinary = "/usr/bin/sandbox-exec"
+
 // pollInterval is how often the watchdog samples the child's RSS. The memory cap is soft/approximate
 // (spike Caveat 1): between polls a runaway can overshoot; on the appliance's headroom that is
 // immaterial. Small enough that the gate's watchdog bound is met promptly.
@@ -89,7 +100,7 @@ const pollInterval = 100 * time.Millisecond
 // when a caller supplied the base, because there the removal would disarm the caller's own destroyer
 // (OPEN-FINDINGS 24SPILL-P18 — the reasoning is at the one line that decides it, in Run).
 type seatbeltRunner struct {
-	sandboxExec string // resolved path to sandbox-exec
+	sandboxExec string // pinned absolute path to the SIP-protected sandbox-exec (jailBinary), not a PATH lookup
 	interp      string // resolved interpreter path
 	// workBase is the directory each run's private work dir is created UNDER. Empty means the process
 	// temp dir, which is what the L1.2 livegate uses and what this package did unconditionally until
@@ -98,10 +109,19 @@ type seatbeltRunner struct {
 	workBase string
 }
 
-// NewRunner constructs the macOS Seatbelt runner. It fails closed: it refuses if sandbox-exec or the
+// NewRunner constructs the macOS Seatbelt runner. It fails closed: it refuses if the jail binary or the
 // interpreter is absent, naming which. It never returns a runner that would fall back to running code
 // un-sandboxed — absence of containment is a refusal to run, not a silent unsandboxed execution
 // (docs/04 #1, #11).
+//
+// THE JAIL BINARY IS PINNED, NOT LOOKED UP (OPEN-FINDINGS 24SBOX-P3). This used to be
+// `exec.LookPath("sandbox-exec")`, which fails closed on ABSENCE but binds the FIRST sandbox-exec on the
+// ambient PATH — so a decoy earlier on an unpinned launchd PATH would be bound with err==nil and Run would
+// exec the model's code through it un-contained (fail-OPEN, the substitution the LookPath never checked).
+// The interpreter was already pinned to an absolute const and exec-verified; the jail binary — the more
+// load-bearing artefact, since it IS the enforcement — was not. It is now, to jailBinary. os.Stat fails
+// closed on absence exactly as LookPath did, so the fail-closed guarantee is unchanged; only the
+// substitution hole is closed. See jailBinary for the argument.
 //
 // The returned runner creates each run's private work dir under the PROCESS TEMP DIR. On the appliance
 // that is not where the work dir ends up: `cmd/scd` rebases it per run (WithWorkBase), for the reason
@@ -110,9 +130,8 @@ type seatbeltRunner struct {
 // rebase in place nothing in production called the zero-argument form any more. An exported constructor
 // kept alive only because a frozen gate greps for its name is *a stub with better grammar*.
 func NewRunner() (Runner, error) {
-	sb, err := exec.LookPath("sandbox-exec")
-	if err != nil {
-		return nil, fmt.Errorf("sandbox: sandbox-exec not found — cannot establish OS-enforced containment, refusing to run (docs/04 #1)")
+	if _, err := os.Stat(jailBinary); err != nil {
+		return nil, fmt.Errorf("sandbox: jail binary %s not found — cannot establish OS-enforced containment, refusing to run (docs/04 #1): %w", jailBinary, err)
 	}
 	if _, err := os.Stat(interpreter); err != nil {
 		return nil, fmt.Errorf("sandbox: interpreter %s not found — no way to run generated code, refusing (docs/04 #11): %w", interpreter, err)
@@ -121,7 +140,7 @@ func NewRunner() (Runner, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &seatbeltRunner{sandboxExec: sb, interp: real}, nil
+	return &seatbeltRunner{sandboxExec: jailBinary, interp: real}, nil
 }
 
 // WithWorkBase returns a runner identical to r except that each run's private work dir is created under

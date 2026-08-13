@@ -13,16 +13,16 @@ revert), and matches the file's existing idiom rather than inventing a refuse pa
 
 1. [x] Read gate + CONTRACT + `services/sandbox/sandbox.go`. The bare lookup is the single site
        `sandbox.go:593` `exec.Command("ps", "-axo", "pgid=,rss=")` in `rssKB`.
-2. [ ] Add `const psBinary = "/bin/ps"` sibling to `jailBinary`, with the argument in its doc comment.
-3. [ ] `NewRunner`: add an `os.Stat(psBinary)` fail-closed guard (naming which), sibling to the jail
+2. [x] Add `const psBinary = "/bin/ps"` sibling to `jailBinary`, with the argument in its doc comment.
+3. [x] `NewRunner`: add an `os.Stat(psBinary)` fail-closed guard (naming which), sibling to the jail
        binary + interpreter guards — absence of a trustworthy `ps` is a refusal, not a silent
        unenforced cap.
-4. [ ] `rssKB`: read `psBinary` (the pinned absolute) instead of bare `"ps"`.
-5. [ ] Run the gate on the box: `go test -tags 'gate livegate' ./gates/sandbox-owns-its-watchdog-tool/`
+4. [x] `rssKB`: read `psBinary` (the pinned absolute) instead of bare `"ps"`.
+5. [x] Run the gate on the box: `go test -tags 'gate livegate' ./gates/sandbox-owns-its-watchdog-tool/`
        — expect G-SWT-a GREEN (was RED), G-SWT-b GREEN.
-6. [ ] Bite-check: temporarily revert `rssKB` to bare `"ps"`, confirm G-SWT-a goes RED, restore.
-7. [ ] Confirm the existing `gates/L1.2` still green (unchanged RSS-watchdog behaviour on genuine PATH).
-8. [ ] Commit. Write `REPORT-24SBOX-P4-builder.md`.
+6. [x] Bite-check: temporarily revert `rssKB` to bare `"ps"`, confirm G-SWT-a goes RED, restore.
+7. [x] Confirm the existing `gates/L1.2` still green (unchanged RSS-watchdog behaviour on genuine PATH).
+8. [x] Commit. Write `REPORT-24SBOX-P4-builder.md`.
 
 ## HOLES
 

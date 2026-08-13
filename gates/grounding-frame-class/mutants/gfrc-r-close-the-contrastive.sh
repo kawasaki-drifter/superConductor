@@ -32,7 +32,10 @@ set -eu
 s=api/grounding/support.go
 
 nrow="$(grep -c '^	"if": true, "unless": true, "once": true, "provided": true, "providing": true,$' "${s}")"
-nbut="$(grep -c '"but": true' "${s}")"
+# `|| true` because this count is expected to be ZERO and `grep -c` exits 1 on no match, which `set -eu`
+# turns into a SILENT abort — the script dies before it can say why, and the runner reports ROTTED with an
+# empty explanation. (Measured: that is exactly what this script did on its first run, REVIEW-r127 §4.)
+nbut="$(grep -c '"but": true' "${s}" || true)"
 nadj="$(grep -c '^	if dropsFrontedAdjunct(chunkText, claimToks) {$' "${s}")"
 # `and` and `or` already occur ONCE each, in structuralStopwords — a bare grep for them would be a
 # post-condition that can never hold. The counts are captured here and asserted UNCHANGED below, which is

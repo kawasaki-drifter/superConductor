@@ -15,30 +15,52 @@
 # resolves, the class validates, and every arm of `gates/grounding-support` stays green — that family is
 # built entirely on the CONTRADICTION axis and a frame-strip carries NOTHING the chunk lacks.
 #
-# THE OTHER THREE CONDITIONS ARE DELIBERATELY LEFT STANDING, and asserted after the mutation. A RED here
-# must attribute to the FRAME and not to "the veto stopped working": with (1)-(3) intact, `G-VCV`'s
-# contradiction witness is still refused and `G-PRJ-c`'s verbatim floor is still admitted.
+# THE FRAME IS NOW CARRIED BY TWO CONDITIONS AND THIS MUTANT DELETES BOTH — RE-AUTHORED 2026-08-13
+# (REVIEW-r127 §4). When this mutant was written the frame lived only in condition (4)'s lexicon parity.
+# `24GROUND-P15`'s fix (`4161373a`) added condition (5), the DROPPED FRONTED ADJUNCT — and `G-PRJ-a`'s
+# witness is *"Once provisioned, X"* ⊢ *"X"*, a comma-fronted strip, so condition (5) refuses it too.
+# Deleting (4) alone stopped changing the verdict, and this mutant went **VACUOUS**: MEASURED at HEAD, before
+# this repair, `--apply-all gates/grounding-projection` reported *"GPRJa … STAYED GREEN under this mutant"*.
 #
-# Verified against CODE, never comments: the anchor is the four-line parity loop with its `claimFrames`
-# binding, and the post-conditions assert the loop is gone, the lexicon and its reader are untouched (so a
-# RED cannot be blamed on a compile change), and conditions (1)-(3) survived.
+# THAT IS A DIFFERENT AND WORSE FAILURE THAN THE ROT NEXT DOOR, AND IT IS WHY THIS FILE SAYS SO AT LENGTH.
+# `gprj-c` was killed by the same commit and reported ROTTED — `--verify-applies` caught it, because the
+# mutation stopped APPLYING. This one kept applying perfectly and stopped REDDING. **`--verify-applies`
+# cannot see that; only `--apply-all` can.** A rot sweep that greps for ROTTED therefore UNDERCOUNTS, and
+# `G-PRJ` sat one-fifth uncertified by rot and a SECOND fifth uncertified by vacuity for the same commit,
+# with one of the two invisible to the sweep that exists to find it. Recorded in `REVIEW-r127` §4.
+#
+# THE STORY IS UNCHANGED and is now told by removing the whole frame half: the veto stops asking whether the
+# frame survived, by either mechanism, and returns to the state prover pass 153 measured.
+#
+# CONDITIONS (1)-(3) ARE DELIBERATELY LEFT STANDING, and asserted after the mutation. A RED here must
+# attribute to the FRAME and not to "the veto stopped working": with (1)-(3) intact, `G-VCV`'s contradiction
+# witness is still refused and `G-PRJ-c`'s verbatim floor is still admitted.
+#
+# Verified against CODE, never comments: the anchors are the four-line parity loop with its `claimFrames`
+# binding and the condition-(5) guard statement; the post-conditions assert both are gone, that both frame
+# helpers survive unused (so a RED cannot be blamed on a compile change), and that conditions (1)-(3)
+# survived.
 set -eu
 s=api/grounding/support.go
 
 nframe="$(grep -c 'claimFrames := frameOperatorsIn(claim)' "${s}")"
 nloop="$(grep -c 'for op := range frameOperatorsIn(chunkText) {' "${s}")"
+nadj="$(grep -c '^	if dropsFrontedAdjunct(chunkText, claimToks) {$' "${s}")"
 ncov="$(grep -c 'if !chunkSet\[t\] {' "${s}")"
 npol="$(grep -c 'if negationParity(claim) != negationParity(chunkText) {' "${s}")"
 nbig="$(grep -c 'if !chunkBigrams\[bg\] {' "${s}")"
-if [ "${nframe}" -ne 1 ] || [ "${nloop}" -ne 1 ] || [ "${ncov}" -ne 1 ] || [ "${npol}" -ne 1 ] || [ "${nbig}" -ne 1 ]; then
-    echo "gprj-a-readmit-the-projection: expected exactly one frame-parity loop and one each of the three" >&2
-    echo "                              earlier conditions in ${s}; found ${nframe}, ${nloop}, ${ncov}," >&2
-    echo "                              ${npol}, ${nbig}. The veto has been reshaped — re-author this" >&2
-    echo "                              mutant." >&2
+if [ "${nframe}" -ne 1 ] || [ "${nloop}" -ne 1 ] || [ "${nadj}" -ne 1 ] || [ "${ncov}" -ne 1 ] || [ "${npol}" -ne 1 ] || [ "${nbig}" -ne 1 ]; then
+    echo "gprj-a-readmit-the-projection: expected exactly one frame-parity loop, one condition-(5) guard" >&2
+    echo "                              and one each of the three earlier conditions in ${s}; found" >&2
+    echo "                              ${nframe}, ${nloop}, ${nadj}, ${ncov}, ${npol}, ${nbig}. The veto" >&2
+    echo "                              has been reshaped — re-author this mutant. NOTE: if a THIRD frame" >&2
+    echo "                              condition has landed, deleting these two will go VACUOUS again and" >&2
+    echo "                              --verify-applies will NOT tell you; run --apply-all." >&2
     exit 1
 fi
 
 perl -0pi -e 's/\tclaimFrames := frameOperatorsIn\(claim\)\n\tfor op := range frameOperatorsIn\(chunkText\) \{\n\t\tif !claimFrames\[op\] \{\n\t\t\treturn false\n\t\t\}\n\t\}\n\n//' "${s}"
+perl -0pi -e 's/\tif dropsFrontedAdjunct\(chunkText, claimToks\) \{\n\t\treturn false\n\t\}\n\n//' "${s}"
 
 if grep -q 'claimFrames := frameOperatorsIn(claim)' "${s}"; then
     echo "gprj-a-readmit-the-projection: the frame condition is still in the veto — mutation did not apply." >&2
@@ -46,6 +68,16 @@ if grep -q 'claimFrames := frameOperatorsIn(claim)' "${s}"; then
 fi
 if grep -q 'for op := range frameOperatorsIn(chunkText) {' "${s}"; then
     echo "gprj-a-readmit-the-projection: the frame-parity loop survived — mutation did not apply." >&2
+    exit 1
+fi
+if grep -q 'if dropsFrontedAdjunct(chunkText, claimToks) {' "${s}"; then
+    echo "gprj-a-readmit-the-projection: condition (5) survived — mutation did not apply, and the mutant" >&2
+    echo "                              would be VACUOUS rather than failed." >&2
+    exit 1
+fi
+if ! grep -q '^func dropsFrontedAdjunct(' "${s}"; then
+    echo "gprj-a-readmit-the-projection: dropsFrontedAdjunct was deleted as well. It must SURVIVE unused," >&2
+    echo "                              so the RED is the veto's behaviour and not a compile error." >&2
     exit 1
 fi
 if ! grep -q 'if !chunkSet\[t\] {' "${s}"; then

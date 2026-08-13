@@ -237,9 +237,16 @@ func (e *verbEngine) streamAnswer(w http.ResponseWriter, r *http.Request, questi
 	// 24GROUND-P2 F1: attribute claims the answer turn left uncited (model asserts, product vetoes).
 	proposed = e.attribute(ctx, model, proposed, admitted, contextText)
 
+	// THE BACKING IS WHAT PUTS THE VETO ON THIS PATH (24GROUND-P12). `known` says which ids may be cited;
+	// it cannot say whether the chunk behind an id supports the claim, so the assembler could only ever ask
+	// whether a citation RESOLVED — and the model supplies both the citation and the class about half the
+	// time, so about half of every measured claim this appliance has ever served reached the wire without
+	// the product's own veto being asked. Handing the ADMITTED chunks' text across is what makes
+	// grounding.ChunkBacksClaim reachable at the join.
 	ans, err := agent.AssembleAnswer(e.newID(), e.now(), entry.Name, sess.AttestedTier(),
 		e.askPrompt.Text, toClaims(proposed), known,
-		agent.Artefact{Digest: sess.Model.Digest, Attestation: sess.Attestation()})
+		agent.Artefact{Digest: sess.Model.Digest, Attestation: sess.Attestation()},
+		backingOf(admitted))
 	if err != nil {
 		sw.event("error", map[string]string{"error": err.Error()})
 		return
@@ -334,9 +341,12 @@ func (e *verbEngine) streamReport(w http.ResponseWriter, r *http.Request, reques
 	// 24GROUND-P2 F1: attribute claims the answer turn left uncited (model asserts, product vetoes).
 	proposed = e.attribute(ctx, model, proposed, admitted, contextText)
 
+	// The backing — see streamAnswer. The report half is where an unsupported footnote costs the most
+	// (docs/00 §2), so it is not an addition to the answer path: it is the same argument at the sibling site.
 	rep, err := agent.AssembleReport(e.newID(), e.now(), entry.Name, sess.AttestedTier(),
 		e.reportPrompt.Text, toClaims(proposed), known,
-		agent.Artefact{Digest: sess.Model.Digest, Attestation: sess.Attestation()})
+		agent.Artefact{Digest: sess.Model.Digest, Attestation: sess.Attestation()},
+		backingOf(admitted))
 	if err != nil {
 		sw.event("error", map[string]string{"error": err.Error()})
 		return
@@ -537,6 +547,27 @@ func toClaims(proposed []proposedClaim) []grounding.Claim {
 		claims[i] = grounding.Claim{Text: p.Text, Citations: p.Citations, Class: envClass(p.Class)}
 	}
 	return claims
+}
+
+// backingOf is the id → chunk-text map both assemblers put to the support veto (24GROUND-P12,
+// agent.Backing, gates/grounding-veto-coverage VCV-1).
+//
+// IT IS BUILT FROM `admitted` AND NOT FROM `e.corpus` OR THE RETRIEVED CANDIDATES, and the difference is the
+// whole of KS-1: `admitted` is the set that survived screening and is therefore in the citable known-set, so
+// it is exactly the set of chunks an answer is ALLOWED to cite. A wider map would offer the veto text for
+// chunks no citation may resolve to — harmless today because the resolution check runs first, and precisely
+// the kind of "harmless today" that a later refactor turns into a laundering path. It is the same slice
+// attribute() already vetoes against, so both paths now ask the one veto about the same corpus.
+//
+// It is always non-nil, so the product path is never the "no backing was supplied" case (agent/backing.go):
+// an answer with nothing admitted gets an empty map AND an empty known-set, so its citations dangle before
+// the veto is ever reached.
+func backingOf(admitted []knowledge.Chunk) agent.Backing {
+	b := make(agent.Backing, len(admitted))
+	for _, c := range admitted {
+		b[c.ID] = c.Text
+	}
+	return b
 }
 
 // toWireClaims maps emitted (post-grounding) claims to the app-facing wire shape. Citations is

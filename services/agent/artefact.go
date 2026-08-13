@@ -17,6 +17,11 @@ import "superconductor/api/envelope"
 // a red gate and not a fix. A trailing variadic leaves every frozen call site compiling and passing, and
 // the omitted argument means what it says — nothing was established, so nothing is claimed. **The
 // contract row this owes is the reviewer's to land (docs/06 §3); it is argued in REPORT §HOLES.**
+//
+// THE VARIADIC IS NOW A CLOSED OPTION LIST (backing.go's `assembleInput`) rather than `...Artefact`, because
+// 24GROUND-P12 needed a SECOND optional input — the cited chunk's text — for exactly the same reason and
+// under exactly the same constraint. Nothing about this type or its rule changed: an `Artefact` is still
+// passed the same way at the same position, still last-wins, still meaningless by omission.
 type Artefact struct {
 	// Digest is the manifest sha256 the appliance hash-verified for the artefact that produced this —
 	// `router.Session.Model.Digest`, the value §2.3 step (1) reproduced and step (2) verified blob-deep.
@@ -25,6 +30,8 @@ type Artefact struct {
 	// `router.Session.Attestation`. It is the basis of the tier claim, written down.
 	Attestation string
 }
+
+func (Artefact) isAssembleInput() {}
 
 // stamp applies the artefact provenance to a producer. It takes the LAST value given, by the ordinary
 // option-list rule, and does nothing at all when none was: an assembler told nothing about the artefact

@@ -41,15 +41,19 @@ type Answer struct {
 // same content-derived discipline as api/prompts (docs/04 #15). It errors ONLY for a genuinely
 // un-constructable envelope (empty id, zero time) — NEVER for an ungrounded answer (property 3).
 //
-// `from` is the ARTEFACT the tokens came out of (24LOADOUT-P7; see artefact.go for why it is trailing and
-// variadic rather than positional). `tier` is the tier CLAIMED for this answer, which is not necessarily
-// the roster tier of `model` — see router.Session.AttestedTier.
+// `in` is the trailing option list (backing.go): the ARTEFACT the tokens came out of (24LOADOUT-P7; see
+// artefact.go for why it is trailing and variadic rather than positional) and the BACKING — the text of the
+// chunks this answer may cite, without which the veto below cannot be asked anything (24GROUND-P12).
+// `tier` is the tier CLAIMED for this answer, which is not necessarily the roster tier of `model` — see
+// router.Session.AttestedTier.
 func AssembleAnswer(
 	id string, t time.Time,
 	model, tier, promptText string,
 	claims []grounding.Claim, known grounding.KnownSet,
-	from ...Artefact,
+	in ...assembleInput,
 ) (Answer, error) {
+	from, back := splitInputs(in)
+
 	// Emit each proposed claim, post-grounding, preserving input order and count (1:1).
 	emitted := make([]grounding.Claim, len(claims))
 	classes := make([]envelope.Class, len(claims))
@@ -75,12 +79,18 @@ func AssembleAnswer(
 		// `ungrounded` against a corpus that contained the answer. MEASURED: four such citations in one
 		// reply, all four correct, all four dropped. What is EMITTED is the RESOLVED id, so the wire
 		// carries the citation an operator can follow and never the label's rendering.
-		var kept []string
-		for _, cite := range c.Citations {
-			if id, ok := grounding.ResolveCitation(cite, known); ok {
-				kept = append(kept, id)
-			}
-		}
+		//
+		// AND RESOLVING IS NECESSARY, NOT SUFFICIENT — THE CHUNK MUST ALSO BACK THE CLAIM (24GROUND-P12,
+		// gates/grounding-veto-coverage VCV-1). This loop asked only whether a citation POINTED SOMEWHERE
+		// REAL, never whether what it pointed at said the thing. The product's veto existed and was correct,
+		// and it sat on the OTHER path: attribute() puts a claim to grounding.ChunkBacksClaim only when the
+		// answer turn left it uncited, so a claim the MODEL cited itself — about half of them, by docs/00:115's
+		// own measurement — reached this line with the model asserting both the citation and the class, and
+		// left it unchallenged. MEASURED on the box, 4 draws of 4, benign question, no adversary: "Pump QX-1190
+		// has a rated flow of 220 litres per minute." served `measured` citing a chunk that states no such
+		// thing. docs/00:115's shape is `model asserts / PRODUCT vetoes`; on that path nobody vetoed.
+		// keptCitations (backing.go) is now the one place both assemblers ask both questions.
+		kept := keptCitations(c, known, back)
 
 		class := c.Class
 		// Property 2: an uncited MEASURED claim cannot be shown as corpus-grounded (laundering,
@@ -88,6 +98,10 @@ func AssembleAnswer(
 		// to DOWNGRADE it to Ungrounded — "general reasoning, not grounded in your data" — text
 		// intact, no invented citation. A dropped-dangling claim that leaves a measured claim with
 		// no surviving citation lands here too, which is correct: it is now uncited-and-measured.
+		// SO DOES A VETOED ONE (24GROUND-P12) — and it needed no new disposition, which is the sign the
+		// fix is in the right place: a citation the cited chunk does not support is not a footnote the
+		// answer gets to keep, and a measured claim without one is exactly what this line already knew
+		// how to be honest about.
 		if class == envelope.Measured && len(kept) == 0 {
 			class = envelope.Ungrounded
 		}

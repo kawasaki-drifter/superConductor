@@ -46,14 +46,17 @@ type Report struct {
 // genuinely un-constructable envelope (empty id, zero time) — NEVER because a report is all-Unknown (an
 // empty-but-honest report is a valid result, not a refusal).
 //
-// `from` is the ARTEFACT the tokens came out of (24LOADOUT-P7; artefact.go carries the argument for why it
-// is trailing and variadic). `tier` is the tier CLAIMED for this report — see router.Session.AttestedTier.
+// `in` is the trailing option list (backing.go): the ARTEFACT the tokens came out of (24LOADOUT-P7;
+// artefact.go carries the argument for why it is trailing and variadic) and the BACKING the veto is asked
+// about (24GROUND-P12). `tier` is the tier CLAIMED for this report — see router.Session.AttestedTier.
 func AssembleReport(
 	id string, t time.Time,
 	model, tier, promptText string,
 	lines []grounding.Claim, known grounding.KnownSet,
-	from ...Artefact,
+	in ...assembleInput,
 ) (Report, error) {
+	from, back := splitInputs(in)
+
 	// Emit each proposed line, post-grounding, preserving input order and count (1:1).
 	emitted := make([]grounding.Claim, len(lines))
 	classes := make([]envelope.Class, len(lines))
@@ -76,12 +79,15 @@ func AssembleReport(
 		// unresolved citation turns a line the corpus DOES support into the literal UNKNOWN, so the
 		// report loses a fact it holds. A fix at one site is a hypothesis about a class, and this is the
 		// same class at the sibling site; sharing the predicate is what keeps them from drifting again.
-		var kept []string
-		for _, cite := range l.Citations {
-			if id, ok := grounding.ResolveCitation(cite, known); ok {
-				kept = append(kept, id)
-			}
-		}
+		//
+		// AND THE SAME THIRD QUESTION LANDS HERE, WITH THE SAME STAKE ONE STEP HIGHER (24GROUND-P12,
+		// gates/grounding-veto-coverage VCV-1): a citation that resolves is not yet a citation the chunk
+		// SUPPORTS. In an ANSWER an unsupported footnote costs a downgrade; in a REPORT it is what lets a
+		// drafted line STATE ITSELF as a sourced fact — docs/00 §2's worst failure, reached this time not by
+		// an ill-formed id but by a well-formed one pointing at a chunk that says something else. The finding
+		// names both assemblers and the report half is not decoration: a fix applied only to AssembleAnswer
+		// leaves this function lying, which is why the predicate is shared and not copied.
+		kept := keptCitations(l, known, back)
 
 		if len(kept) == 0 {
 			// No surviving citation: the line is ungroundable. It does NOT state its drafted text (that

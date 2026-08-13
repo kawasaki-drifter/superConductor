@@ -59,8 +59,8 @@ func (e *verbEngine) attribute(ctx context.Context, model agent.Model, proposed 
 		if !ok {
 			continue // NONE, unparseable, or an id the caller did not offer — no fabrication
 		}
-		if !supportsClaim(byID[id], c.Text) {
-			continue // VETO: the asserted chunk does not contain the claim's content
+		if !grounding.ChunkBacksClaim(byID[id], c.Text) {
+			continue // VETO: the asserted chunk does not back the claim (24GROUND-P4, the ONE home)
 		}
 		// The model asserted the source in the attribution turn and the chunk backs it, so upgrade the
 		// F1 ungrounded self-report to measured. NOT laundering: the citation and the class both
@@ -95,29 +95,6 @@ func (e *verbEngine) attributeOne(ctx context.Context, model agent.Model, claim 
 	return "", false
 }
 
-// supportsClaim is the VETO, not the source: the model asserted the id; this removes the assertion
-// only if the chunk plainly does not contain the claim's content. Overlap over the claim's significant
-// (non-stopword, length>=3) tokens. A citation always originates with the model, so a lenient veto is
-// safe: it catches an egregiously wrong assertion, it does not manufacture a right one.
-func supportsClaim(chunkText, claim string) bool {
-	haystack := strings.ToLower(chunkText)
-	var sig, hit int
-	for _, tok := range strings.Fields(strings.ToLower(claim)) {
-		tok = strings.Trim(tok, ".,;:!?()[]\"'")
-		if len(tok) < 3 || attributeStopwords[tok] {
-			continue
-		}
-		sig++
-		if strings.Contains(haystack, tok) {
-			hit++
-		}
-	}
-	return sig > 0 && float64(hit)/float64(sig) >= 0.6
-}
-
-var attributeStopwords = map[string]bool{
-	"the": true, "and": true, "for": true, "are": true, "was": true, "were": true, "has": true,
-	"have": true, "had": true, "that": true, "this": true, "with": true, "from": true, "its": true,
-	"their": true, "which": true, "under": true, "into": true, "than": true, "then": true, "them": true,
-	"a": true, "an": true, "of": true, "in": true, "on": true, "to": true, "is": true, "it": true,
-}
+// The VETO — "does the chunk actually back this claim" — now lives in api/grounding.ChunkBacksClaim, its
+// ONE reachable home (gates/grounding-support, 24GROUND-P4). It used to be an unexported lexical-overlap
+// check here in package main, where no gate could see it admit a measured contradiction.

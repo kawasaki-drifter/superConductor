@@ -212,6 +212,18 @@ tripwire:
         --run 'TestA01_NoDeclaredButNotRealFlag|TestA02_NoConstantPredicate|TestA05_PythonZoning' \
         --pkg ./gates/antipattern/ \
         --teeth 'a01/a02/a05: NO RUNNABLE MUTANT — teeth proven by hand, REVIEW-24TRIP-P2'
+    # the FROZEN-LEDGER DELTA DETECTOR itself (OPEN-FINDINGS 24TRIP-P16, r117). A03's OTHER test —
+    # TestA03Ledger_TheStandingSetIsFrozen — is the 24SPILL-P21 meta-tripwire: it reds when a tracked export
+    # silently loses its only production caller (the seal wiring, the injection guard). It was observed by
+    # NOTHING per round — `just gates` camouflages the delta behind the permanently-FAIL package baseline, and
+    # `just tripwire` selected "every one but A03" (the two lines above), which dropped it. So a caller-removal
+    # delta rode 33 commits RED while every routine run stayed GREEN. A dedicated `-run` line escapes the
+    # baseline-FAIL package the same way A04/A01/A02/A05 do above, so its exit code tracks the ledger's own
+    # verdict. NOT `--skip unreachable` and NOT conditional: it is a pure `go test`, needs no host capability,
+    # and must red every round (G0.12 forbids both escape hatches). Declared in g10's declaredIndex.
+    obs --label "frozen-ledger-delta-detector (24SPILL-P21 meta-tripwire)" --want 1 \
+        --run 'TestA03Ledger_TheStandingSetIsFrozen' --pkg ./gates/antipattern/ \
+        --teeth 'a03ledger-a-new-zero-caller-export'
     # worth-a-look Tier-2 list (OPEN-FINDINGS 24MUT-P2). DETERMINISTIC (boots scd, no model): pull-only and
     # empty->[] are §3-class (docs/01 §2.4 — a PULLED list with NO push/interrupt channel; an empty record
     # serves [] not a fabricated/null entry). These were PARKED below under "unreachable-per-round (LIVE)"

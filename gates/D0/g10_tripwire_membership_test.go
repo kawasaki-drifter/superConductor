@@ -143,6 +143,18 @@ var declaredIndex = []declaredObs{
 	{label: "antipattern-live-set (A01/A02/A05)", want: 3,
 		run: "TestA01_NoDeclaredButNotRealFlag|TestA02_NoConstantPredicate|TestA05_PythonZoning",
 		pkg: "./gates/antipattern/"},
+	// DECLARED 2026-08-13 (r117), OPEN-FINDINGS 24TRIP-P16 (MED, REVIEWER). The A03 package has two tests
+	// of OPPOSITE polarity: TestA03_NoTestOnlyExports (permanently FAIL by design, the governance ledger)
+	// and TestA03Ledger_TheStandingSetIsFrozen (the 24SPILL-P21 per-round delta detector). 24TRIP-P2's
+	// de-camouflage selected "every one but A03" and dropped BOTH — including the delta detector, which is
+	// the meta-tripwire guarding every OTHER tripwire against a silently-removed caller. It rode 33 commits
+	// RED-and-invisible. This line selects the delta detector alone by `-run`, escaping the baseline-FAIL
+	// package so its exit code tracks the ledger's verdict. `sec3: 0` deliberately — it is not one of the
+	// five PROMPT-PROVE §3 properties (it is the machinery that KEEPS the §3 tripwires observed), but "not
+	// §3" is not "deletable in silence", which is why it is declared here. NOT conditional, NOT `--skip`:
+	// a pure `go test` needing no host capability.
+	{label: "frozen-ledger-delta-detector (24SPILL-P21 meta-tripwire)", want: 1,
+		run: "TestA03Ledger_TheStandingSetIsFrozen", pkg: "./gates/antipattern/"},
 	{label: "worthalook-pull-only", want: 1,
 		run: "TestGWALd_PullOnly", pkg: "./gates/worthalook/"},
 	{label: "worthalook-empty-not-null", want: 1,

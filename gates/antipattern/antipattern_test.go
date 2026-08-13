@@ -86,6 +86,14 @@ func TestA02_NoConstantPredicate(t *testing.T) {
 func a03DeadSet(t *testing.T) map[string]string {
 	t.Helper()
 	const modPrefix = "superconductor/"
+	// The module ROOT package (`package superconductor`, repo root) is imported by the BARE path
+	// "superconductor" with no trailing slash, so the `modPrefix` match below drops it. Recognised
+	// separately and mapped to dir "." — its home dir. (OPEN-FINDINGS `24TRIP-P16`: the slash-only
+	// prefix left every cross-package caller of a root-package export uncredited, so a live export read
+	// dead and `TestA03Ledger_TheStandingSetIsFrozen` carried a false positive 33 commits. The map is
+	// NARROW — the bare import resolves to dir "." and nothing else; the no-caller flag is untouched, so
+	// a genuinely-uncalled root export is still reported dead.)
+	const modRoot = "superconductor"
 
 	type fileInfo struct {
 		dir    string
@@ -124,10 +132,15 @@ func a03DeadSet(t *testing.T) map[string]string {
 		var dotDirs []string
 		for _, imp := range fi.f.Imports {
 			p := strings.Trim(imp.Path.Value, `"`)
-			if !strings.HasPrefix(p, modPrefix) {
-				continue
+			var targetDir string
+			switch {
+			case p == modRoot:
+				targetDir = "." // the module root package's home dir
+			case strings.HasPrefix(p, modPrefix):
+				targetDir = strings.TrimPrefix(p, modPrefix)
+			default:
+				continue // foreign imports can never reference a repo export
 			}
-			targetDir := strings.TrimPrefix(p, modPrefix)
 			switch {
 			case imp.Name == nil:
 				name, ok := pkgNameByDir[targetDir]

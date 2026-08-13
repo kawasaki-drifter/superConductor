@@ -152,10 +152,6 @@ fi
 
 # RULE ONE — MEMBERSHIP. How many tests did the selection contain? Checked before, and independently of,
 # whether they could execute. This is the rule 24TRIP-P8 found sitting BELOW the unreachable return.
-if [ "${skipped}" -gt 0 ] && [ "${skip}" = "unreachable" ]; then
-  emit "UNREACHABLE-THIS-ROUND (${skipped} skipped — a SKIP is NOT a pass)${note:+ · ${note}}"
-  exit 0
-fi
 selected=$((ran + skipped))
 if [ "${selected}" -ne "${want}" ]; then
   emit "RED (${ran} ran, ${skipped} skipped, ${want} declared)"

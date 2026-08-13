@@ -270,6 +270,14 @@ while :; do
   clear_stale_lock
   prove_before="$(git rev-parse HEAD)"
   findings_before="$(git rev-parse HEAD:OPEN-FINDINGS.md 2>/dev/null || echo none)"
+  # 24EXAM-P5 part 3: was code/gates ALREADY dirty BEFORE the prover ran? The guards below use this to
+  # tell "the prover wrote code" (its own violation) from "the tree was dirty at round start" — an
+  # un-restored exam mutant or a strand — which is a REPAIR, not a prover fault. The round-start
+  # --exam-residue guard already halts on MARKER-carrying worktree residue; this names the marker-less
+  # dirty-code case instead of accusing the one role that demonstrably did not cause it (the 24EXAM-P5
+  # misdiagnosis: `core/` dirty at round start, the prover blamed, the investigation ended wrong).
+  if gates_touched;        then prove_gates_dirty_before=1; else prove_gates_dirty_before=0; fi
+  if gates_touched --code; then prove_code_dirty_before=1;  else prove_code_dirty_before=0;  fi
   run_agent PROMPT-PROVE.md "prover"
 
   # The shell lands the prover's findings — like the reviewer, it appends and cannot commit reliably.
@@ -282,7 +290,15 @@ while :; do
   # does not stage it walks past, and the NEXT round's `git add gates/` three stages up lands it as
   # the REVIEWER's own work. Fixing the comparison does not fix that; the question was wrong too.
   if gates_touched; then
-    echo "drive: THE PROVER TOUCHED CODE OR gates/. It may only write findings. Stopping." >&2
+    if [ "${prove_gates_dirty_before}" -eq 1 ]; then
+      echo "drive: gates/ OR code WAS ALREADY DIRTY BEFORE THE PROVER RAN this round — this is NOT the" >&2
+      echo "       prover's doing (24EXAM-P5). Most likely an un-restored exam mutant or a builder strand," >&2
+      echo "       carried into the prover stage. Run \`sh scripts/mutants.sh --exam-residue\`: if it names a" >&2
+      echo "       worktree mutant, restore it (\`git checkout -- <file>\`); otherwise inspect the paths" >&2
+      echo "       below. Stopping to REPAIR, not to accuse the prover." >&2
+    else
+      echo "drive: THE PROVER TOUCHED CODE OR gates/. It may only write findings. Stopping." >&2
+    fi
     printf '%s\n' "$gates_touched_out" >&2
     echo "       (this is the working tree at the prover stage; the builder's own commits are" >&2
     echo "        checked separately, above)" >&2
@@ -299,7 +315,14 @@ while :; do
   # a `-q` that exits on the first match can SIGPIPE the producer and the pipeline's status then reads
   # as NO MATCH — a guard that silently declines to fire.
   if gates_touched --code; then
-    echo "drive: THE PROVER TOUCHED CODE OR gates/. It may only write findings. Stopping." >&2
+    if [ "${prove_code_dirty_before}" -eq 1 ]; then
+      echo "drive: CODE WAS ALREADY DIRTY BEFORE THE PROVER RAN this round — this is NOT the prover's" >&2
+      echo "       doing (24EXAM-P5). Most likely an un-restored exam mutant carried into the prover stage." >&2
+      echo "       Run \`sh scripts/mutants.sh --exam-residue\`: if it names a worktree mutant, restore it" >&2
+      echo "       (\`git checkout -- <file>\`). Stopping to REPAIR, not to accuse the prover." >&2
+    else
+      echo "drive: THE PROVER TOUCHED CODE OR gates/. It may only write findings. Stopping." >&2
+    fi
     printf '%s\n' "$gates_touched_out" >&2
     exit 1
   fi

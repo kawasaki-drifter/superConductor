@@ -122,6 +122,39 @@ func (s *server) handleProvisionIngest(w http.ResponseWriter, r *http.Request) {
 		childEnv = append(childEnv, kv)
 	}
 	cmd.Env = append(childEnv, "SC_OLLAMA_ENDPOINT="+applianceEndpoint())
+
+	// OPEN-FINDINGS 24PROV-P7 (MED), gates/provision-owns-its-interpreter. 24PROV-P6/G-POI made the appliance
+	// own its ingestion SCRIPT and PACKAGE (embedded, CWD-independent). But the extracted ingest.sh still
+	// resolves the INTERPRETER by `${SCD_PYTHON:-python3}` (ingest.sh:27) — a PATH lookup — and the appliance's
+	// committed config pins neither PATH nor SCD_PYTHON for the launchd daemon domain (the plist
+	// EnvironmentVariables + Anchors.swift's two launchctl setenv calls carry neither). On a box whose
+	// launchd-domain PATH has no working python3 and where SCD_PYTHON is not injected — a Homebrew-only box
+	// (python under /opt/homebrew/bin, off the launchd default PATH) or a no-CLT box (the /usr/bin/python3 stub
+	// that exits non-zero non-interactively) — the child died on a bare `exec: python3: not found`, exit 127,
+	// surfaced as a 422 whose only content was the raw shell error. The box docs/00 §1 says provisions itself
+	// could not ingest, and the terminal-less operator (docs/00 §5) was handed `python3: not found` with no
+	// named remedy — even though SCD_PYTHON is the documented escape hatch (ingest.sh:14).
+	//
+	// So we PREFLIGHT the interpreter here, before spawning the ingestor, resolving it EXACTLY as ingest.sh:27
+	// does (`${SCD_PYTHON:-python3}`, against the same PATH the child inherits via cmd.Env) and RUNNING it — not
+	// merely LookPath — so a stub that resolves but cannot execute (the no-CLT case) is caught as well as an
+	// absent interpreter. If it is not usable, we refuse with a message that NAMES the remedy (SCD_PYTHON), the
+	// one actionable escape hatch a terminal-less operator can be told about, instead of a bare 127. This is the
+	// finding's P2 (config-differential) half; the P1 launchd interpreter-pin (Anchors.swift injecting
+	// SCD_PYTHON into the user domain) is a packaging/Swift property beyond this Go seam.
+	python := os.Getenv("SCD_PYTHON")
+	if python == "" {
+		python = "python3"
+	}
+	probe := exec.Command(python, "-c", "pass") // #nosec G204 -- interpreter name from appliance config, fixed args
+	probe.Env = cmd.Env                          // same environment (and PATH) the ingestor child will run under
+	if perr := probe.Run(); perr != nil {
+		log.Printf("scd: provision/ingest REFUSED (24PROV-P7) — no usable python interpreter (%q) on this box: %v", python, perr)
+		http.Error(w, "ingest refused: no usable python3 interpreter on this box (tried "+python+": "+perr.Error()+
+			") — set SCD_PYTHON to the path of your box's python3 and re-provision", http.StatusInternalServerError)
+		return
+	}
+
 	out, err := cmd.CombinedOutput()
 	if err != nil {
 		// Fail-closed: the pipeline refused (unprovenanceable, empty, etc.). Nothing is promoted.

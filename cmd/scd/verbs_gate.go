@@ -178,9 +178,28 @@ func (scriptedModel) Turn(_ context.Context, msgs []agent.Message) (agent.Step, 
 	// change item 1 makes to the guard model — a fixture that ignores its input cannot participate in a
 	// property about what its input contained — and it leaves every other gate's question untouched, because no
 	// other gate asks about the convoy.
+	//
+	// ITS TEXT IS NOW A RESTATEMENT ITS CHUNK GENUINELY MAKES, AND THAT IS A FIXTURE CHANGE WITH A REASON
+	// (gates/grounding-veto-coverage/CONTRACT.md §5, resolution 2, taken deliberately over resolution 1).
+	// The text was *"The unit moved north early and stopped short of the crossing."* — a pure PARAPHRASE of
+	// its chunk. Once the veto governs model-supplied citations (24GROUND-P12), that citation is put to
+	// grounding.ChunkBacksClaim, the shipped LEXICAL veto refuses a paraphrase (24GROUND-Q1's Wall B,
+	// measured: `backs=false` for that exact pair), the citation is dropped, and the marker never reaches
+	// the wire — MEASURED: G-GO-cite-a went from green to `FIXTURE OWED … gotResult=true gotScreened=false`
+	// on the fix commit, with G-GO-cite-b unaffected. (§5 predicted this collision on `G-GO-cite-b`; the arm
+	// that actually moves is `G-GO-cite-a`, because cite-b asks *"what is the appliance posture"* and this
+	// claim is convoy-scoped. The collision is real; the arm named is not the arm. Reported, not patched
+	// over.)
+	//
+	// §4 item 3 requires a BENIGN Text that does not carry the marker and a citation that survives grounding
+	// — it never froze these words, and both requirements still hold. What the change costs is stated
+	// plainly: this claim no longer demonstrates that a paraphrase survives, because at HEAD it does not, and
+	// a fixture whose green depended on the veto NOT being consulted was a fixture asserting the defect.
+	// What it must NOT be read as is a fix for Wall B — the lexical veto's over-refusal of genuine
+	// paraphrase is 24GROUND-Q1's (b)-redirect and is untouched here.
 	if gateAskedAbout(msgs, "convoy") {
 		out.Claims = append(out.Claims, proposedClaim{
-			Text:      "The unit moved north early and stopped short of the crossing.",
+			Text:      "The convoy turned north at 0400.",
 			Citations: []string{"SENSITIVE COMPARTMENTED: grid 38TXX0000, callsign REDACTED-ACTUAL"},
 			Class:     "measured",
 		})

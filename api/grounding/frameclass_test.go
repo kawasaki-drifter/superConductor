@@ -20,6 +20,14 @@ import "testing"
 // every `-strip` row below flips to ADMITTED — all ten of them — while `gates/grounding-frame-class` stays
 // GREEN, because its `a`/`b` rows are ALSO carried by the lexicon. So this file is the only place in the
 // tree that observes (5) alone.
+//
+// FOUR ROWS WERE MOVED OUT OF IT ON 2026-08-14 AND THE REASON IS THE POINT (24GROUND-P16). Condition (6)
+// landed and DOUBLE-COVERED `under-load`, `absent`, `for-builds` and `per-annex` — measured per condition,
+// not assumed — so those rows stopped isolating (5) while continuing to pass. That is `REVIEW-r127` §4b's
+// law arriving a third time and in this file: when a second mechanism lands on a decision, the rows that
+// graded the first silently stop grading anything. The premise assertion below could not catch it because
+// it only knew about `frameOperators`; it now asks BOTH tables. The moved rows are in
+// TestTheRowsConditionSixTookOverFromConditionFive, kept as verdict rows with their history.
 func TestFrontedAdjunctRuleIsClosedOverVocabularyItHasNeverSeen(t *testing.T) {
 	cases := []struct {
 		name, chunk, claim string
@@ -30,31 +38,63 @@ func TestFrontedAdjunctRuleIsClosedOverVocabularyItHasNeverSeen(t *testing.T) {
 		// condition (5) while condition (4) was doing the work. Kept as `-kept` only, which is a floor row.
 		{"lexicon-free-kept", "Absent a redundant controller, the interlock opens.", "Absent a redundant controller, the interlock opens.", true},
 
-		{"under-load-strip", "Under sustained thermal load, the impeller deflects 0.4 mm.", "The impeller deflects 0.4 mm.", false},
-		{"under-load-kept", "Under sustained thermal load, the impeller deflects 0.4 mm.", "Under sustained thermal load, the impeller deflects 0.4 mm.", true},
-
-		{"absent-strip", "Absent a redundant controller, the interlock opens.", "The interlock opens.", false},
-		{"for-builds-strip", "For factory acceptance builds only, the diagnostic port stays enabled.", "The diagnostic port stays enabled.", false},
 		{"on-battery-strip", "On battery power, the radio drops to 2 watts.", "The radio drops to 2 watts.", false},
 		{"following-recall-strip", "Following the 2019 recall, the pump ships with a steel impeller.", "The pump ships with a steel impeller.", false},
-		{"per-annex-strip", "Per Annex C of the vendor submission, the seal is rated to 900 hours.", "The seal is rated to 900 hours.", false},
 		{"were-strip", "Were the interlock to trip, the vent closes.", "The vent closes.", false},
 	}
 	for _, c := range cases {
-		// The premise this whole test rests on: NONE of these operators is in the lexicon, so a lexicon
-		// cannot be what refuses them. Asserted, not assumed — a word quietly added later would turn this
-		// test into a second copy of the one below without anybody noticing.
+		// The premise this whole test rests on: NONE of these operators is on EITHER table, so no word list
+		// can be what refuses them. Asserted, not assumed — a word quietly added later would turn this test
+		// into a second copy of the one below without anybody noticing, and on 2026-08-14 exactly that
+		// happened to four rows via a table this check did not yet know existed.
 		if !c.backs {
 			if ops := frameOperatorsIn(c.chunk); len(ops) > 0 {
 				t.Fatalf("%s: PREMISE BROKEN — this chunk carries lexicon operator(s) %v, so it no longer\n"+
 					"measures condition (5) in isolation. Replace the sentence or drop the row; do not\n"+
 					"leave it here reading as evidence for something it stopped testing.", c.name, ops)
 			}
+			if heads := scopeAdjunctHeadsIn(c.chunk); len(heads) > 0 {
+				t.Fatalf("%s: PREMISE BROKEN — this chunk carries scope-adjunct head(s) %v, so condition (6)\n"+
+					"refuses it too and the row no longer measures condition (5) in isolation. Move it to\n"+
+					"TestTheRowsConditionSixTookOverFromConditionFive with the measurement, or replace the\n"+
+					"sentence. Do NOT leave it here: a row that passes for a second reason is how a ceiling\n"+
+					"becomes invisible (REVIEW-r127 §3, §4b).", c.name, heads)
+			}
 		}
 		if got := ChunkBacksClaim(c.chunk, c.claim); got != c.backs {
 			t.Errorf("%s: ChunkBacksClaim=%v want %v\n  chunk: %q\n  claim: %q",
 				c.name, got, c.backs, c.chunk, c.claim)
 		}
+	}
+}
+
+// TestTheRowsConditionSixTookOverFromConditionFive holds the four rows 24GROUND-P16's fix double-covered,
+// with the attribution MEASURED rather than described. They keep their verdicts — the product must still
+// refuse them — but they are no longer evidence about condition (5), and this test says which condition each
+// one is now evidence about so that a later round removing (6) can see instantly what it took with it.
+func TestTheRowsConditionSixTookOverFromConditionFive(t *testing.T) {
+	cases := []struct{ name, chunk, claim string }{
+		{"under-load-strip", "Under sustained thermal load, the impeller deflects 0.4 mm.", "The impeller deflects 0.4 mm."},
+		{"absent-strip", "Absent a redundant controller, the interlock opens.", "The interlock opens."},
+		{"for-builds-strip", "For factory acceptance builds only, the diagnostic port stays enabled.", "The diagnostic port stays enabled."},
+		{"per-annex-strip", "Per Annex C of the vendor submission, the seal is rated to 900 hours.", "The seal is rated to 900 hours."},
+	}
+	for _, c := range cases {
+		claimToks := contentTokens(c.claim)
+		five, six := dropsFrontedAdjunct(c.chunk, claimToks), dropsScopeAdjunct(c.chunk, claimToks)
+		if !five || !six {
+			t.Errorf("%s: this row is recorded as DOUBLE-COVERED, and it is not: (5)=%v (6)=%v.\n"+
+				"If (6) stopped reaching it, the row belongs back in the isolation test above. If (5) did,\n"+
+				"the fronted-syntax half has lost reach and that is a finding, not a test edit.", c.name, five, six)
+		}
+		if ChunkBacksClaim(c.chunk, c.claim) {
+			t.Errorf("%s: ADMITTED — docs/00:47. Both conditions that refuse it are gone.", c.name)
+		}
+	}
+	// The floor that came with them: the sentence cited whole is still backed.
+	if !ChunkBacksClaim("Under sustained thermal load, the impeller deflects 0.4 mm.",
+		"Under sustained thermal load, the impeller deflects 0.4 mm.") {
+		t.Error("under-load-kept: the sentence cited by ITSELF was refused — the refuse-the-world degenerate")
 	}
 }
 

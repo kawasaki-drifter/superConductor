@@ -25,14 +25,15 @@ import (
 //
 // WHY CONSERVATIVE. A refused claim stays ungrounded — VISIBLE and honest (docs/01 §7: answer, and say
 // so). A wrongly-admitted contradiction ships a `measured`, cited fabrication, the IMMUTABLE violation
-// (docs/00:47). So when the three necessary conditions below are not all met, the safe answer is false —
+// (docs/00:47). So when the four necessary conditions below are not all met, the safe answer is false —
 // refusal. The over-refusal counterweight is the caller: the model asserted the id and the class both, the
 // product only vetoes, so a genuine fact the veto is too strict to admit is downgraded, never invented. The
 // anti-vacuity floor (a claim the chunk plainly states must still be admitted) is what keeps this from the
 // "refuse everything" degenerate, and it is gated (G-SUP-ctl).
 //
-// It is entailment-APPROXIMATING, not a prover: it checks three NECESSARY conditions of "the chunk states
-// the claim", each of which a measured contradiction fails. It does not police morphology or synonymy — a
+// It is entailment-APPROXIMATING, not a prover: it checks four NECESSARY conditions of "the chunk states
+// the claim" — three that a measured CONTRADICTION fails, and one (the FRAME, 24GROUND-P14) that a
+// contradiction passes and a PROJECTION of the sentence fails. It does not police morphology or synonymy — a
 // tense change or a paraphrase the chunk backs will be refused. That strictness is on the safe side of the
 // asymmetry above, and whether a SOUND air-gapped veto is reachable at all is the operator's question
 // (CONTRACT §2, docs/00:115), not something this heuristic decides by getting more lenient.
@@ -81,10 +82,15 @@ func splitSentences(s string) []string {
 	return out
 }
 
-// sentenceBacksClaim decides whether ONE sentence (one fact) of the chunk backs the claim, applying the three
+// sentenceBacksClaim decides whether ONE sentence (one fact) of the chunk backs the claim, applying the four
 // necessary conditions of entailment within that single sentence. ChunkBacksClaim ORs it over the
 // paragraph's sentences; scoping the conditions here — never across sentences — is the per-fact decision
 // 24GROUND-P9 requires. `chunkText` here is that single sentence.
+//
+// THE FRAME CONDITION IS SCOPED HERE FOR THE SAME REASON THE OTHER THREE ARE, and it matters more than for
+// them: an OR over the paragraph means a claim need only find ONE sentence that both states it and shares
+// its frames, so a hedge in a neighbouring sentence can never refuse a claim the sentence beside it asserts
+// flatly. Pooling frames across a paragraph would refuse most of a real corpus.
 func sentenceBacksClaim(chunkText, claim string) bool {
 	chunkToks := contentTokens(chunkText)
 	claimToks := contentTokens(claim)
@@ -131,7 +137,113 @@ func sentenceBacksClaim(chunkText, claim string) bool {
 		}
 	}
 
+	// (4) FRAME. Conditions (1)-(3) are each CLOSED UNDER CONTIGUOUS PROJECTION — take any contiguous span
+	// of the sentence and its tokens are a subset, its negation markers a subset, its bigrams a subset — so
+	// every one of them says yes to a claim built by DELETING material from the sentence. And a sentence's
+	// epistemic frame is exactly such material, usually a PREFIX: *"Once provisioned, X"*, *"According to
+	// the manual, X"*, *"The pump may X"*, *"Operators must X"*. Strip it and the claim asserts FLATLY what
+	// the corpus asserts only conditionally, only on someone's authority, only hedged, or only as an
+	// obligation — a fact the chunk does not state, served `measured` with a footnote pointing at the very
+	// sentence that qualifies it. MEASURED: 189 of 190 contiguous spans of one ordinary sentence admitted
+	// (24GROUND-P14, HIGH; live on 2/2 roster models, by both doors, on the wire, in the report and in the
+	// append-only record).
+	//
+	// SO THE FRAME IS CARRIED ACROSS OR THE CLAIM IS REFUSED: every frame operator the sentence uses must
+	// also appear in the claim. THIS IS CONDITION (2) GENERALISED AND NOT A NEW KIND OF RULE — polarity is
+	// one scope operator (`not`) whose omission reverses the sentence's truth value, and these are the rest
+	// of them: operators whose omission STRENGTHENS the claim past what was written. Both are checked as
+	// PARITY between the two strings rather than as a property of either alone, for the same reason.
+	//
+	// IT IS NOT A RULE ABOUT SIZE, AND THAT IS WHY IT IS THIS RULE. "Admit only the sentence in full" also
+	// closes this hole and it deletes the product: every real answer restates a clause (docs/01 §7's
+	// over-refusal wall). Here a PROPER sub-span that keeps the sentence's frames is admitted exactly as
+	// before — `gates/grounding-support`'s own G-SUP-ctl is such a claim, and it stays green — so what is
+	// refused is decided by WHICH material was dropped, never by how much.
+	//
+	// WHY IT MUST LIVE AT THE VERDICT AND NOT AT A CALL SITE. 24GROUND-P12 was a COVERAGE defect and its fix
+	// widened the assembly; this is a VERDICT defect, so the fix belongs at the one home the verdict has
+	// (CONTRACT §2, gates/grounding-support). Both doors — the model's own citation, vetoed in
+	// services/agent.keptCitations, and the product's upgrade, vetoed in cmd/scd/attribute.go — reach this
+	// function, so one condition here closes both (PRJ-2). A rule installed at one of them would be
+	// 24GROUND-P12 again, one round later.
+	claimFrames := frameOperatorsIn(claim)
+	for op := range frameOperatorsIn(chunkText) {
+		if !claimFrames[op] {
+			return false
+		}
+	}
+
 	return true
+}
+
+// frameOperatorsIn is the set of frame operators s uses. Like negationParity it reads the RAW string, not
+// contentTokens: a frame operator is not content to be covered, it is scope over the content, and the two
+// questions must not be answered by the same pass.
+func frameOperatorsIn(s string) map[string]bool {
+	out := make(map[string]bool)
+	for _, raw := range strings.Fields(strings.ToLower(s)) {
+		if tok := strings.Trim(raw, ".,;:!?()[]\"'"); frameOperators[tok] {
+			out[tok] = true
+		}
+	}
+	return out
+}
+
+// frameOperators are the tokens that carry a sentence's EPISTEMIC FRAME — the material that says under what
+// CONDITION, at what TIME, on whose AUTHORITY, with what CONFIDENCE, or with what FORCE the sentence's fact
+// is asserted. They are neither content (a claim does not have to be ABOUT them) nor stopwords (dropping one
+// changes what is asserted): like the negation markers above, they carry a bit that coverage is blind to.
+//
+// THE FIVE CLASSES ARE 24GROUND-P14's OWN ENUMERATION, and each row is a token whose dominant reading is
+// scope-bearing. The lexicon is deliberately conservative in BOTH directions: an operator missing from it is
+// a projection this veto still admits (a hole, and the honest kind — recorded, not papered over), while a
+// token added on a rare scope-bearing reading over-refuses a claim on all its ordinary ones. Over-refusal is
+// the safe side of the asymmetry the file's doc comment states (a refused claim is visible and honest; an
+// admitted fabrication is the IMMUTABLE violation, docs/00:47), but it is not free — docs/01 §7 — so the
+// list stays short rather than exhaustive.
+//
+// COORDINATING CONJUNCTIONS ARE ABSENT, AND IT IS A DECISION RATHER THAN AN OVERSIGHT. 24GROUND-P14 names
+// *contrastive* as a sixth frame class, and `but`/`and`/`or` join two INDEPENDENTLY ASSERTED clauses: the
+// sentence asserts each of them, so a claim taking one and dropping the coordinator states something the
+// sentence does state. `gates/grounding-support-per-clause`'s accepted anti-vacuity control is exactly that
+// claim — *"Valve B will not open."* from *"Valve A will open but valve B will not open."* — and it is
+// REQUIRED to be admitted. A contrastive rule that reds an accepted, mutant-certified control is not a fix;
+// what a caveat-bearing contrast ("X, but the sensor was faulty") means is a question for the operator
+// decision 24GROUND-Q1 already opened, and it is recorded as a hole rather than decided here.
+var frameOperators = map[string]bool{
+	// CONDITION — the fact holds only if something else does.
+	"if": true, "unless": true, "once": true, "provided": true, "providing": true,
+	"assuming": true, "contingent": true, "conditional": true, "otherwise": true,
+
+	// TEMPORAL RESTRICTION — the fact holds only within a window.
+	"when": true, "whenever": true, "while": true, "whilst": true, "until": true,
+	"till": true, "after": true, "before": true, "during": true, "temporarily": true,
+	"initially": true, "eventually": true,
+
+	// ATTRIBUTION — the fact is someone's assertion, not the corpus's own.
+	"according": true, "said": true, "says": true, "stated": true, "states": true,
+	"claimed": true, "claims": true, "reported": true, "reports": true, "asserts": true,
+	"asserted": true, "alleged": true, "alleges": true, "believes": true, "believed": true,
+	"argues": true, "argued": true, "testified": true,
+
+	// EVIDENTIALITY — the fact is held at second hand.
+	"apparently": true, "reportedly": true, "allegedly": true, "seemingly": true,
+	"presumably": true, "evidently": true, "supposedly": true, "purportedly": true,
+	"ostensibly": true,
+
+	// HEDGING — the fact is asserted with less than full confidence, or less than fully.
+	"may": true, "might": true, "could": true, "can": true, "possibly": true,
+	"perhaps": true, "probably": true, "likely": true, "unlikely": true, "appears": true,
+	"appear": true, "seems": true, "seem": true, "suggests": true, "suggest": true,
+	"indicates": true, "indicate": true, "estimated": true, "approximately": true,
+	"roughly": true, "nearly": true, "potentially": true, "typically": true,
+	"generally": true, "usually": true, "normally": true, "often": true,
+	"sometimes": true, "occasionally": true, "rarely": true, "seldom": true,
+	"mostly": true, "largely": true, "partly": true, "partially": true,
+
+	// DEONTIC MODALITY — the fact is an obligation or a permission, not a state of affairs.
+	"must": true, "should": true, "shall": true, "ought": true, "required": true,
+	"mandatory": true, "recommended": true, "permitted": true, "prohibited": true,
 }
 
 // contentTokens splits on whitespace, strips surrounding punctuation, and drops structural stopwords and

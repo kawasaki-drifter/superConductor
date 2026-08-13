@@ -44,17 +44,18 @@ fi
 out="$(sh "${root}/scripts/mutants.sh" --exam-residue 2>&1)"; rc=$?
 
 if [ "${rc}" -eq 1 ]; then
+  # The residue may be COMMITTED (24EXAM-P1, history) or UNCOMMITTED (24EXAM-P5, working tree). The
+  # detector reports which and how to repair each — a committed one is closed with --exam-clear
+  # --dismiss, an uncommitted one with `git checkout -- <file>` — so the preamble is general and the
+  # specific recovery is deferred to the report below rather than duplicated (and drifting) here.
   echo "" >&2
-  echo "COMMIT REFUSED (24EXAM-P1) — an interrupted exam's residue is in this repository's history." >&2
-  echo "Committing honest work now would BURY it, and \`git status\` would stay clean over the loss." >&2
+  echo "COMMIT REFUSED — an interrupted exam's residue is in this repository (24EXAM-P1 / 24EXAM-P5)." >&2
+  echo "Committing honest work now would BURY it. Read the detector's report and repair the tree" >&2
+  echo "deliberately first:" >&2
   echo "" >&2
   printf '%s\n' "${out}" >&2
   echo "" >&2
-  echo "Repair the tree deliberately, then close the incident:" >&2
-  echo "  1. git show <sha>            # read the mutation it carries" >&2
-  echo "  2. <restore the mutated file to its pre-mutation state>" >&2
-  echo "  3. git commit --no-verify    # the deliberate repair bypasses THIS hook on purpose" >&2
-  echo "  4. sh scripts/mutants.sh --exam-clear --dismiss <sha>   # record the clean point" >&2
+  echo "A deliberate repair may then bypass THIS hook with \`git commit --no-verify\`." >&2
   echo "" >&2
   exit 1
 fi

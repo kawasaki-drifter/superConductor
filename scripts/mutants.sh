@@ -124,6 +124,17 @@ exam_clean_point_file() {
   printf '%s/exam-clean-point' "${ecpf_dir}"
 }
 
+# The WORKTREE marker (24EXAM-P5). A companion to the clean point above and in the same place — the git
+# directory, per-clone, never tracked, never committed. mutant_applies writes it (the mutant's name) BEFORE
+# a mutation goes live in the working tree and removes it only on a CONFIRMED restore, so a kill or a failed
+# restore at any point leaves it. It is how the residue detector answers over the WORKTREE as well as the
+# history: committed and uncommitted residue are one incident in two states.
+exam_worktree_marker_file() {
+  ewmf_dir="$(cd "${root}" && git rev-parse --absolute-git-dir 2>/dev/null)"
+  [ -n "${ewmf_dir}" ] || return 1
+  printf '%s/exam-worktree-active' "${ewmf_dir}"
+}
+
 # The recorded clean point, or EMPTY. Empty means "no bound", never "clean" — see above. A recorded
 # value that does not resolve to a commit in THIS repository is treated as absent for the same
 # reason: a stale or forged bound must widen the scan, not silence it.
@@ -202,12 +213,39 @@ exam_residue_scan() {
   done <<EOF
 ${er_log}
 EOF
+
+  # THE WORKTREE HALF (24EXAM-P5). The history read above is blind to an un-restored mutant sitting
+  # UNCOMMITTED in the working tree: the runner mutates the tree, and an interruption before restore leaves
+  # ` M product.go` with no commit — which `git status` shows, which a G0.5-class gate goes RED against, and
+  # which the history-only scan (24RUN-P11) could not see. The runner leaves a marker on such an apply
+  # (exam_worktree_marker_file); the detector answers over the UNION. A marker OVER A DIRTY tree is live
+  # residue; a marker over a CLEAN tree is stale (the mutation was restored, the marker outlived it) and is
+  # cleared here so it cannot false-flag legitimate later work.
+  er_worktree=""
+  ewm="$(exam_worktree_marker_file)" || ewm=""
+  if [ -n "${ewm}" ] && [ -f "${ewm}" ]; then
+    if [ -n "$(cd "${root}" && git status --porcelain --untracked-files=no 2>/dev/null)" ]; then
+      er_worktree="$(cat "${ewm}" 2>/dev/null)"
+      [ -n "${er_worktree}" ] || er_worktree="(unnamed)"
+    else
+      rm -f "${ewm}"
+    fi
+  fi
   return 0
 }
 
 exam_residue() {
   exam_residue_scan || return $?
-  [ -n "${er_hits}" ] || return 0
+  { [ -n "${er_hits}" ] || [ -n "${er_worktree:-}" ]; } || return 0
+
+  if [ -n "${er_worktree:-}" ]; then
+    echo "EXAM RESIDUE (WORKING TREE): an interrupted exam left a mutation UNCOMMITTED in the working tree."
+    echo "  mutant:  ${er_worktree}"
+    echo "  \`git status\` shows it and a G0.5-class gate is RED against it, but a history-only scan is blind"
+    echo "  to it (24EXAM-P5). Restore the mutated file(s) deliberately — e.g. \`git checkout -- <file>\` — which"
+    echo "  clears this marker on the next scan; then re-run. Do NOT \`git add -A\`: it would bury the mutation."
+  fi
+  [ -n "${er_hits}" ] || return 1
 
   echo "EXAM RESIDUE: an interrupted exam's temp-commit is IN THIS REPOSITORY'S HISTORY."
   echo "  scanned: ${er_scope}"
@@ -445,6 +483,33 @@ exam_mark() {
   return 0
 }
 
+# --exam-mark-worktree <name> [<tracked-file>] — create WORKTREE residue, as an interruption BEFORE restore
+# leaves it: a tracked file mutated and UNcommitted, plus the marker mutant_applies would have written. The
+# worktree companion to --exam-mark (the COMMITTED form), so the state --exam-residue's worktree half reads
+# has ONE definition and the gate for it cannot drift from the runner.
+exam_mark_worktree() {
+  emw_name="${1:-}"
+  emw_file="${2:-gates/D0/fixtures/g99-synthetic-target.txt}"
+  if [ -z "${emw_name}" ]; then
+    echo "usage: mutants.sh --exam-mark-worktree <mutant-name> [<tracked-file>]" >&2
+    return 2
+  fi
+  emw_marker="$(exam_worktree_marker_file)" || {
+    echo "mutants: --exam-mark-worktree cannot locate the git directory." >&2
+    return 2
+  }
+  if [ ! -f "${root}/${emw_file}" ]; then
+    echo "mutants: --exam-mark-worktree needs a tracked file to dirty; ${emw_file} is absent." >&2
+    return 2
+  fi
+  printf '\n# 24EXAM-P5 worktree-residue probe (%s) — an un-restored mutant\n' "${emw_name}" >> "${root}/${emw_file}"
+  printf '%s\n' "${emw_name}" > "${emw_marker}"
+  echo "WORKTREE EXAM RESIDUE CREATED: ${emw_name}"
+  echo "  ${emw_file} is dirty and UNCOMMITTED, and the marker records the interrupted apply — the state"
+  echo "  --exam-residue's worktree half must catch and a history-only scan cannot."
+  return 0
+}
+
 calibrate() {
   fixture="$1"
   if [ ! -f "${fixture}" ]; then
@@ -555,6 +620,11 @@ mutant_applies() {
   ma_sig="$(tree_sig)"
   ma_pre="$(cd "${root}" && git diff HEAD | git hash-object --stdin)"
   ma_dmg=0
+  # 24EXAM-P5: mark that a mutation is about to be LIVE in the working tree, so an interruption before
+  # the restore below leaves a marker --exam-residue reads. Removed only on a CONFIRMED restore (each
+  # branch, while ma_dmg is still 0); a kill or a failed restore leaves it, which is the whole point.
+  ma_marker="$(exam_worktree_marker_file 2>/dev/null)" || ma_marker=""
+  [ -n "${ma_marker}" ] && printf '%s\n' "${ma_name}" > "${ma_marker}"
 
   ma_out="$(cd "${root}" && sh "${ma_msh}" 2>&1)"
   ma_rc=$?
@@ -563,6 +633,7 @@ mutant_applies() {
     printf '%s\n' "${ma_out}" | head -4 | sed 's/^/           /'
     restore_tree "${ma_head}" "${ma_snap}" "${ma_sig}" || ma_dmg=1
     rm -rf "${ma_snap}"
+    [ "${ma_dmg}" -eq 0 ] && [ -n "${ma_marker:-}" ] && rm -f "${ma_marker}"
     # DAMAGE outranks ROT: a mutant that half-applied and then could not be undone is losing source now,
     # and "re-author this mutant" is not the instruction the reader needs first.
     if [ "${ma_dmg}" -eq 1 ]; then
@@ -578,6 +649,7 @@ mutant_applies() {
     echo "  ${ma_name}: SELF-MUTATION — it modified the gate dir it certifies (${ma_unit}). Certifies nothing."
     restore_tree "${ma_head}" "${ma_snap}" "${ma_sig}" || ma_dmg=1
     rm -rf "${ma_snap}"
+    [ "${ma_dmg}" -eq 0 ] && [ -n "${ma_marker:-}" ] && rm -f "${ma_marker}"
     if [ "${ma_dmg}" -eq 1 ]; then
       echo "  ${ma_name}: TREE NOT RESTORED (and the mutant is also SELF-MUTATING) — see above."
       return 4
@@ -588,6 +660,7 @@ mutant_applies() {
   ma_post="$(cd "${root}" && git diff HEAD | git hash-object --stdin)"
   restore_tree "${ma_head}" "${ma_snap}" "${ma_sig}" || ma_dmg=1
   rm -rf "${ma_snap}"
+  [ "${ma_dmg}" -eq 0 ] && [ -n "${ma_marker:-}" ] && rm -f "${ma_marker}"
   # Asked BEFORE the no-op question and before the success line, because either of those is a verdict about
   # the mutant and there is no verdict to give about a mutant whose tree did not come back.
   if [ "${ma_dmg}" -eq 1 ]; then
@@ -2334,6 +2407,7 @@ case "${1:-}" in
   --exam-residue)    exam_residue; exit $? ;;
   --exam-clear)      shift; exam_clear "$@"; exit $? ;;
   --exam-mark)       exam_mark "${2:-}"; exit $? ;;
+  --exam-mark-worktree) exam_mark_worktree "${2:-}" "${3:-}"; exit $? ;;
   *)
     echo "usage: mutants.sh --calibrate <fixture> | --verify-coverage <dir> | --verify-applies <dir> |" >&2
     echo "       --apply <mutant> | --apply-all <dir> (CI, defers livegate) | --apply-live <dir> (box)" >&2

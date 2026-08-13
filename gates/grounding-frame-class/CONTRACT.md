@@ -270,33 +270,54 @@ a licence to weaken an arm and not a reason to shrink the chunk's text.
 
 ---
 
-## §7 THE OWED CERTIFYING MUTANTS (at acceptance, not now)
+## §7 THE OWED CERTIFYING MUTANTS — WRITTEN, RUN, AND CORRECTED (`REVIEW-r127`, 2026-08-13)
 
-No mutant is owed at authoring: `a`, `b`, `c` and `w` are RED against the real product. **Each prediction
-below is a HYPOTHESIS to be MEASURED and corrected in the change log** — at `G-PRJ`'s acceptance two of seven
-were wrong, and both were wrong in the same way (they predicted a RED the product's layering made impossible).
+**RESULT: 7 of 7 RED, each GREEN before its mutation.** Verbatim in `REVIEW-r127` §3. The unit is DONE.
+
+**ONE HYPOTHESIS BELOW WAS WRONG (item 1) AND ONE PREDICTION INSIDE ANOTHER WAS TOO STRONG (item 2), and the
+acceptance also measured a hole the arms cannot see** — `ceiling/gfrc-x-delete-condition-five.sh`: condition
+(5) can be deleted outright and no arm moves. Read `ceiling/README.md` before treating any sentence in §3 as
+a statement about the frame CLASS. Corrections are recorded per item and in the change log.
+
+Each prediction below was a HYPOTHESIS to be MEASURED — at `G-PRJ`'s acceptance two of seven were wrong.
 
 1. **`gfrc-a-readmit-the-condition-class`** — narrow the frame rule back to the operators `G-PRJ`'s fix
    already carried. `G-FRC-a` RED. This is `24GROUND-P15` (a) restored.
+   **⚠️ HYPOTHESIS WRONG. Narrowing the LEXICON alone reds NOTHING** — every `G-FRC-a` row is comma-fronted,
+   so condition (5) refuses it whatever the lexicon says. The mutant as written removes **both** halves of
+   the P15 condition-class fix, which is what *"`24GROUND-P15` (a) restored"* actually requires. **RED.**
 2. **`gfrc-b-single-token-membership-only`** — make the operator test single-token again while leaving every
    other class alone. **`G-FRC-b` RED and `G-FRC-a`/`-c` GREEN.** This is the unit's spine: it is the only
    mutant that separates *"the mechanism can express a phrase"* from *"more words are on the list"*.
+   **RED, and the prediction holds — but only `b3` carries it.** `b1`/`b2` are comma-fronted and stay refused
+   by condition (5), so the arm reds on ONE of its three rows: the one whose operator sits where syntax
+   cannot see it. `G-FRC-w`, whose served witness is `b1`, stays GREEN under this mutant. The unit's spine is
+   therefore **one row wide**, which §6 residual 2 understated.
 3. **`gfrc-c-fold-irrealis-into-hedging`** — treat the irrealis modifiers as ordinary content. `G-FRC-c` RED.
+   **RED, as predicted.** Every `c` row is comma-less, so the lexicon is its only guard — `24GROUND-P15` (d)'s
+   measured composition, reproduced as a mutation.
 4. **`gfrc-e-declare-every-unlisted-token-frame-bearing`** — the cheapest green for this finding, and the
    `gprj-b` of this round. `G-FRC-e` RED (`d` too, probably) while `a`, `b`, `c` stay green. **Expected to be
    the most informative mutant in the unit.**
+   **RED.** `d` did NOT red (a claim that IS its sentence carries every n-gram of it, so parity holds);
+   `G-FRC-r` DID, because `r1` becomes refused. Both corrections are in the script's header.
 5. **`gfrc-w-suppress-the-witness`** — refuse rather than downgrade on the served path. `G-FRC-w` RED.
    Written because `G-PRJ`'s §6 forgot the equivalent and the arm would have been accepted uncertified;
    that omission is recorded in `gates/grounding-projection/CONTRACT.md` §7 and is not repeated here.
+   **RED, as predicted.**
 6. **`gfrc-r-close-the-contrastive`** — treat `but` as frame material. **`G-FRC-r` RED, and
    `gates/grounding-support-per-clause`'s accepted control RED with it** — which is the whole reason `r1` is
    pinned rather than gated. Its result is the measurement that keeps `FRC-4` honest.
+   **RED, and the collision is real:** `e2` is that control, in this unit's own table, and it reds too. `r1`'s
+   pin is a ceiling somebody had to accept, not one recorded out of caution.
 7. **`gfrc-w-drop-the-fifth-chunk`** — return the corpus to four chunks. `G-FRC-w`'s PREMISE must RED. This
    one certifies §5's off-by-one correction rather than any product behaviour, and it is owed because that
    correction contradicts four standing contracts.
+   **RED, as predicted.** §5's off-by-one correction is now falsifiable rather than merely argued.
 
 ## Change log (`docs/06` §3)
 
 | # | Date | Change | Reason |
 |---|------|--------|--------|
+| 2 | 2026-08-13 | **ACCEPTED, 7/7 RED** (`REVIEW-r127` §3). §7's item-1 hypothesis CORRECTED — narrowing the lexicon alone reds nothing, because every `G-FRC-a` row is double-covered by conditions (4) and (5); item 2's reach corrected (the spine is one row wide); item 4's `d` prediction corrected. **`ceiling/` added with `gfrc-x-delete-condition-five`, measured GREEN across the whole unit: condition (5) is invisible to every arm here, so this unit certifies the LEXICON half of the `24GROUND-P15` fix and not the syntactic half.** §3's table must be read with `ceiling/README.md`. | The reviewer's own error, and the builder recorded it first — `78d46c7b` is titled *"condition (5) measured in isolation (the gate cannot see it)"*. It is `24GROUND-P15`'s complaint reproduced by the unit filed to answer it. The syntactic half is gated at `gates/grounding-frame-position` (`G-FPS`, `24GROUND-P16`), authored BEFORE this acceptance read. |
 | 1 | 2026-08-13 | Unit created. `FRC-1`–`FRC-4` frozen; seven arms (six census + one served); §4's four tables frozen from the prover's own measured rows with the `nominal` row excluded on the accepted control's side; §5 corrects the standing "no new chunk" rule as OFF BY ONE (four chunks, `FinalMax` 5) and gates the correction; the DOWNGRADE disposition inherited; seven certifying mutants recorded as HYPOTHESES, not written. | `OPEN-FINDINGS` **`24GROUND-P15`** (MED, prover pass 154). `G-PRJ` closes its own named class by ENUMERATION, so the gate cannot distinguish *"the condition is closed"* from *"`once` is on the list"* — 11 of 16 spec-realistic frame-stripping projections still ADMITTED, gate 9/9 green. Multi-word operators are structurally unreachable, not merely unlisted; IRREALIS is absent from both enumerations. |

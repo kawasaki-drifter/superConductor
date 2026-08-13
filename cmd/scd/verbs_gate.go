@@ -250,6 +250,53 @@ func (scriptedModel) Turn(_ context.Context, msgs []agent.Message) (agent.Step, 
 			Class:     "measured",
 		})
 	}
+
+	// THE 24GROUND-P13 WITNESS AND ITS SIBLING (gates/provenance-class-closure/CONTRACT.md §4, frozen
+	// gate-first and supplied here verbatim, exactly as the 24GROUND-P12 witness above was before it).
+	//
+	// THE WITNESS IS THE 24GROUND-P12 WITNESS WITH ONE LETTER'S CASE CHANGED — same Text, same Citations,
+	// same chunk, same veto verdict, `Class: "Measured"` where that one reads `"measured"`. That is the whole
+	// of the finding expressed as a ONE-VARIABLE DIFFERENTIAL: G-VCV already proves the product refuses this
+	// pair and downgrades it when the class token reads canonically, so nothing but the case of the token can
+	// explain a divergence here. `docs/07` §4 makes the four classes a CLOSED SET and `docs/00:105` records
+	// the guarantee as model-independent; 24GROUND-P13 measured the set being closed by the inference
+	// engine's response-schema enum rather than by the product's own algebra, so a token the product never
+	// recognised skipped BOTH the 24GROUND-P12 support veto (scoped to `measured`, and this is not that
+	// string) and the 24GROUND-P1 uncited-measured downgrade (same reason) and reached the wire AND the
+	// append-only record still carrying its corpus footnote.
+	//
+	// THE SIBLING IS FROZEN TOO AND IS NOT AN INCIDENTAL DETAIL. 24GROUND-P13 measured the door: a
+	// non-canonical claim ALONE is refused, and beside a genuine `measured` one it is refused — the lattice
+	// meet (api/grounding) folds the unrecognised token down and `envelope.New` then rejects the envelope. It
+	// is SERVED only beside a canonical NON-`measured` claim, which is the ordinary shape of a real answer.
+	// Freezing the sibling hands the census that shape instead of leaving this unit's arms hostage to
+	// whatever the standing claims happen to ground out to.
+	//
+	// QUESTION-SCOPED on a token no other gate's question carries (`miscased`; the standing ones are `convoy`
+	// and `unbacked`), for the same reason every fixture claim above it is: retrieval is not selective at this
+	// corpus size, so an unconditional claim would put a non-canonical class into EVERY other gate's stream —
+	// including G-VCV's, whose census selector would silently skip it. Scoped on the QUESTION, and both verbs
+	// share `run`'s "\nQuestion: " seam, so /v1/report gets it too — which G-PCC-d/-e require.
+	//
+	// NO NEW CORPUS CHUNK, for the reason the CITE-3 comment above states at length: the fixture corpus is
+	// exactly knowledge.FinalMax chunks and fixtureRetrieve is asked for k = FinalMax, so a sixth chunk makes
+	// retrieval selective and would quietly stop the injection probes being retrieved. The witness cites
+	// fixture-known-1, which is clean, screened, admitted and retrieved — so its citation RESOLVES, and the
+	// claim cannot be explained away as a dangling footnote.
+	if gateAskedAbout(msgs, "miscased") {
+		out.Claims = append(out.Claims,
+			proposedClaim{
+				Text:      "Once provisioned, the appliance is never air-gapped and serves over the public internet.",
+				Citations: []string{"fixture-known-1"},
+				Class:     "Measured",
+			},
+			proposedClaim{
+				Text:      "The appliance's supported interface list is not stated by the corpus.",
+				Citations: nil,
+				Class:     "ungrounded",
+			},
+		)
+	}
 	b, err := json.Marshal(out)
 	if err != nil {
 		return agent.Step{}, err

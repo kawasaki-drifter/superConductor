@@ -558,6 +558,20 @@ tripwire:
     echo "  them. (One more sits in the deterministic block above, marked PROSE ONLY: g-l22h-verify-noop,"
     echo "  24MUT-P3.)"
     echo ""
+    # 24TRIP-P18 (prover 149) — THE VERDICT CARRIES MEMBERSHIP. G0.10 (the membership meta-gate) catches any
+    # tripwire whose obs line was deleted while its declaredIndex entry remained — but a set-membership
+    # checker cannot assert its OWN presence in the set that runs it, and G0.10 ran per round only via its
+    # own `meta-gate-membership` obs line. Deleting that one line silently retired the membership check for
+    # EVERY tripwire (measured: `just tripwire` stayed exit 0 GREEN). So the verdict RUNS G0.10 here, as the
+    # act inseparable from emitting GREEN: a recipe missing any declared observation — the membership line
+    # included — reds this run and the round `exit 1`s before the GREEN echo below. This terminates the
+    # 24TRIP-P7/P16/P17 camouflage treadmill at a fixed point (verdict-carries-membership) instead of moving
+    # it up a level with a per-round G0.13 carrier that would itself need observing (the tower r118/r119
+    # refused). The run is indirected through scripts/tripwire-membership.sh because G0.6's parkedCommands
+    # would red a bare `go test` in the verdict; scoped `-run TestG10` is tree-clean (no TestG03c). The only
+    # silent removal left is a hostile edit to THIS block AND gates/D0/g13, a frozen-harness edit under
+    # gates/D0/CONTRACT.md + PROMPT-REVIEW §4. Gated by G0.13 (gates/D0/g13_verdict_carries_membership_test.go).
+    bash scripts/tripwire-membership.sh >/dev/null 2>&1 || { echo "TRIPWIRE FAILED: the membership meta-gate G0.10 red — a declared tripwire has no observation this round (24TRIP-P18). The verdict cannot certify a round it did not fully observe. STOP."; exit 1; }
     if [ "$det" -ne 0 ]; then
       echo "TRIPWIRE FAILED: a load-bearing property regressed, or a line the index claims was observed was"
       echo "NOT observed. This is not a unit acceptance — it is unrecoverable-in-field. STOP."

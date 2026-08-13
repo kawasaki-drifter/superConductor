@@ -53,10 +53,17 @@ const ledgerFileName = "OPEN-FINDINGS.md"
 // positives.
 var findingID = regexp.MustCompile(`\b2[0-9][A-Z][A-Z0-9]{1,9}-(?:P|Q|F|M)[0-9]+[A-Z]?\b`)
 
-// The ids known to be cited with no row, measured at this commit. THIS LIST MAY ONLY SHRINK.
+// The ids known to be cited with no row, measured at this commit. THIS LIST MAY ONLY SHRINK (raising the
+// `maxKnown` ceiling below is the one sanctioned exception, and only with a reason in gates/D0/CONTRACT.md).
 //
-// Each is REVIEWER-cited and OPERATOR-lane to close: only Dave writes rows. An entry disappears when
-// its row is filed — and this gate reds the moment that happens, so the removal cannot be forgotten.
+// TWO SHAPES live here, and the difference is which END clears the entry:
+//   - OWED-A-ROW (`24MUT-P3`, `24RUN-P3`): REVIEWER-cited, OPERATOR-lane — only Dave writes rows. The entry
+//     disappears when its row is filed, and this gate reds the moment that happens, so the removal cannot be
+//     forgotten.
+//   - RESOLVES-TO-NOTHING (`23L24-P1` mis-citation; `24GROUND-P11` / `24REC-P20` hypothetical devices): NOT
+//     owed a row — filing one is 24LEDGER-P1's escape-hatch trap. The entry is cleared at the CITATION SITE
+//     (fix the typo / reword the hypothetical to prose), not by a row. This gate still reds if a row is ever
+//     filed for one, which deters the trap. `23L24-P1` was already this shape on day one; r118 named it.
 var knownUnrouted = map[string]string{
 	"24MUT-P3": "reviewer-self-recorded 2026-07-29 (a027d83): tripwire teeth that are `.md` prose notes " +
 		"`--apply-all` cannot run. Cited in justfile, gates/guard-output/CONTRACT.md, REVIEW-24RET-P1-P2-24TRIP-P5.md, " +
@@ -70,12 +77,26 @@ var knownUnrouted = map[string]string{
 		"the ledger row is `24L24-P1`. Cited in REVIEW-24L24-F1-accept.md (reviewer's, corrected there) and " +
 		"REPORT-frontier-dry-post-L2.4-reverify.md (the builder's file — the reviewer does not edit it, so the " +
 		"typo stands until the builder or the operator clears it). A citation that resolves to nothing is docs/04 #3.",
+	"24GROUND-P11": "HYPOTHETICAL device, not a recorded finding (r118, OPEN-FINDINGS 24TRIP-P17). REVIEW-r105 and " +
+		"gates/grounding-support-per-clause/CONTRACT.md coined it to name 'a 24GROUND-P11 one granularity finer that " +
+		"a fresh reviewer must gate' — a self-disqualification device. Its axis is RETIRED by 24GROUND-Q1, so it is a " +
+		"PERMANENTLY dangling ref (docs/04 #3). Also cited in REPORT-post-r117-builder.md — a builder file the reviewer " +
+		"cannot edit — so it is NOT clearable at the reviewer's citation sites alone. NOT owed a row: do not file one " +
+		"(24LEDGER-P1's escape-hatch trap); this gate still reds if a row is filed. Whether hypothetical ids should be " +
+		"coinable in gate-parseable shape at all is the OPERATOR fork in 24TRIP-P17; this declaration is the interim " +
+		"marking that lets the gate tell these two devices from a REAL unrouted finding until that fork is decided.",
+	"24REC-P20": "HYPOTHETICAL device, not a recorded finding (r118, OPEN-FINDINGS 24TRIP-P17). REVIEW-r101 coined it " +
+		"for 'a hypothetical 24REC-P20 next-state hole inside the same guard' — the same self-disqualification device, " +
+		"also cited in REPORT-post-r117-builder.md (builder file, uneditable here). Same category and same OPERATOR " +
+		"fork as 24GROUND-P11; NOT owed a row.",
 }
 
-// maxKnown may only go DOWN. Raising it is a `gates/` diff and must carry its reason into
-// gates/D0/CONTRACT.md's change log — which is exactly the visibility a silently-growing exemption list
-// would not have.
-const maxKnown = 3
+// maxKnown may only go DOWN, with ONE sanctioned exception: raising it is a `gates/` diff and must carry
+// its reason into gates/D0/CONTRACT.md's change log — which is exactly the visibility a silently-growing
+// exemption list would not have. Raised 3->5 at r118 (24TRIP-P17): two hypothetical devices had to be
+// declared to clear a RED that no reviewer-editable citation-site edit could reach — they are also cited in
+// REPORT-post-r117-builder.md, a builder file the reviewer cannot touch. See the CONTRACT change log.
+const maxKnown = 5
 
 func TestG09_CitedFindingIdsHaveLedgerRows(t *testing.T) {
 	root := repoRoot(t)

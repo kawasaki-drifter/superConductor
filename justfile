@@ -224,6 +224,17 @@ tripwire:
     obs --label "frozen-ledger-delta-detector (24SPILL-P21 meta-tripwire)" --want 1 \
         --run 'TestA03Ledger_TheStandingSetIsFrozen' --pkg ./gates/antipattern/ \
         --teeth 'a03ledger-a-new-zero-caller-export'
+    # the FINDING-ROUTING INTEGRITY gate itself (OPEN-FINDINGS 24TRIP-P17, r118). G0.9
+    # (TestG09_CitedFindingIdsHaveLedgerRows) reds when a finding id is cited anywhere in the tree with no row
+    # in OPEN-FINDINGS.md — it discharges 24LEDGER-P1 (HIGH), the watcher that no finding goes unrouted. But
+    # the watcher was itself unobserved per round: it lives in gates/D0, and the whole package is avoided every
+    # round because TestG03c drives the mutant runner and temp-commits. So G0.9 rode RED-and-invisible since
+    # REVIEW-r101/r105 — the 24TRIP-P16 camouflage class ONE META-GATE OVER. A scoped `-run` selection runs only
+    # the routing scanner (tree-clean, MEASURED this pass), escaping the tree-mutating sibling exactly as the
+    # A0x lines escape the antipattern package's baseline FAIL. Declared in g10's declaredIndex.
+    obs --label "finding-routing-integrity (24LEDGER-P1 meta-gate)" --want 1 \
+        --run 'TestG09_CitedFindingIdsHaveLedgerRows' --pkg ./gates/D0/ \
+        --teeth 'g09-cite-a-finding-with-no-row'
     # worth-a-look Tier-2 list (OPEN-FINDINGS 24MUT-P2). DETERMINISTIC (boots scd, no model): pull-only and
     # empty->[] are §3-class (docs/01 §2.4 — a PULLED list with NO push/interrupt channel; an empty record
     # serves [] not a fabricated/null entry). These were PARKED below under "unreachable-per-round (LIVE)"

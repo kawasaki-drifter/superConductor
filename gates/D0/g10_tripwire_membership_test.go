@@ -155,6 +155,18 @@ var declaredIndex = []declaredObs{
 	// a pure `go test` needing no host capability.
 	{label: "frozen-ledger-delta-detector (24SPILL-P21 meta-tripwire)", want: 1,
 		run: "TestA03Ledger_TheStandingSetIsFrozen", pkg: "./gates/antipattern/"},
+	// DECLARED 2026-08-13 (r118), OPEN-FINDINGS 24TRIP-P17 (MED, REVIEWER). The finding-routing integrity gate
+	// TestG09_CitedFindingIdsHaveLedgerRows (G0.9, discharges 24LEDGER-P1 HIGH) is a per-round property — "no
+	// cited finding id is unrouted" — but was observed by NOTHING per round: it lives in gates/D0, and the whole
+	// gates/D0 package is avoided per round because a DIFFERENT D0 test (TestG03c) drives the mutant runner and
+	// temp-commits (gatesD0-test-makes-commits). So G0.9 rode RED-and-invisible since REVIEW-r101/r105 — the
+	// exact 24TRIP-P16 camouflage class ONE META-GATE OVER, left behind by that point-fix. A scoped `-run
+	// TestG09` selection runs ONLY the routing scanner (verified tree-clean this pass), escaping the tree-
+	// mutating sibling the way the A0x lines escape the antipattern package's baseline FAIL. `sec3: 0` — routing
+	// integrity is not one of the five PROMPT-PROVE §3 properties (it is the machinery that keeps findings
+	// routed), but "not §3" is not "deletable in silence". NOT conditional, NOT `--skip`: a pure `go test`.
+	{label: "finding-routing-integrity (24LEDGER-P1 meta-gate)", want: 1,
+		run: "TestG09_CitedFindingIdsHaveLedgerRows", pkg: "./gates/D0/"},
 	{label: "worthalook-pull-only", want: 1,
 		run: "TestGWALd_PullOnly", pkg: "./gates/worthalook/"},
 	{label: "worthalook-empty-not-null", want: 1,

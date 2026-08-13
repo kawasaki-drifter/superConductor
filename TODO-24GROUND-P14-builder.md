@@ -28,6 +28,16 @@ one veto: door 1 through `agent.keptCitations` → `backing.backs` → `ChunkBac
 landing), door 2 through `attribute()` → `ChunkBacksClaim` directly. `24GROUND-P14` is a VERDICT defect, not
 a coverage one — the opposite of `P12` — so the fix belongs at the verdict's one home and nowhere else.
 
+## STATUS — DONE, 9/9 GREEN. See `REPORT-24GROUND-P14-builder.md`.
+
+| stage | commit | outcome |
+|---|---|---|
+| 1 baseline | `db6e8181` | arm-for-arm identical to `CONTRACT` §6's prediction |
+| 2 fixture only | `ce0964a0` | `a`,`d`,`f`,`h` RED — the finding reproduced in the tree, incl. **door 2 non-vacuously** (the product itself attached `fixture-known-1` to an uncited claim) |
+| 3 the fix | `9b90b649` | `ok superconductor/gates/grounding-projection 3.700s` — 9/9 |
+| 4 sweep | — | veto family + assemblers + guard + record + D0 green; `G-SPC`/`G-SWS` red at baseline too (verified by restoring the pre-fix file) |
+| 5 live | — | `/v1/status` `never-fired` → `exercised`; both doors correct on the wire |
+
 ## 2. Order of work (prioritised; each step is a commit at a green/expected-red)
 
 1. **STAGE 1 — baseline.** Run `G-PRJ` at HEAD, scoped, `-p 1`. Record the two-stage red's first stage.

@@ -6,7 +6,7 @@ one owed certifying mutant, runs it on the box, and accepts the unit.
 
 ## What I did
 
-- **Wrote the owed certifying mutant** `mutants/g-poi-a-resolve-the-ingestor-by-a-relative-path.sh` + `.gate`.
+- **Wrote the owed certifying mutant for the finding arm** `mutants/g-poi-a-resolve-the-ingestor-by-a-relative-path.sh` + `.gate`.
   Named by the finding and the CONTRACT ("Owed at acceptance"): revert the ingestor resolution from the
   appliance's own extracted location back to the shipped CWD-relative `filepath.Join("scripts", "ingest.sh")`.
   This is the exact line `24PROV-P6` measured; it is a real shippable regress (it greens under `just run`,
@@ -16,29 +16,40 @@ one owed certifying mutant, runs it on the box, and accepts the unit.
   `ShredCorpusFile(tmpPath)` = 24STAGE-P2) so the RED is unambiguously "the script was not FOUND", not "not
   named / not spawned / a neighbour broke".
 
-- **`--apply-all` (CI):** applies + compiles, verdict DEFERRED (livegate — G-POI-b needs nomic-embed via
-  Ollama). Verbatim:
+- **`--verify-coverage` flagged the CONTROL arm as uncovered — so I gave it a mutant too.** The tool
+  enumerates every top-level Test function and demands each have a covering mutant; a *control that cannot
+  fail* is a documented failure mode in `scripts/mutants.sh` itself. So I wrote a second mutant
+  `mutants/g-poi-b-embedded-extraction-fails.sh` + `.gate`: force `extractBundledIngestor()` (the embed
+  mechanism the fix introduced) to return an error → provision fails closed 500 → G-POI-b's `code == 200`
+  assertion reds. This proves G-POI-b is a live assertion (it reds when ingestion genuinely breaks), not a
+  rubber stamp. `TestGPOIa` reds too under it, but its `.gate` is `TestGPOIb` — the point is the control's
+  liveness. (Reading `ingestor_bundle.go` to anchor it is fine: it is part of the accepted unit's own
+  implementation, §3.)
 
-  ```
-  mutant g-poi-a-relative-path applied: the ingestor is resolved by a CWD-relative path again …
-    g-poi-a-resolve-the-ingestor-by-a-relative-path.sh: DEFERRED to the box (livegate …)
-  MUTANT PASS (PARTIAL): 0 mutant(s) made their gate RED.  1 livegate mutant(s) DEFERRED …
-  ```
+- **`--apply-all` (CI):** both mutants apply + compile, verdicts DEFERRED (livegate — G-POI-b needs
+  nomic-embed via Ollama).
+
+- **`--verify-coverage`:** `all 2 recorded mutant(s) … still apply` / `all gates … have a recorded mutant
+  that still applies` (clean; both arms covered). Note: an earlier coverage run FALSE-ROTed the a-mutant with
+  "over-applied — a file other than provision_ingest.go was modified" because my uncommitted CONTRACT.md
+  change-log edit made the tree dirty vs HEAD (the mutant's `git diff --quiet HEAD` guard) — the known
+  "commit first" gotcha; it cleared once committed.
 
 - **`--apply-live` (this box — Ollama up, `nomic-embed-text` + `/usr/bin/python3` present, loadout present):**
-  certified RED. Verbatim:
+  both certified RED, each GREEN before its mutation. Verbatim:
 
   ```
-  mutant g-poi-a-relative-path applied: the ingestor is resolved by a CWD-relative path again …
     g-poi-a-resolve-the-ingestor-by-a-relative-path.sh: RED  (gate TestGPOIa_NeutralCwdBoxCannotIngestItsOwnCorpus
+      caught it, -tags 'gate livegate'; GREEN before the mutation)
+    g-poi-b-embedded-extraction-fails.sh: RED  (gate TestGPOIb_RepoRootBoxIngests_control
       caught it, -tags 'gate livegate'; GREEN before the mutation)
   MUTANT PASS: every recorded mutant made its gate RED (each GREEN before its mutation).
   ```
 
-  Tree restored clean afterward (`git status` on `provision_ingest.go` empty); `--exam-residue` clean.
+  Tree restored clean afterward; `--exam-residue` clean.
 
-**`G-POI` is DONE:** gate frozen green, one certifying mutant RED (GREEN before), on the CWD axis the finding
-names.
+**`G-POI` is DONE:** gate frozen green, both arms covered by a certifying mutant that reds it (GREEN before) —
+the finding arm on the CWD axis, the control arm proven live.
 
 ## The builder's HOLES — each resolved or deferred
 

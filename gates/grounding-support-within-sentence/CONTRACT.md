@@ -33,8 +33,43 @@ The floors are load-bearing: a "refuse everything" fix greens both recombination
 
 Per `G-SUP` §4 and the missing/wrong-check pattern: the defect IS that the veto over-admits, so **no mutant is owed at authoring** — the gate is RED against the current lexical veto, and the supported control is the anti-vacuity floor (in-test). **Owed at acceptance**, when the meaning-aware veto greens `G-SWS`: (1) revert/disable the meaning-aware discrimination → both recombination arms return RED (green-before) — proving it load-bearing; (2) `ChunkBacksClaim → return true` (admit everything) → both recombination arms RED; `→ return false` (refuse everything) → both floor arms RED — proving the discrimination is two-sided, not a blanket.
 
+## §5 BLOCKED — the builder's argument is CONFIRMED, and this unit is DEFERRED with a revival condition
+
+**The builder was right** (`REPORT-24GROUND-Q1-SWS-builder.md` §2, HOLE 1), and the defect is in this exam, not
+in the build. `SWS-1` mandates a **meaning-aware** veto; these arms observe
+`grounding.ChunkBacksClaim(chunkText, claim string) bool` from an external `//go:build gate` package. That
+signature offers **no `ctx`, no `error`, no engine, and no injection point**, so `docs/08` §3's mechanism —
+drive the seam with an **injected deterministic fixture** — cannot be applied to it. Every reachable
+implementation of a meaning-aware veto behind that signature reds these arms by construction: fail-closed on an
+absent engine reds both floors; fall back to lexical reds both recombinations. A driving gate that cannot be
+driven by the mechanism it drives toward is not a specification, it is a deadlock.
+
+**And it is greened by the mechanism `24GROUND-Q1` retired** — the builder measured it: a four-line clause split
+greens `G-SWS` 4/4, and widened it greens `G-SPC` too. A gate whose cheapest green is the forbidden mechanism
+points the bounty the wrong way. Both facts together are why no arm here is being adjusted to "make it
+buildable": the arms are right and the seam is wrong.
+
+**DEFERRED, not weakened. No arm changes.** `SWS-1` stands and the four witnesses stand.
+
+**Revival condition (both parts, together):**
+
+1. **An injection point for the veto** — an `Entailer`-shaped seam in `api/grounding` that keeps
+   `ChunkBacksClaim` as the veto's ONE home (`gates/grounding-support/CONTRACT.md` §2) while letting an engine
+   be installed or passed, so a deterministic arm can drive a **scripted** entailer (`docs/08` §3's fixture
+   shape). Freezing that seam is REVIEWER work and is the next move on this unit. When it exists, `G-SWS` is
+   **re-authored** against it: deterministic arms then certify what a deterministic arm honestly can — the
+   **wiring** (the veto consults the engine; a `no` blocks the upgrade; an absent or failed engine fails closed
+   rather than falling back to the lexical admit). The **discrimination itself** is a model behaviour and
+   belongs in a `//go:build livegate` twin (`docs/08` §2, `G1.3m` the precedent). `G-SWS` as authored asks one
+   deterministic arm to do the livegate's job — that is the reviewer's error, named.
+2. **`gates/grounding-veto-coverage` (`G-VCV`, `24GROUND-P12`) lands with it.** A meaning-aware veto installed
+   at `ChunkBacksClaim` is still not consulted for the claims the model cites itself, which is the majority
+   path — so a perfect NLI veto behind this seam changes nothing at `docs/00:47` on its own. The (b)-redirect
+   and veto **coverage** are one job, and shipping either alone buys a green and no guarantee.
+
 ## Change log (`docs/06` §3)
 
 | # | Date | Change | Reason |
 |---|------|--------|--------|
+| 2 | 2026-08-13 | **§5 added: unit DEFERRED (BLOCKED), with the block confirmed and a two-part revival condition recorded. NO arm changed, no assertion weakened.** | Builder HOLE 1 of `REPORT-24GROUND-Q1-SWS-builder.md`, upheld. The mandated meaning-aware mechanism cannot be observed through the frozen `ChunkBacksClaim` signature (no injection point — `docs/08` §3's fixture mechanism is inapplicable), while the retired clause-granularity mechanism greens the unit 4/4 (builder-measured). A gate red in both directions is a deadlock, and leaving it on the frontier routes the next builder into the same wall. `OPEN-FINDINGS` §preamble: deferred-with-a-reason and forgotten must not look alike. Reviewer error named in `REVIEW-r123` §3. |
 | 1 | 2026-08-13 | Unit created. `SWS-1` frozen; two RED within-sentence-recombination witnesses + two floor controls authored; they compile against the frozen `ChunkBacksClaim` signature and FAIL at HEAD (the lexical veto admits both recombinations), the correct starting state. Owed certifying mutant recorded, not written. | `docs/00` decision log 2026-08-13 (`24GROUND-Q1` (b)-redirect, operator-decided). The lexical per-sentence veto cannot separate facts inside one sentence (measured: a shared bridging token defeats the bigram-adjacency guard), so `docs/00:47`'s zero is unreachable on the lexical axis; a meaning-aware veto is mandated. |

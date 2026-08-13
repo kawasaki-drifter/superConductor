@@ -167,6 +167,25 @@ var declaredIndex = []declaredObs{
 	// routed), but "not §3" is not "deletable in silence". NOT conditional, NOT `--skip`: a pure `go test`.
 	{label: "finding-routing-integrity (24LEDGER-P1 meta-gate)", want: 1,
 		run: "TestG09_CitedFindingIdsHaveLedgerRows", pkg: "./gates/D0/"},
+	// DECLARED 2026-08-13 (r119), OPEN-FINDINGS 24TRIP-P17 RESIDUAL (the OPEN HOLE REVIEW-r118 recorded).
+	// r118 gave G0.9 a per-round scoped `obs` line and named the LAYER as still-camouflaged: G0.10
+	// (membership), G0.11 (referent) and G0.12 (frozen-ledger carrier) are the meta-gates that guard THIS
+	// index against silent deletion/retag/repoint, and they live in gates/D0 — observed by nothing per round
+	// for the same reason G0.9 was (the full gates/D0 package is avoided; TestG03c temp-commits). The three
+	// lines below select each meta-gate alone by `-run` (tree-clean, MEASURED r119), so the index-integrity
+	// layer is a per-round tripwire like everything it protects — the watchers watch each other. This is the
+	// fixed point, not an infinite tower: G0.10 run per round enforces that every declared line (these three
+	// included) is present in the recipe, so removing any of them is caught by the run that still happens; the
+	// only silent removal left is a SYMMETRIC edit to declaredIndex here, which is a frozen-gate edit under
+	// PROMPT-REVIEW §4 and gets a recorded reason in gates/D0/CONTRACT.md's change log. `sec3: 0` — index
+	// integrity is the machinery that KEEPS the §3 tripwires observed, not one of the five §3 properties, but
+	// "not §3" is not "deletable in silence", which is why it is declared here. NOT conditional, NOT `--skip`.
+	{label: "meta-gate-membership (D0 index-integrity layer, 24TRIP-P17 residual)", want: 1,
+		run: "TestG10_EverySection3TripwireHasALine", pkg: "./gates/D0/"},
+	{label: "meta-gate-referent (D0 index-integrity layer, 24TRIP-P17 residual)", want: 1,
+		run: "TestG11_EveryTripwireDeclaresWhatItObserves", pkg: "./gates/D0/"},
+	{label: "meta-gate-carrier (D0 index-integrity layer, 24TRIP-P17 residual)", want: 1,
+		run: "TestG12_FrozenLedgerDeltaDetectorIsCarried", pkg: "./gates/D0/"},
 	{label: "worthalook-pull-only", want: 1,
 		run: "TestGWALd_PullOnly", pkg: "./gates/worthalook/"},
 	{label: "worthalook-empty-not-null", want: 1,

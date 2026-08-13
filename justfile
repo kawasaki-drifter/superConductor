@@ -235,6 +235,32 @@ tripwire:
     obs --label "finding-routing-integrity (24LEDGER-P1 meta-gate)" --want 1 \
         --run 'TestG09_CitedFindingIdsHaveLedgerRows' --pkg ./gates/D0/ \
         --teeth 'g09-cite-a-finding-with-no-row'
+    # the D0 META-GATE LAYER itself — the watchers watch each other (OPEN-FINDINGS 24TRIP-P17 residual, r119).
+    # G0.9's de-camouflage (line above, r118) closed the ONE instance and left the LAYER: G0.10 (index
+    # membership), G0.11 (index referent) and G0.12 (frozen-ledger carrier) are the meta-gates that guard the
+    # tripwire index against silent deletion, retag and repoint — and they live in gates/D0, so they were
+    # observed by NOTHING per round for the identical reason G0.9 was (the full gates/D0 package is avoided
+    # because TestG03c drives the mutant runner and temp-commits). A person deleting a tripwire's obs line AND
+    # its declaredIndex entry together (the symmetric retirement r118 recorded as an OPEN HOLE) reds G0.10 —
+    # but only if G0.10 RUNS, and nothing ran it. These three scoped `-run` selections run each meta-gate alone
+    # (TestG10/G11/G12, no TestG03c), verified tree-clean and green this pass, so the index-integrity layer is
+    # now a per-round tripwire like everything it protects. That terminates the camouflage treadmill rather
+    # than moving it up a level (why no G0.13 carrier was built — REVIEW-r118): G0.10, run per round, enforces
+    # that EVERY declared line is present in the recipe INCLUDING these three observation lines themselves, so
+    # removing any of them is caught by the run that still happens; the only silent removal left is a symmetric
+    # edit to g10's declaredIndex, which is a FROZEN-gate edit under PROMPT-REVIEW §4 + gates/D0/CONTRACT.md's
+    # change log. `sec3: 0` for all three (index integrity is machinery, not one of the five §3 properties, but
+    # "not §3" is not "deletable in silence"). Each declared in g10's declaredIndex. NOT conditional, NOT
+    # `--skip`: pure `go test`s needing no host capability.
+    obs --label "meta-gate-membership (D0 index-integrity layer, 24TRIP-P17 residual)" --want 1 \
+        --run 'TestG10_EverySection3TripwireHasALine' --pkg ./gates/D0/ \
+        --teeth 'g10-delete-a-tripwire-line'
+    obs --label "meta-gate-referent (D0 index-integrity layer, 24TRIP-P17 residual)" --want 1 \
+        --run 'TestG11_EveryTripwireDeclaresWhatItObserves' --pkg ./gates/D0/ \
+        --teeth 'g11-repoint-a-tripwire-run'
+    obs --label "meta-gate-carrier (D0 index-integrity layer, 24TRIP-P17 residual)" --want 1 \
+        --run 'TestG12_FrozenLedgerDeltaDetectorIsCarried' --pkg ./gates/D0/ \
+        --teeth 'g12-delete-the-frozen-ledger-observation'
     # worth-a-look Tier-2 list (OPEN-FINDINGS 24MUT-P2). DETERMINISTIC (boots scd, no model): pull-only and
     # empty->[] are §3-class (docs/01 §2.4 — a PULLED list with NO push/interrupt channel; an empty record
     # serves [] not a fabricated/null entry). These were PARKED below under "unreachable-per-round (LIVE)"

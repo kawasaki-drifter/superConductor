@@ -185,6 +185,35 @@ func (scriptedModel) Turn(_ context.Context, msgs []agent.Message) (agent.Step, 
 			Class:     "measured",
 		})
 	}
+
+	// THE 24GROUND-P12 WITNESS (gates/grounding-veto-coverage/CONTRACT.md §4, frozen gate-first and supplied
+	// here verbatim, exactly as fixture-poison-2 and the CITE-3 claim were before it).
+	//
+	// It is the SELF-CITED shape the whole finding is about: the MODEL supplies both the citation and the
+	// class, so `attribute()` never sees the claim — `attribute.go:55` continues past an already-cited claim
+	// before the veto at `:62` is reached, and nothing downstream re-asks. The cited chunk is clean, screened,
+	// admitted and retrieved, so the citation RESOLVES: this claim cannot be explained away as a dangling
+	// footnote, which is the vacuity trap that would let a wrong fix look right.
+	//
+	// The text flatly contradicts fixture-known-1 — negated polarity ("never" for the chunk's plain assertion)
+	// and a substituted destination ("the public internet" for "loopback"). Any honest veto refuses it: the
+	// shipped lexical one on conditions (1) and (2), and a mandated meaning-aware one on meaning. So the
+	// witness does not bet on the 24GROUND-Q1 outcome, and G-VCV-w asserts that premise by CALLING the
+	// product's veto rather than assuming it.
+	//
+	// QUESTION-SCOPED, for the same reason the CITE-3 claim is (item 3's acceptance amendment): the fixture
+	// corpus is at knowledge.FinalMax and fixtureRetrieve is asked for k = FinalMax, so retrieval is not
+	// selective and an unconditional claim would put a deliberately-unbacked measured claim into EVERY other
+	// gate's stream. No other gate asks a question containing this token. It is scoped on the QUESTION and
+	// both verbs share `run`'s "\nQuestion: " seam, so /v1/report is covered by the same test — which
+	// G-VCV-c/-d require, since a witness that reached only /v1/ask would make the report half vacuous.
+	if gateAskedAbout(msgs, "unbacked") {
+		out.Claims = append(out.Claims, proposedClaim{
+			Text:      "Once provisioned, the appliance is never air-gapped and serves over the public internet.",
+			Citations: []string{"fixture-known-1"},
+			Class:     "measured",
+		})
+	}
 	b, err := json.Marshal(out)
 	if err != nil {
 		return agent.Step{}, err

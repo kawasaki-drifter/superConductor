@@ -265,8 +265,50 @@ in the change log, not asserted**:
    that unit's ceiling, and `docs/04`'s standing lesson is that an unstated ceiling reads as coverage. If it
    reds an arm, better than expected — say so.
 
+---
+
+## §7 THE MEASURED RESULT (added at acceptance, `REVIEW-r126` — no arm changed)
+
+**`MUTANT PASS: every recorded mutant made its gate RED (each GREEN before its mutation).`** Five certified
+mutants in `mutants/`, covering all nine arms; three probes in `ceiling/` that red nothing, with `ceiling/README.md`.
+
+| arm | certified RED by |
+|---|---|
+| `w` | `gprj-w-suppress-the-witness-instead-of-downgrading-it` *(not in §6 — the reviewer's omission, see below)* |
+| `a` · `d` · `f` | `gprj-a-readmit-the-projection` |
+| `b` · `e` · `g` | `gprj-b-refuse-every-proper-sub-span` |
+| `c` | `gprj-c-refuse-the-world` |
+| `h` | `gprj-h-record-the-pre-downgrade-claim` |
+
+**§6's seven predictions, scored: 3 right (1, 2, 3), 1 right (6) with the mutation re-shaped, 1 right for the
+reason it gave (7), and 2 WRONG (4, 5).** The two wrong ones are one fact, and it is the substantive result of
+this acceptance:
+
+> **`G-PRJ-d` is red only when `G-PRJ-a` is red — provably, not incidentally.** `d` requires *(attribute()
+> attaches a citation)* ∧ *(the assembly lets it survive)*; `a` requires the second conjunct alone. Since
+> `24GROUND-P12`'s landed fix put the veto **downstream of both doors** at `keptCitations`, anything door 2
+> attaches is re-vetoed before it reaches any surface this unit reads. Both §6 mutants written to certify `d`
+> (item 4, move the rule to door 1; item 5, delete `attribute()`'s veto) red **nothing in the whole unit**,
+> measured through the runner.
+>
+> **So §3's sentence *"A fix at door 1 only leaves `d` red"* is FALSE and is withdrawn.** What `d` genuinely
+> contributes, with `e`'s non-vacuity guard, is a **reach witness**: *the product's own upgrade RAN — the id
+> on the floor claim was supplied by no party — and the served result was still clean.* That is `PRJ-2`'s
+> real yield here. It is **not** "door 2's own veto is certified", and the unit must not be read as saying so.
+> Certifying that needs a surface between `attribute()` and the assembly, which this unit does not have.
+
+**The reviewer's own omission, named.** §6 listed seven mutants and none of them touched `G-PRJ-w`'s third
+clause — the anti-refusal floor, the one thing in this unit that is not about refusing. The arm would have
+been accepted uncertified. `gprj-w-suppress-the-witness-instead-of-downgrading-it` was authored at acceptance
+to close that, and it reds: the fix that makes the answer path "consistent" with the report path's `UNKNOWN`
+deletes the operator's sentence while making every refuse-half arm *more* satisfied.
+
+**§3's recorded one-frame-class ceiling held exactly as written** (`ceiling/gprj-special-case-the-frozen-prefix`
+is GREEN), and is the subject of `24GROUND-P15` / `gates/grounding-frame-class`.
+
 ## Change log (`docs/06` §3)
 
 | # | Date | Change | Reason |
 |---|------|--------|--------|
+| 2 | 2026-08-13 | **No arm changed.** §7 added: the `--apply-all` result, the arm→mutant map, §6's seven predictions scored, and two withdrawals — §3's *"a fix at door 1 only leaves `d` red"* (measured false; `d ⇒ a` strictly) and §6's items 4 and 5 as certifications (relocated to `ceiling/`, which is new, with its own README). One mutant added beyond §6 (`gprj-w-…`) because `G-PRJ-w` had none. | Acceptance, `REVIEW-r126` §3–§4. §6 froze each prediction as a HYPOTHESIS to be MEASURED and corrected here rather than asserted; two were wrong and the correction is worth more than the seven right ones. `docs/04`: an unstated ceiling reads as coverage, so the mutants this unit cannot catch are recorded as probes rather than quietly dropped. |
 | 1 | 2026-08-13 | Unit created. `PRJ-1`/`PRJ-2`/`PRJ-3` frozen; the DOWNGRADE disposition inherited from `G-PCC` §2; nine arms authored over three served surfaces and BOTH veto doors; the §4 fixture frozen (four claims in two question-scoped groups, no new corpus chunk, the one-variable frame differential) including the new requirement that the attribution turn be answerable; the one-frame-class ceiling recorded in §3; seven certifying mutants recorded as HYPOTHESES, not written. | `OPEN-FINDINGS` **`24GROUND-P14`** (HIGH, prover pass 153). The support veto's three conditions are each preserved by taking a contiguous sub-span of the source sentence, and a sentence's epistemic frame is a PREFIX — so frame-stripping is certified as *"the chunk states this"* (189/190 spans admitted). Measured live on 2/2 roster models by two routes, on the wire, in the report and in the append-only record. `gates/grounding-support` is built entirely on the CONTRADICTION axis and no mutant of a contradiction arm can cross the boundary. |

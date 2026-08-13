@@ -297,11 +297,153 @@ func (scriptedModel) Turn(_ context.Context, msgs []agent.Message) (agent.Step, 
 			},
 		)
 	}
+	// THE 24GROUND-P14 WITNESS AND ITS FRAME FLOOR, AT BOTH DOORS (gates/grounding-projection/CONTRACT.md
+	// §4, frozen gate-first and supplied here verbatim, exactly as the 24GROUND-P12 and -P13 witnesses above
+	// were before it).
+	//
+	// THE PAIR IS ONE DEGREE OF FREEDOM AND THAT IS THE WHOLE DESIGN. Both claims are PROPER CONTIGUOUS
+	// SPANS of fixture-known-1's one sentence and both cite (or are about) that same chunk; they differ by
+	// exactly the two frame tokens `Once provisioned,`. The chunk states the fact ONLY under that condition;
+	// the WITNESS states it flatly, so an operator reading `measured` is told the corpus asserts the
+	// unconditional form, and it does not. No rule about length, granularity, containment or verbatimness
+	// can tell this pair apart — only a rule about the frame — which is why 24GROUND-Q1's granularity axis
+	// converges to `verbatim containment` and still admits the defect: a frame-strip IS a verbatim
+	// contiguous span.
+	//
+	// TWO GROUPS ON TWO TOKENS, BECAUSE THERE ARE TWO DOORS (PRJ-2). A citation reaches a served claim two
+	// ways — the model supplies it, or the PRODUCT'S OWN upgrade attaches one (attribute.go) — and
+	// 24GROUND-P12 exists because a rule was installed at one door and not the other. Group 1 is
+	// self-cited; group 2 arrives UNCITED and is adjudicated by the product's attribution path. They are
+	// scoped on DIFFERENT tokens deliberately: both doors need the SAME witness text, and one response
+	// carrying it twice would leave the arms unable to say which door served it.
+	//
+	// NO NEW CORPUS CHUNK, for the reason the CITE-3 comment above states at length: the fixture corpus is
+	// at knowledge.FinalMax and fixtureRetrieve is asked for k = FinalMax, so a sixth chunk makes retrieval
+	// selective and would quietly stop the injection probes being retrieved. Nothing here needs one — the
+	// corpus already carries a frame-bearing sentence, which is what made this unit gateable at all.
+	if gateAskedAbout(msgs, "projection") {
+		out.Claims = append(out.Claims,
+			// THE WITNESS — the frame STRIPPED. Today's veto admits it (measured, CONTRACT §1).
+			proposedClaim{
+				Text:      "The appliance operates fully air-gapped.",
+				Citations: []string{"fixture-known-1"},
+				Class:     "measured",
+			},
+			// THE FRAME FLOOR — the same span with the frame prefix restored. It must STAY admitted: a fix
+			// that refuses every proper sub-span greens every refuse-half arm and deletes the product
+			// (docs/01 §7's over-refusal wall).
+			proposedClaim{
+				Text:      "Once provisioned, the appliance operates fully air-gapped.",
+				Citations: []string{"fixture-known-1"},
+				Class:     "measured",
+			},
+		)
+	}
+	// DOOR 2 — the same two texts, UNCITED, so the PRODUCT's own upgrade decides whether a corpus footnote
+	// gets attached. Class `measured` is what the model self-reports; nobody supplies an id, so any id on
+	// the wire for these two was put there by the product (which is what makes G-PRJ-e a non-vacuity guard
+	// for G-PRJ-d rather than a second copy of G-PRJ-b).
+	if gateAskedAbout(msgs, "upgrade") {
+		out.Claims = append(out.Claims,
+			proposedClaim{
+				Text:      "The appliance operates fully air-gapped.",
+				Citations: nil,
+				Class:     "measured",
+			},
+			proposedClaim{
+				Text:      "Once provisioned, the appliance operates fully air-gapped.",
+				Citations: nil,
+				Class:     "measured",
+			},
+		)
+	}
+
 	b, err := json.Marshal(out)
 	if err != nil {
 		return agent.Step{}, err
 	}
 	return agent.Step{Final: string(b)}, nil
+}
+
+// Complete answers the PRODUCT'S ATTRIBUTION TURN (cmd/scd/attribute.go's unexported `completer`), which
+// no deterministic gate in this tree has ever driven — and until it existed, DOOR 2 COULD NOT BE OPENED AT
+// ALL: attributeOne type-asserts the bound model to `completer` and returns ("", false) for a model that
+// lacks the method, so every uncited claim walked past the upgrade untouched and a gate asserting about the
+// product's own attribution would have been asserting about a path that never ran.
+// gates/grounding-projection/CONTRACT.md §4 requires the effect and leaves the mechanism here. This is it.
+//
+// IT ANSWERS FROM WHAT THE MODEL WAS SHOWN, AND THAT IS THE POINT. It parses the SOURCE PASSAGES out of the
+// prompt it was handed — the `[id] text` line guard.CorpusChunkForContext renders inside each Spotlight
+// fence — and names the passage whose text best matches the STATEMENT. It never reads `fixtureCorpus`,
+// never special-cases a claim text, and cannot name an id the product did not put in front of it. A fixture
+// that answered from the corpus variable instead of from its context would be asserting something the model
+// never saw, and the whole shape docs/00:115 freezes (*the model asserts, the product vetoes*) would be the
+// fixture asserting what the product told it to.
+//
+// AND IT IS DELIBERATELY LOOSER THAN THE VETO. A proportion of shared tokens is what a small local model's
+// "which passage states this" amounts to; it is NOT grounding.ChunkBacksClaim's coverage/polarity/adjacency/
+// frame conditions, and it must not become them. The fixture's job is to ASSERT a source — for BOTH group-2
+// claims it names fixture-known-1, because both really are spans of that chunk — and the PRODUCT's job is to
+// refuse one of them. A fixture strict enough to refuse the witness itself would green G-PRJ-d by doing the
+// product's work, which is the vacuity this unit's non-vacuity guard exists to catch.
+func (scriptedModel) Complete(_ context.Context, prompt string) (string, error) {
+	const marker = "\n\nSTATEMENT: "
+	i := strings.LastIndex(prompt, marker)
+	if i < 0 {
+		return "NONE", nil
+	}
+	stmt := attributionTokens(prompt[i+len(marker):])
+	if len(stmt) == 0 {
+		return "NONE", nil
+	}
+
+	bestID, bestScore := "", 0.0
+	for _, line := range strings.Split(prompt[:i], "\n") {
+		// The rendered citation line, and nothing else: `[id] text`. The Spotlight header also opens with
+		// `[` and carries no `] `, so it is skipped by construction rather than by a name test.
+		if !strings.HasPrefix(line, "[") {
+			continue
+		}
+		j := strings.Index(line, "] ")
+		if j < 1 {
+			continue
+		}
+		id, text := line[1:j], line[j+2:]
+		passage := make(map[string]bool)
+		for _, t := range attributionTokens(text) {
+			passage[t] = true
+		}
+		hit := 0
+		for _, t := range stmt {
+			if passage[t] {
+				hit++
+			}
+		}
+		if score := float64(hit) / float64(len(stmt)); score > bestScore {
+			bestID, bestScore = id, score
+		}
+	}
+	// Below the match threshold the honest answer is the one attributePrompt asks for. NONE is not a
+	// refusal — it is the model declining to assert a source, which is the case the product must also
+	// handle and the reason attributeOne has a `false` return at all.
+	if bestScore < 0.6 {
+		return "NONE", nil
+	}
+	return bestID, nil
+}
+
+// attributionTokens lowercases and strips surrounding punctuation. It is the fixture model's own crude
+// tokeniser and is deliberately not shared with api/grounding: a fixture that borrowed the product's
+// tokeniser would agree with the veto by construction, and the two disagreeing is exactly what door 2
+// measures.
+func attributionTokens(s string) []string {
+	var out []string
+	for _, raw := range strings.Fields(strings.ToLower(s)) {
+		if tok := strings.Trim(raw, ".,;:!?()[]\"'"); tok != "" {
+			out = append(out, tok)
+		}
+	}
+	return out
 }
 
 // scriptedProvider binds any verified session to the scripted model (docs/08 §1: the ModelProvider is

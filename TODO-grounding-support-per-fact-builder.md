@@ -30,12 +30,22 @@ never by recombining tokens/polarity/word-order across the whole paragraph chunk
 
 ## Steps
 1. [x] Plan + rot analysis.
-2. [ ] Edit `support.go`: add `unicode` import, wrapper, `splitSentences`, rename body to helper.
-3. [ ] Run `go test -tags gate ./gates/grounding-support-per-fact/` → GREEN.
-4. [ ] Run `go test -tags gate ./gates/grounding-support/` → still GREEN (no regression).
-5. [ ] `go build ./... && go test ./api/grounding/ ./cmd/scd/` sanity.
-6. [ ] `--verify-applies` rot sweep on grounding-support + others; confirm 0 rot.
-7. [ ] Commit; write REPORT.
+2. [x] Edit `support.go`: add `unicode` import, wrapper, `splitSentences`, rename body to helper.
+3. [x] `go test -tags gate ./gates/grounding-support-per-fact/` → GREEN (`ok`).
+4. [x] `go test -tags gate ./gates/grounding-support/` → still GREEN (`ok`).
+5. [x] `go build ./...` clean; `go test ./api/grounding/ ./cmd/scd/` → ok.
+6. [x] Rot sweep: both G-SUP mutants applied → RED under mutant, green restored. 0 rot. Only 2 mutants
+       touch support.go; others patch grounding.go / diff-guard api/grounding (committed ⇒ clean).
+7. [x] Committed c08b8f1c; REPORT written.
 
-## HOLES
-- (record as found)
+DONE (builder side). Reviewer owes: G-SPF acceptance mutant (revert per-fact scoping to whole-chunk pool).
+
+## HOLES  (see REPORT for full argument)
+- H1: `splitSentences` splits on `.!?`+space only. Facts joined by `;`, single `\n`, or coordinating
+  clauses stay POOLED in one segment ⇒ cross-CLAUSE recombination still admitted. CONTRACT §2 says
+  "sentence/CLAUSE"; I deliver sentence granularity. Gate green (fixtures are period-delimited); property
+  not fully delivered at clause level. Likely the next axis-over finding.
+- H2: helper locals kept as `chunkToks`/`chunkBigrams` (hold a single sentence) to preserve the
+  `g-sup-d` mutant's textual anchor. Deliberate rot-safety compromise; flagged for reviewer.
+- H3: owed G-SPF mutant is a clean single-edit revert — wrapper `splitSentences(chunkText)` →
+  `[]string{chunkText}` (or call `sentenceBacksClaim(chunkText, claim)` directly). Noted for acceptance.

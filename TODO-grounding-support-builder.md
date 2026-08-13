@@ -35,7 +35,7 @@ The gate drives the seam over six measured pairs:
 4. [x] Run gate: `go test -tags gate -run TestGSUP -count=1 ./gates/grounding-support/` → GREEN.
 5. [x] Prove each check bites: temporarily break my own veto (a self-test), confirm the right arm reds.
 6. [x] `go build ./...` clean; `go test ./api/grounding/ ./cmd/scd/` green.
-7. [ ] Report + HOLES.
+7. [x] Report + HOLES.
 
 ## HOLES
 - (to fill) morphology/synonymy: exact-token coverage refuses tense/synonym paraphrase — conservative,

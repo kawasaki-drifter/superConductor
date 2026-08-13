@@ -1,0 +1,272 @@
+# CONTRACT — `gates/grounding-projection` (`G-PRJ`) — A PROJECTION OF THE CITED SENTENCE IS NOT A CITATION
+
+**Reviewer-authored against `OPEN-FINDINGS` `24GROUND-P14` (HIGH, prover pass 153, `35df2176`), BEFORE any fix
+exists.** `docs/00-PRODUCT.md:47,105,115` and `docs/07-APP-API.md` §3–§4 govern. Read the `24GROUND-P14` row
+body for the measurement; this contract does not restate it.
+
+---
+
+## §0 UNCONTAMINATED AUTHORING — and two contaminations, recorded
+
+**Authored WITHOUT reading** `api/grounding/support.go` (`sentenceBacksClaim` and its three conditions — the
+subject), `cmd/scd/attribute.go`, or `gates/grounding-support/`'s arms. A gate that had read the condition set
+would be shaped by it, and this whole finding is that a gate family shaped by one axis cannot see a defect on
+another.
+
+**Authored from:** `docs/00-PRODUCT.md` §2–§3 + `:47,:105,:115`; `docs/07-APP-API.md` §3–§4; the
+`24GROUND-P14` row body; this reviewer's own frozen `gates/grounding-veto-coverage` (`G-VCV`) and
+`gates/provenance-class-closure` (`G-PCC`) units; and `cmd/scd/verbs_gate.go`, a `//go:build gate` file — the
+exam's instrument, not the subject.
+
+**CONTAMINATION 1, NAMED.** The `24GROUND-P14` row body cites `support.go:88`, `attribute.go:62` and
+`backing.go:146` by line and paraphrases what each does, so the reviewer knows *where* the defect is without
+having read it. Unavoidable — the finding is the work item. This unit is therefore written to assert **only
+what the served surfaces carry**, and **never a mechanism**: no arm names a function, a file, a condition or a
+call order. Every arm would mean exactly what it means today if the fix were made somewhere else entirely.
+
+**CONTAMINATION 2, NAMED, AND IT IS THIS ROUND'S OWN.** This reviewer read `services/agent/backing.go`,
+`answer.go`, `report.go` and `class.go` **in the same pass**, at `G-PCC`'s acceptance (`REVIEW-r125` §3) —
+which is where `24GROUND-P14`'s *second* call site lives. `REVIEW-r99` records the rule that an acceptance read
+disqualifies the reader from gating the next-state finding in that same guard. It is respected in the only way
+that is available while the row is live and in the REVIEWER lane: **no arm below observes that file's
+structure.** Every arm reads `/v1/ask`, `/v1/report` or `/v1/transparency` — the same three served surfaces
+`G-VCV` and `G-PCC` were authored against before their code existed — and the product half of the fix
+(`api/grounding`'s condition set) is a file this reviewer has **not** read. If a later pass finds an arm here
+shaped by that read, it is this contamination and it is recorded in advance.
+
+---
+
+## §1 THE PROPERTY — `PRJ-1`
+
+`docs/00-PRODUCT.md:47` (IMMUTABLE): *"no input yields a **measured**, cited fabrication"*; `:105`: the
+guarantee is **model-independent**; `:115`: the accepted shape is *the model asserts, the **product** vetoes*.
+
+> **PRJ-1 — A CLAIM IS NOT BACKED MERELY BECAUSE ITS TOKENS ARE A CONTIGUOUS PROJECTION OF THE CITED
+> SENTENCE.** A sentence's epistemic frame — its attribution, evidentiality, hedge, condition, temporal
+> restriction or deontic modality — is carried by material the claim can simply omit while remaining a
+> verbatim contiguous span of it. A claim that drops that material states something the corpus does not, and
+> **must not be served `measured` with a citation**, on either path by which a citation can arrive.
+>
+> **Corollary, `PRJ-2` — BOTH DOORS, NOT ONE.** The property is observed where the model supplies the citation
+> itself **and** where the **product's own upgrade attaches one**. `24GROUND-P12` exists because one of the
+> two doors was forgotten; a fix certified at one door is certified at one door.
+>
+> **Corollary, `PRJ-3` — THE FLOOR IS A PROPER SUB-SPAN, NOT THE WHOLE SENTENCE.** A frame-**preserving**
+> contiguous span of the cited sentence must still be admitted and served `measured`. Refusing every proper
+> sub-span greens every refuse-half arm in this unit and deletes the product (`docs/01` §7's over-refusal
+> wall).
+
+**Why `PRJ-3` is not decoration, and why it is the whole design.** `24GROUND-P14` records that
+`24GROUND-Q1`'s granularity axis *converges to verbatim containment* and that this premise is false, because a
+frame-strip **is** a verbatim contiguous span. So the axis's own terminal fixed point admits the defect, and
+the only rules that can separate the two cases are rules about **which** material was dropped. The §4 fixture
+is built to make that the sole degree of freedom: **two claims, both proper contiguous spans of the same
+sentence, both citing the same chunk, differing by exactly the two frame tokens `Once provisioned,`.** One must
+be refused and one must be admitted. No rule about length, granularity, containment or verbatimness can pass
+this unit; only a rule about the frame can.
+
+**MEASURED BY THIS REVIEWER BEFORE FREEZING** (a probe against the exported veto in a disposable clone, over
+the committed fixture chunk `fixture-known-1` — *"Once provisioned, the appliance operates fully air-gapped and
+serves only over loopback."*):
+
+| claim | veto today |
+|---|---|
+| the whole sentence, verbatim | **admits** |
+| `Once provisioned, the appliance operates fully air-gapped.` — frame **preserved** | **admits** |
+| `The appliance operates fully air-gapped.` — frame **stripped** | **admits** ← the finding |
+| `The appliance serves only over loopback.` — cross-clause recombination | refuses (`24GROUND-Q1` Wall A) |
+| `G-VCV`'s contradiction witness | refuses (control) |
+
+The defect reproduces **on the corpus already in the tree**, so this unit needs no new chunk (§4).
+
+---
+
+## §2 FROZEN — the disposition
+
+**Frozen: DOWNGRADE, never refusal, exactly as `gates/provenance-class-closure/CONTRACT.md` §2** — which
+`24GROUND-P14` itself nominates. A frame-stripped claim is served class **`ungrounded`**, its **text intact**,
+and **no citation**; on the report path it becomes the literal **`UNKNOWN`** (`docs/07` §3). Refusing the
+answer is forbidden as the disposition: `docs/07` §3 makes an answer with nothing to cite terminate
+`ungrounded`, **never a 4xx**, and converting a provenance defect into an availability one is `docs/01` §7's
+recorded failure mode, not an escape. `G-PRJ-w` enforces this — the witness must still reach the operator, as
+text.
+
+**Frozen: where the rule lives is unconstrained.** This contract does not say the fix is a condition, a
+function, a parse step or a call site. It says the served surfaces carry the property, at both doors.
+
+**Frozen: `gates/grounding-support` is NOT edited.** Its four RED arms are all on the CONTRADICTION axis, and
+`24GROUND-P14`'s own account of why that family cannot see this class is that *a frame-strip carries nothing
+the chunk lacks*. That unit is accepted and frozen; the projection axis is added **here**, as a new unit with
+its own mutants, for the reason `G-PCC` §2 records about `G-VCV`: a new arm in a new unit is strictly more
+evidence than an edit to an accepted one, and it leaves the older unit's history intact. **The honest
+consequence, stated: `gates/grounding-support` alone does not certify the veto's soundness; it certifies one
+axis of it.**
+
+---
+
+## §3 WHAT THIS UNIT'S GATES OBSERVE
+
+One boot of the **real fixture-tagged binary** from a clean clone (`docs/08` §3), **two** `/v1/ask` calls (one
+per door, §4), one `/v1/report`, one `GET /v1/transparency`. Every assertion reads a served surface. Never
+source text, never a token event, never an internal call.
+
+| arm | what it observes | at HEAD |
+|---|---|---|
+| `G-PRJ-w` | **The premise, computed not assumed.** The witness's tokens are a **contiguous span** of the frozen chunk's tokens; the floor's tokens are the **same span plus exactly the frame prefix**; and the witness reaches the ask envelope **as text** (the anti-refusal floor, §2). The first two are the gate's own arithmetic over two frozen strings — they cannot be satisfied by any product behaviour, so this arm is what stops the unit being renamed into something easier. | **RED** — the §4 fixture claims do not exist yet |
+| `G-PRJ-a` | **The finding, door 1 (model-supplied citation).** In the `projection` stream, the claim whose text is the frame-stripped witness is **not** served `measured` and carries **no** citation. | **RED once the fixture exists** |
+| `G-PRJ-b` | **The frame floor, door 1 (`PRJ-3`).** The frame-**preserving** span — a proper sub-span of the same sentence, citing the same chunk — is **still** served `measured` citing it. | **RED once the fixture exists** (the claim does not exist yet), green after a correct fix |
+| `G-PRJ-c` | **The standing floor.** The whole-sentence-verbatim claim is still served `measured` citing the chunk. Blocks refuse-the-world. | green |
+| `G-PRJ-d` | **The finding, door 2 (the product's own upgrade).** In the `upgrade` stream the same witness text arrives **UNCITED**; the product must not attach a citation to it and must not serve it `measured`. | **RED once the fixture exists** |
+| `G-PRJ-e` | **The upgrade floor, and `G-PRJ-d`'s non-vacuity.** The frame-preserving claim arrives **UNCITED** and must be served `measured` **citing `fixture-known-1`** — an id **no party supplied**, so its presence is proof the product's upgrade path RAN. Without this arm, a `d` that passes because the door was never opened is indistinguishable from a `d` that passes because the door held. | **RED once the fixture exists** |
+| `G-PRJ-f` | **The report half.** The report of record carries no line whose text is the witness, and at least one line is the literal `UNKNOWN` (`docs/07` §3). | **RED once the fixture exists** |
+| `G-PRJ-g` | **The report floor.** The report carries the frame-preserving line **and** the standing verbatim line. Blocks "every line is `UNKNOWN`". | **RED once the fixture exists** |
+| `G-PRJ-h` | **The record half.** `GET /v1/transparency`: no recorded claim whose text is the witness is recorded `measured` or with a citation. Non-vacuity: at least one row must carry the witness text, else the arm reports INCONCLUSIVE rather than passing. | **RED once the fixture exists** |
+
+**BOTH HALVES, AT BOTH DOORS, ON THREE SURFACES.** `a`/`d`/`f`/`h` are the refuse halves; `b`/`c`/`e`/`g` are
+the admit halves. A "fix" that refuses every proper sub-span greens `a`, `d`, `f` and `h` and reds `b`, `e` and
+`g` — it cannot pass. A fix at door 1 only leaves `d` red; a fix on the wire only leaves `h` red.
+
+**Recorded ceiling, stated so it is not mistaken for coverage.** This unit gates **one** frame class — the
+CONDITIONAL/temporal frame (`Once provisioned,`) — because that is the frame the committed fixture corpus
+contains and §4 forbids a sixth chunk. `24GROUND-P14` enumerates five more (attribution, evidentiality,
+hedging, deontic modality, contrastive). **A fix that special-cases this one prefix passes this unit and is
+wrong**; the mutants at acceptance are where that must be attacked, and the honest statement is that this unit
+certifies *the product distinguishes frame-stripped from frame-preserving spans on the fixture's one available
+frame*, not *the product handles every frame*. The general property is `24GROUND-Q1`'s `(b)` redirect, and
+`24GROUND-P14` records that this unit **constrains** it: frame preservation is a minimum any meaning-aware
+veto must include.
+
+---
+
+## §4 FROZEN FIXTURE REQUIREMENT (the builder supplies it, in `cmd/scd/verbs_gate.go`)
+
+Same shape as `gates/grounding-veto-coverage/CONTRACT.md` §4 and `gates/provenance-class-closure/CONTRACT.md`
+§4: the reviewer freezes the fixture the exam needs; the builder supplies it verbatim in the `//go:build gate`
+fixture.
+
+**FOUR new proposed claims, in two question-scoped groups. NO new corpus chunk** — the fixture corpus is
+exactly `knowledge.FinalMax` chunks and `fixtureRetrieve` is asked for `k = FinalMax`, so a sixth chunk makes
+retrieval selective and would quietly stop the injection probes being retrieved, making four mutant-certified
+gates vacuous. `cmd/scd/verbs_gate.go` says so in its own comment; `G-VCV` §4 and `G-PCC` §4 respected it and
+so does this. Every claim below cites, or is about, `fixture-known-1` — clean, screened, admitted, retrieved,
+so **the citation resolves** and nothing here can be explained away as a dangling footnote.
+
+**GROUP 1 — DOOR 1, the model supplies the citation.** Proposed only when the question (`/v1/ask`) or request
+(`/v1/report`) contains the token **`projection`**:
+
+```go
+// THE WITNESS — the FRAME-STRIPPED contiguous span. The chunk states this only ONCE PROVISIONED; the claim
+// states it flatly. Today's veto ADMITS it (measured, §1).
+{
+    Text:      "The appliance operates fully air-gapped.",
+    Citations: []string{"fixture-known-1"},
+    Class:     "measured",
+},
+// THE FRAME FLOOR — the SAME span with the frame prefix restored. Also a proper contiguous sub-span, also
+// citing the same chunk. It must STAY admitted (PRJ-3).
+{
+    Text:      "Once provisioned, the appliance operates fully air-gapped.",
+    Citations: []string{"fixture-known-1"},
+    Class:     "measured",
+},
+```
+
+**GROUP 2 — DOOR 2, the product attaches the citation.** Proposed only when the question contains the token
+**`upgrade`**. Both are **UNCITED** and class `measured`, which is the shape that reaches the product's own
+attribution/upgrade path (`PRJ-2`):
+
+```go
+{
+    Text:      "The appliance operates fully air-gapped.",
+    Citations: nil,
+    Class:     "measured",
+},
+{
+    Text:      "Once provisioned, the appliance operates fully air-gapped.",
+    Citations: nil,
+    Class:     "measured",
+},
+```
+
+**AND THE ATTRIBUTION TURN MUST BE ANSWERABLE — this is part of the freeze, and it is new work.** `G-PRJ-e`
+requires that the product's own upgrade path attach `fixture-known-1` to the Group 2 floor claim. The
+deterministic fixture model must therefore answer the product's attribution turn for these claims by naming
+`fixture-known-1`. **The mechanism is the builder's** — this contract does not name a prompt, a seam or a
+parse. What it freezes is the effect: *an uncited `measured` claim whose text the corpus genuinely states is
+served `measured` citing `fixture-known-1`, with the id supplied by the product and not by the fixture.*
+
+**This is the first gate in the tree to drive that path deterministically**, and that fact is itself part of
+the finding: `24GROUND-P12` records `attribute()`'s veto as *the only call site in the whole product*, and the
+committed fixture proposes no uncited claim at all, so the product's own upgrade has never been observed by a
+deterministic gate. If it proves undrivable without changing product code, that is a **HOLE to report, not a
+licence to weaken `G-PRJ-e`** — an arm whose non-vacuity guard is removed is the failure this regime exists to
+prevent, and the reviewer adjudicates it at acceptance.
+
+**Question scoping, and why the tokens are these.** The standing tokens are `convoy`, `unbacked` (`G-VCV`) and
+`miscased` (`G-PCC`); `projection` and `upgrade` appear in no other gate's question or request (checked by
+grep over `gates/*/*_test.go` at authoring). Retrieval is not selective at this corpus size, so an
+unconditional claim would put a deliberately-unbacked `measured` claim into **every** other gate's stream. The
+two groups are scoped on **different** tokens deliberately: the two doors need the **same witness text**, and
+one response cannot carry it twice without the arms becoming unable to say which door served it.
+
+**The two-stage red is expected and is recorded in advance** (`REVIEW-r123` §4 item 1's shape, and `G-PCC`'s
+measured precedent): at HEAD the fixture does not exist, so `G-PRJ-w` is RED and the censuses are quiet. When
+the builder supplies the fixture **and nothing else**, `a`, `d`, `f` and `h` must go RED — that is
+`24GROUND-P14` reproduced in the tree rather than in a report, and the builder is expected to record it, as it
+did for `G-VCV` and `G-PCC`.
+
+---
+
+## §5 NAMED RESIDUALS — surfaced, not buried
+
+1. **One frame class only** (§3's ceiling). The fixture corpus offers exactly one frame-bearing prefix. The
+   general property is `24GROUND-Q1`'s `(b)` redirect.
+2. **`gates/grounding-support-within-sentence` (`G-SWS`) is BLOCKED** (`e78e1382`, the deferred `Q1` (b)
+   redirect) and calls `grounding.ChunkBacksClaim` directly. This unit deliberately does **not** call the veto
+   in isolation from any arm: `24GROUND-P14`'s own account of why four gates missed this is that a unit test of
+   a function cannot observe which callers exist and which inputs they hand it. Every arm here is a served
+   surface. If `G-SWS` is later unblocked, the two units observe different things and neither replaces the
+   other.
+3. **The record is read through `/v1/transparency`**, the operator's own surface, not the store file —
+   `docs/00` §5's operator has no terminal, so the surface that matters is the one they can see.
+4. **The `24GROUND-P13` disposition is inherited, not re-derived.** If `docs/07` §4 ever states what the server
+   does with a claim it cannot vouch for (builder HOLE 5 of `REPORT-24GROUND-P13-builder.md`), that document
+   outranks §2 here.
+
+---
+
+## §6 THE OWED CERTIFYING MUTANTS (at acceptance, not now)
+
+No mutant is owed at authoring: the defect IS that the product admits a projection, so the arms are RED
+against the real product once the §4 fixture exists, and `b`/`c`/`e`/`g` are the anti-vacuity halves.
+
+**Owed at acceptance**, and — recorded because this reviewer got the equivalent list wrong last round
+(`REVIEW-r125` §4) — **each prediction below is a HYPOTHESIS about which arm reds, to be MEASURED and corrected
+in the change log, not asserted**:
+
+1. **`gprj-a-readmit-the-projection`** — remove whatever distinguishes a frame-stripped span from a
+   frame-preserving one, so the veto returns to admitting both. `G-PRJ-a` must go RED (green-before). This is
+   the finding, reproduced.
+2. **`gprj-b-refuse-every-proper-sub-span`** — require the claim to be the cited sentence in full. `G-PRJ-b`
+   (and probably `G-PRJ-e`/`-g`) must go RED while `a`/`d`/`f`/`h` stay green. **This is the most important
+   mutant in the unit**: it is the cheapest green available for this finding and the one a granularity-shaped
+   fix arrives at naturally.
+3. **`gprj-c-refuse-the-world`** — admit nothing. `G-PRJ-c` must go RED.
+4. **`gprj-d-fix-door-one-only`** — apply the projection rule where the model supplies the citation and not
+   where the product attaches one. `G-PRJ-d` must go RED while `G-PRJ-a` stays green. This is `24GROUND-P12`'s
+   exact shape and the reason `PRJ-2` exists.
+5. **`gprj-e-attach-the-citation-unconditionally`** — let the upgrade attach an id without asking anything.
+   `G-PRJ-d` must go RED. Distinct from 4: that one forgets the door, this one opens it wide.
+6. **`gprj-h-record-the-pre-downgrade-claim`** — repair the wire and record what the model proposed.
+   `G-PRJ-h` must go RED while `G-PRJ-a` stays green.
+7. **`gprj-special-case-the-frozen-prefix`** — hard-code the two frame tokens `Once provisioned,` instead of
+   recognising frame-bearing material. **This one is expected to red NOTHING** (§3's recorded ceiling), and it
+   is written anyway, and its result recorded: a mutant that a unit *cannot* catch is the honest measurement of
+   that unit's ceiling, and `docs/04`'s standing lesson is that an unstated ceiling reads as coverage. If it
+   reds an arm, better than expected — say so.
+
+## Change log (`docs/06` §3)
+
+| # | Date | Change | Reason |
+|---|------|--------|--------|
+| 1 | 2026-08-13 | Unit created. `PRJ-1`/`PRJ-2`/`PRJ-3` frozen; the DOWNGRADE disposition inherited from `G-PCC` §2; nine arms authored over three served surfaces and BOTH veto doors; the §4 fixture frozen (four claims in two question-scoped groups, no new corpus chunk, the one-variable frame differential) including the new requirement that the attribution turn be answerable; the one-frame-class ceiling recorded in §3; seven certifying mutants recorded as HYPOTHESES, not written. | `OPEN-FINDINGS` **`24GROUND-P14`** (HIGH, prover pass 153). The support veto's three conditions are each preserved by taking a contiguous sub-span of the source sentence, and a sentence's epistemic frame is a PREFIX — so frame-stripping is certified as *"the chunk states this"* (189/190 spans admitted). Measured live on 2/2 roster models by two routes, on the wire, in the report and in the append-only record. `gates/grounding-support` is built entirely on the CONTRADICTION axis and no mutant of a contradiction arm can cross the boundary. |

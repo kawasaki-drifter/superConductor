@@ -213,19 +213,34 @@ against the real product once the §4 fixture exists, and `c`/`e` are the anti-v
 
 1. **`gpcc-a-restore-the-raw-class-cast`** — remove the canonicalisation and let the model's class token
    through as it stands. `G-PCC-a` must go RED (green-before). This is the finding, reproduced.
-2. **`gpcc-b-select-on-class-equals-measured`** — make the product's own citation-survival rule select on
-   `class == measured` again while leaving the class canonicalisation in place, i.e. re-open the seam
-   `PCC-2` closes. `G-PCC-b` must go RED. This is the arm that proves the corrected selector is load-bearing
-   and not a restatement of `G-VCV-a`.
-3. **`gpcc-c-canonicalise-everything-to-ungrounded`** — close the set by refusing the world. `G-PCC-c` and
-   `G-PCC-e` must go RED. This proves the fix discriminates (`docs/01` §7 over-refusal).
+2. ~~**`gpcc-b-select-on-class-equals-measured`**~~ — **WITHDRAWN AT ACCEPTANCE, MEASURED (change log 2).**
+   As worded it cannot red `G-PCC-b`: with the class canonicalisation left in place the witness is served
+   `ungrounded`, and §3's recorded ceiling exempts canonical non-`measured` classes from the backing check, so
+   `b` passes it by design. The mutation is a good one and it reds the **report** half — it is written as
+   **`gpcc-d-let-the-citation-survive-an-unrecognised-class`**. `G-PCC-b`'s certifying mutant is
+   **`gpcc-b-restore-the-citation-under-an-unrecognised-class`** (the whole closure gap, so the witness is
+   served with its footnote under a token the product never recognised — the state prover pass 152 measured).
+3. **`gpcc-c-canonicalise-everything-to-ungrounded`** — close the set by refusing the world. `G-PCC-c` must go
+   RED. This proves the fix discriminates (`docs/01` §7 over-refusal). **§6 as authored also predicted
+   `G-PCC-e`; measured, it does not** (change log 3) — the report keeps the text of any line whose citation
+   survives, whatever class it is served under, so the report floor cannot see a collapse of the served class.
+   `G-PCC-e` gets its own mutant instead: **`gpcc-e-report-every-line-is-UNKNOWN`**.
 4. **`gpcc-f-record-the-model-class`** — close the set on the wire but write the model's own token to the
    record. `G-PCC-f` must go RED while `G-PCC-a` stays green. This proves the record half is not decoration —
    and it is the exact shape `24GROUND-P13` measured (`WIRE class="Measured"` / `RECORD body Class="Measured"`
    disagreeing with each other and with the envelope).
+5. **`gpcc-w-delete-the-unrecognised-claim-text`** — added at acceptance (change log 4). Serve LESS instead of
+   downgrading: the claim's text is deleted rather than kept. Every refuse-half arm goes green under it, which
+   is exactly why `G-PCC-w`'s anti-refusal half needed a mutant of its own rather than an assumption.
+
+**ALL SEVEN ARMS ARE CERTIFIED. Measured, `REVIEW-r125` §3:** `sh scripts/mutants.sh --apply-all
+gates/provenance-class-closure` → **7/7 RED, each GREEN before its mutation.**
 
 ## Change log (`docs/06` §3)
 
 | # | Date | Change | Reason |
 |---|------|--------|--------|
+| 4 | 2026-08-13 | **Two mutants added beyond §6's four, at acceptance** (`REVIEW-r125` §3): `gpcc-e-report-every-line-is-UNKNOWN` and `gpcc-w-delete-the-unrecognised-claim-text`. §6 is a list of what is OWED, not a ceiling; adding evidence at acceptance is not the "adding a gate at acceptance" exception. | Rows 2 and 3 left `G-PCC-e` and `G-PCC-w` as arms no mutation had ever made red — the control-arm-that-cannot-fail failure mode `REVIEW-r107` names and `scripts/mutants.sh --verify-coverage` exists to refuse. Both new mutants are real shippable defects: the report path refusing the world, and the answer path deleting a claim it cannot vouch for instead of downgrading it (which §2 item 1 froze against BEFORE the fix existed, precisely so it could not be traded away later). |
+| 3 | 2026-08-13 | **§6 item 3's prediction corrected: `gpcc-c` reds `G-PCC-c` ONLY, not `G-PCC-e`.** Measured by the builder (`REPORT-24GROUND-P13-builder.md` §4) and re-measured by the reviewer at acceptance. No arm changed. | `G-PCC-e` asserts only that the backed line's TEXT survives, and the report keeps the text of any line whose citation survives whatever its class — so the report floor is structurally blind to a collapse of the SERVED class. The prediction over-claimed the arm's reach; the correction is recorded rather than the arm quietly re-scoped. |
+| 2 | 2026-08-13 | **§6 item 2 WITHDRAWN as unavailable-as-worded and replaced.** `G-PCC-b`'s certifying mutant is now `gpcc-b-restore-the-citation-under-an-unrecognised-class`; item 2's own mutation is retained under the arm it actually certifies, `gpcc-d-let-the-citation-survive-an-unrecognised-class`. | The builder measured it first (`REPORT-24GROUND-P13-builder.md` §4, HOLE 1) and the reviewer re-measured it: with the class canonicalisation left standing the witness is served `ungrounded` carrying its citation, and §3's recorded ceiling exempts canonical non-`measured` classes from the backing check — so `G-PCC-b` passes it BY DESIGN and `G-PCC-d` reds instead. **The reviewer wrote a prediction about its own gate's reach and was wrong, in the same contract that names "a census with a selector the defect can satisfy" as the defect.** The distinctness item 2 wanted is measured directly instead (`REVIEW-r125` §3): under the replacement, `gates/grounding-veto-coverage` runs **GREEN** while `G-PCC-b` is **RED**. |
 | 1 | 2026-08-13 | Unit created. `PCC-1`/`PCC-2` frozen; the DOWNGRADE disposition frozen (§2) against the refusal alternative the finding left open; `G-PCC-w/a/b/c/d/e/f` authored against the real fixture-tagged binary over three served surfaces; the §4 fixture requirement frozen (two claims, no new chunk, the one-capital-letter differential against `G-VCV` §4); four certifying mutants recorded, not written; the decision NOT to edit `G-VCV-a`'s frozen selector recorded with its consequence (§2). | `OPEN-FINDINGS` **`24GROUND-P13`** (MED, prover pass 152). The closed provenance class set is closed by the inference engine's response-schema `enum`, not by the product's algebra: a per-claim class is validated nowhere, so one non-canonical token skips both the `24GROUND-P12` support veto and the `24GROUND-P1` uncited-measured downgrade and reaches the wire and the append-only record carrying a corpus citation. `docs/00:105` records the guarantee as model-independent; today it is engine-dependent. |

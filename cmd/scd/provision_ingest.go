@@ -79,7 +79,23 @@ func (s *server) handleProvisionIngest(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	ingestSh := filepath.Join("scripts", "ingest.sh")
+	// OPEN-FINDINGS 24PROV-P6 (HIGH), gates/provision-owns-its-ingestor. WHAT STOOD HERE was
+	// `filepath.Join("scripts", "ingest.sh")` — a RELATIVE path, resolved against the process CWD. Under
+	// `just run` the CWD is the repo root, so it resolved; but a launchd-spawned field box has CWD=/
+	// (measured, prover pass 125), so the box docs/00 §1 says provisions itself could not find its own
+	// provisioner (`/bin/bash: scripts/ingest.sh: No such file or directory`, exit 127) — nor perform the
+	// re-provision remedy it names to an operator with no terminal (docs/00 §5). The seam is not a file the
+	// appliance happens to be standing next to; it is a thing the appliance OWNS. So it travels inside this
+	// binary (embedded_ingestor.go) and is materialised, per ingest, into a private dir this process owns —
+	// resolution no longer depends on where the daemon stands or from what install location it runs.
+	ingestorRoot, cleanupIngestor, err := extractBundledIngestor()
+	if err != nil {
+		log.Printf("scd: provision/ingest REFUSED — the appliance could not materialise its own embedded ingestion program: %v", err)
+		http.Error(w, "ingest refused: the appliance could not materialise its embedded ingestion program: "+err.Error(), http.StatusInternalServerError)
+		return
+	}
+	defer cleanupIngestor()
+	ingestSh := filepath.Join(ingestorRoot, "scripts", "ingest.sh")
 	cmd := exec.Command("/bin/bash", ingestSh, req.CorpusDir, tmpPath) // #nosec G204 -- fixed script, operator-supplied corpus dir validated above
 	// OPEN-FINDINGS 24SPILL-P14 (2). WHAT STOOD HERE SET NO cmd.Env AT ALL, so the child inherited this
 	// process's environment whole — and the pipeline it spawns is the appliance's THIRD outbound HTTP

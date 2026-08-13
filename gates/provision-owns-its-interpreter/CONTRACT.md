@@ -102,3 +102,13 @@ HEAD with no mutant; the mutant is owed only once the fix makes the arm a positi
 
 - **2026-08-13 — authored (reviewer, gate-first).** New unit, RED-by-run at HEAD over existing code. No
   product change; no implementation read. Mutants owed at acceptance per the section above.
+- **2026-08-13 — ACCEPTED (reviewer r109).** Builder built the P2 preflight (`6eb321ed`, refined by
+  `24PROV-P8` remedy 2 `4bf3ef2f`). Both owed mutants written and RED on the box (`--apply-live`), each GREEN
+  before its mutation: **(1)** `g-pot-a-drop-the-interpreter-preflight` deletes the whole preflight block →
+  `TestGPOTa` RED (bare 422 `python3: not found`, no `SCD_PYTHON` — the exact pre-fix defect) while
+  `TestGPOTb` stays GREEN; **(2)** `g-pot-b-preflight-false-refuses-a-good-box` forces the probe to exit
+  non-zero → `TestGPOTb` RED (500 `tried /opt/homebrew/bin/python3: exit status 1`, proving the control is a
+  live assertion, not a rubber stamp) while `TestGPOTa` is unaffected (it refuses at resolution, before the
+  probe). `--verify-coverage` GREEN (both top-level Test fns covered). Gate test unchanged. Mutants run on a
+  clean tree; a re-run after any tracked-file edit (this change-log included) requires committing first —
+  the mutant diff-guards false-rot on a dirty tree (r107 lesson).

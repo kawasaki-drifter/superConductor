@@ -292,10 +292,33 @@ func dropsFrontedAdjunct(sentence string, claimToks []string) bool {
 // wherever in the sentence that adjunct sits. `claimToks` is the claim's already-computed content tokens, so
 // what the claim COVERS and what it DROPPED are answered off the same tokenisation — as in dropsFrontedAdjunct.
 //
-// THE PHRASE IS FOUND BY ITS HEAD AND BOUNDED BY THE NEXT CLAUSE BREAK, and neither step consults an offset:
-// the head is matched at EVERY position, and the phrase runs from it to the next comma, semicolon, colon,
-// coordinating conjunction or the end of the sentence. So the same adjunct fronted, trailing, or trailing with
-// a comma yields the same phrase and therefore the same verdict.
+// THE PHRASE IS FOUND BY ITS HEAD AND BOUNDED BY THE NEXT CLAUSE BREAK OR BY THE MATERIAL THE CLAIM KEPT,
+// and no step consults an offset: the head is matched at EVERY position, and the phrase runs from it to the
+// next comma, semicolon, colon, coordinating conjunction, RETAINED CONTENT TOKEN, or the end of the sentence.
+// So the same adjunct fronted, trailing, or trailing with a comma yields the same phrase and therefore the
+// same verdict.
+//
+// THE CLAIM'S OWN MATERIAL IS A PHRASE BOUNDARY, AND UNTIL 24GROUND-P17 THE COMMA WAS DOING THAT JOB ALONE.
+// Bounded by marks only, an adjunct with no mark after it ran to the END OF THE SENTENCE and therefore
+// swallowed the main clause, whose tokens survive into the claim by definition — so the "none of it survived"
+// test below read the whole sentence as SHORTENED rather than the adjunct as DROPPED, and admitted.
+// MEASURED: 14 of 14 fronted adjuncts admitted without the comma and refused with it, the SHIPPED corpus row
+// among them (`coolant-spec.txt` line 3 with its adjunct fronted), served `measured` and cited through
+// attribute() by run (24GROUND-P17, MED). The verdict turned on a mark English leaves optional — a
+// typographic convention the corpus author was free to omit — which is docs/00:47 decided by a comma.
+//
+// IT IS NOT "ALSO HANDLE THE COMMA-LESS FRONTED SITE", WHICH IS WHAT THE FINDING RULES OUT BY NAME. Nothing
+// here asks where the phrase sits or whether a mark follows it. The bound reads the SAME TWO THINGS this
+// condition already reads — the head, and what the claim kept — and it reads them in the same direction: a
+// scope adjunct is precisely the run of material the claim did NOT keep, so the first token it DID keep is
+// where that run ends. A rule that enumerated punctuations would have to name one; this names none.
+//
+// AND IT CANNOT TURN A REFUSAL INTO AN ADMISSION — a proof, not a hope, because that is what the previous
+// unit's closure (G-FPP-c, six comma-less TRAILING drops) is riding on. The bound only ever SHORTENS the
+// phrase, and the shorter phrase is a PREFIX of the longer one. If the long phrase had no surviving token
+// then there was no token to truncate at, so the prefix IS the long phrase — same tokens, same verdict.
+// Every row this function refuses today it still refuses; only ADMIT rows can move, which is why the floors
+// (G-FPP-d, -e) are where this fix had to be measured and where its cost, if any, would be.
 //
 // EVERY OCCURRENCE IS TESTED, NOT THE FIRST. *"The pump delivers 300 litres per minute under sustained
 // thermal load."* has TWO heads: `per`, whose phrase (*"per minute"*) survives into the claim, and `under`,
@@ -333,6 +356,9 @@ func dropsScopeAdjunct(sentence string, claimToks []string) bool {
 			for j := end; j < len(fields); j++ {
 				if clauseCoordinators[clean[j]] {
 					break // an independently asserted clause starts here; the adjunct ended before it
+				}
+				if claimSet[clean[j]] {
+					break // the claim kept this token, so the material it DROPPED ended before it (24GROUND-P17)
 				}
 				end = j + 1
 				if endsClause(fields[j]) {

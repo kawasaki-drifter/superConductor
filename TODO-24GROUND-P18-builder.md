@@ -59,7 +59,7 @@ never certified anything.
    green because the scanner stopped reading is the failure mode this gate was built to avoid).
 6. **Prove the green is not accidental**: hand-mutate one corrected site back to the old wording and confirm
    `G0.15` reds again. *My own standing rule — prove the check bites before trusting its green.*
-7. **Regression, because 28 mutants patch `api/grounding/support.go` and an anchor can live in a COMMENT**
+7. **Regression, because 27 mutants patch `api/grounding/support.go` and an anchor can live in a COMMENT**
    (r131's own error #1 — a `-force` guard defeated by a doc comment quoting the expression it counted).
    `--apply-all` (never `--verify-applies`, r127) over every unit with a mutant in that file:
    `grounding-frame-class`, `grounding-frame-position`, `grounding-frame-punctuation`, `grounding-projection`,
@@ -79,6 +79,25 @@ never certified anything.
 
 ---
 
+## STATE: DONE at `2c6da6f7` (+ the blast-radius probe, measured after)
+
+Items 1–10 all run. `G0.15` GREEN, tree-wide **0 ROTTED**, `just tripwire` **EXIT 0**,
+`--exam-residue` EXIT 0, 27/27 mutants over `support.go` RED under `--apply-all`.
+
 ## HOLES
 
-*(filled during the build — see `REPORT-24GROUND-P18-builder.md` for the final list)*
+Full argument in `REPORT-24GROUND-P18-builder.md` §5. Summary, so this file stands alone:
+
+1. **`G0.15` FORBIDS A FALSE WARRANT AND DOES NOT REQUIRE A STATED ONE.** Delete my correction
+   paragraphs entirely and the gate stays GREEN — the exact outcome its own failure text calls
+   *"strictly worse than the state being complained about"*.
+2. **`G0.15` RESOLVES THE UNIT AND NOT THE ARM.** I added six arm referents (`G-FRC-e`/`e2`,
+   `G-FPS-e`/`e6`, `G-FPP-e`/`e6`, `G-FRC`/`r1`) that no census reads. r129's law is that a claim can
+   be true and its referent wrong. Each verified by run at authoring; nothing keeps them verified.
+3. **Site 2 (condition (6)) names one of the three units by path** and the other two by arm only, so
+   only `gates/grounding-frame-class` is guarded AT THAT LINE. Sites 1 and 3 name all three, so the
+   tree still reds if any loses its certification — just not there.
+4. **`gates/grounding-support-per-clause` is still a permanently-red package** whose finding is
+   SUPERSEDED. Disposition is `REVIEW-r131` hole 6 and is not the builder's.
+5. **My probes moved reviewer files.** `mv gates/grounding-frame-class/mutants` aside to prove the new
+   warrant is under the gate; restored and `git status --porcelain gates/` verified clean.

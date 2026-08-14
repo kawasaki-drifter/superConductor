@@ -180,20 +180,61 @@ func declaredNonOutboundSeams() map[string]seamDecl {
 				"censuses and what this gate censuses. It originates nothing of its own — a seam that spawns " +
 				"the subject is not a second subject.",
 		},
-		`services/knowledge/ramscratch_darwin.go:"hdiutil"`: {
-			why: "macOS disk-image attach/detach for the RAM scratch volume (L2.3). A local block-device verb.",
+		// THE FIVE ENTRIES BELOW WERE RE-DERIVED AT r130, NOT RE-POINTED — see REVIEW-r130 for the recorded
+		// reason and for what the re-derivation found. Each one used to be keyed on a BARE PROGRAM NAME
+		// (`"hdiutil"`, `"diskutil"`, `"ps"`), and each said some version of *"a local block-device verb"* /
+		// *"a local kernel read"*. THAT CLAIM WAS NOT TRUE OF THE CODE IT DESCRIBED, and not because the code
+		// was wrong here: `exec.Command("hdiutil", …)` resolves off the daemon's ambient (unpinned launchd)
+		// PATH, so WHICH PROGRAM RAN was not determined by this file, by that declaration, or by anything the
+		// appliance owned — the PATH's first match could be any binary at all, including one that speaks to a
+		// host. A declaration about the NATURE of a program is only as strong as the binding from the name to
+		// the program, and a bare name has none. 24SBOX-P3/P4 and 24SWEEP-P4 pinned each tool to its
+		// SIP-protected absolute path; that change is what made these declarations true for the first time,
+		// and it is the same change that moved their keys. **KEY DRIFT AND TRUTH DRIFT ARE DIFFERENT AXES,
+		// and direction 2 observes only the first** — recorded in CONTRACT §7 rather than gated, because a
+		// gate that could tell them apart would have to decide, for an arbitrary program, whether it can talk
+		// to a host, which is the fail-open shape 24SPILL-P12 already priced.
+		`cmd/scd/provision_ingest.go:pythonPath`: {
+			why: "THE INGEST PREFLIGHT'S USABILITY PROBE, AND ITS SCRIPT IS THE WORD `pass` (24PROV-P7/P8). " +
+				"`<pythonPath> -c 'pass'` runs a one-statement no-op program to establish that the resolved " +
+				"interpreter EXECUTES — LookPath alone passes a stub that resolves and cannot run. Same shape " +
+				"as sandbox.go:interpreter and declared on the same ground: the PROGRAM is operator-supplied " +
+				"(SCD_PYTHON, resolved to an absolute path from the CHILD env), but the SCRIPT is " +
+				"product-authored, fixed, and reachable by no caller — `pass` makes no request and imports " +
+				"nothing that could. THE INTERPRETER'S OUTBOUND USE IS A DIFFERENT SPAWN SITE: the same binary " +
+				"later runs `python3 -m ingestion.ingest`, whose embed stage POSTs the corpus, and that route " +
+				"is spawned at provision_ingest.go:99 through `/bin/bash` — ON THE SEAM ROSTER above, driven " +
+				"end to end by G-RH-f. This entry accounts for the probe and claims nothing about the run.",
 		},
-		`services/knowledge/ramscratch_darwin.go:"diskutil"`: {
-			why: "macOS volume erase for the RAM scratch volume (L2.3). A local block-device verb.",
+		`services/knowledge/ramscratch_darwin.go:hdiutilBinary`: {
+			why: "/usr/bin/hdiutil — macOS's SIP-protected disk-image tool, PINNED ABSOLUTE (24SWEEP-P4). " +
+				"`attach -nomount ram://<sectors>` and `detach -force <node>` create and release the mission's " +
+				"RAM-backed working volume (L2.3). Every verb acts on a local block device; the tool takes no " +
+				"URL, and `ram://` is a kernel device scheme, not a network one. exec.Command given a path " +
+				"containing a slash does NO PATH search, so this key names one binary on the box and not " +
+				"whatever the daemon's PATH happens to resolve — which is what the claim now rests on.",
 		},
-		`services/knowledge/scratch_sweep_darwin.go:"hdiutil"`: {
-			why: "macOS disk-image enumeration and detach for the boot-time scratch sweep (L2.3).",
+		`services/knowledge/ramscratch_darwin.go:diskutilBinary`: {
+			why: "/usr/sbin/diskutil — macOS's SIP-protected volume tool, PINNED ABSOLUTE (24SWEEP-P4). " +
+				"`erasevolume HFS+ <vol> <node>` formats the RAM disk just created. A local filesystem verb on " +
+				"a local device node, and the same pinning argument as hdiutilBinary above.",
 		},
-		`services/knowledge/scratch_sweep_darwin.go:"diskutil"`: {
-			why: "macOS device-node interrogation during the boot-time scratch sweep (L2.3).",
+		`services/knowledge/scratch_sweep_darwin.go:hdiutilBinary`: {
+			why: "/usr/bin/hdiutil — PINNED ABSOLUTE (24SWEEP-P4). `info` enumerates the attached disk images " +
+				"the boot-time crypto-shred sweep must find, and `detach <dev>` releases each orphan. Local " +
+				"block-device enumeration and release. The pinning is load-bearing HERE beyond this census: " +
+				"prover pass 143 measured that a decoy `hdiutil info` earlier on PATH makes the sweep report " +
+				"detached=[] errs=[] over a REAL orphan holding a prior mission's decrypted plaintext.",
 		},
-		`services/sandbox/sandbox.go:"ps"`: {
-			why: "process-table read for the compute verb's RSS ceiling. A local kernel read.",
+		`services/knowledge/scratch_sweep_darwin.go:diskutilBinary`: {
+			why: "/usr/sbin/diskutil — PINNED ABSOLUTE (24SWEEP-P4). `info <dev>` reads the volume name that " +
+				"decides whether an attached image is this appliance's orphan. A local device-node read.",
+		},
+		`services/sandbox/sandbox.go:psBinary`: {
+			why: "/bin/ps — macOS's SIP-protected process-table tool, PINNED ABSOLUTE (24SBOX-P4). " +
+				"`-axo pgid=,rss=` reads this box's own process table so the compute verb's RSS watchdog can " +
+				"sum a run's resident set and SIGKILL over Limits.MaxRSSKB. A local kernel read with a fixed " +
+				"format argument; it is given no address and returns process rows.",
 		},
 		`services/sandbox/sandbox.go:interpreter`: {
 			why: "`<interpreter> -c 'import sys; print(sys.executable)'` — a fixed, product-authored one-liner " +

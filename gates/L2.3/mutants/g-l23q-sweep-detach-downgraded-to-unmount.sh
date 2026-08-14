@@ -35,22 +35,33 @@ set -eu
 f="services/knowledge/scratch_sweep_darwin.go"
 [ -f "${f}" ] || { echo "mutant g-l23q: ${f} missing" >&2; exit 1; }
 
-anchor='		if out, derr := exec.Command("hdiutil", "detach", img.dev).CombinedOutput(); derr != nil { // #nosec G204 -- device node from hdiutil'"'"'s own output'
+# RE-ANCHORED 2026-08-14 (r130), and for the third time this script's anchor has moved because the line it
+# targets is the line the project keeps improving. 24SWEEP-P4 (`88fe88e8`) PINNED the disk tools —
+# `exec.Command("hdiutil", …)` became `exec.Command(hdiutilBinary, …)`, `const hdiutilBinary =
+# "/usr/bin/hdiutil"` — so that a decoy tool off the daemon's ambient PATH could not make `hdiutil info`
+# enumerate zero orphans and the sweep report a clean box over a live one. The anchor stopped matching and
+# this mutant ROTTED (r129 §6), loudly and honestly, exactly as the 2026-07-30 note below describes.
+#
+# THE MUTATION IS AGAIN UNCHANGED IN SUBSTANCE: `diskutil unmount force` over the mount point, 24SWEEP-P1
+# verbatim. The downgraded call is spelled through `diskutilBinary` DELIBERATELY — a mutation that also
+# un-pinned the tool would red for a second reason (24SWEEP-P4's substitution hole) and the RED would
+# attribute to nothing in particular. Only the two program expressions move.
+anchor='		if out, derr := exec.Command(hdiutilBinary, "detach", img.dev).CombinedOutput(); derr != nil { // #nosec G204 -- pinned absolute (hdiutilBinary), device node from hdiutil'"'"'s own output'
 if ! grep -qxF "${anchor}" "${f}"; then
     echo "mutant g-l23q: the sweep's release verb not found — the mutant has ROTTED against the source it targets; re-author it" >&2
     exit 1
 fi
 
-perl -0pi -e 's#\Q		if out, derr := exec.Command("hdiutil", "detach", img.dev).CombinedOutput(); derr != nil {\E#\t\t// MUTANT g-l23q: 24SWEEP-P1 restored — the MOUNT POINT is released and the device is left attached.\n\t\tif out, derr := exec.Command("diskutil", "unmount", "force", img.mountPoint).CombinedOutput(); derr != nil {#' "${f}"
+perl -0pi -e 's#\Q		if out, derr := exec.Command(hdiutilBinary, "detach", img.dev).CombinedOutput(); derr != nil {\E#\t\t// MUTANT g-l23q: 24SWEEP-P1 restored — the MOUNT POINT is released and the device is left attached.\n\t\tif out, derr := exec.Command(diskutilBinary, "unmount", "force", img.mountPoint).CombinedOutput(); derr != nil {#' "${f}"
 
 # --- Verification, against CODE and by COUNT ------------------------------------------------------------
 grep -qF 'MUTANT g-l23q' "${f}" || { echo "mutant g-l23q: marker not present after mutation" >&2; exit 1; }
-if [ "$(grep -cF 'exec.Command("diskutil", "unmount", "force", img.mountPoint)' "${f}")" != "1" ]; then
+if [ "$(grep -cF 'exec.Command(diskutilBinary, "unmount", "force", img.mountPoint)' "${f}")" != "1" ]; then
     echo "mutant g-l23q: the downgraded verb is not in the sweep exactly once — the mutation did not land." >&2
     exit 1
 fi
 # A DELETION-shaped half (H-p3-7): the detach must be GONE from the sweep, not merely joined by an unmount.
-if grep -qF 'exec.Command("hdiutil", "detach", img.dev)' "${f}"; then
+if grep -qF 'exec.Command(hdiutilBinary, "detach", img.dev)' "${f}"; then
     echo "mutant g-l23q: the sweep still detaches the device — the mutation did not land." >&2
     exit 1
 fi

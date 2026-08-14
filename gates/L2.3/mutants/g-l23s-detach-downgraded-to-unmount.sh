@@ -34,23 +34,43 @@ set -eu
 f="services/knowledge/ramscratch_darwin.go"
 
 # Anchored on `.CombinedOutput()`, NOT on the argument list: the SAME `hdiutil detach -force node` call
-# appears twelve lines above in the erasevolume failure path (line 40, `.Run()`), and that one is not this
-# gate's subject. `#` is the s/// delimiter — Go braces inside a pattern unbalance perl's brace form.
-perl -0pi -e 's#\Qexec.Command("hdiutil", "detach", "-force", node).CombinedOutput()\E#exec.Command("diskutil", "unmount", "force", dir).CombinedOutput()#' "${f}"
+# appears a few lines above in the erasevolume failure path (`.Run()`), and that one is not this gate's
+# subject. `#` is the s/// delimiter — Go braces inside a pattern unbalance perl's brace form.
+#
+# RE-ANCHORED 2026-08-14 (r130) — the same movement, the same reason, as its pair; the full diagnosis is in
+# g-l23r-detach-downgraded-to-unmount.sh. In one line: 24SWEEP-P4 (`88fe88e8`) pinned the disk tools to
+# their SIP-protected absolute paths, `exec.Command("hdiutil", …)` became `exec.Command(hdiutilBinary, …)`,
+# the anchor stopped matching and this mutant ROTTED (r129 §6). Substance unchanged — the release verb is
+# downgraded to `diskutil unmount force`, 24SWEEP-P1 verbatim — and the downgraded call goes through
+# `diskutilBinary` so the mutation is about the VERB and not also about the pinning.
+#
+# AND A PRE-COUNT, WHICH THIS SCRIPT DID NOT HAVE: every check below reads the MUTATED spelling, so a
+# departed anchor could surface only as "the tree did not change", never as a refusal naming its cause.
+before='exec.Command(hdiutilBinary, "detach", "-force", node).CombinedOutput()'
+n="$(grep -cF "${before}" "${f}" || true)"
+if [ "${n}" != "1" ]; then
+    echo "g-l23s-detach-downgraded-to-unmount: newRAMScratch's cleanup closure does not release the device" >&2
+    echo "  with exec.Command(hdiutilBinary, \"detach\", \"-force\", node).CombinedOutput() exactly once" >&2
+    echo "  (found ${n}) — this mutant has ROTTED against the source it targets; re-author it against" >&2
+    echo "  whatever call now releases the device there." >&2
+    exit 1
+fi
+
+perl -0pi -e 's#\Qexec.Command(hdiutilBinary, "detach", "-force", node).CombinedOutput()\E#exec.Command(diskutilBinary, "unmount", "force", dir).CombinedOutput()#' "${f}"
 
 # --- Verification, POSITIONALLY and by COUNT. -----------------------------------------------------------
 #
 # The comment block above the closure still says "cleanup DETACHES the volume and RETURNS ITS ERROR" and is
 # left there ON PURPOSE: a self-check that read it would report success over a closure that no longer
 # detaches (docs/04 #5 — the reviewer's own mutant #5 was fooled exactly that way, by a comment).
-if [ "$(grep -cF 'exec.Command("diskutil", "unmount", "force", dir).CombinedOutput()' "${f}")" != "1" ]; then
+if [ "$(grep -cF 'exec.Command(diskutilBinary, "unmount", "force", dir).CombinedOutput()' "${f}")" != "1" ]; then
     echo "g-l23s-detach-downgraded-to-unmount: mutation did not apply — the cleanup closure still detaches." >&2
     exit 1
 fi
 # The OTHER call site — the erasevolume failure path — must be untouched. A mutation that took both would
 # red the gate for a second reason (a ram disk that fails to format would leak too), and a mutant that
 # reds for a reason it did not name certifies nothing about the gate.
-if [ "$(grep -cF 'exec.Command("hdiutil", "detach", "-force", node)' "${f}")" != "1" ]; then
+if [ "$(grep -cF 'exec.Command(hdiutilBinary, "detach", "-force", node)' "${f}")" != "1" ]; then
     echo "g-l23s-detach-downgraded-to-unmount: over-applied — the erasevolume failure path's detach at" >&2
     echo "  ramscratch_darwin.go:40 should still be present exactly once." >&2
     exit 1

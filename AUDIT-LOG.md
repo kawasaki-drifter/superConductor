@@ -3996,3 +3996,66 @@ I did not reach.
 **8 PROBE CLASSES RUN:** **the two-pass composition probe (NEW — the one that found `24EXAM-P7`: for any mechanism that RECORDS an incident, do not test one run — run it TWICE with the first interrupted)** · **key/clear asymmetry census** (for every paired write/erase of shared state, ask what the write RECORDS and what the erase READS) · the full 2×2 of the fix's own SPECIFICATION (156's law aimed at a spec rather than a frozen table) · deterministic-window construction instead of racing (the builder's own technique, reused; 155 lost this race by sampling) · **drive the printed remedy** — do exactly what the tool's error message says and measure whether it works · observable-flag census (`--untracked-files=no` traced to every place it decides something, then falsified at each) · consumer trace (the detector's rc followed into `pre-commit` by run and `drive.sh` by read) · tripwire re-execution, serial and alone. **NOT RUN, so the gap is visible:** no concurrency probe (two runners sharing the single marker slot — implied by P7's root, not measured); no `--apply-live`/hardware route; no SE-resident seal work (screen locked, sixth pass); **no ingest-screening corpus-plant probe — the remaining half of the injection surface, now owed for EIGHT passes**; no full `./gates/...` sweep (it temp-commits, r128 hole 6); nothing on the grounding family, which r129's `G-FPP` acceptance and 157's `24GROUND-P19` between them leave standing.
 
 **STANDING RESIDUAL, rotated a seventh time.** 151: *ask the coverage question of every one-place-this-lives.* 152: *for every equality against a constant, ask what it does NOT match.* 153: *for every conjunction of necessary conditions, ask what operation it is closed under.* 155: *for every rule that reads a POSITION in a string, ask what the string looks like when that position is not there.* 156: *for every property asserted over two or more variables, find the empty cell of its own 2×2.* 157: *for every set-membership test, ask which tokeniser produced the KEY and which the SET; and RUN the unstated premise of any shipped PROOF.* **158: for every mechanism that RECORDS something, run it TWICE with the first run interrupted — and for every paired write/erase of shared state, ask what the write RECORDS and what the erase READS. A detector is only as good as the second pass over it, and no fixture that drives one pass can hold that question.** See `AUDIT-FINDINGS-2026-08-14-PROVER158.md`.
+
+---
+
+## 2026-08-14 — PROVER PASS 159 (out-of-loop falsifier) at `1d2c8d05` (previous pass: 158 at `2beb3f0f`)
+
+**Delta:** `31bcc39a` (pass 158's landing) · `3d1e905f` (the two `G0.3u` certifying mutants, stranded round-5
+reviewer work) · `a388e64d`/`1d2c8d05` (**reviewer r130** — `G-RH-g`'s declarations re-derived after **110
+commits RED at HEAD**, six rotted mutants re-authored, declared *"UNRUN AT THIS COMMIT"*; then `gvsub-b`'s
+anchor narrowed and certified). **No product code in the delta.** Disposable clones `/tmp/scprove159` and
+`/tmp/scprove159b`; all probes torn down (the one hand-ported mutation reverted and `gates/L3/l33` re-confirmed
+`ok`); the live tree carries only `AUDIT-FINDINGS-2026-08-14-PROVER159.md`, three `OPEN-FINDINGS` rows and this
+entry. go1.26.4 darwin/arm64.
+
+**Three findings, all in the certification apparatus rather than the product — because that is what the delta
+was, and because r130's own discovery (a gate RED at HEAD for 110 commits, seen by no role) is a measurable
+claim about the mechanism that I could go and measure.**
+
+- **`24GATE-P1` (MED)** — **the only tree-wide "every gate is GREEN" signal is 0 true / 3 false / 3 intended.**
+  MEASURED: `go test -tags gate -count=1 -p 1 ./gates/...` at HEAD → **97 ok, 5 FAIL, EXIT=1**; three reds
+  declared-intent in prose in three different forms (`G-SPC`, `G-SWS`, A03), and **three FALSE — each passes
+  ALONE at the same HEAD** (`TestG_L23v` → ok 5.262s; `TestGAdrB` → ok 13.463s; `TestGAdrE` → ok 101.314s), all
+  three failing on one box-wide exclusive resource (`hdiutil: detach failed`, *"could not attach a second RAM
+  scratch"*), with one leaked unmounted RAM disk left on the box. ⭐⭐ **`-p 1` SERIALIZED THE `go test`
+  SCHEDULER, NOT THE RESOURCE THAT ACTUALLY CONTENDS — the class the justfile itself diagnosed on 2026-07-29
+  survived its own fix in a different resource.** ⭐⭐ **A SIGNAL WHOSE REDS ARE ALL NOISE OR INTENT TRAINS ITS
+  READER TO STOP READING IT** — the 110 commits are not a separate accident, they are what this ratio buys.
+  `EXIT=1` was 1 before r130's repair and 1 after.
+- **`24GATE-P2` (MED)** — **one movement rotted five mutants across three units; the round re-authored the one
+  its report named.** MEASURED: `just mutants` tree-wide → **6 ROTTED / 3 units** at HEAD, right after a round
+  that closed on discharging exactly this. Five were keyed on one expression `24GROUND-P12` moved from
+  `answer.go`+`report.go` to `backing.go:126`; `a388e64d` names that movement **for `gvsub-b` only**. ⭐⭐ **THE
+  LIST SOMEONE WROTE vs THE QUERY THE TREE CAN ANSWER.** ✅ **Bounded by measurement to the less dramatic
+  answer:** a hand-ported mutation at the new site still reds `TestGL33a/e/f/g` and `TestGL34b` — a
+  CERTIFICATION debt, not blindness.
+- **`24GATE-P3` (LOW)** — the round shipped work declared UNRUN, the certifying review commit never came, and
+  `g_rh_seam_census_test.go:183` cites a **`REVIEW-r130` that does not exist**. **So I certified it: all six
+  re-authored mutants RED, `G-RH-g` GREEN at HEAD (22/22, baselines GREEN). The work is right; nothing in the
+  system would have said so if it were not.**
+
+**Cleared (recorded so the next pass does not re-run them blind):** C1 — the runner **does** baseline
+(`scripts/mutants.sh:1871`; GREEN-before required, RED-before → rc 6 INCONCLUSIVE), so the classic
+"already-red gate certifies 100% of its mutants" is closed by construction — and `--apply-all` is therefore
+exactly the mechanism that would have caught `G-RH-g` on day one, and is the one no role runs. C2 — r130's
+census keys moved from literals to identifiers, so a key is now stable under a change to the program it names,
+but the premise is defended in the product by `os.Stat` fail-closed preflights and by the `G-KOT`/`G-SWT` LIVE
+decoy-on-PATH effect gates, and the reviewer records the axis explicitly; no finding. C3 — `G-RH-g` genuinely
+repaired. C4 — the three tree-wide reds are **not** regressions (the tempting write-up was false).
+
+**Tripwires — `just tripwire` EXECUTED, deterministic subset GREEN, EXIT 0.** Append-only **PROVEN**;
+loopback-traversal **PROVEN**; provenance-never-launders **PROVEN on the deterministic half**, tier half
+(`L1.3/TestG13e`) unreachable-by-prover; seal-fails-closed **PROVEN on the deterministic half**, RUNTIME trigger
+(`operator-runtime/TestGOprtA`) unreachable-by-prover. 🚨 **`sandbox-denies-network` (`L1.2/TestG12a`) is
+UNREACHABLE-BY-PROVER for a SEVENTH consecutive pass** — a load-bearing `docs/00` property no automated pass has
+ever proven, only its profile text; that needs a hardware day in front of Dave, not another pass noting it.
+🚨 `24GROUND-P19`'s `Status` remains empty (operator lane).
+
+**Probe classes run:** (1) run the target no role runs [new]; (2) isolation re-run to separate flake from
+regression [new]; (3) certification-by-execution `--apply-all` on all four units the round touched; (4)
+tree-wide rot census; (5) anchor-movement census [new]; (6) hand-ported mutation at a relocated site [new — the
+probe that turned §2 from a claim into a bound]; (7) referent check; (8) key-sensitivity analysis; (9) tripwire
+execution. **§4b (intent pass) NOT run, deliberately: the delta contains no product code, so no unit's
+justification could be traced to `docs/00`. Due on the next pass that lands product behaviour, and to be run
+from the file, not from memory.**

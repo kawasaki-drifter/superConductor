@@ -135,6 +135,37 @@ exam_worktree_marker_file() {
   printf '%s/exam-worktree-active' "${ewmf_dir}"
 }
 
+# THE ACT, WITH ONE DEFINITION (OPEN-FINDINGS 24EXAM-P6, prover pass 155). The paragraph above says "the
+# runner leaves a marker on such an apply" as a fact about THE RUNNER. It was true of ONE runner:
+# mutant_applies (--verify-applies) wrote it inline, and apply_one — what --apply, --apply-all and
+# --apply-live call, i.e. the path every mutant certification and every acceptance in this project takes —
+# wrote nothing at all. So an interrupted certification was invisible to --exam-residue and to the
+# pre-commit hook that consults it, which is prover pass 154's end state exactly: a mutated tracked file
+# sitting uncommitted with every guard reading EXIT=0.
+#
+# The claim is now true of both because there is ONE act, named, and every path that puts a mutation in the
+# working tree calls it. A census of the writes is a census of the callers of this function, which is a
+# question that can be asked of one name — the previous shape was four inline lines in one function and a
+# silence in the other, and a silence is not something a reader can grep for.
+#
+# CLEARED ONLY ON A CONFIRMED RESTORE, at every call site. A marker that outlives its mutation is worse than
+# none: it flags every legitimate commit afterwards and everyone learns to ignore the detector. A marker that
+# is cleared unconditionally is worse still — it is cleared precisely on the paths where the mutation is
+# still in the tree.
+exam_worktree_mark() {
+  ewm_marker="$(exam_worktree_marker_file 2>/dev/null)" || ewm_marker=""
+  [ -n "${ewm_marker}" ] || return 0
+  printf '%s\n' "${1:-(unnamed)}" > "${ewm_marker}"
+  return 0
+}
+
+exam_worktree_unmark() {
+  ewu_marker="$(exam_worktree_marker_file 2>/dev/null)" || ewu_marker=""
+  [ -n "${ewu_marker}" ] || return 0
+  rm -f "${ewu_marker}"
+  return 0
+}
+
 # The recorded clean point, or EMPTY. Empty means "no bound", never "clean" — see above. A recorded
 # value that does not resolve to a commit in THIS repository is treated as absent for the same
 # reason: a stale or forged bound must widen the scan, not silence it.
@@ -503,7 +534,11 @@ exam_mark_worktree() {
     return 2
   fi
   printf '\n# 24EXAM-P5 worktree-residue probe (%s) — an un-restored mutant\n' "${emw_name}" >> "${root}/${emw_file}"
-  printf '%s\n' "${emw_name}" > "${emw_marker}"
+  # Through the shared act (24EXAM-P6), so that "every marker write in this file is a call to
+  # exam_worktree_mark" is a property a reader can check by grepping ONE name. The locate check above stays:
+  # this path is a fixture and must fail LOUDLY when it cannot produce the state it promises, whereas the
+  # runners' marks are best-effort beside a mutation that is going live either way.
+  exam_worktree_mark "${emw_name}"
   echo "WORKTREE EXAM RESIDUE CREATED: ${emw_name}"
   echo "  ${emw_file} is dirty and UNCOMMITTED, and the marker records the interrupted apply — the state"
   echo "  --exam-residue's worktree half must catch and a history-only scan cannot."
@@ -623,8 +658,9 @@ mutant_applies() {
   # 24EXAM-P5: mark that a mutation is about to be LIVE in the working tree, so an interruption before
   # the restore below leaves a marker --exam-residue reads. Removed only on a CONFIRMED restore (each
   # branch, while ma_dmg is still 0); a kill or a failed restore leaves it, which is the whole point.
-  ma_marker="$(exam_worktree_marker_file 2>/dev/null)" || ma_marker=""
-  [ -n "${ma_marker}" ] && printf '%s\n' "${ma_name}" > "${ma_marker}"
+  # 24EXAM-P6: through the shared act, not inline — apply_one marks through the same two functions, and
+  # that is the whole of the repair (this call site's BEHAVIOUR is unchanged; its DEFINITION moved).
+  exam_worktree_mark "${ma_name}"
 
   ma_out="$(cd "${root}" && sh "${ma_msh}" 2>&1)"
   ma_rc=$?
@@ -633,7 +669,7 @@ mutant_applies() {
     printf '%s\n' "${ma_out}" | head -4 | sed 's/^/           /'
     restore_tree "${ma_head}" "${ma_snap}" "${ma_sig}" || ma_dmg=1
     rm -rf "${ma_snap}"
-    [ "${ma_dmg}" -eq 0 ] && [ -n "${ma_marker:-}" ] && rm -f "${ma_marker}"
+    [ "${ma_dmg}" -eq 0 ] && exam_worktree_unmark
     # DAMAGE outranks ROT: a mutant that half-applied and then could not be undone is losing source now,
     # and "re-author this mutant" is not the instruction the reader needs first.
     if [ "${ma_dmg}" -eq 1 ]; then
@@ -649,7 +685,7 @@ mutant_applies() {
     echo "  ${ma_name}: SELF-MUTATION — it modified the gate dir it certifies (${ma_unit}). Certifies nothing."
     restore_tree "${ma_head}" "${ma_snap}" "${ma_sig}" || ma_dmg=1
     rm -rf "${ma_snap}"
-    [ "${ma_dmg}" -eq 0 ] && [ -n "${ma_marker:-}" ] && rm -f "${ma_marker}"
+    [ "${ma_dmg}" -eq 0 ] && exam_worktree_unmark
     if [ "${ma_dmg}" -eq 1 ]; then
       echo "  ${ma_name}: TREE NOT RESTORED (and the mutant is also SELF-MUTATING) — see above."
       return 4
@@ -660,7 +696,7 @@ mutant_applies() {
   ma_post="$(cd "${root}" && git diff HEAD | git hash-object --stdin)"
   restore_tree "${ma_head}" "${ma_snap}" "${ma_sig}" || ma_dmg=1
   rm -rf "${ma_snap}"
-  [ "${ma_dmg}" -eq 0 ] && [ -n "${ma_marker:-}" ] && rm -f "${ma_marker}"
+  [ "${ma_dmg}" -eq 0 ] && exam_worktree_unmark
   # Asked BEFORE the no-op question and before the success line, because either of those is a verdict about
   # the mutant and there is no verdict to give about a mutant whose tree did not come back.
   if [ "${ma_dmg}" -eq 1 ]; then
@@ -1649,10 +1685,18 @@ count_matches() {
 # and a restore that is verified on six of them is a restore that is not verified. It reads apply_one's
 # globals (POSIX sh has no locals; the whole file works this way) and returns non-zero when the tree did not
 # come back, having already had restore_tree say why.
+#
+# IT IS ALSO WHERE THE WORKTREE MARKER IS CLEARED (OPEN-FINDINGS 24EXAM-P6), and for the same reason it
+# exists at all. The clear must happen on a CONFIRMED restore and nowhere else — seven exits, and a clear
+# spelled at six of them is a marker left behind on the seventh (a false residue report over a clean tree,
+# which is how a detector stops being read) or, in the other direction, a marker CLEARED on the path where
+# the mutation is still in the tree, which is the finding itself with extra steps. One choke point, one
+# condition: `restore_tree` said yes.
 ao_restore() {
   restore_tree "${orig_head}" "${snap}" "${tree_before}"
   aor_rc=$?
   rm -rf "${snap}"
+  [ "${aor_rc}" -eq 0 ] && exam_worktree_unmark
   return "${aor_rc}"
 }
 
@@ -1802,6 +1846,9 @@ apply_one() {
   # mutation without running the gate: whether the mutant still finds its target is a property of the
   # SOURCE, and needs no hardware to answer. Only the RED/GREEN verdict is deferred.
   if [ "${kind}" = "livegate" ] && [ "${mode}" = "ci" ]; then
+    # 24EXAM-P6 — see the second mark below; this branch mutates the tree too (that is the whole of
+    # 24RUN-P2's amendment) and an interruption inside it leaves exactly the same un-restored mutation.
+    exam_worktree_mark "${name}"
     if ! ( cd "${root}" && sh "${msh}" ); then
       echo "  ${name}: FAILED TO APPLY — the mutation did not take (livegate, verdict deferred). The"
       echo "         mutant has ROTTED against the source it targets; re-author it."
@@ -1908,6 +1955,16 @@ apply_one() {
       ;;
   esac
 
+  # 24EXAM-P6 — MARK BEFORE THE MUTATION GOES LIVE, and not one line earlier. Everything above this point
+  # returns over a tree no mutation has touched (classification, and the baseline's NORUN/RED/UNREACHABLE
+  # refusals), so a mark taken up there would be stale over a clean tree the moment any of them fired — and
+  # a stale marker flags every later commit, which is the failure that teaches people to ignore the
+  # detector. Below this line every exit passes through ao_restore, which clears it iff the tree came back.
+  #
+  # The residual window is inverted on purpose: a kill between this call and the mutation landing leaves a
+  # marker over a CLEAN tree, and --exam-residue reads that as stale and removes it. The other order would
+  # leave a mutation nothing recorded, which is the finding.
+  exam_worktree_mark "${name}"
   if ! ( cd "${root}" && sh "${msh}" ); then
     echo "  ${name}: FAILED TO APPLY — the mutation did not take. That is a bug in the mutant "
     echo "         (it misread the source), not in the code. Restoring and continuing."

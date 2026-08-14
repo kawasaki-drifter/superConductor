@@ -37,10 +37,16 @@ if grep -qF 'errs = append(errs, &sweepError{' "${f}"; then
     exit 1
 fi
 # The release verb must be UNTOUCHED: the device must still be left attached by a gentle detach, or this mutant
-# reds G-L23v for 24SWEEP-P3's reason instead of the report's. Asserted as the mutation's own DIFF below rather
-# than as a grep for the verb's text, which is the form that rotted three mutants when the verb changed.
-if [ "$(grep -cF 'exec.Command("hdiutil", "detach"' "${f}")" != "1" ]; then
-    echo "mutant g-l23v-silent: the sweep's release verb is not present exactly once — this mutant deletes the REPORT only." >&2
+# reds G-L23v for 24SWEEP-P3's reason instead of the report's.
+#
+# RE-DERIVED 2026-08-14 at r131. This guard read `exec.Command("hdiutil", "detach"` — which names the PROGRAM
+# EXPRESSION, not the property. `24SWEEP-P4` (`88fe88e8`) pinned the tool (`hdiutilBinary`) without touching the
+# release semantics at all, and the guard went to 0 and rotted this mutant against a commit that changed nothing
+# it cares about. It is re-derived onto the ARGUMENT LIST — a detach of the device with no `-force` between —
+# which is exactly and only what "gentle" means here, and which survives any further re-pinning of the binary.
+if [ "$(grep -cF ', "detach", img.dev)' "${f}")" != "1" ]; then
+    echo "mutant g-l23v-silent: the sweep's gentle release verb (a detach of the device, unforced) is not" >&2
+    echo "  present exactly once — this mutant deletes the REPORT only." >&2
     exit 1
 fi
 # GUARD THE DIFF: two lines out, three in, nothing else in this file.

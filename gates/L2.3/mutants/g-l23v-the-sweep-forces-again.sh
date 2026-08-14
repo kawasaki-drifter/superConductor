@@ -21,33 +21,53 @@
 # place ON PURPOSE: a self-check that read it would report success over a sweep that forces, which is docs/04 #5.
 #
 # EFFECT: the live scratch the gate is serving off is detached and reported as a released orphan -> G-L23v RED.
+#
+# RE-DERIVED 2026-08-14 at r131. `24SWEEP-P4` (`88fe88e8`) pinned the sweep's tools to absolute paths —
+# `exec.Command("hdiutil", …)` became `exec.Command(hdiutilBinary, …)` and the `#nosec` justification on the
+# same line was rewritten with it — so the old whole-line anchor, which carried BOTH the bare program name and
+# the old comment text, matched nothing and this mutant ROTTED. The repair is not a re-point: the anchor is
+# re-derived onto the smallest expression that IS the property this mutant attacks — the ARGUMENT LIST of the
+# release verb — with the trailing `#nosec` prose deliberately outside it. A justification comment is not part
+# of what a forcing detach would change, and pinning on it is what made a binary-pinning commit look like a rot.
 set -eu
 
 f="services/knowledge/scratch_sweep_darwin.go"
 [ -f "${f}" ] || { echo "mutant g-l23v: ${f} missing" >&2; exit 1; }
 
-anchor='		if out, derr := exec.Command("hdiutil", "detach", img.dev).CombinedOutput(); derr != nil { // #nosec G204 -- device node from hdiutil'"'"'s own output'
-if ! grep -qxF "${anchor}" "${f}"; then
-    echo "mutant g-l23v: the sweep's release verb not found — the mutant has ROTTED against the source it targets; re-author it" >&2
+# PRE-COUNT: prove the expression unique before a byte is written, so the narrow anchor is safe (r130).
+if [ "$(grep -cF 'if out, derr := exec.Command(hdiutilBinary, "detach", img.dev)' "${f}")" != "1" ]; then
+    echo "mutant g-l23v: the sweep's release verb is not present exactly once in the form this mutant" >&2
+    echo "  targets — it has ROTTED against the source it targets; re-author it" >&2
     exit 1
 fi
 
-perl -0pi -e 's#\Q		if out, derr := exec.Command("hdiutil", "detach", img.dev).CombinedOutput(); derr != nil {\E#\t\t// MUTANT g-l23v-force: 24SWEEP-P3 restored — the release verb observes nothing and takes the volume\n\t\t// out from under whatever is serving off it.\n\t\tif out, derr := exec.Command("hdiutil", "detach", "-force", img.dev).CombinedOutput(); derr != nil {#' "${f}"
+perl -0pi -e 's#\Qif out, derr := exec.Command(hdiutilBinary, "detach", img.dev)\E#// MUTANT g-l23v-force: 24SWEEP-P3 restored — the release verb observes nothing and takes the volume\n\t\t// out from under whatever is serving off it.\n\t\tif out, derr := exec.Command(hdiutilBinary, "detach", "-force", img.dev)#' "${f}"
 
 # --- Verification, against CODE and by COUNT ------------------------------------------------------------
 grep -qF 'MUTANT g-l23v-force' "${f}" || { echo "mutant g-l23v: marker not present after mutation" >&2; exit 1; }
-if [ "$(grep -cF 'exec.Command("hdiutil", "detach", "-force", img.dev)' "${f}")" != "1" ]; then
+if [ "$(grep -cF 'exec.Command(hdiutilBinary, "detach", "-force", img.dev)' "${f}")" != "1" ]; then
     echo "mutant g-l23v: the forcing verb is not in the sweep exactly once — the mutation did not land." >&2
     exit 1
 fi
 # The DELETION half: the gentle detach must be GONE, not merely joined by a forcing one.
-if grep -qF 'exec.Command("hdiutil", "detach", img.dev)' "${f}"; then
+if grep -qF 'exec.Command(hdiutilBinary, "detach", img.dev)' "${f}"; then
     echo "mutant g-l23v: the gentle detach SURVIVES — the mutation did not land." >&2
+    exit 1
+fi
+# THE BINARY PIN MUST SURVIVE (24SWEEP-P4, gates/knowledge-owns-its-scratch-tools). This mutant changes the
+# ARGUMENTS, never which program runs; unpinning would red G-KOT's gates instead and the RED would name the
+# wrong property.
+# Matched on the CALL, not on the program name alone: this file's own doc comment quotes
+# `exec.Command("hdiutil", …)` when arguing why the bare name was wrong, and a guard that counted that
+# would be a guard defeated by a comment (docs/04 #5, and the reviewer's own recorded failure).
+if [ "$(grep -cF 'exec.Command("hdiutil", "detach"' "${f}")" != "0" ]; then
+    echo "mutant g-l23v: over-applied — a bare-name hdiutil detach was introduced; this mutant does not" >&2
+    echo "  touch which binary runs." >&2
     exit 1
 fi
 # GUARD THE DIFF, not the content of the neighbouring lines: one line out, three in, nothing else in this
 # file. (The content form is what rotted g-l23t/g-l23u when this very verb changed —
-# REPORT-24STAGE-P4-24SWEEP-P3-builder.md §4.)
+# REPORT-24STAGE-P4-24SWEEP-P3-builder.md §4 — and what rotted THIS mutant when the binary was pinned.)
 d="$(git diff -U0 HEAD -- "${f}")"
 added="$(printf '%s\n' "${d}" | grep -c '^+[^+]' || true)"
 removed="$(printf '%s\n' "${d}" | grep -c '^-[^-]' || true)"

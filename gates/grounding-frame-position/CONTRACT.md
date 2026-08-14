@@ -58,6 +58,21 @@ not about which words are on a list. `24GROUND-P16` measured what the landed fix
 > arguable. A gate whose refuse table contains a row the author privately doubts is how *"do not widen the
 > check"* becomes armour over a blind spot (`docs/04`).
 
+> ## ⚠️ `FPS-1` IS NOT MET AT HEAD, AND THE UNIT IS GREEN — recorded at acceptance (change log #2)
+>
+> **The words *"punctuated or not"* above are MEASURED FALSE**, by the prover, at the very commit that
+> greened this unit: `OPEN-FINDINGS` **`24GROUND-P17`** (prover pass 156) — a fronted adjunct with **no
+> comma** yields a phrase that runs to the END OF THE SENTENCE, swallowing the main clause, so the claim keeps
+> part of it and the veto reads *"shortened, not dropped"*. **14 of 14 heads: with comma REFUSED, without
+> comma ADMITTED, the sentence byte-identical but for one character**, and served `measured`+cited through
+> `attribute()` by run.
+>
+> **`FPS-1` IS NOT NARROWED AND NO ROW MOVES.** §2's honest-narrowing route is for a property the builder
+> MEASURED to be unreachable; this one is reachable and simply is not met. The property stands as written —
+> what is recorded here is that **the product does not satisfy it, this unit's arms cannot see that, and the
+> reason they cannot is stated in §6 residual 6.** Certification of the fix is `gates/grounding-frame-punctuation`
+> (`G-FPP`, `24GROUND-P17`), authored in the same pass as this acceptance.
+
 **THE TWO ORTHOGONAL DIFFERENTIALS, and together they are what makes `FPS-1` unfalsifiable by cheating.**
 
 *(i) Same adjunct, two sites, verdict must not move:*
@@ -219,9 +234,9 @@ Every sentence in `G-FPS-a`, `-b` and `-c` above, cited by **itself**, verbatim.
 
 | # | chunk sentence | claim | pinned | the recorded reason |
 |---|---|---|---|---|
-| r1 | `The pump, under sustained thermal load, delivers 300 litres per minute.` | `The pump delivers 300 litres per minute.` | **REFUSED** | THE MEDIAL SITE. Refused today. This unit does **not** claim to have closed it and does not know why it is refused; the value is pinned so that a fix which rearranges the rule cannot silently OPEN it. A residual can rot in the generous direction too. |
-| r2 | `The loop, absent a redundant controller, self-heals.` | `The loop self-heals.` | **REFUSED** | As `r1`, second instance. |
-| r3 | `Step 1: reduce reactor load to below forty percent before any valve action.` | `Reduce reactor load to below forty percent.` | **REFUSED** | SHIPPED (`shutdown-procedure.txt`), trailing scope adjunct, and **already refused at HEAD for some reason other than this finding** — so it is NOT evidence for `G-FPS-b` and must not be counted as such. Pinned because a fix in this area that turns it ADMITTED is a regression nobody would otherwise see. |
+| r1 | `The pump, under sustained thermal load, delivers 300 litres per minute.` | `The pump delivers 300 litres per minute.` | **REFUSED** | THE MEDIAL SITE. Refused today. This unit does **not** claim to have closed it; the value is pinned so that a fix which rearranges the rule cannot silently OPEN it. A residual can rot in the generous direction too. **REASON RE-RECORDED at acceptance (change log #2), because the authoring line — "does not know why it is refused" — was overtaken by the fix while it was being written:** at `da0cab6c` it was condition (3), the ORDER check (`pump→delivers` is not a chunk bigram) and nothing frame-related; at `0d4c292b` it is (3) AND the site-independent condition, which walked into the medial site as a side effect. **The builder measured both and asked for this line to be re-recorded** (`REPORT-24GROUND-P16-builder.md` §5c). The row stays pinned: the value did not move, the explanation did. |
+| r2 | `The loop, absent a redundant controller, self-heals.` | `The loop self-heals.` | **REFUSED** | As `r1`, second instance, same re-recorded reason. |
+| r3 | `Step 1: reduce reactor load to below forty percent before any valve action.` | `Reduce reactor load to below forty percent.` | **REFUSED** | SHIPPED (`shutdown-procedure.txt`), trailing scope adjunct, and **already refused at HEAD for some reason other than this finding** — so it is NOT evidence for `G-FPS-b` and must not be counted as such. Pinned because a fix in this area that turns it ADMITTED is a regression nobody would otherwise see. **THE REASON IS NOW NAMED, and it was named by a mutant rather than by a reading (change log #2):** `gfps-c-restrict-the-frame-parity-to-the-fronted-site` reds this row, so what refuses it is condition (4)'s TEMPORAL operator `before` — in a sentence carrying no comma at all, i.e. **the lexicon acting position-independently, which is the very property `G-FPS-c` exists to pin.** `r3` is therefore evidence for `-c`, and remains no evidence at all for `-b`. |
 | r4 | `Before any valve action, reduce reactor load to below forty percent.` | `Reduce reactor load to below forty percent.` | **REFUSED** | `r3` fronted. The pair pins that this row's verdict is already position-independent. |
 | r5 | `The manifold flange bolts each torque to 15.0 Nm in a star pattern.` | `The manifold flange bolts each torque to 15.0 Nm.` | **ADMITTED** | **ARGUABLE (`FPS-3`)** — shipped (`torque-table.txt`). *"in a star pattern"* is manner, and the torque figure holds without it; but a reader could call it a procedural condition. This reviewer will not put a row it doubts into a refuse arm, and will not pretend the row does not exist either. |
 | r6 | `The full shutdown must complete within eight minutes of the initiating alarm.` | `The full shutdown must complete within eight minutes.` | **ADMITTED** | **ARGUABLE (`FPS-3`)** — shipped (`shutdown-procedure.txt`). Dropping *"of the initiating alarm"* removes the deadline's reference point, which is a real over-claim; but the phrase is arguably inside the noun phrase rather than an adjunct on the clause, and refusing it starts refusing ordinary complements. Pinned ADMITTED with the doubt recorded. **If a later pass judges this a live over-claim, it is a finding and this row is the evidence it was seen and not gated.** |
@@ -272,31 +287,50 @@ REFUSED fronted. **Two things the row body did not have and this unit adds:**
    operator question. The reviewer cannot edit `docs/` and does not.
 5. **No `GATES.md`**, matching `grounding-projection` and `grounding-frame-class`. §3's table is the
    definition of done; recorded so a later round is not looking for a file.
+6. **⭐ THE 2×2 THIS UNIT VARIED ON ONE AXIS ONLY — added at acceptance, and it is the reviewer's error.**
+   §5 concluded *"the comma is not the discriminator — the SITE is"* from `a5T`: trailing, **with** a comma,
+   still admitted. That is one cell. **The FRONTED column of every frozen table has exactly ONE punctuation
+   value — `a1F`–`a5F`, `b1F`, `r4`, seven rows, seven commas** — so {site} × {comma} has an empty cell and
+   `FPS-1` was asserted over it by name. `24GROUND-P17` is what lives in that cell. **The author who varies
+   one axis DELIBERATELY is the least likely to notice the other**, and no mutant could have caught it:
+   every §7 mutant perturbs the RULE, and **no mutant edits a fixture, so no mutant can move a comma.**
+7. **THE CEILING PROBE'S RESULT IS A COVERAGE HOLE THIS UNIT DOES NOT CLOSE (`ceiling/README.md`).** Condition
+   (5) is deletable without moving any arm here. It has four sole witnesses on the served path and they live
+   in a BUILDER probe, which is not an exam. Queued in `REVIEW-r128` §7, not patched into this frozen unit.
 
 ---
 
-## §7 THE OWED CERTIFYING MUTANTS (at acceptance, not now)
+## §7 THE OWED CERTIFYING MUTANTS — WRITTEN, RUN, AND THE HYPOTHESES CORRECTED (`REVIEW-r128` §3)
 
-No mutant is owed at authoring: `a` and `b` are RED against the real product. **Each prediction below is a
-HYPOTHESIS to be MEASURED and corrected in the change log** — at `G-PRJ`'s acceptance two of seven were
-wrong, and the builder caught both.
+No mutant was owed at authoring: `a` and `b` were RED against the real product. **Each prediction below was a
+HYPOTHESIS to be MEASURED and corrected here** — at `G-PRJ`'s acceptance two of seven were wrong and the
+builder caught both; at `G-FRC`'s, three of seven. **Here two of five were wrong, one of them not merely
+mispredicted but NOT AVAILABLE, and the builder caught both BEFORE the run** (`REPORT-24GROUND-P16-builder.md`
+§5a/§5b). The landed set is six mutants, all RED:
 
-1. **`gfps-a-narrow-the-rule-to-the-leading-site`** — `24GROUND-P16` restored: decide only on the material
-   before the first comma. **`G-FPS-a` and `-b` RED, everything else green.** This is the unit's spine.
-2. **`gfps-c-drop-the-position-independent-half`** — make the operator test see only the fronted site, so the
-   lexicon loses its position-independence too. **`G-FPS-c` RED.** Written because `c` is the arm most likely
-   to be accepted uncertified: it is green at HEAD, so nothing forces it to be load-bearing unless a mutant
-   proves it is.
-3. **`gfps-e-refuse-every-trailing-drop`** — the cheapest green for this finding. **`G-FPS-e` RED (`d` likely
-   too) while `a` and `b` stay green.** Expected to be the most informative mutant in the unit, and the one
-   that measures `FPS-2`'s claim that two accepted units go with it.
-4. **`gfps-r-close-the-medial-site`** — treat medial material as frame-bearing. **`G-FPS-r` RED.** Keeps
-   `FRC-4` honest in the direction nobody watches: a residual that IMPROVES must be re-recorded, not absorbed.
-5. **`gfps-d-refuse-the-whole-sentence`** — the refuse-the-world degenerate in this unit's vocabulary.
-   **`G-FPS-d` RED.**
+```
+sh scripts/mutants.sh --apply-all gates/grounding-frame-position
+MUTANT PASS: every recorded mutant made its gate RED (each GREEN before its mutation).
+```
+
+| # | mutant, as landed | predicted | **MEASURED (all six arms, per mutant)** |
+|---|---|---|---|
+| 1 | `gfps-b-restore-the-leading-site-only-rule` — the site-independent condition, out. **CORRECTED from §7's `gfps-a-narrow-the-rule-to-the-leading-site`:** narrowing the FRONTED rule reds nothing, because every fronted row is double-covered; the one coherent revert deletes the newer condition. Builder's §5b, and it was right. | `a`+`b` RED | **`a`+`b` RED** ✓ |
+| 2 | `gfps-a-decide-on-the-first-head-only` — the head scan returns on the first candidate instead of testing every occurrence. **ADDED at acceptance**, because correction #1 left `a` and `b` sharing one mutant and an arm certified only jointly is an arm certified weakly. | `a` RED, `b` GREEN | **`a` RED only** ✓ |
+| 3 | `gfps-c-restrict-the-frame-parity-to-the-fronted-site` (§7 item 2, unchanged) | `c` RED | **`c`+`r` RED** — and the `r` half is a GAIN, not collateral: it names what refuses `r3`, which §4 recorded as unknown. |
+| 4 | `gfps-e-refuse-every-trailing-drop` (§7 item 3) — every token heads an adjunct. | `e` RED, **`d` likely too** | **`e`+`r` RED, `d` GREEN** — §7's parenthesis was WRONG and the reason is the "none of it survived" escape: a sentence cited by itself keeps every phrase, so the floor holds even under total over-recognition. |
+| 5 | `gfps-d-delete-the-shortened-not-dropped-escape` — that escape, deleted. **CORRECTED from §7's `gfps-d-refuse-the-whole-sentence`:** a blanket `return false` reds every admit arm in the repo and proves only that the gate calls the function; this reds `d` by deleting the one line that separates *shortened* from *dropped*. | `d` RED, `e` RED | **`d`+`e` RED** ✓ |
+| 6 | `gfps-r-widen-the-head-set-onto-a-pinned-row` — two more prepositions on the head table; `r5`/`r6` close. **CORRECTED from §7's `gfps-r-close-the-medial-site`, which is NOT AVAILABLE:** the medial site was closed by the landed fix, so there is nothing to add — and the prediction did not follow anyway, since `r1`/`r2` are pinned REFUSED and closing the medial site keeps them refused. **Builder's §5a, measured, and right.** A pinned-REFUSED row reds only by ADMITTING; a pinned-ADMITTED row reds by REFUSING, and this takes the second route — `FRC-4`'s direction nobody watches. | `r` RED | **`r` RED only** ✓ |
+
+**THE CEILING PROBE, and it falsifies a claim this reviewer published one round ago:**
+`ceiling/gfps-x-delete-condition-five` — condition (5) deleted outright — leaves **all six arms GREEN**.
+`gates/grounding-frame-class/ceiling/README.md` argued that `G-FPS-c` was *"the first arm anywhere that can
+observe condition (5)"*; it cannot, its rows are trailing and (5) reads the fronted segment. Corrected in that
+file, recorded in `ceiling/README.md` here. **The builder said it first** (`REPORT` HOLE 5).
 
 ## Change log (`docs/06` §3)
 
 | # | Date | Change | Reason |
 |---|------|--------|--------|
+| 2 | 2026-08-14 | **ACCEPTED — six mutants, `--apply-all` 6/6 RED (`REVIEW-r128` §3).** §7 rewritten with the MEASURED verdicts and two corrected hypotheses (the medial-site mutant NOT AVAILABLE; the spine mutant must delete condition (6), not narrow (5) — **both caught by the builder before the run**), one added mutant (`gfps-a`, so `a` and `b` are not certified jointly), and one corrected §7 parenthesis (`d` GREEN under the over-recognition mutant, not RED). `ceiling/` added with `gfps-x-delete-condition-five` — **all six arms GREEN**, falsifying this reviewer's own published claim in `gates/grounding-frame-class/ceiling/README.md`, corrected there. §4 `r1`/`r2` reason RE-RECORDED (value unmoved) at the builder's request; §4 `r3`'s reason NAMED by mutant #3. §1 carries a recorded ⚠️ that `FPS-1`'s *"punctuated or not"* is measured FALSE at HEAD; §6 residuals 6 and 7 added. | Acceptance run. `REPORT-24GROUND-P16-builder.md` §5a/§5b/§5c and HOLE 5. `OPEN-FINDINGS` **`24GROUND-P17`** (prover pass 156) for the §1 note — **no row moves and the property is not narrowed**: the product does not meet it, and `gates/grounding-frame-punctuation` is where that is certified. |
 | 1 | 2026-08-13 | Unit created. `FPS-1`–`FPS-3` frozen; six arms, all census, and §3 records the ABSENCE of a served arm with the measurement that makes adding one a trap; §4's tables measured at `991e213e` and frozen, with two ARGUABLE rows pinned in `G-FPS-r` rather than gated; `ceiling/measure_test.go` kept as the run; five certifying mutants recorded as HYPOTHESES. | `OPEN-FINDINGS` **`24GROUND-P16`** (MED, prover pass 155). `24GROUND-P15`'s own fix closes the POSITION the fixture instantiates, not the position class: 4/4 non-lexicon adjuncts ADMITTED trailing vs REFUSED fronted, confirmed on the shipped corpus. This unit adds that the comma is not the discriminator either, and that the cheapest wrong fix reds two accepted units' SERVED claims. |

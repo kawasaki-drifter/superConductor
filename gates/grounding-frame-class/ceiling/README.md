@@ -47,9 +47,28 @@ it**)"*. The builder said so first. Recorded in `REVIEW-r127` §3 and §5.
 ## What closes it
 
 **`gates/grounding-frame-position` (`G-FPS`, `24GROUND-P16`), authored in the same pass as this measurement.**
-Its `G-FPS-c` arm holds the lexicon FIXED and varies the SITE — five operators the product already refuses
-fronted, moved to the trailing position — so it is the first arm anywhere that can observe condition (5)
-doing anything at all. Its `G-FPS-a` and `-b` arms are the finding that the same rule closes only one site.
+Its `G-FPS-a` and `-b` arms are the finding that the same rule closes only one site.
+
+> ## ⚠️ CORRECTION — MEASURED FALSE AT `G-FPS`'s ACCEPTANCE (`REVIEW-r128` §3), AND IT WAS THIS REVIEWER'S
+>
+> This section originally continued: *"Its `G-FPS-c` arm holds the lexicon FIXED and varies the SITE — five
+> operators the product already refuses fronted, moved to the trailing position — so it is the first arm
+> anywhere that can observe condition (5) doing anything at all."* **`G-FPS-c` cannot observe condition (5)
+> and never could**: its five rows are trailing, and condition (5) reads the segment before the FIRST comma,
+> so it does not fire on any of them. The arm is load-bearing — a mutant reds it — but what it observes is
+> condition **(4)**'s position-independence.
+>
+> **Run, not reasoned:** `gates/grounding-frame-position/ceiling/gfps-x-delete-condition-five.sh` deletes
+> condition (5) outright and **all six arms of `G-FPS` stay GREEN** (`--apply`, whole-unit pattern). So the
+> state this file records for `G-FRC` holds for `G-FPS` too, one round later: **condition (5) is still
+> deletable without moving any gate in `gates/`.** The double cover simply moved from (4)+(5) to (5)+(6).
+>
+> **The builder said it first**, in `REPORT-24GROUND-P16-builder.md` HOLE 5, with the four sole witnesses
+> named. **The lesson is this file's own lesson turned back on it:** the paragraph above answered "which arm
+> can see condition (5)?" by reading an arm's DESCRIPTION and reasoning about it, which is exactly the move
+> `docs/04` exists to forbid, committed in the file written to record an instance of it.
+>
+> Detail and the corrected claim: `gates/grounding-frame-position/ceiling/README.md`.
 
 **This probe is the measurement that made writing that unit non-optional**, and the two were authored in the
 order that keeps that honest: `G-FPS` first, blind to the source, and only then this acceptance read.

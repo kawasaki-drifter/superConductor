@@ -39,7 +39,10 @@ nrow="$(grep -c -F '	"in the absence of": true, "in the case of": true,' "${s}")
 nheads="$(grep -c -F '"under": true, "given": true, "absent": true, "notwithstanding": true,' "${s}")"
 nguard="$(grep -c -F '	if dropsScopeAdjunct(chunkText, claimToks) {' "${s}")"
 nsurv="$(grep -c -F '				dropped = false // some of the phrase survived into the claim: shortened, not dropped' "${s}")"
-nbare="$(grep -c -F '	"in": true, "of": true,' "${s}")"
+# `|| true`: this count is EXPECTED to be zero, and `grep -c` exits 1 on zero matches, which under `set -e`
+# aborts the script before the mutation — the failure `REVIEW-r127` had to repair in `gfrc-r` and which this
+# author reproduced verbatim at first run (REVIEW-r128 §6). The guard is the fix, not the expectation.
+nbare="$(grep -c -F '	"in": true, "of": true,' "${s}" || true)"
 if [ "${nrow}" -ne 1 ] || [ "${nheads}" -ne 1 ] || [ "${nguard}" -ne 1 ] || [ "${nsurv}" -ne 1 ] || [ "${nbare}" -ne 0 ]; then
     echo "gfps-r-widen-the-head-set-onto-a-pinned-row: expected exactly one multi-word CIRCUMSTANCE" >&2
     echo "        row, one single-word CIRCUMSTANCE row, one condition-(6) guard, one survival test" >&2

@@ -69,19 +69,55 @@ Then:
 ## 4. ITEMS
 
 1. [x] Read the gate, the CONTRACT row, the finding. Run the gate — RED, half 1, `mutated marker=absent`.
-2. [ ] Add `exam_worktree_mark` / `exam_worktree_unmark` beside `exam_worktree_marker_file`.
-3. [ ] Re-point `mutant_applies` at them (no behaviour change — verify by re-running `--verify-applies` and
+2. [x] Add `exam_worktree_mark` / `exam_worktree_unmark` beside `exam_worktree_marker_file`.
+3. [x] Re-point `mutant_applies` at them (no behaviour change — verify by re-running `--verify-applies` and
       `G0.3t`).
-4. [ ] Mark before both mutation sites in `apply_one`; unmark in `ao_restore` on rc 0.
-5. [ ] Run `G0.3u` — all three halves.
-6. [ ] Prove the check bites: hand-delete the marker write from `apply_one` and confirm halves 1–2 red;
+4. [x] Mark before both mutation sites in `apply_one`; unmark in `ao_restore` on rc 0.
+5. [x] Run `G0.3u` — all three halves.
+6. [x] Prove the check bites: hand-delete the marker write from `apply_one` and confirm halves 1–2 red;
       hand-disable the clear and confirm half 3 reds. **Revert both, byte-clean.** (My own rule: a green I
       have not seen bite is a green I do not believe.)
-7. [ ] Whole `gates/D0` under `-p 1` — no gate I did not touch may move.
-8. [ ] `--verify-applies gates/D0` and `--apply-all gates/D0`: the runner's own unit still certifies, and no
+7. [x] Whole `gates/D0` under `-p 1` — no gate I did not touch may move.
+8. [x] `--verify-applies gates/D0` and `--apply-all gates/D0`: the runner's own unit still certifies, and no
       marker is left behind afterwards.
-9. [ ] `just tripwire`.
-10. [ ] `REPORT-24EXAM-P6-builder.md` with `## HOLES`.
+9. [x] `just tripwire`.
+10. [x] `REPORT-24EXAM-P6-builder.md` with `## 5. MEASURED AT `a675ae10` — the figures, so this file can be read alone
+
+| check | result |
+|---|---|
+| `G0.3u` | **3/3 GREEN** (RED half 1 at `8a60fc08`) |
+| whole `gates/D0` `-p 1 -count=1` | **ok, 338.013s** |
+| bite A — delete the mark from `apply_one` | **RED half 1** |
+| bite B — delete the clear from `ao_restore` | **RED half 3** |
+| bite C — make the clear UNCONDITIONAL (HOLE 1) | **GREEN 3/3 — no arm moved. Prediction held.** |
+| `--verify-applies gates/D0` | all **97** still apply |
+| `--apply-all gates/D0` | **97/97 RED**, MUTANT PASS |
+| `--apply-all gates/grounding-frame-punctuation` | **6/6 RED** |
+| the killed-runner control (scratch repo, only `mutants.sh` swapped) | pre-fix `marker=(absent)`, `--exam-residue` **EXIT 0** → HEAD `marker=p01-break.sh`, **EXIT 1** naming it |
+| `just tripwire` | **GREEN**, EXIT 0 |
+| after every run: `git status --porcelain` / `.git/exam-worktree-active` | **empty / absent** |
+
+Report: `REPORT-24EXAM-P6-builder.md`.
+
+## HOLES`.
+
+## 5. MEASURED AT `a675ae10` — the figures, so this file can be read alone
+
+| check | result |
+|---|---|
+| `G0.3u` | **3/3 GREEN** (RED half 1 at `8a60fc08`) |
+| whole `gates/D0` `-p 1 -count=1` | **ok, 338.013s** |
+| bite A — delete the mark from `apply_one` | **RED half 1** |
+| bite B — delete the clear from `ao_restore` | **RED half 3** |
+| bite C — make the clear UNCONDITIONAL (HOLE 1) | **GREEN 3/3 — no arm moved. Prediction held.** |
+| `--verify-applies gates/D0` | all **97** still apply |
+| `--apply-all gates/D0` | **97/97 RED**, MUTANT PASS |
+| `--apply-all gates/grounding-frame-punctuation` | **6/6 RED** |
+| the killed-runner control (scratch repo, only `mutants.sh` swapped) | pre-fix `marker=(absent)`, `--exam-residue` **EXIT 0** → HEAD `marker=p01-break.sh`, **EXIT 1** naming it |
+| `just tripwire` | **GREEN**, EXIT 0 |
+| after every run: `git status --porcelain` / `.git/exam-worktree-active` | **empty / absent** |
+
+Report: `REPORT-24EXAM-P6-builder.md`.
 
 ## HOLES
 
@@ -90,7 +126,8 @@ Then:
    `ao_restore`'s rc, so the arm's *implementation* is there — but nothing observes it, and no arm of `G0.3u`
    can: forcing a restore failure from outside the runner needs a fixture, which is the disease this gate
    exists to avoid. **A mutant CAN reach it**: move the clear from `ao_restore`'s success branch to
-   unconditional, and no arm of this unit moves. Recorded here rather than left for the next round.
+   unconditional, and no arm of this unit moves. **MEASURED (bite C): GREEN 3/3 — the prediction held.**
+   Recorded here and in the report that lands the fix, rather than left for the next round.
 2. **`--apply-live` is not observed by any half.** Halves 1 and 2 drive `--apply` and `--apply-all`; the third
    dispatch onto `apply_one` is livegate-only and needs Ollama, so no CI arm can reach it. It is fixed by the
    same lines (one function), so the fix is not partial — but the *certification* is, and the honest statement

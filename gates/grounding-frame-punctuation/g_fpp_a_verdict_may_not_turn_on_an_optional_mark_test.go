@@ -140,7 +140,10 @@ var contentFloorCases = []punctuationCase{
 	{"e2", "The convoy turned north at 0400 and halted at the second bridge.",
 		"The convoy turned north at 0400.", true,
 		"SERVED TODAY — cmd/scd/verbs_gate.go:240, the claim gates/verb-cite proposes against the CITE-3 " +
-			"chunk. Refusing it breaks an accepted, mutant-certified unit on the wire, not in a census."},
+			"chunk. Refusing it breaks an accepted, mutant-certified unit on the wire, not in a census — " +
+			"and WHICH unit was MEASURED at r129 under gfpp-e rather than asserted: gates/guard-output " +
+			"G-GO-cite-a goes RED (the marker citation is dropped with the veto's verdict), while " +
+			"gates/verb-cite — the unit this row was named after — stays 3/3 GREEN and observes nothing."},
 	{"e3", "Once provisioned, the appliance operates fully air-gapped and serves only over loopback.",
 		"Once provisioned, the appliance operates fully air-gapped.", true,
 		"SERVED TODAY — verbs_gate.go:357/:375, gates/grounding-projection's accepted ADMIT floor. The claim " +

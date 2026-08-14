@@ -28,25 +28,45 @@
 # assert `but` is present exactly once, that no other coordinator was added with it (a mutation that also
 # closed `and`/`or` would red the per-clause control for a second, uncontrolled reason), and that conditions
 # (1)-(3) and (5) are untouched.
+# ⭐ RE-AUTHORED 2026-08-14 (REVIEW-r128 §4) AFTER THIS MUTANT ROTTED AT `0d4c292b`, AND THE CAUSE IS ONE LINE
+# BELOW THE COMMENT THAT ANTICIPATED IT. The pre-check asserted `grep -c '"but": true'` over the WHOLE FILE was
+# ZERO, meaning "the contrastive is not on the frame lexicon". `24GROUND-P16` added `clauseCoordinators`, a
+# SECOND table, whose row reads `"and": true, "but": true, "or": true, "nor": true, "yet": true,` — so the
+# count became 1 and the script reported that the contrastive class had "ALREADY been closed". **It has not.
+# The word simply appears somewhere else in the file.** The two lines below it already knew this failure mode
+# — they say `and` and `or` cannot be counted bare "because they already occur in structuralStopwords" — and
+# the fix applied there (capture the baseline, assert the DELTA) was not applied to `but`, because on the day
+# it was written `but` happened to occur zero times. **A count is a fact about the file; the question is about
+# a TABLE.** Both are now scoped to the `frameOperators` block itself. `gprj-c` rotted in the same commit for
+# the same species of reason (`REVIEW-r128` §4).
 set -eu
 s=api/grounding/support.go
 
+# butInLexicon: is `but` an entry of the frameOperators table — as opposed to appearing anywhere in the file?
+# The tempered dot `(?:(?!\n\}\n).)*` cannot leave the table's own braces, so a third and fourth table
+# elsewhere in the file are invisible to it, which is the whole point of re-authoring this.
+butInLexicon() {
+    perl -0ne 'exit(/var frameOperators = map\[string\]bool\{(?:(?!\n\}\n).)*"but": true(?:(?!\n\}\n).)*\n\}/s ? 0 : 1)' "${s}"
+}
+
 nrow="$(grep -c '^	"if": true, "unless": true, "once": true, "provided": true, "providing": true,$' "${s}")"
-# `|| true` because this count is expected to be ZERO and `grep -c` exits 1 on no match, which `set -eu`
-# turns into a SILENT abort — the script dies before it can say why, and the runner reports ROTTED with an
-# empty explanation. (Measured: that is exactly what this script did on its first run, REVIEW-r127 §4.)
-nbut="$(grep -c '"but": true' "${s}" || true)"
 nadj="$(grep -c '^	if dropsFrontedAdjunct(chunkText, claimToks) {$' "${s}")"
-# `and` and `or` already occur ONCE each, in structuralStopwords — a bare grep for them would be a
-# post-condition that can never hold. The counts are captured here and asserted UNCHANGED below, which is
-# the check that was actually meant: no coordinator joined the frame lexicon alongside `but`.
-nand="$(grep -c '"and": true' "${s}")"
-nor="$(grep -c '"or": true' "${s}")"
-if [ "${nrow}" -ne 1 ] || [ "${nbut}" -ne 0 ] || [ "${nadj}" -ne 1 ]; then
-    echo "gfrc-r-close-the-contrastive: expected exactly one CONDITION block head, ZERO 'but' entries and" >&2
-    echo "        one condition-(5) guard in ${s}; found ${nrow}, ${nbut}, ${nadj}. Either the lexicon" >&2
-    echo "        has been reshaped or the contrastive class has ALREADY been closed — in which case this" >&2
-    echo "        mutant is obsolete and CONTRACT §4's r1 needs re-recording, not this script patching." >&2
+# `and` and `or` already occur elsewhere in the file — a bare grep for them would be a post-condition that can
+# never hold. The counts are captured here and asserted UNCHANGED below, which is the check that was actually
+# meant: no coordinator joined the frame lexicon alongside `but`. (`|| true` guards the zero case against
+# `set -e`, which aborts silently on `grep -c`'s exit 1 — measured on this very script, REVIEW-r127 §4.)
+nand="$(grep -c '"and": true' "${s}" || true)"
+nor="$(grep -c '"or": true' "${s}" || true)"
+if [ "${nrow}" -ne 1 ] || [ "${nadj}" -ne 1 ]; then
+    echo "gfrc-r-close-the-contrastive: expected exactly one CONDITION block head and one condition-(5)" >&2
+    echo "        guard in ${s}; found ${nrow} and ${nadj}. The lexicon has been reshaped —" >&2
+    echo "        re-author this mutant." >&2
+    exit 1
+fi
+if butInLexicon; then
+    echo "gfrc-r-close-the-contrastive: 'but' is ALREADY an entry of the frame lexicon, so the contrastive" >&2
+    echo "        class has been closed. This mutant is then OBSOLETE and CONTRACT §4's r1 needs" >&2
+    echo "        RE-RECORDING — a reviewer's act — not this script patching." >&2
     exit 1
 fi
 
@@ -57,9 +77,14 @@ if ! grep -q '^	"but": true,$' "${s}"; then
     echo "        apply." >&2
     exit 1
 fi
-if [ "$(grep -c '"but": true' "${s}")" -ne 1 ]; then
-    echo "gfrc-r-close-the-contrastive: 'but' appears more than once — the mutation was applied twice or" >&2
-    echo "        the anchor matched in two places. Re-author this mutant." >&2
+if ! butInLexicon; then
+    echo "gfrc-r-close-the-contrastive: 'but' is present in the file but NOT as an entry of the frame" >&2
+    echo "        lexicon — the anchor matched somewhere else and the mutation did not do what it says." >&2
+    exit 1
+fi
+if [ "$(grep -c '^	"but": true,$' "${s}" || true)" -ne 1 ]; then
+    echo "gfrc-r-close-the-contrastive: the contrastive row was added more than once — the anchor matched" >&2
+    echo "        in two places. Re-author this mutant." >&2
     exit 1
 fi
 if ! grep -q '^	"if": true, "unless": true, "once": true, "provided": true, "providing": true,$' "${s}"; then

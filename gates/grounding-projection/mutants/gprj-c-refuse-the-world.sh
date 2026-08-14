@@ -32,16 +32,27 @@
 # `sentenceBacksClaim`'s terminator is a property of the STATEMENT this mutant is about. Anchoring on the
 # enclosing function makes a third and fourth helper harmless, and makes the guard fail loudly (not silently)
 # if the function itself is renamed or restructured — which IS a reason to re-author.
+#
+# ⭐ RE-AUTHORED AGAIN 2026-08-14 (REVIEW-r128 §4), AND THE SECOND ROT IS THE SAME DEFECT AS THE FIRST, ONE
+# INDENTATION LEVEL OVER AND IN THE PARAGRAPH ABOVE THIS ONE. The r127 repair replaced the one-tab uniqueness
+# count with a structural anchor for the MUTATION — and left a THREE-tab uniqueness count (`^\t\t\treturn
+# true$`) standing as the pre-check and the survivor assertion. `24GROUND-P16`'s fix added `dropsScopeAdjunct`,
+# whose head loop returns `true` at three tabs, so the count became 2 and this mutant rotted AGAIN, on the very
+# next commit that touched the file (`0d4c292b`), while its own comment was explaining why counting is not an
+# anchor. **A lesson recorded in prose does not bind the lines the author did not think of as instances of it.**
+# The count is now gone from this script entirely: both the pre-check and the survivor assertion anchor on the
+# STATEMENT — the `if sentenceBacksClaim(...)` block in `ChunkBacksClaim`'s sentence loop — which is what they
+# were always about. MEASURED at re-authoring: `--verify-applies` EXIT 1 (ROTTED) before, EXIT 0 after.
 set -eu
 s=api/grounding/support.go
 
 nfunc="$(grep -c '^func sentenceBacksClaim(' "${s}")"
-nloop="$(grep -c '^			return true$' "${s}")"
+nloop="$(grep -c -F '		if sentenceBacksClaim(sentence, claim) {' "${s}")"
 if [ "${nfunc}" -ne 1 ] || [ "${nloop}" -ne 1 ]; then
-    echo "gprj-c-refuse-the-world: expected exactly one 'func sentenceBacksClaim(' and one three-tab" >&2
-    echo "                        'return true' (ChunkBacksClaim's sentence loop) in ${s}; found" >&2
-    echo "                        ${nfunc} and ${nloop}. The veto has been reshaped — re-author this" >&2
-    echo "                        mutant." >&2
+    echo "gprj-c-refuse-the-world: expected exactly one 'func sentenceBacksClaim(' and one" >&2
+    echo "                        'if sentenceBacksClaim(sentence, claim) {' (ChunkBacksClaim's sentence" >&2
+    echo "                        loop) in ${s}; found ${nfunc} and ${nloop}. The veto has been" >&2
+    echo "                        reshaped — re-author this mutant." >&2
     exit 1
 fi
 
@@ -64,9 +75,12 @@ if ! perl -0ne "exit(/${match}\n\treturn false\n\}/sm ? 0 : 1)" "${s}"; then
     echo "gprj-c-refuse-the-world: the refusing fall-through is not in place — mutation did not apply." >&2
     exit 1
 fi
-if ! grep -q '^			return true$' "${s}"; then
-    echo "gprj-c-refuse-the-world: ChunkBacksClaim's per-sentence 'return true' was flipped as well. This" >&2
-    echo "                        mutant must change ONE statement, or the RED cannot be attributed." >&2
+# The survivor assertion, anchored on the STATEMENT rather than on an indentation count — see the re-authoring
+# note above; the count that used to stand here is what rotted this script the second time.
+if ! perl -0ne 'exit(/\tfor _, sentence := range splitSentences\(chunkText\) \{\n\t\tif sentenceBacksClaim\(sentence, claim\) \{\n\t\t\treturn true\n\t\t\}\n/s ? 0 : 1)' "${s}"; then
+    echo "gprj-c-refuse-the-world: ChunkBacksClaim's per-sentence 'return true' was flipped or reshaped as" >&2
+    echo "                        well. This mutant must change ONE statement, or the RED cannot be" >&2
+    echo "                        attributed." >&2
     exit 1
 fi
 if ! perl -0ne 'exit(/^func dropsFrontedAdjunct\((?:(?!\n\}\n).)*\n\treturn true\n\}/sm ? 0 : 1)' "${s}"; then

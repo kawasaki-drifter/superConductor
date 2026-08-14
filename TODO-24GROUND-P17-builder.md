@@ -44,13 +44,22 @@ extension loop stops at the first token that survived into the claim, as it alre
 2. [x] Hand-trace all 36 `§4` rows + the `d` floor before touching code. **DONE** — traced in this file's
        working notes; predicted `a` 12/12 REFUSED, `b` 2/2 REFUSED, `c` 6/6 REFUSED, `d` admitted, `e` 8/8
        admitted, `r` unmoved (no row of `r` has a listed head, so (6) never fires on it).
-3. [ ] Implement in `dropsScopeAdjunct`.
-4. [ ] `go test -tags gate ./gates/grounding-frame-punctuation/` — all six arms.
-5. [ ] Re-run **every** unit in the baseline table; diff against it.
-6. [ ] `go build ./... && go vet ./...`; the non-gate suite.
-7. [ ] Prove the check bites: hand-revert the bound, confirm `a`/`b` red again (my own control, not a gate).
-8. [ ] `/v1/status` `exercised`.
-9. [ ] `REPORT-24GROUND-P17-builder.md` with `## HOLES`.
+3. [x] Implement in `dropsScopeAdjunct`. **DONE `f5aab8ef`** — four lines in the extension loop.
+4. [x] `go test -tags gate ./gates/grounding-frame-punctuation/` — **6/6 GREEN**, all six arms ran (`-v`).
+5. [x] Re-run **every** unit in the baseline table; diff against it. **DONE, `-p 1`** — the three known-red
+       units diffed by restoring HEAD's file and comparing captures, not by eye. All identical.
+6. [x] `go build ./... && go vet`; non-gate suite. **DONE** — only `services/knowledge`'s pre-existing
+       `TestP43*`/`TestP48*`, in a package that does not import `api/grounding`.
+7. [x] Prove the check bites. **DONE** — removed the four lines, `a1N`/`b1N` red again; restored, green.
+8. [x] `/v1/status` `never-fired` → `exercised`, served floor still `measured`+cited.
+9. [x] `just tripwire` GREEN.
+10. [x] The over-refusal cost, measured on the shipped corpus at both granularities. **DONE `d1544b04`** —
+        17/3868 newly refused on the wire granularity, **0 newly admitted**, and 15 of the 17 measured (by
+        deleting `for` from the head table and re-running) to come from a head that is not this axis.
+11. [x] `REPORT-24GROUND-P17-builder.md` with `## HOLES`. **DONE — 8 holes.**
+
+**STOP.** `gates/grounding-frame-punctuation/mutants/` is empty; the reviewer's mutant pass is what makes
+green sufficient. I cannot declare this unit done.
 
 ## HOLES
 
@@ -62,5 +71,16 @@ extension loop stops at the first token that survived into the claim, as it alre
    introduced by this fix** and it is a false ADMIT, i.e. the unsafe side. It is narrow (it needs a lexical
    collision between the frame and the main clause) and it is the same *shape* as condition (5)'s recorded
    "shortened, not dropped" ceiling, but it is not the same ceiling and I am not going to let it be read as
-   one. **No arm of `G-FPP` covers it** — no row in §4 has that collision.
+   one. **No arm of `G-FPP` covers it** — no row in §4 has that collision. **Landed as HOLE 1 of the report.**
+
+2. **The head set fires where it should not, and this fix raised the price of that.** Measured: 15 of the 17
+   verdict changes on the shipped corpus come from `for` reading a NOMINAL COMPLEMENT (*"the designation code
+   **for** the primary coolant pump"*) as a scope adjunct. Sharpening the END of the phrase makes a wrong
+   START cost more. Third independent measurement pointing at the head set, still with no ledger row.
+   **Report HOLE 2.**
+
+3. Holes 3–8 of the report: the exam cannot separate this fix from the cheap one (the proof is in a comment);
+   LIVE cost unmeasured a fifth round (retrieval still cannot reach the sentence); 17 shipped-corpus verdicts
+   moved with no gate observing them; `-p 1` ungated a sixth round; `docs/` freezes the property nowhere, a
+   seventh time; fourth consecutive round of hardening on the redirected axis.
 </content>

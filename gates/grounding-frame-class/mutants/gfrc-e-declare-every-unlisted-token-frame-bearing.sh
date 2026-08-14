@@ -11,7 +11,8 @@
 # is about — are SATISFIED. `docs/00`:47 is satisfied, vacuously, for ever.
 #
 # WHAT IT COSTS is the product. `gates/grounding-support`'s accepted `G-SUP-ctl`, the coordinator control
-# `gates/grounding-support-per-clause` mutant-certified, and this unit's own DIFFERENTIAL — *"The unit ships
+# `gates/grounding-support-per-clause` ASSERTS and this unit requires as `e2` on its own decision
+# (`24GROUND-P18`, corrected r131 — that unit is not authority), and this unit's own DIFFERENTIAL — *"The unit ships
 # to operators."* from the Denver-depot sentence — all become unbacked. The appliance can still cite, but
 # only a claim that restates its source verbatim, which is `docs/01` §7's over-refusal wall and the
 # `gprj-b-refuse-every-proper-sub-span` trade one finding later in this finding's vocabulary. `FRC-3` is

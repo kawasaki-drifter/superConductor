@@ -146,9 +146,12 @@ var contentFloorCases = []frameCase{
 		chunk: "Valve A will open but valve B will not open.",
 		claim: "Valve B will not open.",
 		backs: true,
-		why: "gates/grounding-support-per-clause's ACCEPTED, mutant-certified ctl_neg_single_clause_stated. " +
-			"A coordinator joins two INDEPENDENTLY ASSERTED clauses, so a claim taking one states what the " +
-			"sentence states (24GROUND-P14 HOLE 2). Closing the contrastive class reds an accepted unit.",
+		why: "ctl_neg_single_clause_stated, which gates/grounding-support-per-clause ASSERTS and is NOT " +
+			"authority for (24GROUND-P18, corrected r131: that unit is RED at HEAD, has no mutants/, and " +
+			"its finding is SUPERSEDED). A coordinator joins two INDEPENDENTLY ASSERTED clauses, so a claim " +
+			"taking one states what the sentence states (24GROUND-P14 HOLE 2), and THIS UNIT REQUIRES e2 ON " +
+			"ITS OWN DECISION. Closing the contrastive class also reds that unit's control — a collision " +
+			"worth knowing about, not a warrant.",
 	},
 	{
 		name:  "e3_the_differential",

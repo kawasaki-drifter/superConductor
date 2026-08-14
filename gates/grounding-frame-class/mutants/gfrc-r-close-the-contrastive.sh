@@ -5,9 +5,11 @@
 #
 # THIS IS THE ONE MUTANT IN THE UNIT WHOSE PURPOSE IS TO MEASURE A DECISION RATHER THAN TO CERTIFY AN ARM.
 # `24GROUND-P14` names *contrastive* as a sixth frame class and the shipped comment argues it out of the
-# lexicon on one ground only: `gates/grounding-support-per-clause`'s ACCEPTED, mutant-certified control
-# requires *"Valve B will not open."* to be ADMITTED from *"Valve A will open but valve B will not open."*,
-# and a fix that reds an accepted control is not a fix. CONTRACT §4 pins `r1` ADMITTED on that argument.
+# lexicon on one ground only: the control `gates/grounding-support-per-clause` ASSERTS — and is NOT authority
+# for (`24GROUND-P18`, corrected r131: that unit is RED at HEAD, has no `mutants/`, and its finding is
+# SUPERSEDED) — requires *"Valve B will not open."* to be ADMITTED from *"Valve A will open but valve B will
+# not open."*; THIS unit requires the same thing as `e2`, on its own decision, and a fix that reds an arm this
+# unit requires is not a fix. CONTRACT §4 pins `r1` ADMITTED on that argument.
 #
 # THE ARGUMENT IS ONLY WORTH SOMETHING IF THE COLLISION IS REAL. If `but` could be closed without touching
 # the per-clause control, the pin would be a ceiling nobody had to accept — a residual recorded out of

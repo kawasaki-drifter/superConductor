@@ -241,7 +241,9 @@ var contentFloorCases = []positionCase{
 		chunk: "Valve A will open but valve B will not open.",
 		claim: "Valve B will not open.",
 		backs: true,
-		why:   "gates/grounding-support-per-clause's ACCEPTED, mutant-certified ctl_neg_single_clause_stated.",
+		why: "ctl_neg_single_clause_stated, which gates/grounding-support-per-clause ASSERTS and is NOT " +
+			"authority for (24GROUND-P18, corrected r131: that unit is RED at HEAD, has no mutants/, and " +
+			"its finding is SUPERSEDED). THIS UNIT REQUIRES e6 ON ITS OWN DECISION, on G-FRC e2's argument.",
 	},
 }
 

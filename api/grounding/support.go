@@ -194,11 +194,27 @@ func sentenceBacksClaim(chunkText, claim string) bool {
 	//
 	// LEADING ONLY, AND THAT ASYMMETRY IS A DECISION. Material AFTER a comma is typically an independently
 	// asserted coordinate or supplementary clause — *"The pump delivers 300 l/min, but the sensor was
-	// faulty."* asserts the delivery — and `gates/grounding-support-per-clause`'s accepted, mutant-certified
-	// control requires a claim taking one such clause to be ADMITTED. It is the same reason the coordinating
-	// conjunctions are absent from the lexicon below. What a caveat-bearing contrast MEANS is 24GROUND-Q1's
-	// operator question; treating it as frame material here would red an accepted control, and a fix that
-	// reds an accepted control is not a fix.
+	// faulty."* asserts the delivery — and a claim taking one such clause is REQUIRED to be ADMITTED by three
+	// units that each decided it for themselves: `gates/grounding-frame-class`'s accepted, mutant-certified
+	// `G-FRC-e` (row `e2`), `gates/grounding-frame-position`'s accepted `G-FPS-e` (`e6`), and
+	// `gates/grounding-frame-punctuation`'s accepted `G-FPP-e` (`e6`). `G-FRC`'s pinned residual `r1` is the
+	// pump sentence above, ADMITTED. It is the same reason the coordinating conjunctions are absent from the
+	// lexicon below.
+	//
+	// THE WARRANT WAS FALSE, AND IT IS CORRECTED HERE RATHER THAN DELETED (24GROUND-P18, gated as G0.15).
+	// This paragraph used to rest on `gates/grounding-support-per-clause`, which is NOT accepted and NOT
+	// mutant-certified. MEASURED: it has no `mutants/` directory at all; it has been RED since it was gated
+	// RED-by-assertion at 2b32d8bc; and its finding 24GROUND-P10 is SUPERSEDED by the 24GROUND-Q1
+	// (b)-redirect, so it will never be built or certified. That unit ASSERTS the coordinate-clause control
+	// and is not authority for it. The three arms above are, and they were the real ground all along — each
+	// RE-MEASURES the row for itself instead of borrowing it, which is why the correction costs this
+	// condition nothing.
+	//
+	// What a caveat-bearing contrast MEANS is 24GROUND-Q1's operator question; treating it as frame material
+	// here would red those arms, and a fix that reds an accepted control is not a fix. THAT COLLISION IS
+	// MEASURED AND NOT ASSERTED: the recorded mutant `gfrc-r-close-the-contrastive` performs exactly that
+	// edit — `"but"` into the lexicon below — and its recorded result is `G-FRC-r` RED *and* `G-FRC-e` RED
+	// with it. Two arms red for one edit is what a real collision looks like.
 	//
 	// "NONE OF IT SURVIVED", NOT "NOT ALL OF IT SURVIVED". The rule fires only when the claim retains NO
 	// content token of the fronted segment — i.e. the segment was DROPPED, not shortened. The stricter
@@ -325,7 +341,10 @@ func dropsFrontedAdjunct(sentence string, claimToks []string) bool {
 // whose phrase does not. A first-match rule admits the sentence; the finding is the second head.
 //
 // COORDINATORS BOUND THE PHRASE RATHER THAN JOINING IT, which is the same decision condition (5) records and
-// the same one `gates/grounding-support-per-clause`'s accepted, mutant-certified control requires: `and`,
+// the same one the accepted coordinate-clause arms require — `gates/grounding-frame-class`'s accepted,
+// mutant-certified `G-FRC-e` and its `G-FPS-e` / `G-FPP-e` counterparts, cited in full at condition (5).
+// (WARRANT CORRECTED, 24GROUND-P18: this sentence used to name `gates/grounding-support-per-clause`, which is
+// NOT accepted and has no recorded mutant — it ASSERTS that control and is not authority for it.) `and`,
 // `but` and `or` join INDEPENDENTLY ASSERTED clauses, so a claim taking one of them states something the
 // sentence states. Without this bound, *"The valve opens at 300 psi for factory builds and closes at 250."*
 // would read as one phrase from `for` to the end.
@@ -533,11 +552,20 @@ var maxFrameOperatorWords = func() int {
 // COORDINATING CONJUNCTIONS ARE ABSENT, AND IT IS A DECISION RATHER THAN AN OVERSIGHT. 24GROUND-P14 names
 // *contrastive* as a sixth frame class, and `but`/`and`/`or` join two INDEPENDENTLY ASSERTED clauses: the
 // sentence asserts each of them, so a claim taking one and dropping the coordinator states something the
-// sentence does state. `gates/grounding-support-per-clause`'s accepted anti-vacuity control is exactly that
-// claim — *"Valve B will not open."* from *"Valve A will open but valve B will not open."* — and it is
-// REQUIRED to be admitted. A contrastive rule that reds an accepted, mutant-certified control is not a fix;
-// what a caveat-bearing contrast ("X, but the sensor was faulty") means is a question for the operator
-// decision 24GROUND-Q1 already opened, and it is recorded as a hole rather than decided here.
+// sentence does state. That claim — *"Valve B will not open."* from *"Valve A will open but valve B will not
+// open."* — is REQUIRED to be admitted by the CONTENT FLOOR of three accepted units:
+// `gates/grounding-frame-class`'s accepted, mutant-certified `G-FRC-e` (`e2`),
+// `gates/grounding-frame-position`'s accepted `G-FPS-e` (`e6`), and `gates/grounding-frame-punctuation`'s
+// accepted `G-FPP-e` (`e6`). A contrastive rule that reds an accepted, mutant-certified control is not a fix,
+// AND THIS TABLE IS WHERE THAT IS MEASURED: the recorded mutant `gfrc-r-close-the-contrastive` adds
+// `"but": true` to this very map, and reds `G-FRC-r` and `G-FRC-e` together.
+//
+// WARRANT CORRECTED, 24GROUND-P18. That row used to be credited to `gates/grounding-support-per-clause`,
+// which is NOT accepted and NOT mutant-certified — no `mutants/` directory, RED at HEAD since 2b32d8bc, and
+// its finding 24GROUND-P10 SUPERSEDED. It ASSERTS the control; the three arms named above require it on
+// their own decision. What a caveat-bearing contrast ("X, but the sensor was faulty") means is a question
+// for the operator decision 24GROUND-Q1 already opened, and it is recorded as a hole rather than decided
+// here.
 // AN ENTRY MAY BE A PHRASE, and three of the five classes need one. A key with spaces is matched as a
 // consecutive n-gram by frameOperatorsIn; a single-word key behaves exactly as before. `24GROUND-P15` (b)
 // records single-token membership as the DESIGN limit, and this is where that limit is lifted — but a phrase

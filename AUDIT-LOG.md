@@ -4059,3 +4059,80 @@ probe that turned §2 from a claim into a bound]; (7) referent check; (8) key-se
 execution. **§4b (intent pass) NOT run, deliberately: the delta contains no product code, so no unit's
 justification could be traced to `docs/00`. Due on the next pass that lands product behaviour, and to be run
 from the file, not from memory.**
+
+## 2026-08-15 — PROVER PASS 160 (out-of-loop falsifier) at `bb52ea0a` (previous pass: 159 at `1d2c8d05`)
+
+**Delta:** `dd888cdf`/`d1abe4b7`/`3574a60d` (**reviewer r131** — six rotted mutants re-derived, `G0.15`
+authored RED-at-HEAD, nine of the reviewer's own false warrants corrected, `24EXAM-P6` accepted by run,
+`24GROUND-P18` gated) · `2c6da6f7`/`bb52ea0a` (**builder `24GROUND-P18`** — the three product warrants in
+`api/grounding/support.go` re-grounded, `G0.15` GREEN). Disposable clone `/tmp/scprove160`; all probes torn
+down; the live tree carries only `AUDIT-FINDINGS-2026-08-15-PROVER160.md`, three `OPEN-FINDINGS` rows and this
+entry. go1.26.4 darwin/arm64.
+
+**The delta is a warrant repair, so the pass was run as CENSUS-vs-DEFECT — not "is `G0.15` green" (it is) but
+"is the class of defect it was built for actually absent, and is the replacement warrant true?"**
+
+- **`24GROUND-P20` (MED)** — **`G0.15` keys on the EPITHET; the defect is the CITATION, and two live product
+  sites still rest on `gates/grounding-support-per-clause` at HEAD.** `G0.15` `ok` (81 claims, 0 bad). Re-ran
+  its OWN extractor with one assumption removed at a time: `frameclass_test.go:176` carries its epithet
+  **130 bytes** past the unit name against a window of **60** whose justification says *"the longest runs 32
+  bytes"*; and `frame_test.go:72` — which credits the product's own coordinate-clause row, **the round's own
+  subject row**, to that unit's `ctl_neg` — is **invisible by CONSTRUCTION: no `accepted|certified` token
+  within 300 bytes at any distance.** ⭐⭐ **A WARRANT THAT NAMES ITS AUTHORITY WITHOUT PRAISING IT IS INVISIBLE
+  TO A CENSUS THAT MATCHES PRAISE** — the gate answers *"is any praise false?"*; the finding was *"is any
+  authority unresolvable?"* ⭐ Fix shape: not a wider window — **every standing reference to a ZERO-MUTANT unit
+  must carry an adjacent DISPOSITION token** (2 units, 22 references today).
+- **`24GATE-P4` (MED)** — **the mutant the new warrant calls its evidence records ONE of the FOUR arms it
+  reds.** MEASURED: `gfrc-r-close-the-contrastive` reds `G-FRC-e`, `G-FRC-r`, `G-FPS-e`, `G-FPP-e` — four arms,
+  three units; the builder ran only `./gates/grounding-frame-class/` and reported *"exactly two arms"*.
+  ⭐⭐ **THE BLAST RADIUS WAS MEASURED ON THE UNIT THE MUTANT LIVES IN, AND THE WARRANT NAMES THREE.** Then the
+  decisive probe: delete the `e2_ctl_coordinator` row → `G-FRC` GREEN before → apply the mutant → the `.gate`'s
+  only line still FAILS (recorded RED, unit stays certified) while `GFRCe` PASSES and `G0.15` stays `ok`.
+  **The shipped sentence *"`G-FRC-e` RED with it"* becomes false with nothing red anywhere.** ⭐⭐ **A `.gate` IS
+  A SPECIFICATION OF THE ARM A MUTANT MUST RED, NOT A RECORD OF WHAT IT DID RED** — right for certification,
+  wrong the moment a mutant is cited as evidence for a cross-arm effect.
+- **`24EXAM-P9` (LOW)** — **`H-24EXAM-1`'s two resolutions now contend for one hook path.** MEASURED:
+  `core.hooksPath` = `scripts/git-hooks` (set by `drive.sh:174` every run), so `gates/D0/CONTRACT.md:168`'s
+  frozen *"`core.hooksPath` is unset"* is false at HEAD; a `.git/hooks/pre-commit` that `exit 1`s never runs;
+  and `pre-commit install` answers *"Cowardly refusing to install hooks with `core.hooksPath` set. hint:
+  `git config --unset-all core.hooksPath`"* — the one config carrying the residue-burial guard. ⭐ **TWO
+  CONTROLS, EACH CORRECT, CONTENDING FOR ONE OS-LEVEL RESOURCE NEITHER CONTRACT NAMES.**
+
+**Cleared (recorded so the next pass does not re-run them blind):** **C1 — the exam-residue guard works end to
+end, and I proved it by accident.** `go test -tags gate ./gates/D0/` in the clone stranded `temp-mutant
+g03g3-…` as HEAD (`g03g_a_rot_reaches_missing_test.go:97` builds its synthetic units inside the real repo root)
+and **swallowed my unrelated 12-line uncommitted edit into it**, after which `git status` read clean — then
+`--exam-residue` named it, the hook **refused my next commit**, and `drive.sh` checks it at round start.
+🚨 **OPERATIONAL: never run `gates/D0` in a tree carrying uncommitted probe edits.** C2 — the replacement
+warrant's six new arm referents are all TRUE, checked against the files (`e2`, `e6`, `e6`, `r1`; three units
+`ok` and accepted at r127/r128/r129) — §2 is about what keeps the warrant right, not whether it is. C3 — the
+negator skip is not a live bypass today (8 extra claims, one flagged site, the builder's own denial). C4 —
+`G0.15`'s anti-vacuity floors have real headroom and both constructed controls execute before the walk. C5 —
+**tree-wide `just mutants` NOT re-measured this pass; the 0-ROTTED figure is CARRIED from pass 159 / r131.**
+
+**Tripwires — `just tripwire` EXECUTED, deterministic subset GREEN, EXIT 0**, clone clean afterwards.
+Append-only **PROVEN** (surface + EFFECT); loopback-traversal **PROVEN**; provenance-never-launders **PROVEN on
+the deterministic half**, tier half unreachable; seal-fails-closed **PROVEN on the persistent family**,
+EPHEMERAL twins unreachable-this-round (1 ran, 3 skipped — a SKIP is not a pass), RUNTIME trigger unreachable.
+🚨 **`sandbox-denies-network` (`L1.2/TestG12a`) UNREACHABLE-BY-PROVER for an EIGHTH consecutive pass** — a
+`docs/00` §2 COMPUTE property no automated pass has ever proven, only its profile text. That needs a hardware
+hour in front of Dave, not a ninth log line.
+
+**§4b (intent) — self-check run, no new row.** Re-read `docs/00` from the file: three verbs for operators who
+cannot build software, and *"everything else exists to make those three trustworthy."* **My own working summary
+of this project had drifted to the certification apparatus** — as have the last three passes' findings — and I
+record that first, as §4b instructs, so a low product-finding rate is not read as a quiet product.
+**`24INTENT-Q7` already asks the units' question and is NOT re-filed**: `docs/00:116`'s meaning-aware redirect
+now has **five** subsequent lexical rounds against it (`P14`,`P15`,`P16`,`P17`,`P18`, up from Q7's two),
+`G-SWS` still BLOCKED, no NLI/entailment work in tree or queue, and `24GROUND-P18` is the first whose entire
+content is prose about which gate certifies which row — §4b's stated tell. I measured only that it is
+happening; the call is Dave's.
+
+**Probe classes run:** (1) census-vs-defect — the gate's own extractor with one assumption removed at a time
+[new]; (2) epithet-free citation search — search for the ACT the census names, not the WORD it matches [new];
+(3) blast radius measured across every unit the warrant names, not the unit the mutant lives in [new];
+(4) constructive falsification of a warrant's cited fact — delete the row the sentence leans on and ask what
+reddens [new]; (5) referent check by file on all six new arm referents; (6) seam probe across two
+independently-correct controls sharing one OS resource [new]; (7) tripwire execution; (8) accidental-state
+probe (C1, unplanned, the most instructive event of the pass). **Not run:** tree-wide `just mutants` and
+`just gates` (carried; `24GATE-P1`/`24GATE-P2` are the open rows), any LIVE-hardware probe.

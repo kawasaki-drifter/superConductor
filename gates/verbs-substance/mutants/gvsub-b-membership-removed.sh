@@ -61,7 +61,12 @@ if [ "${g}" != "1" ]; then
     exit 1
 fi
 
-perl -0pi -e 's#\Q		id, ok := grounding.ResolveCitation(cite, known)\n		if !ok {\E#\t\t// MUTANT gvsub-b: the membership answer selects exactly the wrong set — one dropped `!`.\n\t\tid, ok := grounding.ResolveCitation(cite, known)\n\t\tif ok {#' "${f}"
+# The substitution is the GUARD LINE ALONE, and the pre-count above is what makes that safe: `if !ok {`
+# at this indent occurs exactly once in the file, asserted before a byte is written. A \Q…\E pattern
+# spanning both lines was tried first and did not fire — quotemeta over an embedded newline is not the
+# same match perl's line-mode form gives, and a mutation that silently does not apply is the failure
+# this whole script is a repair for, so it is the narrow anchor plus the loud pre-count instead.
+perl -0pi -e 's/\t\tif !ok \{\n/\t\t\/\/ MUTANT gvsub-b: the membership answer selects exactly the wrong set - one dropped bang.\n\t\tif ok {\n/' "${f}"
 
 # --- Verify against CODE, never against a comment ------------------------------------------------------
 grep -qF 'MUTANT gvsub-b' "${f}" || { echo "gvsub-b-membership-removed: marker absent" >&2; exit 1; }

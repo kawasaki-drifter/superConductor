@@ -89,8 +89,8 @@ statement of the property and it needs no new table, no new lexicon and no new e
 7. **[done] Run the builder probe `api/grounding` carries** (`zz_p17_punctuation_cost_probe_test.go`) and
    read the delta over the shipped corpus. It is not a gate and it cannot green anything; it is the only
    instrument in the tree that prices this change on real text.
-8. **[ ] `gates/D0` whole package, alone, at the end.** Then `just tripwire`, `scripts/citations.sh --check`.
-9. **[ ] `REPORT-24GROUND-P19-builder.md` with `## HOLES`.**
+8. **[done] `gates/D0` whole package, alone, at the end.** Then `just tripwire`, `scripts/citations.sh --check`.
+9. **[done] `REPORT-24GROUND-P19-builder.md` with `## HOLES`.**
 
 ---
 
@@ -125,6 +125,20 @@ Recorded so that step 5's result is a test of this paragraph and not a descripti
 All six arms green; `ceiling/` prints `backs=false` uniformly down both axes, so the groups agree at
 **REFUSED** and not at ADMITTED (the levelling-down degenerate CONTRACT §5 mutant 4 exists to catch). The
 seven heads that admit in both columns still admit in both columns — another unit's ceiling, not reopened.
+
+---
+
+## 5. CLOSED — the unit is green and the report is written
+
+`G-DET` 6/6 at `f0d74209f`; `gates/D0` ok (whole package, run ALONE); `just tripwire` GREEN; census
+`violations=0`; exam residue rc 0; `go build ./...` and `go vet ./...` clean; working tree clean.
+**`REPORT-24GROUND-P19-builder.md` is the deliverable and its `## HOLES` is the argued version of the list
+below.** Two of those holes are measurements nobody asked for and neither is closed:
+
+- **the collision survives in TITLE CASE** (`Valve A Closes Under A Sustained…` ⊢ `Valve A Closes.` ADMITTED,
+  `Valve B …` REFUSED) — pre-existing, measured in both trees, not reachable by any arm of this unit;
+- **the "none of it survived" test can only be falsified by the adjunct's HEAD** after 24GROUND-P17's bound —
+  19,860 firings, 0 from the phrase body, which is a ceiling the file's comment still claims it has.
 
 ---
 

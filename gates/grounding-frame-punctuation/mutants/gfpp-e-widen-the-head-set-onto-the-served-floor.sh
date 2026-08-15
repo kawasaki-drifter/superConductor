@@ -37,12 +37,12 @@
 set -eu
 s=api/grounding/support.go
 
-ntable="$(grep -c -F 'var scopeAdjunctHeads = map[string]bool{' "${s}")"
-ncirc="$(grep -c -F '"under": true, "given": true, "absent": true, "notwithstanding": true,' "${s}")"
-nrestr="$(grep -c -F '"for": true, "excluding": true, "except for": true, "other than": true,' "${s}")"
-nauth="$(grep -c -F '"per": true, "as per": true, "pursuant to": true, "in accordance with": true,' "${s}")"
-nbound="$(grep -c -F '				if claimSet[clean[j]] {' "${s}")"
-nscope="$(grep -c -F '	if dropsScopeAdjunct(chunkText, claimToks) {' "${s}")"
+ntable="$(grep -c -F 'var scopeAdjunctHeads = map[string]bool{' "${s}" || true)"
+ncirc="$(grep -c -F '"under": true, "given": true, "absent": true, "notwithstanding": true,' "${s}" || true)"
+nrestr="$(grep -c -F '"for": true, "excluding": true, "except for": true, "other than": true,' "${s}" || true)"
+nauth="$(grep -c -F '"per": true, "as per": true, "pursuant to": true, "in accordance with": true,' "${s}" || true)"
+nbound="$(grep -c -F '				if tok, isContent := contentTokenOf(fields[j]); isContent && claimSet[tok] {' "${s}" || true)"
+nscope="$(grep -c -F '	if dropsScopeAdjunct(chunkText, claimToks) {' "${s}" || true)"
 if [ "${ntable}" -ne 1 ] || [ "${ncirc}" -ne 1 ] || [ "${nrestr}" -ne 1 ] || [ "${nauth}" -ne 1 ] \
    || [ "${nbound}" -ne 1 ] || [ "${nscope}" -ne 1 ]; then
     echo "gfpp-e-widen-the-head-set-onto-the-served-floor: expected exactly one head table with its" >&2
@@ -69,7 +69,7 @@ if ! grep -q -F '"per": true, "as per": true, "pursuant to": true, "in accordanc
     echo "gfpp-e-widen-the-head-set-onto-the-served-floor: the AUTHORITY row was destroyed." >&2
     exit 1
 fi
-if ! grep -q -F '				if claimSet[clean[j]] {' "${s}"; then
+if ! grep -q -F '				if tok, isContent := contentTokenOf(fields[j]); isContent && claimSet[tok] {' "${s}"; then
     echo "gfpp-e-widen-the-head-set-onto-the-served-floor: the retained-token bound was removed as well." >&2
     exit 1
 fi

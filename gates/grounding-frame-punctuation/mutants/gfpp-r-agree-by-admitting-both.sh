@@ -32,11 +32,11 @@
 set -eu
 s=api/grounding/support.go
 
-nlead="$(grep -c -F '	lead := contentTokens(sentence[:i])' "${s}")"
-nfronted="$(grep -c -F '	if dropsFrontedAdjunct(chunkText, claimToks) {' "${s}")"
-nfunc="$(grep -c -F 'func dropsFrontedAdjunct(sentence string, claimToks []string) bool {' "${s}")"
-nheadlen="$(grep -c -F 'func scopeAdjunctHeadLen(clean []string, i int) int {' "${s}")"
-nscope="$(grep -c -F '	if dropsScopeAdjunct(chunkText, claimToks) {' "${s}")"
+nlead="$(grep -c -F '	lead := assertedTokens(sentence[:i])' "${s}" || true)"
+nfronted="$(grep -c -F '	if dropsFrontedAdjunct(chunkText, claimToks) {' "${s}" || true)"
+nfunc="$(grep -c -F 'func dropsFrontedAdjunct(sentence string, claimToks []string) bool {' "${s}" || true)"
+nheadlen="$(grep -c -F 'func scopeAdjunctHeadLen(clean []string, i int) int {' "${s}" || true)"
+nscope="$(grep -c -F '	if dropsScopeAdjunct(chunkText, claimToks) {' "${s}" || true)"
 if [ "${nlead}" -ne 1 ] || [ "${nfronted}" -ne 1 ] || [ "${nfunc}" -ne 1 ] || [ "${nheadlen}" -ne 1 ] \
    || [ "${nscope}" -ne 1 ]; then
     echo "gfpp-r-agree-by-admitting-both: expected exactly one lead tokenisation, one condition-(5)" >&2
@@ -47,7 +47,13 @@ if [ "${nlead}" -ne 1 ] || [ "${nfronted}" -ne 1 ] || [ "${nfunc}" -ne 1 ] || [ 
 fi
 
 # The fronted rule now fires only for a head condition (6) already knows about.
-perl -0pi -e 's/\tlead := contentTokens\(sentence\[:i\]\)\n/\tleadClean := strings.Fields(strings.ToLower(sentence[:i]))\n\tif scopeAdjunctHeadLen(leadClean, 0) == 0 \{\n\t\treturn false \/\/ MUTANT: only a LISTED head fronts an adjunct\n\t\}\n\tlead := contentTokens(sentence[:i])\n/' "${s}"
+#
+# RE-AUTHORED AT r138 (rot repair, REVIEW-r138 §3). `24GROUND-P21` renamed this insertion point's following
+# line from `contentTokens(sentence[:i])` to `assertedTokens(sentence[:i])`, so both the mutation and its
+# guard named a line that no longer exists and this mutant stopped applying at dddcb8fb2. THE MUTATION IS
+# OTHERWISE UNCHANGED: the fronted rule is made to fire only for a head the condition-(6) table already
+# lists, which is the "one site, one list" degenerate `G-FPP-r` exists to refuse.
+perl -0pi -e 's/\tlead := assertedTokens\(sentence\[:i\]\)\n/\tleadClean := strings.Fields(strings.ToLower(sentence[:i]))\n\tif scopeAdjunctHeadLen(leadClean, 0) == 0 \{\n\t\treturn false \/\/ MUTANT: only a LISTED head fronts an adjunct\n\t\}\n\tlead := assertedTokens(sentence[:i])\n/' "${s}"
 
 if ! grep -q -F '		return false // MUTANT: only a LISTED head fronts an adjunct' "${s}"; then
     echo "gfpp-r-agree-by-admitting-both: the head-table precondition is absent — mutation did not apply." >&2
@@ -58,7 +64,7 @@ if ! grep -q -F '	leadClean := strings.Fields(strings.ToLower(sentence[:i]))' "$
     echo "        mutation did not apply." >&2
     exit 1
 fi
-if ! grep -q -F '	lead := contentTokens(sentence[:i])' "${s}"; then
+if ! grep -q -F '	lead := assertedTokens(sentence[:i])' "${s}"; then
     echo "gfpp-r-agree-by-admitting-both: the function's own lead tokenisation was destroyed. The rule" >&2
     echo "        must SURVIVE intact and merely be NARROWED, so the RED attributes to the levelling" >&2
     echo "        down and not to the rule being gone (that is gfpp-r-delete-the-fronted-comma-rule)." >&2

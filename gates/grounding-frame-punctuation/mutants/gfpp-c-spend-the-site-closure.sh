@@ -32,10 +32,10 @@
 set -eu
 s=api/grounding/support.go
 
-nloop="$(grep -c -F '	for i := range fields {' "${s}")"
-nbound="$(grep -c -F '				if claimSet[clean[j]] {' "${s}")"
-nscope="$(grep -c -F '	if dropsScopeAdjunct(chunkText, claimToks) {' "${s}")"
-nhead="$(grep -c -F '		n := scopeAdjunctHeadLen(clean, i)' "${s}")"
+nloop="$(grep -c -F '	for i := range fields {' "${s}" || true)"
+nbound="$(grep -c -F '				if tok, isContent := contentTokenOf(fields[j]); isContent && claimSet[tok] {' "${s}" || true)"
+nscope="$(grep -c -F '	if dropsScopeAdjunct(chunkText, claimToks) {' "${s}" || true)"
+nhead="$(grep -c -F '		n := scopeAdjunctHeadLen(clean, i)' "${s}" || true)"
 if [ "${nloop}" -ne 1 ] || [ "${nbound}" -ne 1 ] || [ "${nscope}" -ne 1 ] || [ "${nhead}" -ne 1 ]; then
     echo "gfpp-c-spend-the-site-closure: expected exactly one head loop, one retained-token bound, one" >&2
     echo "        condition-(6) guard and one head lookup in ${s}; found ${nloop}, ${nbound}," >&2
@@ -54,7 +54,7 @@ if ! grep -q -F '		if i != 0 {' "${s}"; then
     echo "gfpp-c-spend-the-site-closure: the position guard is absent — mutation did not apply." >&2
     exit 1
 fi
-if ! grep -q -F '				if claimSet[clean[j]] {' "${s}"; then
+if ! grep -q -F '				if tok, isContent := contentTokenOf(fields[j]); isContent && claimSet[tok] {' "${s}"; then
     echo "gfpp-c-spend-the-site-closure: the retained-token bound was removed as well. It must SURVIVE," >&2
     echo "        so the RED attributes to POSITION and not to the bound being gone (that is gfpp-a)." >&2
     exit 1

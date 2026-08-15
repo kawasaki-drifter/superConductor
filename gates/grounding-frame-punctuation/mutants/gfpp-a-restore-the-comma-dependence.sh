@@ -27,12 +27,12 @@
 set -eu
 s=api/grounding/support.go
 
-nbound="$(grep -c -F '				if claimSet[clean[j]] {' "${s}")"
-nscope="$(grep -c -F '	if dropsScopeAdjunct(chunkText, claimToks) {' "${s}")"
-nfronted="$(grep -c -F '	if dropsFrontedAdjunct(chunkText, claimToks) {' "${s}")"
-ncoord="$(grep -c -F '			if clauseCoordinators[clean[j]] {' "${s}")"
-nempty="$(grep -c -F '		if len(phraseToks) == 0 {' "${s}")"
-nsurv="$(grep -c -F '		dropped := true' "${s}")"
+nbound="$(grep -c -F '				if tok, isContent := contentTokenOf(fields[j]); isContent && claimSet[tok] {' "${s}" || true)"
+nscope="$(grep -c -F '	if dropsScopeAdjunct(chunkText, claimToks) {' "${s}" || true)"
+nfronted="$(grep -c -F '	if dropsFrontedAdjunct(chunkText, claimToks) {' "${s}" || true)"
+ncoord="$(grep -c -F '			if clauseCoordinators[clean[j]] {' "${s}" || true)"
+nempty="$(grep -c -F '		if len(phraseToks) == 0 {' "${s}" || true)"
+nsurv="$(grep -c -F '		dropped := true' "${s}" || true)"
 if [ "${nbound}" -ne 1 ] || [ "${nscope}" -ne 1 ] || [ "${nfronted}" -ne 1 ] || [ "${ncoord}" -ne 1 ] \
    || [ "${nempty}" -ne 1 ] || [ "${nsurv}" -ne 1 ]; then
     echo "gfpp-a-restore-the-comma-dependence: expected exactly one retained-token bound, one" >&2
@@ -43,9 +43,17 @@ if [ "${nbound}" -ne 1 ] || [ "${nscope}" -ne 1 ] || [ "${nfronted}" -ne 1 ] || 
 fi
 
 # The bound, out. Everything else stands.
-perl -0pi -e 's/\t\t\t\tif claimSet\[clean\[j\]\] \{\n\t\t\t\t\tbreak \/\/ the claim kept this token, so the material it DROPPED ended before it \(24GROUND-P17\)\n\t\t\t\t\}\n//' "${s}"
+#
+# RE-AUTHORED AT r138 (rot repair, REVIEW-r138 §3). The bound this deletes was two lines when this mutant was
+# written — `if claimSet[clean[j]] { break // … }` — and `24GROUND-P19` replaced it with the same test asked
+# of ONE tokeniser, `contentTokenOf(fields[j])`. The mutation and its guard both named the old spelling, so
+# this mutant stopped applying and `G-FPP-a`/`-b` have been certified by NOTHING since f0d74209f. THE DEFECT
+# IT REPRODUCES IS UNCHANGED — the claim-material bound is deleted and the adjunct runs to the end of the
+# sentence — only the line it is spelled on moved. The explanatory comment above the bound is deliberately
+# LEFT BEHIND, describing a test that is no longer there: that is what this defect looks like in a real diff.
+perl -0pi -e 's/\t\t\t\tif tok, isContent := contentTokenOf\(fields\[j\]\); isContent && claimSet\[tok\] \{\n\t\t\t\t\tbreak\n\t\t\t\t\}\n//' "${s}"
 
-if grep -q -F '				if claimSet[clean[j]] {' "${s}"; then
+if grep -q -F '				if tok, isContent := contentTokenOf(fields[j]); isContent && claimSet[tok] {' "${s}"; then
     echo "gfpp-a-restore-the-comma-dependence: the retained-token bound survived — mutation did not apply." >&2
     exit 1
 fi

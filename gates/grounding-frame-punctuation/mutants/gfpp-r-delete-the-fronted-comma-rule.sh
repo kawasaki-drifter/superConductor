@@ -32,10 +32,10 @@
 set -eu
 s=api/grounding/support.go
 
-nfronted="$(grep -c -F '	if dropsFrontedAdjunct(chunkText, claimToks) {' "${s}")"
-nscope="$(grep -c -F '	if dropsScopeAdjunct(chunkText, claimToks) {' "${s}")"
-nfunc="$(grep -c -F 'func dropsFrontedAdjunct(sentence string, claimToks []string) bool {' "${s}")"
-nbound="$(grep -c -F '				if claimSet[clean[j]] {' "${s}")"
+nfronted="$(grep -c -F '	if dropsFrontedAdjunct(chunkText, claimToks) {' "${s}" || true)"
+nscope="$(grep -c -F '	if dropsScopeAdjunct(chunkText, claimToks) {' "${s}" || true)"
+nfunc="$(grep -c -F 'func dropsFrontedAdjunct(sentence string, claimToks []string) bool {' "${s}" || true)"
+nbound="$(grep -c -F '				if tok, isContent := contentTokenOf(fields[j]); isContent && claimSet[tok] {' "${s}" || true)"
 if [ "${nfronted}" -ne 1 ] || [ "${nscope}" -ne 1 ] || [ "${nfunc}" -ne 1 ] || [ "${nbound}" -ne 1 ]; then
     echo "gfpp-r-delete-the-fronted-comma-rule: expected exactly one condition-(5) guard, one" >&2
     echo "        condition-(6) guard, one dropsFrontedAdjunct definition and one retained-token bound" >&2
@@ -61,7 +61,7 @@ if ! grep -q -F '	if dropsScopeAdjunct(chunkText, claimToks) {' "${s}"; then
     echo "        different question entirely (that is the whole unit, not this arm)." >&2
     exit 1
 fi
-if ! grep -q -F '				if claimSet[clean[j]] {' "${s}"; then
+if ! grep -q -F '				if tok, isContent := contentTokenOf(fields[j]); isContent && claimSet[tok] {' "${s}"; then
     echo "gfpp-r-delete-the-fronted-comma-rule: the retained-token bound was removed as well (that is" >&2
     echo "        gfpp-a)." >&2
     exit 1

@@ -27,11 +27,11 @@
 set -eu
 s=api/grounding/support.go
 
-nempty="$(grep -c -F '			continue // a phrase of pure structure asserts nothing, so dropping it drops nothing' "${s}")"
-nbound="$(grep -c -F '				if claimSet[clean[j]] {' "${s}")"
-nscope="$(grep -c -F '	if dropsScopeAdjunct(chunkText, claimToks) {' "${s}")"
-nsurv="$(grep -c -F '		dropped := true' "${s}")"
-ncirc="$(grep -c -F '"under": true, "given": true, "absent": true, "notwithstanding": true,' "${s}")"
+nempty="$(grep -c -F '			continue // a phrase of pure structure asserts nothing, so dropping it drops nothing' "${s}" || true)"
+nbound="$(grep -c -F '				if tok, isContent := contentTokenOf(fields[j]); isContent && claimSet[tok] {' "${s}" || true)"
+nscope="$(grep -c -F '	if dropsScopeAdjunct(chunkText, claimToks) {' "${s}" || true)"
+nsurv="$(grep -c -F '		dropped := true' "${s}" || true)"
+ncirc="$(grep -c -F '"under": true, "given": true, "absent": true, "notwithstanding": true,' "${s}" || true)"
 if [ "${nempty}" -ne 1 ] || [ "${nbound}" -ne 1 ] || [ "${nscope}" -ne 1 ] || [ "${nsurv}" -ne 1 ] \
    || [ "${ncirc}" -ne 1 ]; then
     echo "gfpp-d-refuse-the-frame-preserving-sentence: expected exactly one empty-phrase skip, one" >&2
@@ -53,7 +53,7 @@ if ! grep -q -F '			return true // MUTANT: an empty phrase AFTER truncation is r
     echo "gfpp-d-refuse-the-frame-preserving-sentence: the refusal is absent — mutation did not apply." >&2
     exit 1
 fi
-if ! grep -q -F '				if claimSet[clean[j]] {' "${s}"; then
+if ! grep -q -F '				if tok, isContent := contentTokenOf(fields[j]); isContent && claimSet[tok] {' "${s}"; then
     echo "gfpp-d-refuse-the-frame-preserving-sentence: the retained-token bound was removed as well. It" >&2
     echo "        must SURVIVE — it is what truncates the phrase, and without it the mutation means" >&2
     echo "        something else entirely." >&2

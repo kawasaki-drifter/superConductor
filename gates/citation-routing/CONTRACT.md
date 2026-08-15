@@ -1,0 +1,229 @@
+# gates/citation-routing — G-CIT
+
+**Finding:** `OPEN-FINDINGS.md` → `24TRIP-P20` (MED, REVIEWER lane, gate first). Detail in
+`AUDIT-FINDINGS-2026-08-14-PROVER156.md` §2.
+
+**Authority:** `docs/03-METHOD.md` §2 (the lane rule — the reviewer owns `gates/`, the builder owns
+everything else) and §4 (the reviewer's mutant pass is what makes green sufficient); `docs/04-ANTIPATTERNS.md`
+#3 (a name that points at nothing). Do not restate these; they govern.
+
+**Authored r133, gate-first.** `scripts/citations.sh` does not exist at authoring, so every arm below is RED
+at HEAD for the stated reason — the census the exam needs has never been written. Nothing in this unit was
+shaped by reading an implementation, because there is none.
+
+---
+
+## 1. The property this unit freezes
+
+> **A citation of a finding id that has no ledger row is legitimate exactly when it is DECLARED PROSPECTIVE
+> at the site that makes it — and a row filed later at that number does not silently satisfy it.**
+
+`G0.9` today asks one question of every id cited anywhere in the tree: *does a row exist?* It has two outcomes
+and no notion of time, and both of its offered remedies (*"file the row"*, *"fix the typo"*) are unavailable to
+the party that trips it. **The measured cost is in the ledger row:** the builder wrote *"I am saying so in the
+commit that lands it rather than leaving it for `24GROUND-P17`"* — naming a successor finding, which is good
+practice — `G0.9` went red, `just tripwire` failed with *"unrecoverable-in-field. STOP"*, and **three commits
+landed on it, including the round's own REPORT.** Then a prover filed an unrelated `24GROUND-P17`, the number
+collided, the tripwire went **green by coincidence**, and the two citations now resolve to the wrong subject —
+which is recorded, on the record, in `24GROUND-P17`'s own row.
+
+**Both halves, and neither alone is the property:**
+
+- **(i) POSITIVE.** A prospective citation is a thing the citer WRITES, not the absence of a row. The exam may
+  not infer it, and may not go looking for a deferral verb.
+- **(ii) NOT BY NUMBER ALONE.** A declared id and a ledger row of that number **MAY NOT COEXIST.** When the row
+  arrives, a person must look and either re-point the citation or drop the number. The tree refuses to let a
+  number do it silently.
+
+### What is deliberately NOT the mechanism, and why — both were tried on paper first
+
+- **Keying on the deferral verb** (*"leaving it for X"*, *"recorded as X"*, *"the next round"*). This is
+  `G0.15`'s epithet trigger one file over, and `24GATE-P5` has since MEASURED that failure on `G0.15` itself:
+  *a census that resolves by one-directional adjacency reads one grammar, not one property.* **The act needs
+  no trigger word.** A census built this way ships blind in exactly the same way and its mutants all speak the
+  grammar it matches, because they are written by someone reading the extractor.
+- **A registry file** (`PROSPECTIVE-CITATIONS.md` listing declarations and their sites). A second index that
+  can drift from the thing it indexes is `24TRIP-P6` — the defect, not the cure. `REVIEW-r132` §2 took the
+  same reasoning the other way for `GATES.md` and it must not be reversed here.
+
+**The form below survives both: the declaration lives ONLY at the citation site, and it is read as a form the
+citer chose to write rather than as a sentence the census had to interpret.**
+
+---
+
+## 2. FROZEN — the declaration form
+
+A **declaration** is text matching all of the following **on one line**:
+
+1. the literal token `PROSPECTIVE:` — uppercase, with the colon, no other spelling;
+2. whitespace, then the finding id, optionally wrapped in backticks;
+3. whitespace, then a separator — an em dash, an en dash, or an ASCII hyphen — then whitespace;
+4. then the **subject**: the rest of the line, which must be **at least 24 bytes** and contain **at least 4
+   whitespace-separated words**.
+
+**Scope: PER SITE.** A declaration covers citations of that id on the **same line** as the declaration, or on
+the **line immediately following** it. Every other citation of that id — earlier in the file, later in the
+file, in another file — is undeclared and is a violation. *A declaration is one person having looked at one
+sentence; it is not a licence attached to a file.*
+
+**The declaration may sit inside any comment syntax or none** — `//`, `#`, `<!-- -->`, or bare prose. The
+census reads the token, not the comment.
+
+> **This file contains no declaration, and cannot.** Every placeholder below is deliberately **not id-shaped**
+> (`24EXAMPLE-PN` does not match the id pattern) because `gates/*/CONTRACT.md` is inside the census's own scan
+> window: a well-formed declaration written here would be a REAL declaration in the standing corpus, and one
+> naming an id that has a row would red the census by existing. That is `docs/04` #3 — a mutant that mutates
+> nothing and reports success — and it is the reviewer's own recorded failure inside this very mechanism
+> (`REVIEW-r132` §1). The same rule binds every arm and every mutant of this unit: **assemble id-shaped tokens
+> at run time; never write one as a literal.**
+
+```
+PROSPECTIVE: 24EXAMPLE-PN — the head-set enumeration ceiling, not yet filed as a row
+I am saying so in the commit that lands it rather than leaving it for 24EXAMPLE-PN.
+```
+
+---
+
+## 3. FROZEN — the census the builder owns
+
+**`scripts/citations.sh`.** It is not under `gates/`, and that is the whole point: **the party that writes the
+citations must be able to reach the mechanism that judges them.** `G0.9`'s escape hatch is a Go map in the
+exam, capped at 5, that may only shrink — correct for the backlog it was scoped to, and structurally
+unreachable by the builder. This census is the reachable one.
+
+### Invocation
+
+```sh
+sh scripts/citations.sh --check [--root <dir>]
+```
+
+`--root` defaults to the repository root. It exists so the exam can drive the census over constructed trees
+whose answer is known, rather than over the live tree, whose answer is whatever the tree happens to say.
+
+### Scan window — identical to `G0.9`'s, and that is deliberate
+
+Every file whose extension is one of `.md .go .sh .json .txt .yaml .yml .swift .gate .plist`, plus `justfile`,
+anywhere under the root, **excluding**: `.git/`, `node_modules/`, `.build/`, any file whose name begins with
+`AUDIT-` (an out-of-loop pass FILES ids there before the operator routes them), and `OPEN-FINDINGS.md` itself
+(its row bodies cross-reference other rows, so scanning it makes every citation self-satisfying).
+
+A **ledger row** is the first `|`-delimited cell of a line beginning with `|` in `OPEN-FINDINGS.md`, stripped
+of backticks and asterisks. **Presence anywhere in the file is not a row** — at the commit that filed
+`24LEDGER-P1`, `grep -c` answered 2 for an id that had no row, because the new rows MENTION the unrouted ids
+in their bodies.
+
+### Verdict
+
+Each cited id, at each site, is exactly one of:
+
+| class | meaning |
+|---|---|
+| *(resolving)* | a ledger row of that id exists — no output, not a violation |
+| `DECLARED` | no row, and a well-formed declaration covers this site — no violation |
+| `UNROUTED` | no row, and no declaration covers this site |
+| `COLLIDES` | a well-formed declaration covers this site **and** a ledger row of that id exists |
+| `MALFORMED` | a `PROSPECTIVE:` marker that is not a well-formed declaration (missing id, missing separator, subject under 24 bytes, subject under 4 words) |
+
+**Output.** Zero or more violation lines on stdout, then exactly one summary line:
+
+```
+<CLASS> <ID> <path-relative-to-root>:<line>
+CENSUS: cited=<n> resolving=<r> declared=<d> violations=<v>
+```
+
+**Exit.** `0` iff `v == 0`. `1` iff `v > 0`. **`2` if the census cannot answer** — and on `2` it must print
+`CENSUS: CANNOT ANSWER — <reason>` and **must not** print a summary line.
+
+It cannot answer when the ledger is unreadable or absent, when fewer than **50** ledger rows parse, or when
+fewer than **20** distinct ids are cited in the scanned files. *A census that scans nothing reports success
+forever* — `G0.9`'s own recorded law, and the reason both of its floors exist.
+
+### Seam — the census must be READ
+
+`docs/03` §3's seam mandate: a unit's gates must include the seam to whatever consumes its output. **The
+consumer is the exam's verdict.** A census nobody delivers is `prover-pass73` and `24TRIP-P6` at once.
+
+- the `justfile` gains a **`citations`** recipe running the census;
+- the **`tripwire`** recipe runs the census **first**, and **aborts** on a non-zero census — before any other
+  tripwire section prints. A verdict that reports the census failure at the bottom of a 200-line transcript is
+  a disposition at the bottom of the file, which `REVIEW-r132` measured nobody reads;
+- both honour **`SC_CITATIONS_ROOT`** as the census root when set. This exists so the seam is observable by
+  execution instead of by grepping the justfile — *a regex over source text that checked constructors existed,
+  and not that they were registered, is a recorded reviewer failure in this project.*
+
+### Out of scope, recorded rather than buried
+
+- **The pre-commit path does not run the tripwire.** Named in `24TRIP-P20` as *"smaller and separate"*. It is
+  NOT gated here because deciding **which** path is the pre-commit path is `24EXAM-P9`'s subject
+  (`core.hooksPath` is set to `scripts/git-hooks` by `drive.sh`, so `.pre-commit-config.yaml` declares a hook
+  on a shadowed path), whose `Status` is empty. Gating it would decide a live measured finding the loop may
+  not touch. **Revival: when `24EXAM-P9` is adjudicated.**
+- **Whether hypothetical ids should be coinable in gate-parseable shape at all** (`24GROUND-P11`,
+  `24REC-P20`). That is the OPERATOR fork in `24TRIP-P17`, and the declaration form here does not decide it:
+  a hypothetical is not a prospective citation — it is never owed a row — and the two must not be merged by a
+  gate. **Revival: when `24TRIP-P17`'s fork is decided.**
+- **`G0.9`'s `knownUnrouted` map is not retired by this unit.** It is the exam's own independent control and
+  it stays. Two implementations of a census is not `24TRIP-P6` here: an exam that reuses the implementation it
+  grades certifies nothing. Where they may legitimately differ is recorded in `gates/D0/CONTRACT.md`'s change
+  log for this round — `G0.9` reads declarations at FILE granularity, the census at SITE granularity, and the
+  census is the stricter one.
+
+---
+
+## 4. Gates (executable, `//go:build gate`)
+
+`gates/citation-routing/g_cit_citation_routing_test.go`. Every arm drives the **real census** over a
+**constructed** fixture tree. **No arm reads the live tree's answer**, because the live tree's answer is not a
+fact about the census — pass 154's law: *a fixture that manufactures the state under test can only certify the
+half of the mechanism that reads it*, and its converse, *a census graded on a tree that happens to be clean is
+graded on nothing.*
+
+| arm | what it observes | direction |
+|---|---|---|
+| **`G-CIT-a`** | a declared prospective citation is **ADMITTED**: exit 0, `declared >= 1`, `violations = 0` | the property `G0.9` cannot express — **(i)** |
+| **`G-CIT-b`** | the same citation **without** the declaration is **REFUSED**: exit 1, `UNROUTED`, naming the id, the path **and the line** | the counterweight — a census that admits everything fails here |
+| **`G-CIT-c`** | declaration **+ a ledger row of that number** ⇒ exit 1, `COLLIDES` | **(ii)**, the whole of it |
+| **`G-CIT-d`** | a **bare marker** is not a declaration; nor is a subject under 24 bytes, nor one under 4 words. Each ⇒ `MALFORMED`, `declared = 0`. **And the boundary the other way**: a subject at exactly 24 bytes / 4 words is ADMITTED | without this the escape hatch is one word |
+| **`G-CIT-e`** | the declaration is **PER SITE**: a second, bare citation of the same id later in the same file is `UNROUTED` at **its own line**, while the covered site is not reported | silent inheritance — the shape of every scope defect this project has paid for |
+| **`G-CIT-f`** | the census **CANNOT ANSWER** rather than passing: a 3-row ledger, an absent ledger, and a tree with no citing files each ⇒ exit **2**, `CANNOT ANSWER`, and **no** summary line | an empty input set reports success forever |
+| **`G-CIT-g`** | **THE GRAMMAR AXIS, BOTH DIRECTIONS.** Nine ADMIT forms (`//`, `#`, `<!-- -->`, bare prose, backticked id, em/en/ASCII separators, loose indentation and spacing, declaration and citation on one line) and five REFUSE near-misses (lowercase marker, no colon, declaration one line **after** the citation, declaration **two** lines before, declaration naming a **different** id) | `24GATE-P5`: *no mutant varies the grammar the census matches, because every mutant is written by someone reading the extractor.* So the **gate** varies it, before any extractor exists to read |
+| **`G-CIT-h`** | **THE SEAM**: `just tripwire` with `SC_CITATIONS_ROOT` pointed at a violating tree exits non-zero, names the census, and **does not reach its own verdict line** | a census nobody delivers |
+
+**`G-CIT-g` is the arm this unit exists for as much as `G-CIT-a` is.** `24GATE-P5` measured a census whose
+control table varied distance and polarity and never direction or connective — pass 156's empty-cell law
+landing on the apparatus that recorded it. The 2×2 here is {form variant} × {admit, refuse}, and all four
+cells are populated at authoring, by a party who has not seen and cannot see the matcher.
+
+---
+
+## 5. Owed at acceptance — the certifying mutants
+
+Written against the census once it exists, not before. Each must be a defect someone could ship:
+
+1. **the declaration is read at FILE granularity** (drop the same-line/next-line window) ⇒ `G-CIT-e` RED.
+2. **the coexistence check is dropped** — a declared id with a row is simply treated as resolving ⇒ `G-CIT-c`
+   RED. *This is the accidental remedy the finding names, reproduced.*
+3. **the subject floor is dropped** — a bare marker declares ⇒ `G-CIT-d` RED.
+4. **the marker match is loosened or tightened by one grammar axis** (case-insensitive; or the separator set
+   narrowed to the em dash alone) ⇒ `G-CIT-g` RED in one direction or the other. **Both directions are owed**,
+   because a matcher wrong in only one of them passes a corpus that only ever exercises the other.
+5. **an anti-vacuity floor is removed** ⇒ `G-CIT-f` RED.
+6. **the tripwire's census step is moved after the other sections, or its exit code is swallowed** ⇒ `G-CIT-h`
+   RED.
+
+**Not owed, and the reason recorded now so the next round does not spend a pass discovering it:** no mutant of
+this unit can certify an arm by editing `gates/citation-routing/`. `scripts/mutants.sh:apply_one` refuses a
+mutation of the unit under certification (rc 3, measured at `REVIEW-r132` §2). Every mutant above patches
+`scripts/citations.sh` or the `justfile`.
+
+---
+
+## 6. Change log — the receptacle (`docs/06` §3)
+
+| date | change | reason |
+|---|---|---|
+| 2026-08-15 (r133) | unit authored, gate-first, RED at HEAD | `24TRIP-P20`, five rounds `OPEN`. `REVIEW-r132` §5 designed the form and stopped at a stated blocker — *"the gate is not RED at authoring"* — having framed the property as an extension to `G0.9`, which lives under `gates/` and therefore has no builder lane. Re-framed here: **the census is a builder-owned artefact and the gate is red because it does not exist**, which is the ordinary gate-first shape and needs no method exception. `REVIEW-r132` §5's two resolutions (a: accept a green-at-authoring gate; b: re-scope to the pre-commit sibling) are both declined — (a) is unnecessary under this framing and (b) collides with `24EXAM-P9`. |
+
+## 7. Findings receptacle
+
+*(none yet)*

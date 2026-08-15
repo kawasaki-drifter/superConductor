@@ -33,6 +33,7 @@
 package d0
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -52,6 +53,42 @@ const ledgerFileName = "OPEN-FINDINGS.md"
 // over the whole tree when this landed: 63 tokens matched, every one a real finding id, no false
 // positives.
 var findingID = regexp.MustCompile(`\b2[0-9][A-Z][A-Z0-9]{1,9}-(?:P|Q|F|M)[0-9]+[A-Z]?\b`)
+
+// findingIDPattern is `findingID`'s body, reused below so the declaration reader and the citation scanner
+// cannot drift into recognising two different id shapes. The `findingID` line above is left byte-identical
+// on purpose: it is the anchor of this gate's negative-control table.
+const findingIDPattern = `2[0-9][A-Z][A-Z0-9]{1,9}-(?:P|Q|F|M)[0-9]+[A-Z]?`
+
+// prospectiveDecl reads the declaration form FROZEN at r133 in `gates/citation-routing/CONTRACT.md` §2:
+// the literal token, the id (optionally backticked), a spaced em/en/ASCII dash, and a subject.
+//
+// WHY THIS GATE LEARNED A NEW WORD, recorded because amending a frozen gate requires a reason
+// (`docs/03` §2, and the reason is in REVIEW-r133 and in gates/D0/CONTRACT.md's change log).
+// OPEN-FINDINGS `24TRIP-P20`: this gate has two outcomes and no notion of time, and both remedies it
+// prints below — file the row, fix the typo — were unavailable to the builder who named a successor
+// finding. The tripwire failed with "unrecoverable-in-field. STOP" and THREE COMMITS LANDED ON IT; then a
+// row of that number arrived about a different subject and the red went green BY COINCIDENCE, onto the
+// wrong referent. Without this amendment the first declaration the builder writes reds this gate again, on
+// the very commit that implements the fix — the disease, one turn later.
+//
+// THIS IS NOT THE CENSUS. `scripts/citations.sh` (gate-first, `gates/citation-routing`) is the artefact
+// under exam and it resolves PER SITE. This reads the same form at FILE granularity and stays the exam's
+// own INDEPENDENT control: an exam that reuses the implementation it grades certifies nothing. The two may
+// therefore legitimately disagree in one direction only — the census is the stricter of the two — and any
+// citation this gate admits that the census refuses is the census doing its job.
+var prospectiveDecl = regexp.MustCompile("PROSPECTIVE:[ \t]*`?(" + findingIDPattern + ")`?[ \t]+[—–-][ \t]+(.*)$")
+
+// A declaration's subject must be substantial in BOTH measures. A byte floor alone is satisfied by one long
+// token; a word floor alone by four one-letter words. Frozen with the form.
+const (
+	declSubjectMinBytes = 24
+	declSubjectMinWords = 4
+)
+
+func wellFormedSubject(s string) bool {
+	s = strings.TrimSpace(s)
+	return len(s) >= declSubjectMinBytes && len(strings.Fields(s)) >= declSubjectMinWords
+}
 
 // The ids known to be cited with no row, measured at this commit. THIS LIST MAY ONLY SHRINK (raising the
 // `maxKnown` ceiling below is the one sanctioned exception, and only with a reason in gates/D0/CONTRACT.md).
@@ -151,7 +188,36 @@ func TestG09_CitedFindingIdsHaveLedgerRows(t *testing.T) {
 		}
 	}
 
+	// --- Negative controls for the DECLARATION reader (r133, 24TRIP-P20). ---------------------------
+	//
+	// Same discipline as the table above and for the same measured reason: the ids are ASSEMBLED, because a
+	// literal well-formed declaration written here would be a REAL declaration in the standing corpus.
+	//
+	// The refusing cases are not decoration. If a bare marker declares, the escape hatch is one word and
+	// (i) is satisfied by writing the string somewhere — which is the sentence `24LEDGER-P1` was filed
+	// about. The full 2x2 over form and direction is `gates/citation-routing`'s G-CIT-g; these four are the
+	// minimum that keep THIS reader from being vacuous in either direction.
+	declGhost := "24DEC" + "L-P1"
+	for _, c := range []struct {
+		name, line string
+		want       bool
+	}{
+		{"a well-formed declaration", "# PROSPECTIVE: " + declGhost + " — the head-set enumeration ceiling, not yet filed", true},
+		{"a backticked id and an ASCII dash", "PROSPECTIVE: `" + declGhost + "` - the head-set enumeration ceiling, not filed", true},
+		{"a bare marker is not a declaration", "PROSPECTIVE: " + declGhost, false},
+		{"a subject of one long token is not a subject", "PROSPECTIVE: " + declGhost + " — aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", false},
+	} {
+		m := prospectiveDecl.FindStringSubmatch(c.line)
+		got := m != nil && m[1] == declGhost && wellFormedSubject(m[2])
+		if got != c.want {
+			t.Fatalf("G0.9 FAILED (declaration control, %s): read it as declared=%v, want %v.\n"+
+				"line: %s\nA reader that declares nothing leaves the builder with no remedy (24TRIP-P20); one that\n"+
+				"declares anything makes the ledger optional.", c.name, got, c.want, c.line)
+		}
+	}
+
 	// --- The tree. ---------------------------------------------------------------------------------
+	declared := declaredProspective(t, root)
 	cited := citedIDs(t, root)
 	if len(cited) < 20 {
 		t.Fatalf("G0.9 FAILED: only %d finding id(s) cited anywhere in the tree.\n"+
@@ -159,8 +225,33 @@ func TestG09_CitedFindingIdsHaveLedgerRows(t *testing.T) {
 			"and an empty input set reports success forever.", len(cited))
 	}
 
+	// A DECLARED id and a ROW of that number MAY NOT COEXIST — 24TRIP-P20 (ii), and the reason the
+	// declaration cannot become a permanent exemption. When the row arrives a PERSON must look and either
+	// re-point the citation or drop the number; the tree refuses to let a NUMBER do it silently. This is
+	// `knownUnrouted`'s "must not outlive its defect" rule above, relocated to where the citer can reach it.
+	var collided []string
+	for id, where := range declared {
+		if rows[id] {
+			collided = append(collided, "  `"+id+"` declared prospective in "+where+", and it HAS a row now")
+		}
+	}
+	sort.Strings(collided)
+	if len(collided) > 0 {
+		t.Fatalf("G0.9 FAILED: %d prospectively-declared id(s) now have a row in %s:\n\n%s\n\n"+
+			"A row filed later does NOT satisfy a prospective citation by number alone. The row may have been\n"+
+			"filed by someone else about something else — that is exactly what happened to `24GROUND-P17`,\n"+
+			"whose arrival greened this gate BY COINCIDENCE and left two citations pointing at the wrong\n"+
+			"subject (OPEN-FINDINGS 24TRIP-P20).\n\n"+
+			"THE REMEDY IS TO LOOK: re-point the citation at the row that is actually its subject, or drop the\n"+
+			"number and describe the successor in prose. Then delete the declaration.",
+			len(collided), ledgerFileName, strings.Join(collided, "\n"))
+	}
+
 	var unrouted []string
 	for id, where := range cited {
+		if _, isDeclared := declared[id]; isDeclared {
+			continue
+		}
 		if rows[id] {
 			continue
 		}
@@ -177,7 +268,14 @@ func TestG09_CitedFindingIdsHaveLedgerRows(t *testing.T) {
 			"product mutated, cited as 'recorded' in four commits and tracked by nothing.\n\n"+
 			"THE REMEDY IS TO FILE THE ROW, not to delete the citation. Rewriting the sentence makes this\n"+
 			"gate green and loses the finding, which is strictly worse than the state it is complaining\n"+
-			"about (OPEN-FINDINGS 24LEDGER-P1). If the id is a typo for a real row, fix the typo.",
+			"about (OPEN-FINDINGS 24LEDGER-P1). If the id is a typo for a real row, fix the typo.\n\n"+
+			"AND A THIRD REMEDY, added r133 because its absence cost three commits on a red tripwire\n"+
+			"(OPEN-FINDINGS 24TRIP-P20): if the id names a finding that does not exist YET — you are naming\n"+
+			"your successor's finding rather than deferring a known ceiling silently, which is good practice —\n"+
+			"DECLARE it at the citation site, in the form frozen in gates/citation-routing/CONTRACT.md §2:\n\n"+
+			"    PROSPECTIVE: <the id> — <what the finding is, at least 24 bytes and 4 words>\n\n"+
+			"on the citation's own line or the line immediately above it. The declaration is not an exemption:\n"+
+			"this gate reds the moment a row of that number is filed, so someone must look.",
 			len(unrouted), ledgerFileName, strings.Join(unrouted, "\n"))
 	}
 }
@@ -221,11 +319,29 @@ func ledgerRows(t *testing.T, root string) map[string]bool {
 // justfile — is in scope, because a citation in any of them is a claim that the finding is tracked.
 func citedIDs(t *testing.T, root string) map[string][]string {
 	t.Helper()
+	out := map[string][]string{}
+	walkTextFiles(t, root, func(rel string, content []byte) {
+		for _, id := range findingID.FindAllString(string(content), -1) {
+			if !contains(out[id], rel) {
+				out[id] = append(out[id], rel)
+			}
+		}
+	})
+	return out
+}
+
+// walkTextFiles is the WINDOW, and there is exactly one of it (extracted r133).
+//
+// citedIDs and declaredProspective must see the same files or the amendment leaks: a declaration reader
+// with a wider window would honour declarations in files whose citations are never counted, which is an
+// exemption with no visible cost; a narrower one would refuse declarations at sites this gate reds. Two
+// hand-maintained copies of an exclusion list that must agree is `24TRIP-P6` in miniature, so there is one.
+func walkTextFiles(t *testing.T, root string, fn func(rel string, content []byte)) {
+	t.Helper()
 	textExt := map[string]bool{
 		".md": true, ".go": true, ".sh": true, ".json": true, ".txt": true,
 		".yaml": true, ".yml": true, ".swift": true, ".gate": true, ".plist": true,
 	}
-	out := map[string][]string{}
 	err := filepath.WalkDir(root, func(p string, d os.DirEntry, err error) error {
 		if err != nil {
 			return nil
@@ -248,16 +364,33 @@ func citedIDs(t *testing.T, root string) map[string][]string {
 			return nil
 		}
 		rel, _ := filepath.Rel(root, p)
-		for _, id := range findingID.FindAllString(string(b), -1) {
-			if !contains(out[id], rel) {
-				out[id] = append(out[id], rel)
-			}
-		}
+		fn(rel, b)
 		return nil
 	})
 	if err != nil {
 		t.Fatalf("G0.9: walking the tree: %v", err)
 	}
+}
+
+// declaredProspective walks the same window as citedIDs and returns every id carrying at least one
+// WELL-FORMED declaration, mapped to the first site that declares it.
+//
+// It shares citedIDs' window BY CONSTRUCTION — both call walkTextFiles, which is the only place the
+// exclusions live. See that function for why one copy and not two.
+func declaredProspective(t *testing.T, root string) map[string]string {
+	t.Helper()
+	out := map[string]string{}
+	walkTextFiles(t, root, func(rel string, content []byte) {
+		for i, line := range strings.Split(string(content), "\n") {
+			m := prospectiveDecl.FindStringSubmatch(line)
+			if m == nil || !wellFormedSubject(m[2]) {
+				continue
+			}
+			if _, seen := out[m[1]]; !seen {
+				out[m[1]] = fmt.Sprintf("%s:%d", rel, i+1)
+			}
+		}
+	})
 	return out
 }
 

@@ -126,7 +126,26 @@ function wordchar(c) {
 
 # idsOn fills IDS[1..n] with every finding id cited on one line, in order. Duplicates included: the
 # de-duplication is per (line, id) at classification time, because a site is the unit of the verdict.
-function idsOn(line,   s, base, cnt, tok, start) {
+#
+# THE NEIGHBOUR ON EITHER SIDE MAY BE ABSENT, AND ABSENT IS NOT A WORD CHARACTER. At the first byte of a
+# line there is no preceding byte — and asking for one BY INDEX does not answer "nothing". Measured on this
+# host, `awk version 20200816`: `substr("ABC", 0, 1)` is `A`, not `""`. For a token at column 1 that is the
+# FIRST BYTE OF THE TOKEN ITSELF, always a digit, so the id was judged as though a word character preceded
+# it — judged against itself — and discarded. `wordchar("")` already answers 0, which is the whole reason
+# the TRAILING side has been right all along: an index PAST the end does return the empty string. So the
+# fix is to ask only when there IS a byte to ask about, and the two sides become one rule.
+#
+# THE BOUNDARY TEST ITSELF IS UNTOUCHED. Deleting it is the cheapest way to admit column 1, and it would
+# make every version string and every date a citation. 24TRIP-P21; gates/citation-position/CONTRACT.md §1.
+#
+# THE FIX IS IN THE EXTRACTOR, NOT IN THE REPORTER, and deliberately: the anti-vacuity floor counts the
+# distinct ids this function returns. A census that saw column 1 when reporting violations but not when
+# counting them would answer CANNOT ANSWER over a fully routed tree — silence with a reason attached.
+#
+# NO APOSTROPHE APPEARS IN THIS COMMENT, or anywhere in this awk program. The program is one single-quoted
+# shell word, so an apostrophe ends it and the rest of the census becomes shell. Measured the hard way
+# while writing this block: sh reported a syntax error on the function header below.
+function idsOn(line,   s, base, cnt, tok, start, before) {
     split("", IDS)
     cnt = 0
     s = line
@@ -134,7 +153,9 @@ function idsOn(line,   s, base, cnt, tok, start) {
     while (match(s, IDRE)) {
         start = base + RSTART
         tok = substr(s, RSTART, RLENGTH)
-        if (!wordchar(substr(line, start - 1, 1)) && !wordchar(substr(line, start + RLENGTH, 1))) {
+        before = ""
+        if (start > 1) before = substr(line, start - 1, 1)
+        if (!wordchar(before) && !wordchar(substr(line, start + RLENGTH, 1))) {
             cnt++
             IDS[cnt] = tok
         }

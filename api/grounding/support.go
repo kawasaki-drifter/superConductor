@@ -99,7 +99,19 @@ func sentenceBacksClaim(chunkText, claim string) bool {
 
 	// Anti-vacuity: an empty claim asserts nothing to back, and an empty chunk backs nothing. Neither is
 	// a support relation, and a vacuous true here would launder both.
-	if len(claimToks) == 0 || len(chunkToks) == 0 {
+	//
+	// A LONE LETTER DOES NOT MAKE A CLAIM NON-EMPTY (24GROUND-P21), and this line is where making it a
+	// content token would otherwise have BOUGHT the veto a fresh leniency instead of removing one. Before
+	// that change the article `a` was a stopword, so the claim `a` had no content tokens and this guard
+	// refused it; after it, `a` covers itself against any chunk containing one and `Valve A is a relief
+	// valve rated to 900 hours.` ⊢ `a` came back ADMITTED. MEASURED, not foreseen: it is 17 of the 167 rows
+	// this fix's own cost probe moved REFUSE → ADMIT on first run, and it is the only one of the two
+	// families there that was not already ADMITTED in some case form at fe009932b.
+	//
+	// The guard is therefore asked of what the string ASSERTS. That is the same question the rest of this
+	// change asks and it has the same answer: a single letter is a name or an article and nothing here
+	// tells them apart, so a string whose entire content is one states no fact either way.
+	if len(assertedSet(claimToks)) == 0 || len(assertedSet(chunkToks)) == 0 {
 		return false
 	}
 
@@ -280,6 +292,13 @@ func sentenceBacksClaim(chunkText, claim string) bool {
 // dropsFrontedAdjunct reports whether `claim` kept the sentence's main clause while discarding the whole of
 // the adjunct fronted before its first comma. `claimToks` is the claim's already-computed content tokens, so
 // the two questions — what the claim COVERS and what it DROPPED — are answered off the same tokenisation.
+//
+// SURVIVAL IS DECIDED OVER assertedTokens AND NOT OVER contentTokens (24GROUND-P21): a lone letter is the
+// indefinite article or an entity label and nothing air-gapped tells them apart, so it is not evidence that
+// the segment survived. `On A Bench Rig, A Valve Closes.` ⊢ `A Valve Closes.` matched the segment's `A`
+// against the claim's `A` and returned false here — a dropped frame read as a shortened one, in a sentence
+// that names nothing at all. Its lower-case form was refused, which is the same sentence reaching two
+// verdicts because of the case a document was typed in.
 func dropsFrontedAdjunct(sentence string, claimToks []string) bool {
 	i := strings.Index(sentence, ",")
 	if i <= 0 {
@@ -288,20 +307,32 @@ func dropsFrontedAdjunct(sentence string, claimToks []string) bool {
 	if strings.TrimSpace(strings.Trim(sentence[i+1:], ".,;:!?")) == "" {
 		return false // nothing follows the comma, so there is no main clause the claim could be keeping
 	}
-	lead := contentTokens(sentence[:i])
+	lead := assertedTokens(sentence[:i])
 	if len(lead) == 0 {
 		return false // a fronted segment of pure structure asserts nothing, so dropping it drops nothing
 	}
-	claimSet := make(map[string]bool, len(claimToks))
-	for _, t := range claimToks {
-		claimSet[t] = true
-	}
+	claimSet := assertedSet(claimToks)
 	for _, t := range lead {
 		if claimSet[t] {
 			return false // some of the segment survived into the claim: shortened, not dropped
 		}
 	}
 	return true
+}
+
+// assertedSet is the claim side of the survival test, cleansed by the SAME predicate as the sentence side
+// (assertedTokens). Both sides of a membership test must be built by one rule or it is not a membership test
+// — 24GROUND-P19's law, and cleansing only the sentence side would satisfy it by accident rather than by
+// construction: it would work today because the other side happens to have nothing left to match.
+func assertedSet(claimToks []string) map[string]bool {
+	set := make(map[string]bool, len(claimToks))
+	for _, t := range claimToks {
+		if isLoneLetter(t) {
+			continue
+		}
+		set[t] = true
+	}
+	return set
 }
 
 // dropsScopeAdjunct reports whether `claim` discarded the whole of some SCOPE ADJUNCT the sentence carries,
@@ -350,20 +381,35 @@ func dropsFrontedAdjunct(sentence string, claimToks []string) bool {
 // would read as one phrase from `for` to the end.
 //
 // "NONE OF IT SURVIVED", inherited verbatim from condition (5). A phrase the claim SHORTENED is not a phrase
-// it DROPPED, so the rate reading of `per` (*"300 litres per minute"*, which the claim keeps) never fires,
-// and a claim that keeps part of a real adjunct still slips through. That is this rule's recorded ceiling and
-// it is (5)'s, deliberately: the stricter reading refuses plain projections of a main clause, docs/01 §7's
-// over-refusal wall.
+// it DROPPED, so the rate reading of `per` (*"300 litres per minute"*, which the claim keeps) never fires.
+// The stricter reading refuses plain projections of a main clause, which is docs/01 §7's over-refusal wall.
+//
+// AND THE CEILING THIS PARAGRAPH USED TO RECORD NO LONGER EXISTS. It used to end *"and a claim that keeps
+// part of a real adjunct still slips through — that is this rule's recorded ceiling"*, which stopped
+// describing the code the moment 24GROUND-P17 added the bound above: the loop breaks at the FIRST retained
+// content token and excludes it, so every content token strictly after the head is by construction one the
+// claim did NOT keep, and only the head's own content tokens can falsify `dropped`. MEASURED rather than
+// argued, instrumented over the 37,252 projections of the P19 probe's corpus at f0d74209f: *the "none of it
+// survived" test falsified `dropped` 19,860 time(s); of those, 0 were falsified by a token in the phrase
+// BODY rather than in its HEAD.* Recorded as a hole in REPORT-24GROUND-P19-builder.md §4 item 2 and handed
+// back to this author by REVIEW-r137 §3.3 row 2 — *"the builder owns its own comments"* — which is why the
+// correction is here and not in a report. The direction is safe (a near-dead check only ever ADMITS more),
+// so this is prose that was wrong, not behaviour that is. PROMPT-BUILD §6: comments are not evidence, and
+// two reviewer mutants have already been defeated by prose describing a behaviour the code no longer had.
+// This was the same failure with the opposite sign — prose describing a CEILING the code no longer had —
+// and the 24GROUND-P17 monotonicity proof in this file's header is reasoned from exactly this kind of
+// premise.
+//
+// THE REAL CEILING, STATED IN ITS PLACE (24GROUND-P21): a phrase whose only content is a LONE LETTER asserts
+// nothing this rule can grade, so it is skipped by the vacuity `continue` below. `Valve A closes under a.`
+// is not prose anybody writes, but the skip is real and it is where this condition stops.
 func dropsScopeAdjunct(sentence string, claimToks []string) bool {
 	fields := strings.Fields(sentence)
 	clean := make([]string, len(fields))
 	for i, raw := range fields {
 		clean[i] = strings.ToLower(strings.Trim(raw, ".,;:!?()[]\"'"))
 	}
-	claimSet := make(map[string]bool, len(claimToks))
-	for _, t := range claimToks {
-		claimSet[t] = true
-	}
+	claimSet := assertedSet(claimToks)
 
 	for i := range fields {
 		n := scopeAdjunctHeadLen(clean, i)
@@ -383,6 +429,12 @@ func dropsScopeAdjunct(sentence string, claimToks []string) bool {
 				// input where the two readings differ is the article `a`, which collides with the entity
 				// label `A` the claim carries — see contentTokenOf. A field that is not a content token is
 				// not material the claim could have kept, whatever it is spelled like.
+				//
+				// AND A LONE LETTER BOUNDS NOTHING (24GROUND-P21). claimSet is assertedSet, which drops
+				// them, so `Under A Sustained Overpressure Condition` no longer stops at its own article and
+				// then finds a content-empty residue. It is the same edit as the previous round's, one level
+				// in: there the two sides were tokenised differently, here they agreed on a token whose
+				// READING was decided by the case it was typed in.
 				if tok, isContent := contentTokenOf(fields[j]); isContent && claimSet[tok] {
 					break
 				}
@@ -392,7 +444,7 @@ func dropsScopeAdjunct(sentence string, claimToks []string) bool {
 				}
 			}
 		}
-		phraseToks := contentTokens(strings.Join(fields[i:end], " "))
+		phraseToks := assertedTokens(strings.Join(fields[i:end], " "))
 		if len(phraseToks) == 0 {
 			continue // a phrase of pure structure asserts nothing, so dropping it drops nothing
 		}
@@ -671,29 +723,101 @@ func contentTokens(s string) []string {
 // and 24GROUND-P19 is what that cost. dropsScopeAdjunct bounds an adjunct at the material the claim KEPT, by
 // testing the sentence's fields against the claim's tokens; the claim's side was contentTokens output and
 // the sentence's side was the raw field lowercased. The two agree on every input but one, and the one is
-// reachable from ordinary prose: the entity-label branch above puts the token `a` into a claim naming
-// `Valve A`, and the ARTICLE `a` in the sentence lowercases to the same three bytes — so the article
-// truncated the adjunct to its own head, `under` and `for` are themselves structural stopwords, the residue
-// was content-empty, and the refusal vanished. `Valve A closes under a sustained overpressure condition.`
-// backed `Valve A closes.`; `Valve B …` did not; the verdict turned on which letter the valve was named by,
-// which is docs/00-PRODUCT.md:47 — IMMUTABLE — decided by a spelling coincidence.
+// reachable from ordinary prose: a lone letter in the claim and the ARTICLE `a` in the sentence lowercase to
+// the same three bytes — so the article truncated the adjunct to its own head, `under` and `for` are
+// themselves structural stopwords, the residue was content-empty, and the refusal vanished.
 //
-// THE CAPITAL IS STILL A CONTENT TOKEN, WHICH IS WHY THIS IS A FIX AND NOT A DELETION. A chunk field `A`
-// takes the entity-label branch, is returned as content, and bounds the phrase exactly as it did before; the
-// lowercase article takes the stopword branch and never did belong in a set of tokens the claim kept.
+// AND UNTIL 24GROUND-P21 THE READING OF A LONE LETTER WAS DECIDED BY THE CASE IT WAS TYPED IN. The branch
+// here used to be `len(trimmed) == 1 && 'A' <= trimmed[0] && trimmed[0] <= 'Z'` — a capital was a name, a
+// lowercase letter was the article — and that is not a fact about the sentence, it is a fact about the
+// TYPOGRAPHY OF THE DOCUMENT, which whoever wrote the corpus chose (docs/00-PRODUCT.md:44, the corpus is
+// untrusted text). It shipped a false ADMIT in BOTH directions, and both were measured through this exported
+// veto before a line of this fix was written:
 //
-// The residual case is contentTokens' own recorded hole and this changes neither half of it: a genuinely
-// lowercase single-letter entity label is indistinguishable from the article, here as there.
+//   - THE ARTICLE READ AS A NAME. `On A Bench Rig, A Valve Closes.` ⊢ `A Valve Closes.` — REFUSED in lower
+//     case, ADMITTED in title case and in upper case, and 28 such pairs were counted over 1,414 templates
+//     with 0 flips the other way (24GROUND-P21). The title-cased article satisfied the "did any of the
+//     adjunct survive into the claim" test below, so a dropped frame read as a shortened one. A sentence
+//     that names NOTHING AT ALL — its only single letters are articles — was enough.
+//   - THE NAME READ AS AN ARTICLE. `the alarm is raised by pump b.` ⊢ `the alarm is raised by pump a.` was
+//     ADMITTED at fe009932b in ordinary lower-case prose: the claim's `a` was dropped as a stopword, so
+//     coverage never had to find it, and a chunk naming one unit backed a claim about a different one —
+//     served `class=measured` with a citation (REVIEW-r137 §6, measured in a worktree; the previous round's
+//     report reasoned from this comment's own prose that the residual was a false REFUSE on the safe side of
+//     docs/01 §7, and it is a false ADMIT).
+//
+// SO THIS FUNCTION STOPS DECIDING. A lone ASCII letter is a content token IN ANY CASE. Nothing available to
+// an air-gapped heuristic separates the indefinite article from an entity label: they are the same string,
+// in the same position class, and what tells them apart is which SENSE the surrounding words carry —
+// docs/00:116's (b)-redirect, not something a tokeniser reaches by adding a rule. The two questions this
+// token feeds are answered conservatively instead, each in the direction that cannot ship a fabrication:
+//
+//	COVERAGE (condition 1) TREATS IT AS A NAME — this function. If it is a name, a claim that swaps it is a
+//	substituted-entity contradiction and coverage refuses it. If it is an article, requiring the chunk to
+//	carry one too refuses a projection that swapped a determiner: a REFUSAL, visible and honest.
+//
+//	THE ADJUNCT BOUND (conditions 5 and 6) TREATS IT AS NOT MATERIAL THE CLAIM KEPT — assertedTokens below.
+//	If it is an article, the claim's article is no evidence the adjunct survived. If it is a name, the noun
+//	it labels stands beside it inside the same phrase and carries that survival on its own.
+//
+// NEITHER HALF IS THE FIX ALONE, and that is why they are one change: coverage alone starts ADMITTING the
+// lower-case forms of the eight witnesses, and the bound alone leaves the substituted entity admitted.
+//
+// WHAT IT COSTS, NAMED RATHER THAN DISCOVERED. Every verdict this moves, moves ADMIT → REFUSE except the
+// ones the arms above pin, so the cost is over-refusal (docs/01 §7's wall) and it lands in one place: a
+// claim carrying a lone letter the chunk does not carry is now refused whatever the case of either. That is
+// the substituted entity when the letter is a name, and a swapped determiner when it is an article.
 func contentTokenOf(raw string) (string, bool) {
 	trimmed := strings.Trim(raw, ".,;:!?()[]\"'")
-	if len(trimmed) == 1 && trimmed[0] >= 'A' && trimmed[0] <= 'Z' {
-		return strings.ToLower(trimmed), true // an entity label, not an article
+	if isLoneLetter(trimmed) {
+		return strings.ToLower(trimmed), true // an entity label OR the article; air-gapped, nothing decides
 	}
 	tok := strings.ToLower(trimmed)
 	if tok == "" || structuralStopwords[tok] || negationMarkers[tok] {
 		return "", false
 	}
 	return tok, true
+}
+
+// isLoneLetter reports whether a field, stripped of surrounding punctuation, is a single ASCII letter — the
+// string that is an entity label and the indefinite article at once. ASCII deliberately: non-ASCII case is
+// unmeasured by every role that has looked at this (24GROUND-P21; gates/grounding-case/CONTRACT.md §6), and
+// widening the branch to unicode.IsLetter here would silently claim ground nobody has run.
+func isLoneLetter(s string) bool {
+	return len(s) == 1 && (('a' <= s[0] && s[0] <= 'z') || ('A' <= s[0] && s[0] <= 'Z'))
+}
+
+// assertedTokens is contentTokens minus the lone letters — the tokens of a span that are unambiguously
+// SOMETHING THE SPAN ASSERTS, and the only ones conditions (5) and (6) may read as evidence that an adjunct
+// survived into the claim.
+//
+// IT IS NOT A SECOND TOKENISER, WHICH IS THE ONE THING 24GROUND-P19 RULES OUT BY NAME. It is contentTokens'
+// output with one predicate applied, and both sides of every membership test below are built from it, so the
+// two questions — what did the claim KEEP, and what did it DROP — are still answered off one tokenisation.
+//
+// WHY A LONE LETTER IS NOT EVIDENCE OF SURVIVAL. It is the article or a name and nothing here can tell
+// (contentTokenOf). If it is the article, `Valve A closes under a sustained overpressure condition.` ⊢
+// `Valve A closes.` matched the adjunct's `a` against the claim's `A` and read a DROPPED frame as a
+// SHORTENED one — the whole of 24GROUND-P21's fronted-site half, 26 of its 28 flips. If it is a name, the
+// noun it labels sits inside the same phrase and is itself an ordinary content token, so a genuinely
+// surviving adjunct still survives on that noun: nothing is lost by declining to count the letter.
+//
+// THE VACUITY QUESTION IS ASKED OF THIS SET TOO, AND IT HAS TO BE. `valve a closes under a sustained
+// overpressure condition.` cited WHOLE yields the phrase `under a`, whose only content token is the lone
+// letter. Asked of contentTokens the phrase is non-empty and nothing in it survives, so a self-citation is
+// refused — the over-refusal wall, and gates/grounding-case's admit floor is where that lands. Asked of this
+// set the phrase asserts nothing and is skipped, which is what a phrase of pure structure has always meant.
+// One set, both questions.
+func assertedTokens(s string) []string {
+	toks := contentTokens(s)
+	out := make([]string, 0, len(toks))
+	for _, t := range toks {
+		if isLoneLetter(t) {
+			continue
+		}
+		out = append(out, t)
+	}
+	return out
 }
 
 // adjacentPairs is the set of consecutive content-token bigrams, joined by a NUL that cannot occur in a
@@ -728,12 +852,20 @@ var negationMarkers = map[string]bool{
 	"cannot": true, "without": true, "nothing": true,
 }
 
-// structuralStopwords are function words that carry no assertable content — articles, prepositions,
-// auxiliaries, determiners. Dropped by explicit membership, NEVER by token length: a length rule would
-// discard the single-character entity labels ("valve A" / "valve B") that a substituted-entity contradiction
-// turns on, which is precisely how the overlap veto scored the wrong-entity claim as 100% backed.
+// structuralStopwords are function words that carry no assertable content — prepositions, auxiliaries,
+// determiners. Dropped by explicit membership, NEVER by token length: a length rule would discard the
+// single-character entity labels ("valve A" / "valve B") that a substituted-entity contradiction turns on,
+// which is precisely how the overlap veto scored the wrong-entity claim as 100% backed.
+//
+// `a` IS ABSENT FROM THIS TABLE AND ITS ABSENCE IS THE POINT (24GROUND-P21). contentTokenOf tests
+// isLoneLetter FIRST, so a one-character field never reaches this membership test and an entry for `a` here
+// would be DEAD — a row a reader would reason from and a mutant could delete without moving a verdict. It is
+// removed rather than left shadowed for the second reason as much as the first: if a later change ever
+// narrows or deletes the isLoneLetter branch, the article becomes a content token everywhere and the arc's
+// admit floors fail loudly, instead of this row silently restoring the behaviour that shipped 24GROUND-P21.
+// `an` stays: it is two characters, it reaches this test, and it is a stopword by the ordinary route.
 var structuralStopwords = map[string]bool{
-	"the": true, "a": true, "an": true, "of": true, "in": true, "on": true, "at": true, "to": true,
+	"the": true, "an": true, "of": true, "in": true, "on": true, "at": true, "to": true,
 	"is": true, "are": true, "was": true, "were": true, "be": true, "been": true, "being": true,
 	"it": true, "its": true, "and": true, "or": true, "for": true, "with": true, "from": true,
 	"that": true, "this": true, "these": true, "those": true, "which": true, "into": true, "than": true,

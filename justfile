@@ -169,7 +169,14 @@ tripwire:
       echo "  COLLIDES  — a declared id now HAS a row. LOOK: re-point the citation at the row that is"
       echo "              actually its subject, or drop the number and describe the successor in prose."
       echo "  MALFORMED — the marker is there and the form is not (gates/citation-routing/CONTRACT.md §2)."
-      echo "  CANNOT ANSWER (exit 2) — the census could not observe; a summary it cannot make is not green."
+      # NO GREEN-WORD BY HAND ANYWHERE ABOVE THE PARKED HEADING — not even inside a negation. G0.7 forbids
+      # a hand-printed line in this recipe's EXECUTED block from carrying `green`, `EXECUTED`, `PASSED` or
+      # `--- PASS`, because a green claim not made by the observer is a forged observation. It judges the
+      # TOKEN, so the sentence below said "is not green" and red G0.7 for four commits — and because G0.7
+      # is not in this target's own observed subset, `just tripwire` stayed GREEN over its own red the
+      # whole time (REVIEW-r134 §0). The rule is real and the line is help text: say it another way.
+      # A comment is skipped by the scanner, which is why this one may print the word the line may not.
+      echo "  CANNOT ANSWER (exit 2) — the census could not observe; a summary it cannot make is not a pass."
       echo ""
       echo "Re-run it alone with \`just citations\`. STOP."
       exit 1

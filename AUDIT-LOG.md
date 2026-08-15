@@ -4272,3 +4272,80 @@ parsed out of another file's source text, ask what an ordinary reformatting does
 FILE-vs-tree sentence false]; (8) seam execution, not seam inspection; (9) tripwire execution. **Not run:**
 tree-wide `just mutants` / `just gates` (carried; `24GATE-P1`/`24GATE-P2` are the open rows), any
 LIVE-hardware probe.
+
+2026-08-15 df455de1 — PROVER PASS 163 (out-of-loop). Newly accepted since `6608c17b`: `24TRIP-P20`/`G-CIT`
+(the citation census, r134 `d1cb957d`, twelve recorded mutants) and the builder's `G0.7` clear `c2165f6f`
+with its re-certification `df455de1` (102/102 RED). **2 findings, both RUN, both exam-integrity: `24TRIP-P21`
+(MED), `24TRIP-P22` (LOW–MED).** Detail: `AUDIT-FINDINGS-2026-08-15-PROVER163.md`.
+
+**`24TRIP-P21` — THE CENSUS CANNOT SEE A CITATION THAT BEGINS AT COLUMN 1.** `substr(line, 0, 1)` returns the
+match's own first byte on `/usr/bin/awk` (BWK awk 20200816), not `""`, so `idsOn`'s leading word-boundary
+check discards every id-shaped token at the first byte of a line. The author wrote the guard for this case —
+`wordchar()`'s `if (c == "") return 0` — and it fires on the trailing side and never on the leading one.
+MEASURED, constructed fixture, the same undeclared unrouted citation twice: mid-line → `violations=1` EXIT 1;
+**at column 1 → `violations=0` EXIT 0.** MEASURED tree-wide, both extractors reimplemented and diffed: `G0.9`
+12252 sites, census 12217, **35 in `G0.9` and not in the census, 0 the other way**, every one a column-1
+citation and every one in the direction the census header forbids (*"the stricter of the two"*). All 25
+distinct ids are routed, so the live verdict is honest; **65 lines tree-wide begin with an id at column 1** —
+house style in `REVIEW-*`/`REPORT-*`/`memory/`. **The composite is the cost:** `G-CIT-e`'s own per-site
+scenario with the second citation at column 1 → census `violations=0` **and** `G0.9` `ok` (file granularity)
+— **both green, the unit's entire added value over `G0.9` unenforced**; one space of indentation flips it.
+**Why the twelve arms and twelve mutants missed it:** the recogniser is uncertified in every direction — the
+gate stays `ok` with the leading check deleted, the trailing deleted, both deleted, and **corrected**. The
+structural cause is the contract's own §2 rule *"never write an id-shaped token as a literal"*: every fixture
+id arrives as `+g+`/`%[1]s` inside a Go string and so acquires a prose lead-in, and **not one cited id in any
+arm sits at column 1 — including `G-CIT-g`, the arm authored to vary the grammar across fourteen forms.**
+The rule that stops the gate citing itself is the rule that guarantees no arm tests the first column.
+Secondary instance of the same false sentence, recorded not filed: `find -type f` skips symlinks and `G0.9`'s
+`WalkDir`+`ReadFile` follows them (measured; zero symlinks live, so nil reachability).
+
+**`24TRIP-P22` — `G0.7`'s GREEN-CLAIM RULE KEYS ON THE PRINTING VERB'S POSITION.** `greenWord` is consulted
+only for lines `handPrinted` accepts, and that is `HasPrefix("echo "/"printf ")`. Executing the real
+`executedBlockProblems` over nine forged recipes: bare `echo` **caught**; one-line conditional, one-line
+`if`, brace group, leading redirect, heredoc, here-string and variable-held line **all 0 problems**. Nine
+characters convert a caught forgery into an uncaught one — the gate's own sentence about the `->` rule this
+one replaced. Latent (no such idiom in the justfile; `G0.10`/`G0.13` carry membership), and **flagged against
+the `24TRIP-P7`/`P10` RETIRED-MOOT precedent** so it does not cost a builder cycle if that governs.
+
+**Tripwires — `just tripwire` EXECUTED at HEAD, EXIT 0**, census ran FIRST and green, clone clean afterwards.
+Append-only PROVEN (surface + EFFECT + DDL 5/5 + reopen-carry); loopback-traversal PROVEN; seal-fails-closed
+PROVEN on the shipped family's refusal direction (EPHEMERAL twins 1 ran / 3 skipped — a SKIP is not a pass).
+🚨 **A STANDING RECORD CORRECTED: `sandbox-denies-network` is NOT unreachable-by-prover.**
+`TestG12a_NetworkDeniedByEnforcement` RAN and PASSED (0.08s, no skip) — live listener, fatal if that listener
+is not reachable directly, real Python through the production Runner. `provenance-never-launders`'s LIVE tier
+half likewise: `TestG13e_MlxLabelledSwapStillRefused` PASSED (1.94s). **All five §3 tripwires are proven by
+run this pass.** #2 had been logged unreachable for TEN consecutive passes and 160/161 both wrote that it
+*"needs a hardware hour rather than another log line"* — **it needed one command, printed by the recipe
+itself.** The method lesson is about this role: `just tripwire` parks the `livegate` lines honestly (the
+default target cannot run them) **and prints the command underneath each**, and ten passes copied the parking
+instead of running the line. **A tripwire marked unreachable BY THE RECIPE is not thereby unreachable BY THE
+PROVER.** §3's staleness rule fired correctly and the finding was about the auditor.
+
+**§4b (intent) — self-check run, no new row.** `docs/00` re-read FROM THE FILE first; my summary and the file
+agree (three verbs; *"everything else exists to make those three trustworthy"*) — **no self-drift.**
+`24INTENT-Q7` NOT re-filed. Its observation holds for a sixth pass — both findings are exam-integrity and the
+delta carries no product code — but it is **partly discharged by execution rather than by another log line**:
+two `docs/00` §2/§3 product invariants were proven by enforcement on real hardware for the first time in
+eleven passes, and the reason they had not been was the auditor's, not the product's.
+
+**Probe classes run:** (1) **two-implementations-one-set, executed and DIFFED** — reimplement both scanners
+byte-for-byte and compare the SETS, rather than reading two sources for agreement [produced P21]; (2)
+**POSITION as a grammar axis** — where a mechanism has been probed for what a token IS, probe WHERE IT SITS
+[NEW; the axis `G-CIT-g` did not have]; (3) **certify-the-certifier by mutation from outside** — mutate in
+all directions including the CORRECT fix, and ask whether the accepted gate can tell them apart [P21]; (4)
+**fixture-grammar archaeology** — read what the arms' fixtures CAN express and find the axis the contract's
+own authoring rule forbids them from varying [NEW; the structural cause of P21]; (5)
+**enumeration-behind-a-generalisation** [P22]; (6) contract-sentence verification (falsified: *"the stricter
+of the two"*, *"character for character"*, *"the window identical to `G0.9`s"*); (7) window enumeration by
+file TYPE not extension (symlinks, unreadable files); (8) **tripwire execution INCLUDING the lines the recipe
+itself parks** [NEW as a discipline; it corrected the ten-pass record]. **Cleared, recorded so the next pass
+does not re-run them blind:** the two LEDGER-ROW parsers agree exactly (273/273, 0 divergences either way —
+they CAN diverge on a 2-cell pipe line or internal spaces, but no such line exists); the census fails closed
+on its own machinery and the `$?` capture after `if/fi` is correct in both recipes; `COLLIDES` does not
+depend on the broken recogniser, so property (ii) holds at column 1; `readdecl` is stricter than `G0.9`'s
+regex in all three axes varied; `idsOn`'s multi-match index arithmetic is correct and the TRAILING boundary
+check is correct; `G0.7`'s comment-skip is deliberate (`:419`), so the builder's fix does NOT survive by the
+accident it dodged; the anti-vacuity floors are a long way from the corpus (20 vs 271, 50 vs 273) — a
+distance recorded, not filed. **Not run:** tree-wide `just mutants` / `just gates` (carried;
+`24GATE-P1`/`P2`), the EPHEMERAL seal twins (SE entitlement, screen locked) and the four remaining hardware
+LIVE lines.

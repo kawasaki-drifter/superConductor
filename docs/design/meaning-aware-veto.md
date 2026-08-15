@@ -79,8 +79,8 @@ that moves it reds a gate.
 
 ## Build units (gate-first)
 
-- **U1 — the seam.** `Entailer` interface + `Veto` struct + inject at both call sites. GATE: identical veto
-  behaviour with a lexical-stub `Entailer` (pure refactor, no behaviour change).
+- **U1 — the seam** ✅ landed by hand (`c6dc46f24`). `Entailer` interface + `Veto` struct + lexical-stub; the free `ChunkBacksClaim` is a shim so call sites are unchanged. Call-site injection (threading `ctx` into `backing.backs`) is folded into U3/U4. GATE `G-SEAM`: the seam is load-bearing (a Neutral Entailer refuses) and the lexical default preserves behaviour; certified by `g-seam-bypass-the-entailer`.
+
 - **U2 — numeric guard.** Deterministic value+unit (then relations). GATE: numeric cases (300/3000, at/above)
   refuse regardless of the `Entailer`'s label.
 - **U3 — the decision.** Per-sentence entailment + threshold + fail-closed + stricter contradiction guard.

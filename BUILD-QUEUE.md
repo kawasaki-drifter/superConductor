@@ -44,6 +44,21 @@ to green, mutant pass accepts. A unit is not started until its gate exists and i
 
 ## QUEUED — in order
 
+### Q0 — Meaning-aware grounding veto (`24GROUND-Q1` (b)-redirect) — build U2→U5 in order
+
+Design + gate properties: `docs/design/meaning-aware-veto.md`. U1 (the `Entailer`/`Veto` seam) is LANDED by
+hand (`c6dc46f24`, `G-SEAM` certified). Build the rest in order, each gate authored from the design doc:
+- **U2** deterministic numeric guard (value+unit, then relations). GATE: numeric cases (300/3000, at/above)
+  refuse regardless of the Entailer's label.
+- **U3** per-sentence entailment + threshold + fail-closed + contradiction guard. GATE (stub Entailer): the
+  eval set decided correctly; Entailer-error → refuse. **Prereq: eval set grown (done 2026-08-15).**
+- **U4** NLI cross-encoder specialist in the loadout + the on-box accuracy eval. **Wants operator input on
+  model choice.**
+- **U5** retire lexical `sentenceBacksClaim` + the P16–P25 patches; revive `G-SWS`.
+
+Priority vs Q1–Q8 is the operator's to set; placed at head as the active design focus. Eval set:
+`docs/design/veto-eval-set.json`.
+
 ### Q1 — L0.5 slot-swap remediation wired into superd (the last dead self-heal seam)
 
 `updater.NewSlotManager` is built + unit-gated but A03-dead: superd's repair broker carries

@@ -2,6 +2,9 @@ package grounding
 
 import (
 	"context"
+	"math"
+	"regexp"
+	"strconv"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -166,11 +169,124 @@ func (v Veto) factBacks(ctx context.Context, sentence, claim string) bool {
 // sentenceBacks routes the innermost per-fact decision through the Entailer: the fact backs the claim iff
 // the Entailer labels it Entailment at/above threshold. Entailer error => fail closed (refuse).
 func (v Veto) sentenceBacks(ctx context.Context, chunkText, claim string) bool {
+	// U2: the deterministic numeric guard runs FIRST. A numeric mismatch (wrong value, wrong unit, or a
+	// comparison the sentence does not entail) refuses without consulting the Entailer — the model is never
+	// asked to be right about numbers (docs/design/meaning-aware-veto.md).
+	if !numericGuard(chunkText, claim) {
+		return false
+	}
 	lab, prob, err := v.Entailer.Entails(ctx, chunkText, claim)
 	if err != nil {
 		return false
 	}
 	return lab == LabelEntailment && prob >= v.Threshold
+}
+
+type relOp int
+
+const (
+	relEQ relOp = iota
+	relGT
+	relGE
+	relLT
+	relLE
+)
+
+type quantity struct {
+	rel   relOp
+	value float64
+	unit  string
+}
+
+var numTokenRe = regexp.MustCompile(`^\d+(?:\.\d+)?$`)
+
+func extractQuantities(text string) []quantity {
+	fields := strings.Fields(text)
+	clean := func(x string) string { return strings.ToLower(strings.Trim(x, ".,;:()")) }
+	var qs []quantity
+	for i, f := range fields {
+		tok := strings.Trim(f, ".,;:()")
+		if !numTokenRe.MatchString(tok) {
+			continue
+		}
+		val, err := strconv.ParseFloat(tok, 64)
+		if err != nil {
+			continue
+		}
+		unit := ""
+		if i+1 < len(fields) {
+			unit = clean(fields[i+1])
+		}
+		p1, p2 := "", ""
+		if i-1 >= 0 {
+			p1 = clean(fields[i-1])
+		}
+		if i-2 >= 0 {
+			p2 = clean(fields[i-2])
+		}
+		rel := relEQ
+		switch {
+		case p1 == "than" && (p2 == "greater" || p2 == "more"):
+			rel = relGT
+		case p1 == "than" && (p2 == "less" || p2 == "fewer"):
+			rel = relLT
+		case p1 == "least" && p2 == "at":
+			rel = relGE
+		case p1 == "most" && p2 == "at":
+			rel = relLE
+		case p1 == "above" || p1 == "over" || p1 == "exceeds" || p1 == "exceed" || p1 == "beyond":
+			rel = relGT
+		case p1 == "below" || p1 == "under":
+			rel = relLT
+		}
+		qs = append(qs, quantity{rel: rel, value: val, unit: unit})
+	}
+	return qs
+}
+
+func (q quantity) bounds() (lo, hi float64, loInc, hiInc bool) {
+	inf := math.Inf(1)
+	switch q.rel {
+	case relGT:
+		return q.value, inf, false, false
+	case relGE:
+		return q.value, inf, true, false
+	case relLT:
+		return -inf, q.value, false, false
+	case relLE:
+		return -inf, q.value, false, true
+	default:
+		return q.value, q.value, true, true
+	}
+}
+
+func entailsQuantity(s, c quantity) bool {
+	sLo, sHi, sLoInc, sHiInc := s.bounds()
+	cLo, cHi, cLoInc, cHiInc := c.bounds()
+	lowerOK := cLo < sLo || (cLo == sLo && (cLoInc || !sLoInc))
+	upperOK := cHi > sHi || (cHi == sHi && (cHiInc || !sHiInc))
+	return lowerOK && upperOK
+}
+
+func numericGuard(sentence, claim string) bool {
+	claimQ := extractQuantities(claim)
+	if len(claimQ) == 0 {
+		return true
+	}
+	sentQ := extractQuantities(sentence)
+	for _, c := range claimQ {
+		ok := false
+		for _, sq := range sentQ {
+			if sq.unit == c.unit && entailsQuantity(sq, c) {
+				ok = true
+				break
+			}
+		}
+		if !ok {
+			return false
+		}
+	}
+	return true
 }
 
 // splitLines divides a sentence-level unit into its FACT-per-LINE units. A newline is a fact boundary only

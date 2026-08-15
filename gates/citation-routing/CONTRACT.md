@@ -188,6 +188,7 @@ graded on nothing.*
 | **`G-CIT-f`** | the census **CANNOT ANSWER** rather than passing: a 3-row ledger, an absent ledger, and a tree with no citing files each ⇒ exit **2**, `CANNOT ANSWER`, and **no** summary line | an empty input set reports success forever |
 | **`G-CIT-g`** | **THE GRAMMAR AXIS, BOTH DIRECTIONS.** Nine ADMIT forms (`//`, `#`, `<!-- -->`, bare prose, backticked id, em/en/ASCII separators, loose indentation and spacing, declaration and citation on one line) and five REFUSE near-misses (lowercase marker, no colon, declaration one line **after** the citation, declaration **two** lines before, declaration naming a **different** id) | `24GATE-P5`: *no mutant varies the grammar the census matches, because every mutant is written by someone reading the extractor.* So the **gate** varies it, before any extractor exists to read |
 | **`G-CIT-h`** | **THE SEAM**: `just tripwire` with `SC_CITATIONS_ROOT` pointed at a violating tree exits non-zero, names the census, and **does not reach its own verdict line** | a census nobody delivers |
+| **`G-CIT-i`** | **THE EXEMPTION PATH** (added at acceptance, r134 — see §6). Three halves: an id the exam's control declares is exempt **and the census NAMES it**; an id the control merely **mentions** is not exempt; past the control's **own ceiling** the census exits 2 rather than guessing leniently | an exemption nobody sees, over a set every other arm leaves EMPTY |
 
 **`G-CIT-g` is the arm this unit exists for as much as `G-CIT-a` is.** `24GATE-P5` measured a census whose
 control table varied distance and polarity and never direction or connective — pass 156's empty-cell law
@@ -211,10 +212,25 @@ Written against the census once it exists, not before. Each must be a defect som
 6. **the tripwire's census step is moved after the other sections, or its exit code is swallowed** ⇒ `G-CIT-h`
    RED.
 
+7. **the exemption path** (added with `G-CIT-i` at r134): *any id-shaped token in the control file is
+   exempt* ⇒ `G-CIT-i` RED; *the exemption is applied and never named* ⇒ `G-CIT-i` RED; *the control's own
+   ceiling is not enforced* ⇒ `G-CIT-i` RED. **Three, because the arm has three halves and a mutant that
+   reds two of them certifies neither.**
+
 **Not owed, and the reason recorded now so the next round does not spend a pass discovering it:** no mutant of
 this unit can certify an arm by editing `gates/citation-routing/`. `scripts/mutants.sh:apply_one` refuses a
 mutation of the unit under certification (rc 3, measured at `REVIEW-r132` §2). Every mutant above patches
 `scripts/citations.sh` or the `justfile`.
+
+**WHAT WAS RECORDED, r134, verbatim from the pass** (11 mutants; `--apply-all` transcript in `REVIEW-r134`):
+mutant 1 → `gcit-e-the-declaration-licenses-the-whole-file`; 2 → `gcit-c-a-declared-id-with-a-row-simply-resolves`;
+3 → `gcit-d-any-marker-with-an-id-declares`; 4 → `gcit-g-the-marker-is-matched-case-insensitively` (loosen)
+**and** `gcit-g-only-the-em-dash-separates` (tighten); 5 → `gcit-f-the-cited-id-floor-is-dropped` **and**
+`gcit-f-the-ledger-row-floor-is-dropped` (two floors, two guards, neither visible in the other's fixture);
+6 → `gcit-h-the-tripwire-swallows-the-census-exit` **and** `gcit-h-the-census-runs-after-the-verdict` — the
+contract offers these as alternatives (*"moved after the other sections, **or** its exit code is swallowed"*)
+and they are not: the first reds `G-CIT-h`'s exit clause, the second its *printed GREEN and then failed*
+clause, and neither reaches the other's; 7 → the three `gcit-i-*` above.
 
 ---
 
@@ -222,6 +238,7 @@ mutation of the unit under certification (rc 3, measured at `REVIEW-r132` §2). 
 
 | date | change | reason |
 |---|---|---|
+| 2026-08-15 (r134) | **`G-CIT-i` ADDED AT ACCEPTANCE**, with §5 mutant 7. **This is a frozen-gate edit and it is weaker evidence than the eight arms above it**, which were authored against no implementation; this one was written after reading `scripts/citations.sh`, and `docs/03` §4 permits that only where the acceptance itself exposed a hole. It did. The census ships a **sixth verdict path the contract has no slot for**: an exemption read out of `gates/D0/g09_finding_routing_test.go`. The builder declared it (`REPORT-24TRIP-P20` Deviation 1 / HOLE 1) rather than leaving it to be found, and its shape is right — *defer to the exam's list, keep none of your own*, so growing the exemption stays a `gates/` edit. **The hole is that nothing observed it: all eight frozen arms drive a tree with no `gates/D0/` in it, so the exemption set is EMPTY in every one of them and a parse of arbitrary width would leave them all green.** Measured: the widened-parse mutant reds `G-CIT-i` alone. The arm freezes the property, NOT the implementation's shape — read-and-announce, mention-is-not-declaration, refuse-past-the-ceiling. |
 | 2026-08-15 (r133) | unit authored, gate-first, RED at HEAD | `24TRIP-P20`, five rounds `OPEN`. `REVIEW-r132` §5 designed the form and stopped at a stated blocker — *"the gate is not RED at authoring"* — having framed the property as an extension to `G0.9`, which lives under `gates/` and therefore has no builder lane. Re-framed here: **the census is a builder-owned artefact and the gate is red because it does not exist**, which is the ordinary gate-first shape and needs no method exception. `REVIEW-r132` §5's two resolutions (a: accept a green-at-authoring gate; b: re-scope to the pre-commit sibling) are both declined — (a) is unnecessary under this framing and (b) collides with `24EXAM-P9`. |
 
 ## 7. Findings receptacle

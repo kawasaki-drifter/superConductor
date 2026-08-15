@@ -614,3 +614,120 @@ func TestGCITh_TheTripwireVerdictDependsOnTheCensus(t *testing.T) {
 			"bottom of a 159-line contract while five false warrants were written from its header.\n\ntripwire output:\n%s", out)
 	}
 }
+
+// ---------------------------------------------------------------------------------------------------
+// G-CIT-i — THE EXEMPTION PATH. Added at ACCEPTANCE (r134), and that is a weaker provenance than every
+// arm above it: those were authored against no implementation and this one was not. Recorded plainly in
+// REVIEW-r134 rather than presented as though it were the same kind of evidence.
+//
+// WHY IT EXISTS ANYWAY. The contract's §3 verdict table has five classes and none of them is "exempt".
+// The census ships with a sixth path: five ids in the standing corpus are cited with no row, their sites
+// are in `gates/` and in REVIEW files that the builder may not edit, and a declaration would be FALSE at
+// them (they are owed rows, or they are hypothetical devices owed nothing) — so the contract, implemented
+// literally, makes `just tripwire` red at HEAD with no builder-reachable remedy. That is `24TRIP-P20`'s
+// own disease reproduced by its own fix, and the builder said so in its REPORT rather than leaving it to
+// be found (HOLE 1). The shape it chose is the right one: the census DEFERS to the exam's own declaration
+// and keeps no list of its own, so growing the exemption remains a `gates/` edit and the builder still
+// cannot exempt anything.
+//
+// THE HOLE IS THAT NOTHING OBSERVES IT. Every arm above drives a constructed tree with no `gates/D0/` in
+// it, so in all eight the exemption set is EMPTY and every one of them would stay green if the parse that
+// fills it were arbitrarily wide. A census that read any id-shaped token in the control file — its prose,
+// its comments, its own negative-control fixtures — would silently exempt real unrouted findings, and the
+// gate as frozen could not tell. `docs/03` §3: ask of every gate what a defect it cannot see looks like,
+// then gate that.
+//
+// THE PROPERTY, three halves and not one: the exemption is READ from the exam's control and ANNOUNCED
+// (never silent); an id the control merely MENTIONS is not exempt (presence anywhere in a file is not a
+// declaration — the same law the ledger row parser is built on, and the one `24LEDGER-P1` was filed
+// about); and past the control's OWN ceiling the census refuses to answer rather than guessing in the
+// lenient direction, because that is how an exemption list becomes permanent.
+// ---------------------------------------------------------------------------------------------------
+
+// examControl builds the fixture's `gates/D0/g09_finding_routing_test.go` — the exam's own declaration of
+// the ids it knows to be cited with no row. `prose` is a comment ABOVE the map: a mention, not a
+// declaration. Every id is assembled by the caller; none is a literal here.
+func examControl(prose string, declared []string, ceiling int) string {
+	var b strings.Builder
+	b.WriteString("//go:build gate\n\npackage d0\n\n")
+	if prose != "" {
+		b.WriteString("// " + prose + "\n")
+	}
+	b.WriteString("var knownUnrouted = map[string]string{\n")
+	for _, id := range declared {
+		fmt.Fprintf(&b, "\t%q: \"declared by the exam control, with a reason, capped and shrink-only\",\n", id)
+	}
+	b.WriteString("}\n\nconst maxKnown = " + strconv.Itoa(ceiling) + "\n")
+	return b.String()
+}
+
+func TestGCITi_TheExemptionIsTheExamsAndIsAnnounced(t *testing.T) {
+	t.Run("an id the exam control declares is exempt, and the census says so", func(t *testing.T) {
+		g := ghostID(40)
+		f := newFixture(t)
+		f.add("gates/D0/g09_finding_routing_test.go", examControl("", []string{g}, 5))
+		f.add("REPORT-unit-builder.md", "a line of ordinary prose\n"+
+			"an undeclared citation of `"+g+"`, which has no row and cannot get a declaration here\n")
+
+		code, out := runCensus(t, f.write())
+		mustExit(t, code, 0, out,
+			"The exam declares this id unrouted, by name, with a reason, capped and shrink-only. If the census\n"+
+				"refuses it anyway the verdict is permanently red over sites no builder edit can reach — which is\n"+
+				"this unit's own defect, reproduced by this unit's own fix, on the target whose text says\n"+
+				"\"unrecoverable-in-field. STOP\".")
+		if !strings.Contains(out, g) {
+			t.Fatalf("G-CIT-i FAILED: `%s` was exempted and the census never names it in its output.\n\n"+
+				"AN EXEMPTION NOBODY SEES IS THE THING THIS UNIT WAS FILED ABOUT. A silent hatch is\n"+
+				"indistinguishable from a census that is not looking, it cannot be audited by reading the run,\n"+
+				"and it is how a temporary list becomes permanent.\n\ncensus output:\n%s", g, out)
+		}
+	})
+
+	t.Run("an id the control merely MENTIONS is not exempt", func(t *testing.T) {
+		declared, mentioned := ghostID(41), ghostID(42)
+		f := newFixture(t)
+		f.add("gates/D0/g09_finding_routing_test.go", examControl(
+			"considered for this list and rejected: "+mentioned+" is a live finding owed a row, not a device",
+			[]string{declared}, 5))
+		f.add("REPORT-unit-builder.md", "a line of ordinary prose\n"+
+			"an undeclared citation of `"+mentioned+"`, which has no row and no declaration anywhere\n")
+
+		code, out := runCensus(t, f.write())
+		mustExit(t, code, 1, out,
+			"PRESENCE ANYWHERE IN A FILE IS NOT A DECLARATION. This is the law the ledger row parser is built\n"+
+				"on — at the commit that filed `24LEDGER-P1`, `grep -c` answered 2 for an id that had no row,\n"+
+				"because the new rows MENTIONED the unrouted ids in their bodies — and the exemption list is read\n"+
+				"out of a file whose prose discusses ids constantly: entries it rejected, ids in its own comments,\n"+
+				"the assembled tokens in its negative controls. A parse that keys on the id rather than on the\n"+
+				"DECLARATION exempts findings nobody declared, silently, and every other arm of this gate would\n"+
+				"stay green.")
+		mustHave(t, out, violation{"UNROUTED", mentioned, "REPORT-unit-builder.md", 2},
+			"The exemption must come from the exam's declaration and from nothing else in that file.")
+	})
+
+	t.Run("past the control's own ceiling the census refuses to answer", func(t *testing.T) {
+		f := newFixture(t)
+		var declared []string
+		for i := 0; i < 6; i++ {
+			declared = append(declared, ghostID(50+i))
+		}
+		f.add("gates/D0/g09_finding_routing_test.go", examControl("", declared, 5))
+		f.add("REPORT-unit-builder.md", "a line of ordinary prose\n"+
+			"an undeclared citation of `"+declared[0]+"`\n")
+
+		code, out := runCensus(t, f.write())
+		mustExit(t, code, 2, out,
+			"The ceiling is the exam's own, and it is what makes growing the exemption a deliberate, visible\n"+
+				"act. If the census reads more exemptions than the control admits, the thing it is reading is not\n"+
+				"the declaration it thinks it is — and the two available guesses are not symmetric. Guessing\n"+
+				"LENIENTLY exempts findings nobody declared and says nothing; refusing to answer is loud and\n"+
+				"costs a person one look.")
+		if !strings.Contains(out, "CANNOT ANSWER") {
+			t.Fatalf("G-CIT-i FAILED: exit 2 with no `CENSUS: CANNOT ANSWER — <reason>` line.\n\ncensus output:\n%s", out)
+		}
+		if summaryRe.MatchString(out) {
+			t.Fatalf("G-CIT-i FAILED: the census printed a summary line while unable to answer. A summary is a\n"+
+				"claim that the census RAN.\n\ncensus output:\n%s", out)
+		}
+	})
+}

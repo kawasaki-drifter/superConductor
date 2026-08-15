@@ -4349,3 +4349,70 @@ accident it dodged; the anti-vacuity floors are a long way from the corpus (20 v
 distance recorded, not filed. **Not run:** tree-wide `just mutants` / `just gates` (carried;
 `24GATE-P1`/`P2`), the EPHEMERAL seal twins (SE entitlement, screen locked) and the four remaining hardware
 LIVE lines.
+
+2026-08-15 394557e6 — PROVER PASS 164 (out-of-loop). Newly landed since `df455de1`: `24TRIP-P21` gated as
+`G-CPB` (r135 `55dcfc52`), built `46eae093`, reported `394557e6`. Throwaway copy `/tmp/pv164`, left clean;
+live tree carries this entry, `AUDIT-FINDINGS-2026-08-15-PROVER164.md` and two ledger rows. ALL VERDICTS RUN.
+**Baselines:** `G-CPB` 6/6 **ok 0.639s**; census `cited=273 resolving=268 declared=0 violations=0` exit 0;
+`just tripwire` **GREEN 37.6s**, census first; `G0.9` ok. 🚨 **A CORRECTION I OWE, FIRST: I RE-DERIVED
+`24TRIP-P11` AND STARTED TO FILE IT AS NEW.** It is an OPEN HIGH REVIEWER-lane row filed by PROVER PASS 31 on
+2026-07-29, and it already names all three sites (`g06:163-165` the `continue`, `:57` `declaresLive`, **`:152`
+the anti-vacuity floor on entries COLLECTED not JUDGED**), already measures `PARKED 9 / JUDGED 1 / EXEMPT 8`,
+and already calls it the third occurrence in the same list. **The `24TRIP-P23` row I appended has been
+WITHDRAWN.** How: I read `AUDIT-LOG.md`'s TAIL for the last pass's sha — which is what §1 asks — and never
+its body, where line 57 holds pass 31 in full. ⭐⭐ **THE STRUCTURAL LESSON, AND IT IS ABOUT THIS ROLE: THE
+TAIL ANSWERS *WHAT CHANGED SINCE MY LAST PASS* AND NOTHING ANSWERS *HAS THIS ALREADY BEEN FOUND* — AND A
+RE-DISCOVERY ARRIVES WITHOUT THE ONE KEY THE CORPUS IS INDEXED BY, ITS ID. GREP THE LEDGER AND THE LOG FOR
+THE *SITE*, BEFORE PROBING.** 4,351 log lines is exactly the corpus in which that omission is invisible.
+**WHAT PASS 164 GENUINELY ADDS TO `24TRIP-P11`, narrower than I first wrote:** pass 31 proved the eight
+parked GATES run green; it did not prove they have TEETH. **`--apply-live gates/provision` → 4/4 RED and
+`--apply-live gates/operator-runtime` → 1/1 RED in 10.2s, each GREEN before its mutation** — the recipe says
+*"Certify on hardware"* and the hardware is this box. Plus the THIRD mechanism: `--apply-all` reports
+`MUTANT PASS (PARTIAL): 0 mutant(s) made their gate RED. 4 livegate mutant(s) DEFERRED`, and `just --list`
+shows **no recipe anywhere runs `-tags 'gate livegate'` as a target**. Also re-run decisively: removing ONLY
+the `declaresLive()` continue and touching nothing else, **`G0.6` reds naming all eight in 21.49s**;
+individually `TestG12a` 0.09s, `TestG13e` 1.59s, `TestGOprtA` 3.81s, `TestGProvA/B/C` 2.00/1.30/1.30s,
+`TestGOPRTb`/`b2` 1.33s — all PASS, none SKIP. **ONE NEW FINDING — `24TRIP-P24` (LOW):** ⭐⭐ **the cleared
+half is the more valuable one — THE TWO CITATION EXTRACTORS AGREE EXACTLY ON THE STANDING CORPUS, 273/273,
+ZERO DIVERGENCE EITHER WAY**, by instrumenting each with one added dump and running both. `24TRIP-P21` §6
+defers this differential as *"the weakest point of this unit"* and 163 diffed only the LEDGER-ROW parsers;
+this is the first executed evidence for the census header's *"stricter of the two"*. ⭐⭐ **And on constructed
+trees that sentence is FALSE in the direction it forbids: `G0.9` saw 12, the census 9** — a citation after a
+**NUL byte on the same line** (line-scoped, pinned), through a **symlink**, and in a file whose **name
+contains a newline**. Nil live reachability (re-derived, not carried) and bounded on the far side, hence LOW
+— filed because `gates/citation-position/CONTRACT.md` §6 sets *"non-zero in the forbidden direction a second
+time"* as its own revival condition and this is the second and third. ⭐⭐ **THE MOVE: plant the fixtures
+INSIDE a tree copy so the extractor that resolves its root from its own cwd can be pointed at them** — §6
+prices this as needing a frozen-gate amendment; a prover does not need one. **`24META-P2` (QUESTION,
+OPERATOR):** `24TRIP-P11` is HIGH/OPEN/17 days old and still exactly true while the loop shipped
+`24TRIP-P16`→`P22` over it; two §3 tripwires (#2 sandbox-denies-network, #3 provenance-never-launders LIVE
+half) plus `docs/00` §3's zeroize trigger are among its eight, so **they are proven each pass only because a
+prover ignores a heading that says they cannot be.** Deferred deliberately, or lost? Dave adjudicates; one
+sentence on the row either way, or the next prover re-derives it as I did. **§3 TRIPWIRES — ALL FIVE PROVEN
+BY RUN, second consecutive pass:** #1 seal-fails-closed PROVEN on the shipped family's refusal direction
+(EPHEMERAL twins 1 ran / 3 skipped — screen LOCKED, a SKIP is not a pass) · #2 **PASS 0.09s** · #3 **PASS
+1.59s** · #4 append-only surface+EFFECT with counts · #5 loopback-traversal with count. **§4b:** `docs/00`
+re-read FROM THE FILE first — summary and file agree (three verbs; *"everything else exists to make those
+three trustworthy"*), **no prover self-drift**; `24INTENT-Q7` not re-filed. **PROBE CLASSES:** (0) grep the
+log for the SITE not the id [NEW — its absence cost the withdrawn row] · (1) run the parked line THEN certify
+it with its own mutant · (2) **remove the exemption and run the gate's own assertion** [NEW] · (3) **count
+what the check JUDGED, not what it counted** — a floor upstream of a filter is not a floor · (4) the
+two-extractor differential RUN, fixtures planted inside a tree copy [NEW] · (5) both-neighbours-absent, the
+corner cell of the exam's own 2×2 · (6) window enumeration by file KIND not extension · (7)
+interpreter-semantics verification of the fix's hidden premise · (8) contract-sentence verification · (9)
+§4b self-check. **CLEARED:** `G-CPB`'s subject is SOUND under every probe — correct at column 1, at EOL, at
+EOF-no-newline **and at both at once** (the corner cell **no arm tests**: `-c`'s admit rows all end
+`" here in a sentence."`, `-d`'s all begin `"see "` — a coverage gap, not a defect); ⭐⭐ **the fix REMOVED an
+undefined-behaviour dependency rather than adding one** — `substr("ABC",0,1)`=`"A"` and `substr("ABC",-1,1)`=
+`"A"` on `awk 20200816` (the only awk on the box) make it the **outlier**, POSIX/gawk/mawk answer `""`, and
+after the fix `substr` is never called below index 1, so §6's portability deferral is **safer than it reads**;
+`~` does NOT clobber `RSTART`/`RLENGTH` (3/8 preserved), which the fix depends on and nothing states; the two
+regexes **cannot** disagree (for the census to skip what `G0.9` finds, a valid id must begin strictly inside a
+rejected leftmost-longest match — impossible, the only non-word byte inside the frozen shape is the `-` and
+what follows it is `P|Q|F|M`, never `2`); the census fails CLOSED on a NUL in the ledger or the control;
+`declared=0` tree-wide — **`24TRIP-P20`'s reachable third remedy has never been exercised by a single live
+site**, so its first real use will be its first test. **NOT RUN (gap visible):** tree-wide `just mutants` /
+`just gates` (carried, `24GATE-P1`/`P2`); the EPHEMERAL seal twins (SE entitlement, screen locked);
+`--apply-live` on `gates/L1.2` and `gates/L1.3`; a **FIFO named `*.md`** in the window (`find -type f` skips
+it, `WalkDir`+`ReadFile` would block — deliberately not executed, **unmeasured, not cleared**);
+cross-`awk` differential (one awk on the box). Detail: `AUDIT-FINDINGS-2026-08-15-PROVER164.md`.

@@ -3,6 +3,7 @@ package grounding
 import (
 	"strings"
 	"unicode"
+	"unicode/utf8"
 )
 
 // ChunkBacksClaim reports whether chunkText actually STATES the fact the claim asserts — the veto the
@@ -50,7 +51,7 @@ func ChunkBacksClaim(chunkText, claim string) bool {
 	// IMMUTABLE, :50 provenance classes never launder). ORing over sentences is conservative in the safe
 	// direction — a claim that genuinely straddles two facts is refused, never invented.
 	for _, sentence := range splitSentences(chunkText) {
-		if sentenceBacksClaim(sentence, claim) {
+		if factBacksClaim(sentence, claim) {
 			return true
 		}
 	}
@@ -84,10 +85,139 @@ func splitSentences(s string) []string {
 	return out
 }
 
-// sentenceBacksClaim decides whether ONE sentence (one fact) of the chunk backs the claim, applying the five
-// necessary conditions of entailment within that single sentence. ChunkBacksClaim ORs it over the
-// paragraph's sentences; scoping the conditions here — never across sentences — is the per-fact decision
-// 24GROUND-P9 requires. `chunkText` here is that single sentence.
+// factBacksClaim decides whether ONE sentence (splitSentences' granularity, a full-stop-delimited unit)
+// backs the claim, further dividing BOTH sides on the LINE axis before applying sentenceBacksClaim's six
+// conditions — 24GROUND-P23: `splitSentences` only recognises `.`/`!`/`?`, but `ingestion/ingest.py` chunks
+// on blank lines only, so a bullet list or a plain word-wrapped pair arrives as ONE "sentence" here, and
+// pooling ITS lines the same way 24GROUND-P9 pooled a paragraph's sentences lets a claim recombine one
+// line's subject with another line's value. splitLines is the same per-fact OR, one axis finer, applied
+// to BOTH the sentence and the claim: a multi-line claim (the degenerate case is the chunk cited back at
+// itself, whole) is only backed when EVERY one of its own lines is independently backed by some line of the
+// sentence — never by pooling the sentence's lines into one bag, which is exactly how G-SEG-a's cross-line
+// recombination would sneak back in through condition (3)'s bigram check (a claim bigram formed from one
+// line's tail and another's head never actually needs to occur for a per-line search to admit it, so the
+// finer split, not a token-level tweak, is what the property requires — see CONTRACT.md §4's arm table).
+//
+// WHEN NEITHER SIDE CONTAINS A NEWLINE — every fixture in every OTHER grounding gate package, measured at
+// zero of 539 ChunkBacksClaim calls across the whole `gates/` tree carrying one (24GROUND-P23, prover pass
+// 167) — splitLines returns its input unchanged as a single-element slice, so this reduces to exactly one
+// call to sentenceBacksClaim(sentence, claim), identical to the pre-existing behaviour. The line axis can
+// only ever change a verdict where a newline is actually present.
+func factBacksClaim(sentence, claim string) bool {
+	chunkFacts := splitLines(sentence)
+	claimFacts := splitLines(claim)
+	for _, claimFact := range claimFacts {
+		backed := false
+		for _, chunkFact := range chunkFacts {
+			if sentenceBacksClaim(chunkFact, claimFact) {
+				backed = true
+				break
+			}
+		}
+		if !backed {
+			return false
+		}
+	}
+	return true
+}
+
+// splitLines divides a sentence-level unit into its FACT-per-LINE units. A newline is a fact boundary only
+// when the line it introduces actually LOOKS like a new fact — an explicit list marker, or a leading capital
+// letter or digit, AND the line it follows does not end in a bare, unit-less number — and not when it is a
+// bare word-wrap continuation, the coolant-spec.txt shape G-SEG-d exists to protect (a lower-case first
+// letter after the break is that shape's commonest signature: English does not start a new clause there, and
+// a corpus typed in prose wraps mid-sentence exactly like that). THE DANGLING-NUMBER GUARD IS THE OTHER HALF
+// OF THAT SAME SIGNATURE: a specification value is a number followed by its unit ("300 psi", "45 Nm"), never
+// a number alone, so a line ending in one is mid-value, not mid-sentence-and-then-a-new-fact — and the unit
+// abbreviation that follows can itself be capitalized ("Nm", "C"), which a case-only rule cannot tell apart
+// from a genuine new fact's capitalized subject (G-SEG-d's own wrap fold lands exactly there for two of its
+// four families, measured, not assumed). Deliberately simple, the same posture as splitSentences: it does
+// not parse markdown, and a table or a numbered list beyond the plain "- "/no-marker shapes this unit gates
+// is read as continuation, over-refusal rather than a crash (CONTRACT §2).
+func splitLines(s string) []string {
+	if !strings.Contains(s, "\n") {
+		return []string{s}
+	}
+	rawLines := strings.Split(s, "\n")
+	out := make([]string, 0, len(rawLines))
+	cur := stripListMarker(rawLines[0])
+	for _, line := range rawLines[1:] {
+		if startsNewFact(line) && !endsMidValue(cur) {
+			out = append(out, strings.TrimSpace(cur))
+			cur = stripListMarker(line)
+		} else {
+			cur = cur + "\n" + line
+		}
+	}
+	out = append(out, strings.TrimSpace(cur))
+	return out
+}
+
+// startsNewFact reports whether `line` looks like the start of a new fact rather than the word-wrapped
+// continuation of the previous one.
+func startsNewFact(line string) bool {
+	s := strings.TrimLeft(line, " \t")
+	if s == "" {
+		return false
+	}
+	if _, ok := listMarkerPrefix(s); ok {
+		return true
+	}
+	r, _ := utf8.DecodeRuneInString(s)
+	return unicode.IsUpper(r) || unicode.IsDigit(r)
+}
+
+// endsMidValue reports whether `prev`'s last field is a bare number — digits, optionally with internal `.`
+// or `,` ("300", "47.3", "1,200") — meaning the text so far ends AWAITING A UNIT, not at a fact's true end.
+func endsMidValue(prev string) bool {
+	fields := strings.Fields(prev)
+	if len(fields) == 0 {
+		return false
+	}
+	last := fields[len(fields)-1]
+	hasDigit := false
+	for _, r := range last {
+		switch {
+		case unicode.IsDigit(r):
+			hasDigit = true
+		case r == '.' || r == ',':
+			// allowed as an internal separator; falls through to no-op
+		default:
+			return false
+		}
+	}
+	return hasDigit
+}
+
+// stripListMarker removes a leading list marker (and the whitespace around it) from one line, so the fact
+// text a bullet introduces does not carry the bullet itself as a stray token nothing on the claim side ever
+// has reason to write.
+func stripListMarker(line string) string {
+	s := strings.TrimLeft(line, " \t")
+	if rest, ok := listMarkerPrefix(s); ok {
+		return rest
+	}
+	return s
+}
+
+// listMarkerPrefix recognises the plain markdown bullet markers ingest.py's own accepted corpora actually
+// produce ("- ", "* ", "+ "). Numbered lists and other marker shapes are out of scope (CONTRACT §2) and read
+// as ordinary text — their leading digit already satisfies startsNewFact on its own.
+func listMarkerPrefix(s string) (string, bool) {
+	for _, marker := range []string{"- ", "* ", "+ "} {
+		if strings.HasPrefix(s, marker) {
+			return strings.TrimLeft(s[len(marker):], " \t"), true
+		}
+	}
+	return "", false
+}
+
+// sentenceBacksClaim decides whether ONE fact-level unit of the chunk backs the claim, applying the six
+// necessary conditions of entailment within that single unit. factBacksClaim ORs it over the sentence's own
+// lines (and requires it of every one of the claim's own lines in turn) — scoping the conditions here, never
+// across facts in either direction, is the per-fact decision 24GROUND-P9 and 24GROUND-P23 both require.
+// `chunkText` here is that single fact-level unit — a sentence with no internal line break, or one line of
+// one.
 //
 // THE TWO FRAME CONDITIONS ARE SCOPED HERE FOR THE SAME REASON THE OTHER THREE ARE, and it matters more for
 // them: an OR over the paragraph means a claim need only find ONE sentence that both states it and shares

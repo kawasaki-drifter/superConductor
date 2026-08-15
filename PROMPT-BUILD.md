@@ -16,6 +16,8 @@ hard stop *with a named remediation* — not a question.
 
 **Never background the mutant sweep.** `just mutants` / `--apply-all` temp-commits and resets each mutant in sequence; backgrounding it (`&`, `nohup`) or interrupting it strands `temp-mutant` residue that halts the loop (`24EXAM-P1`/`P5`) — run it foreground to completion.
 
+**Scope every gate run to the unit — never bare `./gates/...`.** `go test -tags gate ./gates/...` (and `just gates`) also runs gates/D0's own tests, which temp-commit and `git reset --hard` LIVE; interrupt one mid-run and it strands a `temp-mutant` + residue marker, and the `git reset --hard` silently discards your UNCOMMITTED work. Run `./gates/<unit>/...` for the unit you are on; for a tree-wide check use `just tripwire`; and commit before any broad sweep (`24GROUND-P25`).
+
 ## 1. Orientation
 
 ```sh

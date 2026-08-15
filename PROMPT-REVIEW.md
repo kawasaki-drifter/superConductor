@@ -76,6 +76,8 @@ temp-commits each mutant and resets it in sequence. Backgrounding it (`&`, `nohu
 notify me when done") or leaving it mid-run strands `temp-mutant` commits that bury honest work, and the
 residue guard then halts the whole loop (`24EXAM-P1`/`P5`). One sweep, foreground, until it prints its verdict.
 
+**And scope gate runs to the unit.** A bare `go test -tags gate ./gates/...` (or `just gates`) runs gates/D0's self-mutating tests; interrupted, it strands a `temp-mutant` and its `git reset --hard` eats uncommitted work. Use `./gates/<unit>/...`, or `just tripwire` tree-wide (`24GROUND-P25`).
+
 **A mutant must delete the thing the gate guards, not something adjacent.** *"Would this change be a real bug
 someone could ship?"* If no, it is theatre. The best mutants are the defects from `docs/04`, reproduced.
 

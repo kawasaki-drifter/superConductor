@@ -376,8 +376,15 @@ func dropsScopeAdjunct(sentence string, claimToks []string) bool {
 				if clauseCoordinators[clean[j]] {
 					break // an independently asserted clause starts here; the adjunct ended before it
 				}
-				if claimSet[clean[j]] {
-					break // the claim kept this token, so the material it DROPPED ended before it (24GROUND-P17)
+				// THE CLAIM KEPT THIS TOKEN, so the material it DROPPED ended before it (24GROUND-P17) —
+				// and BOTH SIDES OF THAT QUESTION ARE NOW ASKED OF THE SAME TOKENISER (24GROUND-P19).
+				// claimSet is contentTokens output; this side used to be the raw field lowercased, and a
+				// field that contentTokens would have DISCARDED could therefore bound the phrase. The one
+				// input where the two readings differ is the article `a`, which collides with the entity
+				// label `A` the claim carries — see contentTokenOf. A field that is not a content token is
+				// not material the claim could have kept, whatever it is spelled like.
+				if tok, isContent := contentTokenOf(fields[j]); isContent && claimSet[tok] {
+					break
 				}
 				end = j + 1
 				if endsClause(fields[j]) {
@@ -649,18 +656,44 @@ var frameOperators = map[string]bool{
 func contentTokens(s string) []string {
 	var out []string
 	for _, raw := range strings.Fields(s) {
-		trimmed := strings.Trim(raw, ".,;:!?()[]\"'")
-		if len(trimmed) == 1 && trimmed[0] >= 'A' && trimmed[0] <= 'Z' {
-			out = append(out, strings.ToLower(trimmed)) // an entity label, not an article
-			continue
+		if tok, ok := contentTokenOf(raw); ok {
+			out = append(out, tok)
 		}
-		tok := strings.ToLower(trimmed)
-		if tok == "" || structuralStopwords[tok] || negationMarkers[tok] {
-			continue
-		}
-		out = append(out, tok)
 	}
 	return out
+}
+
+// contentTokenOf answers, for ONE surface field, the two questions contentTokens answers for a string: is
+// this field a content token at all, and if so which one. contentTokens IS its loop, so there is one rule
+// and not two copies of one.
+//
+// IT EXISTS BECAUSE A MEMBERSHIP TEST WHOSE TWO SIDES ARE TOKENISED DIFFERENTLY IS NOT A MEMBERSHIP TEST,
+// and 24GROUND-P19 is what that cost. dropsScopeAdjunct bounds an adjunct at the material the claim KEPT, by
+// testing the sentence's fields against the claim's tokens; the claim's side was contentTokens output and
+// the sentence's side was the raw field lowercased. The two agree on every input but one, and the one is
+// reachable from ordinary prose: the entity-label branch above puts the token `a` into a claim naming
+// `Valve A`, and the ARTICLE `a` in the sentence lowercases to the same three bytes — so the article
+// truncated the adjunct to its own head, `under` and `for` are themselves structural stopwords, the residue
+// was content-empty, and the refusal vanished. `Valve A closes under a sustained overpressure condition.`
+// backed `Valve A closes.`; `Valve B …` did not; the verdict turned on which letter the valve was named by,
+// which is docs/00-PRODUCT.md:47 — IMMUTABLE — decided by a spelling coincidence.
+//
+// THE CAPITAL IS STILL A CONTENT TOKEN, WHICH IS WHY THIS IS A FIX AND NOT A DELETION. A chunk field `A`
+// takes the entity-label branch, is returned as content, and bounds the phrase exactly as it did before; the
+// lowercase article takes the stopword branch and never did belong in a set of tokens the claim kept.
+//
+// The residual case is contentTokens' own recorded hole and this changes neither half of it: a genuinely
+// lowercase single-letter entity label is indistinguishable from the article, here as there.
+func contentTokenOf(raw string) (string, bool) {
+	trimmed := strings.Trim(raw, ".,;:!?()[]\"'")
+	if len(trimmed) == 1 && trimmed[0] >= 'A' && trimmed[0] <= 'Z' {
+		return strings.ToLower(trimmed), true // an entity label, not an article
+	}
+	tok := strings.ToLower(trimmed)
+	if tok == "" || structuralStopwords[tok] || negationMarkers[tok] {
+		return "", false
+	}
+	return tok, true
 }
 
 // adjacentPairs is the set of consecutive content-token bigrams, joined by a NUL that cannot occur in a

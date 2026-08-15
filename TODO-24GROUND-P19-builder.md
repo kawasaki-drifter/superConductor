@@ -78,15 +78,15 @@ statement of the property and it needs no new table, no new lexicon and no new e
 
 1. **[done] Reproduce the four reds and take the whole-tree baseline.** §1.
 2. **[done] Trace the defect to a line and predict the delta by hand.** §2, §4.
-3. **[ ] ONE tokeniser.** Lift `contentTokens`' per-field rule into `contentTokenOf(raw) (string, bool)`;
+3. **[done] ONE tokeniser.** Lift `contentTokens`' per-field rule into `contentTokenOf(raw) (string, bool)`;
    `contentTokens` becomes its loop, so the two cannot drift. `:379` asks `contentTokenOf` whether the field
    is a content token **and** whether the claim kept it. Blocked nothing; blocks 4–7.
-4. **[ ] Prove the refactor is behaviour-preserving on its own**, before the one-line semantic change is
+4. **[done] Prove the refactor is behaviour-preserving on its own**, before the one-line semantic change is
    judged — otherwise a green is two changes deep and neither is measured.
-5. **[ ] Run `G-DET` — all six arms.** Blocked by 3.
-6. **[ ] Re-run the whole §1 baseline and diff it.** The fix moves verdicts in the **ADMIT → REFUSE**
+5. **[done] Run `G-DET` — all six arms.** Blocked by 3.
+6. **[done] Re-run the whole §1 baseline and diff it.** The fix moves verdicts in the **ADMIT → REFUSE**
    direction, which is `docs/01` §7's over-refusal wall, so this is where its cost is, if it has one.
-7. **[ ] Run the builder probe `api/grounding` carries** (`zz_p17_punctuation_cost_probe_test.go`) and
+7. **[done] Run the builder probe `api/grounding` carries** (`zz_p17_punctuation_cost_probe_test.go`) and
    read the delta over the shipped corpus. It is not a gate and it cannot green anything; it is the only
    instrument in the tree that prices this change on real text.
 8. **[ ] `gates/D0` whole package, alone, at the end.** Then `just tripwire`, `scripts/citations.sh --check`.
@@ -120,6 +120,11 @@ token under both readings — which is the discrimination that makes this a fix 
 | `G-DET-f` | **stays green, and must** — it calls no verdict (CONTRACT §5 mutant 7) |
 
 Recorded so that step 5's result is a test of this paragraph and not a description of it.
+
+**MEASURED after the change — the prediction held in all six rows, and the direction is the safe one.**
+All six arms green; `ceiling/` prints `backs=false` uniformly down both axes, so the groups agree at
+**REFUSED** and not at ADMITTED (the levelling-down degenerate CONTRACT §5 mutant 4 exists to catch). The
+seven heads that admit in both columns still admit in both columns — another unit's ceiling, not reopened.
 
 ---
 

@@ -59,7 +59,7 @@ CONVERGE_AFTER="${CONVERGE_AFTER:-2}"
 # So: a failed or refused session ABORTS (exit 2). It never feeds the idle counter.
 run_agent() {
   _prompt="$1"; _label="$2"; _log="$(mktemp -t drive-agent)"
-  cat "$_prompt" | claude -p --dangerously-skip-permissions 2>&1 | tee "$_log"
+  cat "$_prompt" | claude -p --model sonnet --dangerously-skip-permissions 2>&1 | tee "$_log"
   _rc="${PIPESTATUS[1]}"
 
   if [ "$_rc" -ne 0 ]; then

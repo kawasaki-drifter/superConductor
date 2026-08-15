@@ -95,12 +95,27 @@ func NewLexicalVeto() Veto { return Veto{Entailer: lexicalEntailer{}, Threshold:
 // ChunkBacksClaim (method) is the seam entry: per-sentence OR, each sentence's per-fact decision routed
 // through the Entailer.
 func (v Veto) ChunkBacksClaim(ctx context.Context, chunkText, claim string) bool {
+	backed := false
 	for _, sentence := range splitSentences(chunkText) {
 		if v.factBacks(ctx, sentence, claim) {
-			return true
+			backed = true
+		}
+		if v.sentenceContradicts(ctx, sentence, claim) {
+			return false // a contradicting fact poisons the chunk, even if another fact backs the claim
 		}
 	}
-	return false
+	return backed
+}
+
+// sentenceContradicts reports whether the chunk sentence CONTRADICTS the claim (the Entailer's Contradiction
+// label). A chunk that both states and contradicts a claim does not ground it (the stricter contradiction
+// guard, docs/design/meaning-aware-veto.md). Inert under the lexical stub, which never returns Contradiction.
+func (v Veto) sentenceContradicts(ctx context.Context, sentence, claim string) bool {
+	lab, _, err := v.Entailer.Entails(ctx, sentence, claim)
+	if err != nil {
+		return false // cannot determine; the backs-side already fails closed on error
+	}
+	return lab == LabelContradiction
 }
 
 // splitSentences divides a paragraph chunk into its sentences — the granularity at which support is decided.

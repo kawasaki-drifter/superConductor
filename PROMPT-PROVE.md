@@ -44,7 +44,7 @@ For each unit accepted since your last pass (git will tell you — compare `AUDI
      code does not have is `Built: false` for a safety control.
 4. **Measure on the box.** Run it. A verdict you reasoned to but did not execute is READ, not RUN, and this
    project's own history says READ audits miss what RUN audits catch. If you cannot execute it (LIVE hardware,
-   SE, thermal), say so explicitly and mark the property **unreachable-by-prover**, not **clear**.
+   SE, thermal), say so explicitly and mark the property **unreachable-by-prover**, not **clear**. **And read a census as a verdict, not a table.** When a probe sweeps thousands of cells (pair × case, corpus × condition), its script does the counting: print the flip counts (`ADMIT→REFUSE`, the reverse, unchanged), the delta against baseline, and at most a handful of representative rows. Never stream the full cell grid into your context and reason over it there — that turns a five-line result into ten thousand and burns the run's budget for nothing. The census still runs in FULL; only its output is small.
 5. **Tear down your probes.** The copy is disposable; the live tree carries only your appended finding.
 
 ## 2. What you record

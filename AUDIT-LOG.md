@@ -4494,3 +4494,84 @@ locked); no LIVE model draw and no end-to-end `/v1/ask` — the `cmd/scd/attribu
 is an argument, recorded as one; no ingest of a title-cased document; **no injection probe against this veto
 for a THIRD consecutive pass**; non-ASCII case forms reasoned (`:688`'s trim set is ASCII-only, `len==1` is a
 BYTE test) but **unmeasured, not cleared**. Detail: `AUDIT-FINDINGS-2026-08-15-PROVER165.md`.
+
+## 2026-08-15 — PROVER PASS 166 (out-of-loop falsifier) at `4cdde6b64` (previous pass: 165 at `d98cbe111`)
+
+**Units since: `24GROUND-P19` accepted (r137), `24GROUND-P21` built (`dddcb8fb2`, `G-CAS` 6/6).**
+**Two rows filed: `24GROUND-P22` (MED, REVIEWER lane, gate-first) and `24INTENT-Q8` (OPERATOR lane, §4b).**
+
+**§0 — THE PROVER'S OWN DRIFT, RECORDED FIRST.** On re-reading `docs/00` FROM THE FILE my working summary was
+wrong: **`24GROUND-Q1` was RULED (b)-redirect by Dave on 2026-08-13 — the lexical veto axis is RETIRED and
+`ChunkBacksClaim` is REDIRECTED to a meaning-aware check.** I carried the P15→P21 arc as legitimate ongoing
+work and would have graded this pass's finding as "another good axis to close". §4b's self-check earned its
+place.
+
+**`24GROUND-P21` / `G-CAS` — CLEARED on its own axis, BY RUN.** ⭐ **THE BUILDER MEASURED A DIFFERENTIAL; THE
+PROPERTY IS AN INVARIANT — MEASURE THE INVARIANT.** My own grammar/lexicon, 2,462 pairs × 3 case forms applied
+to the PAIR: **2,420 ASCII rows, 0 case-disagreements** (816 fronted-drop rows across 17 heads, 6 on neither
+lexicon). `fe009932b`→HEAD over 7,365 cells: **336 ADMIT→REFUSE, 0 REFUSE→ADMIT**, independently confirming
+the builder on a corpus and instrument it did not use. **Non-ASCII (`G-CAS` §6's parked revival condition,
+*"if a run ever produces a witness"*) RUN:** Greek/Cyrillic/full-width/`İ`/`ß` all agree 3/3; the one witness
+(`ı`/`I` under `ToUpper`) is **typographic, not a veto defect — recommend it stay parked**. MINOR: a THIRD
+stale comment (`support.go:703-707`) still describes the pre-P21 branch.
+
+**`24GROUND-P22` — ⭐⭐ THE POLARITY CONDITION IS DEFEATED BY ARITHMETIC.** `negationParity` returns `n % 2`, so
+the verdict alternates with the parity of the marker count **on a SINGLE CLAUSE** (1 REFUSED · 2 ADMITTED ·
+3 REFUSED · 4 ADMITTED) — **not the retired `24GROUND-P10`, which is about POOLING across clauses; a
+per-clause split still admits `"no bearing seats without a shim."`** ⭐ **NON-MONOTONE: ADDING A NEGATION TO
+THE CORPUS MAKES THE VETO MORE PERMISSIVE** (4 of 5 families). **SERVED** through `AssembleAnswer` →
+`keptCitations` → `backing.backs`: `"The bearing does not seat and the shim is not fitted." ⊢ "The bearing
+does seat."` → `class=measured, [corpus-1]`, control → `ungrounded`. **And wrong in the OTHER direction too,
+unremarked anywhere:** a legitimate conjunct projection is REFUSED at even counts, ADMITTED at odd. **WHY NO
+ARM SEES IT: 0 of 278 grounding-gate chunk/claim literals carry ≥2 negation markers — the COUNT is a grammar
+axis with no substitution point in any authoring rule in the arc.** Owed as a probe since pass 157
+(`AUDIT-LOG:3976`), never run. Graded DOWN by my own measurements: **not a regression** (identical at
+`fe009932b` and `41399b19`) and the **shipped corpus holds 0 of 17 witnesses**.
+
+⭐ **PRICE THE CANDIDATE FIX, AND THEN PRICE WHAT THE CENSUS CANNOT SEE.** `n % 2` → `n`, in a REAL clone
+pinned to `4cdde6b64`: **reds NOTHING** (17 veto-consuming packages, `diff` prints NO PACKAGE CHANGED STATE)
+and **closes every witness**. My census read the cost as `0 ADMIT→REFUSE` — **and that corpus holds no
+multi-negation admit-floor row, so it cannot produce a witness for the cost.** Priced by hand it converts one
+legitimate conjunct projection ADMITTED→REFUSED, whose even-count sibling is already refused at HEAD.
+
+**`24INTENT-Q8` (OPERATOR) — ⭐⭐ FIVE UNITS HAVE LANDED ON THE AXIS THE OPERATOR RETIRED, EACH FULLY GATED.**
+`P16`,`P17`,`P18`,`P19`,`P21` all post-date the 2026-08-13 ruling. Three measurements make it a question:
+**`BUILD-QUEUE.md` carries ZERO items for the mandated meaning-aware veto**; **`G-SWS` already encodes the
+ruling, is RED at HEAD by design, and is carried as a "standing FAIL"** — so the loop verifies each round that
+the redirect is still not done and records it as *"no change"* (prover 159's law, where it costs most); and
+**the product's own comment names the (b)-redirect as the real fix and then ships another rule.** In fairness
+the loop has NOT foreclosed it (`G-CAS` §2, `G-VCV` §1, `G-PRJ` §136 all say so) — the defensible reading is
+"stabilise the lexical gates as the acceptance bar first". **The hard case: `P19`/`P21`'s entire fix surface
+is machinery that does not exist under a meaning-aware veto.** Question surfaced, not decided — including
+**whether `24GROUND-P22` should be routed at all.**
+
+**§3 TRIPWIRES — ALL FIVE PROVEN BY RUN, fourth consecutive pass.** #1 seal family green with printed counts
+(EPHEMERAL SE twins NOT run — *a SKIP is not a pass*) · **#2 sandbox-denies-network RUN, `ok 0.322s`** ·
+**#3 provenance-never-launders, LIVE tier half RUN, `ok 2.457s`** · #4 append-only surface AND EFFECT + tamper
+5/5 · #5 loopback traversal 1/1. `just tripwire` exit **0**, run ALONE deliberately. **#2 and #3 are printed
+under "unreachable-per-round" and are green by run for the fourth pass running — a fourth data point for
+`24META-P2`; nothing re-filed.**
+
+**§5 WHAT I GOT WRONG.** 🚨 **A `git archive` EXTRACT IS NOT A TREE FOR ANY GATE THAT CLONES ITSELF** — four
+gates read `FAIL` at my baseline and the quote said `git clone failed … repository '/tmp/p166' does not
+exist`. *A red is not a detection until you read its quote*, and it caught me in the BASELINE, not a mutant.
+All numbers re-measured in a real clone pinned to an explicit sha. 🚨 **Two concurrent `go test` sweeps both
+went to noise** — the concurrency trap `REPORT-24GROUND-P19` records for `just tripwire`, rediscovered on
+`go test`. 🚨 **I nearly reported the candidate fix as free** (§ above).
+
+**PROBE CLASSES:** (0) grep the ledger for the SITE not the id [pass 164's law — it is what told me
+`negationParity` was owed since 157 and what stopped me re-filing the retired P10] · (1) ⭐ **measure the
+INVARIANT when the builder measured only the DIFFERENTIAL** [NEW] · (2) ⭐ **vary an axis with no substitution
+point in ANY authoring rule in the arc — a COUNT, where every prior unit varied a WORD, POSITION, MARK or
+CASE** [NEW] · (3) ⭐ **run a hole a CONTRACT parked with a revival condition contingent on a run, and grade
+the witness down honestly** [NEW] · (4) **monotonicity as a probe** — hold the claim, add material to the
+chunk, check the verdict only moves one way · (5) two- and three-tree differentials, each pinned to an
+explicit sha, direction counted separately · (6) drive the assembler, never only the predicate · (7) measure
+the candidate fix across every consuming package, then price what the census cannot see · (8) comment-vs-code
+over the whole changed file · (9) corpus- and gate-row reachability census · (10) tripwire re-execution 5/5
+including the two the recipe parks, and the §4b self-check BEFORE the units.
+**NOT RUN (gap visible):** tree-wide `just mutants`/`just gates` (carried, `24GATE-P1`/`P2`; one full sweep
+exceeded the run budget); EPHEMERAL seal twins; no LIVE model draw and no end-to-end `/v1/ask`; no ingest of a
+document carrying the construct; **no injection probe against this veto for a FOURTH consecutive pass**;
+`frameOperatorsIn`'s subset test (an ADDED attribution operator past coverage) reasoned but **unmeasured, not
+cleared**. Detail: `AUDIT-FINDINGS-2026-08-15-PROVER166.md`.

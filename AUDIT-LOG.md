@@ -4657,3 +4657,73 @@ ingest→embed→retrieve run (the embedder is a LIVE lane — `_chunk` driven a
 `--apply-all` NOT run (carried, `24GATE-P1`/`P2`); EPHEMERAL seal twins; Docling's actual table output
 unmeasured (the `.md` path needs no such assumption and is what the finding rests on).
 Detail: `AUDIT-FINDINGS-2026-08-15-PROVER167.md`.
+
+## 2026-08-15 — PROVER PASS 168 (out-of-loop falsifier) at `8b1ad83dc` (previous pass: 167 at `01c0395ef`)
+
+**Units since:** the prover's own pass-167 whole-tree gate census (`5f8294fcd`, no unit); `4b2308487`
+("token-efficiency: pin --model sonnet + archive 155 settled findings" — Dave-directed housekeeping, not a
+unit); `b88a4b66f` (`G-SWS` retired to a documented `t.Skip`); `8b1ad83dc` (gates: r139 — `24GROUND-P22`
+accepted, `G-NCT` 5/5 owed mutants written and RED).
+**Two rows filed: `24LEDGER-P3` (HIGH, REVIEWER lane) and `24GROUND-P24` (MED, REVIEWER lane, escalates pass
+167 §2 C1a from CLEARED to FILED).**
+
+**`24LEDGER-P3` — ⭐⭐ THE LEDGER ARCHIVE SPLIT AND BOTH MECHANISMS THAT ANSWER "DOES THIS ID HAVE A ROW"
+STILL READ ONE FILE.** The ordinary per-pass tripwire re-verification — not a targeted probe — is what found
+this: `just tripwire` exits 1 at HEAD, and it is not the 5 product tripwires (all 5 confirmed GREEN by direct
+run, §3 below). `4b2308487` split 155 settled rows out of `OPEN-FINDINGS.md` into `OPEN-FINDINGS-ARCHIVE.md`,
+verified correct AS A PARTITION by its own commit message — but `scripts/citations.sh` and
+`gates/D0/g09_finding_routing_test.go` each independently hard-code `ledger = "OPEN-FINDINGS.md"`, and neither
+was touched by the archiving commit. MEASURED, live tree, ordinary prose, no adversary: `sh
+scripts/citations.sh --check` → `violations=5807` over `cited=284`, only `137` resolving; `go test ./gates/D0/
+-run TestG09_CitedFindingIdsHaveLedgerRows` → FAIL, naming `24TRIP-P8`, `24TRIP-P9`, `24WAL-P1`, `24ZERO-P2`
+(46 sites), `24ZERO-P3` (41 sites) among others — this loop's own closed findings, cited in the `REPORT-*`/
+`REVIEW-*` prose that closed them. **Bypassing `just tripwire`'s citation-gate abort (disposable `/tmp` copy
+only) to look past it, the deterministic block's OWN `finding-routing-integrity` line reproduces the same
+RED** — this is not confined to the wrapper script. **The regression is now the tree's steady state, not a
+one-time cost:** `PROSPECTIVE:` declarations key to a number, not to "is this row live," so any future citation
+of one of the 155 archived ids reproduces the failure. Graded HIGH: it defeats exactly the property
+`24LEDGER-P1` built `G0.9` to guarantee, tree-wide, and permanently until fixed — but it is a governance
+regression, not a product-safety one; nothing here reaches a served answer.
+
+**`24GROUND-P24` — ⭐⭐ AN ORDINARY SHORT ANSWER, NOT A CONTRIVED BARE WORD, REACHES PASS 167'S OWN
+DECLINED-TO-FILE HOLE.** Pass 167 §2 C1a measured `ChunkBacksClaim("The interlock isn’t armed.", "armed")` →
+`true` and declined to route it: *"not a shape the answer turn produces … I did not reach it from any
+multi-token claim."* That is a reachability GUESS, untraced. This pass traced it instead: `api/prompts/
+prompts.go`'s `ask` prompt instructs *"State each factual claim separately"* with no length floor, and
+`cmd/scd/verbs.go:86` parses each claim's `Text` straight from the model's own JSON — the model decides
+granularity. MEASURED: `ChunkBacksClaim("The interlock isn’t armed.", "It is armed.")` → `true` — an ordinary,
+grammatically complete short sentence, the direct answer to a yes/no factual question, which `contentTokens`
+reduces to the same one-content-token shape as the bare word (`it`/`is` are stopwords). Controls: the ASCII
+twin refuses; a 2-content-token claim over the same corrupted chunk still refuses (condition (3)'s bigram
+defence, pass 167 C1, fires whenever there are ≥2 content tokens — the gap is specifically the claims that
+have fewer). Served at the same door pass 167 C2 already traced (`backing.go:146`, gated on `Class ==
+Measured`). Graded MED, below `P23`: needs both a non-ASCII apostrophe in the chunk (typographic, still
+unconfirmed against real Docling output — inherited from 167) and a claim reducing to one content token.
+
+**§3 TRIPWIRES — ALL FIVE PROVEN BY RUN, independent of `24LEDGER-P3`.** #1 seal-family GREEN (persistent
+custody/fails-closed/loader lines 1/1, 3/3, 2/2; EPHEMERAL SE twins UNREACHABLE-THIS-ROUND, screen locked, a
+SKIP is not a pass) · **#2 sandbox-denies-network, direct RUN, `PASS 0.09s`** · **#3 provenance-never-launders,
+LIVE tier half, direct RUN, `PASS 1.58s`** · #4 append-only surface AND effect GREEN · #5
+no-unauthenticated-file-read GREEN. Sixth consecutive pass #2/#3 are green by direct run despite the target's
+own "unreachable-per-round" label — another data point for `24META-P2`, nothing re-filed.
+
+**§5 WHAT I GOT WRONG.** A second hand-traced witness (trailing corrupted negation, multi-token claim,
+expected ADMIT) REFUSED on running it — the claim's bigram was genuinely present in the chunk's content-token
+stream regardless of the corruption's position, so condition (3) passed on its own merits, not because of the
+encoding gap. Not built into `24GROUND-P24`.
+
+**PROBE CLASSES:** (1) ⭐ **the ordinary per-pass tripwire re-verification, not a targeted probe, is what
+surfaced `24LEDGER-P3`** — rerun the standing wrapper on every delta before probing anything new. (2) ⭐
+**trace a PRIOR pass's "not filed, not reachable" judgement by reading the actual served path (the prompt
+text, the claim-parsing code) instead of re-deriving or re-asserting the underlying mechanism.** (3) two
+independent hard-coded-constant readers of one logical resource, diffed against a commit that reshaped the
+resource without touching either reader — a general shape, reusable wherever two files each hard-code a path
+into a third. (4) bypass a wrapper's own abort, disposable copy only, to learn whether the properties gated
+*underneath* it still hold — a broken wrapper must not blind the pass to everything behind it. (5) drive the
+real served-prompt text, not an assumption about what the model is asked to produce. (6) tripwire re-execution
+6/6, both directly and via the deterministic block.
+**NOT RUN (gap visible):** no live Docling extraction confirming the U+2019 corpus-encoding premise (inherited
+from 167, unconfirmed twice now); `G-NCT`'s 5 mutants not independently re-run this pass (spot-read only);
+whether any dashboard/coverage consumer counts `G-SWS`'s new `t.Skip` as a pass; no injection probe beyond the
+standing negation-encoding axis (the gap named every pass since 163 continues).
+Detail: `AUDIT-FINDINGS-2026-08-15-PROVER168.md`.

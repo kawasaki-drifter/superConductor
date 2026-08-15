@@ -4796,3 +4796,59 @@ longest-standing gap in this pass's own coverage; no live model draw / end-to-en
 control, not exhaustively swept across list length/position; `24GROUND-P24` (U+2019 gap) re-confirmed present
 and still unrouted per `24INTENT-Q8`, not independently re-measured.
 Detail: `AUDIT-FINDINGS-2026-08-15-PROVER169.md`.
+
+## 2026-08-15 — PROVER PASS 170 (out-of-loop falsifier) at `df356ec3d` (previous pass: 169 at `833b48dc2`)
+
+**Units since:** `24GROUND-P25` built and ACCEPTED-BY-CONSTRUCTION (gate-first: `gates/grounding-bare-value`
+`G-BNV`, authored `REVIEW-r142`/`fc997a557`; fixed `f4697850e`) — `endsMidValue` now tells a colon-headed
+`label: value` fact apart from a value awaiting its unit, via new helper `endsInLabelledValue`. `G-BNV-a`
+RED→green 8/8, `-b`/`-c`/`-d` stayed green (re-confirmed by this pass). `df356ec3d` records a process hazard
+(unscoped `./gates/...` hit `gates/D0`'s meta-gate mid-build, reset-looped away an uncommitted edit) — process
+hygiene, not a unit.
+
+**One row filed: `24GROUND-P26` (LOW-MED, REVIEWER lane).**
+
+**`24GROUND-P26` — ⭐⭐ THE COLON TEST FOR "COMPLETE FACT" DOES NOT ASK WHETHER THE VALUE STILL CONTINUES.**
+Probed the axis `24GROUND-P25`'s own fix collapses that its own gate never varies — the fifth instance of this
+arc's structural pattern (case/count/line-break/bare-value/now colon-position). `endsInLabelledValue`
+(`support.go:198-205`) asks only whether a `:` immediately precedes a trailing bare number; it cannot tell a
+complete `"label: value"` fact apart from a `"label: value"` whose value is split from its unit by word-wrap,
+because both share the identical LOCAL shape and the only thing that distinguishes them is what follows the
+wrap — which the test never looks at. MEASURED, `ChunkBacksClaim` called directly, four families matching
+`G-BNV`'s own domains, colon-headed label + capitalised-unit wrap (the documented ambiguity signature,
+`support.go:132-133`): `"- Bearing torque limit: 45\nNm nominal for this fitting"` ⊢ `"Bearing torque limit:
+45 Nm nominal for this fitting"` → **REFUSED, REACH 4/4** across bearing/sensor/valve/controller — every one a
+genuine fact the chunk plainly states. DIFFERENTIAL: reverting only `endsInLabelledValue` (parent commit
+`f4697850e^`) flips the same fixture to ADMITTED — a regression `P25`'s own fix introduces, not a pre-existing
+gap. Controls: lowercase-unit continuation (no case ambiguity) stays admitted; `G-BNV-a`'s shipped fix still
+refuses the cross-line recombination; `G-BNV-b`'s admit floor intact. Full `G-BNV` gate suite re-run GREEN,
+all four arms — the regression is invisible to the gate built to catch exactly this shape, because `G-BNV-d`
+reuses `G-SEG-d`'s colon-less `bearing`/`sensor` fixtures VERBATIM (CONTRACT §3) and neither combines a colon
+with a genuine wrap. Graded LOW-MED, not MED/HIGH like its siblings: this is an OVER-REFUSAL (the safe side of
+`docs/00:47`'s asymmetry, no fabrication risk), but a measured REGRESSION with total reach (4/4) on the fix's
+own family shape, not a pre-existing hole.
+
+**§3 TRIPWIRES — ALL FIVE PROVEN BY RUN, eighth consecutive pass, and the first pass since 167 where `just
+tripwire` completes with no citation-gate abort** (census clean at HEAD: `violations=0` — `24LEDGER-P4` is
+gone). Deterministic block full GREEN: append-only surface+effect, no-unauthenticated-file-read, seal
+persistent lines, provenance-never-launders deterministic half. **#2 sandbox-denies-network, direct RUN, `PASS
+0.08s`.** **#3 provenance-never-launders, LIVE tier half, direct RUN, `PASS 1.55s`.** Eighth consecutive pass
+#2/#3 green by direct run despite the "unreachable-per-round" label — an eighth data point for `24META-P2`;
+nothing re-filed. Seal-fails-closed EPHEMERAL twins: `UNREACHABLE-THIS-ROUND` (screen-locked host, SEP would
+not issue a key) — marked unreachable-by-prover, not clear; last genuinely proven pass 169.
+
+**PROBE CLASSES:** (1) ⭐ probe the axis the PRECEDING fix's own mechanism collapses that its own gate never
+varies — `P25`'s local colon test cannot see what follows the wrap, same law as passes 165/166/167/169 one
+round further into the same file. (2) reuse the unit's own four-domain vocabulary so a reach number (4/4) is
+directly comparable to `G-BNV`'s own table. (3) ⭐ differential against the parent commit with ONLY the new
+function reverted, isolating "regression this fix introduces" from "pre-existing gap" — same discipline as
+`24GROUND-P23`'s pinned-worktree method. (4) drive `ChunkBacksClaim` directly, the established served-door
+proxy. (5) re-run the full `G-BNV` gate suite, not just the new-hole probe, to confirm the regression is
+genuinely gate-invisible. (6) the ordinary per-pass tripwire re-verification, run to completion this time.
+(7) tripwire re-execution 8/8, one line (EPHEMERAL SE twins) marked unreachable rather than skipped silently.
+**NOT RUN (gap visible):** exhaustive sweep of colon position/multiple colons, one fixture per family only; no
+injection probe against the grounding veto for an EIGHTH consecutive pass — the longest-standing gap in this
+pass's own coverage; no live model draw / end-to-end `/v1/ask` for this finding; tree-wide `just mutants`/
+`--apply-all` not run (carried, `24GATE-P1`/`P2`); `24GROUND-P24` and `24INTENT-Q8` not independently
+re-measured this pass, carried as still open/still true.
+Detail: `AUDIT-FINDINGS-2026-08-15-PROVER170.md`.

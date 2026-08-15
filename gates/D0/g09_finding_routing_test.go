@@ -42,7 +42,15 @@ import (
 	"testing"
 )
 
-const ledgerFileName = "OPEN-FINDINGS.md"
+// ledgerFileNames is the CLOSED set of files this exam consults to answer "does finding id X have a row."
+//
+// OPEN-FINDINGS 24LEDGER-P3 (HIGH, prover pass 168, `AUDIT-FINDINGS-2026-08-15-PROVER168.md` §1). `4b2308487`
+// split 155 settled rows out of `OPEN-FINDINGS.md` into a new `OPEN-FINDINGS-ARCHIVE.md`. This file's
+// `ledgerRows`/`walkTextFiles` read exactly one hard-coded name, independently of `scripts/citations.sh`'s
+// identical hard-code (`gates/citation-routing` G-CIT-j owns that half) — neither reader was told about the
+// second file, so a row that MOVED read as a row that was DELETED: `violations=5807` over `cited=284`,
+// measured live at `8b1ad83dc`. A row is a row regardless of which declared file currently holds it.
+var ledgerFileNames = []string{"OPEN-FINDINGS.md", "OPEN-FINDINGS-ARCHIVE.md"}
 
 // findingID is the shape the ledger actually uses: a two-digit year prefix, a subject, and a
 // P/Q/F/M-numbered suffix — `24MUT-P3`, `23STORE-F1`, `24INTENT-Q1`, `23META-M1`.
@@ -150,7 +158,7 @@ func TestG09_CitedFindingIdsHaveLedgerRows(t *testing.T) {
 	if len(rows) < 50 {
 		t.Fatalf("G0.9 FAILED: only %d row id(s) parsed out of %s.\n"+
 			"The ledger carries far more. A parser that reads no rows would report every citation unrouted;\n"+
-			"one that reads them wrongly would report none. Either way it is not observing.", len(rows), ledgerFileName)
+			"one that reads them wrongly would report none. Either way it is not observing.", len(rows), strings.Join(ledgerFileNames, ", "))
 	}
 
 	// --- The declaration must not outlive its defect. ----------------------------------------------
@@ -159,7 +167,7 @@ func TestG09_CitedFindingIdsHaveLedgerRows(t *testing.T) {
 			t.Fatalf("G0.9 FAILED: `%s` is declared as known-unrouted, and it HAS a row in %s now.\n\n"+
 				"declared reason: %s\n\n"+
 				"Delete it from knownUnrouted in this file. A one-directional honesty marking becomes a\n"+
-				"permanent exemption, which is the thing this gate exists to stop.", id, ledgerFileName, why)
+				"permanent exemption, which is the thing this gate exists to stop.", id, strings.Join(ledgerFileNames, ", "), why)
 		}
 	}
 
@@ -244,7 +252,7 @@ func TestG09_CitedFindingIdsHaveLedgerRows(t *testing.T) {
 			"subject (OPEN-FINDINGS 24TRIP-P20).\n\n"+
 			"THE REMEDY IS TO LOOK: re-point the citation at the row that is actually its subject, or drop the\n"+
 			"number and describe the successor in prose. Then delete the declaration.",
-			len(collided), ledgerFileName, strings.Join(collided, "\n"))
+			len(collided), strings.Join(ledgerFileNames, ", "), strings.Join(collided, "\n"))
 	}
 
 	var unrouted []string
@@ -276,35 +284,48 @@ func TestG09_CitedFindingIdsHaveLedgerRows(t *testing.T) {
 			"    PROSPECTIVE: <the id> — <what the finding is, at least 24 bytes and 4 words>\n\n"+
 			"on the citation's own line or the line immediately above it. The declaration is not an exemption:\n"+
 			"this gate reds the moment a row of that number is filed, so someone must look.",
-			len(unrouted), ledgerFileName, strings.Join(unrouted, "\n"))
+			len(unrouted), strings.Join(ledgerFileNames, ", "), strings.Join(unrouted, "\n"))
 	}
 }
 
-// ledgerRows returns the id in the FIRST COLUMN of every table row in the ledger.
+// ledgerRows returns the id in the FIRST COLUMN of every table row across the CLOSED set
+// `ledgerFileNames` — a row is a row regardless of which of those files currently holds it (24LEDGER-P3).
 //
 // First column, not "appears in the file": at the commit that filed 24LEDGER-P1, `grep -c 24MUT-P3
 // OPEN-FINDINGS.md` answered 2 — because the new rows MENTION the unrouted ids in their bodies. A
 // presence check would have read those mentions as rows and reported this gate green over the exact
 // defect it was written for.
+//
+// A missing file is skipped, not fatal — `OPEN-FINDINGS-ARCHIVE.md` did not exist before `4b2308487` and a
+// fixture root need not carry every declared file. Fatal only when NONE of them can be read: the ledger
+// (in whatever file currently carries it) is the only thing that routes a finding to a lane.
 func ledgerRows(t *testing.T, root string) map[string]bool {
 	t.Helper()
-	b, err := os.ReadFile(filepath.Join(root, ledgerFileName))
-	if err != nil {
-		t.Fatalf("G0.9 FAILED: cannot read %s: %v.\nThat file is the only thing that routes a finding to a lane.", ledgerFileName, err)
-	}
 	rows := map[string]bool{}
-	for _, line := range strings.Split(string(b), "\n") {
-		if !strings.HasPrefix(line, "|") {
+	found := 0
+	for _, name := range ledgerFileNames {
+		b, err := os.ReadFile(filepath.Join(root, name))
+		if err != nil {
 			continue
 		}
-		cells := strings.Split(strings.Trim(line, "|"), "|")
-		if len(cells) < 3 {
-			continue
+		found++
+		for _, line := range strings.Split(string(b), "\n") {
+			if !strings.HasPrefix(line, "|") {
+				continue
+			}
+			cells := strings.Split(strings.Trim(line, "|"), "|")
+			if len(cells) < 3 {
+				continue
+			}
+			id := strings.Trim(strings.TrimSpace(cells[0]), "`*")
+			if id != "" {
+				rows[id] = true
+			}
 		}
-		id := strings.Trim(strings.TrimSpace(cells[0]), "`*")
-		if id != "" {
-			rows[id] = true
-		}
+	}
+	if found == 0 {
+		t.Fatalf("G0.9 FAILED: cannot read any of %v under %s.\nThose files are the only thing that routes a finding to a lane.",
+			ledgerFileNames, root)
 	}
 	return rows
 }
@@ -330,6 +351,23 @@ func citedIDs(t *testing.T, root string) map[string][]string {
 	return out
 }
 
+// isLedgerFile reports whether name is one of the CLOSED set `ledgerFileNames`.
+//
+// Both ledger files carry the same self-reference property `OPEN-FINDINGS.md` was excluded for
+// originally: a row's body cross-references other rows (an archived row's own text mentions the ids it
+// superseded, is superseded by, or discusses), so scanning either file as an ordinary citing source would
+// make those mentions violations of their own — 24LEDGER-P3's own row is itself an example, citing five
+// other ids in its body. Excluding only `OPEN-FINDINGS.md` and not its sibling reproduces exactly the
+// defect the exclusion exists to prevent, one file over.
+func isLedgerFile(name string) bool {
+	for _, n := range ledgerFileNames {
+		if n == name {
+			return true
+		}
+	}
+	return false
+}
+
 // walkTextFiles is the WINDOW, and there is exactly one of it (extracted r133).
 //
 // citedIDs and declaredProspective must see the same files or the amendment leaks: a declaration reader
@@ -353,7 +391,7 @@ func walkTextFiles(t *testing.T, root string, fn func(rel string, content []byte
 			}
 			return nil
 		}
-		if strings.HasPrefix(name, "AUDIT-") || name == ledgerFileName {
+		if strings.HasPrefix(name, "AUDIT-") || isLedgerFile(name) {
 			return nil
 		}
 		if !textExt[filepath.Ext(name)] && name != "justfile" {

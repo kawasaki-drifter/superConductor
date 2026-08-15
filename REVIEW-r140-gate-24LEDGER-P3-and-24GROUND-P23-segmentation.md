@@ -19,7 +19,8 @@ land at HEAD with no accompanying review file. Recorded here rather than left si
 **Current state, verified this round** (`go test -tags gate -count=1 ./gates/citation-routing/ -run TestGCIT -v`):
 
 - `TestGCITj_TheLedgerFileSetIsClosed/a_row_that_lives_only_in_the_archived_ledger_file_still_resolves` —
-  **FAIL** (`CENSUS: cited=26 resolving=25 declared=0 violations=2`, `UNROUTED 24CIT-P60` at both its sites).
+  **FAIL** (`CENSUS: cited=26 resolving=25 declared=0 violations=2`, `UNROUTED` at both sites of the
+  fixture's own synthetic ghost id, `ghostID(60)`).
   This is the shipped defect: `scripts/citations.sh` still hard-codes `OPEN-FINDINGS.md` alone.
 - `TestGCITj_TheLedgerFileSetIsClosed/a_row-shaped_line_in_an_undeclared_file_does_not_resolve` — **PASS**,
   already green, the counterweight so a degenerate "scan every `|`-line" fix cannot pass the first subtest

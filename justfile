@@ -98,6 +98,25 @@ mutants:
       exit 1
     fi
 
+# THE CITATION CENSUS, on demand (OPEN-FINDINGS 24TRIP-P20; gates/citation-routing/CONTRACT.md §3). Answers
+# one question over the whole tree: is every cited finding id either routed to a ledger row or DECLARED
+# PROSPECTIVE at the site that cites it. `tripwire` runs the same census FIRST and aborts on it; this recipe
+# is how the party who wrote the citation can ask before committing, which is the whole point of the census
+# living in `scripts/` rather than in `gates/` — the builder cannot reach G0.9's exemption map at all.
+#
+# `SC_CITATIONS_ROOT` overrides the root. It exists so the census can be driven over a constructed tree whose
+# answer is KNOWN, and so the seam below is observable by EXECUTION rather than by grepping this file for an
+# invocation — a regex over source text that checked constructors existed and not that they were registered
+# is a recorded failure in this project.
+citations:
+    #!/usr/bin/env bash
+    set -uo pipefail
+    if [ -n "${SC_CITATIONS_ROOT:-}" ]; then
+      sh scripts/citations.sh --check --root "${SC_CITATIONS_ROOT}"
+    else
+      sh scripts/citations.sh --check
+    fi
+
 # THE TRIPWIRES (PROMPT-PROVE.md §3; OPEN-FINDINGS 24TRIP-P1, REVIEWER lane). The properties whose SILENT
 # regression is unrecoverable in the field — re-checked EVERY round, unconditionally, independent of what was
 # accepted. NOT new gates: a STANDING SUBSET of existing, already-certified effect-gates, run every pass.
@@ -115,6 +134,46 @@ mutants:
 tripwire:
     #!/usr/bin/env bash
     set -uo pipefail
+    # THE CITATION CENSUS RUNS FIRST, AND ABORTS (OPEN-FINDINGS 24TRIP-P20, gates/citation-routing §3).
+    #
+    # FIRST is the requirement, not a preference. The consumer of the census is THIS verdict, and a census
+    # whose failure is reported at the bottom of a 200-line transcript is a disposition at the bottom of the
+    # file, which this tree has measured nobody reads (a UNIT RETIRED row sat unread at the foot of a
+    # 159-line contract while five false warrants were written from its header). So nothing else prints
+    # until the tree's citations resolve.
+    #
+    # What it costs when it reds: exactly what 24TRIP-P20 is about. A builder naming a successor finding —
+    # good practice, and the loop refusing to defer a known ceiling silently — used to red G0.9 with two
+    # remedies it could not reach, THREE COMMITS landed on that red, and a later row of the same number
+    # greened it BY COINCIDENCE onto the wrong subject. The third remedy now exists and is reachable:
+    # declare the citation at its own site, in the form frozen in gates/citation-routing/CONTRACT.md §2.
+    #
+    # `SC_CITATIONS_ROOT` overrides the root so this seam can be OBSERVED by execution (G-CIT-h drives it
+    # over a tree it planted and requires this abort). Unset, the census reads the repository.
+    if [ -n "${SC_CITATIONS_ROOT:-}" ]; then
+      sh scripts/citations.sh --check --root "${SC_CITATIONS_ROOT}"
+    else
+      sh scripts/citations.sh --check
+    fi
+    cit=$?
+    if [ "$cit" -ne 0 ]; then
+      echo ""
+      echo "TRIPWIRE FAILED: the citation census (scripts/citations.sh) exited ${cit} over the lines above,"
+      echo "and the verdict cannot certify a round whose findings are not routed. This is not a unit"
+      echo "acceptance — an id cited as though tracked, with no row and no declaration, is in NO LANE:"
+      echo "no reviewer picks it up, no builder is blocked by it, the operator never adjudicates it."
+      echo ""
+      echo "  UNROUTED  — file the row, or fix the typo, or DECLARE it prospective at the citation site:"
+      echo "                  PROSPECTIVE: <the id> — <what the finding is, 24+ bytes and 4+ words>"
+      echo "              on the citation's own line or the line immediately above it."
+      echo "  COLLIDES  — a declared id now HAS a row. LOOK: re-point the citation at the row that is"
+      echo "              actually its subject, or drop the number and describe the successor in prose."
+      echo "  MALFORMED — the marker is there and the form is not (gates/citation-routing/CONTRACT.md §2)."
+      echo "  CANNOT ANSWER (exit 2) — the census could not observe; a summary it cannot make is not green."
+      echo ""
+      echo "Re-run it alone with \`just citations\`. STOP."
+      exit 1
+    fi
     det=0
     # EVERY executed index line below is printed BY the observation that produced it — one call to
     # scripts/tripwire-observe.sh, which runs the selection, counts the tests that actually RAN, and

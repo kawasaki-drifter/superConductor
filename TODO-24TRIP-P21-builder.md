@@ -80,14 +80,34 @@ IS one; when `start == 1`, the neighbour is the empty string, which `wordchar` a
 8. `just tripwire` — green, exit 0.
 9. Commit. Then `REPORT-24TRIP-P21-builder.md`.
 
+## 4. DONE — `46eae093`, and every step of §3 run
+
+All six arms green (36 subtests, 42 assertions, 0 FAIL). `gates/citation-routing` ok, `gates/D0` ok (whole
+package, 356s), `just citations` exit 0, `just tripwire` GREEN, live tree `violations=0` with 36 column-1
+lines / 26 distinct ids re-derived independently. `gates/` untouched. **Full account, with the commands and
+the holes, in `REPORT-24TRIP-P21-builder.md`.**
+
 ## HOLES
 
-*(filled as found; this is the highest-value thing this pass produces)*
+*(the report carries these in full — H1..H6. Summarised here because this file is the memory.)*
 
-- **H1 — `G0.9` has not been asked the same question, and this unit cannot ask it.** The census's own header
-  claims its recogniser is *identical to `G0.9`'s*. `G0.9` is in `gates/` and is not mine. Contract §6
-  defers the two-extractor differential with a stated reason, so after F1 the census and the control may
-  differ at column 1 and **the header's sentence would be false in the direction the header forbids** (the
-  census is supposed to be the STRICTER of the two — if `G0.9` still refuses column 1, the census is now
-  stricter, which is the permitted direction, but it is a *widening* of the divergence the header denies
-  exists at all). To be measured, not assumed, and reported either way.
+- **H1 — the census/`G0.9` divergence CLOSES rather than widens.** Measured on `G0.9`'s actual pattern:
+  Go's `\b` admits a token at the start of a string and refuses both word-character cases, so the two
+  extractors now give the same five answers. **The header's *"identical to `G0.9`'s"* is still a claim no
+  check tests** (contract §6 defers the differential); it is simply true in one more place now. The symlink
+  half of the same sentence is untouched.
+- **H2 — the awk program is one single-quoted shell word and nothing checks it.** One apostrophe, even in a
+  comment, turns the census into shell. I did it to myself on the first draft. The convention was held in
+  the previous author's head and written nowhere; I added it as a comment, which is not a check, and the
+  check would live in `gates/`. **Mitigating and measured: it exits 2, prints no summary, and the tripwire
+  seam reds on `cit -ne 0`.**
+- **H3 — the fix removes a dependence on undefined behaviour** (`substr` with `m < 1`), which lowers rather
+  than raises the priority of contract §6's portability revival condition.
+- **H4 — I built a fake control and the census caught it** (`--root` omitted → `CANNOT ANSWER`, not a silent
+  clean diff). Evidence that `24TRIP-P20`'s anti-vacuity design works — from the same mechanism whose other
+  floor `G-CPB-f` just proved blind.
+- **H5 — the defect was unobservable in EVERY per-round target**, including the live census in both
+  directions: pre-fix and post-fix answer byte-identically over the live tree. Reachable only by a
+  constructed tree. A fresh instance of `24GATE-P1` arriving while `REVIEW-r135` §7 item 6 is still open.
+- **H6 — `G-CPB-d` is green and I did not make it so.** The trailing half stays as uncertified as the
+  leading half was when the finding was filed, until contract §5 mutants 2 and 4 are run.

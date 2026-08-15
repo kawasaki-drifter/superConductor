@@ -1,6 +1,7 @@
 package grounding
 
 import (
+	"context"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -50,8 +51,49 @@ func ChunkBacksClaim(chunkText, claim string) bool {
 	// and one fact of the chunk CONTRADICTS it: a `measured`, cited fabrication (24GROUND-P9; docs/00:47
 	// IMMUTABLE, :50 provenance classes never launder). ORing over sentences is conservative in the safe
 	// direction — a claim that genuinely straddles two facts is refused, never invented.
+	return NewLexicalVeto().ChunkBacksClaim(context.Background(), chunkText, claim)
+}
+
+// Label is the entailment verdict the Entailer returns.
+type Label int
+
+const (
+	LabelNeutral Label = iota
+	LabelEntailment
+	LabelContradiction
+)
+
+// Entailer is the meaning-aware seam (docs/design/meaning-aware-veto.md). A DETERMINISTIC classifier: the
+// product owns the veto decision, the Entailer only scores. err lets the veto fail closed.
+type Entailer interface {
+	Entails(ctx context.Context, premise, hypothesis string) (Label, float64, error)
+}
+
+// Veto is the product-side veto, holding the injected Entailer and the calibrated threshold.
+type Veto struct {
+	Entailer  Entailer
+	Threshold float64
+}
+
+// lexicalEntailer wraps the current lexical decision as an Entailer so U1 introduces the seam with
+// behaviour unchanged. Retired at U5 when the real specialist lands.
+type lexicalEntailer struct{}
+
+func (lexicalEntailer) Entails(_ context.Context, premise, hypothesis string) (Label, float64, error) {
+	if sentenceBacksClaim(premise, hypothesis) {
+		return LabelEntailment, 1, nil
+	}
+	return LabelNeutral, 0, nil
+}
+
+// NewLexicalVeto is the U1 default: the seam wired to the lexical stub. Behaviour == the pre-seam veto.
+func NewLexicalVeto() Veto { return Veto{Entailer: lexicalEntailer{}, Threshold: 0.5} }
+
+// ChunkBacksClaim (method) is the seam entry: per-sentence OR, each sentence's per-fact decision routed
+// through the Entailer.
+func (v Veto) ChunkBacksClaim(ctx context.Context, chunkText, claim string) bool {
 	for _, sentence := range splitSentences(chunkText) {
-		if factBacksClaim(sentence, claim) {
+		if v.factBacks(ctx, sentence, claim) {
 			return true
 		}
 	}
@@ -103,13 +145,13 @@ func splitSentences(s string) []string {
 // 167) — splitLines returns its input unchanged as a single-element slice, so this reduces to exactly one
 // call to sentenceBacksClaim(sentence, claim), identical to the pre-existing behaviour. The line axis can
 // only ever change a verdict where a newline is actually present.
-func factBacksClaim(sentence, claim string) bool {
+func (v Veto) factBacks(ctx context.Context, sentence, claim string) bool {
 	chunkFacts := splitLines(sentence)
 	claimFacts := splitLines(claim)
 	for _, claimFact := range claimFacts {
 		backed := false
 		for _, chunkFact := range chunkFacts {
-			if sentenceBacksClaim(chunkFact, claimFact) {
+			if v.sentenceBacks(ctx, chunkFact, claimFact) {
 				backed = true
 				break
 			}
@@ -119,6 +161,16 @@ func factBacksClaim(sentence, claim string) bool {
 		}
 	}
 	return true
+}
+
+// sentenceBacks routes the innermost per-fact decision through the Entailer: the fact backs the claim iff
+// the Entailer labels it Entailment at/above threshold. Entailer error => fail closed (refuse).
+func (v Veto) sentenceBacks(ctx context.Context, chunkText, claim string) bool {
+	lab, prob, err := v.Entailer.Entails(ctx, chunkText, claim)
+	if err != nil {
+		return false
+	}
+	return lab == LabelEntailment && prob >= v.Threshold
 }
 
 // splitLines divides a sentence-level unit into its FACT-per-LINE units. A newline is a fact boundary only

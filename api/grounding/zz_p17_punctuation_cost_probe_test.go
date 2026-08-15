@@ -15,6 +15,18 @@ package grounding
 // say nothing about what THIS change did. The fixture below records the verdict each span got BEFORE the
 // fix, so the probe reports the DELTA and fails only if it cannot compute one. A count over a file is a
 // claim about the file (REVIEW-r128 §4's law); this compares two runs of one function.
+//
+// ⚠️ AND THE DIFFERENTIAL IS NO LONGER P17's ALONE — SAID HERE RATHER THAN LEFT TO ROT (24GROUND-P22,
+// 2026-08-15). The `before` side below reconstructs condition (6) as it stood at 951e6f2b, but it reaches
+// the live `contentTokens`, `assertedSet` and `frameOperatorsIn`, so every later change to those — 24GROUND-
+// P19's one tokeniser, 24GROUND-P21's lone letter, and now 24GROUND-P22's condition (2) — is on BOTH sides
+// or on NEITHER, never isolated. What this file measures today is therefore the CUMULATIVE 951e6f2b → HEAD
+// delta attributable to the adjunct bound, and its monotonicity assertion below is the part that still means
+// what it says: each of those changes is refuse-only, so REFUSED → ADMITTED must stay empty and the probe
+// fails loudly if it does not. An instrument that shares code with the thing it measures is not a baseline
+// (REPORT-24GROUND-P21-builder.md §4.2) — this file always did, and 24GROUND-P22 is the round that had to
+// notice, because `negationParity` no longer exists to reconstruct FROM. The honest baseline is a worktree
+// pinned to the old SHA, which is what REPORT-24GROUND-P22-builder.md §4 uses.
 
 import (
 	"os"
@@ -154,7 +166,11 @@ func sentenceBacksClaimBeforeP17(chunkText, claim string) bool {
 			return false
 		}
 	}
-	if negationParity(claim) != negationParity(chunkText) {
+	// PARITY, deliberately, because that is what condition (2) WAS at 951e6f2b. 24GROUND-P22 replaced the
+	// live rule with count equality and renamed the function, so this reconstruction now carries its own
+	// copy rather than calling the product's — which is what a reconstruction of an old tree should always
+	// have done.
+	if negationParityBeforeP22(claim) != negationParityBeforeP22(chunkText) {
 		return false
 	}
 	chunkBigrams := adjacentPairs(chunkToks)
@@ -220,4 +236,19 @@ func dropsScopeAdjunctBeforeP17(sentence string, claimToks []string) bool {
 		}
 	}
 	return false
+}
+
+// negationParityBeforeP22 is `negationParity` as it stood from the file's origin to 24GROUND-P22: the count
+// of negation markers MOD 2. It lives here, in the probe, because the product no longer has a parity rule to
+// borrow — condition (2) compares counts. Kept byte-faithful to the old body (same marker table, same trim
+// set, same "n't" suffix) so the `before` side of this differential is the old verdict and not a paraphrase.
+func negationParityBeforeP22(s string) int {
+	n := 0
+	for _, raw := range strings.Fields(strings.ToLower(s)) {
+		tok := strings.Trim(raw, ".,;:!?()[]\"'")
+		if negationMarkers[tok] || strings.HasSuffix(tok, "n't") {
+			n++
+		}
+	}
+	return n % 2
 }

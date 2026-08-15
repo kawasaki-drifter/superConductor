@@ -132,10 +132,47 @@ func sentenceBacksClaim(chunkText, claim string) bool {
 	}
 
 	// (2) POLARITY. A negation of the chunk shares every content token with it — maximal overlap, opposite
-	// meaning. Parity of negation markers must agree: a claim that ADDS a "not" the chunk lacks, or DROPS
-	// one the chunk has, has the reversed truth value. Parity (not mere presence) so a genuine double
-	// negative in a longer chunk does not read as a flip.
-	if negationParity(claim) != negationParity(chunkText) {
+	// meaning. The claim must carry the SAME NUMBER of negation markers as the sentence: a claim that ADDS a
+	// "not" the chunk lacks, or DROPS one the chunk has, has the reversed truth value.
+	//
+	// IT COUNTS, AND UNTIL 24GROUND-P22 IT COUNTED MOD 2 — which is not a weaker version of the sentence
+	// above, it is a different rule that the sentence above never described. `negationParity` returned
+	// `n % 2`, so a claim could drop an EVEN number of the sentence's negations for free and the verdict
+	// alternated with the parity of a word count. MEASURED through this exported veto, and SERVED
+	// `class=measured` with its citation intact through AssembleAnswer → keptCitations → backing.backs:
+	// `the bearing does not seat and the shim is not fitted.` ⊢ `the bearing does seat.` was ADMITTED — a
+	// chunk backing the flat contradiction of its own first conjunct, docs/00-PRODUCT.md:47 in the
+	// CONTRADICTION direction rather than the projection direction the rest of this file is about, reached
+	// with no plant, no injection and no unusual typography by an author writing an ordinary negative
+	// specification clause, of which a safety corpus is dense. 1 REFUSED / 2 ADMITTED / 3 REFUSED /
+	// 4 ADMITTED, ON ONE CLAUSE — so it is not the pooling 24GROUND-P9 split away, and the clause-granularity
+	// descent docs/00's 2026-08-13 (b)-redirect RETIRED would not have reached it either (24GROUND-P22).
+	//
+	// "NOT MERE PRESENCE" IS KEPT AND IS WHY THIS IS NOT A MEMBERSHIP TEST. A chunk that merely contains a
+	// `not` somewhere must not satisfy a claim that needs one; counting says that too, and says it more
+	// strictly than parity did. What parity bought over counting was the CANCELLING DOUBLE NEGATIVE, and the
+	// price of losing it was measured rather than reasoned, three rows, through this function:
+	//
+	//	`no valve is not fitted.` ⊢ `the valve is fitted.`                   ADMITTED → now REFUSED. The
+	//	  genuine entailment this change costs, and the only one found. Contrived prose; a real cost.
+	//	`the valve is not un-fitted.` ⊢ `the valve is fitted.`               REFUSED both ways — condition (1)
+	//	  gets there first, because a morphological double negative is a different TOKEN.
+	//	`the pump never runs without a permit.` ⊢ `the pump runs with a permit.`  ADMITTED → now REFUSED, and
+	//	  it is a FALSE admit at HEAD: the sentence does not say the pump ever runs. Parity's own case, and on
+	//	  the commonest two-marker English shape it was shipping the fabrication rather than preventing one.
+	//
+	// AND IT CANNOT TURN A REFUSAL INTO AN ADMISSION — a proof, not a hope, and the reason this fix is safe
+	// to make at a verdict fourteen gate packages consult. Equal counts imply equal parities, so every pair
+	// this condition refused before it still refuses; only ADMIT → REFUSE verdicts can move. A change that
+	// cannot ship a fresh admission cannot ship a fabrication, which is the asymmetry this file's header
+	// reasons from. The cost therefore lands entirely in over-refusal (docs/01 §7's wall) and lands in one
+	// shape: a projection that drops an EVEN number of the sentence's markers from ELSEWHERE —
+	// `the valve does not open, the pump does not run and the seal is not fitted.` ⊢ `the valve does not
+	// open.` — goes ADMIT → REFUSE, joining its odd-dropping sibling `the valve does not open and the pump
+	// does not run.` ⊢ `the valve does not open.`, which is REFUSED at HEAD already. That makes an existing
+	// over-refusal UNIFORM rather than building a new wall, and the whole of it is measured in
+	// REPORT-24GROUND-P22-builder.md §4 rather than argued here.
+	if negationCount(claim) != negationCount(chunkText) {
 		return false
 	}
 
@@ -549,7 +586,7 @@ var maxScopeAdjunctHeadWords = func() int {
 	return n
 }()
 
-// frameOperatorsIn is the set of frame operators s uses. Like negationParity it reads the RAW string, not
+// frameOperatorsIn is the set of frame operators s uses. Like negationCount it reads the RAW string, not
 // contentTokens: a frame operator is not content to be covered, it is scope over the content, and the two
 // questions must not be answered by the same pass.
 //
@@ -696,7 +733,7 @@ var frameOperators = map[string]bool{
 
 // contentTokens splits on whitespace, strips surrounding punctuation, and drops structural stopwords and
 // negation markers — leaving the tokens that carry the claim's CONTENT. Negation markers are removed here
-// because polarity is handled separately (negationParity); leaving them in coverage would double-count the
+// because polarity is handled separately (negationCount); leaving them in coverage would double-count the
 // negation signal and, worse, make "not" a content token whose mere presence in the chunk satisfied it.
 // Internal punctuation is preserved so "47.3" survives as one token.
 //
@@ -831,10 +868,24 @@ func adjacentPairs(toks []string) map[string]bool {
 	return pairs
 }
 
-// negationParity counts negation markers in s and returns their count mod 2 — the sentence's polarity. An
-// odd count negates, an even count (including zero, and a double negative) does not. Contractions are
-// caught by the "n't" suffix in addition to the standalone-word set.
-func negationParity(s string) int {
+// negationCount counts the negation markers in s. Condition (2) compares the two counts for EQUALITY: the
+// claim carries the sentence's negations or it is not stating what the sentence states.
+//
+// IT USED TO BE `negationParity` AND TO RETURN `n % 2`, AND THE NAME IS PART OF THE FIX (24GROUND-P22).
+// A function called `negationParity` that returned a count would be the third stale description in this file
+// — after contentTokens' single-capital paragraph and dropsScopeAdjunct's deleted ceiling, both of which a
+// prover had to find — and prose that describes a behaviour the code no longer has is how two reviewer
+// mutants were defeated (PROMPT-BUILD §6). The rename is not free: it respells support.go's condition (2)
+// line, which two RECORDED MUTANTS of other units anchor on by exact text
+// (gates/grounding-projection/mutants/gprj-a-readmit-the-projection.sh and
+// gates/grounding-case/mutants/gcas-c-agree-by-admitting-every-member.sh). Both ROT on this commit. They are
+// gates/ and therefore not this author's to re-author; they are handed back named, with their anchor lines,
+// in REPORT-24GROUND-P22-builder.md §5 (docs/03 §3: re-author, never delete).
+//
+// Contractions are caught by the "n't" suffix in addition to the standalone-word set. It reads the RAW
+// string rather than contentTokens, like frameOperatorsIn: a negation marker is not content to be covered,
+// it is an operator over the content, and contentTokens drops it for exactly that reason.
+func negationCount(s string) int {
 	n := 0
 	for _, raw := range strings.Fields(strings.ToLower(s)) {
 		tok := strings.Trim(raw, ".,;:!?()[]\"'")
@@ -842,7 +893,7 @@ func negationParity(s string) int {
 			n++
 		}
 	}
-	return n % 2
+	return n
 }
 
 // negationMarkers are the tokens that flip a sentence's polarity. They are NOT content and NOT stopwords:

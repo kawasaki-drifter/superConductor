@@ -313,6 +313,13 @@ a prover can in fact execute). **Nothing re-filed.**
 - **No full ingest→embed→retrieve run** — the embedder is a LIVE lane; I drove `_chunk` alone.
 - **Tree-wide `just mutants` / `--apply-all` sweep NOT run** (carried, `24GATE-P1`/`P2`); I ran the gate suite
   itself, not the mutant apply sweep.
+- **A whole-tree gate state WAS obtained and is deliberately NOT interpreted here.** A clean
+  `go test -tags gate -count=1 ./gates/...` at `01c0395ef` printed **47 `FAIL` / 85 `ok`**. I am recording the
+  number and **not** drawing a conclusion from it: this tree carries standing FAILs by design (`G-SWS` and
+  `grounding-support-per-clause` among them), gate-first units red until their builder lands, and `-tags gate`
+  without `livegate` parks more. **Untangling which of the 47 are intended is a round's work I did not do, and
+  a prover who leaves an uninterpreted number looking like a health verdict has done worse than not run it.**
+  Flagged so the next pass knows it is available and unanalysed.
 - **EPHEMERAL seal twins not run** (tripwire #1).
 - **Docling's actual table/list output not measured** — I reasoned from `docs/00:78` and the LIVE-lane
   comments that it emits this shape. The `.md` path needs no such assumption and is what the finding rests on.

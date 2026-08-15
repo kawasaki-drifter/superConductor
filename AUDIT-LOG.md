@@ -4136,3 +4136,62 @@ reddens [new]; (5) referent check by file on all six new arm referents; (6) seam
 independently-correct controls sharing one OS resource [new]; (7) tripwire execution; (8) accidental-state
 probe (C1, unplanned, the most instructive event of the pass). **Not run:** tree-wide `just mutants` and
 `just gates` (carried; `24GATE-P1`/`24GATE-P2` are the open rows), any LIVE-hardware probe.
+
+## 2026-08-15 — PROVER PASS 161 (out-of-loop falsifier) at `ecf4b1b0` (previous pass: 160 at `d8f083a0`)
+
+**Delta audited:** `d8f083a02..HEAD` — `REVIEW-r132` accepting `24GROUND-P18`, its three recorded mutants for
+`G0.15`, a disposition banner on `gates/grounding-support-per-clause/CONTRACT.md`, a completeness banner on
+`gates/D0/GATES.md`. **No product code moved.**
+
+**ONE OPEN FINDING — `24GATE-P5` (MED).** ⭐⭐ **THE CENSUS RESOLVES A WARRANT BY ONE-DIRECTIONAL ADJACENCY, SO
+IT READS ONLY THE POSSESSIVE FORM — AND ALL THREE RECORDED MUTANTS ARE WRITTEN IN THAT FORM.** Baseline
+reproduced byte-faithfully (88 claims / 38 units / 0 bad, `ok`). **DIRECTION:** the same false claim the
+shipped mutant plants, written in the natural list form *"three accepted, mutant-certified controls: A, B and
+`gates/grounding-support-per-clause`"*, leaves the **whole `gates/D0` package `ok` (361.686s)** — the retired
+zero-mutant RED-at-HEAD unit credited as an accepted control, in `24GROUND-P18`'s own file and shape, with the
+exam green. ⭐⭐ **CERTIFICATION AND BLINDNESS SHOWN TO COEXIST, NOT ARGUED:** the shipped mutant's anchor is
+byte-untouched and still **FAILs** on top of the evasion — 102/102 stands while the defect stands. Census
+88→**85** against floors of 20/8: **three warrants left the census with 65 claims of headroom.**
+**NEGATOR:** `grounding-frame-class/CONTRACT.md:95` — *"…are **NOT edited.** Both are accepted and
+mutant-certified"* — the `NOT` negates *edited*; the census reads **ZERO** claims from a two-unit warrant, and
+that sentence goes FALSE under the tree's own `g15-the-cited-unit-loses-its-recorded-mutants` while **not
+being among the eleven claims that mutant reds.** ⭐⭐ **NO MUTANT VARIES THE GRAMMAR OF A WARRANT, BECAUSE
+EVERY MUTANT WAS WRITTEN BY SOMEONE READING THE EXTRACTOR** — two of three literally reuse an existing
+`` `<unit>`'s accepted, mutant-certified `` string. The control table varies DISTANCE and POLARITY, never
+DIRECTION or CONNECTIVE: pass 156's empty-cell law landing on the apparatus that recorded it. ⭐ **A RED IS NOT
+A DETECTION UNTIL YOU READ THE QUOTE IT REDDENED ON** — one probe reddened on the *next* unit's epithet
+(bleed); **9 of 88 live claims resolve across another `gates/` token.**
+
+**Cleared:** C1 — the three mutants are honest, each re-measures its own precondition at run time. C2 — both
+scope halves genuinely covered (`api/` and `gates/`); the five roots no mutant covers (`services`, `cmd`,
+`scripts`, `docs`, `justfile`) carry no warrant today, measured. C3 — the judgement control discriminates and
+the halfway state is driven in the LIVE tree, closing the pass-154 shape. C4 — all 8 unrecognised-path skips
+inspected, all benign. C5 — reverse-direction sweep found **no** live false warrant; its single candidate is a
+**false positive of my own probe**, recorded so the next prover does not re-run it blind. **NOT re-measured:
+tree-wide `just mutants` / `just gates` — the 0-ROTTED figure is CARRIED from pass 159 / r131.**
+
+**Tripwires — `just tripwire` EXECUTED, deterministic subset GREEN, EXIT 0**, clone clean afterwards.
+Append-only **PROVEN** (surface + EFFECT); loopback-traversal **PROVEN**; provenance-never-launders **PROVEN on
+the deterministic half**, tier half unreachable; seal-fails-closed **PROVEN on the persistent family's refusal
+direction**, POSITIVE round-trip and MINT branch SE-entitlement-blocked.
+🚨 **`sandbox-denies-network` (`L1.2/TestG12a`) UNREACHABLE-BY-PROVER for a NINTH consecutive pass** — a
+`docs/00` §2 COMPUTE property no automated pass has ever proven, only its profile text. Last pass said this
+needs a hardware hour rather than a ninth log line; this is the ninth log line.
+
+**§4b (intent) — self-check run, no new row.** Re-read `docs/00` from the file first: three verbs, and
+*"everything else exists to make those three trustworthy."* **Four consecutive passes (158–161) have produced
+findings entirely about the exam, and this pass's delta contains no product code at all** — three mutants and
+two prose banners. I record that as the first item, per §4b, so a quiet product is not inferred from a busy
+apparatus. `24INTENT-Q7` already asks the units' question and is **NOT re-filed**; its evidence gains a sixth
+consecutive lexical round against `docs/00:116`'s meaning-aware redirect, `G-SWS` still BLOCKED, no
+NLI/entailment work in tree or queue. The call is Dave's.
+
+**Probe classes run:** (1) grammar-of-the-warrant variation — hold content fixed, vary word order, connective
+and list position [NEW; produced the finding]; (2) one-axis constructive falsification, four mutations each
+run to a measured verdict; (3) red-for-the-wrong-reason check — never accept a RED without reading its quote
+[NEW; caught a probe that would have produced a false clear]; (4) empty-cell-of-the-control-table; (5)
+negator-scope probe — what does each suppressing word actually negate [NEW]; (6)
+mutant-blindness-by-construction — what surface form do all recorded mutants share [NEW]; (7)
+certification-survives-the-hole; (8) anti-vacuity headroom measurement — census delta vs floor distance, not
+floor satisfaction [NEW]; (9) tripwire execution. **Not run:** tree-wide `just mutants` / `just gates`
+(carried; `24GATE-P1`/`24GATE-P2` are the open rows), any LIVE-hardware probe.

@@ -113,12 +113,13 @@ honesty, which is the inversion this repo exists to prevent.
 | # | item | blocks | state |
 |---|---|---|---|
 | 1 | Baseline: 44-package sweep at `980fd65b8`, `go test ./...`, `G-NCT` red-shape recorded | everything | **DONE** |
-| 2 | RUN the §1.2 set-equality witness in both directions; record it so no later round re-derives it | 5 | |
-| 3 | Implement `negationCount` + condition (2) count equality. Run `G-NCT` | 4,5,6,7 | |
-| 4 | Re-sweep the 44; **diff against baseline**; `go test ./...`; `just tripwire` solitary | 7 | |
-| 5 | A cost probe that CAN produce a witness — `zz_p22_negation_count_cost_probe_test.go`, baseline taken from a **worktree pinned to `980fd65b8`**, never from a re-implementation in the same package (`REPORT-24GROUND-P21` §4.2; `REVIEW-r138` §3) | 7 | |
-| 6 | Tree-wide mutant rot check; hand the reviewer the exact rotted list | 7 | |
-| 7 | `REPORT-24GROUND-P22-builder.md` with `## HOLES` | — | |
+| 2 | RUN the §1.2 set-equality witness in both directions; record it so no later round re-derives it | 5 | **DONE — rejected by run.** REFUSED at HEAD, ADMITTED under set-equality: it is not monotone. `REPORT` §3.2 |
+| 3 | Implement `negationCount` + condition (2) count equality. Run `G-NCT` | 4,5,6,7 | **DONE — 4/4, `3ade7b84d`** |
+| 4 | Re-sweep the 44; **diff against baseline**; `go test ./...`; `just tripwire` solitary | 7 | **DONE — one package changed state.** `REPORT` §4.2, §4.5 |
+| 5 | A cost probe that CAN produce a witness, baseline from a **worktree pinned to `980fd65b8`**, never from a re-implementation in the same package (`REPORT-24GROUND-P21` §4.2; `REVIEW-r138` §3) | 7 | **DONE — 6,677 rows, 0 REFUSE→ADMIT.** `REPORT` §4.3. The probe was scratch and was deleted; it is not a second place for tests to live |
+| 5b | *(added)* the SERVED door in both trees — the finding was measured at the wire, so the fix had to be | 7 | **DONE — `measured` → `ungrounded`.** `REPORT` §4.4 |
+| 6 | Tree-wide mutant rot check; hand the reviewer the exact rotted list | 7 | **DONE — 109 units swept, ROT DEBT 2, both mine, remediation PROVEN 5/5 + 5/5.** `REPORT` §5 |
+| 7 | `REPORT-24GROUND-P22-builder.md` with `## HOLES` | — | **DONE — 8 holes** |
 
 ---
 
@@ -139,3 +140,9 @@ honesty, which is the inversion this repo exists to prevent.
    differ by one. Its two-marker sibling is the same defect with the counts equal. **[ITEM 2 — measure
    it before writing another word about it. If it is admitted at HEAD it is a fresh finding and I mint
    no id for it.]**
+
+   **MEASURED, AND IT IS WORSE THAN THE LINE ABOVE GUESSED.** The counts-equal sibling is ADMITTED at
+   `980fd65b8`, ADMITTED after the fix, and **SERVED `class=measured` with its citation intact** —
+   three witnesses including a reordered one, driven through `AssembleAnswer`. It is `SWS-1`'s family
+   (a standing FAIL) but **`G-SWS`'s four arms are all NUMBER recombinations, so the POLARITY one is
+   graded by nothing in the tree.** `REPORT` §6 HOLE 1. **No id minted.**

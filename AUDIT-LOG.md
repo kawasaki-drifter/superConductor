@@ -4195,3 +4195,80 @@ mutant-blindness-by-construction — what surface form do all recorded mutants s
 certification-survives-the-hole; (8) anti-vacuity headroom measurement — census delta vs floor distance, not
 floor satisfaction [NEW]; (9) tripwire execution. **Not run:** tree-wide `just mutants` / `just gates`
 (carried; `24GATE-P1`/`24GATE-P2` are the open rows), any LIVE-hardware probe.
+
+## 2026-08-15 — PROVER PASS 162 (out-of-loop falsifier) at `865733c4` (previous pass: 161 at `ecf4b1b0`)
+
+**Delta audited:** `ecf4b1b0..HEAD` — `REVIEW-r133` gating `24TRIP-P20` as `G-CIT`, the `G0.9` amendment that
+teaches it the declaration form, and the builder's `scripts/citations.sh` + `just citations` + the `tripwire`
+census seam. **No product code moved** (second consecutive pass).
+
+**ONE OPEN FINDING — `24LEDGER-P2` (MED).** ⭐⭐ **THE LEDGER ASSIGNS ONE NUMBER TO TWO DIFFERENT FINDINGS,
+SIX TIMES, AND EVERY MECHANISM THAT READS IT IS A SET.** `24TRIP-P20` was filed because a number acquired a
+referent nobody chose; `G-CIT` ships `COLLIDES` to stop that — **but only along the DECLARED path**, and the
+tree measures `declared=0`. A second row filed at a number that ALREADY resolves is seen by nothing.
+MEASURED at HEAD: **6 duplicated ids / 272 distinct rows**; `24GROUND-P4` **both rows `OPEN · REVIEWER
+lane`** (MEDIUM *a planted corpus row silently deletes a chunk's citability* vs HIGH *`docs/00` §2
+model-independent, no input yields a measured cited fabrication*); `24SWEEP-P4` **both rows `OPEN · REVIEWER
+lane`**; **289 citation sites across the six, every one reported `resolving`** — census
+`cited=270 resolving=265 declared=0 violations=0`, **EXIT 0**. ⭐⭐ **FALSIFIED BY EXECUTION WITH A CONTROL
+ARM:** the real census over a constructed tree — **2 rows → `violations=0` EXIT 0**, **1 row →
+BYTE-IDENTICAL output**, **0 rows → `UNROUTED` ×2 EXIT 1**. The 0-row arm proves the fixture is live; the
+byte-identity proves the blindness. **It distinguishes 0 from 1 and cannot distinguish 1 from 2.**
+⭐⭐ **THE DEDUP IS IN THE PARSER, NOT THE VERDICT** — `!(s in rows)` (`citations.sh:219`) and
+`map[string]bool` (`ledgerRows`) make *"two"* unrepresentable before any verdict logic runs, and all five
+contract classes are keyed on the predicate *a row exists*; **no cell's truth depends on HOW MANY.** All six
+owed mutants patch the verdict, because from inside the unit's model the parser is not where judgement
+happens — **pass 161's law landing on the SHAPE OF THE ANSWER**, settled before the first arm was authored.
+⚠️ **THE STANDING-CORPUS COST IS EXACTLY 6 IDS, MEASURED BEFORE FREEZING** — the trap `G-CIT` itself hit —
+and the remedy must be **a person renumbering, never a silent dedupe.**
+
+**Cleared:** C1 — the seam is real BY EXECUTION (`SC_CITATIONS_ROOT` at a violating tree: census first, abort
+banner, **EXIT 1, 19 lines, verdict line never reached**). C2 — the census's hand-rolled word boundary and
+`G0.9`'s Go `\b` give **identical verdicts** on the four cases that separate them (trailing/leading word char,
+an id embedded in a longer number, a rejected match followed by a real one). C3 — the declaration form is
+census-stricter in every direction varied (unbalanced backtick, leftmost-successful vs first marker). C4 —
+both anti-vacuity floors drove exit 2 / CANNOT ANSWER with the summary genuinely suppressed. C5 — **no
+ledger-row-uniqueness check exists anywhere** in `gates/`, `scripts/` or the `justfile`, swept. C6 — `G-CIT`
+green at HEAD (`ok 0.735s`).
+
+**Recorded, not filed as rows:** (a) **the census's exemption ceiling silently disarms** — `maxknown` stays
+`-1` when `const maxKnown = ` does not parse at column 1, and the list is still honoured: **ten exempt ids
+granted, EXIT 0, measured.** The realistic trigger is folding the const into a grouped `const ( … )` — **an
+idiom this very commit introduced two dozen lines away.** Bounded because `G0.9` enforces the ceiling itself
+in Go. Filed as **evidence for the builder's disclosed HOLE 1**, not as a new row. (b) the shared scan window
+excludes **five live citing files / 13 ids** — four of them **product source** (`ingestion/*.py`) plus
+`scripts/git-hooks/pre-commit`; **all 13 resolve**, so latent only. (c) **`G0.9` reads declarations TREE-WIDE,
+not at FILE granularity** — one declaration anywhere exempts that id everywhere; both the code comment and
+`CONTRACT.md` §3 say FILE. Harmless to the verdict (the census is per-site and aborts first), so a **false
+sentence in a frozen contract**, recorded because *"the census is the stricter of the two"* is the standing
+justification for keeping both.
+
+**Tripwires — `just tripwire` EXECUTED at HEAD, EXIT 0, deterministic subset GREEN**, clone clean afterwards,
+census ran FIRST. Append-only **PROVEN** (surface + EFFECT); loopback-traversal **PROVEN**;
+provenance-never-launders **PROVEN on the deterministic half**, tier half LIVE-unreachable; seal-fails-closed
+**PROVEN on the shipped family's refusal direction**, EPHEMERAL twins SE-entitlement-blocked (1 ran, 3
+skipped — a SKIP is not a pass).
+🚨 **`sandbox-denies-network` (`L1.2/TestG12a`) UNREACHABLE-BY-PROVER for a TENTH consecutive pass** — a
+`docs/00` §2 COMPUTE property no automated pass has ever proven by enforcement, only by reading its profile
+text. Passes 160 and 161 both said this needs a hardware hour rather than another log line. **This is the
+tenth log line.**
+
+**§4b (intent) — self-check run, no new row.** `docs/00` re-read FROM THE FILE first; my summary and the file
+agree (three verbs; *"everything else exists to make those three trustworthy"*) — **no self-drift.**
+`24INTENT-Q7` **NOT re-filed.** Recorded so a busy apparatus is not read as a quiet product: **five
+consecutive passes (158–162) have produced findings entirely about the exam and the method**, and this delta
+carries no product code. Today's finding is method-integrity of the **routing spine** — `24GROUND-P4`'s HIGH
+row cites a `docs/00` §2 IMMUTABLE and shares its number with a MEDIUM, which is how a product invariant's
+finding gets worked at the wrong severity. The call is Dave's.
+
+**Probe classes run:** (1) **cardinality-of-the-answer-type** — where a mechanism answers a membership
+question, ask what it does at *two* [NEW; produced the finding]; (2) constructed-fixture falsification with a
+**mandatory** control arm (0/1/2 rows); (3) **byte-identity as the evidence of blindness** — not "it passed"
+but "the output is unchanged", the only form that separates *tolerated* from *unseen* [NEW]; (4) **window
+enumeration** — extension-census the tree, then grep every out-of-window file for the token the in-window
+scanner seeks [NEW]; (5) two-scanners-one-property drift; (6) **guard-disarm-by-refactor** — for a guard
+parsed out of another file's source text, ask what an ordinary reformatting does to it [NEW]; (7)
+**contract-sentence verification** — run each claim the contract makes about itself [NEW; found the
+FILE-vs-tree sentence false]; (8) seam execution, not seam inspection; (9) tripwire execution. **Not run:**
+tree-wide `just mutants` / `just gates` (carried; `24GATE-P1`/`24GATE-P2` are the open rows), any
+LIVE-hardware probe.

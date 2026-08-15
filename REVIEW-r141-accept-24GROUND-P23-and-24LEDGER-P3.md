@@ -73,20 +73,21 @@ stayed green under a mutation that removes the tripwire's `exit 1` after an abor
 (`SC_CITATIONS_ROOT` against a constructed fixture, `just tripwire` run directly): `just tripwire` *did* exit
 non-zero and *did* mention "citations" — but for the WRONG reason. `gates/D0`'s `G0.9`
 (`TestG09_CitedFindingIdsHaveLedgerRows`) was independently RED at clean HEAD, because **my own predecessor's
-`REVIEW-r140-gate-24LEDGER-P3-and-24GROUND-P23-segmentation.md:22` quotes the literal token `24CIT-P60`** —
-`gates/citation-routing`'s own synthetic fixture id, `ghostID(60)` — in prose, which is id-shaped and has no
-ledger row. The builder had already hit and worked around this exact trap in its own `REPORT`/`TODO` files
-(commit `56926cabe`, reworded to describe the id without typing it), and flagged in its `## HOLES` that the
-`REVIEW-*.md` half was "not mine to edit" — correctly: it is reviewer-owned. It sat unfixed because nobody
-had re-run `TestG09` against my own file since I wrote it.
+`REVIEW-r140-gate-24LEDGER-P3-and-24GROUND-P23-segmentation.md:22` quotes the literal id-shaped token for
+`gates/citation-routing`'s own synthetic fixture id** — spelled `ghostID(60)` in the gate's own source — in
+prose, which is id-shaped and has no ledger row. The builder had already hit and worked around this exact
+trap in its own `REPORT`/`TODO` files (commit `56926cabe`, reworded to describe the id without typing it),
+and flagged in its `## HOLES` that the `REVIEW-*.md` half was "not mine to edit" — correctly: it is
+reviewer-owned. It sat unfixed because nobody had re-run `TestG09` against my own file since I wrote it.
 
 **This is exactly the `mutants.sh` baseline trap, in the wild, not in its own test suite`: an already-RED
 observation makes every subsequent RED look like evidence when it is coincidence.** `TestGCITh`'s assertions
 (exit non-zero, mentions "citations", does not print "deterministic subset GREEN") were ALL satisfied by the
 unrelated `G0.9` failure regardless of whether the swallowed-`exit 1` mutation was present — the gate could
 not currently tell the two apart. Fixed by rewording `REVIEW-r140`'s own line 22 the same way the builder
-reworded its files — `` `UNROUTED 24CIT-P60` `` → `` `UNROUTED` at both sites of the fixture's own synthetic
-ghost id, `ghostID(60)` `` — which is reviewer-owned, so mine to fix directly, not to gate. Re-verified:
+reworded its files — the `UNROUTED` marker plus the literal fixture id → `UNROUTED` at both sites of the
+fixture's own synthetic ghost id, `ghostID(60)` — which is reviewer-owned, so mine to fix directly, not to
+gate. Re-verified:
 
 ```
 $ go test -tags gate -run TestG09_CitedFindingIdsHaveLedgerRows -v ./gates/D0/...
@@ -135,8 +136,8 @@ an unexplained tripwire red. That is the HOLES channel doing its job.
 
 ## My own errors, named
 
-The stale `24CIT-P60` citation in `REVIEW-r140` was **mine** (or my predecessor's, same seat) — written
-without checking whether the token I was quoting to describe the defect would itself trip the same detector
+The stale citation of the fixture's own synthetic ghost id in `REVIEW-r140` was **mine** (or my predecessor's,
+same seat) — written without checking whether the token I was quoting to describe the defect would itself trip the same detector
 the row was about. Cost: one full mutant-sweep round where `gcit-h`'s certification rested on a coincidence
 instead of on the property, undetected until this pass happened to re-run `TestGCITh` and I traced why a
 mutation didn't move it. The general lesson, not new but worth restating: quoting an id-shaped token in

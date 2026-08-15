@@ -55,7 +55,7 @@ arm.
 ## HOLES
 
 - **`gates/D0`'s `G0.9` (`TestG09_CitedFindingIdsHaveLedgerRows`) still FAILs at HEAD, unrelated to this
-  fix.** `REVIEW-r140-gate-24LEDGER-P3-and-24GROUND-P23-segmentation.md:22` cites `24CIT-P60`, a synthetic
+  fix.** `REVIEW-r140-gate-24LEDGER-P3-and-24GROUND-P23-segmentation.md:22` cites `ghostID(60)`'s id, a synthetic
   test-fixture id (`ghostID(60)`, from `gates/citation-routing`'s own test file) quoted in the reviewer's
   prose describing a test's expected output. It reads as a real citation to both `G0.9` and the census
   because it is id-shaped, but it names no actual finding and will never get a ledger row. Confirmed via

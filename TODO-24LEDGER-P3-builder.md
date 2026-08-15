@@ -24,7 +24,7 @@ mechanism and `gates/D0`'s already-fixed half is the obvious mirror). `go test -
 
 - **`gates/D0`'s `G0.9` (`TestG09_CitedFindingIdsHaveLedgerRows`) still FAILs**, unrelated to this fix and
   pre-existing at HEAD before I touched anything (verified via `git stash`): `REVIEW-r140-...md:22` cites
-  `24CIT-P60`, a synthetic test-fixture id (`ghostID(60)` from `gates/citation-routing`'s own test file)
+  `ghostID(60)`'s synthetic test-fixture id (from `gates/citation-routing`'s own test file, id-shaped)
   quoted in the reviewer's prose describing a test's output. It is not a real finding and will never get a
   ledger row. This is a reviewer-owned file (`REVIEW-*.md`) and an exam-owned gate (`G0.9`) — not mine to
   edit either side of. Flagging so it is not mistaken for a regression from this unit's change: the

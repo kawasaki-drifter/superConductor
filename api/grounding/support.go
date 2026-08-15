@@ -169,6 +169,9 @@ func startsNewFact(line string) bool {
 
 // endsMidValue reports whether `prev`'s last field is a bare number — digits, optionally with internal `.`
 // or `,` ("300", "47.3", "1,200") — meaning the text so far ends AWAITING A UNIT, not at a fact's true end.
+// A trailing bare number is NOT mid-value when it is already the value half of a "label: value" fact
+// (24GROUND-P25) — the colon immediately preceding it is a specification document's own signal that this
+// number is the whole fact, not a value split from its unit by word-wrap.
 func endsMidValue(prev string) bool {
 	fields := strings.Fields(prev)
 	if len(fields) == 0 {
@@ -186,7 +189,19 @@ func endsMidValue(prev string) bool {
 			return false
 		}
 	}
-	return hasDigit
+	if !hasDigit {
+		return false
+	}
+	return !endsInLabelledValue(prev, last)
+}
+
+// endsInLabelledValue reports whether prev's trailing bare number is directly introduced by a "label:" —
+// meaning it is already a complete label/value fact in its own right, not a value awaiting its unit.
+func endsInLabelledValue(prev, lastField string) bool {
+	before := strings.TrimRight(prev, " \t")
+	before = strings.TrimSuffix(before, lastField)
+	before = strings.TrimRight(before, " \t")
+	return strings.HasSuffix(before, ":")
 }
 
 // stripListMarker removes a leading list marker (and the whitespace around it) from one line, so the fact

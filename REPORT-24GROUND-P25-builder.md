@@ -86,3 +86,21 @@ CONTRACT names no mechanism and offers the `label: value` check as one of severa
 implementation satisfies it and all four arms (§4's table) exactly as predicted at `76b60f127` — `-a` moved
 from RED 8/8 to GREEN 8/8, `-b`/`-c`/`-d` stayed green throughout. No place where the frozen text and the
 property it states disagreed.
+
+## An operational incident, self-inflicted, worth recording
+
+Mid-build, a plain regression sweep (`go test -tags gate ./gates/grounding-segmentation/... ./gates/...`)
+silently ran into `gates/D0`'s own meta-gate, which invokes `scripts/mutants.sh --apply-all gates/D0` as
+part of ITS OWN test — i.e. the un-scoped `./gates/...` wildcard is not just "slow to compile for unbuilt
+units" (§4 of this prompt already warns of that); it can also trigger the tree-wide mutant sweep from
+*inside* a `go test` invocation with no `just mutants`/`--apply-all` in sight. Backgrounded past its
+foreground timeout, it kept temp-committing and `git reset --hard`-ing gates/D0's own file in a loop; killing
+it left one `temp-mutant` commit on HEAD and a stale `.git/exam-worktree-active` residue marker, and — because
+`git reset --hard` restores the WHOLE tracked tree — it silently discarded my own uncommitted fix to
+`support.go` along with the mutant's own patch. Recovered by `git reset --hard` back to the pre-sweep commit
+(re-applying the lost fix by hand from this same file's diff) and by `git stash`-ing the fix temporarily so
+`scripts/mutants.sh --exam-residue` could see a genuinely clean tree and self-clear the stale marker (its own
+documented behaviour — "a marker over a CLEAN tree is stale … and is cleared"), rather than fighting the
+pre-commit hook directly with `--no-verify`. No product code or gate was touched by this; recorded because
+`./gates/...` (unscoped) is not just to be avoided for build-time reasons but for this reset-hazard, and a
+future builder hitting the same refusal should stash-and-rescan rather than reach for `--no-verify`.

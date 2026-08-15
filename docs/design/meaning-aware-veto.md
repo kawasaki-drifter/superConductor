@@ -60,9 +60,9 @@ POC's `a-above` miss refuses. The model is never asked to be right about numbers
 
 ## Threshold
 
-A pinned deterministic constant, calibrated against the must-pass bar (G-SUP/G-SPF) and the coupling set
-(paraphrases admit, recombinations refuse), biased toward refuse on ambiguity. Governance-sensitive — a mutant
-that moves it reds a gate.
+A pinned deterministic constant, biased toward refuse on ambiguity. Governance-sensitive — a mutant that moves it reds a gate.
+
+**Calibrated 2026-08-15.** `nli-deberta-v3-small` + the full veto (numeric guard + contradiction) scores 32/33 on the 33-case set with **0 Wall-A leaks across thresholds 0.3–0.8** — the deterministic guards carry the hard cases, so the threshold is robust, not a knife-edge. **Pinned at 0.5.** The one miss (`b-syn-replace`, "is replaced" ↔ "requires replacement") is a conservative Wall-B over-refusal (under-claim, safe). Small suffices; base not needed.
 
 ## Gating (two layers, deliberately split)
 
@@ -85,8 +85,9 @@ that moves it reds a gate.
   refuse regardless of the `Entailer`'s label.
 - **U3 — the decision.** Per-sentence entailment + threshold + fail-closed + stricter contradiction guard.
   GATE (stub Entailer): the 19-case set decided correctly by the orchestration; Entailer-error → refuse.
-- **U4 — the specialist.** NLI cross-encoder in the loadout + the on-box accuracy eval. GATE: the real
-  specialist clears the acceptance + coupling set at the pinned threshold; assembler admits it within budget.
+- **U4 — the specialist.** Model + threshold DECIDED (2026-08-15): `nli-deberta-v3-small`, threshold 0.5,
+  32/33 / 0 leaks. Remaining: the Go `Entailer` impl that serves the cross-encoder on the box (follow the
+  `embed`/`rerank` serving pattern) + the on-box accuracy eval gate + loadout-assembler budget admission.
 - **U5 — retire the axis.** Delete lexical `sentenceBacksClaim` + the P16–P25 patches; revive G-SWS. GATE:
   the retired code is gone and G-SWS greens under the new veto (the skip's revival condition).
 

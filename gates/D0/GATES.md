@@ -12,6 +12,25 @@ leaves it green does not count.
 **Contract: `CONTRACT.md`.** The gates import the real package — a signature drift means the gate does not
 compile, and that is red.
 
+> ### ⚠️ THIS TABLE IS NOT THE INDEX OF RECORD, AND IT IS BEHIND. Decided and recorded at `REVIEW-r132`.
+>
+> **The record of what D0 contains is `gates/D0/CONTRACT.md` (its §-tables and change log), the gate files
+> themselves, and `gates/D0/mutants/` — checked by `sh scripts/mutants.sh --apply-all gates/D0`, which is
+> the one mechanism that can say a gate is certified.** Nothing reads this file, and the project's own
+> settled convention is that a unit does not need one: the three most recent grounding units ship with **no
+> `GATES.md` at all**, on the recorded ground that *"§3's table is the definition of done"*
+> (`gates/grounding-frame-punctuation/CONTRACT.md` §6.6).
+>
+> **MEASURED 2026-08-15 at `f879c083`: five gates in this directory have no row below** — `G0.2h`, `G0.3t`,
+> `G0.3u`, `G0.12`, `G0.15`. They are gated, green and mutant-certified; only this prose is missing them.
+> **The rows that ARE here are not re-checked by anything either**, so a row that drifts from its gate drifts
+> silently — the `24TRIP-P6` defect at a second index, which is exactly why the answer is not "bolt a census
+> onto this table": a second enforced index is the defect, not the cure. Either this file stops claiming
+> completeness (this note) or D0 adopts the convention its successors already use and the file goes. **That
+> is an operator-visible choice about the exam's own documentation, and it is recorded here rather than
+> taken quietly** — as is the fact that the reviewer discovered the gap only because the builder said so
+> (`REPORT-24GROUND-P18-builder.md` §6).
+
 ---
 
 | Gate | Unit | Observes | Mutant |

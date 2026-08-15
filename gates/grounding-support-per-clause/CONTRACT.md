@@ -1,5 +1,28 @@
 # CONTRACT — `gates/grounding-support-per-clause` (`G-SPC`) — A SENTENCE IS NOT ONE FACT
 
+> ## ⛔ DISPOSITION — RETIRED UNIT · NOT AUTHORITY FOR ANYTHING
+>
+> **This unit is NOT accepted, is NOT mutant-certified, and holds no `mutants/` directory.** It is **RED at
+> HEAD** (`6 recombination(s) admitted as backed`) and has been since it was authored RED-by-assertion at
+> `2b32d8bc`. Its finding `24GROUND-P10` is **SUPERSEDED** by the `24GROUND-Q1` (b)-redirect (`docs/00`
+> decision log 2026-08-13), so it will never be built, never go green, and never be certified.
+>
+> **IT ASSERTS `SPC-1`. IT DOES NOT ESTABLISH IT.** A gate arm here is a specification the operator retired,
+> not a measurement anyone made. **Do not cite this unit as a warrant** — not for a required verdict, not for
+> a lexicon decision, not as "an accepted control". Five landed places did exactly that across three rounds
+> (`OPEN-FINDINGS` **`24GROUND-P18`**, prover pass 156); the repair is `gates/D0`'s **`G0.15`**
+> (`TestG015_ACertificationClaimResolves`), which now reds on any standing sentence calling a unit with no
+> recorded mutant accepted or certified. **`G0.15` keys on the epithet, so it cannot see a decision that
+> merely RESTS on this unit without praising it** — two such sites are live in `api/grounding` and are the
+> subject of `24GROUND-P20`. That is why this banner is at the top of the file rather than in a change-log
+> row at the bottom: the retirement was recorded on 2026-08-13 (row 2 below) and every one of the five false
+> warrants was written by someone who had read this header and not that row.
+>
+> **Why the files are not deleted** is decided and recorded — see change-log row 2: deleting a frozen exam
+> unit is an operator-lane act the decision log's wording does not clearly order, and the cost of keeping it
+> (a second permanently-red package, `TODO-A04-runsh.md:22`) is stated rather than absorbed. **Surfaced at
+> `REVIEW-r132`; the disposition itself is unchanged and no assertion below is weakened.**
+
 **Reviewer-authored against `OPEN-FINDINGS` `24GROUND-P10` (HIGH, prover pass 133, REVIEWER lane, gate first),
 BEFORE any fix exists.** Read `AUDIT-FINDINGS-2026-08-13-PROVER133.md` for the measurement; this contract does
 not restate it. `docs/00-PRODUCT.md:47,50,105,115` govern. This gate is **RED at authoring on the shipped

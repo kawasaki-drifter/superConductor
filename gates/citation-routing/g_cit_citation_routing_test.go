@@ -71,13 +71,16 @@ func ghostID(n int) string  { return fmt.Sprintf("24CIT"+"-P%d", n) }
 // arm's own file.
 // ---------------------------------------------------------------------------------------------------
 
+type archiveRow struct{ id, body string }
+
 type fixture struct {
-	t        *testing.T
-	root     string
-	rows     []string
-	order    []string
-	files    map[string]string
-	noLedger bool
+	t           *testing.T
+	root        string
+	rows        []string
+	archiveRows []archiveRow
+	order       []string
+	files       map[string]string
+	noLedger    bool
 }
 
 func newFixture(t *testing.T) *fixture {
@@ -106,6 +109,22 @@ func (f *fixture) add(rel, content string) *fixture {
 // give makes `id` resolve: it gets a ledger row.
 func (f *fixture) give(id string) *fixture { f.rows = append(f.rows, id); return f }
 
+// giveArchived makes `id` resolve via a row that lives ONLY in OPEN-FINDINGS-ARCHIVE.md, not the live
+// ledger — G-CIT-j's positive arm (24LEDGER-P3): a row is a row regardless of which declared ledger file
+// currently holds it.
+func (f *fixture) giveArchived(id string) *fixture {
+	return f.giveArchivedWithBody(id, "a fixture archived row body")
+}
+
+// giveArchivedWithBody is giveArchived with a caller-chosen body, so a test can plant a MENTION of a third
+// id inside the archived row's own text (G-CIT-j's third arm: the archived ledger's row bodies must be
+// excluded from the citation scan, the same as the live ledger's, or every archived row's own prose
+// manufactures fresh violations for whatever it discusses).
+func (f *fixture) giveArchivedWithBody(id, body string) *fixture {
+	f.archiveRows = append(f.archiveRows, archiveRow{id: id, body: body})
+	return f
+}
+
 func (f *fixture) write() string {
 	f.t.Helper()
 	if !f.noLedger {
@@ -115,6 +134,14 @@ func (f *fixture) write() string {
 			fmt.Fprintf(&b, "| %s | MED | `unit` | a fixture row body | OPEN |\n", id)
 		}
 		f.mustWrite("OPEN-FINDINGS.md", b.String())
+	}
+	if len(f.archiveRows) > 0 {
+		var b strings.Builder
+		b.WriteString("# OPEN FINDINGS ARCHIVE — fixture\n\n| ID | Sev | Unit | Finding | Status |\n|---|---|---|---|---|\n")
+		for _, r := range f.archiveRows {
+			fmt.Fprintf(&b, "| %s | MED | `unit` | %s | CLOSED |\n", r.id, r.body)
+		}
+		f.mustWrite("OPEN-FINDINGS-ARCHIVE.md", b.String())
 	}
 	for _, rel := range f.order {
 		f.mustWrite(rel, f.files[rel])
@@ -728,6 +755,101 @@ func TestGCITi_TheExemptionIsTheExamsAndIsAnnounced(t *testing.T) {
 		if summaryRe.MatchString(out) {
 			t.Fatalf("G-CIT-i FAILED: the census printed a summary line while unable to answer. A summary is a\n"+
 				"claim that the census RAN.\n\ncensus output:\n%s", out)
+		}
+	})
+}
+
+// ---------------------------------------------------------------------------------------------------
+// G-CIT-j — THE LEDGER FILE SET IS CLOSED, AND IT IS NOT ONE HARD-CODED NAME. Added at ACCEPTANCE
+// (r140-equivalent, prover-driven), and — like G-CIT-i before it — that is weaker provenance than the
+// eight arms above it: those were authored against no implementation, and `scripts/citations.sh` exists
+// today. Recorded plainly, not presented as though it were the same kind of evidence.
+//
+// OPEN-FINDINGS 24LEDGER-P3 (HIGH, prover pass 168, `AUDIT-FINDINGS-2026-08-15-PROVER168.md` §1).
+// `4b2308487` split 155 settled `OPEN-FINDINGS.md` rows into a new `OPEN-FINDINGS-ARCHIVE.md`.
+// `scripts/citations.sh:92` — `ledger="${root}/OPEN-FINDINGS.md"` — is one hard-coded path, and it was not
+// told about the second file: a row that MOVED reads to this census as a row that was DELETED. MEASURED,
+// live tree, HEAD `8b1ad83dc`: `sh scripts/citations.sh --check` → `CENSUS: cited=284 resolving=137
+// declared=0 violations=5807` — every historical citation of one of the 155 archived ids, tree-wide,
+// including every accepted unit's own REPORT/REVIEW citing the finding it closed.
+//
+// THE PROPERTY, two halves and not one, the same shape as every other arm pair in this file: an id whose
+// row lives ONLY in `OPEN-FINDINGS-ARCHIVE.md` must resolve (the positive half — without it every archived
+// citation site is falsely UNROUTED forever, because `PROSPECTIVE:` declarations are keyed to a NUMBER and
+// a future citation of an archived id reproduces the defect indefinitely), and a `|`-prefixed,
+// row-shaped line in a file OUTSIDE the declared set must NOT resolve anything (the counterweight — without
+// it the cheapest fix, "treat any row-shaped line anywhere as a row", passes the positive half and turns
+// every REPORT/REVIEW file that ever quotes or reproduces a ledger row into a second ledger). A third half
+// follows the same reasoning `OPEN-FINDINGS.md` was already excluded from the citation scan for: the
+// archived ledger's own row BODIES cross-reference other ids (this finding's own row cites five), so
+// scanning it as an ordinary citing file would manufacture a fresh violation for everything any archived
+// row happens to discuss.
+//
+// THIS UNIT DOES NOT MANDATE A MECHANISM. `24LEDGER-P3`'s fix-shape names two candidates — both files
+// hard-coded correctly, or a single shared manifest — and both arms below are satisfied by either: they
+// drive the real census over a constructed tree and check the OUTCOME, never the source of
+// `scripts/citations.sh`. `docs/03` §3: gate the property, name no mechanism.
+// ---------------------------------------------------------------------------------------------------
+
+func TestGCITj_TheLedgerFileSetIsClosed(t *testing.T) {
+	t.Run("a row that lives only in the archived ledger file still resolves", func(t *testing.T) {
+		j := ghostID(60)
+		f := newFixture(t)
+		f.giveArchived(j)
+		f.add("REPORT-unit-builder.md", "a line of ordinary prose\n"+
+			"an ordinary citation of `"+j+"`, whose row moved to the archive, not away\n")
+
+		code, out := runCensus(t, f.write())
+		mustExit(t, code, 0, out,
+			"OPEN-FINDINGS-ARCHIVE.md holds ROWS the operator archived for READER token cost, not to un-route\n"+
+				"anything — the row still exists, it moved. A census that resolves ids against one hard-coded\n"+
+				"filename treats every archived id's every historical citation site as freshly unrouted forever,\n"+
+				"which is exactly the regression 24LEDGER-P3 measured: violations=5807 over 284 cited ids at\n"+
+				"HEAD, the day the ledger split.")
+		for _, v := range parseViolations(out) {
+			if v.id == j {
+				t.Fatalf("G-CIT-j FAILED: `%s` has a row in OPEN-FINDINGS-ARCHIVE.md and is still reported `%s`\n"+
+					"at %s:%d. A row is a row regardless of which declared ledger file currently holds it.\n\ncensus output:\n%s",
+					j, v.class, v.path, v.line, out)
+			}
+		}
+	})
+
+	t.Run("a row-shaped line in an undeclared file does not resolve", func(t *testing.T) {
+		k := ghostID(61)
+		f := newFixture(t)
+		f.add("REPORT-quotes-an-old-finding.md", "| "+k+" | MED | `unit` | this LOOKS like a ledger row and is not one |\n"+
+			"a citation of `"+k+"` in ordinary prose, on its own line\n")
+
+		code, out := runCensus(t, f.write())
+		mustExit(t, code, 1, out,
+			"THE COUNTERWEIGHT. A fix that resolves a row by scanning every file for a `|`-prefixed line would\n"+
+				"pass the arm above and turn any quoted or reproduced ledger row anywhere in the tree — a REPORT\n"+
+				"file, a REVIEW file, this very fixture — into a row. The declared ledger file SET is closed;\n"+
+				"a row-shaped line outside it is not a row.")
+		mustHave(t, out, violation{"UNROUTED", k, "REPORT-quotes-an-old-finding.md", 2},
+			"The explicit citation, on its own line, must still be reported — a fix that goes too far the\n"+
+				"other way and stops scanning this file at all would be silent about it.")
+	})
+
+	t.Run("the archived ledger's own row bodies are excluded from the citation scan", func(t *testing.T) {
+		mentioned := ghostID(62)
+		f := newFixture(t)
+		f.giveArchivedWithBody(ghostID(63), "superseded by `"+mentioned+"`, not yet filed as its own row")
+
+		code, out := runCensus(t, f.write())
+		mustExit(t, code, 0, out,
+			"OPEN-FINDINGS.md is excluded from the citation scan for exactly this reason — its row bodies\n"+
+				"cross-reference other rows, so scanning it makes every mention a violation of its own. The\n"+
+				"archived ledger's row bodies carry the same property (24LEDGER-P3's own finding row cites five\n"+
+				"other ids in its text) and need the same exclusion, or the commit that was meant to reduce\n"+
+				"reader token cost instead MANUFACTURES a fresh violation for every id any archived row mentions.")
+		for _, v := range parseViolations(out) {
+			if v.id == mentioned {
+				t.Fatalf("G-CIT-j FAILED: `%s` is reported as `%s` at %s:%d, sourced from the archived ledger's\n"+
+					"OWN row body, not from any citation a person wrote.\n\ncensus output:\n%s",
+					mentioned, v.class, v.path, v.line, out)
+			}
 		}
 	})
 }

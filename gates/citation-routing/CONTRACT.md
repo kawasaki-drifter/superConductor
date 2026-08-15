@@ -100,17 +100,27 @@ sh scripts/citations.sh --check [--root <dir>]
 `--root` defaults to the repository root. It exists so the exam can drive the census over constructed trees
 whose answer is known, rather than over the live tree, whose answer is whatever the tree happens to say.
 
+### The ledger file set — CLOSED, and not one name (added `G-CIT-j`, `24LEDGER-P3`)
+
+The ledger is not always `OPEN-FINDINGS.md` alone. **The set of files that carry ledger rows must be a
+DECLARED, closed set, consulted identically wherever this census (or `gates/D0`'s `G0.9`) asks "does finding
+id X have a row"** — at HEAD that set is `{OPEN-FINDINGS.md, OPEN-FINDINGS-ARCHIVE.md}`, and a third file
+may be added to it later the same way. This contract does not mandate a mechanism (two hard-coded names, or
+a shared manifest both readers derive from) — `G-CIT-j` gates the outcome, not the source.
+
 ### Scan window — identical to `G0.9`'s, and that is deliberate
 
 Every file whose extension is one of `.md .go .sh .json .txt .yaml .yml .swift .gate .plist`, plus `justfile`,
 anywhere under the root, **excluding**: `.git/`, `node_modules/`, `.build/`, any file whose name begins with
-`AUDIT-` (an out-of-loop pass FILES ids there before the operator routes them), and `OPEN-FINDINGS.md` itself
-(its row bodies cross-reference other rows, so scanning it makes every citation self-satisfying).
+`AUDIT-` (an out-of-loop pass FILES ids there before the operator routes them), and **every file in the
+ledger file set** (their row bodies cross-reference other rows, so scanning any of them makes every citation
+self-satisfying — true of `OPEN-FINDINGS.md` since `24LEDGER-P1` and, identically, of every other file the
+ledger file set names).
 
-A **ledger row** is the first `|`-delimited cell of a line beginning with `|` in `OPEN-FINDINGS.md`, stripped
-of backticks and asterisks. **Presence anywhere in the file is not a row** — at the commit that filed
-`24LEDGER-P1`, `grep -c` answered 2 for an id that had no row, because the new rows MENTION the unrouted ids
-in their bodies.
+A **ledger row** is the first `|`-delimited cell of a line beginning with `|` in a file in the **ledger file
+set**, stripped of backticks and asterisks — a row is a row regardless of which file in that set currently
+holds it. **Presence anywhere in the file is not a row** — at the commit that filed `24LEDGER-P1`, `grep -c`
+answered 2 for an id that had no row, because the new rows MENTION the unrouted ids in their bodies.
 
 ### Verdict
 
@@ -215,6 +225,8 @@ graded on nothing.*
 | **`G-CIT-h`** | **THE SEAM**: `just tripwire` with `SC_CITATIONS_ROOT` pointed at a violating tree exits non-zero, names the census, and **does not reach its own verdict line** | a census nobody delivers |
 | **`G-CIT-i`** | **THE EXEMPTION PATH** (added at acceptance, r134 — see §6). Three halves: an id the exam's control declares is exempt **and the census NAMES it**; an id the control merely **mentions** is not exempt; past the control's **own ceiling** the census exits 2 rather than guessing leniently | an exemption nobody sees, over a set every other arm leaves EMPTY |
 
+| **`G-CIT-j`** | **THE LEDGER FILE SET IS CLOSED — added at acceptance, `24LEDGER-P3`.** An id whose row lives only in `OPEN-FINDINGS-ARCHIVE.md` (not `OPEN-FINDINGS.md`) still **resolves** — exit 0, no violation naming it; a `\|`-prefixed row-shaped line in a file OUTSIDE the declared ledger set does **not** resolve anything — the explicit citation elsewhere is still `UNROUTED`; the archived ledger's own row **bodies** are excluded from the citation scan, the same as the live ledger's — a mention inside one is not itself a violation | the census resolves against one hard-coded filename — every archived id's every historical citation site is unrouted forever, `4b2308487`'s regression reproduced |
+
 **`G-CIT-g` is the arm this unit exists for as much as `G-CIT-a` is.** `24GATE-P5` measured a census whose
 control table varied distance and polarity and never direction or connective — pass 156's empty-cell law
 landing on the apparatus that recorded it. The 2×2 here is {form variant} × {admit, refuse}, and all four
@@ -242,6 +254,14 @@ Written against the census once it exists, not before. Each must be a defect som
    ceiling is not enforced* ⇒ `G-CIT-i` RED. **Three, because the arm has three halves and a mutant that
    reds two of them certifies neither.**
 
+8. **the ledger file set** (added with `G-CIT-j` at acceptance, `24LEDGER-P3` — owed once the builder's fix
+   for this finding exists, not before): *the set collapses back to one hard-coded name* (`OPEN-FINDINGS.md`
+   alone) ⇒ `G-CIT-j`'s first subtest RED — the shipped defect this arm was filed over, reproduced; *row
+   resolution widens to "any `\|`-prefixed line found anywhere in the tree"* (the cheap degenerate fix) ⇒
+   `G-CIT-j`'s second subtest RED; *the citation scanner's exclusion window is not extended to the archived
+   ledger file*, so its own row bodies self-cite ⇒ `G-CIT-j`'s third subtest RED. **Three, one per subtest,
+   for the same reason mutant 7 is three.**
+
 **Not owed, and the reason recorded now so the next round does not spend a pass discovering it:** no mutant of
 this unit can certify an arm by editing `gates/citation-routing/`. `scripts/mutants.sh:apply_one` refuses a
 mutation of the unit under certification (rc 3, measured at `REVIEW-r132` §2). Every mutant above patches
@@ -264,6 +284,7 @@ clause, and neither reaches the other's; 7 → the three `gcit-i-*` above.
 
 | date | change | reason |
 |---|---|---|
+| 2026-08-15 | **`G-CIT-j` ADDED AT ACCEPTANCE**, with §5 mutant 8. **This is a frozen-gate edit and, like `G-CIT-i` before it, weaker evidence than the eight arms authored against no implementation** — `scripts/citations.sh` exists today and this arm was written after reading it (to locate the hard-coded `ledger="${root}/OPEN-FINDINGS.md"` at line 92), though the FIX itself was not read because it does not exist yet. `4b2308487` split 155 settled rows out of `OPEN-FINDINGS.md` into `OPEN-FINDINGS-ARCHIVE.md`, and **both** independent readers of "does this id have a row" — this census and `gates/D0`'s `G0.9` — hard-coded one filename. **`G0.9`'s half is fixed directly** (it is exam-internal, `gates/D0/CONTRACT.md`'s own change log this date), because there is no separate builder-owned product for it to gate. **This census's half is builder-owned** (§3: "the party that writes the citations must be able to reach the mechanism that judges them"), so it is gated, not fixed. Three subtests, not one arm: the positive case (an archived-only row resolves — RED at HEAD, the shipped defect), the counterweight (a row-shaped line outside the declared set does not resolve — already GREEN, and left in so a degenerate fix cannot buy the positive case by breaking this one), and the archived ledger's own row-body exclusion (also RED at HEAD — unmeasured until this arm, and load-bearing: `24LEDGER-P3`'s own filed row cites five other ids in its body). Does not mandate a mechanism: both candidates `24LEDGER-P3` names (two hard-coded names, or a shared manifest) satisfy the arm as written, because it drives the real census over a constructed tree and checks the outcome. `AUDIT-FINDINGS-2026-08-15-PROVER168.md` §1, `OPEN-FINDINGS` `24LEDGER-P3`. |
 | 2026-08-15 (r134) | **§3 CORRECTED IN TWO PLACES, NEITHER OF WHICH CHANGES A SINGLE ARM.** (a) `missing id` struck from the `MALFORMED` cases, with the argument in the block quote there — the frozen text contradicted §2's own worked example, and the builder measured it rather than taking it silently. (b) The four summary counts DEFINED — r133 shipped them undefined while freezing two of them in arms, so the gate decided a definition by accident and a later reader could reasonably have picked site counts for all four. Both are the reviewer's errors, recorded in `REVIEW-r134` §6. |
 | 2026-08-15 (r134) | **`G-CIT-i` ADDED AT ACCEPTANCE**, with §5 mutant 7. **This is a frozen-gate edit and it is weaker evidence than the eight arms above it**, which were authored against no implementation; this one was written after reading `scripts/citations.sh`, and `docs/03` §4 permits that only where the acceptance itself exposed a hole. It did. The census ships a **sixth verdict path the contract has no slot for**: an exemption read out of `gates/D0/g09_finding_routing_test.go`. The builder declared it (`REPORT-24TRIP-P20` Deviation 1 / HOLE 1) rather than leaving it to be found, and its shape is right — *defer to the exam's list, keep none of your own*, so growing the exemption stays a `gates/` edit. **The hole is that nothing observed it: all eight frozen arms drive a tree with no `gates/D0/` in it, so the exemption set is EMPTY in every one of them and a parse of arbitrary width would leave them all green.** Measured: the widened-parse mutant reds `G-CIT-i` alone. The arm freezes the property, NOT the implementation's shape — read-and-announce, mention-is-not-declaration, refuse-past-the-ceiling. |
 | 2026-08-15 (r133) | unit authored, gate-first, RED at HEAD | `24TRIP-P20`, five rounds `OPEN`. `REVIEW-r132` §5 designed the form and stopped at a stated blocker — *"the gate is not RED at authoring"* — having framed the property as an extension to `G0.9`, which lives under `gates/` and therefore has no builder lane. Re-framed here: **the census is a builder-owned artefact and the gate is red because it does not exist**, which is the ordinary gate-first shape and needs no method exception. `REVIEW-r132` §5's two resolutions (a: accept a green-at-authoring gate; b: re-scope to the pre-commit sibling) are both declined — (a) is unnecessary under this framing and (b) collides with `24EXAM-P9`. |

@@ -39,9 +39,23 @@ other eleven `echo` lines of the census abort carry no green-word (`green`, `EXE
 7. **`just tripwire`** — must stay green AND the census must still abort first with its help text intact.
 8. **`sh scripts/citations.sh --check`** — the reworded line still lives in a file the census walks.
 
-## HOLES
+## STATE — ALL EIGHT ITEMS DONE at `c2165f6f`
 
-*(filled during the pass; see `REPORT-*.md`)*
+1–2 ✅ reworded to `is not a pass.` + comment at the site · 3 ✅ `./gates/D0/` ok 363.647s · 4 ✅ committed
+first · 5 ✅ `--apply-all` **102 RED / 102 recorded, 0 INCONCLUSIVE** (was 8), exit 0 · 6 ✅ `G0.3c` green in
+the package run · 7 ✅ `just tripwire` green, census first · 8 ✅ `violations=0`.
 
-- **H1 — `greenWord` judges the TOKEN, not the CLAIM, and `G0.7`'s own comment says the opposite.** Filed
-  in the report as an argued observation about a frozen gate. Not fixed here: `gates/` is not mine.
+## HOLES — all four argued in `REPORT-g07-clear.md`
+
+- **H1 — `greenWord` judges the TOKEN, not the CLAIM, and `G0.7`'s own comment says the opposite.** The
+  near-miss was already in the file (`justfile:416` `NOT a pass.`) and was carved out for its instance by
+  choosing case-sensitivity. **My fix survives by the same lexical accident, not by being a different kind
+  of sentence.** Not fixed here: `gates/` is not mine.
+- **H2 — the executed block changed SUBJECT at `19bf8fa3`** (25→40 hand-printed lines; the new ones are the
+  first prose there about another subsystem), and `G0.7`'s premise — every hand-printed line is a claim
+  about an observation — stopped holding. `G-CIT-h` forces the text into that block; `G0.7` governs it;
+  neither contract mentions the other.
+- **H3 — the red was unobservable in both directions:** absent from `just tripwire`, camouflaged in
+  `just gates` (expected-red until every unit is built). A fourth measured instance of `24GATE-P1`.
+- **H4 — running the whole package cost ~364s** and is the only reason `G0.10` is known undisturbed.
+  Recorded against any future proposal to narrow the builder to the arm named in the queue item.

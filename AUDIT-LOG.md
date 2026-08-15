@@ -4416,3 +4416,81 @@ site**, so its first real use will be its first test. **NOT RUN (gap visible):**
 `--apply-live` on `gates/L1.2` and `gates/L1.3`; a **FIFO named `*.md`** in the window (`find -type f` skips
 it, `WalkDir`+`ReadFile` would block — deliberately not executed, **unmeasured, not cleared**);
 cross-`awk` differential (one awk on the box). Detail: `AUDIT-FINDINGS-2026-08-15-PROVER164.md`.
+
+2026-08-15 480edbf89 — **PROVER PASS 165 (out-of-loop falsifier).** Delta `fb9c7e541..480edbf89`: reviewer
+`r136` (`a8bdbf6b8` — accepted `24TRIP-P21` 7/7, gated my pass-157 `24GROUND-P19` as `G-DET`) + builder
+`2f5fdf9cc`/`f0d74209f`/`480edbf89` (landed the fix — `api/grounding/support.go`, `contentTokenOf` extracted,
+the adjunct bound moved onto it). go1.26.4 darwin/arm64. Three throwaway trees `/tmp/p165`,
+`/tmp/p165-2f5fdf9cc`, `/tmp/p165-41399b19`, each created by `git archive <explicit sha>` — **never `HEAD`**
+(r136 §4) — all torn down; the live tree carries only this entry, one `OPEN-FINDINGS` row and the findings
+file. **ALL VERDICTS RUN. 1 NEW FINDING: `24GROUND-P21` (MED, REVIEWER lane, gate-first). THE
+`24GROUND-P19` FIX ITSELF IS SOUND BY RUN — I could not break it.** ⭐⭐ **CASE IS A GRAMMAR AXIS, AND NO ARM
+IN THE ARC VARIES IT.** `G-DET` §1 freezes *"the verdict may not turn on which letter an entity is named
+by"*; `support.go`'s own condition (5) says *"the rule cannot be defeated by choosing a different word."*
+**MEASURED against the real exported veto at HEAD — 1,414 templates each in `lower`/`Title`/`UPPER`, chunk
+and claim transformed together: 1,386 AGREE, 28 go REFUSED→ADMITTED, 0 go the other way, and 26 of the 28 are
+at the FRONTED site rather than at the bound.** Twelve fronted adjuncts from NEITHER lexicon — the open class
+`24GROUND-P15` filed — flip **24 of 24**. ⭐ **IT IS A SECOND MECHANISM, NOT THE SAME ONE TWICE:** at `:386`
+the article-as-label TRUNCATES the bound and leaves a content-empty phrase `:397` skips (the builder's
+declared HOLE 1 — 2 of 28); at `:300` it is CREDITED AS MATERIAL THE CLAIM KEPT, so the adjunct reads
+*"shortened, not dropped"* and condition (5) returns false without forming a phrase (26 of 28). Instrumented:
+`"Under A Sustained Overpressure Condition, Valve A Closes."` → `fronted=false scope=false backs=true`; its
+lower-case twin → `fronted=true scope=true backs=false`. **A fix written at the bound closes 2 of 28.** ⭐
+**NO ENTITY LABEL IS REQUIRED — TWO ARTICLES ARE ENOUGH:** `"On A Bench Rig, A Valve Closes." ⊢ "A Valve
+Closes."` ADMITTED, lower-case twin REFUSED, `"…, The Valve Closes."` REFUSED. `Valve A` was never the
+trigger, only one way of spelling it. **SERVED BY RUN** through `AssembleAnswer`→`keptCitations`→
+`backing.backs` with the model asserting both citation and class (`docs/00:115`'s shape): TITLE →
+`envelope.class=measured, claims=[{Text:Valve A Closes. Citations:[corpus-1] Class:measured}]`; lower →
+`ungrounded, Citations:[]`; TITLE/labelB → `ungrounded`. **A `docs/00:47` fabrication served `measured` and
+cited because the document was written in title case** — and **nothing case-folds the chunk between the
+corpus file and the veto** (censused: three DDL `ToLower`s and one guard head-word switch, none touching
+chunk text; `backingOf` hands `c.Text` over verbatim). **WHY THE GATE AND ITS MUTANTS MISS IT:** `CONTRACT`
+§3's authoring rule is *one template, one substitution point*, and the point is always a WORD — label,
+determiner, head. **Case is not a substitution point in any of the three tables**, so the three AGREEMENT
+arms quantify over one-case groups; and **no owed mutant can produce a title-cased row, because a mutant
+edits the PRODUCT and the rows are frozen in the GATE.** Same shape as P15 (a lexicon), P16 (a position),
+161 (one word order), 163 (position is a grammar axis) — one axis over. The product is also internally
+inconsistent and nothing says so: `negationParity:715`/`frameOperatorsIn:517` lower-case first and are
+case-BLIND (which is why every frame-lexicon lead in my sweep was rescued by condition (4)); (1), (3), (5)
+and (6) route through `contentTokenOf` and are case-SENSITIVE. **CREDIT, AND IT MATTERS FOR THE ARMS:**
+`REPORT-24GROUND-P19-builder.md` HOLE 1 found the root cause first, named it exactly (*"the ambiguity is
+INSIDE the tokeniser, not between two"*), declined to fix it correctly, and deliberately minted no id — **my
+row is the REACH of that hole, and the reach is where a reviewer authoring from its four `under`/`for` rows
+loses 26 of the 28.** **GRADED DOWN BY MY OWN MEASUREMENTS:** not a regression (4,332 rows, `41399b19`→HEAD =
+32 ADMIT→REFUSE, **0** REFUSE→ADMIT); the shipped corpus cannot produce a witness (0 title-cased lines, 0
+standalone `A`); no LIVE model draw. **CLEARED, recorded so the next pass does not re-run them blind:** ⭐
+the `24GROUND-P19` fix is **monotone in the refusal direction, independently confirmed on a corpus the
+builder did not use** — 4,332 rows, pre-fix→HEAD **2 ADMIT→REFUSE, 0 REFUSE→ADMIT** — and monotone by
+construction (the fix only REMOVES break opportunities, so `end` is non-decreasing and the newly-spanned
+fields are by construction not content-and-in-`claimSet`) · **`a` is the only colliding token**
+(`structuralStopwords` holds exactly one 1-char entry, `negationMarkers` none) · **no second two-tokeniser
+site** anywhere in `sentenceBacksClaim` · conditions (2) and (4) are case-BLIND by run · the whole arc green
+at HEAD by run (`grounding-determiner` 6/6, `-frame-class`, `-position`, `-punctuation`, `grounding-support`,
+`grounding-veto-coverage`, `grounding-projection`) · shipped-corpus census re-derived. **MINOR, measured,
+recorded not filed:** `support.go:455` says *"`under`, `for` and `per` are structural stopwords"* —
+`contentTokenOf("per")` → `("per", true)`, `structuralStopwords["per"]=false`. **§3 TRIPWIRES — ALL FIVE
+PROVEN BY RUN, third consecutive pass:** #1 seal-fails-closed on the shipped family's refusal direction
+(`L23j` 1/1, `L23m` 3/3, `L23n` 2/2, `L23p` 2/2, `GPT[a-f]` 6/6, `GOpE` 1/1) — EPHEMERAL twins **1 ran / 3
+skipped**, screen LOCKED, *a SKIP is not a pass* · #2 **PASS 0.303s** · #3 **PASS 2.029s** · #4 surface +
+EFFECT with counts · #5 loopback traversal with count. `just tripwire` exit **0**, run ALONE deliberately
+(`REPORT-24GROUND-P19` HOLE 3 measures it flaking under load with the words *"a load-bearing property
+regressed"*). **§4b:** `docs/00` re-read FROM THE FILE first — summary and file agree (three verbs;
+*"everything else exists to make those three trustworthy"*), **no prover self-drift**; `G-DET` and
+`24GROUND-P21` both intent-CONVERGENT, reaching `docs/00:47` with no intermediate link; no OPERATOR row,
+`24INTENT-Q7`/`24META-P2` not re-filed. **PROBE CLASSES:** (0) grep the ledger and log for the SITE not the
+id, before probing [pass 164's law, obeyed — it is what told me `24GROUND-P13` is the class STRING's case
+axis and not this one] · (1) ⭐ **VARY AN AXIS THE GATE'S AUTHORING RULE HAS NO SUBSTITUTION POINT FOR**
+[NEW — the class that found it: §3 freezes one template/one substitution point, and the point is always a
+WORD] · (2) ⭐ **TAKE A BUILDER'S DECLARED HOLE AND MEASURE ITS REACH INSTEAD OF ITS EXISTENCE** [NEW — an
+honest HOLE is a gift and a trap: its witnesses become the reviewer's arms] · (3) a census over the whole
+grid with the DIRECTION counted separately, not a pass/fail · (4) the three-tree differential, each pinned to
+an explicit sha · (5) instrument the two rules separately to see which one fired [without it I file one
+mechanism where there are two] · (6) drive the product's own ASSEMBLER, not just the predicate · (7) the
+tokeniser-consistency census over the whole file — the builder's own law turned back on the file it was
+learned in · (8) comment-vs-code verification · (9) corpus-reachability census · (10) tripwire re-execution
+5/5 including the two the recipe parks, and the §4b self-check. **NOT RUN (gap visible):** tree-wide `just
+mutants` / `just gates` (carried, `24GATE-P1`/`P2`); the EPHEMERAL seal twins (SE entitlement, screen
+locked); no LIVE model draw and no end-to-end `/v1/ask` — the `cmd/scd/attribute.go` door was READ, and that
+is an argument, recorded as one; no ingest of a title-cased document; **no injection probe against this veto
+for a THIRD consecutive pass**; non-ASCII case forms reasoned (`:688`'s trim set is ASCII-only, `len==1` is a
+BYTE test) but **unmeasured, not cleared**. Detail: `AUDIT-FINDINGS-2026-08-15-PROVER165.md`.

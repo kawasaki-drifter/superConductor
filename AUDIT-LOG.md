@@ -4727,3 +4727,72 @@ from 167, unconfirmed twice now); `G-NCT`'s 5 mutants not independently re-run t
 whether any dashboard/coverage consumer counts `G-SWS`'s new `t.Skip` as a pass; no injection probe beyond the
 standing negation-encoding axis (the gap named every pass since 163 continues).
 Detail: `AUDIT-FINDINGS-2026-08-15-PROVER168.md`.
+
+## 2026-08-15 — PROVER PASS 169 (out-of-loop falsifier) at `833b48dc2` (previous pass: 168 at `8b1ad83dc`)
+
+**Units since:** `24LEDGER-P3` built and ACCEPTED (`gates/citation-routing` `G-CIT-j`, `REVIEW-r140`/`r141`) —
+`scripts/citations.sh` resolves against the closed two-file ledger set. `24GROUND-P23` built and ACCEPTED
+(`gates/grounding-segmentation`, `G-SEG`, `REVIEW-r141`) — `api/grounding/support.go` splits a chunk's facts on
+the LINE axis, closing the bullet-list recombination pass 167 filed. `24INTENT-Q8` recorded (operator ruling,
+not a unit). `c5f8b3829` (never-background-the-mutant-sweep, process hygiene, not a unit).
+
+**Two rows filed: `24LEDGER-P4` (HIGH, REVIEWER lane) and `24GROUND-P25` (MED, REVIEWER lane).**
+
+**`24LEDGER-P4` — ⭐⭐ THE FIX FOR THE GHOST-ID CITATION TRAP REPRODUCED THE SAME TRAP, IN THE FILE THAT
+DESCRIBES THE FIX.** The ordinary per-pass tripwire re-verification (not a targeted probe) is what found this,
+same as `24LEDGER-P3` at pass 168. `REVIEW-r141`'s own §2 narrates fixing `REVIEW-r140:22`'s stray `24CIT-P60`
+citation by rewording it — and then re-quotes the literal token three more times, unreworded, while explaining
+that fix (`REVIEW-r141.md:76,88,138`). MEASURED, live tree, HEAD `833b48dc2`, clean clone: `sh
+scripts/citations.sh --check` → `violations=3`, naming exactly those three lines; `go test -tags gate -run
+TestG09_CitedFindingIdsHaveLedgerRows ./gates/D0/...` → FAIL; `just tripwire` aborts on the citation census
+before printing the deterministic block. Bypassing that abort (disposable `/tmp` copy only, pass 168's method)
+confirms all 5 product tripwires GREEN by direct run and isolates the one deterministic-block red to
+`finding-routing-integrity`. Graded HIGH matching `P3`'s own reasoning (a governance regression that currently
+reds `just tripwire`/`just gates` tree-wide until fixed), though the remediation is a reword, not a CONTRACT.
+
+**`24GROUND-P25` — ⭐⭐ A BARE-NUMBER LIST STILL RECOMBINES ACROSS LINES; `G-SEG`'S OWN AUTHORING RULE NEVER
+VARIES THE AXIS THAT LETS IT.** Probed the axis `24GROUND-P23`'s own family generator has no substitution point
+for (every `G-SEG` family fixes its value phrase to carry a unit — CONTRACT §3), the same law as passes 165
+(case), 166 (count) and 167 (line break) applied to `24GROUND-P23`'s own new code. `splitLines`' `endsMidValue`
+guard, built to protect a value awaiting its unit across a wrap, cannot tell that shape apart from a list item
+whose value genuinely has no unit (a count, a revision, an index) — both end in a bare digit run — so the merge
+`P23` was built to stop reappears for that sub-case, and condition (3)'s bigram-SET check is satisfied by two
+edges from two different list items' shared trailing word instead of one real path. MEASURED, `ChunkBacksClaim`
+called directly, reusing `G-SEG`'s own four domains: `"- Primary pump count: 4\n- Backup pump count:
+12"` ⊢ `"Primary pump count: 12"` → **ADMITTED, REACH 8/8** across all four families × {bulleted, plain} — the
+identical reach count `G-SEG-a`'s own table reports for the defect it fixes. Controls: punctuated twin refuses;
+each line's own flat claim still admits (floor intact); a bare-number item flanked by unit-bearing neighbours
+(mid-list) refuses (cleared for that shape, not exhaustively swept). No fixture anywhere under `gates/` feeds
+`ChunkBacksClaim` this shape today. Graded MED (narrower reach than `P23`'s "any bullet list" — needs a shared
+trailing word across two bare-number items), same IMMUTABLE violation, same served door.
+
+**§3 TRIPWIRES — ALL FIVE PROVEN BY RUN, seventh consecutive pass.** #1 seal family GREEN (persistent lines
+1/1, 3/3, 2/2; EPHEMERAL twins signed and RUN this pass, 4/4 green) · **#2 sandbox-denies-network, direct RUN,
+`PASS 0.09s`** · **#3 provenance-never-launders, LIVE tier half, direct RUN, `PASS 1.61s`** · #4 append-only
+surface AND effect GREEN · #5 no-unauthenticated-file-read GREEN. `just tripwire` aborts on `24LEDGER-P4`'s
+citation red before printing the deterministic block; bypassed (disposable copy) to confirm all five directly.
+Seventh consecutive pass #2/#3 are green by direct run despite the target's own "unreachable-per-round" label —
+a seventh data point for `24META-P2`; nothing re-filed.
+
+**§5 WHAT I GOT WRONG.** My first `24GROUND-P25` reach fixture used a qualifier (`"Primary pump count
+(secondary): 12"`) that broke the exact adjacency the bigram-set gap needs, and measured 0/8 — nearly written
+up as "narrower than expected" before rereading the trace, rebuilding without the qualifier, and re-measuring
+8/8. A reach number from a hand-built fixture is a claim about that fixture until it is re-derived from the
+mechanism's own trace and re-run.
+
+**PROBE CLASSES:** (1) ⭐ the ordinary per-pass tripwire re-verification, not a targeted probe, surfaced
+`24LEDGER-P4` — same class as pass 168, firing again one round later against a file that did not exist yet
+then. (2) ⭐ probe the axis an accepted unit's OWN authoring rule never varies — `G-SEG`'s family generator
+fixes every value to carry a unit; the hole sits on exactly the sub-case that forecloses. (3) reuse the unit's
+own vocabulary and family shape so a reach number is directly comparable to the CONTRACT's own table. (4) drive
+`ChunkBacksClaim` directly, this arc's established served-door proxy. (5) run the punctuated control and the
+admit floor alongside every new-hole probe. (6) bypass `just tripwire`'s citation-gate abort in a disposable,
+uncommitted copy to reach the deterministic block. (7) tripwire re-execution 7/7, both directly and via the
+deterministic block.
+**NOT RUN (gap visible):** no injection probe against the grounding veto for a SEVENTH consecutive pass — the
+longest-standing gap in this pass's own coverage; no live model draw / end-to-end `/v1/ask` for either finding
+(both observe `ChunkBacksClaim` directly, this arc's established practice); tree-wide `just mutants`/
+`--apply-all` not run (carried, `24GATE-P1`/`P2`); mid-list bare-number cases probed by hand-trace and one
+control, not exhaustively swept across list length/position; `24GROUND-P24` (U+2019 gap) re-confirmed present
+and still unrouted per `24INTENT-Q8`, not independently re-measured.
+Detail: `AUDIT-FINDINGS-2026-08-15-PROVER169.md`.

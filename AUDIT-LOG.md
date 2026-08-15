@@ -4575,3 +4575,85 @@ exceeded the run budget); EPHEMERAL seal twins; no LIVE model draw and no end-to
 document carrying the construct; **no injection probe against this veto for a FOURTH consecutive pass**;
 `frameOperatorsIn`'s subset test (an ADDED attribution operator past coverage) reasoned but **unmeasured, not
 cleared**. Detail: `AUDIT-FINDINGS-2026-08-15-PROVER166.md`.
+
+## 2026-08-15 — PROVER PASS 167 (out-of-loop falsifier) at `01c0395ef` (previous pass: 166 at `f2a64f2e7`)
+
+**Units since: `24GROUND-P21` accepted (r138), `24GROUND-P22` gated `G-NCT` (`980fd65b8`) and built 4/4
+(`3ade7b84d`) — the latter being this prover's own pass-166 finding.**
+**One row filed: `24GROUND-P23` (HIGH, REVIEWER lane, gate-first).**
+
+**§0 — §4b SELF-CHECK, RUN FIRST.** `docs/00` re-read FROM THE FILE before judging any unit. My working
+summary of the 2026-08-13 `24GROUND-Q1` (b)-redirect **matches `:116` exactly**, including the part a
+compression sheds first — that the `ungrounded→measured` upgrade STAYS and `G-SUP`/`G-SPF` remain the bar.
+**No drift in my own compression this pass.** `24INTENT-Q8` is live, already carries `24GROUND-P22` by name,
+and is NOT re-filed.
+
+**`24GROUND-P23` — ⭐⭐ THE PER-FACT RULE IS PER-FULL-STOP, AND THE PRODUCT'S OWN INGESTER EMITS FACTS
+SEPARATED BY NEWLINES.** `24GROUND-P9` is ACCEPTED and `support.go:43-51` states its property outright —
+*"ONE chunk states SEVERAL facts … pooling … is what let a claim RECOMBINE two different facts — 'valve A's
+subject with valve B's number' … a `measured`, cited fabrication"*. The mechanism that delimits a fact is
+`splitSentences`: **a `.`, `!` or `?` followed by whitespace, and nothing else.** Whether a document has full
+stops is a fact about its TYPOGRAPHY, not about how many facts it states — `24GROUND-P21`'s category error
+(`docs/00:44`) one condition lower down, except that here it decides **where one fact ENDS**. ⭐ **THE WITNESS
+CHUNKS ARE `ingestion.ingest._chunk`'s VERBATIM OUTPUT** over an ordinary `.md` document (`_TEXT_EXTS`
+includes `.md`; `_chunk` splits on BLANK lines only, `re.split(r"\n\s*\n")`, internal newlines verbatim):
+`'- Valve A opens at 300 psi\n- Valve B opens at 900 psi'` is ONE chunk, ONE "sentence" to the veto, and
+**backs `"Valve A opens at 900 psi"`**. **SERVED** through `AssembleAnswer` → `keptCitations` →
+`backing.backs`: `class=measured`, `Citations:["corpus-1"]`; the CONTROL — same facts, same words, same order,
+WITH full stops — serves `ungrounded`, citation dropped. **REACH TOTAL: 2,304/2,304 fabrications ADMITTED as a
+list vs 0/2,304 as sentences, with the admit floor 2304/2304 on BOTH** — so neither degenerate, and nothing
+else in the product reds. ⭐ **AND ITS CONVERSE IS A ROW** (r137's law, applied to my own finding): the frame
+conditions pooled across lines get STRICTER — an attribution on one LINE refuses a flat assertion on another.
+One defect, false ADMIT at (1)-(3) and false REFUSE at (4)-(6). **Graded DOWN by my own runs: NOT a
+regression** (a worktree pinned to `f2a64f2e7` returns identical verdicts on every row — `P22` neither caused
+it nor claimed to reach it) **and the shipped fixture corpus cannot witness it** (4 of its 8 chunks are
+multi-line, but all are soft-wrapped prose / a numbered step list whose every line ends in a full stop — it
+has the SHAPE and not the PROPERTY, which is how it passed four rounds of eyes).
+
+⭐⭐ **WHY NO ARM SEES IT — MEASURED, NOT ARGUED. I instrumented the veto in a pinned clone and ran the ENTIRE
+gate suite: 539 calls to `ChunkBacksClaim`, 201 distinct chunk strings, 0 CARRYING A NEWLINE.** Every fixture
+in the fifteen gate packages consulting it is a single-line prose sentence ending in a full stop. **A mutant
+edits the PRODUCT; the chunk strings are frozen in the GATES** — so the LINE BREAK is an axis with no
+substitution point in any authoring rule in the arc, the same class as pass 165's CASE and 166's COUNT.
+
+**CLEARED, recorded so they are not re-run blind.** ⭐ **THE `P22` FIX'S OWN NEW SURFACE IS SOUND FOR A REASON
+WORTH KEEPING:** `negationCount`'s `n't` suffix and trim cutset are ASCII-only and a U+2019 corpus defeats
+them, but it buys **no** false ADMIT (5 of 6 rows refused) — an unrecognised marker becomes a CONTENT TOKEN
+and is caught by coverage if added, by adjacency if dropped. The one exception needs a single-token claim (no
+bigram, by design) — recorded, NOT routed. `P22`'s monotonicity claim **survives at the SERVED door**, not
+just at the predicate. Markdown TABLE chunks are refused in all three rows including the floor — over-refusal,
+not fabrication, named so it is not mistaken for the list result.
+
+**§3 TRIPWIRES — ALL FIVE PROVEN BY RUN, fifth consecutive pass.** #1 seal family green with printed counts
+(EPHEMERAL SE twins NOT run — *a SKIP is not a pass*) · **#2 sandbox-denies-network RUN, `ok 0.349s`** ·
+**#3 provenance-never-launders, LIVE tier half RUN, `ok 2.201s`** · #4 append-only surface AND effect ·
+#5 loopback traversal. `just tripwire` exit **0**, run ALONE deliberately. **#2 and #3 are printed under
+"unreachable-per-round" and are green by run for the fifth pass running — a fifth data point for `24META-P2`;
+nothing re-filed.**
+
+**§5 WHAT I GOT WRONG.** 🚨 **I HAD A FINDING HALF-DRAFTED FROM A HAND-TRACE AND THE RUN REFUSED IT** — "U+2019
+defeats `negationCount`, therefore a false ADMIT" was wrong because I had not noticed the unrecognised marker
+becomes a content token and defends the gap in both directions. *A verdict I reasoned to but did not execute
+is READ, not RUN*, and it caught me on the axis I was most confident about; it is now a CLEARED row, which is
+the more useful disposition. 🚨 **MY FIRST "NO ARM SEES IT" CENSUS WAS STATIC AND WORTHLESS** — 228 hits over
+`gates/` source, essentially all `t.Fatalf` prose. **A census over SOURCE answers a question about source; the
+question was about what the veto is ASKED.** It became a measurement only when instrumented. 🚨 **I started to
+write the reach number from six hand-written rows** before generating the family — six rows chosen by the
+person who predicted the result is not a reach measurement.
+
+**PROBE CLASSES:** (1) ⭐ **probe the SEGMENTATION, not the predicate — take the granularity an accepted unit
+CLAIMS and ask what mechanism actually delimits it** [NEW] · (2) ⭐ **vary the LINE BREAK, an axis with no
+substitution point in any authoring rule in the arc** [NEW] · (3) ⭐ **drive the REAL producer, not a
+hand-made string — the witness chunks are `_chunk`'s verbatim output, so reachability is measured** [NEW] ·
+(4) ⭐ **instrument the product and census what it is ASKED, not what its gates CONTAIN** [NEW] · (5) two-tree
+differential, each pinned to an explicit sha, to separate defect from regression · (6) both directions of one
+defect, the converse as its own row · (7) the admit floor as a control on my own reach number · (8) drive the
+served door, never only the predicate · (9) monotonicity of an accepted fix at the CONSUMER, not at the
+function the builder measured · (10) tripwire re-execution 5/5 including the two the recipe parks, and the
+§4b self-check BEFORE the units.
+**NOT RUN (gap visible):** **no injection probe against this veto for a FIFTH consecutive pass — now the
+longest-standing hole in my own coverage**; no LIVE model draw and no end-to-end `/v1/ask`; no full
+ingest→embed→retrieve run (the embedder is a LIVE lane — `_chunk` driven alone); tree-wide `just mutants` /
+`--apply-all` NOT run (carried, `24GATE-P1`/`P2`); EPHEMERAL seal twins; Docling's actual table output
+unmeasured (the `.md` path needs no such assumption and is what the finding rests on).
+Detail: `AUDIT-FINDINGS-2026-08-15-PROVER167.md`.

@@ -1,0 +1,96 @@
+# Meaning-aware grounding veto — design
+
+Settled 2026-08-15 (operator + Claude, interactive). The buildable form of the `24GROUND-Q1` (b)-redirect
+(`docs/00:116`). Source for the build units below; each unit's gate is authored from its property here.
+
+## Problem (the (b)-redirect)
+
+The support veto must be MEANING-AWARE, not lexical. The lexical axis's two walls — over-admit (recombination)
+and over-refuse (paraphrase) — are coupled through the bigram signal, so no lexical setting reaches `:47`'s
+immutable zero. Measured (POC 2026-08-15, 19 cases): the patched lexical `ChunkBacksClaim` catches every
+recombination (0 Wall-A leaks) but over-refuses every paraphrase (5/5 Wall-B). The redirect replaces the
+per-sentence lexical decision with an entailment check the air-gap can host.
+
+## POC result — the go/no-go (2026-08-15)
+
+Small NLI cross-encoder (`cross-encoder/nli-deberta-v3-small`, 140 MB, threshold 0.5, no tuning), per-sentence
+OR: **18/19 vs lexical 14/19**. Admitted all 5 paraphrases (0 Wall-B over-refusals), kept every Wall-A refusal
+(negation, wrong-number, wrong-entity, inverted, four recombinations). The single miss was a NUMERIC-boundary
+case ("at 300" vs "above 300") — which validates the deterministic numeric guard, not the model. Domain gap
+small; deterministic. Verdict: GO. Eval set: `docs/design/veto-eval-set.json`.
+
+## Decisions (settled)
+
+1. **Seam:** a `Veto` struct/method holding an injected `Entailer` + threshold — injectability, ctx, fail-closed.
+2. **Combination:** a sentence backs a claim iff `numericGuard` AND `Entailer` label == Entailment ≥ threshold;
+   the chunk backs the claim iff SOME sentence backs it AND NO sentence contradicts it (stricter contradiction
+   guard — safety).
+3. **Numeric guard v1:** value+unit exact-match; comparison relations (at/above/below/exceeds/at-least) the
+   immediate follow-on.
+4. **No fast-path in v1:** uniform — always call the model. Per-answer call count is small; simpler to gate.
+
+## The seam
+
+```go
+type Label int // Neutral, Entailment, Contradiction
+
+// Entailer is the meaning-aware seam: a DETERMINISTIC classifier (no sampling). The product owns the veto
+// decision; the Entailer only scores. err lets the veto FAIL CLOSED when the model cannot run.
+type Entailer interface {
+    Entails(ctx context.Context, premise, hypothesis string) (Label, float64, error)
+}
+
+type Veto struct {
+    Entailer  Entailer
+    Threshold float64 // pinned, calibrated, refuse-biased
+}
+func (v Veto) ChunkBacksClaim(ctx context.Context, chunkText, claim string) bool
+```
+
+Constructed once at provisioning against the loadout's NLI specialist. Call sites `cmd/scd/attribute.go:62`
+and `services/agent/backing.go:96` take the `Veto`. Entailer error → the sentence does NOT back the claim
+(under-claim, never over-claim — `docs/00:115`).
+
+## Numeric guard (deterministic, product-side — never in the Entailer)
+
+Extract `(value, unit, relation)` tuples from claim and sentence; the claim's numeric assertions must be
+entailed by the sentence's. v1 = value+unit exact (300 vs 3000 refuses). v2 = comparison relations (`at`=EQ,
+`above`/`over`/`exceeds`=GT, `below`/`under`=LT, `at least`=GE, `at most`=LE); EQ does not entail GT, so the
+POC's `a-above` miss refuses. The model is never asked to be right about numbers.
+
+## Threshold
+
+A pinned deterministic constant, calibrated against the must-pass bar (G-SUP/G-SPF) and the coupling set
+(paraphrases admit, recombinations refuse), biased toward refuse on ambiguity. Governance-sensitive — a mutant
+that moves it reds a gate.
+
+## Gating (two layers, deliberately split)
+
+- **Orchestration gates** inject a STUB `Entailer` with deterministic fixtures and test the veto's logic —
+  per-sentence OR, numeric guard, threshold, contradiction guard, fail-closed — with NO model, fully
+  deterministic and mutant-certifiable. G-VCV verifies reach (every measured+cited claim runs the veto).
+- **One on-box accuracy eval** gates the REAL specialist against the acceptance + coupling set at the pinned
+  threshold. The model-accuracy question is quarantined to that single labelled eval.
+
+## Loadout
+
+`Entailer` impl = the NLI cross-encoder — always-resident, OFF-GPU (ANE/CPU, cross-encoder-shaped like
+`rerank`), `entail`/`guard`-class, ~140–440 MB, gated by the loadout assembler at provisioning.
+
+## Build units (gate-first)
+
+- **U1 — the seam.** `Entailer` interface + `Veto` struct + inject at both call sites. GATE: identical veto
+  behaviour with a lexical-stub `Entailer` (pure refactor, no behaviour change).
+- **U2 — numeric guard.** Deterministic value+unit (then relations). GATE: numeric cases (300/3000, at/above)
+  refuse regardless of the `Entailer`'s label.
+- **U3 — the decision.** Per-sentence entailment + threshold + fail-closed + stricter contradiction guard.
+  GATE (stub Entailer): the 19-case set decided correctly by the orchestration; Entailer-error → refuse.
+- **U4 — the specialist.** NLI cross-encoder in the loadout + the on-box accuracy eval. GATE: the real
+  specialist clears the acceptance + coupling set at the pinned threshold; assembler admits it within budget.
+- **U5 — retire the axis.** Delete lexical `sentenceBacksClaim` + the P16–P25 patches; revive G-SWS. GATE:
+  the retired code is gone and G-SWS greens under the new veto (the skip's revival condition).
+
+## Acceptance bar / eval set
+
+`docs/design/veto-eval-set.json` — 19 cases (12 G-SUP/G-SPF acceptance + 7 coupling). To be grown with more
+adversarial Wall-A cases and domain variety before U4. This is the calibration set and the U4 accuracy gate.

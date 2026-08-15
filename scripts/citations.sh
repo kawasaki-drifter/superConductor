@@ -77,9 +77,10 @@ if [ ! -d "${root}" ]; then
 fi
 root=$(CDPATH= cd -- "${root}" && pwd)
 
-# THE WINDOW — identical to `G0.9`'s, deliberately. Two exclusions, both narrow: `AUDIT-*` is where an
-# out-of-loop pass FILES ids before the operator routes them, and the ledger's own row bodies
-# cross-reference other rows, so scanning it would make every citation self-satisfying.
+# THE WINDOW — identical to `G0.9`'s, deliberately. Three exclusions, all narrow: `AUDIT-*` is where an
+# out-of-loop pass FILES ids before the operator routes them, and both declared ledger files' own row
+# bodies cross-reference other rows (24LEDGER-P3: the archived ledger's rows cite other ids in their text
+# same as the live one's), so scanning either would make every citation self-satisfying.
 #
 # The census reads the whole tree, so the walk is the mechanism most able to report success over nothing:
 # the anti-vacuity floors below (50 ledger rows, 20 distinct cited ids) are what make its silence mean
@@ -93,11 +94,12 @@ find "${root}" \
     \( -name '*.md' -o -name '*.go' -o -name '*.sh' -o -name '*.json' -o -name '*.txt' \
     -o -name '*.yaml' -o -name '*.yml' -o -name '*.swift' -o -name '*.gate' -o -name '*.plist' \
     -o -name justfile \) \
-    ! -name 'AUDIT-*' ! -name 'OPEN-FINDINGS.md' \
+    ! -name 'AUDIT-*' ! -name 'OPEN-FINDINGS.md' ! -name 'OPEN-FINDINGS-ARCHIVE.md' \
     -print |
     awk \
         -v root="${root}" \
         -v ledger="${root}/OPEN-FINDINGS.md" \
+        -v ledgerarchive="${root}/OPEN-FINDINGS-ARCHIVE.md" \
         -v control="${root}/gates/D0/g09_finding_routing_test.go" '
 # ------------------------------------------------------------------------------------------------
 # The id shape is `G0.9`s, character for character. The two scanners must not drift into recognising
@@ -212,6 +214,29 @@ function emit(class, id, rel, line) {
     OUT[++nout] = class " " id " " rel ":" line
 }
 
+# parseLedgerFile reads ONE ledger file, if it opens, and adds its rows to the shared `rows` set and
+# `nrows` count. Returns 1 if the file opened (even if empty), 0 if it could not be opened — the caller
+# sums this over the CLOSED file set so "fatal" means "neither could be opened", not "one was empty".
+function parseLedgerFile(file,   line, r, s, p) {
+    r = (getline line < file)
+    if (r < 0) return 0
+    while (r > 0) {
+        if (substr(line, 1, 1) == "|") {
+            s = substr(line, 2)
+            p = index(s, "|")
+            if (p > 0) s = substr(s, 1, p - 1)
+            gsub(/[ \t`*]/, "", s)
+            if (s ~ ("^" IDRE "$") && !(s in rows)) {
+                rows[s] = 1
+                nrows++
+            }
+        }
+        r = (getline line < file)
+    }
+    close(file)
+    return 1
+}
+
 # ------------------------------------------------------------------------------------------------
 BEGIN {
     IDRE = "2[0-9][A-Z][A-Z0-9]{1,9}-(P|Q|F|M)[0-9]+[A-Z]?"
@@ -224,27 +249,21 @@ BEGIN {
     nknown = 0; nknownsites = 0; maxknown = -1
     bad = ""
 
-    # --- the ledger. A ROW is the first `|`-delimited cell of a `|` line. Presence anywhere in the file
-    # --- is NOT a row: at the commit that filed 24LEDGER-P1, `grep -c` answered 2 for an id with no row,
-    # --- because the new rows MENTION the unrouted ids in their bodies.
-    r = (getline line < ledger)
-    if (r < 0) {
-        bad = "the ledger OPEN-FINDINGS.md is unreadable or absent under this root — it is the only thing that routes a finding to a lane, and its absence is not `everything is fine`"
+    # --- the ledger — the CLOSED set {OPEN-FINDINGS.md, OPEN-FINDINGS-ARCHIVE.md}, mirroring the
+    # --- `ledgerFileNames` closed set in gates/D0/g09_finding_routing_test.go exactly (24LEDGER-P3:
+    # --- `4b2308487` split 155 settled rows into the archive and this census still resolved against one
+    # --- hard-coded name). A ROW is the first `|`-delimited cell of a `|` line. Presence anywhere in the
+    # --- file is NOT a row: at the commit that filed 24LEDGER-P1, `grep -c` answered 2 for an id with no
+    # --- row, because the new rows MENTION the unrouted ids in their bodies.
+    #
+    # A missing file is skipped, not fatal — OPEN-FINDINGS-ARCHIVE.md did not exist before `4b2308487`.
+    # Fatal only when NEITHER can be opened: one of them is the only thing that routes a finding to a lane.
+    nfound = 0
+    nfound += parseLedgerFile(ledger)
+    nfound += parseLedgerFile(ledgerarchive)
+    if (nfound == 0) {
+        bad = "neither OPEN-FINDINGS.md nor OPEN-FINDINGS-ARCHIVE.md is readable under this root — one of them is the only thing that routes a finding to a lane, and their combined absence is not `everything is fine`"
     }
-    while (r > 0) {
-        if (substr(line, 1, 1) == "|") {
-            s = substr(line, 2)
-            p = index(s, "|")
-            if (p > 0) s = substr(s, 1, p - 1)
-            gsub(/[ \t`*]/, "", s)
-            if (s ~ ("^" IDRE "$") && !(s in rows)) {
-                rows[s] = 1
-                nrows++
-            }
-        }
-        r = (getline line < ledger)
-    }
-    close(ledger)
 
     # --- the backlog, read from the EXAM and never kept here. See the header. An absent control (every
     # --- constructed fixture) means NO exemptions, which is the strict direction; a control that stops
@@ -343,7 +362,7 @@ END {
         exit 2
     }
     if (nrows < MINROWS) {
-        print "CENSUS: CANNOT ANSWER — only " nrows " ledger row id(s) parsed out of OPEN-FINDINGS.md, floor " MINROWS ". A parser that reads no rows reports EVERY citation unrouted; one that reads them wrongly reports none. Either way it is not observing, and the second failure is silent."
+        print "CENSUS: CANNOT ANSWER — only " nrows " ledger row id(s) parsed out of {OPEN-FINDINGS.md, OPEN-FINDINGS-ARCHIVE.md}, floor " MINROWS ". A parser that reads no rows reports EVERY citation unrouted; one that reads them wrongly reports none. Either way it is not observing, and the second failure is silent."
         exit 2
     }
     for (id in cited) {

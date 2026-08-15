@@ -122,7 +122,19 @@ Each cited id, at each site, is exactly one of:
 | `DECLARED` | no row, and a well-formed declaration covers this site — no violation |
 | `UNROUTED` | no row, and no declaration covers this site |
 | `COLLIDES` | a well-formed declaration covers this site **and** a ledger row of that id exists |
-| `MALFORMED` | a `PROSPECTIVE:` marker that is not a well-formed declaration (missing id, missing separator, subject under 24 bytes, subject under 4 words) |
+| `MALFORMED` | a `PROSPECTIVE:` marker **naming an id-shaped token** that is not a well-formed declaration (missing separator, subject under 24 bytes, subject under 4 words) |
+
+> **`missing id` was in that list at r133 and is struck at r134** — the builder implemented the rest literally,
+> measured the consequence, and declared it (`REPORT-24TRIP-P20` Deviation 2). A marker with no id-shaped token
+> after it reads as *nothing this census can judge*, not as `MALFORMED`. **The frozen text contradicted itself:**
+> §2's worked example is deliberately **not** id-shaped, for the reason §2 states, and under the literal reading
+> that example and `G0.9`'s own remedy string — **the two artefacts in the tree that TEACH the form** — are
+> violations. Measured at HEAD: 30 `PROSPECTIVE:` occurrences tree-wide, **not one carrying an id-shaped token**;
+> every one is an assembled Go string, a placeholder, or prose about the mechanism. **What it costs is a
+> diagnosis, not a detection:** a citer who writes the marker and forgets the id still gets a red, because the
+> citation it was meant to cover is `UNROUTED` at its own line — the census just does not name the marker as the
+> reason. **What it buys is that this mechanism can be written about in the tree it governs**, which is
+> load-bearing for every `REVIEW-*`, `REPORT-*` and mutant that will ever discuss it.
 
 **Output.** Zero or more violation lines on stdout, then exactly one summary line:
 
@@ -130,6 +142,19 @@ Each cited id, at each site, is exactly one of:
 <CLASS> <ID> <path-relative-to-root>:<line>
 CENSUS: cited=<n> resolving=<r> declared=<d> violations=<v>
 ```
+
+**The four counts, defined at r134 because r133 left them undefined and two of them are PINNED BY ARMS** —
+`G-CIT-d` requires `declared == 1` where one declaration covers two citation sites, and `G-CIT-g` requires
+`declared == 9` over nine one-declaration files, so `declared` **cannot** be a count of covered sites. The gate
+decided this by accident; it is written down now so a later reader does not read a green as evidence of
+something else (builder HOLE 3, and the reading is the builder's):
+
+| count | is |
+|---|---|
+| `cited` | **distinct ids** cited anywhere under the root — the same unit as the `20` floor below (*"fewer than 20 **distinct** ids"*) |
+| `resolving` | **distinct ids** of those that have a ledger row |
+| `declared` | **well-formed declarations**, not sites they cover and not ids |
+| `violations` | **violation LINES** — one per `(site, id)` reported above |
 
 **Exit.** `0` iff `v == 0`. `1` iff `v > 0`. **`2` if the census cannot answer** — and on `2` it must print
 `CENSUS: CANNOT ANSWER — <reason>` and **must not** print a summary line.
@@ -222,7 +247,8 @@ this unit can certify an arm by editing `gates/citation-routing/`. `scripts/muta
 mutation of the unit under certification (rc 3, measured at `REVIEW-r132` §2). Every mutant above patches
 `scripts/citations.sh` or the `justfile`.
 
-**WHAT WAS RECORDED, r134, verbatim from the pass** (11 mutants; `--apply-all` transcript in `REVIEW-r134`):
+**WHAT WAS RECORDED, r134** (**12** mutants — the r134 gates commit message says eleven and miscounts the third
+`gcit-i-*`; `--apply-all` transcript verbatim in `REVIEW-r134` §2):
 mutant 1 → `gcit-e-the-declaration-licenses-the-whole-file`; 2 → `gcit-c-a-declared-id-with-a-row-simply-resolves`;
 3 → `gcit-d-any-marker-with-an-id-declares`; 4 → `gcit-g-the-marker-is-matched-case-insensitively` (loosen)
 **and** `gcit-g-only-the-em-dash-separates` (tighten); 5 → `gcit-f-the-cited-id-floor-is-dropped` **and**
@@ -238,9 +264,24 @@ clause, and neither reaches the other's; 7 → the three `gcit-i-*` above.
 
 | date | change | reason |
 |---|---|---|
+| 2026-08-15 (r134) | **§3 CORRECTED IN TWO PLACES, NEITHER OF WHICH CHANGES A SINGLE ARM.** (a) `missing id` struck from the `MALFORMED` cases, with the argument in the block quote there — the frozen text contradicted §2's own worked example, and the builder measured it rather than taking it silently. (b) The four summary counts DEFINED — r133 shipped them undefined while freezing two of them in arms, so the gate decided a definition by accident and a later reader could reasonably have picked site counts for all four. Both are the reviewer's errors, recorded in `REVIEW-r134` §6. |
 | 2026-08-15 (r134) | **`G-CIT-i` ADDED AT ACCEPTANCE**, with §5 mutant 7. **This is a frozen-gate edit and it is weaker evidence than the eight arms above it**, which were authored against no implementation; this one was written after reading `scripts/citations.sh`, and `docs/03` §4 permits that only where the acceptance itself exposed a hole. It did. The census ships a **sixth verdict path the contract has no slot for**: an exemption read out of `gates/D0/g09_finding_routing_test.go`. The builder declared it (`REPORT-24TRIP-P20` Deviation 1 / HOLE 1) rather than leaving it to be found, and its shape is right — *defer to the exam's list, keep none of your own*, so growing the exemption stays a `gates/` edit. **The hole is that nothing observed it: all eight frozen arms drive a tree with no `gates/D0/` in it, so the exemption set is EMPTY in every one of them and a parse of arbitrary width would leave them all green.** Measured: the widened-parse mutant reds `G-CIT-i` alone. The arm freezes the property, NOT the implementation's shape — read-and-announce, mention-is-not-declaration, refuse-past-the-ceiling. |
 | 2026-08-15 (r133) | unit authored, gate-first, RED at HEAD | `24TRIP-P20`, five rounds `OPEN`. `REVIEW-r132` §5 designed the form and stopped at a stated blocker — *"the gate is not RED at authoring"* — having framed the property as an extension to `G0.9`, which lives under `gates/` and therefore has no builder lane. Re-framed here: **the census is a builder-owned artefact and the gate is red because it does not exist**, which is the ordinary gate-first shape and needs no method exception. `REVIEW-r132` §5's two resolutions (a: accept a green-at-authoring gate; b: re-scope to the pre-commit sibling) are both declined — (a) is unnecessary under this framing and (b) collides with `24EXAM-P9`. |
 
 ## 7. Findings receptacle
 
-*(none yet)*
+**r134 — `gates/D0` `G0.7` IS RED AT HEAD, AND `G0.3c` IS RED CARRYING IT. Builder lane, one word.**
+Bisected: `d70e73d3` (r133) 0 → `19bf8fa3` (the landing) 1. The tripwire's census abort prints
+`echo "  CANNOT ANSWER (exit 2) — the census could not observe; a summary it cannot make is not green."`
+inside the recipe's **executed block**, and `G0.7` forbids a hand-printed line there that claims `green` —
+*a green claim not made by the observer is a forged observation, glyph or no glyph.* The line is a help
+text and its sentence is a NEGATION, so this is a false positive of `G0.7`; it is red all the same, and
+`G0.7` is frozen. **The second effect is the one that matters:** all **eight** `g07-*` mutants now report
+`INCONCLUSIVE` (their gate was already failing, so they certify nothing), which makes `G0.7` an
+**uncertified gate** and reds `G0.3c`, the meta-gate whose job is *every recorded mutant makes its gate
+RED*. **That is `24TRIP-P20`'s own shape — one line, three effects, including the disarming of the
+machinery that would certify it — reproduced by `24TRIP-P20`'s own fix.** `just tripwire` is GREEN over
+it (`G0.7` is not in the tripwire's own observed subset), which is why nothing stopped the landing.
+**Remedy is the builder's and is a rewording, not a design change** (the justfile is the builder's file and
+the reviewer may not edit it): drop the token `green` from that line — e.g. *"a summary it cannot make is
+not a pass"*. Then re-run `--apply-all gates/D0` so the eight `g07` mutants certify again.

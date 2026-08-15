@@ -71,6 +71,11 @@ For every gate in the unit, write into `gates/<unit>/mutants/`:
 sh scripts/mutants.sh --apply-all gates/<unit>
 ```
 
+**Run the sweep in the FOREGROUND, to completion — NEVER background it.** `--apply-all` (like `just mutants`)
+temp-commits each mutant and resets it in sequence. Backgrounding it (`&`, `nohup`, or "I'll wait for it to
+notify me when done") or leaving it mid-run strands `temp-mutant` commits that bury honest work, and the
+residue guard then halts the whole loop (`24EXAM-P1`/`P5`). One sweep, foreground, until it prints its verdict.
+
 **A mutant must delete the thing the gate guards, not something adjacent.** *"Would this change be a real bug
 someone could ship?"* If no, it is theatre. The best mutants are the defects from `docs/04`, reproduced.
 

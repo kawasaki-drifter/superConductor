@@ -74,6 +74,9 @@ gates:
 mutants:
     #!/usr/bin/env bash
     set -uo pipefail
+    # RUN FOREGROUND, TO COMPLETION. This temp-commits and resets each mutant in sequence; backgrounding it
+    # (& / nohup / fire-and-forget) or killing it mid-run strands temp-mutant commits that bury honest work
+    # and halt the loop on the residue guard (24EXAM-P1/P5). Let it finish and print its verdict.
     fail=0
     refused=0
     for d in $(find gates -name 'g*_*.go' -not -path '*/mutants/*' -exec dirname {} \; | sort -u); do

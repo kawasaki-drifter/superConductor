@@ -14,6 +14,8 @@ twice.
 the next unblocked item, keep going. **Never stall.** The only hard stop is a red gate, and a red gate is a
 hard stop *with a named remediation* — not a question.
 
+**Never background the mutant sweep.** `just mutants` / `--apply-all` temp-commits and resets each mutant in sequence; backgrounding it (`&`, `nohup`) or interrupting it strands `temp-mutant` residue that halts the loop (`24EXAM-P1`/`P5`) — run it foreground to completion.
+
 ## 1. Orientation
 
 ```sh

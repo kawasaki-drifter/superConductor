@@ -25,7 +25,7 @@ reviewer writes.
 
 For each unit accepted since your last pass (git will tell you — compare `AUDIT-LOG.md`'s last sha to HEAD):
 
-1. **Copy the tree** to `/tmp` and work there. Never touch the live repo except to append findings.
+1. **Copy the tree** to `/tmp` and work there. Never touch the live repo except to append findings. Any mutant sweep (`just mutants`) — even in your `/tmp` copy — runs FOREGROUND to completion, never backgrounded; an interrupted sweep leaves `temp-mutant` debris.
 2. **Read the unit's CONTRACT and its gates.** Not to trust them — to find the property they *claim* and the
    mechanism they *observe*, and then to ask: **is the observation the effect, or a proxy for it?** A gate that
    greps source, checks a mediaType constant, counts a symbol, or asserts an outcome without asserting the path

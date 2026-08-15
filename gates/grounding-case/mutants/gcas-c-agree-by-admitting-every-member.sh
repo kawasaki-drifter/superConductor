@@ -30,6 +30,15 @@
 # left in the file uncalled — which is exactly how this defect arrives in a real diff.
 #
 # Verified against CODE, never comments: both anchors are the guards' own executable lines.
+#
+# RE-AUTHORED 2026-08-15 (this pass, post-`24GROUND-P22`/`3ade7b84d`). This mutant ROTTED — not by ceasing to
+# apply, but by its own post-condition guard at the foot of the file dying MUTE: `negationParity` was
+# respelled to `negationCount` by that unit's fix, so the guard's `grep -q` found nothing, and being the
+# final statement with no `|| true`, `set -eu` killed the script before its "re-author this mutant" message
+# could print (REPORT-24GROUND-P22-builder.md §5; the trap REVIEW-r138 §3 found, one level further in — a
+# mutant can rot at a guard that ISN'T even the count form that trap names). One line respelled below; the
+# mutation itself, and every other anchor, is untouched. Re-verified by run: `-a`/`-b`/`-d`/`-e`/`-f` green,
+# `-c` RED, unchanged from REVIEW-r138 §2's measurement.
 set -eu
 s=api/grounding/support.go
 
@@ -65,7 +74,7 @@ if ! grep -q -F 'func dropsScopeAdjunct(sentence string, claimToks []string) boo
     echo "        uncalled." >&2
     exit 1
 fi
-if ! grep -q -F '	if negationParity(claim) != negationParity(chunkText) {' "${s}"; then
+if ! grep -q -F '	if negationCount(claim) != negationCount(chunkText) {' "${s}"; then
     echo "gcas-c-agree-by-admitting-every-member: condition (2) was removed as well — the mutation must" >&2
     echo "        delete the ADJUNCT guards and nothing else." >&2
     exit 1

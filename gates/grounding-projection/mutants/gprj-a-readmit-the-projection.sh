@@ -40,15 +40,24 @@
 # binding and the condition-(5) guard statement; the post-conditions assert both are gone, that both frame
 # helpers survive unused (so a RED cannot be blamed on a compile change), and that conditions (1)-(3)
 # survived.
+#
+# RE-AUTHORED 2026-08-15 (this pass, post-`24GROUND-P22`/`3ade7b84d`). This mutant ROTTED, and MUTE: the
+# `negationParity` census on the line above died at `npol="$(grep -c … )"` with no `|| true`, so `set -eu`
+# killed the script at `set` time, before this file's OWN "the veto has been reshaped — re-author this
+# mutant" message could print — the exact trap REVIEW-r138 §3 names, on the one line in this file it had not
+# yet reached. Fixed two ways: the anchor text respelled `negationParity` → `negationCount`
+# (REPORT-24GROUND-P22-builder.md §5), and `|| true` added to every count on this page per CONTRACT §5's
+# standing instruction, so a future rename dies with its message intact rather than mute. Re-verified by
+# run: `-a` RED, `-b`/`-c`/`-h`/`-w` green, unchanged from prior measurement.
 set -eu
 s=api/grounding/support.go
 
-nframe="$(grep -c 'claimFrames := frameOperatorsIn(claim)' "${s}")"
-nloop="$(grep -c 'for op := range frameOperatorsIn(chunkText) {' "${s}")"
-nadj="$(grep -c '^	if dropsFrontedAdjunct(chunkText, claimToks) {$' "${s}")"
-ncov="$(grep -c 'if !chunkSet\[t\] {' "${s}")"
-npol="$(grep -c 'if negationParity(claim) != negationParity(chunkText) {' "${s}")"
-nbig="$(grep -c 'if !chunkBigrams\[bg\] {' "${s}")"
+nframe="$(grep -c 'claimFrames := frameOperatorsIn(claim)' "${s}" || true)"
+nloop="$(grep -c 'for op := range frameOperatorsIn(chunkText) {' "${s}" || true)"
+nadj="$(grep -c '^	if dropsFrontedAdjunct(chunkText, claimToks) {$' "${s}" || true)"
+ncov="$(grep -c 'if !chunkSet\[t\] {' "${s}" || true)"
+npol="$(grep -c 'if negationCount(claim) != negationCount(chunkText) {' "${s}" || true)"
+nbig="$(grep -c 'if !chunkBigrams\[bg\] {' "${s}" || true)"
 if [ "${nframe}" -ne 1 ] || [ "${nloop}" -ne 1 ] || [ "${nadj}" -ne 1 ] || [ "${ncov}" -ne 1 ] || [ "${npol}" -ne 1 ] || [ "${nbig}" -ne 1 ]; then
     echo "gprj-a-readmit-the-projection: expected exactly one frame-parity loop, one condition-(5) guard" >&2
     echo "                              and one each of the three earlier conditions in ${s}; found" >&2
@@ -86,7 +95,7 @@ if ! grep -q 'if !chunkSet\[t\] {' "${s}"; then
     echo "                              FRAME." >&2
     exit 1
 fi
-if ! grep -q 'if negationParity(claim) != negationParity(chunkText) {' "${s}"; then
+if ! grep -q 'if negationCount(claim) != negationCount(chunkText) {' "${s}"; then
     echo "gprj-a-readmit-the-projection: condition (2) POLARITY was removed too — see above." >&2
     exit 1
 fi

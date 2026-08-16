@@ -29,6 +29,7 @@ import (
 	"path/filepath"
 	"sync/atomic"
 	"syscall"
+	"time"
 
 	"superconductor/api/envelope"
 	"superconductor/api/wire"
@@ -661,6 +662,19 @@ func main() {
 		claims, claimErr := seal.ClaimsKeychainEntitlement()
 		effectiveSECustody, custodyReason := seal.ChooseSECustody(seCustodyExplicit, *seCustody, claims, claimErr)
 		log.Printf("scd: DEK custody — %s", custodyReason)
+		// Silent-brick observability: an expired provisioning profile makes SE custody fail catastrophically
+		// on an air-gapped box. We cannot prevent every failure, but we turn it from silent into diagnosed —
+		// read the profile expiry and warn; near-expiry gives advance notice to re-provision. No profile = dev.
+		if expiry, pxerr := seal.ProvisioningProfileExpiry(); pxerr == nil {
+			switch seal.ClassifyProfileExpiry(expiry, time.Now(), 30*24*time.Hour) {
+			case seal.ProfileExpired:
+				log.Printf("scd: WARNING — provisioning profile EXPIRED on %s; Secure-Enclave custody will fail, re-provision required", expiry.Format("2006-01-02"))
+			case seal.ProfileNearExpiry:
+				log.Printf("scd: WARNING — provisioning profile expires %s; re-provision this box before then to avoid an SE-custody brick", expiry.Format("2006-01-02"))
+			}
+		} else if !errors.Is(pxerr, seal.ErrNoProfile) {
+			log.Printf("scd: could not read provisioning profile expiry: %v", pxerr)
+		}
 		store, sealed, keyHalves, perr = provisionSealedStore(storePath, *missionKeyFile, *missionID, effectiveSECustody)
 		if perr != nil {
 			// AND IF THERE IS A WAY BACK THAT KEEPS THE MISSION, THE BOX NAMES IT AS A COMMAND (24SPILL-P29,

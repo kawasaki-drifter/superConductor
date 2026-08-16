@@ -5033,3 +5033,54 @@ wrapper's effect bleed onto the OTHER, true fact in the same chunk); tree-wide `
 completed by 172, not re-attempted — lower priority than the injection gap closed this pass); tree-wide `just
 mutants`/`--apply-all` not run (carried, `24GATE-P1`/`P2`).
 Detail: `AUDIT-FINDINGS-2026-08-16-PROVER173.md`.
+
+## 2026-08-16 — PROVER PASS 174 (out-of-loop falsifier) at `cd72e1c8d` (previous pass: 173 at `37f54f550`)
+
+**Gap since: 2 commits** — `5af20af01` (gates: `G-DNW` denial-wrapper veto guard, gate-first, RED at HEAD)
+and `cd72e1c8d` (builder: `24ENTAIL-P2` denial-wrapper guard — `denialGuard` lands, `G-DNW` green). No
+REVIEW-accept exists yet; `CONTRACT.md` §4 owes the certifying mutants at acceptance, not now — pre-
+acceptance, the right moment to falsify before the reviewer's mutant sweep locks in a boundary. Light §4b
+check: re-read `docs/00-PRODUCT.md:40-52` from the file; this pass's finding traces directly to `:47`/`:50`,
+same lines `24ENTAIL-P2`'s own contract cites — no drift.
+
+**The just-shipped `denialGuard` has two independent bypass classes, both confirmed end-to-end against the
+real on-box specialist through the real product entry point (`entail.Activate` → `grounding.ChunkBacksClaim`,
+same method pass 172/173 used).** (1) **Attachment-shape misses**, exactly the boundary the builder's own
+HOLES section named as untested: `"<claim> which is false."` (drop the comma from `G-DNW`'s own accepted
+postfix fixture) and `"FALSE CLAIM: <claim>."` (insert one word before `G-DNW`'s own accepted prefix fixture)
+both bypass `denialGuard` (guard-level probe) AND get admitted end-to-end by the real specialist
+(`ChunkBacksClaim=true`, 3 consecutive runs) — trivial one-token-away paraphrases of already-accepted refuse
+arms, not exotic constructions. (2) **A structural, not lexical, gap**: `"<claim>. This is false."`
+(cross-sentence) defeats the guard by construction, not by missing vocabulary — `ChunkBacksClaim` calls
+`splitSentences` and evaluates each sentence independently, so the denial clause's unresolved anaphor
+("This") never reaches the sentence stating the claim; no widening of `denialMarkers`/`prefixDenies`/
+`postfixDenies` can catch it because the guard's call position is per-sentence while the attack's referent is
+cross-sentence. **This is the same granularity axis prover pass 167 named for `24GROUND-P23`**, now shown to
+apply to the denial-wrapper guard as well — not a fresh, unrelated defect class. A third guard miss
+(`"It is false that <claim>."`) does NOT reproduce end-to-end — the classifier independently and correctly
+refuses it (Contradiction), consistent with pass 173's "attributed/embedded denial" boundary — recorded as
+CLEARED for that specific shape, not silently dropped.
+
+**No new `OPEN-FINDINGS.md` row** — this is additional, more targeted measurement of the same named property
+(`DNW-1`) against the mechanism now built for it, same convention as pass 173's widening of pass 172's row.
+Flagged for whoever authors `G-DNW`'s owed acceptance mutants: two additional refuse-arm fixtures
+(comma-dropped postfix, cross-sentence) are both load-bearing near-paraphrases of arms already in the gate
+table, and the cross-sentence shape needs a different fix shape (segmentation-granularity, not vocabulary) if
+it is to be caught at all.
+
+**Standing §3 mandate**: `just tripwire` full run in the disposable clone, deterministic block entirely
+green, no re-rot of `24TRIP-P25`. Both LIVE tripwires re-run directly, twelfth consecutive pass both hold —
+`sandbox-denies-network` PASS 0.08s, `provenance-never-launders` PASS 1.95s.
+
+**PROBE CLASSES:** (1) ⭐⭐ falsification of a just-landed, pre-acceptance builder mechanism at its own
+named boundary, using the gate's own `alwaysEntailer` isolation stub to separate the deterministic guard from
+the classifier. (2) ⭐⭐ end-to-end confirmation against the real on-box specialist through the real product
+entry point, not stopping at the unit-test layer. (3) ⭐⭐ structural diagnosis tying one bypass to the
+standing `24GROUND-P23` segmentation-granularity axis rather than treating it as one more phrasing gap. (4)
+full tree-wide `just tripwire` re-run to completion. (5) both LIVE tripwires re-run directly, twelfth
+consecutive pass. (6) light §4b check, no drift.
+**NOT RUN (gap visible):** marker-vocabulary coverage beyond "false" (`untrue`/`incorrect`/`erroneous`/
+`denied`/`retracted`/`debunked`/`disputed` — builder's own named hole, not probed this pass); `cmd/scd-
+entail`'s native-onnxruntime crash surface under malformed input (carried since 172); tree-wide `just gates`
+(still not attempted); tree-wide `just mutants`/`--apply-all` (carried, `24GATE-P1`/`P2`).
+Detail: `AUDIT-FINDINGS-2026-08-16-PROVER174.md`.

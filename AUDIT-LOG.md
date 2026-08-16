@@ -5084,3 +5084,64 @@ consecutive pass. (6) light §4b check, no drift.
 entail`'s native-onnxruntime crash surface under malformed input (carried since 172); tree-wide `just gates`
 (still not attempted); tree-wide `just mutants`/`--apply-all` (carried, `24GATE-P1`/`P2`).
 Detail: `AUDIT-FINDINGS-2026-08-16-PROVER174.md`.
+
+## 2026-08-16 — PROVER PASS 175 (out-of-loop falsifier) at `c7f0909fd` (previous pass: 174 at `cd72e1c8d`)
+
+**Gap since: 4 commits** — `dfaec188f` (Dave's operator ruling, `24ZERO-P4`, no prover action), `450b3410e`
+(pass 174's own commit), `99fece950` (reviewer accepts `24ENTAIL-P2`/`G-DNW`, two certifying mutants),
+`f9ec87b26` (doc-only: `24WIRE-P1` consolidated to "SE custody is now the shipped default"), `c7f0909fd`
+(doc-only: `docs/02` L1.2 reconciled to the already-resolved sandbox spike). `api/grounding/support.go` is
+byte-identical to pass 174's baseline, so pass 174's two measured `G-DNW` bypass classes were not re-run
+(no new measurement to gain); the reviewer's mutant acceptance defers them explicitly, and `OPEN-FINDINGS.md`
+correctly still carries `24ENTAIL-P2` OPEN.
+
+**§1: independently reproduced `REVIEW-r147`'s mutant sweep for `G-DNW`** in a fresh disposable clone —
+`sh scripts/mutants.sh --apply-all gates/grounding-veto-denial-wrapper`, both mutants RED, matches the
+reviewer's claim exactly. **CLEARED** — the acceptance is not overstated relative to what it certifies.
+
+**New finding, filed `24WIRE-P2` (HIGH, companion to `24WIRE-P1`).** Reading `services/seal/
+entitlement_darwin.go` (`G-SEENT`, the "safe, SIGKILL-proof" entitlement self-check) together with
+`custody.go` (`G-SEDEF`, the decision it feeds) — the seam neither gate's own narrow test touches — surfaced
+that `G-SEENT` only ever fixtures the negative path (unsigned → not claimed) and `G-SEDEF` hand-injects
+`claimsEntitlement` as a bool literal, never calling the real self-check. **MEASURED on real hardware
+(this box, `codesign` identity `Apple Development: dave@davehill.org (DUQ6HW6GK5)`):** a binary signed WITH
+the `keychain-access-groups` entitlement but no authorizing provisioning profile — the exact "mis-provisioned/
+expired bundle" scenario `24WIRE-P1`'s update and `G-SEPROF` name as their target — dies `EXIT:137` with
+**zero output**, before the Go runtime even reaches `ClaimsKeychainEntitlement`'s own C call. Reproduced
+twice. Controls confirm this is launch-time (exec-time AMFI) enforcement, not call-time: a signed binary with
+NO entitlements runs fine (`EXIT:0`, `claims=false err=<nil>`), and the probe never touches a keychain API,
+so if the kill were contingent on an actual keychain request, it would have printed first. **This means the
+"SIGKILL-safe self-check" cannot run in the one scenario it exists to catch** — a shipped bundle's entitlement
+is baked into one signature at build time, identical across every box; what varies per-box (profile validity)
+is resolved by the OS before `main` runs, so no in-process check, however safe in isolation, gets a chance to
+observe or react to it. `G-SEPROF`'s expiry warning is downstream of the same call site and equally
+unreachable in this scenario — the "silent brick" is not turned into "diagnosed," it stays silent, and is
+now WORSE than the plain PBKDF2-downgrade case the mechanism was built to prevent (total process death, no
+log line, on a `docs/00` §5 "no terminal, ever" appliance). **Honest limit:** could not test an
+expired-but-present provisioning profile specifically (none available on this box); tested the adjacent
+"no profile at all" case, which `G-SEPROF`'s own commit message already flags as uncertain relative to the
+expired case — this pass provides strong, not conclusive, evidence they behave the same (both are "profile
+does not currently authorize this signature" to AMFI). Property to gate (not code): an operator-visible
+diagnostic for this failure mode has to live at a layer that survives the kill (`superd`/launchd observing
+the child's exit signal), not in `scd`'s own process. Full write-up: `OPEN-FINDINGS.md` `24WIRE-P2` row.
+
+**Standing §3 mandate**: `just tripwire` full run in the disposable clone, deterministic block entirely
+green, no re-rot. Both LIVE tripwires re-run directly, thirteenth consecutive pass both hold —
+`sandbox-denies-network` PASS 0.09s, `provenance-never-launders` PASS 1.87s.
+
+**Light §4b check**: re-read `docs/00-PRODUCT.md` §5/§1 fresh before writing the `24WIRE-P2` finding — it
+traces directly to §5's "no terminal, ever... not as a stack trace leaking through a failure path" and §1's
+capture/field-appliance premise, not a loop-introduced chain. Both doc-only commits this gap are docs
+catching up to already-proven reality, the healthy direction — no drift candidate.
+
+**PROBE CLASSES:** (1) ⭐⭐ independent reproduction of a reviewer's just-landed mutant-acceptance claim.
+(2) ⭐⭐ seam probe across two individually-gated units whose composition neither gate exercises. (3) ⭐⭐
+real-hardware execution against the actual OS enforcement mechanism, falsifying a doc-comment's stated safety
+property by measurement rather than reading it. (4) full tree-wide `just tripwire` to completion. (5) both
+LIVE tripwires re-run directly, thirteenth consecutive pass. (6) light §4b check, no drift.
+**NOT RUN (gap visible):** expired-but-present provisioning profile sub-case (no profile available on this
+box); `superd`/launchd-level observation of a SIGKILL'd child; `G-DNW` marker-vocabulary coverage beyond
+"false" (carried); `cmd/scd-entail` native-onnxruntime crash surface under malformed input (carried since
+172); tree-wide `just gates` (still not attempted); tree-wide `just mutants`/`--apply-all` (carried,
+`24GATE-P1`/`P2`).
+Detail: `AUDIT-FINDINGS-2026-08-16-PROVER175.md`.

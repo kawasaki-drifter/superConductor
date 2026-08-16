@@ -44,6 +44,21 @@ import (
 // tense change or a paraphrase the chunk backs will be refused. That strictness is on the safe side of the
 // asymmetry above, and whether a SOUND air-gapped veto is reachable at all is the operator's question
 // (CONTRACT §2, docs/00:115), not something this heuristic decides by getting more lenient.
+// CalibratedThreshold is the pinned entailment threshold (docs/design/meaning-aware-veto.md; calibrated
+// 2026-08-15, robust across 0.3-0.8). Fixed here, not settable — a mutant that moves it reds a gate.
+const CalibratedThreshold = 0.5
+
+// defaultVeto backs the free ChunkBacksClaim — the ONE home of the veto. It starts LEXICAL and is swapped
+// to the meaning-aware specialist ONCE at provisioning via UseEntailer. Only the Entailer backend is
+// injected; the pinned threshold and the deterministic guards stay fixed, so injection cannot loosen safety.
+var defaultVeto = NewLexicalVeto()
+
+// UseEntailer installs the meaning-aware entailment specialist as the veto's backend, keeping
+// CalibratedThreshold and the deterministic numeric/contradiction guards. Called once at provisioning.
+func UseEntailer(e Entailer) {
+	defaultVeto = Veto{Entailer: e, Threshold: CalibratedThreshold}
+}
+
 func ChunkBacksClaim(chunkText, claim string) bool {
 	// A shipped corpus chunk is a whole PARAGRAPH: the ingester splits the corpus on blank-line boundaries
 	// (ingest.py), never on sentences, so ONE chunk states SEVERAL facts. Support is therefore decided PER
@@ -54,7 +69,7 @@ func ChunkBacksClaim(chunkText, claim string) bool {
 	// and one fact of the chunk CONTRADICTS it: a `measured`, cited fabrication (24GROUND-P9; docs/00:47
 	// IMMUTABLE, :50 provenance classes never launder). ORing over sentences is conservative in the safe
 	// direction — a claim that genuinely straddles two facts is refused, never invented.
-	return NewLexicalVeto().ChunkBacksClaim(context.Background(), chunkText, claim)
+	return defaultVeto.ChunkBacksClaim(context.Background(), chunkText, claim)
 }
 
 // Label is the entailment verdict the Entailer returns.

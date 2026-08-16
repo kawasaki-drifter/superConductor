@@ -38,6 +38,7 @@ import (
 	"superconductor/services/knowledge"
 	"superconductor/services/operator"
 	"superconductor/services/router"
+	"superconductor/services/seal"
 )
 
 // server holds the daemon's app-facing dependencies. Constructed once in main; the handlers close
@@ -462,7 +463,7 @@ func main() {
 	// rest under a per-mission key); with no key the box stays in the honest COLD state (unsealed empty store).
 	missionKeyFile := flag.String("mission-key-file", "", "path to per-mission key material; when set, the store is SEALED at rest (24WIRE-P1). Empty = honest cold state (unsealed).")
 	missionID := flag.String("mission-id", "default", "mission identifier (salts the per-mission key derivation)")
-	seCustody := flag.Bool("se-custody", false, "use persistent Secure-Enclave DEK custody (24WIRE-P1 part 2) — REQUIRES scd to be a signed .app bundle whose provisioning profile authorizes the keychain access group. Off = PBKDF2 software interim. Do NOT set on an unbundled binary (AMFI SIGKILL).")
+	seCustody := flag.Bool("se-custody", false, "OVERRIDE the DEK custody mode. UNSET (default): Secure-Enclave custody on a signed bundle that claims the keychain entitlement, PBKDF2 software interim on a dev binary — decided by a self-check that reads our own signing info (no keychain touch, no AMFI SIGKILL). Set true: force SE. Set false: force PBKDF2.")
 	opPubFile := flag.String("op-pubkey-file", "", "path to the operator's ed25519 public key (raw 32 bytes); when set with a sealed mission, /v1/operator/zeroize accepts a signed operator grant to crypto-shred the mission (24ZERO-P1). Empty = no runtime zeroize trigger.")
 	provisionStagingDir := flag.String("provision-staging-dir", "", "directory where POST /v1/provision/ingest writes the STAGING corpus (Phase 4). The running process shells out to the SEPARATE ingestion program (scripts/ingest.sh) — it never gains an in-process corpus write path (G2.2b). Empty = provision answers 501.")
 	loadoutFile := flag.String("loadout-file", "", "path to the signed loadout manifest that POST /v1/provision/refresh atomically swaps (Phase 4). Empty = refresh answers 501.")
@@ -646,7 +647,21 @@ func main() {
 	storePath := filepath.Join(*runDir, "store.db")
 	if *missionKeyFile != "" {
 		var perr error
-		store, sealed, keyHalves, perr = provisionSealedStore(storePath, *missionKeyFile, *missionID, *seCustody)
+		// SE custody is the shipped DEFAULT (24WIRE-P1 part 2): unless -se-custody was set explicitly, a
+		// signed bundle claiming the keychain entitlement gets Secure-Enclave custody and a dev binary gets
+		// the PBKDF2 interim. ClaimsKeychainEntitlement reads our OWN signing info — no keychain request, so
+		// no AMFI SIGKILL. The choice is logged; it is never silent (provisionSealedStore then makes an
+		// SE request MANDATORY, gates/L2.3 g-l23j — no PBKDF2 fallback).
+		seCustodyExplicit := false
+		flag.Visit(func(f *flag.Flag) {
+			if f.Name == "se-custody" {
+				seCustodyExplicit = true
+			}
+		})
+		claims, claimErr := seal.ClaimsKeychainEntitlement()
+		effectiveSECustody, custodyReason := seal.ChooseSECustody(seCustodyExplicit, *seCustody, claims, claimErr)
+		log.Printf("scd: DEK custody — %s", custodyReason)
+		store, sealed, keyHalves, perr = provisionSealedStore(storePath, *missionKeyFile, *missionID, effectiveSECustody)
 		if perr != nil {
 			// AND IF THERE IS A WAY BACK THAT KEEPS THE MISSION, THE BOX NAMES IT AS A COMMAND (24SPILL-P29,
 			// gates/seal-repair §3.5). It is printed BEFORE the refusal because log.Fatalf does not return, and

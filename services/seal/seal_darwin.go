@@ -274,6 +274,8 @@ type PersistentKey struct{ k C.SecKeyRef }
 // access-group entitlement (errSecKeychainDenied / -34018). It is the SAFE, catchable failure; the caller
 // falls back to the software-derived path. (The UNSAFE case — group present but no embedded profile — is an
 // AMFI SIGKILL that no Go error can catch, so the caller must only reach here from a properly bundled binary.)
+var ErrSigningInfoUnreadable = errors.New("l23seal: could not read this binary's own signing information")
+
 var ErrNoEntitlement = errors.New("l23seal: persistent SE key needs the keychain access-group entitlement (signed bundle + provisioning profile) — falling back")
 
 const errSecKeychainDenied = -34018

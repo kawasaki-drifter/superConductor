@@ -74,8 +74,9 @@ A pinned deterministic constant, biased toward refuse on ambiguity. Governance-s
 
 ## Loadout
 
-`Entailer` impl = the NLI cross-encoder — always-resident, OFF-GPU (ANE/CPU, cross-encoder-shaped like
-`rerank`), `entail`/`guard`-class, ~140–440 MB, gated by the loadout assembler at provisioning.
+`Entailer` impl = the NLI cross-encoder — always-resident, OFF-GPU, `entail`/`guard`-class, gated by the loadout assembler at provisioning.
+
+**Serving mechanism decided 2026-08-15 (empirical).** Direct CoreML conversion of `nli-deberta-v3-small` FAILS (a `sqrt` in DeBERTa's disentangled-attention scaling gets int32). **ONNX exports cleanly** (numerically identical to PyTorch, max diff 7e-7) and `onnxruntime` exposes a `CoreMLExecutionProvider` — so ONNX runs on the **ANE (off-GPU)** with CPU fallback, honouring the design intent. `onnxruntime` has Go bindings, so the `Entailer` runs in-process — **no Python server on the box**. Path: **ONNX + onnxruntime (CoreML EP), Go-native.**
 
 ## Build units (gate-first)
 
@@ -85,9 +86,7 @@ A pinned deterministic constant, biased toward refuse on ambiguity. Governance-s
   refuse regardless of the `Entailer`'s label.
 - **U3 — the decision.** Per-sentence entailment + threshold + fail-closed + stricter contradiction guard.
   GATE (stub Entailer): the 19-case set decided correctly by the orchestration; Entailer-error → refuse.
-- **U4 — the specialist.** Model + threshold DECIDED (2026-08-15): `nli-deberta-v3-small`, threshold 0.5,
-  32/33 / 0 leaks. Remaining: the Go `Entailer` impl that serves the cross-encoder on the box (follow the
-  `embed`/`rerank` serving pattern) + the on-box accuracy eval gate + loadout-assembler budget admission.
+- **U4 — the specialist.** Model, threshold, AND serving mechanism DECIDED (2026-08-15): `nli-deberta-v3-small`, threshold 0.5 (32/33 / 0 leaks), served as **ONNX via onnxruntime (CoreML/ANE EP), Go-native**. Remaining build: export the ONNX loadout artifact with weights (the dynamo export externalises them); the Go `Entailer` (onnxruntime Go bindings + a DeBERTa tokenizer); the on-box accuracy eval gate; loadout-assembler budget admission.
 - **U5 — retire the axis.** Delete lexical `sentenceBacksClaim` + the P16–P25 patches; revive G-SWS. GATE:
   the retired code is gone and G-SWS greens under the new veto (the skip's revival condition).
 

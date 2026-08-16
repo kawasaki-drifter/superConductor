@@ -4852,3 +4852,73 @@ pass's own coverage; no live model draw / end-to-end `/v1/ask` for this finding;
 `--apply-all` not run (carried, `24GATE-P1`/`P2`); `24GROUND-P24` and `24INTENT-Q8` not independently
 re-measured this pass, carried as still open/still true.
 Detail: `AUDIT-FINDINGS-2026-08-15-PROVER170.md`.
+
+## 2026-08-16 — PROVER PASS 171 (out-of-loop falsifier) at `aa5f08aa4` (previous pass: 170 at `df356ec3d`)
+
+**Units since: 26 commits, the largest gap this role has seen** — the meaning-aware entailment veto (U1-U5,
+`docs/design/meaning-aware-veto.md`) built end-to-end (seam, numeric+contradiction guards, out-of-process
+ONNX specialist, self-healing client, injection seam G-INJ, attested hash-verified activation G-ACT, on-box
+32/33 / 0 Wall-A-leak eval); then SE-custody-as-default promoted across three commits with no gate-first
+trail (G-SEENT/G-SEDEF/G-SEPROF); then a reranker POC and a ledger supersession retiring the lexical-veto
+arc's open rows; then `REVIEW-r143` (HEAD) — the reviewer's own process-integrity finding on the SE-custody
+trio, filed with no gate authored, `se-custody-default` left UNACCEPTED.
+
+**§4b self-check run first:** `docs/00-PRODUCT.md` re-read from the file. No drift in my working summary —
+both findings below trace to named `docs/00` sentences (§3 hash-verified/fail-closed; §5 no-terminal-ever),
+not to loop-introduced scaffolding.
+
+**Three rows filed: `24ENTAIL-P1` (HIGH structural / MED reach today), `24SEDEF-P1` (MED), `24TRIP-P25`
+(HIGH — a currently-RED standing tripwire recipe, not a probe finding).**
+
+**`24ENTAIL-P1` — ⭐⭐ ATTESTED ACTIVATION DOES NOT SURVIVE SELF-HEALING.** `services/entail.Activate`
+hash-verifies all four entail artifacts once, before the helper ever spawns — but `Client.spawnLocked`,
+invoked from `Entails` on every self-healing respawn (crash, or a ctx-timeout kill of an unresponsive
+helper), re-execs the same stored PATHS with zero digest re-check anywhere. MEASURED by direct execution: a
+disposable in-package probe (`services/entail/zz_probe_test.go`, not committed), reusing the shipped
+`TestClient_SelfHeal`'s own simulated-crash mechanism, activated against a true-digest stand-in helper
+(`label=entailment`), then overwrote the SAME path with a digest-MISMATCHED stand-in (`label=contradiction`)
+and forced the respawn: **served the tampered content, `err=nil`, zero re-verification** — `Activate`'s
+"manifest-by-hash requirement's heart" claim holds only at t=0. Reach TODAY is dormant — `entail.Activate`
+has zero production callers (confirmed by grep, independently corroborated by `24TRIP-P25`'s A03-ledger
+catch below) — so this is a hole in code about to go live via `wireVeto` packaging, not a hole in anything
+served today; filed now so it's gated before that wiring lands, not after.
+
+**`24SEDEF-P1` — ⭐ THE "OPERATOR-FACING WARNING" IS A DAEMON LOG LINE.** `services/seal/profile.go`'s doc
+comments call `ClassifyProfileExpiry`'s output the "operator-facing warning" that "turns a silent...brick
+into an advance warning" — MEASURED: its only production consumer, `cmd/scd/main.go:663-676`, is
+`log.Printf`; grep of every `.go`/`.swift` file found no wire/API/UI consumer. `docs/00` §5's hard rule is
+"no terminal, ever" — a daemon log line does not reach an operator using the shipped UI. Sits beneath
+`REVIEW-r143`'s already-filed PROCESS finding on the same three commits but is a distinct CONTENT gap `r143`
+did not check (it audited that the entitlement self-check is empirically sound, not that `G-SEPROF`'s own
+"operator-facing" claim is true of its wiring).
+
+**`24TRIP-P25` — ⭐⭐ `just tripwire` IS RED AT HEAD, RIGHT NOW, TWO REGRESSIONS FROM THE ENTAIL ARC.**
+Ran the full standing recipe to completion in a disposable clone (§3's every-pass mandate) — first full
+completion attempt since pass 170. FAILED: `TestA05_PythonZoning` (`docs/design/export-nli-onnx.py`, added
+during U4, sits outside the two Python zones `docs/05-REPO.md` §2 permits) and
+`TestA03Ledger_TheStandingSetIsFrozen` (`services/entail.Activate` added with no production caller and no
+recorded ledger reason — exactly the "stub landed ahead of its consumer" shape the gate warns against).
+Neither tracked anywhere (`grep -c "export-nli-onnx" OPEN-FINDINGS.md BUILD-QUEUE.md` → 0/0). **The 5 named
+product-safety tripwires are UNAFFECTED** — individually reconfirmed green by direct run outside the failed
+recipe: `sandbox-denies-network` (LIVE) `PASS 0.09s`, `provenance-never-launders` (LIVE tier) `PASS 1.83s`,
+ninth consecutive pass both hold despite "unreachable-per-round," plus the deterministic-block lines
+(no-unauthenticated-file-read, record-append-only, seal-fails-closed EPHEMERAL twins) green within the
+recipe's own output before the antipattern failure. This is a governance/hygiene-tripwire regression, not a
+live safety hole — but the standing per-round discipline itself has been broken since the entail arc landed
+and nobody ran it end-to-end until this pass.
+
+**PROBE CLASSES:** (1) ⭐ seam probe built from the shipped self-heal test's own established mechanism
+(attestation-once vs. respawn-forever), not from the code's mental model. (2) ⭐ full tree-wide `just
+tripwire` run to completion — not attempted the prior two passes' scope. (3) each LIVE-labelled tripwire
+re-run directly, independent of the failed recipe, to separate "the recipe failed" from "a safety property
+regressed." (4) grep-based reachability census (`entail.Activate` production-caller count; `ClassifyProfile
+Expiry` consumer count) rather than asserted reach. (5) §4b self-check run first, no drift found.
+**NOT RUN (gap visible):** no injection probe against the grounding veto for a NINTH consecutive pass — now
+spanning the lexical-to-entailment redirect unbroken, the longest-standing hole in this role's own coverage;
+no live model draw / end-to-end `/v1/ask` for either new finding (both probed at the unit boundary — for
+`24ENTAIL-P1` because the production door doesn't exist yet); no probe of `cmd/scd-entail`'s native-
+onnxruntime crash surface with real artifacts (this pass's probe is protocol-only by design, isolating the
+re-verification question from model-serving correctness); did not check whether `just gates` (as opposed to
+`just tripwire`) is also broken by the same two regressions; tree-wide `just mutants`/`--apply-all` not run
+(carried, `24GATE-P1`/`P2`).
+Detail: `AUDIT-FINDINGS-2026-08-16-PROVER171.md`.

@@ -48,11 +48,21 @@ import (
 // the argument for each belongs in the row or the review that put it there, and a rationale column in a
 // frozen list is a place for a stale justification to hide (`the reason present is not the reason true`,
 // pass 73).
+//
+// ADDED 2026-08-16 (round 5, gates: reviewer pass): "services/entail/Activate" — a symbol landed AHEAD of
+// its consumer, which docs/04 #11/#12 permits only as a recorded governance decision (this entry is that
+// record, per this gate's own instruction). Traced, not assumed: `docs/design/meaning-aware-veto.md`'s
+// BUILD STATUS section names Phase-4 provisioning (the `wireVeto` step that would call `Activate` in
+// production) as explicitly NOT YET LANDED, and `grep -rn "entail\.Activate\b" --include="*.go" .` outside
+// `_test.go` confirms zero production callers at this commit — the same measurement `24TRIP-P25`
+// (prover pass 171, `OPEN-FINDINGS.md`) made. Filed, not silently swallowed: `24TRIP-P25`'s BUILDER-lane
+// half (the sibling `docs/design/export-nli-onnx.py` zoning regression) is separate and untouched here.
 var a03Ledger = []string{
 	"api/grounding/CanCiteAs",
 	"api/grounding/Validate",
 	"api/prompts/Names",
 	"services/agent/NewTool",
+	"services/entail/Activate",
 	"services/guard/Unspotlight",
 	"services/knowledge/MakeOrphanScratchForTest",
 	"services/plugin/Load",

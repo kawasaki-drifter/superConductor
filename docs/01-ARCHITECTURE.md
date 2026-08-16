@@ -496,7 +496,7 @@ layer are solid — and bounded hard:
 - **Graduation path:** anything asked repeatedly should become a deterministic tool. The sandbox is a
   **discovery mechanism for which tools the product actually needs.**
 
-> **[RESOLVED 2026-07-23 by the time-boxed spike — MEASURED on macOS 26.5.1, Apple silicon.]** The
+> **[RESOLVED 2026-07-23 by the time-boxed spike — MEASURED on macOS 26.5.1, Apple silicon.]** **[RE-CONFIRMED 2026-08-16 on the identical build (25F80): network EPERM vs a live loopback + inherited by a child process, writes EPERM outside scratch — verified by effect via `spikes/L1.2-sandbox/policy.sb`.]** The
 > mechanism is **`sandbox-exec` (Seatbelt)** with a `(deny default)` whitelist profile. Proven against a
 > **live** loopback endpoint so denial is enforcement, not absence: the load-bearing clause **"no network,
 > enforced"** holds (`EPERM`, not `ECONNREFUSED`) and is **inherited by child processes** (a child `curl`

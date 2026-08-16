@@ -98,3 +98,34 @@ A pinned deterministic constant, biased toward refuse on ambiguity. Governance-s
 
 `docs/design/veto-eval-set.json` — 19 cases (12 G-SUP/G-SPF acceptance + 7 coupling). To be grown with more
 adversarial Wall-A cases and domain variety before U4. This is the calibration set and the U4 accuracy gate.
+
+---
+
+## BUILD STATUS — 2026-08-15 (the redirect, built and verified in the tree)
+
+The docs/00:116 mandate — replace the lexical veto with a meaning-aware one the air-gap can host — is
+BUILT and VERIFIED end to end. What exists, all cgo-free, all committed:
+
+- **Deterministic core (U1–U3), certified.** `api/grounding/support.go`: the `Entailer` seam, the `Veto`
+  struct, the numeric guard (value+unit+relation interval containment), and the contradiction guard. Gates
+  G-SEAM / G-NUM / G-DEC, each mutant-certified.
+- **Out-of-process specialist.** `cmd/scd-entail` — the ONLY binary that links native onnxruntime (via
+  purego, no cgo). Reads newline-JSON, writes {label,prob}. The main app and scd never link the native lib.
+- **Production-grade client.** `services/entail.Client` implements `grounding.Entailer`: ctx-timeout (a hung
+  helper is killed and fails closed), self-healing (a crashed helper respawns on the next call), fail-closed
+  on every transport error. Verified on-box.
+- **Injection seam, certified.** `grounding.UseEntailer` swaps the veto's backend at the one home the
+  assemblers call; only the model is injected, the pinned threshold and guards stay fixed. Gate G-INJ.
+- **Acceptance, on-box.** The real Veto (client + guards + threshold) over the 33-case set: **32/33, 0
+  Wall-A leaks** — the calibration reproduced end to end in the product.
+- **Artifact.** fp32 ONNX ships; the model resists quantization (int8 leaks, fp16/mixed fail to convert);
+  the budget lever is a smaller NLI model. ANE (CoreML EP) is deterministic and flips no veto decision.
+
+### What remains — Phase-4 provisioning (deferred by the product's own phasing)
+
+The veto is LEXICAL until `grounding.UseEntailer` is called at provisioning. That activation belongs with
+Phase 4 (provisioning is deliberately absent today; the verbs that invoke the veto are Phase 2/3), and must
+resolve the entail artifacts from the loadout BY HASH — the signed-bundle + manifest-by-hash requirement —
+not via env vars. Also Phase-4: scd-entail as a nested signed sub-bundle, a minimal onnxruntime build, and
+retiring the lexical `sentenceBacksClaim` + the P16–P25 patches (U5, blocked until the meaning-aware veto is
+the live default). The machinery is ready; these are the operator's provisioning steps.

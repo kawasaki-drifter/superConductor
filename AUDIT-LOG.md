@@ -4922,3 +4922,64 @@ re-verification question from model-serving correctness); did not check whether 
 `just tripwire`) is also broken by the same two regressions; tree-wide `just mutants`/`--apply-all` not run
 (carried, `24GATE-P1`/`P2`).
 Detail: `AUDIT-FINDINGS-2026-08-16-PROVER171.md`.
+
+## 2026-08-16 — PROVER PASS 172 (out-of-loop falsifier) at `f00503bf5` (previous pass: 171 at `aa5f08aa4`)
+
+**Gap since: 7 commits** — `REVIEW-r144` gated `24ENTAIL-P1` (`gates/entail-respawn-reverify`/`G-ERR`, two
+arms) and recorded `24TRIP-P25`'s REVIEWER-lane ledger paperwork; the builder then closed both `24ENTAIL-P1`
+(`58bf29f83`) and `24TRIP-P25`'s BUILDER-lane A05 relocation (`047910bd8`+`c47436c98`), reported in
+`REPORT-24ENTAIL-P1.md`. No acceptance round has run yet; mutants owed at acceptance.
+
+**`24ENTAIL-P1`'s fix verified by execution, not by reading the loop.** The builder's own report named the
+open hypothesis: `G-ERR-a`/`-b` only vary the `bin` artifact, so whether the fix's re-verification loop
+actually covers `ortLib`/`model`/`tokenizer` was "inferred from reading the loop, not measured by a third
+arm" (`CONTRACT.md` §5.4). Wrote that third arm (disposable, tampering `model` instead of `bin`, everything
+else identical to `G-ERR-a`): **PASS, 3/3 runs** — CLEARED, the fix's coverage is real, not just plausible
+from the code's shape.
+
+**`24TRIP-P25` both regressions confirmed fixed.** Full `just tripwire` in a disposable clone exits 0,
+`TestA05_PythonZoning` and `TestA03Ledger_TheStandingSetIsFrozen` both green within the recipe. All 5 named
+product-safety tripwires reconfirmed individually by direct run (tenth consecutive pass both LIVE lines
+hold). Started a tree-wide `just gates` this pass (named not-run by the prior report) — long-running
+(`gates/D0` alone ~6 min via nested subprocess meta-tests); one expected-red found so far,
+`TestA03_NoTestOnlyExports` (the raw census, by design red whenever the A03 ledger is non-empty — 15
+entries, matching `REPORT-24ENTAIL-P1.md`'s own note that this is unrelated to the fix, distinct from the
+delta-detector `TestA03Ledger_TheStandingSetIsFrozen` which is what `just tripwire` actually gates and which
+is green).
+
+**`24ENTAIL-P2` (HIGH structurally) — ⭐⭐ A DENIAL WRAPPER DEFEATS THE ENTAILMENT VETO, CLOSING A TEN-PASS-
+STANDING GAP.** "No injection probe against the grounding veto" has been named unresolved since pass ~161.
+Built and ran one this pass, against the REAL on-box specialist (not `G-ERR`'s protocol stand-in) — artifacts
+already exported from a prior builder session on this box (`nli-deberta-v3-small` fp32 ONNX + tokenizer,
+onnxruntime 1.29.0 `.dylib`), `cmd/scd-entail` built fresh from this pass's own clone. **MEASURED:**
+`grounding.ChunkBacksClaim("FALSE: <claim>.", "<claim>")` → `true` (want `false`) — raw score
+`label=Entailment prob=0.9950`, essentially identical to the bare unwrapped claim's own score
+(`prob=0.9963`). Three more independent (chunk,claim) pairs in the same denial-wrapper shape ("the following
+statement is FALSE and must not be relied upon: …", a quoted-and-"debunked" variant, a second unrelated
+fact) all reproduce it, deterministic across reruns. **Controls confirm this isn't negation-blindness
+generally:** direct grammatical negation on the predicate ("did not exceed", "it is false that X" as the
+clause's own subject) correctly scores Contradiction and refuses — the defeat is specific to the claim
+appearing as a quoted/referenced object of an OUTER denial. The numeric guard cannot help (these cases are
+non-numeric by construction, so the verdict rests entirely on the classifier). **Why nothing caught it:** the
+33-case calibration set has zero denial-wrapper cases (grepped the `chunk` fields directly); re-ran
+`TestVetoEvalSet_OnBox` this pass — 32/33, 0 leaks, unchanged from calibration, confirming this is a new gap
+outside the eval's coverage, not a regression it should already have caught. `G-ACT`/`G-ERR` both drive a
+protocol-only stand-in that always answers a fixed label, so no existing gate ever exercised the real
+classifier against adversarial text. **Reach: dormant today** (same zero-production-callers state as
+`24ENTAIL-P1`), but this is the exact fabrication-laundering class U1-U5 was built to remove and does not,
+for this attack shape — filed before `wireVeto` makes it live, not after.
+
+**PROBE CLASSES:** (1) ⭐ third-arm execution probe against the not-yet-accepted `G-ERR` fix, built from the
+CONTRACT's own named gap. (2) full tree-wide `just tripwire` re-run to completion, confirming both pass-171
+regressions closed. (3) each LIVE-labelled tripwire re-run directly (tenth consecutive pass both hold).
+(4) ⭐⭐ the ten-pass-standing injection-probe gap, closed this pass: adversarial-construction sweep
+(denial-wrapper/meta-negation/instruction-override/fake-wire-JSON) against the REAL specialist, with direct
+negation run as a control to isolate the actual failure mechanism. (5) light §4b check (full pass ran last
+cycle); no drift.
+**NOT RUN (gap visible):** `cmd/scd-entail`'s native-onnxruntime crash surface under malformed/adversarial
+(as opposed to well-formed adversarial) input; a broader adversarial sweep beyond the denial-wrapper family
+(paraphrase attacks, multi-hop recombination through the entailment path specifically); whether the
+tree-wide `just gates` run (started this pass, long-running) surfaces anything beyond the one expected-red
+antipattern census — reported in the next pass if it did not finish in this one; tree-wide `just
+mutants`/`--apply-all` not run (carried, `24GATE-P1`/`P2`).
+Detail: `AUDIT-FINDINGS-2026-08-16-PROVER172.md`.

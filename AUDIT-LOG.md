@@ -4983,3 +4983,53 @@ tree-wide `just gates` run (started this pass, long-running) surfaces anything b
 antipattern census — reported in the next pass if it did not finish in this one; tree-wide `just
 mutants`/`--apply-all` not run (carried, `24GATE-P1`/`P2`).
 Detail: `AUDIT-FINDINGS-2026-08-16-PROVER172.md`.
+
+## 2026-08-16 — PROVER PASS 173 (out-of-loop falsifier) at `37f54f550` (previous pass: 172 at `f00503bf5`)
+
+**Gap since: 2 commits** — `386571c59` (gates: G-ERR mutant pass, five certifying mutants including
+`G-ERR-c`, the third arm `CONTRACT.md` §5.4 named owed) and `37f54f550` (review: accept `24ENTAIL-P1` — unit
+DONE). Light §4b check: no drift.
+
+**`24ENTAIL-P1` acceptance verified by independent re-execution, not by trusting `REVIEW-r145`.** Ran
+`sh scripts/mutants.sh --apply-all gates/entail-respawn-reverify` in a disposable clone: all five recorded
+mutants (`-a` strip-verification, `-b` refuse-every-respawn, `-c` compare-against-self, `-d` log-not-refuse,
+`-e` bin-only) genuinely RED, each GREEN before its own mutation. Baseline gate reconfirmed clean
+(`TestGERRa`/`b`/`c` all PASS). **CLEARED: `24ENTAIL-P1` is genuinely closed** — the fix re-verifies all four
+`Pinned` artifacts against `Activate`'s originally-pinned digests on every respawn, matching pass 172's own
+disposable third-arm result and now certified permanently by `G-ERR-c`.
+
+**`24TRIP-P25` reconfirmed fixed, third consecutive pass, no re-rot.** Full `just tripwire` in the disposable
+clone exits 0. The 5 named product-safety tripwires reconfirmed individually by direct run — `sandbox-denies-
+network` (LIVE) `PASS 0.09s`, `provenance-never-launders` (LIVE) `PASS 1.94s`, eleventh consecutive pass both
+hold. Noted (not acted on, not this role's place): the `OPEN-FINDINGS.md` row text for `24TRIP-P25` still
+reads "OPEN · BUILDER lane + REVIEWER lane" from pass 171 even though both lanes' commits have visibly landed
+and this pass's direct run confirms both regressions fixed.
+
+**`24ENTAIL-P2` widened — ⭐⭐ THE DEFEAT IS NOT A "FALSE:"-PREFIX QUIRK; IT SURVIVES THE MARKER MOVING TO
+EITHER POSTFIX POSITION, AND A GENUINE BOUNDARY WAS FOUND.** Closed pass 172's own named gap ("a broader
+adversarial sweep beyond the denial-wrapper family") along the position axis. Real on-box specialist, same
+provisioned artifacts as pass 172, driven through `grounding.ChunkBacksClaim`, 3 consecutive runs identical:
+`"X, which is false."` and `"X — this claim is false and has been retracted."` are BOTH admitted
+(prob=0.975/0.991, statistically indistinguishable from the prefix case's 0.995 and the bare-claim ceiling
+0.996 — no threshold separates any of them) — so the earlier "immediately preceded by a denial marker" fix
+shape pass 172 sketched is now demonstrably too narrow, since neither postfix case is caught by "precedes."
+**A genuine boundary exists, not just more defeats:** third-party-attributed framing — `"Inspectors said the
+claim that X is false."` — correctly scores Contradiction (prob=0.006), the opposite end of the scale, and a
+pure-paraphrase control with no denial at all also correctly refuses (prob=0.0001), ruling out noise. This is
+additional evidence on the already-filed `24ENTAIL-P2` row, not a new ID — no new `OPEN-FINDINGS.md` row
+added; a reviewer scoping a gate for `24ENTAIL-P2` should read this pass's postfix/attributed result
+alongside pass 172's own fix-shape guidance, since "marker precedes claim" is not the right substitution
+point but "marker attaches to the clause vs. attributes to a third party" may be.
+
+**PROBE CLASSES:** (1) ⭐ independent re-execution of the reviewer's own recorded mutant sweep for a
+just-accepted unit, not trusting the transcript. (2) full tree-wide `just tripwire` re-run to completion,
+third consecutive pass confirming no re-rot. (3) each LIVE tripwire re-run directly (eleventh consecutive
+pass both hold). (4) ⭐⭐ position-sweep extension of the `24ENTAIL-P2` injection family against the real
+on-box specialist, with a pure-paraphrase control isolating the denial mechanism from a separate false-
+negative mechanism. (5) light §4b check, no drift.
+**NOT RUN (gap visible):** `cmd/scd-entail`'s native-onnxruntime crash surface under malformed/adversarial
+input (carried since 172); multi-hop recombination (two facts in one chunk, one wrapped in denial — does the
+wrapper's effect bleed onto the OTHER, true fact in the same chunk); tree-wide `just gates` (started but not
+completed by 172, not re-attempted — lower priority than the injection gap closed this pass); tree-wide `just
+mutants`/`--apply-all` not run (carried, `24GATE-P1`/`P2`).
+Detail: `AUDIT-FINDINGS-2026-08-16-PROVER173.md`.

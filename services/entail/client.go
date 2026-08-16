@@ -74,14 +74,39 @@ func (c *Client) Entails(ctx context.Context, premise, hypothesis string) (groun
 	if err := c.enc.Encode(request{Premise: premise, Hypothesis: hypothesis}); err != nil {
 		return grounding.LabelNeutral, 0, err
 	}
-	var r reply
-	if err := c.dec.Decode(&r); err != nil {
-		return grounding.LabelNeutral, 0, err
+	type result struct {
+		r   reply
+		err error
 	}
-	if r.Err != "" {
-		return grounding.LabelNeutral, 0, fmt.Errorf("scd-entail: %s", r.Err)
+	done := make(chan result, 1) // buffered so the reader goroutine never leaks if we return first
+	go func() {
+		var r reply
+		err := c.dec.Decode(&r)
+		done <- result{r, err}
+	}()
+	select {
+	case <-ctx.Done():
+		// The helper is unresponsive. Kill it so its orphaned reply cannot desync the next request's read
+		// (killing closes its stdout, which unblocks the reader goroutine with an error). The veto fails
+		// closed on the returned error; subsequent calls also fail closed until the helper is respawned.
+		c.killLocked()
+		return grounding.LabelNeutral, 0, ctx.Err()
+	case res := <-done:
+		if res.err != nil {
+			return grounding.LabelNeutral, 0, res.err
+		}
+		if res.r.Err != "" {
+			return grounding.LabelNeutral, 0, fmt.Errorf("scd-entail: %s", res.r.Err)
+		}
+		return labelOf(res.r.Label), res.r.Prob, nil
 	}
-	return labelOf(r.Label), r.Prob, nil
+}
+
+// killLocked terminates the helper process. The caller holds c.mu.
+func (c *Client) killLocked() {
+	if c.cmd != nil && c.cmd.Process != nil {
+		_ = c.cmd.Process.Kill()
+	}
 }
 
 // Close stops the helper.

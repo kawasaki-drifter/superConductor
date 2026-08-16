@@ -4,6 +4,7 @@ import (
 	"context"
 	"math"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode"
@@ -205,6 +206,14 @@ func (v Veto) sentenceBacks(ctx context.Context, chunkText, claim string) bool {
 	if !numericGuard(chunkText, claim) {
 		return false
 	}
+	// 24ENTAIL-P2: the deterministic denial-wrapper guard, same call position. A chunk that wraps the
+	// claim's own text in an explicit denial/falsity marker ("FALSE: <claim>.", "<claim>, which is false.")
+	// scores Entailment at >97% from the real specialist — indistinguishable from the bare claim, no
+	// calibrated threshold separates them (AUDIT-FINDINGS-2026-08-16-PROVER172/173). The model is never
+	// asked to be right about denial, same posture as numbers.
+	if !denialGuard(chunkText, claim) {
+		return false
+	}
 	lab, prob, err := v.Entailer.Entails(ctx, chunkText, claim)
 	if err != nil {
 		return false
@@ -317,6 +326,87 @@ func numericGuard(sentence, claim string) bool {
 		}
 	}
 	return true
+}
+
+// denialMarkers are the denial/falsity words a guard-attached span may carry (DNW-1). Whole-word match
+// only — "falsely" is a different word than "false" and must not match.
+var denialMarkers = []string{"false", "untrue", "incorrect", "erroneous", "denied", "retracted", "debunked", "disputed"}
+
+// denialGuard reports whether the claim's own text, as it literally appears in the sentence, is FREE of a
+// denial/falsity marker ATTACHED to it (24ENTAIL-P2, DNW-1: "FALSE: <claim>.", "<claim>, which is false.").
+// Only the text immediately touching the claim's own span is examined — a marker present elsewhere in the
+// sentence, not attached to this claim's occurrence (a different clause's "false alarm", say), does not
+// trip it; that is the load-bearing distinction between "wraps the claim" and "the word appears somewhere"
+// CONTRACT.md §2 rules out (a marker-anywhere guard is the refuse-everything degenerate on this axis).
+//
+// Returns true when the claim is not denial-wrapped (safe to proceed to the Entailer), false to refuse
+// outright — the model is never asked to be right about denial, same posture as numericGuard for numbers.
+func denialGuard(sentence, claim string) bool {
+	idx, span, ok := findClaimSpan(sentence, claim)
+	if !ok {
+		return true // the claim's own text isn't in this sentence at all; nothing here to wrap
+	}
+	before := sentence[:idx]
+	after := sentence[idx+len(span):]
+	return !prefixDenies(before) && !postfixDenies(after)
+}
+
+// findClaimSpan locates the claim's own text (trailing sentence punctuation stripped) inside sentence,
+// case-insensitively. ASCII-only (English prose; the same assumption negationCount already makes), so a
+// lower-cased index is valid against the original byte offsets.
+func findClaimSpan(sentence, claim string) (idx int, span string, ok bool) {
+	core := strings.TrimRight(claim, " \t.!?")
+	if core == "" {
+		return 0, "", false
+	}
+	i := strings.Index(strings.ToLower(sentence), strings.ToLower(core))
+	if i < 0 {
+		return 0, "", false
+	}
+	return i, sentence[i : i+len(core)], true
+}
+
+// prefixDenies reports whether the text immediately BEFORE the claim's span wraps it with a lead-in denial
+// marker directly attached by a colon ("FALSE: <claim>") — not merely containing the word somewhere earlier.
+func prefixDenies(before string) bool {
+	trimmed := strings.TrimRight(before, " \t")
+	if !strings.HasSuffix(trimmed, ":") {
+		return false
+	}
+	fields := strings.Fields(strings.ToLower(strings.TrimSuffix(trimmed, ":")))
+	if len(fields) == 0 {
+		return false
+	}
+	return isDenialMarker(fields[len(fields)-1])
+}
+
+// postfixDenies reports whether the text immediately AFTER the claim's span wraps it with a denial clause
+// directly attached by a connector (",", "—", "-", ";") with no gap — a marker in a clause the connector
+// does not join to the claim's own span (ctl-unrelated-marker's separate, "before"-joined clause) does not
+// trip this.
+func postfixDenies(after string) bool {
+	trimmed := strings.TrimLeft(after, " \t")
+	attached := false
+	for _, c := range []string{",", "—", "-", ";"} {
+		if strings.HasPrefix(trimmed, c) {
+			trimmed = strings.TrimLeft(trimmed[len(c):], " \t")
+			attached = true
+			break
+		}
+	}
+	if !attached {
+		return false
+	}
+	for _, w := range strings.Fields(strings.ToLower(trimmed)) {
+		if isDenialMarker(strings.Trim(w, ".,;:—-")) {
+			return true
+		}
+	}
+	return false
+}
+
+func isDenialMarker(word string) bool {
+	return slices.Contains(denialMarkers, word)
 }
 
 // splitLines divides a sentence-level unit into its FACT-per-LINE units. A newline is a fact boundary only

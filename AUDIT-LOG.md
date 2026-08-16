@@ -5206,3 +5206,71 @@ priority given `f0fd7738a` but not formally retired); `G-DNW` marker-vocabulary 
 crash surface under malformed input (carried since 172); tree-wide `just gates` (still not attempted);
 tree-wide `just mutants`/`--apply-all` (carried, `24GATE-P1`/`P2`).
 Detail: `AUDIT-FINDINGS-2026-08-16-PROVER176.md`.
+
+## 2026-08-16 — PROVER PASS 177 (out-of-loop falsifier) at `573b9210b` (previous pass: 176 at `6166db9e7`)
+
+**Gap since: 2 commits, one gates+accepts a new unit** — `a2fb26080` (builder: 4 of 5 CONTRACT §5 mutants for
+`gates/grounding-bare-value`, `G-BNV`), `573b9210b` (review round 149: accept `24GROUND-P25`/`G-BNV`,
+`gates/grounding-bare-value` DONE). **§1: falsify `G-BNV`.** Copied the tree to `/tmp/sc-prove177`, pinned
+`573b9210b`. Read `CONTRACT.md` in full, including its own §5/§7 acceptance-time correction: item 5 (THE
+MIXED-NEIGHBOUR CONTROL REGRESSES) was measured UNREALIZABLE as an in-scope mutant — `G-BNV-c` is defended by
+`numericGuard` (`support.go:310-329`), a mechanism the CONTRACT itself names as outside this unit's own
+scope. Measured, not assumed — exactly the honest self-report this role exists to reward, and exactly the
+seam it exists to keep pressing: a unit whose safety margin depends on a NAMED out-of-scope backstop is only
+as safe as that backstop's own coverage, which nothing in `G-BNV`'s own arms tests.
+
+**The probe.** `endsInLabelledValue` (`support.go:488-493`), `24GROUND-P25`'s fix, recognises "already a
+complete label:value fact" by ONE signal: a literal `:` immediately before the trailing bare number. Every
+`G-BNV` family fixes the delimiter at `": "` (CONTRACT §3: the axis varied is subject/domain/rendering, never
+the delimiter); `G-SEG`'s families (reused verbatim by `G-BNV-d`) are full prose sentences with no label/colon
+shape. Built a probe reusing `G-BNV`'s own four domains and two renderings, substituting `" "` for `": "`.
+**MEASURED, `ChunkBacksClaim` called directly:** `"- Primary valve count 4\n- Backup valve count 12"` ⊢
+`"Primary valve count 12"` → **ADMITTED**, **8/8** across all four families × {bulleted, plain} — the
+identical reach `G-BNV`'s own CONTRACT table reports for the defect it fixed. Traced why `numericGuard`
+doesn't backstop this one the way it backstops `-c`: `extractQuantities` uses `strings.Fields`, splitting on
+the wrongly-merged blob's embedded `\n` along with spaces — the blob's LAST token is the true, correct
+number with an EMPTY unit slot, and the claim's own bare number is unit-less too, so they match on value AND
+(empty) unit; `G-BNV-c` is saved only because its claim's unit-less number matches nothing but a
+UNIT-bearing occurrence in the chunk. Second, independent effect measured on the same probe: the admit floor
+is also broken for this delimiter — `ChunkBacksClaim(chunk, line1)` (the first line's own true, flat claim)
+returns false in all 8 cases, because colon-less bare-number lines never split from their successor at all —
+the same `G-BNV-b` exposure `CONTRACT §5/§7` found for mutants 1/3, reproduced here as shipped, unmutated
+behaviour, not a mutation.
+
+Grepped every fixture under `gates/L1.3/fixtures/` and every `gates/grounding-*` test file: zero colon-less
+bare-value list items anywhere — the sixth instance in this arc of an axis with no substitution point in any
+authoring rule (case — 165; line-break — 167; negation-count — 166; bare-value colon-form — `P25`; unit-wrap
+colon-headed — `P26`; delimiter — this pass).
+
+**Disposition context recorded, not decided.** `24GROUND-P25`/`P26` — the two sibling findings on this exact
+surface — were marked SUPERSEDED 2026-08-16 (delegated adjudication: the `docs/00:116` meaning-aware
+entailment veto redirect retires this lexical axis, "do NOT route" further hardening). But `G-BNV` was gated
+and ACCEPTED the SAME day, after that ruling — memory already carries this pass's own precedent: a
+SUPERSEDED finding's row does not un-build already-shipped, currently-running code. `defaultVeto` is
+`NewLexicalVeto()` today; `UseEntailer` is not yet called. This finding is against the code path that is the
+running product default right now. Filed `24GROUND-P27` OPEN, `REVIEWER` lane, flagged with the same
+disposition context its siblings carry — Dave's call, not preempted here.
+
+**Standing §3 mandate**: `just tripwire` full run in the disposable clone, deterministic block entirely
+green, no re-rot. Both LIVE tripwires re-run directly, fifteenth consecutive pass both hold —
+`sandbox-denies-network` PASS 0.09s, `provenance-never-launders` (tier) PASS 1.64s.
+
+**§4b light check**: full `docs/00-PRODUCT.md` re-read was done last pass (176); not stale after one unit
+landing. Re-read `docs/00-PRODUCT.md:40-52` directly before writing up — matches working summary exactly, no
+drift. `G-BNV`'s justification chain reaches `docs/00:47` directly, and this finding sits on the identical
+chain — no scaffolding-only justification to flag.
+
+**PROBE CLASSES:** (1) ⭐⭐ delimiter-substitution probe against a unit's own family generator — reused
+`G-BNV`'s exact families/renderings, varied only the one axis its own CONTRACT states is never varied. (2)
+source trace of exactly why the CONTRACT's own named backstop (`numericGuard`) does not generalise to this
+shape, field-by-field through `extractQuantities`. (3) differential admit-floor check alongside the direction
+check, catching a second, independent effect the primary probe wasn't aimed at. (4) fixture/gate-tree grep
+confirming the axis has no substitution point anywhere in `gates/`. (5) full tree-wide `just tripwire` to
+completion. (6) both LIVE tripwires re-run directly, fifteenth consecutive pass. (7) light `docs/00` re-read,
+no drift.
+**NOT RUN (gap visible):** whether the meaning-aware entailment veto also admits this shape once activated
+(LIVE-lane cost, moot for routing if Dave rules this SUPERSEDED like its siblings); other delimiters (`=`,
+`is`, tab-columns); injection probe against this veto for a NINTH consecutive pass; `cmd/scd-entail`
+native-onnxruntime crash surface under malformed input (carried since 172); tree-wide `just gates`; tree-wide
+`just mutants`/`--apply-all` (carried, `24GATE-P1`/`P2`).
+Detail: `AUDIT-FINDINGS-2026-08-16-PROVER177.md`.

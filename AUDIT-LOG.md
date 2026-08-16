@@ -5145,3 +5145,64 @@ box); `superd`/launchd-level observation of a SIGKILL'd child; `G-DNW` marker-vo
 172); tree-wide `just gates` (still not attempted); tree-wide `just mutants`/`--apply-all` (carried,
 `24GATE-P1`/`P2`).
 Detail: `AUDIT-FINDINGS-2026-08-16-PROVER175.md`.
+
+## 2026-08-16 — PROVER PASS 176 (out-of-loop falsifier) at `f0fd7738a` (previous pass: 175 at `c7f0909fd`)
+
+**Gap since: 2 commits, neither gates a new unit** — `15e17b34e` (review round 148, triage only: confirms
+`24ENTAIL-P1/P2`/`24GROUND-P23` already done, corrects a stale `Next`-pointer, records `24WIRE-P2` as not
+gateable yet — unratified `se-custody-default`, unresolved supervisor-vs-bundle-variant fork, both Dave's),
+`f0fd7738a` (operator decision, doc-only: shipping bundle is Developer ID + notarized, not development-signed
+— resolves the specific expired/missing-profile brick `24WIRE-P2` measured at its root, ~15-yr profile vs the
+~7-day/1-yr dev profile; `24WIRE-P1`/`24WIRE-P2`/`24SEDEF-P1` recontextualized as dev-path/backstop, not
+brick-prevention). **§1: no newly-accepted unit to falsify** — both commits doc-only, zero diff under
+`gates/`, `core/`, `services/`, `cmd/`, `api/`.
+
+**§2: seam probe closing pass 175's own named NOT-RUN gap** — does `superd` observe a repeatedly-SIGKILLed
+child, and could it be the diagnostic layer `24WIRE-P2` proposed as fix option (a)? Rebuilt pass 175's
+throwaway probe (signed WITH `keychain-access-groups`, NO authorizing profile — reproduced `EXIT:137`, zero
+output, deterministic) and pointed a REAL `cmd/superd` binary (`SUPERD_TARGET_CMD`, not the gate's synthetic
+worker) at it. **MEASURED, real hardware, this box:** superd's `c.Wait()`-per-incarnation design DOES notice
+the death — two `restart` firings within `SUPERD_HYST_N=2`'s window, then `{"escalated":true}`, then
+correctly NO further respawn — **not silent at the process-supervision level**, the first exercise of
+`G-SUPERD-c`'s accepted property against `24WIRE-P2`'s actual real-world fault rather than a synthetic one.
+But the diagnostic content fix option (a) requires does not exist: (1) `cmd/superd/main.go:510`
+(`_ = c.Wait()`) discards the exit status at the one point it is available; (2) the flight schema
+(`firingLine`/`escalatedLine`, `:665-672`) has no field for it — the measured `flight.jsonl` is two bare
+`{"id":"restart",...}` and one bare `{"escalated":true}`, indistinguishable from any other crash-loop cause;
+(3) superd's own human-readable "hysteresis tripped" log line, which DID print on this interactive run, is
+swallowed under the real shipped config — the committed `com.superconductor.superd.plist` sets no
+`StandardErrorPath`/`StandardOutPath`, the SAME already-named `H-oplog-2` hole (`gates/operator-log/
+CONTRACT.md` §5), one call site further (previously named only for the child's forwarded output). Also
+confirmed: nothing outside `cmd/superd`/`gates/superd` reads `flight.jsonl` at all — not a fresh gap, L5.6
+(the natural reader) is not yet built and `24ZERO-P4` already accepts that interim window. **Given
+`f0fd7738a`'s recontextualization, the value here is general, not brick-specific**: the schema gap applies to
+ANY cause of a `scd` crash loop, not just AMFI. **No new OPEN-FINDINGS.md row** — additional, more targeted
+measurement of the property and fix option `24WIRE-P2` already names, same convention prior passes used for
+widening an existing row's own gap (pass 173→172's `G-DNW` precedent); `24WIRE-P2`'s row is not edited (audits
+append rows, they do not rewrite one). Flagged for whoever works `24WIRE-P2`'s BUILDER+REVIEWER lane: the
+observation layer exists and works, the missing piece is narrowly an exit-code/signal field plus the plist
+key, not new architecture.
+
+**Standing §3 mandate**: `just tripwire` full run in the disposable clone, deterministic block entirely
+green, no re-rot, `37.7s` wall. Both LIVE tripwires re-run directly, fourteenth consecutive pass both hold —
+`sandbox-denies-network` PASS 0.08s, `provenance-never-launders` (tier) PASS 1.62s.
+
+**Full §4b check** (not just the light form): re-read `docs/00-PRODUCT.md` in full before writing §2. No
+drift — the escalation-diagnostic gap traces directly to §5 ("no terminal, ever… not as a stack trace leaking
+through a failure path") and §3 ("the system reports its own truth… `never-fired` is a runtime state"), the
+same product invariant `24WIRE-P2` already anchors on. Own working summary of `24WIRE-P2`'s status matched
+the file exactly — no self-drift to record.
+
+**PROBE CLASSES:** (1) ⭐⭐ seam probe carrying a pass-175 real-hardware fault through the layer proposed as
+its own fix, driving the REAL `cmd/superd` binary against it — closing a gap pass 175 explicitly named NOT
+RUN. (2) ⭐ source-level tracing of exactly where the diagnostic content is discarded and where the schema has
+no field for it, tied to measured output. (3) cross-check against the committed LaunchAgent plist to confirm
+the log line's fate under the actual shipped configuration. (4) full tree-wide `just tripwire` to completion.
+(5) both LIVE tripwires re-run directly, fourteenth consecutive pass. (6) full re-read of `docs/00-PRODUCT.md`,
+no drift.
+**NOT RUN (gap visible):** expired-but-present provisioning profile sub-case (no profile on this box, lower
+priority given `f0fd7738a` but not formally retired); `G-DNW` marker-vocabulary coverage beyond "false"
+(carried, deliberately deferred this pass in favour of the superd seam); `cmd/scd-entail` native-onnxruntime
+crash surface under malformed input (carried since 172); tree-wide `just gates` (still not attempted);
+tree-wide `just mutants`/`--apply-all` (carried, `24GATE-P1`/`P2`).
+Detail: `AUDIT-FINDINGS-2026-08-16-PROVER176.md`.

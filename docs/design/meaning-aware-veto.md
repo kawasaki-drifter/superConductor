@@ -76,7 +76,9 @@ A pinned deterministic constant, biased toward refuse on ambiguity. Governance-s
 
 `Entailer` impl = the NLI cross-encoder — always-resident, OFF-GPU, `entail`/`guard`-class, gated by the loadout assembler at provisioning.
 
-**Serving mechanism decided 2026-08-15 (empirical).** Direct CoreML conversion of `nli-deberta-v3-small` FAILS (a `sqrt` in DeBERTa's disentangled-attention scaling gets int32). **ONNX exports cleanly** (numerically identical to PyTorch, max diff 7e-7) and `onnxruntime` exposes a `CoreMLExecutionProvider` — so ONNX runs on the **ANE (off-GPU)** with CPU fallback, honouring the design intent. `onnxruntime` has Go bindings, so the `Entailer` runs in-process — **no Python server on the box**. Path: **ONNX + onnxruntime (CoreML EP), Go-native.**
+**Serving mechanism decided 2026-08-15 (empirical).** Direct CoreML conversion of `nli-deberta-v3-small` FAILS (a `sqrt` in DeBERTa's disentangled-attention scaling gets int32). **ONNX exports cleanly** (numerically identical to PyTorch, max diff 7e-7) and `onnxruntime` exposes a `CoreMLExecutionProvider` — so ONNX runs on the **ANE (off-GPU)** with CPU fallback, honouring the design intent. `onnxruntime` has Go bindings, so the `Entailer` runs in-process — **no Python server on the box**. Path: **ONNX + onnxruntime (CoreML EP), Go-native.** The reproducible export is `docs/design/export-nli-onnx.py`.
+
+**Artifact + quantization (empirical, 2026-08-15).** The fp32 ONNX (568 MB, weights embedded) runs via onnxruntime and reproduces the calibration end-to-end (32/33, 0 Wall-A leaks). Quantization is SAFETY-GATED, not free: **int8 (172 MB) introduced a Wall-A leak** — a fabrication admitted — even though overall accuracy held; naive fp16 needs Cast-node surgery. So the loadout artifact must be validated against the ZERO-LEAK property, not just accuracy; fp32 is the safe default until a quantization is proven leak-free (fp16 with the Cast fix, or int8 with the attention ops excluded). ~568 MB fp32 is within the always-resident tier but on the heavy side — a smaller NLI cross-encoder is the lever if the budget tightens.
 
 ## Build units (gate-first)
 

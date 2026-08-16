@@ -17,13 +17,20 @@ import (
 	"superconductor/api/grounding"
 )
 
-// Client is a grounding.Entailer backed by the out-of-process scd-entail helper.
+// Client is a grounding.Entailer backed by the out-of-process scd-entail helper. It is self-healing: a
+// helper that crashes or is killed for being unresponsive is respawned on the next call. Every failure
+// path fails CLOSED — Entails returns an error, and the veto refuses — so self-healing never trades safety
+// for availability.
 type Client struct {
-	mu    sync.Mutex
+	mu sync.Mutex
+	// spawn parameters, kept so a dead helper can be respawned.
+	bin, ortLib, model, tokenizer string
+
 	cmd   *exec.Cmd
 	stdin io.WriteCloser
 	enc   *json.Encoder
 	dec   *json.Decoder
+	dead  bool // the helper is known-dead; the next Entails respawns before sending
 }
 
 var _ grounding.Entailer = (*Client)(nil)
@@ -41,65 +48,42 @@ type reply struct {
 
 // NewClient spawns scd-entail with the provisioned artifact paths and connects over stdin/stdout.
 func NewClient(entailBin, ortLib, model, tokenizer string) (*Client, error) {
-	cmd := exec.Command(entailBin, "--ort-lib", ortLib, "--model", model, "--tokenizer", tokenizer)
+	c := &Client{bin: entailBin, ortLib: ortLib, model: model, tokenizer: tokenizer}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if err := c.spawnLocked(); err != nil {
+		return nil, err
+	}
+	return c, nil
+}
+
+// spawnLocked (re)starts the helper and rebuilds the codecs. The caller holds c.mu.
+func (c *Client) spawnLocked() error {
+	cmd := exec.Command(c.bin, "--ort-lib", c.ortLib, "--model", c.model, "--tokenizer", c.tokenizer)
 	cmd.Stderr = os.Stderr
 	stdin, err := cmd.StdinPipe()
 	if err != nil {
-		return nil, err
+		return err
 	}
 	stdout, err := cmd.StdoutPipe()
 	if err != nil {
-		return nil, err
+		return err
 	}
 	if err := cmd.Start(); err != nil {
-		return nil, err
+		return err
 	}
-	return &Client{
-		cmd:   cmd,
-		stdin: stdin,
-		enc:   json.NewEncoder(stdin),
-		dec:   json.NewDecoder(bufio.NewReader(stdout)),
-	}, nil
+	c.cmd = cmd
+	c.stdin = stdin
+	c.enc = json.NewEncoder(stdin)
+	c.dec = json.NewDecoder(bufio.NewReader(stdout))
+	c.dead = false
+	return nil
 }
 
-// Entails relays one (premise, hypothesis) to the helper and returns its label + entailment probability.
-// A transport error surfaces so the veto can fail closed. Requests are serialised — the classifier is
-// millisecond-fast, so a single helper suffices.
-func (c *Client) Entails(ctx context.Context, premise, hypothesis string) (grounding.Label, float64, error) {
-	if err := ctx.Err(); err != nil {
-		return grounding.LabelNeutral, 0, err
-	}
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	if err := c.enc.Encode(request{Premise: premise, Hypothesis: hypothesis}); err != nil {
-		return grounding.LabelNeutral, 0, err
-	}
-	type result struct {
-		r   reply
-		err error
-	}
-	done := make(chan result, 1) // buffered so the reader goroutine never leaks if we return first
-	go func() {
-		var r reply
-		err := c.dec.Decode(&r)
-		done <- result{r, err}
-	}()
-	select {
-	case <-ctx.Done():
-		// The helper is unresponsive. Kill it so its orphaned reply cannot desync the next request's read
-		// (killing closes its stdout, which unblocks the reader goroutine with an error). The veto fails
-		// closed on the returned error; subsequent calls also fail closed until the helper is respawned.
-		c.killLocked()
-		return grounding.LabelNeutral, 0, ctx.Err()
-	case res := <-done:
-		if res.err != nil {
-			return grounding.LabelNeutral, 0, res.err
-		}
-		if res.r.Err != "" {
-			return grounding.LabelNeutral, 0, fmt.Errorf("scd-entail: %s", res.r.Err)
-		}
-		return labelOf(res.r.Label), res.r.Prob, nil
-	}
+// markDeadLocked kills the current helper and flags it for respawn. The caller holds c.mu.
+func (c *Client) markDeadLocked() {
+	c.killLocked()
+	c.dead = true
 }
 
 // killLocked terminates the helper process. The caller holds c.mu.
@@ -109,12 +93,68 @@ func (c *Client) killLocked() {
 	}
 }
 
+// Entails relays one (premise, hypothesis) to the helper and returns its label + entailment probability.
+// It respawns a dead helper first (self-healing), enforces ctx as a deadline (an unresponsive helper is
+// killed), and fails CLOSED on every transport error so the veto refuses. Requests are serialised — the
+// classifier is millisecond-fast, so a single helper suffices.
+func (c *Client) Entails(ctx context.Context, premise, hypothesis string) (grounding.Label, float64, error) {
+	if err := ctx.Err(); err != nil {
+		return grounding.LabelNeutral, 0, err
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+
+	if c.dead {
+		if err := c.spawnLocked(); err != nil {
+			return grounding.LabelNeutral, 0, fmt.Errorf("scd-entail respawn: %w", err)
+		}
+	}
+
+	if err := c.enc.Encode(request{Premise: premise, Hypothesis: hypothesis}); err != nil {
+		c.markDeadLocked()
+		return grounding.LabelNeutral, 0, err
+	}
+
+	type result struct {
+		r   reply
+		err error
+	}
+	dec := c.dec                 // capture THIS helper's decoder; a later respawn must not be read here
+	done := make(chan result, 1) // buffered so the reader goroutine never leaks if we return first
+	go func() {
+		var r reply
+		err := dec.Decode(&r)
+		done <- result{r, err}
+	}()
+	select {
+	case <-ctx.Done():
+		// The helper is unresponsive. Kill it (closing its stdout unblocks the reader with an error) and
+		// flag for respawn so an orphaned reply cannot desync the next read. Fail closed.
+		c.markDeadLocked()
+		return grounding.LabelNeutral, 0, ctx.Err()
+	case res := <-done:
+		if res.err != nil {
+			c.markDeadLocked()
+			return grounding.LabelNeutral, 0, res.err
+		}
+		if res.r.Err != "" {
+			return grounding.LabelNeutral, 0, fmt.Errorf("scd-entail: %s", res.r.Err)
+		}
+		return labelOf(res.r.Label), res.r.Prob, nil
+	}
+}
+
 // Close stops the helper.
 func (c *Client) Close() error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	_ = c.stdin.Close()
-	return c.cmd.Wait()
+	if c.stdin != nil {
+		_ = c.stdin.Close()
+	}
+	if c.cmd != nil {
+		return c.cmd.Wait()
+	}
+	return nil
 }
 
 func labelOf(s string) grounding.Label {

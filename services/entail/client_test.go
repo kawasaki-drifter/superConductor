@@ -39,3 +39,37 @@ func TestClient_Entails(t *testing.T) {
 	}
 	t.Logf("client OK: paraphrase=%v(%.3f) negation=%v", lab, prob, lab2)
 }
+
+// TestClient_SelfHeal verifies the client respawns a dead helper on the next call and stays fail-closed
+// through the gap. On-box only (same artifact gate as the integration test).
+func TestClient_SelfHeal(t *testing.T) {
+	bin, lib := os.Getenv("SCD_ENTAIL_BIN"), os.Getenv("SCD_ORT_LIB")
+	model, tok := os.Getenv("SCD_NLI_MODEL"), os.Getenv("SCD_NLI_TOKENIZER")
+	if bin == "" || lib == "" || model == "" || tok == "" {
+		t.Skip("set the SCD_* artifact vars for the on-box self-heal test")
+	}
+	c, err := NewClient(bin, lib, model, tok)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.Close()
+	ctx := context.Background()
+	prem, hyp := "Relief valve A opens at 300 psi under load.", "Under load, relief valve A opens at 300 psi."
+
+	if lab, _, err := c.Entails(ctx, prem, hyp); err != nil || lab != grounding.LabelEntailment {
+		t.Fatalf("pre-crash: want entailment, got %v %v", lab, err)
+	}
+	// Simulate a crash: kill the helper and flag it dead.
+	c.mu.Lock()
+	c.markDeadLocked()
+	c.mu.Unlock()
+	// The next call must respawn and succeed.
+	lab, prob, err := c.Entails(ctx, prem, hyp)
+	if err != nil {
+		t.Fatalf("self-heal: respawn failed: %v", err)
+	}
+	if lab != grounding.LabelEntailment || prob < 0.9 {
+		t.Fatalf("self-heal: want entailment>=0.9 after respawn, got %v %.3f", lab, prob)
+	}
+	t.Logf("self-heal OK: recovered to entailment(%.3f) after a simulated crash", prob)
+}

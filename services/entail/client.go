@@ -20,11 +20,14 @@ import (
 // Client is a grounding.Entailer backed by the out-of-process scd-entail helper. It is self-healing: a
 // helper that crashes or is killed for being unresponsive is respawned on the next call. Every failure
 // path fails CLOSED — Entails returns an error, and the veto refuses — so self-healing never trades safety
-// for availability.
+// for availability. Every (re)spawn, not only the first, re-verifies each artifact's content against the
+// digest ORIGINALLY PINNED at construction — a respawn that would re-exec a substituted file at the same
+// path refuses instead of silently serving it (docs/00-PRODUCT.md:41).
 type Client struct {
 	mu sync.Mutex
-	// spawn parameters, kept so a dead helper can be respawned.
-	bin, ortLib, model, tokenizer string
+	// spawn parameters, kept so a dead helper can be respawned. Pinned, not bare paths: spawnLocked
+	// re-verifies each one's content on every (re)spawn against the digest recorded here at construction.
+	bin, ortLib, model, tokenizer Pinned
 
 	cmd   *exec.Cmd
 	stdin io.WriteCloser
@@ -46,9 +49,12 @@ type reply struct {
 	Err   string  `json:"err,omitempty"`
 }
 
-// NewClient spawns scd-entail with the provisioned artifact paths and connects over stdin/stdout.
-func NewClient(entailBin, ortLib, model, tokenizer string) (*Client, error) {
-	c := &Client{bin: entailBin, ortLib: ortLib, model: model, tokenizer: tokenizer}
+// NewClient spawns scd-entail with the provisioned, pinned artifacts and connects over stdin/stdout. Each
+// artifact's digest is verified against its Pinned.SHA256 on this spawn AND on every later respawn
+// (spawnLocked) — the attestation Activate performs is not a one-time gate, it is re-checked every time the
+// helper process is (re)started.
+func NewClient(bin, ortLib, model, tokenizer Pinned) (*Client, error) {
+	c := &Client{bin: bin, ortLib: ortLib, model: model, tokenizer: tokenizer}
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if err := c.spawnLocked(); err != nil {
@@ -57,9 +63,21 @@ func NewClient(entailBin, ortLib, model, tokenizer string) (*Client, error) {
 	return c, nil
 }
 
-// spawnLocked (re)starts the helper and rebuilds the codecs. The caller holds c.mu.
+// spawnLocked (re)starts the helper and rebuilds the codecs. The caller holds c.mu. Re-verifies every
+// artifact's content against the digest pinned at construction BEFORE exec'ing anything — a respawn that
+// would re-exec a path whose content no longer matches what was pinned refuses, exactly as Activate refuses
+// a mismatch at t=0, and the tampered content is never run.
 func (c *Client) spawnLocked() error {
-	cmd := exec.Command(c.bin, "--ort-lib", c.ortLib, "--model", c.model, "--tokenizer", c.tokenizer)
+	for _, a := range []Pinned{c.bin, c.ortLib, c.model, c.tokenizer} {
+		got, err := sha256NoFollow(a.Path)
+		if err != nil {
+			return fmt.Errorf("entail artifact %q: %w", a.Path, err)
+		}
+		if got != a.SHA256 {
+			return fmt.Errorf("entail artifact %q: digest mismatch on (re)spawn (have %s, want %s)", a.Path, got, a.SHA256)
+		}
+	}
+	cmd := exec.Command(c.bin.Path, "--ort-lib", c.ortLib.Path, "--model", c.model.Path, "--tokenizer", c.tokenizer.Path)
 	cmd.Stderr = os.Stderr
 	stdin, err := cmd.StdinPipe()
 	if err != nil {

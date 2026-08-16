@@ -36,7 +36,7 @@ func TestVetoEvalSet_OnBox(t *testing.T) {
 	if err := json.Unmarshal(data, &cases); err != nil {
 		t.Fatal(err)
 	}
-	client, err := NewClient(bin, lib, model, tok)
+	client, err := NewClient(pinFile(t, bin), pinFile(t, lib), pinFile(t, model), pinFile(t, tok))
 	if err != nil {
 		t.Fatal(err)
 	}

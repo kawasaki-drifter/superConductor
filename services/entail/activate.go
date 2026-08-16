@@ -3,7 +3,6 @@ package entail
 import (
 	"crypto/sha256"
 	"encoding/hex"
-	"fmt"
 	"io"
 
 	"superconductor/api/grounding"
@@ -23,18 +22,12 @@ type Pinned struct {
 // (grounding.UseEntailer). Any mismatch or read error returns WITHOUT activating, so a tampered or
 // substituted model can never govern the veto. The caller decides whether a failure is a hard fail-closed
 // (refuse to serve) or a lexical fallback; Activate itself never partially applies.
+//
+// The verification itself lives in NewClient/spawnLocked, not duplicated here: Activate's first spawn and
+// every later self-healing respawn go through the exact same check against the same pinned digests, so the
+// attestation this function performs cannot drift from what governs a respawn after the helper dies.
 func Activate(entailBin, ortLib, model, tokenizer Pinned) error {
-	// Verify ALL before constructing anything — a mismatch must refuse before the helper is ever spawned.
-	for _, a := range []Pinned{entailBin, ortLib, model, tokenizer} {
-		got, err := sha256NoFollow(a.Path)
-		if err != nil {
-			return fmt.Errorf("entail artifact %q: %w", a.Path, err)
-		}
-		if got != a.SHA256 {
-			return fmt.Errorf("entail artifact %q: digest mismatch (have %s, want %s)", a.Path, got, a.SHA256)
-		}
-	}
-	client, err := NewClient(entailBin.Path, ortLib.Path, model.Path, tokenizer.Path)
+	client, err := NewClient(entailBin, ortLib, model, tokenizer)
 	if err != nil {
 		return err
 	}

@@ -120,6 +120,10 @@ BUILT and VERIFIED end to end. What exists, all cgo-free, all committed:
   Wall-A leaks** — the calibration reproduced end to end in the product.
 - **Artifact.** fp32 ONNX ships; the model resists quantization (int8 leaks, fp16/mixed fail to convert);
   the budget lever is a smaller NLI model. ANE (CoreML EP) is deterministic and flips no veto decision.
+- **Attested activation (Phase-4 core), certified.** `services/entail.Activate` verifies each artifact's
+  content against its pinned sha256 — streamed, no symlink-follow — and only if ALL match constructs the
+  client and installs it via `UseEntailer`. A tampered/substituted model refuses BEFORE the helper spawns;
+  never a partial activation. Gate G-ACT (certified). This is the manifest-by-hash requirement's heart.
 
 ### What remains — Phase-4 provisioning (deferred by the product's own phasing)
 
@@ -128,4 +132,10 @@ Phase 4 (provisioning is deliberately absent today; the verbs that invoke the ve
 resolve the entail artifacts from the loadout BY HASH — the signed-bundle + manifest-by-hash requirement —
 not via env vars. Also Phase-4: scd-entail as a nested signed sub-bundle, a minimal onnxruntime build, and
 retiring the lexical `sentenceBacksClaim` + the P16–P25 patches (U5, blocked until the meaning-aware veto is
-the live default). The machinery is ready; these are the operator's provisioning steps.
+the live default). The machinery AND the attested-activation core are ready and certified. What genuinely remains is PACKAGING,
+which is build-system work, not Go: (1) a thin `wireVeto` that reads the loadout manifest, resolves the
+bundle paths, and calls `entail.Activate` — deferred because it couples to the manifest format and bundle
+layout; (2) the loadout manifest carrying the entail entries by hash; (3) building + signing
+`superConductor.app` with `scd-entail` as a nested sub-bundle; (4) a minimal onnxruntime build; and the
+U5 lexical retirement, still blocked until the meaning-aware veto is the live default. The hard,
+security-critical part is done; the rest is packaging that wants the bundle-structure decisions made first.

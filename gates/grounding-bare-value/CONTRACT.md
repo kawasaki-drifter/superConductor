@@ -167,6 +167,30 @@ discrimination below is a HYPOTHESIS and must be MEASURED at acceptance and writ
 written `"$(grep -c -F '…' "${s}" || true)"` — without `|| true`, `grep` exits 1 on zero matches and
 `set -eu` kills the mutant before its own diagnosis prints.
 
+**ACCEPTANCE CORRECTIONS — measured at `76b60f127` (unchanged since builder handoff), by direct edit-and-run,
+before `gates/grounding-bare-value/mutants/*` existed. See `REVIEW-r149` for the full record.**
+
+- **Items 1 and 3's own prediction for `-b` was WRONG.** Both were predicted `-b` GREEN/unaffected. MEASURED:
+  whenever the mutation causes the two-line chunk to merge into ONE fact instead of splitting (item 1:
+  everywhere; item 3: the `plain` rendering only), `-b`'s own `line1` flat-claim subtests ALSO go RED, not
+  just `-a`'s cross-line recombination — a merged 2-line fact stops backing EITHER line's own claim on its
+  own, not only the false cross-line one. `gbnv-1-shipped-defect-reproduced.gate` and
+  `gbnv-3-keyed-to-list-marker-only.gate` both name `TestGBNVb_TheAdmitFloorHoldsPerLine` alongside `-a` to
+  match what was actually measured, not the table above.
+- **Item 5 (THE MIXED-NEIGHBOUR CONTROL REGRESSES) is NOT REALIZABLE as an in-scope mutant, measured.** No
+  mutation confined to `splitLines`/`endsMidValue`/`endsInLabelledValue` can turn `-c` RED. Traced and
+  measured with a real "stale split decision" mutation (the loop stops re-deriving the boundary after its
+  first split in a chunk, so the control's 2nd/3rd lines force-merge) — `-c` stayed GREEN. Reason:
+  `sentenceBacks`'s `numericGuard` (`support.go:310-329`) runs BEFORE the lexical check and requires an
+  EXACT unit-string match; `-c`'s claim value ("300") is unit-less by construction, and its chunk-side
+  "300" is ALWAYS followed by "C" on the SAME raw line ("Sensor B threshold: 300 C") — `splitLines` only
+  ever divides on `\n`, never within a line, so no line-boundary bug can strip "C" from "300" to make the
+  units match. `-c` is defended by a mechanism outside this unit's own surface, not by anything
+  `splitLines`/`endsMidValue` does — so no in-scope mutant can regress it, and none is written. This is a
+  stronger guarantee than the table above assumed, not a gap: it does not excuse a live-`-c`-red bug, it
+  measures that this unit's own surface cannot cause one. Item 5 is CLOSED by this measurement, not by a
+  `mutants/gbnv-5-*` pair.
+
 ---
 
 ## §6 OUT OF SCOPE
@@ -183,15 +207,24 @@ written `"$(grep -c -F '…' "${s}" || true)"` — without `|| true`, `grep` exi
 
 ## §7 WHAT THIS REVIEWER GOT WRONG WHILE AUTHORING, NAMED
 
-Nothing yet — this contract's every number was measured by direct run before being written down (§1's table,
-`G-BNV-c`'s control, `G-BNV-d`'s reused fold), and no hand-traced prediction was committed unmeasured. If a
-future round finds a witness that passed by coincidence the way `G-SEG` CONTRACT §7 records, it belongs here.
+`§1`'s table and `§4`'s arm table were measured against `ChunkBacksClaim` directly, correctly. What was NOT
+measured at authoring time — because no fix existed yet to mutate — was §5's own five mutant predictions.
+Two of five were wrong or unrealizable, found only at acceptance (`REVIEW-r149`):
+
+- **Items 1 and 3 under-predicted `-b`'s exposure** (predicted GREEN/unaffected; measured RED alongside
+  `-a` whenever the mutation causes a 2-line chunk to merge into one fact). Recorded in §5 above.
+- **Item 5 cannot be realized as an in-scope mutant** — `-c` is defended by `numericGuard`, a mechanism
+  outside this unit's stated surface, not by anything `splitLines`/`endsMidValue` does. Recorded in §5
+  above. This was a genuine authoring gap: §5 item 5 assumed a fix confined to this unit's own surface
+  could regress `-c`, without checking whether an EARLIER, independent guard already made that structurally
+  impossible for `-c`'s specific fixture shape (unit-bearing neighbour, same-line-attached).
 
 ## §8 CHANGE LOG — the receptacle (`docs/06` §3)
 
 | date | change | reason |
 |---|---|---|
 | 2026-08-15 | unit authored. `G-BNV-a` RED (8/8) at `76b60f127` by run; `-b`, `-c`, `-d` green | `24GROUND-P25`, prover pass 169. A false ADMIT on the `docs/00:47` IMMUTABLE (cross-line recombination of two bare-number list facts), new surface `G-SEG`'s own fix introduced, reached by an ordinary count/index/revision list with no unit — ordinary specification-document shape, no plant or injection needed. |
+| 2026-08-16 | acceptance: 4 of 5 §5 mutants written and RUN (`gbnv-1`/`-2`/`-3`/`-4`), all RED as measured; item 5 CLOSED by measurement, no mutant written (§5/§7) | `REVIEW-r149`. Corrects §5 items 1/3's own `-b` prediction and item 5's own `-c` realizability assumption — both measured wrong at acceptance, neither assumed. |
 
 ## §9 FINDINGS RECEPTACLE
 

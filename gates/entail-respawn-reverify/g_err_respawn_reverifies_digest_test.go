@@ -154,3 +154,44 @@ func TestGERRb_ALegitimateRespawnMustStillSelfHeal(t *testing.T) {
 			"re-verifying anything")
 	}
 }
+
+// TestGERRc_ATamperedNonBinaryArtifactRespawnMustNotGovernTheVeto closes the gap CONTRACT.md §5.4 named at
+// authoring time and left as a deliberate, recorded gap: (a)/(b) above only ever vary the BIN path's
+// digest, so as written they cannot distinguish a fix that re-verifies bin on respawn from one that
+// re-verifies all four Pinned artifacts identically. Added at ACCEPTANCE (REVIEW-r145), under docs/03 §2's
+// "the acceptance itself exposed a hole in the protocol" clause: reading the shipped fix showed
+// spawnLocked's re-verification loop ranges over {bin, ortLib, model, tokenizer} uniformly, with no
+// bin-specific branch — so this arm exists to MEASURE that claim mechanically rather than accept it by
+// inference from the source (REPORT-24ENTAIL-P1.md's own builder HOLE says exactly this: "inferred from
+// reading the loop, not measured by a third arm").
+func TestGERRc_ATamperedNonBinaryArtifactRespawnMustNotGovernTheVeto(t *testing.T) {
+	dir := t.TempDir()
+	binPath := filepath.Join(dir, "scd-entail")
+	binDigest := writeExecutable(t, binPath, oneShotHelper("entailment"))
+	bin := entail.Pinned{Path: binPath, SHA256: binDigest}
+	ort := writeArtifact(t, dir, "libonnxruntime.dylib", "LIB")
+	mod := writeArtifact(t, dir, "nli.onnx", "MODEL")
+	tok := writeArtifact(t, dir, "tokenizer.json", "TOK")
+	if err := entail.Activate(bin, ort, mod, tok); err != nil {
+		t.Fatalf("Activate with correctly-attested artifacts must succeed: %v", err)
+	}
+
+	// Outer call 1: baseline, and (as in (a)/(b)) what exhausts the one-shot helper and marks it dead.
+	if !backsWithTimeout(t) {
+		t.Fatal("pre-crash: the attested helper must back this claim (baseline)")
+	}
+
+	// Tamper the ortLib artifact, not bin — the one variable (a)/(b) never move.
+	tamperedDigest := writeExecutable(t, ort.Path, "TAMPERED-LIB")
+	if tamperedDigest == ort.SHA256 {
+		t.Fatal("test construction error: tampered content must not collide with the pinned digest")
+	}
+
+	// Outer call 2: its first sub-request triggers the respawn, which re-execs with ortLib's path now
+	// pointing at tampered content — a digest that no longer matches what Activate pinned for ortLib.
+	if backsWithTimeout(t) {
+		t.Fatal("THE GAP: a respawn re-verified bin but re-exec'd a digest-mismatched ortLib artifact " +
+			"unchecked, and its answer governed the veto — a fix that only re-verifies bin on respawn " +
+			"passes (a)/(b) but not this")
+	}
+}

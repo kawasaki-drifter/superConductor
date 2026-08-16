@@ -1,0 +1,83 @@
+package main
+
+import (
+	"context"
+	"fmt"
+	"math"
+	"os"
+	"strings"
+
+	ort "github.com/shota3506/onnxruntime-purego/onnxruntime"
+	"github.com/sugarme/tokenizer/pretrained"
+)
+
+func ck(err error) {
+	if err != nil {
+		fmt.Println("ERR:", err)
+		os.Exit(1)
+	}
+}
+func toI64(x []int) []int64 {
+	o := make([]int64, len(x))
+	for i, v := range x {
+		o[i] = int64(v)
+	}
+	return o
+}
+
+func main() {
+	b, err := os.ReadFile("/tmp/ort-dylib-path.txt")
+	ck(err)
+	dylib := strings.TrimSpace(string(b))
+
+	tk, err := pretrained.FromFile("/tmp/veto-poc/nli-onnx/tokenizer.json")
+	ck(err)
+	enc, err := tk.EncodePair("Relief valve A opens at 300 psi under load.", "Under load, relief valve A opens at 300 psi.", true)
+	ck(err)
+	fmt.Println("go pair ids:", enc.Ids)
+	ids := toI64(enc.Ids)
+	mask := toI64(enc.AttentionMask)
+	n := int64(len(ids))
+
+	rt, err := ort.NewRuntime(dylib, 23)
+	ck(err)
+	defer rt.Close()
+	env, err := rt.NewEnv("probe", ort.LoggingLevelWarning)
+	ck(err)
+	defer env.Close()
+	sess, err := rt.NewSession(env, "/tmp/veto-poc/nli-onnx/nli.onnx", nil)
+	ck(err)
+	defer sess.Close()
+
+	idsV, err := ort.NewTensorValue(rt, ids, []int64{1, n})
+	ck(err)
+	maskV, err := ort.NewTensorValue(rt, mask, []int64{1, n})
+	ck(err)
+	out, err := sess.Run(context.Background(), map[string]*ort.Value{"ids": idsV, "mask": maskV})
+	ck(err)
+	logits, _, err := ort.GetTensorData[float32](out["logits"])
+	ck(err)
+	fmt.Println("go logits:", logits)
+
+	L := []string{"contradiction", "entailment", "neutral"}
+	mx := logits[0]
+	for _, v := range logits {
+		if v > mx {
+			mx = v
+		}
+	}
+	var sum float64
+	exp := make([]float64, len(logits))
+	for i, v := range logits {
+		exp[i] = math.Exp(float64(v) - float64(mx))
+		sum += exp[i]
+	}
+	best := 0
+	for i := range exp {
+		if exp[i] > exp[best] {
+			best = i
+		}
+	}
+	fmt.Printf("go label: %s  entail_prob: %.4f\n", L[best], exp[1]/sum)
+	fmt.Println("REF: entailment @ 0.998, logits [-3.501 4.75 -1.582]")
+}

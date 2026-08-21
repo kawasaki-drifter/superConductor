@@ -1027,3 +1027,51 @@ path always supplies a base, so the unlink-before-shred race the finding measure
 "`OPEN-FINDINGS.md` untouched — Dave sets `Status`"), consistent with this being an unadjudicated closure
 rather than a live defect. Scratch: none created (measurement was read + a real `go test` run, no `/tmp`
 scratch needed).
+
+## 24SPILL-P19 — STALE-FIXED
+Finding (prover pass 93, HIGH — tripwire-class): `ShredStagingDir`'s hard-link refusal (`containmentRefusal`,
+written for `--provision-staging-dir`, an operator-filled tree the product cannot prove it owns exclusively)
+was reused verbatim by `TRACKB-SEAL` S1 for the COMPUTE root, whose only writer is model-generated code. A
+job that gives its own output a second name (one `os.link`, real Seatbelt profile) makes the destruction
+refuse it PERMANENTLY: mission plaintext stays on the durable volume through zeroize, and every subsequent
+`/v1/operator/zeroize` returns HTTP 500 for the life of the box (no terminal to clear it, `docs/00` §5).
+Measured (pass 93): real `NewRunner()`+`WithWorkBase`, `os.link` succeeded (`LINK ok`), all three destroyers
+(per-run `cleanup()`, boot sweep, zeroize's compute half) refused, `MISSION CORPUS READABLE` verbatim after
+each.
+
+RE-MEASURED at HEAD (`4a01aed01`) by running the finding's own dedicated gate as an executable probe — real
+`NewRunner()`/`WithWorkBase`, a real job running under the real Seatbelt profile that gives its own output a
+second name via `os.link` (the finding's exact scenario, job authors the fixture per the gate's own §2
+discipline), descriptors held across the destruction to distinguish overwrite from unlink:
+`go test -tags gate -count=1 ./gates/hostile-job/... -run TestGHJa -v`
+- `TestGHJa_AJobCannotMakeItsOwnOutputIndestructible` — PASS. Job hard-linked its own output under the real
+  profile (`LINK ok`, "one allowed syscall"). `knowledge.ComputeHalf(r.computeRoot).Destroy()` — the exact
+  half `/v1/operator/zeroize` runs — returned `<nil>`, `Gone()=true`. Adjacent control overwritten in place
+  (proves the instrument distinguishes overwrite from unlink, not vacuous). Neither the job's output, its
+  second name, nor any sweep hit survived.
+- **Confirmed the gate has teeth, not just inspected the fix**: applied
+  `gates/hostile-job/mutants/g-hj-a-the-census-discharge-is-deleted.sh`, which deletes exactly the discharge
+  the finding's fix added (`if censusComplete && foundInRoot == e.names { return nil }` in
+  `containmentRefusal`, `staging_shred.go:465-468`) — reinstating the shipped defect (every multi-named
+  regular file refused again). Re-ran the identical gate: **FAILED**, reproducing pass 93's exact leak
+  verbatim — `Destroy()` refused naming the linked entries, `Gone()=false`, the job's bytes still readable
+  through held descriptors, the failure message printing both named harms (plaintext at rest through zeroize;
+  every subsequent zeroize HTTP 500 for the life of the box) word-for-word as the finding stated them.
+  Reverted (`git checkout -- services/knowledge/staging_shred.go`); confirmed `git status` clean and gate
+  green again.
+- Fix mechanism: `containmentRefusal` (`staging_shred.go:461-490`) now takes a per-object name census
+  (`foundInRoot`, tallied by the walk) and a tree-global `censusComplete` boolean; when every name the object
+  has was found inside the root the destruction is scoped to, it discharges the refusal (`censusComplete &&
+  foundInRoot == e.names` ⇒ destroy) instead of refusing on the mere fact of `names > 1`. The staging root's
+  refusal (an operator-filled tree, `24STAGE-P4`'s fix) is preserved by the same code path — a name outside
+  the root, or an incomplete census, still refuses — confirmed live by the unit's paired arm `G-HJ-b`
+  (`TestGHJb_TheRefusalSurvivesWhereItIsRight`, not re-run this pass; it is the "must not move" control for
+  this same discharge, exercised together at r61).
+
+The leak no longer reproduces on the exact scenario the finding measured, and reinstating the finding's own
+exact regression (deleting the discharge) is what turns the gate red — the gate is discriminating, not
+vacuous. Note for the operator: `24SPILL-P22` (OPEN, not yet re-measured this pass) claims a related but
+distinct live defect — the census's `censusComplete` precondition can itself be forced false by a job
+`chmod`-ing a directory unreadable, which reinstates the same refusal `24SPILL-P19` fixed via a different
+route; that is a separate row, not evidence against this one. No scratch left (`/tmp` untouched; the
+mutant/revert cycle touched only the tracked file, confirmed via `git status`).

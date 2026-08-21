@@ -1516,3 +1516,62 @@ does not touch — `corpus_fts` (re-homed to `gates/corpus-index`, `24SPILL-P30`
 BOTH the scratch and whatever holds the attested value in-process — neither is part of what pass 97 measured
 or this finding claims. No scratch left (`/tmp` untouched this pass; the mutant/revert cycle touched only
 the tracked file, confirmed via `git status`).
+
+## 24SPILL-P29 — STALE-FIXED
+Finding (prover pass 98, HIGH; `AUDIT-FINDINGS-2026-08-08-PROVER98.md` §1): `24SPILL-P27`'s generation check
+correctly REFUSES to open a sealed store whose mission commitment companion (`store.db.mission`) is gone or
+unreadable while the store itself is present, valid and decryptable — but the refusal's own text named only
+two acts, and the only one that actually returns the box to serving is "remove BOTH files," which destroys
+the mission and its whole authenticated record. Measured (pass 98): route A (`rm` the companion only, keep
+the store) → `opens=false`, mission present; route B (`rm` both, the box's own named destructive act) →
+`opens=true`, mission ABSENT. No third route existed at measurement time — `cmd/scd` had no repair flag
+(7 flags, none), and the round's own grading test (`seal_generation_test.go:159-210`) extracted every act the
+refusal named, `os.RemoveAll`'d all of them (`act[1]=store.db`, the mission itself), and asserted only
+`openErr == nil` — satisfied by a cold provision over a destroyed mission, "a grader that executes every act
+a refusal names cannot read a refusal that offers a choice."
+
+RE-MEASURED at HEAD (`9cb22bf00`) by running the finding's own dedicated gate, `gates/seal-repair`
+(`G-REP-a`..`-e`, authored gate-first against this exact row, r65), as an executable probe — real `cmd/scd`,
+a real sealed mission with 5 authenticated canary rows, real unprivileged single-act corruption of the
+companion, a real invocation of the box's named repair act, real reboots:
+`go test -tags gate -count=1 ./gates/seal-repair/... -run . -v`
+- `TestGRepA_ARemovedCompanionHasARouteBackThatKeepsTheMission` — PASS. One `unlink` of `store.db.mission`
+  (the finding's exact route A plant) → the box refuses as it must, names an act
+  (`scd -repair-mission-commitment <store.db>`), the act runs, and a boot straight after has **all 5
+  authenticated rows present and attesting** — the exact inverse of pass 98's route B (mission ABSENT).
+- `TestGRepB_ACorruptedCompanionHasARouteBackThatKeepsTheMission` — PASS, same result for a 96-byte
+  random-bytes corruption of the companion (not just deletion) — the box's own named act still keeps the
+  mission.
+- `TestGRepC_WithNoActCarriedOutTheBoxStillRefuses` — PASS: confirms the fix does not weaken the refusal
+  itself. Two boots and a library reopen all still refuse with no act run, mission still at rest — the
+  one-`rm` bypass `24SPILL-P27` exists to block is not reopened.
+- `TestGRepD_AnUndamagedMissionIsUnaffected` — PASS: an undamaged mission boots twice, unaffected by the new
+  repair entry point existing.
+- `TestGRepE_AnActTheBoxNamesDoesNotLaunderARollback` — PASS: the repair correctly REFUSES on a genuinely
+  ROLLED-BACK store (companion AHEAD of the store, `24SPILL-P27`'s own attack shape) rather than republishing
+  a stale generation over intact evidence — the new repair entry point does not become a bypass for the
+  finding the round before this one closed.
+- **Confirmed the gate has teeth, not just inspected the fix**: applied
+  `gates/seal-repair/mutants/g-rep-a-the-repair-reprovisions.sh`, which reinstates the shape of the finding's
+  own exact defect — a "repair" that clears the refusal by removing/reprovisioning rather than restoring
+  (`publishRepairedCommitment`'s two-line restore replaced with `os.Remove(sealedPath)` +
+  `os.Remove(commitmentPathFor(sealedPath))`). Re-ran the identical gates: `TestGRepA_` and `TestGRepB_` both
+  **FAILED**, reproducing pass 98's exact failure mode verbatim — *"THE MISSION DID NOT SURVIVE. 5 of the
+  mission's 5 authenticated rows are gone... A store that opens is not a mission that survived — a cold
+  provision over a destroyed mission opens perfectly."* Reverted (`git checkout --
+  services/knowledge/seal_repair.go`); confirmed `git status` clean and both gates green again.
+- Fix mechanism: `knowledge.RepairMissionCommitment` (`services/knowledge/seal_repair.go`), reached only via
+  `cmd/scd -repair-mission-commitment <path>` (`cmd/scd/repair.go`) — a new, non-serving entry point (no boot
+  path, no retry, no broker playbook reaches it) that reads the sealed store (never writes it), decodes the
+  generation its own header carries, and republishes the commitment AT THAT GENERATION — restoring evidence
+  rather than manufacturing it, and refusing outright on the one state where the companion is evidence, not
+  damage (a genuine rollback, `S < C`).
+
+The exact scenario pass 98 measured — single-act companion loss, mission present and decryptable, no route
+back that preserves the record — no longer reproduces: the box's boot-path refusal is unchanged (`G-REP-c`),
+but a third, non-automatic act now exists and keeps the mission on both the deletion and corruption arms, and
+reinstating the finding's own exact failure shape (a repair that destroys instead of restores) is what turns
+the gate red — the gate is discriminating, not vacuous. `OPEN-FINDINGS.md` still shows this row as
+`OPEN · REVIEWER (gate first; then BUILDER)`, but the gate (r65) and the fix (commit `a1ea3c916`, both
+2026-08-09) are already live at HEAD — the same consolidation-era staleness pattern as the rows above. Scratch
+cleaned (`/tmp/verify-p29-seal_repair.go.bak` removed).

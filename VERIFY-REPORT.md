@@ -1886,3 +1886,55 @@ for every RETURNING exit, and a `SIGKILL` is not a return. No fix, gate, or reap
 cleaned (`/tmp/verify-p41-probe`, its RAM-scratch mounts released by the probe's own `Close()`/`OpenSealed`
 teardown, and the durable temp dirs it created all removed; confirmed nothing verify-p41-related remains under
 `/tmp`).
+
+## 24SPILL-P42 — REPRODUCIBLE
+Finding (prover pass 109, MED): `services/knowledge/seal_db.go`'s `OpenSealedDB` switches on `artefact.ReadWhole`'s
+error. Only two arms are handled specially — `err == nil` (decrypt/parse failure → `unreadableStoreRefusal`,
+which names the mission commitment beside the store) and `errors.Is(err, fs.ErrNotExist)` (→ `missionWasSealedHere`
+→ `absentStoreRefusal`, also names the commitment). Every OTHER read failure — a directory at the path, a
+permission refusal, an over-bound/sparse-size refusal — falls into `default: return nil, fmt.Errorf("knowledge:
+sealed store: %w", err)`, a bare wrap that never checks presence and never names the commitment. `gates/seal-
+space`'s own `G-SPC-c` (`TestGSpcC_...`) drives only two states (0 bytes, truncated-to-half) and **both** land on
+the `err == nil` arm — the `default` arm is untested by that gate. Two of the four `default`-arm states measured
+by the finding produce operator text lifted from `core/artefact` (`readWholeOpened`/`openDecided`) reading *"take
+it out of the path the appliance was pointed at"* — wording written for a genuinely alien/tampered entry, reached
+here for an artefact that IS the mission, merely oversized or a directory-shaped obstruction.
+
+RE-MEASURED at HEAD (`5231b9d48`) two ways:
+
+1. **The existing gate, run live**: `go test -tags gate -count=1 ./gates/seal-space/... -run TestGSpcC -v` — PASS
+   (17.4s). Confirms the CLAIM about scope, not just the code: the two states it exercises (0 bytes, half-
+   truncated) both land on the `err == nil` arm and both correctly name the commitment via `unreadableStoreRefusal`
+   — that arm is fixed and the gate that covers it is real, not vacuous. Neither state reaches the `default` arm
+   the finding is about.
+
+2. **The `default` arm itself, driven directly**: built a standalone Go program (module-local `replace` into this
+   repo, `superconductor/services/knowledge` imported directly, no repo files touched) that provisions and seals a
+   real mission (`OpenSealed`→`InstallAnchorKey`→`ReopenCorpus`(4 real chunks)→`Close`, a 64 MB real RAM scratch),
+   records the baseline REMOVED-case refusal as the standard (per `G-SPC-c`'s own comparison), then drives four
+   states at the sealed path and re-opens with the real key:
+   - **directory** (`os.MkdirAll` over the store path, a decoy file inside): `knowledge: open sealed db: knowledge:
+     sealed store: /…/store.db: it is a directory and not a regular file. … It was NOT read: take it out of the
+     path the appliance was pointed at` — commitment NOT named, not byte-identical to the absent case, and
+     nothing about the decoy file inside is ever inspected (refused before any read).
+   - **1 PiB sparse artefact** (`os.Create`+`Truncate(1<<50)`, ~0 bytes on disk): `… it claims 1125899906842624
+     bytes and this read is bounded at 65519616 … take it out of the path the appliance was pointed at` —
+     commitment NOT named.
+   - **honest 80 MiB real file** (genuinely written, not sparse — larger than the 64 MB scratch's ~62.5 MiB
+     bound): identical size-refusal text, `take it out of the path…` — commitment NOT named. This is the
+     finding's own "present, honest and intact, opened on a smaller scratch" state, reproduced with real bytes on
+     disk, not a sparse stand-in.
+   - **mode 0000** (`os.Chmod(0o000)`, run as non-root so `open(2)` genuinely returns `EACCES`): `knowledge: open
+     sealed db: knowledge: sealed store: open /…/store.db: permission denied` — bare OS string, commitment NOT
+     named, no WHAT-THIS-MEANS, no RECOVERY (worse even than the other three `default`-arm states).
+   - Control: the REMOVED-case baseline in the same run names the commitment (`true`), confirming the comparison
+     standard the finding uses is live at this HEAD (`24SPILL-P24`'s fix is holding, matching this pass's earlier
+     STALE-FIXED-adjacent finding for that row).
+
+All four `default`-arm states measured verbatim: commitment-naming `false` in every case, none byte-identical to
+the absent-case refusal (so it isn't `24SPILL-P24`'s conflation arriving the other way — `CONTRACT.md` §3.7's
+constraint holds), and two of the four literally instruct the operator to move the mission out of the path the
+appliance was pointed at. This is the exact defect `24SPILL-P39`'s `unreadableStoreRefusal` fixed for the
+`err == nil` arm, unfixed on the `default` arm and untested by the gate that exists — not stale. Scratch cleaned
+(`/tmp/verify-p42` removed in full, including the probe module, binary, and all run directories/RAM-scratch
+mounts torn down by each `Close()`).

@@ -1116,3 +1116,43 @@ The leak no longer reproduces on the exact scenario the finding measured (fork+s
 and reinstating the finding's own exact regression (the profile permitting `process-fork` again) is what
 turns the gate red at the second look specifically — the gate is discriminating, not vacuous. No scratch
 left (`/tmp` untouched; the mutant/revert cycle touched only the tracked file, confirmed via `git status`).
+
+## 24SPILL-P21 — STALE-FIXED
+Finding (prover pass 93, MED — REVIEWER lane, latent/exam-structure class): `24SPILL-P18`'s fix comment
+claimed "two lines in two packages" (the jail's `sandbox.Run` teardown and the handler's
+`cmd/scd/compute.go:167` `sandbox.WithWorkBase(e.runner, runRoot)` rebase) are both load-bearing and "only
+the gate holding a descriptor across this call can tell" if either is removed. Measured (pass 93): true for
+the jail's line (`G-REST-d` reds if reverted) but **false for the handler's line** — `G-REST-d` composes
+`sandbox.NewRunner()`/`WithWorkBase` itself, so it is structurally blind to whether the PRODUCT still calls
+it. M2 (`sandbox.WithWorkBase(e.runner, runRoot)` → `runner := e.runner`) compiles and, at measurement time,
+left the full 65-package serial sweep green (64 `ok`, only the permanently-red A03 ledger moving 14→15) —
+restoring both `CENSUS-TRACKB-SEAL-S1` §4 and `24SPILL-P18` silently.
+
+RE-MEASURED at HEAD (`943a3a825`) by running the finding's own M2 mutation as an executable probe:
+`gates/rest-plaintext/mutants/g-rest-e-the-handler-does-not-rebase-the-jail.sh`, which reinstates the exact
+shipped defect (`compute.go:167`'s rebase-and-refuse block replaced with `runner := e.runner; _ = runRoot`).
+- Baseline: `go test -tags gate -count=1 ./gates/rest-plaintext/... -run TestGRestE_ -v` — PASS
+  ("`streamComputation` rebases the jail onto `runRoot`, runs THROUGH the rebased runner, and defers the
+  destruction produced by the same statement" — a new AST-identity arm, `G-REST-e`, not present when the
+  finding was filed).
+- Applied the mutant (compiled clean) and re-ran `TestGRestE_|TestGRestD_`: **`G-REST-e` FAILED** —
+  "NOTHING IN `cmd/scd/compute.go` CALLS `sandbox.WithWorkBase`" — reproducing the finding's own words
+  verbatim (process temp dir, outside the compute root, unlinked not overwritten, restores
+  `CENSUS-TRACKB-SEAL-S1` §4 and `24SPILL-P18`). **`G-REST-d` stayed PASS in the same run** — confirmed
+  structurally blind exactly as the finding measured (it built its own real Seatbelt run and destroyed it
+  cleanly, oblivious to the handler's mutation, since it composes the rebase itself rather than observing
+  the product's).
+- Reverted (`cp` from a pre-mutation backup); confirmed `git status` clean and `TestGRestE_` PASS again.
+- Confirmed `G-REST-c` (the livegate) still does not close the residual gap: read `g_rest_live_test.go` — it
+  hand-plants files into a `run-crashed/` tree and calls only `/v1/operator/zeroize`, never issuing a real
+  compute request, so it never reaches `compute.go:167` either. The effect-level (bytes-on-disk) observation
+  of this exact line is still owed and unbuilt, exactly as `CONTRACT.md` §9 states in its own text.
+
+The finding's precise measured claim — "one of the two lines is observed by nothing, and the exam is green
+without it" — no longer holds: `G-REST-e` (added builder round r60, commit `8980000d3`, `CONTRACT.md` §9
+AMENDMENT 3, "24SPILL-P21's two remedies, both mutant-certified") is a new AST-identity source arm built
+specifically against this row, and reinstating the finding's own M2 mutation now turns it RED rather than
+leaving the exam green. `G-REST-d`'s blindness to this one line persists (an acknowledged, narrower,
+already-recorded residual — a source-only check rather than an effect-level one, per `CONTRACT.md` §9's own
+"OWED and UNBUILT" note), but that is a documented sub-gap the fix itself names, not the silent-green
+failure mode the finding measured. Scratch cleaned (`/tmp/verify-p21-compute.go.bak` removed).

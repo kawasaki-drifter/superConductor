@@ -597,3 +597,44 @@ file, exactly the finding's own plant:
 The leak no longer reproduces on the exact plant the finding measured, and reinstating the finding's own exact
 regression is what turns the gate red — the gate is discriminating, not vacuous. No scratch left (`/tmp`
 untouched; the mutant/revert cycle touched only the tracked file, confirmed via `git status`).
+
+## 24STAGE-P9 — STALE-FIXED
+Finding (prover pass 46, HIGH): `pointedAtDirRefusal(path)` OPENED the staging directory
+(`seal_db.go:157`), CLOSED it (`:159`, `_ = f.Close()`), then `shredTarget` opened the artefact by
+RE-RESOLVING the same pathname from its first component — a TOCTOU window. At the five fixed-name
+`ShredCorpusFile` sites `t.root`/`t.want` were both nil, so nothing pinned the directory. Measured (pass 46):
+an atomic directory swap (`renamex_np(RENAME_SWAP)`) landing between the two calls destroyed an operator
+file OUTSIDE the validated directory, UNLINKED, 5/5 runs, with `ShredCorpusFile` returning `<nil>`.
+
+RE-MEASURED at HEAD (`300a195e9`) by running the finding's own dedicated gate — `G-STG-w`
+(`gates/zeroize-staging/g_stg_two_calls_test.go`), a real TOCTOU race fixture built directly against this
+row (Darwin `RENAME_SWAP`, a real concurrent swapper goroutine, a read-only witness prober proving the
+pathname resolved to both directories mid-call, not a sleep-based approximation):
+`go test -tags gate -count=1 ./gates/zeroize-staging/... -run TestG_STG_w -v`
+- `the_staging_directory_is_swapped_BETWEEN_the_check_and_the_open` — PASS. 900 attempts, all 900 with the
+  witness pathname observed resolving to BOTH directories mid-call (window genuinely open, not vacuous), 38
+  attempts where the destroying open was actually admitted while the swap was racing — operator's four
+  artefacts byte-intact across every attempt.
+- `an_ordinary_corpus_is_still_destroyed_with_nothing_moving` — PASS (anti-vacuity control: with the symlink
+  partner present but not moving, an ordinary shred still returns `nil` and destroys everything).
+- **Confirmed the gate has teeth, not just inspected the fix**: applied
+  `gates/zeroize-staging/mutants/g-stg-w-the-check-lets-go-of-its-object.sh`, which reinstates the exact
+  shipped defect (`pin.close()` immediately, `shredTarget` handed a bare `destructionTarget{name: path,
+  display: path}` instead of `{dir: pin, ...}`). Re-ran the identical gate: **FAILED** on attempt 2,
+  reproducing pass 46's exact leak verbatim — operator's `corpus.db` UNLINKED outside the validated
+  directory, the call returning a refusal that names only the sidecars while the main file was already gone
+  underneath it (the same "reports success/an incoherent verdict over a real leak" shape pass 46 measured).
+  Reverted (`git checkout -- services/knowledge/seal_db.go`); confirmed `git status` clean and gate green
+  again (900 attempts, 76 admissions this run, byte-intact).
+- Fix mechanism: obligation 17 (`seal_db.go:149-178`, `pinPointedAtDir`/`pinnedDir`) — the directory
+  descriptor opened to answer "is this the directory the appliance was pointed at" is now KEPT (`defer
+  pin.close()` at the end of `shredFile`, not immediately after the check), and `shredTarget`'s three
+  operations (`openForWrite`/`remove`/`entryPresent`) resolve the final component THROUGH that held
+  descriptor (`pinnedDir.openForWrite`/`.remove`/`.entryPresent`, `staging_links_unix.go`) rather than
+  re-deriving the pathname from scratch — so a swap landing after the check no longer changes what the
+  destruction opens.
+
+The leak no longer reproduces on the exact TOCTOU window the finding measured, and reinstating the finding's
+own exact regression (releasing the descriptor) is what turns the gate red — the gate is discriminating, not
+vacuous. No scratch left (`/tmp` untouched; the mutant/revert cycle touched only the tracked file, confirmed
+via `git status`).

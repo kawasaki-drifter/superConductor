@@ -394,3 +394,44 @@ wired to a captured file exactly as `cmd/superd` wires `target.log`, only the Ol
 The leak no longer reproduces on either arm the finding measured, and reinstating the finding's own exact
 edit is what turns the gate red — the gate is discriminating, not vacuous. No scratch left (the mutant was
 applied/reverted in place via a `/tmp` backup of the one file touched, removed after revert).
+
+## 24STAGE-P6 — STALE-FIXED
+Finding (prover pass 41, HIGH): all five containment bounds (symlink refusal, hard-link refusal) lived in
+`scanStagingDir`, which only `ShredStagingDir`'s traversal performs. `ShredCorpusFile` (the function all five
+production call sites — `provision_ingest.go:74/90/111`, `main.go:254`, `sealed_open.go:87` — actually call) goes
+straight to `shredFile`, which did `os.OpenFile(path, os.O_WRONLY, 0)` with no traversal on the path at all.
+Measured (pass 41): four escapes at the fixed, predictable names the production sites use — symlink at
+`corpus.db.staging`, symlink at the `-wal` sidecar name, a hard link (`Nlink=2`), symlink at `corpus.db` — all
+`<nil>` with the operator's file outside the staging dir OVERWRITTEN with `crypto/rand` and unlinked. End to end
+on the shipped binary: `POST /v1/provision/ingest` → HTTP 422 "nothing written" while the operator's file became
+1984 bytes of `crypto/rand`.
+
+RE-MEASURED at HEAD (`84976654d`) by running the finding's own dedicated gate as an executable probe — real
+`shredFile`/`ShredCorpusFile`, no traversal, exactly the entry point the finding named:
+`go test -tags gate -count=1 ./gates/zeroize-plaintext/... -run TestGPTk -v`
+- `TestGPTk_TheDestructionIsBoundedAtEveryEntryPoint` — PASS, all 4 subtests: a symlink at the artefact's own
+  fixed name is not followed (operator file untouched); a symlink at the `-wal` sidecar name is not followed
+  AND the real corpus beside it is still destroyed (anti-vacuity); a second name for the same bytes (hard link)
+  is refused by the destruction itself; an ordinary in-bound corpus and every sidecar are still destroyed and
+  reported clean (control).
+- **Confirmed the gate has teeth, not just inspected the fix**: applied
+  `gates/zeroize-plaintext/mutants/g-pt-k-the-destruction-follows-the-name.sh`, which reinstates the exact
+  shipped defect (`destructionOpenFlags` in `services/knowledge/staging_links_unix.go` loses `O_NOFOLLOW`,
+  leaving only `O_NONBLOCK`). Re-ran the identical gate: **FAILED**, reproducing pass 41's exact leak
+  verbatim on both symlink arms — *"the operator's file at .../operator/notes.txt was OVERWRITTEN with 132
+  bytes ... reached through a symlink at the artefact's own name. The verdict returned was <nil>."* and the
+  same for the `-wal` sidecar arm. The hard-link and control subtests stayed green under this one mutant (each
+  obligation has its own dedicated mutant — `g-pt-k-every-artefact-has-too-many-names`, etc. — not re-applied
+  this pass). Reverted (`git checkout -- services/knowledge/staging_links_unix.go`); confirmed `git status`
+  clean and gate green again.
+- Fix mechanism, per `services/knowledge/seal_db.go:149-179`/`gates/zeroize-plaintext/CONTRACT.md` §6
+  (obligations 11+12): the bound now lives in `shredFile` itself — the one function every one of the six
+  callers reaches — not in the traversal only one caller performs. `destructionOpenFlags` (`O_NOFOLLOW`,
+  `staging_links_unix.go`) refuses to open a NAME that is a link, and `descriptorRefusal`/`hardLinkCount`
+  independently refuses on the OPEN DESCRIPTOR when `Nlink != 1`, so a hard link (nothing to `O_NOFOLLOW`) is
+  still caught. Every refusal returns before the unlink.
+
+The leak no longer reproduces on the exact entry point (`ShredCorpusFile`, no traversal) the finding measured,
+and reinstating the finding's own exact regression is what turns the gate red — the gate is discriminating, not
+vacuous. No scratch left (`/tmp`, nothing written this pass; the mutant/revert cycle touched only the tracked
+file, confirmed via `git status`).

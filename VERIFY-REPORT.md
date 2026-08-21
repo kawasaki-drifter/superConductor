@@ -794,3 +794,37 @@ the swap-between-two-live-directories one). An operator canary file (`OPERATOR-F
 
 The leak reproduces verbatim on HEAD, unchanged in kind from pass 47's measurement — not stale, not gated.
 Scratch cleaned (`/tmp/verify-p10` removed).
+
+## 24SPILL-P12 — STALE-FIXED
+Finding (prover pass 85, MED — latent/class-completeness): `gates/remote-host`'s census (`G-RH-a`) matched
+outbound-client membership by four SYNTACTIC SHAPES (composite literal, `http.Get/Post/...`, `DefaultClient/
+DefaultTransport`). Measured (pass 85): planting one new client in a linked package, `&http.Client{}` was
+caught but `new(http.Client)` and `var zeroClient http.Client; &zeroClient` both walked past the detector
+undetected — silent fail-open, both fully functional clients that would silently follow a peer-chosen
+redirect (the `24SPILL-P10` shape).
+
+RE-MEASURED at HEAD (`91886d288`) by planting the finding's own exact three constructions in a real linked
+package (`services/knowledge/zzverifyp12_probe.go`: `a := &http.Client{}`, `b := new(http.Client)`,
+`c := &zeroClient` with `var zeroClient http.Client` at package scope), then running the real gate:
+`go test -tags gate -count=1 ./gates/remote-host/... -run TestGRHa -v`
+- **FAILED** (correctly) — `services/knowledge` reported `UN-ROSTERED AND UNDECLARED`, and the census's
+  CLIENT-SURFACE REFERENCES list shows all three sites: `zzverifyp12_probe.go:5` (the package-level
+  `var zeroClient http.Client`), `:7` (`&http.Client{}`), `:8` (`new(http.Client)`), `:9` (`&zeroClient`) —
+  the exact two shapes the finding measured walking past (`new(...)` and the zero-value var) are now both
+  caught, alongside the control shape that always worked.
+- Reverted (`rm services/knowledge/zzverifyp12_probe.go`); confirmed `git status` clean and `TestGRHa`
+  **PASS** again (26 packages, 105 files, only `guard`/`inference` on the roster, `scd` declared
+  server-only with 0 client-surface refs — the ordinary clean census).
+- Fix mechanism (visible in `gates/remote-host/g_rh_census_test.go`'s own header, dated 2026-08-02/r52,
+  citing `24SPILL-P12` by name throughout): membership is now triggered by the IMPORT of `net/http`/
+  `net/http/httputil` (no syntax in the rule at all — every member is on the census, an escape requires an
+  explicit `serverOnlyPackages()` declaration re-derived every run), and the client-surface scan
+  (`scanFile`'s second `ast.Inspect` pass) matches a SELECTOR NAME (`Client`, `Transport`, `DefaultClient`,
+  etc.) resolved against the file's own `net/http` import in ANY syntactic position, not a shape switch —
+  exactly the inversion the finding's own "fix shape" section recommended.
+
+The exact two constructions the finding measured walking past the detector are now both caught, and the
+gate still correctly separates rostered/declared packages from an un-rostered one — not vacuous. `OPEN-
+FINDINGS.md`'s status line for `24SPILL-P12` was never flipped past "RULED OPEN — PROMOTED TO TRACK B", but
+the fix (REVIEW r52, `gates/remote-host/CONTRACT.md`'s 2026-08-02 changelog row) landed and is live at HEAD.
+Scratch cleaned (`/tmp/verify-p12-plant.go` removed).

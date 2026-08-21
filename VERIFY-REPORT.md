@@ -1355,6 +1355,58 @@ discharges it are both already live at HEAD (`Seal()` cites `24SPILL-P25` by nam
 consolidation-era staleness, same pattern as the rows above. No scratch left (`/tmp` untouched this pass;
 the mutant/revert cycle touched only the tracked file, confirmed via `git status`).
 
+## 24SPILL-P27 — STALE-FIXED
+Finding (prover pass 97, HIGH — tripwire-class; `OPEN-FINDINGS.md` status still reads "OPEN · REVIEWER (gate
+first; then BUILDER)"): `services/knowledge/seal_checkpoint.go`'s record checkpoint rides INSIDE the sealed
+plaintext, so rolling `store.db` back to an earlier ciphertext of the same mission (one `cp` aside, one `cp`
+back — no key, no DEK, no SQL) presents a header that agrees perfectly with its own database image;
+`checkSealedRecord` passes and ADOPTS the older mark. Measured (pass 97): GEN1 sealed and served, GEN2 added
+3 more authenticated rows and sealed, `store.db` rolled back to GEN1's ciphertext with the commitment left as
+GEN2 published it → reopen `SERVED`, `rows=2` where 5 were written, `verifyErr=<nil>`, log read "mission
+provisioned — store SEALED at rest" — silent loss of 3 authenticated rows.
+
+RE-MEASURED at HEAD (`1ea82e6b1`) by running the finding's own dedicated gate as an executable probe — real
+`OpenSealed`, real seal/reopen cycle, the identical two-generation/one-`cp`-back attack pass 97 ran:
+`go test -tags gate -count=1 ./gates/seal-generation/... -run . -v`
+- `TestGGenA_AnOlderCiphertextOfTheSameMissionIsNotServedSilently` (library level, pass 97's exact fixture:
+  gen1 2 rows, gen2 +3 rows, `store.db` rolled back to gen1 with the commitment left at gen2) — PASS: reopen
+  REFUSES — `"knowledge: sealed store ... REFUSES to open: it is an OLDER GENERATION of this same mission ...
+  the commitment beside it records that generation 2 of this mission was sealed at this path, and the store
+  standing there is generation 1"` — the inverse of pass 97's `rows=2 where 5 were written`.
+- `TestGGenE_TheBoxDoesNotBootAMissionWhoseSealedStoreWasRolledBack` (boot-surface level, real `cmd/scd`
+  binary, real HTTP boot 1 → boot 2 → attack → boot 3) — PASS: `boot 3 did not serve the rolled-back mission
+  (exit status 1)` — pass 97 measured `SERVED at 127.0.0.1:57094`; HEAD refuses to boot at all.
+- `TestGGenB`/`TestGGenC`/`TestGGenD` (anti-vacuity controls: untouched mission, byte-identical restore of
+  the current generation, coherent whole-run-directory restore to an earlier moment) — all PASS, still
+  round-trip and serve — confirms the fix refuses only the incoherent rollback, not restores generally.
+- **Confirmed the gates have teeth, not just inspected the fix**: applied
+  `gates/seal-generation/mutants/g-gen-a-the-comparison-is-deleted.sh`, which reinstates the exact shipped
+  defect the finding named — the generation is still minted, written into both artefacts, decoded and
+  adopted at reopen, and the commitment is still read and authenticated, but the three lines that compare the
+  store's generation against the commitment's are deleted (`seal_db.go`'s call to `checkSealGeneration` and
+  the binding of `readSealCommitment`'s result). Re-ran the identical gates: both **FAILED**, reproducing
+  pass 97's exact leak verbatim — `TestGGenA`: `"ONE FILE COPY put gen1's ciphertext (57587 B) back over
+  gen2's (57587 B) ... reopen returned openErr=<nil> rows=2 verifyErr=<nil>. 3 authenticated rows are gone,
+  silently"`; `TestGGenE`: `"the appliance CAME UP SERVING at http://127.0.0.1:65226 over a sealed store that
+  is an OLDER CIPHERTEXT OF ITS OWN MISSION"`. `TestGGenB`/`C`/`D` stayed green under this one mutant
+  (confirms it isolates the regression). Reverted (`git checkout -- services/knowledge/seal_db.go`); confirmed
+  `git status` clean and both gates green again.
+- Fix mechanism: `checkSealGeneration` (`services/knowledge/seal_generation.go`) — every seal now mints a
+  monotonically advancing GENERATION written into both artefacts the mission is made of (the sealed store's
+  own header, `seal_checkpoint.go`, and the mission commitment beside it, `seal_commitment.go`, which lives
+  OUTSIDE the ciphertext it certifies, unlike the record checkpoint the finding named). A reopen compares the
+  two; a store BEHIND its commitment is refused. The commitment is unforgeable without the mission key, so an
+  attacker can only replay an old one, which is exactly the case the gate exercises.
+
+The exact scenario pass 97 measured (rollback of `store.db` alone, commitment left current, no key/DEK/SQL)
+no longer reproduces at either the library or the real-binary boot surface, and reinstating the finding's own
+exact regression is what turns both gates red — the gates are discriminating, not vacuous. Note: a COHERENT
+rollback of both artefacts together (e.g. a whole-directory `tar -x`/APFS-snapshot revert) is explicitly named
+in the fix's own comments as NOT closed and still serves (`G-GEN-d`'s own control) — this is a stated residual
+of the fix's chosen scope, not a gap in this re-measurement; it is a different, narrower attack than the one
+pass 97 measured and this finding named. No scratch left (`/tmp`, nothing written this pass; the mutant/revert
+cycle touched only the tracked file, confirmed via `git status`).
+
 ## 24SPILL-P26 — STALE-FIXED
 
 Finding (prover pass 96 §2, MED): `missionWasSealedHere` (`services/knowledge/seal_commitment.go`) had four

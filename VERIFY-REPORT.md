@@ -1938,3 +1938,43 @@ appliance was pointed at. This is the exact defect `24SPILL-P39`'s `unreadableSt
 `err == nil` arm, unfixed on the `default` arm and untested by the gate that exists — not stale. Scratch cleaned
 (`/tmp/verify-p42` removed in full, including the probe module, binary, and all run directories/RAM-scratch
 mounts torn down by each `Close()`).
+
+## 24SPILL-P44 — REPRODUCIBLE
+Finding (prover pass 111, MED): `services/knowledge/p38_readback_coverage_probe_test.go`'s `p38CertifyHalves`
+(the function behind the §6.1 coverage census — the `130/130 (100.0 %)` headline number in
+`REPORT-seal-readback-builder.md` and CONTRACT §6.1) calls `certifyImageDeclaresTheMission(db)` and
+`certifyImageReadsOut(db)` **directly**, never through `parseCertify`/`certifySealedImage` — the actual seam
+every production caller (`Seal`, boot-time reopen) goes through. So the census measures the two detector
+functions' own reach, not whether the product's certification actually wires both of them together. The one
+input class that would show the difference — `DROP TABLE record` (membership half DETECTS, `quick_check`
+BLIND) — is exercised by `TestP38Attribution_WhichHalfAnswersWhichAct`, which *also* calls `p38CertifyHalves`
+directly, never `parseCertify`.
+
+RE-MEASURED at HEAD (`595c0db39`) by reproducing the finding's own scenario as a live mutation, not by
+inspecting the code:
+- Baseline: `go test ./services/knowledge/... -run TestP38Coverage_TheFractionOfTheImageTheCertificationNowReads -v`
+  — PASS, reports "of 130 single-act corruptions ... the certification after it catches 130 (100.0 %)",
+  matching the finding's own transcript verbatim.
+- Confirmed `services/knowledge/seal_image.go:341`'s `parseCertify` is still the only production seam
+  (`return certifyImageReadsOut(db)` as its final statement, called from `certifySealedImage`), and the
+  coverage probe (`p38CertifyHalves`, `p38_readback_coverage_probe_test.go:43-50`) still bypasses it exactly
+  as the finding describes — unchanged since pass 111.
+- **The live test**: edited `parseCertify` to simulate the exact future regression the finding warns about —
+  an accidental unwiring of the `readsOut` half (`return certifyImageReadsOut(db)` → `_ = certifyImageReadsOut;
+  return nil`), i.e. `parseCertify` now only performs the pre-P38 membership/schema reading. Re-ran the
+  identical coverage test: **UNCHANGED** — still "130 (100.0 %)", byte-for-byte the same log output as the
+  clean baseline. The census cannot see a production regression that guts the very property it claims to
+  measure, because it never calls the function that regression is in.
+- **Confirmed the regression is real, not cosmetic**: with the same mutation in place, ran the actual gate
+  that exercises `parseCertify` through the real product seam (`Store.Close`/`Seal`):
+  `go test -tags gate ./gates/seal-readback/... -run TestGRbkA_TheSealCertifiesTheWholeImage -v` —
+  **FAILED** on both subtests (the two-bytes-on-a-`record`-leaf and two-bytes-on-a-`corpus_chunk`-leaf acts),
+  i.e. the mutation is a genuine loss of the `24SPILL-P38` fix's coverage, caught by the gate that goes
+  through the real seam and invisible to the always-runs, no-`-tags gate`-needed coverage probe. Reverted
+  (`git checkout -- services/knowledge/seal_image.go`); confirmed `git status` clean, re-ran
+  `TestGRbkA_TheSealCertifiesTheWholeImage` — PASS again.
+
+The defect is exactly as filed and unchanged at HEAD: the coverage census's headline number is decoupled from
+the production seam it is quoted as certifying, and a mutation that actually breaks that seam leaves the
+census's number identical while the real gate goes red. No scratch left (`/tmp` untouched; the only edit was
+a one-line, reverted change to a tracked file, confirmed via `git status`/`git diff`).

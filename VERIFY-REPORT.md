@@ -755,3 +755,42 @@ The leak no longer reproduces on either client or either malformed-reply shape t
 reinstating the finding's own exact regression (on one client only, isolating it as the control) is what
 turns the gate red — the gate is discriminating, not vacuous. No scratch left (`/tmp` untouched; the
 mutant/revert cycle touched only the tracked file, confirmed via `git status`).
+
+## 24STAGE-P10 — REPRODUCIBLE
+Finding (prover pass 47, HIGH): `24STAGE-P9`'s fix (obligation 17, `pinPointedAtDir`) pins the directory only
+on the arm where the directory EXISTS. On the ENOENT arm (`pinPointedAtDir` returns `(nil, nil)`),
+`shredFile` (`seal_db.go:172-176` at HEAD) still hands `shredTarget` a bare `destructionTarget{name: path,
+display: path}` — no `root`, no `dir`, no `want`. If the staging directory is ABSENT at the moment of the
+check but becomes a SYMLINK to elsewhere by the moment of the subsequent open/remove/stat, the destruction
+resolves the fresh pathname and can write/unlink outside the directory the appliance was pointed at. The
+finding's own gate, `G-STG-w` (`gates/zeroize-staging/g_stg_two_calls_test.go`), explicitly excludes this via
+an ATOMIC swap ("the name the appliance was pointed at is NEVER absent") — its own text says the fixture
+deliberately avoids the absent arm to keep its `24STAGE-P9` measurement unambiguous.
+
+RE-MEASURED at HEAD (`3d25b77a6`) by writing a standalone probe (module-local `replace` into this repo, per
+prior passes' method) that calls the real, exported `knowledge.ShredCorpusFile` in a loop against
+`<base>/staging/corpus.db`, while a concurrent goroutine continuously toggles `<base>/staging` between
+ABSENT (`os.Remove`) and a SYMLINK to `<base>/elsewhere` — the finding's own exact toggle, not the atomic
+`RENAME_SWAP` `G-STG-w` uses (a plain toggle is sufficient because the vulnerable arm is the ENOENT one, not
+the swap-between-two-live-directories one). An operator canary file (`OPERATOR-FILE-OUTSIDE-STAGING-CANARY-
+24STAGE-P10-9f21ab`, 55 bytes) sat at `<base>/elsewhere/corpus.db`, reset before every attempt:
+
+- Over 122,867 attempts in 15s: **400 overwritten**, **1,346 unlinked**, and of those hits, **405 calls
+  returned `ShredCorpusFile(...) == <nil>`** — a false "clean" verdict over the operator's real file actually
+  destroyed. Examples verbatim: `"OVERWRITTEN victim .../elsewhere/corpus.db (now 55 bytes, want 55),
+  ShredCorpusFile returned err=<nil>"` and `"UNLINKED victim .../elsewhere/corpus.db, ShredCorpusFile
+  returned <nil>"` — both shapes the finding named (overwrite-with-random-pattern and unlink-only).
+- This reproduces the finding's exact mechanism: the toggle only has to win the race between
+  `pinPointedAtDir`'s ENOENT observation and `shredTarget`'s pathname-resolved `openForWrite`/`remove`/
+  `entryPresent` calls (`seal_db.go:281-318`, the `t.root == nil` arm, still bare `os.OpenFile`/`os.Remove`/
+  `os.Lstat` on `t.name` at HEAD) — no atomic primitive needed, matching the finding's "strictly easier than
+  `24STAGE-P9`" claim.
+- Code inspection confirms the arm is unchanged since the finding was filed: `seal_db.go:167-178`'s `if pin
+  == nil { return shredTarget(destructionTarget{name: path, display: path}) }` is exactly the code quoted in
+  the finding and in `CONTRACT.md` §16's own text ("the fixture eliminates the absent state ON PURPOSE").
+  `gates/zeroize-staging/CONTRACT.md` has no obligation 18 and no gate past §16; `ls gates/zeroize-staging/`
+  has no test file addressing an absent→symlink toggle. Obligation 17 (`24STAGE-P9`) closed only the
+  directory-exists arm; this arm was never touched.
+
+The leak reproduces verbatim on HEAD, unchanged in kind from pass 47's measurement — not stale, not gated.
+Scratch cleaned (`/tmp/verify-p10` removed).

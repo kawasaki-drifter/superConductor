@@ -1297,3 +1297,60 @@ status line is stale, matching the same consolidation-era pattern as `24SPILL-P2
 commit `91bf986e5`, 2026-08-04, per the fix mechanism's shared ownership-split origin). No scratch left
 (`/tmp` untouched this pass; the mutant/revert cycle touched only the tracked file, confirmed via `git
 status`).
+
+## 24SPILL-P25 — STALE-FIXED
+Finding (prover pass 96 §1, HIGH, tripwire-class — the record-append-only tripwire): `SealedDB.Seal()` was,
+in one line, `WriteFile(sealedPath, Encrypt(key, ReadFile(workPath)))` — it encrypts whatever is on the
+scratch and never verifies it. Measured (pass 96): two OS processes, stock `/usr/bin/sqlite3`, no Go, no
+mission key, no DEK, no decryption. A keyed mission opened through the real path with 3 authenticated rows
+(`rows=3 verifyErr=<nil>`); a **separate process** drops `record`/`record_anchor`/`record_keyed` on the live
+RAM scratch (`/Volumes/sc-*/work.db`) and recreates the schema empty; the holder then seals **normally** and
+reopens **normally** ⇒ `SEALED: 57372 bytes ciphertext; commitment present=true` → `POST-BOOT: openErr=<nil>
+rows=0 queryErr=<nil> verifyErr=<nil>` — `24SPILL-P24`'s exact signature, over an intact sealed store and a
+valid mission commitment. Named as the same blindness as `24SPILL-P22` ("no arm varies the writer's
+privileges"): every existing gate (`gates/L2.3` ×7, `G-ABS-a`, `G-ABS-d`, `rest-plaintext`) is READ-side,
+letting the product seal a clean scratch and then attacking the artefact; `gates/record-wiring` was GREEN
+while the property was FALSE.
+
+RE-MEASURED at HEAD (`3dad202af`) by running the finding's own dedicated gate, `gates/seal-checkpoint` (all 4
+arms, `G-CHK-a` through `-d`, authored gate-first r63 against this exact row per its `CONTRACT.md`), as an
+executable probe — real two-process attack, real `sandbox`-free direct scratch tamper, real `Seal()`/reopen:
+`go test -tags gate -count=1 ./gates/seal-checkpoint/... -run . -v`
+- `TestGChkA_ASealOverADroppedRecordDoesNotReopenClean` — PASS. Reproduces pass 96's exact scenario (mission
+  opened, 3 authenticated rows, a separate process drops the record tables on the live scratch, holder seals
+  NORMALLY over the attacked scratch — 57587 bytes ciphertext — then reopens): the reopen now **REFUSES**,
+  citing `24SPILL-P25` by name in the refusal text: *"it was sealed attesting 3 record row(s) ... and the
+  store inside it carries 0 ... The mission's authenticated audit trail was destroyed on the working scratch
+  BEFORE the seal encrypted it, so the loss is sealed under this mission's own key."*
+- `TestGChkB_AnUnattackedMissionStillRoundTrips` / `TestGChkC_AnHonestlyEmptyMissionStillWorks` — PASS
+  (anti-vacuity: CONTRACT §2's P2 — an honest empty mission's first boot must still provision and serve, not
+  be refused as "empty record").
+- `TestGChkD_TheRecordSurvivesTwoSealCyclesAndKeepsGrowing` — PASS (CONTRACT §2's P3 — the checkpoint is
+  maintained, not minted once and frozen: 5 rows across two seal cycles all came back attested).
+- **Confirmed the gate has teeth, not just inspected the fix**: applied
+  `gates/seal-checkpoint/mutants/g-chk-a-the-checkpoint-is-taken-from-the-artefact-it-seals.sh` — the
+  contract's own named "most likely wrong fix," which moves the checkpoint's source from `Store.recordMark`
+  (in-process memory, advanced only by a committed `Append`) to a fresh read of the working DB via
+  `recordExtent` — i.e. attests from the exact artefact the two-process attack rewrites. Re-ran
+  `TestGChkA`: **FAILED**, reproducing pass 96's exact leak verbatim — `"a SEPARATE OS PROCESS ... dropped
+  and recreated the record tables on the RAM scratch; the holder sealed NORMALLY ... and the reopen returned
+  openErr=<nil> rows=0 verifyErr=<nil>. THE SEAL IS AN ENCODER, NOT A CHECKPOINT."` Reverted (`git checkout
+  -- services/knowledge/seal_db.go`); confirmed `git status` clean and all 4 gate arms green again.
+- Fix mechanism (`services/knowledge/seal_db.go:1122-1146`, tagged "OPEN-FINDINGS 24SPILL-P25,
+  gates/seal-checkpoint/CONTRACT.md §3.3"): `Seal()` now captures a `recordCheckpoint` from
+  `s.recordMark()` — a value maintained in this process's memory, advanced only by `Store`'s own committed
+  `Append` transaction from the `(count, tail)` that transaction derived and signed — and frames it into the
+  sealed envelope (`encodeSealEnvelope(mark, marked, next, pt)`) before encryption. On reopen,
+  `sealed_open.go`'s comparison refuses when the attested count/tail disagrees with what the store inside
+  the ciphertext carries (`recordLossRefusal`). Because the mark lives in memory rather than on the scratch,
+  a second process holding no mission key can no longer make the attested value and the sealed value agree
+  by rewriting the database the seal is about to consume.
+
+The leak no longer reproduces on the exact two-process scenario the finding measured (drop the record
+tables on the live RAM scratch from an unprivileged second process, seal normally, reopen normally), and
+reinstating the finding's own named "most likely wrong fix" (moving the checkpoint's source back onto the
+attacked artefact) is what turns the gate red — the gate is discriminating, not vacuous. `OPEN-FINDINGS.md`
+still shows this row as `OPEN · REVIEWER (gate first; then BUILDER)`, but the gate and a fix that measurably
+discharges it are both already live at HEAD (`Seal()` cites `24SPILL-P25` by name at the fix site) —
+consolidation-era staleness, same pattern as the rows above. No scratch left (`/tmp` untouched this pass;
+the mutant/revert cycle touched only the tracked file, confirmed via `git status`).

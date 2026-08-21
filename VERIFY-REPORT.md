@@ -981,3 +981,49 @@ Fix mechanism: `-q` (`--disable`) placed as curl's first argument on all four `r
 *all* configuration-file lookup (not one named mechanism), closing `connect-to`, `proxy =`, and any future
 config keyword in the same move — the same no-lookup shape the finding's own fix-shape section called for.
 The leak does not reproduce on either measurement method. Scratch cleaned (`/tmp/verify-p16` removed).
+
+## 24SPILL-P18 — STALE-FIXED
+Finding's claim: `services/sandbox`'s `Run` used an unconditional `defer os.RemoveAll(work)`, which unlinks
+the model-generated `job.py` the instant `Run` returns — BEFORE `cmd/scd`'s per-run `cleanup()` (the real
+shredder) ever walks the tree. Measured (finding's own words): `l12run-*` dirs present when `cleanup()` is
+about to run: `0` — so the per-run shred, boot sweep and zeroize half all walked a tree the generated code
+had already left by plain unlink, on every run that SUCCEEDED (never on a crash, the only case the unit's
+own gate at the time exercised).
+
+**Re-measured against HEAD:**
+
+1. **Read the fix in place.** `services/sandbox/sandbox.go:275-311` — the unconditional `defer
+   os.RemoveAll(work)` is now conditional on `r.workBase == ""` (line 309), i.e. it only fires on the
+   unrebased/fallback path (the L1.2 livegate), never on the shipped path. `cmd/scd/compute.go:167`
+   rebases the runner onto `runRoot` via `sandbox.WithWorkBase(e.runner, runRoot)` before every real run, so
+   on the shipped path `Run` no longer removes its own work dir — the caller's `cleanup()` (still `defer`red
+   at `compute.go:154`, which fires after `Run` returns, same as before) is left as the sole destroyer of
+   `<runRoot>/l12run-*/job.py`.
+
+2. **Ran the unit's own G-REST-d live**, which drives a REAL Seatbelt run to completion (not a hand-planted
+   crashed-run fixture) and holds an open descriptor on `job.py` across the destruction to distinguish
+   overwrite from unlink:
+   ```
+   go test -tags gate -run TestGRestD_ -v ./gates/rest-plaintext/...
+   G-REST-d: a REAL Seatbelt run completed "ok"; its generated code was written to .../compute/run-1/l12run-.../job.py
+   G-REST-d: compute working plaintext — Destroy() err=<nil> · Gone()=true (err=<nil>)
+   G-REST-d CONTROL OK: .../scratch/result.txt was OVERWRITTEN in place
+   G-REST-d PASS: the generated code's bytes were OVERWRITTEN, not merely unlinked
+   --- PASS: TestGRestD_TheGeneratedCodesBytesAreDestroyedNotMerelyUnlinked (1.59s)
+   ```
+   This is the exact scenario the finding measured as broken (a run that FINISHES, not one that crashes) —
+   here it comes back overwritten, not merely absent.
+
+3. **Confirmed this isn't a vacuous/blind gate**: `REVIEW-r60-accept-24SPILL-P18-gate-24SPILL-P19-P20-P21.md`
+   §2 records the reviewer's own mutant pass — two mutants targeting exactly this composition
+   (`g-rest-d-unlink`: the compute half unlinks instead of shredding; `g-rest-d-jail`: the jail unlinks
+   before the caller's destroyer arrives) both went RED against the unmutated tree, GREEN before mutation.
+   `gates/rest-plaintext` was accepted DONE at r60 with five mutants, five RED.
+
+Fix mechanism: moving the work dir's destruction responsibility entirely to the caller (`cmd/scd`'s
+`cleanup()`) by making `services/sandbox`'s own `RemoveAll` conditional on an empty `workBase` — the shipped
+path always supplies a base, so the unlink-before-shred race the finding measured no longer exists at HEAD.
+`OPEN-FINDINGS.md`'s Status cell for this row still reads `OPEN · REVIEWER` (r60's own review notes
+"`OPEN-FINDINGS.md` untouched — Dave sets `Status`"), consistent with this being an unadjudicated closure
+rather than a live defect. Scratch: none created (measurement was read + a real `go test` run, no `/tmp`
+scratch needed).

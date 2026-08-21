@@ -2012,3 +2012,42 @@ The defect is exactly as filed and unchanged at HEAD: the coverage census's head
 the production seam it is quoted as certifying, and a mutation that actually breaks that seam leaves the
 census's number identical while the real gate goes red. No scratch left (`/tmp` untouched; the only edit was
 a one-line, reverted change to a tracked file, confirmed via `git status`/`git diff`).
+
+## 24SPILL-P48 — REPRODUCIBLE
+Finding (prover pass 114, MED): `services/knowledge/sealed_open.go`'s `ReopenCorpus` recover limb (`:120-129`
+at HEAD `cac743f4a`) composes an "unwound" operator warning (the reopen took the panic/unwinding exit) into
+`err` via `errors.Join`, then EIGHT LINES LATER (`:148`) `withheldEngineWords` runs over that same `err`. If
+the composed `err` also speaks for the engine (any of `engineImageSentences`), the seam REPLACES the whole
+message — `engine_words.go:97`'s `withheldEngineWords` builds a brand-new `engineWordsWithheld` and discards
+the original text from `Error()` (keeping it only as an unrendered `cause`) — so the operator's own unwinding
+warning is deleted along with the engine's sentence, not merely redacted.
+
+RE-MEASURED at HEAD (`cac743f4a`) two ways:
+
+1. **Static confirmation of the exact site**: the file:line citations in the row (`sealed_open.go:148` for the
+   seam, `:120-129`/`:126` for the recover limb's join, `engine_words.go:97` for `withheldEngineWords`) all
+   still match HEAD verbatim (`grep -n` confirms). The repo already carries a committed, executable structural
+   probe (`services/knowledge/zz_p48_destroyed_message_probe_test.go`, `TestP48Structure_WhichSeamSitesCanEverReceiveAJoin`)
+   that parses the real source and reports `sealed_open.go:126 (of 2, ⭐ EXPOSED: composed before the seam
+   replaces the message)` for exactly this function — unchanged.
+2. **My own dynamic probe** (not just reading the existing scratch tests): wrote a temporary in-package test
+   (`services/knowledge/zzz_verify_p48_scratch_test.go`, deleted after the run) that reconstructs the identical
+   sequence `ReopenCorpus`'s defer performs — builds the recover limb's `unwound` error verbatim (same format
+   string, `plaintextCorpusPath`/panic-value substitution), `errors.Join`s it onto a reopen error carrying
+   `engineImageSentences[0]` (exactly `sealed_open.go:126`'s join), then calls the real
+   `withheldEngineWords(roleMission, err)` (exactly `:148`). Result: `seamed.Error()` contains ONLY the generic
+   "THIS APPLIANCE CANNOT READ WHAT THIS MISSION IS MADE OF..." sentence — the string `"UNWOUND"` is completely
+   absent from the rendered message, and is recoverable only via `errors.As` into the unrendered
+   `*engineWordsWithheld.cause`, never through `Error()`. `go test -run TestVerifyP48... -v`: PASS, confirming
+   the destruction (not confirming a fix — the test asserts the leak's absence would be the surprise here, and
+   it did not occur).
+
+Not something I'm asserting from inspection alone: this is a live `go test` run using the product's own
+`errors.Join`/`withheldEngineWords`/`engineImageSentences`, no restatement of product strings. The mechanism
+is unchanged from pass 114's measurement, and the repo's own later builder-probe work
+(`zz_p48b_manufacture_probe_test.go`, `TestP48bManufacture_TheFifthExitMatrix`) has since live-driven the same
+destruction end-to-end through a real sealed mission at a DIFFERENT site (`OpenSealed`'s fifth exit,
+`sealed_open.go:536`) not named by this row — i.e. the class this row identified is reproducible more broadly
+than the row itself claims, not narrower. Status in `OPEN-FINDINGS.md` is `OPEN · REVIEWER (gate first; then
+BUILDER)` — no gate exists yet for this row specifically. Scratch cleaned: `zzz_verify_p48_scratch_test.go`
+removed, `/tmp/verify-p48` removed, `git status` confirmed clean.

@@ -352,3 +352,45 @@ exact plant, not a stand-in):
 
 The leak no longer reproduces on the exact plant the finding measured, and reinstating the finding's own
 regression (both sites) is what turns the gate red — the gate is discriminating, not vacuous.
+
+## 24SPILL-P6 — STALE-FIXED
+Finding (prover pass 82, MED/HIGH): `services/guard`'s `Guardrail` holds `slog.Default()`, which resolves
+through `log/slog` to `os.Stderr` — fd 2, which `cmd/superd` redirects to `runDir/target.log`. Two arms of
+`content_ollama.go`'s `Classify` composed the guard HOST's bytes (the assembled answer being classified,
+mission-derived) straight into the error `content.go`'s `Screen` then logs: (1) a reply outside the guard's
+declared `{safe,unsafe}` vocabulary restated the content verbatim, capped at 120 bytes but a cap is not a
+perimeter; (2) a non-200 from the guard host put the WHOLE response body in, uncapped. Measured (pass 82): an
+89-byte mission string landed intact on the durable channel via arm 1; arm 2 had no cap at all.
+
+RE-MEASURED at HEAD (`c68c9c86f`) by running the finding's own dedicated gate, `gates/durable-channel`
+(`G-DUR-a`/`G-DUR-b`, written by the reviewer directly against this row, r49-r50), as an executable probe —
+real `guard.NewLlamaGuard` + real `guard.NewGuardrail`, a real subprocess child with `cmd.Stdout`/`cmd.Stderr`
+wired to a captured file exactly as `cmd/superd` wires `target.log`, only the Ollama host faked:
+`go test -tags gate -count=1 ./gates/durable-channel/... -run . -v`
+- `TestGDURa_NoBytesFromOutsideTheApplianceReachTheDurableChannelUnwithheld` — PASS, all 5 arms: guard
+  answers safe (clean, 5 bytes), guard replies outside its vocabulary restating the content (degraded=true,
+  424 bytes on the channel, **clean** — no canary), guard host returns 500 with the content in its body
+  (degraded=true, 240 bytes, **clean**), no guard host at all (clean), and the RAW CONTROL (child writes the
+  canary straight to its own stderr) correctly **DISCLOSES** verbatim — proving the capture harness itself
+  would have caught a real leak.
+- `TestGDURb_TheChannelsProducersAreCensused` — PASS. `services/guard` is still a declared producer
+  (`content.go:97`/`:103`, `slog.Default()`) — the fix withheld the *payload*, not the *producer*, exactly as
+  `CONTRACT.md` §5 records — so the census still watches it rather than going blind.
+- **Confirmed the gate has teeth, not just inspected the fix**: applied
+  `gates/durable-channel/mutants/gdur-a-the-hosts-whole-body-back-in-the-error.sh`, which reinstates the exact
+  shipped defect (the non-200 branch of `Classify` reporting the upstream failure as `fmt.Errorf("guard: the
+  guard host returned HTTP %d: %s", resp.StatusCode, strings.TrimSpace(string(raw)))` instead of calling
+  `hostFailure`). Re-ran the identical gate: `TestGDURa` **FAILED**, printing the finding's own words back
+  verbatim (mission-derived value, mode 0644, outside the seal, survives zeroize) as the failure's rationale.
+  Reverted (`cp` from a pre-mutation backup, confirmed `git diff` clean); gate green again.
+- Fix mechanism: `hostFailure`/`transportFailure` (`content_ollama.go:380-409`) wrap every byte that
+  originates on the far side of the socket — the non-200 body, the JSON-decode failure's raw bytes, the
+  out-of-vocabulary reply, and any transport-level `net/http` error string — in `core/opaque.Ref` via
+  `guardHostError`, whose `Error()` renders the wrapped reply through `opaque.Ref`'s safe `%v`, never the raw
+  bytes. `content.go`'s `g.log.Error(..., "err", err)` therefore logs a withheld handle, not the guard host's
+  text, on both arms the finding named. Only configuration values outside `core/opaque`'s perimeter (the base
+  URL, the model name) stay in the clear, by the same rule `24SPILL-P1`/`-P4` established.
+
+The leak no longer reproduces on either arm the finding measured, and reinstating the finding's own exact
+edit is what turns the gate red — the gate is discriminating, not vacuous. No scratch left (the mutant was
+applied/reverted in place via a `/tmp` backup of the one file touched, removed after revert).

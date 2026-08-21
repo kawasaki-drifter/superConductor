@@ -517,3 +517,43 @@ destination is no longer one of the types it composes into an error. Landed buil
 `a1610e3c` (`REPORT-24SPILL-P6-P7-builder.md`); gate `G-KSP-b` was RED before that commit (per its own commit
 message: "RED at HEAD; G-KSP-a untouched") and is GREEN now. No scratch left (`/tmp` untouched; ran the
 existing gate test only, no files written).
+
+## 24SPILL-P8 — STALE-FIXED
+Finding (prover pass 83, LOW — latent, zero live reach; **OPEN · BUILDER** in `OPEN-FINDINGS.md`): `24SPILL-P7`
+froze its class rule as *"whenever the destination is NUMERIC"*, but the mechanism is wider — `*bool` also
+discloses the cell (via `driver.Bool.ConvertValue`'s `%v`, a different composer from `convertAssign`'s `%q`).
+No bool destination existed on the corpus read path at measurement time, so no gate was red; the defect named
+was in the RULE a future builder would consult (`intCell`'s doc comment), not in shipped code — a future
+column reading naturally as a flag (`is_redacted`, `ocr_verified`, …) scanned into `*bool` would be incorrectly
+cleared by that rule and leak silently.
+
+RE-MEASURED at HEAD (`a0f1a63ca`) two ways:
+
+1. **The rule itself.** `services/knowledge/store.go:882-978` (the `corpusReadError.Unwrap` / `intCell` doc
+   comments) explicitly narrates this row's own history: two prior wordings ("NUMERIC", then "string or
+   `sql.Scanner`") are struck out as *measurably false*, each citing `24SPILL-P8` and REVIEW r58 by name, and
+   the rule is now stated **by its safe side, held by an executing measurement** — "a scan destination that
+   receives a stored cell must be of a type the exam has measured clean against this driver" — not by any
+   property (numeric-ness, interface membership) a reader could misjudge for a future bool column.
+2. **The gate, run live, not inspected**: `go test -tags gate -count=1 ./gates/scan-destination/... -run . -v`
+   — `G-CELL-a`/`-b`/`-c`/`-c2` all PASS. `G-CELL-a`'s own measurement this run reproduces pass 83's exact
+   finding verbatim — `*bool off the safe side ***DISCLOSES THE CELL*** … sql/driver: couldn't convert
+   "CELL-CANARY-…" into type bool` — confirming the mechanism is unchanged; its census confirms all 38 corpus-
+   read-path destinations today are `string` or the in-package `sql.Scanner` (`intCell`), i.e. still zero live
+   reach, matching the finding's own "LOW — latent" grade.
+3. **Confirmed the gate has teeth on the finding's own exact scenario**: applied
+   `gates/scan-destination/mutants/gcell-a-a-column-that-reads-as-a-flag.sh`, which adds precisely the arrival
+   `24SPILL-P8` named in advance — `chunkSources` gains `loc_page > 0 AS is_paginated` scanned into a new
+   `SourceRef.HasPage bool`. Re-ran `TestGCELLa`: **FAILED** — *"G-CELL-a FAILED (24SPILL-P8): 1 DESTINATION(S)
+   ON THE CORPUS READ PATH ARE NEITHER A STRING NOR A `sql.Scanner`… chunkSources (store.go:1066) scans into
+   &sr.HasPage, whose type is bool… WHY THIS IS RED EVEN IF NOTHING LEAKS TODAY."* — the gate is discriminating
+   against exactly the future member the finding predicted, not vacuous. Reverted
+   (`git checkout -- services/knowledge/store.go`); confirmed `git status` clean and gate green again.
+
+Fix mechanism/history: builder round b53 (`61796b9c`, `REPORT-24REDACT-P4-24SPILL-P8-builder.md`) restated the
+rule (no code change needed — the call sites were already correct); REVIEW r51 ACCEPTED it; REVIEW r58
+(2026-08-02) then MEASURED the first restatement itself false (`sql.Scanner` doesn't clear the four `sql.Null*`
+types) and widened it to the current safe-side/measured form, backed by `gates/scan-destination` (`G-CELL-a/b/c`,
+authored ahead of any fix per its own CONTRACT.md). The row's `OPEN-FINDINGS.md` status ("OPEN · BUILDER") was
+never flipped, but the fix, its correction, and its gate all landed and are live at HEAD — exactly the
+consolidation-era staleness this pass exists to catch. Scratch cleaned (`/tmp/verify-p8-store.go.bak` removed).

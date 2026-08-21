@@ -113,3 +113,37 @@ All three fix properties CONTRACT.md §2 requires (the fourth crypto-shred half 
 `sealed_open.go:89-161`, and the boot sweep at `main.go:558-564`) are present and wired at HEAD, and the
 gates that replicate pass 37's exact measurement (corrupt-corpus fail-closed exit → canary check →
 composition verdict) all PASS, not skip. The leak no longer reproduces.
+
+## 24SPILL-P3 — STALE-FIXED
+Finding (prover pass 80, MED): `cmd/superd/main.go:173-175`'s `log.Fatalf("opening supervised target log:
+%v", err)` fired when the child diagnostic sink (`target.log`) was unopenable, before the child was ever
+spawned. Measured (pass 80): sink unopenable → `EXIT=1`, 0 children spawned, and under the shipped launchd
+plists (no `StandardErrorPath`, so superd's own fd 2 is the null device too — `H-oplog-2`) **no message
+anywhere** — a silent boot loop under `KeepAlive`, unreadable on a box `docs/00` §5 forbids a terminal on.
+
+RE-MEASURED at HEAD (`19e5ba7b5`) by building real `cmd/superd` and reproducing the finding's own scenario
+directly (not via a gate — this row has no dedicated gate file; `main.go`'s own inline comments at
+193-263 already narrate the fix, so this pass verified it by running the binary rather than trusting the
+comment):
+- Run dir `rd/target.log` created as a **directory** (unopenable, the finding's exact condition), stderr
+  redirected to `/dev/null` (the finding's exact "shipped launchd plist" condition, `H-oplog-2`), a real
+  child script (`/tmp/verify-p3/child.sh`, prints a canary and sleeps) as `SUPERD_TARGET_CMD`.
+- Clean result: `ps aux` showed `child.sh` **running** (PID live, spawned — not the finding's `0`), `rd/`
+  gained `served` and `flight.jsonl` (the appliance is actively supervising/serving), and — with stderr
+  fully discarded, exactly as the finding measured — `rd/superd-boot.log` (mode `0600`) contained: *"2026-
+  08-21T18:44:40Z superd: DEGRADED, SERVING: the supervised child's diagnostic sink
+  /tmp/verify-p3/rd/target.log could not be opened (open …/target.log: is a directory) … This boot's child
+  diagnostics are LOST … and this line is the record that they were. The appliance is serving: refusing to
+  run because a log cannot be kept is 24SPILL-P3."*
+- Both properties the finding named are inverted: children spawn (not 0), and the condition is recorded
+  durably (`superd-boot.log`, a channel separate from both `target.log` and superd's own stderr) rather
+  than "no message anywhere."
+- Fix mechanism: `cmd/superd/main.go:264-280` replaced the `log.Fatalf` with a degrade-and-serve path
+  (`diag = os.Stderr` on open failure) plus `noteBootCondition` (`main.go:174-189`, `artefact.OpenAppend`
+  under BR-7, truncate-once-per-process so the sink named in `24SPILL-P2` isn't reintroduced unbounded).
+  `gates/operator-log/CONTRACT.md` §10 `H-oplog-2`/amendment 1 (2026-08-01) documents this as the
+  fail-closed-vs-degraded scope call, resolved toward "serve and say why."
+
+The exact failure mode measured in pass 80 — silent death before spawn — no longer occurs; the daemon now
+serves through the identical unopenable-sink condition and records it durably. Scratch cleaned
+(`/tmp/verify-p3` removed).

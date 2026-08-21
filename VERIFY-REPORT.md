@@ -435,3 +435,57 @@ The leak no longer reproduces on the exact entry point (`ShredCorpusFile`, no tr
 and reinstating the finding's own exact regression is what turns the gate red — the gate is discriminating, not
 vacuous. No scratch left (`/tmp`, nothing written this pass; the mutant/revert cycle touched only the tracked
 file, confirmed via `git status`).
+
+## 24STAGE-P7 — STALE-FIXED
+Finding (prover pass 42, HIGH): `O_NOFOLLOW` constrains only the FINAL path component. `scanStagingDir`
+classifies the whole tree first (`staging_shred.go:403`), then the destruction loop re-opens each collected
+path BY NAME (`:406-410`) via `shredFile`/`destructionOpenFlags`; every INTERMEDIATE directory component in
+that pathname is re-resolved by the kernel at `open(2)` time, and `descriptorRefusal` never asked whether the
+descriptor was the object the traversal classified — only whether it was regular and single-named. Measured
+(pass 42, HEAD `2b80fce`): a separate process swapped a real subdirectory (`<staging>/zsub`, containing
+`inner.txt`) for a symlink out of the root between scan and destroy; the operator's 69,206,067-byte file
+outside the staging root was overwritten with `crypto/rand` (observed in flight) then unlinked, while
+`cryptoshred.Shred` returned `<nil>` and the refusal text read said verbatim "it was NOT followed (whatever
+is at the far end is untouched)" — reported clean over a real leak.
+
+RE-MEASURED at HEAD (`df9c36d32`) by running the finding's own dedicated gates as an executable probe — real
+`ShredStagingDir`, a real subdirectory (`zsub/inner.txt`), a real concurrent process swapping `zsub` for a
+symlink out of the root mid-run, exactly the finding's own scenario:
+`go test -tags gate -count=1 ./gates/zeroize-staging/... -run 'TestG_STG_o|TestG_STG_p|TestG_STG_q|TestG_STG_v' -v`
+- `TestG_STG_o_TheDestructionWritesTheObjectTheTraversalClassified` — PASS: a directory swapped for an
+  escaping symlink *after* the scan classified `zsub/inner.txt` does NOT redirect the overwrite (operator's
+  file outside the root untouched, refusal correctly names the escape); an ordinary nested artefact is still
+  destroyed and reported clean (anti-vacuity).
+- `TestG_STG_q_TheUnlinkAndTheVerdictResolveThroughThePinToo` — PASS: a directory swap landing mid-overwrite
+  does not redirect the unlink or the verdict either (the other two of the three re-derivation sites the
+  finding named).
+- `TestG_STG_p` / `TestG_STG_v` — PASS: the final-component in-root-link swap and the staging-directory-itself
+  swap arms both hold, with controls green.
+- **Confirmed the gates have teeth, not just inspected the fix**: applied
+  `gates/zeroize-staging/mutants/g-stg-o-24stage-p7-as-it-shipped.sh`, which reinstates the exact shipped
+  defect (`shredClassified`'s call collapses back to `shredTarget(destructionTarget{name: e.path, display:
+  e.path})` — a bare re-derived pathname, no pin, no identity). Re-ran the identical gates:
+  `TestG_STG_o` and `TestG_STG_q` both **FAILED**, reproducing pass 42's exact leak verbatim — *"the
+  destruction DESTROYED the operator's file at .../operator/inner.txt, which is OUTSIDE the staging root
+  entirely... O_NOFOLLOW constrains only the FINAL component of a pathname... the kernel re-resolved the
+  swapped intermediate component"* (`G-STG-o`), and the identical shape on the unlink/oracle side (`G-STG-q`,
+  reporting "1 half(s) survived the crypto-shred" over the escaped file). Controls (`an_ordinary_artefact_in_a_
+  subdirectory`, `an_ordinary_nested_artefact`) stayed green under this one mutant, confirming it isolates the
+  regression rather than breaking everything. Reverted (`git checkout -- services/knowledge/staging_shred.go`);
+  confirmed `git status` clean and all four gates green again.
+- Fix mechanism (`services/knowledge/staging_shred.go:602-650`, `seal_db.go:238-273`,
+  `staging_links_unix.go:34-147`): `scanStagingDir` now pins the staging root ONCE via `os.OpenRoot` before
+  walking (`sc.root`), and every later resolution — classify, prune, destroy (`shredClassified`) — goes
+  through that single pinned root descriptor by RELATIVE name (`root.OpenFile`/`root.Remove`/`root.Lstat`),
+  never by re-walking the absolute pathname string, so an intermediate component swapped after the scan
+  cannot redirect resolution outside the pinned tree. Because `os.Root` follows symlinks that stay *inside*
+  the root, a final-component swap to another in-root object is separately caught by `identityRefusal`
+  comparing the classified `(dev, ino)` pair against the fstat of the open descriptor (`destructionTarget.want`).
+  The five fixed-name `ShredCorpusFile` sites (no traversal, `want` nil) get the analogous one-level pin via
+  `pinPointedAtDir`/`pinnedDir` (obligations 15+17, `24STAGE-P8`/`P9` fixes), holding the validated directory
+  open through `openat`/`unlinkat`/`fstatat` rather than re-deriving it.
+
+The leak no longer reproduces on the exact scenario the finding measured (subdirectory traversal, intermediate
+component swapped after scan, all three re-derivation sites), and reinstating the finding's own exact
+regression is what turns the gates red — the gates are discriminating, not vacuous. No scratch left (`/tmp`,
+nothing written this pass; the mutant/revert cycle touched only the tracked file, confirmed via `git status`).

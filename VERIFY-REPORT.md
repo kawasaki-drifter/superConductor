@@ -47,6 +47,37 @@ named with a canary (`OPLOG-C-MISSION-DOCUMENT-IDENTITY-CANARY-4b7e21d0.pdf`) po
 The leak no longer reproduces on the route the finding measured, and reinstating the finding's own exact
 edit is what turns the gate red — the gate is discriminating, not vacuous.
 
+## 24SPILL-P2 — REPRODUCIBLE
+Finding (prover pass 80, MED): `cmd/superd/main.go`'s `target.log` sink (the supervised child's diagnostic
+stream) is one `O_APPEND` descriptor for the daemon's lifetime, shared by every incarnation, with no
+rotation, no size cap, no truncation, no reaper. Measured (pass 80): `634 → 923` bytes across one
+supervised restart, monotonic.
+
+RE-MEASURED at HEAD (`19e5ba7b5`) by building real `cmd/superd` and driving it exactly as pass 80 did —
+a crash-looping child (`/tmp/verify-p2/child.sh`: prints a canary line, `sleep 0.2`, exits) under
+`SUPERD_TICK=100ms`, `SUPERD_HYST_N=1000`/`SUPERD_HYST_WINDOW=60s` (high enough that escalation never
+stops remediation mid-measurement):
+- `rd/target.log` after ~1 restart cycle: 60 bytes → after ~2 cycles: 120 bytes → after ~4 cycles: 240
+  bytes. Monotonic growth, one canary line appended per restart, never truncated, no cap ever consulted.
+- Killed that `superd` process and started a **fresh incarnation** (new PID, same run dir, same
+  `SUPERD_TARGET_CMD`): the file continued from 240 → 330 bytes rather than resetting to 0 — confirms
+  "restarts must accumulate rather than truncate" holds across daemon incarnations, not just child
+  restarts within one process.
+- Code inspection confirms why: `core/artefact.OpenAppend` (`core/artefact/open.go:94`) applies only the
+  BR-7 entry-type precondition (regular-file-or-refuse) — no size argument, no bound anywhere in the
+  function. `grep` across `cmd/superd/*.go` for `MaxSize|[Rr]otate|Truncate|maxBytes` finds nothing tied
+  to `target.log` (the only `Truncate` in the file is `bootNoteName`'s *separate*, deliberately-bounded
+  sink at `main.go:175` — a different file, not this one).
+- The codebase names this as a live, acknowledged gap rather than an oversight: `cmd/superd/main.go:154-159`'s
+  own comment reads *"24SPILL-P2 is the row for a sink that grows without limit, and it is OPEN and
+  deliberately ungated (gates/operator-log H-oplog-4)"*, and `gates/operator-log/CONTRACT.md` §10 `H-oplog-4`
+  states the omission is deliberate, held pending `24SPILL-P1`'s resolution choice (a size bound picked
+  before that choice risks leaving un-shredded rotated segments, or reintroducing `24OPLOG-P1`'s
+  "operator never sees it" via silent-delete rotation).
+
+The leak reproduces verbatim on HEAD, unchanged in kind from pass 80's measurement — not stale, not
+gated, and the tree itself documents it as still open.
+
 ## 24SPILL-P46 — REPRODUCIBLE
 SQLite sentence-axis: withheldEngineWords' discriminator is strings.Contains over 4 image-refusal sentences;
 every other engine sentence walks through all call sites. Live frontier. Fix: withhold by engine-error TYPE.

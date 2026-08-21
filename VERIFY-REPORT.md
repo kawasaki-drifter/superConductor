@@ -557,3 +557,43 @@ types) and widened it to the current safe-side/measured form, backed by `gates/s
 authored ahead of any fix per its own CONTRACT.md). The row's `OPEN-FINDINGS.md` status ("OPEN · BUILDER") was
 never flipped, but the fix, its correction, and its gate all landed and are live at HEAD — exactly the
 consolidation-era staleness this pass exists to catch. Scratch cleaned (`/tmp/verify-p8-store.go.bak` removed).
+
+## 24STAGE-P8 — STALE-FIXED
+Finding (prover pass 44, LOW-on-reach/IRREVERSIBLE-path): all five `ShredCorpusFile` fixed-name sites
+(`services/knowledge/seal_db.go`'s `shredFile` at HEAD `0fad42d6`) built `destructionTarget{name: path, display:
+path}` — `root` nil, `want` nil — so `identityRefusal` was inactive and nothing asked about the ANCESTOR. `O_NOFOLLOW`
+binds only the final component; a staging **directory** replaced by a symlink pointed the same fixed name
+elsewhere. Measured: `ShredCorpusFile(<base>/staging/corpus.db)` → `<nil>`, while a 262-byte victim at
+`<base>/elsewhere/corpus.db` — outside the staging dir, never classified — was overwritten with `crypto/rand`
+and unlinked. A false "clean" report on a `cryptoshred` half.
+
+RE-MEASURED at HEAD (`508cdd581`) by running the finding's own dedicated gate as an executable probe — real
+`ShredCorpusFile`, a real staging dir swapped for a symlink pointing at a directory holding a same-named victim
+file, exactly the finding's own plant:
+`go test -tags gate -count=1 ./gates/zeroize-staging/... -run TestG_STG_v -v`
+- `TestG_STG_v_TheDestructionDoesNotFollowAReplacedStagingDirectory/the_staging_directory_is_a_symlink_out` —
+  PASS. The victim outside the staging dir is untouched (byte-identical, still present); the destruction returns
+  a refusal naming the ancestor symlink, not `<nil>`.
+- `.../an_ordinary_corpus_under_a_symlinked_ANCESTOR_is_still_destroyed` — PASS (anti-vacuity/control: a
+  legitimate corpus under a symlinked ancestor — the ordinary case on macOS, where `/var` itself is a symlink —
+  is still destroyed and reported clean).
+- **Confirmed the gate has teeth, not just inspected the fix**: applied
+  `gates/zeroize-staging/mutants/g-stg-v-24stage-p8-as-it-shipped.sh`, which reinstates the exact shipped defect
+  (`shredFile` collapses back to `return shredTarget(destructionTarget{name: path, display: path})`, no
+  directory pin at all). Re-ran the identical gate: `TestG_STG_v` **FAILED** on the escape subtest, reproducing
+  pass 44's exact leak verbatim — *"the destruction UNLINKED .../elsewhere/corpus.db — an artefact OUTSIDE the
+  directory the appliance was pointed at, which nothing classified and no traversal admitted — and it returned
+  <nil>."* The anti-vacuity subtest stayed green under this one mutant. Reverted (`git checkout --
+  services/knowledge/seal_db.go`); confirmed `git status` clean and gate green again.
+- Fix mechanism: `pinPointedAtDir`/`pinDirectory` (`seal_db.go:167-236`, `staging_links_unix.go:84-149`) — the
+  parent directory is now opened separately with `O_NOFOLLOW|O_DIRECTORY` and the descriptor KEPT (not just
+  checked and discarded — that half-fix is `24STAGE-P9`'s own obligation 17, independently verified STALE-FIXED
+  under `24STAGE-P7` above), then `shredTarget`'s three operations (`openForWrite`/`remove`/`entryPresent`)
+  resolve the final component through that held directory descriptor rather than re-deriving the full pathname.
+  A symlinked ancestor still resolves normally (obligation 15's own comment: macOS `/var`→`/private/var` makes
+  this the ordinary case, not hardening against it); only the identical-named final component under it can no
+  longer be redirected by swapping what the ancestor points at.
+
+The leak no longer reproduces on the exact plant the finding measured, and reinstating the finding's own exact
+regression is what turns the gate red — the gate is discriminating, not vacuous. No scratch left (`/tmp`
+untouched; the mutant/revert cycle touched only the tracked file, confirmed via `git status`).

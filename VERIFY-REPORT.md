@@ -1575,3 +1575,54 @@ the gate red — the gate is discriminating, not vacuous. `OPEN-FINDINGS.md` sti
 `OPEN · REVIEWER (gate first; then BUILDER)`, but the gate (r65) and the fix (commit `a1ea3c916`, both
 2026-08-09) are already live at HEAD — the same consolidation-era staleness pattern as the rows above. Scratch
 cleaned (`/tmp/verify-p29-seal_repair.go.bak` removed).
+
+## 24SPILL-P30 — STALE-FIXED
+Finding (prover pass 99, MED, "ATTACK THE SHADOW, NOT THE TABLE"): the corpus digest attests `corpus_chunk`/
+`corpus_chunk_source` but never `corpus_fts` — the FTS5 index `Store.Retrieve`'s citing path actually resolves
+through — so a writer who edits only the index (delete a chunk's entry, or re-point it to a different chunk's
+text) chooses or hides which attested document answers a question, silently, with the digest, record
+checkpoint and generation all still true.
+
+**RE-SCOPED by `RULING-H1-SCOPE-2026-08-10`**: the live-mission-scratch-writer half is OUT of scope (H1 — that
+attacker can equally patch `scd`). The half that STAYS is "the poisoned FTS-shadow shipped inside the
+provisioning artefact" — a corpus arriving via the front door (`ReopenCorpus`, no key, no scratch access)
+already carrying a `corpus_fts` that diverges from its own `corpus_chunk`.
+
+RE-MEASURED at HEAD (`8839a7e36`) against exactly that re-scoped reach, as an executable probe (not the
+existing `gates/corpus-index` gate, which only attacks the *open* seam via live-scratch writes — out of scope
+post-ruling; no gate in the tree drives an attack through the *promotion* artefact itself). Built a standalone
+Go program (`/tmp/verify-p30-probe`, module-replaced onto this checkout) that:
+1. Opens a cold sealed mission via `knowledge.OpenSealed` (real product API, no gate scaffolding).
+2. Stages a corpus artefact the way a hostile/malformed ingestion pipeline would — raw SQL against the
+   product's own schema, out-of-process shape — with chunk 1's `corpus_fts` row **already re-pointed** to
+   chunk 2's text (the SELECTION arm, the sharper of the finding's two, per its own text). No live mission
+   scratch is ever touched; the poison ships inside the artefact.
+3. Calls the real production route, `SealedStore.ReopenCorpus(staged)` — the exact function
+   `cmd/scd/main.go:749` calls for every corpus promotion, cold-start and refresh alike.
+
+Result:
+```
+Promotion SUCCEEDED (served, no error)
+CorpusIndexCustody finding published: Seam="the promotion of an ingested corpus" Diverged=[corpus_fts]
+  Repaired=true WellFormed=true
+Operator() sentence: "CORPUS INDEX DIVERGED AND WAS REPAIRED (24SPILL-P30) — ... THE INDEX WAS REBUILT
+  from corpus_chunk ... the rebuild was re-verified; the corpus this box CITES is once again the corpus
+  it ATTESTED."
+Citing path for victim token "verifyp30tok1" returned 1 chunk(s): id=chunk-g1-1 provenance=doc-g1-1.pdf#p1
+Resolved to the ATTESTED/correct chunk (chunk-g1-1)? true
+```
+The box did not brick, did not silently serve the decoy, and did not stay silent: `takeCorpusIndexCustody`
+(`services/knowledge/corpus_index.go`, called from `ReopenCorpus` at `sealed_open.go:282` under seam
+`corpusIndexSeamPromotion`) detects the divergence, rebuilds the index from the already-attested
+`corpus_chunk`, re-verifies the rebuild, and publishes a `CorpusIndexFinding` — reachable via the exported
+`Store.CorpusIndexCustody()` and, confirmed by reading `cmd/scd/main.go:370-385`
+(`reportCorpusIndex`), wired to `log.Printf("scd: %s", finding.Operator())` on the real serving binary. The
+citing path then resolved the victim's own chunk, not the decoy. This is exactly CONTRACT.md §3.1's
+"repair, and report that it found a divergence and what it did" in-contract outcome, not the silence the
+finding measured.
+
+`OPEN-FINDINGS.md` still shows this row `OPEN · REVIEWER`, re-scope-annotated but never re-graded to
+CLOSED — the fix (`services/knowledge/corpus_index.go`, `gates/corpus-index`, accepted `REVIEW-r68-...md`)
+predates the ruling and already covers the artefact/promotion reach the ruling kept in scope, even though
+the accepted gate itself (`G-IDX-a`..`d`) only exercises the now-out-of-scope open/live-scratch seam. Scratch
+cleaned (`/tmp/verify-p30-probe` removed).

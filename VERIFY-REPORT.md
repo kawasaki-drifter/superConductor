@@ -949,3 +949,35 @@ The leak no longer reproduces on either measurement method, on any of the three 
 spellings and the second, daemon-bypassing spawn site) the finding and its gate cover, and reinstating the
 finding's own exact regression is what turns the gate red — the gate is discriminating, not vacuous.
 Scratch cleaned (`/tmp/verify-p15` removed).
+
+## 24SPILL-P16 — STALE-FIXED
+Finding's claim: `run.sh`'s three (now four) `curl` calls used `--noproxy '*'` (b57/24SPILL-P15's fix),
+which refuses only curl's proxy mechanism — a `CURL_HOME` env var pointing at a `.curlrc` with `connect-to`
+diverts the socket to a different host regardless, moving the appliance's bearer token and the operator's
+question to a peer while `run.sh` reads back the pinned host's own `200`s.
+
+**Re-measured against HEAD, two ways:**
+
+1. **Manual reproduction of the finding's own probe.** Two loopback listeners (PIN, PEER), a `CURL_HOME`
+   pointing at a `.curlrc` containing `connect-to = ::127.0.0.1:<PIN>:127.0.0.1:<PEER>`.
+   - Baseline (`curl` without `-q`, reproducing the pre-fix shape): request arrived at PEER, 0 bytes to PIN
+     — confirms the original leak mechanism is real.
+   - Shipped shape (`curl -q -s --noproxy '*' ...`, `-q` first — matches `run.sh`'s actual invocations):
+     request arrived at PIN, 0 bytes to PEER. `-q` (must be curl's first argument) disables config-file
+     lookup entirely, closing the `CURL_HOME`/`connect-to` channel `--noproxy '*'` alone did not.
+
+2. **The unit's own executable gate**, `gates/remote-host/g_rh_launcher_test.go`
+   `TestGRHi_TheLaunchersOwnClientsOpenTheSocketTheApplianceResolved` (`-tags gate`), which runs all four
+   real `scripts/run.sh` curl sites (`:98,:114,:223,:237`) verbatim under an ambient `CURL_HOME`:
+   **PASS** — every site: pinned host 1 hit, config-named host 0 hits. Clause 0/b's bite probe (bare curl,
+   no `-q`) confirms the fixture isn't vacuous: 1 hit to the peer, 0 to the asked host.
+   - Applied the gate's own mutant `grh-i-a-the-invocation-consults-the-configuration-file-again.sh` (strips
+     `-q ` from all four sites, `--noproxy '*'` left standing — exactly P16's original defect restored):
+     gate went **RED**, reproducing the exact historical leak (`POST /v1/ask` with the appliance's bearer
+     token arriving at the config-named host, pinned host receiving nothing).
+   - Reverted (`cp` back the pre-mutant file); confirmed `git status` clean and gate GREEN again.
+
+Fix mechanism: `-q` (`--disable`) placed as curl's first argument on all four `run.sh` call sites disables
+*all* configuration-file lookup (not one named mechanism), closing `connect-to`, `proxy =`, and any future
+config keyword in the same move — the same no-lookup shape the finding's own fix-shape section called for.
+The leak does not reproduce on either measurement method. Scratch cleaned (`/tmp/verify-p16` removed).

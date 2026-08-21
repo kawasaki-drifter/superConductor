@@ -868,3 +868,31 @@ canary posted through the shipped `/v1/provision/ingest` route end to end:
 The leak no longer reproduces on either arm the finding measured, and reinstating the finding's own exact
 edit is what turns the gate red — the gate is discriminating, not vacuous. No scratch left (`/tmp`
 untouched; the mutant/revert cycle touched only the tracked file, confirmed via `git status`).
+
+## 24SPILL-P14 — STALE-FIXED
+
+Finding had two parts. (1) `urllib` followed a bare `302` and a proxy-honoring opener let an ambient
+`http_proxy`/redirect move the socket off the pinned host. (2) `ingestion/embed.py` read `OLLAMA_HOST`
+(Ollama's own variable) while `cmd/scd/provision_ingest.go` set no `cmd.Env`, so an ambient `OLLAMA_HOST`
+diverged from the Go side's pinned `SC_OLLAMA_ENDPOINT` with the mission corpus following it — no adversary
+needed, measured exit 0.
+
+Re-measured against HEAD two ways:
+- **Standalone probe** (`/tmp/verify_p14_probe.py`, deleted after): called `ingestion/embed.py`'s real
+  `embed()` with `SC_OLLAMA_ENDPOINT` pinned to fake server A and ambient `OLLAMA_HOST` naming fake server
+  B. Result: pinned server received the canary (1 hit, 92 bytes), the `OLLAMA_HOST` peer received nothing
+  (0 hits). `embed.py` no longer reads `OLLAMA_HOST` at all (grep confirms — only `SC_OLLAMA_ENDPOINT`).
+- **Real end-to-end gate**, `go test -tags gate ./gates/remote-host/... -run
+  TestGRHf_TheSeamTheApplianceSpawnsIsInsideThePerimeter -v` — drives the actual shipped
+  `/v1/provision/ingest` route, spawning the real `ingest.sh` → real `embed.py`, byte-counting two fake
+  hosts. PASS. Its own printed matrix, arm 4 ("SC_OLLAMA_ENDPOINT pins the engine and the ambient
+  OLLAMA_HOST names somewhere else"): "the PINNED host received 1 request(s); the host named only by the
+  ambient OLLAMA_HOST received 0 request(s), 0 body byte(s)." Arm 3 (redirect to an unnamed host): "the
+  away host received 0 request(s), 0 body byte(s)."
+
+Fix location: `cmd/scd/endpoint.go:45` centralizes resolution (`SC_OLLAMA_ENDPOINT` first, `OLLAMA_HOST` as
+a logged fallback, both feeding the SAME variable name downstream); `cmd/scd/provision_ingest.go:117-124`
+strips any ambient `SC_OLLAMA_ENDPOINT=`/`OLLAMA_HOST=` from the child's env and injects the one resolved
+value; `ingestion/embed.py` reads only `SC_OLLAMA_ENDPOINT`. Redirect/proxy sub-issue closed separately by
+the `_RefuseRedirect` handler + empty `ProxyHandler({})` at `ingestion/embed.py` (the P15 fix, same file).
+Both arms of P14 fail to reproduce; no scratch left (`/tmp/verify_p14_probe.py` deleted, confirmed via `ls`).

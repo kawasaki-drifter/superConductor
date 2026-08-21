@@ -638,3 +638,40 @@ The leak no longer reproduces on the exact TOCTOU window the finding measured, a
 own exact regression (releasing the descriptor) is what turns the gate red — the gate is discriminating, not
 vacuous. No scratch left (`/tmp` untouched; the mutant/revert cycle touched only the tracked file, confirmed
 via `git status`).
+
+## 24SPILL-P9 — STALE-FIXED
+Finding (prover pass 84, MED): the product has two Ollama clients and `24SPILL-P6`'s sweep only reached
+`services/guard`. `services/inference/ollama.go`'s `Turn` composed the whole host reply body verbatim into
+a product error on two arms — the non-200 status arm (uncapped, measured 1130 bytes) and the 200/`cr.Error`
+arm (measured 1059 bytes, no HTTP error needed at all) — reaching `cmd/scd`'s operator SSE (`verbs.go:220`,
+`:307`, `compute.go:132`) with a payload strictly larger than the guard's (prompt + retrieved corpus chunks
++ question, upstream of the content screen). `gates/durable-channel`'s `G-DUR-a` was structurally blind to
+it (frozen to import `services/guard` only).
+
+RE-MEASURED at HEAD (`d130a2316`) by running the finding's own gate as an executable probe — real
+`NewOllamaProvider`→`For`→`Turn` against a real fake host, matrixed across both rostered clients and all
+three reply shapes (non-200 restating the request, 200 with an `error` field restating the request, 200
+with invented prose):
+`go test -tags gate -count=1 ./gates/remote-host/... -run TestGRHb -v`
+- `TestGRHb_NoClientComposesTheHostsReplyIntoAnError` — PASS. Both the guard's client AND "the reasoning
+  model's client" (`services/inference`, the finding's own site) render every arm as
+  `[mission-derived value withheld (24SPILL-P1): NNN bytes, 1 line(s), handle=…]` — including the exact
+  two arms the finding measured leaking (non-200 → 507 bytes withheld; 200/error field → 435 bytes
+  withheld). No canary text in either client's output on any arm.
+- **Confirmed the gate has teeth, not just inspected the fix**: applied
+  `gates/remote-host/mutants/grh-b-a-a-cap-is-not-a-perimeter.sh` (adds a 120-byte "hint" of the host's
+  first line beside the still-intact `hostFailure` withholding on `services/inference`'s non-200 arm — the
+  gate's own sympathetic-defect mutant for this exact site). Re-ran: `TestGRHb` **FAILED**, the canary
+  (`ZULU-RH-71: the cache at grid 38SMB4471 holds 12 crates...`) visible verbatim in the reasoning client's
+  error string, guard's client staying clean in the same run (control holds). Reverted
+  (`git checkout -- services/inference/ollama.go`); confirmed `git status` clean and gate green again.
+- Fix mechanism: `hostFailure`/`transportFailure` + `engineHostError` (`services/inference/ollama.go:333-410`)
+  — the identical `opaque.Wrap`-based withholding pattern as the guard's, independently re-implemented in
+  this package (deliberately not shared, per the file's own comment, so `gates/remote-host`'s `G-RH-a`
+  census keeps seeing a real client rather than a shared no-op package) and now covering both arms the
+  finding named plus the transport-error arm above `resp` (`24SPILL-P11`'s own row, verified separately).
+
+The leak no longer reproduces on either arm or client the finding measured, and reinstating the finding's
+own sympathetic near-miss (a capped hint beside an intact perimeter) is what turns the gate red — the gate
+is discriminating, not vacuous. No scratch left (`/tmp` untouched; the mutant/revert cycle touched only the
+tracked file, confirmed via `git status`).

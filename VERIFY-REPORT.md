@@ -1833,3 +1833,56 @@ still shows this row `OPEN · REVIEWER (gate first; then BUILDER)`, but `gates/s
 directly against this row, r77) is built, wired into `ReopenCorpus`, and green — same consolidation-era
 staleness pattern as the rest of this family. No scratch left under `/tmp` (gate manages its own RAM-disk
 scratch internally; mutant apply/revert cycle touched only the one tracked file, confirmed via `git status`).
+
+## 24SPILL-P41 — REPRODUCIBLE
+Finding (prover pass 108, MED): `services/knowledge/seal_db.go`'s `publishSealedCiphertext` (the `24SPILL-P39`
+fix) creates `sealedPath+".tmp-*"`, writes the FULL new ciphertext into it, `Sync`s, then `os.Rename`s it onto
+`sealedPath` — with a `defer os.Remove(tmpName)` as the only cleanup. `core/dekblob.go:274` and
+`seal_commitment.go:189` are the class's other two `.tmp-*` creators; none of the three has a reaper anywhere
+in the codebase (unlike `SweepOrphanedScratch`, which reclaims orphaned RAM-backed mission scratch at the top
+of every `OpenSealed`, but is scoped to `hdiutil`-attached images, never a durable directory). Measured (pass
+108): a killed publish leaves a full-mission-ciphertext orphan that nothing removes and that accumulates
+across restarts until the durable volume cannot hold one further copy.
+
+RE-MEASURED at HEAD (`2db9c2a09`) by driving the finding's own exact mechanism end to end — real
+`OpenSealed`/`Append`/`Close` (the real product route: `Close` → `SealedDB.Seal` →
+`publishSealedCiphertext`), a real SIGKILL landing inside the `CreateTemp`→`Write`→`Sync`→`Rename` window, no
+gate or mutant infrastructure exists for this row yet (confirmed: `gates/seal-space/CONTRACT.md` and its test
+files contain no mention of "residue", "orphan", or "tmp-", matching the finding's own claim that this is
+ungated):
+
+Built a standalone Go program (module-local `replace` into this repo, `superconductor/services/knowledge` and
+`superconductor/api/envelope` imported directly, no repo files touched) that:
+1. Opens a fresh mission (`OpenSealed`, a real 64 MB RAM scratch) at a fresh durable directory, `Append`s 40
+   ~1 MB envelopes (real `Store.Append`, not a stand-in) so the working DB is large enough to make the
+   encrypt-write-sync window observable, then calls `Close()`.
+2. A separate watcher process polls the durable directory and sends **`SIGKILL`** (no defer runs on this
+   signal) the instant `store.db.tmp-*` appears — landing inside the exact window `publishSealedCiphertext`'s
+   own comment names.
+
+Result: the watcher observed `store.db.tmp-2149605814` appear and killed the child immediately.
+**Post-kill: the orphan is a 55 599 348-byte file (mode `-rw-------`), a complete copy of this mission's
+ciphertext, sitting under a name nothing reads.** A second, entirely ordinary child process then opened a
+**fresh mission on the same directory** (`store2.db`, real `OpenSealed`→`Append`→`Close`, clean exit, no
+kill) to ask whether anything the product does on that directory — boot sweep, a later mission's own
+open/close — ever reaps it. Final directory listing after that clean cycle:
+```
+store.db.tmp-2149605814   (the orphan — UNCHANGED, 55 599 348 bytes)
+store2.db
+store2.db.mission
+```
+The orphan survived not only the kill but a full subsequent ordinary mission lifecycle on the same directory.
+Code inspection (not just the runtime negative) confirms why: `grep -rn "SweepOrphaned|tmp-\*|orphan"` across
+`services/knowledge/*.go` and `core/dekblob/*.go` finds exactly one sweep function, `SweepOrphanedScratch`
+(`scratch_sweep_darwin.go`), and it is `hdiutil`-scoped (enumerates RAM-backed attached images by volume name)
+— it takes no directory argument and cannot touch a durable path's `.tmp-*` siblings even in principle. No
+call anywhere in `cmd/scd/main.go`'s boot sequence (the only caller of any sweep, `main.go:602`) or in
+`publishSealedCiphertext`/`publishCommitmentPlaintext`/`dekblob.Create` reaps a same-directory leftover
+`.tmp-*` file by name or by age.
+
+This is exactly the finding's own claim, unchanged: the `24SPILL-P39` fix's own defer is real and sufficient
+for every RETURNING exit, and a `SIGKILL` is not a return. No fix, gate, or reaper has landed for this row —
+`OPEN-FINDINGS.md`'s `**OPEN · REVIEWER** (gate first; then BUILDER)` status is accurate, not stale. Scratch
+cleaned (`/tmp/verify-p41-probe`, its RAM-scratch mounts released by the probe's own `Close()`/`OpenSealed`
+teardown, and the durable temp dirs it created all removed; confirmed nothing verify-p41-related remains under
+`/tmp`).

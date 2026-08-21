@@ -92,3 +92,27 @@ Each channel is gate-first (author the RED gate over the *boundary*, then green 
 finding rows when the boundary — not the instance — is proven. This is a multi-session arc, not one sitting;
 the value of this doc is that the next session (or a re-pointed loop scoped to one channel) starts with the
 map instead of the morass.
+
+## Update 2026-08-16 — C2 + C3 unify around the opaque wall; the wall is DONE
+
+Reading the code (not just the finding subjects) corrected two things in the first cut:
+
+- **C3 is not a clean removal.** superd's `target.log` capture is deliberate (24OPLOG-P1: with no terminal
+  and superd's own fd 2 = `/dev/null` under launchd, discarding scd's output means the operator never learns
+  why the box died — removal was explicitly considered and rejected). The defect is that scd emits CORPUS
+  bytes into it. So **C3 is the same root as C2** — corpus-derived bytes escaping into a diagnostic (durable
+  manifestation = `target.log`; operator-facing = error strings). Treat them as ONE channel: the
+  **corpus-free-diagnostics** boundary.
+- **That boundary has two sub-parts: the WALL and the PERIMETER.**
+  - The **WALL** (`core/opaque`) — a mission-derived string in a CLOSURE, unprintable by construction
+    (reflection sees a code pointer + an HMAC handle). **VERIFIED DONE 2026-08-16:** 24SPILL-P5 closed —
+    re-measured 0 leaks across its 7 named routes, and `gates/opaque` implements the exact
+    `{verb} × {container} × {exported, UNEXPORTED}` matrix P5 specified, green.
+  - The **PERIMETER** — WHAT gets wrapped — is the live work: host reply bytes not wrapped (24SPILL-P11/P13),
+    call-site coverage (P43 `Store.Append`, P47 `OpenSealed`), the sentence axis (P46), replacement-as-
+    destruction (P48). The wall is only as good as the perimeter that decides what passes behind it.
+
+Revised next cut for this channel: audit the PERIMETER — every producer of an operator- or durable-facing
+diagnostic that can carry corpus (scd's fd 1/2, the ollama clients, `Store.Append`) wraps mission-derived
+substrings in `opaque.Ref` before they reach a render. The wall holds; the work is making everything that
+should be behind it actually be behind it.

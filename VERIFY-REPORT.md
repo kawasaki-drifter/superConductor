@@ -896,3 +896,56 @@ strips any ambient `SC_OLLAMA_ENDPOINT=`/`OLLAMA_HOST=` from the child's env and
 value; `ingestion/embed.py` reads only `SC_OLLAMA_ENDPOINT`. Redirect/proxy sub-issue closed separately by
 the `_RefuseRedirect` handler + empty `ProxyHandler({})` at `ingestion/embed.py` (the P15 fix, same file).
 Both arms of P14 fail to reproduce; no scratch left (`/tmp/verify_p14_probe.py` deleted, confirmed via `ls`).
+
+## 24SPILL-P15 — STALE-FIXED
+Finding (prover pass 87, HIGH): `ingestion/embed.py`'s opener was built as `build_opener(_RefuseRedirect())`
+— `build_opener` starts from urllib's DEFAULT handler set and only replaces the class of whatever is
+passed in, so the default `ProxyHandler` stayed in the chain. `ProxyHandler()` with no argument calls
+`getproxies()`, and Go's outbound clients exempt loopback from proxying while Python's `urllib` does not.
+Measured (pass 87): with only an ambient `http_proxy` added and every appliance-named value held constant,
+the pinned (loopback) host received 0 requests, a proxy-named peer received 2 requests / 199 bytes with
+the mission canary in the POST body, and the shipped `POST /v1/provision/ingest` route answered
+`200 {"ingested":true}` — a MOVE, not a tee, with the run reporting success.
+
+RE-MEASURED at HEAD (`657afc3f7`) two ways:
+
+1. **Standalone probe** (`/tmp/verify-p15/probe.py`, deleted after): imported `ingestion.embed` directly,
+   pinned `SC_OLLAMA_ENDPOINT` at a real loopback listener, set an ambient `http_proxy`/`HTTP_PROXY` at a
+   second, different listener, and called the real `embed()` with a canary chunk
+   (`MISSION-CANARY-24SPILL-P15-VERIFY-9f21ab`). Result: `_OPENER.handlers` contains no `ProxyHandler` at
+   all (`['UnknownHandler', 'HTTPHandler', 'HTTPDefaultErrorHandler', 'FTPHandler', 'FileHandler',
+   'DataHandler', 'HTTPSHandler', '_RefuseRedirect', 'HTTPErrorProcessor']`) — the fix's own "no lookup
+   performed" claim measured, not read off the comment. Pinned host: 1 hit, canary in body. Proxy peer:
+   0 hits.
+2. **The dedicated gate, run live, end to end** (real `cmd/scd` binary, real `scripts/ingest.sh`, real
+   `ingestion/` pipeline — only the embed host is faked): `go test -tags gate -count=1
+   ./gates/remote-host/... -run TestGRHh -v`
+   — `TestGRHh_TheApplianceTalksToTheHostItsOwnResolutionNamed` **PASS**. Clause 0/a control: the ordinary
+   run (no proxy) ingests successfully, pinned host reached, mission text present — proves the harness
+   itself works. Clause 0/b bite check: a bare `python3` interpreter (no product code) IS diverted by the
+   ambient proxy variable in this box's environment — proves the channel bites in this language, so a
+   clean product result below is not vacuous. All 3 arms clean: shipped route + ambient `http_proxy`,
+   shipped route + ambient `HTTP_PROXY`, and `scripts/ingest.sh` run directly (the second shipped spawn
+   site, bypassing `cmd/scd`'s env entirely) — each shows "the appliance's PINNED host: 1 hit(s) / the
+   host named only by an ambient proxy variable: 0 hit(s), 0 body byte(s), mission text present: false".
+- **Confirmed the gate has teeth, not just inspected the fix**: applied
+  `gates/remote-host/mutants/grh-h-a-the-opener-keeps-its-default-proxy-handler.sh`, which reinstates the
+  exact shipped defect (`_OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}),
+  _RefuseRedirect())` → `build_opener(_RefuseRedirect())`, dropping only the empty proxy handler argument).
+  Re-ran the identical gate: **FAILED** on all 3 arms, reproducing pass 87's exact leak verbatim — *"the
+  appliance's PINNED host received: 0 request(s) / the ambient-proxy host received: 1 request(s), 220 body
+  byte(s) / the mission text was in what it received: true"*, run reporting `exit 0, staged=true`. Reverted
+  (`git checkout -- ingestion/embed.py`; `rm -rf ingestion/__pycache__`); confirmed `git status` clean and
+  gate green again (all 3 arms, matrix unchanged from the clean run above).
+- Fix mechanism: `ingestion/embed.py:154`'s `_OPENER = urllib.request.build_opener(
+  urllib.request.ProxyHandler({}), _RefuseRedirect())` — an empty (not `None`) proxy mapping means
+  `ProxyHandler.__init__` never calls `getproxies()` at all, so neither the environment (`http_proxy`/
+  `HTTP_PROXY`) nor macOS's sysconf proxy channel is ever consulted, "removed at the client by
+  construction" rather than by a curated strip-list at the spawn site (which the finding's own fix-shape
+  section required, and which the sibling row `24SPILL-P12` independently establishes as the wrong shape
+  for this class of defect).
+
+The leak no longer reproduces on either measurement method, on any of the three arms (both proxy-variable
+spellings and the second, daemon-bypassing spawn site) the finding and its gate cover, and reinstating the
+finding's own exact regression is what turns the gate red — the gate is discriminating, not vacuous.
+Scratch cleaned (`/tmp/verify-p15` removed).

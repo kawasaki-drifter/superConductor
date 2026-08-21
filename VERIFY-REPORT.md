@@ -675,3 +675,38 @@ The leak no longer reproduces on either arm or client the finding measured, and 
 own sympathetic near-miss (a capped hint beside an intact perimeter) is what turns the gate red — the gate
 is discriminating, not vacuous. No scratch left (`/tmp` untouched; the mutant/revert cycle touched only the
 tracked file, confirmed via `git status`).
+
+## 24SPILL-P10 — STALE-FIXED
+Finding (HIGH): `services/inference/ollama.go`'s `http.Client` (the reasoning model's client) had no
+`CheckRedirect`, unlike the sibling `services/guard/content_ollama.go`. Measured: configured endpoint
+loopback, host answers `307` pointing at this box's non-loopback LAN address — `Turn err = <nil>`, 1056
+bytes of the request (prompt + corpus context + question) delivered off-box, silently, on the success path
+(no error, no log line, nothing to observe).
+
+RE-MEASURED at HEAD (`ae4fb06af`) by running the finding's own gate as an executable probe — real
+`ollamaProvider.Turn` against a fixture host that answers `307` at the configured (loopback) endpoint,
+pointing at a second, off-endpoint listener, matrixed against the guard's client as a live control:
+`go test -tags gate -count=1 ./gates/remote-host/... -run TestGRHc -v`
+- `TestGRHc_NoClientFollowsAPeerChosenDestination` — PASS. Clause 0 confirms the fixture bites (a bare
+  stdlib client following the same 307 delivers 102 body bytes to the away-host). Matrix: **both** rostered
+  clients — "the content guard's client" and "the reasoning model's client" (this finding's own site) —
+  show `307 served=1 -> held — the away-host received nothing`.
+- **Confirmed the gate has teeth, not just inspected the fix**: applied
+  `gates/remote-host/mutants/grh-c-a-checkredirect-returning-nil-means-follow-it.sh`, which reinstates the
+  exact shipped defect's shape (`CheckRedirect`'s `http.ErrUseLastResponse` → `nil`, i.e. present but
+  consenting rather than refusing — the standard-library inversion a naive read of "check the redirect"
+  produces). Re-ran the identical gate: **FAILED**, reproducing the finding's exact leak verbatim —
+  "the reasoning model's client ... OFF-ENDPOINT HOST RECEIVED 1 REQUEST(S), 965 BODY BYTES ... AND ITS
+  ANSWER CAME BACK AS THE APPLIANCE'S" (`{"claims":[{"text":"AWAY-HOST-ANSWER-C7", ...`), the guard's
+  client staying clean (`held`) in the same run — control holds. Reverted
+  (`git checkout -- services/inference/ollama.go`); confirmed `git status` clean and gate green again.
+- Fix mechanism: `services/inference/ollama.go`'s `http.Client.CheckRedirect` now returns
+  `http.ErrUseLastResponse` (turning any 3xx into an ordinary non-200, routed through the same
+  `hostFailure`/`opaque.Wrap` withholding `24SPILL-P9` installed) instead of leaving the field unset —
+  the exact fix the finding's own inline comment (`ollama.go:59-95`, citing `24SPILL-P10` by name) narrates
+  and dates to the finding.
+
+The leak no longer reproduces on the exact client and route the finding measured, and reinstating the
+finding's own regression shape (a present-but-consenting `CheckRedirect`) is what turns the gate red — the
+gate is discriminating, not vacuous. No scratch left (`/tmp` untouched; the mutant/revert cycle touched
+only the tracked file, confirmed via `git status`).

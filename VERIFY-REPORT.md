@@ -1354,3 +1354,48 @@ still shows this row as `OPEN · REVIEWER (gate first; then BUILDER)`, but the g
 discharges it are both already live at HEAD (`Seal()` cites `24SPILL-P25` by name at the fix site) —
 consolidation-era staleness, same pattern as the rows above. No scratch left (`/tmp` untouched this pass;
 the mutant/revert cycle touched only the tracked file, confirmed via `git status`).
+
+## 24SPILL-P26 — STALE-FIXED
+
+Finding (prover pass 96 §2, MED): `missionWasSealedHere` (`services/knowledge/seal_commitment.go`) had four
+non-absence returns from `readSealCommitment`, and only one caller path — `absentStoreRefusal` (the
+sealed-store-unlinked branch) — ended with a named recovery act ("remove `<path>.mission` as well"). The
+other branch — commitment present but foreign/unreadable/undecodable — had three error returns naming a
+cause and no act, so one `create` at `store.db.mission` by any writer of a virgin run dir produced a
+permanent `DID NOT SERVE (exit=1)`, with no route back. Differential against `2804337b` (pre-fix) showed the
+same planted state SERVED, proving it a new capability.
+
+RE-MEASURED at HEAD (`244f91d9c`) two ways:
+
+1. **The unit's own gate**, `gates/seal-absence/g_abs_e_recovery_route_test.go`
+   (`TestGAbsE_EveryBootRefusalNamesAnActThatClearsIt`, real `cmd/scd`, PBKDF2 custody) — ran it directly:
+   `go test -tags gate -count=1 ./gates/seal-absence/... -run TestGAbsE_EveryBootRefusalNamesAnActThatClearsIt -v`
+   → PASS. Control (absent-store branch) recovers; the discovered boot artefact `store.db.mission` planted
+   with 96 random bytes on a virgin box refuses, names `remove "<runDir>/store.db.mission"`, and carrying
+   that out brings the box back to SERVED.
+
+2. **My own independent replication of the finding's exact four shapes**, not just the gate's one shape: built
+   `cmd/scd` from HEAD, ran a real PBKDF2-keyed boot to genuinely provision+seal a virgin run dir, then for
+   each of the finding's four planted objects at `store.db.mission` (96 random bytes, a 0-byte file, a
+   directory, a dangling symlink) with `store.db` removed — reproducing "commitment present but not this
+   mission's / unreadable":
+   - All four refuse: `DID NOT SERVE`, with `readSealCommitment`'s specific per-shape error (MAC failure,
+     "ciphertext too short", "it is a directory and not a regular file", `ENOENT` through the dangling link)
+     — same as the finding measured.
+   - All four refusals now end with `missionWasSealedHere`'s wrapped `commitmentRecoveryRoute(sealedPath)`
+     sentence: `RECOVERY: ... remove "<runDir>/store.db.mission" — with neither artefact present the box
+     provisions cleanly ...` — a sentence with a verb and a path, for every one of the three previously-silent
+     branches, not just the absent-store branch.
+   - Carrying out the named act (`rm -rf` the named path) and rebooting: all four come back `SERVED`.
+
+Fix mechanism (`services/knowledge/seal_commitment.go:306-312`): `missionWasSealedHere` now wraps every
+non-nil error from `readSealCommitment` with `commitmentRecoveryRoute(sealedPath)` before returning it,
+rather than only the absent-store caller appending its own sentence. The file's own header comments (lines
+316-345) cite `24SPILL-P26` and `G-ABS-e` by name at the fix site, and `gates/seal-absence/CONTRACT.md`
+change log #2 / §4 record the amendment. The gate's own mutant
+(`gates/seal-absence/mutants/g-abs-e-the-tampered-commitment-refusal-names-no-act.sh`) restores the pre-fix
+silent-refusal shape and is designed to go RED against it, consistent with a live, discriminating gate.
+
+`OPEN-FINDINGS.md` still shows this row as `OPEN · REVIEWER` — consolidation-era staleness, same pattern as
+prior STALE-FIXED rows in this report. No scratch left (`/tmp/p26verify` created and removed this pass;
+confirmed via a final `rm -rf` and no other files touched).

@@ -1156,3 +1156,54 @@ leaving the exam green. `G-REST-d`'s blindness to this one line persists (an ack
 already-recorded residual — a source-only check rather than an effect-level one, per `CONTRACT.md` §9's own
 "OWED and UNBUILT" note), but that is a documented sub-gap the fix itself names, not the silent-green
 failure mode the finding measured. Scratch cleaned (`/tmp/verify-p21-compute.go.bak` removed).
+
+## 24SPILL-P22 — STALE-FIXED
+Finding (prover pass 94, HIGH, tripwire-class): `24SPILL-P19`'s census fix (`censusComplete := len(sc.unknown)
+== 0 && !censusGap`) is sound as a proof but its precondition is one tree-global boolean the compute root's
+own adversarial writer controls — a job that does `os.mkdir(d)` + `os.chmod(d, 0o000)` anywhere under the
+root makes the walk unable to descend, `sc.unknown` non-empty, `censusComplete` false, and
+`containmentRefusal` refuses EVERY multi-named object in the whole tree, restoring `24SPILL-P19`'s two harms
+in full. Measured (pass 94) via real `sandbox.NewRunner()`+`WithWorkBase`, a job = `os.link` + `os.mkdir` +
+`os.chmod(d,0o000)`: `Destroy() err != nil`, `Gone()=false`, and three mission-derived plaintext files
+(`out.txt`, `second.name`, `sub/hidden.txt`, 48/48/44 bytes) readable verbatim after `ComputeHalf.Destroy()`
+reported failure — `gates/hostile-job` GREEN at the time over this exact property (its fixture authored the
+already-fixed `24SPILL-P19` trigger, never the census-blinder).
+
+RE-MEASURED at HEAD (`1cfc76863`) by running the finding's own dedicated gate as an executable probe — real
+`sandbox.NewRunner()`+`WithWorkBase`, a real Seatbelt-sandboxed job performing the finding's exact payload
+(`os.link` to give the output a second name, then `os.mkdir`+`os.chmod(d,0)` to blind the census), driven
+through the real `knowledge.ComputeHalf`:
+`go test -tags gate -count=1 ./gates/hostile-job/... -run TestGHJd -v`
+- `TestGHJd_AJobCannotBlindTheCensusThatProvesTheDestructionSafe` — PASS. Log confirms the job actually
+  blinded the census under the real profile (`blinded=true`, a real mode-0 directory) and actually linked its
+  output (`linked=true`) — the identical combination pass 94 measured — yet `Destroy() err=<nil>`,
+  `Gone()=true`, and the held descriptor on the linked object reads no marker afterward (bytes destroyed, not
+  refused).
+- Ran the full suite for the anti-vacuity/bound context named in the finding's own "shape of the fix":
+  `go test -tags gate -count=1 ./gates/hostile-job/... -v` — all 8 tests (`TestGHJa`–`TestGHJg`, including
+  `TestGHJf_TheOwnedRootPowerDoesNotReachTheOperatorStagingTree`, the bound that the owned-root restore power
+  must NOT leak onto `--provision-staging-dir`, or `24STAGE-P4` returns) PASS.
+- **Confirmed the gate has teeth, not just inspected the fix**: applied
+  `gates/hostile-job/mutants/g-hj-d-own-root-honours-a-chmod-0.sh`, which narrows the owned-root restore
+  condition back to `operatorSupplied` (i.e. the owned root no longer restores a chmod-0 directory and
+  re-walks it — the exact shipped defect `24SPILL-P22` named). Re-ran the identical gate: `TestGHJd`
+  **FAILED**, reproducing pass 94's exact leak verbatim — *"A JOB BLINDED THE CENSUS AND MADE THE APPLIANCE'S
+  DESTRUCTION REFUSE, PERMANENTLY... Destroy() ... COULD NOT COMPLETE ITS CENSUS ... Gone() false ... linked
+  object? true still readable through a held descriptor: true."* Reverted (`git checkout --
+  services/knowledge/staging_shred.go`); confirmed `git status` clean and all 8 gates green again.
+- Fix mechanism (commit `91bf986e5`, `services/knowledge/staging_shred.go`): the destroyer is split by a
+  caller-passed `treeOwnership` value (`operatorSupplied` vs `applianceOwned`) that nothing under either root
+  can influence. In an `applianceOwned` tree, a directory the walk cannot descend has its mode restored to
+  `0o700` and its subtree re-walked (loop-guarded via `restored[p]`) BEFORE it is allowed to count toward
+  `sc.unknown` — so `censusComplete` is no longer a switch the tree's own writer can throw; only a
+  descend-failure that survives the restore reaches `sc.unknown` now. `ShredStagingDir` (operator path, path
+  A) is untouched — the restore power is named only at the `ComputeHalf`/`ShredOwnedRoot` call site, which is
+  exactly the bound `TestGHJf` holds.
+
+The leak no longer reproduces on the finding's own exact scenario (link + census-blind directory, driven
+through the real sandbox and the real `ComputeHalf`), and reinstating the finding's own regression (narrowing
+the restore condition) is what turns the gate red — the gate is discriminating, not vacuous. `OPEN-FINDINGS.md`
+still shows this row as `OPEN · REVIEWER` — that status line has not been updated since the fix landed
+(builder commit `91bf986e5`, 2026-08-04); this is exactly the consolidation-era staleness this verification
+pass exists to catch. No scratch left (`/tmp` untouched this pass; the mutant/revert cycle touched only the
+tracked file, confirmed via `git status`).

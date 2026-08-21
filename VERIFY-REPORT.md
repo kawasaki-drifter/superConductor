@@ -185,3 +185,39 @@ fails" shape pass 81 measured:
 The leak no longer reproduces on the route the finding measured, and reinstating the finding's own exact
 edit is what turns the gate red — the gate is discriminating, not vacuous. Scratch: none left (gate manages
 its own tmp DB/fixtures internally).
+
+## 24STAGE-P2 — STALE-FIXED
+Finding (prover pass 37, MED): `cmd/scd/provision_ingest.go`'s three staging-temp cleanup call sites
+(`:53`/`:60`/`:67` at HEAD `24a39f6`) did `_ = os.Remove(tmpPath)` on the ingestion program's plaintext
+temp corpus — no sidecar named, no overwrite, error discarded. Measured (pass 37): a sqlite writer
+SIGKILLed mid-transaction left `corpus.db.staging-wal` (1330792 bytes, canary_hits=476, mode `-rw-r--r--`)
+readable on durable storage with the mission's document text recoverable via `strings`.
+
+RE-MEASURED at HEAD (`e85c9f338`) two ways:
+
+1. **The dedicated gate**, written before any implementation existed, against the finding's own scenario:
+   `go test -tags gate -count=1 ./gates/zeroize-staging/... -run 'TestG_STG_a_ShredStagingDirDestroysEverything|TestG_STG_b_UnshreddableArtefactIsReported' -v`
+   — both PASS. `TestG_STG_a` plants all six staging artefacts (`corpus.db`, `corpus.db-wal/-shm`,
+   `corpus.db.staging`, `corpus.db.staging-wal/-shm`) each carrying the mission canary, confirms all six
+   are observed present, runs the product's real destruction, and asserts zero canary hits survive.
+
+2. **Independent probe against the exact function the real call sites reach** (not just the gate's own
+   helper): built a standalone Go program (module-local `replace` into this repo) that imports
+   `superconductor/services/knowledge` directly, reproduces `provision_ingest.go`'s own path arithmetic
+   (`tmpPath := stagePath + ".staging"`), plants `corpus.db.staging` + `-wal`/`-shm`/`-journal` sidecars
+   each carrying a fresh canary (`STG-P2-VERIFY-CANARY-classified-paragraph-9f21`), then calls
+   `knowledge.ShredCorpusFile(tmpPath)` — the identical call at `provision_ingest.go:76/182/234`. Result:
+   returns `<nil>`, all four artefacts gone from disk, zero canary hits.
+   - **Confirmed discriminating, not vacuous**: re-ran the identical probe with the finding's own exact
+     shipped defect substituted (`_ = os.Remove(tmpPath)` in place of the `ShredCorpusFile` call) — the
+     `-wal`/`-shm`/`-journal` sidecars survived with the canary intact, reproducing pass 37's leak
+     verbatim (only the unsidecared main file was removed).
+- Fix mechanism: `knowledge.ShredCorpusFile` → `shredDBFiles` → `shredFile` (`services/knowledge/seal_db.go:647-664`),
+  which walks `dbWorkingSet(path)` (main file + `-wal`/`-shm`/`-journal` + appliance working copies),
+  overwrites each with `crypto/rand` before unlinking, and joins every survivor's error rather than
+  discarding it — closing all three defects the finding named in one call. All three call sites named by
+  the finding (`provision_ingest.go:76`, `:182`, `:234`) now route through it; verified by direct grep, not
+  inference. The file itself carries an inline `OPEN-FINDINGS 24STAGE-P2` comment narrating the same fix.
+
+The leak no longer reproduces on the function the real call sites use, and reinstating the finding's own
+exact edit reproduces the leak — the probe is discriminating. Scratch cleaned (`/tmp/verify-p2-probe` removed).

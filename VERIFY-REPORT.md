@@ -221,3 +221,43 @@ RE-MEASURED at HEAD (`e85c9f338`) two ways:
 
 The leak no longer reproduces on the function the real call sites use, and reinstating the finding's own
 exact edit reproduces the leak — the probe is discriminating. Scratch cleaned (`/tmp/verify-p2-probe` removed).
+
+## 24STAGE-P3 — STALE-FIXED
+Finding (prover pass 38, HIGH): `services/knowledge/staging_shred.go`'s traversal classified every entry by
+`info.IsDir()` alone, so a symlink was taken to be the plaintext it names. Three measured effects: (1) a
+`--provision-staging-dir` whose final component is a symlink gave `Destroy()=nil` (unlinked only the link),
+`Gone()=(true,nil)` (re-walk saw `ErrNotExist` and read it as absence), `cryptoshred.Shred=nil`, `200
+{"zeroized":true}`, while `<target>/corpus.db` stayed `readable=true canary=true`; (2) a symlink *inside* the
+staging dir had its target overwritten with random bytes **outside** the directory the function is scoped to
+(measured: an operator's 83-byte file destroyed); (3) the new boot sweep silently deleted the operator's
+staging path at every boot when it was a symlink.
+
+RE-MEASURED at HEAD (`f5f027530`) by running the unit's own gates — written directly against this finding's
+three effects — as executable probes, not by inspecting the (now extensive, 1200+-line) rewrite of
+`staging_shred.go`:
+`go test -tags gate -count=1 ./gates/zeroize-staging/... -run 'TestG_STG_g|TestG_STG_h|TestG_STG_i' -v`
+- `TestG_STG_g_ASymlinkedStagingPathIsNotAVanishedCorpus` (effect 1) — PASS.
+- `TestG_STG_h_TheShredDoesNotReachOutsideTheStagingDir` (effect 2) — PASS.
+- `TestG_STG_i_TheBootSweepDoesNotDeleteTheOperatorsStagingPath` (effect 3, both the ordinary-directory and
+  symlinked-path sub-cases) — PASS.
+- **Confirmed discriminating, not vacuous**: applied
+  `gates/zeroize-staging/mutants/g-stg-h-a-symlink-is-the-plaintext-it-names.sh`, which reinstates the exact
+  shipped defect across all three defensive sites the fix later added (classification back to `!info.IsDir()`
+  in `staging_shred.go`, the destruction's open flags back to no `O_NOFOLLOW` in `staging_links_unix.go`, and
+  the destruction resolving the collected pathname again instead of through the pinned root). Mutant applied
+  cleanly (compiled). Re-ran the identical gate: `TestG_STG_h` **FAILED**, reproducing pass 38's exact leak
+  verbatim — *"the operator's file at .../operator/notes.txt was OVERWRITTEN (83 bytes, want the original
+  83) — shredFile opens O_WRONLY to overwrite and open(2) follows the symlink … Reported nil (err=<nil>).
+  Measured verbatim by prover pass 38."* `TestG_STG_g`/`TestG_STG_i` stayed green under this one mutant (each
+  has its own dedicated mutant — `g-stg-g-...`, `g-stg-i-...` — not re-applied this pass). Reverted
+  (`git checkout -- services/knowledge/staging_shred.go services/knowledge/staging_links_unix.go`); gate green
+  again.
+- Fix mechanism: the traversal now classifies entries by KIND, not `IsDir()` (`stagingScan`/`classifyLink`,
+  `entryKindName`), a symlink whose target lies outside the root is refused rather than followed
+  (`classifyLink`'s `default` arm), the destruction opens through a pinned `os.Root` (`os.OpenRoot`, obligation
+  11) which itself refuses an escaping name, and the destruction's own open carries `O_NOFOLLOW`
+  (`staging_links_unix.go`) — three independent sites, each named in the mutant that reinstates the finding.
+  The boot sweep (effect 3) resolves the staging path the same way before sweeping (`resolveStagingRoot`).
+
+All three effects the finding measured are inverted at HEAD and the gates that replicate them are
+discriminating (RED on the finding's own exact regression, GREEN at HEAD). The leak no longer reproduces.

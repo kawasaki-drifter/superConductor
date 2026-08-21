@@ -262,6 +262,59 @@ three effects — as executable probes, not by inspecting the (now extensive, 12
 All three effects the finding measured are inverted at HEAD and the gates that replicate them are
 discriminating (RED on the finding's own exact regression, GREEN at HEAD). The leak no longer reproduces.
 
+## 24STAGE-P5 — STALE-FIXED
+Finding (prover pass 40, HIGH): `services/knowledge/seal_db.go`'s `shredFile` did `buf := make([]byte,
+fi.Size())` — one allocation of the artefact's APPARENT size, filled from `crypto/rand`, over all five
+production call sites (boot sweep, `/v1/operator/zeroize`'s staging half, every `POST /v1/provision/ingest`,
+`sealed_open.go:87`). Measured (pass 40): peak RSS tracked apparent size exactly over sparse artefacts
+occupying 0 bytes on disk (64 MB->74.6 MB … 8 GB->8212.6 MB, all returning `<nil>`); past the allocator it was
+`panic: makeslice: len out of range` with no `recover()` anywhere in `cmd/scd`/`services/knowledge`/
+`core/cryptoshred`. Three named effects: (a) BOOT — `scd` dies at `main.go:120` before it binds, a permanent
+crash loop with the plaintext untouched; (b) ZEROIZE — the staging half runs LAST, so the key halves have
+already been destroyed when it dies, and the operator receives a bare `EOF` (no status, no survivor list);
+(c) the composition's report ("the destroyer died holding the pen") was named as unassembled for ALL FOUR
+halves, not just this one — the longest-reach sub-property, about `core/cryptoshred` itself, not about buffer
+sizing.
+
+RE-MEASURED at HEAD (`a4dccbf12`) by running all three dedicated gates as executable probes, one per named
+effect, plus a fourth confirming the composition-level fix:
+
+1. **Cost bound** (effect: unbounded allocation): `go test -tags gate -count=1 ./gates/zeroize-plaintext/... -run TestGPTj_ -v`
+   — PASS. A 512 MiB sparse artefact (4096 bytes on disk) costs no more allocation than a 64 KiB one (bound
+   8 MiB, generous by two orders of magnitude), and the artefact is still fully destroyed (anti-vacuity half
+   in the same subtest).
+2. **Boot-path refusal, not a dead appliance** (effect a): `go test -tags gate -count=1 ./gates/zeroize-staging/... -run TestG_STG_l_ -v`
+   — PASS, both subtests: an unprocessable artefact is refused-and-named with the appliance surviving, and an
+   ordinary large-but-legitimate artefact is still destroyed and reported clean.
+3. **The composition's report survives a half that dies** (effect b/c, the longest-reach sub-property, gated
+   at `core/cryptoshred` itself rather than at `services/knowledge`): `go test -tags gate -count=1 ./gates/zeroize-shred/... -run TestGShredI_ -v`
+   — PASS, all three subtests: a `Destroy` that panics becomes a named survivor and every half after it still
+   runs; an observation that panics is never read as an absence; a composition whose halves all return
+   cleanly still reports `nil`.
+4. **Confirmed all three gates have teeth, not just inspected the fix** — applied each named mutant and
+   re-ran the identical gate:
+   - `gates/zeroize-plaintext/mutants/g-pt-j-the-buffer-is-the-artefact.sh` (reinstates
+     `buf := make([]byte, fi.Size())` verbatim): `TestGPTj_` **FAILED**, reproducing pass 40's exact numbers —
+     "64 KiB artefact -> 70752 bytes allocated, 536870912-byte artefact -> 536881296 bytes allocated (occupies
+     4096 bytes ON DISK), difference 536810544, bound 8388608." Reverted
+     (`git checkout -- services/knowledge/seal_db.go`); green again.
+   - `gates/zeroize-shred/mutants/g-shred-i-the-destruction-is-not-caught.sh` (removes the `recover()` around
+     a half's `Destroy`): `TestGShredI_` **FAILED** on the first subtest with the finding's own words verbatim
+     — *"the panic ESCAPED cryptoshred.Shred … the key is gone and the plaintext is not … EOF at
+     /v1/operator/zeroize, no status, no body, no survivor list, and at the BOOT call site … no recover at
+     all, so scd dies before it binds."* Reverted (`git checkout -- core/cryptoshred/cryptoshred.go`); green
+     again.
+
+Fix mechanism, two independent sites named by the finding's own two axes: `overwriteInWindows`/
+`overwriteInfeasible` (`seal_db.go:561-654`) bound the per-artefact working set to a fixed window and refuse
+(rather than allocate) an artefact this volume cannot process — the cost axis; and `cryptoshred.Shred`'s
+`attempt`/`observe` wrappers (`core/cryptoshred/cryptoshred.go:148-169`) recover a panic from ANY half's
+`Destroy` or `Gone` into a typed `deathError` survivor, so every half is still attempted and the report is
+still assembled even when one half dies mid-flight — the composition axis the finding said "currently holds
+for ZERO of the four halves." All three effects are inverted at HEAD, and reinstating either half of the
+finding's own exact regression is what turns its gate red — both gates are discriminating, not vacuous. No
+scratch left (`/tmp`, nothing written this pass).
+
 ## 24STAGE-P4 — STALE-FIXED
 Finding (prover pass 39, HIGH): `services/knowledge/staging_shred.go`'s traversal classified an entry as
 mission plaintext by `IsRegular()` alone, and containment (`withinDir`) was applied only to symlink targets —

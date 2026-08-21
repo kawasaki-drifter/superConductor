@@ -1208,6 +1208,49 @@ still shows this row as `OPEN · REVIEWER` — that status line has not been upd
 pass exists to catch. No scratch left (`/tmp` untouched this pass; the mutant/revert cycle touched only the
 tracked file, confirmed via `git status`).
 
+## 24SPILL-P24 — STALE-FIXED
+Finding (prover pass 95, HIGH, tripwire-class): `OpenSealedDB`'s `errors.Is(err, fs.ErrNotExist)` arm treated
+an absent sealed store as "no mission here" — a cold, empty appliance opened, migrated a fresh schema, minted
+a new genesis anchor, and attested clean. Measured (pass 95): a keyed mission, 3 authenticated record rows,
+sealed to 57372 bytes ciphertext; one `unlink` (no mission key, no DEK, no SQL) → `openErr=<nil> rows=0
+verifyErr=<nil>` — the audit trail silently destroyed, `store.go:219-222`'s "terminates only at the seal"
+falsified one level up in the filesystem. Also named: SE-custody mode re-seals a fresh empty store under the
+surviving DEK, so the box looks provisioned and healthy over the wreckage.
+
+RE-MEASURED at HEAD (`18077a822`) by running the finding's own dedicated gate suite, `gates/seal-absence`
+(all 5 tests, `G-ABS-a` through `-e`), as an executable probe — real keyed missions, real record rows, real
+boot sequences:
+`go test -tags gate -count=1 ./gates/seal-absence/... -run . -v`
+- `TestGAbsA_AnAbsentSealedStoreDoesNotOpenAsAColdAppliance` — PASS. Same shape as pass 95's own measurement
+  (mission sealed to 57587 bytes ciphertext, 3 record rows, then unlinked): the reopen REFUSES —
+  `"sealed store ... is ABSENT, and the mission commitment at ... says a mission WAS sealed at this path.
+  REFUSING to open it as a cold appliance"` — citing `24SPILL-P24` by name in the refusal text itself.
+- `TestGAbsB_ALegitimateReopenStillRoundTrips` / `TestGAbsC_AGenuineFirstProvisionStillWorks` — PASS
+  (anti-vacuity: a real reopen and a real cold provision both still work).
+- `TestGAbsD_TheBoxDoesNotBootAMissionWhoseSealedStoreWasRemoved` — PASS. Full end-to-end: boot 1 provisions
+  and seals, boot 2 reopens fine, boot 3 (store unlinked) does NOT come up serving (`exit status 1`) — this
+  is the real `cmd/scd` binary, not just the unit function.
+- `TestGAbsE_EveryBootRefusalNamesAnActThatClearsIt` — PASS. The refusal names a concrete recovery act
+  (remove the `.mission` commitment file too) and carrying it out brings the box back.
+- **Confirmed the gate has teeth, not just inspected the fix**: applied
+  `gates/seal-absence/mutants/g-abs-a-absent-store-is-still-a-first-provision.sh`, which reinstates the exact
+  shipped defect (deletes the `missionWasSealedHere`/`absentStoreRefusal` consultation from the
+  `fs.ErrNotExist` arm, byte-for-byte the pre-fix code). Re-ran `TestGAbsA`: **FAILED**, reproducing pass 95's
+  exact leak verbatim — `"G-ABS-a FAILED (24SPILL-P24): ... the reopen returned openErr=<nil> rows=0
+  verifyErr=<nil>. The box opened, migrated a fresh empty schema, minted a new genesis anchor and
+  record_keyed marker, and ATTESTS CLEAN over a destroyed audit trail."` Reverted
+  (`git checkout -- services/knowledge/seal_db.go`); confirmed `git status` clean and gate green again.
+- Fix mechanism: `OpenSealedDB`'s `fs.ErrNotExist` arm (`services/knowledge/seal_db.go:984-1006`) now calls
+  `missionWasSealedHere` (reads the mission commitment published beside the sealed path at every successful
+  `Seal`) before treating the absence as a cold provision — positive evidence required, not just "I could not
+  find it." A commitment present → `absentStoreRefusal` (hard refusal, boot does not serve). No commitment →
+  genuine first provision, falls through to `return s, nil` as before.
+
+The leak no longer reproduces on the exact scenario the finding measured (unlink over a keyed mission with
+authenticated rows), verified end-to-end through a real boot (not just the unit), and reinstating the
+finding's own exact regression is what turns the gate red — the gate is discriminating, not vacuous. No
+scratch left (gate manages its own tmp dirs/fixtures internally).
+
 ## 24SPILL-P23 — STALE-FIXED
 Finding (prover pass 94, MED, denial-only/no plaintext survives): `services/knowledge/staging_shred.go`'s
 `stagingPlaintextGone` returned `(false, err)` for ANY refusal, and `ShredStagingDir` joined `sc.refusals`

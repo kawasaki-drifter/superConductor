@@ -13,7 +13,7 @@ deferred items (`BUILD-QUEUE.md` NOT-QUEUED table).
 
 ## §1 — The goal, one sentence
 
-At session end, a **signed `superConductor.app`** (Team `AJSNGY33QQ`) contains four executables — SwiftUI
+At session end, a **signed `superConductor.app`** (Team `AJSNGY33QQ` — migrating to the paid Developer ID team, see §6) contains four executables — SwiftUI
 shell, `scd`, `superd`, and a minimal recovery shell — where `superd` is the launchd KeepAlive anchor
 (SMAppService) launching `scd -se-custody` and the recovery shell from bundle paths, the EXISTING Ask client
 works unmodified against the bundled scd, and killing the app leaves the recovery shell alive.
@@ -76,3 +76,39 @@ reveals a product defect in scd/superd, STOP and report; product fixes route thr
 3. **SMAppService requires the app to be where launchd can bless it** — test from a real install location,
    not only the DerivedData build product.
 4. **The recovery shell will tempt you to grow.** Its value is what it lacks. Three actions, one window.
+
+## §6 — Team-ID migration (free `AJSNGY33QQ` → the paid Developer ID account)
+
+The `AJSNGY33QQ` chain throughout this repo is a **free Apple-Development account** — the stopgap that is
+itself the silent-brick source (7-day profiles, no Developer ID; see `24SIGN-P1`). The product's real
+distribution identity is the **paid Apple Developer Program account** (a *separate* Apple ID — deliberate
+compartmentalisation). This session swaps to it. It is **config + docs, not architecture**: the runtime code
+was built for it (`SC_SE_ACCESS_GROUP` override), so no Go changes.
+
+Once you have the new Team ID string (Apple Developer → Membership → Team ID):
+
+1. **Entitlements** — `packaging/entitlements/scd.entitlements`: `keychain-access-groups` value
+   `AJSNGY33QQ.com.superconductor.app` → `<NEWTEAMID>.com.superconductor.app`. (`superConductor.entitlements`
+   too; superd + the recovery shell carry **no** keychain group — leave them.)
+2. **Xcode signing** — `superConductor.xcodeproj/project.pbxproj`: 8× `DEVELOPMENT_TEAM = AJSNGY33QQ` → the new
+   Team ID, and switch the signing style from Apple **Development** to **Developer ID Application** + enable
+   notarisation. This is what buys the ~15-year profile (`24SIGN-P1`).
+3. **Runtime access group** — no code change; the bundle's launch env sets
+   `SC_SE_ACCESS_GROUP=<NEWTEAMID>.com.superconductor.app` (`cmd/scd/provision.go:35`). Confirm it's carried.
+4. **Provisioning profile** — generate a **Developer ID** profile under the new team that *authorises*
+   `keychain-access-groups`; embed as `Contents/embedded.provisionprofile`. Confirm its ExpirationDate is
+   ~15 years out (the whole point of the move).
+5. **Docs + gate contracts** — update `AJSNGY33QQ`: `docs/05 §5` (SE identity), `docs/00:109` (delivery team),
+   `gates/SPINE/CONTRACT.md`, `gates/L2.3/CONTRACT.md`. (The PolyForm licence "Team `AJSNGY33QQ`" is a
+   *licensing* label, separate from signing — operator's call whether it moves.)
+6. **Re-proof (the exit gate)** — re-run `scripts/se-persistent-hardware-test.sh` under the
+   Developer-ID-signed, notarised bundle on the new team: provision → reopen in a fresh process → shred →
+   reopen-fails-closed. The mechanism is already proven this session on the free chain; this re-confirms it on
+   the new identity **and, for the first time, against the ~15-year profile**. Confirm `ClaimsKeychainEntitlement`
+   now reads TRUE (signed + entitled) so SE custody is the LIVE default, not the dev-PBKDF2 fallback.
+7. **Notarise + staple** — `xcrun notarytool submit` + `xcrun stapler staple` so the `.app` launches cleanly
+   on any field Mac.
+
+When 1–7 pass: `24SIGN-P1`'s field-signing experiment is DONE (silent-brick resolved by profile lifetime),
+`24WIRE-P1`'s SE-default runs for real, and Phase-4 (veto activation via `UseEntailer`, the verbs answering)
+is unblocked. This is the critical-path unlock four findings converge on.

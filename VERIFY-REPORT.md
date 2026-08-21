@@ -1786,3 +1786,50 @@ vacuous. `OPEN-FINDINGS.md` still shows this row `OPEN · REVIEWER (gate first; 
 consolidation-era staleness pattern as the rest of this family. No scratch left under `/tmp` (gate manages its
 own scratch volumes internally; mutant apply/revert cycle touched only the one tracked file, confirmed via
 `git status`).
+
+## 24SPILL-P40 — STALE-FIXED
+Finding (prover pass 107 §2, MED — availability, not confidentiality): `certifySealedImage`
+(`seal_image.go:231`) writes the exact bytes about to be sealed to a `-sealcheck` file on the SAME fixed-size
+RAM scratch the mission is served from, so the seal's peak footprint is a second full copy of the mission.
+`ReopenCorpus`/promotion accepted a corpus by size ALONE, with no accounting for that second copy, so a mission
+could be promoted, serve fine, and then be told at every subsequent shutdown "no space left on device" writing
+an internal `-sealcheck` path it has no way to act on. Measured (pass 107) on a 32 MB scratch: 4 000 chunks
+(16.7%) sealed clean; 12 000 chunks (49.7%) were accepted at promotion and then failed certification at every
+Close thereafter — an honest mission accused for the rest of its life, not data loss.
+
+RE-MEASURED at HEAD (`04fc8e058`) by running the finding's own dedicated gate as an executable probe — real
+`ReopenCorpus` promoting a ladder of corpus sizes onto a real 32 MB RAM scratch, exactly pass 107's own method:
+`go test -tags gate -count=1 ./gates/seal-space/... -run TestGSpcD -v`
+- `TestGSpcD_AMissionTheApplianceAcceptedIsAMissionItCanSeal` — PASS. 3 000 chunks (6.5 MB) and 6 000 chunks
+  (12.9 MB) ACCEPTED at the promotion and `Close()` => `<nil>` (sealed clean); 9 000 chunks (19.4 MB, the rung
+  that crosses the ratio on this scratch) was **refused at the promotion itself** — "THIS CORPUS IS TOO LARGE
+  FOR THIS MISSION'S SCRATCH... nothing is wrong with the corpus and nothing is wrong with this box... An
+  appliance that accepted this corpus would answer 'no space left on device' at EVERY shutdown for the rest of
+  the mission's life" (24SPILL-P40 named in the refusal text itself) — the serving mission was untouched. 2 of
+  5 rungs accepted and sealed cleanly (anti-vacuity: the gate does accept honest missions, not just refuse
+  everything).
+- **Confirmed the gate has teeth, not just inspected the fix**: applied
+  `gates/seal-space/mutants/g-spc-d-the-promotion-does-not-ask-whether-this-mission-can-be-sealed.sh`, which
+  removes the promotion-time call to `refuseCorpusThisMissionCannotSeal` in `sealed_open.go`'s `ReopenCorpus`
+  (the state of the tree before this unit's fix). Re-ran the identical gate: **FAILED**, reproducing pass 107's
+  exact leak verbatim — the 9 000-chunk rung was now "ACCEPTED at the promotion" and then `Close()` =>
+  `"the image about to be sealed could not be certified: write .../work.reopen.db-sealcheck: no space left on
+  device"`, with the gate's own failure text naming the same accusation pass 107 measured: "AN HONEST MISSION
+  WITH NOTHING WRONG WITH IT IS ACCUSED AT EVERY SHUTDOWN FOR THE REST OF ITS LIFE." Reverted (`git checkout --
+  services/knowledge/sealed_open.go`); confirmed `git status` clean and `TestGSpcD` green again (2/5 rungs,
+  identical to the pre-mutant run).
+- Fix mechanism: `refuseCorpusThisMissionCannotSeal` (`seal_image.go:300`) is now called from `ReopenCorpus`
+  before a corpus is promoted, computing `need := corpusBytes * sealScratchCopies` (`sealScratchCopies = 2`,
+  `seal_image.go:265`, documented as "the number 24SPILL-P40 exists because nobody wrote down") against
+  `availableBytes(scratchDir) + workingSetBytes(oldWork)` (the old working set counted as headroom, since it is
+  released on a successful swap) — a RATIO against the actual volume, not a pinned size, so it survives
+  `provisionScratchMB` moving. The refusal fires at the promotion, where the serving mission is untouched,
+  never at the shutdown that has no way back.
+
+The leak no longer reproduces on the exact scenario the finding measured (a corpus sized to cross the 2×
+certification ratio on a fixed scratch), and reinstating the finding's own exact regression (deleting the
+promotion-time check) is what turns the gate red — the gate is discriminating, not vacuous. `OPEN-FINDINGS.md`
+still shows this row `OPEN · REVIEWER (gate first; then BUILDER)`, but `gates/seal-space` (authored gate-first
+directly against this row, r77) is built, wired into `ReopenCorpus`, and green — same consolidation-era
+staleness pattern as the rest of this family. No scratch left under `/tmp` (gate manages its own RAM-disk
+scratch internally; mutant apply/revert cycle touched only the one tracked file, confirmed via `git status`).

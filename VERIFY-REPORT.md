@@ -1075,3 +1075,44 @@ distinct live defect — the census's `censusComplete` precondition can itself b
 `chmod`-ing a directory unreadable, which reinstates the same refusal `24SPILL-P19` fixed via a different
 route; that is a separate row, not evidence against this one. No scratch left (`/tmp` untouched; the
 mutant/revert cycle touched only the tracked file, confirmed via `git status`).
+
+## 24SPILL-P20 — STALE-FIXED
+Finding (prover pass 93, HIGH — tripwire-class): a job that `fork()`s, `setsid()`s out of the process group
+`killGroup` kills, and closes its stdio so `cmd.Wait()` doesn't block, escapes `Run`'s watchdog, resource
+caps and the caller's destroyer entirely — `Run` returns `outcome=ok`, `cleanup()`/`ShredStagingDir` walks a
+CLEAN (now-empty) tree and returns `<nil>`, and the detached process then writes mission-derived plaintext
+back to disk 10s later, with no destroyer left scheduled and 200 MB RSS unwatched against a 64 MiB
+`MaxRSSKB`. Falsified the `24SPILL-P18` fix's own load-bearing sentence ("the caller's destroyer is the last
+writer, by construction") by execution.
+
+RE-MEASURED at HEAD (`f729625191`) by running the finding's own dedicated gate as an executable probe — real
+`seatbeltRunner.Run` under the real Seatbelt profile, a real job attempting exactly the finding's fork/
+setsid/close-stdio sequence, with a genuine 9s second-look wait after the destruction (not a first-look-only
+assertion):
+`go test -tags gate -count=1 ./gates/hostile-job/... -run TestGHJc -v`
+- `TestGHJc_NothingTheRunStartedCanWriteAfterTheRunIsDestroyed` — PASS, **by refusal**: `Run` returned after
+  34ms with `stdout="FORK denied: PermissionError(1, 'Operation not permitted')"` — the job's own `os.fork()`
+  call is refused by the kernel before it can detach at all, so the second-look branch (destruction → 9s
+  wait → re-walk) is never reached because there is nothing left that could write after the destruction.
+- **Confirmed the gate has teeth, not just inspected the fix**: applied
+  `gates/hostile-job/mutants/g-hj-c-the-profile-permits-the-fork-again.sh`, which reinstates the exact
+  shipped defect (`(allow process-fork)` added back into `buildProfile`'s emitted profile). Re-ran the
+  identical gate: **FAILED** at the second look (9.68s, not 34ms — confirming the destruction/wait/re-walk
+  branch actually executed this time, not vacuous) — reproducing pass 93's exact leak verbatim: `Run`
+  returned `outcome="ok"`, the detached child (own session, PID live) wrote `.../scratch/early.txt` while the
+  run was "in flight", `Destroy() err=<nil> · Gone()=true` over what was at that instant an empty tree, and
+  9s later `.../scratch/late.txt` existed carrying the marker with the detached child still alive. Reverted
+  (`git checkout -- services/sandbox/sandbox.go`); confirmed `git status` clean and full `gates/hostile-job`
+  suite (`G-HJ-a` through `-g`) green again.
+- Fix mechanism: `buildProfile` (`services/sandbox/sandbox.go:476-590`) no longer emits `(allow
+  process-fork)` — the clause was removed outright, not gated or capped. `os.fork()` inside the job now
+  fails at the kernel with `PermissionError`, so a run can never start anything that outlives it; `rssKB`'s
+  per-process-group sum (`sandbox.go:604-632`) is kept but is now provably a sum over one member. The
+  package's own doctrine comment (`sandbox.go:63-68`, citing `24SPILL-P20` by name) and `buildProfile`'s
+  inline comment (`:522-554`) both narrate this as the fix, matching what was measured live, not merely
+  read off the comment.
+
+The leak no longer reproduces on the exact scenario the finding measured (fork+setsid+stdio-close detach),
+and reinstating the finding's own exact regression (the profile permitting `process-fork` again) is what
+turns the gate red at the second look specifically — the gate is discriminating, not vacuous. No scratch
+left (`/tmp` untouched; the mutant/revert cycle touched only the tracked file, confirmed via `git status`).

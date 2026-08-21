@@ -828,3 +828,43 @@ gate still correctly separates rostered/declared packages from an un-rostered on
 FINDINGS.md`'s status line for `24SPILL-P12` was never flipped past "RULED OPEN — PROMOTED TO TRACK B", but
 the fix (REVIEW r52, `gates/remote-host/CONTRACT.md`'s 2026-08-02 changelog row) landed and is live at HEAD.
 Scratch cleaned (`/tmp/verify-p12-plant.go` removed).
+
+## 24SPILL-P13 — STALE-FIXED
+Finding (prover pass 86, MED): `ingestion/embed.py`'s third outbound HTTP client (the Python embed seam)
+rendered `{e}` — the raw exchange exception — into the message the operator reads via `cmd/scd`'s
+`/v1/provision/ingest` HTTP response. Two arms: (A) a protocol-perfect `HTTP/1.1 500 <host-chosen reason
+phrase>` — no malformed HTTP needed at all — landed the mission chunk verbatim inside the product's own
+designed, caught, fail-closed refusal string; (B) a malformed status line raised `http.client.BadStatusLine`,
+which is NOT a subclass of `URLError`/`OSError`/`ValueError`, so the narrow `except` clause never caught it,
+`EmbedError` was never raised, and the pipeline died unhandled with a 38-line raw traceback (absolute
+interpreter paths, mission text in the last line) becoming the operator's 422 body — a refusal present but
+not reached.
+
+RE-MEASURED at HEAD (`e742c81f7`) by running the finding's own dedicated gate as an executable probe — real
+`cmd/scd` supervising the real Python ingest pipeline, a real fake embed host answering both named arms, the
+canary posted through the shipped `/v1/provision/ingest` route end to end:
+`go test -tags gate -count=1 ./gates/remote-host/... -run TestGRHf -v`
+- `TestGRHf_TheSeamTheApplianceSpawnsIsInsideThePerimeter` — PASS. Clause 0 confirms the fixture bites (a
+  bare interpreter's own rendered exception carries 426/412 bytes of the host's line, canary included, on
+  both arms). Matrix: arm A (well-formed 500, host-chosen reason phrase) and arm B (malformed status line)
+  both render as `... failed: the HTTP exchange did not complete with a usable reply [withheld: NNN bytes,
+  <handle>]` — no canary, no traceback, no host bytes. Redirect and environment-pin arms (P14/P15's own
+  properties) stayed clean in the same run.
+- **Confirmed the gate has teeth, not just inspected the fix**: applied
+  `gates/remote-host/mutants/grh-f-a-the-operator-needs-to-know-what-actually-happened.sh`, which reinstates
+  the exact shipped defect (`_failure`'s `{withheld(detail)}` → `({detail})`, i.e. `withhold.py` still
+  imported and unchanged, only the composition unwrapped). Re-ran the identical gate: **FAILED** on arm A,
+  reproducing pass 86's exact leak verbatim — the operator's shown text contained the full raw HTTP exchange
+  including `HOSTCHOSE-RH-F1 POST /api/embeddings HTTP/1.1 ... {"model": "nomic-embed-text", "prompt":
+  "...ZULU-RH-F1: the cache at grid 38SMB4471 holds 12 crates of 7.62mm..."}` verbatim. Reverted
+  (`git checkout -- ingestion/embed.py`; `rm -rf ingestion/__pycache__`); confirmed `git status` clean and
+  gate green again.
+- Fix mechanism: `ingestion/withhold.py`'s `withheld()` (count + keyed HMAC handle, not a length cap) is now
+  called at `embed.py`'s `_failure()` composition point (arm A), and the `except Exception as e:` clause
+  (`embed.py:205`, replacing the old enumerated `(URLError, OSError, ValueError)` list) now catches
+  `http.client.BadStatusLine` and every other exchange failure — closing both named defects at their two
+  independent sites, exactly as the finding's own "fix shape" section specified.
+
+The leak no longer reproduces on either arm the finding measured, and reinstating the finding's own exact
+edit is what turns the gate red — the gate is discriminating, not vacuous. No scratch left (`/tmp`
+untouched; the mutant/revert cycle touched only the tracked file, confirmed via `git status`).

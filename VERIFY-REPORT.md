@@ -1730,3 +1730,59 @@ vacuous. `OPEN-FINDINGS.md` still shows this row `OPEN · REVIEWER (gate first; 
 wired at every seam the finding named, and green — same consolidation-era staleness pattern as the rows above
 it in this family. No scratch left under `/tmp` (probe ran entirely through `go test` + the mutant's own
 apply/revert cycle on the one tracked file).
+
+## 24SPILL-P38 — STALE-FIXED
+Finding (prover pass 106, HIGH): `certifySealedImage`'s whole reading was `SELECT type, name FROM
+sqlite_schema` + a membership test on `applianceDataTables` — `sqlite_schema` lives on the schema pages, so
+the certification covered 0.04% of the pages of the class it was written for (1 page in 61 on a 250 KB
+mission, 1 in 2 470 on a 10 MB one). Measured end to end: two bytes at one file offset on a `record` b-tree
+leaf (no key, no DEK, no SQL, no `sqlite3` binary) → `Store.Close` => `<nil>`, `certifySealedImage` => `<nil>`,
+boot `Open` => `<nil>`, `Query` => 100 rows `err=<nil>`, then `VerifyRecord` => `database disk image is
+malformed (11)` — the seal said clean twice about a mission it could never be read out of again, and on the
+corpus half (a `corpus_chunk` leaf) nothing reported it at all (`Retrieve` failed but `VerifyRecord` stayed
+`<nil>`, so no fault was ever published).
+
+RE-MEASURED at HEAD (`e16c73d72`) by running the finding's own dedicated gate, `gates/seal-readback`
+(authored gate-first directly against this row, r79), as an executable probe — real `Store.Close`/`Seal`, a
+real two-byte b-tree-leaf corruption written on disk at a computed cell-count offset (not a schema-page
+forgery — the finding's own distinguishing act), on both a `record` leaf and a `corpus_chunk` leaf:
+`go test -tags gate -count=1 ./gates/seal-readback/... -v` (then the full package, untargeted) — **ok,
+94.8s**, all subtests PASS:
+- `TestGRbkA_TheSealCertifiesTheWholeImage` (both the `record`-leaf and `corpus_chunk`-leaf payloads) — the
+  two-byte act is on disk (log shows cell count `3 -> 2048` at the computed offset, image parses, declares
+  both appliance tables, raw `SELECT sum(length(...))` on a stock connection answers "database disk image is
+  malformed"), then `Store.Close` is **REFUSED** on both arms: `"THIS APPLIANCE CANNOT READ THE MISSION OUT
+  OF IT (24SPILL-P38) ... 2 of the checks this appliance makes over the whole file came back wrong"` — the
+  seal never writes over this exact damage, inverting pass 106's `Close => <nil>` result.
+- `TestGRbkC`/`TestGRbkD` (per the mutant filenames: the engine's clean answer recognised, the operator's
+  record-read and the record's own verification no longer handing over the engine's raw words) also PASS at
+  HEAD in the same full-package run — the boot-time half of the finding (§1.3, `unopenableSealedMission`
+  wired to one call site only) is covered too, not just the seal-time half.
+- **Confirmed the gate has teeth, not just inspected the fix**: applied
+  `gates/seal-readback/mutants/g-rbk-a-the-seal-certifies-the-table-of-contents-again.sh`, which removes only
+  the second reading (`return certifyImageReadsOut(db)` → `return nil`), reconstructing `24SPILL-P38` itself
+  while leaving `24SPILL-P36`'s membership test untouched. Re-ran `TestGRbkA`: **FAILED** on both subtests,
+  reproducing pass 106's exact leak verbatim — `Close(): <nil>`, then at the next boot on the `record` arm
+  `recordRows=57/60` with `VerifyRecord` refusing ("THE RECORD COULD NOT BE READ, SO IT CANNOT BE ATTESTED"),
+  and on the `corpus_chunk` arm the boot itself refusing via the corpus-attestation seam — both traced by the
+  gate's own failure text back to "THE SEAL CERTIFIES THE TABLE OF CONTENTS, NOT THE BOOK". Reverted
+  (`git checkout -- services/knowledge/seal_image.go`); confirmed `git status` clean and the full package
+  green again (`ok superconductor/gates/seal-readback 94.796s`).
+- Fix mechanism: `parseCertify` (`services/knowledge/seal_image.go:341`) now runs
+  `certifyImageDeclaresTheMission` (24SPILL-P36's original schema-page membership test, untouched) **and
+  then** `certifyImageReadsOut` (`:434`) — `PRAGMA quick_check`, reading every row of the result and counting
+  faults rather than trusting a bare `Scan` error (the finding's own §6.2 measurement that the obvious
+  spelling is 100% blind) — over every page of the image, not just the schema pages. `imageDoesNotReadOut`/
+  `imageCouldNotBeRead` are the two new operator sentences, joined into `Seal`'s return after the ciphertext
+  lands and the plaintext is shredded, same discipline as every other refusal in this family; the engine's
+  own prose is counted, never emitted (`docs/00` §5).
+
+The leak no longer reproduces on the exact act the finding measured (a two-byte data-leaf corruption, not a
+schema-page forgery), on both the `record` and `corpus_chunk` arms, and reinstating the finding's own exact
+regression (dropping the second reading) is what turns the gate red — the gate is discriminating, not
+vacuous. `OPEN-FINDINGS.md` still shows this row `OPEN · REVIEWER (gate first; then BUILDER)`, but
+`gates/seal-readback` (named directly after this row throughout its own `CONTRACT.md`) is built, wired into
+`parseCertify` (the single call site both `24SPILL-P36` and this row share), and green — same
+consolidation-era staleness pattern as the rest of this family. No scratch left under `/tmp` (gate manages its
+own scratch volumes internally; mutant apply/revert cycle touched only the one tracked file, confirmed via
+`git status`).

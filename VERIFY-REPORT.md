@@ -23,3 +23,31 @@ every other engine sentence walks through all call sites. Live frontier. Fix: wi
 ## 24SPILL-P47 — REPRODUCIBLE
 Instance of P46: OpenSealed's boot corruption sentence ("database disk image is malformed") is not one of the
 4 sampled sentences, so it leaks despite being on the seam. Fixes with P46.
+
+## 24STAGE-P1 — STALE-FIXED
+Finding (prover pass 37, HIGH): the promoted staging corpus (`<staging>/corpus.db`, written by
+`os.Rename` in `provision_ingest.go`) had no destroyer — `ReopenCorpus`'s six fail-closed exits all sat
+upstream of the one `ShredCorpusFile` call, no crypto-shred half named the staging dir, and nothing at
+boot swept it. Measured (pass 37): a corrupt-corpus reopen refused, the staging canary stayed readable,
+and the full zeroize composition still answered `200 {"zeroized":true}`.
+
+RE-MEASURED at HEAD (`bc5705540`) by running the finding's own probe as an executable gate — real
+`OpenSealed`, real hdiutil RAM scratch, not skipped:
+`go test -tags gate ./gates/zeroize-staging/... -run . -v`
+- `TestG_STG_d_ZeroizeCoversThePromotedCorpus` — corrupt corpus drives `ReopenCorpus` into a fail-closed
+  exit (verified it actually failed), then fires `cryptoshred.Shred(ss.ShredHalf(), knowledge.StagingHalf(stagingDir))`
+  (the operator's real zeroize composition). PASS: the staging canary is unreadable after — the exact
+  inverse of pass 37's `Survived=[]` + canary-still-readable result.
+- `TestG_STG_f_FailedReopenDestroysThePromotedCorpus` — same fail-closed reopen, no zeroize call at all:
+  `ReopenCorpus` itself destroys the promoted corpus on every exit now (via a `defer`d `ShredCorpusFile`
+  in `services/knowledge/sealed_open.go:150`, added over every one of the six refusals). PASS.
+- `TestG_STG_e_BootSweepsAbandonedStagingCorpus` — a canary-bearing corpus left in the staging dir by a
+  "prior run" (process-death-before-reopen, pass 37's other named gap), then a real sealed `scd` boot.
+  Log: "the sealed boot swept 2 abandoned staging artefacts". PASS. Wired at `cmd/scd/main.go:558-564`
+  (unconditional boot sweep of `provisionStagingDir` before anything serves).
+
+All three fix properties CONTRACT.md §2 requires (the fourth crypto-shred half at `main.go:834-836`
+`knowledge.StagingHalf(*provisionStagingDir)`, the reopen-destroys-on-every-exit at
+`sealed_open.go:89-161`, and the boot sweep at `main.go:558-564`) are present and wired at HEAD, and the
+gates that replicate pass 37's exact measurement (corrupt-corpus fail-closed exit → canary check →
+composition verdict) all PASS, not skip. The leak no longer reproduces.

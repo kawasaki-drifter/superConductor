@@ -2013,6 +2013,45 @@ the production seam it is quoted as certifying, and a mutation that actually bre
 census's number identical while the real gate goes red. No scratch left (`/tmp` untouched; the only edit was
 a one-line, reverted change to a tracked file, confirmed via `git status`/`git diff`).
 
+## 24SPILL-P49 — REPRODUCIBLE
+Finding (§3.5 truthfulness axis, `AUDIT-FINDINGS-2026-08-11-PROVER114.md` §2): `withheldEngineWords`'s
+replacement sentence (`services/knowledge/engine_words.go`) was written for `24SPILL-P38`'s domain (a live
+RAM-scratch corruption) and asserts the cause is "damaged BEFORE it was written, on the RAM scratch, while
+the mission was live … only write access to the scratch, or a scratch that failed a write, which needs
+nobody at all" — but the sentence now also fires at `ReopenCorpus` (`sealed_open.go:148`), whose in-scope
+reach per `RULING-H1-SCOPE (a)` is a **poisoned provisioning artefact promoted through the front door**, a
+route the sentence's own words actively exclude. The sibling sentence at the same seam
+(`corpus_index.go`'s `redeclaredSentence`) gets this right, naming both routes: "either write access to the
+mission's scratch, or a substituted declaration inside the provisioning artefact, which needs no access to
+this box at all."
+
+RE-MEASURED at HEAD (`ebd99551a`) by reproducing `RULING-H1-SCOPE (a)` directly — not the neighboring gates'
+scenario (which damages the LIVE scratch after promotion) but the finding's own named route: a standalone Go
+probe (module-local `replace` into this repo) that:
+1. Builds a staged corpus exactly as ingest does — `knowledge.Open`, real `corpus_chunk`/`corpus_fts`/
+   `corpus_chunk_source` rows, closed — an ordinary provisioning artefact.
+2. Plants the two-byte `24SPILL-P38`-style act **on that staged file itself, on durable storage, before it
+   is ever promoted or touched by a scratch** — the exact "poisoned provisioning artefact" `RULING-H1-SCOPE
+   (a)` names (inflates a leaf b-tree page's cell count from 1→2048 at a real page offset).
+3. Opens a fresh sealed mission (`knowledge.OpenSealed`, real `hdiutil`-backed RAM scratch on this Darwin
+   box, not skipped) and promotes the poisoned artefact through the product's own front door,
+   `ss.ReopenCorpus(stagedPath)`.
+
+Result — the verbatim text an operator would read:
+`knowledge: reopen: the promoted corpus could not be attested … (24SPILL-P28): knowledge: THIS APPLIANCE
+CANNOT READ THE CORPUS IT WAS PROVISIONED WITH OUT OF THIS MISSION'S DATABASE (24SPILL-P38). … it was
+damaged BEFORE it was written, on the RAM scratch, while the mission was live. ⚠️ TWO BYTES AT ONE OFFSET IS
+ENOUGH … only write access to the scratch, or a scratch that failed a write, which needs nobody at all.`
+
+The damage was planted on the staged artefact, never on the scratch — the sentence's causal claim is false
+for the exact route that produced it, and the route that actually happened (a substituted/poisoned
+provisioning artefact) is the one the sentence's own words rule out ("only write access to the scratch …
+which needs nobody at all"). Code inspection (`sealed_open.go:143-148`) confirms this is not a stale call
+site: the comment immediately above the `withheldEngineWords(roleMission, err)` call already names
+`RULING-H1-SCOPE (a)` as reaching this exact exit "by name," so the mismatch is live and known-reachable,
+not latent. `services/knowledge/engine_words.go`'s sentence text is unchanged from what the finding quotes;
+no fix has landed. Scratch cleaned (`/tmp/verify-p49` removed).
+
 ## 24SPILL-P48 — REPRODUCIBLE
 Finding (prover pass 114, MED): `services/knowledge/sealed_open.go`'s `ReopenCorpus` recover limb (`:120-129`
 at HEAD `cac743f4a`) composes an "unwound" operator warning (the reopen took the panic/unwinding exit) into

@@ -1939,6 +1939,40 @@ appliance was pointed at. This is the exact defect `24SPILL-P39`'s `unreadableSt
 (`/tmp/verify-p42` removed in full, including the probe module, binary, and all run directories/RAM-scratch
 mounts torn down by each `Close()`).
 
+## 24SPILL-P45 — REPRODUCIBLE
+Finding (prover pass 111, LOW — availability/silent-corruption, graded LOW because the blessed producer route
+is closed): `services/knowledge/sealed_open.go`'s `ReopenCorpus` refuses on `len(corpus) == 0` (empty FILE),
+not on an empty CORPUS — a well-formed, schema-complete staged artefact with zero chunks is 57+ KB, so the
+refusal never fires and it is promoted, silently replacing a serving mission's content with nothing, while
+every self-report (`corpusExtent`, `Close`/seal) says clean.
+
+RE-MEASURED at HEAD (`817aa636d`) by writing and running the finding's own scenario as an executable probe —
+real `OpenSealed`, a real 1-chunk corpus promoted through the product's own `ReopenCorpus` route first (baseline
+serving mission), then a real zero-chunk-but-schema-complete corpus (via `Open`/`migrate`, no inserts) promoted
+through the identical route, exactly as pass 111 measured (`OpenSealed` → good `ReopenCorpus` → empty
+`ReopenCorpus`):
+- BEFORE: `Retrieve("valve")` → 1 chunk, cited `"d000.pdf#p0"`.
+- Staged empty corpus: 57344 bytes on disk (well-formed, schema-complete, `len(corpus) != 0`).
+- `ReopenCorpus(staged2)` (0 chunks) → `err=<nil>` — the promotion was ACCEPTED, not refused.
+- AFTER: `Retrieve("valve")` → **0 chunks**, `err=<nil>` — the mission's content is gone with no error anywhere
+  on the read path.
+- `corpusExtent()` → `count=0 err=<nil>` — the corpus's own attestation agrees there is nothing, but nothing
+  compares that count against the pre-promotion state or refuses on it.
+- `Close()` (the seal at shutdown) → `<nil>` — the mission seals clean over the silently-emptied corpus.
+
+Code inspection confirms why, matching the finding's own diagnosis exactly: `sealed_open.go:174`'s `if
+len(corpus) == 0` is still a byte-length check on the read buffer, unchanged since the finding. `corpusExtent`
+is called at `:256` and its `Count` field (`seal_corpus.go:97`, present since `24SPILL-P28`) is read into
+`promoted` but only `cmErr` (the attestation error) gates a refusal — `promoted.Count` is never compared
+against zero, against the prior corpus's count, or against anything. No commit, comment, or `OPEN-FINDINGS.md`
+status update (still `OPEN · REVIEWER`) suggests this shipped; the probe confirms the code, not just the row,
+agrees.
+
+The leak reproduces verbatim on the exact route and artefact shape pass 111 measured — not stale, no fix
+landed. Scratch cleaned (`services/knowledge/zz_verify_p45_probe_test.go`, written and run in-tree since the
+probe needs unexported package internals exactly as the finding's author did, deleted before finishing;
+`git status` confirmed clean).
+
 ## 24SPILL-P44 — REPRODUCIBLE
 Finding (prover pass 111, MED): `services/knowledge/p38_readback_coverage_probe_test.go`'s `p38CertifyHalves`
 (the function behind the §6.1 coverage census — the `130/130 (100.0 %)` headline number in

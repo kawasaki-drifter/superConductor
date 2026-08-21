@@ -1626,3 +1626,52 @@ CLOSED — the fix (`services/knowledge/corpus_index.go`, `gates/corpus-index`, 
 predates the ruling and already covers the artefact/promotion reach the ruling kept in scope, even though
 the accepted gate itself (`G-IDX-a`..`d`) only exercises the now-out-of-scope open/live-scratch seam. Scratch
 cleaned (`/tmp/verify-p30-probe` removed).
+
+## 24SPILL-P31 — STALE-FIXED
+Finding (prover pass 100, MED, "ATTACK THE SHADOW'S DEFINITION, NOT ITS CONTENT"): `24SPILL-P30`'s fix checks
+whether the FTS5 index agrees with "the content table" — but *which* content table that is comes from a
+clause of the index's own `sqlite_schema` DDL, which an attacker with scratch write access (or, cheaper,
+inside the provisioning artefact — no live box, no scratch access, no mission key) can substitute. Three
+attack shapes claimed: (a) `DROP`/recreate `corpus_fts` with no `content=` clause and hand-insert a decoy row
+under the victim's own sentence; (b) the sharper form — keep an *external* content table the attacker also
+declares (`content='sc_shadow'`), so the index and its self-named content table agree perfectly and the
+"obvious" fix (rebuild from whatever the DDL currently names) entrenches the attacker's mapping instead of
+closing it; (c) the same substitution shipped inside the provisioning artefact, promoted through
+`ReopenCorpus`'s front door. All three claimed: `openErr=nil`, corpus digest matches, `custody: NO FINDING`,
+and the citing path answers the victim's own query token with the attacker's chosen (still genuine, still
+attested) decoy document.
+
+RE-MEASURED at HEAD (`1bbcab783`) by running the finding's own reviewer-authored gate as a live probe — not
+reading it as evidence:
+`go test -tags gate -count=1 ./gates/corpus-schema/... -v`
+- `TestGSchA_...` (the exact `DROP TABLE corpus_fts; CREATE VIRTUAL TABLE corpus_fts USING fts5(text);
+  INSERT INTO corpus_fts(rowid,text) VALUES (<decoy>, '<victim's sentence>')` from the finding text, run via
+  `/usr/bin/sqlite3` against a real sealed store, then reopened through the product's own `ReopenCorpus`) —
+  **PASS**: declaration substitution and attested-table-untouched both confirmed as setup, then "the citing
+  path returned the attested chunk `chunk-g1-0` ... after the declaration was substituted."
+- `TestGSchB_...` (the sharper `content='sc_shadow'` shape, index rebuilt to agree perfectly with the
+  attacker's own content table) — **PASS**: "the citing path returned the attested chunk `chunk-g1-0` even
+  though the index agreed perfectly with the content table the attacker declared for it."
+- `TestGSchC_...` (the same substituted declaration shipped inside the provisioning artefact, promoted with
+  no live-box/scratch access at all — the reach the finding called "cheaper than anything else in this
+  family") — **PASS**: "an artefact carrying a substituted declaration did not choose this box's ground
+  truth, at the promotion or at the boot after it."
+- `TestGSchD_...` (control: an honest mission across two seal cycles plus a genuine re-provisioning) —
+  **PASS**, confirming the fix doesn't over-trigger on legitimate DDL evolution.
+- All 4/4 PASS in 45.96s, real `superconductor/services/knowledge` package, real sqlite3 subprocess attacks,
+  no mocking.
+
+Fix mechanism: `services/knowledge/corpus_schema.go` (`takeCorpusSchemaCustody`, landed commit `46cee039e`,
+"b71: 24SPILL-P31 — the appliance DEFINES the citing path's index, it does not FIND it") — runs BEFORE
+`takeCorpusIndexCustody` at both custody seams, compares the *stored* `corpus_fts` declaration byte-for-byte
+(canonicalized) against a product-constant DDL (`corpusIndexDDL`, the same string `store.go`'s `migrate()`
+uses), and on any mismatch DROPs the found structure (including its shadow tables, for the external-content
+form), recreates the product's own declaration, rebuilds the index from `corpus_chunk` (already attested by
+`checkSealedCorpus`/`corpusExtent`), and re-verifies both the declaration and the rebuild — refusing the
+open/promotion if either check fails. This is exactly `P-a`/`P-b`/`P-c` from the finding's own prescribed fix.
+
+`OPEN-FINDINGS.md` still shows this row `OPEN · REVIEWER (gate first; then BUILDER)` with the H1-SCOPE
+re-narrowing note, but the fix (`gates/corpus-schema`, accepted per `git log` r71) landed AFTER the ruling and
+covers the in-scope artefact/promotion reach as well as the open-seam reach — same consolidation-era
+staleness pattern as `P29`/`P30`. No scratch left under `/tmp` (probe ran entirely through `go test`, no
+manual fixture files created).

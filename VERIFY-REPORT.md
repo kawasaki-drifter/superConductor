@@ -1207,3 +1207,50 @@ still shows this row as `OPEN · REVIEWER` — that status line has not been upd
 (builder commit `91bf986e5`, 2026-08-04); this is exactly the consolidation-era staleness this verification
 pass exists to catch. No scratch left (`/tmp` untouched this pass; the mutant/revert cycle touched only the
 tracked file, confirmed via `git status`).
+
+## 24SPILL-P23 — STALE-FIXED
+Finding (prover pass 94, MED, denial-only/no plaintext survives): `services/knowledge/staging_shred.go`'s
+`stagingPlaintextGone` returned `(false, err)` for ANY refusal, and `ShredStagingDir` joined `sc.refusals`
+into `survivors` unconditionally — so a job leaving a fifo, an outbound symlink, a chmod-0 directory, or a
+chmod-0 file in its own compute-owned run root made `ComputeHalf.Gone()` permanently false, bricking every
+future `/v1/operator/zeroize` with a standing HTTP 500, with no mission plaintext at stake. Measured (pass
+94): `chmod000-dir`/`fifo`/`symlink-out`/`unix-socket` each alone → `Destroy-err=true Gone=false`; three of
+the four reachable under the real Seatbelt profile (unix-socket denied).
+
+RE-MEASURED at HEAD (`86cf5e66f`) by running the finding's own dedicated gate as an executable probe — real
+`sandbox.NewRunner()`, a real job under the real Seatbelt profile leaving each of the four litter kinds in
+its own compute-owned run root, driven through the real `knowledge.ComputeHalf`:
+`go test -tags gate -count=1 ./gates/hostile-job/... -run TestGHJe -v`
+- `TestGHJe_AJobCannotPermanentlyDenyTheApplianceItsOwnZeroize` — PASS, all 4 arms. FIFO, SYMOUT, CHMODDIR,
+  and CHMODFILE were all reported reachable under the real profile (the job's stdout confirmed each syscall
+  succeeded — no arm skipped as unmeasured), and for every one `Destroy() err=<nil>` and `Gone()=true` — the
+  exact inverse of pass 94's `Destroy-err=true Gone=false`.
+- `TestGHJe_Controls_TheDestructionStillClearsTheOrdinaryTree` — PASS, all 3 controls (CLEAN, a dangling
+  symlink, an in-root hard link) still end `nil`/`true` — the fix did not become "remove everything
+  unconditionally."
+- **Confirmed the gate has teeth, not just inspected the fix**: applied
+  `gates/hostile-job/mutants/g-hj-e-own-root-refuses-a-fifo.sh`, which reroutes the litter append
+  (`sc.litter = append(sc.litter, entry)`) back to a refusal, reproducing the finding's exact shipped shape
+  (a no-bytes entry joins `sc.refusals` instead of being removed). Re-ran the identical gate: the FIFO
+  subtest **FAILED**, reproducing pass 94's exact leak verbatim — `Destroy()` returned the MUTANT error
+  string and `Gone()=false`; the SYMOUT/CHMODDIR/CHMODFILE subtests and all three controls stayed green
+  under this one single-site mutant, confirming it isolates the regression rather than breaking everything.
+  Reverted (`git checkout -- services/knowledge/staging_shred.go`); confirmed `git status` clean and gate
+  green again.
+- Fix mechanism (`services/knowledge/staging_shred.go:139-169`, `:817-823`, `:1032-1150`): in an
+  `applianceOwned` tree, an entry that carries no bytes this destruction could overwrite (fifo, socket,
+  device node, chmod-0 directory whose subtree the owned-root restore power already reaches) is classified
+  as `litter`, a set distinct from `refusals` — `ShredStagingDir` removes every `litter` entry (`os.Remove`,
+  no link followed, no bytes read) rather than joining it to `survivors`, and `stagingPlaintextGone` no
+  longer treats litter as a standing refusal. `ShredStagingDir` (operator path, path A) keeps the old
+  refuse-don't-remove behavior for these same entry kinds — the litter classification is named only in the
+  `applianceOwned` branch, the same ownership split `24SPILL-P22`'s fix introduced.
+
+The leak no longer reproduces on any of the three reachable arms the finding measured, and reinstating the
+finding's own regression at the one site (`litter` append rerouted to `refusals`) is what turns the gate
+red — the gate is discriminating, not vacuous. `OPEN-FINDINGS.md` still shows this row as `OPEN · REVIEWER
+(gate first; then BUILDER)` — the gate (`G-HJ-e`) and the fix it measures are both already live at HEAD; the
+status line is stale, matching the same consolidation-era pattern as `24SPILL-P22` above (both landed under
+commit `91bf986e5`, 2026-08-04, per the fix mechanism's shared ownership-split origin). No scratch left
+(`/tmp` untouched this pass; the mutant/revert cycle touched only the tracked file, confirmed via `git
+status`).

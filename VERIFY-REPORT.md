@@ -489,3 +489,31 @@ The leak no longer reproduces on the exact scenario the finding measured (subdir
 component swapped after scan, all three re-derivation sites), and reinstating the finding's own exact
 regression is what turns the gates red — the gates are discriminating, not vacuous. No scratch left (`/tmp`,
 nothing written this pass; the mutant/revert cycle touched only the tracked file, confirmed via `git status`).
+
+## 24SPILL-P7 — STALE-FIXED
+Finding (prover pass 82, LOW on reach): `database/sql`'s `convertAssign` composes the offending column value
+verbatim into a Scan error (via `%q`) whenever the scan destination is numeric, and the corpus's `loc_start`/
+`loc_end`/`loc_page` columns are INTEGER-declared while SQLite's affinity lets them hold whatever was written
+(no runtime enforcement in `ingestion/corpus.py`). Two arms: (A) `chunkSources` (b51's fixed identity-withholding
+path) — the withheld chunk id and the disclosed cell landed IN THE SAME LOG LINE; (B) `retrieveCorpus`'s own
+main scan, one frame earlier, before `corpusReadError` is even in scope — no withholding on that path at all.
+
+Re-measured against HEAD by running the finding's own gate live (not just reading it): `go test -tags gate
+./gates/knowledge-spill/... -run TestGKSPb -v`. The gate reproduces the finding's exact method — poisons every
+INTEGER-declared column of a real corpus store, one at a time, with a corpus-shaped canary string
+(`KSP-B-CELL-CANARY-/missions/sandpiper/CLASSIFIED-annex-B-9d41ce07.pdf`), verifies the poison landed in the
+file (not just that the UPDATE reported success), then runs the product's real `Store.Retrieve` over it. RESULT:
+`PASS`, 8/8 poisoned columns, 6/8 produced an error, 0/6 disclosed the cell. Both arms covered: `corpus_chunk.
+loc_start/loc_end/loc_page` (arm B, main scan) and `corpus_chunk_source.loc_start/loc_end/loc_page` (arm A,
+`chunkSources`) all render as `this stored cell is not an integer ([mission-derived value withheld (24SPILL-P1):
+NN bytes, 1 line(s), handle=...])` — shape and opaque handle only, canary absent (checked verbatim, hex, and
+uppercase-hex per the gate's `disclosesCell`).
+
+Fix mechanism (`services/knowledge/store.go`): both scan sites now route the three locator columns through
+`intCell` (a `sql.Scanner`, `store.go:1005`) instead of `*int` directly. `intCell.Scan`/`parse` intercept the
+value before `database/sql`'s own numeric-destination path ever runs, and report only a byte count plus an
+`opaque.Wrap` handle on parse failure — `convertAssign`'s `%q`-composing branch is never reached because the
+destination is no longer one of the types it composes into an error. Landed builder round b52, commit
+`a1610e3c` (`REPORT-24SPILL-P6-P7-builder.md`); gate `G-KSP-b` was RED before that commit (per its own commit
+message: "RED at HEAD; G-KSP-a untouched") and is GREEN now. No scratch left (`/tmp` untouched; ran the
+existing gate test only, no files written).

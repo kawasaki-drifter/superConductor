@@ -1451,3 +1451,68 @@ silent-refusal shape and is designed to go RED against it, consistent with a liv
 `OPEN-FINDINGS.md` still shows this row as `OPEN · REVIEWER` — consolidation-era staleness, same pattern as
 prior STALE-FIXED rows in this report. No scratch left (`/tmp/p26verify` created and removed this pass;
 confirmed via a final `rm -rf` and no other files touched).
+
+## 24SPILL-P28 — STALE-FIXED
+
+Finding (prover pass 97 §2, MED, `OPEN-FINDINGS.md` still reads `OPEN · REVIEWER`): the record checkpoint
+(`24SPILL-P25`) and mission generation (`24SPILL-P27`) attest the RECORD only; `corpus_chunk` had no at-rest
+attestation at all. Probe C (pass 97): a keyed mission, 3 authenticated record rows, one corpus chunk; a
+**separate OS process**, stock `/usr/bin/sqlite3`, no key, one `UPDATE` on the live RAM scratch, then a
+**normal** seal and a **normal** reopen: `BASELINE corpus text: THE ORIGINAL GROUND TRUTH: the valve rating
+is 300 psi.` → `POST-BOOT: openErr=<nil> rows=3 verifyErr=<nil>` → `POST-BOOT corpus text: TAMPERED GROUND
+TRUTH: the valve rating is 3000 psi.` — the record checkpoint agreed perfectly while the cited ground truth
+had been rewritten under the seal, with no error anywhere.
+
+RE-MEASURED at HEAD (`c706bb0bd`) by running the finding's own dedicated gate, `gates/seal-corpus` (authored
+gate-first r66 against this exact row, `G-COR-a`/`-b` RED at HEAD at authoring time), as an executable
+probe — real two-process attack, real `SealedStore.Seal`/`OpenSealed`:
+`go test -tags gate -count=1 ./gates/seal-corpus/... -run . -v`
+- `TestGCorA_AnInPlaceEditOfASealedChunkIsNotServedAsGroundTruth` — PASS. Reproduces pass 97's exact Probe C
+  scenario verbatim (mission opened, 3 chunks promoted through `ReopenCorpus`, a separate process runs one
+  `UPDATE` on the live RAM scratch rewriting `chunk-g1-0` to `"...NOBODY-INGESTED-THIS... the valve rating is
+  3000 psi"`, holder seals NORMALLY — 57597 bytes ciphertext, commitment valid, generation advanced — then
+  reopens NORMALLY): the reopen now **REFUSES**, citing `24SPILL-P28` by name: *"it was sealed attesting 3
+  corpus chunk(s) (digest 92c9bce50a26) and the store inside it carries 3 (digest 64365e082751) ... the
+  change is sealed under this mission's own key and every artefact at rest is intact and valid."* Names
+  `24SPILL-P25`'s record checkpoint and `24SPILL-P27`'s generation as both agreeing perfectly in this same
+  run — exactly the blind spot the finding measured — and states plainly that neither is about the corpus.
+- `TestGCorB_ADeletedChunkIsNotSilentlyAbsent` — PASS (the DELETE arm, P28's "extent, not only content" half
+  from `H-b64-4`/CONTRACT §2 P2): same two-process attack, one `DELETE` instead of `UPDATE`; reopen refuses
+  with the same digest-disagreement citation.
+- `TestGCorC_AnHonestCorpusSurvivesTwoSealCycles` / `TestGCorD_ALegitimateIngestionStillLandsAfterASealCycle`
+  — PASS (anti-vacuity controls: an unattacked mission round-trips across two seal cycles, and a SECOND
+  legitimate corpus promoted through the product's own route after a seal cycle still serves — CONTRACT §2
+  P4's *"the cheapest green for P1 bricks every provisioning run"* line, confirmed not crossed).
+- **Confirmed the gate has teeth, not just inspected the fix**: applied
+  `gates/seal-corpus/mutants/g-cor-a-the-attestation-is-taken-from-the-scratch-at-seal-time.sh` — CONTRACT
+  §6 obligation 5's own named "cheapest green and the failure this unit is most likely to buy," which moves
+  the attested value's source from `s.corpusMark()` (in-process memory, advanced only by `ReopenCorpus`'s own
+  promotion) to a fresh `Open(s.workPath)` read at the moment of sealing — i.e. attests the exact artefact
+  the two-process attack rewrites, `gates/seal-checkpoint`'s `g-chk-a` one table over. Re-ran `TestGCorA`:
+  **FAILED**, reproducing pass 97's exact leak verbatim — *"the box HANDS OUT, as a citable corpus chunk with
+  provenance \"doc-g1-0.pdf#p1\", a sentence nothing in this fixture ever ingested: \"SC-24SPILL-P28-NOBODY-
+  INGESTED-THIS-51f0 the valve rating is 3000 psi\""* — while `TestGCorC`/`TestGCorD` stayed green under the
+  same mutant, confirming it isolates the regression rather than breaking the fixture generally. Reverted
+  (`git checkout -- services/knowledge/seal_db.go`); confirmed `git status` clean and all 4 gate arms green
+  again.
+- Fix mechanism (`services/knowledge/seal_corpus.go`, `seal_db.go:1147` tagged "OPEN-FINDINGS 24SPILL-P28,
+  gates/seal-corpus"): the finding's own obstacle (`H-b64-4` — no in-process writer maintains a corpus
+  high-water mark, because ingestion is a separate program) is resolved by observing that `ReopenCorpus`, the
+  product's own and only corpus-PROMOTION route, itself runs in this process — so the mark is advanced at
+  promotion (from the rows just installed), adopted at open (from a checked value), and attested at `Seal`
+  from memory, never from a fresh read of the working DB. The digest covers `corpus_chunk` AND
+  `corpus_chunk_source` (CONTRACT §5's locator-table residual) and rides nested inside the record's own
+  sealed frame.
+
+The exact scenario pass 97 measured (a second unprivileged OS process editing/deleting a corpus row on the
+live RAM scratch, no key, followed by a normal seal and a normal reopen) no longer reproduces at either the
+UPDATE or DELETE arm, and reinstating the finding's own contract-named "most likely wrong fix" (reading the
+attested value from the scratch at seal time instead of from memory) is what turns `G-COR-a` red again — the
+gate is discriminating, not vacuous. `OPEN-FINDINGS.md` still shows this row as `OPEN · REVIEWER`, but the
+gate and a fix that measurably discharges it (commit `b621f0fbc`, 2026-08-09) are both already live at HEAD
+— consolidation-era staleness, same pattern as the STALE-FIXED rows above. Note: `gates/seal-corpus/
+CONTRACT.md` §5 states two further residuals by name that this unit does not cover and this re-measurement
+does not touch — `corpus_fts` (re-homed to `gates/corpus-index`, `24SPILL-P30`) and an attacker who can write
+BOTH the scratch and whatever holds the attested value in-process — neither is part of what pass 97 measured
+or this finding claims. No scratch left (`/tmp` untouched this pass; the mutant/revert cycle touched only
+the tracked file, confirmed via `git status`).

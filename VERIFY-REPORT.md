@@ -147,3 +147,41 @@ comment):
 The exact failure mode measured in pass 80 — silent death before spawn — no longer occurs; the daemon now
 serves through the identical unopenable-sink condition and records it durably. Scratch cleaned
 (`/tmp/verify-p3` removed).
+
+## 24SPILL-P4 — STALE-FIXED
+Finding (prover pass 81, LOW on reach / HIGH value+channel): `services/knowledge/store.go`'s
+`retrieveCorpus` bare-returned `chunkSources`'s error, and `chunkSources` composed
+`fmt.Errorf("… for chunk %q: %w", out[i].ID, err)` — the chunk id landing unconditionally in an error
+string (not a format argument, so b50's call-site sweep couldn't see it), reaching `cmd/scd`'s
+`log.Printf("scd: queryAwareRetrieve: %v", err)` (`verbs_prod.go:161`) and thence `runDir/target.log`
+outside the seal, surviving zeroize.
+
+RE-MEASURED at HEAD (`02aa04e9b`) by running the finding's own gate as an executable probe — real
+`services/knowledge.Store` driven through the real ingestion seam (`scripts/ingest.sh`), a fixture document
+with a canary name, then 16 storage-object removals (before/after `Open`) exercising the same "later read
+fails" shape pass 81 measured:
+`go test -tags gate -count=1 ./gates/knowledge-spill/... -run . -v`
+- `TestGKSPa_NoErrorFromTheCorpusReadPathEmbedsACorpusIdentifier` — PASS. Control: ordinary ask returns 3
+  chunks, fixture document's name present. 11/16 injected faults produced an error; **none** of the 11
+  carried the chunk id, doc id, or provenance string — every corpus-read-path error rendered as
+  `[mission-derived value withheld (24SPILL-P1): N bytes, 1 line(s), handle=…]`, including the exact
+  after-`Open`-remove-`corpus_chunk_source` case pass 81's transcript describes.
+- `TestGKSPb_NoErrorFromTheCorpusReadPathEmbedsACorpusCell` — PASS, same withholding across 8 poisoned
+  integer cells, 6 producing errors.
+- **Confirmed the gate has teeth, not just inspected the fix**: applied
+  `gates/knowledge-spill/mutants/gksp-a-24spill-p4-as-it-shipped.sh`, which reinstates the exact shipped
+  line at `store.go`'s per-source-read call site (`return nil, fmt.Errorf("knowledge: loading per-source
+  locators for chunk %q: %w", out[i].ID, err)`, `retrieveCorpus`'s bare-return replaced with the composing
+  form). Re-ran: **FAILED**, and reproduced pass 81's exact leak verbatim — `knowledge: loading per-source
+  locators for chunk "d8b0be5030…": …` with the real chunk id (a `sha256` of chunk text, per the gate's own
+  correction of the row's transcript) in the clear, control and anti-vacuity clauses both still holding.
+  Reverted the mutant (`git checkout -- services/knowledge/store.go`); gate green again.
+- Fix mechanism: `corpusReadFailure`/`corpusReadError` (`store.go:838-904`) — the corpus-read path now
+  composes its OWN failures at the point that holds the identity (`chunkSources`, which `corpusReadError`'s
+  doc comment names as deliberately "one package earlier than b50 placed it"), wrapping the identity in
+  `opaque.Wrap` before any caller (including `queryAwareRetrieve`) ever sees the string. `retrieveCorpus`
+  now bare-returns `chunkSources`'s already-withheld error instead of composing its own `%q`.
+
+The leak no longer reproduces on the route the finding measured, and reinstating the finding's own exact
+edit is what turns the gate red — the gate is discriminating, not vacuous. Scratch: none left (gate manages
+its own tmp DB/fixtures internally).

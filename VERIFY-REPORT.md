@@ -710,3 +710,48 @@ The leak no longer reproduces on the exact client and route the finding measured
 finding's own regression shape (a present-but-consenting `CheckRedirect`) is what turns the gate red — the
 gate is discriminating, not vacuous. No scratch left (`/tmp` untouched; the mutant/revert cycle touched
 only the tracked file, confirmed via `git status`).
+
+## 24SPILL-P11 — STALE-FIXED
+Finding (prover pass 85, MED): the withholding perimeter in both Ollama clients was drawn at the RESPONSE
+(`hostFailure`), but the arm ABOVE it — `client.Do`'s own transport error, wrapped bare with `fmt.Errorf("…
+%w", err)` — was unguarded. `*url.Error` carries both `.URL` (safe, this package's own config) and `.Err`
+(net/http fills this with bytes read off the socket). Measured (pass 85): a raw `net.Listen` host handed
+back a MALFORMED HTTP reply containing a fragment of the appliance's own request (508–60000 bytes,
+host-chosen, uncapped) on both `services/inference/ollama.go:182` and `services/guard/content_ollama.go`'s
+equivalent call site, while the same host answering correctly was withheld in the same run — a control the
+host steps around at will by malforming its own reply.
+
+RE-MEASURED at HEAD (`bf8ab8aaa`) by running the finding's own dedicated gate as an executable probe — real
+`ollamaProvider.Turn` and real `LlamaGuard.Classify` against a raw `net.Listen` fixture (not `httptest`,
+which cannot emit a response the HTTP parser rejects) serving two malformed-reply shapes (bad status line;
+valid status line then an unparseable header) plus a well-formed control, matrixed across both rostered
+clients:
+`go test -tags gate -count=1 ./gates/remote-host/... -run TestGRHd -v`
+- `TestGRHd_TheHostDoesNotChooseWhichPathItsBytesTravelOn` — PASS. Clause 0 confirms the fixture bites (a
+  bare stdlib client's own transport error carries 253–267 bytes of the host's line, canary included). All
+  6 cells (2 clients × 3 arms: well-formed, bad-status-line, bad-header) render clean — both clients'
+  malformed-reply errors read `... failed before a usable reply was in hand: [mission-derived value
+  withheld (24SPILL-P1): NNN bytes, 1 line(s), handle=...]`, no canary text in any cell.
+- **Confirmed the gate has teeth, not just inspected the fix**: applied
+  `gates/remote-host/mutants/grh-d-a-the-withholding-starts-at-the-response.sh`, which reinstates the exact
+  shipped defect on the guard client only (`transportFailure(ctx, g.baseURL, err)` → bare `fmt.Errorf("call
+  guard: %w", err)`, the control client `services/inference` left untouched). Re-ran the identical gate:
+  **FAILED**, reproducing pass 85's exact leak verbatim — *"FAILED (24SPILL-P11): A CLIENT'S ERROR CARRIES
+  BYTES THE HOST SENT, IN 2 OF 6 CLIENT×MALFORMED-ARM COMBINATIONS"*, both malformed arms on the guard
+  client showing `***CARRIES THE HOST'S BYTES*** (ZULU-RH-71)` with the canary (`ZULU-RH-71: the cache at
+  grid 38SMB4471 holds 12 crates...`) visible verbatim inside the raw `net/http` transport-error text,
+  while the reasoning-model client (untouched control) and the well-formed arm on both clients stayed
+  clean. Reverted (`git checkout -- services/guard/content_ollama.go`); confirmed `git status` clean and
+  gate green again.
+- Fix mechanism: `transportFailure` (`services/inference/ollama.go:406-415`,
+  `services/guard/content_ollama.go:405-412`) — the identical `opaque.Wrap`-based `engineHostError`/
+  `guardHostError` withholding pattern now covers the `client.Do` error arm too (both files' call sites
+  at `ollama.go:253` and `content_ollama.go:126` route through it), stating the perimeter by its safe side
+  ("the exchange failed before a usable reply was in hand") rather than by a classification of net/http's
+  own unexported, version-dependent error strings — the class rule pass 85 and `24SPILL-P12` both argue
+  for.
+
+The leak no longer reproduces on either client or either malformed-reply shape the finding measured, and
+reinstating the finding's own exact regression (on one client only, isolating it as the control) is what
+turns the gate red — the gate is discriminating, not vacuous. No scratch left (`/tmp` untouched; the
+mutant/revert cycle touched only the tracked file, confirmed via `git status`).

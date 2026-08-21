@@ -261,3 +261,41 @@ three effects — as executable probes, not by inspecting the (now extensive, 12
 
 All three effects the finding measured are inverted at HEAD and the gates that replicate them are
 discriminating (RED on the finding's own exact regression, GREEN at HEAD). The leak no longer reproduces.
+
+## 24STAGE-P4 — STALE-FIXED
+Finding (prover pass 39, HIGH): `services/knowledge/staging_shred.go`'s traversal classified an entry as
+mission plaintext by `IsRegular()` alone, and containment (`withinDir`) was applied only to symlink targets —
+never to link COUNT. `os.Link` instead of `os.Symlink` (one character in the plant) put an operator file
+outside the staging dir under a second name inside it. Measured (pass 39): the shred overwrote the operator's
+outside file with random bytes through the shared inode, `Gone()=(true,nil)`, and `/v1/operator/zeroize`
+answered `200 {"zeroized":true}` over the wreckage. Filed as *"REVIEWER lane, BEFORE any fix exists"* —
+its own gate, `gates/zeroize-staging/g_stg_hard_link_test.go` (G-STG-j), was written directly against this
+row ahead of any implementation.
+
+RE-MEASURED at HEAD (`e208acc52`) by running that gate as an executable probe — real `cryptoshred.Shred` over
+`knowledge.StagingHalf`, a real `os.Link` from inside the staging dir to a real file outside it (the finding's
+exact plant, not a stand-in):
+`go test -tags gate -count=1 ./gates/zeroize-staging/... -run TestG_STG_j -v`
+- `a_hard_link_out_of_the_staging_dir_is_not_destroyed_through` — PASS. The operator's outside file survives
+  byte-identical; `Shred` returns a non-nil refusal naming the entry (`corpus.db.staging`); the ordinary
+  mission corpus beside it is still destroyed (anti-vacuity half).
+- `ordinary_single_named_artefacts_are_still_destroyed_and_reported_clean` — PASS (control: a staging dir with
+  only single-named artefacts still shreds clean and reports `nil`).
+- **Confirmed the gate has teeth, not just inspected the fix**: applied
+  `gates/zeroize-staging/mutants/g-stg-j-24stage-p4-as-it-shipped.sh`, a two-site mutant that removes both the
+  traversal's post-walk containment check (`containmentRefusal`, `staging_shred.go:461`) and the destruction's
+  own link-count refusal (`descriptorRefusal`/`hardLinkCount`, `seal_db.go:516` / `staging_links_unix.go:186`).
+  Re-ran the identical gate: **FAILED**, reproducing pass 39's exact leak verbatim — *"the operator's file …
+  was OVERWRITTEN with random bytes (158 bytes now, want the original 158), and the zeroize reported <nil>
+  (Survived=[])."* Reverted (`git checkout -- services/knowledge/staging_shred.go services/knowledge/seal_db.go`);
+  gate green again.
+- Fix mechanism: containment is now decided by INODE, not PATH, at two independent sites — the traversal
+  tallies every name found under the root per-inode and refuses an entry whose name count exceeds what the
+  walk itself accounted for (`containmentRefusal`, re-anchored 2026-08-04 per an inline comment citing
+  `24SPILL-P19`'s census work), and the destruction independently re-decides the link count on the OPEN
+  DESCRIPTOR before writing (`descriptorRefusal` via `hardLinkCount`, added for `24STAGE-P6`) — so a hard link
+  that slips past one site is still caught at the other, which is why the mutant had to remove both to turn
+  the gate red.
+
+The leak no longer reproduces on the exact plant the finding measured, and reinstating the finding's own
+regression (both sites) is what turns the gate red — the gate is discriminating, not vacuous.

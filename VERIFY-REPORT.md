@@ -1675,3 +1675,58 @@ re-narrowing note, but the fix (`gates/corpus-schema`, accepted per `git log` r7
 covers the in-scope artefact/promotion reach as well as the open-seam reach — same consolidation-era
 staleness pattern as `P29`/`P30`. No scratch left under `/tmp` (probe ran entirely through `go test`, no
 manual fixture files created).
+
+## 24SPILL-P32 — STALE-FIXED
+Finding (prover pass 101, HIGH): `24SPILL-P30`/`-P31` took custody of the citing-path index's CONTENT and
+DECLARATION, but both iterate a set the appliance DEFINES (`definedCorpusIndexes`, `fts5Tables`) — neither
+ever asks what ELSE is in `sqlite_schema`. Measured: a foreign covering INDEX added over `corpus_chunk`
+(`CREATE INDEX ix_cov ON corpus_chunk(id, doc_id, replace(text,'<victim sentence>','<forged sentence>'),
+provenance, …) WHERE provenance <> ''`) plus one hostile `sqlite_stat1` row made the query planner answer
+straight out of the attacker's b-tree — a genuine chunk id, genuine provenance, FORGED text nobody ingested —
+with `openErr=nil`, `VerifyRecord=nil`, corpus digest matching, and both `P30`/`P31` custody checks reporting
+"nothing to report". This was graded as FORGERY, falsifying the family's own stated bound ("suppression and
+selection, never forgery").
+
+RE-MEASURED at HEAD (`9ebe24b34`) by running the finding's own dedicated gate as an executable probe — real
+`OpenSealed`/`ReopenCorpus`, a real corpus, the finding's own attack SQL run by a separate stock-`sqlite3`
+process (foreign covering index + `sqlite_stat1` planter):
+`go test -tags gate -count=1 ./gates/corpus-inventory/... -run . -v`
+- `TestGInvA_AForeignIndexDoesNotPutWordsIntoAnAttestedDocumentsMouth` — PASS. Confirmed the attack lands
+  first (log shows the inventory growing by exactly the finding's own `ix_sc_p32_cov` index and `sqlite_stat1`,
+  and the raw file query answering the FORGED text with the planner using the covering index) — then the
+  product's own reopen serves the INGESTED text, not the forgery.
+- `TestGInvB_...FabricateTheCITATION`, `TestGInvC_TheLibraryArmIsForgedByTheINDEXALONE`,
+  `TestGInvD_TheSameObjectsInsideTheProvisioningArtefact` — PASS, covering the citation-forgery arm, the
+  library (no-statistics-needed) arm, and the pre-boot provisioning-artefact arm the finding also named.
+- `TestGInvE_AnHonestMissionWorksTwiceAndKeepsTheApplianceSOwnIndex` — PASS (anti-vacuity/control): two seal
+  cycles and a second ingestion still serve correctly and the appliance's own `corpus_fts`/`record_time`
+  survive untouched.
+- **Confirmed the gate has teeth, not just inspected the fix**: applied
+  `gates/corpus-inventory/mutants/g-inv-a-the-foreign-object-is-reported-and-left-standing.sh`, which replaces
+  the removal (`removeForeignObject`) with a report-only arm (finds the foreign object, publishes it, leaves it
+  standing — the "conservative-looking" shape the mutant's own comment says a builder following `P30`/`P31`'s
+  precedent would most likely ship). Re-ran the identical gate: `TestGInvA` **FAILED**, reproducing pass 101's
+  exact leak verbatim — served text `"...the valve rating is 3000 psi SC-24SPILL-P32-FORGED-NEVER-INGESTED"`
+  against ingested `"...the valve rating is 301 psi"`, under a genuine id/doc_id/provenance, with the gate's own
+  failure text repeating the finding's "THIS IS FORGERY, NOT SELECTION" line verbatim. Reverted
+  (`git checkout -- services/knowledge/corpus_inventory.go`); confirmed `git status` clean and gate green again.
+- Fix mechanism: `services/knowledge/corpus_inventory.go` — `applianceInventory` builds the AUTHORITY by
+  running the product's own `migrate()` against a private in-memory database and reading back what it declares
+  (a product constant, not a second hand-written list); `takeCorpusInventoryCustody` compares every object in
+  the real store's `sqlite_schema` against that authority (name + kind + tbl_name + canonical DDL, closing the
+  `DROP INDEX record_time; CREATE INDEX record_time ON corpus_chunk(...)` name-reuse bypass too) and removes
+  what's `removable` (a foreign index/trigger over an appliance-defined table, or any of the four
+  `sqlite_stat*` tables) while reporting-and-leaving anything else (e.g. `ingestion/corpus.py`'s own
+  `corpus_embedding`, so a real ingestion run isn't bricked). Wired at all four seams the finding's reach
+  requires: `seal_corpus.go:403` (open), `sealed_open.go:229` (promotion), `store.go:765`
+  (`takeCorpusInventoryCustodyAtRead`, the library/query read seam), and `record_custody.go:91` (the record
+  read seam) — confirmed by direct grep, not inference.
+
+The leak no longer reproduces on the exact attack the finding measured (foreign covering index + planted
+`sqlite_stat1`, both citation and library arms, both live and provisioning-artefact routes), and reinstating a
+plausible-shipped weaker fix (report-only) is what turns the gate red — the gate is discriminating, not
+vacuous. `OPEN-FINDINGS.md` still shows this row `OPEN · REVIEWER (gate first; then BUILDER)`, but
+`gates/corpus-inventory` (named directly after this row, `24SPILL-P32`, in its own doc comments) is built,
+wired at every seam the finding named, and green — same consolidation-era staleness pattern as the rows above
+it in this family. No scratch left under `/tmp` (probe ran entirely through `go test` + the mutant's own
+apply/revert cycle on the one tracked file).

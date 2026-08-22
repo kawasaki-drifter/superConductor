@@ -9,7 +9,7 @@ package auth
 // captured for one gate cannot authorise the other even if the maps are merged.
 //
 // The Secure-Enclave identity binding (where the private key lives, how it signs) is LIVE and
-// unspecified in docs/ (docs/05 §5: SE needs a real code-signing identity, Team ID AJSNGY33QQ) — it
+// unspecified in docs/ (docs/05 §5: SE needs a real code-signing identity, Team ID 2Y3P7V649D) — it
 // is NOT built here; that would be a fake control for a key that must live in the SE. What lives
 // here is the key-INDEPENDENT property: the exact bytes a production Signer signs, and the
 // verification of a signature over them. `core/`, so Python-free (docs/05 §2).

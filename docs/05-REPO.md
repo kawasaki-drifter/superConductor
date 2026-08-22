@@ -100,10 +100,11 @@ it — and it binds **loopback only, never `0.0.0.0`.**
   (`01-ARCHITECTURE.md` §2.3).
 
 > **[MEASURED] The Secure Enclave needs a real code-signing identity — pure ad-hoc signing will not do it.**
-> A **free Apple Developer account** is sufficient: it yields an Apple Development certificate and a Team ID.
-> **Team ID: `AJSNGY33QQ`.** (The `DUQ6HW6GK5` that appears in the certificate CN is a *certificate
-> identifier*, not a team id — it cost an afternoon to establish that.) **This blocks L2.3.** No paid account
-> and no notarization are needed.
+> A **paid Apple Developer Program account** is required for Developer ID signing and notarization.
+> **Team ID: `2Y3P7V649D`.** (The `DUQ6HW6GK5` that appeared in the earlier Development certificate CN is
+> a *certificate identifier*, not a team id — it cost an afternoon to establish that.) **This blocks L2.3**
+> and was the `24SIGN-P1` silent-brick source (Development profile expires in 7 days/1 year;
+> Developer ID Application profile expires ~2040). Notarized and stapled for field distribution.
 
 ## 6. What ships and what doesn't
 

@@ -253,7 +253,7 @@ a nil error for an unknown name.
   (`docs/05` §2): guardrail layer → `services/guard`; governance algebra over the envelope → `api/grounding`;
   operator auth, security-critical and Python-free → `core/auth`; prompts → `api/prompts` (the only one `docs`
   names). **The builder may argue any of these.**
-- **S.4's Secure-Enclave identity binding is LIVE and unspecified** (`docs/05` §5 gives Team ID `AJSNGY33QQ`
+- **S.4's Secure-Enclave identity binding is LIVE and unspecified** (`docs/05` §5 gives Team ID `2Y3P7V649D`
   and says the SE needs a real code-signing identity, but no API surface). It is **not** gated here; its LIVE
   gate belongs with L2.3's SE work. What is gated is the key-independent replay resistance.
 - **S.6's "prompt version logged in every answer"** is the effect of L3 producing answer envelopes with a

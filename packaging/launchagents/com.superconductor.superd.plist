@@ -27,6 +27,8 @@
 
     <key>EnvironmentVariables</key>
     <dict>
+        <key>SC_SE_ACCESS_GROUP</key>
+        <string>2Y3P7V649D.com.superconductor.app</string>
         <key>SUPERD_TICK</key>
         <string>1s</string>
         <key>SUPERD_HYST_N</key>

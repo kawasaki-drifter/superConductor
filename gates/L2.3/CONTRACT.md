@@ -122,7 +122,7 @@ proven: wrap-to-SE, refuse-software-impostor, fail-closed-on-tamper, crypto-shre
 **Uses an EPHEMERAL SE wrapping key** (in-process, `isPermanent=false`) so it needs no entitlement/profile.
 Therefore NOT yet proven, and still owed:
 1. **Persistence across reboot** — the production key is `isPermanent=true` (keychain), which needs a
-   provisioning profile carrying `AJSNGY33QQ`. Same `kSecAttrTokenIDSecureEnclave` call; a provisioning-time
+   provisioning profile carrying `2Y3P7V649D`. Same `kSecAttrTokenIDSecureEnclave` call; a provisioning-time
    packaging concern, not a property gap. **UAT: build the signed .app + profile, prove a key survives a
    reboot.**
 2. **~~The zeroize canary scan~~ — DONE (G-L23e, 2026-07-26).** Deterministic, mutant-proven RED against a

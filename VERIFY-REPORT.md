@@ -2090,3 +2090,34 @@ destruction end-to-end through a real sealed mission at a DIFFERENT site (`OpenS
 than the row itself claims, not narrower. Status in `OPEN-FINDINGS.md` is `OPEN · REVIEWER (gate first; then
 BUILDER)` — no gate exists yet for this row specifically. Scratch cleaned: `zzz_verify_p48_scratch_test.go`
 removed, `/tmp/verify-p48` removed, `git status` confirmed clean.
+
+## 24SPILL-P50 — REPRODUCIBLE
+
+Finding: `services/knowledge/store.go` `ReopenUnsealed` (line 244 at HEAD) swaps in a new served store
+but never closes the store it replaces — no `Close()` call, no defer, nothing. Real call site:
+`cmd/scd/main.go:775`, `return knowledge.ReopenUnsealed(stagingCorpusPath, s.store.Load())`, wired as
+`s.reopenStore` for the unsealed mission path and invoked from `cmd/scd/provision_ingest.go:252` on every
+successful `/v1/provision/ingest`.
+
+Re-measured against HEAD with a standalone probe module (`/tmp/verify-p50`, `replace superconductor =>
+<repo>`, deleted after this run) calling the exact production function: `old := knowledge.Open(path1)`,
+then `knowledge.ReopenUnsealed(path2, old)` — the same two-argument call `cmd/scd/main.go:775` makes.
+`ReopenUnsealed` returned no error (successful reopen, matching the "ingested":true happy path). `lsof -p
+<pid>` immediately after, filtered to the probe's temp dir, shows **`corpus1.db`, `corpus1.db-wal`,
+`corpus1.db-shm` all still held open by this process** (fds 4/5/6) alongside the new store's `corpus2.db`
+set (fds 7/8/9) — five live descriptors against the store `ReopenUnsealed` was supposed to have replaced,
+with nothing in the function, and nothing at the call site, ever calling `.Close()` on it.
+
+This confirms the finding's core claim exactly: "the store a reopen replaces has no custodian, no
+destruction and no observer." Every connection/fd `old` held (main db handle + WAL + SHM) leaks on every
+unsealed reopen; in the real deployment this compounds with `os.Rename(tmpPath, stagePath)` promoting a
+new file to the same served path each ingest, so the leaked handle ends up pointing at an **unlinked
+inode** retaining the full prior-mission corpus in the clear, exactly as the finding describes for the
+sealed-adjacent case.
+
+Contrast: `services/knowledge/sealed_open.go:342-345` (`SealedStore.ReopenCorpus`, the sealed twin) DOES
+close its old store (`old := s.Store; s.Store = st; closeErr := old.Close(); shredErr :=
+shredDBFiles(oldWork)`) and shreds the old working plaintext — that half of the finding ("ReopenCorpus,
+same shape, not driven this pass") is NOT reproducible; only the unsealed path (`ReopenUnsealed`) has the
+defect. No fix has landed for `ReopenUnsealed` specifically. Stays real. Scratch cleaned: `/tmp/verify-p50`
+removed.

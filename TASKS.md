@@ -440,3 +440,72 @@ resident embedder and a model. That is the LIVE lane and the reviewer's to write
 **Also found:** `services/knowledge`'s `TestP48bControls_ASeamedStrandCannotSpeakForTheEngine` fails AT HEAD,
 independently of any change here (verified by reverting to HEAD and re-running: identical failure). That is
 the SECOND red test found on main this session. Needs triage.
+
+
+---
+
+## TRIAGE 2026-08-22 — the second red test on main (`TestP48bControls`), NOT fixed, and why
+
+**Status: rotted fixture hiding a live question. Reverted to HEAD untouched — deciding it is reviewer work.**
+
+`services/knowledge` is red on main at `TestP48bControls_ASeamedStrandCannotSpeakForTheEngine`, CONTROL 1.
+It is not a product regression:
+
+- The control builds its fixture as `fmt.Errorf("... %s (11)", engineImageSentences[0])` — an ordinary
+  error carrying an engine SENTENCE. That was valid while `speaksForTheEngine` matched on TEXT.
+- It no longer does. `engine_words.go` classifies by TYPE — `errors.As(err, &sqlite.Error{})` — a
+  deliberate `24SPILL-P46/P47` change, because the textual list covered only "I will not parse this file"
+  and let `SQLITE_FULL`, `SQLITE_READONLY`, `SQLITE_CANTOPEN` and the `IOERR` family through verbatim.
+- So a stringified sentence is correctly NOT the engine speaking, and the fixture is simply stale.
+
+**Repairing the fixture does not make it green, and that is the part worth having.** Rebuilt with the
+package's own `buildEngineErr` (a genuine `*sqlite.Error`), CONTROL 1 and 2 pass and **CONTROL 4 fails**:
+
+```
+CONTROL 4 FAILED: withheldEngineWords' REPLACEMENT still speaks for the engine
+```
+
+`engineWordsWithheld` keeps the cause and exposes `Unwrap()`, and `speaksForTheEngine` traverses the chain
+deliberately ("catches `*sqlite.Error` at any wrapping depth"). So the seam's OUTPUT tests positive by type.
+
+**This is not an operator-visible leak** — the replacement's `Error()` is the appliance's own sentence and
+the engine's words never print — so it is not `G-EWS-a`'s defect despite the control's wording. What it does
+invalidate is the probe's own central law, which was established under the textual instrument:
+
+> A SEAMED STRAND CAN NEVER CARRY THE ENGINE'S WORDS ... POSITIONALLY EXPOSED AND DYNAMICALLY SILENT — FOREVER.
+
+Under the typed instrument a seamed strand DOES still speak for the engine, so that law and the §4(c)
+conclusion it was written to decide (`gates/destroyed-warning`, `24SPILL-P48`) do not hold as written.
+Whether the law should be restated against `Error()` text, or the seam should stop wrapping, is the
+reviewer's call on an OPEN finding — so the probe is left exactly as it was rather than quietly rewritten
+to green.
+
+**Also recorded, unmeasured:** the typed instrument has a reach the textual one did not — an engine error
+FLATTENED by an intermediate `fmt.Errorf("%v", err)` carries the sentence but not the type, so the seam does
+not fire and the engine's words would reach the operator. Whether any live path flattens like that is NOT
+MEASURED here.
+
+
+---
+
+## ASSESSMENT 2026-08-22 — bundle packaging is a DECISION, not a code gap
+
+Checked rather than assumed: **no product code hardcodes an entail artifact path.** `grep` over `cmd/`,
+`services/`, `api/` and `core/` finds no `/opt/homebrew` reference for these artifacts at all — the only
+hits in the tree are a Go-toolchain search list in `scripts/xcode/build-go.sh` and a comment about python's
+location in `provision_ingest.go`. The loadout NAMES the four files, wherever the operator put them, and
+`provision-entail.sh` computes their digests from that same directory.
+
+So the code half of "field activation" is finished. What is left is genuinely a distribution decision, and
+it should not be invented here:
+
+- `nli.onnx` is **568 MB**. Embedding it in the `.app` (the `embedded_ingestor.go` pattern) makes every
+  install carry it, signed and sealed with the bundle — clean provenance, large download.
+- Shipping it alongside and having the operator run `provision-entail.sh` keeps the bundle small and is
+  what works today, but it puts the artifact outside the signed bundle, so the loadout's digest is the
+  ONLY thing binding it.
+- The ORT dylib additionally resolves `libonnx`, `protobuf`, `re2` and `abseil` from `/opt/homebrew/opt/...`
+  at load time (`otool -L`), so whichever route is chosen, the dependency closure travels with it or the
+  field box needs those libraries.
+
+That trade — bundle size against provenance — is the operator's call.

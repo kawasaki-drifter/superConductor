@@ -416,6 +416,11 @@ func OpenSealed(sealedPath string, dek []byte, missionID string, scratchSizeMB i
 	// REPORT-24STAGE-P3-24SWEEP-P2-builder.md (H-p3-5) rather than papered over with a comment about a
 	// logger that does not exist.
 	_, _ = SweepOrphanedScratch()
+	// 24SPILL-P41: sweep .tmp-* orphan files left by a killed publishSealedCiphertext beside THIS mission's
+	// sealed store. Called here, at the top of every OpenSealed, for the same reason SweepOrphanedScratch is
+	// called here: docs/00's one-workspace invariant makes any orphan found at startup provably a predecessor's.
+	// Best-effort: failures are noted and do not block the boot (same discipline as the scratch sweep).
+	_, _ = SweepOrphanedPublish(sealedPath)
 
 	scratchDir, stop, rerr := newRAMScratch(missionID, scratchSizeMB)
 	if rerr != nil {

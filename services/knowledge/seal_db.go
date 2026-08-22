@@ -1019,7 +1019,24 @@ func OpenSealedDB(sealedPath, workPath string, key *MissionKey) (*SealedDB, erro
 		}
 		_ = os.Remove(workPath) // no stale plaintext
 	default:
-		return nil, fmt.Errorf("knowledge: sealed store: %w", err)
+		fi, statErr := os.Stat(sealedPath)
+		if statErr != nil {
+			return nil, absentStoreRefusal(sealedPath)
+		}
+		var cause error
+		switch {
+		case !fi.Mode().IsRegular():
+			cause = fmt.Errorf("the path %q is occupied by a %s, not a regular file — the sealed store "+
+				"cannot be read from this path in its current state", sealedPath, fi.Mode().Type())
+		case fi.Size() > bound:
+			cause = fmt.Errorf("the sealed store claims %d bytes and the scratch volume has %d bytes "+
+				"available — it is too large to read on this host in its current state. The store has "+
+				"NOT been diagnosed as absent or removed; if this is a sparse file, the ciphertext may "+
+				"still be intact and may open on a host with a larger scratch", fi.Size(), bound)
+		default:
+			cause = fmt.Errorf("the sealed store (%d bytes) was present but could not be read (%T)", fi.Size(), err)
+		}
+		return nil, unreadableStoreRefusal(sealedPath, key, fi.Size(), cause)
 	}
 	return s, nil
 }

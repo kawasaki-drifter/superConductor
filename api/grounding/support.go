@@ -316,7 +316,7 @@ func numericGuard(sentence, claim string) bool {
 	for _, c := range claimQ {
 		ok := false
 		for _, sq := range sentQ {
-			if sq.unit == c.unit && entailsQuantity(sq, c) {
+			if entailsQuantity(sq, c) {
 				ok = true
 				break
 			}

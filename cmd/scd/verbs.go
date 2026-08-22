@@ -164,6 +164,30 @@ func (s *server) handleAsk(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "ask: malformed request body (docs/07 §3: {question})", http.StatusBadRequest)
 		return
 	}
+	// AN ABSENT QUESTION IS A MALFORMED REQUEST, NOT AN UNANSWERABLE ONE, and the difference is the whole
+	// reason this is a 4xx while docs/07 §3 forbids one for the case it is easily mistaken for. That rule —
+	// "an answer with nothing to cite terminates class ungrounded, never a 4xx" — is about a question this
+	// appliance WAS asked and cannot ground. It is not about a body that never carried a question: nothing
+	// was asked, so there is no answer to class.
+	//
+	// WHY IT MATTERS MORE THAN A TIDY ERROR CODE. encoding/json ignores unknown fields, so a body shaped
+	// {"verb":"ask","body":"..."} decodes to the zero value and the pipeline ran on Question=="" — the model
+	// was handed `Question: ` with nothing after it and answered the only way it could: "there is no
+	// information in the provided corpus context about...", about a corpus that states exactly that fact.
+	// MEASURED, and it cost this project two entirely false findings about its rostered models before the
+	// request body was read off the wire. Two things make it worse than a bad error message: the answer is
+	// confident and reads as a finding ABOUT THE CORPUS, and this verb is behind recordBacked — so the
+	// non-answer was APPENDED TO THE APPEND-ONLY RECORD as an answer of record. docs/04 #11/#12: absence is
+	// the only honest representation of absence, and that applies to an absent QUESTION first of all.
+	//
+	// TrimSpace, not != "": a body carrying only whitespace asked nothing either, and reaches the model as
+	// the same empty tail.
+	if strings.TrimSpace(req.Question) == "" {
+		http.Error(w, "ask: no question (docs/07 §3: {question}) — a request carrying no question is not "+
+			"an unanswerable question, and this appliance will not enter one in its record as an answer",
+			http.StatusBadRequest)
+		return
+	}
 	s.verbs.streamAnswer(w, r, req.Question, s.recordEnvelope)
 }
 
@@ -178,6 +202,16 @@ func (s *server) handleReport(w http.ResponseWriter, r *http.Request) {
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		http.Error(w, "report: malformed request body (docs/07 §3: {request})", http.StatusBadRequest)
+		return
+	}
+	// The same refusal on the same grounds as handleAsk, and it is written here rather than shared because
+	// the two verbs read DIFFERENT field names ({question} vs {request}, docs/07 §3) — a helper taking the
+	// already-decoded string would hide exactly the thing that makes this defect reachable, which is that
+	// the field name a caller guesses wrong decodes silently to the zero value.
+	if strings.TrimSpace(req.Request) == "" {
+		http.Error(w, "report: no request (docs/07 §3: {request}) — a body carrying no report request is "+
+			"not an ungroundable report, and this appliance will not enter one in its record",
+			http.StatusBadRequest)
 		return
 	}
 	s.verbs.streamReport(w, r, req.Request, s.recordEnvelope)

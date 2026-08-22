@@ -8,6 +8,7 @@ import (
 
 	"superconductor/core/artefact"
 	"superconductor/services/entail"
+	"superconductor/services/inference"
 )
 
 // entailArtifactNames names the four entail artifacts IN THE ORDER entail.Activate takes them, so a pin
@@ -61,4 +62,17 @@ func entailSHA256(path string) (string, error) {
 		return "", err
 	}
 	return hex.EncodeToString(h.Sum(nil)), nil
+}
+
+// entailPinsFromLoadout converts the loadout's signed entail block into the four entail.Pinned, IN THE
+// ORDER entail.Activate takes them. The digests come from the DOCUMENT, not from the disk — which is the
+// whole point of preferring this source over entailPins: those bytes are what the operator attested, so a
+// substituted artifact fails at the first spawn instead of being hashed into its own certificate.
+func entailPinsFromLoadout(e *inference.EntailArtifacts) [4]entail.Pinned {
+	return [4]entail.Pinned{
+		{Path: e.Bin.Path, SHA256: e.Bin.SHA256},
+		{Path: e.ORTLib.Path, SHA256: e.ORTLib.SHA256},
+		{Path: e.Model.Path, SHA256: e.Model.SHA256},
+		{Path: e.Tokenizer.Path, SHA256: e.Tokenizer.SHA256},
+	}
 }

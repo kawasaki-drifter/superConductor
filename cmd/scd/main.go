@@ -37,6 +37,7 @@ import (
 	"superconductor/core/capability"
 	"superconductor/core/cryptoshred"
 	"superconductor/services/entail"
+	"superconductor/services/inference"
 	"superconductor/services/knowledge"
 	"superconductor/services/operator"
 	"superconductor/services/router"
@@ -864,9 +865,10 @@ func main() {
 	// overlap, so a claim the corpus genuinely states IN OTHER WORDS is refused and comes back ungrounded;
 	// the specialist decides it by entailment, which is the relation the veto was always specified against.
 	//
-	// PRESENCE OF SC_ENTAIL_BIN IS THE OPERATOR'S REQUEST, not a hint. Unset, this whole block is skipped
-	// and the appliance runs the lexical veto exactly as before — the unprovisioned box has no half-wired
-	// state to be in.
+	// TWO SOURCES, AND THE SIGNED ONE WINS. The pins come from the loadout's `entail` block when it carries
+	// one — the operator's attestation, arriving by the same signed document as the weights — and only
+	// otherwise from SC_ENTAIL_* boot-hashing, which is the developer/gate path. Neither present means the
+	// appliance runs the lexical veto exactly as before: the unprovisioned box has no half-wired state.
 	//
 	// FAIL-OPEN HERE IS SAFE, AND IT IS SAFE FOR ONE SPECIFIC REASON: the direction the fallback moves in.
 	// The lexical veto is STRICTER than the specialist, so an activation that fails degrades to REFUSING
@@ -874,21 +876,7 @@ func main() {
 	// honest thing for this appliance to say. It never degrades toward admitting one, so a failure here
 	// cannot mint a `measured` citation. That asymmetry is why this logs and continues rather than exiting;
 	// a veto whose failure mode was the other way round would have to fail closed.
-	if binPath := os.Getenv("SC_ENTAIL_BIN"); binPath != "" {
-		pinned, perr := entailPins(
-			binPath,
-			os.Getenv("SC_ENTAIL_ORT_LIB"),
-			os.Getenv("SC_ENTAIL_MODEL"),
-			os.Getenv("SC_ENTAIL_TOKENIZER"),
-		)
-		if perr != nil {
-			log.Printf("scd: entail activation skipped — artifact pin failed (lexical fallback): %v", perr)
-		} else if aerr := entail.Activate(pinned[0], pinned[1], pinned[2], pinned[3]); aerr != nil {
-			log.Printf("scd: entail activation failed (lexical fallback): %v", aerr)
-		} else {
-			log.Printf("scd: NLI entailment specialist active (meaning-aware veto)")
-		}
-	}
+	activateEntail()
 	// Wire the compute engine. Same posture: nil unprovisioned (honest 501); under //go:build gate it
 	// injects a scripted code model behind the REAL sandbox so the pipeline streams a `computed` answer.
 	s.wireCompute()
@@ -1141,4 +1129,56 @@ func appendPID(path string, pid int) error {
 	defer func() { _ = f.Close() }()
 	_, err = fmt.Fprintf(f, "%d\n", pid)
 	return err
+}
+
+// activateEntail installs the meaning-aware veto if this box is provisioned for it, and otherwise leaves
+// the lexical fallback in place. It is the ONE place that decision is made, so the two pin sources cannot
+// drift into disagreeing about which artifacts govern the veto.
+//
+// THE ORDER IS THE POINT. The loadout's signed block is preferred over SC_ENTAIL_*, because a digest the
+// operator attested is evidence about the bytes and a digest computed at boot is only evidence that they
+// have not changed SINCE boot. The environment path is kept for the developer and gate runs that have no
+// signed loadout, and it says so in its log line — an operator reading the log can tell which of the two
+// governed, which a single indistinguishable "active" line could not.
+func activateEntail() {
+	if loadoutPath := os.Getenv("SC_LOADOUT"); loadoutPath != "" {
+		art, err := inference.LoadEntailArtifacts(loadoutPath)
+		switch {
+		case err != nil:
+			// The loadout named entail artifacts and the block is malformed. This is NOT silently downgraded
+			// to the environment path: the operator asked for the specialist in the signed document, and
+			// quietly answering with a different set of pins is how the attested and the actual diverge.
+			log.Printf("scd: entail activation skipped — loadout entail block unusable (lexical fallback): %v", err)
+			return
+		case art != nil:
+			pinned := entailPinsFromLoadout(art)
+			if aerr := entail.Activate(pinned[0], pinned[1], pinned[2], pinned[3]); aerr != nil {
+				log.Printf("scd: entail activation failed against the signed loadout pins (lexical fallback): %v", aerr)
+				return
+			}
+			log.Printf("scd: NLI entailment specialist active (meaning-aware veto) — pinned by the signed loadout")
+			return
+		}
+	}
+
+	binPath := os.Getenv("SC_ENTAIL_BIN")
+	if binPath == "" {
+		return // unprovisioned for the specialist: the lexical veto stands, no half-wired state
+	}
+	pinned, perr := entailPins(
+		binPath,
+		os.Getenv("SC_ENTAIL_ORT_LIB"),
+		os.Getenv("SC_ENTAIL_MODEL"),
+		os.Getenv("SC_ENTAIL_TOKENIZER"),
+	)
+	if perr != nil {
+		log.Printf("scd: entail activation skipped — artifact pin failed (lexical fallback): %v", perr)
+		return
+	}
+	if aerr := entail.Activate(pinned[0], pinned[1], pinned[2], pinned[3]); aerr != nil {
+		log.Printf("scd: entail activation failed (lexical fallback): %v", aerr)
+		return
+	}
+	log.Printf("scd: NLI entailment specialist active (meaning-aware veto) — pinned by SC_ENTAIL_* at boot, " +
+		"NOT by the signed loadout")
 }

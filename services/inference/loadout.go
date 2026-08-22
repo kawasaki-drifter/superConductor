@@ -21,6 +21,77 @@ import (
 //     the router has no use for; only this loader carries it.
 type Loadout struct {
 	Entries []LoadoutEntry `json:"entries"`
+	// Entail is the meaning-aware veto's four artifacts, pinned BY CONTENT in the same signed document
+	// that pins the weights (docs/design/meaning-aware-veto.md). Optional: a loadout without it provisions
+	// models only, and the appliance keeps the lexical veto — which is the honest cold state for a box
+	// whose operator has not provisioned the specialist, not a degraded one.
+	Entail *EntailArtifacts `json:"entail,omitempty"`
+}
+
+// PinnedArtifact is one file bound BY CONTENT: the path it is expected at, and the sha256 the loadout
+// attests for it. The digest is the load-bearing half — the path only says where to look.
+type PinnedArtifact struct {
+	Path   string `json:"path"`
+	SHA256 string `json:"sha256"`
+}
+
+// EntailArtifacts pins the four files the entailment specialist needs. They are named INDIVIDUALLY rather
+// than as a directory, for the same reason LoadoutEntry.Digest is a digest and not a directory: a directory
+// says where files live, and this document's job is to say WHICH BYTES may govern the veto.
+//
+// WHY THIS BELONGS IN THE LOADOUT AND NOT IN THE ENVIRONMENT. Boot-hashing four paths named by SC_ENTAIL_*
+// env vars binds the pin to whatever was on disk when the process started — it can detect a swap AFTER boot
+// but has nothing to say about whether those were ever the right bytes. It also cannot reach the field at
+// all: the shipped LaunchAgent injects only the supervisor's own two variables, so an appliance started by
+// launchd has no SC_ENTAIL_* and never activates. Carrying the pins HERE fixes both — the digests are the
+// operator's signed attestation, and they arrive by the same path the weights already do.
+type EntailArtifacts struct {
+	Bin       PinnedArtifact `json:"bin"`
+	ORTLib    PinnedArtifact `json:"ort_lib"`
+	Model     PinnedArtifact `json:"model"`
+	Tokenizer PinnedArtifact `json:"tokenizer"`
+}
+
+// LoadEntailArtifacts reads the loadout at path and returns its entail block, or (nil, nil) when the
+// document carries none — absence is a provisioning CHOICE, not an error, and the caller keeps the lexical
+// veto. A block that IS present must be complete: a half-filled pin is refused loudly here rather than
+// silently reducing to a boot-hash, because a pin with a blank digest attests nothing and would otherwise
+// look exactly like a pin that passed.
+//
+// IT READS THE DOCUMENT A SECOND TIME, and that is stated rather than hidden: LoadManifest reads it for the
+// weights, this reads it for the veto, and the two are asked at different points of boot from different
+// build configurations. What keeps the second read honest is that nothing here is TRUSTED on the strength
+// of the read — every path it returns is content-verified against the digest beside it before the helper is
+// executed, and re-verified on every respawn. A loadout swapped between the two reads changes which digests
+// are demanded; it cannot make unverified bytes run.
+func LoadEntailArtifacts(path string) (*EntailArtifacts, error) {
+	raw, err := artefact.ReadWhole(path, artefact.ControlFileMax)
+	if err != nil {
+		return nil, fmt.Errorf("inference: reading loadout %q: %w", path, err)
+	}
+	var lo Loadout
+	if err := json.Unmarshal(raw, &lo); err != nil {
+		return nil, fmt.Errorf("inference: loadout %q is not JSON: %w", path, err)
+	}
+	if lo.Entail == nil {
+		return nil, nil
+	}
+	for _, f := range []struct {
+		name string
+		a    PinnedArtifact
+	}{
+		{"bin", lo.Entail.Bin}, {"ort_lib", lo.Entail.ORTLib},
+		{"model", lo.Entail.Model}, {"tokenizer", lo.Entail.Tokenizer},
+	} {
+		if f.a.Path == "" {
+			return nil, fmt.Errorf("inference: loadout %q entail.%s has no path", path, f.name)
+		}
+		if f.a.SHA256 == "" {
+			return nil, fmt.Errorf("inference: loadout %q entail.%s has no sha256 — a pin with no digest "+
+				"attests nothing (docs/04 #6: verifying nothing is not verification)", path, f.name)
+		}
+	}
+	return lo.Entail, nil
 }
 
 // LoadoutEntry is one provisioned model. The gate's pointLoadoutAtTag rewrites `ollama_tag` on the

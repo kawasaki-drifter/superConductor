@@ -161,7 +161,7 @@ curl -s -X POST -H "Authorization: Bearer $(cat /tmp/sc-run/token)" \
 # Ask a question whose answer is directly in the corpus:
 curl -s -X POST -H "Authorization: Bearer $(cat /tmp/sc-run/token)" \
   -H "Content-Type: application/json" \
-  -d '{"verb":"ask","body":"<question answerable from the corpus>"}' \
+  -d '{"question":"<question answerable from the corpus>"}' \
   "$(cat /tmp/sc-run/address)/v1/ask"
 ```
 
@@ -243,14 +243,32 @@ and was correctly refused, so the upgrade did not come at the cost of the veto's
    Both fields are descriptive-only (docs/08 §2: never a control), so nothing gates on them — but the roster
    shows an operator a wrong provenance string.
 
-4. **A thinking model returns an empty answer.** `qwen3:14b` through this pipeline yields `claims=[]` and no
-   `token` events — its reasoning is stripped and nothing is left. The provider sets no `think:false`. Worth
-   an honest refusal at provisioning rather than an empty answer at ask time.
+4. **WITHDRAWN — was "a thinking model returns an empty answer".** False. `qwen3:14b` returns a clean
+   cited `measured` claim. The empty answers were caused by finding 6 below: I was sending the wrong
+   request shape, so the model received no question at all.
 
-5. **`olmo3-instruct:7b` is weak at this prompt.** Given the identical fenced context by hand it answers
-   correctly and cites; through the pipeline it often emits "No information in the provided corpus context
-   supports..." instead. It is sensitive to how many chunks are in the context (4 chunks answered, 5 refused
-   on the same question). Not a wiring defect — worth a better rostered reason model.
+5. **WITHDRAWN — was "olmo3-instruct:7b is weak at this prompt".** False, and measured both ways: with a
+   well-formed request `olmo3-instruct:7b` and `qwen3:14b` are INDISTINGUISHABLE on this corpus — both 3/4
+   `class=measured` with on-topic cited claims, both honestly `ungrounded` on the one question the corpus
+   does not answer. No model change is needed.
+
+6. **`/v1/ask` answers a request that carries NO QUESTION, with HTTP 200 and an answer OF RECORD.**
+   `handleAsk` decodes `{"question"}`; unknown fields are ignored, so a body with no `question` key — or an
+   explicitly empty one — yields `question == ""`, and the pipeline runs to completion on it. Measured:
+
+   ```
+   POST /v1/ask {"verb":"ask","body":"Where does Ridgeway station get its cooling water?"}
+     -> HTTP 200, class=ungrounded, 3 claims:
+        "There is no information in the provided corpus context about the source of cooling water..."
+   ```
+
+   The corpus states exactly that fact. The model is not at fault — it was handed `"Question: "` with
+   nothing after it and answered the only way it could. Two things make this worse than a bad error
+   message: the answer is confident and reads as a finding ABOUT THE CORPUS, and `/v1/ask` is behind
+   `recordBacked`, so this non-answer is APPENDED TO THE APPEND-ONLY RECORD as an answer of record.
+   An empty question is not a question; docs/04 #11/#12 says absence must be represented as absence, and
+   the honest response is a 400, not a fabricated verdict on the corpus. Same shape applies to
+   `/v1/report` and its `{"request"}` field, NOT MEASURED.
 
 
 ---
@@ -288,3 +306,36 @@ in the signed document, and answering with a different set of pins is how attest
   than something to slip in. The `embedded_ingestor.go` pattern is the precedent to weigh it against.
 - **A gate is owed** for the numericGuard bare-value axis and for the loadout-pinned activation arms; both
   are the reviewer's to write.
+
+
+---
+
+## CORRECTION 2026-08-22 — the end-to-end evidence above was taken with a MALFORMED request
+
+Every `/v1/ask` result recorded earlier in this file was produced with `{"verb":"ask","body":"..."}` — the
+shape this file's own Step 3 documented. `handleAsk` reads `{"question"}`, so all of those runs sent an
+EMPTY question, and the pipeline dutifully answered it. That is why two different questions returned
+identical claims, and it is the single cause of the two findings withdrawn above.
+
+**What survives unchanged.** The veto measurements do not depend on the request shape: they were taken by
+calling `grounding.ChunkBacksClaim` directly. Paraphrase `false -> true` under the NLI specialist, verbatim
+unchanged, contradiction still refused — all still hold.
+
+**What is better than reported.** Re-run with `{"question": "..."}`, the ENVELOPE class is `measured`, not
+just individual claims — which is what this task's Goal line actually asks for:
+
+```
+Q: Where does Ridgeway station get its cooling water?
+  ENVELOPE class=measured
+   [measured] cites=1 | Ridgeway station draws its cooling water from the Aire.
+Q: Why was the eastern abutment underpinned?
+  ENVELOPE class=measured
+   [measured] cites=1 | The eastern abutment was underpinned because the survey team observed scour around its footing.
+Q: What is the state of turbine three?
+  ENVELOPE class=measured
+   [measured] cites=1 | Turbine three has been running continuously since it was refurbished.
+Q: How often are the intake screens cleaned?
+  ENVELOPE class=ungrounded          <- the corpus does not state this; the honest answer
+```
+
+Identical results from `olmo3-instruct:7b` and `qwen3:14b`.

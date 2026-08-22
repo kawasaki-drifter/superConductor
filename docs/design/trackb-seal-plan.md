@@ -175,3 +175,15 @@ fix, RED under a mutant restoring the bare open (operator artefact outside the t
 non-vacuous. **The seal now has no known live "mission survives a captured box" hole** — the remaining
 SPILL/STAGE open items (P50 store-close, P46/P47 diagnostic, P41/P42/P48 seal-errhandling, P44 warrant, P45/
 P49/P2 low) are hardening, none a capture hole.
+
+## Update 2026-08-16 (later still) — 24SPILL-P50 FIXED (severity resolved LOW-MED)
+
+`ReopenUnsealed` now closes the store it replaces (best-effort, after the record carry), mirroring the sealed
+path — the DB connection + WAL no longer leak per re-provision. Severity resolved: a resource leak + caller-
+contract mismatch, NOT a capture hole (the unsealed path is plaintext-on-disk by design, so the leaked fd adds
+no plaintext survival). Verified green: gates/provision-reopen, gates/sealed-exit-seam (seam still covers all
+returns), and a focused close test. Remaining SPILL/STAGE open items are all MED/LOW hardening: P46/P47
+(diagnostic sentence-axis), P41/P42/P48 (seal error-handling), P44 (census warrant), P45/P49/P2 (low). Note
+for reconciliation: the zz_p43/p48 prover PROBE tests in services/knowledge fail under raw `go test` — they
+demonstrate the open P46/P48 census-gap findings; one is named p43 though 24SPILL-P43 is closed, worth a check
+(likely a stale prover artifact vs a class residual).

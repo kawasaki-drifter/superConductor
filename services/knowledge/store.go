@@ -253,6 +253,16 @@ func ReopenUnsealed(newCorpusPath string, old *Store) (served *Store, err error)
 			_ = st.Close()
 			return nil, fmt.Errorf("knowledge: reopen (unsealed): carry record: %w", err)
 		}
+		// 24SPILL-P50: close the store this reopen REPLACES. The caller publishes `st` into the served
+		// pointer under a comment stating "the reopen has already closed the store that was serving" — true
+		// on the SEALED path (ReopenCorpus closes its old working store, sealed_open.go) and, until this
+		// line, FALSE here: the replaced store's DB connection AND its un-folded WAL leaked on every
+		// /v1/provision/ingest. The record is already carried across (above), so `old` holds nothing `st`
+		// needs, and both paths close the prior store BEFORE the caller's atomic swap, so this is the same
+		// ordering the sealed path already has. Best-effort, matching this file's `_ = st.Close()` on the
+		// carry-error path: a close failure only leaves the resource leak this line removes, never touches
+		// the corpus now serving, and is no worse than the state before this fix.
+		_ = old.Close()
 	}
 	return st, nil
 }

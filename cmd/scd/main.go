@@ -86,6 +86,11 @@ type server struct {
 	// provision answers 501. The handler shells out to the SEPARATE ingestion program (scripts/ingest.sh),
 	// so the serving process never gains an in-process corpus write path (G2.2b holds).
 	provisionStagingDir string
+	// prevStagePath is the staging corpus the PREVIOUS ingest promoted, held so the next ingest can destroy
+	// it once the swap has moved off it (provision_ingest.go). Atomic because it is written from request
+	// goroutines; nil until this process has promoted one, which is what keeps the FIRST ingest from
+	// shredding the boot store it is replacing.
+	prevStagePath atomic.Pointer[string]
 	// loadoutPath is the signed loadout manifest POST /v1/provision/refresh atomically swaps (Phase 4).
 	// Empty → refresh answers 501.
 	loadoutPath string

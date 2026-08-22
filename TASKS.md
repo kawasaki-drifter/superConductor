@@ -343,7 +343,7 @@ Identical results from `olmo3-instruct:7b` and `qwen3:14b`.
 
 ---
 
-## FINDING 2026-08-22 — a SECOND `provision/ingest` destroys the record and bricks the appliance
+## FINDING 2026-08-22 — a SECOND `provision/ingest` destroys the record and bricks the appliance — **FIXED**
 
 **Severity: HIGH.** Re-provisioning a corpus is an ordinary operator action. Doing it twice takes
 `/v1/ask`, `/v1/report`, `/v1/compute`, `/v1/transparency` and `/v1/worthalook` to a permanent refusal that
@@ -393,3 +393,50 @@ reached through the product's own reopen route, on the second use of it.
 **NOT MEASURED:** the SEALED path (all three trials were unsealed); whether `-shm` alone reproduces it;
 whether `-repair-record-anchor` recovers a store in this state (the appliance offers that act, and it
 re-signs nothing, so it may correctly decline).
+
+
+---
+
+## FIXED 2026-08-22 — the second-ingest defect, and the fix that did NOT work
+
+**The cause was one line off from where I first placed it.** My first attempt reordered the record carry to
+read the source BEFORE opening the destination, on the theory that `Open` reset the stale `-wal`. It built,
+it was surgical — and it changed nothing: 2nd, 3rd and 5th ingests still 503, still `no such table: record`.
+
+Reading the log rather than the theory: the destination store's `Open` had migrated AND the carry had
+written, both into the WAL — and `old.Close()` then destroyed it. The old connection still owned
+`corpus.db-wal` BY PATH, so closing it checkpointed and deleted a WAL that by then belonged to the NEW
+database. The destroyer was the close, not the open, and no ordering of the carry could survive it: the two
+stores shared a sidecar because they shared a path.
+
+**The fix is that they no longer share one.** `newStagePath()` names each ingest's corpus
+`corpus-<id>.db`. The alternatives — closing the old store before opening the new, or carrying earlier —
+both require the prior store to be gone before the replacement is known good, which is exactly the
+fail-closed property `ReopenUnsealed` promises to keep. With distinct paths the old store stays open, valid
+and serving until the new one is fully built, and `services/knowledge` is untouched.
+
+The superseded staging corpus is mission plaintext, so it is shredded after the swap commits — the first
+moment that is safe and the last at which anything knows its name — and a shred failure is reported rather
+than dropped (`24ZERO-P3`'s shape).
+
+**Measured, same experiment that found it:**
+
+| ingests | before | after |
+|---|---|---|
+| 1 | attests, `/v1/ask` 200 | attests, 200 |
+| 2 | **NOT ATTEST, 503** | attests, 200 |
+| 3 | NOT ATTEST, 503 | attests, 200 |
+| 5 | NOT ATTEST, 503 | attests, 200 |
+
+And the record CARRIES rather than merely existing — ingest, 2 asks, ingest, ask, ingest:
+`0 → 2 → 2 → 3 → 3` rows, 0 attest failures, `/v1/ask` and `/v1/transparency` both 200, and exactly one
+staging corpus left on disk, so the shred is working and plaintext does not accumulate.
+
+**Owed:** an end-to-end gate. `cmd/scd/provision_stage_path_test.go` pins the NAMING — the one thing a
+future edit could quietly revert by reaching for a constant filename again, which is how the defect was
+written — but it does not exercise the rename, the reopen or the carry, which need the ingestion program, a
+resident embedder and a model. That is the LIVE lane and the reviewer's to write.
+
+**Also found:** `services/knowledge`'s `TestP48bControls_ASeamedStrandCannotSpeakForTheEngine` fails AT HEAD,
+independently of any change here (verified by reverting to HEAD and re-running: identical failure). That is
+the SECOND red test found on main this session. Needs triage.

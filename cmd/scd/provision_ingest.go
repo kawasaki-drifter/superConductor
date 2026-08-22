@@ -50,7 +50,27 @@ func (s *server) handleProvisionIngest(w http.ResponseWriter, r *http.Request) {
 	// Spawn the SEPARATE ingestion program. scripts/ingest.sh <corpus_dir> <store_path>. We resolve it
 	// relative to the working directory (the repo root under `just run`); the staging corpus is
 	// <staging>/corpus.db, the schema the serving store reads.
-	stagePath := filepath.Join(s.provisionStagingDir, "corpus.db")
+	// ⭐ A FRESH FILENAME PER INGEST, AND IT IS A CORRECTNESS REQUIREMENT RATHER THAN HYGIENE. This was
+	// `corpus.db`, fixed, for every ingest — so the SECOND ingest renamed a new corpus over the very path
+	// the store serving the FIRST one still had open, and both stores then shared one set of SQLite
+	// sidecars. A rename is atomic for ONE file and a SQLite database is THREE: `-wal` and `-shm` do not
+	// move with it. The old store's Close then checkpointed and deleted a `-wal` that by then belonged to
+	// the NEW database, discarding the schema and the carried record that had just been written into it —
+	// the served store came up with no `record` table at all, unattested, and every verb plus
+	// /v1/transparency and /v1/worthalook refused until a repair AND a restart.
+	//
+	// MEASURED, deterministic, only the ingest COUNT varied: 1 ingest attested and /v1/ask answered 200; the
+	// 2nd, 3rd and 5th left it at 503 with `no such table: record` and the staging `-wal` at 0 bytes. It is
+	// the wiped==cold failure 24PROV-P2's record carry was BUILT to prevent, reached through the product's
+	// own reopen route on its second use.
+	//
+	// A UNIQUE NAME IS THE FIX THAT KEEPS FAIL-CLOSED INTACT. The alternatives — closing the old store
+	// before opening the new, or carrying the record earlier — both require the prior store to be gone
+	// before the replacement is known to be good, which is exactly the property ReopenUnsealed promises to
+	// preserve ("on any failure the caller keeps serving the prior store"). With distinct paths the two
+	// stores never share a sidecar, so the old one stays open, valid and serving until the new one is fully
+	// built. The superseded file is destroyed below, after the swap, because it holds mission plaintext.
+	stagePath := s.newStagePath()
 	// Ingest is atomic per corpus.write (commit-only-on-full-success); to keep a REFUSED ingest from
 	// leaving a partial file, write to a temp path and only promote it on success.
 	tmpPath := stagePath + ".staging"
@@ -285,6 +305,24 @@ func (s *server) handleProvisionIngest(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	// THE SUPERSEDED STAGING CORPUS IS MISSION PLAINTEXT AND IS DESTROYED HERE (24STAGE-P1's concern, and
+	// the reason the fixed filename could not simply be dropped without this). The previous ingest's file is
+	// unreferenced the moment the swap commits — ReopenUnsealed closes the store that was reading it — so
+	// this is the first point at which destroying it is safe, and the last at which anything knows its name.
+	// A shred failure is REPORTED, never dropped: an operator told {"ingested":true} while a prior mission's
+	// corpus sits readable at rest is the 24ZERO-P3 shape. It is not fatal to the ingest, which has already
+	// committed. ShredCorpusFile covers the `-wal`/`-shm` sidecars and silently skips a file already gone —
+	// which is the SEALED path's normal state, since its reopen shreds each staging corpus immediately.
+	if prev := s.prevStagePath.Swap(&stagePath); prev != nil && *prev != stagePath {
+		if serr := knowledge.ShredCorpusFile(*prev); serr != nil {
+			log.Printf("scd: provision/ingest OK but the SUPERSEDED staging corpus survived its shred — a "+
+				"prior mission's content is readable at rest (24STAGE-P1): %v", serr)
+			http.Error(w, "ingest staged and the served store was reopened, but the superseded staging corpus "+
+				"survived its destruction — prior mission content is readable on durable storage: "+serr.Error(),
+				http.StatusInternalServerError)
+			return
+		}
+	}
 	log.Printf("scd: provision/ingest OK — staging corpus written at %s and served store reopened", stagePath)
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusOK)
@@ -310,4 +348,11 @@ func lastLine(s string) string {
 		return "no output"
 	}
 	return last
+}
+
+// newStagePath names the staging corpus for ONE ingest. It is a function, and separate from the handler,
+// so the property the fix rests on — that two ingests never name the same file — is reachable by a test
+// without standing up the ingestion program, the embedder and a model.
+func (s *server) newStagePath() string {
+	return filepath.Join(s.provisionStagingDir, "corpus-"+genID()+".db")
 }

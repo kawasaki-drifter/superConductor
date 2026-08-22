@@ -16,20 +16,34 @@ All four artifacts must exist at stable, absolute paths before scd starts.
 ```bash
 brew install onnxruntime
 ```
-The dylib will be at `/opt/homebrew/lib/libonnxruntime.dylib` (symlink) and
-`/opt/homebrew/lib/libonnxruntime.1.29.0.dylib` (versioned). Use the versioned path for pinning.
+Homebrew installs onnxruntime 1.29.0. BOTH `/opt/homebrew/lib/libonnxruntime.dylib` AND
+`/opt/homebrew/lib/libonnxruntime.1.29.0.dylib` are SYMLINKS into the Cellar, and neither can be pinned:
+`entail.sha256NoFollow` opens via `artefact.OpenRegularNoFollow` (O_NOFOLLOW), so hashing a symlink fails
+with ELOOP and activation always falls back to lexical. COPY the real file next to the other artifacts:
+
+```bash
+cp /opt/homebrew/Cellar/onnxruntime/1.29.0_2/lib/libonnxruntime.1.29.0.dylib \
+   /opt/homebrew/var/sc-entail/libonnxruntime.1.29.0.dylib
+```
+
+Copy rather than pin the Cellar path directly: the Cellar path embeds the version AND the brew revision
+(`1.29.0_2`), so a `brew upgrade` moves it and the appliance silently drops to the lexical veto. The copy is
+operator-owned and brew never touches it. NOTE it is not fully hermetic — `otool -L` shows the dylib still
+resolves `libonnx`, `protobuf`, `re2` and `abseil` from `/opt/homebrew/opt/...` at load time; pinning the
+whole dependency closure belongs with the signed-loadout work, not here.
 
 **1b. Install Python deps for export:**
 ```bash
-pip3 install transformers torch onnxruntime onnx --break-system-packages
-# OR via uv if available:
-# uv pip install transformers torch onnxruntime onnx
+# Prefer an isolated venv over --break-system-packages (this is a one-shot export tool):
+uv venv --python 3.12 /tmp/nli-venv
+uv pip install --python /tmp/nli-venv/bin/python transformers torch onnxruntime onnx sentencepiece protobuf
+# then run the export with /tmp/nli-venv/bin/python (step 1c)
 ```
 
 **1c. Export the NLI model:**
 ```bash
 mkdir -p /opt/homebrew/var/sc-entail
-python3 ingestion/export_nli_onnx.py
+/tmp/nli-venv/bin/python ingestion/export_nli_onnx.py   # prints MATCHES CALIBRATION on success
 # This writes to /tmp/veto-poc/nli-onnx/ — copy the results:
 cp /tmp/veto-poc/nli-onnx/nli.onnx /opt/homebrew/var/sc-entail/nli.onnx
 cp /tmp/veto-poc/nli-onnx/tokenizer.json /opt/homebrew/var/sc-entail/tokenizer.json
@@ -43,11 +57,16 @@ go build -o /opt/homebrew/var/sc-entail/scd-entail ./cmd/scd-entail/
 
 **1e. Compute SHA256s** of all four artifacts (for the Pinned structs):
 ```bash
-sha256sum /opt/homebrew/var/sc-entail/scd-entail \
-          /opt/homebrew/lib/libonnxruntime.1.29.0.dylib \
-          /opt/homebrew/var/sc-entail/nli.onnx \
-          /opt/homebrew/var/sc-entail/tokenizer.json
-# macOS: use `shasum -a 256` instead of sha256sum
+shasum -a 256 /opt/homebrew/var/sc-entail/scd-entail \
+              /opt/homebrew/var/sc-entail/libonnxruntime.1.29.0.dylib \
+              /opt/homebrew/var/sc-entail/nli.onnx \
+              /opt/homebrew/var/sc-entail/tokenizer.json
+# (macOS has no sha256sum.) All four MUST be regular files — a symlink fails the O_NOFOLLOW open.
+# Provisioned 2026-08-22 on this box:
+#   343ac77be50c13f7db6ec8c32429cf5466c2ec7ab62460846e53db609762025c  scd-entail
+#   70568a2fdf7be410976244cc113276d0345c5e04835154fc7e447be5ecacc46b  libonnxruntime.1.29.0.dylib
+#   24810b03d645fe7d38b235c4c199105356df5bcbb136fdb3a0e1dfe6c17e989f  nli.onnx
+#   298cfc3cfab3feef390df1f1a23f04cf27d12138d94535f1b57fbda3de22f569  tokenizer.json
 ```
 
 ### Step 2 — Wire entail.Activate() in cmd/scd/main.go
@@ -123,7 +142,7 @@ Required imports to add: `"superconductor/core/artefact"`, `"superconductor/serv
 # Start scd with loadout + entail artifacts:
 SC_LOADOUT=/tmp/sc-loadout.json \
 SC_ENTAIL_BIN=/opt/homebrew/var/sc-entail/scd-entail \
-SC_ENTAIL_ORT_LIB=/opt/homebrew/lib/libonnxruntime.1.29.0.dylib \
+SC_ENTAIL_ORT_LIB=/opt/homebrew/var/sc-entail/libonnxruntime.1.29.0.dylib \
 SC_ENTAIL_MODEL=/opt/homebrew/var/sc-entail/nli.onnx \
 SC_ENTAIL_TOKENIZER=/opt/homebrew/var/sc-entail/tokenizer.json \
   ./scd -run-dir /tmp/sc-run -provision-staging-dir /tmp/sc-staging
@@ -152,12 +171,12 @@ finding entailment (check the model was exported correctly) or the veto is too s
 
 ### Acceptance criteria
 
-- [ ] `go build ./...` clean (CGO_ENABLED=1 for all packages except scd-entail)
-- [ ] `sh scripts/citations.sh --check` → violations=0
-- [ ] `go test -tags gate -count=1 -run TestG09 ./gates/D0/` → ok
-- [ ] scd log shows `NLI entailment specialist active` when env vars are set
-- [ ] scd log shows `lexical fallback` (not a crash) when env vars are absent
-- [ ] At least one ask returns a claim with `class=measured` and a non-empty `citations` array
+- [x] `go build ./...` clean (CGO_ENABLED=1 for all packages except scd-entail)
+- [x] `sh scripts/citations.sh --check` → violations=0
+- [x] `go test -tags gate -count=1 -run TestG09 ./gates/D0/` → ok
+- [x] scd log shows `NLI entailment specialist active` when env vars are set
+- [x] scd log shows `lexical fallback` (not a crash) when env vars are absent
+- [x] At least one ask returns a claim with `class=measured` and a non-empty `citations` array
 
 ### Notes
 
@@ -169,3 +188,66 @@ finding entailment (check the model was exported correctly) or the veto is too s
   `api/grounding/support.go`. Call `entail.Activate()` once at startup.
 - Do NOT touch `gates/`, `docs/00`, `docs/01`, or `docs/02`.
 - Commit each logical step with the usual integrity checks.
+
+
+---
+
+## DONE 2026-08-22 — what was measured
+
+Provisioned, wired and run end-to-end. `cmd/scd/entail_pins.go` (new) + the activation block at
+`cmd/scd/main.go:860`. Verified on the real `/v1/ask` path with `SC_LOADOUT` pointing at a loadout built by
+`scripts/provision-loadout.sh olmo3-instruct:7b reason-model T1 gguf`.
+
+**The acceptance criterion, met.** An ask over a provisioned corpus returned, among its claims:
+
+```
+[measured  ] cites=[ec72c665...] Ridgeway station draws its cooling water from the Aire.
+[measured  ] cites=[1903bf3d...] There is scour around the eastern abutment's footing.
+[measured  ] cites=[ec72c665...] The Aire is a source of cooling water for Ridgeway station.
+[ungrounded] cites=[]           Turbine three has not been continuously running since its refurbishment.
+```
+
+The 2nd and 3rd are PARAPHRASES — the exact shape the lexical veto refused. The 4th CONTRADICTS the corpus
+and was correctly refused, so the upgrade did not come at the cost of the veto's safety direction.
+
+**Controlled A/B at the veto itself** (same claims, `ChunkBacksClaim` before/after `entail.Activate`):
+
+| claim shape (real pipeline claims) | lexical | NLI |
+|---|---|---|
+| paraphrase | false | **true** |
+| paraphrase | false | **true** |
+| verbatim | true | true |
+| contradiction | false | false |
+
+### Findings raised by this work — NOT fixed here
+
+1. **`numericGuard`'s unit heuristic refuses claims that end in a number** (the delimiter/bare-value axis,
+   same shape as `24GROUND-P27`). It takes the token AFTER a numeral as that numeral's "unit", so a chunk's
+   `"1998 and"` never matches a claim's `"1998."`. Measured, on real corpus text:
+
+   ```
+   chunk: "The Kessel bridge was commissioned in 1998 and has carried unrestricted traffic ever since."
+   claim: "The Kessel bridge was commissioned in 1998."     -> backed=false
+   claim: "The Kessel bridge was commissioned in 1998 and"  -> backed=true   (only "and" added)
+   ```
+
+   It runs BEFORE the Entailer, so it silently discards paraphrases the NLI specialist would have admitted —
+   it blunts the feature this task delivers. It is also the likely cause of finding 2.
+
+2. **`api/grounding` `TestFrameStrippedProjectionsAreRefusedAcrossAllFiveClasses` fails AT HEAD**, confirmed
+   in a clean worktree at `6b4ef7b88` — chunk `"...north at 0400 and halted..."` vs claim `"...north at 0400."`
+   wants true, gets false. Same `"0400 and"` / `"0400."` shape as finding 1. Needs triage: rotted exam, or
+   real regression.
+
+3. **`scripts/provision-loadout.sh` stamps `origin: AI2` / `Apache-2.0` for any tag**, including `qwen3:14b`.
+   Both fields are descriptive-only (docs/08 §2: never a control), so nothing gates on them — but the roster
+   shows an operator a wrong provenance string.
+
+4. **A thinking model returns an empty answer.** `qwen3:14b` through this pipeline yields `claims=[]` and no
+   `token` events — its reasoning is stripped and nothing is left. The provider sets no `think:false`. Worth
+   an honest refusal at provisioning rather than an empty answer at ask time.
+
+5. **`olmo3-instruct:7b` is weak at this prompt.** Given the identical fenced context by hand it answers
+   correctly and cites; through the pipeline it often emits "No information in the provided corpus context
+   supports..." instead. It is sensitive to how many chunks are in the context (4 chunks answered, 5 refused
+   on the same question). Not a wiring defect — worth a better rostered reason model.

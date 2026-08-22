@@ -36,6 +36,7 @@ import (
 	"superconductor/core/artefact"
 	"superconductor/core/capability"
 	"superconductor/core/cryptoshred"
+	"superconductor/services/entail"
 	"superconductor/services/knowledge"
 	"superconductor/services/operator"
 	"superconductor/services/router"
@@ -857,6 +858,37 @@ func main() {
 	// Wire the verb engine. In production this is a no-op (s.verbs stays nil → honest 501); under
 	// //go:build gate it injects the fixture engine so the real pipeline streams a grounded answer.
 	s.wireVerbs()
+
+	// Swap the veto's LEXICAL stub for the meaning-aware NLI specialist, when the operator has provisioned
+	// its four artifacts (docs/design/meaning-aware-veto.md). The lexical veto decides support by token
+	// overlap, so a claim the corpus genuinely states IN OTHER WORDS is refused and comes back ungrounded;
+	// the specialist decides it by entailment, which is the relation the veto was always specified against.
+	//
+	// PRESENCE OF SC_ENTAIL_BIN IS THE OPERATOR'S REQUEST, not a hint. Unset, this whole block is skipped
+	// and the appliance runs the lexical veto exactly as before — the unprovisioned box has no half-wired
+	// state to be in.
+	//
+	// FAIL-OPEN HERE IS SAFE, AND IT IS SAFE FOR ONE SPECIFIC REASON: the direction the fallback moves in.
+	// The lexical veto is STRICTER than the specialist, so an activation that fails degrades to REFUSING
+	// claims it would otherwise have admitted — answers come back ungrounded, which docs/01 §7 says is an
+	// honest thing for this appliance to say. It never degrades toward admitting one, so a failure here
+	// cannot mint a `measured` citation. That asymmetry is why this logs and continues rather than exiting;
+	// a veto whose failure mode was the other way round would have to fail closed.
+	if binPath := os.Getenv("SC_ENTAIL_BIN"); binPath != "" {
+		pinned, perr := entailPins(
+			binPath,
+			os.Getenv("SC_ENTAIL_ORT_LIB"),
+			os.Getenv("SC_ENTAIL_MODEL"),
+			os.Getenv("SC_ENTAIL_TOKENIZER"),
+		)
+		if perr != nil {
+			log.Printf("scd: entail activation skipped — artifact pin failed (lexical fallback): %v", perr)
+		} else if aerr := entail.Activate(pinned[0], pinned[1], pinned[2], pinned[3]); aerr != nil {
+			log.Printf("scd: entail activation failed (lexical fallback): %v", aerr)
+		} else {
+			log.Printf("scd: NLI entailment specialist active (meaning-aware veto)")
+		}
+	}
 	// Wire the compute engine. Same posture: nil unprovisioned (honest 501); under //go:build gate it
 	// injects a scripted code model behind the REAL sandbox so the pipeline streams a `computed` answer.
 	s.wireCompute()

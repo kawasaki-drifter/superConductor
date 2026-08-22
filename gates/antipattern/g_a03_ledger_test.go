@@ -49,20 +49,17 @@ import (
 // frozen list is a place for a stale justification to hide (`the reason present is not the reason true`,
 // pass 73).
 //
-// ADDED 2026-08-16 (round 5, gates: reviewer pass): "services/entail/Activate" — a symbol landed AHEAD of
-// its consumer, which docs/04 #11/#12 permits only as a recorded governance decision (this entry is that
-// record, per this gate's own instruction). Traced, not assumed: `docs/design/meaning-aware-veto.md`'s
-// BUILD STATUS section names Phase-4 provisioning (the `wireVeto` step that would call `Activate` in
-// production) as explicitly NOT YET LANDED, and `grep -rn "entail\.Activate\b" --include="*.go" .` outside
-// `_test.go` confirms zero production callers at this commit — the same measurement `24TRIP-P25`
-// (prover pass 171, `OPEN-FINDINGS.md`) made. Filed, not silently swallowed: `24TRIP-P25`'s BUILDER-lane
-// half (the sibling `docs/design/export-nli-onnx.py` zoning regression) is separate and untouched here.
+// DISCHARGED 2026-08-22: "services/entail/Activate" acquired its production caller and is REMOVED from the
+// ledger, returning it to the 14 frozen at r60. The consumer the ADDED note named as NOT YET LANDED — the
+// Phase-4 provisioning step that calls `Activate` in production — is now `cmd/scd/main.go`'s activation
+// block (immediately after `s.wireVerbs()`), gated on `SC_ENTAIL_BIN` and falling back to the lexical veto
+// when the artifacts are absent. Measured, not assumed: this gate itself reds on the removal, which is what
+// this discharge records.
 var a03Ledger = []string{
 	"api/grounding/CanCiteAs",
 	"api/grounding/Validate",
 	"api/prompts/Names",
 	"services/agent/NewTool",
-	"services/entail/Activate",
 	"services/guard/Unspotlight",
 	"services/knowledge/MakeOrphanScratchForTest",
 	"services/plugin/Load",

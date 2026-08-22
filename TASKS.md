@@ -339,3 +339,57 @@ Q: How often are the intake screens cleaned?
 ```
 
 Identical results from `olmo3-instruct:7b` and `qwen3:14b`.
+
+
+---
+
+## FINDING 2026-08-22 — a SECOND `provision/ingest` destroys the record and bricks the appliance
+
+**Severity: HIGH.** Re-provisioning a corpus is an ordinary operator action. Doing it twice takes
+`/v1/ask`, `/v1/report`, `/v1/compute`, `/v1/transparency` and `/v1/worthalook` to a permanent refusal that
+a restart alone does not clear — and per the appliance's own message, *"if the record cannot be put back,
+LOADING A FRESH CORPUS DOES NOT END THIS STATE EITHER"*.
+
+**Measured, deterministic, three trials, identical corpus and loadout, only the ingest COUNT varied:**
+
+| ingests | `DOES NOT ATTEST` at the store-install seam | `/v1/ask` |
+|---|---|---|
+| 1 | 0 | HTTP 200 |
+| 2 | 1 | HTTP 503 |
+| 3 | 2 | HTTP 503 |
+
+**The record is not corrupted — it is ABSENT.** Read directly out of the served store afterwards:
+
+```
+one ingest : record rows 1 · anchor rows 1 · corpus chunks 3
+two ingests: no such table: record · no such table: record_anchor · corpus chunks 3
+```
+
+**Mechanism.** `cmd/scd/provision_ingest.go:53` derives `stagePath` as a FIXED path,
+`<staging>/corpus.db`, identical for every ingest; `:230` then `os.Rename`s the newly-built corpus over it
+while the store serving the PREVIOUS ingest still has that path open. A rename is atomic for ONE file, and a
+SQLite database is THREE — the `-wal` and `-shm` sidecars are not renamed with it. Observed in the staging
+directory: after one ingest `corpus.db-wal` is 61832 bytes and holds the carried record; after two it is
+**0 bytes**, reset by the new opener because the WAL it found belonged to a different database file.
+
+`carryRecord` (`services/knowledge/record_chain.go:201`) then runs with `src` = the served store, whose
+backing file has been swapped underneath it and whose WAL has just been zeroed, so the rows it exists to
+copy are no longer there. The ingestion program writes only corpus tables, so `dst` ends with no `record`
+table at all. The verifier is then correct in everything it says: an unreadable record is not an intact one,
+and it refuses.
+
+Note this is the failure mode `24PROV-P2`'s `carryRecord` was BUILT to prevent (the wiped==cold case) —
+reached through the product's own reopen route, on the second use of it.
+
+**Candidate fixes (not implemented — this is the record/attestation path and the choice is the operator's):**
+
+1. **Carry the record into `tmpPath` BEFORE the rename**, then promote. The record is copied while the old
+   store is still intact and its file still in place, so the swap never straddles the copy. Cleanest, but it
+   reorders a commit sequence whose fail-closed semantics are documented in detail at `:246`-`:288`.
+2. **Give each ingest its own staging filename.** The collision disappears entirely; costs a reaper for old
+   staging corpora, and those hold mission plaintext (`knowledge.StagingHalf`, the `24STAGE` arc).
+3. Checkpoint and close the served store before the rename — racy, and mentioned only to be rejected.
+
+**NOT MEASURED:** the SEALED path (all three trials were unsealed); whether `-shm` alone reproduces it;
+whether `-repair-record-anchor` recovers a store in this state (the appliance offers that act, and it
+re-signs nothing, so it may correctly decline).

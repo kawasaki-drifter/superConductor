@@ -34,12 +34,17 @@ sign_one() {
   /usr/bin/codesign "${args[@]}" "$path"
 }
 
-# scd.app — nested, already correctly signed by its own target; copy the whole bundle verbatim.
+# scd.app — nested app carrying the keychain-access-group entitlement for SE custody.
+# Copy the whole bundle, then re-sign with the outer identity + scd's own entitlements so the
+# outer app's CodeSign step seals a consistent CDHash. Without re-signing here, the outer
+# seal records scd.app's CDHash at copy-time, but any modification (e.g. Xcode post-processing)
+# causes `codesign --verify --deep` to report 'file modified'.
 [ -d "$built/scd.app" ] || { echo "embed-helpers.sh: expected $built/scd.app not found (did the scd target build?)" >&2; exit 4; }
 rm -f "$macos_dir/scd"        # drop any stale bare-scd from an earlier build shape
 rm -rf "$macos_dir/scd.app"
 /bin/cp -R "$built/scd.app" "$macos_dir/scd.app"
-echo "embed-helpers.sh: embedded scd.app (nested, pre-signed)"
+sign_one "$macos_dir/scd.app" "${SRCROOT}/packaging/entitlements/scd.entitlements"
+echo "embed-helpers.sh: embedded + re-signed scd.app"
 
 # superd + recovery — bare helpers, copy + sign.
 for h in superd superConductorRecovery; do

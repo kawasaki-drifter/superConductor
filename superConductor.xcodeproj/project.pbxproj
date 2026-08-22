@@ -13,8 +13,6 @@
 			buildPhases = (
 				A17B4E1EB8067789A96DA199 /* Build superd (go) */,
 			);
-			buildRules = (
-			);
 			dependencies = (
 			);
 			name = superd;
@@ -60,7 +58,11 @@
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
-		5521BA423016A25B005E6603 /* superConductor */ = {isa = PBXFileSystemSynchronizedRootGroup; path = superConductor; sourceTree = "<group>"; };
+		5521BA423016A25B005E6603 /* superConductor */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = superConductor;
+			sourceTree = "<group>";
+		};
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -93,6 +95,7 @@
 			children = (
 				5521BA423016A25B005E6603 /* superConductor */,
 				5521BA413016A25B005E6603 /* Products */,
+				55CB3B09303A0A87007154AE /* Recovered References */,
 			);
 			sourceTree = "<group>";
 		};
@@ -101,9 +104,18 @@
 			children = (
 				5521BA403016A25B005E6603 /* superConductor.app */,
 				6AD0466F8F8F33827ABEBCE9 /* superConductorRecovery */,
-				E73D4EB08AEF81CC3E497A46,
+				E73D4EB08AEF81CC3E497A46 /* scd.app */,
 			);
 			name = Products;
+			sourceTree = "<group>";
+		};
+		55CB3B09303A0A87007154AE /* Recovered References */ = {
+			isa = PBXGroup;
+			children = (
+				09AD43B190CE4B08F255D69F /* superConductorRecovery/Recovery.swift */,
+				D6C74AFBA88F2B1B9ED51E1A /* scdHost/main.swift */,
+			);
+			name = "Recovered References";
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -200,7 +212,7 @@
 				5521BA3F3016A25B005E6603 /* superConductor */,
 				815341D398485215B935D313 /* superd */,
 				0DB8429CA2F1F593A30D9AC7 /* superConductorRecovery */,
-				8A7840AABFB01ACA71CECCA3,
+				8A7840AABFB01ACA71CECCA3 /* scd */,
 			);
 		};
 /* End PBXProject section */
@@ -306,7 +318,7 @@
 		};
 		942A4DA99ED66B3150BBC857 /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
-			target = 8A7840AABFB01ACA71CECCA3;
+			target = 8A7840AABFB01ACA71CECCA3 /* scd */;
 			targetProxy = BE2B4B3298D3ADEA1C23836E /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
@@ -317,14 +329,16 @@
 			buildSettings = {
 				CODE_SIGN_ENTITLEMENTS = packaging/entitlements/scd.entitlements;
 				CODE_SIGN_IDENTITY = "Developer ID Application";
-				CODE_SIGN_STYLE = Automatic;
+				CODE_SIGN_STYLE = Manual;
 				DEVELOPMENT_TEAM = 2Y3P7V649D;
+				"DEVELOPMENT_TEAM[sdk=macosx*]" = 2Y3P7V649D;
 				ENABLE_APP_SANDBOX = NO;
 				ENABLE_HARDENED_RUNTIME = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_LSBackgroundOnly = YES;
 				PRODUCT_BUNDLE_IDENTIFIER = com.superconductor.app.scd;
 				PRODUCT_NAME = scd;
+				PROVISIONING_PROFILE_SPECIFIER = "superConductor scd Developer ID 2";
 				SWIFT_COMPILATION_MODE = wholemodule;
 				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
 				SWIFT_VERSION = 5.0;
@@ -458,7 +472,7 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = packaging/entitlements/superConductor.entitlements;
 				CODE_SIGN_IDENTITY = "Developer ID Application";
-				CODE_SIGN_STYLE = Automatic;
+				CODE_SIGN_STYLE = Manual;
 				COMBINE_HIDPI_IMAGES = YES;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = 2Y3P7V649D;
@@ -475,6 +489,7 @@
 				MARKETING_VERSION = 1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.superconductor.app;
 				PRODUCT_NAME = "$(TARGET_NAME)";
+				PROVISIONING_PROFILE_SPECIFIER = "";
 				REGISTER_APP_GROUPS = YES;
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
@@ -492,7 +507,7 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = packaging/entitlements/superConductor.entitlements;
 				CODE_SIGN_IDENTITY = "Developer ID Application";
-				CODE_SIGN_STYLE = Automatic;
+				CODE_SIGN_STYLE = Manual;
 				COMBINE_HIDPI_IMAGES = YES;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = 2Y3P7V649D;
@@ -509,6 +524,7 @@
 				MARKETING_VERSION = 1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.superconductor.app;
 				PRODUCT_NAME = "$(TARGET_NAME)";
+				PROVISIONING_PROFILE_SPECIFIER = "";
 				REGISTER_APP_GROUPS = YES;
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
@@ -531,14 +547,16 @@
 			buildSettings = {
 				CODE_SIGN_ENTITLEMENTS = packaging/entitlements/scd.entitlements;
 				CODE_SIGN_IDENTITY = "Developer ID Application";
-				CODE_SIGN_STYLE = Automatic;
+				CODE_SIGN_STYLE = Manual;
 				DEVELOPMENT_TEAM = 2Y3P7V649D;
+				"DEVELOPMENT_TEAM[sdk=macosx*]" = 2Y3P7V649D;
 				ENABLE_APP_SANDBOX = NO;
 				ENABLE_HARDENED_RUNTIME = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_LSBackgroundOnly = YES;
 				PRODUCT_BUNDLE_IDENTIFIER = com.superconductor.app.scd;
 				PRODUCT_NAME = scd;
+				PROVISIONING_PROFILE_SPECIFIER = "superConductor scd Developer ID 2";
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
 				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
@@ -550,6 +568,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_IDENTITY = "-";
+				"CODE_SIGN_IDENTITY[sdk=macosx*]" = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
 				DEVELOPMENT_TEAM = 2Y3P7V649D;
 				ENABLE_HARDENED_RUNTIME = YES;
@@ -574,6 +593,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_IDENTITY = "-";
+				"CODE_SIGN_IDENTITY[sdk=macosx*]" = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
 				DEVELOPMENT_TEAM = 2Y3P7V649D;
 				ENABLE_HARDENED_RUNTIME = YES;

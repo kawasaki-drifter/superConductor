@@ -116,3 +116,52 @@ Revised next cut for this channel: audit the PERIMETER — every producer of an 
 diagnostic that can carry corpus (scd's fd 1/2, the ollama clients, `Store.Append`) wraps mission-derived
 substrings in `opaque.Ref` before they reach a render. The wall holds; the work is making everything that
 should be behind it actually be behind it.
+
+## Update 2026-08-16 (evening) — verification pass complete: the family is 81% stale
+
+The whole 24SPILL/24STAGE family was re-measured against HEAD (loop-assisted prover re-measurement via
+`verify.sh` + `VERIFY-SPILL-STAGE.md`, with operator adjudication; full evidence trail in `VERIFY-REPORT.md`).
+**Result: 43 of 54 closed as stale-fixed** — the fixes had landed and were gated *with teeth* (each close
+carries a mutant that reproduces the finding's exact historical leak), held open only under the 2026-08-02
+close-together consolidation. This reframes TRACKB-SEAL from a 53-finding wall to a short, mostly-non-blocking
+punch-list.
+
+### The real remaining work (11 open)
+
+- **24STAGE-P10 (HIGH — the one capture-survival hole).** ENOENT-arm shred TOCTOU: on the directory-absent
+  arm `shredFile` hands a bare unpinned target, so an absent-then-symlink race lets destruction write/unlink
+  OUTSIDE the pointed dir. `G-STG-w` deliberately excludes this (atomic-swap fixture). **The single finding in
+  the whole family that is a live "mission survives a captured box" hole. Fix this first.**
+- **24SPILL-P50 (severity TBD).** `ReopenUnsealed` swaps in a new served store but never closes the replaced
+  one (main.go:775, every `/v1/provision/ingest`). Needs a severity call — fd/connection leak (LOW) vs the
+  prior mission's unsealed working state surviving a re-provision (higher).
+- **C2/C3 diagnostic (MED, not capture): 24SPILL-P46/P47** — SQLite sentence-axis: `withheldEngineWords`'
+  discriminator samples 4 sentences; others leak. Structural fix: withhold by engine-error TYPE.
+- **Seal error-handling (MED): 24SPILL-P41/P42/P48** — tmp-ciphertext cleanup, unhandled `ReadWhole` error
+  arms, a recover-limb sequencing gap. Completeness, not a plaintext hole.
+- **Warrant integrity (MED): 24SPILL-P44** — the §6.1 readback coverage census overstates its 130/130 100%.
+- **Lower: 24SPILL-P45** (empty-corpus vs empty-file, LOW availability), **24SPILL-P49** (withholding
+  replacement sentence over-claims a cause — truthfulness), **24SPILL-P2** (unbounded log; content already
+  withheld by P1, so disk-hygiene not a spill — deferred).
+
+### Channel status after verification
+
+- **C1 Staging** — closed except **24STAGE-P10** (the ENOENT race). The one live capture hole.
+- **C2/C3 Corpus-free diagnostics** — wall DONE (P5); SQLite sentence-axis (**P46/P47**) the only frontier.
+- **C3 target.log** — content withheld (P1 closed); **P2** (unbounded) deferred, now disk-hygiene.
+- **C4 Off-box egress** — CLOSED (every client pinned or removed; P10-P17 all stale-fixed).
+- **C5 Compute-job output** — CLOSED (P18-P23 all stale-fixed).
+- **C6 Seal attestation** — almost entirely CLOSED (P24-P40 stale-fixed); the residue is seal error-handling
+  completeness (**P41/P42/P48**), the coverage warrant (**P44**), and honesty (**P49**) — none a capture hole.
+
+### Revised sequence (replaces the first-cut sequence above)
+
+1. **24STAGE-P10** — the one capture-survival hole; fix first, gate-first, and close `G-STG-w`'s blind spot.
+2. **24SPILL-P50** — size the store-close leak; fix or defer with a severity call.
+3. The MED punch-list — P46/P47 (type-based engine-error withholding), P41/P42/P48 (seal error-handling),
+   P44 (census warrant). None demo-blocking; batch as convenient or hand to the loop.
+4. Defer P45/P49/P2 (LOW/honesty/disk-hygiene) unless a demo surfaces them.
+
+**Bottom line: the biggest-looking blocker in the product is mostly solved.** One HIGH race stands between the
+seal and "trustworthy enough to demo"; the rest is hardening. (The `verify.sh` + `VERIFY-SPILL-STAGE.md`
+harness is reusable for any future consolidated finding-family that needs re-measurement.)

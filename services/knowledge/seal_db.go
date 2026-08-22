@@ -170,10 +170,24 @@ func shredFile(path string) error {
 	}
 	defer pin.close()
 	if pin == nil {
-		// The directory is not there, so the artefact is not there either. There is nothing to resolve
-		// through, and the oracle below — which is what decides — is what says so. Refusing here would turn
-		// "there is nothing to destroy" into "the plaintext survived" (gates/zeroize-plaintext §3's iff).
-		return shredTarget(destructionTarget{name: path, display: path})
+		// The directory the appliance was pointed at is ABSENT (fs.ErrNotExist above, not a permission
+		// error), so the artefact under it is absent too — a file cannot live in a directory that is not
+		// there. There is genuinely nothing to destroy, and this reports exactly that (nil), WITHOUT a
+		// destroying open.
+		//
+		// OBLIGATION 18 (OPEN-FINDINGS 24STAGE-P10). The old code here handed shredTarget a bare
+		// destructionTarget{name: path} and let it open the ABSOLUTE path — os.OpenFile re-resolves from the
+		// first component and O_NOFOLLOW constrains only the FINAL one, so an INTERMEDIATE directory that
+		// APPEARS as a symlink AFTER this absence check (the pin found nothing; a symlink is planted; the
+		// open follows it) redirected the destruction to an operator artefact OUTSIDE the staging tree and
+		// overwrote+unlinked it — while the real staging corpus, if any, was never reached. The measured harm
+		// is not a leak but a MISSED shred wearing an absence: the destruction reports success against a
+		// decoy and the mission's plaintext survives the zeroize. There is no pin to resolve through on this
+		// arm (that is what "absent" means), so the only safe act is to open NOTHING: an absent directory
+		// holds no mission plaintext, and whatever an adversary races into the path after the fact is not the
+		// mission's to destroy. Returning here is NOT the "refuse" the comment below warned against — it is
+		// the true "there is nothing to destroy", reached without a redirectable open.
+		return nil
 	}
 	return shredTarget(destructionTarget{dir: pin, name: filepath.Base(path), display: path})
 }

@@ -165,3 +165,13 @@ punch-list.
 **Bottom line: the biggest-looking blocker in the product is mostly solved.** One HIGH race stands between the
 seal and "trustworthy enough to demo"; the rest is hardening. (The `verify.sh` + `VERIFY-SPILL-STAGE.md`
 harness is reusable for any future consolidated finding-family that needs re-measurement.)
+
+## Update 2026-08-16 (later) — 24STAGE-P10 FIXED, the lone capture hole is closed
+
+The one HIGH capture-survival hole is fixed and gated. `shredFile`'s ENOENT arm now opens NOTHING (returns
+`nil` — nothing to destroy — when the pointed-at directory is absent), eliminating the bare-open that an
+appearing intermediate symlink could redirect. Gate `G-STG-x` (obligation 18, CONTRACT §17): GREEN with the
+fix, RED under a mutant restoring the bare open (operator artefact outside the tree unlinked at attempt 17),
+non-vacuous. **The seal now has no known live "mission survives a captured box" hole** — the remaining
+SPILL/STAGE open items (P50 store-close, P46/P47 diagnostic, P41/P42/P48 seal-errhandling, P44 warrant, P45/
+P49/P2 low) are hardening, none a capture hole.

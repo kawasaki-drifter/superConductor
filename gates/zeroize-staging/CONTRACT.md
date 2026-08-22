@@ -1129,10 +1129,36 @@ carries the wording.
 
 ---
 
+## 17. AMENDMENT — the ABSENT arm opens NOTHING (`24STAGE-P10`, HIGH, verification pass 2026-08-16)
+
+Obligation 17 pinned the directory the destruction VALIDATED and resolved the final component through it — but
+ONLY on the arm where that directory EXISTS. `shredFile` has a SECOND arm, reached when the pointed-at
+directory is ABSENT (`pinPointedAtDir` returns `(nil, nil)` on `fs.ErrNotExist`), and on that arm it handed
+`shredTarget` a bare `destructionTarget{name: path}` and let it open the ABSOLUTE path. `os.OpenFile`
+re-resolves from the first component and `O_NOFOLLOW` binds only the FINAL one — so an INTERMEDIATE directory
+that APPEARS as a symlink AFTER the absence check (the pin found nothing; a symlink is planted; the open
+follows it) redirected the destruction to an operator artefact OUTSIDE the staging tree, overwrote+unlinked
+it, and never reached the mission's real staging corpus. A MISSED shred wearing an absence: `ShredCorpusFile`
+reports success against a decoy and the mission plaintext survives the zeroize. `G-STG-w`'s dir↔symlink
+`RENAME_SWAP` keeps the pointed-at name NEVER absent, so its check always refuses the symlink (obligation 15)
+— the absent↔symlink window is the one arm it excludes by construction.
+
+### FROZEN — the additional obligation
+
+18. **When the pointed-at directory is ABSENT, the destruction opens NOTHING.** An absent directory holds no
+    mission plaintext — a file cannot live in a directory that is not there — so the true answer is *there is
+    nothing to destroy* (`nil`), reached WITHOUT a redirectable open. This is not the "refuse" obligation 17's
+    prose warns against; it is the honest empty verdict, reached by opening nothing rather than by opening an
+    absolute path an adversary can re-point between the check and the open. `G-STG-x` authored GREEN, RED under
+    a mutant that restores `shredFile`'s bare open (measured: the operator's `corpus.db-journal` outside the
+    tree UNLINKED at attempt 17), with the swapper's symlink-plant proven each run so the window is never
+    vacuously absent.
+
 ## Change log (`docs/06` §3)
 
 | # | Date | Change | Reason |
 |---|------|--------|--------|
+| 19 | 2026-08-16 | **§17 added: the ABSENT arm opens NOTHING.** Obligation 18 frozen and `G-STG-x` authored GREEN, RED under a mutant that restores `shredFile`'s bare-open ENOENT arm (measured: an operator artefact outside the staging tree UNLINKED at attempt 17), the swapper's symlink-plant proven each run so the window is never vacuously absent. | OPEN-FINDINGS **`24STAGE-P10`** (HIGH), verification pass 2026-08-16. **The one live capture-survival hole the SPILL/STAGE re-measurement left open, and the TIME axis rotated onto the ABSENT arm:** obligation 17 (§16) pinned the directory on the arm where it EXISTS; this arm, reached when it is absent, re-resolved an absolute path from root with `O_NOFOLLOW` only on the final component, so an intermediate directory appearing as a symlink after the absence check was followed. `G-STG-w`'s `RENAME_SWAP` keeps the name never-absent by construction and cannot reach it. |
 | 18 | 2026-07-30 | **§16 added: the axis is the two CALLS.** Obligation 17 frozen and `G-STG-w` authored — **MEASURED RED at HEAD on attempt 1 in 0.02 s** (the operator's `corpus.db` UNLINKED, the refusal claiming nothing was unlinked), control arm GREEN over 25 ordinary shreds. The fixture establishes its ordering with an ATOMIC swap, a SYMLINK partner that makes the escape self-identifying, and a read-only witness that makes the window observable independently of the escape; a run with no admitted window says **FIXTURE FAILED**. | OPEN-FINDINGS **`24STAGE-P9`** (HIGH), prover pass 46. **A reviewer defect, and the worst-shaped one this contract has recorded: §14's own blockquote names this window in the product's own line numbers, and §14's *does NOT observe* list declines to gate it in the same section** — the exact failure §12 diagnosed one section earlier (*a declined fixture recorded as a closed property is how it survived a round*), repeated with a better excuse. The excuse — *"there is no earlier pin for a fixture to establish an ordering against"* — is answered by the three constructions in §16: an ordering can be established from OUTSIDE the product when the escape is made self-identifying and the window is independently witnessed. |
 | 17 | 2026-07-30 | **AT THE ACCEPTANCE of `24COST-P2`/`24COST-P3`/`24STAGE-P8`.** (a) §14 gains a blockquote: **its own title names a mechanism that is not the fix** — passing the pin trades obligation 15 for obligation 11 — plus the restatement that `pointedAtDirRefusal` and `shredTarget` resolve the pathname twice, so the refusal's wording reads atomic and is not. (b) §15 gains a blockquote: **the `+1` is ungated**, with the measurement (`G-STG-t`/`G-BR-d`/`G-BR-a` all ok without it) and the named fixture, recorded OWED. (c) Obligations 15 and 16 **mutant-certified**: `G-STG-t` RED under the LimitReader removed with the growth check LEFT IN; `G-STG-v` RED on BOTH arms under two mutants — the call deleted (escape) and any symlinked ancestor refused (control). `gates/zeroize-staging` **33/33 RED**, and the three previously-rotted mutants (`g-stg-r`/`g-stg-s`/`g-stg-u`) re-anchored and re-measured. | (a) is builder hole **`H-r10-4`** + report §3 and the builder is right: it implemented obligation 15's TEXT and declined the mechanism the section's TITLE points at, with the measured reason. **A diagnosis-by-title is not an obligation, and this one pointed at a repair that would delete a protection five sites currently have** — the next reader would have "completed" the fix and silently traded obligation 11 away. (b) came out of writing `g-stg-t`'s mutant and asking what the one line it must leave standing is worth: the answer is that the surviving growth check reports the violation perfectly and holds nothing, which is the builder's own §2 sentence — **A FIX THAT REPORTS A PROPERTY IS NOT A FIX THAT HOLDS IT** — and the `+1` is the half that holds it. |
 | 16 | 2026-07-30 | **§15 added: the bound binds the DECISION, not the READ.** Obligation 16 frozen and `G-STG-t` authored — the ADMITTED arm, on the allocation axis, with a self-proving ordering. | OPEN-FINDINGS **`24COST-P3`** (LOW), prover pass 44. **A reviewer defect of a new kind: §13 froze a MECHANISM in prose because no gate could see the property, and the mechanism is satisfiable without the property.** "Decided before the read, from a stat" was implemented exactly and the read consumed 526,336× the bound. The gate that was supposed to hold it drives only the REFUSAL arm, where the read never starts, so every assertion in it is satisfied by a bound that binds only the decision. |

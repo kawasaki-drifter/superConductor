@@ -25,8 +25,10 @@ package knowledge
 // never printed.
 
 import (
+	"errors"
 	"fmt"
-	"strings"
+
+	sqlite "modernc.org/sqlite"
 )
 
 // The operator's words for the two halves of a mission, used to say WHICH read could not be answered. They
@@ -67,24 +69,29 @@ func (e *engineWordsWithheld) Error() string { return e.sentence }
 
 func (e *engineWordsWithheld) Unwrap() error { return e.cause }
 
-// speaksForTheEngine reports whether an error's COMPOSED text carries any of sqlite's own sentences.
+// speaksForTheEngine reports whether an error's chain contains a sqlite engine error.
 //
-// ⚠️ IT ASKS THE COMPOSED TEXT AND NOT THE LEAF, because that is what the operator is shown. By the time an
-// error reaches a reader's return it has usually been through two or three fmt.Errorf("%w") frames, and a
-// check that unwrapped to the bottom and tested only the leaf would pass an error whose rendering still
-// carries the words. The list is engineImageSentences — ONE list, shared with the classification
-// seal_image.go already does, so a sentence added there is answered in both places by construction.
+// OPEN-FINDINGS 24SPILL-P46/P47. The previous implementation checked strings.Contains over
+// engineImageSentences — four strings scoped to "I will not parse this file". Every other sentence sqlite
+// can produce (SQLITE_FULL "database or disk is full", SQLITE_READONLY "attempt to write a readonly
+// database", SQLITE_CANTOPEN, SQLITE_IOERR variants, …) walked through the seam and reached the operator
+// verbatim, in violation of docs/00 §5.
+//
+// ⚠️ THE FIX IS TYPE-BASED, NOT A GROWING LIST. engineImageSentences is seal_image.go's CLASSIFICATION
+// vocabulary for one failure mode (a corrupted image at boot), and CONTRACT §3.1 forbids forking it.
+// Adding "database or disk is full" there would tell an operator whose mission is perfectly intact that
+// their image will not parse — the two questions are different and are answered by different sentences.
+// The correct discriminator is: does the error chain contain a *sqlite.Error? If so, every concrete sqlite
+// result code is an engine diagnostic that the operator should not read.
+//
+// errors.As traverses the Unwrap chain, so this catches *sqlite.Error at any wrapping depth — including
+// the two or three fmt.Errorf("%w") frames the knowledge package's own functions add on the way out.
 func speaksForTheEngine(err error) bool {
 	if err == nil {
 		return false
 	}
-	msg := err.Error()
-	for _, s := range engineImageSentences {
-		if strings.Contains(msg, s) {
-			return true
-		}
-	}
-	return false
+	var sqlErr *sqlite.Error
+	return errors.As(err, &sqlErr)
 }
 
 // withheldEngineWords is what every reader of a mission's database returns instead of the engine's report.
@@ -98,13 +105,24 @@ func withheldEngineWords(role string, err error) error {
 	if !speaksForTheEngine(err) {
 		return err
 	}
+	// 24SPILL-P49: the replacement sentence must not assert a cause, location or access-route that
+	// the exit it fires at cannot support. The previous sentence said "it was damaged BEFORE it was written,
+	// on the RAM scratch, while the mission was live" and "only write access to the scratch, or a scratch
+	// that failed a write" — claims that are true for the live working-store domain (24SPILL-P38) and false
+	// at ReopenCorpus's call site, where the damage arrives in the operator-supplied provisioning artefact
+	// on durable storage, before the artefact was ever near a scratch. A sentence that is correct for one
+	// call site's in-scope reach and actively excludes another's (RULING-H1-SCOPE (a)) is a truthfulness
+	// defect on the path that was just added (docs/00 §3). The fix: assert no cause at all. The sibling
+	// sentence redeclaredSentence already names both routes; this one names neither — if the call site can
+	// determine which, it should compose its own clause. CHECK THE PROVENANCE sentence echoes
+	// redeclaredSentence's guidance, which is universally actionable regardless of route.
 	return &engineWordsWithheld{
 		sentence: fmt.Sprintf("knowledge: THIS APPLIANCE CANNOT READ %s OUT OF THIS MISSION'S DATABASE "+
 			"(24SPILL-P38). The question was asked correctly and there is nothing wrong with it — what "+
-			"cannot be read is the stored data itself, and it was damaged BEFORE it was written, on the RAM "+
-			"scratch, while the mission was live. ⚠️ TWO BYTES AT ONE OFFSET IS ENOUGH, and that needs no "+
-			"mission key, no DEK and no decryption — only write access to the scratch, or a scratch that "+
-			"failed a write, which needs nobody at all.\n"+
+			"cannot be read is the stored data itself. ⚠️ TWO BYTES AT ONE OFFSET IS ENOUGH, and needs no "+
+			"mission key, no DEK and no decryption. CHECK THE PROVENANCE OF THE INGESTED CORPUS AS WELL AS "+
+			"THE BOX'S STORAGE — damage can arrive in the provisioning artefact, in the working store, or "+
+			"through a write or storage failure, and this appliance cannot determine which from here.\n"+
 			"⚠️ WHAT IS STILL IN THESE BYTES IS STILL IN THEM. This is not a report that the mission is "+
 			"empty, it is this appliance saying it cannot read this part of it, and the two are different: "+
 			"anything that answers is still being answered truthfully. This is the state docs/02 L5.6's "+

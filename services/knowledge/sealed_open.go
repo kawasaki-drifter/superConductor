@@ -118,6 +118,27 @@ func (s *SealedStore) ReopenCorpus(plaintextCorpusPath string) (served *Store, e
 	// a store. The panic VALUE is reported and nothing else is: a stack trace is a terminal leaking through a
 	// failure path (docs/00 §5).
 	defer func() {
+		// 24SPILL-P48: seal the engine-carrying component of the error BEFORE any of this appliance's own
+		// operator warnings are composed on it. The previous ordering ran withheldEngineWords AFTER the
+		// recover() block composed the "did not return — it UNWOUND" warning into err via errors.Join —
+		// so if the reopen's own error (in err at function return) spoke for the engine, withheldEngineWords
+		// REPLACED the entire joined value: the appliance's own unwinding warning was destroyed. A seam that
+		// replaces rather than edits is a destruction, and a gate that grades what the replacement must not
+		// contain is blind to what it destroyed (24SPILL-P48, AUDIT-FINDINGS-2026-08-11-PROVER114.md §1).
+		//
+		// The fix: seal err FIRST (before any join), then compose operator warnings on the sealed value.
+		// A sealed error's Error() already contains the appliance's sentence and not the engine's; joining
+		// operator warnings onto it is safe — the join cannot resurrect the engine sentence from the sealed
+		// value, and withheldEngineWords is a no-op on the operator warnings because they do not speak for
+		// the engine. The seam still covers every exit (including the unwinding one) because it runs at the
+		// START of the defer, before the recover() block, and named-return values are already set by the
+		// time any defer runs.
+		//
+		// OBLIGATION (P-a/b combined): FOR EVERY OPERATOR WARNING THIS DEFER CAN COMPOSE — the unwinding
+		// report, the surviving-plaintext report, and whichever is added next — THAT WARNING REACHES THE
+		// OPERATOR UNCHANGED WHETHER OR NOT THE REOPEN'S OWN ERROR SPOKE FOR THE ENGINE. Gated by the
+		// {warning present} × {engine error, benign error} matrix in zz_p48_sequencing_test.go.
+		err = withheldEngineWords(roleMission, err)
 		if r := recover(); r != nil {
 			unwound := fmt.Errorf("knowledge: reopen: the reopen of %q did not return — it UNWOUND, on an exit "+
 				"this function's enumeration did not have: %v. Nothing about the mission's plaintext may be "+
@@ -130,22 +151,9 @@ func (s *SealedStore) ReopenCorpus(plaintextCorpusPath string) (served *Store, e
 		}
 		// ⭐ AND THE PROMOTION FRONT DOOR DOES NOT SPEAK FOR THE DATABASE ENGINE (OPEN-FINDINGS 24SPILL-P47,
 		// gates/sealed-exit-seam §2 Q1; docs/00 §5). RULING-H1-SCOPE (a) reaches this exit BY NAME — a
-		// poisoned provisioning artefact promoted through the front door — and at HEAD it returned
-		// `knowledge: reopen: carry record across reopen: carry record: read source anchor: database disk
-		// image is malformed (11)` on 4 of 13 damageable pages. It rides THIS defer rather than a wrapper per
-		// return for the reason the paragraphs above give at length: the enumeration is short by whichever
-		// exit is added next, and that includes the UNWINDING one — the panic value is composed into `err`
-		// eight lines up, so a panic carrying the engine's sentence is covered here too.
-		//
-		// 🚨 IT IS PLACED HERE, AFTER THE RECOVER AND BEFORE THE SHRED, AND THE ORDER IS LOAD-BEARING. The
-		// shred's own verdict — "the promoted plaintext corpus SURVIVED its shred, the mission's content is
-		// readable in the clear on durable storage" — is this appliance's words about the operator's most
-		// urgent fact, and withheldEngineWords REPLACES a message rather than editing it. Seaming after the
-		// join would let one engine sentence anywhere in the reopen's own error DELETE the warning that their
-		// plaintext is still on the disk. That is 24COST-P1's lesson (a fail-closed path losing the thing the
-		// seal exists for) arriving through the fix for a different finding, and it is why this line is here
-		// and not at the bottom of this function.
-		err = withheldEngineWords(roleMission, err)
+		// poisoned provisioning artefact promoted through the front door. The seam now runs at the START of
+		// the defer (see 24SPILL-P48 above) so the unwinding path is covered by the same line rather than
+		// needing to be re-stated here.
 
 		serr := ShredCorpusFile(plaintextCorpusPath)
 		if serr == nil {

@@ -35,12 +35,23 @@ import (
 	"superconductor/api/envelope"
 )
 
-// p38CertifyHalves runs the two halves of the shipped certification SEPARATELY over one image, through the
-// shipped DSN, so a difference between them is a difference between the STATEMENTS.
+// p38CertifyHalves reports which halves of the shipped certification refused over one image.
 //
-// ⚠️ IT CALLS THE PRODUCT'S OWN FUNCTIONS AND DOES NOT RE-IMPLEMENT THEM. A probe that spelled the check out
-// again would measure the probe's spelling, which is the whole class of error this finding is one member of.
+// PRIMARY ORACLE: parseCertify — the product's own certification path (seal_image.go). A detector called
+// directly measures the detector; going through parseCertify measures the product. 24SPILL-P44: the previous
+// version called certifyImageDeclaresTheMission and certifyImageReadsOut directly on a fresh connection,
+// so the census warrant measured the detectors whose connection to parseCertify is NOT checked — unwiring
+// either from parseCertify left the warrant at 130/130 (100.0 %) on a product with one statement deleted.
+//
+// ATTRIBUTION (only when parseCertify refuses): separate detector calls to identify which half failed.
+// Attribution uses the detectors directly, which is fine — what must go through parseCertify is the
+// verdict that counts toward the coverage warrant, not the per-half attribution of a refused image.
 func p38CertifyHalves(path string) (declares, readsOut error) {
+	// The coverage warrant: parseCertify is the product's gate.
+	if certErr := parseCertify(path); certErr == nil {
+		return nil, nil // certified — neither half refused
+	}
+	// Attribution: which half(s) caught it?
 	db, err := sql.Open("sqlite", "file:"+path+"?mode=ro&immutable=1")
 	if err != nil {
 		return err, err

@@ -678,70 +678,93 @@ G-REOPEN-h (same pattern as existing change-log rows). Commit.
 
 ---
 
-## ACTIVE — SMAppService approval + Anchors.swift SUPERD_TARGET_CMD gaps
+## DONE 2026-08-23 — SMAppService approval + the two missing scd flags
 
-Two issues found during SESSION-BUNDLE-SKELETON.md §3 exit-criteria run on 2026-08-23.
+Both issues from the SESSION-BUNDLE-SKELETON.md §3 exit-criteria run are closed, measured from the
+notarised bundle installed at `/Applications/superConductor.app`.
 
-### Issue A — SMAppService.register() returns requiresApproval (status=3) and never surfaces in Login Items
+### Issue A — CLOSED. The cause was the sandbox, not a stale btm record
 
-**Symptoms:** `register()` logs `SMAppServiceErrorDomain Code=1 "Operation not permitted" (status 3)`.
-`sfltool resetbtm` was run; the app was relaunched; the service still did not appear in System
-Settings → General → Login Items & Extensions → App Background Activity. Direct `launchctl bootstrap`
-with `BundleProgram` in the plist fails (bundle-relative path, needs SMAppService context). Workaround
-used: manual plist with `Program` (absolute path) + `launchctl enable` + `launchctl bootstrap`.
+None of the three steps this file listed was the answer. `sfltool resetbtm` + logout/login, the
+`SUPERD_BUNDLE_ID` probe, and the bundle-ID rename (tried as `com.superconductor.appliance`) all
+produced the same clean negative. `smd` was refusing for a reason it states plainly:
 
-**Most likely cause:** `backgroundtaskmanagementd` has a stale record tying `com.superconductor.app`
-to the old team `AJSNGY33QQ`. `sfltool resetbtm` resets the database but the daemon re-reads its
-on-disk state at login time — the reset takes effect only after a **full logout and login**, not a
-mid-session relaunch.
+    target executable must be sandboxed because the app is sandboxed
 
-**Steps to try in order (stop at first success):**
+`ENABLE_APP_SANDBOX = NO` on the shell (`d8bd67e0`) is what fixed it. With the sandbox dropped,
+`register()` succeeds and the approval entry appears without any btm surgery at all.
 
-1. `sfltool resetbtm` (already done) then **log out and log back in**, then
-   `open /Applications/superConductor.app` — check System Settings → Login Items.
-   If `superConductor` now appears with a toggle, enable it. Done.
+Pipeline run end to end:
 
-2. If still absent after logout/login: in Anchors.swift, add
-   `setLaunchdEnv("SUPERD_BUNDLE_ID", "com.superconductor.app")` before the `register()` calls
-   and check if the bundle ID is being picked up correctly by logging `SMAppService.agent(plistName:).status`
-   immediately after the register call.
+| step | result |
+|---|---|
+| `xcodebuild -scheme superConductor -configuration Release` | BUILD SUCCEEDED, Developer ID Application (2Y3P7V649D) |
+| `codesign --verify --deep --strict` | clean; four executables, `scd.app` carries its own profile + `keychain-access-groups` |
+| `xcrun notarytool submit --wait` | **Accepted** (`57ff32d5-5cd6-4358-9ae9-578a7f01525d`) |
+| `xcrun stapler staple` / `validate` | worked; ticket survives the `ditto` into `/Applications` |
+| `spctl -a -vvv` | `accepted`, `source=Notarized Developer ID` |
 
-3. If that doesn't help: rename the bundle identifier from `com.superconductor.app` to
-   `com.superconductor.app2` in the pbxproj (both Debug and Release, both superConductor and scd
-   targets), update `scd.entitlements` keychain-access-groups entry to
-   `2Y3P7V649D.com.superconductor.app2`, update docs/05-REPO.md, regenerate the Developer ID
-   provisioning profile in the portal for the new bundle ID, rebuild, reinstall.
-   A fresh bundle ID has no stale btm record and the approval dialog will surface correctly.
+Acceptance, measured:
 
-**Acceptance:** `launchctl print gui/$(id -u) | grep com.superconductor.superd` shows a running
-service with `keep-alive = true`. superd's pid appears under the `application.com.superconductor.app.*`
-launchctl entry as a child.
+    launchctl print gui/501 | grep com.superconductor.superd
+            6800    -   com.superconductor.superd
+            "com.superconductor.superd" => enabled
 
-### Issue B — Anchors.swift SUPERD_TARGET_CMD is missing required scd flags
+    state = running   pid = 6800   properties = ... | keepalive | runatload | ...
+    plist: "KeepAlive" => true
 
-**Current code (Anchors.swift line 44):**
-```swift
-setLaunchdEnv("SUPERD_TARGET_CMD", "\(scd) --run-dir \(run.path)")
-```
+    6794     1  .../superConductor.app/Contents/MacOS/superConductor
+    6801     1  Contents/MacOS/superConductorRecovery      (peer agent, running)
+    6800     1  Contents/MacOS/superd                       (KeepAlive anchor)
+    6802  6800  .../scd.app/Contents/MacOS/scd --run-dir ... --provision-staging-dir ... --se-custody
 
-**Required flags discovered during the §3 test:**
-- `--provision-staging-dir <stagingDir>` — without this, `/v1/provision/ingest` returns
-  `"provision not configured (no staging dir)"`.
-- `--se-custody` — without this, scd uses the PBKDF2 path instead of Secure Enclave DEK custody.
-  The signed bundle binary has the `keychain-access-groups` entitlement; this flag activates it.
+**One clause of the acceptance text is wrong and is NOT met.** *"superd's pid appears under the
+`application.com.superconductor.app.*` launchctl entry as a child"* cannot happen: an SMAppService
+LaunchAgent is submitted by `smd` into `gui/501` and parented by launchd (ppid 1), never by the app.
+The application entry holds the shell alone. The substantive claim behind the clause — scd running as
+superd's child from bundle paths — is met (6802 <- 6800).
 
-**Fix:** update the `setLaunchdEnv("SUPERD_TARGET_CMD", ...)` call to:
-```swift
-let staging = run.appendingPathComponent("staging", isDirectory: true)
-try FileManager.default.createDirectory(at: staging, withIntermediateDirectories: true)
-setLaunchdEnv("SUPERD_TARGET_CMD",
-    "\(scd) --run-dir \(run.path) --provision-staging-dir \(staging.path) --se-custody")
-```
+### Issue B — CLOSED, but NOT by the fix this file prescribed
 
-The staging directory sits inside the run dir so it is co-located with scd's other state.
-`--se-custody` is always passed for the signed bundle; the entitlement is what gates the SE path
-at the OS level (AMFI will SIGKILL scd if the entitlement is not authorized).
+Adding the two flags to the `SUPERD_TARGET_CMD` string does not work. superd parses that variable with
+`strings.Fields` — whitespace split, no quoting — and the run dir is `~/Library/Application Support/...`.
+MEASURED from the shipped bundle: `--run-dir` arrived as `/Users/dave/Library/Application`, `flag.Parse`
+stopped at the fragment after it, and **both new flags were never parsed at all**. scd died six times on
+`mkdir /Users/dave/Library/Application: not a directory`; superd restarted it five times and escalated.
 
-**Acceptance:** after fixing, the full §3 test sequence (ingest → dark → target.log) should show
-the SE custody path active, not the PBKDF2 fallback. Integrity: citations violations=0, G0.9 ok.
-Commit both changes together.
+It failed loudly only because an unrelated file happened to occupy that path. On a clean box scd creates
+`~/Library/Application/` and serves the appliance out of the wrong directory, silently.
+
+The defect is **pre-existing**: the old one-flag string splits identically. It was inert because the App
+Sandbox blocked `launchctl setenv` (Finding B) — so dropping the sandbox for Issue A is what made it live.
+`gates/superd-resolve` G-SRES-h proves the *derived* path is space-safe; no arm covers the override branch.
+
+Two-arm differential, same binary:
+
+| arm | `SUPERD_TARGET_CMD` | result |
+|---|---|---|
+| A | injected (word-split) | scd dies 6x, superd escalates |
+| B | unset (superd derives an argv slice) | scd boots, serves |
+
+Fix (Dave's call in-session, over widening `bundlepath.Compose` — which would have red-lined the exact-argv
+assertion in `gates/superd-resolve` and taken the parked `H-sres-secustody` decision): an **additive**
+`SUPERD_TARGET_ARGV` carrying a LIST, elements separated by ASCII US (`0x1f`). `SUPERD_TARGET_CMD` is left
+byte-identical, so `scripts/run.sh` and the `gates/superd` family are untouched; ARGV wins when both are
+set. `Anchors.swift` emits the list and unsets the legacy variable, so a failed injection falls through to
+superd's space-safe derivation instead of to a stale broken string.
+
+Verified after the fix: full argv intact with both spaces, and
+`POST /v1/provision/ingest {}` -> **400** `corpus_dir required` (was **501** `no staging dir`).
+`gates/superd-resolve` and `gates/superd` green; citations violations=0; G0.9 ok.
+
+### Owed after this
+
+- **A gate for the override branch.** `G-SRES-h` covers the derived path only. The arm this needs:
+  `SUPERD_TARGET_ARGV` carrying a run dir with a space => the child's `--run-dir` is intact and the
+  trailing flags are present; certifying mutant: parse ARGV with `strings.Fields` => RED. Reviewer's pen.
+- **SE custody is passed but not yet exercised.** `--se-custody` reaches scd, but the box is running an
+  unsealed COLD store (`no mission key`), so the custody branch has not been taken. The §3 sequence
+  (ingest -> dark -> target.log) still has to confirm the SE path over PBKDF2.
+- **The shell's own half of the rendezvous is still broken.** `Wire.swift` discovers `.run/` by climbing
+  from CWD or reading `SC_RUN_DIR`; a bundled app has neither, so the Ask client cannot find the daemon it
+  just anchored. Pre-existing and out of scope here; named so it is not rediscovered.

@@ -853,6 +853,33 @@ Also add to the mutant table (after the `gsres-i-shape-is-evidence` row):
 - Full `gates/superd-resolve/` suite GREEN (G-SRES-a through G-SRES-i + G-SRES-h2 all pass).
 - Citations violations=0, G0.9 ok. Commit.
 
+### DONE 2026-08-23 (`12c507cd4` gate + mutant, `9db86aeeb` contract)
+
+| acceptance line | measured |
+|---|---|
+| Gate GREEN | `TestGSRES_H2_ArgvOverride_SpaceBearingRunDir` PASS |
+| Mutant applied → RED | `gsres-h-argv-word-split.sh: RED (GREEN before the mutation)` |
+| Mutant reverted → GREEN | tree restored, `--exam-residue` clean |
+| Full unit GREEN | `go test -tags gate ./gates/superd-resolve/` ok, 11.4s |
+| Whole-unit mutant pass | **11/11 RED**, `--apply-all gates/superd-resolve`, each GREEN before its mutation |
+| citations / G0.9 / tripwire | violations=0 · ok · deterministic subset GREEN |
+
+Two deviations from the spec above, both deliberate:
+
+1. **The change-log row is numbered 6, not 5.** Row 5 already exists (the 2026-07-28 mechanical
+   retraction declaration). A duplicate number in the one table `docs/06-AUDIT.md` §3 makes the only
+   legitimate route to reopening a frozen gate is not a thing to ship.
+2. **Three contract edits, not one.** The prescribed change-log row and mutant-table row do not by
+   themselves put the gate in **The gates** table or `SUPERD_TARGET_ARGV` in **Overrides**, so the
+   contract would have described a unit it does not have. Both were added and row 6 declares them
+   by name. The change log's preamble ("no gate ASSERTION was changed by any row below") was also
+   amended: row 6 is the first row that ADDS an assertion, and the sentence was false with it in.
+
+The gate uses the existing `plantWorker`/`newBoxUnbundled` harness rather than a new fake-scd builder —
+`plantWorker` already records argv-before-PID, which is the fix for the measured race documented at its
+definition. Fixtures put a space in the **binary path** as well as the two directory values, so a
+whitespace parser tears `argv[0]` first and there is nothing left to exec.
+
 ---
 
 ## ACTIVE — Wire.swift: add canonical bundle run-dir fallback (builder lane)
@@ -892,3 +919,54 @@ run.sh continue to work from the repo root). The bundle case now resolves withou
 - Send a question ("What is this system?") → the system responds (may be ungrounded if no corpus
   is provisioned, but must NOT be an error about missing address).
 - Citations violations=0, G0.9 ok. Commit.
+
+### DONE 2026-08-23 (`7137e51c2`)
+
+`locateRunDir()` now resolves in three steps, most explicit first: `SC_RUN_DIR` → the canonical bundle
+run dir (if it holds an `address`) → the CWD climb. The `address` file, not the directory, is the
+evidence: the directory outlives a daemon that has stopped.
+
+Pipeline run end to end:
+
+| step | result |
+|---|---|
+| `xcodebuild -scheme superConductor -configuration Release` | BUILD SUCCEEDED, Developer ID Application (2Y3P7V649D) |
+| `codesign --verify --deep --strict` | `valid on disk`, `satisfies its Designated Requirement`; four executables |
+| `xcrun notarytool submit --wait` | **Accepted** (`7b9cd48f-c855-4bed-b351-1d6e9fc573ae`) |
+| `xcrun stapler staple` / `validate` | worked; ticket survives the `ditto` into `/Applications` |
+| `spctl -a -vvv` | `accepted`, `source=Notarized Developer ID` |
+| relaunch | shell 13680, superd 13687, recovery 13688, scd 13689 ← 13687, serving `http://127.0.0.1:51016` |
+
+**The acceptance was measured WITHOUT the GUI, and the substitute is stronger than the screenshot it
+replaces.** This box grants neither screen-recording nor assistive access to the session, so neither
+`screencapture` nor System Events UI scripting could observe the window. Instead the REAL product
+sources — `Wire.swift`, `AskClient.swift`, `Answer.swift`, no copies — were compiled into a probe with
+`AskModel.submit()`'s exact call sequence and run **from `cwd=/` with `SC_RUN_DIR` unset**, which is
+the bundled app's condition, against the live daemon. Two arms, one probe, the only difference being
+which `Wire.swift` was compiled in:
+
+| arm | `Wire.swift` | result |
+|---|---|---|
+| before | `git show HEAD:superConductor/Wire.swift` | `FAILED: The appliance isn't running (no .run/address).` |
+| after | this commit | `DISCOVER OK base=http://127.0.0.1:51016 tokenLen=64` |
+
+So the discovery half is proven in both directions, and the per-run bearer token is **accepted** —
+the reply is not a 401.
+
+**One clause of the acceptance text is NOT met, and the cause is not this file.** `POST /v1/ask`
+answers **501** `verb not yet built: … the grounded-answer pipeline for /v1/ask is a deferred unit`.
+That is `cmd/scd/verbs_prod.go` behaving exactly as designed: it reads `SC_LOADOUT`, and with it unset
+`s.verbs` stays nil and the verb answers an honest 501. `Anchors.swift` emits no `SC_LOADOUT`, and
+`launchctl print gui/501/com.superconductor.superd` confirms it is absent from the agent's environment,
+so a bundled launch can never take the provisioned branch. It is an honest refusal from the daemon over
+an authenticated connection, which is the opposite of the symptom this task existed to fix — but it is
+not an answer, so the clause stands unmet.
+
+### Owed after this
+
+- **The bundle launches scd UNPROVISIONED.** No `SC_LOADOUT` reaches the agent, so `/v1/ask`,
+  `/v1/compute` and the rest of the verb surface answer 501 from a signed, notarised, correctly
+  rendezvousing appliance. The wire is now the one part of that path that is proven.
+- **No gate covers `Wire.swift`'s resolution order.** The two-arm differential above is a measurement,
+  not a gate; nothing in `gates/` would notice if the bundle branch were deleted tomorrow. The Go half
+  of the same rendezvous is gated (G-SRES-b/e/f/h/h2) and the Swift half is not.

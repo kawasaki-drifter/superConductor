@@ -1398,3 +1398,113 @@ citing it lives in the grounding path, not in this UI, and is recorded here rath
 task is UI + wire plumbing and a guess about someone else's surface is not a measurement.
 
 The appliance now holds that scratch corpus. A later ingest of a real corpus supersedes it (`7d4cb1a19`).
+
+---
+
+## ACTIVE — Restart-after-dark: corpus becomes live after provisioning (builder lane)
+
+**Problem.** `provisionedCorpus()` (cmd/scd/verbs_prod.go:167) is a boot-time snapshot — it runs
+once inside `wireVerbs()` and is never refreshed. After `POST /v1/provision/ingest`, the served
+store is updated (atomic pointer swap) but `verbEngine.corpus` stays empty. `/v1/ask` retrieves
+the right chunks (the live `queryAwareRetrieve` path uses the atomic pointer) but the grounding
+veto checks `verbEngine.corpus` for backing and finds nothing → all claims `ungrounded`.
+
+**Fix.** On `POST /v1/provision/dark`, scd exits cleanly (after writing the response). superd
+respawns it within ~1 second. The new scd boot calls `wireVerbs()` → `provisionedCorpus()` with
+the now-populated store → grounded answers work.
+
+**Server side — cmd/scd/provision_ingest.go**
+
+Replace `handleProvisionDark` with a version that exits after responding:
+
+```go
+func (s *server) handleProvisionDark(w http.ResponseWriter, r *http.Request) {
+    if r.Method != http.MethodPost {
+        http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+        return
+    }
+    log.Printf("scd: provision/dark — end-of-provisioning acknowledged (Dark is the resting state; " +
+        "the box takes no network action)")
+    w.Header().Set("Content-Type", "application/json")
+    w.WriteHeader(http.StatusOK)
+    fmt.Fprint(w, `{"acknowledged":true}`)
+    // Flush the response before exiting so the client receives it.
+    if f, ok := w.(http.Flusher); ok {
+        f.Flush()
+    }
+    // Exit in a goroutine after a brief pause so the response drains.
+    // superd respawns scd within ~1 second; the new boot runs wireVerbs() and
+    // provisionedCorpus() picks up the ingested corpus. This is the correct
+    // transition: dark IS the moment the appliance becomes operational.
+    go func() {
+        time.Sleep(150 * time.Millisecond)
+        os.Exit(0)
+    }()
+}
+```
+
+Ensure `"os"` and `"time"` are in the import block of provision_ingest.go (check; add if absent).
+
+**Client side — superConductor/ProvisionClient.swift**
+
+The dark call already works. After it returns, scd is restarting. The client needs to wait for
+the new scd to be ready, then surface "Ready." Add a `waitForRestart` helper:
+
+```swift
+// After dark, scd exits and superd respawns it. Poll until the new scd responds.
+static func waitForRestart(timeout: TimeInterval = 10) async throws -> RunHandle {
+    let deadline = Date().addingTimeInterval(timeout)
+    while Date() < deadline {
+        try await Task.sleep(nanoseconds: 500_000_000) // 0.5s
+        if let run = try? RunHandle.discover(),
+           let req = try? run.request("/v1/status", method: "GET", jsonBody: [:]),
+           let (_, resp) = try? await URLSession.shared.data(for: req),
+           (resp as? HTTPURLResponse)?.statusCode == 200 {
+            return run
+        }
+    }
+    throw WireError.badResponse("scd did not restart within \(Int(timeout))s")
+}
+```
+
+**ProvisionModel — ProvisionView.swift**
+
+Add a `.restarting` case to the `Phase` enum. In `goingDark()`, after the dark call succeeds,
+poll for the new scd:
+
+```swift
+enum Phase: Equatable {
+    case idle
+    case selected(String)
+    case ingesting
+    case ingested(String)
+    case restarting          // ← new
+    case ready               // ← new (was .dark — rename for clarity)
+    case failed(String)
+}
+
+func goingDark() {
+    Task {
+        do {
+            let run = try RunHandle.discover()
+            try await ProvisionAPI.dark(on: run)
+            phase = .restarting
+            _ = try await ProvisionAPI.waitForRestart()
+            phase = .ready
+        } catch {
+            phase = .failed("\(error)")
+        }
+    }
+}
+```
+
+Update `ProvisionView.body` to handle `.restarting` (spinner + "Restarting appliance…") and
+`.ready` (✅ "Ready. The corpus is live — ask your first question."). Remove or rename `.dark`.
+
+**Acceptance.**
+- Build Release with xcodebuild; install to /Applications; notarise; staple.
+- Open the app. Provision tab: select a corpus with at least 3 text files, ingest, go dark.
+- View shows "Restarting appliance…" briefly (≤2s), then "Ready."
+- Switch to Ask tab. Ask a question whose answer is in the corpus.
+- The answer must contain at least one claim with class `MEASURED` (not all `NOT GROUNDED`).
+- Citations violations=0, G0.9 ok. Commit.

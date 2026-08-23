@@ -3,10 +3,11 @@
 # the signed loadout, alongside the weights. docs/design/meaning-aware-veto.md; the schema is
 # services/inference.EntailArtifacts.
 #
-#   provision-entail.sh <entail_dir> <ollama_tag> <name> <tier> <engine> [capability] > loadout.json
+#   provision-entail.sh <entail_dir> <ollama_tag> <name> <tier> <engine> [capability] [origin] [license]
 #
 #   entail_dir  the directory holding scd-entail, libonnxruntime*.dylib, nli.onnx and tokenizer.json
-#   the remaining arguments are provision-loadout.sh's, unchanged, and are passed straight through
+#   the remaining arguments are provision-loadout.sh's, unchanged, and are passed straight through —
+#   including [origin] and [license], which default to the literal "unknown" there rather than to a guess
 #
 # It emits the WHOLE document — the model entries from provision-loadout.sh plus an `entail` block — because
 # a loadout assembled by pasting two half-documents together is a document nobody verified as a whole.
@@ -76,18 +77,27 @@ ort_d=$(digest_of "${ort}")
 model_d=$(digest_of "${model}")
 tok_d=$(digest_of "${tokenizer}")
 
-# The models half, produced by the ONE place that reads a real weights digest. Its closing brace is dropped
-# so the entail block joins the SAME object rather than being appended as a second document.
+# The models half, produced by the ONE place that reads a real weights digest. A failure there aborts here
+# (set -e over the assignment), so a loadout is never emitted without the weights half.
 entries=$(sh "${self_dir}/provision-loadout.sh" "$@")
-printf '%s' "${entries%$'\n'}" | sed '$ d'
 
-cat <<EOF
-  ,
-  "entail": {
-    "bin":       { "path": "${bin}", "sha256": "${bin_d}" },
-    "ort_lib":   { "path": "${ort}", "sha256": "${ort_d}" },
-    "model":     { "path": "${model}", "sha256": "${model_d}" },
-    "tokenizer": { "path": "${tokenizer}", "sha256": "${tok_d}" }
-  }
+# THE TWO HALVES ARE JOINED BY A JSON PARSER, NOT BY TEXT SURGERY. What stood here dropped the sibling's
+# last line with `sed '$ d'` and opened the object back up with a bare comma — correct only for as long as
+# that script's formatter keeps emitting `}` alone on its final line. This document is the one an operator
+# SIGNS and the appliance verifies its veto against; assembling it out of a line count is the wrong kind of
+# fragile for that, and the failure it invites is a malformed signed document rather than a loud refusal.
+# Parsing also means the entail block cannot silently overwrite a key the sibling already wrote.
+python3 - "${entries}" "${bin}" "${bin_d}" "${ort}" "${ort_d}" "${model}" "${model_d}" "${tokenizer}" "${tok_d}" <<'PY'
+import json, sys
+entries, b, bd, o, od, m, md, t, td = sys.argv[1:10]
+doc = json.loads(entries)
+if "entail" in doc:
+    sys.exit("provision-entail.sh: the loadout already carries an `entail` block — refusing to overwrite it")
+doc["entail"] = {
+    "bin":       {"path": b, "sha256": bd},
+    "ort_lib":   {"path": o, "sha256": od},
+    "model":     {"path": m, "sha256": md},
+    "tokenizer": {"path": t, "sha256": td},
 }
-EOF
+print(json.dumps(doc, indent=2))
+PY

@@ -1107,3 +1107,246 @@ findings CLOSED: 24SIGN-P1, 24GROUND-P4, 24GROUND-P9, 24REC-P4 (all closed this 
 - No fabricated facts — every claim traces to a commit hash, a measured test, or a docs/00 row
 - Citations violations=0, G0.9 ok
 - Commit with message: "REPORT-BUNDLE-SESSION-2-2026-08-23: session report, §3 exit criteria all met"
+
+---
+
+## ACTIVE — L5.5 Provision UI (builder lane)
+
+**Scope.** Add a Provision tab to the SwiftUI app: corpus directory selection, ingest, and the
+unambiguous "go dark" confirmation. The backend API already works; this is purely UI + wire plumbing.
+
+**Files to create or modify:**
+- `superConductor/ProvisionClient.swift` — new: API calls for provision endpoints
+- `superConductor/ProvisionView.swift` — new: the provision surface
+- `superConductor/App.swift` — modify: wrap `AskView` in a `TabView` with a Provision tab
+
+Do NOT add dead tabs. Only Ask + Provision. Library / System arrive as their own cuts.
+
+---
+
+### ProvisionClient.swift (new)
+
+Mirrors the pattern in `AskClient.swift` — uses `RunHandle.discover()` and `run.request(...)`.
+
+```swift
+import Foundation
+
+struct IngestResult: Decodable {
+    let ingested: Bool
+    let staging: String
+}
+
+struct ProvisionAPI {
+    // POST /v1/provision/ingest {"corpus_dir": path}
+    // Returns IngestResult on success; throws WireError.http on failure.
+    static func ingest(corpusDir: String, on run: RunHandle) async throws -> IngestResult {
+        let req = try run.request("/v1/provision/ingest", method: "POST",
+                                  jsonBody: ["corpus_dir": corpusDir])
+        let (data, resp) = try await URLSession.shared.data(for: req)
+        if let http = resp as? HTTPURLResponse, http.statusCode != 200 {
+            throw WireError.http(http.statusCode, String(data: data, encoding: .utf8) ?? "")
+        }
+        return try JSONDecoder().decode(IngestResult.self, from: data)
+    }
+
+    // POST /v1/provision/dark (no body)
+    static func dark(on run: RunHandle) async throws {
+        let req = try run.request("/v1/provision/dark", method: "POST", jsonBody: [:])
+        let (data, resp) = try await URLSession.shared.data(for: req)
+        if let http = resp as? HTTPURLResponse, http.statusCode != 200 {
+            throw WireError.http(http.statusCode, String(data: data, encoding: .utf8) ?? "")
+        }
+    }
+}
+```
+
+Note: `RunHandle` and `WireError` are defined in `Wire.swift`. `run.request` is the existing
+helper that adds the bearer token. Check `Wire.swift` for the exact signature.
+
+---
+
+### ProvisionView.swift (new)
+
+```swift
+import SwiftUI
+import AppKit
+
+@MainActor
+final class ProvisionModel: ObservableObject {
+    enum Phase: Equatable {
+        case idle
+        case selected(String)   // path chosen, not yet ingested
+        case ingesting
+        case ingested(String)   // staging path, ready to go dark
+        case dark
+        case failed(String)
+    }
+
+    @Published var phase: Phase = .idle
+    @Published var showDarkConfirm = false
+
+    var corpusPath: String? {
+        if case .selected(let p) = phase { return p }
+        if case .ingested = phase { return nil }   // done
+        return nil
+    }
+
+    func selectCorpus() {
+        let panel = NSOpenPanel()
+        panel.title = "Select corpus directory"
+        panel.message = "Choose the directory containing the documents to ingest."
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = false
+        panel.allowsMultipleSelection = false
+        panel.canCreateDirectories = false
+        if panel.runModal() == .OK, let url = panel.url {
+            phase = .selected(url.path)
+        }
+    }
+
+    func ingest() {
+        guard case .selected(let path) = phase else { return }
+        phase = .ingesting
+        Task {
+            do {
+                let run = try RunHandle.discover()
+                let result = try await ProvisionAPI.ingest(corpusDir: path, on: run)
+                phase = .ingested(result.staging)
+            } catch {
+                phase = .failed("\(error)")
+            }
+        }
+    }
+
+    func goingDark() {
+        Task {
+            do {
+                let run = try RunHandle.discover()
+                try await ProvisionAPI.dark(on: run)
+                phase = .dark
+            } catch {
+                phase = .failed("\(error)")
+            }
+        }
+    }
+}
+
+struct ProvisionView: View {
+    @StateObject private var m = ProvisionModel()
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 20) {
+            // Header
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Provision")
+                    .font(.title2).bold()
+                Text("Ingest your corpus while briefly online, then go dark.")
+                    .font(.callout).foregroundColor(.secondary)
+            }
+
+            Divider()
+
+            // Phase-specific content
+            switch m.phase {
+
+            case .idle:
+                VStack(alignment: .leading, spacing: 12) {
+                    Text("No corpus selected.")
+                        .foregroundColor(.secondary)
+                    Button("Select corpus directory…") { m.selectCorpus() }
+                }
+
+            case .selected(let path):
+                VStack(alignment: .leading, spacing: 12) {
+                    Label(path, systemImage: "folder")
+                        .font(.callout).foregroundColor(.secondary)
+                        .lineLimit(2)
+                    HStack {
+                        Button("Change…") { m.selectCorpus() }
+                        Button("Ingest") { m.ingest() }
+                            .buttonStyle(.borderedProminent)
+                    }
+                }
+
+            case .ingesting:
+                HStack(spacing: 10) {
+                    ProgressView().scaleEffect(0.8)
+                    Text("Ingesting corpus…").foregroundColor(.secondary)
+                }
+
+            case .ingested:
+                VStack(alignment: .leading, spacing: 16) {
+                    Label("Corpus ingested.", systemImage: "checkmark.circle")
+                        .foregroundColor(.green)
+                    Text("Confirm the appliance is now air-gapped, then go dark.")
+                        .font(.callout).foregroundColor(.secondary)
+                    Button("Go Dark") { m.showDarkConfirm = true }
+                        .buttonStyle(.borderedProminent)
+                        .tint(.orange)
+                }
+                .confirmationDialog("Going dark", isPresented: $m.showDarkConfirm,
+                                    titleVisibility: .visible) {
+                    Button("Go Dark", role: .destructive) { m.goingDark() }
+                    Button("Cancel", role: .cancel) {}
+                } message: {
+                    Text("The appliance will acknowledge dark state. Disconnect from the " +
+                         "provisioning network before continuing.")
+                }
+
+            case .dark:
+                Label("Dark. The appliance is now air-gapped.", systemImage: "lock.fill")
+                    .foregroundColor(.green)
+
+            case .failed(let msg):
+                VStack(alignment: .leading, spacing: 8) {
+                    Label("Failed.", systemImage: "xmark.circle")
+                        .foregroundColor(.orange)
+                    Text(msg)
+                        .font(.callout).foregroundColor(.secondary)
+                        .textSelection(.enabled)
+                    Button("Try again") { m.phase = .idle }
+                }
+            }
+
+            Spacer()
+        }
+        .padding()
+        .frame(minWidth: 400, minHeight: 300)
+    }
+}
+```
+
+---
+
+### App.swift (modify)
+
+Replace the current `WindowGroup` body with a `TabView`:
+
+```swift
+WindowGroup("superConductor") {
+    TabView {
+        AskView()
+            .tabItem { Label("Ask", systemImage: "magnifyingglass") }
+            .tag(0)
+        ProvisionView()
+            .tabItem { Label("Provision", systemImage: "square.and.arrow.down") }
+            .tag(1)
+    }
+    .frame(minWidth: 640, minHeight: 480)
+    .preferredColorScheme(.dark)
+}
+```
+
+---
+
+### Acceptance
+
+- Build Release with xcodebuild. No compile errors.
+- Launch the app. Two tabs visible: Ask and Provision.
+- Provision tab: "Select corpus directory" button → NSOpenPanel opens → pick a directory →
+  path shown → "Ingest" button → spinner → "Corpus ingested" + "Go Dark" button.
+- "Go Dark" → confirmation dialog → "Dark. The appliance is now air-gapped."
+- Ask tab still works (existing behaviour unchanged).
+- The ingest actually calls `/v1/provision/ingest` (check scd log for "provision/ingest OK").
+- No new dead tabs. No placeholder views. Honest absence.
+- Citations violations=0, G0.9 ok (no Go changes). Commit.

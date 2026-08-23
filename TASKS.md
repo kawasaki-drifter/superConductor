@@ -1727,3 +1727,121 @@ cites the document it actually came from, not merely *a* document.
 The ingested corpus is live in-process and will not survive an scd restart: the boot sweep shreds the
 staging corpus every boot (`24STAGE-P1`, `gates/zeroize-staging`), which is the specified behaviour on an
 unsealed box. Corpus persistence is the SEALED path (`24WIRE-P1`).
+
+---
+
+## ACTIVE — Session report: grounded answers + bundle completion (2026-08-23 session 2)
+
+**File to create:** `REPORT-BUNDLE-SESSION-3-2026-08-23.md`
+**Authority:** docs/00-PRODUCT.md §6 > docs/03-METHOD.md §7.
+**Mode:** ATTENDED. **Date:** 2026-08-23.
+
+Write from the commit log and measured evidence. No fabrication.
+Commits in scope: 76e0b1ce0 through a3c8dc2aa (14 commits).
+
+---
+
+### 1. Headline (~3 sentences)
+
+The appliance served its first MEASURED, cited claims from a provisioned corpus.
+Three things were required and all three landed in this session: the numbered-reference
+attribution prompt (so 7B can cite reliably), a fix to the attribution turn's acceptance
+rule (24GROUND-P28), and a resident embed model so ingest completes reliably. PDF corpora
+are now supported alongside plain text.
+
+---
+
+### 2. What landed (one section per item)
+
+**2.1 L5.5 Provision UI (76e0b1ce0, bb407f4e9)**
+- `ProvisionView.swift` + `ProvisionClient.swift` + TabView in App.swift
+- Two-tab app: Ask + Provision; no dead tabs
+- `/v1/provision/ingest` wired from the UI; `/v1/provision/dark` acknowledged
+- Mixed-corpus ingest (PDF + .txt) verified in one pass
+
+**2.2 24GROUND-P28 fix + G-ATTR gate (0f6a4b109, 9dfc10eef, 678b1de7d)**
+- `attributeOne` was returning `ids[0]` (retrieval order, not model assertion) when
+  the model echoed the fenced context back — a laundering defect measured on the box
+- Fix: removed the private mentions-match loop; ResolveCitation is the ONE home of
+  that rule (its comment already called a fuzzy match "a fabricated source wearing
+  the costume of a fix")
+- Gate `G-ATTR-a/b` + certifying mutant `gattr-a-mentions-any-offered-id`: gate RED
+  when the loop is restored, GREEN with the fix. 24GROUND-P28 CLOSED.
+
+**2.3 Numbered-reference attribution prompt (5a203edf1)**
+- Root cause: attributePrompt asked for the 64-char hex chunk ID; 7B echoed the
+  passage text instead of the ID; ResolveCitation (correctly) admitted no fuzzy match
+- Fix: build a numbered list [1][2][3]… from admitted chunks for the attribution
+  sub-turn only; model outputs "1" or "2"; Go maps to the real chunk ID via
+  `strconv.Atoi`; no fabrication possible (out-of-range → drop)
+- 4 unit tests: correct pick, NONE, out-of-range, echoed-passage (must not launder)
+
+**2.4 Retired gate units excluded from ./gates/... (c4e063a85)**
+- `grounding-support-per-clause` and `grounding-veto-numeric` were RED-by-design
+  (RETIRED, 24GROUND-Q1 redirect); changed `//go:build gate` → `//go:build ignore`
+  so `just gates` skips them instead of failing
+
+**2.5 Restart-after-dark: written, measured harmful, reverted (7a63e985d, 36e03d01a)**
+- Wrote: `handleProvisionDark` → `os.Exit(0)`; superd respawns → `provisionedCorpus()`
+  picks up the new corpus
+- CC measured before deploying: the boot sweep (24STAGE-P1) shreds the staging dir
+  on every scd boot; the corpus does NOT survive the restart; `os.Exit` was wrong
+- Reverted. Correct understanding: `e.retrieve` is already live (atomic store pointer
+  updated by `ReopenUnsealed` during ingest); no restart needed; `e.corpus` is only
+  the gate-test fallback (dead in production where `e.retrieve != nil`)
+
+**2.6 PDF ingest support (b7020ecbd)**
+- `ingestion/ingest.py`: added `_PDF_EXTS = {".pdf"}` and `_read_pdf()` using pypdf
+- Text cleaning: strips URLs (cause Ollama HTTP 500 on tokenizer-hostile byte sequences),
+  rejoins mid-line hyphenated words, strips Wikipedia footnote markers [N]
+- Requires: `pip3 install pypdf --break-system-packages` on the field box (owed: docs/05)
+- Root-cause trace: 38,980-byte single-paragraph .txt → 1 chunk → Ollama 500;
+  pypdf references section (686 words of broken URLs) → Ollama 500 on chunk 30;
+  both fixed by cleaning before chunking
+
+**2.7 Embed model always-resident / OLLAMA_KEEP_ALIVE (a3c8dc2aa)**
+- Spec error corrected: the variable is `OLLAMA_KEEP_ALIVE`, not `KEEP_ALIVE`;
+  bare `KEEP_ALIVE` is read by nothing in ollama 0.32.15 (measured)
+- `setLaunchdEnv("OLLAMA_KEEP_ALIVE", "-1")` in Anchors.swift for future logins
+- Per-model pin via `/api/generate keep_alive:-1` for the running Ollama.app instance
+  (launchd setenv doesn't affect a running process)
+- `ollama ps` confirms: `nomic-embed-text:latest … Forever`
+
+---
+
+### 3. First MEASURED, cited claims
+
+```
+Q: At what speed is the replacement pump rated?
+   class=MEASURED  claim: "The replacement pump is rated to 1200 rpm."
+   cited: cf8ea1ade0ee6e… → pumps.pdf
+
+Q: When does the north gate close?
+   class=MEASURED  claim: "The north gate closes at 22:00."
+   cited: fadeffc9de7aeb… → notes.txt
+```
+
+Both cited ids verified against `/v1/library` — each claim cites the document it
+came from, not merely a document.
+
+---
+
+### 4. Owed / deferred
+
+- `pip3 install pypdf --break-system-packages` needs to land in docs/05-REPO.md
+  under box-setup prerequisites (noted in TASKS.md, not yet in docs)
+- Corpus lives in-process only on an unsealed box (24STAGE-P1 boot sweep shreds
+  staging on restart); persistence requires the sealed path (24WIRE-P1)
+- Roster injection (10-line prompt change, self-knowledge about active models) — next
+- Self-knowledge corpus (ingest docs/) — next after roster injection
+
+---
+
+### Acceptance
+
+- File exists at `REPORT-BUNDLE-SESSION-3-2026-08-23.md`
+- No fabricated facts — every claim traces to a commit or a measured result
+- Update docs/05-REPO.md: add `pip3 install pypdf --break-system-packages` under
+  box-setup prerequisites (new subsection or existing prerequisites block)
+- Citations violations=0, G0.9 ok
+- Commit: "REPORT-BUNDLE-SESSION-3-2026-08-23: first MEASURED cited claims"

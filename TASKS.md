@@ -970,3 +970,38 @@ not an answer, so the clause stands unmet.
 - **No gate covers `Wire.swift`'s resolution order.** The two-arm differential above is a measurement,
   not a gate; nothing in `gates/` would notice if the bundle branch were deleted tomorrow. The Go half
   of the same rendezvous is gated (G-SRES-b/e/f/h/h2) and the Swift half is not.
+
+---
+
+## ACTIVE — SC_LOADOUT needs a permanent home in the bundle (builder lane)
+
+**Problem.** `SC_LOADOUT` is injected per-session via `launchctl setenv` and lost on logout.
+The bundle has no way to know the loadout path at build time — it is operator-generated after
+provisioning. So it cannot go in the static plist.
+
+**Design.** The right shape is: `provision-entail.sh` (or a wrapper) writes the loadout to a
+stable per-user path (e.g. `~/.superconductor/loadout.json`), and Anchors.swift injects
+`SC_LOADOUT` pointing to that path when registering superd, alongside the existing
+`SUPERD_RUN_DIR` and `SUPERD_TARGET_ARGV` injections.
+
+**Fix in Anchors.swift.** After the `setLaunchdEnv("SUPERD_TARGET_ARGV", ...)` call, add:
+
+```swift
+let loadout = home.appendingPathComponent(".superconductor/loadout.json")
+if FileManager.default.fileExists(atPath: loadout.path) {
+    setLaunchdEnv("SC_LOADOUT", loadout.path)
+}
+```
+
+The check is intentional: if no loadout exists yet (first boot before provisioning), `SC_LOADOUT`
+is not set and scd correctly returns 501 (honest cold state). Once the operator provisions and the
+loadout exists, re-launching the app (which re-calls `Anchors.register()`) picks it up.
+
+**Similarly** for `SC_ENTAIL_BIN` / `SC_ENTAIL_ORT_LIB` / `SC_ENTAIL_MODEL` / `SC_ENTAIL_TOKENIZER`:
+check for the artifacts at `/opt/homebrew/var/sc-entail/` and inject if present. Otherwise the NLI
+specialist silently degrades to the lexical veto (which is the correct fallback).
+
+**Acceptance.** After implementing: logout and log back in (so the fresh SMAppService registration
+picks up the new env injections). Open the app. Ask a question. scd log should show
+"model store root" and "NLI entailment specialist active". The Ask window should respond
+(NOT GROUNDED if no corpus, but not a 501). No `launchctl setenv` required. Citations 0, G0.9 ok.

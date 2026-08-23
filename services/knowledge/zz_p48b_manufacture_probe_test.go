@@ -125,9 +125,11 @@ func TestP48bControls_ASeamedStrandCannotSpeakForTheEngine(t *testing.T) {
 		"    speaksForTheEngine(Join(engine, warning))        = true   (contract P2 holds)\n" +
 		"    containsEngineText(withheldEngineWords(engine).Error()) = FALSE ⭐ the seam's TEXT is silent\n" +
 		"    speaksForTheEngine(withheldEngineWords(engine))  = TRUE  (Unwrap exposes *sqlite.Error — expected)\n" +
-		"    speaksForTheEngine(Join(seamed, warning))        = FALSE  ⭐ so is any join of seamed strands\n" +
+		"    containsEngineText(Join(seamed,warning).Error())  = FALSE ⭐ the join's TEXT is silent too\n" +
+		"    speaksForTheEngine(Join(seamed, warning))         = TRUE  (Unwrap in seamed exposes *sqlite.Error)\n" +
 		"  ⇒ A COMPOSITION ALL OF WHOSE STRANDS COME FROM SEAMED CALLEES IS POSITIONALLY EXPOSED AND\n" +
-		"    DYNAMICALLY SILENT FOREVER. That is a third axis, and gates/destroyed-warning §2 has two.")
+		"    DYNAMICALLY SILENT IN TEXT FOREVER — the type chain still carries the error for errors.Is/As.\n" +
+		"    That is a third axis, and gates/destroyed-warning §2 has two.")
 }
 
 // ═══════════════════════════════════════════════════════════════════════════════════════════════════════

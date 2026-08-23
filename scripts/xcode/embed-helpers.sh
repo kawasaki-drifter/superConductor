@@ -27,7 +27,7 @@ sign_one() {
     echo "embed-helpers.sh: signing disabled — copied $(basename "$path") unsigned"
     return 0
   fi
-  local args=(--force --options runtime --timestamp=none
+  local args=(--force --options runtime --timestamp
               --sign "${EXPANDED_CODE_SIGN_IDENTITY}")
   [ -n "$entitlements" ] && args+=(--entitlements "$entitlements")
   echo "embed-helpers.sh: codesign $(basename "$path") ${entitlements:+with $(basename "$entitlements")}"

@@ -87,12 +87,35 @@ func (e *verbEngine) attributeOne(ctx context.Context, model agent.Model, claim 
 	if ans == "" || strings.EqualFold(ans, "NONE") {
 		return "", false
 	}
+	// THE ACCEPTANCE RULE IS grounding.ResolveCitation's, AND IT IS NOT RESTATED HERE (24GROUND-P28).
+	//
+	// This loop used to be a second, private copy of that rule with a similarity match bolted on:
+	//
+	//	for _, id := range ids {
+	//		if ans == id || ans == grounding.CiteLabel(id) || strings.Contains(ans, id) { return id, true }
+	//	}
+	//
+	// It iterated the OFFERED order and asked whether the reply MENTIONED each id, so a reply that quoted
+	// the fenced context back contained every id and the loop returned ids[0] — a value chosen by
+	// RETRIEVAL ORDER, not by the model. MEASURED against the shipped bundle and olmo3-instruct:7b: asked
+	// "Output the id or NONE and nothing else", the model echoed the passages in 3 of 6 samples; on the
+	// reply whose text names the THIRD id first, the loop returned the FIRST. Handing that product-chosen
+	// id to the veto with a claim the chunk does back attaches the citation and stamps `measured` on a
+	// source the model never named — the docs/00 §2 laundering this file's own comment says cannot happen.
+	//
+	// ResolveCitation is the acceptance half of CiteLabel and the ONE home of that rule. It takes the two
+	// forms attributePrompt actually instructs (the bare id, the [id] label), tolerates surrounding
+	// whitespace, admits NO similarity/prefix/fuzzy match, and REFUSES when a reply designates more than
+	// one known chunk — its own comment names a fuzzy match "a fabricated source wearing the costume of a
+	// fix", and 24GROUND-P3 is the same defect in the same shape one house over. A rule with two copies
+	// has no home; it has two houses that disagree, and this was the one that disagreed.
+	//
+	// So an echoed context now resolves to NOTHING and the claim stays honestly uncited.
+	known := make(grounding.KnownSet, len(ids))
 	for _, id := range ids {
-		if ans == id || ans == grounding.CiteLabel(id) || strings.Contains(ans, id) {
-			return id, true // resolve a bare id or the [id] label the context rendered
-		}
+		known[id] = true
 	}
-	return "", false
+	return grounding.ResolveCitation(ans, known)
 }
 
 // The VETO — "does the chunk actually back this claim" — now lives in api/grounding.ChunkBacksClaim, its

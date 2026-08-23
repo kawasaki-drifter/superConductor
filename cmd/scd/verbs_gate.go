@@ -15,10 +15,6 @@ package main
 // fixed, exactly as docs/08 §3 requires.
 
 import (
-	"superconductor/services/guard"
-	"os"
-	"sort"
-	"strings"
 	"bytes"
 	"context"
 	"crypto/sha256"
@@ -26,6 +22,10 @@ import (
 	"encoding/json"
 	"io"
 	"log"
+	"os"
+	"sort"
+	"strings"
+	"superconductor/services/guard"
 	"time"
 
 	"superconductor/api/prompts"
@@ -450,6 +450,22 @@ func (scriptedModel) Turn(_ context.Context, msgs []agent.Message) (agent.Step, 
 // refuse one of them. A fixture strict enough to refuse the witness itself would green G-PRJ-d by doing the
 // product's work, which is the vacuity this unit's non-vacuity guard exists to catch.
 func (scriptedModel) Complete(_ context.Context, prompt string) (string, error) {
+	// SC_GATE_ATTRIBUTE_REPLY — the env seam that varies the SHAPE of the attribution reply, beside
+	// SC_GATE_TIER / SC_GATE_OPACCESS / SC_GATE_GUARD. Unset is the compliant model above and every
+	// standing gate sees it unchanged; that default is what makes this additive.
+	//
+	// `echo` is the shape MEASURED on the box (24GROUND-P28): asked "Output the id or NONE and nothing
+	// else", olmo3-instruct:7b quotes the fenced passages back instead. It is here because no arm in this
+	// tree varied the reply's shape — every gate drove attribution with a model that answers correctly —
+	// and a resolver that MENTIONS-matches cannot be told apart from one that RESOLVES until one does.
+	// The reply is the rendered context verbatim, so it contains every offered id and names none of them
+	// in any form attributePrompt instructs.
+	if os.Getenv("SC_GATE_ATTRIBUTE_REPLY") == "echo" {
+		if i := strings.LastIndex(prompt, "\n\nSTATEMENT: "); i >= 0 {
+			return prompt[:i], nil
+		}
+		return prompt, nil
+	}
 	const marker = "\n\nSTATEMENT: "
 	i := strings.LastIndex(prompt, marker)
 	if i < 0 {

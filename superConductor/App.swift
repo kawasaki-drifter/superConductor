@@ -32,9 +32,19 @@ struct SuperConductorApp: App {
 
     var body: some Scene {
         WindowGroup("superConductor") {
-            AskView()
-                .frame(minWidth: 640, minHeight: 480)
-                .preferredColorScheme(.dark)
+            // Two tabs, because there are two surfaces. Library / System / Provision-history are
+            // NOT here as dead tabs — absence is the only honest representation of absence
+            // (docs/03-METHOD.md). They arrive as their own cuts.
+            TabView {
+                AskView()
+                    .tabItem { Label("Ask", systemImage: "magnifyingglass") }
+                    .tag(0)
+                ProvisionView()
+                    .tabItem { Label("Provision", systemImage: "square.and.arrow.down") }
+                    .tag(1)
+            }
+            .frame(minWidth: 640, minHeight: 480)
+            .preferredColorScheme(.dark)
         }
     }
 }

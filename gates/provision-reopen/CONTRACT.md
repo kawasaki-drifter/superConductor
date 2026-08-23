@@ -55,6 +55,7 @@ purely additive: after the existing staging write / file rename, the served snap
 | **G-REOPEN-e** | `gate` | **a corpus reopen does not destroy the append-only record** (added post-freeze — see change-log 2026-07-28). After N authenticated record rows exist on a sealed mission, an online corpus reopen either PRESERVES them (N rows + anchor survive, `VerifyRecord` still attests) OR REFUSES the reopen (fail-closed). Observes the RECORD (`ReopenCorpus` → `Query`/`VerifyRecord`), **not** the corpus — the seam no frozen gate looked at. |
 | **G-REOPEN-f** | `gate` | **a FAILED sealed reopen leaves the served store intact and serving** (added post-freeze — see change-log 2026-07-28). Forcing a reopen to fail in its write/open window (corrupt staging corpus, standing in for ENOSPC) must leave the served store answering the prior snapshot — never a closed-handle error. Observes the served store AFTER a forced failure, which `G-REOPEN-c`/`-d` (happy path only) do not. |
 | **G-REOPEN-g** | `gate` | **the UNSEALED reopen carries the append-only record too** (added at acceptance — see change-log 2026-07-28 #2). After N record rows exist on the served (unsealed) store, `knowledge.ReopenUnsealed` onto a freshly-ingested corpus either PRESERVES them or REFUSES fail-closed. HOST-INDEPENDENT (plain `knowledge.Open`, no hdiutil), so it observes the unsealed `carryRecord` seam on EVERY host — the seam `G-REOPEN-e` (sealed, hdiutil-gated) and `G-REOPEN-c` (livegate, reads the corpus not the record) both miss. |
+| **G-REOPEN-h** | `gate` | **two sequential reopens at DISTINCT staging paths preserve the schema** (added post-freeze — see change-log 2026-08-23). A corpus is written at a staging path, promoted by `os.Rename` to THIS ingest's served path, and reopened onto — twice, at distinct served paths. The final served store must have a READABLE SCHEMA and carry the whole record (N+M rows). Observes the SECOND ingest, which `G-REOPEN-e`/`-f`/`-g` (all single-reopen) never reach: the fix rests on `newStagePath()` naming a unique file per ingest, and `cmd/scd/provision_stage_path_test.go` pins that naming invariant without ever exercising the cycle it protects (two renames, two reopens, WAL accounting). |
 
 ### What a defect this gate must SEE looks like
 
@@ -129,3 +130,17 @@ purely additive: after the existing staging write / file rename, the served snap
   is called only on the sealed path (`cmd/scd/provision.go`), so an unsealed mission has no anchor to lose;
   `ReopenUnsealed` correctly carries rows without an anchor (the record-anchor MAC is a sealed-mission
   construct — `services/knowledge/store.go` "nil = structural-only").
+
+- **2026-08-23 — added `G-REOPEN-h` post-freeze (the SECOND ingest).** A second `POST /v1/provision/ingest`
+  destroyed the served record: the staging corpus was named by a CONSTANT, so the second promotion renamed
+  over the file the live store still had open, orphaning that store's WAL onto a different database. The fix
+  is `(*server).newStagePath()` naming a unique file per ingest (`cmd/scd/provision_ingest.go`). Every gate
+  a–g performs at most ONE reopen, so none of them can see a defect that only exists on the second, and the
+  unit test that DOES cover the fix (`cmd/scd/provision_stage_path_test.go`) pins the naming invariant
+  without exercising the cycle the invariant protects — two renames, two reopens, WAL accounting. `G-REOPEN-h`
+  drives that cycle against `knowledge.Open`/`knowledge.ReopenUnsealed` directly (host-independent, no
+  hdiutil, no sealed scratch) and observes the EFFECT on the final served store: a readable schema and all
+  N+M record rows. Measured at acceptance: the mutant
+  (`gates/provision-reopen/mutants/g-reopen-h-fixed-staging-path`) collapses the three distinct served paths
+  to one and the gate goes RED on the appliance's own unreadable-image refusal (24SPILL-P38) — the schema is
+  gone before the second reopen is even reached.

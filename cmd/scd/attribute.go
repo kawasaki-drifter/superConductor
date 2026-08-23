@@ -106,35 +106,11 @@ func (e *verbEngine) attributeOne(ctx context.Context, model agent.Model, claim 
 		return "", false // unparseable or out-of-range — no fabrication
 	}
 	return admitted[n-1].ID, true
-	// THE ACCEPTANCE RULE IS grounding.ResolveCitation's, AND IT IS NOT RESTATED HERE (24GROUND-P28).
-	//
-	// This loop used to be a second, private copy of that rule with a similarity match bolted on:
-	//
-	//	for _, id := range ids {
-	//		if ans == id || ans == grounding.CiteLabel(id) || strings.Contains(ans, id) { return id, true }
-	//	}
-	//
-	// It iterated the OFFERED order and asked whether the reply MENTIONED each id, so a reply that quoted
-	// the fenced context back contained every id and the loop returned ids[0] — a value chosen by
-	// RETRIEVAL ORDER, not by the model. MEASURED against the shipped bundle and olmo3-instruct:7b: asked
-	// "Output the id or NONE and nothing else", the model echoed the passages in 3 of 6 samples; on the
-	// reply whose text names the THIRD id first, the loop returned the FIRST. Handing that product-chosen
-	// id to the veto with a claim the chunk does back attaches the citation and stamps `measured` on a
-	// source the model never named — the docs/00 §2 laundering this file's own comment says cannot happen.
-	//
-	// ResolveCitation is the acceptance half of CiteLabel and the ONE home of that rule. It takes the two
-	// forms attributePrompt actually instructs (the bare id, the [id] label), tolerates surrounding
-	// whitespace, admits NO similarity/prefix/fuzzy match, and REFUSES when a reply designates more than
-	// one known chunk — its own comment names a fuzzy match "a fabricated source wearing the costume of a
-	// fix", and 24GROUND-P3 is the same defect in the same shape one house over. A rule with two copies
-	// has no home; it has two houses that disagree, and this was the one that disagreed.
-	//
-	// So an echoed context now resolves to NOTHING and the claim stays honestly uncited.
-	known := make(grounding.KnownSet, len(ids))
-	for _, id := range ids {
-		known[id] = true
-	}
-	return grounding.ResolveCitation(ans, known)
+	// NOTE (24GROUND-P28): the old mentions-match loop (strings.Contains) was removed here — it returned
+	// ids[0] by retrieval order when the model echoed the context. A ResolveCitation block replaced it
+	// (9dfc10eef), then 5a203edf1 changed to numbered refs + strconv.Atoi, making ResolveCitation
+	// unreachable. The dead block has been removed; the property (no laundering on echo) still holds
+	// because strconv.Atoi fails on echoed passage text and returns ("", false).
 }
 
 // The VETO — "does the chunk actually back this claim" — now lives in api/grounding.ChunkBacksClaim, its

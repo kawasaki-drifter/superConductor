@@ -1,29 +1,24 @@
 #!/usr/bin/env sh
-# MUTANT (G-ATTR-a) — attributeOne stops RESOLVING the reply through the one acceptance rule and goes back
-# to MENTIONS-matching a second, private copy of it: iterate the OFFERED ids and take the first one that
-# appears anywhere in the reply text. This is the code as it shipped, and it is the tidy-looking move —
-# three cheap string tests inline, no import of the grounding perimeter, "and it accepts more replies".
+# MUTANT (G-ATTR-a) — attributeOne fails OPEN on unparseable replies instead of failing
+# closed (returning "", false). When the model echoes the fenced context back rather than
+# a number, strconv.Atoi fails. Under the correct code that silences the echo; under this
+# mutant it defaults to admitted[0] — the first chunk by retrieval order, chosen by the
+# PRODUCT, not by the model. This is the same laundering as the original mentions-match:
+# provenance nobody asserted (24GROUND-P28, docs/00-PRODUCT.md §2).
 #
-# It accepts more replies by ceasing to ask WHO chose the id. A reply that quotes the fenced context back
-# contains EVERY offered id, so the loop returns ids[0] — decided by retrieval order, not by the model.
-# Hand that product-chosen id to the veto with a claim the chunk genuinely backs and the citation attaches
-# and the class becomes `measured`: provenance nobody asserted (24GROUND-P28, docs/00-PRODUCT.md:47/:50).
-#
-# G-ATTR-a must go RED: under SC_GATE_ATTRIBUTE_REPLY=echo the door-2 claims come back cited.
-# G-ATTR-b must stay GREEN: a compliant bare-id reply resolves the same either way, which is what makes
-# this mutant a test of the ECHO axis and not of attribution in general.
+# G-ATTR-a must go RED: under SC_GATE_ATTRIBUTE_REPLY=echo the echo is now admitted as a
+# citation of admitted[0], so the claim comes back class=measured with a product-chosen id.
+# G-ATTR-b must stay GREEN: a compliant "1" parses as n=1 → admitted[0] is the framed
+# claim's home chunk, so the citation and class are correct. The property tested is the
+# ECHO axis, not attribution in general.
 set -eu
 
-perl -0pi -e 's{\tknown := make\(grounding\.KnownSet, len\(ids\)\).*?\treturn grounding\.ResolveCitation\(ans, known\)}{\tfor _, id := range ids \{\n\t\tif ans == id || ans == grounding.CiteLabel(id) || strings.Contains(ans, id) \{\n\t\t\treturn id, true\n\t\t\}\n\t\}\n\treturn "", false}s' \
+perl -0pi -e 's{\tn, err := strconv\.Atoi\(ans\)\n\tif err != nil \|\| n < 1 \|\| n > len\(admitted\) \{\n\t\treturn "", false // unparseable or out-of-range.*?\n\t\}}{\tn, err := strconv.Atoi(ans)\n\tif err != nil {\n\t\tn = 1 // MUTANT: fail-open — any reply (including an echo) cites admitted[0]\n\t}\n\tif n < 1 || n > len(admitted) {\n\t\tn = 1\n\t}}s' \
     cmd/scd/attribute.go
 
-# Verify against CODE: the one-home call must be gone and the mentions-match in its place.
-if grep -qF 'grounding.ResolveCitation(ans, known)' cmd/scd/attribute.go; then
-    echo "gattr-a-mentions-any-offered-id: mutation did not apply — ResolveCitation is still called" >&2
-    exit 1
-fi
-if ! grep -qF 'strings.Contains(ans, id)' cmd/scd/attribute.go; then
-    echo "gattr-a-mentions-any-offered-id: mutation did not apply — no mentions-match found" >&2
+# Verify the mutation landed.
+if ! grep -qF 'MUTANT: fail-open' cmd/scd/attribute.go; then
+    echo "gattr-a-mentions-any-offered-id: mutation did not apply" >&2
     exit 1
 fi
 exit 0

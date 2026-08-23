@@ -1988,3 +1988,62 @@ Look at `provisionSealedStore` and `provisionDEKWithSE` for the SE key operation
 - The boot sweep (24STAGE-P1) runs at startup and shreds the staging dir — that's correct
   and must stay. Gap A/B make the corpus survive BECAUSE it's been re-encrypted into store.db
   BEFORE the next boot, not by bypassing the sweep.
+
+---
+
+### DONE 2026-08-23 — Gap A closed the arc. **Gap B was NOT built, and must not be.**
+
+**Gap A — `b4e25bd26`.** Custody determination moved above the branch; condition is now
+`*missionKeyFile != "" || effectiveSECustody`. Measured on the notarised bundle with no
+`-mission-key-file` anywhere:
+
+    scd: DEK custody — explicit -se-custody: Secure-Enclave custody
+    scd: mission "default" provisioned — store SEALED at rest (24WIRE-P1)
+
+**Gap B is unnecessary — measured, not argued.** Its premise is *"on SUBSEQUENT boots scd falls
+through to the cold open"*. That was true ONLY because of Gap A's wrong condition. `provisionSealedStore`
+in SE mode calls `provisionDEKWithSE`, which selects FirstProvision vs Reopen through
+`dekblob.Inspect` and **already unwraps the stored DEK on the reopen branch**; `knowledge.OpenSealed`
+opens an existing sealed store or creates one. Once Gap A makes the sealed branch the one taken on
+EVERY boot, the subsequent-boot case is already handled. All five acceptance criteria pass with Gap A
+alone.
+
+**And Gap B as specified would re-introduce a retired defect.** Its sketch selects the reopen with
+`if _, statErr := os.Stat(dekPath); statErr == nil`. That is the exact shape `provisionDEKWithSE`'s own
+comment records as removed for **`24PROV-P4`**: *"reopen selected by 'the read succeeded', which answers
+'I could not read it' as 'there is no mission' and mints a fresh random DEK over a provisioned one."*
+`dekblob.Inspect` exists to replace that stat-based selection. A second `reopenSealedStore()` would also
+be a second house for the unwrap rule — the shape `24GROUND-P28` was filed against this same day.
+
+### Acceptance, measured
+
+| # | criterion | result |
+|---|---|---|
+| 1 | first boot logs `store SEALED`, no key-file flag | **MET** — plus `store.db.dek` (SE-wrapped DEK, 0600) created |
+| 2 | provision a corpus, `/v1/library` shows it | **MET** — 2 chunks (`pumps.pdf`, `notes.txt`); staging shredded immediately by the sealed reopen |
+| 3 | a claim returns `class=MEASURED` | **MET** — *"The replacement pump is rated to 1200 revolutions per minute"*, cited `cf8ea1ade0ee…` |
+| 4 | **`launchctl kickstart -k`, corpus survives, still MEASURED** | **MET** — `store.db` written as ciphertext (73981 B) on shutdown; after restart `/v1/library` still 2 chunks and the same question still `measured`. **Repeated a SECOND cycle** with a different question (`notes.txt`) — also `measured`. |
+| 5 | citations 0, G0.9 ok | **MET** — and tripwire GREEN |
+
+### MIGRATION HAZARD — measured, not in the task text, and it will bite every field box
+
+`dekblob.Inspect` refuses store-present-with-blob-absent as `errMissionLost`: *"a missing blob beside a
+live store is evidence of loss, not of newness."* That is correct and must stay — but it is exactly the
+state of any box already running an **unsealed** `store.db`. After Gap A such a box `log.Fatalf`s on every
+boot and KeepAlive-thrashes under superd.
+
+This box's pre-existing unsealed store (6 record rows, 0 corpus chunks) was backed up and moved to
+`store.db.unsealed-preSE` before launch. **Field setup docs need this step**, beside the
+`pip3 install pypdf` prerequisite.
+
+### Owed, found while doing this — NOT fixed here (gates/ is out of bounds for this task)
+
+**The `G-ATTR` mutant has ROTTED and its gate is now VACUOUS.** `5a203edf1` (numbered refs) rewrote
+`attributeOne` to `strconv.Atoi(ans)` → `admitted[n-1].ID` and left the `24GROUND-P28`
+`grounding.ResolveCitation` block **stranded below a `return`**, together with a comment block describing
+an acceptance rule that no longer runs (`go vet`: `cmd/scd/attribute.go:133:2: unreachable code`).
+Measured: `--verify-applies` says the mutant still applies, but
+`--apply` reports **`GREEN … the gate is VACUOUS`** — it now mutates dead code. `G-ATTR-a` still passes
+(an echo fails `Atoi`, so the property holds) but it is certified by nothing. Two things are owed: the
+dead block in `cmd/scd/attribute.go` should go, and the mutant needs to target the live resolver —
+the second is the reviewer's pen.

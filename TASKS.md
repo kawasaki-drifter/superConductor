@@ -2047,3 +2047,52 @@ Measured: `--verify-applies` says the mutant still applies, but
 (an echo fails `Atoi`, so the property holds) but it is certified by nothing. Two things are owed: the
 dead block in `cmd/scd/attribute.go` should go, and the mutant needs to target the live resolver —
 the second is the reviewer's pen.
+
+---
+
+## ACTIVE — Rebuild bundle with roster injection + self-knowledge corpus ingest
+
+**What's new** (commits a051c5946, 88a3b3727):
+- `cmd/scd/verbs.go`: active model name/tier/capability appended to every ask + report prompt
+- `docs/05-REPO.md`: field box-setup prerequisites documented
+
+**Steps:**
+
+1. Build Release:
+   ```bash
+   xcodebuild -project superConductor.xcodeproj -scheme superConductor -configuration Release
+   ```
+
+2. Stop agents, replace, notarise, staple (same sequence as before):
+   ```bash
+   launchctl bootout gui/$(id -u) /Applications/superConductor.app/Contents/Library/LaunchAgents/com.superconductor.superd.plist 2>/dev/null
+   launchctl bootout gui/$(id -u) /Applications/superConductor.app/Contents/Library/LaunchAgents/com.superconductor.recovery.plist 2>/dev/null
+   pkill -x superConductor 2>/dev/null; sleep 2
+   rm -rf /Applications/superConductor.app
+   cp -R "$(find ~/Library/Developer/Xcode/DerivedData -name superConductor.app -path '*/Release/*' | head -1)" /Applications/
+   ditto -c -k --keepParent /Applications/superConductor.app /tmp/sc-roster.zip
+   xcrun notarytool submit /tmp/sc-roster.zip --team-id 2Y3P7V649D --keychain-profile superconductor --wait
+   xcrun stapler staple /Applications/superConductor.app
+   open /Applications/superConductor.app
+   ```
+
+3. Warm the embed model:
+   ```bash
+   curl -s http://127.0.0.1:11434/api/generate \
+     -d '{"model":"nomic-embed-text","keep_alive":-1,"stream":false,"prompt":""}' > /dev/null
+   ```
+
+4. Ingest the self-knowledge corpus via the Provision tab:
+   - Select the `docs/` directory from the repo (`/Users/dave/code/ai-root/superConductor/docs/`)
+   - Hit Ingest, then Go Dark
+
+5. Verify self-knowledge:
+   - Ask: "What model are you using?"
+     Expected: mentions `olmo3-instruct:7b` and `T1` — from the roster injection (no corpus needed)
+   - Ask: "How does the grounding veto work?"
+     Expected: at least one `class=MEASURED` claim citing a docs/ chunk
+   - Ask: "What happens when Zeroize is triggered?"
+     Expected: cited answer about SE key deletion and corpus shred
+
+**Acceptance:** both roster questions and at least one grounding-veto question return correct,
+cited answers. Citations violations=0, G0.9 ok. Commit.

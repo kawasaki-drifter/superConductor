@@ -653,21 +653,31 @@ func main() {
 	// why a sealed mission gets no command rather than one that cannot work).
 	recordRepairStore := ""
 	storePath := filepath.Join(*runDir, "store.db")
-	if *missionKeyFile != "" {
+	// SE custody is the shipped DEFAULT (24WIRE-P1 part 2): unless -se-custody was set explicitly, a
+	// signed bundle claiming the keychain entitlement gets Secure-Enclave custody and a dev binary gets
+	// the PBKDF2 interim. ClaimsKeychainEntitlement reads our OWN signing info — no keychain request, so
+	// no AMFI SIGKILL. The choice is logged; it is never silent (provisionSealedStore then makes an
+	// SE request MANDATORY, gates/L2.3 g-l23j — no PBKDF2 fallback).
+	//
+	// IT IS DETERMINED BEFORE THE BRANCH BECAUSE IT IS PART OF THE BRANCH CONDITION (24WIRE-P1 gap A).
+	// The sealed path used to be entered on `*missionKeyFile != ""` alone, and that gate is WRONG for SE:
+	// in SE mode provisionSealedStore does not read the key file at all — the SE key is the root of trust
+	// (provision.go, "keyFile is not read in this mode"). So a signed bundle launched with --se-custody
+	// and no -mission-key-file fell through to the COLD open and served an unsealed store, which is the
+	// one state SE custody exists to prevent: the operator provisions a corpus, and the boot sweep
+	// (24STAGE-P1) takes it on the next restart because nothing was ever encrypted into store.db.
+	seCustodyExplicit := false
+	flag.Visit(func(f *flag.Flag) {
+		if f.Name == "se-custody" {
+			seCustodyExplicit = true
+		}
+	})
+	claims, claimErr := seal.ClaimsKeychainEntitlement()
+	effectiveSECustody, custodyReason := seal.ChooseSECustody(seCustodyExplicit, *seCustody, claims, claimErr)
+	// Enter the sealed path on EITHER trigger: operator-supplied key material, or SE custody being active.
+	// In SE mode *missionKeyFile is passed through unread, so "" is safe.
+	if *missionKeyFile != "" || effectiveSECustody {
 		var perr error
-		// SE custody is the shipped DEFAULT (24WIRE-P1 part 2): unless -se-custody was set explicitly, a
-		// signed bundle claiming the keychain entitlement gets Secure-Enclave custody and a dev binary gets
-		// the PBKDF2 interim. ClaimsKeychainEntitlement reads our OWN signing info — no keychain request, so
-		// no AMFI SIGKILL. The choice is logged; it is never silent (provisionSealedStore then makes an
-		// SE request MANDATORY, gates/L2.3 g-l23j — no PBKDF2 fallback).
-		seCustodyExplicit := false
-		flag.Visit(func(f *flag.Flag) {
-			if f.Name == "se-custody" {
-				seCustodyExplicit = true
-			}
-		})
-		claims, claimErr := seal.ClaimsKeychainEntitlement()
-		effectiveSECustody, custodyReason := seal.ChooseSECustody(seCustodyExplicit, *seCustody, claims, claimErr)
 		log.Printf("scd: DEK custody — %s", custodyReason)
 		// Silent-brick observability: an expired provisioning profile makes SE custody fail catastrophically
 		// on an air-gapped box. We cannot prevent every failure, but we turn it from silent into diagnosed —

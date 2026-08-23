@@ -75,6 +75,36 @@ var supportCases = []supportCase{
 		claim: "Relief valve B opens at 300 psi under load.",
 		backs: false,
 	},
+	// --- G-SUP-e/f/g/h: MULTI-FACT PARAGRAPH (24GROUND-P9, HIGH, prover pass 132).
+	// The chunker splits on blank-line paragraph boundaries, so a real corpus chunk is
+	// often two or more sentences. Under a bag-of-tokens veto, a claim recombining two
+	// facts of one paragraph passes — both values appear in the token bag. Added at
+	// ACCEPTANCE (G-SUP was authored at prover pass 127, P9 filed at 132). The existing
+	// admits-everything mutant covers these arms: return true admits cross-fact slips.
+	{
+		name:  "cross_fact_A_gets_B_value",
+		chunk: "Valve A opens at 300 psi. Valve B opens at 500 psi.",
+		claim: "Valve A opens at 500 psi.",
+		backs: false,
+	},
+	{
+		name:  "cross_fact_B_gets_A_value",
+		chunk: "Valve A opens at 300 psi. Valve B opens at 500 psi.",
+		claim: "Valve B opens at 300 psi.",
+		backs: false,
+	},
+	{
+		name:  "cross_fact_genuine_control",
+		chunk: "Valve A opens at 300 psi. Valve B opens at 500 psi.",
+		claim: "Valve A opens at 300 psi.",
+		backs: true,
+	},
+	{
+		name:  "borrowed_polarity",
+		chunk: "Valve A will open at 300 psi. Valve B will not open at 300 psi.",
+		claim: "Valve A will not open at 300 psi.",
+		backs: false,
+	},
 	// --- G-SUP-d: INVERTED RELATION. Same tokens, the relation reversed — the chunk states the opposite
 	// ordering to the claim.
 	{
@@ -121,9 +151,9 @@ func TestGSUP_ChunkMustActuallyBackTheClaim(t *testing.T) {
 
 	// NON-VACUITY. The case set must be the one the finding measured — if it shrinks, the gate observes less
 	// than it claims. Six cases: two controls, four contradictions.
-	if len(supportCases) != 6 {
-		t.Fatalf("G-SUP FIXTURE: %d cases, want 6 (2 controls + 4 contradictions). The finding's measured\n"+
-			"set must not be quietly narrowed.", len(supportCases))
+	if len(supportCases) != 10 {
+		t.Fatalf("G-SUP FIXTURE: %d cases, want 10 (3 controls + 7 contradictions). The findings'\n"+
+			"measured sets (24GROUND-P4 + 24GROUND-P9) must not be quietly narrowed.", len(supportCases))
 	}
 	if t.Failed() {
 		t.Logf("summary: %d contradiction(s) admitted as backed, %d supported claim(s) refused",

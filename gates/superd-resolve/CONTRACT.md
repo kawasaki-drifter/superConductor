@@ -111,6 +111,14 @@ setting one must not require the other, and overriding **only** the run dir must
 then overrides `RunDir` afterwards breaks the rendezvous **under exactly the configuration dev uses**;
 that is Finding B's second half re-created one layer down. Gated: **G-SRES-f**.
 
+`SUPERD_TARGET_ARGV` (added 2026-08-23, change log row 6) is the **additive** third override: the same target
+command as a **LIST**, elements separated by ASCII US (`0x1f`), and it **wins over `SUPERD_TARGET_CMD` when both are
+set** because only it is unambiguous. `SUPERD_TARGET_CMD` is whitespace-split and therefore **cannot carry a path
+containing a space** — a fact that was inert only while the App Sandbox blocked the shell's `launchctl setenv`, and
+that became live the day the sandbox was dropped (`docs/00-PRODUCT.md` §6, 2026-08-23). Its parsing is **unchanged**:
+`scripts/run.sh` and the `gates/superd` family drive superd through it and must keep passing byte-identically.
+Gated: **G-SRES-h2**.
+
 `SUPERD_TICK`, `SUPERD_HYST_N`, `SUPERD_HYST_WINDOW` are **not** install-location-specific — they stay in
 the committed plist and are out of this unit's scope.
 
@@ -128,6 +136,7 @@ the committed plist and are out of this unit's scope.
 | **G-SRES-f** | **A PARTIAL override keeps the rendezvous.** Inside a bundle with **only** `SUPERD_RUN_DIR` set: the nested target is still resolved and spawned, superd's flight record is in the **overridden** dir, and the child's `--run-dir` is the **overridden** dir. Compose-then-override is RED here. |
 | **G-SRES-g** | **The committed superd LaunchAgent plist carries no install-location-specific configuration.** `BundleProgram` stays bundle-**relative**; no `SUPERD_TARGET_CMD` / `SUPERD_RUN_DIR` entry; no absolute machine path anywhere in the **non-comment** body. Green at authoring time **by design**: its job is to forbid the cheapest-green alternative — baking the paths into the artefact, which "solves" Q3 while re-breaking the path-agnosticism that makes a committed plist honestly governed. Carries its own **negative control** (the scanner is run over a synthesized violating plist and must flag it), because a scanner that flags nothing passes everything. Comments are **stripped before scanning**: the live plist's comment mentions both variable names, and a check fooled by a comment is `docs/04` #5, already committed once in this project's own mutants. |
 | **G-SRES-h** | **A bundle path containing a space is supervised correctly.** The nested target runs and its `--run-dir` is intact — no shell word-splitting anywhere on the derived path. |
+| **G-SRES-h2** | **The `SUPERD_TARGET_ARGV` OVERRIDE carries a space-bearing path intact.** Added 2026-08-23 (change log row 6). superd is handed a list — binary path, `--run-dir`, `--provision-staging-dir`, `--se-custody`, separated by ASCII US (`0x1f`) — in which the binary path, the run dir and the staging dir each contain a **space**. RED unless the child really ran, `--run-dir` arrived **byte-identical**, the flags *after* the space-bearing value are still present, and the **fragment** (each path cut at its first space) appears **nowhere** in the child's argv. (h) covers the DERIVED argv; this covers the INJECTED one, which is the branch the 2026-08-23 measurement broke on. |
 | **G-SRES-i** | **The seam derives the frozen layout, and refuses rather than guesses.** Direct on `bundlepath.Resolve`: correct `RunDir` + `Target` for a bundle-shaped exec path; `errors.Is(err, ErrNotBundled)` for a non-bundle path **and** for a bundle-shaped path whose nested `scd` is absent. This is the **signature pin** (`gates/README.md`: the gate imports the real package, so drift does not compile, and a gate that does not compile is red). It is secondary — a correct `Resolve` that superd never calls is green here and RED at (a), (b), (c). |
 
 **What each gate cannot see, and where that is covered:** (a)/(c)/(h) prove *which* executable is spawned
@@ -190,6 +199,8 @@ text standing in for behaviour, and its limit is stated below.
 Every mutant this section pre-registered was written, plus two the pre-registration did not name (G-SRES-e
 and G-SRES-i had no mutant of their own, which would have left two of nine gates certified by nothing).
 **10/10 RED, `--apply-all gates/superd-resolve`.** Each gate in the unit has at least one.
+**RE-MEASURED 2026-08-23 with `gsres-h-argv-word-split` added: 11/11 RED, same command, each GREEN before its
+mutation.** The 10/10 above is the 2026-07-28 record and is left as it was measured.
 
 | mutant | gate that must red | the defect, in one line |
 |---|---|---|
@@ -203,15 +214,19 @@ and G-SRES-i had no mutant of their own, which would have left two of nine gates
 | `gsres-g-plist-absolute-program` | G-SRES-g | bake an absolute `Program` path into the committed plist |
 | `gsres-h-shell-string-join` | G-SRES-h | flatten the argv through a shell string and re-split |
 | `gsres-i-shape-is-evidence` | G-SRES-i | accept a bundle-shaped path whose nested helper is absent |
+| `gsres-h-argv-word-split` | G-SRES-h2 | parse `SUPERD_TARGET_ARGV` with `strings.Fields` |
 
 ## Change log
 
 *Created 2026-07-28. `docs/06-AUDIT.md` §3 makes this table the only legitimate path to reopening a frozen
 gate. An empty table is the honest state.*
 
-**No gate ASSERTION was changed by any row below. Rows 1–3 correct contract prose (two of them my own
+**Rows 1–5 changed no gate ASSERTION. Rows 1–3 correct contract prose (two of them my own
 measured-false claims); row 4 corrects the same stale justification where it is quoted inside two gate
-failure MESSAGES. The mutant pass was re-run afterwards and is still 10/10 RED.**
+failure MESSAGES. The mutant pass was re-run afterwards and is still 10/10 RED. ROW 6 IS THE FIRST ROW THAT
+ADDS ONE — a new arm, G-SRES-h2, on a branch of the seam that had no coverage. It is purely ADDITIVE: every
+assertion, fixture, decoy and failure message of G-SRES-a … G-SRES-i is byte-identical, and the unit's mutant
+pass was re-run whole afterwards (11/11 RED).**
 
 | Date | Change | Reason |
 |---|---|---|
@@ -220,6 +235,7 @@ failure MESSAGES. The mutant pass was re-run afterwards and is still 10/10 RED.*
 | 2026-07-28 | **3. The `RunDir`/`Target` byte-identity claims and `H-sres-appsupport` corrected: they are MEASURED FALSE, and false NOW, not one platform release away.** The derivation itself is unchanged. | Prover measurement `24BUNDLE-P1`: the shell is app-sandboxed, and the sandbox redirects `HOME`, so `Anchors.swift` resolves inside the container. My contract asserted an agreement it never gated (G-SRES-i compares a Go value to a Go literal — a tautology with respect to a cross-language claim) and dated the risk to the future. Leaving a measured-false claim in a frozen contract is the "comment asserts a property the code lacks" shape this project reds on. Correcting it forecloses no remedy; the remedy is a design decision the operator owns. |
 | 2026-07-28 | **4. Four PROSE strings in `g_sres_test.go` corrected** — G-SRES-b's and G-SRES-i's failure messages no longer justify themselves by "byte-identical to `Anchors.swift`'s runDir" (row 3), and G-SRES-e's comment + message no longer name `scripts/run.sh` as an override driver (row 2). **Every assertion, fixture and decoy is byte-identical.** | The assertions are correct and stay exactly as frozen; what was wrong was the *justification* they stated. A gate that explains itself with a measured-false sentence teaches the next reader the wrong invariant, and G-SRES-i in particular needed to say out loud what it does NOT prove — it compares a Go value to a Go literal, which is no evidence at all about the Swift side. Re-certified by a full `--apply-all` re-run after the edit. |
 | 2026-07-28 | **5. Rows 2 and 3 are declared MECHANICALLY, in the `gates/retraction` convention.** No prose in this contract changed; three directives were appended below. | `OPEN-FINDINGS` **24SRES-P2**, measured: rows 3 and 4 swept the retracted claims out of the contract and the gate strings, and all three survive verbatim in `core/bundlepath/bundlepath.go:55,61,88`. The sweep stopped at the boundary of the artefacts the reviewer owns, and nothing observed that it had. `gates/retraction/G-RET-a` now does, and is **RED on this unit today** — the remaining sweep is `core/bundlepath/bundlepath.go`, which is the builder's file, not mine. |
+| 2026-08-23 | **6. G-SRES-h2 added: `SUPERD_TARGET_ARGV` with a space-bearing run dir.** The override branch (introduced 2026-08-23 to fix the measured word-split defect) had no gate coverage. Arm: `SUPERD_TARGET_ARGV` with a path containing a space → all argv elements arrive at the child intact; certifying mutant `gsres-h-argv-word-split` (`strings.Fields` replaces the separator-split) makes the gate RED. This is the measurement the `loadConfig` comment cites. Also declared here, because nothing else in this file would say them: the new row in **The gates**, the new `SUPERD_TARGET_ARGV` paragraph in **Overrides**, and the new row in the **Mutants** table. | **G-SRES-h** proves the DERIVED argv survives a space — it is a `[]string` and never becomes a shell word — and says nothing about the INJECTED one. MEASURED on the box 2026-08-23 from the shipped bundle: with the whitespace-split `SUPERD_TARGET_CMD`, `--run-dir` arrived as the fragment `/Users/dave/Library/Application`, `flag.Parse` stopped at the next element, both trailing flags were never parsed, and scd died six times on `mkdir …/Application: not a directory` while superd escalated. It failed LOUDLY only because an unrelated file occupied that path; on a clean box scd creates `~/Library/Application/` and serves the appliance out of the wrong directory in silence — the Finding-B shape via configuration. A branch whose defect has already been measured on real hardware and is certified by nothing is the exact state `docs/06-AUDIT.md` §3 exists to reopen a frozen unit for. |
 
 ## Retractions — machine-readable (`gates/retraction/CONTRACT.md`)
 

@@ -509,3 +509,169 @@ it should not be invented here:
   field box needs those libraries.
 
 That trade — bundle size against provenance — is the operator's call.
+
+---
+
+## ACTIVE — Fix TestP48bControls_ASeamedStrandCannotSpeakForTheEngine (reviewer-prescribed fixture repair)
+
+**Root cause.** The fixture built its engine error as `fmt.Errorf("...: %s (11)", engineImageSentences[0])` —
+an ordinary `*errors.errorString` whose `.Error()` CONTAINS an engine sentence but whose chain contains NO
+`*sqlite.Error`. Since `speaksForTheEngine` was changed to type-based (`errors.As(err, &sqlErr)`) for
+24SPILL-P46, CONTROL 1 now correctly returns false for this string-constructed error. The instrument is right;
+the fixture is stale.
+
+CONTROL 4 has the same staleness in the other direction: after seaming, `engineWordsWithheld.Unwrap()` exposes
+the original error, so `speaksForTheEngine(seamed)` returns true under the type-based instrument — but the
+law this probe is testing is about the **rendered text** (what the operator reads), not the type chain.
+`seamed.Error()` is the appliance's sentence, not the engine's. CONTROL 4's assertion was correct under the
+text-based instrument and is wrong under the type-based one. Same for CONTROLS 5 and 5b.
+
+**What to change in `services/knowledge/zz_p48b_manufacture_probe_test.go`:**
+
+1. **Add a `containsEngineText(s string) bool` helper** (package-private, in the test file) that checks
+   whether any member of `engineImageSentences` appears in the string `s`:
+
+   ```go
+   func containsEngineText(s string) bool {
+       for _, sent := range engineImageSentences {
+           if strings.Contains(s, sent) {
+               return true
+           }
+       }
+       return false
+   }
+   ```
+
+   Add `"strings"` to the import block if it is not already there.
+
+2. **Replace the `engine` fixture** (the very first line inside
+   `TestP48bControls_ASeamedStrandCannotSpeakForTheEngine`):
+
+   Old: `engine := fmt.Errorf("knowledge: read source anchor: %s (11)", engineImageSentences[0])`
+   New: `engine := buildEngineErr(t)` — `buildEngineErr` is defined in `zz_p48_sequencing_test.go` in the
+   same package; it returns a real `*sqlite.Error` (SQLITE_READONLY) from a live sqlite operation.
+
+3. **Fix CONTROL 4** — change from testing `speaksForTheEngine(seamed)` to testing `seamed.Error()` text,
+   and add a log explaining the type-chain behaviour:
+
+   Old block:
+   ```go
+   seamed := withheldEngineWords(roleRecord, engine)
+   if seamed == nil {
+       t.Fatalf("CONTROL 4 FAILED: withheldEngineWords returned nil for a non-nil engine error")
+   }
+   if speaksForTheEngine(seamed) {
+       t.Fatalf("CONTROL 4 FAILED: withheldEngineWords' REPLACEMENT still speaks for the engine — that is "+
+           "G-EWS-a's defect and the whole seam is a wrapper. Replacement text:\n%s", seamed.Error())
+   }
+   ```
+
+   New block:
+   ```go
+   seamed := withheldEngineWords(roleRecord, engine)
+   if seamed == nil {
+       t.Fatalf("CONTROL 4 FAILED: withheldEngineWords returned nil for a non-nil engine error")
+   }
+   if containsEngineText(seamed.Error()) {
+       t.Fatalf("CONTROL 4 FAILED: withheldEngineWords' REPLACEMENT .Error() still contains an engine "+
+           "sentence — what the operator reads still carries sqlite's words. Replacement text:\n%s", seamed.Error())
+   }
+   // NOTE: speaksForTheEngine(seamed) IS true under the type-based instrument — engineWordsWithheld.Unwrap()
+   // exposes the original *sqlite.Error for errors.Is/As callers. This is correct: Unwrap() preserves the
+   // chain for internal machinery; the law is that .Error() TEXT is silent, not that the type chain is.
+   t.Logf("NOTE: speaksForTheEngine(seamed)=%v — Unwrap() exposes the original *sqlite.Error. "+
+       "The law holds against .Error() text (which is the appliance's sentence), not the type chain.",
+       speaksForTheEngine(seamed))
+   ```
+
+4. **Fix CONTROL 5** — same change from type-check to text-check:
+
+   Old: `if speaksForTheEngine(errors.Join(seamed, benign)) {`
+   New: `if containsEngineText(errors.Join(seamed, benign).Error()) {`
+
+   Update the Fatalf message accordingly (remove "spoke for the engine", say "rendered text contains engine sentence").
+
+5. **Fix CONTROL 5b** — same:
+
+   Old: `if speaksForTheEngine(fmt.Errorf("knowledge: reopen: the PRIOR working plaintext survived it at %q: %w", "/Volumes/sc-x/work.db", errors.Join(seamed, benign))) {`
+   New: wrap in a variable, check `.Error()`:
+   ```go
+   composed5b := fmt.Errorf("knowledge: reopen: the PRIOR working plaintext survived it at %q: %w",
+       "/Volumes/sc-x/work.db", errors.Join(seamed, benign))
+   if containsEngineText(composed5b.Error()) {
+   ```
+
+6. **Update the t.Logf at the bottom** — the line `"    speaksForTheEngine(withheldEngineWords(engine))  = FALSE  ⭐ the seam's output is silent\n"` should now read:
+   `"    containsEngineText(withheldEngineWords(engine).Error()) = FALSE ⭐ the seam's TEXT is silent\n"`
+   And add a note: `"    speaksForTheEngine(withheldEngineWords(engine))  = TRUE  (Unwrap exposes *sqlite.Error — expected)\n"`.
+
+**Verify:** `CGO_ENABLED=1 go test -count=1 -run TestP48bControls_ASeamedStrandCannotSpeakForTheEngine ./services/knowledge/ -v` must PASS.
+Confirm no new failures: `CGO_ENABLED=1 go test -count=1 ./services/knowledge/` — the four other pre-existing
+red tests (`TestP43Class`, `TestP43_`, `TestP48Controls`, `TestP48Domain`) must remain red and nothing new
+must appear. Integrity: citations violations=0, G0.9 ok. Commit.
+
+---
+
+## ACTIVE — Gate: two sequential reopens at distinct staging paths preserve the schema (gates/provision-reopen)
+
+**What this gates.** The second-provision/ingest fix rests on `newStagePath()` returning a unique filename per
+ingest. `provision_stage_path_test.go` pins the naming invariant but cannot exercise the full cycle — two
+renames, two reopens, WAL accounting. This gate exercises that cycle with `knowledge.Open` and
+`knowledge.ReopenUnsealed` directly, proving that two reopens at DISTINCT paths leave the final served store
+with a readable schema and a carried record. A mutant reverts the staging filename to a constant and shows the
+schema is destroyed.
+
+**File to create:** `gates/provision-reopen/g_reopen_h_distinct_staging_paths_test.go`
+**Package:** `package reopen` (same as other files in that directory)
+**Build tag:** `//go:build gate`
+
+**Test: `TestGReopenH_TwoIngestsAtDistinctPathsPreserveSchema`**
+
+The scenario models the EXACT sequence that bricked the appliance: a new corpus file is written at a temp
+path, promoted by `os.Rename` to the "served" path, and the store is reopened onto it. Twice. The key
+variable: whether the two promotions use DISTINCT target paths (correct) or the SAME target path (old bug).
+
+```
+Arm DISTINCT — what the fix produces:
+  path_served_1 = tmpdir/corpus-aaa.db
+  path_served_2 = tmpdir/corpus-bbb.db   ← different
+
+  1. Open store_old at path_served_1, write N record rows (N=3), close (folds WAL).
+  2. Build corpus_2: Open a fresh store at staging_2, close.
+  3. os.Rename(staging_2, path_served_2) — promote corpus_2 to the SERVED location for this ingest.
+  4. store_mid, err := knowledge.ReopenUnsealed(path_served_2, store_old)
+     → store_mid now serves corpus_2; store_old is closed (P50 fix).
+  5. Write M record rows to store_mid (M=2), close.
+  6. Build corpus_3: Open a fresh store at staging_3, close.
+  7. os.Rename(staging_3, path_served_3) — distinct third path.
+  8. store_new, err := knowledge.ReopenUnsealed(path_served_3, store_mid)
+     → store_new serves corpus_3; store_mid is closed.
+  9. Verify: store_new.Query(ctx, knowledge.Query{Limit: knowledge.MaxLimit}) returns N+M rows
+     and no error ("no such table: record" would mean schema is destroyed).
+  10. store_new.Close().
+
+The test FAILS if step 9 errors with "no such table" or similar.
+Non-vacuity: assert len(rows) == N+M and err == nil.
+```
+
+**Mutant file:** `gates/provision-reopen/mutants/g-reopen-h-fixed-staging-path.sh`
+
+The mutant replaces `knowledge.ReopenUnsealed(path_served_2, ...)` and `knowledge.ReopenUnsealed(path_served_3, ...)` with both using `path_served_1` (the SAME path). The simplest way to write this mutant: in the gate test, extract the two `path_served_*` values into a function `distinctPaths(dir) (string, string, string)`. The mutant replaces this function to return the same path three times:
+
+```bash
+# g-reopen-h-fixed-staging-path.sh
+# Mutant: both promoted staging files land at the same path (the old bug).
+# The test must go RED: after two renames to the same path, the WAL from the first
+# open leaks into the second database and the schema is destroyed.
+sed -i '' 's/corpus-bbb.db/corpus-aaa.db/g; s/corpus-ccc.db/corpus-aaa.db/g' \
+    gates/provision-reopen/g_reopen_h_distinct_staging_paths_test.go
+```
+
+(Adjust the sed pattern to match whatever unique strings are used for path_served_2 and path_served_3 in the
+actual test. The contract: after the mutant, `CGO_ENABLED=1 go test -tags gate -count=1 -run TestGReopenH ./gates/provision-reopen/` must FAIL with a message about schema corruption or "no such table: record".)
+
+**Verify:** Gate is GREEN without the mutant; add the mutant, run the gate, it goes RED; undo the mutant,
+gate GREEN again. Run the full `./gates/provision-reopen/` suite to confirm no regressions. Integrity:
+citations violations=0, G0.9 ok. Update `gates/provision-reopen/CONTRACT.md` change-log with a row for
+G-REOPEN-h (same pattern as existing change-log rows). Commit.
+

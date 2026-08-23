@@ -2157,3 +2157,100 @@ fail-closed, and the operator's only diagnostic is a withheld byte count. The re
 `_chunk` that splits an oversized paragraph rather than emitting it, and the bound must be measured
 against the embedder rather than assumed from characters. **It cannot be worked around by editing
 `docs/00` or `docs/01` — those are out of bounds, and the defect is the chunker's, not the documents'.**
+
+---
+
+## ACTIVE — 24INGEST-P1: add size bound to _chunk (builder lane)
+
+**Finding:** `_chunk()` in `ingestion/ingest.py` splits only on blank lines. A chunk exceeding
+`nomic-embed-text`'s context window causes Ollama to return HTTP 500, which the ingestor treats
+as fail-closed — the entire run aborts. The operator receives only a withheld byte count with no
+indication of which chunk failed. Affects any corpus with large tables, code blocks, or dense
+prose. Measured: docs/ fails on 2 of 370 chunks (the change-log tables in docs/00 and docs/01).
+
+**Measured boundary:** ~7040 chars is safe for table content, ~10200 for prose.
+**Safe limit:** 4500 chars (margin for both content types).
+
+**Fix — `ingestion/ingest.py` only.**
+
+Add a constant and a secondary split function:
+
+```python
+# Safe ceiling for nomic-embed-text across prose and table content.
+# Measured 2026-08-23: table rows at 7040 chars embed fine, 8800 chars fail (HTTP 500).
+# 4500 gives comfortable margin for both content types.
+_CHUNK_CHAR_LIMIT = 4_500
+
+def _split_oversized(text: str, abs_start: int) -> list[tuple[str, int, int]]:
+    """Split a paragraph that exceeds _CHUNK_CHAR_LIMIT using sentence → line → hard boundaries.
+
+    All offsets are absolute positions in the original document text (abs_start is the paragraph's
+    start in that text). Returns a list of (chunk_text, start, end) triples, same shape as _chunk.
+    """
+    def emit_segments(source: str, offset: int, limit: int) -> list[tuple[str, int, int]]:
+        segs: list[tuple[str, int, int]] = []
+        cur = ""
+        cur_off = offset
+        for part in re.split(r"(?<=[.!?])\s+", source):
+            if cur and len(cur) + len(part) + 1 > limit:
+                t = cur.rstrip()
+                if t:
+                    segs.append((t, cur_off, cur_off + len(t)))
+                cur_off += len(cur)
+                cur = part + " "
+            else:
+                cur += part + " "
+        t = cur.rstrip()
+        if t:
+            segs.append((t, cur_off, cur_off + len(t)))
+        return segs
+
+    # First pass: sentence boundaries
+    segs = emit_segments(text, abs_start, _CHUNK_CHAR_LIMIT)
+
+    # Second pass: line boundaries for any segment still too large (e.g. a table)
+    out: list[tuple[str, int, int]] = []
+    for seg_text, seg_start, seg_end in segs:
+        if len(seg_text) <= _CHUNK_CHAR_LIMIT:
+            out.append((seg_text, seg_start, seg_end))
+            continue
+        cur = ""
+        cur_off = seg_start
+        for line in seg_text.split("\n"):
+            candidate = cur + line + "\n"
+            if cur and len(candidate) > _CHUNK_CHAR_LIMIT:
+                t = cur.rstrip()
+                if t:
+                    out.append((t, cur_off, cur_off + len(t)))
+                cur_off += len(cur)
+                cur = line + "\n"
+            else:
+                cur = candidate
+        t = cur.rstrip()
+        if t:
+            out.append((t, cur_off, cur_off + len(t)))
+    return [(t, s, e) for t, s, e in out if t.strip()]
+```
+
+In `_chunk()`, add a size check after the locator `out.append` call:
+
+```python
+# BEFORE (near the end of _chunk):
+    out.append((stripped, start, end))
+
+# AFTER:
+    if len(stripped) <= _CHUNK_CHAR_LIMIT:
+        out.append((stripped, start, end))
+    else:
+        out.extend(_split_oversized(stripped, start))
+```
+
+**Acceptance.**
+- Run ingest on a directory containing `docs/00-PRODUCT.md` and `docs/01-ARCHITECTURE.md`.
+  Both must ingest without error.
+- `/v1/library` should show ≥ 300 chunks from the full `docs/` directory.
+- Ask "What happens when Zeroize is triggered?" — must return at least one `class=MEASURED` claim
+  citing a docs/ chunk (which requires the change-log table chunks to have been split and ingested).
+- The two previously-failing chunk sizes (14317 chars, 8442 chars) must each produce multiple
+  sub-chunks, none exceeding 4500 chars.
+- Citations violations=0, G0.9 ok. Commit.

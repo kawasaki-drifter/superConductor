@@ -1845,3 +1845,146 @@ came from, not merely a document.
   box-setup prerequisites (new subsection or existing prerequisites block)
 - Citations violations=0, G0.9 ok
 - Commit: "REPORT-BUNDLE-SESSION-3-2026-08-23: first MEASURED cited claims"
+
+---
+
+## ARC — 24WIRE-P1: corpus survives restart via Secure Enclave sealed store
+
+**What this closes.** On an unsealed box the staging corpus lives only in scd's atomic store
+pointer. The boot sweep (24STAGE-P1) shreds staging on every scd restart, so the operator
+provisions once and loses everything on the next power cycle or restart. With the sealed path the
+corpus is re-encrypted into `store.db` at `/v1/provision/ingest` time (in the same atomic swap),
+the plaintext staging is shredded, and on re-boot scd unwraps the DEK from the SE and reopens
+the sealed store. The operator provisions once per mission; the appliance answers across reboots
+until Zeroize.
+
+**Nothing to build — only gaps to wire.** `SealedStore.ReopenCorpus`,
+`provisionSealedStore`, `provisionDEKWithSE`, and the `s.reopenStore` wiring are all
+complete and tested. The gap is in two conditions in `cmd/scd/main.go`.
+
+---
+
+### Gap A — Auto-trigger the sealed path when SE custody is active
+
+**Location:** `cmd/scd/main.go:656` — `if *missionKeyFile != "" {`
+
+The sealed path is only entered when `-mission-key-file` is supplied. In SE custody mode
+`provisionSealedStore` IGNORES the key file and generates the DEK internally via
+`provisionDEKWithSE` (see `cmd/scd/provision.go:171` — "keyFile is not read in this mode").
+So the flag gate is wrong for SE: the right trigger is "SE custody is active".
+
+**Fix:**
+
+Move the `effectiveSECustody` determination BEFORE the condition, then change the condition:
+
+```go
+// (move these lines outside the if block — they currently sit inside it)
+seCustodyExplicit := false
+flag.Visit(func(f *flag.Flag) {
+    if f.Name == "se-custody" { seCustodyExplicit = true }
+})
+effectiveSECustody, custodyReason := seal.ChooseSECustody(
+    seCustodyExplicit, *seCustody, claims, claimErr)
+
+// OLD: if *missionKeyFile != "" {
+// NEW: enter sealed path if a key file was supplied OR SE custody is active.
+// In SE mode provisionSealedStore ignores keyFile — pass "" safely.
+if *missionKeyFile != "" || effectiveSECustody {
+    // rest of the block is unchanged, except remove the now-redundant
+    // seCustodyExplicit / effectiveSECustody derivation that was inside the block
+    store, sealed, keyHalves, perr = provisionSealedStore(
+        storePath, *missionKeyFile, *missionID, effectiveSECustody)
+    ...
+}
+```
+
+After this change: on a signed bundle with `--se-custody` in SUPERD_TARGET_ARGV, scd boots into
+the sealed path automatically — no `-mission-key-file` flag, no operator action. On first boot
+the sealed `store.db` and `store.db.dek` are created. `s.reopenStore` is wired to
+`sealedStore.ReopenCorpus` so every subsequent `/v1/provision/ingest` re-encrypts the corpus.
+
+---
+
+### Gap B — Re-open the existing sealed store on subsequent boots
+
+**Location:** `cmd/scd/main.go` cold-open path (the else branch after Gap A's block).
+
+After Gap A, a signed bundle's FIRST boot creates `store.db` (sealed) and `store.db.dek`
+(wrapped DEK). On SUBSEQUENT boots scd falls through to the cold open — it calls
+`knowledge.Open(storePath)` on an encrypted file, which will fail or serve garbage.
+
+**Fix:** detect the existing `.dek` blob and re-open the sealed store.
+
+```go
+} else {
+    // Cold open — unsealed box or no prior provision.
+    // BUT: if a .dek blob exists beside the store, this is a previously-sealed mission
+    // and SE can unwrap the DEK. Re-open as sealed rather than cold.
+    dekPath := storePath + ".dek"
+    if _, statErr := os.Stat(dekPath); statErr == nil && effectiveSECustody {
+        // Re-open existing sealed store: unwrap DEK from SE, open encrypted store.
+        store, sealed, keyHalves, perr = reopenSealedStore(storePath, *missionID, effectiveSECustody)
+        if perr != nil {
+            log.Fatalf("scd: reopen sealed store (mission %q): %v", *missionID, perr)
+        }
+        log.Printf("scd: mission %q reopened — sealed corpus live (24WIRE-P1)", *missionID)
+        // Wire the sealed reopen path for subsequent ingests.
+        sealedStore := sealed
+        s.reopenStore = func(stagingCorpusPath string) (*knowledge.Store, error) {
+            st, rerr := sealedStore.ReopenCorpus(stagingCorpusPath)
+            if st == nil { return nil, rerr }
+            if serr := knowledge.ShredCorpusFile(stagingCorpusPath); serr != nil {
+                rerr = errors.Join(rerr, fmt.Errorf("plaintext staging corpus survived shred: %w", serr))
+            }
+            return st, rerr
+        }
+    } else {
+        // Truly cold: no DEK, no sealed store.
+        store, perr = knowledge.Open(storePath)
+        // ... existing cold-open code ...
+    }
+}
+```
+
+**`reopenSealedStore(storePath, missionID, seCustody)`** is a new helper in
+`cmd/scd/provision.go` (beside `provisionSealedStore`). It:
+1. Reads the wrapped DEK from `storePath + ".dek"`
+2. Unwraps it from SE using `seCustodyKeyID(missionID)` / `seCustodyGroup()`
+3. Calls the appropriate `knowledge` open function with the unwrapped DEK
+4. Returns `(store, sealedStore, keyHalves, err)` with the same shape as `provisionSealedStore`
+
+Look at `provisionSealedStore` and `provisionDEKWithSE` for the SE key operations;
+`reopenSealedStore` is the inverse (unwrap instead of wrap).
+
+---
+
+### Acceptance
+
+1. First boot on the signed bundle: scd log says `"mission \"default\" provisioned — store SEALED"`
+   (no `-mission-key-file` flag needed). `/Applications/superConductor.app` runs with just the
+   existing SUPERD_TARGET_ARGV (`--se-custody` already present).
+
+2. Provision a corpus via the Provision tab. `/v1/library` shows the corpus chunks.
+
+3. Ask a factual question from the corpus. At least one claim returns `class=MEASURED`.
+
+4. **The critical test:** stop scd by restarting superd:
+   ```bash
+   launchctl kickstart -k gui/$(id -u)/com.superconductor.superd
+   ```
+   Wait 3 seconds (superd respawns scd). Check that `/v1/library` still shows the corpus chunks
+   (NOT zero). Ask the same question again. Must still return `class=MEASURED`.
+
+5. Citations violations=0, G0.9 ok. Commit each gap separately.
+
+### Notes for the builder
+
+- `provisionSealedStore` is in `cmd/scd/provision.go`. `reopenSealedStore` goes in the same file.
+- The `seal` package is `superconductor/services/seal`. `seal.ChooseSECustody`,
+  `seal.PersistentKeyPresent` are the key functions.
+- `seCustodyKeyID(missionID)` and `seCustodyGroup()` are private helpers in
+  `cmd/scd/main.go` — move to `provision.go` if needed to avoid circular access.
+- Do NOT touch `gates/`, `docs/00`, `docs/01`, or `docs/02`.
+- The boot sweep (24STAGE-P1) runs at startup and shreds the staging dir — that's correct
+  and must stay. Gap A/B make the corpus survive BECAUSE it's been re-encrypted into store.db
+  BEFORE the next boot, not by bypassing the sweep.

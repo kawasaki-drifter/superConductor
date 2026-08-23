@@ -74,6 +74,20 @@ enum Anchors {
         // derivation (core/bundlepath) — an argv slice that is space-safe by construction.
         unsetLaunchdEnv("SUPERD_TARGET_CMD")
 
+        // The embed model must be ALWAYS-RESIDENT (docs/02 L2.5). Ollama evicts a model after 5 minutes
+        // idle by default, and the ingest pipeline then fails the operator's FIRST Provision with a 500 /
+        // "context deadline exceeded" — the one moment the appliance has to work.
+        //
+        // THE VARIABLE IS `OLLAMA_KEEP_ALIVE`, NOT `KEEP_ALIVE`. Measured against ollama 0.32.15 on this
+        // box: `ollama serve --help` lists `OLLAMA_KEEP_ALIVE  The duration that models stay loaded in
+        // memory (default "5m")`, and the bare name appears nowhere in the shipped binary. A bare
+        // KEEP_ALIVE is read by nothing and would leave L2.5 unmet while looking wired.
+        //
+        // `-1` means never unload. It is set in the launchd USER DOMAIN, so Ollama.app inherits it the
+        // next time launchd starts it — this line does NOT affect an Ollama already running, which is why
+        // provisioning also pins the embed model directly through Ollama's per-model keep_alive.
+        setLaunchdEnv("OLLAMA_KEEP_ALIVE", "-1")
+
         register(agent: superdPlist)
         register(agent: recoveryPlist)
     }

@@ -1623,6 +1623,35 @@ empty prompt — this pins that model specifically.
 **Acceptance.** Start the app fresh (no recent Ollama activity). Wait 10 minutes. Try Provision
 with a small corpus. The ingest must succeed without needing a warm-up curl first.
 
+### DONE 2026-08-23 — with one correction to the spec
+
+**The variable is `OLLAMA_KEEP_ALIVE`, not `KEEP_ALIVE`.** Measured against ollama 0.32.15 on this box:
+`ollama serve --help` documents `OLLAMA_KEEP_ALIVE  The duration that models stay loaded in memory
+(default "5m")`, and the bare name `KEEP_ALIVE` appears nowhere in the shipped binary's strings. A bare
+`KEEP_ALIVE` is read by nothing — it would have left L2.5 unmet while looking wired, and the acceptance
+("wait 10 minutes, ingest must succeed") would have passed or failed on whether Ollama happened to be warm.
+
+Done, both halves:
+
+| step | measured |
+|---|---|
+| `launchctl setenv OLLAMA_KEEP_ALIVE -1` | `launchctl getenv OLLAMA_KEEP_ALIVE` → `-1` |
+| `setLaunchdEnv("OLLAMA_KEEP_ALIVE", "-1")` in `Anchors.swift` | added beside the `SUPERD_TARGET_ARGV` injection |
+| the embed model is actually resident | `ollama ps` → `nomic-embed-text:latest … **Forever**` (was "About a minute from now") |
+
+**The env var alone would not have satisfied the acceptance today.** Ollama here is `/Applications/Ollama.app`
+(a GUI app, pid 16289), not a LaunchAgent, and the launchd user domain is inherited at *next* launch — so the
+`setenv` does nothing for the Ollama already running. The immediate half is Ollama's per-model pin, the
+alternative the task itself names: `POST /api/embed {"model":"nomic-embed-text","input":"","keep_alive":-1}`
+→ 200, and `ollama ps` flips that row to `Forever`. Both halves are needed: the pin for this session, the env
+var so a fresh login starts resident without one.
+
+The other two models (`olmo3-instruct:7b`, `llama-guard3:1b`) still show a 5-minute expiry and will keep
+doing so until Ollama is next restarted with the env var in scope. Only the EMBED model is the L2.5
+obligation, so that is left as it is rather than pinned by hand.
+
+---
+
 ---
 
 ## ACTIVE — Rebuild bundle with PDF support + install + notarise
@@ -1666,3 +1695,35 @@ with a small corpus. The ingest must succeed without needing a warm-up curl firs
 - Ask a factual question answerable from the PDF. Verify the answer appears (grounded or not).
 - Verify `.txt` ingest still works (no regression).
 - Citations violations=0, G0.9 ok. Commit.
+
+### DONE 2026-08-23
+
+| step | result |
+|---|---|
+| `xcodebuild … -configuration Release` | `** BUILD SUCCEEDED **` |
+| agents booted out, app quit | superd / recovery / scd / shell all stopped before the replace |
+| `/Applications` replaced | previous bundle backed up first; `codesign --verify --deep --strict` clean |
+| notarise (`--keychain-profile superconductor`) | **Accepted** (`4457ae15-b494-47bb-86c8-52488440b549`) |
+| staple / validate / `spctl` | worked; `accepted`, `source=Notarized Developer ID` |
+| relaunch | shell 40823, superd 40831, recovery 40832, scd 40833 ← 40831, `scd-entail` 40837 ← 40833 |
+
+Acceptance, measured on a MIXED corpus so both paths are proven in one ingest (`pumps.pdf` generated with
+`cupsfilter`, plus `notes.txt`):
+
+| line | measured |
+|---|---|
+| PDF ingest returns `{"ingested":true}` | `INGEST OK ingested=true staging=…/corpus-71c24e2f….db` |
+| `/v1/library` shows PDF provenance | `doc_id=pumps.pdf provenance=pumps.pdf` alongside `doc_id=notes.txt` |
+| a question answerable from the PDF | *"At what speed is the replacement pump rated?"* → **class=measured**, claim *"The replacement pump is rated to 1200 revolutions per minute."*, cited `cf8ea1ade0ee6e…` = **pumps.pdf** |
+| `.txt` ingest still works (no regression) | *"When does the north gate close?"* → **class=measured**, cited `fadeffc9de7aeb…` = **notes.txt** |
+| citations / G0.9 / tripwire | violations=0 · ok · deterministic subset GREEN |
+
+**This is the first MEASURED, cited claim this appliance has served.** It took three things landing
+together: the numbered-reference attribution prompt (`5a203edf1`), `attributeOne` resolving through
+`grounding.ResolveCitation` instead of mentions-matching (`9dfc10eef`, `24GROUND-P28`), and a resident embed
+model so the ingest completes at all. Both cited ids were checked back against `/v1/library` — each claim
+cites the document it actually came from, not merely *a* document.
+
+The ingested corpus is live in-process and will not survive an scd restart: the boot sweep shreds the
+staging corpus every boot (`24STAGE-P1`, `gates/zeroize-staging`), which is the specified behaviour on an
+unsealed box. Corpus persistence is the SEALED path (`24WIRE-P1`).

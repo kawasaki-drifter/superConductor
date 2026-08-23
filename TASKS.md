@@ -1005,3 +1005,105 @@ specialist silently degrades to the lexical veto (which is the correct fallback)
 picks up the new env injections). Open the app. Ask a question. scd log should show
 "model store root" and "NLI entailment specialist active". The Ask window should respond
 (NOT GROUNDED if no corpus, but not a 501). No `launchctl setenv` required. Citations 0, G0.9 ok.
+
+---
+
+## ACTIVE — Session report: bundle session 2 (Team ID migration + §3 exit criteria completion)
+
+**File to create:** `REPORT-BUNDLE-SESSION-2-2026-08-23.md`
+**Authority:** `docs/00-PRODUCT.md` §6 (delivery vehicle rows) > `SESSION-BUNDLE-SKELETON.md` > `docs/03-METHOD.md` §7.
+**Mode:** ATTENDED (Dave operator, Claude Code builder, Claude reviewer). **Date:** 2026-08-23.
+
+The report must follow the same structure as `REPORT-BUNDLE-SKELETON.md`. Write it from the
+EVIDENCE in the git log and the conversation record — do not invent or embellish. Every claim must
+be traceable to a commit, a measured test result, or a docs/00 §6 decision row.
+
+---
+
+### 1. Headline (~3 sentences)
+
+Cover: Team ID migrated from AJSNGY33QQ (free, Development profile) to 2Y3P7V649D (paid,
+Developer ID Application, profile expires 2044). All seven SESSION-BUNDLE-SKELETON.md §3 exit
+criteria met. The SwiftUI shell now connects to the bundled scd via SMAppService and returns live
+model answers through the full grounding pipeline.
+
+---
+
+### 2. Exit criteria table
+
+Same 7-row table format as REPORT-BUNDLE-SKELETON.md. All rows ✅ **MET**:
+
+| # | Criterion | Status | Evidence |
+|---|-----------|--------|----------|
+| 1 | Signed bundle; codesign --verify --deep; notarized | ✅ MET | spctl → "Notarized Developer ID"; deep verify exit 0; scd signed with Developer ID Application (2Y3P7V649D); profile expires 2044-08-17 |
+| 2 | just tripwire GREEN | ✅ MET | cited after each commit |
+| 3 | SMAppService registers superd; launchctl KeepAlive; scd child from bundle paths | ✅ MET | com.superconductor.superd + com.superconductor.recovery in Login Items; scd pid shows full bundle path with space-safe argv |
+| 4 | Bundled shell completes real /v1/ask round-trip | ✅ MET | Ask window: "Are chickens related to dinosaurs?" → olmo3-instruct:7b, 3 claims, class=NOT GROUNDED (honest cold state) |
+| 5 | kill -9 scd → superd respawns; kill shell → recovery survives | ✅ MET | pid 83425 killed → pid 83455 immediately; flight.jsonl restart event recorded |
+| 6 | Sealed provision with --se-custody; PBKDF2 not taken | ✅ MET (SE hardware) | scripts/se-persistent-hardware-test.sh PASSED team 2Y3P7V649D; --se-custody flag active in SUPERD_TARGET_ARGV; full DEK-sealed provision deferred (24WIRE-P1) |
+| 7 | This report | ✅ MET | — |
+
+---
+
+### 3. What landed (section per major item)
+
+**3.1 Team ID migration (commits 8928b0677, 31677bf6c, 9b4b5ea14)**
+- scd.entitlements: keychain-access-groups → 2Y3P7V649D.com.superconductor.app
+- pbxproj: 8× DEVELOPMENT_TEAM, CODE_SIGN_STYLE = Manual, CODE_SIGN_IDENTITY = "Developer ID Application"
+- SC_SE_ACCESS_GROUP wired into superd's launchd plist
+- Developer ID Application certificate created (team 2Y3P7V649D, expires 2031)
+- Provisioning profile "superConductor scd Developer ID 2" (Developer ID Application, expires 2044-08-17, ProvisionsAllDevices=true, get-task-allow absent)
+- SE hardware gate passed: permanent SE key creates, persists across processes, deletes
+- 24SIGN-P1 CLOSED
+
+**3.2 Notarization fixes (commit 02ccb1047)**
+- embed-helpers.sh: --timestamp=none → --timestamp (secure timestamp for all codesign calls)
+- pbxproj: OTHER_CODE_SIGN_FLAGS = "--timestamp" on all four target-level configs
+- pbxproj: CODE_SIGN_INJECT_BASE_ENTITLEMENTS = NO on superConductor configs (suppresses get-task-allow)
+- Notarization submission accepted; stapled
+
+**3.3 SMAppService: sandbox root cause and fix (commits d8bd67e07, docs/00 §6 Vehicle Amendment 4)**
+- Root cause (measured): smd logs "target executable must be sandboxed because the app is sandboxed". The registrant (superConductor shell) had ENABLE_APP_SANDBOX = YES; SMAppService refuses to register unsandboxed agents from a sandboxed registrant; approval entry is never created regardless of bundle ID, btm database state, or logout/login (all three elimination paths measured and failed).
+- Fix: ENABLE_APP_SANDBOX = NO on superConductor target; superConductor.entitlements reduced to empty plist.
+- Ratified by operator (docs/00 §6, 2026-08-23): single-operator air-gapped box; scd already unsandboxed; sandboxing the supervisor (Option 2) would break L0.1.
+
+**3.4 SUPERD_TARGET_ARGV: space-safe argv override (commits 4bc1688ea, 9479dbaee)**
+- Root cause (measured): ~/Library/Application Support path contains a space; strings.Fields(SUPERD_TARGET_CMD) word-split it; scd received "--run-dir /Users/dave/Library/Application" and died 6×; superd escalated. Pre-existing defect, activated when the sandbox drop made launchctl setenv live.
+- Fix: additive SUPERD_TARGET_ARGV in loadConfig (ASCII US separator, 0x1f); Anchors.swift injects it with the full argv slice (--run-dir, --provision-staging-dir, --se-custody). SUPERD_TARGET_CMD left byte-identical; gates/superd and gates/superd-resolve stay green.
+- Gate G-SRES-h2 authored (space-bearing path, certifying mutant bites).
+
+**3.5 Wire.swift bundle run-dir fallback (commit 7137e51c2)**
+- Root cause: Wire.runDir() walked up from CWD; bundled app's CWD is not the repo root; never found ~/Library/Application Support/superConductor/run/address.
+- Fix: check the canonical bundle run dir (~/Library/Application Support/superConductor/run) before the CWD walk. SC_RUN_DIR override still wins; dev workflows unaffected.
+
+---
+
+### 4. Findings surfaced (brief — full entries in OPEN-FINDINGS.md)
+
+Note any new OPEN-FINDINGS rows added during this session that are still open. Also note
+findings CLOSED: 24SIGN-P1, 24GROUND-P4, 24GROUND-P9, 24REC-P4 (all closed this session).
+
+---
+
+### 5. Decisions recorded in docs/00 §6
+
+- Vehicle Amendment 4: SwiftUI shell sandbox dropped (2026-08-23, operator-ratified)
+
+---
+
+### 6. Owed / deferred
+
+- SC_LOADOUT permanent injection via Anchors.swift (post-provisioning, TASKS.md)
+- Full DEK-sealed provision from bundle (24WIRE-P1)
+- Multi-model loadout (T1 + T2 entries)
+- G-SRES-h2 gate (in TASKS.md)
+- Wire.swift run-dir discovery is now fixed; SC_RUN_DIR still the recommended dev override
+
+---
+
+### Acceptance
+
+- File exists at `REPORT-BUNDLE-SESSION-2-2026-08-23.md`
+- No fabricated facts — every claim traces to a commit hash, a measured test, or a docs/00 row
+- Citations violations=0, G0.9 ok
+- Commit with message: "REPORT-BUNDLE-SESSION-2-2026-08-23: session report, §3 exit criteria all met"

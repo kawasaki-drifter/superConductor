@@ -67,6 +67,36 @@ self-heal reasoning depends on it (`01-ARCHITECTURE.md` §5.3).
 | Ollama | the serving host — **compiled Go, so the core stays Python-free** |
 | just | the only entrypoint |
 
+## 3.1 Field box-setup prerequisites
+
+These steps are required on any box before first provision. They are one-time.
+
+**PDF ingestion support:**
+```bash
+pip3 install pypdf --break-system-packages
+```
+Required for `/v1/provision/ingest` to accept `.pdf` files. If absent, ingest returns a clear
+error naming the remedy. Text (`.txt`, `.md`) works without it.
+
+**Embed model always-resident (docs/02 L2.5):**
+The embed model (`nomic-embed-text`) must be loaded when ingest runs. Ollama evicts models
+after 5 minutes by default. Pin it permanently via the per-model keep_alive call:
+```bash
+curl -s http://127.0.0.1:11434/api/generate \
+  -d '{"model":"nomic-embed-text","keep_alive":-1,"stream":false,"prompt":""}' > /dev/null
+```
+For persistence across Ollama restarts, set `OLLAMA_KEEP_ALIVE=-1` in the Ollama launch
+environment (the variable name; bare `KEEP_ALIVE` is not read by Ollama).
+
+**SE migration (existing unsealed store):**
+If the box has an existing unsealed `store.db` from a pre-SE run, move it aside before
+the first SE-custody boot — the sealed path refuses `store-present-blob-absent` as
+`errMissionLost` to prevent silent DEK rotation over a provisioned mission:
+```bash
+mv "$HOME/Library/Application Support/superConductor/run/store.db" \
+   "$HOME/Library/Application Support/superConductor/run/store.db.unsealed-preSE"
+```
+
 ## 4. Process topology — what `just run` actually starts
 
 Four long-lived processes under the supervisor:

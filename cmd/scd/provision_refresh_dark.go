@@ -6,6 +6,7 @@ import (
 	"log"
 	"net/http"
 	"os"
+	"time"
 
 	"superconductor/core/artefact"
 	"superconductor/services/inference"
@@ -136,8 +137,20 @@ func (s *server) handleProvisionDark(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 		return
 	}
-	log.Printf("scd: provision/dark — end-of-provisioning acknowledged (Dark is the resting state; the box takes no network action)")
+	log.Printf("scd: provision/dark — end-of-provisioning acknowledged; restarting so the new " +
+		"corpus is live in provisionedCorpus() on the next boot (superd will respawn within ~1s)")
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusOK)
 	_, _ = w.Write([]byte(`{"acknowledged":true}` + "\n"))
+	// Flush the response so the client receives it before we exit.
+	if f, ok := w.(http.Flusher); ok {
+		f.Flush()
+	}
+	// Exit after a brief pause so the response drains through any intermediate buffers.
+	// superd's KeepAlive respawns scd within ~1s; the new boot calls wireVerbs() which
+	// runs provisionedCorpus() against the now-populated store → grounded answers live.
+	go func() {
+		time.Sleep(150 * time.Millisecond)
+		os.Exit(0)
+	}()
 }

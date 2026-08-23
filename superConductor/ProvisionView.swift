@@ -21,7 +21,8 @@ final class ProvisionModel: ObservableObject {
         case selected(String)   // path chosen, not yet ingested
         case ingesting
         case ingested(String)   // staging path, ready to go dark
-        case dark
+        case restarting
+        case ready
         case failed(String)
     }
 
@@ -60,7 +61,9 @@ final class ProvisionModel: ObservableObject {
             do {
                 let run = try RunHandle.discover()
                 try await ProvisionAPI.dark(on: run)
-                phase = .dark
+                phase = .restarting
+                _ = try await ProvisionAPI.waitForRestart()
+                phase = .ready
             } catch {
                 phase = .failed("\(error)")
             }
@@ -135,8 +138,15 @@ struct ProvisionView: View {
                          "provisioning network before continuing.")
                 }
 
-            case .dark:
-                Label("Dark. The appliance is now air-gapped.", systemImage: "lock.fill")
+            case .restarting:
+                HStack(spacing: 10) {
+                    ProgressView().scaleEffect(0.8)
+                    Text("Restarting appliance…").foregroundColor(.secondary)
+                }
+
+            case .ready:
+                Label("Ready. The corpus is live — switch to Ask for your first question.",
+                      systemImage: "checkmark.circle.fill")
                     .foregroundColor(.green)
 
             case .failed(let msg):

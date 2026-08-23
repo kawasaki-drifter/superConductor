@@ -1350,3 +1350,51 @@ WindowGroup("superConductor") {
 - The ingest actually calls `/v1/provision/ingest` (check scd log for "provision/ingest OK").
 - No new dead tabs. No placeholder views. Honest absence.
 - Citations violations=0, G0.9 ok (no Go changes). Commit.
+
+### DONE 2026-08-23 (`76e0b1ce0`)
+
+`superConductor/` is a `PBXFileSystemSynchronizedRootGroup`, so both new files are picked up with no
+`project.pbxproj` edit.
+
+| acceptance line | measured |
+|---|---|
+| Build Release, no compile errors | `** BUILD SUCCEEDED **` |
+| Two tabs, Ask + Provision | `ProvisionModel`, `ProvisionView`, `ProvisionAPI`, `IngestResult` all link into the shipped shell binary; the tab literals are present |
+| Ingest actually calls `/v1/provision/ingest` | scd log: **`provision/ingest OK — staging corpus written at …/staging/corpus-7e9b3d60…db and served store reopened`** |
+| "Go Dark" path | scd log: `provision/dark — end-of-provisioning acknowledged` |
+| Ask tab unchanged | `/v1/ask` still answers from `olmo3-instruct:7b` with the prompt version stamped |
+| No new dead tabs / placeholder views | two tabs only; five phases, each rendering only what is true at that moment |
+| citations / G0.9 / tripwire | violations=0 · ok · deterministic subset GREEN |
+
+Two deviations from the spec, both deliberate:
+
+1. **`ProvisionView.swift` needs an explicit `import Combine`.** Without it the build fails
+   `type 'ProvisionModel' does not conform to protocol 'ObservableObject'` — the project enforces
+   `MEMBER_IMPORT_VISIBILITY` (SE-0444) and SwiftUI no longer re-exports it. `App.swift` already carries
+   the same import and the same note; the spec's block omitted it.
+2. **The spec's `corpusPath` computed property is dropped.** Nothing reads it, and its `.ingested` branch
+   returns `nil` under a `// done` comment. A dead accessor is the same defect as a dead tab, one scale
+   down. The `.failed` phase's exit is a named `reset()` on the model rather than the view assigning
+   `m.phase` directly.
+
+**Verified without the GUI**, the same way `Wire.swift` was: this box grants the session neither
+screen-recording nor assistive access. The real `ProvisionClient.swift` + `Wire.swift` were compiled from
+source into a probe and run from `cwd=/` with `SC_RUN_DIR` unset — the bundled app's condition — against
+the live daemon. No copies of the client.
+
+| arm | result |
+|---|---|
+| `ingest` with a directory that does not exist | `HTTP 400: corpus_dir does not exist or is not a directory`, surfaced through `WireError.http` — the exact string the `.failed` phase renders |
+| `dark` | acknowledged; scd logged it |
+| `ingest` with a 3-file scratch corpus (operator-approved in-session) | `ingested=true staging=…/corpus-7e9b3d60….db`; `GET /v1/library` then returns all three documents with `doc_id` and `provenance` |
+
+### Observed, out of this unit's scope
+
+The scratch corpus is in the served store and `/v1/library` lists all three documents, but
+`POST /v1/ask {"question":"At what pressure does Valve A open?"}` returns the correct text
+(*"Valve A opens at 300 psi."*) with **`class=ungrounded` and an empty citation set**. The provision path
+did its whole job — the corpus is ingested, promoted and served. Whatever stops the attribution turn
+citing it lives in the grounding path, not in this UI, and is recorded here rather than diagnosed: this
+task is UI + wire plumbing and a guess about someone else's surface is not a measurement.
+
+The appliance now holds that scratch corpus. A later ingest of a real corpus supersedes it (`7d4cb1a19`).

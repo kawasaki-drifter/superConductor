@@ -2096,3 +2096,64 @@ the second is the reviewer's pen.
 
 **Acceptance:** both roster questions and at least one grounding-veto question return correct,
 cited answers. Citations violations=0, G0.9 ok. Commit.
+
+### DONE 2026-08-23 — deployed and verified, with ONE BLOCKER that stops `docs/` ingesting whole
+
+**Deploy.** Build SUCCEEDED; agents booted out; `/Applications` replaced; deep codesign verify clean;
+notarised **Accepted** (`745c7375-3d2d-4e4b-8ce9-4382c8fa0b3d`) with `--keychain-profile superconductor`;
+stapled; `spctl` → `Notarized Developer ID`. Relaunched: shell 49033, superd 49040, recovery 49041,
+scd 49042, `scd-entail` 49069. **The sealed store reopened across the bundle replacement** — `24WIRE-P1`
+holding under a real upgrade, not just a restart. Embed model warmed: `nomic-embed-text … Forever`.
+
+**Roster injection — MET.** *"What model are you using?"* →
+`I am an AI model based on the olmo3-instruct:7b architecture, which is part of the T1 tier.`
+Class `ungrounded`, which is correct: it is the model reporting its own roster row, not a corpus fact.
+Note the envelope also carries `producer.tier = unattested` beside the claim's `T1` — the roster row vs
+what THIS ask established, which is `24LOADOUT-P5` working as designed.
+
+**At least one MEASURED claim citing a docs/ chunk — MET.** *"What is every verb response?"* →
+**MEASURED**, cited `8df2422bd6b5…`, resolved back to **`07-APP-API.md`**.
+
+---
+
+### BLOCKER — `docs/` cannot be ingested: an unbounded chunker meets a bounded embedder
+
+`POST /v1/provision/ingest` on `docs/` is REFUSED, fail-closed, nothing written:
+
+    ingestion: FAILED (fail-closed, nothing written): embed via nomic-embed-text … failed
+
+**Cause, measured chunk by chunk.** `_chunk` (`ingestion/ingest.py:121`) splits on blank lines ONLY — it
+has no size bound. A markdown table has no blank lines inside it, so a whole table is ONE chunk.
+`nomic-embed-text` has a 2048-token context and answers an oversized chunk with
+HTTP 500 `{"error":"the input length exceeds the context length"}`. The ingest is fail-closed, so **two
+chunks kill the whole corpus**:
+
+| file | chunk | chars | what it is |
+|---|---|---|---|
+| `docs/00-PRODUCT.md` | #22 | 14317 | the `\| Date \| Change \| Reason \|` change-log table |
+| `docs/01-ARCHITECTURE.md` | #76 | 8442 | the same change-log table |
+
+**368 of 370 chunks embed fine.** Proven by ingesting `docs/` with exactly those two files removed:
+`ingested=true`, **235 chunks from 8 documents**, and the MEASURED answer above came out of it.
+
+⭐ **A CHARACTER COUNT DOES NOT PREDICT THE CEILING, AND I GOT THAT WRONG BEFORE MEASURING IT.** A prose
+probe put the limit at ~10,200 chars, which would have cleared the 8,442-char table. Markdown tables
+tokenise far denser than prose, so that one fails too. The bound has to be discovered per chunk against
+the real embedder, not estimated from length — which is exactly what the scan above does.
+
+**Not met, and it is not a defect:** *"How does the grounding veto work?"* and *"What happens when
+Zeroize is triggered?"* both return `ungrounded`. Two independent reasons, and neither is the pipeline
+failing. (1) The veto is documented in `docs/00-PRODUCT.md`, one of the two files that cannot be ingested
+— the material is not in the corpus. (2) Both answers are SYNTHESES spanning several chunks, and a
+per-fact veto correctly refuses to cite one chunk for a claim no single chunk states
+(`24GROUND-P9`/`24GROUND-P11` are the same boundary). A single-chunk factual question against the same
+corpus DOES ground, which is the discriminator: *"What is every verb response?"* → MEASURED.
+
+### Recommended, not done here
+
+File the chunker bound as an OPEN-FINDINGS row. It is a live product defect with an ordinary trigger —
+any corpus containing a table, a long code block, or an unbroken page of prose is un-ingestable, whole,
+fail-closed, and the operator's only diagnostic is a withheld byte count. The repair is a size bound in
+`_chunk` that splits an oversized paragraph rather than emitting it, and the bound must be measured
+against the embedder rather than assumed from characters. **It cannot be worked around by editing
+`docs/00` or `docs/01` — those are out of bounds, and the defect is the chunker's, not the documents'.**

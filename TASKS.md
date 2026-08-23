@@ -852,3 +852,43 @@ Also add to the mutant table (after the `gsres-i-shape-is-evidence` row):
 - Mutant reverted → gate GREEN.
 - Full `gates/superd-resolve/` suite GREEN (G-SRES-a through G-SRES-i + G-SRES-h2 all pass).
 - Citations violations=0, G0.9 ok. Commit.
+
+---
+
+## ACTIVE — Wire.swift: add canonical bundle run-dir fallback (builder lane)
+
+**Symptom.** The Ask UI shows "The appliance isn't running (no .run/address)" when the bundle is
+launched via SMAppService. scd IS running; its run dir is
+`~/Library/Application Support/superConductor/run`. Wire.swift's CWD walk never reaches it
+because a bundled app's working directory is not the repo root.
+
+**Root cause.** `Wire.runDir()` (Wire.swift:54) checks `SC_RUN_DIR` then walks UP from CWD
+looking for `.run/address`. Neither finds the bundle's actual run dir, which lives at a
+well-known path that superd always derives from `bundlepath.RunDir`.
+
+**Fix.** In `Wire.runDir()`, between the `SC_RUN_DIR` check and the CWD walk, add:
+
+```swift
+// Bundle run dir: the well-known path superd always derives (bundlepath.RunDir).
+// Check this before the CWD walk so a bundled launch finds the daemon without SC_RUN_DIR.
+let home = FileManager.default.homeDirectoryForCurrentUser
+let bundleRun = home
+    .appendingPathComponent("Library/Application Support/superConductor/run")
+let bundleAddress = bundleRun.appendingPathComponent("address")
+if FileManager.default.fileExists(atPath: bundleAddress.path) {
+    return bundleRun.path
+}
+```
+
+This is a pure read — no new state, no new dependency. The `SC_RUN_DIR` override still wins
+(so dev workflows with `swift run` keep working), and the CWD walk still follows (so the loop and
+run.sh continue to work from the repo root). The bundle case now resolves without any env injection.
+
+**Acceptance.**
+- Build Release with xcodebuild.
+- Install to /Applications, notarise, staple (use same credentials).
+- Launch the app from Login Items (or `open /Applications/superConductor.app`).
+- The Ask window shows a text field, NOT the "The appliance isn't running" error.
+- Send a question ("What is this system?") → the system responds (may be ungrounded if no corpus
+  is provisioned, but must NOT be an error about missing address).
+- Citations violations=0, G0.9 ok. Commit.

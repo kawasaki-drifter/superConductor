@@ -1,6 +1,6 @@
 //go:build gate
 
-// Gates G-SRES-a … G-SRES-i — superd SELF-RESOLVES its supervised target and its run dir from its own
+// Gates G-SRES-a … G-SRES-i (+ G-SRES-h2) — superd SELF-RESOLVES its supervised target and its run dir from its own
 // executable path. BUILD-QUEUE.md Q3; docs/00-PRODUCT.md §6 (2026-07-27 vehicle row, amended 2026-07-28);
 // docs/01-ARCHITECTURE.md §5; docs/05-REPO.md §4; gates/superd-resolve/CONTRACT.md.
 //
@@ -399,6 +399,130 @@ func TestGSResH_BundlePathWithSpaceIsNotWordSplit(t *testing.T) {
 	}
 	time.Sleep(settle)
 	b.assertDecoysCold(t, "G-SRES-h")
+}
+
+// -----------------------------------------------------------------------------
+// G-SRES-h2 — the OVERRIDE branch carries a space-bearing run dir INTACT.
+//
+// G-SRES-h above proves the DERIVED argv survives a space, because it is a []string and never becomes a
+// shell word. It says nothing about the branch that made the defect live: `SUPERD_TARGET_ARGV`, the
+// injected override the shell composes once the App Sandbox is off (docs/00 §6, 2026-08-23).
+//
+// MEASURED ON THE BOX 2026-08-23, from the SHIPPED bundle, with the older whitespace-split
+// `SUPERD_TARGET_CMD`: the run dir is `~/Library/Application Support/superConductor/run`, so `--run-dir`
+// arrived as the fragment `/Users/dave/Library/Application`, Go's `flag.Parse` stopped dead at the next
+// element, and BOTH trailing flags were never parsed at all. scd died six times on
+// `mkdir /Users/dave/Library/Application: not a directory` and superd escalated. It failed LOUDLY only
+// because an unrelated file happened to occupy that path; on a clean box scd creates
+// `~/Library/Application/` and serves the appliance out of the wrong directory in silence.
+//
+// So this arm asks the one question the derived arm cannot: given a LIST on the wire (elements separated
+// by ASCII US, 0x1f — a byte no path argument carries), does every element reach the child unbroken? The
+// separator is written here as a literal rather than imported, because the wire format is the property:
+// a gate that read the product's own constant would agree with any value the product chose.
+//
+// Three things are asserted together, and the third is the one a truncating parser passes by accident:
+// the full path arrives, the flags AFTER it arrive (a truncated `--run-dir` value is exactly what makes
+// `flag.Parse` abandon everything downstream), and the FRAGMENT — the path cut at its first space — is
+// nowhere in the child's argv.
+// -----------------------------------------------------------------------------
+func TestGSRES_H2_ArgvOverride_SpaceBearingRunDir(t *testing.T) {
+	b := newBoxUnbundled(t)
+
+	runDir := filepath.Join(b.root, "run dir with spaces")
+	stagingDir := filepath.Join(runDir, "staging dir")
+	mkdirAll(t, stagingDir)
+
+	// The fake scd sits behind a space of its own, so the BINARY path is on the axis too, not only the
+	// flag values: a whitespace parser tears argv[0] apart first and there is nothing left to exec.
+	fakePath := filepath.Join(b.root, "bin dir", "fakeScd")
+	fake := plantWorker(t, fakePath, b.evidence, "argvfake")
+
+	// ANTI-VACUITY. The space IS this gate. A fixture that lost it would go green under every mutant
+	// below and certify nothing, so the fixture is asserted before the body runs.
+	for _, p := range []string{fakePath, runDir, stagingDir} {
+		if !strings.Contains(p, " ") {
+			t.Fatalf("G-SRES-h2 HARNESS BROKEN: fixture path %q contains no space. This gate's whole axis is the\n"+
+				"space; without one it is vacuous and would certify a word-splitting parser as correct.", p)
+		}
+	}
+
+	elems := []string{fakePath, "--run-dir", runDir, "--provision-staging-dir", stagingDir, "--se-custody"}
+	// 0x1f, ASCII US — the wire format, pinned here as a literal (see the header comment).
+	rawArgv := strings.Join(elems, "\x1f")
+
+	b.start(t, map[string]string{
+		"SUPERD_RUN_DIR":     runDir,
+		"SUPERD_TARGET_ARGV": rawArgv,
+	}, b.superd)
+
+	// (A) the override is honoured at all, and the child really ran.
+	if n := fake.waitIncarnations(1, react); n < 1 {
+		t.Fatalf("G-SRES-h2 FAILED: superd was handed SUPERD_TARGET_ARGV\n  %q\n(elements separated by \\x1f) naming\n"+
+			"  %s\nand never spawned it within %s. A parser that splits this list on WHITESPACE instead of on the\n"+
+			"separator tears the binary path at its first space and execs a path that cannot exist — a supervisor\n"+
+			"that can never spawn anything, on a box with no terminal to discover it from.\nsuperd log:\n%s",
+			rawArgv, fakePath, react, b.log())
+	}
+
+	got := fake.argv()
+
+	// (B) the run dir arrives WHOLE — byte-identical, not merely path-equivalent. superd passes argv
+	// through untouched, so anything other than equality here is mangling.
+	rd := fake.runDirArg()
+	if rd == "" {
+		t.Fatalf("G-SRES-h2 FAILED: the child received no --run-dir at all (argv seen: %q). The override list was\n"+
+			"mangled between the environment and the exec.", got)
+	}
+	if rd != runDir {
+		t.Fatalf("G-SRES-h2 FAILED: the child received --run-dir %q, want %q — the path was cut, not carried.\n"+
+			"argv seen: %q", rd, runDir, got)
+	}
+
+	// (C) the flags AFTER the space-bearing value are still there. This is the assertion a truncating
+	// parser fails second and silently: Go's flag.Parse stops at the first non-flag argument, so a torn
+	// --run-dir value does not just corrupt one path, it discards every flag downstream of it.
+	staging := ""
+	for i, v := range got {
+		if v == "--provision-staging-dir" && i+1 < len(got) {
+			staging = got[i+1]
+		}
+	}
+	if staging != stagingDir {
+		t.Fatalf("G-SRES-h2 FAILED: --provision-staging-dir = %q, want %q (argv seen: %q). A value torn at a space\n"+
+			"makes flag.Parse abandon everything after it — the flag is not wrong, it is ABSENT, and the daemon\n"+
+			"reports 501 \"no staging dir\" while looking configured.", staging, stagingDir, got)
+	}
+	seCustody := false
+	for _, v := range got {
+		if v == "--se-custody" {
+			seCustody = true
+		}
+	}
+	if !seCustody {
+		t.Fatalf("G-SRES-h2 FAILED: --se-custody is missing from the child's argv (%q). It is the LAST element of\n"+
+			"the list and therefore the first casualty of a parser that stops early.", got)
+	}
+
+	// (D) the FRAGMENT is nowhere. Assertions (B) and (C) look at the elements that should exist; this
+	// one looks for the element that must not — the path cut at its first space, which is precisely what
+	// a whitespace split produces and what the box saw on 2026-08-23.
+	for _, whole := range []string{fakePath, runDir, stagingDir} {
+		frag := whole
+		if i := strings.Index(whole, " "); i >= 0 {
+			frag = whole[:i]
+		}
+		for _, v := range got {
+			if v == frag {
+				t.Fatalf("G-SRES-h2 FAILED: the child's argv carries %q — the fragment of\n  %s\ncut at its first space.\n"+
+					"The list was word-split, not separator-split.\nargv seen: %q", frag, whole, got)
+			}
+		}
+	}
+
+	// Nothing else was spawned: the override names one binary and superd must supervise that one.
+	time.Sleep(settle)
+	b.assertDecoysCold(t, "G-SRES-h2")
 }
 
 // -----------------------------------------------------------------------------

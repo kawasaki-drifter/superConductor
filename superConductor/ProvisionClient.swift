@@ -43,19 +43,4 @@ struct ProvisionAPI {
         }
     }
 
-    // After POST /v1/provision/dark, scd exits and superd respawns it (~1s). Poll until
-    // the new scd is answering GET /v1/status. Returns the new RunHandle on success.
-    static func waitForRestart(timeout: TimeInterval = 12) async throws -> RunHandle {
-        let deadline = Date().addingTimeInterval(timeout)
-        while Date() < deadline {
-            try await Task.sleep(nanoseconds: 600_000_000) // 0.6s
-            guard let run = try? RunHandle.discover(),
-                  let req = try? run.request("/v1/status", method: "GET", jsonBody: [:]),
-                  let (_, resp) = try? await URLSession.shared.data(for: req),
-                  (resp as? HTTPURLResponse)?.statusCode == 200
-            else { continue }
-            return run
-        }
-        throw WireError.badResponse("scd did not restart within \(Int(timeout))s — check superd is running")
-    }
 }

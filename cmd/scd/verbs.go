@@ -258,7 +258,11 @@ func (e *verbEngine) streamAnswer(w http.ResponseWriter, r *http.Request, questi
 	}
 
 	known, admitted, contextText := e.retrieveKnown(question)
-	proposed, err := e.run(ctx, model, e.askPrompt.Text, question, contextText)
+	// Roster injection: the model knows what it is and which tier answers this question.
+	// Ten words of context; the model can cite it if the operator asks directly.
+	askText := e.askPrompt.Text + "\n\nActive model: " + string(entry.Name) +
+		" (tier " + string(entry.Tier) + ", capability " + string(entry.Capability) + ")"
+	proposed, err := e.run(ctx, model, askText, question, contextText)
 	if err != nil {
 		sw.event("error", map[string]string{"error": err.Error()})
 		return
@@ -366,7 +370,9 @@ func (e *verbEngine) streamReport(w http.ResponseWriter, r *http.Request, reques
 	}
 
 	known, admitted, contextText := e.retrieveKnown(request)
-	proposed, err := e.run(ctx, model, e.reportPrompt.Text, request, contextText)
+	reportPromptWithRoster := e.reportPrompt.Text + "\n\nActive model: " + string(entry.Name) +
+		" (tier " + string(entry.Tier) + ", capability " + string(entry.Capability) + ")"
+	proposed, err := e.run(ctx, model, reportPromptWithRoster, request, contextText)
 	if err != nil {
 		sw.event("error", map[string]string{"error": err.Error()})
 		return

@@ -33,6 +33,43 @@ from .withhold import withheld
 # Docling/OCR/Whisper lanes and are refused here rather than silently skipped: "cannot be fully ingested"
 # means fail-closed, not "quietly ingest what you can".
 _TEXT_EXTS = {".txt", ".md", ".text"}
+_PDF_EXTS  = {".pdf"}
+
+def _read_pdf(path: str) -> str:
+    """Extract text from a PDF using pypdf (pure-Python, no C deps). Page text is cleaned and
+    joined with blank-line separators so the paragraph chunker produces page-sized chunks.
+    Raises IngestError if pypdf is not installed or extraction yields nothing usable."""
+    try:
+        import pypdf  # optional dep — installed at box-setup time; not in stdlib
+    except ImportError:
+        raise IngestError(
+            f"{path}: PDF ingestion requires pypdf — install it with "
+            "`pip3 install pypdf --break-system-packages` and re-provision."
+        )
+    reader = pypdf.PdfReader(path)
+    pages = []
+    for page in reader.pages:
+        t = (page.extract_text() or "").strip()
+        if not t:
+            continue
+        # PDF extraction artifacts:
+        # 1. Rejoin words split by mid-line hyphens from column/page layout
+        t = re.sub(r"-\n([a-z])", r"\1", t)
+        # 2. Strip bare URLs — they are not prose and cause tokenizer failures in the
+        #    embed model when they contain unusual character sequences. URL text that
+        #    the PDF rendered visibly (linked text) stays; only bare href-style lines go.
+        t = re.sub(r"https?://\S+", "", t)
+        # 3. Strip Wikipedia/footnote reference markers [1], [2] … [999]
+        t = re.sub(r"\[\d+\]", "", t)
+        # 4. Collapse resulting runs of whitespace
+        t = re.sub(r"[ \t]{2,}", " ", t)
+        t = re.sub(r"\n{3,}", "\n\n", t).strip()
+        if t:
+            pages.append(t)
+    text = "\n\n".join(pages)
+    if not text.strip():
+        raise IngestError(f"{path}: PDF text extraction yielded nothing — the file may be a scan (image-only PDF).")
+    return text
 
 _PROVENANCE_DECL = re.compile(r"provenance:\s*([^\n\r]+)", re.IGNORECASE)
 
@@ -129,13 +166,17 @@ def ingest_dir(corpus_dir: str, store_path: str) -> int:
 
     for path in docs:
         ext = os.path.splitext(path)[1].lower()
-        if ext not in _TEXT_EXTS:
+        if ext in _PDF_EXTS:
+            text = _read_pdf(path)        # pypdf extraction — see _read_pdf above
+        elif ext in _TEXT_EXTS:
+            with open(path, "r", encoding="utf-8") as fh:
+                text = fh.read()
+        else:
             raise IngestError(
-                f"{path}: {ext or 'no extension'} is not a text document. The deterministic path is text-only "
-                f"(operator §6); PDF/scan/audio are the LIVE Docling/OCR/Whisper lanes. Refusing (fail-closed)."
+                f"{path}: {ext or 'no extension'} is not supported. Accepted: "
+                f"{', '.join(sorted(_TEXT_EXTS | _PDF_EXTS))}. "
+                f"Scan/audio are the LIVE Docling/OCR/Whisper lanes. Refusing (fail-closed)."
             )
-        with open(path, "r", encoding="utf-8") as fh:
-            text = fh.read()
 
         provenance = _provenance(path, text)          # mandatory — raises if underivable
         tag = screen.screen(text)                       # PER DOCUMENT: tag travels to every chunk of this doc

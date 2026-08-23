@@ -73,6 +73,11 @@ func resolveLayout() (bundlepath.Layout, error) {
 	return bundlepath.Resolve(exe, home)
 }
 
+// targetArgvSep separates the elements of SUPERD_TARGET_ARGV: ASCII US (unit separator, 0x1f). Chosen
+// because it is the one byte a filesystem path or a flag value will not contain in practice — unlike the
+// space that defeats SUPERD_TARGET_CMD, and unlike a newline, which a path may legally hold.
+const targetArgvSep = "\x1f"
+
 func loadConfig() (config, error) {
 	var c config
 
@@ -94,11 +99,45 @@ func loadConfig() (config, error) {
 		return c, fmt.Errorf("no run dir: %w (and SUPERD_RUN_DIR is unset)", resolveErr)
 	}
 
+	rawArgv := os.Getenv("SUPERD_TARGET_ARGV")
 	rawCmd := os.Getenv("SUPERD_TARGET_CMD")
 	switch {
+	case rawArgv != "":
+		// The override that can carry a path containing a space. SUPERD_TARGET_CMD cannot: it is
+		// whitespace-split below, so `--run-dir <dir with a space>` arrives as two argv elements and Go's
+		// flag.Parse stops dead at the second one — every flag after it silently unparsed, and --run-dir
+		// holding a truncated path. That is not hypothetical. MEASURED on the box 2026-08-23, from the
+		// SHIPPED bundle: the shell injected
+		//     scd --run-dir /Users/dave/Library/Application Support/superConductor/run …
+		// and scd died six times on `mkdir /Users/dave/Library/Application: not a directory` while superd
+		// restarted it five times and escalated. It failed LOUDLY only because an unrelated file happened
+		// to occupy that path; on a clean box scd creates ~/Library/Application/ and serves the appliance
+		// out of the wrong directory, silently — the Finding-B shape (docs/02 §4.1) via configuration.
+		//
+		// The variable was inert until then: the App Sandbox blocked the shell's launchctl setenv, so
+		// superd always took the derive branch below, whose argv is a SLICE and therefore space-safe by
+		// construction (gates/superd-resolve G-SRES-h proves exactly that, on the derived path only —
+		// no arm covers this branch). Dropping the sandbox (docs/00 §6, 2026-08-23) made the injection
+		// live and the latent defect with it.
+		//
+		// So the shape here is a LIST, not a string: elements separated by ASCII US (0x1f), a byte no
+		// path argument carries. SUPERD_TARGET_CMD is left exactly as it was — scripts/run.sh and the
+		// gates/superd family drive superd through it and must keep passing unchanged — and this takes
+		// precedence when both are set, because only this one is unambiguous.
+		argv := strings.Split(rawArgv, targetArgvSep)
+		for i, a := range argv {
+			if a == "" {
+				// Fail CLOSED and named. An empty element means the composer mis-joined; guessing which
+				// element it meant to omit is how a supervisor supervises the wrong command.
+				return c, fmt.Errorf("SUPERD_TARGET_ARGV element %d is empty (value %q, separated by \\x1f) — "+
+					"the composer emitted a malformed argv list", i, rawArgv)
+			}
+		}
+		c.targetCmd = argv
 	case strings.TrimSpace(rawCmd) != "":
 		// The dev override, parsed exactly as before (scripts/run.sh and the gates/superd family drive
 		// superd this way). Unchanged on purpose: Q3 demotes these variables, it does not delete them.
+		// Whitespace-split, so it cannot carry a path containing a space — see SUPERD_TARGET_ARGV above.
 		c.targetCmd = strings.Fields(rawCmd)
 	case resolveErr != nil:
 		// Fail CLOSED, named, and naming the path it looked at. Never guess: a guess is how a supervisor

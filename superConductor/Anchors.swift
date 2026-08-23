@@ -38,10 +38,41 @@ enum Anchors {
         let run = runDir
         try? FileManager.default.createDirectory(at: run, withIntermediateDirectories: true)
 
-        // superd spawns scd exactly as scripts/run.sh does: `scd --run-dir <dir>`. Injected into the
-        // launchd user domain so the committed plist stays path-agnostic.
+        // The staging dir /v1/provision/ingest writes the STAGING corpus to. Co-located with scd's other
+        // state inside the run dir. Without -provision-staging-dir scd answers 501 and the appliance
+        // cannot be provisioned from the shipped bundle at all (measured 2026-08-23, §3 exit run:
+        // "provision not configured (no staging dir)").
+        let staging = run.appendingPathComponent("staging", isDirectory: true)
+        try? FileManager.default.createDirectory(at: staging, withIntermediateDirectories: true)
+
+        // superd spawns scd as scripts/run.sh does — `scd --run-dir <dir>` — plus the two flags the
+        // SHIPPED bundle needs and a dev binary does not. Injected into the launchd user domain so the
+        // committed plist stays path-agnostic.
+        //
+        //   -provision-staging-dir  arms /v1/provision/ingest (above); without it scd answers 501.
+        //   -se-custody             forces Secure-Enclave DEK custody instead of leaving it to scd's
+        //                           signed-bundle self-check. The nested scd.app carries the
+        //                           keychain-access-groups entitlement and its own profile authorises it,
+        //                           so the SE path is the one this bundle is built to take; PBKDF2 is the
+        //                           dev interim and must not be what a shipped appliance falls into.
+        //
+        // As a LIST (SUPERD_TARGET_ARGV, US-separated), never as a command STRING. The string form
+        // SUPERD_TARGET_CMD is whitespace-split by superd, and OUR run dir contains a space — it lives
+        // under `Library/Application Support`. MEASURED from this bundle on 2026-08-23: the string form
+        // handed scd `--run-dir /Users/dave/Library/Application`, scd died six times, superd escalated.
+        // The two flags above never even reached flag.Parse, which stops at the first non-flag argument.
         setLaunchdEnv("SUPERD_RUN_DIR", run.path)
-        setLaunchdEnv("SUPERD_TARGET_CMD", "\(scd) --run-dir \(run.path)")
+        let argv = [scd,
+                    "--run-dir", run.path,
+                    "--provision-staging-dir", staging.path,
+                    "--se-custody"]
+        setLaunchdEnv("SUPERD_TARGET_ARGV", argv.joined(separator: "\u{1F}"))
+        // Clear the legacy string form. Not tidiness: setLaunchdEnv cannot report failure, and superd
+        // prefers ARGV only when ARGV is actually present. A stale SUPERD_TARGET_CMD left in the user
+        // domain by an earlier build would therefore become the config the moment the line above fails,
+        // which is the broken word-split command. Unset, the same failure falls through to superd's own
+        // derivation (core/bundlepath) — an argv slice that is space-safe by construction.
+        unsetLaunchdEnv("SUPERD_TARGET_CMD")
 
         register(agent: superdPlist)
         register(agent: recoveryPlist)
@@ -51,6 +82,14 @@ enum Anchors {
         let p = Process()
         p.executableURL = URL(fileURLWithPath: "/bin/launchctl")
         p.arguments = ["setenv", key, value]
+        try? p.run()
+        p.waitUntilExit()
+    }
+
+    private static func unsetLaunchdEnv(_ key: String) {
+        let p = Process()
+        p.executableURL = URL(fileURLWithPath: "/bin/launchctl")
+        p.arguments = ["unsetenv", key]
         try? p.run()
         p.waitUntilExit()
     }

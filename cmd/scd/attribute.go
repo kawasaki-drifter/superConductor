@@ -2,6 +2,8 @@ package main
 
 import (
 	"context"
+	"fmt"
+	"strconv"
 	"strings"
 
 	"superconductor/api/envelope"
@@ -32,10 +34,15 @@ type completer interface {
 	Complete(ctx context.Context, prompt string) (string, error)
 }
 
-const attributePrompt = "You are given a STATEMENT and a set of SOURCE PASSAGES, each introduced by " +
-	"an id in square brackets. Decide which single passage's text states the same fact as the " +
-	"STATEMENT. Reply with ONLY that passage's id (the text inside the brackets), or the single word " +
-	"NONE if no passage states it. Output the id or NONE and nothing else."
+// attributeNumPrompt uses short numeric references [1], [2], ... so a 7B model can cite reliably.
+// The answer turn keeps the 64-char hex IDs in the fenced context (fence-token security is
+// load-bearing; do not touch it). Here we replace them with integers for the attribution sub-turn
+// only — a 7B model that cannot reproduce a 64-char hex string can reliably output "1" or "2".
+// The number is mapped back to the real chunk ID on the Go side; ResolveCitation is never involved.
+const attributeNumPrompt = "You are given a STATEMENT and SOURCE PASSAGES numbered [1], [2], " +
+	"etc. Decide which single passage states the same fact as the STATEMENT. " +
+	"Reply with ONLY the number (1, 2, 3 …) of that passage, or the single word NONE " +
+	"if no passage states it. Output only the number or NONE and nothing else."
 
 // attribute enriches the proposed claims: for each one the answer turn left uncited, it runs the
 // attribution turn and — only if the model names an admitted id AND that chunk backs the claim —
@@ -55,7 +62,7 @@ func (e *verbEngine) attribute(ctx context.Context, model agent.Model, proposed 
 		if len(c.Citations) != 0 || strings.TrimSpace(c.Text) == "" {
 			continue // already cited, or empty — nothing to attribute
 		}
-		id, ok := e.attributeOne(ctx, model, c.Text, ids, contextText)
+		id, ok := e.attributeOne(ctx, model, c.Text, ids, admitted)
 		if !ok {
 			continue // NONE, unparseable, or an id the caller did not offer — no fabrication
 		}
@@ -71,15 +78,22 @@ func (e *verbEngine) attribute(ctx context.Context, model agent.Model, proposed 
 	return proposed
 }
 
-// attributeOne asks which admitted id contains one uncited claim, over the SAME fenced context the
-// answer turn saw. Returns ("", false) for NONE, an unparseable reply, or an id outside `ids` — it
-// never returns a citation the caller did not offer.
-func (e *verbEngine) attributeOne(ctx context.Context, model agent.Model, claim string, ids []string, contextText string) (string, bool) {
+// attributeOne asks which admitted chunk contains one uncited claim. Uses short numeric
+// references [1], [2], … — a 7B model cannot reliably reproduce a 64-char hex ID but can
+// reliably output "1". The number is mapped back to the real chunk ID on the Go side.
+// Returns ("", false) for NONE, an unparseable/out-of-range reply, or model errors.
+func (e *verbEngine) attributeOne(ctx context.Context, model agent.Model, claim string, ids []string, admitted []knowledge.Chunk) (string, bool) {
 	cm, ok := model.(completer)
 	if !ok {
 		return "", false // no schema-free path (e.g. a scripted gate model) — no attribution
 	}
-	out, err := cm.Complete(ctx, attributePrompt+"\n\nCorpus context:\n"+contextText+"\n\nSTATEMENT: "+claim)
+	// Build numbered context: [1] text  [2] text …
+	var sb strings.Builder
+	for i, c := range admitted {
+		fmt.Fprintf(&sb, "[%d] %s\n\n", i+1, c.Text)
+	}
+	prompt := attributeNumPrompt + "\n\nPassages:\n" + sb.String() + "\nSTATEMENT: " + claim
+	out, err := cm.Complete(ctx, prompt)
 	if err != nil {
 		return "", false
 	}
@@ -87,6 +101,11 @@ func (e *verbEngine) attributeOne(ctx context.Context, model agent.Model, claim 
 	if ans == "" || strings.EqualFold(ans, "NONE") {
 		return "", false
 	}
+	n, err := strconv.Atoi(ans)
+	if err != nil || n < 1 || n > len(admitted) {
+		return "", false // unparseable or out-of-range — no fabrication
+	}
+	return admitted[n-1].ID, true
 	// THE ACCEPTANCE RULE IS grounding.ResolveCitation's, AND IT IS NOT RESTATED HERE (24GROUND-P28).
 	//
 	// This loop used to be a second, private copy of that rule with a similarity match bolted on:

@@ -118,6 +118,91 @@ def _merge_sources(
     return existing + (corpus.SourceRef(doc_id, loc_start, loc_end, loc_page),)
 
 
+# Safe ceiling for one chunk, in characters, measured against nomic-embed-text (2048-token context) on
+# 2026-08-23 for OPEN-FINDINGS 24INGEST-P1. Table rows at 7040 chars embed; 8800 fail with HTTP 500
+# "the input length exceeds the context length", and the ingest is fail-closed, so ONE oversized chunk
+# aborts the whole corpus. 4500 leaves margin for both content types, because a character count does not
+# predict the ceiling: markdown tables tokenise far denser than prose, and the two chunks that motivated
+# this finding (14317 and 8442 chars) were both tables.
+_CHUNK_CHAR_LIMIT = 4_500
+
+
+def _trim_span(text: str, a: int, b: int) -> tuple[int, int]:
+    """Narrow [a, b) past surrounding whitespace. Offsets are MOVED, never a stripped copy taken: the
+    locator contract is text[start:end] == chunk_text, and rstrip() on a copy silently breaks it."""
+    while a < b and text[a].isspace():
+        a += 1
+    while b > a and text[b - 1].isspace():
+        b -= 1
+    return a, b
+
+
+def _cut_on(text: str, spans: list[tuple[int, int]], seps: list[tuple[int, int]],
+            limit: int) -> list[tuple[int, int]]:
+    """Re-cut any span longer than limit at the given separator positions, greedily.
+
+    spans and seps are [start, end) index pairs into text. A separator is DROPPED at the join, so the
+    next span begins after it — every returned span is still a verbatim slice of text."""
+    out: list[tuple[int, int]] = []
+    for lo, hi in spans:
+        if hi - lo <= limit:
+            out.append((lo, hi))
+            continue
+        inner = [(ss, se) for ss, se in seps if lo < ss and se <= hi]
+        cur = lo
+        last_ok = -1
+        for ss, se in inner:
+            if ss - cur > limit and last_ok >= 0:
+                out.append((cur, last_ok))
+                cur = se
+                last_ok = -1
+                continue
+            last_ok = ss
+        if cur < hi:
+            out.append((cur, hi))
+    return [(a, b) for a, b in ((_trim_span(text, lo, hi)) for lo, hi in out) if b > a]
+
+
+def _split_oversized(text: str, abs_start: int) -> list[tuple[str, int, int]]:
+    """Split a paragraph over _CHUNK_CHAR_LIMIT: sentence boundaries, then line boundaries, then a hard cut.
+
+    Returns (chunk_text, start, end) triples in the same shape as _chunk, with offsets ABSOLUTE in the
+    source document (abs_start is this paragraph's offset there).
+
+    EVERY CHUNK IS A VERBATIM SLICE OF THE SOURCE AND THE SPAN IS COMPUTED FROM INDICES, NEVER BY
+    REBUILDING THE TEXT. That is the whole of docs/02 L2.4 field 2 — the locator must "cite INSIDE a
+    source, not merely name it" — and it is the one thing this function can quietly get wrong. The
+    obvious implementation, re.split() on the separators and rejoining the parts with " ", MEASURED
+    2026-08-23 as breaking text[start:end] == chunk_text on 80 of 718 sub-chunks across docs/*.md: the
+    split CONSUMES a separator that may be a newline or several spaces and the join puts back exactly
+    one, so every later offset in the paragraph drifts. It happens to hold for a markdown TABLE, which
+    is why the two chunks that motivated 24INGEST-P1 would not have caught it.
+
+    The hard cut is not optional: a single line with no sentence break — one long table row, a minified
+    blob — is unreachable by both boundary passes, and a chunk still over the limit is the very thing
+    that aborts the corpus.
+    """
+    end = len(text)
+    spans = [(0, end)]
+    # Sentence boundaries, then line boundaries. finditer gives the separator's own span, so the join
+    # drops exactly the bytes that separated the two sides.
+    spans = _cut_on(text, spans, [m.span() for m in re.finditer(r"(?<=[.!?])\s+", text)], _CHUNK_CHAR_LIMIT)
+    spans = _cut_on(text, spans, [m.span() for m in re.finditer(r"\n", text)], _CHUNK_CHAR_LIMIT)
+    # Hard cut, for a span no boundary reaches.
+    hard: list[tuple[int, int]] = []
+    for lo, hi in spans:
+        while hi - lo > _CHUNK_CHAR_LIMIT:
+            cut = lo + _CHUNK_CHAR_LIMIT
+            a, b = _trim_span(text, lo, cut)
+            if b > a:
+                hard.append((a, b))
+            lo = cut
+        a, b = _trim_span(text, lo, hi)
+        if b > a:
+            hard.append((a, b))
+    return [(text[a:b], abs_start + a, abs_start + b) for a, b in hard]
+
+
 def _chunk(text: str) -> list[tuple[str, int, int]]:
     """Split a document into chunks on blank-line paragraph boundaries, returning each chunk's text and its
     LOCATOR: a character-offset span [start, end) such that text[start:end] == chunk_text (docs/02 L2.4
@@ -137,7 +222,12 @@ def _chunk(text: str) -> list[tuple[str, int, int]]:
             continue
         start = text.index(stripped, cursor)  # verbatim substring at/after cursor — its real position
         end = start + len(stripped)
-        out.append((stripped, start, end))
+        # A paragraph over the embed model's context aborts the ENTIRE corpus, fail-closed (24INGEST-P1),
+        # so an oversized one is re-cut rather than emitted. Both branches keep the locator contract.
+        if len(stripped) <= _CHUNK_CHAR_LIMIT:
+            out.append((stripped, start, end))
+        else:
+            out.extend(_split_oversized(stripped, start))
         cursor = end
     return out
 

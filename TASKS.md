@@ -2254,3 +2254,65 @@ In `_chunk()`, add a size check after the locator `out.append` call:
 - The two previously-failing chunk sizes (14317 chars, 8442 chars) must each produce multiple
   sub-chunks, none exceeding 4500 chars.
 - Citations violations=0, G0.9 ok. Commit.
+
+### DONE 2026-08-23 — fix landed and deployed. One acceptance line not met, and it is not the fix.
+
+| acceptance | measured |
+|---|---|
+| `docs/00-PRODUCT.md` + `docs/01-ARCHITECTURE.md` ingest without error | **MET** — full `docs/` ingest `ingested=true` in 3.3s (was refused, fail-closed) |
+| `/v1/library` ≥ 300 chunks from full `docs/` | **MET** — **337 chunks from all 10 documents**, incl. `00-PRODUCT.md` 26 and `01-ARCHITECTURE.md` 76 (both previously **0**) |
+| the two failing chunks split, none over 4500 | **MET** — 14317 → **4** sub-chunks (4416/4426/4495/504); 8442 → **2** (4307/3918); corpus-wide max chunk **4495** |
+| `"What happens when Zeroize is triggered?"` returns MEASURED | **NOT MET** — see below |
+| citations / G0.9 / tripwire | violations=0 · ok · deterministic subset GREEN |
+
+Deployed: built, agents stopped, `/Applications` replaced, notarised **Accepted**
+(`2ec32e62-c847-4d64-b134-1314fb7ece27`), stapled, relaunched (scd 50809), embed model `Forever`.
+The updated ingestor is confirmed baked into the shipped binary (`_CHUNK_CHAR_LIMIT` and
+`_split_oversized` present in `scd`'s strings).
+
+### DEVIATION — `_split_oversized` is NOT the implementation in the spec, and the spec's would corrupt the locator
+
+The spec's sketch does `re.split(r"(?<=[.!?])\s+", source)` and rebuilds each segment with
+`cur += part + " "`, advancing offsets by the length of the REBUILT string. `re.split` **consumes** the
+separator, which may be a newline or several spaces; the join puts back exactly one space. So every later
+offset in the paragraph drifts and `text[start:end] != chunk_text` — the `docs/02` L2.4 field-2 locator,
+the thing that lets a citation point *inside* a source rather than merely name it.
+
+**MEASURED, not argued:** the spec's function run over every paragraph in `docs/*.md` with the limit
+forced low enough to exercise the sentence path → **80 of 718 sub-chunks with a broken locator**.
+
+⭐ **AND IT HOLDS FOR EXACTLY THE TWO CHUNKS THAT MOTIVATED THE FINDING.** A markdown table has no
+`.!?`, so the sentence pass never fires and the line pass rejoins `line + "\n"` — which reproduces the
+source byte for byte. Verifying the fix only against the case that prompted it would have shipped a
+silent provenance corruption on ordinary prose.
+
+The version landed keeps the spec's **names, constant, three-pass shape and `_chunk` call site**, and
+changes only the internals: it computes cut points as INDICES into the original text and emits
+`text[a:b]` slices, so a span is a verbatim substring by construction. Whitespace is trimmed by MOVING
+the indices (`_trim_span`), never by `rstrip()` on a copy. A third **hard cut** was added because the
+spec's docstring promises "sentence → line → hard" but its code has only two passes — a single
+unbroken line (one long table row, a minified blob) would otherwise pass through over the limit, which
+is the exact thing that aborts a corpus.
+
+Verified across all of `docs/`: **375/375 chunks satisfy `text[start:end] == chunk_text`**, **0 chunks
+over the limit**, and **all 375 embed against the live model, 0 refused**.
+
+### Why the Zeroize question is still ungrounded — measured, and it is the veto working
+
+The answer is *correct*: *"…deletes the persistent SE key and the wrapped DEK blob."* It comes back
+`ungrounded` because it is a **synthesis** the model composed from several chunks, and no single chunk
+states it. Asked directly, `grounding.ChunkBacksClaim` returns **false for all 12 zeroize-mentioning
+chunks** against that claim. A per-fact veto refusing to cite one chunk for a claim no chunk states is
+`docs/00` §2 holding, not failing.
+
+**Control, same corpus, same session:** *"What is every verb response?"* → **MEASURED**, cited
+`8df2422bd6b53f…` → `07-APP-API.md`. So the pipeline grounds; what varies is claim shape.
+
+The acceptance line assumed splitting the change-log tables would make the Zeroize answer citable. The
+tables are now ingested and citable — `00-PRODUCT.md` contributes 26 chunks where it contributed none —
+but the Zeroize material is prose the model paraphrases rather than lifts, and paraphrase is the thing
+the veto exists to refuse. That is a question-shape/model-phrasing limit (the same boundary as
+`24GROUND-P9`/`24GROUND-P11`), not a chunker defect.
+
+`gates/provision` `TestGProvA_IngestWiring` fails identically with this change stashed at HEAD —
+pre-existing, not collateral.

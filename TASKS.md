@@ -1588,3 +1588,81 @@ the old `attributePrompt` constant. The `ids []string` parameter is no longer ne
   (or wait for restart-after-dark to land). Ask "At what pressure does Valve A open?".
   At least one claim must return `class=MEASURED` with a non-empty citation.
 - Citations violations=0, G0.9 ok. Commit.
+
+---
+
+## ACTIVE — Keep nomic-embed-text always-resident (docs/02 L2.5 obligation)
+
+**Problem.** Ollama unloads models after 5 minutes of inactivity (its default). The ingest
+pipeline fails with HTTP 500 / "context deadline exceeded" if nomic-embed-text has been evicted
+before the operator hits Provision. docs/02 L2.5 requires the embed model to be "always-resident";
+the current setup violates this in practice.
+
+**Fix: set KEEP_ALIVE=-1 for nomic-embed-text in Ollama's launch environment.**
+
+`KEEP_ALIVE=-1` tells Ollama to never unload a model once loaded. Set it in the launchd user
+domain so the Ollama LaunchAgent inherits it at next login:
+
+```bash
+launchctl setenv KEEP_ALIVE -1
+```
+
+This is a one-time user action. To make it persistent across reboots, add it to the superd plist's
+`EnvironmentVariables` block or to a `launchd.conf` file. For the appliance, the right home is
+Anchors.swift — inject it alongside `SUPERD_TARGET_ARGV`:
+
+```swift
+setLaunchdEnv("KEEP_ALIVE", "-1")
+```
+
+**Note:** `KEEP_ALIVE` governs Ollama's eviction globally — all models stay loaded. On a 64GB box
+this is fine. On a smaller box, target only the embed model by using Ollama's per-model keepalive
+API: `POST /api/generate {"model":"nomic-embed-text","keep_alive":-1,"stream":false}` with an
+empty prompt — this pins that model specifically.
+
+**Acceptance.** Start the app fresh (no recent Ollama activity). Wait 10 minutes. Try Provision
+with a small corpus. The ingest must succeed without needing a warm-up curl first.
+
+---
+
+## ACTIVE — Rebuild bundle with PDF support + install + notarise
+
+**What's in the new build** (commit b7020ecbd):
+- `ingestion/ingest.py`: `.pdf` accepted alongside `.txt`/`.md`/`.text`
+- `_read_pdf()`: pypdf extraction per-page, with URL stripping and hyphen-join cleaning
+- The embedded binary will carry the updated ingestor
+
+**Prerequisite on the field box:** `pip3 install pypdf --break-system-packages`
+(already done on this box; needs to be in field setup docs)
+
+**Steps:**
+1. `xcodebuild -project superConductor.xcodeproj -scheme superConductor -configuration Release`
+2. Stop superd/recovery to release file locks:
+   ```bash
+   launchctl bootout gui/$(id -u) /Applications/superConductor.app/Contents/Library/LaunchAgents/com.superconductor.superd.plist 2>/dev/null
+   launchctl bootout gui/$(id -u) /Applications/superConductor.app/Contents/Library/LaunchAgents/com.superconductor.recovery.plist 2>/dev/null
+   pkill -x superConductor 2>/dev/null; sleep 2
+   ```
+3. Replace:
+   ```bash
+   rm -rf /Applications/superConductor.app
+   cp -R "$(find ~/Library/Developer/Xcode/DerivedData -name superConductor.app -path '*/Release/*' | head -1)" /Applications/
+   ```
+4. Notarise:
+   ```bash
+   ditto -c -k --keepParent /Applications/superConductor.app /tmp/sc-pdf.zip
+   xcrun notarytool submit /tmp/sc-pdf.zip \
+     --apple-id "kendo.nagasaki.presents@gmail.com" \
+     --team-id 2Y3P7V649D \
+     --keychain-profile superconductor \
+     --wait
+   xcrun stapler staple /Applications/superConductor.app
+   ```
+5. `open /Applications/superConductor.app`
+
+**Acceptance:**
+- Select a `.pdf` corpus directory in Provision. Ingest should return `{"ingested":true}`.
+- `/v1/library` should show chunks with PDF provenance.
+- Ask a factual question answerable from the PDF. Verify the answer appears (grounded or not).
+- Verify `.txt` ingest still works (no regression).
+- Citations violations=0, G0.9 ok. Commit.

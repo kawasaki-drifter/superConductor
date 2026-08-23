@@ -1508,3 +1508,83 @@ Update `ProvisionView.body` to handle `.restarting` (spinner + "Restarting appli
 - Switch to Ask tab. Ask a question whose answer is in the corpus.
 - The answer must contain at least one claim with class `MEASURED` (not all `NOT GROUNDED`).
 - Citations violations=0, G0.9 ok. Commit.
+
+---
+
+## ACTIVE — Fix attribution turn: numbered references so 7B can cite (builder lane)
+
+**Root cause.** `attributePrompt` asks the model to output the bare 64-char hex chunk ID. A 7B
+model cannot reliably reproduce a 64-char hex string — it echoes the passage text instead, or
+returns NONE. `ResolveCitation` (correctly) admits no fuzzy match, so all attribution attempts
+fail and every claim stays `ungrounded`.
+
+**Fix: numbered references in the attribution turn only.**
+
+The answer turn keeps the hex IDs in the fenced context (fence-token security is load-bearing;
+do not touch it). For the attribution sub-turn, build a fresh numbered list from `admitted`:
+
+```
+[1] chunk text here
+[2] another chunk text here
+```
+
+Ask the model to output only the number. Map the number back to the chunk ID on the Go side.
+No change to `ResolveCitation`, no change to the answer prompt, no change to `contextText`.
+
+**Changes — cmd/scd/attribute.go only.**
+
+Replace the `attributePrompt` constant and `attributeOne` body:
+
+```go
+// attributeNumPrompt uses short numeric references so a 7B model can cite reliably.
+// The answer turn keeps the hex IDs in the fenced context (fence-token security).
+// Here we replace them with [1], [2], [3] for the attribution sub-turn only.
+const attributeNumPrompt = "You are given a STATEMENT and SOURCE PASSAGES numbered [1], [2], " +
+    "etc. Decide which single passage states the same fact as the STATEMENT. " +
+    "Reply with ONLY the number (1, 2, 3 …) of that passage, or the single word NONE " +
+    "if no passage states it. Output only the number or NONE and nothing else."
+
+func (e *verbEngine) attributeOne(ctx context.Context, model agent.Model, claim string,
+    ids []string, admitted []knowledge.Chunk) (string, bool) {
+    cm, ok := model.(completer)
+    if !ok {
+        return "", false
+    }
+    // Build numbered context: [1] text  [2] text …
+    var sb strings.Builder
+    for i, c := range admitted {
+        fmt.Fprintf(&sb, "[%d] %s\n\n", i+1, c.Text)
+    }
+    prompt := attributeNumPrompt + "\n\nPassages:\n" + sb.String() + "\nSTATEMENT: " + claim
+    out, err := cm.Complete(ctx, prompt)
+    if err != nil {
+        return "", false
+    }
+    ans := strings.TrimSpace(out)
+    if ans == "" || strings.EqualFold(ans, "NONE") {
+        return "", false
+    }
+    n, err := strconv.Atoi(ans)
+    if err != nil || n < 1 || n > len(admitted) {
+        return "", false // unparseable or out-of-range — no fabrication
+    }
+    return admitted[n-1].ID, true
+}
+```
+
+Add `"fmt"` and `"strconv"` to the import block in attribute.go if not already present. Remove
+the old `attributePrompt` constant. The `ids []string` parameter is no longer needed inside
+`attributeOne` (the admitted slice carries the IDs); keep the signature so the call site in
+`attribute()` compiles, or drop the `ids` parameter and update the call site — either is fine.
+
+**Acceptance.**
+
+- Build with `CGO_ENABLED=1 go build ./cmd/scd/`.
+- Run the existing attribute unit test if one exists; add a minimal one if not:
+  a fake `completer` that returns "2", two admitted chunks where chunk 2 backs the claim,
+  verify the returned ID is `admitted[1].ID`.
+- End-to-end: provision a corpus with at least one factual document (e.g. the existing
+  scratch corpus on the appliance — "Valve A opens at 300 psi."). Restart scd
+  (or wait for restart-after-dark to land). Ask "At what pressure does Valve A open?".
+  At least one claim must return `class=MEASURED` with a non-empty citation.
+- Citations violations=0, G0.9 ok. Commit.

@@ -675,3 +675,73 @@ gate GREEN again. Run the full `./gates/provision-reopen/` suite to confirm no r
 citations violations=0, G0.9 ok. Update `gates/provision-reopen/CONTRACT.md` change-log with a row for
 G-REOPEN-h (same pattern as existing change-log rows). Commit.
 
+
+---
+
+## ACTIVE — SMAppService approval + Anchors.swift SUPERD_TARGET_CMD gaps
+
+Two issues found during SESSION-BUNDLE-SKELETON.md §3 exit-criteria run on 2026-08-23.
+
+### Issue A — SMAppService.register() returns requiresApproval (status=3) and never surfaces in Login Items
+
+**Symptoms:** `register()` logs `SMAppServiceErrorDomain Code=1 "Operation not permitted" (status 3)`.
+`sfltool resetbtm` was run; the app was relaunched; the service still did not appear in System
+Settings → General → Login Items & Extensions → App Background Activity. Direct `launchctl bootstrap`
+with `BundleProgram` in the plist fails (bundle-relative path, needs SMAppService context). Workaround
+used: manual plist with `Program` (absolute path) + `launchctl enable` + `launchctl bootstrap`.
+
+**Most likely cause:** `backgroundtaskmanagementd` has a stale record tying `com.superconductor.app`
+to the old team `AJSNGY33QQ`. `sfltool resetbtm` resets the database but the daemon re-reads its
+on-disk state at login time — the reset takes effect only after a **full logout and login**, not a
+mid-session relaunch.
+
+**Steps to try in order (stop at first success):**
+
+1. `sfltool resetbtm` (already done) then **log out and log back in**, then
+   `open /Applications/superConductor.app` — check System Settings → Login Items.
+   If `superConductor` now appears with a toggle, enable it. Done.
+
+2. If still absent after logout/login: in Anchors.swift, add
+   `setLaunchdEnv("SUPERD_BUNDLE_ID", "com.superconductor.app")` before the `register()` calls
+   and check if the bundle ID is being picked up correctly by logging `SMAppService.agent(plistName:).status`
+   immediately after the register call.
+
+3. If that doesn't help: rename the bundle identifier from `com.superconductor.app` to
+   `com.superconductor.app2` in the pbxproj (both Debug and Release, both superConductor and scd
+   targets), update `scd.entitlements` keychain-access-groups entry to
+   `2Y3P7V649D.com.superconductor.app2`, update docs/05-REPO.md, regenerate the Developer ID
+   provisioning profile in the portal for the new bundle ID, rebuild, reinstall.
+   A fresh bundle ID has no stale btm record and the approval dialog will surface correctly.
+
+**Acceptance:** `launchctl print gui/$(id -u) | grep com.superconductor.superd` shows a running
+service with `keep-alive = true`. superd's pid appears under the `application.com.superconductor.app.*`
+launchctl entry as a child.
+
+### Issue B — Anchors.swift SUPERD_TARGET_CMD is missing required scd flags
+
+**Current code (Anchors.swift line 44):**
+```swift
+setLaunchdEnv("SUPERD_TARGET_CMD", "\(scd) --run-dir \(run.path)")
+```
+
+**Required flags discovered during the §3 test:**
+- `--provision-staging-dir <stagingDir>` — without this, `/v1/provision/ingest` returns
+  `"provision not configured (no staging dir)"`.
+- `--se-custody` — without this, scd uses the PBKDF2 path instead of Secure Enclave DEK custody.
+  The signed bundle binary has the `keychain-access-groups` entitlement; this flag activates it.
+
+**Fix:** update the `setLaunchdEnv("SUPERD_TARGET_CMD", ...)` call to:
+```swift
+let staging = run.appendingPathComponent("staging", isDirectory: true)
+try FileManager.default.createDirectory(at: staging, withIntermediateDirectories: true)
+setLaunchdEnv("SUPERD_TARGET_CMD",
+    "\(scd) --run-dir \(run.path) --provision-staging-dir \(staging.path) --se-custody")
+```
+
+The staging directory sits inside the run dir so it is co-located with scd's other state.
+`--se-custody` is always passed for the signed bundle; the entitlement is what gates the SE path
+at the OS level (AMFI will SIGKILL scd if the entitlement is not authorized).
+
+**Acceptance:** after fixing, the full §3 test sequence (ingest → dark → target.log) should show
+the SE custody path active, not the PBKDF2 fallback. Integrity: citations violations=0, G0.9 ok.
+Commit both changes together.

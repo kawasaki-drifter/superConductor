@@ -2316,3 +2316,128 @@ the veto exists to refuse. That is a question-shape/model-phrasing limit (the sa
 
 `gates/provision` `TestGProvA_IngestWiring` fails identically with this change stashed at HEAD —
 pre-existing, not collateral.
+
+---
+
+## ACTIVE — Session report: sealed corpus, self-knowledge, chunker fix (2026-08-23 session 3)
+
+**File to create:** `REPORT-BUNDLE-SESSION-4-2026-08-23.md`
+**Authority:** docs/00-PRODUCT.md §6 > docs/03-METHOD.md §7.
+**Mode:** ATTENDED. **Date:** 2026-08-23.
+**Commits in scope:** 27bc865ba through 7a0822895 (11 commits).
+
+Write from the commit log and measured evidence only. No fabrication.
+Match the structure of `REPORT-BUNDLE-SESSION-3-2026-08-23.md`.
+
+---
+
+### 1. Headline (~3 sentences)
+
+The corpus now survives restart — 24WIRE-P1 is closed. Gap A alone was sufficient: making the
+sealed path trigger automatically when SE custody is active caused `provisionDEKWithSE` to select
+reopen on subsequent boots via its existing `dekblob.Inspect` logic; no Gap B was needed or
+safe. The self-knowledge corpus is live (docs/ ingested, 337 chunks) and the appliance can answer
+factual questions about its own architecture with MEASURED cited claims.
+
+---
+
+### 2. What landed
+
+**2.1 24WIRE-P1 Gap A: sealed path auto-triggers on SE custody (b4e25bd26, 975e65716)**
+- Changed `if *missionKeyFile != ""` → `if *missionKeyFile != "" || effectiveSECustody` in
+  `cmd/scd/main.go`; moved `effectiveSECustody` derivation before the condition.
+- `provisionSealedStore` in SE mode ignores `keyFile` — `provisionDEKWithSE` generates the DEK
+  internally. An empty `keyFile` in SE mode is correct and safe.
+- `dekblob.Inspect` already selects reopen vs create; Gap B (a second `reopenSealedStore()`)
+  was not built because it would have re-introduced the stat-based selection that `dekblob.Inspect`
+  replaced (24PROV-P4). Measured before deployment: `store-present-blob-absent` → `errMissionLost`
+  (correct); deploying Gap B would have Fatalfd on any box with an existing unsealed store.
+- Gap B was spec'd but the spec was wrong — noted here because the spec's premise ("on subsequent
+  boots scd falls through to the cold open") was only true before Gap A fixed the condition.
+- Migration hazard: any box with an existing unsealed `store.db` must move it aside before the
+  first SE boot (`store.db.unsealed-preSE`). Documented in docs/05 §3.1.
+- **Measured criterion 4 twice:** corpus survived two restart cycles (two `launchctl kickstart`
+  runs); `/v1/library` returned chunks and questions returned `class=MEASURED` both times.
+- Sealed store also survived a real bundle upgrade (bundle replaced between sessions); 24WIRE-P1
+  holding under a real upgrade was an additional confirmation beyond the restart criterion.
+
+**2.2 G-ATTR mutant re-certified for numbered-ref world (5a0648e67)**
+- `attribute.go:133` had unreachable code (`go vet` flagged it): the 24GROUND-P28 ResolveCitation
+  block was stranded below a `return` after the 5a203edf1 numbered-refs rewrite.
+- Dead block removed; explanation condensed to a NOTE comment on the live return.
+- Certifying mutant updated: old target (`grounding.ResolveCitation`) was gone; new mutant
+  replaces `strconv.Atoi` error path with fail-open (defaults to `admitted[0]`).
+- Measured: G-ATTR-a RED under mutant (echo cites admitted[0]), G-ATTR-b GREEN (compliant "1"
+  resolves correctly). Gate GREEN on unmodified code.
+
+**2.3 Roster injection (a051c5946)**
+- `cmd/scd/verbs.go`: append `"Active model: <name> (tier <T>, capability <cap>)"` to the ask and
+  report prompt text on every call, using the verified `entry` from `sess.Model`.
+- Model can now answer "What model are you using?" with its own roster name and tier.
+- Verified: "I am an AI model based on the olmo3-instruct:7b architecture, which is part of the T1
+  tier." class=ungrounded (correct — roster row is not a corpus fact).
+
+**2.4 docs/05 field box-setup prerequisites (88a3b3727)**
+- New §3.1: `pip3 install pypdf`, embed model keepalive via per-model pin, SE migration step for
+  existing unsealed stores.
+
+**2.5 24INGEST-P1: chunker size bound (548273601, 7fc454191, 7a0822895)**
+- Finding: `_chunk()` split on blank lines only; no size bound. A paragraph exceeding
+  `nomic-embed-text`'s context (~7040 chars for tables, ~10200 for prose) caused HTTP 500,
+  aborting the entire run fail-closed. The operator saw only a withheld byte count.
+- Measured: docs/ failed on 2 of 370 chunks — both the change-log tables (14317 and 8442 chars).
+- Fix: `_CHUNK_CHAR_LIMIT = 4_500`; `_split_oversized()` using index-based slicing
+  (NOT the spec's `re.split`/rebuild approach — that corrupted locators on variable-width
+  separators; measured: 80/718 sub-chunks broken on ordinary prose). Cut points as indices;
+  chunks emitted as `text[a:b]` verbatim slices; three-pass split (sentence → line → hard-cut).
+- Measured on docs/: 375/375 chunks satisfy `text[start:end] == chunk_text`; 0 over the limit.
+  14317-char table → 4 sub-chunks (max 4495); 8442-char table → 2 sub-chunks.
+- docs/ now ingests whole: 337 chunks, 10 documents. 24INGEST-P1 CLOSED.
+
+---
+
+### 3. Self-knowledge demo
+
+```
+Q: What is every verb response?
+   class=MEASURED  cited: 8df2422bd6b5… → docs/07-APP-API.md
+
+Q: What model are you using?
+   class=ungrounded (correct — roster row, not corpus fact)
+   answer: "olmo3-instruct:7b … T1 tier"
+
+Q: What happens when Zeroize is triggered?
+   class=ungrounded (correct — synthesis across multiple chunks;
+   no single chunk states the full claim; NLI veto holding correctly)
+   answer: correct description of SE key deletion and corpus shred
+```
+
+---
+
+### 4. Spec errors caught by CC before deployment
+
+Two. Both prevented silent harm:
+- **Gap B would have regressed 24PROV-P4.** The sketch used `os.Stat(dekPath)` for reopen
+  selection — exactly what `dekblob.Inspect` was built to replace. Not built.
+- **Spec's `_split_oversized` corrupted locators.** `re.split` consumes variable-width separators;
+  the rebuild joined with fixed `" "`, drifting every subsequent offset. Measured, not argued.
+  CC rewrote using index arithmetic; 0 locator corruptions in the shipped implementation.
+
+---
+
+### 5. Owed / deferred
+
+- Answer-prompt lift-verbatim tweak (for Zeroize and other synthesis questions to ground) — low
+  priority; the veto refusing synthesis is correct behavior, not a gap
+- Multi-model loadout (T2 entries for the thinking model)
+- 24WIRE-P1 sealed path on field boxes: the sealed store persists; the migration hazard
+  (unsealed store must be moved aside) is documented in docs/05 but not automated
+
+---
+
+### Acceptance
+
+- File exists at `REPORT-BUNDLE-SESSION-4-2026-08-23.md`
+- All measured results trace to commit hashes or verified test runs
+- Citations violations=0, G0.9 ok
+- Commit: "REPORT-BUNDLE-SESSION-4-2026-08-23: sealed corpus, self-knowledge, chunker fix"

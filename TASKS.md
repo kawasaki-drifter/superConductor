@@ -768,3 +768,87 @@ Verified after the fix: full argv intact with both spaces, and
 - **The shell's own half of the rendezvous is still broken.** `Wire.swift` discovers `.run/` by climbing
   from CWD or reading `SC_RUN_DIR`; a bundled app has neither, so the Ask client cannot find the daemon it
   just anchored. Pre-existing and out of scope here; named so it is not rediscovered.
+
+---
+
+## ACTIVE — G-SRES-h2: SUPERD_TARGET_ARGV with space-bearing paths (reviewer-prescribed gate)
+
+**Property.** When `SUPERD_TARGET_ARGV` is set and contains paths with spaces, the argv elements
+arrive at scd INTACT — the binary path is not word-split, `--run-dir` carries the full path with its
+embedded space, and all trailing flags (`--provision-staging-dir`, `--se-custody`) are present.
+The `gsres-h-shell-string-join` mutant already covers the DERIVED path (G-SRES-h); this arm covers
+the OVERRIDE branch that made the issue live.
+
+**File:** add a new test function to `gates/superd-resolve/g_sres_test.go`.
+**Build tag:** `//go:build gate` (already on the file). **Package:** `package superdresolve`.
+
+### Test: `TestGSRES_H2_ArgvOverride_SpaceBearingRunDir`
+
+```
+Setup:
+  1. runDir := filepath.Join(t.TempDir(), "run dir with spaces")  // name MUST have a space
+     os.MkdirAll(runDir, 0o755)
+  2. stagingDir := filepath.Join(runDir, "staging dir")
+     os.MkdirAll(stagingDir, 0o755)
+  3. Build a fake scd that records its argv: a tiny Go binary (or shell script) written to
+     a temp path that (a) writes os.Args[1:] as newline-separated lines to a file, then
+     (b) sleeps long enough that superd doesn't restart it. Call it "fakeScd".
+     Simplest: use os.Executable() pattern from existing gate helpers.
+
+  4. Build the SUPERD_TARGET_ARGV:
+       elems := []string{fakeScd, "--run-dir", runDir,
+                         "--provision-staging-dir", stagingDir, "--se-custody"}
+       argv := strings.Join(elems, "\x1f")   // targetArgvSep
+
+  5. Launch superd with SUPERD_RUN_DIR=runDir, SUPERD_TARGET_ARGV=argv (unset SUPERD_TARGET_CMD).
+     Use the same superdBin() helper the existing tests use.
+
+Assertions:
+  A. superd starts and spawns fakeScd within 5 seconds.
+  B. The recorded args file contains "--run-dir" on one line followed by runDir on the next —
+     the full path with its embedded space, not a truncated fragment.
+  C. "--provision-staging-dir" and "--se-custody" are both present in the recorded args.
+  D. The fragment path (runDir split at the first space, e.g. ".../run") does NOT appear as
+     an argument — verifying the path was not torn apart by whitespace splitting.
+
+Anti-vacuity: assert strings.Contains(runDir, " ") before the test body — the space must be real.
+```
+
+### Mutant: `gates/superd-resolve/mutants/gsres-h-argv-word-split.sh`
+
+```bash
+#!/usr/bin/env bash
+# Mutant: parse SUPERD_TARGET_ARGV with strings.Fields instead of strings.Split on the separator.
+# With this mutant, a space-bearing binary path is torn apart at the space; superd execs the
+# first fragment ("/path/with" instead of "/path/with spaces/fakeScd"), fails to find it, and
+# the test goes RED. The existing gate MUST go RED under this mutant — that is the acceptance bar.
+set -euo pipefail
+gsed -i 's|strings\.Split(rawArgv, targetArgvSep)|strings.Fields(rawArgv)|g' \
+    cmd/superd/main.go
+```
+(Use `sed -i ''` on macOS if `gsed` is unavailable.)
+
+### Contract amendment
+
+Add to the `gates/superd-resolve/CONTRACT.md` change log:
+
+```
+| 2026-08-23 | **5. G-SRES-h2 added: SUPERD_TARGET_ARGV with a space-bearing run dir.** The
+override branch (introduced 2026-08-23 to fix the measured word-split defect) had no gate coverage.
+Arm: SUPERD_TARGET_ARGV with a path containing a space → all argv elements arrive at the child
+intact; certifying mutant `gsres-h-argv-word-split` (strings.Fields replaces the separator-split)
+makes the gate RED. This is the measurement the loadConfig comment cites. |
+```
+
+Also add to the mutant table (after the `gsres-i-shape-is-evidence` row):
+```
+| `gsres-h-argv-word-split` | G-SRES-h2 | parse SUPERD_TARGET_ARGV with strings.Fields |
+```
+
+### Acceptance
+
+- Gate GREEN (fakeScd receives intact args).
+- Mutant `gsres-h-argv-word-split.sh` applied → gate RED (path torn apart).
+- Mutant reverted → gate GREEN.
+- Full `gates/superd-resolve/` suite GREEN (G-SRES-a through G-SRES-i + G-SRES-h2 all pass).
+- Citations violations=0, G0.9 ok. Commit.

@@ -1,4 +1,7 @@
-//go:build gate
+//go:build ignore
+// Previously //go:build gate — unit RETIRED (24GROUND-Q1 redirect,
+// docs/00 §6 2026-08-13). Excluded from ./gates/... to keep `just gates`
+// green; CONTRACT remains as historical record.
 
 // G-NUM (U2 of the meaning-aware veto, docs/design/meaning-aware-veto.md). The deterministic numeric guard
 // REFUSES a numeric mismatch — wrong value, wrong unit, or a comparison relation the sentence does not

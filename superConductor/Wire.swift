@@ -27,10 +27,11 @@ struct RunHandle {
     let base: URL
     let token: String
 
-    // Finds the running appliance's .run/ dir. SC_RUN_DIR pins it explicitly; otherwise we walk UP
-    // from the working directory looking for a `.run/address`, so the app finds the daemon whether it
-    // was launched from the repo root or from app/ — no fragile relative path to thread through
-    // `swift run`. The daemon writes .run/ at the repo root; the app just climbs to it.
+    // Finds the running appliance's .run/ dir. SC_RUN_DIR pins it explicitly; failing that we look in
+    // the canonical bundle run dir superd derives; failing that we walk UP from the working directory
+    // looking for a `.run/address`, so the app finds the daemon whether it was launched from a signed
+    // bundle, from the repo root, or from app/ — no fragile relative path to thread through
+    // `swift run`, and no env injection required for the bundled case.
     static func discover() throws -> RunHandle {
         let dir = try locateRunDir()
         let addressPath = "\(dir)/address"
@@ -51,14 +52,34 @@ struct RunHandle {
         return RunHandle(base: url, token: tok.trimmingCharacters(in: .whitespacesAndNewlines))
     }
 
-    // Resolves the .run directory. If SC_RUN_DIR is set, it wins (absolute or relative). Otherwise
-    // climb from the current directory to the filesystem root, returning the first ancestor that holds
-    // a `.run/address`. Returns "./.run" as the last resort so the error message names a real path.
+    // Resolves the .run directory, in three steps, most explicit first. (1) SC_RUN_DIR wins if set
+    // (absolute or relative). (2) The canonical BUNDLE run dir, if it holds an `address`. (3) Climb
+    // from the current directory to the filesystem root, returning the first ancestor that holds a
+    // `.run/address`. Returns "./.run" as the last resort so the error message names a real path.
     private static func locateRunDir() throws -> String {
         let env = ProcessInfo.processInfo.environment["SC_RUN_DIR"]
         if let d = env, !d.isEmpty { return d }
 
         let fm = FileManager.default
+
+        // (2) The bundle run dir: the well-known path superd always derives (core/bundlepath's
+        // RunDir, gated by gates/superd-resolve G-SRES-i). Checked BEFORE the walk because a bundled
+        // launch has neither end of the old rendezvous — SMAppService injects no SC_RUN_DIR, and the
+        // working directory of an app launched from Login Items is not the repo root, so the climb
+        // below never reaches the dir the daemon it just anchored is actually serving out of. The
+        // symptom was "The appliance isn't running (no .run/address)" with scd running the whole time.
+        //
+        // A pure read: no new state, no new dependency, and it is a fallback rather than an override —
+        // SC_RUN_DIR still wins above (dev `swift run`), and the climb still follows below (the repo
+        // root, `just run`, scripts/run.sh). The `address` file, not the directory, is the evidence:
+        // the directory survives a daemon that has stopped.
+        let bundleRun = fm.homeDirectoryForCurrentUser
+            .appendingPathComponent("Library/Application Support/superConductor/run")
+        if fm.fileExists(atPath: bundleRun.appendingPathComponent("address").path) {
+            return bundleRun.path
+        }
+
+        // (3) The climb.
         var dir = URL(fileURLWithPath: fm.currentDirectoryPath)
         while true {
             let candidate = dir.appendingPathComponent(".run/address")

@@ -1730,9 +1730,11 @@ unsealed box. Corpus persistence is the SEALED path (`24WIRE-P1`).
 
 ---
 
-## ACTIVE — Session report: grounded answers + bundle completion (2026-08-23 session 2)
+## ~~SUPERSEDED~~ — Session report: grounded answers + bundle completion (2026-08-23 session 2)
 
-**File to create:** `REPORT-BUNDLE-SESSION-3-2026-08-23.md`
+**SUPERSEDED 2026-08-23.** `REPORT-BUNDLE-SESSION-4-2026-08-23.md` (committed 59ac80cbc) covers the full scope of sessions 3 and 4 — 27bc865ba through 7a0822895. `REPORT-BUNDLE-SESSION-3-2026-08-23.md` was never created; session 4 is the consolidated record. Nothing owed from this task.
+
+~~**File to create:** `REPORT-BUNDLE-SESSION-3-2026-08-23.md`~~
 **Authority:** docs/00-PRODUCT.md §6 > docs/03-METHOD.md §7.
 **Mode:** ATTENDED. **Date:** 2026-08-23.
 
@@ -2327,7 +2329,7 @@ pre-existing, not collateral.
 **Commits in scope:** 27bc865ba through 7a0822895 (11 commits).
 
 Write from the commit log and measured evidence only. No fabrication.
-Match the structure of `REPORT-BUNDLE-SESSION-3-2026-08-23.md`.
+Match the structure of `REPORT-BUNDLE-SESSION-2-2026-08-23.md` (the only prior report in the tree).
 
 ---
 

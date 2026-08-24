@@ -182,7 +182,11 @@ func (s *server) handleProvisionIngest(w http.ResponseWriter, r *http.Request) {
 	// Pin the resolved absolute interpreter for the child too, so ingest.sh's ${SCD_PYTHON:-python3}
 	// runs EXACTLY what the probe validated (the last SCD_PYTHON in the env wins).
 	cmd.Env = append(cmd.Env, "SCD_PYTHON="+pythonPath)
-	probe := exec.Command(pythonPath, "-c", "pass") // #nosec G204 -- absolute interpreter path resolved from cmd.Env
+	// import sqlite3, not a bare "pass": the preflight otherwise proves the interpreter EXISTS and RUNS,
+	// never that it can import what the ingestor unconditionally needs (corpus.py writes via sqlite3).
+	// Deliberately NOT "import pypdf" — a text-only corpus on a box without pypdf must still ingest, and a
+	// preflight that demanded pypdf would refuse it (24INGEST-P4 B3).
+	probe := exec.Command(pythonPath, "-c", "import sqlite3") // #nosec G204 -- absolute interpreter path resolved from cmd.Env
 	probe.Env = cmd.Env
 	if perr := probe.Run(); perr != nil {
 		log.Printf("scd: provision/ingest REFUSED (24PROV-P7) — the resolved python interpreter (%q) is not usable on this box: %v", pythonPath, perr)

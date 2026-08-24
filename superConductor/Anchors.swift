@@ -117,10 +117,47 @@ enum Anchors {
             }
         }
 
+        pinPythonInterpreter()
+
         register(agent: superdPlist)
         register(agent: recoveryPlist)
 
         restartSuperd()
+    }
+
+    // The ingestor resolves ${SCD_PYTHON:-python3} against the launchd PATH, which is the default
+    // /usr/bin:/bin:/usr/sbin:/sbin — /opt/homebrew/bin is NOT on it. On a Homebrew box that resolves
+    // to /usr/bin/python3, the Command Line Tools stub, which executes but has no pypdf: PDF ingest
+    // then refuses with an install instruction the operator has ALREADY followed, against a different
+    // interpreter (24PROV-P7, measured 2026-08-24). Pin the one that can actually do the work.
+    //
+    // Fail-open: if none of the candidates has pypdf we inject nothing and the box keeps its existing
+    // behaviour — text ingest works, PDF ingest refuses with the named remedy. Not having pypdf is a
+    // real state and must stay reachable.
+    private static let pythonCandidates = [
+        "/opt/homebrew/bin/python3",
+        "/usr/local/bin/python3",
+        "/usr/bin/python3",
+    ]
+
+    private static func pinPythonInterpreter() {
+        for candidate in pythonCandidates {
+            guard FileManager.default.isExecutableFile(atPath: candidate) else { continue }
+            let probe = Process()
+            probe.executableURL = URL(fileURLWithPath: candidate)
+            probe.arguments = ["-c", "import pypdf"]
+            probe.standardOutput = FileHandle.nullDevice
+            probe.standardError = FileHandle.nullDevice
+            guard (try? probe.run()) != nil else { continue }
+            probe.waitUntilExit()
+            if probe.terminationStatus == 0 {
+                setLaunchdEnv("SCD_PYTHON", candidate)
+                NSLog("superConductor: pinned SCD_PYTHON=%@ (imports pypdf)", candidate)
+                return
+            }
+        }
+        NSLog("superConductor: no candidate python3 imports pypdf — SCD_PYTHON left unset; " +
+              "text ingest works, PDF ingest will refuse with its remedy")
     }
 
     // The LaunchAgents start at login (RunAtLoad), BEFORE this shell ever runs — so superd and

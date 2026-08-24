@@ -42,9 +42,15 @@ def _read_pdf(path: str) -> str:
     try:
         import pypdf  # optional dep — installed at box-setup time; not in stdlib
     except ImportError:
+        # 24INGEST-P4 (24PROV-P7's P1 half): the old message named a remedy without naming WHICH
+        # interpreter needed it. pypdf can be installed and this can still fire — measured on this box —
+        # when scd resolves a DIFFERENT python3 than the one the operator ran pip against (Homebrew vs
+        # the Command Line Tools stub). sys.executable is the interpreter that is actually missing it.
         raise IngestError(
-            f"{path}: PDF ingestion requires pypdf — install it with "
-            "`pip3 install pypdf --break-system-packages` and re-provision."
+            f"{path}: PDF ingestion requires pypdf, and the interpreter running this ingestor "
+            f"({sys.executable}) cannot import it. Either install it there "
+            f"(`{sys.executable} -m pip install pypdf --break-system-packages`) or set SCD_PYTHON to an "
+            f"interpreter that already has it, then re-provision."
         )
     reader = pypdf.PdfReader(path)
     pages = []

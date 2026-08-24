@@ -2702,3 +2702,61 @@ func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows fl
 The header comment in `Recovery.swift` names what each needs: superd's run-dir control surface for
 Restart, a working router for Repair, and the operator-SE grant path for Zeroize. Wiring those is
 §2.2d and is owed — it is NOT in scope here, and the stubs must stay honest until it is done.
+
+---
+
+## ACTIVE — 24INGEST-P2: orphaned markdown headers poison retrieval (builder lane)
+
+**Measured 2026-08-24 on the live corpus.** Asking "What are the six layers?" returns
+"The corpus context does not explicitly enumerate or describe six layers" — a correct refusal
+over the wrong chunk. `docs/01-ARCHITECTURE.md` §4 defines them; the chunk that was retrieved
+is `## 4. Layers`, 12 characters, header only.
+
+`_chunk()` splits on blank lines. A markdown heading followed by a blank line becomes a chunk
+containing nothing but the heading. That chunk repeats the query's terms and holds no other
+content, so it scores ABOVE the chunk that answers the question. The model receives a heading,
+has nothing to answer from, and says so honestly.
+
+Measured on `01-ARCHITECTURE.md`: 17 of 76 chunks are under 80 chars and hold no content —
+`## 4. Layers` (12), `## 5. Self-healing` (18), `## 3. Inference runtime` (23),
+`## 0. Framing — four constraints` (32), and so on.
+
+This is a RETRIEVAL-QUALITY defect. The veto and the attribution turn are both behaving
+correctly on the chunk they were handed.
+
+**Fix — `ingestion/ingest.py` only.**
+
+In `_chunk()`, when a paragraph is a bare markdown heading, attach it to the FOLLOWING paragraph
+instead of emitting it alone.
+
+```python
+# A markdown heading alone is not a chunk. It repeats its section's terms and holds no content,
+# so it outranks the chunk that answers the question and hands the model a title with no body
+# (24INGEST-P2, measured 2026-08-24: "What are the six layers?" retrieved `## 4. Layers`, 12 chars).
+# Attach it to the paragraph it introduces. The locator spans BOTH so text[start:end] == chunk_text
+# still holds — this is why the merge is done on indices, not by concatenating strings.
+_HEADING_RE = re.compile(r"^#{1,6}\s")
+_HEADING_MAX_CHARS = 120
+```
+
+The merge belongs where paragraphs are emitted. For each candidate paragraph, if it matches
+`_HEADING_RE` and is under `_HEADING_MAX_CHARS`, do not emit it; instead extend the NEXT
+paragraph's span to start at this heading's start index. A heading at end-of-document with no
+following paragraph is emitted as-is (nothing to attach to).
+
+Because the span is widened rather than the text concatenated, the emitted chunk is still
+`text[start:end]` verbatim — it will contain the heading, the blank line, and the body, which is
+exactly what should be embedded and cited.
+
+Consecutive headings (`## Section` immediately followed by `### Subsection`) should chain: both
+attach to the first non-heading paragraph that follows.
+
+**Acceptance.**
+- `docs/01-ARCHITECTURE.md` produces NO chunk under 80 chars that matches `^#{1,6}\s`.
+- Every emitted chunk still satisfies `text[start:end] == chunk_text` (the 24INGEST-P1 invariant).
+- No chunk exceeds `_CHUNK_CHAR_LIMIT` — heading attachment happens BEFORE the size-bound split,
+  so a heading plus an oversized body still splits correctly.
+- Re-ingest `docs/` on the appliance. Ask "What are the six layers?" — the answer must name the
+  layers (L0 through L5) rather than refusing.
+- Ask "What is every verb response?" — must still return `class=MEASURED` (no regression).
+- Citations violations=0, G0.9 ok. Commit.

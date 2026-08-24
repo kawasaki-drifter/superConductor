@@ -771,7 +771,7 @@ Verified after the fix: full argv intact with both spaces, and
 
 ---
 
-## ACTIVE — G-SRES-h2: SUPERD_TARGET_ARGV with space-bearing paths (reviewer-prescribed gate)
+## ~~DONE~~ — G-SRES-h2: SUPERD_TARGET_ARGV with space-bearing paths (reviewer-prescribed gate)
 
 **Property.** When `SUPERD_TARGET_ARGV` is set and contains paths with spaces, the argv elements
 arrive at scd INTACT — the binary path is not word-split, `--run-dir` carries the full path with its

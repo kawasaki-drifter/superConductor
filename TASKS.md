@@ -1,6 +1,6 @@
 # TASKS.md
 
-## ACTIVE — Wire UseEntailer for semantically grounded answers
+## ~~DONE~~ — Wire UseEntailer for semantically grounded answers
 
 **Goal:** `/v1/ask` returns `class=measured` (not `class=ungrounded`) when the answer is supported
 by the provisioned corpus. The lexical veto (exact token overlap) currently rejects paraphrased
@@ -512,7 +512,7 @@ That trade — bundle size against provenance — is the operator's call.
 
 ---
 
-## ACTIVE — Fix TestP48bControls_ASeamedStrandCannotSpeakForTheEngine (reviewer-prescribed fixture repair)
+## ~~DONE~~ — Fix TestP48bControls_ASeamedStrandCannotSpeakForTheEngine (reviewer-prescribed fixture repair)
 
 **Root cause.** The fixture built its engine error as `fmt.Errorf("...: %s (11)", engineImageSentences[0])` —
 an ordinary `*errors.errorString` whose `.Error()` CONTAINS an engine sentence but whose chain contains NO
@@ -612,7 +612,7 @@ must appear. Integrity: citations violations=0, G0.9 ok. Commit.
 
 ---
 
-## ACTIVE — Gate: two sequential reopens at distinct staging paths preserve the schema (gates/provision-reopen)
+## ~~DONE~~ — Gate: two sequential reopens at distinct staging paths preserve the schema (gates/provision-reopen)
 
 **What this gates.** The second-provision/ingest fix rests on `newStagePath()` returning a unique filename per
 ingest. `provision_stage_path_test.go` pins the naming invariant but cannot exercise the full cycle — two
@@ -882,7 +882,7 @@ whitespace parser tears `argv[0]` first and there is nothing left to exec.
 
 ---
 
-## ACTIVE — Wire.swift: add canonical bundle run-dir fallback (builder lane)
+## ~~DONE~~ — Wire.swift: add canonical bundle run-dir fallback (builder lane)
 
 **Symptom.** The Ask UI shows "The appliance isn't running (no .run/address)" when the bundle is
 launched via SMAppService. scd IS running; its run dir is
@@ -1008,7 +1008,7 @@ picks up the new env injections). Open the app. Ask a question. scd log should s
 
 ---
 
-## ACTIVE — Session report: bundle session 2 (Team ID migration + §3 exit criteria completion)
+## ~~DONE~~ — Session report: bundle session 2 (Team ID migration + §3 exit criteria completion)
 
 **File to create:** `REPORT-BUNDLE-SESSION-2-2026-08-23.md`
 **Authority:** `docs/00-PRODUCT.md` §6 (delivery vehicle rows) > `SESSION-BUNDLE-SKELETON.md` > `docs/03-METHOD.md` §7.
@@ -1110,7 +1110,7 @@ findings CLOSED: 24SIGN-P1, 24GROUND-P4, 24GROUND-P9, 24REC-P4 (all closed this 
 
 ---
 
-## ACTIVE — L5.5 Provision UI (builder lane)
+## ~~DONE~~ — L5.5 Provision UI (builder lane)
 
 **Scope.** Add a Provision tab to the SwiftUI app: corpus directory selection, ingest, and the
 unambiguous "go dark" confirmation. The backend API already works; this is purely UI + wire plumbing.
@@ -1401,7 +1401,7 @@ The appliance now holds that scratch corpus. A later ingest of a real corpus sup
 
 ---
 
-## ACTIVE — Restart-after-dark: corpus becomes live after provisioning (builder lane)
+## ~~DONE~~ — Restart-after-dark: corpus becomes live after provisioning (builder lane)
 
 **Problem.** `provisionedCorpus()` (cmd/scd/verbs_prod.go:167) is a boot-time snapshot — it runs
 once inside `wireVerbs()` and is never refreshed. After `POST /v1/provision/ingest`, the served
@@ -1511,7 +1511,7 @@ Update `ProvisionView.body` to handle `.restarting` (spinner + "Restarting appli
 
 ---
 
-## ACTIVE — Fix attribution turn: numbered references so 7B can cite (builder lane)
+## ~~DONE~~ — Fix attribution turn: numbered references so 7B can cite (builder lane)
 
 **Root cause.** `attributePrompt` asks the model to output the bare 64-char hex chunk ID. A 7B
 model cannot reliably reproduce a 64-char hex string — it echoes the passage text instead, or
@@ -1591,7 +1591,7 @@ the old `attributePrompt` constant. The `ids []string` parameter is no longer ne
 
 ---
 
-## ACTIVE — Keep nomic-embed-text always-resident (docs/02 L2.5 obligation)
+## ~~DONE~~ — Keep nomic-embed-text always-resident (docs/02 L2.5 obligation)
 
 **Problem.** Ollama unloads models after 5 minutes of inactivity (its default). The ingest
 pipeline fails with HTTP 500 / "context deadline exceeded" if nomic-embed-text has been evicted
@@ -1654,7 +1654,7 @@ obligation, so that is left as it is rather than pinned by hand.
 
 ---
 
-## ACTIVE — Rebuild bundle with PDF support + install + notarise
+## ~~DONE~~ — Rebuild bundle with PDF support + install + notarise
 
 **What's in the new build** (commit b7020ecbd):
 - `ingestion/ingest.py`: `.pdf` accepted alongside `.txt`/`.md`/`.text`
@@ -1850,7 +1850,7 @@ came from, not merely a document.
 
 ---
 
-## ARC — 24WIRE-P1: corpus survives restart via Secure Enclave sealed store
+## ~~DONE~~ — ARC 24WIRE-P1: corpus survives restart via Secure Enclave sealed store
 
 **What this closes.** On an unsealed box the staging corpus lives only in scd's atomic store
 pointer. The boot sweep (24STAGE-P1) shreds staging on every scd restart, so the operator
@@ -2052,7 +2052,7 @@ the second is the reviewer's pen.
 
 ---
 
-## ACTIVE — Rebuild bundle with roster injection + self-knowledge corpus ingest
+## ~~DONE~~ — Rebuild bundle with roster injection + self-knowledge corpus ingest
 
 **What's new** (commits a051c5946, 88a3b3727):
 - `cmd/scd/verbs.go`: active model name/tier/capability appended to every ask + report prompt
@@ -2162,7 +2162,7 @@ against the embedder rather than assumed from characters. **It cannot be worked 
 
 ---
 
-## ACTIVE — 24INGEST-P1: add size bound to _chunk (builder lane)
+## ~~DONE~~ — 24INGEST-P1: add size bound to _chunk (builder lane)
 
 **Finding:** `_chunk()` in `ingestion/ingest.py` splits only on blank lines. A chunk exceeding
 `nomic-embed-text`'s context window causes Ollama to return HTTP 500, which the ingestor treats

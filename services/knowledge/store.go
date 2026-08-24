@@ -168,7 +168,13 @@ func Open(path string) (*Store, error) {
 // remedy is re-provisioning, not a migration: retrieval_text is a synthesised heading-path prefix
 // (24INGEST-P3), not data an old store carries anywhere to backfill it from.
 func (s *Store) requireCurrentCorpusSchema() error {
-	rows, err := s.db.Query(`PRAGMA table_info(corpus_chunk)`)
+	// SELECT name FROM pragma_table_info(...), not `PRAGMA table_info(corpus_chunk)` scanned column-by-
+	// column: the latter's cid/notnull/pk columns are declared INTEGER, and gates/scan-destination G-CELL-a
+	// requires every scan destination on the corpus read path to be of a type measured clean against this
+	// driver — an `int`/`any` destination composes the offending cell verbatim into its Scan error. The
+	// table-valued-function form reads only the one column this check needs, as a `string` (the safe side),
+	// so there is no unsafe destination to reason about at all.
+	rows, err := s.db.Query(`SELECT name FROM pragma_table_info('corpus_chunk')`)
 	if err != nil {
 		return fmt.Errorf("knowledge: reading corpus_chunk's schema: %w", err)
 	}
@@ -176,11 +182,8 @@ func (s *Store) requireCurrentCorpusSchema() error {
 
 	var hasRetrievalText bool
 	for rows.Next() {
-		var cid int
-		var name, colType string
-		var notNull, pk int
-		var dflt any
-		if err := rows.Scan(&cid, &name, &colType, &notNull, &dflt, &pk); err != nil {
+		var name string
+		if err := rows.Scan(&name); err != nil {
 			return fmt.Errorf("knowledge: reading corpus_chunk's schema: %w", err)
 		}
 		if name == "retrieval_text" {

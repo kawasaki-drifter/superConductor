@@ -2802,6 +2802,43 @@ Q: What is every verb response?
 Citations violations=0, G0.9 ok, `just tripwire` deterministic subset green, all 19
 `gates/grounding-*` packages green (`-tags gate -p 1`).
 
+### Finding raised by this work — NOT fixed here: a small model can refuse an answer it was handed
+
+Post-fix, a five-question sweep against the live appliance turned up one more `ungrounded` refusal:
+*"What does L5.6 do?"* → *"L5.6 is not described in the provided corpus context."* — 5/5 trials,
+deterministic, not sampling noise.
+
+**Measured, not assumed, that this is NOT a retrieval or grounding-veto defect.** Traced the whole
+path directly rather than guessing from the symptom:
+
+1. The real production retrieval call (`knowledge.Store.Retrieve`, SQLite FTS5/BM25, `TopK=5`) for
+   this exact question returns, as its **#1-ranked** candidate, the `docs/01-ARCHITECTURE.md` §6
+   chunk that explicitly names and describes L5.6.
+2. Rendered the exact context string `guard.KnownSetForContext` hands to the model — the description
+   is there, complete, first in the prompt: *"The recovery shell (L5.6). Repair/Restart/Zeroize is a
+   separate, always-alive surface on the supervisor's blunt primitive, not this HTTP API... has its
+   own premise ('works when everything is broken')..."*
+3. Nothing was dropped by injection screening (`dropped` empty; the real `target.log` shows the same).
+
+So the model receives a correct, complete answer to its own question and refuses anyway. The likely
+mechanism: that chunk's own heading is `## 6. What this deliberately does NOT specify` (docs/07's own
+"what this API spec does not cover" section) — the 7B model appears to over-index on the heading's
+literal words and generalizes "does NOT specify" into "the corpus has no information," ignoring the
+descriptive bullet one line below it. This is a small-model generation/comprehension failure on an
+admittedly ambiguous heading, not a code defect: ingestion, the grounding veto and retrieval ranking
+are each independently confirmed correct here. No fix attempted — the candidate remedies (prompt
+rewording, a bigger model, a different heading convention in the source docs) are each a real
+decision outside a targeted bug fix, and none was requested.
+
+**Separately, and only in passing:** the same investigation measured that `ftsQuery`'s naive
+`strings.Fields` + OR-join treats every query word identically, including "What", "does" and "do" —
+common words that appear across most chunks. For an unrelated probe question the common-word matches
+outranked the one chunk containing the actual rare keyword, by BM25's document-length normalization
+diluting a big table chunk's single keyword hit below several short chunks' multi-common-word hits.
+Not filed as a finding on its own — the L5.6 chunk in the case actually asked about here ranked #1
+despite this effect, so it did not change this outcome — but it is a plausible cause of other
+retrieval near-misses and is worth a reviewer's eye if `/v1/ask` answer quality is audited again.
+
 ---
 
 ## ACTIVE — Wire the L5.6 Restart action (builder lane)

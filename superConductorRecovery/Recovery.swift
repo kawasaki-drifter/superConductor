@@ -21,12 +21,47 @@ import AppKit
 //              the auth.Zeroize gate (services/operator/operator.go; docs/07 §2 S.4). Grant path owed.
 
 final class RecoveryAppDelegate: NSObject, NSApplicationDelegate {
+    private var statusItem: NSStatusItem?
+
     func applicationDidFinishLaunching(_ note: Notification) {
-        // A bare Mach-O SwiftUI executable is otherwise treated as a background accessory; force it to be
-        // a real, foreground UI process so the lifeboat window actually surfaces (mirrors the shell).
+        // The lifeboat is RESIDENT, not INTRUSIVE. It must be running before it is needed (its agent
+        // has RunAtLoad + KeepAlive), but it must not take the screen from the Ask shell to prove it.
+        // Measured 2026-08-24: .regular + activate(ignoringOtherApps:) on every launch AND every
+        // KeepAlive respawn put this window over the shell, so opening superConductor.app looked
+        // like a no-op to the operator.
+        //
+        // .accessory keeps the process alive with no dock icon and no window. The status item below
+        // is the summon path — it is drawn by this same process, so it is exactly as available as the
+        // lifeboat itself: if this process lives, the operator can reach it.
+        NSApp.setActivationPolicy(.accessory)
+        installStatusItem()
+        // Do NOT activate. The window surfaces only when summoned (below) — or, later, when a health
+        // check finds scd unreachable (§2.2d, owed).
+    }
+
+    private func installStatusItem() {
+        let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+        item.button?.image = NSImage(systemSymbolName: "lifepreserver",
+                                     accessibilityDescription: "superConductor Recovery")
+        item.button?.target = self
+        item.button?.action = #selector(summon)
+        item.button?.toolTip = "superConductor — Recovery"
+        statusItem = item
+    }
+
+    @objc private func summon() {
+        // Become a real foreground app only for as long as the operator is using the lifeboat.
         NSApp.setActivationPolicy(.regular)
         NSApp.activate(ignoringOtherApps: true)
+        // Surface the window (WindowGroup keeps one incarnation; reopen restores it if closed).
+        NSApp.windows.first?.makeKeyAndOrderFront(nil)
     }
+
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        if !flag { summon() }
+        return true
+    }
+
     // The lifeboat stays resident when its window closes — KeepAlive would relaunch it regardless, but not
     // terminating on last-window-close keeps a single incarnation rather than churning.
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }

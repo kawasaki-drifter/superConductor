@@ -223,6 +223,51 @@ def _heading_depth(heading: str) -> int:
     return len(heading) - len(heading.lstrip("#"))
 
 
+# A markdown table chunked whole dilutes every row's terms across the rows around it: `L5.6` occurring
+# once in a 1640-char table is buried by BM25's length normalisation under any shorter chunk that merely
+# names it (24INGEST-P3, measured: `docs/02-DELIVERABLES.md`'s D-L5 table lost the retrieval race for
+# "What does L5.6 do?" to an unrelated chunk that just happened to say "L5.6" in passing). One chunk per
+# DATA row fixes the dilution directly; the header row supplies the column names a bare row like
+# `| Go | **1.26.4** |` cannot on its own, in retrieval_text rather than in the citation.
+_TABLE_ROW_RE = re.compile(r"^\s*\|")
+_TABLE_SEP_RE = re.compile(r"^\|?[\s:|-]+\|?$")
+
+
+def _table_data_rows(text: str, abs_start: int, table_text: str, heading_path: str) -> list[tuple[str, str, int, int]]:
+    """table_text is one markdown table paragraph (text[abs_start:abs_start+len(table_text)]), one row per
+    physical line — the convention every table in this corpus uses. Row 0 is the header; row 1 is the
+    `|---|---|` separator, if present. Neither is emitted as a chunk of its own — both carry no fact, they
+    are context FOR the rows. Each data row becomes its own chunk: its `text` is that row's own trimmed,
+    verbatim span (still text[start:end], so 24INGEST-P1 holds — row splitting happens BEFORE the size
+    bound, same as heading attachment), and its retrieval_text is heading_path + the header row + the row
+    itself. A table with no data rows (header/separator only, or malformed) emits nothing rather than
+    guessing at one."""
+    lines = table_text.split("\n")
+    header_row = lines[0].strip()
+    data_start_idx = 1
+    if len(lines) > 1 and _TABLE_SEP_RE.match(lines[1].strip()):
+        data_start_idx = 2
+    retrieval_prefix = (heading_path + "\n" + header_row) if heading_path else header_row
+
+    out: list[tuple[str, str, int, int]] = []
+    cursor = abs_start
+    for i, line in enumerate(lines):
+        raw_start = cursor
+        raw_end = raw_start + len(line)
+        cursor = raw_end + 1  # +1 for the '\n' this split() consumed
+        if i < data_start_idx:
+            continue
+        start, end = _trim_span(text, raw_start, raw_end)
+        if end <= start:
+            continue  # a blank internal line — no fact to chunk
+        row_text = text[start:end]
+        if len(row_text) <= _CHUNK_CHAR_LIMIT:
+            out.append((row_text, retrieval_prefix + "\n" + row_text, start, end))
+        else:
+            out.extend(_split_oversized(row_text, start, retrieval_prefix))
+    return out
+
+
 def _chunk(text: str) -> list[tuple[str, str, int, int]]:
     """Split a document into chunks on blank-line paragraph boundaries, returning each chunk's text, its
     RETRIEVAL text, and its LOCATOR: a character-offset span [start, end) such that text[start:end] ==
@@ -247,7 +292,13 @@ def _chunk(text: str) -> list[tuple[str, str, int, int]]:
     entry, so the stack is always the CURRENT path of enclosing sections. Each emitted chunk's
     retrieval_text is that path (joined by newlines) prepended to its own text — findable by its
     section's terms without those terms ever entering the citation, the model's context, or the
-    entailment premise."""
+    entailment premise.
+
+    A MARKDOWN TABLE paragraph (Step 2, 24INGEST-P3) is never emitted whole: _table_data_rows splits it
+    into one chunk per data row, so a fact like `L5.6` sharing 1640 chars with five sibling rows is no
+    longer diluted below BM25's notice. A held-back heading is dropped rather than merged into a table's
+    first row — heading_stack already covers the table's findability, and a row's cited text must stay
+    exactly that row."""
     out: list[tuple[str, str, int, int]] = []
     cursor = 0
     heading_start: int | None = None  # start of the earliest held-back heading in the current chain
@@ -267,11 +318,18 @@ def _chunk(text: str) -> list[tuple[str, str, int, int]]:
             if heading_start is None:
                 heading_start = start
             continue
+        heading_path = "\n".join(heading_stack[d] for d in sorted(heading_stack))
+        if _TABLE_ROW_RE.match(stripped):
+            # A table's rows get findability through retrieval_text's heading_path (Step 2), not by
+            # merging a held-back heading into a row's own cited text — that text must stay exactly the
+            # row, nothing else (24INGEST-P1). heading_stack already has it; drop the merge span.
+            heading_start = None
+            out.extend(_table_data_rows(text, start, stripped, heading_path))
+            continue
         if heading_start is not None:
             start = heading_start
             heading_start = None
         chunk_text = text[start:end]
-        heading_path = "\n".join(heading_stack[d] for d in sorted(heading_stack))
         # A paragraph over the embed model's context aborts the ENTIRE corpus, fail-closed (24INGEST-P1),
         # so an oversized one is re-cut rather than emitted. Both branches keep the locator contract.
         if len(chunk_text) <= _CHUNK_CHAR_LIMIT:

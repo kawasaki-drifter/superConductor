@@ -343,15 +343,29 @@ def _chunk(text: str) -> list[tuple[str, str, int, int]]:
     return out
 
 
-def ingest_dir(corpus_dir: str, store_path: str) -> int:
-    """Ingest every document under corpus_dir into store_path. Returns the number of chunks written."""
+def ingest_dir(corpus_dir: str, store_path: str) -> tuple[int, list[str]]:
+    """Ingest every document under corpus_dir into store_path. Returns (chunks written, skipped basenames).
+
+    Dotfiles (basename starting with '.') are skipped before the extension check — macOS writes
+    `.DS_Store` into any folder opened in Finder, and copying a corpus in creates one; AppleDouble `._*`
+    forks, `.localized` and editor droppings are the same shape (24INGEST-P4). This is NOT an extension
+    allowlist: a real document with an unrecognised extension (`.docx`) still refuses below. Skipping is
+    never silent (docs/03) — the caller names the skipped files on its summary line. If skipping leaves
+    no documents at all, the empty-corpus refusal just below still fires — an operator who pointed at a
+    folder holding only a `.DS_Store` is told the corpus is empty, not told it succeeded."""
     if not os.path.isdir(corpus_dir):
         raise IngestError(f"corpus dir does not exist: {corpus_dir}")
 
-    docs = sorted(
-        os.path.join(corpus_dir, n) for n in os.listdir(corpus_dir)
-        if os.path.isfile(os.path.join(corpus_dir, n))
-    )
+    skipped: list[str] = []
+    docs: list[str] = []
+    for n in sorted(os.listdir(corpus_dir)):
+        full = os.path.join(corpus_dir, n)
+        if not os.path.isfile(full):
+            continue
+        if n.startswith("."):
+            skipped.append(n)
+            continue
+        docs.append(full)
     if not docs:
         raise IngestError(f"corpus dir is empty: {corpus_dir} — nothing to provision")
 
@@ -424,7 +438,7 @@ def ingest_dir(corpus_dir: str, store_path: str) -> int:
         raise IngestError(f"no chunks produced from {corpus_dir} — refusing to write an empty corpus")
 
     corpus.write(store_path, rows)                      # atomic: committed only on full success
-    return len(rows)
+    return len(rows), skipped
 
 
 def main(argv: list[str]) -> int:
@@ -432,7 +446,7 @@ def main(argv: list[str]) -> int:
         sys.stderr.write("usage: python3 -m ingestion.ingest <corpus_dir> <store_path>\n")
         return 2
     try:
-        n = ingest_dir(argv[1], argv[2])
+        n, skipped = ingest_dir(argv[1], argv[2])
     except (IngestError, embed.EmbedError) as e:
         # The pipeline's OWN refusals. Both are composed here, from this appliance's state, and both are
         # safe to render: IngestError names the operator's own document, and EmbedError has already
@@ -464,7 +478,10 @@ def main(argv: list[str]) -> int:
             f"failure it does not classify {withheld(e)}\n"
         )
         return 1
-    sys.stderr.write(f"ingestion: wrote {n} chunk(s) to {argv[2]}\n")
+    summary = f"ingestion: wrote {n} chunk(s) to {argv[2]}"
+    if skipped:
+        summary += f" (skipped {len(skipped)} non-document: {', '.join(skipped)})"
+    sys.stderr.write(summary + "\n")
     return 0
 
 

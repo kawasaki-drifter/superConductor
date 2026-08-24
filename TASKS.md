@@ -2760,3 +2760,100 @@ attach to the first non-heading paragraph that follows.
   layers (L0 through L5) rather than refusing.
 - Ask "What is every verb response?" — must still return `class=MEASURED` (no regression).
 - Citations violations=0, G0.9 ok. Commit.
+
+---
+
+## ACTIVE — Wire the L5.6 Restart action (builder lane)
+
+**Scope: Restart ONLY.** Repair and Zeroize stay honest stubs — Repair needs a working router to
+diagnose against, Zeroize needs the operator-SE grant path. Neither exists. Do not touch them.
+
+**Why not `probe.json`.** superd's run-dir carries `probe.json`, which the supervisor reads each
+tick as an injected canary/thermal verdict. Writing a bad canary there WOULD cause a respawn — and
+would be wrong. It reports a health failure that did not happen, and it counts toward hysteresis:
+`SUPERD_HYST_N` firings of the same id in the window trips escalation, after which superd goes red
+and **halts ALL remediation, deploys included** (`cmd/superd/main.go`, docs/01 §5.6). An operator
+pressing Restart five times would brick their own supervisor. `probe.json` is the health-injection
+surface and an operator restart is not a health event.
+
+**Use the launchd primitive.** `launchctl kickstart -k gui/<uid>/com.superconductor.superd`
+restarts superd; its `KeepAlive` respawns scd. This is the same call `Anchors.restartSuperd()`
+already makes (3f25ccb88), measured working: full scd argv restored, 337 chunks intact, NLI
+specialist active. The sealed corpus survives because it is sealed at rest (24WIRE-P1) — a restart
+is exactly the case that arc closed.
+
+**Changes — `superConductorRecovery/Recovery.swift` only.**
+
+Add a restart function to `RecoveryView` (or a small helper type in the same file):
+
+```swift
+// Restart — the supervisor's blunt primitive (docs/02 L5.6). superd is restarted through its own
+// launchd agent; its KeepAlive respawns scd. NOT probe.json: that surface reports a health verdict
+// superd counts toward hysteresis, and an operator restart is not a health event — five presses
+// would trip escalation and halt all remediation (docs/01 §5.6).
+//
+// The sealed corpus survives this by construction (24WIRE-P1): it is ciphertext at rest, reopened
+// through the SE-wrapped DEK on the next boot. Measured across two restart cycles and one bundle
+// upgrade.
+private func restartSupervisor() {
+    lastAction = "Restart — restarting the supervisor…"
+    let task = Process()
+    task.executableURL = URL(fileURLWithPath: "/bin/launchctl")
+    task.arguments = ["kickstart", "-k", "gui/\(getuid())/com.superconductor.superd"]
+    let errPipe = Pipe()
+    task.standardError = errPipe
+    do {
+        try task.run()
+        task.waitUntilExit()
+        if task.terminationStatus == 0 {
+            lastAction = "Restart — supervisor restarted. scd is respawning; the sealed corpus is unaffected."
+        } else {
+            let detail = String(data: errPipe.fileHandleForReading.readDataToEndOfFile(),
+                                encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            lastAction = "Restart — launchctl exited \(task.terminationStatus)."
+                + (detail.isEmpty ? "" : " \(detail)")
+                + " The appliance is unchanged."
+        }
+    } catch {
+        lastAction = "Restart — could not run launchctl: \(error). The appliance is unchanged."
+    }
+}
+```
+
+Replace the Restart stub's closure:
+
+```swift
+// OLD:
+HoldToConfirmButton(title: "Restart", tint: .orange) {
+    lastAction = "Restart — stub. superd (the supervisor) respawns scd via its run-dir (owed)."
+}
+
+// NEW:
+HoldToConfirmButton(title: "Restart", tint: .orange) {
+    restartSupervisor()
+}
+```
+
+`lastAction` is already `@State` on `RecoveryView`; if `restartSupervisor` is placed outside that
+struct it must take a binding or return the string instead. Keeping it as a private method on
+`RecoveryView` is simplest.
+
+**Run it off the main thread** if the UI stalls during `waitUntilExit()` — `launchctl kickstart`
+returns fast, but wrap in a `Task.detached` with a hop back to `@MainActor` for the `lastAction`
+assignment if any hitch is observed.
+
+**Update the file header.** The comment block lists Restart as owed. Change that line to record
+what it now does and by which mechanism, keeping the Repair and Zeroize lines untouched.
+
+**Acceptance.**
+- Build Release, notarise (`--keychain-profile superconductor`), staple, install.
+- Kick the recovery agent so the new binary runs:
+  `launchctl kickstart -k gui/$(id -u)/com.superconductor.recovery`
+- Summon the lifeboat from the menu bar. Hold Restart for 1.5s.
+- The status line reports the supervisor restarted.
+- `ps aux | grep "MacOS/scd "` shows a NEW scd pid within ~2s, with the full argv
+  (`--provision-staging-dir`, `--se-custody`).
+- `/v1/library` still returns the corpus chunk count it had before the restart.
+- An `/v1/ask` question that grounded before still grounds after.
+- Repair and Zeroize still report their stub text unchanged.
+- Citations violations=0, G0.9 ok. Commit.

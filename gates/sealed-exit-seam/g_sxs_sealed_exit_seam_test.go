@@ -216,9 +216,9 @@ func stageCorpus(t *testing.T) string {
 	for i := 0; i < corpusChunks; i++ {
 		text := chunkTextOf(i)
 		res, ierr := db.Exec(
-			`INSERT INTO corpus_chunk (id, doc_id, text, provenance, loc_start, loc_end, ingest_id, ingest_time)
-			 VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-			"chunk-"+strconv.Itoa(i), "doc-"+strconv.Itoa(i)+".pdf", text,
+			`INSERT INTO corpus_chunk (id, doc_id, text, retrieval_text, provenance, loc_start, loc_end, ingest_id, ingest_time)
+			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			"chunk-"+strconv.Itoa(i), "doc-"+strconv.Itoa(i)+".pdf", text, text,
 			"doc-"+strconv.Itoa(i)+".pdf#p1", 0, len(text), "ingest-1", "2026-08-11T00:00:00Z")
 		if ierr != nil {
 			t.Fatalf("SETUP: staging chunk %d: %v", i, ierr)
@@ -227,7 +227,7 @@ func stageCorpus(t *testing.T) string {
 		if rerr != nil {
 			t.Fatalf("SETUP: rowid of staged chunk %d: %v", i, rerr)
 		}
-		if _, ferr := db.Exec(`INSERT INTO corpus_fts (rowid, text) VALUES (?, ?)`, rowid, text); ferr != nil {
+		if _, ferr := db.Exec(`INSERT INTO corpus_fts (rowid, retrieval_text) VALUES (?, ?)`, rowid, text); ferr != nil {
 			t.Fatalf("SETUP: indexing staged chunk %d: %v", i, ferr)
 		}
 		// The PER-SOURCE locator table (docs/02 L2.4 invariant (h)). ⚠️ IT IS HERE BECAUSE G-SXS-c ASKED FOR

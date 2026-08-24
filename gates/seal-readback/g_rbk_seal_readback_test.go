@@ -182,9 +182,9 @@ func stageCorpus(t *testing.T) string {
 	for i := 0; i < corpusChunks; i++ {
 		text := chunkText(i)
 		res, ierr := tx.Exec(
-			`INSERT INTO corpus_chunk (id, doc_id, text, provenance, loc_start, loc_end, ingest_id, ingest_time)
-			 VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-			chunkID(i), chunkDoc(i), text, chunkProv(i), 0, len(text), "ingest-1", "2026-08-10T00:00:00Z")
+			`INSERT INTO corpus_chunk (id, doc_id, text, retrieval_text, provenance, loc_start, loc_end, ingest_id, ingest_time)
+			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			chunkID(i), chunkDoc(i), text, text, chunkProv(i), 0, len(text), "ingest-1", "2026-08-10T00:00:00Z")
 		if ierr != nil {
 			_ = tx.Rollback()
 			t.Fatalf("SETUP: staging chunk %d of %d: %v", i, corpusChunks, ierr)
@@ -194,7 +194,7 @@ func stageCorpus(t *testing.T) string {
 			_ = tx.Rollback()
 			t.Fatalf("SETUP: rowid of staged chunk %d: %v", i, rerr)
 		}
-		if _, ferr := tx.Exec(`INSERT INTO corpus_fts (rowid, text) VALUES (?, ?)`, rowid, text); ferr != nil {
+		if _, ferr := tx.Exec(`INSERT INTO corpus_fts (rowid, retrieval_text) VALUES (?, ?)`, rowid, text); ferr != nil {
 			_ = tx.Rollback()
 			t.Fatalf("SETUP: indexing staged chunk %d: %v", i, ferr)
 		}

@@ -93,8 +93,8 @@ func plantedStore(t *testing.T) string {
 		{citableID, "doc-manual", "the " + plantToken + " torque specification is 42 newton metres", "manual.pdf#p7"},
 	} {
 		res, err := db.Exec(
-			`INSERT INTO corpus_chunk (id, doc_id, text, provenance) VALUES (?, ?, ?, ?)`,
-			r.id, r.docID, r.text, r.prov)
+			`INSERT INTO corpus_chunk (id, doc_id, text, retrieval_text, provenance) VALUES (?, ?, ?, ?, ?)`,
+			r.id, r.docID, r.text, r.text, r.prov)
 		if err != nil {
 			t.Fatalf("setup: planting %s: %v", r.id, err)
 		}
@@ -102,7 +102,7 @@ func plantedStore(t *testing.T) string {
 		if err != nil {
 			t.Fatalf("setup: rowid of %s: %v", r.id, err)
 		}
-		if _, err := db.Exec(`INSERT INTO corpus_fts (rowid, text) VALUES (?, ?)`, rowid, r.text); err != nil {
+		if _, err := db.Exec(`INSERT INTO corpus_fts (rowid, retrieval_text) VALUES (?, ?)`, rowid, r.text); err != nil {
 			t.Fatalf("setup: indexing %s: %v", r.id, err)
 		}
 	}

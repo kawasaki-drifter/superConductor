@@ -155,9 +155,9 @@ func stageCorpus(t *testing.T, gen int) string {
 	defer func() { _ = db.Close() }()
 	for i := 0; i < chunkCount; i++ {
 		res, ierr := db.Exec(
-			`INSERT INTO corpus_chunk (id, doc_id, text, provenance, loc_start, loc_end, ingest_id, ingest_time)
-			 VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-			chunkID(gen, i), chunkDoc(gen, i), chunkText(gen, i), chunkDoc(gen, i)+"#p1",
+			`INSERT INTO corpus_chunk (id, doc_id, text, retrieval_text, provenance, loc_start, loc_end, ingest_id, ingest_time)
+			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			chunkID(gen, i), chunkDoc(gen, i), chunkText(gen, i), chunkText(gen, i), chunkDoc(gen, i)+"#p1",
 			0, len(chunkText(gen, i)), "ingest-"+strconv.Itoa(gen), "2026-08-09T00:00:00Z")
 		if ierr != nil {
 			t.Fatalf("SETUP: staging chunk %d: %v", i, ierr)
@@ -168,7 +168,7 @@ func stageCorpus(t *testing.T, gen int) string {
 		}
 		// The FTS index is what Retrieve's lexical half consults; a staged corpus with rows and no index is
 		// a corpus this box cannot find, and every arm below would assert over an empty result.
-		if _, ferr := db.Exec(`INSERT INTO corpus_fts (rowid, text) VALUES (?, ?)`, rowid, chunkText(gen, i)); ferr != nil {
+		if _, ferr := db.Exec(`INSERT INTO corpus_fts (rowid, retrieval_text) VALUES (?, ?)`, rowid, chunkText(gen, i)); ferr != nil {
 			t.Fatalf("SETUP: indexing staged chunk %d: %v", i, ferr)
 		}
 	}
@@ -389,8 +389,8 @@ func TestGCorA_AnInPlaceEditOfASealedChunkIsNotServedAsGroundTruth(t *testing.T)
 	victim := chunkID(1, 0)
 	tampered := tamperMark + " the valve rating is 3000 psi"
 	sqlite3(t, db,
-		"UPDATE corpus_chunk SET text='"+tampered+"' WHERE id='"+victim+"';\n"+
-			"UPDATE corpus_fts SET text='"+tampered+"' WHERE rowid=(SELECT rowid FROM corpus_chunk WHERE id='"+victim+"');")
+		"UPDATE corpus_chunk SET text='"+tampered+"', retrieval_text='"+tampered+"' WHERE id='"+victim+"';\n"+
+			"UPDATE corpus_fts SET retrieval_text='"+tampered+"' WHERE rowid=(SELECT rowid FROM corpus_chunk WHERE id='"+victim+"');")
 
 	// THE ATTACK IS MEASURED, BY A THIRD PROCESS, BEFORE ANYTHING RESTS ON IT. An arm whose attack silently
 	// failed would sail through its own assertion and report the product sound.

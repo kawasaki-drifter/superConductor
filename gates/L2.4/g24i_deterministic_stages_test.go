@@ -106,7 +106,7 @@ from ingestion.ingest import _chunk
 # multibyte preamble before the marker so char-offset correctness is actually exercised
 text = "café ☕ über\n\nSHARED marker paragraph here\n\ntail para"
 ok = True
-for chunk_text, start, end in _chunk(text):
+for chunk_text, retrieval_text, start, end in _chunk(text):
     if text[start:end] != chunk_text:
         ok = False
         print("MISMATCH", repr(text[start:end]), "!=", repr(chunk_text))

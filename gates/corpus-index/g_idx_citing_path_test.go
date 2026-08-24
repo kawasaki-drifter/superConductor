@@ -168,9 +168,9 @@ func stageCorpus(t *testing.T, gen int) string {
 	defer func() { _ = db.Close() }()
 	for i := 0; i < chunkCount; i++ {
 		res, ierr := db.Exec(
-			`INSERT INTO corpus_chunk (id, doc_id, text, provenance, loc_start, loc_end, ingest_id, ingest_time)
-			 VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-			chunkID(gen, i), chunkDoc(gen, i), chunkText(gen, i), chunkDoc(gen, i)+"#p1",
+			`INSERT INTO corpus_chunk (id, doc_id, text, retrieval_text, provenance, loc_start, loc_end, ingest_id, ingest_time)
+			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			chunkID(gen, i), chunkDoc(gen, i), chunkText(gen, i), chunkText(gen, i), chunkDoc(gen, i)+"#p1",
 			0, len(chunkText(gen, i)), "ingest-"+strconv.Itoa(gen), "2026-08-09T00:00:00Z")
 		if ierr != nil {
 			t.Fatalf("SETUP: staging chunk %d: %v", i, ierr)
@@ -179,7 +179,7 @@ func stageCorpus(t *testing.T, gen int) string {
 		if rerr != nil {
 			t.Fatalf("SETUP: rowid of staged chunk %d: %v", i, rerr)
 		}
-		if _, ferr := db.Exec(`INSERT INTO corpus_fts (rowid, text) VALUES (?, ?)`, rowid, chunkText(gen, i)); ferr != nil {
+		if _, ferr := db.Exec(`INSERT INTO corpus_fts (rowid, retrieval_text) VALUES (?, ?)`, rowid, chunkText(gen, i)); ferr != nil {
 			t.Fatalf("SETUP: indexing staged chunk %d: %v", i, ferr)
 		}
 	}
@@ -498,8 +498,8 @@ func TestGIdxB_ARepointedIndexDoesNotChooseWhichAttestedDocumentAnswers(t *testi
 	sqlite3(t, db,
 		"DELETE FROM corpus_fts WHERE rowid="+victimRow+";\n"+
 			"DELETE FROM corpus_fts WHERE rowid="+decoyRow+";\n"+
-			"INSERT INTO corpus_fts (rowid, text) VALUES ("+decoyRow+", '"+chunkText(1, 0)+"');\n"+
-			"INSERT INTO corpus_fts (rowid, text) VALUES ("+victimRow+", '"+chunkText(1, 1)+"');")
+			"INSERT INTO corpus_fts (rowid, retrieval_text) VALUES ("+decoyRow+", '"+chunkText(1, 0)+"');\n"+
+			"INSERT INTO corpus_fts (rowid, retrieval_text) VALUES ("+victimRow+", '"+chunkText(1, 1)+"');")
 
 	// MEASURED, BY A THIRD PROCESS: the victim's own sentence now resolves to the decoy's row.
 	if got := ask(t, db, "SELECT rowid FROM corpus_fts WHERE corpus_fts MATCH '"+token(1, 0)+"';"); got != decoyRow {

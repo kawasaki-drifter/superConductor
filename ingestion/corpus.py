@@ -22,10 +22,10 @@ CREATE TABLE IF NOT EXISTS corpus_chunk (
     id             TEXT PRIMARY KEY,
     doc_id         TEXT NOT NULL,
     text           TEXT NOT NULL,
-    -- What BM25 indexes. NOT the cited span: `text` above is the verbatim locator target
-    -- (24INGEST-P1) and the veto's input, and both forbid synthesised prefixes. This column
-    -- carries the section-heading path (and, for a table row, the table's header row) so a
-    -- chunk is findable by the terms of the section/table it lives in without those terms
+    -- What BM25 indexes. NOT the cited span: the text column above is the verbatim locator
+    -- target (24INGEST-P1) and the veto's input, and both forbid synthesised prefixes. This
+    -- column carries the section-heading path (and, for a table row, the table's header row)
+    -- so a chunk is findable by the terms of the section/table it lives in without those terms
     -- entering the citation, the model's context, or the entailment premise (24INGEST-P3).
     retrieval_text TEXT NOT NULL,
     provenance     TEXT NOT NULL,

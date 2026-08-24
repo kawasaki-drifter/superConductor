@@ -38,6 +38,16 @@ final class RecoveryAppDelegate: NSObject, NSApplicationDelegate {
         installStatusItem()
         // Do NOT activate. The window surfaces only when summoned (below) — or, later, when a health
         // check finds scd unreachable (§2.2d, owed).
+        //
+        // .accessory alone is NOT enough: it removes the Dock icon, but SwiftUI's WindowGroup still
+        // CREATES AND SHOWS its window at launch regardless of activation policy. Measured 2026-08-24
+        // after a reboot — policy was .accessory and the recovery surface still appeared unasked over
+        // the Ask shell. Close it here; summon() brings it back. The async hop is required: at
+        // applicationDidFinishLaunching the WindowGroup's window does not exist yet, so closing
+        // synchronously closes nothing.
+        DispatchQueue.main.async {
+            NSApp.windows.forEach { $0.close() }
+        }
     }
 
     private func installStatusItem() {
@@ -191,13 +201,21 @@ struct HoldToConfirmButton: View {
 
     private func start() {
         let step = 0.02
-        timer = Timer.scheduledTimer(withTimeInterval: step, repeats: true) { t in
+        // RunLoop.main.add(_:forMode: .common), NOT Timer.scheduledTimer. scheduledTimer installs the
+        // timer in the run loop's .default mode, but while a mouse button is held AppKit runs the loop
+        // in .eventTracking mode — where a .default-mode timer never fires. The hold gesture is, by
+        // definition, always inside that tracking loop, so the progress bar never advanced and
+        // onConfirm never ran: the operator held Restart for five seconds and nothing happened
+        // (measured 2026-08-24). .common includes both modes.
+        let t = Timer(timeInterval: step, repeats: true) { t in
             progress += step / holdDuration
             if progress >= 1 {
                 t.invalidate(); timer = nil; progress = 0
                 onConfirm()
             }
         }
+        RunLoop.main.add(t, forMode: .common)
+        timer = t
     }
 
     private func cancel() {

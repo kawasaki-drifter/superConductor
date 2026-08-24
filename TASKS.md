@@ -2470,7 +2470,7 @@ Two. Both prevented silent harm:
 
 ---
 
-## ACTIVE — Anchors must restart superd after injecting the environment (builder lane)
+## DONE except real logout/login (owed to Dave) — Anchors must restart superd after injecting the environment (builder lane)
 
 **Measured 2026-08-24, cold boot after a real logout/login.**
 
@@ -2551,3 +2551,48 @@ the unguarded one is simpler and the cost is one scd restart per shell launch.
 - `ps aux | grep "MacOS/scd "` must show `--provision-staging-dir` and `--se-custody`.
 - `/v1/library` must return 337 chunks (the sealed corpus, unchanged).
 - Citations violations=0, G0.9 ok. Commit.
+
+### Done 2026-08-24 (`Anchors.swift`) — one deviation flagged honestly
+
+Added `private static func restartSuperd()` to `Anchors.swift`: shells `launchctl kickstart -k
+gui/<uid>/com.superconductor.superd`, best-effort (NSLog on either outcome, never throws). Called as
+the last statement of `register()`, after both `register(agent:)` calls. Took the unguarded shape
+the task offered as acceptable — no marker-file/SHA256 generation guard — since a spurious restart
+costs one ~1s scd respawn and the sealed corpus survives it (24WIRE-P1).
+
+| step | result |
+|---|---|
+| `xcodebuild -project superConductor.xcodeproj -scheme superConductor -configuration Release` | BUILD SUCCEEDED |
+| `codesign --verify --deep --strict` | clean, both in DerivedData and after the `/Applications` copy |
+| agents booted out, `/Applications` replaced | `com.superconductor.superd`/`…recovery` bootout, old `.app` removed, new one copied in |
+| `xcrun notarytool submit --keychain-profile superconductor --wait` | **Accepted** (`27bd69ae-7535-4f9d-b6de-49759ddb0262`) |
+| `xcrun stapler staple` / `validate` | worked |
+| `spctl -a -vvv` | `accepted`, `source=Notarized Developer ID` |
+
+**The restart call was proven directly, not inferred.** GUI logout/login can't be run from this
+terminal session (would kill it), so the shell binary was run in the foreground so its NSLog output
+lands in the terminal directly:
+
+```
+superConductor: registered com.superconductor.superd.plist (status 1)
+superConductor: registered com.superconductor.recovery.plist (status 1)
+superConductor: superd restarted to pick up the injected environment (status 0)
+```
+
+superd and scd came back with FRESH PIDs (68822/68823, up from 68644/68645) — the kickstart actually
+restarted them, not a no-op. Post-restart, measured against the new scd:
+
+- `ps aux | grep "MacOS/scd "` → `--run-dir … --provision-staging-dir … --se-custody` (full argv)
+- `/v1/library` → 337 chunks (the sealed corpus, unchanged across the restart)
+- `POST /v1/ask "What is this system?"` → HTTP 200, real `olmo3-instruct:7b` answer (`class=ungrounded`,
+  honest — not a 501)
+- `sh scripts/citations.sh --check` → `violations=0`
+- `CGO_ENABLED=1 go test -tags gate -count=1 -run TestG09 ./gates/D0/` → `ok`
+- `CGO_ENABLED=1 go build ./...` → clean (no Go files touched; Swift-only change)
+
+**Owed to Dave — the one deviation.** A real logout/login is the acceptance's own strongest form (it
+proves the LaunchAgents' `RunAtLoad` cold-start path, not just a foreground re-run of the shell
+binary) and cannot be run from this session — same constraint as the `SC_LOADOUT`-permanent-home
+task two commits up (`f54a2b072`). The foreground-run substitute is not a lesser proof of the CODE
+PATH (the exact `register()` → `restartSuperd()` → `launchctl kickstart -k` sequence ran and is
+logged above with before/after PIDs), only of the RunAtLoad cold-boot trigger it responds to.

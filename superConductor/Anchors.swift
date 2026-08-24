@@ -119,6 +119,30 @@ enum Anchors {
 
         register(agent: superdPlist)
         register(agent: recoveryPlist)
+
+        restartSuperd()
+    }
+
+    // The LaunchAgents start at login (RunAtLoad), BEFORE this shell ever runs — so superd and
+    // scd are already up with a stale environment by the time we inject. A kickstart -k restarts
+    // superd; its KeepAlive respawns scd, which then picks up SUPERD_TARGET_ARGV, SC_LOADOUT and
+    // SC_ENTAIL_*. Without this the operator must kick superd by hand after every cold boot
+    // (measured 2026-08-24). Best-effort: a failure here leaves the appliance in its honest cold
+    // state, which is what it was in anyway.
+    private static func restartSuperd() {
+        let task = Process()
+        task.executableURL = URL(fileURLWithPath: "/bin/launchctl")
+        task.arguments = ["kickstart", "-k", "gui/\(getuid())/com.superconductor.superd"]
+        do {
+            try task.run()
+            task.waitUntilExit()
+            NSLog("superConductor: superd restarted to pick up the injected environment (status %d)",
+                  task.terminationStatus)
+        } catch {
+            NSLog("superConductor: superd restart failed: %@ — the appliance keeps its prior environment " +
+                  "until the next login or a manual `launchctl kickstart -k gui/$(id -u)/com.superconductor.superd`",
+                  String(describing: error))
+        }
     }
 
     private static func setLaunchdEnv(_ key: String, _ value: String) {

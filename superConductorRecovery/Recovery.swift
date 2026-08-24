@@ -12,9 +12,10 @@ import AppKit
 // health dot are a later session (§2.2d "Polish is a later session"). What is deliberately absent is
 // shown as absent (docs/03-METHOD.md), never faked.
 //
-//   Restart  — the recovery supervisor (superd) already KeepAlive-respawns scd; a field Restart is the
-//              supervisor's blunt primitive with no dependencies (docs/02 L5.6). superd's control surface
-//              is its run-dir (probe.json / deploy.json), not a socket — wiring owed.
+//   Restart  — WIRED. `launchctl kickstart -k gui/<uid>/com.superconductor.superd`, the same call
+//              Anchors.restartSuperd() already makes; superd's own KeepAlive respawns scd. NOT
+//              probe.json: that surface reports a health verdict superd counts toward hysteresis, and an
+//              operator restart is not a health event (docs/02 L5.6, docs/01 §5.6).
 //   Repair   — needs a working router to diagnose, which is why the lifeboat cannot offer it standalone
 //              (docs/02 L5.6). Owed.
 //   Zeroize  — the ONE irreversible act: POST /v1/operator/zeroize with a signed operator (SE) grant for
@@ -99,7 +100,7 @@ struct RecoveryView: View {
                     lastAction = "Repair — stub. Needs a working router to diagnose (owed)."
                 }
                 HoldToConfirmButton(title: "Restart", tint: .orange) {
-                    lastAction = "Restart — stub. superd (the supervisor) respawns scd via its run-dir (owed)."
+                    restartSupervisor()
                 }
                 HoldToConfirmButton(title: "Zeroize", tint: .red) {
                     lastAction = "Zeroize — stub. POST /v1/operator/zeroize needs a signed operator grant (owed)."
@@ -115,6 +116,42 @@ struct RecoveryView: View {
         }
         .padding(24)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+
+    // Restart — the supervisor's blunt primitive (docs/02 L5.6). superd is restarted through its own
+    // launchd agent; its KeepAlive respawns scd. NOT probe.json: that surface reports a health verdict
+    // superd counts toward hysteresis, and an operator restart is not a health event — five presses
+    // would trip escalation and halt all remediation (docs/01 §5.6).
+    //
+    // The sealed corpus survives this by construction (24WIRE-P1): it is ciphertext at rest, reopened
+    // through the SE-wrapped DEK on the next boot. Measured across two restart cycles and one bundle
+    // upgrade.
+    private func restartSupervisor() {
+        lastAction = "Restart — restarting the supervisor…"
+        Task.detached {
+            let task = Process()
+            task.executableURL = URL(fileURLWithPath: "/bin/launchctl")
+            task.arguments = ["kickstart", "-k", "gui/\(getuid())/com.superconductor.superd"]
+            let errPipe = Pipe()
+            task.standardError = errPipe
+            let result: String
+            do {
+                try task.run()
+                task.waitUntilExit()
+                if task.terminationStatus == 0 {
+                    result = "Restart — supervisor restarted. scd is respawning; the sealed corpus is unaffected."
+                } else {
+                    let detail = String(data: errPipe.fileHandleForReading.readDataToEndOfFile(),
+                                        encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+                    result = "Restart — launchctl exited \(task.terminationStatus)."
+                        + (detail.isEmpty ? "" : " \(detail)")
+                        + " The appliance is unchanged."
+                }
+            } catch {
+                result = "Restart — could not run launchctl: \(error). The appliance is unchanged."
+            }
+            await MainActor.run { lastAction = result }
+        }
     }
 }
 

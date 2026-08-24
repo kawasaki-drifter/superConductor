@@ -2935,3 +2935,141 @@ what it now does and by which mechanism, keeping the Repair and Zeroize lines un
 - An `/v1/ask` question that grounded before still grounds after.
 - Repair and Zeroize still report their stub text unchanged.
 - Citations violations=0, G0.9 ok. Commit.
+
+---
+
+## ARC — 24INGEST-P3: separate the retrieval surface from the cited span
+
+**The coupling that causes this.** `corpus_fts` is an external-content FTS5 index over
+`corpus_chunk.text` (`ingestion/corpus.py`, read by `services/knowledge/store.go:789`). That one
+column serves three roles with conflicting requirements:
+
+| role | requirement |
+|---|---|
+| BM25 index | wants surrounding context — section heading, table header |
+| model context + veto input | wants the real text, no synthesised sentences |
+| locator target | MUST be verbatim: `source[loc_start:loc_end] == text` (24INGEST-P1) |
+
+Roles 2 and 3 forbid what role 1 needs. Every fix that prefixes `text` breaks the locator; every
+fix that leaves `text` alone starves retrieval. Hence a second column.
+
+**Measured cases this closes** (both have the answer present and both refuse):
+- "What is the Go version?" — answer is `| Go | **1.26.4** |` inside a 295-char toolchain-table
+  chunk of `docs/05-REPO.md` opening `| | |`, no prose, no heading terms.
+- "What does L5.6 do?" — authoritative description is ONE row of a 1640-char `D-L5` table chunk in
+  `docs/02-DELIVERABLES.md` shared with five sibling rows. `docs/07-APP-API.md` §6 wins instead,
+  headed "What this deliberately does NOT specify" — and the model reads THAT correctly.
+
+---
+
+### Step 1 — `retrieval_text`: what BM25 indexes, distinct from what is cited
+
+**Schema — `ingestion/corpus.py`.**
+
+Add the column and repoint the FTS5 table:
+
+```sql
+CREATE TABLE IF NOT EXISTS corpus_chunk (
+    ...
+    text            TEXT NOT NULL,
+    -- What BM25 indexes. NOT the cited span: `text` above is the verbatim locator target
+    -- (24INGEST-P1) and the veto's input, and both forbid synthesised prefixes. This column
+    -- carries the section-heading path (and, after Step 2, the table header row) so a chunk is
+    -- findable by the terms of the section it lives in without those terms entering the citation,
+    -- the model's context, or the entailment premise (24INGEST-P3).
+    retrieval_text  TEXT NOT NULL,
+    ...
+);
+
+-- Indexes retrieval_text, NOT text.
+CREATE VIRTUAL TABLE IF NOT EXISTS corpus_fts
+    USING fts5(retrieval_text, content='corpus_chunk', content_rowid='rowid');
+```
+
+Add `retrieval_text: str` to `ChunkRow` and to the INSERT in `write()`.
+
+**Population — `ingestion/ingest.py`.**
+
+Track the heading path while walking paragraphs. When emitting a chunk:
+
+```python
+retrieval_text = (heading_path + "\n" + text) if heading_path else text
+```
+
+`heading_path` is the stack of enclosing markdown headings, outermost first, e.g.
+`"## 3. Toolchain"` or `"## D-L5 — Operator surface"`. Maintain it by depth: a `##` replaces any
+prior `##` and drops deeper levels; a `###` nests under the current `##`. Join with `"\n"`.
+
+This composes with 24INGEST-P2 rather than replacing it: a heading STILL attaches to the paragraph
+it introduces (so the body chunk reads naturally and cites correctly), and the heading path
+additionally appears in `retrieval_text` for chunks further down the same section.
+
+**Go side — `services/knowledge/store.go`.**
+
+The query at :789 needs no change to its SELECT list — it must keep returning `c.text`, which is
+what the model, the veto and the citation all consume. Only what FTS5 matches changes, and that
+is determined by the virtual table's definition, not by this query. Verify by reading: `MATCH`
+and `bm25()` both address `corpus_fts`, which now indexes `retrieval_text`.
+
+If the Go side has its own `CREATE VIRTUAL TABLE` for `corpus_fts` anywhere, it must be updated
+to match exactly — a mismatch between the ingestor's schema and the reader's silently produces an
+empty or wrong index. Grep for `corpus_fts` across the repo before finishing.
+
+**Old stores.** A store provisioned before this change has no `retrieval_text` column and its
+`corpus_fts` indexes `text`. Do NOT attempt a migration. Detect and refuse with a clear error that
+names the remedy — re-provision — rather than opening a store whose index does not match its
+schema. A one-line check at open time (`PRAGMA table_info(corpus_chunk)`) is enough.
+
+---
+
+### Step 2 — one chunk per table row
+
+Step 1 gives a table chunk its heading terms, but does not undo ROW DILUTION: `L5.6` appears once
+in 1640 chars, so BM25's length normalisation buries it under any shorter chunk naming L5.6.
+
+**In `_chunk()`, when a paragraph is a markdown table** (first line matches `^\s*\|`), emit one
+chunk per DATA row instead of one chunk for the table:
+
+- `text` — that row's verbatim span. Still `source[start:end]`, so 24INGEST-P1 holds.
+- `retrieval_text` — `heading_path + "\n" + header_row + "\n" + row_text`. The header row names
+  the columns (`| | Unit |`, `| Process | Layer | Listens on |`) and belongs to retrieval, not to
+  the citation.
+- Skip the header row and the `|---|---|` separator as chunks in their own right. They carry no
+  fact; they are context for the rows.
+- A table with no data rows emits nothing.
+
+A row that alone exceeds `_CHUNK_CHAR_LIMIT` still goes through the existing size-bound split.
+Row splitting happens BEFORE the size bound, same as heading attachment.
+
+**Why this is also a better citation.** Citing `| Go | **1.26.4** |` points the operator at the
+exact row that carries the fact. Citing the whole table points at 1640 characters and asks them
+to find it. And the veto now evaluates one row against one claim instead of a table against a
+claim, which is the granularity `sentenceBacks` was designed for.
+
+---
+
+### Not in scope
+
+`ftsQuery` OR-joins every whitespace term (`store.go:1134`), so a query's common words pull
+unrelated chunks into the candidate set before `LIMIT`. CC observed this in the same trace and
+measured that it did not change either outcome above. BM25's IDF weighting already scores those
+matches low. Leave it; if it needs fixing it is its own finding with its own measurement.
+
+---
+
+### Acceptance
+
+- `docs/05-REPO.md` produces a chunk whose `text` is exactly `| Go | **1.26.4** |` and whose
+  `retrieval_text` contains `## 3. Toolchain`.
+- `docs/02-DELIVERABLES.md` produces a chunk whose `text` is the L5.6 row alone.
+- Every chunk still satisfies `source[loc_start:loc_end] == text` — the 24INGEST-P1 invariant,
+  checked across all of `docs/`.
+- No chunk exceeds `_CHUNK_CHAR_LIMIT`.
+- Re-ingest `docs/` on the appliance, then:
+  - "What is the Go version?" → names 1.26.4.
+  - "What does L5.6 do?" → describes the recovery shell (Repair · Restart · Zeroize,
+    separate always-alive process), NOT a refusal.
+  - "What are the six layers?" → still names L0–L5 (no 24INGEST-P2 regression).
+  - "What is every verb response?" → still `class=MEASURED` (no grounding regression).
+- All 19 `grounding/*` gates green. Citations violations=0, G0.9 ok.
+- Commit Step 1 and Step 2 separately.

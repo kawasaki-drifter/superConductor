@@ -203,6 +203,15 @@ def _split_oversized(text: str, abs_start: int) -> list[tuple[str, int, int]]:
     return [(text[a:b], abs_start + a, abs_start + b) for a, b in hard]
 
 
+# A markdown heading alone is not a chunk. It repeats its section's terms and holds no content, so it
+# outranks the chunk that answers the question and hands the model a title with no body (24INGEST-P2,
+# measured 2026-08-24: "What are the six layers?" retrieved `## 4. Layers`, 12 chars). Attach it to the
+# paragraph it introduces. The locator spans BOTH so text[start:end] == chunk_text still holds — this is
+# why the merge is done on indices, not by concatenating strings.
+_HEADING_RE = re.compile(r"^#{1,6}\s")
+_HEADING_MAX_CHARS = 120
+
+
 def _chunk(text: str) -> list[tuple[str, int, int]]:
     """Split a document into chunks on blank-line paragraph boundaries, returning each chunk's text and its
     LOCATOR: a character-offset span [start, end) such that text[start:end] == chunk_text (docs/02 L2.4
@@ -213,22 +222,39 @@ def _chunk(text: str) -> list[tuple[str, int, int]]:
     cursor — re.split consumes the blank-line separators, so the surviving chunk is a verbatim substring of
     the source and text.index from the cursor recovers exactly its offset. char offset == byte offset for
     ASCII (the text-path invariant docs/02 L2.4 names); the span points INSIDE the source, it does not merely
-    name the document."""
+    name the document.
+
+    A bare markdown heading (24INGEST-P2) is never emitted on its own: its start index is held in
+    `heading_start` and folded into the NEXT paragraph's span, so the eventual chunk is text[start:end]
+    spanning both — still a verbatim slice, never a rebuilt string. Consecutive headings chain: each one
+    just extends how far back `heading_start` reaches. A heading with no following paragraph (end of
+    document) is emitted as-is, since there is nothing to attach it to."""
     out: list[tuple[str, int, int]] = []
     cursor = 0
+    heading_start: int | None = None  # start of the earliest held-back heading in the current chain
     for part in re.split(r"\n\s*\n", text):
         stripped = part.strip()
         if not stripped:
             continue
         start = text.index(stripped, cursor)  # verbatim substring at/after cursor — its real position
         end = start + len(stripped)
+        cursor = end
+        if _HEADING_RE.match(stripped) and len(stripped) <= _HEADING_MAX_CHARS:
+            if heading_start is None:
+                heading_start = start
+            continue
+        if heading_start is not None:
+            start = heading_start
+            heading_start = None
+        chunk_text = text[start:end]
         # A paragraph over the embed model's context aborts the ENTIRE corpus, fail-closed (24INGEST-P1),
         # so an oversized one is re-cut rather than emitted. Both branches keep the locator contract.
-        if len(stripped) <= _CHUNK_CHAR_LIMIT:
-            out.append((stripped, start, end))
+        if len(chunk_text) <= _CHUNK_CHAR_LIMIT:
+            out.append((chunk_text, start, end))
         else:
-            out.extend(_split_oversized(stripped, start))
-        cursor = end
+            out.extend(_split_oversized(chunk_text, start))
+    if heading_start is not None:
+        out.append((text[heading_start:cursor], heading_start, cursor))
     return out
 
 

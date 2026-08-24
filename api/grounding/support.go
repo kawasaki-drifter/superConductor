@@ -124,14 +124,19 @@ func (v Veto) ChunkBacksClaim(ctx context.Context, chunkText, claim string) bool
 }
 
 // sentenceContradicts reports whether the chunk sentence CONTRADICTS the claim (the Entailer's Contradiction
-// label). A chunk that both states and contradicts a claim does not ground it (the stricter contradiction
-// guard, docs/design/meaning-aware-veto.md). Inert under the lexical stub, which never returns Contradiction.
+// label, AT OR ABOVE the same calibrated threshold sentenceBacks requires of Entailment). A chunk that both
+// states and contradicts a claim does not ground it (the stricter contradiction guard,
+// docs/design/meaning-aware-veto.md) — but a near-zero-confidence Contradiction is the Entailer's argmax
+// over an uninformative premise (24INGEST-P2, measured: a bare heading fragment like "## 4." scores
+// Contradiction at 0.2% against an unrelated claim), not a real signal that the chunk denies the claim, and
+// must not poison a sentence elsewhere in the same chunk that entails it at 95%+. Inert under the lexical
+// stub, which never returns Contradiction.
 func (v Veto) sentenceContradicts(ctx context.Context, sentence, claim string) bool {
-	lab, _, err := v.Entailer.Entails(ctx, sentence, claim)
+	lab, prob, err := v.Entailer.Entails(ctx, sentence, claim)
 	if err != nil {
 		return false // cannot determine; the backs-side already fails closed on error
 	}
-	return lab == LabelContradiction
+	return lab == LabelContradiction && prob >= v.Threshold
 }
 
 // splitSentences divides a paragraph chunk into its sentences — the granularity at which support is decided.

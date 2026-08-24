@@ -2467,3 +2467,87 @@ Two. Both prevented silent harm:
 - All measured results trace to commit hashes or verified test runs
 - Citations violations=0, G0.9 ok
 - Commit: "REPORT-BUNDLE-SESSION-4-2026-08-23: sealed corpus, self-knowledge, chunker fix"
+
+---
+
+## ACTIVE — Anchors must restart superd after injecting the environment (builder lane)
+
+**Measured 2026-08-24, cold boot after a real logout/login.**
+
+superd and superConductorRecovery start at login via the LaunchAgents' `RunAtLoad`.
+`Anchors.register()` runs only when the SwiftUI shell is opened. So on every cold boot:
+
+1. superd starts with NO `SUPERD_TARGET_ARGV`, `SC_LOADOUT`, or `SC_ENTAIL_*` in scope
+2. superd falls back to its derived argv — scd runs with `--run-dir` only, missing
+   `--provision-staging-dir` and `--se-custody`
+3. scd has no loadout → `/v1/ask` returns HTTP 501 (honest cold state, but wrong here)
+4. Opening the shell injects all five vars into the launchd user domain — but superd and
+   scd are already running with the old environment, so nothing changes
+5. The operator must manually run `launchctl kickstart -k gui/$(id -u)/com.superconductor.superd`
+
+Measured evidence from the cold boot: before opening the shell,
+`launchctl getenv SC_LOADOUT` → empty, scd argv → `--run-dir` only, `/v1/ask` → 501.
+After opening the shell, all five vars present but scd unchanged until the manual kick.
+After the kick: full argv, 337 chunks, `NLI entailment specialist active`.
+
+**Fix — `superConductor/Anchors.swift`.**
+
+After the `setLaunchdEnv` calls and the two `register(agent:)` calls, restart superd so the
+freshly-injected environment reaches scd. Add at the end of `register()`:
+
+```swift
+// The LaunchAgents start at login (RunAtLoad), BEFORE this shell ever runs — so superd and
+// scd are already up with a stale environment by the time we inject. A kickstart -k restarts
+// superd; its KeepAlive respawns scd, which then picks up SUPERD_TARGET_ARGV, SC_LOADOUT and
+// SC_ENTAIL_*. Without this the operator must kick superd by hand after every cold boot
+// (measured 2026-08-24). Best-effort: a failure here leaves the appliance in its honest cold
+// state, which is what it was in anyway.
+private static func restartSuperd() {
+    let task = Process()
+    task.executableURL = URL(fileURLWithPath: "/bin/launchctl")
+    task.arguments = ["kickstart", "-k", "gui/\(getuid())/com.superconductor.superd"]
+    do {
+        try task.run()
+        task.waitUntilExit()
+        NSLog("superConductor: superd restarted to pick up the injected environment (status %d)",
+              task.terminationStatus)
+    } catch {
+        NSLog("superConductor: superd restart failed: %@ — the appliance keeps its prior environment " +
+              "until the next login or a manual `launchctl kickstart -k gui/$(id -u)/com.superconductor.superd`",
+              String(describing: error))
+    }
+}
+```
+
+Call it as the last statement in `register()`.
+
+**Guard against a restart loop.** `register()` runs on every shell launch. A kickstart on every
+launch is wasteful but not harmful (scd restarts in ~1s and the sealed corpus survives —
+24WIRE-P1). If a cheap guard is wanted: skip the restart when the currently-running superd
+already has the right environment. There is no clean API for reading another process's
+environment, so the simplest correct guard is a marker file:
+
+```swift
+// Only restart when the injected environment actually changed.
+let marker = home.appendingPathComponent(".superconductor/.env-generation")
+let generation = "\(scdArgv)|\(loadoutPath)|\(entailBin)".data(using: .utf8)!
+let digest = SHA256.hash(data: generation).compactMap { String(format: "%02x", $0) }.joined()
+let previous = (try? String(contentsOf: marker, encoding: .utf8))?.trimmingCharacters(in: .whitespacesAndNewlines)
+if previous != digest {
+    restartSuperd()
+    try? digest.write(to: marker, atomically: true, encoding: .utf8)
+}
+```
+
+`import CryptoKit` is required for `SHA256`. The marker lives beside the loadout in
+`~/.superconductor/`, so it is per-user and survives reboots. Either version is acceptable —
+the unguarded one is simpler and the cost is one scd restart per shell launch.
+
+**Acceptance.**
+- Build Release, notarise (`--keychain-profile superconductor`), staple, install.
+- Log out and log back in.
+- Open the app. Do NOT run any launchctl command by hand.
+- Ask a question in the Ask window. It must return a real model answer, NOT HTTP 501.
+- `ps aux | grep "MacOS/scd "` must show `--provision-staging-dir` and `--se-custody`.
+- `/v1/library` must return 337 chunks (the sealed corpus, unchanged).
+- Citations violations=0, G0.9 ok. Commit.

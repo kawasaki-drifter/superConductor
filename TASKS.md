@@ -3073,3 +3073,136 @@ matches low. Leave it; if it needs fixing it is its own finding with its own mea
   - "What is every verb response?" → still `class=MEASURED` (no grounding regression).
 - All 19 `grounding/*` gates green. Citations violations=0, G0.9 ok.
 - Commit Step 1 and Step 2 separately.
+
+---
+
+## ACTIVE — 24INGEST-P4: filesystem noise aborts ingest; 24PROV-P7's P1 half
+
+Two defects hit by an operator ingesting a PDF corpus on 2026-08-24. Independent; fix both.
+
+---
+
+### A — `.DS_Store` aborts the whole corpus (`ingestion/ingest.py`)
+
+`_ingest()` lists every regular file in the corpus dir and refuses any whose extension is not in
+`_TEXT_EXTS | _PDF_EXTS`. macOS writes `.DS_Store` into any folder the operator opens in Finder —
+copying a corpus in creates one. It has no extension, so it takes the refusal branch and the
+entire run fails closed.
+
+The refusal itself is correct and load-bearing: a `.docx` the operator MEANT to ingest must not be
+silently dropped. What is wrong is treating filesystem metadata as a document.
+
+**Fix.** Before the extension check, skip dotfiles — basename starting with `.`. That covers
+`.DS_Store`, AppleDouble `._*` forks, `.localized`, and editor droppings, and it is the settled
+Unix convention for "not a document". Do NOT skip by extension allowlist; an unknown-extension
+REAL file must still refuse.
+
+Skipping must not be silent (docs/03 — absent is shown as absent). Collect the skipped basenames
+and name them on the summary line the ingestor already prints, e.g.
+`ingestion: wrote 337 chunk(s) to <path> (skipped 1 non-document: .DS_Store)`.
+
+If skipping leaves no documents at all, that is the existing empty-corpus refusal — an operator
+who pointed at a folder containing only a `.DS_Store` must be told the corpus is empty, not told
+it succeeded.
+
+---
+
+### B — the resolved interpreter cannot import pypdf (`24PROV-P7`, the P1 half)
+
+Measured on this box: PDF ingest refused with *"PDF ingestion requires pypdf — install it with
+`pip3 install pypdf --break-system-packages`"*. pypdf IS installed — on
+`/opt/homebrew/bin/python3` (6.16.2). scd ran `/usr/bin/python3`, the Command Line Tools stub,
+which has no pypdf.
+
+Why the preflight missed it: `provision_ingest.go` probes `pythonPath -c "pass"`. The stub
+executes that fine. The preflight proves an interpreter EXISTS and RUNS; it does not prove it can
+import what the ingestor needs. launchd's default PATH is `/usr/bin:/bin:/usr/sbin:/sbin` —
+`/opt/homebrew/bin` is not on it, and `SCD_PYTHON` is unset, so `${SCD_PYTHON:-python3}` resolves
+to the stub. This is precisely the Homebrew-only-box case the code comment at
+`provision_ingest.go:151` predicts.
+
+The comment also parks the remedy: *"the P1 launchd interpreter-pin (Anchors.swift injecting
+SCD_PYTHON into the user domain) is a packaging/Swift property beyond this Go seam."* Anchors now
+injects `SC_LOADOUT` and the four `SC_ENTAIL_*` vars, so that seam exists.
+
+**B1 — `superConductor/Anchors.swift`: inject `SCD_PYTHON`.**
+
+Alongside the existing injections, probe candidate interpreters in order and inject the first that
+can import pypdf:
+
+```swift
+// The ingestor resolves ${SCD_PYTHON:-python3} against the launchd PATH, which is the default
+// /usr/bin:/bin:/usr/sbin:/sbin — /opt/homebrew/bin is NOT on it. On a Homebrew box that resolves
+// to /usr/bin/python3, the Command Line Tools stub, which executes but has no pypdf: PDF ingest
+// then refuses with an install instruction the operator has ALREADY followed, against a different
+// interpreter (24PROV-P7, measured 2026-08-24). Pin the one that can actually do the work.
+//
+// Fail-open: if none of the candidates has pypdf we inject nothing and the box keeps its existing
+// behaviour — text ingest works, PDF ingest refuses with the named remedy. Not having pypdf is a
+// real state and must stay reachable.
+private static let pythonCandidates = [
+    "/opt/homebrew/bin/python3",
+    "/usr/local/bin/python3",
+    "/usr/bin/python3",
+]
+
+private static func pinPythonInterpreter() {
+    for candidate in pythonCandidates {
+        guard FileManager.default.isExecutableFile(atPath: candidate) else { continue }
+        let probe = Process()
+        probe.executableURL = URL(fileURLWithPath: candidate)
+        probe.arguments = ["-c", "import pypdf"]
+        probe.standardOutput = FileHandle.nullDevice
+        probe.standardError = FileHandle.nullDevice
+        guard (try? probe.run()) != nil else { continue }
+        probe.waitUntilExit()
+        if probe.terminationStatus == 0 {
+            setLaunchdEnv("SCD_PYTHON", candidate)
+            NSLog("superConductor: pinned SCD_PYTHON=%@ (imports pypdf)", candidate)
+            return
+        }
+    }
+    NSLog("superConductor: no candidate python3 imports pypdf — SCD_PYTHON left unset; " +
+          "text ingest works, PDF ingest will refuse with its remedy")
+}
+```
+
+Call it with the other injections, before `restartSuperd()` — the restart is what carries the new
+environment to scd.
+
+**B2 — `ingestion/ingest.py`: the error must name the interpreter.**
+
+The current message tells the operator to install pypdf without saying into WHICH python, which is
+what made the remedy fail. In `_read_pdf`'s `ImportError` handler, name `sys.executable`:
+
+```python
+raise IngestError(
+    f"{path}: PDF ingestion requires pypdf, and the interpreter running this ingestor "
+    f"({sys.executable}) cannot import it. Either install it there "
+    f"(`{sys.executable} -m pip install pypdf --break-system-packages`) or set SCD_PYTHON to an "
+    f"interpreter that already has it, then re-provision."
+)
+```
+
+`sys` is already imported. This is what turns a remedy the operator followed-and-still-failed into
+one that works.
+
+**B3 — optional, only if it falls out cleanly.** `provision_ingest.go`'s preflight could probe
+`import sqlite3` (always required) rather than `pass`. Do NOT add `import pypdf` there — a
+text-only corpus on a box without pypdf must still ingest, and a preflight that demands pypdf
+would refuse it. If this is not a small change, skip it; B1+B2 close the operator-visible defect.
+
+---
+
+### Acceptance
+
+- A corpus dir containing a `.DS_Store` and one `.txt` ingests successfully, and the summary line
+  names the skipped file.
+- A corpus dir containing only a `.DS_Store` refuses as an EMPTY corpus, not as success.
+- A corpus dir containing a `.docx` still refuses with the unsupported-extension message.
+- After rebuild + install + logout/login (or an app launch followed by the superd restart Anchors
+  already performs), `launchctl getenv SCD_PYTHON` names an interpreter that imports pypdf.
+- The PDF corpus at `/Users/dave/code/ai-root/corpus/` ingests: `{"ingested":true}`, and
+  `/v1/library` shows chunks with that PDF's provenance.
+- Existing text ingest and the four 24INGEST-P3 acceptance questions are unaffected.
+- Citations violations=0, G0.9 ok. Commit A and B separately.

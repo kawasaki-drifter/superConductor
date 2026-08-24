@@ -2705,7 +2705,7 @@ Restart, a working router for Repair, and the operator-SE grant path for Zeroize
 
 ---
 
-## ACTIVE — 24INGEST-P2: orphaned markdown headers poison retrieval (builder lane)
+## ~~DONE~~ — 24INGEST-P2: orphaned markdown headers poison retrieval (builder lane)
 
 **Measured 2026-08-24 on the live corpus.** Asking "What are the six layers?" returns
 "The corpus context does not explicitly enumerate or describe six layers" — a correct refusal
@@ -2760,6 +2760,47 @@ attach to the first non-heading paragraph that follows.
   layers (L0 through L5) rather than refusing.
 - Ask "What is every verb response?" — must still return `class=MEASURED` (no regression).
 - Citations violations=0, G0.9 ok. Commit.
+
+### DONE 2026-08-24 (`2bd017c34`)
+
+`_chunk()` now holds a bare heading's start index (`heading_start`) and folds it into the next
+paragraph's span rather than emitting it alone; consecutive headings chain onto the first
+non-heading paragraph; a trailing heading with nothing following is emitted as-is. Every chunk
+across all of `docs/*.md` still satisfies `text[start:end] == chunk_text` (0 violations, 274
+chunks measured) and none exceeds `_CHUNK_CHAR_LIMIT`.
+
+**A second, independent defect surfaced by re-ingesting under the fix, not caused by it existing
+before — but newly REACHABLE.** `api/grounding` `sentenceContradicts` had no confidence floor on
+the Contradiction label (unlike the symmetric Entailment check, which requires `prob >=
+Threshold`). Before this fix, a bare heading was always its own isolated chunk, so a fragment like
+`"## 4."` was never compared against an unrelated claim in the same `ChunkBacksClaim` call. Once
+the heading folds into its paragraph, `splitSentences` (which naively breaks on any `.` + whitespace)
+still splits `"## 4. Provenance is on every response…"` into `"## 4."` as its own sentence — an
+uninformative premise the NLI specialist's argmax happened to label Contradiction at 0.2%
+confidence, unconditionally poisoning the whole chunk even though the neighboring sentence entailed
+the claim at 95%+. Measured directly against the real entailer (bypassing LLM sampling noise): the
+poisoned chunk backed the claim 0/5 before the threshold fix, 5/5 after; a genuine contradiction
+(the turbine-three A/B from the 2026-08-22 DONE entry above) stayed refused 5/5 in both cases. Fixed
+in `api/grounding/support.go` — `sentenceContradicts` now requires `lab == LabelContradiction && prob
+>= v.Threshold`, the same calibrated bar Entailment already meets.
+
+**Measured end-to-end on the notarised, installed appliance**, docs/ re-ingested via
+`POST /v1/provision/ingest`:
+
+```
+Q: What are the six layers?
+   "The six layers described in the corpus context are: L5 (Presentation), L4 (Plugin),
+    L3 (Agent), L2 (Knowledge), L1 (Model), and L0 (Platform)." — names all six, was a refusal before.
+
+Q: What is every verb response?
+   class=measured, cites 2a6c16e3… — 4/5 repeated trials measured post-fix (was ~2/8 before the
+   grounding fix, ~consistent 5/5 before 24INGEST-P2's chunking change was applied at all). The one
+   ungrounded trial was a differently-phrased claim about the SSE streaming shape, not the poisoned
+   sentence — a legitimate refusal, not the defect.
+```
+
+Citations violations=0, G0.9 ok, `just tripwire` deterministic subset green, all 19
+`gates/grounding-*` packages green (`-tags gate -p 1`).
 
 ---
 

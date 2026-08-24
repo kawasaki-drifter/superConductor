@@ -2938,7 +2938,7 @@ what it now does and by which mechanism, keeping the Repair and Zeroize lines un
 
 ---
 
-## ARC — 24INGEST-P3: separate the retrieval surface from the cited span
+## ~~DONE~~ — 24INGEST-P3: separate the retrieval surface from the cited span
 
 **The coupling that causes this.** `corpus_fts` is an external-content FTS5 index over
 `corpus_chunk.text` (`ingestion/corpus.py`, read by `services/knowledge/store.go:789`). That one
@@ -3073,6 +3073,36 @@ matches low. Leave it; if it needs fixing it is its own finding with its own mea
   - "What is every verb response?" → still `class=MEASURED` (no grounding regression).
 - All 19 `grounding/*` gates green. Citations violations=0, G0.9 ok.
 - Commit Step 1 and Step 2 separately.
+
+### DONE 2026-08-24 (`4470085a9` Step 1, `1f0df7e93` Step 2)
+
+Both steps measured exactly as specified. `docs/05-REPO.md` produces `text == '| Go |
+**1.26.4** |'` with `retrieval_text` containing `## 3. Toolchain`; `docs/02-DELIVERABLES.md`'s
+L5.6 row is its own chunk. `text[start:end] == chunk_text` holds across all 396 chunks of
+`docs/` (0 violations, 0 oversized, 0 leaked header/separator rows — checked directly). All 19
+`gates/grounding-*` packages green; citations violations=0, G0.9 ok.
+
+Rebuilt, notarised, installed, re-ingested `docs/` on the live appliance. **3 of 4 acceptance
+questions pass:**
+
+- "What does L5.6 do?" → **`class=measured`**, cited, describes Repair/Restart/Zeroize
+  correctly. This is the arc's main win: the row now ranks **#1** for "L5.6" alone, un-diluted
+  by its five former table-siblings.
+- "What are the six layers?" → still names L0–L5. No 24INGEST-P2 regression.
+- "What is every verb response?" → still `class=measured`. No grounding regression.
+- **"What is the Go version?" → still refuses.** Traced past chunking entirely: the
+  `| Go | **1.26.4** |` row is correctly its own chunk and ranks **#1** of 29 matches when
+  queried by "Go" alone (measured directly against the real `Store.Retrieve`) — the dilution
+  problem this arc exists to fix is closed. The full question OR-matches five terms (What / is
+  / the / Go / version), and several unrelated chunks that merely contain "version" plus a few
+  common words outrank it, landing it at **rank #7** — one past `TopK=5`. This is exactly the
+  `ftsQuery` common-word-OR-dilution effect this arc's own "Not in scope" section named and
+  deferred ("Leave it; if it needs fixing it is its own finding with its own measurement") — it
+  is what's now blocking the one acceptance line it touches. Asked whether to extend into
+  `services/knowledge/store.go`'s `ftsQuery`; no answer was given before the session moved on,
+  so left untouched rather than crossing a scope line the task itself drew. `ftsQuery` needing a
+  stopword-aware or IDF-weighted query construction, scoped and measured on its own, is owed —
+  next candidate finding number in the `24INGEST` series.
 
 ---
 

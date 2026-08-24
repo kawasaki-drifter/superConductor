@@ -45,8 +45,12 @@ final class RecoveryAppDelegate: NSObject, NSApplicationDelegate {
         // the Ask shell. Close it here; summon() brings it back. The async hop is required: at
         // applicationDidFinishLaunching the WindowGroup's window does not exist yet, so closing
         // synchronously closes nothing.
+        // orderOut, NOT close: close() tears down a SwiftUI WindowGroup's window and SwiftUI does not
+        // rebuild it on demand, so summon() below would have nothing left to bring forward — measured
+        // 2026-08-24, the menu-bar item appeared to do nothing. orderOut hides the window while keeping
+        // the object alive and in NSApp.windows, which is exactly what a summonable lifeboat needs.
         DispatchQueue.main.async {
-            NSApp.windows.forEach { $0.close() }
+            NSApp.windows.forEach { $0.orderOut(nil) }
         }
     }
 
@@ -64,8 +68,10 @@ final class RecoveryAppDelegate: NSObject, NSApplicationDelegate {
         // Become a real foreground app only for as long as the operator is using the lifeboat.
         NSApp.setActivationPolicy(.regular)
         NSApp.activate(ignoringOtherApps: true)
-        // Surface the window (WindowGroup keeps one incarnation; reopen restores it if closed).
-        NSApp.windows.first?.makeKeyAndOrderFront(nil)
+        // The window was hidden with orderOut at launch, not closed, so it is still here. Skip the
+        // status item's own window, which is also in NSApp.windows and is not the lifeboat.
+        let panel = NSApp.windows.first { $0.contentViewController != nil || $0.isReleasedWhenClosed == false }
+        (panel ?? NSApp.windows.first)?.makeKeyAndOrderFront(nil)
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {

@@ -2596,3 +2596,109 @@ binary) and cannot be run from this session — same constraint as the `SC_LOADO
 task two commits up (`f54a2b072`). The foreground-run substitute is not a lesser proof of the CODE
 PATH (the exact `register()` → `restartSuperd()` → `launchctl kickstart -k` sequence ran and is
 logged above with before/after PIDs), only of the RunAtLoad cold-boot trigger it responds to.
+
+---
+
+## ACTIVE — L5.6 lifeboat must be resident without being intrusive (builder lane)
+
+**Measured 2026-08-24 on the installed bundle.** The operator reported: "the recovery surface
+starts on login unasked, clicking superConductor in Applications does nothing, and when I quit
+the recovery surface it comes back."
+
+Diagnosis — three of those are correct behaviour and one is a defect:
+
+| Observation | Verdict |
+|---|---|
+| Recovery starts at login | CORRECT — `RunAtLoad` on its agent; a lifeboat that waits to be asked is not a lifeboat |
+| Recovery respawns when quit | CORRECT — `KeepAlive`; a lifeboat you can permanently dismiss is not a lifeboat |
+| Recovery buttons do nothing | CORRECT — honest stubs (see `Recovery.swift` header); also press-and-hold 1.5s, not click |
+| **Clicking superConductor does nothing** | **DEFECT** — the shell DOES launch; recovery steals focus back |
+
+**Root cause.** `superConductorRecovery/Recovery.swift:27-28`:
+
+```swift
+NSApp.setActivationPolicy(.regular)
+NSApp.activate(ignoringOtherApps: true)
+```
+
+The lifeboat forces itself foreground on every launch AND on every `KeepAlive` respawn. The Ask
+window opens behind it, so the operator sees the recovery window and concludes the app did not
+start. Measured: launching the shell from a terminal shows `registered … status 1` for both agents
+and `superd restarted … status 0`, and `ps` confirms the shell process is alive — the window is
+simply behind the lifeboat.
+
+**Fix.** The lifeboat should be RESIDENT but not INTRUSIVE: no dock icon, no focus theft, no
+window until summoned — with an always-present summon path that works even when everything else
+is broken.
+
+In `RecoveryAppDelegate.applicationDidFinishLaunching`:
+
+```swift
+func applicationDidFinishLaunching(_ note: Notification) {
+    // The lifeboat is RESIDENT, not INTRUSIVE. It must be running before it is needed (its agent
+    // has RunAtLoad + KeepAlive), but it must not take the screen from the Ask shell to prove it.
+    // Measured 2026-08-24: .regular + activate(ignoringOtherApps:) on every launch AND every
+    // KeepAlive respawn put this window over the shell, so opening superConductor.app looked
+    // like a no-op to the operator.
+    //
+    // .accessory keeps the process alive with no dock icon and no window. The status item below
+    // is the summon path — it is drawn by this same process, so it is exactly as available as the
+    // lifeboat itself: if this process lives, the operator can reach it.
+    NSApp.setActivationPolicy(.accessory)
+    installStatusItem()
+    // Do NOT activate. The window surfaces only when summoned (below) — or, later, when a health
+    // check finds scd unreachable (§2.2d, owed).
+}
+```
+
+Add the status item and the summon action to `RecoveryAppDelegate`:
+
+```swift
+private var statusItem: NSStatusItem?
+
+private func installStatusItem() {
+    let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+    item.button?.image = NSImage(systemSymbolName: "lifepreserver",
+                                 accessibilityDescription: "superConductor Recovery")
+    item.button?.target = self
+    item.button?.action = #selector(summon)
+    item.button?.toolTip = "superConductor — Recovery"
+    statusItem = item
+}
+
+@objc private func summon() {
+    // Become a real foreground app only for as long as the operator is using the lifeboat.
+    NSApp.setActivationPolicy(.regular)
+    NSApp.activate(ignoringOtherApps: true)
+    // Surface the window (WindowGroup keeps one incarnation; reopen restores it if closed).
+    NSApp.windows.first?.makeKeyAndOrderFront(nil)
+}
+```
+
+`applicationShouldTerminateAfterLastWindowClosed` stays `false` — the process must outlive its
+window. Add a handler so closing the window drops back to accessory rather than leaving a dock
+icon behind:
+
+```swift
+func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+    if !flag { summon() }
+    return true
+}
+```
+
+**Do NOT change** the agent plists. `RunAtLoad` and `KeepAlive` are correct and load-bearing.
+
+**Acceptance.**
+- Build Release, notarise (`--keychain-profile superconductor`), staple, install.
+- Log out and log back in.
+- At login: NO recovery window appears. A lifepreserver icon IS in the menu bar.
+- Open superConductor.app from Applications. The Ask window appears IN FRONT and has focus.
+- Click the menu bar lifepreserver. The recovery window appears and takes focus.
+- Close the recovery window. The menu bar icon remains; `ps` shows the recovery process alive.
+- `launchctl print gui/$(id -u)/com.superconductor.recovery` still shows `state = running`.
+- Citations violations=0, G0.9 ok. Commit.
+
+**Note for a later session (not this task).** The lifeboat's three actions are still honest stubs.
+The header comment in `Recovery.swift` names what each needs: superd's run-dir control surface for
+Restart, a working router for Repair, and the operator-SE grant path for Zeroize. Wiring those is
+§2.2d and is owed — it is NOT in scope here, and the stubs must stay honest until it is done.

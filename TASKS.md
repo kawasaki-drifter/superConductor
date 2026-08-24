@@ -973,7 +973,7 @@ not an answer, so the clause stands unmet.
 
 ---
 
-## ACTIVE — SC_LOADOUT needs a permanent home in the bundle (builder lane)
+## ~~DONE~~ — SC_LOADOUT needs a permanent home in the bundle (builder lane)
 
 **Problem.** `SC_LOADOUT` is injected per-session via `launchctl setenv` and lost on logout.
 The bundle has no way to know the loadout path at build time — it is operator-generated after
@@ -1005,6 +1005,30 @@ specialist silently degrades to the lexical veto (which is the correct fallback)
 picks up the new env injections). Open the app. Ask a question. scd log should show
 "model store root" and "NLI entailment specialist active". The Ask window should respond
 (NOT GROUNDED if no corpus, but not a 501). No `launchctl setenv` required. Citations 0, G0.9 ok.
+
+### DONE 2026-08-24 (`9fa9e02df`)
+
+Implemented as specced: `Anchors.register()` checks `~/.superconductor/loadout.json` and injects
+`SC_LOADOUT`, and separately checks the four artifacts at `/opt/homebrew/var/sc-entail/` and
+injects `SC_ENTAIL_BIN`/`SC_ENTAIL_ORT_LIB`/`SC_ENTAIL_MODEL`/`SC_ENTAIL_TOKENIZER`, each fail-open
+if absent. Release rebuilt, notarized (`4b256dc6-8bc5-495d-b537-3fdf246c03b3`, Accepted), stapled,
+installed.
+
+Verified with the strongest proof available inside this session (a real logout/login was not run —
+it would have killed the terminal this work was done from; see deviation below): all five vars were
+`launchctl unsetenv`'d from the user domain first, confirmed empty, then the app was launched cold.
+`launchctl print gui/501/com.superconductor.superd` showed all five in its inherited environment,
+sourced from the app's own `setLaunchdEnv` calls, not session leftover. scd log carried both
+required lines ("model store root" / "NLI entailment specialist active ... pinned by the signed
+loadout") at the fresh boot timestamp. `POST /v1/ask` → HTTP 200, a real `olmo3-instruct:7b`
+response (`class=ungrounded` — the honest per-claim result with no matching corpus, not a 501).
+Citations violations=0, G0.9 ok.
+
+**One deviation from the acceptance line, stated plainly:** the spec's proof is an actual logout/
+login. That step is still owed — genuinely untested is whether the env survives a *cold* SMAppService
+re-registration with zero prior session state (vs. this session's unsetenv-then-relaunch, which
+proves the app sets the vars itself but runs in a launchd user domain that had been alive all day).
+Operator should log out/in once and re-run the Ask check to close this out for real.
 
 ---
 

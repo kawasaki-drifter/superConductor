@@ -121,13 +121,13 @@ func p38BuildMission(t *testing.T, chunks, rows int) string {
 		text := fmt.Sprintf("chunk %d — the valve rating is %d psi, padded so this image has many leaf "+
 			"pages rather than one page of schema %s", i, 3000+i, strings.Repeat("z", 600))
 		res, ierr := tx.Exec(
-			`INSERT INTO corpus_chunk(id,doc_id,text,provenance) VALUES(?,?,?,?)`,
-			fmt.Sprintf("c%06d", i), "doc-1", text, "probe://p38")
+			`INSERT INTO corpus_chunk(id,doc_id,text,retrieval_text,provenance) VALUES(?,?,?,?,?)`,
+			fmt.Sprintf("c%06d", i), "doc-1", text, text, "probe://p38")
 		if ierr != nil {
 			t.Fatalf("SETUP: insert chunk %d: %v", i, ierr)
 		}
 		rowid, _ := res.LastInsertId()
-		if _, ferr := tx.Exec(`INSERT INTO corpus_fts(rowid,text) VALUES(?,?)`, rowid, text); ferr != nil {
+		if _, ferr := tx.Exec(`INSERT INTO corpus_fts(rowid,retrieval_text) VALUES(?,?)`, rowid, text); ferr != nil {
 			t.Fatalf("SETUP: fts %d: %v", i, ferr)
 		}
 	}

@@ -109,9 +109,9 @@ func TestMeasure_RecordCell_ControlCorpusPathIsGoverned(t *testing.T) {
 	ctx := context.Background()
 
 	if _, err := st.db.ExecContext(ctx,
-		`INSERT INTO corpus_chunk (id, doc_id, text, provenance, injection_tag,
+		`INSERT INTO corpus_chunk (id, doc_id, text, retrieval_text, provenance, injection_tag,
 		   loc_start, loc_end, loc_page, ingest_id, ingest_time)
-		 VALUES ('c1', 'd1', 'body', 'prov', 'clean', ?, 2, 3, 'ing', '2026-08-02T00:00:00Z')`,
+		 VALUES ('c1', 'd1', 'body', 'body', 'prov', 'clean', ?, 2, 3, 'ing', '2026-08-02T00:00:00Z')`,
 		cellCanary); err != nil {
 		t.Fatalf("SETUP: %v", err)
 	}

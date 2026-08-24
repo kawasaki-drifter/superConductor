@@ -68,12 +68,11 @@ func buildImage(t *testing.T, n int) string {
 		t.Fatalf("SETUP: begin: %v", err)
 	}
 	for i := 0; i < n; i++ {
+		text := fmt.Sprintf("the valve rating is %d psi — chunk %d, padded so the image is a realistic size "+
+			"rather than a single page of schema", 3000+i, i)
 		if _, err := tx.Exec(
-			`INSERT INTO corpus_chunk(id,doc_id,text,provenance) VALUES(?,?,?,?)`,
-			fmt.Sprintf("c%06d", i), "doc-1",
-			fmt.Sprintf("the valve rating is %d psi — chunk %d, padded so the image is a realistic size "+
-				"rather than a single page of schema", 3000+i, i),
-			"probe://p36",
+			`INSERT INTO corpus_chunk(id,doc_id,text,retrieval_text,provenance) VALUES(?,?,?,?,?)`,
+			fmt.Sprintf("c%06d", i), "doc-1", text, text, "probe://p36",
 		); err != nil {
 			t.Fatalf("SETUP: insert %d: %v", i, err)
 		}

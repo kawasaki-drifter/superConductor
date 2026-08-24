@@ -163,11 +163,13 @@ def _cut_on(text: str, spans: list[tuple[int, int]], seps: list[tuple[int, int]]
     return [(a, b) for a, b in ((_trim_span(text, lo, hi)) for lo, hi in out) if b > a]
 
 
-def _split_oversized(text: str, abs_start: int) -> list[tuple[str, int, int]]:
+def _split_oversized(text: str, abs_start: int, retrieval_prefix: str) -> list[tuple[str, str, int, int]]:
     """Split a paragraph over _CHUNK_CHAR_LIMIT: sentence boundaries, then line boundaries, then a hard cut.
 
-    Returns (chunk_text, start, end) triples in the same shape as _chunk, with offsets ABSOLUTE in the
-    source document (abs_start is this paragraph's offset there).
+    Returns (chunk_text, retrieval_text, start, end) 4-tuples in the same shape as _chunk, with offsets
+    ABSOLUTE in the source document (abs_start is this paragraph's offset there). retrieval_prefix
+    (24INGEST-P3, the heading path and, for a table row, its header row) is prepended to EVERY sub-chunk's
+    retrieval_text — each piece is still "inside" the same section/row after the cut.
 
     EVERY CHUNK IS A VERBATIM SLICE OF THE SOURCE AND THE SPAN IS COMPUTED FROM INDICES, NEVER BY
     REBUILDING THE TEXT. That is the whole of docs/02 L2.4 field 2 — the locator must "cite INSIDE a
@@ -200,7 +202,11 @@ def _split_oversized(text: str, abs_start: int) -> list[tuple[str, int, int]]:
         a, b = _trim_span(text, lo, hi)
         if b > a:
             hard.append((a, b))
-    return [(text[a:b], abs_start + a, abs_start + b) for a, b in hard]
+    return [
+        (text[a:b], (retrieval_prefix + "\n" + text[a:b]) if retrieval_prefix else text[a:b],
+         abs_start + a, abs_start + b)
+        for a, b in hard
+    ]
 
 
 # A markdown heading alone is not a chunk. It repeats its section's terms and holds no content, so it
@@ -212,11 +218,16 @@ _HEADING_RE = re.compile(r"^#{1,6}\s")
 _HEADING_MAX_CHARS = 120
 
 
-def _chunk(text: str) -> list[tuple[str, int, int]]:
-    """Split a document into chunks on blank-line paragraph boundaries, returning each chunk's text and its
-    LOCATOR: a character-offset span [start, end) such that text[start:end] == chunk_text (docs/02 L2.4
-    field 2). Deterministic and topology-free; the semantic chunker (docs/01 §7) is a LIVE refinement.
-    Empty paragraphs are dropped.
+def _heading_depth(heading: str) -> int:
+    """The nesting depth of a markdown heading — its leading run of `#` characters."""
+    return len(heading) - len(heading.lstrip("#"))
+
+
+def _chunk(text: str) -> list[tuple[str, str, int, int]]:
+    """Split a document into chunks on blank-line paragraph boundaries, returning each chunk's text, its
+    RETRIEVAL text, and its LOCATOR: a character-offset span [start, end) such that text[start:end] ==
+    chunk_text (docs/02 L2.4 field 2). Deterministic and topology-free; the semantic chunker (docs/01 §7)
+    is a LIVE refinement. Empty paragraphs are dropped.
 
     The span is computed by locating each stripped chunk in the ORIGINAL text from a monotonically advancing
     cursor — re.split consumes the blank-line separators, so the surviving chunk is a verbatim substring of
@@ -228,10 +239,19 @@ def _chunk(text: str) -> list[tuple[str, int, int]]:
     `heading_start` and folded into the NEXT paragraph's span, so the eventual chunk is text[start:end]
     spanning both — still a verbatim slice, never a rebuilt string. Consecutive headings chain: each one
     just extends how far back `heading_start` reaches. A heading with no following paragraph (end of
-    document) is emitted as-is, since there is nothing to attach it to."""
-    out: list[tuple[str, int, int]] = []
+    document) is emitted as-is, since there is nothing to attach it to.
+
+    RETRIEVAL TEXT (24INGEST-P3) is what BM25 indexes, kept separate from the cited `chunk_text`: every
+    heading paragraph walked — held back for a merge or not — updates `heading_stack`, keyed by nesting
+    depth, outermost first; a heading at depth d replaces any prior entry at d and drops every deeper
+    entry, so the stack is always the CURRENT path of enclosing sections. Each emitted chunk's
+    retrieval_text is that path (joined by newlines) prepended to its own text — findable by its
+    section's terms without those terms ever entering the citation, the model's context, or the
+    entailment premise."""
+    out: list[tuple[str, str, int, int]] = []
     cursor = 0
     heading_start: int | None = None  # start of the earliest held-back heading in the current chain
+    heading_stack: dict[int, str] = {}  # depth -> that depth's current heading text
     for part in re.split(r"\n\s*\n", text):
         stripped = part.strip()
         if not stripped:
@@ -240,6 +260,10 @@ def _chunk(text: str) -> list[tuple[str, int, int]]:
         end = start + len(stripped)
         cursor = end
         if _HEADING_RE.match(stripped) and len(stripped) <= _HEADING_MAX_CHARS:
+            depth = _heading_depth(stripped)
+            for deeper in [d for d in heading_stack if d > depth]:
+                del heading_stack[deeper]
+            heading_stack[depth] = stripped
             if heading_start is None:
                 heading_start = start
             continue
@@ -247,14 +271,17 @@ def _chunk(text: str) -> list[tuple[str, int, int]]:
             start = heading_start
             heading_start = None
         chunk_text = text[start:end]
+        heading_path = "\n".join(heading_stack[d] for d in sorted(heading_stack))
         # A paragraph over the embed model's context aborts the ENTIRE corpus, fail-closed (24INGEST-P1),
         # so an oversized one is re-cut rather than emitted. Both branches keep the locator contract.
         if len(chunk_text) <= _CHUNK_CHAR_LIMIT:
-            out.append((chunk_text, start, end))
+            retrieval_text = (heading_path + "\n" + chunk_text) if heading_path else chunk_text
+            out.append((chunk_text, retrieval_text, start, end))
         else:
-            out.extend(_split_oversized(chunk_text, start))
+            out.extend(_split_oversized(chunk_text, start, heading_path))
     if heading_start is not None:
-        out.append((text[heading_start:cursor], heading_start, cursor))
+        trailing = text[heading_start:cursor]
+        out.append((trailing, trailing, heading_start, cursor))
     return out
 
 
@@ -298,7 +325,7 @@ def ingest_dir(corpus_dir: str, store_path: str) -> int:
         tag = screen.screen(text)                       # PER DOCUMENT: tag travels to every chunk of this doc
         doc_id = os.path.basename(path)
 
-        for chunk_text, loc_start, loc_end in _chunk(text):
+        for chunk_text, retrieval_text, loc_start, loc_end in _chunk(text):
             h = hashlib.sha256(chunk_text.encode("utf-8")).hexdigest()
             if h in by_hash:
                 # Dedup: identical CONTENT collapses to one chunk (invariant (c)) — but this document is a
@@ -320,6 +347,7 @@ def ingest_dir(corpus_dir: str, store_path: str) -> int:
                 id=h,
                 doc_id=doc_id,
                 text=chunk_text,
+                retrieval_text=retrieval_text,
                 provenance=provenance,
                 injection_tag=tag,
                 dim=len(vec),

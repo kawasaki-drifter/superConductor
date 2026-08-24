@@ -39,15 +39,15 @@ func seedIndexed(t *testing.T, raw *sql.DB, n int, withIndex bool) []int64 {
 	for i := 0; i < n; i++ {
 		text := "idxtoken" + string(rune('a'+i)) + " the valve rating is 300 psi"
 		res, err := raw.Exec(
-			`INSERT INTO corpus_chunk (id, doc_id, text, provenance) VALUES (?,?,?,?)`,
-			"chunk-"+string(rune('a'+i)), "doc.pdf", text, "doc.pdf#p1")
+			`INSERT INTO corpus_chunk (id, doc_id, text, retrieval_text, provenance) VALUES (?,?,?,?,?)`,
+			"chunk-"+string(rune('a'+i)), "doc.pdf", text, text, "doc.pdf#p1")
 		if err != nil {
 			t.Fatalf("seed chunk %d: %v", i, err)
 		}
 		rid, _ := res.LastInsertId()
 		rowids = append(rowids, rid)
 		if withIndex {
-			if _, err := raw.Exec(`INSERT INTO corpus_fts (rowid, text) VALUES (?,?)`, rid, text); err != nil {
+			if _, err := raw.Exec(`INSERT INTO corpus_fts (rowid, retrieval_text) VALUES (?,?)`, rid, text); err != nil {
 				t.Fatalf("seed index %d: %v", i, err)
 			}
 		}
@@ -211,7 +211,7 @@ func TestFTS5IntegrityCheck_TheZeroArgumentFormPassesTheAttack(t *testing.T) {
 		{"G-IDX-b selection", func() {
 			_, _ = raw.Exec(`DELETE FROM corpus_fts WHERE rowid=?`, rowids[0])
 			_, _ = raw.Exec(`DELETE FROM corpus_fts WHERE rowid=?`, rowids[1])
-			if _, err := raw.Exec(`INSERT INTO corpus_fts (rowid, text) VALUES (?, ?)`,
+			if _, err := raw.Exec(`INSERT INTO corpus_fts (rowid, retrieval_text) VALUES (?, ?)`,
 				rowids[1], "idxtokena the valve rating is 300 psi"); err != nil {
 				t.Fatalf("attack: %v", err)
 			}

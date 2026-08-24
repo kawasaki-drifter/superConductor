@@ -81,11 +81,11 @@ func TestProbeAMissionSEALEDWithTheObjectStillInside(t *testing.T) {
 				t.Fatalf("SETUP: staging: %v", serr)
 			}
 			if _, ierr := st.db.Exec(
-				`INSERT INTO corpus_chunk (id, doc_id, text, provenance, loc_start, loc_end, ingest_id, ingest_time)
-				 VALUES ('c1','d1.pdf','the valve rating is 300 psi','d1.pdf#p1',0,27,'ing-1','2026-08-10T00:00:00Z')`); ierr != nil {
+				`INSERT INTO corpus_chunk (id, doc_id, text, retrieval_text, provenance, loc_start, loc_end, ingest_id, ingest_time)
+				 VALUES ('c1','d1.pdf','the valve rating is 300 psi','the valve rating is 300 psi','d1.pdf#p1',0,27,'ing-1','2026-08-10T00:00:00Z')`); ierr != nil {
 				t.Fatalf("SETUP: staging a chunk: %v", ierr)
 			}
-			if _, ferr := st.db.Exec(`INSERT INTO corpus_fts (rowid, text) VALUES (1, 'the valve rating is 300 psi')`); ferr != nil {
+			if _, ferr := st.db.Exec(`INSERT INTO corpus_fts (rowid, retrieval_text) VALUES (1, 'the valve rating is 300 psi')`); ferr != nil {
 				t.Fatalf("SETUP: indexing the staged chunk: %v", ferr)
 			}
 			if cerr := st.Close(); cerr != nil {

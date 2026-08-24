@@ -19,18 +19,27 @@ from dataclasses import dataclass
 # re-run this with IF NOT EXISTS and find nothing to do — the two must agree exactly or the gate reds.
 _CORPUS_SCHEMA = """
 CREATE TABLE IF NOT EXISTS corpus_chunk (
-    id            TEXT PRIMARY KEY,
-    doc_id        TEXT NOT NULL,
-    text          TEXT NOT NULL,
-    provenance    TEXT NOT NULL,
-    injection_tag TEXT NOT NULL DEFAULT '',
-    loc_start     INTEGER NOT NULL DEFAULT 0,
-    loc_end       INTEGER NOT NULL DEFAULT 0,
-    loc_page      INTEGER NOT NULL DEFAULT 0,
-    ingest_id     TEXT    NOT NULL DEFAULT '',
-    ingest_time   TEXT    NOT NULL DEFAULT ''
+    id             TEXT PRIMARY KEY,
+    doc_id         TEXT NOT NULL,
+    text           TEXT NOT NULL,
+    -- What BM25 indexes. NOT the cited span: `text` above is the verbatim locator target
+    -- (24INGEST-P1) and the veto's input, and both forbid synthesised prefixes. This column
+    -- carries the section-heading path (and, for a table row, the table's header row) so a
+    -- chunk is findable by the terms of the section/table it lives in without those terms
+    -- entering the citation, the model's context, or the entailment premise (24INGEST-P3).
+    retrieval_text TEXT NOT NULL,
+    provenance     TEXT NOT NULL,
+    injection_tag  TEXT NOT NULL DEFAULT '',
+    loc_start      INTEGER NOT NULL DEFAULT 0,
+    loc_end        INTEGER NOT NULL DEFAULT 0,
+    loc_page       INTEGER NOT NULL DEFAULT 0,
+    ingest_id      TEXT    NOT NULL DEFAULT '',
+    ingest_time    TEXT    NOT NULL DEFAULT ''
 );
-CREATE VIRTUAL TABLE IF NOT EXISTS corpus_fts USING fts5(text, content='corpus_chunk', content_rowid='rowid');
+-- Indexes retrieval_text, NOT text (24INGEST-P3). `text` stays the verbatim locator target and
+-- the veto's input; BM25 needs surrounding context (a heading, a table header) that would break
+-- both of those roles if it were spliced into `text` itself.
+CREATE VIRTUAL TABLE IF NOT EXISTS corpus_fts USING fts5(retrieval_text, content='corpus_chunk', content_rowid='rowid');
 
 -- Per-source locators, verbatim from services/knowledge/store.go (invariant (h); 24L24-F3C). chunk↔provenance
 -- is many-to-many (24L24-F1); the locator follows — each contributing source carries its OWN character-offset
@@ -75,6 +84,9 @@ class ChunkRow:
     id: str
     doc_id: str
     text: str
+    # What BM25 indexes, distinct from `text` (24INGEST-P3). See _CORPUS_SCHEMA's retrieval_text
+    # column comment for why the two must not be the same value.
+    retrieval_text: str
     provenance: str
     injection_tag: str
     dim: int
@@ -108,18 +120,19 @@ def write(store_path: str, rows: list[ChunkRow]) -> None:
         for r in rows:
             cur = conn.execute(
                 "INSERT INTO corpus_chunk "
-                "(id, doc_id, text, provenance, injection_tag, "
+                "(id, doc_id, text, retrieval_text, provenance, injection_tag, "
                 " loc_start, loc_end, loc_page, ingest_id, ingest_time) "
-                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                (r.id, r.doc_id, r.text, r.provenance, r.injection_tag,
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                (r.id, r.doc_id, r.text, r.retrieval_text, r.provenance, r.injection_tag,
                  r.loc_start, r.loc_end, r.loc_page, r.ingest_id, r.ingest_time),
             )
             # corpus_fts is an EXTERNAL-content FTS5 table (content='corpus_chunk'): inserts into corpus_chunk
             # do NOT populate it automatically. Retrieve joins corpus_fts.rowid = corpus_chunk.rowid, so the
-            # FTS row MUST carry the chunk's rowid or BM25 retrieval finds nothing.
+            # FTS row MUST carry the chunk's rowid or BM25 retrieval finds nothing. Indexes retrieval_text,
+            # NOT text (24INGEST-P3) — see the schema's own column comment.
             conn.execute(
-                "INSERT INTO corpus_fts (rowid, text) VALUES (?, ?)",
-                (cur.lastrowid, r.text),
+                "INSERT INTO corpus_fts (rowid, retrieval_text) VALUES (?, ?)",
+                (cur.lastrowid, r.retrieval_text),
             )
             conn.execute(
                 "INSERT INTO corpus_embedding (chunk_id, dim, embedding) VALUES (?, ?, ?)",

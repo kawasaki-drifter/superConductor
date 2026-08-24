@@ -88,9 +88,9 @@ func p39StageCorpus(t *testing.T, n int) string {
 	for i := 0; i < n; i++ {
 		text := "P39-PROBE chunk " + strconv.Itoa(i) + " " + strings.Repeat("y", 4096)
 		res, ierr := tx.Exec(
-			`INSERT INTO corpus_chunk (id, doc_id, text, provenance, loc_start, loc_end, ingest_id, ingest_time)
-			 VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-			"c"+strconv.Itoa(i), "d.pdf", text, "d.pdf#p1", 0, len(text), "ing-1", "2026-08-10T00:00:00Z")
+			`INSERT INTO corpus_chunk (id, doc_id, text, retrieval_text, provenance, loc_start, loc_end, ingest_id, ingest_time)
+			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			"c"+strconv.Itoa(i), "d.pdf", text, text, "d.pdf#p1", 0, len(text), "ing-1", "2026-08-10T00:00:00Z")
 		if ierr != nil {
 			_ = tx.Rollback()
 			t.Fatalf("PROBE SETUP: staging chunk %d: %v", i, ierr)
@@ -100,7 +100,7 @@ func p39StageCorpus(t *testing.T, n int) string {
 			_ = tx.Rollback()
 			t.Fatalf("PROBE SETUP: rowid: %v", rerr)
 		}
-		if _, ferr := tx.Exec(`INSERT INTO corpus_fts (rowid, text) VALUES (?, ?)`, rowid, text); ferr != nil {
+		if _, ferr := tx.Exec(`INSERT INTO corpus_fts (rowid, retrieval_text) VALUES (?, ?)`, rowid, text); ferr != nil {
 			_ = tx.Rollback()
 			t.Fatalf("PROBE SETUP: indexing chunk %d: %v", i, ferr)
 		}

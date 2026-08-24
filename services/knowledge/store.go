@@ -153,7 +153,49 @@ func Open(path string) (*Store, error) {
 		_ = db.Close()
 		return nil, fmt.Errorf("knowledge: schema %q: %w", path, err)
 	}
+	if err := s.requireCurrentCorpusSchema(); err != nil {
+		_ = db.Close()
+		return nil, err
+	}
 	return s, nil
+}
+
+// requireCurrentCorpusSchema refuses a store provisioned before retrieval_text existed (24INGEST-P3),
+// rather than migrating it. CREATE TABLE IF NOT EXISTS leaves an existing corpus_chunk untouched — a
+// store ingested by an older build has no retrieval_text column, and its corpus_fts (from THIS build's
+// migrate(), which just ran) indexes a column that column-less rows can never populate correctly for.
+// Silently opening it would serve BM25 ranking over an index the corpus was never built for. The
+// remedy is re-provisioning, not a migration: retrieval_text is a synthesised heading-path prefix
+// (24INGEST-P3), not data an old store carries anywhere to backfill it from.
+func (s *Store) requireCurrentCorpusSchema() error {
+	rows, err := s.db.Query(`PRAGMA table_info(corpus_chunk)`)
+	if err != nil {
+		return fmt.Errorf("knowledge: reading corpus_chunk's schema: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+
+	var hasRetrievalText bool
+	for rows.Next() {
+		var cid int
+		var name, colType string
+		var notNull, pk int
+		var dflt any
+		if err := rows.Scan(&cid, &name, &colType, &notNull, &dflt, &pk); err != nil {
+			return fmt.Errorf("knowledge: reading corpus_chunk's schema: %w", err)
+		}
+		if name == "retrieval_text" {
+			hasRetrievalText = true
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return fmt.Errorf("knowledge: reading corpus_chunk's schema: %w", err)
+	}
+	if !hasRetrievalText {
+		return fmt.Errorf("knowledge: this store was provisioned before retrieval_text (24INGEST-P3) — " +
+			"its corpus_fts index predates the column BM25 now searches. Re-provision the corpus to bring " +
+			"it up to the current schema; this store is refused rather than migrated")
+	}
+	return nil
 }
 
 // Close releases the file. Kept minimal and separate from the deliverable surface.
@@ -374,16 +416,22 @@ CREATE TABLE IF NOT EXISTS record_keyed (
 -- admission stamp). All default so a not-yet-provisioned cold store and any older 5-column write still
 -- open; ingestion populates them and Retrieve carries them (gate g24g).
 CREATE TABLE IF NOT EXISTS corpus_chunk (
-	id            TEXT PRIMARY KEY,
-	doc_id        TEXT NOT NULL,
-	text          TEXT NOT NULL,
-	provenance    TEXT NOT NULL,
-	injection_tag TEXT NOT NULL DEFAULT '',
-	loc_start     INTEGER NOT NULL DEFAULT 0,
-	loc_end       INTEGER NOT NULL DEFAULT 0,
-	loc_page      INTEGER NOT NULL DEFAULT 0,
-	ingest_id     TEXT    NOT NULL DEFAULT '',
-	ingest_time   TEXT    NOT NULL DEFAULT ''
+	id             TEXT PRIMARY KEY,
+	doc_id         TEXT NOT NULL,
+	text           TEXT NOT NULL,
+	-- What BM25 indexes. NOT the cited span: the text column above is the verbatim locator
+	-- target (24INGEST-P1) and the veto's input, and both forbid synthesised prefixes. This
+	-- column carries the section-heading path (and, for a table row, the table's header row)
+	-- so a chunk is findable by the terms of the section/table it lives in without those terms
+	-- entering the citation, the model's context, or the entailment premise (24INGEST-P3).
+	retrieval_text TEXT NOT NULL,
+	provenance     TEXT NOT NULL,
+	injection_tag  TEXT NOT NULL DEFAULT '',
+	loc_start      INTEGER NOT NULL DEFAULT 0,
+	loc_end        INTEGER NOT NULL DEFAULT 0,
+	loc_page       INTEGER NOT NULL DEFAULT 0,
+	ingest_id      TEXT    NOT NULL DEFAULT '',
+	ingest_time    TEXT    NOT NULL DEFAULT ''
 );
 -- FTS5 gives BM25 over exact tokens (part numbers, callsigns, IDs) — the lexical half of L2.5's
 -- funnel. The store provides the index; the dense+RRF+rerank funnel is L2.5.

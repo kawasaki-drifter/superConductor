@@ -38,8 +38,8 @@ func mustExec(t *testing.T, db *sql.DB, stmts ...string) {
 func seedOneChunk(t *testing.T, st *Store, text string) {
 	t.Helper()
 	mustExec(t, st.db,
-		`INSERT INTO corpus_chunk (id, doc_id, text, provenance) VALUES ('c1','d1.pdf','`+text+`','d1.pdf#p1')`,
-		`INSERT INTO corpus_fts (rowid, text) SELECT rowid, text FROM corpus_chunk`)
+		`INSERT INTO corpus_chunk (id, doc_id, text, retrieval_text, provenance) VALUES ('c1','d1.pdf','`+text+`','`+text+`','d1.pdf#p1')`,
+		`INSERT INTO corpus_fts (rowid, retrieval_text) SELECT rowid, retrieval_text FROM corpus_chunk`)
 }
 
 // TestInventoryAuthorityIsNotEmpty is the one that catches the failure mode the file comment names: a second

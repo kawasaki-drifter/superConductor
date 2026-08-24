@@ -49,9 +49,9 @@ func p43SealedStage(t *testing.T) string {
 	for i := 0; i < 20; i++ {
 		text := "chunk " + strconv.Itoa(i) + " " + strings.Repeat("z", 400)
 		res, ierr := db.Exec(
-			`INSERT INTO corpus_chunk (id, doc_id, text, provenance, loc_start, loc_end, ingest_id, ingest_time)
-			 VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-			"chunk-"+strconv.Itoa(i), "doc-"+strconv.Itoa(i)+".pdf", text,
+			`INSERT INTO corpus_chunk (id, doc_id, text, retrieval_text, provenance, loc_start, loc_end, ingest_id, ingest_time)
+			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			"chunk-"+strconv.Itoa(i), "doc-"+strconv.Itoa(i)+".pdf", text, text,
 			"doc-"+strconv.Itoa(i)+".pdf#p1", 0, len(text), "ingest-1", "2026-08-10T00:00:00Z")
 		if ierr != nil {
 			t.Fatalf("SETUP: staging chunk %d: %v", i, ierr)
@@ -60,7 +60,7 @@ func p43SealedStage(t *testing.T) string {
 		if rerr != nil {
 			t.Fatalf("SETUP: rowid: %v", rerr)
 		}
-		if _, ferr := db.Exec(`INSERT INTO corpus_fts (rowid, text) VALUES (?, ?)`, rowid, text); ferr != nil {
+		if _, ferr := db.Exec(`INSERT INTO corpus_fts (rowid, retrieval_text) VALUES (?, ?)`, rowid, text); ferr != nil {
 			t.Fatalf("SETUP: indexing chunk %d: %v", i, ferr)
 		}
 	}

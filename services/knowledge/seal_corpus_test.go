@@ -46,9 +46,9 @@ func corpusFixture(t *testing.T, path string, n int, text func(i int) string) {
 	defer func() { _ = db.Close() }()
 	for i := 0; i < n; i++ {
 		if _, ierr := db.Exec(
-			`INSERT INTO corpus_chunk (id, doc_id, text, provenance, loc_start, loc_end, ingest_id, ingest_time)
-			 VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-			"c"+string(rune('a'+i)), "d.pdf", text(i), "d.pdf#p1", 0, len(text(i)), "ing", "2026-08-09T00:00:00Z",
+			`INSERT INTO corpus_chunk (id, doc_id, text, retrieval_text, provenance, loc_start, loc_end, ingest_id, ingest_time)
+			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			"c"+string(rune('a'+i)), "d.pdf", text(i), text(i), "d.pdf#p1", 0, len(text(i)), "ing", "2026-08-09T00:00:00Z",
 		); ierr != nil {
 			t.Fatalf("fixture: insert chunk %d: %v", i, ierr)
 		}

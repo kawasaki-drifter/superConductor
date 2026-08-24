@@ -162,8 +162,8 @@ func TestRetrieveDropsEmptyProvenance(t *testing.T) {
 	}
 	for _, row := range seed {
 		if _, err := s.db.ExecContext(ctx,
-			`INSERT INTO corpus_chunk (id, doc_id, text, provenance, injection_tag) VALUES (?,?,?,?,?)`,
-			row[0], row[1], row[2], row[3], row[4]); err != nil {
+			`INSERT INTO corpus_chunk (id, doc_id, text, retrieval_text, provenance, injection_tag) VALUES (?,?,?,?,?,?)`,
+			row[0], row[1], row[2], row[2], row[3], row[4]); err != nil {
 			t.Fatal(err)
 		}
 	}

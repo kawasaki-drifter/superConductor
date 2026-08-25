@@ -10,11 +10,11 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
-	"os"
 	"os/exec"
 	"sync"
 
 	"superconductor/api/grounding"
+	"superconductor/core/opaque"
 )
 
 // Client is a grounding.Entailer backed by the out-of-process scd-entail helper. It is self-healing: a
@@ -29,11 +29,12 @@ type Client struct {
 	// re-verifies each one's content on every (re)spawn against the digest recorded here at construction.
 	bin, ortLib, model, tokenizer Pinned
 
-	cmd   *exec.Cmd
-	stdin io.WriteCloser
-	enc   *json.Encoder
-	dec   *json.Decoder
-	dead  bool // the helper is known-dead; the next Entails respawns before sending
+	cmd    *exec.Cmd
+	stdin  io.WriteCloser
+	enc    *json.Encoder
+	dec    *json.Decoder
+	dead   bool // the helper is known-dead; the next Entails respawns before sending
+	stderr *cappedBuffer // this spawn's captured stderr; never wired to the parent's own fd 2 (see below)
 }
 
 var _ grounding.Entailer = (*Client)(nil)
@@ -78,7 +79,15 @@ func (c *Client) spawnLocked() error {
 		}
 	}
 	cmd := exec.Command(c.bin.Path, "--ort-lib", c.ortLib.Path, "--model", c.model.Path, "--tokenizer", c.tokenizer.Path)
-	cmd.Stderr = os.Stderr
+	// NOT os.Stderr (24SPILL-P6 residual): that would inherit straight into scd's own fd 2, which
+	// cmd/superd points at runDir/target.log — plaintext, mode 0644, outside the seal. scd-entail is
+	// handed premise/hypothesis text derived from the corpus, so anything it writes on a tokenizer or
+	// runtime error is mission-derived by core/opaque's own definition. Captured to a bounded buffer
+	// instead; a failing or hostile child cannot grow it without limit, and its content only ever leaves
+	// through hostFailure below, withheld the way services/guard's guardHostError withholds the guard
+	// host's bytes.
+	stderr := &cappedBuffer{max: stderrCap}
+	cmd.Stderr = stderr
 	stdin, err := cmd.StdinPipe()
 	if err != nil {
 		return err
@@ -95,6 +104,7 @@ func (c *Client) spawnLocked() error {
 	c.enc = json.NewEncoder(stdin)
 	c.dec = json.NewDecoder(bufio.NewReader(stdout))
 	c.dead = false
+	c.stderr = stderr
 	return nil
 }
 
@@ -152,11 +162,21 @@ func (c *Client) Entails(ctx context.Context, premise, hypothesis string) (groun
 		return grounding.LabelNeutral, 0, ctx.Err()
 	case res := <-done:
 		if res.err != nil {
+			// The reply channel failed — most often because the child died mid-request. Whatever it wrote to
+			// stderr on the way down is diagnostic, but it is ALSO the child's own bytes, born from
+			// premise/hypothesis text derived from the corpus: withheld, not lost (hostFailure). Read via
+			// Bytes(), not the field directly — os/exec copies into this writer from its own goroutine.
+			stderr := c.stderr.Bytes()
 			c.markDeadLocked()
-			return grounding.LabelNeutral, 0, res.err
+			return grounding.LabelNeutral, 0, hostFailure(
+				fmt.Sprintf("the scd-entail process's reply channel failed: %v", res.err), stderr)
 		}
 		if res.r.Err != "" {
-			return grounding.LabelNeutral, 0, fmt.Errorf("scd-entail: %s", res.r.Err)
+			// A classification failure the child reported explicitly (e.g. a tokenizer error). Its text can
+			// quote the premise/hypothesis it was given, so it is withheld exactly like the stderr case above
+			// rather than rendered with %s.
+			return grounding.LabelNeutral, 0, hostFailure(
+				"the scd-entail process reported a classification failure", []byte(res.r.Err))
 		}
 		return labelOf(res.r.Label), res.r.Prob, nil
 	}
@@ -184,4 +204,64 @@ func labelOf(s string) grounding.Label {
 	default:
 		return grounding.LabelNeutral
 	}
+}
+
+// stderrCap bounds how many bytes of one spawn's stderr this client retains. A crash-looping or hostile
+// child cannot grow it without limit — the bound is memory safety; opaque.Wrap below is the disclosure
+// control, and the two are independent (a bound alone is not a perimeter, services/guard's own history).
+const stderrCap = 16 * 1024
+
+// cappedBuffer stores at most max bytes of a stream and discards the rest, always reporting a full
+// consume so the child never blocks writing to a full pipe. It is written by a goroutine os/exec owns
+// internally (the copier feeding cmd.Stderr) and read by Client's own goroutine under c.mu, so both
+// sides are locked here rather than relying on the caller's mutex to cover a writer it does not own.
+type cappedBuffer struct {
+	mu  sync.Mutex
+	max int
+	buf []byte
+}
+
+func (w *cappedBuffer) Write(p []byte) (int, error) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if room := w.max - len(w.buf); room > 0 {
+		if room > len(p) {
+			room = len(p)
+		}
+		w.buf = append(w.buf, p[:room]...)
+	}
+	return len(p), nil
+}
+
+// Bytes returns a copy of what has been captured so far.
+func (w *cappedBuffer) Bytes() []byte {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	out := make([]byte, len(w.buf))
+	copy(out, w.buf)
+	return out
+}
+
+// entailHostError is how this package reports a failure whose cause is bytes the scd-entail CHILD sent —
+// its captured stderr, or the "err" field it reports over the reply channel. scd-entail is handed
+// premise/hypothesis text derived from the corpus (docs/design/meaning-aware-veto.md), so a tokenizer or
+// runtime error that echoes its input is mission-derived by core/opaque's own definition, and
+// cmd/superd points the supervised child's fd 2 at runDir/target.log — plaintext, mode 0644, on the volume
+// that carries the sealed store and outside it. This is the same finding services/guard's guardHostError
+// closes (24SPILL-P6), same shape: the discrimination is carried by the value at its SOURCE, inside an
+// opaque.Ref, so every renderer — this error's own Error(), a future logger, a bare %v — gets the withheld
+// form instead of trusting each call site to remember not to print it raw.
+type entailHostError struct {
+	// op names what failed. Product-fixed prose plus, where relevant, this appliance's own local error
+	// text (a pipe error, a decode error) — never a byte read off the child. Identical on a blank box.
+	op string
+	// raw is what the child sent. It renders as a count and a keyed handle, never as itself; opaque.Ref's
+	// Reveal is the audited route for anyone who genuinely needs the bytes.
+	raw opaque.Ref
+}
+
+func (e *entailHostError) Error() string { return fmt.Sprintf("scd-entail: %s: %v", e.op, e.raw) }
+
+func hostFailure(op string, raw []byte) error {
+	return &entailHostError{op: op, raw: opaque.Wrap(string(raw))}
 }

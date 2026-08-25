@@ -3449,3 +3449,107 @@ live — recorded as a gap, not papered over).
 
 Commits: step 1 `66ba19a84`, step 2 `f08847b54` (+ the `build-self-knowledge.sh` `G-RH-g` fix),
 step 3 `08b222201`, step 4 (this entry).
+
+---
+
+## ARC — 24ENTAIL-P1 then 24INGEST-P6: clear the HTTP dependency, then bring Docling in
+
+Two steps, in this order, and the order is the point. Docling pulls torch and RapidOCR into the
+appliance. Adding that tree on top of an unresolved HTTP-linking finding makes the eventual cleanup
+substantially harder, so 24ENTAIL-P1 is resolved FIRST while the dependency surface is still small.
+
+---
+
+## Step 1 — 24ENTAIL-P1: make `cmd/scd-entail` unable to speak
+
+**The finding.** `cmd/scd-entail` links `net/http` into an air-gapped appliance, so `G-RH-g`
+(gates/remote-host) correctly refuses its spawn site and stays red. Neither escape from that census
+is honest: declaring it not-outbound-capable would be FALSE, and rostering it needs a containment
+gate that does not exist.
+
+**Measured 2026-08-25, and it makes resolution (1) tractable:**
+
+- `github.com/sugarme/tokenizer` (root package) imports `net/http` DIRECTLY.
+  `github.com/sugarme/tokenizer/pretrained` does not.
+- Exactly ONE file is responsible: `file-util.go` in the module root.
+- Its only exported symbols are `CachedPath` and `CleanCache` — HuggingFace cache/download helpers.
+- `CleanCache` has no callers in the module. `CachedPath` is used by the module's own tests and a
+  `main.go`, not by the `pretrained.FromFile()` path the appliance uses.
+- `cmd/scd-entail` calls `pretrained.FromFile(*tokPath)` and nothing else from that surface.
+
+**The work.** Vendor `github.com/sugarme/tokenizer` and remove the HTTP path, so the binary is
+incapable of a network call rather than merely never making one.
+
+Use Go's own vendoring (`go mod vendor`) so the dependency travels in-tree and is reviewable, then
+remove `file-util.go` and anything in non-test library code that requires it. Do NOT patch the
+module cache — that is invisible, unreviewable, and lost on the next `go clean -modcache`.
+
+If removing `file-util.go` breaks compilation of library code (not tests), stop and report what
+needs it before working around it: a symbol the tokenizer genuinely needs would change the answer
+from "remove the dependency" to "the containment gate is required after all".
+
+**Acceptance for Step 1:**
+- `go list -deps ./cmd/scd-entail/ | grep -x 'net/http'` returns NOTHING. Also check `net` and
+  `net/url` and report what remains and why — `net` alone may be pulled by something benign, and
+  the honest claim is about HTTP capability, not about every package named `net*`.
+- `scd-entail` still loads a local `tokenizer.json` and still classifies. Verify end to end: the
+  NLI specialist activates and a paraphrased `/v1/ask` question returns `class=measured`.
+- `gates/remote-host` G-RH-g: report its state. It may still be red — the declaration in
+  `declaredNonOutboundSeams` is the REVIEWER's to write, and writing it is not your task. Your job
+  is to make the declaration TRUE. Say plainly whether it now is.
+- Vendor directory committed. Citations violations=0, G0.9 ok.
+
+---
+
+## Step 2 — 24INGEST-P6: Docling as the PDF lane
+
+**Do not start Step 2 until Step 1's acceptance is met and reported.**
+
+**Why.** Measured 2026-08-25: on the operator's real corpus, `pypdf` extraction grounds 0 of 5 true
+claims about an equipment table row; Docling grounds 3 of 5 with the NLI specialist active. The two
+misses are honest refusals (the row never says 470 of *what*; the rate is attributed to ammunition
+types rather than the mortar). Docling exports a REAL markdown table row, which 24INGEST-P3's
+existing row-splitter already recognises — so the chunking side may need little or no change.
+
+**Two costs the arc must answer, both measured:**
+
+**(a) Docling downloads models at runtime.** The conversion fetched OCR weights from
+`modelscope.cn` and hit the HF Hub. On an air-gapped box this is fatal. The models must be
+pre-fetched, digest-pinned and shipped — the same treatment `scd-entail`'s ONNX artifacts already
+get, so follow that pattern rather than inventing one. OCR stays ENABLED (operator decision,
+2026-08-25): a doctrine/policy corpus will contain scans, and silently yielding nothing on them is
+worse than the bundle size.
+
+Verify the air-gap claim by measurement, not by configuration: convert a PDF with the network
+unreachable and show it succeeds. A `--offline`-style flag that has never been tested without a
+network is not evidence.
+
+**(b) 154 seconds per PDF on this hardware.** A twenty-document corpus is a ~50-minute provision.
+The Provision UI currently shows an indeterminate spinner. It needs per-document progress, and the
+operator must be able to leave the window without killing the ingest. Report the actual figures for
+the operator's real corpus rather than extrapolating from one document.
+
+**Also decide and report:** whether `pypdf` stays as a fallback for text-layer PDFs (fast path) or
+is removed entirely (one lane, no divergence). Two extraction paths mean two sets of chunk shapes
+for the same document, which is a correctness surface, not just a performance choice. Recommend one
+and say why.
+
+**Acceptance for Step 2:**
+- The operator's corpus at `/Users/dave/code/ai-root/corpus` ingests via Docling.
+- `"What is the L16A2?"` returns `class=measured` with a citation to the equipment PDF — the
+  measured 0/5 → 3/5 improvement realised end to end, not just in a probe.
+- Conversion succeeds with the network unreachable.
+- Provision UI reports per-document progress.
+- The four 24INGEST-P3 acceptance questions unchanged; `gates/fts-cut`,
+  `gates/grounding-support`, `gates/attribution-resolve` green.
+- Citations violations=0, G0.9 ok. Commit Step 1 and Step 2 separately.
+
+---
+
+### Note for the reviewer, not this task
+
+Two gates are owed once these land, both flagged and neither yours:
+1. No mission answer may cite the appliance store and no appliance answer may cite the mission
+   store (owed from the self-knowledge arc).
+2. `cmd/scd-entail`'s dependency closure contains no HTTP client — the property Step 1 establishes
+   is worth fixing in place, or it regresses the next time a dependency is added.

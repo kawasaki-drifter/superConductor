@@ -3518,7 +3518,15 @@ existing row-splitter already recognises — so the chunking side may need littl
 pre-fetched, digest-pinned and shipped — the same treatment `scd-entail`'s ONNX artifacts already
 get, so follow that pattern rather than inventing one. OCR stays ENABLED (operator decision,
 2026-08-25): a doctrine/policy corpus will contain scans, and silently yielding nothing on them is
-worse than the bundle size.
+worse than the payload size.
+
+**DELIVERY SHAPE IS RATIFIED — read the 2026-08-25 delivery row in docs/00 §6 before designing
+this.** The models do NOT go in the `.app`. The bundle carries code only and stays small; models and
+their runtime ship as a separate signed, digest-pinned payload the operator installs once, and the
+appliance verifies digests before use and FAILS CLOSED when it cannot. Measured sizes that forced
+it: Docling needs ~1.9 GB (docling-models 342 MB, layout-heron 164 MB, RapidOCR 61 MB, torch 535 MB,
+rest of the Python runtime ~765 MB) against a 23 MB bundle today. Extend the loadout mechanism
+`scd-entail` already uses; do not invent a second pinning scheme.
 
 Verify the air-gap claim by measurement, not by configuration: convert a PDF with the network
 unreachable and show it succeeds. A `--offline`-style flag that has never been tested without a

@@ -32,9 +32,6 @@
 app/.build/
 .swiftpm/
 
-# Go / tooling caches.
-/vendor/
-
 # Python zones (ingestion/, sandbox/, eval/): local envs, caches — the vendored wheelhouse is committed.
 .venv/
 __pycache__/

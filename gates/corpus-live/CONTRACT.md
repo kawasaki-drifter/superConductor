@@ -290,3 +290,33 @@ becomes noise and `docs/00` §3's *"the system reports its own truth"* is spent)
 | # | Date | Change | Reason |
 |---|------|--------|--------|
 | 1 | 2026-08-09 | Unit authored, gate-first, all arms frozen. `G-LIV-a`/`-b`/`-c` RED at HEAD; `G-LIV-d` GREEN. | `OPEN-FINDINGS` `24SPILL-P33` (prover pass 102 §1), REVIEWER lane, HIGH. **Four reviewer decisions are recorded so they can be contested.** (i) **THIS IS A NEW UNIT RATHER THAN A FIFTH ARM IN `gates/corpus-inventory`** — that unit's code exists and its arms are frozen, and the two questions have different remedies and different cost shapes (§1). (ii) **`requireNoReboot` IS MECHANICAL AND IS THE POINT OF THE UNIT.** The previous unit's arms took the live measurement and then rebooted before asserting; a prose instruction not to would have been the same class of defence that failed there. (iii) **§3.7's COOKIE HAZARD IS NAMED WITHOUT BEING MEASURED, AND IS DEFERRED TO A MUTANT AT ACCEPTANCE** rather than frozen into an arm — an arm written against an implementation that does not exist yet is an arm written against a guess, and if the attack does not land the arm cannot tell that from a fix that works. (iv) **§2 P1 DROPPED THE PUBLICATION CLAUSE ITS FIRST DRAFT HAD, AND THIS IS THE REVIEWER'S OWN ERROR CAUGHT BEFORE THE FREEZE RATHER THAN AFTER.** Requiring "and the appliance says so" whenever the box serves would have reddened a fix that denies the planner the choice — no foreign object can be answered out of, nothing is ever found, nothing is reported, and the property holds perfectly. A gate that forces the noisier of two good fixes is a gate steering the design, which is not what this file is for. The verdict is now **printed by every attacking arm and asserted by none**, and the honest direction (`G-LIV-d`: no verdict on a mission nobody attacked) carries the both-halves weight. §5 records the `H-r72-1` product hole this exposed on the way past. |
+
+## SCOPE — the reach this unit rests on (ruled 2026-08-25)
+
+**This unit is scoped to an adversary Dave ruled OUT OF SCOPE on 2026-08-25** (`docs/00-PRODUCT.md`
+§6; answering `OPEN-FINDINGS` `24INTENT-Q6`): one with write access to a LIVE mission's decrypted
+RAM scratch.
+
+`docs/01-ARCHITECTURE.md`'s 2026-07-23 (H1) decision had already declined to defend against that
+adversary — *"an attacker who has that can equally patch the `scd` binary, so the marginal defence is
+near zero… a threat model that the binary itself does not survive"* — while this unit and its
+siblings were being built on the opposite premise. The two documents now agree.
+
+**The unit stays GREEN and is NOT deleted.** A passing gate costs nothing to keep, it documents a
+real property, and deleting it would discard a measurement to no benefit.
+
+**What changes is what happens next:**
+
+- No NEW work is taken against this reach. A finding scoped only to live-scratch write access is
+  recorded and not worked.
+- **Where a mechanism here would deny service, availability wins.** This is the concrete lesson: three
+  of the last four findings in this family were availability failures the loop's own fixes introduced
+  — including a permanent brick — and `docs/00` §3 is explicit that *"an unattended appliance that can
+  destroy its own data on a misread signal is a worse failure than capture"*. Near-zero marginal
+  defence is not worth real denial-of-service surface.
+- The **artefact reach** is untouched by this ruling. A hostile provisioning document needs no live
+  box and no scratch access, `docs/00` §3 names it by name, and sibling units carrying that reach
+  continue at full weight.
+
+Revisit trigger: a deployment where the box is physically supervised but its filesystem is not —
+that would separate the two adversaries the H1 reasoning treats as one.

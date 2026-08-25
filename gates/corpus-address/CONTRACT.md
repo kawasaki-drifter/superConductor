@@ -340,3 +340,33 @@ enumerated would be doing to the exam exactly what §3.1 forbids the fix. GREEN 
 | 3 | 2026-08-10 | **`G-ADR-e` ADDED AT ACCEPTANCE** (§4), with `mutants/g-adr-e-only-the-delimiter-is-a-boundary.sh`. Unit re-run: **5 arms GREEN, 5/5 mutants RED.** | ⚠️ **A DEVIATION FROM GATE-FIRST, RECORDED AS THE REVIEWER'S.** The mutant pass — not a re-reading — measured a mutation that is **4/4 GREEN over the frozen arms** and reopens `24SPILL-P32`: *admit every character except the delimiter; report and leave standing anything else.* `G-ADR-a`'s hostile character (a hyphen) and `G-ADR-b`'s (a double quote) are in different arms driving different acts, so no frozen arm ever runs the FORGING act under a name carrying a quote. Measured both ways (`REVIEW-r74` §4): frozen ⇒ `ok 40.884s`; with `G-ADR-a`'s `unaddressableName` set to `` ix"sc-p34-cov `` ⇒ **FAIL, serving `SC-24SPILL-P34-FORGED-NEVER-INGESTED`**. The builder predicted the shape (`H-b76-9`) and its own guess at where it would bite — §6.6's mutant (1) — was **wrong in the product's favour**: that one IS caught, by `G-ADR-b`. ⭐ **THE FIX FOR A DIFFERENTIAL IS A SET, NOT A THIRD NAME**, or the exam moves the boundary exactly as §3.1 forbids the product to. `g_adr_address_test.go` is **byte-identical**; the new arm calls its `runForgingPlant` unchanged. |
 | 2 | 2026-08-10 | §2 P4's parenthetical measurement corrected (`H-b76-3`). **The property and every arm are unchanged.** | `b76`'s fix changed `G-ADR-c`'s OUTCOME — the promotion is now TAKEN rather than REFUSED, and the mission serves generation 2 with the object removed. Both are in contract and the arm asserts the right thing; what was stale was a **prover measurement recorded as a statement of the product**. `H-b76-3`, raised by the builder, and it was right to raise it. ⚠️ The same sentence survives in `g_adr_address_test.go`'s frozen `reachArtefact` constant and is **deliberately not edited** (`REVIEW-r74` §5). |
 | 1 | 2026-08-10 | Unit authored, gate-first, all arms frozen. `G-ADR-a`/`-b` RED at HEAD; `G-ADR-c`/`-d` GREEN. | `OPEN-FINDINGS` `24SPILL-P34` (prover pass 103 §1), REVIEWER lane, HIGH. **Four reviewer decisions are recorded so they can be contested.** (i) ⭐ **`G-ADR-a` IS A DIFFERENTIAL RATHER THAN AN ASSERTION, AND THAT IS THIS UNIT'S ONE IDEA.** The defect is not that a particular name breaks the appliance; it is that **the outcome depends on the name at all**, and a name is the attacker's to choose. An arm that asserted "a hyphenated object is removed" would be gating a mechanism and would go green over the next boundary. The differential asks the question the finding asks. (ii) **§2 P2's VERDICT IS `OpenSealed` SUCCEEDING, AND IT DELIBERATELY DOES NOT FORBID A REFUSED READ.** `gates/corpus-live` §2 P1 grades a live refusal in-contract; re-litigating that here would freeze two contracts against each other. What is out of contract is the refusal that does not end — hence **two boots**, because permanence is a claim about the second one. (iii) 🚨 **§2 P3 EXISTS BECAUSE THE REVIEWER MEASURED THE CHEAPEST GREEN BEFORE FREEZING THE ARM, AND IT WAS WORSE THAN THE DEFECT.** `modernc.org/sqlite` executes multiple statements; the naive fix drops `corpus_chunk` and returns `err=<nil>`. A contract that demanded P1 without P3 would have been an instruction to ship a remote table-drop. **This is the one place this unit asserts a mechanism-shaped thing, and it asserts the EFFECT (the corpus survives) rather than the escaping.** (iv) ⚠️ **NO ARM REQUIRES A NAMED RECOVERY ACT, AND THAT IS A DELIBERATE GAP** (§5). The product has no repair verb for this class and `docs/02` L5.6 is unbuilt; an arm frozen against an API that does not exist is an arm frozen against a guess. If the builder's answer to P2 is an operator act rather than a clean boot, that act is the next unit's subject. |
+
+## SCOPE — the reach this unit rests on (ruled 2026-08-25)
+
+**This unit is scoped to an adversary Dave ruled OUT OF SCOPE on 2026-08-25** (`docs/00-PRODUCT.md`
+§6; answering `OPEN-FINDINGS` `24INTENT-Q6`): one with write access to a LIVE mission's decrypted
+RAM scratch.
+
+`docs/01-ARCHITECTURE.md`'s 2026-07-23 (H1) decision had already declined to defend against that
+adversary — *"an attacker who has that can equally patch the `scd` binary, so the marginal defence is
+near zero… a threat model that the binary itself does not survive"* — while this unit and its
+siblings were being built on the opposite premise. The two documents now agree.
+
+**The unit stays GREEN and is NOT deleted.** A passing gate costs nothing to keep, it documents a
+real property, and deleting it would discard a measurement to no benefit.
+
+**What changes is what happens next:**
+
+- No NEW work is taken against this reach. A finding scoped only to live-scratch write access is
+  recorded and not worked.
+- **Where a mechanism here would deny service, availability wins.** This is the concrete lesson: three
+  of the last four findings in this family were availability failures the loop's own fixes introduced
+  — including a permanent brick — and `docs/00` §3 is explicit that *"an unattended appliance that can
+  destroy its own data on a misread signal is a worse failure than capture"*. Near-zero marginal
+  defence is not worth real denial-of-service surface.
+- The **artefact reach** is untouched by this ruling. A hostile provisioning document needs no live
+  box and no scratch access, `docs/00` §3 names it by name, and sibling units carrying that reach
+  continue at full weight.
+
+Revisit trigger: a deployment where the box is physically supervised but its filesystem is not —
+that would separate the two adversaries the H1 reasoning treats as one.

@@ -56,6 +56,21 @@ import (
 // when the artifacts are absent. Measured, not assumed: this gate itself reds on the removal, which is what
 // this discharge records.
 var a03Ledger = []string{
+	// ADDED 2026-08-25, reviewer, with reason — the deliberate act this frozen list requires.
+	//
+	// `ChunkBacksClaim` lost its last production caller to the no-truncated-premise invariant. Every
+	// production entailment now goes through the wrapper that (a) prefers a chunk's PARENT span as the
+	// premise and (b) REFUSES a premise the tokenizer would truncate, falling back to child-only rather
+	// than reasoning over text the model half-read. Unifying those call shapes was the point: a second
+	// bare caller is a second place the invariant can be forgotten.
+	//
+	// It stays EXPORTED because `gates/grounding-support` drives it directly — G-SUP's seven
+	// contradiction arms test the veto itself, not the wrapper around it, and a gate that could only
+	// reach the veto through production plumbing would be testing two things and blaming one.
+	//
+	// So this is a genuine zero-production-caller export, which is what this ledger is FOR. It is not a
+	// regression to fix; removing the row would mean the veto had grown a second call path.
+	"api/grounding/ChunkBacksClaim",
 	"api/grounding/CanCiteAs",
 	"api/grounding/Validate",
 	"api/prompts/Names",

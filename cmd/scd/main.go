@@ -54,6 +54,15 @@ type server struct {
 	// for a store over the newly-provisioned corpus, and an in-flight read keeps the snapshot it Loaded.
 	// Never nil after boot (main Stores the cold store before serving).
 	store atomic.Pointer[knowledge.Store]
+	// selfStore is the appliance's OWN pre-built documentation store (docs/00 §6, TASKS.md
+	// "Self-knowledge corpus" arc). Unlike `store` it is a PLAIN field, not an atomic pointer: it is
+	// opened once at boot (openSelfKnowledgeStore, self_knowledge.go) and NEVER swapped — it is never
+	// provisioned into, never reopened by a provision/ingest, and never named in a zeroize's
+	// shredHalves, which is the whole point of the two-store split (crypto-shred destroys the mission
+	// store; this one stays whole). nil when no shipped store was found (a dev binary, or an older
+	// bundle) — self-knowledge questions simply do not ground, the same honest-absence shape an
+	// unprovisioned mission corpus already has.
+	selfStore *knowledge.Store
 	// loadout is the signed portfolio the roster reads (docs/07 §3), behind an atomic pointer for the
 	// same reason: a provision/refresh REOPENS the served loadout by swapping this pointer (Q2), so
 	// /v1/roster reflects the new portfolio with no restart. It is EMPTY until a refresh writes one; an
@@ -218,6 +227,9 @@ type server struct {
 // operator's only box. errors.Is against the sentinel asks the question that actually matters: did the
 // appliance learn something about the RECORD, or did it merely fail to write?
 func (s *server) recordEnvelope(ctx context.Context, e envelope.Envelope) error {
+	// MISSION-ONLY (self-knowledge corpus arc, step 2): the append-only record is mission-scoped —
+	// docs/00 §3's "one workspace, one key, one zeroize" — and the self-knowledge store has no record
+	// of its own to append to.
 	st := s.store.Load()
 	if st == nil {
 		return fmt.Errorf("scd: no served store to record into — the appliance cannot account for what it just did")
@@ -739,8 +751,15 @@ func main() {
 	}
 
 	s := &server{reg: reg, token: token, provisionStagingDir: *provisionStagingDir, loadoutPath: *loadoutFile, runDir: *runDir, recordRepairStore: recordRepairStore}
-	s.store.Store(store)                // the cold served store, swappable by a provision/ingest reopen (Q2)
+	s.store.Store(store)                // the cold served store, swappable by a provision/ingest reopen (Q2). MISSION-ONLY.
 	s.loadout.Store(&router.Manifest{}) // empty cold roster until a provision/refresh reopens it (Q2)
+
+	// The appliance's own documentation (docs/00 §6, self-knowledge corpus arc, step 2). A SEPARATE,
+	// plain (non-atomic) store — never provisioned, never reopened, never a zeroize half (self_knowledge.go).
+	s.selfStore = openSelfKnowledgeStore()
+	if s.selfStore != nil {
+		defer func() { _ = s.selfStore.Close() }()
+	}
 
 	// 24REC-P5: CHECK THE RECORD BEFORE SERVING IT. This is the appliance asking its own audit trail
 	// whether it is intact — the first production call of VerifyRecord in this tree. A genuinely cold store
@@ -789,6 +808,8 @@ func main() {
 			// Carry the append-only record from the currently-served store into the freshly-ingested corpus
 			// (24PROV-P2): an unsealed reopen that opened the corpus file alone would drop "what the system
 			// has done", reading as a cold appliance. Fail-closed — the old store keeps serving on error.
+			// MISSION-ONLY (self-knowledge corpus arc, step 2): reopen only ever targets `s.store`; the
+			// self-knowledge store is never reopened by anything, per docs/00 §6.
 			return knowledge.ReopenUnsealed(stagingCorpusPath, s.store.Load())
 		}
 	}
@@ -1087,14 +1108,22 @@ func (s *server) handleRoster(w http.ResponseWriter, _ *http.Request) {
 // corpus store exposes today (chunk-level). source/last_refreshed complete when provisioning stamps a
 // document read-model at ingest (Phase 4) — gating them now would couple Phase 1 to Phase 4, which is
 // why gates/wire G-WIRE-d asserts only provenance here.
+//
+// Store names which corpus a chunk came from (self-knowledge corpus arc, step 2): "mission" or
+// "appliance" — see storeMission/storeAppliance (self_knowledge.go). This is the ONE read site this
+// arc decided to make BOTH: an operator browsing the library sees the appliance's own documentation
+// listed distinctly, never merged unlabeled into the mission corpus (docs/00 §6's citation property).
 type libraryRow struct {
 	ID         string `json:"id"`
 	DocID      string `json:"doc_id"`
 	Provenance string `json:"provenance"`
 	Text       string `json:"text"`
+	Store      string `json:"store"`
 }
 
 func (s *server) handleLibrary(w http.ResponseWriter, r *http.Request) {
+	// BOTH (self-knowledge corpus arc, step 2): the library lists every chunk this box could ground an
+	// answer against, mission and appliance alike, tagged so neither is mistaken for the other.
 	chunks, err := s.store.Load().Retrieve(r.Context(), knowledge.RetrieveQuery{TopK: knowledge.MaxLimit})
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
@@ -1102,12 +1131,24 @@ func (s *server) handleLibrary(w http.ResponseWriter, r *http.Request) {
 	}
 	rows := []libraryRow{} // non-nil → an unprovisioned corpus serves `[]`, not `null`
 	for _, c := range chunks {
-		rows = append(rows, libraryRow{ID: c.ID, DocID: c.DocID, Provenance: c.Provenance, Text: c.Text})
+		rows = append(rows, libraryRow{ID: c.ID, DocID: c.DocID, Provenance: c.Provenance, Text: c.Text, Store: storeMission})
+	}
+	if s.selfStore != nil {
+		selfChunks, serr := s.selfStore.Retrieve(r.Context(), knowledge.RetrieveQuery{TopK: knowledge.MaxLimit})
+		if serr != nil {
+			http.Error(w, serr.Error(), http.StatusInternalServerError)
+			return
+		}
+		for _, c := range selfChunks {
+			rows = append(rows, libraryRow{ID: c.ID, DocID: c.DocID, Provenance: c.Provenance, Text: c.Text, Store: storeAppliance})
+		}
 	}
 	writeJSON(w, rows)
 }
 
 func (s *server) handleTransparency(w http.ResponseWriter, r *http.Request) {
+	// MISSION-ONLY (self-knowledge corpus arc, step 2): /v1/transparency serves the append-only
+	// RECORD, which is mission-scoped (docs/00 §3). The self-knowledge store has no record.
 	entries, err := s.store.Load().Query(r.Context(), knowledge.Query{Limit: knowledge.MaxLimit})
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)

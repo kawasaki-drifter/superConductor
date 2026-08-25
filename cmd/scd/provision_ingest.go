@@ -282,6 +282,9 @@ func (s *server) handleProvisionIngest(w http.ResponseWriter, r *http.Request) {
 		// the swap has committed).
 		if newStore != nil {
 			// Atomic pointer swap: an in-flight /v1/library read keeps the store snapshot it Loaded.
+			// MISSION-ONLY (self-knowledge corpus arc, step 2): provisioning only ever mutates the
+			// mission store. The self-knowledge store is pre-built at package time and is never
+			// provisioned into, so it has no reopen/swap path at all — see cmd/scd/self_knowledge.go.
 			s.store.Store(newStore)
 			// 24REC-P5: the verdict swaps WITH the store. An unsealed reopen CARRIES the record across
 			// (carryRecord, 24PROV-P2) and a sealed one re-seals it, so the store now serving has a record

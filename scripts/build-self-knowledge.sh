@@ -12,9 +12,15 @@
 # 03-METHOD, 04-ANTIPATTERNS and 06-AUDIT do NOT ship: they are build discipline, not operator
 # knowledge an operator asking "what happens when I zeroize?" needs.
 #
-# FAILS LOUDLY if the resident embed model is not reachable, naming the remedy. A bundle that
-# silently ships without self-knowledge is the failure this script exists to prevent — it would be
-# invisible until a field operator asked the box about itself.
+# FAILS LOUDLY if the resident embed model is not reachable — via ingest.sh's own fail-closed
+# pipeline (ingestion/embed.py's EmbedError: "the resident embed model must be present and
+# serving"), the SAME channel a field provision fails through. This script reaches the engine
+# through NO client of its own: scripts/ingest.sh is already the one declared outbound seam for
+# this pipeline (gates/remote-host, reached inside cmd/scd/provision_ingest.go's spawn closure),
+# and a second, undeclared way to reach it here would be exactly the "fourth-client direction"
+# 24SPILL-P14 exists to catch. A bundle that silently ships without self-knowledge is still
+# prevented: `set -euo pipefail` below propagates ingest.sh's non-zero exit straight out of this
+# script, so the Xcode build phase that invokes it fails loud.
 set -euo pipefail
 
 if [ "$#" -ne 1 ]; then
@@ -26,7 +32,6 @@ out_path="$1"
 root="$(cd "$(dirname "$0")/.." && pwd)"
 endpoint="${SC_OLLAMA_ENDPOINT:-http://127.0.0.1:11434/v1}"
 model="${SCD_EMBED_MODEL:-nomic-embed-text}"
-root_api="${endpoint%/v1}"
 
 # Operator-facing docs only (docs/00 §6 2026-08-25 row). Order is not meaningful.
 docs=(
@@ -44,21 +49,6 @@ for d in "${docs[@]}"; do
     exit 3
   fi
 done
-
-# The build box needs the resident embedder up, exactly as a field provision does — the ingest
-# seam has no other way to embed a chunk. Checked here, before spawning the pipeline, so the
-# failure names the remedy instead of surfacing as an opaque pipeline error two steps down.
-if ! curl -fsS -m 5 "${root_api}/api/tags" >/dev/null 2>&1; then
-  echo "build-self-knowledge.sh: FAILED — no Ollama reachable at ${root_api}." >&2
-  echo "  The self-knowledge store cannot be embedded without the resident model. Start it" >&2
-  echo "  (\`ollama serve\`) or point SC_OLLAMA_ENDPOINT at a box that has it running, then retry." >&2
-  exit 4
-fi
-if ! curl -fsS -m 5 "${root_api}/api/tags" | grep -q "\"${model}"; then
-  echo "build-self-knowledge.sh: FAILED — Ollama at ${root_api} has no '${model}' model pulled." >&2
-  echo "  Run: ollama pull ${model}" >&2
-  exit 5
-fi
 
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT

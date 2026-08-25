@@ -32,6 +32,8 @@ func (s *server) handleWorthALook(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	rows := []walRow{} // non-nil → an empty record serves `[]`, not `null`
+	// MISSION-ONLY (self-knowledge corpus arc, step 2): "worth a look" ranks the append-only RECORD,
+	// which is mission-scoped (docs/00 §3). The self-knowledge store has no record of its own.
 	if st := s.store.Load(); st != nil {
 		entries, err := st.Query(r.Context(), knowledge.Query{Limit: knowledge.MaxLimit})
 		if err == nil {

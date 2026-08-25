@@ -208,6 +208,32 @@ func declaredNonOutboundSeams() map[string]seamDecl {
 				"is spawned at provision_ingest.go:99 through `/bin/bash` — ON THE SEAM ROSTER above, driven " +
 				"end to end by G-RH-f. This entry accounts for the probe and claims nothing about the run.",
 		},
+		`services/entail/client.go:c.bin.Path`: {
+			why: "THE NLI ENTAILMENT SPECIALIST — `cmd/scd-entail`, first-party and product-authored, spawned " +
+				"with `--ort-lib`/`--model`/`--tokenizer` and speaking newline-delimited JSON over stdin/stdout. " +
+				"It classifies a premise/hypothesis pair against a local ONNX model and returns a label and a " +
+				"probability; it takes no URL and has no endpoint to take one. " +
+				"THE BINDING IS BY DIGEST, WHICH IS STRONGER THAN THE ABSOLUTE-PATH PINNING THE ENTRIES ABOVE " +
+				"REST ON. `c.bin.Path` is operator-supplied — it comes from the signed loadout, not from PATH — " +
+				"and `entail.Pinned` carries the SHA256 the client RE-VERIFIES BEFORE EVERY SPAWN, including " +
+				"every respawn. An absolute path pins WHERE the bytes are read from; a digest pins WHICH BYTES " +
+				"RUN, so the r130 objection that closed the five entries above (a claim about a program's " +
+				"nature is only as strong as the name-to-program binding) is answered here at the strongest " +
+				"available strength: substitute the file and the spawn is refused, not performed. " +
+				"AND THE CLAIM IS NOW STRUCTURAL, NOT BEHAVIOURAL. Until 2026-08-25 this seam was UNDECLARED " +
+				"and correctly so: `cmd/scd-entail` linked `net/http` through `github.com/sugarme/tokenizer`, " +
+				"whose root package imported it for HuggingFace download helpers the appliance never calls " +
+				"(24ENTAIL-P3). Declaring it then would have been FALSE — the binary could originate a request, " +
+				"and 'it never does' is the fail-open shape 24SPILL-P12 priced. `bc45beadf` vendored the " +
+				"dependency and deleted `file-util.go`, its one HTTP-importing file; `go list -deps " +
+				"./cmd/scd-entail/` now reports NO `net`, NO `net/http` and NO `net/url` anywhere in the " +
+				"closure. The binary is INCAPABLE of an outbound call, which is what this map is for — not a " +
+				"program observed not to speak, but one with nothing to speak with. " +
+				"WHAT THIS ENTRY DOES NOT COVER: nothing enforces that the closure STAYS clean. The next " +
+				"dependency added to the entail runner could restore an HTTP client and this declaration would " +
+				"silently become false again, exactly as it was before bc45beadf. A gate fixing that property " +
+				"in place is OWED (CONTRACT §7).",
+		},
 		`services/knowledge/ramscratch_darwin.go:hdiutilBinary`: {
 			why: "/usr/bin/hdiutil — macOS's SIP-protected disk-image tool, PINNED ABSOLUTE (24SWEEP-P4). " +
 				"`attach -nomount ram://<sectors>` and `detach -force <node>` create and release the mission's " +

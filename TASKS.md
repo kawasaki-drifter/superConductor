@@ -3452,15 +3452,15 @@ step 3 `08b222201`, step 4 (this entry).
 
 ---
 
-## ARC — 24ENTAIL-P1 then 24INGEST-P6: clear the HTTP dependency, then bring Docling in
+## ARC — 24ENTAIL-P3 then 24INGEST-P6: clear the HTTP dependency, then bring Docling in
 
 Two steps, in this order, and the order is the point. Docling pulls torch and RapidOCR into the
 appliance. Adding that tree on top of an unresolved HTTP-linking finding makes the eventual cleanup
-substantially harder, so 24ENTAIL-P1 is resolved FIRST while the dependency surface is still small.
+substantially harder, so 24ENTAIL-P3 is resolved FIRST while the dependency surface is still small.
 
 ---
 
-## Step 1 — 24ENTAIL-P1: make `cmd/scd-entail` unable to speak
+## Step 1 — 24ENTAIL-P3: make `cmd/scd-entail` unable to speak
 
 **The finding.** `cmd/scd-entail` links `net/http` into an air-gapped appliance, so `G-RH-g`
 (gates/remote-host) correctly refuses its spawn site and stays red. Neither escape from that census

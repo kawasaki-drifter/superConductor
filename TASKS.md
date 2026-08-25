@@ -3236,3 +3236,123 @@ would refuse it. If this is not a small change, skip it; B1+B2 close the operato
   `/v1/library` shows chunks with that PDF's provenance.
 - Existing text ingest and the four 24INGEST-P3 acceptance questions are unaffected.
 - Citations violations=0, G0.9 ok. Commit A and B separately.
+
+---
+
+## ARC — Self-knowledge corpus: the appliance ships its own documentation
+
+**Ratified in docs/00 §6 (2026-08-25).** Goal, in the operator's words: *superConductor should be an
+expert on superConductor.* A field box carries `docs/` knowledge with no operator action, so someone
+with no network and no manual can ask the box about itself and get a cited answer.
+
+**Read the docs/00 §6 row before starting.** It records WHY this is a second store and not extra
+chunks in the mission corpus, and those three reasons constrain every step below.
+
+---
+
+### The constraints, restated because each one forbids an obvious shortcut
+
+**Never mixed into the mission corpus.** Today every `measured` claim traces to something the
+operator provisioned. Mixing makes a claim about the appliance and a claim about the mission
+indistinguishable at the citation.
+
+**Do NOT add a fifth `envelope.Class`.** That set — `measured | inferred | computed | ungrounded` —
+is closed at one door and gated by `gates/provenance-class-closure` PCC-1, because a class the
+product never recognised once rode a claim past it (24GROUND-P13). A self-knowledge answer is still
+`measured`. The distinction rides on the CITATION.
+
+**Zeroize destroys the mission store and leaves self-knowledge whole.** Do not add an exception to
+the shred path; the two-store split is what makes an exception unnecessary.
+
+**Ships pre-built, not embedded at first boot.** Building it at package time keeps first run fast and
+puts the corpus digest under the bundle signature.
+
+---
+
+### Step 1 — build the self-knowledge store at package time
+
+Which documents ship (docs/00 §6): `00-PRODUCT.md`, `01-ARCHITECTURE.md`, `02-DELIVERABLES.md`,
+`07-APP-API.md`, `08-MODEL-BOUNDARY.md`, `README.md`. NOT `03-METHOD.md`, `04-ANTIPATTERNS.md`,
+`06-AUDIT.md` — build discipline, not operator knowledge.
+
+Add a build step (a `just` target invoked from the Xcode run-script phase that already builds scd)
+that copies those six into a temp dir, runs the EMBEDDED ingestor over it exactly as provisioning
+does, and writes the result to a known path inside the bundle — beside `scd.app`, not in
+`Contents/Resources`, so it sits with the other executable payload.
+
+It must be the same ingest path production uses. Do not write the store with direct SQL: that
+duplicates the schema, which is the trap 24CORPUS-P1 records.
+
+The build step needs the resident embed model. If it is absent the build must FAIL LOUDLY naming the
+remedy — a bundle that silently ships without self-knowledge is the failure this arc exists to
+prevent, and it would be invisible until a field operator asked a question.
+
+---
+
+### Step 2 — open it read-only alongside the mission store
+
+`scd` opens the shipped store at boot, in addition to the mission store. It is READ-ONLY and it is
+never provisioned into, never re-opened by `ReopenCorpus`, and never touched by the staging sweep.
+
+Two stores now exist at once. Everything that currently assumes one store must be found and read —
+grep for `s.store` and for every `Load()` on the atomic pointer — and each site decided
+deliberately: mission-only, self-knowledge-only, or both. Write the decision at each site as a
+comment. A site that silently got "both" when it meant "mission" is how the mixing this arc forbids
+would come back.
+
+**Zeroize must be checked explicitly.** Prove by test that crypto-shred destroys the mission store
+and the self-knowledge store still answers.
+
+---
+
+### Step 3 — the citation names its store
+
+Add a field to the citation/`SourceRef` path naming which corpus a chunk came from — `mission` or
+`appliance`. Additive; do not touch `envelope.Class`.
+
+`/v1/ask`'s result envelope must carry it per claim, so a caller can always tell "the appliance says
+this about itself" from "your corpus says this". The Ask UI should show the difference — a quiet
+label is enough; this is not a warning, it is provenance.
+
+---
+
+### Step 4 — retrieval across two stores, and the budget question
+
+Retrieval currently reads one store and cuts at `knowledge.FinalMax` = 5.
+
+**Do not merge both stores into one candidate set and cut at 5.** That is exactly the crowding shape
+of 24INGEST-P5: appliance documentation would take slots from mission answers, and a mission
+question would silently get worse. `gates/fts-cut` exists to catch that and should be run.
+
+Retrieve from each store with its OWN budget. **The right budget is not known and must be
+measured** — do not invent one and move on. Measure with the mission corpus currently provisioned
+(the two British Army PDFs) plus the shipped self-knowledge store, and report:
+
+- the four 24INGEST-P3 acceptance questions — unchanged answers?
+- mission questions ("What replaced BRUIN?", "What is Bowman?") — do they still ground, with the
+  same citations as before?
+- appliance questions ("What happens when I zeroize?", "What is L5.6?") — do they ground, citing
+  the appliance store?
+
+Report the numbers and the budget you chose, with the measurement that chose it. If mission recall
+degrades at any budget, say so rather than picking the least-bad one.
+
+---
+
+### Acceptance
+
+- A freshly built bundle contains the self-knowledge store; `/v1/library` (or an equivalent) shows
+  its chunks distinctly from the mission corpus.
+- An appliance question grounds with `class=measured` and a citation marked `appliance`.
+- A mission question grounds with `class=measured` and a citation marked `mission`.
+- The four 24INGEST-P3 acceptance questions are unchanged.
+- Zeroize destroys the mission store; the appliance store still answers afterwards.
+- `gates/fts-cut`, `gates/grounding-support`, `gates/attribution-resolve`,
+  `gates/provenance-class-closure` all green.
+- Citations violations=0, G0.9 ok. Commit each step separately.
+
+### Note for the reviewer, not this task
+
+This arc creates a gap that wants a gate: **no mission answer may cite the appliance store and no
+appliance answer may cite the mission store.** That property is the whole reason for two stores and
+nothing currently enforces it. Flag it when the steps land; the gate is the reviewer's.

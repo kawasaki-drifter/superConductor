@@ -12,6 +12,12 @@ run:
 run-stop:
     bash scripts/run-stop.sh
 
+# Build the appliance's own read-only documentation store (docs/00 §6, TASKS.md "Self-knowledge
+# corpus" arc, step 1) via the SAME ingest seam provisioning uses. OUT defaults to a scratch
+# location for local iteration; the Xcode build phase overrides it to land beside scd.app.
+build-self-knowledge OUT="/tmp/self-knowledge.db":
+    bash scripts/build-self-knowledge.sh "{{OUT}}"
+
 # THE EXAM. Reads gates/ and NOTHING else — the builder's own tests do not decide done
 # (docs/03-METHOD.md §2). Do not widen this target.
 #

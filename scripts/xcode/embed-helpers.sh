@@ -46,6 +46,14 @@ rm -rf "$macos_dir/scd.app"
 sign_one "$macos_dir/scd.app" "${SRCROOT}/packaging/entitlements/scd.entitlements"
 echo "embed-helpers.sh: embedded + re-signed scd.app"
 
+# self-knowledge.db — the appliance's own pre-built documentation store (docs/00 §6, TASKS.md
+# "Self-knowledge corpus" arc). Built by build-scd-app.sh's phase into BUILT_PRODUCTS_DIR; copied
+# here BESIDE scd.app (not into Contents/Resources) so it sits with the other executable payload
+# and its digest falls under the same signature the outer CodeSign step applies to Contents/MacOS.
+[ -f "$built/self-knowledge.db" ] || { echo "embed-helpers.sh: expected $built/self-knowledge.db not found (did the scd target's build phase run?)" >&2; exit 4; }
+/bin/cp -f "$built/self-knowledge.db" "$macos_dir/self-knowledge.db"
+echo "embed-helpers.sh: embedded self-knowledge.db"
+
 # superd + recovery — bare helpers, copy + sign.
 for h in superd superConductorRecovery; do
   src="$built/$h"

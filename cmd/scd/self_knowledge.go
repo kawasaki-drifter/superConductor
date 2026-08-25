@@ -44,7 +44,22 @@ const (
 // (confirmed directly against Store.Retrieve up to TopK=20) because its answer sentence is buried
 // inside a large multi-topic bullet-list chunk in docs/00 §3 — a chunking dilution, not a budget
 // question, and not fixed here (see TASKS.md for detail; it is the reviewer's finding to route).
-const selfKnowledgeBudget = 2
+// PROVISIONAL, NOT MEASURED (24SELF-P1). Raised from 2 to knowledge.FinalMax on 2026-08-25 after
+// measuring that 2 cut off the chunks that answer appliance questions: "What is every verb
+// response?" has its answering rows at ranks 3-6 and "What happens when Zeroize is triggered?" has
+// the L2.3 crypto-shred row at rank 3 — both returned ungrounded end to end, and the first of them
+// GROUNDED before the two-store split, when the same documents competed for FinalMax slots in one
+// corpus.
+//
+// THE ORIGINAL 2 WAS CHOSEN HONESTLY AND COULD NOT BE MEASURED. A budget is a TRADE between
+// mission recall and appliance recall, and mission recall was identically ZERO at the time
+// (24INGEST-P6: the mission corpus was pypdf-extracted and grounds nothing), so every value from 1
+// to 5 measured the same. This value is no better founded — it restores the pre-split behaviour
+// and special-cases nothing, which is the most defensible thing available until the trade exists.
+//
+// RE-MEASURE THIS once the Docling payload is provisioned and the mission corpus actually grounds.
+// That is the first moment a budget can be chosen on evidence rather than on the absence of it.
+const selfKnowledgeBudget = knowledge.FinalMax
 
 // selfKnowledgeEnv overrides the resolved path — the same escape-hatch shape as SC_ENTAIL_* (see
 // main.go's entail activation): a dev box or a differently-laid-out install names it directly,

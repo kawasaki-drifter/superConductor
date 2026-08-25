@@ -20,6 +20,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"sort"
 	"strings"
 	"testing"
 	"time"
@@ -110,12 +111,29 @@ func postIngest(t *testing.T, base, token, corpusDir string) int {
 }
 
 // countCorpusChunks opens the staging corpus and counts corpus_chunk rows (0 if the file/table is absent).
+//
+// The staging corpus is CONTENT-ADDRESSED — `corpus-<hash>.db`, not a fixed `corpus.db` (cmd/scd's
+// newStagePath, added so a second ingest cannot destroy the first). This fixture read the old fixed
+// name and therefore counted 0 for EVERY run once that landed: not a failure, a silent zero, which
+// is the fail-quiet shape that makes an assertion about chunk counts meaningless. Match the name
+// SHAPE by glob instead of a literal a naming fix invalidates — the same repair gates/remote-host's
+// G-RH-f/h needed for the same reason.
 func countCorpusChunks(t *testing.T, stagingDir string) int {
 	t.Helper()
-	stagePath := filepath.Join(stagingDir, "corpus.db")
-	if _, err := os.Stat(stagePath); err != nil {
+	staged, gerr := filepath.Glob(filepath.Join(stagingDir, "corpus-*.db"))
+	if gerr != nil || len(staged) == 0 {
 		return 0
 	}
+	// Newest wins: a test that ingests twice leaves two, and the served one is the later.
+	sort.Slice(staged, func(i, j int) bool {
+		fi, ierr := os.Stat(staged[i])
+		fj, jerr := os.Stat(staged[j])
+		if ierr != nil || jerr != nil {
+			return staged[i] < staged[j]
+		}
+		return fi.ModTime().Before(fj.ModTime())
+	})
+	stagePath := staged[len(staged)-1]
 	db, err := sql.Open("sqlite", stagePath)
 	if err != nil {
 		return 0

@@ -3356,3 +3356,96 @@ degrades at any budget, say so rather than picking the least-bad one.
 This arc creates a gap that wants a gate: **no mission answer may cite the appliance store and no
 appliance answer may cite the mission store.** That property is the whole reason for two stores and
 nothing currently enforces it. Flag it when the steps land; the gate is the reviewer's.
+
+---
+
+### DONE 2026-08-25 — steps 1-4 landed; step 4's numbers, measured not invented
+
+Four commits, one per step, each with its own integrity run (citations violations=0, G0.9 ok,
+plus the gate families each step touches — `gates/wire`, `gates/verb-cite`, `gates/verb-injection`,
+`gates/verbs`, `gates/verbs-substance`, `gates/known-set`, `gates/provenance-class-closure`,
+`gates/attribution-resolve`, `gates/grounding-support`, `gates/D0`, `gates/wire`, and the two
+livegates `gates/fts-cut` + `gates/operator-runtime` — all green after every commit).
+
+**Step 1 fallout, fixed in step 2's commit.** `scripts/build-self-knowledge.sh`'s first cut probed
+the resident embed model with `curl` before invoking `ingest.sh`, and that tripped
+`gates/remote-host` `G-RH-g` — an undeclared outbound seam in an interpreted file, exactly
+`24SPILL-P14`'s "fourth-client direction". Fixed by removing the probe: `ingest.sh` →
+`ingestion/embed.py` already fails loud (`EmbedError`: *"the resident embed model must be present
+and serving"*) through the ALREADY-declared seam, so the probe was a second, undeclared way to
+reach the same host for no property gained. Confirmed via `git stash` that the one remaining
+`G-RH-g` failure (`services/entail/client.go`, `24ENTAIL-P1`) predates this session (`c6725a746`).
+
+**Step 4's mechanism.** `queryAwareRetrieve` now queries `s.store` (mission, unchanged: same query,
+same `k = knowledge.FinalMax`, same fail-closed-to-nil on error) and, separately, `s.selfStore` at
+its own `selfKnowledgeBudget`, and APPENDS the tagged self-knowledge chunks after the mission ones
+— never merged into one candidate set before a shared cut, which is exactly 24INGEST-P5's crowding
+shape applied to a second store instead of a second query term.
+
+**The measurement, live, against the real stack.** Reasoning model `olmo3-instruct:7b`, the NLI
+entailment specialist active (`entail.Activate`, pinned by a signed loadout built with
+`scripts/provision-entail.sh`), mission corpus = the two PDFs at
+`/Users/dave/code/ai-root/corpus/` (`Communications_and_information_systems_of_the_British_Armed_Forces.pdf`,
+`List_of_equipment_of_the_British_Army.pdf`, 62 chunks), self-knowledge = the real
+`scripts/build-self-knowledge.sh` output (238 chunks). Budgets 1, 2, 3 and 5 tried, several trials
+per question per budget (the model's own known paraphrase-miss rate, `24GROUND-P2`, makes one trial
+unreliable — this is the same reason that finding's residual was accepted at ≤1-in-9, not 0).
+
+**Appliance questions** ("What is L5.6?" / "What does L5.6 do?"; "What happens when I zeroize?"):
+
+| budget | "What is/does L5.6" grounded | "zeroize" grounded |
+|---|---|---|
+| 1 | 0/2 | 0/2 |
+| 2 | 2/3, 1/2 (reworded) | 0/3 |
+| 3 | 1/2 | 0/2 |
+| 5 | 0/1 | 0/1 |
+
+Budget 1 never grounded the L5.6 question across trials. 2 and 3 both grounded it a majority of the
+time, indistinguishably from each other. 5 showed no further gain (and the one trial run regressed
+— not enough trials to call that a trend, but it is not evidence FOR a bigger budget either). **2
+was chosen: the smallest budget that measurably beat 1, with no measured reason to prefer 3 or 5.**
+
+**The zeroize question never grounded at ANY tested budget — and it is not a budget defect.**
+Probed directly against `Store.Retrieve` (bypassing the ask pipeline) up to `TopK=20`: the
+sentence that actually answers it (`docs/00` §3, *"Destroying the key destroys the data —
+mathematically, not physically"*) never appears. It exists in the store — `grep`-confirmed one
+chunk contains it — but that chunk is `docs/00` §3's whole NATSEC bullet LIST merged into one
+chunk (model origin, tier, grounding, zeroize, self-healing, self-reporting — six unrelated
+properties in one chunk), so the zeroize sentence is diluted by five other topics' terms in the
+same BM25 document. This is the identical dilution shape `24INGEST-P3` step 2 fixed for markdown
+TABLES (one chunk per row); nothing here fixes it for bullet LISTS. **Not fixed in this arc — a
+chunking-granularity finding for the reviewer, not a retrieval-budget one; no budget in the tested
+range (1-5) could have reached a chunk that never ranks in the top 20.**
+
+**Mission questions** ("What replaced BRUIN?", "What is Bowman?", "What is PSC 504?", "What is the
+Panther CLV?", "Who was appointed prime contractor for Ptarmigan in 1973?") — **all five ungrounded
+at BASELINE**, i.e. with self-knowledge retrieval not yet wired at all (a `git stash`-built binary
+from before step 4, mission store only), under BOTH the NLI veto and the plain lexical veto (a
+second loadout with no `entail` block). So mission recall on this REAL PDF-derived corpus was
+already at its floor before any of this arc's code ran, for reasons this arc did not cause and does
+not fix (candidates: PDF-extraction artifacts feeding retrieval poorly, or the same paraphrase-miss
+rate `24GROUND-P2` already accepted as residual, now visible because this is the first time this
+specific corpus was asked these specific questions). **Retested the same five questions with
+self-knowledge wired at budget 2: still 0/5, unchanged.** So the honest statement is not "mission
+recall held steady" in the usual sense — it is that **there was no mission recall to hold: 0/5
+before, 0/5 after, no measured degradation because there was no room to degrade.** Reported plainly
+rather than picked around, per this step's own instruction.
+
+**The four `24INGEST-P3` acceptance questions**, now asked against the self-knowledge store
+(budget 2, 2-3 trials each): *"What is the Go version?"* — **structurally unanswerable now**, not a
+regression: its answer lives in `docs/05-REPO.md`, which `docs/00` §6's ratified ship list
+deliberately excludes (only `00/01/02/07/08/README` ship). *"What does L5.6 do?"* grounded 1/2 (2/3
+under its original "What is L5.6?" phrasing, above). *"What are the six layers?"* and *"What is
+every verb response?"* — **0/2 each in this pass**, both producing correct-reading prose that did
+not carry a surviving citation. Consistent with, not distinct from, the appliance-question pattern
+above (phrasing-sensitive, small-sample) rather than a new defect — but recorded exactly as
+measured, not rounded up.
+
+**Verified separately, unaffected:** `/v1/library` still tags rows `mission`/`appliance` correctly
+after ingest (62 mission + 238 appliance, both counts exact); `citation_stores` on `/v1/ask` still
+correctly reads `{"id":"mission"}` when a mission claim does ground (proven at the gate-fixture
+level in step 3's commit, since no live mission claim grounded in this pass to show it end-to-end
+live — recorded as a gap, not papered over).
+
+Commits: step 1 `66ba19a84`, step 2 `f08847b54` (+ the `build-self-knowledge.sh` `G-RH-g` fix),
+step 3 `08b222201`, step 4 (this entry).

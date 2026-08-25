@@ -155,10 +155,13 @@ func (s *server) opAccessEngaged() bool {
 // is the query-aware caller the served path was missing — retrieveKnown grounded against a query-blind
 // snapshot before, so a fact present in the corpus could return "not in the corpus". Fail-closed: an error
 // yields an empty kept-set (ungrounded, never a fabricated citation), logged.
-// MISSION-ONLY as of self-knowledge corpus arc step 2 (this comment is updated by step 4, which is
-// the step that makes /v1/ask retrieve from BOTH stores, each with its own measured budget — see
-// TASKS.md's "retrieval across two stores" step). Until then this queries the mission store alone,
-// unchanged from before the arc, so an ask's grounding does not shift under steps 2-3.
+// BOTH, each store with its OWN budget (self-knowledge corpus arc, step 4). The mission side is
+// UNCHANGED from before the arc — same query, same k (knowledge.FinalMax), same fail-closed-to-nil
+// on error — so a mission ask's grounding does not shift. The self-knowledge side is retrieved and
+// cut SEPARATELY, at selfKnowledgeBudget, and its chunks are APPENDED after the mission chunks,
+// never merged into one candidate set before the cut: that merge-then-cut shape is exactly
+// 24INGEST-P5's crowding defect (appliance documentation taking slots a mission answer needed), and
+// this arc exists in part to avoid reintroducing it at the store boundary.
 func (s *server) queryAwareRetrieve(query string, k int) []knowledge.Chunk {
 	chunks, err := s.store.Load().Retrieve(context.Background(), knowledge.RetrieveQuery{Text: query, TopK: k})
 	if err != nil {
@@ -166,11 +169,26 @@ func (s *server) queryAwareRetrieve(query string, k int) []knowledge.Chunk {
 		return nil
 	}
 	// Tagged HERE, at the retrieval seam, not derived later from the id (self-knowledge corpus arc,
-	// step 3): this caller only ever reads the mission store, so every chunk it returns IS a mission
-	// chunk. Step 4 is what makes this function (or its replacement) also query s.selfStore and tag
-	// those results storeAppliance — the wire-level plumbing this tag feeds does not change then.
+	// step 3): this caller only ever reads the mission store here, so every chunk from THIS call IS
+	// a mission chunk.
 	for i := range chunks {
 		chunks[i].Store = storeMission
+	}
+
+	if s.selfStore != nil {
+		selfChunks, serr := s.selfStore.Retrieve(context.Background(),
+			knowledge.RetrieveQuery{Text: query, TopK: selfKnowledgeBudget})
+		if serr != nil {
+			// Fail-open for JUST this half: a self-knowledge retrieval error costs appliance
+			// self-knowledge for this ask, not the whole answer — the mission chunks above still
+			// ground whatever they can. Never fabricated either way.
+			log.Printf("scd: queryAwareRetrieve (self-knowledge): %v", serr)
+		} else {
+			for i := range selfChunks {
+				selfChunks[i].Store = storeAppliance
+			}
+			chunks = append(chunks, selfChunks...)
+		}
 	}
 	return chunks
 }

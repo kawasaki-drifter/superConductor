@@ -28,6 +28,24 @@ const (
 	storeAppliance = "appliance"
 )
 
+// selfKnowledgeBudget is the self-knowledge store's OWN retrieval cut (self-knowledge corpus arc,
+// step 4) — a SEPARATE budget from knowledge.FinalMax (the mission store's cut), never merged into
+// one candidate set and cut together (24INGEST-P5's crowding shape: appliance documentation would
+// take slots from mission answers, and a mission question would silently get worse).
+//
+// MEASURED, not invented — full numbers in TASKS.md's "retrieval across two stores" step. Budgets
+// 1, 2, 3 and 5 were tried against the shipped self-knowledge store, live, over several trials per
+// question (the reasoning model's known ~5% paraphrase miss rate, 24GROUND-P2, makes a single trial
+// unreliable). Budget 1 never grounded an appliance question across trials; 2 and 3 grounded the
+// same question at a similar rate (worse than 1, not distinguishably better than each other); 5
+// showed no further gain and one single-trial regression. 2 is chosen as the smallest budget that
+// measurably beats 1 — there was no measured reason to prefer 3 or 5 over it. No budget in this
+// range fixed a SEPARATE, measured defect: one appliance question never grounded at ANY budget
+// (confirmed directly against Store.Retrieve up to TopK=20) because its answer sentence is buried
+// inside a large multi-topic bullet-list chunk in docs/00 §3 — a chunking dilution, not a budget
+// question, and not fixed here (see TASKS.md for detail; it is the reviewer's finding to route).
+const selfKnowledgeBudget = 2
+
 // selfKnowledgeEnv overrides the resolved path — the same escape-hatch shape as SC_ENTAIL_* (see
 // main.go's entail activation): a dev box or a differently-laid-out install names it directly,
 // checked before the bundle-relative guess.

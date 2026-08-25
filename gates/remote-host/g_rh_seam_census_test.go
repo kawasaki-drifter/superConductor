@@ -195,8 +195,10 @@ func declaredNonOutboundSeams() map[string]seamDecl {
 		// gate that could tell them apart would have to decide, for an arbitrary program, whether it can talk
 		// to a host, which is the fail-open shape 24SPILL-P12 already priced.
 		`cmd/scd/provision_ingest.go:pythonPath`: {
-			why: "THE INGEST PREFLIGHT'S USABILITY PROBE, AND ITS SCRIPT IS THE WORD `pass` (24PROV-P7/P8). " +
-				"`<pythonPath> -c 'pass'` runs a one-statement no-op program to establish that the resolved " +
+			why: "THE INGEST PREFLIGHT'S USABILITY PROBE, AND ITS SCRIPT IS `import sqlite3` (24PROV-P7/P8; " +
+				"the script was the word `pass` until 24INGEST-P4 B3 changed it to probe the one stdlib module " +
+				"the ingestor cannot run without — the declaration holds on the same ground either way, since " +
+				"sqlite3 is stdlib and imports nothing outbound). It runs a one-statement program to establish that the resolved " +
 				"interpreter EXECUTES — LookPath alone passes a stub that resolves and cannot run. Same shape " +
 				"as sandbox.go:interpreter and declared on the same ground: the PROGRAM is operator-supplied " +
 				"(SCD_PYTHON, resolved to an absolute path from the CHILD env), but the SCRIPT is " +

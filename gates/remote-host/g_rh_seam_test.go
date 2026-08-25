@@ -249,7 +249,7 @@ func rhBuildSCD(t *testing.T, root string) string {
 type seamRun struct {
 	status  int
 	body    string
-	staged  bool   // did <staging>/corpus.db exist after the call?
+	staged  bool   // did a staging corpus (corpus-<hash>.db) exist after the call?
 	scdLog  string // the daemon's own stderr, for diagnosis only — NEVER an assertion target here
 	corpus  string
 	staging string
@@ -337,9 +337,14 @@ func runIngest(t *testing.T, root, bin string, env []string) seamRun {
 	rb, _ := io.ReadAll(resp.Body)
 	_ = resp.Body.Close()
 
-	_, serr := os.Stat(filepath.Join(staging, "corpus.db"))
+	// The staging corpus is CONTENT-ADDRESSED — `corpus-<hash>.db`, not a fixed `corpus.db`
+	// (cmd/scd/provision_ingest.go newStagePath, added so a second ingest cannot destroy the
+	// first: 24STAGE, "A second provision/ingest no longer destroys the record"). This gate's
+	// property is "did the seam write a staging corpus", which is unchanged — only the name
+	// shape moved, so match the shape rather than a literal that a naming fix invalidates.
+	stagedFiles, _ := filepath.Glob(filepath.Join(staging, "corpus-*.db"))
 	return seamRun{
-		status: resp.StatusCode, body: string(rb), staged: serr == nil,
+		status: resp.StatusCode, body: string(rb), staged: len(stagedFiles) > 0,
 		scdLog: logBuf.String(), corpus: corpusDir, staging: staging,
 	}
 }

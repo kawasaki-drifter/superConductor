@@ -1184,10 +1184,57 @@ type Locator struct {
 
 // ftsQuery turns free user text into a safe FTS5 MATCH expression: each whitespace-separated term is
 // double-quoted (so FTS5 treats it as a literal, not syntax) and OR-joined. Empty terms are dropped.
+// ftsStopwords are English function words dropped from a MATCH expression before the OR-join.
+//
+// WHY, MEASURED (24INGEST-P5, 2026-08-25, against the 361-chunk docs/ corpus). ftsQuery OR-joins every
+// whitespace term, so "What is the Go version?" became
+//
+//	"What" OR "is" OR "the" OR "Go" OR "version?"
+//
+// and `"the"` alone admitted 345 of 361 chunks — 95% of the corpus entered the candidate set before
+// ORDER BY bm25(...) LIMIT. BM25's IDF scores a function word near zero, so those chunks do not win ON
+// the stopword; what they do is CROWD, because each also carries some of the content words. The answer
+// to that question is the chunk `| Go | **1.26.4** |` and it sat at RANK 7 with FinalMax = 5: present in
+// the index, retrieved by nothing, and the appliance answered that the corpus does not state a Go
+// version over a corpus that holds it.
+//
+// Dropping these words moved that chunk to rank 4 (inside the cut) and, unlooked-for, moved "What does
+// L5.6 do?" from ranking docs/07's "What this deliberately does NOT specify" section first to ranking
+// docs/02's actual L5.6 definition first. "What are the six layers?" and "What is every verb response?"
+// kept the same top-ranked document. Candidate sets fell from ~95% of the corpus to 2-20%.
+//
+// THE LIST IS ENGLISH FUNCTION WORDS ONLY. Nothing domain-specific belongs here: a word that carries
+// meaning in a mission corpus must stay queryable, and the cost of a wrong entry is a question that can
+// never be asked. Punctuation stripping was measured alongside this and made NO difference — FTS5
+// tokenises inside a quoted phrase, so `"version?"` already matches the token `version` — so it is
+// deliberately not done.
+var ftsStopwords = map[string]bool{
+	"a": true, "an": true, "and": true, "are": true, "as": true, "at": true,
+	"be": true, "by": true, "do": true, "does": true, "for": true, "from": true,
+	"how": true, "in": true, "is": true, "it": true, "its": true, "of": true,
+	"on": true, "or": true, "that": true, "the": true, "this": true, "to": true,
+	"was": true, "what": true, "when": true, "where": true, "which": true,
+	"who": true, "why": true, "will": true, "with": true,
+}
+
 func ftsQuery(text string) string {
 	fields := strings.Fields(text)
-	quoted := make([]string, 0, len(fields))
+
+	// Content words first. A query made ENTIRELY of function words ("what is it") would otherwise
+	// produce an empty MATCH and retrieve nothing, turning a poor question into a broken one — so the
+	// filter falls back to the unfiltered terms rather than ever emptying the expression.
+	kept := make([]string, 0, len(fields))
 	for _, f := range fields {
+		if !ftsStopwords[strings.ToLower(strings.Trim(f, `.,?!:;()[]"'`))] {
+			kept = append(kept, f)
+		}
+	}
+	if len(kept) == 0 {
+		kept = fields
+	}
+
+	quoted := make([]string, 0, len(kept))
+	for _, f := range kept {
 		quoted = append(quoted, `"`+strings.ReplaceAll(f, `"`, `""`)+`"`)
 	}
 	if len(quoted) == 0 {

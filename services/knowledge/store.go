@@ -1164,6 +1164,13 @@ type Chunk struct {
 	// own span recovers this chunk's text; a single shared span mis-cites all but the first source. There
 	// is one entry per source named in Provenance (the first-seen source included), accumulation-ordered.
 	Sources []SourceRef
+	// Store names which corpus this chunk was retrieved from — "mission" or "appliance" (self-knowledge
+	// corpus arc, step 3; docs/00 §6). It is NOT a column in corpus_chunk: a store's file IS one corpus
+	// or the other by construction, so nothing in SQL needs to say which — this field is populated by
+	// the Go RETRIEVAL CALLER (cmd/scd) after Retrieve/Query returns, one store at a time, and is empty
+	// ("") for any caller that has not opted in (e.g. a single-store test). Retrieve/Query build a fresh
+	// Chunk per row every call (no reuse across rows or calls), so setting this post-hoc is race-free.
+	Store string
 }
 
 // SourceRef pairs a contributing source document with the locator of this chunk's text INSIDE that source

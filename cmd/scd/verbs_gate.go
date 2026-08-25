@@ -675,7 +675,11 @@ func fixtureRetrieve(corpus []knowledge.Chunk) func(string, int) []knowledge.Chu
 		sort.SliceStable(ss, func(i, j int) bool { return ss[i].score > ss[j].score })
 		var out []knowledge.Chunk
 		for i := 0; i < len(ss) && i < k; i++ {
-			out = append(out, ss[i].c)
+			c := ss[i].c
+			// Tagged HERE for the same reason verbs_prod.go's real seam does (self-knowledge corpus
+			// arc, step 3): the fixture corpus stands in for the mission store only.
+			c.Store = storeMission
+			out = append(out, c)
 		}
 		return out
 	}

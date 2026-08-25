@@ -165,6 +165,13 @@ func (s *server) queryAwareRetrieve(query string, k int) []knowledge.Chunk {
 		log.Printf("scd: queryAwareRetrieve: %v", err)
 		return nil
 	}
+	// Tagged HERE, at the retrieval seam, not derived later from the id (self-knowledge corpus arc,
+	// step 3): this caller only ever reads the mission store, so every chunk it returns IS a mission
+	// chunk. Step 4 is what makes this function (or its replacement) also query s.selfStore and tag
+	// those results storeAppliance — the wire-level plumbing this tag feeds does not change then.
+	for i := range chunks {
+		chunks[i].Store = storeMission
+	}
 	return chunks
 }
 

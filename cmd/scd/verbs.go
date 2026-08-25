@@ -112,6 +112,12 @@ type wireClaim struct {
 	Text      string   `json:"text"`
 	Citations []string `json:"citations"`
 	Class     string   `json:"class"`
+	// CitationStores names which corpus each cited id came from — "mission" or "appliance"
+	// (self-knowledge corpus arc, step 3; docs/00 §6). Keyed by citation id rather than positional
+	// with Citations, so a caller never has to keep two arrays in lockstep to answer "the appliance
+	// says this about itself" vs "your corpus says this" without a second /v1/library lookup. Additive:
+	// an id absent from this map (a store the retrieval seam did not tag) is simply not described here.
+	CitationStores map[string]string `json:"citation_stores,omitempty"`
 }
 
 type wireAnswer struct {
@@ -341,7 +347,7 @@ func (e *verbEngine) streamAnswer(w http.ResponseWriter, r *http.Request, questi
 		Kind:     string(ans.Envelope.Kind),
 		Class:    string(ans.Envelope.Class),
 		Producer: wireProducer(ans.Envelope.Producer),
-		Claims:   toWireClaims(ans.Claims),
+		Claims:   toWireClaims(ans.Claims, storesByChunkID(admitted)),
 	})
 }
 
@@ -435,7 +441,7 @@ func (e *verbEngine) streamReport(w http.ResponseWriter, r *http.Request, reques
 		Kind:     string(rep.Envelope.Kind),
 		Class:    string(rep.Envelope.Class),
 		Producer: wireProducer(rep.Envelope.Producer),
-		Lines:    toWireClaims(rep.Lines),
+		Lines:    toWireClaims(rep.Lines, storesByChunkID(admitted)),
 	})
 }
 
@@ -610,16 +616,47 @@ func backingOf(admitted []knowledge.Chunk) agent.Backing {
 	return b
 }
 
+// storesByChunkID builds the id -> store map toWireClaims needs (self-knowledge corpus arc, step 3),
+// from the same admitted set backingOf reads. See toWireClaims for why admitted is a complete source.
+func storesByChunkID(admitted []knowledge.Chunk) map[string]string {
+	m := make(map[string]string, len(admitted))
+	for _, c := range admitted {
+		if c.Store != "" {
+			m[c.ID] = c.Store
+		}
+	}
+	return m
+}
+
 // toWireClaims maps emitted (post-grounding) claims to the app-facing wire shape. Citations is
 // non-nil so an uncited claim serializes `[]`, never `null`.
-func toWireClaims(claims []grounding.Claim) []wireClaim {
+//
+// storeByID names which corpus each chunk id was retrieved from (self-knowledge corpus arc, step 3),
+// built by the caller from the SAME admitted set AssembleAnswer/AssembleReport grounded citations
+// against — every citation that survives grounding is, by construction, a member of `known`, and
+// `known`'s members are exactly `admitted`'s ids (cmd/scd/verbs.go's retrieveKnown), so storeByID
+// built from admitted is guaranteed to cover every citation that can reach this function. A nil map
+// is legal (an engine that never tagged Store, e.g. a stray direct caller) — CitationStores is then
+// simply omitted for that claim, never fabricated.
+func toWireClaims(claims []grounding.Claim, storeByID map[string]string) []wireClaim {
 	out := make([]wireClaim, len(claims))
 	for i, c := range claims {
 		cites := c.Citations
 		if cites == nil {
 			cites = []string{}
 		}
-		out[i] = wireClaim{Text: c.Text, Citations: cites, Class: string(c.Class)}
+		var stores map[string]string
+		for _, id := range cites {
+			store, ok := storeByID[id]
+			if !ok {
+				continue
+			}
+			if stores == nil {
+				stores = make(map[string]string, len(cites))
+			}
+			stores[id] = store
+		}
+		out[i] = wireClaim{Text: c.Text, Citations: cites, Class: string(c.Class), CitationStores: stores}
 	}
 	return out
 }

@@ -116,7 +116,11 @@ against the real symbol.
   `token` events (raw generation, for the live-typing UX) terminated by exactly one authoritative
   `result` event carrying the full **`Answer` envelope** (§4): `kind: "answer"`, a `class`, a `producer`
   carrying `model`, `tier`, and the **derived `prompt_version`**, and `claims[]` each `{text,
-  citations[], class}`. An answer with nothing to cite terminates **`class: "ungrounded"`**, **never a
+  citations[], class, citation_stores}` — **`citation_stores`** (self-knowledge corpus arc, `docs/00`
+  §6) maps each cited id to `"mission"` or `"appliance"`, so the app can render "the appliance says
+  this about itself" apart from "your corpus says this" without a second `/v1/library` lookup; a
+  citation absent from the map is one no retrieval seam has tagged. An answer with nothing to cite
+  terminates **`class: "ungrounded"`**, **never a
   4xx, never a fabricated citation** (`docs/00` §2–§3). A mid-stream failure is a terminal `error` event.
   **The anti-laundering rule for streaming (§4) is load-bearing: `token` events carry no provenance and
   are provisional; only the terminal `result` envelope is the answer of record.**
@@ -170,6 +174,11 @@ the app:
 - Citations are ids that resolve in the answer's `known` set; a dangling citation was already dropped
   server-side (`AssembleAnswer`/`AssembleReport`), so the app never renders a footnote pointing at
   nothing.
+- `citation_stores` distinguishes the mission corpus from the appliance's own shipped documentation
+  (self-knowledge corpus arc, `docs/00` §6) — additively, on both `/v1/ask`'s `claims[]` and
+  `/v1/report`'s `lines[]`, and on `/v1/library`'s rows. It is NOT a fifth `class`: a self-knowledge
+  answer is still `measured` (it IS measured against a corpus, `gates/provenance-class-closure`), and
+  the distinction rides on the citation, never on the class.
 
 **This is the anti-laundering guarantee stated at the API boundary:** the wire carries provenance, and a
 measured claim that lost its citation arrives as `ungrounded`, not as a bare assertion.

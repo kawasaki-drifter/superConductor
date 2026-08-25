@@ -3893,3 +3893,53 @@ embeddings and contextual BM25 should ship together — worth remembering when t
 - Parent-truncation rate reported. NLI latency delta reported.
 - `xcodebuild ... -configuration Release` prints `** BUILD SUCCEEDED **` (CLAUDE.md).
 - Citations violations=0, G0.9 ok. Commit each step separately.
+
+---
+
+### DONE 2026-08-25 — bundle rebuilt for the 10-doc self-knowledge store; verification found a NEW, measured gap
+
+`xcodebuild -project superConductor.xcodeproj -scheme superConductor -configuration Release` →
+**`** BUILD SUCCEEDED **`**. `self-knowledge.db` lands in `Contents/Resources` (CLAUDE.md's fix
+holds), rebuilt fresh: 10 docs, 414 chunks (was ~285 across 6 docs). Installed to `/Applications`
+(superd/recovery/shell stopped via `launchctl bootout` + `pkill` first, to release file locks),
+notarized (`--keychain-profile superconductor`, Accepted), stapled, `spctl -a -vvv` → `accepted,
+source=Notarized Developer ID`.
+
+**Verification found a real gap — reported as measured, not smoothed over.** Asked the shipped
+appliance the literal question from the commit message, *"What version of Go does superConductor
+use?"*: `class=ungrounded`, 0/4 trials, identical refusal text every time (*"not specified in the
+provided corpus context"*) — the model never even attempted the fact. Traced with a direct
+`Store.Retrieve(TopK:20)` probe against the real `self-knowledge.db`: the answering chunk
+(`| Go | **1.26.4** |`) sits at **rank 7** for that exact phrasing — one past `selfKnowledgeBudget`
+(raised to `knowledge.FinalMax` = 5 one commit before this one, `24SELF-P1`). This is the SAME
+crowding shape `24INGEST-P5`'s stopword fix was measured against (`services/knowledge/store.go`'s
+own comment: this exact chunk, this exact rank, before that fix) — it has re-emerged because
+shipping all of `docs/` grew the self-knowledge corpus past the margin the fix and the budget were
+both tuned against.
+
+**The canonical phrasing this codebase has always used for this fact — `"What is the Go version?"`
+— ranks 5th, inside the cut**, and the model reliably states `1.26.4` on every trial once it sees
+the chunk. But the class stayed `ungrounded`, 0/3, for a DIFFERENT reason: traced directly against
+`grounding.ChunkBacksClaim` (the entail-active veto) with the exact claim text the model produced:
+
+| premise | claim | backed |
+|---|---|---|
+| `\| Go \| **1.26.4** \|` | "Go version 1.26.4 is the current published version available in the corpus context." | **false** |
+| `\| Go \| **1.26.4** \|` | "The Go version is 1.26.4." | **true** |
+| `\| Go \| **1.26.4** \|` | "superConductor uses Go 1.26.4." | **false** |
+| full parent section (heading + header row + data row) | "The Go version is 1.26.4." | **true** |
+
+The veto is CORRECT on all four rows: a two-cell table row with no subject does not entail a claim
+that attributes the version to superConductor, or one that adds unstated framing ("current",
+"published", "available") — and the model's own phrasing tends toward exactly that embellishment
+rather than the terse claim the bare chunk *can* back. **This is failure (2) from the arc below, in
+miniature** — not composite-across-chunks, but a single chunk too terse to entail the fluent claim a
+model naturally produces — and it is a live test case for that arc's Step 3, not something to
+patch here. Predicted, not yet measured: the PARENT section's heading ("## 3. Toolchain") does not
+mention "superConductor" either, so parent-entailment may fix the "current/published" embellishment
+but not the subject-attribution refusal — Step 3 will show which.
+
+**Not fixed here — out of scope for a rebuild-and-verify step**, and it is retrieval/veto-tuning
+territory the reviewer is already actively working (`24SELF-P1` landed one commit before this).
+Recorded so the verification's honest result is on the record rather than the acceptance line being
+marked met when it measured otherwise.

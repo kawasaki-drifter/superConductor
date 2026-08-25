@@ -57,9 +57,19 @@ const selfKnowledgeEnv = "SC_SELF_KNOWLEDGE_PATH"
 // actually writes to.
 //
 // scd's own executable is nested TWO bundles deep: .../superConductor.app/Contents/MacOS/scd.app/
-// Contents/MacOS/scd. embed-helpers.sh copies self-knowledge.db beside scd.app — i.e. into the
-// OUTER Contents/MacOS, four filepath.Dir() calls up from the scd binary itself. Returns "" if
-// neither resolves to a file that exists: self-knowledge is optional, never fatal to boot.
+// Contents/MacOS/scd. embed-helpers.sh puts self-knowledge.db in the OUTER bundle's
+// Contents/Resources — five filepath.Dir() calls up from the scd binary reaches Contents/, then
+// down into Resources/.
+//
+// RESOURCES, NOT MacOS. Contents/MacOS is a CODE directory: codesign requires every file in it to
+// be signable as code, so a .db there fails the outer signature with "code object is not signed at
+// all" and breaks the build (measured 2026-08-25). Resources is sealed into CodeResources by
+// digest, which is the right integrity mechanism for data and leaves it just as tamper-evident.
+//
+// The legacy Contents/MacOS location is still probed AFTER the correct one, so an older bundle on
+// a box keeps working rather than silently losing self-knowledge on upgrade.
+//
+// Returns "" if nothing resolves: self-knowledge is optional, never fatal to boot.
 func resolveSelfKnowledgePath() string {
 	if p := os.Getenv(selfKnowledgeEnv); p != "" {
 		if _, err := os.Stat(p); err == nil {
@@ -72,13 +82,19 @@ func resolveSelfKnowledgePath() string {
 	if err != nil {
 		return ""
 	}
-	dir := exe
-	for range 4 {
-		dir = filepath.Dir(dir)
+	// Five up from .../Contents/MacOS/scd.app/Contents/MacOS/scd reaches the OUTER Contents/.
+	contents := exe
+	for range 5 {
+		contents = filepath.Dir(contents)
 	}
-	candidate := filepath.Join(dir, "self-knowledge.db")
-	if _, err := os.Stat(candidate); err == nil {
-		return candidate
+	// The correct location first, then the legacy one an older bundle used.
+	for _, candidate := range []string{
+		filepath.Join(contents, "Resources", "self-knowledge.db"),
+		filepath.Join(contents, "MacOS", "self-knowledge.db"),
+	} {
+		if _, err := os.Stat(candidate); err == nil {
+			return candidate
+		}
 	}
 	return ""
 }

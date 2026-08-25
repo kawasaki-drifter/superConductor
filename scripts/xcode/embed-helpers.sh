@@ -48,11 +48,22 @@ echo "embed-helpers.sh: embedded + re-signed scd.app"
 
 # self-knowledge.db — the appliance's own pre-built documentation store (docs/00 §6, TASKS.md
 # "Self-knowledge corpus" arc). Built by build-scd-app.sh's phase into BUILT_PRODUCTS_DIR; copied
-# here BESIDE scd.app (not into Contents/Resources) so it sits with the other executable payload
-# and its digest falls under the same signature the outer CodeSign step applies to Contents/MacOS.
+# into Contents/RESOURCES, which is where a bundle's non-code payload belongs.
+#
+# NOT Contents/MacOS. That is a CODE directory: codesign requires every file in it to be signable as
+# code, and a .db is not, so the outer CodeSign step fails the WHOLE bundle with "code object is not
+# signed at all ... In subcomponent: .../Contents/MacOS/self-knowledge.db" (measured 2026-08-25 —
+# the arc's spec said "beside scd.app, not into Contents/Resources" and had it exactly backwards).
+#
+# The signature still covers it: CodeSign seals Contents/Resources into the bundle's CodeResources
+# manifest by digest, which is the correct integrity mechanism for data — the file is tamper-evident
+# without having to be a Mach-O.
 [ -f "$built/self-knowledge.db" ] || { echo "embed-helpers.sh: expected $built/self-knowledge.db not found (did the scd target's build phase run?)" >&2; exit 4; }
-/bin/cp -f "$built/self-knowledge.db" "$macos_dir/self-knowledge.db"
-echo "embed-helpers.sh: embedded self-knowledge.db"
+resources_dir="${TARGET_BUILD_DIR:?}/${UNLOCALIZED_RESOURCES_FOLDER_PATH:?}"
+mkdir -p "$resources_dir"
+rm -f "$macos_dir/self-knowledge.db"   # drop any stale copy from the earlier, unsignable placement
+/bin/cp -f "$built/self-knowledge.db" "$resources_dir/self-knowledge.db"
+echo "embed-helpers.sh: embedded self-knowledge.db into Contents/Resources"
 
 # superd + recovery — bare helpers, copy + sign.
 for h in superd superConductorRecovery; do

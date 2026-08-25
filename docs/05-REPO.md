@@ -71,12 +71,12 @@ self-heal reasoning depends on it (`01-ARCHITECTURE.md` §5.3).
 
 These steps are required on any box before first provision. They are one-time.
 
-**PDF ingestion support:**
+**PDF ingestion support (24INGEST-P6):**
 ```bash
-pip3 install pypdf --break-system-packages
+sh scripts/build-docling-payload.sh <payload_root>
+sh scripts/provision-docling.sh <payload_root> <loadout.json> > <new-loadout.json>
 ```
-Required for `/v1/provision/ingest` to accept `.pdf` files. If absent, ingest returns a clear
-error naming the remedy. Text (`.txt`, `.md`) works without it.
+No pypdf fallback (docs/00 §6). Text (`.txt`, `.md`) needs neither step.
 
 **Embed model always-resident (docs/02 L2.5):**
 The embed model (`nomic-embed-text`) must be loaded when ingest runs. Ollama evicts models

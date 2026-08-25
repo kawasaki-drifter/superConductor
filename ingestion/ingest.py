@@ -19,9 +19,11 @@ the result back through the store's own Retrieve — it observes the EFFECT, nev
 from __future__ import annotations
 
 import hashlib
+import json
 import os
 import re
 import sys
+import time
 import uuid
 from dataclasses import replace
 from datetime import datetime, timezone
@@ -35,47 +37,78 @@ from .withhold import withheld
 _TEXT_EXTS = {".txt", ".md", ".text"}
 _PDF_EXTS  = {".pdf"}
 
+_DOCLING_ARTIFACTS_ENV = "SC_DOCLING_ARTIFACTS"
+
+
 def _read_pdf(path: str) -> str:
-    """Extract text from a PDF using pypdf (pure-Python, no C deps). Page text is cleaned and
-    joined with blank-line separators so the paragraph chunker produces page-sized chunks.
-    Raises IngestError if pypdf is not installed or extraction yields nothing usable."""
-    try:
-        import pypdf  # optional dep — installed at box-setup time; not in stdlib
-    except ImportError:
-        # 24INGEST-P4 (24PROV-P7's P1 half): the old message named a remedy without naming WHICH
-        # interpreter needed it. pypdf can be installed and this can still fire — measured on this box —
-        # when scd resolves a DIFFERENT python3 than the one the operator ran pip against (Homebrew vs
-        # the Command Line Tools stub). sys.executable is the interpreter that is actually missing it.
+    """Extract a PDF to markdown via Docling (24INGEST-P6). This is the ONE PDF lane — there is no pypdf
+    fallback (docs/00 §6, 2026-08-25): the same document extracted two ways yields two different chunk
+    shapes, a correctness surface rather than a performance option, so a box that cannot run Docling
+    refuses PDFs rather than silently ingesting them through a different, unreviewed extraction path.
+
+    `artifacts_path` is REQUIRED and points at the digest-verified Docling payload (SC_DOCLING_ARTIFACTS,
+    set by cmd/scd/provision_ingest.go ONLY after verifyPDFExtractionPayload has proved the payload matches
+    the signed loadout's pin). Passing artifacts_path makes Docling read ONLY from that directory — it never
+    calls huggingface_hub's resolver, online or offline — which is what makes a corpus PDF's presence not an
+    outbound-network question (measured, 24INGEST-P6: converts under `sandbox-exec` with `(deny network*)`).
+    RapidOCR is forced onto the onnxruntime backend explicitly, not left to auto-detection: the payload only
+    pre-fetches the onnxruntime English weights, and auto-detection falling through to the torch backend is
+    the exact air-gap failure this arc measured (a `.pth` fetch from modelscope.cn with no cached weights).
+
+    Raises IngestError if SC_DOCLING_ARTIFACTS is unset (this ingestor was invoked directly, bypassing the
+    Go preflight) or extraction yields nothing usable (an image-only PDF that OCR could not read either)."""
+    artifacts_path = os.environ.get(_DOCLING_ARTIFACTS_ENV, "")
+    if not artifacts_path:
         raise IngestError(
-            f"{path}: PDF ingestion requires pypdf, and the interpreter running this ingestor "
-            f"({sys.executable}) cannot import it. Either install it there "
-            f"(`{sys.executable} -m pip install pypdf --break-system-packages`) or set SCD_PYTHON to an "
-            f"interpreter that already has it, then re-provision."
+            f"{path}: PDF ingestion requires Docling's digest-verified payload, and {_DOCLING_ARTIFACTS_ENV} "
+            f"is not set in this process's environment. This ingestor is meant to be spawned by "
+            f"cmd/scd/provision_ingest.go, which sets it only after verifying the payload against the "
+            f"signed loadout (scripts/provision-docling.sh) — running ingestion/ingest.py directly bypasses "
+            f"that check, which is why it is refused here rather than silently degraded to a weaker extractor."
         )
-    reader = pypdf.PdfReader(path)
-    pages = []
-    for page in reader.pages:
-        t = (page.extract_text() or "").strip()
-        if not t:
-            continue
-        # PDF extraction artifacts:
-        # 1. Rejoin words split by mid-line hyphens from column/page layout
-        t = re.sub(r"-\n([a-z])", r"\1", t)
-        # 2. Strip bare URLs — they are not prose and cause tokenizer failures in the
-        #    embed model when they contain unusual character sequences. URL text that
-        #    the PDF rendered visibly (linked text) stays; only bare href-style lines go.
-        t = re.sub(r"https?://\S+", "", t)
-        # 3. Strip Wikipedia/footnote reference markers [1], [2] … [999]
-        t = re.sub(r"\[\d+\]", "", t)
-        # 4. Collapse resulting runs of whitespace
-        t = re.sub(r"[ \t]{2,}", " ", t)
-        t = re.sub(r"\n{3,}", "\n\n", t).strip()
-        if t:
-            pages.append(t)
-    text = "\n\n".join(pages)
+    from docling.datamodel.base_models import InputFormat
+    from docling.datamodel.pipeline_options import PdfPipelineOptions, RapidOcrOptions
+    from docling.document_converter import DocumentConverter, PdfFormatOption
+
+    pipeline_options = PdfPipelineOptions(
+        artifacts_path=artifacts_path,
+        ocr_options=RapidOcrOptions(backend="onnxruntime", lang=["en"]),
+    )
+    converter = DocumentConverter(
+        format_options={InputFormat.PDF: PdfFormatOption(pipeline_options=pipeline_options)}
+    )
+    result = converter.convert(path)
+    text = result.document.export_to_markdown()
+
+    # Docling artifacts, not PDF-extraction artifacts: an image placeholder Docling emits for every
+    # embedded figure/photo it does not transcribe, and Wikipedia-style bracketed footnote/reference
+    # markers the source PDFs carry. Neither is prose the veto or the embedder should see; left in, each
+    # bare "<!-- image -->" between blank lines becomes its OWN contentless chunk under _chunk()'s
+    # blank-line paragraph split (measured: 95 of them in the operator's equipment PDF).
+    text = re.sub(r"<!--\s*image\s*-->", "", text)
+    text = re.sub(r"\[\d+\]", "", text)
+    text = re.sub(r"[ \t]{2,}", " ", text)
+    text = re.sub(r"\n{3,}", "\n\n", text).strip()
     if not text.strip():
-        raise IngestError(f"{path}: PDF text extraction yielded nothing — the file may be a scan (image-only PDF).")
+        raise IngestError(f"{path}: Docling extraction yielded nothing — the file may be a scan OCR could not read.")
     return text
+
+# PROGRESS_MARKER prefixes a line of NDJSON on stdout, one per document start/finish (24INGEST-P6: the
+# Provision UI needs per-document progress rather than one indeterminate spinner for a corpus that can take
+# tens of minutes with Docling in the loop). The marker is distinctive enough that no error message would
+# ever start with it by accident, and cmd/scd/provision_ingest.go's stdout line-tee forwards a line matching
+# it as an SSE `progress` event while still capturing the RAW bytes unchanged for the existing opaque-wrap-
+# on-failure path — this is additive, not a replacement for that handling. Flushed explicitly: stdout is
+# fully buffered (not line-buffered) once it is a pipe rather than a tty, and an unflushed progress line
+# would sit in this process's buffer until exit, arriving as a curiosity after the ingest was already over
+# instead of the live signal it exists to be.
+PROGRESS_MARKER = "@@PROGRESS@@ "
+
+
+def _report_progress(**fields) -> None:
+    sys.stdout.write(PROGRESS_MARKER + json.dumps(fields) + "\n")
+    sys.stdout.flush()
+
 
 _PROVENANCE_DECL = re.compile(r"provenance:\s*([^\n\r]+)", re.IGNORECASE)
 
@@ -385,10 +418,13 @@ def ingest_dir(corpus_dir: str, store_path: str) -> tuple[int, list[str]]:
     rows: list[corpus.ChunkRow] = []
     by_hash: dict[str, int] = {}  # content hash → index of the surviving chunk in rows (dedup accumulation)
 
-    for path in docs:
+    for doc_index, path in enumerate(docs, start=1):
+        doc_basename = os.path.basename(path)
+        _report_progress(phase="start", index=doc_index, total=len(docs), file=doc_basename)
+        doc_t0 = time.monotonic()
         ext = os.path.splitext(path)[1].lower()
         if ext in _PDF_EXTS:
-            text = _read_pdf(path)        # pypdf extraction — see _read_pdf above
+            text = _read_pdf(path)        # Docling extraction — see _read_pdf above
         elif ext in _TEXT_EXTS:
             with open(path, "r", encoding="utf-8") as fh:
                 text = fh.read()
@@ -439,6 +475,8 @@ def ingest_dir(corpus_dir: str, store_path: str) -> tuple[int, list[str]]:
                 # identical content from another document accumulates its own SourceRef here at dedup.
                 sources=(corpus.SourceRef(doc_id, loc_start, loc_end, 0),),
             ))
+        _report_progress(phase="done", index=doc_index, total=len(docs), file=doc_basename,
+                          elapsed_s=round(time.monotonic() - doc_t0, 1))
 
     if not rows:
         raise IngestError(f"no chunks produced from {corpus_dir} — refusing to write an empty corpus")

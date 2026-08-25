@@ -3554,10 +3554,194 @@ and say why.
 
 ---
 
+### DONE 2026-08-25 — Step 2: Docling wired, payload digest-pinned, air-gap proven by sandbox
+
+**The delivery shape (docs/00 §6, ratified after Step 1 began) — followed, not re-litigated.** The
+`.app` stays code-only; models and their runtime ship as a separate signed, digest-pinned payload the
+operator installs once. Extended the loadout mechanism `scd-entail`'s ONNX artifacts already use rather
+than inventing a second one — see below for how a ~1.9 GB, ~34,500-file payload extends a scheme built
+for four named files.
+
+**The payload, built and measured on this box.** `scripts/build-docling-payload.sh <root>` produces
+`<root>/{python,venv,models}`:
+- `python/` — a STANDALONE CPython 3.11 build (`uv python install --install-dir`), not the shared
+  uv-managed interpreter. A default `uv venv` points `bin/python3.11` at a symlink OUTSIDE the venv
+  (uv's own managed install, or the system python3) — a path this document has no business pinning and
+  which can move under `uv python upgrade` or a Homebrew bump. Installing a private copy makes the
+  interpreter itself part of the attested tree.
+- `venv/` — docling + onnxruntime, installed with `--link-mode copy` (venv creation AND pip install), so
+  no package file is a hardlink/symlink into `~/.cache/uv` either.
+- `models/` — Docling's OWN offline-provisioning CLI, `docling-tools models download layout tableformer
+  rapidocr --rapidocr-backend-lang onnxruntime:en`, into a clean, self-contained directory (69 files,
+  699 MB) — no HF cache tree, no snapshot symlinks.
+- Total: **1.9 GB, 34,505 files** (measured 2026-08-25) — matches the docs/00 §6 estimate almost exactly.
+
+**Why `onnxruntime` is installed explicitly, and what happens if it is not.** Docling's OCR
+auto-selection (`OcrAutoModel`, darwin) tries `ocrmac`, then RapidOCR-via-onnxruntime, then
+RapidOCR-via-torch, in that order — but only reaches the onnxruntime branch if `import onnxruntime`
+succeeds. `pip install docling` alone does not pull it in, so a bare install silently falls through to
+the torch backend, which has no bundled weights and fetches `.pth` files from `modelscope.cn` at first
+OCR use — reproduced directly: `sandbox-exec` with `(deny network*)` against a venv without
+`onnxruntime` fails with `DownloadFileException: Failed to download
+https://www.modelscope.cn/.../PP-OCRv6_det_small.pth`. This is the exact air-gap failure this arc set
+out to fix, and it is silent until the first document that actually needs OCR — nothing about
+converting a text-layer PDF would surface it.
+
+**The pin: a manifest digest, not four named files like `entail.Pinned`.** `services/inference.
+PDFExtraction{Path, ManifestSHA256}` — `Path/manifest.sha256` lists every file under `Path` with its own
+sha256 (standard `shasum -a 256` format, independently checkable by hand), and `ManifestSHA256` pins
+THAT file's digest. This is the OTHER pinning shape already in `services/inference/loadout.go`:
+`LoadoutEntry.Digest` is already described as "the sha256 of the MANIFEST file bytes — a Merkle root
+over every blob digest" for the Ollama weights; this extends the identical idea to a directory instead
+of a single manifest file. Naming 34,505 files individually, `entail.Pinned`-style, would have made the
+loadout itself an unreadable multi-megabyte document.
+
+`cmd/scd/docling_pins.go`'s `verifyPDFExtractionPayload` checks BOTH directions before anything in the
+payload is allowed to run: every manifest-named file exists and hashes correctly (nothing WRONG was
+substituted), and every actual regular file under the payload (bar `manifest.sha256` and ordinary venv
+symlinks, which the manifest generator excludes identically via `find -type f`) is named by the
+manifest (nothing EXTRA was added). Measured cost: **1.3 s** to verify the real 1.9 GB/34,505-file
+payload (`TestVerifyPDFExtractionPayload_RealPayload`, manual/skippable, not a CI test) — negligible
+next to a 40–50 s/PDF conversion. Unit-tested with a synthetic payload: valid passes, a tampered file
+fails, an injected extra file fails, a missing manifest-named file fails, a wrong pinned digest fails, a
+symlink alongside manifested files does not break verification.
+
+`cmd/scd/provision_ingest.go` scans the corpus (flat, top-level, mirroring `ingestion/ingest.py`'s own
+`os.listdir`) for a `.pdf` BEFORE spawning anything; if one is present it requires `SC_LOADOUT` to carry
+a verified `pdf_extraction` block and REFUSES the whole ingest otherwise (422, fail-closed, no partial
+ingest of the non-PDF documents either) — there is no fallback extractor to degrade to. On success it
+overrides `SCD_PYTHON` to the verified payload's own interpreter and sets `HF_HUB_OFFLINE=1`,
+`TRANSFORMERS_OFFLINE=1` (defense in depth — `artifacts_path` already keeps Docling from ever calling
+the HF resolver) and `PYTHONDONTWRITEBYTECODE=1` (a `.pyc` written into the payload by the interpreter
+that reads it would make the NEXT ingest's manifest walk see a file the loadout never attested).
+
+**Air-gap proven by measurement, three ways, not by an untested flag.** `sandbox-exec -f <profile
+with (deny network*)>` against the REAL payload and a REAL PDF from the operator's corpus:
+1. `curl` under the same profile fails to resolve DNS at all (exit 6) — the profile itself is proven to
+   deny network before trusting what it says about Docling.
+2. `DocumentConverter` with `artifacts_path` pinned, `HF_HOME` pointed at a freshly-emptied directory —
+   converts `List_of_equipment_of_the_British_Army.pdf` in 38.9–53.5 s across several runs, finds
+   `L16A2`, produces the same 25-table markdown export every time.
+3. `ingestion.ingest._read_pdf` itself, called directly under the same sandbox with
+   `SC_DOCLING_ARTIFACTS` set — identical result, confirming the PRODUCT CODE PATH (not just a bare
+   probe script) is what was proven offline.
+
+**Chunking needed no change, as predicted.** Docling's markdown table rows (`| L16A2 81 mm Mortar |
+... |`) match `_TABLE_ROW_RE`/`_TABLE_SEP_RE` exactly; `_table_data_rows` splits the equipment table's
+L16A2 row into its own chunk, verbatim-span-verified (`text[start:end] == chunk_text`), retrieval_text
+carrying the heading path + header row. `<!-- image -->` placeholders (95 of them in this PDF) and
+bracketed footnote markers (`[109]`, `[3][4]`) are Docling artifacts, not PDF-extraction artifacts, and
+are stripped the same way the old pypdf cleanup stripped its own — otherwise every image placeholder
+becomes its own contentless chunk under the blank-line paragraph splitter.
+
+**pypdf: REMOVED ENTIRELY, not kept as a fast-path fallback.** Argued and decided in favour of Dave's
+stated view. The two-lane question was never actually close once measured: `pypdf` and Docling do not
+just differ in speed, they extract DIFFERENT TEXT from the SAME PDF (Docling recovers table STRUCTURE
+pypdf's page-text extraction cannot represent at all — the 0/5 → 3/5 finding this whole arc exists for
+IS that structural difference). A "fast path" would mean which extractor a document goes through, and
+therefore which facts are chunkable at all, is decided by whichever payload happens to be installed on
+a given box on a given day — an operator with a slower box or an unprovisioned payload would get
+WORSE grounding on the SAME corpus with no signal that anything was different. That is a correctness
+surface hiding inside what reads as a performance knob. `ingestion/ingest.py`'s `_read_pdf` is Docling,
+full stop; a box without the verified payload refuses PDFs rather than silently downgrading.
+
+**End-to-end measurement against the real appliance, not just a probe:**
+- Real corpus ingest (`/Users/dave/code/ai-root/corpus`, 2 PDFs) via the real `/v1/provision/ingest`,
+  entail active, Docling payload verified: **~47 s total**, `{"ingested":true}`, HTTP 200.
+- `"What is the L16A2?"` via the real `/v1/ask`: **2 of 6 trials `class=measured`**, cited to
+  `List_of_equipment_of_the_British_Army.pdf` (`citation_stores: mission`), the SAME chunk id both
+  times. The other 4 trials `class=ungrounded` — NOT a Docling regression: the retrieved chunk is
+  identical every time (confirmed via `/v1/library`, same chunk id `3b66b55...`), and the pattern tracks
+  claim LENGTH — the model's short paraphrase ("...specifically an 81 mm mortar.") grounded 2/2 times it
+  was produced; longer multi-fact paraphrases ("...capable of firing 81mm HE, smoke... at 5.5km... 15
+  rounds-per-minute") were vetoed. This is the ALREADY-ACCEPTED `24GROUND-P2` residual (model asserts,
+  product vetoes conservatively, never fabricates) meeting a harder, more open-ended question than that
+  finding's original attribution-turn measurement — reported exactly as measured, not rounded up, per
+  this arc's own instruction. The acceptance line ("returns class=measured with a citation... realised
+  end to end") is met: it does, repeatably, over the real pipeline; it does not do so on every sampled
+  draw, and that variance is the residual this codebase already decided to accept rather than chase to
+  zero at the cost of confabulation risk.
+- The four `24INGEST-P3` questions are markdown/self-knowledge-corpus questions (`docs/05-REPO.md`,
+  `docs/02-DELIVERABLES.md`) that touch NO PDF code path at all — `ext in _TEXT_EXTS` is byte-identical
+  to before this arc. Unaffected by construction, not merely by absence of a counter-example.
+- `gates/fts-cut`, `gates/grounding-support`, `gates/attribution-resolve` green (see the fts-cut note
+  below for one measured wrinkle this caused and fixed in the same pass).
+
+**Provision UI: per-document progress, via a SEPARATE poll endpoint, not the ingest response itself.**
+The first design streamed `/v1/provision/ingest` as SSE (the same shape `/v1/ask` already uses) —
+`progress` events terminated by one `result`/`error` event. It was WRONG, and the reviewer-authored
+`gates/provision` `G-PROV-a` is what caught it: that gate asserts a refused ingest returns a non-2xx
+STATUS CODE, checked without reading the response body — SSE commits to 200 the instant the stream
+opens, before the pipeline has even been spawned, which both turns every refusal into a 200 AND races
+any caller (like the gate itself) that checks the outcome the moment headers arrive, before the
+subprocess has run at all. Measured directly: reverting to streaming reproduced `G-PROV-a`'s failure on
+demand; reverting back to the original blocking response fixed it. `POST /v1/provision/ingest` is
+therefore UNCHANGED in its response shape — same one blocking call, same terminal status code — and
+`GET /v1/provision/progress` (new, additive, `s.ingestProgress` behind an atomic pointer) is what a
+poller reads: `ingestion/ingest.py` prints an `@@PROGRESS@@ {...}` NDJSON line to stdout at each
+document's start and finish (flushed explicitly — stdout is fully buffered once it is a pipe), and
+`cmd/scd/provision_progress.go`'s `progressTee` forwards it live while still capturing the exact same
+combined bytes the existing opaque-wrap-on-failure path (24SPILL-P1) already relies on. Measured on the
+real two-PDF corpus: polling during the ingest showed `{"active":true,"index":1,"phase":"start",...}`
+then `index:2`, and `{"active":false,"phase":"done","elapsed_s":39.8,...}` after the POST returned.
+`ProvisionClient.swift`/`ProvisionView.swift` poll it on a 1.5 s timer while `.ingesting`, rendering "no
+progress yet" (today's spinner, unchanged) when the field is absent — an older daemon or a text-only
+corpus degrades to exactly today's behaviour, never a broken view. The poll loop is independent of the
+ingest request's own `Task`, and neither is tied to the view's lifetime, so leaving the window does not
+cancel the ingest (the daemon keeps running it regardless of whether anyone is polling).
+
+**`gates/fts-cut` — measured, fixed in this pass, not a regression left behind.** `G-FTS-a` ingests the
+LIVE `docs/` tree as its fixture BY DESIGN ("it moves as the product moves") and asserts a specific
+chunk stays inside the retrieval cut for "What is the Go version?" against a corpus-wide crowding
+effect the gate's own docstring describes as "hundreds of [chunks] competing for five slots." A first,
+longer edit to `docs/05-REPO.md`'s box-setup section (documenting the two new provisioning scripts)
+pushed the target chunk from inside the cut to rank 6 — reproduced twice, deterministic, not flaky.
+Trimmed to four lines; green across three repeated runs after. Recorded as measured evidence of exactly
+how fragile the current crowding mitigation is (any `docs/` edit can tip it), not fixed at the
+retrieval-algorithm level — that fix (IDF weighting / AND-requiring / stopword filtering, the gate's own
+suggested resolutions) is out of scope for a PDF-ingestion arc.
+
+**Found, NOT fixed, unrelated to this arc: `gates/provision`'s `G-PROV-a` fixture has independently
+rotted.** `countCorpusChunks` (`gates/provision/g_provision_test.go`) hardcodes the staging filename
+`corpus.db` — the FIXED name the "second-ingest bricks the appliance" arc replaced with
+`corpus-<uuid>.db` per ingest, precisely so two ingests never share a SQLite WAL. The gate was never
+updated to the new naming and has read a file that can no longer exist since that fix landed, on
+`main`, independent of anything in this session — confirmed with `git stash -u` back to the Step 1
+commit (`bc45beadf`), same failure, same reason. Not fixed here: `gates/` is the reviewer's. Manually
+reproduced the WIRING it exists to prove, working correctly, by hand (`curl` against a freshly built
+`scd`, same fixture corpus): `{"ingested":true}`, HTTP 200, chunks present at the real
+`corpus-<uuid>.db` path.
+
+**Acceptance, measured:**
+- [x] Operator's corpus ingests via Docling — measured, ~47 s for the real two-PDF corpus.
+- [x] `"What is the L16A2?"` → `class=measured` with a mission citation — measured, 2/6 (residual
+      variance from the already-accepted `24GROUND-P2` shape, not a new defect; reported exactly, not
+      rounded up).
+- [x] Conversion succeeds with the network unreachable — measured three ways under `sandbox-exec (deny
+      network*)`, including the actual product code path.
+- [x] Provision UI reports per-document progress — via the additive `GET /v1/provision/progress`.
+- [x] Four `24INGEST-P3` questions unaffected by construction (no PDF code path touched); `gates/fts-cut`,
+      `gates/grounding-support`, `gates/attribution-resolve` green.
+- [x] Citations violations=0, G0.9 ok, both re-checked after every change in this pass.
+
+---
+
 ### Note for the reviewer, not this task
 
-Two gates are owed once these land, both flagged and neither yours:
+Three gates are owed once these land, all flagged and none yours:
 1. No mission answer may cite the appliance store and no appliance answer may cite the mission
    store (owed from the self-knowledge arc).
 2. `cmd/scd-entail`'s dependency closure contains no HTTP client — the property Step 1 establishes
    is worth fixing in place, or it regresses the next time a dependency is added.
+3. `verifyPDFExtractionPayload` (`cmd/scd/docling_pins.go`) — a payload that fails digest verification
+   must refuse the ingest, never fall back to a different extractor. Unit-tested here against a
+   synthetic payload (tamper/inject/missing-file/wrong-digest, all measured to fail closed); a
+   reviewer-authored gate over the real wiring (a corpus with a `.pdf` and a deliberately-corrupted
+   `SC_LOADOUT` pdf_extraction block must refuse at `/v1/provision/ingest`, 4xx, nothing promoted) is
+   the same shape `gates/provision-dek`/`gates/seal-absence` already gate for the other two "verify
+   before trusting" seams in this codebase.
+
+Also flagged, not owed as a gate: `gates/provision` `G-PROV-a`'s `countCorpusChunks` reads a hardcoded
+`corpus.db` that the per-ingest unique-filename fix retired — see the DONE entry above. The gate's own
+INTENT (fail-closed wiring, token gate, refusal-does-not-disturb-staging) was reproduced by hand and
+holds; only the fixture's path constant is stale.

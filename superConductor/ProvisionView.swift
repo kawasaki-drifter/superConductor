@@ -27,6 +27,12 @@ final class ProvisionModel: ObservableObject {
 
     @Published var phase: Phase = .idle
     @Published var showDarkConfirm = false
+    // Polled separately from `ingest()`'s own request (24INGEST-P6): a PDF corpus can take Docling tens
+    // of minutes, during which `.ingesting` was previously one indeterminate spinner. nil renders as the
+    // same spinner it always was — a box with no progress to report yet, or an older daemon with no
+    // /v1/provision/progress route, degrades to exactly today's behavior rather than a broken view.
+    @Published var currentProgress: IngestProgress?
+    private var pollTask: Task<Void, Never>?
 
     func selectCorpus() {
         let panel = NSOpenPanel()
@@ -44,13 +50,35 @@ final class ProvisionModel: ObservableObject {
     func ingest() {
         guard case .selected(let path) = phase else { return }
         phase = .ingesting
+        currentProgress = nil
         Task {
             do {
                 let run = try RunHandle.discover()
+                startPolling(on: run)
                 let result = try await ProvisionAPI.ingest(corpusDir: path, on: run)
+                pollTask?.cancel()
                 phase = .ingested(result.staging)
             } catch {
+                pollTask?.cancel()
                 phase = .failed("\(error)")
+            }
+        }
+    }
+
+    // Polls GET /v1/provision/progress on a fixed interval while the ingest request above is in flight.
+    // This Task is independent of `ingest()`'s own request Task, and of the view: neither disappearing
+    // (a tab switch) nor this poll loop being cancelled at completion above stops the ingest itself — the
+    // daemon keeps running it server-side regardless (the operator can leave the window, per 24INGEST-P6's
+    // acceptance). A poll failure just leaves `currentProgress` at its last known value; it never turns
+    // into a `.failed` phase, since the ingest's own request is the only source of truth for that.
+    private func startPolling(on run: RunHandle) {
+        pollTask?.cancel()
+        pollTask = Task {
+            while !Task.isCancelled {
+                if let p = await ProvisionAPI.progress(on: run) {
+                    currentProgress = p
+                }
+                try? await Task.sleep(nanoseconds: 1_500_000_000)
             }
         }
     }
@@ -75,6 +103,17 @@ final class ProvisionModel: ObservableObject {
 
 struct ProvisionView: View {
     @StateObject private var m = ProvisionModel()
+
+    // States what is actually known right now, nothing invented: with no progress yet (or an older
+    // daemon that never answers /v1/provision/progress), the honest statement is "ingesting corpus", not
+    // a fabricated document count.
+    private var ingestingHeadline: String {
+        guard let p = m.currentProgress, let index = p.index, let total = p.total, total > 0 else {
+            return "Ingesting corpus…"
+        }
+        let file = p.file.map { " (\($0))" } ?? ""
+        return "Ingesting document \(index) of \(total)\(file)…"
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
@@ -111,9 +150,19 @@ struct ProvisionView: View {
                 }
 
             case .ingesting:
-                HStack(spacing: 10) {
-                    ProgressView().scaleEffect(0.8)
-                    Text("Ingesting corpus…").foregroundColor(.secondary)
+                VStack(alignment: .leading, spacing: 10) {
+                    HStack(spacing: 10) {
+                        ProgressView().scaleEffect(0.8)
+                        Text(ingestingHeadline).foregroundColor(.secondary)
+                    }
+                    // A PDF corpus can take Docling tens of minutes; per-document progress (24INGEST-P6)
+                    // replaces the indeterminate wait with what is actually true right now. Absent (nil,
+                    // or a daemon too old to serve /v1/provision/progress) renders as just the line above —
+                    // the same honest "no progress bar with an invented percentage" rule this view already
+                    // follows, extended to a signal that may not exist rather than faked when it doesn't.
+                    if let total = m.currentProgress?.total, total > 0 {
+                        ProgressView(value: Double(m.currentProgress?.index ?? 0), total: Double(total))
+                    }
                 }
 
             case .ingested:

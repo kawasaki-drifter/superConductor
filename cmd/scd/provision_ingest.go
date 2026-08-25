@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"superconductor/core/opaque"
+	"superconductor/services/inference"
 	"superconductor/services/knowledge"
 )
 
@@ -45,6 +46,59 @@ func (s *server) handleProvisionIngest(w http.ResponseWriter, r *http.Request) {
 	if fi, err := os.Stat(req.CorpusDir); err != nil || !fi.IsDir() {
 		http.Error(w, "corpus_dir does not exist or is not a directory", http.StatusBadRequest)
 		return
+	}
+
+	// 24INGEST-P6. A PDF in the corpus needs Docling, and Docling needs its digest-pinned payload verified
+	// BEFORE the ingestor ever imports it — refused here, at the same gate every other precondition in this
+	// handler is checked at, rather than discovered mid-pipeline as an opaque-wrapped Python traceback.
+	// THERE IS NO FALLBACK EXTRACTOR (docs/00 §6, 2026-08-25): pypdf was retired because the same PDF
+	// extracted two ways yields two different chunk shapes — a correctness surface, not a performance
+	// option — so an unverified or absent payload REFUSES the whole ingest, it does not silently degrade.
+	hasPDF, perr := corpusHasPDF(req.CorpusDir)
+	if perr != nil {
+		http.Error(w, "ingest refused: could not scan corpus_dir: "+perr.Error(), http.StatusBadRequest)
+		return
+	}
+	var doclingPython, doclingArtifacts string
+	if hasPDF {
+		loadoutPath := os.Getenv("SC_LOADOUT")
+		if loadoutPath == "" {
+			log.Printf("scd: provision/ingest REFUSED (24INGEST-P6) — corpus has a PDF but no SC_LOADOUT is set")
+			http.Error(w, "ingest refused: the corpus contains a PDF but this box has no signed loadout "+
+				"(SC_LOADOUT unset) — PDF ingestion requires a loadout carrying a verified pdf_extraction "+
+				"payload (scripts/provision-docling.sh); there is no fallback extractor", http.StatusUnprocessableEntity)
+			return
+		}
+		pdfx, lerr := inference.LoadPDFExtraction(loadoutPath)
+		if lerr != nil {
+			log.Printf("scd: provision/ingest REFUSED (24INGEST-P6) — loadout pdf_extraction block unusable: %v", lerr)
+			http.Error(w, "ingest refused: the signed loadout's pdf_extraction block is unusable: "+lerr.Error(),
+				http.StatusUnprocessableEntity)
+			return
+		}
+		if pdfx == nil {
+			log.Printf("scd: provision/ingest REFUSED (24INGEST-P6) — corpus has a PDF but the loadout carries no pdf_extraction block")
+			http.Error(w, "ingest refused: the corpus contains a PDF but the signed loadout carries no "+
+				"pdf_extraction payload — provision one with scripts/provision-docling.sh; there is no "+
+				"fallback extractor", http.StatusUnprocessableEntity)
+			return
+		}
+		if verr := verifyPDFExtractionPayload(pdfx.Path, pdfx.ManifestSHA256); verr != nil {
+			log.Printf("scd: provision/ingest REFUSED (24INGEST-P6) — Docling payload failed verification: %v", verr)
+			http.Error(w, "ingest refused: the Docling PDF-extraction payload failed digest verification "+
+				"against the signed loadout — refusing rather than proceeding unverified: "+verr.Error(),
+				http.StatusUnprocessableEntity)
+			return
+		}
+		doclingPython = filepath.Join(pdfx.Path, "venv", "bin", "python3.11")
+		doclingArtifacts = filepath.Join(pdfx.Path, "models")
+		if _, serr := os.Stat(doclingPython); serr != nil {
+			log.Printf("scd: provision/ingest REFUSED (24INGEST-P6) — verified payload has no interpreter at %s: %v", doclingPython, serr)
+			http.Error(w, "ingest refused: the verified Docling payload has no interpreter at the expected path: "+serr.Error(),
+				http.StatusInternalServerError)
+			return
+		}
+		log.Printf("scd: provision/ingest — corpus has a PDF; Docling payload at %s verified against the signed loadout", pdfx.Path)
 	}
 
 	// Spawn the SEPARATE ingestion program. scripts/ingest.sh <corpus_dir> <store_path>. We resolve it
@@ -172,6 +226,27 @@ func (s *server) handleProvisionIngest(w http.ResponseWriter, r *http.Request) {
 	if python == "" {
 		python = "python3"
 	}
+	if hasPDF {
+		// The verified Docling payload's OWN interpreter, not whatever SCD_PYTHON/python3 resolves to on
+		// this box — the operator's system python has no docling/torch installed, and a payload verified
+		// by content is meaningless if a DIFFERENT interpreter is the one that runs. Last SCD_PYTHON wins
+		// (envValue reads the last match), so this overrides any ambient/plist-injected value.
+		python = doclingPython
+		cmd.Env = append(cmd.Env,
+			"SCD_PYTHON="+doclingPython,
+			"SC_DOCLING_ARTIFACTS="+doclingArtifacts,
+			// Defense in depth, not the load-bearing control: verifyPDFExtractionPayload already proved
+			// every byte docling/torch/rapidocr will read comes from the pinned payload, and artifacts_path
+			// (ingestion/ingest.py) already keeps docling from ever calling huggingface_hub's resolver. These
+			// three additionally make an accidental network path refuse fast and loud instead of hanging.
+			"HF_HUB_OFFLINE=1",
+			"TRANSFORMERS_OFFLINE=1",
+			// A payload verified by content must not be mutated by the interpreter that reads it: a stray
+			// .pyc written into site-packages on first import would make the NEXT ingest's manifest walk see
+			// a file the signed loadout never attested, and fail closed for a reason that is not tampering.
+			"PYTHONDONTWRITEBYTECODE=1",
+		)
+	}
 	pythonPath, rerr := lookPathIn(python, envValue(cmd.Env, "PATH"))
 	if rerr != nil {
 		log.Printf("scd: provision/ingest REFUSED (24PROV-P7/P8) — no usable python interpreter (%q) in the child PATH: %v", python, rerr)
@@ -195,7 +270,16 @@ func (s *server) handleProvisionIngest(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	out, err := cmd.CombinedOutput()
+	// 24INGEST-P6. The ingest can run for tens of minutes (Docling: ~50s/PDF measured) and the operator
+	// needs per-document progress — but THIS response's wire contract is frozen by gates/provision G-PROV-a
+	// (a refused corpus must be a non-2xx STATUS CODE, checked without reading the body): switching this
+	// endpoint to a streamed 200-then-events shape, tried first, silently turns every refusal into a 200
+	// and races the caller that checks the staging corpus the moment headers arrive, before the pipeline
+	// has run at all — measured against gates/provision itself. So this endpoint stays exactly what it was
+	// (one blocking call, one terminal status code), and progress is published to s.ingestProgress as a
+	// SIDE EFFECT while it runs, for GET /v1/provision/progress (cmd/scd/provision_progress.go) to poll —
+	// an ADDITIVE surface nothing here depends on for correctness.
+	out, err := runIngestWithProgress(cmd, s)
 	if err != nil {
 		// Fail-closed: the pipeline refused (unprovenanceable, empty, etc.). Nothing is promoted.
 		//
@@ -334,6 +418,26 @@ func (s *server) handleProvisionIngest(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusOK)
 	_ = json.NewEncoder(w).Encode(map[string]any{"ingested": true, "staging": stagePath})
+}
+
+// corpusHasPDF reports whether corpusDir's TOP LEVEL (not recursive — ingestion/ingest.py's own
+// `_read_corpus` is `os.listdir`, not `os.walk`, so this mirrors exactly what the ingestor will see)
+// contains at least one file whose extension is `.pdf`. Dotfiles are skipped, the same as the ingestor's
+// own `.DS_Store`/AppleDouble handling — a stray dotfile is never what decides whether Docling is required.
+func corpusHasPDF(corpusDir string) (bool, error) {
+	entries, err := os.ReadDir(corpusDir)
+	if err != nil {
+		return false, err
+	}
+	for _, e := range entries {
+		if e.IsDir() || strings.HasPrefix(e.Name(), ".") {
+			continue
+		}
+		if strings.EqualFold(filepath.Ext(e.Name()), ".pdf") {
+			return true, nil
+		}
+	}
+	return false, nil
 }
 
 // lastLine returns the last non-empty line of s (the pipeline's fail-closed reason), for a legible refusal.

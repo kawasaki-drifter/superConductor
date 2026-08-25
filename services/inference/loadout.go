@@ -26,6 +26,13 @@ type Loadout struct {
 	// models only, and the appliance keeps the lexical veto — which is the honest cold state for a box
 	// whose operator has not provisioned the specialist, not a degraded one.
 	Entail *EntailArtifacts `json:"entail,omitempty"`
+	// PDFExtraction pins the Docling PDF-extraction payload (24INGEST-P6): a self-contained Python runtime
+	// plus its pre-fetched model weights, verified as ONE tree rather than as four named files (see
+	// PDFExtraction's own doc). Optional: a loadout without it means PDFs in the corpus are refused at
+	// ingest — there is no fallback extractor to degrade to (docs/00 §6, 2026-08-25: the two-lane pypdf/
+	// Docling split was retired because the same document extracted two ways yields two different chunk
+	// shapes, a correctness surface rather than a performance option).
+	PDFExtraction *PDFExtraction `json:"pdf_extraction,omitempty"`
 }
 
 // PinnedArtifact is one file bound BY CONTENT: the path it is expected at, and the sha256 the loadout
@@ -92,6 +99,52 @@ func LoadEntailArtifacts(path string) (*EntailArtifacts, error) {
 		}
 	}
 	return lo.Entail, nil
+}
+
+// PDFExtraction pins the Docling PDF-extraction payload: a self-contained Python runtime (a standalone
+// interpreter plus docling/torch/onnxruntime, installed with no symlink leaving the tree) and its
+// pre-fetched model weights (layout, tableformer, rapidocr) — together ~1.9 GB across ~34,000 files
+// (24INGEST-P6, measured 2026-08-25).
+//
+// WHY A MANIFEST DIGEST HERE INSTEAD OF FOUR NAMED PinnedArtifact FILES LIKE EntailArtifacts. Naming
+// 34,000 files individually would make the loadout itself a multi-megabyte document nobody could read.
+// This instead reuses the OTHER pinning shape already in this file: LoadoutEntry.Digest is "the sha256 of
+// the MANIFEST file bytes — a Merkle root over every blob digest" the Ollama store attests. Here the
+// manifest (at Path + "/manifest.sha256") lists every file under Path with its own sha256 in the standard
+// `shasum -a 256` format — independently checkable by hand with `shasum -c manifest.sha256` from Path —
+// and ManifestSHA256 pins THAT file's digest. Tampering with any one payload file changes that file's
+// manifest line, which changes the manifest's own bytes, which changes ManifestSHA256: the same causal
+// chain as the Ollama manifest, extended to a directory this large rather than a second scheme
+// (scripts/provision-docling.sh generates it; cmd/scd's docling_pins.go verifies it).
+type PDFExtraction struct {
+	Path           string `json:"path"`
+	ManifestSHA256 string `json:"manifest_sha256"`
+}
+
+// LoadPDFExtraction reads the loadout at path and returns its pdf_extraction block, or (nil, nil) when the
+// document carries none — absence is a provisioning CHOICE (docs/00 §6: PDFs are refused, not silently
+// degraded to a different extractor). A block that IS present must be complete, for the same reason
+// LoadEntailArtifacts refuses a half-filled entail pin: a blank digest attests nothing.
+func LoadPDFExtraction(path string) (*PDFExtraction, error) {
+	raw, err := artefact.ReadWhole(path, artefact.ControlFileMax)
+	if err != nil {
+		return nil, fmt.Errorf("inference: reading loadout %q: %w", path, err)
+	}
+	var lo Loadout
+	if err := json.Unmarshal(raw, &lo); err != nil {
+		return nil, fmt.Errorf("inference: loadout %q is not JSON: %w", path, err)
+	}
+	if lo.PDFExtraction == nil {
+		return nil, nil
+	}
+	if lo.PDFExtraction.Path == "" {
+		return nil, fmt.Errorf("inference: loadout %q pdf_extraction has no path", path)
+	}
+	if lo.PDFExtraction.ManifestSHA256 == "" {
+		return nil, fmt.Errorf("inference: loadout %q pdf_extraction has no manifest_sha256 — a pin with "+
+			"no digest attests nothing (docs/04 #6: verifying nothing is not verification)", path)
+	}
+	return lo.PDFExtraction, nil
 }
 
 // LoadoutEntry is one provisioned model. The gate's pointLoadoutAtTag rewrites `ollama_tag` on the

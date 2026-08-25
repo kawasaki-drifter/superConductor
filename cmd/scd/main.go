@@ -100,6 +100,16 @@ type server struct {
 	// goroutines; nil until this process has promoted one, which is what keeps the FIRST ingest from
 	// shredding the boot store it is replacing.
 	prevStagePath atomic.Pointer[string]
+	// ingestProgress is the CURRENT provision/ingest's per-document progress (24INGEST-P6), published by
+	// runIngestWithProgress as ingestion/ingest.py's stdout PROGRESS_MARKER lines arrive, and read by
+	// GET /v1/provision/progress. It is DELIBERATELY NOT part of POST /v1/provision/ingest's own response:
+	// that endpoint's wire contract (one blocking call, one terminal status code) is frozen by
+	// gates/provision G-PROV-a — a corpus PDF-driven ingest can run for tens of minutes, and the FIRST
+	// design tried here streamed the response instead, which turned every refusal into a 200 and raced any
+	// caller that (like G-PROV-a) checks the outcome without reading a body. This is purely additive: an
+	// operator UI that never polls it sees nothing different, and nothing here changes ingest's own
+	// success/failure semantics. nil when no ingest has run yet on this process.
+	ingestProgress atomic.Pointer[ingestProgressState]
 	// loadoutPath is the signed loadout manifest POST /v1/provision/refresh atomically swaps (Phase 4).
 	// Empty → refresh answers 501.
 	loadoutPath string
@@ -960,6 +970,7 @@ func main() {
 	// /v1/provision/{ingest,refresh,dark} are WIRED (Phase 4): token-gated. ingest spawns the separate
 	// ingestion program; refresh atomically swaps the loadout; dark acknowledges end-of-provisioning.
 	mux.HandleFunc("/v1/provision/ingest", s.product(s.handleProvisionIngest))
+	mux.HandleFunc("/v1/provision/progress", s.product(s.handleProvisionProgress))
 	mux.HandleFunc("/v1/provision/refresh", s.product(s.handleProvisionRefresh))
 	mux.HandleFunc("/v1/provision/dark", s.product(s.handleProvisionDark))
 

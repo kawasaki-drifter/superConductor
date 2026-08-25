@@ -287,7 +287,7 @@ func (s *Store) corpusExtent(ctx context.Context) (corpusCheckpoint, error) {
 func (s *Store) digestChunkTable(ctx context.Context, h hash.Hash) (int64, error) {
 	rows, err := s.db.QueryContext(ctx,
 		`SELECT rowid, id, doc_id, text, provenance, injection_tag,
-		        loc_start, loc_end, loc_page, ingest_id, ingest_time
+		        loc_start, loc_end, loc_page, parent_start, parent_end, ingest_id, ingest_time
 		   FROM corpus_chunk ORDER BY id`)
 	if err != nil {
 		return 0, fmt.Errorf("corpus extent: reading the corpus: %w", err)
@@ -298,9 +298,9 @@ func (s *Store) digestChunkTable(ctx context.Context, h hash.Hash) (int64, error
 	var count int64
 	for rows.Next() {
 		var rowID, id, docID, text, provenance, injectionTag string
-		var locStart, locEnd, locPage, ingestID, ingestTime string
+		var locStart, locEnd, locPage, parentStart, parentEnd, ingestID, ingestTime string
 		if serr := rows.Scan(&rowID, &id, &docID, &text, &provenance, &injectionTag,
-			&locStart, &locEnd, &locPage, &ingestID, &ingestTime); serr != nil {
+			&locStart, &locEnd, &locPage, &parentStart, &parentEnd, &ingestID, &ingestTime); serr != nil {
 			// THE CELL IS NOT COMPOSED IN HERE. Every destination above is a string, so database/sql has
 			// nothing to render; what this adds is the operation, which is product-fixed text.
 			return 0, fmt.Errorf("corpus extent: reading a corpus chunk: %w", serr)
@@ -315,6 +315,11 @@ func (s *Store) digestChunkTable(ctx context.Context, h hash.Hash) (int64, error
 		digestField(h, 'S', locStart)
 		digestField(h, 'S', locEnd)
 		digestField(h, 'S', locPage)
+		// The enclosing section's span (parent-child chunking arc, Step 1) — digested for the same reason
+		// every other locator column is: an attested corpus's digest must cover every byte that decides
+		// what a citation points at, and the parent span now decides what the veto is asked to entail.
+		digestField(h, 'S', parentStart)
+		digestField(h, 'S', parentEnd)
 		digestField(h, 'S', ingestID)
 		digestField(h, 'S', ingestTime)
 		count++

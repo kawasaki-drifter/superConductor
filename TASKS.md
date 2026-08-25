@@ -3830,6 +3830,77 @@ exactly this trap.
 
 ---
 
+### DONE 2026-08-25 — Step 1: parent spans at ingest, measured against the real corpus
+
+**Schema.** `parent_start`/`parent_end INTEGER NOT NULL DEFAULT 0` added to `corpus_chunk` in BOTH
+`ingestion/corpus.py` and `services/knowledge/store.go`, same names/types/position, no inline SQL
+comment on either (24CORPUS-P1's whole trap is comment-wording divergence surviving canonicalisation
+— the safest way not to reintroduce it is to leave nothing to diverge). `gates/corpus-schema` and
+`gates/corpus-inventory` — the two custody checks that read `sqlite_schema` back and compare it
+against what this appliance defines — both green, confirming byte-identity rather than assuming it.
+
+**An old store is REFUSED, not silently missing columns.** `CREATE TABLE IF NOT EXISTS` leaves an
+existing `corpus_chunk` untouched, so a store ingested before this change has no `parent_start`
+column and this build's `SELECT`s would fail deep inside `Retrieve`/`digestChunkTable` with a bare
+"no such column". `requireCurrentCorpusSchema` (store.go) already refused exactly this shape for
+`retrieval_text` (24INGEST-P3); extended it to check `parent_start`/`parent_end` too, same remedy
+(re-provision, not a migration — a parent span is synthesised, not data an old store carries
+anywhere to backfill from). **Consequence, not a defect:** the self-knowledge store built for the
+earlier "ship all of docs/" bundle work now needs rebuilding before the next Release build — expected
+and will happen naturally in Step 3's measurement / the final xcodebuild.
+
+**The digest covers it.** `digestChunkTable` (seal_corpus.go) folds `parent_start`/`parent_end` into
+the corpus's content digest, same as every other locator column — an attested corpus's digest has to
+cover every byte that decides what a citation points at, and the parent span now does.
+
+**Computation.** `_chunk`'s heading-tracking loop already maintains `heading_stack` (depth → heading
+text) for `retrieval_text`; added a parallel `heading_starts` (depth → heading's own offset) and a
+one-pass `_section_ends` pre-scan (heading start → the next heading's start at the same or shallower
+depth, or EOF) reusing `_chunk`'s own heading-detection regexes so the two can never disagree about
+what counts as a heading. A child's parent is the deepest active heading's span; a child under no
+heading is its own parent. `_bound_parent` clips to `_CHUNK_CHAR_LIMIT * 4` (18,000 chars) while
+sliding the window to guarantee the child stays inside it — the child is always ≤ 4,500 chars, so
+there is always room. Every table row shares its table's one parent span, computed once (Step 2's
+dedup needs this to not entail the same section once per row).
+
+**`_chunk`'s own contract did NOT change.** `gates/L2.4/g24i_deterministic_stages_test.go` calls
+`_chunk(text)` directly and unpacks exactly four values — a frozen, reviewer-owned probe. The new
+6-tuple shape lives under a new name, `_chunk_full`; `_chunk` is now a one-line 4-tuple view over it,
+so the gate's own contract is untouched rather than argued around. **Measured, not assumed:** ran
+every `gates/L2.4/mutants/*.sh` script against the tree before and after this change (17 mutants,
+apply + verify, then restored) — IDENTICAL results both times. Four were ALREADY failing to apply at
+the clean pre-Step-1 commit (`g-l24i-locator-is-a-byte-offset`, `g24b-drop-tag-at-write`,
+`g24g-byte-offset-locator`, `g24g-smear-locator-full-doc` — all four target string patterns from
+before `retrieval_text`/heading-attachment existed and have been stale since well before this
+session). Not fixed here — `gates/` is the reviewer's — flagged below.
+
+**Locator contract, verified two ways.** A direct Python check over `docs/05-REPO.md`'s 34 chunks:
+`text[start:end] == chunk_text` and `text[parent_start:parent_end]` non-empty and containing the
+child span, for all 34, zero failures. Then the REAL pipeline, `sh scripts/ingest.sh docs
+/tmp/step1-test.db`: 365 chunks written across all 10 shipped docs, every one carrying a non-trivial
+parent span (`parent_end > parent_start` for all 365). The `| Go | **1.26.4** |` row's parent
+resolves to the full `## 3. Toolchain` section (heading + header row + all five toolchain rows) —
+exactly the context Step 2 needs to test whether parent-entailment closes the gap the bundle-rebuild
+verification measured two commits ago.
+
+**New unit coverage.** `services/knowledge/store_test.go`'s `TestRetrieveCarriesParentLocator` proves
+`ParentLocator` travels through BOTH `Retrieve` SQL paths (FTS-matched and plain scan) — the two
+statements are maintained by hand, not generated, so both needed the column added and both needed a
+test that would notice if one were missed.
+
+**Acceptance, measured:** `gates/fts-cut`, `gates/grounding-support`, `gates/attribution-resolve`,
+`gates/citation-store`, `gates/entail-closure` all green (Step 2 will exercise them against the new
+grounding path; here they confirm the schema addition alone disturbs nothing). `gates/L2.4` green.
+Citations violations=0, G0.9 ok.
+
+**Flagged for the reviewer, not fixed:** four `gates/L2.4/mutants/*.sh` scripts fail to apply against
+current `ingestion/*.py`, independent of this session (confirmed at the pre-Step-1 commit via `git
+stash`) — their sed targets predate `retrieval_text`'s addition (24INGEST-P3) or an earlier
+`_chunk()` shape. `gates/L2.4`'s own test still passes (the mutants simply cannot certify their arm);
+listed by name above.
+
+---
+
 ### Step 2 — entail against the parent, cite the parent
 
 In the grounding path, for each admitted child, resolve its parent text and pass THAT to

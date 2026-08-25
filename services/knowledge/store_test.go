@@ -202,6 +202,49 @@ func TestRetrieveDropsEmptyProvenance(t *testing.T) {
 	}
 }
 
+// Parent-child chunking arc, Step 1: parent_start/parent_end travel from corpus_chunk to Chunk.ParentLocator
+// exactly as loc_start/loc_end already travel to Chunk.Locator — same columns, same scan shape, same
+// first-seen-source scalar-span simplification.
+func TestRetrieveCarriesParentLocator(t *testing.T) {
+	s := mk(t)
+	ctx := context.Background()
+	res, err := s.db.ExecContext(ctx,
+		`INSERT INTO corpus_chunk (id, doc_id, text, retrieval_text, provenance, loc_start, loc_end, parent_start, parent_end)
+		 VALUES ('c1', 'd1', 'the quick brown fox', 'the quick brown fox', 'doc-d1#0', 10, 29, 0, 120)`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// corpus_fts is EXTERNAL-content (content='corpus_chunk'): an insert into corpus_chunk does not
+	// populate it — the real writer (ingestion/corpus.py) inserts both explicitly, and this hand-seeded
+	// test must too or the Text-matched query path below finds nothing.
+	rowID, err := res.LastInsertId()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.db.ExecContext(ctx,
+		`INSERT INTO corpus_fts (rowid, retrieval_text) VALUES (?, 'the quick brown fox')`, rowID); err != nil {
+		t.Fatal(err)
+	}
+	got, err := s.Retrieve(ctx, RetrieveQuery{Text: "brown", TopK: 5})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 1 {
+		t.Fatalf("want 1 chunk, got %d", len(got))
+	}
+	if got[0].ParentLocator.Start != 0 || got[0].ParentLocator.End != 120 {
+		t.Fatalf("ParentLocator = %+v, want {Start:0 End:120}", got[0].ParentLocator)
+	}
+	// The plain (no Text) scan path uses a separate SQL statement — both must carry the column.
+	all, err := s.Retrieve(ctx, RetrieveQuery{TopK: 5})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(all) != 1 || all[0].ParentLocator.End != 120 {
+		t.Fatalf("plain-scan Retrieve did not carry ParentLocator: %+v", all)
+	}
+}
+
 func TestRetrieveBounds(t *testing.T) {
 	if _, err := mk(t).Retrieve(context.Background(), RetrieveQuery{Text: "x", TopK: 0}); err == nil {
 		t.Fatal("Retrieve accepted TopK 0")

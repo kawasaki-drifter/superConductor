@@ -202,13 +202,16 @@ def _cut_on(text: str, spans: list[tuple[int, int]], seps: list[tuple[int, int]]
     return [(a, b) for a, b in ((_trim_span(text, lo, hi)) for lo, hi in out) if b > a]
 
 
-def _split_oversized(text: str, abs_start: int, retrieval_prefix: str) -> list[tuple[str, str, int, int]]:
+def _split_oversized(text: str, abs_start: int, retrieval_prefix: str,
+                      parent_span: tuple[int, int]) -> list[tuple[str, str, int, int, int, int]]:
     """Split a paragraph over _CHUNK_CHAR_LIMIT: sentence boundaries, then line boundaries, then a hard cut.
 
-    Returns (chunk_text, retrieval_text, start, end) 4-tuples in the same shape as _chunk, with offsets
-    ABSOLUTE in the source document (abs_start is this paragraph's offset there). retrieval_prefix
-    (24INGEST-P3, the heading path and, for a table row, its header row) is prepended to EVERY sub-chunk's
-    retrieval_text — each piece is still "inside" the same section/row after the cut.
+    Returns (chunk_text, retrieval_text, start, end, parent_start, parent_end) 6-tuples in the same shape
+    as _chunk, with offsets ABSOLUTE in the source document (abs_start is this paragraph's offset there).
+    retrieval_prefix (24INGEST-P3, the heading path and, for a table row, its header row) is prepended to
+    EVERY sub-chunk's retrieval_text — each piece is still "inside" the same section/row after the cut.
+    parent_span (parent-child chunking arc, Step 1) is the SAME enclosing-section span for every sub-chunk
+    this call produces — splitting one oversized paragraph does not change which section it lives in.
 
     EVERY CHUNK IS A VERBATIM SLICE OF THE SOURCE AND THE SPAN IS COMPUTED FROM INDICES, NEVER BY
     REBUILDING THE TEXT. That is the whole of docs/02 L2.4 field 2 — the locator must "cite INSIDE a
@@ -241,9 +244,10 @@ def _split_oversized(text: str, abs_start: int, retrieval_prefix: str) -> list[t
         a, b = _trim_span(text, lo, hi)
         if b > a:
             hard.append((a, b))
+    p_start, p_end = parent_span
     return [
         (text[a:b], (retrieval_prefix + "\n" + text[a:b]) if retrieval_prefix else text[a:b],
-         abs_start + a, abs_start + b)
+         abs_start + a, abs_start + b, p_start, p_end)
         for a, b in hard
     ]
 
@@ -271,8 +275,58 @@ def _heading_depth(heading: str) -> int:
 _TABLE_ROW_RE = re.compile(r"^\s*\|")
 _TABLE_SEP_RE = re.compile(r"^\|?[\s:|-]+\|?$")
 
+# Parent-child chunking arc, Step 1. A parent is the enclosing SECTION — a LARGER VERBATIM SPAN, not a
+# synthesis, so source[parent_start:parent_end] == the parent text by construction, the same locator
+# contract every child span already satisfies. Bounded at 4x the child ceiling so one enormous section
+# (or a document with no headings at all) cannot become a parent the embedder or the NLI model cannot
+# process — the NLI model's own 512-token window is measured separately (Step 2), this is a coarse
+# character backstop, not that measurement.
+_PARENT_CHAR_LIMIT = _CHUNK_CHAR_LIMIT * 4
 
-def _table_data_rows(text: str, abs_start: int, table_text: str, heading_path: str) -> list[tuple[str, str, int, int]]:
+
+def _section_ends(text: str) -> dict[int, int]:
+    """Pre-pass over text: map each heading's start offset to its SECTION'S END — the start of the next
+    heading at the same or shallower depth, or len(text) if none. Reuses _chunk's own heading detection
+    (_HEADING_RE, _HEADING_MAX_CHARS, _heading_depth) so a position is a heading here iff _chunk treats it
+    as one; the two must agree or a chunk's parent could be computed against a boundary _chunk itself does
+    not observe."""
+    headings: list[tuple[int, int]] = []  # (start, depth), document order
+    cursor = 0
+    for part in re.split(r"\n\s*\n", text):
+        stripped = part.strip()
+        if not stripped:
+            continue
+        start = text.index(stripped, cursor)
+        cursor = start + len(stripped)
+        if _HEADING_RE.match(stripped) and len(stripped) <= _HEADING_MAX_CHARS:
+            headings.append((start, _heading_depth(stripped)))
+    ends: dict[int, int] = {}
+    for i, (hs, hd) in enumerate(headings):
+        end = len(text)
+        for hs2, hd2 in headings[i + 1:]:
+            if hd2 <= hd:
+                end = hs2
+                break
+        ends[hs] = end
+    return ends
+
+
+def _bound_parent(child_start: int, child_end: int, parent_start: int, parent_end: int) -> tuple[int, int]:
+    """Clip an over-long parent span to _PARENT_CHAR_LIMIT while keeping the child's own span INSIDE it —
+    a parent that excluded the child it is the parent of would be a contradiction in terms. Slides the
+    window forward from parent_start only as far as the child requires (child length is always well under
+    the limit — it is bounded at _CHUNK_CHAR_LIMIT elsewhere — so this always has room)."""
+    if parent_end - parent_start <= _PARENT_CHAR_LIMIT:
+        return parent_start, parent_end
+    window_end = min(parent_end, parent_start + _PARENT_CHAR_LIMIT)
+    if child_end > window_end:
+        window_end = min(parent_end, child_end)
+    window_start = max(parent_start, window_end - _PARENT_CHAR_LIMIT)
+    return window_start, window_end
+
+
+def _table_data_rows(text: str, abs_start: int, table_text: str, heading_path: str,
+                      parent_span: tuple[int, int]) -> list[tuple[str, str, int, int, int, int]]:
     """table_text is one markdown table paragraph (text[abs_start:abs_start+len(table_text)]), one row per
     physical line — the convention every table in this corpus uses. Row 0 is the header; row 1 is the
     `|---|---|` separator, if present. Neither is emitted as a chunk of its own — both carry no fact, they
@@ -280,7 +334,9 @@ def _table_data_rows(text: str, abs_start: int, table_text: str, heading_path: s
     verbatim span (still text[start:end], so 24INGEST-P1 holds — row splitting happens BEFORE the size
     bound, same as heading attachment), and its retrieval_text is heading_path + the header row + the row
     itself. A table with no data rows (header/separator only, or malformed) emits nothing rather than
-    guessing at one."""
+    guessing at one. parent_span (parent-child chunking arc, Step 1) is the section enclosing this WHOLE
+    table — every row of one table shares one parent, entailed and cited once (Step 2's dedup), not once
+    per row."""
     lines = table_text.split("\n")
     header_row = lines[0].strip()
     data_start_idx = 1
@@ -288,7 +344,7 @@ def _table_data_rows(text: str, abs_start: int, table_text: str, heading_path: s
         data_start_idx = 2
     retrieval_prefix = (heading_path + "\n" + header_row) if heading_path else header_row
 
-    out: list[tuple[str, str, int, int]] = []
+    out: list[tuple[str, str, int, int, int, int]] = []
     cursor = abs_start
     for i, line in enumerate(lines):
         raw_start = cursor
@@ -300,18 +356,30 @@ def _table_data_rows(text: str, abs_start: int, table_text: str, heading_path: s
         if end <= start:
             continue  # a blank internal line — no fact to chunk
         row_text = text[start:end]
+        p_start, p_end = _bound_parent(start, end, *parent_span)
         if len(row_text) <= _CHUNK_CHAR_LIMIT:
-            out.append((row_text, retrieval_prefix + "\n" + row_text, start, end))
+            out.append((row_text, retrieval_prefix + "\n" + row_text, start, end, p_start, p_end))
         else:
-            out.extend(_split_oversized(row_text, start, retrieval_prefix))
+            out.extend(_split_oversized(row_text, start, retrieval_prefix, (p_start, p_end)))
     return out
 
 
 def _chunk(text: str) -> list[tuple[str, str, int, int]]:
+    """Backward-compatible 4-tuple view of _chunk_full, WITHOUT the parent span (parent-child chunking
+    arc, Step 1). Kept as its own name, not a shim inline at every call site, because gates/L2.4's own
+    frozen probe calls `_chunk` directly and unpacks exactly four values (`for chunk_text, retrieval_text,
+    start, end in _chunk(text)`) — gates/ is the reviewer's, so _chunk's contract does not change; the new
+    capability lives under a new name and ingest_dir (the only production caller) uses that one."""
+    return [(a, b, c, d) for a, b, c, d, _, _ in _chunk_full(text)]
+
+
+def _chunk_full(text: str) -> list[tuple[str, str, int, int, int, int]]:
     """Split a document into chunks on blank-line paragraph boundaries, returning each chunk's text, its
-    RETRIEVAL text, and its LOCATOR: a character-offset span [start, end) such that text[start:end] ==
-    chunk_text (docs/02 L2.4 field 2). Deterministic and topology-free; the semantic chunker (docs/01 §7)
-    is a LIVE refinement. Empty paragraphs are dropped.
+    RETRIEVAL text, its LOCATOR (a character-offset span [start, end) such that text[start:end] ==
+    chunk_text, docs/02 L2.4 field 2), and its PARENT span (parent-child chunking arc, Step 1) — a second,
+    LARGER character-offset span [parent_start, parent_end) such that text[parent_start:parent_end] is the
+    enclosing SECTION this chunk lives in. Deterministic and topology-free; the semantic chunker (docs/01
+    §7) is a LIVE refinement. Empty paragraphs are dropped.
 
     The span is computed by locating each stripped chunk in the ORIGINAL text from a monotonically advancing
     cursor — re.split consumes the blank-line separators, so the surviving chunk is a verbatim substring of
@@ -333,15 +401,34 @@ def _chunk(text: str) -> list[tuple[str, str, int, int]]:
     section's terms without those terms ever entering the citation, the model's context, or the
     entailment premise.
 
+    THE PARENT SPAN tracks heading_stack's DEEPEST entry alongside its OWN start offset (`heading_starts`,
+    parallel to `heading_stack`) and looks up that heading's section end in `section_ends` (the pre-pass
+    above) — so the parent is "from the enclosing heading through to the next heading of the same or
+    shallower depth", exactly the arc's Step 1 spec, and it is the SAME heading_stack the retrieval path
+    already trusts to describe "the current path of enclosing sections". A chunk under no heading at all is
+    its own parent: there is no enclosing section to widen into, and text[start:end] already satisfies the
+    parent locator contract trivially.
+
     A MARKDOWN TABLE paragraph (Step 2, 24INGEST-P3) is never emitted whole: _table_data_rows splits it
     into one chunk per data row, so a fact like `L5.6` sharing 1640 chars with five sibling rows is no
     longer diluted below BM25's notice. A held-back heading is dropped rather than merged into a table's
     first row — heading_stack already covers the table's findability, and a row's cited text must stay
-    exactly that row."""
-    out: list[tuple[str, str, int, int]] = []
+    exactly that row. Every row of one table gets the SAME parent span (computed once, before the rows)."""
+    out: list[tuple[str, str, int, int, int, int]] = []
     cursor = 0
     heading_start: int | None = None  # start of the earliest held-back heading in the current chain
     heading_stack: dict[int, str] = {}  # depth -> that depth's current heading text
+    heading_starts: dict[int, int] = {}  # depth -> that heading's own start offset, parallel to heading_stack
+    section_ends = _section_ends(text)  # heading start offset -> its section's end offset (pre-pass)
+
+    def parent_for(child_start: int, child_end: int) -> tuple[int, int]:
+        if not heading_stack:
+            return child_start, child_end
+        depth = max(heading_stack)
+        hs = heading_starts[depth]
+        he = section_ends.get(hs, len(text))
+        return _bound_parent(child_start, child_end, hs, he)
+
     for part in re.split(r"\n\s*\n", text):
         stripped = part.strip()
         if not stripped:
@@ -353,7 +440,9 @@ def _chunk(text: str) -> list[tuple[str, str, int, int]]:
             depth = _heading_depth(stripped)
             for deeper in [d for d in heading_stack if d > depth]:
                 del heading_stack[deeper]
+                del heading_starts[deeper]
             heading_stack[depth] = stripped
+            heading_starts[depth] = start
             if heading_start is None:
                 heading_start = start
             continue
@@ -363,22 +452,25 @@ def _chunk(text: str) -> list[tuple[str, str, int, int]]:
             # merging a held-back heading into a row's own cited text — that text must stay exactly the
             # row, nothing else (24INGEST-P1). heading_stack already has it; drop the merge span.
             heading_start = None
-            out.extend(_table_data_rows(text, start, stripped, heading_path))
+            table_parent = parent_for(start, start + len(stripped))
+            out.extend(_table_data_rows(text, start, stripped, heading_path, table_parent))
             continue
         if heading_start is not None:
             start = heading_start
             heading_start = None
         chunk_text = text[start:end]
+        parent_start, parent_end = parent_for(start, end)
         # A paragraph over the embed model's context aborts the ENTIRE corpus, fail-closed (24INGEST-P1),
         # so an oversized one is re-cut rather than emitted. Both branches keep the locator contract.
         if len(chunk_text) <= _CHUNK_CHAR_LIMIT:
             retrieval_text = (heading_path + "\n" + chunk_text) if heading_path else chunk_text
-            out.append((chunk_text, retrieval_text, start, end))
+            out.append((chunk_text, retrieval_text, start, end, parent_start, parent_end))
         else:
-            out.extend(_split_oversized(chunk_text, start, heading_path))
+            out.extend(_split_oversized(chunk_text, start, heading_path, (parent_start, parent_end)))
     if heading_start is not None:
         trailing = text[heading_start:cursor]
-        out.append((trailing, trailing, heading_start, cursor))
+        p_start, p_end = parent_for(heading_start, cursor)
+        out.append((trailing, trailing, heading_start, cursor, p_start, p_end))
     return out
 
 
@@ -439,7 +531,7 @@ def ingest_dir(corpus_dir: str, store_path: str) -> tuple[int, list[str]]:
         tag = screen.screen(text)                       # PER DOCUMENT: tag travels to every chunk of this doc
         doc_id = os.path.basename(path)
 
-        for chunk_text, retrieval_text, loc_start, loc_end in _chunk(text):
+        for chunk_text, retrieval_text, loc_start, loc_end, parent_start, parent_end in _chunk_full(text):
             h = hashlib.sha256(chunk_text.encode("utf-8")).hexdigest()
             if h in by_hash:
                 # Dedup: identical CONTENT collapses to one chunk (invariant (c)) — but this document is a
@@ -469,6 +561,11 @@ def ingest_dir(corpus_dir: str, store_path: str) -> tuple[int, list[str]]:
                 loc_start=loc_start,          # character-offset span into THIS source (docs/02 L2.4 field 2)
                 loc_end=loc_end,
                 loc_page=0,                    # text path: no pagination (LIVE OCR/Docling owns page anchors)
+                # The enclosing section's span (parent-child chunking arc, Step 1) — first-seen source
+                # only, the same scalar-span simplification loc_start/loc_end already make; a later
+                # identical chunk from a different document contributes provenance, not a competing parent.
+                parent_start=parent_start,
+                parent_end=parent_end,
                 ingest_id=ingest_id,           # this provisioning run's identity (field 3)
                 ingest_time=ingest_time,
                 # This chunk's first-seen source, with its own span (invariant (h); 24L24-F3C). Later

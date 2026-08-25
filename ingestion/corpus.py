@@ -33,6 +33,8 @@ CREATE TABLE IF NOT EXISTS corpus_chunk (
     loc_start      INTEGER NOT NULL DEFAULT 0,
     loc_end        INTEGER NOT NULL DEFAULT 0,
     loc_page       INTEGER NOT NULL DEFAULT 0,
+    parent_start   INTEGER NOT NULL DEFAULT 0,
+    parent_end     INTEGER NOT NULL DEFAULT 0,
     ingest_id      TEXT    NOT NULL DEFAULT '',
     ingest_time    TEXT    NOT NULL DEFAULT ''
 );
@@ -98,6 +100,11 @@ class ChunkRow:
     loc_start: int
     loc_end: int
     loc_page: int
+    # The enclosing SECTION's span (parent-child chunking arc, Step 1) — a LARGER character-offset span
+    # such that source[parent_start:parent_end] is verbatim, same locator contract as loc_start/loc_end.
+    # First-seen source only, the same scalar-span simplification loc_start/loc_end already make.
+    parent_start: int
+    parent_end: int
     ingest_id: str
     ingest_time: str
     # PER-SOURCE locators (invariant (h); 24L24-F3C). One SourceRef per contributing source named in
@@ -121,10 +128,11 @@ def write(store_path: str, rows: list[ChunkRow]) -> None:
             cur = conn.execute(
                 "INSERT INTO corpus_chunk "
                 "(id, doc_id, text, retrieval_text, provenance, injection_tag, "
-                " loc_start, loc_end, loc_page, ingest_id, ingest_time) "
-                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                " loc_start, loc_end, loc_page, parent_start, parent_end, ingest_id, ingest_time) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 (r.id, r.doc_id, r.text, r.retrieval_text, r.provenance, r.injection_tag,
-                 r.loc_start, r.loc_end, r.loc_page, r.ingest_id, r.ingest_time),
+                 r.loc_start, r.loc_end, r.loc_page, r.parent_start, r.parent_end,
+                 r.ingest_id, r.ingest_time),
             )
             # corpus_fts is an EXTERNAL-content FTS5 table (content='corpus_chunk'): inserts into corpus_chunk
             # do NOT populate it automatically. Retrieve joins corpus_fts.rowid = corpus_chunk.rowid, so the

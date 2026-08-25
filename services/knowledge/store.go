@@ -160,13 +160,14 @@ func Open(path string) (*Store, error) {
 	return s, nil
 }
 
-// requireCurrentCorpusSchema refuses a store provisioned before retrieval_text existed (24INGEST-P3),
-// rather than migrating it. CREATE TABLE IF NOT EXISTS leaves an existing corpus_chunk untouched — a
-// store ingested by an older build has no retrieval_text column, and its corpus_fts (from THIS build's
-// migrate(), which just ran) indexes a column that column-less rows can never populate correctly for.
-// Silently opening it would serve BM25 ranking over an index the corpus was never built for. The
-// remedy is re-provisioning, not a migration: retrieval_text is a synthesised heading-path prefix
-// (24INGEST-P3), not data an old store carries anywhere to backfill it from.
+// requireCurrentCorpusSchema refuses a store provisioned before retrieval_text existed (24INGEST-P3) or
+// before parent_start/parent_end existed (parent-child chunking arc, Step 1), rather than migrating it.
+// CREATE TABLE IF NOT EXISTS leaves an existing corpus_chunk untouched — a store ingested by an older
+// build is missing whichever of these columns postdates it, and this build's queries name them by column,
+// so opening it would fail deep inside Retrieve/digestChunkTable with a bare "no such column" instead of a
+// legible refusal naming the remedy. The remedy is re-provisioning, not a migration: retrieval_text is a
+// synthesised heading-path prefix and parent_start/parent_end are a synthesised section span — neither is
+// data an old store carries anywhere to backfill it from.
 func (s *Store) requireCurrentCorpusSchema() error {
 	// SELECT name FROM pragma_table_info(...), not `PRAGMA table_info(corpus_chunk)` scanned column-by-
 	// column: the latter's cid/notnull/pk columns are declared INTEGER, and gates/scan-destination G-CELL-a
@@ -180,23 +181,27 @@ func (s *Store) requireCurrentCorpusSchema() error {
 	}
 	defer func() { _ = rows.Close() }()
 
-	var hasRetrievalText bool
+	have := map[string]bool{}
 	for rows.Next() {
 		var name string
 		if err := rows.Scan(&name); err != nil {
 			return fmt.Errorf("knowledge: reading corpus_chunk's schema: %w", err)
 		}
-		if name == "retrieval_text" {
-			hasRetrievalText = true
-		}
+		have[name] = true
 	}
 	if err := rows.Err(); err != nil {
 		return fmt.Errorf("knowledge: reading corpus_chunk's schema: %w", err)
 	}
-	if !hasRetrievalText {
+	if !have["retrieval_text"] {
 		return fmt.Errorf("knowledge: this store was provisioned before retrieval_text (24INGEST-P3) — " +
 			"its corpus_fts index predates the column BM25 now searches. Re-provision the corpus to bring " +
 			"it up to the current schema; this store is refused rather than migrated")
+	}
+	if !have["parent_start"] || !have["parent_end"] {
+		return fmt.Errorf("knowledge: this store was provisioned before parent_start/parent_end existed " +
+			"(parent-child chunking arc, Step 1) — the veto now entails against the parent span these " +
+			"columns carry. Re-provision the corpus to bring it up to the current schema; this store is " +
+			"refused rather than migrated")
 	}
 	return nil
 }
@@ -433,6 +438,8 @@ CREATE TABLE IF NOT EXISTS corpus_chunk (
 	loc_start      INTEGER NOT NULL DEFAULT 0,
 	loc_end        INTEGER NOT NULL DEFAULT 0,
 	loc_page       INTEGER NOT NULL DEFAULT 0,
+	parent_start   INTEGER NOT NULL DEFAULT 0,
+	parent_end     INTEGER NOT NULL DEFAULT 0,
 	ingest_id      TEXT    NOT NULL DEFAULT '',
 	ingest_time    TEXT    NOT NULL DEFAULT ''
 );
@@ -836,7 +843,8 @@ func (s *Store) retrieveCorpus(ctx context.Context, q RetrieveQuery) ([]Chunk, e
 	if strings.TrimSpace(q.Text) != "" {
 		rows, err = s.db.QueryContext(ctx,
 			`SELECT c.id, c.doc_id, c.text, c.provenance, c.injection_tag,
-			        c.loc_start, c.loc_end, c.loc_page, c.ingest_id, c.ingest_time
+			        c.loc_start, c.loc_end, c.loc_page, c.parent_start, c.parent_end,
+			        c.ingest_id, c.ingest_time
 			   FROM corpus_fts f JOIN corpus_chunk c ON c.rowid = f.rowid
 			  WHERE corpus_fts MATCH ? AND c.provenance <> ''
 			  ORDER BY bm25(corpus_fts) LIMIT ?`,
@@ -844,7 +852,8 @@ func (s *Store) retrieveCorpus(ctx context.Context, q RetrieveQuery) ([]Chunk, e
 	} else {
 		rows, err = s.db.QueryContext(ctx,
 			`SELECT id, doc_id, text, provenance, injection_tag,
-			        loc_start, loc_end, loc_page, ingest_id, ingest_time
+			        loc_start, loc_end, loc_page, parent_start, parent_end,
+			        ingest_id, ingest_time
 			   FROM corpus_chunk WHERE provenance <> '' ORDER BY id LIMIT ?`,
 			q.TopK)
 	}
@@ -856,19 +865,20 @@ func (s *Store) retrieveCorpus(ctx context.Context, q RetrieveQuery) ([]Chunk, e
 	var out []Chunk
 	for rows.Next() {
 		var c Chunk
-		// The three locator columns are scanned through intCell, not into the int fields directly: a scan
+		// The locator columns are scanned through intCell, not into the int fields directly: a scan
 		// destination of a type the exam has not MEASURED clean is one database/sql may compose the CELL
 		// into an error about, which is the whole mechanism of 24SPILL-P7 (see intCell — and note that
 		// "is a sql.Scanner" is NOT the test; four of the standard library's own are on the leaking side).
 		// This frame is the
 		// one that has no withholding at all — it fails BEFORE chunkSources is ever called, so
 		// corpusReadError cannot help it.
-		var start, end, page intCell
+		var start, end, page, parentStart, parentEnd intCell
 		if err := rows.Scan(&c.ID, &c.DocID, &c.Text, &c.Provenance, &c.InjectionTag,
-			&start, &end, &page, &c.IngestID, &c.IngestTime); err != nil {
+			&start, &end, &page, &parentStart, &parentEnd, &c.IngestID, &c.IngestTime); err != nil {
 			return nil, fmt.Errorf("knowledge: retrieve scan: %w", err)
 		}
 		c.Locator.Start, c.Locator.End, c.Locator.Page = int(start), int(end), int(page)
+		c.ParentLocator.Start, c.ParentLocator.End = int(parentStart), int(parentEnd)
 		if c.Provenance == "" {
 			// Unreachable given the SQL filter, but the invariant is too important to leave implicit:
 			// a chunk with no provenance never leaves Retrieve, full stop.
@@ -1156,8 +1166,13 @@ type Chunk struct {
 	Provenance   string
 	InjectionTag string
 	Locator      Locator // the DocID (first-seen) source's span — one scalar span (docs/02 L2.4 field 2; g24g)
-	IngestID     string  // provisioning-run id that admitted this chunk (field 3)
-	IngestTime   string  // RFC3339 UTC timestamp of admission              (field 3)
+	// ParentLocator is the enclosing SECTION's span (parent-child chunking arc, Step 1) — a LARGER
+	// character-offset span such that source[ParentLocator.Start:ParentLocator.End] is verbatim, the
+	// same locator contract Locator already satisfies. .Page is unused (always 0): a parent is a text
+	// span, never a paginated anchor. First-seen source only, same scalar-span simplification as Locator.
+	ParentLocator Locator
+	IngestID      string // provisioning-run id that admitted this chunk (field 3)
+	IngestTime    string // RFC3339 UTC timestamp of admission              (field 3)
 	// Sources is the PER-SOURCE locator (docs/02 L2.4 invariant (h); 24L24-F3C). chunk↔provenance is
 	// many-to-many (24L24-F1): a deduped chunk names N sources, and the same content sits at a DIFFERENT
 	// offset in each — so each contributing source carries its OWN span. Slicing every named source at its

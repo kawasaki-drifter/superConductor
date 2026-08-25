@@ -26,6 +26,30 @@ sh scripts/citations.sh --check       # must print violations=0
 CGO_ENABLED=1 go test -tags gate -count=1 -run TestG09 ./gates/D0/   # must pass
 ```
 
+### The bundle build is NOT covered by the checks above
+
+`citations.sh` and `TestG09` do not touch Xcode, and `go build ./...` does not build the `.app`.
+**Any change touching bundle layout, entitlements, signing, embedded payload, or the Swift targets
+must be verified with a real build before it is called done:**
+
+```bash
+xcodebuild -project superConductor.xcodeproj -scheme superConductor -configuration Release 2>&1 | tail -2
+```
+
+It must print `** BUILD SUCCEEDED **`. Read the tail — a CodeSign failure appears as `(2 failures)`
+with `** BUILD FAILED **`, and the useful line is often hundreds of lines up:
+
+```bash
+xcodebuild ... 2>&1 | grep -B4 -A8 "error\|failed" | tail -30
+```
+
+MEASURED 2026-08-25: `main` sat un-buildable across several commits because
+`self-knowledge.db` was placed in `Contents/MacOS`. That directory is a CODE directory — codesign
+requires every file in it to be signable as code — so the outer CodeSign step failed the whole
+bundle with *"code object is not signed at all"*. Citations were 0, G0.9 was green, and the Go tests
+passed the entire time. **Non-code payload belongs in `Contents/Resources`**, which CodeSign seals
+into `CodeResources` by digest: still tamper-evident, without pretending to be a Mach-O.
+
 After editing OPEN-FINDINGS.md:
 ```bash
 cp OPEN-FINDINGS.md /tmp/bak

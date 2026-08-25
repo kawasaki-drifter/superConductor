@@ -3745,3 +3745,151 @@ Also flagged, not owed as a gate: `gates/provision` `G-PROV-a`'s `countCorpusChu
 `corpus.db` that the per-ingest unique-filename fix retired — see the DONE entry above. The gate's own
 INTENT (fail-closed wiring, token gate, refusal-does-not-disturb-staging) was reproduced by hand and
 holds; only the fixture's path constant is stale.
+
+---
+
+## ARC — Parent-child chunking: ground syntheses without loosening the veto
+
+**Researched 2026-08-25.** Both remaining grounding failures are known RAG failure modes with
+established fixes, and one of them superConductor has already half-built without knowing it.
+
+---
+
+### The two failures, named
+
+**(1) Retrieval misses a chunk that holds the answer.** Measured repeatedly this week: the Go
+version buried in a table row (24INGEST-P3), section headings orphaned from their bodies
+(24INGEST-P2), `"golang"` failing where `"Go"` succeeds (24RETR-P1).
+
+**(2) A claim the corpus supports is refused because no SINGLE chunk states it.** Measured on the
+shipped appliance: *"What is every verb response?"* and *"What is L5.6?"* both return `ungrounded`
+with substantively correct answers. The model composes across several chunks; `ChunkBacksClaim`
+evaluates the claim against ONE chunk; no chunk entails the composite; the veto refuses. **The veto
+is right** — admitting it would be admitting a claim assembled from adjacency, which is what
+24GROUND-P28 and `gates/attribution-resolve` exist to prevent.
+
+Failure (2) is now the dominant one, and no amount of retrieval tuning touches it.
+
+---
+
+### What the field does about each
+
+**Contextual Retrieval** (Anthropic, Sept 2024) — prepend chunk-situating context BEFORE indexing,
+keep the original chunk for display and use. Reported ~49% reduction in retrieval failures, ~67%
+with reranking. **superConductor already has the mechanism**: `retrieval_text` (24INGEST-P3) is
+exactly the "index this, but cite that" split, currently populated with the heading path. The
+industry arrived at the same shape for the same reason.
+
+**Parent-document retrieval** (a.k.a. small-to-big, hierarchical, auto-merging; LangChain's
+`ParentDocumentRetriever`, LlamaIndex's recursive retriever) — **index small, generate from big**.
+Small chunks are sharp for retrieval because the embedding represents one focused idea; large chunks
+are what an answer actually needs. Typical shape: ~200-token children under ~1500-token parents.
+Reported 15-30% accuracy gains on queries needing broad context.
+
+That second one is the fix for failure (2), and it needs one adaptation for this product.
+
+---
+
+### The adaptation that matters here
+
+Standard parent-document retrieval gives the LLM the parent. **This appliance must also give the
+VETO the parent** — because here the premise the entailment runs against IS the chunk, and that is
+the thing making composite claims unprovable.
+
+So: **retrieve on children, entail against the parent, cite the parent.**
+
+Citing the parent is not a weakening — it is the honest half. If the parent is what entails the
+claim, the parent is what the operator must be shown; citing a child row that does not state the
+claim would be exactly 24GROUND-P28's laundering in a new costume.
+
+**Every existing invariant survives, and that is why this fits:**
+
+| invariant | how it holds |
+|---|---|
+| `source[start:end] == text` (24INGEST-P1) | a parent is a LARGER verbatim span, not a synthesis — locators still exact |
+| citation is a verbatim source span | unchanged; the span is just bigger |
+| veto premise is real corpus text | unchanged; still `text`, never `retrieval_text` |
+| `envelope.Class` closed set | untouched |
+| store tagging (`gates/citation-store`) | parent carries the same `Store` as its children |
+
+---
+
+### Step 1 — parent spans at ingest
+
+`_chunk()` already produces children (paragraphs, table rows, split oversized blocks). Add a parent
+span per child: **the enclosing section** — from its heading through to the next heading of the same
+or shallower depth, bounded by `_CHUNK_CHAR_LIMIT * 4` so one enormous section cannot become a
+parent the embedder or the NLI model cannot process.
+
+Schema: add `parent_start`, `parent_end` to `corpus_chunk`. **Offsets, not text** — the parent is
+`source[parent_start:parent_end]`, so it is verbatim by construction and costs no duplicate storage.
+A child that IS its own parent (a standalone paragraph under no heading) stores its own span.
+
+The schema is declared in two places and they must stay byte-identical — see 24CORPUS-P1, which is
+exactly this trap.
+
+---
+
+### Step 2 — entail against the parent, cite the parent
+
+In the grounding path, for each admitted child, resolve its parent text and pass THAT to
+`grounding.ChunkBacksClaim`. On success, the citation names the parent.
+
+**Keep the child's span as a focus hint** on the citation. The operator gets the section that
+entails the claim AND the row that matched — strictly more information than today, and it preserves
+the precision that 24INGEST-P3's row-splitting bought.
+
+**Do not merge parents.** If three children share a parent, entail once against that parent, cite it
+once. Sending the same section three times is the deduplication every production implementation
+mentions, and here it would also triple the NLI cost.
+
+**Measure the cost.** The NLI premise gets ~4-8x longer. `cross-encoder/nli-deberta-v3-small` has a
+512-token window — a parent that exceeds it will be TRUNCATED, silently, and a truncated premise
+that drops the sentence entailing the claim produces a WRONG refusal that looks identical to a right
+one. Report the truncation rate over `docs/`. If it is non-trivial, the parent bound must come down
+or the premise must be the child plus a window rather than the whole section.
+
+---
+
+### Step 3 — measure, on the questions that fail today
+
+Before/after, on the shipped self-knowledge store:
+
+- *"What is every verb response?"* — currently `ungrounded`, answer spans several `07-APP-API.md` chunks
+- *"What is L5.6?"* — currently `ungrounded`, answer spans `02-DELIVERABLES.md` rows
+- *"What happens when Zeroize is triggered?"* — currently `ungrounded`
+- *"What does the COMPUTE verb do?"* — currently `MEASURED`, **must not regress**
+- *"What is the Go version?"* — will be answerable once all of `docs/` ships (docs/00 §6 correction)
+
+Report grounded/refused for each, plus the parent-truncation rate and NLI latency delta.
+
+**A wrong-direction result is a real result.** If parent-entailment starts admitting claims the
+corpus does not support, say so and stop — that is the veto loosening, which is worse than the
+refusals it fixes.
+
+---
+
+### Deliberately NOT in this arc
+
+**LLM-generated per-chunk context** (Contextual Retrieval's other half). It would help failure (1),
+but it means running the reasoning model over every chunk at provision time — slow on an air-gapped
+box — and, more importantly, it puts **model-authored text into the retrieval surface**. That is
+safe ONLY while it stays in `retrieval_text` and never touches `text`, because `text` is both the
+citation and the veto premise. The existing split makes it possible; it is a separate arc with its
+own measurement, and it must not be smuggled in here.
+
+**Dense retrieval** (24RETR-P1) is also separate. Note the research is explicit that contextual
+embeddings and contextual BM25 should ship together — worth remembering when that arc runs.
+
+---
+
+### Acceptance
+
+- Every chunk still satisfies `source[start:end] == text`, and every parent span likewise.
+- `gates/fts-cut`, `gates/grounding-support`, `gates/attribution-resolve`,
+  `gates/citation-store`, `gates/entail-closure` all green.
+- At least two of the three currently-ungrounded questions ground, citing a parent span.
+- `"What does the COMPUTE verb do?"` still grounds.
+- Parent-truncation rate reported. NLI latency delta reported.
+- `xcodebuild ... -configuration Release` prints `** BUILD SUCCEEDED **` (CLAUDE.md).
+- Citations violations=0, G0.9 ok. Commit each step separately.

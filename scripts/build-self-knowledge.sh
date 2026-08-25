@@ -33,11 +33,25 @@ root="$(cd "$(dirname "$0")/.." && pwd)"
 endpoint="${SC_OLLAMA_ENDPOINT:-http://127.0.0.1:11434/v1}"
 model="${SCD_EMBED_MODEL:-nomic-embed-text}"
 
-# Operator-facing docs only (docs/00 §6 2026-08-25 row). Order is not meaningful.
+# ALL of docs/, plus README (docs/00 §6, 2026-08-25 CORRECTION row). Order is not meaningful.
+#
+# An earlier list shipped six of nine, excluding 03-METHOD/04-ANTIPATTERNS/06-AUDIT as "build
+# discipline, not operator knowledge". That split made the appliance an expert on PART of itself and
+# the boundary was arbitrary — it is not knowable in advance which question an operator asks about
+# their own box. Measured immediately: "What version of Go does superConductor use?" returned
+# ungrounded because 05-REPO.md, which states it, was not in the store. The box refused a question
+# about itself that its own repository answers.
+#
+# The cost of shipping everything is a few hundred chunks in a ~1.5 MB store, and the two-store split
+# already keeps appliance documentation out of a mission answer's citations.
 docs=(
   "docs/00-PRODUCT.md"
   "docs/01-ARCHITECTURE.md"
   "docs/02-DELIVERABLES.md"
+  "docs/03-METHOD.md"
+  "docs/04-ANTIPATTERNS.md"
+  "docs/05-REPO.md"
+  "docs/06-AUDIT.md"
   "docs/07-APP-API.md"
   "docs/08-MODEL-BOUNDARY.md"
   "README.md"

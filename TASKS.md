@@ -5312,6 +5312,60 @@ Report the four before touching anything. **If a table case already attributes, 
 
 ---
 
+### DONE 2026-08-27 — Step 1: four cases, measured against the real specialist, before any fix
+
+**Method.** A throwaway `_test.go` probe inside `cmd/scd` (never committed, deleted after use — same
+discipline as every scratch harness this session), because `attributeOne` is unexported and the
+cleanest way to drive it directly is from inside its own package. It never reads any of `verbEngine`'s
+fields, so `(&verbEngine{}).attributeOne(...)` on a zero-value receiver is enough. The completer is a
+small local type hitting Ollama's chat endpoint directly (same model tag, `olmo3-instruct:7b`, same
+temperature 0) — functionally identical to `services/inference.ollamaModel.Complete`, which
+`attributeOne` reaches only through the `completer` structural interface anyway. The corpus is the
+REAL, currently-shipped `self-knowledge.db` (`/Applications/superConductor.app/Contents/Resources`,
+built with this session's items 1-3 already in it), opened read-only via `knowledge.Open`; admitted
+sets come from the REAL `Store.Retrieve` at `selfKnowledgeBudget` (5), not a hand-picked list. The
+entailer is the real specialist (`services/entail.Client`, the corrected 512-token artifacts). Ran
+three times, `-count=1` each time (Go's test cache would otherwise silently reuse the first run's
+result) — identical output every time.
+
+**One substitution, disclosed:** the arc names the mission corpus's `L16A2` row as the second table
+control, but that PDF corpus (the operator's own real-world documents) is not available in this
+environment — it was never part of this repository. Substituted a second REAL table row from the same
+shipped self-knowledge store (`05-REPO.md`'s `## 3. Toolchain` table, the `Python` row) — same
+corpus family the arc's own first control uses, same bare-row shape, and confirmed independently (not
+assumed) to be a genuine, currently-failing control by the same rule the arc states: a first attempt
+using the natural question phrasing didn't even RETRIEVE the Python row into the top 5 (a retrieval
+miss, not the attribution defect being tested — the wrong failure for this control), so the query was
+retargeted until the row retrieved at rank 1, isolating attribution as the only thing left to fail.
+
+**The four cases, measured:**
+
+| case | query | claim | retrieval | attribution | veto |
+|---|---|---|---|---|---|
+| `go-version-table` | *"What is the Go version?"* | *"Go version is 1.26.4."* | Go row admitted, **rank 5 of 5** (right at the budget edge) | **NONE — fails** | (not reached) |
+| `python-version-table` | retargeted to retrieve the row (see above) | *"superConductor uses Python 3.11."* | Python row admitted, **rank 1 of 5** | **NONE — fails** | (not reached) |
+| `prose-control` | *"What is every verb response?"* | *"Every verb response is formatted as an 'api/envelope.Envelope' (or an array of 'grounding.Claim's inside it)."* | prose chunk admitted, rank 1 of 5 | **attributes correctly** | **backs** |
+| `none-control` | *"What is the Go version?"* (same admitted set as case 1) | *"The Go version is 3.11."* (Python's number, wrong entity — a real recombination fabrication, not invented for this test) | same 5 chunks, including the true Go row | **NONE — correctly refuses** | (not reached) |
+
+**Both table cases are genuine controls, neither already attributes** — the requirement to replace
+one if it already worked did not fire. The prose control confirms attribution still works normally
+today (the baseline Step 3 must not regress). The NONE control confirms `attributeOne` does NOT
+currently launder a plausible-sounding wrong-entity claim onto the true row sitting right next to it
+in the SAME admitted set — this is the exact regression direction Step 3 must re-check after Step 2's
+richer text lands, since a richer surface is what could make a false claim start reading as supported.
+
+**Report to the reviewer, so the gate can be written from real text:** the two table cases above
+(`go-version-table`, `python-version-table`) are the recommended positive fixtures; the NONE case
+(Python's number asserted of Go, against an admitted set containing the real Go row) is the
+recommended adversarial fixture, since it is already a real recombination shape and already measured
+refusing correctly today — a gate on it would catch exactly the regression direction this arc warns
+against hardest.
+
+`gates/attribution-resolve` green (untouched — this step reads production code, writes nothing).
+Citations violations=0, G0.9 ok. No code changed. Step 2 has not started.
+
+---
+
 ### Step 2 — give attribution the chunk's `retrieval_text`
 
 `retrieval_text` already exists per chunk (24INGEST-P3) and already carries the heading path and the

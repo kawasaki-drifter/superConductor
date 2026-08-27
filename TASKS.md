@@ -4699,6 +4699,168 @@ ends with a guard that admits P30 once more.
 
 ---
 
+### DONE 2026-08-27 — Step 2 + 3: the guard was built, measured, and STOPPED before shipping
+
+**Built exactly to the specified shape.** `entityGuard(sentence, claim)` added at the same call
+position as `numericGuard`/`denialGuard` inside `sentenceBacks`, same posture (a deterministic
+precondition; false refuses without asking the Entailer; true passes through unchanged). Entity
+extraction is capitalisation-based (`extractEntityWords`): ALL-CAPS (`ASK`, `COMPUTE`) or a capital
+beyond the word's own first letter (`ModelProvider`, `router.New`) is trusted unconditionally; an
+ordinary Title-case word is checked against a closed `entityStopwords` list (articles, pronouns,
+demonstratives) before being trusted, which resolves both named hard parts: a pronoun ("It executes…")
+extracts no entity and passes the guard untouched, and surface variation is handled by matching
+case-insensitively as a substring (`"the COMPUTE verb"`, `"COMPUTE"`, `"compute"` all satisfy a claim
+naming `"COMPUTE"`). Full diff kept for the record, not merged — reproduced at the bottom of this
+entry.
+
+**The three controls, re-measured with the guard wired in:**
+
+| control | before | after |
+|---|---|---|
+| `ask-compute` | ADMITTED | **REFUSED** — fixed |
+| `docling-whisper` | ADMITTED | **still ADMITTED** |
+| `router-provider` | ADMITTED | **REFUSED** — fixed |
+
+`docling-whisper` staying admitted is not a bug in the implementation — it is the disclosed limit
+Step 1's own report named: `ChunkBacksClaim` calls this guard PER FRAGMENT (the same sentence/line
+unit `numericGuard`/`denialGuard` already operate on), and the fragment that entails this claim
+literally contains BOTH `Docling` and `Whisper`, each in its correct role. A presence check finds both
+present and passes; nothing short of identifying which entity a specific PREDICATE attaches to would
+catch it, and that is a different, harder mechanism than this arc specifies. **2 of 3 controls fixed,
+1 structurally out of scope for this guard's shape** — not 3 of 3, and not silently rounded up.
+
+**The regression measurement is why this stops here.** Re-ran real, previously-grounding claims — the
+exact text from live model output where available, real corpus premises throughout — through the
+guard-augmented veto:
+
+| claim (real corpus premise) | before | after | root cause |
+|---|---|---|---|
+| *"Every verb response is formatted as an 'api/envelope.Envelope' (or an array of 'grounding.Claim's inside it)."* | grounded | **REFUSED** | The claim's own apostrophe (`Claim's`) vs. the premise's markdown backtick (`` `Claim`s``) — a literal punctuation mismatch between the model's own quoting style and the corpus's, on an entity that IS genuinely present in every real sense. |
+| L5.6 (live trial 1 phrasing: *"…independent of the HTTP API or the main agent's HTTP layer…"*) | grounded (some trials) | **REFUSED** | `HTTP` and `API` are the model's own incidental descriptive vocabulary, not central to the claim's truth, and never appear in the L5.6 table row (which is about the recovery shell's UX, not any API) — swept in as "entities" by the same capitalisation rule that correctly catches `ASK`. |
+| COMPUTE (live trial phrasing) | grounded | **REFUSED** | **The structural one.** `COMPUTE` is named ONCE, in the premise's opening fragment ("the COMPUTE verb (the escape hatch)"); the fragment that actually entails the claim's content ("the model generates code → runs in the sandbox → …") never repeats the word — ordinary topic continuity, not a defect in the writing. A per-fragment presence check assumes an entity is stated everywhere it is relevant, which numbers and denial-markers are (both are always co-located with the clause they modify) but a subject's NAME is not: natural prose names its topic once and continues by implication. |
+| *"L2.3 uses an SE-wrapped DEK."* | grounded | **REFUSED** | Same structural cause as COMPUTE: `L2.3`/`SE-wrapped`/`DEK` are named in the chunk's opening clause; the fragment that actually states the GATE behaviour does not repeat them. |
+| *"citation_stores distinguishes…"* | already refused (child alone; needs the parent fallback) | unchanged | Not a regression — verified against the pre-`entityGuard` binary (`git stash`) that this was ALREADY false; zero entities are even extracted from this claim, so the new guard cannot be the cause. |
+| *"The Go version is 1.26.4."* | grounded | grounded | Unaffected — single short premise, entity present, no multi-sentence structure to expose the structural problem. |
+
+**4 of 5 meaningful tests regress.** Three distinct root causes, only one of which is a shallow
+tokenisation artifact (the apostrophe/backtick mismatch); the other two are not tunable parameters —
+one is "the model's own incidental vocabulary gets swept in as a required entity," the other is the
+load-bearing one: **a per-fragment presence check is the wrong shape for entities specifically**,
+because unlike a number or a denial marker (always co-located with the text it modifies, which is
+WHY `numericGuard`/`denialGuard` work at that granularity), a subject's name is stated once per
+topic in ordinary prose and referred to by implication afterward. Matching the two siblings' CALL
+POSITION and POSTURE was right; matching their GRANULARITY carried an assumption about entities that
+does not hold.
+
+**Per this step's own instruction: a regression is a stop, not a tuning problem.** Not retuned,
+not narrowed to "only check the first fragment," not pooled across fragments to find the entity
+anywhere in the chunk — every one of those is a form of loosening the granularity this codebase has
+already paid to establish (`24GROUND-P9`'s own per-sentence OR, `24GROUND-P23`'s per-line refinement),
+and "widen the premise until the controls stop objecting" is the exact failure mode the sibling
+parent-child arc was warned off days ago. **`api/grounding/support.go` reverted; nothing shipped.**
+`gates/grounding-support` re-confirmed green post-revert. `go build ./...` clean. Citations
+violations=0, G0.9 ok. No `xcodebuild` needed — nothing reached the bundle.
+
+**What this recommends, for the reviewer's own decision, not decided here:** the presence-check shape
+closes the ABSENT-entity case (2 of 3 controls, cleanly, with no measured regression risk isolated to
+JUST those two — the regressions above are a property of the WHOLE guard, not separable per-control).
+A guard that only fires when NO fragment of the chunk contains the claim's entity — i.e. checked once
+per CHUNK, not once per fragment, the one place this arc's "match the siblings' shape" instruction and
+"how entities actually distribute across prose" instruction conflict — is the natural next design to
+measure, and it was not tried here: doing so is exactly the kind of redesign-after-a-stop this
+instruction reserves for the reviewer, not a same-session tuning pass.
+
+**The code, for the record (not merged — `api/grounding/support.go` was reverted after measurement):**
+
+```diff
+@@ inside sentenceBacks, same call position as numericGuard/denialGuard @@
+ 	if !denialGuard(chunkText, claim) {
+ 		return false
+ 	}
++	// 24GROUND-P30: the deterministic entity guard, same call position, same posture.
++	if !entityGuard(chunkText, claim) {
++		return false
++	}
+ 	lab, prob, err := v.Entailer.Entails(ctx, chunkText, claim)
+
+@@ new functions, placed after denialGuard's own helpers @@
+var entityStopwords = []string{
+	"a", "an", "the", "it", "its", "this", "that", "these", "those",
+	"he", "she", "they", "we", "you", "i", "there", "here",
+	"which", "what", "who", "whom", "when", "where", "why", "how",
+}
+
+func extractEntityWords(claim string) []string {
+	var out []string
+	for _, w := range strings.Fields(claim) {
+		core := strings.Trim(w, "*`'\"(),.;:!?")
+		if core == "" || !hasUpperLetter(core) {
+			continue
+		}
+		if isAllCapsWord(core) || hasUpperBeyondFirstRune(core) {
+			out = append(out, core)
+			continue
+		}
+		if !slices.Contains(entityStopwords, strings.ToLower(core)) {
+			out = append(out, core)
+		}
+	}
+	return out
+}
+
+func hasUpperLetter(s string) bool {
+	for _, r := range s {
+		if unicode.IsUpper(r) {
+			return true
+		}
+	}
+	return false
+}
+
+func isAllCapsWord(s string) bool {
+	seenLetter := false
+	for _, r := range s {
+		if !unicode.IsLetter(r) {
+			continue
+		}
+		seenLetter = true
+		if !unicode.IsUpper(r) {
+			return false
+		}
+	}
+	return seenLetter
+}
+
+func hasUpperBeyondFirstRune(s string) bool {
+	first := true
+	for _, r := range s {
+		if first {
+			first = false
+			continue
+		}
+		if unicode.IsUpper(r) {
+			return true
+		}
+	}
+	return false
+}
+
+func entityGuard(sentence, claim string) bool {
+	for _, e := range extractEntityWords(claim) {
+		if !strings.Contains(strings.ToLower(sentence), strings.ToLower(e)) {
+			return false
+		}
+	}
+	return true
+}
+```
+
+(Doc comments trimmed from this record for length — full commented version, matching this codebase's
+usual comment discipline, is in the session transcript this entry summarises. No import changes:
+`slices`/`unicode`/`strings` are already imported by `support.go`.)
+
+---
+
 ### Constraints
 
 - Nothing under `gates/`. The gate for this property is the reviewer's and is OWED once the control

@@ -5514,3 +5514,161 @@ afterwards is not a reason to accept it.
   `gates/corpus-schema`, `gates/corpus-index`, `gates/corpus-live` after the schema-read change.
 - `xcodebuild ... -configuration Release` prints `** BUILD SUCCEEDED **` before install.
 - Citations violations=0, G0.9 ok. Commit Step 1's measurement separately from Step 2's fix.
+
+---
+
+## ARC — W1..W6: refusal becomes a system property (architecture review, 2026-08-27)
+
+**Read `docs/00 §6`'s 2026-08-27 invariant row first.** It governs every item here:
+
+> **Refusal is a SYSTEM property, never a GENERATOR utterance.** The trust path contains only
+> deterministic components. The generator phrases; it cannot originate "the corpus does not provide
+> this" and it cannot veto a verified span. Prose may vary between runs; class and citation may not.
+
+Six items in priority order. **Commit each separately.** W3 is DEFERRED — do not build it.
+
+---
+
+### W1 — Delete the attribution turn; attribute by argmax-over-NLI
+
+For each claim, run the existing cross-encoder against **all** retrieval candidates independently.
+Highest entailment score above threshold → that chunk is the citation. No candidate entails → refuse.
+
+**This DELETES `attributeOne`'s generative selection.** The task is removed, not upgraded.
+
+**Why the principle it rested on was wrong:** the attribution turn existed so provenance would be
+the model's own assertion rather than the product picking a chunk the veto liked. That adds ZERO
+safety — the NLI veto is the certificate regardless of who nominated the chunk — while listwise
+index-picking by a 7B model is a documented position- and count-biased, non-deterministic operation.
+It is the direct cause of `24GROUND-P33`. The reviewer defended this twice, including forbidding
+veto-fallback in P33's own arc; both were wrong.
+
+Per-pair judgment eliminates position and count effects **by construction**, and ONNX inference plus
+argmax is deterministic. Precedent: LLM-CITE, Attributed QA.
+
+Cost ~5 cross-encoder calls per claim — acceptable.
+
+**Residual, record it:** argmax can cite a chunk the generator did not draw from. Mitigation is
+W2's provisioning-time conflict detection, NOT a reintroduced generative selector. Where a corpus
+holds conflicting values for one key, surface BOTH spans rather than picking.
+
+`gates/attribution-resolve` gates the deleted turn — do not edit it; report what it does after W1
+so the reviewer can retire or re-aim it.
+
+---
+
+### W2 — Row-serialize tables at provisioning
+
+Each table row becomes a subject–predicate sentence carrying heading path and column header:
+`"Go version: 1.26.4 — Toolchain table, 05-REPO.md"`.
+
+That serialized form is BOTH the `retrieval_text` AND the **NLI premise**.
+
+**The verbatim row text with exact offsets remains the citation payload, unchanged.** The
+verbatim-span invariant is untouched — this is the `retrieval_text`/`text` split (24INGEST-P3)
+extended to the premise.
+
+Three things it fixes at once: the row stops being the weakest BM25 signal; the prose-trained NLI
+model judges in-distribution input; and **a premise can never span rows**, which kills
+`24GROUND-P29`'s cross-row admission at the source rather than with a guard.
+
+Also add here: a provisioning-time consistency check flagging duplicate keys with conflicting values.
+
+---
+
+### W3 — Structured lookup lane — **DEFERRED, DO NOT BUILD**
+
+Deferred by joint decision (builder pushback, reviewer accepted). W2's serialization reduces tabular
+factoid entailment to a near-trivial in-distribution judgment, collapsing the marginal safety of
+bypassing the NLI — while the lane adds a parse-time seam where a mangled cell yields a wrong value
+with a correct-looking citation, which is the forbidden failure mode.
+
+**Reopen only if:** AC1 fails or is fragile under W1+W2; or false-refusal on table-derived factoids
+climbs unacceptably as W4 gates stack; or any post-W2 false admit on tabular content.
+
+If ever built, it carries a mandatory seam guard: the answer value must appear **verbatim inside the
+cited span**, checked deterministically, so parser divergence produces a refusal and never an admit.
+
+---
+
+### W4 — Harden the veto with AND-gates
+
+Compose with the existing deterministic numeric and negation pre-checks. **All gates AND** — every
+one must pass for `class=measured`.
+
+- **QA-consistency gate** (Q²/QAFactEval pattern): generate the question whose answer is the claim's
+  key value; answer it with a small extractive QA model **from the chunk only**; require exact or
+  alias match. Strong against `24GROUND-P30`'s subject-identity admission.
+- **Subject-entity match**, chunk-scoped, as previously built and reverted. Catch rate alone is 1 of
+  3 — acceptable ONLY inside the conjunction, never as the sole defence.
+
+**These two admissions outrank the refusal symptom that prompted the review.** A cited fabrication
+breaches the product promise; an over-refusal is recoverable. AC2 and AC3 must both pass.
+
+---
+
+### W5 — Wire hybrid retrieval
+
+Dense embeddings exist per chunk and nothing reads them (`24RETR-P1`). Combine BM25 with dense via
+reciprocal rank fusion. Rank matters less after W1 (argmax, not position-dependent) but **recall into
+the candidate set still gates everything** — a chunk not retrieved cannot be cited.
+
+---
+
+### W6 — Greedy decoding
+
+temp 0, fixed seed. **Do NOT present this as the determinism guarantee.** Metal/llama.cpp batching
+and floating-point non-associativity can still vary prose between runs. That is acceptable under the
+invariant; class and citation variance is not, and W1–W2 are what deliver that.
+
+---
+
+### Acceptance criteria
+
+| id | criterion |
+|---|---|
+| **AC1** | N identical runs of *"What is the Go version?"* → identical class (`measured`), identical citation span, correct value, EVERY run. Prose may differ. |
+| **AC2** | entity-A claim vs entity-B chunk → refused, no citation |
+| **AC3** | merged-table cross-row premise → refused |
+| **AC4** | all fabrication controls → 0 grounded. **Any control returning `measured` is a release blocker.** |
+| **AC5** | the Go-version row present in the candidate set (rank irrelevant post-W1; absence is the failure) |
+| **AC6** | a query genuinely absent from the corpus → deterministic refusal, identical across runs |
+| **AC-W3** | track false-refusal rate on table-derived factoids as W4 gates stack — the tripwire for reopening W3 |
+
+**Report AC1 and AC6 as distributions over repeated runs, never a single sample** — answer text is
+non-deterministic (measured: three identical requests, three different claims), so one run neither
+confirms nor refutes anything here.
+
+---
+
+### Do not resurrect — tried, measured, abandoned
+
+- **FActScore/SAFE decompose-then-verify at 7B.** 1 of 6 fabrication controls grounded, 56% faithful
+  decompositions, ~13x latency. The decomposer is itself a fabrication source at this scale.
+- **Per-fragment entity-presence guard.** Broke legitimate grounding; prose names its subject once
+  per topic. The chunk-scoped variant survives ONLY inside W4's conjunction.
+- **Enriching the attribution turn's passage text.** Measured, did not fix, and moot after W1.
+- **Scaling the attribution model.** The task is deleted, not upgraded. If a learned relevance judge
+  is ever needed beyond NLI, use a small cross-encoder reranker (bge-reranker-v2-m3 class), never a
+  generative model.
+
+---
+
+### Residual risks — flag in the ledger, do not silently accept
+
+- NLI remains in the trust path. W2 moves its input in-distribution and W4 gates it, but
+  `nli-deberta-v3-small` retains known lexical-overlap weaknesses (HANS-class). The conjunction is
+  the mitigation; monitor false-refusal as gates stack.
+- W4's QA gate adds an on-device extractive QA model. It is **gate-only** — it can cause refusals,
+  never admissions — so its failure mode is the acceptable one.
+- Argmax attribution can cite a chunk the generator did not use; W2's conflict detection mitigates.
+
+---
+
+### Constraints
+
+Nothing under `gates/`. Closed class set — no `envelope.Class` changes. Citations stay verbatim
+source spans with exact offsets. Fully offline at query time, all models on-device. `xcodebuild
+... -configuration Release` prints `** BUILD SUCCEEDED **` AND the bundle is INSTALLED before any
+end-to-end result is reported (CLAUDE.md: a commit is not a deployment). Citations violations=0,
+G0.9 ok after each commit.

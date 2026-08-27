@@ -118,6 +118,15 @@ type wireClaim struct {
 	// says this about itself" vs "your corpus says this" without a second /v1/library lookup. Additive:
 	// an id absent from this map (a store the retrieval seam did not tag) is simply not described here.
 	CitationStores map[string]string `json:"citation_stores,omitempty"`
+	// GroundedChildOnly is a provenance fact about THIS claim (parent-child chunking arc, Step 2;
+	// 24ENTAIL-P3/P4): true iff a cited chunk had an enclosing PARENT section that was skipped because it
+	// would have truncated the entailer's window, so the veto reasoned over the child chunk alone. Same
+	// kind of fact as Producer.Attestation ("what was established, to what depth"), at claim granularity
+	// — an operator on an air-gapped box with no telemetry needs to see WHICH claims were graded on less
+	// context, not just an aggregate rate elsewhere. Additive and omitted when false, exactly like
+	// CitationStores: a claim that IS its own parent, or whose parent fit, is not a fallback and is never
+	// flagged — flagging those would make the marker noise rather than a fact.
+	GroundedChildOnly bool `json:"grounded_child_only,omitempty"`
 }
 
 type wireAnswer struct {
@@ -611,9 +620,23 @@ func toClaims(proposed []proposedClaim) []grounding.Claim {
 func backingOf(admitted []knowledge.Chunk) agent.Backing {
 	b := make(agent.Backing, len(admitted))
 	for _, c := range admitted {
-		b[c.ID] = c.Text
+		b[c.ID] = backingTextOf(c)
 	}
 	return b
+}
+
+// backingTextOf is the (primary, fallback) pair the veto is asked about (parent-child chunking arc, Step
+// 2; 24ENTAIL-P3). Primary is the enclosing SECTION when one was computed at ingest, the chunk's own text
+// otherwise. Fallback is always the chunk's own text: an older-shaped row cannot reach this build at all
+// (requireCurrentCorpusSchema refuses it), so ParentText is empty only when a real ingest genuinely found no
+// enclosing heading (a standalone paragraph is its own parent, ingest.py's own rule) — in which case Text
+// already equals what the parent would have said, Primary == Fallback, and
+// grounding.ChunkBacksClaimWithFallback never asks a second question.
+func backingTextOf(c knowledge.Chunk) agent.BackingText {
+	if strings.TrimSpace(c.ParentText) != "" {
+		return agent.BackingText{Primary: c.ParentText, Fallback: c.Text}
+	}
+	return agent.BackingText{Primary: c.Text, Fallback: c.Text}
 }
 
 // storesByChunkID builds the id -> store map toWireClaims needs (self-knowledge corpus arc, step 3),
@@ -656,7 +679,13 @@ func toWireClaims(claims []grounding.Claim, storeByID map[string]string) []wireC
 			}
 			stores[id] = store
 		}
-		out[i] = wireClaim{Text: c.Text, Citations: cites, Class: string(c.Class), CitationStores: stores}
+		out[i] = wireClaim{
+			Text:              c.Text,
+			Citations:         cites,
+			Class:             string(c.Class),
+			CitationStores:    stores,
+			GroundedChildOnly: c.GroundedChildOnly,
+		}
 	}
 	return out
 }

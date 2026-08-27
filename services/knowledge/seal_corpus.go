@@ -271,6 +271,13 @@ func (s *Store) corpusExtent(ctx context.Context) (corpusCheckpoint, error) {
 	if serr := s.digestSourceTable(ctx, h); serr != nil {
 		return corpusCheckpoint{}, withheldEngineWords(roleCorpus, serr)
 	}
+	// corpus_parent (parent-child chunking arc, Step 2): the veto now entails against THIS text, not only
+	// against corpus_chunk.text, so an attested corpus's digest has to cover it or a tampered/corrupted
+	// parent section could change what a citation backs without moving the digest at all. digestChunkTable
+	// covers parent_id (WHICH section a chunk references); this covers what that section's bytes ARE.
+	if serr := s.digestParentTable(ctx, h); serr != nil {
+		return corpusCheckpoint{}, withheldEngineWords(roleCorpus, serr)
+	}
 	return corpusCheckpoint{Count: count, Digest: hex.EncodeToString(h.Sum(nil))}, nil
 }
 
@@ -287,7 +294,7 @@ func (s *Store) corpusExtent(ctx context.Context) (corpusCheckpoint, error) {
 func (s *Store) digestChunkTable(ctx context.Context, h hash.Hash) (int64, error) {
 	rows, err := s.db.QueryContext(ctx,
 		`SELECT rowid, id, doc_id, text, provenance, injection_tag,
-		        loc_start, loc_end, loc_page, parent_start, parent_end, ingest_id, ingest_time
+		        loc_start, loc_end, loc_page, parent_id, ingest_id, ingest_time
 		   FROM corpus_chunk ORDER BY id`)
 	if err != nil {
 		return 0, fmt.Errorf("corpus extent: reading the corpus: %w", err)
@@ -298,9 +305,9 @@ func (s *Store) digestChunkTable(ctx context.Context, h hash.Hash) (int64, error
 	var count int64
 	for rows.Next() {
 		var rowID, id, docID, text, provenance, injectionTag string
-		var locStart, locEnd, locPage, parentStart, parentEnd, ingestID, ingestTime string
+		var locStart, locEnd, locPage, parentID, ingestID, ingestTime string
 		if serr := rows.Scan(&rowID, &id, &docID, &text, &provenance, &injectionTag,
-			&locStart, &locEnd, &locPage, &parentStart, &parentEnd, &ingestID, &ingestTime); serr != nil {
+			&locStart, &locEnd, &locPage, &parentID, &ingestID, &ingestTime); serr != nil {
 			// THE CELL IS NOT COMPOSED IN HERE. Every destination above is a string, so database/sql has
 			// nothing to render; what this adds is the operation, which is product-fixed text.
 			return 0, fmt.Errorf("corpus extent: reading a corpus chunk: %w", serr)
@@ -315,11 +322,10 @@ func (s *Store) digestChunkTable(ctx context.Context, h hash.Hash) (int64, error
 		digestField(h, 'S', locStart)
 		digestField(h, 'S', locEnd)
 		digestField(h, 'S', locPage)
-		// The enclosing section's span (parent-child chunking arc, Step 1) — digested for the same reason
-		// every other locator column is: an attested corpus's digest must cover every byte that decides
-		// what a citation points at, and the parent span now decides what the veto is asked to entail.
-		digestField(h, 'S', parentStart)
-		digestField(h, 'S', parentEnd)
+		// WHICH enclosing section this chunk references (parent-child chunking arc, Step 2) — digestParentTable
+		// (called separately, corpusExtent) covers what that section's bytes ARE; this covers which one a
+		// tampered corpus_chunk row could be repointed at.
+		digestField(h, 'S', parentID)
 		digestField(h, 'S', ingestID)
 		digestField(h, 'S', ingestTime)
 		count++
@@ -329,6 +335,38 @@ func (s *Store) digestChunkTable(ctx context.Context, h hash.Hash) (int64, error
 	}
 	digestField(h, 'E', "corpus_chunk")
 	return count, nil
+}
+
+// digestParentTable folds corpus_parent — the enclosing sections the veto entails against (parent-child
+// chunking arc, Step 2) — into the running digest, same shape as digestChunkTable: ordered by primary key,
+// every destination a string (gates/scan-destination), one field boundary per column so the census can
+// resolve each one to the SQL literal that produced it.
+func (s *Store) digestParentTable(ctx context.Context, h hash.Hash) error {
+	rows, err := s.db.QueryContext(ctx,
+		`SELECT rowid, id, text, loc_start, loc_end FROM corpus_parent ORDER BY id`)
+	if err != nil {
+		return fmt.Errorf("corpus extent: reading the parent sections: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+
+	digestField(h, 'T', "corpus_parent")
+	for rows.Next() {
+		var rowID, id, text, locStart, locEnd string
+		if serr := rows.Scan(&rowID, &id, &text, &locStart, &locEnd); serr != nil {
+			return fmt.Errorf("corpus extent: reading a parent section: %w", serr)
+		}
+		digestField(h, 'R', "")
+		digestField(h, 'S', rowID)
+		digestField(h, 'S', id)
+		digestField(h, 'S', text)
+		digestField(h, 'S', locStart)
+		digestField(h, 'S', locEnd)
+	}
+	if rerr := rows.Err(); rerr != nil {
+		return fmt.Errorf("corpus extent: reading the parent sections: %w", rerr)
+	}
+	digestField(h, 'E', "corpus_parent")
+	return nil
 }
 
 // digestSourceTable folds corpus_chunk_source — the per-source locators, docs/02 L2.4 invariant (h) — into

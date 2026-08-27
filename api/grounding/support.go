@@ -2,11 +2,13 @@ package grounding
 
 import (
 	"context"
+	"errors"
 	"math"
 	"regexp"
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"unicode"
 	"unicode/utf8"
 )
@@ -88,6 +90,90 @@ type Entailer interface {
 	Entails(ctx context.Context, premise, hypothesis string) (Label, float64, error)
 }
 
+// ErrWouldTruncate is what an Entailer returns when classifying (premise, hypothesis) would require the
+// tokenizer to DISCARD part of the premise to fit its window — 24ENTAIL-P3 (filed independently of the
+// parent-child chunking arc that found it, because the defect predates and outlives that arc: ANY chunk
+// over the entailer's real capacity has been silently truncated since the specialist was wired, not only
+// a chunking arc's own oversized parents). THE INVARIANT THIS TYPE EXISTS TO ENFORCE: the veto must never
+// reason over a premise it did not see in full. A truncated premise that happens to drop the entailing (or
+// contradicting) sentence produces a verdict indistinguishable from a correct one UNTIL MEASURED — this
+// was measured, on the real corpus, as a concrete wrong-direction ADMISSION (a claim about a fact that
+// existed only in the discarded tail of an 18,000-character section), which is worse than the refusals a
+// tighter window would cause: docs/00-PRODUCT.md:47's IMMUTABLE line is about admissions, not refusals.
+//
+// scd-entail (not this package, and not a char-count guess here) is the one place that KNOWS the true
+// pre-truncation token count, from tokenizer.EncodePair's own Overflowing field — so the refusal is a hard
+// fact reported by the tokenizer that actually ran, never an estimate. sentenceBacks/sentenceContradicts
+// fail closed on this error exactly as on any other (a refusal because the premise did not fit is honest,
+// per docs/00 §2); markTruncated additionally records that THIS SPECIFIC evaluation is untrustworthy, so a
+// caller with a shorter premise to offer (parent-child chunking arc, Step 2: the child, when the parent
+// truncated) knows to retry rather than accept — or report — a verdict reached over a half-read premise.
+var ErrWouldTruncate = errors.New("grounding: entailer: premise would truncate — refusing rather than reasoning over a partial read")
+
+// truncationTracker is carried on ctx (not returned up the existing call chain) so that adding it costs
+// NO signature change to factBacks/sentenceBacks/sentenceContradicts/ChunkBacksClaim — every one of those
+// is pinned by a gate's own frozen expectations about this file's shape, and the tracker is additive
+// exactly the way ctx itself already is: absent, it is a silent no-op (markTruncated on a plain
+// context.Background() does nothing), so every existing caller of ChunkBacksClaim is unaffected byte for
+// byte. Only ChunkBacksClaimTruncated (below) ever installs one.
+type truncationTracker struct {
+	mu  sync.Mutex
+	hit bool
+}
+
+type truncationTrackerKey struct{}
+
+func withTruncationTracker(ctx context.Context) (context.Context, *truncationTracker) {
+	t := &truncationTracker{}
+	return context.WithValue(ctx, truncationTrackerKey{}, t), t
+}
+
+// markTruncated records that some Entails call within this ctx's evaluation reported ErrWouldTruncate. A
+// no-op when no tracker is installed (the overwhelming majority of calls — everything except the parent-
+// child chunking arc's own callers), so this never allocates or synchronises on the hot path.
+func markTruncated(ctx context.Context) {
+	if t, ok := ctx.Value(truncationTrackerKey{}).(*truncationTracker); ok {
+		t.mu.Lock()
+		t.hit = true
+		t.mu.Unlock()
+	}
+}
+
+// ChunkBacksClaimTruncated is ChunkBacksClaim's richer sibling for a caller that holds a SHORTER, known-
+// safe premise to fall back to when the first one does not fit the entailer's window (parent-child
+// chunking arc, Step 2's truncation invariant). truncated reports whether ANY sentence-level Entails call
+// this evaluation made hit ErrWouldTruncate — one truncated sentence makes the WHOLE verdict untrustworthy
+// (ChunkBacksClaim ORs over sentences and refuses on the first contradiction, so a truncated sentence
+// could have been the one that proved or disproved the claim), which is why the caller is expected to
+// discard `backed` entirely and re-ask with a shorter premise rather than trust a partial verdict.
+func ChunkBacksClaimTruncated(chunkText, claim string) (backed, truncated bool) {
+	ctx, tracker := withTruncationTracker(context.Background())
+	backed = defaultVeto.ChunkBacksClaim(ctx, chunkText, claim)
+	tracker.mu.Lock()
+	truncated = tracker.hit
+	tracker.mu.Unlock()
+	return backed, truncated
+}
+
+// ChunkBacksClaimWithFallback asks whether primary backs claim; if that evaluation could not see all of
+// primary (ErrWouldTruncate, 24ENTAIL-P3), it retries with fallback — a caller-supplied SHORTER premise
+// (parent-child chunking arc, Step 2: the parent is primary, the child is fallback) already believed to
+// fit. usedFallback reports whether the retry happened; the caller (services/agent/backing.go's
+// keptCitations) carries that fact onto the SURVIVING CLAIM as grounding.Claim.GroundedChildOnly, a
+// per-claim provenance fact on the wire — not a package-level aggregate here. An operator on an air-gapped
+// box needs to see WHICH answer was graded on less context, not a rate fetched from a separate surface
+// that cannot be correlated back to it (Producer.Attestation's own reasoning, at claim granularity).
+// fallback == "" or fallback == primary is treated as nothing further to try: retrying identical text a
+// second time cannot change a verdict already reached over it.
+func ChunkBacksClaimWithFallback(primary, fallback, claim string) (backed, usedFallback bool) {
+	backed, truncated := ChunkBacksClaimTruncated(primary, claim)
+	if !truncated || fallback == "" || fallback == primary {
+		return backed, false
+	}
+	backed, _ = ChunkBacksClaimTruncated(fallback, claim)
+	return backed, true
+}
+
 // Veto is the product-side veto, holding the injected Entailer and the calibrated threshold.
 type Veto struct {
 	Entailer  Entailer
@@ -134,6 +220,9 @@ func (v Veto) ChunkBacksClaim(ctx context.Context, chunkText, claim string) bool
 func (v Veto) sentenceContradicts(ctx context.Context, sentence, claim string) bool {
 	lab, prob, err := v.Entailer.Entails(ctx, sentence, claim)
 	if err != nil {
+		if errors.Is(err, ErrWouldTruncate) {
+			markTruncated(ctx) // 24ENTAIL-P3: this sentence did not fit the entailer's window
+		}
 		return false // cannot determine; the backs-side already fails closed on error
 	}
 	return lab == LabelContradiction && prob >= v.Threshold
@@ -221,6 +310,9 @@ func (v Veto) sentenceBacks(ctx context.Context, chunkText, claim string) bool {
 	}
 	lab, prob, err := v.Entailer.Entails(ctx, chunkText, claim)
 	if err != nil {
+		if errors.Is(err, ErrWouldTruncate) {
+			markTruncated(ctx) // 24ENTAIL-P3: this sentence did not fit the entailer's window
+		}
 		return false
 	}
 	return lab == LabelEntailment && prob >= v.Threshold

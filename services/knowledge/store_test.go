@@ -202,15 +202,18 @@ func TestRetrieveDropsEmptyProvenance(t *testing.T) {
 	}
 }
 
-// Parent-child chunking arc, Step 1: parent_start/parent_end travel from corpus_chunk to Chunk.ParentLocator
-// exactly as loc_start/loc_end already travel to Chunk.Locator — same columns, same scan shape, same
-// first-seen-source scalar-span simplification.
+// Parent-child chunking arc, Step 2: corpus_chunk.parent_id resolves (via a LEFT JOIN) to corpus_parent's
+// text/loc_start/loc_end, landing on Chunk.ParentID/ParentText/ParentLocator — on BOTH Retrieve SQL paths.
 func TestRetrieveCarriesParentLocator(t *testing.T) {
 	s := mk(t)
 	ctx := context.Background()
+	if _, err := s.db.ExecContext(ctx,
+		`INSERT INTO corpus_parent (id, text, loc_start, loc_end) VALUES ('p1', 'the enclosing section', 0, 120)`); err != nil {
+		t.Fatal(err)
+	}
 	res, err := s.db.ExecContext(ctx,
-		`INSERT INTO corpus_chunk (id, doc_id, text, retrieval_text, provenance, loc_start, loc_end, parent_start, parent_end)
-		 VALUES ('c1', 'd1', 'the quick brown fox', 'the quick brown fox', 'doc-d1#0', 10, 29, 0, 120)`)
+		`INSERT INTO corpus_chunk (id, doc_id, text, retrieval_text, provenance, loc_start, loc_end, parent_id)
+		 VALUES ('c1', 'd1', 'the quick brown fox', 'the quick brown fox', 'doc-d1#0', 10, 29, 'p1')`)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -232,16 +235,37 @@ func TestRetrieveCarriesParentLocator(t *testing.T) {
 	if len(got) != 1 {
 		t.Fatalf("want 1 chunk, got %d", len(got))
 	}
-	if got[0].ParentLocator.Start != 0 || got[0].ParentLocator.End != 120 {
-		t.Fatalf("ParentLocator = %+v, want {Start:0 End:120}", got[0].ParentLocator)
+	if got[0].ParentID != "p1" || got[0].ParentText != "the enclosing section" ||
+		got[0].ParentLocator.Start != 0 || got[0].ParentLocator.End != 120 {
+		t.Fatalf("parent fields = %+v, want ParentID:p1 ParentText:%q ParentLocator:{0 120}",
+			got[0], "the enclosing section")
 	}
-	// The plain (no Text) scan path uses a separate SQL statement — both must carry the column.
+	// The plain (no Text) scan path uses a separate SQL statement — both must carry the join.
 	all, err := s.Retrieve(ctx, RetrieveQuery{TopK: 5})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(all) != 1 || all[0].ParentLocator.End != 120 {
-		t.Fatalf("plain-scan Retrieve did not carry ParentLocator: %+v", all)
+	if len(all) != 1 || all[0].ParentText != "the enclosing section" {
+		t.Fatalf("plain-scan Retrieve did not carry the parent join: %+v", all)
+	}
+}
+
+// A chunk whose parent_id names no row in corpus_parent (the default '', or a dangling reference) must
+// still be retrievable — ParentText empty, not an error. The grounding path falls back to the child's own
+// Text in that case, which stays safe (docs/00 §2: it can only refuse more, never admit more).
+func TestRetrieveToleratesMissingParent(t *testing.T) {
+	s := mk(t)
+	ctx := context.Background()
+	if _, err := s.db.ExecContext(ctx,
+		`INSERT INTO corpus_chunk (id, doc_id, text, retrieval_text, provenance) VALUES ('c1', 'd1', 'orphan chunk', 'orphan chunk', 'doc-d1#0')`); err != nil {
+		t.Fatal(err)
+	}
+	all, err := s.Retrieve(ctx, RetrieveQuery{TopK: 5})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(all) != 1 || all[0].ParentText != "" || all[0].ParentID != "" {
+		t.Fatalf("a chunk with no parent_id should retrieve with empty parent fields, got %+v", all)
 	}
 }
 

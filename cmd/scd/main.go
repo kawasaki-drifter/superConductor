@@ -1130,6 +1130,12 @@ type libraryRow struct {
 	Provenance string `json:"provenance"`
 	Text       string `json:"text"`
 	Store      string `json:"store"`
+	// ParentText is the enclosing SECTION Text lives in (parent-child chunking arc, Step 2) — what the
+	// veto actually entails a citing claim against, when it differs from Text (empty when it does not:
+	// a standalone paragraph under no heading is its own parent, and repeating it here would say nothing
+	// new). "The operator gets the section that entails the claim AND the row that matched" — this is
+	// the row; a client that wants the section reads this field rather than needing a second lookup.
+	ParentText string `json:"parent_text,omitempty"`
 }
 
 func (s *server) handleLibrary(w http.ResponseWriter, r *http.Request) {
@@ -1142,7 +1148,7 @@ func (s *server) handleLibrary(w http.ResponseWriter, r *http.Request) {
 	}
 	rows := []libraryRow{} // non-nil → an unprovisioned corpus serves `[]`, not `null`
 	for _, c := range chunks {
-		rows = append(rows, libraryRow{ID: c.ID, DocID: c.DocID, Provenance: c.Provenance, Text: c.Text, Store: storeMission})
+		rows = append(rows, libraryRowOf(c, storeMission))
 	}
 	if s.selfStore != nil {
 		selfChunks, serr := s.selfStore.Retrieve(r.Context(), knowledge.RetrieveQuery{TopK: knowledge.MaxLimit})
@@ -1151,10 +1157,21 @@ func (s *server) handleLibrary(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		for _, c := range selfChunks {
-			rows = append(rows, libraryRow{ID: c.ID, DocID: c.DocID, Provenance: c.Provenance, Text: c.Text, Store: storeAppliance})
+			rows = append(rows, libraryRowOf(c, storeAppliance))
 		}
 	}
 	writeJSON(w, rows)
+}
+
+// libraryRowOf omits ParentText when it equals Text — a standalone paragraph under no heading is its own
+// parent (ingest.py's own rule), and repeating the same string under a second key says nothing a client
+// does not already have.
+func libraryRowOf(c knowledge.Chunk, store string) libraryRow {
+	row := libraryRow{ID: c.ID, DocID: c.DocID, Provenance: c.Provenance, Text: c.Text, Store: store}
+	if c.ParentText != c.Text {
+		row.ParentText = c.ParentText
+	}
+	return row
 }
 
 func (s *server) handleTransparency(w http.ResponseWriter, r *http.Request) {

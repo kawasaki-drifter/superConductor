@@ -28,6 +28,15 @@ type Claim struct {
 	Text      string
 	Citations []string
 	Class     envelope.Class
+	// GroundedChildOnly is true iff this claim survived the veto ONLY because a citation's enclosing
+	// PARENT section existed and was skipped: it would have truncated the entailer's window, so the
+	// premise actually reasoned over was the child chunk alone (24ENTAIL-P3/P4, parent-child chunking
+	// arc Step 2). It is set exactly when ChunkBacksClaimWithFallback's usedFallback comes back true for
+	// a kept citation (services/agent/backing.go's keptCitations) — never guessed, never set for a chunk
+	// that IS its own parent or a section that fit: those are not fallbacks, and flagging them would make
+	// the marker noise, not a fact (docs/00 §3's "attestation says what was established and to what
+	// depth" — the same reasoning as Producer.Attestation, at claim granularity instead of the answer's).
+	GroundedChildOnly bool
 }
 
 // KnownSet is the union of every VALID id across every id space in play. The caller supplies it

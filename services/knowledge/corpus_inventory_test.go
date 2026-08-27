@@ -50,16 +50,18 @@ func TestInventoryAuthorityIsNotEmpty(t *testing.T) {
 	if err != nil {
 		t.Fatalf("the appliance cannot build its own inventory: %v", err)
 	}
-	for _, want := range []string{"corpus_chunk", "corpus_fts", "corpus_chunk_source", "record",
+	for _, want := range []string{"corpus_chunk", "corpus_parent", "corpus_fts", "corpus_chunk_source", "record",
 		"record_anchor", "record_keyed", "record_time", "record_no_update", "record_no_delete",
 		"corpus_fts_data", "corpus_fts_idx", "corpus_fts_docsize", "corpus_fts_config", "sqlite_sequence",
-		"sqlite_autoindex_corpus_chunk_1", "sqlite_autoindex_corpus_chunk_source_1"} {
+		"sqlite_autoindex_corpus_chunk_1", "sqlite_autoindex_corpus_chunk_source_1",
+		"sqlite_autoindex_corpus_parent_1"} {
 		if _, ok := authority[want]; !ok {
 			t.Fatalf("the appliance's own inventory does not contain %q; it has %d object(s)", want, len(authority))
 		}
 	}
-	if len(authority) != 16 {
-		t.Fatalf("the appliance declares %d objects; the measurement this fix was written against is 16 — "+
+	if len(authority) != 18 {
+		t.Fatalf("the appliance declares %d objects; the measurement this fix was written against is 18 "+
+			"(16 + corpus_parent + its autoindex, parent-child chunking arc Step 2) — "+
 			"if migrate() legitimately moved, this number moves with it and CONTRACT.md §3.8 owes a row", len(authority))
 	}
 	// The authority is a PRODUCT CONSTANT and the cost is claimed O(schema). Measure the claim.

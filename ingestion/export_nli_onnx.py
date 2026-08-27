@@ -16,6 +16,20 @@ torch.onnx.export(Wrap(model).eval(), (samp["input_ids"], samp["attention_mask"]
     f"{OUT}/nli.onnx", input_names=["ids", "mask"], output_names=["logits"],
     dynamo=False, opset_version=14,
     dynamic_axes={"ids": {0: "b", 1: "s"}, "mask": {0: "b", 1: "s"}})
+# LIVE DEFECT, FOUND 2026-08-25 (parent-child chunking arc, independent of that arc): the line above calls
+# tok(..., truncation=True, max_length=128) to get a small sample for ONNX tracing (dynamic_axes makes the
+# traced graph accept any sequence length — 128 is just a cheap shape to trace with, never a limit on the
+# model). But HF's tokenizer wrapper is STATEFUL: that call also configures the tokenizer's OWN truncation
+# to max_length=128, and tok.save_pretrained(OUT) below serialises WHATEVER the tokenizer's current state
+# is, not the model's real capacity. Every save from this script silently shipped a tokenizer.json truncating
+# every premise at 128 tokens even though nli-deberta-v3-small's real model_max_length is 512 — measured:
+# a 5581-token real corpus section got EncodePair-truncated to its first ~110 tokens (128 minus the
+# hypothesis and special tokens) with the entailing sentence cut away, and the specialist still returned an
+# answer over what was left, an ADMISSION with no visibility into whether the discarded text agreed.
+# Reset it explicitly, decoupled from whatever the tracing call above happened to leave behind — 512 is
+# nli-deberta-v3-small's true architectural limit (AutoTokenizer's own default model_max_length), not a
+# number invented here.
+tok.backend_tokenizer.enable_truncation(max_length=512)
 tok.save_pretrained(OUT)
 print("artifact size:", round(os.path.getsize(f"{OUT}/nli.onnx")/1e6, 1), "MB (weights embedded)")
 
@@ -26,7 +40,7 @@ tk = AutoTokenizer.from_pretrained(OUT)
 LABELS = ['contradiction', 'entailment', 'neutral']
 def sm(x): e = np.exp(x - np.max(x)); return e / e.sum()
 def lp(p, h):
-    e = tk(p, h, return_tensors="np", truncation=True, max_length=128)
+    e = tk(p, h, return_tensors="np", truncation=True, max_length=512)
     lo = sess.run(None, {"ids": e["input_ids"].astype(np.int64), "mask": e["attention_mask"].astype(np.int64)})[0]
     pr = sm(lo[0]); return LABELS[int(np.argmax(pr))], float(pr[1])
 NUM = re.compile(r'^\d+(?:\.\d+)?$')

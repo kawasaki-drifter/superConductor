@@ -161,13 +161,13 @@ func Open(path string) (*Store, error) {
 }
 
 // requireCurrentCorpusSchema refuses a store provisioned before retrieval_text existed (24INGEST-P3) or
-// before parent_start/parent_end existed (parent-child chunking arc, Step 1), rather than migrating it.
-// CREATE TABLE IF NOT EXISTS leaves an existing corpus_chunk untouched — a store ingested by an older
-// build is missing whichever of these columns postdates it, and this build's queries name them by column,
-// so opening it would fail deep inside Retrieve/digestChunkTable with a bare "no such column" instead of a
-// legible refusal naming the remedy. The remedy is re-provisioning, not a migration: retrieval_text is a
-// synthesised heading-path prefix and parent_start/parent_end are a synthesised section span — neither is
-// data an old store carries anywhere to backfill it from.
+// before parent_id existed (parent-child chunking arc, Step 2), rather than migrating it. CREATE TABLE IF
+// NOT EXISTS leaves an existing corpus_chunk untouched — a store ingested by an older build is missing
+// whichever of these columns postdates it, and this build's queries name them by column, so opening it
+// would fail deep inside Retrieve/digestChunkTable with a bare "no such column" instead of a legible
+// refusal naming the remedy. The remedy is re-provisioning, not a migration: retrieval_text is a
+// synthesised heading-path prefix and a parent section is a synthesised span — neither is data an old
+// store carries anywhere to backfill it from.
 func (s *Store) requireCurrentCorpusSchema() error {
 	// SELECT name FROM pragma_table_info(...), not `PRAGMA table_info(corpus_chunk)` scanned column-by-
 	// column: the latter's cid/notnull/pk columns are declared INTEGER, and gates/scan-destination G-CELL-a
@@ -197,11 +197,11 @@ func (s *Store) requireCurrentCorpusSchema() error {
 			"its corpus_fts index predates the column BM25 now searches. Re-provision the corpus to bring " +
 			"it up to the current schema; this store is refused rather than migrated")
 	}
-	if !have["parent_start"] || !have["parent_end"] {
-		return fmt.Errorf("knowledge: this store was provisioned before parent_start/parent_end existed " +
-			"(parent-child chunking arc, Step 1) — the veto now entails against the parent span these " +
-			"columns carry. Re-provision the corpus to bring it up to the current schema; this store is " +
-			"refused rather than migrated")
+	if !have["parent_id"] {
+		return fmt.Errorf("knowledge: this store was provisioned before parent_id existed " +
+			"(parent-child chunking arc, Step 2) — the veto now entails against the parent section this " +
+			"column references. Re-provision the corpus to bring it up to the current schema; this store " +
+			"is refused rather than migrated")
 	}
 	return nil
 }
@@ -414,6 +414,13 @@ CREATE TABLE IF NOT EXISTS record_keyed (
 	mac TEXT    NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS corpus_parent (
+	id        TEXT PRIMARY KEY,
+	text      TEXT NOT NULL,
+	loc_start INTEGER NOT NULL DEFAULT 0,
+	loc_end   INTEGER NOT NULL DEFAULT 0
+);
+
 -- The corpus. Read-only at runtime: no Store method inserts here — ingestion writes the file at
 -- provisioning (docs/05 §2). provenance is NOT NULL because citation is a requirement, not a nicety
 -- (docs/01 §7); injection_tag travels from ingestion and is re-checked at retrieval assembly (S.1).
@@ -438,8 +445,7 @@ CREATE TABLE IF NOT EXISTS corpus_chunk (
 	loc_start      INTEGER NOT NULL DEFAULT 0,
 	loc_end        INTEGER NOT NULL DEFAULT 0,
 	loc_page       INTEGER NOT NULL DEFAULT 0,
-	parent_start   INTEGER NOT NULL DEFAULT 0,
-	parent_end     INTEGER NOT NULL DEFAULT 0,
+	parent_id      TEXT    NOT NULL DEFAULT '' REFERENCES corpus_parent(id),
 	ingest_id      TEXT    NOT NULL DEFAULT '',
 	ingest_time    TEXT    NOT NULL DEFAULT ''
 );
@@ -840,21 +846,31 @@ func (s *Store) retrieveCorpus(ctx context.Context, q RetrieveQuery) ([]Chunk, e
 	)
 	// provenance <> '' is the structural guard: an uncitable chunk cannot even be selected. The Go
 	// re-check below is belt-and-suspenders on the same invariant.
+	// LEFT JOIN corpus_parent, not a second per-chunk query: many admitted chunks share one parent (every
+	// row of one table), so this costs one extra column per row rather than one extra round trip per
+	// chunk. COALESCE to the empty/zero value on the unmatched side — parent_id can be '' (an older-shape
+	// row that requireCurrentCorpusSchema would already have refused to open, or a defaulted test fixture)
+	// — and NULL is not a type gates/scan-destination's intCell/string destinations accept.
 	if strings.TrimSpace(q.Text) != "" {
 		rows, err = s.db.QueryContext(ctx,
 			`SELECT c.id, c.doc_id, c.text, c.provenance, c.injection_tag,
-			        c.loc_start, c.loc_end, c.loc_page, c.parent_start, c.parent_end,
+			        c.loc_start, c.loc_end, c.loc_page, c.parent_id,
+			        coalesce(p.text, ''), coalesce(p.loc_start, 0), coalesce(p.loc_end, 0),
 			        c.ingest_id, c.ingest_time
 			   FROM corpus_fts f JOIN corpus_chunk c ON c.rowid = f.rowid
+			   LEFT JOIN corpus_parent p ON p.id = c.parent_id
 			  WHERE corpus_fts MATCH ? AND c.provenance <> ''
 			  ORDER BY bm25(corpus_fts) LIMIT ?`,
 			ftsQuery(q.Text), q.TopK)
 	} else {
 		rows, err = s.db.QueryContext(ctx,
-			`SELECT id, doc_id, text, provenance, injection_tag,
-			        loc_start, loc_end, loc_page, parent_start, parent_end,
-			        ingest_id, ingest_time
-			   FROM corpus_chunk WHERE provenance <> '' ORDER BY id LIMIT ?`,
+			`SELECT c.id, c.doc_id, c.text, c.provenance, c.injection_tag,
+			        c.loc_start, c.loc_end, c.loc_page, c.parent_id,
+			        coalesce(p.text, ''), coalesce(p.loc_start, 0), coalesce(p.loc_end, 0),
+			        c.ingest_id, c.ingest_time
+			   FROM corpus_chunk c
+			   LEFT JOIN corpus_parent p ON p.id = c.parent_id
+			  WHERE c.provenance <> '' ORDER BY c.id LIMIT ?`,
 			q.TopK)
 	}
 	if err != nil {
@@ -874,7 +890,8 @@ func (s *Store) retrieveCorpus(ctx context.Context, q RetrieveQuery) ([]Chunk, e
 		// corpusReadError cannot help it.
 		var start, end, page, parentStart, parentEnd intCell
 		if err := rows.Scan(&c.ID, &c.DocID, &c.Text, &c.Provenance, &c.InjectionTag,
-			&start, &end, &page, &parentStart, &parentEnd, &c.IngestID, &c.IngestTime); err != nil {
+			&start, &end, &page, &c.ParentID, &c.ParentText, &parentStart, &parentEnd,
+			&c.IngestID, &c.IngestTime); err != nil {
 			return nil, fmt.Errorf("knowledge: retrieve scan: %w", err)
 		}
 		c.Locator.Start, c.Locator.End, c.Locator.Page = int(start), int(end), int(page)
@@ -1166,10 +1183,18 @@ type Chunk struct {
 	Provenance   string
 	InjectionTag string
 	Locator      Locator // the DocID (first-seen) source's span — one scalar span (docs/02 L2.4 field 2; g24g)
-	// ParentLocator is the enclosing SECTION's span (parent-child chunking arc, Step 1) — a LARGER
-	// character-offset span such that source[ParentLocator.Start:ParentLocator.End] is verbatim, the
-	// same locator contract Locator already satisfies. .Page is unused (always 0): a parent is a text
-	// span, never a paginated anchor. First-seen source only, same scalar-span simplification as Locator.
+	// ParentText/ParentLocator carry the enclosing SECTION (parent-child chunking arc, Step 2) — a LARGER
+	// verbatim span than Text, resolved from corpus_parent via corpus_chunk.parent_id (a LEFT JOIN in both
+	// Retrieve queries, not a second per-chunk round trip: many admitted chunks share one parent — every
+	// row of one table — so a join costs one extra column, not one extra query per chunk). .Page is
+	// unused (always 0): a parent is a text span, never a paginated anchor. ParentText is "" when
+	// ParentID is unset or names no row in corpus_parent (should not happen — FKs are not enforced here,
+	// but every real ingest writes the parent before the chunk that references it, gates/L2.4) — the
+	// grounding path (cmd/scd/attribute.go) falls back to entailing against Text alone in that case,
+	// which is exactly the pre-arc behaviour and stays safe: it can only REFUSE a claim the parent might
+	// have backed, never admit one the child alone would not have.
+	ParentID      string
+	ParentText    string
 	ParentLocator Locator
 	IngestID      string // provisioning-run id that admitted this chunk (field 3)
 	IngestTime    string // RFC3339 UTC timestamp of admission              (field 3)

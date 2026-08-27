@@ -51,7 +51,20 @@ type assembleInput interface{ isAssembleInput() }
 // exactly the chunks a claim is allowed to cite. A citation that resolves to an id this map does not carry
 // is REFUSED (see backing.backs): within a supplied backing the rule is fail-closed, so a caller that
 // silently loses one chunk's text cannot thereby launder that chunk's citations past the veto.
-type Backing map[string]string
+//
+// BackingText.Primary is what the veto is asked first — the enclosing SECTION when the caller has one
+// (parent-child chunking arc, Step 2), the chunk's own text otherwise. Fallback is asked ONLY if Primary's
+// evaluation reports ErrWouldTruncate (24ENTAIL-P3: the veto must never reason over a premise it did not
+// see in full) — the chunk's own, always-shorter text, believed to fit. A caller with no parent leaves
+// Fallback empty; ChunkBacksClaimWithFallback treats an empty or identical Fallback as nothing further to
+// try, so this degrades to exactly the pre-arc single-premise behaviour when there is no parent to widen
+// the question with.
+type BackingText struct {
+	Primary  string
+	Fallback string
+}
+
+type Backing map[string]BackingText
 
 func (Backing) isAssembleInput() {}
 
@@ -64,8 +77,25 @@ func (Backing) isAssembleInput() {}
 // supplying the backing reds the unit. That is the whole point of a served-surface gate: a seam gate
 // certifies the home, only a served-surface gate certifies the reach.
 type backing struct {
-	texts    map[string]string
+	texts    map[string]BackingText
 	supplied bool
+	// memo caches a verdict by (premise text, claim text) — parent-child chunking arc, Step 2: every row
+	// of one table shares ONE parent, so a claim citing several of those rows would otherwise ask the NLI
+	// specialist the identical question once per row. Keyed on the TEXT, not on the citation id, because
+	// that is what actually decides the answer and what several ids can share; nil until first use, which
+	// keeps a `backing{}` zero value (no Backing supplied, b.supplied == false) safe to construct without
+	// a map literal — backs() never reaches this cache on that path (its first line returns early).
+	memo map[backingKey]backVerdict
+}
+
+// backingKey is (premise, claim) — see backing.memo's comment for why the pair, not just the premise.
+type backingKey struct{ premise, claim string }
+
+// backVerdict is one memoised answer: whether the premise backed the claim, and whether reaching that
+// answer needed the fallback premise (24ENTAIL-P3/P4) because the primary would have truncated.
+type backVerdict struct {
+	backed       bool
+	usedFallback bool
 }
 
 // splitInputs separates the option list into its two kinds. Artefacts keep their documented "last value
@@ -78,22 +108,36 @@ func splitInputs(in []assembleInput) ([]Artefact, backing) {
 		case Artefact:
 			arts = append(arts, v)
 		case Backing:
-			b = backing{texts: v, supplied: true}
+			b = backing{texts: v, supplied: true, memo: make(map[backingKey]backVerdict, len(v))}
 		}
 	}
 	return arts, b
 }
 
-// backs reports whether the cited chunk actually states the claim — the veto, asked at its one home.
-func (b backing) backs(id, claim string) bool {
+// backs reports whether the cited chunk's section actually states the claim — the veto, asked at its one
+// home, falling back to the chunk's own (shorter) text if the section did not fit the entailer's window
+// (24ENTAIL-P3/P4) — and whether reaching that answer needed the fallback, so the caller can mark the
+// claim (grounding.Claim.GroundedChildOnly) rather than let the fact stop at this function's return value.
+// Memoised on (premise actually asked, claim): parent-child chunking arc, Step 2 — several ids can share
+// one parent, so two citations on the same claim asking about the identical section text ask the NLI
+// specialist once, not once per row (the arc's own "do not triple the NLI cost").
+func (b backing) backs(id, claim string) (backed, usedFallback bool) {
 	if !b.supplied {
-		return true // nothing was established about the chunks; see the type's doc
+		return true, false // nothing was established about the chunks; see the type's doc
 	}
-	text, ok := b.texts[id]
+	bt, ok := b.texts[id]
 	if !ok {
-		return false // fail closed inside a supplied backing
+		return false, false // fail closed inside a supplied backing
 	}
-	return grounding.ChunkBacksClaim(text, claim)
+	if v, hit := b.memo[backingKey{premise: bt.Primary, claim: claim}]; hit {
+		return v.backed, v.usedFallback
+	}
+	backed, usedFallback = grounding.ChunkBacksClaimWithFallback(bt.Primary, bt.Fallback, claim)
+	b.memo[backingKey{premise: bt.Primary, claim: claim}] = backVerdict{backed: backed, usedFallback: usedFallback}
+	if usedFallback {
+		b.memo[backingKey{premise: bt.Fallback, claim: claim}] = backVerdict{backed: backed}
+	}
+	return backed, usedFallback
 }
 
 // keptCitations is the ONE citation-survival rule, used by AssembleAnswer and AssembleReport alike. A
@@ -120,8 +164,7 @@ func (b backing) backs(id, claim string) bool {
 // Recorded as a hole: docs/ does not freeze what a citation on a non-`measured` claim means, and a model
 // that self-classed `inferred` while citing would go unvetoed — but it would also be telling the operator,
 // on the wire, that the line is reasoning and not corpus fact.
-func keptCitations(c grounding.Claim, known grounding.KnownSet, b backing) []string {
-	var kept []string
+func keptCitations(c grounding.Claim, known grounding.KnownSet, b backing) (kept []string, groundedChildOnly bool) {
 	for _, cite := range c.Citations {
 		id, ok := grounding.ResolveCitation(cite, known)
 		if !ok {
@@ -143,10 +186,16 @@ func keptCitations(c grounding.Claim, known grounding.KnownSet, b backing) []str
 		if !c.Class.Known() {
 			continue
 		}
-		if c.Class == envelope.Measured && !b.backs(id, c.Text) {
-			continue
+		if c.Class == envelope.Measured {
+			backed, usedFallback := b.backs(id, c.Text)
+			if !backed {
+				continue
+			}
+			if usedFallback {
+				groundedChildOnly = true
+			}
 		}
 		kept = append(kept, id)
 	}
-	return kept
+	return kept, groundedChildOnly
 }

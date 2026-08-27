@@ -18,6 +18,13 @@ from dataclasses import dataclass
 # The corpus schema, verbatim from services/knowledge/store.go:110-119. The serving store's migrate() will
 # re-run this with IF NOT EXISTS and find nothing to do — the two must agree exactly or the gate reds.
 _CORPUS_SCHEMA = """
+CREATE TABLE IF NOT EXISTS corpus_parent (
+    id        TEXT PRIMARY KEY,
+    text      TEXT NOT NULL,
+    loc_start INTEGER NOT NULL DEFAULT 0,
+    loc_end   INTEGER NOT NULL DEFAULT 0
+);
+
 CREATE TABLE IF NOT EXISTS corpus_chunk (
     id             TEXT PRIMARY KEY,
     doc_id         TEXT NOT NULL,
@@ -33,8 +40,7 @@ CREATE TABLE IF NOT EXISTS corpus_chunk (
     loc_start      INTEGER NOT NULL DEFAULT 0,
     loc_end        INTEGER NOT NULL DEFAULT 0,
     loc_page       INTEGER NOT NULL DEFAULT 0,
-    parent_start   INTEGER NOT NULL DEFAULT 0,
-    parent_end     INTEGER NOT NULL DEFAULT 0,
+    parent_id      TEXT    NOT NULL DEFAULT '' REFERENCES corpus_parent(id),
     ingest_id      TEXT    NOT NULL DEFAULT '',
     ingest_time    TEXT    NOT NULL DEFAULT ''
 );
@@ -71,6 +77,19 @@ CREATE TABLE IF NOT EXISTS corpus_embedding (
 
 
 @dataclass(frozen=True)
+class ParentRow:
+    """One enclosing SECTION (parent-child chunking arc, Step 2). `text` is source[loc_start:loc_end)
+    VERBATIM — a larger span, never a synthesis, verified at construction (ingest.py). `id` is the
+    sha256 of `text`, so identical sections (the common case: every child of one table shares one
+    parent) collapse to ONE row regardless of how many chunks reference it — write() inserts with
+    OR IGNORE on this primary key, so the dedup is enforced by sqlite itself, not by caller bookkeeping."""
+    id: str
+    text: str
+    loc_start: int
+    loc_end: int
+
+
+@dataclass(frozen=True)
 class SourceRef:
     """One contributing source's OWN locator for a deduped chunk (invariant (h); 24L24-F3C). doc_id is the
     source that appears in the chunk's provenance; the span is a character-offset locator INTO THAT source
@@ -100,11 +119,12 @@ class ChunkRow:
     loc_start: int
     loc_end: int
     loc_page: int
-    # The enclosing SECTION's span (parent-child chunking arc, Step 1) — a LARGER character-offset span
-    # such that source[parent_start:parent_end] is verbatim, same locator contract as loc_start/loc_end.
-    # First-seen source only, the same scalar-span simplification loc_start/loc_end already make.
-    parent_start: int
-    parent_end: int
+    # The enclosing SECTION this chunk lives in (parent-child chunking arc, Step 2) — a reference to a
+    # ParentRow, not the text or offsets inline: many children share one parent (every row of one table),
+    # and corpus_chunk is the table the citing path reads on every request, so storing the same section's
+    # text once per child here would be exactly 24SPILL-P36's shape (duplicate copies that can drift).
+    # '' means no parent was computed (should not happen for a real ingest; defaults for older callers).
+    parent_id: str
     ingest_id: str
     ingest_time: str
     # PER-SOURCE locators (invariant (h); 24L24-F3C). One SourceRef per contributing source named in
@@ -115,7 +135,7 @@ class ChunkRow:
     sources: tuple[SourceRef, ...] = ()
 
 
-def write(store_path: str, rows: list[ChunkRow]) -> None:
+def write(store_path: str, rows: list[ChunkRow], parents: list[ParentRow] = ()) -> None:
     """Write the whole provisioned corpus into store_path atomically. Commits only on full success."""
     conn = sqlite3.connect(store_path)
     try:
@@ -124,14 +144,24 @@ def write(store_path: str, rows: list[ChunkRow]) -> None:
         conn.execute("PRAGMA journal_mode=WAL")
         conn.executescript(_CORPUS_SCHEMA)
         conn.execute("BEGIN")
+        # corpus_parent FIRST: corpus_chunk.parent_id references it, and — more load-bearing than the FK
+        # declaration itself, which sqlite does not enforce here — a chunk row must never be selectable
+        # before the section its citation would resolve to exists. OR IGNORE is the dedup: `id` is the
+        # sha256 of `text` (ParentRow's own doc), so every child of one table's five rows inserts the
+        # SAME row five times and only the first commits — sqlite enforces the dedup, not this loop.
+        for p in parents:
+            conn.execute(
+                "INSERT OR IGNORE INTO corpus_parent (id, text, loc_start, loc_end) VALUES (?, ?, ?, ?)",
+                (p.id, p.text, p.loc_start, p.loc_end),
+            )
         for r in rows:
             cur = conn.execute(
                 "INSERT INTO corpus_chunk "
                 "(id, doc_id, text, retrieval_text, provenance, injection_tag, "
-                " loc_start, loc_end, loc_page, parent_start, parent_end, ingest_id, ingest_time) "
-                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                " loc_start, loc_end, loc_page, parent_id, ingest_id, ingest_time) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 (r.id, r.doc_id, r.text, r.retrieval_text, r.provenance, r.injection_tag,
-                 r.loc_start, r.loc_end, r.loc_page, r.parent_start, r.parent_end,
+                 r.loc_start, r.loc_end, r.loc_page, r.parent_id,
                  r.ingest_id, r.ingest_time),
             )
             # corpus_fts is an EXTERNAL-content FTS5 table (content='corpus_chunk'): inserts into corpus_chunk

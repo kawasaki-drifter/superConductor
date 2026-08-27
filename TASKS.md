@@ -3952,6 +3952,129 @@ latency delta.
 
 ---
 
+### DONE 2026-08-27 — Step 2: entail against the parent, the truncation invariant, marked on the claim
+
+**Schema, corrected from Step 1.** Step 1's `parent_start`/`parent_end` offsets on `corpus_chunk`
+assumed the source document is reachable at grounding time; after go-dark it deliberately is not, so
+an offset alone resolves to nothing. Redesigned to a separate `corpus_parent` table
+(`id, text, loc_start, loc_end`) holding the verbatim TEXT, deduped by content hash (`id =
+sha256(text)`), referenced from `corpus_chunk.parent_id`. Not a `parent_text` column on
+`corpus_chunk`: a twelve-row table shares one parent, and a column would store that section's text
+twelve times in the same table the citing path reads — the duplicate-copies-that-can-drift shape
+24SPILL-P36 is about. `loc_start`/`loc_end` stay on the parent row as the locator into the source;
+what changed is that the text now travels with them.
+
+Verified, not assumed: `corpus_parent.text == source[loc_start:loc_end]` exactly, checked at ingest
+(`ingest_dir` raises `IngestError` on any mismatch — a larger verbatim span, never a synthesis) and
+independently over the real corpus after ingest — 91/91 parents, 365/365 chunks, zero mismatches.
+DDL byte-identical between `ingestion/corpus.py` and `services/knowledge/store.go` (24CORPUS-P1's
+trap), and inventory custody needed no separate declaration: `applianceTables`/`applianceInventory`
+(`corpus_inventory.go`) derive dynamically from running `migrate()`, so a new table in `migrate()`'s
+schema string satisfies custody automatically rather than needing a second, driftable list.
+`digestChunkTable` now digests `parent_id` (was two locator ints); a new `digestParentTable` folds
+`corpus_parent` into the corpus content digest — an attested corpus's digest must cover every table a
+citation's premise can resolve through, and this one now does.
+
+**Parent count / dedup ratio, measured:** `docs/` — 91 distinct parents over 365 chunks (4.0:1).
+`services/agent`: `backingOf`/`attribute()`'s shared `backingTextOf` resolves each admitted chunk to
+`{Primary: ParentText or Text, Fallback: Text}` — a chunk under no heading is its own parent
+(`ParentText == Text`), so `Primary == Fallback` there and the fallback machinery below is inert by
+construction, never flagged.
+
+---
+
+**THE INDEPENDENT FINDING (24ENTAIL-P4, filed separately by the reviewer, `98f2ad2cf`) — the
+deployed tokenizer truncates at ~128 tokens, not the model's 512, and every entailment measured this
+week ran under that cap.** Root cause, reproduced directly against `transformers`:
+`ingestion/export_nli_onnx.py` calls `tok(..., truncation=True, max_length=128)` to get a small
+sample for ONNX tracing (the traced graph's `dynamic_axes` accept any sequence length — 128 is just a
+cheap tracing shape). But `PreTrainedTokenizerFast` is STATEFUL: that call also sets the tokenizer's
+own truncation config to 128, and the following `save_pretrained` serialises whatever that state
+currently is, not the model's real capacity. Fixed with an explicit
+`tok.backend_tokenizer.enable_truncation(max_length=512)` right before `save_pretrained`, decoupled
+from whatever the tracing call left behind — 512 is `nli-deberta-v3-small`'s real
+`model_max_length`, not a number invented here. `nli.onnx`'s bytes are byte-identical before and
+after (the ONNX graph never encoded a length limit; only the tokenizer's sidecar config did).
+
+Re-exported, re-verified against the 33-case calibration set via the real onnxruntime graph: 32/33,
+zero Wall-A leaks, `MATCHES CALIBRATION` — unchanged from the pre-fix baseline, as expected: short
+premises were never affected, which is why nothing looked wrong for a week. Re-provisioned onto
+`/opt/homebrew/var/sc-entail` (new `tokenizer.json` sha256 `bb536827…`, `nli.onnx` unchanged
+`24810b03…`) and re-pinned into the live loadout the appliance actually reads
+(`~/.superconductor/loadout.json` — the prior copy there still carried the OLD 128-token tokenizer
+digest and a pre-truncation-check `scd-entail` binary hash; backed up, replaced). Re-verified on the
+real binary against the corrected artifacts: `TestVetoEvalSet_OnBox` 32/33 / 0 leaks,
+`TestClient_Entails` paraphrase entailment 0.998 / negation correctly non-entailment,
+`TestClient_SelfHeal` recovers — the contradiction arms and the paraphrase A/B this arc was asked to
+re-verify, all against the box's real specialist, not the Python harness alone.
+
+---
+
+**THE PERMANENT INVARIANT (option 3, made mandatory, not a workaround): the veto must never reason
+over a truncated premise.** `cmd/scd-entail`'s `classify` checks `tk.EncodePair`'s own `Overflowing`
+field — the tokenizer's report of what it actually discarded — BEFORE the model ever runs, and
+returns a distinct `Truncated` status rather than a char-count guess. `services/entail/client.go`
+translates `Truncated: true` into `grounding.ErrWouldTruncate`, a sentinel (`errors.Is`).
+`api/grounding/support.go` carries it through the existing, frozen, deeply-gated
+`ChunkBacksClaim → factBacks → sentenceBacks/sentenceContradicts → Entails` chain via a
+context-value tracker (`withTruncationTracker`/`markTruncated`) rather than a signature change —
+every existing caller of the bare `ChunkBacksClaim` is unaffected byte for byte.
+`ChunkBacksClaimWithFallback(primary, fallback, claim)` asks `primary` first; if truncated, retries
+with the caller's shorter `fallback` (parent, then child). `fallback == "" || fallback == primary` is
+"nothing further to try" — the inert case above.
+
+**Both production call sites now go through the fallback path, not the bare veto** —
+`services/agent/backing.go`'s `backs()` and `cmd/scd/attribute.go`'s `attribute()` — which is the
+point: a second bare caller would be a second place the invariant could be forgotten.
+`grounding.ChunkBacksClaim` therefore lost its last production caller; `gates/grounding-support`
+still drives it directly (it tests the veto itself, not the wrapper), so it stays exported. The
+reviewer's own `A03-LEDGER` (`gates/antipattern`) caught exactly this — a zero-production-caller
+export appearing is usually a caller silently lost, and this one is instead a deliberate
+consolidation — and added the row with the reason, `cbaaa5ddc`. `just tripwire` is green; A03 settled
+at 15 entries.
+
+**Marked ON THE CLAIM, not a status endpoint** — the first design (`/v1/status`) was wrong: a global
+counter cannot say whether the answer in front of the operator was one of the degraded ones, and an
+aggregate on a separate surface cannot be correlated back to a specific answer. `grounding.Claim`
+gains `GroundedChildOnly bool`, set by `services/agent`'s `keptCitations` (shared by both
+`AssembleAnswer` and `AssembleReport`) exactly when a surviving citation's premise had to fall back —
+never guessed, never set for a chunk that is its own parent or a section that fit. Wire-serialized as
+`wireClaim.GroundedChildOnly` → `grounded_child_only` (omitempty), additive exactly like
+`citation_stores` — the same kind of fact as `Producer.Attestation` ("what was established, to what
+depth"), at claim granularity instead of the answer's. No new `envelope.Class` (PCC-1's set stays
+closed). The package-level aggregate counter was REMOVED entirely rather than merely unexported — the
+per-claim field is now the sole source of truth, so `TruncationFallbackRate` had nothing left to
+answer for A03 either.
+
+**Child-only fallback rate, measured — and it corrects this arc's own earlier assumption.** This
+Step's own recorded number above (41.8% of parents exceed 512 tokens) measures the WHOLE PARENT as
+one blob. But `Veto.ChunkBacksClaim` never sends the whole parent to the entailer as one premise — it
+splits into sentences, then `factBacks` splits each sentence into LINES, and classifies each fragment
+separately (`24GROUND-P23`'s own per-fact granularity). The real trigger condition is "does this
+parent contain at least one oversized LINE," which is far rarer than "is the whole parent long."
+Measured directly against the real production path (`grounding.ChunkBacksClaimWithFallback`, wired to
+the real `scd-entail` with the corrected 512-token artifacts) over all 365 real `docs/` (parent,
+child) pairs, using claim lengths drawn from the calibration set (6-12 words, realistic): **5 of 365
+(1.4%) required the child-only fallback.** Both figures are correct; they answer different questions,
+and the per-claim invariant means the true rate does not have to be known in advance to be safe —
+whatever it is, it is visible on the wire, not silently absorbed. All 5 fallbacks trace to two
+sections of `05-REPO.md` ("## 2. Layout" and its repository/toolchain/topology heading) — both
+contain dense, punctuation-free file-tree/code-block content that `splitSentences`/`splitLines`
+cannot further divide, producing one genuinely oversized fragment.
+
+---
+
+**Acceptance, measured:** `gates/fts-cut` (needs `-tags 'gate livegate'` — it is a LIVE gate, not in
+the deterministic tripwire subset), `gates/grounding-support`, `gates/attribution-resolve`,
+`gates/citation-store`, `gates/entail-closure`, `gates/SPINE/*`, `gates/L3/*`, `gates/verb-cite`,
+`gates/known-set`, `gates/grounding-veto-coverage`, `gates/provenance-class-closure`,
+`services/agent`, `services/entail`, `api/grounding`, `cmd/scd` all green. `just tripwire` green
+(deterministic subset). Citations violations=0, G0.9 ok. `go build ./...` (`CGO_ENABLED=1`) clean.
+
+**Deferred to Step 3, as Step 1 already flagged:** the self-knowledge store (schema changed again)
+and the `xcodebuild` Release rebuild / install / notarize / staple — Step 3's own measurement needs a
+freshly-built appliance regardless, so both happen once there rather than twice.
+
 ### Step 3 — measure, on the questions that fail today
 
 Before/after, on the shipped self-knowledge store:

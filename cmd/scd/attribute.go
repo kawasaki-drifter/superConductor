@@ -51,10 +51,14 @@ func (e *verbEngine) attribute(ctx context.Context, model agent.Model, proposed 
 	if len(admitted) == 0 {
 		return proposed
 	}
-	byID := make(map[string]string, len(admitted))
+	byID := make(map[string]agent.BackingText, len(admitted))
 	ids := make([]string, 0, len(admitted))
 	for _, c := range admitted {
-		byID[c.ID] = c.Text
+		// The veto is asked about the enclosing SECTION, not the bare chunk (parent-child chunking arc,
+		// Step 2) — backingTextOf (cmd/scd/verbs.go) falls back to the chunk's own text when ingest found
+		// no enclosing heading, which is the honest "this chunk IS its own parent" case, not a degraded
+		// one, and is always the Fallback if the section does not fit the entailer's window (24ENTAIL-P3).
+		byID[c.ID] = backingTextOf(c)
 		ids = append(ids, c.ID)
 	}
 	for i := range proposed {
@@ -66,8 +70,9 @@ func (e *verbEngine) attribute(ctx context.Context, model agent.Model, proposed 
 		if !ok {
 			continue // NONE, unparseable, or an id the caller did not offer — no fabrication
 		}
-		if !grounding.ChunkBacksClaim(byID[id], c.Text) {
-			continue // VETO: the asserted chunk does not back the claim (24GROUND-P4, the ONE home)
+		bt := byID[id]
+		if backed, _ := grounding.ChunkBacksClaimWithFallback(bt.Primary, bt.Fallback, c.Text); !backed {
+			continue // VETO: neither the asserted chunk's SECTION nor its own text backs the claim (24GROUND-P4, 24ENTAIL-P3)
 		}
 		// The model asserted the source in the attribution turn and the chunk backs it, so upgrade the
 		// F1 ungrounded self-report to measured. NOT laundering: the citation and the class both

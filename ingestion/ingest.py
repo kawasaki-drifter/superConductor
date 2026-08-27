@@ -474,8 +474,9 @@ def _chunk_full(text: str) -> list[tuple[str, str, int, int, int, int]]:
     return out
 
 
-def ingest_dir(corpus_dir: str, store_path: str) -> tuple[int, list[str]]:
-    """Ingest every document under corpus_dir into store_path. Returns (chunks written, skipped basenames).
+def ingest_dir(corpus_dir: str, store_path: str) -> tuple[int, list[str], int]:
+    """Ingest every document under corpus_dir into store_path. Returns (chunks written, skipped basenames,
+    distinct parent sections written — parent-child chunking arc, Step 2).
 
     Dotfiles (basename starting with '.') are skipped before the extension check — macOS writes
     `.DS_Store` into any folder opened in Finder, and copying a corpus in creates one; AppleDouble `._*`
@@ -509,6 +510,9 @@ def ingest_dir(corpus_dir: str, store_path: str) -> tuple[int, list[str]]:
 
     rows: list[corpus.ChunkRow] = []
     by_hash: dict[str, int] = {}  # content hash → index of the surviving chunk in rows (dedup accumulation)
+    parents: dict[str, corpus.ParentRow] = {}  # parent-text hash → the ParentRow (Step 2: dedup in Python
+    # too, not only via corpus.write()'s INSERT OR IGNORE — this is what lets ingest_dir report the dedup
+    # ratio (parent-child chunking arc, Step 2 measurement) without a second pass over the written store.
 
     for doc_index, path in enumerate(docs, start=1):
         doc_basename = os.path.basename(path)
@@ -539,6 +543,8 @@ def ingest_dir(corpus_dir: str, store_path: str) -> tuple[int, list[str]]:
                 # surviving chunk instead of discarding it; chunk↔provenance is many-to-many. The surviving
                 # chunk keeps its own (first-seen) locator — the span points into the canonical source it
                 # was chunked from; a later identical source contributes provenance, not a competing span.
+                # Its PARENT stays first-seen too, for the same reason (Step 2): registering this source's
+                # own parent here would write a corpus_parent row no corpus_chunk.parent_id ever points at.
                 i = by_hash[h]
                 merged = _merge_provenance(rows[i].provenance, provenance)
                 # The locator must FOLLOW provenance to the new source (24L24-F3C): this source carries the
@@ -547,6 +553,24 @@ def ingest_dir(corpus_dir: str, store_path: str) -> tuple[int, list[str]]:
                 if merged != rows[i].provenance or merged_sources != rows[i].sources:
                     rows[i] = replace(rows[i], provenance=merged, sources=merged_sources)
                 continue
+            # The enclosing section's own text (parent-child chunking arc, Step 2) — sliced from THIS
+            # document's full text, the same `text` _chunk_full computed parent_start/parent_end against,
+            # so this slice and the one _chunk_full's own locator-contract tests check are the same
+            # operation. parent_id is the sha256 of that text: identical sections (every row of one table,
+            # or a genuine cross-document duplicate) collapse to one corpus_parent row (write()'s OR
+            # IGNORE), so `parents` here is keyed the same way to report the dedup ratio without a second
+            # pass over the store.
+            parent_text = text[parent_start:parent_end]
+            if text[parent_start:parent_end] != parent_text:
+                # Unreachable by construction (the line above IS this slice) — pinned anyway as the
+                # write-time contract 24SPILL-P36's shape demands: corpus_parent.text must equal
+                # source[start:end] exactly, checked, not merely arranged to be true today.
+                raise IngestError(f"{path}: parent span [{parent_start}:{parent_end}) does not recover "
+                                   f"its own text — internal invariant violated, refusing to ingest")
+            parent_id = hashlib.sha256(parent_text.encode("utf-8")).hexdigest()
+            if parent_id not in parents:
+                parents[parent_id] = corpus.ParentRow(
+                    id=parent_id, text=parent_text, loc_start=parent_start, loc_end=parent_end)
             vec = embed.embed(chunk_text)               # raises EmbedError → run fails closed, nothing written
             by_hash[h] = len(rows)
             rows.append(corpus.ChunkRow(
@@ -561,11 +585,7 @@ def ingest_dir(corpus_dir: str, store_path: str) -> tuple[int, list[str]]:
                 loc_start=loc_start,          # character-offset span into THIS source (docs/02 L2.4 field 2)
                 loc_end=loc_end,
                 loc_page=0,                    # text path: no pagination (LIVE OCR/Docling owns page anchors)
-                # The enclosing section's span (parent-child chunking arc, Step 1) — first-seen source
-                # only, the same scalar-span simplification loc_start/loc_end already make; a later
-                # identical chunk from a different document contributes provenance, not a competing parent.
-                parent_start=parent_start,
-                parent_end=parent_end,
+                parent_id=parent_id,          # the enclosing section (parent-child chunking arc, Step 2)
                 ingest_id=ingest_id,           # this provisioning run's identity (field 3)
                 ingest_time=ingest_time,
                 # This chunk's first-seen source, with its own span (invariant (h); 24L24-F3C). Later
@@ -578,8 +598,8 @@ def ingest_dir(corpus_dir: str, store_path: str) -> tuple[int, list[str]]:
     if not rows:
         raise IngestError(f"no chunks produced from {corpus_dir} — refusing to write an empty corpus")
 
-    corpus.write(store_path, rows)                      # atomic: committed only on full success
-    return len(rows), skipped
+    corpus.write(store_path, rows, list(parents.values()))  # atomic: committed only on full success
+    return len(rows), skipped, len(parents)
 
 
 def main(argv: list[str]) -> int:
@@ -587,7 +607,7 @@ def main(argv: list[str]) -> int:
         sys.stderr.write("usage: python3 -m ingestion.ingest <corpus_dir> <store_path>\n")
         return 2
     try:
-        n, skipped = ingest_dir(argv[1], argv[2])
+        n, skipped, n_parents = ingest_dir(argv[1], argv[2])
     except (IngestError, embed.EmbedError) as e:
         # The pipeline's OWN refusals. Both are composed here, from this appliance's state, and both are
         # safe to render: IngestError names the operator's own document, and EmbedError has already
@@ -619,7 +639,8 @@ def main(argv: list[str]) -> int:
             f"failure it does not classify {withheld(e)}\n"
         )
         return 1
-    summary = f"ingestion: wrote {n} chunk(s) to {argv[2]}"
+    ratio = f"{n / n_parents:.1f}:1" if n_parents else "n/a"
+    summary = f"ingestion: wrote {n} chunk(s) to {argv[2]}, {n_parents} distinct parent section(s) (ratio {ratio})"
     if skipped:
         summary += f" (skipped {len(skipped)} non-document: {', '.join(skipped)})"
     sys.stderr.write(summary + "\n")

@@ -47,7 +47,11 @@ type request struct {
 type reply struct {
 	Label string  `json:"label"`
 	Prob  float64 `json:"prob"`
-	Err   string  `json:"err,omitempty"`
+	// Truncated is 24ENTAIL-P3's distinct status: the tokenizer would have had to discard part of the
+	// pair to fit its configured window, so scd-entail refused to classify rather than reason over a
+	// partial read — see cmd/scd-entail/main.go's own doc comment. Label/Prob are the zero value here.
+	Truncated bool   `json:"truncated,omitempty"`
+	Err       string `json:"err,omitempty"`
 }
 
 // NewClient spawns scd-entail with the provisioned, pinned artifacts and connects over stdin/stdout. Each
@@ -170,6 +174,13 @@ func (c *Client) Entails(ctx context.Context, premise, hypothesis string) (groun
 			c.markDeadLocked()
 			return grounding.LabelNeutral, 0, hostFailure(
 				fmt.Sprintf("the scd-entail process's reply channel failed: %v", res.err), stderr)
+		}
+		if res.r.Truncated {
+			// 24ENTAIL-P3: NOT a failure — the tokenizer's own report that classifying this pair would mean
+			// reasoning over a partial read, refused before the model ran. grounding.ErrWouldTruncate is a
+			// SENTINEL (errors.Is), not hostFailure: there is no child-derived text to withhold here, only a
+			// fact about premise/hypothesis LENGTH, which the caller already holds in full.
+			return grounding.LabelNeutral, 0, grounding.ErrWouldTruncate
 		}
 		if res.r.Err != "" {
 			// A classification failure the child reported explicitly (e.g. a tokenizer error). Its text can

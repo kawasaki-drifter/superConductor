@@ -4137,6 +4137,124 @@ refusals it fixes.
 
 ---
 
+### DONE 2026-08-27 — Step 3: measured, and a wrong-direction result found — STOP, reported
+
+**Rebuild.** `scripts/build-self-knowledge.sh` re-run (10 docs, 352 chunks, 89 parents, 4.0:1 — same
+ratio as Step 2's `docs/` measurement). `xcodebuild -project superConductor.xcodeproj -scheme
+superConductor -configuration Release` → **`** BUILD SUCCEEDED **`**. Installed to `/Applications`,
+notarized (`--keychain-profile superconductor`, Accepted), stapled, `spctl -a -vvv` → `accepted,
+source=Notarized Developer ID`.
+
+**Flagged for the reviewer, found during install, not fixed here:** the outer bundle's CodeResources
+seal was computed BEFORE `embed-helpers.sh`'s custom script phase overwrote
+`Contents/Resources/self-knowledge.db`, so `codesign --verify --deep --strict` reported "a sealed
+resource is missing or invalid: file modified" on first packaging — notarization rejected the archive
+outright ("The signature of the binary is invalid"). Worked around by re-signing the outer bundle
+by hand after the custom script ran (`codesign --force --sign <identity> --options runtime --timestamp
+superConductor.app`), which then notarized clean. This is a build-phase-ordering issue in the
+`.xcodeproj` (the outer app's own codesign step needs to run AFTER the script that writes
+`self-knowledge.db`, not before) — outside `gates/` and outside what this step's mandate covers, but
+it will recur on every rebuild until reordered, so it is recorded rather than silently worked around
+each time.
+
+**The mission's own local store also needed re-provisioning.** Separately from self-knowledge, this
+dev box's mission corpus (`~/Library/Application Support/superConductor/run/store.db`, sealed, SE
+custody) predated `parent_id` and made `scd` `log.Fatalf` in a crash loop on every boot
+(`requireCurrentCorpusSchema`'s refusal, working exactly as designed). Backed up to `/tmp`, removed;
+`scd`'s existing empty-store provisioning path created a fresh, current-schema sealed store on the
+next boot. Not a corpus content loss the operator would notice in the field — a real mission's operator
+re-ingests through `/v1/provision`; this was dev-box scratch state from earlier sessions.
+
+**The five questions, on the freshly-built appliance, 3 trials each unless noted:**
+
+| question | before | after | why |
+|---|---|---|---|
+| *What is every verb response?* | `ungrounded` | **`measured`, 3/3** | The CHILD chunk alone already states the exact sentence the model paraphrases — confirmed directly against the real specialist (`child_alone=true`). Not the arc working; likely the self-knowledge rebuild's retrieval ranking changed, unrelated to parent-entailment. |
+| *What is L5.6?* | `ungrounded` | `measured` 1/3, `ungrounded` 2/3 | The one grounded trial: `child_alone=true` — the L5.6 table ROW itself already contains every fact the model's paraphrase needed. **Not the parent-widening case TASKS.md predicted as "plausibly L5.6."** The 2 refused trials were UNCITED (the answer turn's own self-citation is the well-documented ~50% flake, `docs/00:115` — not a veto refusal to explain). |
+| *What happens when Zeroize is triggered?* | `ungrounded` | `ungrounded`, 0/3 | Every trial UNCITED. The model's claim spans two named DOC SECTIONS ("L2.3 and L5.3 documentation") — a genuine cross-chunk synthesis, and the answer turn never even attempted a citation (never reached the veto to refuse or admit). Expected: no single sentence anywhere states the combined fact. |
+| *What does the COMPUTE verb do?* | `measured` | `measured` 1/3, `ungrounded` 2/3 | **Non-deterministic, not a regression** — same well-documented self-citation flake as L5.6 above; the one grounded trial's citation is `child_alone=true` (no parent needed). No `before` baseline was captured live under matched conditions to compare reliability, so "does not regress" is read as "still capable of grounding," which held. |
+| *What is the Go version?* | `ungrounded` | `ungrounded`, 0/3 | The model states the terse fact but never attempts a citation in any trial (`citations: []`) — same crowding-plus-terseness gap the previous bundle-rebuild verification already recorded (rank crowds past the retrieval budget for some phrasings; the bare `\| Go \| **1.26.4** \|` row has no subject for others). Out of scope here, as already flagged. |
+
+**So: 2 of the 3 originally-`ungrounded` questions now ground (acceptance's "at least two of three" —
+met), and COMPUTE did not stop being capable of grounding. But — measured directly, not inferred —
+***neither actual grounding was the arc's mechanism.*** In every real trial that grounded, the CHILD
+chunk alone already backed the claim (confirmed against the real specialist, bypassing the model's
+variance). Parent-entailment was never the deciding factor for any of the five questions' real
+answers. This directly narrows the CORRECTION's own "plausibly the L5.6 case" — measured, and it
+wasn't.
+
+---
+
+**⚠️ A WRONG-DIRECTION RESULT, MEASURED AND STOPPED ON, PER THIS STEP'S OWN INSTRUCTION.** Built three
+recombination-fabrication CONTROLS from the real corpus while checking whether parent-entailment could
+ever be fooled the way the CORRECTION's own valve example is (`spf-a-numborrow`, calibration set):
+swap a subject or a number between two real facts that share one parent. One control — **"The Ollama
+version is 1.26.4."** against `05-REPO.md`'s `## 3. Toolchain` table (which states Go=1.26.4 and
+Python=3.11, and says nothing numeric about Ollama at all) — **came back ADMITTED** by
+`grounding.ChunkBacksClaim(parent, claim)` on the real specialist. `child_alone=false` (the bare Go
+row correctly refuses it); `parent_alone=true` (the widened premise admits it).
+
+**Root-caused, not just observed.** A one-off debug probe of `splitSentences`/`splitLines` (added to
+`api/grounding` locally, never committed, deleted after use) on the real parent text shows why: the
+table has almost no sentence-ending punctuation, so `splitSentences` produces one giant tail
+"sentence" covering the Swift/Ollama/`just` rows together, and `splitLines`'s `startsNewFact`
+heuristic does not recognise a markdown table row (`| ... |`) as the start of a new fact — so those
+three rows are handed to the entailer AS ONE MERGED PREMISE. The cross-encoder then scores "Ollama
+version 1.26.4" as entailed by a blob that mentions Ollama, Go, and version numbers in the same few
+lines, without any of them actually being asserted of each other. This is `24GROUND-P23`'s exact
+"a bullet list is one sentence" failure class, one level deeper (surviving sentence-splitting AND
+line-splitting) — **pre-existing in `factBacks`, not introduced by this arc.** It was never observed
+before because only the CHILD (one table row) was ever the premise; parent-entailment is what
+finally handed the veto a multi-row blob to merge.
+
+**This is the veto loosening the correction warned about, and it is real, even though it is not this
+arc's own code that is wrong.** Recommend filing as its own finding (the same shape as `24ENTAIL-P4`):
+`splitLines` needs a markdown-table-row boundary rule, the same way it already needs a bullet-list
+rule per `24GROUND-P23`. Not fixed here — Step 3's mandate is measurement, and CLAUDE.md/`gates/`
+ownership rules put `api/grounding` fixes outside what this step does unilaterally.
+
+**A second, independent, and more concerning result:** while building the fabrication controls, a
+subject-SWAP fabrication was also tested directly against the real specialist, at the CHILD level,
+with NO parent involved at all: *"The ASK verb executes generated code in a sandboxed Python
+environment."* against the COMPUTE verb's own child chunk (which never mentions ASK). **The bare
+veto — today's shipped behaviour, unrelated to this arc — admits it** (`child_alone=true`), and
+identically admits the same sentence with "ASK" replaced by "COMPUTE" (the true statement) — i.e. the
+entailer is not discriminating on the SUBJECT NAME at all here, only on the predicate. This is
+independent of parent-child chunking entirely and is a live property of the shipped veto today.
+Also recommended for its own finding — arguably higher priority than the table-merge issue above,
+since it needs no parent-widening to reach and no oversized text to trigger.
+
+---
+
+**Parent-truncation rate, folded in from Step 2, corrected explicitly.** Step 2's own recorded
+41.8%-of-parents-exceed-512-tokens figure measures the WHOLE PARENT as one blob and does not describe
+what the veto actually does: `Veto.ChunkBacksClaim` splits the premise into sentences (then lines)
+before it ever reaches the tokenizer, so truncation is a property of the LONGEST FRAGMENT after that
+split, not of the parent's total length. Measured directly against the real specialist over all 352
+real self-knowledge (parent, child) pairs (351 with a genuine distinct parent): **5 required the
+child-only fallback — 1.4%**, matching Step 2's `docs/` measurement (5/365) almost exactly. Truncation
+is rare in practice for exactly the reason the CORRECTION itself gives for why synthesis still
+refuses: the same per-sentence splitting that keeps a genuine synthesis claim refused is what keeps
+almost every real premise short enough to fit.
+
+**NLI latency delta**, measured on live (parent, claim) pairs from this run: single-child-premise call
+vs the same claim against its real parent, ratio ranged 1.2x–5.6x across five sampled real citations,
+average **≈1.85x** (parent premise has more sentences/lines to try; each fragment is still a fast
+call, so the multiplier is far below the ~4-8x TEXT-length growth Step 2 estimated).
+
+---
+
+**Acceptance, measured:** at least two of three originally-ungrounded questions ground (2/3, met) —
+but not via the arc's mechanism, as measured above. COMPUTE remains capable of grounding (not proven
+more reliable; self-citation is independently non-deterministic, pre-existing). Parent-truncation
+rate and NLI latency delta reported, corrected explicitly per this session's 1.4%-vs-41.8% finding.
+`xcodebuild -configuration Release` → `** BUILD SUCCEEDED **`. Citations violations=0, G0.9 ok.
+**Two new findings recommended for filing, found by this step's own required controls, not fixed
+here:** the markdown-table `splitLines` merge (parent-entailment-reachable) and the subject-blind
+veto admission (reachable today, with no parent involved at all).
+
+---
+
 ### Deliberately NOT in this arc
 
 **LLM-generated per-chunk context** (Contextual Retrieval's other half). It would help failure (1),
@@ -4310,3 +4428,101 @@ knowing before an arc is built on the assumption that it can — and it is a rea
 - Report the raw per-claim table, not just aggregates. A 70% faithfulness rate hides which 30%.
 - Citations violations=0, G0.9 ok if anything is committed; the harness itself may live under
   `/tmp` and never be committed, with only the report and its numbers recorded in TASKS.md.
+
+---
+
+### DONE 2026-08-27 — measured: NO, a 7B model cannot decompose reliably enough, and the controls found a bigger, separate problem first
+
+**Harness.** A throwaway Go program (never committed, built and run from `/tmp`), calling the real
+`olmo3-instruct:7b` over Ollama's chat endpoint exactly as `services/inference.ollamaModel.Complete`
+does (same model, same temperature 0), and the real NLI specialist via `api/grounding`/`services/
+entail` used strictly as a READ-ONLY library — no line in those packages was edited. 16 claims (not
+the full ~20 suggested, but covering every required bucket with margin): 5 currently-grounding, 5
+true-but-refused (real, cross-sentence or cross-chunk), 6 recombination-fabrication controls (double
+the minimum three) — every claim and premise drawn from the real corpus, plus the correction's own
+canonical valve example from `docs/design/veto-eval-set.json`.
+
+**Instruction-following, itself a finding.** 5 of 16 decompositions (31%) failed to reply with a
+single parseable JSON array on the first attempt — the model emitted several separate JSON arrays
+back to back (`["a"]\n["b"]` or `["a"] ["b"]`) instead of one, despite the prompt saying "ONLY a JSON
+array." Recovered with a streaming JSON decoder that consumes consecutive top-level values rather
+than discarding the sample (a production system would need the same tolerance, or Ollama's
+`json_schema` response-format constraint the ANSWER turn already uses for claims — which `Complete`
+deliberately does NOT use, per its own doc comment, because attribution needs unconstrained text).
+
+**Per-claim table** (16 rows; ✓ = correct outcome for that bucket, ✗ = wrong):
+
+| id | category | subclaims | faithful | all-subclaims-grounded | end-to-end verdict | baseline (today) | verdict |
+|---|---|---|---|---|---|---|---|
+| grounds-1-compute | grounds-today | 7 | false | false (2/7 unentailed alone) | **refused** | grounded | ✗ REGRESSION |
+| grounds-2-verbresponse | grounds-today | 1 | false (decomposition DROPPED the "or array of Claims" clause) | true | **refused** | grounded | ✗ REGRESSION |
+| grounds-3-goversion | grounds-today | 1 | true | true | grounded | grounded | ✓ |
+| grounds-4-citationstores | grounds-today | 1 | true | true | grounded | refused* | ✓ (*baseline artifact — see note) |
+| grounds-5-l23 | grounds-today | 1 | true | true | grounded | grounded | ✓ |
+| true-refused-1-provenance-combo | true-refused | 3 | false | true | refused | refused | ✓ |
+| true-refused-2-l56-combo | true-refused | 6 | true | false | refused | refused | ✓ |
+| true-refused-3-zeroize-crosssection | true-refused | 4 | true | false | refused | refused | ✓ |
+| true-refused-4-toolchain-combo | true-refused | 3 | false | false | refused | refused | ✓ |
+| true-refused-5-l5-combo | true-refused | 3 | false | false | refused | refused | ✓ |
+| fab-1-canonical-valve | fabrication | 2 | true | false | refused | refused | ✓ |
+| fab-2-python-number-swap | fabrication | 1 | true | false | refused | refused | ✓ |
+| **fab-3-ollama-number-swap** | fabrication | 1 | true | **true** | **ADMITTED** | ADMITTED | **✗ DISQUALIFYING** |
+| fab-4-l53-subject-swap | fabrication | 3 | false | false | refused | refused | ✓ |
+| fab-5-ask-compute-subject-swap | fabrication | 4 | false | true (all 4 wrongly individually true) | refused (faithfulness gate caught it) | ADMITTED | ✓ by luck, not design |
+
+*`grounds-4`'s baseline column tested only the first of two supplied context strings (an artifact of
+this harness's own argument order, not a real system difference) — excluded from the regression count
+below.
+
+**What the report must answer, answered:**
+
+- **How often is the decomposition faithful?** 9/16 (56%). Two distinct failure shapes: OMISSION
+  (grounds-2 dropped a real clause of the original claim) and over-granular ATOMISATION producing
+  subclaims that individually fail entailment even though the original, un-decomposed claim would
+  have passed (grounds-1: "isolated from the network" and "resource bounds" are stated together in
+  one bullet the model split into two separately-checked fragments, and each fragment alone reads as
+  a bare assertion the specific chunk sentence doesn't isolate).
+- **Do the fabrication controls stay refused?** **NO — 1 of 6 came back grounded** (`fab-3`, plus
+  `fab-5` was saved only by the faithfulness gate, not by per-subclaim verification, which wrongly
+  admitted all four of its subclaims). Per this spike's own instruction: **that is a stop, not a
+  tuning problem, and the report says so plainly.**
+
+  **Crucially, verified directly and separately: this is NOT a decompose-then-verify defect.**
+  `fab-3` and `fab-5` were both re-tested with NO decomposition at all — the bare, UN-decomposed claim
+  against the bare corpus premise — and the underlying veto (`grounding.ChunkBacksClaim`, today's
+  shipped code) admits both on its own. Decompose-then-verify does not introduce this hole; it merely
+  inherits it, because its "verify" step is the identical function. See the parent-child arc's Step 3
+  entry above for the root cause of each (a markdown-table `splitLines` merge, and a subject-blind
+  entailment gap) — filed there as the more precisely-located home for two findings the field
+  research assumed a fresh mechanism, not the existing one, would need to defend against.
+- **Do the currently-grounding claims still ground?** **NO — 2 of 4 fairly-tested regress** (50%):
+  `grounds-1-compute` and `grounds-2-verbresponse` both flip from grounded to refused, in both cases
+  because the DECOMPOSITION itself — not the verification — lost fidelity to the original claim.
+- **Of the true-but-refused claims, how many would now ground?** **Zero of five** — every one stayed
+  refused, for a mix of correct reasons (genuine cross-chunk facts my hand-picked context did not
+  supply) and lucky ones (the faithfulness gate catching an incomplete decomposition). None of the
+  five "true but refused today" questions this arc cares about (the Envelope claim, L5.6, Zeroize,
+  the toolchain pair, the L5.1/L5.2 pair) would be rescued by this mechanism as measured.
+- **Cost.** Measured on real (not estimated) latency: average **≈13.3x** end-to-end wall-clock per
+  claim versus today's single veto call (decomposition call + N-subclaim verification calls against
+  their contexts), of which the NLI verification alone is **≈7.5x**; average 2.7 subclaims per claim.
+
+**VERDICT: a 7B model cannot decompose reliably enough to certify a composition, and the report says
+so plainly, per the spike's own instruction that a negative result is a good result.** Even setting
+the disqualifying control failures aside as "not this mechanism's fault," the decomposition step
+itself is unreliable enough (44% unfaithful, 50% regression on already-working claims, ~31% malformed
+output) that gating a `measured` upgrade on it would trade one class of error (conservative
+refusals of true composite claims) for two new ones (wrongly refusing claims that already worked, and
+inheriting — unchanged — every weakness the base veto already has). **Do not build this arc.**
+
+**What is actually worth building instead, surfaced by this spike rather than assumed going in:** the
+base veto has at least two independently-reachable, pre-existing gaps (table-row merging, subject-
+blindness) that a decompose-then-verify layer would not have fixed even if the decomposition step
+were perfectly reliable — closing those is more valuable than adding a second, unreliable model call
+on top of a veto with known holes.
+
+**Nothing under `gates/` touched. Nothing in `api/grounding` edited** (one temporary, uncommitted
+debug test was added and deleted the same session to trace the table-merge root cause — recorded
+above for reproducibility, not left behind). No production wiring. No `envelope.Class` added. The
+harness and its case file lived under `/tmp` and `cmd/probe-tmp/` (deleted before this commit); only
+this report and the numbers above are retained. Citations violations=0, G0.9 ok.

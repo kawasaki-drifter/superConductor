@@ -3914,11 +3914,41 @@ the precision that 24INGEST-P3's row-splitting bought.
 once. Sending the same section three times is the deduplication every production implementation
 mentions, and here it would also triple the NLI cost.
 
-**Measure the cost.** The NLI premise gets ~4-8x longer. `cross-encoder/nli-deberta-v3-small` has a
-512-token window — a parent that exceeds it will be TRUNCATED, silently, and a truncated premise
-that drops the sentence entailing the claim produces a WRONG refusal that looks identical to a right
-one. Report the truncation rate over `docs/`. If it is non-trivial, the parent bound must come down
-or the premise must be the child plus a window rather than the whole section.
+**Measure the cost.** The NLI premise gets ~4-8x longer, and a premise the tokenizer truncates is
+read in part and ruled on in full.
+
+MEASURED 2026-08-25, and worse than this arc first assumed. The DEPLOYED tokenizer caps at **128
+tokens**, not the model's 512 — `tokenizer.json` was exported with `max_length: 128` for the old
+short-chunk workload. Against the real corpus: **86.8%** of parent sections exceed the deployed cap;
+**41.8%** exceed even the model's true 512. Median parent is 379 tokens, 3x the deployed cap.
+
+And the harm was demonstrated, not theorised: fed the largest real parent (5581 tokens), the model
+saw only the section's opening ~110 tokens and then ADMITTED a claim whose supporting text was in
+the truncated-away tail. That is the veto loosening — an admission from a premise the model
+half-read — and it is indistinguishable from a correct one.
+
+**THE INVARIANT: the veto must never reason over a truncated premise.** Not a bound to tune — a
+rule. If the premise does not fit the tokenizer's real capacity, fall back to child-only entailment
+and MARK IT; never silently truncate. A refusal because the premise did not fit is honest; an
+admission from a half-read premise is the laundering this system exists to prevent.
+
+Implement the check where the truth is known: `scd-entail` has the real token count from
+`EncodePair`, so it refuses a would-truncate pair and returns a distinct status the Go side handles.
+Do not have the Go side estimate from character counts.
+
+**Surface the fallback ON THE CLAIM, not on a status endpoint.** A global counter cannot tell an
+operator whether the answer in front of them was one of the degraded ones. Every other provenance
+fact travels with the claim — `class`, `citations`, `citation_stores`, `Producer.Attestation`
+(*"what was established and to what depth"*) — and a claim grounded child-only because its parent
+would have truncated WAS established to a lesser depth. Mark it there, additively on the wire as
+`citation_stores` was. Do NOT add an `envelope.Class`; that set is closed and gated by PCC-1. Keep
+the aggregate as a PRIVATE counter for the report.
+
+Mark it ONLY where a parent genuinely existed and was skipped for capacity — a chunk that is its own
+parent, or a section that fits, is not a fallback, and flagging those makes the marker noise.
+
+Report: parent-truncation rate at both bounds, the child-only fallback rate (n of m), and the NLI
+latency delta.
 
 ---
 

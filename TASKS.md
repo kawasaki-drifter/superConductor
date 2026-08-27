@@ -4211,3 +4211,102 @@ but not the subject-attribution refusal — Step 3 will show which.
 territory the reviewer is already actively working (`24SELF-P1` landed one commit before this).
 Recorded so the verification's honest result is on the record rather than the acceptance line being
 marked met when it measured otherwise.
+
+---
+
+## SPIKE — can a 7B model decompose reliably enough to certify a composition?
+
+**This is a MEASUREMENT, not an implementation.** It decides whether the decompose-then-verify arc
+is worth specifying at all. Do not build the arc. Do not touch `api/grounding`. Produce a report.
+
+---
+
+### Why this exists
+
+`Veto.ChunkBacksClaim` decides support PER SENTENCE and ORs the results — deliberately, as
+`24GROUND-P9`'s fix. A claim that straddles two sentences is refused, never invented. That correctly
+refuses *"Valve A opens at 500 psi"* against a chunk stating A=300 and B=500; it also refuses *"Every
+verb response is an Envelope or an array of Claims"*, which the corpus does support across two
+sentences. The two are structurally identical to the veto, which is why the rule cannot be loosened
+selectively — whatever admits the second admits the first.
+
+**Decompose-then-verify** is the field's answer (FActScore, Min et al. 2023; SAFE, Wei et al. 2024;
+VeriScore; MiniCheck): split the claim into atomic subclaims, verify each independently, aggregate.
+
+It distinguishes the two cases *mechanically*: *"Valve A opens at 500 psi"* is already atomic and has
+no decomposition whose parts are separately entailed; the Envelope claim decomposes into two
+subclaims each entailed by its own sentence.
+
+**The danger the literature names, and the guard for it.** Decomposition can introduce unclaimed
+information or omit existing claims — so the appliance would stamp `measured` on a claim the model
+never made. The standard constraint: subclaims must be **faithful** to the original — entailed by it
+— and that constraint is itself expressed as textual entailment. So: **the conjunction of subclaims
+must entail the original claim, checked by the SAME NLI specialist.** Don't trust the decomposer;
+check it.
+
+**Whether a 7B model can do this is unknown and is the whole question.** The literature reports that
+prompt-based decomposition often misses optimal atomicity even with large models, and that
+over-decomposition yields partially tautological subclaims (*"String exists"*) which entail trivially
+and would ground almost anything. If `olmo3-instruct:7b` cannot decompose reliably, the conjunction
+check refuses everything and the arc is complexity for nothing.
+
+---
+
+### What to do
+
+Build a throwaway harness. Nothing in it ships.
+
+**1. Assemble ~20 claims from the appliance's own behaviour** — real ones, not invented. Include:
+
+- claims that currently ground (`"The COMPUTE verb performs a computation by generating code…"`) —
+  these must NOT break;
+- claims that currently refuse but are TRUE and supported across sentences (the Envelope claim,
+  `"What is L5.6?"`, `"What happens when Zeroize is triggered?"`);
+- **at least three fabrications of the recombination shape** — a subject from one sentence with a
+  number or a negation from another. `"Valve A opens at 500 psi"` against the A=300/B=500 chunk is
+  the canonical one; build two more from the real corpus. These are the controls that matter most.
+
+**2. For each claim, have `olmo3-instruct:7b` decompose it into atomic subclaims.** Use the loadout's
+reason model through the existing inference path — the point is to measure the model the appliance
+actually ships, not a better one.
+
+**3. Measure four things per claim, and report them per-claim, not just as totals:**
+
+| measure | how |
+|---|---|
+| **Faithfulness** | does the conjunction of subclaims entail the original, per the NLI specialist? |
+| **Fabrication** | does any subclaim assert something the original does not? Judge by hand. |
+| **Omission** | does any part of the original appear in no subclaim? By hand. |
+| **Tautology** | is any subclaim contentless (`"X exists"`) such that it would entail trivially? |
+
+**4. Then run the end-to-end verdict**: each subclaim verified per-sentence against the corpus
+exactly as today, ANDed, gated on the faithfulness check. Report grounded/refused per claim.
+
+**The controls decide it.** If ANY recombination fabrication comes back grounded, the approach is
+unsafe as designed and the report must say so plainly. That is a stop, not a tuning problem.
+
+---
+
+### What the report must answer
+
+- How often is the decomposition faithful? Unfaithful decompositions are the failure that matters —
+  everything downstream inherits them.
+- Do the three-plus fabrication controls stay refused? **If not, stop.**
+- Do the currently-grounding claims still ground? A regression here is disqualifying.
+- Of the true-but-refused claims, how many would now ground?
+- Cost: subclaims × sentences NLI calls per answer, against today's 1 × sentences. Report the
+  multiplier and the added latency on a real question.
+
+**A negative result is a good result.** "A 7B model cannot decompose reliably enough" is worth
+knowing before an arc is built on the assumption that it can — and it is a real finding either way.
+
+---
+
+### Constraints
+
+- Nothing under `gates/`. Nothing in `api/grounding`. No production wiring.
+- Do not add an `envelope.Class` — that set is closed and gated by PCC-1. This spike does not reach
+  the wire at all.
+- Report the raw per-claim table, not just aggregates. A 70% faithfulness rate hides which 30%.
+- Citations violations=0, G0.9 ok if anything is committed; the harness itself may live under
+  `/tmp` and never be committed, with only the report and its numbers recorded in TASKS.md.

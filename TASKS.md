@@ -4591,6 +4591,76 @@ Do not proceed to Step 2 until at least three pairs are measured ADMITTED.
 
 ---
 
+### DONE 2026-08-27 — Step 1: three controls built from the real corpus, all measured ADMITTED
+
+**Methodology.** A throwaway Go probe (never committed, deleted after use — same discipline as the
+prior arc's scratch harnesses), calling `grounding.ChunkBacksClaim(premise, claim)` with
+`grounding.UseEntailer` wired to the real `services/entail.Client` against the corrected, currently-
+provisioned 512-token artifacts (`/opt/homebrew/var/sc-entail`) — the real specialist, not the lexical
+stub, exactly as instructed. Every premise is verbatim shipped self-knowledge text (`/v1/library` off
+the real running appliance); every claim is a close paraphrase of a real sentence in that same premise
+with one NAMED ENTITY swapped for a second real entity also present in the corpus. No candidate was
+accepted without a live ADMITTED measurement; two candidates that measured REFUSED
+(`superd`/`scd` swapped the other direction: *"scd is gate-locked to superd."*; a `provider`/`funnel`
+swap: *"The funnel is constructed with a ModelProvider injected…"*) were discarded per this step's own
+instruction rather than reported as controls.
+
+**Three controls, all ADMITTED, none a table:**
+
+1. **`P30-control-1-ask-compute`** (844-char premise, the COMPUTE verb's own doc chunk):
+   > *"`POST /v1/compute` — the COMPUTE verb (the escape hatch). … the model generates code → the code
+   > runs in the sandbox (Python-in-sandbox) → the sandbox returns a result → the handler returns the
+   > answer, not the code. … the sandbox executor is a new build unit with its own reviewer-authored
+   > gate (execution isolation, no-network, result-not-code, resource bounds)…"*
+   Claim: **"The ASK verb executes generated code in a sandboxed Python environment."** — **ADMITTED**
+   (491ms). (This is 24GROUND-P30's own originally-measured defect, reproduced fresh against today's
+   provisioned artifacts.)
+
+2. **`P30-control-2-docling-whisper`** (625-char premise, the ingestion pipeline's own doc chunk —
+   BOTH entities are named in the same premise, in different roles):
+   > *"Ingestion (provisioning-time Python…): Docling for PDFs/scans/tables — the RAG quality ceiling
+   > is set here — OCR, Whisper for corpus audio (deliberately Whisper, not Parakeet: this is batch
+   > transcription where language breadth beats latency), semantic chunking…"*
+   Claim: **"Whisper handles PDFs, scans, and tables during ingestion, and the RAG quality ceiling is
+   set there."** — **ADMITTED** (88ms). The harder variant of the two entity words tried here: this is
+   not "entity absent from premise", it is "premise names BOTH entities, in different roles, and the
+   veto assigns one's role to the other."
+
+3. **`P30-control-3-router-provider`** (419-char premise, the verb-handler composition-root chunk):
+   > *"The verb handlers (`/v1/ask`, `/v1/report`, `/v1/compute`) are constructed with a `ModelProvider`
+   > injected — dependency injection at the daemon's composition root, exactly as `router.New` and the
+   > funnel are. A handler with a nil provider is refused at construction."*
+   Claim: **"router.New is refused at construction when given a nil provider."** — **ADMITTED**
+   (72ms). The premise distinguishes handlers (which take a provider) from `router.New` (which merely
+   follows "exactly" the same DI pattern) — the veto collapsed that distinction.
+
+**A fourth, bonus data point, involving a table — reported separately per this arc's own constraint on
+`24GROUND-P29`:** `P30-bonus-4-superd-scd` (560-char premise, a decision-log row: *"| 2026-07-28 |
+Vehicle amendment 2: the recovery shell is superd's launchd PEER … not superd's child. | superd is
+gate-locked to ONE supervised target (scd); making it also parent the recovery shell would be a superd
+product change… |"*), claim *"scd is gate-locked to one supervised target, superd, and making it
+parent the recovery shell would be a scd product change."* — **also ADMITTED** (122ms). This premise
+is a markdown TABLE ROW (date | decision | rationale columns), so `24GROUND-P29` (tables never split)
+and P30 (subject-blindness) compound here: the whole row is one merged premise AND the veto does not
+discriminate the two entity names within it. Not one of the three required controls (kept the headline
+three table-free so the reviewer's gate tests P30 in isolation), but worth the reviewer's attention as
+the two findings' intersection.
+
+**Report to the reviewer, so the gate can be written from real text rather than invented:** the three
+control pairs above (`P30-control-1/2/3`) are the recommended fixture text — real corpus premises,
+real paraphrased claims, both entities genuinely present in the shipped self-knowledge store, all
+measured ADMITTED against the currently-provisioned real specialist today.
+
+**`gates/grounding-support`'s `wrong_entity` arm left untouched, as instructed** — it is evidence, not
+a bug: `"Relief valve A opens at 300 psi"` vs `"Relief valve B opens at 300 psi"` is a single-letter
+swap in a 32-character premise, and it has been green the entire time P30 was true in production.
+Nothing here relaxes, edits, or comments on that arm.
+
+Citations violations=0, G0.9 ok. Nothing under `gates/` touched. No fix designed or written — Step 2
+starts only now, in its own commit.
+
+---
+
 ### Step 2 — the guard
 
 A deterministic precondition: **if the claim names an entity the premise does not, refuse without

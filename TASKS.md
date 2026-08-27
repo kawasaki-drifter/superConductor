@@ -4075,7 +4075,51 @@ the deterministic tripwire subset), `gates/grounding-support`, `gates/attributio
 and the `xcodebuild` Release rebuild / install / notarize / staple — Step 3's own measurement needs a
 freshly-built appliance regardless, so both happen once there rather than twice.
 
+### ⚠️ CORRECTION 2026-08-25 — THE ARC'S STATED PREMISE IS WRONG (reviewer error)
+
+**Parent-entailment cannot ground a synthesis claim, and no widening of the premise will.**
+
+This arc was specified to fix failure (2) — a claim the corpus supports refused because no single
+CHUNK states it — by making the entailment premise the parent section. That reasoning assumed the
+veto evaluates the premise as one body of text. It does not.
+
+`Veto.ChunkBacksClaim` (api/grounding/support.go) splits the premise into SENTENCES and asks the
+entailer about each one INDEPENDENTLY, ORing the results. That is deliberate and load-bearing: it is
+`24GROUND-P9`'s fix, and the function's own comment states the consequence — *"ORing over sentences
+is conservative in the safe direction — a claim that genuinely straddles two facts is refused, never
+invented."*
+
+So a parent premise gives the veto MORE SENTENCES TO TEST ONE AT A TIME. If no single sentence
+states the composite claim — and for a genuine synthesis none does — it still refuses. *"Every verb
+response is an Envelope or an array of Claims"* was never going to ground this way.
+
+The reviewer specified this without checking how support is decided. It is documented in the
+function the arc was built around.
+
+**WHAT THE ARC IS STILL WORTH, and it is not nothing.** Parent-entailment gives the veto access to
+sentences that exist in the SECTION but not in the retrieved CHILD. That is a real and separate
+failure — a table row or a fragment whose supporting sentence sits in the surrounding prose — and it
+is plausibly what blocks *"What is L5.6?"*. Step 3 should still run, with corrected expectations.
+
+**WHAT MUST NOT HAPPEN.** Do not "fix" this by pooling sentences, widening the premise into one blob,
+or relaxing the per-sentence rule. That rule is `24GROUND-P9`'s defence against a claim recombining
+two facts — the `measured`, cited fabrication docs/00:47 and :50 forbid. Refusing a synthesis is the
+system working.
+
+**THE REAL QUESTION THIS SURFACES, for the reviewer and not this task.** Is refusing every
+multi-sentence claim the behaviour the product wants? The model answers such questions correctly and
+the corpus does support them across sentences — the appliance simply cannot certify that composition
+without reintroducing the recombination defect. That is a docs/00 decision about what `measured` is
+allowed to mean, not an implementation choice, and it must not be settled by loosening a veto.
+
+---
+
 ### Step 3 — measure, on the questions that fail today
+
+**Read the correction above first.** Success is NOT "the synthesis questions now ground". Report what
+each question does and WHY, distinguishing:
+- grounded because a parent sentence supported it that the child lacked — the arc working;
+- still refused because no single sentence anywhere states it — expected, and correct.
 
 Before/after, on the shipped self-knowledge store:
 

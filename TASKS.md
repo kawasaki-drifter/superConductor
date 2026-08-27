@@ -5833,7 +5833,25 @@ the candidate set still gates everything** — a chunk not retrieved cannot be c
 
 ---
 
-### W6 — Greedy decoding
+### W6 — Greedy decoding — **RE-GRADED 2026-08-27: REQUIRED, not cosmetic (24GROUND-P35)**
+
+The review called this cosmetic once W1–W3 land, reasoning that a deterministic trust path is
+sufficient. **Measured otherwise:** the entailer's verdict is a CLIFF across phrasings of the same
+fact — *"superconductor requires Go 1.26.4"* scored a deterministic **0.000000** against a chunk
+stating it, while two other phrasings of the same fact scored 0.95+.
+
+The claim text IS the entailer's input, and the generator produces it non-deterministically. So
+prose variation reaches the class by a route the invariant did not consider. Stabilising claim text
+is **necessary** for stable class — not sufficient, but necessary.
+
+The review's warning still stands and must not be dropped: temp 0 is NOT the determinism guarantee,
+because Metal/llama.cpp batching and FP non-associativity can still vary output. W6 reduces the
+variance that reaches the cliff; it does not eliminate it.
+
+**Acceptance changes accordingly:** measure class stability across repeated runs of the same
+QUESTION, not merely of the same claim text. That is the property the operator actually experiences.
+
+### W6 — original text
 
 temp 0, fixed seed. **Do NOT present this as the determinism guarantee.** Metal/llama.cpp batching
 and floating-point non-associativity can still vary prose between runs. That is acceptable under the

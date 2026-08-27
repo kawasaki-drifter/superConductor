@@ -234,25 +234,62 @@ func (v Veto) sentenceContradicts(ctx context.Context, sentence, claim string) b
 // values survive as one token. Deliberately simple — it does not resolve abbreviations. A mis-split is on
 // the safe side of the asymmetry (docs/01 §7): each half is still checked whole, so it can only REFUSE a
 // claim that straddles the split, never ADMIT a cross-fact recombination.
+//
+// 24GROUND-P29: a markdown table ROW is ALSO a boundary, on both sides of it, regardless of punctuation.
+// A table row ends in `|` and a newline, never `.`/`!`/`?`, so the punctuation rule alone never sees a
+// boundary inside one, and a whole multi-row table collapses into ONE segment — vacating 24GROUND-P9's
+// entire per-fact defence, since `Veto.ChunkBacksClaim`'s per-segment OR has only one segment to OR over.
+// Measured: a chunk-scoped premise built from exactly this shape (a decision-log table row naming two
+// process names) let a fabricated cross-row claim score Entailment. `isTableRowBoundary` treats a line
+// that starts and ends with `|` once trimmed as its own segment, isolated from whatever comes before or
+// after it — a real table ROW and its `|---|` separator row are both this shape, so one rule covers
+// both, and a degenerate lone `|` line the same conservative way. MORE splitting, never less, is the
+// only safe direction here (the same asymmetry the punctuation rule above already states): an
+// over-split premise refuses a true claim, honestly and recoverably; an under-split one admits a false
+// one, cited.
 func splitSentences(s string) []string {
 	var out []string
 	var b strings.Builder
-	runes := []rune(s)
-	for i, r := range runes {
-		b.WriteRune(r)
-		if r == '.' || r == '!' || r == '?' {
-			if i+1 >= len(runes) || unicode.IsSpace(runes[i+1]) {
-				if seg := strings.TrimSpace(b.String()); seg != "" {
-					out = append(out, seg)
+	flush := func() {
+		if seg := strings.TrimSpace(b.String()); seg != "" {
+			out = append(out, seg)
+		}
+		b.Reset()
+	}
+	scan := func(line string) {
+		runes := []rune(line)
+		for i, r := range runes {
+			b.WriteRune(r)
+			if r == '.' || r == '!' || r == '?' {
+				if i+1 >= len(runes) || unicode.IsSpace(runes[i+1]) {
+					flush()
 				}
-				b.Reset()
 			}
 		}
 	}
-	if seg := strings.TrimSpace(b.String()); seg != "" {
-		out = append(out, seg)
+	for _, line := range strings.SplitAfter(s, "\n") {
+		if line == "" {
+			continue
+		}
+		if isTableRowBoundary(strings.TrimRight(line, "\n")) {
+			flush() // whatever preceded this row is its own segment, never merged with the row
+			scan(line)
+			flush() // the row is its own segment too, never merged with what follows
+			continue
+		}
+		scan(line)
 	}
+	flush()
 	return out
+}
+
+// isTableRowBoundary reports whether a line (its own trailing newline, if any, already trimmed) is a
+// markdown table row — see splitSentences' own doc comment for why this matters. A real row and its
+// `|---|` separator both start and end with `|` once surrounding whitespace is trimmed; that one check
+// covers both shapes, plus a degenerate lone `|` line the same conservative way.
+func isTableRowBoundary(line string) bool {
+	t := strings.TrimSpace(line)
+	return strings.HasPrefix(t, "|") && strings.HasSuffix(t, "|")
 }
 
 // factBacksClaim decides whether ONE sentence (splitSentences' granularity, a full-stop-delimited unit)

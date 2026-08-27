@@ -5124,6 +5124,61 @@ refuses a true claim; report it if you see it rather than widening the rule to a
 
 ---
 
+### DONE 2026-08-27 — Item 2: table-row boundary added, before/after measured, zero regressions
+
+**Fix.** `splitSentences` (`api/grounding/support.go`) now processes the chunk line by line
+(`strings.SplitAfter(s, "\n")`); a line whose trimmed form starts AND ends with `|` — a real table row
+or its `|---|` separator, one rule covers both — forces a flush BEFORE and AFTER it, so the row is
+always its own isolated segment, never merged with what precedes or follows. Ordinary prose is
+untouched: the existing rune-by-rune `.`/`!`/`?` scan still runs exactly as before within and across
+non-table lines, so a wrapped paragraph's internal newlines still accumulate into one segment as
+before this change. `Veto.ChunkBacksClaim`'s decision rule is unchanged; only what counts as one
+segment moved.
+
+**Required control, both measurements shown.** The actual `24GROUND-P29` finding (`05-REPO.md`'s
+`## 3. Toolchain` table — Go=1.26.4, Python=3.11, no version stated for Ollama), against the real
+specialist:
+
+| | premise (unchanged) | claim (unchanged) | verdict |
+|---|---|---|---|
+| BEFORE (original `splitSentences`, `git stash`) | full `## 3. Toolchain` table, one chunk | *"The Ollama version is 1.26.4."* | **ADMITTED** |
+| AFTER (table-row boundary) | same chunk, same claim | same | **REFUSED** |
+
+Root cause confirmed directly: before the fix, the table's trailing rows (Swift/Ollama/`just`) had no
+sentence-ending punctuation between them and merged into ONE segment, which the entailer scored as
+entailing a claim about a number none of those rows state. After the fix each row is its own segment;
+none of them, alone, entails the claim.
+
+**Zero regressions, measured, not assumed.** Re-ran every real "currently grounds" claim collected
+across this whole area this session (`verb-response`, `L5.6`-content, `COMPUTE`, `L2.3`, the terse
+Go-version claim) — all unchanged, still grounded. Specifically checked the case this fix could most
+plausibly break: *"The Go version is 1.26.4."* against the FULL toolchain table (not just its own
+row) — still **ADMITTED**, because the Go row is now its own clean segment and genuinely entails the
+claim alone. More splitting refused the false cross-row claim and left the true single-row claim
+untouched, exactly the asymmetry this item's own instruction describes.
+
+**The three P30 fabrication controls, re-verified: unchanged, as expected** — none of them involves a
+table, so a splitter change cannot move them either direction; `ask-compute`/`docling-whisper`/
+`router-provider` all still ADMITTED (the open, un-fixed P30 finding, untouched by this item, exactly
+as it should be).
+
+**A residual noticed, not fixed:** the `P30-bonus-4-superd-scd` pair (a decision-log table row —
+`| date | decision | rationale |`, ALL THREE CELLS ON ONE PHYSICAL LINE, no internal newline) is
+UNAFFECTED by this fix and stays ADMITTED. This rule operates on LINE boundaries; a table row whose
+cells are packed onto a single line rather than one-row-per-line has no line boundary for this rule to
+find. Different shape from the multi-row, one-row-per-line table this item's own measured finding and
+required control are about — noted for the record, not chased, per this item's own scope (the
+splitter, not a general table parser).
+
+**Acceptance, measured:** `gates/grounding-support` (including the untouched `wrong_entity` arm),
+`gates/attribution-resolve`, `gates/citation-store`, `gates/entail-closure`,
+`gates/grounding-veto-coverage`, `gates/provenance-class-closure`, `gates/SPINE/*`, `gates/L3/*`,
+`gates/verb-cite`, `gates/known-set`, `gates/L2.4`, `services/agent`, `services/entail`,
+`api/grounding`, `cmd/scd` all green. `just tripwire` green. `go build ./...` clean. Citations
+violations=0, G0.9 ok. No `xcodebuild` — this item is Go-only and does not touch the bundle.
+
+---
+
 ### 3 — 24BUILD-P1: self-knowledge.db is sealed before it is written
 
 **Measured:** the store is written into `Contents/Resources` AFTER the outer CodeSign phase has

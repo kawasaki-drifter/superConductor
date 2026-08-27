@@ -5704,6 +5704,29 @@ cited span**, checked deterministically, so parser divergence produces a refusal
 
 ---
 
+### ⚠️ RESEQUENCED 2026-08-27 AFTER W1's MEASUREMENT — **W4 NOW RUNS BEFORE W2**
+
+W1 landed and AC4 failed: the three `24GROUND-P30` fabrication controls came back admitted at
+**0.93–0.99** through the new path. The builder stopped, per AC4's own release-blocker rule. Correct.
+
+**W1 did not cause this.** The generative selector's position bias was accidentally SUPPRESSING the
+veto's own weakness — a biased, non-deterministic picker sometimes failed to nominate the chunk that
+would then be wrongly admitted. Removing it exposes the pre-existing `24GROUND-P30` defect cleanly,
+every time, at high confidence. **A broken thing was masking another broken thing.** That is a
+reachability change, not a new defect, and it is exactly the kind of thing the review's severity
+note anticipated when it put the wrong-direction admissions above the refusal symptom.
+
+**Why the order flips.** The review put W2 first on the reasoning that in-distribution premises would
+reduce the veto's error rate. But **W2 improves the veto's INPUT; W4 is what makes a false admit
+impossible.** With admissions now deterministic at 0.99, doing W2 first ships a box that reliably
+cites fabrications from better-formatted premises. Input quality is not a substitute for a gate.
+
+**Do W4 next. Then W2. Then W5, W6.** W2's benefits (row-serialized premises, no cross-row spans,
+stronger BM25 signal) are unchanged by waiting, and AC3 is likely to need W2 regardless — W4 first
+simply means the box is never in a state where a fabrication is reliably citable.
+
+---
+
 ### W4 — Harden the veto with AND-gates
 
 Compose with the existing deterministic numeric and negation pre-checks. **All gates AND** — every

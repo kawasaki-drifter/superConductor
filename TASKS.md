@@ -4706,6 +4706,97 @@ stop again and report rather than tuning.
 
 ---
 
+### ⚠️ ATTEMPT 2 MEASURED AND REVERTED 2026-08-27 — chunk scope helped, did not clear the bar
+
+**Built exactly as revised.** `entityGuard` unchanged in substance (same `extractEntityWords`, same
+capitalisation-based extraction, same closed `entityStopwords` list); moved from inside
+`sentenceBacks` (once per fragment) to the top of `Veto.ChunkBacksClaim` (once per call, against the
+WHOLE `chunkText`, before `splitSentences` even runs). `numericGuard`/`denialGuard` untouched, still
+fragment-scoped, still called from inside `sentenceBacks` — only the entity precondition moved up a
+level, exactly as specified. A refusal at this level is now also cheaper than before: a chunk that
+never names the claim's entity anywhere refuses in 0ms, no Entailer call made at all, versus attempt
+1's one guard check per fragment.
+
+**The three controls plus the bonus, re-measured:**
+
+| control | attempt 1 | attempt 2 (chunk-scoped) |
+|---|---|---|
+| `ask-compute` | REFUSED (fixed) | **REFUSED (fixed)** — confirmed, 0ms (no entity match anywhere in the chunk) |
+| `docling-whisper` | ADMITTED (expected residual) | **ADMITTED** — unchanged, exactly as predicted |
+| `router-provider` | REFUSED (fixed) | **ADMITTED — a NEW residual, not predicted** |
+| `superd-scd` (bonus, table) | ADMITTED | ADMITTED — unchanged |
+
+**`router-provider` flipping back to ADMITTED is the honest surprise here, and it says something
+sharper than the arc's own framing of the residual.** Attempt 1's fix of this control was
+never really a fix — it was a SIDE EFFECT of checking the wrong scope. `router.New` genuinely IS
+named in the chunk (fragment 1: *"…exactly as `router.New` and the funnel are"*); it just is not
+named in fragment 2 (*"A handler with a nil provider is refused at construction"*), which is the
+fragment that actually entails the claim. Fragment-scoping happened to catch this one because the
+naming fragment and the entailing fragment differ — the SAME property that caused the false
+regressions on `compute`/`l23` below. Chunk-scoping fixes those regressions and, by the identical
+mechanism, un-fixes this control: `router.New` is now found "present" because chunk scope is
+searching the same wider space that the regressions needed searched. **This is not a new bug in the
+implementation — it is `docling-whisper`'s own residual, previously undetected because attempt 1's
+wrong scope was accidentally hiding it.** A presence check, at ANY scope, cannot tell "this entity is
+named somewhere, in whatever role" from "this entity is named AS THE SUBJECT of the clause the
+claim borrows." **Two residuals now, not one, both the identical role-confusion shape**, reported
+together below rather than papered over as an implementation slip in one arm.
+
+**The regression measurement — improved, not resolved:**
+
+| claim | attempt 1 | attempt 2 (chunk-scoped) | why |
+|---|---|---|---|
+| verb-response (`grounding.Claim's`) | REGRESSED | **still REFUSED** | Unrelated to scope: the claim's own apostrophe (`Claim's`) is a different literal string than the premise's markdown backtick (`` `Claim`s``), anywhere in the chunk. Widening the search window does not repair a character-level mismatch. |
+| L5.6 (`HTTP`/`API`) | REGRESSED | **still REFUSED** | Also unrelated to scope: `HTTP` and `API` are the model's own incidental vocabulary and do not appear ANYWHERE in the L5.6 chunk, at any scope — they were never a scope problem, they are a "the model's paraphrase introduces a generic technical word the source never used" problem. |
+| COMPUTE | REGRESSED | **grounds again** ✓ | Chunk scope finds `COMPUTE`, named once in the chunk's opening fragment, from a later fragment that doesn't repeat it — exactly the fix this attempt targets. |
+| L2.3 (`SE-wrapped DEK`) | REGRESSED | **grounds again** ✓ | Same fix, same mechanism. |
+| citation_stores | already refused (pre-existing, needs the parent fallback) | unchanged | Not this guard's doing either way — re-confirmed via the pre-guard binary. |
+| Go version | unaffected | unaffected | Single-fragment premise; never exposed the problem either attempt targets. |
+
+**Net: over-refusal dropped from 4 of 5 to 2 of 5 — real, and not the "near zero" this attempt's own
+hypothesis predicted.** The two survivors are not the same failure chunk-scoping was built to fix;
+they are two OTHER shapes (a punctuation/quoting-style mismatch, and the model's own incidental
+vocabulary) that happen to produce the identical symptom (a legitimately-grounded claim refused). Two
+different root causes, two different eventual fixes, neither of which is "adjust the scope again."
+
+**Per this attempt's own stated stop condition — over-refusal did not reach near zero, so this stops
+again rather than being tuned.** `gates/grounding-support` (including the untouched `wrong_entity`
+arm), `gates/attribution-resolve`, `gates/citation-store`, `gates/entail-closure`,
+`gates/grounding-veto-coverage`, `gates/provenance-class-closure`, `gates/SPINE/*`, `gates/L3/*`,
+`gates/verb-cite`, `gates/known-set`, `services/agent`, `services/entail`, `cmd/scd` all green — the
+revert is confirmed clean, not merely assumed. `go build ./...` clean. Citations violations=0, G0.9
+ok. `api/grounding/support.go` reverted a second time; nothing shipped. No `xcodebuild` — nothing
+reached the bundle.
+
+**What is actually left to decide, for the reviewer, not this session:** chunk-scoping is a genuine,
+measured net improvement (2 real regressions fixed, 0 new ones introduced — the guard can only ADD a
+refusal relative to no-guard, never remove one, so it cannot itself cause a wrongly-admitted claim to
+newly ground) sitting on top of THREE separate open problems, only one of which (`docling`/`whisper`-
+shaped role confusion, now confirmed to include `router-provider` too) is P30 itself. The other two
+(quoting-style normalisation; incidental-vocabulary tolerance) are pre-existing veto gaps this
+guard's presence made newly visible, not caused by it, and fixing either would need its own measured
+change, not a scope adjustment to this guard.
+
+**The code, for the record (not merged — only the call site and its doc comment differ from
+attempt 1's; the extraction functions are byte-identical):**
+
+```diff
+@@ Veto.ChunkBacksClaim, entity guard moved here from inside sentenceBacks @@
+ func (v Veto) ChunkBacksClaim(ctx context.Context, chunkText, claim string) bool {
++	if !entityGuard(chunkText, claim) {
++		return false
++	}
+ 	backed := false
+ 	for _, sentence := range splitSentences(chunkText) {
+```
+
+(`entityGuard`/`extractEntityWords`/`entityStopwords`/`hasUpperLetter`/`isAllCapsWord`/
+`hasUpperBeyondFirstRune` are unchanged from attempt 1's record above, verbatim — only their call
+site moved, from inside `sentenceBacks` to the top of `ChunkBacksClaim`, and `entityGuard`'s own
+parameter changed name from `sentence` to `chunkText` to say what it now actually receives.)
+
+---
+
 ### Step 2 (ORIGINAL, superseded — kept for the record)
 
 A deterministic precondition: **if the claim names an entity the premise does not, refuse without

@@ -5194,6 +5194,70 @@ re-signing to make it work, the phases are still wrong.
 
 ---
 
+### DONE 2026-08-27 — Item 3: real root cause was a missing dependency edge, not phase order
+
+**The actual defect was narrower than "reorder the phases," and reordering alone would not have
+fixed it.** `superConductor.xcodeproj/project.pbxproj`'s `superConductor` target has exactly ONE
+custom script phase — `"Embed helper executables"` (`scripts/xcode/embed-helpers.sh`) — and it is
+already LAST in the target's declared `buildPhases` list, after Sources/Frameworks/Resources.
+There is no separate, reorderable "CodeSign" entry in the phase list at all: Xcode's new build
+system synthesizes signing as an automatic step scheduled from its OWN dependency graph, not from
+phase-list position.
+
+**Found the real cause reading the phase's own declaration, not by guessing:** `outputPaths = ();` —
+empty. The script writes into `Contents/Resources/self-knowledge.db` and `Contents/MacOS/{scd.app,
+superd,superConductorRecovery}`, but declared NONE of that as output. With no declared output, XCBuild
+has no dependency edge telling it "the step that seals Resources must wait for this script" — so it
+schedules the synthesized CodeSign step without knowing this phase still has bundle-modifying work to
+do, exactly the failure mode Apple's own build-system documentation warns a script-with-no-outputs
+causes for anything downstream that depends on the bundle being complete.
+
+**Fix: declare the outputs, one line, `.xcodeproj` only.**
+
+```diff
+ 			name = "Embed helper executables";
+ 			outputPaths = (
++				"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/self-knowledge.db",
++				"$(TARGET_BUILD_DIR)/$(EXECUTABLE_FOLDER_PATH)/scd.app",
++				"$(TARGET_BUILD_DIR)/$(EXECUTABLE_FOLDER_PATH)/superd",
++				"$(TARGET_BUILD_DIR)/$(EXECUTABLE_FOLDER_PATH)/superConductorRecovery",
+ 			);
+```
+
+No change to `scripts/xcode/embed-helpers.sh` — a script change was explicitly out of scope, and none
+was needed: the script already writes to the right place (`Contents/Resources`, not `Contents/MacOS`,
+per the earlier fix this same file records), the problem was purely that XCBuild didn't know it.
+
+**Verified by measurement, exactly as required — no manual re-sign at any step:**
+
+1. `xcodebuild -project superConductor.xcodeproj -scheme superConductor -configuration Release clean
+   build` → `** BUILD SUCCEEDED **`. The build LOG itself now shows the ordering directly, not just the
+   end result: `embed-helpers.sh: embedded self-knowledge.db into Contents/Resources` prints, THEN
+   `CodeSign .../superConductor.app` runs, in that order, every time.
+2. `codesign --verify --deep --strict --verbose=4` on the fresh build product → **`valid on disk`,
+   `satisfies its Designated Requirement`** — no re-sign, first try.
+3. Copied to `/Applications`, re-verified → still valid (copying doesn't disturb a correct seal).
+4. `xcrun notarytool submit ... --wait` → **`status: Accepted`, first submission.**
+5. `xcrun stapler staple` → succeeded; `spctl -a -vvv` → `accepted, source=Notarized Developer ID`.
+6. End-to-end sanity boot (`open`ed the installed, stapled app): self-knowledge store opened, NLI
+   specialist active, app-facing API serving — confirms this is a genuinely working build, not just a
+   codesign-valid one.
+
+**A pre-existing, now-contradicted comment noticed, not touched (script change was out of scope):**
+`embed-helpers.sh`'s OWN top-of-file comment still says *"scd.app... is COPIED verbatim, never
+re-signed (that would break its profile-backed signature)"*, but the code nine lines later calls
+`sign_one` on `scd.app` specifically BECAUSE not re-signing it caused the identical class of staleness
+this item just fixed for `self-knowledge.db` (the comment directly above the `sign_one` call already
+explains this correctly). The top comment is stale, contradicted by the code it sits above; flagged
+for the reviewer rather than edited, since this item's mandate was the `.xcodeproj`, not the script.
+
+**Acceptance, measured:** `xcodebuild -configuration Release` → `** BUILD SUCCEEDED **`.
+`codesign --verify --deep --strict` passed with no manual re-sign. Notarization accepted first
+submission. Citations violations=0, G0.9 ok (checked after, unaffected — a `.pbxproj`-only change
+touches no Go source). `gates/` untouched, no `envelope.Class` change, `api/grounding` untouched.
+
+---
+
 ### Constraints for all three
 
 - Nothing under `gates/`. No `envelope.Class` changes.

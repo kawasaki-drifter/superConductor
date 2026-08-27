@@ -241,6 +241,10 @@
 			);
 			name = "Embed helper executables";
 			outputPaths = (
+				"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/self-knowledge.db",
+				"$(TARGET_BUILD_DIR)/$(EXECUTABLE_FOLDER_PATH)/scd.app",
+				"$(TARGET_BUILD_DIR)/$(EXECUTABLE_FOLDER_PATH)/superd",
+				"$(TARGET_BUILD_DIR)/$(EXECUTABLE_FOLDER_PATH)/superConductorRecovery",
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/bash;

@@ -56,23 +56,48 @@ import (
 // provisioning-time conflict detection (W2) for the one case this actually matters — a corpus holding
 // CONFLICTING values under one key, where argmax's silence about which the model meant is a real gap —
 // not a reintroduced generative selector.
+//
+// 24GROUND-P34 (filed after W1's own AC1 measurement): attribute() USED TO run only on a claim the
+// answer turn left uncited (`len(c.Citations) == 0`) — inherited, unexamined, from the deleted
+// generative turn. That precondition put the answer turn's own FIRST-PASS self-citation decision
+// inside the trust path: measured, 8 identical requests, byte-identical claim text, 4 `measured` / 4
+// `ungrounded` — with retrieval and the entailer BOTH proven deterministic for the exact same input.
+// The only stage left that could vary was the answer turn itself deciding, non-deterministically,
+// whether to self-cite at all — and when it did, right or wrong, this file deferred to that decision
+// instead of ever running argmax. `docs/00 §6`'s own words indict this precisely: *"it cannot
+// originate 'the corpus does not provide this'"* — but a generator that silently declines to self-cite
+// has vetoed a verified span by omission, and one that self-cites has originated provenance either way.
+//
+// THE FIX IS A CONDITION CHANGE, NOT A NEW MECHANISM: attribute() now runs argmax on EVERY claim,
+// unconditionally, and DISCARDS whatever citation the answer turn self-supplied — the winning
+// candidate (if any) is always the product's own, independently-computed finding, never the
+// generator's. This is not the veto-fallback `24GROUND-P28` forbids: fallback was the product
+// retrofitting a citation onto a claim the model had declined to source, choosing among candidates a
+// SEPARATE, competing generative assertion had already picked over. After W1 there IS no competing
+// generative assertion — argmax-over-NLI is the ONE attribution mechanism, asked identically whether
+// the answer turn self-cited or not, so there is nothing here to "fall back" to instead of.
 func (e *verbEngine) attribute(ctx context.Context, model agent.Model, proposed []proposedClaim, admitted []knowledge.Chunk, contextText string) []proposedClaim {
 	if len(admitted) == 0 {
 		return proposed
 	}
 	for i := range proposed {
 		c := &proposed[i]
-		if len(c.Citations) != 0 || strings.TrimSpace(c.Text) == "" {
-			continue // already cited, or empty — nothing to attribute
+		if strings.TrimSpace(c.Text) == "" {
+			continue // nothing to attribute
 		}
 		id, ok := attributeByArgmax(admitted, c.Text)
 		if !ok {
-			continue // no candidate cleared the threshold — no fabrication
+			c.Citations = nil // 24GROUND-P34: discard any first-pass self-citation — argmax found no
+			// admitted chunk that backs this claim, so the answer turn's own guess does not survive
+			// either, whatever it was.
+			continue
 		}
-		// The winning chunk's own entailment score cleared the calibrated threshold, so the upgrade is
-		// the veto's finding, not an assertion the product is taking on faith. NOT laundering: nothing
-		// here picks a chunk BEFORE asking whether it backs the claim (24GROUND-P28's shape) — every
-		// candidate was asked, independently, and only the strongest surviving answer is used.
+		// The winning chunk's own entailment score cleared the calibrated threshold, so the citation
+		// is the veto's finding, not an assertion the product is taking on faith — and not the
+		// generator's either: whatever the answer turn self-proposed here is OVERWRITTEN, per
+		// 24GROUND-P34, not merely supplemented. NOT laundering: nothing here picks a chunk BEFORE
+		// asking whether it backs the claim (24GROUND-P28's shape) — every candidate was asked,
+		// independently, and only the strongest surviving answer is used.
 		c.Citations = []string{id}
 		c.Class = string(envelope.Measured)
 	}

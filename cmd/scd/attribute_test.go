@@ -1,8 +1,10 @@
 package main
 
 import (
+	"context"
 	"testing"
 
+	"superconductor/api/envelope"
 	"superconductor/services/knowledge"
 )
 
@@ -49,5 +51,56 @@ func TestAttributeByArgmax_EmptyAdmittedSet_ReturnsNoAttribution(t *testing.T) {
 	_, ok := attributeByArgmax(nil, "Valve A opens at 300 psi.")
 	if ok {
 		t.Fatal("no candidates at all — attribution must refuse")
+	}
+}
+
+// 24GROUND-P34: attribute() used to skip any claim the answer turn had already self-cited, which put
+// that first-pass, non-deterministic self-citation decision inside the trust path (measured: 8
+// identical requests, byte-identical claim text, 4/8 split — retrieval and the entailer both proven
+// deterministic for the same input). These tests cover attribute() itself, not just attributeByArgmax,
+// since the defect was in the CONDITION that used to gate whether argmax ran at all.
+
+func TestAttribute_WrongSelfCitation_DiscardedAndReplacedByArgmax(t *testing.T) {
+	admitted := []knowledge.Chunk{
+		{ID: "bbbb", Text: "Valve A opens at 300 psi."},
+		{ID: "wrong", Text: "The system pressure is 100 psi."},
+	}
+	proposed := []proposedClaim{
+		{Text: "Valve A opens at 300 psi.", Citations: []string{"wrong"}, Class: "measured"},
+	}
+	e := &verbEngine{}
+	got := e.attribute(context.Background(), nil, proposed, admitted, "")
+	if len(got[0].Citations) != 1 || got[0].Citations[0] != "bbbb" {
+		t.Fatalf("expected the self-cited wrong id discarded and replaced by argmax's own winner bbbb, got %v", got[0].Citations)
+	}
+	if got[0].Class != string(envelope.Measured) {
+		t.Fatalf("expected class measured, got %q", got[0].Class)
+	}
+}
+
+func TestAttribute_SelfCitationWithNoBackingCandidate_Discarded(t *testing.T) {
+	admitted := []knowledge.Chunk{{ID: "aaaa", Text: "The system pressure is 100 psi."}}
+	proposed := []proposedClaim{
+		{Text: "The sky is blue.", Citations: []string{"aaaa"}, Class: "measured"},
+	}
+	e := &verbEngine{}
+	got := e.attribute(context.Background(), nil, proposed, admitted, "")
+	if len(got[0].Citations) != 0 {
+		t.Fatalf("no admitted chunk backs this claim — the self-cited id must not survive, got %v", got[0].Citations)
+	}
+}
+
+func TestAttribute_AlreadyCorrectlyCited_ReconfirmedByArgmaxNotJustTrusted(t *testing.T) {
+	admitted := []knowledge.Chunk{
+		{ID: "bbbb", Text: "Valve A opens at 300 psi."},
+		{ID: "cccc", Text: "The system pressure is 100 psi."},
+	}
+	proposed := []proposedClaim{
+		{Text: "Valve A opens at 300 psi.", Citations: []string{"bbbb"}, Class: "measured"},
+	}
+	e := &verbEngine{}
+	got := e.attribute(context.Background(), nil, proposed, admitted, "")
+	if len(got[0].Citations) != 1 || got[0].Citations[0] != "bbbb" {
+		t.Fatalf("a correct self-citation should still end up cited via argmax's own verdict, got %v", got[0].Citations)
 	}
 }

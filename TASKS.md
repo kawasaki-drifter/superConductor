@@ -5727,6 +5727,88 @@ simply means the box is never in a state where a fabrication is reliably citable
 
 ---
 
+### DONE 2026-08-27 — 24GROUND-P34: attribute() runs unconditionally, discards first-pass self-citations
+
+`cmd/scd/attribute.go`'s `attribute()` skipped any claim the answer turn had already self-cited
+(`len(c.Citations) != 0`) — the exact precondition that put the answer turn's own non-deterministic
+self-citation decision inside the trust path AC1's W1 measurement found (4/8 vs 4/8, byte-identical
+claim text, retrieval and the entailer both proven deterministic for the same input). Fix, per the
+finding: **a condition change, not a mechanism change**. The loop now runs `attributeByArgmax`
+unconditionally on every claim with non-empty text; when it finds a backing candidate it OVERWRITES
+whatever the answer turn self-supplied (unchanged from before); when it does not, it now clears
+`c.Citations` outright rather than leaving the self-cite in place for `keptCitations` to maybe catch
+downstream. `attributeByArgmax` itself is untouched — this was purely about when it runs.
+
+**Not the `24GROUND-P28` veto-fallback**, per the finding's own caution, restated in the doc comment:
+P28 was the product retrofitting a citation onto a claim the model declined to source, choosing among
+candidates a SEPARATE competing generative assertion had already picked over. After W1 there is no
+competing generative assertion to fall back FROM — argmax-over-NLI is asked the identical question
+whether the answer turn self-cited or not, so "fallback" doesn't name what's happening here.
+
+**Tests** (`cmd/scd/attribute_test.go`): three new cases on `attribute()` itself, not just
+`attributeByArgmax` — a wrong self-citation gets discarded and replaced by argmax's own winner; a
+self-citation with no backing candidate anywhere in the admitted set gets discarded outright; a
+correct self-citation still ends up cited, but via argmax's independent verdict rather than trust.
+All pass, plus the four pre-existing `attributeByArgmax` tests, unchanged.
+
+**Latency delta, measured** (real NLI specialist active, `/opt/homebrew/var/sc-entail/*`, warm
+process — not the lexical stub): a single `ChunkEntailmentScoreTruncated` call averages **15.8ms**
+(15 calls, one warm-up discarded). `attributeByArgmax`'s unconditional scan over `FinalMax=5`
+candidates — no short-circuit, every candidate scored to find the argmax — averages **78.6ms/claim**
+(10 rounds). A claim that previously arrived correctly self-cited paid one re-check in
+`keptCitations` (~15.8ms) and skipped `attribute()` entirely; it now pays the full 5-candidate scan
+there **in addition to** that same downstream re-check (`keptCitations` is unchanged and still
+independently verifies whatever citation survives) — **+62.7ms/claim, ~5x**, for exactly the fraction
+of claims that used to arrive self-cited. A claim that arrived uncited already paid this cost
+pre-P34; no change there.
+
+**End-to-end AC1 re-measurement.** Installed the rebuilt Release bundle (`xcodebuild ... Release` →
+`** BUILD SUCCEEDED **` → copied to `/Applications/superConductor.app`, launched, NLI specialist
+active per `target.log`). Ingested a small scratch corpus (`/v1/provision/ingest`, one doc stating
+"Go module `superconductor`, Go 1.26.4...") into the live dev mission and issued 18 identical
+`/v1/ask` requests for "What Go version does this module require?". Three distinct claim texts came
+back across the 18 runs (prose is expected to vary — docs/00 §6's own words); **every recurrence of
+the same claim text got the same class and citation, every time**:
+- "The provided corpus context does not specify..." (10×) → `ungrounded`, `[]`, every time.
+- "superconductor requires Go 1.26.4" (2×) → `ungrounded`, `[]`, every time — see below.
+- "Go 1.26.4" (1×) → `measured`, cited to the real chunk, correctly.
+
+That resolves the specific property AC1/P34 target: the SAME claim text against the SAME admitted
+set no longer gets a coin-flip citation decision. **What it does not touch, and was never meant to**:
+whether the answer turn states the fact at all, or in which words, on a given run — that's answer
+generation variance, tracked separately as W6 (greedy decoding), not attribution.
+
+**One paraphrase is worth flagging, not as a P34 defect but as an entailer calibration note.**
+"superconductor requires Go 1.26.4" scored **exactly 0.000000** against the chunk that plainly states
+it — confirmed deterministic (8 repeat direct calls, same input, same 0.000000 every time; this is
+the veto behaving exactly as designed, not a flake). "Go 1.26.4" and "The superconductor module
+requires Go 1.26.4." both score 0.95+ against the identical chunk. The small cross-encoder
+(`nli-deberta-v3-small`) is evidently sensitive to this specific word order/phrasing shortcut — a
+true paraphrase refused rather than a false one admitted, the safe-direction failure docs/00 already
+accepts, but a real limit of this entailer worth carrying forward (AC4's control set is all
+false-paraphrase-of-fabrication; this is the first observed false-paraphrase-of-TRUTH refusal, and
+it argues for W2's row-serialization and in-distribution premises helping recall too, not only
+precision).
+
+**Full verification.** `go build ./...` and `-tags gate` both clean. `sh scripts/citations.sh
+--check`: `violations=0`. `TestG09`: green. `gates/attribution-resolve`: `G-ATTR-a` FAILS as expected
+(Dave's, per his message — its premise, an echoable generative reply, no longer exists post-W1).
+`gates/grounding-projection`: fully green, no regression. Full `go test -tags gate ./gates/...`: one
+pre-existing, unrelated failure confirmed on bare `HEAD` via `git stash` (`gates/sealed-exit-seam` —
+`services/knowledge` census gaps, `24SPILL-P47`, nothing to do with attribution or grounding);
+several `just run`-from-clean-clone tests (`verb-injection`, `verbs`, `verbs-substance`, `wire`,
+`worthalook`) failed under the combined load of this same run plus a concurrent `xcodebuild` and the
+NLI probe, and passed cleanly in isolation once re-run alone — confirmed load flakes, not a
+regression. `just tripwire`'s one flagged failure (`TestG_L23j_SECustodyNeverSilentlyDowngrades`,
+SE-custody, unrelated package) was the same: failed under load, passed in isolation immediately
+after.
+
+**Housekeeping**: the scratch corpus ingested above is still the live content of this dev box's
+mission (a single doc; the mission held nothing before this, per the SE-custody recreation earlier
+this session) — flagging in case Dave wants the real corpus back in it.
+
+---
+
 ### W4 — Harden the veto with AND-gates
 
 Compose with the existing deterministic numeric and negation pre-checks. **All gates AND** — every

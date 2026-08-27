@@ -50,6 +50,36 @@ bundle with *"code object is not signed at all"*. Citations were 0, G0.9 was gre
 passed the entire time. **Non-code payload belongs in `Contents/Resources`**, which CodeSign seals
 into `CodeResources` by digest: still tamper-evident, without pretending to be a Mach-O.
 
+### A COMMIT IS NOT A DEPLOYMENT
+
+`xcodebuild` succeeding is not the same as the change being installed. Twice on 2026-08-27 the
+operator tested against a `/Applications` bundle older than the fix and got a result that measured
+nothing: once a `-1017` parse error from a stale daemon, once a `24GROUND-P33` answer from an `scd`
+built two minutes before the commit that changed it.
+
+**If a change alters runtime behaviour the operator will look at, install it before reporting:**
+
+```bash
+pkill -x superConductor 2>/dev/null; pkill -x superConductorRecovery 2>/dev/null
+launchctl bootout gui/$(id -u)/com.superconductor.superd 2>/dev/null
+launchctl bootout gui/$(id -u)/com.superconductor.recovery 2>/dev/null
+sleep 3
+rm -rf /Applications/superConductor.app
+cp -R "$(find ~/Library/Developer/Xcode/DerivedData -name superConductor.app -path '*/Release/*' | head -1)" /Applications/
+ditto -c -k --keepParent /Applications/superConductor.app /tmp/sc.zip
+xcrun notarytool submit /tmp/sc.zip --team-id 2Y3P7V649D --keychain-profile superconductor --wait
+xcrun stapler staple /Applications/superConductor.app
+```
+
+Then confirm what is actually running before quoting any end-to-end result:
+
+```bash
+stat -f "installed: %Sm" /Applications/superConductor.app/Contents/MacOS/scd.app/Contents/MacOS/scd
+```
+
+If that timestamp predates the commit under test, the measurement is void — say so rather than
+reporting it.
+
 After editing OPEN-FINDINGS.md:
 ```bash
 cp OPEN-FINDINGS.md /tmp/bak

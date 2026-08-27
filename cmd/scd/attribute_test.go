@@ -1,69 +1,53 @@
 package main
 
 import (
-	"context"
 	"testing"
 
-	"superconductor/services/agent"
 	"superconductor/services/knowledge"
 )
 
-// fakeAttributeModel satisfies agent.Model (via Turn) and completer (via Complete).
-// attributeOne casts model.(completer) — this fake provides that cast.
-type fakeAttributeModel struct{ reply string }
+// W1 (24GROUND-P33 architecture review, 2026-08-27) deleted the generative attribution turn —
+// attributeByArgmax needs no model at all, only the real (or, here, the default lexical-stub) veto
+// api/grounding already wires at package load, so these tests need no fake model or context.
 
-func (f *fakeAttributeModel) Turn(_ context.Context, _ []agent.Message) (agent.Step, error) {
-	return agent.Step{}, nil // not used in attribution
-}
-func (f *fakeAttributeModel) Complete(_ context.Context, _ string) (string, error) {
-	return f.reply, nil
-}
-
-func TestAttributeOne_NumberedRef_PicksCorrectChunk(t *testing.T) {
+func TestAttributeByArgmax_PicksHighestScoringChunk(t *testing.T) {
 	admitted := []knowledge.Chunk{
 		{ID: "aaaa", Text: "Valve B opens at 500 psi."},
 		{ID: "bbbb", Text: "Valve A opens at 300 psi."},
 		{ID: "cccc", Text: "The system pressure is 100 psi."},
 	}
-	e := &verbEngine{}
-	id, ok := e.attributeOne(context.Background(), &fakeAttributeModel{reply: "2"},
-		"Valve A opens at 300 psi.", nil, admitted)
+	id, ok := attributeByArgmax(admitted, "Valve A opens at 300 psi.")
 	if !ok {
-		t.Fatal("expected attribution to succeed for reply '2'")
+		t.Fatal("expected attribution to succeed: chunk bbbb is a verbatim match")
 	}
 	if id != "bbbb" {
-		t.Fatalf("expected id bbbb (chunk 2), got %q", id)
+		t.Fatalf("expected id bbbb (the entailing chunk), got %q", id)
 	}
 }
 
-func TestAttributeOne_NONE_ReturnsNoAttribution(t *testing.T) {
+func TestAttributeByArgmax_NoCandidateEntails_ReturnsNoAttribution(t *testing.T) {
 	admitted := []knowledge.Chunk{{ID: "aaaa", Text: "Valve A opens at 300 psi."}}
-	e := &verbEngine{}
-	_, ok := e.attributeOne(context.Background(), &fakeAttributeModel{reply: "NONE"},
-		"The sky is blue.", nil, admitted)
+	_, ok := attributeByArgmax(admitted, "The sky is blue.")
 	if ok {
-		t.Fatal("NONE reply must return ok=false")
+		t.Fatal("no candidate entails this claim — attribution must refuse, not guess")
 	}
 }
 
-func TestAttributeOne_OutOfRange_ReturnsNoAttribution(t *testing.T) {
-	admitted := []knowledge.Chunk{{ID: "aaaa", Text: "some text"}}
-	e := &verbEngine{}
-	_, ok := e.attributeOne(context.Background(), &fakeAttributeModel{reply: "5"},
-		"some text", nil, admitted)
+func TestAttributeByArgmax_NumericMismatchRefusesEvenWithLexicalOverlap(t *testing.T) {
+	// The old failure mode this replaces would have been asked "which passage states this" over a
+	// LIST; the new one asks each candidate independently. A candidate whose only numeric value
+	// disagrees with the claim's must still refuse (numericGuard, unchanged, reused via
+	// ChunkEntailmentScore) despite heavy lexical overlap with the claim.
+	admitted := []knowledge.Chunk{{ID: "aaaa", Text: "Valve A opens at 500 psi."}}
+	_, ok := attributeByArgmax(admitted, "Valve A opens at 300 psi.")
 	if ok {
-		t.Fatal("out-of-range number must return ok=false — no fabrication")
+		t.Fatal("a numeric mismatch must refuse even though every other token matches")
 	}
 }
 
-func TestAttributeOne_EchoedPassage_ReturnsNoAttribution(t *testing.T) {
-	admitted := []knowledge.Chunk{{ID: "aaaa1234", Text: "some text"}}
-	e := &verbEngine{}
-	// Old failure mode: model echoes the passage text. Must not be laundered.
-	_, ok := e.attributeOne(context.Background(),
-		&fakeAttributeModel{reply: "[aaaa1234] some text that was echoed verbatim"},
-		"some text", nil, admitted)
+func TestAttributeByArgmax_EmptyAdmittedSet_ReturnsNoAttribution(t *testing.T) {
+	_, ok := attributeByArgmax(nil, "Valve A opens at 300 psi.")
 	if ok {
-		t.Fatal("echoed passage text must not be parsed as a valid numbered reference")
+		t.Fatal("no candidates at all — attribution must refuse")
 	}
 }

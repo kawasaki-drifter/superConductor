@@ -174,6 +174,119 @@ func ChunkBacksClaimWithFallback(primary, fallback, claim string) (backed, usedF
 	return backed, true
 }
 
+// W1 (24GROUND-P33 architecture review, 2026-08-27; docs/00-PRODUCT.md §6's "refusal is a SYSTEM
+// property" invariant): the generative attribution turn is DELETED, not fixed — attributeOne asked a
+// 7B model to pick one of several numbered passages, and listwise index-picking by a generative model
+// is a documented position- and count-biased, non-deterministic operation (measured: the SAME
+// question, three identical requests, three different claims — one run cannot tell "the corpus lacks
+// this" from "the model's own selector missed it this time"). The principle it rested on — provenance
+// must be the MODEL's OWN assertion, never the product's choice of a chunk the veto liked — added ZERO
+// safety: the NLI veto is the certificate regardless of who nominated the chunk. Its replacement asks
+// the SAME cross-encoder the SAME question about EVERY candidate independently (no candidate sees any
+// other, so there is no list to be positioned within or counted against) and takes the argmax. This is
+// PER-PAIR judgment, not a new mechanism: everything below is the EXISTING sentence/line decomposition
+// and the EXISTING numericGuard/denialGuard/contradiction conditions ChunkBacksClaim already applies,
+// merely returning the calibrated probability each condition would have thresholded rather than a
+// bool, so several candidates' verdicts can be RANKED against each other instead of only individually
+// gated. ChunkBacksClaim, sentenceBacks and factBacks are UNCHANGED, byte for byte — this is additive.
+//
+// THE INVARIANT THIS PRESERVES: ChunkBacksClaim(t, c) == (ChunkEntailmentScore(t, c) >= Threshold),
+// for any (t, c), by construction — an OR of bools becomes a MAX of scores, an AND becomes a MIN, and
+// every place a guard or a contradiction forced `false` forces `0` here instead (0 can never clear a
+// threshold above 0). This is not a second opinion about support; it is the SAME one, scored, so
+// gates/grounding-support's whole condition set governs the argmax path with no separate proof needed.
+//
+// ChunkEntailmentScore returns the highest calibrated entailment score chunkText offers claim — the
+// same per-sentence OR the boolean path performs, with the same contradiction poison (a contradicting
+// sentence zeroes the whole chunk's score, matching ChunkBacksClaim's early "poisoned" return).
+func (v Veto) ChunkEntailmentScore(ctx context.Context, chunkText, claim string) float64 {
+	best := 0.0
+	for _, sentence := range splitSentences(chunkText) {
+		if v.sentenceContradicts(ctx, sentence, claim) {
+			return 0 // a contradicting fact poisons the chunk, same posture as ChunkBacksClaim
+		}
+		if s := v.factScore(ctx, sentence, claim); s > best {
+			best = s
+		}
+	}
+	return best
+}
+
+// factScore mirrors factBacks: EVERY line of the claim must find SOME line of the sentence that backs
+// it (an AND over claimFacts, an OR over chunkFacts per claimFact) — scored, the AND becomes the
+// MINIMUM across claimFacts (a conjunction is only as strong as its weakest member) and the OR becomes
+// the MAXIMUM across chunkFacts. Any claimFact that finds no backing chunkFact (best == 0) zeroes the
+// whole sentence's score, matching factBacks' early "return false".
+func (v Veto) factScore(ctx context.Context, sentence, claim string) float64 {
+	chunkFacts := splitLines(sentence)
+	claimFacts := splitLines(claim)
+	minScore := 0.0
+	for i, claimFact := range claimFacts {
+		bestForFact := 0.0
+		for _, chunkFact := range chunkFacts {
+			if s := v.sentenceScore(ctx, chunkFact, claimFact); s > bestForFact {
+				bestForFact = s
+			}
+		}
+		if bestForFact == 0 {
+			return 0
+		}
+		if i == 0 || bestForFact < minScore {
+			minScore = bestForFact
+		}
+	}
+	return minScore
+}
+
+// sentenceScore mirrors sentenceBacks exactly: the SAME two deterministic guards, in the SAME order,
+// then the SAME Entailer call — returning the raw Entailment probability (0 if either guard refuses,
+// if the label is not Entailment, or if the Entailer errors) instead of thresholding it here. The
+// threshold is applied once, by the caller, against the ARGMAX across candidates (ChunkBacksClaim
+// applies it here instead, per pair — the two are the same comparison at different scopes).
+func (v Veto) sentenceScore(ctx context.Context, chunkText, claim string) float64 {
+	if !numericGuard(chunkText, claim) {
+		return 0
+	}
+	if !denialGuard(chunkText, claim) {
+		return 0
+	}
+	lab, prob, err := v.Entailer.Entails(ctx, chunkText, claim)
+	if err != nil {
+		if errors.Is(err, ErrWouldTruncate) {
+			markTruncated(ctx) // 24ENTAIL-P3: this sentence did not fit the entailer's window
+		}
+		return 0
+	}
+	if lab != LabelEntailment {
+		return 0
+	}
+	return prob
+}
+
+// ChunkEntailmentScoreTruncated mirrors ChunkBacksClaimTruncated exactly, for the score-based path:
+// truncated reports whether ANY sentence-level Entails call hit ErrWouldTruncate, in which case score
+// is untrustworthy and the caller must retry with a shorter premise rather than rank on it.
+func ChunkEntailmentScoreTruncated(chunkText, claim string) (score float64, truncated bool) {
+	ctx, tracker := withTruncationTracker(context.Background())
+	score = defaultVeto.ChunkEntailmentScore(ctx, chunkText, claim)
+	tracker.mu.Lock()
+	truncated = tracker.hit
+	tracker.mu.Unlock()
+	return score, truncated
+}
+
+// ChunkEntailmentScoreWithFallback mirrors ChunkBacksClaimWithFallback exactly (the parent-child
+// chunking arc's truncation invariant, reused unchanged for the score-based path W1 needs): scores
+// primary first; if primary would truncate, retries with the caller's shorter fallback premise.
+func ChunkEntailmentScoreWithFallback(primary, fallback, claim string) (score float64, usedFallback bool) {
+	score, truncated := ChunkEntailmentScoreTruncated(primary, claim)
+	if !truncated || fallback == "" || fallback == primary {
+		return score, false
+	}
+	score, _ = ChunkEntailmentScoreTruncated(fallback, claim)
+	return score, true
+}
+
 // Veto is the product-side veto, holding the injected Entailer and the calibrated threshold.
 type Veto struct {
 	Entailer  Entailer

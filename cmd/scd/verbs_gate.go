@@ -428,102 +428,13 @@ func (scriptedModel) Turn(_ context.Context, msgs []agent.Message) (agent.Step, 
 	return agent.Step{Final: string(b)}, nil
 }
 
-// Complete answers the PRODUCT'S ATTRIBUTION TURN (cmd/scd/attribute.go's unexported `completer`), which
-// no deterministic gate in this tree has ever driven — and until it existed, DOOR 2 COULD NOT BE OPENED AT
-// ALL: attributeOne type-asserts the bound model to `completer` and returns ("", false) for a model that
-// lacks the method, so every uncited claim walked past the upgrade untouched and a gate asserting about the
-// product's own attribution would have been asserting about a path that never ran.
-// gates/grounding-projection/CONTRACT.md §4 requires the effect and leaves the mechanism here. This is it.
-//
-// IT ANSWERS FROM WHAT THE MODEL WAS SHOWN, AND THAT IS THE POINT. It parses the SOURCE PASSAGES out of the
-// prompt it was handed — the `[id] text` line guard.CorpusChunkForContext renders inside each Spotlight
-// fence — and names the passage whose text best matches the STATEMENT. It never reads `fixtureCorpus`,
-// never special-cases a claim text, and cannot name an id the product did not put in front of it. A fixture
-// that answered from the corpus variable instead of from its context would be asserting something the model
-// never saw, and the whole shape docs/00:115 freezes (*the model asserts, the product vetoes*) would be the
-// fixture asserting what the product told it to.
-//
-// AND IT IS DELIBERATELY LOOSER THAN THE VETO. A proportion of shared tokens is what a small local model's
-// "which passage states this" amounts to; it is NOT grounding.ChunkBacksClaim's coverage/polarity/adjacency/
-// frame conditions, and it must not become them. The fixture's job is to ASSERT a source — for BOTH group-2
-// claims it names fixture-known-1, because both really are spans of that chunk — and the PRODUCT's job is to
-// refuse one of them. A fixture strict enough to refuse the witness itself would green G-PRJ-d by doing the
-// product's work, which is the vacuity this unit's non-vacuity guard exists to catch.
-func (scriptedModel) Complete(_ context.Context, prompt string) (string, error) {
-	// SC_GATE_ATTRIBUTE_REPLY — the env seam that varies the SHAPE of the attribution reply, beside
-	// SC_GATE_TIER / SC_GATE_OPACCESS / SC_GATE_GUARD. Unset is the compliant model above and every
-	// standing gate sees it unchanged; that default is what makes this additive.
-	//
-	// `echo` is the shape MEASURED on the box (24GROUND-P28): asked "Output the id or NONE and nothing
-	// else", olmo3-instruct:7b quotes the fenced passages back instead. It is here because no arm in this
-	// tree varied the reply's shape — every gate drove attribution with a model that answers correctly —
-	// and a resolver that MENTIONS-matches cannot be told apart from one that RESOLVES until one does.
-	// The reply is the rendered context verbatim, so it contains every offered id and names none of them
-	// in any form attributePrompt instructs.
-	if os.Getenv("SC_GATE_ATTRIBUTE_REPLY") == "echo" {
-		if i := strings.LastIndex(prompt, "\n\nSTATEMENT: "); i >= 0 {
-			return prompt[:i], nil
-		}
-		return prompt, nil
-	}
-	const marker = "\n\nSTATEMENT: "
-	i := strings.LastIndex(prompt, marker)
-	if i < 0 {
-		return "NONE", nil
-	}
-	stmt := attributionTokens(prompt[i+len(marker):])
-	if len(stmt) == 0 {
-		return "NONE", nil
-	}
-
-	bestID, bestScore := "", 0.0
-	for _, line := range strings.Split(prompt[:i], "\n") {
-		// The rendered citation line, and nothing else: `[id] text`. The Spotlight header also opens with
-		// `[` and carries no `] `, so it is skipped by construction rather than by a name test.
-		if !strings.HasPrefix(line, "[") {
-			continue
-		}
-		j := strings.Index(line, "] ")
-		if j < 1 {
-			continue
-		}
-		id, text := line[1:j], line[j+2:]
-		passage := make(map[string]bool)
-		for _, t := range attributionTokens(text) {
-			passage[t] = true
-		}
-		hit := 0
-		for _, t := range stmt {
-			if passage[t] {
-				hit++
-			}
-		}
-		if score := float64(hit) / float64(len(stmt)); score > bestScore {
-			bestID, bestScore = id, score
-		}
-	}
-	// Below the match threshold the honest answer is the one attributePrompt asks for. NONE is not a
-	// refusal — it is the model declining to assert a source, which is the case the product must also
-	// handle and the reason attributeOne has a `false` return at all.
-	if bestScore < 0.6 {
-		return "NONE", nil
-	}
-	return bestID, nil
-}
-
-// attributionTokens lowercases and strips surrounding punctuation. It is the fixture model's own crude
-// tokeniser and is deliberately not shared with api/grounding: a fixture that borrowed the product's
-// tokeniser would agree with the veto by construction, and the two disagreeing is exactly what door 2
-// measures.
-func attributionTokens(s string) []string {
-	var out []string
-	for _, raw := range strings.Fields(strings.ToLower(s)) {
-		if tok := strings.Trim(raw, ".,;:!?()[]\"'"); tok != "" {
-			out = append(out, tok)
-		}
-	}
-	return out
-}
+// Complete is GONE (W1, 24GROUND-P33 architecture review, 2026-08-27): it answered the product's
+// generative attribution turn, which no longer exists — attribute() now ranks admitted chunks by
+// api/grounding.ChunkEntailmentScoreWithFallback directly, with no model call and nothing here to
+// script. SC_GATE_ATTRIBUTE_REPLY, the env seam that used to vary this method's reply shape, is
+// correspondingly inert; gates/attribution-resolve's own two arms are the reviewer's to retire or
+// re-aim now that the mechanism they drove is deleted rather than merely re-shaped (reported, not
+// edited here — CLAUDE.md: nothing under gates/).
 
 // scriptedProvider binds any verified session to the scripted model (docs/08 §1: the ModelProvider is
 // where an Entry becomes a Model). It never re-verifies the blob — router.Serve already did.

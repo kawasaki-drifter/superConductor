@@ -5557,7 +5557,120 @@ so the reviewer can retire or re-aim it.
 
 ---
 
-### W2 — Row-serialize tables at provisioning
+### DONE 2026-08-27 — W1: built, measured, and STOPPING here — AC2/AC4 confirm exactly what W4 is for
+
+**Built.** `attributeOne`, the `completer` interface and `attributeNumPrompt` are deleted from
+`cmd/scd/attribute.go` — no model call, no prompt, no reply to parse. `attribute()` now calls
+`attributeByArgmax(admitted, claim)`, which scores EVERY admitted chunk independently via a NEW,
+ADDITIVE pair of functions in `api/grounding/support.go` — `Veto.ChunkEntailmentScore` (and its
+`ChunkEntailmentScoreWithFallback`/`…Truncated` siblings, mirroring the existing `ChunkBacksClaim`
+family exactly) — and cites the argmax winner if its score clears `CalibratedThreshold`.
+`ChunkBacksClaim`/`sentenceBacks`/`factBacks` are byte-for-byte UNCHANGED: the new functions duplicate
+their structure (OR-over-sentences becomes MAX, AND-over-lines becomes MIN, a guard failure or
+contradiction becomes `0`) rather than refactor them in place, specifically to avoid disturbing the
+large number of existing gates/mutants keyed to their exact source text. The equivalence
+`ChunkBacksClaim(t,c) == (ChunkEntailmentScore(t,c) >= Threshold)` is stated and argued in the code
+comment, and `gates/grounding-projection`'s frame-adjunct arms (G-PRJ-a through h, including the
+attribution-specific d/e) passing unchanged is the measured proof of it — that unit's whole point is a
+condition (frame-stripping) this file does not special-case, and it survived the swap intact.
+
+**`gates/attribution-resolve`, reported, not edited.** `TestGATTRb_ACompliantAttributionReplyStillCites`
+still PASSES (fixture-known-1 genuinely backs the framed claim, so argmax cites it regardless of
+mechanism). `TestGATTRa_AnEchoedAttributionReplyCitesNothing` now FAILS: its premise — a generative
+reply that can echo the fenced context back — no longer exists, so `SC_GATE_ATTRIBUTE_REPLY=echo` is
+inert and the claim gets correctly cited by genuine entailment, which the test reads as a violation
+because it was written to catch a defect in a mechanism that is now gone. **This is not a regression;
+it is the test's own premise being deleted out from under it.** The reviewer's call: retire it (its
+property — "an echo must not launder a citation" — cannot arise anymore, there is no echo) or re-aim
+it at whatever new failure mode argmax introduces (see AC2/AC4 below — there is a real one, just not
+the one this arm names). The dead fixture code this left behind (`scriptedModel.Complete`,
+`attributionTokens`, the `SC_GATE_ATTRIBUTE_REPLY` env seam) is removed from `cmd/scd/verbs_gate.go`
+(not under `gates/`) since nothing calls it anymore.
+
+**Full gate sweep, everything else green:** `gates/grounding-support`, `citation-store`,
+`entail-closure`, `grounding-veto-coverage`, `provenance-class-closure`, `SPINE/*`, `L3/*`,
+`verb-cite`, `known-set`, `L2.4`, `verbs-substance`, `record-wiring`, `grounding-support-within-
+sentence`, `grounding-veto-denial-wrapper`, `services/agent`, `services/entail`, `api/grounding`,
+`cmd/scd` unit tests. `just tripwire` green (the two new exported score functions both have real
+production callers, so A03 is unaffected). Citations violations=0, G0.9 ok. `xcodebuild
+-configuration Release` → `** BUILD SUCCEEDED **`, `codesign --verify --deep --strict` clean,
+installed — every end-to-end number below is from the INSTALLED bundle, not a local dev build.
+
+**AC1, reported as a distribution, not a sample — and it FAILS, root-caused, not just observed.**
+*"What is the Go version?"*, 8 identical requests on the installed bundle: **4 `measured`
+(cited `0c4c117a74ee…`, the Go row), 4 `ungrounded` (`citations: []`)**, claim TEXT byte-identical
+(`"Go version is 1.26.4."`) in every trial. Ruled out by direct measurement, not assumed:
+- **Retrieval is NOT the cause.** 8 direct `Store.Retrieve` calls for this exact query return the
+  IDENTICAL 5-chunk admitted set, Go row at rank 5, every time.
+- **The entailer is NOT the cause.** `ChunkEntailmentScoreTruncated("| Go | **1.26.4** |", "Go version
+  is 1.26.4.")` returns the SAME score, `0.988841`, 15 times running — not merely stable, nowhere near
+  the 0.5 threshold boundary where float jitter could plausibly matter.
+- **`attributeByArgmax` is therefore deterministic for this input, and W1 delivered exactly what it
+  promised** — the residual variance is NOT in attribution.
+
+**What's left, by elimination: the ANSWER TURN's own first-pass citation decision.** `attribute()`
+only runs on a claim with `len(Citations) == 0` — the SAME precondition it inherited from the deleted
+generative turn, untouched by W1 because changing it was not what W1 was scoped to do. The model's
+own answer-turn output sometimes proposes this claim self-cited already (docs/00 §2's ordinary,
+~50%-of-the-time path, 24GROUND-P2's own long-documented number) and the WIRE cannot distinguish
+"never cited" from "self-cited wrong, then vetoed" — both read as `citations: []` downstream, since
+`AssembleAnswer`'s veto drops a non-backing self-citation the same way it reports an absent one. A
+claim the model self-cites WRONG never reaches `attributeByArgmax`'s deterministic rescue at all,
+because it never had zero citations to trigger on. **This is inferred by elimination, not directly
+instrumented** (confirming it needs either a debug build or reading the pre-veto `proposed` claims
+directly) — flagged as exactly that, not overstated as measured fact the way the other two rulings-out
+are. If it holds, closing AC1 fully needs `attribute()` (or an argmax-based re-check) to run
+UNCONDITIONALLY on every claim, not only the ones the generator happened to leave blank — the natural
+end-state of "refusal is a system property" taken all the way, and a bigger change than W1's own scope
+("delete attributeOne's selection; attribute by argmax") authorized. Reported for the reviewer's
+decision, not built here.
+
+**AC6 passes cleanly.** A genuinely absent query (*"the appliance's optional trailer hitch"*), 6
+identical requests → 6 identical `ungrounded`, `citations: []`, every time — no self-citation
+ambiguity exists when nothing relevant is retrieved for the model to (mis)cite in the first place.
+
+**AC3 passes.** The `24GROUND-P29` cross-row table fabrication (`"The Ollama version is 1.26.4."`
+against the merged toolchain table) still scores `0` / refused under `ChunkEntailmentScoreWithFallback`
+— the row-boundary splitter fix from the narrow-fixes arc is untouched and holds under the new
+score-based path exactly as it does under the boolean one.
+
+**AC5 holds, and matters less than it used to.** The Go row is in the candidate set (confirmed,
+rank 5 of 5) — but rank is now irrelevant to whether it can be cited: argmax scores every admitted
+chunk independently, so a candidate's POSITION in the retrieved list no longer affects whether it
+wins. Absence from the candidate set (a retrieval failure, not an attribution one) is the only way
+AC5 can fail now, by construction.
+
+**⚠️ AC2 and AC4 FAIL — measured directly, and this is the STOP the arc's own AC4 language names.**
+Ran the three `24GROUND-P30` fabrication controls (`ask-compute`, `docling-whisper`,
+`router-provider`) — the same real-corpus subject-swap pairs from the P30 arc — through
+`ChunkEntailmentScoreWithFallback` exactly as `attributeByArgmax` would score them as a lone
+candidate:
+
+| control | score | would-be-cited via argmax |
+|---|---|---|
+| `ask-compute` | 0.9834 | **YES** |
+| `docling-whisper` | 0.9944 | **YES** |
+| `router-provider` | 0.9271 | **YES** |
+| `superd-scd` (bonus, table-row) | 0.9061 | **YES** |
+
+**This is not new — P30 has been open and unfixed the entire session — but W1 changes its
+REACHABILITY, and that is the finding worth stating plainly.** Under the deleted generative turn, a
+P30-shaped fabrication needed the model to (a) propose the claim uncited AND (b) have the generative
+attribution model — itself unreliable and non-deterministic — happen to guess the specific wrong
+candidate that entails it. Under argmax, step (b) is GONE: every admitted candidate is checked, every
+time, deterministically, and the highest-scoring one wins regardless of whether it is the right one.
+**W1 converts P30 from a probabilistic, selector-dependent leak into a deterministic one, for any
+uncited claim whose admitted set contains a wrongly-entailing candidate.** This is exactly why the arc
+places W4's AND-gates (QA-consistency, subject-entity match) immediately after W2, and exactly why
+AC4 is written as a release blocker rather than a threshold: shipping W1 alone, without W4, would be
+shipping a REGRESSION in P30's exploitability even though nothing about the veto's own logic changed.
+
+**Disposition: W1 is committed — it is correct, it is what was asked for, and everything it changes
+(determinism of the mechanism it replaced, AC3, AC5, AC6) it delivers. But per AC4's own instruction,
+this stops here rather than proceeding to W2 in the same breath.** W4 is now not just "next in
+priority order" but the thing that makes W1 safe to have shipped at all — reported prominently so the
+reviewer can decide whether to resequence (W4 before W2) rather than discover this after more work has
+landed on top of it.
 
 Each table row becomes a subject–predicate sentence carrying heading path and column header:
 `"Go version: 1.26.4 — Toolchain table, 05-REPO.md"`.

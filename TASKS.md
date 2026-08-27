@@ -5267,3 +5267,110 @@ touches no Go source). `gates/` untouched, no `envelope.Class` change, `api/grou
   regression suite for this whole area now.
 - `xcodebuild ... -configuration Release` prints `** BUILD SUCCEEDED **` before anything is done.
 - Citations violations=0, G0.9 ok after each commit.
+
+---
+
+## ARC — 24GROUND-P33: attribution must be able to read a table row
+
+**Control-first.** Build the failing measurement before the fix, as with P30.
+
+---
+
+### The defect, with every step already isolated
+
+Measured 2026-08-27 on the shipped appliance, for *"What is the Go version?"*:
+
+| step | result |
+|---|---|
+| retrieval | **ADMITS** the chunk — `\| Go \| **1.26.4** \|` ranks 5 of 12, inside the budget of 5 |
+| the veto | **BACKS** the claim — `ChunkBacksClaim` returns `true` against the live NLI specialist |
+| the answer | **ZERO citations**, `class=ungrounded`, model's own claim text *"Go version 1.26.4"* — correct, uncitable |
+
+The only step between admission and the veto is `attributeOne`. It shows the model numbered
+passages and asks which states the claim; a bare markdown row among prose passages does not read as
+a statement, and nothing tells the attribution model that pipe-delimited cells assert a relation.
+
+Same signature on the mission corpus: *"What calibre is the L16A2?"*, `cites=0`, another table row.
+Docling took mission chunks from 62 to 261, so this is now common rather than rare.
+
+---
+
+### Step 1 — the control, before any fix
+
+A probe that drives the REAL `attributeOne` against the REAL specialist, with the shipped
+self-knowledge store, and reports for each case: does attribution return a chunk id, and does the
+veto back that chunk.
+
+At least four cases:
+- the Go-version row (table, currently `cites=0`)
+- the L16A2 row from the mission corpus (table, currently `cites=0`)
+- a PROSE chunk that currently grounds — must not regress
+- a case where attribution SHOULD return NONE — a claim no admitted chunk supports
+
+Report the four before touching anything. **If a table case already attributes, it is not a control
+— replace it.**
+
+---
+
+### Step 2 — give attribution the chunk's `retrieval_text`
+
+`retrieval_text` already exists per chunk (24INGEST-P3) and already carries the heading path and the
+table's header row: `# superConductor — Repository, toolchain, topology\n## 3. Toolchain\n| | |\n| Go
+| **1.26.4** |`. That reads as a statement in a way the bare row does not.
+
+It is NOT currently reachable: `knowledge.Chunk` has no field for it and `Retrieve` does not select
+it. Three changes:
+
+1. `RetrievalText` on `knowledge.Chunk`.
+2. `Retrieve`'s SELECT list — **both** query branches at `store.go:856` and `:867`.
+3. `attributeOne` renders numbered passages from `RetrievalText`, falling back to `Text` when it is
+   empty.
+
+**THE CITATION AND THE VETO PREMISE DO NOT CHANGE.** The citation is still the chunk id, resolving
+to the verbatim `text` span; the veto still runs on `text`. Only what the ATTRIBUTION MODEL READS
+changes. This is 24INGEST-P3's "index this, cite that" split extended one step — not a new mechanism.
+
+**Why this is safe, and state it in the code comment:** attribution can now be misled by heading text
+that is not in the cited span — but the veto still runs afterwards on `text`, so a wrong attribution
+is refused rather than cited. The veto is the backstop that makes a richer attribution surface
+acceptable.
+
+---
+
+### EXPLICITLY FORBIDDEN — do not fall back to the veto's verdict
+
+The finding lists a third option: when attribution returns NONE but exactly one admitted chunk backs
+the claim, cite that chunk. **Do not build it.**
+
+That cites a chunk the MODEL NEVER NAMED, chosen by the product because the veto liked it. It is
+24GROUND-P28 exactly — the defect where `attributeOne` returned `ids[0]` by retrieval order and
+`gates/attribution-resolve` exists to prevent. Attribution is the model's assertion of provenance;
+the veto's opinion is not a substitute for it.
+
+---
+
+### Step 3 — measure, both directions
+
+- the two table controls: `cites=0` → cited, and the veto backs the cited chunk
+- the prose control: **no regression**
+- the NONE control: **still NONE** — a richer passage rendering must not make the model attribute
+  something unsupported
+- end to end on the appliance: *"What is the Go version?"* and *"What calibre is the L16A2?"* return
+  `class=measured` with a citation
+- re-run the three 24GROUND-P30 fabrication controls: **all still refused**
+
+**A NONE-control regression is a stop.** If richer text makes the model attribute claims nothing
+supports, that is attribution laundering arriving by a different road, and the veto catching it
+afterwards is not a reason to accept it.
+
+---
+
+### Constraints
+
+- Nothing under `gates/`. The gate for this is the reviewer's and is OWED — report your control set.
+- `gates/attribution-resolve` must stay green throughout.
+- No `envelope.Class` changes.
+- `Retrieve`'s read path has custody and inventory gates around it — run
+  `gates/corpus-schema`, `gates/corpus-index`, `gates/corpus-live` after the schema-read change.
+- `xcodebuild ... -configuration Release` prints `** BUILD SUCCEEDED **` before install.
+- Citations violations=0, G0.9 ok. Commit Step 1's measurement separately from Step 2's fix.

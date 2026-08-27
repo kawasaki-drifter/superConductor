@@ -4661,7 +4661,52 @@ starts only now, in its own commit.
 
 ---
 
-### Step 2 — the guard
+### ⚠️ ATTEMPT 1 MEASURED AND REVERTED 2026-08-25 — READ BEFORE STEP 2
+
+Step 2 below was built exactly as written. It fixed 2 of 3 controls and **regressed 4 of 5
+previously-grounding claims** — a stop under this arc's own rule, correctly reverted rather than
+tuned into passing.
+
+**The analogy in this arc was wrong, and it is the reviewer's error.** `numericGuard` and
+`denialGuard` work per-fragment because a number and a denial marker are **LOCAL** — each is visible
+in the fragment that contains it. **A subject is SCOPED.** Ordinary prose names its entity once per
+topic and refers to it by implication after: *"The COMPUTE verb generates code. It executes in the
+sandbox. The result is returned."* Two of those three fragments do not contain the entity at all,
+and both are legitimate premises for a claim about COMPUTE.
+
+So a per-fragment presence check refuses correct grounding whenever the naming sentence and the
+content-bearing sentence differ — which in real prose is most of the time. Not a tuning problem: the
+guard was measuring at the wrong scope.
+
+**REVISED STEP 2 — chunk-scoped precondition, fragment-scoped entailment.**
+
+The entity is a property of the CHUNK (one paragraph, one topic). The entailment stays per-fragment
+exactly as today, so `24GROUND-P9`'s recombination defence is untouched — only the precondition moves
+up a level.
+
+If the claim names an entity, that entity must appear SOMEWHERE IN THE CHUNK. If it does not, refuse
+without consulting the entailer.
+
+Checked against attempt 1's own measurements before writing any code:
+- ASK/COMPUTE control — the chunk names COMPUTE and not ASK → **refused** ✓
+- the four regressions — the chunk contains the entity even where the entailing fragment does not →
+  **ground again** ✓
+- Docling/Whisper control — **still admitted**, see the residual below
+
+**THE RESIDUAL, and do not paper over it.** The Docling/Whisper control fails at ANY scope, because
+both entities co-occur in the fragment that entails. A presence check cannot resolve ROLE — which
+entity a sentence is ABOUT versus merely mentions. Chunk-scoping does not change that and neither
+would tuning. Report it as an open residual; it needs its own finding and its own gate, not
+concealment inside a suite that otherwise passes. Do NOT extend the guard to chase it — that is how
+a precondition turns into a second entailment engine.
+
+**The over-refusal measurement is still mandatory** and is still the thing most likely to stop this.
+Chunk scope should reduce it to near zero, which is the hypothesis being tested — if it does not,
+stop again and report rather than tuning.
+
+---
+
+### Step 2 (ORIGINAL, superseded — kept for the record)
 
 A deterministic precondition: **if the claim names an entity the premise does not, refuse without
 consulting the entailer.**

@@ -4529,7 +4529,17 @@ this report and the numbers above are retained. Citations violations=0, G0.9 ok.
 
 ---
 
-## ARC — 24GROUND-P30: the model is never asked to be right about WHICH ENTITY
+## ~~STOPPED~~ — ARC 24GROUND-P30: the model is never asked to be right about WHICH ENTITY
+
+**STOPPED after two measured attempts, 2026-08-25. Do not attempt a third against this design.**
+The finding stays OPEN with its controls documented. Reason: entity presence catches ONE of three
+measured fabrications; the other two (`router-provider`, `docling-whisper`) need PREDICATE
+ATTACHMENT — which entity a sentence is ABOUT rather than mentions — and no presence check resolves
+that at any scope. Attempt 1's apparent 2-of-3 was 1-of-3 plus a scope accident. Shipping a guard
+that catches a third of its cases would read as the problem being handled. See OPEN-FINDINGS
+24GROUND-P30 for both attempts' measurements; they are the record of what is unfixed.
+
+Everything below is kept for that record.
 
 **Control-first. Do not design the fix until the control is built and measured admitting.**
 
@@ -5009,3 +5019,81 @@ usual comment discipline, is in the session transcript this entry summarises. No
 - Citations violations=0, G0.9 ok. `xcodebuild ... -configuration Release` must print
   `** BUILD SUCCEEDED **` if anything reaches the bundle. Commit Step 1 and Step 2 separately, so the
   control's failing measurement is in the record before the fix that changes it.
+
+---
+
+## ACTIVE — Three narrow fixes: prompt vocabulary, table splitting, build phase order
+
+Three independent items, ordered cheapest-first. **Commit each separately.** None touches the veto's
+decision rule.
+
+---
+
+### 1 — 24GROUND-P32: prefer the corpus's own wording (prompt change, NOT a veto change)
+
+**Measured:** the model restates the corpus using HTTP and API — words the source never contains —
+and the veto correctly refuses. The operator loses a true, supported answer to vocabulary the model
+supplied rather than read. This is the exact inverse of `24RETR-P1`, where the OPERATOR's word
+("golang") missed a corpus that says "Go".
+
+**The fix is in `api/prompts`, not `api/grounding`.** Instruct the model to prefer the corpus's own
+wording when the corpus states something. Cheap, low-risk, and it cannot introduce a fabrication
+because the veto is untouched.
+
+**Do NOT loosen the veto to admit vocabulary the corpus lacks.** That is the fabrication surface.
+
+**Measure both directions**, because the obvious failure of this fix is over-correction:
+- the P30 control set — does the HTTP/API over-refusal clear?
+- answer QUALITY — the model must still ANSWER, not echo the corpus verbatim in place of answering.
+  Read the actual answers, don't just count classes. A model that has learned to quote is worse than
+  one that paraphrases and gets refused, because the refusal was at least honest.
+- no new fabrications: re-run the three P30 fabrication controls. They must stay refused.
+
+---
+
+### 2 — 24GROUND-P29: `splitSentences` must treat a table row as a boundary
+
+**Measured:** `splitSentences` segments only on `.`, `!`, `?` followed by whitespace. A markdown
+table row ends with `|` and a newline, so a whole table collapses into ONE segment and is handed to
+the entailer as a single merged premise. `Veto.ChunkBacksClaim`'s per-fact protection —
+`24GROUND-P9`'s entire defence — is vacuous when the splitter returns one fact, and a fabricated
+cross-row claim was ADMITTED.
+
+**Fix:** a line whose trimmed form starts and ends with `|` is a segment boundary, as is the
+`|---|` separator row.
+
+**The conservative direction is MORE splitting, never less.** An over-split premise refuses a true
+claim — recoverable and honest. An under-split one admits a false claim WITH A CITATION.
+
+**Required control:** the cross-row fabrication that got through. It must go from admitted to
+refused, and you must show both measurements. A fix without the before-measurement is not evidence.
+
+**Watch for:** a table row that is genuinely one fact spanning a wrapped line. Splitting mid-fact
+refuses a true claim; report it if you see it rather than widening the rule to accommodate it.
+
+---
+
+### 3 — 24BUILD-P1: self-knowledge.db is sealed before it is written
+
+**Measured:** the store is written into `Contents/Resources` AFTER the outer CodeSign phase has
+already sealed that directory into `CodeResources`, so the recorded digest is of the wrong bytes.
+Currently caught loudly by notarisation and worked around by hand on every install.
+
+**Fix:** reorder the target's build phases in `superConductor.xcodeproj` so the self-knowledge build
+phase runs BEFORE the outer CodeSign phase. A `.xcodeproj` change, not a script change.
+
+**Verify by measurement, not by ordering alone:** build clean, then `codesign --verify --deep
+--strict` with NO manual re-sign, then notarise. It must pass first time. If you find yourself
+re-signing to make it work, the phases are still wrong.
+
+---
+
+### Constraints for all three
+
+- Nothing under `gates/`. No `envelope.Class` changes.
+- Do NOT touch `api/grounding`'s decision rule for items 1 or 3; item 2 changes only the SPLITTER,
+  never the entailment.
+- The three P30 fabrication controls must stay refused throughout all three items. They are the
+  regression suite for this whole area now.
+- `xcodebuild ... -configuration Release` prints `** BUILD SUCCEEDED **` before anything is done.
+- Citations violations=0, G0.9 ok after each commit.

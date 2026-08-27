@@ -4526,3 +4526,118 @@ debug test was added and deleted the same session to trace the table-merge root 
 above for reproducibility, not left behind). No production wiring. No `envelope.Class` added. The
 harness and its case file lived under `/tmp` and `cmd/probe-tmp/` (deleted before this commit); only
 this report and the numbers above are retained. Citations violations=0, G0.9 ok.
+
+---
+
+## ARC — 24GROUND-P30: the model is never asked to be right about WHICH ENTITY
+
+**Control-first. Do not design the fix until the control is built and measured admitting.**
+
+Every significant defect of 2026-08-25 was found by a control, and in each case the control was
+written last and invalidated work already done. This arc inverts that.
+
+---
+
+### The defect
+
+Measured 2026-08-25: *"The ASK verb executes generated code…"* was ADMITTED against a chunk
+describing COMPUTE. Ordinary prose, one chunk, no table, no parent, no synthesis — the subject was
+swapped and the veto said `measured`. That is the appliance citing a source that contradicts the
+claim it is certifying, which is the one failure the product exists to prevent.
+
+**Why the model does it:** *"COMPUTE generates code via the model, executes it in the sandbox, and
+returns the result"* and *"The ASK verb executes generated code"* share almost all their content
+words. A small cross-encoder weights predicate overlap above subject identity, and the longer the
+shared predicate, the worse it gets.
+
+---
+
+### The fix has a house-established shape — use it
+
+`Veto.sentenceBacks` already runs TWO deterministic guards before the entailer is consulted:
+
+- `numericGuard` — *"the model is never asked to be right about numbers"*
+- `denialGuard` (24ENTAIL-P2) — *"the model is never asked to be right about denial"*, added after a
+  denial-wrapped claim scored Entailment at >97% and no calibrated threshold separated it
+
+Both exist because the model is known-weak at one specific thing, and both refuse without asking it.
+**P30 is the third instance: the model is being asked to be right about WHICH ENTITY a sentence is
+about, and it is not reliable at that.** The fix is a third guard in the same call position with the
+same posture — not a new mechanism, not a threshold change, not a bigger model.
+
+Read `numericGuard` and `denialGuard` first. Match their shape, their failure posture and their
+comment discipline.
+
+---
+
+### Step 1 — BUILD THE CONTROL, and prove it fails today
+
+Before any fix exists.
+
+**Build the pair from the REAL corpus**, not a synthetic one. The existing
+`gates/grounding-support` `wrong_entity` arm is `"Relief valve A opens at 300 psi"` vs
+`"Relief valve B opens at 300 psi"` — one letter, short sentence — and it is **GREEN while P30
+holds**. That gate has been asserting this property, passing, and wrong. A fixture that easy is
+worse than none, because it reads as coverage.
+
+The real case is hard in exactly the ways the fixture avoids: **distinct entity WORDS** (not one
+letter), a **long premise**, and **heavy predicate overlap**. Build at least three pairs with those
+properties from the shipped self-knowledge store — the ASK/COMPUTE pair plus two more.
+
+Measure them against the real specialist, with the NLI entailer active, not the lexical stub.
+**Report which are admitted today.** If a pair is already refused, it is not a control — replace it.
+
+Do not proceed to Step 2 until at least three pairs are measured ADMITTED.
+
+---
+
+### Step 2 — the guard
+
+A deterministic precondition: **if the claim names an entity the premise does not, refuse without
+consulting the entailer.**
+
+Necessary condition, not a sufficiency test — same as its two siblings.
+
+**The hard parts, which decide whether this ships:**
+
+- **Pronouns.** *"It executes generated code"* names no entity. The guard must not refuse every such
+  claim; a claim with no extractable entity should pass THIS guard and be decided by the entailer as
+  today. The guard's job is to catch a NAMED entity that is absent, not to require one.
+- **Surface variation.** *"the COMPUTE verb"*, *"COMPUTE"*, *"compute"* are the same entity. Case and
+  determiners must not cause refusal.
+- **Over-refusal is the cost to watch.** This guard runs on EVERY entailment. A guard that refuses
+  legitimate paraphrase makes the appliance answer `ungrounded` on true, supported claims — the
+  failure this whole week has been trying to reduce. Measure it.
+
+**Direction when uncertain: refuse.** A wrongly-refused claim is visible and recoverable. A wrongly
+admitted one is a cited fabrication.
+
+---
+
+### Step 3 — measure both directions, and report both
+
+| measurement | requirement |
+|---|---|
+| the three-plus P30 controls | ALL refused |
+| currently-grounding claims | NO regression — re-run every question that grounds today |
+| `gates/grounding-support` | green, including its own arms |
+| over-refusal rate | report it: how many previously-grounding claims now refuse, and which |
+
+**A regression here is a stop, not a tuning problem.** If the guard refuses claims that legitimately
+ground, report it and stop rather than relaxing the guard until the controls pass again — that path
+ends with a guard that admits P30 once more.
+
+---
+
+### Constraints
+
+- Nothing under `gates/`. The gate for this property is the reviewer's and is OWED once the control
+  pair is measured — report the pair so it can be written from real text rather than invented.
+- Do NOT weaken or "fix" `gates/grounding-support`'s `wrong_entity` arm. It is evidence: an arm that
+  passed while the property failed. The reviewer will handle it.
+- No `envelope.Class` changes; that set is closed and gated by PCC-1.
+- `24GROUND-P29` (tables never split) is a SEPARATE finding and not in this arc. Do not fix it here —
+  but if a control pair happens to involve a table, say so, because the two defects would compound.
+- Citations violations=0, G0.9 ok. `xcodebuild ... -configuration Release` must print
+  `** BUILD SUCCEEDED **` if anything reaches the bundle. Commit Step 1 and Step 2 separately, so the
+  control's failing measurement is in the record before the fix that changes it.

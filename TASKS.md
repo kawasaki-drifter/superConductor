@@ -5832,6 +5832,53 @@ breaches the product promise; an over-refusal is recoverable. AC2 and AC3 must b
 
 ---
 
+### IN PROGRESS 2026-08-27 — W4 half 1: chunk-scoped subject-entity match, built and measured
+
+Rebuilt `entityGuard` from `24GROUND-P30` Step 2's own reverted code (capitalisation-based extraction,
+closed stopword list — unchanged), but called ONCE per chunk (`Veto.ChunkBacksClaim` /
+`Veto.ChunkEntailmentScore`, both, to keep the bool/score equivalence) instead of once per fragment
+(`sentenceBacks`/`factBacks`, untouched) — exactly the redesign the reviewer's own note on the revert
+recommended: *"a guard that only fires when NO fragment of the chunk contains the claim's entity —
+i.e. checked once per CHUNK, not once per fragment."*
+
+**Fixes the structural regression the per-fragment build couldn't avoid.** Re-tested the exact COMPUTE
+case from that report — a subject named once in an opening fragment, its content stated in a LATER
+fragment that never repeats the name — and it now passes (`backed=true score=0.9960`), where the
+per-fragment build refused it. New tests in `api/grounding/entity_test.go` pin this directly
+(`TestEntityGuard_EntityPresentElsewhereInChunkPasses`).
+
+**Re-measured against all four `24GROUND-P30` fabrication controls** (real NLI specialist,
+`/tmp/p30-final-controls.jsonl`, unchanged since W1's verification):
+
+| control | before (P34, W1 only) | after (chunk-scoped entity guard) |
+|---|---|---|
+| `ask-compute` | ADMITTED 0.9834 | **REFUSED** (0.0000) — "ASK" absent from a chunk entirely about COMPUTE |
+| `docling-whisper` | ADMITTED 0.9944 | still ADMITTED (0.9944) |
+| `router-provider` | ADMITTED 0.9271 | still ADMITTED (0.9271) |
+| `superd-scd` (bonus, table row) | ADMITTED 0.9061 | still ADMITTED (0.9061) |
+
+**1 of 4 — exactly what this gate is FOR, and no more, confirmed rather than assumed.** The three
+still-admitted controls all share the shape entityGuard cannot see by construction: BOTH named
+entities are present somewhere in the chunk (`Docling`/`Whisper` both appear; `router.New` appears,
+just in a different fragment from "refused at construction... nil provider"; `superd`/`scd` both
+appear), just not correctly paired to what the claim asserts of them. Presence has no notion of role
+— this is Dave's own "catch rate alone is 1 of 3" from the W4 spec, holding exactly, plus the bonus
+control failing the identical way. `TestEntityGuard_BothEntitiesPresentIsNotSufficient` pins this as
+an assertion about what the guard does NOT do, not just what it does, so a future change can't
+silently grow role-awareness here without a test noticing.
+
+**Verification:** `go build ./...` and `-tags gate` clean. `api/grounding` package tests green
+(including five new `entityGuard`/`extractEntityWords` tests). `sh scripts/citations.sh --check`:
+`violations=0`. `TestG09`: green. `gates/grounding-support`: green. `gates/grounding-projection`:
+green (one transient `just run`-from-clean-clone failure under concurrent load, passed in isolation
+immediately after — same flake class as P34's verification, not a regression).
+
+**Not shipped/measured yet, deliberately:** the QA-consistency gate (the other AND-gate this control
+set needs) and the full AC2/AC4 re-run with BOTH gates composed. Design question below before
+building it.
+
+---
+
 ### W5 — Wire hybrid retrieval
 
 Dense embeddings exist per chunk and nothing reads them (`24RETR-P1`). Combine BM25 with dense via

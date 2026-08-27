@@ -200,6 +200,11 @@ func ChunkBacksClaimWithFallback(primary, fallback, claim string) (backed, usedF
 // same per-sentence OR the boolean path performs, with the same contradiction poison (a contradicting
 // sentence zeroes the whole chunk's score, matching ChunkBacksClaim's early "poisoned" return).
 func (v Veto) ChunkEntailmentScore(ctx context.Context, chunkText, claim string) float64 {
+	// Mirrors ChunkBacksClaim's own entityGuard call exactly (same guard, same chunk-scope, 0 in place
+	// of false) — required to preserve ChunkBacksClaim(t,c) == (ChunkEntailmentScore(t,c) >= Threshold).
+	if !entityGuard(chunkText, claim) {
+		return 0
+	}
 	best := 0.0
 	for _, sentence := range splitSentences(chunkText) {
 		if v.sentenceContradicts(ctx, sentence, claim) {
@@ -310,6 +315,13 @@ func NewLexicalVeto() Veto { return Veto{Entailer: lexicalEntailer{}, Threshold:
 // ChunkBacksClaim (method) is the seam entry: per-sentence OR, each sentence's per-fact decision routed
 // through the Entailer.
 func (v Veto) ChunkBacksClaim(ctx context.Context, chunkText, claim string) bool {
+	// 24GROUND-P30 Step 4 (W4): the chunk-scoped entity guard, same posture as numericGuard/denialGuard —
+	// a deterministic precondition that refuses without consulting the Entailer. Chunk-scoped, not
+	// per-fragment (entityGuard's own doc comment has the reasoning), and checked ONCE here rather than
+	// inside sentenceBacks/factBacks, which stay byte-for-byte unchanged.
+	if !entityGuard(chunkText, claim) {
+		return false
+	}
 	backed := false
 	for _, sentence := range splitSentences(chunkText) {
 		if v.factBacks(ctx, sentence, claim) {
@@ -654,6 +666,105 @@ func postfixDenies(after string) bool {
 
 func isDenialMarker(word string) bool {
 	return slices.Contains(denialMarkers, word)
+}
+
+// entityStopwords excludes sentence-initial capitalisation and pronouns from entityGuard's extraction —
+// words that are capitalised by English orthography rather than because they name something (24GROUND-P30
+// Step 2, entityGuard's first build, reverted before shipping; carried forward unchanged here).
+var entityStopwords = []string{
+	"a", "an", "the", "it", "its", "this", "that", "these", "those",
+	"he", "she", "they", "we", "you", "i", "there", "here",
+	"which", "what", "who", "whom", "when", "where", "why", "how",
+}
+
+// extractEntityWords pulls the claim's own named-entity tokens: ALL-CAPS (`ASK`, `COMPUTE`) or a capital
+// beyond the word's own first letter (`ModelProvider`, `router.New`) is trusted unconditionally; an
+// ordinary Title-case word is trusted only once cleared against entityStopwords, so a pronoun or
+// sentence-initial capital extracts nothing.
+func extractEntityWords(claim string) []string {
+	var out []string
+	for _, w := range strings.Fields(claim) {
+		core := strings.Trim(w, "*`'\"(),.;:!?")
+		if core == "" || !hasUpperLetter(core) {
+			continue
+		}
+		if isAllCapsWord(core) || hasUpperBeyondFirstRune(core) {
+			out = append(out, core)
+			continue
+		}
+		if !slices.Contains(entityStopwords, strings.ToLower(core)) {
+			out = append(out, core)
+		}
+	}
+	return out
+}
+
+func hasUpperLetter(s string) bool {
+	for _, r := range s {
+		if unicode.IsUpper(r) {
+			return true
+		}
+	}
+	return false
+}
+
+func isAllCapsWord(s string) bool {
+	seenLetter := false
+	for _, r := range s {
+		if !unicode.IsLetter(r) {
+			continue
+		}
+		seenLetter = true
+		if !unicode.IsUpper(r) {
+			return false
+		}
+	}
+	return seenLetter
+}
+
+func hasUpperBeyondFirstRune(s string) bool {
+	first := true
+	for _, r := range s {
+		if first {
+			first = false
+			continue
+		}
+		if unicode.IsUpper(r) {
+			return true
+		}
+	}
+	return false
+}
+
+// entityGuard is 24GROUND-P30 Step 2's entity guard, REBUILT AT CHUNK SCOPE per the reviewer's own
+// recommendation recorded alongside its first build's revert (TASKS.md, commit c5eb61fde): that attempt
+// called this PER FRAGMENT, the same granularity as numericGuard/denialGuard, and 4 of 5 real grounding
+// claims regressed — not from a tunable threshold, but from a STRUCTURAL mismatch. A number or a denial
+// marker is always co-located with the clause it modifies (why the per-fragment siblings work at that
+// granularity); a subject's name is not — ordinary prose states its topic once and continues by
+// implication, so "the COMPUTE verb (the escape hatch)... the model generates code..." names COMPUTE only
+// in its opening fragment and the fragment that actually entails a COMPUTE claim never repeats it.
+//
+// So this guard is called once per CHUNK (ChunkBacksClaim/ChunkEntailmentScore, not sentenceBacks), asking
+// only "does every entity the claim names appear ANYWHERE in this chunk" — which recovers exactly the
+// COMPUTE/L2.3-DEK shape of regression (the entity IS in the chunk, elsewhere) while still refusing a
+// claim whose entity is not in the chunk AT ALL (24GROUND-P30's `ask-compute` control: "ASK" appears
+// nowhere in a chunk that is entirely about COMPUTE).
+//
+// WHAT THIS DOES NOT CATCH, BY CONSTRUCTION, AND MUST NOT BE MISTAKEN FOR CATCHING: a claim whose named
+// entities are ALL present in the chunk, just not correctly paired to what the claim asserts of them
+// (`24GROUND-P30`'s `router-provider` and `docling-whisper` controls — both entities present, wrong role).
+// Presence has no notion of role, at any scope. That gap is W4's OTHER gate (QA-consistency); this one is
+// a necessary, not sufficient, condition, and W4's own text says so — "catch rate alone is 1 of 3,
+// acceptable ONLY inside the conjunction, never as the sole defence."
+func entityGuard(chunkText, claim string) bool {
+	lowerChunk := strings.ToLower(chunkText)
+	for _, e := range extractEntityWords(claim) {
+		if !strings.Contains(lowerChunk, strings.ToLower(e)) {
+			return false
+		}
+	}
+	return true
 }
 
 // splitLines divides a sentence-level unit into its FACT-per-LINE units. A newline is a fact boundary only

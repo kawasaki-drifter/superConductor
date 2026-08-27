@@ -5391,6 +5391,92 @@ acceptable.
 
 ---
 
+### DONE 2026-08-27 — Step 2: built exactly as specified; Step 3: it helps, and it is not enough
+
+**Built.** `RetrievalText` added to `knowledge.Chunk`; both `Retrieve` query branches now select
+`c.retrieval_text` and scan it into the new field; `attributeOne` renders numbered passages from
+`RetrievalText`, falling back to `Text` when empty. The citation and veto premise are unchanged —
+`attributeOne` still returns `admitted[n-1].ID`, resolving to the chunk's verbatim `Text`;
+`attribute()` still vetoes with `backingTextOf(c)` (`Text`/`ParentText`), never `RetrievalText`. Both
+the "why this is safe" argument and the exact code shape are in the comment above `attributeOne`'s
+passage loop, as asked. Custody gates re-run individually (not concurrently — a shared-machine
+`hdiutil`/RAM-scratch contention artefact made them flake under parallel load, confirmed unrelated to
+this change via a `git stash` baseline showing the identical flake): `gates/corpus-schema`,
+`gates/corpus-index`, `gates/corpus-live` all green.
+
+**Step 3, measured with the same probe methodology as Step 1 (same real store, same real specialist,
+same real completer), and the honest result is a genuine partial, not a clean win.**
+
+The mechanism is independently confirmed SOUND: isolated to just the Go-version passage with no
+competing candidates, the enriched `RetrievalText` flips attribution cleanly (`"1"`, correctly). But
+**in the REAL admitted set — the same 5 candidates Step 1 measured, at the same real ranks — both
+table controls still return NONE after the fix:**
+
+| case | before (Step 1) | after (Step 2 fix) |
+|---|---|---|
+| `go-version-table` (target at real rank 5 of 5) | NONE | **still NONE** |
+| `python-version-table` (target at real rank 1 of 5) | NONE | **still NONE** |
+| `prose-control` | attributes, veto backs | attributes (a different, also-correct passage this time), veto backs — **no regression** |
+| `none-control` (Python's number asserted of Go) | NONE (correct) | **still NONE (correct)** — no laundering |
+
+**Root-caused by ablation, not left as a mystery.** Fixed the claim and the target passage, varied
+only how many OTHER real passages compete for the same numbered slot, target held LAST (its real
+position for the Go case):
+
+| distractors present | model's answer |
+|---|---|
+| 0 | correctly picks the target |
+| 1 | correctly picks the target |
+| 2 | picks the WRONG passage (still attributes something, just not correctly) |
+| 3 | **NONE** |
+| 4 (the real scenario) | **NONE** |
+
+With the SAME distractors but the target held FIRST instead of last, the pattern is different (mostly
+correct even at 4 distractors, one anomalous miss at 1) — position in the numbered list matters, and
+the real retrieval rank for a bare, low-salience table row is naturally LATE (which is why it needed
+attribution at all: it lost the self-citation race in the first place). **This is a capacity limit of
+the numbered-passage attribution approach itself, independent of what text each passage carries** — it
+pre-dates this arc and this fix does not touch it, because it is a different mechanism than "does the
+passage read as a statement" (which `RetrievalText` does fix, measured, at low candidate counts).
+
+**The explicitly-forbidden shortcut was not taken, and the reason it matters is now sharper.** Given
+this measurement, the temptation the arc named — cite the one admitted chunk the veto backs when
+attribution returns NONE — would have been especially seductive here, since the veto DOES back the Go
+row. It was not built. `attributeOne` still returns `("", false)` for both table cases, and both
+claims stay `ungrounded`, honestly, rather than being cited by the product's own opinion instead of
+the model's.
+
+**Live end-to-end, on the real signed bundle (post `xcodebuild`, reinstalled) — consistent with the
+probe, not just asserted:** *"What is the Go version?"* → `class: ungrounded, citations: []`, model
+text *"Go version 1.26.4 is documented."* Whatever grounding success this question shows across trials
+this session traces to `24GROUND-P32`'s prompt change making direct self-citation (a completely
+different code path this arc never touches) more likely, not to this fix rescuing the attribution
+fallback — conflating the two would overclaim. *"What Python version does superConductor use?"*
+still fails one step earlier (retrieval doesn't surface the row for that phrasing at all — a
+retrieval-ranking question, not an attribution one) — consistent with Step 1's own disclosure that the
+natural phrasing needed retargeting to even test attribution in isolation.
+
+**Disposition: keep the fix, do not claim the finding closed.** The change is safe (no regression on
+the prose control, no laundering on the NONE control — the arc's own hardest-watched failure mode did
+not fire), strictly additive in its one proven benefit (low-competition attribution), and matches
+extending `24INGEST-P3`'s split exactly as specified — reverting it would throw away a real, measured
+improvement for no offsetting risk. But it does not deliver the required `cites=0 → cited` flip for
+either required control in their REAL 5-candidate context, so `24GROUND-P33` stays open. **A residual
+for the reviewer, not fixed here and not this session's to redesign:** the position/count effect is a
+different mechanism than a text-legibility problem, and closing it would mean changing HOW candidates
+are presented or compared (fewer at once, reordering, a different attribution strategy) — outside
+"give attribution `retrieval_text`," the specific, narrow change this step asked for.
+
+**Acceptance, measured:** `gates/attribution-resolve` green throughout (before, during, after).
+`gates/grounding-support`, `gates/citation-store`, `gates/entail-closure`, `gates/L2.4` green.
+Custody gates green (sequential runs). `xcodebuild -configuration Release` → `** BUILD SUCCEEDED **`,
+`codesign --verify --deep --strict` clean (item 3's fix still holding), reinstalled. Citations
+violations=0, G0.9 ok. The three `24GROUND-P30` fabrication controls re-verified: unchanged, still
+ADMITTED — this arc's own code path (attribution's passage rendering) is orthogonal to the veto P30
+lives in, so they could not have moved either direction. `gates/` untouched.
+
+---
+
 ### EXPLICITLY FORBIDDEN — do not fall back to the veto's verdict
 
 The finding lists a third option: when attribution returns NONE but exactly one admitted chunk backs

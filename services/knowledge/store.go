@@ -853,7 +853,7 @@ func (s *Store) retrieveCorpus(ctx context.Context, q RetrieveQuery) ([]Chunk, e
 	// — and NULL is not a type gates/scan-destination's intCell/string destinations accept.
 	if strings.TrimSpace(q.Text) != "" {
 		rows, err = s.db.QueryContext(ctx,
-			`SELECT c.id, c.doc_id, c.text, c.provenance, c.injection_tag,
+			`SELECT c.id, c.doc_id, c.text, c.retrieval_text, c.provenance, c.injection_tag,
 			        c.loc_start, c.loc_end, c.loc_page, c.parent_id,
 			        coalesce(p.text, ''), coalesce(p.loc_start, 0), coalesce(p.loc_end, 0),
 			        c.ingest_id, c.ingest_time
@@ -864,7 +864,7 @@ func (s *Store) retrieveCorpus(ctx context.Context, q RetrieveQuery) ([]Chunk, e
 			ftsQuery(q.Text), q.TopK)
 	} else {
 		rows, err = s.db.QueryContext(ctx,
-			`SELECT c.id, c.doc_id, c.text, c.provenance, c.injection_tag,
+			`SELECT c.id, c.doc_id, c.text, c.retrieval_text, c.provenance, c.injection_tag,
 			        c.loc_start, c.loc_end, c.loc_page, c.parent_id,
 			        coalesce(p.text, ''), coalesce(p.loc_start, 0), coalesce(p.loc_end, 0),
 			        c.ingest_id, c.ingest_time
@@ -889,7 +889,7 @@ func (s *Store) retrieveCorpus(ctx context.Context, q RetrieveQuery) ([]Chunk, e
 		// one that has no withholding at all — it fails BEFORE chunkSources is ever called, so
 		// corpusReadError cannot help it.
 		var start, end, page, parentStart, parentEnd intCell
-		if err := rows.Scan(&c.ID, &c.DocID, &c.Text, &c.Provenance, &c.InjectionTag,
+		if err := rows.Scan(&c.ID, &c.DocID, &c.Text, &c.RetrievalText, &c.Provenance, &c.InjectionTag,
 			&start, &end, &page, &c.ParentID, &c.ParentText, &parentStart, &parentEnd,
 			&c.IngestID, &c.IngestTime); err != nil {
 			return nil, fmt.Errorf("knowledge: retrieve scan: %w", err)
@@ -1177,12 +1177,21 @@ type RetrieveQuery struct {
 // merely name it), and the INGEST IDENTITY (which provisioning run admitted the chunk, and when).
 // Ingestion populates them; the values are ingestion's, the shape is frozen here (gates/L2.4 g24g).
 type Chunk struct {
-	ID           string
-	DocID        string
-	Text         string
-	Provenance   string
-	InjectionTag string
-	Locator      Locator // the DocID (first-seen) source's span — one scalar span (docs/02 L2.4 field 2; g24g)
+	ID    string
+	DocID string
+	Text  string
+	// RetrievalText is "index this, cite that" (24INGEST-P3) made reachable a second time
+	// (24GROUND-P33): the heading path and, for a table row, the table's own header — prepended ahead
+	// of Text at ingest so a bare fact ("`| Go | **1.26.4** |`") reads with the context that makes it
+	// legible as a statement ("`# superConductor — Repository, toolchain, topology\n## 3.
+	// Toolchain\n| | |\n| Go | **1.26.4** |`"). It was already written to `corpus_chunk.retrieval_text`
+	// and already indexed into `corpus_fts` — this is the first Retrieve caller that reads it back.
+	// Empty only for a chunk ingested before 24INGEST-P3 (requireCurrentCorpusSchema already refuses
+	// that shape) or a defaulted test fixture; a reader falls back to Text in that case, never to "".
+	RetrievalText string
+	Provenance    string
+	InjectionTag  string
+	Locator       Locator // the DocID (first-seen) source's span — one scalar span (docs/02 L2.4 field 2; g24g)
 	// ParentText/ParentLocator carry the enclosing SECTION (parent-child chunking arc, Step 2) — a LARGER
 	// verbatim span than Text, resolved from corpus_parent via corpus_chunk.parent_id (a LEFT JOIN in both
 	// Retrieve queries, not a second per-chunk round trip: many admitted chunks share one parent — every

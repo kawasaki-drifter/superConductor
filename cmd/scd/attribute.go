@@ -92,10 +92,38 @@ func (e *verbEngine) attributeOne(ctx context.Context, model agent.Model, claim 
 	if !ok {
 		return "", false // no schema-free path (e.g. a scripted gate model) — no attribution
 	}
-	// Build numbered context: [1] text  [2] text …
+	// Build numbered context: [1] passage  [2] passage …
+	//
+	// 24GROUND-P33: each passage is RetrievalText, not Text — the heading path and, for a table row,
+	// the table's own header, prepended ahead of the bare row at ingest (24INGEST-P3). Measured: a bare
+	// `| Go | **1.26.4** |` among numbered prose passages does not read as a statement to the
+	// attribution model, and it returns NONE even though the row is admitted and the veto would back
+	// the claim — the fact ranked into the answer, and the only step between admission and the veto
+	// refused to name it. RetrievalText restores the context ("`## 3. Toolchain\n| | |\n| Go |
+	// **1.26.4** |`") that makes the row legible as a fact about Go's version.
+	//
+	// THE CITATION AND THE VETO PREMISE DO NOT CHANGE — only what the ATTRIBUTION MODEL READS does.
+	// attributeOne still returns admitted[n-1].ID (the chunk's real id, resolving to its verbatim `Text`
+	// span), and attribute() still vetoes with backingTextOf(c) (Text/ParentText), never RetrievalText.
+	// This is 24INGEST-P3's "index this, cite that" split extended one step, not a new mechanism.
+	//
+	// WHY A RICHER SURFACE HERE IS SAFE. Attribution can now be MISLED by heading text that is not
+	// itself in the cited span — but the veto still runs afterwards on Text, so a wrong attribution is
+	// REFUSED rather than cited (24GROUND-P4). The veto is the backstop that makes offering the
+	// attribution model more context, rather than the bare row alone, acceptable: a claim the model
+	// attributes to the wrong chunk because RetrievalText's heading confused it still has to survive
+	// entailment against that chunk's actual Text before it can be cited, exactly as before this change.
+	//
+	// Falls back to Text when RetrievalText is empty (an older-shaped row requireCurrentCorpusSchema
+	// would already refuse, or a defaulted test fixture) — never to "", which would number an empty
+	// passage and could only ever cost a NONE, never launder one.
 	var sb strings.Builder
 	for i, c := range admitted {
-		fmt.Fprintf(&sb, "[%d] %s\n\n", i+1, c.Text)
+		passage := c.RetrievalText
+		if strings.TrimSpace(passage) == "" {
+			passage = c.Text
+		}
+		fmt.Fprintf(&sb, "[%d] %s\n\n", i+1, passage)
 	}
 	prompt := attributeNumPrompt + "\n\nPassages:\n" + sb.String() + "\nSTATEMENT: " + claim
 	out, err := cm.Complete(ctx, prompt)

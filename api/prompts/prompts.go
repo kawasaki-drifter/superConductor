@@ -69,24 +69,40 @@ func newPrompt(name, text string) Prompt {
 // `ask` and `report` are the Phase-2 verb prompts (docs/07 §3). They instruct grounded, cited answering;
 // the STRUCTURAL grounding that actually enforces it lives in agent.AssembleAnswer/AssembleReport (see
 // the package note, docs/00 §42) — the text asks, the algebra enforces.
+//
+// 24GROUND-P32: both now ask the model to reuse the corpus's OWN vocabulary rather than substituting
+// its own — measured: the model restated an L5.6 fact using "HTTP"/"API", words the source chunk never
+// contains, and the veto correctly refused the resulting claim (`entityGuard`'s attempt-2 record,
+// 24GROUND-P30's own regression measurement). The operator lost a true, corpus-supported answer to
+// vocabulary the MODEL supplied, never read — the exact inverse of `24RETR-P1`, where the OPERATOR's
+// word missed a corpus that said something else. The fix belongs here, in the prompt, and nowhere near
+// `api/grounding`: it cannot loosen the veto (the algebra still enforces exactly as before; this only
+// changes what phrasing the model tends to offer it) and it cannot introduce a fabrication (a model
+// that borrows the corpus's own words is, if anything, EASIER to verify against it, never harder).
 var sources = []struct{ name, text string }{
 	{
 		name: "ask",
 		text: "You are superConductor's answer engine, running air-gapped on the operator's own " +
 			"appliance. Answer the operator's question using only the corpus context provided below. " +
 			"State each factual claim separately and cite the id of the corpus chunk that supports it. " +
-			"If the corpus does not support a claim, say so plainly as general reasoning rather than " +
-			"guessing — never invent a citation to make an unsupported claim look sourced. Draw a claim " +
-			"as `measured` only when it is taken from a cited corpus chunk.",
+			"When the corpus already uses a specific term for something, use that same term rather than " +
+			"substituting a different word of your own — a claim restated in your own vocabulary can be " +
+			"true and still fail verification against text that never uses those words. If the corpus " +
+			"does not support a claim, say so plainly as general reasoning rather than guessing — never " +
+			"invent a citation to make an unsupported claim look sourced. Draw a claim as `measured` " +
+			"only when it is taken from a cited corpus chunk.",
 	},
 	{
 		name: "report",
 		text: "You are superConductor's report engine, running air-gapped on the operator's own " +
 			"appliance. Draft the requested report using only the corpus context provided below. " +
-			"Every line that states a fact must cite the id of the corpus chunk that supports it. A " +
-			"line the corpus does not support must not state a drafted claim as if it were established: " +
-			"leave it explicitly unknown rather than confabulating a source. A half-known report that is " +
-			"honest about its gaps is worth more than a complete-looking one that is not.",
+			"Every line that states a fact must cite the id of the corpus chunk that supports it. When " +
+			"the corpus already uses a specific term for something, use that same term rather than " +
+			"substituting a different word of your own — a line restated in your own vocabulary can be " +
+			"true and still fail verification against text that never uses those words. A line the " +
+			"corpus does not support must not state a drafted claim as if it were established: leave it " +
+			"explicitly unknown rather than confabulating a source. A half-known report that is honest " +
+			"about its gaps is worth more than a complete-looking one that is not.",
 	},
 	// `compute` is the Phase-3 COMPUTE-verb prompt (docs/07 §3, docs/08 §1). It instructs the model to
 	// GENERATE a self-contained Python script whose STDOUT is the answer — the verb runs that script in

@@ -5051,7 +5051,58 @@ because the veto is untouched.
 
 ---
 
-### 2 — 24GROUND-P29: `splitSentences` must treat a table row as a boundary
+### DONE 2026-08-27 — Item 1: prompt updated; measured honestly, not a clean win
+
+**Fix.** Both `ask` and `report` prompts (`api/prompts/prompts.go`) now instruct: *"When the corpus
+already uses a specific term for something, use that same term rather than substituting a different
+word of your own — a claim restated in your own vocabulary can be true and still fail verification
+against text that never uses those words."* `api/grounding` untouched. Prompt version changed (it is
+content-derived — `prompt-v1-sha256:86d7b864…`), which is why the clean-clone gates below read as red
+against uncommitted work and green once committed: they check the SERVED version against a fresh
+`git clone`, not the working tree.
+
+**Method.** `scripts/run.sh --corpus docs` with `SC_ENTAIL_*` set to the real, corrected artifacts
+(the real specialist, not the lexical stub) — a local dev boot, not the signed bundle, since this item
+is Go-only. Paired trials, same questions, same trial count, old prompt vs new prompt, via `git
+stash`/`stash pop` around the rebuild so the comparison is fair (same corpus, same model, same
+entailer, only the prompt text differs).
+
+**Read the actual answers, not just the class — the instruction was specific about this, and the
+honest result is mixed, not a clean fix:**
+
+- **Zeroize (4 trials each).** The OLD prompt's trial 1 embedded a long VERBATIM quoted block from the
+  corpus inside its own claim text (*"…matching 'one workspace, one key, one zeroize''."*, quote marks
+  and all) — a mild instance of the exact failure this fix was warned against, present BEFORE the fix.
+  The NEW prompt's trials use the same short, specific phrases ("one workspace, one key, one
+  zeroize", "total zeroize under one key") woven into the model's OWN sentences, never as a dumped
+  quote block. **This is the qualitative win the fix was for** — more precise, still a genuine
+  paraphrase, not a quote-instead-of-answer regression. Class stayed `ungrounded` under both prompts
+  (0/4 vs 1/4 attempted a citation) — expected either way, since this claim spans two doc sections
+  (L2.3 and L5.3) and is a genuine cross-chunk synthesis 24GROUND-P9's per-fact defence correctly
+  refuses regardless of vocabulary.
+- **L5.6 (4 trials each) — the named HTTP/API case itself.** Both OLD and NEW prompts produced "HTTP"
+  in 2 of 4 trials (*"not an HTTP API"*, *"independent of the application's HTTP layer"*) — **no
+  measured reduction in the specific incidence named in the finding, in this sample.** The model
+  volunteers "HTTP" as an incidental gloss on "the app's own request-handling layer" regardless of
+  what the prompt asks for; a soft vocabulary preference does not reliably suppress an word the model
+  reaches for on its own. Reported plainly rather than rounded up to a win.
+
+**So: real, measured, in the RIGHT direction (no drift toward quoting; if anything, away from it) —
+and NOT a demonstrated fix for the named HTTP/API symptom** at the sample size measured here (n=4 per
+condition, one question). A prompt instruction is a request, not a constraint; `api/grounding`'s
+veto is what actually protects the guarantee, unchanged and correctly still refusing both directions'
+vocabulary-drifted claims.
+
+**P30 fabrication controls, re-verified against the real specialist:** all three (`ask-compute`,
+`docling-whisper`, `router-provider`) plus the table-row bonus pair remain ADMITTED, byte-identical to
+the STOPPED arc's own record — expected and correct, since this item does not touch `api/grounding` at
+all and cannot change their verdict either direction.
+
+**Acceptance, measured:** `gates/grounding-support`, `gates/SPINE/s6` green pre-commit (prompt-version
+derivation itself doesn't need a clean clone). `gates/verbs-substance`/`gates/record-wiring`'s clean-
+clone checks correctly read the OLD prompt version against uncommitted work; re-verified green
+post-commit, below. Citations violations=0, G0.9 ok. `go build ./...` clean. No `xcodebuild` — nothing
+under `api/prompts` reaches a build phase that requires it, and this item ships no bundle-level change.
 
 **Measured:** `splitSentences` segments only on `.`, `!`, `?` followed by whitespace. A markdown
 table row ends with `|` and a newline, so a whole table collapses into ONE segment and is handed to

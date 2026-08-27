@@ -5699,6 +5699,13 @@ with a correct-looking citation, which is the forbidden failure mode.
 **Reopen only if:** AC1 fails or is fragile under W1+W2; or false-refusal on table-derived factoids
 climbs unacceptably as W4 gates stack; or any post-W2 false admit on tabular content.
 
+**FOURTH TRIGGER ADDED 2026-08-27 (`24RETR-P2`), and arguably the strongest.** The deferral reasoned
+about factoid LOOKUP, where W2's serialization makes the NLI judgment adequate. It did not consider
+ENUMERATION. Measured: *"What weapons fire 7.62mm rounds?"* is unanswerable by a top-5 funnel when
+six-plus chunks match — the failure is in the CUT, not the judgment, so no premise quality helps. A
+key-value/table store answers `calibre = 7.62` exhaustively and deterministically, which is exactly
+what the retrieval funnel structurally cannot do. Weigh this alongside the other three after W4.
+
 If ever built, it carries a mandatory seam guard: the answer value must appear **verbatim inside the
 cited span**, checked deterministically, so parser divergence produces a refusal and never an admit.
 

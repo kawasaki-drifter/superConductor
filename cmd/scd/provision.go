@@ -147,7 +147,16 @@ const pbkdf2Rounds = 210_000
 
 // provisionScratchMB is the RAM-backed working-copy size. The loadout is AOI-bounded (docs/01 §7:
 // thousands to low-tens-of-thousands of chunks), so a modest scratch holds the working DB.
-const provisionScratchMB = 256
+//
+// RAISED 256 -> 512 -> 1024 (2026-08-28, P1 harness, operator-approved both steps): the review's real
+// 71-document NATSEC corpus staged a 286.2MB working DB. 256MB's ~248MB usable ceiling refused it first
+// (BR-3/seal_repair.go's bounded-read invariant, services/knowledge/seal_repair.go:144) — expected, not
+// a bug. 512 was NOT enough either: sealing needs the corpus AND a second full copy of it on the same
+// scratch at once, because the image is certified as a database BEFORE it is encrypted (24SPILL-P36),
+// and that certification is a copy — so the real floor is ~2x the corpus size (572MB here), not 1x.
+// 1024MB clears that with headroom for corpus growth. This is a RAM disk, so the cost of raising it is
+// memory, not physical disk, and still well inside "thousands to low-tens-of-thousands of chunks".
+const provisionScratchMB = 1024
 
 // deriveMissionDEK turns operator-supplied key material + a mission id (the salt) into a 32-byte DEK. The
 // same material + id reopens the same mission across a restart (persistence); destroying the material

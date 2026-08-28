@@ -45,10 +45,10 @@ func TestCorpusSchema_CanonicalDeclarationForgivesSpellingAndNotSubstance(t *tes
 	base := canonicalDeclaration(corpusIndexDDL)
 
 	same := map[string]string{
-		"as sqlite stores it (no IF NOT EXISTS)": `CREATE VIRTUAL TABLE corpus_fts USING fts5(retrieval_text, content='corpus_chunk', content_rowid='rowid')`,
+		"as sqlite stores it (no IF NOT EXISTS)": `CREATE VIRTUAL TABLE corpus_fts USING fts5(retrieval_text, content='corpus_chunk', content_rowid='rowid', tokenize='porter unicode61')`,
 		"trailing semicolon":                     corpusIndexDDL + ";",
 		"upper/lower case":                       strings.ToUpper(corpusIndexDDL),
-		"collapsed whitespace":                   "CREATE VIRTUAL TABLE  IF NOT EXISTS\n\tcorpus_fts USING fts5(retrieval_text, content='corpus_chunk', content_rowid='rowid')",
+		"collapsed whitespace":                   "CREATE VIRTUAL TABLE  IF NOT EXISTS\n\tcorpus_fts USING fts5(retrieval_text, content='corpus_chunk', content_rowid='rowid', tokenize='porter unicode61')",
 	}
 	for why, ddl := range same {
 		if got := canonicalDeclaration(ddl); got != base {

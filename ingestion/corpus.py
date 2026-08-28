@@ -47,7 +47,14 @@ CREATE TABLE IF NOT EXISTS corpus_chunk (
 -- Indexes retrieval_text, NOT text (24INGEST-P3). `text` stays the verbatim locator target and
 -- the veto's input; BM25 needs surrounding context (a heading, a table header) that would break
 -- both of those roles if it were spliced into `text` itself.
-CREATE VIRTUAL TABLE IF NOT EXISTS corpus_fts USING fts5(retrieval_text, content='corpus_chunk', content_rowid='rowid');
+--
+-- tokenize='porter unicode61' (A4, 24RETR-P3 review): default unicode61 has no stemmer, so "layers" does
+-- not match "layer" — porter wraps it with English stemming. MUST STAY BYTE-IDENTICAL, in canonical form,
+-- with services/knowledge/corpus_schema.go's corpusIndexDDL — 24CORPUS-P1 is exactly this trap: SQLite
+-- stores this statement verbatim, and any spelling difference (this one included) makes the two
+-- declarations different objects to the appliance's inventory custody, which then reports a foreign
+-- "re-declared table" on every ingest.
+CREATE VIRTUAL TABLE IF NOT EXISTS corpus_fts USING fts5(retrieval_text, content='corpus_chunk', content_rowid='rowid', tokenize='porter unicode61');
 
 -- Per-source locators, verbatim from services/knowledge/store.go (invariant (h); 24L24-F3C). chunk↔provenance
 -- is many-to-many (24L24-F1); the locator follows — each contributing source carries its OWN character-offset

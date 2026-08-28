@@ -91,7 +91,12 @@ import (
 // words: what comes back out of sqlite_schema is the same statement without them. canonicalDeclaration
 // below normalises that away, and corpus_schema_test.go MEASURES the round trip against this driver rather
 // than trusting this sentence (⭐ MEASURE THE MUTATION, NEVER REASON IT).
-const corpusIndexDDL = `CREATE VIRTUAL TABLE IF NOT EXISTS corpus_fts USING fts5(retrieval_text, content='corpus_chunk', content_rowid='rowid')`
+//
+// tokenize='porter unicode61' (A4, 24RETR-P3 review): default unicode61 has no stemmer, so "layers" does
+// not match "layer" — porter wraps it with English stemming. MUST STAY BYTE-IDENTICAL, in canonical form,
+// with ingestion/corpus.py's own copy of this statement — 24CORPUS-P1 is exactly this trap, and a
+// divergent COMMENT already caused a false custody alarm once; this is the same risk on the DDL itself.
+const corpusIndexDDL = `CREATE VIRTUAL TABLE IF NOT EXISTS corpus_fts USING fts5(retrieval_text, content='corpus_chunk', content_rowid='rowid', tokenize='porter unicode61')`
 
 // corpusIndexName and corpusIndexContent are the two names inside that declaration, held separately because
 // the repair needs to address them and because a name interpolated into SQL must be a product constant or a

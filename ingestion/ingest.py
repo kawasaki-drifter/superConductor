@@ -80,13 +80,22 @@ def _read_pdf(path: str) -> str:
     result = converter.convert(path)
     text = result.document.export_to_markdown()
 
-    # Docling artifacts, not PDF-extraction artifacts: an image placeholder Docling emits for every
-    # embedded figure/photo it does not transcribe, and Wikipedia-style bracketed footnote/reference
-    # markers the source PDFs carry. Neither is prose the veto or the embedder should see; left in, each
-    # bare "<!-- image -->" between blank lines becomes its OWN contentless chunk under _chunk()'s
-    # blank-line paragraph split (measured: 95 of them in the operator's equipment PDF).
+    # Docling artifact, not a PDF-extraction artifact: an image placeholder Docling emits for every
+    # embedded figure/photo it does not transcribe. Not prose the veto or the embedder should see; left
+    # in, each bare "<!-- image -->" between blank lines becomes its OWN contentless chunk under
+    # _chunk()'s blank-line paragraph split (measured: 95 of them in the operator's equipment PDF).
     text = re.sub(r"<!--\s*image\s*-->", "", text)
-    text = re.sub(r"\[\d+\]", "", text)
+    #
+    # A7 (24RETR-P3 review): the `re.sub(r"\[\d+\]", "", text)` bracketed-number strip that stood here is
+    # DELETED, not narrowed. It was written for Wikipedia's `[1]`/`[2]` footnote markers, and it strips
+    # corpus-wide, unconditionally, over content this appliance does not control the shape of — which
+    # means it also corrupts anything else that happens to be digits in brackets: a UK neutral citation
+    # ([2026] EWHC 123 loses its year token, becoming a case reference that no longer names its own year),
+    # a bracketed table value, a statutory cross-reference. This corpus (docs/reviews/26AUG-RET-
+    # CONSOLIDATED-handoff.md) is exactly the shape this bites hardest: legislation and Home Office Codes
+    # of Practice, not Wikipedia articles. If footnote noise measurably hurts on the P1 harness, the fix is
+    # a SCOPED, span-aware strip (Wikipedia-shaped superscript markers specifically), never a corpus-wide
+    # regex over bracketed digits.
     text = re.sub(r"[ \t]{2,}", " ", text)
     text = re.sub(r"\n{3,}", "\n\n", text).strip()
     if not text.strip():
@@ -163,6 +172,18 @@ def _merge_sources(
 # aborts the whole corpus. 4500 leaves margin for both content types, because a character count does not
 # predict the ceiling: markdown tables tokenise far denser than prose, and the two chunks that motivated
 # this finding (14317 and 8442 chars) were both tables.
+#
+# RE-VERIFIED 2026-08-28 (24RETR-P3 review, A3+recompute): this bounds chunk_text, but A3 changed what
+# gets EMBEDDED to retrieval_text = heading_path + "\n" + chunk_text, which can exceed this by whatever
+# heading_path adds — and heading_path itself has no cap (it is every current heading level joined by
+# newline). MEASURED against the pinned embedder, not assumed: a real 4500-char table sample (List of
+# equipment of the British Army) embeds successfully alone, WITH a realistic 114-char heading path
+# (retrieval_text 4602 chars), and WITH a deliberately verbose 6-level, 595-char heading stack
+# (retrieval_text 5083 chars) — all well inside the 7040-char boundary this constant already carries
+# 2540 chars of margin against. 4500 stays correct for chunk_text; no numeric change needed. Residual,
+# disclosed and not fixed here: heading_path's own length is still unbounded, so a document with an
+# unusually deep AND unusually verbose heading stack could in principle still exceed the embedder's real
+# ceiling — not reached by anything measured on the real 2026-08-28 corpus, and not guarded against.
 _CHUNK_CHAR_LIMIT = 4_500
 
 
@@ -571,7 +592,13 @@ def ingest_dir(corpus_dir: str, store_path: str) -> tuple[int, list[str], int]:
             if parent_id not in parents:
                 parents[parent_id] = corpus.ParentRow(
                     id=parent_id, text=parent_text, loc_start=parent_start, loc_end=parent_end)
-            vec = embed.embed(chunk_text)               # raises EmbedError → run fails closed, nothing written
+            # A3 (24RETR-P3 review): embed retrieval_text, not chunk_text. retrieval_text carries the
+            # heading-path/table-header enrichment (24INGEST-P3) that chunk_text deliberately does NOT —
+            # right for the CITED span, wrong for the EMBEDDED one: a bare `| Go | **1.26.4** |` row embeds
+            # as near-noise on its own, while retrieval_text's heading prefix gives the dense arm the same
+            # findability the BM25/FTS arm already had. The cited text is unchanged; only what the vector
+            # is computed FROM moves.
+            vec = embed.embed(retrieval_text)           # raises EmbedError → run fails closed, nothing written
             by_hash[h] = len(rows)
             rows.append(corpus.ChunkRow(
                 id=h,

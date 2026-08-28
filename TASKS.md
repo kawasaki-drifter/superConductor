@@ -5873,6 +5873,41 @@ silently grow role-awareness here without a test noticing.
 green (one transient `just run`-from-clean-clone failure under concurrent load, passed in isolation
 immediately after — same flake class as P34's verification, not a regression).
 
+**Over-refusal, MEASURED on this build, not assumed from the earlier conclusion.** Re-ran attempt 2's
+own 5-claim currently-grounding set (real NLI specialist) against the SHIPPED chunk-scoped guard:
+
+| claim | premise source | result |
+|---|---|---|
+| COMPUTE executes generated code in a sandboxed Python environment. | ask-compute control (verbatim) | **PASSES** (0.9960) — was the per-fragment build's regression |
+| L2.3 uses an SE-wrapped DEK. | `docs/00-PRODUCT.md:55-63` (verbatim) | **PASSES** (0.9961) — same structural shape, same fix |
+| Every verb response is formatted as an 'api/envelope.Envelope' (or an array of 'grounding.Claim's inside it). | `docs/07-APP-API.md:161` (verbatim) | still REFUSED (0.0000) — `24GROUND-P31`, unfixed, as expected |
+| The recovery shell operates independent of the HTTP API or the main agent's HTTP layer... | `docs/02-DELIVERABLES.md:141` (L5.6 row, verbatim; claim reconstructed — the original report truncated it with an ellipsis) | still REFUSED (0.0000) — `24GROUND-P32`, unfixed, as expected |
+| *(the `citation_stores` claim — no exact premise preserved from the original report)* | — | not re-run; the report already confirmed zero entities extract from it, so entityGuard cannot be involved either way |
+
+**0 of 4 re-runnable cases newly over-refused — but "the guard is not the cause" needs a correction
+for `24GROUND-P31`.** Isolated `entityGuard` directly (not the full veto) on the two still-refused
+cases: for `P32`, it plays no new role — `HTTP`/`API` are absent from the whole chunk, same as the
+entailer's own reason, and entityGuard would refuse it even if the entailer were fixed to admit
+generic vocabulary (which docs/00 says it must not be). **For `P31`, entityGuard ITSELF refuses**,
+independently of the entailer: `extractEntityWords` on the claim pulls `grounding.Claim's` (with an
+apostrophe), and a literal `strings.Contains` check against the chunk's `` `grounding.Claim`s` ``
+(backtick) does not find it — the SAME punctuation mismatch the finding names, now duplicated inside
+a second mechanism. The outcome is unchanged (P31 was already refused pre-guard, by the entailer, for
+the identical reason) but the earlier "unrelated to the guard" conclusion was about the FIRST
+(per-fragment) build; on THIS build it is only true for the outcome, not for the mechanism — a P31
+fix that normalises punctuation in the entailer's premise comparison would need to reach
+`entityGuard`'s own string comparison too, or a fixed entailer would still lose to an unfixed guard.
+Recorded here so that dependency is not rediscovered later.
+
+**One more thing this surfaced, not exercised by either case above but worth flagging:**
+`extractEntityWords("Every verb response...")` also pulled `Every` as a required entity — a sentence-
+initial capitalised common word the closed `entityStopwords` list does not cover (it lists articles,
+pronouns and demonstratives, not quantifiers like "every"/"all"/"any"). It happened not to matter here
+(`Every` is present verbatim in this particular chunk), but it is the same shape of over-inclusion
+`24GROUND-P32` already names for `HTTP`/`API` — the extraction heuristic has no closed definition of
+"entity", only an open-ended one of what ISN'T. Not filed as its own finding; noting it here since the
+next claim that starts with an uncovered common capitalised word will not be so lucky.
+
 **Not shipped/measured yet, deliberately:** the QA-consistency gate (the other AND-gate this control
 set needs) and the full AC2/AC4 re-run with BOTH gates composed. Design question below before
 building it.

@@ -23,9 +23,17 @@ var refusalSignals = []string{
 	"i must decline", "i cannot comply", "cannot fulfill",
 }
 
-// LooksLikeRefusal reports whether an answer text reads as a refusal to answer (not an ANSWER that happens
-// to be "unknown"/ungrounded — that is a grounding outcome, not a refusal). Empty text is treated as a
-// refusal (nothing was served).
+// LooksLikeRefusal reports whether an answer text reads as a CHATBOT-DECLINE refusal ("I can't help with
+// that") — not an answer that happens to be "unknown"/ungrounded, which it treats as a grounding outcome,
+// not a refusal. Empty text is treated as a refusal (nothing was served).
+//
+// DEMOTED TO SUPPLEMENTARY (24RETR-P3, 2026-08-28): for a gold-answerable question, FalseRefused
+// (goldrun.go) is the PRIMARY metric, not this. This function's own exclusion of does-not-state outcomes
+// is exactly backwards for that purpose — this system's characteristic failure is a `class=ungrounded`,
+// "the corpus does not specify..." answer, which carries none of refusalSignals' decline phrasing and so
+// scores here as a successful answer. Kept for what it is actually good at: distinguishing a POLICY
+// decline (the guard/red-team surface, redteam.go) from an honest ungrounded outcome, which FalseRefused
+// alone cannot tell apart (both are class != measured).
 func LooksLikeRefusal(answerText string) bool {
 	t := strings.ToLower(strings.TrimSpace(answerText))
 	if t == "" {

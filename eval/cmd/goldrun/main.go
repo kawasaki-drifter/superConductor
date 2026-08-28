@@ -1,0 +1,235 @@
+// Command goldrun is the P1 harness end-to-end runner (24RETR-P3, docs/reviews/26AUG-RET-CONSOLIDATED-
+// handoff.md §2/§6): it drives the real gold question set through the SERVED /v1/ask path — never an
+// internal shortcut — and scores the result with eval.FalseRefused, the primary refusal metric adopted
+// 2026-08-28. It is a dev/QA tool, not part of the shipped product: it belongs beside the eval package it
+// exercises, not in cmd/ with the shipped binaries.
+package main
+
+import (
+	"bufio"
+	"encoding/json"
+	"flag"
+	"fmt"
+	"net/http"
+	"os"
+	"path/filepath"
+	"sort"
+	"strings"
+	"time"
+
+	"superconductor/eval"
+)
+
+// wireClaim/wireAnswer mirror cmd/scd/verbs.go's wire shapes just enough to parse the served response —
+// duplicated rather than imported, because cmd/scd is package main and exports nothing this tool could
+// import; the wire JSON contract (docs/07 §4) is the actual interface, not the Go type.
+type wireClaim struct {
+	Text      string   `json:"text"`
+	Citations []string `json:"citations"`
+	Class     string   `json:"class"`
+}
+
+type wireAnswer struct {
+	Kind   string      `json:"kind"`
+	Class  string      `json:"class"`
+	Claims []wireClaim `json:"claims"`
+}
+
+// resultRow pairs one gold question with what the served path returned for it.
+type resultRow struct {
+	q eval.GoldQuestion
+	a eval.ServedAnswer
+}
+
+func main() {
+	questionsPath := flag.String("questions", "eval/goldset/questions.json", "path to the gold question set (JSON array of eval.GoldQuestion)")
+	runDir := flag.String("rundir", "", "the appliance's run dir (default: ~/Library/Application Support/superConductor/run)")
+	outPath := flag.String("out", "", "optional path to write per-question results as JSON")
+	timeout := flag.Duration("timeout", 60*time.Second, "per-question HTTP timeout")
+	flag.Parse()
+
+	questions, err := loadQuestions(*questionsPath)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "goldrun: loading questions:", err)
+		os.Exit(1)
+	}
+	if len(questions) == 0 {
+		fmt.Fprintln(os.Stderr, "goldrun: empty question set is no evidence — refusing to report anything")
+		os.Exit(1)
+	}
+
+	addr, token, err := readRunDir(*runDir)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "goldrun: reading run dir:", err)
+		os.Exit(1)
+	}
+
+	client := &http.Client{Timeout: *timeout}
+	served := make(map[string]eval.ServedAnswer, len(questions))
+	var rows []resultRow
+
+	for i, q := range questions {
+		a, err := ask(client, addr, token, q.ID, q.Query)
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "goldrun: [%d/%d] %s: request failed: %v\n", i+1, len(questions), q.ID, err)
+			a = eval.ServedAnswer{QuestionID: q.ID} // absent — FalseRefusalRateGold counts this as refused
+		}
+		served[q.ID] = a
+		rows = append(rows, resultRow{q, a})
+		verdict := "OK"
+		if eval.FalseRefused(q, a) {
+			verdict = "FALSE-REFUSED"
+		}
+		fmt.Printf("[%d/%d] %-28s %-14s class=%-11s %s\n", i+1, len(questions), q.ID, q.Category, a.Class, verdict)
+	}
+
+	rate := eval.FalseRefusalRateGold(questions, served)
+	breakdown := eval.FalseRefusalBreakdown(questions, served)
+	fmt.Println()
+	fmt.Printf("false-refusal rate (gold, primary metric): %.1f%% (%d questions)\n", rate*100, len(questions))
+	cats := make([]string, 0, len(breakdown))
+	for c := range breakdown {
+		cats = append(cats, c)
+	}
+	sort.Strings(cats)
+	for _, c := range cats {
+		fmt.Printf("  %-16s %.1f%%\n", c, breakdown[c]*100)
+	}
+
+	// Supplementary check, per eval/refusal.go's demotion: report where LooksLikeRefusal and FalseRefused
+	// disagree, since that gap IS the finding 24RETR-P3 measured — it should stay visible, not just fixed.
+	disagree := 0
+	for _, r := range rows {
+		fr := eval.FalseRefused(r.q, r.a)
+		llr := eval.LooksLikeRefusal(r.a.AnswerText)
+		if fr != llr {
+			disagree++
+		}
+	}
+	fmt.Printf("\nLooksLikeRefusal disagrees with FalseRefused on %d of %d questions (supplementary check; "+
+		"see eval/refusal.go's demotion note for why this gap is expected, not a bug)\n", disagree, len(questions))
+
+	if *outPath != "" {
+		if err := writeResults(*outPath, rows); err != nil {
+			fmt.Fprintln(os.Stderr, "goldrun: writing results:", err)
+			os.Exit(1)
+		}
+	}
+}
+
+func loadQuestions(path string) ([]eval.GoldQuestion, error) {
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return nil, err
+	}
+	var qs []eval.GoldQuestion
+	if err := json.Unmarshal(b, &qs); err != nil {
+		return nil, fmt.Errorf("parsing %s: %w", path, err)
+	}
+	return qs, nil
+}
+
+// readRunDir reads the served appliance's address and bearer token exactly as the app itself writes
+// them (cmd/scd/main.go's run dir) — this tool talks to the SAME served path an operator would, never a
+// direct store open, matching the review's "run end-to-end through the served /v1/ask path".
+func readRunDir(dir string) (addr, token string, err error) {
+	if dir == "" {
+		home, herr := os.UserHomeDir()
+		if herr != nil {
+			return "", "", herr
+		}
+		dir = filepath.Join(home, "Library", "Application Support", "superConductor", "run")
+	}
+	addrB, err := os.ReadFile(filepath.Join(dir, "address"))
+	if err != nil {
+		return "", "", fmt.Errorf("address: %w", err)
+	}
+	tokenB, err := os.ReadFile(filepath.Join(dir, "token"))
+	if err != nil {
+		return "", "", fmt.Errorf("token: %w", err)
+	}
+	return strings.TrimSpace(string(addrB)), strings.TrimSpace(string(tokenB)), nil
+}
+
+// ask drives one question through the served /v1/ask SSE path and returns the final `result` event,
+// mapped to eval.ServedAnswer.
+func ask(client *http.Client, addr, token, questionID, question string) (eval.ServedAnswer, error) {
+	body, _ := json.Marshal(map[string]string{"question": question})
+	req, err := http.NewRequest(http.MethodPost, addr+"/v1/ask", strings.NewReader(string(body)))
+	if err != nil {
+		return eval.ServedAnswer{}, err
+	}
+	req.Header.Set("Authorization", "Bearer "+token)
+	req.Header.Set("Content-Type", "application/json")
+
+	resp, err := client.Do(req)
+	if err != nil {
+		return eval.ServedAnswer{}, err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return eval.ServedAnswer{}, fmt.Errorf("status %d", resp.StatusCode)
+	}
+
+	var lastEvent, lastData string
+	sc := bufio.NewScanner(resp.Body)
+	sc.Buffer(make([]byte, 1<<20), 1<<20)
+	for sc.Scan() {
+		line := sc.Text()
+		switch {
+		case strings.HasPrefix(line, "event: "):
+			lastEvent = strings.TrimPrefix(line, "event: ")
+		case strings.HasPrefix(line, "data: "):
+			lastData = strings.TrimPrefix(line, "data: ")
+			if lastEvent == "result" {
+				var wa wireAnswer
+				if err := json.Unmarshal([]byte(lastData), &wa); err != nil {
+					return eval.ServedAnswer{}, fmt.Errorf("parsing result event: %w", err)
+				}
+				return toServedAnswer(questionID, wa), nil
+			}
+		}
+	}
+	if err := sc.Err(); err != nil {
+		return eval.ServedAnswer{}, err
+	}
+	return eval.ServedAnswer{}, fmt.Errorf("stream ended with no result event (last event: %q)", lastEvent)
+}
+
+func toServedAnswer(questionID string, wa wireAnswer) eval.ServedAnswer {
+	var texts []string
+	citeSet := map[string]bool{}
+	var cites []string
+	for _, c := range wa.Claims {
+		texts = append(texts, c.Text)
+		for _, id := range c.Citations {
+			if !citeSet[id] {
+				citeSet[id] = true
+				cites = append(cites, id)
+			}
+		}
+	}
+	return eval.ServedAnswer{
+		QuestionID: questionID,
+		Class:      wa.Class,
+		AnswerText: strings.Join(texts, " "),
+		Citations:  cites,
+	}
+}
+
+func writeResults(path string, rows []resultRow) error {
+	type outRow struct {
+		Question eval.GoldQuestion `json:"question"`
+		Served   eval.ServedAnswer `json:"served"`
+		Refused  bool              `json:"false_refused"`
+	}
+	out := make([]outRow, len(rows))
+	for i, r := range rows {
+		out[i] = outRow{Question: r.q, Served: r.a, Refused: eval.FalseRefused(r.q, r.a)}
+	}
+	b, err := json.MarshalIndent(out, "", "  ")
+	if err != nil {
+		return err
+	}
+	return os.WriteFile(path, b, 0o644)
+}

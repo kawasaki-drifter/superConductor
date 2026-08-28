@@ -11,13 +11,14 @@ import "strings"
 // "150-300 questions... table facts, cross-document questions, scanned-source questions, and
 // operator-phrased questions" calls for.
 type GoldQuestion struct {
-	ID                   string   // stable case id, for reporting which case regressed
-	Query                string   // the question text, run through the served /v1/ask path verbatim
-	Category             string   // "table" | "cross-document" | "scanned" | "operator-phrased" | "prose"
-	AnsweringDocument    string   // the source document — for a human auditing the set; not read by the metric
-	AnsweringChunkIDs    []string // the golden relevant chunk id(s) once the corpus is provisioned and ids are known; may be empty before that
-	GoldFact             string   // the fact the correct answer must state, in its clearest phrasing
-	GoldFactAlternatives []string // acceptable alternate phrasings/values the answer may use instead
+	ID                   string   `json:"id"`                     // stable case id, for reporting which case regressed
+	Query                string   `json:"query"`                  // the question text, run through the served /v1/ask path verbatim
+	Category             string   `json:"category"`               // "table" | "cross-document" | "scanned" | "operator-phrased" | "prose"
+	AnsweringDocument    string   `json:"answering_document"`     // the source document — for a human auditing the set; not read by the metric
+	AnsweringPassage     string   `json:"answering_passage"`      // the verbatim source passage that states the fact — provenance for the human auditing the set
+	AnsweringChunkIDs    []string `json:"answering_chunk_ids"`    // the golden relevant chunk id(s) once the corpus is provisioned and ids are known; may be empty before that
+	GoldFact             string   `json:"gold_fact"`              // the fact the correct answer must state, in its clearest phrasing
+	GoldFactAlternatives []string `json:"gold_fact_alternatives"` // acceptable alternate phrasings/values the answer may use instead
 }
 
 // ServedAnswer is what one end-to-end run against the served /v1/ask path captured for one GoldQuestion.

@@ -5997,3 +5997,65 @@ source spans with exact offsets. Fully offline at query time, all models on-devi
 ... -configuration Release` prints `** BUILD SUCCEEDED **` AND the bundle is INSTALLED before any
 end-to-end result is reported (CLAUDE.md: a commit is not a deployment). Citations violations=0,
 G0.9 ok after each commit.
+
+---
+
+## ⚠️ RESEQUENCED 2026-08-28 — EVERYTHING BELOW W1 IS BEHIND THE HARNESS
+
+An external adversarial review (`26AUG-RET-CONSOLIDATED-handoff.md`) found the root cause of the
+symptom this whole effort has been chasing, and it is upstream of all of it. Filed as `24RETR-P3`,
+verified in the tree.
+
+**Production retrieval is five BM25 hits through one arm.** `verbs.go:496` calls
+`Trim(FuseRRF(cands))` so the funnel looks wired, but `queryAwareRetrieve` hands it 5 candidates
+from a single lexical retriever. Fusing one ranked list with itself is a no-op; trimming 5 to 5 does
+nothing. The dense arm is embedded at ingest and never read. *"It is in the corpus and the box says
+it is not"* is recall@5.
+
+### What changes
+
+**W4 half 2 (the QA-consistency gate) is PAUSED.** Not cancelled — paused. The spike measured it at
+3-of-5 false refusals on true claims, and the review's argument is decisive: AND-gate hardening
+multiplies false-refusal with every gate added, and only the harness's false-refusal metric bounds
+it. Adding a measured-expensive gate before a harness exists means stacking an unmeasurable cost on
+top of a recall problem we have not fixed. **The entity guard (W4 half 1) stands** — shipped,
+measured at 0 of 4 newly over-refused, catching 1 of 4 controls.
+
+**W5 is superseded** by the review's step 3, which is the same idea done properly: dense arm as
+brute-force cosine over the stored vectors, retrieve wide per arm, `FuseRRF`, interim reranker,
+`Trim` to 5-8. Retires the `selfKnowledgeBudget` tuning treadmill.
+
+**W6 stands** and its re-grading to REQUIRED (`24GROUND-P35`) is unaffected.
+
+**W2, W3** unchanged — W2 after the harness, W3 still deferred with its four triggers.
+
+### The new order (review §6)
+
+1. **P1 harness + P2 refusal telemetry.** 150-300 real questions over the real corpus, end-to-end
+   through the served `/v1/ask` path, per-stage capture. **Nothing below is adjudicated without it.**
+2. **One re-provision** bundling: porter tokenizer in BOTH schema copies (A4), embed
+   `retrieval_text` not `chunk_text` (A3), batch embedding (A8), recomputed `_CHUNK_CHAR_LIMIT`
+   (measured against nomic's window — a correctness constant, not a preference), deleted PDF
+   citation stripper (A7).
+3. **Wire the funnel for real** (A1/A2): dense arm, ~75/arm, `FuseRRF`, interim reranker, `Trim`.
+4. **Verifier swap** (P3) — `nli-deberta-v3-small` is a 2021 sentence-pair MNLI model being fed
+   parent premises bounded at 18,000 chars through a ~512-token window.
+5. P9 ingest self-verification, A7 per-document quarantine, P8 triage router.
+6. Own-reranker fine-tune.
+7. P10 bounded loop / structured lane — only if the harness shows the ceiling.
+
+### The single most important line in the review
+
+`LooksLikeRefusal` matches chatbot-decline phrasing and **explicitly excludes does-not-state
+outcomes** — so it scores this system's characteristic failure as a successful answer. Every
+refusal measurement taken through it measured the wrong thing. The redefinition is adopted: a
+gold-answerable question is FALSE-REFUSED iff the served envelope's class ≠ `measured` OR the answer
+omits the gold fact.
+
+### Standing correction for the reviewer
+
+`24RETR-P3`'s root cause was documented in the tree's own comments in three places, all of which
+were read during this effort. The rank-7 Go-version case was measured personally and treated as
+lexical crowding to be fixed with a stopword list. The question never asked was why there was only
+one retrieval arm. Findings downstream of it are real and the work stands — but the sequencing was
+wrong, and the harness exists precisely so that judgement is not what decides such things next time.

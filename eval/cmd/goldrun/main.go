@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"flag"
 	"fmt"
+	"io"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -37,8 +38,13 @@ type wireAnswer struct {
 
 // resultRow pairs one gold question with what the served path returned for it.
 type resultRow struct {
-	q eval.GoldQuestion
-	a eval.ServedAnswer
+	q       eval.GoldQuestion
+	a       eval.ServedAnswer
+	elapsed time.Duration
+	// funnelLog is the raw target.log lines written between issuing this question and receiving its
+	// answer (26AUG-RET sampled-read measurement, item 3) — read by byte offset around the request, not
+	// parsed here, so a change to the log line's shape can't break the harness silently.
+	funnelLog string
 }
 
 func main() {
@@ -63,24 +69,35 @@ func main() {
 		fmt.Fprintln(os.Stderr, "goldrun: reading run dir:", err)
 		os.Exit(1)
 	}
+	targetLogPath := *runDir
+	if targetLogPath == "" {
+		if home, herr := os.UserHomeDir(); herr == nil {
+			targetLogPath = filepath.Join(home, "Library", "Application Support", "superConductor", "run")
+		}
+	}
+	targetLogPath = filepath.Join(targetLogPath, "target.log")
 
 	client := &http.Client{Timeout: *timeout}
 	served := make(map[string]eval.ServedAnswer, len(questions))
 	var rows []resultRow
 
 	for i, q := range questions {
+		offsetBefore := fileSize(targetLogPath)
+		start := time.Now()
 		a, err := ask(client, addr, token, q.ID, q.Query)
+		elapsed := time.Since(start)
+		funnelLog := readFrom(targetLogPath, offsetBefore)
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "goldrun: [%d/%d] %s: request failed: %v\n", i+1, len(questions), q.ID, err)
 			a = eval.ServedAnswer{QuestionID: q.ID} // absent — FalseRefusalRateGold counts this as refused
 		}
 		served[q.ID] = a
-		rows = append(rows, resultRow{q, a})
+		rows = append(rows, resultRow{q, a, elapsed, funnelLog})
 		verdict := "OK"
 		if eval.FalseRefused(q, a) {
 			verdict = "FALSE-REFUSED"
 		}
-		fmt.Printf("[%d/%d] %-28s %-14s class=%-11s %s\n", i+1, len(questions), q.ID, q.Category, a.Class, verdict)
+		fmt.Printf("[%d/%d] %-28s %-14s class=%-11s %-14s %s\n", i+1, len(questions), q.ID, q.Category, a.Class, elapsed.Round(time.Millisecond), verdict)
 	}
 
 	rate := eval.FalseRefusalRateGold(questions, served)
@@ -217,15 +234,52 @@ func toServedAnswer(questionID string, wa wireAnswer) eval.ServedAnswer {
 	}
 }
 
+// fileSize returns the current size of path, or 0 if it can't be stat'd — a missing/unreadable
+// target.log degrades this instrumentation to "no funnel-log window captured", never a harness abort.
+func fileSize(path string) int64 {
+	fi, err := os.Stat(path)
+	if err != nil {
+		return 0
+	}
+	return fi.Size()
+}
+
+// readFrom reads target.log from byte offset to its current end — the lines scd wrote while this one
+// question was in flight. Read-only, additive: it observes what the funnel already logged and never
+// touches the funnel's own behaviour (26AUG-RET sampled-read measurement, item 3).
+func readFrom(path string, offset int64) string {
+	f, err := os.Open(path)
+	if err != nil {
+		return ""
+	}
+	defer f.Close()
+	if _, err := f.Seek(offset, 0); err != nil {
+		return ""
+	}
+	b, err := io.ReadAll(f)
+	if err != nil {
+		return ""
+	}
+	return string(b)
+}
+
 func writeResults(path string, rows []resultRow) error {
 	type outRow struct {
-		Question eval.GoldQuestion `json:"question"`
-		Served   eval.ServedAnswer `json:"served"`
-		Refused  bool              `json:"false_refused"`
+		Question  eval.GoldQuestion `json:"question"`
+		Served    eval.ServedAnswer `json:"served"`
+		Refused   bool              `json:"false_refused"`
+		ElapsedMS int64             `json:"elapsed_ms"`
+		FunnelLog string            `json:"funnel_log"`
 	}
 	out := make([]outRow, len(rows))
 	for i, r := range rows {
-		out[i] = outRow{Question: r.q, Served: r.a, Refused: eval.FalseRefused(r.q, r.a)}
+		out[i] = outRow{
+			Question:  r.q,
+			Served:    r.a,
+			Refused:   eval.FalseRefused(r.q, r.a),
+			ElapsedMS: r.elapsed.Milliseconds(),
+			FunnelLog: r.funnelLog,
+		}
 	}
 	b, err := json.MarshalIndent(out, "", "  ")
 	if err != nil {

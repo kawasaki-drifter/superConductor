@@ -1,0 +1,63 @@
+[1/55] ajp01-1                      table          class=ungrounded  39.754s        FALSE-REFUSED
+[2/55] ajp01-2                      prose          class=ungrounded  23.781s        FALSE-REFUSED
+[3/55] ajp01-3                      operator-phrased class=measured    46.443s        FALSE-REFUSED
+[4/55] chatham-nuclear-cyber-3      operator-phrased class=ungrounded  40.221s        FALSE-REFUSED
+[5/55] chatham-offensive-cyber-4    prose          class=ungrounded  1m15.672s      FALSE-REFUSED
+[6/55] chatham-uk-engagement-3      operator-phrased class=ungrounded  46.226s        FALSE-REFUSED
+[7/55] comms-3                      prose          class=ungrounded  53.361s        FALSE-REFUSED
+[8/55] contest-4                    operator-phrased class=ungrounded  45.16s         FALSE-REFUSED
+[9/55] dcp-3                        prose          class=ungrounded  47.274s        FALSE-REFUSED
+[10/55] eq-3                         table          class=ungrounded  46.632s        FALSE-REFUSED
+goldrun: [11/55] eq-8: request failed: context deadline exceeded (Client.Timeout or context cancellation while reading body)
+[11/55] eq-8                         table          class=            2m0.001s       FALSE-REFUSED
+[12/55] fsg-2                        operator-phrased class=ungrounded  48.194s        FALSE-REFUSED
+[13/55] geostrategy-deterrence-3     prose          class=ungrounded  42.832s        FALSE-REFUSED
+[14/55] geostrategy-deterrence-4     operator-phrased class=ungrounded  39.518s        FALSE-REFUSED
+[15/55] ipa-bulkacq-4                prose          class=ungrounded  1m4.586s       FALSE-REFUSED
+[16/55] ipa-cd-1                     table          class=ungrounded  51.738s        FALSE-REFUSED
+[17/55] ipa-cd-3                     operator-phrased class=measured    58.487s        OK
+[18/55] ipa-ei-5                     prose          class=ungrounded  43.468s        FALSE-REFUSED
+[19/55] ipa-lowno-2                  operator-phrased class=measured    1m22.443s      OK
+[20/55] ipa2016-1                    prose          class=ungrounded  48.19s         FALSE-REFUSED
+[21/55] ipco2020-4                   operator-phrased class=ungrounded  47.386s        FALSE-REFUSED
+[22/55] ipco2022-2                   prose          class=measured    42.854s        OK
+[23/55] ipco2024-1                   table          class=measured    46.301s        OK
+[24/55] ipco2024-3                   operator-phrased class=ungrounded  45.311s        FALSE-REFUSED
+[25/55] isa1994-4                    prose          class=ungrounded  56.294s        FALSE-REFUSED
+[26/55] isc-ar2223-5                 operator-phrased class=ungrounded  40.95s         FALSE-REFUSED
+[27/55] isc-china-1                  prose          class=measured    1m5.485s       FALSE-REFUSED
+[28/55] isc-china-4                  table          class=ungrounded  44.537s        FALSE-REFUSED
+[29/55] isc-erwt-5                   operator-phrased class=ungrounded  50.433s        FALSE-REFUSED
+[30/55] isc-russia-1                 prose          class=ungrounded  42.445s        FALSE-REFUSED
+[31/55] isc2018-2                    operator-phrased class=measured    37.307s        FALSE-REFUSED
+[32/55] isc2021-1                    prose          class=ungrounded  34.521s        FALSE-REFUSED
+[33/55] jcn118-2                     operator-phrased class=measured    53.292s        FALSE-REFUSED
+[34/55] jcn321-1                     prose          class=ungrounded  30.488s        FALSE-REFUSED
+[35/55] jdp001-2                     operator-phrased class=ungrounded  1m18.28s       FALSE-REFUSED
+[36/55] jdp020-1                     prose          class=ungrounded  34.253s        FALSE-REFUSED
+[37/55] jdp04-1                      table          class=ungrounded  34.482s        FALSE-REFUSED
+[38/55] jdp04-2                      operator-phrased class=measured    1m18.25s       FALSE-REFUSED
+[39/55] jsp383a7-3                   prose          class=ungrounded  35.334s        FALSE-REFUSED
+[40/55] jsp383a7-4                   operator-phrased class=measured    32.932s        OK
+[41/55] ncsc-caf-4                   prose          class=ungrounded  34.662s        FALSE-REFUSED
+[42/55] ncsc-caf-5                   operator-phrased class=measured    1m42.934s      FALSE-REFUSED
+[43/55] ncsc-review2021-1            prose          class=ungrounded  40.761s        FALSE-REFUSED
+[44/55] ncsc-review2021-2            operator-phrased class=measured    52.808s        FALSE-REFUSED
+[45/55] ncsc-review2022-7            prose          class=ungrounded  41.543s        FALSE-REFUSED
+[46/55] ncsc-review2023-1            table          class=ungrounded  42.514s        FALSE-REFUSED
+[47/55] ncsc-review2023-5            operator-phrased class=measured    44.708s        FALSE-REFUSED
+[48/55] ncsc-review2025-1            prose          class=ungrounded  44.796s        FALSE-REFUSED
+[49/55] ncsc-review2025-6            operator-phrased class=ungrounded  35.76s         FALSE-REFUSED
+[50/55] nsa2023-1                    prose          class=ungrounded  48.524s        FALSE-REFUSED
+[51/55] nss-2                        operator-phrased class=ungrounded  49.982s        FALSE-REFUSED
+[52/55] rusi-gbad-c2-3               prose          class=ungrounded  1m0.287s       FALSE-REFUSED
+[53/55] rusi-mobilisation-4          operator-phrased class=measured    31.253s        FALSE-REFUSED
+[54/55] sdr-1                        prose          class=ungrounded  53.494s        FALSE-REFUSED
+[55/55] ssa1989-2                    operator-phrased class=ungrounded  41.042s        FALSE-REFUSED
+
+false-refusal rate (gold, primary metric): 90.9% (55 questions)
+  operator-phrased 87.5%
+  prose            95.7%
+  table            87.5%
+
+LooksLikeRefusal disagrees with FalseRefused on 49 of 55 questions (supplementary check; see eval/refusal.go's demotion note for why this gap is expected, not a bug)

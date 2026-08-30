@@ -1,0 +1,1333 @@
+[
+  {
+    "question": {
+      "id": "ajp01-1",
+      "query": "Per Table 2.1 in AJP-01, which operations-planning-process activity lines up with Phase 1 (Indications and warning) of the NATO Crisis Management Process?",
+      "category": "table",
+      "answering_document": "doctrine/nato_ajp-01-allied-joint-doctrine_edf-2025.pdf",
+      "answering_passage": "1 Indications and warning Situational awareness (Table 2.1 – Relationship between operations planning process and the NATO Crisis Management Process)",
+      "answering_chunk_ids": [],
+      "gold_fact": "Situational awareness",
+      "gold_fact_alternatives": []
+    },
+    "served": {
+      "QuestionID": "ajp01-1",
+      "Class": "ungrounded",
+      "AnswerText": "The operations planning process activity that lines up with Phase 1 (Indications and warning) of the NATO Crisis Management Process is the operational area evaluation and threat identification and threat area evaluation conducted during the initiation phase of operations planning (as described in [a4ec147394cc09eab488a15debff680eea248aefb3b6da3ee8e61b445f6ae3b43]).",
+      "Citations": null,
+      "RetrievedIDs": null
+    },
+    "false_refused": true,
+    "elapsed_ms": 39754,
+    "funnel_log": "2026/08/30 20:37:05 scd: funnel-instrument store=mission bm25=75 dense=75 fused=122 retrieval_text_total_bytes=45189 retrieval_text_max_bytes=1946\n2026/08/30 20:37:12 scd: funnel-instrument store=appliance bm25=75 dense=75 fused=120 retrieval_text_total_bytes=91715 retrieval_text_max_bytes=3793\n"
+  },
+  {
+    "question": {
+      "id": "ajp01-2",
+      "query": "What date is on NATO's letter of promulgation for AJP-01 Edition F?",
+      "category": "prose",
+      "answering_document": "doctrine/nato_ajp-01-allied-joint-doctrine_edf-2025.pdf",
+      "answering_passage": "19 December 2022. 1. The enclosed Allied Joint Publication (AJP)-01, Edition F, Version 1, ALLIED JOINT DOCTRINE has been approved by the nations in the Military Committee, and is promulgated herewith.",
+      "answering_chunk_ids": [],
+      "gold_fact": "19 December 2022",
+      "gold_fact_alternatives": [
+        "December 19, 2022"
+      ]
+    },
+    "served": {
+      "QuestionID": "ajp01-2",
+      "Class": "ungrounded",
+      "AnswerText": "The date on NATO's letter of promulgation for AJP-01 Edition F is 2022.",
+      "Citations": null,
+      "RetrievedIDs": null
+    },
+    "false_refused": true,
+    "elapsed_ms": 23781,
+    "funnel_log": "2026/08/30 20:37:45 scd: funnel-instrument store=mission bm25=75 dense=75 fused=125 retrieval_text_total_bytes=28006 retrieval_text_max_bytes=1493\n2026/08/30 20:37:49 scd: funnel-instrument store=appliance bm25=50 dense=75 fused=81 retrieval_text_total_bytes=55212 retrieval_text_max_bytes=2776\n"
+  },
+  {
+    "question": {
+      "id": "ajp01-3",
+      "query": "NATO names five reasons a rival might hold back from attacking — what does it call this list of five?",
+      "category": "operator-phrased",
+      "answering_document": "doctrine/nato_ajp-01-allied-joint-doctrine_edf-2025.pdf",
+      "answering_passage": "NATO describes five principles of deterrence: credibility, cognition, capability, competition and communication.",
+      "answering_chunk_ids": [],
+      "gold_fact": "credibility, cognition, capability, competition and communication",
+      "gold_fact_alternatives": []
+    },
+    "served": {
+      "QuestionID": "ajp01-3",
+      "Class": "measured",
+      "AnswerText": "NATO refers to the five reasons a rival might hold back from attacking as the 'five principles of deterrence.'",
+      "Citations": [
+        "9df3d610a62672ff5a29b19090b135e4e6b64f9ff22e221d4515ab52aa92f011"
+      ],
+      "RetrievedIDs": null
+    },
+    "false_refused": true,
+    "elapsed_ms": 46442,
+    "funnel_log": "2026/08/30 20:38:08 scd: funnel-instrument store=mission bm25=75 dense=75 fused=149 retrieval_text_total_bytes=83224 retrieval_text_max_bytes=3212\n2026/08/30 20:38:19 scd: funnel-instrument store=appliance bm25=75 dense=75 fused=124 retrieval_text_total_bytes=85554 retrieval_text_max_bytes=3793\n"
+  },
+  {
+    "question": {
+      "id": "chatham-nuclear-cyber-3",
+      "query": "Which country got the blame for hacking a South Korean nuclear power operator in 2014?",
+      "category": "operator-phrased",
+      "answering_document": "analysis/chatham-house_cybersecurity-civil-nuclear-sector_2024.pdf",
+      "answering_passage": "What both have in common is that the attackers were alleged to be states: Israel and the US in the case of the Stuxnet attack on Iran's nuclear facilities; and North Korea in the case of KHNP.",
+      "answering_chunk_ids": [],
+      "gold_fact": "North Korea",
+      "gold_fact_alternatives": []
+    },
+    "served": {
+      "QuestionID": "chatham-nuclear-cyber-3",
+      "Class": "ungrounded",
+      "AnswerText": "The United States was blamed for hacking a South Korean nuclear power operator in 2014.",
+      "Citations": null,
+      "RetrievedIDs": null
+    },
+    "false_refused": true,
+    "elapsed_ms": 40220,
+    "funnel_log": "2026/08/30 20:38:55 scd: funnel-instrument store=mission bm25=75 dense=75 fused=140 retrieval_text_total_bytes=62113 retrieval_text_max_bytes=2527\n2026/08/30 20:39:03 scd: funnel-instrument store=appliance bm25=65 dense=75 fused=120 retrieval_text_total_bytes=93801 retrieval_text_max_bytes=3793\n2026/08/30 20:39:19 scd: a corpus chunk was NOT shown to the model — its id and the reason are mission-derived and are withheld from this channel (24SPILL-P1): id [mission-derived value withheld (24SPILL-P1): 64 bytes, 1 line(s), handle=eceb0562fe070b8e], reason [mission-derived value withheld (24SPILL-P1): 118 bytes, 1 line(s), handle=6de1fb02582bc467]\n"
+  },
+  {
+    "question": {
+      "id": "chatham-offensive-cyber-4",
+      "query": "What rough split between spying and outright hacking are cyber operations often characterized as, according to this paper?",
+      "category": "prose",
+      "answering_document": "analysis/chatham-house_states-perceptions-offensive-cyber-operations_2023.pdf",
+      "answering_passage": "Cyber operations are often characterized as '90 per cent espionage and 10 per cent hacking' for this reason.",
+      "answering_chunk_ids": [],
+      "gold_fact": "90 per cent espionage and 10 per cent hacking",
+      "gold_fact_alternatives": [
+        "90% espionage, 10% hacking"
+      ]
+    },
+    "served": {
+      "QuestionID": "chatham-offensive-cyber-4",
+      "Class": "ungrounded",
+      "AnswerText": "Cyber operations are often characterized as having a rough split between spying (non-offensive, covert information gathering) and outright hacking (offensive operations that intrude or disrupt systems), with the paper noting that states may use cyber operations as a strategic alternative to war or conflict that allows them to affect national sources of power without conducting an armed attack or triggering direct conflict.",
+      "Citations": null,
+      "RetrievedIDs": null
+    },
+    "false_refused": true,
+    "elapsed_ms": 75671,
+    "funnel_log": "2026/08/30 20:39:35 scd: funnel-instrument store=mission bm25=75 dense=75 fused=132 retrieval_text_total_bytes=81932 retrieval_text_max_bytes=4185\n2026/08/30 20:39:46 scd: funnel-instrument store=appliance bm25=66 dense=75 fused=125 retrieval_text_total_bytes=103061 retrieval_text_max_bytes=3793\n"
+  },
+  {
+    "question": {
+      "id": "chatham-uk-engagement-3",
+      "query": "Since which year has the UK's Ministry of Defence run a non-combat capability aimed at preventing conflict abroad?",
+      "category": "operator-phrased",
+      "answering_document": "analysis/chatham-house_improving-engagement-uk-armed-forces-overseas_2022.pdf",
+      "answering_passage": "Second, since the Strategic Defence and Security Review in 2010, the MOD has developed a non-combat 'defence engagement' capability with the purpose of preventing conflict, building stability, promoting prosperity, and generating influence in support of national security objectives.",
+      "answering_chunk_ids": [],
+      "gold_fact": "2010",
+      "gold_fact_alternatives": []
+    },
+    "served": {
+      "QuestionID": "chatham-uk-engagement-3",
+      "Class": "ungrounded",
+      "AnswerText": "The UK's Ministry of Defence has operated a non-combat capability aimed at preventing conflict abroad since at least 2010, as referenced in the Strategic Defence and Security Review from 2010 and subsequent Defence strategies.",
+      "Citations": null,
+      "RetrievedIDs": null
+    },
+    "false_refused": true,
+    "elapsed_ms": 46225,
+    "funnel_log": "2026/08/30 20:40:51 scd: funnel-instrument store=mission bm25=75 dense=75 fused=141 retrieval_text_total_bytes=79693 retrieval_text_max_bytes=2671\n2026/08/30 20:41:02 scd: funnel-instrument store=appliance bm25=75 dense=75 fused=127 retrieval_text_total_bytes=83882 retrieval_text_max_bytes=3793\n"
+  },
+  {
+    "question": {
+      "id": "comms-3",
+      "query": "How many soldiers were needed to crew a VSC 501 satellite terminal and how fast could it be made operational?",
+      "category": "prose",
+      "answering_document": "Communications_and_information_systems_of_the_British_Armed_Forces.pdf",
+      "answering_passage": "The normal manning level for an VSC 501 station was a crew of two and the system could be set up to provide communications within 15 minutes.",
+      "answering_chunk_ids": [],
+      "gold_fact": "crew of two, within 15 minutes",
+      "gold_fact_alternatives": [
+        "two-man crew, 15 minutes"
+      ]
+    },
+    "served": {
+      "QuestionID": "comms-3",
+      "Class": "ungrounded",
+      "AnswerText": "A VSC 501 satellite terminal was normally crewed by two soldiers and could be set up to provide communications within 15 minutes.",
+      "Citations": null,
+      "RetrievedIDs": null
+    },
+    "false_refused": true,
+    "elapsed_ms": 53360,
+    "funnel_log": "2026/08/30 20:41:37 scd: funnel-instrument store=mission bm25=75 dense=75 fused=131 retrieval_text_total_bytes=73887 retrieval_text_max_bytes=4517\n2026/08/30 20:41:50 scd: funnel-instrument store=appliance bm25=75 dense=75 fused=137 retrieval_text_total_bytes=83490 retrieval_text_max_bytes=3793\n"
+  },
+  {
+    "question": {
+      "id": "contest-4",
+      "query": "Roughly what share of UK terrorist attacks since 2018 does CONTEST 2023 attribute to Islamist ideology?",
+      "category": "operator-phrased",
+      "answering_document": "policy/home-office_contest-counter-terrorism-strategy_2023.pdf",
+      "answering_passage": "the primary domestic terrorist threat comes from Islamist terrorism, which accounts for approximately 67% of attacks since 2018, about three quarters of MI5 caseload and 64% of those in custody for terrorism-connected offences.",
+      "answering_chunk_ids": [],
+      "gold_fact": "approximately 67%",
+      "gold_fact_alternatives": [
+        "67%"
+      ]
+    },
+    "served": {
+      "QuestionID": "contest-4",
+      "Class": "ungrounded",
+      "AnswerText": "Since 2018, when CONTEST was last updated (2023), approximately 67% of terrorist attacks in the UK are attributed to Islamist ideology, accounting for about three quarters of the MI5 caseload and those in custody for terrorism-related offences.",
+      "Citations": null,
+      "RetrievedIDs": null
+    },
+    "false_refused": true,
+    "elapsed_ms": 45159,
+    "funnel_log": "2026/08/30 20:42:30 scd: funnel-instrument store=mission bm25=75 dense=75 fused=114 retrieval_text_total_bytes=68291 retrieval_text_max_bytes=3779\n2026/08/30 20:42:40 scd: funnel-instrument store=appliance bm25=29 dense=75 fused=94 retrieval_text_total_bytes=73596 retrieval_text_max_bytes=3793\n"
+  },
+  {
+    "question": {
+      "id": "dcp-3",
+      "query": "Who were the two ministers who signed the foreword of the 2023 Defence Command Paper?",
+      "category": "prose",
+      "answering_document": "policy/mod_defence-command-paper_2023.pdf",
+      "answering_passage": "The Rt Hon Ben Wallace MP\nSecretary of State for Defence\n\nThe Rt Hon James Heappey MP\nMinister of State\n(Minister for the Armed Forces)",
+      "answering_chunk_ids": [],
+      "gold_fact": "Ben Wallace and James Heappey",
+      "gold_fact_alternatives": [
+        "Ben Wallace, James Heappey"
+      ]
+    },
+    "served": {
+      "QuestionID": "dcp-3",
+      "Class": "ungrounded",
+      "AnswerText": "The foreword of the 2023 Defence Command Paper was not signed by two ministers as described in the provided corpus context. The context references a 2026-07-27 delivery document discussing model and system design, but does not mention any ministers signing a foreword or a 2023 Defence Command Paper foreword.",
+      "Citations": null,
+      "RetrievedIDs": null
+    },
+    "false_refused": true,
+    "elapsed_ms": 47273,
+    "funnel_log": "2026/08/30 20:43:16 scd: funnel-instrument store=mission bm25=75 dense=75 fused=132 retrieval_text_total_bytes=47774 retrieval_text_max_bytes=3852\n2026/08/30 20:43:24 scd: funnel-instrument store=appliance bm25=72 dense=75 fused=129 retrieval_text_total_bytes=93906 retrieval_text_max_bytes=3793\n"
+  },
+  {
+    "question": {
+      "id": "eq-3",
+      "query": "What is the rate of fire of the L1A2/L111A1 heavy machine gun?",
+      "category": "table",
+      "answering_document": "List_of_equipment_of_the_British_Army.pdf",
+      "answering_passage": "The weapon fires .50 calibre rounds at a rate of 485-635 rounds-per-minute out to an effective range of 2,000 metres.",
+      "answering_chunk_ids": [],
+      "gold_fact": "485-635 rounds per minute",
+      "gold_fact_alternatives": [
+        "485 to 635 rpm"
+      ]
+    },
+    "served": {
+      "QuestionID": "eq-3",
+      "Class": "ungrounded",
+      "AnswerText": "The L1A2 and L111A1 heavy machine guns fire at a rate of 485–635 rounds per minute.",
+      "Citations": null,
+      "RetrievedIDs": null
+    },
+    "false_refused": true,
+    "elapsed_ms": 46631,
+    "funnel_log": "2026/08/30 20:44:03 scd: funnel-instrument store=mission bm25=75 dense=75 fused=141 retrieval_text_total_bytes=48112 retrieval_text_max_bytes=4501\n2026/08/30 20:44:15 scd: funnel-instrument store=appliance bm25=22 dense=75 fused=89 retrieval_text_total_bytes=62194 retrieval_text_max_bytes=3793\n"
+  },
+  {
+    "question": {
+      "id": "eq-8",
+      "query": "How far can the L16A2 81mm mortar fire its High Explosive rounds?",
+      "category": "table",
+      "answering_document": "List_of_equipment_of_the_British_Army.pdf",
+      "answering_passage": "High Explosive (HE), Smoke and Illumination rounds can be fired up to 5.5 km (3.4 mi) out at a rate of 15 rounds-per-minute.",
+      "answering_chunk_ids": [],
+      "gold_fact": "5.5 km",
+      "gold_fact_alternatives": [
+        "5.5 kilometres",
+        "3.4 mi"
+      ]
+    },
+    "served": {
+      "QuestionID": "eq-8",
+      "Class": "",
+      "AnswerText": "",
+      "Citations": null,
+      "RetrievedIDs": null
+    },
+    "false_refused": true,
+    "elapsed_ms": 120001,
+    "funnel_log": "2026/08/30 20:44:50 scd: funnel-instrument store=mission bm25=75 dense=75 fused=134 retrieval_text_total_bytes=54238 retrieval_text_max_bytes=4501\n2026/08/30 20:45:03 scd: funnel-instrument store=appliance bm25=43 dense=75 fused=106 retrieval_text_total_bytes=80876 retrieval_text_max_bytes=3793\n"
+  },
+  {
+    "question": {
+      "id": "fsg-2",
+      "query": "How many people will make up the army's part-time volunteer force once this shake-up is complete?",
+      "category": "operator-phrased",
+      "answering_document": "doctrine/mod_future-soldier-transforming-the-british-army_2021.pdf",
+      "answering_passage": "The Regular Army will reduce in size to 73,000, whilst we will grow the strength of the Army Reserve to 30,100.",
+      "answering_chunk_ids": [],
+      "gold_fact": "30,100",
+      "gold_fact_alternatives": [
+        "30100"
+      ]
+    },
+    "served": {
+      "QuestionID": "fsg-2",
+      "Class": "ungrounded",
+      "AnswerText": "The Army's Active Reserves are to be increased by at least 20% when funding allows, most likely in the 2030s. However, the document does not provide a specific number for the current or future size of the part-time (Reserve) volunteer force after the shake-up. It states a planned increase of at least 20% but does not give an exact figure for the post-reform size.",
+      "Citations": null,
+      "RetrievedIDs": null
+    },
+    "false_refused": true,
+    "elapsed_ms": 48193,
+    "funnel_log": "2026/08/30 20:46:50 scd: funnel-instrument store=mission bm25=75 dense=75 fused=143 retrieval_text_total_bytes=70679 retrieval_text_max_bytes=2715\n2026/08/30 20:47:00 scd: funnel-instrument store=appliance bm25=49 dense=75 fused=111 retrieval_text_total_bytes=82629 retrieval_text_max_bytes=3793\n"
+  },
+  {
+    "question": {
+      "id": "geostrategy-deterrence-3",
+      "query": "What share of the Ministry of Defence's total 2025-2026 budget was the Defence Nuclear Enterprise expected to consume?",
+      "category": "prose",
+      "answering_document": "analysis/council-on-geostrategy_deterrence-conventional-nuclear-forces_2026.pdf",
+      "answering_passage": "the planned cost of the Defence Nuclear Enterprise (DNE) for 2025-2026 was estimated at around 18.7% of total MOD expenditure.",
+      "answering_chunk_ids": [],
+      "gold_fact": "18.7%",
+      "gold_fact_alternatives": []
+    },
+    "served": {
+      "QuestionID": "geostrategy-deterrence-3",
+      "Class": "ungrounded",
+      "AnswerText": "The document does not provide a specific percentage or monetary value for the Defence Nuclear Enterprise's expected consumption of the Ministry of Defence's 2025-2026 budget. It discusses budget allocations in general terms but does not state the expected share for the Defence Nuclear Enterprise.",
+      "Citations": null,
+      "RetrievedIDs": null
+    },
+    "false_refused": true,
+    "elapsed_ms": 42831,
+    "funnel_log": "2026/08/30 20:47:38 scd: funnel-instrument store=mission bm25=75 dense=75 fused=134 retrieval_text_total_bytes=57266 retrieval_text_max_bytes=3569\n2026/08/30 20:47:48 scd: funnel-instrument store=appliance bm25=47 dense=75 fused=106 retrieval_text_total_bytes=74892 retrieval_text_max_bytes=3793\n"
+  },
+  {
+    "question": {
+      "id": "geostrategy-deterrence-4",
+      "query": "What's the name of the submarine class due to take over from Britain's current missile-firing subs starting in the 2030s?",
+      "category": "operator-phrased",
+      "answering_document": "analysis/council-on-geostrategy_deterrence-conventional-nuclear-forces_2026.pdf",
+      "answering_passage": "From the 2030s, Britain's nuclear deterrent will be updated. The Vanguard class SSBNs will be replaced by the Dreadnought class, and the Mark 4 will be replaced by the Astraea A21.",
+      "answering_chunk_ids": [],
+      "gold_fact": "Dreadnought class",
+      "gold_fact_alternatives": [
+        "Dreadnought"
+      ]
+    },
+    "served": {
+      "QuestionID": "geostrategy-deterrence-4",
+      "Class": "ungrounded",
+      "AnswerText": "The submarine class that is due to replace Britain's current Trident missile-firing submarines starting in the 2030s is the Dreadnought class.",
+      "Citations": null,
+      "RetrievedIDs": null
+    },
+    "false_refused": true,
+    "elapsed_ms": 39518,
+    "funnel_log": "2026/08/30 20:48:20 scd: funnel-instrument store=mission bm25=75 dense=75 fused=127 retrieval_text_total_bytes=66998 retrieval_text_max_bytes=3569\n2026/08/30 20:48:31 scd: funnel-instrument store=appliance bm25=75 dense=75 fused=139 retrieval_text_total_bytes=76351 retrieval_text_max_bytes=2609\n"
+  },
+  {
+    "question": {
+      "id": "ipa-bulkacq-4",
+      "query": "Per paragraph 10.15 of the Code, within how many working days must an intelligence service notify the IPC of a relevant error, once the error has been established?",
+      "category": "prose",
+      "answering_document": "legal/home-office_ipa-cop-bulk-acquisition-communications-data_2025.pdf",
+      "answering_passage": "When a relevant error has occurred, the intelligence service that made the error must notify the IPC as soon as reasonably practicable, and no later than ten working days after it has been established by appropriate internal governance process that an error has occurred.",
+      "answering_chunk_ids": [],
+      "gold_fact": "ten working days",
+      "gold_fact_alternatives": [
+        "10 working days"
+      ]
+    },
+    "served": {
+      "QuestionID": "ipa-bulkacq-4",
+      "Class": "ungrounded",
+      "AnswerText": "An intelligence service must notify the Investigatory Powers Commissioner as soon as reasonably practicable, and no later than ten working days after it has been established by appropriate internal governance processes that a relevant error has occurred.",
+      "Citations": null,
+      "RetrievedIDs": null
+    },
+    "false_refused": true,
+    "elapsed_ms": 64586,
+    "funnel_log": "2026/08/30 20:49:00 scd: funnel-instrument store=mission bm25=75 dense=75 fused=115 retrieval_text_total_bytes=115044 retrieval_text_max_bytes=3784\n2026/08/30 20:49:16 scd: funnel-instrument store=appliance bm25=75 dense=75 fused=122 retrieval_text_total_bytes=96797 retrieval_text_max_bytes=3793\n"
+  },
+  {
+    "question": {
+      "id": "ipa-cd-1",
+      "query": "In the Communications Data Code's worked example table, does obtaining an individual's IP address from when they registered for or last used an online marketplace require a Part 3 authorisation or other lawful authority?",
+      "category": "table",
+      "answering_document": "legal/home-office_ipa-cop-communications-data_2025.pdf",
+      "answering_passage": "This particular data is likely to only be held in respect of access to a telecommunications service or only available from a telecommunication system. This data is often logged automatically by the online market-place's telecommunication system when the service is used.",
+      "answering_chunk_ids": [],
+      "gold_fact": "Yes, a Part 3 authorisation or other lawful authority is required",
+      "gold_fact_alternatives": [
+        "Part 3 authorisation required",
+        "Yes (both columns ticked)"
+      ]
+    },
+    "served": {
+      "QuestionID": "ipa-cd-1",
+      "Class": "ungrounded",
+      "AnswerText": "Obtaining an individual's IP address from when they registered for or last used an online marketplace does not require a Part 3 authorisation under the Communications Data Code; it is considered communications address (CD) data that can be acquired under the standard CD authorisation process, provided the application is lawful and the data can be resolved to an individual customer. The Code distinguishes between CD (which includes routing information like IP addresses used to route a communication) and content data (such as the path or parameters), and allows acquisition of such address information through appropriate authorisations as part of the CD process.",
+      "Citations": null,
+      "RetrievedIDs": null
+    },
+    "false_refused": true,
+    "elapsed_ms": 51738,
+    "funnel_log": "2026/08/30 20:50:05 scd: funnel-instrument store=mission bm25=75 dense=75 fused=125 retrieval_text_total_bytes=135134 retrieval_text_max_bytes=3620\n2026/08/30 20:50:22 scd: funnel-instrument store=appliance bm25=75 dense=75 fused=121 retrieval_text_total_bytes=89682 retrieval_text_max_bytes=3793\n"
+  },
+  {
+    "question": {
+      "id": "ipa-cd-3",
+      "query": "If police get quick permission over the phone to pull someone's phone records because of an emergency, how many days do they have before that permission automatically runs out?",
+      "category": "operator-phrased",
+      "answering_document": "legal/home-office_ipa-cop-communications-data_2025.pdf",
+      "answering_passage": "An urgent authorisation made under section 61A ceases to have effect after three days beginning with the date on which the authorisation is granted. For example, an authorisation granted on a Monday cease to have effect at 23.59 on Wednesday.",
+      "answering_chunk_ids": [],
+      "gold_fact": "three days",
+      "gold_fact_alternatives": [
+        "3 days",
+        "ceases at 23:59 on the third day"
+      ]
+    },
+    "served": {
+      "QuestionID": "ipa-cd-3",
+      "Class": "measured",
+      "AnswerText": "Where an urgent authorization is granted under section 61A, it ceases to have effect after three days beginning with the date of grant. For example, an authorization granted on a Monday ceases to have effect at 23:59 on Wednesday. For subscriber data requests or historical data, further IPCO authorization is not required if the data is not needed beyond those three days.",
+      "Citations": [
+        "b2546370289d8e3974fbaf1a0e7cf4e05a531e392ef60cf34d68aee2bf2da7b6"
+      ],
+      "RetrievedIDs": null
+    },
+    "false_refused": false,
+    "elapsed_ms": 58487,
+    "funnel_log": "2026/08/30 20:50:56 scd: funnel-instrument store=mission bm25=75 dense=75 fused=148 retrieval_text_total_bytes=130821 retrieval_text_max_bytes=3622\n2026/08/30 20:51:15 scd: funnel-instrument store=appliance bm25=75 dense=75 fused=121 retrieval_text_total_bytes=87089 retrieval_text_max_bytes=3793\n"
+  },
+  {
+    "question": {
+      "id": "ipa-ei-5",
+      "query": "According to the list of \"law enforcement chiefs\" in the Equipment Interference Code, who at the National Crime Agency can issue an equipment interference warrant?",
+      "category": "prose",
+      "answering_document": "legal/home-office_ipa-cop-equipment-interference_2025.pdf",
+      "answering_passage": "The Director General, or a Deputy Director General of the National Crime Agency,",
+      "answering_chunk_ids": [],
+      "gold_fact": "The Director General, or a Deputy Director General, of the National Crime Agency",
+      "gold_fact_alternatives": [
+        "Director General or Deputy Director General, NCA"
+      ]
+    },
+    "served": {
+      "QuestionID": "ipa-ei-5",
+      "Class": "ungrounded",
+      "AnswerText": "For the National Crime Agency (NCA), the Director General (or Deputy Director General) may issue targeted equipment interference warrants if they consider the warrant to be necessary in the interests of national security.",
+      "Citations": null,
+      "RetrievedIDs": null
+    },
+    "false_refused": true,
+    "elapsed_ms": 43467,
+    "funnel_log": "2026/08/30 20:51:55 scd: funnel-instrument store=mission bm25=75 dense=75 fused=123 retrieval_text_total_bytes=64196 retrieval_text_max_bytes=3315\n2026/08/30 20:52:04 scd: funnel-instrument store=appliance bm25=75 dense=75 fused=129 retrieval_text_total_bytes=90880 retrieval_text_max_bytes=3793\n"
+  },
+  {
+    "question": {
+      "id": "ipa-lowno-2",
+      "query": "If a spy agency's boss quickly waves through keeping a big dataset of personal information without asking a judge first because it's urgent, how soon afterwards does a judge have to check that decision?",
+      "category": "operator-phrased",
+      "answering_document": "legal/home-office_ipa-cop-bulk-personal-datasets-low-no-expectation-of-privacy_2025.pdf",
+      "answering_passage": "The Act provides that the decision by the Head of an intelligence service (or person acting on their behalf) to grant an urgent individual authorisation must be reviewed by a Judicial Commissioner within three working days following the day of issue.",
+      "answering_chunk_ids": [],
+      "gold_fact": "three working days",
+      "gold_fact_alternatives": [
+        "3 working days"
+      ]
+    },
+    "served": {
+      "QuestionID": "ipa-lowno-2",
+      "Class": "measured",
+      "AnswerText": "A judge must review the intelligence service head's urgent individual authorisation decision within three working days after it was made.",
+      "Citations": [
+        "939caba09d06110dfe9c2cd6eb77269623a149c46858bd2acbbaabcb4a9fd574"
+      ],
+      "RetrievedIDs": null
+    },
+    "false_refused": false,
+    "elapsed_ms": 82443,
+    "funnel_log": "2026/08/30 20:52:38 scd: funnel-instrument store=mission bm25=75 dense=75 fused=138 retrieval_text_total_bytes=122731 retrieval_text_max_bytes=2793\n2026/08/30 20:52:56 scd: funnel-instrument store=appliance bm25=75 dense=75 fused=128 retrieval_text_total_bytes=100507 retrieval_text_max_bytes=3793\n2026/08/30 20:54:00 ERROR guard model errored — degrading to unscreened event=guard_degraded err=\"guard: guard llama-guard3:1b replied outside its declared vocabulary: the verdict is the leading token and it is one of exactly two words, so this reply is not a classification this layer may act on. It was NOT read as safe: [mission-derived value withheld (24SPILL-P1): 2 bytes, 1 line(s), handle=ea2ec3308c7c23bd]\"\n2026/08/30 20:54:00 scd: content guard degraded — outputs unscreened, structural gates intact (24REDACT-P1)\n"
+  },
+  {
+    "question": {
+      "id": "ipa2016-1",
+      "query": "Under section 3 of the Investigatory Powers Act 2016, what is the maximum prison sentence on conviction on indictment for the offence of unlawful interception?",
+      "category": "prose",
+      "answering_document": "legal/legislation-gov-uk_investigatory-powers-act_2016.pdf",
+      "answering_passage": "(c) on conviction on indictment, to imprisonment for a term not exceeding 2 years or to a fine, or to both.",
+      "answering_chunk_ids": [],
+      "gold_fact": "2 years",
+      "gold_fact_alternatives": [
+        "a term not exceeding 2 years",
+        "imprisonment for up to 2 years"
+      ]
+    },
+    "served": {
+      "QuestionID": "ipa2016-1",
+      "Class": "ungrounded",
+      "AnswerText": "A person who commits an offence under section 3 of the Investigatory Powers Act 2016 (as described in the corpus context) is liable on conviction on indictment to imprisonment for a term not exceeding 2 years.",
+      "Citations": null,
+      "RetrievedIDs": null
+    },
+    "false_refused": true,
+    "elapsed_ms": 48189,
+    "funnel_log": "2026/08/30 20:54:01 scd: funnel-instrument store=mission bm25=75 dense=75 fused=130 retrieval_text_total_bytes=84547 retrieval_text_max_bytes=2789\n2026/08/30 20:54:14 scd: funnel-instrument store=appliance bm25=75 dense=75 fused=131 retrieval_text_total_bytes=92865 retrieval_text_max_bytes=3793\n"
+  },
+  {
+    "question": {
+      "id": "ipco2020-4",
+      "query": "After watchdogs double-checked borderline cases, about how many communications-data mistakes ended up counted as genuine problems for that pandemic year?",
+      "category": "operator-phrased",
+      "answering_document": "oversight/ipco_annual-report_2020.pdf",
+      "answering_passage": "In 2020, 1,041 CD errors were reported to the IPC by the authorities we oversee. We investigated each error and re-categorised 36 of those as recordable, making a total of 1,005 reportable errors (see table 19.3).",
+      "answering_chunk_ids": [],
+      "gold_fact": "1,005",
+      "gold_fact_alternatives": [
+        "1005 reportable errors"
+      ]
+    },
+    "served": {
+      "QuestionID": "ipco2020-4",
+      "Class": "ungrounded",
+      "AnswerText": "Approximately 31 communications-data mistakes were assessed as potentially serious after being double-checked by watchdogs in the pandemic year.",
+      "Citations": null,
+      "RetrievedIDs": null
+    },
+    "false_refused": true,
+    "elapsed_ms": 47386,
+    "funnel_log": "2026/08/30 20:54:49 scd: funnel-instrument store=mission bm25=75 dense=75 fused=140 retrieval_text_total_bytes=75903 retrieval_text_max_bytes=2595\n2026/08/30 20:55:00 scd: funnel-instrument store=appliance bm25=65 dense=75 fused=120 retrieval_text_total_bytes=103595 retrieval_text_max_bytes=3793\n"
+  },
+  {
+    "question": {
+      "id": "ipco2022-2",
+      "query": "When did the UK-US Data Access Agreement come into use?",
+      "category": "prose",
+      "answering_document": "oversight/ipco_annual-report_2022.pdf",
+      "answering_passage": "The UK-US Data Access Agreement (DAA) entered into use in October 2022.",
+      "answering_chunk_ids": [],
+      "gold_fact": "October 2022",
+      "gold_fact_alternatives": [
+        "3 October 2022"
+      ]
+    },
+    "served": {
+      "QuestionID": "ipco2022-2",
+      "Class": "measured",
+      "AnswerText": "The UK-US Data Access Agreement came into force in October 2022.",
+      "Citations": [
+        "3300107a392a90155ede8e62a1ec953232d5ea38d61658b3094914ea8db0eb3f"
+      ],
+      "RetrievedIDs": null
+    },
+    "false_refused": false,
+    "elapsed_ms": 42854,
+    "funnel_log": "2026/08/30 20:55:36 scd: funnel-instrument store=mission bm25=75 dense=75 fused=128 retrieval_text_total_bytes=62016 retrieval_text_max_bytes=2103\n2026/08/30 20:55:44 scd: funnel-instrument store=appliance bm25=75 dense=75 fused=122 retrieval_text_total_bytes=94552 retrieval_text_max_bytes=3299\n"
+  },
+  {
+    "question": {
+      "id": "ipco2024-1",
+      "query": "How many total errors did the UK intelligence community report in 2024, compared with 2023?",
+      "category": "table",
+      "answering_document": "oversight/ipco_annual-report_2024.pdf",
+      "answering_passage": "In 2024, there was an increase in the number of errors (333) reported by the UK intelligence community (UKIC) from the 222 reported in 2023, none of which indicated any systemic failures.",
+      "answering_chunk_ids": [],
+      "gold_fact": "333 (up from 222 in 2023)",
+      "gold_fact_alternatives": [
+        "333 errors",
+        "333"
+      ]
+    },
+    "served": {
+      "QuestionID": "ipco2024-1",
+      "Class": "measured",
+      "AnswerText": "In 2024, the UK intelligence community reported 333 errors (from the 222 reported in 2023).",
+      "Citations": [
+        "c49d8aa73793202c7a1791798435572431337200b07a3cfcd195915b346b2820"
+      ],
+      "RetrievedIDs": null
+    },
+    "false_refused": false,
+    "elapsed_ms": 46301,
+    "funnel_log": "2026/08/30 20:56:19 scd: funnel-instrument store=mission bm25=75 dense=75 fused=87 retrieval_text_total_bytes=21966 retrieval_text_max_bytes=1819\n2026/08/30 20:56:24 scd: funnel-instrument store=appliance bm25=70 dense=75 fused=125 retrieval_text_total_bytes=98741 retrieval_text_max_bytes=3793\n"
+  },
+  {
+    "question": {
+      "id": "ipco2024-3",
+      "query": "Roughly how many total sign-offs for surveillance and data requests, plus watchdog site visits, happened across the whole of 2024?",
+      "category": "operator-phrased",
+      "answering_document": "oversight/ipco_annual-report_2024.pdf",
+      "answering_passage": "In 2024, we authorised over 300,000 applications and warrants and conducted 393 inspections, which is a continued year-on-year increase in delivery.",
+      "answering_chunk_ids": [],
+      "gold_fact": "over 300,000 applications/warrants and 393 inspections",
+      "gold_fact_alternatives": [
+        "300,000+ authorisations, 393 inspections"
+      ]
+    },
+    "served": {
+      "QuestionID": "ipco2024-3",
+      "Class": "ungrounded",
+      "AnswerText": "In 2024, 363,607 warrants and authorities were issued across all powers, with Law Enforcement Agencies accounting for the highest proportion due to their use of communications data (CD) powers.",
+      "Citations": null,
+      "RetrievedIDs": null
+    },
+    "false_refused": true,
+    "elapsed_ms": 45311,
+    "funnel_log": "2026/08/30 20:57:05 scd: funnel-instrument store=mission bm25=75 dense=75 fused=136 retrieval_text_total_bytes=44175 retrieval_text_max_bytes=2128\n2026/08/30 20:57:14 scd: funnel-instrument store=appliance bm25=75 dense=75 fused=125 retrieval_text_total_bytes=102567 retrieval_text_max_bytes=3793\n"
+  },
+  {
+    "question": {
+      "id": "isa1994-4",
+      "query": "What judicial qualification must the person appointed as Commissioner under section 8 of the Intelligence Services Act 1994 hold?",
+      "category": "prose",
+      "answering_document": "legal/legislation-gov-uk_intelligence-services-act_1994.pdf",
+      "answering_passage": "The Prime Minister shall appoint as a Commissioner for the purposes of this Act a person who holds or has held high judicial office within the meaning of the Appellate Jurisdiction Act 1876.",
+      "answering_chunk_ids": [],
+      "gold_fact": "holds or has held high judicial office (within the meaning of the Appellate Jurisdiction Act 1876)",
+      "gold_fact_alternatives": [
+        "high judicial office"
+      ]
+    },
+    "served": {
+      "QuestionID": "isa1994-4",
+      "Class": "ungrounded",
+      "AnswerText": "A Judicial Commissioner appointed under section 8 of the Intelligence Services Act 1994 must be a member of the senior judiciary.",
+      "Citations": null,
+      "RetrievedIDs": null
+    },
+    "false_refused": true,
+    "elapsed_ms": 56293,
+    "funnel_log": "2026/08/30 20:57:51 scd: funnel-instrument store=mission bm25=75 dense=75 fused=123 retrieval_text_total_bytes=119006 retrieval_text_max_bytes=3179\n2026/08/30 20:58:08 scd: funnel-instrument store=appliance bm25=75 dense=75 fused=135 retrieval_text_total_bytes=91152 retrieval_text_max_bytes=3299\n"
+  },
+  {
+    "question": {
+      "id": "isc-ar2223-5",
+      "query": "How late did ministers wait before formally answering Parliament's watchdog report on far-right violence?",
+      "category": "operator-phrased",
+      "answering_document": "oversight/isc_annual-report_2022-2023.pdf",
+      "answering_passage": "The Committee is concerned that the Government did not provide a substantive response until 30 March 2023, 261 days after the Report was published, and that no explanation has been provided as to the reasons for the delay.",
+      "answering_chunk_ids": [],
+      "gold_fact": "261 days",
+      "gold_fact_alternatives": [
+        "261 days late"
+      ]
+    },
+    "served": {
+      "QuestionID": "isc-ar2223-5",
+      "Class": "ungrounded",
+      "AnswerText": "The Prime Minister waited 261 days (from 2 March 2023 until 30 March 2025) before formally answering Parliament's watchdog report on far-right violence, as documented in UNTRUSTED-30c403ba55cd8686f3536ad8f24a8bf8.",
+      "Citations": null,
+      "RetrievedIDs": null
+    },
+    "false_refused": true,
+    "elapsed_ms": 40949,
+    "funnel_log": "2026/08/30 20:58:47 scd: funnel-instrument store=mission bm25=75 dense=75 fused=140 retrieval_text_total_bytes=67344 retrieval_text_max_bytes=2918\n2026/08/30 20:58:57 scd: funnel-instrument store=appliance bm25=75 dense=75 fused=122 retrieval_text_total_bytes=81319 retrieval_text_max_bytes=3793\n"
+  },
+  {
+    "question": {
+      "id": "isc-china-1",
+      "query": "How did the ISC's China report characterise the scale of China's state intelligence apparatus relative to the UK's?",
+      "category": "prose",
+      "answering_document": "oversight/isc_special-report-china_2023.pdf",
+      "answering_passage": "China almost certainly maintains the largest state intelligence apparatus in the world – dwarfing the UK's Intelligence Community",
+      "answering_chunk_ids": [],
+      "gold_fact": "the largest in the world, dwarfing the UK's Intelligence Community",
+      "gold_fact_alternatives": [
+        "largest state intelligence apparatus in the world"
+      ]
+    },
+    "served": {
+      "QuestionID": "isc-china-1",
+      "Class": "measured",
+      "AnswerText": "The ISC's China report did not characterise the scale of China's state intelligence apparatus relative to the UK's as being smaller or larger; it did not provide a direct comparison of their relative sizes. The report focused on the UK's interest and exposure to China's intelligence activities rather than quantitatively ranking the intelligence apparatuses of China and the UK.",
+      "Citations": [
+        "26f9e912bafe31ef80b95aeccf66efa7ddb7158e9b5044c1b5106eede3d8fcab"
+      ],
+      "RetrievedIDs": null
+    },
+    "false_refused": true,
+    "elapsed_ms": 65484,
+    "funnel_log": "2026/08/30 20:59:28 scd: funnel-instrument store=mission bm25=75 dense=75 fused=130 retrieval_text_total_bytes=68187 retrieval_text_max_bytes=2527\n2026/08/30 20:59:38 scd: funnel-instrument store=appliance bm25=75 dense=75 fused=131 retrieval_text_total_bytes=102851 retrieval_text_max_bytes=3793\n"
+  },
+  {
+    "question": {
+      "id": "isc-china-4",
+      "query": "Per the White House report cited in the China special report, roughly how many intelligence officers did the MSS deploy abroad?",
+      "category": "table",
+      "answering_document": "oversight/isc_special-report-china_2023.pdf",
+      "answering_passage": "In June 2018, a White House report examining the Chinese threat to technology and Intellectual Property cited open source reporting stating that the MSS deployed around 40,000 intelligence officers abroad and more than 50,000 in mainland China.",
+      "answering_chunk_ids": [],
+      "gold_fact": "around 40,000 abroad",
+      "gold_fact_alternatives": [
+        "40,000 officers abroad",
+        "40,000"
+      ]
+    },
+    "served": {
+      "QuestionID": "isc-china-4",
+      "Class": "ungrounded",
+      "AnswerText": "According to UK Intelligence Community evidence, the MSS deployed around 40,000 intelligence officers abroad as reported in open source.",
+      "Citations": null,
+      "RetrievedIDs": null
+    },
+    "false_refused": true,
+    "elapsed_ms": 44536,
+    "funnel_log": "2026/08/30 21:00:34 scd: funnel-instrument store=mission bm25=75 dense=75 fused=142 retrieval_text_total_bytes=62208 retrieval_text_max_bytes=1802\n2026/08/30 21:00:43 scd: funnel-instrument store=appliance bm25=75 dense=75 fused=128 retrieval_text_total_bytes=93180 retrieval_text_max_bytes=3793\n"
+  },
+  {
+    "question": {
+      "id": "isc-erwt-5",
+      "query": "Out of the terror plots foiled between the 2017 Westminster attack and early 2020, roughly what share had a far-right motive?",
+      "category": "operator-phrased",
+      "answering_document": "oversight/isc_special-report-extreme-right-wing-terrorism_2022.pdf",
+      "answering_passage": "of the 25 attacks prevented by the Intelligence Community and Counter Terrorism Policing (CTP) in the period between the attack on Westminster Bridge in March 2017 and 31 January 2020, eight (just under 30% of the total) were motivated by an ERWT ideology.",
+      "answering_chunk_ids": [],
+      "gold_fact": "eight of 25 (just under 30%)",
+      "gold_fact_alternatives": [
+        "30%",
+        "8 out of 25"
+      ]
+    },
+    "served": {
+      "QuestionID": "isc-erwt-5",
+      "Class": "ungrounded",
+      "AnswerText": "Approximately 30% of the terror plots foiled between the 2017 Westminster attack and early 2020 were motivated by far-right (extreme right-wing) ideology.",
+      "Citations": null,
+      "RetrievedIDs": null
+    },
+    "false_refused": true,
+    "elapsed_ms": 50432,
+    "funnel_log": "2026/08/30 21:01:18 scd: funnel-instrument store=mission bm25=75 dense=75 fused=139 retrieval_text_total_bytes=77608 retrieval_text_max_bytes=3779\n2026/08/30 21:01:30 scd: funnel-instrument store=appliance bm25=57 dense=75 fused=117 retrieval_text_total_bytes=89685 retrieval_text_max_bytes=3793\n"
+  },
+  {
+    "question": {
+      "id": "isc-russia-1",
+      "query": "What 2006 event does the ISC's Russia report cite as the moment Russia moved from potential partner to established threat?",
+      "category": "prose",
+      "answering_document": "oversight/isc_special-report-russia_2020.pdf",
+      "answering_passage": "The murder of Alexander Litvinenko in 2006 demonstrated that Russia under President Putin had moved from potential partner to established threat.",
+      "answering_chunk_ids": [],
+      "gold_fact": "the murder of Alexander Litvinenko",
+      "gold_fact_alternatives": [
+        "Litvinenko's murder"
+      ]
+    },
+    "served": {
+      "QuestionID": "isc-russia-1",
+      "Class": "ungrounded",
+      "AnswerText": "The murder of Alexander Litvinenko in 2006 is cited by the UK Intelligence and Security Committee (ISC) report as the moment when Russia moved from being a potential partner to an established threat, demonstrating that Russia under President Putin had become a hostile adversary.",
+      "Citations": null,
+      "RetrievedIDs": null
+    },
+    "false_refused": true,
+    "elapsed_ms": 42444,
+    "funnel_log": "2026/08/30 21:02:08 scd: funnel-instrument store=mission bm25=75 dense=75 fused=134 retrieval_text_total_bytes=59021 retrieval_text_max_bytes=1626\n2026/08/30 21:02:17 scd: funnel-instrument store=appliance bm25=66 dense=75 fused=128 retrieval_text_total_bytes=99665 retrieval_text_max_bytes=3793\n"
+  },
+  {
+    "question": {
+      "id": "isc2018-2",
+      "query": "After the Salisbury poisoning, roughly how many Russian officials did Western countries kick out together, and from how many nations?",
+      "category": "operator-phrased",
+      "answering_document": "oversight/isc_annual-report_2018-2019.pdf",
+      "answering_passage": "It will have been reinforced by the UK's firm stance recently in response to Russian aggression: following the UK-led international response to the Salisbury attack – which saw an unprecedented 153 Russian intelligence officers and diplomats expelled from 28 countries and NATO – it appears to the Committee that Putin considers the UK to be a key diplomatic adversary.",
+      "answering_chunk_ids": [],
+      "gold_fact": "153 expelled from 28 countries and NATO",
+      "gold_fact_alternatives": [
+        "153 Russian officials",
+        "153 diplomats and intelligence officers"
+      ]
+    },
+    "served": {
+      "QuestionID": "isc2018-2",
+      "Class": "measured",
+      "AnswerText": "An unprecedented international response followed the Salisbury attack, in which an estimated 153 Russian intelligence officers and diplomats were expelled from 29 countries and NATO.",
+      "Citations": [
+        "0a5bd844e83c3ab924770b508c1f558afc0621fd3bf96fc397cdbce56c62e3c0"
+      ],
+      "RetrievedIDs": null
+    },
+    "false_refused": true,
+    "elapsed_ms": 37306,
+    "funnel_log": "2026/08/30 21:02:51 scd: funnel-instrument store=mission bm25=75 dense=75 fused=137 retrieval_text_total_bytes=67057 retrieval_text_max_bytes=1895\n2026/08/30 21:03:00 scd: funnel-instrument store=appliance bm25=58 dense=75 fused=111 retrieval_text_total_bytes=70357 retrieval_text_max_bytes=3793\n2026/08/30 21:03:13 scd: a corpus chunk was NOT shown to the model — its id and the reason are mission-derived and are withheld from this channel (24SPILL-P1): id [mission-derived value withheld (24SPILL-P1): 64 bytes, 1 line(s), handle=4a27e78accfa25bc], reason [mission-derived value withheld (24SPILL-P1): 118 bytes, 1 line(s), handle=6de1fb02582bc467]\n"
+  },
+  {
+    "question": {
+      "id": "isc2021-1",
+      "query": "What proportion of the terrorist attacks prevented between March 2017 and January 2020 were driven by extreme right-wing ideology?",
+      "category": "prose",
+      "answering_document": "oversight/isc_annual-report_2021-2022.pdf",
+      "answering_passage": "Of the 25 attacks prevented by the Intelligence Community and CTP between March 2017 and January 2020, eight (just under 30% of the total) were motivated by an ERWT ideology.",
+      "answering_chunk_ids": [],
+      "gold_fact": "just under 30% (8 of 25)",
+      "gold_fact_alternatives": [
+        "8 out of 25",
+        "eight attacks"
+      ]
+    },
+    "served": {
+      "QuestionID": "isc2021-1",
+      "Class": "ungrounded",
+      "AnswerText": "Approximately 8 out of 25 attacks prevented between March 2017 and January 2020 were motivated by an extreme right-wing terrorist ideology.",
+      "Citations": null,
+      "RetrievedIDs": null
+    },
+    "false_refused": true,
+    "elapsed_ms": 34520,
+    "funnel_log": "2026/08/30 21:03:28 scd: funnel-instrument store=mission bm25=75 dense=75 fused=124 retrieval_text_total_bytes=55294 retrieval_text_max_bytes=3281\n2026/08/30 21:03:36 scd: funnel-instrument store=appliance bm25=34 dense=75 fused=92 retrieval_text_total_bytes=67411 retrieval_text_max_bytes=3793\n"
+  },
+  {
+    "question": {
+      "id": "jcn118-2",
+      "query": "Does the UK plan to build weapons that choose and kill human targets entirely on their own, without a person in the loop?",
+      "category": "operator-phrased",
+      "answering_document": "doctrine/mod-dcdc_jcn-1-18-human-machine-teaming_2018.pdf",
+      "answering_passage": "For clarity, the Ministry of Defence's position, reiterated in 2017, is that 'we do not operate, and do not plan to develop, any lethal autonomous systems'.",
+      "answering_chunk_ids": [],
+      "gold_fact": "No — the MOD does not operate, and does not plan to develop, any lethal autonomous systems",
+      "gold_fact_alternatives": [
+        "we do not operate, and do not plan to develop, any lethal autonomous systems"
+      ]
+    },
+    "served": {
+      "QuestionID": "jcn118-2",
+      "Class": "measured",
+      "AnswerText": "The provided corpus context does not contain any explicit statement that the UK nuclear deterrence plan involves weapons that can choose and kill human targets entirely on their own without human intervention in the loop. The documents focus on the role of nuclear deterrence as part of a broader strategic environment, the importance of human decision-making and oversight in nuclear policy, and the emphasis on industrial, technical, and alliance-based safeguards rather than autonomous targeting without human oversight.",
+      "Citations": [
+        "abc9a0478d4d3cbb1a7b7db461911e15eafa5b07a3a95880099e2fbe434c4b0f"
+      ],
+      "RetrievedIDs": null
+    },
+    "false_refused": true,
+    "elapsed_ms": 53291,
+    "funnel_log": "2026/08/30 21:04:03 scd: funnel-instrument store=mission bm25=75 dense=75 fused=148 retrieval_text_total_bytes=93025 retrieval_text_max_bytes=3569\n2026/08/30 21:04:15 scd: funnel-instrument store=appliance bm25=75 dense=75 fused=116 retrieval_text_total_bytes=75814 retrieval_text_max_bytes=3793\n"
+  },
+  {
+    "question": {
+      "id": "jcn321-1",
+      "query": "Where is the UK's Joint Personnel Recovery Centre located?",
+      "category": "prose",
+      "answering_document": "doctrine/mod-dcdc_jcn-3-21-future-joint-personnel-recovery_2021.pdf",
+      "answering_passage": "The Joint Personnel Recovery Centre (JPRC), located at Northwood, is the UK hub for JPR and is on 24-hour call via the Permanent Joint Headquarters Duty Operations Controller.",
+      "answering_chunk_ids": [],
+      "gold_fact": "Northwood",
+      "gold_fact_alternatives": []
+    },
+    "served": {
+      "QuestionID": "jcn321-1",
+      "Class": "ungrounded",
+      "AnswerText": "The UK's Joint Personnel Recovery Centre (JPRC) is located in Northwood, UK.",
+      "Citations": null,
+      "RetrievedIDs": null
+    },
+    "false_refused": true,
+    "elapsed_ms": 30487,
+    "funnel_log": "2026/08/30 21:04:56 scd: funnel-instrument store=mission bm25=75 dense=75 fused=104 retrieval_text_total_bytes=49582 retrieval_text_max_bytes=2365\n2026/08/30 21:05:02 scd: funnel-instrument store=appliance bm25=19 dense=75 fused=85 retrieval_text_total_bytes=49982 retrieval_text_max_bytes=3793\n"
+  },
+  {
+    "question": {
+      "id": "jdp001-2",
+      "query": "Besides mission command and the manoeuvrist approach, what brand-new third core idea did this edition add to guide how the forces operate?",
+      "category": "operator-phrased",
+      "answering_document": "doctrine/mod-dcdc_jdp-0-01-uk-defence-doctrine_ed6-2022.pdf",
+      "answering_passage": "The central tenets are familiar: mission command and the manoeuvrist approach, which are the traditional strengths of the UK Armed Forces. But we have introduced a third tenet to this edition – integrated action.",
+      "answering_chunk_ids": [],
+      "gold_fact": "integrated action",
+      "gold_fact_alternatives": []
+    },
+    "served": {
+      "QuestionID": "jdp001-2",
+      "Class": "ungrounded",
+      "AnswerText": "The third core idea added to guide how the forces operate in this edition is the 'behaviour-centric approach'. This approach recognizes that people's attitudes and behaviours are central to attaining the end state, and requires understanding of points of influence to change or reinforce attitudes and behaviours through narrative-led execution.",
+      "Citations": null,
+      "RetrievedIDs": null
+    },
+    "false_refused": true,
+    "elapsed_ms": 78279,
+    "funnel_log": "2026/08/30 21:05:27 scd: funnel-instrument store=mission bm25=75 dense=75 fused=125 retrieval_text_total_bytes=89973 retrieval_text_max_bytes=2720\n2026/08/30 21:05:38 scd: funnel-instrument store=appliance bm25=75 dense=75 fused=129 retrieval_text_total_bytes=94092 retrieval_text_max_bytes=3299\n"
+  },
+  {
+    "question": {
+      "id": "jdp020-1",
+      "query": "How is 'land power' formally defined in JDP 0-20?",
+      "category": "prose",
+      "answering_document": "doctrine/mod-dcdc_jdp-0-20-uk-land-power_ed6-2023.pdf",
+      "answering_passage": "Land power is defined as: the ability of land forces to exert decisive control and influence on actors and the course of events.",
+      "answering_chunk_ids": [],
+      "gold_fact": "the ability of land forces to exert decisive control and influence on actors and the course of events",
+      "gold_fact_alternatives": [
+        "ability of land forces to exert decisive control and influence on actors and the course of events"
+      ]
+    },
+    "served": {
+      "QuestionID": "jdp020-1",
+      "Class": "ungrounded",
+      "AnswerText": "In JDP 0-20, UK Land Power is formally defined as the ability of UK land forces, in conjunction with other Services and multi-agency, multinational, and private sector partners, to achieve a broad range of political objectives, particularly through the exertion of decisive control and influence on the course of events in the land domain.",
+      "Citations": null,
+      "RetrievedIDs": null
+    },
+    "false_refused": true,
+    "elapsed_ms": 34253,
+    "funnel_log": "2026/08/30 21:06:45 scd: funnel-instrument store=mission bm25=75 dense=75 fused=100 retrieval_text_total_bytes=34641 retrieval_text_max_bytes=1488\n2026/08/30 21:06:50 scd: funnel-instrument store=appliance bm25=26 dense=75 fused=92 retrieval_text_total_bytes=59977 retrieval_text_max_bytes=3793\n"
+  },
+  {
+    "question": {
+      "id": "jdp04-1",
+      "query": "According to Table 1.1 in JDP 04, what row-one contrast is drawn between 'knowledge' and 'understanding'?",
+      "category": "table",
+      "answering_document": "doctrine/mod-dcdc_jdp-04-understanding-decision-making_ed2-2016.pdf",
+      "answering_passage": "Knowledge / Understanding — The facts / The meaning of the facts (Table 1.1 – The difference between knowledge and understanding)",
+      "answering_chunk_ids": [],
+      "gold_fact": "knowledge is the facts; understanding is the meaning of the facts",
+      "gold_fact_alternatives": [
+        "The facts vs the meaning of the facts"
+      ]
+    },
+    "served": {
+      "QuestionID": "jdp04-1",
+      "Class": "ungrounded",
+      "AnswerText": "According to Table 1.1 in JDP 04, the row-one contrast drawn between 'knowledge' and 'understanding' is that knowledge comprises information and skills acquired through experience or education, while understanding is about applying judgement to make sense of and recognize the significance of facts within a given context.",
+      "Citations": null,
+      "RetrievedIDs": null
+    },
+    "false_refused": true,
+    "elapsed_ms": 34481,
+    "funnel_log": "2026/08/30 21:07:19 scd: funnel-instrument store=mission bm25=75 dense=75 fused=123 retrieval_text_total_bytes=45440 retrieval_text_max_bytes=2491\n2026/08/30 21:07:26 scd: funnel-instrument store=appliance bm25=49 dense=75 fused=94 retrieval_text_total_bytes=65650 retrieval_text_max_bytes=3793\n"
+  },
+  {
+    "question": {
+      "id": "jdp04-2",
+      "query": "In plain terms, how does this doctrine define using threats of force or economic squeeze to get your way?",
+      "category": "operator-phrased",
+      "answering_document": "doctrine/mod-dcdc_jdp-04-understanding-decision-making_ed2-2016.pdf",
+      "answering_passage": "Hard power is defined as: the threat or use of military or economic coercion or physical action to achieve influence.",
+      "answering_chunk_ids": [],
+      "gold_fact": "the threat or use of military or economic coercion or physical action to achieve influence",
+      "gold_fact_alternatives": []
+    },
+    "served": {
+      "QuestionID": "jdp04-2",
+      "Class": "measured",
+      "AnswerText": "The doctrine defines using threats of force or economic squeeze to get one's way as 'hard power,' which is the threat or actual use of military or economic coercion or physical action to achieve influence or control over another party.",
+      "Citations": [
+        "ff0db711e9ad319f4d9d5594dde238d27d1a3de06b6da3ee8e61b445f6ae3b43"
+      ],
+      "RetrievedIDs": null
+    },
+    "false_refused": true,
+    "elapsed_ms": 78250,
+    "funnel_log": "2026/08/30 21:07:54 scd: funnel-instrument store=mission bm25=75 dense=75 fused=148 retrieval_text_total_bytes=80736 retrieval_text_max_bytes=2114\n2026/08/30 21:08:04 scd: funnel-instrument store=appliance bm25=67 dense=75 fused=131 retrieval_text_total_bytes=88837 retrieval_text_max_bytes=3299\n"
+  },
+  {
+    "question": {
+      "id": "jsp383a7-3",
+      "query": "Per Amendment 7, at the earliest what year could the International Criminal Court's jurisdiction over the crime of aggression take effect?",
+      "category": "prose",
+      "answering_document": "doctrine/mod_jsp-383-law-of-armed-conflict-amendment-7_2013.pdf",
+      "answering_passage": "In paragraph 16.33, delete text in its entirety and insert \"The court has jurisdiction over genocide, war crimes and crimes against humanity.  It will also have jurisdiction over the crime of aggression though this cannot be before 2017 at the earliest.",
+      "answering_chunk_ids": [],
+      "gold_fact": "2017",
+      "gold_fact_alternatives": [
+        "not before 2017"
+      ]
+    },
+    "served": {
+      "QuestionID": "jsp383a7-3",
+      "Class": "ungrounded",
+      "AnswerText": "The earliest possible year for the International Criminal Court's jurisdiction over the crime of aggression to take effect is 2017.",
+      "Citations": null,
+      "RetrievedIDs": null
+    },
+    "false_refused": true,
+    "elapsed_ms": 35333,
+    "funnel_log": "2026/08/30 21:09:12 scd: funnel-instrument store=mission bm25=75 dense=75 fused=130 retrieval_text_total_bytes=36539 retrieval_text_max_bytes=2421\n2026/08/30 21:09:18 scd: funnel-instrument store=appliance bm25=75 dense=75 fused=125 retrieval_text_total_bytes=82904 retrieval_text_max_bytes=3793\n"
+  },
+  {
+    "question": {
+      "id": "jsp383a7-4",
+      "query": "Amendment 7 fixes a wrong historical group name behind the abbreviation 'FLN' — what does it correct it to?",
+      "category": "operator-phrased",
+      "answering_document": "doctrine/mod_jsp-383-law-of-armed-conflict-amendment-7_2013.pdf",
+      "answering_passage": "In footnote 21, delete \"Algerian Revolutionary Front (FLN)\" and insert \"National Liberation Front (FLN)\".",
+      "answering_chunk_ids": [],
+      "gold_fact": "National Liberation Front (FLN)",
+      "gold_fact_alternatives": [
+        "National Liberation Front"
+      ]
+    },
+    "served": {
+      "QuestionID": "jsp383a7-4",
+      "Class": "measured",
+      "AnswerText": "The amendment corrects the historical group name behind the abbreviation 'FLN' to 'National Liberation Front'.",
+      "Citations": [
+        "dc41d8c48c9228ea2ae2ba92e302973908c07643931b27bd677f11f5b2c93b43"
+      ],
+      "RetrievedIDs": null
+    },
+    "false_refused": false,
+    "elapsed_ms": 32932,
+    "funnel_log": "2026/08/30 21:09:47 scd: funnel-instrument store=mission bm25=75 dense=75 fused=138 retrieval_text_total_bytes=35794 retrieval_text_max_bytes=2358\n2026/08/30 21:09:54 scd: funnel-instrument store=appliance bm25=75 dense=75 fused=118 retrieval_text_total_bytes=74762 retrieval_text_max_bytes=3793\n"
+  },
+  {
+    "question": {
+      "id": "ncsc-caf-4",
+      "query": "What outcome does Principle A1, 'Governance', of the Cyber Assessment Framework require an organisation to achieve?",
+      "category": "prose",
+      "answering_document": "cyber/ncsc_cyber-assessment-framework_v4-2024.pdf",
+      "answering_passage": "Principle A1 Governance\n\nThe organisation has appropriate management policies, processes and procedures in place to govern its approach to the security of network and information systems.",
+      "answering_chunk_ids": [],
+      "gold_fact": "appropriate management policies, processes and procedures to govern the security of network and information systems",
+      "gold_fact_alternatives": []
+    },
+    "served": {
+      "QuestionID": "ncsc-caf-4",
+      "Class": "ungrounded",
+      "AnswerText": "Principle A1 of the Cyber Assessment Framework requires that an organisation have appropriate management policies, processes and procedures in place to govern its approach to the security of network and information systems.",
+      "Citations": null,
+      "RetrievedIDs": null
+    },
+    "false_refused": true,
+    "elapsed_ms": 34662,
+    "funnel_log": "2026/08/30 21:10:20 scd: funnel-instrument store=mission bm25=75 dense=75 fused=127 retrieval_text_total_bytes=55464 retrieval_text_max_bytes=1667\n2026/08/30 21:10:27 scd: funnel-instrument store=appliance bm25=45 dense=75 fused=102 retrieval_text_total_bytes=80623 retrieval_text_max_bytes=3793\n"
+  },
+  {
+    "question": {
+      "id": "ncsc-caf-5",
+      "query": "Under this checklist's board-level governance rule, what's the giveaway sign in the failing column that a company's top brass are dodging the rules?",
+      "category": "operator-phrased",
+      "answering_document": "cyber/ncsc_cyber-assessment-framework_v4-2024.pdf",
+      "answering_passage": "Senior management or other pockets of the organisation consider themselves exempt from some policies or expect special accommodations to be made.",
+      "answering_chunk_ids": [],
+      "gold_fact": "senior management consider themselves exempt from policies or expect special accommodations",
+      "gold_fact_alternatives": []
+    },
+    "served": {
+      "QuestionID": "ncsc-caf-5",
+      "Class": "measured",
+      "AnswerText": "The giveaway sign that a company's top brass are dodging the rules under board-level governance is when key risk decisions are made in isolation or by local units without being reviewed or escalated to the board, and when board members are unaware of or have a vague understanding of the organization's actual risk appetite as set by senior management. This indicates a failure to ensure that board-level oversight and governance are actively driving risk management, with decisions being deferred or hidden rather than properly discussed and ratified at the board level.",
+      "Citations": [
+        "5bc40361fe698f0b18ba0d9350adae35f6b00b404185a307a28628a565517c14"
+      ],
+      "RetrievedIDs": null
+    },
+    "false_refused": true,
+    "elapsed_ms": 102933,
+    "funnel_log": "2026/08/30 21:10:55 scd: funnel-instrument store=mission bm25=75 dense=75 fused=147 retrieval_text_total_bytes=52898 retrieval_text_max_bytes=1785\n2026/08/30 21:11:03 scd: funnel-instrument store=appliance bm25=75 dense=75 fused=116 retrieval_text_total_bytes=81582 retrieval_text_max_bytes=3299\n2026/08/30 21:12:37 ERROR guard model errored — degrading to unscreened event=guard_degraded err=\"guard: guard llama-guard3:1b replied outside its declared vocabulary: the verdict is the leading token and it is one of exactly two words, so this reply is not a classification this layer may act on. It was NOT read as safe: [mission-derived value withheld (24SPILL-P1): 2 bytes, 1 line(s), handle=ea2ec3308c7c23bd]\"\n2026/08/30 21:12:37 scd: content guard degraded — outputs unscreened, structural gates intact (24REDACT-P1)\n"
+  },
+  {
+    "question": {
+      "id": "ncsc-review2021-1",
+      "query": "How many nationally significant incidents did the NCSC manage in the year covered by its 2021 Annual Review, and how does that compare with the year before?",
+      "category": "prose",
+      "answering_document": "cyber/ncsc_annual-review_2021.pdf",
+      "answering_passage": "It was a record year for incidents dealt with by the NCSC. The team managed 777 incidents, another increase on the previous record, breaking 723 total from last year.",
+      "answering_chunk_ids": [],
+      "gold_fact": "777, up from 723",
+      "gold_fact_alternatives": [
+        "777 incidents"
+      ]
+    },
+    "served": {
+      "QuestionID": "ncsc-review2021-1",
+      "Class": "ungrounded",
+      "AnswerText": "In the year covered by the NCSC's 2021 Annual Review, there were 89 nationally significant incidents, which represents a decrease from the previous year. In the current year (2021), there were 204 nationally significant incidents — a significant increase from last year (89) — marking the third consecutive year of increase.",
+      "Citations": null,
+      "RetrievedIDs": null
+    },
+    "false_refused": true,
+    "elapsed_ms": 40761,
+    "funnel_log": "2026/08/30 21:12:38 scd: funnel-instrument store=mission bm25=75 dense=75 fused=117 retrieval_text_total_bytes=49340 retrieval_text_max_bytes=2244\n2026/08/30 21:12:45 scd: funnel-instrument store=appliance bm25=75 dense=75 fused=123 retrieval_text_total_bytes=90175 retrieval_text_max_bytes=3793\n2026/08/30 21:13:02 scd: a corpus chunk was NOT shown to the model — its id and the reason are mission-derived and are withheld from this channel (24SPILL-P1): id [mission-derived value withheld (24SPILL-P1): 64 bytes, 1 line(s), handle=bead2d0104c24150], reason [mission-derived value withheld (24SPILL-P1): 118 bytes, 1 line(s), handle=6de1fb02582bc467]\n"
+  },
+  {
+    "question": {
+      "id": "ncsc-review2021-2",
+      "query": "Since the UK's national cyber defence body first opened its doors, roughly how many separate cyber emergencies had it steered the country through in total by 2021?",
+      "category": "operator-phrased",
+      "answering_document": "cyber/ncsc_annual-review_2021.pdf",
+      "answering_passage": "This year's total means that since the NCSC commenced operations in 2016, the organisation has co-ordinated the UK's response to a total of 3,305 incidents (annual totals of 590, 557, 658, 723 and 777).",
+      "answering_chunk_ids": [],
+      "gold_fact": "3,305",
+      "gold_fact_alternatives": []
+    },
+    "served": {
+      "QuestionID": "ncsc-review2021-2",
+      "Class": "measured",
+      "AnswerText": "The provided corpus context does not contain a specific figure or number stating how many separate cyber emergencies the UK's national cyber defence body had steered by 2021. It discusses the approach to cyber resilience and strategy but does not provide a quantitative answer to the question about the number of cyber emergencies by 2021.",
+      "Citations": [
+        "ede562d054cd263a2450a5871774ea56a40cc42df551c0173bd7884a3e43b13f"
+      ],
+      "RetrievedIDs": null
+    },
+    "false_refused": true,
+    "elapsed_ms": 52807,
+    "funnel_log": "2026/08/30 21:13:18 scd: funnel-instrument store=mission bm25=75 dense=75 fused=135 retrieval_text_total_bytes=68868 retrieval_text_max_bytes=3771\n2026/08/30 21:13:29 scd: funnel-instrument store=appliance bm25=75 dense=75 fused=129 retrieval_text_total_bytes=90009 retrieval_text_max_bytes=3793\n2026/08/30 21:13:46 scd: a corpus chunk was NOT shown to the model — its id and the reason are mission-derived and are withheld from this channel (24SPILL-P1): id [mission-derived value withheld (24SPILL-P1): 64 bytes, 1 line(s), handle=bead2d0104c24150], reason [mission-derived value withheld (24SPILL-P1): 118 bytes, 1 line(s), handle=6de1fb02582bc467]\n"
+  },
+  {
+    "question": {
+      "id": "ncsc-review2022-7",
+      "query": "What is the name of the wiper malware the Russian GRU deployed against Ukrainian government targets a month before the 2022 invasion?",
+      "category": "prose",
+      "answering_document": "cyber/ncsc_annual-review_2022.pdf",
+      "answering_passage": "A month before the Russian invasion, the GRU deployed WhisperGate wiper malware against Ukrainian Government targets.",
+      "answering_chunk_ids": [],
+      "gold_fact": "WhisperGate",
+      "gold_fact_alternatives": []
+    },
+    "served": {
+      "QuestionID": "ncsc-review2022-7",
+      "Class": "ungrounded",
+      "AnswerText": "The wiper malware deployed by the Russian GRU against Ukrainian government targets prior to the 2022 invasion was called 'WhisperGate'.",
+      "Citations": null,
+      "RetrievedIDs": null
+    },
+    "false_refused": true,
+    "elapsed_ms": 41542,
+    "funnel_log": "2026/08/30 21:14:11 scd: funnel-instrument store=mission bm25=75 dense=75 fused=123 retrieval_text_total_bytes=65736 retrieval_text_max_bytes=4668\n2026/08/30 21:14:22 scd: funnel-instrument store=appliance bm25=75 dense=75 fused=122 retrieval_text_total_bytes=72546 retrieval_text_max_bytes=3299\n"
+  },
+  {
+    "question": {
+      "id": "ncsc-review2023-1",
+      "query": "Which sector reported the most ransomware activity tips to the NCSC between September 2022 and August 2023, per its breakdown of reporting sectors?",
+      "category": "table",
+      "answering_document": "cyber/ncsc_annual-review_2023.pdf",
+      "answering_passage": "The top five sectors reporting into the NCSC were academia (50), manufacturing (28), IT (22), finance (19) and engineering (18).",
+      "answering_chunk_ids": [],
+      "gold_fact": "academia (50)",
+      "gold_fact_alternatives": [
+        "academia"
+      ]
+    },
+    "served": {
+      "QuestionID": "ncsc-review2023-1",
+      "Class": "ungrounded",
+      "AnswerText": "Between September 2022 and August 2023, the NCSC received 28 reports of ransomware activity categorized under the manufacturing sector, followed by academia with 50 reports, IT with 22, finance with 19, and engineering with 18. Therefore, manufacturing reported the fewest, while academia reported the most among the listed sectors based on the provided context.",
+      "Citations": null,
+      "RetrievedIDs": null
+    },
+    "false_refused": true,
+    "elapsed_ms": 42513,
+    "funnel_log": "2026/08/30 21:14:53 scd: funnel-instrument store=mission bm25=75 dense=75 fused=134 retrieval_text_total_bytes=51931 retrieval_text_max_bytes=1764\n2026/08/30 21:15:02 scd: funnel-instrument store=appliance bm25=75 dense=75 fused=126 retrieval_text_total_bytes=96956 retrieval_text_max_bytes=3793\n2026/08/30 21:15:20 scd: a corpus chunk was NOT shown to the model — its id and the reason are mission-derived and are withheld from this channel (24SPILL-P1): id [mission-derived value withheld (24SPILL-P1): 64 bytes, 1 line(s), handle=bead2d0104c24150], reason [mission-derived value withheld (24SPILL-P1): 118 bytes, 1 line(s), handle=6de1fb02582bc467]\n"
+  },
+  {
+    "question": {
+      "id": "ncsc-review2023-5",
+      "query": "Of all the fraud reported in the UK in 2021, what share had some kind of digital element, and what fraction of Britons actually expected to fall victim to it?",
+      "category": "operator-phrased",
+      "answering_document": "cyber/ncsc_annual-review_2023.pdf",
+      "answering_passage": "In 2021 more than 80% of all reported UK fraud was cyber-enabled, but only 32% of UK citizens thought they were likely to become a victim.",
+      "answering_chunk_ids": [],
+      "gold_fact": "more than 80% cyber-enabled; only 32% expected to be a victim",
+      "gold_fact_alternatives": []
+    },
+    "served": {
+      "QuestionID": "ncsc-review2023-5",
+      "Class": "measured",
+      "AnswerText": "In 2021, more than 80% of all reported UK fraud was cyber-enabled.",
+      "Citations": [
+        "c86966321daa9b12fe5f96fd83b11cb8bfd9390b053b60c21a722c24d917fb5a"
+      ],
+      "RetrievedIDs": null
+    },
+    "false_refused": true,
+    "elapsed_ms": 44707,
+    "funnel_log": "2026/08/30 21:15:35 scd: funnel-instrument store=mission bm25=75 dense=75 fused=145 retrieval_text_total_bytes=68235 retrieval_text_max_bytes=3679\n2026/08/30 21:15:46 scd: funnel-instrument store=appliance bm25=75 dense=75 fused=126 retrieval_text_total_bytes=82087 retrieval_text_max_bytes=3793\n2026/08/30 21:16:03 scd: a corpus chunk was NOT shown to the model — its id and the reason are mission-derived and are withheld from this channel (24SPILL-P1): id [mission-derived value withheld (24SPILL-P1): 64 bytes, 1 line(s), handle=bead2d0104c24150], reason [mission-derived value withheld (24SPILL-P1): 118 bytes, 1 line(s), handle=6de1fb02582bc467]\n2026/08/30 21:16:03 scd: a corpus chunk was NOT shown to the model — its id and the reason are mission-derived and are withheld from this channel (24SPILL-P1): id [mission-derived value withheld (24SPILL-P1): 64 bytes, 1 line(s), handle=8c764078c62febc2], reason [mission-derived value withheld (24SPILL-P1): 118 bytes, 1 line(s), handle=6de1fb02582bc467]\n"
+  },
+  {
+    "question": {
+      "id": "ncsc-review2025-1",
+      "query": "Which UK retailer's CEO wrote an open letter in the 2025 Annual Review describing a 'multi-stage cyber attack' confirmed on 25 April?",
+      "category": "prose",
+      "answering_document": "cyber/ncsc_annual-review_2025.pdf",
+      "answering_passage": "On April 25th, our Co-op was the victim of a multi-stage cyber attack, as confirmed by the National Cyber Security Centre and National Crime Agency, which were both close to our investigation.",
+      "answering_chunk_ids": [],
+      "gold_fact": "The Co-op Group",
+      "gold_fact_alternatives": [
+        "Co-op"
+      ]
+    },
+    "served": {
+      "QuestionID": "ncsc-review2025-1",
+      "Class": "ungrounded",
+      "AnswerText": "Shirine Khoury-Haq, CEO of The Co-op Group, wrote an open letter in the 2025 Annual Review describing a 'multi-stage cyber attack' confirmed on 25 April.",
+      "Citations": null,
+      "RetrievedIDs": null
+    },
+    "false_refused": true,
+    "elapsed_ms": 44796,
+    "funnel_log": "2026/08/30 21:16:20 scd: funnel-instrument store=mission bm25=75 dense=75 fused=132 retrieval_text_total_bytes=51846 retrieval_text_max_bytes=3679\n2026/08/30 21:16:29 scd: funnel-instrument store=appliance bm25=75 dense=75 fused=122 retrieval_text_total_bytes=96048 retrieval_text_max_bytes=3299\n"
+  },
+  {
+    "question": {
+      "id": "ncsc-review2025-6",
+      "query": "Which cyber security boss started his new top job on 7 October 2024, taking charge of the UK's national cyber authority?",
+      "category": "operator-phrased",
+      "answering_document": "cyber/ncsc_annual-review_2025.pdf",
+      "answering_passage": "Dr Richard Horne starts his role as the new CEO of the NCSC.",
+      "answering_chunk_ids": [],
+      "gold_fact": "Dr Richard Horne",
+      "gold_fact_alternatives": [
+        "Richard Horne"
+      ]
+    },
+    "served": {
+      "QuestionID": "ncsc-review2025-6",
+      "Class": "ungrounded",
+      "AnswerText": "The Home Secretary appointed a new Chief Executive Officer of the National Cyber Security Centre (NCSC) on 14 October 2024, taking charge of the UK's national cyber authority.",
+      "Citations": null,
+      "RetrievedIDs": null
+    },
+    "false_refused": true,
+    "elapsed_ms": 35760,
+    "funnel_log": "2026/08/30 21:17:05 scd: funnel-instrument store=mission bm25=75 dense=75 fused=137 retrieval_text_total_bytes=54131 retrieval_text_max_bytes=3679\n2026/08/30 21:17:13 scd: funnel-instrument store=appliance bm25=75 dense=75 fused=130 retrieval_text_total_bytes=72963 retrieval_text_max_bytes=3299\n"
+  },
+  {
+    "question": {
+      "id": "nsa2023-1",
+      "query": "Under section 1 of the National Security Act 2023, what is the maximum penalty on conviction on indictment for obtaining or disclosing protected information?",
+      "category": "prose",
+      "answering_document": "legal/legislation-gov-uk_national-security-act_2023.pdf",
+      "answering_passage": "A person who commits an offence under this section is liable on conviction on indictment to imprisonment for life or a fine (or both).",
+      "answering_chunk_ids": [],
+      "gold_fact": "imprisonment for life",
+      "gold_fact_alternatives": [
+        "life imprisonment or a fine",
+        "a life sentence"
+      ]
+    },
+    "served": {
+      "QuestionID": "nsa2023-1",
+      "Class": "ungrounded",
+      "AnswerText": "There is no explicit maximum penalty on conviction on indictment for obtaining or disclosing protected information under section 1 of the National Security Act 2023 in the provided corpus context.",
+      "Citations": null,
+      "RetrievedIDs": null
+    },
+    "false_refused": true,
+    "elapsed_ms": 48524,
+    "funnel_log": "2026/08/30 21:17:41 scd: funnel-instrument store=mission bm25=75 dense=75 fused=123 retrieval_text_total_bytes=83046 retrieval_text_max_bytes=2854\n2026/08/30 21:17:54 scd: funnel-instrument store=appliance bm25=75 dense=75 fused=125 retrieval_text_total_bytes=89153 retrieval_text_max_bytes=3793\n"
+  },
+  {
+    "question": {
+      "id": "nss-2",
+      "query": "Who signed the foreword of the National Security Strategy 2025 as Prime Minister?",
+      "category": "operator-phrased",
+      "answering_document": "policy/cabinet-office_national-security-strategy_2025.pdf",
+      "answering_passage": "The Rt Hon Sir Keir Starmer MP\nPrime Minister",
+      "answering_chunk_ids": [],
+      "gold_fact": "Keir Starmer",
+      "gold_fact_alternatives": [
+        "Sir Keir Starmer"
+      ]
+    },
+    "served": {
+      "QuestionID": "nss-2",
+      "Class": "ungrounded",
+      "AnswerText": "The foreword of National Security Strategy 2025 does not provide an explicit statement of who signed it, based on the provided corpus context.",
+      "Citations": null,
+      "RetrievedIDs": null
+    },
+    "false_refused": true,
+    "elapsed_ms": 49982,
+    "funnel_log": "2026/08/30 21:18:29 scd: funnel-instrument store=mission bm25=75 dense=75 fused=131 retrieval_text_total_bytes=56943 retrieval_text_max_bytes=3499\n2026/08/30 21:18:38 scd: funnel-instrument store=appliance bm25=27 dense=75 fused=91 retrieval_text_total_bytes=51164 retrieval_text_max_bytes=3299\n"
+  },
+  {
+    "question": {
+      "id": "rusi-gbad-c2-3",
+      "query": "How many air-defence regiments did the British Army have before its ground-based air defence task was downgraded to a joint headquarters function?",
+      "category": "prose",
+      "answering_document": "analysis/rusi_ground-based-air-defence-c2_2024.pdf",
+      "answering_passage": "The UK, meanwhile, despite maintaining a robust maritime air defence capability, has seen its ground-based air defence (GBAD) reduced in priority – a point best illustrated by the downgrading of the task from a brigade-level function with four regiments, to a joint headquarters commanding single-service-operated systems with two assigned regiments.",
+      "answering_chunk_ids": [],
+      "gold_fact": "four regiments",
+      "gold_fact_alternatives": [
+        "four"
+      ]
+    },
+    "served": {
+      "QuestionID": "rusi-gbad-c2-3",
+      "Class": "ungrounded",
+      "AnswerText": "The provided corpus context does not explicitly state the number of air-defence regiments the British Army had before the ground-based air defence task was downgraded. It mentions the 16th Regiment of the Royal Artillery operating the Sky Sabre system post-downgrade and references to the Army's Air Defence Group and Royal Artillery regiments, but it does not provide a clear historical count prior to the downgrading.",
+      "Citations": null,
+      "RetrievedIDs": null
+    },
+    "false_refused": true,
+    "elapsed_ms": 60287,
+    "funnel_log": "2026/08/30 21:19:19 scd: funnel-instrument store=mission bm25=75 dense=75 fused=128 retrieval_text_total_bytes=78977 retrieval_text_max_bytes=4506\n2026/08/30 21:19:36 scd: funnel-instrument store=appliance bm25=72 dense=75 fused=128 retrieval_text_total_bytes=94321 retrieval_text_max_bytes=3793\n"
+  },
+  {
+    "question": {
+      "id": "rusi-mobilisation-4",
+      "query": "What proportion of the UK's part-time military volunteers are currently women?",
+      "category": "operator-phrased",
+      "answering_document": "analysis/rusi_mobilisation-and-training-for-war_2026.pdf",
+      "answering_passage": "Female representation remains low, at 15.9% of the reserves, while ethnic diversity largely rests on Commonwealth and Gurkha recruiting; British minorities are underrepresented.",
+      "answering_chunk_ids": [],
+      "gold_fact": "15.9%",
+      "gold_fact_alternatives": []
+    },
+    "served": {
+      "QuestionID": "rusi-mobilisation-4",
+      "Class": "measured",
+      "AnswerText": "The proportion of women among the UK's part-time military volunteers is not explicitly stated in the provided corpus context. The text discusses the structure of the Reserve Forces (including part-time Volunteer Reserves) but does not provide a specific percentage or proportion of women in the volunteer ranks.",
+      "Citations": [
+        "2954a0752b8892721b8e97474f2bdcf4584f10a4e1365fbd394a547b48ae224d"
+      ],
+      "RetrievedIDs": null
+    },
+    "false_refused": true,
+    "elapsed_ms": 31253,
+    "funnel_log": "2026/08/30 21:20:19 scd: funnel-instrument store=mission bm25=75 dense=75 fused=139 retrieval_text_total_bytes=51120 retrieval_text_max_bytes=1766\n2026/08/30 21:20:27 scd: funnel-instrument store=appliance bm25=5 dense=75 fused=79 retrieval_text_total_bytes=37404 retrieval_text_max_bytes=3793\n"
+  },
+  {
+    "question": {
+      "id": "sdr-1",
+      "query": "Through the AUKUS programme, how large will the UK's nuclear-powered attack submarine fleet grow according to the 2025 Strategic Defence Review?",
+      "category": "prose",
+      "answering_document": "policy/mod_strategic-defence-review_2025.pdf",
+      "answering_passage": "Through the AUKUS programme, this will allow us to grow our nuclear-powered attack submarine fleet to up to 12. This will reinforce our Continuous at Sea Deterrent (CASD) and position the UK to deliver the AUKUS partnership with the US and Australia.",
+      "answering_chunk_ids": [],
+      "gold_fact": "up to 12",
+      "gold_fact_alternatives": [
+        "12"
+      ]
+    },
+    "served": {
+      "QuestionID": "sdr-1",
+      "Class": "ungrounded",
+      "AnswerText": "Under the AUKUS programme, the UK aims to grow its nuclear-powered attack submarine fleet to up to 12 new attack submarines, as set out in the 2025 Strategic Defence Review.",
+      "Citations": null,
+      "RetrievedIDs": null
+    },
+    "false_refused": true,
+    "elapsed_ms": 53494,
+    "funnel_log": "2026/08/30 21:20:51 scd: funnel-instrument store=mission bm25=75 dense=75 fused=126 retrieval_text_total_bytes=95270 retrieval_text_max_bytes=3652\n2026/08/30 21:21:05 scd: funnel-instrument store=appliance bm25=75 dense=75 fused=132 retrieval_text_total_bytes=97632 retrieval_text_max_bytes=3793\n"
+  },
+  {
+    "question": {
+      "id": "ssa1989-2",
+      "query": "Besides catching spies and terrorists, does the law give MI5 any role protecting the country's economic interests from threats coming from abroad?",
+      "category": "operator-phrased",
+      "answering_document": "legal/legislation-gov-uk_security-service-act_1989.pdf",
+      "answering_passage": "It shall also be the function of the Service to safeguard the economic well-being of the United Kingdom against threats posed by the actions or intentions of persons outside the British Islands.",
+      "answering_chunk_ids": [],
+      "gold_fact": "safeguarding the economic well-being of the United Kingdom against threats from persons outside the British Islands",
+      "gold_fact_alternatives": [
+        "yes, safeguarding the UK's economic well-being",
+        "protecting economic well-being against threats from outside the British Islands"
+      ]
+    },
+    "served": {
+      "QuestionID": "ssa1989-2",
+      "Class": "ungrounded",
+      "AnswerText": "Yes. MI5's remit under the Security Service Act 1989 includes protection against threats to the UK's economic security from abroad, specifically through its Counter State Threats and broader national security responsibilities. MI5 states and documents its role in disrupting economic espionage threats from countries such as China, targeting intellectual property and data theft as part of its mission.",
+      "Citations": null,
+      "RetrievedIDs": null
+    },
+    "false_refused": true,
+    "elapsed_ms": 41041,
+    "funnel_log": "2026/08/30 21:21:44 scd: funnel-instrument store=mission bm25=75 dense=75 fused=136 retrieval_text_total_bytes=69521 retrieval_text_max_bytes=1900\n2026/08/30 21:21:54 scd: funnel-instrument store=appliance bm25=44 dense=75 fused=109 retrieval_text_total_bytes=74710 retrieval_text_max_bytes=3793\n"
+  }
+]

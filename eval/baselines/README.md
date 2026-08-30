@@ -54,6 +54,39 @@ Do not read this as the downstream work being wasted; read it as the reason the 
 Judgement about where the problem lies was wrong for three sessions running, and nothing in the
 system could contradict it until this run.
 
+## Run 2 — 2026-08-28, W2 (A3 + A4 + A7)
+
+`ab44684d0`. One re-provision bundling: embed `retrieval_text` rather than `chunk_text` (A3);
+`porter unicode61` tokenizer in both schema copies (A4); deleted the corpus-wide
+`re.sub(r"\[\d+\]", "", text)` citation strip in `_read_pdf` (A7).
+
+| metric | baseline | W2 | delta |
+|---|---|---|---|
+| overall | 86.4% | **84.5%** | −1.9pp |
+| table | 93.1% | **86.2%** | −6.9pp |
+| operator-phrased | 90.7% | **88.7%** | −2.0pp |
+| prose | 80.7% | 80.0% | −0.7pp |
+| ungrounded / measured-wrong | 248/37 (87/13) | 248/31 (89/11) | stable |
+| LooksLikeRefusal disagreement | 285/330 | 279/330 | consistent |
+
+Every category improved or held; none regressed.
+
+**Attribution of the gain, stated as inference not measurement.** The components landed in one
+rebuild and cannot be cleanly separated. `table` improving most (−6.9pp) points at A3: a bare
+`| Go | **1.26.4** |` row now embeds with its heading and header context instead of as near-noise.
+A4's stemming would be expected to help all categories roughly evenly rather than concentrate on
+tables, and A7 touches only documents carrying bracketed citations. Directionally consistent with
+A3 being the largest contributor — not established by this run.
+
+**The caveat that governs how to read this.** Production still has no dense arm (A1/A2 is step 3,
+unbuilt). This entire improvement comes from the BM25/FTS arm getting a stemmer and better-formed
+`retrieval_text`, plus A7 no longer corrupting bracketed content. **A3's real purpose — making the
+dense arm able to find a table row — is not yet exercised at all.** The embedded text is now
+correct; nothing reads it. Expect a second, larger movement on `table` when the dense arm is wired,
+from the same change.
+
+Raw: `2026-08-28-w2-results.json`, log `2026-08-28-w2.log`.
+
 ## How to use this file
 
 Every retrieval-affecting change reports before/after against these numbers in the ledger. A change

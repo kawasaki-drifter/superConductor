@@ -111,9 +111,10 @@ type p43cReading struct {
 // an operator-facing sentence. Anything not driven and not listed here fails the census — the probe must not
 // commit the sample defect in the axis it is here to widen.
 var p43cSealedExclusions = map[string]string{
-	"WorkingDir": "returns a string and no error; it can carry no refusal at all (driven anyway, below)",
-	"ShredHalf":  "returns a cryptoshred.Half, not an error; its Destroy/Gone are the zeroize composition's, graded by gates/zeroize-plaintext",
-	"Retrieve":   "promoted from *Store unshadowed and censused by G-EWS-a over the same damage class (driven anyway, below)",
+	"WorkingDir":    "returns a string and no error; it can carry no refusal at all (driven anyway, below)",
+	"ShredHalf":     "returns a cryptoshred.Half, not an error; its Destroy/Gone are the zeroize composition's, graded by gates/zeroize-plaintext",
+	"Retrieve":      "promoted from *Store unshadowed and censused by G-EWS-a over the same damage class (driven anyway, below)",
+	"RetrieveDense": "promoted from *Store unshadowed, same custody check and error-wrapping as Retrieve (driven anyway, below)",
 }
 
 // p43cDriveSealedSurface drives every exported entry point of *SealedStore over one already-damaged mission
@@ -133,6 +134,14 @@ func p43cDriveSealedSurface(t *testing.T, ss *SealedStore, ak []byte, stage stri
 
 	_, rerr := ss.Retrieve(ctx, RetrieveQuery{TopK: 10})
 	out = append(out, p43cReading{"Retrieve", rerr})
+
+	// RetrieveDense: this fixture never ingests through the real Python pipeline, so corpus_embedding
+	// (Ingestion-owned, dense.go's own doc comment) does not exist here — isNoSuchTable degrades this to
+	// (nil, nil) before any page damage on corpus_chunk is even reached. Driven anyway so the METHOD
+	// census is complete; a fixture that plants real corpus_embedding rows to measure this arm's OWN
+	// damage-page behavior is a separate, not-yet-built follow-up (dense.go's arm is new).
+	_, dnerr := ss.RetrieveDense(ctx, []float32{0.1, 0.2, 0.3}, 10)
+	out = append(out, p43cReading{"RetrieveDense", dnerr})
 
 	out = append(out, p43cReading{"VerifyRecord", ss.VerifyRecord(ctx)})
 

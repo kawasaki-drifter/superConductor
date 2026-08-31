@@ -40,6 +40,7 @@ import (
 	"superconductor/services/inference"
 	"superconductor/services/knowledge"
 	"superconductor/services/operator"
+	"superconductor/services/rerank"
 	"superconductor/services/router"
 	"superconductor/services/seal"
 )
@@ -91,6 +92,12 @@ type server struct {
 	// provided (-op-pubkey-file); when set, /v1/operator/zeroize routes a signed grant to shell.Zeroize,
 	// which fires the crypto-shred ONLY on a valid Zeroize-gate grant. Off = the endpoint answers 501.
 	opShell *operator.Shell
+	// embedder is the retrieval funnel's query-time embed client (24RETR-P3 review §3/A1-A2) — nil in a
+	// production build until wireVerbs sets it (mirrors verbs itself: nil is the honest unprovisioned
+	// state under //go:build gate, where the funnel's dense arm simply has nothing to query with and
+	// queryAwareRetrieve degrades to the BM25 arm alone, same as an absent reranker degrades to the
+	// fused order).
+	embedder *inference.OllamaEmbedder
 	// provisionStagingDir is where POST /v1/provision/ingest writes the STAGING corpus (Phase 4). Empty →
 	// provision answers 501. The handler shells out to the SEPARATE ingestion program (scripts/ingest.sh),
 	// so the serving process never gains an in-process corpus write path (G2.2b holds).
@@ -923,6 +930,10 @@ func main() {
 	// cannot mint a `measured` citation. That asymmetry is why this logs and continues rather than exiting;
 	// a veto whose failure mode was the other way round would have to fail closed.
 	activateEntail()
+	// Same posture, one stage later in the funnel: nil/unprovisioned means the fused RRF order is served
+	// unreranked (24RETR-P3 review §3/P4) — an honest degraded state, not a trust-path failure the way an
+	// entail activation failure would be, since the reranker only reorders, never grounds.
+	activateRerank()
 	// Wire the compute engine. Same posture: nil unprovisioned (honest 501); under //go:build gate it
 	// injects a scripted code model behind the REAL sandbox so the pipeline streams a `computed` answer.
 	s.wireCompute()
@@ -1264,5 +1275,51 @@ func activateEntail() {
 		return
 	}
 	log.Printf("scd: NLI entailment specialist active (meaning-aware veto) — pinned by SC_ENTAIL_* at boot, " +
+		"NOT by the signed loadout")
+}
+
+// activateRerank installs the retrieval funnel's interim cross-encoder reranker if this box is
+// provisioned for it, and otherwise leaves the funnel serving the fused RRF order unreranked — mirrors
+// activateEntail exactly, same ordering reasoning (the signed loadout's digests are preferred over a boot
+// hash), same env-var fallback for development/gate runs with no signed loadout. The only difference from
+// activateEntail is the failure posture's framing: an unreranked funnel is a working degraded state
+// (interim retrieval quality, not a trust-path component), not a "fallback" in the veto's sense.
+func activateRerank() {
+	if loadoutPath := os.Getenv("SC_LOADOUT"); loadoutPath != "" {
+		art, err := inference.LoadRerankArtifacts(loadoutPath)
+		switch {
+		case err != nil:
+			log.Printf("scd: rerank activation skipped — loadout rerank block unusable (funnel serves unreranked): %v", err)
+			return
+		case art != nil:
+			pinned := rerankPinsFromLoadout(art)
+			if aerr := rerank.Activate(pinned[0], pinned[1], pinned[2], pinned[3]); aerr != nil {
+				log.Printf("scd: rerank activation failed against the signed loadout pins (funnel serves unreranked): %v", aerr)
+				return
+			}
+			log.Printf("scd: cross-encoder reranker active (retrieval funnel) — pinned by the signed loadout")
+			return
+		}
+	}
+
+	binPath := os.Getenv("SC_RERANK_BIN")
+	if binPath == "" {
+		return // unprovisioned for the specialist: the funnel serves unreranked, no half-wired state
+	}
+	pinned, perr := rerankPins(
+		binPath,
+		os.Getenv("SC_RERANK_ORT_LIB"),
+		os.Getenv("SC_RERANK_MODEL"),
+		os.Getenv("SC_RERANK_TOKENIZER"),
+	)
+	if perr != nil {
+		log.Printf("scd: rerank activation skipped — artifact pin failed (funnel serves unreranked): %v", perr)
+		return
+	}
+	if aerr := rerank.Activate(pinned[0], pinned[1], pinned[2], pinned[3]); aerr != nil {
+		log.Printf("scd: rerank activation failed (funnel serves unreranked): %v", aerr)
+		return
+	}
+	log.Printf("scd: cross-encoder reranker active (retrieval funnel) — pinned by SC_RERANK_* at boot, " +
 		"NOT by the signed loadout")
 }

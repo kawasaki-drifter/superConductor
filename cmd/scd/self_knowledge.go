@@ -28,38 +28,16 @@ const (
 	storeAppliance = "appliance"
 )
 
-// selfKnowledgeBudget is the self-knowledge store's OWN retrieval cut (self-knowledge corpus arc,
-// step 4) — a SEPARATE budget from knowledge.FinalMax (the mission store's cut), never merged into
-// one candidate set and cut together (24INGEST-P5's crowding shape: appliance documentation would
-// take slots from mission answers, and a mission question would silently get worse).
-//
-// MEASURED, not invented — full numbers in TASKS.md's "retrieval across two stores" step. Budgets
-// 1, 2, 3 and 5 were tried against the shipped self-knowledge store, live, over several trials per
-// question (the reasoning model's known ~5% paraphrase miss rate, 24GROUND-P2, makes a single trial
-// unreliable). Budget 1 never grounded an appliance question across trials; 2 and 3 grounded the
-// same question at a similar rate (worse than 1, not distinguishably better than each other); 5
-// showed no further gain and one single-trial regression. 2 is chosen as the smallest budget that
-// measurably beats 1 — there was no measured reason to prefer 3 or 5 over it. No budget in this
-// range fixed a SEPARATE, measured defect: one appliance question never grounded at ANY budget
-// (confirmed directly against Store.Retrieve up to TopK=20) because its answer sentence is buried
-// inside a large multi-topic bullet-list chunk in docs/00 §3 — a chunking dilution, not a budget
-// question, and not fixed here (see TASKS.md for detail; it is the reviewer's finding to route).
-// PROVISIONAL, NOT MEASURED (24SELF-P1). Raised from 2 to knowledge.FinalMax on 2026-08-25 after
-// measuring that 2 cut off the chunks that answer appliance questions: "What is every verb
-// response?" has its answering rows at ranks 3-6 and "What happens when Zeroize is triggered?" has
-// the L2.3 crypto-shred row at rank 3 — both returned ungrounded end to end, and the first of them
-// GROUNDED before the two-store split, when the same documents competed for FinalMax slots in one
-// corpus.
-//
-// THE ORIGINAL 2 WAS CHOSEN HONESTLY AND COULD NOT BE MEASURED. A budget is a TRADE between
-// mission recall and appliance recall, and mission recall was identically ZERO at the time
-// (24INGEST-P6: the mission corpus was pypdf-extracted and grounds nothing), so every value from 1
-// to 5 measured the same. This value is no better founded — it restores the pre-split behaviour
-// and special-cases nothing, which is the most defensible thing available until the trade exists.
-//
-// RE-MEASURE THIS once the Docling payload is provisioned and the mission corpus actually grounds.
-// That is the first moment a budget can be chosen on evidence rather than on the absence of it.
-const selfKnowledgeBudget = knowledge.FinalMax
+// selfKnowledgeBudget (self-knowledge corpus arc, step 4) is RETIRED (24RETR-P3 review §3, A9): "a
+// reranker makes the constant irrelevant." Its history — budgets 1/2/3/5 tried, raised 2→FinalMax on
+// 2026-08-25, "PROVISIONAL, NOT MEASURED", "RE-MEASURE once the mission corpus actually grounds" — is
+// preserved in TASKS.md and OPEN-FINDINGS.md 24RETR-P3 rather than restated here, since the mechanism it
+// was tuning no longer exists: the self-knowledge store now runs through the SAME wide-retrieve→fuse→
+// rerank→trim funnel the mission store does (verbs_prod.go's retrieveFunnel), at the same k
+// (knowledge.RerankedMax), never a separately hand-picked cut. The two stores still never share one
+// candidate set before their own cut — that crowding rule (24INGEST-P5) survives the retirement
+// unchanged; only the NUMBER that used to require re-measuring by hand is gone, because a reranker
+// deciding relevance is what re-measuring it was standing in for.
 
 // selfKnowledgeEnv overrides the resolved path — the same escape-hatch shape as SC_ENTAIL_* (see
 // main.go's entail activation): a dev box or a differently-laid-out install names it directly,

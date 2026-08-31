@@ -483,9 +483,14 @@ func (e *verbEngine) retrieveKnown(query string) (grounding.KnownSet, []knowledg
 	// 24RET-P1: run the QUERY-AWARE funnel. The seam returns the kept-set ranked for THIS query
 	// (store.Retrieve dense+BM25→RRF→trim in prod). Only if no seam is wired do we fall back to the
 	// query-blind snapshot fusion — the bug 24RET-P1 records; production always wires the seam.
+	//
+	// knowledge.RerankedMax (24RETR-P3 review §3), NOT knowledge.FinalMax: production's funnel now
+	// retrieves wide, fuses, and RERANKS before this cut, so "how many survive" is the reranker's call
+	// at a wider bound (5-8) rather than the deterministic-fusion-only path's frozen 5
+	// (gates/L2.5/CONTRACT.md's Trim/FinalMax, untouched, still governs the else branch below).
 	var kept []knowledge.Chunk
 	if e.retrieve != nil {
-		kept = e.retrieve(query, knowledge.FinalMax)
+		kept = e.retrieve(query, knowledge.RerankedMax)
 	} else {
 		byID := make(map[string]knowledge.Chunk, len(e.corpus))
 		cands := make([]knowledge.Candidate, 0, len(e.corpus))

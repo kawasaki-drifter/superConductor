@@ -26,6 +26,13 @@ type Loadout struct {
 	// models only, and the appliance keeps the lexical veto — which is the honest cold state for a box
 	// whose operator has not provisioned the specialist, not a degraded one.
 	Entail *EntailArtifacts `json:"entail,omitempty"`
+	// Rerank is the retrieval funnel's interim cross-encoder reranker's four artifacts (24RETR-P3 review
+	// §3/P4), pinned the same way and for the same reason as Entail — a SEPARATE model doing a SEPARATE
+	// job (relevance ranking, not entailment verification), so it gets its own optional block rather than
+	// overloading Entail's. Optional: a loadout without it means the funnel serves the fused RRF order
+	// unreranked — an honest, working degraded state (interim quality, not a trust-path component), the
+	// same posture Entail's own absence takes for the veto.
+	Rerank *RerankArtifacts `json:"rerank,omitempty"`
 	// PDFExtraction pins the Docling PDF-extraction payload (24INGEST-P6): a self-contained Python runtime
 	// plus its pre-fetched model weights, verified as ONE tree rather than as four named files (see
 	// PDFExtraction's own doc). Optional: a loadout without it means PDFs in the corpus are refused at
@@ -57,6 +64,49 @@ type EntailArtifacts struct {
 	ORTLib    PinnedArtifact `json:"ort_lib"`
 	Model     PinnedArtifact `json:"model"`
 	Tokenizer PinnedArtifact `json:"tokenizer"`
+}
+
+// RerankArtifacts pins the four files the retrieval funnel's interim reranker specialist needs —
+// identical shape to EntailArtifacts, for the identical reason (docs/design/reranker-serving.md: the
+// reranker serves on the exact same purego/onnxruntime path the entailer already uses, a different model,
+// not a different mechanism).
+type RerankArtifacts struct {
+	Bin       PinnedArtifact `json:"bin"`
+	ORTLib    PinnedArtifact `json:"ort_lib"`
+	Model     PinnedArtifact `json:"model"`
+	Tokenizer PinnedArtifact `json:"tokenizer"`
+}
+
+// LoadRerankArtifacts mirrors LoadEntailArtifacts exactly, for the rerank block: absence is a
+// provisioning choice (the funnel serves unreranked), a present block must be complete.
+func LoadRerankArtifacts(path string) (*RerankArtifacts, error) {
+	raw, err := artefact.ReadWhole(path, artefact.ControlFileMax)
+	if err != nil {
+		return nil, fmt.Errorf("inference: reading loadout %q: %w", path, err)
+	}
+	var lo Loadout
+	if err := json.Unmarshal(raw, &lo); err != nil {
+		return nil, fmt.Errorf("inference: loadout %q is not JSON: %w", path, err)
+	}
+	if lo.Rerank == nil {
+		return nil, nil
+	}
+	for _, f := range []struct {
+		name string
+		a    PinnedArtifact
+	}{
+		{"bin", lo.Rerank.Bin}, {"ort_lib", lo.Rerank.ORTLib},
+		{"model", lo.Rerank.Model}, {"tokenizer", lo.Rerank.Tokenizer},
+	} {
+		if f.a.Path == "" {
+			return nil, fmt.Errorf("inference: loadout %q rerank.%s has no path", path, f.name)
+		}
+		if f.a.SHA256 == "" {
+			return nil, fmt.Errorf("inference: loadout %q rerank.%s has no sha256 — a pin with no digest "+
+				"attests nothing (docs/04 #6: verifying nothing is not verification)", path, f.name)
+		}
+	}
+	return lo.Rerank, nil
 }
 
 // LoadEntailArtifacts reads the loadout at path and returns its entail block, or (nil, nil) when the

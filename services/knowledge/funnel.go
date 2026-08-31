@@ -7,9 +7,13 @@ package knowledge
 //	            → rerank ~50 with a cross-encoder → KEEP 3–5.
 //
 // Fusion and the final bound are pure — no store, no embedder, no reranker — so they live here,
-// gated deterministically. Dense retrieval and the cross-encoder rerank are model-bound (the
-// always-resident embedder + mxbai-rerank) and are the LIVE half, deferred with its revival
-// condition in gates/L2.5/CONTRACT.md. This file reads no model and no store.
+// gated deterministically. Dense retrieval (dense.go, brute-force cosine over corpus_embedding,
+// in-process — no sqlite-vec) and the cross-encoder rerank (rerank.go; the interim pick is
+// tomaarsen/reranker-msmarco-v1.1-ModernBERT-base-bce, a from-scratch ModernBERT encoder fine-tuned
+// with no distillation teacher — mxbai-rerank, this comment's own prior name, is Qwen-backboned and
+// excluded under the 2026-08-28 retrieval review's §0 model-provenance policy) are model-bound and
+// wired against real models on a real corpus per gates/L2.5/CONTRACT.md's revival condition. This
+// file itself reads no model and no store — it stays the deterministic spine those two arms feed.
 //
 // Implemented to gates/L2.5/CONTRACT.md, written without reading this file.
 

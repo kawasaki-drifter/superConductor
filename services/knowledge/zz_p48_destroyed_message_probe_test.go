@@ -148,6 +148,7 @@ var p48SiteRoute = map[string]string{
 	"(*Store).Append":             "driven directly on the booted store",
 	"(*Store).Query":              "driven directly on the booted store",
 	"(*Store).Retrieve":           "driven directly on the booted store (the citing path)",
+	"(*Store).RetrieveDense":      "driven directly on the booted store (the dense arm)",
 	"(*Store).Close":              "driven INDIRECTLY: beneath SealedStore.Close, the shutdown that re-seals",
 	"(*Store).corpusExtent":       "driven INDIRECTLY, twice: checkSealedCorpus at the boot, and the Seal that Close runs",
 }
@@ -504,6 +505,11 @@ func p48Drive(t *testing.T, ss *SealedStore, ak []byte, stage string, page int) 
 	record("Store.Query", qerr)
 	_, rerr := ss.Retrieve(ctx, RetrieveQuery{TopK: 10})
 	record("Store.Retrieve", rerr)
+	// corpus_embedding does not exist in this fixture (Ingestion-owned, never written by the Go writers
+	// this probe's mission goes through) — isNoSuchTable degrades this to (nil, nil), so `record` sees a
+	// no-op here, same posture as the sibling arm above on a fixture that hasn't damaged it.
+	_, dnerr := ss.RetrieveDense(ctx, []float32{0.1, 0.2, 0.3}, 10)
+	record("Store.RetrieveDense", dnerr)
 	record("Store.VerifyRecord", ss.VerifyRecord(ctx))
 
 	// cmd/scd/main.go:516 — the operator's corpus reload, on the served store.
@@ -600,8 +606,8 @@ func TestP48Domain_WhatTheSeamDestroysAtEverySite(t *testing.T) {
 		"planted, RE-SEALED, and the damaged artefact is then BOOTED — so the boot's own seam is in the "+
 		"domain and not only the seams beneath it.", len(pages), len(raw))
 
-	firedOn := map[string]int{}    // exit -> destructions observed
-	joinedOn := map[string]int{}   // exit -> destructions that threw away INDEPENDENT facts
+	firedOn := map[string]int{}     // exit -> destructions observed
+	joinedOn := map[string]int{}    // exit -> destructions that threw away INDEPENDENT facts
 	applianceOn := map[string]int{} // exit -> destructions that threw away an appliance fact re-issued nowhere
 	withheldOn := map[string]int{}
 	var samples []p48Destruction

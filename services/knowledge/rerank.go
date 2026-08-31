@@ -44,6 +44,24 @@ func RerankAndTrim(ctx context.Context, query string, admitted []Chunk, max int)
 	return kept
 }
 
+// FusedOnlyTrim is the RRF-only arm of the reranker A/B (26AUG-RET, Dave's DIRECTIVE 2026-08-31
+// step 3, "Arm B: RRF-only... no cross-encoder"): the SAME degrade behaviour RerankAndTrimTraced
+// already takes when no reranker is configured — first `max` of `admitted`, fused order, unchanged
+// — as its own named entry point, so a caller can select it explicitly without touching
+// `defaultReranker`'s package-level state (which stays configured; a config change, not an
+// uninstall). A temporary A/B probe, not a permanent funnel change on its own — whether Arm B
+// replaces the shipped funnel is this test's own result to decide.
+func FusedOnlyTrim(admitted []Chunk, max int) (kept []Chunk, full []ScoredChunk) {
+	if max <= 0 || len(admitted) == 0 {
+		return nil, nil
+	}
+	full = make([]ScoredChunk, len(admitted))
+	for i, c := range admitted {
+		full[i] = ScoredChunk{Chunk: c}
+	}
+	return firstN(admitted, max), full
+}
+
 // ScoredChunk pairs a chunk with the reranker score RerankAndTrimTraced computed for it — observability
 // only (26AUG-RET chunk-identity instrumentation, Dave's DIRECTIVE 2026-08-31 step 0): the reranker
 // score for the discarded tail of `admitted` exists for one moment inside the sort below and this is

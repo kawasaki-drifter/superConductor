@@ -351,6 +351,131 @@ session, clean-signal ones included, cost a full ~80-minute blind re-ingest to g
 servable state, because "sealed" and "servable" are the same event today. That's worth an
 architecture pass on its own terms.
 
+## Step 5 CLOSED (Dave's DIRECTIVE, 2026-08-31): `launchctl bootout` ALONE, no preceding `pkill`
+
+**5a.** Idle box, `launchctl bootout gui/<uid>/com.superconductor.superd` — no `pkill -x
+superConductor` first, unlike every restart earlier in this arc. Ran this exact sequence THREE
+times across this pass (once as the original test, twice more as the restarts needed to load Step
+2/3's own code). **All three sealed cleanly** — `store.db`/`store.db.mission` updated each time,
+and the following boot logged **no** "orphaned mission scratch device... crashed predecessor"
+message, all three times. One timing note: the process does not exit instantly under `bootout` the
+way a direct `kill -TERM` did (5-15s observed, vs ~13s for a direct signal) — slower, not different
+in outcome.
+
+**5b.** Read `com.superconductor.superd`'s plist via `launchctl print` — no `ExitTimeOut` override
+present (launchd's default, effectively no hard kill deadline for this job), `KeepAlive` present
+(confirmed operationally: every clean shutdown this arc was followed by an automatic relaunch
+within seconds, no operator action). No signal-type override either — `bootout`'s own default
+termination path applies.
+
+**5c. CLASSIFIED: the 15 earlier "orphaned scratch" incidents were the double-kill sequence, not a
+production defect. Finding CLOSED.** Every one of those 15 incidents this arc used
+`pkill -x superConductor` (killing the SwiftUI parent) immediately followed by
+`launchctl bootout` on the daemon job — a sequence no real operator action (Quit, a shutdown, an
+app update) produces on its own. `bootout` ALONE, tested three separate times including under real
+code-swap restarts, seals cleanly every time. The operator lesson: this session's own restart
+habit, not the product, cost the ~80-minute re-ingests — a plain `launchctl bootout`, or a direct
+signal to `scd`'s own pid, both work.
+
+**Carried forward regardless:** periodic sealed checkpoints vs. exit-time-only sealing remains a
+real architecture question — even a clean restart costs a full re-ingest today because nothing
+between boots persists short of a full seal. Not urgent (the failure mode driving it turned out to
+be self-inflicted), but logged for the next architecture pass, per the DIRECTIVE.
+
+## Step 3 — reranker A/B, gate resolved
+
+**Step 2b, the noise floor, measured first (required before any A/B is interpretable).** The
+identical 55-sample, identical config, run twice back to back: **5 of 55 questions (9%) flip
+pass/fail between two runs with nothing changed** (`contest-4`, `ipa-lowno-2`, `isc-china-4`,
+`isc-erwt-5`, `jcn321-1`). Category-level swings are larger and must be read against `n`: `table`
+100.0% → 87.5% (n=8, one flip = 12.5pp), `operator-phrased` 91.7% → 95.8%, `prose` 91.3% → 95.7%,
+overall 92.7% → 94.5%. **Any before/after delta smaller than this is noise, not a result**, per the
+DIRECTIVE's own rule — reported as such below rather than interpreted as if it weren't.
+
+Generator determinism was tightened first (`services/inference/ollama.go`/`complete.go`): `seed`
+now pinned alongside the already-shipped `temperature: 0`, on the reasoning that batched/parallel
+inference (Metal/llama.cpp) is a documented source of run-to-run drift even under greedy decoding.
+The 5-flip noise floor above was MEASURED WITH this fix already in place — it is the noise floor
+after tightening determinism, not before, and it did not eliminate variance. Chunk IDs were
+confirmed content-stable across re-ingest by direct cross-session observation: `isa1994-4`'s gold
+chunk (`ea31f86f...`), `rusi-gbad-c2-3`'s (`fcb8978129...`) and `isc-china-1`'s cited chunk
+(`26f9e912...`) all resolved to the identical id across multiple, separately-ingested corpora this
+whole arc — the corpus side of the pipeline is not the noise source; the generator is.
+
+**Arm A vs Arm B**, both on the identical 55-sample, same live boot:
+
+| | Arm A run 1 | Arm A run 2 | **Arm B (RRF-only)** |
+|---|---|---|---|
+| overall | 92.7% | 94.5% | **92.7%** |
+| table (n=8) | 100.0% | 87.5% | **100.0%** |
+| operator-phrased | 91.7% | 95.8% | **95.8%** |
+| prose | 91.3% | 95.7% | **87.0%** |
+| mean wall-clock | 45.1s | 45.7s | **13.0s** |
+
+**Arm B falls entirely inside Arm A's own measured noise range on every category** — it does not
+clear the noise floor in either direction on `overall`, `table`, or `operator-phrased` (each of
+Arm B's numbers equals one of Arm A's two own observed values exactly). `prose` is the one category
+where Arm B (87.0%) beats BOTH Arm A runs (91.3%, 95.7%) — a single measurement, not itself
+replicated, so reported as a directional signal, not a settled result. Arm B is also **~3.5x
+faster** (13.0s vs ~45s mean per question) — the removed component's actual cost, paid on every ask
+regardless of whether it helped.
+
+Both Step 1 gold candidates were checked directly under Arm B: **`rusi-gbad-c2-3` grounds
+correctly** (`class=measured`, cited to the exact gold chunk `fcb8978129...`, states "four air
+defence regiments"). `isa1994-4` stayed `ungrounded` under Arm B too — consistent with it being
+noisy even under Arm A alone (`measured` in run 1, `ungrounded` in run 2), not a clean read either
+way.
+
+**Decision, per the rule stated in advance: B ≥ A (Arm B is not worse, within the measured noise
+floor, on every category it doesn't directly reverse) → the interim reranker is retired from the
+funnel** (`cmd/scd/verbs_prod.go`'s `retrieveFunnel` now calls `knowledge.FusedOnlyTrim`
+unconditionally — see the code comment there for the full reasoning and this table's numbers cited
+directly) **pending a fine-tuned replacement.** Not deleted: `services/rerank`, `cmd/scd-rerank`
+and the loadout's rerank pins all stay wired and provisioned: swapping a fine-tuned model back in
+is a one-line call-site change, not a rebuild of the activation/attestation path.
+
+**The full 330-question run is now authorised to launch, unattended, under Arm B**, per this
+directive's own gate ("Step 2 done AND Step 3 decision rule resolved") and the original DECISION's
+standing instruction ("launch the full run unattended — do not wait on me, do not babysit it").
+
+## Step 1 diagnosis — long-passage dilution and cross-document near-duplicates
+
+Both reranker-loss cases traced to source-document structure via `pdftotext` extraction of the real
+corpus PDFs (read-only, no ingestion-pipeline access needed):
+
+**`isa1994-4`** — gold chunk is ISA 1994 §8, an 8-subsection block (appointment qualification,
+tenure, allowances, review functions, disclosure, annual reporting); the judicial-qualification fact
+is subsection (1), EARLY in the chunk but diluted by ~7 subsequent unrelated subsections. Competing
+directly: IPA 2016 §227(2), a SHORT, single-subsection passage using near-identical phrasing —
+*"...unless the person holds or has held a high judicial office (within the meaning of [Act])"* —
+about a DIFFERENT commissioner role under a DIFFERENT Act (2016's Constitutional Reform Act 2005
+reference vs 1994's Appellate Jurisdiction Act 1876). Confirmed directly: a query built from IPA
+§227(2)'s own text reranks that chunk to rank 1 (score 0.2534) for `isa1994-4`'s real question,
+while the true gold chunk scores 0.0833 (rank 44). **Both mechanisms present**: long-passage
+dilution AND cross-document near-duplicate competition, the latter a genuine instance of the
+same "corpus holds the same fact shape more than once" class `24RETR-P4` (below) names for
+attribution.
+
+**`rusi-gbad-c2-3`** — gold fact is a subordinate clause in the source document's OPENING
+"Introduction" paragraph (*"...a point best illustrated by the downgrading of the task from a
+brigade-level function with four regiments, to a joint headquarters... with two assigned
+regiments"*), itself followed immediately by several paragraphs of unrelated NATO/threat-
+modernisation discussion — early position, heavy dilution. Competing: a shorter, keyword-dense
+passage on the CURRENT unit structure (12th/16th Regiments, 7 Air Defence Group, Sky Sabre) that
+answers "regiments" as a keyword without answering the historical count asked for. **Long-passage
+dilution is the primary mechanism**; no clean near-duplicate-fact competition found here (unlike
+`isa1994-4`).
+
+## Step 4 — `24RETR-P4` filed in `OPEN-FINDINGS.md`
+
+`isc-china-1`'s mechanism (a corpus restating one fact several ways, with attribution's
+argmax-over-NLI having no notion of "most complete" among several sufficient candidates) is now a
+filed finding, not left as a comment in this file. **Recorded per the DIRECTIVE: `assertsAbsence`
+(step 2b) downgrades this specific case from DANGEROUS (a measured, cited fabrication) to SAFE (an
+honest refusal) — it does not resolve the underlying mechanism, which still produces a live false
+refusal on this exact question, and would still ship a wrong `measured` answer on a differently-
+phrased claim that doesn't happen to use absence language.** Status: OPEN, not CLOSED.
+
 ## How to use this file
 
 Every retrieval-affecting change reports before/after against these numbers in the ledger. A change

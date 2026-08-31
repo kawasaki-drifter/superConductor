@@ -25,6 +25,7 @@ func (m *ollamaModel) Complete(ctx context.Context, prompt string) (string, erro
 		Messages:    []chatMessage{{Role: "user", Content: prompt}},
 		Stream:      false,
 		Temperature: 0,
+		Seed:        deterministicSeed,
 		// no ResponseFormat: the reply is plain text, not the claims schema (chatRequest omits it).
 	})
 	if err != nil {

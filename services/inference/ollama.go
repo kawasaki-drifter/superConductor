@@ -202,8 +202,20 @@ type chatRequest struct {
 	Messages       []chatMessage  `json:"messages"`
 	Stream         bool           `json:"stream"`
 	Temperature    float64        `json:"temperature"`
+	Seed           int            `json:"seed"`
 	ResponseFormat map[string]any `json:"response_format,omitempty"`
 }
+
+// deterministicSeed is fixed, not random: Temperature 0 alone does not guarantee byte-identical
+// output across separate calls on a batched/parallel inference backend (llama.cpp/Metal's
+// non-associative floating-point accumulation order is a documented source of run-to-run drift even
+// under greedy decoding) — Ollama's OpenAI-compatible endpoint also accepts `seed`, and pinning it
+// removes one more axis of variance between an eval "before" and "after" (26AUG-RET, Dave's
+// DIRECTIVE 2026-08-31 step 2a: "pin the generator to deterministic settings... whatever the
+// runtime exposes"). Fixed rather than configurable: this product's own design principle is that
+// refusal and grounding are system properties, never a generator utterance (docs/00 §6) — a fixed
+// seed is consistent with that stance, not a special eval-only mode.
+const deterministicSeed = 42
 
 type chatResponse struct {
 	Choices []struct {
@@ -232,6 +244,7 @@ func (m *ollamaModel) Turn(ctx context.Context, transcript []agent.Message) (age
 		Messages:       msgs,
 		Stream:         false,
 		Temperature:    0,
+		Seed:           deterministicSeed,
 		ResponseFormat: map[string]any{"type": "json_schema", "json_schema": claimsSchema},
 	})
 	if err != nil {

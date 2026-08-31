@@ -260,7 +260,23 @@ func (s *server) retrieveFunnel(store *knowledge.Store, query string, k int, tag
 	log.Printf("scd: funnel-instrument store=%s bm25=%d dense=%d fused=%d retrieval_text_total_bytes=%d retrieval_text_max_bytes=%d",
 		tag, len(bm25Chunks), len(denseChunks), len(fused), textBytes, maxTextBytes)
 
-	kept, full := knowledge.RerankAndTrimTraced(ctx, query, fused, k)
+	// The interim cross-encoder reranker is RETIRED FROM THE FUNNEL (26AUG-RET, Dave's DIRECTIVE
+	// 2026-08-31 step 3), pending a fine-tuned replacement — not deleted: services/rerank,
+	// cmd/scd-rerank and the loadout's rerank pins all stay wired and provisioned, so swapping a
+	// fine-tuned model back in is a call-site change here, not a re-build of the activation path.
+	//
+	// WHY. Chunk-identity tracing (step 0) measured it discarding 2 of 3 sampled gold passages that
+	// were RANK-1 AFTER FUSION BY BOTH ARMS — isa1994-4 (rrf_rank=1 -> rerank_rank=44) and
+	// rusi-gbad-c2-3 (rrf_rank=1 -> rerank_rank=20) — not a marginal call on either. The A/B on the
+	// identical 55-sample then measured Arm B (this RRF-only path) at 92.7% FalseRefused against Arm
+	// A's own two identical-config runs at 92.7%/94.5% — indistinguishable from Arm A's OWN measured
+	// repeat-run noise floor (5/55 questions flip between two runs of the SAME config; table alone
+	// swings 12.5pp on n=8) — while running ~3.5x faster (13.0s vs ~45s mean per question) and,
+	// directly, letting rusi-gbad-c2-3 ground correctly again. An interim component that cannot
+	// clear its own measurement's noise floor while actively losing gold passages the arms upstream
+	// already found is not earning the cost — see eval/baselines/README.md's Step 3 A/B for the full
+	// numbers this call rests on.
+	kept, full := knowledge.FusedOnlyTrim(fused, k)
 	logFunnelTrace(tag, bm25Chunks, denseChunks, fused, full, kept)
 	for i := range kept {
 		kept[i].Store = tag

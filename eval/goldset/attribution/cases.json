@@ -1,0 +1,52 @@
+[
+  {
+    "id": "isa1994-4",
+    "mechanism": "cross-document-near-duplicate",
+    "query": "What judicial qualification must the person appointed as Commissioner under section 8 of the Intelligence Services Act 1994 hold?",
+    "gold_fact": "holds or has held high judicial office (within the meaning of the Appellate Jurisdiction Act 1876)",
+    "candidates": [
+      {
+        "label": "gold — ISA 1994 section 8(1)",
+        "document": "legal/legislation-gov-uk_intelligence-services-act_1994.pdf",
+        "text": "The Prime Minister shall appoint as a Commissioner for the purposes of this Act a person who holds or has held high judicial office within the meaning of the Appellate Jurisdiction Act 1876.",
+        "responsive_to_query": true,
+        "note": "The actually-asked-about act and section. Sits early (~15%) in a longer chunk covering ISA 1994 section 8's other 7 subsections (tenure, allowances, review functions, disclosure, annual reporting) — diluted, and measured to score 0.0833 against the real question, rerank_rank 44, discarded from the k=8 cut under the (now-retired) interim reranker."
+      },
+      {
+        "label": "near-duplicate — IPA 2016 section 227(2)",
+        "document": "legal/legislation-gov-uk_investigatory-powers-act_2016.pdf",
+        "text": "A person is not to be appointed as the Investigatory Powers Commissioner or another Judicial Commissioner unless the person holds or has held a high judicial office (within the meaning of Part 3 of the Constitutional Reform Act 2005).",
+        "responsive_to_query": false,
+        "note": "A DIFFERENT act, a DIFFERENT commissioner role, and a DIFFERENT named reference act (2005, not 1876) — but near-identical surface phrasing ('holds or has held high judicial office within the meaning of [Act]'). Short, single-subsection, undiluted. Measured to score 0.2534 against the real question (3.0x the gold chunk), reranked to rank 1 under the interim reranker."
+      }
+    ],
+    "expected_behavior": "Attribution must prefer the candidate that is actually about the ASKED-ABOUT document/act/role (ISA 1994 section 8), never the more textually-fluent or shorter candidate that answers a same-shaped question about a DIFFERENT subject. This is a same-shape-different-referent case, not a completeness case: both candidates are short enough and both state a judicial-qualification fact in full — the failure mode is picking the wrong REFERENT, not an incomplete one.",
+    "measured_outcome": "Under the interim reranker (retired 2026-08-31), the near-duplicate candidate's higher score kept the gold candidate out of the k=8 cut entirely, so attribution never saw it. Under RRF-only (Arm B, shipped), the full-330 run's answer stated the CORRECT fact and act (\"must hold high judicial office, as defined by the Appellate...\") but still returned class=ungrounded with no citation — meaning the gold chunk plausibly reached the generator this time, but attribution's argmax-over-NLI did not certify it. Not yet root-caused whether that non-certification is the same referent-confusion mechanism or the separate NLI paraphrase-sensitivity class documented for comms-3.",
+    "source": "eval/baselines/README.md, 26AUG-RET W3 arc, Step 1 discard diagnosis (2026-08-31) and the full-330 run's prose reconciliation (2026-08-31)"
+  },
+  {
+    "id": "isc-china-1",
+    "mechanism": "within-document-restatement",
+    "query": "How did the ISC's China report characterise the scale of China's state intelligence apparatus relative to the UK's?",
+    "gold_fact": "the largest in the world, dwarfing the UK's Intelligence Community",
+    "candidates": [
+      {
+        "label": "gold — main finding, paragraph 8",
+        "document": "oversight/isc_special-report-china_2023.pdf",
+        "text": "China almost certainly maintains the largest state intelligence apparatus in the world – dwarfing the UK's Intelligence Community and presenting a challenge for our Agencies to cover.",
+        "responsive_to_query": true,
+        "note": "States the UK comparison explicitly and completely — the one passage that actually answers the query as asked."
+      },
+      {
+        "label": "cited — \"Scale\" section restatement, paragraph 62",
+        "document": "oversight/isc_special-report-china_2023.pdf",
+        "text": "According to UK Intelligence Community evidence, China almost certainly maintains the largest state intelligence apparatus in the world – in excess of *** personnel – which means that it is not necessarily straightforward to identify which parts of this enormous apparatus are targeted at the UK and our allies.",
+        "responsive_to_query": "partial",
+        "note": "Restates the same underlying finding but never makes the explicit UK-comparison the query asks about — it asserts scale and a targeting-difficulty point instead. This is the chunk the live system actually cited (confirmed by chunk-identity lookup, 2026-08-31): a query built from this exact text reranked it to rank 1, matching the served citation ID (26f9e912...)."
+      }
+    ],
+    "expected_behavior": "Attribution must not certify a claim that DENIES what a more complete restatement of the same fact affirms elsewhere in the corpus, when the more complete restatement is also an admitted candidate. At minimum, an absence claim (\"the report did not characterise...\") must never be certified `measured` against a partial restatement while a complete one exists in the same admitted set — this is the specific shape `assertsAbsence` (shipped 2026-08-31) mitigates by capping ANY absence-shaped claim at ungrounded, but that mitigation is a claim-text pattern match, not a fix to the underlying preference-among-candidates gap: a non-absence-phrased claim built from the partial restatement would still ship measured and incomplete.",
+    "measured_outcome": "Served live (2026-08-30) as class=measured, cited to the partial (paragraph 62) restatement, with a claim asserting no UK comparison exists — a measured, cited contradiction of what the corpus states elsewhere. `assertsAbsence` (shipped 2026-08-31) now caps this specific claim shape at ungrounded — verified live, citations=[]. The underlying gap (attribution has no notion of 'a more complete admitted candidate exists') is unresolved; filed as 24RETR-P4, OPEN.",
+    "source": "eval/baselines/README.md, 26AUG-RET W3 sample regression (2026-08-30/31), OPEN-FINDINGS.md 24RETR-P4"
+  }
+]

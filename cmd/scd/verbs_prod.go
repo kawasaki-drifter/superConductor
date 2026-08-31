@@ -17,11 +17,12 @@ package main
 // livegate) boots the real stack against a real, operator-provisioned loadout on the box.
 
 import (
-	"strings"
-	"superconductor/services/guard"
 	"context"
 	"log"
 	"os"
+	"strconv"
+	"strings"
+	"superconductor/services/guard"
 	"time"
 
 	"superconductor/api/prompts"
@@ -94,6 +95,21 @@ func (s *server) wireVerbs() {
 		log.Fatalf("scd: LIVE provider: %v", err)
 	}
 
+	// The funnel's dense arm needs a query embedding, and nothing before this arc could produce one
+	// (24RETR-P3's A1/A2 finding: corpus_embedding was written at ingest and read by nothing). SAME
+	// model ingestion pins (SCD_EMBED_MODEL, defaulting to nomic-embed-text — ingestion/embed.py's own
+	// default) is REQUIRED, not a preference: a query embedded by a different model than the corpus
+	// produces a cosine similarity over two unrelated vector spaces, silently wrong rather than refused.
+	embedModel := os.Getenv("SCD_EMBED_MODEL")
+	if embedModel == "" {
+		embedModel = "nomic-embed-text"
+	}
+	embedder, err := inference.NewOllamaEmbedder(endpoint, embedModel)
+	if err != nil {
+		log.Fatalf("scd: LIVE embedder: %v", err)
+	}
+	s.embedder = embedder
+
 	ask, err := prompts.Get("ask")
 	if err != nil {
 		log.Fatalf("scd: LIVE verbs: %v", err)
@@ -150,47 +166,142 @@ func (s *server) opAccessEngaged() bool {
 // the funnel grounds against in the field. An unprovisioned store reads empty (Phase-4 ingestion is a
 // deferred unit), which is the honest cold state: answers come back grounded against nothing, i.e.
 // `ungrounded`, never a fabricated citation. It is a boot snapshot, not a live view (see REPORT HOLES).
-// queryAwareRetrieve is the served retrieval funnel (24RET-P1, docs/01 §7): it runs store.Retrieve with the
-// QUERY TEXT so the dense+BM25 ranking foregrounds the chunks relevant to this question, bounded to k. This
-// is the query-aware caller the served path was missing — retrieveKnown grounded against a query-blind
-// snapshot before, so a fact present in the corpus could return "not in the corpus". Fail-closed: an error
-// yields an empty kept-set (ungrounded, never a fabricated citation), logged.
-// BOTH, each store with its OWN budget (self-knowledge corpus arc, step 4). The mission side is
-// UNCHANGED from before the arc — same query, same k (knowledge.FinalMax), same fail-closed-to-nil
-// on error — so a mission ask's grounding does not shift. The self-knowledge side is retrieved and
-// cut SEPARATELY, at selfKnowledgeBudget, and its chunks are APPENDED after the mission chunks,
-// never merged into one candidate set before the cut: that merge-then-cut shape is exactly
-// 24INGEST-P5's crowding defect (appliance documentation taking slots a mission answer needed), and
-// this arc exists in part to avoid reintroducing it at the store boundary.
-func (s *server) queryAwareRetrieve(query string, k int) []knowledge.Chunk {
-	chunks, err := s.store.Load().Retrieve(context.Background(), knowledge.RetrieveQuery{Text: query, TopK: k})
-	if err != nil {
-		log.Printf("scd: queryAwareRetrieve: %v", err)
-		return nil
-	}
-	// Tagged HERE, at the retrieval seam, not derived later from the id (self-knowledge corpus arc,
-	// step 3): this caller only ever reads the mission store here, so every chunk from THIS call IS
-	// a mission chunk.
-	for i := range chunks {
-		chunks[i].Store = storeMission
-	}
+//
+// wideK is how many candidates EACH arm (BM25, dense) retrieves before fusion — the review's "retrieve
+// wide per arm (~75 each), not 5", so FuseRRF finally has two real lists to fuse instead of one arm's
+// output fused with itself. This is unrelated to the funnel's KEPT count (k, the caller's argument,
+// resolved to knowledge.RerankedMax at the one call site, verbs.go's retrieveKnown) — wideK only bounds
+// how much of the corpus is a CANDIDATE for reranking, never how much survives it.
+const wideK = 75
 
+// queryAwareRetrieve is the served retrieval funnel (24RET-P1, docs/01 §7; rewired 24RETR-P3 review §3):
+// BM25 + dense, retrieved wide, fused by FuseRRF, reranked by the interim cross-encoder, trimmed to k —
+// against BOTH stores, each run through the SAME funnel independently and never merged into one candidate
+// set before its own cut (24INGEST-P5's crowding shape: appliance documentation taking slots a mission
+// answer needed). selfKnowledgeBudget's hand-tuned cut is retired (A9): the self-knowledge side now gets
+// the identical wide-retrieve→fuse→rerank→trim treatment the mission side does, at the SAME k, because a
+// reranker deciding what is relevant makes a separately-tuned budget constant unnecessary — the two sides
+// were never given different QUALITY, only a different quantity trial-and-error had converged on for lack
+// of a mechanism to do better.
+func (s *server) queryAwareRetrieve(query string, k int) []knowledge.Chunk {
+	chunks := s.retrieveFunnel(s.store.Load(), query, k, storeMission)
 	if s.selfStore != nil {
-		selfChunks, serr := s.selfStore.Retrieve(context.Background(),
-			knowledge.RetrieveQuery{Text: query, TopK: selfKnowledgeBudget})
-		if serr != nil {
-			// Fail-open for JUST this half: a self-knowledge retrieval error costs appliance
-			// self-knowledge for this ask, not the whole answer — the mission chunks above still
-			// ground whatever they can. Never fabricated either way.
-			log.Printf("scd: queryAwareRetrieve (self-knowledge): %v", serr)
-		} else {
-			for i := range selfChunks {
-				selfChunks[i].Store = storeAppliance
-			}
-			chunks = append(chunks, selfChunks...)
-		}
+		selfChunks := s.retrieveFunnel(s.selfStore, query, k, storeAppliance)
+		chunks = append(chunks, selfChunks...)
 	}
 	return chunks
+}
+
+// retrieveFunnel runs the two-arm funnel against ONE store and tags every returned chunk with which
+// store it came from (self-knowledge corpus arc, step 3) — tagged HERE, at the retrieval seam, not
+// derived later from the id, so a caller can never mix up which store a chunk answers for.
+//
+// FAIL-CLOSED PER ARM, NOT PER CALL: a BM25 error, a dense-embed error, or a dense-retrieve error each
+// degrade to "this arm contributed nothing" (logged), never abort the whole ask — the surviving arm(s)
+// still ground whatever they can, and an ask that would have grounded on BM25 alone before this arc must
+// not start failing now because the NEW arm had a bad moment. RerankAndTrim's own degrade-to-fused-order
+// posture (services/knowledge/rerank.go) is the same principle one stage later.
+func (s *server) retrieveFunnel(store *knowledge.Store, query string, k int, tag string) []knowledge.Chunk {
+	ctx := context.Background()
+
+	bm25Chunks, err := store.Retrieve(ctx, knowledge.RetrieveQuery{Text: query, TopK: wideK})
+	if err != nil {
+		log.Printf("scd: queryAwareRetrieve (bm25, %s): %v", tag, err)
+		bm25Chunks = nil
+	}
+
+	var denseChunks []knowledge.Chunk
+	if s.embedder != nil {
+		queryVec, everr := s.embedder.Embed(ctx, query)
+		if everr != nil {
+			log.Printf("scd: queryAwareRetrieve (embed query, %s): %v", tag, everr)
+		} else if denseChunks, err = store.RetrieveDense(ctx, queryVec, wideK); err != nil {
+			log.Printf("scd: queryAwareRetrieve (dense, %s): %v", tag, err)
+			denseChunks = nil
+		}
+	}
+
+	if len(bm25Chunks) == 0 && len(denseChunks) == 0 {
+		return nil
+	}
+
+	byID := make(map[string]knowledge.Chunk, len(bm25Chunks)+len(denseChunks))
+	bm25Cands := make([]knowledge.Candidate, len(bm25Chunks))
+	for i, c := range bm25Chunks {
+		bm25Cands[i] = knowledge.Candidate{ChunkID: c.ID}
+		byID[c.ID] = c
+	}
+	denseCands := make([]knowledge.Candidate, len(denseChunks))
+	for i, c := range denseChunks {
+		denseCands[i] = knowledge.Candidate{ChunkID: c.ID}
+		byID[c.ID] = c // identical content either arm found it under; last write is a no-op, not a conflict
+	}
+
+	fused := make([]knowledge.Chunk, 0, len(byID))
+	for _, id := range knowledge.FuseRRF(denseCands, bm25Cands) {
+		fused = append(fused, byID[id])
+	}
+
+	// Observability only (26AUG-RET sampled-read measurement, item 3): the reranker scores every
+	// candidate in `fused` one at a time, so ITS length distribution — not kept's — is what the
+	// per-question wall clock actually pays for. Logged, never altered: this line reports what the
+	// funnel above already computed and changes no score, order, or timing of its own.
+	var textBytes, maxTextBytes int
+	for _, c := range fused {
+		n := len(c.RetrievalText)
+		if n == 0 {
+			n = len(c.Text)
+		}
+		textBytes += n
+		if n > maxTextBytes {
+			maxTextBytes = n
+		}
+	}
+	log.Printf("scd: funnel-instrument store=%s bm25=%d dense=%d fused=%d retrieval_text_total_bytes=%d retrieval_text_max_bytes=%d",
+		tag, len(bm25Chunks), len(denseChunks), len(fused), textBytes, maxTextBytes)
+
+	kept, full := knowledge.RerankAndTrimTraced(ctx, query, fused, k)
+	logFunnelTrace(tag, bm25Chunks, denseChunks, fused, full, kept)
+	for i := range kept {
+		kept[i].Store = tag
+	}
+	return kept
+}
+
+// logFunnelTrace is per-candidate chunk-ID + rank instrumentation at every funnel stage (26AUG-RET
+// chunk-identity instrumentation, Dave's DIRECTIVE 2026-08-31 step 0) — score-neutral: it reports ranks
+// the funnel above already produced (bm25Chunks/denseChunks are each already in that arm's own returned
+// order; `full` is RerankAndTrimTraced's own post-score order) and computes nothing that could feed back
+// into ordering or trimming. One line per fused candidate, since the fused set is the union any candidate
+// could reach the generator through — a candidate absent from an arm's own top-wideK simply has no rank
+// there, which is the honest "not in this arm's list" rather than a sentinel that could be mistaken for
+// rank 0.
+func logFunnelTrace(tag string, bm25Chunks, denseChunks, fused []knowledge.Chunk, full []knowledge.ScoredChunk, kept []knowledge.Chunk) {
+	rankOf := func(chunks []knowledge.Chunk) map[string]int {
+		m := make(map[string]int, len(chunks))
+		for i, c := range chunks {
+			m[c.ID] = i + 1
+		}
+		return m
+	}
+	bm25Rank := rankOf(bm25Chunks)
+	denseRank := rankOf(denseChunks)
+	rrfRank := rankOf(fused)
+	keptSet := make(map[string]bool, len(kept))
+	for _, c := range kept {
+		keptSet[c.ID] = true
+	}
+	rankStr := func(m map[string]int, id string) string {
+		if r, ok := m[id]; ok {
+			return strconv.Itoa(r)
+		}
+		return "-"
+	}
+	for i, sc := range full {
+		id := sc.Chunk.ID
+		log.Printf("scd: funnel-trace store=%s chunk=%s bm25_rank=%s dense_rank=%s rrf_rank=%s rerank_rank=%d rerank_score=%.4f kept=%v",
+			tag, id, rankStr(bm25Rank, id), rankStr(denseRank, id), rankStr(rrfRank, id), i+1, sc.Score, keptSet[id])
+	}
 }
 
 // MISSION-ONLY: this is the fallback path used only when e.retrieve is nil (24RET-P1's own bug

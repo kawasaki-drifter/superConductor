@@ -681,10 +681,19 @@ var entityStopwords = []string{
 // beyond the word's own first letter (`ModelProvider`, `router.New`) is trusted unconditionally; an
 // ordinary Title-case word is trusted only once cleared against entityStopwords, so a pronoun or
 // sentence-initial capital extracts nothing.
+//
+// POSSESSIVE 's IS STRIPPED BEFORE CLASSIFICATION (26AUG-RET W3 sample regression, Dave's DIRECTIVE
+// 2026-08-30 step 3a): the guard checks token-for-token substring containment of a CLAIM entity in the
+// CHUNK text, but "UK's" and "UK" are the same entity under two surface forms — a claim phrasing it as
+// a possessive ("The UK's Joint Personnel Recovery Centre") against a chunk that never uses that exact
+// possessive form ("the UK hub") failed this guard even though "UK" is plainly present, measured on
+// `jcn321-1` (24RETR-P3 W3 sample). Stripping only the possessive suffix, only from the entity token
+// itself, changes no other extraction rule and widens no other match.
 func extractEntityWords(claim string) []string {
 	var out []string
 	for _, w := range strings.Fields(claim) {
 		core := strings.Trim(w, "*`'\"(),.;:!?")
+		core = stripPossessive(core)
 		if core == "" || !hasUpperLetter(core) {
 			continue
 		}
@@ -697,6 +706,28 @@ func extractEntityWords(claim string) []string {
 		}
 	}
 	return out
+}
+
+// stripPossessive removes a trailing possessive from an entity token — "UK's" -> "UK", "China's" ->
+// "China", and a PLURAL possessive's bare trailing apostrophe: "Marines'" -> "Marines", "Committees'"
+// -> "Committees" (26AUG-RET, Dave's DIRECTIVE 2026-08-31 step 2a: the singular-possessive "'s" fix
+// alone left this second spelling of the identical bug — same guard, same mechanism, only the token
+// shape differs — measured via the enumerated sibling-gap probe). Checked in this order because "'s" is
+// the more specific case: a token ending in "s'" (no letter after the apostrophe) falls through to the
+// bare-apostrophe branch, not the "'s" one. Bare trailing "s" with NO apostrophe at all (ordinary
+// plural, "Regiments") is left untouched — stripping fires only when an apostrophe is actually there.
+func stripPossessive(s string) string {
+	for _, suffix := range []string{"'s", "’s"} {
+		if strings.HasSuffix(s, suffix) {
+			return s[:len(s)-len(suffix)]
+		}
+	}
+	for _, suffix := range []string{"'", "’"} {
+		if strings.HasSuffix(s, suffix) {
+			return s[:len(s)-len(suffix)]
+		}
+	}
+	return s
 }
 
 func hasUpperLetter(s string) bool {

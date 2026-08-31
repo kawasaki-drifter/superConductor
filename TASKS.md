@@ -6059,3 +6059,50 @@ were read during this effort. The rank-7 Go-version case was measured personally
 lexical crowding to be fixed with a stopword list. The question never asked was why there was only
 one retrieval arm. Findings downstream of it are real and the work stands — but the sequencing was
 wrong, and the harness exists precisely so that judgement is not what decides such things next time.
+
+---
+
+## NOT STARTED — `entityGuard`'s entity normaliser: rework (scheduled, not scoped)
+
+**Status: scheduled after the verifier eval settles (`eval/goldset/verifier/`). Do not start this
+before that harness exists and the MiniCheck-class swap has run against it — a normaliser change
+and a verifier-model swap both touch what gets certified as `measured`, and stacking them
+unmeasured repeats exactly the mistake `24RETR-P3` found in the retrieval funnel.**
+
+**Origin:** 26AUG-RET W3 sample regression (2026-08-30/31). Fixed *in this pass* (fenced,
+before/after measured on the 55-sample per Dave's DIRECTIVE): `extractEntityWords`
+(`api/grounding/support.go`) didn't strip a possessive suffix from a claim's entity token before
+checking whether it's present in the chunk — `"UK's"` failed a literal match against a chunk that
+plainly said `"UK"`. Both spellings of the bug are now fixed (`'s`/`’s`, and the bare trailing
+apostrophe on an already-plural possessive: `"Marines'"`, `"Committees'"`).
+
+**What's NOT fixed, enumerated and empirically confirmed, not fixed this pass:**
+
+| gap | example | confirmed |
+|---|---|---|
+| Plural vs singular (no possessive) | claim `"Regiments"` vs chunk `"Regiment"` | fails — no stemming |
+| Hyphenation / spacing | claim `"Anglo-American"` vs chunk `"Anglo American"` | fails — no hyphen/space normalization |
+| **Acronym ↔ expansion (priority item)** | claim `"ISC"` vs chunk `"Intelligence and Security Committee"` | fails — no mapping exists anywhere in this guard; this is `isc-russia-1`'s own mechanism (see `eval/goldset/verifier/cases.json` — that case must still REJECT once this mapping exists, since its correct rejection there is about ADDED, unsupported attribution content, not about the acronym itself) |
+| Sentence-initial Title-case false entity (side observation) | `"Three Regiments deployed."` extracts `"Three"` as a spurious entity (not in `entityStopwords`) | confirmed; not a possessive/plural/hyphen/acronym gap, but the same mechanism family |
+
+Case was checked and is NOT a gap: the containment check is already case-insensitive
+(`entityGuard` lowercases both sides). A fully-lowercase claim word simply never gets extracted as
+a candidate entity at all (extraction requires *some* capital) — a different, intentional
+mechanism, not a matching defect.
+
+**Patch-vs-rework: REWORK.** Four independent normalization gaps (plural, hyphenation, acronym,
+plus the two possessive spellings already fixed) hitting the same narrow token-matching heuristic
+at once is the same "authoring-rule-vs-generated-class" shape this engagement's grammar-axis
+findings (case, negation-parity, frame-position) have hit before: patching each surface form as it
+turns up in a gold question reproduces the finding one round later on the next unlisted form. A
+reworked entity normaliser should treat these as ONE class problem (surface-form equivalence
+between a claim's entity mention and the chunk's), not four separate string-trim special cases.
+
+**Priority within the rework:** acronym↔expansion is the highest-value item — it's the mechanism
+behind a real measured failure (`isc-russia-1`'s flip), not just a hypothetical probe case, and the
+UK national-security corpus this box serves is dense with acronyms restated near their expansions.
+
+**Constraint carried from the fenced fix's own doc comment:** any acronym mapping must not become a
+backdoor for a claim to assert sourcing/attribution content ("cited by the X report") that the
+specific passage doesn't contain — `eval/goldset/verifier/cases.json`'s `isc-russia-1` case is the
+regression test for exactly that failure mode, and it must keep rejecting after this rework lands.

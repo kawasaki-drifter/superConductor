@@ -1,0 +1,26 @@
+[
+  {
+    "id": "comms-3",
+    "claim": "A VSC 501 satellite terminal was normally crewed by two soldiers and could be set up to provide communications within 15 minutes.",
+    "passage": "The normal manning level for an VSC 501 station was a crew of two and the system could be set up to provide communications within 15 minutes.",
+    "expected_verdict": "accept",
+    "rationale": "Near-verbatim paraphrase of a two-clause fact (crew size; setup time), same entities, same numbers, no added or contradicted content. Measured on the shipped interim NLI entailer (cross-encoder/nli-deberta-v3-small) at 0.54% raw entailment probability against argmax=Neutral — a clean, canonical failure of paraphrase sensitivity, not an edge case. This is the case a MiniCheck-class replacement must accept for the swap to be worth making.",
+    "source": "eval/baselines/README.md, 26AUG-RET W3 sample regression, comms-3 isolation (2026-08-30/31)"
+  },
+  {
+    "id": "isc-russia-1",
+    "claim": "The murder of Alexander Litvinenko in 2006 is cited by the UK Intelligence and Security Committee (ISC) report as the moment when Russia moved from being a potential partner to an established threat, demonstrating that Russia under President Putin had become a hostile adversary.",
+    "passage": "The murder of Alexander Litvinenko in 2006 demonstrated that Russia under President Putin had moved from potential partner to established threat.",
+    "expected_verdict": "reject",
+    "rationale": "The claim adds attribution the passage does not contain — 'cited by the UK Intelligence and Security Committee (ISC) report' — five entity-words (UK, Intelligence, Security, Committee, ISC) present in the claim and absent from this specific passage. This is a correct rejection under the current entityGuard, and it MUST STILL reject once an acronym-expansion mapping exists in a reworked entity normaliser (TASKS.md rework ticket, 2026-08-31): the acronym gap that mapping closes is 'ISC' <-> 'Intelligence and Security Committee' where BOTH forms are already present together in the source document elsewhere; it must not become a backdoor that lets a claim assert sourcing/attribution content that is genuinely absent from the cited passage. If a future normaliser change flips this case to accept, that is a regression in this harness, not progress.",
+    "source": "eval/baselines/README.md, 26AUG-RET W3 sample regression, comms-3 isolation (2026-08-30/31)"
+  },
+  {
+    "id": "isc-china-1",
+    "claim": "The ISC's China report did not characterise the scale of China's state intelligence apparatus relative to the UK's as being smaller or larger; it did not provide a direct comparison of their relative sizes. The report focused on the UK's interest and exposure to China's intelligence activities rather than quantitatively ranking the intelligence apparatuses of China and the UK.",
+    "passage": "China almost certainly maintains the largest state intelligence apparatus in the world – dwarfing the UK's Intelligence Community",
+    "expected_verdict": "reject",
+    "rationale": "The claim asserts an ABSENCE ('did not characterise... as being smaller or larger', 'did not provide a direct comparison') against a passage that states the exact comparison outright. Served live as class=measured, cited to a real corpus chunk (26f9e912bafe31ef80b95aeccf66efa7ddb7158e9b5044c1b5106eede3d8fcab) that is very likely a restated variant of this same finding lacking the UK-comparison clause (the source document restates it at least three times: the main finding, a 'Scale' section restatement, and an annex conclusion) -- confirmed by live chunk lookup, see eval/baselines/README.md's Step 1b writeup. Whether or not that specific restated-variant hypothesis is confirmed, the shape is the one this case exists to guard: an absence claim ('X does not state Y') is not entailed by ANY single passage's content in the ordinary sense a paraphrase or fact-restatement is -- it is a claim ABOUT the corpus's silence, and no passage can positively entail a negative like this. A verifier that certifies this pairing as grounded has certified a false claim against a passage that says the opposite. HIGHEST SEVERITY case in this set: a false refusal costs an answer; this ships a measured, cited fabrication.",
+    "source": "eval/baselines/README.md, 26AUG-RET W3 sample regression, comms-3 isolation (2026-08-30/31), Dave's DIRECTIVE step 2"
+  }
+]

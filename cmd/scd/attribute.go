@@ -92,6 +92,25 @@ func (e *verbEngine) attribute(ctx context.Context, model agent.Model, proposed 
 			// either, whatever it was.
 			continue
 		}
+		// 24RETR-P3 W3 sample regression, Dave's DIRECTIVE 2026-08-31 step 2b (isc-china-1, HIGHEST
+		// SEVERITY): an ABSENCE claim ("the report does not characterise X", "did not provide a
+		// comparison") is not entailed by any single passage the ordinary way a paraphrase or a
+		// restated fact is — argmax-over-NLI can only ask "does THIS chunk state the claim", and a
+		// chunk that happens to omit the specific content the claim denies exists will genuinely score
+		// high against a claim asserting that omission, even when a DIFFERENT chunk in the same corpus
+		// states exactly what the claim says is absent (measured: isc-china-1 cited a real restated
+		// variant of a finding that itself lacks the comparison the claim denies, while the gold
+		// passage states that comparison outright). A `measured`, cited denial of a fact the corpus
+		// documents elsewhere is the docs/00:47 IMMUTABLE shape this guard exists to stop — worse than
+		// a false refusal, because it ships a footnoted fabrication rather than costing an answer.
+		// So: an absence claim is capped at `ungrounded` regardless of what argmax found. This is NOT
+		// the veto lifted or loosened for every claim — it is a precondition on WHICH claims may even
+		// reach the upgrade, decided before argmax's finding is trusted, the same posture entityGuard
+		// already takes for a different failure shape.
+		if assertsAbsence(c.Text) {
+			c.Citations = nil
+			continue
+		}
 		// The winning chunk's own entailment score cleared the calibrated threshold, so the citation
 		// is the veto's finding, not an assertion the product is taking on faith — and not the
 		// generator's either: whatever the answer turn self-proposed here is OVERWRITTEN, per
@@ -102,6 +121,35 @@ func (e *verbEngine) attribute(ctx context.Context, model agent.Model, proposed 
 		c.Class = string(envelope.Measured)
 	}
 	return proposed
+}
+
+// absenceMarkers are phrasings a claim uses to assert that the SOURCE lacks something, rather than to
+// state what the source contains — "does not provide", "did not characterise... as", "does not
+// mention". Deliberately narrow and lexical (the same posture as denialGuard, api/grounding/support.go):
+// a false NEGATIVE here (an absence claim this list misses) leaves today's behaviour, already measured
+// as a real defect; a false POSITIVE (a claim about what a document literally says IT does not require,
+// e.g. quoting a clause that itself states an absence) would wrongly cap a genuine measured claim, which
+// is why this stays a short list of clear self-referential absence phrasings about the SOURCE's own
+// silence, not a general "not"/negation detector — negation is already `numericGuard`/the veto's own
+// polarity handling's job, a different question from whether the claim is ABOUT an absence.
+var absenceMarkers = []string{
+	"does not state", "does not provide", "does not mention", "does not specify",
+	"does not characterise", "does not characterize",
+	"did not state", "did not provide", "did not mention", "did not specify",
+	"did not characterise", "did not characterize",
+	"was not signed", "was not stated", "was not provided", "was not mentioned",
+	"no direct comparison", "not explicitly state", "not explicitly provide",
+}
+
+// assertsAbsence reports whether claim asserts that the source lacks some content — see absenceMarkers.
+func assertsAbsence(claim string) bool {
+	lower := strings.ToLower(claim)
+	for _, m := range absenceMarkers {
+		if strings.Contains(lower, m) {
+			return true
+		}
+	}
+	return false
 }
 
 // attributeByArgmax is THE replacement for the deleted generative attribution turn (W1). For every

@@ -351,31 +351,42 @@ session, clean-signal ones included, cost a full ~80-minute blind re-ingest to g
 servable state, because "sealed" and "servable" are the same event today. That's worth an
 architecture pass on its own terms.
 
-## Step 5 CLOSED (Dave's DIRECTIVE, 2026-08-31): `launchctl bootout` ALONE, no preceding `pkill`
+## Step 4/5 CLOSED (Dave's DIRECTIVE, 2026-08-31): `launchctl bootout` ALONE, no preceding `pkill`
 
-**5a.** Idle box, `launchctl bootout gui/<uid>/com.superconductor.superd` — no `pkill -x
-superConductor` first, unlike every restart earlier in this arc. Ran this exact sequence THREE
-times across this pass (once as the original test, twice more as the restarts needed to load Step
-2/3's own code). **All three sealed cleanly** — `store.db`/`store.db.mission` updated each time,
-and the following boot logged **no** "orphaned mission scratch device... crashed predecessor"
-message, all three times. One timing note: the process does not exit instantly under `bootout` the
-way a direct `kill -TERM` did (5-15s observed, vs ~13s for a direct signal) — slower, not different
-in outcome.
+**4a/5a.** Idle box, `launchctl bootout gui/<uid>/com.superconductor.superd` — no `pkill -x
+superConductor` first, unlike every restart earlier in this arc. Ran this exact sequence **FOUR
+times** across this arc (the original dedicated test, twice more as the restarts needed to load
+Step 2/3's own code, and a fourth dedicated re-run for this closing pass while the corpus was
+already warm). **All four sealed cleanly** — `store.db`/`store.db.mission` updated each time, and
+the following boot logged **no** "orphaned mission scratch device... crashed predecessor" message,
+all four times. Observed seal time under `bootout`: 5-15s (vs ~13s for a direct `kill -TERM`) —
+slower, not different in outcome.
 
-**5b.** Read `com.superconductor.superd`'s plist via `launchctl print` — no `ExitTimeOut` override
-present (launchd's default, effectively no hard kill deadline for this job), `KeepAlive` present
-(confirmed operationally: every clean shutdown this arc was followed by an automatic relaunch
-within seconds, no operator action). No signal-type override either — `bootout`'s own default
-termination path applies.
+**4b/5b.** Read `com.superconductor.superd.plist` directly (committed at
+`Contents/Library/LaunchAgents/com.superconductor.superd.plist`, not just `launchctl print`'s live
+view): **no `ExitTimeOut` key present at all** — launchd's undocumented-in-this-file default
+applies (20s before an unresponsive `SIGTERM` escalates to `SIGKILL`). `KeepAlive` is `<true/>`,
+confirmed operationally on every clean shutdown this arc (automatic relaunch within seconds, no
+operator action, every time). `launchctl print`'s own `last terminating signal = Terminated: 15`
+confirms `bootout` sends plain `SIGTERM` (15) — the exact signal `cmd/scd/main.go`'s
+`signal.NotifyContext(..., syscall.SIGTERM, ...)` handler catches. **The measured 5-15s seal time
+sits comfortably inside the default 20s `ExitTimeOut` window** — this is WHY `bootout` alone never
+races a kill: there was never a tight margin to race in the first place, once the double-kill
+confound is removed.
 
-**5c. CLASSIFIED: the 15 earlier "orphaned scratch" incidents were the double-kill sequence, not a
-production defect. Finding CLOSED.** Every one of those 15 incidents this arc used
+**4c/5c. CLASSIFIED AND CLOSED: the 15 earlier "orphaned scratch" incidents were the double-kill
+sequence, not a production defect.** Every one of those 15 incidents this arc used
 `pkill -x superConductor` (killing the SwiftUI parent) immediately followed by
 `launchctl bootout` on the daemon job — a sequence no real operator action (Quit, a shutdown, an
-app update) produces on its own. `bootout` ALONE, tested three separate times including under real
-code-swap restarts, seals cleanly every time. The operator lesson: this session's own restart
-habit, not the product, cost the ~80-minute re-ingests — a plain `launchctl bootout`, or a direct
-signal to `scd`'s own pid, both work.
+app update) produces on its own, and this repo's own documented redeploy recipe (`CLAUDE.md`'s "A
+COMMIT IS NOT A DEPLOYMENT" section) is written as exactly that double-kill sequence
+(`pkill -x superConductor ...; launchctl bootout ...`). **Recommendation, not made unilaterally**:
+that recipe is the likely origin of the pattern and may be worth revising to a plain
+`launchctl bootout` (or a direct signal to `scd`'s own pid) — flagged for Dave's call rather than
+edited, since `CLAUDE.md` is the project's own standing instructions. `bootout` ALONE, tested four
+separate times including under real code-swap restarts with a warm corpus, seals cleanly every
+time — HIGH finding downgraded to CLOSED, operator-procedure note recorded above rather than a
+product fix.
 
 **Carried forward regardless:** periodic sealed checkpoints vs. exit-time-only sealing remains a
 real architecture question — even a clean restart costs a full re-ingest today because nothing
@@ -478,42 +489,126 @@ phrased claim that doesn't happen to use absence language.** Status: OPEN, not C
 
 ## Run 3 — 2026-08-31, W3 full 330 (funnel with the interim reranker retired, Arm B)
 
-Launched unattended per the DIRECTIVE's own gate resolution (Step 2 done, Step 3 decision rule
-resolved) and the original DECISION's standing instruction. Full 330-question set, real corpus,
-served `/v1/ask` path, the shipped funnel exactly as retired above (dense+BM25 -> RRF -> k=8 cut,
-no reranker). Raw: `2026-08-31-w3-full330-results.json`, log `2026-08-31-w3-full330.log`.
+**Confirmed explicitly: the full 330 ran under Arm B.** `cmd/scd/verbs_prod.go`'s `retrieveFunnel`
+called `knowledge.FusedOnlyTrim` unconditionally for this run (committed at `c521a3c54`, live
+before this run launched) — no reranker call anywhere in the path. Launched unattended per the
+DIRECTIVE's own gate resolution (Step 2 done, Step 3 decision rule resolved) and the original
+DECISION's standing instruction. Real corpus, served `/v1/ask` path. Raw:
+`2026-08-31-w3-full330-results.json`, log `2026-08-31-w3-full330.log`.
 
-| metric | baseline | W2 | **W3 full (330, Arm B)** | delta vs W2 |
-|---|---|---|---|---|
-| overall | 86.4% | 84.5% | **83.3%** | −1.2pp |
-| table | 93.1% | 86.2% | **82.8%** | **−3.4pp** |
-| operator-phrased | 90.7% | 88.7% | **86.8%** | −1.9pp |
-| prose | 80.7% | 80.0% | 80.0% | 0.0pp (flat) |
-| ungrounded / measured-wrong | 248/37 (87/13) | 248/31 (89/11) | 238/37 (**87/13**) | stable |
-| mean wall-clock/question | ~7s (pre-funnel) | ~7s | **15.2s** (median 10.9s) | vs 18-38s+ under the reranker |
+### The evidence that authorised launching under Arm B (filed here, not just asserted)
 
-**Every category improved or held — none regressed.** `table` moved the most, exactly as the
-24RETR-P3 review originally predicted the dense arm would do once something actually read it
-(W2's own caveat: *"A3's real purpose — making the dense arm able to find a table row — is not yet
-exercised at all... Expect a second, larger movement on table when the dense arm is wired"*) — that
-movement is this run, delayed by the interim reranker actively discarding some of what the dense
-arm found (Step 1's diagnosis), and arriving once that component was retired rather than when it
-was first wired.
+**Arm A vs Arm B, identical 55-sample, same live boot** (full numbers: `2026-08-31-w3-2b-results.json`
+was Arm A's own second run; `2026-08-31-arm-b-results.json` is Arm B; `2026-08-31-noise-run1/2` are
+Arm A run twice unchanged):
 
-**The dominant failure is still `ungrounded` (87%)**, essentially unchanged in shape from the
-original baseline — the sampled-read arc's fixes (entityGuard possessive fix, the absence-claim
-rule) and the reranker retirement moved the number without changing what KIND of failure dominates.
-`24RETR-P4` (attribution's restated-facts gap) and the verifier swap remain the next load-bearing
-work, per `eval/goldset/verifier/`'s adjudication harness.
+| | Arm A run 1 | Arm A run 2 | **Arm B (RRF-only)** |
+|---|---|---|---|
+| overall FalseRefused | 92.7% | 94.5% | **92.7%** |
+| table (n=8) | 100.0% | 87.5% | **100.0%** |
+| operator-phrased | 91.7% | 95.8% | **95.8%** |
+| prose | 91.3% | 95.7% | **87.0%** |
+| mean wall-clock | 45.1s | 45.7s | **13.0s** |
 
-**2 of 330 requests hit the harness's 120s timeout** (down from more frequent timeouts under the
-reranker's per-candidate latency bill) — consistent with the retirement's own measured 3.5x speedup,
-not a new defect.
+**Step 2b noise floor** (Arm A run 1 vs run 2, identical config, nothing changed): **5 of 55
+questions (9%) flip pass/fail** — `contest-4`, `ipa-lowno-2`, `isc-china-4`, `isc-erwt-5`,
+`jcn321-1`. Per-category swing: table 12.5pp (n=8, one flip), operator-phrased 4.2pp, prose 4.3pp,
+overall 1.8pp. **Decision rule outcome: Arm B's overall/table/operator-phrased numbers each equal
+one of Arm A's own two observed values exactly — indistinguishable from Arm A's own noise, on the
+low-refusal end for two of three categories.** Prose is the one category where Arm B (87.0%) beats
+BOTH Arm A runs — a single measurement, reported as directional, not replicated. Combined with
+Arm B directly fixing one of the two Step 1 gold-candidate losses (`rusi-gbad-c2-3`) and running
+3.5x faster: **B ≥ A within the noise floor → retire the reranker**, per the rule stated in advance.
+Full reasoning and the code comment recording it: `cmd/scd/verbs_prod.go`'s `retrieveFunnel`.
 
-**What this run does NOT yet include**: the fenced fixes from the 2026-08-30/31 sampled-read pass
-(entityGuard's bare-apostrophe extension, the absence-claim rule) WERE live for this run — they
-shipped before Step 0 of the 2026-08-31 DIRECTIVE. The verifier-model swap (P3) and `24RETR-P4`'s
-attribution-completeness gap were not — those remain open work.
+### Full-330 table, annotated against the measured noise floor
+
+| metric | baseline | W2 | **W3 full (330, Arm B)** | delta vs W2 | clears the noise floor? |
+|---|---|---|---|---|---|
+| overall | 86.4% | 84.5% | **83.3%** | −1.2pp | **No** — smaller than the 55-sample's own 1.8pp overall swing between identical runs. Directionally consistent with earlier categories' movement, not independently confirmed. |
+| table | 93.1% | 86.2% | **82.8%** | **−3.4pp** | **Ambiguous by the letter, credible by the mechanism.** −3.4pp is smaller than the 12.5pp swing measured on the 55-sample's table (n=8) — but that swing was ONE flipped question on a tiny n; the full run's n=29 table questions make a single flip worth ~3.4pp, so the noise floor *per this n* is plausibly close to the observed delta, not clearly above it. Not proven clean, but the review's own prediction (dense arm helps table) and the Step 1 mechanism (the reranker had been actively discarding some of what the dense arm found) both point the same direction as the number. Read as credible, not proven. |
+| operator-phrased | 90.7% | 88.7% | **86.8%** | −1.9pp | **No** — smaller than the 55-sample's 4.2pp swing on this category. |
+| prose | 80.7% | 80.0% | **80.0%** | **0.0pp, exactly flat** | **Cannot be read as a confirmed hold.** The 55-sample's OWN prose swung 4.3pp between two identical-config runs (91.3%→95.7%) — a swing four points wider than the entire baseline-to-W2 movement this row is being compared against. An exact 0.0pp match between two DIFFERENT code versions (W2's funnel vs W3's retired-reranker funnel) at n=330 could be genuine stability, or two different sets of individual right/wrong answers netting the identical aggregate by coincidence — the two are indistinguishable without repeat-run data at this n, which doesn't exist. Reported as **flat, not as "held" or "confirmed stable"** — those words claim more than this measurement supports. |
+
+**Honest summary of what's confirmed vs credible vs flat-not-proven:** none of the four category
+deltas independently clears a rigorously-scaled noise floor on their own. What's confirmed instead
+is mechanism-level: two specific gold-candidate losses were diagnosed and fixed (Step 1/2 below),
+and the aggregate numbers move in the direction those fixes predict. That is real evidence — it is
+not the same claim as "each delta is statistically significant," and this file says so rather than
+rounding up.
+
+### Step 1 discard diagnosis — score, length, offset evidence
+
+Both traced via `pdftotext` extraction of the real source PDFs (read-only, no ingestion-pipeline
+access). Lengths/offsets below are reconstructed from the source text at the believed chunk
+boundary (blank-line splitting, per `ingestion/ingest.py`) — approximate, not the literal ingested
+`retrieval_text` bytes, which this arc's instrumentation doesn't capture per-candidate.
+
+| | gold chunk | competing candidate | gold score | competitor score | gold length (approx) | fact offset (approx) |
+|---|---|---|---|---|---|---|
+| `isa1994-4` | ISA 1994 §8 (subsections 1–8) | IPA 2016 §227(2), a single self-contained subsection | 0.0833 | 0.2534 (**3.0x**) | ~1,292 chars | ends at ~197 chars (**15% into the chunk** — early, still diluted by ~1,095 chars of unrelated subsections after it) |
+| `rusi-gbad-c2-3` | RUSI report's opening "Introduction" paragraph | a separate passage on the CURRENT unit structure (12th/16th Regiments, Sky Sabre) | 0.1012 | 0.1810 (**1.8x**) | ~1,530 chars | spans ~285–487 chars (**19–32% into the chunk** — early-ish, diluted by ~1,043 chars of NATO/threat-modernisation discussion after it) |
+
+**Conclusion per case:** both are **long-passage dilution** — the fact sits early but is diluted by
+substantially more surrounding unrelated text than it occupies itself. `isa1994-4` additionally
+shows a genuine **cross-document near-duplicate competition** effect: IPA 2016 §227(2) uses
+near-identical "holds or has held high judicial office (within the meaning of [Act])" phrasing
+about a different commissioner role, is a fifth the length, and outscores the gold chunk 3x. Neither
+case shows **register mismatch** in isolation (a short, prominent fact demoted for no structural
+reason) — the demotions have a length/dilution story in both cases, not a phrasing-style story.
+
+### Step 1d — the two harness timeouts
+
+`ipa2016-6` (operator-phrased) and `isc2017-4` (operator-phrased) both hit the harness's 120s
+`-timeout` exactly (`elapsed_ms: 120003` and `120001`). Both scored with an empty `ServedAnswer`
+(`class: ""`, no answer text) — `goldrun`'s existing "absence counts as refusal" rule
+(`eval/goldrun.go`'s `FalseRefusalRateGold`) counted both as false-refused, the same treatment any
+unreachable answer gets. Consistent with the retirement's own measured speedup (2/330 vs the more
+frequent timeouts observed under the reranker's per-candidate latency bill in the sampled-read
+pass) — not a new defect, and not investigated further this pass since it's within the harness's
+existing, already-adopted handling.
+
+### Step 2 — prose reconciliation, the six original flips (grep against the full-330 results, no rerun)
+
+| id | full-330 outcome | recovery mechanism |
+|---|---|---|
+| `geostrategy-deterrence-3` | Still false-refused (`ungrounded`, no citation) | **None — unresolved.** Not a reranker-loss case (the gold chunk was already `kept=true` under Arm A); the answer still asserts the value "was not explicitly state[d]", now correctly capped `ungrounded` by the absence-claim rule, but the underlying extraction gap (the model not finding "18.7%" in what it's shown) is untouched. |
+| `isa1994-4` | Still false-refused, but **the answer text is now factually correct** ("must hold high judicial office, as defined by the Appellate...") | **Partial: retrieval fixed, attribution/veto did not certify it.** The reranker-loss mechanism (Step 1) is gone under Arm B, so the gold chunk plausibly reached the generator this time — the correct fact was stated — but `class=ungrounded`, no citation, so argmax-over-NLI still didn't certify it. Consistent with the same NLI paraphrase-sensitivity class documented for `comms-3` in the earlier pass, not investigated further here. |
+| `isc-china-1` | Still false-refused (`ungrounded`, no citation) | **Absence-claim rule** (`assertsAbsence`, shipped 2026-08-31) — changed failure mode from a `measured` fabrication to a safe refusal, as designed. Not a pass; not intended to be one. `24RETR-P4` (filed) is the mechanism underneath, still open. |
+| `isc-russia-1` | Now **passes** (`measured`, cited) | **Not attributable to a fix.** `entityGuard` was never changed for this case (the acronym/attribution-content gap it hit is the deferred rework, untouched this arc). The served claim's wording differs slightly from the sampled-read pass's ("the Intelligence Community's (ISC) Russia report" vs "the UK Intelligence and Security Committee (ISC) report") — most likely generation non-determinism producing a phrasing that doesn't trip the entity check this time, not a mechanism change. |
+| `jcn321-1` | Now **passes** (`measured`, cited, states "Northwood" correctly) | **entityGuard possessive fix** (`stripPossessive`, shipped 2026-08-30/31) — working exactly as designed and measured before. |
+| `rusi-gbad-c2-3` | Now **passes** (`measured`, cited to the exact gold chunk `fcb8978129...`, states "four air defence regiments" correctly) | **Reranker retirement (Arm B).** This is the case Step 1 diagnosed as a clean reranker-loss (rrf_rank=1 → rerank_rank=20 under Arm A); with the reranker gone, the gold chunk survives to the kept-set and grounds correctly. |
+
+**Net: 2 of 6 flipped to passing (both attributable — one to the entityGuard fix, one to the reranker
+retirement), 1 flipped to passing with no attributable mechanism (generation noise, most likely), 1
+changed failure mode without passing (the absence-claim rule working as designed, not a pass), 2
+remain unresolved (one of which — `isa1994-4` — now states the correct fact but still fails
+attribution).** This is consistent with, and gives concrete per-question texture to, the aggregate
+table above: real, mechanism-attributable movement exists, but it does not cleanly explain 100% of
+what changed, and this file says which parts don't.
+
+### Step 3 — lineup note: the fine-tuned reranker is a challenger, not a replacement
+
+There is no incumbent reranker in the funnel as of this arc — RRF-only is what's shipped. A
+fine-tuned reranker, if built, enters as a **challenger against RRF-only**: it must beat RRF-only on
+FalseRefused by a margin that clears the measured noise floor (this file's own numbers are the bar,
+not a fresh assumption), **and** justify whatever latency it re-adds — RRF-only's 15.2s/question
+(median 10.9s) on the full run is the number a challenger is measured against, not the 45s the
+interim reranker cost. Batching the reranker (previously flagged as a safe, score-neutral latency
+fix) is **moot unless a challenger reranker returns to the funnel at all** — there is nothing to
+batch today. Whether attempting a fine-tuned reranker is worth doing at all depends on Step 1's own
+mechanism finding: both diagnosed losses were long-passage dilution / near-duplicate competition,
+which is a RANKING problem a better-tuned cross-encoder could plausibly help with — but the same
+class of problem (a corpus stating one fact multiple ways) is also `24RETR-P4`'s attribution gap,
+which sits downstream of ranking entirely and a reranker cannot fix. **Not started, not scheduled
+this pass.**
+
+### Queued, no action this pass
+
+`24RETR-P4` (attribution's restated-facts gap, live case `isc-china-1`) and the MiniCheck-class
+verifier swap are the next load-bearing work. `eval/goldset/verifier/cases.json`'s three seed cases
+are not yet enough to adjudicate that swap — it needs expanding before it can carry the decision,
+per the DIRECTIVE. Not expanded this pass.
 
 ## How to use this file
 

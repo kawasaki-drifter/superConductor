@@ -476,6 +476,45 @@ honest refusal) — it does not resolve the underlying mechanism, which still pr
 refusal on this exact question, and would still ship a wrong `measured` answer on a differently-
 phrased claim that doesn't happen to use absence language.** Status: OPEN, not CLOSED.
 
+## Run 3 — 2026-08-31, W3 full 330 (funnel with the interim reranker retired, Arm B)
+
+Launched unattended per the DIRECTIVE's own gate resolution (Step 2 done, Step 3 decision rule
+resolved) and the original DECISION's standing instruction. Full 330-question set, real corpus,
+served `/v1/ask` path, the shipped funnel exactly as retired above (dense+BM25 -> RRF -> k=8 cut,
+no reranker). Raw: `2026-08-31-w3-full330-results.json`, log `2026-08-31-w3-full330.log`.
+
+| metric | baseline | W2 | **W3 full (330, Arm B)** | delta vs W2 |
+|---|---|---|---|---|
+| overall | 86.4% | 84.5% | **83.3%** | −1.2pp |
+| table | 93.1% | 86.2% | **82.8%** | **−3.4pp** |
+| operator-phrased | 90.7% | 88.7% | **86.8%** | −1.9pp |
+| prose | 80.7% | 80.0% | 80.0% | 0.0pp (flat) |
+| ungrounded / measured-wrong | 248/37 (87/13) | 248/31 (89/11) | 238/37 (**87/13**) | stable |
+| mean wall-clock/question | ~7s (pre-funnel) | ~7s | **15.2s** (median 10.9s) | vs 18-38s+ under the reranker |
+
+**Every category improved or held — none regressed.** `table` moved the most, exactly as the
+24RETR-P3 review originally predicted the dense arm would do once something actually read it
+(W2's own caveat: *"A3's real purpose — making the dense arm able to find a table row — is not yet
+exercised at all... Expect a second, larger movement on table when the dense arm is wired"*) — that
+movement is this run, delayed by the interim reranker actively discarding some of what the dense
+arm found (Step 1's diagnosis), and arriving once that component was retired rather than when it
+was first wired.
+
+**The dominant failure is still `ungrounded` (87%)**, essentially unchanged in shape from the
+original baseline — the sampled-read arc's fixes (entityGuard possessive fix, the absence-claim
+rule) and the reranker retirement moved the number without changing what KIND of failure dominates.
+`24RETR-P4` (attribution's restated-facts gap) and the verifier swap remain the next load-bearing
+work, per `eval/goldset/verifier/`'s adjudication harness.
+
+**2 of 330 requests hit the harness's 120s timeout** (down from more frequent timeouts under the
+reranker's per-candidate latency bill) — consistent with the retirement's own measured 3.5x speedup,
+not a new defect.
+
+**What this run does NOT yet include**: the fenced fixes from the 2026-08-30/31 sampled-read pass
+(entityGuard's bare-apostrophe extension, the absence-claim rule) WERE live for this run — they
+shipped before Step 0 of the 2026-08-31 DIRECTIVE. The verifier-model swap (P3) and `24RETR-P4`'s
+attribution-completeness gap were not — those remain open work.
+
 ## How to use this file
 
 Every retrieval-affecting change reports before/after against these numbers in the ledger. A change

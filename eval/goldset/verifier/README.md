@@ -47,3 +47,22 @@ No runner exists yet — add one (mirroring `eval/cmd/goldrun`'s shape: load `ca
 verifier under test on each `(passage, claim)` pair, compare to `expected_verdict`, report
 mismatches) when there is a verifier to run it against. Until then this file is the specification,
 not just a fixture.
+
+## Sibling harness: `eval/goldset/attribution/`
+
+`isc-china-1` also appears in `eval/goldset/attribution/`'s set, adjudicating a DIFFERENT question
+about the same measured case: this file asks "does a verifier accept or reject THIS
+(claim, passage) pair" (a binary check on one candidate); `attribution/` asks "given several
+admitted candidates, does attribution prefer the right/most-complete one" (a preference-among-
+candidates check `24RETR-P4` names). Both are genuinely needed — a verifier swap that fixes
+paraphrase-scoring (this file's `comms-3`) does not, on its own, fix attribution's inability to
+prefer a complete restatement over a partial one (`attribution/`'s question), and vice versa. See
+`eval/goldset/attribution/README.md` for that harness.
+
+## Next arc, and how this set gates it
+
+Per the standing DIRECTIVE ("W3 arc remains closed. Next arc unchanged: `24RETR-P4` + MiniCheck
+swap, gated on gold-set and verifier-set expansion. Nothing else starts before that gate is
+addressed."): this set (3 cases) and `eval/goldset/attribution/` (2 cases) both need expanding
+before either can carry a real fix or model-swap decision — five seed cases total across the two
+harnesses is not yet enough. Both harnesses stay open and unstarted until that expansion happens.

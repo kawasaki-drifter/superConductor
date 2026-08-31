@@ -6106,3 +6106,69 @@ UK national-security corpus this box serves is dense with acronyms restated near
 backdoor for a claim to assert sourcing/attribution content ("cited by the X report") that the
 specific passage doesn't contain — `eval/goldset/verifier/cases.json`'s `isc-russia-1` case is the
 regression test for exactly that failure mode, and it must keep rejecting after this rework lands.
+
+---
+
+## NOT STARTED — Single-instance store lock (HIGH, next hardening arc)
+
+**Status: scheduled, next hardening arc. Not started.** Origin: `24RETR-P5` (CLOSED 2026-08-31 —
+this ticket is one of its two open product-side residuals, cross-referenced from that finding's
+closure in `OPEN-FINDINGS.md`).
+
+**The finding.** `24RETR-P5` traced 15 corpus-losing restarts to a genuine race: `scd` opens its
+sealed store, mounts a RAM-backed mission scratch, and writes `store.db`/`store.db.mission` on
+seal — with **no exclusive lock on the store path** at any point in that sequence. The specific
+race measured was two `scd` processes overlapping during a documented-recipe restart (the old
+recipe's fixed `sleep 3` shorter than the measured 5-15s seal window, `superConductor.app`'s
+`Anchors.swift` `register()`/`restartSuperd()` spawning a fresh `scd` on every relaunch). **The docs
+fix (`CLAUDE.md`'s corrected redeploy recipe, wait-for-confirmed-exit) closes that ONE documented
+path — it does not touch the underlying absence of a lock, which is reachable by any sequence that
+starts two `scd` instances against the same store path:** a crash-and-relaunch race (`KeepAlive`
+respawning while a crashed instance's cleanup is still mid-flight), an operator launching the app
+manually while a LaunchAgent-managed instance is already running, or any future automation this
+codebase doesn't yet have that restarts `scd` without knowing to wait.
+
+**Severity rationale — why HIGH despite the immediate incidents being closed as a procedure
+issue.** The corruption vector is concurrent `scd` processes racing one store path, independent of
+HOW two instances came to exist at once; the documented-recipe fix governs only the ONE path this
+arc happened to exercise repeatedly, not the general hazard. This is an **air-gapped appliance**
+(`docs/00` §3): a corrupted sealed store has no upstream — no cloud backup, no second copy, nothing
+to re-sync from — the 24SPILL-P27 mission-commitment-mismatch shape this arc hit once
+(`store.db`/`store.db.mission` disagreement) is exactly what a lock would have made structurally
+unreachable rather than merely rare.
+
+**Fix shape, not chosen or scoped:** an exclusive lock (advisory `flock` on a sentinel file beside
+`store.db`, or SQLite's own locking if the open sequence can be restructured to rely on it)
+**acquired before the sealed store is opened and released only after a seal completes** — a second
+`scd` instance attempting to open the same store path while the lock is held must fail LOUD (an
+honest refusal naming the held lock, never a silent second-writer) rather than proceeding to race
+the first. Needs care at exactly the boundary `24RETR-P5` measured: the lock's own acquire/release
+must not itself become a race with the RAM-scratch mount/unmount sequence it's meant to protect.
+
+---
+
+## NOT STARTED — `register()`'s unconditional `restartSuperd()` (MEDIUM, next hardening arc)
+
+**Status: scheduled, next hardening arc. Not started.** Origin: `24RETR-P5`'s second open
+product-side residual (cross-referenced from that finding's closure).
+
+**The finding.** `superConductor/Anchors.swift`'s `register()` runs on EVERY launch of
+`superConductor.app` and unconditionally calls `restartSuperd()` — `launchctl kickstart -k
+gui/<uid>/com.superconductor.superd`, which **terminates the target process if one is already
+running, then starts a fresh one** — with no check of whether `superd`/`scd` is already up, already
+mid-shutdown, or mid-seal. This exists to pick up freshly-injected env vars
+(`SC_LOADOUT`, `SC_ENTAIL_*`, `SCD_PYTHON`) on a cold boot, per the function's own comment — a real
+need, served today by an unconditional kill-and-restart regardless of what state the target is
+actually in.
+
+**Fix shape, not chosen or scoped: check-state-then-wait-or-skip, not kick-blind.** Before calling
+`kickstart -k`, `restartSuperd()` should determine whether a restart is actually NEEDED (has the
+injected environment actually changed since the currently-running instance was started?) and, if a
+restart IS needed while an instance is mid-seal, WAIT for it to reach a safe state rather than
+force-killing it — referencing `24RETR-P5`'s own measured 5-15s seal window as the wait bound to
+design against, the same number the corrected `CLAUDE.md` recipe waits on with a `pgrep` loop
+rather than a fixed guess. Lower severity than the store lock (MEDIUM, not HIGH) because the store
+lock alone already makes a second-instance race fail loud instead of corrupting silently — this
+ticket is about not TRIGGERING that race unnecessarily on ordinary app launches, a quality/
+unnecessary-re-ingest-cost fix layered on top of the lock's correctness fix, not a second
+independent path to corruption once the lock exists.

@@ -1,14 +1,11 @@
 # Attribution adjudication set — `24RETR-P4`
 
-**Location choice flagged, not assumed.** Dave's 2026-08-31 DIRECTIVE asked to seed these two cases
-"as the first records of the 24RETR-P4 adjudication set, alongside the" — the instruction was cut
-off there. `eval/goldset/verifier/` already exists as an adjudication set, but its schema (one
-`claim` + one `passage` + a binary `expected_verdict`) is for the MiniCheck-class verifier-model
-swap, and doesn't fit what `24RETR-P4` needs to adjudicate: **given a query and SEVERAL admitted
-candidates, does attribution prefer the right/most-complete one, not merely a sufficient one.**
-This directory is a judgment call to give that a home of its own rather than force it into the
-verifier's schema. If "alongside the" meant something else — the verifier set, the gold question
-set itself, a different structure entirely — redirect and this moves.
+**Location confirmed (Dave's DIRECTIVE, 2026-08-31).** `eval/goldset/verifier/` is a sibling
+harness, not this one's container: its schema (one `claim` + one `passage` + a binary
+`expected_verdict`) is for the MiniCheck-class verifier-model swap. This directory adjudicates a
+different question — **given a query and SEVERAL admitted candidates, does attribution prefer the
+right/most-complete one, not merely a sufficient one.** See `eval/goldset/verifier/README.md` for
+that harness and how the two relate; both feed the same next-arc gate (below).
 
 ## What this adjudicates
 
@@ -42,7 +39,15 @@ ingested `retrieval_text`, which this arc's instrumentation doesn't capture per-
 
 Both are the ONLY two mechanism-confirmed instances of "corpus states a fact-shape more than once"
 measured so far (the 26AUG-RET W3 sample regression and its full-330 follow-up). This is
-intentionally a small, high-confidence seed, not a representative sample — per the prior DIRECTIVE,
-this set "needs expanding beyond its [now five, across both this file and `verifier/`] seed cases
-before it can carry" a real fix decision. No runner exists yet; add one when there's an attribution
-mechanism change to adjudicate against.
+intentionally a small, high-confidence seed, not a representative sample. No runner exists yet; add
+one when there's an attribution mechanism change to adjudicate against.
+
+## Next arc, and how this set gates it
+
+Per the standing DIRECTIVE ("W3 arc remains closed. Next arc unchanged: `24RETR-P4` + MiniCheck
+swap, gated on gold-set and verifier-set expansion. Nothing else starts before that gate is
+addressed."): this set (2 cases) and `eval/goldset/verifier/` (3 cases) both need expanding before
+either can carry a real fix or model-swap decision — five seed cases total across the two harnesses
+is not yet enough. Both harnesses stay open and unstarted until that expansion happens; see
+`eval/goldset/verifier/README.md`'s own "Next arc" section for the same gate stated from the
+verifier side.

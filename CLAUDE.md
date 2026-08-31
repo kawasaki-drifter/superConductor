@@ -57,13 +57,40 @@ operator tested against a `/Applications` bundle older than the fix and got a re
 nothing: once a `-1017` parse error from a stale daemon, once a `24GROUND-P33` answer from an `scd`
 built two minutes before the commit that changed it.
 
+**`pkill -x superConductor` before `launchctl bootout` is FORBIDDEN — it is the confirmed cause of
+15 corpus-losing restarts (24RETR-P5, CLOSED).** Never chain them; never shorten the wait below with
+a fixed `sleep`.
+
+**Why, mechanistically, not just correlationally.** `superd` supervises `scd` as its child
+(`superConductor/Anchors.swift`); `launchctl bootout` INITIATES `scd`'s graceful shutdown
+(`cmd/scd/main.go`'s `SIGTERM` handler → seal → exit) but does **not block until the process has
+actually exited** — it can return control to the shell while `scd` is still mid-seal (measured:
+5–15s to fully exit and reseal `store.db`/`store.db.mission`). Separately, `Anchors.register()` —
+called on EVERY launch of `superConductor.app` — unconditionally calls `restartSuperd()`, which runs
+`launchctl kickstart -k gui/<uid>/com.superconductor.superd`: `kickstart -k` **terminates the
+target process if one is already running**, then starts a fresh one, so relaunching the app always
+forces a new `scd` to spawn against the SAME store path. **The failure is a race, not a wrong
+command**: the old recipe's fixed `sleep 3` is shorter than the measured 5–15s seal time, so
+`rm -rf`+relaunch could fire while the OLD `scd` was still holding the RAM-backed mission scratch
+mounted and still writing `store.db` — a second `scd`, spawned by the relaunch's own
+`register()`/`kickstart -k`, then opens against the same store path while the first is still live,
+producing exactly the "orphaned mission scratch device… crashed predecessor" signature and, in one
+case, a `store.db`/`store.db.mission` generation mismatch. `pkill -x superConductor` itself does
+nothing to `scd` (they are independently supervised, not parent/child) — it is inert cruft, not
+actively harmful — but it encouraged treating the sequence as "kill everything, then wait a fixed
+guess," which is the part that actually races. **The fix is not a different stop command; it is
+waiting for CONFIRMED exit instead of a fixed sleep.** Verified clean four separate times this way
+(`eval/baselines/README.md`'s Step 4/5).
+
 **If a change alters runtime behaviour the operator will look at, install it before reporting:**
 
 ```bash
-pkill -x superConductor 2>/dev/null; pkill -x superConductorRecovery 2>/dev/null
 launchctl bootout gui/$(id -u)/com.superconductor.superd 2>/dev/null
 launchctl bootout gui/$(id -u)/com.superconductor.recovery 2>/dev/null
-sleep 3
+# Wait for CONFIRMED exit — NOT a fixed sleep. bootout returns once the stop is initiated, not once
+# scd has actually finished sealing (measured 5-15s); relaunching before it fully exits races a
+# second scd against the same store path (24RETR-P5).
+while pgrep -f 'scd\.app/Contents/MacOS/scd' > /dev/null; do sleep 1; done
 rm -rf /Applications/superConductor.app
 cp -R "$(find ~/Library/Developer/Xcode/DerivedData -name superConductor.app -path '*/Release/*' | head -1)" /Applications/
 ditto -c -k --keepParent /Applications/superConductor.app /tmp/sc.zip

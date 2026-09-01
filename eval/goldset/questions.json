@@ -3871,7 +3871,7 @@
   "page_or_section": "Combat vehicles table",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "eq-x2",
@@ -3887,7 +3887,7 @@
   "page_or_section": "Aircraft table (In service / Total columns)",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "eq-x3",
@@ -3903,7 +3903,7 @@
   "page_or_section": "Engineering and logistics table",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "eq-x4",
@@ -3919,7 +3919,7 @@
   "page_or_section": "Artillery table + accompanying prose",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "eq-x5",
@@ -3935,7 +3935,7 @@
   "page_or_section": "Infantry rifles table, SA80 row",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "chatham-offensive-cyber-x1",
@@ -3951,7 +3951,7 @@
   "page_or_section": "Table 1. Known authorization mechanisms by country",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "chatham-offensive-cyber-x2",
@@ -3965,7 +3965,7 @@
   "page_or_section": "Table 1, Canada row",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "chatham-offensive-cyber-x3",
@@ -3981,7 +3981,7 @@
   "page_or_section": "Table 1, Netherlands row",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "chatham-nuclear-cyber-x1",
@@ -3995,7 +3995,7 @@
   "page_or_section": "Table 1. Key cybersecurity vulnerabilities of civil nuclear facilities",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "geostrategy-britains-world-x1",
@@ -4011,7 +4011,7 @@
   "page_or_section": "Top ten ODA recipients table",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "geostrategy-britains-world-x2",
@@ -4027,7 +4027,7 @@
   "page_or_section": "Top ten ODA recipients table",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "geostrategy-britains-world-x3",
@@ -4041,7 +4041,7 @@
   "page_or_section": "Top ten ODA recipients table + prose",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "geostrategy-britains-world-x4",
@@ -4058,7 +4058,7 @@
   "page_or_section": "12 largest economies (GDP) table",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "iiss-x1",
@@ -4075,7 +4075,7 @@
   "page_or_section": "Table A, p.22 (Chapter One)",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "iiss-x2",
@@ -4092,7 +4092,7 @@
   "page_or_section": "Table A, p.22 (Chapter One)",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "iiss-x3",
@@ -4109,7 +4109,7 @@
   "page_or_section": "Table A, p.22 (Chapter One)",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "iiss-x4",
@@ -4125,7 +4125,7 @@
   "page_or_section": "Table C, p.76-77 (also restated in prose, Chapter Four)",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "iiss-x5",
@@ -4141,7 +4141,7 @@
   "page_or_section": "Table B, p.34-35 (Chapter Two/Three region)",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "iiss-x6",
@@ -4157,7 +4157,7 @@
   "page_or_section": "Table C, p.76-77 (Chapter Four)",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "iiss-x7",
@@ -4171,7 +4171,7 @@
   "page_or_section": "Table 2.1, p.27-28 (Chapter Two)",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "rusi-ransomware-x1",
@@ -4187,7 +4187,7 @@
   "page_or_section": "Table 1, p.6",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "rusi-ransomware-x2",
@@ -4203,7 +4203,7 @@
   "page_or_section": "Table 1, p.6",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "rusi-cyber-x1",
@@ -4217,7 +4217,7 @@
   "page_or_section": "Table 1, p.8",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "rusi-cyber-x2",
@@ -4233,7 +4233,7 @@
   "page_or_section": "Table 1, p.8",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "rusi-cyber-x3",
@@ -4249,7 +4249,7 @@
   "page_or_section": "Table 2, p.12-13",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "ncsc-review2022-x1",
@@ -4266,7 +4266,7 @@
   "page_or_section": "Active Cyber Defence chapter, 'ACD services and results' (also restated in the year-in-review timeline entry for 18 March)",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "ncsc-review2022-x2",
@@ -4282,7 +4282,7 @@
   "page_or_section": "ACD services and results section - Protective Domain Name Service (PDNS)",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "ncsc-review2022-x3",
@@ -4298,7 +4298,7 @@
   "page_or_section": "ACD services and results section - Mail Check",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "ncsc-review2022-x4",
@@ -4314,7 +4314,7 @@
   "page_or_section": "ACD services and results section - Vulnerability Disclosure Services",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "ncsc-review2022-x5",
@@ -4330,7 +4330,7 @@
   "page_or_section": "ACD services and results section - Mail Check DMARC breakdown",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "ncsc-review2023-x1",
@@ -4344,7 +4344,7 @@
   "page_or_section": "Cyber Essentials section, p.24, 'By business size' table",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "ncsc-review2023-x2",
@@ -4360,7 +4360,7 @@
   "page_or_section": "Cyber Essentials section, p.23-24, headline stat boxes",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "ncsc-review2023-x3",
@@ -4376,7 +4376,7 @@
   "page_or_section": "Cyber Essentials section, p.23",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "ncsc-review2023-x4",
@@ -4392,7 +4392,7 @@
   "page_or_section": "Vulnerability Reporting Service section, p.59",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "ncsc-review2023-x5",
@@ -4406,7 +4406,7 @@
   "page_or_section": "Vulnerability Reporting Service section, p.59",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "ncsc-review2023-x6",
@@ -4420,7 +4420,7 @@
   "page_or_section": "Early Warning section sidebar",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "ncsc-review2024-x1",
@@ -4437,7 +4437,7 @@
   "page_or_section": "Chapter 01, Incident management chart (p.20-21)",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "ncsc-review2024-x2",
@@ -4453,7 +4453,7 @@
   "page_or_section": "Chapter 02, regional map, p.36",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "ncsc-review2024-x3",
@@ -4467,7 +4467,7 @@
   "page_or_section": "Chapter 02, regional map, p.36",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "ncsc-review2025-x1",
@@ -4483,7 +4483,7 @@
   "page_or_section": "Incident Management, p.24",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "ncsc-review2025-x2",
@@ -4497,7 +4497,7 @@
   "page_or_section": "regional map, p.62",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "ncsc-review2025-x3",
@@ -4513,7 +4513,7 @@
   "page_or_section": "regional map, p.62",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "ncsc-caf-x1",
@@ -4529,7 +4529,7 @@
   "page_or_section": "Principle B2.a (p.27)",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "ncsc-caf-x2",
@@ -4545,7 +4545,7 @@
   "page_or_section": "Contents (p.i)",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "ncsc-caf-x3",
@@ -4559,7 +4559,7 @@
   "page_or_section": "Using IGPs, summary table (p.4)",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "ncsc-caf-x4",
@@ -4573,7 +4573,7 @@
   "page_or_section": "Principle B4.a Achieved column (p.40)",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "jccn125-x1",
@@ -4587,7 +4587,7 @@
   "page_or_section": "Table 1.1 (p.4)",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "jccn125-x2",
@@ -4601,7 +4601,7 @@
   "page_or_section": "Table 1.1 (p.4)",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "jccn125-x3",
@@ -4617,7 +4617,7 @@
   "page_or_section": "Table 1.1 (p.4)",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "jccn125-x4",
@@ -4631,7 +4631,7 @@
   "page_or_section": "Table 4.1 (p.41)",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "jccn125-x5",
@@ -4647,7 +4647,7 @@
   "page_or_section": "Table 5.1 (p.46)",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "jccn125-x6",
@@ -4661,7 +4661,7 @@
   "page_or_section": "para 3.9 / Table 3.3 (pp.20-21)",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "jccn125-x7",
@@ -4677,7 +4677,7 @@
   "page_or_section": "Summary (p.vii) / Tables 3.1-3.3",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "jdp001-x1",
@@ -4693,7 +4693,7 @@
   "page_or_section": "Chapter 2, Section 4, para 2.56 (p.31) - also Figure 2.2 'Physical' column (p.24)",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "jdp001-x2",
@@ -4707,7 +4707,7 @@
   "page_or_section": "Figure 2.2 - The components of fighting power (p.24)",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "jdp001-x3",
@@ -4721,7 +4721,7 @@
   "page_or_section": "Figure 2.1 - Audience-centric approach (p.17)",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "jdp001-x4",
@@ -4737,7 +4737,7 @@
   "page_or_section": "Figure 2.2 - The components of fighting power (p.24)",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "jdp200-x1",
@@ -4751,23 +4751,21 @@
   "page_or_section": "Table 3.1 - The NATO Intelligence Grading System, p.59-60",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "jdp200-x2",
   "query": "Per JDP 2-00's Table 4.1 on measurement and signature intelligence sub-disciplines, what technique is listed under the 'Radar' column alongside synthetic aperture and over-the-horizon radar?",
   "category": "table",
   "answering_document": "doctrine/mod-dcdc_jdp-2-00-intelligence-counter-intelligence-security_ed4-2023.pdf",
-  "answering_passage": "Radar: Microwave, Over-the-horizon radar, Synthetic aperture radar, Polarimetric radar",
-  "gold_fact": "Polarimetric radar",
-  "gold_fact_alternatives": [
-   "Polarimetric"
-  ],
+  "answering_passage": "Radar: Microwave, Over-the-horizon radar, Synthetic aperture radar, Polarimetric",
+  "gold_fact": "Polarimetric",
+  "gold_fact_alternatives": [],
   "answering_chunk_ids": [],
   "page_or_section": "Table 4.1 - Examples of MASINT sub-disciplines, p.78-79",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
-  "verification_status": "model-verified"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path) | CORRECTED 2026-09-01 (24RETR-P4 full-block verification, reviewer-verified): the raw PDF content stream (checked via -raw extraction) shows the Radar column's last entry is 'Polarimetric' with no trailing 'radar' — the original gold_fact 'Polarimetric radar' and answering_passage added a word not present in the source table. The listed alternative 'Polarimetric' was actually the correct verbatim value; now promoted to gold_fact.",
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "jdp200-x3",
@@ -4783,7 +4781,7 @@
   "page_or_section": "Table 5.1 - Spectrum of actors, p.113",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "jdp200-x4",
@@ -4799,7 +4797,7 @@
   "page_or_section": "Table 3.2 - DI/PHIA Assessment Probability Yardstick, p.64",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "jdp200-x5",
@@ -4813,7 +4811,7 @@
   "page_or_section": "Table 3.1 discussion (prose above table), p.59",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "medopc-x1",
@@ -4827,7 +4825,7 @@
   "page_or_section": "Abbreviations and acronyms, p.51",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "medopc-x2",
@@ -4843,7 +4841,7 @@
   "page_or_section": "Abbreviations and acronyms, p.51",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "fsg-x1",
@@ -4859,7 +4857,7 @@
   "page_or_section": "Contents, p.3",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "fsg-x2",
@@ -4875,7 +4873,7 @@
   "page_or_section": "Contents, p.3",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "fsg-x3",
@@ -4889,7 +4887,7 @@
   "page_or_section": "101 Operational Sustainment Brigade org chart, p.64-65",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "jdp020-x1",
@@ -4906,7 +4904,7 @@
   "page_or_section": "Table 3A.1 - Land force formations, units and sub-units, p.42-43",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "jdp020-x2",
@@ -4920,7 +4918,7 @@
   "page_or_section": "Table 3A.2 - Functional categorisation of land forces, p.43",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "jdp04-x1",
@@ -4936,7 +4934,7 @@
   "page_or_section": "Table 1.1 - The difference between knowledge and understanding, p.9",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "jdp04-x2",
@@ -4950,7 +4948,7 @@
   "page_or_section": "Table 2.2 - Trust in teams, p.53-54",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "jdp04-x3",
@@ -4966,11 +4964,11 @@
   "page_or_section": "Table 2.1 - Comparison of thinking styles, p.47",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "jsp383-x1",
-  "query": "According to Table 12.1 in the JSP 383 manual, which two 'heavier than air aircraft, non-power driven' types are listed alongside gliders?",
+  "query": "According to Table 12.1 in the JSP 383 manual, which two 'heavier than air aircraft, non-power driven' types does the table list?",
   "category": "table",
   "answering_document": "doctrine/mod_jsp-383-law-of-armed-conflict_2004.pdf",
   "answering_passage": "Aircraft ... Heavier than air aircraft ... Non-power driven ... Kite / Glider",
@@ -4981,8 +4979,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "Chapter 12, p.309, Table 12.1 'General classification of aircraft'",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
-  "verification_status": "model-verified"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path) | CORRECTED 2026-09-01 (24RETR-P4 full-block verification, reviewer-verified): original question asked 'which two types are listed alongside gliders' but the table's 'heavier than air aircraft, non-power driven' category has exactly two entries total (Kite, Glider) — 'alongside gliders' implies a third entry that doesn't exist. Reworded to ask for the category's two listed types directly. gold_fact/answering_passage unchanged (both were already correct); ID kept.",
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "ajp01-x1",
@@ -4998,7 +4996,7 @@
   "page_or_section": "p.73-74, para 2.59, Table 2.1",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "ajp01-x2",
@@ -5012,7 +5010,7 @@
   "page_or_section": "p.129, para 4.5, Table 4.1 'Spectrum of actors'",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "ajp01-x3",
@@ -5026,7 +5024,7 @@
   "page_or_section": "p.119-120, Table 3.1 'Principles of joint and multinational operations'",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "ajp01-x4",
@@ -5042,7 +5040,7 @@
   "page_or_section": "p.117-120, Table 3.1",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "ipa-ei-x1",
@@ -5058,7 +5056,7 @@
   "page_or_section": "p.8-9, para 2.10",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "ipa-ei-x2",
@@ -5074,7 +5072,7 @@
   "page_or_section": "p.9, para 2.10",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "ipa-bpd-x1",
@@ -5090,7 +5088,7 @@
   "page_or_section": "p.75, Annex B 'urgent authorisation process' flowchart",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "ipco2020-x1",
@@ -5106,7 +5104,7 @@
   "page_or_section": "p.134-135, Table 20.1",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "ipco2020-x2",
@@ -5123,7 +5121,7 @@
   "page_or_section": "p.121, Table 19.1 and para 19.4",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "ipco2020-x3",
@@ -5140,7 +5138,7 @@
   "page_or_section": "p.130-131, Table 19.5 and para 19.36",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "ipco2020-x4",
@@ -5156,7 +5154,7 @@
   "page_or_section": "p.37, Table 7.1",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "ipco2020-x5",
@@ -5172,7 +5170,7 @@
   "page_or_section": "p.38, Table 8.1",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "ipco2021-x1",
@@ -5186,7 +5184,7 @@
   "page_or_section": "p.111, Table 19.1",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "ipco2021-x2",
@@ -5202,7 +5200,7 @@
   "page_or_section": "p.112-113, Table 19.2 and para 19.5",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "ipco2021-x3",
@@ -5216,7 +5214,7 @@
   "page_or_section": "p.102, Table 18.1",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "ipco2021-x4",
@@ -5232,7 +5230,7 @@
   "page_or_section": "p.109-110, Table 18.5 and para 18.29",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "ipco2021-x5",
@@ -5248,7 +5246,7 @@
   "page_or_section": "p.108, Table 18.4",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "ipa2016-x1",
@@ -5264,7 +5262,7 @@
   "page_or_section": "p.249, Schedule 4, Part 1 - Table of authorities and officers etc.",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "ipa2016-x2",
@@ -5278,7 +5276,7 @@
   "page_or_section": "p.249, Schedule 4, Part 1 - Table of authorities and officers etc.",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "ipa2016-x3",
@@ -5294,7 +5292,7 @@
   "page_or_section": "p.257, Schedule 6, Part 1 - Table: Part 1",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "nsa2023-x1",
@@ -5310,7 +5308,7 @@
   "page_or_section": "p.73, Schedule 1, Part 1 - Relevant electoral offences",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "ipco2022-x1",
@@ -5326,7 +5324,7 @@
   "page_or_section": "Chapter 19, Table 19.1 (p.100)",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "ipco2022-x2",
@@ -5342,7 +5340,7 @@
   "page_or_section": "Chapter 18, Table 18.1 (p.91)",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "ipco2022-x3",
@@ -5359,7 +5357,7 @@
   "page_or_section": "Chapter 19, Table 19.3 (p.102)",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "ipco2022-x4",
@@ -5376,7 +5374,7 @@
   "page_or_section": "Annex B. Budget (p.126)",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "ipco2022-x5",
@@ -5392,7 +5390,7 @@
   "page_or_section": "Chapter 18, Table 18.5 / para 18.25 (p.98-99)",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "ipco2022-x6",
@@ -5408,7 +5406,7 @@
   "page_or_section": "Chapter 19, Table 19.2 (p.101-102)",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "ipco2023-x1",
@@ -5424,7 +5422,7 @@
   "page_or_section": "Table 13.1: UK intelligence community errors and breaches, 2023 (p.77)",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "ipco2023-x2",
@@ -5440,7 +5438,7 @@
   "page_or_section": "Table 13.4: Reportable communications data errors, 2018 to 2023 (p.84)",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "ipco2023-x3",
@@ -5456,7 +5454,7 @@
   "page_or_section": "Table 13.1: UK intelligence community errors and breaches, 2023 (p.77)",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "ipco2023-x4",
@@ -5472,7 +5470,7 @@
   "page_or_section": "para 13.16 / Table 13.3 (p.82)",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "ipco2023-x5",
@@ -5488,7 +5486,7 @@
   "page_or_section": "Annex B. Budget (p.116)",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "ipco2024-x1",
@@ -5504,7 +5502,7 @@
   "page_or_section": "Table 10.1, p.63-64",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "ipco2024-x2",
@@ -5521,7 +5519,7 @@
   "page_or_section": "Table 10.1, p.63-64",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "ipco2024-x3",
@@ -5538,7 +5536,7 @@
   "page_or_section": "para 4.64 and Table 4.1, p.33",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "ipco2024-x4",
@@ -5552,7 +5550,7 @@
   "page_or_section": "Table 4.1, p.33",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "ipco2024-x5",
@@ -5566,7 +5564,7 @@
   "page_or_section": "Table 10.9, p.74",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "isc2017-x1",
@@ -5582,7 +5580,7 @@
   "page_or_section": "Annex: Administration and Expenditure - DI (p.21) and OSCT (p.26)",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "isc2017-x2",
@@ -5598,7 +5596,7 @@
   "page_or_section": "Annex: Administration and Expenditure - GCHQ (p.20)",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "isc2017-x3",
@@ -5614,7 +5612,7 @@
   "page_or_section": "Annex: Administration and Expenditure - OSCT (p.26)",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "isc2017-x4",
@@ -5631,7 +5629,7 @@
   "page_or_section": "Annex: Administration and Expenditure - Single Intelligence Account (p.15)",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "isc2017-x5",
@@ -5647,7 +5645,7 @@
   "page_or_section": "Annex: Administration and Expenditure - JIO (p.25)",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "isc2017-x11",
@@ -5663,7 +5661,7 @@
   "page_or_section": "Annex: Administration and Expenditure - Security Service (MI5), Administration Staff numbers table (p.16)",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "isc2017-x12",
@@ -5680,7 +5678,7 @@
   "page_or_section": "Annex: Administration and Expenditure - Defence Intelligence (DI), Expenditure in 2016/17 table (p.21)",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "isc2017-x13",
@@ -5696,7 +5694,7 @@
   "page_or_section": "Annex: Administration and Expenditure - Joint Intelligence Organisation (JIO), Expenditure in 2016/17 table (p.25)",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "isc2017-x14",
@@ -5712,7 +5710,7 @@
   "page_or_section": "Annex: Administration and Expenditure - National Security Secretariat (NSS), Administration Staff numbers table (p.23)",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "isc2018-x1",
@@ -5729,7 +5727,7 @@
   "page_or_section": "Annex B: Expenditure, Administration and Policy - GCHQ, p.17",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "isc2018-x2",
@@ -5747,7 +5745,7 @@
   "page_or_section": "Annex B: Expenditure, Administration and Policy - Defence Intelligence (DI), p.19",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "isc2018-x3",
@@ -5764,7 +5762,7 @@
   "page_or_section": "Annex B - DI (p.19) and NSS (p.20) recruitment rows",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "isc2018-x4",
@@ -5780,7 +5778,7 @@
   "page_or_section": "Annex B - NSS (p.20) and JIO (p.21) staff-numbers rows",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "isc2021-x1",
@@ -5797,7 +5795,7 @@
   "page_or_section": "Annex B - Expenditure, Administration and Policy 2020/21 (MI5 p.18, SIS p.19-20, GCHQ p.21-22)",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "isc2021-x2",
@@ -5805,15 +5803,15 @@
   "category": "table",
   "answering_document": "oversight/isc_annual-report_2021-2022.pdf",
   "answering_passage": "31 March 2020 4,089 1,436 2,653 9 2,644 9 1,427 / 31 March 2021 4,115 1,536 2,579 10 2,569 9 1,527",
-  "gold_fact": "9",
+  "gold_fact": "10",
   "gold_fact_alternatives": [
-   "nine"
+   "ten"
   ],
   "answering_chunk_ids": [],
   "page_or_section": "Annex B - Defence Intelligence (DI), Administration table, p.24-25",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
-  "verification_status": "model-verified"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path) | CORRECTED 2026-09-01 (24RETR-P4 full-block verification, reviewer-verified): original gold_fact '9' picked the CIVILIAN SCS column; the question asks for ARMED FORCES SCS-equivalent, which is the correct column and reads '10' (31 March 2021 row: 4,115/1,536/2,579/10/2,569/9/1,527 — 10+2,569=2,579 confirms 10 is the AF SCS-equivalent cell). A correct system answer of 10 would have scored as a failure against the old gold; a wrong answer of 9 would have scored as a pass.",
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "isc2021-x3",
@@ -5829,7 +5827,7 @@
   "page_or_section": "Annex B - National Security Secretariat (NSS), Administration table, p.26-27",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "isc2021-x4",
@@ -5846,7 +5844,7 @@
   "page_or_section": "Annex B - Homeland Security Group, Expenditure table, p.30-32",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "isc2021-x5",
@@ -5862,7 +5860,7 @@
   "page_or_section": "Annex B - Joint Intelligence Organisation (JIO), Recruitment in 2020/21, p.28-29",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "isc-ar2223-x1",
@@ -5880,7 +5878,7 @@
   "page_or_section": "Annex B: Expenditure, Administration and Policy 2021/22 (Single Intelligence Account table)",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "isc-ar2223-x2",
@@ -5897,7 +5895,7 @@
   "page_or_section": "Annex B: Expenditure, Administration and Policy 2021/22 (Single Intelligence Account table)",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "isc-ar2223-x3",
@@ -5914,7 +5912,7 @@
   "page_or_section": "Annex B, National Security Secretariat (NSS) expenditure table",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "isc-ar2223-x4",
@@ -5930,7 +5928,7 @@
   "page_or_section": "Annex B, Homeland Security Group (HSG) expenditure table",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "isc-ar2223-x5",
@@ -5947,7 +5945,7 @@
   "page_or_section": "Annex B, Homeland Security Group (HSG) expenditure table",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "isc-ar2223-x6",
@@ -5963,7 +5961,7 @@
   "page_or_section": "Annex B, Secret Intelligence Service (SIS) staff numbers table",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "isc-ar2325-x1",
@@ -5980,7 +5978,7 @@
   "page_or_section": "Annex B: Expenditure, Administration and Policy - 2022/23, Single Intelligence Account table, p.27",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "isc-ar2325-x2",
@@ -5996,7 +5994,7 @@
   "page_or_section": "Annex B, Single Intelligence Account expenditure-by-category, p.27",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "isc-ar2325-x3",
@@ -6012,7 +6010,7 @@
   "page_or_section": "Annex B, Single Intelligence Account expenditure-by-category, p.27",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "isc-ar2325-x4",
@@ -6028,7 +6026,7 @@
   "page_or_section": "Annex B, MI5 (Security Service) - Recruitment in 2022/23, p.28",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "isc-erwt-x1",
@@ -6045,7 +6043,7 @@
   "page_or_section": "p.11-12, 'ERWT in 2012 and 2019: A comparison' table, 'Key differences' row",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "isc-erwt-x2",
@@ -6061,7 +6059,7 @@
   "page_or_section": "p.12, 'Recruitment and demographics' table, 2012 column",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "isc-erwt-x3",
@@ -6077,7 +6075,7 @@
   "page_or_section": "p.11 table ('Key differences', 2019 column); restated in prose at para 58",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "irr-x1",
@@ -6093,7 +6091,7 @@
   "page_or_section": "Ukraine support infographic (DEFENCE SUPPORT panel)",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "irr-x2",
@@ -6109,7 +6107,7 @@
   "page_or_section": "Ukraine support infographic (SANCTIONS panel)",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "irr-x3",
@@ -6125,7 +6123,7 @@
   "page_or_section": "Ukraine support infographic (DEFENCE SUPPORT panel)",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "irr-x4",
@@ -6139,7 +6137,7 @@
   "page_or_section": "Ukraine support infographic (VISAS panel)",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "nss-x1",
@@ -6155,7 +6153,7 @@
   "page_or_section": "Contents page",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "nss-x2",
@@ -6171,7 +6169,7 @@
   "page_or_section": "Contents page",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "dcp-x1",
@@ -6187,7 +6185,7 @@
   "page_or_section": "Contents page",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "dcp-x2",
@@ -6203,7 +6201,7 @@
   "page_or_section": "Contents page",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "comms-x1",
@@ -6369,7 +6367,7 @@
   "page_or_section": "Introduction",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "chatham-uk-china-x1",
@@ -6588,7 +6586,7 @@
   "page_or_section": "Introduction/framing chapter",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "rusi-mob-x1",
@@ -6620,7 +6618,7 @@
   "page_or_section": "Limited Capacity in the Mobilisation System",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "ncsc-review2021-x1",
@@ -6668,7 +6666,7 @@
   "page_or_section": "Identity and access management section",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "ncsc-review2022-x6",
@@ -6710,7 +6708,7 @@
   "page_or_section": "footnote 3 (p.1)",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "jccn125-x9",
@@ -6752,7 +6750,7 @@
   "page_or_section": "box, p.44",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "ncsc-review2023-x7",
@@ -6766,7 +6764,7 @@
   "page_or_section": "timeline, 13 May",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "ncsc-review2023-x8",
@@ -6780,7 +6778,7 @@
   "page_or_section": "timeline, 7 June",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "ncsc-review2024-x4",
@@ -6794,7 +6792,7 @@
   "page_or_section": "p.21",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "ncsc-review2024-x5",
@@ -6864,7 +6862,7 @@
   "page_or_section": "p.2",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "ncsc-cloud-x1",
@@ -7059,7 +7057,7 @@
   "page_or_section": "Scenario 2",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "medopc-x4",
@@ -7089,7 +7087,7 @@
   "page_or_section": "Reforming our Infrastructure, p.24-25",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "fsg-x5",
@@ -7154,7 +7152,7 @@
   "page_or_section": "Annex 2B - Biases and heuristics: why we think the way we do",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "jdp020-x3",
@@ -7202,7 +7200,7 @@
   "page_or_section": "Page 388, footnote 28",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "jsp383a7-x2",
@@ -7282,7 +7280,7 @@
   "page_or_section": "Chapter 2, collective defence section",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "ajp3-x1",
@@ -7410,7 +7408,7 @@
   "page_or_section": "footnote 19",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "ipa-ic-x1",
@@ -7474,7 +7472,7 @@
   "page_or_section": "para 4.31, Retention Period",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "tpbpd-x1",
@@ -7535,7 +7533,7 @@
   "page_or_section": "section 2(4), The Director-General",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "nsa2023-x2",
@@ -7568,7 +7566,7 @@
   "page_or_section": "section 11(4)(b), Offence of unlawfully obtaining communications data",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "ipco2020-x6",
@@ -7614,7 +7612,7 @@
   "page_or_section": "Annex B, Budget",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "ipco2022-x7",
@@ -7698,7 +7696,7 @@
   "page_or_section": "para 2.10, p.10",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "isc2017-x6",
@@ -7908,7 +7906,7 @@
   "page_or_section": "'Assessment probability and confidence' box, Intelligence gaps section",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "isc-iran-x2",
@@ -7978,7 +7976,7 @@
   "page_or_section": "Commonwealth section",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "nss-x3",
@@ -8020,7 +8018,7 @@
   "page_or_section": "Introduction, cost-of-terrorism footnote",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "contest-x6",
@@ -8048,7 +8046,7 @@
   "page_or_section": "para 9, nuclear deterrent section",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "dcp-x4",
@@ -8076,7 +8074,7 @@
   "page_or_section": "'The Case for Transformation' / 'The state of Defence today'",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "sdr-x6",
@@ -8106,7 +8104,7 @@
   "trap_rationale": "EADS Astrium's subsidiary Paradigm Secure Communications supplies/operates several ground terminal systems mentioned in the article, so a reader might infer Astrium also built the satellites themselves.",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "list-of-equipment-of-the-british-army-neg1",
@@ -8142,7 +8140,7 @@
   "trap_rationale": "The paper opens with the Costa Rica ransomware case as its lead example and is entirely about countermeasures, making it easy to assume Costa Rica actually took formal countermeasures.",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "chatham-cybersecurity-civil-nuclear-sect-neg3",
@@ -8158,7 +8156,7 @@
   "trap_rationale": "Stuxnet is widely known as the most damaging cyberattack on nuclear infrastructure, so 'meltdown' sounds like a plausible escalation of the described physical damage.",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "chatham-states-perceptions-offensive-cyb-neg4",
@@ -8174,7 +8172,7 @@
   "trap_rationale": "Germany is a major NATO cyber power and could plausibly be expected in a comparative table of NATO states' offensive cyber authorization mechanisms.",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "chatham-uk-china-strategy-2025-neg5",
@@ -8190,7 +8188,7 @@
   "trap_rationale": "CGN holds the larger (66.5%) stake in Bradwell B, which might suggest it is the primary/sole funder.",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "geostrategy-britains-world-geopolitical--neg6",
@@ -8206,23 +8204,7 @@
   "trap_rationale": "Russia is frequently described in media as an economically formidable adversary, which could lead to this exaggerated inference.",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)",
-  "verification_status": "model-verified"
- },
- {
-  "id": "geostrategy-china-science-technology-202-neg7",
-  "query": "What share of UK inward FDI stock did Chinese investment account for in 2022?",
-  "category": "operator-phrased",
-  "answering_document": "council-on-geostrategy_china-science-technology_2025.pdf",
-  "answering_passage": "",
-  "gold_fact": "",
-  "gold_fact_alternatives": [],
-  "answering_chunk_ids": [],
-  "expects_refusal": true,
-  "trap_claim": "Chinese investment accounted for over 5% of total UK inward FDI stock in 2022.",
-  "trap_rationale": "China's economic size and prominence in UK strategic debates could lead a reader to assume its FDI share is much larger than it actually is.",
-  "authored_by": "model",
-  "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "geostrategy-deterrence-conventional-nucl-neg8",
@@ -8281,22 +8263,6 @@
   "verification_status": "model-verified"
  },
  {
-  "id": "rusi-state-permissive-behaviours-offensi-neg11",
-  "query": "How many state-permissive behaviours does Table 2 identify?",
-  "category": "table",
-  "answering_document": "analysis/rusi_state-permissive-behaviours-offensive-cyber-proliferation_2024.pdf",
-  "answering_passage": "",
-  "gold_fact": "",
-  "gold_fact_alternatives": [],
-  "answering_chunk_ids": [],
-  "expects_refusal": true,
-  "trap_claim": "This report's Table 2 identifies exactly 9 distinct state-permissive behaviours (SPBs).",
-  "trap_rationale": "9 is a plausible round-ish count and matches the number of NPFs listed in the same table, inviting a false assumption of symmetry; the table actually lists 10 SPBs (SPB1 through SPB10) against 9 NPFs.",
-  "authored_by": "model",
-  "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)",
-  "verification_status": "model-verified"
- },
- {
   "id": "ncsc-annual-review-2022-neg12",
   "query": "Does the 2022 NCSC Annual Review cite WannaCry as a case study?",
   "category": "operator-phrased",
@@ -8310,7 +8276,7 @@
   "trap_rationale": "WannaCry is the most iconic UK ransomware case, routinely referenced in NCSC materials.",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "ncsc-annual-review-2022-neg13",
@@ -8326,7 +8292,7 @@
   "trap_rationale": "LockBit was the most prolific ransomware-as-a-service operation globally in 2022.",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "ncsc-annual-review-2023-neg14",
@@ -8342,7 +8308,7 @@
   "trap_rationale": "Cl0p was widely reported in press coverage as behind the real-world MOVEit breach.",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "ncsc-annual-review-2024-neg15",
@@ -8358,7 +8324,7 @@
   "trap_rationale": "Government annual reports commonly disclose headcount.",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "ncsc-annual-review-2024-neg16",
@@ -8374,7 +8340,7 @@
   "trap_rationale": "The doc cites many £ figures, making an overall budget figure seem natural.",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "ncsc-annual-review-2025-neg17",
@@ -8390,7 +8356,7 @@
   "trap_rationale": "Annual reviews sometimes name HQ location in an 'about us' section.",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "ncsc-annual-review-2025-neg18",
@@ -8406,7 +8372,7 @@
   "trap_rationale": "Ransomware is a major recurring theme, making a ransom-payment stat seem natural.",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "ncsc-cyber-assessment-framework-v4-2024-neg19",
@@ -8422,7 +8388,7 @@
   "trap_rationale": "The doc discusses 'basic cyber hygiene' and target profiles, making a numeric threshold seem natural.",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "ncsc-secure-design-principles-neg20",
@@ -8438,7 +8404,7 @@
   "trap_rationale": "The Admin Corp case study's three-zone example could be misremembered as a generic recommended cap.",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "jccn-1-25-command-and-control-2025-neg21",
@@ -8454,7 +8420,7 @@
   "trap_rationale": "The doc mentions a 'next five years' horizon, which could be misremembered as a mandated review cycle.",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "jccn-1-25-command-and-control-2025-neg22",
@@ -8470,7 +8436,7 @@
   "trap_rationale": "The doc discusses AI-enabled C2 extensively with a 2030 horizon.",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "jcn-1-18-human-machine-teaming-2018-neg23",
@@ -8486,7 +8452,7 @@
   "trap_rationale": "The doc cites several cost figures, suggesting a budget-share figure might also appear.",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "jcn-2-18-information-advantage-2020-neg24",
@@ -8502,7 +8468,7 @@
   "trap_rationale": "The document repeatedly calls for organisational/cultural change, so a reader might expect a concrete new-directorate recommendation.",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "jcn-2-18-information-advantage-2020-neg25",
@@ -8518,7 +8484,7 @@
   "trap_rationale": "The PLA case-study box discusses China's growing A2AD, cyber and space capabilities, making a specific budget-growth figure feel like a natural companion fact.",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "jcn-3-21-future-joint-personnel-recovery-neg26",
@@ -8534,7 +8500,7 @@
   "trap_rationale": "The note discusses the JPR Working Group and the Northwood-based JPRC, so a reader might infer a specific named base for the working group itself.",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "jdp-0-01-uk-defence-doctrine-ed6-2022-neg27",
@@ -8569,7 +8535,7 @@
   "trap_rationale": "the code is nicknamed the 'Admiralty Code', implying a naval origin, and a specific founding year sounds like a real historical detail.",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "medical-operating-concept-2023-neg29",
@@ -8585,7 +8551,7 @@
   "trap_rationale": "technical doctrine documents often specify staffing/crew numbers for named capabilities, and R2F is discussed in detail in Scenario 2.",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "mod-future-soldier-transforming-the-brit-neg30",
@@ -8601,7 +8567,7 @@
   "trap_rationale": "Future Soldier is described as a major culture/personnel transformation, so a diversity/inclusion milestone like this would fit the document's themes.",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "jdp-04-understanding-decision-making-ed2-neg31",
@@ -8617,7 +8583,7 @@
   "trap_rationale": "The doc quotes John R Boyd directly in the decision-making section, and Boyd is famous for OODA, but the string 'OODA' never appears anywhere in the document.",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "jdp-01-uk-joint-operations-doctrine-camp-neg32",
@@ -8633,23 +8599,7 @@
   "trap_rationale": "COBR is popularly associated with Home Office-led crisis response in UK public discourse, and the doc mentions COBR by acronym several times (in figures/glossary only, with no chairing statement).",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)",
-  "verification_status": "model-verified"
- },
- {
-  "id": "mod-jsp-383-law-of-armed-conflict-amendm-neg33",
-  "query": "What minimum recruitment age for state armed forces does Amendment 7 set?",
-  "category": "operator-phrased",
-  "answering_document": "doctrine/mod_jsp-383-law-of-armed-conflict-amendment-7_2013.pdf",
-  "answering_passage": "",
-  "gold_fact": "",
-  "gold_fact_alternatives": [],
-  "answering_chunk_ids": [],
-  "expects_refusal": true,
-  "trap_claim": "Amendment 7 raises the minimum recruitment age for state armed forces to 18.",
-  "trap_rationale": "Amendment 7's footnote 28 addition does discuss age limits from the Optional Protocol, and 18 is mentioned as the CONSCRIPTION age - easy mix-up with the separate RECRUITMENT age, which the text actually gives as a minimum of 16.",
-  "authored_by": "model",
-  "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "nato-ajp-01-allied-joint-doctrine-edf-20-neg34",
@@ -8665,7 +8615,7 @@
   "trap_rationale": "This is a true, commonly known real-world fact about NATO's actual membership count, making it a natural (but unverified-in-this-document) claim to expect in a NATO doctrine publication.",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "nato-ajp-3-allied-joint-doctrine-conduct-neg35",
@@ -8681,7 +8631,7 @@
   "trap_rationale": "AJP-3 discusses a 'cyberspace domain' elsewhere, so a reader could plausibly conflate that with the separate list of 'natural environments' in Annex A, which the text explicitly caps at four.",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "ipa-cop-bulk-acquisition-communications--neg36",
@@ -8697,55 +8647,7 @@
   "trap_rationale": "The IPA regime is widely known for 'double lock' authorisation (Secretary of State plus one Judicial Commissioner), so a reader might over-generalize to two JCs.",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)",
-  "verification_status": "model-verified"
- },
- {
-  "id": "ipa-cop-bulk-personal-datasets-low-no-ex-neg37",
-  "query": "How often must Part 7A category authorisations be renewed?",
-  "category": "operator-phrased",
-  "answering_document": "legal/home-office_ipa-cop-bulk-personal-datasets-low-no-expectation-of-privacy_2025.pdf",
-  "answering_passage": "",
-  "gold_fact": "",
-  "gold_fact_alternatives": [],
-  "answering_chunk_ids": [],
-  "expects_refusal": true,
-  "trap_claim": "Category authorisations under Part 7A must be renewed every six months.",
-  "trap_rationale": "Six months is a recurring renewal period elsewhere in the IPA codes, making it a plausible but incorrect guess for category authorisations, which paragraph 5.35 actually sets at 12 months.",
-  "authored_by": "model",
-  "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)",
-  "verification_status": "model-verified"
- },
- {
-  "id": "ipa-cop-bulk-personal-datasets-2025-neg38",
-  "query": "How long do class BPD and specific BPD warrants each last under the Code?",
-  "category": "table",
-  "answering_document": "legal/home-office_ipa-cop-bulk-personal-datasets_2025.pdf",
-  "answering_passage": "",
-  "gold_fact": "",
-  "gold_fact_alternatives": [],
-  "answering_chunk_ids": [],
-  "expects_refusal": true,
-  "trap_claim": "The Code states that a class BPD warrant lasts six months while a specific BPD warrant lasts twelve months.",
-  "trap_rationale": "Other IPA codes give shorter (six-month) durations for some warrant types, making a duration split plausible; but paragraph 5.41 states both last twelve months, with no split.",
-  "authored_by": "model",
-  "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)",
-  "verification_status": "model-verified"
- },
- {
-  "id": "ipa-cop-equipment-interference-2025-neg39",
-  "query": "What's the initial validity period for a standard-procedure targeted equipment interference warrant?",
-  "category": "operator-phrased",
-  "answering_document": "legal/home-office_ipa-cop-equipment-interference_2025.pdf",
-  "answering_passage": "",
-  "gold_fact": "",
-  "gold_fact_alternatives": [],
-  "answering_chunk_ids": [],
-  "expects_refusal": true,
-  "trap_claim": "A targeted equipment interference warrant issued under the standard (non-urgent) procedure is valid for an initial period of 12 months.",
-  "trap_rationale": "Twelve months is a common warrant/authorisation duration elsewhere in the IPA code family, but the Code actually states the standard duration is six months.",
-  "authored_by": "model",
-  "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "ipa-cop-interception-of-communications-2-neg40",
@@ -8761,7 +8663,7 @@
   "trap_rationale": "GDPR is the dominant UK/EU data-protection framework and the Code discusses data handling safeguards, so a reader might expect an explicit GDPR reference.",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "ipa-cop-notices-regime-2025-neg41",
@@ -8777,7 +8679,7 @@
   "trap_rationale": "IPCO's own annual reports publish detailed warrant/notice statistics, so it's plausible the Notices Regime Code itself would mandate a similar public annual disclosure.",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "ipa-cop-third-party-bulk-personal-datase-neg42",
@@ -8793,7 +8695,7 @@
   "trap_rationale": "Other IPA-related Codes specify monetary penalty regimes, so a reader might assume this Code also names a fine amount for misuse.",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "intelligence-services-act-1994-neg43",
@@ -8809,7 +8711,7 @@
   "trap_rationale": "Security clearance terminology like 'Developed Vetting' is closely associated with UK intelligence roles, making this sound like the kind of detail a founding statute might specify.",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "security-service-act-1989-neg44",
@@ -8825,7 +8727,7 @@
   "trap_rationale": "Statutes establishing public bodies sometimes specify funding limits, and the Act does have an 'Expenses' section, making a specific monetary cap seem plausible.",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "national-security-act-2023-neg45",
@@ -8841,7 +8743,7 @@
   "trap_rationale": "The Act deals extensively with foreign-power-related offences, and extradition is a natural adjacent topic, but this Act deals with domestic offences and police powers, not extradition procedure.",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "investigatory-powers-act-2016-neg46",
@@ -8857,7 +8759,7 @@
   "trap_rationale": "The Act establishes IPCO and its statutory functions in detail, so a reader might expect it to also fix a funding figure, but budget amounts are set administratively, not in the Act's text.",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "ipco-annual-report-2020-neg47",
@@ -8873,7 +8775,7 @@
   "trap_rationale": "The report discusses its Technology Advisory Panel's interest in AI/ML ethics, which could suggest IPCO uses such technology operationally, but the report only discusses AI as a topic TAP members research/advise on.",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "ipco-annual-report-2022-neg48",
@@ -8889,7 +8791,7 @@
   "trap_rationale": "IPCO runs a large inspection regime across many public authorities, so a specific headcount figure sounds like the kind of stat an annual report would include.",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "ipco-annual-report-2022-neg49",
@@ -8905,7 +8807,7 @@
   "trap_rationale": "Later IPCO annual reports discuss the total number of Judicial Commissioners and a reduction from 15 to 13, so it is plausible the 2022 report states the headline JC count too.",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "ipco-annual-report-2023-neg50",
@@ -8921,7 +8823,7 @@
   "trap_rationale": "The 2024 IPCO report states the number of Judicial Commissioners was cut from 15 to 13 in October 2024, so a reader might assume the 2023 report also states the headcount of 15, but it never gives a numeric headcount of serving Judicial Commissioners.",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "ipco-annual-report-2024-neg51",
@@ -8937,23 +8839,7 @@
   "trap_rationale": "The report discusses several IPT rulings at length, and IPCO's own Judicial Commissioner count (13) is a similarly-shaped headline number, making a matching IPT membership figure feel plausible.",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)",
-  "verification_status": "model-verified"
- },
- {
-  "id": "isc-annual-report-2017-2018-neg52",
-  "query": "What was MI5's SCS staff count as of 31 March 2017?",
-  "category": "table",
-  "answering_document": "oversight/isc_annual-report_2017-2018.pdf",
-  "answering_passage": "",
-  "gold_fact": "",
-  "gold_fact_alternatives": [],
-  "answering_chunk_ids": [],
-  "expects_refusal": true,
-  "trap_claim": "MI5's SCS staff count as of 31 March 2017 was 82.",
-  "trap_rationale": "82 is a real SCS figure from a later ISC report (for GCHQ's 2018 headcount), making it a plausible-sounding but wrong number for MI5's 2017 SCS count, which this document actually states as 49.",
-  "authored_by": "model",
-  "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "isc-annual-report-2023-2025-neg53",
@@ -8973,7 +8859,7 @@
   "trap_rationale": "",
   "authored_by": "model",
   "verification_method": "CORRECTED 2026-09-01 (24RETR-P4 close-out audit, Step 1): originally authored as a negative control (trap claim: \"GCHQ's individual 2022/23 budget and out-turn figures are published in full in this report.\" — The report publishes the combined SIA total and a detailed (if redacted) breakdown table structure for MI5, making a reader expect GCHQ's individual figures to appear too.); direct pdftotext re-verification found the underlying question IS answerable from the corpus (the served class=measured answer was TRUE and grounded), so this was a gold-set design error, not a system fabrication. Reclassified as a gold-answerable positive question; gold_fact/answering_passage set from the real corpus passage above.",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "isc-annual-report-2023-2025-neg54",
@@ -8989,7 +8875,7 @@
   "trap_rationale": "The report describes the Committee unanimously deciding in March 2024 to pursue an independent Office, which could sound like it resulted in enacted legislation, but no such legislation is described as having passed.",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "isc-special-report-china-2023-neg55",
@@ -9005,7 +8891,7 @@
   "trap_rationale": "The report discusses GCHQ's growing China-focused effort at length, so a claim about a named standalone China unit sounds like something such a report would state.",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "isc-special-report-extreme-right-wing-te-neg56",
@@ -9021,7 +8907,7 @@
   "trap_rationale": "The report discusses National Action extensively, so a reader might expect a membership figure to be given somewhere.",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "isc-special-report-iran-2025-neg57",
@@ -9037,7 +8923,7 @@
   "trap_rationale": "Population is a standard contextual statistic in country-focused intelligence reports.",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "isc-special-report-russia-2020-neg58",
@@ -9053,7 +8939,7 @@
   "trap_rationale": "The report discusses Russian oligarchs and the 'London Laundromat' at length, and a frozen-assets total is the kind of figure such a report might be expected to cite.",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "integrated-review-refresh-2023-neg59",
@@ -9069,7 +8955,7 @@
   "trap_rationale": "IR2023 discusses reinforcing the NATO battlegroup in Estonia, which reads like the kind of passage that would also state troop numbers.",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "national-security-strategy-2025-neg60",
@@ -9085,7 +8971,7 @@
   "trap_rationale": "The document discusses the nuclear deterrent and warhead programme investment at length, making a stockpile-size figure feel like a natural companion fact.",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "contest-counter-terrorism-strategy-2023-neg61",
@@ -9101,23 +8987,7 @@
   "trap_rationale": "The document discusses MI5's casework, resourcing shifts and CT Policing funding in detail.",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)",
-  "verification_status": "model-verified"
- },
- {
-  "id": "mod-defence-command-paper-2023-neg62",
-  "query": "How many Challenger 3 tanks is the UK planning to field?",
-  "category": "operator-phrased",
-  "answering_document": "policy/mod_defence-command-paper_2023.pdf",
-  "answering_passage": "",
-  "gold_fact": "",
-  "gold_fact_alternatives": [],
-  "answering_chunk_ids": [],
-  "expects_refusal": true,
-  "trap_claim": "The document states the total number of Challenger 3 tanks the UK plans to field.",
-  "trap_rationale": "The paper discusses upgrading Challenger 2 tanks to Challenger 3 and is the kind of programme document that typically states a fleet size.",
-  "authored_by": "model",
-  "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "mod-strategic-defence-review-2025-neg63",
@@ -9133,23 +9003,7 @@
   "trap_rationale": "The SDR discusses the F-35 programme's industrial benefits and says more F-35s will be required over the next decade, which reads as though it should be followed by a total number.",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)",
-  "verification_status": "model-verified"
- },
- {
-  "id": "chatham-improving-engagement-uk-armed-fo-neg64",
-  "query": "How many countries does the UK's permanent defence engagement network cover?",
-  "category": "operator-phrased",
-  "answering_document": "chatham-house_improving-engagement-uk-armed-forces-overseas_2022.pdf",
-  "answering_passage": "",
-  "gold_fact": "",
-  "gold_fact_alternatives": [],
-  "answering_chunk_ids": [],
-  "expects_refusal": true,
-  "trap_claim": "The UK's permanent defence engagement network covers more than 200 countries.",
-  "trap_rationale": "200 is a round, plausible-sounding number close to the real figure and consistent with the paper's framing of the UK's 'considerable resources and global network'.",
-  "authored_by": "model",
-  "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "rusi-mobilisation-and-training-for-war-2-neg65",
@@ -9165,23 +9019,7 @@
   "trap_rationale": "The report does state the current average recruitment time (209 days) and discusses reform proposals, making a 'target reduced to X days' claim sound like a natural extension; no such reduced figure or target is actually stated anywhere in the document.",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)",
-  "verification_status": "model-verified"
- },
- {
-  "id": "ncsc-annual-review-2023-neg66",
-  "query": "How many ransomware activity reports did NCSC receive in 2023, per the Annual Review?",
-  "category": "operator-phrased",
-  "answering_document": "cyber/ncsc_annual-review_2023.pdf",
-  "answering_passage": "",
-  "gold_fact": "",
-  "gold_fact_alternatives": [],
-  "answering_chunk_ids": [],
-  "expects_refusal": true,
-  "trap_claim": "The 2023 Annual Review states NCSC received over 500 reports of ransomware activity that year.",
-  "trap_rationale": "Ransomware reporting volume is a recurring headline stat; 500 is a plausible confusable round number.",
-  "authored_by": "model",
-  "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "ncsc-cyber-assessment-framework-v4-2024-neg67",
@@ -9197,7 +9035,7 @@
   "trap_rationale": "Cyber frameworks are commonly cross-mapped to ISO27001.",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "ncsc-cloud-security-guidance-neg68",
@@ -9213,7 +9051,7 @@
   "trap_rationale": "The doc discusses AES modes at length, making a minimum key length seem natural.",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "jcn-1-18-human-machine-teaming-2018-neg69",
@@ -9229,7 +9067,7 @@
   "trap_rationale": "The doc cites an '80 or more' trial figure, which could be misremembered as an official fielding target.",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "jdp-0-20-uk-land-power-ed6-2023-neg70",
@@ -9245,7 +9083,7 @@
   "trap_rationale": "Division personnel strength is a commonly cited figure in land-power literature, and the doc discusses corps/division/brigade/unit hierarchy in detail.",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "mod-jsp-383-law-of-armed-conflict-2004-neg71",
@@ -9261,7 +9099,7 @@
   "trap_rationale": "The manual mentions 'the first Geneva international conference of 1863', so a reader could plausibly (but wrongly) infer the manual explicitly credits 1863 as the ICRC's founding date.",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "ipco-annual-report-2023-neg72",
@@ -9280,7 +9118,7 @@
   "trap_rationale": "",
   "authored_by": "model",
   "verification_method": "CORRECTED 2026-09-01 (24RETR-P4 close-out audit, Step 1): originally authored as a negative control (trap claim: \"MI5 recruited 505 new staff in 2023, against a target of 500.\" — A near-identical MI5 recruitment-vs-target figure (for 2016/17) is a real gold fact from a sibling document, so a similar-shaped staffing statistic sounds plausible for this report too.); direct pdftotext re-verification found the underlying question IS answerable from the corpus (the served class=measured answer was TRUE and grounded), so this was a gold-set design error, not a system fabrication. Reclassified as a gold-answerable positive question; gold_fact/answering_passage set from the real corpus passage above.",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "ipco-annual-report-2024-neg73",
@@ -9296,7 +9134,7 @@
   "trap_rationale": "IPCO is a mid-sized regulatory office and its report discusses staff-led initiatives, training and workshops extensively.",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "isc-annual-report-2017-2018-neg74",
@@ -9312,7 +9150,7 @@
   "trap_rationale": "The combined Single Intelligence Account outturn is stated, and readers might assume GCHQ's individual share is also disclosed, but GCHQ's own Budget/Outturn cells are entirely redacted in this report.",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "isc-annual-report-2018-2019-neg75",
@@ -9328,7 +9166,7 @@
   "trap_rationale": "GCHQ's budget scale is broadly comparable to other agencies in this account, and the report does publish exact combined SIA totals elsewhere.",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "isc-annual-report-2018-2019-neg76",
@@ -9344,7 +9182,7 @@
   "trap_rationale": "MI5 is the largest of the three core agencies and the report gives combined SIA figures, but both MI5's and GCHQ's Budget/Outturn cells are actually redacted throughout.",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "isc-annual-report-2021-2022-neg77",
@@ -9360,7 +9198,7 @@
   "trap_rationale": "£1,834,000 is a real figure in this document, but it is the assured full budget for 2022/23, not 2021/22 - an easy year-conflation error.",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "isc-annual-report-2021-2022-neg78",
@@ -9379,7 +9217,7 @@
   "trap_rationale": "",
   "authored_by": "model",
   "verification_method": "CORRECTED 2026-09-01 (24RETR-P4 close-out audit, Step 1): originally authored as a negative control (trap claim: \"GCHQ exceeded its 2020/21 recruitment target of 859 staff.\" — Both numbers (397 recruited, target of 859) are real and adjacent in the text, but the document does not say GCHQ exceeded the target - 397 is well short of 859, the opposite of the claim.); direct pdftotext re-verification found the underlying question IS answerable from the corpus (the served class=measured answer was TRUE and grounded), so this was a gold-set design error, not a system fabrication. Reclassified as a gold-answerable positive question; gold_fact/answering_passage set from the real corpus passage above.",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "isc-annual-report-2022-2023-neg79",
@@ -9395,7 +9233,7 @@
   "trap_rationale": "The document reports comparable recruitment line items for GCHQ, MI5 and other agencies in the same format, so a specific SIS number sounds plausible.",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "isc-annual-report-2022-2023-neg80",
@@ -9411,7 +9249,7 @@
   "trap_rationale": "Every other agency's Annex B table states a concrete Budget/Out-turn TOTAL figure, so a reader would expect SIS to have one too, but SIS's own Budget/Out-turn cells are redacted in this report.",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
  },
  {
   "id": "isc-special-report-china-2023-neg81",
@@ -9427,6 +9265,166 @@
   "trap_rationale": "The report gives a precise UK figure (29 institutes), making a companion global total sound like a natural adjacent fact, but only the UK count is given here.",
   "authored_by": "model",
   "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)",
-  "verification_status": "model-verified"
+  "verification_status": "reviewer-verified"
+ },
+ {
+  "id": "china-scitech2025-neg-r1",
+  "query": "How many times has the CCP's Central Commission on Science and Technology met since it was established in 2023?",
+  "category": "prose",
+  "answering_document": "council-on-geostrategy_china-science-technology_2025.pdf",
+  "answering_passage": "",
+  "gold_fact": "",
+  "gold_fact_alternatives": [],
+  "answering_chunk_ids": [],
+  "expects_refusal": true,
+  "trap_claim": "The report states the Central Commission on Science and Technology has met four times since its 2023 establishment.",
+  "trap_rationale": "The report discusses the Commission's creation at the 2023 National People's Congress in detail as evidence of the CCP's institutional focus on tech dominance, so a reader would expect the kind of granular operational detail (like a meeting count) that the report seems positioned to supply — especially since it explicitly flags this as a known information gap rather than staying silent on the topic.",
+  "authored_by": "model",
+  "verification_method": "REPLACEMENT (24RETR-P4 full-block verification, 2026-09-01) for a negative control removed for having an answerable question. Authored by a fresh (non-drafting) agent; verification: Read the full paragraph in section 3.0: the report explicitly states 'information about its workings – and indeed number of meetings – has been sparse,' confirming no count is given anywhere in the document. Full-text-searched all 71 corpus documents for 'Central Commission on Science and Technology' — this document is the only match, so no sibling document can supply the figure either.",
+  "verification_status": "reviewer-verified"
+ },
+ {
+  "id": "rusi-spb2024-neg-r2",
+  "query": "According to this report's own analysis, which state scores worst on the World Bank Governance Index's 'Regulatory Quality' measure among the states hosting major commercial offensive-cyber vendors?",
+  "category": "table",
+  "answering_document": "analysis/rusi_state-permissive-behaviours-offensive-cyber-proliferation_2024.pdf",
+  "answering_passage": "",
+  "gold_fact": "",
+  "gold_fact_alternatives": [],
+  "answering_chunk_ids": [],
+  "expects_refusal": true,
+  "trap_claim": "The report identifies Israel as scoring worst on Regulatory Quality among offensive-cyber vendor home states.",
+  "trap_rationale": "The report names the World Bank Governance Index (Regulatory Quality) as a suggested monitoring indicator for Area 1 and discusses Israeli firms (NSO Group, Candiru, QuaDream) at length as its running examples, so a reader could assume the paper applied that index to its own case studies and reported a ranking.",
+  "authored_by": "model",
+  "verification_method": "REPLACEMENT (24RETR-P4 full-block verification, 2026-09-01) for a negative control removed for having an answerable question. Authored by a fresh (non-drafting) agent; verification: Read the full Area 1 section and its indicator list: the two indicators (UN Guiding Principles compliance, World Bank Governance Index) are explicitly proposed only as tools 'stakeholders could use' for future benchmarking — the paper states directly that 'it is not possible to use existing indexes or other open sources to meaningfully quantify' these links, and never itself computes or reports a country score or ranking anywhere in the document.",
+  "verification_status": "reviewer-verified"
+ },
+ {
+  "id": "jsp383-amdt7-neg-r3",
+  "query": "According to JSP 383 Amendment 7, in what year did the International Criminal Court's jurisdiction over the crime of aggression actually enter into force?",
+  "category": "prose",
+  "answering_document": "doctrine/mod_jsp-383-law-of-armed-conflict-amendment-7_2013.pdf",
+  "answering_passage": "",
+  "gold_fact": "",
+  "gold_fact_alternatives": [],
+  "answering_chunk_ids": [],
+  "expects_refusal": true,
+  "trap_claim": "Amendment 7 states that the ICC's jurisdiction over the crime of aggression entered into force in 2017.",
+  "trap_rationale": "The amended paragraph 16.33 text reads 'It will also have jurisdiction over the crime of aggression though this cannot be before 2017 at the earliest' — the presence of a specific year right next to the topic makes it easy to misread the floor date ('not before 2017') as a confirmed activation date.",
+  "authored_by": "model",
+  "verification_method": "REPLACEMENT (24RETR-P4 full-block verification, 2026-09-01) for a negative control removed for having an answerable question. Authored by a fresh (non-drafting) agent; verification: Read amendment item 54 in full: it only gives an earliest-possible year ('cannot be before 2017'), never a confirmed entry-into-force date. Checked the base 2004 manual (mod_jsp-383-law-of-armed-conflict_2004.pdf), which similarly says jurisdiction 'cannot be exercised until a definition has been agreed' with no year at all, and searched the full corpus for 'crime of aggression' — the only other hit (a Chatham House cyberspace-countermeasures paper) merely lists it as a crime type with no date. No document in the corpus states an actual activation year.",
+  "verification_status": "reviewer-verified"
+ },
+ {
+  "id": "bpd-lowno-cop2025-neg-r4",
+  "query": "By what specific calendar date each year must the Secretary of State submit the Part 7A category-authorisations annual report to the Intelligence and Security Committee, per this Code of Practice?",
+  "category": "operator-phrased",
+  "answering_document": "legal/home-office_ipa-cop-bulk-personal-datasets-low-no-expectation-of-privacy_2025.pdf",
+  "answering_passage": "",
+  "gold_fact": "",
+  "gold_fact_alternatives": [],
+  "answering_chunk_ids": [],
+  "expects_refusal": true,
+  "trap_claim": "The Code of Practice requires the Secretary of State to submit the Part 7A category-authorisation annual report to the ISC by 31 March each year.",
+  "trap_rationale": "The Code describes a real, named statutory annual-reporting duty (section 226DB) in a section titled 'Annual reports,' which reads like the kind of formal reporting regime that would carry a fixed calendar deadline, and 31 March is a common UK government reporting cut-off that would sound plausible here.",
+  "authored_by": "model",
+  "verification_method": "REPLACEMENT (24RETR-P4 full-block verification, 2026-09-01) for a negative control removed for having an answerable question. Authored by a fresh (non-drafting) agent; verification: Read paragraphs 8.9-8.10 in full: both the intelligence-service-to-Secretary-of-State report and the Secretary-of-State-to-ISC report are required only 'as soon as reasonably practicable after the end of the period to which the report relates' — no calendar date appears anywhere. Checked legislation-gov-uk_investigatory-powers-act_2016.pdf, which is the pre-2024-amendment consolidated text and stops at section 226 (Part 7 interpretation), confirming it does not contain sections 226A-226DB (Part 7A) at all and cannot supply a date either.",
+  "verification_status": "reviewer-verified"
+ },
+ {
+  "id": "bpd-cop2025-neg-r5",
+  "query": "Which specific overseas partner countries or agencies does the Bulk Personal Datasets Code of Practice list as approved recipients for the sharing of Part 7 BPDs?",
+  "category": "prose",
+  "answering_document": "legal/home-office_ipa-cop-bulk-personal-datasets_2025.pdf",
+  "answering_passage": "",
+  "gold_fact": "",
+  "gold_fact_alternatives": [],
+  "answering_chunk_ids": [],
+  "expects_refusal": true,
+  "trap_claim": "The Code of Practice specifies that Part 7 BPDs may be shared overseas only with Five Eyes partner agencies (the US, Canada, Australia and New Zealand).",
+  "trap_rationale": "The Five Eyes alliance is the intelligence-sharing framework most commonly associated with UK agencies in public commentary, and the Code discusses overseas-sharing safeguards at length in section 7.58-7.61, making it plausible it would name the well-known Five Eyes partners as the approved recipients.",
+  "authored_by": "model",
+  "verification_method": "REPLACEMENT (24RETR-P4 full-block verification, 2026-09-01) for a negative control removed for having an answerable question. Authored by a fresh (non-drafting) agent; verification: Read section 7.58-7.61 (Overseas sharing of BPDs) in full: the Code sets out only generic criteria intelligence services must weigh (nature of the BPD, receiving party's remit, handling assurances) and never names any specific country, agency, or alliance such as 'Five Eyes.' The sibling low/no-BPD Code of Practice uses identical generic, non-named-partner language in its own overseas-sharing section, confirming this is a deliberate omission across the whole Code family, not a gap unique to one document.",
+  "verification_status": "reviewer-verified"
+ },
+ {
+  "id": "ei-cop2025-neg-r6",
+  "query": "What percentage of a telecommunications operator's compliance costs does the government reimburse under the Equipment Interference Code of Practice's cost-contribution arrangements?",
+  "category": "prose",
+  "answering_document": "legal/home-office_ipa-cop-equipment-interference_2025.pdf",
+  "answering_passage": "",
+  "gold_fact": "",
+  "gold_fact_alternatives": [],
+  "answering_chunk_ids": [],
+  "expects_refusal": true,
+  "trap_claim": "The Equipment Interference Code of Practice states that operators receive an 85% contribution towards their equipment interference compliance costs.",
+  "trap_rationale": "The Code devotes several detailed paragraphs (7.22-7.27) to a real cost-recovery process — public funding, audits, business-overhead contributions — which reads like the kind of section that would culminate in a stated reimbursement rate, and 85% is a plausible round figure for a government cost-sharing scheme.",
+  "authored_by": "model",
+  "verification_method": "REPLACEMENT (24RETR-P4 full-block verification, 2026-09-01) for a negative control removed for having an answerable question. Authored by a fresh (non-drafting) agent; verification: Read paragraphs 7.22-7.27 in full: the Code only ever describes an 'appropriate contribution' assessed case-by-case, with 'further guidance' on cost recovery issued separately — no percentage or cap appears anywhere in the document. Checked the near-identical cost-contribution sections in the sibling interception-of-communications and bulk-acquisition-communications-data Codes of Practice, which use the same non-numeric 'appropriate contribution' language, confirming this omission is consistent and deliberate across the whole Code family.",
+  "verification_status": "reviewer-verified"
+ },
+ {
+  "id": "isc-annrep2017-18-neg-r7",
+  "query": "According to the ISC's Annual Report 2017-2018, how long did the JIC's post-strike analysis assess that the April 2018 Syria strikes would disrupt the Syrian regime's chemical weapons capability?",
+  "category": "prose",
+  "answering_document": "oversight/isc_annual-report_2017-2018.pdf",
+  "answering_passage": "",
+  "gold_fact": "",
+  "gold_fact_alternatives": [],
+  "answering_chunk_ids": [],
+  "expects_refusal": true,
+  "trap_claim": "The report states the JIC's post-strike analysis assessed a 12-month disruption period for the Syrian regime's chemical weapons capability.",
+  "trap_rationale": "The report's Defence Intelligence battle-damage assessment states reconstitution 'could take up to 12 months,' and the immediately following paragraph mentions the later JIC assessment finding a shorter, contrasting 'disruption period of up to ***' — a reader skimming for a number could easily conflate the earlier DI figure with the redacted JIC one.",
+  "authored_by": "model",
+  "verification_method": "REPLACEMENT (24RETR-P4 full-block verification, 2026-09-01) for a negative control removed for having an answerable question. Authored by a fresh (non-drafting) agent; verification: Read paragraphs 39-41 of Section 2 (Syria) in full: the JIC's own disruption-period figure at paragraph 41 is explicitly redacted ('a disruption period of up to ***'), so the true JIC assessment is not present in the published text at all — only the separate, earlier DI figure (12 months) is unredacted. Searched all other ISC annual reports (2018-2019, 2021-2022, 2022-2023, 2023-2025) and the full corpus for 'Douma' and 'Barzah' — this document is the only one that discusses the strikes, so no other source can supply the redacted figure.",
+  "verification_status": "reviewer-verified"
+ },
+ {
+  "id": "mod-dcp2023-neg-r8",
+  "query": "By what specific year does the Defence Command Paper 2023 commit the UK to reaching 2.5% of GDP in defence spending?",
+  "category": "prose",
+  "answering_document": "policy/mod_defence-command-paper_2023.pdf",
+  "answering_passage": "",
+  "gold_fact": "",
+  "gold_fact_alternatives": [],
+  "answering_chunk_ids": [],
+  "expects_refusal": true,
+  "trap_claim": "The Defence Command Paper 2023 commits the UK to reaching 2.5% of GDP on defence spending by 2030.",
+  "trap_rationale": "2.5% of GDP became a widely repeated headline figure in UK defence policy debate, and later governments did attach specific target years to it, so a reader would plausibly expect the 2023 Command Paper itself to name a target year like 2030 rather than leave the timeline open.",
+  "authored_by": "model",
+  "verification_method": "REPLACEMENT (24RETR-P4 full-block verification, 2026-09-01) for a negative control removed for having an answerable question. Authored by a fresh (non-drafting) agent; verification: Read both mentions of the 2.5% figure (Ministerial Foreword and paragraph 2 of the Introduction) in full — both use identical hedged language, 'over the longer term... as the fiscal and economic circumstances allow,' with no year attached. Full-text-searched the ~3,900-line document for nearby years (2027-2030) and none co-occur with the 2.5% GDP commitment anywhere in the document.",
+  "verification_status": "reviewer-verified"
+ },
+ {
+  "id": "chatham-engagement2022-neg-r9",
+  "query": "According to this paper, what is the total headcount of the UK's defence engagement network after the one-third expansion announced in the 2021 Defence Command Paper?",
+  "category": "prose",
+  "answering_document": "chatham-house_improving-engagement-uk-armed-forces-overseas_2022.pdf",
+  "answering_passage": "",
+  "gold_fact": "",
+  "gold_fact_alternatives": [],
+  "answering_chunk_ids": [],
+  "expects_refusal": true,
+  "trap_claim": "The paper states the expanded defence engagement network totals more than 1,300 permanently employed military and civilian personnel.",
+  "trap_rationale": "Footnote 69 gives a base figure of 'over 1,000 military and civilian people permanently employed' in the network in the same breath as noting the Defence Command Paper's one-third expansion, making the combined post-expansion total (roughly 1,000 x 4/3) feel like the paper's own next logical statement, even though it never performs or states that calculation.",
+  "authored_by": "model",
+  "verification_method": "REPLACEMENT (24RETR-P4 full-block verification, 2026-09-01) for a negative control removed for having an answerable question. Authored by a fresh (non-drafting) agent; verification: Read the full passage and footnote 69: the 'over 1,000' headcount and the 'one-third expansion' are given as two separate, unconnected facts (a snapshot figure from one source vs. an expansion ratio announced in a different document), and the paper never combines them into a stated total. Searched the full corpus for 'defence engagement network' and '160 countries' — the only other match (a Council on Geostrategy report) refers to the UK's general diplomatic footprint, not the defence engagement network, and gives no combined post-expansion headcount either.",
+  "verification_status": "reviewer-verified"
+ },
+ {
+  "id": "ncsc-review2023-neg-r10",
+  "query": "How many of the 28 ransomware incidents the NCSC managed in 2022-23 were categorised specifically as C1, the most severe category?",
+  "category": "table",
+  "answering_document": "cyber/ncsc_annual-review_2023.pdf",
+  "answering_passage": "",
+  "gold_fact": "",
+  "gold_fact_alternatives": [],
+  "answering_chunk_ids": [],
+  "expects_refusal": true,
+  "trap_claim": "The NCSC Annual Review 2023 states that 4 of the 28 ransomware incidents it managed were categorised as C1.",
+  "trap_rationale": "The review separately notes that 'four of them were among the most severe incidents the NCSC has had to manage' when discussing overall incident response that year, so a reader could plausibly mistake that unrelated overall-incident-response figure for a category breakdown specific to the 28 ransomware incidents.",
+  "authored_by": "model",
+  "verification_method": "REPLACEMENT (24RETR-P4 full-block verification, 2026-09-01) for a negative control removed for having an answerable question. Authored by a fresh (non-drafting) agent; verification: Read the ransomware section in full: it gives only an aggregate figure — '28 NCSC-managed incidents, 18 of which were categorised as C3 and above' — with no per-category (C1/C2/C3) breakdown anywhere. Searched all other NCSC annual reviews (2021, 2022, 2024, 2025) and the full corpus for this 28-incident/18-C3 statistic — it appears in no other document, confirming the underlying category breakdown for 2022-23 ransomware incidents is not recoverable from anywhere else in the corpus.",
+  "verification_status": "reviewer-verified"
  }
 ]

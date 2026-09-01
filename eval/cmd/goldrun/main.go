@@ -94,16 +94,27 @@ func main() {
 		served[q.ID] = a
 		rows = append(rows, resultRow{q, a, elapsed, funnelLog})
 		verdict := "OK"
-		if eval.FalseRefused(q, a) {
+		if q.ExpectsRefusal {
+			if eval.FalseAnswered(q, a) {
+				verdict = "FALSE-ANSWERED"
+			}
+		} else if eval.FalseRefused(q, a) {
 			verdict = "FALSE-REFUSED"
 		}
 		fmt.Printf("[%d/%d] %-28s %-14s class=%-11s %-14s %s\n", i+1, len(questions), q.ID, q.Category, a.Class, elapsed.Round(time.Millisecond), verdict)
 	}
 
-	rate := eval.FalseRefusalRateGold(questions, served)
-	breakdown := eval.FalseRefusalBreakdown(questions, served)
+	// FalseRefused/FalseRefusalRateGold are defined over gold-ANSWERABLE questions only; negative
+	// controls (ExpectsRefusal) are split out and scored by FalseAnswered instead (24RETR-P4 sizing pass,
+	// 2026-08-31 — "measured-must-be-true outranks answer rate": a fix that trades one for the other must
+	// be visible, so the two metrics are reported separately, never blended into one rate).
+	positives := eval.PositiveOnly(questions)
+	negatives := eval.NegativeOnly(questions)
+
+	rate := eval.FalseRefusalRateGold(positives, served)
+	breakdown := eval.FalseRefusalBreakdown(positives, served)
 	fmt.Println()
-	fmt.Printf("false-refusal rate (gold, primary metric): %.1f%% (%d questions)\n", rate*100, len(questions))
+	fmt.Printf("false-refusal rate (gold, primary metric): %.1f%% (%d gold-answerable questions)\n", rate*100, len(positives))
 	cats := make([]string, 0, len(breakdown))
 	for c := range breakdown {
 		cats = append(cats, c)
@@ -113,18 +124,37 @@ func main() {
 		fmt.Printf("  %-16s %.1f%%\n", c, breakdown[c]*100)
 	}
 
+	if len(negatives) > 0 {
+		faRate := eval.FalseAnsweredRate(negatives, served)
+		faBreakdown := eval.FalseAnsweredBreakdown(negatives, served)
+		fmt.Println()
+		fmt.Printf("false-answered rate (negative controls): %.1f%% (%d questions)\n", faRate*100, len(negatives))
+		faCats := make([]string, 0, len(faBreakdown))
+		for c := range faBreakdown {
+			faCats = append(faCats, c)
+		}
+		sort.Strings(faCats)
+		for _, c := range faCats {
+			fmt.Printf("  %-16s %.1f%%\n", c, faBreakdown[c]*100)
+		}
+	}
+
 	// Supplementary check, per eval/refusal.go's demotion: report where LooksLikeRefusal and FalseRefused
 	// disagree, since that gap IS the finding 24RETR-P3 measured — it should stay visible, not just fixed.
+	// Gold-answerable questions only (FalseRefused is undefined over negative controls).
 	disagree := 0
 	for _, r := range rows {
+		if r.q.ExpectsRefusal {
+			continue
+		}
 		fr := eval.FalseRefused(r.q, r.a)
 		llr := eval.LooksLikeRefusal(r.a.AnswerText)
 		if fr != llr {
 			disagree++
 		}
 	}
-	fmt.Printf("\nLooksLikeRefusal disagrees with FalseRefused on %d of %d questions (supplementary check; "+
-		"see eval/refusal.go's demotion note for why this gap is expected, not a bug)\n", disagree, len(questions))
+	fmt.Printf("\nLooksLikeRefusal disagrees with FalseRefused on %d of %d gold-answerable questions (supplementary check; "+
+		"see eval/refusal.go's demotion note for why this gap is expected, not a bug)\n", disagree, len(positives))
 
 	if *outPath != "" {
 		if err := writeResults(*outPath, rows); err != nil {

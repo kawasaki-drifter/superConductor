@@ -610,6 +610,99 @@ verifier swap are the next load-bearing work. `eval/goldset/verifier/cases.json`
 are not yet enough to adjudicate that swap — it needs expanding before it can carry the decision,
 per the DIRECTIVE. Not expanded this pass.
 
+## Gold-set and verifier-set expansion — 2026-08-31/09-01, Steps 0-3
+
+Per Dave's DIRECTIVE ("expand the gold set and the verifier set" before `24RETR-P4`/MiniCheck can
+proceed): the frozen 330 was too thin to size against (table `n=29` vs a 9% noise floor measured on
+an `n=8` sample). Sizing was re-derived from a real measurement, not the thin sample, then authored
+to it.
+
+**Step 0R — noise floor on the frozen 330, remeasured at full n** (before authoring anything):
+the frozen 330 run twice, identical RRF-only config
+(`2026-08-31-floor330-runA/B-results.json`). Discordant rate (question-by-question, with direction):
+
+| category | n | p_disc | 95% CI |
+|---|---|---|---|
+| table | 29 | 10.3% | 3.6-26.4% |
+| operator-phrased | 151 | 9.9% | 6.1-15.7% |
+| prose | 150 | 6.0% | 3.2-11.0% |
+
+Far tighter than the `n=8` estimate the original sizing used — table's CI alone went from
+±22pp-wide to ±11pp-wide. Required n for a McNemar 80%-power detection of the DIRECTIVE's stated
+bars, from this real floor: **table @8pp → 124** (central), **operator-phrased @6.5pp → 182**. Both
+land well under Dave's 200-question stop-line, so authoring proceeded without a second check-in per
+the DIRECTIVE's own rule. Targets set: table 29→150, operator-phrased 151→250, prose unchanged
+(150 already resolves to 5.6pp detectable).
+
+**Step 1 — authored 149 table + 126 operator-phrased new questions** (bringing table to 178,
+operator-phrased to 277 — comfortably over target, since 8 parallel document-batch extraction agents
+returned more genuine, source-verified candidates than the bare minimum), plus **82 negative
+controls** (Step 1d, new requirement — claims verified absent both from their home document AND
+corpus-wide via a distinctive-token sweep across all 71 documents, with every flagged coincidental
+hit manually reviewed). Every fact traces to a direct `pdftotext` extraction of the real corpus PDF —
+never the ingest pipeline, never the ask path. Frozen 330 unchanged byte-for-byte (verified by
+field-value diff). Provenance (`authored_by`/`verification_method`) recorded per question — all
+model-drafted and pdftotext-verified, **not yet human-reviewed** (the DIRECTIVE's own 1f distinguishes
+"human-authored" from "model-drafted-human-verified"; this pass ran unattended per Dave's explicit
+instruction, so that human-verification step is still owed, flagged here rather than mislabeled).
+
+**Step 1f/measurement — new harness support:** `eval.GoldQuestion` gained `ExpectsRefusal`;
+`eval.FalseAnswered`/`FalseAnsweredRate`/`FalseAnsweredBreakdown` added alongside the existing
+`FalseRefused` family (`eval/goldrun.go`), with `PositiveOnly`/`NegativeOnly` splitting the two
+metric domains apart — a negative control run through `FalseRefused` would score its own correct
+refusal as a failure, so the two must never share a denominator. `eval/cmd/goldrun`'s `main.go`
+reports both, separately, per category. Smoke-tested end to end against the live daemon before the
+full run.
+
+**Step 2 — verifier set grown from 3 to 80 cases** (`eval/goldset/verifier/cases.json`), covering 8
+shapes (clean paraphrase, verbatim, added attribution, absence claims, numeric/unit reformulation,
+negation flips, partial support, cross-sentence), 39 accept / 41 reject. 53 of 77 new cases mined
+from REAL `class=measured` rows across this pass's own run logs — the same non-determinism that
+produces the recorded FalseRefused swings also produces real fabricated-absence and wrong-value
+answers on a live fraction of runs, so most shapes had abundant genuine specimens. 24 cases are
+marked `"synthetic": true` (hand-built from real passages, no live example found), concentrated in
+cross-sentence (8/9) and numeric-reformulation (6/10) — flagged rather than presented as observed.
+
+**Step 0S — final sizing, recomputed from the real n=29/151/150 floor** (not the thin sample):
+table required n dropped to **124** central (from the thin sample's 390), operator-phrased to
+**182** (from 390) — both far more feasible than first estimated, exactly because the real floor was
+tighter than an n=8 sample could show. Neither category needed to be trimmed for corpus-quality
+reasons; the extraction agents self-selected (many documents contributed zero table candidates,
+reported honestly rather than padded).
+
+**Step 3 — re-baseline on the expanded 687-question set** (605 gold-answerable + 82 negative
+controls), unattended, three full runs (`2026-08-31-expanded687-runA/B-results.json` for the noise
+floor, `...-baseline-results.json` as the new reference):
+
+| metric | runA | runB | **baseline (the number to measure against)** |
+|---|---|---|---|
+| FalseRefused overall (n=605) | 86.0% | 87.6% | **86.8%** |
+| — table (n=178) | 94.4% | 95.5% | **92.7%** |
+| — operator-phrased (n=277) | 84.1% | 86.3% | **85.9%** |
+| — prose (n=150) | 79.3% | 80.7% | **81.3%** |
+| FalseAnswered overall (n=82) | 9.8% | 6.1% | **13.4%** |
+| — table (n=15) | 26.7% | 13.3% | **26.7%** |
+| — operator-phrased (n=55) | 5.5% | 3.6% | **9.1%** |
+| — prose (n=12) | 8.3% | 8.3% | **16.7%** |
+
+**Noise floor on the expanded set, remeasured** (runA vs runB, question-by-question discordant
+rate) — this is the bar future table/operator-phrased/prose deltas must clear, and it moved
+considerably from Step 0R's thin-sample-derived estimate now that real n is available:
+
+| category | n | p_disc | 95% CI | required n for 5pp @ 80% power | clears the DIRECTIVE's own bar? |
+|---|---|---|---|---|---|
+| table | 178 | 4.5% | 2.3-8.6% | 139 | **yes** — clears even a 5pp bar (needs 139, have 178), well past the 8pp bar (needs only 53) |
+| operator-phrased | 277 | 10.1% | 7.1-14.2% | 315 | **yes at 6.5pp** (needs 185, have 277); short of a stricter 5pp bar (needs 315) |
+| prose | 150 | 6.7% | 3.7-11.8% | 208 | **no** — the original "150 already sufficient" call was based on the n=23 sample's 4.3% estimate; the real n=150 floor came in higher. Not re-authored this pass (no bar was set for prose), flagged as a correction for whoever next needs prose sized. |
+| FalseAnswered (negative controls, n=82) | 82 | 6.1% | 2.6-13.5% | — | new metric, no bar set yet — reported so a future FalseAnswered target can be sized off a real floor instead of guessing |
+
+**Honest summary of what's confirmed vs owed:** the gold set and verifier set are real, sized from
+measurement rather than assumption, and this baseline is now the number `24RETR-P4` and the
+MiniCheck swap measure against. Owed: human review of the model-drafted questions (1f); prose's own
+sizing pass if a bar is ever set for it; and — same caveat this file has stated throughout — none of
+these deltas are yet interpreted, because nothing has changed in the funnel or attribution logic
+this pass. This is instrument-building, not a result.
+
 ## How to use this file
 
 Every retrieval-affecting change reports before/after against these numbers in the ledger. A change

@@ -41,11 +41,26 @@ func TestGoldsetQuestions_WellFormed(t *testing.T) {
 		if q.AnsweringDocument == "" {
 			t.Errorf("[%d] id=%s: empty answering_document", i, q.ID)
 		}
-		if q.AnsweringPassage == "" {
-			t.Errorf("[%d] id=%s: empty answering_passage", i, q.ID)
-		}
-		if q.GoldFact == "" {
-			t.Errorf("[%d] id=%s: empty gold_fact", i, q.ID)
+		if q.ExpectsRefusal {
+			// A negative control (24RETR-P4 sizing pass) has no correct affirmative answer by
+			// construction — AnsweringPassage/GoldFact are intentionally empty. What it must have
+			// instead is the trap itself, recorded, not left only in a commit message.
+			if q.AnsweringPassage != "" {
+				t.Errorf("[%d] id=%s: expects_refusal question has a non-empty answering_passage (there is no gold answer to ground)", i, q.ID)
+			}
+			if q.GoldFact != "" {
+				t.Errorf("[%d] id=%s: expects_refusal question has a non-empty gold_fact (there is no correct affirmative answer)", i, q.ID)
+			}
+			if q.TrapClaim == "" {
+				t.Errorf("[%d] id=%s: expects_refusal question has no trap_claim", i, q.ID)
+			}
+		} else {
+			if q.AnsweringPassage == "" {
+				t.Errorf("[%d] id=%s: empty answering_passage", i, q.ID)
+			}
+			if q.GoldFact == "" {
+				t.Errorf("[%d] id=%s: empty gold_fact", i, q.ID)
+			}
 		}
 		if !validCategory[q.Category] {
 			t.Errorf("[%d] id=%s: unrecognised category %q", i, q.ID, q.Category)

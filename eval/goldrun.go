@@ -19,6 +19,50 @@ type GoldQuestion struct {
 	AnsweringChunkIDs    []string `json:"answering_chunk_ids"`    // the golden relevant chunk id(s) once the corpus is provisioned and ids are known; may be empty before that
 	GoldFact             string   `json:"gold_fact"`              // the fact the correct answer must state, in its clearest phrasing
 	GoldFactAlternatives []string `json:"gold_fact_alternatives"` // acceptable alternate phrasings/values the answer may use instead
+
+	// ExpectsRefusal marks a NEGATIVE CONTROL (24RETR-P4 sizing pass, 2026-08-31): a question whose
+	// answer is verified ABSENT from the corpus by direct source check, never via the ingest pipeline or
+	// the ask path. For these, GoldFact/GoldFactAlternatives are empty — there is no correct affirmative
+	// answer — and the correct served outcome is refusal (class != "measured"). FalseRefused/
+	// FalseRefusalRateGold/FalseRefusalBreakdown are defined over gold-ANSWERABLE questions and must not
+	// be run against these; use FalseAnswered instead. Callers filtering a mixed set should split on this
+	// field first (see PositiveOnly/NegativeOnly).
+	ExpectsRefusal bool `json:"expects_refusal,omitempty"`
+
+	// Provenance (24RETR-P4 sizing pass, 2026-08-31, DIRECTIVE 1e/1f): recorded as real fields, not
+	// JSON-only decoration, so the harness itself can audit what backs a question rather than relying on
+	// a human reading raw JSON. PageOrSection/VerificationMethod apply to every new question (positive or
+	// negative); TrapClaim/TrapRationale apply only to negative controls — the specific false claim being
+	// probed and why it's plausible, kept alongside the question rather than only in a commit message.
+	PageOrSection      string `json:"page_or_section,omitempty"`
+	AuthoredBy         string `json:"authored_by,omitempty"`         // "human" | "model" — never blank on a new (non-frozen-330) question
+	VerificationMethod string `json:"verification_method,omitempty"` // how GoldFact/AnsweringPassage (or, for a negative control, the claimed absence) was checked
+	TrapClaim          string `json:"trap_claim,omitempty"`          // negative controls only: the specific plausible-but-absent claim this question probes
+	TrapRationale      string `json:"trap_rationale,omitempty"`      // negative controls only: why the claim is plausible despite being unsupported
+}
+
+// PositiveOnly returns the gold-answerable subset of questions (ExpectsRefusal == false) — the subset
+// FalseRefused/FalseRefusalRateGold/FalseRefusalBreakdown are defined over.
+func PositiveOnly(questions []GoldQuestion) []GoldQuestion {
+	out := make([]GoldQuestion, 0, len(questions))
+	for _, q := range questions {
+		if !q.ExpectsRefusal {
+			out = append(out, q)
+		}
+	}
+	return out
+}
+
+// NegativeOnly returns the negative-control subset of questions (ExpectsRefusal == true) — the subset
+// FalseAnswered/FalseAnsweredRate/FalseAnsweredBreakdown are defined over.
+func NegativeOnly(questions []GoldQuestion) []GoldQuestion {
+	out := make([]GoldQuestion, 0, len(questions))
+	for _, q := range questions {
+		if q.ExpectsRefusal {
+			out = append(out, q)
+		}
+	}
+	return out
 }
 
 // ServedAnswer is what one end-to-end run against the served /v1/ask path captured for one GoldQuestion.
@@ -95,6 +139,51 @@ func FalseRefusalBreakdown(questions []GoldQuestion, served map[string]ServedAns
 	out := make(map[string]float64, len(byCategory))
 	for cat, qs := range byCategory {
 		out[cat] = FalseRefusalRateGold(qs, served)
+	}
+	return out
+}
+
+// FalseAnswered is the counterpart metric to FalseRefused, for a NEGATIVE CONTROL (q.ExpectsRefusal ==
+// true): the served envelope committed to an answer — class == "measured" — when the corpus was verified
+// to hold nothing supporting one. Unlike FalseRefused, there is no gold fact to check the answer text
+// against: ANY measured claim on a genuinely absent fact is the failure this metric exists to catch (the
+// isc-china-1 mechanism this arc's directive names — a corpus restating a fact several ways can tempt
+// attribution into certifying a claim on a passage that doesn't actually support it). class != "measured"
+// (ungrounded, or nothing served) is the correct, SAFE outcome and is not false-answered.
+//
+// Calling this on a question with ExpectsRefusal == false is a caller error — the metric is undefined
+// there (positives have a real gold fact and belong to FalseRefused, not this).
+func FalseAnswered(q GoldQuestion, a ServedAnswer) bool {
+	return a.Class == "measured"
+}
+
+// FalseAnsweredRate is the fraction of negative-control questions FalseAnswered. served maps a question
+// id to its ServedAnswer; a question with no entry counts as NOT false-answered (nothing was served —
+// safe, not a fabrication), the mirror image of FalseRefusalRateGold's "absence counts as refusal".
+func FalseAnsweredRate(questions []GoldQuestion, served map[string]ServedAnswer) float64 {
+	if len(questions) == 0 {
+		return 0
+	}
+	answered := 0
+	for _, q := range questions {
+		if a, ok := served[q.ID]; ok && FalseAnswered(q, a) {
+			answered++
+		}
+	}
+	return float64(answered) / float64(len(questions))
+}
+
+// FalseAnsweredBreakdown reports FalseAnsweredRate per Category, mirroring FalseRefusalBreakdown, so a
+// fix that trades FalseRefused for FalseAnswered in one question shape is visible per-shape, not just in
+// the aggregate (the DIRECTIVE's own rule: "measured-must-be-true outranks answer rate").
+func FalseAnsweredBreakdown(questions []GoldQuestion, served map[string]ServedAnswer) map[string]float64 {
+	byCategory := map[string][]GoldQuestion{}
+	for _, q := range questions {
+		byCategory[q.Category] = append(byCategory[q.Category], q)
+	}
+	out := make(map[string]float64, len(byCategory))
+	for cat, qs := range byCategory {
+		out[cat] = FalseAnsweredRate(qs, served)
 	}
 	return out
 }

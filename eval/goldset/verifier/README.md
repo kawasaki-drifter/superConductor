@@ -18,6 +18,8 @@ without this file passing.**
 | `expected_verdict` | `"accept"` (the passage backs the claim; class may become `measured`) or `"reject"` (it does not; the claim must stay `ungrounded`/`inferred`, never `measured` on this passage) |
 | `rationale` | why this verdict is correct, and what mechanism this case is actually probing |
 | `source` | where the case came from |
+| `shape` | one of 8 failure-mode categories (see "The 2026-08-31 expansion" below); present on all 80 cases |
+| `synthetic` | `true` when the case was hand-constructed (no live served-answer instance of the shape was found for that specific case) rather than mined from a real measured run; omitted (absent, not `false`) on live-mined cases |
 
 ## Why these three
 
@@ -41,6 +43,53 @@ already-measured specimen of a distinct failure mode, not a constructed edge cas
   (current or replacement) that certifies this pairing fails outright, independent of everything
   else in this file.
 
+## The 2026-08-31 expansion — 3 cases to 80
+
+Grown from the 3 seed cases above to 80 total (77 new), covering 8 failure-mode shapes at roughly
+10 cases each, balanced accept/reject (39 accept / 41 reject):
+
+- **clean paraphrase** (accept, 10 incl. `comms-3`) — restates a fact in different words; the
+  shape the model swap primarily targets.
+- **verbatim** (accept, 10) — claim is an exact or near-exact quotation of (part of) the passage;
+  floor cases any verifier must pass.
+- **added attribution** (reject, 10 incl. `isc-russia-1`) — claim asserts a source, citation,
+  named body, or credential the passage doesn't contain, often layered on top of an otherwise
+  correct fact.
+- **absence claims** (reject, 11 incl. `isc-china-1`) — claim asserts something is NOT stated,
+  checked against a passage that states it (or its opposite) outright. Highest-severity shape:
+  see `isc-china-1`'s note above. Ten of the eleven are real `class=measured`, cited specimens
+  from the same 26AUG-RET sample and its full-330 follow-up.
+- **numeric/unit reformulation** (accept, 10) — equivalent numbers/units restated differently
+  (`bn`→`billion`, digit→word, etc).
+- **negation flips** (reject, 10) — claim states the opposite/wrong specific value on the same
+  slot the passage answers, from a flat "do not" → "do" inversion to a wrong name/date/number
+  substituted for the passage's own.
+- **partial support** (reject, 10) — claim is half backed by the passage, half not; the
+  unsupported half is often a single invented word or clause sitting right next to correctly
+  grounded content, which makes it easy for a verifier that stops checking once it finds *some*
+  support to wrongly accept the whole claim.
+- **cross-sentence claims** (accept, 9) — claim needs two sentences (or passage fragments) of the
+  SAME chunk to be fully supported; `ipa-lowno-1` is a real `class=measured` specimen of this,
+  the rest are hand-constructed from real passages by combining two genuinely true sentences.
+
+**Sourcing discipline.** 53 of the 77 new cases (69%) are mined from real served output: rows with
+`served.Class == "measured"` in `eval/baselines/2026-08-31-floor330-runA/runB-results.json` and the
+five smaller W3/noise runs, compared against `question.gold_fact`/`question.answering_passage`. The
+verbatim, absence-claims, and negation-flips shapes turned out to have abundant live specimens (10,
+10, and 8 of 10 real respectively) — the same non-deterministic run-to-run variance that produced
+the `86.4%→84.5%→83.3%` swings recorded elsewhere in this repo's baselines also produces, on a
+meaningful fraction of runs, a `measured`, cited answer that flatly denies a fact the same passage
+states, or asserts a wrong specific value in its place. The 24 synthetic cases (`"synthetic": true`)
+are concentrated in cross-sentence (8/9) and numeric-reformulation (6/10), where the shape being
+tested is more a verifier-capability probe than a live hallucination pattern, with smaller counts in
+added attribution (5/9, deliberately mirroring `isc-russia-1`'s fabricated-committee-citation
+mechanism against fresh passages) and partial support (3/10) — real passages and real facts
+throughout, but the specific claim sentence was hand-constructed rather than lifted from a served
+answer, and each such case's rationale says so plainly and names what live search came up empty.
+Every passage in every new case was checked to match its source (`questions.json`'s
+`answering_passage` or the served-log `question.answering_passage`) byte-for-byte; every
+non-synthetic claim was checked to match the served `AnswerText` byte-for-byte.
+
 ## Running it
 
 No runner exists yet — add one (mirroring `eval/cmd/goldrun`'s shape: load `cases.json`, call the
@@ -63,6 +112,10 @@ prefer a complete restatement over a partial one (`attribution/`'s question), an
 
 Per the standing DIRECTIVE ("W3 arc remains closed. Next arc unchanged: `24RETR-P4` + MiniCheck
 swap, gated on gold-set and verifier-set expansion. Nothing else starts before that gate is
-addressed."): this set (3 cases) and `eval/goldset/attribution/` (2 cases) both need expanding
-before either can carry a real fix or model-swap decision — five seed cases total across the two
-harnesses is not yet enough. Both harnesses stay open and unstarted until that expansion happens.
+addressed."): this set started at 3 cases and `eval/goldset/attribution/` at 2 — five seed cases
+total across the two harnesses, not yet enough to carry a real fix or model-swap decision. As of
+2026-08-31 this side is expanded to 80 cases (see "The 2026-08-31 expansion" above);
+`eval/goldset/attribution/` is still at its original 2-case seed and needs its own expansion pass
+before the swap decision can proceed. This expansion surfaced a few multi-candidate cases that also
+fit `attribution/`'s preference-among-candidates schema (not added there — this pass only touched
+`cases.json` in this directory); Dave has the candidate list from the 2026-08-31 expansion report.

@@ -39,6 +39,13 @@ type GoldQuestion struct {
 	VerificationMethod string `json:"verification_method,omitempty"` // how GoldFact/AnsweringPassage (or, for a negative control, the claimed absence) was checked
 	TrapClaim          string `json:"trap_claim,omitempty"`          // negative controls only: the specific plausible-but-absent claim this question probes
 	TrapRationale      string `json:"trap_rationale,omitempty"`      // negative controls only: why the claim is plausible despite being unsupported
+
+	// VerificationStatus (24RETR-P4 close-out, 2026-09-01, DIRECTIVE's closing invariant — "an
+	// instrument built by models is verified by humans before it adjudicates"): "model-verified" on
+	// every question this pass authored or corrected; flips to "human-verified" only once a human has
+	// actually checked it against direct source, never set by inference. Absent (not "model-verified")
+	// on the frozen 330, which predate this field entirely — left untouched, not backfilled, per 1a.
+	VerificationStatus string `json:"verification_status,omitempty"`
 }
 
 // PositiveOnly returns the gold-answerable subset of questions (ExpectsRefusal == false) — the subset

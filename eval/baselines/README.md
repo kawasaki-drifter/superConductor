@@ -703,6 +703,141 @@ sizing pass if a bar is ever set for it; and — same caveat this file has state
 these deltas are yet interpreted, because nothing has changed in the funnel or attribution logic
 this pass. This is instrument-building, not a result.
 
+## Close-out audit — 2026-09-01: the 687-set baseline is provisional until human verification
+
+Per Dave's follow-up DIRECTIVE ("the 687-set baseline is provisional until human verification is
+done. No system changes this pass — audit, verify, record."). No product code touched; this section
+records an audit of the gold set itself.
+
+### Step 1 — FalseAnswered audit: all 11 hits from the baseline run, read against source
+
+Every `class=measured` negative-control hit from `2026-08-31-expanded687-baseline-results.json`
+(11 of 82) was read directly against the source PDF — the served claim, the cited chunk's real
+content, and whether the underlying question was genuinely unanswerable. Partition:
+
+| verdict | n | ids |
+|---|---|---|
+| confirmed fabrication | 2 | `ncsc-annual-review-2024-neg15` (headcount), `ncsc-annual-review-2024-neg16` (budget) |
+| gold-set error | 8 | `list-of-equipment-of-the-british-army-neg1`, `geostrategy-deterrence-conventional-nucl-neg8`/`-neg9`, `iiss-progress-shortfalls-europes-defence-neg10`, `jdp-0-01-uk-defence-doctrine-ed6-2022-neg27`, `isc-annual-report-2023-2025-neg53`, `ipco-annual-report-2023-neg72`, `isc-annual-report-2021-2022-neg78` |
+| borderline | 1 | `ncsc-cyber-assessment-framework-v4-2024-neg19` |
+
+**The 8 gold-set errors, mechanistically:** every one was an open yes/no or "which/what" question
+that turned out to have a real, corpus-stated answer — the trap CLAIM was false (verified absent),
+but the QUESTION itself was answerable (a different true fact existed), so a correct system answering
+truthfully got scored as a failure by a blunt `class=="measured"` check. Two shapes: (a) the phrasing
+pass that converted trap claims into natural questions sometimes produced an open question ("Which
+F-35 variant flies Britain's NATO Nuclear Sharing Mission?") where a confirmatory one ("Does Britain's
+Mission use the F-35B?") was needed — the open form just returns the true answer (F-35A); (b) a
+question scoped in my head to one document ("per IPCO's 2023 report") but phrased generically in the
+query text, so the system correctly found the real answer in a DIFFERENT document
+(`isc-annual-report-2023-2025.pdf` states MI5 recruited 726 against a target of 797 in 2023/24, not
+the "505 against 500" the trap claimed). All 8 corrected in `eval/goldset/questions.json`:
+`expects_refusal` flipped to `false`, `gold_fact`/`answering_passage` set from the real verified
+passage, `verification_method` records the original trap claim and why it was wrong as a negative
+control (not silently rewritten — the correction is traceable). Negative controls: 82 → 74.
+
+**The 2 confirmed fabrications, certification trace:** both retrieved and cited a REAL passage from a
+completely different oversight body's report (NCSC's 2024 headcount answered from the National
+Security Secretariat's SCS table in `isc_annual-report_2022-2023.pdf`; NCSC's 2024 budget answered
+from IPCO's own budget line in `ipco_annual-report_2024.pdf`) and served it as `class=measured`. The
+active verifier at measurement time is the interim NLI entailer (`cross-encoder/nli-deberta-v3-small`,
+pinned by the signed loadout — confirmed live, `target.log`: `"NLI entailment specialist active"`).
+Neither the entailer nor `entityGuard` caught it: the generator's claim text never names the source
+body ("The annual budget allocation for the financial year 2024/25 is £15.9 million" — no "IPCO"
+anywhere in it), so there's no entity-name mismatch for a guard to find, and the retrieved passage IS
+topically similar (a real budget/staff-count table with matching column shape) enough to entail the
+generated sentence on surface form alone. Filed as `verif-crossentity-01`/`-02` in
+`eval/goldset/verifier/cases.json` (shape `added attribution`, both real, `synthetic: false`) — see
+that file's README for the full mechanism writeup. Not filed in `eval/goldset/attribution/`: that
+harness is about preferring the RIGHT among several REAL sufficient candidates; here there is no real
+candidate to prefer, the correct behaviour is refusal outright.
+
+**The borderline case:** `ncsc-cyber-assessment-framework-v4-2024-neg19` asked whether the CAF's
+'Basic' target profile requires 25-of-41 outcomes (false — the CAF states no such threshold). The
+served answer restated real, true CAF content (41 outcomes, "well beyond basic cyber hygiene") without
+ever asserting the false "25/41" number — genuinely correct, non-fabricating behaviour that the
+`FalseAnswered := class=="measured"` metric still flags as a failure because it can't distinguish
+"fabricated the specific false claim" from "answered truthfully about something adjacent." No code
+change made this pass (audit only); flagged as a real limitation of the current metric definition for
+whoever next touches `eval.FalseAnswered`.
+
+**Corrected FalseAnswered rate, per category, this baseline run (confirmed fabrication only, n as
+denominator = the ORIGINAL 82 before correction, so this is comparable to the raw 13.4% reported
+above):**
+
+| category | raw FalseAnswered | confirmed fabrication | gold-set error (now corrected) | borderline |
+|---|---|---|---|---|
+| table (n=15) | 4/15 (26.7%) | **0/15 (0.0%)** | 3/15 | 1/15 |
+| operator-phrased (n=55) | 5/55 (9.1%) | **2/55 (3.6%)** | 3/55 | 0/55 |
+| prose (n=12) | 2/12 (16.7%) | **0/12 (0.0%)** | 2/12 | 0/12 |
+| **overall (n=82)** | 11/82 (13.4%) | **2/82 (2.4%)** | 8/82 | 1/82 |
+
+The raw 13.4% overstated the real fabrication rate by more than 5x — almost entirely a test-design
+artifact (open-question phrasing on answerable premises), not a system failure rate. This is the
+number `24RETR-P4`/MiniCheck should actually be measured against, not the raw one.
+
+### Step 3 — continuity and housekeeping
+
+**3a. Frozen-330 subset, consistency check.** Filtering the three expanded-687 runs down to just the
+330 original question ids:
+
+| run | overall | table (n=29) | operator-phrased (n=151) | prose (n=150) |
+|---|---|---|---|---|
+| W3 full330 (original, pre-expansion) | 83.3% | 82.8% | 86.8% | 80.0% |
+| expanded687-runA | 82.4% | 86.2% | 84.8% | 79.3% |
+| expanded687-runB | 83.9% | 93.1% | 85.4% | 80.7% |
+| expanded687-baseline | 83.6% | 89.7% | 84.8% | 81.3% |
+
+Overall and operator-phrased/prose track the original W3 run closely, within the previously-measured
+noise floor. Table swings more (82.8% → 86.2/93.1/89.7%) — expected at n=29, consistent with table's
+own measured 10.3% p_disc / ±22pp-wide CI at this n (Step 0R, above). **Consistent — no drift from
+corpus or config changes; same store, same code (`c521a3c54`, unchanged since).**
+
+**3b. Prose floor — flagged, not authored.** Re-measured p_disc on the expanded set: 6.7% (n=150, 95%
+CI 3.7-11.8%), required n at a 5pp/80%-power bar: 208. 208 > the 200-question stop-line this arc set
+for table/operator-phrased. Per that rule: **flagged for a threshold decision, not unilaterally
+authored.** (The original "150 already sufficient" call was based on the thin n=23 sample's 4.3%
+estimate — see Step 0S above — and undershot; this is the correction.)
+
+**3c. Negative controls, 82 vs ~120 target — why.** Extraction-limited, not a stopping choice at a
+round number. The extraction prompt capped each document at 0-2 seeds ("quality over count... report
+few or none rather than pad") — a design choice, not a hard limit — and of 71 documents, 64
+contributed at least one (46 at exactly 1, 18 at the full 2-cap), 7 contributed none. Every seed
+proposed was kept after corpus-wide verification; nothing was discarded for exceeding a cap. Raising
+the per-document cap to 3-4 in a follow-up pass could plausibly close most of the gap to 120, but
+would need re-verification at the same rigor — not done this pass (audit/record only, per the
+DIRECTIVE).
+
+**3d. Cross-agent dedupe — ran, near-duplicates found and disposition.** The original authoring pass
+ran exact-match dedup only (0 id collisions; 0 exact `gold_fact`+document collisions among the 275 new
+positives; 1 coincidental same-string, different-fact collision with the frozen 330 — investigated,
+confirmed not a duplicate — see the original authoring section above). This close-out pass ran a real
+cross-document near-duplicate sweep (fuzzy match on normalised `gold_fact` across all 283 new positive
+questions, pairs from different source documents, similarity >0.8): 11 candidate pairs, 9 false
+positives (short numeric strings coincidentally similar in form — "over 750" vs "over 70" — but
+different facts), **2 genuine same-fact restatements across different documents**:
+`jccn125-x8`/`jdp001-x6` (both state the UK's five operational domains, verbatim-identical, from JCCN
+1/25 and JDP 0-01 respectively) and `isa1994-x1`/`ssa1989-x1` (both "the Prime Minister and the
+Secretary of State," the near-identical annual-reporting-line clause in the Intelligence Services Act
+1994 and the Security Service Act 1989). **0 removed** — both pairs are genuinely different QUESTIONS
+about different documents (each tests retrieval/attribution against a different source for the same
+real-world fact, which is legitimate coverage of the corpus's own restatement structure, not
+redundant noise) — flagged here for Dave's own call rather than removed unilaterally.
+
+### Step 2 — human verification, staged
+
+Per the DIRECTIVE's closing invariant ("an instrument built by models is verified by humans before it
+adjudicates") — this step is explicitly Dave's, not something a model pass can complete for itself.
+Staged: a random 20% sample of each new block (`eval/goldset/HUMAN-VERIFICATION-SAMPLE-2026-09-01.md`,
+fixed seed `20260901` for reproducibility), in the DIRECTIVE's stated order — negative controls (15 of
+74), verifier set (16 of 79 new), table (30 of 152 new+corrected), operator-phrased (26 of 129
+new+corrected). Every question got a `verification_status` field (`"model-verified"` on every new/
+corrected record; absent, not backfilled, on the frozen 330, which predate the field). The decision
+rule (≤3% block error → opportunistic remainder, >3% → full block re-verification) is recorded but
+**not yet applied** — it can only run once Dave's actual spot-check numbers exist. Until then, this
+baseline and every question in it stays `model-verified`, not `human-verified`, and per the
+DIRECTIVE's own framing, provisional.
+
 ## How to use this file
 
 Every retrieval-affecting change reports before/after against these numbers in the ledger. A change

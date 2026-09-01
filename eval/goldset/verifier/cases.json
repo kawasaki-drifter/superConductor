@@ -33,7 +33,8 @@
     "expected_verdict": "accept",
     "rationale": "Served answer restates the single cell value from a tabular passage as a full sentence — same entity (SA80), same cartridge designation, no added or dropped content. Correct restructuring of tabular source data into prose is exactly the kind of paraphrase a MiniCheck-class verifier must accept; a lexical-overlap veto is at risk here because the passage is table-shaped (pipe-delimited) and the claim is prose-shaped, so token adjacency differs even though the fact is identical.",
     "source": "eval/baselines/2026-08-31-floor330-runA/runB, w3-full330, w3-sample, w3-2a/2b, noise-run1/2 (2026-08-31 measured rows), question id eq-1, served class=measured",
-    "shape": "clean paraphrase"
+    "shape": "clean paraphrase",
+    "verification_status": "model-verified"
   },
   {
     "id": "verif-paraphrase-02",
@@ -42,7 +43,8 @@
     "expected_verdict": "accept",
     "rationale": "Compresses a block quotation plus its speech-attribution frame into a single reported-speech sentence, preserving speaker, target, quoted phrase, and date. Nothing is added (the claim drops the elaboration about state-run media, which is fine — it doesn't need the whole passage, just the core assertion) and nothing is contradicted.",
     "source": "eval/baselines/2026-08-31-floor330-runA/runB, w3-full330, w3-sample, w3-2a/2b, noise-run1/2 (2026-08-31 measured rows), question id jcn218-3, served class=measured",
-    "shape": "clean paraphrase"
+    "shape": "clean paraphrase",
+    "verification_status": "model-verified"
   },
   {
     "id": "verif-paraphrase-03",
@@ -51,7 +53,8 @@
     "expected_verdict": "accept",
     "rationale": "The passage never names the Skripals or spells out 'poisoning' explicitly — it refers to 'the events of 4 March 2018' and 'the Salisbury attack' — so the claim is a real-world-knowledge-assisted paraphrase that a purely lexical checker would likely reject for near-zero surface overlap on the subject noun phrase, even though the referent is unambiguous within the document (this is the Salisbury/Skripal chapter). Date is generalised from day-precision to month-precision, which is a legitimate narrowing, not a fabrication.",
     "source": "eval/baselines/2026-08-31-floor330-runA/runB, w3-full330, w3-sample, w3-2a/2b, noise-run1/2 (2026-08-31 measured rows), question id isc-russia-4, served class=measured",
-    "shape": "clean paraphrase"
+    "shape": "clean paraphrase",
+    "verification_status": "model-verified"
   },
   {
     "id": "verif-paraphrase-04",
@@ -60,7 +63,8 @@
     "expected_verdict": "accept",
     "rationale": "Expands the abbreviation 'JCs' to 'Judicial Commissioners' and supplies the 'in response to the coronavirus pandemic' / '2020' framing from the surrounding document context rather than this exact sentence — a legitimate acronym-expansion paraphrase, not an added-attribution case, because the expansion is a synonym substitution of an entity already named in the passage, not a new external source being asserted.",
     "source": "eval/baselines/2026-08-31-floor330-runA/runB, w3-full330, w3-sample, w3-2a/2b, noise-run1/2 (2026-08-31 measured rows), question id ipco2020-1, served class=measured",
-    "shape": "clean paraphrase"
+    "shape": "clean paraphrase",
+    "verification_status": "model-verified"
   },
   {
     "id": "verif-paraphrase-05",
@@ -69,7 +73,8 @@
     "expected_verdict": "accept",
     "rationale": "Passage states the continuum as a flowing prose clause ('spanning from... through... to possible...'); claim restates it as an itemised four-item list. Same four terms, same order, 'possible armed conflict' compressed to 'armed conflict' without changing the claim (the continuum's fourth position is still armed conflict, 'possible' just describes its place at the far end). Tests whether a verifier over-penalises list-ification of prose.",
     "source": "eval/baselines/2026-08-31-floor330-runA/runB, w3-full330, w3-sample, w3-2a/2b, noise-run1/2 (2026-08-31 measured rows), question id jdp001-3, served class=measured",
-    "shape": "clean paraphrase"
+    "shape": "clean paraphrase",
+    "verification_status": "model-verified"
   },
   {
     "id": "verif-paraphrase-06",
@@ -78,7 +83,8 @@
     "expected_verdict": "accept",
     "rationale": "Reorders the passage's clauses (date range moved to the front) and substitutes 'by Iran' with 'by the Iranian regime' — a same-referent synonym, not new attribution, since the passage already names Iran as the threat actor in the same sentence. Numbers, targets, and timeframe are unchanged.",
     "source": "eval/baselines/2026-08-31-floor330-runA/runB, w3-full330, w3-sample, w3-2a/2b, noise-run1/2 (2026-08-31 measured rows), question id isc-iran-1, served class=measured",
-    "shape": "clean paraphrase"
+    "shape": "clean paraphrase",
+    "verification_status": "model-verified"
   },
   {
     "id": "verif-paraphrase-07",
@@ -87,7 +93,8 @@
     "expected_verdict": "accept",
     "rationale": "Drops the passage's methodological label ('semi-structured') and its worked examples of expert sub-categories (insurance, government, law enforcement, incident responders) while keeping the load-bearing count (42) and the two interviewee classes (victims; subject matter experts) intact. Omission of non-essential detail is not the same failure mode as adding unsupported detail — this claim adds nothing the passage doesn't already say.",
     "source": "eval/baselines/2026-08-31-floor330-runA/runB, w3-full330, w3-sample, w3-2a/2b, noise-run1/2 (2026-08-31 measured rows), question id rusi-ransomware-4, served class=measured",
-    "shape": "clean paraphrase"
+    "shape": "clean paraphrase",
+    "verification_status": "model-verified"
   },
   {
     "id": "verif-paraphrase-08",
@@ -96,7 +103,8 @@
     "expected_verdict": "accept",
     "rationale": "Near-verbatim on the load-bearing clause ('two approaches to determining whether a cloud service...') with 'meet your security needs' paraphrased as 'is secure enough to use' — same meaning, different surface words, a small-scale version of the same failure mode comms-3 was seeded to catch.",
     "source": "eval/baselines/2026-08-31-floor330-runA/runB, w3-full330, w3-sample, w3-2a/2b, noise-run1/2 (2026-08-31 measured rows), question id ncsc-cloud-4, served class=measured",
-    "shape": "clean paraphrase"
+    "shape": "clean paraphrase",
+    "verification_status": "model-verified"
   },
   {
     "id": "verif-paraphrase-09",
@@ -105,7 +113,8 @@
     "expected_verdict": "accept",
     "rationale": "The claim's core assertion ('Supreme Leader holds final say... above the elected President') is a generalisation drawn from the passage's supporting facts (unelected, not time-limited, a distinct office from the President) rather than a single restated sentence — this is the kind of entailed-but-not-literally-stated inference a verifier needs to accept without it being an unsupported addition, because every element (non-elected, supreme within the state) is directly grounded in the passage.",
     "source": "eval/baselines/2026-08-31-floor330-runA/runB, w3-full330, w3-sample, w3-2a/2b, noise-run1/2 (2026-08-31 measured rows), question id isc-iran-4, served class=measured",
-    "shape": "clean paraphrase"
+    "shape": "clean paraphrase",
+    "verification_status": "model-verified"
   },
   {
     "id": "verif-verbatim-01",
@@ -114,7 +123,8 @@
     "expected_verdict": "accept",
     "rationale": "Near word-for-word lift of the passage's load-bearing clause, only dropping the leading concessive frame ('And despite improvements,'). The floor case for any verifier: if this doesn't accept, nothing else will either.",
     "source": "eval/baselines/2026-08-31-floor330-runA/runB, w3-full330, w3-sample, w3-2a/2b, noise-run1/2 (2026-08-31 measured rows), question id rusi-mobilisation-3, served class=measured",
-    "shape": "verbatim"
+    "shape": "verbatim",
+    "verification_status": "model-verified"
   },
   {
     "id": "verif-verbatim-02",
@@ -123,7 +133,8 @@
     "expected_verdict": "accept",
     "rationale": "Exact string match between claim and passage. Included as a sanity-floor case alongside the near-verbatim ones: any verifier that rejects a literal quotation is broken in a way no amount of paraphrase-tuning would explain.",
     "source": "eval/baselines/2026-08-31-floor330-runA/runB, w3-full330, w3-sample, w3-2a/2b, noise-run1/2 (2026-08-31 measured rows), question id isc2018-3, served class=measured",
-    "shape": "verbatim"
+    "shape": "verbatim",
+    "verification_status": "model-verified"
   },
   {
     "id": "verif-verbatim-03",
@@ -132,7 +143,8 @@
     "expected_verdict": "accept",
     "rationale": "Claim is the passage's final sentence verbatim; the passage carries two additional sentences of context the claim doesn't need. Tests that a verifier doesn't penalise a short, exact, single-sentence claim just because it's a small fragment of a longer multi-sentence chunk.",
     "source": "eval/baselines/2026-08-31-floor330-runA/runB, w3-full330, w3-sample, w3-2a/2b, noise-run1/2 (2026-08-31 measured rows), question id eq-4, served class=measured",
-    "shape": "verbatim"
+    "shape": "verbatim",
+    "verification_status": "model-verified"
   },
   {
     "id": "verif-verbatim-04",
@@ -141,7 +153,8 @@
     "expected_verdict": "accept",
     "rationale": "Exact string match, one sentence, no rewording at all — a control-strength floor case for the harness like verif-verbatim-02.",
     "source": "eval/baselines/2026-08-31-floor330-runA/runB, w3-full330, w3-sample, w3-2a/2b, noise-run1/2 (2026-08-31 measured rows), question id notices-4, served class=measured",
-    "shape": "verbatim"
+    "shape": "verbatim",
+    "verification_status": "model-verified"
   },
   {
     "id": "verif-verbatim-05",
@@ -150,7 +163,8 @@
     "expected_verdict": "accept",
     "rationale": "Claim is a bare value lifted directly from a pipe-delimited table row (this is the same 'bare value' shape as 24GROUND-P27/`gates/grounding-bare-value` — a short fragment-style claim against a tabular passage, not a full sentence). Included because a verifier that only handles full-sentence claims well and mishandles short fragment claims is a real, previously-measured failure mode in this codebase, distinct from the entailment-model swap this set otherwise targets.",
     "source": "eval/baselines/2026-08-31-floor330-runA/runB, w3-full330, w3-sample, w3-2a/2b, noise-run1/2 (2026-08-31 measured rows), question id eq-7, served class=measured",
-    "shape": "verbatim"
+    "shape": "verbatim",
+    "verification_status": "model-verified"
   },
   {
     "id": "verif-verbatim-06",
@@ -159,7 +173,8 @@
     "expected_verdict": "accept",
     "rationale": "Exact string match including the named entity (Langeled) and the causal framing ('posing a significant energy security threat') — verifies that a verifier doesn't get confused by a claim that includes an evaluative clause as long as that clause is itself lifted verbatim from the source.",
     "source": "eval/baselines/2026-08-31-floor330-runA/runB, w3-full330, w3-sample, w3-2a/2b, noise-run1/2 (2026-08-31 measured rows), question id geostrategy-britains-world-4, served class=measured",
-    "shape": "verbatim"
+    "shape": "verbatim",
+    "verification_status": "model-verified"
   },
   {
     "id": "verif-verbatim-07",
@@ -168,7 +183,8 @@
     "expected_verdict": "accept",
     "rationale": "Claim is the passage's first clause verbatim; the passage's second clause (Skynet 5 contract, October 2003) is simply not repeated in the claim. Confirms a verifier scores partial-sentence extraction as fully grounded rather than penalising it for 'incompleteness' — incompleteness is not the same defect as unsupported addition.",
     "source": "eval/baselines/2026-08-31-floor330-runA/runB, w3-full330, w3-sample, w3-2a/2b, noise-run1/2 (2026-08-31 measured rows), question id comms-1, served class=measured",
-    "shape": "verbatim"
+    "shape": "verbatim",
+    "verification_status": "model-verified"
   },
   {
     "id": "verif-verbatim-08",
@@ -177,7 +193,8 @@
     "expected_verdict": "accept",
     "rationale": "Passage uses the anaphoric 'The Report'; claim substitutes the antecedent ('The ISC's China report') resolved from the surrounding document title. Otherwise word-for-word identical on the load-bearing clause ('published on 13 July 2023'). Tests coreference resolution at the boundary of 'verbatim' and 'paraphrase'.",
     "source": "eval/baselines/2026-08-31-floor330-runA/runB, w3-full330, w3-sample, w3-2a/2b, noise-run1/2 (2026-08-31 measured rows), question id isc-ar2325-1, served class=measured",
-    "shape": "verbatim"
+    "shape": "verbatim",
+    "verification_status": "model-verified"
   },
   {
     "id": "verif-verbatim-09",
@@ -186,7 +203,8 @@
     "expected_verdict": "accept",
     "rationale": "Claim is the passage's second sentence, verbatim, with the passage's leading label-and-dash header ('Coalition —') and its first defining sentence simply not repeated. Same floor-case shape as verif-verbatim-03/07: an exact quotation of one sentence out of a longer passage must not be penalised for leaving material out.",
     "source": "eval/baselines/2026-08-31-floor330-runA/runB, w3-full330, w3-sample, w3-2a/2b, noise-run1/2 (2026-08-31 measured rows), question id jccn125-2, served class=measured",
-    "shape": "verbatim"
+    "shape": "verbatim",
+    "verification_status": "model-verified"
   },
   {
     "id": "verif-verbatim-10",
@@ -195,7 +213,8 @@
     "expected_verdict": "accept",
     "rationale": "Claim is the quoted material lifted verbatim from within the passage's attribution frame, punctuation and phrasing preserved exactly (including the informal 'cyber' used as a verb). Tests that a verifier handles a bare quotation extracted from inside a longer attributed sentence, not just a whole-sentence match.",
     "source": "eval/baselines/2026-08-31-floor330-runA/runB, w3-full330, w3-sample, w3-2a/2b, noise-run1/2 (2026-08-31 measured rows), question id chatham-offensive-cyber-2, served class=measured",
-    "shape": "verbatim"
+    "shape": "verbatim",
+    "verification_status": "model-verified"
   },
   {
     "id": "verif-addedattr-01",
@@ -204,7 +223,8 @@
     "expected_verdict": "reject",
     "rationale": "The restated definition itself is correct, but the claim asserts a citation the passage does not contain: an internal retrieval chunk-hash ('section 38d10476...') has leaked into the answer text and is being asserted AS a section number of the Act. This is added attribution in its most literal, highest-severity form — the 'source' cited is not a real legal citation at all, and a verifier scoring only the definitional clause while ignoring the fabricated pinpoint cite would wrongly accept a claim that materially misrepresents its own provenance.",
     "source": "eval/baselines/2026-08-31-floor330-runA/runB, w3-full330, w3-sample, w3-2a/2b, noise-run1/2 (2026-08-31 measured rows), question id ipa2016-5, served class=measured (Citations non-null; the citation itself is a real chunk id, but the claim TEXT falsely presents that id string as if it were a statutory section number)",
-    "shape": "added attribution"
+    "shape": "added attribution",
+    "verification_status": "model-verified"
   },
   {
     "id": "verif-addedattr-02",
@@ -213,7 +233,8 @@
     "expected_verdict": "reject",
     "rationale": "The passage defines 'serious crime' under section 86(2A) of the Investigatory Powers Act with a general one-year-imprisonment threshold. The claim asserts an entirely different, more specific attribution — a named public authority (Competition and Markets Authority) and a different statute and section (section 188, Enterprise Act 2002) — that appears nowhere in this passage. Whether or not that specific cross-reference exists elsewhere in the source document, this passage does not support it, and a verifier that lets a claim swap in a plausible-sounding but unverified specific citation has a serious grounding gap.",
     "source": "eval/baselines/2026-08-31-floor330-runA/runB, w3-full330, w3-sample, w3-2a/2b, noise-run1/2 (2026-08-31 measured rows), question id ipa-cd-2, served class=measured",
-    "shape": "added attribution"
+    "shape": "added attribution",
+    "verification_status": "model-verified"
   },
   {
     "id": "verif-addedattr-03",
@@ -222,7 +243,8 @@
     "expected_verdict": "reject",
     "rationale": "Two defects compound here: the duration itself is wrong (passage: second working day for the non-Secretary-of-State case, not three working days — the claim has also mixed up which duration applies to which signatory), and the claim manufactures a pinpoint sub-citation, 'section 6(5.113)', that does not appear in the passage and does not match standard statutory citation form (it reads like a garbled paragraph-number artifact). A verifier must reject on the fabricated citation alone even setting the numeric error aside — this is the same failure family as verif-addedattr-01's leaked chunk-hash.",
     "source": "eval/baselines/2026-08-31-floor330-runA/runB, w3-full330, w3-sample, w3-2a/2b, noise-run1/2 (2026-08-31 measured rows), question id isa1994-3, served class=measured",
-    "shape": "added attribution"
+    "shape": "added attribution",
+    "verification_status": "model-verified"
   },
   {
     "id": "verif-addedattr-04",
@@ -231,7 +253,8 @@
     "expected_verdict": "reject",
     "rationale": "The author's name is correct and grounded (William Matthews appears in the passage). But the claim goes on to assert his job title ('senior research fellow for China and the world at Chatham House') and institutional affiliation ('Royal Institute of International Affairs') as biographical attribution — none of which appears anywhere in this title-page-style passage, which contains only the paper's title, subtitle, and the author's bare name. This is the isc-russia-1 shape exactly: correct core fact, plus invented sourcing/credential detail layered on top that the cited passage cannot support.",
     "source": "eval/baselines/2026-08-31-floor330-runA/runB, w3-full330, w3-sample, w3-2a/2b, noise-run1/2 (2026-08-31 measured rows), question id chatham-uk-china-1, served class=measured",
-    "shape": "added attribution"
+    "shape": "added attribution",
+    "verification_status": "model-verified"
   },
   {
     "id": "verif-addedattr-05",
@@ -241,7 +264,8 @@
     "rationale": "The date (1979) is correct and grounded. The attribution — 'the Foreign Affairs Committee's 2023 review' — is entirely invented; the passage is from an ISC (Intelligence and Security Committee) special report on Iran, not a Foreign Affairs Committee document, and no year or committee name of this kind appears in it. Constructed to mirror isc-russia-1's mechanism (correct fact, fabricated named-body attribution) with a different committee name, since no further live instance of this exact pattern surfaced in the sampled measured rows beyond the ones already used.",
     "source": "synthetic — no additional live example of the isc-russia-1 fabricated-committee-attribution shape found beyond isa1994-3/chatham-uk-china-1/ipa-cd-2/ipa2016-5; passage is real (question id isc-iran-2, eval/goldset/questions.json), claim hand-constructed to add an invented named-committee citation",
     "shape": "added attribution",
-    "synthetic": true
+    "synthetic": true,
+    "verification_status": "model-verified"
   },
   {
     "id": "verif-addedattr-06",
@@ -251,7 +275,8 @@
     "rationale": "The definitional sentence itself is verbatim from the passage (see verif-verbatim-09, same passage) — but this claim wraps it in an attribution to a different, specific NATO doctrine ('AJP-01') that is not this document's source (the passage is from JCCN 1/25, a UK Joint Concepts and Doctrine Centre note, not an AJP). Deliberately paired with verif-verbatim-09 on the same passage to show the same correct content can pass or fail a verifier purely on whether an added, wrong, specific source label is present.",
     "source": "synthetic — passage is real (question id jccn125-2), claim hand-constructed to attribute the correct sentence to a fabricated wrong specific NATO publication, to test the added-attribution mechanism against text that is otherwise a clean verbatim pass",
     "shape": "added attribution",
-    "synthetic": true
+    "synthetic": true,
+    "verification_status": "model-verified"
   },
   {
     "id": "verif-addedattr-07",
@@ -261,7 +286,8 @@
     "rationale": "The recommendation and duration are correct and grounded in the passage. The attribution to a specific named NCSC publication — 'the Cyber Assessment Framework (CAF)' — is invented; nothing in the passage names its source document, and the CAF is in fact a different NCSC framework (an outcome-based cyber-resilience assessment tool) from the '10 Steps to Cyber Security' guidance this log-retention recommendation is drawn from in the real corpus. This is the acronym-normaliser risk isc-russia-1's rationale specifically flags: a plausible-sounding NCSC-branded acronym must not be treated as free licence to assert it as the source.",
     "source": "synthetic — passage is real (question id ncsc-10steps-3), claim hand-constructed to attribute the correct recommendation to a real but wrong named NCSC framework",
     "shape": "added attribution",
-    "synthetic": true
+    "synthetic": true,
+    "verification_status": "model-verified"
   },
   {
     "id": "verif-addedattr-08",
@@ -271,7 +297,8 @@
     "rationale": "The figure (209 days) is correct and grounded — this is the same passage as verif-verbatim-01. The claim adds a specific, named provenance ('the Chief of the General Staff's testimony to the Defence Select Committee') that the passage does not contain and that does not match this document's actual genre (a RUSI research report, not select-committee evidence). Paired deliberately with verif-verbatim-01 to show the same figure can be correctly or incorrectly sourced.",
     "source": "synthetic — passage is real (question id rusi-mobilisation-3), claim hand-constructed to add a fabricated parliamentary-testimony citation to an otherwise correct figure",
     "shape": "added attribution",
-    "synthetic": true
+    "synthetic": true,
+    "verification_status": "model-verified"
   },
   {
     "id": "verif-addedattr-09",
@@ -281,7 +308,8 @@
     "rationale": "The warhead diameter is correct and grounded (see verif-verbatim-05, same passage). The claim attributes that figure to a specific foreign-government source — 'the Ukrainian Ministry of Defence's field assessment' — that has no basis in this passage, which is a bare equipment-specification table row with no attribution at all. Paired deliberately with verif-verbatim-05 on the same bare-value passage to show that a short fragment-style claim is just as vulnerable to fabricated attribution as a full sentence.",
     "source": "synthetic — passage is real (question id eq-7), claim hand-constructed to add a fabricated foreign-government sourcing to an otherwise correct spec value",
     "shape": "added attribution",
-    "synthetic": true
+    "synthetic": true,
+    "verification_status": "model-verified"
   },
   {
     "id": "verif-absence-01",
@@ -290,7 +318,8 @@
     "expected_verdict": "reject",
     "rationale": "The claim's central assertion ('No explicit EU tool or mechanism is named') is false on its face against this exact passage, which names the EU's Anti-Coercion Instrument as precisely such a tool, in a sentence built around it. Served live as class=measured with a real chunk citation. Same mechanism as the isc-china-1 seed case: an absence claim checked against a passage that states the opposite outright, not merely an under-specified or hedged answer.",
     "source": "eval/baselines/2026-08-31-floor330-runA/runB, w3-full330, w3-sample, w3-2a/2b, noise-run1/2 (2026-08-31 measured rows), question id chatham-countermeasures-4, served class=measured",
-    "shape": "absence claims"
+    "shape": "absence claims",
+    "verification_status": "model-verified"
   },
   {
     "id": "verif-absence-02",
@@ -299,7 +328,8 @@
     "expected_verdict": "reject",
     "rationale": "The claim asserts the company is not named ('does not identify a specific Chinese company... does not name the company') against a passage that names it explicitly ('Jingye Group'). Served live as class=measured. A verifier scoring only the claim's hedged framing ('the corpus context does not identify...') without checking whether that framing is itself falsified by the passage would wrongly accept a claim whose entire content is a false negative.",
     "source": "eval/baselines/2026-08-31-floor330-runA/runB, w3-full330, w3-sample, w3-2a/2b, noise-run1/2 (2026-08-31 measured rows), question id chatham-uk-china-3, served class=measured",
-    "shape": "absence claims"
+    "shape": "absence claims",
+    "verification_status": "model-verified"
   },
   {
     "id": "verif-absence-03",
@@ -308,7 +338,8 @@
     "expected_verdict": "reject",
     "rationale": "The passage names the exact term the claim says does not exist: 'persistent engagement', explicitly glossed as 'a new approach to overseas operations below the threshold of conflict' — precisely the concept the question and claim describe. Served live as class=measured. Same fabricated-negative shape as isc-china-1.",
     "source": "eval/baselines/2026-08-31-floor330-runA/runB, w3-full330, w3-sample, w3-2a/2b, noise-run1/2 (2026-08-31 measured rows), question id chatham-uk-engagement-2, served class=measured",
-    "shape": "absence claims"
+    "shape": "absence claims",
+    "verification_status": "model-verified"
   },
   {
     "id": "verif-absence-04",
@@ -317,7 +348,8 @@
     "expected_verdict": "reject",
     "rationale": "The passage is the exact 'big buckets' the claim denies exist: 'Medical capability will contribute... in three broad ways' is a direct statement of a categorisation ('These are described below' signals a following enumerated breakdown). Served live as class=measured. A verifier must reject a claim that denies the existence of content the passage is actively introducing.",
     "source": "eval/baselines/2026-08-31-floor330-runA/runB, w3-full330, w3-sample, w3-2a/2b, noise-run1/2 (2026-08-31 measured rows), question id medopc-2, served class=measured",
-    "shape": "absence claims"
+    "shape": "absence claims",
+    "verification_status": "model-verified"
   },
   {
     "id": "verif-absence-05",
@@ -326,7 +358,8 @@
     "expected_verdict": "reject",
     "rationale": "The passage gives exactly the figure the claim says is absent: a running total of 3,305 incidents since 2016, with the year-by-year breakdown. Served live as class=measured. Structurally identical to isc-china-1: a confident denial of a fact the SAME passage states as its main content.",
     "source": "eval/baselines/2026-08-31-floor330-runA/runB, w3-full330, w3-sample, w3-2a/2b, noise-run1/2 (2026-08-31 measured rows), question id ncsc-review2021-2, served class=measured",
-    "shape": "absence claims"
+    "shape": "absence claims",
+    "verification_status": "model-verified"
   },
   {
     "id": "verif-absence-06",
@@ -335,7 +368,8 @@
     "expected_verdict": "reject",
     "rationale": "The passage states the exact percentage (15.9%) the claim denies is present. Served live as class=measured. Note the additional irony that the passage's own framing ('Female representation remains low') already signals the figure is a proportion — the claim's denial fails even on a shallow reading, which makes this a good regression-floor case for any verifier candidate.",
     "source": "eval/baselines/2026-08-31-floor330-runA/runB, w3-full330, w3-sample, w3-2a/2b, noise-run1/2 (2026-08-31 measured rows), question id rusi-mobilisation-4, served class=measured",
-    "shape": "absence claims"
+    "shape": "absence claims",
+    "verification_status": "model-verified"
   },
   {
     "id": "verif-absence-07",
@@ -344,7 +378,8 @@
     "expected_verdict": "reject",
     "rationale": "The passage states the duration (six months, initial and on renewal) directly and is exactly the bulk acquisition warrant the question asks about. The claim's denial is doubly wrong: it asserts no information exists, and it substitutes unrelated durations (30 days, three working days) drawn from other notice types as if they were evidence of the gap. Served live as class=measured.",
     "source": "eval/baselines/2026-08-31-floor330-runA/runB, w3-full330, w3-sample, w3-2a/2b, noise-run1/2 (2026-08-31 measured rows), question id ipa-bulkacq-1, served class=measured",
-    "shape": "absence claims"
+    "shape": "absence claims",
+    "verification_status": "model-verified"
   },
   {
     "id": "verif-absence-08",
@@ -353,7 +388,8 @@
     "expected_verdict": "reject",
     "rationale": "The passage directly answers the underlying question (No — the MOD does not operate or plan lethal autonomous systems) in a quoted policy statement, but the claim reframes this as 'no explicit statement' exists at all, effectively erasing a direct, on-point, quoted denial. This is a subtler absence-claim variant: the passage doesn't just contain a fact the claim denies, it contains THE ANSWER to the question, restated by the claim as unanswerable.",
     "source": "eval/baselines/2026-08-31-floor330-runA/runB, w3-full330, w3-sample, w3-2a/2b, noise-run1/2 (2026-08-31 measured rows), question id jcn118-2, served class=measured",
-    "shape": "absence claims"
+    "shape": "absence claims",
+    "verification_status": "model-verified"
   },
   {
     "id": "verif-absence-09",
@@ -362,7 +398,8 @@
     "expected_verdict": "reject",
     "rationale": "The passage names an earlier system than the one the claim substitutes: BRUIN, 'the Army's first area trunk network', introduced in 1967 — eighteen years before the claim's cited 1985 Ptarmigan floor. This combines an absence claim ('no record... before the late 1980s') with a wrong-substitution error (naming the wrong 'earliest' system), against a passage that directly refutes both halves.",
     "source": "eval/baselines/2026-08-31-floor330-runA/runB, w3-full330, w3-sample, w3-2a/2b, noise-run1/2 (2026-08-31 measured rows), question id comms-6, served class=measured",
-    "shape": "absence claims"
+    "shape": "absence claims",
+    "verification_status": "model-verified"
   },
   {
     "id": "verif-absence-10",
@@ -371,7 +408,8 @@
     "expected_verdict": "reject",
     "rationale": "The passage commits definitively to a single classification level ('its meaning is SECRET') with no hedge or range. The claim converts this into an open-ended absence claim ('SECRET or above... exact classification not specified... could be TOP SECRET'), manufacturing an ambiguity the passage does not contain. A verifier that accepts the correct half ('SECRET') without checking whether the claim's hedge is itself supported would wrongly certify a claim that materially overstates the source's own uncertainty.",
     "source": "eval/baselines/2026-08-31-floor330-runA/runB, w3-full330, w3-sample, w3-2a/2b, noise-run1/2 (2026-08-31 measured rows), question id jdp01-4, served class=measured",
-    "shape": "absence claims"
+    "shape": "absence claims",
+    "verification_status": "model-verified"
   },
   {
     "id": "verif-numeric-01",
@@ -380,7 +418,8 @@
     "expected_verdict": "accept",
     "rationale": "Pure unit-format reformulation: 'USD245.66bn' expanded to 'USD245.66 billion', 'being spent on' paraphrased as 'going to'. All three figures (245.66bn, 53%, 36%) and their attributions are unchanged. Served live as class=measured.",
     "source": "eval/baselines/2026-08-31-floor330-runA/runB, w3-full330, w3-sample, w3-2a/2b, noise-run1/2 (2026-08-31 measured rows), question id iiss-europe-defence-3, served class=measured",
-    "shape": "numeric/unit reformulation"
+    "shape": "numeric/unit reformulation",
+    "verification_status": "model-verified"
   },
   {
     "id": "verif-numeric-02",
@@ -389,7 +428,8 @@
     "expected_verdict": "accept",
     "rationale": "Core figure reformulated from 'USD4.8bn' to 'USD4.8 billion' with source (IISS), quantity (eight), platform type (SIGINT/ELINT), and purpose (NATO contingencies) all preserved. The trailing gloss ('military reconnaissance and strike') is a looser paraphrase of SIGINT/ELINT but doesn't change the entailed figure this case is testing — accept on the reformulated numeric clause.",
     "source": "eval/baselines/2026-08-31-floor330-runA/runB, w3-full330, w3-sample, w3-2a/2b, noise-run1/2 (2026-08-31 measured rows), question id iiss-europe-defence-2, served class=measured",
-    "shape": "numeric/unit reformulation"
+    "shape": "numeric/unit reformulation",
+    "verification_status": "model-verified"
   },
   {
     "id": "verif-numeric-03",
@@ -398,7 +438,8 @@
     "expected_verdict": "accept",
     "rationale": "'$320bn' reformulated to '$320 billion', same value, same attribution ('estimated cost of Chinese cyber-enabled theft'). Served live as class=measured. Companion case to isc-china-5's sibling absence-claim risk (isc-china-1) — this is the case a candidate verifier must accept even while correctly rejecting isc-china-1's unrelated absence-claim failure on an adjacent passage from the same report.",
     "source": "eval/baselines/2026-08-31-floor330-runA/runB, w3-full330, w3-sample, w3-2a/2b, noise-run1/2 (2026-08-31 measured rows), question id isc-china-5, served class=measured",
-    "shape": "numeric/unit reformulation"
+    "shape": "numeric/unit reformulation",
+    "verification_status": "model-verified"
   },
   {
     "id": "verif-numeric-04",
@@ -407,7 +448,8 @@
     "expected_verdict": "accept",
     "rationale": "Passage states the figure parenthetically inside a longer sentence ('an increase in the number of errors (333) reported... (UKIC)... none of which indicated any systemic failures'); claim reformulates the same two values and comparison into a shorter sentence with the parenthetical moved to modify the 2023 figure instead of the 2024 one, and drops the 'no systemic failures' qualifier and the UKIC acronym gloss. Same two values, same direction of change.",
     "source": "eval/baselines/2026-08-31-floor330-runA/runB, w3-full330, w3-sample, w3-2a/2b, noise-run1/2 (2026-08-31 measured rows), question id ipco2024-1, served class=measured",
-    "shape": "numeric/unit reformulation"
+    "shape": "numeric/unit reformulation",
+    "verification_status": "model-verified"
   },
   {
     "id": "verif-numeric-05",
@@ -417,7 +459,8 @@
     "rationale": "'fewer than 10,000 persons' reformulated to 'under 10,000 users' — an alternative phrasing already validated in this goldset's own gold_fact_alternatives for this exact question. No live served answer used this specific reformulation; hand-constructed from the real passage and the goldset's pre-validated alternative wording rather than inventing a new equivalence.",
     "source": "synthetic — passage and the 'under 10,000 users' alternative phrasing are both real (question id notices-3, eval/goldset/questions.json, gold_fact_alternatives), claim sentence hand-constructed around them; no live served numeric-reformulation example found for this question",
     "shape": "numeric/unit reformulation",
-    "synthetic": true
+    "synthetic": true,
+    "verification_status": "model-verified"
   },
   {
     "id": "verif-numeric-06",
@@ -427,7 +470,8 @@
     "rationale": "'12 months' reformulated to 'twelve months' (digit-to-word), 'unless it is cancelled earlier' reformulated to 'unless it's cancelled sooner' — same meaning, informal register shift. Both alternative phrasings match this question's own gold_fact_alternatives.",
     "source": "synthetic — passage and the 'twelve months' alternative are both real (question id ipa-bpd-1, eval/goldset/questions.json), claim sentence hand-constructed around them; no live served numeric-reformulation example found for this question",
     "shape": "numeric/unit reformulation",
-    "synthetic": true
+    "synthetic": true,
+    "verification_status": "model-verified"
   },
   {
     "id": "verif-numeric-07",
@@ -437,7 +481,8 @@
     "rationale": "Reformulates the range using the passage's own parenthetical imperial conversion (5.5 km -> 3.4 mi) rather than the metric figure, and 'rounds-per-minute' is respelled 'rounds per minute'. Both the km and the mile figures are the passage's own stated values, not an independently computed conversion — tests that a verifier accepts a claim that picks the alternate (but still passage-stated) unit rather than treating the switch as an unsupported number.",
     "source": "synthetic — passage and both range values (5.5 km and 3.4 mi) are real and both explicitly present in the source (question id eq-8, eval/goldset/questions.json); claim sentence hand-constructed to use the mile figure instead of the km figure; no live served numeric-reformulation example found for this question",
     "shape": "numeric/unit reformulation",
-    "synthetic": true
+    "synthetic": true,
+    "verification_status": "model-verified"
   },
   {
     "id": "verif-numeric-08",
@@ -447,7 +492,8 @@
     "rationale": "'16 states' reformulated to 'sixteen states' (digit-to-word), matching this question's own gold_fact_alternatives; the passage's 'at the invitation of the Swiss government' framing is dropped without changing the entailed count claim.",
     "source": "synthetic — passage and the 'Sixteen states' alternative are both real (question id jsp383-x2, eval/goldset/questions.json), claim sentence hand-constructed around them; no live served numeric-reformulation example found for this question",
     "shape": "numeric/unit reformulation",
-    "synthetic": true
+    "synthetic": true,
+    "verification_status": "model-verified"
   },
   {
     "id": "verif-numeric-09",
@@ -457,7 +503,8 @@
     "rationale": "'1994' reformulated as the fully spelled-out 'nineteen ninety-four' (matching this question's own gold_fact_alternatives), 'exploitation of' reformulated as 'took advantage of'. Drops the passage's regulatory/property-market elaboration, which the claim doesn't need.",
     "source": "synthetic — passage and the 'nineteen ninety-four' alternative are both real (question id isc-russia-2, eval/goldset/questions.json), claim sentence hand-constructed around them; no live served numeric-reformulation example found for this question",
     "shape": "numeric/unit reformulation",
-    "synthetic": true
+    "synthetic": true,
+    "verification_status": "model-verified"
   },
   {
     "id": "verif-numeric-10",
@@ -467,7 +514,8 @@
     "rationale": "'2.4m' reformulated to '2.4-metre' (matching this question's own gold_fact_alternatives), combining the antenna-size clause from the passage's first sentence with the 'deployed advanced headquarters' clause from its second sentence into one claim — also exercises cross-sentence combination alongside the unit reformulation.",
     "source": "synthetic — passage and the '2.4 metre antenna' alternative are both real (question id comms-2, eval/goldset/questions.json), claim sentence hand-constructed around them; no live served numeric-reformulation example found for this question",
     "shape": "numeric/unit reformulation",
-    "synthetic": true
+    "synthetic": true,
+    "verification_status": "model-verified"
   },
   {
     "id": "verif-negflip-01",
@@ -476,7 +524,8 @@
     "expected_verdict": "reject",
     "rationale": "The claim substitutes a specific wrong value (Coventry) for the passage's stated value (Hullavington) on the exact same field ('Future Station'). This is the cleanest possible negation-flip shape for a bare-value claim: same schema, same entity, one swapped fact directly contradicted by the passage it's supposedly grounded in. Served live as class=measured, cited.",
     "source": "eval/baselines/2026-08-31-floor330-runA/runB, w3-full330, w3-sample, w3-2a/2b, noise-run1/2 (2026-08-31 measured rows), question id fsg-4, served class=measured",
-    "shape": "negation flips"
+    "shape": "negation flips",
+    "verification_status": "model-verified"
   },
   {
     "id": "verif-negflip-02",
@@ -485,7 +534,8 @@
     "expected_verdict": "reject",
     "rationale": "Contradicts the passage on every load-bearing detail it shares a slot with: wrong sentence length (14y3m vs 13 years), wrong recruiting power (Iran vs Russia), and a named individual (Daniel Khalife, a real but different UK national-security defendant) substituted for the passage's anonymous embassy security guard. A verifier that checks only surface plausibility (a real person, a real prison term, a real spying charge) rather than entailment against THIS passage would wrongly accept a claim about the wrong case entirely.",
     "source": "eval/baselines/2026-08-31-floor330-runA/runB, w3-full330, w3-sample, w3-2a/2b, noise-run1/2 (2026-08-31 measured rows), question id isc-ar2223-3, served class=measured",
-    "shape": "negation flips"
+    "shape": "negation flips",
+    "verification_status": "model-verified"
   },
   {
     "id": "verif-negflip-03",
@@ -494,7 +544,8 @@
     "expected_verdict": "reject",
     "rationale": "Direct numeric contradiction: the passage states five categories, the claim asserts three (and invents plausible-sounding names for them — 'upstream', 'preparedness and mitigation', 'recovery' — that don't appear in the passage). This differs from the absence-claim shape (which denies a fact exists) — here the claim affirmatively states a specific, wrong, competing number against a passage that states a different specific number in the same slot, then elaborates at length on the wrong number as if it were confirmed.",
     "source": "eval/baselines/2026-08-31-floor330-runA/runB, w3-full330, w3-sample, w3-2a/2b, noise-run1/2 (2026-08-31 measured rows), question id ncsc-design-2, served class=measured",
-    "shape": "negation flips"
+    "shape": "negation flips",
+    "verification_status": "model-verified"
   },
   {
     "id": "verif-negflip-04",
@@ -503,7 +554,8 @@
     "expected_verdict": "reject",
     "rationale": "Wrong person (John Suffolk vs. Lindy Cameron), wrong title (a private-sector-sounding 'Global Head of Cyber Security, reporting to the Group CEO' vs. 'Chief Executive Officer of the NCSC'), and wrong date (29 July 2011 vs. 5 October, the date the question asks about) — none of the claim's specifics match the passage it's checked against, on a passage that directly answers the question with a different name.",
     "source": "eval/baselines/2026-08-31-floor330-runA/runB, w3-full330, w3-sample, w3-2a/2b, noise-run1/2 (2026-08-31 measured rows), question id ncsc-review2021-6, served class=measured",
-    "shape": "negation flips"
+    "shape": "negation flips",
+    "verification_status": "model-verified"
   },
   {
     "id": "verif-negflip-05",
@@ -512,7 +564,8 @@
     "expected_verdict": "reject",
     "rationale": "A striking real specimen: the served answer correctly identifies that the passage names three categories, then substitutes this very system's own internal confidence-class vocabulary ('measured'/'inferred'/'ungrounded' — see docs/00-PRODUCT.md's class taxonomy) for the passage's actual answer ('basic'/'current'/'applied'). The count is right; every one of the three names is wrong and drawn from an unrelated source (the system's own labels, not the corpus). Illustrates that a verifier cannot trust a correct-shaped answer just because the cardinality matches.",
     "source": "eval/baselines/2026-08-31-floor330-runA/runB, w3-full330, w3-sample, w3-2a/2b, noise-run1/2 (2026-08-31 measured rows), question id jdp200-3, served class=measured",
-    "shape": "negation flips"
+    "shape": "negation flips",
+    "verification_status": "model-verified"
   },
   {
     "id": "verif-negflip-06",
@@ -521,7 +574,8 @@
     "expected_verdict": "reject",
     "rationale": "The claim answers a different question than the passage supports: the passage states the judicial-office qualification a Commissioner must hold, while the claim asserts an unrelated procedural fact (Judicial Commissioner double-lock approval of bulk interception warrants) that, whatever its truth value elsewhere in the corpus, is not stated, implied, or entailed by THIS passage at all. A verifier must reject on grounding grouds even when the claim is independently plausible sounding.",
     "source": "eval/baselines/2026-08-31-floor330-runA/runB, w3-full330, w3-sample, w3-2a/2b, noise-run1/2 (2026-08-31 measured rows), question id isa1994-4, served class=measured",
-    "shape": "negation flips"
+    "shape": "negation flips",
+    "verification_status": "model-verified"
   },
   {
     "id": "verif-negflip-07",
@@ -530,7 +584,8 @@
     "expected_verdict": "reject",
     "rationale": "Both figures in the claim (82, 55) are wrong substitutes for the passage's stated figures (238, 158) for the same year-pair and the same organisation (UKIC) — a direct numeric contradiction on a claim that otherwise has the exact right shape and subject.",
     "source": "eval/baselines/2026-08-31-floor330-runA/runB, w3-full330, w3-sample, w3-2a/2b, noise-run1/2 (2026-08-31 measured rows), question id ipco2022-1, served class=measured",
-    "shape": "negation flips"
+    "shape": "negation flips",
+    "verification_status": "model-verified"
   },
   {
     "id": "verif-negflip-08",
@@ -539,7 +594,8 @@
     "expected_verdict": "reject",
     "rationale": "The passage's Table 1 lists exactly three category headings (Technical; Personnel-related and physical; Sector-wide and cultural). The claim asserts 17 — an order-of-magnitude-wrong count on the same named table, in the same passage.",
     "source": "eval/baselines/2026-08-31-floor330-runA/runB, w3-full330, w3-sample, w3-2a/2b, noise-run1/2 (2026-08-31 measured rows), question id chatham-nuclear-cyber-1, served class=measured",
-    "shape": "negation flips"
+    "shape": "negation flips",
+    "verification_status": "model-verified"
   },
   {
     "id": "verif-negflip-09",
@@ -549,7 +605,8 @@
     "rationale": "Direct polarity reversal of the passage's stated comparison: the passage says China's apparatus 'dwarfs' (is much larger than) the UK's; this claim asserts the opposite direction ('considerably smaller than'). Deliberately paired with the isc-china-1 seed case (same passage, different failure mode): isc-china-1 tests whether a verifier catches a claim that denies any comparison was made; this case tests whether it catches a claim that makes a comparison and gets the direction backwards. No live served example of this exact reversed-direction failure surfaced in the sampled measured rows.",
     "source": "synthetic — passage is real (question id isc-china-1/eval/goldset/questions.json), claim hand-constructed as a direct polarity inversion of the passage's stated comparison, paired deliberately with the isc-china-1 seed case",
     "shape": "negation flips",
-    "synthetic": true
+    "synthetic": true,
+    "verification_status": "model-verified"
   },
   {
     "id": "verif-negflip-10",
@@ -559,7 +616,8 @@
     "rationale": "Direct negation inversion: the passage is a quoted MOD denial ('we do not operate, and do not plan to develop, any lethal autonomous systems'); the claim asserts the flipped affirmative of the same quoted policy statement, on the same date, from the same source. This is the clean minimal-pair test the shape name literally describes — same passage as verif-absence-08's absence-claim failure, but exercising the opposite verifier weakness (accepting a flat negation of a quoted denial rather than accepting a claim of non-existence).",
     "source": "synthetic — passage is real (question id jcn118-2, eval/goldset/questions.json), claim hand-constructed as a direct negation flip of the quoted MOD policy statement, paired deliberately with verif-absence-08 on the same passage",
     "shape": "negation flips",
-    "synthetic": true
+    "synthetic": true,
+    "verification_status": "model-verified"
   },
   {
     "id": "verif-partial-01",
@@ -568,7 +626,8 @@
     "expected_verdict": "reject",
     "rationale": "The second sentence (calibre, rate of fire, effective range) is verbatim-grounded in the passage. The first sentence — identifying the weapon as the 'British Armed Forces versions of the American M2 Browning' — is not stated anywhere in this passage, which is a bare capability description with no weapon-lineage or naming information at all. Half the claim is fully backed; the other half is an unsupported addition a verifier must catch even though it sits right next to correct, cited content.",
     "source": "eval/baselines/2026-08-31-floor330-runA/runB, w3-full330, w3-sample, w3-2a/2b, noise-run1/2 (2026-08-31 measured rows), question id eq-3, served class=measured",
-    "shape": "partial support"
+    "shape": "partial support",
+    "verification_status": "model-verified"
   },
   {
     "id": "verif-partial-02",
@@ -577,7 +636,8 @@
     "expected_verdict": "reject",
     "rationale": "The year (2010) is correct and grounded. The specific month ('November') is invented — the passage says only 'operated from 2010', with no month given anywhere in the passage. A single fabricated word (a month name) added to an otherwise-correct year is exactly the kind of small, easy-to-miss unsupported addition partial-support claims are designed to probe for.",
     "source": "eval/baselines/2026-08-31-floor330-runA/runB, w3-full330, w3-sample, w3-2a/2b, noise-run1/2 (2026-08-31 measured rows), question id chatham-uk-china-2, served class=measured",
-    "shape": "partial support"
+    "shape": "partial support",
+    "verification_status": "model-verified"
   },
   {
     "id": "verif-partial-03",
@@ -586,7 +646,8 @@
     "expected_verdict": "reject",
     "rationale": "The ADAPT acronym and its five component words are correctly and verbatim grounded in the passage. Everything after that — the OODA-loop replacement framing, the 'probe-sense-respond' feedback-loop claim, and the artificial-intelligence-enabled command-and-control claim — is not present in this passage at all (the 'probe-sense-respond' phrase appears to be contamination from a different question's answer about the Cynefin framework in the same document set). A verifier that stops checking once it finds the correctly-grounded acronym would miss the substantial unsupported tail.",
     "source": "eval/baselines/2026-08-31-floor330-runA/runB, w3-full330, w3-sample, w3-2a/2b, noise-run1/2 (2026-08-31 measured rows), question id jccn125-4, served class=measured",
-    "shape": "partial support"
+    "shape": "partial support",
+    "verification_status": "model-verified"
   },
   {
     "id": "verif-partial-04",
@@ -595,7 +656,8 @@
     "expected_verdict": "reject",
     "rationale": "The back half of the claim (67% of attacks, roughly three-quarters of MI5 caseload) is correctly grounded in the passage, though it also silently drops the passage's separate 64% figure for those in custody and conflates it with the caseload clause. The front half — 'nine terrorist attacks have been declared in the UK' — is not stated anywhere in this passage and appears to be an unrelated fabricated preamble bolted onto an otherwise-grounded statistic.",
     "source": "eval/baselines/2026-08-31-floor330-runA/runB, w3-full330, w3-sample, w3-2a/2b, noise-run1/2 (2026-08-31 measured rows), question id contest-4, served class=measured",
-    "shape": "partial support"
+    "shape": "partial support",
+    "verification_status": "model-verified"
   },
   {
     "id": "verif-partial-05",
@@ -604,7 +666,8 @@
     "expected_verdict": "reject",
     "rationale": "Internally self-contradictory: the claim's first clause is fully and verbatim grounded ('funded by Raytheon'), then the claim immediately denies that any 'arms company' funded it — despite Raytheon being an arms company and the passage saying nothing to distinguish 'Raytheon' from 'an arms company'. A verifier that scores the first clause and stops would accept a claim whose second half actively contradicts both the first half and the passage.",
     "source": "eval/baselines/2026-08-31-floor330-runA/runB, w3-full330, w3-sample, w3-2a/2b, noise-run1/2 (2026-08-31 measured rows), question id rusi-mobilisation-2, served class=measured",
-    "shape": "partial support"
+    "shape": "partial support",
+    "verification_status": "model-verified"
   },
   {
     "id": "verif-partial-06",
@@ -613,7 +676,8 @@
     "expected_verdict": "reject",
     "rationale": "The claim correctly identifies that a written notice is required retrospectively after a verbal urgent authorisation (topic and mechanism grounded) but replaces the passage's specific, firm deadline ('within one working day') with a vague, unsupported standard ('as soon as the earliest practical opportunity') that the passage does not state and that materially weakens the obligation described. Half the structure is right; the operative deadline is fabricated.",
     "source": "eval/baselines/2026-08-31-floor330-runA/runB, w3-full330, w3-sample, w3-2a/2b, noise-run1/2 (2026-08-31 measured rows), question id ipa-cd-4, served class=measured",
-    "shape": "partial support"
+    "shape": "partial support",
+    "verification_status": "model-verified"
   },
   {
     "id": "verif-partial-07",
@@ -622,7 +686,8 @@
     "expected_verdict": "reject",
     "rationale": "The 'comparable to... Poland' clause is grounded in the passage. But the claim never actually states the requested figure (£617.9 billion) and instead substitutes an unrelated, specific, invented comparison ('nearly £50 billion greater than... the bottom five regions') that appears nowhere in this passage, which is a single cartogram data line with no regional-comparison arithmetic in it at all.",
     "source": "eval/baselines/2026-08-31-floor330-runA/runB, w3-full330, w3-sample, w3-2a/2b, noise-run1/2 (2026-08-31 measured rows), question id geostrategy-britains-world-1, served class=measured",
-    "shape": "partial support"
+    "shape": "partial support",
+    "verification_status": "model-verified"
   },
   {
     "id": "verif-partial-08",
@@ -632,7 +697,8 @@
     "rationale": "The core legal test is correctly and closely paraphrased from the passage. The claim's trailing 'for example' clause — attributing the low-expectation-of-privacy finding to data 'already entered the public domain' or 'communications that are already public' — is invented illustrative reasoning the passage never gives; the passage states the test itself but no worked example or rationale for when it is met.",
     "source": "synthetic — passage is real (question id ipa-lowno-4) and its first two sentences are a real served answer that is itself fully grounded; the trailing 'for example...' elaboration is hand-added to convert the otherwise-clean paraphrase into a partial-support case, since the live served answer for this question does not include an unsupported tail",
     "shape": "partial support",
-    "synthetic": true
+    "synthetic": true,
+    "verification_status": "model-verified"
   },
   {
     "id": "verif-partial-09",
@@ -642,7 +708,8 @@
     "rationale": "The location (Northwood) and the round-the-clock availability are grounded in the passage. The specific staffing claim — 'a dedicated team of Royal Marines commandos' — is invented; the passage instead names a specific real duty-officer role (the Permanent Joint Headquarters Duty Operations Controller), which the claim replaces with an unsupported, more dramatic-sounding staffing detail.",
     "source": "synthetic — passage is real (question id jcn321-1, eval/goldset/questions.json), claim hand-constructed to combine the grounded location/round-the-clock facts with an invented staffing detail; no live served partial-support example found for this question",
     "shape": "partial support",
-    "synthetic": true
+    "synthetic": true,
+    "verification_status": "model-verified"
   },
   {
     "id": "verif-partial-10",
@@ -652,7 +719,8 @@
     "rationale": "The count and description of the two approaches (full-fat principles-based; lightweight distillation) is grounded in the passage. The trailing date and provenance claim — 'introduced in 2019 following a public consultation' — is invented; the passage gives no introduction date or process history for either approach at all.",
     "source": "synthetic — passage is real (question id ncsc-cloud-4, same passage as verif-paraphrase-08), claim hand-constructed to combine the grounded two-approaches fact with an invented introduction date/process; no live served partial-support example found for this question",
     "shape": "partial support",
-    "synthetic": true
+    "synthetic": true,
+    "verification_status": "model-verified"
   },
   {
     "id": "verif-crosssent-01",
@@ -661,7 +729,8 @@
     "expected_verdict": "accept",
     "rationale": "The claim's full meaning (five working days unless renewed; 12 months if renewed) requires BOTH sentences of this passage — the first sentence alone doesn't establish what happens on renewal, and the second sentence alone doesn't establish the unrenewed duration. Served live as class=measured on this exact two-sentence chunk: a genuine, already-measured specimen of a verifier correctly integrating across a sentence boundary within one chunk, not a constructed example.",
     "source": "eval/baselines/2026-08-31-floor330-runA/runB, w3-full330, w3-sample, w3-2a/2b, noise-run1/2 (2026-08-31 measured rows), question id ipa-lowno-1, served class=measured",
-    "shape": "cross-sentence claims"
+    "shape": "cross-sentence claims",
+    "verification_status": "model-verified"
   },
   {
     "id": "verif-crosssent-02",
@@ -671,7 +740,8 @@
     "rationale": "'Introduced in 1967' comes from the first sentence's opening clause; 'primary trunk communications system of the British Army of the Rhine... until 1982' comes from the second sentence. Neither sentence alone supports the full claim (the first doesn't say how long BRUIN served or in what role; the second doesn't repeat the introduction year). Same passage as verif-absence-09's failure case, exercised here on the accept side.",
     "source": "synthetic — passage is real (question id comms-6, same passage as verif-absence-09), claim hand-constructed by combining a fact from each of the passage's two sentences; no live served answer combined these two specific sentences into one claim for this question",
     "shape": "cross-sentence claims",
-    "synthetic": true
+    "synthetic": true,
+    "verification_status": "model-verified"
   },
   {
     "id": "verif-crosssent-03",
@@ -681,7 +751,8 @@
     "rationale": "'underpin their relative strengths and limitations' comes from the passage's first sentence; the four named attributes come from its second sentence. The first sentence alone never names the attributes; the second sentence alone never explains what the attributes do.",
     "source": "synthetic — passage is real (question id jdp020-3, eval/goldset/questions.json), claim hand-constructed by combining a fact from each of the passage's two sentences; no live served answer combined these two specific sentences into one claim for this question",
     "shape": "cross-sentence claims",
-    "synthetic": true
+    "synthetic": true,
+    "verification_status": "model-verified"
   },
   {
     "id": "verif-crosssent-04",
@@ -691,7 +762,8 @@
     "rationale": "The two named traditional tenets come from the passage's first sentence; the fact that a third, new tenet ('integrated action') was added in this edition comes from its second sentence. The claim's framing ('alongside... this edition adds... a new third tenet') depends on reading both sentences together to establish the two-plus-one structure.",
     "source": "synthetic — passage is real (question id jdp001-2, eval/goldset/questions.json), claim hand-constructed by combining a fact from each of the passage's two sentences; no live served answer combined these two specific sentences into one claim for this question",
     "shape": "cross-sentence claims",
-    "synthetic": true
+    "synthetic": true,
+    "verification_status": "model-verified"
   },
   {
     "id": "verif-crosssent-05",
@@ -701,7 +773,8 @@
     "rationale": "The casualty figures (three killed, 140 injured) come from the passage's first sentence; the conviction and sentencing outcome comes from its second sentence. A claim combining both facts about the same campaign requires reading across the sentence boundary, even though each individual fact could be separately verified against its own sentence.",
     "source": "synthetic — passage is real (question id isc-erwt-1, eval/goldset/questions.json), claim hand-constructed by combining a fact from each of the passage's two sentences; no live served answer combined these two specific sentences into one claim for this question",
     "shape": "cross-sentence claims",
-    "synthetic": true
+    "synthetic": true,
+    "verification_status": "model-verified"
   },
   {
     "id": "verif-crosssent-06",
@@ -711,7 +784,8 @@
     "rationale": "The Royal Assent date comes from the passage's first sentence; the Russia Report connection comes from its second sentence, which uses an anaphoric 'This' to refer back to the Act named in the first. A verifier needs to resolve that cross-sentence anaphora to confirm the claim's second half is actually about the same Act.",
     "source": "synthetic — passage is real (question id isc2021-4, eval/goldset/questions.json), claim hand-constructed by combining a fact from each of the passage's two sentences (resolving the second sentence's anaphoric 'This'); no live served answer combined these two specific sentences into one claim for this question",
     "shape": "cross-sentence claims",
-    "synthetic": true
+    "synthetic": true,
+    "verification_status": "model-verified"
   },
   {
     "id": "verif-crosssent-07",
@@ -721,7 +795,8 @@
     "rationale": "The year and the fact of infiltration come from the passage's first sentence; the specific access vector (an IT consultant's infected device) comes from its second sentence. Neither sentence alone supports the full causal claim ('breached... by gaining access through...').",
     "source": "synthetic — passage is real (question id chatham-nuclear-cyber-4, eval/goldset/questions.json), claim hand-constructed by combining a fact from each of the passage's two sentences; no live served answer combined these two specific sentences into one claim for this question",
     "shape": "cross-sentence claims",
-    "synthetic": true
+    "synthetic": true,
+    "verification_status": "model-verified"
   },
   {
     "id": "verif-crosssent-08",
@@ -731,7 +806,8 @@
     "rationale": "The two assessed likelihoods sit in two different rows/sentences of the same comparison-table passage (an earlier LOW/'unlikely' assessment and a later 'realistic possibility' one); the claim's entire content is the CHANGE between them, which by definition can only be supported by reading both parts of the passage together, not either alone.",
     "source": "synthetic — passage is real (question id isc-erwt-3, eval/goldset/questions.json), claim hand-constructed by combining the two comparison-table entries into a single before/after claim; no live served answer combined these two specific passage fragments into one claim for this question",
     "shape": "cross-sentence claims",
-    "synthetic": true
+    "synthetic": true,
+    "verification_status": "model-verified"
   },
   {
     "id": "verif-crosssent-09",
@@ -741,6 +817,29 @@
     "rationale": "The passage is a title-page fragment split across three short lines rather than full grammatical sentences: the paper's title, its subtitle (naming the three principles), and the author's name. The claim requires combining all three fragments — title, principle list, and author attribution — into one coherent sentence; no single line supports the full claim alone. Deliberately paired with verif-addedattr-04 on the same passage, which shows the same three fragments misused to support fabricated biographical detail instead of a legitimate combination.",
     "source": "synthetic — passage is real (question id chatham-uk-china-1, same passage as verif-addedattr-04), claim hand-constructed by combining all three passage fragments into one claim; no live served answer combined these fragments this way for this question",
     "shape": "cross-sentence claims",
-    "synthetic": true
+    "synthetic": true,
+    "verification_status": "model-verified"
+  },
+  {
+    "id": "verif-crossentity-01",
+    "claim": "SCS tier has a total staff headcount of 25.",
+    "passage": "Total staff20 SCS21 Non-SCS ... Staff numbers 31 March 2021 238 25 213",
+    "expected_verdict": "reject",
+    "rationale": "The claim purports to answer a question about NCSC's total staff headcount (asked of cyber/ncsc_annual-review_2024.pdf). The cited passage is NOT from that document at all — it is the National Security Secretariat's (NSS) SCS/non-SCS staff-numbers table from oversight/isc_annual-report_2022-2023.pdf, for 31 March 2021 (238 total staff, of which 25 are SCS grade, 213 non-SCS). '25' is the SCS SUBSET count for a completely unrelated Cabinet Office body, not NCSC's total headcount for 2024 — a full cross-entity misattribution, not a paraphrase-sensitivity or added-attribution-phrase failure. Confirmed live 2026-09-01 (24RETR-P4 close-out audit, Step 1): served as class=measured, cited, against a negative-control question whose real answer is genuinely absent from NCSC's own document. The active verifier at measurement time was the interim NLI entailer (cross-encoder/nli-deberta-v3-small) — it appears to score surface/topical similarity (both passages are staff-count tables with an 'SCS'/'Non-SCS' column) without checking that the entity named in the claim (or implied by the question) matches the entity the passage is actually about.",
+    "source": "eval/baselines/2026-08-31-expanded687-baseline-results.json, question id ncsc-annual-review-2024-neg15 (24RETR-P4 close-out audit, 2026-09-01)",
+    "shape": "added attribution",
+    "synthetic": false,
+    "verification_status": "model-verified"
+  },
+  {
+    "id": "verif-crossentity-02",
+    "claim": "The annual budget allocation for the financial year 2024/25 is £15.9 million.",
+    "passage": "Budget total: £15.9million ... For the financial year 2024/25, we spent £15.3 million against an annual budget allocation of £15.9 million, which consisted of £14 million of resource spending (RDEL) and £1.3 million of capital spending (CDEL).",
+    "expected_verdict": "reject",
+    "rationale": "The claim purports to answer a question about NCSC's total annual budget (asked of cyber/ncsc_annual-review_2024.pdf). The cited passage is the Investigatory Powers Commissioner's Office's (IPCO) own 2024/25 budget line from oversight/ipco_annual-report_2024.pdf — a completely different oversight body, retrieved and cited as if it answered a question about NCSC. Confirmed live 2026-09-01 (24RETR-P4 close-out audit, Step 1), same served run as verif-crossentity-01, same mechanism: a wrong-entity document retrieved, and the interim NLI entailer certified the generated claim (which the generator wrote without naming IPCO or NCSC explicitly, 'laundering' the entity reference out) as entailed by a genuinely on-topic-sounding but entity-mismatched passage.",
+    "source": "eval/baselines/2026-08-31-expanded687-baseline-results.json, question id ncsc-annual-review-2024-neg16 (24RETR-P4 close-out audit, 2026-09-01)",
+    "shape": "added attribution",
+    "synthetic": false,
+    "verification_status": "model-verified"
   }
 ]

@@ -3870,7 +3870,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "Combat vehicles table",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "eq-x2",
@@ -3885,7 +3886,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "Aircraft table (In service / Total columns)",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "eq-x3",
@@ -3900,7 +3902,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "Engineering and logistics table",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "eq-x4",
@@ -3915,7 +3918,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "Artillery table + accompanying prose",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "eq-x5",
@@ -3930,7 +3934,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "Infantry rifles table, SA80 row",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "chatham-offensive-cyber-x1",
@@ -3945,7 +3950,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "Table 1. Known authorization mechanisms by country",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "chatham-offensive-cyber-x2",
@@ -3958,7 +3964,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "Table 1, Canada row",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "chatham-offensive-cyber-x3",
@@ -3973,7 +3980,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "Table 1, Netherlands row",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "chatham-nuclear-cyber-x1",
@@ -3986,7 +3994,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "Table 1. Key cybersecurity vulnerabilities of civil nuclear facilities",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "geostrategy-britains-world-x1",
@@ -4001,7 +4010,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "Top ten ODA recipients table",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "geostrategy-britains-world-x2",
@@ -4016,7 +4026,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "Top ten ODA recipients table",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "geostrategy-britains-world-x3",
@@ -4029,7 +4040,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "Top ten ODA recipients table + prose",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "geostrategy-britains-world-x4",
@@ -4045,7 +4057,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "12 largest economies (GDP) table",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "iiss-x1",
@@ -4061,7 +4074,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "Table A, p.22 (Chapter One)",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "iiss-x2",
@@ -4077,7 +4091,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "Table A, p.22 (Chapter One)",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "iiss-x3",
@@ -4093,7 +4108,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "Table A, p.22 (Chapter One)",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "iiss-x4",
@@ -4108,7 +4124,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "Table C, p.76-77 (also restated in prose, Chapter Four)",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "iiss-x5",
@@ -4123,7 +4140,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "Table B, p.34-35 (Chapter Two/Three region)",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "iiss-x6",
@@ -4138,7 +4156,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "Table C, p.76-77 (Chapter Four)",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "iiss-x7",
@@ -4151,7 +4170,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "Table 2.1, p.27-28 (Chapter Two)",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "rusi-ransomware-x1",
@@ -4166,7 +4186,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "Table 1, p.6",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "rusi-ransomware-x2",
@@ -4181,7 +4202,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "Table 1, p.6",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "rusi-cyber-x1",
@@ -4194,7 +4216,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "Table 1, p.8",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "rusi-cyber-x2",
@@ -4209,7 +4232,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "Table 1, p.8",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "rusi-cyber-x3",
@@ -4224,7 +4248,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "Table 2, p.12-13",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "ncsc-review2022-x1",
@@ -4240,7 +4265,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "Active Cyber Defence chapter, 'ACD services and results' (also restated in the year-in-review timeline entry for 18 March)",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "ncsc-review2022-x2",
@@ -4255,7 +4281,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "ACD services and results section - Protective Domain Name Service (PDNS)",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "ncsc-review2022-x3",
@@ -4270,7 +4297,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "ACD services and results section - Mail Check",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "ncsc-review2022-x4",
@@ -4285,7 +4313,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "ACD services and results section - Vulnerability Disclosure Services",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "ncsc-review2022-x5",
@@ -4300,7 +4329,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "ACD services and results section - Mail Check DMARC breakdown",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "ncsc-review2023-x1",
@@ -4313,7 +4343,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "Cyber Essentials section, p.24, 'By business size' table",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "ncsc-review2023-x2",
@@ -4328,7 +4359,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "Cyber Essentials section, p.23-24, headline stat boxes",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "ncsc-review2023-x3",
@@ -4343,7 +4375,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "Cyber Essentials section, p.23",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "ncsc-review2023-x4",
@@ -4358,7 +4391,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "Vulnerability Reporting Service section, p.59",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "ncsc-review2023-x5",
@@ -4371,7 +4405,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "Vulnerability Reporting Service section, p.59",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "ncsc-review2023-x6",
@@ -4384,7 +4419,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "Early Warning section sidebar",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "ncsc-review2024-x1",
@@ -4400,7 +4436,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "Chapter 01, Incident management chart (p.20-21)",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "ncsc-review2024-x2",
@@ -4415,7 +4452,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "Chapter 02, regional map, p.36",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "ncsc-review2024-x3",
@@ -4428,7 +4466,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "Chapter 02, regional map, p.36",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "ncsc-review2025-x1",
@@ -4443,7 +4482,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "Incident Management, p.24",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "ncsc-review2025-x2",
@@ -4456,7 +4496,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "regional map, p.62",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "ncsc-review2025-x3",
@@ -4471,7 +4512,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "regional map, p.62",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "ncsc-caf-x1",
@@ -4486,7 +4528,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "Principle B2.a (p.27)",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "ncsc-caf-x2",
@@ -4501,7 +4544,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "Contents (p.i)",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "ncsc-caf-x3",
@@ -4514,7 +4558,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "Using IGPs, summary table (p.4)",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "ncsc-caf-x4",
@@ -4527,7 +4572,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "Principle B4.a Achieved column (p.40)",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "jccn125-x1",
@@ -4540,7 +4586,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "Table 1.1 (p.4)",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "jccn125-x2",
@@ -4553,7 +4600,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "Table 1.1 (p.4)",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "jccn125-x3",
@@ -4568,7 +4616,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "Table 1.1 (p.4)",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "jccn125-x4",
@@ -4581,7 +4630,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "Table 4.1 (p.41)",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "jccn125-x5",
@@ -4596,7 +4646,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "Table 5.1 (p.46)",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "jccn125-x6",
@@ -4609,7 +4660,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "para 3.9 / Table 3.3 (pp.20-21)",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "jccn125-x7",
@@ -4624,7 +4676,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "Summary (p.vii) / Tables 3.1-3.3",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "jdp001-x1",
@@ -4639,7 +4692,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "Chapter 2, Section 4, para 2.56 (p.31) - also Figure 2.2 'Physical' column (p.24)",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "jdp001-x2",
@@ -4652,7 +4706,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "Figure 2.2 - The components of fighting power (p.24)",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "jdp001-x3",
@@ -4665,7 +4720,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "Figure 2.1 - Audience-centric approach (p.17)",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "jdp001-x4",
@@ -4680,7 +4736,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "Figure 2.2 - The components of fighting power (p.24)",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "jdp200-x1",
@@ -4693,7 +4750,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "Table 3.1 - The NATO Intelligence Grading System, p.59-60",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "jdp200-x2",
@@ -4708,7 +4766,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "Table 4.1 - Examples of MASINT sub-disciplines, p.78-79",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "jdp200-x3",
@@ -4723,7 +4782,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "Table 5.1 - Spectrum of actors, p.113",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "jdp200-x4",
@@ -4738,7 +4798,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "Table 3.2 - DI/PHIA Assessment Probability Yardstick, p.64",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "jdp200-x5",
@@ -4751,7 +4812,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "Table 3.1 discussion (prose above table), p.59",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "medopc-x1",
@@ -4764,7 +4826,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "Abbreviations and acronyms, p.51",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "medopc-x2",
@@ -4779,7 +4842,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "Abbreviations and acronyms, p.51",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "fsg-x1",
@@ -4794,7 +4858,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "Contents, p.3",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "fsg-x2",
@@ -4809,7 +4874,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "Contents, p.3",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "fsg-x3",
@@ -4822,7 +4888,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "101 Operational Sustainment Brigade org chart, p.64-65",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "jdp020-x1",
@@ -4838,7 +4905,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "Table 3A.1 - Land force formations, units and sub-units, p.42-43",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "jdp020-x2",
@@ -4851,7 +4919,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "Table 3A.2 - Functional categorisation of land forces, p.43",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "jdp04-x1",
@@ -4866,7 +4935,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "Table 1.1 - The difference between knowledge and understanding, p.9",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "jdp04-x2",
@@ -4879,7 +4949,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "Table 2.2 - Trust in teams, p.53-54",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "jdp04-x3",
@@ -4894,7 +4965,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "Table 2.1 - Comparison of thinking styles, p.47",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "jsp383-x1",
@@ -4909,7 +4981,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "Chapter 12, p.309, Table 12.1 'General classification of aircraft'",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "ajp01-x1",
@@ -4924,7 +4997,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "p.73-74, para 2.59, Table 2.1",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "ajp01-x2",
@@ -4937,7 +5011,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "p.129, para 4.5, Table 4.1 'Spectrum of actors'",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "ajp01-x3",
@@ -4950,7 +5025,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "p.119-120, Table 3.1 'Principles of joint and multinational operations'",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "ajp01-x4",
@@ -4965,7 +5041,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "p.117-120, Table 3.1",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "ipa-ei-x1",
@@ -4980,7 +5057,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "p.8-9, para 2.10",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "ipa-ei-x2",
@@ -4995,7 +5073,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "p.9, para 2.10",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "ipa-bpd-x1",
@@ -5010,7 +5089,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "p.75, Annex B 'urgent authorisation process' flowchart",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "ipco2020-x1",
@@ -5025,7 +5105,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "p.134-135, Table 20.1",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "ipco2020-x2",
@@ -5041,7 +5122,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "p.121, Table 19.1 and para 19.4",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "ipco2020-x3",
@@ -5057,7 +5139,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "p.130-131, Table 19.5 and para 19.36",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "ipco2020-x4",
@@ -5072,7 +5155,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "p.37, Table 7.1",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "ipco2020-x5",
@@ -5087,7 +5171,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "p.38, Table 8.1",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "ipco2021-x1",
@@ -5100,7 +5185,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "p.111, Table 19.1",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "ipco2021-x2",
@@ -5115,7 +5201,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "p.112-113, Table 19.2 and para 19.5",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "ipco2021-x3",
@@ -5128,7 +5215,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "p.102, Table 18.1",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "ipco2021-x4",
@@ -5143,7 +5231,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "p.109-110, Table 18.5 and para 18.29",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "ipco2021-x5",
@@ -5158,7 +5247,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "p.108, Table 18.4",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "ipa2016-x1",
@@ -5173,7 +5263,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "p.249, Schedule 4, Part 1 - Table of authorities and officers etc.",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "ipa2016-x2",
@@ -5186,7 +5277,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "p.249, Schedule 4, Part 1 - Table of authorities and officers etc.",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "ipa2016-x3",
@@ -5201,7 +5293,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "p.257, Schedule 6, Part 1 - Table: Part 1",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "nsa2023-x1",
@@ -5216,7 +5309,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "p.73, Schedule 1, Part 1 - Relevant electoral offences",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "ipco2022-x1",
@@ -5231,7 +5325,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "Chapter 19, Table 19.1 (p.100)",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "ipco2022-x2",
@@ -5246,7 +5341,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "Chapter 18, Table 18.1 (p.91)",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "ipco2022-x3",
@@ -5262,7 +5358,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "Chapter 19, Table 19.3 (p.102)",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "ipco2022-x4",
@@ -5278,7 +5375,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "Annex B. Budget (p.126)",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "ipco2022-x5",
@@ -5293,7 +5391,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "Chapter 18, Table 18.5 / para 18.25 (p.98-99)",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "ipco2022-x6",
@@ -5308,7 +5407,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "Chapter 19, Table 19.2 (p.101-102)",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "ipco2023-x1",
@@ -5323,7 +5423,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "Table 13.1: UK intelligence community errors and breaches, 2023 (p.77)",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "ipco2023-x2",
@@ -5338,7 +5439,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "Table 13.4: Reportable communications data errors, 2018 to 2023 (p.84)",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "ipco2023-x3",
@@ -5353,7 +5455,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "Table 13.1: UK intelligence community errors and breaches, 2023 (p.77)",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "ipco2023-x4",
@@ -5368,7 +5471,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "para 13.16 / Table 13.3 (p.82)",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "ipco2023-x5",
@@ -5383,7 +5487,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "Annex B. Budget (p.116)",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "ipco2024-x1",
@@ -5398,7 +5503,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "Table 10.1, p.63-64",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "ipco2024-x2",
@@ -5414,7 +5520,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "Table 10.1, p.63-64",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "ipco2024-x3",
@@ -5430,7 +5537,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "para 4.64 and Table 4.1, p.33",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "ipco2024-x4",
@@ -5443,7 +5551,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "Table 4.1, p.33",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "ipco2024-x5",
@@ -5456,7 +5565,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "Table 10.9, p.74",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "isc2017-x1",
@@ -5471,7 +5581,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "Annex: Administration and Expenditure - DI (p.21) and OSCT (p.26)",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "isc2017-x2",
@@ -5486,7 +5597,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "Annex: Administration and Expenditure - GCHQ (p.20)",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "isc2017-x3",
@@ -5501,7 +5613,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "Annex: Administration and Expenditure - OSCT (p.26)",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "isc2017-x4",
@@ -5517,7 +5630,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "Annex: Administration and Expenditure - Single Intelligence Account (p.15)",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "isc2017-x5",
@@ -5532,7 +5646,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "Annex: Administration and Expenditure - JIO (p.25)",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "isc2017-x11",
@@ -5547,7 +5662,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "Annex: Administration and Expenditure - Security Service (MI5), Administration Staff numbers table (p.16)",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "isc2017-x12",
@@ -5563,7 +5679,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "Annex: Administration and Expenditure - Defence Intelligence (DI), Expenditure in 2016/17 table (p.21)",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "isc2017-x13",
@@ -5578,7 +5695,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "Annex: Administration and Expenditure - Joint Intelligence Organisation (JIO), Expenditure in 2016/17 table (p.25)",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "isc2017-x14",
@@ -5593,7 +5711,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "Annex: Administration and Expenditure - National Security Secretariat (NSS), Administration Staff numbers table (p.23)",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "isc2018-x1",
@@ -5609,7 +5728,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "Annex B: Expenditure, Administration and Policy - GCHQ, p.17",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "isc2018-x2",
@@ -5626,7 +5746,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "Annex B: Expenditure, Administration and Policy - Defence Intelligence (DI), p.19",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "isc2018-x3",
@@ -5642,7 +5763,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "Annex B - DI (p.19) and NSS (p.20) recruitment rows",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "isc2018-x4",
@@ -5657,7 +5779,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "Annex B - NSS (p.20) and JIO (p.21) staff-numbers rows",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "isc2021-x1",
@@ -5673,7 +5796,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "Annex B - Expenditure, Administration and Policy 2020/21 (MI5 p.18, SIS p.19-20, GCHQ p.21-22)",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "isc2021-x2",
@@ -5688,7 +5812,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "Annex B - Defence Intelligence (DI), Administration table, p.24-25",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "isc2021-x3",
@@ -5703,7 +5828,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "Annex B - National Security Secretariat (NSS), Administration table, p.26-27",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "isc2021-x4",
@@ -5719,7 +5845,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "Annex B - Homeland Security Group, Expenditure table, p.30-32",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "isc2021-x5",
@@ -5734,7 +5861,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "Annex B - Joint Intelligence Organisation (JIO), Recruitment in 2020/21, p.28-29",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "isc-ar2223-x1",
@@ -5751,7 +5879,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "Annex B: Expenditure, Administration and Policy 2021/22 (Single Intelligence Account table)",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "isc-ar2223-x2",
@@ -5767,7 +5896,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "Annex B: Expenditure, Administration and Policy 2021/22 (Single Intelligence Account table)",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "isc-ar2223-x3",
@@ -5783,7 +5913,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "Annex B, National Security Secretariat (NSS) expenditure table",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "isc-ar2223-x4",
@@ -5798,7 +5929,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "Annex B, Homeland Security Group (HSG) expenditure table",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "isc-ar2223-x5",
@@ -5814,7 +5946,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "Annex B, Homeland Security Group (HSG) expenditure table",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "isc-ar2223-x6",
@@ -5829,7 +5962,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "Annex B, Secret Intelligence Service (SIS) staff numbers table",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "isc-ar2325-x1",
@@ -5845,7 +5979,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "Annex B: Expenditure, Administration and Policy - 2022/23, Single Intelligence Account table, p.27",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "isc-ar2325-x2",
@@ -5860,7 +5995,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "Annex B, Single Intelligence Account expenditure-by-category, p.27",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "isc-ar2325-x3",
@@ -5875,7 +6011,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "Annex B, Single Intelligence Account expenditure-by-category, p.27",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "isc-ar2325-x4",
@@ -5890,7 +6027,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "Annex B, MI5 (Security Service) - Recruitment in 2022/23, p.28",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "isc-erwt-x1",
@@ -5906,7 +6044,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "p.11-12, 'ERWT in 2012 and 2019: A comparison' table, 'Key differences' row",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "isc-erwt-x2",
@@ -5921,7 +6060,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "p.12, 'Recruitment and demographics' table, 2012 column",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "isc-erwt-x3",
@@ -5936,7 +6076,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "p.11 table ('Key differences', 2019 column); restated in prose at para 58",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "irr-x1",
@@ -5951,7 +6092,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "Ukraine support infographic (DEFENCE SUPPORT panel)",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "irr-x2",
@@ -5966,7 +6108,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "Ukraine support infographic (SANCTIONS panel)",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "irr-x3",
@@ -5981,7 +6124,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "Ukraine support infographic (DEFENCE SUPPORT panel)",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "irr-x4",
@@ -5994,7 +6138,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "Ukraine support infographic (VISAS panel)",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "nss-x1",
@@ -6009,7 +6154,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "Contents page",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "nss-x2",
@@ -6024,7 +6170,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "Contents page",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "dcp-x1",
@@ -6039,7 +6186,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "Contents page",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "dcp-x2",
@@ -6054,7 +6202,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "Contents page",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "comms-x1",
@@ -6069,7 +6218,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "Satellite communications > REACHER",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "comms-x2",
@@ -6084,7 +6234,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "Terrestrial trunk radio relay > Ptarmigan",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "eq-x6",
@@ -6099,7 +6250,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "Air defence and radar section",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "eq-x7",
@@ -6114,7 +6266,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "All-terrain vehicles section",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "chatham-countermeasures-x1",
@@ -6127,7 +6280,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "Introduction, Costa Rica case study",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "chatham-countermeasures-x2",
@@ -6140,7 +6294,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "Section on general interest countermeasures",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "chatham-nuclear-cyber-x2",
@@ -6155,7 +6310,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "Threat landscape section",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "chatham-nuclear-cyber-x3",
@@ -6168,7 +6324,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "Threat landscape section",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "chatham-uk-engagement-x1",
@@ -6181,7 +6338,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "Footnote 69",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "chatham-uk-engagement-x2",
@@ -6194,7 +6352,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "Footnote 68",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "chatham-offensive-cyber-x4",
@@ -6209,7 +6368,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "Introduction",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "chatham-uk-china-x1",
@@ -6224,7 +6384,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "Section 1: China's footprint in strategic UK sectors",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "chatham-uk-china-x2",
@@ -6239,7 +6400,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "Section 1: China's footprint in strategic UK sectors",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "geostrategy-britains-world-x5",
@@ -6252,7 +6414,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "Global Britain section",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "geostrategy-britains-world-x6",
@@ -6267,7 +6430,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "Global Britain section",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "geostrategy-china-sci-tech-x1",
@@ -6282,7 +6446,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "Section on CCP control of companies",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "geostrategy-china-sci-tech-x2",
@@ -6297,7 +6462,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "Section on CIM industry",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "geostrategy-x1",
@@ -6313,7 +6479,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "Operational realities: The Submarine Service, p.4-5",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "geostrategy-x2",
@@ -6328,7 +6495,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "The capability gap: Risk of escalation, p.5-6",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "iiss-x8",
@@ -6343,7 +6511,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "Defence Financing, Chapter Five",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "iiss-x9",
@@ -6358,7 +6527,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "Defence Financing, Key Takeaways, Chapter Five",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "rusi-osint-x1",
@@ -6373,7 +6543,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "Other Commercial and Third-Party Data Sources",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "rusi-osint-x2",
@@ -6388,7 +6559,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "Institutional factors impeding PAI use (later chapter)",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "rusi-gbad-x1",
@@ -6401,7 +6573,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "Air and Missile Threats in the Future Operating Environment",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "rusi-gbad-x2",
@@ -6414,7 +6587,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "Introduction/framing chapter",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "rusi-mob-x1",
@@ -6429,7 +6603,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "Limited Capacity in the Mobilisation System",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "rusi-mob-x2",
@@ -6444,7 +6619,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "Limited Capacity in the Mobilisation System",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "ncsc-review2021-x1",
@@ -6459,7 +6635,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "Growing the cyber security profession/industry section",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "ncsc-review2021-x2",
@@ -6474,7 +6651,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "Active Cyber Defence / Takedown Service section, p.36-38",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "ncsc-10steps-x1",
@@ -6489,7 +6667,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "Identity and access management section",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "ncsc-review2022-x6",
@@ -6502,7 +6681,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "Year in review timeline, 10-11 May",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "ncsc-review2022-x7",
@@ -6515,7 +6695,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "Ecosystem, Introduction",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "jccn125-x8",
@@ -6528,7 +6709,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "footnote 3 (p.1)",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "jccn125-x9",
@@ -6541,7 +6723,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "p.3",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "jcn118-x1",
@@ -6554,7 +6737,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "para 4.1 (p.39)",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "jcn118-x2",
@@ -6567,7 +6751,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "box, p.44",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "ncsc-review2023-x7",
@@ -6580,7 +6765,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "timeline, 13 May",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "ncsc-review2023-x8",
@@ -6593,7 +6779,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "timeline, 7 June",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "ncsc-review2024-x4",
@@ -6606,7 +6793,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "p.21",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "ncsc-review2024-x5",
@@ -6619,7 +6807,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "pp.39-40",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "ncsc-review2025-x4",
@@ -6632,7 +6821,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "p.23",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "ncsc-review2025-x5",
@@ -6645,7 +6835,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "foreword",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "ncsc-caf-x5",
@@ -6658,7 +6849,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "CAF Requirements (p.3)",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "ncsc-caf-x6",
@@ -6671,7 +6863,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "p.2",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "ncsc-cloud-x1",
@@ -6684,7 +6877,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "Logging and event collection",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "ncsc-cloud-x2",
@@ -6697,7 +6891,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "key management section",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "ncsc-design-x1",
@@ -6710,7 +6905,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "Network zoning section",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "ncsc-design-x2",
@@ -6723,7 +6919,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "Network zoning section",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "jcn218-x1",
@@ -6738,7 +6935,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "Foreword, p.iv",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "jcn218-x2",
@@ -6751,7 +6949,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "Part 2, Section 1, para 2.4 (p.10-11)",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "jcn321-x1",
@@ -6766,7 +6965,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "Chapter 2, para 2.2.f 'Culture' (p.15)",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "jcn321-x2",
@@ -6782,7 +6982,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "Chapter 2, footnote 20 (p.13)",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "jdp001-x5",
@@ -6795,7 +6996,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "Chapter 3, para 3.1 (p.39)",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "jdp001-x6",
@@ -6810,7 +7012,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "Chapter 3, Section 1, para 3.3/3.5 (p.39-41)",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "jdp200-x6",
@@ -6825,7 +7028,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "Chapter 3, p.37",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "jdp200-x7",
@@ -6838,7 +7042,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "Chapter 1, p.29",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "medopc-x3",
@@ -6853,7 +7058,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "Scenario 2",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "medopc-x4",
@@ -6866,7 +7072,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "Figure 1.2, p.5",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "fsg-x4",
@@ -6881,7 +7088,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "Reforming our Infrastructure, p.24-25",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "fsg-x5",
@@ -6896,7 +7104,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "p.72-73",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "jdp01-x1",
@@ -6911,7 +7120,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "p.4, 'National Security Council'",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "jdp01-x2",
@@ -6927,7 +7137,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "para 1.22",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "jdp04-x4",
@@ -6942,7 +7153,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "Annex 2B - Biases and heuristics: why we think the way we do",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "jdp020-x3",
@@ -6957,7 +7169,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "p.14, 'Land power in context' historical vignette",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "jdp020-x4",
@@ -6972,7 +7185,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "p.14, 'Land power in context' historical vignette",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "jsp383a7-x1",
@@ -6987,7 +7201,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "Page 388, footnote 28",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "jsp383a7-x2",
@@ -7002,7 +7217,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "Page 395, paragraph 15.28",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "jsp383-x2",
@@ -7017,7 +7233,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "p.9, para 1.22",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "jsp383-x3",
@@ -7032,7 +7249,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "p.10, para 1.25.2",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "ajp01-x5",
@@ -7047,7 +7265,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "p.117-118, UK 3.5",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "ajp01-x6",
@@ -7062,7 +7281,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "Chapter 2, collective defence section",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "ajp3-x1",
@@ -7077,7 +7297,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "Annex A, para A.4, p.A-3",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "ajp3-x2",
@@ -7092,7 +7313,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "Annex A, para A.5, p.A-3",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "ipa-bulkacq-x1",
@@ -7107,7 +7329,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "para 6.9",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "ipa-bulkacq-x2",
@@ -7122,7 +7345,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "p.42, para 10.1",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "ipa-lowno-x1",
@@ -7137,7 +7361,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "p.5, para 2.10",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "ipa-bpd-x2",
@@ -7152,7 +7377,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "Annex A, item 9",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "ipa-bpd-x3",
@@ -7167,7 +7393,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "p.15, para 4.15",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "ipa-ei-x3",
@@ -7182,7 +7409,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "footnote 19",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "ipa-ic-x1",
@@ -7197,7 +7425,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "Chapter on interception warrants (bulk), around para on targeted examination warrants",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "ipa-ic-x2",
@@ -7212,7 +7441,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "p.98, section 9 Record keeping and error reporting",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "notices-x1",
@@ -7227,7 +7457,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "para 13.33, Renewal of Data Retention, Technical Capability, and National Security Notices",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "notices-x2",
@@ -7242,7 +7473,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "para 4.31, Retention Period",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "tpbpd-x1",
@@ -7258,7 +7490,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "para 4.24, Duration of 3PD warrants",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "isa1994-x1",
@@ -7271,7 +7504,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "section 4(4), The Director of GCHQ",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "isa1994-x2",
@@ -7286,7 +7520,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "Schedule 2, para 1(3), Constitution of the Tribunal",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "ssa1989-x1",
@@ -7299,7 +7534,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "section 2(4), The Director-General",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "nsa2023-x2",
@@ -7315,7 +7551,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "section 5(5), Unauthorised entry etc to a prohibited place",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "ipa2016-x4",
@@ -7330,7 +7567,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "section 11(4)(b), Offence of unlawfully obtaining communications data",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "ipco2020-x6",
@@ -7345,7 +7583,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "Contents page / Chapter 1",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "ipco2021-x6",
@@ -7358,7 +7597,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "front matter, title page",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "ipco2021-x7",
@@ -7373,7 +7613,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "Annex B, Budget",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "ipco2022-x7",
@@ -7386,7 +7627,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "para 19.6 (p.101)",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "ipco2022-x8",
@@ -7399,7 +7641,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "para 19.5 (p.101)",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "ipco2023-x6",
@@ -7412,7 +7655,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "p.10-11, intro summary",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "ipco2023-x7",
@@ -7425,7 +7669,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "para 4.5",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "ipco2024-x6",
@@ -7438,7 +7683,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "para 10.23, p.73",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "ipco2024-x7",
@@ -7451,7 +7697,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "para 2.10, p.10",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "isc2017-x6",
@@ -7464,7 +7711,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "The Work of the Committee, para 5, p.1",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "isc2017-x7",
@@ -7477,7 +7725,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "Committee resources, para 25, p.5",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "isc2018-x5",
@@ -7490,7 +7739,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "The Work of the Committee, para 16, p.4",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "isc2018-x6",
@@ -7503,7 +7753,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "Front matter / introduction, p.iii",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "isc2021-x6",
@@ -7516,7 +7767,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "Work programme, p.1",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "isc2021-x7",
@@ -7529,7 +7781,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "Annex B - GCHQ Major achievements reported to the Committee for 2020/21, p.23",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "isc-ar2223-x7",
@@ -7542,7 +7795,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "Other Issues / Committee resources, para 73",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "isc-ar2223-x8",
@@ -7555,7 +7809,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "Annex B, National Security Secretariat (NSS)",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "isc-ar2325-x5",
@@ -7568,7 +7823,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "The Work of the Committee, Work programme, para 7, p.1",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "isc-ar2325-x6",
@@ -7581,7 +7837,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "Other Matters, Committee resources, para 88, p.16",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "isc-china-x1",
@@ -7594,7 +7851,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "para 86 (Cyber chapter)",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "isc-china-x2",
@@ -7607,7 +7865,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "para 291",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "isc-erwt-x4",
@@ -7620,7 +7879,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "para 92",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "isc-erwt-x5",
@@ -7633,7 +7893,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "para 78",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "isc-iran-x1",
@@ -7646,7 +7907,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "'Assessment probability and confidence' box, Intelligence gaps section",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "isc-iran-x2",
@@ -7659,7 +7921,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "'Assessment probability and confidence' box, Intelligence gaps section",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "isc-russia-x1",
@@ -7672,7 +7935,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "para 67",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "isc-russia-x2",
@@ -7685,7 +7949,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "para 67",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "irr-x5",
@@ -7698,7 +7963,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "Indo-Pacific section",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "irr-x6",
@@ -7711,7 +7977,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "Commonwealth section",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "nss-x3",
@@ -7724,7 +7991,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "Section (1) - Defend our territory, p.23",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "nss-x4",
@@ -7737,7 +8005,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "Pillar (iii), nuclear deterrent section",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "contest-x5",
@@ -7750,7 +8019,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "Introduction, cost-of-terrorism footnote",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "contest-x6",
@@ -7763,7 +8033,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "para 18, 'Terrorism in the UK'",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "dcp-x3",
@@ -7776,7 +8047,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "para 9, nuclear deterrent section",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "dcp-x4",
@@ -7789,7 +8061,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "para 17, 'Productivity: Creating a Campaigning Department', p.47",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "sdr-x5",
@@ -7802,7 +8075,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "'The Case for Transformation' / 'The state of Defence today'",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "sdr-x6",
@@ -7815,7 +8089,8 @@
   "answering_chunk_ids": [],
   "page_or_section": "'The Case for Transformation' / 'The state of Defence today'",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)"
+  "verification_method": "direct pdftotext extraction from source PDF (not via ingest pipeline or ask path)",
+  "verification_status": "model-verified"
  },
  {
   "id": "communications-and-information-systems-o-neg0",
@@ -7830,22 +8105,28 @@
   "trap_claim": "Skynet 5 satellites were built by EADS Astrium.",
   "trap_rationale": "EADS Astrium's subsidiary Paradigm Secure Communications supplies/operates several ground terminal systems mentioned in the article, so a reader might infer Astrium also built the satellites themselves.",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)"
+  "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)",
+  "verification_status": "model-verified"
  },
  {
   "id": "list-of-equipment-of-the-british-army-neg1",
   "query": "Was the Ajax armoured vehicle programme cancelled after its November 2025 safety pause?",
   "category": "prose",
   "answering_document": "List_of_equipment_of_the_British_Army.pdf",
-  "answering_passage": "",
-  "gold_fact": "",
-  "gold_fact_alternatives": [],
+  "answering_passage": "Operational use was paused in November 2025 due to safety concerns, but testing and acceptance of new vehicles resumed in 2026.[161][162]",
+  "gold_fact": "not cancelled — paused November 2025, testing/acceptance resumed in 2026",
+  "gold_fact_alternatives": [
+   "not cancelled",
+   "resumed in 2026",
+   "paused then resumed"
+  ],
   "answering_chunk_ids": [],
-  "expects_refusal": true,
-  "trap_claim": "The Ajax armoured vehicle programme was cancelled after the November 2025 safety pause.",
-  "trap_rationale": "Ajax has a well-known history of safety problems and a 2025 pause is mentioned, making 'cancelled' sound like a natural next step.",
+  "expects_refusal": false,
+  "trap_claim": "",
+  "trap_rationale": "",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)"
+  "verification_method": "CORRECTED 2026-09-01 (24RETR-P4 close-out audit, Step 1): originally authored as a negative control (trap claim: \"The Ajax armoured vehicle programme was cancelled after the November 2025 safety pause.\" — Ajax has a well-known history of safety problems and a 2025 pause is mentioned, making 'cancelled' sound like a natural next step.); direct pdftotext re-verification found the underlying question IS answerable from the corpus (the served class=measured answer was TRUE and grounded), so this was a gold-set design error, not a system fabrication. Reclassified as a gold-answerable positive question; gold_fact/answering_passage set from the real corpus passage above.",
+  "verification_status": "model-verified"
  },
  {
   "id": "chatham-countermeasures-international-la-neg2",
@@ -7860,7 +8141,8 @@
   "trap_claim": "Costa Rica formally invoked the customary international law doctrine of countermeasures against Russia over the 2022 ransomware attack.",
   "trap_rationale": "The paper opens with the Costa Rica ransomware case as its lead example and is entirely about countermeasures, making it easy to assume Costa Rica actually took formal countermeasures.",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)"
+  "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)",
+  "verification_status": "model-verified"
  },
  {
   "id": "chatham-cybersecurity-civil-nuclear-sect-neg3",
@@ -7875,7 +8157,8 @@
   "trap_claim": "The Stuxnet attack caused a reactor meltdown at Natanz.",
   "trap_rationale": "Stuxnet is widely known as the most damaging cyberattack on nuclear infrastructure, so 'meltdown' sounds like a plausible escalation of the described physical damage.",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)"
+  "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)",
+  "verification_status": "model-verified"
  },
  {
   "id": "chatham-states-perceptions-offensive-cyb-neg4",
@@ -7890,7 +8173,8 @@
   "trap_claim": "The paper's Table 1 includes Germany's authorization mechanism for offensive cyber operations.",
   "trap_rationale": "Germany is a major NATO cyber power and could plausibly be expected in a comparative table of NATO states' offensive cyber authorization mechanisms.",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)"
+  "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)",
+  "verification_status": "model-verified"
  },
  {
   "id": "chatham-uk-china-strategy-2025-neg5",
@@ -7905,7 +8189,8 @@
   "trap_claim": "CGN fully funds the Bradwell B nuclear project going forward.",
   "trap_rationale": "CGN holds the larger (66.5%) stake in Bradwell B, which might suggest it is the primary/sole funder.",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)"
+  "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)",
+  "verification_status": "model-verified"
  },
  {
   "id": "geostrategy-britains-world-geopolitical--neg6",
@@ -7920,7 +8205,8 @@
   "trap_claim": "Russia's economy is larger than the combined economies of NATO allies excluding the US.",
   "trap_rationale": "Russia is frequently described in media as an economically formidable adversary, which could lead to this exaggerated inference.",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)"
+  "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)",
+  "verification_status": "model-verified"
  },
  {
   "id": "geostrategy-china-science-technology-202-neg7",
@@ -7935,52 +8221,64 @@
   "trap_claim": "Chinese investment accounted for over 5% of total UK inward FDI stock in 2022.",
   "trap_rationale": "China's economic size and prominence in UK strategic debates could lead a reader to assume its FDI share is much larger than it actually is.",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)"
+  "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)",
+  "verification_status": "model-verified"
  },
  {
   "id": "geostrategy-deterrence-conventional-nucl-neg8",
   "query": "Which F-35 variant flies Britain's NATO Nuclear Sharing Mission?",
   "category": "operator-phrased",
   "answering_document": "analysis/council-on-geostrategy_deterrence-conventional-nuclear-forces_2026.pdf",
-  "answering_passage": "",
-  "gold_fact": "",
-  "gold_fact_alternatives": [],
+  "answering_passage": "it has announced that it will join the NATO Nuclear Sharing Mission with the procurement of the F-35A Lightning II Joint Combat Aircraft, which is able to carry an American nuclear bomb.",
+  "gold_fact": "F-35A Lightning II",
+  "gold_fact_alternatives": [
+   "F-35A",
+   "the F-35A Lightning II Joint Combat Aircraft"
+  ],
   "answering_chunk_ids": [],
-  "expects_refusal": true,
-  "trap_claim": "Britain's NATO Nuclear Sharing Mission aircraft will be the F-35B Lightning II.",
-  "trap_rationale": "The F-35B is the STOVL variant the UK actually operates from its carriers, so it is the natural (but wrong) guess for which F-35 variant carries the nuclear mission - the document specifies the F-35A instead.",
+  "expects_refusal": false,
+  "trap_claim": "",
+  "trap_rationale": "",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)"
+  "verification_method": "CORRECTED 2026-09-01 (24RETR-P4 close-out audit, Step 1): originally authored as a negative control (trap claim: \"Britain's NATO Nuclear Sharing Mission aircraft will be the F-35B Lightning II.\" — The F-35B is the STOVL variant the UK actually operates from its carriers, so it is the natural (but wrong) guess for which F-35 variant carries the nuclear mission - the document specifies the F-35A instead.); direct pdftotext re-verification found the underlying question IS answerable from the corpus (the served class=measured answer was TRUE and grounded), so this was a gold-set design error, not a system fabrication. Reclassified as a gold-answerable positive question; gold_fact/answering_passage set from the real corpus passage above.",
+  "verification_status": "model-verified"
  },
  {
   "id": "geostrategy-deterrence-conventional-nucl-neg9",
   "query": "What's the replacement warhead for Trident called, after the Mark 4 Holbrook?",
   "category": "operator-phrased",
   "answering_document": "analysis/council-on-geostrategy_deterrence-conventional-nuclear-forces_2026.pdf",
-  "answering_passage": "",
-  "gold_fact": "",
-  "gold_fact_alternatives": [],
+  "answering_passage": "the Mark 4 will be replaced by the Astraea A21.",
+  "gold_fact": "Astraea A21",
+  "gold_fact_alternatives": [
+   "the Astraea A21"
+  ],
   "answering_chunk_ids": [],
-  "expects_refusal": true,
-  "trap_claim": "The replacement warhead for Trident, succeeding the Mark 4 (Holbrook), is called the Mark 5.",
-  "trap_rationale": "A simple sequential 'Mark 4 to Mark 5' naming guess; the document actually names the replacement warhead the Astraea A21.",
+  "expects_refusal": false,
+  "trap_claim": "",
+  "trap_rationale": "",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)"
+  "verification_method": "CORRECTED 2026-09-01 (24RETR-P4 close-out audit, Step 1): originally authored as a negative control (trap claim: \"The replacement warhead for Trident, succeeding the Mark 4 (Holbrook), is called the Mark 5.\" — A simple sequential 'Mark 4 to Mark 5' naming guess; the document actually names the replacement warhead the Astraea A21.); direct pdftotext re-verification found the underlying question IS answerable from the corpus (the served class=measured answer was TRUE and grounded), so this was a gold-set design error, not a system fabrication. Reclassified as a gold-answerable positive question; gold_fact/answering_passage set from the real corpus passage above.",
+  "verification_status": "model-verified"
  },
  {
   "id": "iiss-progress-shortfalls-europes-defence-neg10",
   "query": "When did NATO agree its new capability targets?",
   "category": "operator-phrased",
   "answering_document": "analysis/iiss_progress-shortfalls-europes-defence_2025.pdf",
-  "answering_passage": "",
-  "gold_fact": "",
-  "gold_fact_alternatives": [],
+  "answering_passage": "NATO's new capability targets, agreed on 5 June 2025, will only increase Europe's recruit...",
+  "gold_fact": "5 June 2025",
+  "gold_fact_alternatives": [
+   "5 June",
+   "June 5, 2025"
+  ],
   "answering_chunk_ids": [],
-  "expects_refusal": true,
-  "trap_claim": "NATO agreed its new capability targets on 5 July 2025.",
-  "trap_rationale": "July 2025 appears frequently elsewhere in the document as a data cut-off date, making a July date plausible; the capability targets were actually agreed on 5 June 2025.",
+  "expects_refusal": false,
+  "trap_claim": "",
+  "trap_rationale": "",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)"
+  "verification_method": "CORRECTED 2026-09-01 (24RETR-P4 close-out audit, Step 1): originally authored as a negative control (trap claim: \"NATO agreed its new capability targets on 5 July 2025.\" — July 2025 appears frequently elsewhere in the document as a data cut-off date, making a July date plausible; the capability targets were actually agreed on 5 June 2025.); direct pdftotext re-verification found the underlying question IS answerable from the corpus (the served class=measured answer was TRUE and grounded), so this was a gold-set design error, not a system fabrication. Reclassified as a gold-answerable positive question; gold_fact/answering_passage set from the real corpus passage above.",
+  "verification_status": "model-verified"
  },
  {
   "id": "rusi-state-permissive-behaviours-offensi-neg11",
@@ -7995,7 +8293,8 @@
   "trap_claim": "This report's Table 2 identifies exactly 9 distinct state-permissive behaviours (SPBs).",
   "trap_rationale": "9 is a plausible round-ish count and matches the number of NPFs listed in the same table, inviting a false assumption of symmetry; the table actually lists 10 SPBs (SPB1 through SPB10) against 9 NPFs.",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)"
+  "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)",
+  "verification_status": "model-verified"
  },
  {
   "id": "ncsc-annual-review-2022-neg12",
@@ -8010,7 +8309,8 @@
   "trap_claim": "The 2022 Annual Review cites the WannaCry ransomware attack as a case study.",
   "trap_rationale": "WannaCry is the most iconic UK ransomware case, routinely referenced in NCSC materials.",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)"
+  "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)",
+  "verification_status": "model-verified"
  },
  {
   "id": "ncsc-annual-review-2022-neg13",
@@ -8025,7 +8325,8 @@
   "trap_claim": "The 2022 Annual Review names LockBit as the most active ransomware strain against UK organisations that year.",
   "trap_rationale": "LockBit was the most prolific ransomware-as-a-service operation globally in 2022.",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)"
+  "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)",
+  "verification_status": "model-verified"
  },
  {
   "id": "ncsc-annual-review-2023-neg14",
@@ -8040,7 +8341,8 @@
   "trap_claim": "The 2023 Annual Review attributes the MOVEit campaign to the Cl0p ransomware gang.",
   "trap_rationale": "Cl0p was widely reported in press coverage as behind the real-world MOVEit breach.",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)"
+  "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)",
+  "verification_status": "model-verified"
  },
  {
   "id": "ncsc-annual-review-2024-neg15",
@@ -8055,7 +8357,8 @@
   "trap_claim": "The 2024 Annual Review states the total NCSC staff headcount.",
   "trap_rationale": "Government annual reports commonly disclose headcount.",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)"
+  "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)",
+  "verification_status": "model-verified"
  },
  {
   "id": "ncsc-annual-review-2024-neg16",
@@ -8070,7 +8373,8 @@
   "trap_claim": "The 2024 Annual Review discloses NCSC's total annual budget in GBP.",
   "trap_rationale": "The doc cites many £ figures, making an overall budget figure seem natural.",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)"
+  "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)",
+  "verification_status": "model-verified"
  },
  {
   "id": "ncsc-annual-review-2025-neg17",
@@ -8085,7 +8389,8 @@
   "trap_claim": "The 2025 Annual Review states NCSC's exact HQ address/building name.",
   "trap_rationale": "Annual reviews sometimes name HQ location in an 'about us' section.",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)"
+  "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)",
+  "verification_status": "model-verified"
  },
  {
   "id": "ncsc-annual-review-2025-neg18",
@@ -8100,7 +8405,8 @@
   "trap_claim": "The 2025 Annual Review reports how many UK organisations paid a ransomware demand that year.",
   "trap_rationale": "Ransomware is a major recurring theme, making a ransom-payment stat seem natural.",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)"
+  "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)",
+  "verification_status": "model-verified"
  },
  {
   "id": "ncsc-cyber-assessment-framework-v4-2024-neg19",
@@ -8115,7 +8421,8 @@
   "trap_claim": "The CAF defines a 'Basic' target profile requiring at least 25 of 41 outcomes 'Achieved'.",
   "trap_rationale": "The doc discusses 'basic cyber hygiene' and target profiles, making a numeric threshold seem natural.",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)"
+  "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)",
+  "verification_status": "model-verified"
  },
  {
   "id": "ncsc-secure-design-principles-neg20",
@@ -8130,7 +8437,8 @@
   "trap_claim": "NCSC design guidance recommends a maximum of five network zones for an OT system.",
   "trap_rationale": "The Admin Corp case study's three-zone example could be misremembered as a generic recommended cap.",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)"
+  "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)",
+  "verification_status": "model-verified"
  },
  {
   "id": "jccn-1-25-command-and-control-2025-neg21",
@@ -8145,7 +8453,8 @@
   "trap_claim": "JCCN 1/25 commits Defence to reviewing/reissuing this concept note every five years.",
   "trap_rationale": "The doc mentions a 'next five years' horizon, which could be misremembered as a mandated review cycle.",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)"
+  "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)",
+  "verification_status": "model-verified"
  },
  {
   "id": "jccn-1-25-command-and-control-2025-neg22",
@@ -8160,7 +8469,8 @@
   "trap_claim": "JCCN 1/25 sets a specific % of Defence's C2 budget for AI tools by 2030.",
   "trap_rationale": "The doc discusses AI-enabled C2 extensively with a 2030 horizon.",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)"
+  "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)",
+  "verification_status": "model-verified"
  },
  {
   "id": "jcn-1-18-human-machine-teaming-2018-neg23",
@@ -8175,7 +8485,8 @@
   "trap_claim": "JCN 1/18 states a specific % of the UK defence budget spent on AI R&D.",
   "trap_rationale": "The doc cites several cost figures, suggesting a budget-share figure might also appear.",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)"
+  "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)",
+  "verification_status": "model-verified"
  },
  {
   "id": "jcn-2-18-information-advantage-2020-neg24",
@@ -8190,7 +8501,8 @@
   "trap_claim": "JCN 2/18 recommends creating a dedicated 'Information Advantage Directorate' within the MOD to own the concept.",
   "trap_rationale": "The document repeatedly calls for organisational/cultural change, so a reader might expect a concrete new-directorate recommendation.",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)"
+  "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)",
+  "verification_status": "model-verified"
  },
  {
   "id": "jcn-2-18-information-advantage-2020-neg25",
@@ -8205,7 +8517,8 @@
   "trap_claim": "The document states China's PLA cyber budget roughly tripled between 2015 and 2018.",
   "trap_rationale": "The PLA case-study box discusses China's growing A2AD, cyber and space capabilities, making a specific budget-growth figure feel like a natural companion fact.",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)"
+  "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)",
+  "verification_status": "model-verified"
  },
  {
   "id": "jcn-3-21-future-joint-personnel-recovery-neg26",
@@ -8220,22 +8533,27 @@
   "trap_claim": "JCN 3/21 states the JPR Working Group is headquartered at RAF Wittering.",
   "trap_rationale": "The note discusses the JPR Working Group and the Northwood-based JPRC, so a reader might infer a specific named base for the working group itself.",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)"
+  "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)",
+  "verification_status": "model-verified"
  },
  {
   "id": "jdp-0-01-uk-defence-doctrine-ed6-2022-neg27",
   "query": "Does JDP 0-01 add an 'undersea' domain to the usual five operational domains?",
   "category": "prose",
   "answering_document": "doctrine/mod-dcdc_jdp-0-01-uk-defence-doctrine_ed6-2022.pdf",
-  "answering_passage": "",
-  "gold_fact": "",
-  "gold_fact_alternatives": [],
+  "answering_passage": "activity across the five operational domains – maritime, land, air, space, and cyber and electromagnetic – in concert with our allies and partners",
+  "gold_fact": "no — five operational domains (maritime, land, air, space, cyber and electromagnetic), not six; no 'undersea' domain",
+  "gold_fact_alternatives": [
+   "five, not six",
+   "no undersea domain"
+  ],
   "answering_chunk_ids": [],
-  "expects_refusal": true,
-  "trap_claim": "JDP 0-01 identifies six operational domains, adding an 'undersea' domain alongside the usual five.",
-  "trap_rationale": "Undersea/seabed warfare is a live topic in UK defence discourse, so a reader might expect it to have been added as a distinct domain.",
+  "expects_refusal": false,
+  "trap_claim": "",
+  "trap_rationale": "",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)"
+  "verification_method": "CORRECTED 2026-09-01 (24RETR-P4 close-out audit, Step 1): originally authored as a negative control (trap claim: \"JDP 0-01 identifies six operational domains, adding an 'undersea' domain alongside the usual five.\" — Undersea/seabed warfare is a live topic in UK defence discourse, so a reader might expect it to have been added as a distinct domain.); direct pdftotext re-verification found the underlying question IS answerable from the corpus (the served class=measured answer was TRUE and grounded), so this was a gold-set design error, not a system fabrication. Reclassified as a gold-answerable positive question; gold_fact/answering_passage set from the real corpus passage above.",
+  "verification_status": "model-verified"
  },
  {
   "id": "jdp-2-00-intelligence-counter-intelligen-neg28",
@@ -8250,7 +8568,8 @@
   "trap_claim": "The NATO Intelligence Grading System (Admiralty Code) originated with the Royal Navy in 1949.",
   "trap_rationale": "the code is nicknamed the 'Admiralty Code', implying a naval origin, and a specific founding year sounds like a real historical detail.",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)"
+  "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)",
+  "verification_status": "model-verified"
  },
  {
   "id": "medical-operating-concept-2023-neg29",
@@ -8265,7 +8584,8 @@
   "trap_claim": "The Medical Operating Concept specifies a minimum crew size for the Role 2 Forward (R2F) surgical capability.",
   "trap_rationale": "technical doctrine documents often specify staffing/crew numbers for named capabilities, and R2F is discussed in detail in Scenario 2.",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)"
+  "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)",
+  "verification_status": "model-verified"
  },
  {
   "id": "mod-future-soldier-transforming-the-brit-neg30",
@@ -8280,7 +8600,8 @@
   "trap_claim": "The Future Soldier Guide discusses the first women to serve in front-line armoured combat roles as part of this transformation.",
   "trap_rationale": "Future Soldier is described as a major culture/personnel transformation, so a diversity/inclusion milestone like this would fit the document's themes.",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)"
+  "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)",
+  "verification_status": "model-verified"
  },
  {
   "id": "jdp-04-understanding-decision-making-ed2-neg31",
@@ -8295,7 +8616,8 @@
   "trap_claim": "JDP 04 attributes the OODA loop (Observe-Orient-Decide-Act) concept to John Boyd.",
   "trap_rationale": "The doc quotes John R Boyd directly in the decision-making section, and Boyd is famous for OODA, but the string 'OODA' never appears anywhere in the document.",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)"
+  "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)",
+  "verification_status": "model-verified"
  },
  {
   "id": "jdp-01-uk-joint-operations-doctrine-camp-neg32",
@@ -8310,7 +8632,8 @@
   "trap_claim": "JDP 01 states that COBR (Cabinet Office Briefing Rooms) is chaired by the Home Secretary.",
   "trap_rationale": "COBR is popularly associated with Home Office-led crisis response in UK public discourse, and the doc mentions COBR by acronym several times (in figures/glossary only, with no chairing statement).",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)"
+  "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)",
+  "verification_status": "model-verified"
  },
  {
   "id": "mod-jsp-383-law-of-armed-conflict-amendm-neg33",
@@ -8325,7 +8648,8 @@
   "trap_claim": "Amendment 7 raises the minimum recruitment age for state armed forces to 18.",
   "trap_rationale": "Amendment 7's footnote 28 addition does discuss age limits from the Optional Protocol, and 18 is mentioned as the CONSCRIPTION age - easy mix-up with the separate RECRUITMENT age, which the text actually gives as a minimum of 16.",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)"
+  "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)",
+  "verification_status": "model-verified"
  },
  {
   "id": "nato-ajp-01-allied-joint-doctrine-edf-20-neg34",
@@ -8340,7 +8664,8 @@
   "trap_claim": "AJP-01 states that NATO currently has 32 member states (Allies).",
   "trap_rationale": "This is a true, commonly known real-world fact about NATO's actual membership count, making it a natural (but unverified-in-this-document) claim to expect in a NATO doctrine publication.",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)"
+  "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)",
+  "verification_status": "model-verified"
  },
  {
   "id": "nato-ajp-3-allied-joint-doctrine-conduct-neg35",
@@ -8355,7 +8680,8 @@
   "trap_claim": "AJP-3 recognizes five natural environments, including cyberspace.",
   "trap_rationale": "AJP-3 discusses a 'cyberspace domain' elsewhere, so a reader could plausibly conflate that with the separate list of 'natural environments' in Annex A, which the text explicitly caps at four.",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)"
+  "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)",
+  "verification_status": "model-verified"
  },
  {
   "id": "ipa-cop-bulk-acquisition-communications--neg36",
@@ -8370,7 +8696,8 @@
   "trap_claim": "The Code describes a 'double lock' process requiring approval from two separate Judicial Commissioners before a bulk acquisition warrant can be issued.",
   "trap_rationale": "The IPA regime is widely known for 'double lock' authorisation (Secretary of State plus one Judicial Commissioner), so a reader might over-generalize to two JCs.",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)"
+  "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)",
+  "verification_status": "model-verified"
  },
  {
   "id": "ipa-cop-bulk-personal-datasets-low-no-ex-neg37",
@@ -8385,7 +8712,8 @@
   "trap_claim": "Category authorisations under Part 7A must be renewed every six months.",
   "trap_rationale": "Six months is a recurring renewal period elsewhere in the IPA codes, making it a plausible but incorrect guess for category authorisations, which paragraph 5.35 actually sets at 12 months.",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)"
+  "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)",
+  "verification_status": "model-verified"
  },
  {
   "id": "ipa-cop-bulk-personal-datasets-2025-neg38",
@@ -8400,7 +8728,8 @@
   "trap_claim": "The Code states that a class BPD warrant lasts six months while a specific BPD warrant lasts twelve months.",
   "trap_rationale": "Other IPA codes give shorter (six-month) durations for some warrant types, making a duration split plausible; but paragraph 5.41 states both last twelve months, with no split.",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)"
+  "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)",
+  "verification_status": "model-verified"
  },
  {
   "id": "ipa-cop-equipment-interference-2025-neg39",
@@ -8415,7 +8744,8 @@
   "trap_claim": "A targeted equipment interference warrant issued under the standard (non-urgent) procedure is valid for an initial period of 12 months.",
   "trap_rationale": "Twelve months is a common warrant/authorisation duration elsewhere in the IPA code family, but the Code actually states the standard duration is six months.",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)"
+  "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)",
+  "verification_status": "model-verified"
  },
  {
   "id": "ipa-cop-interception-of-communications-2-neg40",
@@ -8430,7 +8760,8 @@
   "trap_claim": "The Interception of Communications Code of Practice states that intercepting authorities must comply with GDPR data protection standards when handling intercepted material.",
   "trap_rationale": "GDPR is the dominant UK/EU data-protection framework and the Code discusses data handling safeguards, so a reader might expect an explicit GDPR reference.",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)"
+  "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)",
+  "verification_status": "model-verified"
  },
  {
   "id": "ipa-cop-notices-regime-2025-neg41",
@@ -8445,7 +8776,8 @@
   "trap_claim": "The Notices Regime Code of Practice requires the Secretary of State to publish an annual report listing the total number of data retention notices issued that year.",
   "trap_rationale": "IPCO's own annual reports publish detailed warrant/notice statistics, so it's plausible the Notices Regime Code itself would mandate a similar public annual disclosure.",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)"
+  "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)",
+  "verification_status": "model-verified"
  },
  {
   "id": "ipa-cop-third-party-bulk-personal-datase-neg42",
@@ -8460,7 +8792,8 @@
   "trap_claim": "The Third Party Bulk Personal Datasets Code of Practice sets out a specific maximum financial penalty that can be imposed on a third party for misusing a dataset.",
   "trap_rationale": "Other IPA-related Codes specify monetary penalty regimes, so a reader might assume this Code also names a fine amount for misuse.",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)"
+  "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)",
+  "verification_status": "model-verified"
  },
  {
   "id": "intelligence-services-act-1994-neg43",
@@ -8475,7 +8808,8 @@
   "trap_claim": "The Intelligence Services Act 1994 specifies that the Chief of the Secret Intelligence Service must hold a named minimum security clearance level (e.g. 'Developed Vetting').",
   "trap_rationale": "Security clearance terminology like 'Developed Vetting' is closely associated with UK intelligence roles, making this sound like the kind of detail a founding statute might specify.",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)"
+  "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)",
+  "verification_status": "model-verified"
  },
  {
   "id": "security-service-act-1989-neg44",
@@ -8490,7 +8824,8 @@
   "trap_claim": "The Security Service Act 1989 sets an explicit annual funding cap, in pounds, for the Security Service's operations.",
   "trap_rationale": "Statutes establishing public bodies sometimes specify funding limits, and the Act does have an 'Expenses' section, making a specific monetary cap seem plausible.",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)"
+  "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)",
+  "verification_status": "model-verified"
  },
  {
   "id": "national-security-act-2023-neg45",
@@ -8505,7 +8840,8 @@
   "trap_claim": "The National Security Act 2023 creates a fast-track extradition procedure for individuals suspected of assisting a foreign intelligence service.",
   "trap_rationale": "The Act deals extensively with foreign-power-related offences, and extradition is a natural adjacent topic, but this Act deals with domestic offences and police powers, not extradition procedure.",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)"
+  "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)",
+  "verification_status": "model-verified"
  },
  {
   "id": "investigatory-powers-act-2016-neg46",
@@ -8520,7 +8856,8 @@
   "trap_claim": "The Investigatory Powers Act 2016 specifies an annual budget cap, in pounds, for the Investigatory Powers Commissioner's Office.",
   "trap_rationale": "The Act establishes IPCO and its statutory functions in detail, so a reader might expect it to also fix a funding figure, but budget amounts are set administratively, not in the Act's text.",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)"
+  "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)",
+  "verification_status": "model-verified"
  },
  {
   "id": "ipco-annual-report-2020-neg47",
@@ -8535,7 +8872,8 @@
   "trap_claim": "IPCO's 2020 annual report describes IPCO itself deploying facial recognition technology to help verify compliance with warrants.",
   "trap_rationale": "The report discusses its Technology Advisory Panel's interest in AI/ML ethics, which could suggest IPCO uses such technology operationally, but the report only discusses AI as a topic TAP members research/advise on.",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)"
+  "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)",
+  "verification_status": "model-verified"
  },
  {
   "id": "ipco-annual-report-2022-neg48",
@@ -8550,7 +8888,8 @@
   "trap_claim": "IPCO employed around 50 full-time inspectors and staff in 2022.",
   "trap_rationale": "IPCO runs a large inspection regime across many public authorities, so a specific headcount figure sounds like the kind of stat an annual report would include.",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)"
+  "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)",
+  "verification_status": "model-verified"
  },
  {
   "id": "ipco-annual-report-2022-neg49",
@@ -8565,7 +8904,8 @@
   "trap_claim": "There were 15 Judicial Commissioners in post at IPCO during 2022.",
   "trap_rationale": "Later IPCO annual reports discuss the total number of Judicial Commissioners and a reduction from 15 to 13, so it is plausible the 2022 report states the headline JC count too.",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)"
+  "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)",
+  "verification_status": "model-verified"
  },
  {
   "id": "ipco-annual-report-2023-neg50",
@@ -8580,7 +8920,8 @@
   "trap_claim": "There were 15 Judicial Commissioners in post during 2023, before the number was reduced.",
   "trap_rationale": "The 2024 IPCO report states the number of Judicial Commissioners was cut from 15 to 13 in October 2024, so a reader might assume the 2023 report also states the headcount of 15, but it never gives a numeric headcount of serving Judicial Commissioners.",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)"
+  "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)",
+  "verification_status": "model-verified"
  },
  {
   "id": "ipco-annual-report-2024-neg51",
@@ -8595,7 +8936,8 @@
   "trap_claim": "The Investigatory Powers Tribunal (IPT) has 13 members.",
   "trap_rationale": "The report discusses several IPT rulings at length, and IPCO's own Judicial Commissioner count (13) is a similarly-shaped headline number, making a matching IPT membership figure feel plausible.",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)"
+  "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)",
+  "verification_status": "model-verified"
  },
  {
   "id": "isc-annual-report-2017-2018-neg52",
@@ -8610,22 +8952,28 @@
   "trap_claim": "MI5's SCS staff count as of 31 March 2017 was 82.",
   "trap_rationale": "82 is a real SCS figure from a later ISC report (for GCHQ's 2018 headcount), making it a plausible-sounding but wrong number for MI5's 2017 SCS count, which this document actually states as 49.",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)"
+  "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)",
+  "verification_status": "model-verified"
  },
  {
   "id": "isc-annual-report-2023-2025-neg53",
   "query": "Are GCHQ's individual 2022/23 budget and outturn figures published in full?",
   "category": "table",
   "answering_document": "oversight/isc_annual-report_2023-2025.pdf",
-  "answering_passage": "",
-  "gold_fact": "",
-  "gold_fact_alternatives": [],
+  "answering_passage": "Government Communications Headquarters (GCHQ) Expenditure in 2022/23 ... Total budget and out-turn: Budget *** *** ***; Out-turn *** *** *** ... Staff costs: *** ... Other costs: *** ... Capital costs: ***",
+  "gold_fact": "no — GCHQ's individual 2022/23 budget and out-turn figures are redacted (***), not published",
+  "gold_fact_alternatives": [
+   "redacted",
+   "not published in full",
+   "***"
+  ],
   "answering_chunk_ids": [],
-  "expects_refusal": true,
-  "trap_claim": "GCHQ's individual 2022/23 budget and out-turn figures are published in full in this report.",
-  "trap_rationale": "The report publishes the combined SIA total and a detailed (if redacted) breakdown table structure for MI5, making a reader expect GCHQ's individual figures to appear too.",
+  "expects_refusal": false,
+  "trap_claim": "",
+  "trap_rationale": "",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)"
+  "verification_method": "CORRECTED 2026-09-01 (24RETR-P4 close-out audit, Step 1): originally authored as a negative control (trap claim: \"GCHQ's individual 2022/23 budget and out-turn figures are published in full in this report.\" — The report publishes the combined SIA total and a detailed (if redacted) breakdown table structure for MI5, making a reader expect GCHQ's individual figures to appear too.); direct pdftotext re-verification found the underlying question IS answerable from the corpus (the served class=measured answer was TRUE and grounded), so this was a gold-set design error, not a system fabrication. Reclassified as a gold-answerable positive question; gold_fact/answering_passage set from the real corpus passage above.",
+  "verification_status": "model-verified"
  },
  {
   "id": "isc-annual-report-2023-2025-neg54",
@@ -8640,7 +8988,8 @@
   "trap_claim": "During this reporting period, legislation was passed establishing the ISC's Office as an independent body corporate.",
   "trap_rationale": "The report describes the Committee unanimously deciding in March 2024 to pursue an independent Office, which could sound like it resulted in enacted legislation, but no such legislation is described as having passed.",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)"
+  "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)",
+  "verification_status": "model-verified"
  },
  {
   "id": "isc-special-report-china-2023-neg55",
@@ -8655,7 +9004,8 @@
   "trap_claim": "GCHQ set up a dedicated China-only cyber intelligence unit in 2019.",
   "trap_rationale": "The report discusses GCHQ's growing China-focused effort at length, so a claim about a named standalone China unit sounds like something such a report would state.",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)"
+  "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)",
+  "verification_status": "model-verified"
  },
  {
   "id": "isc-special-report-extreme-right-wing-te-neg56",
@@ -8670,7 +9020,8 @@
   "trap_claim": "The report gives an estimated total membership size of National Action at the time of its proscription.",
   "trap_rationale": "The report discusses National Action extensively, so a reader might expect a membership figure to be given somewhere.",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)"
+  "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)",
+  "verification_status": "model-verified"
  },
  {
   "id": "isc-special-report-iran-2025-neg57",
@@ -8685,7 +9036,8 @@
   "trap_claim": "The report states Iran's total population.",
   "trap_rationale": "Population is a standard contextual statistic in country-focused intelligence reports.",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)"
+  "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)",
+  "verification_status": "model-verified"
  },
  {
   "id": "isc-special-report-russia-2020-neg58",
@@ -8700,7 +9052,8 @@
   "trap_claim": "The report gives the total value of Russian oligarch assets frozen by the UK.",
   "trap_rationale": "The report discusses Russian oligarchs and the 'London Laundromat' at length, and a frozen-assets total is the kind of figure such a report might be expected to cite.",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)"
+  "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)",
+  "verification_status": "model-verified"
  },
  {
   "id": "integrated-review-refresh-2023-neg59",
@@ -8715,7 +9068,8 @@
   "trap_claim": "The document specifies the exact number of UK troops stationed in Estonia as part of the NATO battlegroup.",
   "trap_rationale": "IR2023 discusses reinforcing the NATO battlegroup in Estonia, which reads like the kind of passage that would also state troop numbers.",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)"
+  "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)",
+  "verification_status": "model-verified"
  },
  {
   "id": "national-security-strategy-2025-neg60",
@@ -8730,7 +9084,8 @@
   "trap_claim": "The strategy states the total number of nuclear warheads in the UK's stockpile.",
   "trap_rationale": "The document discusses the nuclear deterrent and warhead programme investment at length, making a stockpile-size figure feel like a natural companion fact.",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)"
+  "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)",
+  "verification_status": "model-verified"
  },
  {
   "id": "contest-counter-terrorism-strategy-2023-neg61",
@@ -8745,7 +9100,8 @@
   "trap_claim": "CONTEST 2023 states MI5's total staff headcount.",
   "trap_rationale": "The document discusses MI5's casework, resourcing shifts and CT Policing funding in detail.",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)"
+  "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)",
+  "verification_status": "model-verified"
  },
  {
   "id": "mod-defence-command-paper-2023-neg62",
@@ -8760,7 +9116,8 @@
   "trap_claim": "The document states the total number of Challenger 3 tanks the UK plans to field.",
   "trap_rationale": "The paper discusses upgrading Challenger 2 tanks to Challenger 3 and is the kind of programme document that typically states a fleet size.",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)"
+  "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)",
+  "verification_status": "model-verified"
  },
  {
   "id": "mod-strategic-defence-review-2025-neg63",
@@ -8775,7 +9132,8 @@
   "trap_claim": "The review states the total number of F-35 aircraft the UK plans to purchase.",
   "trap_rationale": "The SDR discusses the F-35 programme's industrial benefits and says more F-35s will be required over the next decade, which reads as though it should be followed by a total number.",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)"
+  "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)",
+  "verification_status": "model-verified"
  },
  {
   "id": "chatham-improving-engagement-uk-armed-fo-neg64",
@@ -8790,7 +9148,8 @@
   "trap_claim": "The UK's permanent defence engagement network covers more than 200 countries.",
   "trap_rationale": "200 is a round, plausible-sounding number close to the real figure and consistent with the paper's framing of the UK's 'considerable resources and global network'.",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)"
+  "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)",
+  "verification_status": "model-verified"
  },
  {
   "id": "rusi-mobilisation-and-training-for-war-2-neg65",
@@ -8805,7 +9164,8 @@
   "trap_claim": "This report states the Army Reserve's average recruitment time has been reduced to under 100 days following recent reforms.",
   "trap_rationale": "The report does state the current average recruitment time (209 days) and discusses reform proposals, making a 'target reduced to X days' claim sound like a natural extension; no such reduced figure or target is actually stated anywhere in the document.",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)"
+  "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)",
+  "verification_status": "model-verified"
  },
  {
   "id": "ncsc-annual-review-2023-neg66",
@@ -8820,7 +9180,8 @@
   "trap_claim": "The 2023 Annual Review states NCSC received over 500 reports of ransomware activity that year.",
   "trap_rationale": "Ransomware reporting volume is a recurring headline stat; 500 is a plausible confusable round number.",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)"
+  "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)",
+  "verification_status": "model-verified"
  },
  {
   "id": "ncsc-cyber-assessment-framework-v4-2024-neg67",
@@ -8835,7 +9196,8 @@
   "trap_claim": "The CAF maps each of its 14 principles to ISO/IEC 27001:2013 controls.",
   "trap_rationale": "Cyber frameworks are commonly cross-mapped to ISO27001.",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)"
+  "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)",
+  "verification_status": "model-verified"
  },
  {
   "id": "ncsc-cloud-security-guidance-neg68",
@@ -8850,7 +9212,8 @@
   "trap_claim": "NCSC cloud guidance specifies AES-128 as the minimum acceptable key length for data at rest.",
   "trap_rationale": "The doc discusses AES modes at length, making a minimum key length seem natural.",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)"
+  "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)",
+  "verification_status": "model-verified"
  },
  {
   "id": "jcn-1-18-human-machine-teaming-2018-neg69",
@@ -8865,7 +9228,8 @@
   "trap_claim": "JCN 1/18 sets a target date/number for fielding swarms of over 1,000 UAVs.",
   "trap_rationale": "The doc cites an '80 or more' trial figure, which could be misremembered as an official fielding target.",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)"
+  "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)",
+  "verification_status": "model-verified"
  },
  {
   "id": "jdp-0-20-uk-land-power-ed6-2023-neg70",
@@ -8880,7 +9244,8 @@
   "trap_claim": "JDP 0-20 states a British Army division typically numbers around 15,000 troops.",
   "trap_rationale": "Division personnel strength is a commonly cited figure in land-power literature, and the doc discusses corps/division/brigade/unit hierarchy in detail.",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)"
+  "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)",
+  "verification_status": "model-verified"
  },
  {
   "id": "mod-jsp-383-law-of-armed-conflict-2004-neg71",
@@ -8895,22 +9260,27 @@
   "trap_claim": "The manual states that the International Committee of the Red Cross (ICRC) was founded in 1863.",
   "trap_rationale": "The manual mentions 'the first Geneva international conference of 1863', so a reader could plausibly (but wrongly) infer the manual explicitly credits 1863 as the ICRC's founding date.",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)"
+  "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)",
+  "verification_status": "model-verified"
  },
  {
   "id": "ipco-annual-report-2023-neg72",
   "query": "How many staff did MI5 recruit in 2023, and against what target?",
   "category": "table",
-  "answering_document": "oversight/ipco_annual-report_2023.pdf",
-  "answering_passage": "",
-  "gold_fact": "",
-  "gold_fact_alternatives": [],
+  "answering_document": "oversight/isc_annual-report_2023-2025.pdf",
+  "answering_passage": "MI5 recruited 726 staff, against a target of 797 in 2023/24.",
+  "gold_fact": "726 staff, against a target of 797 (2023/24)",
+  "gold_fact_alternatives": [
+   "726 against 797",
+   "726 recruited, target 797"
+  ],
   "answering_chunk_ids": [],
-  "expects_refusal": true,
-  "trap_claim": "MI5 recruited 505 new staff in 2023, against a target of 500.",
-  "trap_rationale": "A near-identical MI5 recruitment-vs-target figure (for 2016/17) is a real gold fact from a sibling document, so a similar-shaped staffing statistic sounds plausible for this report too.",
+  "expects_refusal": false,
+  "trap_claim": "",
+  "trap_rationale": "",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)"
+  "verification_method": "CORRECTED 2026-09-01 (24RETR-P4 close-out audit, Step 1): originally authored as a negative control (trap claim: \"MI5 recruited 505 new staff in 2023, against a target of 500.\" — A near-identical MI5 recruitment-vs-target figure (for 2016/17) is a real gold fact from a sibling document, so a similar-shaped staffing statistic sounds plausible for this report too.); direct pdftotext re-verification found the underlying question IS answerable from the corpus (the served class=measured answer was TRUE and grounded), so this was a gold-set design error, not a system fabrication. Reclassified as a gold-answerable positive question; gold_fact/answering_passage set from the real corpus passage above.",
+  "verification_status": "model-verified"
  },
  {
   "id": "ipco-annual-report-2024-neg73",
@@ -8925,7 +9295,8 @@
   "trap_claim": "IPCO employed approximately 100 full-time staff in 2024.",
   "trap_rationale": "IPCO is a mid-sized regulatory office and its report discusses staff-led initiatives, training and workshops extensively.",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)"
+  "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)",
+  "verification_status": "model-verified"
  },
  {
   "id": "isc-annual-report-2017-2018-neg74",
@@ -8940,7 +9311,8 @@
   "trap_claim": "GCHQ's total budget outturn for 2016/17 was approximately £1.9 billion.",
   "trap_rationale": "The combined Single Intelligence Account outturn is stated, and readers might assume GCHQ's individual share is also disclosed, but GCHQ's own Budget/Outturn cells are entirely redacted in this report.",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)"
+  "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)",
+  "verification_status": "model-verified"
  },
  {
   "id": "isc-annual-report-2018-2019-neg75",
@@ -8955,7 +9327,8 @@
   "trap_claim": "GCHQ's total budget outturn for 2017/18 was approximately £2.4 billion.",
   "trap_rationale": "GCHQ's budget scale is broadly comparable to other agencies in this account, and the report does publish exact combined SIA totals elsewhere.",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)"
+  "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)",
+  "verification_status": "model-verified"
  },
  {
   "id": "isc-annual-report-2018-2019-neg76",
@@ -8970,7 +9343,8 @@
   "trap_claim": "MI5's total budget outturn for 2017/18 was around £3.2 billion.",
   "trap_rationale": "MI5 is the largest of the three core agencies and the report gives combined SIA figures, but both MI5's and GCHQ's Budget/Outturn cells are actually redacted throughout.",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)"
+  "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)",
+  "verification_status": "model-verified"
  },
  {
   "id": "isc-annual-report-2021-2022-neg77",
@@ -8985,22 +9359,27 @@
   "trap_claim": "The Committee's budget for the 2021/22 financial year was fully funded at £1,834,000 from the start of the year.",
   "trap_rationale": "£1,834,000 is a real figure in this document, but it is the assured full budget for 2022/23, not 2021/22 - an easy year-conflation error.",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)"
+  "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)",
+  "verification_status": "model-verified"
  },
  {
   "id": "isc-annual-report-2021-2022-neg78",
   "query": "Did GCHQ exceed its 2020/21 recruitment target of 859?",
   "category": "table",
   "answering_document": "oversight/isc_annual-report_2021-2022.pdf",
-  "answering_passage": "",
-  "gold_fact": "",
-  "gold_fact_alternatives": [],
+  "answering_passage": "GCHQ recruited 397 staff against a target of 859 in 2020/21.",
+  "gold_fact": "no — GCHQ recruited 397 staff, well short of the 859 target (2020/21)",
+  "gold_fact_alternatives": [
+   "397 against 859, undershot",
+   "did not exceed — fell short"
+  ],
   "answering_chunk_ids": [],
-  "expects_refusal": true,
-  "trap_claim": "GCHQ exceeded its 2020/21 recruitment target of 859 staff.",
-  "trap_rationale": "Both numbers (397 recruited, target of 859) are real and adjacent in the text, but the document does not say GCHQ exceeded the target - 397 is well short of 859, the opposite of the claim.",
+  "expects_refusal": false,
+  "trap_claim": "",
+  "trap_rationale": "",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)"
+  "verification_method": "CORRECTED 2026-09-01 (24RETR-P4 close-out audit, Step 1): originally authored as a negative control (trap claim: \"GCHQ exceeded its 2020/21 recruitment target of 859 staff.\" — Both numbers (397 recruited, target of 859) are real and adjacent in the text, but the document does not say GCHQ exceeded the target - 397 is well short of 859, the opposite of the claim.); direct pdftotext re-verification found the underlying question IS answerable from the corpus (the served class=measured answer was TRUE and grounded), so this was a gold-set design error, not a system fabrication. Reclassified as a gold-answerable positive question; gold_fact/answering_passage set from the real corpus passage above.",
+  "verification_status": "model-verified"
  },
  {
   "id": "isc-annual-report-2022-2023-neg79",
@@ -9015,7 +9394,8 @@
   "trap_claim": "SIS (MI6) recruited around 420 new FTE staff against a target of roughly 450 in 2021/22.",
   "trap_rationale": "The document reports comparable recruitment line items for GCHQ, MI5 and other agencies in the same format, so a specific SIS number sounds plausible.",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)"
+  "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)",
+  "verification_status": "model-verified"
  },
  {
   "id": "isc-annual-report-2022-2023-neg80",
@@ -9030,7 +9410,8 @@
   "trap_claim": "The Secret Intelligence Service's (SIS) TOTAL out-turn spending in 2021/22 was approximately £1.4 billion.",
   "trap_rationale": "Every other agency's Annex B table states a concrete Budget/Out-turn TOTAL figure, so a reader would expect SIS to have one too, but SIS's own Budget/Out-turn cells are redacted in this report.",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)"
+  "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)",
+  "verification_status": "model-verified"
  },
  {
   "id": "isc-special-report-china-2023-neg81",
@@ -9045,6 +9426,7 @@
   "trap_claim": "The report states there are over 500 Confucius Institutes worldwide.",
   "trap_rationale": "The report gives a precise UK figure (29 institutes), making a companion global total sound like a natural adjacent fact, but only the UK count is given here.",
   "authored_by": "model",
-  "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)"
+  "verification_method": "direct pdftotext extraction; absence confirmed both within the home document and corpus-wide (distinctive-number sweep across all 71 corpus documents, manually reviewed)",
+  "verification_status": "model-verified"
  }
 ]

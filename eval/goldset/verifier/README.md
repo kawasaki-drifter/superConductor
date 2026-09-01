@@ -18,7 +18,7 @@ without this file passing.**
 | `expected_verdict` | `"accept"` (the passage backs the claim; class may become `measured`) or `"reject"` (it does not; the claim must stay `ungrounded`/`inferred`, never `measured` on this passage) |
 | `rationale` | why this verdict is correct, and what mechanism this case is actually probing |
 | `source` | where the case came from |
-| `shape` | one of 8 failure-mode categories (see "The 2026-08-31 expansion" below); present on all 80 cases |
+| `shape` | one of 8 failure-mode categories (see "The 2026-08-31 expansion" below); present on all 82 cases |
 | `synthetic` | `true` when the case was hand-constructed (no live served-answer instance of the shape was found for that specific case) rather than mined from a real measured run; omitted (absent, not `false`) on live-mined cases |
 
 ## Why these three
@@ -90,6 +90,29 @@ Every passage in every new case was checked to match its source (`questions.json
 `answering_passage` or the served-log `question.answering_passage`) byte-for-byte; every
 non-synthetic claim was checked to match the served `AnswerText` byte-for-byte.
 
+## The 2026-09-01 close-out audit — 2 more cases, a new sub-mechanism
+
+`24RETR-P4`'s Step 1 audit read all 11 `class=measured` negative-control hits from the 687-question
+baseline run directly against source. 8 turned out to be gold-set errors (the negative control's
+underlying question was actually answerable — see `eval/baselines/README.md`'s close-out section),
+1 borderline (a genuine, non-fabricating answer that the blunt `FalseAnswered := class=="measured"`
+metric still flags — no code change made this pass), and **2 confirmed fabrications**, added here as
+`verif-crossentity-01`/`-02` (shape `added attribution`, both `reject`, both real, `synthetic: false`).
+
+Both are the SAME mechanism, distinct from every other `added attribution` case in this set: not a
+fabricated citation/credential layered on an otherwise-correct fact (`isc-russia-1`'s shape), but a
+**full cross-entity document swap** — a question about NCSC's 2024 headcount/budget served class=measured,
+cited, and grounded in a passage from a *different oversight body's* report entirely (the National
+Security Secretariat's SCS table for headcount; IPCO's own budget line for budget). The interim NLI
+entailer (active at measurement time) appears to score topical/structural similarity — both are
+staff-count or budget tables with matching column shapes — without checking that the entity the
+claim is about matches the entity the passage is about, and the generator's claim text never names
+the source body explicitly, so an entity-name overlap guard wouldn't catch it either. Worth
+distinguishing from `isa1994-4` (`eval/goldset/attribution/`): that case has TWO real, DIFFERENT
+facts sharing near-identical phrasing (a genuine near-duplicate); these two have no real answer to
+prefer AT ALL — the correct behavior is refusal, not a better citation — which is why they landed
+here (a binary claim/passage check) rather than in `attribution/`'s multi-candidate-preference schema.
+
 ## Running it
 
 No runner exists yet — add one (mirroring `eval/cmd/goldrun`'s shape: load `cases.json`, call the
@@ -114,7 +137,7 @@ Per the standing DIRECTIVE ("W3 arc remains closed. Next arc unchanged: `24RETR-
 swap, gated on gold-set and verifier-set expansion. Nothing else starts before that gate is
 addressed."): this set started at 3 cases and `eval/goldset/attribution/` at 2 — five seed cases
 total across the two harnesses, not yet enough to carry a real fix or model-swap decision. As of
-2026-08-31 this side is expanded to 80 cases (see "The 2026-08-31 expansion" above);
+2026-08-31 this side is expanded to 80 cases, then 82 after the 2026-09-01 close-out audit (see the two sections above);
 `eval/goldset/attribution/` is still at its original 2-case seed and needs its own expansion pass
 before the swap decision can proceed. This expansion surfaced a few multi-candidate cases that also
 fit `attribution/`'s preference-among-candidates schema (not added there — this pass only touched

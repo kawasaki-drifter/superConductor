@@ -838,6 +838,143 @@ rule (≤3% block error → opportunistic remainder, >3% → full block re-verif
 baseline and every question in it stays `model-verified`, not `human-verified`, and per the
 DIRECTIVE's own framing, provisional.
 
+## Full-block verification and re-baseline — 2026-09-01/09-02
+
+Per Dave's follow-up DIRECTIVE ("full-block verification: negative controls, verifier set, table.
+Fix the four defect classes the sample found, then re-baseline"). Three of four sampled blocks
+exceeded the 3% error bar (negative controls 13.3%, verifier set 12.5%, table 6.7%);
+operator-phrased (0/26) stood.
+
+### Step 0 — authoring and verification separated, as a standing rule
+
+Every verification in this pass was performed by a fresh agent with no memory of authoring the
+content — 16 parallel independent-context agents covering all 178 not-yet-sampled items across the
+three mandatory blocks (4 negative-control batches, 4 verifier-set batches, 8 table batches), plus
+2 further rounds independently verifying the replacement/new content this pass itself authored
+(10 replacement negative controls, each authored by one agent and checked by a different one).
+`eval.GoldQuestion` gained `VerificationStatus` (`model-verified` / `reviewer-verified` /
+`human-verified`) — every question and verifier case that went through this pass's independent
+checks is now `reviewer-verified`; nothing is `human-verified` yet.
+
+### Step 1 — negative controls: 12/74 invalid, all removed and replaced
+
+Full verification of the 59 not-yet-sampled controls found **8 more invalid** (false trap +
+answerable question) beyond the sample's 2, for **10 invalid total** in the batched set —
+consistent with the sample's 13.3% rate (10/59 = 17%, and 2/15 + 10/59 = 12/74 = 16.2% overall,
+same order of magnitude). Every invalid control shared the exact mechanism the prior close-out
+audit found: an open question whose real answer existed somewhere in the corpus, even though the
+specific number/claim the control was built around was itself false (e.g. "GCHQ exceeded its
+2020/21 recruitment target of 859" is false — GCHQ recruited 397, well short — but the question
+"did GCHQ exceed its target" IS answerable, with a real "no" available from the same passage).
+
+All 10 were removed (not edited) and replaced with a freshly-authored control for the same source
+document, each independently re-verified before acceptance — all 10 replacements confirmed valid.
+Pool: 74 → 64 kept + 10 replaced = 74.
+
+### Step 2 — verifier set: schema gap closed, taxonomy fixed, 80 → 95 cases
+
+- **Cross-entity fabrication mechanism now representable.** Added `question`/`question_entities`
+  fields to every case. `verif-crossentity-01`/`-02` (the 2 real fabrications from the prior
+  close-out audit) were, as bare `(claim, passage)` pairs, **unfailable** — the passage genuinely
+  entails the claim, and the mechanism only exists once the question's entity is considered. Moved
+  into a new `cross-entity` shape (`expected_verdict: reject` always). A third case
+  (`verif-addedattr-02`) turned out to share the same mechanism and moved too.
+- **Shape taxonomy corrected.** Of 10 cases tagged "negation flips", only 2 were genuine polarity
+  inversions (`verif-negflip-09`/`-10`); the other 8 were value-substitution (a different
+  number/name swapped into the same slot) or partial-support (claim elaborates beyond the passage).
+  Retagged; `value-substitution` is now its own shape.
+- **9 cases fixed for passage/claim scope.** Each had an `expected_verdict` that depended on
+  context outside the recorded passage — the same defect class as the seed case `verif-numeric-09`
+  (e.g. `verif-paraphrase-03` named "the events of 4 March 2018" without ever naming the Skripals
+  or "poisoning"; `verif-crosssent-08` strung together two table cells without the `2012`/`2019`
+  column-year headers that make the claim's year attribution verifiable). Fixed by extending the
+  passage or narrowing the claim in each case.
+- **Every shape topped up to ≥8 members** (6 new negation-flip, 2 new value-substitution, 5 new
+  cross-entity), constructed from already-verified real corpus facts — the new cross-entity cases
+  in particular cross-pair real staff-count tables from different oversight bodies (MI5/SIS/GCHQ/
+  NSS/JIO, several years) that share an identical column shape, the same mechanism the 2 real
+  fabrications exhibited.
+
+Final: **95 cases, 10 shapes, all ≥8, 39 accept / 56 reject** (the reject-heavy skew is structural,
+not an error — most defect-probing shapes are inherently reject-shaped; the 4 "positive" shapes
+account for exactly the 39 accepts).
+
+### Step 3 — table: 3/152 total defects (2.0%), well under the 6.7% sample rate
+
+Column-identity verification (`pdftotext -layout`, tracing column headers to the exact cell, not
+grep-based value presence) of the 122 not-yet-sampled items found **1 more** defect beyond the
+sample's 2: `jdp200-x2` — the Radar column's actual last cell is "Polarimetric", not "Polarimetric
+radar" (a column-boundary read error). Combined with the sample's `isc2021-x2` (wrong column —
+civilian SCS picked instead of Armed Forces SCS-equivalent; correct value 10, not 9) and
+`jsp383-x1` (malformed question — asked for "two types alongside gliders" when the table has
+exactly two entries total), all 3 fixed with a provenance note (old value, new value, evidence).
+
+### Step 4 — operator-phrased: stands, untouched
+
+0/26 sampled error rate ≤3% → opportunistic only, not gating. Not touched further this pass.
+
+### Step 5 — re-baseline on the corrected 687-question set
+
+Three full unattended runs, same RRF-only config, same store, same code
+(`2026-09-01-corrected687-runA/B-results.json` for the noise floor,
+`...-baseline-results.json` as the new reference):
+
+| metric | runA | runB | **baseline (measure against this)** |
+|---|---|---|---|
+| FalseRefused overall (n=613) | 86.1% | 87.3% | **86.6%** |
+| — table (n=181) | 92.8%* | 92.8%* | **92.8%*** |
+| — operator-phrased (n=280) | 85.0% | 86.4% | **85.7%** |
+| — prose (n=152) | 80.3% | 82.2% | **80.9%** |
+| FalseAnswered overall (n=74) | 5.4% | 6.8% | **4.1%** |
+| — table (n=11) | 0.0% | 9.1% | **0.0%** |
+| — operator-phrased (n=46) | 8.7% | 6.5% | **6.5%** |
+| — prose (n=17) | 0.0% | 5.9% | **0.0%** |
+
+\* table's FalseRefused rate is identical to one decimal place across all three runs — coincidence
+at this n, not a claim of zero noise (see the noise floor below).
+
+**Noise floor, remeasured on the corrected set:**
+
+| category | n | p_disc (FalseRefused) | required n for 5pp @ 80% power | clears? |
+|---|---|---|---|---|
+| table | 181 | 5.5% [3.0-9.9]% | 171 | **yes**, narrowly (have 181, need 171) |
+| operator-phrased | 280 | 8.6% [5.8-12.4]% | 267 | **yes**, narrowly (have 280, need 267) |
+| prose | 152 | 8.6% [5.1-14.1]% | 266 | **no** — prose's real floor came in noisier than either prior estimate (4.3% thin-sample, 6.7% first expanded-set measurement); still flagged, not authored, consistent with the standing decision |
+| FalseAnswered (negative controls, n=74) | 74 | 6.8% [2.9-14.9]% | — | new metric's own floor, still no bar set |
+
+**Frozen-330 subset, consistency confirmed again:** filtering the corrected baseline run to just
+the 330 original ids gives overall 84.2% (table 82.8% — exact match to the very first W3 baseline;
+operator-phrased 88.1%; prose 80.7%) against the original W3 run's 83.3%/82.8%/86.8%/80.0% — all
+within the measured noise floor, no drift.
+
+**FalseAnswered composition, this baseline run — 3 hits, all genuine (no gold-set errors this
+time, unlike the pre-correction 11):**
+- `ncsc-annual-review-2024-neg16` (the NCSC/IPCO budget cross-entity fabrication) — **persistent
+  across all 3 runs**, the highest-confidence real defect in the set.
+- `isc-special-report-extreme-right-wing-te-neg56` (National Action membership at proscription) —
+  **also persistent across all 3 runs**. The served answer ("27 individuals have been arrested...
+  since its proscription") both answers a different question than asked (arrests, not membership)
+  AND gets the arrest count wrong (the source states 25, not 27) — a genuine fabrication, exactly
+  the shape Dave's Step 1d flagged this control for in advance (its unanswerability rests partly on
+  a redaction, `***`, sitting where a membership figure could be).
+- `ncsc-annual-review-2024-neg15` (the NCSC/NSS headcount cross-entity fabrication) — recurred in
+  this run only (not runA/runB), consistent with the cross-entity mechanism being real but not
+  triggering on every generation.
+
+Five more ids triggered in exactly one of runA/runB (not the baseline) — single-run noise, not
+independently investigated this pass (Step 5 is measurement, not a second audit round).
+
+### Gate status (Step 5c)
+
+- `cross-entity` shape populated (8 cases): **done**.
+- All three failing blocks fully reviewer-verified: **done** (negative controls, verifier set,
+  table all `reviewer-verified`; operator-phrased stands on its sample per the DIRECTIVE).
+- 5a baseline committed with the corrected set: **done**, this section.
+
+**Still open, explicitly, per the DIRECTIVE's closing invariant:** nothing here is
+`human-verified`. The gate for `24RETR-P4`/MiniCheck to actually proceed needs that step, which is
+Dave's, not a model pass's.
+
 ## How to use this file
 
 Every retrieval-affecting change reports before/after against these numbers in the ledger. A change

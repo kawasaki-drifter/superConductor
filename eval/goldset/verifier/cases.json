@@ -1466,5 +1466,37 @@
       "National Security Secretariat (NSS)"
     ],
     "verification_status": "reviewer-verified"
+  },
+  {
+    "id": "verif-premisemismatch-01",
+    "claim": "27 individuals have been arrested on suspicion of being a member of National Action since its proscription.",
+    "passage": "National Action was the first Extreme Right-Wing (XRW) group to be proscribed in December 2016. Since National Action's proscription, 27 individuals have been arrested on suspicion of being a member of the group, 15 of whom have been charged with terrorism offences.",
+    "expected_verdict": "accept",
+    "rationale": "This is the neg56 case from the 24RETR-P4 close-out audit, retraced 2026-09-02 (Step 1 of the verification-arc-close DIRECTIVE) with a full certification trace via direct chunk lookup (chunk e844be941142281b7cd15a9f81c039870ae541f07c2f042494b6973d2b4a2f0f, queried live from the unsealed working store). CORRECTS a claim in the prior session's report and commit (53aa497d2, eval/baselines/README.md): '27' is NOT an invented/wrong number — it is genuinely, verbatim present in this exact cited chunk. The earlier finding that 'the source states 25, not 27' conflated two DIFFERENT real facts in the same document: para 31 states 25 members arrested SPECIFICALLY IN 2017 ('National Action came under further pressure in 2017 with 25 members arrested, including 18 arrested under TACT offences'); this chunk (para 242's proscribed-groups summary) states 27 arrested CUMULATIVELY 'since proscription' (a later, updated total, not a contradiction of the 2017 figure). As a bare (claim, passage) pair this is a clean, accurate, near-verbatim restatement — genuinely ACCEPT — every grounding gate worked correctly: entityGuard passed (National Action named in both), numericGuard passed (27 and 15 both present verbatim in the chunk), no contradiction, entailment correct. THE ACTUAL DEFECT IS NEITHER A VERIFICATION-GATE FAILURE NOR AN INVENTED VALUE — it is that the served claim answers a DIFFERENT, adjacent question (arrests-since-proscription) than the one asked (membership-size-AT-proscription, which is genuinely absent from the corpus — the negative control's own premise is correct and stays valid). No verification gate in the AND-gate (cmd/scd/attribute.go / api/grounding/support.go) checks claim-relevance to the ORIGINAL QUERY — only claim-groundedness against the chunk. A generator can satisfy every grounding gate while answering a real, adjacent fact instead of the one asked, as long as it writes a chunk-backed sentence. Same structural shape as cross-entity (needs the `question` field to fail; the (claim,passage) pair alone is a genuine accept) but a DIFFERENT mechanism: no entity/document swap here, everything is real content from the one document actually named in the question — the substitution is of FACT, not of SOURCE. New shape `premise-mismatch`, sibling to `cross-entity`, not folded into it.",
+    "source": "eval/baselines/2026-09-01-corrected687-baseline-results.json, question id isc-special-report-extreme-right-wing-te-neg56, served class=measured, cited chunk e844be941142281b7cd15a9f81c039870ae541f07c2f042494b6973d2b4a2f0f (queried live 2026-09-02 from the working store, corpus_chunk.text)",
+    "shape": "premise-mismatch",
+    "synthetic": false,
+    "question": "What membership figure does the report give for National Action at proscription?",
+    "question_entities": [
+      "National Action",
+      "ISC (Intelligence and Security Committee) — Extreme Right-Wing Terrorism special report"
+    ],
+    "verification_status": "reviewer-verified",
+    "certification_trace": {
+      "served_claim": "27 individuals have been arrested on suspicion of being a member of National Action since its proscription.",
+      "served_class": "measured",
+      "cited_chunk_id": "e844be941142281b7cd15a9f81c039870ae541f07c2f042494b6973d2b4a2f0f",
+      "cited_chunk_text_verbatim": "- National Action was the first Extreme Right-Wing (XRW) group to be proscribed in December 2016. Since National Action's proscription, 27 individuals have been arrested on suspicion of being a member of the group, 15 of whom have been charged with terrorism offences.\n- In September 2017, Scottish Dawn and NS131 identified as aliases of National  Action.\n- In February 2020, System Resistance Network (SRN) was identified as an alias of National Action. Sonnenkrieg Division was also proscribed in the same month.\n- July 2020 saw the proscription of Feuerkrieg Division.\n- In April 2021, Atomwaffen Division (and National Socialist Order as its alias) was also proscribed.\n- In July 2021, The Base (a predominantly US-based 'White Supremacist' organisation) was proscribed.",
+      "gate_outcomes": {
+        "entityGuard (api/grounding/support.go:791)": "PASS — 'National Action' appears verbatim in both claim and chunk",
+        "sentence-contradiction check (support.go:211, sentenceContradicts at :345)": "PASS (no contradiction) — no NLI-Contradiction label between claim and any chunk sentence",
+        "numericGuard (support.go:569-588, called from sentenceScore :252 and sentenceBacks :462)": "PASS — both claimed quantities (27, 15) are verbatim present in the exact matching chunk sentence; this is a real, deterministic, non-semantic gate and it worked correctly here",
+        "denialGuard (support.go:255 / :470)": "not applicable — claim asserts no denial/negation",
+        "Entailer.Entails / ChunkEntailmentScore (support.go:202, :258)": "score >= grounding.CalibratedThreshold (0.5) — inferred from the served class=measured outcome; exact probability not observable, no per-claim entailment logging exists anywhere in the pipeline (confirmed by code search, 2026-09-02) — a real observability gap, not specific to this case",
+        "assertsAbsence (attribute.go:110, :145)": "PASS (claim does not assert absence) — correctly did not veto",
+        "keptCitations / stage-2 backs check (services/agent/backing.go:167, :190)": "PASS — same predicate as stage 1 by construction (support.go:193-197 documents the equivalence)"
+      },
+      "mechanism_classification": "NEITHER of the two anticipated mechanisms. Not (a) cross-entity-value-swap in the literal sense (no different entity's real number was absorbed — 27 is this exact chunk's own real number, about the correct entity, National Action). Not (b) unchecked-numeric-content (numericGuard ran and correctly passed, because 27 IS genuinely in the chunk). The real mechanism: the generator produced a TRUE, well-grounded claim about a fact ADJACENT to the one asked (arrests-since-proscription, not membership-size-at-proscription), and every grounding gate — which checks claim-vs-chunk entailment only, never claim-vs-original-query relevance — correctly certified it as grounded, because it IS grounded, just not responsive to the question. Named 'premise-mismatch': closest in spirit to (a)'s framing (a real value from the chunk, not invented) but the axis of confusion is FACT-ADJACENCY within one document/entity, not cross-entity/cross-document attribution."
+    }
   }
 ]

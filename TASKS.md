@@ -6172,3 +6172,49 @@ lock alone already makes a second-instance race fail loud instead of corrupting 
 ticket is about not TRIGGERING that race unnecessarily on ordinary app launches, a quality/
 unnecessary-re-ingest-cost fix layered on top of the lock's correctness fix, not a second
 independent path to corruption once the lock exists.
+
+---
+
+## NOT STARTED — `24RETR-P4` (restated-facts attribution) + MiniCheck verifier swap
+
+**Status: gate declared open 2026-09-02. Not started.** The instrument this work will be measured
+against — gold set, verifier set, baseline — was built and verified across four passes
+(`1b993e821`, `5e0d841dc`, `c4d83708e`/`53aa497d2`, and this pass's `neg56` trace); full detail in
+`eval/baselines/README.md`'s "Gold-set and verifier-set expansion", "Close-out audit", "Full-block
+verification and re-baseline", and "Verification-arc close" sections, in that order.
+
+**The two things this work fixes**, both already measured, neither yet touched:
+- `OPEN-FINDINGS.md`'s `24RETR-P4`: `attributeByArgmax` (`cmd/scd/attribute.go`) has no notion of
+  "is this the MOST COMPLETE admitted candidate" — `isc-china-1` (within-document restatement) and
+  `isa1994-4` (cross-document near-duplicate) are the two measured specimens, both in
+  `eval/goldset/attribution/cases.json`.
+- The MiniCheck-class verifier swap (`docs/reviews/26AUG-RET-CONSOLIDATED-handoff.md` P3): the
+  interim NLI entailer (`cross-encoder/nli-deberta-v3-small`) is a weak 2021-era sentence-pair
+  model for this task. `eval/goldset/verifier/cases.json` (96 cases, 11 shapes) is its adjudication
+  set, including 2 real confirmed fabrications (`verif-crossentity-01`/`-02`) it currently cannot
+  even fail as a bare (claim, passage) pair, and 1 real confirmed instance
+  (`verif-premisemismatch-01`) of a mechanism no gate in the pipeline checks for at all (claim-vs-
+  chunk entailment only, never claim-vs-original-query relevance — see the trace in
+  `eval/baselines/README.md`).
+
+**Adjudication rules, fixed in advance, for every before/after this work produces:**
+- Primary metric **FalseAnswered**, guard metric **FalseRefused** — both reported per category
+  (table/operator-phrased/prose), every time, against the noise floor measured on the corrected set
+  (table p_disc 5.5% n=181, operator-phrased 8.6% n=280, prose 8.6% n=152 — a change that improves
+  one metric while regressing the other past its floor is not a win).
+- The MiniCheck swap specifically is additionally adjudicated **per-shape** on the verifier set.
+  `cross-entity` and `premise-mismatch` are **mandatory shapes** — a candidate that wins in
+  aggregate but fails either does not ship.
+- **Success criteria, stated before any fix is chosen:** `verif-crossentity-01`/`-02` flip from
+  (wrongly) certifiable to refused; `isa1994-4` and `isc-china-1` resolve to the correct restatement
+  or a correct refusal (not a confident wrong one); no category's FalseRefused regresses beyond its
+  measured noise floor.
+
+**Residual, stated honestly:** the gate required reviewer verification (an independent, non-
+authoring model context reading sources directly), not human verification — that's satisfied, every
+question/case in the three previously-failing blocks is `reviewer-verified`. Assurance on the
+instrument is model-based end to end; a human spot-check remains a standing, optional, non-blocking
+offer (`eval/goldset/HUMAN-VERIFICATION-SAMPLE-2026-09-01.md` and its `-RESULTS.md`).
+
+**Owed, not blocking:** prose's own noise floor needs n=208 for a 5pp/80%-power bar (current n=152)
+— no bar was ever set for prose in this arc, so this doesn't gate the work above.

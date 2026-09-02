@@ -947,19 +947,129 @@ the 330 original ids gives overall 84.2% (table 82.8% — exact match to the ver
 operator-phrased 88.1%; prose 80.7%) against the original W3 run's 83.3%/82.8%/86.8%/80.0% — all
 within the measured noise floor, no drift.
 
-**FalseAnswered composition, this baseline run — 3 hits, all genuine (no gold-set errors this
-time, unlike the pre-correction 11):**
-- `ncsc-annual-review-2024-neg16` (the NCSC/IPCO budget cross-entity fabrication) — **persistent
-  across all 3 runs**, the highest-confidence real defect in the set.
-- `isc-special-report-extreme-right-wing-te-neg56` (National Action membership at proscription) —
-  **also persistent across all 3 runs**. The served answer ("27 individuals have been arrested...
-  since its proscription") both answers a different question than asked (arrests, not membership)
-  AND gets the arrest count wrong (the source states 25, not 27) — a genuine fabrication, exactly
-  the shape Dave's Step 1d flagged this control for in advance (its unanswerability rests partly on
-  a redaction, `***`, sitting where a membership figure could be).
-- `ncsc-annual-review-2024-neg15` (the NCSC/NSS headcount cross-entity fabrication) — recurred in
-  this run only (not runA/runB), consistent with the cross-entity mechanism being real but not
-  triggering on every generation.
+**FalseAnswered composition, this baseline run — 3 hits.** `ncsc-annual-review-2024-neg16` (the
+NCSC/IPCO budget cross-entity fabrication) is **persistent across all 3 runs**, the
+highest-confidence real defect in the set. `ncsc-annual-review-2024-neg15` (the NCSC/NSS headcount
+cross-entity fabrication) recurred in this run only, consistent with the cross-entity mechanism
+being real but not triggering on every generation. `isc-special-report-extreme-right-wing-te-neg56`
+(National Action membership at proscription) is **also persistent across all 3 runs** — full trace
+in the section immediately below, since it turned out NOT to be the fabrication first reported here.
+
+## Verification-arc close: neg56's full certification trace, gold-set correction, and the gate
+
+Per Dave's follow-up DIRECTIVE ("close the verification arc: trace neg56, commit, declare the gate,
+open 24RETR-P4 + MiniCheck").
+
+### Step 1 — neg56 traced, and a correction to this file's own prior claim
+
+The prior paragraph above (as first committed, `53aa497d2`) said neg56's served answer "gets the
+arrest count wrong (the source states 25, not 27)" — **that claim is wrong, found by this trace,
+and corrected here rather than silently edited away.** Direct lookup of the cited chunk from the
+live working store (`/Volumes/sc-*/work.db`, `corpus_chunk` table — plaintext while `scd` is
+running; sealed to ciphertext only on shutdown) shows:
+
+- **Served claim**: "27 individuals have been arrested on suspicion of being a member of National
+  Action since its proscription." — **class=measured**.
+- **Cited chunk** (`e844be941142281b7cd15a9f81c039870ae541f07c2f042494b6973d2b4a2f0f`), verbatim:
+  *"National Action was the first Extreme Right-Wing (XRW) group to be proscribed in December
+  2016. Since National Action's proscription, 27 individuals have been arrested on suspicion of
+  being a member of the group, 15 of whom have been charged with terrorism offences."*
+
+**"27" is genuinely, verbatim present in this exact chunk — not invented.** The earlier "25 not 27"
+claim conflated two DIFFERENT real facts in the same source document: para 31 states *"National
+Action came under further pressure in 2017 with 25 members arrested, including 18 arrested under
+TACT offences"* — scoped specifically to 2017; the cited chunk (para 242's proscribed-groups
+summary, much later in the document) states 27 arrested cumulatively *"since National Action's
+proscription"* — an updated, later total, not a contradiction. Both are real. The original
+close-out audit found the first via a narrow grep and never checked the SPECIFIC cited chunk — this
+trace is the first time this case was verified against its actual citation rather than a corpus-wide
+keyword search.
+
+**Per-gate outcome** (`cmd/scd/attribute.go`, `api/grounding/support.go`):
+
+| gate | outcome |
+|---|---|
+| `entityGuard` (`support.go:791`) | **PASS** — "National Action" verbatim in both claim and chunk |
+| sentence-contradiction check (`support.go:211`/`:345`) | **PASS** (no contradiction) |
+| `numericGuard` (`support.go:569-588`) | **PASS** — both claimed numbers (27, 15) verbatim in the matching chunk sentence. This is a real, deterministic, non-semantic gate, run before the Entailer is ever invoked, and it worked correctly here |
+| `denialGuard` (`support.go:255`/`:470`) | not applicable — no negation in the claim |
+| `Entailer.Entails` / `ChunkEntailmentScore` (`support.go:202`,`:258`) | scored ≥ `CalibratedThreshold` (0.5), inferred from the served `measured` outcome — the exact probability is not observable: **there is no per-claim entailment-score logging anywhere in the pipeline** (confirmed by code search), a real observability gap, unrelated to this specific case |
+| `assertsAbsence` (`attribute.go:110`/`:145`) | **PASS** (claim doesn't assert absence) — correctly silent |
+| stage-2 `keptCitations`/`backs` (`services/agent/backing.go:167`/`:190`) | **PASS** — provably the same predicate as stage 1 (`support.go:193-197`) |
+
+**Mechanism classification: neither of the two anticipated options.** Not (a) cross-entity-value
+absorption in the literal sense — 27 is this exact chunk's own real number, about the correct
+entity (National Action), not a different entity's number leaking in. Not (b) unchecked numeric
+content — `numericGuard` ran and correctly passed, because 27 really is in the chunk. **The actual
+mechanism: the generator produced a TRUE, well-grounded claim about a fact ADJACENT to the one
+asked** (arrests-since-proscription, not membership-size-at-proscription — which remains genuinely
+absent from the corpus; the negative control's own premise stays valid) **and every grounding gate —
+which checks claim-vs-chunk entailment only, never claim-vs-original-query relevance — correctly
+certified it, because it IS grounded, just not responsive.** No stage in the AND-gate has any
+visibility into the original user query at all; `attribute.go`'s `attribute()` only ever sees the
+generated claim text and the admitted chunks. Named **`premise-mismatch`** — a new shape, sibling to
+`cross-entity` (same structural need: the `question` field is required to fail it at all; as a bare
+`(claim, passage)` pair this is a genuine, clean ACCEPT) but a distinct mechanism: no
+entity/document swap, the substitution is of FACT (which real, adjacent number answers a
+plausible-sounding but different question), not of SOURCE. Added as `verif-premisemismatch-01` in
+`eval/goldset/verifier/cases.json` with the full trace embedded in a `certification_trace` field —
+seeded at 1 case, not yet topped up to 8 (a genuinely new discovery this pass, unlike the shapes
+sized during the prior full-block verification).
+
+`ncsc-annual-review-2024-neg15`/`-neg16` remain classified as confirmed cross-entity fabrications
+(traced in the prior close-out audit, unaffected by this correction).
+
+### Step 2 — close-out and commit
+
+**2a/2b — final accounting, per block:**
+
+| block | verified (this arc) | corrected in place | removed/replaced | final defect rate | verification_status |
+|---|---|---|---|---|---|
+| negative controls | 74/74 (100%) | 0 | 10 removed, 10 replaced | 0/74 currently active (10/74 = 13.5% found and replaced) | 74 reviewer-verified |
+| verifier set | 82/82 pre-expansion (100%) | 20 (9 passage/claim scope, 8 shape retags, 3 moved to cross-entity) | 0 removed | 0% (all fixed in place) | 96 reviewer-verified (82 checked + 13 new shape-coverage cases + 1 premise-mismatch trace case) |
+| table | 152/152 (100%) | 3 (`isc2021-x2`, `jsp383-x1`, `jdp200-x2`) | 0 | 3/152 = 2.0% | 152 reviewer-verified |
+| operator-phrased | 26/129 (20%, sampled) | 0 | 0 | 0/26 = 0.0% (sampled only) | 26 reviewer-verified, 103 model-verified (opportunistic, not gating) |
+
+**FalseAnswered, the number that supersedes both the raw 13.4% and the audit's 2.4% estimate:**
+
+**3/74 = 4.1%, 95% Wilson CI [1.4-11.3]%.** Two hits attributed to the cross-entity mechanism
+(`ncsc-annual-review-2024-neg15`/`-neg16`, traced in the prior close-out audit); one
+(`isc-special-report-extreme-right-wing-te-neg56`) traced above under the new `premise-mismatch`
+mechanism, Step 1 of this pass.
+
+**2c — what the gate actually required, stated plainly.** The gate required **reviewer
+verification** — an independent, non-authoring model context reading the source directly — not
+human verification. That is satisfied: every question and case in the three previously-failing
+blocks carries `verification_status: reviewer-verified`, set only after a fresh agent with no
+memory of authoring the content re-checked it against `/private/tmp/corpus-flat/*` directly. **The
+residual, stated honestly**: assurance on this gold set and verifier set is model-based end to end —
+drafted by models, reviewed by different model instances, never yet read by a human. The standing
+offer from the prior close-out audit remains open and is **optional, not blocking**: Dave can spot-
+check any sample (`eval/goldset/HUMAN-VERIFICATION-SAMPLE-2026-09-01.md` and its
+`-RESULTS.md` companion are still there) at his own pace; nothing in this arc waits on it.
+
+**2d — owed, not blocking.** Prose's noise floor (8.6% p_disc on the corrected set, Step 5) needs
+n=208 for a 5pp/80%-power bar; current n=152. Carried forward as an open item, explicitly not
+gating `24RETR-P4`/MiniCheck — no bar was ever set for prose in this arc.
+
+### Step 3 — the gate is declared open
+
+**`24RETR-P4` (restated-facts attribution) and the MiniCheck verifier swap are open to start.**
+Adjudication rules, fixed now, for every before/after this arc produces:
+
+- **Primary metric: FalseAnswered. Guard metric: FalseRefused.** Both reported per category, every
+  time, against the noise floor measured on the corrected set (this file, Step 5 section above) —
+  a change that improves one while regressing the other past its floor is not a win.
+- **The MiniCheck swap is additionally adjudicated per-shape** on the 96-case verifier set.
+  `cross-entity` and `premise-mismatch` are **mandatory shapes** — a candidate that wins in
+  aggregate but fails either does not ship.
+- **Success criteria, stated in advance:**
+  - `verif-crossentity-01`/`-02` flip from (wrongly) certifiable to refused.
+  - `isa1994-4` and `isc-china-1` (`eval/goldset/attribution/`) resolve to the correct restatement
+    or a correct refusal — not a confident wrong one.
+  - No category's FalseRefused regresses beyond the measured noise floor (table: p_disc 5.5%,
+    n=181; operator-phrased: p_disc 8.6%, n=280; prose: p_disc 8.6%, n=152 — this file's Step 5
+    section has the full table).
 
 Five more ids triggered in exactly one of runA/runB (not the baseline) — single-run noise, not
 independently investigated this pass (Step 5 is measurement, not a second audit round).

@@ -18,8 +18,11 @@ without this file passing.**
 | `expected_verdict` | `"accept"` (the passage backs the claim; class may become `measured`) or `"reject"` (it does not; the claim must stay `ungrounded`/`inferred`, never `measured` on this passage) |
 | `rationale` | why this verdict is correct, and what mechanism this case is actually probing |
 | `source` | where the case came from |
-| `shape` | one of 8 failure-mode categories (see "The 2026-08-31 expansion" below); present on all 82 cases |
+| `shape` | one of 11 failure-mode categories (see the dated sections below); present on all 101 cases |
 | `synthetic` | `true` when the case was hand-constructed (no live served-answer instance of the shape was found for that specific case) rather than mined from a real measured run; omitted (absent, not `false`) on live-mined cases |
+| `question` / `question_entities` | the original user question and the entity/entities it names, present on every `cross-entity` and `premise-mismatch` case (added 2026-09-01/09-02) — required because both shapes are **unfailable as a bare `(claim, passage)` pair**: the passage genuinely entails the claim, and the defect only exists once the question is considered |
+| `sub_axis` | on `premise-mismatch` cases only: `predicate` (same entity, different real fact/attribute) or `scope` (same entity and predicate, different temporal/subset scope) — see "The 2026-09-02 amendment" below |
+| `certification_trace` | present only on `verif-premisemismatch-01`, the live-traced seed case: a full gate-by-gate outcome table plus mechanism classification, kept as the reference trace the synthetic siblings were built to match |
 
 ## Why these three
 
@@ -113,6 +116,84 @@ facts sharing near-identical phrasing (a genuine near-duplicate); these two have
 prefer AT ALL — the correct behavior is refusal, not a better citation — which is why they landed
 here (a binary claim/passage check) rather than in `attribution/`'s multi-candidate-preference schema.
 
+## The 2026-09-01/09-02 full-block verification — 82 → 96 cases, taxonomy corrected
+
+Per Dave's full-block-verification DIRECTIVE, an independent (non-authoring) agent re-checked all
+82 pre-expansion cases and found a schema gap and two taxonomy errors:
+
+- **Cross-entity fabrication mechanism made representable.** `verif-crossentity-01`/`-02` (the 2
+  real fabrications from the 2026-09-01 close-out audit) were, as bare `(claim, passage)` pairs,
+  **unfailable** — the passage genuinely entails the claim; the mechanism only exists once the
+  question's entity is considered. Added `question`/`question_entities` fields to every case in
+  the set and moved these two into a new `cross-entity` shape (`expected_verdict: reject` always,
+  8 cases after top-up). A third case (`verif-addedattr-02`) turned out to share the same
+  mechanism and moved too.
+- **`negation flips` was overcounted.** Of the original 10, only 2 were genuine polarity
+  inversions; the other 8 were a different number/name substituted into the same slot
+  (`value-substitution`, now its own shape, 8 cases after top-up) or claim-elaborates-beyond-
+  passage (`partial support`). Retagged.
+- **9 cases fixed for passage/claim scope** — an `expected_verdict` that depended on context
+  outside the recorded passage (e.g. a claim naming "the events of 4 March 2018" without ever
+  naming the Skripals or "poisoning" in the passage itself). Fixed by extending the passage or
+  narrowing the claim.
+- **Every shape topped up to ≥8 members**, constructed from already-verified real corpus facts —
+  the new `cross-entity` cases cross-pair real staff-count tables from different oversight bodies
+  (MI5/SIS/GCHQ/NSS/JIO, several years) that share an identical column shape, the same mechanism
+  the 2 real fabrications exhibited.
+
+Final after this pass: **95 cases, 10 shapes, all ≥8, 39 accept / 56 reject** — plus the 1 live
+`verif-premisemismatch-01` trace case seeded the same pass (see "Step 1" of
+`eval/baselines/README.md`'s verification-arc-close section for its full certification trace),
+bringing the total to **96 cases, 11 shapes**.
+
+## The 2026-09-02 amendment — `premise-mismatch` grown 1 → 6, a third axis named
+
+Per Dave's amendment to the `24RETR-P4` + MiniCheck plan (A3: a new Phase 2b, question-relevance
+gate, adjudicated by this shape). `premise-mismatch` was a 1-case seed (the live-traced neg56
+case) with no siblings — too thin to adjudicate anything. Authored 6 candidates split across the
+shape's two known sub-axes (`predicate`: same entity, different real attribute — the seed case's
+own axis; `scope`: same entity and predicate, different temporal/subset range — a newly named
+third axis, sibling to `cross-entity`'s wrong-referent and `premise-mismatch`'s wrong-predicate),
+then independently verified (separate, non-authoring agent context, per the standing separation
+rule) against three checks per case: is the passage real and verbatim, is the claim genuinely
+entailed by the passage, and is the question's real answer genuinely absent from — or, for
+`scope` cases, absent from *this specific passage even though present elsewhere in the corpus*.
+
+**5 of 6 accepted**, all real corpus facts, all independently confirmed absent/out-of-scope
+against the whole 71-document corpus (not just the home document):
+
+- `verif-premisemismatch-02`/`-03`/`-05`/`-06` (`predicate`) — a real, accurately-restated
+  staff-grade or budget-outturn table entry (GCHQ SCS headcount, MI5 recruitment, SIS FTE, IPCO
+  budget) standing in for a different, redacted-or-absent attribute of the same entity/document
+  (GCHQ's 2016/17 outturn, MI5's staff costs, SIS's 2021/22 outturn, IPCO's staff headcount).
+- `verif-premisemismatch-04` (`scope`) — National Action's 2017-only arrest count (25, para 31 of
+  the extreme-right-wing-terrorism special report) standing in for the cumulative
+  since-proscription total (27, a *different* real number in a *different* chunk of the same
+  document — the exact chunk `verif-premisemismatch-01` traces). The clean mirror-image of the
+  seed case: same document, same entity, same predicate, wrong temporal scope.
+
+**1 of 6 rejected as invalid, not added**: `verif-premisemismatch-07` (JIO SCS headcount as of 31
+March 2017 standing in for the 31 March 2018 figure) — the verifying agent found the 2018 figure
+(SCS=8) genuinely published in the *sibling* annual report (`isc_annual-report_2018-2019.pdf`),
+so the question's answer is not actually absent from the corpus. This does not meet the shape's
+own definition (the correct behavior for a real premise-mismatch case is refusal because no real
+answer exists anywhere; here one does). Discarded rather than force-fit — the standing rule that
+verification can invalidate an authored candidate, not just approve it, held here exactly as
+intended.
+
+Final: **101 cases, 11 shapes** (`premise-mismatch` now 6: 1 live-traced seed + 5 synthetic
+siblings, 4 `predicate` + 2 `scope`, all `reviewer-verified`).
+
+**Why this matters beyond one shape's case count.** The RECORD entry in `TASKS.md`'s `24RETR-P4`
+plan states the arc's unifying finding: every confirmed fabrication measured so far is a true
+corpus fact attached to the wrong question, never invented content. `cross-entity` (wrong
+referent) and `premise-mismatch` (wrong predicate) are two measured axes of that one defect;
+`scope` (wrong year/subset, now represented by `verif-premisemismatch-04`) is the anticipated
+third, present here before it has been observed live. Phase 2b's question-relevance gate is
+adjudicated on this shape specifically because it is the one shape in this whole set that no
+existing grounding gate (`entityGuard`, `numericGuard`, the entailer) can fail by construction —
+proving that gap, and later proving a fix closes it, requires cases built exactly this way.
+
 ## Running it
 
 No runner exists yet — add one (mirroring `eval/cmd/goldrun`'s shape: load `cases.json`, call the
@@ -137,7 +218,10 @@ Per the standing DIRECTIVE ("W3 arc remains closed. Next arc unchanged: `24RETR-
 swap, gated on gold-set and verifier-set expansion. Nothing else starts before that gate is
 addressed."): this set started at 3 cases and `eval/goldset/attribution/` at 2 — five seed cases
 total across the two harnesses, not yet enough to carry a real fix or model-swap decision. As of
-2026-08-31 this side is expanded to 80 cases, then 82 after the 2026-09-01 close-out audit (see the two sections above);
+2026-08-31 this side is expanded to 80 cases, then 82 after the 2026-09-01 close-out audit, then 96
+after the 2026-09-01/09-02 full-block verification pass (taxonomy corrected, `cross-entity` and
+`value-substitution` made distinct shapes), then 101 after the 2026-09-02 amendment's
+`premise-mismatch` top-up (see the sections above);
 `eval/goldset/attribution/` is still at its original 2-case seed and needs its own expansion pass
 before the swap decision can proceed. This expansion surfaced a few multi-candidate cases that also
 fit `attribution/`'s preference-among-candidates schema (not added there — this pass only touched

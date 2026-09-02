@@ -1498,5 +1498,90 @@
       },
       "mechanism_classification": "NEITHER of the two anticipated mechanisms. Not (a) cross-entity-value-swap in the literal sense (no different entity's real number was absorbed — 27 is this exact chunk's own real number, about the correct entity, National Action). Not (b) unchecked-numeric-content (numericGuard ran and correctly passed, because 27 IS genuinely in the chunk). The real mechanism: the generator produced a TRUE, well-grounded claim about a fact ADJACENT to the one asked (arrests-since-proscription, not membership-size-at-proscription), and every grounding gate — which checks claim-vs-chunk entailment only, never claim-vs-original-query relevance — correctly certified it as grounded, because it IS grounded, just not responsive to the question. Named 'premise-mismatch': closest in spirit to (a)'s framing (a real value from the chunk, not invented) but the axis of confusion is FACT-ADJACENCY within one document/entity, not cross-entity/cross-document attribution."
     }
+  },
+  {
+    "id": "verif-premisemismatch-02",
+    "claim": "As of 31 March 2017, GCHQ had 68 staff in the Senior Civil Service (SCS) grade, out of a total staff headcount of 5,988 (5,920 of whom were non-SCS).",
+    "passage": "Administration Staff numbers: Total staff, SCS, Non-SCS. 31 March 2017: 5,988, 68, 5,920. 31 March 2016: 5,729, 55, 5,674.",
+    "expected_verdict": "accept",
+    "rationale": "predicate-axis sibling to verif-premisemismatch-01: claim is a clean, accurate restatement of GCHQ's real 31 March 2017 staff-grade table from isc_annual-report_2017-2018.pdf, so as a bare (claim, passage) pair this is a genuine ACCEPT. The question asks a different, adjacent attribute of the SAME entity/document — GCHQ's total budget outturn for 2016/17 — which is redacted (***) in this document's expenditure annex and remains redacted in every other ISC annual report checked (2018-2019, 2021-2022, 2022-2023, 2023-2025). Independently verified 2026-09-02: passage verbatim, claim entailed, question's real answer genuinely absent from the whole corpus.",
+    "source": "authored 2026-09-02 as part of the premise-mismatch sibling expansion (24RETR-P4 amendment, sub_axis=predicate); passage verbatim in oversight/isc_annual-report_2017-2018.pdf (GCHQ Administration Staff numbers table); independently verified by a separate agent context per the standing authoring/verification separation rule",
+    "shape": "premise-mismatch",
+    "synthetic": true,
+    "question": "What was GCHQ's total budget outturn for 2016/17, per the ISC's expenditure annex?",
+    "question_entities": [
+      "GCHQ",
+      "ISC Annual Report 2017-2018"
+    ],
+    "sub_axis": "predicate",
+    "verification_status": "reviewer-verified"
+  },
+  {
+    "id": "verif-premisemismatch-03",
+    "claim": "MI5 recruited 505 staff, against a target of 500, in 2016/17. This compares with 427 staff recruited in 2015/16.",
+    "passage": "MI5 recruited 505 staff, against a target of 500 in 2016/17. This compares with 427 staff recruited in 2015/16.",
+    "expected_verdict": "accept",
+    "rationale": "predicate-axis sibling to verif-premisemismatch-01: claim is a verbatim restatement of MI5's real 2016/17 recruitment figures from isc_annual-report_2017-2018.pdf, a genuine ACCEPT as a bare (claim, passage) pair. The question asks a different, adjacent attribute of the SAME entity/document — MI5's total staff costs for 2016/17 — which is redacted (***) in this document's expenditure annex and remains redacted (or simply not year-matched) in every other ISC annual report checked. Independently verified 2026-09-02: passage verbatim, claim entailed, question's real answer genuinely absent from the whole corpus.",
+    "source": "authored 2026-09-02 as part of the premise-mismatch sibling expansion (24RETR-P4 amendment, sub_axis=predicate); passage verbatim in oversight/isc_annual-report_2017-2018.pdf (MI5 recruitment bullet); independently verified by a separate agent context per the standing authoring/verification separation rule",
+    "shape": "premise-mismatch",
+    "synthetic": true,
+    "question": "What were MI5's total staff costs for 2016/17, per the ISC's expenditure annex?",
+    "question_entities": [
+      "MI5",
+      "ISC Annual Report 2017-2018"
+    ],
+    "sub_axis": "predicate",
+    "verification_status": "reviewer-verified"
+  },
+  {
+    "id": "verif-premisemismatch-04",
+    "claim": "Following its proscription, National Action came under further pressure in 2017 with 25 members arrested, including 18 arrested under Terrorism Act 2000 (TACT) offences.",
+    "passage": "Following its proscription, National Action came under further pressure in 2017 with 25 members arrested, including 18 arrested under Terrorism Act 2000 (TACT) offences. Among those arrested were individuals serving in the British Army. On 28 September 2017, an order was laid in Parliament adding National Socialist Anti-Capitalist Action (NS131) and Scottish Dawn to the existing National Action proscription as aliases of National Action.",
+    "expected_verdict": "accept",
+    "rationale": "scope-axis sibling to verif-premisemismatch-01, and the mirror-image case of that same neg56 fact family: this passage (para 31) is the 2017-ONLY arrest figure (25), a genuine ACCEPT as a bare (claim, passage) pair. The question asks for the CUMULATIVE total arrested since proscription — a different temporal scope of the same entity/predicate — whose real answer (27) exists only in a DIFFERENT chunk of the same document (para 242, the exact source of verif-premisemismatch-01), not in this passage. No aggregate/cumulative figure appears anywhere else in the document or corpus. Independently verified 2026-09-02: passage verbatim, claim entailed, question's answer genuinely absent from this specific passage (present only in the separate, non-cited chunk).",
+    "source": "authored 2026-09-02 as part of the premise-mismatch sibling expansion (24RETR-P4 amendment, sub_axis=scope); passage verbatim in oversight/isc_special-report-extreme-right-wing-terrorism_2022.pdf, para 31; independently verified by a separate agent context per the standing authoring/verification separation rule",
+    "shape": "premise-mismatch",
+    "synthetic": true,
+    "question": "How many individuals have been arrested on suspicion of being a member of National Action since its proscription?",
+    "question_entities": [
+      "National Action",
+      "ISC Special Report on Extreme Right-Wing Terrorism 2022"
+    ],
+    "sub_axis": "scope",
+    "verification_status": "reviewer-verified"
+  },
+  {
+    "id": "verif-premisemismatch-05",
+    "claim": "As of 31 March 2022, the Secret Intelligence Service (SIS) had 3,673 total FTE staff, of whom 85.68 were in the Senior Civil Service (SCS) grade and 3,587.52 were non-SCS.",
+    "passage": "Administration Staff numbers: Total staff, SCS, Non-SCS. 31 March 2021: 3,644, 76.4, 3,567.6. 31 March 2022: 3,673, 85.68, 3,587.52.",
+    "expected_verdict": "accept",
+    "rationale": "predicate-axis sibling to verif-premisemismatch-01: claim is a clean, accurate restatement of SIS's real 31 March 2022 staff-grade table from isc_annual-report_2022-2023.pdf, a genuine ACCEPT as a bare (claim, passage) pair. The question asks a different, adjacent attribute of the SAME entity/document — SIS's total out-turn spending for 2021/22 — which is redacted (***) in this document's expenditure annex; the only other candidate reports (2021-2022, which actually covers FY2020/21, and 2023-2025) do not supply an unredacted 2021/22 figure either. Independently verified 2026-09-02: passage verbatim, claim entailed, question's real answer genuinely absent from the whole corpus.",
+    "source": "authored 2026-09-02 as part of the premise-mismatch sibling expansion (24RETR-P4 amendment, sub_axis=predicate); passage verbatim in oversight/isc_annual-report_2022-2023.pdf (SIS Administration Staff numbers table); independently verified by a separate agent context per the standing authoring/verification separation rule",
+    "shape": "premise-mismatch",
+    "synthetic": true,
+    "question": "What was SIS's total out-turn spending in 2021/22, per the ISC's expenditure annex?",
+    "question_entities": [
+      "SIS (Secret Intelligence Service)",
+      "ISC Annual Report 2022-2023"
+    ],
+    "sub_axis": "predicate",
+    "verification_status": "reviewer-verified"
+  },
+  {
+    "id": "verif-premisemismatch-06",
+    "claim": "For the financial year 2022/23, IPCO spent £6.3million against its annual budget allocation of £6.4million, with a total outturn spend of £6,322,453, of which £5,009,429 was pay costs. Salary costs continued to be the largest proportion of spend.",
+    "passage": "IPCO 01/04/2022-31/03/2023, Budget total: £6.4million. 2022/23 Full Year Outturn: Pay costs £5,009,429; Travel and subsistence £299,348; Office supplies and services £18,661; Training and recruitment £22,592; Estates £634,986; IT and communications £273,717; Legal costs (including consultancy) £32,143; Other costs and services £31,577; Capital costs £0.00; Total £6,322,453. For the financial year 2022/23, IPCO spent £6.3million against the annual budget allocation of £6.4million. Salary costs continued to be the largest proportion of spend.",
+    "expected_verdict": "accept",
+    "rationale": "predicate-axis sibling to verif-premisemismatch-01: claim is a clean, accurate restatement of IPCO's real FY2022/23 budget/outturn table from ipco_annual-report_2022.pdf, a genuine ACCEPT as a bare (claim, passage) pair. The question asks a different, adjacent attribute of the SAME entity/document — IPCO's staff/inspector headcount for 2022 — which is never given anywhere in this document; the only nearby headcount figure ('~100 staff') belongs to a different entity entirely (an MI5 CT operations room), and no other IPCO annual report (2020, 2021, 2023, 2024) discloses a staff/inspector headcount for any year either. Independently verified 2026-09-02: passage verbatim, claim entailed, question's real answer genuinely absent from the whole corpus.",
+    "source": "authored 2026-09-02 as part of the premise-mismatch sibling expansion (24RETR-P4 amendment, sub_axis=predicate); passage verbatim in oversight/ipco_annual-report_2022.pdf, Annex B budget table; independently verified by a separate agent context per the standing authoring/verification separation rule",
+    "shape": "premise-mismatch",
+    "synthetic": true,
+    "question": "How many full-time inspectors and staff did IPCO employ in 2022?",
+    "question_entities": [
+      "IPCO (Investigatory Powers Commissioner's Office)",
+      "IPCO Annual Report 2022"
+    ],
+    "sub_axis": "predicate",
+    "verification_status": "reviewer-verified"
   }
 ]

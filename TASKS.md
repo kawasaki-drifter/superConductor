@@ -6177,44 +6177,84 @@ independent path to corruption once the lock exists.
 
 ## NOT STARTED — `24RETR-P4` (restated-facts attribution) + MiniCheck verifier swap
 
-**Status: gate declared open 2026-09-02. Not started.** The instrument this work will be measured
-against — gold set, verifier set, baseline — was built and verified across four passes
-(`1b993e821`, `5e0d841dc`, `c4d83708e`/`53aa497d2`, and this pass's `neg56` trace); full detail in
-`eval/baselines/README.md`'s "Gold-set and verifier-set expansion", "Close-out audit", "Full-block
-verification and re-baseline", and "Verification-arc close" sections, in that order.
+**Status: gate declared open 2026-09-02, plan amended 2026-09-02. Not started.** The instrument
+this work will be measured against — gold set, verifier set, baseline — was built and verified
+across five passes (`1b993e821`, `5e0d841dc`, `c4d83708e`/`53aa497d2`, `54efa84ab`'s `neg56` trace,
+and this amendment's `premise-mismatch` sibling cases); full detail in `eval/baselines/README.md`'s
+"Gold-set and verifier-set expansion", "Close-out audit", "Full-block verification and
+re-baseline", and "Verification-arc close" sections, in that order.
 
-**The two things this work fixes**, both already measured, neither yet touched:
-- `OPEN-FINDINGS.md`'s `24RETR-P4`: `attributeByArgmax` (`cmd/scd/attribute.go`) has no notion of
-  "is this the MOST COMPLETE admitted candidate" — `isc-china-1` (within-document restatement) and
-  `isa1994-4` (cross-document near-duplicate) are the two measured specimens, both in
-  `eval/goldset/attribution/cases.json`.
-- The MiniCheck-class verifier swap (`docs/reviews/26AUG-RET-CONSOLIDATED-handoff.md` P3): the
-  interim NLI entailer (`cross-encoder/nli-deberta-v3-small`) is a weak 2021-era sentence-pair
-  model for this task. `eval/goldset/verifier/cases.json` (96 cases, 11 shapes) is its adjudication
-  set, including 2 real confirmed fabrications (`verif-crossentity-01`/`-02`) it currently cannot
-  even fail as a bare (claim, passage) pair, and 1 real confirmed instance
-  (`verif-premisemismatch-01`) of a mechanism no gate in the pipeline checks for at all (claim-vs-
-  chunk entailment only, never claim-vs-original-query relevance — see the trace in
-  `eval/baselines/README.md`).
+**RECORD, the framing that governs every phase below:** all three confirmed fabrications measured
+so far are TRUE corpus facts attached to the wrong question — no invented content has ever been
+observed in this arc. The generator is not the fabrication source; the question-blind grounding
+pipeline is (no gate from `attribute.go` through `support.go` has any visibility into the ORIGINAL
+QUERY, only claim-vs-chunk entailment). `cross-entity` (wrong REFERENT — a different real entity's
+own real fact) and `premise-mismatch` (wrong PREDICATE — the same entity's own real but different
+fact) are two measured axes of that one defect; `scope` (wrong YEAR/SUBSET — same entity, same
+predicate, different temporal/subset scope) is the anticipated third, now seeded in the verifier
+set ahead of being observed live. **The arc's unifying goal is making the pipeline question-aware,
+one measured phase at a time — not three unrelated point-fixes.**
 
-**Adjudication rules, fixed in advance, for every before/after this work produces:**
-- Primary metric **FalseAnswered**, guard metric **FalseRefused** — both reported per category
-  (table/operator-phrased/prose), every time, against the noise floor measured on the corrected set
-  (table p_disc 5.5% n=181, operator-phrased 8.6% n=280, prose 8.6% n=152 — a change that improves
-  one metric while regressing the other past its floor is not a win).
-- The MiniCheck swap specifically is additionally adjudicated **per-shape** on the verifier set.
-  `cross-entity` and `premise-mismatch` are **mandatory shapes** — a candidate that wins in
-  aggregate but fails either does not ship.
-- **Success criteria, stated before any fix is chosen:** `verif-crossentity-01`/`-02` flip from
-  (wrongly) certifiable to refused; `isa1994-4` and `isc-china-1` resolve to the correct restatement
-  or a correct refusal (not a confident wrong one); no category's FalseRefused regresses beyond its
-  measured noise floor.
+### Phase 1 — MiniCheck verifier candidate bake-off
 
-**Residual, stated honestly:** the gate required reviewer verification (an independent, non-
-authoring model context reading sources directly), not human verification — that's satisfied, every
-question/case in the three previously-failing blocks is `reviewer-verified`. Assurance on the
-instrument is model-based end to end; a human spot-check remains a standing, optional, non-blocking
-offer (`eval/goldset/HUMAN-VERIFICATION-SAMPLE-2026-09-01.md` and its `-RESULTS.md`).
+**Step zero, mandatory, ships before any candidate comparison:** per-claim verifier score logging
+— score-neutral instrumentation (log the entailment score/label per (claim, chunk) pair; no
+threshold or behavior change). Closes the observability gap the `neg56` trace found (no per-claim
+entailment logging exists anywhere in the pipeline today). Every subsequent phase, including the
+rest of Phase 1's own bake-off, runs with per-claim scores on disk — no before/after in this arc is
+measured blind again.
+
+Then: the candidate bake-off itself, adjudicated on `eval/goldset/verifier/cases.json` (101 cases,
+11 shapes after this amendment) — per-shape, `cross-entity` and (Phase 2b's target)
+`premise-mismatch` mandatory per their own phase's criteria below.
+
+### Phase 2 — cross-entity fix (attribution/referent-awareness)
+
+Targets `attributeByArgmax`'s missing "is this the RIGHT referent, not just A sufficient one" check
+— `isc-china-1` (within-document restatement) and `isa1994-4` (cross-document near-duplicate),
+both in `eval/goldset/attribution/cases.json`.
+
+**`premise-mismatch` is explicitly OUT of Phase 2's success criteria, by mechanism — not an
+oversight.** `neg56`'s own trace shows why: the question's entity ("National Action") IS present,
+correctly, in the cited chunk — `entityGuard` passed and structurally CANNOT fail this case,
+because there is no entity mismatch to catch. An entity/referent-scoped fix cannot touch a
+predicate-scoped defect. Mirrors `1b`'s own scoping note above (a fix at one layer doesn't
+retroactively cover a defect one layer over) — stated here in the phase plan for the same reason.
+
+**Phase 2's criteria remain the cross-entity pair, unchanged:** `verif-crossentity-01`/`-02` flip
+from (wrongly) certifiable to refused; `isa1994-4` and `isc-china-1` resolve to the correct
+restatement or a correct refusal (not a confident wrong one); no category's FalseRefused regresses
+beyond its measured noise floor (table p_disc 5.5% n=181, operator-phrased 8.6% n=280, prose 8.6%
+n=152).
+
+### Phase 2b — question-relevance gate (new, added by amendment 2026-09-02)
+
+A separately measured change, run AFTER Phase 2, targeting `premise-mismatch` specifically: a
+query-claim answerability check — does the CERTIFIED claim actually answer the ASKED question, not
+merely "is it backed by some chunk." First candidate mechanism: apply Phase 1's own verifier to
+`(question, claim)` pairs, the same way it's currently applied to `(chunk, claim)` pairs — reusing
+the instrument rather than building a second one.
+
+**Adjudication set:** the `premise-mismatch` shape, grown from 1 seed (`verif-premisemismatch-01`,
+the `neg56` trace) to 6 cases this amendment (5 of 6 authored siblings accepted; the 6th,
+`verif-premisemismatch-07`, was independently found invalid — a sibling annual report published
+the "absent" figure the case needed — and discarded rather than force-fit), authored under the
+standing separation rule (a fresh, non-authoring agent drafted the siblings; a different fresh
+agent independently verified each before acceptance) — includes one `scope`-axis case
+(`verif-premisemismatch-04`: right entity, right predicate, wrong year/subset) so the anticipated
+third axis is represented in the instrument before it's observed live, not after.
+
+**Success criteria:** `neg56` flips from certified to refused; FalseRefused holds within the
+measured floor (same three category bounds as Phase 2, above) — a question-relevance gate that
+suppresses real, grounded, correctly-cited claims broadly would trade one failure mode for a worse
+one, exactly the "measured-must-be-true outranks answer rate" rule this whole arc is built on.
+
+**Residual, stated honestly, unchanged from the gate declaration:** the gate required reviewer
+verification (an independent, non-authoring model context reading sources directly), not human
+verification — that's satisfied, every question/case in the three previously-failing blocks plus
+this amendment's new siblings is `reviewer-verified`. Assurance on the instrument is model-based
+end to end; a human spot-check remains a standing, optional, non-blocking offer
+(`eval/goldset/HUMAN-VERIFICATION-SAMPLE-2026-09-01.md` and its `-RESULTS.md`).
 
 **Owed, not blocking:** prose's own noise floor needs n=208 for a 5pp/80%-power bar (current n=152)
-— no bar was ever set for prose in this arc, so this doesn't gate the work above.
+— no bar was ever set for prose in this arc, so this doesn't gate any phase above.

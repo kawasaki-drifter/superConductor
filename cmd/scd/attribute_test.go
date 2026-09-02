@@ -18,20 +18,37 @@ func TestAttributeByArgmax_PicksHighestScoringChunk(t *testing.T) {
 		{ID: "bbbb", Text: "Valve A opens at 300 psi."},
 		{ID: "cccc", Text: "The system pressure is 100 psi."},
 	}
-	id, ok := attributeByArgmax(admitted, "Valve A opens at 300 psi.")
+	id, score, ok := attributeByArgmax(admitted, "Valve A opens at 300 psi.")
 	if !ok {
 		t.Fatal("expected attribution to succeed: chunk bbbb is a verbatim match")
 	}
 	if id != "bbbb" {
 		t.Fatalf("expected id bbbb (the entailing chunk), got %q", id)
 	}
+	if score <= 0 {
+		t.Fatalf("expected a positive winning score, got %v", score)
+	}
 }
 
 func TestAttributeByArgmax_NoCandidateEntails_ReturnsNoAttribution(t *testing.T) {
 	admitted := []knowledge.Chunk{{ID: "aaaa", Text: "Valve A opens at 300 psi."}}
-	_, ok := attributeByArgmax(admitted, "The sky is blue.")
+	_, _, ok := attributeByArgmax(admitted, "The sky is blue.")
 	if ok {
 		t.Fatal("no candidate entails this claim — attribution must refuse, not guess")
+	}
+}
+
+func TestAttributeByArgmax_RefusalStillReportsNearestScore(t *testing.T) {
+	// 24RETR-P4 Phase 1 Step 1: a refused claim's per-claim trace line still needs to say how close
+	// the nearest admitted candidate came, not just that nothing won — so bestScore must come back
+	// even on the ok=false path, and it must be the real sub-threshold score, not a zeroed/discarded one.
+	admitted := []knowledge.Chunk{{ID: "aaaa", Text: "Valve A opens at 500 psi."}}
+	_, score, ok := attributeByArgmax(admitted, "Valve A opens at 300 psi.")
+	if ok {
+		t.Fatal("a numeric mismatch must refuse")
+	}
+	if score != 0 {
+		t.Fatalf("numericGuard zeroes this candidate's score entirely — expected 0, got %v", score)
 	}
 }
 
@@ -41,14 +58,14 @@ func TestAttributeByArgmax_NumericMismatchRefusesEvenWithLexicalOverlap(t *testi
 	// disagrees with the claim's must still refuse (numericGuard, unchanged, reused via
 	// ChunkEntailmentScore) despite heavy lexical overlap with the claim.
 	admitted := []knowledge.Chunk{{ID: "aaaa", Text: "Valve A opens at 500 psi."}}
-	_, ok := attributeByArgmax(admitted, "Valve A opens at 300 psi.")
+	_, _, ok := attributeByArgmax(admitted, "Valve A opens at 300 psi.")
 	if ok {
 		t.Fatal("a numeric mismatch must refuse even though every other token matches")
 	}
 }
 
 func TestAttributeByArgmax_EmptyAdmittedSet_ReturnsNoAttribution(t *testing.T) {
-	_, ok := attributeByArgmax(nil, "Valve A opens at 300 psi.")
+	_, _, ok := attributeByArgmax(nil, "Valve A opens at 300 psi.")
 	if ok {
 		t.Fatal("no candidates at all — attribution must refuse")
 	}

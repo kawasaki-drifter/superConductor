@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"log"
 	"strings"
 
 	"superconductor/api/envelope"
@@ -85,11 +86,12 @@ func (e *verbEngine) attribute(ctx context.Context, model agent.Model, proposed 
 		if strings.TrimSpace(c.Text) == "" {
 			continue // nothing to attribute
 		}
-		id, ok := attributeByArgmax(admitted, c.Text)
+		id, score, ok := attributeByArgmax(admitted, c.Text)
 		if !ok {
 			c.Citations = nil // 24GROUND-P34: discard any first-pass self-citation — argmax found no
 			// admitted chunk that backs this claim, so the answer turn's own guess does not survive
 			// either, whatever it was.
+			logVerifierTrace(c.Text, "", score, string(envelope.Ungrounded))
 			continue
 		}
 		// 24RETR-P3 W3 sample regression, Dave's DIRECTIVE 2026-08-31 step 2b (isc-china-1, HIGHEST
@@ -109,6 +111,7 @@ func (e *verbEngine) attribute(ctx context.Context, model agent.Model, proposed 
 		// already takes for a different failure shape.
 		if assertsAbsence(c.Text) {
 			c.Citations = nil
+			logVerifierTrace(c.Text, id, score, string(envelope.Ungrounded)+"-absence-capped")
 			continue
 		}
 		// The winning chunk's own entailment score cleared the calibrated threshold, so the citation
@@ -119,8 +122,25 @@ func (e *verbEngine) attribute(ctx context.Context, model agent.Model, proposed 
 		// independently, and only the strongest surviving answer is used.
 		c.Citations = []string{id}
 		c.Class = string(envelope.Measured)
+		logVerifierTrace(c.Text, id, score, c.Class)
 	}
 	return proposed
+}
+
+// logVerifierTrace emits one line per claim — 24RETR-P4 Phase 1 Step 1's per-claim verifier score
+// logging: score-neutral instrumentation, consulted by no decision path, closing the observability
+// gap the `neg56` certification trace found (no per-claim entailment score was logged anywhere in
+// this pipeline before this). `score` is always attributeByArgmax's own bestScore — the real number
+// the actual decision was made from, not a re-derived approximation — so a refused claim's line still
+// says how close the nearest admitted chunk came, not just that nothing won.
+//
+// NO EXPLICIT QUESTION-ID FIELD: this line is captured into the same per-question funnel_log window
+// eval/cmd/goldrun already reads by byte offset bracketing each request (readFrom, main.go) — the SAME
+// correlation mechanism the existing "scd: funnel-trace"/"scd: funnel-instrument" lines already rely
+// on, which also carry no question-id field of their own. Matching that convention, not inventing a
+// second one.
+func logVerifierTrace(claim, citedChunk string, score float64, class string) {
+	log.Printf("scd: verifier-trace claim=%q cited_chunk=%s score=%.4f class=%s", claim, citedChunk, score, class)
 }
 
 // absenceMarkers are phrasings a claim uses to assert that the SOURCE lacks something, rather than to
@@ -156,14 +176,16 @@ func assertsAbsence(claim string) bool {
 // admitted chunk it scores grounding.ChunkEntailmentScoreWithFallback(backingTextOf(c), claim) — the
 // SAME premise choice (the enclosing section, falling back to the chunk's own text on truncation,
 // 24ENTAIL-P3) the self-citation veto path already uses via services/agent/backing.go — and returns
-// the id of the HIGHEST-scoring chunk, if that score clears grounding.CalibratedThreshold. No
-// candidate clears it → ("", false): an honest refusal, never a guess.
+// the id of the HIGHEST-scoring chunk, and that score itself, if the score clears
+// grounding.CalibratedThreshold. No candidate clears it → ("", bestScore, false): an honest refusal,
+// never a guess — bestScore is still the nearest candidate's own score, returned for the per-claim
+// trace line (24RETR-P4 Phase 1 Step 1), not because a refused claim is close to being upgraded.
 //
 // DETERMINISTIC BY CONSTRUCTION: no model call, no prompt, no reply to parse. The same admitted set
 // and the same claim text always produce the same ranking, because ONNX inference over one (premise,
 // hypothesis) pair at a time has no notion of "the other candidates" to be biased by — which is
 // exactly what a listwise, numbered-passage prompt to a generator could never guarantee.
-func attributeByArgmax(admitted []knowledge.Chunk, claim string) (string, bool) {
+func attributeByArgmax(admitted []knowledge.Chunk, claim string) (string, float64, bool) {
 	bestID := ""
 	bestScore := 0.0
 	for _, c := range admitted {
@@ -175,9 +197,12 @@ func attributeByArgmax(admitted []knowledge.Chunk, claim string) (string, bool) 
 		}
 	}
 	if bestScore >= grounding.CalibratedThreshold {
-		return bestID, true
+		return bestID, bestScore, true
 	}
-	return "", false
+	// bestScore (the nearest candidate's own score, however far under threshold) is still returned on
+	// a refusal — 24RETR-P4 Phase 1 Step 1 logs it so a refused claim's trace line says how close the
+	// nearest admitted chunk came, not just that nothing won.
+	return "", bestScore, false
 }
 
 // The VETO — "does the chunk actually back this claim" — lives in api/grounding.ChunkBacksClaim /

@@ -1235,7 +1235,35 @@ func appendPID(path string, pid int) error {
 // have not changed SINCE boot. The environment path is kept for the developer and gate runs that have no
 // signed loadout, and it says so in its log line — an operator reading the log can tell which of the two
 // governed, which a single indistinguishable "active" line could not.
+// SC_ENTAIL_CHALLENGER_BIN and its three siblings (_ORT_LIB/_MODEL/_TOKENIZER, names reused from
+// entailArtifactNames purely as a naming convention, not shared storage) are a MEASUREMENT-ONLY escape
+// hatch, 24RETR-P4 Phase 1: they let a bake-off challenger's entailer be wired for a controlled run
+// without a second signed loadout, so a candidate can be measured through the REAL retrieval/generation/
+// attribution pipeline rather than a standalone harness. Checked BEFORE both SC_LOADOUT and SC_ENTAIL_*,
+// so setting it never depends on unsetting the operator's real loadout — everything else (reasoning
+// model routing, embedding, rerank) still comes from SC_LOADOUT exactly as normal. Unset in every
+// deployed configuration; this function's default behaviour (loadout, then SC_ENTAIL_*, then lexical
+// fallback) is completely unchanged when it is empty, which is every path except a deliberate bake-off run.
 func activateEntail() {
+	if binPath := os.Getenv("SC_ENTAIL_CHALLENGER_BIN"); binPath != "" {
+		pinned, perr := entailPins(
+			binPath,
+			os.Getenv("SC_ENTAIL_CHALLENGER_ORT_LIB"),
+			os.Getenv("SC_ENTAIL_CHALLENGER_MODEL"),
+			os.Getenv("SC_ENTAIL_CHALLENGER_TOKENIZER"),
+		)
+		if perr != nil {
+			log.Printf("scd: CHALLENGER entail activation skipped — artifact pin failed (lexical fallback): %v", perr)
+			return
+		}
+		if aerr := entail.Activate(pinned[0], pinned[1], pinned[2], pinned[3]); aerr != nil {
+			log.Printf("scd: CHALLENGER entail activation failed (lexical fallback): %v", aerr)
+			return
+		}
+		log.Printf("scd: CHALLENGER entailment specialist active — pinned by SC_ENTAIL_CHALLENGER_* " +
+			"(24RETR-P4 Phase 1 measurement override, NOT the signed loadout, NOT SC_ENTAIL_*)")
+		return
+	}
 	if loadoutPath := os.Getenv("SC_LOADOUT"); loadoutPath != "" {
 		art, err := inference.LoadEntailArtifacts(loadoutPath)
 		switch {

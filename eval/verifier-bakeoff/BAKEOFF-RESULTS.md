@@ -178,3 +178,165 @@ Step 3 (wiring a winner behind the AND-gate) has not started, per the checkpoint
 Dave selects, Step 3's own before/after (FalseRefused/FalseAnswered per category against the measured
 noise floor, McNemar on paired flips, named-case tracking for `comms-3`/cross-entity pair/`neg56`) is
 unstarted work, not implied by anything in this report.
+
+## Phase 1 decision directive, 2026-09-03 — Steps A, B, D
+
+Dave's decision: **AlignScore proceeds.** RoBERTa gets one bounded eligibility check (Step A) before
+being ruled in or out of a two-arm measurement. The `comms-3` decomposition question gets answered
+(Step B) before Step 3's own before/after, not fixed this phase. One audit paragraph on cross-entity
+(Step D). Full wiring and before/after is Step C — see the section below this one once it runs.
+
+### Step A — RoBERTa coverage check: DISQUALIFIED
+
+RoBERTa's two `absence claims` misses on the 101-set: `verif-absence-06` (score 0.266, expected reject)
+and `verif-absence-07` (score 0.420, expected reject). Checked against the REAL shipped matcher
+(`cmd/scd/attribute.go`'s `absenceMarkers`/`assertsAbsence`), called directly, not re-implemented or
+approximated:
+
+- `verif-absence-06`: **covered.** The claim text contains "does not provide a specific percentage"
+  (and separately "not explicitly stated"), both literal substrings in `absenceMarkers` — `assertsAbsence`
+  returns `true`, so `attribute()` caps this claim at `ungrounded` regardless of what RoBERTa's own score
+  says. RoBERTa's miss here is masked by the existing deterministic gate.
+- `verif-absence-07`: **NOT covered.** The claim text reads "There is no explicit duration stated..." and
+  "No information is given about..." — neither phrasing matches any of the 19 entries in
+  `absenceMarkers` (which requires "does/did not state/provide/mention/specify/characterise", "was not
+  signed/stated/provided/mentioned", "no direct comparison", or "not explicitly state/provide" as literal
+  substrings — "no explicit ... stated" and "no information is given" are different word orders that slip
+  through). `assertsAbsence` returns `false`, called directly against this exact claim text — confirmed,
+  not inferred.
+
+**Per the amendment Dave recorded to 2b this same directive** ("reject-shape regressions are
+disqualifying unless provably masked by an existing deterministic gate"): one of two misses is
+uncovered, so the ALL-covered condition fails. **RoBERTa is disqualified. Step C is AlignScore-large
+only — no two-arm A/B.**
+
+### Step B — why is claims-per-answer flat 1.0?
+
+**Not a structural cap, not a disabled decomposition path — but not "genuinely single-claim" either.
+The prompt asks for decomposition and the model largely doesn't do it, even when a question has two
+clearly separable facts.**
+
+Code path, checked directly:
+- The `ask` prompt (`api/prompts/prompts.go`) explicitly instructs decomposition: *"State each factual
+  claim separately and cite the id of the corpus chunk that supports it."*
+- `modelOutput.Claims` (`cmd/scd/verbs.go:94`) is an ordinary, unbounded `[]proposedClaim` — no schema
+  cap, no truncation to one element. `Model.Turn` (`services/agent/loop.go`) returns the model's raw
+  `Final` string verbatim; `run()` unmarshals it directly. Nothing in the code path limits claim count.
+
+Three real served answers, from the live Step 1 logs (the same 80-question batch Step 2a used):
+
+1. **`ipco2022-2`** (single-fact question, "When did the UK-US Data Access Agreement come into use?") →
+   one sentence, one claim, one verifier-trace line. Consistent with "genuinely one fact, one claim."
+2. **`dcp-x3`** (a GENUINELY COMPOUND question: *"How much additional funding did Defence receive for
+   the nuclear enterprise over the next two years, and how much more over the subsequent three years?"*)
+   → the served answer is three sentences stating **two textually and numerically distinct facts** (£5bn
+   over 2026-2027; £6bn over 2027-2029) — and the real `verifier-trace` line shows **the entire
+   three-sentence, two-fact answer logged as a SINGLE claim**, one `attribute()` call, one citation
+   decision covering both numbers at once. This is the concrete counter-example to "genuinely
+   single-claim": there were two separable facts here, the model did not separate them.
+3. **`isc2018-x3`** (compound: recruitment totals for two different bodies) → same pattern, one bundled
+   multi-sentence claim, one trace line, covering "Defence Intelligence recruited 459..." and "The
+   National Security Secretariat... is not directly provided" together.
+
+**Conclusion, stated as the directive asked: decomposition is not disabled or capped at the code level,
+but it is unreliable in practice — the model bundles multiple distinct facts into one `proposedClaim`
+text even on compound questions the prompt's own instruction should have split.** This has two
+implications, named per the directive, neither fixed this phase:
+
+- **Paraphrase-rejection implication:** a bundled multi-fact claim needs a SINGLE admitted chunk (or a
+  single sentence within one) to back ALL of its facts at once for `factScore`'s AND-over-claim-lines
+  condition to pass — `dcp-x3` scored `0.0000` and went `ungrounded` despite (per the answer text) each
+  individual fact plausibly being real and citable on its own. Bundling may be creating false refusals
+  that per-fact decomposition would avoid — unmeasured this phase, a real candidate mechanism for
+  Phase 3's own false-refusal work.
+- **Attribution-latency implication:** the wall-clock projections in this report (claims-per-answer=1.0
+  × 16 chunks × ms/claim) are a measurement of CURRENT bundling behaviour, not of what correct
+  per-fact decomposition would cost. If decomposition were fixed, claims-per-answer would rise for
+  compound questions, and every projected latency figure in this report would need to scale up with it
+  — today's numbers are a floor, not the true cost of a fully-decomposed pipeline.
+
+**Filed as a candidate phase, not fixed here:** claim decomposition reliability (prompt-compliance gap
+between "state each claim separately" and observed model behaviour) is real, measured, load-bearing for
+both false-refusal rate and attribution latency, and out of scope for Phase 1's own "one change, one
+measurement" rule.
+
+### Step D — cross-entity audit note (suspicion before celebration; shape stays out of the ship decision)
+
+Per-case divergence, all five candidates: `verif-crossentity-02` is missed UNANIMOUSLY (89-99%
+confidence accept from every candidate including the incumbent) — its claim text ("The annual budget
+allocation for the financial year 2024/25 is £15.9 million") never names an entity at all, and the
+passage snippet doesn't independently confirm one either, so this is genuinely unfailable by ANY
+bare-pair verifier by construction, exactly matching the original framing. But two other misses
+(`verif-crossentity-04`, `-07`) do NOT fit that story as cleanly: their CLAIM text does name an entity
+("The Secret Intelligence Service's (SIS)...", "The National Security Secretariat (NSS)...") — a
+text-aware verifier could in principle notice a name mismatch against a differently-labelled passage —
+yet the passage snippets themselves are bare numeric table rows with no co-located entity label either,
+so there's still nothing IN THE PAIR to check the claim's named entity against. That explains why they're
+hard, but not why candidates DIVERGE on them (RoBERTa/AlignScore wrongly accept `-04`; RoBERTa/AlignScore
+wrongly accept `-07` while HHEM correctly rejects it) — no clean mechanistic story is offered for that
+divergence specifically; flagged as unexplained rather than reached for. **Shape stays out of the ship
+decision per the standing escape clause — reported for the record, not gating.**
+
+### Step C — wire and measure: infrastructure built and verified, full corpus before/after BLOCKED
+
+**The wiring itself is real, built, and functionally verified end-to-end.** No hack, no standalone
+harness bypassing the product's real code path:
+
+- `cmd/scd/main.go`'s `activateEntail()` gained a new, additive-only branch checked BEFORE both
+  `SC_LOADOUT` and `SC_ENTAIL_*`: `SC_ENTAIL_CHALLENGER_BIN`/`_ORT_LIB`/`_MODEL`/`_TOKENIZER`. Unset in
+  every existing configuration (the live app never sets it), so default behaviour — loadout, then
+  `SC_ENTAIL_*`, then lexical fallback — is completely unchanged. When set, it wires a challenger
+  entailer through the exact same `entail.Client`/`entail.Activate`/`grounding.UseEntailer` path the
+  incumbent uses, so retrieval, generation, and every deterministic gate (`entityGuard`, `numericGuard`,
+  `denialGuard`, `assertsAbsence`) run completely untouched — only the entailment call itself is swapped,
+  matching "one change, one measurement."
+- `eval/verifier-bakeoff/alignscore-entail/alignscore_entail_server.py` serves AlignScore-large over the
+  identical newline-JSON stdin/stdout protocol `cmd/scd-entail` already speaks (`{"premise","hypothesis"}`
+  → `{"label","prob"}`), so `entail.Client`'s spawn/digest-pin/respawn machinery works completely
+  unmodified against it. **Offline enforcement lives in this loader script itself** (Amendment B):
+  `HF_HUB_OFFLINE`/`TRANSFORMERS_OFFLINE` are set as the literal first lines of the file, before any
+  HF-touching import, unconditionally on every process start — not an ops instruction, not a launch-script
+  env var someone could forget. The frozen threshold (0.4902) is applied INSIDE this script: raw AlignScore
+  scores ≥0.4902 report back `{"label":"entailment","prob":1.0}`, else `{"label":"neutral","prob":0.0}` —
+  the existing `CalibratedThreshold=0.5` downstream check becomes a pass-through, so no second, disagreeing
+  threshold is introduced anywhere in the Go code.
+- `eval/verifier-bakeoff/alignscore-entail/run.sh` is the spawn target: accepts and discards the
+  `--ort-lib`/`--model`/`--tokenizer` flags `entail.Client` always passes (AlignScore doesn't need an ONNX
+  runtime triple), execs the Python server.
+- **Verified real, not asserted**: a throwaway Go program constructed a genuine `entail.Client` via
+  `SC_ENTAIL_CHALLENGER_*`, called `.Entails()` through the real digest-pinned spawn path, and got correct
+  labels back for both an entailing and a non-entailing (premise, claim) pair. `go build ./...` clean,
+  `go test ./cmd/scd/...` pass, `citations.sh --check` violations=0, `TestG09` pass.
+
+**What's genuinely blocked, and why — a corpus-provisioning limit, not a wiring problem.** "Full
+before/after per 3b" needs the SAME 71-document eval corpus the `corrected687` baseline was measured
+against, run through an isolated instance (the live app currently serves Dave's personal working mission,
+not the eval corpus — re-provisioning it was not something to do without asking, so it was left alone).
+Standing up an isolated instance is genuinely blocked, precisely diagnosed via direct log inspection, not
+guessed: this Mac's Ollama embedding server (`nomic-embed-text`, serving `ingestion/embed.py`'s
+always-resident dependency) is launched with a hard **2048-token physical batch size**
+(`llama-server ... -b 2048 -ub 2048`). Real corpus sections run up to **18000 characters (~7360 tokens)**
+— any document containing at least one chunk that large fails the embed call outright
+(`error: input (2363 tokens) is too large to process`), and because ingestion is fail-closed and
+transactional (nothing is written on any single failure), one oversized chunk anywhere in a 70-71
+document run aborts the whole ingest. Confirmed reproducible across three separate attempts (different
+documents tripped it each time, consistent with a batch-size ceiling rather than one bad file). Attempted
+a safe, additive workaround — a new Ollama model tag (`nomic-embed-text-bigbatch`, `PARAMETER num_batch
+8192`) that would have left the original `nomic-embed-text:latest` completely untouched — but this
+Ollama version (0.32.15) does not honour `num_batch` as a settable Modelfile parameter for this model;
+the respawned server still launched with `-b 2048 -ub 2048` regardless. Removed the test tag; did not
+touch the live embedding server's actual configuration.
+
+**This needs Dave's decision, not a unilateral workaround**, because every path forward touches something
+outside this session's own scope to change safely:
+1. **Reconfigure the live Ollama embedding server** (a real llama-server relaunch with a larger batch
+   size) — affects whatever else on this box currently depends on it at the existing 2048-token ceiling.
+2. **Temporarily re-provision Dave's live mission** to the eval corpus for one measurement pass, then
+   re-provision it back — disrupts his current working corpus for the duration.
+3. **Reduce corpus scope further**, excluding every document with a chunk over ~2000 tokens (more than
+   the two documents already excluded from the ingestion attempts) — shrinks the eval corpus meaningfully,
+   a real fidelity cost against the `corrected687` baseline's own coverage.
+
+**Nothing has been wired into the live app. No before/after numbers exist yet for AlignScore-large.** The
+infrastructure to produce them the moment corpus access is resolved is built, committed, and verified —
+this is a real, bounded, precisely-scoped blocker, not a stall.

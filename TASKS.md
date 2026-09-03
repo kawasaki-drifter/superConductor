@@ -6281,6 +6281,37 @@ mechanism. HHEM-2.1-Open and MiniCheck-Flan-T5-Large both fail 2b outright (seve
 negation-flips and/or absence-claims). **This tension (strict-rule winner vs. seed-case-fixing winner)
 is reported at the checkpoint, not resolved unilaterally — Dave's call before Step 3 wires anything.**
 
+**Decision directive 2026-09-03 (full detail: `eval/verifier-bakeoff/BAKEOFF-RESULTS.md`'s "Phase 1
+decision directive" section): AlignScore proceeds.** Step A (RoBERTa coverage check): **DISQUALIFIED** —
+one of its two `absence claims` misses (`verif-absence-07`) is NOT covered by the shipped
+`assertsAbsence` lexical matcher, called directly against the real code, confirmed not inferred. Step C
+is AlignScore-large only. Step B (why claims-per-answer is flat 1.0): **not a code cap, but not
+"genuinely single-claim" either** — the `ask` prompt asks for decomposition, the model largely doesn't do
+it; `dcp-x3` (a real, genuinely compound question) produced a 3-sentence, 2-distinct-fact answer bundled
+into ONE `proposedClaim`, one trace line, `score=0.0000`. Filed as a candidate phase (claim decomposition
+reliability), not fixed this phase — real implications for both false-refusal rate and attribution
+latency stated in the README, unmeasured. Step D: cross-entity's `verif-crossentity-02` is unanimously
+missed by construction (claim never names an entity) matching the original framing; two other misses
+diverge across candidates for reasons not mechanistically explained — flagged, not resolved. Shape stays
+out of the ship decision.
+
+**Step C wiring: built and verified, full corpus before/after BLOCKED on a real, precisely-diagnosed
+infrastructure limit — not resolved unilaterally, needs Dave's call.** `cmd/scd/main.go`'s
+`activateEntail()` gained an additive-only `SC_ENTAIL_CHALLENGER_*` override (checked before both
+`SC_LOADOUT` and `SC_ENTAIL_*`; unset in every existing configuration, so default behaviour is completely
+unchanged) wiring a challenger entailer through the real `entail.Client`/`grounding.UseEntailer` path —
+every deterministic gate stays untouched, only the entailment call swaps. AlignScore-large is served via
+`eval/verifier-bakeoff/alignscore-entail/` (Python stdin/stdout server, same protocol as `cmd/scd-entail`,
+offline enforcement as the literal first lines of the loader script per Amendment B, frozen threshold
+0.4902 applied internally). Verified end-to-end with a real `entail.Client` spawn against it — correct
+labels both directions. Blocked: standing up an isolated eval-corpus instance (needed since the live app
+serves Dave's personal mission, not the eval corpus) requires re-ingesting the 71-doc corpus, and this
+Mac's Ollama embedding server has a hard 2048-token batch-size ceiling that real corpus chunks (up to
+~7360 tokens) exceed — reproduced three times, root-caused via direct llama-server log inspection, a
+safe additive workaround attempted (new Ollama model tag, does not honour `num_batch` on this Ollama
+version) and abandoned rather than touching the live server's config. Three real options recorded for
+Dave's decision in the README; none taken unilaterally.
+
 ### Phase 2 — cross-entity fix (attribution/referent-awareness)
 
 Targets `attributeByArgmax`'s missing "is this the RIGHT referent, not just A sufficient one" check

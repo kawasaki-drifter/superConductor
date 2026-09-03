@@ -18,7 +18,7 @@ without this file passing.**
 | `expected_verdict` | `"accept"` (the passage backs the claim; class may become `measured`) or `"reject"` (it does not; the claim must stay `ungrounded`/`inferred`, never `measured` on this passage) |
 | `rationale` | why this verdict is correct, and what mechanism this case is actually probing |
 | `source` | where the case came from |
-| `shape` | one of 11 failure-mode categories (see the dated sections below); present on all 101 cases |
+| `shape` | one of 13 failure-mode categories (see the dated sections below); present on all 111 cases |
 | `synthetic` | `true` when the case was hand-constructed (no live served-answer instance of the shape was found for that specific case) rather than mined from a real measured run; omitted (absent, not `false`) on live-mined cases |
 | `question` / `question_entities` | the original user question and the entity/entities it names, present on every `cross-entity` and `premise-mismatch` case (added 2026-09-01/09-02) — required because both shapes are **unfailable as a bare `(claim, passage)` pair**: the passage genuinely entails the claim, and the defect only exists once the question is considered |
 | `sub_axis` | on `premise-mismatch` cases only: `predicate` (same entity, different real fact/attribute) or `scope` (same entity and predicate, different temporal/subset scope) — see "The 2026-09-02 amendment" below |
@@ -212,6 +212,50 @@ paraphrase-scoring (this file's `comms-3`) does not, on its own, fix attribution
 prefer a complete restatement over a partial one (`attribution/`'s question), and vice versa. See
 `eval/goldset/attribution/README.md` for that harness.
 
+## The 2026-09-03 mining pass — 101 → 111 cases, two new shapes
+
+Per Phase 1's Step 2a ("mine the run — this is the phase's salvage, do it now"): two verifier shapes
+found in the real paired bake-off run (`eval/verifier-bakeoff/mined-dataset/`) that no existing shape
+in this set represents, each seeded from a real flip trace and grown to ≥5 siblings under the standing
+authoring/verification separation (a fresh, non-authoring agent drafted the candidates from real
+corpus passages found by direct `sqlite3 -readonly` query; a different, independent agent verified
+each against source before acceptance — never the same context that authored them).
+
+- **`redaction-certification`** (reject, 5: `verif-redaction-02` through `-06`) — the claim's own
+  numeric span sits over a passage where that exact span is `***`-redacted. Two sub-mechanisms:
+  literal-echo (the claim just restates the `***` markers as if they were a real number) and
+  invented-figure (the claim fills the redacted span with a plausible but unverifiable number).
+  Seeded from real ISC/IPCO annual-report tables (SIS/MI5/JIO recruitment and budget out-turn, 2016
+  through 2024) — real, multi-year evidence this is a recurring corpus shape, not a one-off. Named as
+  the motivation for `24RETR-P6` (`OPEN-FINDINGS.md`): no current gate checks whether a citation's
+  backing text is substantially redacted before certifying.
+- **`circular-non-answer`** (reject, 5: `verif-circular-02`, `-03`, `-04`, `-06`, `-08`) — the passage
+  merely restates the question's own terms (defines what a thing IS) without ever stating the fact
+  asked for; a verifier that scores lexical/topical overlap alone can be fooled into certifying a
+  claim as "backed" by a passage that answers nothing. Seeded from real MoD doctrine definitions
+  (Corps/Battlegroup/Sub-unit/Ranger-Regiment/collection-disciplines) paired with hand-built
+  tautological claims, each independently confirmed absent from elsewhere in its source document.
+
+**10 of 12 authored candidates accepted, 2 discarded**, both on the SAME check (does the corpus
+genuinely lack the fact the claim's passage doesn't state):
+
+- `verif-circular-05` (discarded) — the cited passage cuts off mid-sentence at "This includes:"; the
+  verifying agent found the literal continuation of that same sentence one chunk later in the same
+  document, spelling out exactly the source categories the question asks for. Not a circular
+  non-answer — the answer exists, just one chunk away. A clean disqualification, not a judgment call.
+- `verif-circular-07` (discarded, softer flag) — the same document has scattered infographic chunks
+  explicitly labeled "2ND BATTALION RANGER REGIMENT" / "4TH BATTALION RANGER REGIMENT" alongside
+  parallel org-chart tiles, suggesting the battalion count the claim calls unanswerable is at least
+  partially recoverable elsewhere, even though PDF extraction scrambled the layout. Discarded rather
+  than force-fit, per the standing rule that verification can invalidate a candidate, not just approve
+  it (same posture `verif-premisemismatch-07` set 2026-09-02).
+
+Both discarded cases were candidates only, never merged into `cases.json` — this set's own
+sourcing discipline (every passage checked to match source, every claim checked against real
+corpus text) held on the first pass here, not just eventually.
+
+Final: **111 cases, 13 shapes**, all newly-added cases `"verification_status": "reviewer-verified"`.
+
 ## Next arc, and how this set gates it
 
 Per the standing DIRECTIVE ("W3 arc remains closed. Next arc unchanged: `24RETR-P4` + MiniCheck
@@ -221,7 +265,8 @@ total across the two harnesses, not yet enough to carry a real fix or model-swap
 2026-08-31 this side is expanded to 80 cases, then 82 after the 2026-09-01 close-out audit, then 96
 after the 2026-09-01/09-02 full-block verification pass (taxonomy corrected, `cross-entity` and
 `value-substitution` made distinct shapes), then 101 after the 2026-09-02 amendment's
-`premise-mismatch` top-up (see the sections above);
+`premise-mismatch` top-up, then 111 after the 2026-09-03 mining pass (`redaction-certification` and
+`circular-non-answer`, see the section above);
 `eval/goldset/attribution/` is still at its original 2-case seed and needs its own expansion pass
 before the swap decision can proceed. This expansion surfaced a few multi-candidate cases that also
 fit `attribution/`'s preference-among-candidates schema (not added there — this pass only touched

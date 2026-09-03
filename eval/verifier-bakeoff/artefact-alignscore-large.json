@@ -1,0 +1,51 @@
+{
+  "name": "AlignScore-large",
+  "viability": "cleared",
+  "code_source": {
+    "repo": "https://github.com/yuh-zha/AlignScore",
+    "commit": "a0936d5afee642a46b22f6c02a163478447aa493",
+    "note": "Repo has no release tags; this is HEAD of `main` as of 2026-09-02. Installed via `pip install .` from this commit into a Python 3.10 venv (see viability notes)."
+  },
+  "weights_source": {
+    "url": "https://huggingface.co/yzha/AlignScore/resolve/main/AlignScore-large.ckpt",
+    "local_path": "~/sc-verifier-bakeoff/models/alignscore-large/AlignScore-large.ckpt",
+    "file_size_bytes": 4895673790,
+    "sha256": "ff4336312b377edcbcdad5694a2d09d73dc4225422c0422d810aa7e78485e32d",
+    "format": "PyTorch Lightning checkpoint (v1.8.0.post1, auto-upgraded to v1.9.5 in-memory by pytorch_lightning on load; ~4.9GB because it is a full training checkpoint, not a stripped inference-only weights file)",
+    "base_arch_dependency": "AlignScore instantiates HuggingFace `roberta-large` (config+tokenizer+base weights, ~1.3GB) from the HF hub first, then overwrites its weights from this .ckpt. This is a second, separate one-time download beyond the .ckpt itself, auto-triggered on first AlignScore() init and cached thereafter at ~/.cache/huggingface/hub/models--roberta-large."
+  },
+  "license_source": {
+    "code_license_file": "eval/verifier-bakeoff/LICENSE-alignscore-large.txt (verbatim copy of GitHub LICENSE at commit a0936d5afee642a46b22f6c02a163478447aa493)",
+    "weights_license_file": "Same HF weights repo (yzha/AlignScore) carries no separate LICENSE file/text; only an HF metadata tag `license: mit` on the model card. Checked separately from the code LICENSE per instructions -- no divergent terms found, but the weights repo's assertion is a metadata tag, not a quoted document."
+  },
+  "license_name_or_text": "MIT (code, verbatim in LICENSE-alignscore-large.txt); MIT (weights, via HF repo metadata tag only, no separate LICENSE text on that repo)",
+  "max_input_tokens_documented": "RoBERTa-large native cap of 512 tokens per forward pass. AlignScore does not raise this cap; its `nli_sp` evaluation mode works around it by sentence-chunking the premise before any single forward pass (see splitting_scheme).",
+  "truncation_behavior_measured": "No truncation observed and no errors on either fixture (6860 chars and 18000 chars) in 4 calls each (1 cold + 3 warm, both fixtures). Verified by code inspection (Inferencer.inference_per_example in the installed package) that `nli_sp` genuinely chunks rather than hard-truncating: it never passes the raw premise directly into the tokenizer. Each chunk is sized to ~350 words specifically so it stays under RoBERTa-large's 512-token cap before tokenization, so no chunk should be truncated by the tokenizer either -- this was not separately re-verified by inspecting per-chunk token counts, but no truncation warnings were emitted by the HF tokenizer during the run.",
+  "splitting_scheme": "Empirically confirmed via source inspection of the installed 0.1.3 package (not just docs): `nli_sp` mode splits the premise into sentences with NLTK's `sent_tokenize` (the docs/README imply spaCy handles sentence splitting; in the actual v0.1.3 pip-installed code it's NLTK punkt, not spaCy -- spaCy's en_core_web_sm is installed and imported elsewhere in the package but was not what the score path used here). It computes n_chunk = (word_count // 350) + 1, then groups the sentence list into that many roughly-equal contiguous chunks (chunk_size = max(len(sentences)//n_chunk, 1)), joining each chunk's sentences back into a chunk string. The claim/hypothesis is separately sentence-split. Every (premise_chunk, hypothesis_sentence) pair is scored with the NLI head, scores are reshaped into a [n_premise_chunks x n_hypothesis_sentences] matrix, max-pooled over premise chunks per hypothesis sentence, then averaged across hypothesis sentences to produce the final scalar. This is a SummaC-style aggregation -- genuine multi-chunk coverage of long documents, not a single-shot truncate-to-512 pass.",
+  "measured_latency_ms": {
+    "device": "cpu (Apple Silicon Mac, no MPS/CUDA used)",
+    "batch_size": 8,
+    "6700_char_fixture": {
+      "cold_call_s": 1.980,
+      "warm_calls_s": [1.907, 1.922, 1.980],
+      "mean_warm_ms": 1936.3
+    },
+    "18000_char_fixture": {
+      "cold_call_s": 1.602,
+      "warm_calls_s": [1.639, 1.627, 1.566],
+      "mean_warm_ms": 1610.8
+    },
+    "note": "The 18000-char fixture measured FASTER than the 6700-char one across all 4 calls each. Not re-investigated in depth (out of scope for this pass) but plausibly explained by the chunking scheme: latency is driven by (n_premise_chunks x n_hypothesis_sentences) forward passes, and n_chunk/chunk composition depends on NLTK sentence-boundary counts and word-count buckets, not raw character length -- so a longer passage with fewer/longer detected sentences can produce fewer effective forward passes than a shorter one with choppier sentence boundaries. Flagging as a real measured oddity rather than smoothing it over."
+  },
+  "air_gap_confirmed": true,
+  "air_gap_notes": "Re-ran a full load+score with HF_HUB_OFFLINE=1 and TRANSFORMERS_OFFLINE=1 set after the caches below were populated once; it succeeded identically with zero network access. One-time downloads required before that offline run works (all cache under standard locations, none require repo-internal placement): (1) AlignScore-large.ckpt, manually pulled from HF resolve URL above; (2) `roberta-large` base config/tokenizer/weights, auto-pulled from HF hub on first AlignScore() init (~1.3GB, cached at ~/.cache/huggingface/hub/models--roberta-large); (3) spaCy `en_core_web_sm`, manually pulled via `python -m spacy download en_core_web_sm` per the README (imported by the package though not on the nli_sp score path exercised here); (4) NLTK `punkt` and `punkt_tab` tokenizer data, auto-pulled silently on first `sent_tokenize` call (~18MB total, cached at ~/nltk_data/tokenizers/). All four are one-time and cache-backed; no re-fetch observed on repeat offline calls.",
+  "viability_notes": {
+    "pip_fast_path": "No PyPI package named `alignscore` exists (`pip install alignscore` fails with 'No matching distribution found'). Confirmed via both direct pip attempt and `pip index versions`. Must be installed from the GitHub source (`pip install .` after cloning), consistent with the task's documented fallback path.",
+    "python_version_blocker_and_fix": "This Mac only had Python 3.14 installed (Homebrew default), no pyenv, no other interpreters. AlignScore's pyproject.toml pins `torch>=1.12.1,<2`, and PyPI has no torch wheel below 2.9.0 for Python 3.14 (confirmed via `pip install torch==2.0.1` failing outright). torch 1.12.1 DOES publish macOS arm64 wheels, but only for cp37-cp310. Fix: `brew install python@3.10` (available as a pre-built bottle, ~2 min) and build a fresh venv on that interpreter -- this was a real but bounded and low-risk fix, not an open-ended fight.",
+    "secondary_dependency_conflicts_hit_and_fixed": [
+      "Plain `pip install .` resolved transformers to 4.57.6 (latest satisfying the repo's loose `>=4.20.1,<5` pin), which requires torch>=2.1 and therefore silently disabled the PyTorch backend, breaking `from transformers import AdamW` (removed in modern transformers). Fixed by pinning `transformers==4.24.0`.",
+      "pytorch_lightning 1.9.5 (also auto-resolved) imports `pkg_resources`, which is absent because the environment ships modern `setuptools` (84.x) without the legacy shim by default. Fixed with `pip install 'setuptools<81'`."
+    ],
+    "total_real_troubleshooting_time_estimate": "~45-60 minutes wall clock (includes brew python@3.10 install, two dependency-pin fixes, and the 4.9GB+1.3GB checkpoint/base-model downloads which ran in the background while other checks were being prepared). Well inside the 1-2 hour budget -- did not need to stop early."
+  }
+}

@@ -6197,16 +6197,72 @@ one measured phase at a time — not three unrelated point-fixes.**
 
 ### Phase 1 — MiniCheck verifier candidate bake-off
 
-**Step zero, mandatory, ships before any candidate comparison:** per-claim verifier score logging
-— score-neutral instrumentation (log the entailment score/label per (claim, chunk) pair; no
-threshold or behavior change). Closes the observability gap the `neg56` trace found (no per-claim
-entailment logging exists anywhere in the pipeline today). Every subsequent phase, including the
-rest of Phase 1's own bake-off, runs with per-claim scores on disk — no before/after in this arc is
-measured blind again.
+**Step zero — DONE, `f2b8faa5a`, 2026-09-02.** Per-claim verifier score logging shipped:
+`cmd/scd/attribute.go`'s `attribute()` emits one `scd: verifier-trace` line per claim (claim text,
+cited chunk id, `attributeByArgmax`'s own `bestScore`, final class) via `logVerifierTrace` — no
+question-id field, lines land in the same `target.log` window `eval/cmd/goldrun` already reads by
+byte offset per request, matching the existing funnel-trace/funnel-instrument convention rather than
+inventing a second one. `attributeByArgmax` grew a third return value (`bestScore`) purely to surface
+a value it already computed — no threshold or decision logic touched. Verified end-to-end: rebuilt,
+notarized, installed (bootout → confirmed exit, no `pkill`, no fixed sleep), then a live `/v1/ask`
+produced a real trace line — an absence-capped claim whose underlying argmax score (0.6133) had
+actually cleared the calibrated threshold, exactly the diagnostic visibility this step exists to add.
+Closes the observability gap the `neg56` trace found (no per-claim entailment logging existed
+anywhere in the pipeline before this). Every subsequent phase, including the rest of Phase 1's own
+bake-off, now runs with per-claim scores on disk — no before/after in this arc is measured blind
+again.
 
 Then: the candidate bake-off itself, adjudicated on `eval/goldset/verifier/cases.json` (101 cases,
 11 shapes after this amendment) — per-shape, `cross-entity` and (Phase 2b's target)
 `premise-mismatch` mandatory per their own phase's criteria below.
+
+**Shortlist approved by Dave 2026-09-02. Pull and characterization DONE, 2026-09-03 — full detail in
+`eval/verifier-bakeoff/README.md`. Offline accuracy bake-off (Step 2a proper) NOT started.** Four
+candidates plus the incumbent
+control: MiniCheck-Flan-T5-Large, MiniCheck-RoBERTa-Large, Vectara HHEM-2.1-Open, AlignScore-large.
+Bespoke-MiniCheck-7B and TrueTeacher T5-11B dropped on licence (CC-BY-NC-4.0, non-commercial).
+Paladin-mini (Qualifire) parked — licence listed as "other," gated repo requiring vendor contact;
+reopens only if the bake-off produces no winner. Three conditions on the pull, all binding on 0b/2a's
+reporting, not just the checkpoint: (1) **licence of record is the LICENSE file at the pinned HF
+commit, never the model-card metadata field** — read and archived per candidate under
+`eval/verifier-bakeoff/LICENSE-<name>.txt`, with the finding stated explicitly when no real LICENSE
+file exists at that commit (both MiniCheck HF weight repos: confirmed no LICENSE file, `license: mit`
+is a README frontmatter tag only — weaker evidence, flagged as such; the MiniCheck GitHub inference
+library itself does carry a real Apache-2.0 LICENSE file, a different artefact from the weights).
+(2) **sequence-length behaviour is a first-class bake-off dimension**: real corpus sizing (measured
+live, 9222 real backing-text sections: median 1034 chars, p95 5843 chars, max 18000 chars) sets the
+test fixtures; each candidate's hard max input length, its measured (not documented-only) truncation
+behaviour past that length, and — if needed — a frozen chunk-splitting-with-aggregation scheme are
+part of that candidate's definition for 2c, not a footnote. (3) AlignScore is a research codebase,
+not a packaged model, and gets a time-boxed (~1-2h) offline-viability check before it earns a
+bake-off slot — drop and record why if it fights back past that budget; three candidates plus control
+is still a real field. Artefact discipline: pinned HF commit hashes (full SHA, never `main`),
+safetensors preferred over `.bin`/`.pt` where both exist, weights downloaded outside the git working
+tree (`~/sc-verifier-bakeoff/models/`), only the small artefact-log JSON + LICENSE-file copies land
+in `eval/verifier-bakeoff/` — same ingest-artefact discipline the entail model already uses.
+
+Step 1's per-claim logging was clarified as NOT gated by the Step 0 checkpoint (it touches only the
+incumbent pipeline, pulls no candidate weights) and shipped in parallel with the pulls — see Step
+zero above.
+
+**Pull/characterization results, 2026-09-03 (full detail `eval/verifier-bakeoff/README.md`):**
+real finding on condition 1 — none of the four candidates' WEIGHTS carry a real LICENSE file at the
+pinned commit, only a `license:` metadata tag in README frontmatter (weaker evidence than a document,
+flagged per-candidate, not silently upgraded); MiniCheck's and AlignScore's separate inference-library
+code DOES carry a real LICENSE file each (Apache-2.0, MIT respectively). Condition 2 — RoBERTa-Large
+and Flan-T5-Large both need internal chunking at this corpus's real sizes (the 18000-char largest real
+case exceeds even Flan-T5-Large's library-set 2048-token ceiling, correcting this task's own "T5 has
+no hard cap" assumption); both libraries' own default chunk+max-aggregate schemes were tested and
+handle it with zero measured content loss; HHEM-2.1-Open needed no splitting at all, confirmed at the
+corpus's actual largest real section (18000 chars / 7360 tokens). Condition 3 — AlignScore cleared
+viability in ~45-60 minutes (Python-version/dependency conflicts, all resolved), real local inference
+confirmed. One finding beyond the three conditions: HHEM-2.1-Open's default load path is NOT air-gap
+safe — it fires real outbound HTTPS attempts unless `HF_HUB_OFFLINE=1`/`TRANSFORMERS_OFFLINE=1` are
+set explicitly; must be set if this candidate ships. Latency measured but on an inconsistent basis
+(MiniCheck ran on MPS/Apple GPU, HHEM and AlignScore on CPU only — this appliance's real serving
+architecture is CPU/ONNX-first, so these numbers are indicative, not a like-for-like comparison; Step
+2a needs to resolve this before latency factors into the winner decision). **Next: Step 2a's actual
+offline accuracy bake-off against the 101-case verifier set — not started.**
 
 ### Phase 2 — cross-entity fix (attribution/referent-awareness)
 

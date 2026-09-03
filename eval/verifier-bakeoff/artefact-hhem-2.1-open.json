@@ -1,0 +1,72 @@
+{
+  "name": "Vectara HHEM-2.1-Open",
+  "hf_repo": "vectara/hallucination_evaluation_model",
+  "pinned_commit": "8e4a2e6e96c708cc76c2344f7e4757df2515292c",
+  "files": [
+    {
+      "filename": ".gitattributes",
+      "sha256": "639b9d689fd036937a1926afd81193a6cbaada93e7a23ca62655156f8890d8e1",
+      "size_bytes": 1581
+    },
+    {
+      "filename": "README.md",
+      "sha256": "e191ee1c170dab99edfbfab03c8168fe1389003229588676825ef5ec140c6ade",
+      "size_bytes": 15325
+    },
+    {
+      "filename": "candle.png",
+      "sha256": "05a635798365cfe058a6abd0880916ed525d7576022d5265c0d6577f3f6b44b4",
+      "size_bytes": 487413,
+      "note": "decorative image (in-memoriam), not needed for inference"
+    },
+    {
+      "filename": "config.json",
+      "sha256": "773139fe764fe20e146ab14e627b188ccafae35f93cf6f5258dc6c237016b870",
+      "size_bytes": 389
+    },
+    {
+      "filename": "configuration_hhem_v2.py",
+      "sha256": "ec57fe344e3104d0d4a99b13d893529aac1e2bd69e83c2814235baf37cdcacc7",
+      "size_bytes": 760,
+      "note": "trust_remote_code custom config class; hardcodes foundation='google/flan-t5-base'"
+    },
+    {
+      "filename": "model.safetensors",
+      "sha256": "634de18a38cf1e991c1acd0f7a9e0d30f7ea187fba42bb4798f862d3edd31e72",
+      "size_bytes": 438535352,
+      "note": "the only weight file offered at this commit; safetensors (no .bin/.pt present, so no format choice was needed)"
+    },
+    {
+      "filename": "modeling_hhem_v2.py",
+      "sha256": "fcc9cfcee513cc08eb46eac21f1acb498b122572fb35a7dec4d85fae45cb9bba",
+      "size_bytes": 2683,
+      "note": "trust_remote_code custom model class; predict() builds T5 encoder-classifier forward pass"
+    }
+  ],
+  "license_source": "model-card metadata field only (README.md YAML frontmatter, line 3: 'license: apache-2.0') -- NO separate LICENSE/LICENSE.txt/LICENSE.md file exists anywhere in the repo tree at the pinned commit. Full file listing confirmed via HfApi.model_info(files_metadata=True) at commit 8e4a2e6e96c708cc76c2344f7e4757df2515292c: .gitattributes, README.md, candle.png, config.json, configuration_hhem_v2.py, model.safetensors, modeling_hhem_v2.py -- no licence document among them. This is explicitly WEAKER evidence than a real LICENSE file: it is a self-reported HF tag, not licence grant text. See eval/verifier-bakeoff/LICENSE-hhem-2.1-open.txt for the full finding.",
+  "license_name_or_text": "apache-2.0 (asserted only via HF model-card metadata tag; no accompanying licence text, copyright notice, or grant language found in README body or either custom .py file)",
+  "max_input_tokens_documented": "Vendor claims 'unlimited context length' for HHEM-2.1-Open (README.md line 142), contrasted explicitly with HHEM-1.0's hard 512-token cap. The bundled flan-t5-base tokenizer's model_max_length metadata is still 512 (a leftover default from the foundation tokenizer_config.json), which produces a cosmetic 'Token indices sequence length is longer than the specified maximum sequence length' warning above ~512 tokens -- but the README itself instructs users to ignore this warning (line 61), and predict() does not pass truncation=True or max_length to the tokenizer call, so no truncation is actually applied at that boundary.",
+  "truncation_behavior_measured": {
+    "median_1034chars_251tokens": "Ran to completion, no warning, no truncation. Score 0.9391.",
+    "fixture1_6860chars_1440to1455tokens": "Ran to completion. Triggered the cosmetic 512-token tokenizer warning (expected/documented as ignorable) but produced a full, non-truncated score: 0.9264. No indexing error occurred despite the warning's own text ('will result in indexing errors') -- T5's relative-position attention bias has no hard sequence-length ceiling, unlike HHEM-1.0's presumed absolute-position/512 cap.",
+    "fixture2_18000chars_7360tokens_largest_real_case": "Ran to completion on the single largest real corpus section (the stress test). Same cosmetic warning, no crash, no silent truncation, non-truncated score: 0.9414. CONCLUSION: the vendor's 'unlimited context' claim held up empirically at this corpus's real maximum size (7360 tokens) -- confirmed by direct measurement, not assumed from the vendor doc.",
+    "method": "Token counts computed with the same google/flan-t5-base SentencePiece tokenizer and the model's own prompt template ('<pad> Determine if the hypothesis is true given the premise?...'), so they reflect exactly what predict() feeds the encoder. Chars-per-token for this corpus's real English prose measured at ~2.4-4.8 chars/token (7360 tok/18000 chars = 2.45; 251 tok/1034 chars = 4.12), i.e. denser (more tokens per char) than the flat 4-chars/token estimate for the largest fixture specifically -- worth accounting for in latency/throughput planning."
+  },
+  "splitting_scheme": null,
+  "splitting_scheme_note": "Not needed. No truncation or degradation was observed at any tested size, including the corpus's largest real section (18000 chars / 7360 tokens, well above the vendor's own 2k-token reference point). A max-aggregation windowing scheme mirroring api/grounding/support.go's factScore/ChunkEntailmentScore pattern (best-of-sentences via `if s := v.factScore(ctx, sentence, claim); s > best`) was considered as a design but was NOT implemented or tested because empirical results gave no evidence it is required for HHEM-2.1-Open at this corpus's real size distribution (median 1034 / p95 5843 / max 18000 chars). If it were needed, the same pattern (split premise into T5-relative-position-safe windows, score each independently against the claim, aggregate by max) would carry over directly.",
+  "measured_latency_ms": {
+    "hardware": "Apple Silicon (arm64 Mac), CPU inference (torch device=cpu; no MPS acceleration used -- matches the vendor's own CPU-only reference framing and this repo's existing CPU-bound inference pattern)",
+    "methodology": "5 warm calls per size after 1 discarded cold call; mean and stdev reported; HF_HUB_OFFLINE=1 / TRANSFORMERS_OFFLINE=1 set so load-time cache-revalidation network attempts don't pollute timing.",
+    "median_1034chars_251tokens": {"cold_ms": 71.9, "mean_warm_ms": 51.3, "stdev_warm_ms": 0.2, "n_warm": 5},
+    "fixture1_6860chars_1440to1455tokens": {"cold_ms": 389.6, "mean_warm_ms": 374.4, "stdev_warm_ms": 2.6, "n_warm": 5},
+    "fixture2_18000chars_7360tokens": {"cold_ms": 6454.2, "mean_warm_ms": 6219.4, "stdev_warm_ms": 181.5, "n_warm": 5},
+    "vendor_reference_comparison": "Vendor claims ~1.5s for a 2k-token input on a 'modern x86 CPU'. Our fixture1 (~1440-1455 tokens, close to but under 2k) measured 374.4ms mean warm on this Apple Silicon Mac -- noticeably faster than the vendor's 2k-token/1.5s reference point even accounting for the smaller token count, consistent with strong per-core FP32 matmul throughput on Apple Silicon. At 7360 tokens (3.6x the vendor's reference size), latency was 6219.4ms -- worse than a naive linear extrapolation from the 2k/1.5s point (~5.4s) but far better than naive O(n^2) quadratic-attention extrapolation (~20.4s), suggesting real-world scaling is sub-quadratic in practice at this range on this hardware. Largest real corpus case (18000 chars) is comfortably within multi-second, not multi-minute, latency -- workable for an offline/batch pipeline, materially slower than the sub-second cases for interactive per-claim gating at that input size."
+  },
+  "air_gap_confirmed": {
+    "finding": "Air-gap-safe ONLY when explicitly configured offline (HF_HUB_OFFLINE=1 and/or TRANSFORMERS_OFFLINE=1, or equivalent local_files_only=True) -- NOT air-gap-safe by default.",
+    "trust_remote_code_path_inspected": "Both custom files (configuration_hhem_v2.py, modeling_hhem_v2.py) were read in full before execution. They contain no explicit HTTP/socket/telemetry calls (no `requests`, `urllib`, `socket` imports). However, HHEMv2Config hardcodes `foundation = \"google/flan-t5-base\"`, and HHEMv2ForSequenceClassification.__init__ calls `AutoConfig.from_pretrained(config.foundation)` and `AutoTokenizer.from_pretrained(config.foundation)` -- both resolve through the Hugging Face Hub client, not a purely local/offline lookup, unless offline mode is set.",
+    "empirical_network_test": "Monkey-patched socket.socket.connect to raise on every call, then loaded the model with HF_HUB_OFFLINE unset (i.e. default/'forgot to configure offline' scenario). Result: real outbound HTTPS CONNECT attempts were made to huggingface.co (observed target IPs like 3.174.141.x:443) for HEAD requests to /google/flan-t5-base/resolve/main/config.json and /tokenizer_config.json, each retried 5x with exponential backoff (1s/2s/4s/8s/8s) before huggingface_hub caught the connection failures and fell back to the locally cached files. Load still succeeded in this test only because huggingface_hub's built-in offline-fallback logic tolerates connection *refusal*; on a genuinely air-gapped host where DNS resolution or the connection attempt hangs/times out instead of refusing immediately, this could add tens of seconds to minutes of stall per cold load rather than failing fast.",
+    "explicit_offline_test": "Re-ran with HF_HUB_OFFLINE=1 and TRANSFORMERS_OFFLINE=1 set: load and predict() both succeeded with zero network attempts, using only the locally cached google/flan-t5-base config.json/tokenizer_config.json/spiece.model (small text/tokenizer files only, ~3MB total, already present in ~/.cache/huggingface from the earlier online run -- no flan-t5-base *weights* are fetched, since HHEM's own model.safetensors supplies all learned parameters).",
+    "deployment_recommendation": "The appliance MUST set HF_HUB_OFFLINE=1 (and/or TRANSFORMERS_OFFLINE=1) in its runtime environment for this model, and must pre-warm ~/.cache/huggingface with google/flan-t5-base's config+tokenizer files (not just HHEM's own weights) before first air-gapped run. Without that env var, the loader will still work today (because of huggingface_hub's fallback), but it silently depends on outbound connection attempts failing fast -- an assumption that will not hold on every air-gapped network topology (e.g. a silently black-holing firewall vs. an immediate RST)."
+  }
+}

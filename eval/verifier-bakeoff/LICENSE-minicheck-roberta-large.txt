@@ -1,0 +1,48 @@
+SOURCE OF THIS FILE
+====================
+Model weights repo:  https://huggingface.co/lytang/MiniCheck-RoBERTa-Large
+Pinned commit (full SHA, from `hf download` / HfApi.model_info().sha):
+  74c8919647e61ed0f71bc177d94f10930f090068
+
+FINDING: There is NO separate `LICENSE` file in this Hugging Face model repo at the
+pinned commit above. The full file listing at that commit is:
+  .gitattributes, README.md, added_tokens.json, config.json, cost-vs-bacc.png,
+  merges.txt, performance_focused.png, pytorch_model.bin, special_tokens_map.json,
+  tokenizer.json, tokenizer_config.json, vocab.json
+No file named LICENSE, LICENSE.md, LICENSE.txt, or COPYING is present.
+
+The ONLY license evidence for the model weights themselves is the YAML frontmatter
+of README.md at the pinned commit, reproduced verbatim below. This is WEAKER
+EVIDENCE than a real LICENSE file (it is a single metadata tag, not licensor-drafted
+license text) and should be treated accordingly.
+
+--- README.md frontmatter (verbatim, lines 1-5 of README.md @ 74c8919647e61ed0f71bc177d94f10930f090068) ---
+---
+language:
+- en
+pipeline_tag: text-classification
+license: mit
+---
+--- end frontmatter ---
+
+Interpretation: HF's "license: mit" tag resolves to the standard MIT License
+(https://opensource.org/license/mit/) but the model repo itself does not host that
+license text — it is inferred from the SPDX tag only.
+
+SEPARATE, DISTINCT LICENSE: THE MiniCheck LIBRARY/CODE (not the weights)
+==========================================================================
+The official MiniCheck project code (github.com/Liyan06/MiniCheck), which this
+bake-off installs via `pip install minicheck` / `pip install "minicheck @ git+..."`,
+DOES ship a real LICENSE file at its repo root:
+  https://github.com/Liyan06/MiniCheck/blob/main/LICENSE
+  Commit observed at fetch time: b58b9fa69acbd1015ec970fa65dd752413a053d2 (HEAD of main,
+  2026-09-02; GitHub does not offer a stronger "pin" than a commit SHA for a plain repo)
+  License: Apache License, Version 2.0 (confirmed via GitHub Licenses API:
+  key=apache-2.0, spdx_id=Apache-2.0)
+
+Full text of that LICENSE file is saved alongside this file as:
+  eval/verifier-bakeoff/LICENSE-minicheck-github-library-apache2.0.txt
+
+BOTTOM LINE: model weights = MIT (per HF metadata tag only, no LICENSE file);
+inference code/library = Apache-2.0 (real LICENSE file, confirmed). Two different
+licenses cover two different artifacts — do not conflate them.

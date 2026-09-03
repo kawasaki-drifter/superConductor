@@ -1,0 +1,48 @@
+Vectara HHEM-2.1-Open — licence evidence
+=========================================
+
+HF repo: vectara/hallucination_evaluation_model
+Pinned commit (full SHA): 8e4a2e6e96c708cc76c2344f7e4757df2515292c
+
+FINDING: There is NO separate LICENSE file in this repository at this commit.
+
+The complete file listing at commit 8e4a2e6e96c708cc76c2344f7e4757df2515292c is:
+  .gitattributes
+  README.md
+  candle.png
+  config.json
+  configuration_hhem_v2.py
+  model.safetensors
+  modeling_hhem_v2.py
+
+(Confirmed via `huggingface_hub.HfApi().model_info(..., files_metadata=True).siblings`
+at the pinned commit — no LICENSE, LICENSE.txt, LICENSE.md, or COPYING file present.)
+
+WEAKER EVIDENCE (this is what we actually have, and it is the model-card metadata
+field, not a licence document): the YAML frontmatter at the top of README.md, lines
+1-9 at the pinned commit, reads:
+
+---
+language: en
+license: apache-2.0
+base_model: google/flan-t5-base
+pipline_tag: text-classficiation
+
+extra_gated_fields:
+  Company: text
+  Country: country
+---
+
+This `license: apache-2.0` line is a Hugging Face model-card metadata tag (it drives
+the "Apache 2.0" badge shown on the HF repo page). It is NOT accompanied by any
+actual licence text, copyright notice, or grant language anywhere in the repository
+tree. No LICENSE file, no licence section in the README body, no SPDX header in
+either of the two custom Python files (configuration_hhem_v2.py, modeling_hhem_v2.py)
+declares terms.
+
+CONCLUSION: the only evidence of licensing terms for these HHEM-2.1-Open weights and
+code is this metadata tag asserting "apache-2.0". Treat this as weaker evidence than
+a real LICENSE file — it is a self-reported tag, not a licence grant we can quote or
+rely on for indemnification purposes. Before shipping on this model, get an explicit
+written confirmation from Vectara (or find the licence text they intend to apply)
+rather than relying solely on this YAML tag.

@@ -1,0 +1,49 @@
+{
+  "name": "MiniCheck-Flan-T5-Large",
+  "hf_repo": "lytang/MiniCheck-Flan-T5-Large",
+  "pinned_commit": "96eafd01cee2d16cf81aaa2fb226b14f422a37b3",
+  "pin_method": "Full 40-hex SHA read from HfApi.model_info('lytang/MiniCheck-Flan-T5-Large').sha at download time (2026-09-02/03). NOTE: the official minicheck library itself does NOT pin this SHA internally -- inference.py's Inferencer hardcodes revision='main' when calling from_pretrained, so a library-driven load always resolves whatever 'main' is at call time. The SHA recorded here is what 'main' resolved to for this bake-off's actual downloads; treat it as the pin for THIS artefact's measurements, not as something the library itself enforces.",
+  "weight_format": "pytorch_model.bin only -- no .safetensors file is offered in this HF repo at the pinned commit (file listing checked via API: only pytorch_model.bin present). Safetensors was preferred per instructions but is not available for this model.",
+  "files": [
+    {"filename": "pytorch_model.bin", "sha256": "41291881e13c6235ed47149cec903bee9493e45d9d7325587a9fa2e266c526c0", "size_bytes": 3132786242},
+    {"filename": "config.json", "sha256": "d8e91aa8739d845d2572fa8db9cb6523d06208c14fedb8f7623f49283a305653", "size_bytes": 826},
+    {"filename": "generation_config.json", "sha256": "3c4ec6a75c47200afbecd413ee6719007f701821d07b6c11a6c30237d3f9c854", "size_bytes": 112},
+    {"filename": "tokenizer.json", "sha256": "ece24e1e7d9b5a26f4e68a9519b6ea1451474811b52a9da419c9145f1f458fc0", "size_bytes": 2422290},
+    {"filename": "spiece.model", "sha256": "d60acb128cf7b7f2536e8f38a5b18a05535c9e14c7a355904270e15b0945ea86", "size_bytes": 791656},
+    {"filename": "special_tokens_map.json", "sha256": "47389dd56434a0d7d32f736ba34e895b331461980af760e955b62d5c39912626", "size_bytes": 2239},
+    {"filename": "tokenizer_config.json", "sha256": "284a01dc7b81f159449b96cd0d8814f6da64bbdb59833fe3b8398ea36a860550", "size_bytes": 20917},
+    {"filename": "added_tokens.json", "sha256": "4b1c1345a66fdd00264819c5adfc3142debfbd3b03767a04f95a39ac2277ca21", "size_bytes": 2634}
+  ],
+  "local_weights_path": "~/sc-verifier-bakeoff/models/minicheck-flant5-large/",
+  "license_source": "NO LICENSE FILE exists in the HF model repo at the pinned commit (confirmed by enumerating the full file listing at that commit -- no LICENSE/LICENSE.md/LICENSE.txt/COPYING present). The only license evidence for the WEIGHTS is the 'license: mit' key in README.md's YAML frontmatter -- this is metadata-only evidence, weaker than a real LICENSE file, and is reported as such (not silently upgraded to equivalent-to-a-LICENSE-file). Separately, the MiniCheck GITHUB library repo (github.com/Liyan06/MiniCheck, installed to run this model) DOES ship a real LICENSE file at its root, confirmed via GitHub's Licenses API: Apache-2.0. These are two different artefacts under two different licenses -- weights vs. code -- and should not be conflated.",
+  "license_name_or_text": "Weights (README frontmatter tag only, no LICENSE file): MIT. Library code (real LICENSE file, github.com/Liyan06/MiniCheck@main, commit b58b9fa69acbd1015ec970fa65dd752413a053d2 observed 2026-09-02/03): Apache License 2.0. Full texts saved to eval/verifier-bakeoff/LICENSE-minicheck-flant5-large.txt (weights finding + reproduced frontmatter) and eval/verifier-bakeoff/LICENSE-minicheck-github-library-apache2.0.txt (full Apache-2.0 text of the library).",
+  "max_input_tokens_documented": "2048 (official minicheck library's Inferencer.max_model_len default for model_name='flan-t5-large'; read directly from installed package source, minicheck/inference.py). Model config.json's n_positions=512 is T5's base relative-position-bucket default and is NOT the practical ceiling -- T5 uses relative attention (relative_attention_num_buckets=32, relative_attention_max_distance=128) so it has no hard absolute-position embedding cap the way RoBERTa does; 2048 is the library's own chosen operating ceiling for this checkpoint, not an architectural wall.",
+  "truncation_behavior_measured": {
+    "method": "Ran the official minicheck.MiniCheck(model_name='flan-t5-large').score() against both real fixtures with default chunk_size (library default = 500 words per chunk for flan-t5-large, sentence-boundary respecting via nltk sent_tokenize, whitespace-word-count-based splitting), and inspected the returned used_chunks to verify no content was silently dropped.",
+    "fixture_6860chars_1715tok": "Split into 3 chunks (char lengths 2812/3015/1034, sum 6861 vs original 6860 -- the +1 is a whitespace-join artifact, not lost/duplicated content). All content present. pred_label=1 (supported), max_support_prob=0.9448 (from chunk 1), per-chunk probs [0.945, 0.891, 0.701].",
+    "fixture_18000chars_4500tok": "Split into 3 chunks (char lengths 7266/6878/3904, sum 18048 vs original 18000 -- same whitespace-join artifact). All content present, stayed coherent, no windowing/dropping observed. pred_label=1 (supported), max_support_prob=0.9666 (from chunk 3), per-chunk probs [0.628, 0.244, 0.967]. IMPORTANT: this fixture is ~4500 tokens, which EXCEEDS the library's own max_model_len=2048 for flan-t5-large -- a naive single-shot (no internal chunking) call would have silently truncated via the tokenizer's max_length=2048/truncation=True in batch_tokenize. The library's own default chunking is empirically NECESSARY here, not just a nicety -- T5's lack of an absolute position ceiling does not save it from the library's chosen 2048-token operating limit.",
+    "conclusion": "Contrary to a 'T5 has no hard ceiling so it just handles long input directly' assumption, Flan-T5-Large is ALSO routed through the same internal chunk+max-aggregate scheme as RoBERTa-Large (just with a larger per-chunk word budget, 500 vs 400 tokens for RoBERTa). Both backbones rely on the library's internal splitter, not on their raw architectural capacity, to stay safe on this corpus's largest real documents."
+  },
+  "splitting_scheme": {
+    "needed": true,
+    "reason": "The 18000-char/4500-token stress fixture exceeds the library's flan-t5-large max_model_len=2048, so single-shot scoring would truncate. Chunking is required for the largest real corpus documents (p95=5843 chars/~1460 tokens is safely under 2048, but max=18000 chars/~4500 tokens is not).",
+    "source": "This is NOT a custom scheme we designed -- it is the official minicheck library's own built-in default for model_name='flan-t5-large', used automatically whenever score() is called without an explicit chunk_size override. We are adopting it as the frozen definition because it was empirically tested (see truncation_behavior_measured above) and already matches this repo's own existing veto precedent (api/grounding/support.go's max-over-sentence-scores aggregation in ChunkEntailmentScore/factScore).",
+    "window_size": "500 words per chunk (word-count based, NOT token-count based, for flan-t5-large specifically -- see minicheck/inference.py's chunks() function, which branches on model_name and uses len(sentence.split()) for flan-t5-large vs. real tokenizer counts for roberta/deberta)",
+    "overlap": 0,
+    "chunk_boundary_rule": "Chunks are built by accumulating whole sentences (nltk sent_tokenize_with_newlines, which also respects '\\n' block boundaries) until adding the next sentence would exceed the word budget, then starting a new chunk -- so chunks never split mid-sentence, only ever split at sentence/paragraph-block boundaries.",
+    "aggregation_rule": "max() over per-chunk support_prob (P(label=1)) across all chunks of a document, i.e. OR-style veto: the document supports the claim if ANY chunk does. Final pred_label = 1 if max_support_prob > 0.5.",
+    "tested": true,
+    "test_evidence": "Both fixtures scored successfully via the unmodified library default; used_chunks total chars reconciled against original doc length with zero loss (see truncation_behavior_measured)."
+  },
+  "measured_latency_ms": {
+    "hardware": "Apple M5 Pro, 64GB RAM, inference device confirmed via scorer.model.model.device == mps:0 (Apple GPU via PyTorch MPS backend, NOT CPU)",
+    "methodology": "5 warm calls per fixture via minicheck.MiniCheck.score(), first cold call discarded, batch_size=8 (irrelevant here since batch of 1 doc/claim pair), mean and stdev of wall-clock ms reported.",
+    "fixture_6860chars": {"mean_ms": 335.91, "stdev_ms": 2.87, "warm_calls_ms": [334.31, 333.80, 340.84, 334.60, 336.01]},
+    "fixture_18000chars": {"mean_ms": 1508.01, "stdev_ms": 23.97, "warm_calls_ms": [1529.95, 1536.33, 1493.46, 1481.03, 1499.27]}
+  },
+  "air_gap_confirmed": {
+    "confirmed": true,
+    "method": "Re-ran model load + score() for both fixtures with HF_HUB_OFFLINE=1 set (an env var that makes huggingface_hub raise instead of making any network request for anything not already fully cached), after weights were already cached from the initial download. Both load and both score calls succeeded with no errors and no network access, producing pred_label=1 for the roberta-large/6860-char case matching the earlier online run's numbers exactly (flan-t5-large offline check ran but only roberta-large's exact number was cross-checked against the earlier run in this pass -- flan-t5-large returned pred_label=1, max_support_prob=0.9448, consistent).",
+    "caveat": "This confirms no network call is needed for LOAD+SCORE once the HF cache is warm. It does not by itself prove the library source contains zero non-local network code paths anywhere (e.g. its optional OpenAI-based LLM judging path in minicheck/utils.py imports 'openai' as a dependency) -- but that code path is never invoked by MiniCheck(model_name='flan-t5-large').score(), which is the call this bake-off exercises."
+  }
+}

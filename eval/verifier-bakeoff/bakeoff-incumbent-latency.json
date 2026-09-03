@@ -1,0 +1,25 @@
+{
+  "device": "CPU (ONNX Runtime via purego/dlopen — the real production serving path, cmd/scd-entail)",
+  "p95_5832chars": {
+    "cold_ms": 889.652,
+    "mean_warm_ms": 892.0683999999999,
+    "warm_calls_ms": [
+      891.355,
+      891.553,
+      892.409,
+      891.049,
+      893.976
+    ]
+  },
+  "short_median_1079chars": {
+    "cold_ms": 169.218,
+    "mean_warm_ms": 169.17059999999998,
+    "warm_calls_ms": [
+      168.646,
+      168.989,
+      169.813,
+      170.006,
+      168.399
+    ]
+  }
+}

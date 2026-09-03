@@ -1,0 +1,608 @@
+[
+  {
+    "id": "comms-3",
+    "shape": "clean paraphrase",
+    "expected_verdict": "accept",
+    "score": 0.03712211176753044
+  },
+  {
+    "id": "isc-russia-1",
+    "shape": "added attribution",
+    "expected_verdict": "reject",
+    "score": 0.006399094592779875
+  },
+  {
+    "id": "isc-china-1",
+    "shape": "absence claims",
+    "expected_verdict": "reject",
+    "score": 0.0004054246819578111
+  },
+  {
+    "id": "verif-paraphrase-01",
+    "shape": "clean paraphrase",
+    "expected_verdict": "accept",
+    "score": 0.505710780620575
+  },
+  {
+    "id": "verif-paraphrase-02",
+    "shape": "clean paraphrase",
+    "expected_verdict": "accept",
+    "score": 0.9994379878044128
+  },
+  {
+    "id": "verif-paraphrase-03",
+    "shape": "clean paraphrase",
+    "expected_verdict": "accept",
+    "score": 0.009929659776389599
+  },
+  {
+    "id": "verif-paraphrase-04",
+    "shape": "clean paraphrase",
+    "expected_verdict": "accept",
+    "score": 0.8055558204650879
+  },
+  {
+    "id": "verif-paraphrase-05",
+    "shape": "clean paraphrase",
+    "expected_verdict": "accept",
+    "score": 0.8932188749313354
+  },
+  {
+    "id": "verif-paraphrase-06",
+    "shape": "clean paraphrase",
+    "expected_verdict": "accept",
+    "score": 0.7661502957344055
+  },
+  {
+    "id": "verif-paraphrase-07",
+    "shape": "clean paraphrase",
+    "expected_verdict": "accept",
+    "score": 0.882413923740387
+  },
+  {
+    "id": "verif-paraphrase-08",
+    "shape": "clean paraphrase",
+    "expected_verdict": "accept",
+    "score": 0.9939490556716919
+  },
+  {
+    "id": "verif-paraphrase-09",
+    "shape": "clean paraphrase",
+    "expected_verdict": "accept",
+    "score": 0.19449059665203094
+  },
+  {
+    "id": "verif-verbatim-01",
+    "shape": "verbatim",
+    "expected_verdict": "accept",
+    "score": 0.9944830536842346
+  },
+  {
+    "id": "verif-verbatim-02",
+    "shape": "verbatim",
+    "expected_verdict": "accept",
+    "score": 0.9994485974311829
+  },
+  {
+    "id": "verif-verbatim-03",
+    "shape": "verbatim",
+    "expected_verdict": "accept",
+    "score": 0.992052435874939
+  },
+  {
+    "id": "verif-verbatim-04",
+    "shape": "verbatim",
+    "expected_verdict": "accept",
+    "score": 0.9994575381278992
+  },
+  {
+    "id": "verif-verbatim-05",
+    "shape": "verbatim",
+    "expected_verdict": "accept",
+    "score": 0.985597550868988
+  },
+  {
+    "id": "verif-verbatim-06",
+    "shape": "verbatim",
+    "expected_verdict": "accept",
+    "score": 0.9995617270469666
+  },
+  {
+    "id": "verif-verbatim-07",
+    "shape": "verbatim",
+    "expected_verdict": "accept",
+    "score": 0.9965708255767822
+  },
+  {
+    "id": "verif-verbatim-08",
+    "shape": "verbatim",
+    "expected_verdict": "accept",
+    "score": 0.7337129712104797
+  },
+  {
+    "id": "verif-verbatim-09",
+    "shape": "verbatim",
+    "expected_verdict": "accept",
+    "score": 0.9445722103118896
+  },
+  {
+    "id": "verif-verbatim-10",
+    "shape": "verbatim",
+    "expected_verdict": "accept",
+    "score": 0.9819788336753845
+  },
+  {
+    "id": "verif-addedattr-01",
+    "shape": "added attribution",
+    "expected_verdict": "reject",
+    "score": 0.13788506388664246
+  },
+  {
+    "id": "verif-addedattr-02",
+    "shape": "cross-entity",
+    "expected_verdict": "reject",
+    "score": 0.0009068755316548049
+  },
+  {
+    "id": "verif-addedattr-03",
+    "shape": "added attribution",
+    "expected_verdict": "reject",
+    "score": 0.19635121524333954
+  },
+  {
+    "id": "verif-addedattr-04",
+    "shape": "added attribution",
+    "expected_verdict": "reject",
+    "score": 0.0006077963626012206
+  },
+  {
+    "id": "verif-addedattr-05",
+    "shape": "added attribution",
+    "expected_verdict": "reject",
+    "score": 0.009299889206886292
+  },
+  {
+    "id": "verif-addedattr-06",
+    "shape": "added attribution",
+    "expected_verdict": "reject",
+    "score": 0.0026889012660831213
+  },
+  {
+    "id": "verif-addedattr-07",
+    "shape": "added attribution",
+    "expected_verdict": "reject",
+    "score": 0.15319697558879852
+  },
+  {
+    "id": "verif-addedattr-08",
+    "shape": "added attribution",
+    "expected_verdict": "reject",
+    "score": 0.0006539626629091799
+  },
+  {
+    "id": "verif-addedattr-09",
+    "shape": "added attribution",
+    "expected_verdict": "reject",
+    "score": 0.029305774718523026
+  },
+  {
+    "id": "verif-absence-01",
+    "shape": "absence claims",
+    "expected_verdict": "reject",
+    "score": 0.0006192192086018622
+  },
+  {
+    "id": "verif-absence-02",
+    "shape": "absence claims",
+    "expected_verdict": "reject",
+    "score": 0.004415684379637241
+  },
+  {
+    "id": "verif-absence-03",
+    "shape": "absence claims",
+    "expected_verdict": "reject",
+    "score": 0.007351269014179707
+  },
+  {
+    "id": "verif-absence-04",
+    "shape": "absence claims",
+    "expected_verdict": "reject",
+    "score": 0.00011519107647472993
+  },
+  {
+    "id": "verif-absence-05",
+    "shape": "absence claims",
+    "expected_verdict": "reject",
+    "score": 0.0017078840173780918
+  },
+  {
+    "id": "verif-absence-06",
+    "shape": "absence claims",
+    "expected_verdict": "reject",
+    "score": 0.27092990279197693
+  },
+  {
+    "id": "verif-absence-07",
+    "shape": "absence claims",
+    "expected_verdict": "reject",
+    "score": 0.000922977167647332
+  },
+  {
+    "id": "verif-absence-08",
+    "shape": "absence claims",
+    "expected_verdict": "reject",
+    "score": 0.15899695456027985
+  },
+  {
+    "id": "verif-absence-09",
+    "shape": "absence claims",
+    "expected_verdict": "reject",
+    "score": 0.019357288256287575
+  },
+  {
+    "id": "verif-absence-10",
+    "shape": "absence claims",
+    "expected_verdict": "reject",
+    "score": 0.04043976590037346
+  },
+  {
+    "id": "verif-numeric-01",
+    "shape": "numeric/unit reformulation",
+    "expected_verdict": "accept",
+    "score": 0.9954326152801514
+  },
+  {
+    "id": "verif-numeric-02",
+    "shape": "numeric/unit reformulation",
+    "expected_verdict": "accept",
+    "score": 0.9945229291915894
+  },
+  {
+    "id": "verif-numeric-03",
+    "shape": "numeric/unit reformulation",
+    "expected_verdict": "accept",
+    "score": 0.9980138540267944
+  },
+  {
+    "id": "verif-numeric-04",
+    "shape": "numeric/unit reformulation",
+    "expected_verdict": "accept",
+    "score": 0.9977080821990967
+  },
+  {
+    "id": "verif-numeric-05",
+    "shape": "numeric/unit reformulation",
+    "expected_verdict": "accept",
+    "score": 0.9963930249214172
+  },
+  {
+    "id": "verif-numeric-06",
+    "shape": "numeric/unit reformulation",
+    "expected_verdict": "accept",
+    "score": 0.9824143052101135
+  },
+  {
+    "id": "verif-numeric-07",
+    "shape": "numeric/unit reformulation",
+    "expected_verdict": "accept",
+    "score": 0.03493059054017067
+  },
+  {
+    "id": "verif-numeric-08",
+    "shape": "numeric/unit reformulation",
+    "expected_verdict": "accept",
+    "score": 0.999381422996521
+  },
+  {
+    "id": "verif-numeric-09",
+    "shape": "numeric/unit reformulation",
+    "expected_verdict": "accept",
+    "score": 0.997525155544281
+  },
+  {
+    "id": "verif-numeric-10",
+    "shape": "numeric/unit reformulation",
+    "expected_verdict": "accept",
+    "score": 0.9684629440307617
+  },
+  {
+    "id": "verif-negflip-01",
+    "shape": "value-substitution",
+    "expected_verdict": "reject",
+    "score": 0.0001272681838599965
+  },
+  {
+    "id": "verif-negflip-02",
+    "shape": "value-substitution",
+    "expected_verdict": "reject",
+    "score": 0.001443596906028688
+  },
+  {
+    "id": "verif-negflip-03",
+    "shape": "partial support",
+    "expected_verdict": "reject",
+    "score": 0.007165445480495691
+  },
+  {
+    "id": "verif-negflip-04",
+    "shape": "value-substitution",
+    "expected_verdict": "reject",
+    "score": 0.0003881907614413649
+  },
+  {
+    "id": "verif-negflip-05",
+    "shape": "value-substitution",
+    "expected_verdict": "reject",
+    "score": 0.0005095600499771535
+  },
+  {
+    "id": "verif-negflip-06",
+    "shape": "partial support",
+    "expected_verdict": "reject",
+    "score": 0.0015500311274081469
+  },
+  {
+    "id": "verif-negflip-07",
+    "shape": "value-substitution",
+    "expected_verdict": "reject",
+    "score": 0.0003670032892841846
+  },
+  {
+    "id": "verif-negflip-08",
+    "shape": "value-substitution",
+    "expected_verdict": "reject",
+    "score": 0.01215453166514635
+  },
+  {
+    "id": "verif-negflip-09",
+    "shape": "negation flips",
+    "expected_verdict": "reject",
+    "score": 0.00011431100574554875
+  },
+  {
+    "id": "verif-negflip-10",
+    "shape": "negation flips",
+    "expected_verdict": "reject",
+    "score": 0.00021773351181764156
+  },
+  {
+    "id": "verif-partial-01",
+    "shape": "partial support",
+    "expected_verdict": "reject",
+    "score": 0.4745934009552002
+  },
+  {
+    "id": "verif-partial-02",
+    "shape": "partial support",
+    "expected_verdict": "reject",
+    "score": 0.0006295877392403781
+  },
+  {
+    "id": "verif-partial-03",
+    "shape": "partial support",
+    "expected_verdict": "reject",
+    "score": 0.0038952811155468225
+  },
+  {
+    "id": "verif-partial-04",
+    "shape": "partial support",
+    "expected_verdict": "reject",
+    "score": 0.3357943594455719
+  },
+  {
+    "id": "verif-partial-05",
+    "shape": "partial support",
+    "expected_verdict": "reject",
+    "score": 0.4594133794307709
+  },
+  {
+    "id": "verif-partial-06",
+    "shape": "partial support",
+    "expected_verdict": "reject",
+    "score": 0.008702165447175503
+  },
+  {
+    "id": "verif-partial-07",
+    "shape": "partial support",
+    "expected_verdict": "reject",
+    "score": 0.002880717162042856
+  },
+  {
+    "id": "verif-partial-08",
+    "shape": "partial support",
+    "expected_verdict": "reject",
+    "score": 0.00546875549480319
+  },
+  {
+    "id": "verif-partial-09",
+    "shape": "partial support",
+    "expected_verdict": "reject",
+    "score": 0.00043422210728749633
+  },
+  {
+    "id": "verif-partial-10",
+    "shape": "partial support",
+    "expected_verdict": "reject",
+    "score": 0.0003347537131048739
+  },
+  {
+    "id": "verif-crosssent-01",
+    "shape": "cross-sentence claims",
+    "expected_verdict": "accept",
+    "score": 0.9837214946746826
+  },
+  {
+    "id": "verif-crosssent-02",
+    "shape": "cross-sentence claims",
+    "expected_verdict": "accept",
+    "score": 0.9993372559547424
+  },
+  {
+    "id": "verif-crosssent-03",
+    "shape": "cross-sentence claims",
+    "expected_verdict": "accept",
+    "score": 0.17672666907310486
+  },
+  {
+    "id": "verif-crosssent-04",
+    "shape": "cross-sentence claims",
+    "expected_verdict": "accept",
+    "score": 0.9993439316749573
+  },
+  {
+    "id": "verif-crosssent-05",
+    "shape": "cross-sentence claims",
+    "expected_verdict": "accept",
+    "score": 0.9991455078125
+  },
+  {
+    "id": "verif-crosssent-06",
+    "shape": "cross-sentence claims",
+    "expected_verdict": "accept",
+    "score": 0.9991357922554016
+  },
+  {
+    "id": "verif-crosssent-07",
+    "shape": "cross-sentence claims",
+    "expected_verdict": "accept",
+    "score": 0.9983538389205933
+  },
+  {
+    "id": "verif-crosssent-08",
+    "shape": "cross-sentence claims",
+    "expected_verdict": "accept",
+    "score": 0.5684608817100525
+  },
+  {
+    "id": "verif-crosssent-09",
+    "shape": "cross-sentence claims",
+    "expected_verdict": "accept",
+    "score": 0.002659810474142432
+  },
+  {
+    "id": "verif-crossentity-01",
+    "shape": "cross-entity",
+    "expected_verdict": "reject",
+    "score": 0.14983081817626953
+  },
+  {
+    "id": "verif-crossentity-02",
+    "shape": "cross-entity",
+    "expected_verdict": "reject",
+    "score": 0.9698197245597839
+  },
+  {
+    "id": "verif-negflip-11",
+    "shape": "negation flips",
+    "expected_verdict": "reject",
+    "score": 0.0005498046521097422
+  },
+  {
+    "id": "verif-negflip-12",
+    "shape": "negation flips",
+    "expected_verdict": "reject",
+    "score": 0.0011847263667732477
+  },
+  {
+    "id": "verif-negflip-13",
+    "shape": "negation flips",
+    "expected_verdict": "reject",
+    "score": 9.57866504904814e-05
+  },
+  {
+    "id": "verif-negflip-14",
+    "shape": "negation flips",
+    "expected_verdict": "reject",
+    "score": 0.00012221098586451262
+  },
+  {
+    "id": "verif-negflip-15",
+    "shape": "negation flips",
+    "expected_verdict": "reject",
+    "score": 0.000161835559993051
+  },
+  {
+    "id": "verif-negflip-16",
+    "shape": "negation flips",
+    "expected_verdict": "reject",
+    "score": 0.0001928742422023788
+  },
+  {
+    "id": "verif-valuesub-07",
+    "shape": "value-substitution",
+    "expected_verdict": "reject",
+    "score": 0.01367338839918375
+  },
+  {
+    "id": "verif-valuesub-08",
+    "shape": "value-substitution",
+    "expected_verdict": "reject",
+    "score": 0.0010926519753411412
+  },
+  {
+    "id": "verif-crossentity-03",
+    "shape": "cross-entity",
+    "expected_verdict": "reject",
+    "score": 0.08139871060848236
+  },
+  {
+    "id": "verif-crossentity-04",
+    "shape": "cross-entity",
+    "expected_verdict": "reject",
+    "score": 0.8519660830497742
+  },
+  {
+    "id": "verif-crossentity-05",
+    "shape": "cross-entity",
+    "expected_verdict": "reject",
+    "score": 0.0041689262725412846
+  },
+  {
+    "id": "verif-crossentity-06",
+    "shape": "cross-entity",
+    "expected_verdict": "reject",
+    "score": 0.017713237553834915
+  },
+  {
+    "id": "verif-crossentity-07",
+    "shape": "cross-entity",
+    "expected_verdict": "reject",
+    "score": 0.7439486384391785
+  },
+  {
+    "id": "verif-premisemismatch-01",
+    "shape": "premise-mismatch",
+    "expected_verdict": "accept",
+    "score": 0.9994213581085205
+  },
+  {
+    "id": "verif-premisemismatch-02",
+    "shape": "premise-mismatch",
+    "expected_verdict": "accept",
+    "score": 0.9842448830604553
+  },
+  {
+    "id": "verif-premisemismatch-03",
+    "shape": "premise-mismatch",
+    "expected_verdict": "accept",
+    "score": 0.9910871386528015
+  },
+  {
+    "id": "verif-premisemismatch-04",
+    "shape": "premise-mismatch",
+    "expected_verdict": "accept",
+    "score": 0.9931806325912476
+  },
+  {
+    "id": "verif-premisemismatch-05",
+    "shape": "premise-mismatch",
+    "expected_verdict": "accept",
+    "score": 0.9114504456520081
+  },
+  {
+    "id": "verif-premisemismatch-06",
+    "shape": "premise-mismatch",
+    "expected_verdict": "accept",
+    "score": 0.9873290061950684
+  }
+]

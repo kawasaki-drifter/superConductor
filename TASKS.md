@@ -6261,8 +6261,25 @@ safe — it fires real outbound HTTPS attempts unless `HF_HUB_OFFLINE=1`/`TRANSF
 set explicitly; must be set if this candidate ships. Latency measured but on an inconsistent basis
 (MiniCheck ran on MPS/Apple GPU, HHEM and AlignScore on CPU only — this appliance's real serving
 architecture is CPU/ONNX-first, so these numbers are indicative, not a like-for-like comparison; Step
-2a needs to resolve this before latency factors into the winner decision). **Next: Step 2a's actual
-offline accuracy bake-off against the 101-case verifier set — not started.**
+2a needs to resolve this before latency factors into the winner decision).
+
+**Step 2a DONE, 2026-09-03 (full table and analysis: `eval/verifier-bakeoff/BAKEOFF-RESULTS.md`).**
+CPU-only decision-grade latency measured for all five (incumbent's is the REAL production path,
+`cmd/scd-entail` via ONNX/purego, not a re-implementation). Claims-per-answer measured from live Step 1
+logs on 80 real gold questions: flat 1.0 (mean/median/p95/max all 1.0) — corrects Step 0's own
+sentence-count proxy (1.38 mean). Wall-clock projection (claims × 16 admitted chunks × ms/claim) also
+corrects Step 0's stale incumbent estimate (349ms/question) to the real measured figure
+(2.7–14.3s/question) — an 8-40x correction, recorded honestly rather than left standing. **Under
+decision rule 2b applied strictly, AlignScore-large is the only candidate with zero reject-shape
+regressions** (best overall balanced accuracy 90.65% vs incumbent 73.99%, beats both mandatory shapes)
+— **but it does NOT flip `comms-3`, the seed case that originally justified the swap.**
+MiniCheck-RoBERTa-Large is the ONLY candidate that fixes `comms-3` (score 0.264, only one to cross any
+sensible threshold), at near-zero latency cost, but regresses `absence claims` 100%→82% (2/11 cases
+that used to correctly refuse would now be wrongly certified) — a real violation of "must not lose
+ground on the reject shapes," on the exact shape built to catch the docs/00 IMMUTABLE-violation
+mechanism. HHEM-2.1-Open and MiniCheck-Flan-T5-Large both fail 2b outright (severe regressions on
+negation-flips and/or absence-claims). **This tension (strict-rule winner vs. seed-case-fixing winner)
+is reported at the checkpoint, not resolved unilaterally — Dave's call before Step 3 wires anything.**
 
 ### Phase 2 — cross-entity fix (attribution/referent-awareness)
 

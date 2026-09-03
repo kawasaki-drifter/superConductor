@@ -352,6 +352,45 @@ func WholeChunkEntailmentScoreWithFallback(primary, fallback, claim string) (sco
 	return score, true
 }
 
+// WholeChunkBacksClaim mirrors ChunkBacksClaim's own relationship to ChunkEntailmentScore
+// (ChunkBacksClaim(t,c) == ChunkEntailmentScore(t,c) >= Threshold, this file's own documented
+// equivalence) for the single-call path: WholeChunkBacksClaim(t,c) == WholeChunkEntailmentScore(t,c)
+// >= Threshold. Required so that services/agent/backing.go's stage-2 citation-survival check
+// (keptCitations -> backs -> ChunkBacksClaimWithFallback today) can be given the SAME single-call
+// treatment as attributeByArgmax's stage-1 scoring call — 24RETR-P4 Phase 1, 2026-09-03 unblock
+// directive, found necessary when stage 1 certified `measured` and stage 2, still calling the
+// per-sentence-decomposed boolean path against the SAME challenger entailer, silently disagreed and
+// downgraded the claim back to `ungrounded` on the majority of stage-1 certifications in the first
+// production run (207 of 350, measured directly from that run's logs) — an internal inconsistency,
+// not a real accuracy finding about the candidate, and not what "one change, one measurement" was
+// supposed to produce. Both stages must ask the SAME question the SAME way for a challenger's
+// production numbers to mean anything.
+func WholeChunkBacksClaim(chunkText, claim string) bool {
+	return defaultVeto.WholeChunkEntailmentScore(context.Background(), chunkText, claim) >= defaultVeto.Threshold
+}
+
+// WholeChunkBacksClaimTruncated mirrors ChunkBacksClaimTruncated exactly, for the single-call path.
+func WholeChunkBacksClaimTruncated(chunkText, claim string) (backed, truncated bool) {
+	ctx, tracker := withTruncationTracker(context.Background())
+	score := defaultVeto.WholeChunkEntailmentScore(ctx, chunkText, claim)
+	backed = score >= defaultVeto.Threshold
+	tracker.mu.Lock()
+	truncated = tracker.hit
+	tracker.mu.Unlock()
+	return backed, truncated
+}
+
+// WholeChunkBacksClaimWithFallback mirrors ChunkBacksClaimWithFallback exactly, for the single-call
+// path — same truncation-retry shape, same fallback semantics.
+func WholeChunkBacksClaimWithFallback(primary, fallback, claim string) (backed, usedFallback bool) {
+	backed, truncated := WholeChunkBacksClaimTruncated(primary, claim)
+	if !truncated || fallback == "" || fallback == primary {
+		return backed, false
+	}
+	backed, _ = WholeChunkBacksClaimTruncated(fallback, claim)
+	return backed, true
+}
+
 // Veto is the product-side veto, holding the injected Entailer and the calibrated threshold.
 type Veto struct {
 	Entailer  Entailer

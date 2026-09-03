@@ -1,6 +1,8 @@
 package agent
 
 import (
+	"os"
+
 	"superconductor/api/envelope"
 	"superconductor/api/grounding"
 )
@@ -132,7 +134,18 @@ func (b backing) backs(id, claim string) (backed, usedFallback bool) {
 	if v, hit := b.memo[backingKey{premise: bt.Primary, claim: claim}]; hit {
 		return v.backed, v.usedFallback
 	}
-	backed, usedFallback = grounding.ChunkBacksClaimWithFallback(bt.Primary, bt.Fallback, claim)
+	// 24RETR-P4 Phase 1, 2026-09-03 unblock directive: stage 2 (this function) must ask the challenger
+	// entailer the SAME single-call-per-chunk question stage 1 (cmd/scd/attribute.go's
+	// attributeByArgmax) does — the two are one shared veto, not two independent opinions, and a
+	// challenger evaluated one way by stage 1 and another way by stage 2 silently disagrees with
+	// itself (measured: 207 of 350 stage-1 `measured` certifications downgraded here on the first
+	// production run, before this branch existed). Same env var attributeByArgmax and activateEntail
+	// already check; unset in every existing configuration, so the line below is unchanged then.
+	backsClaim := grounding.ChunkBacksClaimWithFallback
+	if os.Getenv("SC_ENTAIL_CHALLENGER_BIN") != "" {
+		backsClaim = grounding.WholeChunkBacksClaimWithFallback
+	}
+	backed, usedFallback = backsClaim(bt.Primary, bt.Fallback, claim)
 	b.memo[backingKey{premise: bt.Primary, claim: claim}] = backVerdict{backed: backed, usedFallback: usedFallback}
 	if usedFallback {
 		b.memo[backingKey{premise: bt.Fallback, claim: claim}] = backVerdict{backed: backed}

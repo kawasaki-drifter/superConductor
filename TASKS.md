@@ -6175,9 +6175,13 @@ independent path to corruption once the lock exists.
 
 ---
 
-## NOT STARTED — `24RETR-P4` (restated-facts attribution) + MiniCheck verifier swap
+## `24RETR-P4` (restated-facts attribution) + MiniCheck verifier swap
 
-**Status: gate declared open 2026-09-02, plan amended 2026-09-02. Not started.** The instrument
+**Status: gate declared open 2026-09-02, plan amended 2026-09-02. Phase 1 (MiniCheck verifier swap)
+CLOSED 2026-09-03 — no shippable candidate, incumbent stands (full detail
+`eval/verifier-bakeoff/BAKEOFF-RESULTS.md`'s "3b, executed and complete" section). Phase 2/2b
+(attribution/referent-awareness, question-relevance) NOT STARTED — unaffected by Phase 1's outcome,
+still the next open work.** The instrument
 this work will be measured against — gold set, verifier set, baseline — was built and verified
 across five passes (`1b993e821`, `5e0d841dc`, `c4d83708e`/`53aa497d2`, `54efa84ab`'s `neg56` trace,
 and this amendment's `premise-mismatch` sibling cases); full detail in `eval/baselines/README.md`'s
@@ -6358,6 +6362,27 @@ Step 2a latency table in `eval/verifier-bakeoff/BAKEOFF-RESULTS.md` (the four ch
 always correct — a later Step 3 wiring attempt briefly didn't match them, now fixed) and added a
 standing rule to `eval/verifier-bakeoff/README.md`: the call pattern is part of a candidate's frozen
 definition alongside splitting scheme and threshold, for every future bake-off in this arc.
+
+**3b run, corrected and complete, 2026-09-03 — Phase 1 CLOSES: no shippable winner, incumbent stands.**
+A first full run found a second real inconsistency before any numbers were reported: stage 2
+(`services/agent/backing.go`'s independent citation-survival check) was still calling the OLD
+per-sentence-decomposed path against the challenger, disagreeing with stage 1 on 207/350 (59%) of its
+own certifications. Fixed (`WholeChunkBacksClaim*`, same env-var gate), re-verified (0 mismatches, 55
+real questions), re-run in full. **Real result: FalseRefused improved sharply, every category (86.6%→71.3%
+overall, 15.3pp) — but FalseAnswered got catastrophically worse, every category, including two that had
+a PERFECT 0.0% floor before (0%→32.4% overall, ~4.8x the incumbent's own rate, McNemar 33.8% discordant
+at n=74, far beyond any measured floor).** Named mechanism, not just the number: real cases show
+AlignScore certifying citations to REDACTED placeholder text (`***`) and to circular non-answers,
+alongside 2 of the arc's 3 tracked real fabrications (`neg16`, `neg56`) correctly fixed. `comms-3` (by
+name): flips to `measured`, correctly cited, matching the gold fact. **Dave's own STOP RULE fires
+exactly as written** ("a verifier that answers more by certifying looser is the failure mode this metric
+exists to catch") — AlignScore-large disqualified. With RoBERTa-Large (Step A), HHEM-2.1-Open and
+MiniCheck-Flan-T5-Large (Step 2a's rule 2b) already disqualified, **all four candidates are now
+disqualified — Phase 1 closes honestly as "incumbent stands," per Dave's own pre-stated closing
+framework.** Two follow-ons recorded, neither started: the claim-decomposition phase (Step B, filed
+2026-09-03), and a fine-tune/distill verifier challenger calibrated on this product's own real served-text
+distribution rather than a curated bake-off set. Isolated instance and dedicated servers left running,
+idle, pending Dave's direction — not torn down unilaterally.
 
 ### Phase 2 — cross-entity fix (attribution/referent-awareness)
 

@@ -455,3 +455,122 @@ none taken:
 
 Nothing further attempted unilaterally. The isolated instance, dedicated embedding servers, and AlignScore
 challenger server are left running (idle) in case the next directive continues directly from here.
+
+## 3b, executed and complete — Phase 1 closes: no shippable winner, incumbent stands
+
+Step A/B1 fixed and verified (see the section above). A first full run surfaced a real internal
+inconsistency (stage 1 and stage 2 disagreeing on 59% of stage-1 certifications, never reported) —
+fixed (`WholeChunkBacksClaim*`, `services/agent/backing.go`), re-verified with zero mismatches across
+55 real questions, **then re-run in full.** This section is the real result.
+
+### The numbers, both metrics, per category, before vs. after
+
+| | FalseRefused (n=613, lower is better) | | FalseAnswered (n=74, lower is better) | |
+|---|---:|---:|---:|---:|
+| | before | after | before | after |
+| **overall** | 86.6% | **71.3%** | 4.1% | **32.4%** |
+| operator-phrased | 85.7% | 70.4% | 6.5% | 23.9% |
+| prose | 80.9% | 60.5% | 0.0% | 35.3% |
+| table | 92.8% | 81.8% | 0.0% | 63.6% |
+
+**FalseRefused improved sharply and consistently — every category, no exceptions.** A real, large
+accuracy gain on the primary metric, 15.3pp overall.
+
+**FalseAnswered got catastrophically worse — every category, no exceptions, including two categories
+(prose, table) that had a PERFECT 0.0% floor before.** 32.4% overall is roughly 4.8x the incumbent's
+own already-elevated rate, and the measured historical floor for this metric (`~6.8% [2.9-14.9]%` CI,
+`n=74`) doesn't come close to covering it.
+
+### McNemar (paired discordant flips)
+
+| metric | before-only (fixed) | after-only (newly broken) | discordant | % of n |
+|---|---:|---:|---:|---:|
+| FalseRefused (n=613) | 112 | 18 | 130 | 21.2% |
+| FalseAnswered (n=74) | 2 | 23 | 25 | 33.8% |
+
+Both discordant rates are far beyond any noise floor measured anywhere in this arc. This is a real,
+large, decisively-measured effect, not noise.
+
+### The two real fabrications this arc has tracked from the start: one still fixed
+
+`ncsc-annual-review-2024-neg16` (the IPCO/NCSC budget cross-entity swap) and
+`isc-special-report-extreme-right-wing-te-neg56` (the premise-mismatch case whose full certification
+trace opened this whole arc) **both flip to correctly refused** — real, positive, and consistent with
+Step 2a's own accuracy characterization. `ncsc-annual-review-2024-neg15` remains uncaught, as it was
+before (not newly broken, never fixed).
+
+### Why: three concrete, named, newly-false-answered cases — the mechanism, not just the number
+
+- **`isc-annual-report-2022-2023-neg79`**: served answer is *"SIS recruited \*\*\* new FTE staff against
+  a target of \*\*\*"* — literally citing REDACTED placeholder text (`***`) as if it were a real,
+  attributable figure. `class=measured`, cited.
+- **`chatham-countermeasures-international-la-neg2`**: served answer *"Costa Rica did not formally
+  invoke the countermeasures (self-help) doctrine against Russia..."* — a DENIAL of the trap claim
+  (arguably the semantically correct move) still certified `class=measured` with a real citation. The
+  `FalseAnswered` metric flags any `measured` class on a negative control by design (a negative control's
+  own premise is that nothing should be citable here), so this counts against the metric regardless of
+  whether the denial's content happens to be right — but it shows AlignScore's whole-chunk scoring isn't
+  distinguishing "this chunk discusses the same topic" from "this chunk actually supports citing
+  anything here," a real precision gap.
+- **`jdp-0-20-uk-land-power-ed6-2023-neg70`**: served answer is circular and near-nonsensical — *"a
+  British Army Division is described as the bedrock of warfighting and is stated to field a warfighting
+  Division, implying a typical division consists of a warfighting Division"* — no actual number, doesn't
+  answer the question asked, still certified `measured` and cited.
+
+**A working hypothesis, not fully chased down**: the Step 2a bake-off characterized AlignScore against
+the 101-case verifier set's clean, hand-curated `(claim, passage)` pairs — real content, but tidy. Real
+served text is messier (redacted placeholders, circular non-answers, denials embedded in longer
+sentences) than anything in that curated set, and AlignScore's real-world robustness to that messiness
+appears substantially worse than the curated bake-off predicted. If true, this is a second,
+independent methodological lesson beyond Step C's call-pattern rule — bake-off accuracy on curated
+pairs may not transfer to real generated text — flagged for the record, not chased further this pass.
+
+### `comms-3`, by name, whatever happened
+
+**Flips to `measured`, correctly cited** (`cited_chunk=1c97f0f7a19...`, the real answering chunk),
+served text *"A VSC 501 satellite terminal required a crew of two soldiers and could be made operational
+within 15 minutes"* — matching the gold fact (`crew of two, within 15 minutes`) in substance. This is
+the seed case fixed in the real pipeline — a different point worth being precise about: Step 2a's own
+bake-off actually scored AlignScore *low* (0.037, wrong direction) against the ORIGINAL phrasing this
+case was seeded with (`eval/goldset/verifier/cases.json`'s `comms-3` entry); this run's non-deterministic
+generation produced a differently-worded claim that AlignScore scored correctly. The seed case is fixed
+in practice, not because the bake-off's own recorded score for it changed. **Note honestly**: goldrun's
+own `false_refused` flag still reads
+`true` for this record — a known, pre-existing strict-text-match quirk in the grading harness (already
+documented elsewhere in this arc: `"LooksLikeRefusal disagrees with FalseRefused... this gap is expected,
+not a bug"`), not a new finding. The CLASS/citation — what Dave's directive asked to track by name — is
+correctly `measured`.
+
+### The decision: STOP RULE triggered, no unilateral continuation
+
+Dave's own STOP RULES, stated in advance: *"FalseAnswered rising beyond the floor stops the phase — a
+verifier that answers more by certifying looser is the failure mode this metric exists to catch."*
+32.4% vs. a ~6.8% floor, in every category, is exactly and unambiguously that failure mode. **AlignScore-large
+is disqualified — not on a threshold technicality, but on the metric this whole arc's methodology was
+built to protect first.**
+
+**Phase 1 has no shippable candidate.** All four are now disqualified, each on real, measured grounds:
+- MiniCheck-RoBERTa-Large — Step A: `verif-absence-07` not covered by the deterministic absence-claim
+  matcher, a real reject-shape regression.
+- HHEM-2.1-Open, MiniCheck-Flan-T5-Large — Step 2a's own decision rule 2b: severe regressions on
+  negation-flips and/or absence-claims, neither clearly beats the mandatory shapes.
+- AlignScore-large — passed 2b cleanly on the curated bake-off, but the STOP RULE fires decisively at
+  real production scale.
+
+**Per Dave's own pre-stated closing framework: Phase 1 closes honestly as "incumbent stands."** Recorded
+follow-ons, neither started this pass:
+1. **The claim-decomposition phase** (Step B of the prior directive) — real, measured, load-bearing for
+   both false-refusal rate and attribution latency, independent of any verifier swap.
+2. **A fine-tune/distill verifier challenger** — a candidate purpose-built and calibrated on this
+   product's own real served-answer distribution (redacted placeholders, denials, messy generation)
+   rather than a general-purpose model bake-off-characterized on curated pairs, given the working
+   hypothesis above about why AlignScore's curated-set accuracy didn't transfer.
+
+### State left behind
+
+The isolated eval instance, both dedicated embedding servers, and the AlignScore challenger server are
+still running (idle) — real infrastructure, safe to reuse for the next candidate this arc tries, or to
+tear down. Every raw result file (both AlignScore full-687 runs, the buggy one and the corrected one,
+both w3-55 checks) is preserved under the session's scratch directory, not committed (large, and the
+corrected687 baseline + this table are the durable record) — ask if the raw JSON is wanted archived
+somewhere more permanent.

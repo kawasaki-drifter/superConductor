@@ -340,3 +340,105 @@ outside this session's own scope to change safely:
 **Nothing has been wired into the live app. No before/after numbers exist yet for AlignScore-large.** The
 infrastructure to produce them the moment corpus access is resolved is built, committed, and verified —
 this is a real, bounded, precisely-scoped blocker, not a stall.
+
+## Unblock directive, 2026-09-03 — Steps 0-2 resolved cleanly, Step 3 hits a NEW, more severe blocker
+
+### Step 0 — ingest-history trace: answered, with evidence
+
+**Option (b), isolated-instance config gap — but not the one first suspected.** The corpus this session
+had been using for fixtures and ingest attempts, `/private/tmp/corpus-text/*.txt`, is **not** the Docling
+extraction the real product pipeline (and, almost certainly, the `corrected687` baseline) was built from.
+Direct evidence: every one of its 71 files contains literal form-feed (`\x0c`) page-break characters and
+**zero** markdown headers (`grep -c "^#"` = 0 on every file checked) — the signature of a raw
+`pdftotext`-class extraction, not Docling's structured markdown output (which never emits `\x0c` and
+always emits `#`-heading hierarchy). The two documents that failed ingestion contained Table-of-Contents
+pages: dense runs of dot-leader characters (`.....`) that tokenize far denser than either prose or the
+markdown tables the existing `_CHUNK_CHAR_LIMIT=4500` safety margin (`ingestion/ingest.py:169-187`,
+24INGEST-P1, 2026-08-23) was calibrated against — 3 of 43,332 real chunks (0.007%) exceeded the live
+Ollama embedding server's 2048-token batch ceiling, confirmed by directly re-embedding every chunk the
+corpus produces against the real server and catching failures (not inferred from character counts).
+**This is not "something changed"** (Ollama app version unchanged since before the 24INGEST-P1 finding,
+confirmed via `Info.plist`/`mdls`) and it is **not silent truncation in the live ingest path** (no
+evidence the real Docling-based path was ever exercised with this artifact corpus at all).
+
+**What the eval ingest needed to match, and does:** re-ran ingestion through the REAL Docling pipeline
+(`SCD_PYTHON` pointed at `/opt/homebrew/var/sc-docling/venv/bin/python3.11`, `SC_DOCLING_ARTIFACTS` set)
+against the raw PDFs (`/private/tmp/corpus-flat/`, all 71) via the dedicated embedding path (Step 1).
+**Result: 71/71 documents, zero embed failures, 45,109 chunks / 9,222 distinct parent sections** —
+matching, chunk-for-chunk and parent-for-parent, the exact counts independently measured from the live
+mission's own corpus earlier this session. Strong evidence this is a faithful reproduction of the
+`corrected687` baseline's real corpus, not a coincidence.
+
+### Step 1 — dedicated eval embedding server: built, live Ollama untouched
+
+A second `llama-server` (the same binary Ollama itself bundles) launched directly against the resident
+`nomic-embed-text` GGUF blob, on its own port (39482), with explicit headroom: `-c 16384 -b 16384 -ub
+16384` (8x the live server's 2048 ceiling). **The live Ollama instance (port 11434) and every model
+config on it were never touched, reconfigured, or restarted** — confirmed by re-checking its running
+process afterward, unchanged. A small local shim (`/api/embeddings` → llama-server's native
+`/embedding`, translating Ollama's request/response shape) runs on port 39483 so `ingestion/embed.py`
+needs zero code changes to point at the dedicated path via `SC_OLLAMA_ENDPOINT`. Verified against the
+three largest real chunks in the corpus (4512/4500/4500 chars) before committing to the full ingest, per
+the directive — all three embed cleanly.
+
+### Step 2 — eval ingest + comparability check: PASSED
+
+Docling ingest: see Step 0. Isolated `scd` instance stood up on its own run-dir and port (never the live
+app's paths), `SC_LOADOUT` pointing at the same real signed loadout (read-only reuse — reasoning-model
+routing, rerank), real entail specialist active. **Comparability check**: ran the frozen
+`eval/goldset/sample-w3-55.json` (55 questions) against this instance, compared per-question
+`FalseRefused` against the same 55 IDs' results in the committed `corrected687` baseline (the current,
+corrected, authoritative baseline — not the stale pre-correction 2026-08-30 w3-sample run). **Result: 3
+of 55 questions (5.5%) discordant, all in the improving direction (was false-refused, now correctly
+measured)** — comfortably under the historically-established noise floor for this exact sample (5/55 =
+9%, measured identical-config-run-twice, `eval/baselines/README.md:399`). **Passes cleanly: this
+instance is measuring the same system.** Licensed reusing the existing committed `corrected687` baseline
+as the "before" arm rather than re-running a redundant multi-hour control pass.
+
+### Step 3 — wire and measure: a NEW, more severe blocker, measured directly
+
+Restarted the isolated instance with `SC_ENTAIL_CHALLENGER_*` pointing at the AlignScore server (Step C's
+already-built, already-verified wiring). Smoke-tested with one real question before committing to the
+full run, per the same discipline Step 1 used. **The smoke test itself is the finding**: attribution for
+ONE claim (`chatham-countermeasures-1`, one admitted-chunk scan across the same 16 chunks every question
+scans) took **8.5-9 minutes**, measured twice independently (two separate requests, funnel-instrument to
+verifier-trace timestamps: 14:54:32→15:03:02 and 14:55:37→15:04:16, both ~8.6 minutes). **A full 687-
+question run at this rate would take roughly 100 hours (~4.2 days) — not feasible to run to completion.**
+
+**Root cause, consistent with Step 0's original checkpoint math, not a new mystery:** `ChunkEntailmentScore`
+(`api/grounding/support.go`) calls the wired `Entailer.Entails()` once per SENTENCE within each admitted
+chunk (via `splitSentences`), not once per whole chunk — `sentenceContradicts` and `sentenceScore` each
+make their own call. Step 0's very first checkpoint report (2026-09-02) already computed this fan-out:
+"16 chunks × ~15.4 sentences/chunk × 2 calls/sentence ≈ 492-640 Entailer calls per claim" — the incumbent
+absorbs that volume invisibly because each ONNX/purego call is ~1-2ms native; AlignScore's calls are a
+Python HTTP round-trip into a real model forward pass, measured in this session's Step 2a bake-off at
+354-1936ms **per whole-passage call**. At ~500 calls/claim and even a modest few-hundred-ms per
+short-sentence call, the arithmetic lands almost exactly on the observed ~8.5 minutes.
+
+**A correction owed to this file's own Step 2a section, found while diagnosing this**: the "ms/claim"
+latency table there measured each candidate with ONE call against a WHOLE passage (matching how the
+Step 2a accuracy bake-off itself scored the 101 verifier cases) — not through `ChunkEntailmentScore`'s
+real per-sentence decomposition. That comparison is valid for the accuracy bake-off (which never went
+through the real pipeline's sentence loop) but the wall-clock PROJECTION table built from those same
+numbers (claims × 16 chunks × ms/claim) silently assumed one call per chunk, undercounting the real
+production call volume for every candidate by roughly the same ~10-20x sentence-count multiplier — worse
+for slow-per-call candidates (AlignScore, HHEM at large sizes) than fast ones (native ONNX), but a real
+gap in all four projections, not only AlignScore's. Flagged here rather than left standing silently
+uncorrected a second time.
+
+**This blocks Step 3 as literally specified — a decision point, not resolved unilaterally.** Real options,
+none taken:
+1. **Run a much smaller before/after sample** at the true measured rate (~8.6 min/question) — even the
+   55-question w3-55 sample would take ~7.9 hours; the frozen 330 would take ~47 hours. A real,
+   statistically-weaker but genuinely measurable option, sized to whatever wall-clock budget is
+   acceptable.
+2. **Reduce the real call volume** — e.g. an adapter-side change so repeated (chunk, claim) sentence-level
+   calls collapse to fewer real AlignScore invocations, or scoring the whole chunk once (closer to how
+   Step 2a's own accuracy numbers were produced) instead of per-sentence. Either changes what "one
+   change, one measurement" is measuring — a real design decision, not a mechanical fix, and not taken
+   without sign-off.
+3. **Accept the multi-day wall-clock cost** and run the full 687-question set to completion regardless,
+   as a long-running background job with no further intervention.
+
+Nothing further attempted unilaterally. The isolated instance, dedicated embedding servers, and AlignScore
+challenger server are left running (idle) in case the next directive continues directly from here.

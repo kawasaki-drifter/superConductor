@@ -6312,6 +6312,32 @@ safe additive workaround attempted (new Ollama model tag, does not honour `num_b
 version) and abandoned rather than touching the live server's config. Three real options recorded for
 Dave's decision in the README; none taken unilaterally.
 
+**Unblock directive 2026-09-03: Steps 0-2 resolved cleanly, Step 3 hit a NEW, more severe blocker (full
+detail `eval/verifier-bakeoff/BAKEOFF-RESULTS.md`'s "Unblock directive" section).** Step 0: the corpus
+this session had been using, `/private/tmp/corpus-text/*.txt`, was NOT the Docling extraction the real
+pipeline produces (form-feed characters, zero markdown headers — a raw pdftotext-class dump); the 3
+failing chunks were Table-of-Contents dot-leader blocks, denser than anything the existing
+`_CHUNK_CHAR_LIMIT=4500` margin was calibrated against. Re-ran through the REAL Docling pipeline against
+raw PDFs: **71/71 documents, zero failures, 45,109 chunks / 9,222 parent sections — exact match to
+counts independently measured from the live mission earlier this session.** Step 1: dedicated
+`llama-server` on its own port (`-c/-b/-ub 16384`) plus a small Ollama-API-compatible shim, live Ollama
+completely untouched, verified against the 3 largest real chunks before the full ingest. Step 2: eval
+ingest clean; w3-55 comparability check **PASSED** (3/55 flips = 5.5%, under the established 9% noise
+floor) — licensed reusing the existing `corrected687` baseline as the "before" arm.
+
+**Step 3 hit a new, more severe blocker, measured directly, not guessed:** attribution for ONE claim
+through the real wired AlignScore challenger took **8.5-9 minutes** (measured twice, consistent) — a
+full 687-question run would take **~4.2 days**. Root cause: `ChunkEntailmentScore` calls the Entailer
+once per SENTENCE per admitted chunk (Step 0's original checkpoint math: ~492-640 calls/claim), which
+the incumbent absorbs invisibly (native ONNX, ~1-2ms/call) but AlignScore pays as a real Python model
+forward pass per call. **Correction owed to Step 2a's own report**: its wall-clock projection table
+(claims × 16 chunks × ms/claim) used whole-passage single-call timings, silently undercounting real
+production call volume for ALL FOUR candidates by the same sentence-count multiplier — worse for slow
+candidates, but a real gap in every projection, not only AlignScore's. Three options recorded (smaller
+sample at true rate; reduce call volume via an adapter/architecture change, a real design decision;
+accept the multi-day cost) — none taken unilaterally. Isolated instance and both dedicated servers left
+running, idle, for the next directive to continue from.
+
 ### Phase 2 — cross-entity fix (attribution/referent-awareness)
 
 Targets `attributeByArgmax`'s missing "is this the RIGHT referent, not just A sufficient one" check

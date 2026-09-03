@@ -78,7 +78,7 @@ import (
 // SEPARATE, competing generative assertion had already picked over. After W1 there IS no competing
 // generative assertion — argmax-over-NLI is the ONE attribution mechanism, asked identically whether
 // the answer turn self-cited or not, so there is nothing here to "fall back" to instead of.
-func (e *verbEngine) attribute(ctx context.Context, model agent.Model, proposed []proposedClaim, admitted []knowledge.Chunk, contextText string) []proposedClaim {
+func (e *verbEngine) attribute(ctx context.Context, model agent.Model, proposed []proposedClaim, admitted []knowledge.Chunk, contextText, question string) []proposedClaim {
 	if len(admitted) == 0 {
 		return proposed
 	}
@@ -87,7 +87,7 @@ func (e *verbEngine) attribute(ctx context.Context, model agent.Model, proposed 
 		if strings.TrimSpace(c.Text) == "" {
 			continue // nothing to attribute
 		}
-		id, score, ok := attributeByArgmax(admitted, c.Text)
+		id, score, ok := attributeByArgmax(admitted, c.Text, question)
 		if !ok {
 			c.Citations = nil // 24GROUND-P34: discard any first-pass self-citation — argmax found no
 			// admitted chunk that backs this claim, so the answer turn's own guess does not survive
@@ -174,19 +174,31 @@ func assertsAbsence(claim string) bool {
 }
 
 // attributeByArgmax is THE replacement for the deleted generative attribution turn (W1). For every
-// admitted chunk it scores grounding.ChunkEntailmentScoreWithFallback(backingTextOf(c), claim) — the
-// SAME premise choice (the enclosing section, falling back to the chunk's own text on truncation,
-// 24ENTAIL-P3) the self-citation veto path already uses via services/agent/backing.go — and returns
-// the id of the HIGHEST-scoring chunk, and that score itself, if the score clears
-// grounding.CalibratedThreshold. No candidate clears it → ("", bestScore, false): an honest refusal,
-// never a guess — bestScore is still the nearest candidate's own score, returned for the per-claim
-// trace line (24RETR-P4 Phase 1 Step 1), not because a refused claim is close to being upgraded.
+// admitted chunk WHOSE BACKING TEXT MENTIONS EVERY ENTITY THE QUESTION NAMES (24RETR-P4 Phase 2's
+// question-entity guard — a candidate that fails this is skipped before any entailment call at all)
+// it scores grounding.ChunkEntailmentScoreWithFallback(backingTextOf(c), claim) — the SAME premise
+// choice (the enclosing section, falling back to the chunk's own text on truncation, 24ENTAIL-P3) the
+// self-citation veto path already uses via services/agent/backing.go — and returns the id of the
+// HIGHEST-scoring chunk, and that score itself, if the score clears grounding.CalibratedThreshold. No
+// candidate clears it → ("", bestScore, false): an honest refusal, never a guess — bestScore is still
+// the nearest candidate's own score, returned for the per-claim trace line (24RETR-P4 Phase 1 Step 1),
+// not because a refused claim is close to being upgraded.
+//
+// WHY A SEPARATE GUARD FROM entityGuard, NOT A REPLACEMENT FOR IT. entityGuard (inside scoreOf) checks
+// the CLAIM's own entity words against the chunk — it has no access to the ORIGINAL QUESTION, by this
+// whole arc's own RECORD framing (no gate from attribute.go through support.go had visibility into it
+// before this). A claim can entail a chunk PERFECTLY and still answer the wrong question, if the claim
+// itself never names an entity at all — measured directly: verif-crossentity-01/-02's claims never say
+// "NCSC", even though question_entities names it and the cited chunk is verifiably a different body's
+// report. The two guards are necessary, not alternative: a claim missing its OWN claimed entity from
+// the chunk is still refused by entityGuard exactly as before; a claim silent about entities but
+// answering the wrong SOURCE is now caught here, by the question's own entities instead.
 //
 // DETERMINISTIC BY CONSTRUCTION: no model call, no prompt, no reply to parse. The same admitted set
 // and the same claim text always produce the same ranking, because ONNX inference over one (premise,
 // hypothesis) pair at a time has no notion of "the other candidates" to be biased by — which is
 // exactly what a listwise, numbered-passage prompt to a generator could never guarantee.
-func attributeByArgmax(admitted []knowledge.Chunk, claim string) (string, float64, bool) {
+func attributeByArgmax(admitted []knowledge.Chunk, claim, question string) (string, float64, bool) {
 	// 24RETR-P4 Phase 1, 2026-09-03 unblock directive Step B1: a bake-off challenger is scored with a
 	// SINGLE call per (claim, chunk) — its own frozen definition, matching exactly how it was
 	// characterized and adjudicated in the offline bake-off — not through ChunkEntailmentScore's
@@ -200,10 +212,25 @@ func attributeByArgmax(admitted []knowledge.Chunk, claim string) (string, float6
 	if wholeChunk {
 		scoreOf = grounding.WholeChunkEntailmentScoreWithFallback
 	}
+	// 24RETR-P4 Phase 2: the question-entity guard. entityGuard (inside scoreOf, below) only ever sees
+	// the CLAIM and the CHUNK — it has no way to catch a claim that entails cleanly against a REAL
+	// passage from the WRONG source, because the generator's own claim text often never names an
+	// entity at all (measured: verif-crossentity-01/-02, both real fabrications, neither claim names
+	// NCSC even though the question explicitly asks about NCSC). Extracted once, outside the per-chunk
+	// loop — the question does not change per candidate.
+	questionEntities := grounding.ExtractQuestionEntityWords(question)
 	bestID := ""
 	bestScore := 0.0
 	for _, c := range admitted {
 		bt := backingTextOf(c)
+		if !grounding.ChunkMentionsAllEntities(bt.Primary, questionEntities) {
+			// The question named an entity this candidate's own backing text never mentions — the
+			// SAME deterministic-precondition posture entityGuard already takes for the claim's own
+			// entities, applied here to the question's. Skipped before paying for an entailment call:
+			// no amount of the CLAIM entailing against this chunk answers a question about a different
+			// source. Vacuously true (loop never executes) when the question names no entity at all.
+			continue
+		}
 		score, _ := scoreOf(bt.Primary, bt.Fallback, claim)
 		if score > bestScore {
 			bestScore = score

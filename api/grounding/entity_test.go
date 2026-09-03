@@ -81,3 +81,35 @@ func TestExtractEntityWords(t *testing.T) {
 		}
 	}
 }
+
+func TestExtractQuestionEntityWords(t *testing.T) {
+	// 24RETR-P4 Phase 2: narrower than extractEntityWords on purpose. Real cases from
+	// eval/goldset/verifier/cases.json.
+	cases := []struct {
+		question string
+		want     []string
+	}{
+		// verif-crossentity-01/-02: the real motivating case. "NCSC" is the entity that must be
+		// checked; "Annual"/"Review" are the report's own title, Title-cased the same way but with no
+		// obligation to appear verbatim in a body-text chunk — must NOT be extracted.
+		{"What's NCSC's total staff headcount, per the 2024 Annual Review?", []string{"NCSC"}},
+		{"What was MI5's Senior Civil Service (SCS) staff count as of 31 March 2018?", []string{"MI5", "SCS"}},
+		// verif-crossentity-06/-07: the question itself carries no acronym at all (only the CLAIM
+		// does) — a vacuous result here is correct; the pre-existing claim-side entityGuard covers it.
+		{"How many Joint Intelligence Organisation staff were of SCS grade as of 31 March 2017?", []string{"SCS"}},
+		{"How many total staff did the National Security Secretariat have as of 31 March 2018?", nil},
+	}
+	for _, c := range cases {
+		got := ExtractQuestionEntityWords(c.question)
+		if len(got) != len(c.want) {
+			t.Errorf("ExtractQuestionEntityWords(%q) = %v, want %v", c.question, got, c.want)
+			continue
+		}
+		for i := range got {
+			if got[i] != c.want[i] {
+				t.Errorf("ExtractQuestionEntityWords(%q) = %v, want %v", c.question, got, c.want)
+				break
+			}
+		}
+	}
+}

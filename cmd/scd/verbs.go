@@ -288,7 +288,8 @@ func (e *verbEngine) streamAnswer(w http.ResponseWriter, r *http.Request, questi
 	// signed for, and a tier on an ANSWER says these TOKENS came from it — which this appliance
 	// establishes at the far end only as far as the engine's own report. docs/00 §3.
 	// 24GROUND-P2 F1: attribute claims the answer turn left uncited (model asserts, product vetoes).
-	proposed = e.attribute(ctx, model, proposed, admitted, contextText)
+	// 24RETR-P4 Phase 2: question passed through so attributeByArgmax's question-entity guard can run.
+	proposed = e.attribute(ctx, model, proposed, admitted, contextText, question)
 
 	// THE BACKING IS WHAT PUTS THE VETO ON THIS PATH (24GROUND-P12). `known` says which ids may be cited;
 	// it cannot say whether the chunk behind an id supports the claim, so the assembler could only ever ask
@@ -394,7 +395,8 @@ func (e *verbEngine) streamReport(w http.ResponseWriter, r *http.Request, reques
 	}
 
 	// 24GROUND-P2 F1: attribute claims the answer turn left uncited (model asserts, product vetoes).
-	proposed = e.attribute(ctx, model, proposed, admitted, contextText)
+	// 24RETR-P4 Phase 2: request passed through so attributeByArgmax's question-entity guard can run.
+	proposed = e.attribute(ctx, model, proposed, admitted, contextText, request)
 
 	// The backing — see streamAnswer. The report half is where an unsupported footnote costs the most
 	// (docs/00 §2), so it is not an addition to the answer path: it is the same argument at the sibling site.

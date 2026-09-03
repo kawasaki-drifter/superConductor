@@ -897,6 +897,63 @@ func entityGuard(chunkText, claim string) bool {
 	return true
 }
 
+// ExtractEntityWords is the exported form of entityGuard's own capitalized/acronym-word extraction
+// (24RETR-P4 Phase 2). This package's own functions never see the ORIGINAL QUESTION — only the claim
+// and the chunk — so a caller that DOES have the question (cmd/scd/attribute.go, the one place in the
+// pipeline that receives it) needs this exposed to extract the question's own named entities with the
+// SAME logic entityGuard already uses for a claim's, rather than a second, independently-drifting
+// implementation of "what looks like an entity word." Byte-for-byte the same function; nothing about
+// entityGuard's own behaviour changes by this being exported.
+func ExtractEntityWords(s string) []string {
+	return extractEntityWords(s)
+}
+
+// ExtractQuestionEntityWords is extractEntityWords' QUESTION-side counterpart, deliberately narrower:
+// it trusts ONLY all-caps acronym tokens ("NCSC", "MI5", "GCHQ", "SIS"), never extractEntityWords'
+// ordinary-Title-Case-cleared-by-stopword branch. Measured against the real cross-entity goldset
+// (eval/goldset/verifier/cases.json, verif-crossentity-01..07, 24RETR-P4 Phase 2): a question like
+// "What's NCSC's total staff headcount, per the 2024 Annual Review?" Title-cases its OWN document
+// reference ("Annual Review") the same way it Title-cases the entity that actually needs checking
+// ("NCSC") — extractEntityWords' claim-tuned heuristic can't tell them apart, and a chunk's own body
+// text has no obligation to echo a report's title back verbatim, so requiring it does is a real
+// false-refusal risk this guard exists to avoid, not just a hypothetical one (caught by this function's
+// own positive-control test, TestAttributeByArgmax_QuestionEntityGuard_DoesNotBlockTheRightSource).
+// All-caps-only is still sufficient: of the 7 real cross-entity cases, every one either names its
+// entity as an acronym IN THE QUESTION (crossentity-01..05) or already carries that acronym in the
+// CLAIM itself (crossentity-06, -07 — "(JIO)", "(NSS)"), where the pre-existing claim-side entityGuard
+// already covers it without this function's help. Multi-word Title-Case org names ("Joint Intelligence
+// Organisation") are deliberately NOT extracted here — the real corpus may back such a claim with only
+// the acronym, and requiring every one of three literal words would risk blocking a genuine match.
+func ExtractQuestionEntityWords(question string) []string {
+	var out []string
+	for _, w := range strings.Fields(question) {
+		core := strings.Trim(w, "*`'\"(),.;:!?")
+		core = stripPossessive(core)
+		if core != "" && isAllCapsWord(core) {
+			out = append(out, core)
+		}
+	}
+	return out
+}
+
+// ChunkMentionsAllEntities reports whether chunkText contains every one of the given entity words —
+// the SAME substring-match posture entityGuard already applies to a claim's own entity words, offered
+// here for an externally-supplied list (24RETR-P4 Phase 2: typically the ORIGINAL QUESTION's named
+// entities via ExtractEntityWords, checked against a candidate chunk BEFORE trusting an entailment
+// score computed over it — the question-entity guard, distinct from entityGuard's claim-side check).
+// Empty entities is vacuously true: a question naming no capitalized/acronym entity has nothing this
+// check can verify, and it must not block every candidate for a question shaped like "how many staff
+// members work here?" that simply names nothing to check.
+func ChunkMentionsAllEntities(chunkText string, entities []string) bool {
+	lowerChunk := strings.ToLower(chunkText)
+	for _, e := range entities {
+		if !strings.Contains(lowerChunk, strings.ToLower(e)) {
+			return false
+		}
+	}
+	return true
+}
+
 // splitLines divides a sentence-level unit into its FACT-per-LINE units. A newline is a fact boundary only
 // when the line it introduces actually LOOKS like a new fact — an explicit list marker, or a leading capital
 // letter or digit, AND the line it follows does not end in a bare, unit-less number — and not when it is a

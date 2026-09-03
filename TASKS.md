@@ -6199,6 +6199,16 @@ predicate, different temporal/subset scope) is the anticipated third, now seeded
 set ahead of being observed live. **The arc's unifying goal is making the pipeline question-aware,
 one measured phase at a time — not three unrelated point-fixes.**
 
+**SEQUENCING AMENDMENT 2026-09-03: the claim-decomposition phase (filed as a Phase 1 follow-on,
+`comms-3`'s named residual owner) slots AFTER Phase 2/2b and BEFORE Phase 3.** It changes claim
+GRANULARITY — how many distinct `proposedClaim`s a served answer decomposes into — which changes what
+`attributeByArgmax` selects OVER (one bundled multi-fact claim today, potentially several single-fact
+claims after decomposition lands). Phase 2/2b's own attribution rework (question-entity guard,
+question-relevance gate) must be measured against the CURRENT granularity first, or its own
+before/after numbers would be confounded by a simultaneous granularity change — the same "one change,
+one measurement" discipline the whole arc has held throughout. Order: **Phase 2 → Phase 2b →
+decomposition phase → Phase 3** (whatever Phase 3 turns out to be; not yet named this arc).
+
 ### Phase 1 — MiniCheck verifier candidate bake-off
 
 **Step zero — DONE, `f2b8faa5a`, 2026-09-02.** Per-claim verifier score logging shipped:
@@ -6402,6 +6412,98 @@ from (wrongly) certifiable to refused; `isa1994-4` and `isc-china-1` resolve to 
 restatement or a correct refusal (not a confident wrong one); no category's FalseRefused regresses
 beyond its measured noise floor (table p_disc 5.5% n=181, operator-phrased 8.6% n=280, prose 8.6%
 n=152).
+
+**OPENED 2026-09-03, question-entity guard IMPLEMENTED same day (entity-normaliser half still not
+started — see point 4).** Read `entityGuard`/`extractEntityWords` directly
+(`api/grounding/support.go:890`/`:791`) against both real cross-entity cases to find the exact gap:
+
+`entityGuard` extracts capitalized/acronym words FROM THE CLAIM ONLY and checks each appears
+somewhere in the cited chunk's text — it has NO access to the ORIGINAL QUESTION at all, structurally,
+by construction. `verif-crossentity-01`'s claim ("SCS tier has a total staff headcount of 25.") and
+`verif-crossentity-02`'s claim ("The annual budget allocation for the financial year 2024/25 is
+£15.9 million.") **never name an entity at all** — both are generator omissions, not paraphrase or
+normalization gaps. `question_entities: ['NCSC']` on both cases names the ONE thing that would catch
+them — the QUESTION asked about NCSC, the cited chunk is verifiably from a different body's report
+entirely (NSS for -01, IPCO for -02) — but nothing in the current pipeline ever compares the two,
+because the question text never reaches `attributeByArgmax` at all: `attribute(ctx, model, proposed,
+admitted, contextText)` (`cmd/scd/attribute.go`) and `attributeByArgmax(admitted, claim)` both lack a
+question parameter, by original design (matching this arc's own RECORD: "no gate from `attribute.go`
+through `support.go` has any visibility into the ORIGINAL QUERY").
+
+**Fix shape, two real pieces, neither implemented yet:**
+1. **Question-entity extraction**: a new function, reusing `extractEntityWords`'s same deterministic,
+   no-model, capitalized-word heuristic — but applied to the QUESTION string, not the claim.
+2. **Question-entity guard**: `questionEntityGuard(chunkText string, questionEntities []string) bool`
+   — checks each question-named entity appears in the WINNING chunk's own backing text, same
+   substring-match posture as `entityGuard`. A chunk that clears the existing claim-side `entityGuard`
+   but fails this new question-side check is the exact `verif-crossentity-01`/`-02` shape: a real,
+   well-formed, entailed claim about the WRONG source.
+3. **Plumbing — scoped precisely, smaller than first estimated.** Traced every caller of
+   `attribute()`/`attributeByArgmax` directly (`grep`, not assumed): exactly TWO production call sites
+   exist, both in `cmd/scd/verbs.go` (`streamAnswer`'s `e.attribute(ctx, model, proposed, admitted,
+   contextText)` at line 291, the report handler's identical call at line 397) — and at BOTH sites the
+   question/request text is ALREADY a local variable in scope at the exact call point (`question` for
+   `/v1/ask`, `request` for `/v1/report` — both already passed one line earlier into `e.run(...)`).
+   Adding a `question string` parameter to `attribute()`/`attributeByArgmax` is a same-file,
+   already-in-scope-data threading change at both sites, not a deeper request-object plumbing job.
+   Test-side: 9 call sites in `attribute_test.go` need the same one-parameter update Step 1's `score`
+   addition and Step B1's env-var branch already exercised twice this arc — a known, low-risk pattern,
+   not a new one. No gate-test fixture (`verbs_gate.go`) calls either function with a different
+   signature. This is genuinely tractable, not the multi-file plumbing job the first pass of this scope
+   note worried it might be.
+4. **The entity-normaliser half, and why `isc-russia-1` is the guardrail on it**: a bare substring
+   match on capitalized words will miss real matches when the question and the correct chunk use
+   different surface forms of the SAME entity (an acronym vs. its expansion — "NCSC" vs. "National
+   Cyber Security Centre"). Widening the match to handle that is real and probably needed, but
+   `isc-russia-1` (`eval/goldset/verifier/cases.json`, shape `added attribution`) exists SPECIFICALLY
+   to catch this normalizer being too loose: its claim adds *"...is cited by the UK Intelligence and
+   Security Committee (ISC) report as..."* — content the passage never states — and a normalizer that
+   treats "ISC" ↔ "Intelligence and Security Committee" as freely interchangeable everywhere risks
+   waving that fabricated attribution phrase through as a "matched" entity reference rather than
+   catching it as invented content. **`isc-russia-1` must still refuse after this rework — it is the
+   named regression test for exactly the failure mode a careless normalizer would reintroduce.**
+
+**Implemented 2026-09-03** (uncommitted design note above now describes shipped code, not a plan):
+`question string` threaded through `attribute()`/`attributeByArgmax` (both production call sites in
+`cmd/scd/verbs.go` already had it in local scope, as scoped); `grounding.ExtractQuestionEntityWords`
+and `grounding.ChunkMentionsAllEntities` added to `api/grounding/support.go`; wired into
+`attributeByArgmax`'s per-chunk loop as a pre-filter before `scoreOf`.
+
+**One real deviation from the design note above, found by the positive-control test, not assumed:**
+point 1 said "reusing `extractEntityWords`'s same... heuristic... applied to the QUESTION string" —
+built exactly that first, and `TestAttributeByArgmax_QuestionEntityGuard_DoesNotBlockTheRightSource`
+(a genuine right-source case) failed. Cause, confirmed by inspection: a question like `verif-
+crossentity-01`'s own ("What's NCSC's total staff headcount, per the 2024 Annual Review?")
+Title-cases its OWN report title ("Annual Review") the same way it Title-cases the entity that
+actually needs checking ("NCSC") — `extractEntityWords` (tuned for claim text, where this doesn't
+arise) can't tell them apart, and a body-text chunk has no obligation to echo the report's own title
+back verbatim. `ExtractQuestionEntityWords` is therefore narrower on purpose: all-caps acronym tokens
+only, dropping the Title-Case-cleared-by-stopword branch entirely. Checked against all 7 real
+`verif-crossentity-*` cases (`eval/goldset/verifier/cases.json`) before accepting this as sufficient,
+not just for the one failing test: every case either names its entity as an acronym IN THE QUESTION
+(`-01` through `-05`) or already carries that acronym in the CLAIM itself (`-06`, `-07` — "(JIO)",
+"(NSS)"), where the pre-existing claim-side `entityGuard` already covers it without this guard's help.
+Multi-word Title-Case org names ("Joint Intelligence Organisation") are deliberately NOT extracted —
+the real corpus may back such a claim with only the acronym, and requiring every one of three literal
+words would be a false-refusal risk with no offsetting catch this evidence shows it's needed for.
+Locked down as `TestExtractQuestionEntityWords` (`api/grounding/entity_test.go`), separate from the
+`attributeByArgmax`-level tests, so this property is checked directly, not just incidentally.
+
+**Tests**: 3 new (`TestAttributeByArgmax_QuestionEntityGuard_CatchesTheRealCrossEntityShape`,
+`_DoesNotBlockTheRightSource`, `_EmptyQuestionIsVacuouslyTrue` in `cmd/scd/attribute_test.go`) plus
+`TestExtractQuestionEntityWords` (`api/grounding/entity_test.go`). Full sweep clean: `go build ./...`,
+`go test ./cmd/scd/... ./api/... ./services/agent/...`, `citations.sh --check` (violations=0), `TestG09`
+— all green 2026-09-03.
+
+**Next real step, not started**: this is unit-level verification only — `ChunkMentionsAllEntities`
+correctly blocks/passes the exact shapes tested, but Phase 2's own stated success criteria
+(`verif-crossentity-01`/`-02` flip to refusal, `isc-russia-1` STILL refuses, `isa1994-4`/`isc-china-1`
+resolve correctly, FalseRefused holds within the measured floor: table p_disc 5.5% n=181,
+operator-phrased 8.6% n=280, prose 8.6% n=152) have NOT yet been measured end-to-end. Needs either a
+targeted verifier-set run or a real before/after pass using the isolated eval instance (data +
+dedicated embedding server both still preserved from Phase 1 for exactly this purpose) before this
+phase can be called closed. The entity-normaliser widening (point 4 above) has not been started and
+should wait until after this measurement, per the sequencing this arc has used throughout.
 
 ### Phase 2b — question-relevance gate (new, added by amendment 2026-09-02)
 

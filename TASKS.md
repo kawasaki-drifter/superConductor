@@ -6338,6 +6338,27 @@ sample at true rate; reduce call volume via an adapter/architecture change, a re
 accept the multi-day cost) — none taken unilaterally. Isolated instance and both dedicated servers left
 running, idle, for the next directive to continue from.
 
+**Conform-and-run directive 2026-09-03: Step A/B1 resolved the blocker cleanly, 3b launched.** Step A,
+answered directly from the code, not inferred: the AND-gate consumes exactly ONE verdict per claim —
+`attribute()` sets `c.Citations`/`c.Class` once per `proposedClaim`, `toClaims` maps 1:1 to
+`grounding.Claim`, no per-sentence citation/class ever reaches `AssembleAnswer`. Step B1 applied:
+added `WholeChunkEntailmentScore`/`WholeChunkEntailmentScoreWithFallback`
+(`api/grounding/support.go`, purely additive) making ONE call per (claim, whole chunk) — matching
+each candidate's OWN frozen definition from the Step 2a bake-off — instead of `ChunkEntailmentScore`'s
+per-sentence loop. `attributeByArgmax` picks between them via the same `SC_ENTAIL_CHALLENGER_BIN` env
+var `activateEntail()` already checks; unset in every existing configuration, incumbent path
+byte-for-byte unchanged. Measured on the real isolated instance (two real questions): 25s and 6s for
+one claim's full 16-chunk scan (~1.56s and ~375ms/call) — both within ~2x of the Step 2a bake-off's own
+serving-path numbers (354ms short / 1255ms p95), no divergence, no diagnosis needed. **Both smoke-test
+questions also certified correctly this time** (the earlier sentence-decomposed wiring had produced
+`ungrounded`/`score=0.0000` on the identical question) — the bake-off's accuracy numbers are only valid
+under the call pattern they were measured with, now confirmed in practice, not just in theory.
+Projected wall clock for the full 687-question run: ~5-8 hours. **Launched.** Step C: annotated the
+Step 2a latency table in `eval/verifier-bakeoff/BAKEOFF-RESULTS.md` (the four challenger rows were
+always correct — a later Step 3 wiring attempt briefly didn't match them, now fixed) and added a
+standing rule to `eval/verifier-bakeoff/README.md`: the call pattern is part of a candidate's frozen
+definition alongside splitting scheme and threshold, for every future bake-off in this arc.
+
 ### Phase 2 — cross-entity fix (attribution/referent-awareness)
 
 Targets `attributeByArgmax`'s missing "is this the RIGHT referent, not just A sufficient one" check

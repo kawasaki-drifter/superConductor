@@ -60,6 +60,19 @@ are near the corpus's real median length (the common case), "worst-bound" assume
 simultaneously (a real bound, not a realistic expectation — actual admitted-chunk-length mix is
 unmeasured this pass, flagged as a gap, not smoothed over).
 
+**ANNOTATION, 2026-09-03 (per the unblock directive's Step C — see that section far below for the full
+story): the four challenger rows' ms/claim here is a SINGLE call against a whole passage — this IS each
+candidate's frozen call pattern (splitting scheme + threshold + call pattern, all fixed together as one
+definition), and these numbers are correct and current.** The incumbent row is measured differently
+(via `ChunkEntailmentScore`, its own real per-sentence-decomposed production path) and needed no
+correction — that IS its real production cost. What was wrong, discovered downstream and now fixed, was
+an interim Step 3 wiring attempt that plugged the challengers into the INCUMBENT's per-sentence loop
+instead of calling them once per chunk — multiplying real call volume ~10-20x and producing a measured
+8.5-9 minutes per claim for AlignScore before the mismatch was found and corrected
+(`WholeChunkEntailmentScoreWithFallback`, `api/grounding/support.go`). This table's own numbers were
+never the error; a later wiring step briefly didn't match them. See the standing rule this arc's own
+README now carries as a result.
+
 **A correction owed to Step 0's own checkpoint report:** that report projected incumbent attribution cost
 at ~349ms/question using a stale `15.8ms/call` figure (`TASKS.md:5762`, measured on an unspecified,
 evidently much shorter premise than this corpus's real median). The real number, measured here at

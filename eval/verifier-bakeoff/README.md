@@ -142,3 +142,25 @@ each candidate (and the incumbent control) scored against all 101 cases in
 `eval/goldset/verifier/cases.json`, per-shape accuracy reported, `cross-entity` and `premise-mismatch`
 mandatory per Phase 2/2b's own criteria, threshold selection frozen on the verifier set per Dave's 2c.
 That's the next piece of work, not this one.
+
+## Standing rule, added 2026-09-03: the call pattern is part of a candidate's frozen definition
+
+Found the hard way, full story in `BAKEOFF-RESULTS.md`'s "Unblock directive" section: Step 2a's own
+accuracy bake-off scored every challenger candidate with ONE call per (claim, whole-passage) pair,
+matching each candidate's own native chunking/aggregation strategy — a real, deliberate, frozen design
+choice, not an oversight. An early Step 3 wiring attempt then plugged those same candidates into the
+INCUMBENT's own internal per-sentence decomposition loop (`ChunkEntailmentScore`, which calls the
+entailer once per sentence of a chunk because its OWN entailer is a ~1-2ms native ONNX call and can
+absorb that cheaply) — multiplying real call volume by roughly the sentence-count-per-chunk factor
+(~10-20x) and producing a measured 8.5-9 minutes per claim for AlignScore-large before the mismatch was
+found and fixed.
+
+**For every future bake-off in this arc: decision-grade latency is measured in the production call
+pattern, and the call pattern is itself part of a candidate's frozen definition — alongside the
+splitting scheme (already a standing rule, see the pull/characterization phase above) and the
+threshold.** Concretely: before scoring or timing a candidate, decide and record whether the gate it's
+being wired behind consumes a per-claim verdict or genuinely needs per-sentence verdicts (check the real
+downstream consumer's code, not by assumption — for THIS gate, `AND-gate` in `cmd/scd/attribute.go`, it
+is per-claim, confirmed directly from `toClaims`' 1:1 `proposedClaim` → `grounding.Claim` mapping). A
+candidate's bake-off score, its bake-off latency, and its production latency must all be measured under
+the SAME call pattern, or none of the three numbers can be trusted to predict the others.

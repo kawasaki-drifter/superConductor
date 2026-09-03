@@ -164,3 +164,97 @@ downstream consumer's code, not by assumption — for THIS gate, `AND-gate` in `
 is per-claim, confirmed directly from `toClaims`' 1:1 `proposedClaim` → `grounding.Claim` mapping). A
 candidate's bake-off score, its bake-off latency, and its production latency must all be measured under
 the SAME call pattern, or none of the three numbers can be trusted to predict the others.
+
+## Phase 1 closes, 2026-09-03 — no shippable candidate, incumbent stands
+
+Full detail throughout `BAKEOFF-RESULTS.md`; this is the closing record per Dave's own pre-stated
+framework.
+
+### Bake-off table (Step 2a, 101-case verifier set, each candidate's own frozen threshold)
+
+| | incumbent (control) | MiniCheck-Flan-T5-Large | MiniCheck-RoBERTa-Large | HHEM-2.1-Open | AlignScore-large |
+|---|---:|---:|---:|---:|---:|
+| threshold (frozen) | 0.5000 | 0.3925 | 0.2390 | 0.3274 | 0.4902 |
+| overall balanced accuracy | 73.99% | 77.52% | 88.87% | 79.50% | 90.65% |
+| clean paraphrase — must beat | 50% | 50% (tie) | 90% | 50% (tie) | 70% |
+| verbatim — must beat | 90% | 80% (regress) | 100% | 100% | 100% |
+| absence claims — must not regress | 100% | 55% (regress) | 82% (regress) | 45% (regress) | 100% (tie) |
+| negation flips — must not regress | 100% | 100% (tie) | 100% (tie) | 50% (regress) | 100% (tie) |
+| `comms-3` (the seed case) | reject (0.0000) | reject (0.1121) | **ACCEPT (0.2640)** | reject (0.0548) | reject (0.0371) |
+
+### Two wiring corrections, both found and fixed before any numbers were trusted
+
+1. **Call pattern** (Step A/B1): the AND-gate consumes exactly one verdict per claim (confirmed from
+   `toClaims`' 1:1 mapping, not inferred). A challenger must be scored ONE call per (claim, whole
+   chunk) — its own frozen bake-off definition — not through `ChunkEntailmentScore`'s per-sentence
+   decomposition, which is the incumbent's own strategy for a cheap native ONNX call. Wiring AlignScore
+   into the wrong (sentence-decomposed) pattern first measured **8.5–9 minutes per claim**; the
+   corrected (whole-chunk) pattern measured **25s and 6s** for two real claims, consistent with the
+   bake-off's own numbers within ~2x.
+2. **Stage-1/stage-2 divergence** (found reviewing the first full run's own logs, before reporting
+   anything): `attributeByArgmax` (stage 1) was correctly rewired to the whole-chunk pattern, but
+   `services/agent/backing.go`'s independent citation-survival re-check (stage 2, shared by
+   `AssembleAnswer`/`AssembleReport`) was still calling the OLD per-sentence-decomposed boolean path
+   against the SAME challenger — silently disagreeing with stage 1 on **207 of 350 (59%)** of its own
+   `measured` certifications. Fixed (`WholeChunkBacksClaim*`, same env-var gate), re-verified with zero
+   mismatches across 55 real questions, before the full run that actually got reported.
+
+### The full before/after (both metrics, per category, McNemar)
+
+| | FalseRefused (n=613, lower better) | | FalseAnswered (n=74, lower better) | |
+|---|---:|---:|---:|---:|
+| | before | after | before | after |
+| **overall** | 86.6% | **71.3%** | 4.1% | **32.4%** |
+| operator-phrased | 85.7% | 70.4% | 6.5% | 23.9% |
+| prose | 80.9% | 60.5% | 0.0% | 35.3% |
+| table | 92.8% | 81.8% | 0.0% | 63.6% |
+
+McNemar (paired discordant flips): FalseRefused 130/613 (21.2%, 112 fixed / 18 newly broken);
+FalseAnswered 25/74 (33.8%, 2 fixed / 23 newly broken) — both far beyond any noise floor measured
+anywhere in this arc. `ncsc-annual-review-2024-neg16` and `isc-special-report-extreme-right-wing-te-neg56`
+(2 of the arc's 3 tracked real fabrications) fixed; `ncsc-annual-review-2024-neg15` unchanged.
+
+### The stop-rule invocation, verbatim
+
+Dave's own directive, stated in advance of any result: *"FalseAnswered rising beyond the floor stops
+the phase — a verifier that answers more by certifying looser is the failure mode this metric exists
+to catch."* 32.4% vs. a ~6.8% measured floor, in every category including two that had a perfect 0.0%
+floor before, is exactly that failure mode.
+
+### The decision
+
+**All four candidates are disqualified — Phase 1 closes as "incumbent stands."**
+- MiniCheck-RoBERTa-Large: `verif-absence-07` not covered by the deterministic `assertsAbsence` matcher
+  (Step A), a real reject-shape regression under the amended 2b.
+- MiniCheck-Flan-T5-Large, HHEM-2.1-Open: rule 2b applied strictly (severe negation-flip/absence-claims
+  regressions, neither clearly beats the mandatory shapes).
+- AlignScore-large: passed 2b cleanly on the curated 101-case set, but the STOP RULE fires decisively
+  at real 687-question production scale.
+
+**`comms-3` — named residual, not averaged away.** Proven fixable in the real pipeline: AlignScore
+certified it correctly (`measured`, cited, content matching the gold fact) in the corrected full run —
+the seed case's underlying paraphrase-scoring gap is real and real candidates can close it. Owner:
+the claim-decomposition phase (filed as a candidate phase this arc, unstarted). Fallback: a
+fine-tune/distill verifier challenger purpose-built for this product's real served-text distribution.
+
+## Standing rule, added 2026-09-03: component-level accuracy did not predict system-level FalseAnswered
+
+**The instrument finding, stated plainly:** AlignScore-large scored 90.65% balanced accuracy on the
+101-case curated verifier set — the best of any candidate, including a clean tie-or-beat on
+`absence claims` (100%, matching the incumbent) and `negation flips` (100%, matching the incumbent).
+At real 687-question production scale, `FalseAnswered` on negative controls came in at 32.4% —
+roughly 8x its own curated-set implication and ~4.8x the incumbent's own already-elevated rate. **The
+curated bake-off did not predict this.** The verifier set has grown two new shapes as a direct result
+(`redaction-certification`, `circular-non-answer` — see `eval/goldset/verifier/cases.json`) mined from
+real flip traces this specific run produced, because these failure modes were never observed until a
+candidate materially looser than the incumbent was actually run at scale — the instrument only knows
+the failure modes it has seen, and this is what it was missing.
+
+**For every future bake-off in this arc: a candidate whose curated-set balanced accuracy is materially
+looser than the incumbent's own (i.e. accepts more, on the same set, at its own frozen threshold) gets
+a small-sample real gold-set probe — negative controls specifically included — BEFORE a full 687-question
+run is launched.** A few dozen real questions, run to completion (unlike the curated 101-case set, which
+uses hand-verified passages, not real served generation), is enough to catch a FalseAnswered blowup like
+this one at a fraction of the wall-clock cost, and the standing w3-55 comparability check this arc already
+uses for corpus fidelity is the natural vehicle — extend it to also flag a FalseAnswered rate on its own
+9 negative controls that's already trending toward the floor, before committing to the full run.

@@ -292,6 +292,66 @@ func ChunkEntailmentScoreWithFallback(primary, fallback, claim string) (score fl
 	return score, true
 }
 
+// WholeChunkEntailmentScore is a SINGLE call against the whole, unsplit chunkText and claim — for a
+// verifier candidate whose OWN internal chunking/aggregation strategy already handles a multi-sentence
+// premise (24RETR-P4 Phase 1, 2026-09-03 unblock directive, Step A/B1). ChunkEntailmentScore's own
+// per-sentence decomposition is the INCUMBENT's strategy for finding whether some sentence of a
+// multi-fact chunk backs the claim — cheap only because its entailer is a native ~1-2ms ONNX call; a
+// candidate that pays a real model forward pass per call (a Python-served challenger) would multiply
+// that same ~500-call fan-out into minutes, and its own bake-off characterization (the accuracy numbers
+// this arc already adjudicated it on) never went through that decomposition either — it scored whole
+// passages directly. This function is that same shape, wired into the real pipeline: one call, matching
+// what was actually measured and frozen.
+//
+// entityGuard runs first, exactly as ChunkEntailmentScore does — the one deterministic gate that is
+// still meaningful at chunk scope regardless of how the entailment call itself decomposes internally.
+// numericGuard/denialGuard are NOT applied here: both are sentence-scoped by construction (each compares
+// ONE sentence's own numbers/negation against the claim) and have no chunk-scope equivalent to fall back
+// to — the same posture the Step 2a bake-off itself already had (it never applied them either, so this
+// keeps the production measurement consistent with what was actually adjudicated, not a new, unmeasured
+// combination). This is an ADDITIVE function: ChunkEntailmentScore, sentenceScore, sentenceContradicts,
+// entityGuard, numericGuard and denialGuard are all byte-for-byte unchanged by its existence.
+func (v Veto) WholeChunkEntailmentScore(ctx context.Context, chunkText, claim string) float64 {
+	if !entityGuard(chunkText, claim) {
+		return 0
+	}
+	lab, prob, err := v.Entailer.Entails(ctx, chunkText, claim)
+	if err != nil {
+		if errors.Is(err, ErrWouldTruncate) {
+			markTruncated(ctx)
+		}
+		return 0
+	}
+	if lab != LabelEntailment {
+		return 0
+	}
+	return prob
+}
+
+// WholeChunkEntailmentScoreTruncated mirrors ChunkEntailmentScoreTruncated exactly, for the single-call
+// path: truncated reports whether the one Entails call hit ErrWouldTruncate, in which case score is
+// untrustworthy and the caller must retry with a shorter premise rather than rank on it.
+func WholeChunkEntailmentScoreTruncated(chunkText, claim string) (score float64, truncated bool) {
+	ctx, tracker := withTruncationTracker(context.Background())
+	score = defaultVeto.WholeChunkEntailmentScore(ctx, chunkText, claim)
+	tracker.mu.Lock()
+	truncated = tracker.hit
+	tracker.mu.Unlock()
+	return score, truncated
+}
+
+// WholeChunkEntailmentScoreWithFallback mirrors ChunkEntailmentScoreWithFallback exactly (the
+// parent-child chunking arc's truncation invariant, reused unchanged): scores primary first; if primary
+// would truncate, retries with the caller's shorter fallback premise.
+func WholeChunkEntailmentScoreWithFallback(primary, fallback, claim string) (score float64, usedFallback bool) {
+	score, truncated := WholeChunkEntailmentScoreTruncated(primary, claim)
+	if !truncated || fallback == "" || fallback == primary {
+		return score, false
+	}
+	score, _ = WholeChunkEntailmentScoreTruncated(fallback, claim)
+	return score, true
+}
+
 // Veto is the product-side veto, holding the injected Entailer and the calibrated threshold.
 type Veto struct {
 	Entailer  Entailer

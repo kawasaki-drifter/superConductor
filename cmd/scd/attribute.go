@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"log"
+	"os"
 	"strings"
 
 	"superconductor/api/envelope"
@@ -186,11 +187,24 @@ func assertsAbsence(claim string) bool {
 // hypothesis) pair at a time has no notion of "the other candidates" to be biased by — which is
 // exactly what a listwise, numbered-passage prompt to a generator could never guarantee.
 func attributeByArgmax(admitted []knowledge.Chunk, claim string) (string, float64, bool) {
+	// 24RETR-P4 Phase 1, 2026-09-03 unblock directive Step B1: a bake-off challenger is scored with a
+	// SINGLE call per (claim, chunk) — its own frozen definition, matching exactly how it was
+	// characterized and adjudicated in the offline bake-off — not through ChunkEntailmentScore's
+	// per-sentence decomposition, which is the incumbent's own strategy for a cheap-per-call native
+	// entailer and was never part of any candidate's measured, frozen definition. Gated on the SAME
+	// env var activateEntail() already checks to decide which entailer backend is installed — unset in
+	// every existing configuration, so the incumbent's own path below is completely unchanged when no
+	// challenger is configured.
+	wholeChunk := os.Getenv("SC_ENTAIL_CHALLENGER_BIN") != ""
+	scoreOf := grounding.ChunkEntailmentScoreWithFallback
+	if wholeChunk {
+		scoreOf = grounding.WholeChunkEntailmentScoreWithFallback
+	}
 	bestID := ""
 	bestScore := 0.0
 	for _, c := range admitted {
 		bt := backingTextOf(c)
-		score, _ := grounding.ChunkEntailmentScoreWithFallback(bt.Primary, bt.Fallback, claim)
+		score, _ := scoreOf(bt.Primary, bt.Fallback, claim)
 		if score > bestScore {
 			bestScore = score
 			bestID = c.ID

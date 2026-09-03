@@ -30,6 +30,46 @@ func TestAttributeByArgmax_PicksHighestScoringChunk(t *testing.T) {
 	}
 }
 
+func TestAttributeByArgmax_ChallengerModeUsesWholeChunkSingleCall(t *testing.T) {
+	// 24RETR-P4 Phase 1, 2026-09-03 unblock directive Step B1: SC_ENTAIL_CHALLENGER_BIN set (even to a
+	// value irrelevant to this test — attributeByArgmax only checks it's non-empty) must route through
+	// WholeChunkEntailmentScoreWithFallback instead of ChunkEntailmentScoreWithFallback's per-sentence
+	// decomposition. The default lexical veto's Entails is byte-identical either way (sentenceBacksClaim
+	// on the whole string), so the observable difference this test can assert without a real Entailer
+	// swap is that argmax still correctly picks the entailing chunk under the challenger code path —
+	// proving the branch is reachable and doesn't break the ordinary case, not proving score parity
+	// against a different backend (that's the production-pattern latency check, run separately).
+	t.Setenv("SC_ENTAIL_CHALLENGER_BIN", "/does/not/need/to/exist/for/this/check")
+	admitted := []knowledge.Chunk{
+		{ID: "aaaa", Text: "Valve B opens at 500 psi."},
+		{ID: "bbbb", Text: "Valve A opens at 300 psi."},
+	}
+	id, score, ok := attributeByArgmax(admitted, "Valve A opens at 300 psi.")
+	if !ok {
+		t.Fatal("expected attribution to succeed under the challenger (whole-chunk) code path")
+	}
+	if id != "bbbb" {
+		t.Fatalf("expected id bbbb, got %q", id)
+	}
+	if score <= 0 {
+		t.Fatalf("expected a positive winning score, got %v", score)
+	}
+}
+
+func TestAttributeByArgmax_ChallengerModeOff_UnsetEnvUsesDefaultPath(t *testing.T) {
+	// The inverse check: confirms the env var is read fresh per call (not cached at package init) and
+	// that leaving it unset reproduces the exact pre-existing behaviour — the whole point of gating this
+	// additively rather than replacing the default path outright.
+	t.Setenv("SC_ENTAIL_CHALLENGER_BIN", "")
+	admitted := []knowledge.Chunk{
+		{ID: "bbbb", Text: "Valve A opens at 300 psi."},
+	}
+	id, _, ok := attributeByArgmax(admitted, "Valve A opens at 300 psi.")
+	if !ok || id != "bbbb" {
+		t.Fatalf("expected the default (unset) path to still entail correctly, got id=%q ok=%v", id, ok)
+	}
+}
+
 func TestAttributeByArgmax_NoCandidateEntails_ReturnsNoAttribution(t *testing.T) {
 	admitted := []knowledge.Chunk{{ID: "aaaa", Text: "Valve A opens at 300 psi."}}
 	_, _, ok := attributeByArgmax(admitted, "The sky is blue.")

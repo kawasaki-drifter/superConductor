@@ -287,6 +287,46 @@ reported separately from a failed one.
 
 Final: **112 cases, 13 shapes** (one shape member deliberately unreachable by the current mechanism).
 
+## The 2026-09-04 Phase 2b section — the incumbent NLI is degenerate on (question, claim); frozen on the deterministic fallback
+
+Per Dave's DIRECTIVE ("Phase 2b: implement and measure the question-relevance gate"). First candidate
+mechanism, per the standing plan: apply the incumbent NLI entailer to `(question, claim)` pairs, the
+same way it already scores `(chunk, claim)`. Measured directly before writing any calibration
+threshold — a throwaway Go program (`entail.Activate` against the real pinned production artefacts,
+`/opt/homebrew/var/sc-entail/*`, the same pattern this arc used to derive `incumbent_score` for the
+mined dataset) scored every `premise-mismatch` case and every `expected_verdict: accept` case in this
+file as a `(question, claim)` pair:
+
+**Every single score came back ~0.** A representative control pair, checked directly against the raw
+`entail.Client.Entails` call (not through any wrapper): the same accurate, matching content scored
+`prob=0.0006` (label: not-entailment) when the QUESTION was passed as the premise, and `prob=0.9921`
+(label: entailment) when the identical content, rephrased as a plain STATEMENT, was passed as the
+premise instead. **This is not a threshold problem — no threshold separates anything, because every
+score is indistinguishable from every other score.** The incumbent NLI model was trained on
+statement-vs-statement pairs; an interrogative-mood premise doesn't fit the task it learned, so it
+declines to call anything entailment regardless of content. Genuinely degenerate, confirmed by a
+raw-client control pair, not assumed from a first bad result.
+
+**Branch taken: the deterministic premise check, per the plan's own stated fallback.**
+`cmd/scd/attribute.go`'s `questionPremiseMismatch` — two lexical rules, each calibrated against this
+file's own frozen `premise-mismatch` shape (6 cases) plus every `expected_verdict: accept` case
+(39 at calibration time) as negatives:
+
+- **Predicate check**: the question asks for one KIND of figure (money — "budget"/"outturn"/
+  "spending"/"cost(s)"/"expenditure" — or a count — "how many"/"headcount"/"employ"/"recruited") and
+  the claim answers with the other (no currency marker present when money was asked; a currency
+  marker present when a plain count was asked).
+- **Scope check**: the question asks a cumulative/total figure ("since"/"total"/"cumulative"/
+  "overall") and the claim narrows to a specific calendar year the question never named.
+
+**Calibration result: 5 of 6 `premise-mismatch` cases caught, 0 false positives across all 39 accept-
+shape cases.** `verif-premisemismatch-01` (`neg56` itself, the shape's own seed case) is a named,
+uncaught residual — its mismatch ("membership AT proscription" vs. "arrests SINCE proscription")
+turns on a preposition, not a vocabulary category or a year, and no third rule was force-fit to cover
+one case at the risk of a false positive elsewhere. Re-verified as a permanent test,
+`TestQuestionPremiseMismatch_FrozenOnVerifierSet` (`cmd/scd/attribute_test.go`), against the SHIPPED
+function, not just the one-off calibration script.
+
 ## Next arc, and how this set gates it
 
 Per the standing DIRECTIVE ("W3 arc remains closed. Next arc unchanged: `24RETR-P4` + MiniCheck

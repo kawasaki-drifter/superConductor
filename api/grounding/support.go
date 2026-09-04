@@ -1029,6 +1029,51 @@ func ChunkOrDocumentMentionsAllEntities(chunkText, docID string, entities []stri
 	return true
 }
 
+// QuestionRelevanceScore is Phase 2b's own component (24RETR-P4): the SAME entailer already wired
+// for (chunk, claim) scoring, applied instead to (question, claim) — does the CLAIM actually answer
+// the QUESTION asked, independent of whether some admitted chunk backs the claim's own content.
+// Targets `premise-mismatch`: a claim can entail a real chunk perfectly and still answer the wrong
+// slice of what was asked (wrong year, wrong predicate, wrong subset — `neg56`'s own seed case).
+//
+// DELIBERATELY NO entityGuard/numericGuard PRECONDITION. Those guards were built to check a CHUNK's
+// backing text against a claim's own entities/numbers — applied to a QUESTION's text instead, they
+// would answer a different question ("does the claim's entity appear in the question") than the one
+// this component asks ("does the entailer judge the claim consistent with what was asked"). If a
+// deterministic precondition turns out to help here, it is `Phase 2b`'s OWN designed check
+// (`questionPremiseCheck` below), not a reuse of guards scoped for a different pair type.
+//
+// THRESHOLD IS NOT `CalibratedThreshold`. That constant was calibrated for (chunk, claim) pairs on
+// the chunk-backing task; whether the SAME cutoff, a different one, or no threshold at all separates
+// a genuine premise-mismatch from a genuine answer on (question, claim) pairs is exactly what this
+// phase's own calibration measures — see `eval/goldset/verifier/README.md`'s Phase 2b section for
+// the frozen value and the evidence it was chosen on.
+func (v Veto) QuestionRelevanceScore(ctx context.Context, question, claim string) float64 {
+	lab, prob, err := v.Entailer.Entails(ctx, question, claim)
+	if err != nil {
+		if errors.Is(err, ErrWouldTruncate) {
+			markTruncated(ctx)
+		}
+		return 0
+	}
+	if lab != LabelEntailment {
+		return 0
+	}
+	return prob
+}
+
+// QuestionRelevanceScoreTruncated is QuestionRelevanceScore through defaultVeto, exposing whether the
+// call hit ErrWouldTruncate — mirrors WholeChunkEntailmentScoreTruncated's shape. Question text is
+// always short in practice (one sentence), so truncation is not expected to matter here, but the
+// tracker is wired the same way as every other entailer call in this package rather than assumed safe.
+func QuestionRelevanceScoreTruncated(question, claim string) (score float64, truncated bool) {
+	ctx, tracker := withTruncationTracker(context.Background())
+	score = defaultVeto.QuestionRelevanceScore(ctx, question, claim)
+	tracker.mu.Lock()
+	truncated = tracker.hit
+	tracker.mu.Unlock()
+	return score, truncated
+}
+
 // splitLines divides a sentence-level unit into its FACT-per-LINE units. A newline is a fact boundary only
 // when the line it introduces actually LOOKS like a new fact — an explicit list marker, or a leading capital
 // letter or digit, AND the line it follows does not end in a bare, unit-less number — and not when it is a

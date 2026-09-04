@@ -203,6 +203,75 @@ func TestAttributeByArgmax_QuestionEntityGuardV11_AllRealCrossEntityCasesStillRe
 	}
 }
 
+func TestQuestionPremiseMismatch_FrozenOnVerifierSet(t *testing.T) {
+	// 24RETR-P4 Phase 2b: the deterministic fallback's own calibration, re-run against the SHIPPED
+	// function rather than trusted from the one-off calibration pass that chose it. Frozen: 5 of the
+	// 6 premise-mismatch cases caught, verif-premisemismatch-01 (neg56 itself) a NAMED, uncaught
+	// residual — if a future change to questionPremiseMismatch starts catching it, that's worth
+	// noticing (update this test deliberately), not a silent behaviour change. Zero false positives
+	// across every accept-shape case in the set.
+	data, err := os.ReadFile("../../eval/goldset/verifier/cases.json")
+	if err != nil {
+		t.Fatalf("reading cases.json: %v", err)
+	}
+	var cases []struct {
+		ID              string `json:"id"`
+		Claim           string `json:"claim"`
+		Question        string `json:"question"`
+		Shape           string `json:"shape"`
+		ExpectedVerdict string `json:"expected_verdict"`
+	}
+	if err := json.Unmarshal(data, &cases); err != nil {
+		t.Fatalf("parsing cases.json: %v", err)
+	}
+
+	caught := 0
+	total := 0
+	for _, c := range cases {
+		if c.Shape != "premise-mismatch" {
+			continue
+		}
+		total++
+		mismatch, _ := questionPremiseMismatch(c.Question, c.Claim)
+		if c.ID == "verif-premisemismatch-01" {
+			if mismatch {
+				t.Errorf("%s: expected the NAMED residual to stay uncaught, but questionPremiseMismatch now catches it — this is a real behaviour change, update this test deliberately if intended", c.ID)
+			}
+			continue
+		}
+		if !mismatch {
+			t.Errorf("%s: expected questionPremiseMismatch to catch this premise-mismatch case, it did not", c.ID)
+		} else {
+			caught++
+		}
+	}
+	if total < 6 {
+		t.Fatalf("expected at least 6 premise-mismatch cases in the verifier set, found %d — set shrank?", total)
+	}
+	if caught < 5 {
+		t.Fatalf("expected at least 5 of 6 premise-mismatch cases caught (all but verif-premisemismatch-01), got %d", caught)
+	}
+
+	falsePositives := 0
+	checked := 0
+	for _, c := range cases {
+		if c.Shape == "premise-mismatch" || c.ExpectedVerdict != "accept" || c.Question == "" {
+			continue
+		}
+		checked++
+		if mismatch, reason := questionPremiseMismatch(c.Question, c.Claim); mismatch {
+			falsePositives++
+			t.Errorf("false positive on accept-shape case %s (%s): %s", c.ID, c.Shape, reason)
+		}
+	}
+	if checked < 30 {
+		t.Fatalf("expected at least 30 accept-shape cases to check against, found %d — set shrank?", checked)
+	}
+	if falsePositives > 0 {
+		t.Fatalf("expected 0 false positives across %d accept-shape cases, got %d", checked, falsePositives)
+	}
+}
+
 func TestAttributeByArgmax_NoCandidateEntails_ReturnsNoAttribution(t *testing.T) {
 	admitted := []knowledge.Chunk{{ID: "aaaa", Text: "Valve A opens at 300 psi."}}
 	_, _, ok := attributeByArgmax(admitted, "The sky is blue.", "")
@@ -292,5 +361,35 @@ func TestAttribute_AlreadyCorrectlyCited_ReconfirmedByArgmaxNotJustTrusted(t *te
 	got := e.attribute(context.Background(), nil, proposed, admitted, "", "")
 	if len(got[0].Citations) != 1 || got[0].Citations[0] != "bbbb" {
 		t.Fatalf("a correct self-citation should still end up cited via argmax's own verdict, got %v", got[0].Citations)
+	}
+}
+
+func TestAttribute_PremiseMismatch_WiredEndToEnd(t *testing.T) {
+	// 24RETR-P4 Phase 2b: confirms questionPremiseMismatch is actually reached through attribute()'s
+	// real call path, not just correct in isolation — verif-premisemismatch-02's real shape (a
+	// question asking for GCHQ's budget outturn, a claim that genuinely entails a real chunk but
+	// answers with a staff headcount instead). The chunk-backing checks (entityGuard, numericGuard,
+	// entailment) would all correctly PASS this claim — GCHQ is named in both, the numbers agree,
+	// it's a real, accurate restatement of the chunk's content — so a citation reaching this test
+	// proves the premise-mismatch gate, specifically, is what drops it, not an upstream check.
+	// "ISC expenditure annex" is included in the chunk text itself so the PRE-EXISTING question-entity
+	// guard (Phase 2's own v1.1, wired earlier in this same function) passes both entities the question
+	// names (GCHQ, ISC) — isolating this test to the premise-mismatch gate specifically, not a mixture
+	// of two different gates each independently capable of dropping the citation.
+	claimText := "GCHQ had 68 staff in the Senior Civil Service (SCS) grade, out of a total staff headcount of 5,988."
+	admitted := []knowledge.Chunk{
+		{ID: "gchq-staff", Text: "ISC expenditure annex. " + claimText},
+	}
+	proposed := []proposedClaim{
+		{Text: claimText, Class: "ungrounded"},
+	}
+	e := &verbEngine{}
+	question := "What was GCHQ's total budget outturn for 2016/17, per the ISC's expenditure annex?"
+	got := e.attribute(context.Background(), nil, proposed, admitted, "", question)
+	if len(got[0].Citations) != 0 {
+		t.Fatalf("expected the premise-mismatch gate to drop this citation (money asked, headcount given), got %v", got[0].Citations)
+	}
+	if got[0].Class == string(envelope.Measured) {
+		t.Fatalf("expected class NOT measured after the premise-mismatch gate fires, got %q", got[0].Class)
 	}
 }

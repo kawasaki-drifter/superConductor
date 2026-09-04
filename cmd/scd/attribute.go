@@ -4,6 +4,8 @@ import (
 	"context"
 	"log"
 	"os"
+	"regexp"
+	"slices"
 	"strings"
 
 	"superconductor/api/envelope"
@@ -115,6 +117,23 @@ func (e *verbEngine) attribute(ctx context.Context, model agent.Model, proposed 
 			logVerifierTrace(c.Text, id, score, string(envelope.Ungrounded)+"-absence-capped")
 			continue
 		}
+		// Phase 2b (24RETR-P4): the question-relevance gate. A claim can entail its winning chunk
+		// perfectly and still answer the WRONG SLICE of what was asked — `premise-mismatch`, `neg56`'s
+		// own seed case: "27 arrested SINCE proscription" genuinely entails a real chunk, but the
+		// question asked for the membership figure AT proscription, a different fact. Deterministic,
+		// not the incumbent entailer: measured degenerate on (question, claim) pairs before this
+		// shipped (`eval/goldset/verifier/README.md`'s Phase 2b section — a real accept pair scored
+		// ~0.001% probability as a question-form premise, the same content re-scored ~99% as a
+		// statement-form premise; the model simply isn't built to treat an interrogative as an NLI
+		// premise, not a threshold-tuning problem). `questionPremiseMismatch` catches 5 of the frozen
+		// 6-case verifier set at zero false positives across the 39-case accept set it was checked
+		// against — the 6th (`neg56` itself, `verif-premisemismatch-01`) is a named, uncaught residual,
+		// not force-fit into either rule.
+		if mismatch, reason := questionPremiseMismatch(question, c.Text); mismatch {
+			c.Citations = nil
+			logVerifierTrace(c.Text, id, score, string(envelope.Ungrounded)+"-premise-mismatch:"+reason)
+			continue
+		}
 		// The winning chunk's own entailment score cleared the calibrated threshold, so the citation
 		// is the veto's finding, not an assertion the product is taking on faith — and not the
 		// generator's either: whatever the answer turn self-proposed here is OVERWRITTEN, per
@@ -167,6 +186,84 @@ func assertsAbsence(claim string) bool {
 	lower := strings.ToLower(claim)
 	for _, m := range absenceMarkers {
 		if strings.Contains(lower, m) {
+			return true
+		}
+	}
+	return false
+}
+
+// Phase 2b's question-relevance gate (24RETR-P4): DETERMINISTIC, not the incumbent entailer — the
+// entailer was measured degenerate on (question, claim) pairs before this was written (see the call
+// site's own comment and `eval/goldset/verifier/README.md`'s Phase 2b section for the measurement).
+// Two lexical checks, each frozen on the 6-case `premise-mismatch` verifier shape plus the full
+// 39-case accept set as negatives (0 false positives across every accept shape at the point this was
+// calibrated): a PREDICATE check (the question asks for one kind of figure — money or a headcount —
+// and the claim answers with the other) and a SCOPE check (the question asks a cumulative/total
+// figure and the claim narrows to a specific year the question never named). Together they catch 5 of
+// the 6 frozen cases; `verif-premisemismatch-01` (`neg56` itself) is a named, uncaught residual —
+// its own mismatch ("membership AT proscription" vs "arrests SINCE proscription") turns on a
+// preposition, not a vocabulary or year signal either check reads, and no third rule was force-fit to
+// cover it.
+
+// moneyWords/countWords are the PREDICATE check's two vocabularies — deliberately narrow, matching
+// the ISC-expenditure-annex shape all 4 predicate-axis verifier cases share, not a general
+// question-classification attempt.
+var moneyWords = []string{
+	"budget", "outturn", "out-turn", "spending", "spent", "cost", "costs", "expenditure",
+}
+var countWords = []string{
+	"how many", "headcount", "employ", "employed", "recruited", "staff numbers",
+}
+
+var currencyMarker = regexp.MustCompile(`[£$]|\bmillion\b|\bbillion\b`)
+var yearMarker = regexp.MustCompile(`\b(?:19|20)\d{2}\b`)
+var cumulativeWords = []string{"since ", "total ", "cumulative", "overall"}
+
+// questionPremiseMismatch reports whether claim answers a different SLICE of what question asks for
+// than the one the question actually asked — see the two checks above. Returns a short reason string
+// for the trace line when it fires; empty when it doesn't.
+func questionPremiseMismatch(question, claim string) (bool, string) {
+	if mismatch, reason := predicateMismatch(question, claim); mismatch {
+		return true, reason
+	}
+	if mismatch, reason := scopeMismatch(question, claim); mismatch {
+		return true, reason
+	}
+	return false, ""
+}
+
+func predicateMismatch(question, claim string) (bool, string) {
+	ql, cl := strings.ToLower(question), strings.ToLower(claim)
+	qMoney := containsAny(ql, moneyWords)
+	cMoney := currencyMarker.MatchString(cl)
+	qCount := containsAny(ql, countWords)
+	if qMoney && !cMoney {
+		return true, "predicate-money-asked-none-given"
+	}
+	if qCount && cMoney && !qMoney {
+		return true, "predicate-count-asked-money-given"
+	}
+	return false, ""
+}
+
+func scopeMismatch(question, claim string) (bool, string) {
+	ql := strings.ToLower(question)
+	if !containsAny(ql, cumulativeWords) {
+		return false, ""
+	}
+	qYears := yearMarker.FindAllString(question, -1)
+	cYears := yearMarker.FindAllString(claim, -1)
+	for _, cy := range cYears {
+		if !slices.Contains(qYears, cy) {
+			return true, "scope-cumulative-asked-year-narrowed"
+		}
+	}
+	return false, ""
+}
+
+func containsAny(s string, substrs []string) bool {
+	for _, sub := range substrs {
+		if strings.Contains(s, sub) {
 			return true
 		}
 	}

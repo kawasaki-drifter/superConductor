@@ -954,6 +954,79 @@ func ChunkMentionsAllEntities(chunkText string, entities []string) bool {
 	return true
 }
 
+// docIdentityTokens splits a chunk's parent-document identity (chunk.DocID — the filename as stored
+// at ingest, e.g. "mod-dcdc_jdp-0-20-uk-land-power_ed6-2023.pdf") into lowercase alphanumeric
+// tokens, so a question's acronym can be matched by TOKEN EQUALITY rather than as a blind substring.
+// Substring matching a short acronym like "OT" or "UK" would false-positive inside ordinary words
+// ("about", "took") — tokenising on every punctuation boundary (hyphens, underscores, dots) avoids
+// that, and makes "JDP 0-01" (a question's own phrasing) and "jdp-0-01" (the stored filename)
+// compare equal token-for-token once both are split the same way.
+func docIdentityTokens(docID string) map[string]bool {
+	tokens := make(map[string]bool)
+	var b strings.Builder
+	flush := func() {
+		if b.Len() > 0 {
+			tokens[strings.ToLower(b.String())] = true
+			b.Reset()
+		}
+	}
+	for _, r := range docID {
+		if unicode.IsLetter(r) || unicode.IsDigit(r) {
+			b.WriteRune(r)
+		} else {
+			flush()
+		}
+	}
+	flush()
+	return tokens
+}
+
+// normalizeEntityToken lowercases and strips every non-alphanumeric rune from an entity word, the
+// same normalisation docIdentityTokens applies to the filename it is compared against — so "JDP"
+// and a filename token "jdp" (or, for a punctuation-bearing entity, "3A.1" and a filename that
+// happens to contain "3a1" as one fused token) compare on equal footing.
+func normalizeEntityToken(e string) string {
+	var b strings.Builder
+	for _, r := range e {
+		if unicode.IsLetter(r) || unicode.IsDigit(r) {
+			b.WriteRune(unicode.ToLower(r))
+		}
+	}
+	return b.String()
+}
+
+// ChunkOrDocumentMentionsAllEntities is ChunkMentionsAllEntities widened with a second evidence
+// scope (24RETR-P4 Phase 2, guard v1.1): a question's entity may be genuinely, verifiably true of a
+// candidate via its PARENT DOCUMENT's own identity (title/filename, as stored at ingest) even when
+// the chunk's own narrow text never restates it. Measured need for this, not speculative: v1 (chunk
+// text only) produced 9 real guard-caused false refusals (eval/baselines/README.md's 2026-09-04
+// section) — a table caption or a single paragraph deep in a report has no obligation to repeat its
+// parent document's own name, and requiring it to did real damage. 6 of the 9 resolve cleanly by
+// this widening (checked directly against each case's real chunk.DocID before this was written).
+//
+// SCOPE IS DELIBERATELY THE IDENTITY STRING ONLY, NEVER THE PARENT DOCUMENT'S FULL TEXT. Checking
+// full text would readmit exactly the cross-entity leak this guard exists to close: a document can
+// mention many organisations across its own body without being ABOUT all of them (the same reason
+// entityGuard is chunk-scoped, not corpus-scoped, for a claim's own entities). A filename/title is a
+// much narrower, author-asserted claim of identity — "this document IS JDP 0-20" — not a claim
+// about everything the document's prose happens to discuss elsewhere.
+func ChunkOrDocumentMentionsAllEntities(chunkText, docID string, entities []string) bool {
+	lowerChunk := strings.ToLower(chunkText)
+	var docTokens map[string]bool // lazy: only split docID if the chunk's own text doesn't already cover it
+	for _, e := range entities {
+		if strings.Contains(lowerChunk, strings.ToLower(e)) {
+			continue
+		}
+		if docTokens == nil {
+			docTokens = docIdentityTokens(docID)
+		}
+		if !docTokens[normalizeEntityToken(e)] {
+			return false
+		}
+	}
+	return true
+}
+
 // splitLines divides a sentence-level unit into its FACT-per-LINE units. A newline is a fact boundary only
 // when the line it introduces actually LOOKS like a new fact — an explicit list marker, or a leading capital
 // letter or digit, AND the line it follows does not end in a bare, unit-less number — and not when it is a

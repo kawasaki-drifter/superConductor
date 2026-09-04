@@ -113,3 +113,67 @@ func TestExtractQuestionEntityWords(t *testing.T) {
 		}
 	}
 }
+
+func TestChunkOrDocumentMentionsAllEntities(t *testing.T) {
+	// 24RETR-P4 Phase 2, guard v1.1. The 9 real guard-caused false refusals measured against v1
+	// (eval/baselines/README.md's 2026-09-04 section), each reproduced with its real chunk text,
+	// real chunk.DocID, and the real entity v1 found missing. 6 resolve via the widened doc-identity
+	// check; 3 are named residuals (Step 0's own paper check, TASKS.md) — v1.1 does not fix them,
+	// and this test says so explicitly rather than silently passing all 9.
+	cases := []struct {
+		name     string
+		chunk    string
+		docID    string
+		entities []string
+		want     bool
+	}{
+		{"contest-x6, resolves", "18. The remainder of the UK domestic terrorist threat is driven " +
+			"almost exclusively by Extreme Right-Wing Terrorism (ERWT), which amounts to " +
+			"approximately 22% of attacks", "home-office_contest-counter-terrorism-strategy_2023.pdf",
+			[]string{"UK", "CONTEST"}, true},
+		{"jdp200-4, RESIDUAL: doc identity names the doctrine, not the country", "Joint Doctrine " +
+			"Publication 2-00 (JDP 2-00) (4th Edition), dated August 2023, is promulgated as directed " +
+			"by the Chiefs of Staff", "mod-dcdc_jdp-2-00-intelligence-counter-intelligence-security_ed4-2023.pdf",
+			[]string{"UK"}, false},
+		{"ncsc-design-x2, RESIDUAL: filename never spells out OT", "The Purdue model may act as a " +
+			"helpful reference model for this part of the design process.", "ncsc_secure-design-principles.md",
+			[]string{"OT"}, false},
+		{"isc-russia-1, resolves", "73. If we consider the Russian threat to have been clearly " +
+			"indicated in 2006 with the murder of Alexander Litvinenko...", "isc_special-report-russia_2020.pdf",
+			[]string{"ISC"}, true},
+		{"jdp001-3, RESIDUAL: the winning chunk is from the WRONG document entirely (NATO's AJP-01, " +
+			"not JDP 0-01 — a pre-existing misattribution v1.1's widening correctly does not paper over)",
+			"Figure 1.4 - The continuum of competition", "nato_ajp-01-allied-joint-doctrine_edf-2025.pdf",
+			[]string{"JDP"}, false},
+		{"ncsc-design-3, resolves", "Meet 'Admin Corp'. Let's imagine we're following a fictional " +
+			"organisation...", "ncsc_secure-design-principles.md", []string{"NCSC"}, true},
+		{"jccn125-2, resolves", "Coalition partners devolve a defined level of their authority and " +
+			"autonomy to a single authority", "mod-dcdc_jccn-1-25-command-and-control_2025.pdf",
+			[]string{"JCCN"}, true},
+		{"jdp020-x1, resolves (JDP via doc identity, 3A.1 already in chunk text)",
+			"Table 3A.1 - Land force formations, units and sub-units",
+			"mod-dcdc_jdp-0-20-uk-land-power_ed6-2023.pdf", []string{"JDP", "3A.1"}, true},
+		{"jdp04-x3, resolves", "Table 2.1 - Comparison of thinking styles",
+			"mod-dcdc_jdp-04-understanding-decision-making_ed2-2016.pdf", []string{"JDP"}, true},
+
+		// Regression: the widening must not reopen the cross-entity leak it was built to close.
+		// verif-crossentity-01's real shape — a real WRONG-SOURCE chunk, from a document whose own
+		// identity ALSO never names the question's entity — must still refuse.
+		{"crossentity-01 shape, still refuses: wrong doc's identity doesn't name NCSC either",
+			"Total staff20 SCS21 Non-SCS ... Staff numbers 31 March 2021 238 25 213",
+			"isc_annual-report_2022-2023.pdf", []string{"NCSC"}, false},
+
+		// A short acronym must match by TOKEN, not substring — "OT" must not false-positive inside
+		// an unrelated filename word ("secure-design-principles" contains no "ot" token, but this
+		// guards the mechanism directly rather than relying on that filename alone).
+		{"short acronym does not substring-match inside an unrelated doc token",
+			"irrelevant chunk text", "note-about-something.pdf", []string{"OT"}, false},
+	}
+	for _, c := range cases {
+		got := ChunkOrDocumentMentionsAllEntities(c.chunk, c.docID, c.entities)
+		if got != c.want {
+			t.Errorf("%s: ChunkOrDocumentMentionsAllEntities(entities=%v, docID=%q) = %v, want %v",
+				c.name, c.entities, c.docID, got, c.want)
+		}
+	}
+}

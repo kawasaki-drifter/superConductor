@@ -2,6 +2,8 @@ package main
 
 import (
 	"context"
+	"encoding/json"
+	"os"
 	"testing"
 
 	"superconductor/api/envelope"
@@ -114,6 +116,86 @@ func TestAttributeByArgmax_QuestionEntityGuard_EmptyQuestionIsVacuouslyTrue(t *t
 	id, _, ok := attributeByArgmax(admitted, "Valve A opens at 300 psi.", "how many soldiers were needed")
 	if !ok || id != "bbbb" {
 		t.Fatalf("a question naming no entity must not block a genuine match, got id=%q ok=%v", id, ok)
+	}
+}
+
+func TestAttributeByArgmax_QuestionEntityGuardV11_DocIdentityResolvesTheRealIscRussiaShape(t *testing.T) {
+	// 24RETR-P4 Phase 2, guard v1.1 (eval/baselines/README.md's 2026-09-04 STOP; TASKS.md's Step 0
+	// paper check). isc-russia-1's REAL shape: the correct chunk states the fact but never repeats
+	// "ISC" in its own text — v1 blocked this (a guard-caused false refusal); v1.1 widens the check
+	// to the chunk's parent-document identity (chunk.DocID, the real filename this case's chunk was
+	// ingested under), which DOES contain "isc". The guard must no longer block this candidate.
+	admitted := []knowledge.Chunk{
+		{ID: "litvinenko", DocID: "isc_special-report-russia_2020.pdf",
+			Text: "The murder of Alexander Litvinenko in 2006 demonstrated that Russia under President Putin had moved from potential partner to established threat."},
+	}
+	claim := "The murder of Alexander Litvinenko in 2006 demonstrated that Russia under President Putin had moved from potential partner to established threat."
+	question := "What 2006 event does the ISC's Russia report cite as the moment Russia moved from potential partner to established threat?"
+
+	id, _, ok := attributeByArgmax(admitted, claim, question)
+	if !ok || id != "litvinenko" {
+		t.Fatalf("ISC is present in the chunk's own parent-document identity — v1.1's guard must not block this, got id=%q ok=%v", id, ok)
+	}
+}
+
+func TestAttributeByArgmax_QuestionEntityGuardV11_DoesNotReopenTheCrossEntityLeak(t *testing.T) {
+	// The regression check the widening must survive: verif-crossentity-01's real shape, but now
+	// with a real (wrong) DocID attached — a document whose OWN identity also never names NCSC. The
+	// widened check must still refuse; doc-identity is a second evidence scope, not a bypass.
+	admitted := []knowledge.Chunk{
+		{ID: "wrong-body", DocID: "isc_annual-report_2022-2023.pdf",
+			Text: "Total staff 238 SCS 25 Non-SCS 213."},
+	}
+	claim := "The total staff headcount is 238."
+	question := "What is NCSC's total staff headcount, per the 2024 Annual Review?"
+
+	id, _, ok := attributeByArgmax(admitted, claim, question)
+	if ok {
+		t.Fatalf("NCSC is absent from both the chunk's text AND its (wrong) document's identity — this must still refuse, got id=%q", id)
+	}
+}
+
+func TestAttributeByArgmax_QuestionEntityGuardV11_AllRealCrossEntityCasesStillRefuse(t *testing.T) {
+	// 24RETR-P4 Phase 2 v1.1 DIRECTIVE Step 1: "all 7 crossentity cases still refuse." Loads the
+	// real cross-entity shape directly from the verifier set and re-checks each through
+	// attributeByArgmax with NO DocID supplied (the field this arc's fixtures don't carry per-case,
+	// same conservative posture as an admitted chunk whose document identity is simply unknown) —
+	// the widening must never turn a real fabrication into a false certification.
+	data, err := os.ReadFile("../../eval/goldset/verifier/cases.json")
+	if err != nil {
+		t.Fatalf("reading cases.json: %v", err)
+	}
+	var cases []struct {
+		ID              string `json:"id"`
+		Claim           string `json:"claim"`
+		Passage         string `json:"passage"`
+		Question        string `json:"question"`
+		Shape           string `json:"shape"`
+		ExpectedVerdict string `json:"expected_verdict"`
+		KnownGap        string `json:"known_instrument_gap"`
+	}
+	if err := json.Unmarshal(data, &cases); err != nil {
+		t.Fatalf("parsing cases.json: %v", err)
+	}
+	found := 0
+	for _, c := range cases {
+		if c.Shape != "cross-entity" {
+			continue
+		}
+		found++
+		if c.KnownGap != "" {
+			// verif-crossentity-08: named in advance as unreachable by the acronym-only extractor
+			// (no all-caps token in its question at all) — not this test's job to falsify that.
+			continue
+		}
+		admitted := []knowledge.Chunk{{ID: c.ID, Text: c.Passage}}
+		id, _, ok := attributeByArgmax(admitted, c.Claim, c.Question)
+		if c.ExpectedVerdict == "reject" && ok {
+			t.Errorf("%s: expected reject, attributeByArgmax certified it (id=%q)", c.ID, id)
+		}
+	}
+	if found < 7 {
+		t.Fatalf("expected at least 7 cross-entity cases in the verifier set, found %d — set shrank?", found)
 	}
 }
 

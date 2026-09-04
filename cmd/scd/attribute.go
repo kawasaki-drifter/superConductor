@@ -223,12 +223,17 @@ func attributeByArgmax(admitted []knowledge.Chunk, claim, question string) (stri
 	bestScore := 0.0
 	for _, c := range admitted {
 		bt := backingTextOf(c)
-		if !grounding.ChunkMentionsAllEntities(bt.Primary, questionEntities) {
-			// The question named an entity this candidate's own backing text never mentions — the
-			// SAME deterministic-precondition posture entityGuard already takes for the claim's own
-			// entities, applied here to the question's. Skipped before paying for an entailment call:
-			// no amount of the CLAIM entailing against this chunk answers a question about a different
-			// source. Vacuously true (loop never executes) when the question names no entity at all.
+		if !grounding.ChunkOrDocumentMentionsAllEntities(bt.Primary, c.DocID, questionEntities) {
+			// The question named an entity neither this candidate's own backing text NOR its parent
+			// document's identity (c.DocID — filename as stored at ingest) mentions — the SAME
+			// deterministic-precondition posture entityGuard already takes for the claim's own
+			// entities, applied here to the question's, widened to a second evidence scope (guard
+			// v1.1, 24RETR-P4 Phase 2: v1's chunk-text-only check produced 9 real guard-caused false
+			// refusals, eval/baselines/README.md's 2026-09-04 section — a table caption or a single
+			// paragraph deep in a report has no obligation to restate its own document's name).
+			// Skipped before paying for an entailment call: no amount of the CLAIM entailing against
+			// this chunk answers a question about a different source. Vacuously true (loop never
+			// executes) when the question names no entity at all.
 			continue
 		}
 		score, _ := scoreOf(bt.Primary, bt.Fallback, claim)

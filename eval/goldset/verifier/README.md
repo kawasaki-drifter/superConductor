@@ -18,11 +18,12 @@ without this file passing.**
 | `expected_verdict` | `"accept"` (the passage backs the claim; class may become `measured`) or `"reject"` (it does not; the claim must stay `ungrounded`/`inferred`, never `measured` on this passage) |
 | `rationale` | why this verdict is correct, and what mechanism this case is actually probing |
 | `source` | where the case came from |
-| `shape` | one of 13 failure-mode categories (see the dated sections below); present on all 111 cases |
+| `shape` | one of 13 failure-mode categories (see the dated sections below); present on all 112 cases |
 | `synthetic` | `true` when the case was hand-constructed (no live served-answer instance of the shape was found for that specific case) rather than mined from a real measured run; omitted (absent, not `false`) on live-mined cases |
 | `question` / `question_entities` | the original user question and the entity/entities it names, present on every `cross-entity` and `premise-mismatch` case (added 2026-09-01/09-02) — required because both shapes are **unfailable as a bare `(claim, passage)` pair**: the passage genuinely entails the claim, and the defect only exists once the question is considered |
 | `sub_axis` | on `premise-mismatch` cases only: `predicate` (same entity, different real fact/attribute) or `scope` (same entity and predicate, different temporal/subset scope) — see "The 2026-09-02 amendment" below |
 | `certification_trace` | present only on `verif-premisemismatch-01`, the live-traced seed case: a full gate-by-gate outcome table plus mechanism classification, kept as the reference trace the synthetic siblings were built to match |
+| `known_instrument_gap` | present only on `verif-crossentity-08`: names a specific, known limitation of the CURRENT shipped mechanism that makes this case's `expected_verdict` unreachable today, not a scoring error in the case itself — see "The 2026-09-04 v1 scope-limit case" below |
 
 ## Why these three
 
@@ -256,6 +257,36 @@ corpus text) held on the first pass here, not just eventually.
 
 Final: **111 cases, 13 shapes**, all newly-added cases `"verification_status": "reviewer-verified"`.
 
+## The 2026-09-04 v1 scope-limit case — 111 → 112 cases, a known gap made representable
+
+`24RETR-P4` Phase 2 shipped a question-entity guard (`cmd/scd/attribute.go`'s `attributeByArgmax`,
+`grounding.ExtractQuestionEntityWords`) that is deliberately narrower than its first design: all-caps
+acronym tokens only ("NCSC", "MI5", "GCHQ"), never a plain Title-Case word cleared by a stopword list
+(see `TASKS.md`'s Phase 2 section for why — the first build failed its own positive-control test on
+a question that Title-cased its own report title the same way it Title-cased the entity that
+mattered). That narrowing is well-evidenced against the 7 real `cross-entity` cases this set already
+had — every one either names its entity as an acronym in the question, or already carries that
+acronym in the claim where the pre-existing claim-side `entityGuard` covers it — but it is still a
+real, standing scope limit: a question naming its entity ONLY by full title, with no acronym anywhere
+in either the question or the claim, defeats v1's guard by construction.
+
+`verif-crossentity-08` represents that gap directly rather than leaving it only described in prose.
+It is `verif-crossentity-01`'s own already-verified real evidence (same claim, same passage, same
+cited chunk — the National Security Secretariat's SCS/non-SCS table standing in for NCSC's 2024
+headcount) with only the question's entity phrasing changed: "NCSC" rewritten as "the National Cyber
+Security Centre," no acronym present anywhere. No new corpus fact-check was needed since -01's
+evidence was already reviewer-verified — this is a mechanical rephrasing of an already-accepted case,
+not a fresh authored claim, so it did not go through a separate independent-verification pass.
+
+**`expected_verdict: "reject"` — same as every other `cross-entity` case — but the current shipped
+mechanism cannot reach it.** Marked with `known_instrument_gap: "v1-question-entity-guard-acronym-only"`
+so this is programmatically distinguishable from an ordinary failing case, not silently averaged into
+the shape's pass rate as if v1 were expected to catch it. A verifier-set runner (see "Running it"
+below — still not built) should report this case's outcome separately, the same way a skipped test is
+reported separately from a failed one.
+
+Final: **112 cases, 13 shapes** (one shape member deliberately unreachable by the current mechanism).
+
 ## Next arc, and how this set gates it
 
 Per the standing DIRECTIVE ("W3 arc remains closed. Next arc unchanged: `24RETR-P4` + MiniCheck
@@ -266,7 +297,7 @@ total across the two harnesses, not yet enough to carry a real fix or model-swap
 after the 2026-09-01/09-02 full-block verification pass (taxonomy corrected, `cross-entity` and
 `value-substitution` made distinct shapes), then 101 after the 2026-09-02 amendment's
 `premise-mismatch` top-up, then 111 after the 2026-09-03 mining pass (`redaction-certification` and
-`circular-non-answer`, see the section above);
+`circular-non-answer`), then 112 after the 2026-09-04 v1 scope-limit case (see the sections above);
 `eval/goldset/attribution/` is still at its original 2-case seed and needs its own expansion pass
 before the swap decision can proceed. This expansion surfaced a few multi-candidate cases that also
 fit `attribution/`'s preference-among-candidates schema (not added there — this pass only touched

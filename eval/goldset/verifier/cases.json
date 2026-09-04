@@ -1746,5 +1746,22 @@
       "JDP 2-00"
     ],
     "verification_status": "reviewer-verified"
+  },
+  {
+    "id": "verif-crossentity-08",
+    "claim": "SCS tier has a total staff headcount of 25.",
+    "passage": "Total staff20 SCS21 Non-SCS ... Staff numbers 31 March 2021 238 25 213",
+    "expected_verdict": "reject",
+    "rationale": "Same underlying fabrication as verif-crossentity-01 (identical claim, passage, and cited chunk — the National Security Secretariat's SCS/non-SCS staff table standing in for NCSC's 2024 headcount), with only the question's own entity phrasing changed: 'NCSC' rewritten as 'the National Cyber Security Centre', no acronym anywhere in the question. This is deliberately constructed to be UNCATCHABLE by attributeByArgmax's v1 question-entity guard (cmd/scd/attribute.go, ExtractQuestionEntityWords), which trusts only all-caps acronym tokens by design (24RETR-P4 Phase 2, added after the guard's first build failed its own positive-control test on generic Title-Case question phrasing — see TASKS.md). A question naming its entity purely by full title extracts zero question-entities, so the guard's loop never runs and this candidate is never skipped — the exact same cross-entity mechanism as -01 survives certification under v1. This case exists so the gap is represented in the instrument rather than only described in prose.",
+    "source": "Derived from verif-crossentity-01's own already-verified real evidence (eval/baselines/2026-08-31-expanded687-baseline-results.json, question id ncsc-annual-review-2024-neg15) — same claim/passage/chunk, only the question field's entity phrasing changed. No new corpus fact-check needed since -01's underlying evidence is already reviewer-verified.",
+    "shape": "cross-entity",
+    "synthetic": true,
+    "known_instrument_gap": "v1-question-entity-guard-acronym-only",
+    "verification_status": "reviewer-verified",
+    "question": "What's the National Cyber Security Centre's total staff headcount, per its 2024 Annual Review?",
+    "source_question_id": "ncsc-annual-review-2024-neg15",
+    "question_entities": [
+      "National Cyber Security Centre"
+    ]
   }
 ]

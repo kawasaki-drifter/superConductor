@@ -6463,6 +6463,25 @@ through `support.go` has any visibility into the ORIGINAL QUERY").
    catching it as invented content. **`isc-russia-1` must still refuse after this rework — it is the
    named regression test for exactly the failure mode a careless normalizer would reintroduce.**
 
+**Added 2026-09-04, from Phase 2's own measurement: the sentence-initial-Title-case class has now
+bitten TWO gates, not one — this is why the normaliser belongs here as shared infrastructure, not a
+second bespoke carve-out.** `entityGuard` itself needed `entityStopwords` (`api/grounding/support.go`)
+for exactly this reason first — "words that are capitalised by English orthography rather than
+because they name something" (24GROUND-P30 Step 2, its own doc comment). The question-entity guard's
+first build hit the SAME underlying ambiguity independently, on a different surface (a question
+Title-casing its own report title, "2024 Annual Review", indistinguishably from the entity that
+actually matters, "NCSC") and was fixed the SAME way a second time — not by growing a shared
+mechanism, but by hand-narrowing `ExtractQuestionEntityWords` to all-caps-only, a second bespoke
+carve-out next to the first. Two independent gates have now needed a "which Title-Case words are
+real entities" judgment and solved it with two different, un-unified heuristics (a stopword list;
+an acronym-only restriction) — that repetition is itself the evidence this belongs in ONE shared
+extraction/normalisation utility both gates call, not scattered fixes. `verif-crossentity-08`
+(`eval/goldset/verifier/cases.json`, added 2026-09-04) represents the resulting gap directly: a
+question naming its entity by full title only (no acronym present anywhere) defeats v1's
+acronym-only guard exactly as thoroughly as the pre-`entityStopwords` `entityGuard` would have been
+defeated by a sentence-initial capital. Whatever normaliser design point 4 above lands on should be
+built to serve BOTH call sites, not just the entity-normaliser's originally-scoped one.
+
 **Implemented 2026-09-03** (uncommitted design note above now describes shipped code, not a plan):
 `question string` threaded through `attribute()`/`attributeByArgmax` (both production call sites in
 `cmd/scd/verbs.go` already had it in local scope, as scoped); `grounding.ExtractQuestionEntityWords`

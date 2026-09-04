@@ -1087,6 +1087,22 @@ Dave's, not a model pass's.
 
 ## 2026-09-04 — Phase 2 measurement: question-entity guard v1, and a STOP for adjudication
 
+**CORRECTED BELOW, NOT SILENTLY EDITED AWAY — see "Phase 2 guard v1.1: corrected re-measurement and
+ship decision" at the end of this file.** This section's own count of "9 real guard-caused false
+refusals" (and everything built from it — the Step 0 paper check, `isc-russia-1` being named as
+"one of the 9", the specific residuals) was measured against the WRONG evidence field: every trace
+below queried `corpus_chunk.text` directly, but `attributeByArgmax` actually scores `bt.Primary`,
+which is `chunk.ParentText` (a much larger joined section) whenever one exists — and every one of
+the 9 chunks traced below had a non-empty `ParentText`. Re-checked against the real field: only 5 of
+the 9 were genuine guard-caused blocks; 4 (including `isc-russia-1`) were never actually blocked by
+the guard at all — their real `ParentText` already contained the entity, so their flips were ordinary
+generator non-determinism, misattributed to the guard here. The mechanism finding below (a
+document-identifying acronym absent from a narrowly-scoped passage) is still real for the 5 genuine
+cases, and the STOP was still the right call on the evidence as it stood — but the specific count and
+the `isc-russia-1` claim are wrong as written. Left in place, corrected in the later section, per this
+file's own standing practice (see "Step 1 — neg56 traced, and a correction to this file's own prior
+claim" above) of correcting rather than erasing.
+
 Per Dave's DIRECTIVE ("Phase 2 measurement: question-entity guard v1, on the preserved eval
 instance"). Full corrected 687-question set, guard-on (current `main`, `cmd/scd/attribute.go`'s
 `attributeByArgmax` with `grounding.ExtractQuestionEntityWords`) against the frozen incumbent
@@ -1117,6 +1133,11 @@ from wrongly-certified `measured` to correctly `ungrounded`:
 | `ncsc-annual-review-2024-neg16` | `measured`, cited, "£15.9 million" | `ungrounded`, no citation |
 
 ### The regression sentinel: `isc-russia-1` — refuses, but NOT for the pre-stated reason
+
+**WRONG, CORRECTED BELOW (see the file's closing v1.1 section): traced against the real evidence
+field, `isc-russia-1` was NEVER guard-blocked at all — its real `ParentText` already contains "ISC".
+The flip described below was ordinary generator non-determinism, not this guard. Left as originally
+written for the record; do not treat the claims in this subsection as true.**
 
 Pre-stated reading: "`isc-russia-1` STILL refuses → regression sentinel; if it flips to pass, stop
 and trace (guard refusing for the wrong reason)." It did not flip to pass — but tracing it anyway
@@ -1183,6 +1204,14 @@ measurement itself, not a new mechanism).
 
 ### The STOP: all 9 guard-caused flips are the SAME mechanism, and it is not the one the plan named
 
+**PARTIALLY WRONG, CORRECTED BELOW: the trace queried `corpus_chunk.text` directly instead of
+`bt.Primary`/`chunk.ParentText`, the field `attributeByArgmax` actually scores. 4 of the 9 rows below
+(`contest-x6`, `isc-russia-1`, `jdp001-3`; `ncsc-design-x2` in the prose section below) were never
+guard-blocked at all once checked against the real field. The remaining 5 (`ncsc-design-3`,
+`jccn125-2`, `jdp200-4`, `jdp020-x1`, `jdp04-x3`) ARE real, and the mechanism finding (neither the
+literal acronym nor its expansion present) holds for those 5. See the file's closing v1.1 section for
+the corrected table and count.**
+
 Every one of the 9 guard-caused false refusals was traced to source (`store.db`, the exact winning
 chunk `served.Citations` named in the baseline run) and checked for BOTH the literal missing
 acronym AND its full expansion:
@@ -1242,6 +1271,160 @@ call: the specific case Dave asked to be watched is the one that surfaced the ne
   the two), or something else.
 - Phase 2b (question-relevance gate) is NOT started pending this — the plan's own AFTERWARD step
   named it as following the normaliser scope decision, which has not been made.
+
+## 2026-09-04 — Phase 2 guard v1.1: corrected re-measurement and ship decision
+
+Per Dave's DIRECTIVE ("Phase 2, guard v1.1: entity evidence scope = chunk text ∪ parent-document
+identity"). Results: `2026-09-04-guardv1.1-687-results.json`/`.log` (this directory).
+
+### A correction, disclosed before anything else in this section
+
+While tracing Step 0's paper check against a NEW real production case (`iiss-x5`, discovered via
+this pass's own re-measurement), a chunk with no "NATO" anywhere in its `corpus_chunk.text` turned
+out to have ALREADY passed the guard in the v1 run — which shouldn't be possible if v1's guard truly
+checked only chunk text. Direct inspection found why: `attributeByArgmax` scores `bt.Primary`, which
+`backingTextOf` (`cmd/scd/verbs.go`) sets to `chunk.ParentText` — a much larger, JOINED section —
+whenever one exists, falling back to the narrow `Text` column only when `ParentText` is empty. Every
+SQL trace in the prior v1 section queried `corpus_chunk.text` directly, never the parent-joined text,
+because the earlier `Veto`-level plumbing (support.go's `ChunkMentionsAllEntities` etc.) doesn't know
+about `ParentText` — that's a `cmd/scd`-level concern, and the manual verification simply queried the
+wrong table column, not the wrong function.
+
+**Re-checked all 9 originally-traced questions against the real `bt.Primary` (`corpus_chunk cc LEFT
+JOIN corpus_parent cp ON cc.parent_id = cp.id`, preferring `cp.text`):**
+
+| question id | real `ParentText` len | entity | present in real `ParentText`? | was it EVER guard-blocked? |
+|---|---|---|---|---|
+| `contest-x6` | 8215 | `CONTEST` | yes | **no — false positive in the prior trace** |
+| `jdp200-4` | 260 | `UK` | no | **yes — real, confirmed twice** |
+| `ncsc-design-x2` | 1095 | `OT` | yes | **no — false positive in the prior trace** |
+| `isc-russia-1` | 3488 | `ISC` | yes | **no — false positive in the prior trace** |
+| `jdp001-3` | 4659 | `JDP` | yes | **no — false positive in the prior trace** |
+| `ncsc-design-3` | 1656 | `NCSC` | no | **yes — real, confirmed resolves under v1.1** |
+| `jccn125-2` | 3467 | `JCCN` | no | **yes — real, confirmed resolves under v1.1** |
+| `jdp020-x1` | 6864 | `JDP` | no | **yes — real, confirmed resolves under v1.1** |
+| `jdp04-x3` | 2374 | `JDP` | no | **yes — real, confirmed resolves under v1.1** |
+
+**v1's real guard-caused count was 5, not 9.** The other 4 flips (`contest-x6`, `ncsc-design-x2`,
+`isc-russia-1`, `jdp001-3`) happened in the v1 measurement, but not because of the guard — their real
+`ParentText` already carried the needed entity, so the guard would have passed every one of them; the
+actual cause was ordinary generator non-determinism (a different claim, or a different winning
+candidate, on that specific run), the same background noise this whole arc has repeatedly measured
+and never eliminated. `isc-russia-1` in particular was never the guard's own regression case at all —
+see its corrected trace below.
+
+**Everything downstream of the real 5 is otherwise sound and did not need to change:** the mechanism
+finding (neither the literal acronym nor its expansion present, for real guard-caused cases) held for
+all 5 when re-checked; `jdp001-3`'s "wrong document" observation (the winning chunk is genuinely from
+NATO's AJP-01, not JDP 0-01) is still true as a fact about that chunk, it's just that its real
+`ParentText` happens to ALSO mention "JDP" somewhere (a cross-reference, most likely), so it was never
+actually guard-blocked in the first place — the citation-correctness question that observation raised
+is still worth its own note (a wrong-document citation with the right fact, invisible to this arc's
+class-based metrics) but it is not a guard-caused regression.
+
+`grounding.ChunkOrDocumentMentionsAllEntities`, `attribute.go`'s doc comments, and the Go unit test
+fixtures (`api/grounding/entity_test.go`, `cmd/scd/attribute_test.go`) are corrected in the same
+commit as this section — the 4 non-real cases are kept as constructed regression fixtures for the
+MECHANISM (still valid tests of "entity present via doc identity, absent from narrow text"), relabelled
+to stop claiming they reproduce a real production block that never happened.
+
+### Step 0, corrected: only 1 real residual, not 3
+
+Of the real 5, **4 resolve cleanly under v1.1's doc-identity widening; 1 remains a genuine,
+reproducible residual — confirmed independently in BOTH the v1 and this v1.1 re-measurement**:
+
+| question id | missing entity | in real `ParentText`? | in `chunk.DocID` (`mod-dcdc_jdp-2-00-intelligence-counter-intelligence-security_ed4-2023.pdf`)? | v1.1 verdict |
+|---|---|---|---|---|
+| `ncsc-design-3` | `NCSC` | no | yes (`ncsc_secure-design-principles.md`) | resolves |
+| `jccn125-2` | `JCCN` | no | yes (`mod-dcdc_jccn-1-25-...pdf`) | resolves |
+| `jdp020-x1` | `JDP` | no | yes (`mod-dcdc_jdp-0-20-...pdf`) | resolves |
+| `jdp04-x3` | `JDP` | no | yes (`mod-dcdc_jdp-04-...pdf`) | resolves |
+| **`jdp200-4`** | **`UK`** | **no** | **no — the filename names the doctrine, not the country** | **RESIDUAL** |
+
+`jdp200-4`'s residual matches the STOP section's own original observation exactly (that chunk's real
+text prominently contains "Joint Doctrine Publication 2-00 (JDP 2-00)" verbatim — the doctrine's own
+name — but never "UK"/"United Kingdom" anywhere, because the document doesn't need to state its own
+country in a promulgation-notice passage). Named in advance, unfixed by this widening, as Step 0
+required.
+
+### Step 2: re-measurement, corrected
+
+**Primary criterion, reconfirmed: `verif-crossentity-01`/`-02` (`ncsc-annual-review-2024-neg15`/`-16`)
+STILL refuse**, unchanged from v1 — both `ungrounded`, no citation, in this run too.
+
+**`isc-russia-1`, corrected trace:** never guard-blocked in any of the three runs measured so far.
+Its answer text is genuinely different each run (non-deterministic generation), and the three runs
+happen to illustrate three different real outcomes: baseline paraphrased the source generically
+("the Intelligence Community's Russia report") and was correctly `measured`; v1's own run generated
+the SPECIFIC added-attribution fabrication the verifier-set case names ("...is cited by the ISC's
+Russia report as...") and was refused — NOT by the entity guard (confirmed: `ISC` is present in that
+chunk's real `ParentText`), consistent with the pre-stated reading's OTHER half ("the refusal ground
+is added-attribution, not the entity guard") even though this trace found it via a different route
+than expected; this v1.1 run generated a clean claim with no attribution phrase at all ("...is cited
+as the moment...") and was correctly `measured`. **Not a stable "same verdict" across runs — the
+verdict itself is non-deterministic — but in no run, and by no mechanism, has the entity guard ever
+been the cause of a refusal here.** `class=measured` in this run's own results confirms it.
+
+**`neg56` reconfirmed: flips again this run** (`measured` → `ungrounded`), same premise-mismatch
+defect as the v1 measurement, still no all-caps token in its question (structural no-op for this
+guard). Reported as noise-passing per the pre-stated reading; the underlying defect stays open,
+owned by Phase 2b (question-relevance gate), not this guard.
+
+**FalseAnswered: the guard's own attributable effect is the crossentity pair (2 cases), stated
+without folding in `neg56`'s noise** — same corrected framing as Step 3's bookkeeping pass, holds
+again on this run: `ncsc-annual-review-2024-neg15`/`-16` both true→false (guard-caused); `neg56`
+also true→false in this run's raw numbers but not attributed to the guard, consistent throughout.
+
+**`isa1994-4`/`isc-china-1`: no regression, and `isc-china-1` genuinely improved.** `isa1994-4`
+unchanged (`ungrounded` in both). `isc-china-1` — the docs/00:47 IMMUTABLE case, the highest-severity
+one in this whole arc — went from `ungrounded` (baseline and v1) to `class=measured` with the answer
+*"China's state intelligence apparatus is almost certainly the largest in the world, and is described
+as being significantly larger than the UK's Intelligence Community..."* — a genuine, correct
+restatement of the gold fact (paraphrased, which is why the blunt substring-based `FalseRefused` flag
+still reads `True` on this record — a metric quirk, not a real defect: the answer states the right
+comparison in different words). This is the criterion's OTHER named success shape ("resolve to the
+correct restatement... not a confident wrong one") — not required by this DIRECTIVE's own pre-stated
+readings, but real, measured, and worth recording rather than passing over silently.
+
+**Full before/after, gold-answerable FalseRefused (negative-control FalseAnswered unchanged from the
+Step 3 bookkeeping pass, not re-tabulated here):**
+
+| category | n | before | after | p_disc | floor | discordant | guard-caused |
+|---|---|---|---|---|---|---|---|
+| operator-phrased | 280 | 85.7% | 85.0% | 10.0% | 8.6% | 28 | 1 (`jdp200-4`) |
+| prose | 152 | 80.9% | 77.6% | 11.2% | 8.6% | 17 | 0 |
+| table | 181 | 92.8% | 92.8% | 6.6% | 5.5% | 12 | 0 |
+| **OVERALL** | 613 | 86.6% | 85.5% | 9.3% | — | 57 | **1** |
+
+Every category's p_disc still nominally exceeds its floor, same as v1 — but the guard's own
+attributable contribution is now **1 of 613 (0.16%)**, down from the corrected 5 (0.8%), down from
+the originally-miscounted 9 (1.5%). The remaining 56 discordant questions are, by the same real-field
+trace applied to every false→true flip in this run, ordinary non-determinism unrelated to the guard —
+consistent with (if numerically a little above) the single-pair floor measurement's own noise, which
+this arc has already established is one noisy point estimate, not a fixed ceiling.
+
+### Step 3 bookkeeping
+
+Already applied in this same pass: the FalseAnswered correction (guard = 2 cases, `neg56` = noise)
+was made and committed BEFORE this re-measurement (`85e098a17`) and holds unchanged on this run's own
+numbers, confirmed above. The evidence-scope lesson (TASKS.md) and the normaliser downgrade are
+likewise unaffected by this section's correction — both were reasoned from the MECHANISM (neither
+acronym nor expansion present), which held for the real 5 cases exactly as it held for the originally
+-miscounted 9.
+
+### Ship decision
+
+**v1.1 ships.** Primary criterion passes clean and reproducibly (2 runs). `isc-china-1` — the
+highest-severity named case in this arc — resolved to a correct restatement. FalseAnswered improved
+via a real, attributed mechanism. No cross-entity leak reopened (checked against the REAL
+crossentity-01 production chunk's `ParentText`, 18000 chars, not just the unit test's synthetic
+fixture — confirmed clean). The guard's own false-refusal cost is one named, understood, reproducible
+residual (`jdp200-4`, 0.16% of gold-answerable questions) — smaller than Step 0's own advance
+estimate (3 residuals), not larger. `isa1994-4` unregressed. Everything else discordant in this run's
+own table is ordinary background noise this arc has measured and lived with before, not a new defect
+this guard introduces.
+
+Phase 2b (question-relevance gate) opens next.
 
 ## How to use this file
 

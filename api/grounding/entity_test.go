@@ -115,11 +115,25 @@ func TestExtractQuestionEntityWords(t *testing.T) {
 }
 
 func TestChunkOrDocumentMentionsAllEntities(t *testing.T) {
-	// 24RETR-P4 Phase 2, guard v1.1. The 9 real guard-caused false refusals measured against v1
-	// (eval/baselines/README.md's 2026-09-04 section), each reproduced with its real chunk text,
-	// real chunk.DocID, and the real entity v1 found missing. 6 resolve via the widened doc-identity
-	// check; 3 are named residuals (Step 0's own paper check, TASKS.md) — v1.1 does not fix them,
-	// and this test says so explicitly rather than silently passing all 9.
+	// 24RETR-P4 Phase 2, guard v1.1.
+	//
+	// CORRECTED 2026-09-04 (eval/baselines/README.md's v1.1 section has the full account): the FIRST
+	// version of this test claimed all 9 cases below reproduced real v1 guard-caused false refusals,
+	// each fixture built from `corpus_chunk.text` directly. That was measured against the WRONG
+	// evidence field — attributeByArgmax actually scores bt.Primary, which is `chunk.ParentText`
+	// (a much larger joined section) whenever one exists, not the narrow `Text` column, and every one
+	// of the 9 chunks had a non-empty ParentText. Re-checked against the REAL field: only 5 of the 9
+	// were genuine v1 guard-blocks (`ncsc-design-3`, `jccn125-2`, `jdp200-4`, `jdp020-x1`, `jdp04-x3`);
+	// the other 4 (`contest-x6`, `ncsc-design-x2`, `isc-russia-1`, `jdp001-3`) were NEVER actually
+	// guard-blocked in production — their real ParentText already contained the entity, so their v1
+	// flips were ordinary generator non-determinism, misattributed to the guard by this test's own
+	// first draft. Of the real 5, 4 resolve via this widening; 1 (`jdp200-4`) is a genuine, reproducible
+	// residual (confirmed independently in both the v1 and v1.1 re-measurements).
+	//
+	// The cases below are KEPT as constructed regression fixtures for the MECHANISM (each is still a
+	// valid "entity absent from this exact text/docID" scenario) — but the 4 mislabelled ones are
+	// relabelled honestly below: they exercise the same code path, not a claim that this exact real
+	// question was ever guard-blocked.
 	cases := []struct {
 		name     string
 		chunk    string
@@ -127,33 +141,36 @@ func TestChunkOrDocumentMentionsAllEntities(t *testing.T) {
 		entities []string
 		want     bool
 	}{
-		{"contest-x6, resolves", "18. The remainder of the UK domestic terrorist threat is driven " +
-			"almost exclusively by Extreme Right-Wing Terrorism (ERWT), which amounts to " +
-			"approximately 22% of attacks", "home-office_contest-counter-terrorism-strategy_2023.pdf",
+		{"contest-x6 shape (constructed — the real question was NEVER guard-blocked; its real ParentText already contains both entities)",
+			"18. The remainder of the UK domestic terrorist threat is driven " +
+				"almost exclusively by Extreme Right-Wing Terrorism (ERWT), which amounts to " +
+				"approximately 22% of attacks", "home-office_contest-counter-terrorism-strategy_2023.pdf",
 			[]string{"UK", "CONTEST"}, true},
-		{"jdp200-4, RESIDUAL: doc identity names the doctrine, not the country", "Joint Doctrine " +
-			"Publication 2-00 (JDP 2-00) (4th Edition), dated August 2023, is promulgated as directed " +
-			"by the Chiefs of Staff", "mod-dcdc_jdp-2-00-intelligence-counter-intelligence-security_ed4-2023.pdf",
+		{"jdp200-4, REAL RESIDUAL: doc identity names the doctrine, not the country — confirmed in both re-measurements",
+			"Joint Doctrine " +
+				"Publication 2-00 (JDP 2-00) (4th Edition), dated August 2023, is promulgated as directed " +
+				"by the Chiefs of Staff", "mod-dcdc_jdp-2-00-intelligence-counter-intelligence-security_ed4-2023.pdf",
 			[]string{"UK"}, false},
-		{"ncsc-design-x2, RESIDUAL: filename never spells out OT", "The Purdue model may act as a " +
-			"helpful reference model for this part of the design process.", "ncsc_secure-design-principles.md",
+		{"ncsc-design-x2 shape (constructed — the real question was NEVER guard-blocked; its real ParentText already contains OT)",
+			"The Purdue model may act as a " +
+				"helpful reference model for this part of the design process.", "ncsc_secure-design-principles.md",
 			[]string{"OT"}, false},
-		{"isc-russia-1, resolves", "73. If we consider the Russian threat to have been clearly " +
-			"indicated in 2006 with the murder of Alexander Litvinenko...", "isc_special-report-russia_2020.pdf",
+		{"isc-russia-1 shape (constructed — the real question was NEVER guard-blocked; its real ParentText already contains ISC)",
+			"73. If we consider the Russian threat to have been clearly " +
+				"indicated in 2006 with the murder of Alexander Litvinenko...", "isc_special-report-russia_2020.pdf",
 			[]string{"ISC"}, true},
-		{"jdp001-3, RESIDUAL: the winning chunk is from the WRONG document entirely (NATO's AJP-01, " +
-			"not JDP 0-01 — a pre-existing misattribution v1.1's widening correctly does not paper over)",
+		{"jdp001-3 shape (constructed — the real question was NEVER guard-blocked; its real ParentText already contains JDP)",
 			"Figure 1.4 - The continuum of competition", "nato_ajp-01-allied-joint-doctrine_edf-2025.pdf",
 			[]string{"JDP"}, false},
-		{"ncsc-design-3, resolves", "Meet 'Admin Corp'. Let's imagine we're following a fictional " +
+		{"ncsc-design-3, REAL guard-block, resolves", "Meet 'Admin Corp'. Let's imagine we're following a fictional " +
 			"organisation...", "ncsc_secure-design-principles.md", []string{"NCSC"}, true},
-		{"jccn125-2, resolves", "Coalition partners devolve a defined level of their authority and " +
+		{"jccn125-2, REAL guard-block, resolves", "Coalition partners devolve a defined level of their authority and " +
 			"autonomy to a single authority", "mod-dcdc_jccn-1-25-command-and-control_2025.pdf",
 			[]string{"JCCN"}, true},
-		{"jdp020-x1, resolves (JDP via doc identity, 3A.1 already in chunk text)",
+		{"jdp020-x1, REAL guard-block, resolves (JDP via doc identity, 3A.1 already in chunk text)",
 			"Table 3A.1 - Land force formations, units and sub-units",
 			"mod-dcdc_jdp-0-20-uk-land-power_ed6-2023.pdf", []string{"JDP", "3A.1"}, true},
-		{"jdp04-x3, resolves", "Table 2.1 - Comparison of thinking styles",
+		{"jdp04-x3, REAL guard-block, resolves", "Table 2.1 - Comparison of thinking styles",
 			"mod-dcdc_jdp-04-understanding-decision-making_ed2-2016.pdf", []string{"JDP"}, true},
 
 		// Regression: the widening must not reopen the cross-entity leak it was built to close.

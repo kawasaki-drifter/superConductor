@@ -998,11 +998,13 @@ func normalizeEntityToken(e string) string {
 // ChunkOrDocumentMentionsAllEntities is ChunkMentionsAllEntities widened with a second evidence
 // scope (24RETR-P4 Phase 2, guard v1.1): a question's entity may be genuinely, verifiably true of a
 // candidate via its PARENT DOCUMENT's own identity (title/filename, as stored at ingest) even when
-// the chunk's own narrow text never restates it. Measured need for this, not speculative: v1 (chunk
-// text only) produced 9 real guard-caused false refusals (eval/baselines/README.md's 2026-09-04
-// section) — a table caption or a single paragraph deep in a report has no obligation to repeat its
-// parent document's own name, and requiring it to did real damage. 6 of the 9 resolve cleanly by
-// this widening (checked directly against each case's real chunk.DocID before this was written).
+// the chunk's own narrow text never restates it. Measured need for this, not speculative — corrected
+// once already (eval/baselines/README.md's 2026-09-04 v1.1 section): the FIRST count of "9 real
+// guard-caused false refusals" was itself measured against the wrong evidence field (corpus_chunk's
+// own narrow Text column, not bt.Primary/ParentText — the actual, larger section attributeByArgmax
+// scores against when one exists). Recomputed against the real field: v1's genuine guard-caused
+// count was 5, of which 4 resolve cleanly by this widening; 1 (`jdp200-4`) is a real, reproducible
+// residual confirmed independently in both the v1 and the v1.1 measurement passes.
 //
 // SCOPE IS DELIBERATELY THE IDENTITY STRING ONLY, NEVER THE PARENT DOCUMENT'S FULL TEXT. Checking
 // full text would readmit exactly the cross-entity leak this guard exists to close: a document can

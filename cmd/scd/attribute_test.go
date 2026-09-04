@@ -120,11 +120,15 @@ func TestAttributeByArgmax_QuestionEntityGuard_EmptyQuestionIsVacuouslyTrue(t *t
 }
 
 func TestAttributeByArgmax_QuestionEntityGuardV11_DocIdentityResolvesTheRealIscRussiaShape(t *testing.T) {
-	// 24RETR-P4 Phase 2, guard v1.1 (eval/baselines/README.md's 2026-09-04 STOP; TASKS.md's Step 0
-	// paper check). isc-russia-1's REAL shape: the correct chunk states the fact but never repeats
-	// "ISC" in its own text — v1 blocked this (a guard-caused false refusal); v1.1 widens the check
-	// to the chunk's parent-document identity (chunk.DocID, the real filename this case's chunk was
-	// ingested under), which DOES contain "isc". The guard must no longer block this candidate.
+	// 24RETR-P4 Phase 2, guard v1.1. CORRECTED 2026-09-04 (eval/baselines/README.md's v1.1 section):
+	// isc-russia-1 was never actually guard-blocked in production — traced against the real evidence
+	// field (chunk.ParentText, not the narrow Text column this test's fixture uses), its real backing
+	// text already contains "ISC", so its v1 flip was ordinary generator non-determinism, not this
+	// guard. This test's fixture (a minimal chunk whose OWN text lacks "ISC") is kept as a valid,
+	// still-useful regression check of the doc-identity mechanism itself, not a claim this exact real
+	// case was ever blocked. The guard must not block a candidate whose entity is present via doc
+	// identity even when its own narrow text lacks it — that property holds regardless of whether
+	// isc-russia-1 itself ever needed it.
 	admitted := []knowledge.Chunk{
 		{ID: "litvinenko", DocID: "isc_special-report-russia_2020.pdf",
 			Text: "The murder of Alexander Litvinenko in 2006 demonstrated that Russia under President Putin had moved from potential partner to established threat."},

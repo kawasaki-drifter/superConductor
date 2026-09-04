@@ -6464,10 +6464,11 @@ through `support.go` has any visibility into the ORIGINAL QUERY").
    named regression test for exactly the failure mode a careless normalizer would reintroduce.**
 
    **DEFERRED WITH EVIDENCE, PRIORITY DOWNGRADED (2026-09-04, Step 3 of the guard v1.1 DIRECTIVE).**
-   All 9 of v1's guard-caused false refusals were checked individually against BOTH the literal
-   missing acronym and its full expansion, in the winning chunk's own text (`eval/baselines/
-   README.md`'s 2026-09-04 section) — neither form was present in any of the 9. An acronym↔expansion
-   normaliser would have fixed ZERO of the false refusals actually measured; the real fix
+   All of v1's REAL guard-caused false refusals (5, corrected from an original miscount of 9 — see
+   `eval/baselines/README.md`'s v1.1 section) were checked individually against BOTH the literal
+   missing acronym and its full expansion, in the winning chunk's own real backing text — neither
+   form was present in any of the 5. An acronym↔expansion normaliser would have fixed ZERO of the
+   false refusals actually measured; the real fix
    (document-identity widening, v1.1, above) was a different mechanism entirely. This doesn't mean
    the normaliser has no case — a genuine acronym-vs-expansion surface mismatch is still a real,
    plausible gap on ITS OWN axis — but it is no longer motivated by any measured false refusal in
@@ -6529,6 +6530,12 @@ Locked down as `TestExtractQuestionEntityWords` (`api/grounding/entity_test.go`)
 `go test ./cmd/scd/... ./api/... ./services/agent/...`, `citations.sh --check` (violations=0), `TestG09`
 — all green 2026-09-03.
 
+**CORRECTED 2026-09-04, see `eval/baselines/README.md`'s "guard v1.1" section for the full account:
+the "9 guard-caused" / "isc-russia-1 is one of the 9" claims below were measured against the wrong
+SQL field (`corpus_chunk.text` instead of the joined `ParentText` `attributeByArgmax` actually
+scores) — the real count was 5, and `isc-russia-1` was never guard-blocked at all. Left below as
+originally written, per this arc's own practice of correcting rather than erasing.**
+
 **Measured end-to-end 2026-09-04** (full detail: `eval/baselines/README.md`'s "2026-09-04 — Phase 2
 measurement" section; results: `eval/baselines/2026-09-04-guardv1-687-results.json`). Full corrected
 687 set, guard-on vs the frozen incumbent baseline:
@@ -6571,16 +6578,31 @@ fix, not yet chosen. Phase 2b has NOT started, pending this adjudication.
 
 **Adjudicated 2026-09-04: guard v1.1, entity evidence scope = chunk text ∪ parent-document
 identity.** Dave's DIRECTIVE chose the document-identity fix over the acronym-normaliser (which the
-9 traces had already shown wouldn't fix any of them). Implemented in
+traces had already shown wouldn't fix any of them). Implemented in
 `grounding.ChunkOrDocumentMentionsAllEntities` (`api/grounding/support.go`): a question entity now
 also clears the guard if it's a token in `chunk.DocID` (the filename as stored at ingest — title/
 filename identity ONLY, never the parent document's full text, which would readmit the cross-entity
-leak). Step 0's paper check (9-row table, TASKS.md commit `abc54dd3f`'s message and
-`eval/baselines/README.md`): 6 of the 9 v1 false refusals resolve this way; 3 are named residuals —
-`jdp200-4` (doc identity names the doctrine, not "UK"), `ncsc-design-x2` (filename never spells
-"OT"), `jdp001-3` (the winning chunk is from the WRONG document entirely, a pre-existing
-misattribution this widening correctly does not paper over). Re-measurement: see
-`eval/baselines/README.md`'s 2026-09-04 v1.1 section for the full before/after and ship decision.
+leak).
+
+**CORRECTED, same day, before Step 2's re-measurement was reported: Step 0's original 9-row paper
+check queried the wrong SQL field** (`corpus_chunk.text` rather than the joined `ParentText`
+`attributeByArgmax` actually scores as `bt.Primary`). Re-checked against the real field: v1's true
+guard-caused count was **5, not 9** — 4 of the 9 originally-listed rows (`contest-x6`,
+`ncsc-design-x2`, `isc-russia-1`, `jdp001-3`) were never actually guard-blocked; their real
+`ParentText` already carried the entity, so their v1 flips were ordinary non-determinism, not this
+guard. Of the real 5, **4 resolve under v1.1's widening; only 1 residual remains — `jdp200-4`**
+(doc identity names the doctrine, "Joint Doctrine Publication 2-00", not the country "UK") —
+confirmed independently in both the v1 and v1.1 re-measurements. See `eval/baselines/README.md`'s
+2026-09-04 v1.1 section for the full corrected table, the `isc-russia-1` corrected trace, and the
+complete before/after.
+
+**SHIPPED 2026-09-04.** Primary criterion (crossentity-01/-02) passes reproducibly across both
+measurements. `isc-china-1` (the arc's highest-severity named case) resolved to a correct
+restatement. FalseAnswered improved via the attributed crossentity mechanism. No cross-entity leak
+reopened (checked against the real crossentity-01 production chunk's full `ParentText`, not just the
+unit test fixture). The guard's own false-refusal cost is one named, reproducible residual
+(`jdp200-4`, 0.16% of gold-answerable questions) — smaller than this Step 0's own advance estimate.
+Phase 2b (question-relevance gate) opens next.
 
 **This is the THIRD evidence-scope lesson this arc has measured, not the first — worth naming as a
 pattern:**

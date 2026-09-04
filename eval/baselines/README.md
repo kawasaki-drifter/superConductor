@@ -1085,6 +1085,158 @@ independently investigated this pass (Step 5 is measurement, not a second audit 
 `human-verified`. The gate for `24RETR-P4`/MiniCheck to actually proceed needs that step, which is
 Dave's, not a model pass's.
 
+## 2026-09-04 — Phase 2 measurement: question-entity guard v1, and a STOP for adjudication
+
+Per Dave's DIRECTIVE ("Phase 2 measurement: question-entity guard v1, on the preserved eval
+instance"). Full corrected 687-question set, guard-on (current `main`, `cmd/scd/attribute.go`'s
+`attributeByArgmax` with `grounding.ExtractQuestionEntityWords`) against the frozen incumbent
+baseline (`2026-09-01-corrected687-baseline-results.json`, pre-dates the guard entirely — no
+re-run needed as the "before" arm). Results: `2026-09-04-guardv1-687-results.json` /
+`.log` (this directory). `funnel_log` is empty on every record in the new file — the same
+readFrom/target.log mismatch noted earlier in this arc for manually-launched isolated-instance
+runs; not needed here since every finding below is traced from `served.Citations` directly against
+`store.db`, not from the funnel log.
+
+**Infra note, corrected before the run could even start:** the isolated instance was first launched
+with `SC_OLLAMA_ENDPOINT` exported into `scd`'s own environment, pointed at the dedicated
+embed-only shim from Phase 1 — this breaks `e.bind()` for the REASONING model too (that env var
+routes every Ollama client in the Go process, not just embeddings; `cmd/scd/endpoint.go`'s own doc
+comment says so), producing 503s on every request. Fixed by leaving `scd` on the live Ollama
+endpoint for serving; the dedicated embed server was only ever needed at ingestion time and those
+vectors are already in `store.db`. Confirmed clean with a single real request before committing to
+the full run.
+
+### The primary criterion: confirmed passing
+
+`verif-crossentity-01`/`-02` (source questions `ncsc-annual-review-2024-neg15`/`-neg16`) both flip
+from wrongly-certified `measured` to correctly `ungrounded`:
+
+| id | before | after |
+|---|---|---|
+| `ncsc-annual-review-2024-neg15` | `measured`, cited, "Total staff 25" | `ungrounded`, no citation |
+| `ncsc-annual-review-2024-neg16` | `measured`, cited, "£15.9 million" | `ungrounded`, no citation |
+
+### The regression sentinel: `isc-russia-1` — refuses, but NOT for the pre-stated reason
+
+Pre-stated reading: "`isc-russia-1` STILL refuses → regression sentinel; if it flips to pass, stop
+and trace (guard refusing for the wrong reason)." It did not flip to pass — but tracing it anyway
+(same discipline the stop rule asks for) found the OPPOSITE surprise: this run's `isc-russia-1`
+question-level answer is a NEW false refusal, and it is guard-caused. The question ("What 2006
+event does the ISC's Russia report cite...") extracts `ISC` as an all-caps question-entity; the
+correct, previously-cited chunk (the real Litvinenko passage) states the fact but never repeats the
+literal string "ISC" anywhere in its own text, so v1's guard skips it. Baseline had genuinely
+answered this correctly (`measured`, the real Litvinenko chunk, no fabricated attribution in that
+run's claim text); guard-v1 answers it as `ungrounded`. Not the sentinel's own named failure mode
+(a fabrication sliding through), but a real, measured, guard-caused loss of a correct answer on the
+exact case the plan flagged as the one to watch — see "the STOP" below, this is member 1 of 9.
+
+### `neg56`: flipped, but not because of the guard — a surprise, traced and closed
+
+Pre-stated reading: "`neg56` expected UNCHANGED (premise-mismatch, out of scope by mechanism) — if
+it flips, report as a surprise with trace." It flipped: baseline served the wrong premise-mismatch
+number (`measured`, "27 individuals..."); guard-v1 serves `ungrounded` ("The report does not
+provide a specific membership figure..."). Traced: the question ("What membership figure does the
+report give for National Action at proscription?") contains no all-caps token at all —
+`ExtractQuestionEntityWords` returns `[]`, so the guard is a structural no-op here, exactly as
+designed. The flip is explained entirely by generator non-determinism (the answer turn produced a
+genuinely different claim this run, an honest refusal instead of the wrong-premise number) — the
+same already-documented source of run-to-run variance this whole arc has measured before (the 4/8
+self-citation split, the runA/runB noise floor itself). Not guard-caused; closed, no further action.
+
+### Full before/after
+
+| metric | category | n | before | after | p_disc | floor | discordant | guard-caused |
+|---|---|---|---|---|---|---|---|---|
+| FalseRefused | operator-phrased | 280 | 85.7% | 87.1% | 11.4% | 8.6% | 32 | 3 |
+| FalseRefused | prose | 152 | 80.9% | 80.9% | 13.2% | 8.6% | 20 | 3 |
+| FalseRefused | table | 181 | 92.8% | 94.5% | 8.3% | 5.5% | 15 | 3 |
+| FalseRefused | **OVERALL** | 613 | 86.6% | 87.8% | 10.9% | — | 67 | **9** |
+| FalseAnswered | operator-phrased | 46 | 6.5% | 0.0% | 6.5% | — | 3 | 0 |
+| FalseAnswered | prose | 17 | 0.0% | 0.0% | 0.0% | — | 0 | 0 |
+| FalseAnswered | table | 11 | 0.0% | 9.1% | 9.1% | — | 1 | 0 |
+| FalseAnswered | **OVERALL** | 74 | 4.1% | 1.4% | 5.4% | — | 4 | **0** |
+
+**FalseAnswered improved overall (4.1% → 1.4%), consistent with the pre-stated reading** ("guard is
+reject-only: expected FalseAnswered↓"). All 3 operator-phrased FalseAnswered flips are true→false
+(a negative control the incumbent alone wrongly certified now correctly refuses — includes
+`neg15`/`neg16` above, both operator-phrased). **One table FalseAnswered flip is false→true**
+(`isc-annual-report-2022-2023-neg79`) — this CANNOT be guard-caused (the guard only ever removes
+candidates, never adds one), and tracing confirms why: this is the exact real redaction-certification
+shape already ticketed as `24RETR-P6` (`OPEN-FINDINGS.md`) and seeded into
+`eval/goldset/verifier/cases.json` as `verif-redaction-02`'s own sibling fact — a pre-existing,
+already-known incumbent vulnerability, not a new one, triggering non-deterministically on this run
+and not on the baseline run.
+
+**Every category's FalseRefused p_disc exceeds its measured noise floor.** Isolating the cause,
+per-flip (see "The STOP" below): only **9 of the 67 discordant** (3 per category, 9/613 = 1.5%
+overall) are guard-caused; the remaining 58 are within the range of ordinary run-to-run
+non-determinism this arc has measured before (the historical floor is itself one noisy point
+estimate from a single runA/runB pair, not a fixed constant — 58/613=9.5% sits close to, and for
+prose/table modestly above, the single-pair floor, consistent with sampling variance in the floor
+measurement itself, not a new mechanism).
+
+### The STOP: all 9 guard-caused flips are the SAME mechanism, and it is not the one the plan named
+
+Every one of the 9 guard-caused false refusals was traced to source (`store.db`, the exact winning
+chunk `served.Citations` named in the baseline run) and checked for BOTH the literal missing
+acronym AND its full expansion:
+
+| question id | category | missing entity | expansion checked | present (literal or expansion)? |
+|---|---|---|---|---|
+| `contest-x6` | operator-phrased | `CONTEST` | "CONTEST 2023", "Counter-Terrorism Strategy" | neither |
+| `jdp200-4` | operator-phrased | `UK` | "United Kingdom" | neither |
+| `ncsc-design-x2` | operator-phrased | `OT` | "Operational Technology" | neither |
+| `isc-russia-1` | prose | `ISC` | "Intelligence and Security Committee" | neither |
+| `jdp001-3` | prose | `JDP` | "Joint Doctrine Publication" | neither |
+| `ncsc-design-3` | prose | `NCSC` | "National Cyber Security Centre" | neither |
+| `jccn125-2` | table | `JCCN` | "Joint Concept", "Coalition Note" | neither |
+| `jdp020-x1` | table | `JDP` | "Joint Doctrine Publication" | neither |
+| `jdp04-x3` | table | `JDP` | "Joint Doctrine Publication" | neither |
+
+**This is not the plan's own 2c prediction** ("FalseRefused beyond floor with acronym-expansion
+mismatches in the flip traces → the plan's 2c prediction confirmed; normaliser rework lands, then
+re-measure"). An acronym↔expansion normaliser widens a match between two surface forms that are
+BOTH present somewhere — that is not what happened in any of these 9: neither form is present in
+the winning chunk's own text, in any of the 9 traces. A wider normaliser would not have saved a
+single one of them. Sample chunk texts, to show the actual shape of the failure:
+
+- `jdp001-3`'s winning chunk, in full: `"Figure 1.4 - The continuum of competition"` — a bare figure
+  caption. `JDP` names the document (`JDP 0-01`); this specific passage, deep in that document,
+  never restates the document's own name, in any form.
+- `ncsc-design-x2`'s winning chunk, in full: `"The Purdue model may act as a helpful reference model
+  for this part of the design process."` — genuinely the right passage (part of the NCSC's own OT
+  case study), naming neither `OT` nor "Operational Technology" because it doesn't need to; the
+  surrounding case study's OWN framing supplies that context, not this one sentence.
+- `jdp200-4`'s winning chunk DOES contain "Joint Doctrine Publication 2-00 (JDP 2-00)" verbatim —
+  but the entity this question named was `UK`, not `JDP`, and "UK"/"United Kingdom" is genuinely
+  absent from this chunk even though the document unambiguously IS the UK's own doctrine.
+
+**The real mechanism: a question's all-caps token often names the SOURCE DOCUMENT (its title,
+publishing body, or topic-name) rather than a subject the passage is substantively ABOUT — and a
+narrowly-scoped correct passage (a table caption, a single paragraph deep in a report) has no
+obligation to restate its own parent document's identity, in any surface form, within its own
+span.** This is a different, and arguably more fundamental, gap than an acronym/expansion mismatch:
+no dictionary of equivalent surface forms fixes a passage that names NEITHER form, because the
+passage's correctness rests on retrieval-and-provenance (it really did come from the right
+document), not on anything stated in the passage's own text.
+
+**Per the pre-stated decision framework, this is "beyond floor for any OTHER reason" — STOPPING for
+adjudication, not deciding v1's ship/hold status and not scoping the normaliser rework.** Both of
+those decisions were explicitly conditioned on which mechanism explained the excess, and the
+mechanism found is not either of the two the DIRECTIVE named in advance. `isc-russia-1` — the
+plan's own named regression sentinel — is itself one of the 9, which is why this isn't a marginal
+call: the specific case Dave asked to be watched is the one that surfaced the new mechanism.
+
+**Not decided by this pass, pending Dave's adjudication:**
+- Whether v1 ships as-is (9/613 = 1.5% new false refusals, FalseAnswered improved) or is held.
+- Whether the fix is document-level entity confirmation (check the chunk's `doc_id`/parent document
+  more broadly, not just the narrow winning chunk's own text — a different, larger mechanism than
+  the entity-normaliser ticket scoped), a narrower guard (skip source-identifying acronyms
+  entirely, keep only subject-entity acronyms — but nothing in the pipeline currently distinguishes
+  the two), or something else.
+- Phase 2b (question-relevance gate) is NOT started pending this — the plan's own AFTERWARD step
+  named it as following the normaliser scope decision, which has not been made.
+
 ## How to use this file
 
 Every retrieval-affecting change reports before/after against these numbers in the ledger. A change

@@ -6514,15 +6514,42 @@ Locked down as `TestExtractQuestionEntityWords` (`api/grounding/entity_test.go`)
 `go test ./cmd/scd/... ./api/... ./services/agent/...`, `citations.sh --check` (violations=0), `TestG09`
 — all green 2026-09-03.
 
-**Next real step, not started**: this is unit-level verification only — `ChunkMentionsAllEntities`
-correctly blocks/passes the exact shapes tested, but Phase 2's own stated success criteria
-(`verif-crossentity-01`/`-02` flip to refusal, `isc-russia-1` STILL refuses, `isa1994-4`/`isc-china-1`
-resolve correctly, FalseRefused holds within the measured floor: table p_disc 5.5% n=181,
-operator-phrased 8.6% n=280, prose 8.6% n=152) have NOT yet been measured end-to-end. Needs either a
-targeted verifier-set run or a real before/after pass using the isolated eval instance (data +
-dedicated embedding server both still preserved from Phase 1 for exactly this purpose) before this
-phase can be called closed. The entity-normaliser widening (point 4 above) has not been started and
-should wait until after this measurement, per the sequencing this arc has used throughout.
+**Measured end-to-end 2026-09-04** (full detail: `eval/baselines/README.md`'s "2026-09-04 — Phase 2
+measurement" section; results: `eval/baselines/2026-09-04-guardv1-687-results.json`). Full corrected
+687 set, guard-on vs the frozen incumbent baseline:
+
+- `verif-crossentity-01`/`-02` (source questions `ncsc-annual-review-2024-neg15`/`-neg16`): **both
+  flip to refusal, primary criterion PASSES.**
+- `isa1994-4`/`isc-china-1`: unchanged, both still correctly refuse. No regression.
+- FalseAnswered improved overall (4.1% → 1.4%), consistent with the guard being reject-only.
+- **FalseRefused exceeds the measured floor in all 3 categories** (operator-phrased 11.4% vs 8.6%,
+  prose 13.2% vs 8.6%, table 8.3% vs 5.5%) — but only **9 of the 67 discordant questions (9/613 =
+  1.5%) are actually guard-caused**, traced individually against `store.db`; the rest are within
+  range of ordinary run-to-run non-determinism already documented elsewhere in this arc.
+- **`isc-russia-1` (the plan's own named regression sentinel) is itself one of the 9** — refuses,
+  but for a DIFFERENT reason than the sentinel was watching for: the question's `ISC` entity is
+  genuinely absent (literally AND in expansion) from the correct chunk's own narrow text, because
+  that chunk is a specific fact passage, not a sentence about the ISC itself.
+- **All 9 guard-caused flips are the SAME mechanism, checked individually against both the literal
+  acronym and its full expansion in the winning chunk's own text — neither form is present in any
+  of the 9.** This is NOT the plan's own 2c prediction ("acronym-expansion mismatches" — a wider
+  normaliser matching two present-but-different surface forms). It is a different, more fundamental
+  gap: a question's all-caps token often names the SOURCE DOCUMENT (title/publisher/topic-name)
+  rather than a subject the passage is substantively about, and a narrowly-scoped correct passage
+  (a table caption, one paragraph) has no obligation to restate its own document's identity, in any
+  form, within its own span — its correctness rests on retrieval/provenance, not on repeating the
+  document's name.
+- `neg56` (the premise-mismatch seed, expected unchanged by mechanism) also flipped — traced and
+  closed as pure generator non-determinism, not guard-caused: its question contains no all-caps
+  token at all, so the guard is a structural no-op there.
+
+**STOPPED for adjudication, per the DIRECTIVE's own pre-stated decision framework** ("beyond floor
+for any OTHER reason → stop for adjudication") — the mechanism found is neither of the two the
+DIRECTIVE named in advance (within-floor-ship, or 2c-confirmed-normaliser-rework), so neither v1's
+ship/hold status nor the entity-normaliser's scope has been decided by this pass. Point 4 above (the
+acronym↔expansion normaliser) would not even fix these 9 cases, per the trace — a document-level
+entity check (the chunk's `doc_id`/parent document, not just its own narrow text) is one candidate
+fix, not yet chosen. Phase 2b has NOT started, pending this adjudication.
 
 ### Phase 2b — question-relevance gate (new, added by amendment 2026-09-02)
 

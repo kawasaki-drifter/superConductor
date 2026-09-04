@@ -1156,10 +1156,16 @@ self-citation split, the runA/runB noise floor itself). Not guard-caused; closed
 | FalseAnswered | table | 11 | 0.0% | 9.1% | 9.1% | — | 1 | 0 |
 | FalseAnswered | **OVERALL** | 74 | 4.1% | 1.4% | 5.4% | — | 4 | **0** |
 
-**FalseAnswered improved overall (4.1% → 1.4%), consistent with the pre-stated reading** ("guard is
-reject-only: expected FalseAnswered↓"). All 3 operator-phrased FalseAnswered flips are true→false
-(a negative control the incumbent alone wrongly certified now correctly refuses — includes
-`neg15`/`neg16` above, both operator-phrased). **One table FalseAnswered flip is false→true**
+**CORRECTED 2026-09-04 (Step 3 of the guard v1.1 DIRECTIVE): the improvement was claimed before it
+was attributed — fixed here.** FalseAnswered improved overall (4.1% → 1.4%), but the guard's own
+attributable effect is only **2 of the 3** operator-phrased true→false flips: `neg15`/`neg16`, the
+cross-entity mechanism this guard exists to catch. **The 3rd, `neg56`, is NOT guard-caused** — its
+question ("What membership figure does the report give for National Action at proscription?")
+contains no all-caps token at all, so `ExtractQuestionEntityWords` returns `[]` and the guard is a
+structural no-op there; the flip is generator non-determinism (traced above, "neg56: flipped, but
+not because of the guard"), coincidentally landing on the correct side this run. Reported as guard =
+2 cases; 1 noise — not "3 consistent with reject-only," which would have folded a coincidence into a
+mechanism's own credit. **One table FalseAnswered flip is false→true**
 (`isc-annual-report-2022-2023-neg79`) — this CANNOT be guard-caused (the guard only ever removes
 candidates, never adds one), and tracing confirms why: this is the exact real redaction-certification
 shape already ticketed as `24RETR-P6` (`OPEN-FINDINGS.md`) and seeded into

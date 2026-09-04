@@ -6463,6 +6463,21 @@ through `support.go` has any visibility into the ORIGINAL QUERY").
    catching it as invented content. **`isc-russia-1` must still refuse after this rework — it is the
    named regression test for exactly the failure mode a careless normalizer would reintroduce.**
 
+   **DEFERRED WITH EVIDENCE, PRIORITY DOWNGRADED (2026-09-04, Step 3 of the guard v1.1 DIRECTIVE).**
+   All 9 of v1's guard-caused false refusals were checked individually against BOTH the literal
+   missing acronym and its full expansion, in the winning chunk's own text (`eval/baselines/
+   README.md`'s 2026-09-04 section) — neither form was present in any of the 9. An acronym↔expansion
+   normaliser would have fixed ZERO of the false refusals actually measured; the real fix
+   (document-identity widening, v1.1, above) was a different mechanism entirely. This doesn't mean
+   the normaliser has no case — a genuine acronym-vs-expansion surface mismatch is still a real,
+   plausible gap on ITS OWN axis — but it is no longer motivated by any measured false refusal in
+   this arc, which is why it's deferred rather than built next. **Its remaining live driver is the
+   sentence-initial-Title-case class** (the same ambiguity `entityStopwords` and `ExtractQuestion
+   EntityWords`'s all-caps-only narrowing both already had to work around, see the 2026-09-04 note
+   above) — `verif-crossentity-08`'s own gap (a question naming its entity by full title only, no
+   acronym anywhere) is the concrete case a real normaliser would need to close, not the
+   acronym↔expansion case this point was originally scoped around.
+
 **Added 2026-09-04, from Phase 2's own measurement: the sentence-initial-Title-case class has now
 bitten TWO gates, not one — this is why the normaliser belongs here as shared infrastructure, not a
 second bespoke carve-out.** `entityGuard` itself needed `entityStopwords` (`api/grounding/support.go`)
@@ -6521,7 +6536,10 @@ measurement" section; results: `eval/baselines/2026-09-04-guardv1-687-results.js
 - `verif-crossentity-01`/`-02` (source questions `ncsc-annual-review-2024-neg15`/`-neg16`): **both
   flip to refusal, primary criterion PASSES.**
 - `isa1994-4`/`isc-china-1`: unchanged, both still correctly refuse. No regression.
-- FalseAnswered improved overall (4.1% → 1.4%), consistent with the guard being reject-only.
+- FalseAnswered improved overall (4.1% → 1.4%). **Corrected 2026-09-04**: the guard's own
+  attributable effect is only 2 of the 3 true→false flips (`neg15`/`neg16`, the cross-entity
+  mechanism); the 3rd (`neg56`) is generator non-determinism, not guard-caused (its question has no
+  all-caps token — the guard is a structural no-op there) — see `eval/baselines/README.md`.
 - **FalseRefused exceeds the measured floor in all 3 categories** (operator-phrased 11.4% vs 8.6%,
   prose 13.2% vs 8.6%, table 8.3% vs 5.5%) — but only **9 of the 67 discordant questions (9/613 =
   1.5%) are actually guard-caused**, traced individually against `store.db`; the rest are within
@@ -6550,6 +6568,36 @@ ship/hold status nor the entity-normaliser's scope has been decided by this pass
 acronym↔expansion normaliser) would not even fix these 9 cases, per the trace — a document-level
 entity check (the chunk's `doc_id`/parent document, not just its own narrow text) is one candidate
 fix, not yet chosen. Phase 2b has NOT started, pending this adjudication.
+
+**Adjudicated 2026-09-04: guard v1.1, entity evidence scope = chunk text ∪ parent-document
+identity.** Dave's DIRECTIVE chose the document-identity fix over the acronym-normaliser (which the
+9 traces had already shown wouldn't fix any of them). Implemented in
+`grounding.ChunkOrDocumentMentionsAllEntities` (`api/grounding/support.go`): a question entity now
+also clears the guard if it's a token in `chunk.DocID` (the filename as stored at ingest — title/
+filename identity ONLY, never the parent document's full text, which would readmit the cross-entity
+leak). Step 0's paper check (9-row table, TASKS.md commit `abc54dd3f`'s message and
+`eval/baselines/README.md`): 6 of the 9 v1 false refusals resolve this way; 3 are named residuals —
+`jdp200-4` (doc identity names the doctrine, not "UK"), `ncsc-design-x2` (filename never spells
+"OT"), `jdp001-3` (the winning chunk is from the WRONG document entirely, a pre-existing
+misattribution this widening correctly does not paper over). Re-measurement: see
+`eval/baselines/README.md`'s 2026-09-04 v1.1 section for the full before/after and ship decision.
+
+**This is the THIRD evidence-scope lesson this arc has measured, not the first — worth naming as a
+pattern:**
+1. **Fragment → chunk** (`entityGuard`'s original build, 24GROUND-P30 Step 4): a claim's entity
+   only needs to appear SOMEWHERE in the whole admitted chunk, not the specific fragment/sentence
+   that states the claim's content — a subject named once, content stated later, is ordinary prose.
+2. **Claim → question** (this Phase's own v1, above): an entity relevant to whether a chunk is the
+   right SOURCE can come from the QUESTION, not only the claim the generator happened to write —
+   `verif-crossentity-01`/`-02`'s claims never name an entity at all.
+3. **Chunk text → chunk text ∪ document identity** (v1.1, this note): a chunk's own narrow text has
+   no obligation to restate what document it's FROM — a table caption or single paragraph is
+   correct by virtue of retrieval/provenance, not by repeating its parent's title in every span.
+
+Each widening fixed a real, measured false refusal the narrower scope produced. The pattern
+suggests entity-evidence checks in this pipeline keep needing to ask "where else could this
+legitimately be true from" before landing on a final scope — worth remembering the NEXT time a
+similar guard is designed, rather than re-discovering the same lesson a fourth time.
 
 ### Phase 2b — question-relevance gate (new, added by amendment 2026-09-02)
 

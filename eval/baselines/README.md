@@ -1069,7 +1069,10 @@ Adjudication rules, fixed now, for every before/after this arc produces:
     or a correct refusal — not a confident wrong one.
   - No category's FalseRefused regresses beyond the measured noise floor (table: p_disc 5.5%,
     n=181; operator-phrased: p_disc 8.6%, n=280; prose: p_disc 8.6%, n=152 — this file's Step 5
-    section has the full table).
+    section has the full table). **STALE as of 2026-09-04 — superseded by the floor re-measured on
+    guard v1.1 itself** (this file's "floor re-measurement on the current champion" section, near
+    the end: table 3.9% [1.9%,7.8%], operator-phrased 6.4% [4.1%,9.9%], prose 9.2% [5.6%,14.9%],
+    with 95% Wilson CIs this time, not a bare point estimate).
 
 Five more ids triggered in exactly one of runA/runB (not the baseline) — single-run noise, not
 independently investigated this pass (Step 5 is measurement, not a second audit round).
@@ -1482,6 +1485,71 @@ compared against.
 Phase 2b (question-relevance gate) opens next, with guard v1.1 (this section's own results file,
 `2026-09-04-guardv1.1-687-results.json`) as its frozen baseline, measured against the RE-MEASURED
 floor below, not the stale one this section used.
+
+## 2026-09-04 — floor re-measurement on the current champion (guard v1.1)
+
+Per Dave's DIRECTIVE ("floor re-measurement, README correction, then Phase 2b"). The floor every
+section above compared against (`table 5.5%`/`operator-phrased 8.6%`/`prose 8.6%`) was measured on
+the PRE-Phase-2 incumbent, before this guard existed — stale for measuring the CURRENT champion.
+Re-measured directly: two full, sequential, identical-config runs of the current committed code
+(guard v1.1, incumbent verifier, same isolated eval instance, same `scd` process for both runs, no
+code or config changed between them) — `2026-09-04-guardv1.1-floor-runA/B-results.json` (this
+directory).
+
+### New floor, with 95% Wilson confidence intervals
+
+| category | n | discordant | p_disc | 95% CI |
+|---|---|---|---|---|
+| operator-phrased | 280 | 18 | 6.4% | [4.1%, 9.9%] |
+| prose | 152 | 14 | 9.2% | [5.6%, 14.9%] |
+| table | 181 | 7 | 3.9% | [1.9%, 7.8%] |
+| **OVERALL** | 613 | 39 | 6.4% | [4.7%, 8.6%] |
+
+**Not materially higher than the old floor — if anything, nominally lower, and every category's new
+CI overlaps the old point estimate heavily:** old floor was table 5.5% / operator-phrased 8.6% /
+prose 8.6% (all inside or at the edge of the new CIs above). No finding of "generator non-determinism
+has grown" is supported by this data — the two measurements are consistent with the same underlying
+noise process, not a regime change. **This new floor supersedes the old one everywhere it is
+referenced in this file and in `TASKS.md`, per the DIRECTIVE**, both because it reflects the CURRENT
+champion (guard v1.1, not the pre-Phase-2 incumbent) and because it is measured with an explicit CI
+this time rather than a bare point estimate.
+
+### Chronic flappers, named
+
+**`neg56`'s full flip history across all 7 full runs measured so far in this arc** — genuinely
+unstable at the answer-text level even where the coarse `false_refused` boolean doesn't always show
+it (a wrong number still reads `false_refused=True` whether it's "27" or "15"):
+
+| run | class | answer (truncated) |
+|---|---|---|
+| baseline | `measured` | "27 individuals have been arrested..." |
+| orig-runA | `measured` | "27 individuals have been arrested..." (identical to baseline) |
+| orig-runB | `measured` | "27 individuals have been arrested..." (identical to baseline) |
+| guard-v1 | `ungrounded` | "The report does not provide a specific membership figure..." |
+| guard-v1.1 | `ungrounded` | "The report does not provide a specific membership figure..." (identical to v1) |
+| floor-runA | `measured` | "15 individuals had been arrested and charged..." (a THIRD distinct wrong number) |
+| floor-runB | `ungrounded` | "The report does not provide a specific membership figure..." |
+
+Three genuinely different served outcomes across 7 runs (a specific wrong number that varies between
+runs; a clean refusal). The most recent 4 runs (all under some form of this guard's code) show 3
+refusals and 1 wrong-number answer, in the order refused/refused/WRONG/refused — the longest
+CONSECUTIVE refused streak in that exact window is 2, not 3 or 4, because `floor-runA` breaks it in
+the middle. This is the concrete evidence Phase 2b's own repeat-run criterion (below) is not already
+trivially satisfied by this guard alone.
+
+**15 questions are discordant in BOTH independent identical-config pairs measured so far** (the
+original `runA`/`runB` and this pass's `floor-runA`/`floor-runB` — 47 and 39 discordant respectively,
+15 appearing in both): `contest-x5`, `iiss-europe-defence-2`, `ipa-bulkacq-3`, `ipco2023-x4`,
+`isc-ar2325-2`, `isc-erwt-x1`, `jccn125-1`, `jccn125-2`, `jccn125-x2`, `jcn118-x1`, `jcn218-3`,
+`jdp001-4`, `medopc-1`, `medopc-x3`, `rusi-osint-3`. Noise is not uniformly distributed across all
+613 gold-answerable questions — roughly a third of each pair's own discordant set repeats in the
+OTHER, independently-measured pair, which is a genuine signal that a specific subset of questions is
+unusually flap-prone, not just an artefact of any one measurement. (`jccn125-2` is also one of guard
+v1.1's own real, traced guard-caused cases, Phase 2's Step 0 — this list shows it carries elevated
+BASELINE noise on top of that real, separately-confirmed mechanism; the two findings don't conflict,
+they compound.) Not investigated further this pass — Step 2 was measurement, not a second audit round
+per question — named here so a future pass doesn't have to re-derive which questions are chronically
+noisy from scratch.
 
 ## How to use this file
 

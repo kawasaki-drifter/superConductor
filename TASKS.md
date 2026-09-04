@@ -6412,7 +6412,9 @@ retroactively cover a defect one layer over) — stated here in the phase plan f
 from (wrongly) certifiable to refused; `isa1994-4` and `isc-china-1` resolve to the correct
 restatement or a correct refusal (not a confident wrong one); no category's FalseRefused regresses
 beyond its measured noise floor (table p_disc 5.5% n=181, operator-phrased 8.6% n=280, prose 8.6%
-n=152).
+n=152 — **STALE, superseded 2026-09-04 by the floor re-measured on guard v1.1 itself**:
+`eval/baselines/README.md`'s floor section, table 3.9% [1.9%,7.8%], operator-phrased 6.4%
+[4.1%,9.9%], prose 9.2% [5.6%,14.9%], same n throughout).
 
 **OPENED 2026-09-03, question-entity guard IMPLEMENTED same day, CLOSED 2026-09-04 (v1.1 ratified
 and shipped — see below; the entity-normaliser half deferred with evidence, see point 4).** Read
@@ -6665,18 +6667,28 @@ agent independently verified each before acceptance) — includes one `scope`-ax
 (`verif-premisemismatch-04`: right entity, right predicate, wrong year/subset) so the anticipated
 third axis is represented in the instrument before it's observed live, not after.
 
-**Success criteria, corrected for `neg56`'s own measured noise history:** `neg56` flips from
-certified to refused AND STAYS refused across repeat runs — a single favourable run is explicitly
-NOT sufficient evidence here. `neg56` has already been measured flipping run-to-run under conditions
-that had nothing to do with it (the v1 guard measurement, and again independently under v1.1 —
-`eval/baselines/README.md`'s 2026-09-04 sections both record it flipping to refusal on a run where
-the mechanism responsible was traced and confirmed to be generator non-determinism, not any change
-under test). Single-run evidence on this specific question is therefore void by this phase's own
-prior measurement, not a hypothetical caution — Phase 2b's own fix must be shown to hold across
-multiple repeat runs before `neg56` is credited as resolved. FalseRefused holds within the measured
-floor (same three category bounds as Phase 2, above) — a question-relevance gate that suppresses
-real, grounded, correctly-cited claims broadly would trade one failure mode for a worse one, exactly
-the "measured-must-be-true outranks answer rate" rule this whole arc is built on.
+**Success criteria, made concrete 2026-09-04 (floor re-measurement DIRECTIVE):**
+
+1. **`neg56` refused in 3 CONSECUTIVE runs under the gate.** Not "flips once" — 3 back-to-back runs,
+   same code, same config, all `class != measured` for this question. Its flip history is now fully
+   documented (`eval/baselines/README.md`'s floor re-measurement section): 7 runs measured across
+   this arc show 3 genuinely different served outcomes (two distinct wrong numbers, "27" and "15",
+   plus a clean refusal), and the most recent 4-run window under some form of this guard's own code
+   achieved only a 2-run refused streak before a wrong-number answer broke it — so this bar is real,
+   not already trivially cleared by the guard alone. A single favourable run remains explicitly
+   insufficient evidence, as it always has been for this specific question.
+2. **FalseRefused holds within the RE-MEASURED floor** (`eval/baselines/README.md`'s 2026-09-04 floor
+   section, Wilson 95% CIs included — supersedes the original Phase 2 floor everywhere): table 3.9%
+   [1.9%, 7.8%], operator-phrased 6.4% [4.1%, 9.9%], prose 9.2% [5.6%, 14.9%], n=181/280/152 as
+   before. A question-relevance gate that suppresses real, grounded, correctly-cited claims broadly
+   would trade one failure mode for a worse one, exactly the "measured-must-be-true outranks answer
+   rate" rule this whole arc is built on.
+
+**Chronic-flapper awareness, not yet acted on:** 15 questions (named in `eval/baselines/README.md`'s
+floor section) are discordant in BOTH independent identical-config pairs measured so far — noise is
+concentrated in a specific subset, not spread evenly across all 613 gold-answerable questions. Worth
+watching if Phase 2b's own before/after lands a flip on one of these 15 specifically — harder to
+credit to the fix alone than a flip on an otherwise-stable question.
 
 **Residual, stated honestly, unchanged from the gate declaration:** the gate required reviewer
 verification (an independent, non-authoring model context reading sources directly), not human

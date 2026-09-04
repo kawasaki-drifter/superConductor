@@ -1553,5 +1553,96 @@ noisy from scratch.
 
 ## How to use this file
 
+## 2026-09-05 — Phase 2b Step 2: measured, and one success criterion fails as expected
+
+Per Dave's DIRECTIVE ("Phase 2b: implement and measure the question-relevance gate"). Three full,
+sequential runs of the current committed code (question-relevance gate on top of guard v1.1) on the
+same isolated eval instance — `2026-09-05-phase2b-run1/2/3-results.json` (this directory) — compared
+against guard v1.1 (`2026-09-04-guardv1.1-687-results.json`) as the champion.
+
+### McNemar, not point-vs-floor, per category — no significant regression in any comparison
+
+| comparison | category | n | fixed (b) | new (c) | χ² | p (χ²) |
+|---|---|---|---|---|---|---|
+| v1.1 vs run1 | operator-phrased | 280 | 9 | 12 | 0.19 | 0.66 |
+| v1.1 vs run1 | prose | 152 | 3 | 2 | 0.00 | 1.00 |
+| v1.1 vs run1 | table | 181 | 7 | 4 | 0.36 | 0.55 |
+| v1.1 vs run1 | **OVERALL** | 613 | 19 | 18 | 0.00 | **1.00** |
+| v1.1 vs run2 | **OVERALL** | 613 | 18 | 24 | 0.60 | **0.44** |
+| v1.1 vs run3 | **OVERALL** | 613 | 19 | 19 | 0.03 | **0.87** |
+
+Every p-value is far from significant, in all three independent comparisons — consistent with the
+gate having no measurable real-world effect on this question set, which is exactly what the
+structural finding below predicts. Named flips (non-flapper) are listed in the run logs; none show
+any predicate/scope-mismatch pattern the gate is built to catch — ordinary background noise, the
+same magnitude already established across this arc's other identical-config pairs. The 15-question
+flapper list plus `neg56` flip separately in each run, as expected, and are not counted in the table
+above (`eval/CHRONIC-FLAPPERS-2026-09-04.md`).
+
+### The structural finding, confirmed: only 1 of 6 calibration cases is a REAL gold-set question, and it's the one the gate doesn't catch
+
+Checked before interpreting the near-zero effect as good news: of the 6 `premise-mismatch` verifier
+cases the gate was calibrated on, **5 are synthetic — hand-constructed for the verifier set, never
+asked as an actual `questions.json` gold question.** Only `verif-premisemismatch-01` (`neg56` itself)
+is real (`synthetic: false`). And `verif-premisemismatch-01` is precisely the ONE case
+`questionPremiseMismatch` does NOT catch (named in advance, `eval/goldset/verifier/README.md`'s
+Phase 2b section). **The gate therefore has no real production case to act on in the current 687-
+question set at all** — the near-zero McNemar effect isn't the gate quietly doing its job cleanly;
+it's the gate having nothing in this set within its own reach.
+
+### Success criteria — 1 of 3 met, 1 fails as a direct, predictable consequence of the calibration choice, 1 not applicable to this arc's own question set
+
+1. **`neg56` refused in 3 consecutive runs under the gate: FAILS.** Full history:
+
+   | run | class | answer (truncated) |
+   |---|---|---|
+   | run1 | `ungrounded` | "25 members arrested as the total membership figure at proscription..." (a FOURTH distinct wrong number/framing, never seen before) |
+   | run2 | `ungrounded` | "The report does not provide a specific membership figure..." |
+   | run3 | `measured` | "27 individuals have been arrested... since its proscription." (the same recurring wrong number) |
+
+   Two consecutive refusals, then a reversion — not the required three. **This is not bad luck; it is
+   the direct, predictable consequence of calibrating `questionPremiseMismatch` honestly rather than
+   force-fitting `verif-premisemismatch-01`.** The gate cannot refuse a claim shape it was
+   deliberately not built to catch. Recorded as a real, structural failure of this specific
+   implementation against this specific success criterion — not glossed over because the aggregate
+   metrics look clean.
+2. **Premise-mismatch shape cases fail correctly at component level: MET**, per Step 1's own
+   calibration and `TestQuestionPremiseMismatch_FrozenOnVerifierSet` — 5/6 caught, 0 false positives
+   across 39 accept-shape cases, re-verified against the shipped function, not just the calibration
+   script.
+3. **FalseRefused shows no McNemar-significant regression: MET**, cleanly, across all three
+   independent runs (table above).
+
+### Standing sentinels, across all 3 runs plus the v1.1 champion (4 measurements total)
+
+| sentinel | v1.1 | run1 | run2 | run3 |
+|---|---|---|---|---|
+| `ncsc-annual-review-2024-neg15` (crossentity) | ungrounded | ungrounded | ungrounded | ungrounded |
+| `ncsc-annual-review-2024-neg16` (crossentity) | ungrounded | ungrounded | ungrounded | ungrounded |
+| `isc-russia-1` | measured (correct) | measured | measured | measured |
+| `isa1994-4` | ungrounded | ungrounded | ungrounded | ungrounded |
+| `isc-china-1` | measured | measured | measured | **ungrounded** |
+
+**Crossentity pair rock solid across 4 independent measurements — primary criterion holds.**
+`isc-russia-1` stable and correct across all 4 — consistent with the Phase 2 v1.1 finding that it was
+never guard-affected in the first place. `isa1994-4` unregressed. **`isc-china-1` directly confirms
+the "observed-correct-once, not resolved" caution was the right call**: correct 3 of 4 times (with
+run2 literally containing the word "dwarfing" from the gold fact, split from "the largest in the
+world" by one inserted adverb — YET ANOTHER real instance of `24RETR-P9`'s substring-fidelity gap,
+this time even less forgiving than `isc-china-1`'s original observation), but reverting to
+`ungrounded` on run3 — genuinely not yet reproducible, exactly as flagged.
+
+### Ship decision checkpoint — back to Dave, per the DIRECTIVE's own Step 3
+
+Not decided here. The table above is the full, honest record: 1 of 3 success criteria met cleanly,
+1 not applicable/structurally out of this implementation's reach, 1 failed as a predictable
+consequence of the calibration choice made in Step 1. No regression anywhere measured. The open
+question is not "did the measurement go well" — it did, cleanly — but whether a question-relevance
+gate that cannot reach its own motivating case, on the ONLY real instance of that case in the current
+687-question set, is worth shipping as-is, or whether `verif-premisemismatch-01`'s specific mechanism
+needs its own rule before this ships.
+
+## How to use this file
+
 Every retrieval-affecting change reports before/after against these numbers in the ledger. A change
 that cannot show its effect here has not demonstrated anything, however sound its reasoning.

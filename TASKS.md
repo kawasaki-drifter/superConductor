@@ -6699,3 +6699,22 @@ end to end; a human spot-check remains a standing, optional, non-blocking offer
 
 **Owed, not blocking:** prose's own noise floor needs n=208 for a 5pp/80%-power bar (current n=152)
 — no bar was ever set for prose in this arc, so this doesn't gate any phase above.
+
+**IMPLEMENTED AND MEASURED 2026-09-05** (full detail: `eval/baselines/README.md`'s Phase 2b Step 2
+section). Incumbent NLI on `(question, claim)` measured genuinely degenerate (every score ~0,
+confirmed via a raw-client control pair) — branch taken was the deterministic fallback,
+`cmd/scd/attribute.go`'s `questionPremiseMismatch`, calibrated on the frozen 6-case shape (5/6
+caught, 0 false positives on 39 accept-shape cases). Three full runs vs the v1.1 champion: no
+McNemar-significant regression in any category or comparison (all p > 0.4); crossentity pair and
+`isc-russia-1` rock solid across all 4 measurements; `isc-china-1` correct 3 of 4 (still not called
+resolved). **`neg56` refused in 3 consecutive runs: FAILS** (2 consecutive, then a reversion) — a
+direct, predictable consequence of calibrating honestly rather than force-fitting
+`verif-premisemismatch-01`, which the gate was never built to catch. Also confirmed: only 1 of the 6
+calibration cases (`verif-premisemismatch-01` itself) is a real gold-set question — the other 5 are
+synthetic and never appear in `questions.json` — so the gate has no real production case to act on in
+the current 687-question set at all, which is why the aggregate metrics show near-zero effect.
+
+**Ship decision NOT made by this pass, per the DIRECTIVE's own Step 3** — checkpointed back to Dave
+with the full table. Open question: is a gate that cannot reach its own motivating case, on the only
+real instance of that case in the current set, worth shipping as-is, or does
+`verif-premisemismatch-01`'s specific mechanism need its own rule first.

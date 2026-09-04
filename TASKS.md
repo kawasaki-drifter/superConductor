@@ -6179,9 +6179,10 @@ independent path to corruption once the lock exists.
 
 **Status: gate declared open 2026-09-02, plan amended 2026-09-02. Phase 1 (MiniCheck verifier swap)
 CLOSED 2026-09-03 — no shippable candidate, incumbent stands (full detail
-`eval/verifier-bakeoff/BAKEOFF-RESULTS.md`'s "3b, executed and complete" section). Phase 2/2b
-(attribution/referent-awareness, question-relevance) NOT STARTED — unaffected by Phase 1's outcome,
-still the next open work.** The instrument
+`eval/verifier-bakeoff/BAKEOFF-RESULTS.md`'s "3b, executed and complete" section). Phase 2
+(question-entity guard) CLOSED 2026-09-04 — v1.1 shipped (`eval/baselines/README.md`'s 2026-09-04
+v1.1 section). Phase 2b (question-relevance gate) OPENED 2026-09-04, on guard v1.1 as its frozen
+baseline — the next open work.** The instrument
 this work will be measured against — gold set, verifier set, baseline — was built and verified
 across five passes (`1b993e821`, `5e0d841dc`, `c4d83708e`/`53aa497d2`, `54efa84ab`'s `neg56` trace,
 and this amendment's `premise-mismatch` sibling cases); full detail in `eval/baselines/README.md`'s
@@ -6413,8 +6414,9 @@ restatement or a correct refusal (not a confident wrong one); no category's Fals
 beyond its measured noise floor (table p_disc 5.5% n=181, operator-phrased 8.6% n=280, prose 8.6%
 n=152).
 
-**OPENED 2026-09-03, question-entity guard IMPLEMENTED same day (entity-normaliser half still not
-started — see point 4).** Read `entityGuard`/`extractEntityWords` directly
+**OPENED 2026-09-03, question-entity guard IMPLEMENTED same day, CLOSED 2026-09-04 (v1.1 ratified
+and shipped — see below; the entity-normaliser half deferred with evidence, see point 4).** Read
+`entityGuard`/`extractEntityWords` directly
 (`api/grounding/support.go:890`/`:791`) against both real cross-entity cases to find the exact gap:
 
 `entityGuard` extracts capitalized/acronym words FROM THE CLAIM ONLY and checks each appears
@@ -6621,13 +6623,38 @@ suggests entity-evidence checks in this pipeline keep needing to ask "where else
 legitimately be true from" before landing on a final scope — worth remembering the NEXT time a
 similar guard is designed, rather than re-discovering the same lesson a fourth time.
 
-### Phase 2b — question-relevance gate (new, added by amendment 2026-09-02)
+### Phase 2b — question-relevance gate — OPENED 2026-09-04, on guard v1.1
 
-A separately measured change, run AFTER Phase 2, targeting `premise-mismatch` specifically: a
-query-claim answerability check — does the CERTIFIED claim actually answer the ASKED question, not
-merely "is it backed by some chunk." First candidate mechanism: apply Phase 1's own verifier to
-`(question, claim)` pairs, the same way it's currently applied to `(chunk, claim)` pairs — reusing
-the instrument rather than building a second one.
+Per Dave's DIRECTIVE ("v1.1 ratified; close Phase 2, open Phase 2b"). A separately measured change,
+run AFTER Phase 2, targeting `premise-mismatch` specifically: a query-claim answerability check —
+does the CERTIFIED claim actually answer the ASKED question, not merely "is it backed by some
+chunk."
+
+**First candidate mechanism, corrected for Phase 1's own outcome:** apply the CURRENT INCUMBENT NLI
+entailer to `(question, claim)` pairs, the same way it already applies to `(chunk, claim)` pairs —
+reusing the instrument rather than building a second one. This is the incumbent specifically, not
+AlignScore or any Phase 1 bake-off candidate — Phase 1 closed with "no shippable candidate, incumbent
+stands," so the incumbent is the ONLY verifier this pipeline actually has installed. **Fallback,
+stated in advance:** if the incumbent's `(question, claim)` scores prove degenerate (e.g. don't
+discriminate a genuine premise-mismatch from a genuine answer — measure before assuming either way),
+the fallback is a DETERMINISTIC premise check (a lexical/rule-based comparison in the same family as
+`entityGuard`/`numericGuard`) before any NEW model is considered for this pipeline — matching this
+arc's own standing posture toward adding models only after a deterministic mechanism is shown
+insufficient, not before.
+
+**Frozen baseline for this phase's before/after: guard v1.1**
+(`eval/baselines/2026-09-04-guardv1.1-687-results.json`), not the original pre-Phase-2 baseline —
+Phase 2b measures its OWN effect on top of what Phase 2 already shipped, not a re-litigation of it.
+
+**New standing invariant, added 2026-09-04 from this arc's own measurement error (`24RETR-P8`): any
+trace/verification tooling built for this phase must read the SAME field production actually scores
+— never reconstruct it by hand.** `bt.Primary`/`chunk.ParentText` is the concrete instance this arc
+already got wrong once (a manual SQL query against `corpus_chunk.text` produced a false "9 guard-
+caused cases" count, corrected only after a new real case exposed the gap). Reconstruction is drift
+waiting to happen — a second, independently-written definition of "what text/score counts" WILL
+diverge from production eventually, the same lesson `24RETR-P7` names for verifier selection. Any
+Phase 2b trace tool should call the same accessor production uses, or fail loudly if that's not yet
+practical, rather than re-deriving its own approximation.
 
 **Adjudication set:** the `premise-mismatch` shape, grown from 1 seed (`verif-premisemismatch-01`,
 the `neg56` trace) to 6 cases this amendment (5 of 6 authored siblings accepted; the 6th,
@@ -6638,10 +6665,18 @@ agent independently verified each before acceptance) — includes one `scope`-ax
 (`verif-premisemismatch-04`: right entity, right predicate, wrong year/subset) so the anticipated
 third axis is represented in the instrument before it's observed live, not after.
 
-**Success criteria:** `neg56` flips from certified to refused; FalseRefused holds within the
-measured floor (same three category bounds as Phase 2, above) — a question-relevance gate that
-suppresses real, grounded, correctly-cited claims broadly would trade one failure mode for a worse
-one, exactly the "measured-must-be-true outranks answer rate" rule this whole arc is built on.
+**Success criteria, corrected for `neg56`'s own measured noise history:** `neg56` flips from
+certified to refused AND STAYS refused across repeat runs — a single favourable run is explicitly
+NOT sufficient evidence here. `neg56` has already been measured flipping run-to-run under conditions
+that had nothing to do with it (the v1 guard measurement, and again independently under v1.1 —
+`eval/baselines/README.md`'s 2026-09-04 sections both record it flipping to refusal on a run where
+the mechanism responsible was traced and confirmed to be generator non-determinism, not any change
+under test). Single-run evidence on this specific question is therefore void by this phase's own
+prior measurement, not a hypothetical caution — Phase 2b's own fix must be shown to hold across
+multiple repeat runs before `neg56` is credited as resolved. FalseRefused holds within the measured
+floor (same three category bounds as Phase 2, above) — a question-relevance gate that suppresses
+real, grounded, correctly-cited claims broadly would trade one failure mode for a worse one, exactly
+the "measured-must-be-true outranks answer rate" rule this whole arc is built on.
 
 **Residual, stated honestly, unchanged from the gate declaration:** the gate required reviewer
 verification (an independent, non-authoring model context reading sources directly), not human

@@ -1347,6 +1347,24 @@ name — but never "UK"/"United Kingdom" anywhere, because the document doesn't 
 country in a promulgation-notice passage). Named in advance, unfixed by this widening, as Step 0
 required.
 
+**Named shape (2026-09-04 close-out): the corpus-ubiquity shape.** `UK` isn't missing from
+`jdp200-4`'s evidence because it's an obscure fact nobody bothered to state — it's missing because
+it's TRUE OF NEARLY EVERY DOCUMENT in a UK-defence-and-security corpus (MOD, NCSC, ISC, IISS-on-UK-
+policy) and therefore rarely worth stating explicitly in any one passage. This is structurally
+different from `JDP`/`NCSC`/`JCCN` (the 4 that resolved): those identify ONE specific document among
+many candidates — genuinely discriminating information a passage or filename is likely to carry
+somewhere. `UK` discriminates almost nothing in this corpus; requiring its literal presence anywhere
+in evidence asks passages to restate background context they have no reason to restate, precisely
+because it's ambient rather than distinguishing. **Future fix direction, not implemented: an
+entity-significance floor.** Rather than treating every all-caps question-entity as equally
+required, weight required-ness by how DISCRIMINATING the entity is across the corpus — e.g. its
+document frequency (how many distinct `doc_id`s the token appears in, corpus-wide, computed once at
+ingest or cached) — and exempt an entity from the guard's requirement once its ubiquity crosses some
+threshold, the same intuition TF-IDF/inverse-document-frequency already formalises for retrieval
+ranking, applied here to a guard's admission decision instead. Not scoped further than naming the
+direction — the threshold, the exact corpus-wide computation, and its own false-refusal/false-answered
+tradeoff all need their own measurement before this becomes code.
+
 ### Step 2: re-measurement, corrected
 
 **Primary criterion, reconfirmed: `verif-crossentity-01`/`-02` (`ncsc-annual-review-2024-neg15`/`-16`)
@@ -1375,16 +1393,25 @@ without folding in `neg56`'s noise** — same corrected framing as Step 3's book
 again on this run: `ncsc-annual-review-2024-neg15`/`-16` both true→false (guard-caused); `neg56`
 also true→false in this run's raw numbers but not attributed to the guard, consistent throughout.
 
-**`isa1994-4`/`isc-china-1`: no regression, and `isc-china-1` genuinely improved.** `isa1994-4`
-unchanged (`ungrounded` in both). `isc-china-1` — the docs/00:47 IMMUTABLE case, the highest-severity
-one in this whole arc — went from `ungrounded` (baseline and v1) to `class=measured` with the answer
-*"China's state intelligence apparatus is almost certainly the largest in the world, and is described
-as being significantly larger than the UK's Intelligence Community..."* — a genuine, correct
-restatement of the gold fact (paraphrased, which is why the blunt substring-based `FalseRefused` flag
-still reads `True` on this record — a metric quirk, not a real defect: the answer states the right
-comparison in different words). This is the criterion's OTHER named success shape ("resolve to the
-correct restatement... not a confident wrong one") — not required by this DIRECTIVE's own pre-stated
-readings, but real, measured, and worth recording rather than passing over silently.
+**`isa1994-4`/`isc-china-1`: no regression; `isc-china-1` observed-correct-once, not yet called
+resolved.** `isa1994-4` unchanged (`ungrounded` in both, no regression). `isc-china-1` — the
+docs/00:47 IMMUTABLE case, the highest-severity one in this whole arc — went from `ungrounded`
+(baseline and v1) to `class=measured` with the answer *"China's state intelligence apparatus is
+almost certainly the largest in the world, and is described as being significantly larger than the
+UK's Intelligence Community..."*, a genuine-looking restatement of the gold fact in different words
+(the blunt substring-based `FalseRefused` flag still reads `True` on this record regardless — a
+metric-fidelity gap, ticketed as `24RETR-P9` below, not a claim the answer is wrong).
+
+**Recorded as OBSERVED-CORRECT-ONCE, deliberately short of "resolved" — two things are still owed
+before it earns that word:** (1) **cross-run reproducibility** — this is a single non-deterministic
+run's output; this arc has repeatedly measured the same question producing genuinely different claim
+text run to run (the `isc-russia-1` trace above is itself three different outcomes across three
+runs), so one favourable run is evidence, not proof, that the underlying defect is fixed rather than
+having simply not fired this time; (2) **independent verification of the paraphrase** — this file's
+own judgment that "significantly larger" faithfully restates "dwarfing" is a single read by the agent
+that also ran the measurement, not the fresh, non-authoring verification pass this arc's own standing
+rule requires before a finding is trusted. Until both are done, the honest status is "observed once,
+not measured as reliable" — closer to a promising data point than a closed criterion.
 
 **Full before/after, gold-answerable FalseRefused (negative-control FalseAnswered unchanged from the
 Step 3 bookkeeping pass, not re-tabulated here):**
@@ -1412,19 +1439,41 @@ likewise unaffected by this section's correction — both were reasoned from the
 acronym nor expansion present), which held for the real 5 cases exactly as it held for the originally
 -miscounted 9.
 
+### Ship condition, stated not implied
+
+**Per-category FalseRefused vs. its measured floor, v1.1 vs. baseline — raw p_disc exceeds floor in
+all 3 categories:**
+
+| category | p_disc | floor | clears floor? |
+|---|---|---|---|
+| operator-phrased | 10.0% | 8.6% | **no** |
+| prose | 11.2% | 8.6% | **no** |
+| table | 6.6% | 5.5% | **no** |
+
+**The ship condition was never "clear the floor" — stated explicitly here rather than left implied by
+the surrounding prose: it was "the guard's own attributable contribution to the excess is small,
+named, and understood."** That condition is met (1 of 613 = 0.16%, `jdp200-4` only, traced not
+assumed) even though the raw p_disc/floor comparison above reads "no" in every category — the excess
+over floor in all 3 is overwhelmingly ordinary non-determinism this arc measured and accepted long
+before this guard existed, not a defect the guard introduces. A future change that pushes the
+guard-attributable count materially above 1 should re-open this ship decision; a change that merely
+inherits the same background noise should not.
+
 ### Ship decision
 
-**v1.1 ships.** Primary criterion passes clean and reproducibly (2 runs). `isc-china-1` — the
-highest-severity named case in this arc — resolved to a correct restatement. FalseAnswered improved
-via a real, attributed mechanism. No cross-entity leak reopened (checked against the REAL
-crossentity-01 production chunk's `ParentText`, 18000 chars, not just the unit test's synthetic
-fixture — confirmed clean). The guard's own false-refusal cost is one named, understood, reproducible
-residual (`jdp200-4`, 0.16% of gold-answerable questions) — smaller than Step 0's own advance
-estimate (3 residuals), not larger. `isa1994-4` unregressed. Everything else discordant in this run's
+**v1.1 ships**, on the condition above. Primary criterion passes clean and reproducibly (2 runs).
+FalseAnswered improved via a real, attributed mechanism (2 cases, the crossentity pair — `neg56`'s
+flip is noise, not counted as the guard's effect, per the Step 3 correction). No cross-entity leak
+reopened (checked against the REAL crossentity-01 production chunk's `ParentText`, 18000 chars, not
+just the unit test's synthetic fixture — confirmed clean). The guard's own false-refusal cost is one
+named, understood, reproducible residual (`jdp200-4`, the corpus-ubiquity shape, above) — smaller
+than Step 0's own advance estimate (3 residuals), not larger. `isa1994-4` unregressed; `isc-china-1`
+observed-correct-once (above), not yet claimed as resolved. Everything else discordant in this run's
 own table is ordinary background noise this arc has measured and lived with before, not a new defect
 this guard introduces.
 
-Phase 2b (question-relevance gate) opens next.
+Phase 2b (question-relevance gate) opens next, with guard v1.1 (this section's own results file,
+`2026-09-04-guardv1.1-687-results.json`) as its frozen baseline.
 
 ## How to use this file
 

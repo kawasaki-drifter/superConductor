@@ -1439,7 +1439,7 @@ likewise unaffected by this section's correction — both were reasoned from the
 acronym nor expansion present), which held for the real 5 cases exactly as it held for the originally
 -miscounted 9.
 
-### Ship condition, stated not implied
+### The pre-stated floor condition FAILED as written
 
 **Per-category FalseRefused vs. its measured floor, v1.1 vs. baseline — raw p_disc exceeds floor in
 all 3 categories:**
@@ -1450,30 +1450,38 @@ all 3 categories:**
 | prose | 11.2% | 8.6% | **no** |
 | table | 6.6% | 5.5% | **no** |
 
-**The ship condition was never "clear the floor" — stated explicitly here rather than left implied by
-the surrounding prose: it was "the guard's own attributable contribution to the excess is small,
-named, and understood."** That condition is met (1 of 613 = 0.16%, `jdp200-4` only, traced not
-assumed) even though the raw p_disc/floor comparison above reads "no" in every category — the excess
-over floor in all 3 is overwhelmingly ordinary non-determinism this arc measured and accepted long
-before this guard existed, not a defect the guard introduces. A future change that pushes the
-guard-attributable count materially above 1 should re-open this ship decision; a change that merely
-inherits the same background noise should not.
+**The pre-stated success criterion for this phase — "FalseRefused holds within the measured floor,"
+stated in `TASKS.md` before this run — is not met. Say so plainly, not around it.** By that rule as
+written, this run does not clear the bar it was measured against.
+
+**v1.1 shipped anyway, on an AMENDMENT adopted openly at adjudication (Dave's DIRECTIVE, "v1.1
+ratified; close Phase 2, open Phase 2b"), not a reinterpretation of what the original rule secretly
+meant.** The amendment: ship if the guard's OWN attributable contribution to the excess is small,
+named, and understood — measured at 1 of 613 (0.16%, `jdp200-4` only, traced not assumed) — even
+though the pre-stated floor rule itself is failed. This is a genuine amendment, recorded as one: the
+original rule bound the decision, the original rule was not met, and the decision to ship rests on a
+DIFFERENT, explicitly adopted rule, not on the first rule having "really" meant this all along. A
+future change that pushes the guard-attributable count materially above 1 should re-open this ship
+decision under the amended rule; the amended rule itself is now what future changes are measured
+against here, not the original floor-clearing bar.
 
 ### Ship decision
 
-**v1.1 ships**, on the condition above. Primary criterion passes clean and reproducibly (2 runs).
-FalseAnswered improved via a real, attributed mechanism (2 cases, the crossentity pair — `neg56`'s
-flip is noise, not counted as the guard's effect, per the Step 3 correction). No cross-entity leak
-reopened (checked against the REAL crossentity-01 production chunk's `ParentText`, 18000 chars, not
-just the unit test's synthetic fixture — confirmed clean). The guard's own false-refusal cost is one
-named, understood, reproducible residual (`jdp200-4`, the corpus-ubiquity shape, above) — smaller
-than Step 0's own advance estimate (3 residuals), not larger. `isa1994-4` unregressed; `isc-china-1`
-observed-correct-once (above), not yet claimed as resolved. Everything else discordant in this run's
-own table is ordinary background noise this arc has measured and lived with before, not a new defect
-this guard introduces.
+**v1.1 ships, under the amendment above — this was NOT a clean pass of the pre-stated criterion.**
+Primary criterion passes clean and reproducibly (2 runs). FalseAnswered improved via a real,
+attributed mechanism (2 cases, the crossentity pair — `neg56`'s flip is noise, not counted as the
+guard's effect, per the Step 3 correction). No cross-entity leak reopened (checked against the REAL
+crossentity-01 production chunk's `ParentText`, 18000 chars, not just the unit test's synthetic
+fixture — confirmed clean). The guard's own false-refusal cost is one named, understood, reproducible
+residual (`jdp200-4`, the corpus-ubiquity shape, above) — smaller than Step 0's own advance estimate
+(3 residuals), not larger. `isa1994-4` unregressed; `isc-china-1` observed-correct-once (above), not
+yet claimed as resolved. Everything else discordant in this run's own table is ordinary background
+noise — see the 2026-09-04 floor re-measurement below, which supersedes the floor this whole section
+compared against.
 
 Phase 2b (question-relevance gate) opens next, with guard v1.1 (this section's own results file,
-`2026-09-04-guardv1.1-687-results.json`) as its frozen baseline.
+`2026-09-04-guardv1.1-687-results.json`) as its frozen baseline, measured against the RE-MEASURED
+floor below, not the stale one this section used.
 
 ## How to use this file
 

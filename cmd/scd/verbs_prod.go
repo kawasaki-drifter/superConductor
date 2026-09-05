@@ -43,6 +43,16 @@ func (s *server) wireVerbs() {
 		log.Fatalf("scd: LIVE loadout: %v", err)
 	}
 
+	// 24RETR-P4 generator-swap phase: the challenger-env seam, applied ONCE, before the manifest is
+	// verified — see generator_challenger.go for why this cannot be a bare env-var bypass. Unset in
+	// every real deployed configuration; a bake-off run sets both SC_GENERATOR_CHALLENGER_TAG and
+	// _DIGEST, and the replaced entry goes through the identical §2.3 verification every other entry
+	// gets, below.
+	manifest, err = applyGeneratorChallenger(manifest)
+	if err != nil {
+		log.Fatalf("scd: LIVE loadout: %v", err)
+	}
+
 	// The router's injected seams read the real Ollama content-addressed store: Open yields the tag's
 	// manifest bytes (the identity Serve hashes = §2.3 step 1), Available reports whether the tag
 	// resolves, VerifyArtefact hashes every named blob's content against the manifest (§2.3 step 2,

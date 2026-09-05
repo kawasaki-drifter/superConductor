@@ -7008,3 +7008,26 @@ confirmed directly, both API shapes this appliance's own client could plausibly 
   valid, parseable JSON, no reasoning contamination, no markdown fencing.
 
 **Both artefact + operational checks pass. Proceeding to Step 3's measurement.**
+
+**Pre-measurement smoke test, real production pipeline, challenger wired end-to-end**: confirmed
+`producer.model: "gpt-oss:20b"` on a real `/v1/ask` response — the Step 1 mechanism works in
+production, not just in unit tests. Three real questions:
+
+- **`comms-3`**: gpt-oss-20b spontaneously split the compound claim into two separate claims with
+  ZERO prompt changes — "crew of two soldiers" (`ungrounded` — a vocabulary-drift miss, "soldiers" vs.
+  the passage's own "crew," the same `24GROUND-P32` pattern already on record) and "15 minutes"
+  (`measured`, cited). Partial, not full, but real spontaneous decomposition where the 7B generator
+  produced zero.
+- **`dcp-x3`**: fully decomposed into two SEPARATE, CORRECTLY-CITED, BOTH-`measured` claims — "£3
+  billion over the next two years" and "£6 billion over the subsequent three years," both cited to
+  the same correct chunk. This phase's own named motivating case, spontaneously resolved, no prompt
+  or mechanism change beyond the generator swap.
+- **`jccn125-1`**: an ordinary atomic question — answer is the bare fragment `"September 2025"`, the
+  SAME label-dropped shape flagged as a real defect in the decomposition phase's own candidate (iii)
+  testing. One data point, not yet a pattern — noted, not concluded from.
+- **Timing**: 14.4s / 23.5s / 9.9s for these three — same order of magnitude as the 7B generator's own
+  typical range, not the multi-fold latency increase a naive parameter-count comparison might predict
+  (MoE decode speed, per the review's own basis for the pick).
+
+**Full 3-run measurement launching now** (`2026-09-05-genswap-run1/2/3-results.json`), per A2's
+recorded plan — this smoke test is encouraging, real evidence, not a substitute for it.

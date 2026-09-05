@@ -6737,6 +6737,15 @@ coverage, and explicitly labelled DORMANT against the current live question set 
 calibration cases is real, and it's outside both axes). `v1.1 + questionPremiseMismatch` is now the
 frozen champion.
 
+**Step 3, same day: dormancy ended.** `n=4` new negative-control cases authored against real corpus
+content, independently verified (4/4 VALID, separate non-authoring agent), merged into
+`eval/goldset/questions.json`: 687 → **691** questions, 74 → **78** negative controls. 2 exercise the
+predicate-type axis (`isc-annrep2021-22-neg-pm1`/`-pm2` — MI5/SIS 2020/21 budget figures redacted in
+the ISC's own Annex B, real staff headcounts sitting in the immediately adjacent table), 2 exercise
+the scope-year axis (`contest-2023-neg-cy1`/`ncsc-annrev2024-neg-cy1` — a real single-year
+arrest/incident figure present, no cross-year cumulative sum stated anywhere in either document). The
+gate has live production cases to exercise starting with the next full 691-question run.
+
 **`neg56` reassigned: owner is the fine-tune verifier challenger** (a future fine-tuned model, not a
 new lexical rule) — recorded here, not left as an open TODO with no owner.
 

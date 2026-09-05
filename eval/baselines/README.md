@@ -1649,12 +1649,19 @@ to achieve, full `premise-mismatch`-shape coverage — `neg56`'s own case is out
 mechanism (see Phase 2b's `neg56` reassignment, `TASKS.md`), not a coverage gap this ship decision
 overlooks.
 
-**Stated plainly, not left implied: this coverage is DORMANT against the current live question
-set.** Only 1 of the 6 calibration cases is a real gold-set question, and it's the one case outside
-the gate's own two axes — so as of this ship decision, `questionPremiseMismatch` has never yet fired
-on a real production question. Step 3 below (`eval/goldset/candidates-premisemismatch-gatecases-
-2026-09-05.json`, pending independent verification) exists specifically to end that dormancy — the
-gate should have live cases to actually exercise from the run after that file is merged.
+**Stated plainly, not left implied: this coverage was DORMANT against the live question set at ship
+time.** Only 1 of the 6 calibration cases was a real gold-set question, and it's the one case outside
+the gate's own two axes — so as of the ship decision, `questionPremiseMismatch` had never fired on a
+real production question. **Ended the same day**: 4 new negative-control cases authored against real
+corpus content and independently verified (4/4 VALID, separate non-authoring agent, standing
+separation rule), merged into `eval/goldset/questions.json` (687 → **691** questions, 74 → **78**
+negative controls) — `isc-annrep2021-22-neg-pm1`/`-pm2` (money-vs-count: MI5/SIS 2020/21 budget
+figures redacted to `***` in the ISC's own Annex B, real unredacted staff-headcount figures sitting
+in the immediately adjacent table for the same body/year) and `contest-2023-neg-cy1`/
+`ncsc-annrev2024-neg-cy1` (cumulative-vs-year: a single-year arrest/incident figure real and present,
+no cross-year cumulative sum stated anywhere in either document). The gate has live cases to exercise
+from the next full run onward — dormancy is a fact about the ship-time measurement, not a permanent
+property of the coverage.
 
 **`v1.1 + questionPremiseMismatch` is now the frozen champion** for whatever measurement comes next
 in this arc — the comparison baseline is no longer bare v1.1.

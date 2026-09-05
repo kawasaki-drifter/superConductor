@@ -6965,3 +6965,46 @@ number exists) — a decision is not a fact about the running system until all t
   documents) not confirmed built; only the standard Docling text-extraction lane is live — filed to
   `OPEN-FINDINGS.md`.
 - `24RETR-P15` — parser heavy lane (`olmOCR-2`) not executed at all — filed to `OPEN-FINDINGS.md`.
+
+## Generator swap — Step 1 (mechanism, above) and Step 2 (artefact) complete
+
+**Step 2 — artefact pulled and verified, per the standing discipline, nothing assumed:**
+
+- `ollama pull gpt-oss:20b` — 13GB, confirmed complete (`ollama list`).
+- **Licence verified from the artefact itself** (`ollama show gpt-oss:20b --license`), not assumed
+  from the review's own text: Apache License, Version 2.0. Matches expectation.
+- **Real metadata, from the artefact** (`ollama show gpt-oss:20b`): architecture `gptoss`, 20.9B
+  parameters, 131072 context length, MXFP4 quantization — matches `26AUG-RET-CONSOLIDATED-
+  handoff.md`'s P7 description exactly (~13GB MXFP4, 131k context).
+- **Resident footprint, measured, not estimated**: `ollama ps` while loaded reports 13GB, 100% GPU.
+  Studio's own RAM, measured directly (`sysctl hw.memsize`), is 64GB — matching the review's own
+  budget line, not assumed from the document.
+- **Manifest digest, computed and cross-checked against the live engine**: `sha256` of
+  `~/.ollama/models/manifests/registry.ollama.ai/library/gpt-oss/20b` =
+  `17052f91a42e97930aa6e28a6c6c06a983e6a58dbb00434885a0cf5313e376f7`, and the live engine's own
+  `/api/tags` reports the IDENTICAL digest for this tag — the two ends `services/inference/
+  artefact_binding.go` binds already agree, confirmed directly before any challenger run uses this
+  value. This is the exact `SC_GENERATOR_CHALLENGER_DIGEST` the Step 1 mechanism needs.
+
+**Operational check, before any content is trusted — gpt-oss's channel-separated reasoning output:**
+confirmed directly, both API shapes this appliance's own client could plausibly use:
+
+- Native `/api/chat`: response carries `message.content` (the final answer) and a SEPARATE
+  `message.thinking` field (the reasoning trace) — never concatenated.
+- OpenAI-compatible `/v1/chat/completions` (**the shape `services/inference/ollama.go` actually
+  calls**, confirmed by reading the code, not assumed): response carries `choices[0].message.content`
+  and a separate `choices[0].message.reasoning` field.
+- **`services/inference/ollama.go`'s own `chatResponse` struct only declares a `Content` field on
+  `Message` — no `Reasoning` field exists in the Go type at all, so Go's decoder silently drops the
+  reasoning JSON key on unmarshal.** No code change needed: the existing struct's narrow field
+  selection already protects against reasoning-channel leakage into claim extraction, by construction,
+  not by luck.
+- **Three smoke questions, content inspected directly**: (1) a plain factual question ("capital of
+  France") — content clean, no reasoning artefacts; (2) a multi-fact compound question matching this
+  arc's own decomposition-phase shape — content clean (and, incidentally: gpt-oss-20b did NOT
+  spontaneously decompose the compound fact into two claims without an explicit instruction either —
+  relevant context for Step 4's own re-test, not a channel-separation finding); (3) a structured-JSON-
+  output request matching the real pipeline's own `{"claims": [...]}` request shape — content is
+  valid, parseable JSON, no reasoning contamination, no markdown fencing.
+
+**Both artefact + operational checks pass. Proceeding to Step 3's measurement.**

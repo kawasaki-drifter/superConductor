@@ -6935,3 +6935,33 @@ contingent on A2's own outcome.
   attribution` shape `isc-russia-1` already seeded — sourced directly from the Step 1d measurement,
   not a fresh authoring pass, since the underlying real-passage check was already independently done
   as part of that phase's own fidelity audit.
+
+## 26AUG-RET lineup audit (2026-09-05) — decided / executed / measured, evidence not memory
+
+Per Dave's DIRECTIVE ("lineup audit, then the generator swap phase"). **`TASKS.md` adopts the
+three-state convention for every future lineup decision from here on: DECIDED (a ruling exists),
+EXECUTED (the artefact is pulled/pinned and the code path uses it), MEASURED (a real before/after
+number exists) — a decision is not a fact about the running system until all three are true, and
+"resolved" in a review document only ever means the first one.**
+
+| item | decided | executed | measured | evidence |
+|---|---|---|---|---|
+| Generator (gpt-oss-20b) | YES (P7) | **NO** | NO | live `SC_LOADOUT` → loadout with `"ollama_tag": "olmo3-instruct:7b"`; every served `producer.model` this whole arc; `gpt-oss-20b` absent from the local Ollama registry before this directive's own STEP 2 pull |
+| Embedder, default (Granite-Embedding-R2) | YES (P5) | **NO** | NO | `ingestion/embed.py:37`: `_EMBED_MODEL = os.environ.get("SCD_EMBED_MODEL", "nomic-embed-text")` — the SAME model this review names RETIRED; `services/inference/embed.go`/`artefact_binding.go` confirm `nomic-embed-text` is still "the SAME resident model... today"; **no `embed` section exists in `loadout.json` at all** — the embedder is the one Tier-1 role with NO artefact-pinning/attestation surface currently, a deeper gap than "wrong model" |
+| Embedder, challenger (arctic-embed-l-v2) | YES (P5) | **NO** | NO | absent from the local Ollama registry |
+| Reranker (ModernBERT interim) | YES (P4/D1) | **YES** | **YES, then retired from active use** | `services/knowledge/funnel.go`'s own comment names `tomaarsen/reranker-msmarco-v1.1-ModernBERT-base-bce` (the mxbai-rerank naming violation §0 flagged is fixed HERE); `loadout.json`'s `rerank` section pins a real, signed artifact (`rerank.onnx` + tokenizer + ORT lib, all hashed); `eval/baselines/README.md`'s W3 arc measured B≥A within the noise floor and retired it from `cmd/scd/verbs_prod.go`'s `retrieveFunnel` (now calls `knowledge.FusedOnlyTrim` unconditionally) pending a fine-tuned replacement — artefact stays loaded/pinned (attestation-ready, one-line call-site change to reactivate), just not called. **Residual, not remediated, not mine to fix**: `gates/L2.5/CONTRACT.md:26` still names `mxbai-rerank` — the review's own "as-built violation to fix" named BOTH `funnel.go`'s comment and this file; only the former was fixed. `gates/` is Dave's exclusively (`CLAUDE.md`) — flagged, not touched. |
+| Verifier (MiniCheck/Granite Guardian/LettuceDetect) | YES (P3, "pick on harness") | **YES** (full bake-off run) | **YES — no shippable candidate, incumbent stands** | `eval/verifier-bakeoff/BAKEOFF-RESULTS.md`, this whole arc's own Phase 1 |
+| Parser, fast (Docling) | YES (P8) | **YES, Docling itself is live** — narrower sub-item unclear | NOT MEASURED | `loadout.json`'s `pdf_extraction` section pins a real, signed manifest; `/opt/homebrew/var/sc-docling/models/` holds `docling-layout-heron` (Docling's own default layout model) — **but this is NOT confirmed to be the SPECIFIC `granite-docling-258M` VLM triage pick P8 names for scanned/image-heavy documents**; no triage-router code (born-digital vs. scanned branching) found anywhere in the ingest path — the STANDARD Docling text-extraction lane is what's live, not the two-lane design P8 describes |
+| Parser, heavy (olmOCR-2) | YES (P8) | **NO** | NO | no `olmOCR`/`olmocr` reference anywhere in the codebase; no artefact pins |
+| FTS stemmer (porter, A4) | YES | **YES, confirmed both copies** | implicit (this whole arc's corpus has been re-provisioned and queried under it throughout) | `ingestion/corpus.py:57` and `services/knowledge/corpus_schema.go:99` — byte-identical DDL, both carry `tokenize='porter unicode61'` |
+
+**Unexecuted items become tickets, debt named:**
+- The generator swap — opened as its own measured phase below (A2), not a bare ticket, matching
+  Phase 2/2b's own precedent (a phase this size gets its own tracked section, not a `24RETR-P#` row).
+- `24RETR-P13` — embedder swap (Granite-Embedding-R2 default / arctic-embed-l-v2 challenger):
+  decided, never executed, AND the embedder has no artefact-pinning surface in the loadout at all —
+  filed to `OPEN-FINDINGS.md`.
+- `24RETR-P14` — parser fast-lane triage router (`granite-docling-258M` VLM path for scanned
+  documents) not confirmed built; only the standard Docling text-extraction lane is live — filed to
+  `OPEN-FINDINGS.md`.
+- `24RETR-P15` — parser heavy lane (`olmOCR-2`) not executed at all — filed to `OPEN-FINDINGS.md`.

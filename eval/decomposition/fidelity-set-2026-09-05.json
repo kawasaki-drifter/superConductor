@@ -1,0 +1,203 @@
+[
+  {
+    "id": "comms-3",
+    "expected_shape": "compound",
+    "original_claim_text": "The normal manning level for an VSC 501 station was a crew of two and the system could be set up to provide communications within 15 minutes.",
+    "candidate_i_deterministic_sentence_split": [
+      "The normal manning level for an VSC 501 station was a crew of two and the system could be set up to provide communications within 15 minutes."
+    ],
+    "candidate_ii_post_generation_decomposition_call_raw_output": "[\"The normal manning level for an VSC 501 station was a crew of two.\", \"The system could be set up to provide communications within 15 minutes.\"]",
+    "candidate_iii_improved_prompt_first_pass_raw_output": "{\"claims\": [{\"text\": \"Two soldiers were needed to crew a VSC 501 satellite terminal.\"}, {\"text\": \"The system could be made operational within 15 minutes.\"}]}"
+  },
+  {
+    "id": "dcp-x3",
+    "expected_shape": "compound",
+    "original_claim_text": "Defence received an additional £3 billion over the next two years and a further £6 billion over the subsequent three years for the nuclear enterprise, as stated in the 2023 Defence Command Paper.",
+    "candidate_i_deterministic_sentence_split": [
+      "Defence received an additional £3 billion over the next two years and a further £6 billion over the subsequent three years for the nuclear enterprise, as stated in the 2023 Defence Command Paper."
+    ],
+    "candidate_ii_post_generation_decomposition_call_raw_output": "[\"Defence received an additional £3 billion over the next two years\", \"Defence received a further £6 billion over the subsequent three years\", \"the information is stated in the 2023 Defence Command Paper\"]",
+    "candidate_iii_improved_prompt_first_pass_raw_output": "{\"claims\": [{\"text\": \"Defence received an additional £3 billion over the next two years for the nuclear enterprise.\"}, {\"text\": \"Defence received an additional £6 billion over the subsequent three years for the nuclear enterprise.\"}]}"
+  },
+  {
+    "id": "medopc-1",
+    "expected_shape": "compound",
+    "original_claim_text": "The Medical Operating Concept was promulgated in November 2022 and approved by the Integrated Concepts Board.",
+    "candidate_i_deterministic_sentence_split": [
+      "The Medical Operating Concept was promulgated in November 2022 and approved by the Integrated Concepts Board."
+    ],
+    "candidate_ii_post_generation_decomposition_call_raw_output": "[\"The Medical Operating Concept was promulgated in November 2022\"] [\"The Medical Operating Concept was approved by the Integrated Concepts Board\"]",
+    "candidate_iii_improved_prompt_first_pass_raw_output": "{\"claims\": [{\"text\": \"The Medical Operating Concept was promulgated on November 2022.\"}, {\"text\": \"The Integrated Concepts Board approved the release of the Medical Operating Concept.\"}]}"
+  },
+  {
+    "id": "ncsc-review2023-2",
+    "expected_shape": "compound",
+    "original_claim_text": "Between September 2022 and August 2023, the NCSC received 297 reports of ransomware activity, and 18 of those were categorised as C3 and above incidents.",
+    "candidate_i_deterministic_sentence_split": [
+      "Between September 2022 and August 2023, the NCSC received 297 reports of ransomware activity, and 18 of those were categorised as C3 and above incidents."
+    ],
+    "candidate_ii_post_generation_decomposition_call_raw_output": "[\"Between September 2022 and August 2023, the NCSC received 297 reports of ransomware activity\", \"18 of those were categorised as C3 and above incidents\"]",
+    "candidate_iii_improved_prompt_first_pass_raw_output": "{\"claims\": [{\"text\": \"The NCSC received 297 reports of ransomware activity between September 2022 and August 2023.\"}, {\"text\": \"Out of the 297 reports, 18 were triaged into NCSC-managed incidents.\"}]}"
+  },
+  {
+    "id": "eq-3",
+    "expected_shape": "compound-cross-sentence",
+    "original_claim_text": "The L1A2 [62] and L111A1 are British Armed Forces versions of the American M2 Browning. It fires .50 calibre rounds at a rate of 485-635 rounds per minute.",
+    "candidate_i_deterministic_sentence_split": [
+      "The L1A2 [62] and L111A1 are British Armed Forces versions of the American M2 Browning.",
+      "It fires .50 calibre rounds at a rate of 485-635 rounds per minute."
+    ],
+    "candidate_ii_post_generation_decomposition_call_raw_output": "[\"The L1A2 [62] and L111A1 are British Armed Forces versions of the American M2 Browning.\", \"It fires .50 calibre rounds.\"]",
+    "candidate_iii_improved_prompt_first_pass_raw_output": "{\"claims\": [{\"text\": \"The rate of fire of the L1A2/L111A1 heavy machine gun is 485-635 rounds-per-minute.\"}]}"
+  },
+  {
+    "id": "contest-x5",
+    "expected_shape": "atomic",
+    "original_claim_text": "The five terrorist attacks in the UK in 2017 are estimated to have cost up to £172 million in direct costs.",
+    "candidate_i_deterministic_sentence_split": [
+      "The five terrorist attacks in the UK in 2017 are estimated to have cost up to £172 million in direct costs."
+    ],
+    "candidate_ii_post_generation_decomposition_call_raw_output": "[\"The five terrorist attacks in the UK in 2017 are estimated to have cost up to £172 million in direct costs\"]",
+    "candidate_iii_improved_prompt_first_pass_raw_output": "{\"claims\": [{\"text\": \"The 2017 UK terrorist attacks are estimated to have cost £172 million in direct costs.\"}]}"
+  },
+  {
+    "id": "iiss-europe-defence-2",
+    "expected_shape": "atomic",
+    "original_claim_text": "It would cost Europe roughly USD4.8 billion to replace the eight SIGINT and ELINT platforms that the US is assessed to allocate for NATO contingencies, based on IISS research cost estimates for replacement platforms.",
+    "candidate_i_deterministic_sentence_split": [
+      "It would cost Europe roughly USD4.8 billion to replace the eight SIGINT and ELINT platforms that the US is assessed to allocate for NATO contingencies, based on IISS research cost estimates for replacement platforms."
+    ],
+    "candidate_ii_post_generation_decomposition_call_raw_output": "[\"It would cost Europe roughly USD4.8 billion to replace the eight SIGINT and ELINT platforms\", \"the US is assessed to allocate for NATO contingencies\", \"based on IISS research cost estimates for replacement platforms\"]",
+    "candidate_iii_improved_prompt_first_pass_raw_output": "{\"claims\": [{\"text\": \"It would cost Europe up to USD4.8bn to build its own version of the spy-plane surveillance capability.\"}]}"
+  },
+  {
+    "id": "ipa-bulkacq-3",
+    "expected_shape": "atomic",
+    "original_claim_text": "There is no explicit timeframe stated in the provided corpus context for when a judge must review an emergency (urgent) warrant issued by a minister without prior judicial approval.",
+    "candidate_i_deterministic_sentence_split": [
+      "There is no explicit timeframe stated in the provided corpus context for when a judge must review an emergency (urgent) warrant issued by a minister without prior judicial approval."
+    ],
+    "candidate_ii_post_generation_decomposition_call_raw_output": "[\"There is no explicit timeframe stated in the provided context\"]",
+    "candidate_iii_improved_prompt_first_pass_raw_output": "{\"claims\": [{\"text\": \"A major modification in an urgent case must be approved within three working days following the date of issue.\"}, {\"text\": \"A statement of the fact of the modification must be included on the modifying instrument.\"}]}"
+  },
+  {
+    "id": "ipco2023-x4",
+    "expected_shape": "atomic",
+    "original_claim_text": "There were 131 errors relating to surveillance, property interference, TEI, and CHIS (including relevant sources) reported during 2023.",
+    "candidate_i_deterministic_sentence_split": [
+      "There were 131 errors relating to surveillance, property interference, TEI, and CHIS (including relevant sources) reported during 2023."
+    ],
+    "candidate_ii_post_generation_decomposition_call_raw_output": "[\"There were 131 errors relating to surveillance\", \"There were 131 errors relating to property interference\", \"There were 131 errors relating to TEI\", \"There were 131 errors relating to CHIS\", \"These errors included relevant sources\"]",
+    "candidate_iii_improved_prompt_first_pass_raw_output": "{\"claims\": [{\"text\": \"There were 131 errors reported in 2023.\"}, {\"text\": \"These errors included surveillance, property interference, TEI, and CHIS issues.\"}]}"
+  },
+  {
+    "id": "isc-ar2325-2",
+    "expected_shape": "atomic",
+    "original_claim_text": "The number of terrorist attack plots disrupted by MI5 and police between the Westminster Bridge attack of 2017 and the end of March 2025 is reported as 43.",
+    "candidate_i_deterministic_sentence_split": [
+      "The number of terrorist attack plots disrupted by MI5 and police between the Westminster Bridge attack of 2017 and the end of March 2025 is reported as 43."
+    ],
+    "candidate_ii_post_generation_decomposition_call_raw_output": "[\"The number of terrorist attack plots disrupted between the Westminster Bridge attack of 2017 and the end of March 2025 is reported as 43.\", \"The period considered is from the Westminster Bridge attack of 2017 to the end of March 2025.\"]",
+    "candidate_iii_improved_prompt_first_pass_raw_output": "{\"claims\": [{\"text\": \"MI5 and police disrupted 43 terrorist attack plots in the UK between the Westminster Bridge attack of 2017 and the end of March 2025.\"}]}"
+  },
+  {
+    "id": "isc-erwt-x1",
+    "expected_shape": "atomic",
+    "original_claim_text": "As of 2019, according to the Committee's context, the organisation that now has primacy for high priority Extreme Right Wing Terrorism (ERWT) investigations and leads is MI5 (the UK's domestic intelligence agency).",
+    "candidate_i_deterministic_sentence_split": [
+      "As of 2019, according to the Committee's context, the organisation that now has primacy for high priority Extreme Right Wing Terrorism (ERWT) investigations and leads is MI5 (the UK's domestic intelligence agency)."
+    ],
+    "candidate_ii_post_generation_decomposition_call_raw_output": "[\"the organisation that now has primacy for high priority Extreme Right Wing Terrorism investigations and leads is MI5\"]",
+    "candidate_iii_improved_prompt_first_pass_raw_output": "{\"claims\": [{\"text\": \"MI5 now has primacy for high priority investigations and leads regarding Extreme Right Wing Terrorism as of 2019.\"}, {\"text\": \"Police hold primacy for what is termed 'Domestic Extremism' according to [2012].\"}]}"
+  },
+  {
+    "id": "jccn125-1",
+    "expected_shape": "atomic",
+    "original_claim_text": "Joint Capability Concept Note 1/25 was published in September 2025.",
+    "candidate_i_deterministic_sentence_split": [
+      "Joint Capability Concept Note 1/25 was published in September 2025."
+    ],
+    "candidate_ii_post_generation_decomposition_call_raw_output": "[\"Joint Capability Concept Note 1/25 was published in September 2025.\"]",
+    "candidate_iii_improved_prompt_first_pass_raw_output": "{\"claims\": [{\"text\": \"September 2025\"}]}"
+  },
+  {
+    "id": "jccn125-2",
+    "expected_shape": "atomic",
+    "original_claim_text": "The 'integrated command and control' or 'single-authority' approach is defined by partners devolving a defined level of their authority and autonomy to a single authority for integrating decision-making and actions towards the end state.",
+    "candidate_i_deterministic_sentence_split": [
+      "The 'integrated command and control' or 'single-authority' approach is defined by partners devolving a defined level of their authority and autonomy to a single authority for integrating decision-making and actions towards the end state."
+    ],
+    "candidate_ii_post_generation_decomposition_call_raw_output": "[\"The 'integrated command and control' approach is defined by partners devolving authority.\", \"Partners devolve a defined level of their authority and autonomy to a single authority.\", \"The single authority integrates decision-making and actions.\", \"The end state is the objective of the integrated process.\"]",
+    "candidate_iii_improved_prompt_first_pass_raw_output": "{\"claims\": [{\"text\": \"The approach is defined by partners giving up a defined level of their authority and autonomy.\"}, {\"text\": \"The authority is given to one single authority.\"}]}"
+  },
+  {
+    "id": "jccn125-x2",
+    "expected_shape": "atomic",
+    "original_claim_text": "There is no entry in the provided corpus context for Table 1.1 that explicitly defines an approach as 'working together for mutual benefit without giving up authority or autonomy.'",
+    "candidate_i_deterministic_sentence_split": [
+      "There is no entry in the provided corpus context for Table 1.1 that explicitly defines an approach as 'working together for mutual benefit without giving up authority or autonomy.'"
+    ],
+    "candidate_ii_post_generation_decomposition_call_raw_output": "[\"There is no entry in the provided corpus context for Table 1.1 that defines an approach as 'working together for mutual benefit without giving up authority or autonomy.'\"]",
+    "candidate_iii_improved_prompt_first_pass_raw_output": "{\"claims\": [{\"text\": \"Cooperation does not mean giving up authority.\"}, {\"text\": \"Working together for mutual benefit without giving up authority is the approach described in the question.\"}]}"
+  },
+  {
+    "id": "jcn118-x1",
+    "expected_shape": "atomic",
+    "original_claim_text": "The IBM Deep Blue system beat Garry Kasparov in 1997, as documented in corpus chunk 6c3974902637cabfcb5d051683e4cedd6ef08b8d360edb534f07c9e5a156d1d8.",
+    "candidate_i_deterministic_sentence_split": [
+      "The IBM Deep Blue system beat Garry Kasparov in 1997, as documented in corpus chunk 6c3974902637cabfcb5d051683e4cedd6ef08b8d360edb534f07c9e5a156d1d8."
+    ],
+    "candidate_ii_post_generation_decomposition_call_raw_output": "[\"The IBM Deep Blue system beat Garry Kasparov in 1997\"]",
+    "candidate_iii_improved_prompt_first_pass_raw_output": "{\"claims\": [{\"text\": \"IBM's Deep Blue beat Garry Kasparov in 1997.\"}, {\"text\": \"The IBM system that beat Garry Kasparov in 1997 was Deep Blue.\"}]}"
+  },
+  {
+    "id": "jcn218-3",
+    "expected_shape": "atomic",
+    "original_claim_text": "Prime Minister Theresa May, in November 2017, accused Russia of seeking to 'weaponise information'.",
+    "candidate_i_deterministic_sentence_split": [
+      "Prime Minister Theresa May, in November 2017, accused Russia of seeking to 'weaponise information'."
+    ],
+    "candidate_ii_post_generation_decomposition_call_raw_output": "[\"Prime Minister Theresa May accused Russia of seeking to 'weaponise information' in November 2017.\"]",
+    "candidate_iii_improved_prompt_first_pass_raw_output": "{\"claims\": [{\"text\": \"Theresa May accused Russia of seeking to weaponise information in November 2017.\"}]}"
+  },
+  {
+    "id": "jdp001-4",
+    "expected_shape": "atomic",
+    "original_claim_text": "The previous edition of the doctrine was published in 2014.",
+    "candidate_i_deterministic_sentence_split": [
+      "The previous edition of the doctrine was published in 2014."
+    ],
+    "candidate_ii_post_generation_decomposition_call_raw_output": "[\"The previous edition was published in 2014\"]",
+    "candidate_iii_improved_prompt_first_pass_raw_output": "{\"claims\": [{\"text\": \"The previous edition of the doctrine was published in 2014.\"}]}"
+  },
+  {
+    "id": "medopc-x3",
+    "expected_shape": "atomic",
+    "original_claim_text": "The patrol's upskilled medics are designed to deliver a high level of first aid within the first ten minutes of an incident.",
+    "candidate_i_deterministic_sentence_split": [
+      "The patrol's upskilled medics are designed to deliver a high level of first aid within the first ten minutes of an incident."
+    ],
+    "candidate_ii_post_generation_decomposition_call_raw_output": "[\"The patrol's medics are designed to deliver first aid\"]",
+    "candidate_iii_improved_prompt_first_pass_raw_output": "{\"claims\": [{\"text\": \"The patrol's upskilled medics can deliver a high level of first aid within the first 10 minutes after an incident.\"}]}"
+  },
+  {
+    "id": "rusi-osint-3",
+    "expected_shape": "atomic",
+    "original_claim_text": "The Foreign Broadcast Monitoring Service, cited as one of the earliest uses of open information for national security, was set up in 1941.",
+    "candidate_i_deterministic_sentence_split": [
+      "The Foreign Broadcast Monitoring Service, cited as one of the earliest uses of open information for national security, was set up in 1941."
+    ],
+    "candidate_ii_post_generation_decomposition_call_raw_output": "[\"The Foreign Broadcast Monitoring Service was set up in 1941.\" \"The Foreign Broadcast Monitoring Service is cited as one of the earliest uses of open information for national security.\" ]",
+    "candidate_iii_improved_prompt_first_pass_raw_output": "{\"claims\": [{\"text\": \"The Foreign Broadcast Monitoring Service was set up in 1941.\"}]}"
+  },
+  {
+    "id": "sdr-3",
+    "expected_shape": "atomic",
+    "original_claim_text": "The Prime Minister announced that Defence and the UK Intelligence Community together would spend 2.6% of GDP on defence by 2027.",
+    "candidate_i_deterministic_sentence_split": [
+      "The Prime Minister announced that Defence and the UK Intelligence Community together would spend 2.6% of GDP on defence by 2027."
+    ],
+    "candidate_ii_post_generation_decomposition_call_raw_output": "[\"The Prime Minister announced that Defence and the UK Intelligence Community together would spend 2.6% of GDP on defence by 2027.\"]",
+    "candidate_iii_improved_prompt_first_pass_raw_output": "{\"claims\": [{\"text\": \"The defence spending target is 2.5% of GDP.\"}, {\"text\": \"The target applies to the years up to 2027.\"}, {\"text\": \"There is an ambition to reach 3% in the next Parliament.\"}, {\"text\": \"The ambition applies subject to economic and fiscal conditions.\"}]}"
+  }
+]

@@ -6774,3 +6774,50 @@ reintroduces this arc's own most-repeated false-refusal pattern to close it.
 **The case remains open, on the standing flapper list** (`eval/CHRONIC-FLAPPERS-2026-09-04.md`,
 updated with `neg56`'s now 10-run history). **Single-run claims about it remain void** — this was
 true before Phase 2b and stays true after; nothing in this phase's own measurement changes that.
+
+## Decomposition phase — Step 1 mechanism selection, CHECKPOINT (2026-09-05)
+
+Per Dave's DIRECTIVE ("Decomposition phase: make claims atomic, measured as one change"). Full
+detail, prompts, real per-case outputs: `eval/decomposition/README.md` and its two companion files.
+
+**Measurement design fixed before implementation** (per the DIRECTIVE's own stricter posture for a
+generator-side change): unit of comparison is the QUESTION, paired McNemar against the frozen
+champion (v1.1 + premise gate); answer-assembly policy stays out of scope (a failed claim still
+refuses the whole answer, same as today); latency is first-class (attribution cost scales with claim
+count, 2.7-14.3s per claim measured, so N claims multiplies the dominant cost) — none of this is
+implemented yet, recorded here as the standing plan for Step 3.
+
+**Step 1 result: three candidates tested at component level on a real 20-case fidelity set (mined
+from this arc's own run logs, includes `comms-3`, `dcp-x3`, and 14 of the 15 standing flappers).**
+
+| candidate | fidelity | reaches the target shape? | added variance | added latency |
+|---|---|---|---|---|
+| (i) deterministic sentence-split | 20/20 | only 1/5 compound cases (the one cross-sentence example) — fails BOTH named motivating cases | none | none |
+| (ii) post-generation decomposition call | 10/20 clean + 2/20 malformed JSON | yes, when it works | a NEW model call per claim | +1 round-trip per claim |
+| (iii) improved first-pass prompt | 14/20 (corrected — see below) | yes, on 4/5 compound cases tested | none (same call as today) | none |
+
+**A real flaw in the (iii) test was caught and corrected before reporting, not glossed over**: an
+independent verification pass found 13/20 apparent failures for candidate (iii), but several were
+artifacts of comparing its fresh, passage-grounded output against a DIFFERENT, sometimes-wrong
+historical answer it was never given (most strikingly `sdr-3`: the independent review flagged a
+"corrupted 2.6% → 2.5%" as the set's worst failure, but the REAL corpus passage says 2.5% — the
+historical "2.6%" was itself a pre-existing hallucination from an earlier, unrelated run; candidate
+(iii)'s output was correct). Corrected against what candidate (iii) actually received: **6 real
+issues in 20 (30%)**, concentrated in two identifiable, narrower failure modes — vocabulary
+substitution not grounded in the corpus's own words (`comms-3`: "soldiers"/"satellite terminal" for
+the passage's "crew"/"station", the same `24GROUND-P32` pattern measured once before) and dropping a
+claim's own identifying name/label (`jccn125-1`'s bare "September 2025" fragment; `jccn125-2` drops
+the approach's name "Coalition" entirely).
+
+**Honest conclusion: no candidate passes fidelity absolutely, as the DIRECTIVE's own stated bar
+requires.** (i) is safe but inert against the target shape. (ii) is disqualified on real, severe,
+repeated fidelity failures (including one active quantitative-distortion bug — a single combined
+total silently duplicated into four false per-category counts on `ipco2023-x4`) plus JSON-format
+unreliability. (iii) is by far the strongest candidate once the test's own reference-mismatch
+artifacts are corrected, but still shows 6/20 real issues, not 0/20.
+
+**CHECKPOINT: this table goes back to Dave before any wiring, per the DIRECTIVE's own Step 1c gate.**
+Not proceeding to Step 2 (wiring) without a decision — either a mechanism is chosen despite its
+residual (with the residual named and watched in Step 3's measurement), or (iii)'s prompt gets a
+further, narrower tightening (name/label retention; corpus-vocabulary grounding) and is re-tested
+with a corrected, consistent reference before selection.

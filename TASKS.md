@@ -6816,8 +6816,37 @@ total silently duplicated into four false per-category counts on `ipco2023-x4`) 
 unreliability. (iii) is by far the strongest candidate once the test's own reference-mismatch
 artifacts are corrected, but still shows 6/20 real issues, not 0/20.
 
-**CHECKPOINT: this table goes back to Dave before any wiring, per the DIRECTIVE's own Step 1c gate.**
-Not proceeding to Step 2 (wiring) without a decision — either a mechanism is chosen despite its
-residual (with the residual named and watched in Step 3's measurement), or (iii)'s prompt gets a
-further, narrower tightening (name/label retention; corpus-vocabulary grounding) and is re-tested
-with a corrected, consistent reference before selection.
+**RULED 2026-09-05: fidelity bar amended in the open.** Absolute fidelity governs transformation
+mechanisms ((i)/(ii) — (ii) stays disqualified on it); generation mechanisms ((iii)) are governed by
+the system-level stop rules with named failure modes instead, on the basis that (iii)'s errors are
+incumbent-class generation errors and the gate stack is the designed catch for that class — confirmed
+by Step 1e (below): the historical `sdr-3` "2.6%" answer this whole investigation started from was
+genuinely certified, and traced to a REAL, correctly-cited fact from a different section of the same
+document, not an invented number.
+
+**Step 1d: one tightening iteration on (iii), targeting both named residuals — result: WORSE, not
+better.** Full detail: `eval/decomposition/README.md`'s Step 1d section. Independently re-verified
+against the corrected methodology (corpus passage only, never a historical answer): fidelity dropped
+from the corrected 14/20 (70%) to **8/20 (40%)**; the targeted dropped-label failure mode was NOT
+reduced (4/20, same rate); a NEW, more dangerous pattern appeared — fabricated document/system
+attribution sourced from the question's own "per &lt;document&gt;" framing (`jccn125-2`, `jcn118-x1`,
+`jccn125-1`), the same `added attribution` shape `isc-russia-1` was named for at the start of this
+arc's cross-entity work. The single most severe regression: `jcn218-3` (clean before tightening) lost
+its entire attribution after — "Theresa May accused Russia... in November 2017" became the bare,
+unattributed "Russia is seeking to weaponise information."
+
+**Threshold check, as stated in advance:** "≤2/20 real issues AND zero dropped-label issues → go
+straight to Step 2 wiring. Anything above either bound → table back to me." Both bounds missed by a
+wide margin (12/20 real issues; 4 dropped-label issues). **Tabled back to Dave per the DIRECTIVE's
+own rule — NOT proceeding to Step 2 wiring, NOT iterating further unilaterally.**
+
+**Step 1e finding, filed:** `24RETR-P10` (`OPEN-FINDINGS.md`) — the historical `sdr-3` "2.6%" answer
+was certified, but the correct mechanism is a within-document `premise-mismatch` (right document,
+wrong section relative to what the question scoped itself to — "the introduction" vs. a different
+oral-statement footnote in the same PDF), not a numeric fabrication; `numericGuard` worked correctly,
+the claim's number genuinely matches its cited chunk's own number.
+
+**Register note, per the DIRECTIVE:** candidate (i)'s own result stands as the reason a generation-
+side fix is required — 4 of the 5 real compound cases mined from this arc's logs are single-sentence,
+"and"-joined facts with no sentence boundary to split on; plain sentence-splitting cannot structurally
+reach them, whatever its own fidelity record.

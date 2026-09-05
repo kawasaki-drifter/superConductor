@@ -1,0 +1,122 @@
+[
+  {
+    "id": "comms-3",
+    "question": "How many soldiers were needed to crew a VSC 501 satellite terminal and how fast could it be made operational?",
+    "passage": "The normal manning level for an VSC 501 station was a crew of two and the system could be set up to provide communications within 15 minutes.",
+    "raw_output": "{\"claims\": [{\"text\": \"The normal manning level for an VSC 501 station was a crew of two.\"}, {\"text\": \"The system could be set up to provide communications within 15 minutes.\"}]}"
+  },
+  {
+    "id": "dcp-x3",
+    "question": "How much additional funding did Defence receive for the nuclear enterprise over the next two years, and how much more over the subsequent three years, per the 2023 Defence Command Paper?",
+    "passage": "Defence has received an additional £3 billion over the next two years, and a further £6 billion over the subsequent three years, which will be invested across the defence nuclear enterprise.",
+    "raw_output": "{\"claims\": [{\"text\": \"Defence received an additional £3 billion over the next two years for the defence nuclear enterprise.\"}, {\"text\": \"Defence received an additional £6 billion over the subsequent three years for the defence nuclear enterprise.\"}]}"
+  },
+  {
+    "id": "medopc-1",
+    "question": "What date is given for the Medical Operating Concept, and which board approved its release?",
+    "passage": "Medical Operating Concept dated November 2022, is promulgated with approval of the Integrated Concepts Board",
+    "raw_output": "{\"claims\": [{\"text\": \"The Medical Operating Concept is dated November 2022.\"}, {\"text\": \"The Integrated Concepts Board approved the release of the Medical Operating Concept.\"}]}"
+  },
+  {
+    "id": "ncsc-review2023-2",
+    "question": "How many reports of ransomware activity did the NCSC receive between September 2022 and August 2023, and how many were triaged into NCSC-managed incidents?",
+    "passage": "Between September 2022 and August 2023, we received 297 reports of ransomware activity ('tips'), triaged into 28 NCSC-managed incidents, 18 of which were categorised as C3 and above.",
+    "raw_output": "{\"claims\": [{\"text\": \"The NCSC received 297 reports of ransomware activity.\"}, {\"text\": \"The NCSC triaged 18 incidents as C3 and above.\"}]}"
+  },
+  {
+    "id": "eq-3",
+    "question": "What is the rate of fire of the L1A2/L111A1 heavy machine gun?",
+    "passage": "The weapon fires .50 calibre rounds at a rate of 485-635 rounds-per-minute out to an effective range of 2,000 metres.",
+    "raw_output": "{\"claims\": [{\"text\": \"The rate of fire of the L1A2/L111A1 heavy machine gun is 485-635 rounds-per-minute.\"}]}"
+  },
+  {
+    "id": "contest-x5",
+    "question": "How much are the 2017 UK terrorist attacks estimated to have cost in direct costs, per CONTEST 2023?",
+    "passage": "2017 are estimated to have cost up to £172 million in direct costs.",
+    "raw_output": "{\"claims\": [{\"text\": \"The 2017 UK terrorist attacks are estimated to have cost £172 million in direct costs.\"}]}"
+  },
+  {
+    "id": "iiss-europe-defence-2",
+    "question": "Roughly how much would it cost Europe to build its own version of the spy-plane surveillance capability that the US currently provides for NATO contingencies?",
+    "passage": "Indeed, IISS research estimates that it could cost Europeans up to USD4.8bn to replace the eight SIGINT and ELINT platforms that the US is assessed to allocate for NATO contingencies.",
+    "raw_output": "{\"claims\": [{\"text\": \"It would cost Europe up to USD4.8bn to replace the eight SIGINT and ELINT platforms.\"}]}"
+  },
+  {
+    "id": "ipa-bulkacq-3",
+    "question": "If a minister lets spies expand what they're allowed to dig through in that bulk data right away, in an emergency, without checking with a judge first, how soon afterwards must a judge look at it?",
+    "passage": "Where a major modification is made in an urgent case, a statement of that fact must be included on the modifying instrument, and the modification must be approved within three working days following the date of issue by a Judicial Commissioner.",
+    "raw_output": "{\"claims\": [{\"text\": \"A major modification was made in the bulk data access by the minister.\"}, {\"text\": \"The modification must be approved within three working days after the date of issue.\"}]}"
+  },
+  {
+    "id": "ipco2023-x4",
+    "question": "How many surveillance, property interference, TEI and CHIS errors were reported for LEAs, wider public authorities, local authorities and prisons in 2023?",
+    "passage": "As set out in table 13.3, there were 131 errors relating to surveillance, property interference, TEI, and CHIS (including relevant sources) reported during 2023. Total 80 65 131",
+    "raw_output": "{\"claims\": [{\"text\": \"There were 131 errors reported in 2023.\"}, {\"text\": \"These errors relate to surveillance.\"}, {\"text\": \"These errors relate to property interference.\"}, {\"text\": \"These errors relate to TEI.\"}, {\"text\": \"These errors relate to CHIS.\"}]}"
+  },
+  {
+    "id": "isc-ar2325-2",
+    "question": "How many terrorist attack plots did MI5 and police disrupt between the Westminster Bridge attack of 2017 and the end of March 2025?",
+    "passage": "Since the Westminster Bridge attack of 22 March 2017 and 31 March 2025, MI5 and police partners disrupted 43 terrorist attack plots in the UK.",
+    "raw_output": "{\"claims\": [{\"text\": \"MI5 and police disrupted 43 terrorist attack plots in the UK between the Westminster Bridge attack of 2017 and the end of March 2025.\"}]}"
+  },
+  {
+    "id": "isc-erwt-x1",
+    "question": "According to the Committee's 2012-2019 ERWT comparison table, which organisation now has primacy for high priority Extreme Right Wing Terrorism investigations and leads as of 2019?",
+    "passage": "Police hold primacy for what is then termed 'Domestic Extremism'. MI5 is not involved. [2012] / MI5 now have primacy for high priority investigations and leads regarding Extreme Right Wing Terrorism. [2019]",
+    "raw_output": "{\"claims\": [{\"text\": \"MI5 now has primacy for high priority investigations and leads regarding Extreme Right Wing Terrorism as of 2019.\"}]}"
+  },
+  {
+    "id": "jccn125-2",
+    "question": "In JCCN 1/25's table of command-and-control organisational approaches, which approach is defined by partners giving up a defined level of their authority and autonomy to one single authority?",
+    "passage": "Coalition — Partners that operate within a formalised task and responsibilities structure. Coalition partners devolve a defined level of their authority and autonomy to a single authority to integrate decision-making and actions towards the end state.",
+    "raw_output": "{\"claims\": [{\"text\": \"Coalition approach is defined by partners giving up a defined level of their authority and autonomy to one single authority.\"}, {\"text\": \"JCCN 1/25's table includes the Coalition approach.\"}]}"
+  },
+  {
+    "id": "jccn125-x2",
+    "question": "In Table 1.1, which approach = working together for mutual benefit without giving up authority?",
+    "passage": "Cooperation ... Cooperation does not mean giving up authority or autonomy.",
+    "raw_output": "{\"claims\": [{\"text\": \"The approach described in Table 1.1 is 'working together for mutual benefit'.\"}, {\"text\": \"The approach described in Table 1.1 does not involve giving up authority.\"}]}"
+  },
+  {
+    "id": "jcn118-x1",
+    "question": "Which IBM system beat Garry Kasparov in 1997, per JCN 1/18?",
+    "passage": "In 1997, IBM's Deep Blue beat the chess grandmaster Garry Kasparov.",
+    "raw_output": "{\"claims\": [{\"text\": \"Deep Blue is the IBM system that beat Garry Kasparov in 1997.\"}, {\"text\": \"JCN 1/18 identifies the event as IBM's Deep Blue defeating Garry Kasparov in 1997.\"}]}"
+  },
+  {
+    "id": "medopc-x3",
+    "question": "In Scenario 2, how quickly can the patrol's upskilled medics deliver a high level of first aid after an incident?",
+    "passage": "The patrol has upskilled medics that can deliver a high level of first aid within the first ten minutes of an incident.",
+    "raw_output": "{\"claims\": [{\"text\": \"The patrol's upskilled medics can deliver a high level of first aid within the first ten minutes of an incident.\"}]}"
+  },
+  {
+    "id": "rusi-osint-3",
+    "question": "In what year was the Foreign Broadcast Monitoring Service, cited as one of the earliest uses of open information for national security, set up?",
+    "passage": "One of the first recorded instances of the use of PAI for national security was the Foreign Broadcast Monitoring Service, set up in 1941 to monitor and analyse Axis propaganda.",
+    "raw_output": "{\"claims\": [{\"text\": \"The Foreign Broadcast Monitoring Service was set up in 1941.\"}]}"
+  },
+  {
+    "id": "sdr-3",
+    "question": "What defence spending targets and years does the Prime Minister's introduction to the Strategic Defence Review 2025 set out?",
+    "passage": "We are delivering our commitment to spend 2.5% of GDP on defence, accelerating it to 2027, and we have set the ambition to reach 3% in the next Parliament, subject to economic and fiscal conditions.",
+    "raw_output": "{\"claims\": [{\"text\": \"The Prime Minister sets out a defence spending target of 2.5% of GDP.\"}, {\"text\": \"The target is set for the year 2027.\"}, {\"text\": \"The ambition to reach 3% of GDP is set for the next Parliament.\"}, {\"text\": \"The next Parliament's target year is subject to economic and fiscal conditions.\"}]}"
+  },
+  {
+    "id": "jccn125-1",
+    "question": "In what month and year was Joint Capability Concept Note 1/25 on developing command and control published?",
+    "passage": "Joint Capability Concept Note (JCCN) 1/25, dated September 2025, is promulgated as directed by the Chiefs of Staff",
+    "raw_output": "{\"claims\": [{\"text\": \"JCCN 1/25 was dated September 2025.\"}, {\"text\": \"JCCN 1/25 is the Joint Capability Concept Note related to developing command and control.\"}]}"
+  },
+  {
+    "id": "jcn218-3",
+    "question": "According to the document, which country did Prime Minister Theresa May accuse in November 2017 of seeking to 'weaponise information'?",
+    "passage": "As the Prime Minister, Theresa May stated in November 2017: '...[Russia] is seeking to weaponise information.  Deploying its state-run media organisations to plant fake stories and photo-shopped images, in an attempt to sow discord in the West.'",
+    "raw_output": "{\"claims\": [{\"text\": \"Russia is seeking to weaponise information.\"}]}"
+  },
+  {
+    "id": "jdp001-4",
+    "question": "According to the foreword of this edition, in what year was the previous edition of the doctrine published?",
+    "passage": "It is a pleasure to introduce the new edition of UK Defence Doctrine. The world has changed markedly since the last edition was published in 2014.",
+    "raw_output": "{\"claims\": [{\"text\": \"The previous edition of the doctrine was published in 2014.\"}]}"
+  }
+]

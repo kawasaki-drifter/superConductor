@@ -25,6 +25,13 @@ completely fails on all 4 single-sentence, "and"-joined compounds — including 
 own named motivating cases (`comms-3`, `dcp-x3`).** Zero added variance, zero added latency (a string
 operation). **Verdict: safe, but does not reach the target shape.**
 
+**For the register (Dave's DIRECTIVE, Step 2/3): compound single-sentence claims ("X and Y" joined
+mid-sentence) are the corpus's own real shape — 4 of the 5 real compound cases mined from this arc's
+own run logs take exactly this form, not a cross-sentence one. Plain sentence-splitting is
+STRUCTURALLY incapable of decomposing them — there is no sentence boundary to split on — which is
+the concrete reason a generation-side mechanism, not a transformation-side one, is required for this
+phase to reach its own motivating cases at all.**
+
 ## Candidate (ii) — post-generation decomposition call
 
 A second call to the same generation model, given ONE already-generated claim, asked to split it into
@@ -104,21 +111,78 @@ distortion bug, and JSON malformation). Zero added variance beyond what today's 
 (same call pattern, same model, no second round-trip) — the flapper-relevant property the design
 section named as the most important one for (i), true here too by a different route.
 
-## Summary table
+## Step 1d — one tightening iteration on (iii), result: worse, tabled back per the stated threshold
+
+Per Dave's DIRECTIVE ("decomposition Step 1d: one tightening iteration on (iii), then wire"), with
+the fidelity-bar amendment recorded openly: absolute fidelity governs transformation mechanisms
+((i)/(ii)); (iii), a generation mechanism, is governed by the system-level stop rules with named
+failure modes, on the basis that (iii)'s errors are incumbent-class generation errors (confirmed by
+Step 1e below), and the gate stack is the designed catch for that class.
+
+**Prompt tightened once, targeting both named residuals explicitly**: an explicit corpus-wording-
+adherence instruction (worked examples: "satellite terminal"/"soldiers" from the question must not
+override the passage's own "station"/"crew"), and an explicit identifying-label-retention instruction
+(named the dangerous direction — a dropped label is the cross-entity precondition — with an explicit
+"never output a bare fragment missing its own subject" rule). Full prompt and all 20 raw v2 outputs:
+`candidate-iii-v2-raw.json`.
+
+**Re-run against the full 20-case set, methodology corrected this time**: every case carries its real
+`passage` field alongside the output, and independent verification was given the EXPLICIT instruction
+to use `passage` as the only reference — never a historical answer, never outside knowledge — closing
+exactly the gap that inflated the first pass's numbers.
+
+**Result: worse, not better.** Independently verified: **8/20 fidelity pass (40%), DOWN from the
+corrected 14/20 (70%) before tightening. 4 dropped-label failures** (`iiss-europe-defence-2` drops
+"IISS"; `ipa-bulkacq-3` drops "Judicial Commissioner"; `jccn125-x2` drops "Cooperation" entirely —
+neither output claim names it at all; `jdp001-4` drops "UK Defence Doctrine" for a generic "the
+doctrine") — **the exact dangerous-direction residual the tightening targeted, still present, un-
+reduced.** 8/20 corpus-wording failures (up from the untightened pass) — the explicit "always name
+the specific thing" instruction appears to have made the model MORE willing to reach for a name from
+the QUESTION when the passage itself didn't supply one clearly enough, rather than more disciplined
+about only using the passage's own words.
+
+**A third failure mode, not present before tightening and worse in kind than either targeted
+residual: fabricated document/system attribution, sourced from the question's own "per <document>"
+framing.** `jccn125-2` asserts "JCCN 1/25's table includes the Coalition approach" — neither "JCCN
+1/25" nor "table" appears in the passage given. `jcn118-x1` asserts "JCN 1/18 identifies the event
+as..." — "JCN 1/18" is nowhere in the passage, pulled wholesale from the question's "per JCN 1/18."
+`jccn125-1` asserts the document concerns "developing command and control" — never stated in the
+passage, copied from the question. This is a MORE dangerous pattern than a dropped label: a dropped
+label is silent under-information; an invented document attribution is active mis-information, the
+same `added attribution` shape `isc-russia-1` was named for at the very start of this arc's cross-
+entity work.
+
+**The most severe single regression: `jcn218-3`.** Before tightening, this case passed cleanly
+("Theresa May accused Russia of seeking to 'weaponise information' in November 2017" — full
+attribution and date preserved). After tightening: **"Russia is seeking to weaponise information"** —
+the speaker (Theresa May), the date (November 2017), and the fact that this was an ACCUSATION rather
+than a stated fact about Russia are all gone. Independently flagged as "the most concerning case in
+the set" — not literally a dropped document/system label, but the same failure class one level up: a
+claim's epistemic source stripped away, turning a quoted accusation into a bare assertion.
+
+**Threshold check, as stated in advance**: "≤2/20 real issues AND zero dropped-label issues → go
+straight to Step 2 wiring. Anything above either bound → table back to me." Both bounds are missed by
+a wide margin (12/20 real issues, not ≤2; 4 dropped-label issues, not 0) — **tabled back to Dave, per
+the DIRECTIVE's own rule, not iterated further or shipped regardless.**
+
+## Summary table (superseded by Step 1d for candidate iii, below)
 
 | candidate | fidelity | atomicity (where it splits) | added variance | added latency (own) |
 |---|---|---|---|---|
 | (i) deterministic split | 20/20 (100%) | reaches 1/5 compound shapes | none | none |
 | (ii) post-gen decomposition call | 10/20 clean + 2/20 malformed JSON (50%) | good where correct, but one active distortion bug | a NEW model call per claim | +1 round-trip per claim |
-| (iii) improved first-pass prompt | 14/20 corrected (70%) | clean single-assertion pieces; 2 redundant-duplicate cases (`jcn118-x1`, minor) | none (same call as today) | none |
+| (iii) v1 (pre-tightening), corrected reference | 14/20 corrected (70%) | clean single-assertion pieces; 2 redundant-duplicate cases (`jcn118-x1`, minor) | none (same call as today) | none |
+| **(iii) v2 (post-tightening), independently verified** | **8/20 (40%) — WORSE** | 4 dropped-label failures (the targeted residual, unreduced); 8 corpus-wording failures; a NEW third pattern (fabricated document attribution) | none | none |
 
-## Honest conclusion — no clean winner at this pass
+## Honest conclusion — the tightening made things worse; tabled back to Dave
 
-None of the three candidates achieves the stated bar ("passes fidelity absolutely") as literally
-tested. (i) is safe but largely inert against the target shape. (ii) is disqualified — real, severe,
-repeated fidelity failures plus format unreliability. (iii) is the strongest candidate by a wide
-margin once the test's own reference-mismatch artifacts are corrected, but still shows 6 real,
-confirmed issues in 20 cases, concentrated in two identifiable, narrower failure modes (vocabulary
-grounding to the corpus's own words; dropping a claim's own identifying name/label) that a further-
-tightened prompt could plausibly address — untested this pass. This is a checkpoint finding, not a
-selection: reported back to Dave rather than a mechanism chosen unilaterally.
+(i) is safe but largely inert against the target shape — confirms the register note below. (ii) is
+disqualified — real, severe, repeated fidelity failures plus format unreliability. (iii)'s FIRST
+pass, once the test's own reference-mismatch artifacts were corrected, was the strongest candidate
+(6/20 real issues) — but the ONE tightening iteration Step 1d authorized, aimed squarely at that
+residual, made it WORSE under the SAME independently-verified, corrected methodology (12/20 real
+issues, the dangerous dropped-label failure mode still present at the same rate, plus a new and more
+dangerous fabricated-attribution pattern the untightened prompt didn't exhibit). Both stated
+thresholds (≤2/20 real issues, zero dropped-label issues) are missed by a wide margin. Per the
+DIRECTIVE's own pre-stated rule, this is tabled back to Dave rather than iterated further
+unilaterally or shipped regardless of the threshold.

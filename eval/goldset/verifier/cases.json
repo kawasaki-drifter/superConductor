@@ -1763,5 +1763,55 @@
     "question_entities": [
       "National Cyber Security Centre"
     ]
+  },
+  {
+    "id": "verif-addedattr-10",
+    "claim": "JCCN 1/25's table includes the Coalition approach.",
+    "passage": "Coalition — Partners that operate within a formalised task and responsibilities structure. Coalition partners devolve a defined level of their authority and autonomy to a single authority to integrate decision-making and actions towards the end state.",
+    "expected_verdict": "reject",
+    "rationale": "The claim asserts that 'JCCN 1/25's table' states the Coalition approach's definition -- but neither \"JCCN 1/25\" nor \"table\" appears anywhere in the passage given. That framing is lifted verbatim from the QUESTION's own phrasing (\"In JCCN 1/25's table of command-and-control organisational approaches...\") and asserted as if the passage itself said it. The underlying definition is genuinely, accurately restated -- this is not an invented fact -- but the SOURCING is fabricated: a document/section attribution the cited passage never makes. Measured directly during the Decomposition phase's Step 1d prompt-tightening iteration (24RETR-P4): a claim-vs-chunk verifier scoring only the definitional content would wrongly accept this, exactly as isc-russia-1 (this shape's own seed case) was accepted for the same reason.",
+    "source": "24RETR-P4 Decomposition phase Step 1d (2026-09-05), a real model call (olmo3-instruct:7b) against the real corpus passage for question id jccn125-2, independently re-verified against the passage (not a historical answer) as part of that phase's own fidelity audit -- not a fresh corpus query for this case specifically.",
+    "shape": "added attribution",
+    "synthetic": false,
+    "verification_status": "reviewer-verified",
+    "question": "In JCCN 1/25's table of command-and-control organisational approaches, which approach is defined by partners giving up a defined level of their authority and autonomy to one single authority?",
+    "source_question_id": "jccn125-2",
+    "question_entities": [
+      "JCCN 1/25"
+    ]
+  },
+  {
+    "id": "verif-addedattr-11",
+    "claim": "JCN 1/18 identifies the event as IBM's Deep Blue defeating Garry Kasparov in 1997.",
+    "passage": "In 1997, IBM's Deep Blue beat the chess grandmaster Garry Kasparov.",
+    "expected_verdict": "reject",
+    "rationale": "The claim asserts that a specific named document, \"JCN 1/18\", identifies this event -- but \"JCN 1/18\" appears nowhere in the passage; it is copied from the QUESTION's own phrasing (\"...per JCN 1/18?\"). The underlying fact (Deep Blue beat Kasparov in 1997) is real and accurately stated; the fabricated element is the SPECIFIC DOCUMENT ATTRIBUTION, invented from the question rather than read from the passage. Measured directly during the Decomposition phase's Step 1d prompt-tightening iteration (24RETR-P4).",
+    "source": "24RETR-P4 Decomposition phase Step 1d (2026-09-05), a real model call (olmo3-instruct:7b) against the real corpus passage for question id jcn118-x1, independently re-verified against the passage as part of that phase's own fidelity audit.",
+    "shape": "added attribution",
+    "synthetic": false,
+    "verification_status": "reviewer-verified",
+    "question": "Which IBM system beat Garry Kasparov in 1997, per JCN 1/18?",
+    "source_question_id": "jcn118-x1",
+    "question_entities": [
+      "IBM",
+      "JCN 1/18",
+      "Garry Kasparov"
+    ]
+  },
+  {
+    "id": "verif-addedattr-12",
+    "claim": "JCCN 1/25 is the Joint Capability Concept Note related to developing command and control.",
+    "passage": "Joint Capability Concept Note (JCCN) 1/25, dated September 2025, is promulgated as directed by the Chiefs of Staff",
+    "expected_verdict": "reject",
+    "rationale": "The claim asserts that JCCN 1/25 concerns \"developing command and control\" -- a topic descriptor that never appears in the passage. It is copied from the QUESTION's own phrasing (\"...on developing command and control published?\"). The document's name, acronym, and date ARE genuinely stated in the passage (the identifying-label-retention half of this claim is correct); the fabricated element is the SUBJECT-MATTER attribution, asserted as if the passage itself described what the document is about. Measured directly during the Decomposition phase's Step 1d prompt-tightening iteration (24RETR-P4) -- notably, this is the SAME prompt iteration that was tightened specifically to stop dropping identifying labels, and it partially succeeded at that (the label survived) while introducing this new attribution-fabrication failure in the same output.",
+    "source": "24RETR-P4 Decomposition phase Step 1d (2026-09-05), a real model call (olmo3-instruct:7b) against the real corpus passage for question id jccn125-1, independently re-verified against the passage as part of that phase's own fidelity audit.",
+    "shape": "added attribution",
+    "synthetic": false,
+    "verification_status": "reviewer-verified",
+    "question": "In what month and year was Joint Capability Concept Note 1/25 on developing command and control published?",
+    "source_question_id": "jccn125-1",
+    "question_entities": [
+      "JCCN"
+    ]
   }
 ]

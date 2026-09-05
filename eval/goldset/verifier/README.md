@@ -18,7 +18,7 @@ without this file passing.**
 | `expected_verdict` | `"accept"` (the passage backs the claim; class may become `measured`) or `"reject"` (it does not; the claim must stay `ungrounded`/`inferred`, never `measured` on this passage) |
 | `rationale` | why this verdict is correct, and what mechanism this case is actually probing |
 | `source` | where the case came from |
-| `shape` | one of 13 failure-mode categories (see the dated sections below); present on all 112 cases |
+| `shape` | one of 13 failure-mode categories (see the dated sections below); present on all 115 cases |
 | `synthetic` | `true` when the case was hand-constructed (no live served-answer instance of the shape was found for that specific case) rather than mined from a real measured run; omitted (absent, not `false`) on live-mined cases |
 | `question` / `question_entities` | the original user question and the entity/entities it names, present on every `cross-entity` and `premise-mismatch` case (added 2026-09-01/09-02) — required because both shapes are **unfailable as a bare `(claim, passage)` pair**: the passage genuinely entails the claim, and the defect only exists once the question is considered |
 | `sub_axis` | on `premise-mismatch` cases only: `predicate` (same entity, different real fact/attribute) or `scope` (same entity and predicate, different temporal/subset scope) — see "The 2026-09-02 amendment" below |
@@ -327,6 +327,24 @@ one case at the risk of a false positive elsewhere. Re-verified as a permanent t
 `TestQuestionPremiseMismatch_FrozenOnVerifierSet` (`cmd/scd/attribute_test.go`), against the SHIPPED
 function, not just the one-off calibration script.
 
+## The 2026-09-05 question-framing-leakage top-up — 112 → 115 cases, `added attribution` grown
+
+Per Dave's DIRECTIVE ("decomposition phase: confirm the generator, then branch"), filing the
+question-framing leakage finding (`24RETR-P11`, `OPEN-FINDINGS.md`): `verif-addedattr-10/-11/-12`,
+3 new `added attribution` cases sourced directly from the Decomposition phase's own Step 1d
+prompt-tightening measurement (`eval/decomposition/`), not a fresh corpus-authoring pass. Each is a
+real model output (`olmo3-instruct:7b`, the real generator) against a real corpus passage, where the
+claim asserts a specific document/system attribution ("JCCN 1/25's table," "JCN 1/18," "developing
+command and control") copied from the QUESTION's own "per `<document>`" phrasing rather than read
+from the passage given — the same shape `isc-russia-1` (this shape's own seed case) was named for,
+with a newly-measured, distinct causal mechanism (question-framing leakage into claim content, not
+invention from nothing). Already independently verified against the real passage as part of that
+phase's own fidelity audit — not re-verified a second time here, since the underlying check already
+meets this file's own standing separation rule (a different, non-authoring context did the checking).
+
+Final: **115 cases, 13 shapes** (`added attribution` now 12: `isc-russia-1` plus 11 numbered
+`verif-addedattr-*` — `-02` moved to `cross-entity` in an earlier pass, as recorded above).
+
 ## Next arc, and how this set gates it
 
 Per the standing DIRECTIVE ("W3 arc remains closed. Next arc unchanged: `24RETR-P4` + MiniCheck
@@ -337,7 +355,8 @@ total across the two harnesses, not yet enough to carry a real fix or model-swap
 after the 2026-09-01/09-02 full-block verification pass (taxonomy corrected, `cross-entity` and
 `value-substitution` made distinct shapes), then 101 after the 2026-09-02 amendment's
 `premise-mismatch` top-up, then 111 after the 2026-09-03 mining pass (`redaction-certification` and
-`circular-non-answer`), then 112 after the 2026-09-04 v1 scope-limit case (see the sections above);
+`circular-non-answer`), then 112 after the 2026-09-04 v1 scope-limit case, then 115 after the
+2026-09-05 question-framing-leakage top-up (see the sections above);
 `eval/goldset/attribution/` is still at its original 2-case seed and needs its own expansion pass
 before the swap decision can proceed. This expansion surfaced a few multi-candidate cases that also
 fit `attribution/`'s preference-among-candidates schema (not added there — this pass only touched

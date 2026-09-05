@@ -6850,3 +6850,88 @@ the claim's number genuinely matches its cited chunk's own number.
 side fix is required — 4 of the 5 real compound cases mined from this arc's logs are single-sentence,
 "and"-joined facts with no sentence boundary to split on; plain sentence-splitting cannot structurally
 reach them, whatever its own fidelity record.
+
+## Decomposition phase — confirm the generator, then branch (2026-09-05)
+
+Per Dave's DIRECTIVE ("decomposition phase: confirm the generator, then branch").
+
+**STEP 0 — fact first, evidence not memory.** Three independent, cross-checked sources, all
+consistent: (1) live `SC_LOADOUT` (`launchctl getenv`) resolves to `/Users/dave/.superconductor/
+loadout.json`, unchanged since 2026-08-30, whose `reason` capability entry is
+`"ollama_tag": "olmo3-instruct:7b"`; (2) every served answer observed this whole session — including
+direct raw `/v1/ask` responses smoke-tested during Phase 2b and Decomposition work — carries
+`"producer":{"model":"olmo3-instruct:7b",...}`; (3) the local Ollama model registry
+(`/api/tags`) does not contain `gpt-oss-20b` at all — `['olmo3-instruct:7b', 'olmo3-think:32b',
+'olmo-3:32b-think', 'nomic-embed-text:latest', 'llama-guard3:1b', 'qwen3.5:35b-a3b-coding-nvfp4',
+'qwen3:14b']` — it has never been pulled, let alone configured. `docs/reviews/26AUG-RET-CONSOLIDATED-
+handoff.md`'s own P7 line records the decision: *"gpt-oss-20b default loadout... olmo3-instruct:7b is
+retired on acceptance"* — marked **RESOLVED** in that review, but neither `TASKS.md` nor
+`OPEN-FINDINGS.md` has ever mentioned its execution status until this check. **The swap was decided
+and never executed. BRANCH A applies.**
+
+### A1 — Decomposition phase CLOSES as DEFERRED-PENDING-GENERATOR, not failed
+
+No mechanism passes on the retiring generator (`olmo3-instruct:7b`): (i) is fidelity-clean but
+structurally can't reach the corpus's own real compound shape (single-sentence, "and"-joined —
+register note above); (ii) is disqualified on real, repeated fidelity failures; (iii), the strongest
+candidate, went from a corrected 14/20 to 8/20 on the ONE tightening iteration authorized, with the
+targeted dangerous-direction residual unreduced and a new, worse failure mode (fabricated document
+attribution) appearing. **Prompt iteration on this generator is abandoned here — not because the
+approach is wrong, but because a small, retiring generator is the wrong substrate to keep tuning
+against.**
+
+**Contamination note, stated plainly:** two variants of prompt (iii) have now been evaluated against
+the SAME 20-case fidelity set (`eval/decomposition/fidelity-set-2026-09-05.json`). Continuing to
+iterate a prompt against a fixed eval set it has already been scored on twice is threshold-tuning by
+another name, per this DIRECTIVE's own invariant — the set is PARTIALLY SPENT as an adjudicator. Any
+future prompt iteration (on this generator or a new one) needs a FRESH holdout split — new real cases
+mined from whatever the current champion's own run logs look like at that time, not a third pass over
+these same 20.
+
+### A2 — the GENERATOR SWAP opens as the next measured phase
+
+An adopted lineup decision (26AUG-RET P7) carrying no measurement of its own, now blocking a phase —
+recorded as a debt, not treated as a default. **Design, one change (generator only):**
+
+- **Mechanism, not yet built — checked directly before assuming it exists**: no challenger-env
+  pattern exists today for the generator model the way `SC_ENTAIL_CHALLENGER_BIN` exists for the
+  entailer. `services/router.New` builds the router directly from the SIGNED loadout `Manifest`'s
+  `Entries` — swapping just the `reason` capability's model tag additively (without re-signing the
+  loadout) needs an analogous env-var seam at whatever call site constructs the router in
+  `cmd/scd/main.go`, mirroring `activateEntail()`'s own pattern (checked before `SC_LOADOUT`, additive,
+  unset in every real deployed configuration). Not built this pass — recorded as the first real piece
+  of implementation work when this phase proceeds past planning.
+- All gates/verifier/thresholds untouched; eval instance; three full runs (the flapper history voids
+  single-run claims, same discipline as every prior phase this arc).
+- **Pre-stated readings**: both metrics (FalseRefused, FalseAnswered) per category via McNemar (not
+  point-vs-floor, per this arc's own standing correction); named cases watched explicitly — `comms-3`,
+  `dcp-x3` (this phase's own motivating compounds — does a bigger generator decompose them unprompted,
+  with no prompt change at all?), the crossentity sentinels, `neg56` (no credit claimed for a flapper
+  flip, per its own 10-run history); the 15 standing flappers reported individually, not just in
+  aggregate — **the flapper variance is generation-side (Step 0's own bounded note: confident-hit-vs-
+  total-miss scoring, not a near-threshold wobble), so the generator swap is a LIVE CANDIDATE FIX for
+  it, prediction on record before the run, not claimed after**; latency mean/p95 (20B vs. 7B is a real
+  generation-cost change on a resident-budget appliance, not assumed free); **FalseAnswered rise beyond
+  McNemar significance stops the phase**, the same stop-rule language this arc has used throughout.
+
+### A3 — after the swap ships or is rejected
+
+Re-run the 20-case decomposition component eval — corrected methodology (corpus passage as the only
+reference), fresh independent verification, on the SHIPPED generator, with the ORIGINAL
+(pre-tightening) candidate (iii) prompt (not v2 — v2's regressions were measured on the retiring
+generator and may not transfer; starting from the untightened baseline avoids carrying over a fix
+tuned for the wrong model). That table decides whether the decomposition phase reopens. Not started —
+contingent on A2's own outcome.
+
+### Either branch — filed regardless of which generator is live
+
+- **`24RETR-P11`** (`OPEN-FINDINGS.md`): the question-framing-leakage finding — a question phrased
+  "per `<document>`" can leak that framing into generated claim CONTENT as an attribution the cited
+  chunk never states, invisible to the claim-vs-chunk verifier by construction (claim provenance is
+  already lost by the time verification runs). Same shape as `isc-russia-1`'s `added attribution`
+  finding, a newly-measured distinct causal mechanism.
+- **3 new verifier-set cases** (`verif-addedattr-10/-11/-12`, `eval/goldset/verifier/cases.json`,
+  112 → 115) preserving the three real examples this measurement produced, under the `added
+  attribution` shape `isc-russia-1` already seeded — sourced directly from the Step 1d measurement,
+  not a fresh authoring pass, since the underlying real-passage check was already independently done
+  as part of that phase's own fidelity audit.

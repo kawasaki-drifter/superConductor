@@ -56,3 +56,33 @@ answer or an empty/near-empty `AnswerText` this pass didn't handle) — not chas
 **No fix, no tuning proposed.** This note only characterises the shape of the noise; it does not
 diagnose why claim generation or retrieval varies between identical-config runs, which is a larger
 question than this bounded pass covers.
+
+## `neg56` added to this list, 2026-09-05 (Phase 2b Step 2 reassignment)
+
+`isc-special-report-extreme-right-wing-te-neg56` was tracked separately from the 15 above (its
+`false_refused` boolean often stays `True` on both sides of a flip, masking instability under the
+cross-pair discordance method that built the list above) but belongs on it: **10 full runs measured
+across this arc, 4 genuinely different served outcomes** (three distinct wrong numbers/framings, one
+clean refusal), never 3 refusals in a row even under the question-relevance gate built partly to
+address it (`eval/baselines/README.md`'s Phase 2b Step 2 section has the run-by-run detail):
+
+| run | class | answer (truncated) |
+|---|---|---|
+| baseline / orig-runA / orig-runB (identical, 3 runs) | `measured` | "27 individuals have been arrested... since its proscription." |
+| guard-v1 | `ungrounded` | "The report does not provide a specific membership figure..." |
+| guard-v1.1 | `ungrounded` | "The report does not provide a specific membership figure..." (identical to v1) |
+| floor-runA | `measured` | "15 individuals had been arrested and charged..." (a third distinct wrong number) |
+| floor-runB | `ungrounded` | "The report does not provide a specific membership figure..." |
+| phase2b-run1 | `ungrounded` | "25 members arrested as the total membership figure at proscription..." (a FOURTH distinct wrong framing) |
+| phase2b-run2 | `ungrounded` | "The report does not provide a specific membership figure..." |
+| phase2b-run3 | `measured` | "27 individuals have been arrested... since its proscription." (reverted to the original wrong number) |
+
+**Reassigned: owner is the fine-tune verifier challenger, not a new lexical rule.** The mismatch is
+ASPECTUAL (a stative "at proscription" snapshot vs. a cumulative/perfective "since proscription"
+count), invisible to both of `questionPremiseMismatch`'s typed checks (no money/count vocabulary
+split, no explicit year on either side) — see `TASKS.md`'s Phase 2b section for the full mechanism
+analysis and why a third, predicate-noun-matching rule was explicitly rejected (the same
+false-refusal risk `entityGuard` and the question-entity guard each already hit once).
+
+**Single-run claims about this question remain void.** Any future pass that reports `neg56` "fixed"
+or "flipped" from a single run should be read against this table first.

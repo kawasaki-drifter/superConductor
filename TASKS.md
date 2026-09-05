@@ -6210,6 +6210,21 @@ before/after numbers would be confounded by a simultaneous granularity change �
 one measurement" discipline the whole arc has held throughout. Order: **Phase 2 → Phase 2b →
 decomposition phase → Phase 3** (whatever Phase 3 turns out to be; not yet named this arc).
 
+**PRIORITY RAISED 2026-09-05 (Phase 2b Step 0's own bounded flapper note, `eval/CHRONIC-FLAPPERS-
+2026-09-04.md`): decomposition is now ALSO the flapper fix, not just the granularity fix it was
+originally scoped for.** The flapper note's finding — 14 of 15 chronic flappers show a confident-hit-
+vs-total-miss score shape (0.73–1.00 on one run, exactly 0.0 on the other), never a near-threshold
+wobble — means the noise sits UPSTREAM of the entailment scorer: a DIFFERENT claim text, or a
+different admitted-candidate outcome, between two runs of the identical config. A bundled, multi-fact
+claim (today's granularity) gives the generator far more surface area to phrase differently run to
+run than a single, narrowly-scoped fact would — every extra clause in one claim is another place
+wording can drift, and `attributeByArgmax` scores the WHOLE bundled text as one unit, so a drift
+anywhere in it can flip the whole claim's entailment outcome from a confident hit to a total miss.
+Decomposition's own original premise (claim granularity affects what argmax selects over) already
+implied this; this note makes it explicit and gives it a second, independent justification beyond the
+one it was filed for. Sequencing UNCHANGED (still after Phase 2b, before Phase 3) but now carries two
+open defects, not one, raising its priority within that slot.
+
 ### Phase 1 — MiniCheck verifier candidate bake-off
 
 **Step zero — DONE, `f2b8faa5a`, 2026-09-02.** Per-claim verifier score logging shipped:
@@ -6714,7 +6729,39 @@ calibration cases (`verif-premisemismatch-01` itself) is a real gold-set questio
 synthetic and never appear in `questions.json` — so the gate has no real production case to act on in
 the current 687-question set at all, which is why the aggregate metrics show near-zero effect.
 
-**Ship decision NOT made by this pass, per the DIRECTIVE's own Step 3** — checkpointed back to Dave
-with the full table. Open question: is a gate that cannot reach its own motivating case, on the only
-real instance of that case in the current set, worth shipping as-is, or does
-`verif-premisemismatch-01`'s specific mechanism need its own rule first.
+**SHIPPED 2026-09-05, on an amendment ratified by Dave** (full text: `eval/baselines/README.md`'s
+2026-09-05 ship decision section). `questionPremiseMismatch` ships as DETERMINISTIC PARTIAL COVERAGE
+of two named axes (predicate-type: money vs. count; scope-year: cumulative vs. a specific year), on
+its own component evidence and the clean 3-run McNemar measurement — not as full `premise-mismatch`
+coverage, and explicitly labelled DORMANT against the current live question set (only 1 of 6
+calibration cases is real, and it's outside both axes). `v1.1 + questionPremiseMismatch` is now the
+frozen champion.
+
+**`neg56` reassigned: owner is the fine-tune verifier challenger** (a future fine-tuned model, not a
+new lexical rule) — recorded here, not left as an open TODO with no owner.
+
+**Mechanism analysis, why neither existing check reaches it, and why a third lexical rule was
+rejected rather than attempted:** `verif-premisemismatch-01`'s mismatch is an ASPECTUAL one — "What
+membership figure... AT proscription" asks for a STATIVE, point-in-time fact (who was a member at
+one moment); "27... arrested... SINCE its proscription" states a CUMULATIVE/PERFECTIVE fact (a count
+accumulated over an open-ended span). Neither of `questionPremiseMismatch`'s two checks reads this:
+there is no money/count vocabulary split (both sides are about arrests/membership, the same general
+topic) and no explicit calendar year on either side for the scope check to compare. The distinction
+is grammatical aspect, not vocabulary category or date — a genuinely different axis from either rule.
+
+**A third rule — direct lexical predicate-noun matching (does the claim contain a word cognate with
+the question's own asked-for noun, e.g. "member"/"membership") — was considered and explicitly
+REJECTED, not merely not-attempted.** This arc has already measured the exact failure shape such a
+rule would risk twice: `entityGuard`'s own original build over-refused before it was widened from
+per-fragment to chunk-scoped matching (24GROUND-P30), and the question-entity guard's v1 build
+over-refused before `ExtractQuestionEntityWords` was narrowed to all-caps-only (24RETR-P4 Phase 2) —
+both were cases where requiring a SPECIFIC WORD's literal presence rejected a genuine, correctly-
+grounded paraphrase that simply used different vocabulary for the same concept. A predicate-noun
+matcher for `neg56`'s shape carries the identical risk: a genuinely correct restatement of "membership
+figure" using different wording (e.g. "were members of") would be just as likely to trip a naive
+literal-noun check as the actual fabrication is. Better a named, honest gap than a rule that
+reintroduces this arc's own most-repeated false-refusal pattern to close it.
+
+**The case remains open, on the standing flapper list** (`eval/CHRONIC-FLAPPERS-2026-09-04.md`,
+updated with `neg56`'s now 10-run history). **Single-run claims about it remain void** — this was
+true before Phase 2b and stays true after; nothing in this phase's own measurement changes that.

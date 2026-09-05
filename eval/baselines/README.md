@@ -1632,15 +1632,32 @@ world" by one inserted adverb — YET ANOTHER real instance of `24RETR-P9`'s sub
 this time even less forgiving than `isc-china-1`'s original observation), but reverting to
 `ungrounded` on run3 — genuinely not yet reproducible, exactly as flagged.
 
-### Ship decision checkpoint — back to Dave, per the DIRECTIVE's own Step 3
+### Ship decision — 2026-09-05, ratified by Dave on an amended basis
 
-Not decided here. The table above is the full, honest record: 1 of 3 success criteria met cleanly,
-1 not applicable/structurally out of this implementation's reach, 1 failed as a predictable
-consequence of the calibration choice made in Step 1. No regression anywhere measured. The open
-question is not "did the measurement go well" — it did, cleanly — but whether a question-relevance
-gate that cannot reach its own motivating case, on the ONLY real instance of that case in the current
-687-question set, is worth shipping as-is, or whether `verif-premisemismatch-01`'s specific mechanism
-needs its own rule before this ships.
+**The pre-stated primary criterion FAILED as written: `neg56` refused 3 consecutive runs did not
+happen (2 consecutive, then a reversion).** Say so plainly, matching this file's own standing
+practice (the guard v1.1 ship rationale earlier in this file) rather than retroactively redefining
+what the criterion meant.
+
+**Ships anyway, on an amendment adopted openly at this ratification, not a reinterpretation of the
+original bar.** The amendment: `questionPremiseMismatch` ships as DETERMINISTIC PARTIAL COVERAGE of
+two named axes — the predicate-type axis (money vs. count) and the scope-year axis (cumulative vs. a
+specific year) — on the strength of its OWN component evidence (5/6 frozen calibration cases caught,
+0 false positives across 39 accept-shape negatives) and the clean measurement (no McNemar-significant
+FalseRefused regression across 3 independent full runs). It does not claim, and was never measured
+to achieve, full `premise-mismatch`-shape coverage — `neg56`'s own case is outside both axes by
+mechanism (see Phase 2b's `neg56` reassignment, `TASKS.md`), not a coverage gap this ship decision
+overlooks.
+
+**Stated plainly, not left implied: this coverage is DORMANT against the current live question
+set.** Only 1 of the 6 calibration cases is a real gold-set question, and it's the one case outside
+the gate's own two axes — so as of this ship decision, `questionPremiseMismatch` has never yet fired
+on a real production question. Step 3 below (`eval/goldset/candidates-premisemismatch-gatecases-
+2026-09-05.json`, pending independent verification) exists specifically to end that dormancy — the
+gate should have live cases to actually exercise from the run after that file is merged.
+
+**`v1.1 + questionPremiseMismatch` is now the frozen champion** for whatever measurement comes next
+in this arc — the comparison baseline is no longer bare v1.1.
 
 ## How to use this file
 

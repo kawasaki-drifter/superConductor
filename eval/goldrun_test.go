@@ -50,6 +50,26 @@ func TestFalseRefused_GoldFactAlternative_IsNotFalseRefused(t *testing.T) {
 	}
 }
 
+// 24RETR-P9/P16 (2026-09-06): gpt-oss-20b renders number-unit pairs with U+202F (narrow no-break
+// space) rather than ASCII ' ', which silently broke the exact-substring gold-fact match on
+// otherwise word-for-word-correct answers. This pins the harness-side fix (normalizeSpaces), not a
+// system change — the served answer is correct; only the scoring was blind to the character.
+func TestFalseRefused_GoldFactWithNarrowNoBreakSpace_IsNotFalseRefused(t *testing.T) {
+	q := GoldQuestion{ID: "q1", GoldFact: "up to £172 million"}
+	a := ServedAnswer{QuestionID: "q1", Class: "measured", AnswerText: "The attacks cost up to £172 million in direct costs."}
+	if FalseRefused(q, a) {
+		t.Fatal("a Unicode narrow-no-break-space rendering of the gold fact must not be false-refused")
+	}
+}
+
+func TestFalseRefused_GoldFactAlternativeWithNarrowNoBreakSpace_IsNotFalseRefused(t *testing.T) {
+	q := GoldQuestion{ID: "q1", GoldFact: "USD4.8bn", GoldFactAlternatives: []string{"$4.8 billion", "USD4.8 billion"}}
+	a := ServedAnswer{QuestionID: "q1", Class: "measured", AnswerText: "It could cost up to USD4.8 billion."}
+	if FalseRefused(q, a) {
+		t.Fatal("a Unicode-space variant of a listed gold-fact alternative must not be false-refused")
+	}
+}
+
 func TestFalseRefusalRateGold_MissingServedAnswerCountsAsRefused(t *testing.T) {
 	qs := []GoldQuestion{{ID: "q1", GoldFact: "x"}, {ID: "q2", GoldFact: "y"}}
 	served := map[string]ServedAnswer{

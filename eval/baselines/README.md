@@ -1860,3 +1860,214 @@ decision").
 
 Every retrieval-affecting change reports before/after against these numbers in the ledger. A change
 that cannot show its effect here has not demonstrated anything, however sound its reasoning.
+
+## 2026-09-06 (continued) — Harness fix, `24RETR-P16` traced, re-adjudicated checkpoint
+
+Per Dave's DIRECTIVE ("P16 + harness fix, then re-adjudicate the swap"). This section AMENDS the
+checkpoint immediately above — the amendment is recorded here, visibly, not folded silently into the
+prior numbers. Where a figure below differs from the section above, this one supersedes it.
+
+### STEP 1 — Harness fix: `normalizeSpaces`, and the pipeline sweep
+
+`eval/goldrun.go`'s `answerStatesGoldFact` now maps every Unicode White_Space-property rune (not just
+U+202F — the flapper `comms-1` turned out to use U+00A0, a DIFFERENT character, confirming the fix
+needed to be class-based, not character-specific) to ASCII space before comparison. Pinned by two new
+tests (`TestFalseRefused_GoldFactWithNarrowNoBreakSpace_IsNotFalseRefused`,
+`...GoldFactAlternativeWithNarrowNoBreakSpace_IsNotFalseRefused`).
+
+**Re-derived from the stored answers (no re-run), via a small rescoring tool applying the fixed
+`eval.FalseRefused` to each stored `(question, served)` pair:**
+
+| run | questions affected | ids |
+|---|---|---|
+| champion (all 3 phase2b runs) | **0** | — (olmo3 never used this convention) |
+| genswap run1 | 14 | `iiss-europe-defence-2`, `rusi-gbad-c2-2`, `rusi-gbad-c2-4`, `ncsc-review2021-4`, `jdp020-2`, `isc-china-5`, `comms-1`, `comms-x1`, `rusi-gbad-x2`, `ajp01-x6`, `ipa-bpd-x3`, `nss-x4`, `contest-x5`, `iiss-progress-shortfalls-europes-defence-neg10` |
+| genswap run2 | 12 | `iiss-europe-defence-2`, `rusi-gbad-c2-2`, `rusi-gbad-c2-4`, `ncsc-review2021-4`, `isc-ar2325-5`, `isc-china-5`, `comms-x1`, `chatham-uk-engagement-x2`, `rusi-gbad-x2`, `ajp01-x6`, `ipa-bpd-x3`, `contest-x5` |
+| genswap run3 | 11 | `chatham-countermeasures-1`, `iiss-europe-defence-2`, `rusi-gbad-c2-4`, `ncsc-review2021-4`, `jdp020-2`, `isc-ar2325-5`, `isc-china-5`, `comms-1`, `rusi-gbad-x2`, `ajp01-x6`, `contest-x5` |
+
+This is smaller than the earlier (uncorrected) checkpoint's own "34-37 of 613" prevalence estimate —
+that count included every question carrying the character regardless of whether fixing it actually
+flipped the verdict (many already matched or never matched even normalized); this table is the
+verdict-flip count, the number that actually matters for the tables below. Also smaller than a report
+would show if measured only against U+202F alone — 2 of the 27 unique ids above (`comms-1`,
+`comms-x1`) are fixed by the U+00A0 case, which a narrower, character-specific fix would have missed.
+
+**Corrected McNemar, FalseRefused, all 3 runs (supersedes the prior section's table — n retains
+flappers in the denominator, b/c exclude them, matching that table's own convention exactly, so the
+two are a clean before/after of the harness fix alone):**
+
+| category | run1 n/b/c/p | run2 n/b/c/p | run3 n/b/c/p |
+|---|---|---|---|
+| operator-phrased | 280/42/11/<0.0001 | 280/40/7/<0.0001 | 280/40/12/0.0002 |
+| prose | 152/21/6/0.0071 | 152/17/4/0.0088 | 152/18/6/0.0247 |
+| table | 181/10/4/0.1814 | 181/13/3/0.0244 | 181/10/5/0.3017 |
+| **OVERALL** | **613/73/21/<0.0001** | **613/70/14/<0.0001** | **613/68/23/<0.0001** |
+
+**The fix only strengthens the result** — it repairs measurement noise that was undercounting `b`
+(genswap answers that were actually correct), not noise that was inflating it. All 3 runs now clear
+p<0.0001 overall; table remains the one category that never clears significance in any run — an
+honest, unchanged residual, not something the harness fix touches.
+
+**Pipeline sweep, per the DIRECTIVE's own ask ("grep the PIPELINE for the same class of exact-match on
+claim/chunk text"):**
+
+| site | shape | verdict |
+|---|---|---|
+| `numericGuard`/`extractQuantities` | tokenizes via `strings.Fields` (already Unicode-whitespace-aware) | SAFE — confirmed empirically too: `ipco2022-x2`'s own `"£13.06 million"` claim (U+202F) entailed cleanly at 0.9872-0.9919 across all 3 runs |
+| `entityGuard`/`extractEntityWords`/`ChunkMentionsAllEntities` | single-word tokens (post `strings.Fields`) substring-matched into the chunk — no phrase-adjacency dependency | SAFE |
+| `docIdentityTokens`/`normalizeEntityToken` | strip every non-alphanumeric rune outright, whitespace included | SAFE (a stricter pattern than the fix applied elsewhere — worth reusing if either of the two live sites below needed more than a space-class swap) |
+| `predicateMismatch`/`scopeMismatch` (`currencyMarker`/`yearMarker`/vocab lists) | presence-only regex/substring checks, no adjacency requirement | SAFE |
+| `services/guard/citation.go`, `grounding.ResolveCitation`/`citationForms` | ID-based; `strings.TrimSpace` (Unicode-whitespace-aware) trims edges only | SAFE |
+| **`findClaimSpan`/`denialGuard`** | **exact substring search of the CLAIM'S WHOLE TEXT inside the chunk sentence** | **HIT — fixed this pass, `api/grounding/support.go`** |
+
+**The one real hit: `findClaimSpan` (`api/grounding/support.go`), called only from `denialGuard`.** It
+searches for the claim's own full text inside the chunk sentence verbatim; a claim carrying U+202F/
+U+00A0 anywhere previously failed this search against an ASCII-spaced sentence. The failure mode is
+FAIL-OPEN, not fail-closed — `denialGuard`'s own doc comment treats "span not found" as "safe, not
+denial-wrapped" — so the effect was never a false refusal, it was a SILENTLY DISABLED denial-wrap
+check for any claim carrying such a character, live in production for as long as this challenger is
+wired. Fixed the same way as the harness (`normalizeGroundingSpaces`, applied to the search needle
+only — the haystack's byte offsets are left untouched, which is what keeps the returned index valid
+for the prefix/postfix slicing `prefixDenies`/`postfixDenies` do afterward). Pinned by two new tests
+in `api/grounding/denial_span_test.go`. Not measured to have caused a real false-accept in the 3
+genswap runs checked — reported because the DIRECTIVE asked for the sweep, not because a live
+incident was found — and the same shape reopens for whatever the next generator's own typographic
+habits turn out to be, per this arc's own "properties are per-component" invariant.
+
+**`assertsAbsence`** (`cmd/scd/attribute.go`) is the same CLASS of check (exact substring of a fixed
+English phrase) but was NOT fixed this pass: its markers are modal-verb phrasings ("was not stated",
+"does not provide") that gpt-oss's own U+202F/U+00A0 habit — specific to number-unit and date pairs —
+has not been observed landing inside. Recorded as a latent, unmeasured, same-shape gap, not as an
+active defect: fixing every theoretical instance of a pattern this pass didn't measure firing would be
+scope creep past what this DIRECTIVE asked for.
+
+### STEP 2 — `24RETR-P16` traced: ONE mechanism, not two untraced sub-shapes
+
+The prior checkpoint reported two "untraced" sub-shapes (no citation vs. citation-present-but-refused)
+and three candidate hypotheses to test in order: citation-format, Unicode contamination, genuine
+verifier rejection. Traced this pass directly against `scd-genswap.log`'s own `verifier-trace` lines
+(the full per-claim server log for all 3 genswap runs, captured but not read for the prior checkpoint).
+
+**Hypothesis 1, citation-format ("does gpt-oss emit citations the parser doesn't recognise?"): REJECTED
+BY ARCHITECTURE, not by measurement.** `cmd/scd/attribute.go`'s own doc comment (24GROUND-P34) states
+the mechanism plainly: `attribute()` runs `attributeByArgmax` on EVERY claim and DISCARDS whatever
+citation the generator self-supplied, unconditionally, for every generator. The served `Citations`
+field is never derived from parsing the model's own citation markers at all — there is no citation
+PARSER in this path to have a format mismatch with. This hypothesis cannot be true by construction,
+for any generator.
+
+**Hypothesis 2, Unicode contamination in-pipeline: REJECTED BY MEASUREMENT.** `numericGuard` (the one
+pipeline site that touches claim numerics) is confirmed safe above, empirically: several claims
+carrying U+202F entail cleanly (`ipco2022-x2`'s two budget-figure claims, both `measured` at
+0.97-0.99, in every run they appear). Whitespace is not what's failing these claims.
+
+**Hypothesis 3, genuine verifier rejection: CONFIRMED, and root-caused precisely — not left as "the
+model just said no."** Every flagged case traces to the SAME shape: **gpt-oss's claim adds content
+beyond what the winning chunk sentence itself states — sometimes true, sometimes just interpretive
+framing — and the strict per-sentence entailment check (`sentenceScore`/`sentenceBacks`, which return
+exactly 0 whenever the label is not literally `Entailment`) does not admit it.** This is not a
+deterministic-guard bug; it is the actual NLI verifier declining to certify an ENRICHED claim, and it
+is inconsistent in a way consistent with a real semantic judgment, not a lexical one — the same kind
+of addition sometimes passes and sometimes doesn't:
+
+| claim variant | source-licensed? | verifier |
+|---|---|---|
+| `"MI5 reported 136 errors in 2022."` (olmo3, champion) | yes | **0.9977, measured** |
+| `"MI5 reported 136 errors TO IPCO in 2022."` (gpt-oss) | "to IPCO" not in this sentence | **0.0000, ungrounded** |
+| `"The murder of Alexander Litvinenko in 2006"` (gpt-oss, one run) | yes, bare | **0.9949, measured** |
+| `"The ISC's Russia report cites the murder of ... as the moment Russia moved from potential partner to established threat."` (gpt-oss, other 2 runs) | added interpretive frame, echoes the QUESTION's own "characterise" framing | **0.0000, ungrounded** |
+| `"The ISC's China report characterised China's ... as almost certainly the largest ... dwarfing the UK's Intelligence Community."` (gpt-oss, all 3 runs) | same shape — echoes the question's own "how did the report characterise" framing | **0.0000, ungrounded** (all 3) |
+| `"Talon satellite terminals were brought into service in July 2002."` (gpt-oss) | "satellite" not in this sentence, but tolerated | **0.70-0.83, measured** |
+| `"The Russian P-800 Oniks ... effective out to 400 km."` (gpt-oss) | "Russian" not in this sentence, not tolerated | **0.0000, ungrounded** |
+
+**This is `24RETR-P11`'s own already-filed mechanism (question-framing leakage), now measured
+recurring at materially higher frequency under `gpt-oss` than it was under `olmo3`** — not a new,
+separate defect, and not two sub-shapes needing two owners. The "citation present but still
+ungrounded" sub-shape (`ncsc-review2023-3`) is the SAME mechanism at a different point in assembly, not
+a different mechanism: gpt-oss produced TWO claims for this question — `"The front cover ... created
+using an image generator powered by AI"` (measured, 0.9899, cited correctly) AND a SECOND, additional,
+unprompted claim, `"The cover was produced in collaboration with a design agency to explore the
+opportunities and limitations of AI."` (0.0000, ungrounded — a real elaboration beyond what the
+question asked or the winning chunk states). The existing "a failed claim still refuses the whole
+answer" assembly policy (already named out-of-scope in the decomposition-phase directive) propagates
+that second claim's failure to the whole served answer, even though the first claim's own citation
+survives into `served.Citations` — which is exactly why this case LOOKED like a different sub-shape
+(citation present) from the no-citation cases, when it is the identical root cause manifesting as an
+extra claim instead of an enriched one.
+
+**`isc-russia-1` and `isc-china-1` are reclassified as `24RETR-P16` instances in the record — the
+prior checkpoint's framing of them as "not a clean hold" already said this; this makes the mechanism
+attribution explicit rather than leaving it as "not yet traced."** One attributed mechanism covers
+both named sub-shapes: **gpt-oss elaborates more than olmo3 did, and the pipeline's strict,
+deliberately asymmetric entailment/assembly design (calibrated against a sparser-phrasing generator)
+refuses more often as a direct, mechanistic consequence.** Not a bug to fix in the veto — the veto is
+doing exactly what its own design says it should (docs/design/meaning-aware-veto.md's "refuse rather
+than risk a false citation") — a real property shift in the generator that the existing calibration
+was never tested against.
+
+### STEP 3 — property change recorded
+
+Full text: `OPEN-FINDINGS.md`'s `24RETR-P6` row (priority raised) and `TASKS.md`'s 2026-09-04 RECORD
+(amended in place, visibly). Summary: `olmo3`'s zero-invention property (no fabricated numeric value
+ever measured in this arc) does NOT transfer to `gpt-oss` — `neg56`'s "300 members" (all 3 runs) is
+the first invented value this arc has measured, caught this time by the same entailment path P16
+describes above, not by any purpose-built defense. `24RETR-P6` (the redaction-certification guard,
+filed as a precaution against a FUTURE looser verifier paired with a non-inventing generator) moves
+from precautionary to live: the generator side of that combination is no longer hypothetical.
+
+### STEP 4 — checkpoint, re-adjudicated
+
+**Flapper table, re-derived post-normalization (supersedes the prior section's table):**
+
+11/15 stable — same count as before, but the composition is now clean rather than caveated:
+`contest-x5` and `iiss-europe-defence-2` are `false_refused=False` in all 3 runs (genuinely,
+correctly stable — the harness fix resolved them, not just re-explained them). No flapper's stability
+is an artifact of a scoring bug anymore.
+
+**Latency, restated against the review's own named alternatives — decisive, not a footnote:**
+`docs/reviews/26AUG-RET-CONSOLIDATED-handoff.md`'s own P7 write-up names exactly two alternatives
+considered alongside `gpt-oss-20b`, and both are worse on the one axis this checkpoint's latency
+numbers are about:
+
+- **`gpt-oss-120b`**: excluded in the review itself — "does not fit alongside the resident stack"
+  (budget). Not a live option regardless of speed.
+- **`OLMo-3-32B`**: the review's own words, "+6GB resident and slower decode" than `gpt-oss-20b`. Not
+  a path to LOWER latency — the opposite.
+- **`gpt-oss-20b` itself is already the smallest, most-quantized member of its own family**
+  (`ollama show gpt-oss:20b`: MXFP4, the format's own compact default; there is no smaller `gpt-oss`
+  tag to fall back to). "Try a quantized/smaller variant" is not an available move for this generator
+  — 20b/MXFP4 already is that variant.
+
+**This makes the latency finding decisive rather than a tuning question**: the measured ≈2.6-2.7x
+mean / ≈2.9x p95 cost (7.4-8.0s → 20.0-20.6s mean; 16.6-16.9s → 47.9-49.2s p95) is not fixable by
+picking a different SKU of the same generator family. The review's own justification for expecting
+comparable speed — "MoE decode speed" (P7's write-up, cited as the reason a 20.9B-parameter MoE model
+should not carry a dense model's latency penalty) — is measurably NOT what happened here: real p95
+now sits close to 3x the champion's, not comparable to it. This is worth stating as its own finding
+rather than folding quietly into a latency line: **the review's own stated basis for expecting
+acceptable generator latency did not hold up against the real Studio-hardware measurement.**
+
+**Re-adjudicated summary for Dave:**
+
+- FalseRefused: corrected numbers are STRONGER than first reported (harness fix repairs undercounted
+  genswap correctness, not overcounted). All 3 runs p<0.0001 overall; table category never clears.
+- `24RETR-P16`: ONE mechanism, root-caused — gpt-oss's higher elaboration rate meeting an
+  entailment/assembly design calibrated against a sparser generator. Not a pipeline bug; a real
+  property mismatch. `isc-russia-1`/`isc-china-1` are named instances of it, not a separate puzzle.
+  A genuinely new pipeline gap (`findClaimSpan`/`denialGuard`, fail-open on Unicode whitespace) was
+  found and fixed as a side effect of the sweep — unrelated to P16's own refusal direction.
+  Everything else swept is confirmed safe, one site (`assertsAbsence`) flagged latent/unfixed.
+- Property change: `olmo3`'s zero-invention property was generator-specific, not systemic —
+  `24RETR-P6` (redaction guard) priority raised accordingly; recorded in both `OPEN-FINDINGS.md` and
+  `TASKS.md`, not left implicit.
+- Flappers: 11/15 stable, cleanly now (no scoring-artifact caveat).
+- Latency: decisive, not tunable within the `gpt-oss` family — the review's own "MoE decode speed"
+  rationale for expecting acceptable latency did not hold up.
+
+**Ship decision is Dave's, now on corrected information** — not proceeding to Step 4 of the ORIGINAL
+generator-swap DIRECTIVE (the decomposition component re-run) without it.
+
+## How to use this file
+
+Every retrieval-affecting change reports before/after against these numbers in the ledger. A change
+that cannot show its effect here has not demonstrated anything, however sound its reasoning.

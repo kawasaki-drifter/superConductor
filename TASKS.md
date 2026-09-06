@@ -6200,6 +6200,19 @@ predicate, different temporal/subset scope) is the anticipated third, now seeded
 set ahead of being observed live. **The arc's unifying goal is making the pipeline question-aware,
 one measured phase at a time — not three unrelated point-fixes.**
 
+**AMENDMENT 2026-09-06, from the generator-swap Step 3 checkpoint: "no invented content has ever
+been observed in this arc" was true of `olmo3:7b`, not of the pipeline, and no longer holds as
+stated.** Under the `gpt-oss:20b` challenger generator, `neg56` produced "300 members" on all 3
+measured runs — a number absent from every source document, the first invented value this arc has
+measured. It happened to be caught downstream (the value's own implausibility failed the existing
+entailment/citation path, `class=ungrounded`, not credited to any gate this arc built) — that is a
+fact about THIS value, not a property of the pipeline that generalizes to the next one. Properties
+observed under one generator are properties of that component, not standing facts about the system;
+a new generator re-opens every "never observed" claim rather than inheriting it. `24RETR-P6`
+(redaction-certification guard, filed 2026-09-03 as a PRECONDITION for a future looser verifier
+paired with a non-inventing generator) has its priority raised accordingly — full detail and the
+corrected RECORD in `OPEN-FINDINGS.md`'s own row.
+
 **SEQUENCING AMENDMENT 2026-09-03: the claim-decomposition phase (filed as a Phase 1 follow-on,
 `comms-3`'s named residual owner) slots AFTER Phase 2/2b and BEFORE Phase 3.** It changes claim
 GRANULARITY — how many distinct `proposedClaim`s a served answer decomposes into — which changes what
@@ -7073,3 +7086,50 @@ same-run-index:
 **CHECKPOINT, not a ship decision — presented to Dave, per the DIRECTIVE's own instruction.** Step 4
 (decomposition component re-run on the shipped generator) is explicitly contingent on Step 3's ship
 decision and has NOT started.
+
+**Re-adjudicated 2026-09-06** (per Dave's DIRECTIVE "P16 + harness fix, then re-adjudicate the swap";
+full detail: `eval/baselines/README.md`'s "Harness fix, `24RETR-P16` traced, re-adjudicated checkpoint"
+section):
+
+- **Harness fix**: `eval/goldrun.go`'s gold-fact matcher now normalizes every Unicode whitespace-class
+  rune, not just U+202F — `comms-1`'s own flip needed U+00A0 specifically, confirming the class-based
+  fix (not a character-specific patch) was necessary. Re-derived from stored answers (no re-run): 14/
+  12/11 questions per run actually flip; champion (olmo3) unaffected (0/0/0). Corrected FalseRefused
+  McNemar is STRONGER, not weaker, in every run (overall p<0.0001 all 3; table category still never
+  clears — an honest, unchanged residual).
+- **Pipeline sweep** (same DIRECTIVE): one genuine hit, `findClaimSpan`/`denialGuard`
+  (`api/grounding/support.go`) — an exact whole-claim substring search that silently FAILED OPEN
+  (disabled the denial-wrap check, not a false refusal) whenever the claim carried non-ASCII
+  whitespace. Fixed the same way as the harness, pinned by two new tests. Every other candidate site
+  (`numericGuard`, `entityGuard`, citation resolution, `predicateMismatch`/`scopeMismatch`) confirmed
+  safe by construction or by direct measurement; `assertsAbsence` flagged as the same class,
+  unmeasured, not fixed this pass (scope discipline, not an oversight).
+- **`24RETR-P16` traced and root-caused, not left as two untraced sub-shapes.** Citation-format
+  hypothesis rejected BY ARCHITECTURE (`attribute()` never parses the model's own citation format for
+  any generator — 24GROUND-P34). Unicode-contamination hypothesis rejected BY MEASUREMENT (U+202F-
+  bearing claims entail cleanly). Genuine verifier rejection CONFIRMED and root-caused: gpt-oss adds
+  content beyond the winning chunk sentence (sometimes a true qualifier, sometimes an interpretive
+  frame echoing the question's own wording) at materially higher frequency than olmo3 did, and the
+  existing strict per-sentence entailment + all-claims-must-pass assembly design (calibrated against
+  the sparser generator) refuses more of it. This is `24RETR-P11`'s own already-filed mechanism
+  (question-framing leakage), recurring at higher frequency, not a new defect. `isc-russia-1` and
+  `isc-china-1` are reclassified as `24RETR-P16` instances in the record.
+- **Property change recorded**: `olmo3`'s zero-invention property (`neg56`'s prior 25/27+15 wrong
+  numbers were always TRUE corpus facts attached to the wrong question, never fabricated) does NOT
+  transfer to `gpt-oss` — "300 members" (all 3 runs) is the first invented value this arc has
+  measured. `24RETR-P6` (redaction-certification guard) priority raised: it was filed as a precaution
+  against a future looser verifier paired with a non-inventing generator; the generator side of that
+  combination is no longer hypothetical. Full text in both `OPEN-FINDINGS.md`'s `24RETR-P6` row and
+  this file's own 2026-09-04 RECORD (amended in place, visibly, above).
+- **Flappers, re-derived**: still 11/15 stable, now cleanly — `contest-x5`/`iiss-europe-defence-2` are
+  genuinely, correctly stable (harness-fixed), not stable-via-scoring-artifact.
+- **Latency restated against the review's own named alternatives, decisive not tunable**:
+  `gpt-oss-120b` excluded by the review itself (budget); `OLMo-3-32B` explicitly slower per the
+  review's own words; `gpt-oss-20b`/MXFP4 is already the smallest, most-quantized member of its own
+  family — there is no cheaper same-family SKU to fall back to. The review's own stated basis for
+  expecting acceptable latency ("MoE decode speed") did not hold up against the real measurement
+  (p95 ≈3x the champion's).
+
+**CHECKPOINT, re-adjudicated on corrected information — still not a ship decision.** Presented to
+Dave per the DIRECTIVE's own instruction. Step 4 of the original generator-swap DIRECTIVE
+(decomposition component re-run on the shipped generator) remains not started.

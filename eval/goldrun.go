@@ -1,6 +1,9 @@
 package eval
 
-import "strings"
+import (
+	"strings"
+	"unicode"
+)
 
 // GoldQuestion is one P1 harness case (24RETR-P3 / the 2026-08-28 retrieval review §2 "P1"): a REAL
 // question over the REAL corpus, annotated with the document and passage that answers it, so retrieval
@@ -104,13 +107,28 @@ func FalseRefused(q GoldQuestion, a ServedAnswer) bool {
 	return !answerStatesGoldFact(q, a.AnswerText)
 }
 
+// normalizeSpaces maps every Unicode White_Space-property rune (NBSP U+00A0, narrow no-break space
+// U+202F, thin space U+2009, ideographic space U+3000, etc. — the full unicode.IsSpace range, not just
+// ASCII ' ') to a plain ASCII space. 24RETR-P9/P16 (2026-09-06): gpt-oss-20b renders number-unit pairs
+// with U+202F as a matter of its own typographic convention; an exact-substring gold-fact match that
+// only recognizes ASCII ' ' silently mismatches an otherwise word-for-word-correct answer. This is a
+// SCORING fix — it changes what the harness counts as a match, not anything the served system does.
+func normalizeSpaces(s string) string {
+	return strings.Map(func(r rune) rune {
+		if unicode.IsSpace(r) {
+			return ' '
+		}
+		return r
+	}, s)
+}
+
 func answerStatesGoldFact(q GoldQuestion, answerText string) bool {
-	t := strings.ToLower(answerText)
-	if q.GoldFact != "" && strings.Contains(t, strings.ToLower(q.GoldFact)) {
+	t := strings.ToLower(normalizeSpaces(answerText))
+	if q.GoldFact != "" && strings.Contains(t, strings.ToLower(normalizeSpaces(q.GoldFact))) {
 		return true
 	}
 	for _, alt := range q.GoldFactAlternatives {
-		if strings.Contains(t, strings.ToLower(alt)) {
+		if strings.Contains(t, strings.ToLower(normalizeSpaces(alt))) {
 			return true
 		}
 	}

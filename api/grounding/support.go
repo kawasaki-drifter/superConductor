@@ -709,14 +709,40 @@ func denialGuard(sentence, claim string) bool {
 	return !prefixDenies(before) && !postfixDenies(after)
 }
 
+// normalizeGroundingSpaces maps every Unicode White_Space-property rune to a plain ASCII space — the
+// same fix as eval/goldrun.go's normalizeSpaces (24RETR-P9/P16, 2026-09-06), applied here because
+// findClaimSpan is the ONE other exact-match-of-the-WHOLE-claim-text-against-corpus-text check in this
+// package (every other guard — numericGuard's strings.Fields, entityGuard's single-word Contains — is
+// already whitespace-class-agnostic by construction; this was the one genuine hit from the sweep this
+// arc's own DIRECTIVE asked for). gpt-oss-20b's own U+202F/U+00A0 convention inside a claim ("172
+// million") previously made this substring search fail to find the claim's span in the (ASCII-spaced)
+// corpus sentence at all — silently, not loudly: denialGuard treats "span not found" as "not
+// denial-wrapped, safe to proceed" (see its own doc comment), so the effect was not a false refusal but
+// a SILENTLY DISABLED denial-wrap check for any claim carrying such a character. Not measured to have
+// caused a real false-accept in the 3 genswap runs checked, but live in production for as long as the
+// challenger generator is wired, and the same shape of gap regardless of which generator exposes it
+// next (a new generator's own typographic habits are not yet known and re-open this question).
+func normalizeGroundingSpaces(s string) string {
+	return strings.Map(func(r rune) rune {
+		if unicode.IsSpace(r) {
+			return ' '
+		}
+		return r
+	}, s)
+}
+
 // findClaimSpan locates the claim's own text (trailing sentence punctuation stripped) inside sentence,
 // case-insensitively. ASCII-only (English prose; the same assumption negationCount already makes), so a
-// lower-cased index is valid against the original byte offsets.
+// lower-cased index is valid against the original byte offsets. The claim side is whitespace-normalized
+// before the search (normalizeGroundingSpaces); sentence (real corpus text) is not — normalizing only
+// the search needle is sufficient, and leaving the haystack's own byte offsets untouched is what keeps
+// the returned idx valid for the prefix/postfix slicing below.
 func findClaimSpan(sentence, claim string) (idx int, span string, ok bool) {
 	core := strings.TrimRight(claim, " \t.!?")
 	if core == "" {
 		return 0, "", false
 	}
+	core = normalizeGroundingSpaces(core)
 	i := strings.Index(strings.ToLower(sentence), strings.ToLower(core))
 	if i < 0 {
 		return 0, "", false

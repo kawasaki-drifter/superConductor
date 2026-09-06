@@ -276,3 +276,52 @@ ambition — a borderline modality-shift, not a clean coverage gap, flagged as s
 
 **This checkpoint does not itself decide whether the phase reopens.** Per the DIRECTIVE's own
 instruction, that decision rests on this evidence, presented plainly, not resolved here.
+
+## STEP 0 (2026-09-06): frozen definition, pinned explicitly
+
+Per Dave's DIRECTIVE ("decomposition: wire and measure on the shipped generator"). The component
+that ships is not just a prompt — it is a (prompt, generator, generation config) TRIPLE, and every
+element is quality-coupled per STEP 4's own methodology mistake (using `think: "low"` measurably
+degraded fidelity). Recorded here as config, not left implicit:
+
+| parameter | frozen value | source |
+|---|---|---|
+| prompt | `ask-decompose` (candidate (iii) v1, ORIGINAL untightened — NOT v2) | `api/prompts/prompts.go`, byte-identical to `eval/decomposition/candidate-iii-prompt-and-outputs.md`'s own "Prompt template" |
+| generator | `gpt-oss:20b` | the shipped champion, `provisioning/loadout.json` |
+| `think` level | UNSET (Ollama/gpt-oss's own built-in default — NOT `"low"`) | matches STEP 4's own corrected (post-mistake) measurement; `services/inference/ollama.go`'s `chatRequest` carries no `Think` field, so this is the code's actual behavior, not a value chosen and then left undocumented |
+
+**Coupling rule, recorded as a standing constraint on this component, not just a one-time note**: any
+future change to the `think` level is a CONFIG CHANGE to this component and requires its OWN
+before/after decomposition component eval (the 20-case fidelity set, or a fresh holdout if that set
+is by then spent) before it ships — the same discipline a prompt or generator change already gets.
+`think` is not a free latency knob orthogonal to quality; STEP 4 measured it is not.
+
+**The STEP 3 latency lever (`think: "low"`) stays parked as its own future measured pass, now
+explicitly carrying this condition**: any measurement of that lever must ALSO re-run the decomposition
+component eval as part of its own before/after, not treat latency and decomposition fidelity as
+independently tunable — they are coupled, measured, not assumed.
+
+## STEP 1 (2026-09-06): wired, challenger-env pattern, single-sourced
+
+Per the original decomposition DIRECTIVE's own Step 2 spec, now executed against the shipped
+generator. `SC_ASK_PROMPT_CHALLENGER` (`cmd/scd/ask_prompt_challenger.go`), same posture as
+`applyGeneratorChallenger`: additive, checked ONCE in `wireVerbs()` right after `prompts.Get("ask")`,
+unset in every real deployment. No digest needed unlike the generator seam — `api/prompts.Prompt`'s
+own `Version` is derived from `Text` by construction (`newPrompt`, `prompts.go`), so naming a
+registered prompt by name already carries the tamper-evidence a digest gives the generator seam; an
+unregistered name is simply refused (`prompts.Get`'s own contract), not a side-door for unreviewed
+text.
+
+**All gates/verifier untouched, assembly policy unchanged**: this seam only changes which PROMPT TEXT
+is concatenated with the corpus context and question before the model call
+(`cmd/scd/verbs.go`'s `run()`); `AssembleAnswer`, `attribute()`, every deterministic guard, and the
+"a failed claim still refuses the whole answer" policy are all byte-for-byte the same code path a
+non-decomposed answer goes through. Decomposition only changes how many `proposedClaim`s the model
+proposes — everything downstream of that treats them exactly as it always has.
+
+**Smoke-tested end to end on the real production pipeline** (not just unit tests): `comms-3` through
+the served `/v1/ask` SSE path with `SC_ASK_PROMPT_CHALLENGER=ask-decompose` set — `prompt_version`
+confirms the challenger prompt served (not `ask`'s own version), and the answer decomposed into TWO
+separately-cited `measured` claims (crew-of-two; 15-minute setup), both correctly attributed to the
+same source chunk. 3 unit tests in `cmd/scd/ask_prompt_challenger_test.go`
+(unset-is-no-op, selects-the-named-prompt, unknown-name-refuses).

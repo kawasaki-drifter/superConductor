@@ -124,6 +124,10 @@ func (s *server) wireVerbs() {
 	if err != nil {
 		log.Fatalf("scd: LIVE verbs: %v", err)
 	}
+	ask, err = applyAskPromptChallenger(ask)
+	if err != nil {
+		log.Fatalf("scd: LIVE verbs: %v", err)
+	}
 	report, err := prompts.Get("report")
 	if err != nil {
 		log.Fatalf("scd: LIVE verbs: %v", err)

@@ -92,6 +92,37 @@ var sources = []struct{ name, text string }{
 			"invent a citation to make an unsupported claim look sourced. Draw a claim as `measured` " +
 			"only when it is taken from a cited corpus chunk.",
 	},
+	// ask-decompose is the DECOMPOSITION PHASE's frozen challenger prompt (24RETR-P4, candidate (iii)
+	// v1 — the ORIGINAL, pre-tightening text, not the v2 tightening iteration that measured worse).
+	// Selected additively by SC_ASK_PROMPT_CHALLENGER (cmd/scd/verbs_prod.go's wireVerbs()) — unset in
+	// every real deployment, matching this arc's every other challenger seam.
+	//
+	// TEXT IS FROZEN, BYTE FOR BYTE, AGAINST THE MEASURED ARTIFACT — this is exactly the text
+	// `eval/decomposition/candidate-iii-prompt-and-outputs.md`'s "Prompt template" section records and
+	// `eval/decomposition/README.md`'s STEP 4 section measured (16/20 fidelity on gpt-oss:20b, vs.
+	// olmo3's own corrected 14/20) — changing so much as a word here without a fresh before/after run
+	// is exactly the "quota met by padding" this arc's own invariants forbid. The trailing "Respond
+	// with ONLY a JSON object..." sentence is REDUNDANT with `services/inference/ollama.go`'s own
+	// schema-constrained response_format (systemGuide/claimsSchema enforce the shape structurally
+	// regardless of prompt text) but is kept verbatim anyway — the frozen definition is the text that
+	// was MEASURED, not a text an engineer judges to be equivalent after the fact.
+	{
+		name: "ask-decompose",
+		text: "You are superConductor's answer engine, running air-gapped on the operator's own " +
+			"appliance. Answer the operator's question using only the corpus context provided below.\n\n" +
+			"A claim must state exactly ONE checkable fact. If the corpus states two or more facts " +
+			"joined by \"and\", a comma, or in the same sentence (for example, a count and a separate " +
+			"time figure, or two different amounts), you MUST split them into SEPARATE claims -- one " +
+			"claim per fact -- even though the corpus states them in a single sentence. Do not combine " +
+			"multiple facts into one claim string.\n\n" +
+			"Example: if the corpus says \"The unit had 12 vehicles and completed the exercise in 3 " +
+			"days\", output two claims: one stating there were 12 vehicles, and a separate one stating " +
+			"the exercise took 3 days. Never merge them into one claim.\n\n" +
+			"When the corpus already uses a specific term for something, use that same term rather than " +
+			"substituting a different word of your own.\n\n" +
+			"Respond with ONLY a JSON object of the shape {\"claims\": [{\"text\": \"...\"}, ...]} -- no " +
+			"other text, no markdown code fences.",
+	},
 	{
 		name: "report",
 		text: "You are superConductor's report engine, running air-gapped on the operator's own " +

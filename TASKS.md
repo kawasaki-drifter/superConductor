@@ -7189,3 +7189,24 @@ ALL 6 sampled directly trace to ordinary `gpt-oss` rephrasing noise unrelated to
 SAME already-known `24RETR-P16` instances), and the flips are bidirectional (5 of 20 are
 improvements) — the signature of generator noise, not a guard-caused regression. No unintended
 regression found; limitation of a single-run comparison stated plainly, not overclaimed.
+
+## Decomposition phase — wired and measuring on the shipped generator (2026-09-06)
+
+Per Dave's DIRECTIVE ("decomposition: wire and measure on the shipped generator"). STEP 0/1 complete
+(full detail: `eval/decomposition/README.md`'s own STEP 0/STEP 1 sections). **Frozen definition
+pinned explicitly, not left implicit**: prompt = `ask-decompose` (candidate iii v1, original
+untightened, byte-identical to the measured artifact), generator = `gpt-oss:20b`, `think` = UNSET
+(the shipped default, NOT `"low"` — STEP 4's own methodology mistake showed that setting degrades
+fidelity). **Coupling rule recorded**: any future `think`-level change is a config change to this
+component and re-runs its own decomposition eval before shipping; the STEP 3 latency lever now
+explicitly carries this condition.
+
+**Wired via `SC_ASK_PROMPT_CHALLENGER`** (`cmd/scd/ask_prompt_challenger.go`), same challenger-env
+posture as the generator seam, no digest needed (a registered prompt's `Version` is already derived
+from its `Text`). All gates/verifier/assembly policy untouched — this seam only changes which prompt
+text is used, nothing downstream of the model call. Smoke-tested on the real `/v1/ask` path: `comms-3`
+decomposed into two correctly-cited `measured` claims, `prompt_version` confirms the challenger
+served.
+
+**STEP 2 (measurement) launching now** — three full 691-question runs vs. the frozen champion
+(`gpt-oss` single-claim, per the 2026-09-06 re-adjudicated checkpoint), per-run results to follow.

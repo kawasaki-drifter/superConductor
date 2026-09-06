@@ -7031,3 +7031,45 @@ production, not just in unit tests. Three real questions:
 
 **Full 3-run measurement launching now** (`2026-09-05-genswap-run1/2/3-results.json`), per A2's
 recorded plan — this smoke test is encouraging, real evidence, not a substitute for it.
+
+**Step 3 measured 2026-09-06** (full detail, all tables: `eval/baselines/README.md`'s "Generator swap
+(`gpt-oss:20b`) Step 3" section). Three full 691-question runs vs. the frozen `v1.1+
+questionPremiseMismatch` champion (`olmo3:7b`, `2026-09-05-phase2b-run1/2/3-results.json`), paired
+same-run-index:
+
+- **FalseRefused: significant improvement all 3 runs** (McNemar overall p<0.0001/<0.0001/0.0002),
+  driven mostly by operator-phrased (clears in all 3); prose clears 2/3; table clears 1/3.
+- **`24RETR-P16` FILED (HIGH), the headline result of this checkpoint, not the aggregate above**:
+  ≈50-70% of every run's "new false refusal" count (8-14 of 17-26 per run) is `gpt-oss` producing a
+  claim that VERBATIM CONTAINS the gold fact once whitespace-normalized, which the grounding/
+  entailment path still classes `ungrounded`. Two untraced sub-shapes: some carry `Citations: null`
+  (no chunk attached), others carry a real citation and are STILL refused (the entailment check
+  itself rejects a claim its own cited chunk supports). Concrete named instances: `isc-russia-1`
+  (2/3 runs), `isc-russia-4` (2/3), `isc-china-1` (3/3), `isc-china-5` (whitespace variant, all 3).
+  Not traced past this measurement — `funnel_log` was empty (tracing not enabled for these runs).
+- **FalseAnswered: stop rule NOT triggered** — flat-to-slightly-positive in all 3 runs (p=1.0/0.68/
+  0.62).
+- **`neg56`: refuses 3/3**, but via a NEW hallucinated number ("300 members," distinct from either of
+  the champion's own wrong numbers) tripping the pre-existing pipeline — not credited to
+  `questionPremiseMismatch` or any built mechanism, exactly as this arc's own reassignment note
+  predicted.
+- **Sentinels: NOT a clean sweep.** Crossentity pair holds. `isa1994-4` unchanged (a pre-existing
+  false refusal, unaffected either way). `isc-russia-1` and `isc-china-1` are named `24RETR-P16`
+  instances, not a hold — this corrects an earlier informal read of these two as "safe direction."
+- **Flappers: 11/15 stable**, confirming this phase's own pre-registered prediction that
+  generation-side variance falls. Caveat: 2 of those 11 (`contest-x5`, `iiss-europe-defence-2`) are
+  stable only because they're consistently CORRECT and consistently mismeasured by the U+202F gap,
+  not because the underlying generation instability is actually gone. 4/15 still flap.
+- **`24RETR-P9` re-quantified, corrected upward**: U+202F affects 34-37/613 gold-answerable questions
+  per run (≈5.5-6%), not the ≈9-10 (≈1.5%) estimated informally earlier in this phase — recorded as a
+  correction, not silently overwritten. Of those, only 2-3 per run actually flip the champion
+  comparison; most are stable-in-both or genuine non-matches.
+- **Latency: ≈2.6-2.7x mean (7.4-8.0s → 20.0-20.6s), ≈2.9x p95 (16.6-16.9s → 47.9-49.2s)**. Also a
+  correction from an earlier informal estimate (≈17.5-18s/≈38-42s) — recomputed directly from
+  `elapsed_ms` for this write-up. The decomposition phase's own 25s/40s thresholds were never
+  restated as binding for this phase, but the p95 figure sits above the 40s figure and is reported as
+  such rather than silently assumed within an unstated analogous bound.
+
+**CHECKPOINT, not a ship decision — presented to Dave, per the DIRECTIVE's own instruction.** Step 4
+(decomposition component re-run on the shipped generator) is explicitly contingent on Step 3's ship
+decision and has NOT started.

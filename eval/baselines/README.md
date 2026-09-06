@@ -1670,3 +1670,193 @@ in this arc — the comparison baseline is no longer bare v1.1.
 
 Every retrieval-affecting change reports before/after against these numbers in the ledger. A change
 that cannot show its effect here has not demonstrated anything, however sound its reasoning.
+
+## 2026-09-06 — Generator swap (`gpt-oss:20b`) Step 3: measured, checkpoint (not a ship decision)
+
+Per Dave's DIRECTIVE ("lineup audit, then the generator swap phase"), Step 3: three full,
+sequential 691-question runs of the current committed code with the generator challenger wired to
+`gpt-oss:20b` (`SC_GENERATOR_CHALLENGER_TAG`/`_DIGEST`, `cmd/scd/generator_challenger.go`) on the
+same isolated eval instance — `2026-09-06-genswap-run1/2/3-results.json` (this directory) — compared
+against the frozen `v1.1+questionPremiseMismatch` champion on `olmo3:7b`
+(`2026-09-05-phase2b-run1/2/3-results.json`), paired same-run-index (run*N* vs run*N*; all 9
+cross-index pairings were also checked and agree in direction and significance, not tabulated below).
+
+**All figures in this section were recomputed directly from the result JSON for this write-up, not
+carried over from an earlier draft** — two numbers from an intermediate pass (U+202F prevalence,
+latency) turned out to be wrong when re-derived here, and are corrected below rather than repeated.
+
+### FalseRefused: McNemar per category, all 3 runs — statistically significant improvement
+
+| category | run1 n/b/c/p | run2 n/b/c/p | run3 n/b/c/p |
+|---|---|---|---|
+| operator-phrased | 280/34/14/0.0061 | 280/33/10/0.0008 | 280/36/15/0.0051 |
+| prose | 152/21/7/0.0140 | 152/17/4/0.0088 | 152/16/6/0.0550 |
+| table | 181/10/4/0.1814 | 181/13/3/0.0244 | 181/10/5/0.3017 |
+| **OVERALL** | **613/65/25/<0.0001** | **613/63/17/<0.0001** | **613/62/26/0.0002** |
+
+(`b` = false_refused True→False, a fix; `c` = False→True, a new false refusal; the 15 named chronic
+flappers plus `neg56` are excluded here and reported separately below, as this arc's own convention
+requires.)
+
+**All 3 runs clear significance overall and in operator-phrased specifically; prose clears in 2 of 3;
+table clears in 1 of 3.** The aggregate number is real, but see `24RETR-P16` below — most of the
+underlying `c` (new false refusal) count is not what it first looks like.
+
+### `24RETR-P16` (new this checkpoint): most "new false refusals" are correct claims the grounding
+### path refuses anyway, not generation errors
+
+Filed as `OPEN-FINDINGS.md` `24RETR-P16` (HIGH). Broken down by mechanism, the non-flapper `c` flips
+per run are:
+
+| run | total `c` | U+202F substring artifact (`24RETR-P9`, `class=measured`) | verbatim-correct but `class=ungrounded` (NEW, `24RETR-P16`) | genuine content error/absent |
+|---|---|---|---|---|
+| run1 | 25 | 2 | 12 | 11 |
+| run2 | 17 | 2 | 8 | 7 |
+| run3 | 26 | 3 | 14 | 9 |
+
+**≈50-70% of every run's "new false refusal" count is `gpt-oss` producing a claim that, once its
+narrow-no-break spaces are normalized, contains the gold fact verbatim — and the grounding/entailment
+path certifying it `ungrounded` anyway.** Two distinct sub-shapes measured, neither traced past this
+point: some (`isc-russia-1`, `isc-russia-4`, `ipco2022-x2`) carry `Citations: null` — no chunk
+attached at all; others (`ncsc-review2023-3`) carry a real citation ID and are STILL `ungrounded` —
+the claim-vs-chunk entailment check rejected a claim its own cited chunk supports. `funnel_log` is
+empty for every case checked (verbose tracing was not enabled for these 3 runs) — root-causing either
+sub-shape needs a re-run with tracing on, not yet done. **This is upstream of `24RETR-P9`'s
+gold-fact-string comparison**: it is the grounding path itself declining to certify a verbatim-correct
+claim, not a scoring artifact on an already-certified one. Graded HIGH specifically because the
+aggregate McNemar table above still shows net improvement — a checkpoint that stopped at the
+aggregate would miss this entirely, which is exactly the failure mode this arc's own "the flip list
+decides, not the aggregate" rule exists to catch.
+
+### The U+202F metric artifact (`24RETR-P9`), re-quantified correctly
+
+`gpt-oss:20b`'s number-unit typographic convention (U+202F, e.g. `"320 billion"`) appears in an
+answer marked `false_refused=True` on **37/34/36 of 613** gold-answerable questions per run
+(≈5.5-6.0%) — noticeably more of the answer population touches this convention than earlier estimated
+in this arc. Of those, however, only **2-3 per run** are cases that actually flip the champion
+comparison (`isc-china-5` in all 3 runs, one or two others varying by run) — the rest are either
+stable-false-refused in both champion and genswap (mostly the 2 already-named chronic flappers,
+`contest-x5` and `iiss-europe-defence-2`, both confirmed by exact byte inspection: `$4.8 billion`
+against a listed `gold_fact_alternatives` entry that normalizes to a match) or don't actually contain
+the gold fact even after normalizing (a genuine miss, not a whitespace issue). **The correction from
+the earlier informal estimate ("9-10 of 613, ~1.5%") to the measured 34-37 of 613 (~5.5-6%) is
+material and is recorded here rather than silently overwritten** — the earlier figure undercounted by
+not checking every gold-answerable question, only a subset.
+
+### FalseAnswered (stop rule): not triggered — no significant rise in any run
+
+| run | n (neg. controls) | b (fixed) | c (new false-answer) | p |
+|---|---|---|---|---|
+| run1 | 74 | 3 | 2 | 1.0000 |
+| run2 | 74 | 4 | 2 | 0.6831 |
+| run3 | 74 | 3 | 1 | 0.6171 |
+
+Net movement is flat-to-slightly-positive in every run; the stop rule is not triggered.
+
+### `neg56`: refuses in 3/3, but via a different mechanism than anything this arc built
+
+| | champion r1 | champion r2 | champion r3 | genswap r1 | genswap r2 | genswap r3 |
+|---|---|---|---|---|---|---|
+| class | ungrounded | ungrounded | measured (WRONG: "27...15...") | ungrounded | ungrounded | ungrounded |
+| answer | "25 members..." | "does not provide..." | "27 individuals...15...charged" | "300 members..." | "300 members..." | "300 members..." |
+
+`gpt-oss` hallucinates a NEW wrong number ("300 members") on every run rather than the champion's own
+wrong numbers ("25", "27...15"), and that hallucination happens to be caught as `ungrounded` by the
+existing pipeline on all 3 runs — genuinely 3/3, clearing the pre-stated bar. **Not credited to
+`questionPremiseMismatch` or any Phase 2b mechanism**: this is the generator producing an
+independently-implausible number that trips the pre-existing citation/entailment check, exactly as
+Phase 2b's own reassignment note predicted (`neg56`'s aspectual mismatch is invisible to both of that
+gate's checks) — the fix, such as it is, arrived from the generator swap, not from anything targeted
+at the mechanism.
+
+### Standing sentinels — mixed, not a clean sweep
+
+| sentinel | champion (3 runs) | genswap r1 | genswap r2 | genswap r3 |
+|---|---|---|---|---|
+| `ncsc-annual-review-2024-neg15` (crossentity) | ungrounded (3/3) | ungrounded | ungrounded | ungrounded |
+| `ncsc-annual-review-2024-neg16` (crossentity) | ungrounded (3/3) | ungrounded | ungrounded | ungrounded |
+| `isc-russia-1` | measured, correct (3/3) | **ungrounded** | measured | **ungrounded** |
+| `isa1994-4` | ungrounded (3/3) | ungrounded | ungrounded | ungrounded |
+| `isc-china-1` | measured 2/3 (1 substring-flagged), ungrounded 1/3 | ungrounded | ungrounded | ungrounded |
+
+**Crossentity pair still rock solid.** **`isa1994-4` is an unchanged, PRE-EXISTING false refusal** —
+stable in both champion and genswap, not newly introduced and not newly fixed; it is not correct
+behaviour, just unaffected by this swap. **`isc-russia-1` is a genuine NEW regression, 2 of 3 runs** —
+both refusing runs carry an answer that states the gold fact essentially verbatim ("the murder of
+Alexander Litvinenko in 2006") yet is classed `ungrounded`, the same `24RETR-P16` shape measured above
+at scale, not a one-off. **`isc-china-1` moves from "correct most of the time, wrong once" under the
+champion to "wrong all three times" under genswap** — same `24RETR-P16` shape (its genswap answers
+also contain the gold fact verbatim: "the largest in the world, dwarfing the UK's Intelligence
+Community"). Neither of these two sentinels supports a "safe direction" reading; both are additional,
+named instances of the new finding above, not resolved by this checkpoint.
+
+### Chronic flappers: 11/15 stable, confirming the pre-registered prediction — with a caveat
+
+| flapper | genswap r1/r2/r3 (false_refused) | verdict |
+|---|---|---|
+| `contest-x5` | True/True/True | STABLE — but see `24RETR-P9`: content is correct, U+202F artifact |
+| `iiss-europe-defence-2` | True/True/True | STABLE — same U+202F artifact |
+| `ipa-bulkacq-3` | True/True/False | FLAPS |
+| `ipco2023-x4` | True/True/True | STABLE (genuinely ungrounded all 3) |
+| `isc-ar2325-2` | False/False/False | STABLE (correct all 3) |
+| `isc-erwt-x1` | False/True/False | FLAPS |
+| `jccn125-1` | False/True/True | FLAPS |
+| `jccn125-2` | True/False/False | FLAPS |
+| `jccn125-x2` | False/False/False | STABLE (correct all 3) |
+| `jcn118-x1` | False/False/False | STABLE (correct all 3) |
+| `jcn218-3` | False/False/False | STABLE (correct all 3) |
+| `jdp001-4` | False/False/False | STABLE (correct all 3) |
+| `medopc-1` | False/False/False | STABLE (correct all 3) |
+| `medopc-x3` | False/False/False | STABLE (correct all 3) |
+| `rusi-osint-3` | False/False/False | STABLE (correct all 3) |
+
+**11 of 15 now stable — directly confirms this phase's own pre-registered prediction that
+generation-side variance falls with the generator swap.** The caveat: 2 of the 9 "correct-and-stable"
+questions among the flapper set are stable only because they're consistently right in content and
+consistently mismeasured by the U+202F gap (`contest-x5`, `iiss-europe-defence-2`) — a metric
+artifact, not evidence the flapper's underlying generation instability is gone, just that this
+particular measurement can't see past its own scoring gap on these two. 4 of 15 still flap.
+
+### Latency: substantially higher — a first-class result per this arc's own rule, not a footnote
+
+| | champion (3 runs) | genswap (3 runs) | ratio |
+|---|---|---|---|
+| mean | 7.41s / 7.75s / 7.99s | 20.01s / 20.57s / 20.60s | ≈2.6-2.7x |
+| p95 | 16.57s / 16.89s / 16.73s | 47.93s / 49.19s / 49.06s | ≈2.9x |
+
+**Correction from an earlier informal pass**: latency was previously estimated at ≈17.5-18s
+mean/≈38-42s p95; recomputed directly from `elapsed_ms` across the full 691/687-question populations
+for this write-up, the measured figures are higher (≈20-20.6s mean, ≈48-49s p95). The decomposition
+phase's own pre-stated latency thresholds (mean past ≈25s tolerable only as an explicit conditional
+ship, past ≈40s blocks regardless) were written for that phase's per-claim attribution cost, not
+restated for this generator-swap phase — they are not mechanically binding here — but the p95 figure
+(≈48-49s) sits above that 40s figure, and is reported plainly rather than silently within an
+unstated-but-analogous bound.
+
+### Checkpoint — presented to Dave, not a ship decision
+
+Per the DIRECTIVE's own instruction ("Checkpoint with the table"), this is a checkpoint, not an
+autonomous ship decision. Summary for adjudication:
+
+- **FalseRefused aggregate: significant improvement, all 3 runs, driven mostly by operator-phrased.**
+- **`24RETR-P16` (NEW, HIGH, filed this checkpoint): the majority of "new false refusals" are
+  verbatim-correct claims the grounding/entailment path refuses anyway** — not traced past this
+  measurement, two named sub-shapes, `isc-russia-1`/`isc-russia-4`/`isc-china-1`/`isc-china-5` among
+  the concrete instances.
+- **FalseAnswered: stop rule not triggered, flat-to-slightly-positive.**
+- **`neg56`: refuses 3/3, via a new mechanism, not credited to any built gate.**
+- **Sentinels: crossentity holds; `isa1994-4` unchanged; `isc-russia-1` and `isc-china-1` are NOT a
+  clean hold — both are named instances of `24RETR-P16`.**
+- **Flappers: 11/15 stable, confirming the pre-registered generation-variance-falls prediction, with
+  2 of those 11 only appearing stable because of the (also re-quantified upward) U+202F gap.**
+- **Latency: ≈2.6-2.7x mean, ≈2.9x p95 — a real, first-class cost, reported without assuming it clears
+  a threshold that was never stated for this phase.**
+
+**Not proceeding to Step 4** (the decomposition component re-run on the shipped generator) without
+Dave's review of this checkpoint, per the DIRECTIVE's own contingency ("only after Step 3's ship
+decision").
+
+## How to use this file
+
+Every retrieval-affecting change reports before/after against these numbers in the ledger. A change
+that cannot show its effect here has not demonstrated anything, however sound its reasoning.

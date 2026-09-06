@@ -6959,7 +6959,7 @@ number exists) — a decision is not a fact about the running system until all t
 
 | item | decided | executed | measured | evidence |
 |---|---|---|---|---|
-| Generator (gpt-oss-20b) | YES (P7) | **NO** | NO | live `SC_LOADOUT` → loadout with `"ollama_tag": "olmo3-instruct:7b"`; every served `producer.model` this whole arc; `gpt-oss-20b` absent from the local Ollama registry before this directive's own STEP 2 pull |
+| Generator (gpt-oss-20b) | YES (P7) | **YES (2026-09-06)** | **YES (2026-09-06)** | `provisioning/loadout.json`'s `reason` entry re-provisioned via `scripts/provision-loadout.sh gpt-oss:20b reason-model T1 gguf reason OpenAI Apache-2.0` — no hand-edited JSON, no challenger env-var side-door; digest `17052f91a4...` cross-checked against the live engine's own reported digest for the tag. Measured: 3 full 691-question runs vs. the `olmo3` champion, corrected McNemar p<0.0001 overall (`eval/baselines/README.md`'s re-adjudicated checkpoint). **NOT YET TRUE of the actually-INSTALLED `~/.superconductor/loadout.json`** — that file still names `olmo3-instruct:7b`; updating it, reinstalling, and restarting the live daemon is a separate deployment action, not taken here (`CLAUDE.md`: "a commit is not a deployment") — flagged, not silently done or silently skipped. |
 | Embedder, default (Granite-Embedding-R2) | YES (P5) | **NO** | NO | `ingestion/embed.py:37`: `_EMBED_MODEL = os.environ.get("SCD_EMBED_MODEL", "nomic-embed-text")` — the SAME model this review names RETIRED; `services/inference/embed.go`/`artefact_binding.go` confirm `nomic-embed-text` is still "the SAME resident model... today"; **no `embed` section exists in `loadout.json` at all** — the embedder is the one Tier-1 role with NO artefact-pinning/attestation surface currently, a deeper gap than "wrong model" |
 | Embedder, challenger (arctic-embed-l-v2) | YES (P5) | **NO** | NO | absent from the local Ollama registry |
 | Reranker (ModernBERT interim) | YES (P4/D1) | **YES** | **YES, then retired from active use** | `services/knowledge/funnel.go`'s own comment names `tomaarsen/reranker-msmarco-v1.1-ModernBERT-base-bce` (the mxbai-rerank naming violation §0 flagged is fixed HERE); `loadout.json`'s `rerank` section pins a real, signed artifact (`rerank.onnx` + tokenizer + ORT lib, all hashed); `eval/baselines/README.md`'s W3 arc measured B≥A within the noise floor and retired it from `cmd/scd/verbs_prod.go`'s `retrieveFunnel` (now calls `knowledge.FusedOnlyTrim` unconditionally) pending a fine-tuned replacement — artefact stays loaded/pinned (attestation-ready, one-line call-site change to reactivate), just not called. **Residual, not remediated, not mine to fix**: `gates/L2.5/CONTRACT.md:26` still names `mxbai-rerank` — the review's own "as-built violation to fix" named BOTH `funnel.go`'s comment and this file; only the former was fixed. `gates/` is Dave's exclusively (`CLAUDE.md`) — flagged, not touched. |
@@ -7133,3 +7133,59 @@ section):
 **CHECKPOINT, re-adjudicated on corrected information — still not a ship decision.** Presented to
 Dave per the DIRECTIVE's own instruction. Step 4 of the original generator-swap DIRECTIVE
 (decomposition component re-run on the shipped generator) remains not started.
+
+**STEP 3 — bounded latency investigation, complete, report only (2026-09-06)** (full detail:
+`eval/baselines/README.md`'s own STEP 3 section). Direct Ollama `/api/chat` calls, not the full
+pipeline: decode rate is IDENTICAL between `gpt-oss` (~55-63 tok/s) and `olmo3` (55.15 tok/s) — rules
+out Metal/quantization/decode-config. Prompt-tokenization inflation (~2x at small scale) converges to
+noise at realistic prompt size. **The actual lever: `gpt-oss`'s reasoning ("thinking") channel, at its
+shipped DEFAULT (unset — `services/inference/ollama.go`'s `chatRequest` has no `Think` field at all),
+generated 1,244 tokens / ≈21.0s on a realistic prompt — closely matching this arc's own measured
+≈20-20.6s mean per-question latency.** Setting `think: "low"` cuts this to 436 tokens / ≈7.6s, near
+parity with `olmo3`'s own ≈7.1s on the same prompt — a clean, monotonic, ~5.4x spread confirmed across
+all 4 documented `think` levels (`false`/`"low"`/`"medium"`/`"high"`) on a control prompt. **Two levers
+named, honestly ranked, not inflated to look comparable**: (1) `think: "low"` — dominant, accounts for
+nearly the whole regression by itself; (2) a `num_predict` backstop — genuinely marginal, defensive
+only, no case measured needing it this pass. **No tuning shipped** — `think: "low"` is a real code
+change needing its own McNemar before/after pass (not just a latency number) before it ships, per the
+DIRECTIVE's own instruction.
+
+**STEP 4 — decomposition phase re-run per A3, complete, checkpoint (2026-09-06)** (full detail:
+`eval/decomposition/README.md`'s STEP 4 section; summary: `eval/baselines/README.md`'s own STEP 4
+section). Same 20-case fidelity set, ORIGINAL (pre-tightening) candidate (iii) prompt, on the shipped
+`gpt-oss:20b`, corrected methodology, independent non-communicating verification. **A real methodology
+mistake was caught mid-run**: the first attempt used `think: "low"` (STEP 3's own latency lever, never
+shipped) to save time, which measurably degraded decomposition quality (3 cases collapsed to
+near-fragment outputs) — discarded, redone with `think` unset (the actual shipped default). **Result:
+16/20 fidelity PASS (80%), better than `olmo3`'s own corrected 14/20 (70%).** 3 of the 4 failures are a
+third independent confirmation of `24RETR-P11`'s question-framing-leakage mechanism, now measured in
+decomposition itself (the model fills a fragmentary/truncated passage's gaps with the question's own
+wording) — not a new defect, the same one already tracked, recurring in a fourth pipeline location.
+The 4th failure (`eq-3`) is genuinely new: a stated range split into two fabricated point-values.
+**Checkpoint, not a ship decision** — whether the phase reopens is presented as evidence, not decided
+here, per the DIRECTIVE's own instruction.
+
+**STEP 2b — invented-value verifier cases, complete (2026-09-06)** (full detail: `eval/baselines/
+README.md`'s STEP 2b section). 7 cases shipped to `eval/goldset/verifier/cases.json` under a new
+`"invented-value"` shape, not padded to the DIRECTIVE's own named target of 8 — reported honestly. 2
+mined and independently confirmed (`neg56`, `contest61`); a 3rd mining candidate (MI5's redacted
+budget figures) was found, checked corpus-wide (not just the presumed source document), and correctly
+DISCARDED as a cross-entity misattribution, not an invention — a real process lesson, recorded. 5
+authored via the standing separation rule; the verification pass caught the authoring agent citing a
+non-existent third confirmed instance (actually an already-filed `cross-entity` case) as
+invented-value precedent in 3 of the 5 — corrected by the coordinating context before merge, with the
+correction disclosed in each case's own record rather than silently fixed.
+
+**STEP 2a — P6 redaction guard, live, before/after measured (2026-09-06)** (full detail: `eval/
+baselines/README.md`'s STEP 2a section; implementation: `api/grounding/support.go`'s
+`redactionGuard`/`redactionMarkerRe`, 7 unit tests in `redaction_test.go`). Corpus census taken while
+building the guard found the marker (a standalone `\*{3,}` token) 2,900+ times across 4 ISC-report
+documents alone — far more widespread than the 2 previously-known cases suggested; the regex was
+hardened against markdown-bold (`**word**`) false-positiving on this evidence, though none was found
+in this corpus. Before/after measured on the 109-question ISC-document subset (the redaction-dense
+part of the corpus, not a full 691-question run): the one known real case
+(`isc-annual-report-2023-2025-neg53`) refuses identically in both runs. 20/109 flips observed, but
+ALL 6 sampled directly trace to ordinary `gpt-oss` rephrasing noise unrelated to redaction (2 are the
+SAME already-known `24RETR-P16` instances), and the flips are bidirectional (5 of 20 are
+improvements) — the signature of generator noise, not a guard-caused regression. No unintended
+regression found; limitation of a single-run comparison stated plainly, not overclaimed.

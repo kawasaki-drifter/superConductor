@@ -243,16 +243,20 @@ func (v Veto) factScore(ctx context.Context, sentence, claim string) float64 {
 	return minScore
 }
 
-// sentenceScore mirrors sentenceBacks exactly: the SAME two deterministic guards, in the SAME order,
-// then the SAME Entailer call — returning the raw Entailment probability (0 if either guard refuses,
-// if the label is not Entailment, or if the Entailer errors) instead of thresholding it here. The
-// threshold is applied once, by the caller, against the ARGMAX across candidates (ChunkBacksClaim
-// applies it here instead, per pair — the two are the same comparison at different scopes).
+// sentenceScore mirrors sentenceBacks exactly: the SAME three deterministic guards, in the SAME
+// order, then the SAME Entailer call — returning the raw Entailment probability (0 if any guard
+// refuses, if the label is not Entailment, or if the Entailer errors) instead of thresholding it
+// here. The threshold is applied once, by the caller, against the ARGMAX across candidates
+// (ChunkBacksClaim applies it here instead, per pair — the two are the same comparison at different
+// scopes).
 func (v Veto) sentenceScore(ctx context.Context, chunkText, claim string) float64 {
 	if !numericGuard(chunkText, claim) {
 		return 0
 	}
 	if !denialGuard(chunkText, claim) {
+		return 0
+	}
+	if !redactionGuard(chunkText, claim) {
 		return 0
 	}
 	lab, prob, err := v.Entailer.Entails(ctx, chunkText, claim)
@@ -569,6 +573,14 @@ func (v Veto) sentenceBacks(ctx context.Context, chunkText, claim string) bool {
 	if !denialGuard(chunkText, claim) {
 		return false
 	}
+	// 24RETR-P6 (filed 2026-09-03, priority raised 2026-09-06): the deterministic redaction guard,
+	// same call position as the two above. A chunk that states a figure as a redaction placeholder
+	// (`***`) cannot confirm ANY specific value a claim asserts for it, however plausible the claim's
+	// own number looks — the model is never asked to be right about a number the source withheld,
+	// same posture as numericGuard/denialGuard.
+	if !redactionGuard(chunkText, claim) {
+		return false
+	}
 	lab, prob, err := v.Entailer.Entails(ctx, chunkText, claim)
 	if err != nil {
 		if errors.Is(err, ErrWouldTruncate) {
@@ -707,6 +719,54 @@ func denialGuard(sentence, claim string) bool {
 	before := sentence[:idx]
 	after := sentence[idx+len(span):]
 	return !prefixDenies(before) && !postfixDenies(after)
+}
+
+// redactionMarkerRe matches a REDACTED-figure placeholder: a run of 3+ asterisks, standing as its own
+// token (delimited by a non-letter/non-digit on both sides, or the start/end of the sentence) — NOT
+// merely "2+ asterisks somewhere," which would also match markdown's bold-wrap delimiter (`**word**`)
+// and misfire on ordinary formatted prose that has nothing to do with redaction. Census taken WHILE
+// building this guard (not assumed): a plain-text scan of the corpus's ISC-report documents alone
+// found this exact standalone-token shape 2,900+ times across 4 files (`isc-special-report-china`,
+// `-iran`, `-extreme-right-wing-terrorism`, `isc-annual-report-2023-2025`) — this is a FAR more
+// widespread convention in the real corpus than the 2 previously-known cases (24RETR-P6's own
+// `isc-annual-report-2022-2023-neg79`, and `eval/goldset/questions.json`'s
+// `isc-annual-report-2023-2025-neg53`) suggested; ISC reports redact classified material with this
+// marker routinely, not only in expenditure annexes. A markdown-bold-shaped `**word**` (2 asterisks,
+// letter-adjacent) was checked for in the same census and NOT found in this corpus — the boundary
+// requirement is a hardening against a shape that could exist in a future document, not a fix for one
+// measured here. Other redaction CONVENTIONS ("[REDACTED]", "XXX", long underscores) are unmeasured in
+// this corpus and are deliberately NOT covered, the same restraint `assertsAbsence`'s own marker list
+// takes against inventing coverage for a shape never actually observed (docs/04 #11/#12).
+var redactionMarkerRe = regexp.MustCompile(`(?:^|[^\p{L}\p{N}])\*{3,}(?:[^\p{L}\p{N}]|$)`)
+
+// redactionGuard reports whether sentence is FREE of a redaction marker that could stand in for the
+// figure claim asserts — 24RETR-P6 (filed 2026-09-03 as a precondition against a future looser
+// verifier; PRIORITY RAISED 2026-09-06 after `gpt-oss`'s first measured invented value, `neg56`'s "300
+// members", broke the "no generator invents" premise the original filing assumed). Same deterministic,
+// pre-semantic posture as numericGuard/denialGuard: the model is never asked to be right about a
+// number the source itself withheld — a claim that echoes the redaction marker verbatim, or invents a
+// plausible-looking figure the redacted passage cannot possibly confirm either way, is refused before
+// any Entailer call, not certified on the strength of a coincidentally-confident label.
+//
+// SCOPE: only claims that assert a number (extractQuantities(claim) non-empty) are checked — a claim
+// asserting no figure at all cannot be citing a redacted one, and refusing it here would be an
+// over-refusal this guard's own defect shape has nothing to do with.
+//
+// PRECISION LIMIT, STATED PLAINLY (the same honesty entityGuard's own doc comment gives its gap): this
+// checks the WHOLE sentence for a marker, not the specific span the claim's figure would need to come
+// from — a sentence combining one redacted figure and one genuine, unrelated one refuses the claim
+// about the genuine figure too. Also: a redaction marker immediately followed by a digit with no
+// separating space (a footnote number fused onto the marker, e.g. the corpus census's own "***12"
+// shape) is NOT matched — the boundary requirement that excludes markdown-bold also excludes this,
+// a deliberate under-catch (a documented residual) rather than guessing whether the digit is a
+// footnote reference or part of the redacted content. Neither gap has a measured false-refusal
+// instance in this corpus; span-level precision and footnote-attached markers are not built ahead of
+// a measured need for either (this arc's own standing discipline).
+func redactionGuard(sentence, claim string) bool {
+	if len(extractQuantities(claim)) == 0 {
+		return true // claim asserts no figure; nothing here for a redaction to have replaced
+	}
+	return !redactionMarkerRe.MatchString(sentence)
 }
 
 // normalizeGroundingSpaces maps every Unicode White_Space-property rune to a plain ASCII space — the

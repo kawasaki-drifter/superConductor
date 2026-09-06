@@ -2071,3 +2071,221 @@ generator-swap DIRECTIVE (the decomposition component re-run) without it.
 
 Every retrieval-affecting change reports before/after against these numbers in the ledger. A change
 that cannot show its effect here has not demonstrated anything, however sound its reasoning.
+
+## 2026-09-06 — SHIPPED: `gpt-oss:20b` is the champion generator
+
+Per Dave's DIRECTIVE ("swap ships; defences up; decomposition re-opens"), STEP 1. Ratified on the
+corrected information from the re-adjudicated checkpoint immediately above, not the original
+(pre-harness-fix) one.
+
+**Shipped via the signed-manifest path, not the challenger side-door.**
+`provisioning/loadout.json`'s `reason` entry is now `gpt-oss:20b`, re-provisioned with
+`scripts/provision-loadout.sh` (the same tool, same command shape, every other entry in this arc has
+used — no hand-edited JSON, no invented digest). `cmd/scd/generator_challenger.go`'s
+`SC_GENERATOR_CHALLENGER_TAG`/`_DIGEST` mechanism is left in place as reusable infrastructure for
+the NEXT bake-off (the same posture the entail-challenger mechanism kept after Phase 1 concluded) —
+it is a no-op when unset, which is every real configuration including this shipped one.
+
+**NOT YET true of the actually-installed `~/.superconductor/loadout.json`** — that file, read by the
+live daemon on next launch, still names `olmo3-instruct:7b`. Updating it, and the notarize/staple/
+install/relaunch sequence `CLAUDE.md` requires for any change the operator will look at, is a
+separate deployment action this ship decision does not itself take (`CLAUDE.md`: "a commit is not a
+deployment"). Repo state ships; live deployment is Dave's call, on his own schedule.
+
+**The frozen champion is now: `gpt-oss:20b` (generator) + question-entity guard v1.1 + the
+`questionPremiseMismatch` premise gate + the incumbent lexical verifier + RRF-only retrieval** (the
+ModernBERT reranker artefact stays pinned/attestation-ready but uncalled, per the lineup audit's own
+Reranker row — unchanged by this ship). Every future retrieval-affecting measurement in this file
+compares against THIS configuration, not `olmo3` + the same stack.
+
+**Corrected numbers, restated compactly (full tables and derivation: the two checkpoint sections
+immediately above):**
+
+| metric | champion (`olmo3`) | shipped (`gpt-oss`) | change |
+|---|---|---|---|
+| FalseRefused, overall (McNemar vs. champion, 3 runs) | — | p<0.0001, <0.0001, <0.0001 | significant improvement, all 3 runs |
+| FalseRefused, table category | — | p=0.1814, 0.0244, 0.3017 | never clears — an honest, unchanged residual |
+| Chronic flappers stable | 11/15 baseline noise | 11/15, cleanly (no scoring artifact) | unchanged count, cleaner composition |
+| Latency, mean | 7.4-8.0s | 20.0-20.6s | ≈2.6-2.7x — decisive, not tunable within the `gpt-oss` family |
+| Latency, p95 | 16.6-16.9s | 47.9-49.2s | ≈2.9x |
+| `24RETR-P16` (verbatim-correct content refused) | not observed | root-caused: `24RETR-P11` recurring at higher frequency | new refusal mechanism, not a new pipeline defect |
+| Invented values | zero, ever measured | `neg56`'s "300 members" — first instance | property change, generator-specific, recorded |
+
+**Lineup ledger updated**: `TASKS.md`'s 26AUG-RET lineup audit table now reads Generator = decided →
+**executed** → **measured**, all three true — the first Tier-1 item in that table to clear all three
+states since the audit was built.
+
+## How to use this file
+
+Every retrieval-affecting change reports before/after against these numbers in the ledger. A change
+that cannot show its effect here has not demonstrated anything, however sound its reasoning.
+
+## 2026-09-06 — STEP 3: bounded latency investigation (report only, no tuning shipped)
+
+Per Dave's DIRECTIVE ("swap ships; defences up; decomposition re-opens"), STEP 3: "where do the ~25s
+of new mean cost sit — prompt length, output length, decode config, Metal batch behaviour? Name the
+two cheapest levers with projected savings. No tuning ships without its own measured pass."
+
+**Method**: direct calls to Ollama's own `/api/chat` (not through the full pipeline), which returns
+precise timing/token metadata per call (`prompt_eval_count`/`_duration`, `eval_count`/`_duration`).
+Same prompt text sent to both models for a clean comparison; a second pass at REALISTIC prompt scale
+(a question plus ~3 retrieved-chunk-sized paragraphs, ~1400 characters) to check whether small-prompt
+results generalize.
+
+### Ruled out: decode rate and prompt-tokenization overhead are NOT the story
+
+**Decode rate (tokens/sec) is essentially identical between the two models**: `gpt-oss:20b` measured
+~55-63 tokens/sec across several calls; `olmo3:7b` measured 55.15 tokens/sec on the same prompt. MXFP4
+vs. Q4_K_M quantization, or any Metal-kernel maturity gap between the two formats, is not a measurable
+factor — this rules out "Metal batch behaviour" and "decode config" as the driver.
+
+**Prompt-tokenization inflation is real but too small to matter**: `gpt-oss`'s tokenizer encodes the
+same short test string into ~112 tokens vs. `olmo3`'s ~54 (roughly 2x) — but at REALISTIC prompt size
+(~1400 chars, 3 chunks), the two converge (`gpt-oss`: 317 tokens/0.265s; `olmo3`: 259 tokens/0.222s) —
+a ~0.04s difference, noise relative to the ~13s total gap being investigated. Prompt length is not the
+lever.
+
+### The actual lever: the "thinking" (reasoning) channel's DEFAULT effort, currently unset
+
+`gpt-oss:20b` is a reasoning-capable model (`ollama show` lists `thinking` as a capability); `olmo3:7b`
+is not (`completion` only). At realistic prompt scale, with NO `think` parameter set (today's shipped
+behavior — `services/inference/ollama.go`'s `chatRequest` struct, line 200, has no `Think` field at
+all):
+
+| config | prompt_eval | eval (generation) | total | thinking chars |
+|---|---|---|---|---|
+| `gpt-oss`, `think` UNSET (shipped default) | 0.265s | **20.774s** (1,244 tokens) | **≈21.0s** | 4,481 |
+| `gpt-oss`, `think: "low"` | 0.273s | 7.334s (436 tokens) | **≈7.6s** | 372 |
+| `olmo3` (no thinking capability) | 0.222s | 6.868s (350 tokens) | **≈7.1s** | — |
+
+**The shipped default's ≈21.0s single-call figure closely matches this arc's own measured ≈20-20.6s
+mean per-QUESTION latency** — strong evidence the reasoning channel, not anything else, is carrying
+essentially the whole regression. **Setting `think: "low"` brings `gpt-oss` to near-parity with
+`olmo3`'s own latency (≈7.6s vs. ≈7.1s)** — the same decode rate, applied to a comparable token count,
+because the hidden reasoning tokens are what were inflating `eval_count` in the first place. A control
+sweep across all 4 documented `think` levels on the short prompt confirms this is monotonic and large,
+not a one-off: `false`→101 tokens/1.65s, `"low"`→68 tokens/1.19s, `"medium"`→156 tokens/2.91s,
+`"high"`→387 tokens/6.35s (`"high"` is nearly **5.4x** `"low"`'s time on an identical prompt).
+
+### The two cheapest levers, honestly ranked (one dominant, one genuinely marginal)
+
+1. **`think: "low"` in the generation request — overwhelmingly the dominant lever.** One field added
+   to `chatRequest` (`services/inference/ollama.go:200-203`), one line at the call site. Projected
+   savings: mean latency from ≈20-20.6s back to ≈7-8s (near-parity with the `olmo3` champion), based on
+   the realistic-prompt measurement above. This is not a small tuning knob among several comparable
+   options — it accounts for nearly the entire measured regression by itself.
+2. **A hard `num_predict` (max-output-tokens) backstop on the reasoning phase — genuinely marginal,
+   named honestly as such, not inflated to appear comparable to lever 1.** Defense-in-depth against a
+   future prompt/context shape that still triggers verbose reasoning even at `think: "low"` (not
+   measured happening this pass — no such case was found). Given lever 1 already closes nearly all of
+   the gap, this second lever's own projected savings are small and conditional, not a second
+   independent source of comparable savings.
+
+**No tuning ships from this investigation.** This is a report, per the DIRECTIVE's own instruction —
+setting `think: "low"` is a real code change to `services/inference/ollama.go` and needs its own
+measured before/after pass (McNemar on FalseRefused/FalseAnswered, not just a latency number) before
+it ships, in case a lower reasoning effort trades away some of the FalseRefused improvement the full
+reasoning budget may be contributing to. That measurement is not this investigation's to make.
+
+## 2026-09-06 — STEP 4: decomposition phase re-run, checkpoint (full detail in `eval/decomposition/README.md`)
+
+Per Dave's DIRECTIVE ("swap ships; defences up; decomposition re-opens"), STEP 4. The 20-case fidelity
+set, the ORIGINAL (pre-tightening) candidate (iii) prompt, on `gpt-oss:20b`, corrected methodology
+(real corpus passage only), independent non-communicating verification.
+
+**Real methodology catch, corrected before reporting**: the first attempt used `think: "low"` (this
+same DIRECTIVE's own STEP 3 latency lever, never shipped) to save time — a spot-check showed this
+measurably DEGRADES decomposition quality (3 cases collapsed to near-fragment outputs with `think:
+"low"`, all resolved to normal quality with `think` unset, the actual shipped default). The run was
+discarded and redone correctly.
+
+**Result: 16/20 fidelity PASS (80%), a real improvement over `olmo3`'s own corrected 14/20 (70%).**
+4 failures: 3 of 4 are a THIRD independent confirmation of `24RETR-P11`'s question-framing-leakage
+mechanism (the model fills a fragmentary/truncated/unlabeled passage's gaps with the QUESTION's own
+wording) — now measured in decomposition specifically, not just answer generation or entailment. The
+4th (`eq-3`) is a genuinely new shape: a stated RANGE ("485-635 rpm") split into two fabricated
+point-value claims. Several non-disqualifying coverage gaps also noted, most severe: `jcn218-3` drops
+a date and an entire second sentence of quoted content.
+
+**Checkpoint, not a ship decision — the phase reopens or stays closed on this evidence, per the
+DIRECTIVE's own instruction.** Full detail, per-case verdicts, and the fidelity table:
+`eval/decomposition/README.md`'s own STEP 4 section.
+
+## 2026-09-06 — STEP 2b: invented-value verifier cases authored, standing separation rule
+
+Per Dave's DIRECTIVE ("swap ships; defences up; decomposition re-opens"), STEP 2b: `eval/goldset/
+verifier/cases.json` gains a new shape, `"invented-value"` — a claim asserting a specific figure with
+NO textual basis anywhere (distinct from `"value-substitution"`, where the wrong figure IS real,
+just borrowed from elsewhere, and from `"cross-entity"`, where the figure is real but from the wrong
+document). Seeded by `neg56`'s "300 members" (24RETR-P4's re-adjudicated checkpoint, above).
+
+**7 cases shipped, not the padded-to-8 the DIRECTIVE's own target named — reported honestly, not
+rounded up.** 2 MINED (independently confirmed against the real corpus, `verification_status:
+reviewer-verified`): `verif-invented-neg56` (the seed case, formalized) and `verif-invented-contest61`
+(MI5's fabricated "3,752.96" CONTEST-2023 headcount — the fractional-person precision is a strong
+fabrication tell; confirmed absent from the real document by full-text grep, reproducible verbatim
+across all 3 genswap runs). **A third mining candidate was found, checked, and correctly discarded**:
+`isc-annrep2021-22-neg-pm1`'s "MI5 budget £5,867,343/£7,288,502" looked like a clean third instance
+(absent from the ISC 2021-22 document) until a corpus-wide, not document-scoped, grep found the exact
+same figures verbatim in `ipco_annual-report_2020.txt` — a cross-entity misattribution, not an
+invention. Recorded as a process lesson: checking only the presumed source document, not the whole
+corpus, produces false "confirmed invented" claims.
+
+**5 cases AUTHORED** (via the standing separation rule — a non-communicating authoring agent context,
+then a separate non-communicating verification agent context, neither seeing the other's work),
+`verification_status: needs-verification` (honestly distinguished from the 2 mined, `reviewer-
+verified` cases — these are realistic analogues modeled on the confirmed shape, not independently
+observed model outputs). **The verification pass caught a real error the authoring agent made**: 3 of
+the 5 cases (`verif-invented-01`, `-02`, `-04`) cited a non-existent "instance 3" (an NCSC "25"
+headcount) as a confirmed invented-value precedent — that case is already in this file as
+`verif-crossentity-01` (a REAL SCS-subset figure from a different document, misattributed to NCSC),
+not an invented value at all. **Corrected by the coordinating context before merge, not merged with
+the error intact** — the 3 affected cases now cite the correctly-confirmed `contest61` instance
+instead, and the citation error is disclosed in each case's own `source`/`rationale` field rather than
+silently fixed.
+
+**These gate any future verifier candidate**, per the DIRECTIVE's own instruction — a looser verifier
+that certifies any of these 7 as `measured` fails calibration before it reaches a full bake-off run,
+the same posture the `redaction-certification` shape already holds for `24RETR-P6`.
+
+## 2026-09-06 — STEP 2a: P6 redaction guard, live status, before/after measured
+
+Per Dave's DIRECTIVE ("swap ships; defences up; decomposition re-opens"), STEP 2a: `redactionGuard`
+(`api/grounding/support.go`) — `class=measured` citations to substantially redacted/placeholder spans
+now rejected, deterministic and pre-semantic, same posture as `numericGuard`/`denialGuard`. Full
+implementation detail, the corpus census that shaped the final regex (2,900+ genuine redaction markers
+found across 4 ISC-report documents alone, and the markdown-bold false-positive risk it was hardened
+against), and 7 unit tests: `api/grounding/support.go`/`redaction_test.go`.
+
+**Before/after measured on the eval instance, targeted at the redaction-densest corpus subset (109
+ISC-document questions, the documents the corpus census found carry this marker at all — not the full
+691, which would spend hours measuring a guard whose blast radius is structurally confined to
+sentences containing `***`)**: two builds from the SAME commit boundary (pre- and post-redactionGuard,
+via a git worktree, no other code difference), same isolated eval instance, same store, sequential
+runs (`/tmp/scd-before`/`/tmp/scd-after`, results not committed — reproducible from the worktree
+recipe, not preserved as baseline files since this is a targeted regression check, not a standing
+metric).
+
+**The one known real case, unchanged**: `isc-annual-report-2023-2025-neg53` (the GCHQ budget-annex
+redaction case) is `class=ungrounded` in BOTH runs — correctly refused before AND after. The guard did
+not need to fix this case (the existing entailment path was already refusing it, incidentally, before
+this guard existed) — its value is making that refusal DETERMINISTIC rather than dependent on the
+entailment model's own per-run judgment.
+
+**20/109 flips observed, aggregate FalseRefused 67.0% → 72.3% — but NONE traced to the redaction
+guard.** Sampled 6 of the clearest new-refusal flips directly: every one is a claim with NO number and
+NO redaction marker anywhere near it — ordinary `gpt-oss` rephrasing variance between two independent
+generator runs (`isc-china-5` and `isc-russia-1` are literally the SAME already-known `24RETR-P16`
+instances from the generator-swap checkpoint, recurring here because they're ISC-report questions,
+not because of anything this guard touches). **The flips are bidirectional** (5 of the 20 move
+ungrounded→measured, an improvement, not a regression) — the signature of ordinary two-sided generator
+noise, not a one-directional refusal increase a mis-calibrated guard would produce. **No case in this
+targeted, redaction-dense sample was found where the guard's own deterministic check was the cause of
+a flip in either direction.**
+
+**Honest limitation, stated plainly**: a single run on each side cannot fully rule out a flip
+correlated with the guard's own firing, only make it implausible given the sampled evidence and the
+mixed-direction signature. This is the same standing limitation this arc's own noise-floor work has
+always carried for single-run comparisons — recorded here rather than overclaimed. **No unintended
+regression found; the guard ships with unit-test coverage of its exact measured shape and a targeted,
+if not exhaustive, real-world check.**

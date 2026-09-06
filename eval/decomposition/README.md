@@ -186,3 +186,93 @@ dangerous fabricated-attribution pattern the untightened prompt didn't exhibit).
 thresholds (≤2/20 real issues, zero dropped-label issues) are missed by a wide margin. Per the
 DIRECTIVE's own pre-stated rule, this is tabled back to Dave rather than iterated further
 unilaterally or shipped regardless of the threshold.
+
+## STEP 4 (2026-09-06): re-run on the shipped generator, ORIGINAL untightened prompt, per A3
+
+Per Dave's DIRECTIVE ("swap ships; defences up; decomposition re-opens"), STEP 4: the SAME 20-case
+fidelity set, the SAME ORIGINAL (pre-tightening, v1) prompt template used for the very first (iii)
+test above — NOT v2, whose regressions were measured on the retiring generator and were never
+expected to transfer — run on `gpt-oss:20b`, the now-shipped champion generator, with the corrected
+methodology held constant (real corpus `answering_passage` as the only reference, never a historical
+served answer) and a genuinely independent, non-communicating verification pass.
+
+**Methodology note, a real mistake caught and corrected mid-run, not glossed over**: the first attempt
+at this re-run set `think: "low"` on the Ollama request — informed by this same DIRECTIVE's own STEP
+3 latency finding (`eval/baselines/README.md`'s STEP 3 section), which measured `think: "low"` as the
+dominant latency lever for plain factual QA. That setting was NEVER shipped (STEP 3 is report-only),
+but using it here anyway to save time was a mistake: a spot-check on 3 of the worst-looking outputs
+(`medopc-1`, `jccn125-2`, `jcn218-3` — all had collapsed to near-single-word fragments) against the
+SAME cases with `think` unset (the actual shipped default) showed all three resolve to normal,
+reasonable claims once reasoning effort is restored. **Constraining reasoning effort measurably
+degrades decomposition quality — a real, load-bearing interaction between STEP 3's latency lever and
+this phase's own accuracy, discovered by using the two together rather than assumed.** The `think:
+"low"` run was discarded in full; the results below are the SHIPPED-DEFAULT (`think` unset) re-run.
+
+### Result: 16/20 fidelity PASS (80%) — a real improvement over `olmo3`'s own 14/20 (70%)
+
+| candidate | fidelity | atomicity | notes |
+|---|---|---|---|
+| (iii) v1, `olmo3` (corrected reference, above) | 14/20 (70%) | clean single-assertion pieces, 2 minor redundant-duplicate cases | baseline for this comparison |
+| **(iii) v1, `gpt-oss:20b` (this run, `think` unset)** | **16/20 (80%)** | clean splits on every compound case tested (`comms-3`, `dcp-x3`, `sdr-3` all correctly atomized); several genuine coverage gaps noted separately from fidelity | independently verified, non-communicating agent |
+
+**4 fidelity failures, and 3 of the 4 share ONE mechanism — the same one already tracked as
+`24RETR-P11`/`24RETR-P16` (question-framing leakage), now measured recurring in the decomposition
+context specifically:**
+
+- **`contest-x5`**: `real_passage` is a truncated fragment ("2017 are estimated to have cost up to
+  £172 million...", no subject noun) — the claim adds "The 2017 **UK terrorist attacks**...", lifted
+  verbatim from the QUESTION's own phrasing, not from the passage it was given.
+- **`ipco2023-x4`**: `real_passage` gives an unlabeled number table ("131... Total 80 65 131") — the
+  claim adds a specific four-category breakdown ("LEAs, wider public authorities, local authorities
+  and prisons") that appears nowhere in the passage, copied from the question's own wording.
+- **`jccn125-x2`**: `real_passage` is itself elided ("Cooperation ... Cooperation does not mean giving
+  up authority or autonomy") — the claim's defining content ("working together for mutual benefit")
+  falls inside the elided gap and exactly mirrors the question's own phrasing rather than confirmed
+  source text.
+- **`eq-3`** (the one failure NOT matching the pattern above): the passage states a RANGE
+  ("485-635 rounds-per-minute") and the model split it into TWO FABRICATED POINT-VALUE claims ("is 485
+  rpm", "is 635 rpm") — a genuinely new failure shape not seen in `olmo3`'s own attempt at this same
+  case (which under-reported the range's detail but never asserted two false discrete values).
+
+**The independent verifier's own synthesis, quoted because it states the pattern better than a
+paraphrase would**: *"when `real_passage` is fragmentary, truncated, or lacks labels, the model fills
+the gap using the question's own wording instead of sticking to what the corpus text actually
+states — worth flagging as a class of defect, not three unrelated one-offs."* This is not a new
+mechanism this phase discovered — it is `24RETR-P11`'s own already-filed shape, now measured with a
+THIRD independent confirmation (after the original `isc-russia-1` framing-leak observation and the
+`24RETR-P16` grounding-veto instances), in a fourth distinct part of the pipeline (claim
+decomposition, not answer generation or entailment).
+
+**Coverage gaps, non-disqualifying but real** (a true fact from `real_passage` silently dropped from
+every claim, distinct from fidelity's "claim states something false/unsupported"): `dcp-x3` (drops
+"invested across the defence nuclear enterprise"), `ncsc-review2023-2` (drops "18... categorised as C3
+and above"), `ipa-bulkacq-3` (drops the modifying-instrument-statement clause entirely — a genuine
+under-split, the compound sentence's first conjunct just vanishes), `jccn125-2` (drops Coalition's own
+defining sentence and purpose clause), `rusi-osint-3` (drops the propaganda-monitoring purpose), and
+**`jcn218-3`, the most severe**: drops "in November 2017" AND the entire second sentence of the quoted
+material (state-media manipulation methods) — a real regression in completeness versus `olmo3`'s own
+attempt at this case, which (per the original test above) was faithful and only lost the minor "Prime
+Minister" title. `sdr-3` also drops the "subject to economic and fiscal conditions" hedge on the 3%
+ambition — a borderline modality-shift, not a clean coverage gap, flagged as such by the verifier.
+
+### Checkpoint — the phase reopens or stays closed on this evidence, per the DIRECTIVE's own instruction
+
+**Not a unilateral ship decision.** Summary for Dave:
+
+- **80% fidelity (16/20), a genuine improvement over the retiring generator's own 70%** — the
+  generator swap alone measurably helps this axis, without any prompt change.
+- **The 4 remaining failures are not random** — 3 of 4 are a THIRD independent confirmation of
+  `24RETR-P11`'s already-tracked question-framing-leakage mechanism, now specifically triggered by
+  fragmentary/truncated/unlabeled source passages (a corpus-quality interaction, not purely a prompt or
+  generator defect) — worth investigating whether tightening passage boundaries (so a decomposition
+  call never receives a headerless table row or a mid-sentence truncation) closes some of this gap
+  without touching the prompt at all.
+- **`eq-3`'s range-to-two-point-values fabrication is a genuinely NEW failure shape**, not previously
+  measured on `olmo3`, and not part of the question-framing-leakage family — worth a dedicated look if
+  the phase proceeds, since ranges are a common corpus shape (rates, cost estimates, headcounts) and
+  this is one real instance, not yet a characterized pattern.
+- **Coverage gaps are real and should not be ignored even though they don't fail the fidelity gate** —
+  `jcn218-3`'s dropped date-and-second-sentence is a meaningful completeness regression versus `olmo3`.
+
+**This checkpoint does not itself decide whether the phase reopens.** Per the DIRECTIVE's own
+instruction, that decision rests on this evidence, presented plainly, not resolved here.

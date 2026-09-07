@@ -172,10 +172,20 @@ func logVerifierTrace(claim, citedChunk string, score float64, class string) {
 // is why this stays a short list of clear self-referential absence phrasings about the SOURCE's own
 // silence, not a general "not"/negation detector — negation is already `numericGuard`/the veto's own
 // polarity handling's job, a different question from whether the claim is ABOUT an absence.
+//
+// "does not/did not GIVE" ADDED 2026-09-07 (24RETR-P17, measured in the decomposition phase's own
+// ship checkpoint): `national-security-strategy-2025-neg60` correctly refuses under the single-claim
+// champion ("does not specify"/"does not provide", both already covered) but shipped `class=measured`
+// under decomposition, which phrased the SAME true absence as "does not give a size..." — a verb this
+// list did not carry. Fixed as the one measured instance, not a general audit: the entityGuard lesson
+// is to ENUMERATE known siblings in the finding while here, not to fix them ahead of a measured need.
+// Plausible, UNMEASURED siblings named in `OPEN-FINDINGS.md`'s `24RETR-P17` row for a future pass to
+// check against a real instance before adding: disclose, reveal, indicate, list, include, detail,
+// name, identify, report, offer, supply, describe, confirm, quantify, break down.
 var absenceMarkers = []string{
-	"does not state", "does not provide", "does not mention", "does not specify",
+	"does not state", "does not provide", "does not mention", "does not specify", "does not give",
 	"does not characterise", "does not characterize",
-	"did not state", "did not provide", "did not mention", "did not specify",
+	"did not state", "did not provide", "did not mention", "did not specify", "did not give",
 	"did not characterise", "did not characterize",
 	"was not signed", "was not stated", "was not provided", "was not mentioned",
 	"no direct comparison", "not explicitly state", "not explicitly provide",

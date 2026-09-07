@@ -24,9 +24,12 @@ import (
 // smuggle unreviewed prompt text in through this seam, unlike a bare tag string naming an arbitrary
 // weights blob.
 //
-// SC_ASK_PROMPT_CHALLENGER names the prompt from api/prompts' registry to use in place of "ask" for
-// the /v1/ask verb — today, "ask-decompose" (the decomposition phase's frozen candidate (iii) v1
-// prompt). Unset: every existing configuration, unchanged.
+// SC_ASK_PROMPT_CHALLENGER names the prompt from api/prompts' registry to use in place of the BASE
+// prompt `wireVerbs()` loads for the /v1/ask verb — "ask-decompose" shipped as that base 2026-09-06
+// (three full runs vs. the frozen champion, positive on every pre-stated metric but one; see
+// eval/decomposition/README.md), so this seam now selects among candidates for the NEXT bake-off,
+// same as `applyGeneratorChallenger` after the generator shipped. Unset: every existing
+// configuration, unchanged — which is `ask-decompose`, not `ask`.
 func applyAskPromptChallenger(base prompts.Prompt) (prompts.Prompt, error) {
 	name := strings.TrimSpace(os.Getenv("SC_ASK_PROMPT_CHALLENGER"))
 	if name == "" {

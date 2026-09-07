@@ -120,7 +120,14 @@ func (s *server) wireVerbs() {
 	}
 	s.embedder = embedder
 
-	ask, err := prompts.Get("ask")
+	// 24RETR-P4: the decomposition phase SHIPPED (three full runs vs. the frozen champion, positive
+	// on every pre-stated metric but one named criterion's own literal hold rate — see
+	// eval/decomposition/README.md's STEP 2/3). "ask-decompose" is the base, not "ask" behind a
+	// challenger flag: shipping the winner of a bake-off means the challenger seam moves on to the
+	// NEXT bake-off, the same posture applyGeneratorChallenger took when gpt-oss shipped. "ask"
+	// stays registered (a rollback target, reachable via SC_ASK_PROMPT_CHALLENGER=ask if ever
+	// needed) but is no longer what a real deployment serves by default.
+	ask, err := prompts.Get("ask-decompose")
 	if err != nil {
 		log.Fatalf("scd: LIVE verbs: %v", err)
 	}

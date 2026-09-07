@@ -7227,3 +7227,40 @@ margin, a real +20-26% cost over the single-claim champion, now quantified for P
 **CHECKPOINT — not a ship decision, presented with the full table per the DIRECTIVE's own
 instruction.** Positive on every pre-stated metric except one named criterion's own literal hold rate,
 which fails for a reason already on record, not a surprise.
+
+## Decomposition phase — SHIPPED, Phase 3 opens (2026-09-07)
+
+Per Dave's DIRECTIVE ("decomposition ships; Phase 3 opens"). **STEP 1 — shipped**: `ask-decompose` is
+now `wireVerbs()`'s base prompt (`cmd/scd/verbs_prod.go`), not behind the challenger flag —
+`SC_ASK_PROMPT_CHALLENGER` moves on to the next bake-off, same posture the generator seam took.
+Re-smoke-tested with no env var set: `prompt_version` confirms `ask-decompose` served by default.
+**Frozen champion, superseding the 2026-09-06 definition**: `gpt-oss:20b` + `ask-decompose` +
+question-entity guard v1.1 + `questionPremiseMismatch` + `redactionGuard` + incumbent verifier +
+RRF-only. Full detail: `eval/baselines/README.md`'s own SHIP section.
+
+**`comms-3` FAILED-AS-WRITTEN (1/3, not 3/3) — recorded open, not reinterpreted, amendment attached.**
+Reassigned to the ALREADY-OPEN `24GROUND-P32` (`OPEN-FINDINGS.md`, filed 2026-08-25) as a new measured
+instance of that same finding's own named pattern (generic-vocabulary substitution despite the
+"prefer the corpus's own wording" instruction) — confirms the finding's own prior conclusion that this
+is a model-register issue, not specific to any one prompt or generator. Safe direction (false refusal
+of a true claim, not a false acceptance); no fix attempted, per that finding's own standing "not
+another prompt iteration without a reason to expect a different result" rule. `dcp-x3` and the 13/15
+flapper stabilisation both hold, confirmed.
+
+**STEP 2 — latency reconciled** (full paragraph: `eval/baselines/README.md`'s own STEP 2 section).
+Single-claim champion mean = 20.39s (recomputed precisely: 20.60/20.57/20.01s); decomposition mean =
+24.56s; delta = 4.16s, attributable to per-claim attribution cost by elimination (the only stage that
+changed). The DIRECTIVE's own "~40s" was always a pre-stated BLOCK THRESHOLD, never a measurement — it
+is not the champion's mean, and decomposition clears it with a ~15s margin. Phase 3 inherits: mean
+24.56s, p95 62.33s, delta 4.16s.
+
+**STEP 3 — `24RETR-P17` fixed, fenced micro-change (2026-09-07)** (full detail:
+`OPEN-FINDINGS.md`'s `24RETR-P17` row). `absenceMarkers` (`cmd/scd/attribute.go`) gains `"does not
+give"`/`"did not give"` — the ONE measured verb, not an audit. 4 unit tests, including a negative
+control guarding against this becoming a general negation detector. Real before/after on the eval
+instance: repeated live calls to the exact failing question captured the generator's own phrasing
+variance — before, 1 of 3 calls used "does not give" and wrongly certified `class=measured`; after,
+2 of 4 calls used "does not give" and both correctly `ungrounded`, with the already-covered
+"does not specify" phrasing unchanged in both. **Siblings enumerated in the ticket, not fixed** (the
+entityGuard lesson): 15 plausible absence-verbs named for a future pass to check before assuming a new
+gap is novel.

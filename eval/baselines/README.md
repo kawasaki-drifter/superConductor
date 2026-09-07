@@ -2320,3 +2320,80 @@ path is wrong).
 **Checkpoint, not a ship decision** — presented with the full table and named cases, per the
 DIRECTIVE's own instruction. Positive on every metric except one named criterion's own literal 3/3
 hold, which fails for a reason already on record before this measurement began.
+
+## 2026-09-07 — SHIPPED: `ask-decompose` is the champion prompt
+
+Per Dave's DIRECTIVE ("decomposition ships; Phase 3 opens"), STEP 1. Ratified on the STEP 2/3
+checkpoint immediately above.
+
+**Shipped as the base, not behind the challenger flag** — `cmd/scd/verbs_prod.go`'s `wireVerbs()` now
+loads `prompts.Get("ask-decompose")` directly; `SC_ASK_PROMPT_CHALLENGER` moves on to selecting among
+candidates for the NEXT bake-off (the same posture the generator seam took once `gpt-oss` shipped).
+`ask` stays registered as a rollback target, reachable via `SC_ASK_PROMPT_CHALLENGER=ask`, but a real
+deployment with the challenger unset now serves `ask-decompose` by default. Re-smoke-tested on the
+real `/v1/ask` path with NO env var set: `prompt_version` confirms `ask-decompose` served, `comms-3`
+decomposed into two correctly-cited `measured` claims.
+
+**The frozen champion is now: `gpt-oss:20b` + `ask-decompose` + question-entity guard v1.1 + the
+`questionPremiseMismatch` premise gate + the `redactionGuard` (`24RETR-P6`) + the incumbent lexical
+verifier + RRF-only retrieval** — supersedes the 2026-09-06 ship's own definition (generator +
+single-claim `ask` + v1.1 + premise gate + incumbent verifier + RRF-only), which itself superseded the
+`olmo3` + same-stack champion before it. Every future retrieval-affecting measurement compares against
+THIS configuration.
+
+**Full tables**: `eval/decomposition/README.md`'s STEP 2 section (FalseRefused/FalseAnswered McNemar,
+all 3 runs; flapper table; latency table).
+
+**`comms-3`'s named criterion FAILED-AS-WRITTEN — recorded as failed, not reinterpreted, with the open
+amendment.** The pre-stated bar was "flips to `measured` and holds 3/3"; measured 1/3 (run1 only).
+**Mechanism pre-recorded, not newly discovered**: `24GROUND-P32` (`OPEN-FINDINGS.md`, already OPEN
+since 2026-08-25) already names this exact pattern — the model substitutes generic vocabulary
+("soldiers" for the passage's own "crew") despite the SAME "prefer the corpus's own wording"
+instruction present in both the shipped `ask` and `ask-decompose` prompts. This instance is now
+recorded as `comms-3`'s specific occurrence of that same finding, reassigned there rather than left
+orphaned or treated as a new mystery. **Safe direction**: a false refusal of a true, correctly
+decomposed claim, not a false acceptance — recoverable, the asymmetry this arc has held throughout.
+**No fix attempted as part of this ship**: `24GROUND-P32`'s own prior text already forbids "another
+prompt iteration without a reason to expect a different result," and none is offered here.
+
+**`dcp-x3` holds cleanly, 3/3** — this phase's second named criterion, confirmed across all 3 runs.
+
+**Flappers: 13/15 stable-and-correct across all 3 runs**, up from the pre-decomposition champion's own
+11/15 — confirms the pre-registered stabilisation prediction.
+
+**`24RETR-P17` filed** (`OPEN-FINDINGS.md`): the `assertsAbsence` marker-list gap decomposition
+exposed ("does not give" missing) — real, distinct from `24GROUND-P32`, fix landing in STEP 3 below.
+
+## 2026-09-07 — STEP 2: latency reconciliation
+
+Per the DIRECTIVE, one paragraph resolving the "~40s" and "~20s" figures that appear in this arc's own
+documents, since they name different things measured at different points and reading them as the same
+number would misstate both. **"~20.0-20.6s" is the single-claim `gpt-oss` champion's own MEAN**
+latency, measured 2026-09-06 (the generator-swap checkpoint) before decomposition existed as a
+shipped component. **"~40s" is not a measurement at all — it is the original decomposition
+DIRECTIVE's own pre-stated BLOCK THRESHOLD** for decomposition's mean latency, set in advance of any
+run. **Decomposition's own measured mean is 24.56s** (this file's STEP 2 table, average of 3 runs,
+2026-09-06/07) — comfortably under the 40s threshold (a ~15s margin) and a real but modest ~+4-5s
+(~20%) over the single-claim champion's own mean, the cost of more claims needing more per-claim
+attribution calls. **Decomposition's own p95 is 62.33s** — the figure that actually approaches the
+40s-scale numbers a reader might associate with "~40s," but it is a DIFFERENT statistic (a tail, not a
+mean) against a DIFFERENT threshold (none was pre-stated for p95) — conflating it with the mean
+threshold would be exactly the kind of number-mixing this paragraph exists to head off. **Phase 3's
+premise inherits the reconciled figures, named explicitly, not re-derived**: mean 24.56s, p95 62.33s,
+and the per-claim attribution share — the single-claim champion's own 3-run mean is 20.39s (recomputed
+precisely for this reconciliation: 20.60s/20.57s/20.01s), so the decomposition delta is **4.16s of the
+24.56s mean**, attributable to per-claim attribution cost by elimination (attribution is the only
+stage that changed between the two configurations — every other stage of the pipeline is
+byte-identical code) rather than measured by direct per-stage instrumentation, which does not exist
+yet. This delta, not a further-subdivided estimate within it, is what Phase 3 inherits as its own
+premise's quantified target — the dominant per-claim cost, and the component the 62.33s p95 tail is
+attributed to.
+
+## 2026-09-07 — STEP 3: `24RETR-P17` fixed
+
+`absenceMarkers` (`cmd/scd/attribute.go`) gains the one measured verb, `"does not give"`/`"did not
+give"`. 4 unit tests, real before/after on the eval instance (repeated live calls captured the
+generator's own phrasing variance: before, "does not give" phrasing wrongly certified `measured`
+1 of 3 calls; after, 2 of 4 calls used that phrasing and both correctly `ungrounded`). 15 plausible
+sibling verbs enumerated in `OPEN-FINDINGS.md`'s `24RETR-P17` row, none fixed — the entityGuard lesson:
+audit the class, fix only the measured member.

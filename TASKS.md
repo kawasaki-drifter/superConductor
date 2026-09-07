@@ -7264,3 +7264,68 @@ variance — before, 1 of 3 calls used "does not give" and wrongly certified `cl
 "does not specify" phrasing unchanged in both. **Siblings enumerated in the ticket, not fixed** (the
 entityGuard lesson): 15 plausible absence-verbs named for a future pass to check before assuming a new
 gap is novel.
+
+## Phase 3 opens — claim-aware attribution (2026-09-07)
+
+Per Dave's DIRECTIVE ("decomposition ships; Phase 3 opens"), STEP 4. Scoping only — premise and design
+note recorded, no implementation this pass.
+
+**Premise, updated by everything measured since Phase 3 was first named** (`TASKS.md`'s own Phase 2
+section, 2026-08-31: "the claim-decomposition phase... slots AFTER Phase 2/2b and BEFORE Phase 3" —
+Phase 3 was always attribution work, blocked on decomposition landing first):
+
+- **Atomic claims now exist to attribute — the phase's original assumption, finally true.** Before
+  this session, `attributeByArgmax` mostly saw one bundled multi-fact claim per answer (flat 1.0
+  claims-per-answer, the decomposition phase's own founding measurement). Decomposition shipped
+  2026-09-07 — attribution now genuinely operates per-claim, the substrate this phase was designed
+  for.
+- **Corpus redundancy is the norm, not an edge case.** Measured throughout this arc: the SAME fact
+  routinely appears in more than one place — within one document (`isc-china-1`'s own restatement)
+  and across documents (`isa1994-4`'s cross-document near-duplicate; `24RETR-P6`'s IPCO/NCSC budget
+  cross-entity confusion, this session). Attribution choosing AMONG redundant candidates, not just
+  finding ONE sufficient one, is the actual shape of the problem, not a corner case.
+- **`24RETR-P10` adds SECTION-SCOPE to the question-blindness axes.** `sdr-3`'s certified claim was a
+  real, correctly-cited fact from the WRONG SECTION of the right document relative to what the
+  question scoped itself to ("the introduction" vs. a different oral-statement footnote) —
+  `numericGuard` worked correctly; the gap is that nothing checks whether the winning chunk answers
+  the section the QUESTION named. A third axis alongside cross-entity (wrong referent) and
+  premise-mismatch (wrong predicate) — same root cause (`attribute.go`/`support.go` have no visibility
+  into the original query), different symptom.
+- **Attribution is the dominant per-claim cost, and the tail is the target.** This session's own
+  latency reconciliation (above): decomposition's mean delta over the single-claim champion is 4.16s,
+  attributable to per-claim attribution by elimination (the only stage that changed); decomposition's
+  own p95 is 62.33s. Claim-aware attribution is not just a correctness fix — it is aimed at the same
+  stage the latency tail comes from.
+
+**Design note to carry into implementation**: attribution selecting the chunk that answers the
+QUESTION (not just entails the claim) is where the section-scope axis gets fixed — the same fix shape
+closes cross-entity and cross-document redundancy too, since all three are instances of "a sufficient
+chunk was picked, not the RIGHT one." This is the LAST stage in the pipeline that is still
+question-blind (`attribute.go`/`support.go` never see the original query) — closing it makes the whole
+attribution path question-aware, matching the pattern the question-entity guard (v1.1) and the
+premise gate already established one layer up (at the CLAIM level, not yet at the CHUNK-SELECTION
+level).
+
+**Success cases, standing, not reset by this opening**:
+
+- **`isc-china-1`** — within-document restatement (`attributeByArgmax`'s missing "right referent, not
+  just a sufficient one" check). **Still only OBSERVED-CORRECT, never granted "resolved"** — this
+  arc's own standing caution against a single favourable run (most recently reconfirmed: correct 3 of
+  4 measurements in the guard-v1.1 checkpoint, `eval/baselines/README.md`). Phase 3's own criterion for
+  this case is a CONSISTENT correct restatement across repeated runs, not one more favourable draw.
+- **`isa1994-4`** — cross-document near-duplicate. **Unregressed but never fixed** across every
+  measurement this whole arc has taken (most recently: `ungrounded` in all 3 decomposition runs,
+  unchanged from every prior champion). A chronic false refusal, not yet touched by any phase's own
+  mechanism — Phase 2's cross-entity fix didn't reach it (still `ungrounded`, not a wrong confident
+  answer), and neither has anything since.
+
+**Not started**: mechanism design, implementation, or measurement — this is the phase OPENING, per the
+DIRECTIVE's own STEP 4 framing, not implementing.
+
+## Queued behind (no action) — fast-mode characterisation run
+
+Per the DIRECTIVE. A `low`-think vs. champion two-row characterisation table for a future UI fast-mode
+switch is named but explicitly NOT actioned this pass. **Per the standing coupling rule** (this
+session's own decomposition STEP 0): any `think`-level change re-runs the decomposition component eval
+as part of its own before/after — this queued item inherits that condition already, recorded here so
+it is not rediscovered as a surprise when picked up.

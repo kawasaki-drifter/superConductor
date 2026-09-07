@@ -7329,3 +7329,130 @@ switch is named but explicitly NOT actioned this pass. **Per the standing coupli
 session's own decomposition STEP 0): any `think`-level change re-runs the decomposition component eval
 as part of its own before/after — this queued item inherits that condition already, recorded here so
 it is not rediscovered as a surprise when picked up.
+
+## Phase 3 STEP 0 — design on paper, CHECKPOINT (2026-09-07)
+
+Per Dave's DIRECTIVE ("Phase 3 execution: claim-aware, question-aware attribution"). **This is the
+checkpoint the DIRECTIVE's own STEP 0 names — presented here, NOT proceeding to STEP 1 wiring this
+pass.** "Paper checks precede wiring" is an invariant, not a formality; 0c below found a real design
+flaw before any code existed to carry it.
+
+### 0a — the selection rule, as a deterministic ranking
+
+Three tiers, applied to the candidate set attribution already has (no retrieval change):
+
+1. **TIER 1 — entity evidence.** A candidate whose chunk text/RetrievalText OR document identity
+   contains every entity word `api/grounding.ExtractQuestionEntityWords(question)` extracts ranks
+   above one that doesn't. **Reuses the EXISTING function, `ChunkOrDocumentMentionsAllEntities`**
+   (`api/grounding/support.go:1101`, shipped v1.1) — no new mechanism, a new CALL SITE at the
+   attribution/argmax stage instead of only at the claim-level guard it serves today.
+2. **TIER 2 — section-scope affinity, NARROWLY SCOPED.** Within a tier, a candidate whose heading
+   path (extracted from `RetrievalText`, see 0b) lexically matches an EXPLICIT, ENUMERATED set of
+   structural-reference phrases the QUESTION uses — "the introduction," "the foreword," "the
+   executive summary," "the conclusion," a named "chapter N," "table N," "annex N," "appendix N" —
+   ranks above one that doesn't. **Deliberately narrow, the `absenceMarkers`/`denialMarkers` posture,
+   not a general keyword-overlap detector against the WHOLE heading path** — 0c below measured why a
+   broader version is actively dangerous, not just unhelpful. **A no-op when the question carries no
+   such marker** — every candidate ties, tier 3 decides.
+3. **TIER 3 — verifier score, UNCHANGED.** The existing argmax-over-NLI ordering, applied within
+   whatever tier-group a candidate landed in. This is the ONLY tier that was ever the mechanism
+   before this phase.
+
+**Certification threshold is UNCHANGED, at every tier.** This rule decides which admitted candidate
+attribution CHECKS FIRST / prefers among ties — it never lowers the bar a candidate must clear to
+certify. A candidate that would have failed to certify today still fails; this phase can only change
+WHICH candidate gets the chance.
+
+### 0b — what section metadata actually exists today (verified against the real store, not assumed)
+
+- **Heading path EXISTS, but is NOT a structured field.** `corpus_chunk.retrieval_text`
+  (`services/knowledge/store.go`'s `Chunk.RetrievalText`) is ONE text column: the section-heading
+  path (from Docling markdown `#`-headings, tracked as a nesting stack in `ingestion/ingest.py`) is
+  PREPENDED to the chunk's own verbatim `Text`, joined by newlines — there is no separate
+  `HeadingPath` field on `Chunk`, in Go or in the SQLite schema (`.schema corpus_chunk`, checked
+  directly). **Extracting it requires a new small deterministic utility** — strip the known `Text`
+  suffix (or `Text` prefixed by a table's header row, for a table-row chunk per
+  `_table_data_rows`) from `RetrievalText` — operating on EXISTING data, not a new scored component,
+  but a real piece of NEW code this phase must write, named honestly rather than assumed already
+  available.
+- **Page number exists** (`Locator.Page`) but is not useful for matching a question's own named
+  section (a question names "the introduction," essentially never a page number).
+- **No structured section-TYPE field** (prose vs. table vs. footnote) — table-row status is
+  inferable from `RetrievalText`'s own known table-header-prefixed shape (`_table_data_rows`'s
+  construction), not a first-class flag.
+- **Verified against the real store** (the isolated eval instance's `store.db`, `corpus_chunk` table,
+  direct `sqlite3` queries — not inferred from code alone):
+  - `sdr-3`'s wrongly-cited chunk (`6b67355f...`): `retrieval_text` starts `## A new era of threat`.
+  - The REAL gold chunk (`791a3de8...`, found by querying for the gold fact's own text, not assumed
+    from the prior finding's own description): `retrieval_text` starts
+    `## Prime Minister's Introduction` — an exact, unambiguous match to the question's own "the
+    Prime Minister's introduction" phrasing.
+  - **Corpus redundancy confirmed concretely, not just asserted**: the SAME approximate figure
+    (2.5%/2027, 3%/next-Parliament) also appears under `## Invest`, `## Foreword from the Reviewers`,
+    and `## 1. Introduction and Overview` — FOUR different sections of the ONE document state a
+    version of this fact. Section-scope is not a rare tie-breaker; it is live, dense redundancy.
+
+### 0c — paper-check against the named cases, reconciled with real data
+
+**`sdr-3`/`24RETR-P10` — RESOLVES CLEANLY.** Both candidates are in the same document (entity tier
+ties). Tier 2 fires: the question names "the introduction" explicitly; the gold chunk's heading is
+literally `## Prime Minister's Introduction` (matches); the wrongly-cited chunk's heading is
+`## A new era of threat` (does not match, and does not match any of the enumerated markers). Gold
+ranks first into tier 3, which the existing verifier can then be asked to certify against.
+
+**`isa1994-4` — RESOLVES ON RANKING, CERTIFICATION OUTCOME NOT PAPER-DECIDABLE.** Tier 1 fires and
+discriminates cleanly, verified against the real store — the question's own extracted entities
+(`Intelligence`, `Services`, `Act`, from "Intelligence Services Act 1994") are present in the gold
+ISA-1994 chunk's own document identity and text; they are ABSENT from BOTH near-duplicates found in
+the real corpus: the case file's own named IPA-2016 candidate (`legislation-gov-uk_investigatory-
+powers-act_2016.pdf`, heading `## 227 Investigatory Powers Commissioner...`) AND a THIRD
+near-duplicate this check found that wasn't in the original case file, Security Service Act 1989
+(`## 1989 CHAPTER 5`) — neither mentions "Intelligence" or "Services" (the 1989 act's own filename
+token is `service`, singular, an exact-token mismatch against the question's `services`). **The rule
+correctly promotes the gold chunk to the tier attribution checks first.** What it CANNOT resolve on
+paper: the case file's own `measured_outcome` records that even when the gold chunk plausibly reached
+the generator under the CURRENT (unordered) system, it "still returned `class=ungrounded`... not yet
+root-caused whether that non-certification is the same referent-confusion mechanism or the separate
+NLI paraphrase-sensitivity class documented for `comms-3`." **Since certification threshold is
+UNCHANGED, if the underlying cause is verifier paraphrase-sensitivity rather than wrong-candidate
+selection, this rule alone may not flip `isa1994-4` to a correct restatement.** Recorded as a genuine
+risk to STEP 2's own measurement, not papered over.
+
+**`isc-china-1` — DOES NOT CLEARLY RESOLVE ON PAPER; A NAIVE VERSION OF THE RULE WOULD HAVE MADE IT
+WORSE, CAUGHT AND REDESIGNED AROUND.** Both candidates are the SAME document (paragraph 8 and
+paragraph 62 of the ISC China report) — tier 1 ties. The question ("...characterise the SCALE of
+China's state intelligence apparatus...") does not name a structural section by an explicit marker
+phrase, so the NARROWLY-SCOPED tier 2 (as designed) is correctly a no-op here — **but the first
+version of this design, checked against the real store, was NOT narrow: a general lexical-overlap
+match between the question's own words and the FULL heading path would have made paragraph 62 (real
+heading, verified: `## Scale`) rank ABOVE paragraph 8 (real heading, verified: `## The 'whole-of-state'
+threat`) — the coincidental match between the question's own word "scale" and the WRONG chunk's
+literal section title, which is exactly backwards.** This is why 0a's tier 2 is scoped to an
+ENUMERATED, closed set of structural markers ("the introduction," "table N," etc.) rather than
+general keyword overlap — the version that would have actively regressed this case was designed out
+before wiring, not discovered after. With tiers 1 and 2 both tied for `isc-china-1`, resolution falls
+to tier 3 (the existing, unchanged verifier score) — whether it already prefers the more complete
+restatement is a MEASUREMENT question, not one this paper check can settle. **Consistent with the
+DIRECTIVE's own framing of `isc-china-1` as "still only observed-correct, never granted resolved"** —
+this phase's rule is not expected to be the single fix; STEP 2 measures whether it helps at all.
+**Assumption to verify in STEP 1, not silently carried**: whether paragraph 8 is even in the admitted
+candidate set for this query — if retrieval never surfaces it, no attribution-level reordering can
+reach it, and the defect would be upstream of this phase entirely.
+
+**Crossentity pair (`ncsc-annual-review-2024-neg15`/`-16`) — MUST NOT BE RESURRECTED, and isn't, by
+construction.** Tier 1 reuses the EXACT existing `ChunkOrDocumentMentionsAllEntities` check these
+controls already fail today (the mechanism that already refuses them, unchanged). This rule adds no
+new way to PASS that check — it only reorders candidates that already pass it — so a candidate that
+fails it today continues to fail it identically after this phase ships.
+
+### Inventory summary and open risks, for the checkpoint
+
+| case | tier that discriminates | paper verdict | verified against real store? |
+|---|---|---|---|
+| `sdr-3`/P10 | Tier 2 (section-scope) | resolves cleanly | YES — real heading paths queried |
+| `isa1994-4` | Tier 1 (entity evidence) | ranking resolves; certification outcome uncertain (verifier paraphrase-sensitivity risk, not yet root-caused) | YES — 3 real candidates queried, including one not in the original case file |
+| `isc-china-1` | none (both tiers tie) | not resolved by this rule alone; a naive design would have REGRESSED it, redesigned before wiring | YES — both real headings queried, caught the "Scale" trap |
+| crossentity pair | Tier 1 (unchanged) | must not resurrect; doesn't, by construction (same existing check) | reasoned from the existing shipped mechanism, not independently re-queried this pass |
+
+**Not yet built**: the heading-path extraction utility (0b), the tiered ranking function itself, the
+challenger-env wiring. **STEP 1 does not begin until this checkpoint is reviewed.**

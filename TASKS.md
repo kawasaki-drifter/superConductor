@@ -7210,3 +7210,20 @@ served.
 
 **STEP 2 (measurement) launching now** — three full 691-question runs vs. the frozen champion
 (`gpt-oss` single-claim, per the 2026-09-06 re-adjudicated checkpoint), per-run results to follow.
+
+**STEP 2/3 — three full runs measured, checkpoint (2026-09-06/07)** (full detail: `eval/decomposition/
+README.md`'s STEP 2/STEP 3 sections; summary: `eval/baselines/README.md`'s own decomposition-phase
+section). FalseRefused improves significantly in all 3 runs (p=0.0077/0.0174/0.0032), matching the
+pre-stated prediction. FalseAnswered shows no significant rise in any run; every new false-answered
+case across all 3 runs was checked individually against the P11 stop-rule's exact definition and NONE
+match it — one genuinely new but different mechanism was found and filed (`24RETR-P17`, an
+`assertsAbsence` marker gap, not P11's added-content shape). `comms-3` FAILS its own named 3/3-hold
+criterion (1/3) — traced to the SAME pre-existing vocabulary-substitution defect this case was already
+flagged for in Step 1's own testing, not a new mystery. `dcp-x3` holds cleanly. Flappers: 13/15
+stable-and-correct across all 3 runs, up from the champion's own 11/15 — confirms the stabilisation
+prediction. Latency: mean 24.56s / p95 62.33s (avg of 3), passes the ~40s conditional-ship block with
+margin, a real +20-26% cost over the single-claim champion, now quantified for Phase 3's own premise.
+
+**CHECKPOINT — not a ship decision, presented with the full table per the DIRECTIVE's own
+instruction.** Positive on every pre-stated metric except one named criterion's own literal hold rate,
+which fails for a reason already on record, not a surprise.

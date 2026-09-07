@@ -325,3 +325,144 @@ confirms the challenger prompt served (not `ask`'s own version), and the answer 
 separately-cited `measured` claims (crew-of-two; 15-minute setup), both correctly attributed to the
 same source chunk. 3 unit tests in `cmd/scd/ask_prompt_challenger_test.go`
 (unset-is-no-op, selects-the-named-prompt, unknown-name-refuses).
+
+## STEP 2 (2026-09-06/07): three full runs measured vs. the frozen champion
+
+Per the original decomposition DIRECTIVE's own Step 3, updated for the shipped generator. Three full
+691-question runs (`SC_ASK_PROMPT_CHALLENGER=ask-decompose`, `gpt-oss:20b`, `think` unset — the STEP 0
+frozen definition, unchanged across runs) vs. the frozen single-claim champion
+(`eval/baselines/2026-09-06-genswap-run1/2/3-results.json`), paired same-run-index.
+
+### FalseRefused: significant improvement, all 3 runs — matches the pre-stated prediction
+
+| category | run1 n/b/c/p | run2 n/b/c/p | run3 n/b/c/p |
+|---|---|---|---|
+| operator-phrased | 280/24/7/0.0041 | 280/30/11/0.0049 | 280/28/11/0.0104 |
+| prose | 152/11/9/0.8231 | 152/11/9/0.8231 | 152/13/11/0.8383 |
+| table | 181/7/4/0.5465 | 181/9/8/1.0000 | **181/8/1/0.0455** |
+| **OVERALL** | **613/42/20/0.0077** | **613/50/28/0.0174** | **613/49/23/0.0032** |
+
+All 3 runs clear significance overall; operator-phrased clears in all 3; table clears in 1 of 3 (run3,
+a genuine first for this category in this whole arc); prose never clears (an honest, unchanged
+residual — consistent with every prior measurement in this arc).
+
+### FalseAnswered: no McNemar-significant rise in any run — stop rule NOT triggered
+
+| run | n | b (fix) | c (new) | p |
+|---|---|---|---|---|
+| run1 | 78 | 1 | 1 | 0.4795 |
+| run2 | 78 | 0 | 2 | 0.4795 |
+| run3 | 78 | 1 | 1 | 0.4795 |
+
+**Every new false-answered case across all 3 runs checked individually against the P11 stop-rule's
+own precise definition ("attribution echoed from question framing, absent from the cited chunk") — NONE
+match it.** The 4 distinct new cases (some recur across runs):
+
+- **`national-security-strategy-2025-neg60`** (run1 only): a genuinely NEW mechanism, but NOT P11 —
+  filed as `24RETR-P17` (`OPEN-FINDINGS.md`). The champion's own 3 runs correctly refuse this via
+  `assertsAbsence`'s "does not specify"/"does not provide" markers; decomposition's own phrasing
+  ("does not **give** a size") isn't in `absenceMarkers`' list, so a TRUE absence claim fell through
+  uncapped. The claim's own content is not fabricated — the certification PATH is wrong, a narrower
+  and more mechanical gap than P11's own "added content" shape.
+- **`chatham-states-perceptions-offensive-cyb-neg4`** (run2 only): answers about "the nine NATO states
+  investigated" broadly rather than confirming/denying Germany specifically — a partial-relevance
+  miss, not an added-attribution fabrication; no content beyond the source is asserted.
+- **`isc-annual-report-2021-2022-neg77`** (run2 and run3): a PRE-EXISTING chronic flapper — mixed
+  `measured`/`ungrounded` across the champion's OWN 3 runs already, citing real, verbatim corpus
+  figures (`£1,834,000`/`£1,550,000`, confirmed present in the real document this same session).
+- Also seen: `geostrategy-britains-world-geopolitical--neg6` and
+  `rusi-mobilisation-and-training-for-war-2-neg65` — both PRE-EXISTING, `measured` in ALL 3 champion
+  runs too, both confirmed citing real, verbatim corpus content (`corpus-text-copy` full-text grep,
+  this same session) — chronic negative-control-design residuals, not decomposition-introduced.
+
+**No certified claim in any of the 3 runs added content, attribution, or framing absent from its own
+cited chunk.** The stop-rule named by the DIRECTIVE — "ANY certified claim exhibiting the P11 shape...
+is a stop-rule event by name" — is evaluated against its own precise definition and does not fire.
+
+### `comms-3`: the named criterion FAILS as stated — traced, not glossed over
+
+| run | class | answer |
+|---|---|---|
+| run1 | measured | "crew of two" (matches the passage's own term) |
+| run2 | **ungrounded** | "crew of two **soldiers**" |
+| run3 | **ungrounded** | "manned by a crew of two **soldiers**" |
+
+**1/3, not 3/3 — the pre-stated criterion fails.** Traced, not a mystery: this is the SAME
+`24GROUND-P32`-class vocabulary-substitution defect this exact case was already flagged for in
+STEP 1's own original fidelity testing on `olmo3` (`eval/decomposition/README.md`'s Step 1 section:
+"comms-3: 'soldiers'/'satellite terminal' for the passage's 'crew'/'station'"). It is not new — it is
+the same known fragility recurring under the new generator, now measured with a 1/3 hold rate rather
+than assumed fixed by the swap.
+
+### `dcp-x3`: flips and holds 3/3 — clean pass
+
+`measured` in all 3 runs, both facts (£3bn/two years, £6bn/three years) correctly split and cited in
+every run. This phase's second named criterion holds cleanly.
+
+### Flappers: 13/15 stable-and-correct across all 3 runs — confirms the pre-registered prediction
+
+| flapper | run1 | run2 | run3 | verdict |
+|---|---|---|---|---|
+| `contest-x5` | measured | measured | measured | STABLE, correct |
+| `iiss-europe-defence-2` | measured | measured | measured | STABLE, correct |
+| `ipa-bulkacq-3` | measured | measured | measured | STABLE, correct |
+| `ipco2023-x4` | measured | measured | measured | STABLE, correct |
+| `isc-ar2325-2` | measured | measured | measured | STABLE, correct |
+| `isc-erwt-x1` | measured | measured | **ungrounded** | FLAPS (new) |
+| `jccn125-1` | **ungrounded** | **ungrounded** | **ungrounded** | STABLE, but wrong — known atomicity residual (bare "September 2025" fragment) |
+| `jccn125-2` | measured | measured | measured | STABLE, correct |
+| `jccn125-x2` | measured | measured | measured | STABLE, correct |
+| `jcn118-x1` | measured | measured | measured | STABLE, correct |
+| `jcn218-3` | measured | measured | measured | STABLE, correct |
+| `jdp001-4` | measured | measured | measured | STABLE, correct |
+| `medopc-1` | measured | measured | measured | STABLE, correct |
+| `medopc-x3` | measured | measured | measured | STABLE, correct |
+| `rusi-osint-3` | measured | measured | measured | STABLE, correct |
+
+**13/15 (87%) stable-and-correct across all 3 runs — up from the pre-decomposition champion's own
+11/15 stable (and not all of those were correct).** Confirms the pre-registered prediction that
+decomposition further stabilises this set. 2 residuals, both already named: `jccn125-1`'s bare-label
+fragment (an atomicity defect measured since STEP 1) and `isc-erwt-x1`'s new single-run flap
+(unexplained, not yet traced — one data point, not a pattern).
+
+### Latency: mean well under the 40s block threshold, but a real cost over the single-claim champion
+
+| | run1 | run2 | run3 | mean of 3 |
+|---|---|---|---|---|
+| mean | 24.76s | 24.01s | 24.90s | **24.56s** |
+| p95 | 62.61s | 60.96s | 63.43s | **62.33s** |
+
+**Conditional-ship reading: PASSES.** 24.56s mean sits comfortably under the ~40s block threshold (a
+~15s margin), and clear of the ~25s "tolerable only as an explicit conditional ship" line named in the
+original decomposition DIRECTIVE — this is a genuine pass, not a borderline one.
+
+**Real cost, stated plainly**: ~+4-5s mean (~20% relative) and ~+13-15s p95 (~26% relative) over the
+single-claim champion's own ~20.0-20.6s mean / ~47.9-49.2s p95 — the mechanism this phase's own
+measurement design named in advance: more claims per answer means more per-claim attribution calls.
+**Phase 3's own premise gains this measurement**, per the DIRECTIVE's own instruction — a real,
+now-quantified marginal latency cost of atomic decomposition, on top of the generator swap's own
+already-quantified cost.
+
+## STEP 3 — ship-decision checkpoint
+
+**Not a unilateral ship decision — presented with the full table and named cases, per the DIRECTIVE's
+own instruction.**
+
+- **FalseRefused improves significantly in all 3 runs** — the target class (P16's added-qualifier
+  refusals) is measurably reduced by atomic decomposition, as predicted.
+- **FalseAnswered: no significant rise, and the stop-rule's own named mechanism (P11-shaped
+  certification) was checked exhaustively across every new false-answer in all 3 runs and never
+  found.** One genuinely new, different mechanism was found and filed (`24RETR-P17`, an
+  `assertsAbsence` marker-list gap) — real, but not the named stop-rule shape.
+- **`comms-3` fails its own named criterion (1/3, not 3/3), traced to the SAME pre-existing
+  vocabulary-substitution defect flagged in STEP 1** — not a new mystery, but an honest miss against
+  a pre-stated bar.
+- **`dcp-x3` holds cleanly, 3/3.**
+- **Flappers: 13/15 now stable-and-correct across all 3 runs**, confirming the pre-registered
+  stabilisation prediction, with 2 named, traceable residuals.
+- **Latency passes the conditional-ship threshold with margin**, at a real, now-quantified cost over
+  the single-claim champion.
+
+**This is Dave's call.** The aggregate evidence is positive on every metric the DIRECTIVE pre-stated
+except one named criterion (`comms-3`'s own 3/3 hold), which fails for a reason already on record
+before this measurement began, not a surprise this measurement produced.

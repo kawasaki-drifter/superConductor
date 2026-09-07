@@ -2289,3 +2289,34 @@ mixed-direction signature. This is the same standing limitation this arc's own n
 always carried for single-run comparisons — recorded here rather than overclaimed. **No unintended
 regression found; the guard ships with unit-test coverage of its exact measured shape and a targeted,
 if not exhaustive, real-world check.**
+
+## 2026-09-06/07 — Decomposition phase: wired and measured on the shipped generator, checkpoint
+
+Per Dave's DIRECTIVE ("decomposition: wire and measure on the shipped generator"). Full detail: `eval/
+decomposition/README.md`'s STEP 0/1/2/3 sections. Result files: `eval/baselines/
+2026-09-07-decomp-run1/2/3-results.json`.
+
+**Wired via `SC_ASK_PROMPT_CHALLENGER=ask-decompose`** (challenger-env pattern, no digest needed — a
+registered prompt's version is derived from its text by construction). Frozen definition pinned
+explicitly: `ask-decompose` (candidate iii v1, original untightened), `gpt-oss:20b`, `think` UNSET —
+with a standing coupling rule that any future `think`-level change re-runs this component's own eval.
+
+**Three full 691-question runs vs. the frozen single-claim champion:**
+
+| metric | result |
+|---|---|
+| FalseRefused (McNemar, all 3 runs) | p=0.0077, 0.0174, 0.0032 — significant improvement, every run |
+| FalseAnswered (McNemar, all 3 runs) | p=0.4795 in all 3 — no significant rise; stop-rule checked exhaustively against every new false-answer, P11 shape never found |
+| `comms-3` (named criterion) | **FAILS 3/3** (1/3) — traced to the SAME pre-existing vocabulary-substitution defect flagged in the phase's own Step 1 testing, not a new mystery |
+| `dcp-x3` (named criterion) | holds cleanly, 3/3 |
+| Flappers | 13/15 stable-and-correct across all 3 runs, up from the champion's own 11/15 — confirms the pre-registered stabilisation prediction |
+| Latency | mean 24.56s / p95 62.33s (avg of 3) — passes the ~40s conditional-ship block with margin; a real +20-26% cost over the single-claim champion |
+
+**One new mechanism found and filed** (`24RETR-P17`, `OPEN-FINDINGS.md`): an `assertsAbsence`
+marker-list gap ("does not give" missing) exposed by decomposition's own phrasing tendency — real, but
+NOT the P11 stop-rule shape (no content added; the claim's own facts are true, only the certification
+path is wrong).
+
+**Checkpoint, not a ship decision** — presented with the full table and named cases, per the
+DIRECTIVE's own instruction. Positive on every metric except one named criterion's own literal 3/3
+hold, which fails for a reason already on record before this measurement began.

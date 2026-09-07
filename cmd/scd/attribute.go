@@ -326,11 +326,11 @@ func attributeByArgmax(admitted []knowledge.Chunk, claim, question string) (stri
 	// NCSC even though the question explicitly asks about NCSC). Extracted once, outside the per-chunk
 	// loop — the question does not change per candidate.
 	questionEntities := grounding.ExtractQuestionEntityWords(question)
-	bestID := ""
-	bestScore := 0.0
+	// TIER 1 (entity evidence) is the pre-existing filter below, unchanged — a candidate that fails it
+	// is skipped before any entailment call at all, exactly as before this phase.
+	entityFiltered := make([]knowledge.Chunk, 0, len(admitted))
 	for _, c := range admitted {
-		bt := backingTextOf(c)
-		if !grounding.ChunkOrDocumentMentionsAllEntities(bt.Primary, c.DocID, questionEntities) {
+		if !grounding.ChunkOrDocumentMentionsAllEntities(backingTextOf(c).Primary, c.DocID, questionEntities) {
 			// The question named an entity neither this candidate's own backing text NOR its parent
 			// document's identity (c.DocID — filename as stored at ingest) mentions — the SAME
 			// deterministic-precondition posture entityGuard already takes for the claim's own
@@ -344,6 +344,24 @@ func attributeByArgmax(admitted []knowledge.Chunk, claim, question string) (stri
 			// executes) when the question names no entity at all.
 			continue
 		}
+		entityFiltered = append(entityFiltered, c)
+	}
+	// TIER 2 (section-scope affinity), Phase 3 STEP 1 — behind its own challenger env var, single-
+	// sourced, unset in every real deployment until this bake-off ships (24RETR-P4's own adopted
+	// posture: deterministic-first, measured before shipped). A NO-OP by construction when the
+	// question names no structural marker, no candidate's heading parses, or no candidate matches —
+	// see attribution_section_scope.go's own doc comment for why this is deliberately narrow (STEP
+	// 0's own paper-check found a broader version would have regressed isc-china-1).
+	scored := entityFiltered
+	if os.Getenv("SC_ATTRIBUTION_SECTION_SCOPE_CHALLENGER") != "" {
+		scored = sectionScopeFilter(entityFiltered, question)
+	}
+	// TIER 3 (verifier score) is the pre-existing argmax below, unchanged — the certification
+	// threshold this phase never moves.
+	bestID := ""
+	bestScore := 0.0
+	for _, c := range scored {
+		bt := backingTextOf(c)
 		score, _ := scoreOf(bt.Primary, bt.Fallback, claim)
 		if score > bestScore {
 			bestScore = score

@@ -7456,3 +7456,27 @@ fails it today continues to fail it identically after this phase ships.
 
 **Not yet built**: the heading-path extraction utility (0b), the tiered ranking function itself, the
 challenger-env wiring. **STEP 1 does not begin until this checkpoint is reviewed.**
+
+## Phase 3 — AMENDMENT recorded before wiring, STEP 1 authorised (2026-09-07)
+
+Per Dave's DIRECTIVE ("Phase 3 proceeds to STEP 1 with the criterion amended on paper").
+
+**AMENDMENT, recorded here before any code exists — per the DIRECTIVE's own invariant that amendments
+happen on paper where they are cheapest**: `isc-china-1` is EXPECTED-UNRESOLVED under this phase's
+deterministic mechanism. STEP 0's own paper-check (above) already found neither tier discriminates
+for this case, and that a BROADER version of the section-scope tier would have actively regressed it
+(the "Scale" trap) — this was designed out deliberately, not chased case-by-case. `isc-china-1`
+remains OPEN, and is now explicitly reassigned: it is FIRST on the ledger for the future
+scored-attribution/fine-tune-verifier bake-off (a challenger this phase's own STEP 0 already named as
+the correct next step if the deterministic ceiling proves too low — `24RETR-P4`'s adopted-decisions
+framing), not a target this phase's own mechanism is expected to close.
+
+**Ship case, re-stated for STEP 2/3 with the amendment folded in**: `sdr-3`-class section-scope
+resolution, `isa1994-4` (correct chunk OR correct refusal — not required to newly certify if the
+honest outcome is refusal), FalseRefused improvements on the wrong-candidate class, and the pruning
+latency delta. `isc-china-1` is reported under its own expected-fail registration (below), not folded
+into the pass/fail bar the other cases carry.
+
+**Third `isa1994-4` near-duplicate added to the attribution case file** (`eval/goldset/attribution/
+cases.json`) — Security Service Act 1989's own near-identical qualification clause, found during
+STEP 0's real-store verification, not in the original filing.

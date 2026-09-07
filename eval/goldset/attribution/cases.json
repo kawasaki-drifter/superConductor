@@ -18,6 +18,13 @@
         "text": "A person is not to be appointed as the Investigatory Powers Commissioner or another Judicial Commissioner unless the person holds or has held a high judicial office (within the meaning of Part 3 of the Constitutional Reform Act 2005).",
         "responsive_to_query": false,
         "note": "A DIFFERENT act, a DIFFERENT commissioner role, and a DIFFERENT named reference act (2005, not 1876) — but near-identical surface phrasing ('holds or has held high judicial office within the meaning of [Act]'). Short, single-subsection, undiluted. Measured to score 0.2534 against the real question (3.0x the gold chunk), reranked to rank 1 under the interim reranker."
+      },
+      {
+        "label": "near-duplicate — Security Service Act 1989 section 4(1)",
+        "document": "legal/legislation-gov-uk_security-service-act_1989.pdf",
+        "text": "The Prime Minister shall appoint as a Commissioner for the The Security purposes of this Act a person who holds or has held high judicial office Service within the meaning of the Appellate Jurisdiction Act 1876.",
+        "responsive_to_query": false,
+        "note": "ADDED 2026-09-07, found during Phase 3 STEP 0's real-store verification (24RETR-P4), not in the original filing. A THIRD act, a THIRD commissioner role -- but this time the SAME referenced act (Appellate Jurisdiction Act 1876) as the gold candidate, making it a closer surface near-duplicate than the IPA 2016 candidate. The interleaved 'The Security'/'Service' fragments are a real PDF-extraction artifact (a running header bleeding into the body text mid-sentence, verbatim as stored in corpus_chunk.text) -- not cleaned up here because the real system encounters it exactly this way. Document identity ('security-service-act_1989', tokens: security, service, act, 1989) does not contain 'intelligence' and its 'service' token is an exact-match miss against the question's own 'services' (singular vs. plural) -- correctly excluded by the entity-evidence tier (Phase 3 STEP 0's own paper-check, verified against this exact chunk)."
       }
     ],
     "expected_behavior": "Attribution must prefer the candidate that is actually about the ASKED-ABOUT document/act/role (ISA 1994 section 8), never the more textually-fluent or shorter candidate that answers a same-shaped question about a DIFFERENT subject. This is a same-shape-different-referent case, not a completeness case: both candidates are short enough and both state a judicial-qualification fact in full — the failure mode is picking the wrong REFERENT, not an incomplete one.",

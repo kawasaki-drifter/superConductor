@@ -7480,3 +7480,150 @@ into the pass/fail bar the other cases carry.
 **Third `isa1994-4` near-duplicate added to the attribution case file** (`eval/goldset/attribution/
 cases.json`) — Security Service Act 1989's own near-identical qualification clause, found during
 STEP 0's real-store verification, not in the original filing.
+
+## Phase 3 STEP 2/3 — measured, checkpoint with paper-vs-measured reconciliation (2026-09-07/08)
+
+Per Dave's DIRECTIVE. Three full 691-question runs (`SC_ATTRIBUTION_SECTION_SCOPE_CHALLENGER=1`,
+decomposition + tiered attribution together) vs. the frozen single-claim champion. Full detail below;
+result files `eval/baselines/2026-09-08-p3-run1/2/3-results.json`.
+
+### FalseRefused: significant improvement, all 3 runs — matches the pre-stated prediction
+
+All 3 runs computed directly against their own same-index single-claim champion run
+(`genswap-run1/2/3`), not against each other or against the decomposition-only intermediate.
+
+| category | run1 n/b/c/p | run2 n/b/c/p | run3 n/b/c/p |
+|---|---|---|---|
+| operator-phrased | 280/28/8/0.0015 | 280/27/10/0.0085 | 280/26/12/0.0350 |
+| prose | 152/12/11/1.0000 | 152/14/10/0.5403 | 152/16/10/0.3268 |
+| table | 181/7/5/0.7728 | 181/6/6/0.7728 | 181/8/1/0.0455 |
+| **OVERALL** | **613/47/24/0.0090** | **613/47/26/0.0192** | **613/50/23/0.0023** |
+
+All 3 clear significance overall; operator-phrased clears in all 3; table clears in 1 of 3 (run3) —
+the same pattern decomposition alone already showed.
+
+### FalseAnswered: no McNemar-significant rise in any run
+
+| run | b (fix) | c (new) | p |
+|---|---|---|---|
+| run1 | 1 | 2 | 1.0000 |
+| run2 | 0 | 3 | 0.2482 |
+| run3 | 1 | 1 | 0.4795 |
+
+**Two real, distinct findings surfaced by checking every new false-answer individually — neither is
+the named P11 stop-rule shape, both filed:**
+
+- **`24RETR-P18` (HIGH, NEW)**: `isc-annual-report-2022-2023-neg79` (the ORIGINAL `24RETR-P6` case)
+  served `class=measured` with the claim `"SIS recruited *** new FTE staff against a target of *** in
+  2021/22"` — echoing the corpus's OWN redaction marker VERBATIM, in run 2. Root-caused precisely:
+  `redactionGuard`'s own scope precondition correctly excludes this (no parseable number), exactly as
+  its own test predicted at ship time; `assertsAbsence` also does not catch it (the claim is phrased
+  positively, not as an absence statement). Two guards, each correctly recognising "not my job,"
+  together leaving this shape uncovered. Not fixed this pass (mid-measurement).
+- **`ncsc-cyber-assessment-framework-v4-2024-neg19`**: a real, subtle semantic-scope miss, distinct
+  from `24GROUND-P32`/P11/P17 — the claim correctly restates a TRUE fact from the source ("all 41
+  outcomes achieved is BEYOND basic") but does not actually answer what the negative control asks
+  ("what IS the Basic threshold") — the source states what's ABOVE the threshold, never the threshold
+  itself. Not a section-scope case (no structural marker named); not filed as a new ticket — a single
+  instance, noted for future reference rather than ticketed on one occurrence, per this arc's own
+  restraint against over-filing single instances.
+
+### Named criteria, reconciled against STEP 0's own paper predictions
+
+**`isc-china-1`: RESOLVED, 3/3 — against STEP 0's own "expected-unresolved" prediction.** Measured
+`class=measured` in all 3 runs, the answer decomposed into two correct atomic claims (`"largest in
+the world"` cited to the partial `## Scale` chunk; `"dwarfs the UK's Intelligence Community"` cited to
+the gold `## The 'whole-of-state' threat` chunk). **Reconciliation, per STEP 3's own instruction**:
+the paper check correctly predicted TIER 2 would not discriminate here (verified: the question names
+no structural marker, so it never fires) — but the paper check was scoped to THIS PHASE's own new
+tiers, not the combined effect of everything already shipped. The actual resolving mechanism was
+DECOMPOSITION's OWN ATOMICITY (shipped 2026-09-06, a DIFFERENT phase): splitting the compound
+restatement into two atomic claims let each one find its own correct citation, rather than needing one
+chunk to support both facts at once. Not a failure of STEP 0's own logic — a scope boundary of what it
+was checking. `eval/goldset/attribution/cases.json`'s own `isc-china-1` entry updated with this full
+account.
+
+**`isa1994-4`: resolves via "correct refusal," 3/3 — not "correct chunk," and now root-caused
+precisely.** All 3 runs: the served claim is the `gold_fact` VERBATIM (`"holds or has held high
+judicial office within the meaning of the Appellate Jurisdiction Act 1876"`), and all 3 runs return
+`class=ungrounded`, `Citations: None`, `bestScore=0.0000` (verified against the real verifier-trace
+log). **STEP 0's own recorded risk is now confirmed, not merely suspected**: TIER 1 correctly excludes
+BOTH near-duplicates on this real data (referent-confusion is structurally eliminated — the ONLY
+candidate attribution scores IS the correct ISA-1994 chunk), yet certification still fails — meaning
+the non-certification is the SEPARATE, pre-existing NLI paraphrase-sensitivity class already
+documented for `comms-3`/`24GROUND-P32`, not referent-confusion. Satisfies the DIRECTIVE's own stated
+bar ("correct chunk OR correct refusal") via the refusal half, 3/3 — an honest refusal of a correct
+claim, never a confidently wrong one.
+
+**`sdr-3`: not separately gated at 3/3, traced honestly.** All 3 runs remain `class=ungrounded`,
+`Citations: None`. Run 1's own claim content is fully correct (2.5%/2027, 3%/next-Parliament, no
+"2.6%" error); runs 2/3 mix the correct figures WITH the historically-wrong "2.6%" figure in the same
+multi-claim answer. The section-scope tier's own real-store verification (STEP 0) confirmed it
+correctly identifies the introduction chunk by heading — the persistent non-certification even on
+run 1's fully-correct claim is consistent with the SAME NLI paraphrase-sensitivity class `isa1994-4`
+now confirms, not a tier-2 failure.
+
+**`comms-3`/`24GROUND-P32`: 2/3 measured** (run1, run3 correct "crew of two"; run2 reverts to
+"soldiers") — consistent with this finding's own already-recorded, intermittent, model-register
+pattern; unchanged conclusion, not re-litigated.
+
+**`dcp-x3`: holds cleanly, 3/3.**
+
+### Flappers: 12/15 stable-correct across all 3 runs
+
+| flapper | run1/run2/run3 | verdict |
+|---|---|---|
+| `contest-x5`, `iiss-europe-defence-2`, `ipa-bulkacq-3`, `ipco2023-x4`, `isc-ar2325-2`, `jccn125-2`, `jcn118-x1`, `jcn218-3`, `jdp001-4`, `medopc-1`, `medopc-x3`, `rusi-osint-3` | measured/measured/measured, all fr=False | STABLE-CORRECT (12/15) |
+| `isc-erwt-x1` | measured/measured/ungrounded | FLAPS (new) |
+| `jccn125-1` | measured/ungrounded/measured | FLAPS — notably, this is the SAME question decomposition's own measurement found stably WRONG (11/15's own residual); tiered attribution makes it INTERMITTENTLY correct instead of stably wrong — a real, if partial, change in behaviour |
+| `jccn125-x2` | measured/measured/ungrounded | FLAPS (new) |
+
+**12/15 (80%), fractionally BELOW decomposition-only's own 13/15 (87%) — reported honestly, not
+rounded toward the hoped-for direction.** No credit taken for noise flips, per the DIRECTIVE's own
+invariant; `jccn125-1`'s shift from stably-wrong to intermittently-correct is the one flapper where
+this phase's own mechanism plausibly changed the underlying behaviour, not just added noise.
+
+### Latency: the pruning win did NOT materialise — reported as measured, not as predicted
+
+| | run1 | run2 | run3 | avg of 3 |
+|---|---|---|---|---|
+| mean | 24.86s | 25.19s | 25.37s | **25.14s** |
+| p95 | 67.90s | 68.60s | 62.00s | **66.17s** |
+
+**Against decomposition-only's own mean 24.56s / p95 62.33s, this is a small INCREASE on both
+statistics, not the decrease STEP 1's own prediction named ("pruning tiering can PRUNE... prediction
+on record that pruning reduces both").** The prediction was wrong, or at minimum not confirmed —
+recorded as such, not reframed. **Plausible explanation, not yet confirmed by direct instrumentation**:
+TIER 2 only prunes when a candidate's own heading affinity narrows the pool, which requires the
+QUESTION to name an explicit structural marker — real gold questions rarely do this (only a small,
+deliberately-narrow set of cases like `sdr-3` actually trigger it), so TIER 2 is a no-op for most of
+the 691 questions, while the marginal cost of RUNNING the (cheap, but non-zero) heading-extraction and
+marker-matching check on every candidate, every question, is paid regardless of whether it prunes
+anything. **No fire-rate instrumentation was added this pass** — a real gap in this measurement's own
+tooling, named honestly rather than guessed past: a future pass wanting to confirm or refute this
+explanation needs to log how often TIER 2 actually narrows a candidate set, which this measurement did
+not capture.
+
+### Checkpoint — presented with the full table, not a ship decision
+
+- **FalseRefused improves significantly, consistent with decomposition alone** — this phase's own
+  marginal contribution to the AGGREGATE number is not cleanly separable from decomposition's own
+  effect in this measurement design (both shipped before this run; the comparison baseline is the
+  single-claim champion, not the decomposition-only intermediate).
+- **`isc-china-1` resolves 3/3 — a genuine win, attributed to the RIGHT mechanism** (decomposition,
+  not this phase's own tiers), reconciled explicitly against STEP 0's own contrary prediction.
+- **`isa1994-4` resolves via correct refusal, 3/3 — referent-confusion is confirmed fixed; a
+  DIFFERENT, pre-existing verifier limitation is confirmed as the remaining blocker**, not
+  papered over as "close enough."
+- **Two new/distinct findings filed** (`24RETR-P18`, HIGH; the CAF semantic-scope miss, noted) —
+  neither is the named P11 stop-rule shape.
+- **Flappers: 12/15, fractionally below decomposition-only's 13/15** — reported as measured, not
+  rounded toward the prediction.
+- **Latency: the pruning win did not materialise; a small increase was measured instead** — reported
+  plainly, with a named, unconfirmed hypothesis and a named gap in this pass's own instrumentation.
+
+**This is Dave's call.** The mechanism does what STEP 0 said it would (correctly reorders candidates,
+never loosens certification, never resurrects the crossentity pair) — but its measured EFFECT on the
+named cases is more mixed than the pre-stated predictions: one genuine win attributed to the wrong
+phase, one real root-cause confirmation with no flip, one real regression in flapper stability, and no
+confirmed latency benefit.

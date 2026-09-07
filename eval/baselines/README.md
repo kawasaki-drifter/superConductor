@@ -2397,3 +2397,34 @@ generator's own phrasing variance: before, "does not give" phrasing wrongly cert
 1 of 3 calls; after, 2 of 4 calls used that phrasing and both correctly `ungrounded`). 15 plausible
 sibling verbs enumerated in `OPEN-FINDINGS.md`'s `24RETR-P17` row, none fixed — the entityGuard lesson:
 audit the class, fix only the measured member.
+
+## 2026-09-07/08 — Phase 3 STEP 2/3: tiered attribution measured, checkpoint
+
+Per Dave's DIRECTIVE ("Phase 3 execution: claim-aware, question-aware attribution"). Full detail:
+`TASKS.md`'s own STEP 2/3 section. Result files: `eval/baselines/2026-09-08-p3-run1/2/3-results.json`.
+
+**Three full runs vs. the frozen single-claim champion:**
+
+| metric | result |
+|---|---|
+| FalseRefused (McNemar, all 3 runs) | p=0.0090, 0.0192, 0.0023 — significant, every run |
+| FalseAnswered (McNemar, all 3 runs) | p=1.0000, 0.2482, 0.4795 — no significant rise; two new, distinct, non-P11 findings filed (`24RETR-P18`, HIGH; a CAF semantic-scope miss, noted) |
+| `isc-china-1` | RESOLVED 3/3 — against STEP 0's own "expected-unresolved" prediction, reconciled: decomposition's OWN atomicity resolved it, not this phase's tiers, which correctly never fired |
+| `isa1994-4` | resolves via "correct refusal" 3/3 — referent-confusion confirmed FIXED; a separate, pre-existing NLI paraphrase-sensitivity limit confirmed as the remaining blocker |
+| `sdr-3` | not separately gated; content correct in run 1, still uncertified all 3 runs — same paraphrase-sensitivity pattern |
+| `comms-3` | 2/3 (unchanged, intermittent `24GROUND-P32` pattern) |
+| `dcp-x3` | holds cleanly, 3/3 |
+| Flappers | 12/15 stable-correct — fractionally BELOW decomposition-only's own 13/15, reported honestly, not rounded toward the prediction |
+| Latency | mean 25.14s / p95 66.17s (avg of 3) — a small INCREASE over decomposition-only's 24.56s/62.33s; the predicted pruning win did NOT materialise, reported as measured |
+
+**`24RETR-P18` (HIGH, filed)**: the ORIGINAL `24RETR-P6` redaction case now measured serving a claim
+that echoes the corpus's own `***` marker VERBATIM as `class=measured` — the exact second half P6's
+own filing named and the redaction-guard fix never covered (it requires a parseable number; `"***"`
+isn't one). Root-caused precisely: two guards, each correctly recognising this shape as "not my job,"
+together leave it uncovered.
+
+**Checkpoint, not a ship decision.** The mechanism behaves exactly as STEP 0 designed (correctly
+reorders candidates, never loosens certification, never resurrects the crossentity pair) — but its
+measured effect on the specific named cases is more mixed than the pre-stated predictions: one
+genuine win attributed to the wrong phase, one real root-cause confirmation with no flip, a small
+flapper regression, and no confirmed latency benefit.

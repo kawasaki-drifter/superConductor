@@ -2428,3 +2428,39 @@ reorders candidates, never loosens certification, never resurrects the crossenti
 measured effect on the specific named cases is more mixed than the pre-stated predictions: one
 genuine win attributed to the wrong phase, one real root-cause confirmation with no flip, a small
 flapper regression, and no confirmed latency benefit.
+
+## 2026-09-08 — STEP 1/3: fire-rate + flip attribution measured, verdict DOES NOT SHIP
+
+Per Dave's DIRECTIVE ("attribute the improvement, fix P18, then the ship decision"). Full detail and
+the STEP 3 ship-decision writeup: `TASKS.md`'s own section. `24RETR-P18` shipped independently in
+`d64435c68` (HIGH, does not queue behind this decision) — see `OPEN-FINDINGS.md`, now `FIXED`, for its
+own before/after (116-question redaction-dense subset, FalseAnswered 12.5%→6.2%, no false-positive
+regression). That commit also landed the permanent, score-neutral fire-rate/flip trace line this
+section's own numbers come from.
+
+**The stored `p3-run1/2/3` logs carry zero `attribution-tier-trace` lines** (the instrumentation
+didn't exist when they were made) — 1a/1b required a fresh replay, not a re-read. `questionSectionMarker`
+is pure and deterministic, so the section tier's own opportunity to fire is computable without any LLM
+call: **85 of 691** questions name a structural marker at all; the other 606 are provably inert.
+
+| | count | of 94 marker-question claims |
+|---|---|---|
+| `tier2_fired=true` | 9 | 9.6% |
+| `changed=true` (tier2 actually decided the winner) | **1** | **1.1%** |
+
+**Flip partition** (FalseRefused improvement, `genswap-runN`→`p3-runN`, 92 distinct pooled questions —
+higher than the McNemar table's own `n=613` per-category `b` cells of 47/47/50; an unresolved
+denominator discrepancy, flagged not chased, immaterial to the verdict): only 11 of the 92 even name a
+marker; replayed live, 10 never fired tier2, 1 fired without changing the outcome (`contest-3`), 1
+timed out un-replayed (`ncsc-caf-x3`, immaterial either way).
+
+**Mechanism-caused: 0 of 92. Unexplained: ≥90 of 92.** Per the DIRECTIVE's own 1c bar ("mostly
+unexplained → the phase does NOT ship on this evidence"): **`SC_ATTRIBUTION_SECTION_SCOPE_CHALLENGER`
+stays OFF the shipped default.** The mechanism is correct when it fires (`sdr-3`'s "2.6%" claim: tier2
+excludes a wrong-section footnote exactly as STEP 0 designed) — it simply isn't what earned the
+measured FalseRefused gain, which the checkpoint above's own comparison design (vs. the single-claim
+champion, not vs. decomposition-only) had no way to separate from decomposition's own effect. Credit
+belongs to decomposition. Honest scope, not generalised: a real, narrow, structural-marker-only
+mechanism reaching 85/691 questions, correct on what it reaches, that reaches almost none of what this
+phase measured. Flapper/latency numbers from the checkpoint above stand unrevised — consistent with a
+mechanism contributing ~0 of the gain.

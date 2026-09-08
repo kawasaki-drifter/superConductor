@@ -7627,3 +7627,103 @@ never loosens certification, never resurrects the crossentity pair) — but its 
 named cases is more mixed than the pre-stated predictions: one genuine win attributed to the wrong
 phase, one real root-cause confirmation with no flip, one real regression in flapper stability, and no
 confirmed latency benefit.
+
+## `24RETR-P4` "attribute the improvement, fix P18, then the ship decision" — STEP 1/3 measured, verdict: DOES NOT SHIP (2026-09-08)
+
+Per Dave's DIRECTIVE. STEP 2 (P18 fix, `24RETR-P18`) shipped independently in `d64435c68` per its own
+instruction ("a HIGH serving live does not queue behind a ship decision") — see `OPEN-FINDINGS.md`'s
+own row, now `FIXED`, for the full before/after (116-question redaction-dense subset, FalseAnswered
+12.5%→6.2%, the pinned case confirmed flipping `measured`→`ungrounded`, no false-positive regression).
+That commit also landed STEP 1's own permanent, score-neutral fire-rate/flip trace line in
+`attributeByArgmax` — this section is what that instrumentation, plus one fresh replay pass, measured.
+
+### Why a fresh measurement was required, not a re-read of stored data
+
+The already-committed `2026-09-08-p3-run1/2/3-results.json` logs carry **zero**
+`attribution-tier-trace` lines — the instrumentation did not exist when those runs were made, so 1a/1b
+could not be derived retrospectively. `questionSectionMarker` is a pure, deterministic function of the
+question text alone, so the section tier's own *opportunity* to fire is computable without any new
+LLM call: **85 of 691** gold questions name a structural marker at all; the other 606 are provably
+inert (the code gates `tier2Fired` on `markerOK`), which is also the exact denominator for the real
+fire-rate measurement below, not merely a bound.
+
+### 1a — real fire rate: rare, and rarely decisive even when it fires
+
+Replayed the live "after" binary (`d64435c68`, tier2 ON, decomposition ON) over exactly those 85
+marker-naming questions (94 claims post-decomposition) against a freshly-ingested full corpus:
+
+| | count | of 94 claims |
+|---|---|---|
+| `tier2_fired=true` (pool actually narrowed) | 9 | 9.6% |
+| `changed=true` (untiered argmax would have picked differently) | **1** | **1.1%** |
+
+The one real fire-and-change: `sdr-3`'s "2.6%" claim — tier2 correctly excludes a wrong-section
+footnote, exactly the mechanism STEP 0 designed. It is not among the flip questions below (`sdr-3`
+never certified in either arm, per the STEP 2/3 checkpoint above) — the mechanism works as designed,
+on a question that happens not to be one of the ones that flipped.
+
+### 1b — flip partition: mechanism-caused ≈ 0, unexplained ≈ all of it
+
+FalseRefused improvement flips (`genswap-runN` refused → `p3-runN` correct, same question id,
+computed directly from the committed result JSONs, no new run needed for the list itself): **52 /
+52 / 54** per run, **92 distinct** pooled. (Honest, unresolved discrepancy, flagged not chased: this
+is higher than the McNemar table's own per-category `b` cells above, 47/47/50 — the McNemar table's
+`n=613` excludes some category subset the flip script's `n=691` does not; the exact filter was not
+re-derived this pass, and does not change the verdict below since the intersection was computed
+directly against the specific flipped ids either way.)
+
+Of the 92 pooled flip questions, only **11** even name a structural marker — the other 81 are
+structurally unexplainable by tier2 (`tier2Fired` cannot be true if `markerOK` is false; nothing to
+replay). Replaying those 11 live:
+
+| outcome | n |
+|---|---|
+| tier2 never fired (no candidate heading matched) | 10 |
+| tier2 fired, no change (`contest-3`) | 1 |
+| replay timed out, no data (`ncsc-caf-x3`) | 1 |
+
+**Mechanism-caused: 0 of 92. Unexplained: at minimum 90 of 92** (10 no-fire + 81 not-even-eligible;
+`contest-3` fired but did not change the outcome so it is not mechanism-caused either;
+`ncsc-caf-x3` un-replayed, immaterial to the verdict either way). The measured FalseRefused
+improvement this phase's own checkpoint reported is real, but essentially none of it is attributable
+to the section-scope tier — it is decomposition's own atomicity effect (already the STEP 3 checkpoint
+above's own suspicion for `isc-china-1`) and/or ordinary generator variance between runs, not this
+phase's own mechanism.
+
+### 1c — verdict
+
+Per the DIRECTIVE's own stated bar: *"Improvement mostly in the unexplained partition → the phase does
+NOT ship on this evidence; report and stop for adjudication."* 90+/92 unexplained is squarely that
+case. **`SC_ATTRIBUTION_SECTION_SCOPE_CHALLENGER` stays OFF the shipped default — the section-scope
+tier does not ship this pass.**
+
+### STEP 3 — ship decision
+
+**Does not ship, per 1c.** Reconciled against the whole phase's own record:
+
+- The mechanism is CORRECT when it fires (`sdr-3`, STEP 0's own paper-checked design; zero
+  certification-threshold changes; zero crossentity resurrection) — this is not a defect in what
+  tier2 does when active.
+- It is simply **not what earned the measured FalseRefused improvement**: 9.6% fire rate, 1.1%
+  decisive-fire rate, 0/92 measured flip attribution. The gain this phase's own checkpoint reported
+  was mis-attributed by the measurement design that produced it (single-claim-champion baseline,
+  conflating decomposition and this phase in one comparison) — STEP 1 was run specifically to correct
+  that, and it has: credit belongs to decomposition, not this phase.
+- **Honest scope, recorded rather than generalised**: the section tier's real behaviour is a rare,
+  narrow, structural-marker-only mechanism (85/691 questions even eligible) that is provably correct
+  on the cases it reaches but reaches almost none of the cases this phase set out to fix. This is not
+  "the mechanism failed" — it is "the mechanism is real but the wrong-sized tool for the measured
+  problem," a genuinely different conclusion from either "ship" or "broken."
+- `24RETR-P18` ships regardless, per its own HIGH-does-not-queue instruction — already live in
+  `d64435c68`.
+- Flapper/latency numbers from the STEP 2/3 checkpoint above stand unrevised (12/15, no confirmed
+  latency benefit) — consistent with, not contradicted by, this verdict: a mechanism contributing
+  ~0 of the measured gain would be expected to leave flappers and latency essentially where
+  decomposition alone put them.
+
+**Queued, not decided here**: whether section-scope attribution is worth a REDESIGN against a wider
+target (more than 85/691 eligible questions) or should be retired as a dead branch is Dave's call, not
+executed speculatively per this arc's own standing discipline against chasing a mechanism case-by-case.
+Raw replay data, logs, and the fresh 116-question/85-question corpus builds this pass used are at
+`/tmp/p4-eval/` (not committed — reproducible from the same worktree/ingest recipe as the original P6
+before/after, `scripts/ingest.sh` against `/Users/dave/code/ai-root/corpus`).

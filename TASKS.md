@@ -7666,34 +7666,44 @@ on a question that happens not to be one of the ones that flipped.
 
 FalseRefused improvement flips (`genswap-runN` refused → `p3-runN` correct, same question id,
 computed directly from the committed result JSONs, no new run needed for the list itself): **52 /
-52 / 54** per run, **92 distinct** pooled. (Honest, unresolved discrepancy, flagged not chased: this
-is higher than the McNemar table's own per-category `b` cells above, 47/47/50 — the McNemar table's
-`n=613` excludes some category subset the flip script's `n=691` does not; the exact filter was not
-re-derived this pass, and does not change the verdict below since the intersection was computed
-directly against the specific flipped ids either way.)
+52 / 54** per run, **92 distinct** pooled, RAW — before applying this arc's own two standing McNemar
+exclusion filters (`mcnemar_analysis.py`: a question with no `gold_fact` is excluded from `n`
+entirely; a chronic flapper, the named `FLAPPERS` set, is excluded from `b`/`c` and reported
+separately, per the "no credit for noise flips" invariant). **Denominator reconciled (STEP 2 of this
+DIRECTIVE): applying both filters to this SAME raw flip data reproduces the checkpoint's own `b` cells
+EXACTLY — 47/47/50 — closing the discrepancy with no remainder.** The correctly-filtered pooled count
+is **85** distinct (not 92); the 7-question gap from the raw pool is entirely chronic flappers pooled
+across runs (0 questions were excluded for a missing `gold_fact` — every flip in this set happens to
+have one).
 
-Of the 92 pooled flip questions, only **11** even name a structural marker — the other 81 are
-structurally unexplainable by tier2 (`tier2Fired` cannot be true if `markerOK` is false; nothing to
-replay). Replaying those 11 live:
+Of the 85 (correctly filtered) pooled flip questions, **9** name a structural marker — not 11: two of
+the original raw-11 intersection, `isc-erwt-x1` and `jccn125-2`, are themselves chronic flappers and
+are excluded from a signal-attribution claim by the same convention. The other 76 are structurally
+unexplainable by tier2 (`tier2Fired` cannot be true if `markerOK` is false; nothing to replay).
+Replaying the 9 live:
 
 | outcome | n |
 |---|---|
-| tier2 never fired (no candidate heading matched) | 10 |
+| tier2 never fired (no candidate heading matched) | 7 |
 | tier2 fired, no change (`contest-3`) | 1 |
 | replay timed out, no data (`ncsc-caf-x3`) | 1 |
 
-**Mechanism-caused: 0 of 92. Unexplained: at minimum 90 of 92** (10 no-fire + 81 not-even-eligible;
+(Corrects the original report's "10 never fired" — a bookkeeping slip that had not yet removed the two
+flapper questions from the raw-11 set; 7 is the right count once they are.)
+
+**Mechanism-caused: 0 of 85. Unexplained: at minimum 83 of 85** (7 no-fire + 76 not-even-eligible;
 `contest-3` fired but did not change the outcome so it is not mechanism-caused either;
-`ncsc-caf-x3` un-replayed, immaterial to the verdict either way). The measured FalseRefused
-improvement this phase's own checkpoint reported is real, but essentially none of it is attributable
-to the section-scope tier — it is decomposition's own atomicity effect (already the STEP 3 checkpoint
-above's own suspicion for `isc-china-1`) and/or ordinary generator variance between runs, not this
-phase's own mechanism.
+`ncsc-caf-x3` un-replayed, immaterial to the verdict either way). 83/85 = 97.6%, essentially identical
+to the pre-correction 90/92 = 97.8% — the reconciliation changes the exact counts but not the
+conclusion. The measured FalseRefused improvement this phase's own checkpoint reported is real, but
+essentially none of it is attributable to the section-scope tier — it is decomposition's own atomicity
+effect (already the STEP 3 checkpoint above's own suspicion for `isc-china-1`) and/or ordinary
+generator variance between runs, not this phase's own mechanism.
 
 ### 1c — verdict
 
 Per the DIRECTIVE's own stated bar: *"Improvement mostly in the unexplained partition → the phase does
-NOT ship on this evidence; report and stop for adjudication."* 90+/92 unexplained is squarely that
+NOT ship on this evidence; report and stop for adjudication."* 97.6% unexplained is squarely that
 case. **`SC_ATTRIBUTION_SECTION_SCOPE_CHALLENGER` stays OFF the shipped default — the section-scope
 tier does not ship this pass.**
 
@@ -7705,7 +7715,8 @@ tier does not ship this pass.**
   certification-threshold changes; zero crossentity resurrection) — this is not a defect in what
   tier2 does when active.
 - It is simply **not what earned the measured FalseRefused improvement**: 9.6% fire rate, 1.1%
-  decisive-fire rate, 0/92 measured flip attribution. The gain this phase's own checkpoint reported
+  decisive-fire rate, 0/85 measured flip attribution (reconciled denominator, STEP 2). The gain this
+  phase's own checkpoint reported
   was mis-attributed by the measurement design that produced it (single-claim-champion baseline,
   conflating decomposition and this phase in one comparison) — STEP 1 was run specifically to correct
   that, and it has: credit belongs to decomposition, not this phase.
@@ -7727,3 +7738,39 @@ executed speculatively per this arc's own standing discipline against chasing a 
 Raw replay data, logs, and the fresh 116-question/85-question corpus builds this pass used are at
 `/tmp/p4-eval/` (not committed — reproducible from the same worktree/ingest recipe as the original P6
 before/after, `scripts/ingest.sh` against `/Users/dave/code/ai-root/corpus`).
+
+## `24RETR-P4` close-out DIRECTIVE — Phase 3 parked, arc re-baseline (2026-09-08)
+
+Per Dave's DIRECTIVE ("Phase 3 close-out and arc re-baseline"). Full writeup and the corrected
+fire-rate/flip tables: `eval/baselines/README.md`'s own section (mirrors this one, STEP 2's
+denominator correction applied there too — 85 pooled flips, 9 marker-intersecting, 0 mechanism-caused,
+unchanged from the numbers just above once corrected).
+
+**STEP 1 close-out**: section-scope attribution is PARKED, not deleted — code, 16 unit tests, and the
+permanent tier-trace instrumentation all stay shipped and disabled
+(`SC_ATTRIBUTION_SECTION_SCOPE_CHALLENGER` unset). Its future is the scored-attribution bake-off ledger
+(Phase 3 STEP 0's own named future work), alongside the entity-significance floor — not a
+deterministic-tier redesign executed speculatively.
+
+**The stale-baseline lesson, now a standing rule**: this phase's own comparison baseline
+(`genswap-runN`, the single-claim champion) had gone stale by the time it was actually measured against
+— decomposition shipped as the new default BEFORE Phase 3's tiers did, so the true current champion at
+measurement time was decomposition-only, not the single-claim champion. The comparison design measured
+the COMBINED decomposition+tier2 effect against a two-phases-old floor, which is what let tier2's
+absence of real contribution hide inside a real, significant, correctly-measured aggregate number for
+an entire checkpoint. **Rule: every future measurement states its baseline commit + config explicitly,
+and that baseline is the current shipped champion, verified at launch — not whatever baseline file was
+current when the phase was SCOPED.** See `eval/baselines/README.md`'s own fuller statement of this
+rule for the full mechanism.
+
+**STEP 3 (canonical champion re-baseline)**: launched separately — full 691-question re-baseline of the
+current shipped champion (gpt-oss + `ask-decompose` + v1.1 entity guard + premise gate + redaction
+guard including the P18 claim-side fix + P17 absence markers + incumbent verifier + RRF-only
+retrieval), two runs to characterise the noise floor plus one canonical run, per-category metrics,
+flapper list re-derived, latency mean/p95 — committed as the baseline every future measurement names,
+closing this correctness arc's own bookkeeping. Result recorded in its own section below once measured.
+
+**Queued (no action, per the DIRECTIVE)**: `24GROUND-P32` fine-tune verifier (owns `comms-3`, `neg56`,
+the `isa1994-4`/`sdr-3` paraphrase-sensitivity class — the largest remaining FalseRefused driver);
+scored attribution bake-off (section-scope, entity-significance floor); fast-mode characterisation;
+the hardening arc (store-lock HIGH at its head); deployment to operator zero.

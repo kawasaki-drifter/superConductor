@@ -2448,13 +2448,19 @@ call: **85 of 691** questions name a structural marker at all; the other 606 are
 | `tier2_fired=true` | 9 | 9.6% |
 | `changed=true` (tier2 actually decided the winner) | **1** | **1.1%** |
 
-**Flip partition** (FalseRefused improvement, `genswap-runN`→`p3-runN`, 92 distinct pooled questions —
-higher than the McNemar table's own `n=613` per-category `b` cells of 47/47/50; an unresolved
-denominator discrepancy, flagged not chased, immaterial to the verdict): only 11 of the 92 even name a
-marker; replayed live, 10 never fired tier2, 1 fired without changing the outcome (`contest-3`), 1
-timed out un-replayed (`ncsc-caf-x3`, immaterial either way).
+**Flip partition** (FalseRefused improvement, `genswap-runN`→`p3-runN`, 92 distinct pooled questions
+RAW — before applying this arc's own two standing McNemar exclusion filters, `mcnemar_analysis.py`:
+no-`gold_fact` questions excluded from `n`; the named `FLAPPERS` set excluded from `b`/`c`, reported
+separately). **Denominator reconciled (STEP 2, `24RETR-P4` close-out DIRECTIVE): both filters applied
+to this same raw data reproduce the checkpoint's own `b` cells exactly, 47/47/50 — no remainder.**
+Correctly-filtered pooled count is **85**, not 92 (the 7-question gap is entirely chronic flappers). Of
+those 85, **9** name a marker — not 11 (two of the raw-11, `isc-erwt-x1`/`jccn125-2`, are themselves
+flappers); replayed live: 7 never fired tier2 (corrects the original "10" — a bookkeeping slip that had
+not yet dropped the two flapper questions), 1 fired without changing the outcome (`contest-3`), 1 timed
+out un-replayed (`ncsc-caf-x3`, immaterial either way).
 
-**Mechanism-caused: 0 of 92. Unexplained: ≥90 of 92.** Per the DIRECTIVE's own 1c bar ("mostly
+**Mechanism-caused: 0 of 85. Unexplained: ≥83 of 85 (97.6%, essentially unchanged from the
+pre-reconciliation 97.8%).** Per the DIRECTIVE's own 1c bar ("mostly
 unexplained → the phase does NOT ship on this evidence"): **`SC_ATTRIBUTION_SECTION_SCOPE_CHALLENGER`
 stays OFF the shipped default.** The mechanism is correct when it fires (`sdr-3`'s "2.6%" claim: tier2
 excludes a wrong-section footnote exactly as STEP 0 designed) — it simply isn't what earned the
@@ -2464,3 +2470,26 @@ belongs to decomposition. Honest scope, not generalised: a real, narrow, structu
 mechanism reaching 85/691 questions, correct on what it reaches, that reaches almost none of what this
 phase measured. Flapper/latency numbers from the checkpoint above stand unrevised — consistent with a
 mechanism contributing ~0 of the gain.
+
+**Parked, not deleted.** `attribution_section_scope.go`, its 16 unit tests, and the permanent
+fire-rate/flip trace line in `attributeByArgmax` all stay in the tree exactly as shipped in `d64435c68`
+— correct code, disabled by an unset challenger env var, not ripped out. Its future is the **scored-
+attribution bake-off ledger** (first named at Phase 3 STEP 0: "if the deterministic ceiling proves too
+low, a scored attribution model is a FUTURE bake-off under all standing rules, not a mid-phase
+addition") — section-scope joins that ledger alongside the entity-significance floor as a candidate
+FEATURE for a future scored model to learn from, rather than a deterministic tier hand-tuned case by
+case for wider reach. Not executed speculatively; Dave's call when that bake-off opens.
+
+**Standing rule, recorded from this phase's own root cause (`24RETR-P4` close-out DIRECTIVE, STEP 1):
+every future measurement states its baseline commit + config explicitly, and that baseline is the
+CURRENT shipped champion, verified at launch — never an older commit that predates other,
+already-shipped changes.** This phase's own checkpoint compared `p3-runN` against `genswap-runN` (the
+single-claim champion, pre-decomposition) because that was the standing baseline file *at the time
+Phase 3 STEP 0 was scoped* — but decomposition shipped, as its own default, BEFORE Phase 3's tiers did.
+By the time Phase 3 STEP 2 actually ran, the true current champion was decomposition-only, not the
+single-claim champion — the comparison baseline had gone stale between scoping and measuring, and nothing
+in the measurement's own design re-verified it. The result was not wrong, but it measured the wrong
+QUANTITY: the combined decomposition+tier2 effect against a two-phases-old floor, not tier2's own
+marginal effect against the floor that was actually current. STEP 1 of this same close-out DIRECTIVE
+is the fix for THIS instance; the rule above is what stops the next one — a baseline is only "the
+baseline" while it is still what is actually shipped.

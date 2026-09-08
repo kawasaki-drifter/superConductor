@@ -117,6 +117,21 @@ func (e *verbEngine) attribute(ctx context.Context, model agent.Model, proposed 
 			logVerifierTrace(c.Text, id, score, string(envelope.Ungrounded)+"-absence-capped")
 			continue
 		}
+		// 24RETR-P18 (2026-09-07/08): the claim-side half of the redaction defence. `redactionGuard`
+		// (api/grounding/support.go, shipped 2026-09-06 as `24RETR-P6`) checks the SENTENCE for a
+		// redaction marker only when the CLAIM asserts a parseable number — a claim that instead
+		// ECHOES the marker verbatim ("SIS recruited *** new FTE staff...") asserts no number
+		// `extractQuantities` can find, so that guard's own scope precondition correctly excludes it,
+		// and `assertsAbsence` (above) does not catch it either — the claim is phrased as a direct,
+		// positive statement, not one of `absenceMarkers`' self-referential absence phrasings. Measured
+		// shipping `class=measured` (Phase 3 STEP 2's own checkpoint) before this closed it. Same
+		// posture as `assertsAbsence`: a precondition on WHICH claims may even reach the upgrade,
+		// checked on the claim's own text alone, independent of which chunk argmax found.
+		if grounding.ClaimEchoesRedactionMarker(c.Text) {
+			c.Citations = nil
+			logVerifierTrace(c.Text, id, score, string(envelope.Ungrounded)+"-redaction-echoed")
+			continue
+		}
 		// Phase 2b (24RETR-P4): the question-relevance gate. A claim can entail its winning chunk
 		// perfectly and still answer the WRONG SLICE of what was asked — `premise-mismatch`, `neg56`'s
 		// own seed case: "27 arrested SINCE proscription" genuinely entails a real chunk, but the
@@ -352,22 +367,53 @@ func attributeByArgmax(admitted []knowledge.Chunk, claim, question string) (stri
 	// question names no structural marker, no candidate's heading parses, or no candidate matches —
 	// see attribution_section_scope.go's own doc comment for why this is deliberately narrow (STEP
 	// 0's own paper-check found a broader version would have regressed isc-china-1).
+	sectionScopeOn := os.Getenv("SC_ATTRIBUTION_SECTION_SCOPE_CHALLENGER") != ""
 	scored := entityFiltered
-	if os.Getenv("SC_ATTRIBUTION_SECTION_SCOPE_CHALLENGER") != "" {
+	marker, markerOK := questionSectionMarker(question)
+	if sectionScopeOn {
 		scored = sectionScopeFilter(entityFiltered, question)
 	}
 	// TIER 3 (verifier score) is the pre-existing argmax below, unchanged — the certification
 	// threshold this phase never moves.
-	bestID := ""
-	bestScore := 0.0
-	for _, c := range scored {
-		bt := backingTextOf(c)
-		score, _ := scoreOf(bt.Primary, bt.Fallback, claim)
-		if score > bestScore {
-			bestScore = score
-			bestID = c.ID
+	bestID, bestScore := scoreCandidates(scored, claim, scoreOf)
+
+	// FIRE-RATE + FLIP INSTRUMENTATION (24RETR-P4 "attribute the improvement" directive, 2026-09-08) —
+	// score-neutral, permanent: this log line changes no decision, only reports one. tier2Fired is
+	// true iff section-scope actually narrowed the pool for THIS claim (the DIRECTIVE's own "how
+	// often did the tier change the selected chunk" question starts from "did it narrow anything at
+	// all"). untieredBestID is what argmax WOULD have picked over the full entity-filtered set,
+	// computed by additionally scoring ONLY the candidates tier2 EXCLUDED (entityFiltered minus
+	// scored) — the common case (most real questions name no structural marker) pays zero extra
+	// entailment calls, keeping the pruning behaviour's own cost profile unchanged for the traffic
+	// that dominates. Comparing tiered vs. untiered on the SAME claim, SAME candidate set, SAME call
+	// is what isolates tier2's own causal contribution from decomposition/generator variance — a flip
+	// found by diffing two SEPARATE runs cannot make this distinction; this can, because both numbers
+	// come from one invocation.
+	tier2Fired := sectionScopeOn && markerOK && len(scored) < len(entityFiltered)
+	untieredBestID, changed := bestID, false
+	if tier2Fired {
+		kept := make(map[string]bool, len(scored))
+		for _, c := range scored {
+			kept[c.ID] = true
+		}
+		excluded := make([]knowledge.Chunk, 0, len(entityFiltered)-len(scored))
+		for _, c := range entityFiltered {
+			if !kept[c.ID] {
+				excluded = append(excluded, c)
+			}
+		}
+		excludedBestID, excludedBestScore := scoreCandidates(excluded, claim, scoreOf)
+		if excludedBestScore > bestScore {
+			untieredBestID = excludedBestID
+			changed = true
+		} else if excludedBestID != "" && bestID == "" {
+			changed = true // neither cleared threshold, but the untiered argmax would name a candidate this run's certified answer doesn't
 		}
 	}
+	log.Printf("scd: attribution-tier-trace question_marker=%q admitted=%d entity_filtered=%d "+
+		"tier2_fired=%v tier2_pool=%d tiered_best=%s untiered_best=%s changed=%v",
+		marker.word, len(admitted), len(entityFiltered), tier2Fired, len(scored), bestID, untieredBestID, changed)
+
 	if bestScore >= grounding.CalibratedThreshold {
 		return bestID, bestScore, true
 	}
@@ -375,6 +421,22 @@ func attributeByArgmax(admitted []knowledge.Chunk, claim, question string) (stri
 	// a refusal — 24RETR-P4 Phase 1 Step 1 logs it so a refused claim's trace line says how close the
 	// nearest admitted chunk came, not just that nothing won.
 	return "", bestScore, false
+}
+
+// scoreCandidates is the argmax loop itself, factored out so the fire-rate/flip instrumentation above
+// can run it a second time — ONLY when tier2 fired — over the candidates tier2 excluded, without
+// duplicating the loop body or its own tie-breaking rule (first candidate to strictly exceed the
+// running best wins, matching attributeByArgmax's own pre-existing behaviour byte for byte).
+func scoreCandidates(candidates []knowledge.Chunk, claim string, scoreOf func(string, string, string) (float64, bool)) (bestID string, bestScore float64) {
+	for _, c := range candidates {
+		bt := backingTextOf(c)
+		score, _ := scoreOf(bt.Primary, bt.Fallback, claim)
+		if score > bestScore {
+			bestScore = score
+			bestID = c.ID
+		}
+	}
+	return bestID, bestScore
 }
 
 // The VETO — "does the chunk actually back this claim" — lives in api/grounding.ChunkBacksClaim /

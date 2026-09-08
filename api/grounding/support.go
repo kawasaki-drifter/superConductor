@@ -769,6 +769,22 @@ func redactionGuard(sentence, claim string) bool {
 	return !redactionMarkerRe.MatchString(sentence)
 }
 
+// ClaimEchoesRedactionMarker reports whether claim ITSELF contains a redaction placeholder
+// (`redactionMarkerRe`, the same standalone-`***`-token shape `redactionGuard` checks the SENTENCE
+// for) — 24RETR-P18 (filed 2026-09-07/08): `redactionGuard`'s own scope precondition
+// (`extractQuantities(claim)` non-empty) correctly excludes a claim that ECHOES the marker verbatim
+// rather than inventing a number ("SIS recruited *** new FTE staff...") — `"***"` is not a parseable
+// digit sequence, so there is no figure for `redactionGuard` to check the sentence against. That
+// claim shape was measured shipping `class=measured` (Phase 3 STEP 2's own checkpoint,
+// `eval/baselines/README.md`) — this is the second, claim-side check that closes it, reusing
+// `redactionMarkerRe` rather than a second copy of the pattern (the `entityGuard` lesson: one
+// definition, two call sites, not two definitions that can drift). Exported so `cmd/scd/attribute.go`
+// can apply it to the claim's own text, the same posture `ExtractQuestionEntityWords`/
+// `ExtractEntityWords` already take for entity extraction reused across the package boundary.
+func ClaimEchoesRedactionMarker(claim string) bool {
+	return redactionMarkerRe.MatchString(claim)
+}
+
 // normalizeGroundingSpaces maps every Unicode White_Space-property rune to a plain ASCII space — the
 // same fix as eval/goldrun.go's normalizeSpaces (24RETR-P9/P16, 2026-09-06), applied here because
 // findClaimSpan is the ONE other exact-match-of-the-WHOLE-claim-text-against-corpus-text check in this

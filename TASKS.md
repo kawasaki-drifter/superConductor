@@ -7763,12 +7763,37 @@ and that baseline is the current shipped champion, verified at launch — not wh
 current when the phase was SCOPED.** See `eval/baselines/README.md`'s own fuller statement of this
 rule for the full mechanism.
 
-**STEP 3 (canonical champion re-baseline)**: launched separately — full 691-question re-baseline of the
-current shipped champion (gpt-oss + `ask-decompose` + v1.1 entity guard + premise gate + redaction
-guard including the P18 claim-side fix + P17 absence markers + incumbent verifier + RRF-only
-retrieval), two runs to characterise the noise floor plus one canonical run, per-category metrics,
-flapper list re-derived, latency mean/p95 — committed as the baseline every future measurement names,
-closing this correctness arc's own bookkeeping. Result recorded in its own section below once measured.
+**STEP 3 (canonical champion re-baseline) — measured 2026-09-09.** Full detail, per-category tables,
+and the continuity/noise-floor computations (independently recomputed against the committed result
+files, not just quoted): `eval/baselines/README.md`'s own section. Config verified clean (zero
+challenger env vars) directly against `verbs_prod.go`; binary built at `648c1047f`, confirmed
+byte-identical to `d64435c68` across every package this arc touches. Three full 691-question runs
+(`run2` crashed silently in <10s, an unreproduced transient — retried as `run2b` with confirmed-boot
+verification, completed cleanly). Result files: `eval/baselines/2026-09-09-champion-baseline-run1/
+run2b/run3-results.json`.
+
+| | run1 | run2b | run3 (canonical) | avg of 3 |
+|---|---|---|---|---|
+| FalseRefused overall (n=613) | 73.7% | 73.7% | **73.9%** | 73.8% |
+| FalseAnswered overall | 3.8% | 6.4% | **5.1%** | 5.1% |
+| latency mean/p95 | 24.42/62.62s | 24.32/66.20s | 24.42/57.73s | 24.39/62.18s |
+
+Noise floor (run1 vs run2b, recomputed directly): FalseRefused McNemar n=613 b=14 c=12, **p=0.8445** —
+clean. **Continuity, computed directly from the already-committed history**: `genswap-run1` (pre-
+decomposition) 78.1%, `decomp-run1` 73.9%, `p3-run1` (decomposition+tier2) 73.6% — this fresh
+champion's 73.7–73.9% sits almost exactly on the decomposition-only/p3 numbers, exactly what STEP 1's
+own "tier2 contributed ~0" verdict predicts, and rules out a first, wrong assumption (made mid-pass,
+checked against this file's own history, and rejected) that historical FalseRefused sat in the
+20–30% range.
+
+Flapper list re-derived, independently recomputed: 12 of the standing 16-name list stable-correct
+(including `neg56`'s own stable `ungrounded`), 4 still flap (`iiss-europe-defence-2`, `ipco2023-x4`,
+`isc-erwt-x1`, `jccn125-1`) — the same standing pattern since the decomposition phase, not a new
+regression.
+
+**This is now THE canonical baseline** — `648c1047f`, clean-env champion, 73.9%/5.1% (run 3). Every
+future measurement in this arc names its own baseline commit + config (the standing rule above) and
+defaults to this one until a future commit earns a new one the same way.
 
 **Queued (no action, per the DIRECTIVE)**: `24GROUND-P32` fine-tune verifier (owns `comms-3`, `neg56`,
 the `isa1994-4`/`sdr-3` paraphrase-sensitivity class — the largest remaining FalseRefused driver);

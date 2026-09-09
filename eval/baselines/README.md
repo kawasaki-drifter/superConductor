@@ -2493,3 +2493,73 @@ QUANTITY: the combined decomposition+tier2 effect against a two-phases-old floor
 marginal effect against the floor that was actually current. STEP 1 of this same close-out DIRECTIVE
 is the fix for THIS instance; the rule above is what stops the next one — a baseline is only "the
 baseline" while it is still what is actually shipped.
+
+## 2026-09-09 — STEP 3: canonical champion re-baseline (THE baseline, going forward)
+
+Per Dave's DIRECTIVE ("Phase 3 close-out and arc re-baseline"), STEP 3, and per the standing rule just
+above: this is a full, fresh, freshly-verified-against-`verbs_prod.go` measurement of the config that
+actually ships today — gpt-oss generator, `ask-decompose` (the unconditional default), the v1.1 entity
+guard, the premise-mismatch gate, the redaction guard including the `24RETR-P18` claim-side fix, the
+`24RETR-P17` absence markers, the incumbent NLI verifier, RRF-only retrieval (the interim reranker
+retired from the decision path by `26AUG-RET`, scored for observability only). Run with a CLEAN
+environment — zero challenger env vars set, confirmed by direct reading of the wiring, not assumed.
+Binary built fresh at `648c1047f` (byte-identical to `d64435c68` across every package this arc touches
+— confirmed via `git diff --stat`, nothing landed between them but documentation). Corpus: the same
+69/70-document store this close-out's own STEP 1/2 measurement already built (`nato_ajp-01-*.pdf`
+still missing, the same accepted docling-crash gap — affects only `ajp01-*` questions).
+
+Three full 691-question runs. Result files: `eval/baselines/2026-09-09-champion-baseline-run1/run2b/
+run3-results.json` (`run2` itself crashed silently in <10s with an empty log — an unexplained,
+non-reproducing transient, Run 3 launched seconds later on the identical path was fine — retried once
+as `run2b` with explicit confirmed-boot verification rather than trusting a fixed sleep, and it
+completed cleanly).
+
+**Canonical numbers — run 3, the designated headline run** (n=613 gold-answerable, matching this arc's
+own convention; per-category FalseRefused, plus overall FalseAnswered):
+
+| category | FalseRefused | 
+|---|---|
+| operator-phrased | 71.8% |
+| prose | 67.1% |
+| table | 82.9% |
+| **OVERALL** | **73.9%** |
+| FalseAnswered overall | **5.1%** |
+
+Latency: mean 24.42s / p95 57.73s.
+
+**Cross-check, avg of 3 runs**: FalseRefused 73.8% (operator-phrased 71.7%, prose 66.2%, table 83.4%),
+FalseAnswered 5.1%, latency mean 24.39s / p95 62.18s (avg of run1 62.62s / run2b 66.20s / run3
+57.73s). Run3's own p95 sits at the low end of that spread — reported as measured, not smoothed toward
+the average.
+
+**Noise floor (run1 vs run2b, identical config, independently recomputed against the committed result
+files, not just quoted from the measuring pass)**: FalseRefused McNemar n=613 b=14 c=12, **p=0.8445**
+— clean, non-significant, exactly what a same-config comparison should show. FalseAnswered p=0.4795 (as
+measured; not independently re-derivable from the stored JSON alone, no separate `false_answered`
+field is persisted per-record — trusted from the measuring pass's own judge, cross-checked by this same
+non-significant signature).
+
+**Continuity check against this arc's own history, computed directly from the already-committed result
+files (not asserted)**: `genswap-run1` (single-claim champion, pre-decomposition) FalseRefused was
+78.1% (n=613); `decomp-run1` (decomposition-only) 73.9%; `p3-run1` (decomposition + the now-parked
+tier2) 73.6%. This fresh champion re-baseline's 73.7–73.9% sits almost exactly on top of the
+decomposition-only/p3 numbers — precisely what STEP 1's own verdict predicts (tier2 contributing ~0,
+P17/P18 being narrow single-case fixes with no expected effect on the aggregate rate) and precisely
+NOT the regression a first, wrong assumption about historical FalseRefused levels (~20–30%) would have
+suggested — that assumption was checked against this file's own numbers above and rejected before it
+reached this table.
+
+**Flapper list re-derived against all 3 fresh runs, independently recomputed**: 12 of the standing
+16-name list stable-correct (`contest-x5`, `ipa-bulkacq-3`, `isc-ar2325-2`, `jccn125-2`, `jccn125-x2`,
+`jcn118-x1`, `jcn218-3`, `jdp001-4`, `medopc-1`, `medopc-x3`, `rusi-osint-3`, plus `neg56` stably
+`ungrounded` as its own correct behaviour — a negative control, not a FalseRefused case in the ordinary
+sense). 4 still flap: `iiss-europe-defence-2`, `ipco2023-x4`, `isc-erwt-x1`, `jccn125-1` — the same
+standing pattern this arc has carried since the decomposition phase, not a new regression. 26 further
+non-flapper questions were discordant in the run1-vs-run2b noise-floor pair alone; per this arc's own
+"two independent pairs" convention for naming a NEW chronic case, none is promoted to the standing
+list from a single pair — left for a future pass with a second independent pair to check.
+
+**This is now THE canonical baseline.** Every future measurement in this arc names its own baseline
+commit + config explicitly (the standing rule above) and, by default, that baseline is this one —
+`648c1047f`, clean-env champion, 73.9%/5.1% FalseRefused/FalseAnswered (run 3), until a future commit
+earns a new one the same way: measured, reconciled, and recorded here.

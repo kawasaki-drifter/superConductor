@@ -107,6 +107,23 @@ curl -s -X POST http://127.0.0.1:<port>/v1/provision/ingest \
 (Port from `run/address`.) This is the 69-document, 261MB corpus `PREFLIGHT-5A.md` §6 confirmed
 readable. **This is the step the SE-custody note below is about — read it before running this.**
 
+**Ingest semantics against the already-populated "default" store, confirmed from the code (STEP 5a
+residual pass, read-only): this is a whole-store REPLACE, not append or per-document upsert — the
+window does not need a separate wipe step.** Every ingest builds an entirely fresh corpus database at a
+unique path (`s.newStagePath()`, `cmd/scd/provision_ingest.go:467-469`) from `corpus_dir` alone —
+`ingestion/ingest.py`'s own `main` takes exactly `<corpus_dir> <store_path>` (`ingestion/ingest.py:2-3,
+632-637`), no third "existing store" argument, and `ingestion/corpus.py`'s `write()` (`:145`, plain
+`INSERT INTO corpus_chunk`/`corpus_fts`/`corpus_embedding`/`corpus_chunk_source`, no `ON CONFLICT`/
+upsert clause, `:166-192`) only ever runs against that brand-new file — the currently-served store is
+never read, referenced, or written to during the ingest itself. On success the served store is swapped
+to the new file via one atomic pointer store (`s.reopenStore(stagePath)` /
+`s.store.Store(newStore)`, `:360,372`), and the SUPERSEDED prior corpus is explicitly destroyed, not
+kept or merged (`s.prevStagePath.Swap` then `knowledge.ShredCorpusFile(*prev)`, `:397-408`). Because BM25
+(`corpus_fts`) and the dense embeddings (`corpus_embedding`) are both written into the SAME fresh file
+by the SAME `write()` call before that one atomic swap, there is no window in which one index reflects
+the new corpus and the other still reflects the old — index coherence is structural, not merely
+observed.
+
 **Rollback trigger**: an ingest failure partway through is exactly STEP 3's own named exposure (no
 checkpoint exists yet) — a failed/interrupted ingest here means starting step 7 over from empty, not a
 partial-recovery option. If it fails repeatedly, stop and fall back to the **re-ingest fallback**

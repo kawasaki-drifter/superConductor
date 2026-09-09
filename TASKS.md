@@ -6109,7 +6109,75 @@ regression test for exactly that failure mode, and it must keep rejecting after 
 
 ---
 
-## NOT STARTED — Single-instance store lock (HIGH, next hardening arc)
+## LANDED 2026-09-09 — Single-instance store lock (HIGH, hardening arc STEP 1)
+
+Per Dave's DIRECTIVE ("Hardening arc: close the product-side residuals, then deploy to operator
+zero"), STEP 1 — the critical-path item, first and alone. Origin: `24RETR-P5` (CLOSED 2026-08-31 —
+this ticket is one of its two open product-side residuals, cross-referenced from that finding's
+closure in `OPEN-FINDINGS.md`).
+
+**Implementation**: `services/knowledge/storelock.go` (`//go:build unix`) — `flock(2)`,
+`LOCK_EX|LOCK_NB`, on `storePath + ".lock"` (a separate file from `store.db` itself, never
+contending with SQLite's own locking). Non-blocking by design — a second instance fails in
+microseconds, never waits. The holder's own pid is written into the lock file so a failing second
+process can name who holds it in its refusal. Wired into `cmd/scd/main.go` immediately after
+`storePath` is computed, before either the sealed-store or cold-store open branch — a second `scd`
+can never reach far enough to open the store, let alone write to it. On contention: a distinct log
+line naming the holder pid, and `os.Exit(exitStoreLocked)` (`4`, defined in `cmd/scd/shutdown.go`
+next to the pre-existing `exitSealFailed = 3`, same "a supervisor needs to tell this apart from an
+ordinary crash" rationale). On success: `defer func() { _ = storeLock.Release() }()` is registered
+BEFORE any other store-touching defer this function registers — Go defers run LIFO, so registering
+first guarantees Release() runs LAST, after the seal (or the plain Close) has already completed,
+satisfying 1a's own requirement verbatim ("held through sealing, released only after the seal
+completes"). Five unit tests: contention fails loud and names the holder pid; the acquire is
+non-blocking under real contention (not just documented as such); release-then-reacquire works;
+a simulated crash (fd closed without calling Release, the same event a SIGKILL produces) does not
+deadlock a fresh acquire; the lock file's own pid content is verified correct.
+
+**Drilled, not just tested (1b) — a background fork ran all three, against bare `scd` processes on
+scratch stores, real app never touched:**
+
+- **(i) concurrent instances — PASS.** Instance A boots and serves; instance B, launched against
+  the same store while A is up, exits `4` and logs `REFUSING TO BOOT — store "runA/store.db" is
+  already open by process pid 89285 ... This process is exiting 4 rather than proceeding`. A
+  confirmed completely unaffected (`/v1/status` 200 before and after, zero mention of B in A's own
+  log).
+- **(ii) deliberate reproduction of the historical P5 race — INCONCLUSIVE on the empirical
+  overlap, reported honestly rather than smoothed over.** The drill could not provision a REAL
+  sealed mission with real content in its environment (an unrelated ingest-pipeline rejection, not
+  chased down — out of this drill's own scope), so it could not reproduce a multi-second reseal
+  window to race against. For an EMPTY mission, measured at microsecond precision: `SIGTERM`-to-
+  fully-exited (seal + lock release) completes in under 1ms, and a relaunch racing 179-291µs behind
+  the signal acquired the lock successfully in 15/15 trials — i.e. A had already fully released
+  every time, which is expected (an empty 65KB store reseals near-instantly) and is not itself
+  evidence of a bug (`flock` is kernel-atomic; two processes cannot simultaneously hold `LOCK_EX`,
+  so B's success is proof A had already released, not that overlap occurred without protection).
+  **What actually backs the long-window property is not empirical timing but two STATIC
+  guarantees, verified by direct reading, not assumed:** `flock`'s refusal holds for exactly as
+  long as the first fd stays open, regardless of duration (drill (i) confirms the refusal fires
+  correctly under real, sustained contention); and `main.go`'s defer-registration order is a Go
+  language guarantee, not a timing race — Release() CANNOT run before the seal-close defer returns,
+  whether the seal takes 300µs or 15s. **Recorded as the honest state of this drill**: the specific
+  historical timing window was not independently reproduced live: the mechanism's correctness under
+  that window rests on the static guarantees above plus drill (i)'s live confirmation of sustained
+  contention, not on a fourth, long-duration empirical trial. A future pass wanting that trial needs
+  a working synthetic-corpus ingest path in a scratch environment, which this drill found broken and
+  did not fix (unrelated to the lock).
+- **(iii) crash-kill (SIGKILL) then relaunch — PASS, 3/3 trials.** Each trial: boot A, confirm
+  ready, `kill -9`, confirm A gone from `ps`, immediately relaunch B. All three: B became ready
+  promptly (`address`/`token` files present), no deadlock, no stale-lock refusal, no manual cleanup
+  — flock's kernel-held lock releases automatically when the holder's descriptors close for ANY
+  reason, including `SIGKILL`, exactly as designed.
+
+**This closes the "corruption requires two processes, which the system forbids" gap** for every
+case actually drilled (concurrent instances, crash-then-relaunch) and rests on verified static
+guarantees, not empirical timing luck, for the specific historical multi-second-window shape.
+CGO_ENABLED=1 go build ./...: clean. Real `flock` semantics confirmed via drill, not assumed from
+the man page.
+
+---
+
+## SUPERSEDED BY THE ABOVE — original finding text, kept for the record
 
 **Status: scheduled, next hardening arc. Not started.** Origin: `24RETR-P5` (CLOSED 2026-08-31 —
 this ticket is one of its two open product-side residuals, cross-referenced from that finding's
@@ -6147,7 +6215,25 @@ must not itself become a race with the RAM-scratch mount/unmount sequence it's m
 
 ---
 
-## NOT STARTED — `register()`'s unconditional `restartSuperd()` (MEDIUM, next hardening arc)
+## LANDED 2026-09-09 — `register()`'s unconditional `restartSuperd()` (MEDIUM, hardening arc STEP 2)
+
+Per Dave's DIRECTIVE, STEP 2, landed behind STEP 1. `Anchors.swift`'s `register()` now probes
+`run/store.db.lock` (the exact file Step 1's `AcquireStoreLock` uses) via a non-blocking `flock`
+before calling `restartSuperd()`: held → poll (never a fixed sleep) up to 20s (margin over the
+measured 5-15s window) before proceeding; free (the common case — no instance up, or one already
+exited) → proceed immediately, unchanged latency. Verified via a real `xcodebuild ... -configuration
+Release` → `** BUILD SUCCEEDED **`. **Not yet drilled at the full-app level** — that drill needs the
+real installed app relaunching against a real mission through actual `launchd`/`superd`, which
+carries the same risk this repo's `CLAUDE.md` warns about most sharply (the 15-corpus-losing-
+restarts precedent); rather than rehearsing that separately, the plan is to exercise this path for
+real as part of STEP 5's own deployment, which already relaunches the real app under careful,
+deliberate control. Does not implement the "skip if nothing changed" half of "check-state-then-wait-
+or-skip" — only the wait half, which is what STEP 2's own drill criterion ("no second spawn, no kill
+of a sealing process") actually requires; noted as a known simplification, not silently assumed done.
+
+---
+
+## SUPERSEDED BY THE ABOVE — original finding text, kept for the record
 
 **Status: scheduled, next hardening arc. Not started.** Origin: `24RETR-P5`'s second open
 product-side residual (cross-referenced from that finding's closure).

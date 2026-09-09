@@ -14,6 +14,17 @@ import (
 // the first; restarting the second into the same full volume repeats the shutdown that just failed.
 const exitSealFailed = 3
 
+// exitStoreLocked is what a second `scd` against an already-open store exits with (hardening arc
+// STEP 1, the single-instance store lock — OPEN-FINDINGS "single-instance store lock", HIGH).
+//
+// ⚠️ NOT 1, for the same reason exitSealFailed is not 1: this IS a boot refusal (the store was never
+// opened, nothing served), so log.Fatalf's ordinary exit 1 would even be defensible — but a
+// supervisor that cannot tell "lock contention against a live sibling" apart from "this box's boot
+// sequence is broken" has no way to know retrying is futile rather than merely unlucky. A DISTINCT
+// code lets whatever reaps this process (superd, an operator's own shell) recognise the specific
+// shape and choose not to hot-loop a restart against a store another process is legitimately serving.
+const exitStoreLocked = 4
+
 // shutdownVerdict is what this process learned at its own shutdown, and it exists because there was nowhere
 // for that to go: `cmd/scd/main.go` closed the sealed store as `defer func() { _ = sealed.Close() }()`, so
 // every sentence 24SPILL-P24, -P25, -P27, -P28, -P36 and -P37 spent six rounds composing — joined at the

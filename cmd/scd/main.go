@@ -683,6 +683,35 @@ func main() {
 	// why a sealed mission gets no command rather than one that cannot work).
 	recordRepairStore := ""
 	storePath := filepath.Join(*runDir, "store.db")
+
+	// THE SINGLE-INSTANCE STORE LOCK (hardening arc STEP 1, the open HIGH; 24RETR-P5's own corruption
+	// trace, this repo's CLAUDE.md). Acquired BEFORE either store-open branch below and BEFORE any
+	// write to storePath — a second `scd` against the same store must never reach far enough to open
+	// it, let alone write to it. LOCK_NB: a second instance fails LOUD AND IMMEDIATELY, never waits.
+	//
+	// The defer is registered HERE, before any other defer this function will register that touches
+	// the store (the sealed-store Close/seal below, or the plain store.Close in the COLD branch) — Go
+	// defers run LIFO, so registering first is what guarantees this one runs LAST: the lock is held
+	// through the entire seal, released only once the seal (or the plain Close) has already run,
+	// exactly as 1a requires ("held through sealing, released only after the seal completes").
+	storeLock, lockErr := knowledge.AcquireStoreLock(storePath)
+	if lockErr != nil {
+		var held *knowledge.StoreLockHeldError
+		if errors.As(lockErr, &held) && held.HolderPID != 0 {
+			log.Printf("scd: REFUSING TO BOOT — store %q is already open by process pid %d. Two "+
+				"processes writing the same store.db is the exact mechanism 24RETR-P5's corruption "+
+				"traced (bootout does not block until scd has actually exited; a relaunch inside that "+
+				"window used to spawn a second scd against the same store). This process is exiting "+
+				"%d rather than proceeding — it did NOT open the store, and the pid above is still "+
+				"serving it.", storePath, held.HolderPID, exitStoreLocked)
+		} else {
+			log.Printf("scd: REFUSING TO BOOT — could not acquire the exclusive lock on store %q: %v. "+
+				"This process is exiting %d rather than proceeding.", storePath, lockErr, exitStoreLocked)
+		}
+		os.Exit(exitStoreLocked)
+	}
+	defer func() { _ = storeLock.Release() }()
+
 	// SE custody is the shipped DEFAULT (24WIRE-P1 part 2): unless -se-custody was set explicitly, a
 	// signed bundle claiming the keychain entitlement gets Secure-Enclave custody and a dev binary gets
 	// the PBKDF2 interim. ClaimsKeychainEntitlement reads our OWN signing info — no keychain request, so

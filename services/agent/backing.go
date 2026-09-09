@@ -1,8 +1,6 @@
 package agent
 
 import (
-	"os"
-
 	"superconductor/api/envelope"
 	"superconductor/api/grounding"
 )
@@ -139,10 +137,15 @@ func (b backing) backs(id, claim string) (backed, usedFallback bool) {
 	// attributeByArgmax) does — the two are one shared veto, not two independent opinions, and a
 	// challenger evaluated one way by stage 1 and another way by stage 2 silently disagrees with
 	// itself (measured: 207 of 350 stage-1 `measured` certifications downgraded here on the first
-	// production run, before this branch existed). Same env var attributeByArgmax and activateEntail
-	// already check; unset in every existing configuration, so the line below is unchanged then.
+	// production run, before this branch existed).
+	//
+	// 24RETR-P7 (hardening arc STEP 4): this used to independently read SC_ENTAIL_CHALLENGER_BIN —
+	// the exact drift this comment already names, closed by SINGLE-sourcing rather than trusting two
+	// call sites to keep re-deriving the same env var identically forever. See
+	// grounding.ChallengerWholeChunkModeActive's own doc comment; unchanged behaviour when no
+	// challenger is configured (the default, every deployed configuration).
 	backsClaim := grounding.ChunkBacksClaimWithFallback
-	if os.Getenv("SC_ENTAIL_CHALLENGER_BIN") != "" {
+	if grounding.ChallengerWholeChunkModeActive() {
 		backsClaim = grounding.WholeChunkBacksClaimWithFallback
 	}
 	backed, usedFallback = backsClaim(bt.Primary, bt.Fallback, claim)

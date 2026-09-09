@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"unicode"
 	"unicode/utf8"
 )
@@ -60,6 +61,40 @@ var defaultVeto = NewLexicalVeto()
 // CalibratedThreshold and the deterministic numeric/contradiction guards. Called once at provisioning.
 func UseEntailer(e Entailer) {
 	defaultVeto = Veto{Entailer: e, Threshold: CalibratedThreshold}
+}
+
+// challengerWholeChunkMode is 24RETR-P7's single-sourced answer to "is a bake-off challenger's
+// whole-chunk (not per-sentence-decomposed) scoring pattern active" — hardening arc STEP 4.
+//
+// BEFORE THIS: cmd/scd/attribute.go's attributeByArgmax (stage 1, the certification decision) and
+// services/agent/backing.go's backs (stage 2, the citation-survival re-check) each independently read
+// os.Getenv("SC_ENTAIL_CHALLENGER_BIN") to decide the SAME thing. MEASURED, not hypothetical: an early
+// wiring pass patched stage 1 to the whole-chunk pattern but not stage 2, and the two stages silently
+// disagreed on 207 of 350 (59%) of stage 1's own `measured` certifications before the mismatch was
+// found by manual log review — no gate or test caught it, because nothing asserted the two stages
+// agree. Two independently-read config points can always diverge again the next time either site is
+// touched without the other being remembered; a THIRD reader (cmd/scd/main.go's activateEntail, which
+// decides whether the challenger entailer activates at all) makes the count of "places that must stay
+// in sync by hand" three, not two.
+//
+// SET EXACTLY ONCE, by activateEntail (cmd/scd/main.go) — the one place already documented as "the
+// ONE place that decision is made" for whether the challenger backend activates at all; this piggybacks
+// the whole-chunk-mode decision onto that SAME activation, rather than adding a fourth independent
+// reader. Both attributeByArgmax and backs now call ChallengerWholeChunkModeActive instead of reading
+// the environment themselves — a stage that forgets to check it fails to compile (the old os.Getenv
+// call site is gone, not merely superseded), not silently reads a stale default.
+var challengerWholeChunkMode atomic.Bool
+
+// SetChallengerWholeChunkMode is called by activateEntail, once, at boot, in the same branch that
+// decides SC_ENTAIL_CHALLENGER_BIN governs activation — see challengerWholeChunkMode's own doc comment.
+func SetChallengerWholeChunkMode(active bool) {
+	challengerWholeChunkMode.Store(active)
+}
+
+// ChallengerWholeChunkModeActive is the single-sourced read both stage-1 (attributeByArgmax) and
+// stage-2 (backs) must use instead of independently deriving the same fact.
+func ChallengerWholeChunkModeActive() bool {
+	return challengerWholeChunkMode.Load()
 }
 
 func ChunkBacksClaim(chunkText, claim string) bool {

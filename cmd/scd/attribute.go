@@ -325,11 +325,15 @@ func attributeByArgmax(admitted []knowledge.Chunk, claim, question string) (stri
 	// SINGLE call per (claim, chunk) — its own frozen definition, matching exactly how it was
 	// characterized and adjudicated in the offline bake-off — not through ChunkEntailmentScore's
 	// per-sentence decomposition, which is the incumbent's own strategy for a cheap-per-call native
-	// entailer and was never part of any candidate's measured, frozen definition. Gated on the SAME
-	// env var activateEntail() already checks to decide which entailer backend is installed — unset in
-	// every existing configuration, so the incumbent's own path below is completely unchanged when no
-	// challenger is configured.
-	wholeChunk := os.Getenv("SC_ENTAIL_CHALLENGER_BIN") != ""
+	// entailer and was never part of any candidate's measured, frozen definition.
+	//
+	// 24RETR-P7 (hardening arc STEP 4): this used to read SC_ENTAIL_CHALLENGER_BIN directly, and so did
+	// services/agent/backing.go's backs — two independent readers of the same fact, which measurably
+	// drifted (207/350, 59%, silent stage-1/stage-2 disagreement; see
+	// grounding.ChallengerWholeChunkModeActive's own doc comment). Both now read the single-sourced
+	// answer activateEntail (cmd/scd/main.go) records once, at boot, in the same branch that decides
+	// whether the challenger backend activates at all.
+	wholeChunk := grounding.ChallengerWholeChunkModeActive()
 	scoreOf := grounding.ChunkEntailmentScoreWithFallback
 	if wholeChunk {
 		scoreOf = grounding.WholeChunkEntailmentScoreWithFallback

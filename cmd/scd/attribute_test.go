@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"superconductor/api/envelope"
+	"superconductor/api/grounding"
 	"superconductor/services/knowledge"
 )
 
@@ -33,15 +34,21 @@ func TestAttributeByArgmax_PicksHighestScoringChunk(t *testing.T) {
 }
 
 func TestAttributeByArgmax_ChallengerModeUsesWholeChunkSingleCall(t *testing.T) {
-	// 24RETR-P4 Phase 1, 2026-09-03 unblock directive Step B1: SC_ENTAIL_CHALLENGER_BIN set (even to a
-	// value irrelevant to this test — attributeByArgmax only checks it's non-empty) must route through
+	// 24RETR-P4 Phase 1, 2026-09-03 unblock directive Step B1: challenger mode ON must route through
 	// WholeChunkEntailmentScoreWithFallback instead of ChunkEntailmentScoreWithFallback's per-sentence
 	// decomposition. The default lexical veto's Entails is byte-identical either way (sentenceBacksClaim
 	// on the whole string), so the observable difference this test can assert without a real Entailer
 	// swap is that argmax still correctly picks the entailing chunk under the challenger code path —
 	// proving the branch is reachable and doesn't break the ordinary case, not proving score parity
 	// against a different backend (that's the production-pattern latency check, run separately).
-	t.Setenv("SC_ENTAIL_CHALLENGER_BIN", "/does/not/need/to/exist/for/this/check")
+	//
+	// 24RETR-P7 (hardening arc STEP 4): this used to flip the branch via
+	// t.Setenv("SC_ENTAIL_CHALLENGER_BIN", ...) directly — the exact independent-reader pattern that
+	// caused the original 59% stage-1/stage-2 disagreement (see grounding.ChallengerWholeChunkModeActive's
+	// own doc comment). attributeByArgmax no longer reads that env var; it reads the single-sourced flag,
+	// set here the same way activateEntail (cmd/scd/main.go) sets it in production.
+	grounding.SetChallengerWholeChunkMode(true)
+	t.Cleanup(func() { grounding.SetChallengerWholeChunkMode(false) })
 	admitted := []knowledge.Chunk{
 		{ID: "aaaa", Text: "Valve B opens at 500 psi."},
 		{ID: "bbbb", Text: "Valve A opens at 300 psi."},
@@ -58,17 +65,17 @@ func TestAttributeByArgmax_ChallengerModeUsesWholeChunkSingleCall(t *testing.T) 
 	}
 }
 
-func TestAttributeByArgmax_ChallengerModeOff_UnsetEnvUsesDefaultPath(t *testing.T) {
-	// The inverse check: confirms the env var is read fresh per call (not cached at package init) and
-	// that leaving it unset reproduces the exact pre-existing behaviour — the whole point of gating this
+func TestAttributeByArgmax_ChallengerModeOff_UsesDefaultPath(t *testing.T) {
+	// The inverse check: confirms the flag is read fresh per call (not cached at package init) and that
+	// leaving it off reproduces the exact pre-existing behaviour — the whole point of gating this
 	// additively rather than replacing the default path outright.
-	t.Setenv("SC_ENTAIL_CHALLENGER_BIN", "")
+	grounding.SetChallengerWholeChunkMode(false)
 	admitted := []knowledge.Chunk{
 		{ID: "bbbb", Text: "Valve A opens at 300 psi."},
 	}
 	id, _, ok := attributeByArgmax(admitted, "Valve A opens at 300 psi.", "")
 	if !ok || id != "bbbb" {
-		t.Fatalf("expected the default (unset) path to still entail correctly, got id=%q ok=%v", id, ok)
+		t.Fatalf("expected the default (off) path to still entail correctly, got id=%q ok=%v", id, ok)
 	}
 }
 

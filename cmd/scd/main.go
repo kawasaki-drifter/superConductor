@@ -32,6 +32,7 @@ import (
 	"time"
 
 	"superconductor/api/envelope"
+	"superconductor/api/grounding"
 	"superconductor/api/wire"
 	"superconductor/core/artefact"
 	"superconductor/core/capability"
@@ -1260,6 +1261,12 @@ func activateEntail() {
 			log.Printf("scd: CHALLENGER entail activation failed (lexical fallback): %v", aerr)
 			return
 		}
+		// 24RETR-P7 (hardening arc STEP 4): this IS the single-sourcing site — the same branch that
+		// decided SC_ENTAIL_CHALLENGER_BIN governs activation also records the whole-chunk scoring
+		// pattern, once, for both attributeByArgmax and backs to read instead of each re-deriving it.
+		// See grounding.challengerWholeChunkMode's own doc comment for the measured cost of not doing
+		// this (207/350, 59%, silent stage-1/stage-2 disagreement).
+		grounding.SetChallengerWholeChunkMode(true)
 		log.Printf("scd: CHALLENGER entailment specialist active — pinned by SC_ENTAIL_CHALLENGER_* " +
 			"(24RETR-P4 Phase 1 measurement override, NOT the signed loadout, NOT SC_ENTAIL_*)")
 		return

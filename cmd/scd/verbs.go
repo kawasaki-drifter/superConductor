@@ -639,11 +639,15 @@ func backingOf(admitted []knowledge.Chunk) agent.Backing {
 // enclosing heading (a standalone paragraph is its own parent, ingest.py's own rule) — in which case Text
 // already equals what the parent would have said, Primary == Fallback, and
 // grounding.ChunkBacksClaimWithFallback never asks a second question.
+//
+// 24RETR-P8 (hardening arc STEP 4): this used to be the ONE place this logic lived, and nothing else
+// read it — a manual trace pass re-derived it via raw SQL against corpus_chunk.text alone and got it
+// wrong (see knowledge.ScoredTextOf's own doc comment for the measured cost). This is now a thin
+// wrapper over that single-sourced definition, kept here only to convert into agent.BackingText —
+// services/knowledge cannot import services/agent's type without a cycle neither package needs.
 func backingTextOf(c knowledge.Chunk) agent.BackingText {
-	if strings.TrimSpace(c.ParentText) != "" {
-		return agent.BackingText{Primary: c.ParentText, Fallback: c.Text}
-	}
-	return agent.BackingText{Primary: c.Text, Fallback: c.Text}
+	primary, fallback := knowledge.ScoredTextOf(c)
+	return agent.BackingText{Primary: primary, Fallback: fallback}
 }
 
 // storesByChunkID builds the id -> store map toWireClaims needs (self-knowledge corpus arc, step 3),

@@ -1,0 +1,56 @@
+{
+  "entries": [
+    {
+      "name": "reason-model",
+      "ollama_tag": "gpt-oss:20b",
+      "capability": "reason",
+      "tier": "T1",
+      "origin": "OpenAI",
+      "license": "Apache-2.0",
+      "digest": "17052f91a42e97930aa6e28a6c6c06a983e6a58dbb00434885a0cf5313e376f7",
+      "engine": "gguf",
+      "priority": 1,
+      "resident": false
+    }
+  ],
+  "entail": {
+    "bin": {
+      "path": "/opt/homebrew/var/sc-entail/scd-entail",
+      "sha256": "9a778efd9aeab920474ee8131ac7c617730b5606909380868b77a6a8ba87edcb"
+    },
+    "ort_lib": {
+      "path": "/opt/homebrew/var/sc-entail/libonnxruntime.1.29.0.dylib",
+      "sha256": "70568a2fdf7be410976244cc113276d0345c5e04835154fc7e447be5ecacc46b"
+    },
+    "model": {
+      "path": "/opt/homebrew/var/sc-entail/nli.onnx",
+      "sha256": "24810b03d645fe7d38b235c4c199105356df5bcbb136fdb3a0e1dfe6c17e989f"
+    },
+    "tokenizer": {
+      "path": "/opt/homebrew/var/sc-entail/tokenizer.json",
+      "sha256": "bb5368279be6e174f0ab2d1d69ca93c1729d6b1795782ed6ff7cad049a02d817"
+    }
+  },
+  "pdf_extraction": {
+    "path": "/opt/homebrew/var/sc-docling",
+    "manifest_sha256": "bef275955069c32edb5713cc35eec521e2e963b2a4dc22f0969f3e65c2f5415a"
+  },
+  "rerank": {
+    "bin": {
+      "path": "/opt/homebrew/var/sc-rerank/scd-rerank",
+      "sha256": "47f029fdda89d54df14fbb33946df7f75aec9ba2f9aa58fc812366c295df5032"
+    },
+    "ort_lib": {
+      "path": "/opt/homebrew/var/sc-rerank/libonnxruntime.1.29.0.dylib",
+      "sha256": "70568a2fdf7be410976244cc113276d0345c5e04835154fc7e447be5ecacc46b"
+    },
+    "model": {
+      "path": "/opt/homebrew/var/sc-rerank/rerank.onnx",
+      "sha256": "b2b8203573a4695bbd78012f85358670f2dc916c612183955dac748ee868e2db"
+    },
+    "tokenizer": {
+      "path": "/opt/homebrew/var/sc-rerank/tokenizer.json",
+      "sha256": "874b48dbc3ec9249ab7b5da746aeb46243b3083ddb9c304bfca91e5afe42c687"
+    }
+  }
+}

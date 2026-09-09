@@ -7799,3 +7799,70 @@ defaults to this one until a future commit earns a new one the same way.
 the `isa1994-4`/`sdr-3` paraphrase-sensitivity class — the largest remaining FalseRefused driver);
 scored attribution bake-off (section-scope, entity-significance floor); fast-mode characterisation;
 the hardening arc (store-lock HIGH at its head); deployment to operator zero.
+
+## Hardening arc DIRECTIVE — STEP 3 one-pager: sealed checkpoints (2026-09-09, CHECKPOINT, not built)
+
+Per Dave's own instruction ("Design first, one page, checkpoint to me before building"). No code in
+this section — STEP 3 does not proceed to implementation until this is reviewed.
+
+**The exposure, precisely.** A mission's working store lives ONLY on the RAM-backed scratch volume
+while live; the durable ciphertext on the real disk is written exactly once, at `SealedStore.Close()`
+— `Store.Close()` (fold WAL) → `SealedDB.Seal()` (encrypt + write) → `detachScratch()` → `key.destroy()`
+(`services/knowledge/sealed_open.go:602-627`). A crash, SIGKILL, or power loss at ANY point before the
+NEXT graceful shutdown loses everything since the store was created — not just the ~80-minute corpus
+ingest STEP 5b schedules, but every hour of subsequent live operation on top of it. There is no
+existing periodic mechanism; `seal_checkpoint.go`'s "record checkpoint" is a DIFFERENT thing (a
+tamper-evidence high-water mark taken WITHIN one seal event, not a recurring durability snapshot) — I
+read it fully before writing this, to avoid designing a duplicate.
+
+**Trigger: hybrid, not a single choice.** Checkpoint immediately after ingest completes (the ~80-minute
+event is the one this directive names, and checkpointing right after it costs nothing beyond what an
+unprotected mission already risks losing) PLUS a periodic backstop interval during ordinary live
+operation, because the store also accumulates a live audit/record trail during normal serving
+(`record_chain.go`) — smaller stakes than a lost ingest, but non-zero over a long dogfood session.
+Proposed interval: 15 minutes, or every N committed record appends, whichever comes first — not
+designed further here; the exact N is a tuning question for after a working mechanism exists, not a
+paper one.
+
+**The mechanism is NOT a bare reuse of `Seal()` — this is the real open question, not a detail.**
+`SealedDB.Seal()` reads `s.workPath` directly via `os.ReadFile` AFTER `Store.Close()` has folded the
+WAL into the main file — it assumes the connection is already closed, exactly the thing a live
+checkpoint cannot do (closing the connection mid-mission stops serving). A checkpoint needs a narrower,
+new operation: run a WAL checkpoint (`PRAGMA wal_checkpoint`) on the STILL-OPEN connection to fold
+writes into the main file without closing it, then read/certify/encrypt/write exactly as `Seal()`
+already does, skipping `detachScratch()` and `key.destroy()` entirely (the mission stays live). Whether
+the existing `certifySealedImage`/record-checkpoint-mark logic (`24SPILL-P25`'s own tamper-evidence)
+composes cleanly with a live WAL checkpoint rather than a post-close one is NOT verified — a short spike
+against the real SQLite build this repo already vendors, before committing to the design, is warranted.
+
+**Space cost on the Studio: near-zero at rest, ~2x store size transiently.** The design writes the SAME
+`store.db` ciphertext file each time (docs/01 §7's one-file-at-rest principle, which `seal_checkpoint.go`
+itself already argued for keeping) — no accumulating history of old checkpoints, no new sidecar file
+(the tamper surface `24SPILL-P26` was about). Crash-safety during the WRITE itself needs the standard
+write-temp-then-atomic-rename pattern (APFS rename is atomic), so the actual disk footprint briefly
+doubles (old ciphertext + new temp) for the duration of one checkpoint write, then drops back to one
+file — bounded by store size, not by mission length or checkpoint count.
+
+**Interaction with Step 1's lock and the seal path.** No conflict: Step 1's lock is a SEPARATE file
+(`store.db.lock`) held for the whole process lifetime regardless of checkpointing; a periodic checkpoint
+neither acquires nor releases it. The checkpoint's own write MUST land inside the SAME
+`storeLock`-protected window Step 1 already guarantees exclusivity for — trivially true, since it's the
+SAME process doing both, holding the SAME lock throughout. No new lock design needed here; Step 1's
+lock already covers this case by construction.
+
+**The recovery drill that proves it (not run yet — this is the plan, per STEP 3's own instruction to
+design the drill on paper here):** provision a mission, begin ingest, `kill -9` the process partway
+through (e.g. at the ~50% mark of a multi-document ingest), boot a fresh instance against the same
+store, and measure exactly what survived — expect: everything up to the last completed checkpoint
+present and queryable, everything after it gone, cleanly (no partial/corrupt state, no silent data that
+LOOKS complete but isn't — the same anti-vacuity discipline `zz_p48b`'s own probes already hold this
+codebase to elsewhere). A second trial kills mid-checkpoint-write itself (the transient 2x-space window)
+to prove the temp-then-rename pattern leaves the PRIOR checkpoint intact and readable rather than a
+torn file — this is the one arm this design cannot be honest without measuring, since it's the one
+window a bug would corrupt the ONE artefact this whole arc protects.
+
+**Scale note, per Dave's own instruction:** this is very plausibly its own measured pass, not a small
+addition — the live-WAL-checkpoint spike, the temp-then-rename write path, and both drill arms are each
+real engineering, not a config flag. Recommend it slots in as work AFTER Step 5's deployment (per the
+DIRECTIVE's own ORDER note) rather than blocking it, unless Dave judges the 80-minute exposure too risky
+to leave open for even one dogfood period.

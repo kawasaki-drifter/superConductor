@@ -1,5 +1,6 @@
 import Foundation
 import ServiceManagement
+import Darwin
 
 // §2.3 launchd anchoring. The shipped shape (docs/00-PRODUCT.md §6 row 2026-07-27, as amended in Track B
 // session 1): superd and the recovery shell are each registered as their OWN SMAppService LaunchAgent
@@ -122,7 +123,52 @@ enum Anchors {
         register(agent: superdPlist)
         register(agent: recoveryPlist)
 
+        // Hardening arc STEP 2: kickstart -k below is a BLIND kill-then-restart (24RETR-P5's own root
+        // cause, this repo's CLAUDE.md — a relaunch racing a still-sealing scd). Step 1's store lock
+        // (services/knowledge/storelock.go, run/store.db.lock) now makes that race impossible to
+        // CORRUPT, but restartSuperd() can still needlessly kill a process mid-graceful-seal or spawn a
+        // second scd that immediately loses the race it should never have entered. Wait for the lock to
+        // be confirmed free (a prior instance, if any, has actually finished) before restarting, rather
+        // than assume the coast is clear the instant register() happens to run.
+        waitForStoreLockRelease(storeLockPath: run.appendingPathComponent("store.db.lock").path)
+
         restartSuperd()
+    }
+
+    // The measured seal window is 5-15s (CLAUDE.md). 20s gives margin without risking a first-launch or
+    // stuck-process caller hanging indefinitely — a wait that never gives up is its own new failure mode.
+    // Polled, never a fixed sleep for "is the prior process actually gone": the standing rule this whole
+    // arc exists to generalise (CLAUDE.md's own words, on the exact corruption this closes).
+    private static func waitForStoreLockRelease(storeLockPath: String, ceiling: TimeInterval = 20.0) {
+        let deadline = Date().addingTimeInterval(ceiling)
+        var attempts = 0
+        repeat {
+            attempts += 1
+            let fd = open(storeLockPath, O_RDWR | O_CREAT, 0o600)
+            guard fd >= 0 else {
+                // Can't even open the lock file (e.g. the run dir vanished) -- nothing meaningful to wait
+                // on; fall through to the ordinary restart, which will surface its own error if the run
+                // dir is genuinely broken.
+                return
+            }
+            let acquired = flock(fd, LOCK_EX | LOCK_NB) == 0
+            if acquired {
+                // We only PROBED — release immediately, we never intended to hold this lock ourselves.
+                flock(fd, LOCK_UN)
+            }
+            close(fd)
+            if acquired {
+                if attempts > 1 {
+                    NSLog("superConductor: store lock confirmed free after %d check(s) — proceeding with restart", attempts)
+                }
+                return
+            }
+            // EWOULDBLOCK: a live scd (or a still-sealing predecessor) holds it. Poll rather than kill.
+            Thread.sleep(forTimeInterval: 0.5)
+        } while Date() < deadline
+        NSLog("superConductor: store lock still held after %.0fs — proceeding with restart anyway (a " +
+              "seal longer than the measured 5-15s window, or a genuinely stuck process; scd's own " +
+              "single-instance lock is the correctness backstop even if this wait gives up)", ceiling)
     }
 
     // The ingestor resolves ${SCD_PYTHON:-python3} against the launchd PATH, which is the default

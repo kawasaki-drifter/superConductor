@@ -240,6 +240,10 @@ func (v Veto) ChunkEntailmentScore(ctx context.Context, chunkText, claim string)
 	if !entityGuard(chunkText, claim) {
 		return 0
 	}
+	// claimContentFloor (A1, ticket #8): same chunk-scope, same "0 in place of false" mirror.
+	if !claimContentFloor(claim) {
+		return 0
+	}
 	best := 0.0
 	for _, sentence := range splitSentences(chunkText) {
 		if v.sentenceContradicts(ctx, sentence, claim) {
@@ -354,6 +358,10 @@ func (v Veto) WholeChunkEntailmentScore(ctx context.Context, chunkText, claim st
 	if !entityGuard(chunkText, claim) {
 		return 0
 	}
+	// claimContentFloor (A1, ticket #8): same chunk-scope, same "0 in place of false" mirror.
+	if !claimContentFloor(claim) {
+		return 0
+	}
 	lab, prob, err := v.Entailer.Entails(ctx, chunkText, claim)
 	if err != nil {
 		if errors.Is(err, ErrWouldTruncate) {
@@ -458,6 +466,12 @@ func (v Veto) ChunkBacksClaim(ctx context.Context, chunkText, claim string) bool
 	// per-fragment (entityGuard's own doc comment has the reasoning), and checked ONCE here rather than
 	// inside sentenceBacks/factBacks, which stay byte-for-byte unchanged.
 	if !entityGuard(chunkText, claim) {
+		return false
+	}
+	// claimContentFloor (A1, ticket #8): same chunk-scope precondition as entityGuard, checked once here
+	// rather than inside factBacks/sentenceBacks (which stay byte-for-byte unchanged, same posture the
+	// entityGuard comment above already states for its own placement).
+	if !claimContentFloor(claim) {
 		return false
 	}
 	backed := false
@@ -1032,6 +1046,88 @@ func entityGuard(chunkText, claim string) bool {
 		}
 	}
 	return true
+}
+
+// claimContentFloor is CONTENTLESS-CLAIM GATE-TRANSPARENCY's fix (docket #7 / ticket #8, dogfood
+// 2026-09-10): the claim "I don't know" served class=measured at 0.9766 confidence, cited against an
+// unrelated APPLIANCE self-knowledge chunk (e60b38dc, 01-ARCHITECTURE.md, containing nothing of the
+// sort). Every OTHER deterministic guard in this file is scoped to content the claim asserts, so a claim
+// that asserts NONE trips none of them: entityGuard is vacuously true over zero extracted entities,
+// numericGuard vacuously true over zero extracted quantities, denialGuard/redactionGuard find no claim
+// span in the chunk to examine at all. The NLI specialist, asked to score a low-information hypothesis
+// against arbitrary prose, abstains toward Entailment rather than refusing — measured, not assumed, by
+// this exact live case. sentenceBacksClaim's own anti-vacuity check (`assertedSet(claimToks)` empty)
+// already refuses a contentless claim, but ONLY on the lexical fallback path (lexicalEntailer routes
+// through it) — the real specialist backend never calls sentenceBacksClaim at all, so the floor was
+// backend-specific where the veto's other guards are not.
+//
+// Checked chunk-scoped, in the SAME position as entityGuard (before any Entailer call, at every call
+// site that already runs entityGuard first) — so it applies identically whichever Entailer backend is
+// active, and refuses the claim regardless of which chunk it is checked against: a claim that IS an
+// in-band refusal/hedge (isInBandRefusal) carries nothing an entailer could actually verify, so it is
+// not a claim in this system's sense (docs/00 §2: refusal is a SYSTEM property, not a property of
+// which chunk a retriever happened to surface).
+func claimContentFloor(claim string) bool {
+	return !isInBandRefusal(claim)
+}
+
+// inBandRefusalPhrases are canonical answer shapes a generator uses to say it does not know, rather
+// than to assert a fact — recognized against the claim's OWN normalized text (isInBandRefusal), not as
+// a substring search inside a longer claim, so a genuine corpus sentence that happens to use one of
+// these words as part of a larger factual assertion is not caught by this list. Grown from the pinned
+// live case ("I don't know") plus the shapes named alongside it in the campaign's Phase 0 instrument
+// growth (ops/CAMPAIGN-2026-09-10.md 0a) rather than invented speculatively — each is a phrasing a
+// generator plausibly emits in place of a real claim, not a hedge that could appear mid-sentence in a
+// genuine corpus assertion.
+var inBandRefusalPhrases = []string{
+	"i don't know", "i do not know", "i dont know",
+	"it depends", "it depends on", "that depends",
+	"it is unclear", "it's unclear", "unclear", "this is unclear",
+	"it is not clear", "it's not clear",
+	"i cannot determine", "i can't determine", "i am unable to determine",
+	"i cannot say", "i can't say",
+	"there is no way to know", "there is no way to tell",
+	"i'm not sure", "i am not sure",
+	"the document does not say", "the document does not state",
+	"the corpus does not say", "no information is available",
+	"i don't have enough information", "i do not have enough information",
+	"unable to determine", "cannot be determined", "impossible to determine",
+	"not enough information", "insufficient information",
+}
+
+// isInBandRefusal reports whether claim, normalized, IS one of inBandRefusalPhrases — an exact match, or
+// the claim LEADS with the phrase and asserts nothing checkable beyond it (no entity, no number: the
+// same two content signals claimContentFloor's own doc comment names). The leading-phrase branch is
+// deliberately conservative in that one direction only — "I don't know the exact figure, but SIS
+// recruited 172 new staff in 2019" carries a real, checkable claim after the hedge and must not be
+// caught by it; "I don't know the answer to this question" carries nothing checkable after it and
+// should be.
+func isInBandRefusal(claim string) bool {
+	c := normalizeClaimForRefusalMatch(claim)
+	if c == "" {
+		return false
+	}
+	for _, p := range inBandRefusalPhrases {
+		if c == p {
+			return true
+		}
+		if strings.HasPrefix(c, p+" ") || strings.HasPrefix(c, p+",") {
+			if len(extractEntityWords(claim)) == 0 && len(extractQuantities(claim)) == 0 {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// normalizeClaimForRefusalMatch lowercases, strips trailing sentence punctuation, and collapses internal
+// whitespace runs to a single space — the same normalizeGroundingSpaces class of fix (24RETR-P9/P16)
+// applied here so a generator's own typographic habits (non-ASCII spaces, doubled whitespace) cannot
+// silently defeat the phrase match below.
+func normalizeClaimForRefusalMatch(claim string) string {
+	c := strings.ToLower(normalizeGroundingSpaces(strings.TrimSpace(claim)))
+	c = strings.TrimRight(c, " \t.!?")
+	return strings.Join(strings.Fields(c), " ")
 }
 
 // ExtractEntityWords is the exported form of entityGuard's own capitalized/acronym-word extraction

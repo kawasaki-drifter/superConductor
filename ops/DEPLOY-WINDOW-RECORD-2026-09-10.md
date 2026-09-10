@@ -100,3 +100,20 @@ flat-aware as of tonight: point it at corpus-deploy-flat.
 Docket #2: on "service rifle" the generator drafted 3 wrong equipment
    rows and never drafted SA80/L85 despite full doc in store —
    wrong-row selection family. Verifier held each time.
+Docket #3 (17:29 ask "when do we think china will invade taiwan"):
+   decomposition stripped a source qualifier — one witness sentence
+   listing three horizons ("out to 2049, 2039, 2025, depending on
+   which of their documents you read", isc_special-report-china_2023
+   §139) became three flat contradictory measured claims, all citing
+   chunk 2042e185. Per-claim entailment correct; claim-set unfaithful.
+   Extraction verified against source PDF (2039 is verbatim).
+   Qualifier-deletion joins comms-3's fidelity family.
+Docket #4 (same ask, GUARD MISS): cited chunk contains no "Taiwan"
+   and no "invade" in text, doc_id, or retrieval_text — yet the v1.1
+   question-entity guard passed it for a Taiwan-invasion question.
+   First live counterexample to the guard's stated contract
+   (question entities ⊆ chunk text ∪ doc identity). Builder to trace:
+   ANY-vs-ALL entity semantics, or entity extraction missed Taiwan.
+   Correct behaviour was refusal/absence (corpus states no invasion
+   date). Question-blind grounding, live, post-guard — P32/scope
+   family evidence.

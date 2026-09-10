@@ -188,3 +188,15 @@ AMENDMENT (operator feature ruling): campaign PHASE B gains B6 — a
    wire. UI renders progress (sources consulted) distinct from
    answer (claims asserted); rifle question is the drill check.
    Time-to-first-progress-event joins B4's honest latency numbers.
+ADJUDICATION (Phase 0 + A1): ACCEPTED. Corrections to reviewer
+   record owned: (a) andrew-bolton "25 mentions" was bare-'bolton'
+   conflation (John Bolton) — gold question upgraded to similar-name
+   cross-entity control; (b) taiwan-horizons quote is DIRECTOR
+   GCHQ's (July 2019 evidence, §144), not Pantucci — reviewer's
+   chat attribution wrong, root cause retrieval_text heading-path
+   staleness across chunk boundary. NEW B2 CONSTRAINT: section
+   locators must be citation-grade or labeled advisory; quote
+   misattribution on the glass is the failure prevented. RULING:
+   A1 landed-but-unmeasured = unshipped until the full paired run
+   lands; A2 trace may parallel. Tripwire build failure: builder to
+   state gate coverage; bisect ticket either way.

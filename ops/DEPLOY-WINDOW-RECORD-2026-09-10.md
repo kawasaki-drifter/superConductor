@@ -117,3 +117,22 @@ Docket #4 (same ask, GUARD MISS): cited chunk contains no "Taiwan"
    Correct behaviour was refusal/absence (corpus states no invasion
    date). Question-blind grounding, live, post-guard — P32/scope
    family evidence.
+Docket #5 (18:37/18:39 asks "who is in five eyes"): no component owns
+   answer-LEVEL properties. 18:37 — both drafted claims (UK, NZ)
+   refused; operator read them anyway (ticket #6, third live
+   occurrence). 18:39 — country claims refused (FalseRefused
+   evidence -> P32: corpus phrases membership non-declaratively);
+   agency claims (GCHQ 0.986, SIS 0.982) measured. Surviving subsets
+   present as complete; contradictory sets (docket #3) present as
+   jointly measured. Gap named: per-claim gate, no per-answer owner.
+AMENDMENT to Ticket #6 (STEP 2c, visible amendment): the terminal
+   result event MUST declare answer-level state with deliberate,
+   appliance-authored text: (a) partial answers state that N claims
+   did not ground (count only — never refused text, per the core
+   invariant); (b) a claim-set consistency check runs over measured
+   claims before the terminal event — mutually exclusive values for
+   the same slot (taiwan's three horizons) demote the set from
+   presenting as a joined answer to explicitly-enumerated
+   alternatives with their shared/distinct citations. Design of the
+   check is the builder's; the contract is that no claim-set
+   presents as more complete or more consistent than it is.

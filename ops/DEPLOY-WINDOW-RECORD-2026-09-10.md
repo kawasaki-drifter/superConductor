@@ -85,3 +85,18 @@ flat-aware as of tonight: point it at corpus-deploy-flat.
 1. chatham-nuclear-cyber-1 drew measured "17 categories" vs gold
    "three" (known flapper). If wrong-number answers recur on real
    table questions, escalate to P32/gold-review.
+
+## Day-one dogfood findings (2026-09-10 16:27-16:35)
+6. STREAMING LEAKS REFUSED DRAFTS (CRITICAL): /v1/ask emits
+   `event: token` with the full unverified draft BEFORE the
+   `event: result` verdict. Operator asked "current service rifle" 3x;
+   verifier correctly refused all 3 drafts (Colt C8 x2, L115A3/4 —
+   score 0.0000, no citation) but the app rendered the streamed draft
+   text as the reply each time. The token stream bypasses the
+   AND-gate at the presentation layer. Fix direction: stream
+   verified claims only (per-claim gate + emit; decomposition already
+   provides the claim structure). Until fixed: streamed text is a
+   draft; only class=measured + citation is an answer.
+Docket #2: on "service rifle" the generator drafted 3 wrong equipment
+   rows and never drafted SA80/L85 despite full doc in store —
+   wrong-row selection family. Verifier held each time.

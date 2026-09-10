@@ -172,3 +172,11 @@ Docket #7 / Ticket #8 (18:58 ask "summarise the ministerial foreword
    with 7 foreword-mentioning chunks — retrieval never reached it.
    Task-shape note: /v1/report is the summarisation verb ("report
    whose ungroundable lines are UNKNOWN"); ask is point-fact.
+Docket #8 (same ask, both verbs): DOC-SCOPED RETRIEVAL ABSENT — the
+   operator named an exact doc_id ("ncsc_annual-review_2022") and the
+   funnel treated it as prose tokens, diluting "ministerial foreword"
+   across five NCSC annual reviews; target chunks never surfaced for
+   ask or report. /v1/report behaved honestly (single UNKNOWN line,
+   ungrounded — contract kept, contrast ticket #8's measured "I
+   don't know" from ask). Feature: "in document X" should scope or
+   hard-boost retrieval when X matches a doc_id.

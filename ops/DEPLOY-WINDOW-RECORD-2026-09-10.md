@@ -1,0 +1,87 @@
+# Deployment window record — operator zero, 2026-09-09/10
+
+Executed by the reviewer context (Desktop Commander) with the operator
+present. Runsheet: ops/DEPLOY-RUNSHEET.md @ b102405de.
+
+## Timeline
+- 21:11 stop via documented procedure; sealed shutdown verified
+  (store.db rewritten 21:11:39, RAM volume gone, no scd)
+- 21:13 backups: binary -> ~/ops-backup/superConductor.app.20260909-2113;
+  store.db + .dek + .mission -> ~/ops-backup/store.20260909-2113,
+  SHA256SUMS verified against originals (3/3 exact)
+- 21:14 deploy: champion binary sha256 855fae03... to /Applications;
+  notarized (Accepted, 36s), stapled; loadout 732c31f1... installed
+  (old loadout backed up)
+- 21:14:43 relaunch: ready ~4s. 24SPILL-P32 fired on OLD store
+  (2 undeclared objects) — adjudicated benign, see Findings 3
+- 21:16 ingest attempt 1: REFUSED (24INGEST-P6) — Docling payload
+  failed attestation: 2,093 unattested __pycache__ *.pyc (payload
+  self-pollution from prior runs). Pruned to exact attested set
+  (MISSING=0 before and after); 12 provision-time symlinks tolerated
+- 21:16:35 ingest attempt 2 (same corpus_dir): payload verified;
+  completed 21:18:42 (~2 min) — {"ingested":true}, promoted
+- 21:3x smoke v1: 3/3 ungrounded; library audit: 12 docs / 616
+  sections, no chatham — ROOT CAUSE: ingest is NON-RECURSIVE; it took
+  the 2 top-level PDFs of ai-root/corpus and silently skipped all 6
+  category subdirectories (67 docs). Eval never saw this: its dir was
+  pre-flattened (corpus-flat)
+- 21:37 remediation: built /Users/dave/code/ai-root/corpus-deploy-flat
+  (71 files, zero name collisions, 252MB — matches eval corpus count)
+- 21:39:40 ingest attempt 3 against flat dir: payload verified again;
+  completed 22:57:23 (~78 min — the runsheet's 80-min estimate was a
+  full-corpus figure all along). Promoted; 24SPILL sidecar line as
+  designed
+- 08:24 (Sep 10) library audit: 80 docs (71 corpus + self-knowledge),
+  1,353 sections, all 5 chatham docs present
+- 08:24-26 smoke v2 vs full corpus: PASS. producer.model=gpt-oss:20b +
+  artefact 17052f91... echoed 3/3. chatham-countermeasures-1: measured,
+  exact gold ($25M), 39.6s. -2: ungrounded but draft contained gold
+  (known P32 FalseRefused class), 49.5s. chatham-nuclear-cyber-1:
+  measured "17" vs gold "three" — question is a documented flapper
+  (measured<->ungrounded across 20+ arc runs); single-run claims void;
+  logged as dogfood docket entry #1, 22.4s
+- 08:27-08:34 STEP 9 drill attempts: bootout->relaunch at T+2s.
+  Attempt 1 landed inside a REAL ~17s seal (post-ingest dirty state,
+  bootout 08:27:3x -> store sealed 08:27:51) but open -a re-activated
+  the still-running app instance — register() never re-ran. Attempt 2:
+  quiescent store sealed <1s; window gone before T+2. VERDICT: the
+  mid-seal app-relaunch race is not constructible live on a quiescent
+  production box; covered by STEP 1's drilled lock refusal + STEP 2's
+  code-verified wait; known method for full reproduction = delay-
+  injected seal in a test build (never on operator zero)
+- 08:34:58 clean full-restart drill: kill app -> open -> full stack
+  (app, recovery, scd, entail, rerank) serving in 15s, clean unseal.
+  PASS — the operator's daily path
+- Window closed. Dogfood (step 10) OPEN. Serving :57823 at close.
+
+## Findings -> tickets (for builder triage)
+1. INGEST NON-RECURSIVE + SILENT PARTIAL (highest): corpus_dir with
+   subdirectories ingests only top-level files, silently. Recurse or
+   refuse loudly. Runsheet/CLAUDE.md must gain the flatten step
+   meanwhile.
+2. RECOVERY ORPHAN BLOCKS LAUNCH (high): superConductorRecovery
+   surviving its app blocks all fresh app launches (open exits 0, no
+   process, no log, no crash report) and did not restart the app in
+   4+ min observed. Watchdog can pin the system un-launchable.
+3. 24SPILL-P32 NOISE: fires its full paragraph on every boot/promotion
+   for the ingestion program's own documented sidecar
+   (corpus_embedding + autoindex). Name-the-known-shape instead.
+4. PAYLOAD SELF-POLLUTION: ingest runs mint __pycache__ *.pyc that
+   break the payload's next attestation. PYTHONDONTWRITEBYTECODE=1
+   (or attest-scope caches out). Prune recipe worked twice tonight.
+5. STALE READINESS FILES: run/address + run/token persist across
+   shutdown; a poll that trusts existence (not mtime) reads the
+   previous run's endpoint. Delete at seal or write-then-rename.
+
+## Rollback assets (retained)
+~/ops-backup/superConductor.app.20260909-2113 (outgoing 8202ba97f
+binary); ~/ops-backup/store.20260909-2113 (pre-deploy sealed store +
+sidecars, SHA256SUMS); ~/ops-backup/loadout.json.20260909-2113.bak
+(olmo3-era loadout). Recipe A (file restore) remains valid per
+PREFLIGHT-5A item 9; Recipe B (old binary + re-ingest) is corpus-
+flat-aware as of tonight: point it at corpus-deploy-flat.
+
+## Dogfood docket (step 10 intake)
+1. chatham-nuclear-cyber-1 drew measured "17 categories" vs gold
+   "three" (known flapper). If wrong-number answers recur on real
+   table questions, escalate to P32/gold-review.

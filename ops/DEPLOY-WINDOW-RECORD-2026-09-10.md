@@ -152,3 +152,23 @@ Docket #6 / Ticket #7 (18:49 ask "expand on the answer"):
    trust-path implications to be framed before any directive.
    Pattern note: dockets #3/#4/#5/#6 are one absent layer seen from
    four angles — no owner of question scope at the answer level.
+Docket #7 / Ticket #8 (18:58 ask "summarise the ministerial foreword
+   in ncsc_annual-review_2022"): CONTENTLESS CLAIMS ARE GATE-
+   TRANSPARENT (verifier soundness hole, HIGH). Claim "I don't know"
+   certified measured at 0.9766 citing an APPLIANCE 01-ARCHITECTURE
+   chunk (e60b38dc) containing nothing of the sort — NLI entails
+   zero-content claims from arbitrary prose; every guard abstains
+   vacuously (no entities, no numbers, nothing denied). The
+   generator's in-band refusal routed AROUND refusal semantics and
+   was certified as fact. Fix shape: (a) claim-content floor — a
+   claim must assert checkable corpus content or it is not a claim
+   (refusal path, never measured); (b) in-band-refusal recognition
+   pre-verification. Evidence multipliers: question-entity guard
+   miss #2 (question names ncsc_annual-review_2022; cited chunk has
+   no NCSC anywhere) — docket #4 now has two live counterexamples;
+   cross-store leakage occurrence #2 — ticket #7's routing rule
+   upgraded from advisable to necessary (appliance store pollutes
+   mission answers whenever retrieval is weak). Target doc EXISTS
+   with 7 foreword-mentioning chunks — retrieval never reached it.
+   Task-shape note: /v1/report is the summarisation verb ("report
+   whose ungroundable lines are UNKNOWN"); ask is point-fact.

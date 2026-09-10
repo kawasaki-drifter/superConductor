@@ -200,3 +200,14 @@ ADJUDICATION (Phase 0 + A1): ACCEPTED. Corrections to reviewer
    A1 landed-but-unmeasured = unshipped until the full paired run
    lands; A2 trace may parallel. Tripwire build failure: builder to
    state gate coverage; bisect ticket either way.
+LEDGER (provisioning, operator decision pending): COMPUTE CAPABILITY
+   UNPROVISIONED — /v1/compute probed live 2026-09-10: verb wired,
+   L1.2 Seatbelt jail present, refused correctly at the router ("no
+   eligible, available model for capability 'code' at classification
+   'unclassified'") rather than falling back to the resident reason
+   model. Enabling requires an operator ruling: which model this
+   appliance trusts for code generation (gpt-oss:20b dual-rostered,
+   or a dedicated code model), digest-pinned into the loadout under
+   capability "code". Acceptance test: the probe as run ("317
+   divided by 52, two decimal places") returning kind=computation,
+   class=computed, result-not-code. No action until ruled.

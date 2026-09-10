@@ -180,3 +180,11 @@ Docket #8 (same ask, both verbs): DOC-SCOPED RETRIEVAL ABSENT — the
    ungrounded — contract kept, contrast ticket #8's measured "I
    don't know" from ask). Feature: "in document X" should scope or
    hard-boost retrieval when X matches a doc_id.
+AMENDMENT (operator feature ruling): campaign PHASE B gains B6 — a
+   progress lane on the wire: admitted chunks streamed as citation-
+   shaped objects + text, stage events, per-claim adjudication
+   status/scores, guard verdicts. Provenance and adjudication only —
+   draft tokens, think text, and refused-claim text stay off the
+   wire. UI renders progress (sources consulted) distinct from
+   answer (claims asserted); rifle question is the drill check.
+   Time-to-first-progress-event joins B4's honest latency numbers.

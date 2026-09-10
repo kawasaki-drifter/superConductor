@@ -136,3 +136,19 @@ AMENDMENT to Ticket #6 (STEP 2c, visible amendment): the terminal
    alternatives with their shared/distinct citations. Design of the
    check is the builder's; the contract is that no claim-set
    presents as more complete or more consistent than it is.
+Docket #6 / Ticket #7 (18:49 ask "expand on the answer"):
+   CROSS-STORE LEAKAGE — a contextless follow-up (no conversation
+   state; no referent) retrieved into the APPLIANCE self-knowledge
+   store: six measured claims, all citing one 01-ARCHITECTURE.md
+   chunk (2460ad70, scores to 0.996), presented to the operator
+   undistinguished from mission answers. Store tag exists per chunk;
+   answer surface drops it. Fixes: (a) wire-v2 citation object gains
+   store: mission|appliance (folded into the ticket #6 citation
+   amendment); (b) routing rule — appliance store participates only
+   in appliance-directed questions (builder to design the gate).
+   Statelessness itself: LOGGED AS A PRODUCT DESIGN QUESTION for the
+   operator, not a ticket — follow-up mode resolving referents
+   against the operator's own sealed record is the candidate shape;
+   trust-path implications to be framed before any directive.
+   Pattern note: dockets #3/#4/#5/#6 are one absent layer seen from
+   four angles — no owner of question scope at the answer level.

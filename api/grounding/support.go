@@ -1262,6 +1262,117 @@ func ChunkOrDocumentMentionsAllEntities(chunkText, docID string, entities []stri
 	return true
 }
 
+// ExtractQuestionEntitiesFromCorpus is A2's case-robust extraction fix (2026-09-11, ops/A2-TRACE-
+// 2026-09-10.md): capitalization may INFORM extraction, it must not GATE it. The trace found BOTH
+// pinned counterexamples typed entirely lowercase, extracting ZERO entities under the case-only
+// ExtractQuestionEntityWords — not an ANY-vs-ALL semantics defect, an extraction miss that made the
+// question-entity guard vacuously true (never engaged) for an entire class of ordinary, casually-typed
+// operator questions.
+//
+// MECHANISM: corpus-vocabulary matching, scoped to the CURRENT retrieval candidates — not a
+// precomputed, whole-corpus lexicon, which would need its own staleness/refresh story this fix does
+// not need. The admitted pool IS the exact set of documents/chunks this question's own retrieval
+// already considered relevant, so it is the right-sized vocabulary source: every candidate chunk's own
+// capitalized entity words (extractEntityWords, the SAME extraction the claim side already uses — one
+// definition, not a second one that can drift) and its parent document's identity tokens
+// (docIdentityTokens) are collected into a case-insensitive vocabulary; the QUESTION is then matched
+// against it token-for-token (docIdentityTokens applied to the question too, so a fused doc-identifier
+// like "ncsc_annual-review_2022" splits the same way a filename does), case-insensitively — a question
+// token that matches a vocabulary entry is extracted as a question entity REGARDLESS of how the
+// question itself capitalized it.
+//
+// UNION, NEVER REPLACEMENT: every entity ExtractQuestionEntityWords already finds (the all-caps
+// acronym signal, which needs no vocabulary lookup at all — an acronym IS its own evidence) is kept.
+// This function only WIDENS what gets extracted; an already-correct extraction can never regress
+// because a vocabulary lookup happened to miss a synonym.
+//
+// WHY NOT NAIVE LOWERCASING OF THE EXISTING EXTRACTOR. Lowercasing extractEntityWords' OWN input
+// deletes the one signal it has (capitalization distinguishes a name from an ordinary word) without
+// replacing it with anything — every ordinary lowercase word would extract as an "entity," which is
+// the guard's own refuse-everything degenerate, not a fix. The corpus itself is what proves a term is
+// a name worth requiring: it is capitalized SOMEWHERE, in real chunk text this question's own
+// retrieval surfaced, or it names a real document's own identity — evidence, not a rule about the
+// question's own typing.
+func ExtractQuestionEntitiesFromCorpus(question string, chunkTexts []string, docIDs []string) []string {
+	vocab := make(map[string]string, 64)
+	remember := func(e string) {
+		key := strings.ToLower(e)
+		if _, ok := vocab[key]; !ok {
+			vocab[key] = e
+		}
+	}
+	for _, t := range chunkTexts {
+		for _, e := range extractEntityWords(t) {
+			remember(e)
+		}
+	}
+	for _, d := range docIDs {
+		for tok := range docIdentityTokens(d) {
+			remember(tok)
+		}
+	}
+
+	found := make(map[string]bool, 8)
+	var out []string
+	add := func(e string) {
+		key := strings.ToLower(e)
+		if e == "" || found[key] {
+			return
+		}
+		found[key] = true
+		out = append(out, e)
+	}
+	for _, e := range ExtractQuestionEntityWords(question) {
+		add(e)
+	}
+	for tok := range docIdentityTokens(question) {
+		if slices.Contains(entityStopwords, tok) {
+			continue // a stopword that happens to coincide with a corpus token names nothing
+		}
+		if canon, ok := vocab[tok]; ok {
+			add(canon)
+		}
+	}
+	return out
+}
+
+// QuestionHasContent reports whether question carries anything a guard COULD check — the same vacuity
+// question claimContentFloor asks of a claim, asked here of a question. A truly contentless question
+// (no content tokens at all) has nothing for any guard to verify; that is a correct vacuous pass, and
+// A2's fallback rule (QuestionContentFallbackCovers) must not be asked to cover it.
+func QuestionHasContent(question string) bool {
+	return len(contentTokens(question)) > 0
+}
+
+// QuestionContentFallbackCovers is A2's constraint (b): the empty-extraction policy is now an EXPLICIT,
+// tested rule — silent fail-open is abolished. When ExtractQuestionEntitiesFromCorpus finds no entity
+// at all AND the question itself carries real content (QuestionHasContent), THIS function decides —
+// never a silent vacuous pass. Deliberately looser than exact entity matching, because it has less
+// precise signal to work with (no capitalized/vocabulary-anchored term to require verbatim, only a
+// generic lexical-relatedness floor): the candidate must share SOME content-token overlap with the
+// question, via its own text or its parent document's identity, or it is refused. This filters
+// candidates with ZERO lexical relation to the question without the false-refusal risk a stricter rule
+// would carry on a genuine paraphrase this fix cannot fully resolve extraction for.
+//
+// THE CALLER MUST LOG WHICH PATH DECIDED THE VERDICT (cmd/scd/attribute.go's own trace line) — "the
+// guard never engaged" (QuestionHasContent false, nothing here to check) must be impossible to confuse
+// with "the guard passed" (this function ran and found coverage) in anything reading the record.
+func QuestionContentFallbackCovers(chunkText, docID, question string) bool {
+	qTokens := contentTokens(question)
+	if len(qTokens) == 0 {
+		return true // QuestionHasContent's job, not this function's — nothing here to check
+	}
+	lowerChunk := strings.ToLower(chunkText)
+	docTokens := docIdentityTokens(docID)
+	for _, t := range qTokens {
+		lt := strings.ToLower(t)
+		if strings.Contains(lowerChunk, lt) || docTokens[lt] {
+			return true
+		}
+	}
+	return false
+}
+
 // QuestionRelevanceScore is Phase 2b's own component (24RETR-P4): the SAME entailer already wired
 // for (chunk, claim) scoring, applied instead to (question, claim) — does the CLAIM actually answer
 // the QUESTION asked, independent of whether some admitted chunk backs the claim's own content.

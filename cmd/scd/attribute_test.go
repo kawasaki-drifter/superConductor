@@ -112,17 +112,48 @@ func TestAttributeByArgmax_QuestionEntityGuard_DoesNotBlockTheRightSource(t *tes
 	}
 }
 
-func TestAttributeByArgmax_QuestionEntityGuard_EmptyQuestionIsVacuouslyTrue(t *testing.T) {
-	// A question naming no capitalized/acronym entity ("how many staff members work here?") must not
-	// block every candidate — ExtractEntityWords("") is empty, so ChunkMentionsAllEntities's loop never
-	// runs and the guard is a no-op, matching the pre-existing behaviour every current caller still
-	// exercises via question="".
+func TestAttributeByArgmax_QuestionEntityGuard_NoEntityButRelatedContentDoesNotBlock(t *testing.T) {
+	// A2 (2026-09-11): a question naming no capitalized/acronym entity, but WITH ordinary content words
+	// the candidate actually shares ("soldiers", "needed"), must not be blocked — the content-fallback
+	// (constraint b) requires SOME lexical relation, not an entity, and this candidate has it. Renamed
+	// from "EmptyQuestionIsVacuouslyTrue": the old fixture's question ("how many soldiers were needed")
+	// was never actually content-empty, so under A2's real vacuity check (QuestionHasContent) it no
+	// longer takes the vacuous path at all — it takes content-fallback, correctly, and must still pass
+	// here because the candidate is genuinely on-topic.
+	admitted := []knowledge.Chunk{
+		{ID: "bbbb", Text: "12 soldiers were needed to crew the station."},
+	}
+	id, _, ok := attributeByArgmax(admitted, "12 soldiers were needed to crew the station.", "how many soldiers were needed")
+	if !ok || id != "bbbb" {
+		t.Fatalf("a question with real content and a genuinely related candidate must not be blocked, got id=%q ok=%v", id, ok)
+	}
+}
+
+func TestAttributeByArgmax_QuestionEntityGuard_TrulyEmptyQuestionIsVacuouslyTrue(t *testing.T) {
+	// A2 (2026-09-11): a question with NO content at all (QuestionHasContent false) takes the genuinely
+	// vacuous path — there is nothing here for any guard to check, entity-match or content-fallback,
+	// and it must not block an unrelated candidate either: vacuity means "nothing to verify", not
+	// "refuse by default".
+	admitted := []knowledge.Chunk{
+		{ID: "bbbb", Text: "Valve A opens at 300 psi."},
+	}
+	id, _, ok := attributeByArgmax(admitted, "Valve A opens at 300 psi.", "?")
+	if !ok || id != "bbbb" {
+		t.Fatalf("a truly content-empty question must not block a genuine match, got id=%q ok=%v", id, ok)
+	}
+}
+
+func TestAttributeByArgmax_QuestionEntityGuard_UnrelatedContentIsRefused(t *testing.T) {
+	// A2 constraint (b), the actual fix: a question WITH content words but naming no entity, matched
+	// against a candidate that shares NONE of them, is now refused by the content-fallback rather than
+	// silently passed — the exact silent-fail-open gap A2 closes. Before A2 this candidate would have
+	// been admitted (the guard never engaged), the same shape the pinned counterexamples exploited.
 	admitted := []knowledge.Chunk{
 		{ID: "bbbb", Text: "Valve A opens at 300 psi."},
 	}
 	id, _, ok := attributeByArgmax(admitted, "Valve A opens at 300 psi.", "how many soldiers were needed")
-	if !ok || id != "bbbb" {
-		t.Fatalf("a question naming no entity must not block a genuine match, got id=%q ok=%v", id, ok)
+	if ok || id != "" {
+		t.Fatalf("a content-bearing question with a wholly unrelated candidate must be refused, got id=%q ok=%v", id, ok)
 	}
 }
 

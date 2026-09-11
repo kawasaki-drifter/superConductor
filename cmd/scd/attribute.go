@@ -344,12 +344,41 @@ func attributeByArgmax(admitted []knowledge.Chunk, claim, question string) (stri
 	// entity at all (measured: verif-crossentity-01/-02, both real fabrications, neither claim names
 	// NCSC even though the question explicitly asks about NCSC). Extracted once, outside the per-chunk
 	// loop — the question does not change per candidate.
-	questionEntities := grounding.ExtractQuestionEntityWords(question)
-	// TIER 1 (entity evidence) is the pre-existing filter below, unchanged — a candidate that fails it
-	// is skipped before any entailment call at all, exactly as before this phase.
+	//
+	// A2 FIX (2026-09-11, ops/A2-TRACE-2026-09-10.md): extraction is now corpus-vocabulary matching
+	// (grounding.ExtractQuestionEntitiesFromCorpus), not the case-only ExtractQuestionEntityWords the
+	// trace found silently vacuous on both pinned counterexamples — both typed entirely lowercase,
+	// both extracting ZERO entities under the old all-caps-only rule. The vocabulary is built from
+	// THIS question's own admitted pool (the exact evidence scope ChunkOrDocumentMentionsAllEntities
+	// already checks against), so no separate corpus-wide index is needed.
+	allTexts := make([]string, len(admitted))
+	allDocIDs := make([]string, len(admitted))
+	for i, c := range admitted {
+		allTexts[i] = backingTextOf(c).Primary
+		allDocIDs[i] = c.DocID
+	}
+	questionEntities := grounding.ExtractQuestionEntitiesFromCorpus(question, allTexts, allDocIDs)
+	// A2 constraint (b): the empty-extraction policy is now explicit, never a silent fail-open. Which
+	// of the three paths decided the verdict is named here and in the trace line below — "the guard
+	// never engaged" (mechanism="vacuous") must never be confusable with "the guard passed"
+	// (mechanism="entity-match" or "content-fallback") in anything reading the record.
+	mechanism := "entity-match"
+	if len(questionEntities) == 0 {
+		if grounding.QuestionHasContent(question) {
+			mechanism = "content-fallback"
+		} else {
+			mechanism = "vacuous"
+		}
+	}
+	// TIER 1 (entity evidence) is the pre-existing filter below, unchanged in its OWN entity-match
+	// path — a candidate that fails it is skipped before any entailment call at all, exactly as before
+	// this phase. The content-fallback path is new (A2 constraint b) and only ever engages when
+	// extraction found nothing to require but the question is not itself contentless.
 	entityFiltered := make([]knowledge.Chunk, 0, len(admitted))
 	for _, c := range admitted {
-		if !grounding.ChunkOrDocumentMentionsAllEntities(backingTextOf(c).Primary, c.DocID, questionEntities) {
+		var ok bool
+		switch mechanism {
+		case "entity-match":
 			// The question named an entity neither this candidate's own backing text NOR its parent
 			// document's identity (c.DocID — filename as stored at ingest) mentions — the SAME
 			// deterministic-precondition posture entityGuard already takes for the claim's own
@@ -358,13 +387,19 @@ func attributeByArgmax(admitted []knowledge.Chunk, claim, question string) (stri
 			// obligation to restate its own document's name; see eval/baselines/README.md's 2026-09-04
 			// v1.1 section for the measured, CORRECTED count of real guard-caused false refusals this
 			// fixes — the first count was itself measured against the wrong evidence field).
-			// Skipped before paying for an entailment call: no amount of the CLAIM entailing against
-			// this chunk answers a question about a different source. Vacuously true (loop never
-			// executes) when the question names no entity at all.
+			ok = grounding.ChunkOrDocumentMentionsAllEntities(backingTextOf(c).Primary, c.DocID, questionEntities)
+		case "content-fallback":
+			ok = grounding.QuestionContentFallbackCovers(backingTextOf(c).Primary, c.DocID, question)
+		default: // "vacuous" — the question itself names nothing this guard could ever check
+			ok = true
+		}
+		if !ok {
 			continue
 		}
 		entityFiltered = append(entityFiltered, c)
 	}
+	log.Printf("scd: question-entity-guard-trace mechanism=%s entities=%v admitted=%d entity_filtered=%d",
+		mechanism, questionEntities, len(admitted), len(entityFiltered))
 	// TIER 2 (section-scope affinity), Phase 3 STEP 1 — behind its own challenger env var, single-
 	// sourced, unset in every real deployment until this bake-off ships (24RETR-P4's own adopted
 	// posture: deterministic-first, measured before shipped). A NO-OP by construction when the

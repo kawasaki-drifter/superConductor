@@ -68,7 +68,12 @@ func TestAttributionTierTrace_Tier2FiredButDidNotChangeTheWinner(t *testing.T) {
 	// way, so changed=false.
 	admitted := []knowledge.Chunk{
 		{ID: "intro", Text: "The unit had 12 vehicles.", RetrievalText: "## Introduction\nThe unit had 12 vehicles."},
-		{ID: "annex", Text: "Some equipment was later added.", RetrievalText: "## Annex\nSome equipment was later added."},
+		// A2 fix (2026-09-11): TIER 1's content-fallback now requires SOME lexical relation to the
+		// question when extraction finds no entity (constraint b — silent fail-open is abolished), so
+		// this fixture must share a content token ("vehicles"/"unit") with the question to survive
+		// TIER 1 and reach TIER 2 at all — the test's own point (tier2 narrows on the MARKER, not on
+		// content relatedness) still holds: "Annex" still fails to match "introduction".
+		{ID: "annex", Text: "Some additional vehicles were later added to the unit.", RetrievalText: "## Annex\nSome additional vehicles were later added to the unit."},
 	}
 	t.Setenv("SC_ATTRIBUTION_SECTION_SCOPE_CHALLENGER", "1")
 	logged := captureLog(t, func() {

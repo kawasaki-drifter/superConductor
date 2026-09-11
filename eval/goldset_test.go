@@ -24,7 +24,11 @@ func TestGoldsetQuestions_WellFormed(t *testing.T) {
 		t.Fatalf("expected at least 150 questions (the review's floor), got %d", len(qs))
 	}
 	seen := make(map[string]bool, len(qs))
-	validCategory := map[string]bool{"prose": true, "operator-phrased": true, "table": true, "cross-document": true, "scanned": true}
+	// "operator-lowercase" (STEP 0d, DIRECTIVE 2026-09-11, ops/PHASE-A1-MCNEMAR-2026-09-10.md's
+	// successor): a lowercase-rendered question class that reports separately from its source
+	// category, so a case-robust extraction fix's own effect surface (A2) is measurable without
+	// diluting into the frozen 691's own per-category breakdown.
+	validCategory := map[string]bool{"prose": true, "operator-phrased": true, "table": true, "cross-document": true, "scanned": true, "operator-lowercase": true}
 	docs := map[string]bool{}
 	categoryCount := map[string]int{}
 	for i, q := range qs {

@@ -211,3 +211,14 @@ LEDGER (provisioning, operator decision pending): COMPUTE CAPABILITY
    capability "code". Acceptance test: the probe as run ("317
    divided by 52, two decimal places") returning kind=computation,
    class=computed, result-not-code. No action until ruled.
+ADJUDICATION (A1 measurement + A2 trace): A1 SHIPS, ratified —
+   flip-attribution-by-execution (all 22 discordants run through
+   isInBandRefusal directly) codified as standing practice.
+   A2 mechanism accepted: ExtractEntityWords is capitalization-gated
+   (hasUpperLetter); empty extraction = silent guard pass. Implication
+   named: the guard is a no-op on lowercase operator phrasing; all
+   dogfood asks ran unguarded; gold set orthography (well-formed,
+   capitalized) is an instrument blind spot. 24TRIP-P26 severity
+   noted: gates/worthalook + gates/guard-output coverage ABSENT
+   since b9cb9fb0d — a gate that doesn't build is coverage that
+   doesn't exist; fix-forward before Phase B.

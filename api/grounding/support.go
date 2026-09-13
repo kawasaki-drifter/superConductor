@@ -1262,6 +1262,16 @@ func ChunkOrDocumentMentionsAllEntities(chunkText, docID string, entities []stri
 	return true
 }
 
+// passageEntityFindings splits a passage's extracted candidates by how much they are trusted BEFORE
+// any cross-passage corroboration (ExtractQuestionEntitiesFromCorpus's own job — see there). Certain
+// entries are trusted on sight, at any position, any count. Candidate entries are ordinary Title-Case
+// words that survived position-awareness but still need corroboration, because position-awareness
+// alone was measured NOT sufficient — see extractPassageEntityWords' own doc comment.
+type passageEntityFindings struct {
+	certain   []string
+	candidate []string
+}
+
 // extractPassageEntityWords is A2-fix-2's passage-scale entity extractor (2026-09-11/13, ops/PHASE-A2-
 // MCNEMAR-2026-09-11.md; STANDING RULE codified in that adjudication: "reuse is a change — components
 // revalidate at new scale/context"). A2-fix's first attempt reused extractEntityWords — validated
@@ -1274,16 +1284,30 @@ func ChunkOrDocumentMentionsAllEntities(chunkText, docID string, entities []stri
 // admitted chunk text, collapsing the guard on `chatham-countermeasures-4` (a claim byte-identical
 // before and after, refused only because the evidence chunk it always cited was filtered out first).
 //
-// THE FIX: split into sentences first (splitSentences, this file's own existing chunk-scale
-// granularity), and for the ordinary-Title-Case branch ONLY, skip a sentence's OWN FIRST WORD —
-// mid-sentence capitalization is real signal (English does not capitalize a common noun there without
-// reason); sentence-initial capitalization is not (English capitalizes every sentence's first word
-// regardless of what it is). ALL-CAPS and hasUpperBeyondFirstRune signals are trusted at ANY position,
-// unchanged from extractEntityWords — those two signals do not depend on position at all, and this
-// function's whole point is to add the ONE piece of context extractEntityWords structurally cannot
-// have at its own validated scale, not to relitigate signals that already work.
-func extractPassageEntityWords(passage string) []string {
-	var out []string
+// SENTENCE-POSITION AWARENESS ALONE IS NOT ENOUGH, MEASURED A SECOND TIME before this shipped: tracing
+// `chatham-countermeasures-4`'s own real admitted pool against the CORRECT premise text
+// (`knowledge.ScoredTextOf`'s `ParentText` — the enclosing section, not the narrow chunk `.Text` alone;
+// a raw `sqlite3` read of `corpus_chunk.text` reproduces exactly the mistake that field's own doc
+// comment warns about, and this fix's own first trace attempt made it) found "Tool" and "Hit" surviving
+// the position fix anyway — inside dense, footnote-heavy legal/policy prose, a CITED ARTICLE TITLE in
+// Title Case ("...Bradshaw, 'Ransomware Attacks Hit Record Level in UK, According to Neglected Official
+// Data'...") sits MID-SENTENCE, not sentence-initial, so every one of its words passes the position
+// check. A citation title is common in this corpus (dense academic-style footnotes) and is not a
+// sentence-position problem at all — it is a DIFFERENT source of unreliable capitalization entirely.
+//
+// So position-awareness catches ONE measured leak (sentence-initial capitalization) and
+// ExtractQuestionEntitiesFromCorpus's own corroboration requirement (see there) catches the OTHER
+// (one-off citation-title words) — a single-occurrence capitalized word proves nothing on its own; a
+// word capitalized MORE THAN ONCE across the admitted pool is real signal a one-off citation fragment
+// essentially never produces by chance. This function reports candidates un-deduplicated and
+// un-thresholded; the counting and the threshold are ExtractQuestionEntitiesFromCorpus's job, because
+// corroboration is inherently a CROSS-PASSAGE property this single-passage function cannot see.
+//
+// ALL-CAPS and hasUpperBeyondFirstRune signals are trusted at ANY position and ANY count, unchanged
+// from extractEntityWords — those two signals do not depend on position OR repetition; an acronym is
+// its own evidence the first time it appears.
+func extractPassageEntityWords(passage string) passageEntityFindings {
+	var f passageEntityFindings
 	for _, sentence := range splitSentences(passage) {
 		for i, w := range strings.Fields(sentence) {
 			core := strings.Trim(w, "*`'\"(),.;:!?")
@@ -1292,18 +1316,18 @@ func extractPassageEntityWords(passage string) []string {
 				continue
 			}
 			if isAllCapsWord(core) || hasUpperBeyondFirstRune(core) {
-				out = append(out, core)
+				f.certain = append(f.certain, core)
 				continue
 			}
 			if i == 0 {
 				continue // sentence-initial ordinary Title-Case: no signal, see doc comment above
 			}
 			if !slices.Contains(entityStopwords, strings.ToLower(core)) {
-				out = append(out, core)
+				f.candidate = append(f.candidate, core)
 			}
 		}
 	}
-	return out
+	return f
 }
 
 // isQuestionSideStopword is the PROPER stopword list A2-fix's first attempt was missing (the second
@@ -1360,9 +1384,25 @@ func ExtractQuestionEntitiesFromCorpus(question string, chunkTexts []string, doc
 			vocab[key] = e
 		}
 	}
+	// candidateSeen counts ordinary-Title-Case candidates across ALL admitted chunk texts (this is the
+	// CROSS-PASSAGE corroboration extractPassageEntityWords' own doc comment says belongs here, not
+	// there): a word capitalized only ONCE anywhere in the pool is exactly what a one-off cited article
+	// title produces, and MEASURED (ops/PHASE-A2-MCNEMAR-2026-09-11.md's own second trace pass) to
+	// still leak "Tool"/"Hit" past the sentence-position fix alone. A word capitalized a SECOND time —
+	// same chunk or a different one — is corroborated: a real, central entity recurs; a citation
+	// fragment essentially never does by chance.
+	candidateSeen := make(map[string]int, 64)
 	for _, t := range chunkTexts {
-		for _, e := range extractPassageEntityWords(t) {
+		f := extractPassageEntityWords(t)
+		for _, e := range f.certain {
 			remember(e)
+		}
+		for _, e := range f.candidate {
+			key := strings.ToLower(e)
+			candidateSeen[key]++
+			if candidateSeen[key] >= 2 {
+				remember(e)
+			}
 		}
 	}
 	for _, d := range docIDs {

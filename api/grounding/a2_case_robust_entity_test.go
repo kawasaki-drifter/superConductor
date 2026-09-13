@@ -16,15 +16,22 @@ func TestA2_TaiwanCounterexample_LowercaseQuestionVetoesHistoricalChunk(t *testi
 	historicalChunk := "we are not thinking long-term enough about the threat that China poses, given its " +
 		"aspirations are out to 2049, 2039, 2025, depending on which of their documents you read and of " +
 		"course all of those are way beyond traditional government planning cycles."
-	// A second real corpus passage (same source document) that mentions Taiwan by name — this is what
-	// seeds "taiwan" into the corpus-vocabulary A2's extractor builds from the admitted pool; without a
-	// candidate that actually names Taiwan, retrieval itself found nothing Taiwan-specific and there is
-	// no vocabulary evidence for the guard to require it from at all. Verbatim, isc_special-report-
-	// china_2023.pdf: "sovereignty – particularly with regard to Taiwan, Hong Kong, Macau and Tibet".
-	taiwanSeedChunk := "The Five Poisons framework covers sovereignty, particularly with regard to Taiwan, Hong Kong, Macau and Tibet."
+	// TWO real corpus passages mentioning Taiwan by name — this is what seeds "taiwan" into the
+	// corpus-vocabulary A2's extractor builds from the admitted pool. Two, not one, because A2-fix-2's
+	// corroboration requirement (see ExtractQuestionEntitiesFromCorpus's own doc comment) needs an
+	// ordinary Title-Case candidate to appear more than once before it is trusted — and this is not an
+	// artificial requirement to make the test pass: the real corpus has 33 chunks / 26 parent sections
+	// literally containing "Taiwan" (measured directly against the store this session), so a REAL
+	// retrieval pool for a Taiwan-focused question corroborating it from more than one candidate is the
+	// expected case, not a contrived one. Verbatim, isc_special-report-china_2023.pdf: "sovereignty –
+	// particularly with regard to Taiwan, Hong Kong, Macau and Tibet"; council-on-geostrategy_britains-
+	// world-geopolitical-maps_2026.pdf: "Taiwan remains the most acute flashpoint, with the PRC
+	// rehearsing...".
+	taiwanSeedChunk1 := "The Five Poisons framework covers sovereignty, particularly with regard to Taiwan, Hong Kong, Macau and Tibet."
+	taiwanSeedChunk2 := "In the South China Sea, Taiwan remains the most acute flashpoint, with the PRC rehearsing blockade scenarios."
 
-	chunkTexts := []string{historicalChunk, taiwanSeedChunk}
-	docIDs := []string{"isc_special-report-china_2023.pdf", "isc_special-report-china_2023.pdf"}
+	chunkTexts := []string{historicalChunk, taiwanSeedChunk1, taiwanSeedChunk2}
+	docIDs := []string{"isc_special-report-china_2023.pdf", "isc_special-report-china_2023.pdf", "council-on-geostrategy_britains-world-geopolitical-maps_2026.pdf"}
 
 	entities := ExtractQuestionEntitiesFromCorpus(question, chunkTexts, docIDs)
 	if len(entities) == 0 {
@@ -40,7 +47,7 @@ func TestA2_TaiwanCounterexample_LowercaseQuestionVetoesHistoricalChunk(t *testi
 	}
 
 	// Sanity: the seed chunk that DOES mention Taiwan must not itself be vetoed for lacking Taiwan.
-	if !ChunkOrDocumentMentionsAllEntities(taiwanSeedChunk, "isc_special-report-china_2023.pdf", entities) {
+	if !ChunkOrDocumentMentionsAllEntities(taiwanSeedChunk1, "isc_special-report-china_2023.pdf", entities) {
 		t.Fatalf("a chunk that genuinely mentions every extracted entity must not be refused; entities=%v", entities)
 	}
 }
@@ -168,7 +175,7 @@ func TestA2Fix2_SentenceInitialCapitalizationDoesNotPolluteVocabulary(t *testing
 // word everywhere.
 func TestA2Fix2_MidSentenceCapitalizationStillTrusted(t *testing.T) {
 	chunk := "The report discusses several bodies. The Security Council meets regularly to review escalations."
-	entities := extractPassageEntityWords(chunk)
+	entities := extractPassageEntityWords(chunk).candidate
 	foundSecurity, foundCouncil := false, false
 	for _, e := range entities {
 		if e == "Security" {
@@ -181,5 +188,51 @@ func TestA2Fix2_MidSentenceCapitalizationStillTrusted(t *testing.T) {
 	if !foundSecurity || !foundCouncil {
 		t.Fatalf("mid-sentence Title-Case words ('Security', 'Council', not sentence-initial) must still be "+
 			"extracted as passage entity signal, got %v", entities)
+	}
+}
+
+// A2-fix-2 corroboration test (2026-09-13): a candidate (ordinary Title-Case, non-sentence-initial)
+// word appearing only ONCE across the whole admitted pool must NOT be trusted as a required entity --
+// this is the second, independent leak measured live after the position fix alone (see
+// extractPassageEntityWords' own doc comment): a one-off cited article title survives position-
+// awareness because its words are mid-sentence, not sentence-initial.
+func TestA2Fix2_SingleOccurrenceCandidateNotTrusted(t *testing.T) {
+	question := "What EU tool lets the bloc hit back at non-member countries that use economic bullying tactics?"
+	correctChunk := "The EU's Anti-Coercion Instrument allows the EU to take countermeasures against third states in response to acts of economic coercion."
+	// Real-flavored citation-title pollution: "Tool" and "Hit" appear ONCE each, mid-sentence, inside a
+	// quoted article title -- exactly the shape measured in the real admitted pool for
+	// chatham-countermeasures-4 (ops/PHASE-A2-MCNEMAR-2026-09-11.md's second trace pass).
+	citationChunk := "Martin, 'Ransomware Attacks Hit Record Level in UK, According to Neglected Official Data', Wired, June 2023. A New Tool for tracking incidents was also discussed."
+
+	entities := ExtractQuestionEntitiesFromCorpus(question, []string{correctChunk, citationChunk}, []string{"doc-a.pdf", "doc-b.pdf"})
+	for _, bad := range []string{"Hit", "Tool"} {
+		for _, e := range entities {
+			if e == bad {
+				t.Fatalf("A2-fix-2 regression: %q appears only once, inside a citation-title fragment -- "+
+					"it must not be trusted as a required entity without corroboration. entities=%v", bad, entities)
+			}
+		}
+	}
+	if !ChunkOrDocumentMentionsAllEntities(correctChunk, "doc-a.pdf", entities) {
+		t.Fatalf("the correct chunk must still be admitted once single-occurrence pollution is filtered; entities=%v", entities)
+	}
+}
+
+// A2-fix-2 corroboration test: a candidate appearing TWICE (same chunk or across chunks) must still be
+// trusted -- corroboration is a real bar, not a de facto ban on ordinary Title-Case words.
+func TestA2Fix2_CorroboratedCandidateStillTrusted(t *testing.T) {
+	question := "what does the security council do"
+	chunkA := "The report discusses several bodies. The Security Council meets regularly to review escalations."
+	chunkB := "Membership of the Security Council rotates annually among member states."
+
+	entities := ExtractQuestionEntitiesFromCorpus(question, []string{chunkA, chunkB}, []string{"doc-a.pdf", "doc-b.pdf"})
+	found := false
+	for _, e := range entities {
+		if e == "Security" {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("'Security' appears twice across the pool (corroborated) and must be trusted, got %v", entities)
 	}
 }

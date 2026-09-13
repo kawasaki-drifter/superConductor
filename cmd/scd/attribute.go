@@ -398,8 +398,8 @@ func attributeByArgmax(admitted []knowledge.Chunk, claim, question string) (stri
 		}
 		entityFiltered = append(entityFiltered, c)
 	}
-	log.Printf("scd: question-entity-guard-trace mechanism=%s entities=%v admitted=%d entity_filtered=%d",
-		mechanism, questionEntities, len(admitted), len(entityFiltered))
+	log.Printf("scd: question-entity-guard-trace mechanism=%s entities=%v admitted=%d entity_filtered=%d docids=%v",
+		mechanism, questionEntities, len(admitted), len(entityFiltered), allDocIDs)
 	// TIER 2 (section-scope affinity), Phase 3 STEP 1 — behind its own challenger env var, single-
 	// sourced, unset in every real deployment until this bake-off ships (24RETR-P4's own adopted
 	// posture: deterministic-first, measured before shipped). A NO-OP by construction when the

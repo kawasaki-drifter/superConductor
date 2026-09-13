@@ -1,0 +1,61 @@
+--- a/gates/antipattern/g_a03_ledger_test.go	2026-08-25 21:51:28
++++ b/gates/antipattern/g_a03_ledger_test.go	2026-09-13 19:55:58
+@@ -85,6 +85,58 @@
+ 	"services/seal/PersistentKeyFromEphemeralForTest",
+ 	"services/seal/SealDEK",
+ 	"services/seal/UnsealDEK",
++
++	// ADDED 2026-09-13, builder investigation per operator DIRECTIVE (24TRIP-P27 per-symbol
++	// disposition), PREPARED NOT APPLIED -- this whole file is a proposed diff living in
++	// ops/P27-DISPOSITIONS-2026-09-13.md, not yet landed. Reasons below are per-symbol, not a single
++	// blanket note, per this ledger's own rule (docs/04 #11/#12: a recorded governance decision, not
++	// bookkeeping).
++	//
++	// RerankAndTrim: DELIBERATE, OPERATOR-DOCUMENTED RETIREMENT, not a regression. Confirmed by
++	// reading cmd/scd/verbs_prod.go:284's own comment: "the interim cross-encoder reranker is
++	// RETIRED FROM THE FUNNEL (26AUG-RET, Dave's DIRECTIVE 2026-08-31 step 3), pending a fine-tuned
++	// replacement -- not deleted: services/rerank, cmd/scd-rerank and the loadout's rerank pins all
++	// stay wired and provisioned". The function itself (services/knowledge/rerank.go:42) still calls
++	// its own RerankAndTrimTraced internally and stays correct; it simply has no PRODUCTION caller
++	// while the funnel bypasses it, exactly the shape this ledger exists to hold.
++	"services/knowledge/RerankAndTrim",
++
++	// ChunkMentionsAllEntities: SUPERSEDED BY ITS OWN WIDENING. api/grounding/support.go's own doc
++	// comment: "ChunkOrDocumentMentionsAllEntities is ChunkMentionsAllEntities widened with a second
++	// evidence scope" -- the narrower function was kept exported after its replacement shipped and
++	// every real caller moved to the wider one. No gates/ caller either (checked: `grep -rl
++	// ChunkMentionsAllEntities gates/` is empty), so this is not the entityGuard-mirror-of-
++	// ChunkBacksClaim shape -- a genuine zero-caller export, narrowly superseded, not gate-driven.
++	"api/grounding/ChunkMentionsAllEntities",
++
++	// ExtractEntityWords: BUILT AHEAD OF A CONSUMER THAT TOOK A DIFFERENT FINAL SHAPE. Its own doc
++	// comment names its intended caller explicitly: "a caller that DOES have the question
++	// (cmd/scd/attribute.go, the ONE place in the pipeline that receives it) needs this exposed to
++	// extract the question's own named entities". That caller shipped using the narrower
++	// ExtractQuestionEntityWords instead (and, since 2026-09-11, A2's ExtractQuestionEntitiesFromCorpus)
++	// -- the intended consumer materialized, just not as a caller of THIS function. Docs/04 #11/#12's
++	// "landed ahead of its consumer" shape, except the consumer landed and chose differently.
++	"api/grounding/ExtractEntityWords",
++
++	// QuestionRelevanceScoreTruncated: PHASE 2B INSTRUMENTATION, PARKED WITH ITS OWN FEATURE.
++	// QuestionRelevanceScore (its non-truncation-tracking sibling) is "Phase 2b's own component"
++	// (24RETR-P4) targeting premise-mismatch detection -- a feature gated behind
++	// SC_ATTRIBUTION_SECTION_SCOPE_CHALLENGER and unset in every real deployment per
++	// eval/baselines/README.md's own Phase 2b sections. The truncation-safe wrapper was built
++	// alongside the untruncated version (the SAME pattern ChunkEntailmentScoreTruncated has for the
++	// chunk-backing path, which DOES have a production caller via ChunkEntailmentScoreWithFallback)
++	// but Phase 2b's own production wiring never reached the truncation-retry stage.
++	"api/grounding/QuestionRelevanceScoreTruncated",
++
++	// WholeChunkBacksClaim: THE SAME SHAPE THIS LEDGER'S OWN ChunkBacksClaim ROW ALREADY RECORDS, ONE
++	// LEVEL OVER. ChunkBacksClaim (bare, no fallback) lost its production caller when every real path
++	// moved to ChunkBacksClaimWithFallback, and stayed exported because gates/grounding-support
++	// drives it directly. WholeChunkBacksClaim is the "whole chunk" (challenger-mode) sibling of that
++	// SAME bare-vs-WithFallback split -- WholeChunkBacksClaimWithFallback IS called (function-value
++	// assignment, services/agent/backing.go, see the census-fix diff) -- but UNLIKE ChunkBacksClaim,
++	// no gates/ file calls WholeChunkBacksClaim directly (checked: empty grep), so it does not have
++	// that rescue. A genuine zero-caller export, dead by the same mechanism as an already-accepted row.
++	"api/grounding/WholeChunkBacksClaim",
+ }
+ 
+ func TestA03Ledger_TheStandingSetIsFrozen(t *testing.T) {

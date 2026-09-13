@@ -1,0 +1,90 @@
+--- a/gates/antipattern/antipattern_test.go	2026-08-13 13:00:24
++++ b/gates/antipattern/antipattern_test.go	2026-09-13 19:55:25
+@@ -83,6 +83,26 @@
+ // measured a real product mutation whose ONLY effect anywhere in the 65-package exam was this ledger moving
+ // from 14 entries to 15, inside a failure body a human has to count by hand. `g_a03_ledger_test.go` is the
+ // readable half. Two lists would be `24TRIP-P6`'s defect, so there is one, and it is this one.
++// creditValueRef is the PROPOSED FIX's helper (24TRIP-P27, prepared not applied): credits a bare
++// function-value reference the same way a call is credited -- `x := pkg.Func` / `var x = pkg.Func`.
++// Mirrors the existing CallExpr SelectorExpr handling exactly, so it inherits the same "only an
++// internal import alias counts" discipline that keeps a foreign package from masking a local export.
++func creditValueRef(expr ast.Expr, dir string, aliasDir map[string]string, dotDirs []string, called map[string]bool) {
++	switch e := expr.(type) {
++	case *ast.Ident:
++		called[dir+"\x00"+e.Name] = true
++		for _, dd := range dotDirs {
++			called[dd+"\x00"+e.Name] = true
++		}
++	case *ast.SelectorExpr:
++		if q, ok := e.X.(*ast.Ident); ok {
++			if dd, ok := aliasDir[q.Name]; ok {
++				called[dd+"\x00"+e.Sel.Name] = true
++			}
++		}
++	}
++}
++
+ func a03DeadSet(t *testing.T) map[string]string {
+ 	t.Helper()
+ 	const modPrefix = "superconductor/"
+@@ -160,26 +180,42 @@
+ 		// name, so a func's own `func Foo` decl cannot self-credit. The one change from the
+ 		// original is per-package keying of the call target.
+ 		ast.Inspect(fi.f, func(n ast.Node) bool {
+-			call, ok := n.(*ast.CallExpr)
+-			if !ok {
+-				return true
+-			}
+-			switch fn := call.Fun.(type) {
+-			case *ast.Ident:
+-				// A bare call resolves in the file's own package, or in a dot-imported one.
+-				called[fi.dir+"\x00"+fn.Name] = true
+-				for _, dd := range dotDirs {
+-					called[dd+"\x00"+fn.Name] = true
+-				}
+-			case *ast.SelectorExpr:
+-				// q.Foo(): credit Foo to q's home package ONLY when q is an internal import
+-				// alias. `ed25519.Verify` (foreign) and `e.Validate()` (a value receiver) both
+-				// fail this and no longer mask a local export.
+-				if q, ok := fn.X.(*ast.Ident); ok {
+-					if dd, ok := aliasDir[q.Name]; ok {
+-						called[dd+"\x00"+fn.Sel.Name] = true
++			switch node := n.(type) {
++			case *ast.CallExpr:
++				switch fn := node.Fun.(type) {
++				case *ast.Ident:
++					// A bare call resolves in the file's own package, or in a dot-imported one.
++					called[fi.dir+"\x00"+fn.Name] = true
++					for _, dd := range dotDirs {
++						called[dd+"\x00"+fn.Name] = true
+ 					}
++				case *ast.SelectorExpr:
++					// q.Foo(): credit Foo to q's home package ONLY when q is an internal import
++					// alias. `ed25519.Verify` (foreign) and `e.Validate()` (a value receiver) both
++					// fail this and no longer mask a local export.
++					if q, ok := fn.X.(*ast.Ident); ok {
++						if dd, ok := aliasDir[q.Name]; ok {
++							called[dd+"\x00"+fn.Sel.Name] = true
++						}
++					}
+ 				}
++			case *ast.AssignStmt:
++				// PROPOSED FIX (24TRIP-P27): credit a bare function-VALUE reference, not only a
++				// call -- `scoreOf := grounding.ChunkEntailmentScoreWithFallback`, invoked later
++				// via the variable, never via a direct `grounding.Foo(...)` CallExpr this census
++				// could otherwise see. MEASURED: this is how 4 of the 9 symbols flagged
++				// "ADDED" (ChunkBacksClaimWithFallback, ChunkEntailmentScoreWithFallback,
++				// WholeChunkBacksClaimWithFallback, WholeChunkEntailmentScoreWithFallback) are
++				// actually wired in production (cmd/scd/attribute.go, services/agent/backing.go)
++				// -- a real caller, invisible to a census that only recognizes CallExpr.
++				for _, rhs := range node.Rhs {
++					creditValueRef(rhs, fi.dir, aliasDir, dotDirs, called)
++				}
++			case *ast.ValueSpec:
++				// The same idiom via `var x = pkg.Func` instead of `:=` / `=`.
++				for _, rhs := range node.Values {
++					creditValueRef(rhs, fi.dir, aliasDir, dotDirs, called)
++				}
+ 			}
+ 			return true
+ 		})

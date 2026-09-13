@@ -1344,9 +1344,64 @@ func isQuestionSideStopword(tok string) bool {
 	return slices.Contains(entityStopwords, tok) || structuralStopwords[tok]
 }
 
+// lowercaseTwinThreshold is A2-fix-3's discriminator bar (ops/DEPLOY-WINDOW-RECORD-2026-09-10.md, "A2
+// design pause" adjudication, 2026-09-13): a capitalized candidate whose LOWERCASE form recurs at least
+// this many times across the admitted pool is register vocabulary — this corpus's own formal-register
+// habit of capitalizing a defined term ("the Scheme") while using the same word as an ordinary common
+// noun elsewhere ("the scheme's requirements") — not a name. Corpus-wide counts at ruling time measured
+// scheme/land/edition at 204/608/24 lowercase occurrences against bolton/taiwan at 0/1: a threshold of 2
+// clears every measured register word with wide margin while a single stray lowercase occurrence
+// (taiwan's own corpus-wide 1, plausibly a stray cross-reference or typo) cannot by itself veto a
+// genuine, corpus-validated entity. Count form, not ratio: at PASSAGE scale (the admitted pool for one
+// query, not the whole corpus) sample sizes are too small for a ratio to be stable, and a small absolute
+// count already separates every measured case with margin — this is the same reasoning already used for
+// candidateSeen's own >=2 corroboration bar just below.
+const lowercaseTwinThreshold = 2
+
+// buildLowercaseCensus scans texts — the SAME admitted-pool passages ExtractQuestionEntitiesFromCorpus
+// already receives, passage scale, not a precomputed whole-corpus index — and counts, for every ordinary
+// word written with a lowercase first letter, how many times its lowercase form occurs. Per the standing
+// "reuse is a change" rule (ops/PHASE-A2-MCNEMAR-2026-09-11.md), this census is built and trusted at the
+// SAME scale the rest of this function already operates at; the corpus-wide numbers in
+// lowercaseTwinThreshold's own doc comment were measured only to choose the threshold, never reused
+// here as a precomputed lexicon (which would carry its own staleness/refresh story this fix does not
+// need — the same reason the vocabulary itself is built from the current admitted pool, not the whole
+// corpus). A word that only ever appears capitalized in the admitted pool has no entry here (count 0).
+func buildLowercaseCensus(texts []string) map[string]int {
+	census := make(map[string]int, 64)
+	for _, t := range texts {
+		for _, w := range strings.Fields(t) {
+			core := strings.Trim(w, "*`'\"(),.;:!?")
+			core = stripPossessive(core)
+			if core == "" || !firstRuneLower(core) {
+				continue
+			}
+			census[strings.ToLower(core)]++
+		}
+	}
+	return census
+}
+
+// firstRuneLower reports whether s's first rune is a lowercase letter — the discriminator for "this
+// occurrence of the word was written in its ordinary, uncapitalized form", regardless of what case any
+// later rune in the word carries.
+func firstRuneLower(s string) bool {
+	for _, r := range s {
+		return unicode.IsLower(r)
+	}
+	return false
+}
+
 // ExtractQuestionEntitiesFromCorpus is A2's case-robust extraction fix (2026-09-11, ops/A2-TRACE-
 // 2026-09-10.md, REVISED 2026-09-13 as A2-fix-2 per ops/PHASE-A2-MCNEMAR-2026-09-11.md's own named fix
-// direction): capitalization may INFORM extraction, it must not GATE it. The trace found BOTH pinned
+// direction, REVISED AGAIN 2026-09-13 as A2-fix-3 per the design-pause adjudication above: the ordinary
+// Title-Case candidate path now requires BOTH cross-passage corroboration (candidateSeen >= 2, unchanged)
+// AND the lowercase-twin discriminator (lowercaseTwins[key] < lowercaseTwinThreshold) — corroboration
+// alone was measured to admit register vocabulary just as readily as a real name once a formal-register
+// document repeats its own defined term ("Scheme"/"Land"/"Edition", each easily corroborated within one
+// admitted pool); the twin check is the ADDITIONAL, independent signal that discriminates the two,
+// because a defined term's PLAIN-NOUN use recurs lowercase in the same prose and a real name's does not):
+// capitalization may INFORM extraction, it must not GATE it. The trace found BOTH pinned
 // counterexamples typed entirely lowercase, extracting ZERO entities under the case-only
 // ExtractQuestionEntityWords — not an ANY-vs-ALL semantics defect, an extraction miss that made the
 // question-entity guard vacuously true (never engaged) for an entire class of ordinary, casually-typed
@@ -1392,6 +1447,7 @@ func ExtractQuestionEntitiesFromCorpus(question string, chunkTexts []string, doc
 	// same chunk or a different one — is corroborated: a real, central entity recurs; a citation
 	// fragment essentially never does by chance.
 	candidateSeen := make(map[string]int, 64)
+	lowercaseTwins := buildLowercaseCensus(chunkTexts)
 	for _, t := range chunkTexts {
 		f := extractPassageEntityWords(t)
 		for _, e := range f.certain {
@@ -1400,7 +1456,7 @@ func ExtractQuestionEntitiesFromCorpus(question string, chunkTexts []string, doc
 		for _, e := range f.candidate {
 			key := strings.ToLower(e)
 			candidateSeen[key]++
-			if candidateSeen[key] >= 2 {
+			if candidateSeen[key] >= 2 && lowercaseTwins[key] < lowercaseTwinThreshold {
 				remember(e)
 			}
 		}

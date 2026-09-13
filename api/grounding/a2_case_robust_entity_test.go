@@ -236,3 +236,64 @@ func TestA2Fix2_CorroboratedCandidateStillTrusted(t *testing.T) {
 		t.Fatalf("'Security' appears twice across the pool (corroborated) and must be trusted, got %v", entities)
 	}
 }
+
+// A2-fix-3 unit acceptance #2 (ops/DEPLOY-WINDOW-RECORD-2026-09-10.md, "A2 design pause" adjudication;
+// directive A2-fix-3): the third pollution source pinned live in the 64-question spot-check
+// (ops/PHASE-A2-FIX2-STATUS-2026-09-13.md) -- "Scheme", "Land", "Edition" are ordinary UK
+// government/legal register nouns this corpus's own formal writing capitalizes as defined terms
+// ("the Scheme"), recurring often enough within ONE topically-narrow document to satisfy the OLD
+// corroboration bar (candidateSeen >= 2) without being proper nouns at all. Real-flavored prose (not the
+// exact corpus text, which was traced but not quoted verbatim in the status file), constructed to
+// reproduce the SAME shape: the capitalized defined-term form recurs (corroborated) AND the identical
+// word recurs in ordinary lowercase prose elsewhere in the SAME admitted pool (the lowercase-twin signal
+// this fix adds).
+func TestA2Fix3_RegisterTermsWithLowercaseTwinsAreNotMintedAsEntities(t *testing.T) {
+	question := "what does the scheme require of participants"
+	schemeChunk := "The Scheme was established to support veterans transitioning to civilian life. " +
+		"Under the Scheme, the Ministry of Defence provides funding directly to approved providers. " +
+		"Participants under the scheme must register within six months of leaving service, and the " +
+		"scheme's own rules set out the eligibility criteria in full."
+	otherChunk := "UK Land forces exercise regularly with allied Land units. Every formation holds Land " +
+		"under licence from the Ministry, and the land itself remains crown property throughout the " +
+		"licence period; commanders report on land status quarterly. A revised Edition of the handbook " +
+		"replaced an earlier Edition issued in 2019; the previous edition is now withdrawn and the " +
+		"edition history is recorded in an annex."
+
+	entities := ExtractQuestionEntitiesFromCorpus(question, []string{schemeChunk, otherChunk}, []string{"doc-a.pdf", "doc-b.pdf"})
+	for _, bad := range []string{"Scheme", "Land", "Edition"} {
+		for _, e := range entities {
+			if e == bad {
+				t.Fatalf("A2-fix-3: %q is a register term with a lowercase twin in the same admitted pool "+
+					"(a formal-register defined term, not a proper noun) -- it must not be minted as a "+
+					"required entity. entities=%v", bad, entities)
+			}
+		}
+	}
+}
+
+// A2-fix-3 unit acceptance #3 -- VOCABULARY-RETENTION, the guard's own tenure test per the directive:
+// "Bolton" (corpus-wide: 0 lowercase twins, 25 mentions confined to one document) is the named example of
+// the single-document rare/frequently-cited name this guard exists to protect (ops/A2-DESIGN-PAUSE-
+// 2026-09-14.md, candidate (c)'s own P3 discussion). A word that recurs densely within one document but
+// NEVER in lowercase form must still survive as entity vocabulary -- density alone must not be mistaken
+// for the register-noise signal now that lowercase-twin, not frequency, is the discriminator.
+func TestA2Fix3_BoltonVocabularyRetention_SingleDocumentDenseNameSurvives(t *testing.T) {
+	question := "what did bolton say about the decision"
+	boltonChunk := "Ambassador John Bolton gave evidence to the Committee. Bolton stated that the decision " +
+		"was taken without full consultation. Bolton went on to describe the process in detail, and " +
+		"Bolton's own account was later corroborated by other witnesses. The Committee noted that " +
+		"Bolton had unique visibility into the discussions, and questioned Bolton at length on the " +
+		"timeline Bolton described."
+
+	entities := ExtractQuestionEntitiesFromCorpus(question, []string{boltonChunk}, []string{"isc_special-report-iran_2025.pdf"})
+	found := false
+	for _, e := range entities {
+		if e == "Bolton" {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("A2-fix-3 VOCABULARY-RETENTION: 'Bolton' recurs densely within one document and never in "+
+			"lowercase form -- it must survive as entity vocabulary. entities=%v", entities)
+	}
+}

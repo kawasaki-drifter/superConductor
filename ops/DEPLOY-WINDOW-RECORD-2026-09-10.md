@@ -272,3 +272,24 @@ ADJUDICATION (A2 design pause): analysis ratified — (a)/(b) ruled
    survive); then the 64-screen with a pre-stated bar — all
    original-regression questions in the screen resolved, zero new —
    before any full run.
+ADJUDICATION (A2-fix-3 screen): stop ratified; the passage-scale
+   impossibility argument accepted as proven. DIRECTIVE ERROR OWNED
+   BY REVIEWER: "census built at passage scale" was the reviewer's
+   wording, contradicting the ruling's own corpus-scale validation;
+   builder implemented as written. "Reuse is a change" clarified:
+   governs component scale, not evidence scope. RULING: the twin
+   census becomes a STORE-DERIVED, CORPUS-SCALE artifact computed
+   at guard initialization from the served store — staleness is
+   dissolved by the store's own REPLACE semantics (the census
+   refreshes atomically with the content it describes; it cannot
+   be stale relative to what is served). Residual anchors validated
+   at ruled scale: army 253 / committee 73 / edition 24 lowercase
+   corpus-wide vs bolton 0. Mechanism #1 ruled by ROLE SPLIT:
+   doc-identity as coverage TARGET stays unconditional (preserves
+   the ncsc pinned path); doc-identity tokens as harvested
+   VOCABULARY pass the corpus-scale twin check (closes "land").
+   Options 2 (relax bar) and 4 (allow-list) rejected/parked; the
+   pre-stated screen bar stands. PRE-IMPLEMENTATION REQUIREMENT:
+   all 23 residuals attributed to the two named mechanisms by
+   execution before any code — a third mechanism gets named, not
+   discovered mid-build.

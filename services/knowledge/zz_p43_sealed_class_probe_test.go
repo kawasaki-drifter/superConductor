@@ -135,6 +135,13 @@ func p43cDriveSealedSurface(t *testing.T, ss *SealedStore, ak []byte, stage stri
 	_, rerr := ss.Retrieve(ctx, RetrieveQuery{TopK: 10})
 	out = append(out, p43cReading{"Retrieve", rerr})
 
+	// AllPrimaryTexts (A2-fix-3b STEP 2): a full corpus_chunk/corpus_parent scan over the SAME tables
+	// Retrieve reads, added for the question-entity guard's corpus-scale lowercase census. Driven here
+	// for the same reason Retrieve is: it is a corpus-reading entry point that can encounter the SAME
+	// page damage and must degrade to the same legible operator sentence, not a silent or opaque one.
+	_, aerr := ss.AllPrimaryTexts(ctx)
+	out = append(out, p43cReading{"AllPrimaryTexts", aerr})
+
 	// RetrieveDense: this fixture never ingests through the real Python pipeline, so corpus_embedding
 	// (Ingestion-owned, dense.go's own doc comment) does not exist here — isNoSuchTable degrades this to
 	// (nil, nil) before any page damage on corpus_chunk is even reached. Driven anyway so the METHOD

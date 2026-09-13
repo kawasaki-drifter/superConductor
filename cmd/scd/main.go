@@ -422,6 +422,34 @@ func (s *server) reportCorpusIndex(st *knowledge.Store) {
 	log.Printf("scd: %s", finding.Operator())
 }
 
+// primeLowercaseCensus is A2-fix-3b STEP 2's third call at both seams that ever publish a new served
+// store (ops/DEPLOY-WINDOW-RECORD-2026-09-10.md's "A2-fix-3 screen" adjudication) — same shape as
+// attestRecord/reportCorpusIndex just above: one full scan of the store's own corpus_chunk/corpus_parent
+// tables (st.AllPrimaryTexts), turned into a lowercase-word census (grounding.BuildLowercaseCensus) and
+// installed as the question-entity guard's corpus-scale twin discriminator (grounding.
+// SetCorpusLowercaseCensus) for the rest of THIS store's lifetime. REPLACE semantics — a fresh census
+// always replaces the prior one wholesale, in the same breath the store it describes is swapped in — is
+// what "dissolves staleness structurally" (the ruling's own phrase): there is no separate refresh
+// schedule to fall out of sync with what is actually served.
+//
+// A scan error leaves the PRIOR census installed (boot: none yet, so the guard's twin check fails open —
+// see SetCorpusLowercaseCensus's own doc comment; reopen: the census the OLD store primed, which is
+// stale relative to the NEW store's corpus but still closer to correct than none at all) and is logged,
+// not fatal: a census failure is a guard-precision degradation, not a reason to refuse serving.
+func (s *server) primeLowercaseCensus(ctx context.Context, st *knowledge.Store) {
+	if st == nil {
+		return
+	}
+	texts, err := st.AllPrimaryTexts(ctx)
+	if err != nil {
+		log.Printf("scd: corpus-scale lowercase census: %v (question-entity guard keeps its PRIOR census, "+
+			"if any — a scan failure degrades guard precision, it does not stop serving)", err)
+		return
+	}
+	grounding.SetCorpusLowercaseCensus(grounding.BuildLowercaseCensus(texts))
+	log.Printf("scd: corpus-scale lowercase census primed: %d passages scanned", len(texts))
+}
+
 // recordBacked refuses a surface while the served record does not attest — this is the ACT half of
 // 24REC-P5 fix property 1 (*a production path calls VerifyRecord AND ACTS ON ITS ERROR*). A detector whose
 // error is swallowed is worth exactly what a detector with no caller is worth.
@@ -820,6 +848,10 @@ func main() {
 	// is where that verdict reaches a human. Beside attestRecord because both are the same act — the
 	// appliance saying what it found when it picked this store up.
 	s.reportCorpusIndex(store)
+
+	// A2-fix-3b STEP 2: the question-entity guard's corpus-scale twin census primes at the SAME seam,
+	// for the same reason — this IS the store the guard will run against for the rest of this process.
+	s.primeLowercaseCensus(context.Background(), store)
 
 	// Q2 (24PROV-P1): how a provision/ingest reopens the SERVED store in THIS process. A SEALED mission
 	// re-seals the ingested corpus into its at-rest store (the seal survives the swap) and shreds the

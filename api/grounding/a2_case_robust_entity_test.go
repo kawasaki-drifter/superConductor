@@ -1,6 +1,21 @@
 package grounding
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
+
+// extractQuestionEntitiesFromCorpusForTest is A2-fix-3b STEP 2's test-side counterpart to cmd/scd's own
+// primeLowercaseCensus: since the corpus-scale twin census is now a package-level installed artifact
+// (SetCorpusLowercaseCensus), not something ExtractQuestionEntitiesFromCorpus derives from its own
+// chunkTexts argument any more, every test below treats its OWN small chunkTexts set as "the corpus" —
+// exactly the same posture a real single-document or narrow-retrieval corpus would put the real guard in
+// — and primes the census from it immediately before calling the real function, so no test depends on
+// whatever a PRIOR test happened to leave installed.
+func extractQuestionEntitiesFromCorpusForTest(question string, chunkTexts, docIDs []string) []string {
+	SetCorpusLowercaseCensus(BuildLowercaseCensus(chunkTexts))
+	return ExtractQuestionEntitiesFromCorpus(question, chunkTexts, docIDs)
+}
 
 // A2's acceptance criterion (ops/A2-TRACE-2026-09-10.md; DIRECTIVE 2026-09-11): both pinned
 // counterexamples, typed lowercase exactly as the operator typed them, must produce a guard VETO
@@ -33,7 +48,7 @@ func TestA2_TaiwanCounterexample_LowercaseQuestionVetoesHistoricalChunk(t *testi
 	chunkTexts := []string{historicalChunk, taiwanSeedChunk1, taiwanSeedChunk2}
 	docIDs := []string{"isc_special-report-china_2023.pdf", "isc_special-report-china_2023.pdf", "council-on-geostrategy_britains-world-geopolitical-maps_2026.pdf"}
 
-	entities := ExtractQuestionEntitiesFromCorpus(question, chunkTexts, docIDs)
+	entities := extractQuestionEntitiesFromCorpusForTest(question, chunkTexts, docIDs)
 	if len(entities) == 0 {
 		t.Fatal("A2 fix: expected at least one entity extracted from a lowercase question against a corpus " +
 			"vocabulary that includes both 'China' and 'Taiwan' — extraction must not stay silent just " +
@@ -70,7 +85,7 @@ func TestA2_NCSCCounterexample_LowercaseQuestionVetoesHistoricalChunk(t *testing
 	chunkTexts := []string{forewordChunk, historicalChunk}
 	docIDs := []string{"ncsc_annual-review_2022.pdf", "01-ARCHITECTURE.md"}
 
-	entities := ExtractQuestionEntitiesFromCorpus(question, chunkTexts, docIDs)
+	entities := extractQuestionEntitiesFromCorpusForTest(question, chunkTexts, docIDs)
 	if len(entities) == 0 {
 		t.Fatal("A2 fix: expected at least one entity extracted (at minimum 'ncsc', from the on-topic " +
 			"candidate's own doc identity) from a lowercase question naming the exact doc_id verbatim")
@@ -119,7 +134,7 @@ func TestA2_ExtractQuestionEntitiesFromCorpus_UnionsWithAllCapsSignal(t *testing
 	// The pre-existing all-caps signal (ExtractQuestionEntityWords) must never regress — this fix only
 	// WIDENS extraction, it never replaces the existing mechanism.
 	question := "what is GCHQ's role"
-	entities := ExtractQuestionEntitiesFromCorpus(question, nil, nil)
+	entities := extractQuestionEntitiesFromCorpusForTest(question, nil, nil)
 	found := false
 	for _, e := range entities {
 		if e == "GCHQ" {
@@ -146,7 +161,7 @@ func TestA2Fix2_SentenceInitialCapitalizationDoesNotPolluteVocabulary(t *testing
 	// polluted the live run's vocabulary before this fix.
 	unrelatedChunk := "Economic sanctions regimes vary widely across jurisdictions. Tool selection depends on the target's exposure. Hit rates for enforcement actions remain difficult to measure."
 
-	entities := ExtractQuestionEntitiesFromCorpus(question, []string{correctChunk, unrelatedChunk}, []string{"doc-a.pdf", "doc-b.pdf"})
+	entities := extractQuestionEntitiesFromCorpusForTest(question, []string{correctChunk, unrelatedChunk}, []string{"doc-a.pdf", "doc-b.pdf"})
 	for _, bad := range []string{"At", "Tool", "Hit", "Economic"} {
 		for _, e := range entities {
 			if e == bad {
@@ -204,7 +219,7 @@ func TestA2Fix2_SingleOccurrenceCandidateNotTrusted(t *testing.T) {
 	// chatham-countermeasures-4 (ops/PHASE-A2-MCNEMAR-2026-09-11.md's second trace pass).
 	citationChunk := "Martin, 'Ransomware Attacks Hit Record Level in UK, According to Neglected Official Data', Wired, June 2023. A New Tool for tracking incidents was also discussed."
 
-	entities := ExtractQuestionEntitiesFromCorpus(question, []string{correctChunk, citationChunk}, []string{"doc-a.pdf", "doc-b.pdf"})
+	entities := extractQuestionEntitiesFromCorpusForTest(question, []string{correctChunk, citationChunk}, []string{"doc-a.pdf", "doc-b.pdf"})
 	for _, bad := range []string{"Hit", "Tool"} {
 		for _, e := range entities {
 			if e == bad {
@@ -225,7 +240,7 @@ func TestA2Fix2_CorroboratedCandidateStillTrusted(t *testing.T) {
 	chunkA := "The report discusses several bodies. The Security Council meets regularly to review escalations."
 	chunkB := "Membership of the Security Council rotates annually among member states."
 
-	entities := ExtractQuestionEntitiesFromCorpus(question, []string{chunkA, chunkB}, []string{"doc-a.pdf", "doc-b.pdf"})
+	entities := extractQuestionEntitiesFromCorpusForTest(question, []string{chunkA, chunkB}, []string{"doc-a.pdf", "doc-b.pdf"})
 	found := false
 	for _, e := range entities {
 		if e == "Security" {
@@ -259,7 +274,7 @@ func TestA2Fix3_RegisterTermsWithLowercaseTwinsAreNotMintedAsEntities(t *testing
 		"replaced an earlier Edition issued in 2019; the previous edition is now withdrawn and the " +
 		"edition history is recorded in an annex."
 
-	entities := ExtractQuestionEntitiesFromCorpus(question, []string{schemeChunk, otherChunk}, []string{"doc-a.pdf", "doc-b.pdf"})
+	entities := extractQuestionEntitiesFromCorpusForTest(question, []string{schemeChunk, otherChunk}, []string{"doc-a.pdf", "doc-b.pdf"})
 	for _, bad := range []string{"Scheme", "Land", "Edition"} {
 		for _, e := range entities {
 			if e == bad {
@@ -285,7 +300,7 @@ func TestA2Fix3_BoltonVocabularyRetention_SingleDocumentDenseNameSurvives(t *tes
 		"Bolton had unique visibility into the discussions, and questioned Bolton at length on the " +
 		"timeline Bolton described."
 
-	entities := ExtractQuestionEntitiesFromCorpus(question, []string{boltonChunk}, []string{"isc_special-report-iran_2025.pdf"})
+	entities := extractQuestionEntitiesFromCorpusForTest(question, []string{boltonChunk}, []string{"isc_special-report-iran_2025.pdf"})
 	found := false
 	for _, e := range entities {
 		if e == "Bolton" {
@@ -295,5 +310,118 @@ func TestA2Fix3_BoltonVocabularyRetention_SingleDocumentDenseNameSurvives(t *tes
 	if !found {
 		t.Fatalf("A2-fix-3 VOCABULARY-RETENTION: 'Bolton' recurs densely within one document and never in "+
 			"lowercase form -- it must survive as entity vocabulary. entities=%v", entities)
+	}
+}
+
+// A2-fix-3b STEP 2 unit acceptance -- the "land" regression test named in the STEP-2 directive
+// (ops/A2-FIX3B-STEP1-ATTRIBUTION-2026-09-13.md's own root cause for jdp020-2, ops/DEPLOY-WINDOW-RECORD-
+// 2026-09-10.md's STEP-2 ruling: "doc-identity tokens as harvested VOCABULARY pass the corpus-scale twin
+// check"). The real failure was NOT the candidate path (already covered above) -- it was doc-identity
+// HARVEST: a candidate's own filename ("mod-dcdc_jdp-0-20-uk-land-power_ed6-2023.pdf") contains "land",
+// harvested into shared vocabulary UNCONDITIONALLY, with no twin check of any kind, old or new.
+//
+// This test proves the fix is genuinely CORPUS-scale, not merely re-testing the same admitted pool: the
+// register evidence for "land" ("land forces", "land component" used as an ordinary common noun) is
+// installed via SetCorpusLowercaseCensus from text that is NEVER part of the admitted pool passed to
+// ExtractQuestionEntitiesFromCorpus below -- exactly the shape A2-FIX3-SCREEN-STATUS-2026-09-13.md's own
+// passage-scale failure measured (the discriminating evidence lived in documents this query's own
+// retrieval never surfaced).
+func TestA2Fix3b_DocIdentityHarvestExcludesRegisterFilenameToken(t *testing.T) {
+	correctChunk := "Joint Doctrine Publication 0-20 (JDP 0-20) (6th Edition), dated October 2023, is " +
+		"promulgated as directed by the Chiefs of Staff."
+	correctDocID := "mod-dcdc_jdp-0-20-uk-land-power_ed6-2023.pdf"
+	// Corpus-wide register evidence for "land" -- present in the CORPUS, absent from the admitted pool
+	// below. A real corpus's own ordinary use of "land" as a common noun (land forces, land component),
+	// never quoted back to the guard as an admitted candidate for THIS question.
+	corpusOnlyBackground := "Land forces conduct joint exercises. Every land component reports to its own " +
+		"headquarters. Commanders assess land status quarterly, and land doctrine is reviewed annually; " +
+		"soldiers train on land, at sea, and in the air."
+	SetCorpusLowercaseCensus(BuildLowercaseCensus([]string{correctChunk, corpusOnlyBackground}))
+
+	question := "who signed off the release of the land power doctrine"
+	entities := ExtractQuestionEntitiesFromCorpus(question, []string{correctChunk}, []string{correctDocID})
+	for _, e := range entities {
+		if strings.EqualFold(e, "land") {
+			t.Fatalf("A2-fix-3b: %q was harvested from the candidate's own filename identity, but its "+
+				"lowercase form is genuine corpus-wide register vocabulary (installed via a SEPARATE "+
+				"corpus-scale census, not present in the admitted pool itself) -- it must not be minted "+
+				"as a required entity. entities=%v", e, entities)
+		}
+	}
+}
+
+// A2-fix-3b STEP 2 unit acceptance -- the "Army" regression test (jdp020-2, comms-1: both traced live in
+// ops/A2-FIX3B-STEP1-ATTRIBUTION-2026-09-13.md to the SAME mechanism, corpus-validated at the ruled scale
+// as 253 lowercase occurrences). Same corpus-vs-admitted-pool separation as the "land" test above: the
+// admitted pool alone shows zero lowercase "army" (exactly the passage-scale blind spot measured live),
+// but the corpus-scale census -- built from text OUTSIDE the admitted pool -- correctly excludes it.
+func TestA2Fix3b_CandidatePathExcludesArmyViaCorpusScaleTwin(t *testing.T) {
+	armyChunk := "Home Command is the Army's supporting command and sustains the foundations of the " +
+		"Army's fighting power. The Army Officer Selection Board assesses candidates for officer " +
+		"training, and the Army Adventurous Training Group delivers courses to Army personnel."
+	corpusOnlyBackground := "A modern army relies on logistics and sustainment. Every army needs sound " +
+		"doctrine, and soldiers in the army train daily to maintain readiness across the army as a whole."
+	SetCorpusLowercaseCensus(BuildLowercaseCensus([]string{armyChunk, corpusOnlyBackground}))
+
+	question := "what does the army say about home command"
+	entities := ExtractQuestionEntitiesFromCorpus(question, []string{armyChunk},
+		[]string{"mod_future-soldier-transforming-the-british-army_2021.pdf"})
+	for _, e := range entities {
+		if strings.EqualFold(e, "army") {
+			t.Fatalf("A2-fix-3b: %q recurs only capitalized in the admitted pool but is genuine "+
+				"corpus-wide register vocabulary (evidence installed corpus-scale, outside the admitted "+
+				"pool) -- it must not be minted as a required entity. entities=%v", e, entities)
+		}
+	}
+}
+
+// A2-fix-3b STEP 2 unit acceptance -- the ALL-CAPS/"certain" fold-in's own regression test: isc-ar2223-3's
+// "ENDED", traced live (ops/A2-FIX3B-STEP1-ATTRIBUTION-2026-09-13.md) to a markdown table header rendered
+// in caps ("CONSCRIPTION (DATE ENDED OR (RE)INTRODUCED)") in an admitted document entirely unrelated to
+// the question being asked. Before this fold-in, extractPassageEntityWords' certain path trusted an
+// ALL-CAPS token unconditionally, at any position, any count -- this proves the SAME corpus-scale twin
+// check now gates that path too.
+func TestA2Fix3b_AllCapsTableHeaderArtifactExcludedByTwinCheck(t *testing.T) {
+	tableChunk := "Table B: Compulsory military service in NATO European armed forces, 2025\n\n" +
+		"| COUNTRY | CONSCRIPTION (DATE ENDED OR (RE)INTRODUCED) | NOTE |\n|---------|---|---|"
+	corpusOnlyBackground := "The war ended in 1945. His contract ended early. The ceasefire ended after " +
+		"six months, and the programme ended last year without renewal."
+	SetCorpusLowercaseCensus(BuildLowercaseCensus([]string{tableChunk, corpusOnlyBackground}))
+
+	question := "when did conscription end in this country"
+	entities := ExtractQuestionEntitiesFromCorpus(question, []string{tableChunk}, []string{"some-report.pdf"})
+	for _, e := range entities {
+		if strings.EqualFold(e, "ended") {
+			t.Fatalf("A2-fix-3b: %q is a markdown table-header formatting artifact (ALL-CAPS by house "+
+				"style, not by proper-noun status) with genuine corpus-wide lowercase register evidence "+
+				"-- it must not be minted as a required entity. entities=%v", e, entities)
+		}
+	}
+}
+
+// A2-fix-3b STEP 2 unit acceptance -- the fold-in's own tenure test for the ALL-CAPS path, the same
+// property the Bolton test proves for the candidate path: a genuine acronym/model-designation that NEVER
+// occurs lowercase anywhere in the corpus must survive the new twin check exactly as before. GCHQ/TALON/
+// SA80 are the three named examples (ops/DEPLOY-WINDOW-RECORD-2026-09-10.md's STEP-2 ruling); TALON is
+// comms-1's own real discriminator (correctly narrows a huge admitted document down to the one passage
+// that actually discusses it) and must not be collateral damage from closing "ENDED".
+func TestA2Fix3b_AllCapsVocabularySurvivesCorpusScaleTwinCheck(t *testing.T) {
+	chunk := "GCHQ published guidance on secure design principles. The TALON satellite terminal entered " +
+		"service with signals units. The SA80 rifle remains the standard-issue infantry weapon."
+	SetCorpusLowercaseCensus(BuildLowercaseCensus([]string{chunk}))
+
+	question := "what does gchq say about the talon terminal and the sa80 rifle"
+	entities := ExtractQuestionEntitiesFromCorpus(question, []string{chunk}, []string{"doc.pdf"})
+	for _, want := range []string{"GCHQ", "TALON", "SA80"} {
+		found := false
+		for _, e := range entities {
+			if e == want {
+				found = true
+			}
+		}
+		if !found {
+			t.Fatalf("A2-fix-3b: %q never occurs lowercase anywhere in the corpus and must survive the "+
+				"twin check exactly as before -- entities=%v", want, entities)
+		}
 	}
 }

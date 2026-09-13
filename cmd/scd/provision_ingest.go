@@ -381,6 +381,9 @@ func (s *server) handleProvisionIngest(w http.ResponseWriter, r *http.Request) {
 			// here. A boot-time-only report would never see this seam at all, and this is the seam where a
 			// corpus this process did not write arrives.
 			s.reportCorpusIndex(newStore)
+			// A2-fix-3b STEP 2: the twin census swaps WITH the store, at the only other seam where the
+			// pointer moves — see primeLowercaseCensus's own doc comment (main.go).
+			s.primeLowercaseCensus(r.Context(), newStore)
 		}
 		if rerr != nil {
 			if newStore == nil {

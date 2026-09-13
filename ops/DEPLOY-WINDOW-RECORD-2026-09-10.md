@@ -293,3 +293,21 @@ ADJUDICATION (A2-fix-3 screen): stop ratified; the passage-scale
    all 23 residuals attributed to the two named mechanisms by
    execution before any code — a third mechanism gets named, not
    discovered mid-build.
+ADJUDICATION (A2-fix-3b STEP 1): stop ratified — attribution-by-
+   execution falsified the two-mechanism hypothesis BEFORE code,
+   preventing a mislabeled fourth failure. Residual set re-
+   categorized on evidence: 9 = mechanisms A/B (STEP 2's genuine
+   targets); 1 = third leak (ALL-CAPS table-header path minting
+   "ENDED") — FOLDED INTO STEP 2 by the standing one-discriminator-
+   all-sources ruling (corpus twins: "ended" many -> dies; GCHQ/
+   TALON/SA80 zero -> survive); 2 = retrieval misses (guard never
+   ran) -> named funnel ledger line, re-checked when C1 doc-scoping
+   lands; 11 = downstream FalseRefused (selection/entailment/
+   generator) -> exit the guard workstream, banked as execution-
+   attributed calibration specimens for P32. BAR RE-DERIVED, not
+   relaxed (visible amendment, attribution as justification):
+   STEP 2 ships iff its 10 attributed questions resolve AND zero
+   new regressions anywhere in the 64. Full 691+82 expectations
+   unchanged. The screen's original bar quantified over a set now
+   measured miscategorized; binding fixes to what they own is the
+   correction, not a concession.

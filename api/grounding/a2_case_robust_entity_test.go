@@ -123,3 +123,63 @@ func TestA2_ExtractQuestionEntitiesFromCorpus_UnionsWithAllCapsSignal(t *testing
 		t.Fatalf("expected the all-caps signal 'GCHQ' preserved even with no corpus candidates at all, got %v", entities)
 	}
 }
+
+// A2-fix-2 regression test (2026-09-13): reproduces the exact live failure mechanism measured in
+// ops/PHASE-A2-MCNEMAR-2026-09-11.md -- "entities=[EU At Tool Hit Economic] admitted=8
+// entity_filtered=1" for chatham-countermeasures-4. The correct chunk was filtered out because
+// ordinary sentence-initial/preposition tokens got extracted as required entities from OTHER admitted
+// chunks' prose. This test constructs the same shape with real-flavored prose (not the exact corpus
+// text, which was not traced to a specific admitted chunk) and confirms extractPassageEntityWords +
+// the fixed stopword check no longer pollute the vocabulary the same way.
+func TestA2Fix2_SentenceInitialCapitalizationDoesNotPolluteVocabulary(t *testing.T) {
+	question := "What EU tool lets the bloc hit back at non-member countries that use economic bullying tactics?"
+	correctChunk := "The EU's Anti-Coercion Instrument allows the EU to take countermeasures against third states in response to acts of economic coercion."
+	// A DIFFERENT admitted candidate whose own prose happens to start sentences with ordinary,
+	// non-proper-noun Title-Case words ("Economic" here, sentence-initial) -- exactly the shape that
+	// polluted the live run's vocabulary before this fix.
+	unrelatedChunk := "Economic sanctions regimes vary widely across jurisdictions. Tool selection depends on the target's exposure. Hit rates for enforcement actions remain difficult to measure."
+
+	entities := ExtractQuestionEntitiesFromCorpus(question, []string{correctChunk, unrelatedChunk}, []string{"doc-a.pdf", "doc-b.pdf"})
+	for _, bad := range []string{"At", "Tool", "Hit", "Economic"} {
+		for _, e := range entities {
+			if e == bad {
+				t.Fatalf("A2-fix-2 regression: %q should not be extracted as a required entity (it is either a "+
+					"bare preposition or a sentence-initial ordinary word, not a proper noun) -- entities=%v", bad, entities)
+			}
+		}
+	}
+	// EU must still be extracted (it's a genuine acronym) and the correct chunk must still be admitted.
+	found := false
+	for _, e := range entities {
+		if e == "EU" {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("expected 'EU' (a genuine acronym) still extracted, got %v", entities)
+	}
+	if !ChunkOrDocumentMentionsAllEntities(correctChunk, "doc-a.pdf", entities) {
+		t.Fatalf("the correct, unchanged chunk must still be admitted once the vocabulary is no longer polluted; entities=%v", entities)
+	}
+}
+
+// A2-fix-2 regression test: mid-sentence capitalization is still a real signal and must still be
+// trusted -- position-awareness narrows the SENTENCE-INITIAL case only, not every ordinary Title-Case
+// word everywhere.
+func TestA2Fix2_MidSentenceCapitalizationStillTrusted(t *testing.T) {
+	chunk := "The report discusses several bodies. The Security Council meets regularly to review escalations."
+	entities := extractPassageEntityWords(chunk)
+	foundSecurity, foundCouncil := false, false
+	for _, e := range entities {
+		if e == "Security" {
+			foundSecurity = true
+		}
+		if e == "Council" {
+			foundCouncil = true
+		}
+	}
+	if !foundSecurity || !foundCouncil {
+		t.Fatalf("mid-sentence Title-Case words ('Security', 'Council', not sentence-initial) must still be "+
+			"extracted as passage entity signal, got %v", entities)
+	}
+}

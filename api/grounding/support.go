@@ -1262,9 +1262,68 @@ func ChunkOrDocumentMentionsAllEntities(chunkText, docID string, entities []stri
 	return true
 }
 
+// extractPassageEntityWords is A2-fix-2's passage-scale entity extractor (2026-09-11/13, ops/PHASE-A2-
+// MCNEMAR-2026-09-11.md; STANDING RULE codified in that adjudication: "reuse is a change — components
+// revalidate at new scale/context"). A2-fix's first attempt reused extractEntityWords — validated
+// against short, single-sentence CLAIM text — as the vocabulary source over WHOLE ADMITTED CHUNK TEXT,
+// and that reuse was itself the defect, not a detail of it: extractEntityWords' ordinary-Title-Case
+// branch has no notion of SENTENCE POSITION, because a claim is one sentence and the question never
+// arises. A multi-sentence PASSAGE has no such property — EVERY sentence's own first word is
+// capitalized by English orthography, entity or not — and MEASURED, live, in A2-fix's own failure:
+// "Tool", "Hit", "Economic" were extracted as required entities from ordinary capitalization in
+// admitted chunk text, collapsing the guard on `chatham-countermeasures-4` (a claim byte-identical
+// before and after, refused only because the evidence chunk it always cited was filtered out first).
+//
+// THE FIX: split into sentences first (splitSentences, this file's own existing chunk-scale
+// granularity), and for the ordinary-Title-Case branch ONLY, skip a sentence's OWN FIRST WORD —
+// mid-sentence capitalization is real signal (English does not capitalize a common noun there without
+// reason); sentence-initial capitalization is not (English capitalizes every sentence's first word
+// regardless of what it is). ALL-CAPS and hasUpperBeyondFirstRune signals are trusted at ANY position,
+// unchanged from extractEntityWords — those two signals do not depend on position at all, and this
+// function's whole point is to add the ONE piece of context extractEntityWords structurally cannot
+// have at its own validated scale, not to relitigate signals that already work.
+func extractPassageEntityWords(passage string) []string {
+	var out []string
+	for _, sentence := range splitSentences(passage) {
+		for i, w := range strings.Fields(sentence) {
+			core := strings.Trim(w, "*`'\"(),.;:!?")
+			core = stripPossessive(core)
+			if core == "" || !hasUpperLetter(core) {
+				continue
+			}
+			if isAllCapsWord(core) || hasUpperBeyondFirstRune(core) {
+				out = append(out, core)
+				continue
+			}
+			if i == 0 {
+				continue // sentence-initial ordinary Title-Case: no signal, see doc comment above
+			}
+			if !slices.Contains(entityStopwords, strings.ToLower(core)) {
+				out = append(out, core)
+			}
+		}
+	}
+	return out
+}
+
+// isQuestionSideStopword is the PROPER stopword list A2-fix's first attempt was missing (the second
+// half of the same standing-rule violation): filtering the QUESTION's own tokens against
+// entityStopwords alone — a short list built for a different purpose, excluding sentence-initial
+// capitals and pronouns from CLAIM-side extraction — let ordinary prepositions and conjunctions
+// ("for", "to", "at", "on", "in", "with", "from") pass through unfiltered. MEASURED, live: "entities=
+// [EU At Tool Hit Economic]" and two cases that collapsed to ZERO surviving candidates entirely
+// ("entities=[UK For Military Plan New Overseas]", bare "For"/"To" required as entities). This checks
+// BOTH entityStopwords (pronouns, interrogatives, articles) AND structuralStopwords (prepositions,
+// conjunctions, auxiliaries — already defined in this file and used for contentTokens) — the two lists
+// cover different, complementary territory; using only one was the gap.
+func isQuestionSideStopword(tok string) bool {
+	return slices.Contains(entityStopwords, tok) || structuralStopwords[tok]
+}
+
 // ExtractQuestionEntitiesFromCorpus is A2's case-robust extraction fix (2026-09-11, ops/A2-TRACE-
-// 2026-09-10.md): capitalization may INFORM extraction, it must not GATE it. The trace found BOTH
-// pinned counterexamples typed entirely lowercase, extracting ZERO entities under the case-only
+// 2026-09-10.md, REVISED 2026-09-13 as A2-fix-2 per ops/PHASE-A2-MCNEMAR-2026-09-11.md's own named fix
+// direction): capitalization may INFORM extraction, it must not GATE it. The trace found BOTH pinned
+// counterexamples typed entirely lowercase, extracting ZERO entities under the case-only
 // ExtractQuestionEntityWords — not an ANY-vs-ALL semantics defect, an extraction miss that made the
 // question-entity guard vacuously true (never engaged) for an entire class of ordinary, casually-typed
 // operator questions.
@@ -1273,13 +1332,13 @@ func ChunkOrDocumentMentionsAllEntities(chunkText, docID string, entities []stri
 // precomputed, whole-corpus lexicon, which would need its own staleness/refresh story this fix does
 // not need. The admitted pool IS the exact set of documents/chunks this question's own retrieval
 // already considered relevant, so it is the right-sized vocabulary source: every candidate chunk's own
-// capitalized entity words (extractEntityWords, the SAME extraction the claim side already uses — one
-// definition, not a second one that can drift) and its parent document's identity tokens
-// (docIdentityTokens) are collected into a case-insensitive vocabulary; the QUESTION is then matched
-// against it token-for-token (docIdentityTokens applied to the question too, so a fused doc-identifier
-// like "ncsc_annual-review_2022" splits the same way a filename does), case-insensitively — a question
-// token that matches a vocabulary entry is extracted as a question entity REGARDLESS of how the
-// question itself capitalized it.
+// capitalized entity words (extractPassageEntityWords — NOT the claim-scale extractEntityWords, per the
+// standing rule above) and its parent document's identity tokens (docIdentityTokens) are collected into
+// a case-insensitive vocabulary; the QUESTION is then matched against it token-for-token
+// (docIdentityTokens applied to the question too, so a fused doc-identifier like
+// "ncsc_annual-review_2022" splits the same way a filename does, filtered through
+// isQuestionSideStopword), case-insensitively — a question token that matches a vocabulary entry is
+// extracted as a question entity REGARDLESS of how the question itself capitalized it.
 //
 // UNION, NEVER REPLACEMENT: every entity ExtractQuestionEntityWords already finds (the all-caps
 // acronym signal, which needs no vocabulary lookup at all — an acronym IS its own evidence) is kept.
@@ -1302,7 +1361,7 @@ func ExtractQuestionEntitiesFromCorpus(question string, chunkTexts []string, doc
 		}
 	}
 	for _, t := range chunkTexts {
-		for _, e := range extractEntityWords(t) {
+		for _, e := range extractPassageEntityWords(t) {
 			remember(e)
 		}
 	}
@@ -1326,7 +1385,7 @@ func ExtractQuestionEntitiesFromCorpus(question string, chunkTexts []string, doc
 		add(e)
 	}
 	for tok := range docIdentityTokens(question) {
-		if slices.Contains(entityStopwords, tok) {
+		if isQuestionSideStopword(tok) {
 			continue // a stopword that happens to coincide with a corpus token names nothing
 		}
 		if canon, ok := vocab[tok]; ok {

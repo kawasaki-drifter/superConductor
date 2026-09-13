@@ -258,3 +258,17 @@ ADJUDICATION (A2-fix-2 + P27): P27 CLOSED — census blind spot real
    corroboration threatens single-document rare entities, the
    guard's core clients; ALL-CAPS-only likely fails the pinned
    taiwan case).
+ADJUDICATION (A2 design pause): analysis ratified — (a)/(b) ruled
+   out (structural exclusion of single-document entities; (b) also
+   regresses pinned taiwan). DESIGN ADOPTED: (c)-primary refined
+   with the LOWERCASE-TWIN discriminator — a capitalized token
+   whose lowercase form occurs in the corpus is register, not name.
+   Corpus-validated at ruling time: scheme 204 / land 608 /
+   edition 24 lowercase occurrences vs bolton 0 / taiwan 1.
+   (d)-shaped fallback retained per builder's primary/fallback
+   observation; (e) parked on record. Implementation acceptance:
+   pinned lowercase cases; the Scheme/Land/Edition polluted chunks;
+   a Bolton VOCABULARY-RETENTION test (single-doc names must
+   survive); then the 64-screen with a pre-stated bar — all
+   original-regression questions in the screen resolved, zero new —
+   before any full run.

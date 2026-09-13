@@ -222,3 +222,21 @@ ADJUDICATION (A1 measurement + A2 trace): A1 SHIPS, ratified —
    noted: gates/worthalook + gates/guard-output coverage ABSENT
    since b9cb9fb0d — a gate that doesn't build is coverage that
    doesn't exist; fix-forward before Phase B.
+ADJUDICATION (0d + A2-fix + maintenance): 0d accepted (82
+   operator-lowercase questions; frozen 691 untouched; the class's
+   first measurements also baseline the SLEEPING guard — useful).
+   A2-fix DOES NOT SHIP ratified — third catch of the
+   correct-idea/disqualified-implementation pattern (reranker,
+   AlignScore, now this). Pre-stated expectation converted 54:9
+   (p<0.0001) into an alarm; root cause log-pinned: claim-scale
+   Title-Case extractor reused at passage scale + wrong stopwords
+   -> common words as required entities -> zero-candidate guard
+   collapse. Design validated by the lowercase taiwan control
+   (FalseAnswered 7.7%->0). LESSON CODIFIED: reuse is a change —
+   components revalidate at new scale/context. 24TRIP-P26 fix
+   accepted; 24TRIP-P27 ADJUDICATED: 9 dead api/grounding exports =
+   test-enabling exports from the gate-dark period; intended in
+   purpose, regression in form; per-symbol disposition (production
+   caller / export_test relocation / ledger registration) in a
+   maintenance slot. Gates fully green is pre-stated for Phase B
+   entry.

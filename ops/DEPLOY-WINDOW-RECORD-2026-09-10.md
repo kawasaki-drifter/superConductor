@@ -240,3 +240,21 @@ ADJUDICATION (0d + A2-fix + maintenance): 0d accepted (82
    caller / export_test relocation / ledger registration) in a
    maintenance slot. Gates fully green is pre-stated for Phase B
    entry.
+ADJUDICATION (A2-fix-2 + P27): P27 CLOSED — census blind spot real
+   (function-value assignments invisible; 4/9 symbols were live all
+   along, my dead-export ruling partly wrong on the gate's own bad
+   census); builder's standalone-replica verification outside gates/
+   ratified as technique; reviewer applied both diffs, tripwire
+   green, boundary held by both parties under pressure. A2-fix-2
+   no-launch RATIFIED: the 64-question screening probe before a
+   ~10h run is the standing bar's risk-mitigation intent executed —
+   codified as standing practice (screen before full run after any
+   failed attempt; screens are named instruments). Pollution source
+   #3 pinned: formal-register capitalized defined terms ("Scheme",
+   "Land", "Edition") survive single-doc corroboration. RULING:
+   three pollution sources in two sessions = the approach is
+   fighting the corpus register; incremental patching STOPS. Design
+   pause ordered — neither named option chosen blind (cross-doc
+   corroboration threatens single-document rare entities, the
+   guard's core clients; ALL-CAPS-only likely fails the pinned
+   taiwan case).

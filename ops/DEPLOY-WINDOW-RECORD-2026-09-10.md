@@ -311,3 +311,24 @@ ADJUDICATION (A2-fix-3b STEP 1): stop ratified — attribution-by-
    unchanged. The screen's original bar quantified over a set now
    measured miscategorized; binding fixes to what they own is the
    correction, not a concession.
+ADJUDICATION (A2-fix-3b STEPs 2+3): STEP 2 accepted — 16/16 unit
+   acceptance with corpus-evidence-outside-admitted-pool test
+   construction ratified as the census's proof standard; the
+   services/knowledge damage-class exams catching a raw-SQLite
+   error leak pre-ship is the inner-gate system credited by name.
+   G-EWS-a: builder diff applied + RetrieveDense drift closed,
+   both reviewer-hand, gate green. STEP 3 screen ASSESSED PER
+   STANDING METHODOLOGY, nothing relaxed: all 10 attributed cases
+   mechanism-confirmed (ipa2016-4 guard-fixed, 2/2 on rerun;
+   single-run claims void by standing rule); of 4 apparent new —
+   1 chronic flapper (excluded by rule), 2 retry-resolving
+   non-determinism, 1 (isc-russia-2) consistent-but-downstream
+   generation phrasing over a guard-admitted top-ranked chunk ->
+   P32 specimen #12. ZERO guard-mechanism failures. The screen's
+   purpose — cheap mechanism-level risk gate before a ~10h run —
+   is DISCHARGED: STEP 4 LICENSED. The full 691+82 paired
+   measurement remains the sole shipping arbiter, as it always
+   was. Screen FR 40.6%->20.3% noted as indication, not claim.
+   H-b82-4 ruled superseded on the builder's 30/30-page
+   measurement; OPEN-FINDINGS.md updated next session citing this
+   entry.

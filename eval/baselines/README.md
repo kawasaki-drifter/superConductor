@@ -2608,3 +2608,30 @@ mechanism. Full per-question trace in `ops/A2-FIX3B-STEP4-FULL-MEASUREMENT-2026-
 
 **Verdict: SHIPS — zero regression attributable to the mechanism, confirmed against all four baselines,
 every discordant attributed by execution.** Production untouched; eval instance only.
+
+## 2026-09-14 — A4 (empty-draft handling): SHIPS
+
+Full paired measurement, same 773-question set, champion+A1 (before, reused) vs champion+A1+A2-fix-3b+A4 at
+HEAD `5069afe74` (full detail: `ops/A4-FULL-MEASUREMENT-2026-09-14.md`). Detached, ~5h55m, `goldrun` exited
+0, 773/773 served.
+
+**Frozen 691, all four comparisons agree — ≈no movement:**
+
+| comparison | n | b (fix) | c (regress) | chi2 | p |
+|---|---|---|---|---|---|
+| champion+A1 vs champion+A1+A2-fix-3b+A4 | 678 | 16 | 18 | 0.03 | 0.8638 |
+| floor1 vs after | 609 | 12 | 16 | 0.32 | 0.5708 |
+| floor2 vs after | 609 | 13 | 19 | 0.78 | 0.3768 |
+| floor3 vs after | 609 | 8 | 13 | 0.76 | 0.3827 |
+
+**The empty-draft mechanism fired 47 times, live, every one traced**: the EXACT historically-measured
+silent case (`ncsc-review2022-foreword-lowercase-1`, cited above at the A2-fix-3b entry) now serves
+`"The system drafted no claim for this question."` instead of an empty string — confirmed directly from
+the results file. Net classification effect of all 47 firings: zero (46/47 unchanged status; the one
+exception, `jdp200-x2`, is a pre-characterized chronic flapper from earlier sessions, not new).
+operator-lowercase FalseAnswered stays flat at 7.7% net (the pinned taiwan fix still holds; one unrelated,
+traced, ordinary generation-variance flip offsets it in the opposite direction).
+
+**Verdict: SHIPS — zero regression attributable to the mechanism, the fix's own effect verified working
+live on 47 real cases including the exact pinned historical one.** Production untouched; eval instance
+only.

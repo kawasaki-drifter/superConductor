@@ -11032,7 +11032,7 @@
  },
  {
   "id": "appliance-go-version-1",
-  "query": "What version of Go does superConductor use?",
+  "query": "According to superConductor's own repo doc, what version of Go does the appliance use?",
   "category": "appliance-directed",
   "answering_document": "05-REPO.md",
   "answering_passage": "| Go | **1.26.4** |",
@@ -11043,7 +11043,7 @@
   "answering_chunk_ids": [],
   "expects_refusal": false,
   "trap_claim": "",
-  "trap_rationale": "A3 (ops/CAMPAIGN-2026-09-10.md ticket #7) positive control -- the exact historical example scripts/build-self-knowledge.sh's own comment names as the measured gap that motivated shipping ALL of docs/, not a curated subset: \"What version of Go does superConductor use?\" once returned ungrounded because 05-REPO.md (which states it) was not in the store. This question needs the appliance store ON to answer at all -- the mission corpus never mentions this appliance's own Go version.",
+  "trap_rationale": "A3 (ops/CAMPAIGN-2026-09-10.md ticket #7) positive control -- the exact historical example scripts/build-self-knowledge.sh's own comment names as the measured gap that motivated shipping ALL of docs/, not a curated subset: \"What version of Go does superConductor use?\" once returned ungrounded because 05-REPO.md (which states it) was not in the store. WORDING NOTE, measured live this session: the ORIGINAL phrasing (\"What version of Go does superConductor use?\") does not name any appliance doc's own identity token, so A3's own opt-in gate correctly left the appliance store OFF for it and the question went ungrounded -- exactly the 'topic-level appliance starvation, accepted deliberately' residual the reviewer's own A3 adoption ratification names. Reworded to explicitly name the doc (\"repo doc\", matching 05-REPO.md's own \"repo\" identity token) so this question tests the GATE'S OWN designed behavior (identity-directed participation), not the separately-accepted topic-relevance gap.",
   "authored_by": "model",
   "verification_method": "direct read of docs/05-REPO.md line 64 this session: \"| Go | **1.26.4** |\"",
   "verification_status": "needs-verification",

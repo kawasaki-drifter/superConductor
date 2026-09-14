@@ -462,6 +462,25 @@ func driveEveryEntryPoint(t *testing.T, b *box) []reading {
 	_, rerr := st.Retrieve(ctx, knowledge.RetrieveQuery{TopK: 10})
 	out = append(out, reading{"Retrieve", "the CITING path (Store.Retrieve)", rerr})
 
+	// RetrieveDense (reviewer, closing pre-existing census drift named in A2-fix-3b STEP 2's
+	// work-record): promoted from *Store unshadowed with the same custody check and error-wrapping
+	// as Retrieve, and driven by services/knowledge's own P43 sibling exam since its introduction —
+	// but never added to THIS gate's census, so the two exams drifted apart. Driven here with the
+	// sibling's own call shape (the fixture carries no real embeddings; the custody/error path is
+	// what the seam law requires be sampled). A SEAM IS A CLASS OF CALL SITES.
+	_, dnerr := st.RetrieveDense(ctx, []float32{0.1, 0.2, 0.3}, 10)
+	out = append(out, reading{"RetrieveDense", "the dense arm of the CITING path (Store.RetrieveDense)", dnerr})
+
+	// AllPrimaryTexts (A2-fix-3b STEP 2, ops/DEPLOY-WINDOW-RECORD-2026-09-10.md's "A2-fix-3 screen"
+	// adjudication): a full corpus_chunk/corpus_parent scan over the SAME tables Retrieve reads, added
+	// for the question-entity guard's corpus-scale lowercase census (services/knowledge/
+	// lowercase_census_source.go). Measured leaking on first cut (services/knowledge's own H-b82-4
+	// probe, zz_p43_sealed_class_probe_test.go) and fixed the same way Retrieve already is —
+	// withheldEngineWords(roleCorpus, ...) — before this gate ever saw it; driven here so THIS gate's
+	// own census stays the class, not a sample of it.
+	_, aerr := st.AllPrimaryTexts(ctx)
+	out = append(out, reading{"AllPrimaryTexts", "the corpus-scale lowercase census source (Store.AllPrimaryTexts)", aerr})
+
 	out = append(out, reading{"VerifyRecord",
 		"the record's own verification (Store.VerifyRecord)", st.VerifyRecord(ctx)})
 

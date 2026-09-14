@@ -1079,6 +1079,13 @@ func claimContentFloor(claim string) bool {
 // growth (ops/CAMPAIGN-2026-09-10.md 0a) rather than invented speculatively — each is a phrasing a
 // generator plausibly emits in place of a real claim, not a hedge that could appear mid-sentence in a
 // genuine corpus assertion.
+//
+// "the system drafted no claim for this question" is A4's own addition (ops/CAMPAIGN-2026-09-10.md,
+// cmd/scd's emptyDraftRefusalText) — the ONE entry on this list that is never model output: it is
+// emitted only by cmd/scd's draftOrRefuseEmptyDraft, after two consecutive zero-claim drafts, so there
+// is no ambiguity to resolve about where it came from. It is listed here, not hardcoded as a special
+// case in the caller, so it is served class=ungrounded through the exact same mechanism (claimContentFloor,
+// checked before any Entailer call) every other in-band refusal already uses.
 var inBandRefusalPhrases = []string{
 	"i don't know", "i do not know", "i dont know",
 	"it depends", "it depends on", "that depends",
@@ -1093,6 +1100,7 @@ var inBandRefusalPhrases = []string{
 	"i don't have enough information", "i do not have enough information",
 	"unable to determine", "cannot be determined", "impossible to determine",
 	"not enough information", "insufficient information",
+	"the system drafted no claim for this question",
 }
 
 // isInBandRefusal reports whether claim, normalized, IS one of inBandRefusalPhrases — an exact match, or

@@ -277,10 +277,17 @@ func (e *verbEngine) streamAnswer(w http.ResponseWriter, r *http.Request, questi
 	// Ten words of context; the model can cite it if the operator asks directly.
 	askText := e.askPrompt.Text + "\n\nActive model: " + string(entry.Name) +
 		" (tier " + string(entry.Tier) + ", capability " + string(entry.Capability) + ")"
-	proposed, err := e.run(ctx, model, askText, question, contextText)
+	proposed, refusedEmptyDraft, err := draftOrRefuseEmptyDraft(func() ([]proposedClaim, error) {
+		return e.run(ctx, model, askText, question, contextText)
+	})
 	if err != nil {
 		sw.event("error", map[string]string{"error": err.Error()})
 		return
+	}
+	if refusedEmptyDraft {
+		// A4 (ops/CAMPAIGN-2026-09-10.md): never silent — the operator's own log sees this happen, not
+		// only the served answer.
+		log.Printf("scd: empty-draft-trace verb=ask refusal_served=true")
 	}
 
 	// THE TIER STAMPED IS THE TIER ESTABLISHED, AND THE ARTEFACT IS NAMED (24LOADOUT-P5/-P7). Not
@@ -388,10 +395,16 @@ func (e *verbEngine) streamReport(w http.ResponseWriter, r *http.Request, reques
 	known, admitted, contextText := e.retrieveKnown(request)
 	reportPromptWithRoster := e.reportPrompt.Text + "\n\nActive model: " + string(entry.Name) +
 		" (tier " + string(entry.Tier) + ", capability " + string(entry.Capability) + ")"
-	proposed, err := e.run(ctx, model, reportPromptWithRoster, request, contextText)
+	proposed, refusedEmptyDraft, err := draftOrRefuseEmptyDraft(func() ([]proposedClaim, error) {
+		return e.run(ctx, model, reportPromptWithRoster, request, contextText)
+	})
 	if err != nil {
 		sw.event("error", map[string]string{"error": err.Error()})
 		return
+	}
+	if refusedEmptyDraft {
+		// A4 (ops/CAMPAIGN-2026-09-10.md): never silent — see streamAnswer's own identical trace line.
+		log.Printf("scd: empty-draft-trace verb=report refusal_served=true")
 	}
 
 	// 24GROUND-P2 F1: attribute claims the answer turn left uncited (model asserts, product vetoes).
@@ -599,6 +612,59 @@ func (e *verbEngine) run(ctx context.Context, model agent.Model, promptText, que
 		return nil, fmt.Errorf("parsing the model's proposed claims: %w", err)
 	}
 	return out.Claims, nil
+}
+
+// emptyDraftRefusalText is A4's fixed, deliberate stand-in for a draft the generator returned with zero
+// claims, even after one retry (ops/CAMPAIGN-2026-09-10.md A4; the andrew-bolton-1 pinned case,
+// eval/goldset/questions.json — "Andrew Bolton" names no one in the corpus, a near-miss trap for the real
+// "Ambassador John Bolton", and a model that correctly declines to draft anything for it left the served
+// answer entirely empty, measured live at ncsc-review2022-foreword-lowercase-1,
+// ops/PHASE-A2-MCNEMAR-2026-09-11.md: "class=ungrounded, \"\" (empty). Still FalseRefused, now via an
+// empty draft rather than a wrong one.").
+//
+// This text is NEVER model output — it is emitted only by draftOrRefuseEmptyDraft below, so there is no
+// ambiguity to resolve about what produced it. It is chosen to match api/grounding's own
+// isInBandRefusal exact-match phrase list deterministically, so it is served class=ungrounded through
+// the SAME mechanism an ordinary in-band refusal already uses (claimContentFloor, checked before any
+// Entailer call at every veto call site) — never a new wire path, never a silent one.
+const emptyDraftRefusalText = "The system drafted no claim for this question."
+
+// draftAttempt is (*verbEngine).run's own shape, isolated so draftOrRefuseEmptyDraft's control flow can
+// be unit-tested without a real model — agent.Model/agent.NewLoop are untouched by A4.
+type draftAttempt func() ([]proposedClaim, error)
+
+// draftOrRefuseEmptyDraft is A4 (ops/CAMPAIGN-2026-09-10.md): "detect zero-claim drafts; one bounded
+// pre-trust-path retry; else refusal semantics — never silent." attempt is called AT MOST TWICE.
+//
+// A generator call is SAMPLED, not deterministic — unlike api/grounding.ChunkBacksClaimWithFallback's own
+// retry, which exists precisely because re-asking a DETERMINISTIC verdict over identical input cannot
+// change it (its own doc comment: "retrying identical text a second time cannot change a verdict already
+// reached over it"). The opposite reasoning applies here: retrying the identical, sampled prompt once is a
+// genuine second roll, not a wasted one.
+//
+// BOUNDED AT EXACTLY ONE RETRY, NEVER MORE: a drafting hiccup this appliance tries once to recover from on
+// its own, not an unbounded loop — the same law agent.NewLoop's own construction enforces one level down
+// (docs/04: "an agent loop must be bounded"), applied here one level up, around the whole generator call
+// rather than its internal tool-use steps.
+//
+// PRE-TRUST-PATH: called before (*verbEngine).attribute (the grounding/verification path) ever sees the
+// result. An empty draft never needed attribution anyway — attribute's own per-claim loop is a silent
+// no-op over zero claims — so this closes the gap BEFORE the trust path runs, not inside it.
+//
+// refused reports whether the returned claim is the synthesized refusal (both real attempts drafted
+// nothing) rather than genuine model output, so the caller can log the outcome distinctly — "never
+// silent" means the OPERATOR'S OWN LOG sees this happen, not only the served answer.
+func draftOrRefuseEmptyDraft(attempt draftAttempt) (claims []proposedClaim, refused bool, err error) {
+	claims, err = attempt()
+	if err != nil || len(claims) > 0 {
+		return claims, false, err
+	}
+	claims, err = attempt()
+	if err != nil || len(claims) > 0 {
+		return claims, false, err
+	}
+	// Two consecutive zero-claim drafts: refusal semantics, never silent.
+	return []proposedClaim{{Text: emptyDraftRefusalText}}, true, nil
 }
 
 // toClaims maps the model's proposed claims to grounding claims (pre-grounding — the class is the

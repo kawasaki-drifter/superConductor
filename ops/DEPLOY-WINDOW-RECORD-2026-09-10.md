@@ -332,3 +332,25 @@ ADJUDICATION (A2-fix-3b STEPs 2+3): STEP 2 accepted — 16/16 unit
    H-b82-4 ruled superseded on the builder's 30/30-page
    measurement; OPEN-FINDINGS.md updated next session citing this
    entry.
+ADJUDICATION (A2-fix-3b STEP 4): SHIPS RATIFIED — the campaign's
+   most thoroughly verified ship: four independent baseline
+   agreements on the frozen 691 (p=0.87/0.40/0.28/0.38, all inside
+   the arc's noise floor = the pre-stated "≈no movement" confirmed
+   four ways); the effect surface moved in both pre-stated
+   directions (lowercase FR 71.0->68.1, flagship control FA
+   7.7->0.0 with live extraction trace); all 19 discordants
+   attributed by execution, ZERO guard-collapse signatures. The
+   73.9% headline false alarm was verified-before-reported —
+   noted as the discipline operating as reflex. A2 CLOSES: the
+   v1.1 question-entity contract is enforced for the first time on
+   operator-typed questions, at measured-zero cost to the frozen
+   set. Workstream ledger: 4 attempts, 3 instrument refusals, 1
+   design pause, 1 ship — byproducts banked: the 64-screen
+   instrument, attribution-by-execution, the lowercase-twin
+   discriminator, corpus-scale census infrastructure, G-EWS census
+   repairs, 12 P32 specimens, 1 funnel ledger line. H-b82-4
+   closure accepted. PRODUCTION NOTE: the live box still runs the
+   deployment-window binary (pre-A1/A2); campaign fixes deploy
+   bundled at Phase B5 per plan unless the operator elects an
+   interim A-phase deploy under runsheet discipline — operator's
+   call, on the ledger.

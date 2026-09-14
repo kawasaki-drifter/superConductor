@@ -20,6 +20,14 @@ package knowledge
 // IT REPORTS; IT FIXES NOTHING. *SealedStore is scoped OUT of gates/engine-words-seam by CONTRACT §5 by
 // name. A builder does not build what no gate grades — that is how a gate learns the shape of the thing it
 // was meant to examine (REVIEW-r82 §5 (2)).
+//
+// H-b82-4 SUPERSEDED 2026-09-14 (ops/DEPLOY-WINDOW-RECORD-2026-09-10.md's "A2-fix-3b STEPs 2+3"
+// adjudication, 5a6d9ed0f, citing this file's OWN measurement, ops/A2-FIX3B-STEP2-IMPLEMENTATION-
+// 2026-09-13.md): the one-page baseline {"ReopenCorpus": true} was stale on the full 30-page sweep this
+// session added AllPrimaryTexts to — ReopenCorpus leaked on NONE of the 30 damageable pages measured,
+// three separate times. knownOpen below is updated to the empty set; this comment is the record the
+// probe's own doc comment above (line 15-18) says a stale baseline must not be widened to make quiet —
+// it is narrowed to what was actually measured, not silenced.
 
 import (
 	"context"
@@ -393,9 +401,10 @@ func TestP43Class_TheSealedSurfaceOverTheWholeDamageClass(t *testing.T) {
 	}
 
 	// THE VERDICT IS A KNOWN SET AND IT BITES IN BOTH DIRECTIONS — the same discipline as the one-page
-	// probe, now over the whole page class. A NEW leaking entry point fails it; ReopenCorpus being FIXED
-	// while H-b82-4 still says otherwise also fails it.
-	knownOpen := map[string]bool{"ReopenCorpus": true}
+	// probe, now over the whole page class. A NEW leaking entry point fails it; a KNOWN one being fixed
+	// while this baseline still says otherwise also fails it — H-b82-4's own supersession (this file's own
+	// doc comment above) is exactly that second case, measured, not assumed: empty until the next real leak.
+	knownOpen := map[string]bool{}
 	var unexpected, closed []string
 	for n := range leakPages {
 		if !knownOpen[n] {

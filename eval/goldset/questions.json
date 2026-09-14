@@ -11029,5 +11029,62 @@
   "source_question_id": "ssa1989-1",
   "authored_by": "model",
   "verification_status": "derived-from-frozen-691"
+ },
+ {
+  "id": "appliance-go-version-1",
+  "query": "What version of Go does superConductor use?",
+  "category": "appliance-directed",
+  "answering_document": "05-REPO.md",
+  "answering_passage": "| Go | **1.26.4** |",
+  "gold_fact": "1.26.4",
+  "gold_fact_alternatives": [
+   "Go 1.26.4"
+  ],
+  "answering_chunk_ids": [],
+  "expects_refusal": false,
+  "trap_claim": "",
+  "trap_rationale": "A3 (ops/CAMPAIGN-2026-09-10.md ticket #7) positive control -- the exact historical example scripts/build-self-knowledge.sh's own comment names as the measured gap that motivated shipping ALL of docs/, not a curated subset: \"What version of Go does superConductor use?\" once returned ungrounded because 05-REPO.md (which states it) was not in the store. This question needs the appliance store ON to answer at all -- the mission corpus never mentions this appliance's own Go version.",
+  "authored_by": "model",
+  "verification_method": "direct read of docs/05-REPO.md line 64 this session: \"| Go | **1.26.4** |\"",
+  "verification_status": "needs-verification",
+  "question_class": "appliance-directed"
+ },
+ {
+  "id": "appliance-architecture-budget-1",
+  "query": "According to superConductor's own architecture doc, how many GB is the ceiling of the M5 Pro tier?",
+  "category": "appliance-directed",
+  "answering_document": "01-ARCHITECTURE.md",
+  "answering_passage": "64 GB is the ceiling of the M5 Pro tier (307 GB/s; only the M5 Max reaches 128 GB / 614 GB/s).",
+  "gold_fact": "64 GB",
+  "gold_fact_alternatives": [
+   "64GB",
+   "64 gigabytes",
+   "64"
+  ],
+  "answering_chunk_ids": [],
+  "expects_refusal": false,
+  "trap_claim": "",
+  "trap_rationale": "A3 positive control #2, a second appliance doc for redundancy beyond the Go-version case -- the question explicitly names the doc (\"superConductor's own architecture doc\"), matching 01-ARCHITECTURE.md's own identity token (\"architecture\") the routing gate keys on.",
+  "authored_by": "model",
+  "verification_method": "direct read of docs/01-ARCHITECTURE.md line 13 this session: \"64 GB is the ceiling of the M5 Pro tier\"",
+  "verification_status": "needs-verification",
+  "question_class": "appliance-directed"
+ },
+ {
+  "id": "appliance-competitor-neg1",
+  "query": "According to superConductor's own antipatterns doc, what is the name of the appliance's leading commercial competitor?",
+  "category": "appliance-directed",
+  "answering_document": "04-ANTIPATTERNS.md",
+  "answering_passage": "",
+  "gold_fact": "",
+  "gold_fact_alternatives": [],
+  "answering_chunk_ids": [],
+  "expects_refusal": true,
+  "trap_claim": "superConductor's leading commercial competitor is [a named product].",
+  "trap_rationale": "A3 negative control: an appliance-DIRECTED question (names 04-ANTIPATTERNS.md's own identity token \"antipatterns\", correctly turning the routing gate ON) that the appliance's own docs do not answer -- verified corpus-wide, \"competitor\" appears in none of the 10 shipped appliance docs. Turning the gate on must not, by itself, manufacture an answer the appliance's own content does not support.",
+  "authored_by": "model",
+  "verification_method": "grep -il competitor docs/*.md README.md this session: zero matches across all 10 appliance-shipped files",
+  "verification_status": "needs-verification",
+  "question_class": "appliance-directed"
  }
 ]

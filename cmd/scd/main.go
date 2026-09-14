@@ -65,6 +65,15 @@ type server struct {
 	// bundle) — self-knowledge questions simply do not ground, the same honest-absence shape an
 	// unprovisioned mission corpus already has.
 	selfStore *knowledge.Store
+	// applianceDocIDs is A3's cross-store routing gate's fixed identity set (ops/CAMPAIGN-2026-09-10.md,
+	// ticket #7): every doc_id selfStore actually contains, queried once at boot
+	// (knowledge.Store.DistinctDocIDs) right after selfStore opens — never a hand-copied parallel list of
+	// scripts/build-self-knowledge.sh's own doc names, which could drift from what the store actually
+	// ships the way A2-fix-3b's own H-b82-4/RetrieveDense census gaps measured a parallel list drifting.
+	// nil when selfStore is nil or the identity query failed — queryAwareRetrieve's own gate then never
+	// matches, which is the SAME safe default as no self-knowledge store at all (appliance questions
+	// simply do not ground, never a silent leak).
+	applianceDocIDs []string
 	// loadout is the signed portfolio the roster reads (docs/07 §3), behind an atomic pointer for the
 	// same reason: a provision/refresh REOPENS the served loadout by swapping this pointer (Q2), so
 	// /v1/roster reflects the new portfolio with no restart. It is EMPTY until a refresh writes one; an
@@ -834,6 +843,17 @@ func main() {
 	s.selfStore = openSelfKnowledgeStore()
 	if s.selfStore != nil {
 		defer func() { _ = s.selfStore.Close() }()
+		// A3 (ops/CAMPAIGN-2026-09-10.md, ticket #7): the routing gate's fixed identity set, queried
+		// from the store itself rather than hand-copied — see applianceDocIDs' own doc comment.
+		ids, ierr := s.selfStore.DistinctDocIDs(context.Background())
+		if ierr != nil {
+			log.Printf("scd: self-knowledge doc identity: %v (A3's cross-store routing gate will never "+
+				"match this boot — appliance questions will not ground, the same safe default as no "+
+				"self-knowledge store at all)", ierr)
+		} else {
+			s.applianceDocIDs = ids
+			log.Printf("scd: self-knowledge doc identity set: %d doc(s)", len(ids))
+		}
 	}
 
 	// 24REC-P5: CHECK THE RECORD BEFORE SERVING IT. This is the appliance asking its own audit trail

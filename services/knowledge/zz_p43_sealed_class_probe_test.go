@@ -150,6 +150,12 @@ func p43cDriveSealedSurface(t *testing.T, ss *SealedStore, ak []byte, stage stri
 	_, aerr := ss.AllPrimaryTexts(ctx)
 	out = append(out, p43cReading{"AllPrimaryTexts", aerr})
 
+	// DistinctDocIDs (A3): a corpus_chunk scan over the SAME table Retrieve/AllPrimaryTexts read, added
+	// for the appliance's cross-store routing gate's fixed identity set. Driven here for the identical
+	// reason those two are.
+	_, iderr := ss.DistinctDocIDs(ctx)
+	out = append(out, p43cReading{"DistinctDocIDs", iderr})
+
 	// RetrieveDense: this fixture never ingests through the real Python pipeline, so corpus_embedding
 	// (Ingestion-owned, dense.go's own doc comment) does not exist here — isNoSuchTable degrades this to
 	// (nil, nil) before any page damage on corpus_chunk is even reached. Driven anyway so the METHOD

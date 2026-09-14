@@ -1558,6 +1558,58 @@ func ExtractQuestionEntitiesFromCorpus(question string, chunkTexts []string, doc
 	return out
 }
 
+// QuestionMatchesAnyDocIdentity reports whether question names any of docIDs' own identity — the SAME
+// token-for-token docIdentityTokens matching ExtractQuestionEntitiesFromCorpus already uses for mission
+// doc-scoping (C1), exposed here for A3's cross-store routing gate (ops/CAMPAIGN-2026-09-10.md, ticket
+// #7): does this question name a GIVEN store's own identity, not the retrieval-candidate-scoped
+// vocabulary that function builds from admitted chunk text. Case-insensitive, punctuation-split — a
+// filename and a natural reference to it ("01-ARCHITECTURE.md" vs "the architecture doc") already
+// compare equal under the same rule doc-scoping does.
+//
+// A TOKEN EVERY GIVEN docID SHARES DISCRIMINATES NONE OF THEM AND IS DROPPED. This matters concretely
+// for the appliance's own fixed 10-file identity set (cmd/scd/self_knowledge.go): every one of them
+// shares the "md" extension token, so without this rule the bare word "md" anywhere in an ordinary
+// mission question would unconditionally match — the rule is general (works for any docID list, any
+// shared token, not just this one case), not a special case for "md" specifically.
+func QuestionMatchesAnyDocIdentity(question string, docIDs []string) bool {
+	if len(docIDs) == 0 {
+		return false
+	}
+	perDoc := make([]map[string]bool, len(docIDs))
+	shared := make(map[string]int, 64)
+	for i, d := range docIDs {
+		perDoc[i] = docIdentityTokens(d)
+		for tok := range perDoc[i] {
+			shared[tok]++
+		}
+	}
+	universal := make(map[string]bool, len(shared))
+	if len(docIDs) > 1 {
+		for tok, n := range shared {
+			if n == len(docIDs) {
+				universal[tok] = true
+			}
+		}
+	}
+	identity := make(map[string]bool, 64)
+	for _, toks := range perDoc {
+		for tok := range toks {
+			if !universal[tok] {
+				identity[tok] = true
+			}
+		}
+	}
+	for tok := range docIdentityTokens(question) {
+		if isQuestionSideStopword(tok) {
+			continue // a stopword that happens to coincide with a doc's own identity token names nothing
+		}
+		if identity[tok] {
+			return true
+		}
+	}
+	return false
+}
+
 // QuestionHasContent reports whether question carries anything a guard COULD check — the same vacuity
 // question claimContentFloor asks of a claim, asked here of a question. A truly contentless question
 // (no content tokens at all) has nothing for any guard to verify; that is a correct vacuous pass, and

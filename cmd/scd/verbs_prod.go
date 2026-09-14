@@ -25,6 +25,7 @@ import (
 	"superconductor/services/guard"
 	"time"
 
+	"superconductor/api/grounding"
 	"superconductor/api/prompts"
 	"superconductor/services/inference"
 	"superconductor/services/knowledge"
@@ -204,9 +205,20 @@ const wideK = 75
 // reranker deciding what is relevant makes a separately-tuned budget constant unnecessary — the two sides
 // were never given different QUALITY, only a different quantity trial-and-error had converged on for lack
 // of a mechanism to do better.
+//
+// A3 (ops/CAMPAIGN-2026-09-10.md, ticket #7): the appliance side is now GATED, not unconditional. Ticket
+// #7's own measured defect — a contextless mission follow-up ("expand on the answer") retrieved into the
+// appliance store and served six `measured` claims undistinguished from mission grounding — happened
+// because this funnel ran the appliance side on EVERY question, weak mission retrieval included. The
+// gate is opt-in: silence (the question names no appliance identity) means appliance-OFF, the safe
+// default per the invariant this ticket names ("mission asks never silently ground in appliance docs") —
+// a question that DOES name an appliance doc's own identity (s.applianceDocIDs, queried once at boot
+// from the store itself) runs the appliance funnel exactly as before, unconditionally alongside the
+// mission funnel; CitationStores (self-knowledge corpus arc, step 3) still discloses which store backs
+// which claim once either funnel is allowed to run.
 func (s *server) queryAwareRetrieve(query string, k int) []knowledge.Chunk {
 	chunks := s.retrieveFunnel(s.store.Load(), query, k, storeMission)
-	if s.selfStore != nil {
+	if s.selfStore != nil && grounding.QuestionMatchesAnyDocIdentity(query, s.applianceDocIDs) {
 		selfChunks := s.retrieveFunnel(s.selfStore, query, k, storeAppliance)
 		chunks = append(chunks, selfChunks...)
 	}

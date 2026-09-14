@@ -149,6 +149,7 @@ var p48SiteRoute = map[string]string{
 	"(*Store).Query":              "driven directly on the booted store",
 	"(*Store).Retrieve":           "driven directly on the booted store (the citing path)",
 	"(*Store).AllPrimaryTexts":    "driven directly on the booted store (the question-entity guard's corpus-scale census source, A2-fix-3b STEP 2)",
+	"(*Store).DistinctDocIDs":     "driven directly on the booted store (the cross-store routing gate's fixed identity set, A3)",
 	"(*Store).RetrieveDense":      "driven directly on the booted store (the dense arm)",
 	"(*Store).Close":              "driven INDIRECTLY: beneath SealedStore.Close, the shutdown that re-seals",
 	"(*Store).corpusExtent":       "driven INDIRECTLY, twice: checkSealedCorpus at the boot, and the Seal that Close runs",
@@ -510,6 +511,10 @@ func p48Drive(t *testing.T, ss *SealedStore, ak []byte, stage string, page int) 
 	// guard's corpus-scale lowercase census, routed through the SAME withheldEngineWords seam Retrieve is.
 	_, aerr := ss.AllPrimaryTexts(ctx)
 	record("Store.AllPrimaryTexts", aerr)
+	// DistinctDocIDs (A3): a corpus_chunk scan added for the cross-store routing gate's fixed identity
+	// set, routed through the SAME withheldEngineWords seam Retrieve/AllPrimaryTexts are.
+	_, iderr := ss.DistinctDocIDs(ctx)
+	record("Store.DistinctDocIDs", iderr)
 	// corpus_embedding does not exist in this fixture (Ingestion-owned, never written by the Go writers
 	// this probe's mission goes through) — isNoSuchTable degrades this to (nil, nil), so `record` sees a
 	// no-op here, same posture as the sibling arm above on a fixture that hasn't damaged it.

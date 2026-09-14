@@ -354,3 +354,16 @@ ADJUDICATION (A2-fix-3b STEP 4): SHIPS RATIFIED — the campaign's
    bundled at Phase B5 per plan unless the operator elects an
    interim A-phase deploy under runsheet discipline — operator's
    call, on the ledger.
+ADJUDICATION (A4 + A3 design): A4 SHIPS RATIFIED — four-baseline
+   agreement, 47 live fires, net-zero classification (correct for
+   a never-silent fix), historical silent case now deliberate
+   text. NEW TICKET from the pinned-case trace: TOKEN-LEVEL vs
+   NAME-LEVEL entity identity — guard requires "Bolton", John
+   Bolton testimony satisfies an Andrew Bolton question 1/3
+   (hallucinated-claim entailment); the similar-name gold control
+   caught it on first patrol. Named residual for the guard
+   backlog: name-level (bigram) identity matching. A3 design
+   ADOPTED as proposed: doc-identity machinery vs the appliance
+   store's fixed identity set, opt-in, silence = appliance-off —
+   closes ticket #7 leakage completely; topic-level appliance
+   starvation accepted deliberately, dogfood docket patrols it.

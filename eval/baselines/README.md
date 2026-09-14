@@ -2563,3 +2563,48 @@ list from a single pair — left for a future pass with a second independent pai
 commit + config explicitly (the standing rule above) and, by default, that baseline is this one —
 `648c1047f`, clean-env champion, 73.9%/5.1% FalseRefused/FalseAnswered (run 3), until a future commit
 earns a new one the same way: measured, reconciled, and recorded here.
+
+## 2026-09-14 — A2-fix-3b (STEP 4 full measurement): SHIPS
+
+Full paired measurement, frozen 691 + operator-lowercase 82 (773 total), champion+A1 (`before-results.json`,
+reused unchanged from the earlier A2-fix cycle) vs champion+A1+A2-fix-3b at HEAD `5c4cc3f18` (the
+corpus-scale lowercase-twin census / doc-identity role split / ALL-CAPS fold-in arc — full detail in
+`ops/A2-FIX3B-STEP4-FULL-MEASUREMENT-2026-09-14.md`). Same pinned corpus (`/private/tmp/a1-mcnemar-run/run/
+store.db`) as the "before" run. Detached, ~5.5h wall clock, `goldrun` exited 0, 773/773 served.
+
+**Frozen 691, McNemar, all four comparisons agree — ≈no movement, exactly as pre-stated:**
+
+| comparison | n | b (fix) | c (regress) | chi2 | p |
+|---|---|---|---|---|---|
+| champion+A1 vs champion+A1+A2-fix-3b | 678 | 17 | 19 | 0.03 | 0.8676 |
+| floor1 (`648c1047f` run1) vs after | 609 | 9 | 14 | 0.70 | 0.4042 |
+| floor2 (`648c1047f` run2b) vs after | 609 | 12 | 19 | 1.16 | 0.2812 |
+| floor3 (`648c1047f` run3) vs after | 609 | 13 | 19 | 0.78 | 0.3768 |
+
+All four sit inside this file's own noise floor (run1-vs-run2b, p=0.8445, above). NOTE on absolute rate:
+`goldrun`'s own printed FalseRefused headline reads 73.9% for the "after" arm — NOT a regression; the SAME
+accounting on the "before" arm gives 73.5%, squarely inside this README's own already-recorded 73.7–74.2%
+range for the frozen 691. The paired b/c comparison, not either arm's absolute rate, is what answers "did
+anything change."
+
+**operator-lowercase (82: 69 positive + 13 negative), movement in both directions as pre-stated:**
+
+| metric | before | after | delta |
+|---|---|---|---|
+| FalseRefused (n=69) | 71.0% | 68.1% | -2.9pp (better) |
+| FalseAnswered (n=13) | 7.7% (1/13) | **0.0% (0/13)** | -7.7pp (better) |
+
+The one FalseAnswered flip is the pinned `taiwan-3-horizons-lowercase-1` case — confirmed live on the full
+pipeline, this run: `entities=[Taiwan China]` correctly extracted from the lowercase question, every
+Taiwan-omitting "China's aspirations" claim correctly vetoed (`cited_chunk=` empty, `class=ungrounded`).
+
+**Every discordant on the frozen 691 traced by execution** (not taken at face value): of the 19 regressed,
+9 show `mechanism=content-fallback entities=[]` (guard never engaged) and the other 10 show the guard
+narrowing the pool but never collapsing it to zero survivors (3–7 of 8 always survived) — every one of
+those 10 fails downstream (`cited_chunk=` empty / `score=0.0000` over genuinely-surviving candidates, or a
+`class=measured` claim whose phrasing just misses the literal `gold_fact` substring). **Zero of the 19 show
+the entity guard collapsing the pool to zero** — the signature that would implicate this fix's own
+mechanism. Full per-question trace in `ops/A2-FIX3B-STEP4-FULL-MEASUREMENT-2026-09-14.md`.
+
+**Verdict: SHIPS — zero regression attributable to the mechanism, confirmed against all four baselines,
+every discordant attributed by execution.** Production untouched; eval instance only.

@@ -224,3 +224,5 @@ at the mission's `wrappedPath` — the same path the backed-up `store.db.dek` co
 re-ingesting under mission id "default" BEFORE that sidecar is safely copied out risks the new
 provisioning pass reusing or invalidating the very key the rollback plan depends on. This is why step 3
 backs up `store.db.dek` before step 7 runs, not merely before step 4's binary swap.
+
+> AMENDMENT (2026-09-15, reviewer): STEP 1 stop MUST also quit the GUI app (osascript quit or kill of the superConductor process) after the bootouts — bootout unloads services only; a resident GUI instance survives, absorbs later `open -a` relaunches, and serves stale code (observed Sep 10 drill + Sep 15 window).

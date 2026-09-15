@@ -397,3 +397,19 @@ INTERIM DEPLOY WINDOW (2026-09-15): ABORTED CLEAN at build
    drifted under it. xcodebuild Release joins the phase-boundary
    checklist permanently. Window reopens on a builder-verified
    Release artefact.
+INTERIM DEPLOY WINDOW (2026-09-15, reopened): COMPLETE. Phase A on
+   operator zero. Timeline: stop+seal 08:12:05 (2s); backups
+   store.20260915-0812 + app backup, hash-verified; swap to scd
+   c439faa5 (HEAD 9a9b72088, markers strings-verified: hardening +
+   twin census + A4 refusal); notarized Accepted, stapled; loadout
+   UNCHANGED (732c31f1); relaunch caught the STALE-APP TRAP third
+   occurrence — Sep 10's GUI instance resident through every
+   bootout since; killed, fresh stack serving :51260 at 08:15.
+   Smoke: lowercase foreword ask (the pinned silence->-"I don't
+   know" lineage) now MEASURED with contentful cited claims;
+   lowercase five-eyes shows guard engaged, country claims refused
+   (known P32 class). Token streaming still live on the wire —
+   ticket #6 remains until B5; operator guidance stands: streamed
+   text is draft, only class+citation is an answer. STOP PROCEDURE
+   AMENDED in DEPLOY-RUNSHEET.md: quit the GUI app; bootout alone
+   leaves it resident (observed Sep 10 + Sep 15).

@@ -367,3 +367,19 @@ ADJUDICATION (A4 + A3 design): A4 SHIPS RATIFIED — four-baseline
    store's fixed identity set, opt-in, silence = appliance-off —
    closes ticket #7 leakage completely; topic-level appliance
    starvation accepted deliberately, dogfood docket patrols it.
+ADJUDICATION (A3 + PHASE A CLOSE): A3 SHIPS RATIFIED — four
+   baselines non-significant (p=1.0/1.0/0.72/0.86), appliance
+   participation 0/773 by direct log count, negative controls
+   improved, no discordant names an appliance doc. RATIFIED AS
+   STANDING PRACTICE: the same-binary control run — the 64-screen
+   now has a measured noise floor (7/64); screen deltas are
+   hypothesis tests henceforth. PHASE A CLOSED: four fixes, four
+   ships, four-baseline confirmation each — A1 content floor, A2
+   guard awake (4 attempts, 3 instrument refusals, 1 design
+   pause), A4 never-silent, A3 leakage closed. Gates green under
+   reviewer hand at the boundary (tripwire deterministic subset,
+   this entry). Instruments minted this phase: 64-screen + its
+   noise floor, attribution-by-execution, lowercase-twin
+   discriminator, corpus-scale census, screening-before-full-run,
+   same-binary control. Named residual carried: name-level entity
+   identity (Bolton ticket). Phase B licensed.

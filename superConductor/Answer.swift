@@ -84,9 +84,28 @@ struct Answer: Decodable {
     let producer: Producer
     let claims: [Claim]?
     let body: String?
+    // refusedClaims / refusal — Phase B / B3's partiality declaration + deliberate refusal notice
+    // (ops/CAMPAIGN-2026-09-10.md). refusal is true iff EVERY claim is class=ungrounded: an operator-
+    // facing signal that this answer is a deliberate refusal, not silence (closes the andrew-bolton
+    // case). Defaulted false/0 for an older server that predates these fields.
+    let refusedClaims: Int
+    let refusal: Bool
 
     enum CodingKeys: String, CodingKey {
         case kind, producer, claims, body
         case answerClass = "class"
+        case refusedClaims = "refused_claims"
+        case refusal
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        kind = try c.decode(String.self, forKey: .kind)
+        answerClass = try c.decode(ProvenanceClass.self, forKey: .answerClass)
+        producer = try c.decode(Producer.self, forKey: .producer)
+        claims = try c.decodeIfPresent([Claim].self, forKey: .claims)
+        body = try c.decodeIfPresent(String.self, forKey: .body)
+        refusedClaims = try c.decodeIfPresent(Int.self, forKey: .refusedClaims) ?? 0
+        refusal = try c.decodeIfPresent(Bool.self, forKey: .refusal) ?? false
     }
 }

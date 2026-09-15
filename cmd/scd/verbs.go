@@ -333,6 +333,7 @@ func (e *verbEngine) streamAnswer(w http.ResponseWriter, r *http.Request, questi
 	}
 
 	known, admitted, contextText := e.retrieveKnown(question)
+	sw.event("stage", wireStage{Stage: "retrieved"}) // B6: no claim/corpus content, safe to emit now
 	// Roster injection: the model knows what it is and which tier answers this question.
 	// Ten words of context; the model can cite it if the operator asks directly.
 	askText := e.askPrompt.Text + "\n\nActive model: " + string(entry.Name) +
@@ -349,6 +350,7 @@ func (e *verbEngine) streamAnswer(w http.ResponseWriter, r *http.Request, questi
 		// only the served answer.
 		log.Printf("scd: empty-draft-trace verb=ask refusal_served=true")
 	}
+	sw.event("stage", wireStage{Stage: "drafted"}) // B6: a stage marker only — never the draft itself
 
 	// THE TIER STAMPED IS THE TIER ESTABLISHED, AND THE ARTEFACT IS NAMED (24LOADOUT-P5/-P7). Not
 	// string(sess.Model.Tier): that is the roster row's tier, a property of an artefact the operator
@@ -357,6 +359,7 @@ func (e *verbEngine) streamAnswer(w http.ResponseWriter, r *http.Request, questi
 	// 24GROUND-P2 F1: attribute claims the answer turn left uncited (model asserts, product vetoes).
 	// 24RETR-P4 Phase 2: question passed through so attributeByArgmax's question-entity guard can run.
 	proposed = e.attribute(ctx, model, proposed, admitted, contextText, question)
+	sw.event("stage", wireStage{Stage: "attributed"})
 
 	// THE BACKING IS WHAT PUTS THE VETO ON THIS PATH (24GROUND-P12). `known` says which ids may be cited;
 	// it cannot say whether the chunk behind an id supports the claim, so the assembler could only ever ask
@@ -413,8 +416,12 @@ func (e *verbEngine) streamAnswer(w http.ResponseWriter, r *http.Request, questi
 		return
 	}
 
+	// B6's progress lane — see emitProgressLane's own doc for why this is safe post-record/screen.
+	infoByID := citationInfoByChunkID(admitted)
+	emitProgressLane(sw, ans.Claims, admitted, infoByID, outcome, depth)
+
 	// The one authoritative envelope. Provenance (class, producer, citations) lives ONLY here.
-	wireClaims := toWireClaims(ans.Claims, citationInfoByChunkID(admitted))
+	wireClaims := toWireClaims(ans.Claims, infoByID)
 	refused, allRefused := partiality(wireClaims)
 	sw.event("result", wireAnswer{
 		Kind:          string(ans.Envelope.Kind),
@@ -451,6 +458,7 @@ func (e *verbEngine) streamReport(w http.ResponseWriter, r *http.Request, reques
 	}
 
 	known, admitted, contextText := e.retrieveKnown(request)
+	sw.event("stage", wireStage{Stage: "retrieved"})
 	reportPromptWithRoster := e.reportPrompt.Text + "\n\nActive model: " + string(entry.Name) +
 		" (tier " + string(entry.Tier) + ", capability " + string(entry.Capability) + ")"
 	proposed, refusedEmptyDraft, err := draftOrRefuseEmptyDraft(func() ([]proposedClaim, error) {
@@ -464,10 +472,12 @@ func (e *verbEngine) streamReport(w http.ResponseWriter, r *http.Request, reques
 		// A4 (ops/CAMPAIGN-2026-09-10.md): never silent — see streamAnswer's own identical trace line.
 		log.Printf("scd: empty-draft-trace verb=report refusal_served=true")
 	}
+	sw.event("stage", wireStage{Stage: "drafted"})
 
 	// 24GROUND-P2 F1: attribute claims the answer turn left uncited (model asserts, product vetoes).
 	// 24RETR-P4 Phase 2: request passed through so attributeByArgmax's question-entity guard can run.
 	proposed = e.attribute(ctx, model, proposed, admitted, contextText, request)
+	sw.event("stage", wireStage{Stage: "attributed"})
 
 	// The backing — see streamAnswer. The report half is where an unsupported footnote costs the most
 	// (docs/00 §2), so it is not an addition to the answer path: it is the same argument at the sibling site.
@@ -504,7 +514,12 @@ func (e *verbEngine) streamReport(w http.ResponseWriter, r *http.Request, reques
 		return
 	}
 
-	wireLines := toWireClaims(rep.Lines, citationInfoByChunkID(admitted))
+	// B6's progress lane — see emitProgressLane's own doc; report and answer share one implementation so
+	// the two verbs cannot drift on what "post-attribution" or "no refused-claim text" means.
+	infoByID := citationInfoByChunkID(admitted)
+	emitProgressLane(sw, rep.Lines, admitted, infoByID, outcome, depth)
+
+	wireLines := toWireClaims(rep.Lines, infoByID)
 	refused, allRefused := partiality(wireLines)
 	sw.event("result", wireReport{
 		Kind:          string(rep.Envelope.Kind),
@@ -807,6 +822,92 @@ func citationInfoByChunkID(admitted []knowledge.Chunk) map[string]citationInfo {
 		m[c.ID] = info
 	}
 	return m
+}
+
+// --- Phase B / B6: the progress lane ------------------------------------------------------------------
+//
+// A pre-`result` signal (ops/CAMPAIGN-2026-09-10.md B6) that replaces the live-typing UX B1 deleted
+// WITHOUT reintroducing what B1 deleted it for: draft tokens, think text, and refused-claim TEXT never
+// cross this channel either — B6's own EXCLUDED list. What it carries instead: which corpus chunks
+// actually backed the served answer (citation-shaped, POST-ATTRIBUTION only — the chunks the answer
+// actually cites, not every chunk the funnel merely retrieved), coarse process-stage markers, one
+// adjudication event per claim/line (status + citations always, TEXT only when it grounded), and the
+// content guard's verdict on the served path. Shared between streamAnswer/streamReport (emitProgressLane
+// below) so the two verbs cannot drift on what either exclusion means.
+//
+// ORDERING: the source/adjudication/guard events are emitted AFTER the same screen+record gate the
+// terminal `result` already waits behind — a blocked answer still emits `screened` and NOTHING else,
+// exactly as before B6 existed (see streamAnswer's own doc: "assemble -> screen -> RECORD -> terminal
+// result", now "...-> RECORD -> progress lane -> terminal result"). The `stage` markers are the one
+// exception: they carry no claim/corpus content at all, so they emit progressively, at their natural
+// point in the pipeline, same as before any screen has run.
+
+// wireSource is one post-attribution admitted chunk: citation-shaped (wireCitation) plus its text — the
+// corpus's OWN words, already injection-screened at retrieval (guard.KnownSetForContext) — a different
+// trust class from model-generated text and not subject to the output content guard below.
+type wireSource struct {
+	wireCitation
+	Text string `json:"text"`
+}
+
+// wireStage is a coarse process marker. Never draft/think content — safe to emit as soon as that stage
+// completes.
+type wireStage struct {
+	Stage string `json:"stage"`
+}
+
+// wireAdjudication is one claim's/line's progress status. Text is populated ONLY when Class is not
+// Ungrounded — the same anti-laundering rule B1 enforces for the whole channel, at claim granularity: a
+// refused claim's (or, on the report verb, an UNKNOWN line's) drafted words never cross this event.
+type wireAdjudication struct {
+	Class     string   `json:"class"`
+	Citations []string `json:"citations,omitempty"`
+	Text      string   `json:"text,omitempty"`
+}
+
+// wireGuardVerdict is the content guard's outcome on the SERVED (non-blocked) path — the `screened` event
+// already covers the block case; this is what an operator sees when the answer passed, including when it
+// was flagged but not blocked (docs/01 §6's standard-depth pass-through).
+type wireGuardVerdict struct {
+	Screening  string   `json:"screening"`
+	Flagged    bool     `json:"flagged"`
+	Categories []string `json:"categories,omitempty"`
+}
+
+// emitProgressLane streams B6's progress lane for one served (non-blocked) answer/report.
+func emitProgressLane(sw *sseWriter, claims []grounding.Claim, admitted []knowledge.Chunk,
+	infoByID map[string]citationInfo, outcome guard.ScreenOutcome, depth guard.ScreeningDepth) {
+	cited := make(map[string]bool, len(claims))
+	for _, c := range claims {
+		for _, id := range c.Citations {
+			cited[id] = true
+		}
+	}
+	for _, c := range admitted {
+		if !cited[c.ID] {
+			continue // not in the post-attribution set — the funnel retrieved it, the answer never cited it
+		}
+		info := infoByID[c.ID]
+		sw.event("source", wireSource{
+			wireCitation: wireCitation{
+				ChunkID: c.ID, DocID: info.DocID, Section: info.Section,
+				SectionGrade: info.SectionGrade, Store: info.Store,
+			},
+			Text: c.Text,
+		})
+	}
+	for _, c := range claims {
+		adj := wireAdjudication{Class: string(c.Class), Citations: c.Citations}
+		if c.Class != envelope.Ungrounded {
+			adj.Text = c.Text
+		}
+		sw.event("adjudication", adj)
+	}
+	sw.event("guard", wireGuardVerdict{
+		Screening:  depth.String(),
+		Flagged:    len(outcome.Categories) > 0,
+		Categories: outcome.Categories,
+	})
 }
 
 // toWireClaims maps emitted (post-grounding) claims to the app-facing wire shape. Citations is

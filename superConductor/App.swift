@@ -128,6 +128,17 @@ struct AnswerView: View {
                     .font(.caption2).foregroundColor(.secondary)
             }
 
+            // B3's deliberate refusal notice: every claim refused is a DISTINCT signal from an ordinary
+            // partial answer — surfaced explicitly rather than left for the operator to infer from an
+            // all-ungrounded-looking claims list (closes the andrew-bolton silence).
+            if answer.refusal {
+                Text("⚠ deliberate refusal — nothing in this answer grounded")
+                    .font(.callout).foregroundColor(.orange)
+            } else if answer.refusedClaims > 0, let claims = answer.claims {
+                Text("\(answer.refusedClaims) of \(claims.count) claims did not ground")
+                    .font(.caption2).foregroundColor(.secondary)
+            }
+
             if let claims = answer.claims, !claims.isEmpty {
                 ForEach(claims) { c in
                     VStack(alignment: .leading, spacing: 3) {

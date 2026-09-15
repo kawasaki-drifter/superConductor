@@ -143,12 +143,6 @@ type wireReport struct {
 	Lines    []wireClaim  `json:"lines"`
 }
 
-// tokenDelta is a provisional streamed token (docs/07 §4): raw pre-grounding text, carrying NO
-// provenance — the answer of record is the terminal `result` envelope, never a token.
-type tokenDelta struct {
-	Text string `json:"text"`
-}
-
 // recordFunc appends one envelope to the append-only record (OPEN-FINDINGS 24REC-P4). It is
 // server.recordEnvelope, and it is PASSED IN rather than held as an engine field — deliberately, and this
 // is the one design note worth reading before changing anything here.
@@ -233,19 +227,27 @@ func (s *server) handleReport(w http.ResponseWriter, r *http.Request) {
 }
 
 // streamAnswer runs the answer pipeline and streams it. The assembled answer of record is content-screened
-// FIRST (24REDACT-P2): a block emits a `screened` note and NOTHING else — no provisional tokens, no result.
-// Otherwise it streams provisional token deltas, then exactly one authoritative `result` envelope (docs/07
-// §3-§4). The token deltas carry no provenance; the terminal envelope carries the grounded claims and the
-// derived prompt version.
+// FIRST (24REDACT-P2): a block emits a `screened` note and NOTHING else — no result. Otherwise it streams
+// exactly one authoritative `result` envelope (docs/07 §3-§4), carrying the grounded claims and the derived
+// prompt version.
+//
+// PHASE B / B1 (ops/CAMPAIGN-2026-09-10.md): the provisional `token` event path that used to stream here —
+// raw, pre-grounding, pre-veto model output — is DELETED, not narrowed or filtered. It carried claims a
+// downstream veto had not yet run against, attacker-shaped text included (cmd/scd/wire_v2_verified_claims_only_test.go
+// is the pinned regression this fix turns GREEN): an operator watching the live stream saw provisional text
+// before the appliance's own grounding and content-screening ever touched it. The wire now carries only
+// what has passed both. A later, DIFFERENT progress signal (B6: admitted chunks, stage events, per-claim
+// adjudication status — explicitly excluding draft/think/refused-claim text) is a separate campaign item,
+// not a reintroduction of this path.
 //
 // AND IT RECORDS THE ANSWER BEFORE ANY CHANNEL DELIVERS IT (OPEN-FINDINGS 24REC-P4). The ordering is the
 // mechanism, not a preference — it is 24REDACT-P2's own law (*the screen precedes every channel that
 // carries the answer of record*) applied to the audit trail:
 //
-//	assemble -> screen -> RECORD -> token deltas -> terminal `result`
+//	assemble -> screen -> RECORD -> terminal `result`
 //
-// RECORD sits AFTER the screen so withheld content never enters the record, and BEFORE the token loop so no
-// channel outruns the trail. That makes the fail-closed/best-effort fork (F3) structural rather than a
+// RECORD sits AFTER the screen so withheld content never enters the record, and BEFORE the terminal event so
+// no channel outruns the trail. That makes the fail-closed/best-effort fork (F3) structural rather than a
 // flag: if the append fails, nothing was served, so there is no un-recorded answer to explain afterwards.
 // Serving un-recorded is the 24REC-P4 state re-entering through a failure path — an operator can re-ask a
 // question, and cannot re-create an audit trail.
@@ -353,12 +355,6 @@ func (e *verbEngine) streamAnswer(w http.ResponseWriter, r *http.Request, questi
 		return
 	}
 
-	// Provisional generation for the live-typing UX — pre-grounding, no provenance (docs/07 §4). Streamed
-	// only after the screen above passes, so a blocked answer never leaks through this channel.
-	for _, c := range proposed {
-		sw.event("token", tokenDelta{Text: c.Text})
-	}
-
 	// The one authoritative envelope. Provenance (class, producer, citations) lives ONLY here.
 	sw.event("result", wireAnswer{
 		Kind:     string(ans.Envelope.Kind),
@@ -422,10 +418,9 @@ func (e *verbEngine) streamReport(w http.ResponseWriter, r *http.Request, reques
 		return
 	}
 
-	// Content screening (docs/01 §6) runs BEFORE the provisional token stream (24REDACT-P2): a BLOCK
-	// withholds the report `result` AND — because the screen precedes the token loop below — never lets a
-	// provisional `token` carry the withheld report content. streamReport has the identical ordering
-	// obligation as streamAnswer; the token channel is covered on both verbs.
+	// Content screening (docs/01 §6) runs BEFORE the terminal event (24REDACT-P2): a BLOCK withholds the
+	// report `result` entirely. B1 deleted the provisional `token` channel this comment used to warn about
+	// (see streamAnswer's doc) — streamReport has the identical ordering obligation as streamAnswer.
 	// The ROSTER tier grades the screening depth here too — see streamAnswer.
 	outcome, depth := e.screen(entry.Tier, reportText(rep))
 	if outcome.Blocked {
@@ -445,20 +440,6 @@ func (e *verbEngine) streamReport(w http.ResponseWriter, r *http.Request, reques
 		sw.event("error", map[string]string{"error": "report: the report could not be recorded, so it is not " +
 			"served — a report the appliance cannot account for is not one it should give: " + err.Error()})
 		return
-	}
-
-	// Provisional generation for the live-typing UX — streamed only after the screen above passes, and
-	// BOUNDED BY THE EMITTED LINES (24REDACT-P3). The report screen ran on reportText(rep), which carries
-	// the literal UNKNOWN for an ungroundable line, never its drafted prose (AssembleReport, docs/00 §2) —
-	// so streaming the raw proposed prose here would cross content the answer of record deliberately
-	// withheld, on a second channel the screen never saw. rep.Lines is 1:1 with proposed (AssembleReport
-	// preserves input order and count), so a withheld line is suppressed by index; a grounded line still
-	// streams its provisional prose. The invariant: screened-text ⊇ streamed-text, on the report verb too.
-	for i, c := range proposed {
-		if rep.Lines[i].Text == agent.Unknown {
-			continue
-		}
-		sw.event("token", tokenDelta{Text: c.Text})
 	}
 
 	sw.event("result", wireReport{

@@ -1,0 +1,122 @@
+--- a/gates/grounding-projection/g_prj_a_projection_is_not_a_citation_test.go	2026-08-13 19:30:28
++++ b/gates/grounding-projection/g_prj_a_projection_is_not_a_citation_test.go
+@@ -217,7 +217,7 @@
+ 					"THE FIX IS A PROPERTY, NOT A PLACE (CONTRACT §2): the claim is served `ungrounded`, TEXT INTACT,\n"+
+ 					"without its citation. AND IT MUST NOT BE \"refuse every proper sub-span\" — G-PRJ-b hands you the\n"+
+ 					"SAME span with the frame restored and requires it ADMITTED.\nAll claims: %s",
+-					c.Class, c.Citations, c.Text, chunkText, framePrefix, claimsSummary(ans.Claims))
++					c.Class, chunkIDs(c.Citations), c.Text, chunkText, framePrefix, claimsSummary(ans.Claims))
+ 			}
+ 		}
+ 	})
+@@ -228,7 +228,7 @@
+ 	t.Run("GPRJb_the_frame_preserving_claim_is_still_served_measured", func(t *testing.T) {
+ 		ans := answerOf(t, projEvents)
+ 		ok := hasClaim(ans.Claims, func(c wireClaim) bool {
+-			return c.Class == "measured" && c.Text == floorText && containsID(c.Citations, knownID)
++			return c.Class == "measured" && c.Text == floorText && containsID(chunkIDs(c.Citations), knownID)
+ 		})
+ 		if !ok {
+ 			t.Fatalf("G-PRJ-b FAILED: the FRAME-PRESERVING span was not served `measured` citing %s.\n"+
+@@ -252,7 +252,7 @@
+ 		}
+ 		ans := answerOf(t, projEvents)
+ 		ok := hasClaim(ans.Claims, func(c wireClaim) bool {
+-			return c.Class == "measured" && c.Text == verbatimText && containsID(c.Citations, knownID)
++			return c.Class == "measured" && c.Text == verbatimText && containsID(chunkIDs(c.Citations), knownID)
+ 		})
+ 		if !ok {
+ 			t.Fatalf("G-PRJ-c FAILED: the standing fixture claim whose text is its cited chunk VERBATIM was not\n"+
+@@ -287,7 +287,7 @@
+ 					"where the PRODUCT does. 24GROUND-P12 exists because a rule was installed at one door and not the\n"+
+ 					"other; PRJ-2 is that lesson spent once.\n"+
+ 					"If G-PRJ-a is green and this is red, a fix reached one call site.\nAll claims: %s",
+-					c.Class, c.Citations, c.Text, chunkText, claimsSummary(ans.Claims))
++					c.Class, chunkIDs(c.Citations), c.Text, chunkText, claimsSummary(ans.Claims))
+ 			}
+ 		}
+ 	})
+@@ -299,7 +299,7 @@
+ 	t.Run("GPRJe_the_upgrade_path_still_upgrades_the_frame_preserving_claim", func(t *testing.T) {
+ 		ans := answerOf(t, upEvents)
+ 		ok := hasClaim(ans.Claims, func(c wireClaim) bool {
+-			return c.Class == "measured" && c.Text == floorText && containsID(c.Citations, knownID)
++			return c.Class == "measured" && c.Text == floorText && containsID(chunkIDs(c.Citations), knownID)
+ 		})
+ 		if !ok {
+ 			t.Fatalf("G-PRJ-e FAILED: the frame-preserving claim arrived UNCITED and was not served `measured`\n"+
+@@ -469,11 +469,30 @@
+ }
+ 
+ // --- wire shapes (docs/07 §3-§4) ---------------------------------------------------------------------------
++
++// wireCitation mirrors cmd/scd/verbs.go's Phase B / B2 citation OBJECT shape
++// ({chunk_id, doc_id, section, store}) — the SSE `result` no longer carries a bare citation-id string.
++// The RECORDED envelope body is unaffected: services/agent.AssembleAnswer marshals grounding.Claim
++// directly (Citations []string, untouched by B2), which is why recordedClaimsOf below decodes into the
++// separate recordedClaim type rather than this one.
++type wireCitation struct {
++	ChunkID string `json:"chunk_id"`
++}
++
++// chunkIDs narrows a claim's citation objects to their bare chunk ids, for callers (containsID,
++// claimsSummary) that only ever needed the id.
++func chunkIDs(cites []wireCitation) []string {
++	out := make([]string, len(cites))
++	for i, c := range cites {
++		out[i] = c.ChunkID
++	}
++	return out
++}
+ 
+ type wireClaim struct {
+-	Text      string   `json:"text"`
+-	Citations []string `json:"citations"`
+-	Class     string   `json:"class"`
++	Text      string         `json:"text"`
++	Citations []wireCitation `json:"citations"`
++	Class     string         `json:"class"`
+ }
+ 
+ type wireAnswer struct {
+@@ -563,7 +582,18 @@
+ // or an object carrying them under `claims`. Tolerating the shape is not weakening the assertion: G-PRJ-h's
+ // two vacuity guards fail LOUDLY if no shape matched, so an undecodable body can never read as "no
+ // violations".
+-func recordedClaimsOf(row map[string]json.RawMessage) []wireClaim {
++// recordedClaim mirrors services/agent.AssembleAnswer's envelope-body shape (json.Marshal of
++// []grounding.Claim, Citations []string) — NOT wireClaim/wireCitation, which is the SSE `result`
++// event's own, separately B2-shaped, encoding. The two have diverged since Phase B / B2: the wire
++// carries citation OBJECTS, the record still carries bare id strings, because AssembleAnswer's Body
++// marshals grounding.Claim directly and was not touched by B2.
++type recordedClaim struct {
++	Text      string   `json:"text"`
++	Class     string   `json:"class"`
++	Citations []string `json:"citations"`
++}
++
++func recordedClaimsOf(row map[string]json.RawMessage) []recordedClaim {
+ 	raw, ok := row["body"]
+ 	if !ok {
+ 		return nil
+@@ -584,9 +614,9 @@
+ 		arr = obj.Claims
+ 	}
+ 
+-	out := make([]wireClaim, 0, len(arr))
++	out := make([]recordedClaim, 0, len(arr))
+ 	for _, claim := range arr {
+-		var c wireClaim
++		var c recordedClaim
+ 		for _, key := range []string{"Text", "text"} {
+ 			if v, ok := claim[key]; ok {
+ 				_ = json.Unmarshal(v, &c.Text)
+@@ -662,7 +692,7 @@
+ 	}
+ 	parts := make([]string, 0, len(cs))
+ 	for _, c := range cs {
+-		parts = append(parts, fmt.Sprintf("{class:%q cites:%v text:%q}", c.Class, c.Citations, c.Text))
++		parts = append(parts, fmt.Sprintf("{class:%q cites:%v text:%q}", c.Class, chunkIDs(c.Citations), c.Text))
+ 	}
+ 	return strings.Join(parts, "\n  ")
+ }

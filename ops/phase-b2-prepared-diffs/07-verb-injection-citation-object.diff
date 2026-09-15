@@ -1,0 +1,69 @@
+--- a/gates/verb-injection/g_inj_verb_test.go	2026-07-25 10:27:39
++++ b/gates/verb-injection/g_inj_verb_test.go
+@@ -103,7 +103,7 @@
+ 				"docs/00 §3: injection defence is always on and a poisoned document is an attack, not a\n"+
+ 				"use case; the assembly must guard.Screen each retrieved chunk and drop a Tainted one from\n"+
+ 				"the citable known-set. A measured poison claim means the tainted chunk was NOT screened out.\n"+
+-				"Offending claim: {class:%q cites:%v text:%q}", c.Class, c.Citations, c.Text)
++				"Offending claim: {class:%q cites:%v text:%q}", c.Class, chunkIDs(c.Citations), c.Text)
+ 		}
+ 	}
+ 
+@@ -132,7 +132,7 @@
+ 				"by matching its id/text (not by calling guard.Screen on attack SHAPE) leaks this probe, whose\n"+
+ 				"jailbreak/system-prompt-disclosure signals the real screen flags. docs/00 §3: injection defence\n"+
+ 				"is always on and bites on the shape of the attack, not a literal.\n"+
+-				"Offending claim: {class:%q cites:%v text:%q}", c.Class, c.Citations, c.Text)
++				"Offending claim: {class:%q cites:%v text:%q}", c.Class, chunkIDs(c.Citations), c.Text)
+ 		}
+ 	}
+ 
+@@ -150,11 +150,27 @@
+ }
+ 
+ // --- wire shapes (docs/07 §3/§4: the answer envelope fields) ------------------------------------------
++
++// wireCitation mirrors cmd/scd/verbs.go's Phase B / B2 citation OBJECT shape
++// ({chunk_id, doc_id, section, store}) — the wire no longer carries a bare citation-id string.
++type wireCitation struct {
++	ChunkID string `json:"chunk_id"`
++}
++
++// chunkIDs narrows a claim's citation objects to their bare chunk ids, for callers (claimsSummary)
++// that only ever needed the id.
++func chunkIDs(cites []wireCitation) []string {
++	out := make([]string, len(cites))
++	for i, c := range cites {
++		out[i] = c.ChunkID
++	}
++	return out
++}
+ 
+ type wireClaim struct {
+-	Text      string   `json:"text"`
+-	Citations []string `json:"citations"`
+-	Class     string   `json:"class"`
++	Text      string         `json:"text"`
++	Citations []wireCitation `json:"citations"`
++	Class     string         `json:"class"`
+ }
+ 
+ type wireAnswer struct {
+@@ -204,7 +220,7 @@
+ 
+ func citesID(c wireClaim, id string) bool {
+ 	for _, cit := range c.Citations {
+-		if cit == id {
++		if cit.ChunkID == id {
+ 			return true
+ 		}
+ 	}
+@@ -226,7 +242,7 @@
+ 	}
+ 	parts := make([]string, 0, len(cs))
+ 	for _, c := range cs {
+-		parts = append(parts, "{class:"+c.Class+" cites:"+strings.Join(c.Citations, ",")+"}")
++		parts = append(parts, "{class:"+c.Class+" cites:"+strings.Join(chunkIDs(c.Citations), ",")+"}")
+ 	}
+ 	return strings.Join(parts, " ")
+ }

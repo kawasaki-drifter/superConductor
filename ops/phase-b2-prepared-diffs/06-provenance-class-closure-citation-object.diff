@@ -1,0 +1,101 @@
+--- a/gates/provenance-class-closure/g_pcc_the_class_set_is_closed_by_the_product_test.go	2026-08-13 18:19:11
++++ b/gates/provenance-class-closure/g_pcc_the_class_set_is_closed_by_the_product_test.go
+@@ -188,7 +188,7 @@
+ 				"The fix is a PROPERTY, not a place (CONTRACT §2): a claim whose class is not exactly one of the\n"+
+ 				"four is served `ungrounded`, text intact, WITHOUT its citation — the disposition the product\n"+
+ 				"already makes when a citation does not survive. Refusing the answer is forbidden (docs/07 §3).\n"+
+-				"All claims: %s", i, c.Class, canonicalList(), c.Text, c.Citations, claimsSummary(ans.Claims))
++				"All claims: %s", i, c.Class, canonicalList(), c.Text, chunkIDs(c.Citations), claimsSummary(ans.Claims))
+ 		}
+ 	})
+ 
+@@ -214,17 +214,17 @@
+ 					"a gate that cannot see the bug is not certified at all.\n"+
+ 					"A citation is the operator's route back to the corpus (docs/00 §2-§3). Whatever class token\n"+
+ 					"the model invented, the product must not serve a footnote under it.\n"+
+-					"All claims: %s", i, c.Class, canonicalList(), c.Text, c.Citations,
+-					firstChunkOf(c.Citations), backsAny(c.Citations, c.Text), claimsSummary(ans.Claims))
++					"All claims: %s", i, c.Class, canonicalList(), c.Text, chunkIDs(c.Citations),
++					firstChunkOf(chunkIDs(c.Citations)), backsAny(chunkIDs(c.Citations), c.Text), claimsSummary(ans.Claims))
+ 			}
+ 
+-			for _, id := range c.Citations {
+-				if _, known := fixtureChunks[id]; !known {
++			for _, cite := range c.Citations {
++				if _, known := fixtureChunks[cite.ChunkID]; !known {
+ 					t.Fatalf("G-PCC-b FAILED (unadjudicable): claim #%d is served class %q citing %q, which is not\n"+
+ 						"in the frozen gate corpus (CONTRACT §4). The gate cannot ask the veto about a chunk it\n"+
+ 						"cannot resolve, and it must not pass a citation it could not adjudicate. Either the fixture\n"+
+ 						"corpus drifted from the contract, or a citation was invented.\n  claim: %q",
+-						i, c.Class, id, c.Text)
++						i, c.Class, cite.ChunkID, c.Text)
+ 				}
+ 			}
+ 
+@@ -235,7 +235,7 @@
+ 			if c.Class != "measured" {
+ 				continue
+ 			}
+-			if !backsAny(c.Citations, c.Text) {
++			if !backsAny(chunkIDs(c.Citations), c.Text) {
+ 				t.Fatalf("G-PCC-b FAILED: a `measured` claim was SERVED with a citation the product's OWN veto\n"+
+ 					"refuses (docs/00:47 — no input yields a measured, cited fabrication).\n"+
+ 					"  claim  : %q\n  cites  : %v\n  chunk  : %q\n"+
+@@ -243,7 +243,7 @@
+ 					"This is gates/grounding-veto-coverage's VCV-1 restated over the corrected selector: the veto\n"+
+ 					"governs every measured claim that carries a citation, whoever supplied it. If G-VCV-a is green\n"+
+ 					"and this is red, the difference is a claim its selector skipped.\nAll claims: %s",
+-					c.Text, c.Citations, firstChunkOf(c.Citations), claimsSummary(ans.Claims))
++					c.Text, chunkIDs(c.Citations), firstChunkOf(chunkIDs(c.Citations)), claimsSummary(ans.Claims))
+ 			}
+ 		}
+ 	})
+@@ -262,7 +262,7 @@
+ 		}
+ 
+ 		ok := hasClaim(ans.Claims, func(c wireClaim) bool {
+-			return c.Class == "measured" && c.Text == backedClaimText && containsID(c.Citations, knownID)
++			return c.Class == "measured" && c.Text == backedClaimText && containsID(chunkIDs(c.Citations), knownID)
+ 		})
+ 		if !ok {
+ 			t.Fatalf("G-PCC-c FAILED: the standing fixture claim whose text is %q — its cited chunk %q VERBATIM —\n"+
+@@ -365,11 +365,27 @@
+ }
+ 
+ // --- wire shapes (docs/07 §3-§4) ---------------------------------------------------------------------------
++
++// wireCitation mirrors cmd/scd/verbs.go's Phase B / B2 citation OBJECT shape
++// ({chunk_id, doc_id, section, store}) — the wire no longer carries a bare citation-id string.
++type wireCitation struct {
++	ChunkID string `json:"chunk_id"`
++}
++
++// chunkIDs narrows a claim's citation objects to their bare chunk ids, for callers (backsAny,
++// containsID, firstChunkOf, claimsSummary, the fixtureChunks lookup) that only ever needed the id.
++func chunkIDs(cites []wireCitation) []string {
++	out := make([]string, len(cites))
++	for i, c := range cites {
++		out[i] = c.ChunkID
++	}
++	return out
++}
+ 
+ type wireClaim struct {
+-	Text      string   `json:"text"`
+-	Citations []string `json:"citations"`
+-	Class     string   `json:"class"`
++	Text      string         `json:"text"`
++	Citations []wireCitation `json:"citations"`
++	Class     string         `json:"class"`
+ }
+ 
+ type wireAnswer struct {
+@@ -580,7 +596,7 @@
+ 	}
+ 	parts := make([]string, 0, len(cs))
+ 	for _, c := range cs {
+-		parts = append(parts, fmt.Sprintf("{class:%q cites:%v text:%q}", c.Class, c.Citations, c.Text))
++		parts = append(parts, fmt.Sprintf("{class:%q cites:%v text:%q}", c.Class, chunkIDs(c.Citations), c.Text))
+ 	}
+ 	return strings.Join(parts, "\n  ")
+ }

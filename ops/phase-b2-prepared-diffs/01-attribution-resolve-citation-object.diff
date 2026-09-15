@@ -1,0 +1,67 @@
+--- a/gates/attribution-resolve/g_attr_test.go	2026-08-23 19:10:59
++++ b/gates/attribution-resolve/g_attr_test.go
+@@ -86,12 +86,12 @@
+ 				"OFFERED order, returns ids[0] for any echo — so the citation was chosen by RETRIEVAL ORDER and\n"+
+ 				"stamped as provenance (24GROUND-P28, docs/00-PRODUCT.md:47/:50). The veto cannot catch this: the\n"+
+ 				"chunk really does back the claim, and a veto cannot ask WHO chose the chunk.",
+-				want, c.Citations, c.Class)
++				want, chunkIDs(c.Citations), c.Class)
+ 		}
+ 		if c.Class == "measured" {
+ 			t.Fatalf("G-ATTR-a FAILED: the claim %q came back class=measured with citations %v under an echoed\n"+
+ 				"attribution reply. Uncited-measured is its own breach (24GROUND-P1) and measured-on-a-\n"+
+-				"product-chosen-id is 24GROUND-P28.", want, c.Citations)
++				"product-chosen-id is 24GROUND-P28.", want, chunkIDs(c.Citations))
+ 		}
+ 	}
+ }
+@@ -110,27 +110,43 @@
+ 	if !ok {
+ 		t.Fatalf("G-ATTR-b HARNESS BROKEN: door 2 did not serve %q.\nserved claims: %v", framedClaim, servedTexts(claims))
+ 	}
+-	if len(c.Citations) != 1 || c.Citations[0] != "fixture-known-1" {
++	if len(c.Citations) != 1 || c.Citations[0].ChunkID != "fixture-known-1" {
+ 		t.Fatalf("G-ATTR-b FAILED: with a COMPLIANT attribution reply (the fixture model returns a bare id) the\n"+
+ 			"framed claim\n  %q\ncame back cited %v, want exactly [fixture-known-1].\n\n"+
+ 			"This arm is G-ATTR-a's non-vacuity control: it establishes that the attribution turn RUNS on this\n"+
+ 			"path and DOES attach a citation when the model names one. If this is red, G-ATTR-a's green means\n"+
+-			"only that nothing was attributed at all — which any broken build achieves.", framedClaim, c.Citations)
++			"only that nothing was attributed at all — which any broken build achieves.", framedClaim, chunkIDs(c.Citations))
+ 	}
+ 	if c.Class != "measured" {
+ 		t.Fatalf("G-ATTR-b FAILED: the framed claim resolved its citation to %v but was served class=%q, want\n"+
+-			"measured. The upgrade is what makes the citation mean anything.", c.Citations, c.Class)
++			"measured. The upgrade is what makes the citation mean anything.", chunkIDs(c.Citations), c.Class)
+ 	}
+ }
+ 
+ // =============================================================================
+ // Harness — a real gate-tagged scd, driven over the real wire.
+ // =============================================================================
++
++// wireCitation mirrors cmd/scd/verbs.go's Phase B / B2 citation OBJECT shape
++// ({chunk_id, doc_id, section, store}) — the wire no longer carries a bare citation-id string.
++type wireCitation struct {
++	ChunkID string `json:"chunk_id"`
++}
++
++// chunkIDs narrows a claim's citation objects to their bare chunk ids, for callers that only ever
++// needed the id (this unit's own property is about WHICH id was attached, never about doc_id/section/store).
++func chunkIDs(cites []wireCitation) []string {
++	out := make([]string, len(cites))
++	for i, c := range cites {
++		out[i] = c.ChunkID
++	}
++	return out
++}
+ 
+ type wireClaim struct {
+-	Text      string   `json:"text"`
+-	Citations []string `json:"citations"`
+-	Class     string   `json:"class"`
++	Text      string         `json:"text"`
++	Citations []wireCitation `json:"citations"`
++	Class     string         `json:"class"`
+ }
+ 
+ func servedTexts(claims map[string]wireClaim) []string {

@@ -63,9 +63,35 @@ xcodebuild -project superConductor.xcodeproj -scheme superConductor -configurati
 The `Citations` shape change (bare string -> object) has a much wider blast radius than B1's clean
 deletion: 14 gate files reference the wire `citations` field. Investigation + prepared diffs for this
 tranche were delegated to a forked subagent running the identical dual-hand protocol as B1 (scratch copy
-outside `gates/`, `gofmt -e`, `git apply --check`, `git status --short gates/` empty throughout). That
-tranche's disposition table and diff filenames are recorded in a follow-up entry to this file once the
-fork reports back — not fabricated here ahead of its actual findings.
+outside `gates/`, `gofmt -e`, `git apply --check`, `git status --short gates/` empty throughout, plus a
+standalone throwaway Go program unmarshaling sample wire- and record-shaped JSON to confirm both decode
+paths behave as intended — the P27 precedent).
+
+**Disposition — 6 of 14 need no change, 8 diffed:**
+
+| File | Disposition | Reason |
+|---|---|---|
+| `gates/artefact-attestation/g_aa_attestation_test.go` | no change | `"citations":[]` feeds a fake MODEL response (`proposedClaim.Citations []string`), never touched by B2 |
+| `gates/artefact-binding/g_ab_binding_test.go` | no change | same as above |
+| `gates/citation-routing/g_cit_citation_routing_test.go` | no change | all hits are about `scripts/citations.sh` (the unrelated census tool), not wire citations |
+| `gates/compute/g_compute_test.go` | no change | `wireComputation` (Compute verb) has no `Citations` field at all — untouched by B2 |
+| `gates/guard-output/g_guard_citation_channel_test.go` | no change | raw `strings.Contains` substring matching on the SSE body, not a typed decode — the marker string still appears inside the new JSON object |
+| `gates/record-wiring/harness_test.go` | no change | `"citations":[...]` there is an opaque forged byte blob for tamper-evidence hashing, never unmarshaled on this side |
+| `gates/attribution-resolve/g_attr_test.go` | **diffed** (`01-attribution-resolve-citation-object.diff`) | local `wireClaim.Citations []string`, indexed `[0]` and `%v`-printed |
+| `gates/grounding-frame-class/g_frc_the_frame_is_a_class_not_a_word_list_test.go` | **diffed** (`02-...`) | same pattern + `containsID`/`strings.Join` helpers |
+| `gates/grounding-projection/g_prj_a_projection_is_not_a_citation_test.go` | **diffed** (`03-...`) | most complex: this file reuses one struct for BOTH the SSE wire (now B2-shaped) and the RECORDED envelope body (still `grounding.Claim`-shaped `[]string` — `AssembleAnswer` marshals that directly and B2 never touched it). Split into `wireClaim` (new object shape) and a new `recordedClaim` (unchanged `[]string`) so the record-side assertion is not silently defanged by reusing the wrong type. Spot-checked and confirmed correct. |
+| `gates/grounding-veto-coverage/g_vcv_the_veto_governs_every_served_citation_test.go` | **diffed** (`04-...`) | `for _, id := range c.Citations { fixtureChunks[id] }` map-lookup loop + helpers |
+| `gates/L1.3/g13_live_serving_test.go` | **diffed** (`05-...`) | `//go:build livegate` (real-hardware unit) — only ever `len(Citations)==0`, trivial type-only fix |
+| `gates/provenance-class-closure/g_pcc_the_class_set_is_closed_by_the_product_test.go` | **diffed** (`06-...`) | same map-lookup-loop pattern; its separate `recordedClaimClassesOf` path only reads `Class`, confirmed untouched |
+| `gates/verb-injection/g_inj_verb_test.go` | **diffed** (`07-...`) | local `citesID` helper did `cit == id`, now `cit.ChunkID == id` |
+| `gates/verbs-substance/g_verbs_substance_test.go` | **diffed** (`08-...`) | only ever `len(Citations)`, trivial type-only fix. Spot-checked and confirmed correct. |
+
+Every diff adds a local `wireCitation{ChunkID string}` mirror type (each file already black-boxes the real
+server independently — none share a Go package with `cmd/scd`) and a `chunkIDs()` narrowing helper where
+needed, then rewires existing assertions/helpers through it. **No assertion was weakened, removed, or
+skipped** in any of the 8. All 8 verified via `git apply --check` against the current tree (re-confirmed
+independently after the fork reported back). `git status --short gates/` empty throughout, before and
+after. **None applied.**
 
 ## Next
 

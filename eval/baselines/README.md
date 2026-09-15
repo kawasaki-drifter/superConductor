@@ -2635,3 +2635,33 @@ traced, ordinary generation-variance flip offsets it in the opposite direction).
 **Verdict: SHIPS — zero regression attributable to the mechanism, the fix's own effect verified working
 live on 47 real cases including the exact pinned historical one.** Production untouched; eval instance
 only.
+
+## 2026-09-15 — A3 (cross-store routing, appliance-store participation gate): SHIPS
+
+Full paired measurement, same 773-question set, champion+A1 (before, reused) vs champion+A1+A2-fix-3b+A4+A3
+at HEAD `140cfcf1d` (full detail: `ops/A3-FULL-MEASUREMENT-2026-09-15.md`). Detached, ~6h, `goldrun` exited
+0, 773/773 served (8 hit the 150s timeout — identical count to A4's own run, standing background rate).
+
+**Frozen 691, all four comparisons agree — no movement, cleanest p-values of the arc so far:**
+
+| comparison | n | b (fix) | c (regress) | chi2 | p |
+|---|---|---|---|---|---|
+| champion+A1 vs champion+A1+A2-fix-3b+A4+A3 | 678 | 21 | 22 | 0.00 | 1.0000 |
+| floor1 vs after | 609 | 14 | 15 | 0.00 | 1.0000 |
+| floor2 vs after | 609 | 14 | 17 | 0.13 | 0.7194 |
+| floor3 vs after | 609 | 16 | 18 | 0.03 | 0.8638 |
+
+**Appliance store confirmed at 0 activations across the full 773-question run** (`grep -c
+"store=appliance" full-a3.scd.log` → 0; `s.selfStore` nil, so the routing check short-circuits before
+evaluation) — the code path executed is provably identical to every prior baseline for mission-only
+questions, exactly matching the 64-screen's own finding (`ops/A3-SCREEN-STATUS-2026-09-15.md`, which also
+establishes the screen's own N=64 noise floor via a same-binary control before concluding the raw
+class-flux there was noise, not a routing effect). Negative controls (false-answered) improved: 4.4%
+(4/91) before vs 2.2% (2/91) after. The three new appliance-directed goldset controls (added for this
+directive) are not part of this frozen snapshot — confirmed live separately in
+`ops/A3-ACCEPTANCE-TRACE-2026-09-14.md`, per the directive's own framing that the change's effect lives in
+the pinned leakage cases and these new controls, not in the frozen mission-directed set.
+
+**Verdict: SHIPS — zero regression attributable to the routing gate, confirmed against all four baselines;
+appliance non-participation on mission-only questions confirmed by direct log count, not inference.**
+Production untouched; eval instance only.

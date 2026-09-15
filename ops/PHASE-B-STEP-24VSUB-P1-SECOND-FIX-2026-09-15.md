@@ -68,16 +68,64 @@ exactly the collapse-rescue's own strict-naming property this session just added
 that no longer exists). That decision belongs to the reviewer, not guessed at here under deadline
 pressure to turn a light green.
 
-## Full gate sweep
+## Full gate sweep — complete
 
-Launched per the directive's own hardened process rule ("'stop for adjudication' requires the FULL gate
-sweep run and recorded, detached if slow") — `CGO_ENABLED=1 go test -tags gate -count=1 -p 1 ./gates/...`,
-detached, full output at `/private/tmp/gates-sweep/full-sweep.log`. Results recorded in this file's own
-follow-up section once complete (this record is being written while the sweep runs, not after, so as not
-to delay reporting the G-ATTR-a finding).
+`CGO_ENABLED=1 go test -tags gate -count=1 -p 1 ./gates/...`, detached (~35 min). Full output:
+`/private/tmp/gates-sweep/full-sweep.log` (772 lines, not committed, regenerable by the command above).
+
+**12 of ~95 packages red.** Only one references a file this session touched:
+
+- **`gates/citation-store` G-CST-a** — a static census requiring every `.Store =` field assignment in
+  `cmd/scd` to use the named constants `storeMission`/`storeAppliance`. Flags `verbs.go:toWireClaims
+  assigns .Store = <non-ident>` (this session's B2 work: `wc.Store = info.Store`), alongside a
+  PRE-EXISTING site (`verbs_prod.go:retrieveFunnel`, dated 2026-08-31). Checked, not assumed: the
+  pre-B2 `toWireClaims` had no `.Store =` field assignment at all (it wrote into a map, a shape this
+  census doesn't match), so the flagged site is new to this session — but it COPIES an already-tagged
+  value (`citationInfo.Store` ← `knowledge.Chunk.Store`, itself set by the pre-existing, named-constant
+  `retrieveFunnel` site) rather than originating a new label, and is behaviourally identical to what it
+  replaced (`omitempty` still drops an untagged/empty value, exactly as the old map-based version did —
+  this gate's own `CONTRACT.md` §3 concern is unaffected). Reads as the same CLASS of census blind spot
+  `24TRIP-P27` already measured on a different census (a real AST-recognition gap, not a behavioural
+  defect). **Not fixed here** — `gates/`-owned disposition (extend the recognized forms, or declare the
+  site excluded with a reason per `CONTRACT.md` §8); not gamed around in `cmd/scd` either, since
+  rewriting working code purely to satisfy a static pattern-matcher is the same anti-pattern this
+  project's culture rejects elsewhere.
+
+**The other 11 red packages reference no file this session touched** (grepped the full log for every
+filename modified this session — zero additional hits beyond `citation-store` above) and were not
+individually root-caused (out of this directive's stated scope: `G-VSUB-b`/`G-ATTR-a`). Named for the
+record, not investigated further: `gates/L2.3` (`TestG_L23k_RoundObservesTheShippedSealFamily`),
+`gates/antipattern` (`TestA03_NoTestOnlyExports` — 20 dead exports, the SAME class `24TRIP-P27` already
+filed as OPEN, likely the same standing backlog grown by a few entries), `gates/attribution-resolve`
+(above), `gates/citation-store` (above), `gates/engine-words-seam` (2 failures) and `gates/
+sealed-exit-seam` (3 failures) — both show a `"database disk image is malformed"` SQLite corruption
+signature under the SAME already-filed `24SPILL-P47`, suggesting one shared pre-existing cause, not two
+— `gates/record-fault-truth` (`TestGRFTc2_AClientHangupMustNotRefuseTheOperatorsSurfaces`), `gates/
+remote-host` (`TestGRHg_EverySeamAShippedCommandSpawnsIsInsideTheCensus`), `gates/scan-destination` (3
+failures).
+
+## An incident during this step, recorded rather than glossed
+
+Attempted a normal `git commit` (the `OPEN-FINDINGS.md` update above) WHILE the full gate sweep was still
+running in the background. `gates/D0`'s own mutant-application machinery
+(`scripts/mutants.sh --apply-all gates/D0`) runs a commit→test→reset cycle **on the real repository** for
+every mutant it applies — my commit landed mid-cycle, as a child of a `temp-mutant` commit, and the
+runner's own subsequent `git reset` back to the last real commit orphaned it. **No repository damage**:
+`git reflog` shows clean, paired `commit: temp-mutant ...` / `reset: moving to f6a3776ac...` entries
+throughout, HEAD settled correctly at `f6a3776ac` once the sweep finished, and `git log`/`git status` were
+verified clean before touching git again. The lost commit's content (the `OPEN-FINDINGS.md` edit) was
+simply redone once the sweep completed and no gate process was running. This is exactly the concurrency
+hazard `Justfile`'s own comments already document for the gate suite's internal use of `-p 1` ("the exam is
+not thread-safe with itself... several gate packages git clone... running them concurrently produced
+`.git/index.lock exists`") — extended here to cover an EXTERNAL git operation racing the sweep, not just
+two gate packages racing each other. Noted for anyone running a detached full sweep in the future: don't
+run `git commit` (or anything else touching `.git`) until the sweep's own process has exited.
 
 ## Next
 
 Stopped here, per the directive's own sequencing: the 64-screen and 691+82 paired run are gated on "both
-green together," which is not currently achievable from this session's own side. Awaiting reviewer
-direction on `gates/attribution-resolve` before proceeding further.
+green together," which is not currently achievable from this session's own side — `gates/
+attribution-resolve` needs the reviewer's own decision (retire the stale G-ATTR-a arm, or re-wire
+`SC_GATE_ATTRIBUTE_REPLY` against the post-`W1` architecture). `gates/citation-store`'s census finding is
+also reviewer-owned disposition, lower urgency (a static-analysis gap, not a live defect). Awaiting
+direction before proceeding to the 64-screen / paired run.

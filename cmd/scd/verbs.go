@@ -158,6 +158,10 @@ type wireAnswer struct {
 	Class    string       `json:"class"`
 	Producer wireProducer `json:"producer"`
 	Claims   []wireClaim  `json:"claims"`
+	// RefusedClaims / Refusal — Phase B / B3's partiality declaration + deliberate refusal notice.
+	// See partiality() for what each means and why the refused text itself never crosses this field.
+	RefusedClaims int  `json:"refused_claims"`
+	Refusal       bool `json:"refusal"`
 }
 
 type wireReport struct {
@@ -165,6 +169,36 @@ type wireReport struct {
 	Class    string       `json:"class"`
 	Producer wireProducer `json:"producer"`
 	Lines    []wireClaim  `json:"lines"`
+	// RefusedClaims / Refusal — the report-side sibling of wireAnswer's own fields; see partiality().
+	RefusedClaims int  `json:"refused_claims"`
+	Refusal       bool `json:"refusal"`
+}
+
+// partiality is Phase B / B3 (ops/CAMPAIGN-2026-09-10.md): "partiality declaration (refused-claim COUNT,
+// never text)" plus "deliberate refusal notice for empty/fully-refused answers."
+//
+// refused is how many of the served claims/lines are class=ungrounded — a COUNT, never their text. The
+// refused draft's own words never reach this field (they never reach ANY field but Text on the claim that
+// carries them, and B1 already keeps everything upstream of the veto off the wire entirely) — this is
+// strictly a number an operator can act on ("3 of 7 claims did not ground") without the appliance
+// re-disclosing content it withheld from consideration.
+//
+// allRefused is true iff EVERY served claim/line is ungrounded (and there is at least one — an empty
+// slice is a different, upstream-only shape AssembleAnswer/AssembleReport do not produce). This is the
+// "deliberate refusal notice" that closes the andrew-bolton silence (A4, ops/CAMPAIGN-2026-09-10.md): an
+// empty draft, refused after one bounded retry, synthesizes into exactly one class=ungrounded claim
+// (emptyDraftRefusalText, draftOrRefuseEmptyDraft above) — which this rule catches automatically, with no
+// separate plumbing from refusedEmptyDraft needed, because the SAME structural fact (100% of what was
+// served is ungrounded) is true of both "the model drafted nothing, twice" and "the model drafted claims
+// that all failed to ground." An operator sees ONE terminal-level flag either way, rather than having to
+// infer "nothing was really answered" from an all-ungrounded-looking claims array.
+func partiality(claims []wireClaim) (refused int, allRefused bool) {
+	for _, c := range claims {
+		if c.Class == string(envelope.Ungrounded) {
+			refused++
+		}
+	}
+	return refused, len(claims) > 0 && refused == len(claims)
 }
 
 // recordFunc appends one envelope to the append-only record (OPEN-FINDINGS 24REC-P4). It is
@@ -380,11 +414,15 @@ func (e *verbEngine) streamAnswer(w http.ResponseWriter, r *http.Request, questi
 	}
 
 	// The one authoritative envelope. Provenance (class, producer, citations) lives ONLY here.
+	wireClaims := toWireClaims(ans.Claims, citationInfoByChunkID(admitted))
+	refused, allRefused := partiality(wireClaims)
 	sw.event("result", wireAnswer{
-		Kind:     string(ans.Envelope.Kind),
-		Class:    string(ans.Envelope.Class),
-		Producer: wireProducer(ans.Envelope.Producer),
-		Claims:   toWireClaims(ans.Claims, citationInfoByChunkID(admitted)),
+		Kind:          string(ans.Envelope.Kind),
+		Class:         string(ans.Envelope.Class),
+		Producer:      wireProducer(ans.Envelope.Producer),
+		Claims:        wireClaims,
+		RefusedClaims: refused,
+		Refusal:       allRefused,
 	})
 }
 
@@ -466,11 +504,15 @@ func (e *verbEngine) streamReport(w http.ResponseWriter, r *http.Request, reques
 		return
 	}
 
+	wireLines := toWireClaims(rep.Lines, citationInfoByChunkID(admitted))
+	refused, allRefused := partiality(wireLines)
 	sw.event("result", wireReport{
-		Kind:     string(rep.Envelope.Kind),
-		Class:    string(rep.Envelope.Class),
-		Producer: wireProducer(rep.Envelope.Producer),
-		Lines:    toWireClaims(rep.Lines, citationInfoByChunkID(admitted)),
+		Kind:          string(rep.Envelope.Kind),
+		Class:         string(rep.Envelope.Class),
+		Producer:      wireProducer(rep.Envelope.Producer),
+		Lines:         wireLines,
+		RefusedClaims: refused,
+		Refusal:       allRefused,
 	})
 }
 

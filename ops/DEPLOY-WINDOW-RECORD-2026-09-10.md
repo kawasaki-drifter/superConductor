@@ -413,3 +413,30 @@ INTERIM DEPLOY WINDOW (2026-09-15, reopened): COMPLETE. Phase A on
    text is draft, only class+citation is an answer. STOP PROCEDURE
    AMENDED in DEPLOY-RUNSHEET.md: quit the GUI app; bootout alone
    leaves it resident (observed Sep 10 + Sep 15).
+ADJUDICATION (Phase B): B1 ACCEPTED — token path deleted, pinned
+   test green, the campaign's oldest ticket closed on the wire.
+   B3 partiality + refusal notice ACCEPTED (A4 silence closes
+   structurally via refused==len(claims)); consistency-check
+   deferral ACCEPTED with reason — it changes served claim count
+   and must run pre-screen (24REDACT-P2), exactly the
+   correct-idea/unvalidated-implementation shape this project stops
+   by rule; requeued as its own measured pass. B6 ACCEPTED on the
+   work-record (server+app, exclusions pinned).
+   B4 measurement ACCEPTED and notable: the p=0.0009 false alarm
+   was goldrun's own wire decoder choking on the B2 citation-object
+   shape (25/55 mis-scored empty), found+fixed+re-run to b=2 c=1
+   p=1.0 — LESSON: a wire-shape change's blast radius is every
+   consumer, not just gates/; the eval harness is a consumer.
+   Latency honest: first-progress-event <0.7s vs 12-52s old
+   first-token; first-verified-claim unchanged (old streaming was
+   never live-per-token — B1 removed an illusion, not a speedup).
+   *** B2 NOT RATIFIED — BLOCKED ON A PRE-EXISTING RED ***
+   gates/verbs-substance G-VSUB-b fails at HEAD with ALL gate diffs
+   reverted: the fixture's must-ground measured claim grounds to
+   nothing (4/4 ungrounded). Reviewer applied then FULLY REVERTED
+   the 10 prepared gate diffs (they were correct shape-migrations
+   but cannot land on a red that isn't theirs). Ticket 24VSUB-P1
+   HIGH: the gate went dark during Phase B (couldn't compile vs new
+   wire shape) and a grounding regression slipped the window.
+   Builder to root-cause the ground-to-nothing BEFORE gate diffs
+   reapply. B2 wire code itself is unadjudicated pending this.

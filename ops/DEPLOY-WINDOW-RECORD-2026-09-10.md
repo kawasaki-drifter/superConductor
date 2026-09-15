@@ -440,3 +440,25 @@ ADJUDICATION (Phase B): B1 ACCEPTED — token path deleted, pinned
    wire shape) and a grounding regression slipped the window.
    Builder to root-cause the ground-to-nothing BEFORE gate diffs
    reapply. B2 wire code itself is unadjudicated pending this.
+ADJUDICATION (24VSUB-P1): determination ACCEPTED (A2-era; gate dark
+   by default; descends from reviewer's A2 constraint (b) fallback
+   — the engineering let a Tier-1 lexical filter annihilate the
+   pool). Honest two-attempt record credited. FIX REJECTED AS
+   LANDED: it regresses gates/attribution-resolve G-ATTR-a — an
+   echoed attribution reply (no id named, every id mentioned) now
+   gets cited ids[0] measured: citation by RETRIEVAL ORDER, the
+   24ATTR defect reintroduced. Verified by stash (fails pre-diff).
+   24VSUB-P1 REOPENED with constraint: the collapse-rescue must use
+   the strict attribution resolver's NAMING test (a chunk is
+   self-named only per attributePrompt's grammar), never mention-
+   matching; a rescue that cites on echo manufactures citations.
+   PRINCIPLE CODIFIED: Tier-1 filters narrow, never annihilate —
+   only the verifier may refuse everything; and no pre-verifier
+   path may SELECT a citation the model did not name.
+   PROCESS HARDENED: "stop for adjudication" requires the FULL gate
+   sweep run and recorded (detached if slow) — touched-gates-only
+   is how this fix broke a sibling on its own path unnoticed.
+   Gate diffs LANDED under reviewer hand (9/10 green; G-ATTR-a
+   red is the fix's, left loud, not the diffs'). B2 ratifies on
+   shape; PHASE B stays OPEN until VSUB-P1 closes gates-green.
+   B5 waits.

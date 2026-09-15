@@ -108,16 +108,40 @@ type wireProducer struct {
 	Attestation   string `json:"attestation,omitempty"`
 }
 
+// wireCitation is Phase B / B2's citation OBJECT (ops/CAMPAIGN-2026-09-10.md: "citation objects
+// {chunk_id, doc_id, section, store} resolved server-side"). It replaces the bare id string PLUS the
+// separate CitationStores side-map wireClaim used to carry: the app used to have to keep two arrays in
+// lockstep and had no doc_id/section at all — resolving every field server-side, from the SAME admitted
+// set backingOf/citationInfoByChunkID already reads, means the app never guesses a citation's provenance
+// from an opaque id.
+type wireCitation struct {
+	ChunkID string `json:"chunk_id"`
+	DocID   string `json:"doc_id,omitempty"`
+	// Section is the best-available heading path for this chunk, recovered EXACTLY from what ingest wrote
+	// (sectionOf below) — never re-derived by guesswork, and "" when there is nothing to recover.
+	Section string `json:"section,omitempty"`
+	// SectionGrade is the NEW B2 CONSTRAINT, adjudicated 2026-09-13 (ops/DEPLOY-WINDOW-RECORD-2026-09-10.md):
+	// "section locators must be citation-grade or labeled advisory — retrieval_text heading paths
+	// misattribute across chunk boundaries" (the Pantucci/GCHQ case: a quote attributed to the wrong
+	// speaker because the heading path baked into retrieval_text at ingest had drifted from the chunk it
+	// was prepended to). It is ALWAYS "advisory" when Section is non-empty, and omitted when Section is
+	// empty (nothing to grade). NEVER "citation-grade": ingestion/ingest.py computes heading_path once,
+	// transiently, from whatever heading is currently open in document order, and never persists it
+	// anchored to the exact span it was true for — sectionOf recovers that value byte-for-byte from what
+	// was stored, but recovering it exactly does not make the underlying value any less able to have
+	// drifted. Upgrading to "citation-grade" needs an ingest-time fix that anchors a heading to the span
+	// it actually describes; nothing on this wire claims that has happened.
+	SectionGrade string `json:"section_grade,omitempty"`
+	// Store names which corpus this chunk was retrieved from — "mission" or "appliance" (self-knowledge
+	// corpus arc, step 3; docs/00 §6). "" when the retrieval seam did not tag a store (e.g. a single-store
+	// test), same as CitationStores' own omission rule used to be.
+	Store string `json:"store,omitempty"`
+}
+
 type wireClaim struct {
-	Text      string   `json:"text"`
-	Citations []string `json:"citations"`
-	Class     string   `json:"class"`
-	// CitationStores names which corpus each cited id came from — "mission" or "appliance"
-	// (self-knowledge corpus arc, step 3; docs/00 §6). Keyed by citation id rather than positional
-	// with Citations, so a caller never has to keep two arrays in lockstep to answer "the appliance
-	// says this about itself" vs "your corpus says this" without a second /v1/library lookup. Additive:
-	// an id absent from this map (a store the retrieval seam did not tag) is simply not described here.
-	CitationStores map[string]string `json:"citation_stores,omitempty"`
+	Text      string         `json:"text"`
+	Citations []wireCitation `json:"citations"`
+	Class     string         `json:"class"`
 	// GroundedChildOnly is a provenance fact about THIS claim (parent-child chunking arc, Step 2;
 	// 24ENTAIL-P3/P4): true iff a cited chunk had an enclosing PARENT section that was skipped because it
 	// would have truncated the entailer's window, so the veto reasoned over the child chunk alone. Same
@@ -360,7 +384,7 @@ func (e *verbEngine) streamAnswer(w http.ResponseWriter, r *http.Request, questi
 		Kind:     string(ans.Envelope.Kind),
 		Class:    string(ans.Envelope.Class),
 		Producer: wireProducer(ans.Envelope.Producer),
-		Claims:   toWireClaims(ans.Claims, storesByChunkID(admitted)),
+		Claims:   toWireClaims(ans.Claims, citationInfoByChunkID(admitted)),
 	})
 }
 
@@ -446,7 +470,7 @@ func (e *verbEngine) streamReport(w http.ResponseWriter, r *http.Request, reques
 		Kind:     string(rep.Envelope.Kind),
 		Class:    string(rep.Envelope.Class),
 		Producer: wireProducer(rep.Envelope.Producer),
-		Lines:    toWireClaims(rep.Lines, storesByChunkID(admitted)),
+		Lines:    toWireClaims(rep.Lines, citationInfoByChunkID(admitted)),
 	})
 }
 
@@ -697,14 +721,48 @@ func backingTextOf(c knowledge.Chunk) agent.BackingText {
 	return agent.BackingText{Primary: primary, Fallback: fallback}
 }
 
-// storesByChunkID builds the id -> store map toWireClaims needs (self-knowledge corpus arc, step 3),
-// from the same admitted set backingOf reads. See toWireClaims for why admitted is a complete source.
-func storesByChunkID(admitted []knowledge.Chunk) map[string]string {
-	m := make(map[string]string, len(admitted))
+// sectionOf recovers ingest's heading_path for a chunk EXACTLY, from data already stored — never a fresh
+// guess. ingestion/ingest.py never persists heading_path as its own column: retrieval_text is written once,
+// at ingest, as `heading_path + "\n" + chunk_text` (a plain chunk, an oversized sub-chunk, or — with
+// heading_path folded into a table's own retrieval_prefix first — a table data row); heading_path itself is
+// discarded once that concatenation is written. Every one of those shapes ends the concatenation with the
+// chunk's own exact `text`, so stripping that known suffix (and the one joining newline) off
+// c.RetrievalText recovers heading_path byte-for-byte, without re-parsing markdown or guessing where a
+// heading ends. See wireCitation.SectionGrade for why "recovered exactly" is not the same claim as
+// "citation-grade".
+//
+// Returns "" when there is nothing to recover: RetrievalText is empty or identical to Text (an
+// older-schema row, a defaulted test fixture, or a genuinely heading-less chunk — ingest emits
+// retrieval_text == chunk_text verbatim when heading_path is empty, so this is not a fallback guess, it is
+// the true answer), or the suffix invariant does not hold (a caller must not fabricate a heading path when
+// it cannot recover one honestly).
+func sectionOf(c knowledge.Chunk) string {
+	if c.RetrievalText == "" || c.RetrievalText == c.Text || !strings.HasSuffix(c.RetrievalText, c.Text) {
+		return ""
+	}
+	return strings.TrimSuffix(strings.TrimSuffix(c.RetrievalText, c.Text), "\n")
+}
+
+// citationInfo is one chunk's server-resolved provenance for wireCitation — doc_id, section (+ grade), and
+// store, keyed by chunk id.
+type citationInfo struct {
+	DocID        string
+	Section      string
+	SectionGrade string
+	Store        string
+}
+
+// citationInfoByChunkID builds the id -> citationInfo map toWireClaims needs, from the same admitted set
+// backingOf reads. See toWireClaims for why admitted is a complete source.
+func citationInfoByChunkID(admitted []knowledge.Chunk) map[string]citationInfo {
+	m := make(map[string]citationInfo, len(admitted))
 	for _, c := range admitted {
-		if c.Store != "" {
-			m[c.ID] = c.Store
+		info := citationInfo{DocID: c.DocID, Store: c.Store}
+		if section := sectionOf(c); section != "" {
+			info.Section = section
+			info.SectionGrade = "advisory" // see wireCitation.SectionGrade — never "citation-grade" today
 		}
+		m[c.ID] = info
 	}
 	return m
 }
@@ -712,36 +770,30 @@ func storesByChunkID(admitted []knowledge.Chunk) map[string]string {
 // toWireClaims maps emitted (post-grounding) claims to the app-facing wire shape. Citations is
 // non-nil so an uncited claim serializes `[]`, never `null`.
 //
-// storeByID names which corpus each chunk id was retrieved from (self-knowledge corpus arc, step 3),
-// built by the caller from the SAME admitted set AssembleAnswer/AssembleReport grounded citations
-// against — every citation that survives grounding is, by construction, a member of `known`, and
-// `known`'s members are exactly `admitted`'s ids (cmd/scd/verbs.go's retrieveKnown), so storeByID
-// built from admitted is guaranteed to cover every citation that can reach this function. A nil map
-// is legal (an engine that never tagged Store, e.g. a stray direct caller) — CitationStores is then
-// simply omitted for that claim, never fabricated.
-func toWireClaims(claims []grounding.Claim, storeByID map[string]string) []wireClaim {
+// infoByID names each cited chunk's doc_id/section/store (Phase B / B2), built by the caller from the SAME
+// admitted set AssembleAnswer/AssembleReport grounded citations against — every citation that survives
+// grounding is, by construction, a member of `known`, and `known`'s members are exactly `admitted`'s ids
+// (cmd/scd/verbs.go's retrieveKnown), so infoByID built from admitted is guaranteed to cover every citation
+// that can reach this function. A nil map is legal (an engine that never tagged admitted chunks, e.g. a
+// stray direct caller) — a citation then carries only its chunk_id, never a fabricated doc_id/section/store.
+func toWireClaims(claims []grounding.Claim, infoByID map[string]citationInfo) []wireClaim {
 	out := make([]wireClaim, len(claims))
 	for i, c := range claims {
-		cites := c.Citations
-		if cites == nil {
-			cites = []string{}
-		}
-		var stores map[string]string
-		for _, id := range cites {
-			store, ok := storeByID[id]
-			if !ok {
-				continue
+		cites := make([]wireCitation, len(c.Citations))
+		for j, id := range c.Citations {
+			wc := wireCitation{ChunkID: id}
+			if info, ok := infoByID[id]; ok {
+				wc.DocID = info.DocID
+				wc.Section = info.Section
+				wc.SectionGrade = info.SectionGrade
+				wc.Store = info.Store
 			}
-			if stores == nil {
-				stores = make(map[string]string, len(cites))
-			}
-			stores[id] = store
+			cites[j] = wc
 		}
 		out[i] = wireClaim{
 			Text:              c.Text,
 			Citations:         cites,
 			Class:             string(c.Class),
-			CitationStores:    stores,
 			GroundedChildOnly: c.GroundedChildOnly,
 		}
 	}

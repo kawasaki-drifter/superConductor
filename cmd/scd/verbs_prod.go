@@ -214,8 +214,8 @@ const wideK = 75
 // default per the invariant this ticket names ("mission asks never silently ground in appliance docs") —
 // a question that DOES name an appliance doc's own identity (s.applianceDocIDs, queried once at boot
 // from the store itself) runs the appliance funnel exactly as before, unconditionally alongside the
-// mission funnel; CitationStores (self-knowledge corpus arc, step 3) still discloses which store backs
-// which claim once either funnel is allowed to run.
+// mission funnel; each citation's wireCitation.Store (self-knowledge corpus arc, step 3; Phase B / B2)
+// still discloses which store backs which claim once either funnel is allowed to run.
 func (s *server) queryAwareRetrieve(query string, k int) []knowledge.Chunk {
 	chunks := s.retrieveFunnel(s.store.Load(), query, k, storeMission)
 	if s.selfStore != nil && grounding.QuestionMatchesAnyDocIdentity(query, s.applianceDocIDs) {

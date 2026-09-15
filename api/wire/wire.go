@@ -81,6 +81,26 @@ var routes = []Route{
 		Response: "array of onboard corpus rows carrying provenance (docs/07 §3; source/last_refreshed complete at Phase 4)."},
 	{Method: "GET", Path: "/v1/transparency", Auth: true,
 		Response: "ordered array of envelopes — the record/transparency log (docs/07 §3, §4 shape)."},
+	// /v1/ask and /v1/report — Phase B / wire-v2 (ops/CAMPAIGN-2026-09-10.md B1/B2/B3/B6). Both are
+	// text/event-stream (docs/07 §3), not a single JSON body — Response below names the event sequence.
+	// This entry existing at all, describing the CURRENT shape, is what re-derives Version() on every
+	// future shape change to either verb — the same content-derived discipline this file's own header
+	// names, applied to the two routes Phase B actually changed. (/v1/compute and /v1/provision/* are
+	// registered handlers not yet listed here — a pre-existing gap this commit found but does not
+	// close; out of scope for the wire-v2 emission pass.)
+	{Method: "POST", Path: "/v1/ask", Auth: true,
+		Request: "{question: string}",
+		Response: "text/event-stream: zero or more `stage` ({stage}), `source` (post-attribution " +
+			"admitted chunk: {chunk_id, doc_id, section, section_grade, store, text}), `adjudication` " +
+			"({class, citations, text — text omitted when class=ungrounded}) and one `guard` " +
+			"({screening, flagged, categories}) event, THEN exactly one terminal `result` " +
+			"({kind, class, producer, claims: [{text, citations: [{chunk_id, doc_id, section, " +
+			"section_grade, store}], class, grounded_child_only}], refused_claims, refusal}) — OR, if " +
+			"content-blocked, a `screened` event and nothing else. No `token` event exists (B1: the " +
+			"provisional pre-grounding channel was deleted, not narrowed)."},
+	{Method: "POST", Path: "/v1/report", Auth: true,
+		Request:  "{request: string}",
+		Response: "identical event sequence to /v1/ask, terminal `result` carries `lines` instead of `claims`."},
 }
 
 // canonical marshals the version-independent content (Auth + Routes) deterministically. json.Marshal

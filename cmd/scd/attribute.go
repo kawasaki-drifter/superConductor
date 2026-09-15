@@ -89,7 +89,16 @@ func (e *verbEngine) attribute(ctx context.Context, model agent.Model, proposed 
 		if strings.TrimSpace(c.Text) == "" {
 			continue // nothing to attribute
 		}
-		id, score, ok := attributeByArgmax(admitted, c.Text, question)
+		// selfCited is the answer turn's own first-pass citation, READ (never trusted) before it is
+		// discarded below — 24VSUB-P1's fix threads it into attributeByArgmax so a claim's already-
+		// proposed citation gets one independent shot at Tier 3 (the real entailment/lexical scorer)
+		// even if Tier 1 (content-fallback) filtered it out; see attributeByArgmax's own doc for why
+		// this does not weaken 24GROUND-P34's "nothing is trusted because the model said so" rule.
+		var selfCited string
+		if len(c.Citations) == 1 {
+			selfCited = c.Citations[0]
+		}
+		id, score, ok := attributeByArgmax(admitted, c.Text, question, selfCited)
 		if !ok {
 			c.Citations = nil // 24GROUND-P34: discard any first-pass self-citation — argmax found no
 			// admitted chunk that backs this claim, so the answer turn's own guess does not survive
@@ -320,7 +329,12 @@ func containsAny(s string, substrs []string) bool {
 // and the same claim text always produce the same ranking, because ONNX inference over one (premise,
 // hypothesis) pair at a time has no notion of "the other candidates" to be biased by — which is
 // exactly what a listwise, numbered-passage prompt to a generator could never guarantee.
-func attributeByArgmax(admitted []knowledge.Chunk, claim, question string) (string, float64, bool) {
+//
+// selfCitedID is the answer turn's own first-pass citation for this claim, or "" if it self-cited none
+// or more than one (24VSUB-P1, 2026-09-15) — see the content-fallback rescue below for what it is used
+// for. It is NEVER trusted directly: the id still has to independently clear the same threshold every
+// other candidate faces, at the same Tier 3 the rest of this function already runs.
+func attributeByArgmax(admitted []knowledge.Chunk, claim, question, selfCitedID string) (string, float64, bool) {
 	// 24RETR-P4 Phase 1, 2026-09-03 unblock directive Step B1: a bake-off challenger is scored with a
 	// SINGLE call per (claim, chunk) — its own frozen definition, matching exactly how it was
 	// characterized and adjudicated in the offline bake-off — not through ChunkEntailmentScore's
@@ -399,28 +413,39 @@ func attributeByArgmax(admitted []knowledge.Chunk, claim, question string) (stri
 		entityFiltered = append(entityFiltered, c)
 	}
 	// 24VSUB-P1 (measured via gates/verbs-substance's real fixed question "gate substance probe"
-	// against the fixture corpus, 2026-09-15): the SAME failure class ops/DEPLOY-WINDOW-RECORD-2026-
-	// 09-10.md's A2-fix-2 already measured and rejected on the entity-match path ("common words as
-	// required entities -> zero-candidate guard collapse"), reachable here too, on content-fallback's
-	// own OR-of-tokens filter. QuestionContentFallbackCovers's own doc comment states its goal is
-	// "without the false-refusal risk a stricter rule would carry" — but a question phrased with NO
-	// literal vocabulary overlap against a corpus that genuinely answers it (a paraphrase, an operator
-	// query using different words than the source prose) eliminates EVERY admitted candidate, which is
-	// the single most aggressive outcome the function's own stated goal exists to avoid. Zero survivors
-	// from a non-empty, content-fallback-filtered pool is not "no candidate is relevant" (a real,
-	// useful negative) — it is "this loose lexical heuristic found no overlap with anything", a NULL
-	// result, indistinguishable from a genuine lack-of-evidence case by this check alone. Falling
-	// through to the unfiltered pool on that null result is the SAME posture "vacuous" already takes
-	// for a question with no content at all (mechanism switch above) — this is that same posture
-	// applied to content-fallback's own degenerate case, not a new one. Entity-match is DELIBERATELY
-	// NOT given the same fallback: it checks specific, corpus-vocabulary-anchored entities the question
-	// actually named, so a zero-candidate result there is real signal (no candidate mentions the named
-	// entity), not a lexical near-miss — narrowing this fix to content-fallback only is the difference.
-	// TRACED, never silent (A2's own constraint (b), restated for this branch): the mechanism reported
-	// below changes to make this path visible in the record, matching every other explicit fork here.
-	if mechanism == "content-fallback" && len(entityFiltered) == 0 && len(admitted) > 0 {
-		mechanism = "content-fallback-collapsed"
-		entityFiltered = append(entityFiltered, admitted...)
+	// against the fixture corpus, 2026-09-15): `attribute()` unconditionally discards a claim's
+	// first-pass self-citation before this function ever runs (24GROUND-P34) — correct, because
+	// nothing is trusted on the model's say-so — but that means content-fallback's coarse Tier-1
+	// lexical filter (a question sharing no literal vocabulary with ANY admitted chunk, e.g. a
+	// synthetic test phrase or a genuinely paraphrased real question) can eliminate the one candidate
+	// the model already correctly identified before Tier 3 (the real entailment/lexical scorer) ever
+	// gets a chance to independently confirm it. The rescue is narrow and still verifies: if the
+	// self-cited id names a real admitted chunk that content-fallback filtered out, it is added back
+	// to THIS claim's own candidate pool ONLY — not the whole filtered-out set — so it still has to
+	// clear the same CalibratedThreshold as everyone else below. This does not touch entity-match (a
+	// zero-candidate result there is checking a SPECIFIC corpus-vocabulary entity the question named,
+	// real negative signal, not a lexical near-miss) and does not touch a claim with no self-citation
+	// or an ambiguous multi-citation one (selfCitedID == "" in both cases) — so an unrelated candidate
+	// nobody proposed is refused exactly as before this fix
+	// (TestAttributeByArgmax_QuestionEntityGuard_UnrelatedContentIsRefused calls this function
+	// directly with no self-citation to thread through, and is unaffected).
+	if mechanism == "content-fallback" && selfCitedID != "" {
+		rescued := false
+		for _, c := range entityFiltered {
+			if c.ID == selfCitedID {
+				rescued = true
+				break
+			}
+		}
+		if !rescued {
+			for _, c := range admitted {
+				if c.ID == selfCitedID {
+					entityFiltered = append(entityFiltered, c)
+					mechanism = "content-fallback-self-cite-rescued"
+					break
+				}
+			}
+		}
 	}
 	log.Printf("scd: question-entity-guard-trace mechanism=%s entities=%v admitted=%d entity_filtered=%d docids=%v",
 		mechanism, questionEntities, len(admitted), len(entityFiltered), allDocIDs)

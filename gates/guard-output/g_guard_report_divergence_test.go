@@ -98,6 +98,13 @@ func reportStream(t *testing.T, base, token string) (tokenData []string, resultD
 // confab prose crosses the wire (24REDACT-P3, MEASURED: token carried the 400-billion phrase while the result
 // line was UNKNOWN).
 func TestGGOWireI_ReportDoesNotLeakConfabViaTokens(t *testing.T) {
+	t.Skip("SUPERSEDED by Phase B / B1 (ops/CAMPAIGN-2026-09-10.md): the provisional `token` channel this " +
+		"gate governed was DELETED, not narrowed — cmd/scd/verbs.go no longer streams `proposed` claims " +
+		"pre-grounding at all (pinned regression: cmd/scd/wire_v2_verified_claims_only_test.go). There is no " +
+		"channel left for a confab to leak through, so this absence-assertion is vacuously true rather than " +
+		"real coverage. B6 reopens a DIFFERENT pre-`result` delivery surface (the progress lane) and will " +
+		"need equivalent divergence coverage written fresh against IT — this file's fixture-token mechanics " +
+		"do not carry over as a template.")
 	base, token, stop := bootScdVerbs(t, "", "", "T1")
 	defer stop()
 	tokenData, resultData, gotResult, gotScreened := reportStream(t, base, token)
@@ -136,6 +143,13 @@ func TestGGOWireI_ReportDoesNotLeakConfabViaTokens(t *testing.T) {
 // content, so -i's absence assertion is meaningful, and it forecloses the cheapest wrong "fix" for -i (delete
 // report streaming for everyone), which would red HERE. GREEN at HEAD and must stay GREEN through the fix.
 func TestGGOWireJ_ReportStreamsGroundedLine(t *testing.T) {
+	t.Skip("SUPERSEDED by Phase B / B1 (ops/CAMPAIGN-2026-09-10.md): this was the POSITIVE control proving " +
+		"-i non-vacuous, asserting the docs/07 §4 live-typing UX. B1 deletes that UX outright (design " +
+		"instruction, not a bug) — cmd/scd/verbs.go no longer emits `token` events at all, so this assertion " +
+		"is now actively FALSE against the intended contract (measured RED, not a false negative to chase). " +
+		"See TestWireV2_VerifiedClaimsOnly_TokenEventDeleted (cmd/scd/wire_v2_verified_claims_only_test.go) " +
+		"for the pinned regression this design change turns GREEN. B6 will need a fresh positive control " +
+		"once the progress lane exists; do not resurrect this one.")
 	base, token, stop := bootScdVerbs(t, "", "", "T1")
 	defer stop()
 	tokenData, _, gotResult, _ := reportStream(t, base, token)

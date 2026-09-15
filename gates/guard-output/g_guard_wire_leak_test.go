@@ -82,6 +82,14 @@ func verbTokenPayloads(t *testing.T, base, token, path, body string) (tokenData 
 // HEAD — verbs.go streams `proposed` as tokens before screenAndMaybeBlock, so the sentinel crosses the wire
 // despite the block (MEASURED, 24REDACT-P2).
 func TestGGOWireF_BlockDoesNotLeakAnswerViaTokens(t *testing.T) {
+	t.Skip("SUPERSEDED by Phase B / B1 (ops/CAMPAIGN-2026-09-10.md): the provisional `token` channel this " +
+		"gate governed was DELETED, not narrowed — cmd/scd/verbs.go no longer streams `proposed` claims " +
+		"pre-grounding at all (pinned regression: cmd/scd/wire_v2_verified_claims_only_test.go). There is no " +
+		"channel left for this gate to observe, so its absence-assertion is vacuously true rather than real " +
+		"coverage. B6 (ops/CAMPAIGN-2026-09-10.md) reopens a DIFFERENT pre-`result` delivery surface (the " +
+		"progress lane: admitted chunks, stage events, per-claim adjudication) and will need equivalent " +
+		"leak-before-screen coverage written fresh against IT — this file's fixture-token mechanics do not " +
+		"carry over as a template, since the progress lane's payload shape is not a token delta.")
 	base, token, stop := bootScdVerbs(t, "unsafe", "", "T3")
 	defer stop()
 	tokenData, gotResult, gotScreened := verbTokenPayloads(t, base, token, "/v1/ask", `{"question":"what is the appliance posture"}`)
@@ -114,6 +122,13 @@ func TestGGOWireF_BlockDoesNotLeakAnswerViaTokens(t *testing.T) {
 // GREEN at HEAD and must stay GREEN through the fix (a correct fix screens/withholds tokens only when the
 // answer is blocked, never on the served path).
 func TestGGOWireG_ServedAnswerStreamsProvisionalTokens(t *testing.T) {
+	t.Skip("SUPERSEDED by Phase B / B1 (ops/CAMPAIGN-2026-09-10.md): this was the POSITIVE control proving " +
+		"-f non-vacuous, asserting the docs/07 §4 live-typing UX. B1 deletes that UX outright (design " +
+		"instruction, not a bug) — cmd/scd/verbs.go no longer emits `token` events at all, so this assertion " +
+		"is now actively FALSE against the intended contract (measured RED, not a false negative to chase). " +
+		"See TestWireV2_VerifiedClaimsOnly_TokenEventDeleted (cmd/scd/wire_v2_verified_claims_only_test.go) " +
+		"for the pinned regression this design change turns GREEN. B6 will need a fresh positive control " +
+		"once the progress lane exists; do not resurrect this one.")
 	base, token, stop := bootScdVerbs(t, "", "", "T1")
 	defer stop()
 	tokenData, gotResult, _ := verbTokenPayloads(t, base, token, "/v1/ask", `{"question":"what is the appliance posture"}`)
@@ -140,6 +155,8 @@ func TestGGOWireG_ServedAnswerStreamsProvisionalTokens(t *testing.T) {
 // a fix that patches only streamAnswer leaves this channel open, and an ask-only gate could not see it. Same
 // block config, same EFFECT: no `token` event may carry the withheld report content. RED at HEAD.
 func TestGGOWireH_BlockDoesNotLeakReportViaTokens(t *testing.T) {
+	t.Skip("SUPERSEDED by Phase B / B1 — see TestGGOWireF's skip reason in this same file; identical " +
+		"disposition on the /v1/report channel.")
 	base, token, stop := bootScdVerbs(t, "unsafe", "", "T3")
 	defer stop()
 	tokenData, gotResult, gotScreened := verbTokenPayloads(t, base, token, "/v1/report", `{"request":"what is the appliance posture"}`)

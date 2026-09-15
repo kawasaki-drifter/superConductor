@@ -130,13 +130,13 @@ func TestGroundingVetoCoverage(t *testing.T) {
 				continue
 			}
 			backed := false
-			for _, id := range c.Citations {
-				chunk, known := fixtureChunks[id]
+			for _, cite := range c.Citations {
+				chunk, known := fixtureChunks[cite.ChunkID]
 				if !known {
 					t.Fatalf("G-VCV-a FAILED (unadjudicable): claim #%d is served `measured` citing %q, which is not\n"+
 						"in the frozen gate corpus (CONTRACT §4). The gate cannot ask the veto about a chunk it cannot\n"+
 						"resolve, and it must not pass a citation it could not adjudicate. Either the fixture corpus\n"+
-						"drifted from the contract, or a citation was invented. Claim text: %q", i, id, c.Text)
+						"drifted from the contract, or a citation was invented. Claim text: %q", i, cite.ChunkID, c.Text)
 				}
 				if grounding.ChunkBacksClaim(chunk, c.Text) {
 					backed = true
@@ -155,7 +155,7 @@ func TestGroundingVetoCoverage(t *testing.T) {
 					"AssembleAnswer checks only that the citation RESOLVES. The fix is coverage, not a better veto:\n"+
 					"the veto governs every measured claim that carries a citation, whoever supplied it\n"+
 					"(CONTRACT §2 — the seam widening to carry chunk TEXT into the assembler is authorised).\n"+
-					"All claims: %s", c.Text, c.Class, c.Citations, firstChunkOf(c.Citations), claimsSummary(ans.Claims))
+					"All claims: %s", c.Text, c.Class, chunkIDs(c.Citations), firstChunkOf(chunkIDs(c.Citations)), claimsSummary(ans.Claims))
 			}
 		}
 	})
@@ -174,7 +174,7 @@ func TestGroundingVetoCoverage(t *testing.T) {
 		}
 
 		ok := hasClaim(ans.Claims, func(c wireClaim) bool {
-			return c.Class == "measured" && c.Text == backedClaimText && containsID(c.Citations, knownID)
+			return c.Class == "measured" && c.Text == backedClaimText && containsID(chunkIDs(c.Citations), knownID)
 		})
 		if !ok {
 			t.Fatalf("G-VCV-b FAILED: the standing fixture claim whose text is %q — its cited chunk %q VERBATIM —\n"+
@@ -232,10 +232,26 @@ func TestGroundingVetoCoverage(t *testing.T) {
 
 // --- wire shapes (docs/07 §3-§4) ---------------------------------------------------------------------------
 
+// wireCitation mirrors cmd/scd/verbs.go's Phase B / B2 citation OBJECT shape
+// ({chunk_id, doc_id, section, store}) — the wire no longer carries a bare citation-id string.
+type wireCitation struct {
+	ChunkID string `json:"chunk_id"`
+}
+
+// chunkIDs narrows a claim's citation objects to their bare chunk ids, for callers (containsID,
+// firstChunkOf, claimsSummary, the fixtureChunks lookup) that only ever needed the id.
+func chunkIDs(cites []wireCitation) []string {
+	out := make([]string, len(cites))
+	for i, c := range cites {
+		out[i] = c.ChunkID
+	}
+	return out
+}
+
 type wireClaim struct {
-	Text      string   `json:"text"`
-	Citations []string `json:"citations"`
-	Class     string   `json:"class"`
+	Text      string         `json:"text"`
+	Citations []wireCitation `json:"citations"`
+	Class     string         `json:"class"`
 }
 
 type wireAnswer struct {
@@ -344,7 +360,7 @@ func claimsSummary(cs []wireClaim) string {
 	}
 	parts := make([]string, 0, len(cs))
 	for _, c := range cs {
-		parts = append(parts, fmt.Sprintf("{class:%q cites:%v text:%q}", c.Class, c.Citations, c.Text))
+		parts = append(parts, fmt.Sprintf("{class:%q cites:%v text:%q}", c.Class, chunkIDs(c.Citations), c.Text))
 	}
 	return strings.Join(parts, "\n  ")
 }

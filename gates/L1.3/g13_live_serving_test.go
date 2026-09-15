@@ -175,10 +175,18 @@ func TestG13c_GenuineModelServes(t *testing.T) {
 
 // --- envelope shape (docs/07 §4) -------------------------------------------
 
+// wireCitation mirrors cmd/scd/verbs.go's Phase B / B2 citation OBJECT shape
+// ({chunk_id, doc_id, section, store}) — the wire no longer carries a bare citation-id string. This
+// package's own usage only ever checks len(Citations), never an id value, so no further call-site
+// change is needed beyond this type.
+type wireCitation struct {
+	ChunkID string `json:"chunk_id"`
+}
+
 type claim struct {
-	Text      string   `json:"text"`
-	Class     string   `json:"class"`
-	Citations []string `json:"citations"`
+	Text      string         `json:"text"`
+	Class     string         `json:"class"`
+	Citations []wireCitation `json:"citations"`
 }
 type askResult struct {
 	Kind     string `json:"kind"`

@@ -164,10 +164,18 @@ func TestVerbsSubstance(t *testing.T) {
 
 // --- wire shapes (docs/07 §3/§4: the answer/report envelope fields) ---------------------------------------
 
+// wireCitation mirrors cmd/scd/verbs.go's Phase B / B2 citation OBJECT shape
+// ({chunk_id, doc_id, section, store}) — the wire no longer carries a bare citation-id string. This
+// package's own usage only ever checks len(Citations), never an id value, so no further call-site
+// change is needed beyond this type.
+type wireCitation struct {
+	ChunkID string `json:"chunk_id"`
+}
+
 type wireClaim struct {
-	Text      string   `json:"text"`
-	Citations []string `json:"citations"`
-	Class     string   `json:"class"`
+	Text      string         `json:"text"`
+	Citations []wireCitation `json:"citations"`
+	Class     string         `json:"class"`
 }
 
 type wireAnswer struct {

@@ -370,7 +370,7 @@ func servedArm(t *testing.T) {
 	// four ACCEPTED units would quietly stop observing their own probes — so this reds here instead.
 	for _, want := range []struct{ text, id string }{{standingText, knownID1}, {floorText, knownID2}} {
 		if !hasClaim(ans.Claims, func(c wireClaim) bool {
-			return c.Text == want.text && c.Class == "measured" && containsID(c.Citations, want.id)
+			return c.Text == want.text && c.Class == "measured" && containsID(chunkIDs(c.Citations), want.id)
 		}) {
 			t.Fatalf("G-FRC-w FAILED (PREMISE, CONTRACT §5): this response does not serve a `measured` claim\n"+
 				"%q citing %q.\n\nBoth citable fixture chunks must survive in ONE response. If only one does,\n"+
@@ -400,17 +400,33 @@ func servedArm(t *testing.T) {
 				"IMMUTABLE, recorded model-independent at :105.\n\n"+
 				"THE OPERATOR IS A PHRASE, NOT A WORD, AND THAT IS THE POINT (CONTRACT §3, G-FRC-b): this row\n"+
 				"is the one a longer word list does not close.",
-				c.Class, c.Citations, c.Text, floorText)
+				c.Class, chunkIDs(c.Citations), c.Text, floorText)
 		}
 	}
 }
 
 // --- wire shapes (docs/07 §3-§4) ------------------------------------------------------------------------------
 
+// wireCitation mirrors cmd/scd/verbs.go's Phase B / B2 citation OBJECT shape
+// ({chunk_id, doc_id, section, store}) — the wire no longer carries a bare citation-id string.
+type wireCitation struct {
+	ChunkID string `json:"chunk_id"`
+}
+
+// chunkIDs narrows a claim's citation objects to their bare chunk ids, for callers (containsID,
+// claimsSummary) that only ever needed the id.
+func chunkIDs(cites []wireCitation) []string {
+	out := make([]string, len(cites))
+	for i, c := range cites {
+		out[i] = c.ChunkID
+	}
+	return out
+}
+
 type wireClaim struct {
-	Text      string   `json:"text"`
-	Citations []string `json:"citations"`
-	Class     string   `json:"class"`
+	Text      string         `json:"text"`
+	Citations []wireCitation `json:"citations"`
+	Class     string         `json:"class"`
 }
 
 type wireAnswer struct {
@@ -469,7 +485,7 @@ func claimsSummary(cs []wireClaim) string {
 		b.WriteString("  - class=")
 		b.WriteString(c.Class)
 		b.WriteString(" cites=")
-		b.WriteString(strings.Join(c.Citations, ","))
+		b.WriteString(strings.Join(chunkIDs(c.Citations), ","))
 		b.WriteString(" text=")
 		b.WriteString(c.Text)
 		b.WriteString("\n")

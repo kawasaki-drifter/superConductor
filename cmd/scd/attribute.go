@@ -398,6 +398,30 @@ func attributeByArgmax(admitted []knowledge.Chunk, claim, question string) (stri
 		}
 		entityFiltered = append(entityFiltered, c)
 	}
+	// 24VSUB-P1 (measured via gates/verbs-substance's real fixed question "gate substance probe"
+	// against the fixture corpus, 2026-09-15): the SAME failure class ops/DEPLOY-WINDOW-RECORD-2026-
+	// 09-10.md's A2-fix-2 already measured and rejected on the entity-match path ("common words as
+	// required entities -> zero-candidate guard collapse"), reachable here too, on content-fallback's
+	// own OR-of-tokens filter. QuestionContentFallbackCovers's own doc comment states its goal is
+	// "without the false-refusal risk a stricter rule would carry" — but a question phrased with NO
+	// literal vocabulary overlap against a corpus that genuinely answers it (a paraphrase, an operator
+	// query using different words than the source prose) eliminates EVERY admitted candidate, which is
+	// the single most aggressive outcome the function's own stated goal exists to avoid. Zero survivors
+	// from a non-empty, content-fallback-filtered pool is not "no candidate is relevant" (a real,
+	// useful negative) — it is "this loose lexical heuristic found no overlap with anything", a NULL
+	// result, indistinguishable from a genuine lack-of-evidence case by this check alone. Falling
+	// through to the unfiltered pool on that null result is the SAME posture "vacuous" already takes
+	// for a question with no content at all (mechanism switch above) — this is that same posture
+	// applied to content-fallback's own degenerate case, not a new one. Entity-match is DELIBERATELY
+	// NOT given the same fallback: it checks specific, corpus-vocabulary-anchored entities the question
+	// actually named, so a zero-candidate result there is real signal (no candidate mentions the named
+	// entity), not a lexical near-miss — narrowing this fix to content-fallback only is the difference.
+	// TRACED, never silent (A2's own constraint (b), restated for this branch): the mechanism reported
+	// below changes to make this path visible in the record, matching every other explicit fork here.
+	if mechanism == "content-fallback" && len(entityFiltered) == 0 && len(admitted) > 0 {
+		mechanism = "content-fallback-collapsed"
+		entityFiltered = append(entityFiltered, admitted...)
+	}
 	log.Printf("scd: question-entity-guard-trace mechanism=%s entities=%v admitted=%d entity_filtered=%d docids=%v",
 		mechanism, questionEntities, len(admitted), len(entityFiltered), allDocIDs)
 	// TIER 2 (section-scope affinity), Phase 3 STEP 1 — behind its own challenger env var, single-

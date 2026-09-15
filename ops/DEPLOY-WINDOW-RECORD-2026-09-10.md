@@ -383,3 +383,17 @@ ADJUDICATION (A3 + PHASE A CLOSE): A3 SHIPS RATIFIED — four
    discriminator, corpus-scale census, screening-before-full-run,
    same-binary control. Named residual carried: name-level entity
    identity (Bolton ticket). Phase B licensed.
+INTERIM DEPLOY WINDOW (2026-09-15): ABORTED CLEAN at build
+   verification — live box never touched, zero stops, zero writes.
+   Root cause: Xcode/toolchain drift since Sep 9 builds the scdHost
+   Swift stub universal (x86_64+arm64); go build's clobber
+   protection refuses to overwrite a fat Mach-O ("exists and is
+   not an object file") in build-scd-app.sh's overwrite step.
+   TICKET 24BUILD-P1: rm -f "$exec_path" before build-go.sh in
+   scripts/xcode/build-scd-app.sh (builder-land; windows do not
+   patch build systems). PROCESS GAP NAMED: "build clean" claims
+   since Sep 9 were go-build clean only — the Release app
+   packaging went unexercised a full phase while the toolchain
+   drifted under it. xcodebuild Release joins the phase-boundary
+   checklist permanently. Window reopens on a builder-verified
+   Release artefact.

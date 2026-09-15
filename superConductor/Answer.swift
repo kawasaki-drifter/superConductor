@@ -30,11 +30,46 @@ struct Producer: Decodable {
     }
 }
 
+// Citation is Phase B / B2's citation OBJECT (ops/CAMPAIGN-2026-09-10.md): {chunk_id, doc_id, section,
+// store}, resolved server-side — the app never guesses a citation's provenance from a bare id string.
+//
+// sectionGrade is ALWAYS "advisory" when section is non-empty, never "citation-grade" (the NEW B2
+// CONSTRAINT, adjudicated 2026-09-13: retrieval_text heading paths can misattribute across a chunk
+// boundary — the Pantucci/GCHQ case). The UI must render section as a hint, not a citation-grade fact —
+// e.g. behind a disclosure, never inline as if it were as reliable as chunkID/docID/store.
+struct Citation: Decodable, Identifiable {
+    let id = UUID()
+    let chunkID: String
+    let docID: String?
+    let section: String?
+    let sectionGrade: String?
+    let store: String?
+
+    enum CodingKeys: String, CodingKey {
+        case chunkID = "chunk_id"
+        case docID = "doc_id"
+        case section
+        case sectionGrade = "section_grade"
+        case store
+    }
+
+    // Minimal one-line rendering (docID/store, citation-grade) + section MARKED advisory when present,
+    // never shown as if it were as reliable as the rest. A doc+section+store badge with section behind
+    // disclosure is the fuller app-side rendering this stands in for until that lands.
+    var displayLabel: String {
+        var parts = [String]()
+        parts.append(docID?.isEmpty == false ? docID! : chunkID)
+        if let s = store, !s.isEmpty { parts.append(s) }
+        if let sec = section, !sec.isEmpty { parts.append("\(sec) (\(sectionGrade ?? "advisory"))") }
+        return parts.joined(separator: " · ")
+    }
+}
+
 struct Claim: Decodable, Identifiable {
     let id = UUID()
     let text: String
     let claimClass: ProvenanceClass
-    let citations: [String]
+    let citations: [Citation]
 
     enum CodingKeys: String, CodingKey {
         case text

@@ -1,21 +1,20 @@
 import Foundation
 
-// POSTs /v1/ask and reads the SSE stream (docs/07 §3-§4). The anti-laundering rule is
-// load-bearing and it lives HERE, in the client, because it is a UI concern:
+// POSTs /v1/ask and reads the SSE stream (docs/07 §3-§4).
 //
-//   token events are PROVISIONAL display only — raw generation, no provenance.
-//   the terminal `result` event is the ANSWER OF RECORD.
-//
-// A token streamed as fluent, cited-looking prose that grounds out to `ungrounded` (or whose
-// citation was dropped) must NOT remain on screen as if sourced. So this surfaces the live
-// tokens for the typing feel, but the returned Answer — the grounded terminal envelope — is
-// what the view renders as truth. If the two disagree, the terminal envelope wins.
-
+// Phase B / B1 (ops/CAMPAIGN-2026-09-10.md) DELETED the provisional `token` event path server-side —
+// cmd/scd/verbs.go no longer streams raw, pre-grounding generation at all, so there is no live-typing
+// content for this client to surface anymore. The stream now carries only the terminal `result`
+// envelope (the answer of record) or an `error`/`screened` event. This client used to also parse
+// `token` events and hand them to a caller-supplied callback for a live-typing UX; that channel and
+// its anti-laundering caveat (a token streamed as fluent, cited-looking prose that grounds out to
+// `ungrounded` must not remain on screen as if sourced) no longer apply because there is nothing to
+// stream early. B6 will reintroduce a DIFFERENT pre-`result` signal (a progress lane: admitted chunks,
+// stage events, per-claim adjudication — never draft/token text), which is not this mechanism and will
+// need its own parsing when it lands.
 struct AskStream {
-    // onToken: provisional raw text, for the live-typing UX only. Never treat as sourced.
     // Returns the authoritative terminal Answer.
-    static func ask(_ question: String, on run: RunHandle,
-                    onToken: @escaping (String) -> Void) async throws -> Answer {
+    static func ask(_ question: String, on run: RunHandle) async throws -> Answer {
         let req = try run.request("/v1/ask", method: "POST", jsonBody: ["question": question])
         let (bytes, response) = try await URLSession.shared.bytes(for: req)
 
@@ -39,7 +38,7 @@ struct AskStream {
 
         func flush() throws {
             if pending {
-                try dispatch(event: event, data: data, onToken: onToken, terminal: &terminal)
+                try dispatch(event: event, data: data, terminal: &terminal)
             }
             event = ""; data = ""; pending = false
         }
@@ -67,20 +66,9 @@ struct AskStream {
         return answer
     }
 
-    private static func dispatch(event: String, data: String,
-                                 onToken: (String) -> Void,
-                                 terminal: inout Answer?) throws {
+    private static func dispatch(event: String, data: String, terminal: inout Answer?) throws {
         guard !data.isEmpty else { return }
         switch event {
-        case "token":
-            // Provisional. Decode the token text if it's wrapped, else use raw.
-            if let d = data.data(using: .utf8),
-               let obj = try? JSONSerialization.jsonObject(with: d) as? [String: Any],
-               let t = obj["text"] as? String {
-                onToken(t)
-            } else {
-                onToken(data)
-            }
         case "result":
             guard let d = data.data(using: .utf8) else { return }
             terminal = try JSONDecoder().decode(Answer.self, from: d)

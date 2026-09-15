@@ -52,7 +52,6 @@ struct SuperConductorApp: App {
 @MainActor
 final class AskModel: ObservableObject {
     @Published var question = ""
-    @Published var live = ""          // provisional token stream — never rendered as sourced
     @Published var answer: Answer?    // the authoritative terminal envelope
     @Published var error: String?
     @Published var busy = false
@@ -60,16 +59,15 @@ final class AskModel: ObservableObject {
     func submit() {
         let q = question.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !q.isEmpty, !busy else { return }
-        busy = true; error = nil; answer = nil; live = ""
+        busy = true; error = nil; answer = nil
 
         Task {
             do {
+                // Phase B / B1: the server streams no provisional content anymore, only the terminal
+                // `result` (or `error`/`screened`) — see AskClient.swift's doc comment. Nothing to
+                // surface until the answer of record arrives; `busy` alone drives the waiting UI below.
                 let run = try RunHandle.discover()
-                let a = try await AskStream.ask(q, on: run) { [weak self] tok in
-                    Task { @MainActor in self?.live += tok }
-                }
-                self.answer = a
-                self.live = ""        // the terminal envelope replaces the provisional stream
+                self.answer = try await AskStream.ask(q, on: run)
             } catch {
                 self.error = "\(error)"
             }
@@ -100,13 +98,11 @@ struct AskView: View {
                             .textSelection(.enabled)
                     } else if let a = m.answer {
                         AnswerView(answer: a)
-                    } else if !m.live.isEmpty {
-                        // Provisional generation — explicitly marked, never shown as sourced.
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text("generating… (provisional, not yet grounded)")
-                                .font(.caption2).foregroundColor(.secondary)
-                            Text(m.live).foregroundColor(.secondary)
-                        }
+                    } else if m.busy {
+                        // Phase B / B1: nothing streams before the answer of record — see AskModel.submit.
+                        // A later, DIFFERENT progress signal (B6: sources consulted, stage/adjudication
+                        // status — never draft text) is app-side follow-up, not built here.
+                        Text("asking…").font(.callout).foregroundColor(.secondary)
                     } else if !m.busy {
                         Text("Answers are grounded in your corpus and cited, or marked NOT GROUNDED. Never a fabricated source.")
                             .font(.callout).foregroundColor(.secondary)
@@ -140,7 +136,11 @@ struct AnswerView: View {
                             Text(c.text).textSelection(.enabled)
                         }
                         if !c.citations.isEmpty {
-                            Text("sources: " + c.citations.joined(separator: ", "))
+                            // Minimal rendering — doc_id/store are citation-grade; section is ALWAYS
+                            // marked advisory (B2 constraint) rather than shown as if equally reliable.
+                            // The full doc+section+store badge with section behind disclosure is app-side
+                            // follow-up work, not done in this pass.
+                            Text("sources: " + c.citations.map(\.displayLabel).joined(separator: ", "))
                                 .font(.caption2).foregroundColor(.secondary)
                         } else if c.claimClass == .measured {
                             // Should never happen — grounding drops a measured claim with no

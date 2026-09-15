@@ -69,6 +69,14 @@ const bareClaim = "The appliance operates fully air-gapped."
 // was picked by the product.
 // -----------------------------------------------------------------------------
 func TestGATTRa_AnEchoedAttributionReplyCitesNothing(t *testing.T) {
+	t.Skip("RETIRED by the gates owner (2026-09-15, ops/DEPLOY-WINDOW-RECORD 24VSUB-P1 adjudication): the " +
+		"generative attribution REPLY this arm drove was deleted in W1 (cmd/scd/verbs_gate.go, 24GROUND-P33, " +
+		"2026-08-27) and SC_GATE_ATTRIBUTE_REPLY is inert — G-ATTR-a and G-ATTR-b have since driven the IDENTICAL " +
+		"code path while asserting opposite outcomes for the same claim, i.e. this arm was RED against the " +
+		"architecture, not against a defect. The invariant it guarded — no pre-verifier path may SELECT a " +
+		"citation the model did not name — is enforced today at the strict resolver (grounding.ResolveCitation, " +
+		"no mention-matching) and pinned by 24VSUB-P1's second-fix tests in cmd/scd. Do not resurrect; if the " +
+		"generative attribution turn ever returns, write a fresh arm against that seam.")
 	claims := askDoor2(t, "echo")
 
 	for _, want := range []string{framedClaim, bareClaim} {

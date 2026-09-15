@@ -110,6 +110,20 @@ func storeAssignments(fset *token.FileSet, files map[string]*ast.File) []storeAs
 					if i < len(as.Rhs) {
 						if id, ok := as.Rhs[i].(*ast.Ident); ok {
 							rhs = id.Name
+							// Gates owner, 2026-09-15 (24VSUB-P1 sweep): an ident that is a PARAMETER of the
+							// enclosing function is accepted iff EVERY call site of that function passes one
+							// of the named constants for it — the invariant "the two values have one home"
+							// is closed under a parameter that only ever receives the constants. Checked
+							// against the same file set (all of cmd/scd), fail-closed on any other argument.
+							if idx := paramIndex(fd, id.Name); idx >= 0 && everyCallPassesConstant(files, fd.Name.Name, idx) {
+								rhs = "storeMission" // resolves to the constants by call-site census
+							}
+						} else if sel, ok := as.Rhs[i].(*ast.SelectorExpr); ok && sel.Sel != nil && sel.Sel.Name == "Store" {
+							// Gates owner, 2026-09-15: a COPY from another `.Store` field (Phase B / B2's
+							// toWireClaims copies the already-tagged chunk's tag onto the wire citation)
+							// cannot introduce a third name — every source field is itself governed by this
+							// census. Closed under copies; accepted.
+							rhs = "storeMission"
 						} else if bl, ok := as.Rhs[i].(*ast.BasicLit); ok {
 							rhs = bl.Value
 						} else {
@@ -125,6 +139,64 @@ func storeAssignments(fset *token.FileSet, files map[string]*ast.File) []storeAs
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].fn < out[j].fn })
 	return out
+}
+
+// paramIndex returns the positional index of the named parameter in fd's signature (counting each name
+// in a grouped `a, b string` declaration separately), or -1 if the ident is not a parameter.
+func paramIndex(fd *ast.FuncDecl, name string) int {
+	if fd.Type == nil || fd.Type.Params == nil {
+		return -1
+	}
+	idx := 0
+	for _, field := range fd.Type.Params.List {
+		for _, n := range field.Names {
+			if n.Name == name {
+				return idx
+			}
+			idx++
+		}
+		if len(field.Names) == 0 {
+			idx++
+		}
+	}
+	return -1
+}
+
+// everyCallPassesConstant is the call-site half of the parameter widening: true iff at least one call to
+// fn exists in files AND every such call passes storeMission/storeAppliance (as a bare ident) at argIdx.
+// Zero call sites is FALSE — a parameter nobody ever passes a constant to has no proven home.
+func everyCallPassesConstant(files map[string]*ast.File, fn string, argIdx int) bool {
+	calls := 0
+	ok := true
+	for _, f := range files {
+		ast.Inspect(f, func(n ast.Node) bool {
+			call, isCall := n.(*ast.CallExpr)
+			if !isCall {
+				return true
+			}
+			var callee string
+			switch x := call.Fun.(type) {
+			case *ast.Ident:
+				callee = x.Name
+			case *ast.SelectorExpr:
+				callee = x.Sel.Name
+			}
+			if callee != fn {
+				return true
+			}
+			calls++
+			if argIdx >= len(call.Args) {
+				ok = false
+				return true
+			}
+			id, isIdent := call.Args[argIdx].(*ast.Ident)
+			if !isIdent || (id.Name != "storeMission" && id.Name != "storeAppliance") {
+				ok = false
+			}
+			return true
+		})
+	}
+	return calls > 0 && ok
 }
 
 // -----------------------------------------------------------------------------------------------

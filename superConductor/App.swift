@@ -56,18 +56,35 @@ final class AskModel: ObservableObject {
     @Published var error: String?
     @Published var busy = false
 
+    // Phase B / B6's progress lane (ops/PHASE-B-WIRE-V2-CONTRACT-2026-09-15.md) — SOURCES CONSULTED, kept
+    // deliberately separate from `answer.claims` (CLAIMS ASSERTED) rather than merged into one list: the
+    // directive's own framing ("UI renders progress distinct from answer") is about not letting "the
+    // appliance looked at this" read as "the appliance is asserting this." `sources`/`stage`/`guardVerdict`
+    // are progress; only `answer` is ever rendered as the answer of record.
+    @Published var stage: String?
+    @Published var sources: [ProgressSource] = []
+    @Published var guardVerdict: ProgressGuardVerdict?
+
     func submit() {
         let q = question.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !q.isEmpty, !busy else { return }
         busy = true; error = nil; answer = nil
+        stage = nil; sources = []; guardVerdict = nil
 
         Task {
             do {
-                // Phase B / B1: the server streams no provisional content anymore, only the terminal
-                // `result` (or `error`/`screened`) — see AskClient.swift's doc comment. Nothing to
-                // surface until the answer of record arrives; `busy` alone drives the waiting UI below.
                 let run = try RunHandle.discover()
-                self.answer = try await AskStream.ask(q, on: run)
+                self.answer = try await AskStream.ask(q, on: run) { [weak self] progress in
+                    Task { @MainActor in
+                        guard let self else { return }
+                        switch progress {
+                        case .stage(let s): self.stage = s
+                        case .source(let s): self.sources.append(s)
+                        case .guardVerdict(let g): self.guardVerdict = g
+                        case .adjudication: break  // status only; the terminal `result` is what renders
+                        }
+                    }
+                }
             } catch {
                 self.error = "\(error)"
             }
@@ -98,11 +115,13 @@ struct AskView: View {
                             .textSelection(.enabled)
                     } else if let a = m.answer {
                         AnswerView(answer: a)
+                        // SOURCES CONSULTED — B6's progress lane, rendered as its own section, visually
+                        // distinct from the claims above: consulting a chunk is not asserting it.
+                        if !m.sources.isEmpty {
+                            SourcesConsultedView(sources: m.sources, guardVerdict: m.guardVerdict)
+                        }
                     } else if m.busy {
-                        // Phase B / B1: nothing streams before the answer of record — see AskModel.submit.
-                        // A later, DIFFERENT progress signal (B6: sources consulted, stage/adjudication
-                        // status — never draft text) is app-side follow-up, not built here.
-                        Text("asking…").font(.callout).foregroundColor(.secondary)
+                        ProgressLaneView(stage: m.stage, sources: m.sources)
                     } else if !m.busy {
                         Text("Answers are grounded in your corpus and cited, or marked NOT GROUNDED. Never a fabricated source.")
                             .font(.callout).foregroundColor(.secondary)
@@ -184,5 +203,70 @@ struct AnswerView: View {
         case .computed:   return .cyan
         case .ungrounded: return .orange
         }
+    }
+}
+
+// ProgressLaneView — B6's progress lane WHILE GENERATING (ops/PHASE-B-WIRE-V2-CONTRACT-2026-09-15.md):
+// the coarse stage marker plus sources consulted so far, arriving before the answer of record. Never
+// renders claim/draft text — only chunk identity + the corpus's own (already-trusted) text, which is why
+// this is safe to show as it streams, unlike the old `token` channel B1 deleted.
+struct ProgressLaneView: View {
+    let stage: String?
+    let sources: [ProgressSource]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(stageLabel).font(.callout).foregroundColor(.secondary)
+            if !sources.isEmpty {
+                Text("consulting \(sources.count) source\(sources.count == 1 ? "" : "s")…")
+                    .font(.caption2).foregroundColor(.secondary)
+            }
+        }
+    }
+
+    var stageLabel: String {
+        switch stage {
+        case "retrieved":  return "searching the corpus…"
+        case "drafted":    return "drafting…"
+        case "attributed": return "checking sources…"
+        default:           return "asking…"
+        }
+    }
+}
+
+// SourcesConsultedView — B6's progress lane AFTER the answer arrives: which corpus chunks the answer
+// actually cites (post-attribution only — never a chunk the funnel merely retrieved and discarded) plus
+// the guard's verdict. A SEPARATE section from AnswerView's claims, deliberately: consulting a source is
+// not asserting it, and the two must never visually blur into one list (the directive's own framing).
+struct SourcesConsultedView: View {
+    let sources: [ProgressSource]
+    let guardVerdict: ProgressGuardVerdict?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Divider()
+            HStack(spacing: 6) {
+                Text("SOURCES CONSULTED")
+                    .font(.system(size: 10, weight: .bold))
+                    .foregroundColor(.secondary)
+                if let g = guardVerdict, g.flagged {
+                    Text("flagged: \((g.categories ?? []).joined(separator: ", "))")
+                        .font(.caption2).foregroundColor(.orange)
+                }
+            }
+            ForEach(sources) { s in
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(sourceLabel(s)).font(.caption).bold()
+                    Text(s.text).font(.caption2).foregroundColor(.secondary).lineLimit(2)
+                }
+            }
+        }
+    }
+
+    func sourceLabel(_ s: ProgressSource) -> String {
+        var parts = [s.docID?.isEmpty == false ? s.docID! : s.chunkID]
+        if let store = s.store, !store.isEmpty { parts.append(store) }
+        if let sec = s.section, !sec.isEmpty { parts.append("\(sec) (\(s.sectionGrade ?? "advisory"))") }
+        return parts.joined(separator: " · ")
     }
 }

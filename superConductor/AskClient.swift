@@ -1,20 +1,63 @@
 import Foundation
 
-// POSTs /v1/ask and reads the SSE stream (docs/07 §3-§4).
+// ProgressEvent is Phase B / B6's pre-`result` progress lane (ops/CAMPAIGN-2026-09-10.md,
+// ops/PHASE-B-WIRE-V2-CONTRACT-2026-09-15.md): admitted-chunk sources, coarse stage markers, per-claim
+// adjudication status, and the guard verdict — NEVER draft/think/refused-claim text (mirrors B1's
+// anti-laundering rule at claim granularity: an `.adjudication` case whose class is `ungrounded` never
+// carries text). This is deliberately NOT the old `token` live-typing channel B1 deleted: sources
+// consulted is a distinct signal from claims asserted, and the UI must render it that way (AskView).
+enum ProgressEvent {
+    case stage(String)
+    case source(ProgressSource)
+    case adjudication(ProgressAdjudication)
+    case guardVerdict(ProgressGuardVerdict)
+}
+
+struct ProgressSource: Decodable, Identifiable {
+    let id = UUID()
+    let chunkID: String
+    let docID: String?
+    let section: String?
+    let sectionGrade: String?
+    let store: String?
+    let text: String
+
+    enum CodingKeys: String, CodingKey {
+        case chunkID = "chunk_id", docID = "doc_id", section
+        case sectionGrade = "section_grade", store, text
+    }
+}
+
+struct ProgressAdjudication: Decodable, Identifiable {
+    let id = UUID()
+    let claimClass: String
+    let citations: [String]?
+    let text: String?  // absent when claimClass == "ungrounded" — never present for a refused claim
+
+    enum CodingKeys: String, CodingKey {
+        case claimClass = "class", citations, text
+    }
+}
+
+struct ProgressGuardVerdict: Decodable {
+    let screening: String
+    let flagged: Bool
+    let categories: [String]?
+}
+
+// POSTs /v1/ask and reads the SSE stream (docs/07 §3-§4, extended by the wire-v2 contract doc above).
 //
-// Phase B / B1 (ops/CAMPAIGN-2026-09-10.md) DELETED the provisional `token` event path server-side —
-// cmd/scd/verbs.go no longer streams raw, pre-grounding generation at all, so there is no live-typing
-// content for this client to surface anymore. The stream now carries only the terminal `result`
-// envelope (the answer of record) or an `error`/`screened` event. This client used to also parse
-// `token` events and hand them to a caller-supplied callback for a live-typing UX; that channel and
-// its anti-laundering caveat (a token streamed as fluent, cited-looking prose that grounds out to
-// `ungrounded` must not remain on screen as if sourced) no longer apply because there is nothing to
-// stream early. B6 will reintroduce a DIFFERENT pre-`result` signal (a progress lane: admitted chunks,
-// stage events, per-claim adjudication — never draft/token text), which is not this mechanism and will
-// need its own parsing when it lands.
+// Phase B / B1 DELETED the provisional `token` event path server-side — cmd/scd/verbs.go no longer
+// streams raw, pre-grounding generation at all. B6 replaced it with the typed progress events above,
+// handed to the caller-supplied `onProgress` as they arrive; the terminal `result` envelope (or an
+// `error`/`screened` event) remains the sole answer of record — if the two ever disagree, the terminal
+// envelope wins, same as the old token-vs-result rule this file used to state for the deleted channel.
 struct AskStream {
-    // Returns the authoritative terminal Answer.
-    static func ask(_ question: String, on run: RunHandle) async throws -> Answer {
+    // Returns the authoritative terminal Answer. onProgress fires for every stage/source/adjudication/
+    // guard event, in wire order, before the terminal event; never for a blocked answer (the server emits
+    // nothing but `screened` in that case — see the wire-v2 contract doc).
+    static func ask(_ question: String, on run: RunHandle,
+                    onProgress: @escaping (ProgressEvent) -> Void = { _ in }) async throws -> Answer {
         let req = try run.request("/v1/ask", method: "POST", jsonBody: ["question": question])
         let (bytes, response) = try await URLSession.shared.bytes(for: req)
 
@@ -38,7 +81,7 @@ struct AskStream {
 
         func flush() throws {
             if pending {
-                try dispatch(event: event, data: data, terminal: &terminal)
+                try dispatch(event: event, data: data, onProgress: onProgress, terminal: &terminal)
             }
             event = ""; data = ""; pending = false
         }
@@ -66,14 +109,24 @@ struct AskStream {
         return answer
     }
 
-    private static func dispatch(event: String, data: String, terminal: inout Answer?) throws {
+    private static func dispatch(event: String, data: String,
+                                 onProgress: (ProgressEvent) -> Void, terminal: inout Answer?) throws {
         guard !data.isEmpty else { return }
+        guard let d = data.data(using: .utf8) else { return }
         switch event {
         case "result":
-            guard let d = data.data(using: .utf8) else { return }
             terminal = try JSONDecoder().decode(Answer.self, from: d)
         case "error":
             throw WireError.badResponse(data)
+        case "stage":
+            struct Stage: Decodable { let stage: String }
+            if let s = try? JSONDecoder().decode(Stage.self, from: d) { onProgress(.stage(s.stage)) }
+        case "source":
+            if let s = try? JSONDecoder().decode(ProgressSource.self, from: d) { onProgress(.source(s)) }
+        case "adjudication":
+            if let a = try? JSONDecoder().decode(ProgressAdjudication.self, from: d) { onProgress(.adjudication(a)) }
+        case "guard":
+            if let g = try? JSONDecoder().decode(ProgressGuardVerdict.self, from: d) { onProgress(.guardVerdict(g)) }
         default:
             break
         }

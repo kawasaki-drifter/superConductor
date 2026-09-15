@@ -24,10 +24,27 @@ import (
 // wireClaim/wireAnswer mirror cmd/scd/verbs.go's wire shapes just enough to parse the served response —
 // duplicated rather than imported, because cmd/scd is package main and exports nothing this tool could
 // import; the wire JSON contract (docs/07 §4) is the actual interface, not the Go type.
+//
+// wireCitation mirrors Phase B / B2's citation OBJECT shape (ops/PHASE-B-WIRE-V2-CONTRACT-2026-09-15.md):
+// `citations` on the wire changed from `[string]` to `[{chunk_id, doc_id, section, section_grade,
+// store}]`. MEASURED, not merely reasoned about: the pre-fix version of this file (bare `[]string`)
+// silently failed `json.Unmarshal` on any claim carrying a real citation — `encoding/json` returns an
+// UnmarshalTypeError decoding a JSON object into a Go `string` slice element, which parseResult below
+// turns into an empty `eval.ServedAnswer{}` (Class="", AnswerText="", Citations=nil) for that question.
+// 25 of 55 sample-w3-55 answers hit this on the first post-B2 paired run, each one indistinguishable from
+// a genuine false-refusal to the scorer — a McNemar comparison run against that broken decode reported 13
+// "regressed" questions, all sharing the exact same-second-zero-value signature, none of them a real
+// product change. goldrun is a dev/QA tool (see the file doc above), not `gates/` — this is this session's
+// own file to fix, and the fix is checked against a live server's real event, not merely against the
+// change in cmd/scd/verbs.go: see ops/PHASE-B-WIRE-V2-CONTRACT-2026-09-15.md's smoke test.
+type wireCitation struct {
+	ChunkID string `json:"chunk_id"`
+}
+
 type wireClaim struct {
-	Text      string   `json:"text"`
-	Citations []string `json:"citations"`
-	Class     string   `json:"class"`
+	Text      string         `json:"text"`
+	Citations []wireCitation `json:"citations"`
+	Class     string         `json:"class"`
 }
 
 type wireAnswer struct {
@@ -249,10 +266,10 @@ func toServedAnswer(questionID string, wa wireAnswer) eval.ServedAnswer {
 	var cites []string
 	for _, c := range wa.Claims {
 		texts = append(texts, c.Text)
-		for _, id := range c.Citations {
-			if !citeSet[id] {
-				citeSet[id] = true
-				cites = append(cites, id)
+		for _, cite := range c.Citations {
+			if !citeSet[cite.ChunkID] {
+				citeSet[cite.ChunkID] = true
+				cites = append(cites, cite.ChunkID)
 			}
 		}
 	}

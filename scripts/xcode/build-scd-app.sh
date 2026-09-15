@@ -14,6 +14,10 @@
 # a bundle that ships without self-knowledge must not build clean.
 set -euo pipefail
 exec_path="${TARGET_BUILD_DIR:?}/${EXECUTABLE_PATH:?}"   # <...>/scd.app/Contents/MacOS/scd
+# 24BUILD-P1: the Xcode build system leaves the scdHost Swift stub here as a universal (x86_64+arm64)
+# Mach-O; `go build -o` refuses to overwrite it in place ("exists and is not an object file"). Removing
+# it first lets go build create a fresh file rather than trying to clobber a format it doesn't recognize.
+rm -f "$exec_path"
 "${SRCROOT:?}/scripts/xcode/build-go.sh" scd "$exec_path"
 echo "build-scd-app.sh: scd.app main executable is now the Go scd binary ($exec_path)"
 

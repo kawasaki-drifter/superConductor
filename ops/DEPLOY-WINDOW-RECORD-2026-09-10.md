@@ -462,3 +462,26 @@ ADJUDICATION (24VSUB-P1): determination ACCEPTED (A2-era; gate dark
    red is the fix's, left loud, not the diffs'). B2 ratifies on
    shape; PHASE B stays OPEN until VSUB-P1 closes gates-green.
    B5 waits.
+ADJUDICATION (24VSUB-P1 second fix): REVIEWER CORRECTION FIRST —
+   my prior attribution of G-ATTR-a to the fix was WRONG: I stash-
+   tested diff-vs-no-diff and inferred fix causation without
+   testing fix-vs-no-fix. Builder's revert-the-fix run proves the
+   red predates 24VSUB-P1 entirely. Attribution-by-execution binds
+   the reviewer too; recorded. Second fix ACCEPTED: self-citation
+   rescue via grounding.ResolveCitation strict naming — no mention
+   matching possible; two pinned tests. G-ATTR-a root cause
+   ACCEPTED (generative attribution turn deleted W1 2026-08-27;
+   arms a/b assert opposite outcomes on one path) — RETIRED by the
+   gates owner with rationale + pointer to replacement coverage.
+   G-CST-a census widened by gates owner (principled: closed under
+   parameter-with-constant-call-sites and .Store copies), green.
+   verbs-substance + attribution-resolve GREEN TOGETHER — screen +
+   paired run UNBLOCKED. Remaining 11 pre-existing reds: TRIAGE
+   ORDERED (each dispositioned stale-vs-architecture / census
+   blind spot / real regression; prepared diffs to reviewer;
+   Phase B closes only on a fully green sweep). TICKET 24D0-P1
+   (HIGH, gates-owner): the D0 mutant runner performs
+   commit->test->reset cycles on the LIVE checkout and orphaned a
+   concurrent commit — it must operate on a worktree/copy, never
+   the working repo. Concurrency hazard until then: no commits
+   during a sweep.

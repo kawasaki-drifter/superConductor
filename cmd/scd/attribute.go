@@ -84,6 +84,12 @@ func (e *verbEngine) attribute(ctx context.Context, model agent.Model, proposed 
 	if len(admitted) == 0 {
 		return proposed
 	}
+	// known is exactly the admitted ids — the strict-naming resolver's own codomain (see selfCited
+	// below), computed once rather than per claim.
+	known := make(grounding.KnownSet, len(admitted))
+	for _, c := range admitted {
+		known[c.ID] = true
+	}
 	for i := range proposed {
 		c := &proposed[i]
 		if strings.TrimSpace(c.Text) == "" {
@@ -94,9 +100,19 @@ func (e *verbEngine) attribute(ctx context.Context, model agent.Model, proposed 
 		// proposed citation gets one independent shot at Tier 3 (the real entailment/lexical scorer)
 		// even if Tier 1 (content-fallback) filtered it out; see attributeByArgmax's own doc for why
 		// this does not weaken 24GROUND-P34's "nothing is trusted because the model said so" rule.
+		//
+		// STRICT NAMING, NOT MENTION-MATCHING (24VSUB-P1, adjudicated 8c6284bdf): the answer turn's
+		// citation string is resolved through grounding.ResolveCitation — the SAME strict, no-fuzzy-
+		// match resolver gates/attribution-resolve exists to hold every citation-acceptance path to
+		// (bare id or this package's own rendered label, exact, no similarity/prefix/substring). A
+		// citation string that does not resolve to exactly one admitted id is not a name, whatever it
+		// looks like, and gets no rescue — this is the same rule as an unresolvable model reply on any
+		// other citation-acceptance path, applied here rather than invented here.
 		var selfCited string
 		if len(c.Citations) == 1 {
-			selfCited = c.Citations[0]
+			if resolved, ok := grounding.ResolveCitation(c.Citations[0], known); ok {
+				selfCited = resolved
+			}
 		}
 		id, score, ok := attributeByArgmax(admitted, c.Text, question, selfCited)
 		if !ok {

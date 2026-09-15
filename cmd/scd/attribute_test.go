@@ -402,6 +402,57 @@ func TestAttribute_AlreadyCorrectlyCited_ReconfirmedByArgmaxNotJustTrusted(t *te
 	}
 }
 
+func TestAttribute_CollapseRescue_MentionMatchIsNotAName_NoRescue(t *testing.T) {
+	// 24VSUB-P1, adjudicated 8c6284bdf: "the collapse-rescue may only rescue a chunk the model
+	// explicitly NAMED under attributePrompt's grammar — the strict attribution resolver's own naming
+	// test, not mention-matching." A self-citation string that MENTIONS a real admitted id as a
+	// substring, but is not itself the bare id (or this package's own [id] label) — the shape an
+	// echoed/quoted-back reply would carry — must NOT be resolved to that id, so the collapse-rescue
+	// (attribute.go's threading of selfCited into attributeByArgmax) has nothing to rescue with, and a
+	// genuinely unrelated question (content-fallback collapses to zero candidates, same shape as
+	// TestAttributeByArgmax_QuestionEntityGuard_UnrelatedContentIsRefused) is refused exactly as if no
+	// self-citation had ever been proposed.
+	admitted := []knowledge.Chunk{
+		{ID: "targetid", Text: "Valve A opens at 300 psi."},
+	}
+	proposed := []proposedClaim{
+		{Text: "Valve A opens at 300 psi.", Citations: []string{"please see targetid for details"}, Class: "measured"},
+	}
+	e := &verbEngine{}
+	got := e.attribute(context.Background(), nil, proposed, admitted, "", "how many soldiers were needed")
+	// Citations only, matching TestAttribute_SelfCitationWithNoBackingCandidate_Discarded's own pattern
+	// above: Class is not attribute()'s to downgrade (AssembleAnswer is the served-class authority,
+	// per envClass's own doc comment) — this claim's proposed Class stays whatever the model said until
+	// then, same as any other discarded-citation claim at this layer.
+	if len(got[0].Citations) != 0 {
+		t.Fatalf("a citation string that MENTIONS an id without NAMING it (not the bare id, not this "+
+			"package's own [id] label) must not be rescued from a genuinely unrelated content-fallback "+
+			"collapse — got %v", got[0].Citations)
+	}
+}
+
+func TestAttribute_CollapseRescue_ExactNameIsRescued(t *testing.T) {
+	// The positive control for the test above: a self-citation that IS the bare admitted id (a genuine
+	// NAME, not a mention) still gets its one independent shot at Tier 3 when content-fallback would
+	// otherwise collapse the pool to zero — this is 24VSUB-P1's actual fix, and this test is what keeps
+	// the strict-naming check above from also silently disabling the rescue entirely.
+	admitted := []knowledge.Chunk{
+		{ID: "targetid", Text: "Valve A opens at 300 psi."},
+	}
+	proposed := []proposedClaim{
+		{Text: "Valve A opens at 300 psi.", Citations: []string{"targetid"}, Class: "measured"},
+	}
+	e := &verbEngine{}
+	got := e.attribute(context.Background(), nil, proposed, admitted, "", "how many soldiers were needed")
+	if len(got[0].Citations) != 1 || got[0].Citations[0] != "targetid" {
+		t.Fatalf("an EXACT self-cited name must still be rescued from a content-fallback collapse and "+
+			"independently reconfirmed by the real Tier-3 scorer, got %v", got[0].Citations)
+	}
+	if got[0].Class != string(envelope.Measured) {
+		t.Fatalf("expected class measured, got %q", got[0].Class)
+	}
+}
+
 func TestAttribute_PremiseMismatch_WiredEndToEnd(t *testing.T) {
 	// 24RETR-P4 Phase 2b: confirms questionPremiseMismatch is actually reached through attribute()'s
 	// real call path, not just correct in isolation — verif-premisemismatch-02's real shape (a

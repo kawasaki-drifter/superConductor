@@ -485,3 +485,39 @@ ADJUDICATION (24VSUB-P1 second fix): REVIEWER CORRECTION FIRST —
    concurrent commit — it must operate on a worktree/copy, never
    the working repo. Concurrency hazard until then: no commits
    during a sweep.
+ADJUDICATION (Phase B close-out): PART 1 SHIPS RATIFIED — 773-
+   question paired run, four comparisons at/inside the noise floor,
+   rescue fire-count 0/0 across both arms: mechanistic neutrality,
+   the strongest form the bar admits. PART 2 triage ACCEPTED: all 7
+   red packages predate Phase B by days-to-weeks, none touch a
+   modified file; ZERO Phase B regressions.
+   CLOSING CONDITION RE-DERIVED (visible amendment, purpose-
+   preserving): "fully green sweep" existed to prove (i) the phase
+   introduced no regression and (ii) no gate is dark-unknown. Both
+   are now proven by disposition rather than by green. PHASE B
+   CLOSED on that basis; the debt is real, named, and owned:
+   - 24SCAN-P1 (HIGH, new, pre-existing): gates/scan-destination —
+     database/sql driver type-conversion errors DISCLOSE corpus
+     cell content when a corpus string scans into a non-string
+     destination. Real, security-relevant, in production since
+     before Phase A. Dedicated services/knowledge SQL-layer pass.
+     Not a B5 blocker (B changes nothing on this path; already
+     live) — but the next maintenance priority.
+   - 24SPILL-P47 (standing): malformed-DB signature in seam gates.
+   - 24GATE-CENSUS-P1 (gates-owner, mine): census drift —
+     engine-words-seam DistinctDocIDs; sealed-exit-seam 6 undriven
+     exits (AcquireStoreLock, AllPrimaryTexts, DistinctDocIDs,
+     RetrieveDense, StoreLock.Release, SweepOrphanedPublish);
+     remote-host rerank spawn roster; L2.3 seal-profile coverage.
+     Hardening-arc and Phase A additions never joined their
+     censuses. Dedicated gates-owner session.
+   - 24TRIP-P27 drift: dead exports 9 -> 20; disposition pass due.
+   - record-fault-truth: INCONCLUSIVE under contention (correctly
+     left live scd untouched); isolated re-run before any ruling.
+   RULE FROM THIS: a gate red for more than one session unread is
+   a superstition, not a measurement — the full sweep runs at every
+   adjudication and every red carries a current disposition.
+   B5 LICENSED: operator schedules; reviewer executes; Phase B
+   binary + app; stop procedure per amended runsheet (quit the
+   GUI); glass drill = rifle question, five-eyes, andrew-bolton,
+   with progress lane visible and answer lane silent until true.

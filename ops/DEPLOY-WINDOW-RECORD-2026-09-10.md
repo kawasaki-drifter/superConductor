@@ -521,3 +521,25 @@ ADJUDICATION (Phase B close-out): PART 1 SHIPS RATIFIED — 773-
    binary + app; stop procedure per amended runsheet (quit the
    GUI); glass drill = rifle question, five-eyes, andrew-bolton,
    with progress lane visible and answer lane silent until true.
+B5 WINDOW (2026-09-16 20:04-20:48): deploy COMPLETE (scd 01d19445
+   at HEAD 6e5134cc6, notarized, stapled, loadout unchanged, GUI
+   quit in stop per amended runsheet — clean 12s, no stale-app
+   trap), serving :51046 at 20:06. Wire smoke: ZERO token events
+   (leak dead mid-stream); progress lane live (stage/guard/
+   adjudication). GLASS DRILL: FAIL. Operator asked the rifle
+   question at the real UI 20:48:04: verifier REFUSED the claim
+   (score 0.0, no cite, class ungrounded, refusal:true) — app
+   DISPLAYED the refused sentence "The current British Army service
+   rifle is the L119A1." as the answer. TWO DEFECTS, ONE INVARIANT
+   (HIGH, TICKET B7): (1) B3's terminal result keeps refused claims'
+   TEXT in claims[] beside refused_claims/refusal flags — spec said
+   measured claims only; (2) the app renders claims[] regardless of
+   class. Pinned-test BLIND SPOT: B1's test asserted absence of
+   screening-vetoed (injection) text only; grounding-refused claims
+   take another path and were never asserted. Also noted: zero
+   `source` events on this ask — progress lane emitted no admitted
+   chunks; check on a measured question. Deployment RETAINED: Phase
+   B is strictly better than A on the box (no draft stream,
+   flags, progress lane) and identical on the failing behaviour;
+   operator guidance stands (shown text is a draft; citation =
+   answer). B5 drill re-runs after B7 deploys.

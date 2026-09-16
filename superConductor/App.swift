@@ -147,19 +147,30 @@ struct AnswerView: View {
                     .font(.caption2).foregroundColor(.secondary)
             }
 
+            // B7 (ops/DEPLOY-WINDOW-RECORD-2026-09-10.md, the rifle glass-drill FAIL): the server now sends
+            // claims[] measured-only, but this view does not TRUST that alone — an ungrounded claim's text
+            // must never render as a sentence under any styling, so the render loop below is filtered here
+            // too rather than gated on `c.claimClass` inside an unfiltered ForEach. A classChip beside the
+            // text was not a defense: it labeled the sentence "NOT GROUNDED" and showed it anyway, which is
+            // exactly what the operator saw served as the answer.
+            let measuredClaims = (answer.claims ?? []).filter { $0.claimClass == .measured }
+
             // B3's deliberate refusal notice: every claim refused is a DISTINCT signal from an ordinary
             // partial answer — surfaced explicitly rather than left for the operator to infer from an
             // all-ungrounded-looking claims list (closes the andrew-bolton silence).
+            //
+            // The "N of M" total is refusedClaims + measuredClaims.count, NOT claims.count: claims[] is
+            // measured-only post-B7, so the served array's own length is no longer "how many were proposed."
             if answer.refusal {
                 Text("⚠ deliberate refusal — nothing in this answer grounded")
                     .font(.callout).foregroundColor(.orange)
-            } else if answer.refusedClaims > 0, let claims = answer.claims {
-                Text("\(answer.refusedClaims) of \(claims.count) claims did not ground")
+            } else if answer.refusedClaims > 0 {
+                Text("\(answer.refusedClaims) of \(answer.refusedClaims + measuredClaims.count) claims did not ground")
                     .font(.caption2).foregroundColor(.secondary)
             }
 
-            if let claims = answer.claims, !claims.isEmpty {
-                ForEach(claims) { c in
+            if !measuredClaims.isEmpty {
+                ForEach(measuredClaims) { c in
                     VStack(alignment: .leading, spacing: 3) {
                         HStack(alignment: .top, spacing: 6) {
                             classChip(c.claimClass)
@@ -172,7 +183,7 @@ struct AnswerView: View {
                             // follow-up work, not done in this pass.
                             Text("sources: " + c.citations.map(\.displayLabel).joined(separator: ", "))
                                 .font(.caption2).foregroundColor(.secondary)
-                        } else if c.claimClass == .measured {
+                        } else {
                             // Should never happen — grounding drops a measured claim with no
                             // citation server-side. Surfaced loudly if it ever reaches the UI.
                             Text("⚠ measured with no source — report this")

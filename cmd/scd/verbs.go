@@ -201,6 +201,30 @@ func partiality(claims []wireClaim) (refused int, allRefused bool) {
 	return refused, len(claims) > 0 && refused == len(claims)
 }
 
+// servedOnly is B7's tightening of B3 (ops/DEPLOY-WINDOW-RECORD-2026-09-10.md, HIGH, the rifle glass-drill
+// FAIL): the terminal `result`/`report` event's claims[]/lines[] carries measured claims ONLY. A refused
+// (class=ungrounded) claim contributes to RefusedClaims/Refusal above and NOTHING else — its drafted Text
+// must not ride along in the one array the app renders as the answer, which is exactly how the operator saw
+// a verifier-refused sentence ("score 0.0, no cite") displayed as if it were the answer: the count was
+// correct and the array beside it still carried the words.
+//
+// class=="measured" and not class!="ungrounded" on purpose (docs/07 §4's closed set has four members): the
+// only two classes AssembleAnswer/AssembleReport ever emit on this path are measured and ungrounded (class.go
+// downgrades anything the product does not recognise to the floor), but a claim this appliance cannot vouch
+// for — inferred, computed, or a future class — is not measured either and does not belong in the served
+// array by the same anti-laundering logic, even though partiality() (correctly, see its own tests) does not
+// count it as "refused". Filtered index-for-index; never sorted, so citation order within a claim is
+// untouched and only whole claims are dropped.
+func servedOnly(claims []wireClaim) []wireClaim {
+	out := []wireClaim{}
+	for _, c := range claims {
+		if c.Class == string(envelope.Measured) {
+			out = append(out, c)
+		}
+	}
+	return out
+}
+
 // recordFunc appends one envelope to the append-only record (OPEN-FINDINGS 24REC-P4). It is
 // server.recordEnvelope, and it is PASSED IN rather than held as an engine field — deliberately, and this
 // is the one design note worth reading before changing anything here.
@@ -421,13 +445,20 @@ func (e *verbEngine) streamAnswer(w http.ResponseWriter, r *http.Request, questi
 	emitProgressLane(sw, ans.Claims, admitted, infoByID, outcome, depth)
 
 	// The one authoritative envelope. Provenance (class, producer, citations) lives ONLY here.
+	//
+	// B7 (ops/DEPLOY-WINDOW-RECORD-2026-09-10.md, the rifle glass-drill FAIL): partiality() COUNTS every
+	// non-measured claim's class but the array it counted USED TO BE the array served — a refused claim's
+	// drafted Text rode along in claims[] beside the refused_claims count that was supposed to be its only
+	// trace. servedOnly is computed AFTER partiality() sees the full set (the count must still see every
+	// claim) and BEFORE the event is built, so a claim that failed to ground never reaches this field, not
+	// even downgraded-but-visible.
 	wireClaims := toWireClaims(ans.Claims, infoByID)
 	refused, allRefused := partiality(wireClaims)
 	sw.event("result", wireAnswer{
 		Kind:          string(ans.Envelope.Kind),
 		Class:         string(ans.Envelope.Class),
 		Producer:      wireProducer(ans.Envelope.Producer),
-		Claims:        wireClaims,
+		Claims:        servedOnly(wireClaims),
 		RefusedClaims: refused,
 		Refusal:       allRefused,
 	})
@@ -519,13 +550,15 @@ func (e *verbEngine) streamReport(w http.ResponseWriter, r *http.Request, reques
 	infoByID := citationInfoByChunkID(admitted)
 	emitProgressLane(sw, rep.Lines, admitted, infoByID, outcome, depth)
 
+	// B7 — see streamAnswer's identical comment; the report half shares servedOnly for the same reason it
+	// shares emitProgressLane: the two verbs cannot drift on what "never crosses the wire" means.
 	wireLines := toWireClaims(rep.Lines, infoByID)
 	refused, allRefused := partiality(wireLines)
 	sw.event("result", wireReport{
 		Kind:          string(rep.Envelope.Kind),
 		Class:         string(rep.Envelope.Class),
 		Producer:      wireProducer(rep.Envelope.Producer),
-		Lines:         wireLines,
+		Lines:         servedOnly(wireLines),
 		RefusedClaims: refused,
 		Refusal:       allRefused,
 	})

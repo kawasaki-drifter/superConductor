@@ -43,7 +43,7 @@ against both trees in a standalone scratch module (not against `gates/`).
        "producer": {"model": string, "tier": string, "prompt_version": string,
                     "artefact": string?, "attestation": string?},
        "claims": [
-         {"text": string, "class": string,
+         {"text": string, "class": "measured",
           "citations": [{"chunk_id": string, "doc_id": string?, "section": string?,
                           "section_grade": string?, "store": string?}],
           "grounded_child_only": bool?}
@@ -51,23 +51,33 @@ against both trees in a standalone scratch module (not against `gates/`).
        "refused_claims": int, "refusal": bool
      }
      ```
-     (B2 citation objects, B3 partiality declaration + deliberate refusal notice)
+     `claims[]` is **measured-only** (B7, below) — every entry's `class` is `"measured"`, never
+     `"ungrounded"`. (B2 citation objects, B3 partiality declaration + deliberate refusal notice, B7
+     tightening)
 
 **What is NOT on this wire, by design**: no `token` event (B1 — the provisional, pre-grounding channel is
-deleted, not narrowed or filtered); no think text; no refused-claim text anywhere outside the one place it
-was always safe — nowhere, since a refused claim's `adjudication` event omits `text` and its `result`
-entry carries only the text a `class:"ungrounded"` claim keeps by the SAME grounding algebra rule that
-applied before Phase B (`envClass`/`AssembleAnswer` — a downgraded claim keeps its drafted Text in the
-terminal event; that is pre-existing, unchanged, documented behavior, not new disclosure — B6's exclusion
-is specifically about the NEW progress-lane channel not ALSO carrying it before the terminal event does).
+deleted, not narrowed or filtered); no think text; no refused-claim text anywhere, full stop.
+
+**CORRECTION (B7, `ops/PHASE-B-STEP-B7-2026-09-16.md`, HIGH, the rifle glass-drill FAIL)**: the paragraph
+this replaces was WRONG the moment it was written, not merely outdated by a later change. It argued that a
+downgraded claim keeping its drafted Text in the terminal `result` was "pre-existing, unchanged, documented
+behavior, not new disclosure" and therefore not a Phase-B-B6 concern — treating "this bug predates my own
+commit" as a reason it wasn't a wire-contract violation. It was still a violation: an operator asked a real
+question on the deployed B5 binary, the verifier refused the claim (score 0, no surviving citation), and the
+app rendered the refused sentence as the answer, sourced from exactly the field this paragraph excused.
+**`claims[]`/`lines[]` now carry `measured`-class entries only** (`cmd/scd/verbs.go`'s `servedOnly`,
+applied in `streamAnswer`/`streamReport` after `partiality()` counts the full set, before the `result`/
+`report` event is built) — a refused claim contributes to `refused_claims`/`refusal` and nothing else, with
+no carve-out for "this was already true before my change."
 
 ## Event sequence, `/v1/report`
 
 Identical to `/v1/ask`, with two differences: the request body is `{request: string}`, and the terminal
 event's array key is `lines` instead of `claims` (`agent.AssembleReport`'s own shape — an ungroundable
 line's `text` is the literal `"UNKNOWN"`, never its drafted prose, and its `class` is `ungrounded` the same
-as any other refused claim — so the `adjudication` event's text-omission rule requires no report-specific
-case).
+as any other refused claim). Post-B7, `lines[]` is measured-only exactly like `claims[]` — an ungroundable
+line no longer appears in the array at all (not even as the `"UNKNOWN"` placeholder); it counts toward
+`refused_claims`/`refusal` and nothing else, via the SAME `servedOnly` filter both verbs share.
 
 ## What changed from the PRE-Phase-B wire (for a reader diffing against an older client)
 

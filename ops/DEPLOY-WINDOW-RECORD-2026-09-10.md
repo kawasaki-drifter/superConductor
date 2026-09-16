@@ -562,3 +562,16 @@ Docket #9 (2026-09-16 20:53-20:55 ask "what oral evidence did John
    split. Phase C/D capability: follow-the-footnote — resolve an
    apparatus hit to the body paragraph it annotates; the corpus
    answered this question well and the system served the legend.
+ADJUDICATION (B7): SHIPS RATIFIED — servedOnly after partiality
+   (count honest, text gone); app filters by class before render
+   (path deleted, not gated); pinned test covers BOTH refusal
+   mechanisms in one answer, RED->GREEN; 64-screen b=5 c=5 p=0.75
+   at the noise floor; Release build + 112/120 sweep (8 known
+   reds, none touched). Contract-doc excuse for the defect
+   corrected — a spec that excuses a defect reproduces it. source
+   events confirmed structural on total refusal. 24D0-P1 OCCURRED
+   LIVE mid-session (external mutants.sh cycling commits on the
+   checkout); nothing lost; runner-to-worktree is now the gates
+   owner's FIRST maintenance item; origin of the live run to be
+   identified. B5 RE-DRILL LICENSED: mini-window, binary+app,
+   operator at the glass with the rifle question.

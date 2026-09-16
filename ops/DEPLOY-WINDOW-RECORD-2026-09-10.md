@@ -543,3 +543,22 @@ B5 WINDOW (2026-09-16 20:04-20:48): deploy COMPLETE (scd 01d19445
    flags, progress lane) and identical on the failing behaviour;
    operator guidance stands (shown text is a draft; citation =
    answer). B5 drill re-runs after B7 deploys.
+Docket #9 (2026-09-16 20:53-20:55 ask "what oral evidence did John
+   Bolton give on 21 March 2023"): CITATION APPARATUS SERVED AS
+   CONTENT. Eight measured claims "John Bolton gave oral evidence
+   <N> on 21 March 2023" for N in {111,112,162,176,183,196,208,549}
+   — each N a FOOTNOTE INDEX in isc_special-report-iran_2025.pdf
+   (record correction: Bolton's 25 mentions are the IRAN report,
+   not China), each grounded 0.9+ against its footnote line. The
+   footnote apparatus is the best lexical match for name+date and
+   out-ranks the body paragraphs that carry his actual evidence
+   (¶118 Iran-DPRK relationship, ¶202 regime posture, missile-
+   programme passage). Honest per-claim; useless per-answer.
+   Operator saw "the same statement 8 times" — near-duplicate
+   claim set, docket #5 family (no answer-level owner).
+   TICKET 24INGEST-P4 (design direction): footnote/reference lines
+   are APPARATUS — treat as retrieval_text-class (navigable, never a
+   citing premise), per 24INGEST-P3's existing text/retrieval_text
+   split. Phase C/D capability: follow-the-footnote — resolve an
+   apparatus hit to the body paragraph it annotates; the corpus
+   answered this question well and the system served the legend.

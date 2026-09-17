@@ -28,7 +28,10 @@ func TestGoldsetQuestions_WellFormed(t *testing.T) {
 	// successor): a lowercase-rendered question class that reports separately from its source
 	// category, so a case-robust extraction fix's own effect surface (A2) is measurable without
 	// diluting into the frozen 691's own per-category breakdown.
-	validCategory := map[string]bool{"prose": true, "operator-phrased": true, "table": true, "cross-document": true, "scanned": true, "operator-lowercase": true}
+	// "inferred" (Phase D, D4 — ops/PHASE-D-ONE-PAGERS-2026-09-17.md): answerable only by one
+	// inferential step over two or more measured premises; see the ExpectsInference structural checks
+	// below.
+	validCategory := map[string]bool{"prose": true, "operator-phrased": true, "table": true, "cross-document": true, "scanned": true, "operator-lowercase": true, "inferred": true}
 	docs := map[string]bool{}
 	categoryCount := map[string]int{}
 	for i, q := range qs {
@@ -57,6 +60,21 @@ func TestGoldsetQuestions_WellFormed(t *testing.T) {
 			}
 			if q.TrapClaim == "" {
 				t.Errorf("[%d] id=%s: expects_refusal question has no trap_claim", i, q.ID)
+			}
+		} else if q.ExpectsInference {
+			// An inference question (D4) has no ONE passage and no FIXED wording by design — D4's
+			// "premises stated, never wording" — so AnsweringPassage/GoldFact stay empty the same way
+			// a negative control's do, for a different reason: the conclusion-follows judgment is a
+			// separate, sampled, reviewer-verified process (eval/inference.go), never a substring
+			// match against pre-authored wording.
+			if q.AnsweringPassage != "" {
+				t.Errorf("[%d] id=%s: expects_inference question has a non-empty answering_passage (there is no single passage — see premises)", i, q.ID)
+			}
+			if q.GoldFact != "" {
+				t.Errorf("[%d] id=%s: expects_inference question has a non-empty gold_fact (no fixed wording — conclusion-follows is sampled, not string-matched)", i, q.ID)
+			}
+			if len(q.Premises) < 2 {
+				t.Errorf("[%d] id=%s: expects_inference question has %d premise(s), need >=2 (the ≥2-distinct-chunk-premise floor, api/grounding.PremisesCertified)", i, q.ID, len(q.Premises))
 			}
 		} else {
 			if q.AnsweringPassage == "" {

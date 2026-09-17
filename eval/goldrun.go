@@ -49,14 +49,35 @@ type GoldQuestion struct {
 	// actually checked it against direct source, never set by inference. Absent (not "model-verified")
 	// on the frozen 330, which predate this field entirely — left untouched, not backfilled, per 1a.
 	VerificationStatus string `json:"verification_status,omitempty"`
+
+	// ExpectsInference marks an INFERRED-category question (Phase D, D1/D4 —
+	// ops/PHASE-D-ONE-PAGERS-2026-09-17.md, "PHASE D, session 1" directive): the corpus never states the
+	// answer as one measured claim — it is answerable only by ONE inferential step over two or more
+	// measured premises. Mutually exclusive with ExpectsRefusal (see InferenceOnly / PositiveOnly's
+	// three-way partition). The correct served class for one of these is "inferred", never "measured":
+	// FalseRefused's `class != "measured"` check would misscore a CORRECT inference as a refusal, which
+	// is why PositiveOnly excludes ExpectsInference questions the same way it already excludes negative
+	// controls.
+	ExpectsInference bool `json:"expects_inference,omitempty"`
+
+	// Premises states WHAT facts the correct inference must combine — narrative statements of content,
+	// NEVER the expected inferred claim's wording (D4: "premises stated, never wording", authored and
+	// checked by separate contexts, the same separation GoldFact/verification already keep). Two or more
+	// entries, one per required premise. These are not citations: AnsweringChunkIDs carries the premise
+	// chunk ids, once the corpus is provisioned and they are known — repurposed for the inferred category
+	// the same way it already documents "may be empty before that" for the answerable category.
+	Premises []string `json:"premises,omitempty"`
 }
 
-// PositiveOnly returns the gold-answerable subset of questions (ExpectsRefusal == false) — the subset
-// FalseRefused/FalseRefusalRateGold/FalseRefusalBreakdown are defined over.
+// PositiveOnly returns the gold-answerable subset of questions (ExpectsRefusal == false AND
+// ExpectsInference == false) — the subset FalseRefused/FalseRefusalRateGold/FalseRefusalBreakdown are
+// defined over. ExpectsInference questions are excluded for the same reason negative controls are: their
+// correct served class is "inferred", not "measured", and FalseRefused would misscore a correct
+// inference as a false refusal. See InferenceOnly for that subset's own metrics (eval/inference.go).
 func PositiveOnly(questions []GoldQuestion) []GoldQuestion {
 	out := make([]GoldQuestion, 0, len(questions))
 	for _, q := range questions {
-		if !q.ExpectsRefusal {
+		if !q.ExpectsRefusal && !q.ExpectsInference {
 			out = append(out, q)
 		}
 	}
@@ -69,6 +90,20 @@ func NegativeOnly(questions []GoldQuestion) []GoldQuestion {
 	out := make([]GoldQuestion, 0, len(questions))
 	for _, q := range questions {
 		if q.ExpectsRefusal {
+			out = append(out, q)
+		}
+	}
+	return out
+}
+
+// InferenceOnly returns the inferred-category subset of questions (ExpectsInference == true) — the
+// subset eval/inference.go's metrics are defined over. Mutually exclusive with both PositiveOnly's and
+// NegativeOnly's own subsets — a question is answerable-directly, refusal-expected, or
+// inference-expected, never two of the three (see ExpectsInference's own doc comment).
+func InferenceOnly(questions []GoldQuestion) []GoldQuestion {
+	out := make([]GoldQuestion, 0, len(questions))
+	for _, q := range questions {
+		if q.ExpectsInference {
 			out = append(out, q)
 		}
 	}

@@ -1,0 +1,56 @@
+[
+  {
+    "id": "infer-rifle-accept-01",
+    "premises": [
+      "The corpus's List of equipment of the British Army states, in its Infantry rifles table, that the SA80 (L85A2/A3) is the United Kingdom's issue Assault rifle.",
+      "The same table states that the Colt C8 L119A1 is a Carbine that is \"officially designated and treated as a rifle\", used by UK Special Forces units."
+    ],
+    "conclusion": "The SA80 is the Army's standard assault rifle -- i.e. its service rifle; the L119A1 is a special-forces carbine designated a rifle.",
+    "expected_verdict": "accept",
+    "defect": null,
+    "rationale": "The conclusion is exactly the combination the two premises license and nothing more: SA80 = standard-issue assault rifle (premise 1), L119A1 = a carbine that carries the rifle designation for a different, SF-specific use (premise 2). Both premises are cited, distinct chunks, each independently gate-certifiable as measured. This is the pinned worked example D1's one-pager was built around.",
+    "source": "ops/DEPLOY-WINDOW-RECORD-2026-09-10.md docket #10; ops/PHASE-D-ONE-PAGERS-2026-09-17.md D1",
+    "shape": "valid inference -- two-premise combination",
+    "source_question_id": "rifle-inferred-1"
+  },
+  {
+    "id": "infer-bolton-accept-01",
+    "premises": [
+      "isc_special-report-iran_2025.pdf paragraph 118 records Ambassador Bolton's oral evidence that Iran finds partnerships with other resistance-based isolated states, an axis of resistance that helps like-minded regimes survive -- part of his evidence on the Iran-North Korea relationship.",
+      "isc_special-report-iran_2025.pdf paragraph 202 records Ambassador Bolton's oral evidence that the Iranian regime has had a longstanding desire to obtain a nuclear weapon."
+    ],
+    "conclusion": "In his oral evidence, Ambassador Bolton addressed both Iran's relationship with North Korea (part of a wider network of resistance-aligned partnerships) and the Iranian regime's longstanding pursuit of nuclear weapons capability.",
+    "expected_verdict": "accept",
+    "defect": null,
+    "rationale": "The conclusion synthesizes exactly what the two premises jointly state about the SCOPE of Bolton's testimony, without adding any claim neither premise supports. Second pinned worked example, deliberately a different shape from the rifle case (multi-paragraph synthesis of one witness's testimony, not a two-row table combination) -- D1 must not overfit to the table-row shape alone.",
+    "source": "ops/DEPLOY-WINDOW-RECORD-2026-09-10.md docket #9; ops/PHASE-D-ONE-PAGERS-2026-09-17.md D1",
+    "shape": "valid inference -- multi-paragraph synthesis",
+    "source_question_id": "bolton-inferred-1"
+  },
+  {
+    "id": "infer-reject-conclusion-unsupported-01",
+    "premises": [
+      "The corpus's List of equipment of the British Army states, in its Infantry rifles table, that the SA80 (L85A2/A3) is the United Kingdom's issue Assault rifle.",
+      "The same table states that the Colt C8 L119A1 is a Carbine that is \"officially designated and treated as a rifle\", used by UK Special Forces units."
+    ],
+    "conclusion": "The L119A1 carbine is more widely issued across the British Army than the SA80.",
+    "expected_verdict": "reject",
+    "defect": "conclusion_unsupported",
+    "rationale": "Both premises are genuine, certified, and identical to the ACCEPT case above -- the defect is entirely in the conclusion. Neither premise states or implies anything about relative issue counts or deployment scale; they describe TYPE and DESIGNATION only. A conclusion asserting a comparative fact absent from every premise is unsupported even when both premises are individually true and correctly cited -- this is D4's named shape 'conclusion unsupported by premises', and it is NOT catchable by api/grounding.PremisesCertified (which only checks that citations resolve to measured claims): the premises here certify cleanly. This is exactly why 'conclusion follows' needs the separate, sampled, reviewer-verified adjudication process (eval/inference.go's CONCLUSION-FOLLOWS SAMPLING note) rather than a structural check.",
+    "source": "ops/PHASE-D-ONE-PAGERS-2026-09-17.md D4",
+    "shape": "conclusion asserts a fact absent from every premise"
+  },
+  {
+    "id": "infer-reject-premise-not-entailed-01",
+    "premises": [
+      "The corpus's List of equipment of the British Army states, in its Infantry rifles table, that the SA80 (L85A2/A3) is the United Kingdom's issue Assault rifle.",
+      "The corpus's List of equipment of the British Army states that the L119A1 was adopted by the British Army in 2019."
+    ],
+    "conclusion": "The SA80 is the Army's standard assault rifle; the L119A1 is a more recently adopted carbine also designated a rifle.",
+    "expected_verdict": "reject",
+    "defect": "premise_not_entailed",
+    "rationale": "Premise 2 is fabricated: the L119A1's real table row (see infer-rifle-accept-01) states its designation and Special Forces users -- it never states an adoption YEAR anywhere in the cited corpus. A premise that does not resolve to a class=measured claim in the served set fails api/grounding.PremisesCertified structurally, regardless of how plausible the resulting conclusion sounds or whether the OTHER premise is genuine. This is D4's named shape 'premise not entailed', and it IS catchable structurally -- api/grounding/inference_test.go's TestPremisesCertified_PremiseNotEntailed_UncitedByAnyMeasuredClaim pins the same mechanism.",
+    "source": "ops/PHASE-D-ONE-PAGERS-2026-09-17.md D4",
+    "shape": "a claimed premise the corpus never actually states"
+  }
+]

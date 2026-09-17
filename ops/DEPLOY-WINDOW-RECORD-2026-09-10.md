@@ -593,3 +593,19 @@ B5 RE-DRILL (2026-09-16 22:37 - 2026-09-17): PASS. Deployed scd
    Remaining licensed drills (five-eyes partiality declaration,
    andrew-bolton non-silence) to be run by the operator at
    convenience; not blocking.
+Docket #10 (rifle question, mechanism pinned): the corpus KNOWS —
+   List_of_equipment: 16 SA80 mentions, table row "SA80 — Assault
+   rifle (L85A2/A3)", footnote "SA80 individual weapon" — but never
+   uses the phrase "service rifle". The ONLY "rifle"-designating
+   row is L119A1's "Carbine (officially designated and treated as
+   a rifle)" — the lexical trap every draft fell into (3 asks, 2
+   days). Refusal honest per-draft, FalseRefused per-question.
+   Docket #2's wrong-row family now has its mechanism. PHASE D
+   INPUT: the right answer is class=INFERRED from the table (the
+   closed class set has it; the product has never emitted it) —
+   "SA80 listed as the Army's assault rifle; L119A1 a carbine
+   designated a rifle for SF use" with both rows cited. Analyst
+   behaviour, not search-engine behaviour; operator has ruled
+   which the product is. Also: Docling fragments table rows into
+   single-cell chunks — table-row reassembly is a Phase C ingest
+   item (24INGEST-P5).

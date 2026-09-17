@@ -609,3 +609,18 @@ Docket #10 (rifle question, mechanism pinned): the corpus KNOWS —
    which the product is. Also: Docling fragments table rows into
    single-cell chunks — table-row reassembly is a Phase C ingest
    item (24INGEST-P5).
+ADJUDICATION (Phase D session 1): D4 ACCEPTED — PositiveOnly
+   correction credited (inference questions' correct class is
+   inferred; FalseRefused would have scored correct inferences as
+   refusals — the instrument would have punished the capability
+   for working). Real premise hashes; conclusion-follows as a
+   process, not a function. P5: NO CODE — REVIEWER ERROR OWNED:
+   docket #10's "Docling fragments table rows" was inferred from
+   pdftotext output, not the production Docling path; the real
+   extraction yields one header-prefixed chunk per row already
+   (24INGEST-P3 working). Docket corrected; D1's prerequisite is
+   already met. NEW TICKET 24INGEST-P6: fragmented-table
+   continuation with garbled header silently discards data rows
+   (x2 in List_of_equipment) — real, separate from P5. P4 ACCEPTED
+   PENDING MEASUREMENT: full re-ingest + 687+82 paired run,
+   detached; ship bar standing. D1 LICENSED to begin in parallel.

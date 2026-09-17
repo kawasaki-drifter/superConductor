@@ -575,3 +575,21 @@ ADJUDICATION (B7): SHIPS RATIFIED — servedOnly after partiality
    owner's FIRST maintenance item; origin of the live run to be
    identified. B5 RE-DRILL LICENSED: mini-window, binary+app,
    operator at the glass with the rifle question.
+B5 RE-DRILL (2026-09-16 22:37 - 2026-09-17): PASS. Deployed scd
+   7eed88d8 (HEAD 5af8ac8ce: Phase B + B7), notarized, stapled,
+   loadout unchanged, GUI quit in stop (1s clean), serving :60343
+   in 15s. WIRE: zero token events; terminal claims=[]
+   refused_claims=1 refusal=true; ZERO rifle designations anywhere
+   in the stream. GLASS: operator asked the rifle question at the
+   real UI — answer lane: "Deliberate refusal — nothing in this
+   answer is grounded." No rifle name in any styling.
+   *** TICKET #6 CLOSED ON THE GLASS *** — first opened 2026-09-10
+   16:27 when three refused drafts were rendered as replies. The
+   operator's standing guidance ("shown text is a draft") is
+   RETIRED: what the screen shows is what the gate certified.
+   Mutant-runner origin: no cron/launchd/standing job found —
+   attributed to a late-finishing detached sweep; 24D0-P1 fix
+   (runner-to-worktree) remains the gates owner's first item.
+   Remaining licensed drills (five-eyes partiality declaration,
+   andrew-bolton non-silence) to be run by the operator at
+   convenience; not blocking.

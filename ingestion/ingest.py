@@ -281,6 +281,62 @@ def _split_oversized(text: str, abs_start: int, retrieval_prefix: str,
 _HEADING_RE = re.compile(r"^#{1,6}\s")
 _HEADING_MAX_CHARS = 120
 
+# 24INGEST-P4 (docket #9, Bolton's eight footnotes, ops/PHASE-D-ONE-PAGERS-2026-09-17.md D2's relevance
+# item): a footnote record ("111 Oral evidence - Ambassador John Bolton, 21 March 2023.") is the single
+# best lexical AND semantic match for a "<name> ... <date>" question precisely BECAUSE that citation
+# record IS its whole content — it out-ranks the body paragraph that actually states what Bolton
+# testified, and eight near-identical footnotes (one per index the body cites) look like eight
+# independent measured claims instead of one degenerate apparatus hit. Apparatus text names ITS SOURCE,
+# never the document's own content, and must never become a citable chunk. TWO DISTINCT DETECTORS below,
+# not one fuzzy combined heuristic — MEASURED against two real corpus documents that use two different
+# conventions for the same apparatus:
+#
+# (1) HEADING-SCOPED (_in_apparatus_section) — for a document that collects its citations under one
+# section. A numbered-list regex on its own (`^\d+\.\s`) is indistinguishable from a genuine enumerated
+# genuine enumerated body list elsewhere in the corpus (equipment counts, numbered requirements,
+# procedural steps) — MEASURED against the real corpus (List_of_equipment_of_the_British_Army.pdf): the
+# body's own "## Vision systems" list and a references list both contain numbered/bulleted lines, and
+# only the ENCLOSING HEADING tells them apart. references?/footnotes?/endnotes?/bibliography are
+# unambiguous apparatus words; bare "notes" is deliberately excluded — "## Field notes" or "## Design
+# notes" are body content, not a citation list, and a word this common is the over-refusal side of the
+# same coin 24INGEST-P4 is not licensed to touch (docs/01 §7). "external links" joins the list MEASURED,
+# not guessed: the real corpus (List_of_equipment_of_the_British_Army.pdf) carries a Wikipedia-style
+# "## External links" section of the identical shape (numbered citation-record entries) immediately
+# after "## References" — the same apparatus, a different heading word, caught only because this fix was
+# checked against real extracted text rather than assumed correct from the mechanism alone.
+_APPARATUS_HEADING_RE = re.compile(
+    r"\b(references?|footnotes?|endnotes?|bibliography|external\s+links?)\b", re.IGNORECASE
+)
+
+
+def _in_apparatus_section(heading_stack: dict[int, str]) -> bool:
+    """True iff ANY heading currently enclosing this position (checked at every depth, not just the
+    deepest) names a references/footnotes/endnotes/bibliography section — "## Sources" -> "### 2023"
+    still means every paragraph under it is apparatus, a subsection heading does not un-scope it."""
+    return any(_APPARATUS_HEADING_RE.search(h) for h in heading_stack.values())
+
+
+# (2) SHAPE-SCOPED (_is_apparatus_paragraph) — for a document with NO apparatus heading at all: docket
+# #9's own document (isc_special-report-iran_2025.pdf) threads each page footnote inline as its own
+# paragraph, wherever the source page break fell, never collected under one section — heading-scoping
+# alone would catch NONE of Bolton's eight. MEASURED against that real corpus: 443 footnotes in this one
+# document are the pure "<N> Oral evidence - <witness>, <date>." / "<N> Written evidence - <source>,
+# <date>." shape and carry NOTHING beyond the citation record. Anchored to the WHOLE paragraph (`match`
+# against a string with no internal blank line, `.` not matching newlines, ending `\s*$`), not just its
+# opening — a SUBSTANTIVE footnote in the SAME document ("14 As previously noted, the Committee began
+# this Inquiry...", "21 Academic Michael Axworthy explains... (Revolutionary Iran, ...)") carries real
+# content beyond a bare citation and does NOT match, so it is correctly left alone: this shape must not
+# become a second over-refusal surface (docs/01 §7) by discarding a footnote that states a fact.
+_FOOTNOTE_CITATION_RE = re.compile(r"^\d{1,4}\s+(?:Oral|Written)\s+evidence\s*[-–—]\s*.+\.\s*$")
+
+
+def _is_apparatus_paragraph(stripped: str) -> bool:
+    """True iff `stripped` (one whole _chunk_full paragraph) is ENTIRELY a bare footnote citation
+    record — nothing beyond naming its source. Independent of _in_apparatus_section: a document may have
+    one, the other, both, or neither, and each was found by checking a REAL corpus document that needed
+    it, not assumed from the mechanism alone."""
+    return bool(_FOOTNOTE_CITATION_RE.match(stripped))
+
 
 def _heading_depth(heading: str) -> int:
     """The nesting depth of a markdown heading — its leading run of `#` characters."""
@@ -434,7 +490,19 @@ def _chunk_full(text: str) -> list[tuple[str, str, int, int, int, int]]:
     into one chunk per data row, so a fact like `L5.6` sharing 1640 chars with five sibling rows is no
     longer diluted below BM25's notice. A held-back heading is dropped rather than merged into a table's
     first row — heading_stack already covers the table's findability, and a row's cited text must stay
-    exactly that row. Every row of one table gets the SAME parent span (computed once, before the rows)."""
+    exactly that row. Every row of one table gets the SAME parent span (computed once, before the rows).
+
+    APPARATUS TEXT (24INGEST-P4) is never emitted as a chunk at all: a paragraph under a references/
+    footnotes/endnotes/bibliography/external-links heading at ANY depth in heading_stack (_in_apparatus_
+    section), OR a paragraph that IS in its entirety a bare footnote citation record with no such
+    heading (_is_apparatus_paragraph — docket #9's own document threads its footnotes inline, one per
+    page break, never collected under a section) — either way, skipped exactly like a blank paragraph.
+    It names its source, not the document's own content, and citing it hands the operator a footnote
+    index instead of the fact the footnote supports. Checked before both the table branch and the
+    ordinary-paragraph branch, so an apparatus SECTION containing a markdown table of citations (rare,
+    but not impossible) is covered the same way prose apparatus is. A SUBSTANTIVE footnote (one that
+    states a fact, not just a source) matches neither detector and is kept — 24INGEST-P4 closes an
+    over-grounding surface without opening an over-refusal one (docs/01 §7)."""
     out: list[tuple[str, str, int, int, int, int]] = []
     cursor = 0
     heading_start: int | None = None  # start of the earliest held-back heading in the current chain
@@ -468,6 +536,14 @@ def _chunk_full(text: str) -> list[tuple[str, str, int, int, int, int]]:
                 heading_start = start
             continue
         heading_path = "\n".join(heading_stack[d] for d in sorted(heading_stack))
+        if _in_apparatus_section(heading_stack) or _is_apparatus_paragraph(stripped):
+            # 24INGEST-P4: apparatus text — either this paragraph sits under a references/footnotes/
+            # endnotes/bibliography heading, or it IS (in its entirety) a bare footnote citation record
+            # with no enclosing heading at all (docket #9's own document). Never a citable chunk either
+            # way. A held-back heading cannot attach to apparatus content; dropped the same way the
+            # table branch below already drops it before calling into apparatus-free code.
+            heading_start = None
+            continue
         if _TABLE_ROW_RE.match(stripped):
             # A table's rows get findability through retrieval_text's heading_path (Step 2), not by
             # merging a held-back heading into a row's own cited text — that text must stay exactly the

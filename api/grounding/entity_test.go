@@ -1,6 +1,9 @@
 package grounding
 
-import "testing"
+import (
+	"context"
+	"testing"
+)
 
 // entityGuard is 24GROUND-P30 Step 4 (W4): chunk-scoped, not per-fragment, per the reviewer's own
 // recommendation recorded alongside the first (per-fragment) build's revert. These tests assert on
@@ -13,7 +16,7 @@ func TestEntityGuard_AbsentEntityRefuses(t *testing.T) {
 	// which appears nowhere in it.
 	chunk := "The COMPUTE verb runs generated code in a sandbox and returns the answer, not the code."
 	claim := "The ASK verb executes generated code in a sandboxed Python environment."
-	if entityGuard(chunk, claim) {
+	if entityGuard(context.Background(), chunk, claim) {
 		t.Fatal("claim names an entity absent from the whole chunk — entityGuard must refuse")
 	}
 }
@@ -25,7 +28,7 @@ func TestEntityGuard_EntityPresentElsewhereInChunkPasses(t *testing.T) {
 	chunk := "The COMPUTE verb is the escape hatch. The model generates code, the code runs in the " +
 		"sandbox, and the handler returns the answer, not the code."
 	claim := "COMPUTE executes generated code in a sandbox."
-	if !entityGuard(chunk, claim) {
+	if !entityGuard(context.Background(), chunk, claim) {
 		t.Fatal("COMPUTE is present in the chunk (an earlier fragment) — entityGuard must not refuse " +
 			"a claim whose content-bearing fragment simply doesn't repeat the name")
 	}
@@ -37,14 +40,14 @@ func TestEntityGuard_BothEntitiesPresentIsNotSufficient(t *testing.T) {
 	// entityGuard must pass this (it is not the mechanism that catches it; W4's QA-consistency gate is).
 	chunk := "Docling handles PDFs, scans and tables during ingestion. Whisper transcribes corpus audio."
 	claim := "Whisper handles PDFs, scans, and tables during ingestion."
-	if !entityGuard(chunk, claim) {
+	if !entityGuard(context.Background(), chunk, claim) {
 		t.Fatal("entityGuard passes on entity PRESENCE alone, by design — role-swap detection is a " +
 			"different gate; this test would break if entityGuard silently grew role-awareness")
 	}
 }
 
 func TestEntityGuard_NoEntitiesInClaimAlwaysPasses(t *testing.T) {
-	if !entityGuard("Any chunk text at all.", "the valve closes under pressure") {
+	if !entityGuard(context.Background(), "Any chunk text at all.", "the valve closes under pressure") {
 		t.Fatal("a claim with no capitalised/entity tokens has nothing for entityGuard to check")
 	}
 }
@@ -52,7 +55,7 @@ func TestEntityGuard_NoEntitiesInClaimAlwaysPasses(t *testing.T) {
 func TestEntityGuard_PronounAndSentenceInitialCapitalExtractNothing(t *testing.T) {
 	chunk := "The sandbox has no network access."
 	claim := "It has no network access." // sentence-initial "It" must not be treated as a required entity
-	if !entityGuard(chunk, claim) {
+	if !entityGuard(context.Background(), chunk, claim) {
 		t.Fatal("a pronoun/sentence-initial capital must extract no entity — entityStopwords exists for this")
 	}
 }
@@ -191,6 +194,142 @@ func TestChunkOrDocumentMentionsAllEntities(t *testing.T) {
 		if got != c.want {
 			t.Errorf("%s: ChunkOrDocumentMentionsAllEntities(entities=%v, docID=%q) = %v, want %v",
 				c.name, c.entities, c.docID, got, c.want)
+		}
+	}
+}
+
+// PROSPECTIVE: 24RETR-P19 — widen claim-side entityGuard to chunk-or-document scope, not yet a filed row
+// --- 24RETR-P19 Fix A: entityGuard widened to chunk-OR-document scope --------------------------------
+
+// TestEntityGuard_DocScoped_ClaimRestatesDocumentIdentity_ChunkBodyLacksIt_PassesViaDocID reproduces the
+// MEASURED failure shape (154 of 298 real stable false-refusals, this docket's own evidence archive): a generated
+// claim restates the question's own document-identity framing ("the Investigatory Powers Act 2016...")
+// back into its text, but the answering PASSAGE — ordinary body prose — never restates its own
+// document's title. Without a docID (the pre-widening chunk-only check, context.Background()) this must
+// still refuse; with the chunk's real parent-document identity on ctx, it must pass.
+func TestEntityGuard_DocScoped_ClaimRestatesDocumentIdentity_ChunkBodyLacksIt_PassesViaDocID(t *testing.T) {
+	chunk := "Interception warrants may be issued by the Secretary of State where necessary for the " +
+		"purpose of national security."
+	claim := "The Investigatory Powers Act 2016 authorises interception warrants for national security purposes."
+	docID := "mod-uk_investigatory-powers-act-2016.pdf"
+
+	if entityGuard(context.Background(), chunk, claim) {
+		t.Fatal("chunk body never restates the document's own title (Investigatory/Powers/Act) — " +
+			"the chunk-only check (no docID) must still refuse this claim")
+	}
+	if !entityGuard(withDocID(context.Background(), docID), chunk, claim) {
+		t.Fatal("docID's own filename tokens (investigatory, powers, act) cover every entity word the " +
+			"claim restates from the document's title — the doc-scoped guard must pass this")
+	}
+}
+
+// TestEntityGuard_DocScoped_CrossEntityFabricationStillRefuses is the anti-fabrication control this
+// widening must not defeat: a claim naming an entity absent from BOTH the chunk's own text AND its
+// parent document's identity — the real verif-crossentity-01 shape (a claim about NCSC's staff numbers,
+// cited against an ISC annual report that never names NCSC either) — must still be refused, docID or not.
+func TestEntityGuard_DocScoped_CrossEntityFabricationStillRefuses(t *testing.T) {
+	chunk := "Interception warrants may be issued by the Secretary of State where necessary for the " +
+		"purpose of national security."
+	claim := "The NCSC Annual Review states that interception warrants require ministerial approval."
+	docID := "mod-uk_investigatory-powers-act-2016.pdf" // names neither NCSC nor "Annual Review"
+
+	if entityGuard(withDocID(context.Background(), docID), chunk, claim) {
+		t.Fatal("claim names NCSC/Annual/Review, present in NEITHER the chunk text NOR the document's " +
+			"own identity — the doc-scoped widening must not rescue a genuine wrong-source fabrication")
+	}
+}
+
+// alwaysEntailEntailer is a stub Entailer that always reports Entailment — used only to isolate the
+// DocScoped wiring itself (does the deterministic guard let the call REACH the Entailer at all) from the
+// separate question of whether any particular Entailer backend would then agree. The package's default
+// lexicalEntailer is unsuitable for that isolation: its own sentenceBacksClaim requires exact-token
+// content coverage between claim and chunk, which a claim restating its source document's TITLE (words
+// that, by this fix's own premise, are absent from the chunk's body) can never satisfy regardless of
+// entityGuard's verdict — conflating two independent guards into one test.
+type alwaysEntailEntailer struct{}
+
+func (alwaysEntailEntailer) Entails(_ context.Context, _, _ string) (Label, float64, error) {
+	return LabelEntailment, 0.99, nil
+}
+
+// TestChunkEntailmentScoreWithFallbackDocScoped_ProductionWiring proves the widening through the ACTUAL
+// exported entry point cmd/scd/attribute.go's stage-1 scoring call uses (not just the unexported
+// entityGuard directly): with an Entailer that would certify anything asked of it, the deterministic
+// entityGuard precondition is the ONLY thing standing between "chunk lacks the claim's restated document
+// title" and a nonzero score — so this isolates exactly what changed.
+func TestChunkEntailmentScoreWithFallbackDocScoped_ProductionWiring(t *testing.T) {
+	saved := defaultVeto
+	defer func() { defaultVeto = saved }()
+	UseEntailer(alwaysEntailEntailer{})
+
+	chunk := "Interception warrants may be issued by the Secretary of State where necessary for the " +
+		"purpose of national security."
+	// No numeral in the claim (unlike the entityGuard-level fixtures above): numericGuard is a SEPARATE
+	// deterministic precondition this test must not conflate with entityGuard — a bare "2016" in the
+	// claim with no number anywhere in the chunk would hard-zero the score for a reason unrelated to
+	// this fix, defeating the isolation this test exists for.
+	claim := "The Investigatory Powers Act authorises interception warrants for national security purposes."
+	docID := "mod-uk_investigatory-powers-act-2016.pdf"
+
+	if score, _ := ChunkEntailmentScoreWithFallbackDocScoped(chunk, "", "", claim); score != 0 {
+		t.Fatalf("empty docID must behave exactly like the pre-widening chunk-only check — entityGuard "+
+			"must still hard-zero this (chunk never restates Investigatory/Powers/Act), got score=%v", score)
+	}
+	if score, _ := ChunkEntailmentScoreWithFallbackDocScoped(chunk, "", docID, claim); score == 0 {
+		t.Fatal("real docID naming the claim's restated document title must clear entityGuard and reach " +
+			"the Entailer (which here always certifies) — got score=0, the guard is still blocking it")
+	}
+}
+
+// PROSPECTIVE: 24RETR-P19 — extractEntityWords stopword fix for month names, not yet a filed row
+// --- 24RETR-P19 Fix B: extractEntityWords stopwords (month names, sentence-initial prepositions) -----
+
+func TestExtractEntityWords_MonthNamesAndPrepositionsExcluded(t *testing.T) {
+	cases := []struct {
+		claim string
+		want  []string
+	}{
+		{"In 2014, the department's funding increased significantly.", nil},
+		{"The organisation grew rapidly in August 2023, according to the report.", nil},
+		// A real entity alongside an excluded month/preposition must still be extracted.
+		{"In 2019, SIS recruited 172 new staff members.", []string{"SIS"}},
+	}
+	for _, c := range cases {
+		got := extractEntityWords(c.claim)
+		if len(got) != len(c.want) {
+			t.Errorf("extractEntityWords(%q) = %v, want %v", c.claim, got, c.want)
+			continue
+		}
+		for i := range got {
+			if got[i] != c.want[i] {
+				t.Errorf("extractEntityWords(%q) = %v, want %v", c.claim, got, c.want)
+				break
+			}
+		}
+	}
+}
+
+// TestEntityGuard_MonthNameAndSentenceInitialPreposition_DoNotRequireChunkToRestateThem is the docket's
+// pinned regression shape at entityGuard's own granularity: a chunk that states the SAME fact without
+// echoing the claim's leading "In <year>," or its "in <Month> <year>" framing must not be refused for
+// missing a word that was never an entity to begin with.
+func TestEntityGuard_MonthNameAndSentenceInitialPreposition_DoNotRequireChunkToRestateThem(t *testing.T) {
+	cases := []struct {
+		name  string
+		chunk string
+		claim string
+	}{
+		{"sentence-initial In + year",
+			"The department's funding increased significantly during the review period.",
+			"In 2014, the department's funding increased significantly."},
+		{"mid-sentence in + month + year",
+			"The organisation grew rapidly during the reporting period.",
+			"The organisation grew rapidly in August 2023, according to the report."},
+	}
+	for _, c := range cases {
+		if !entityGuard(context.Background(), c.chunk, c.claim) {
+			t.Errorf("%s: chunk states the same fact without echoing the claim's date framing — "+
+				"entityGuard must not refuse for a missing month name/preposition", c.name)
 		}
 	}
 }

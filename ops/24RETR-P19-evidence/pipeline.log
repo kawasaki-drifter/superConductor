@@ -1,0 +1,72 @@
+[10:57:13] === STEP 0: build scd once (after-arm HEAD, shared by both arms -- only ingest.py differs) ===
+[10:57:13] === STEP 0b: provision loadout once (shared -- reason model/tier unaffected by ingest) ===
+[10:57:13] loadout OK: /private/tmp/p4-measure/loadout.json
+[10:57:13] === before-arm: ingest (root=/private/tmp/p4-measure/before-arm) -> /private/tmp/p4-measure/before-run/store.db ===
+[12:04:40] FATAL: before-arm ingest FAILED (rc=139, 4047s) -- see /private/tmp/p4-measure/before-run/ingest.log
+2026-09-17 13:03:13,404 MatchingPostProcessor WARNING  Orphan pdf_cell 132 recovered to col=1 by nearest-column fallback (row=3, x=631.9, dist=66.9)
+2026-09-17 13:03:13,404 MatchingPostProcessor WARNING  Orphan pdf_cell 133 recovered to col=1 by nearest-column fallback (row=3, x=643.6, dist=55.2)
+2026-09-17 13:03:13,404 MatchingPostProcessor WARNING  Orphan pdf_cell 134 recovered to col=1 by nearest-column fallback (row=3, x=655.2, dist=43.6)
+2026-09-17 13:03:13,404 MatchingPostProcessor WARNING  Orphan pdf_cell 135 recovered to col=1 by nearest-column fallback (row=3, x=666.9, dist=31.9)
+[33m[WARNING] 2026-09-17 13:03:22,398 [RapidOCR] main.py:132: The text detection result is empty[0m
+RapidOCR returned empty result!
+2026-09-17 13:03:32,665 MatchingPostProcessor WARNING  Orphan pdf_cell 100 recovered to row=15 by nearest-row fallback (col=0, y=863.9, dist=28.0)
+2026-09-17 13:03:32,665 MatchingPostProcessor WARNING  Orphan pdf_cell 101 recovered to row=15 by nearest-row fallback (col=1, y=863.9, dist=28.0)
+2026-09-17 13:03:32,665 MatchingPostProcessor WARNING  Orphan pdf_cell 102 recovered to row=15 by nearest-row fallback (col=1, y=863.9, dist=28.0)
+2026-09-17 13:03:32,665 MatchingPostProcessor WARNING  Orphan pdf_cell 103 recovered to row=15 by nearest-row fallback (col=1, y=863.9, dist=28.0)
+@@PROGRESS@@ {"phase": "done", "index": 56, "total": 71, "file": "nato_ajp-01-allied-joint-doctrine_edf-2025.pdf", "elapsed_s": 98.1}
+@@PROGRESS@@ {"phase": "start", "index": 57, "total": 71, "file": "nato_ajp-3-allied-joint-doctrine-conduct-of-operations_edd-2026.pdf"}
+[32m[INFO] 2026-09-17 13:03:39,409 [RapidOCR] base.py:23: Using engine_name: onnxruntime[0m
+[32m[INFO] 2026-09-17 13:03:39,409 [RapidOCR] main.py:63: Using /private/tmp/claude-501/-Users-dave-code-ai-root-superConductor/23cf3c44-0bc7-4ac5-bd1f-a7744c7c4dd7/scratchpad/docling-models/RapidOcr/PP-OCRv6_det_small.onnx[0m
+[32m[INFO] 2026-09-17 13:03:39,418 [RapidOCR] base.py:23: Using engine_name: onnxruntime[0m
+[32m[INFO] 2026-09-17 13:03:39,418 [RapidOCR] main.py:63: Using /private/tmp/claude-501/-Users-dave-code-ai-root-superConductor/23cf3c44-0bc7-4ac5-bd1f-a7744c7c4dd7/scratchpad/docling-models/RapidOcr/ch_ppocr_mobile_v2.0_cls_mobile.onnx[0m
+[32m[INFO] 2026-09-17 13:03:39,427 [RapidOCR] base.py:23: Using engine_name: onnxruntime[0m
+[32m[INFO] 2026-09-17 13:03:39,427 [RapidOCR] main.py:63: Using /private/tmp/claude-501/-Users-dave-code-ai-root-superConductor/23cf3c44-0bc7-4ac5-bd1f-a7744c7c4dd7/scratchpad/docling-models/RapidOcr/PP-OCRv6_rec_small.onnx[0m
+Loading weights:   0%|          | 0/770 [00:00<?, ?it/s]Loading weights: 100%|██████████| 770/770 [00:00<00:00, 28676.07it/s]
+RapidOCR returned empty result!
+2026-09-17 13:04:21,447 MatchingPostProcessor WARNING  Orphan pdf_cell 27 recovered to row=1 by nearest-row fallback (col=3, y=418.6, dist=73.1)
+2026-09-17 13:04:21,447 MatchingPostProcessor WARNING  Orphan pdf_cell 28 recovered to row=1 by nearest-row fallback (col=3, y=418.6, dist=73.1)
+2026-09-17 13:04:21,447 MatchingPostProcessor WARNING  Orphan pdf_cell 172 recovered to row=6 by nearest-row fallback (col=0, y=1173.1, dist=47.9)
+2026-09-17 13:04:21,447 MatchingPostProcessor WARNING  Orphan pdf_cell 173 recovered to row=6 by nearest-row fallback (col=0, y=1173.1, dist=47.9)
+2026-09-17 13:04:21,447 MatchingPostProcessor WARNING  Orphan pdf_cell 174 recovered to row=6 by nearest-row fallback (col=1, y=1173.1, dist=47.9)
+2026-09-17 13:04:21,447 MatchingPostProcessor WARNING  Orphan pdf_cell 175 recovered to row=6 by nearest-row fallback (col=1, y=1173.1, dist=47.9)
+[33m[WARNING] 2026-09-17 13:04:27,852 [RapidOCR] main.py:132: The text detection result is empty[0m
+RapidOCR returned empty result!
+/Users/dave/.local/share/uv/python/cpython-3.11.15-macos-aarch64-none/lib/python3.11/multiprocessing/resource_tracker.py:254: UserWarning: resource_tracker: There appear to be 1 leaked semaphore objects to clean up at shutdown
+  warnings.warn('resource_tracker: There appear to be %d '
+[12:04:40] before-arm FAILED -- continuing to after-arm anyway for partial data
+[12:04:40] === after-arm: ingest (root=/Users/dave/code/ai-root/superConductor) -> /private/tmp/p4-measure/after-run/store.db ===
+[12:10:30] FATAL: after-arm ingest FAILED (rc=139, 350s) -- see /private/tmp/p4-measure/after-run/ingest.log
+@@PROGRESS@@ {"phase": "start", "index": 10, "total": 71, "file": "council-on-geostrategy_britains-world-geopolitical-maps_2026.pdf"}
+[32m[INFO] 2026-09-17 13:08:13,515 [RapidOCR] base.py:23: Using engine_name: onnxruntime[0m
+[32m[INFO] 2026-09-17 13:08:13,516 [RapidOCR] main.py:63: Using /private/tmp/claude-501/-Users-dave-code-ai-root-superConductor/23cf3c44-0bc7-4ac5-bd1f-a7744c7c4dd7/scratchpad/docling-models/RapidOcr/PP-OCRv6_det_small.onnx[0m
+[32m[INFO] 2026-09-17 13:08:13,525 [RapidOCR] base.py:23: Using engine_name: onnxruntime[0m
+[32m[INFO] 2026-09-17 13:08:13,525 [RapidOCR] main.py:63: Using /private/tmp/claude-501/-Users-dave-code-ai-root-superConductor/23cf3c44-0bc7-4ac5-bd1f-a7744c7c4dd7/scratchpad/docling-models/RapidOcr/ch_ppocr_mobile_v2.0_cls_mobile.onnx[0m
+[32m[INFO] 2026-09-17 13:08:13,534 [RapidOCR] base.py:23: Using engine_name: onnxruntime[0m
+[32m[INFO] 2026-09-17 13:08:13,534 [RapidOCR] main.py:63: Using /private/tmp/claude-501/-Users-dave-code-ai-root-superConductor/23cf3c44-0bc7-4ac5-bd1f-a7744c7c4dd7/scratchpad/docling-models/RapidOcr/PP-OCRv6_rec_small.onnx[0m
+Loading weights:   0%|          | 0/770 [00:00<?, ?it/s]Loading weights: 100%|██████████| 770/770 [00:00<00:00, 27986.50it/s]
+[33m[WARNING] 2026-09-17 13:08:14,677 [RapidOCR] main.py:132: The text detection result is empty[0m
+RapidOCR returned empty result!
+[33m[WARNING] 2026-09-17 13:08:22,521 [RapidOCR] main.py:132: The text detection result is empty[0m
+RapidOCR returned empty result!
+[33m[WARNING] 2026-09-17 13:08:43,541 [RapidOCR] main.py:132: The text detection result is empty[0m
+RapidOCR returned empty result!
+[33m[WARNING] 2026-09-17 13:09:58,811 [RapidOCR] main.py:132: The text detection result is empty[0m
+RapidOCR returned empty result!
+RapidOCR returned empty result!
+[33m[WARNING] 2026-09-17 13:10:17,012 [RapidOCR] main.py:132: The text detection result is empty[0m
+RapidOCR returned empty result!
+@@PROGRESS@@ {"phase": "done", "index": 10, "total": 71, "file": "council-on-geostrategy_britains-world-geopolitical-maps_2026.pdf", "elapsed_s": 129.6}
+@@PROGRESS@@ {"phase": "start", "index": 11, "total": 71, "file": "council-on-geostrategy_china-science-technology_2025.pdf"}
+[32m[INFO] 2026-09-17 13:10:23,105 [RapidOCR] base.py:23: Using engine_name: onnxruntime[0m
+[32m[INFO] 2026-09-17 13:10:23,105 [RapidOCR] main.py:63: Using /private/tmp/claude-501/-Users-dave-code-ai-root-superConductor/23cf3c44-0bc7-4ac5-bd1f-a7744c7c4dd7/scratchpad/docling-models/RapidOcr/PP-OCRv6_det_small.onnx[0m
+[32m[INFO] 2026-09-17 13:10:23,114 [RapidOCR] base.py:23: Using engine_name: onnxruntime[0m
+[32m[INFO] 2026-09-17 13:10:23,114 [RapidOCR] main.py:63: Using /private/tmp/claude-501/-Users-dave-code-ai-root-superConductor/23cf3c44-0bc7-4ac5-bd1f-a7744c7c4dd7/scratchpad/docling-models/RapidOcr/ch_ppocr_mobile_v2.0_cls_mobile.onnx[0m
+[32m[INFO] 2026-09-17 13:10:23,123 [RapidOCR] base.py:23: Using engine_name: onnxruntime[0m
+[32m[INFO] 2026-09-17 13:10:23,123 [RapidOCR] main.py:63: Using /private/tmp/claude-501/-Users-dave-code-ai-root-superConductor/23cf3c44-0bc7-4ac5-bd1f-a7744c7c4dd7/scratchpad/docling-models/RapidOcr/PP-OCRv6_rec_small.onnx[0m
+Loading weights:   0%|          | 0/770 [00:00<?, ?it/s]Loading weights: 100%|██████████| 770/770 [00:00<00:00, 27973.41it/s]
+/Users/dave/.local/share/uv/python/cpython-3.11.15-macos-aarch64-none/lib/python3.11/multiprocessing/resource_tracker.py:254: UserWarning: resource_tracker: There appear to be 1 leaked semaphore objects to clean up at shutdown
+  warnings.warn('resource_tracker: There appear to be %d '
+[12:10:30] after-arm FAILED
+[12:10:30] === PIPELINE COMPLETE ===
+[12:10:30] before results: /private/tmp/p4-measure/before-arm-results.json
+[12:10:30] after  results: /private/tmp/p4-measure/after-arm-results.json

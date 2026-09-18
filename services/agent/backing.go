@@ -62,6 +62,13 @@ type assembleInput interface{ isAssembleInput() }
 type BackingText struct {
 	Primary  string
 	Fallback string
+	// PROSPECTIVE: 24RETR-P19 — widen claim-side entityGuard to chunk-or-document scope, not yet a filed row
+	// DocID is the chunk's parent-document identity (as stored at ingest) — 24RETR-P19 Fix A: carried
+	// through to grounding.ChunkBacksClaimWithFallbackDocScoped/WholeChunkBacksClaimWithFallbackDocScoped
+	// so entityGuard's chunk-OR-document widening sees the same evidence scope the question-side guard
+	// already used (ChunkOrDocumentMentionsAllEntities). Empty is safe — see docIDFromContext's own doc
+	// comment: an empty docID behaves exactly like the pre-widening chunk-only check.
+	DocID string
 }
 
 type Backing map[string]BackingText
@@ -144,11 +151,18 @@ func (b backing) backs(id, claim string) (backed, usedFallback bool) {
 	// call sites to keep re-deriving the same env var identically forever. See
 	// grounding.ChallengerWholeChunkModeActive's own doc comment; unchanged behaviour when no
 	// challenger is configured (the default, every deployed configuration).
-	backsClaim := grounding.ChunkBacksClaimWithFallback
+	//
+	// PROSPECTIVE: 24RETR-P19 — widen claim-side entityGuard to chunk-or-document scope, not yet a filed row
+	// 24RETR-P19 Fix A: the DocScoped variants — bt.DocID carries the SAME chunk-OR-document evidence
+	// scope into entityGuard here that cmd/scd/attribute.go's stage-1 scoring call already uses (see
+	// grounding.ChunkBacksClaimWithFallbackDocScoped's own doc comment for the CRITICAL CONSISTENCY
+	// CONSTRAINT this mirrors — the exact 207/350 stage-1/stage-2 disagreement shape this must not
+	// reopen).
+	backsClaim := grounding.ChunkBacksClaimWithFallbackDocScoped
 	if grounding.ChallengerWholeChunkModeActive() {
-		backsClaim = grounding.WholeChunkBacksClaimWithFallback
+		backsClaim = grounding.WholeChunkBacksClaimWithFallbackDocScoped
 	}
-	backed, usedFallback = backsClaim(bt.Primary, bt.Fallback, claim)
+	backed, usedFallback = backsClaim(bt.Primary, bt.Fallback, bt.DocID, claim)
 	b.memo[backingKey{premise: bt.Primary, claim: claim}] = backVerdict{backed: backed, usedFallback: usedFallback}
 	if usedFallback {
 		b.memo[backingKey{premise: bt.Fallback, claim: claim}] = backVerdict{backed: backed}

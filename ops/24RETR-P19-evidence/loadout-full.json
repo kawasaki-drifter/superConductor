@@ -1,0 +1,38 @@
+{
+  "entries": [
+    {
+      "name": "reason",
+      "ollama_tag": "olmo3-instruct:7b",
+      "capability": "reason",
+      "tier": "T1",
+      "origin": "unknown",
+      "license": "unknown",
+      "digest": "15efdc4a0ac2f685a122936db09b8fe170f2fd26e5e65d4431732369e428c8fe",
+      "engine": "gguf",
+      "priority": 1,
+      "resident": false
+    }
+  ],
+  "entail": {
+    "bin": {
+      "path": "/opt/homebrew/var/sc-entail/scd-entail",
+      "sha256": "9a778efd9aeab920474ee8131ac7c617730b5606909380868b77a6a8ba87edcb"
+    },
+    "ort_lib": {
+      "path": "/opt/homebrew/var/sc-entail/libonnxruntime.1.29.0.dylib",
+      "sha256": "70568a2fdf7be410976244cc113276d0345c5e04835154fc7e447be5ecacc46b"
+    },
+    "model": {
+      "path": "/opt/homebrew/var/sc-entail/nli.onnx",
+      "sha256": "24810b03d645fe7d38b235c4c199105356df5bcbb136fdb3a0e1dfe6c17e989f"
+    },
+    "tokenizer": {
+      "path": "/opt/homebrew/var/sc-entail/tokenizer.json",
+      "sha256": "bb5368279be6e174f0ab2d1d69ca93c1729d6b1795782ed6ff7cad049a02d817"
+    }
+  },
+  "pdf_extraction": {
+    "path": "/opt/homebrew/var/sc-docling",
+    "manifest_sha256": "bef275955069c32edb5713cc35eec521e2e963b2a4dc22f0969f3e65c2f5415a"
+  }
+}

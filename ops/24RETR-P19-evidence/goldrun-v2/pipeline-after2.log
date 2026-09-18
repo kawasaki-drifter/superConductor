@@ -1,0 +1,26 @@
+[03:41:04] === after-arm: launch scd (/private/tmp/p19-measure/scd-after, run-dir=/private/tmp/p19-measure/after-run) ===
+[03:41:16] after-arm scd up (pid 18553, 12s) -- http://127.0.0.1:64859
+[03:41:16] === after-arm: POST /v1/provision/ingest (corpus_dir=/Users/dave/code/ai-root/corpus-deploy-flat) -- real production path, may run ~78min ===
+[05:00:48] after-arm provision/ingest HTTP 200 (4772s / 79min)
+{"ingested":true,"staging":"/private/tmp/p19-measure/after-run/staging/corpus-4620243a498c18f86c50cd5ae287343b.db"}
+
+[05:00:48] === after-arm: goldrun (779 positive+negative questions, 2 inference excluded from aggregate) ===
+[06:37:37] after-arm goldrun done (rc=0, 5809s / 96min) -- tail:
+false-refusal rate (gold, primary metric): 82.2% (686 gold-answerable questions)
+  appliance-directed 100.0%
+  operator-lowercase 84.1%
+  operator-phrased 79.7%
+  prose            73.9%
+  table            92.3%
+
+false-answered rate (negative controls): 4.3% (93 questions)
+  appliance-directed 0.0%
+  operator-lowercase 0.0%
+  operator-phrased 6.4%
+  prose            0.0%
+  table            7.1%
+
+LooksLikeRefusal disagrees with FalseRefused on 85 of 686 gold-answerable questions (supplementary check; see eval/refusal.go's demotion note for why this gap is expected, not a bug)
+[06:37:37] === after-arm: stop scd, wait for confirmed exit ===
+[06:37:38] after-arm scd exited (1s)
+[06:37:38] === AFTER-ONLY RE-RUN COMPLETE ===

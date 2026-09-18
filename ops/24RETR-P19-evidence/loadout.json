@@ -1,0 +1,16 @@
+{
+  "entries": [
+    {
+      "name": "reason",
+      "ollama_tag": "olmo3-instruct:7b",
+      "capability": "reason",
+      "tier": "T1",
+      "origin": "unknown",
+      "license": "unknown",
+      "digest": "15efdc4a0ac2f685a122936db09b8fe170f2fd26e5e65d4431732369e428c8fe",
+      "engine": "gguf",
+      "priority": 1,
+      "resident": false
+    }
+  ]
+}

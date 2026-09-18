@@ -1,0 +1,21 @@
+parent col available: False
+tasks: 472 (120 wrong-value controls)
+25/472 elapsed=11s
+50/472 elapsed=19s
+75/472 elapsed=28s
+100/472 elapsed=43s
+125/472 elapsed=55s
+150/472 elapsed=65s
+175/472 elapsed=72s
+200/472 elapsed=83s
+225/472 elapsed=92s
+250/472 elapsed=99s
+275/472 elapsed=106s
+300/472 elapsed=114s
+325/472 elapsed=122s
+350/472 elapsed=130s
+375/472 elapsed=137s
+400/472 elapsed=146s
+425/472 elapsed=155s
+450/472 elapsed=165s
+DONE

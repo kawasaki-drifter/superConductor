@@ -212,15 +212,25 @@ const (
 )
 
 // zeroReasonTracker is carried on ctx exactly the way truncationTracker (just above) already is — additive,
-// no signature change to any existing function, absent (nil lookup) on every pre-existing caller. LAST
-// WRITE WINS, not sticky-OR like truncationTracker's single bool: a chunk-scope guard (entity-guard,
-// content-floor) fires at most once per evaluation, mutually exclusive with everything else, so there is
-// never more than one write in that case. The native decomposed path (ChunkEntailmentScore) can visit many
-// sentences/facts, each independently zeroing for its own reason — when the WHOLE chunk still ends at 0,
-// this reports whichever reason the LAST sentence/fact evaluated hit, an honest single answer to a question
-// that, for a multi-sentence chunk, genuinely has more than one true cause; the "measure and say so" choice
-// here is to report A real cause, not invent a ranking among several the code never needed to compare
-// before this field existed.
+// no signature change to any existing function, absent (nil lookup) on every pre-existing caller.
+//
+// HIGHEST-PROB-WINS, not last-write-wins — CORRECTED 24RETR-P20 Phase 1 (2026-09-18), from a real
+// measurement bug the characterisation run itself caught. A chunk-scope guard (entity-guard, content-
+// floor) fires at most once per evaluation, mutually exclusive with everything else, so this distinction
+// is inert there. The native decomposed path (ChunkEntailmentScore) is where it matters: it visits many
+// sentences/facts, and a LATER sentence containing no number at all trivially fails numericGuard (claimQ
+// non-empty, sentQ empty, entailsQuantity never runs) — under last-write-wins that trivial, uninformative
+// failure silently overwrote an EARLIER sentence's real non-entailment verdict (a genuine Entails call
+// that ran and scored, say, 0.065) purely because it happened to be evaluated later in splitSentences'
+// order, with no relationship to which sentence actually came closest. Measured directly
+// (ops/24RETR-P20-evidence/, the "6 months" / "1 in 10,000,000,000" cases): isolating the SAME candidate
+// sentence alone reports reason=non-entailment; scoring it inside its real multi-sentence parent section
+// reported reason=numeric-guard instead — a materially different, misleading answer to "what actually
+// blocked this," entirely an artifact of iteration order, not of anything about the pair being scored.
+// HIGHEST-PROB-WINS fixes this: a candidate only overwrites the tracker when its prob is >= what's
+// already recorded, so a real (even low) Entails score always outranks a trivial guard-fail's prob=0, and
+// among same-prob candidates (most commonly several prob=0 guard-fails) the latest still wins — the
+// original tie-break, preserved exactly where it was never wrong.
 type zeroReasonTracker struct {
 	mu     sync.Mutex
 	reason zeroReason
@@ -236,11 +246,14 @@ func withZeroReasonTracker(ctx context.Context) (context.Context, *zeroReasonTra
 }
 
 // markZeroReason records why a scorer is about to return 0. A no-op when no tracker is installed, same
-// posture as markTruncated.
+// posture as markTruncated. Overwrites only when prob >= what is already tracked (zeroReasonTracker's own
+// doc comment) — the first mark always wins outright (set starts false).
 func markZeroReason(ctx context.Context, reason zeroReason, prob float64) {
 	if t, ok := ctx.Value(zeroReasonTrackerKey{}).(*zeroReasonTracker); ok {
 		t.mu.Lock()
-		t.reason, t.prob, t.set = reason, prob, true
+		if !t.set || prob >= t.prob {
+			t.reason, t.prob, t.set = reason, prob, true
+		}
 		t.mu.Unlock()
 	}
 }

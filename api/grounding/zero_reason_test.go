@@ -280,6 +280,34 @@ func TestZeroReason_Native_ScoreAboveZero_ReasonAbsent(t *testing.T) {
 	}
 }
 
+// TestZeroReason_Native_HighestProbWins_NotLastWriteWins is a regression test for a real measurement bug
+// the 24RETR-P20 Phase 1 characterisation run itself caught: a multi-sentence chunk where sentence 1
+// genuinely reaches the Entailer (a real, if low, non-entailment prob) and a LATER sentence carries no
+// number at all, so numericGuard trivially fails it (claimQ non-empty, sentQ empty) with prob=0 -- purely
+// an artifact of iteration order, unrelated to which sentence actually came closest. Before the fix,
+// last-write-wins reported reason=numeric-guard (the trivial, uninformative later failure); the correct
+// answer, matching what the SAME sentence reports when scored alone, is reason=non-entailment.
+func TestZeroReason_Native_HighestProbWins_NotLastWriteWins(t *testing.T) {
+	withStubEntailer(t, reasonStubEntailer{label: LabelNeutral, prob: 0.0652})
+	// Two sentences: the first shares the claim's own "at least 6 hours" quantity (numericGuard passes,
+	// reaching the Entailer stub for a real, if low, non-entailment verdict); the second has no number in
+	// it at all, so numericGuard trivially fails it before the Entailer is ever consulted.
+	chunk := "the pump operates continuously for at least 6 hours under normal load. " +
+		"maintenance staff conduct routine inspections."
+	claim := "the pump operates continuously for at least 6 hours."
+	score, _, reason, prob := ChunkEntailmentScoreWithFallbackDocScopedReason(chunk, "", "", claim)
+	if score != 0 {
+		t.Fatalf("expected score=0 (neither sentence clears threshold), got %v", score)
+	}
+	if reason != "non-entailment" {
+		t.Fatalf("expected the EARLIER sentence's real non-entailment verdict to win over the LATER "+
+			"sentence's trivial numeric-guard failure (prob=0 < prob=0.0652), got reason=%q", reason)
+	}
+	if prob != 0.0652 {
+		t.Fatalf("expected the winning reason's own prob carried through, got %v", prob)
+	}
+}
+
 // The three sentence-scoped deterministic guards below never reach the Entailer at all -- the stub
 // entailer used for all three is alwaysEntailEntailer, proving the guard itself (not an entailment
 // verdict) is what produced the zero.

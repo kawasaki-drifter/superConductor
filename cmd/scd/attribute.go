@@ -515,8 +515,9 @@ func attributeByArgmax(admitted []knowledge.Chunk, claim, question, selfCitedID 
 		}
 	}
 	log.Printf("scd: attribution-tier-trace question_marker=%q admitted=%d entity_filtered=%d "+
-		"tier2_fired=%v tier2_pool=%d tiered_best=%s untiered_best=%s changed=%v",
-		marker.word, len(admitted), len(entityFiltered), tier2Fired, len(scored), bestID, untieredBestID, changed)
+		"tier2_fired=%v tier2_pool=%d tiered_best=%s untiered_best=%s changed=%v best_score=%.4f threshold=%.2f",
+		marker.word, len(admitted), len(entityFiltered), tier2Fired, len(scored), bestID, untieredBestID, changed,
+		bestScore, grounding.CalibratedThreshold)
 
 	if bestScore >= grounding.CalibratedThreshold {
 		return bestID, bestScore, true
@@ -534,7 +535,14 @@ func attributeByArgmax(admitted []knowledge.Chunk, claim, question, selfCitedID 
 func scoreCandidates(candidates []knowledge.Chunk, claim string, scoreOf func(string, string, string) (float64, bool)) (bestID string, bestScore float64) {
 	for _, c := range candidates {
 		bt := backingTextOf(c)
-		score, _ := scoreOf(bt.Primary, bt.Fallback, claim)
+		score, usedFallback := scoreOf(bt.Primary, bt.Fallback, claim)
+		// PER-CANDIDATE TRACE (FR-floor triage docket, 2026-09-17) — score-neutral, permanent: the
+		// tier/verifier traces only ever carried the WINNING score, so a refusal's line could not
+		// distinguish "every candidate near-missed the threshold" from "every candidate hard-zeroed
+		// on a deterministic guard" (measured: 401 stable false-refusals all logged score=0.0000 with
+		// no way to tell which). One line per scored candidate closes that, same byte-offset funnel
+		// correlation as every other "scd: *-trace" line.
+		log.Printf("scd: attribution-candidate-trace chunk=%s score=%.4f used_fallback=%v", c.ID, score, usedFallback)
 		if score > bestScore {
 			bestScore = score
 			bestID = c.ID

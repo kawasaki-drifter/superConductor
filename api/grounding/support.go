@@ -259,7 +259,6 @@ func markZeroReason(ctx context.Context, reason zeroReason, prob float64) {
 }
 
 // docIDKey/withDocID/docIDFromContext carry a chunk's parent-document identity (DocID, as stored at
-// PROSPECTIVE: 24RETR-P19 — widen claim-side entityGuard to chunk-or-document scope, not yet a filed row
 // ingest) onto ctx for entityGuard's doc-identity widening (24RETR-P19, Fix A) — the SAME "additive,
 // carried on ctx, costs no signature change" shape truncationTracker already uses just above (see its
 // own doc comment for why that shape was chosen). Every EXISTING ChunkBacksClaim/ChunkEntailmentScore/
@@ -316,7 +315,6 @@ func ChunkBacksClaimWithFallback(primary, fallback, claim string) (backed, usedF
 
 // ChunkBacksClaimTruncatedDocScoped mirrors ChunkBacksClaimTruncated exactly, additionally carrying
 // docID onto ctx (withDocID) so entityGuard sees the chunk's parent-document identity as a second
-// PROSPECTIVE: 24RETR-P19 — widen claim-side entityGuard to chunk-or-document scope, not yet a filed row
 // evidence scope — 24RETR-P19 Fix A, the claim-side counterpart of ChunkOrDocumentMentionsAllEntities'
 // own v1.1 widening of the QUESTION-side guard (see its doc comment for the shared rationale: a claim
 // restating its own source document's name, e.g. "the Investigatory Powers Act 2016...", has no
@@ -336,7 +334,6 @@ func ChunkBacksClaimTruncatedDocScoped(chunkText, docID, claim string) (backed, 
 // (ChunkBacksClaimTruncatedDocScoped above). This is services/agent/backing.go's stage-2 citation-
 // survival call after Fix A — it MUST see the SAME widened guard cmd/scd/attribute.go's stage-1 scoring
 // call does (ChunkEntailmentScoreWithFallbackDocScoped below), the CRITICAL CONSISTENCY CONSTRAINT
-// PROSPECTIVE: 24RETR-P19 — widen claim-side entityGuard to chunk-or-document scope, not yet a filed row
 // 24RETR-P19's own docket states explicitly: WholeChunkBacksClaim's doc comment, just below, already
 // records the one time this repo shipped exactly this mismatch (207 of 350 stage-1 certifications
 // silently downgraded because stage 2 asked "the same" question a different way) — Fix A must not
@@ -485,7 +482,6 @@ func ChunkEntailmentScoreWithFallback(primary, fallback, claim string) (score fl
 }
 
 // ChunkEntailmentScoreTruncatedDocScoped mirrors ChunkEntailmentScoreTruncated exactly, doc-identity-
-// PROSPECTIVE: 24RETR-P19 — widen claim-side entityGuard to chunk-or-document scope, not yet a filed row
 // scoped (see ChunkBacksClaimTruncatedDocScoped, 24RETR-P19 Fix A) — this is cmd/scd/attribute.go's
 // stage-1 scoring call (attributeByArgmax's scoreOf, native-entailer arm).
 func ChunkEntailmentScoreTruncatedDocScoped(chunkText, docID, claim string) (score float64, truncated bool) {
@@ -629,7 +625,6 @@ func WholeChunkEntailmentScoreWithFallback(primary, fallback, claim string) (sco
 }
 
 // WholeChunkEntailmentScoreTruncatedDocScoped mirrors WholeChunkEntailmentScoreTruncated exactly,
-// PROSPECTIVE: 24RETR-P19 — widen claim-side entityGuard to chunk-or-document scope, not yet a filed row
 // doc-identity-scoped (24RETR-P19 Fix A) — cmd/scd/attribute.go's stage-1 scoring call, challenger arm.
 func WholeChunkEntailmentScoreTruncatedDocScoped(chunkText, docID, claim string) (score float64, truncated bool) {
 	ctx, tracker := withTruncationTracker(context.Background())
@@ -745,7 +740,6 @@ func WholeChunkBacksClaimWithFallback(primary, fallback, claim string) (backed, 
 }
 
 // WholeChunkBacksClaimTruncatedDocScoped mirrors WholeChunkBacksClaimTruncated exactly, doc-identity-
-// PROSPECTIVE: 24RETR-P19 — widen claim-side entityGuard to chunk-or-document scope, not yet a filed row
 // scoped (24RETR-P19 Fix A) — services/agent/backing.go's stage-2 citation-survival call, challenger arm.
 func WholeChunkBacksClaimTruncatedDocScoped(chunkText, docID, claim string) (backed, truncated bool) {
 	ctx, tracker := withTruncationTracker(context.Background())
@@ -1262,7 +1256,6 @@ func isDenialMarker(word string) bool {
 // Step 2, entityGuard's first build, reverted before shipping; carried forward unchanged here).
 //
 // SHARED WITH extractPassageEntityWords AND isQuestionSideStopword (below) — the QUESTION-side entity
-// PROSPECTIVE: 24RETR-P19 — extractEntityWords stopword fix for month names, not yet a filed row
 // machinery, NOT this docket's territory. 24RETR-P19's own DIRECTIVE says explicitly "do NOT... alter
 // the question-side guard," so Fix B's new stopwords (months, sentence-initial prepositions) go in
 // claimSideOnlyStopwords, a SEPARATE list extractEntityWords alone consults — adding them HERE instead
@@ -1275,7 +1268,6 @@ var entityStopwords = []string{
 	"which", "what", "who", "whom", "when", "where", "why", "how",
 }
 
-// PROSPECTIVE: 24RETR-P19 — extractEntityWords stopword fix for month names, not yet a filed row
 // claimSideOnlyStopwords is 24RETR-P19 Fix B (2026-09-17), scoped to extractEntityWords ALONE — see
 // entityStopwords' own doc comment for why this is a separate list rather than an addition to it.
 // extractEntityWords' ordinary-Title-Case branch had no defence against either month names or sentence-
@@ -1404,7 +1396,6 @@ func hasUpperBeyondFirstRune(s string) bool {
 // a necessary, not sufficient, condition, and W4's own text says so — "catch rate alone is 1 of 3,
 // acceptable ONLY inside the conjunction, never as the sole defence."
 //
-// PROSPECTIVE: 24RETR-P19 — widen claim-side entityGuard to chunk-or-document scope, not yet a filed row
 // WIDENED TO CHUNK-OR-DOCUMENT SCOPE (24RETR-P19, Fix A, 2026-09-17): a generated claim routinely
 // restates the QUESTION's own document-identity framing back into its text ("the Investigatory Powers
 // Act 2016...", "the NCSC Annual Review...") — a body chunk has no obligation to restate its own

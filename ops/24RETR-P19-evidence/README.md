@@ -1,4 +1,3 @@
-<!-- PROSPECTIVE: 24RETR-P19 — this evidence bundle documents a docket not yet filed as a ledger row -->
 # 24RETR-P19 evidence bundle — 2026-09-17 FalseRefused-floor triage
 
 Archived from `/private/tmp/p4-measure` (per docket instruction — evidence must not live only in
@@ -9,7 +8,6 @@ committed per this repo's binary/build-artifact convention (`.gitignore`). What'
 triage's own conclusions were computed from:
 
 - `before-arm-results-v2.json` / `after-arm-results-v2.json` — full `goldrun` results, v2 pipeline
-  <!-- PROSPECTIVE: 24RETR-P19 — this evidence bundle documents a docket not yet filed as a ledger row -->
   (before = HEAD `589d8c862`, after = HEAD `667bc7e16` — pre-24RETR-P19, the P4-fixed ingestion
   baseline this docket's own before/after measurement is taken against).
 - `before-run-v2-goldrun.log` / `after-run-v2-goldrun.log` — the goldrun harness's own summary log

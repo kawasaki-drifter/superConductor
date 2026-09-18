@@ -1,7 +1,5 @@
-<!-- PROSPECTIVE: 24RETR-P19 — widen claim-side entityGuard to chunk-or-document scope, not yet a filed row -->
 # REPORT — `24RETR-P19` — widen claim-side entityGuard to chunk-or-document scope, fix `extractEntityWords` stopwords
 
-<!-- PROSPECTIVE: 24RETR-P19 — widen claim-side entityGuard to chunk-or-document scope, not yet a filed row -->
 **Built on branch `24RETR-P19-widen-claim-entity-guard`, off main `667bc7e16`. Not yet committed as of
 this report — see §6 for the planned commit split.**
 
@@ -25,7 +23,6 @@ this report — see §6 for the planned commit split.**
 
 ## 2. CONTEXT
 
-<!-- PROSPECTIVE: 24RETR-P19 — widen claim-side entityGuard to chunk-or-document scope, not yet a filed row -->
 `ops/24RETR-P19-evidence/` (archived from `/private/tmp/p4-measure` per the docket's own instruction —
 see its README) holds the 2026-09-17 FalseRefused-floor triage this docket is built from: of 401 refusals
 where a claim was generated but attribution cited nothing, 298 had the answering passage present in the
@@ -126,7 +123,6 @@ regardless of measured effect size, so I fixed the scoping before drawing any co
 straightforward OR of the two checks). `extractPassageEntityWords` and `isQuestionSideStopword` are now
 confirmed, by direct grep of every call site, to consult `entityStopwords` alone — unchanged.
 
-<!-- PROSPECTIVE: 24RETR-P19 — widen claim-side entityGuard to chunk-or-document scope, not yet a filed row -->
 `scd-after` was rebuilt from the corrected tree and the after-arm alone was re-run (the before-arm is
 unaffected by this fix either way, built from clean committed HEAD, and was reused — saving a redundant
 ~80-minute ingest). The buggy run's results (evidence archive's `goldrun-v2/after-arm-results-preFix.json`)
@@ -167,7 +163,6 @@ what changed). Fix B: `TestExtractEntityWords_MonthNamesAndPrepositionsExcluded`
 
 ### 4.3 Mechanism-level measurement (deterministic, no LLM/goldrun noise)
 
-<!-- PROSPECTIVE: 24RETR-P19 — widen claim-side entityGuard to chunk-or-document scope, not yet a filed row -->
 `ops/24RETR-P19-evidence/mechanism-probe/replay_entity_guard.go` calls the REAL exported functions
 (`ExtractEntityWords`, `ChunkMentionsAllEntities`, `ChunkOrDocumentMentionsAllEntities` — not a
 reimplementation) against the 298 frozen triage cases, augmented with each admitted chunk's real `doc_id`
@@ -203,7 +198,6 @@ premise can only add more chances for the entity word to already be present in t
 
 ### 4.4 Goldrun measurement — before/after, 686 gold + 93 negative
 
-<!-- PROSPECTIVE: 24RETR-P19 — widen claim-side entityGuard to chunk-or-document scope, not yet a filed row -->
 Full two-arm pipeline via the real `/v1/provision/ingest` path, real corpus
 (`/Users/dave/code/ai-root/corpus-deploy-flat`, 43,772 chunks, byte-identical staging DB both arms —
 ingestion is untouched by this docket). Before = `scd` built from committed `667bc7e16`. After = `scd`
@@ -312,7 +306,6 @@ the efficacy half rather than the safety half it was written for.
 
 ## 6. COMMIT PLAN
 
-<!-- PROSPECTIVE: 24RETR-P19 — widen claim-side entityGuard to chunk-or-document scope, not yet a filed row -->
 **EXECUTED** (this section was written before committing; updated with hashes, plan unchanged):
 `11b3bc4fd` (evidence), `850ab8775` (instrumentation), `56efcee6f` (fix), `05d5baf50` (this report).
 §7 and its own evidence (the archive's `review-1/` subdirectory) landed in a separate follow-up
@@ -320,7 +313,6 @@ commit, after review pass 1 — the correction is not folded backward into these
 
 Per the docket: commit only after measurement, instrumentation kept separate from the behavioural fix.
 
-<!-- PROSPECTIVE: 24RETR-P19 — widen claim-side entityGuard to chunk-or-document scope, not yet a filed row -->
 1. `ops/24RETR-P19-evidence/` — the archived triage evidence, the goldrun-v2 measurement, and the
    mechanism-probe (evidence/documentation only, no code).
 2. Instrumentation: `cmd/scd/attribute.go`'s `attribution-candidate-trace` line +
@@ -339,7 +331,6 @@ Per the docket: commit only after measurement, instrumentation kept separate fro
 
 A reviewer traced the live after-run fate of all 45 IDs `§4.3`'s deterministic replay found
 guard-rescued, rather than accepting §5's "draft-stage noise swallowed it" explanation at face value.
-<!-- PROSPECTIVE: 24RETR-P19 — widen claim-side entityGuard to chunk-or-document scope, not yet a filed row -->
 **Everything below is independently reproduced by the builder** (same tools, same inputs, same
 outputs, byte for byte) before amending this report — not merely relayed from the review. Evidence
 is in the archive's `review-1/` subdirectory.
@@ -416,7 +407,6 @@ replay, not on that raw count.
 
 ### 7.6 Corrected recommendation
 
-<!-- PROSPECTIVE: 24RETR-P19 — widen claim-side entityGuard to chunk-or-document scope, not yet a filed row -->
 **Ship this docket on its actual, verified merits**, in place of §5's noise-controlled-remeasurement
 recommendation:
 
@@ -456,6 +446,5 @@ characterized on statute/table-shaped premises specifically). Pulling the bake-o
 premises of this shape, before designing any fix, is the natural first step — not investigated here,
 named so it isn't silently assumed.
 
-<!-- PROSPECTIVE: 24RETR-P19 — widen claim-side entityGuard to chunk-or-document scope, not yet a filed row -->
 Evidence: the archive's `review-1/` subdirectory (reviewer's own artifacts, reproduced by the
 builder; see its README for exactly what each file shows and how to reproduce it again).

@@ -1,5 +1,4 @@
 #!/usr/bin/env bash
-# PROSPECTIVE: 24RETR-P19 — widen claim-side entityGuard to chunk-or-document scope, not yet a filed row
 # 24RETR-P19 measurement pipeline -- two-arm ingest+goldrun via the REAL production path
 # (/v1/provision/ingest), mirroring /private/tmp/p4-measure/run-pipeline-v2.sh exactly.
 # Before-arm: 667bc7e16 (main HEAD, pre-this-docket -- the P4-fixed ingestion baseline).

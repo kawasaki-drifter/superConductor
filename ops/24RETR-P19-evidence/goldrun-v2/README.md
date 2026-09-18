@@ -1,4 +1,3 @@
-<!-- PROSPECTIVE: 24RETR-P19 — widen claim-side entityGuard, not yet a filed row -->
 # 24RETR-P19 goldrun measurement — full builder pipeline
 
 Two-arm before/after goldrun against the real corpus (`/Users/dave/code/ai-root/corpus-deploy-flat`),
@@ -15,7 +14,6 @@ from an EARLIER version of Fix B that added month names/prepositions directly to
 `entityStopwords` list — which also feeds `extractPassageEntityWords`, the question-side entity-
 vocabulary harvest (`ExtractQuestionEntitiesFromCorpus`, `cmd/scd/attribute.go` Tier 1). The docket's own
 DIRECTIVE says explicitly "do NOT... alter the question-side guard" — this was an unintended scope leak,
-<!-- PROSPECTIVE: 24RETR-P19 — widen claim-side entityGuard, not yet a filed row -->
 caught by tracing the first run's discordants before drawing any conclusion from it. **It is superseded
 and not used in the report's headline numbers** — kept here only for the audit trail (see the builder
 report at repo root for the full account).

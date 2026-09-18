@@ -364,7 +364,6 @@ func attributeByArgmax(admitted []knowledge.Chunk, claim, question, selfCitedID 
 	// answer activateEntail (cmd/scd/main.go) records once, at boot, in the same branch that decides
 	// whether the challenger backend activates at all.
 	wholeChunk := grounding.ChallengerWholeChunkModeActive()
-	// PROSPECTIVE: 24RETR-P19 — widen claim-side entityGuard to chunk-or-document scope, not yet a filed row
 	// 24RETR-P19 Fix A: the DocScoped variants carry each candidate's own DocID into entityGuard's
 	// widened chunk-OR-document check (scoreCandidates passes c.DocID per candidate below). This is
 	// stage 1 (certification); services/agent/backing.go's stage-2 citation-survival check

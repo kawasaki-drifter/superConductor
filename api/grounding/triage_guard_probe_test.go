@@ -1,6 +1,5 @@
 package grounding
 
-// PROSPECTIVE: 24RETR-P19 — widen claim-side entityGuard to chunk-or-document scope, not yet a filed row
 // TRIAGE PROBE — 2026-09-17 FalseRefused-floor triage (Claude, with Dave), NOT part of any gate.
 // Offline, deterministic replay of Tier 3's two hard-zero guards (entityGuard, claimContentFloor)
 // against the 298 stable false-refusals whose answering passage was IN the admitted pool (this docket's

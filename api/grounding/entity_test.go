@@ -198,7 +198,6 @@ func TestChunkOrDocumentMentionsAllEntities(t *testing.T) {
 	}
 }
 
-// PROSPECTIVE: 24RETR-P19 — widen claim-side entityGuard to chunk-or-document scope, not yet a filed row
 // --- 24RETR-P19 Fix A: entityGuard widened to chunk-OR-document scope --------------------------------
 
 // TestEntityGuard_DocScoped_ClaimRestatesDocumentIdentity_ChunkBodyLacksIt_PassesViaDocID reproduces the
@@ -281,7 +280,6 @@ func TestChunkEntailmentScoreWithFallbackDocScoped_ProductionWiring(t *testing.T
 	}
 }
 
-// PROSPECTIVE: 24RETR-P19 — extractEntityWords stopword fix for month names, not yet a filed row
 // --- 24RETR-P19 Fix B: extractEntityWords stopwords (month names, sentence-initial prepositions) -----
 
 func TestExtractEntityWords_MonthNamesAndPrepositionsExcluded(t *testing.T) {

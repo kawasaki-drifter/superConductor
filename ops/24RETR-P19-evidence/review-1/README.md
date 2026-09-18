@@ -1,7 +1,5 @@
-<!-- PROSPECTIVE: 24RETR-P19 — widen claim-side entityGuard to chunk-or-document scope, not yet a filed row -->
 # 24RETR-P19 review pass 1 — the rescued cohort's live fate
 
-<!-- PROSPECTIVE: 24RETR-P19 — widen claim-side entityGuard to chunk-or-document scope, not yet a filed row -->
 Reviewer's own artifacts (run against `../goldrun-v2/after-run/scd.log` and
 `../goldrun-v2/after-arm-results.json` / `before-arm-results.json` — the corrected, authoritative
 after-arm from `../goldrun-v2/`), verifying and correcting the builder report's §5 efficacy story.
@@ -54,7 +52,6 @@ territory), not into noise.
 
 ## What this does NOT show
 
-<!-- PROSPECTIVE: 24RETR-P19 — widen claim-side entityGuard to chunk-or-document scope, not yet a filed row -->
 This is 43 (then 23) of the 45 guard-rescued cohort, sampled from ONE after-run. It is not a claim
 that 100% of this docket's guard rescues always hit the entailer wall — only that, in this run, at
 this rate, they did. The reserved successor's own investigation should establish the rate more

@@ -62,7 +62,6 @@ type assembleInput interface{ isAssembleInput() }
 type BackingText struct {
 	Primary  string
 	Fallback string
-	// PROSPECTIVE: 24RETR-P19 — widen claim-side entityGuard to chunk-or-document scope, not yet a filed row
 	// DocID is the chunk's parent-document identity (as stored at ingest) — 24RETR-P19 Fix A: carried
 	// through to grounding.ChunkBacksClaimWithFallbackDocScoped/WholeChunkBacksClaimWithFallbackDocScoped
 	// so entityGuard's chunk-OR-document widening sees the same evidence scope the question-side guard
@@ -152,7 +151,6 @@ func (b backing) backs(id, claim string) (backed, usedFallback bool) {
 	// grounding.ChallengerWholeChunkModeActive's own doc comment; unchanged behaviour when no
 	// challenger is configured (the default, every deployed configuration).
 	//
-	// PROSPECTIVE: 24RETR-P19 — widen claim-side entityGuard to chunk-or-document scope, not yet a filed row
 	// 24RETR-P19 Fix A: the DocScoped variants — bt.DocID carries the SAME chunk-OR-document evidence
 	// scope into entityGuard here that cmd/scd/attribute.go's stage-1 scoring call already uses (see
 	// grounding.ChunkBacksClaimWithFallbackDocScoped's own doc comment for the CRITICAL CONSISTENCY

@@ -1,4 +1,3 @@
-// PROSPECTIVE: 24RETR-P19 — widen claim-side entityGuard to chunk-or-document scope, not yet a filed row
 // Standalone offline replay, PER-QUESTION bucketing matching triage_guard_probe_test.go's own logic
 // exactly: a question is "entity-guard-zeroed" iff EVERY (claim, answer-chunk) pair among its
 // claimContentFloor-passing claims fails entityGuard. Computed under OLD (chunk-only) vs NEW

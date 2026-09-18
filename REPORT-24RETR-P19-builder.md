@@ -32,7 +32,6 @@ where a claim was generated but attribution cited nothing, 298 had the answering
 admitted top-8; a deterministic offline replay of Tier 3's hard-zero guards against those 298 real
 (claim, answer-chunk) pairs found 154 explained by claim-side `entityGuard` alone (`fr_triage5.py`,
 `api/grounding/triage_guard_probe_test.go`) and 144 by the entailer stage itself — out of scope here,
-<!-- PROSPECTIVE: 24RETR-P20 — the entailer-stage bucket, reserved, not yet a filed row -->
 reserved as `24RETR-P20`.
 
 ---
@@ -389,7 +388,6 @@ proving the widened guard passed live.
 
 ### 7.4 What actually stopped them: the whole-chunk challenger entailer, flatly, no near-misses
 
-<!-- PROSPECTIVE: 24RETR-P20 — the entailer-stage bucket, reserved, not yet a filed row -->
 Of the 23 live-guard-passing IDs, **zero have any candidate score in `(0, 0.5)`** — none are "close
 but under threshold." Every one is either an outright `0.0000` or resolved via the fallback retry
 described above. **The claims cleared the guard and the challenger entailer scored them
@@ -427,14 +425,12 @@ recommendation:
   violations across 472 + 43 real pairs, two independent probe runs), and now proven — twice, once
   offline and once in-run — to actually widen what clears attribution's first gate.
 - The efficacy half was never going to show up in `FalseRefused` on its own: it is a HARD
-<!-- PROSPECTIVE: 24RETR-P20 — the entailer-stage bucket, reserved, not yet a filed row -->
   PRECONDITION for `24RETR-P20`'s gains, not a competing, independently-measurable effect. A claim
   that never clears the guard never reaches the entailer to be counted as a win either way. Re-running
   the goldrun pipeline again — noise-controlled or not — cannot show an efficacy gain that is
   structurally gated behind a fix that has not shipped yet. Efficacy should be measured JOINTLY with
   the reserved successor, not chased separately here.
 
-<!-- PROSPECTIVE: 24RETR-P20 — the entailer-stage bucket, reserved, not yet a filed row -->
 **The reserved successor's spec is now sharper than "144 stable false-refusals, entailer stage, out
 of scope":**
 
@@ -445,14 +441,12 @@ of scope":**
 - `eq-2` and `eq-x4` are pinned, in-run, reproducible proof cases: guard passes, entailer zeroes,
   confirmed by `used_fallback=true` in the real log — a stronger starting fixture than any
   offline-only construction.
-<!-- PROSPECTIVE: 24RETR-P20 — the entailer-stage bucket, reserved, not yet a filed row -->
 - **First task, before any entailer-behavior fix is attempted**: add a `zero_reason` field to
   `attribution-candidate-trace` (guard-zero vs non-entailment vs error vs truncation) — this whole
   review required an offline replay against raw logs to answer a question the trace line should
   answer directly. §7.1–7.4 is exactly the kind of investigation a `zero_reason` field would make a
   `grep`.
 
-<!-- PROSPECTIVE: 24RETR-P20 — the entailer-stage bucket, reserved, not yet a filed row -->
 **One open question for the reserved successor's own framing, not resolved here:** the whole-chunk
 challenger entailer returning non-entailment on guard-passing, correct-claim pairs against
 doctrine/table premises, at this rate, is either a premise-length/format problem (whole-chunk

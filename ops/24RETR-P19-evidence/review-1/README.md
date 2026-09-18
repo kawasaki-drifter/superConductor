@@ -12,7 +12,6 @@ is the evidence it cites.
 effect" explanation was correct for the general 18/18 discordant churn, but WRONG for why the
 fix's own 45-question rescued cohort specifically failed to convert to fixed answers — that cohort
 drafted claims and cleared the widened `entityGuard` live, then hit a SEPARATE wall: the whole-chunk
-<!-- PROSPECTIVE: 24RETR-P20 — the entailer-stage bucket, reserved, not yet a filed row -->
 challenger entailer scored every candidate `0.0000`, zero exceptions in the sampled 23. The rescued
 questions transferred from the guard bucket into the entailer bucket (that reserved id's own
 territory), not into noise.
@@ -56,7 +55,6 @@ territory), not into noise.
 ## What this does NOT show
 
 <!-- PROSPECTIVE: 24RETR-P19 — widen claim-side entityGuard to chunk-or-document scope, not yet a filed row -->
-<!-- PROSPECTIVE: 24RETR-P20 — the entailer-stage bucket, reserved, not yet a filed row -->
 This is 43 (then 23) of the 45 guard-rescued cohort, sampled from ONE after-run. It is not a claim
 that 100% of this docket's guard rescues always hit the entailer wall — only that, in this run, at
 this rate, they did. The reserved successor's own investigation should establish the rate more

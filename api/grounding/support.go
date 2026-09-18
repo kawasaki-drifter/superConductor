@@ -174,6 +174,77 @@ func markTruncated(ctx context.Context) {
 	}
 }
 
+// zeroReason names WHY a scorer returned 0 — 24RETR-P20 Phase 0: `attribution-candidate-trace` only ever
+// logged the score itself, so a refusal's line could not distinguish "the entity guard fired" from "the
+// entailer ran and said no" from "the entailer errored" from "the premise would have truncated and there
+// was no shorter fallback to retry" — four (in fact, on the decomposed native path, more) mechanisms all
+// rendering as the same score=0.0000, which is what forced the prior claim-side entity-guard docket's own
+// review through offline replay instead of a grep (that docket's builder report §7). The five values below
+// are THIS docket's own named enum (OPEN-FINDINGS 24RETR-P20). entity-guard and content-floor cover the two CHUNK-scope deterministic
+// preconditions both ChunkEntailmentScore and WholeChunkEntailmentScore share; non-entailment covers every
+// case the Entailer actually ran and returned a label other than Entailment (Neutral OR Contradiction —
+// the contradiction "poison" path is the Entailer saying Contradiction, still "not Entailment"), carrying
+// the raw prob it returned; entailer-error covers any OTHER transport/runtime failure; truncated-no-
+// fallback is decided one layer up, at the *WithFallback entry points, when the primary premise hit
+// ErrWouldTruncate and no distinct fallback premise was available to retry.
+//
+// THREE FURTHER VALUES beyond the docket's five are added here for the NATIVE per-sentence-decomposed path
+// (ChunkEntailmentScore) only — numeric-guard, denial-guard, redaction-guard. The docket's own evidence
+// (OPEN-FINDINGS 24RETR-P20) is about the CHALLENGER whole-chunk arm (WholeChunkEntailmentScore), which has
+// no sentence-scoped guards at all (WholeChunkEntailmentScore's own doc comment: "numericGuard/denialGuard
+// are NOT applied here") — for that path the five named values are a complete, exact mapping, one guard/
+// outcome to one reason. The native path's sentenceScore additionally runs numericGuard/denialGuard/
+// redactionGuard PER SENTENCE before ever reaching the Entailer; folding one of THOSE failures into
+// "non-entailment" would misreport that the Entailer ran when it did not, which this file's own standing
+// discipline (docs/00 §2: provenance classes never launder) rules out. Naming them honestly, rather than
+// silently absorbing them into the nearest named bucket, is worth three extra constants.
+type zeroReason string
+
+const (
+	zeroReasonEntityGuard         zeroReason = "entity-guard"
+	zeroReasonContentFloor        zeroReason = "content-floor"
+	zeroReasonNonEntailment       zeroReason = "non-entailment"
+	zeroReasonEntailerError       zeroReason = "entailer-error"
+	zeroReasonTruncatedNoFallback zeroReason = "truncated-no-fallback"
+	zeroReasonNumericGuard        zeroReason = "numeric-guard"
+	zeroReasonDenialGuard         zeroReason = "denial-guard"
+	zeroReasonRedactionGuard      zeroReason = "redaction-guard"
+)
+
+// zeroReasonTracker is carried on ctx exactly the way truncationTracker (just above) already is — additive,
+// no signature change to any existing function, absent (nil lookup) on every pre-existing caller. LAST
+// WRITE WINS, not sticky-OR like truncationTracker's single bool: a chunk-scope guard (entity-guard,
+// content-floor) fires at most once per evaluation, mutually exclusive with everything else, so there is
+// never more than one write in that case. The native decomposed path (ChunkEntailmentScore) can visit many
+// sentences/facts, each independently zeroing for its own reason — when the WHOLE chunk still ends at 0,
+// this reports whichever reason the LAST sentence/fact evaluated hit, an honest single answer to a question
+// that, for a multi-sentence chunk, genuinely has more than one true cause; the "measure and say so" choice
+// here is to report A real cause, not invent a ranking among several the code never needed to compare
+// before this field existed.
+type zeroReasonTracker struct {
+	mu     sync.Mutex
+	reason zeroReason
+	prob   float64
+	set    bool
+}
+
+type zeroReasonTrackerKey struct{}
+
+func withZeroReasonTracker(ctx context.Context) (context.Context, *zeroReasonTracker) {
+	t := &zeroReasonTracker{}
+	return context.WithValue(ctx, zeroReasonTrackerKey{}, t), t
+}
+
+// markZeroReason records why a scorer is about to return 0. A no-op when no tracker is installed, same
+// posture as markTruncated.
+func markZeroReason(ctx context.Context, reason zeroReason, prob float64) {
+	if t, ok := ctx.Value(zeroReasonTrackerKey{}).(*zeroReasonTracker); ok {
+		t.mu.Lock()
+		t.reason, t.prob, t.set = reason, prob, true
+		t.mu.Unlock()
+	}
+}
+
 // docIDKey/withDocID/docIDFromContext carry a chunk's parent-document identity (DocID, as stored at
 // PROSPECTIVE: 24RETR-P19 — widen claim-side entityGuard to chunk-or-document scope, not yet a filed row
 // ingest) onto ctx for entityGuard's doc-identity widening (24RETR-P19, Fix A) — the SAME "additive,
@@ -295,16 +366,18 @@ func (v Veto) ChunkEntailmentScore(ctx context.Context, chunkText, claim string)
 	// Mirrors ChunkBacksClaim's own entityGuard call exactly (same guard, same chunk-scope, 0 in place
 	// of false) — required to preserve ChunkBacksClaim(t,c) == (ChunkEntailmentScore(t,c) >= Threshold).
 	if !entityGuard(ctx, chunkText, claim) {
+		markZeroReason(ctx, zeroReasonEntityGuard, 0)
 		return 0
 	}
 	// claimContentFloor (A1, ticket #8): same chunk-scope, same "0 in place of false" mirror.
 	if !claimContentFloor(claim) {
+		markZeroReason(ctx, zeroReasonContentFloor, 0)
 		return 0
 	}
 	best := 0.0
 	for _, sentence := range splitSentences(chunkText) {
 		if v.sentenceContradicts(ctx, sentence, claim) {
-			return 0 // a contradicting fact poisons the chunk, same posture as ChunkBacksClaim
+			return 0 // a contradicting fact poisons the chunk, same posture as ChunkBacksClaim; sentenceContradicts already marked the reason
 		}
 		if s := v.factScore(ctx, sentence, claim); s > best {
 			best = s
@@ -347,22 +420,28 @@ func (v Veto) factScore(ctx context.Context, sentence, claim string) float64 {
 // scopes).
 func (v Veto) sentenceScore(ctx context.Context, chunkText, claim string) float64 {
 	if !numericGuard(chunkText, claim) {
+		markZeroReason(ctx, zeroReasonNumericGuard, 0)
 		return 0
 	}
 	if !denialGuard(chunkText, claim) {
+		markZeroReason(ctx, zeroReasonDenialGuard, 0)
 		return 0
 	}
 	if !redactionGuard(chunkText, claim) {
+		markZeroReason(ctx, zeroReasonRedactionGuard, 0)
 		return 0
 	}
 	lab, prob, err := v.Entailer.Entails(ctx, chunkText, claim)
 	if err != nil {
 		if errors.Is(err, ErrWouldTruncate) {
 			markTruncated(ctx) // 24ENTAIL-P3: this sentence did not fit the entailer's window
+		} else {
+			markZeroReason(ctx, zeroReasonEntailerError, 0)
 		}
 		return 0
 	}
 	if lab != LabelEntailment {
+		markZeroReason(ctx, zeroReasonNonEntailment, prob)
 		return 0
 	}
 	return prob
@@ -418,6 +497,55 @@ func ChunkEntailmentScoreWithFallbackDocScoped(primary, fallback, docID, claim s
 	return score, true
 }
 
+// ChunkEntailmentScoreTruncatedDocScopedReason mirrors ChunkEntailmentScoreTruncatedDocScoped exactly,
+// additionally reporting WHY the score is 0 (zeroReason's own doc comment above) — 24RETR-P20 Phase 0.
+// reason is "" whenever score > 0 (nothing to explain — the docket's own "(absent when score>0)").
+func ChunkEntailmentScoreTruncatedDocScopedReason(chunkText, docID, claim string) (score float64, truncated bool, reason string, prob float64) {
+	ctx, tTracker := withTruncationTracker(context.Background())
+	ctx, zTracker := withZeroReasonTracker(ctx)
+	ctx = withDocID(ctx, docID)
+	score = defaultVeto.ChunkEntailmentScore(ctx, chunkText, claim)
+	tTracker.mu.Lock()
+	truncated = tTracker.hit
+	tTracker.mu.Unlock()
+	if score == 0 {
+		zTracker.mu.Lock()
+		if zTracker.set {
+			reason, prob = string(zTracker.reason), zTracker.prob
+		}
+		zTracker.mu.Unlock()
+	}
+	return score, truncated, reason, prob
+}
+
+// ChunkEntailmentScoreWithFallbackDocScopedReason mirrors ChunkEntailmentScoreWithFallbackDocScoped
+// exactly, additionally reporting zero_reason — 24RETR-P20 Phase 0. When the primary premise truncated and
+// no distinct fallback premise was available to retry (or the retry ALSO truncated), reason is
+// "truncated-no-fallback" — decided HERE, one layer above ChunkEntailmentScore itself, because only this
+// layer knows whether a shorter premise existed to fall back to (ChunkEntailmentScoreTruncatedDocScopedReason
+// on its own cannot distinguish "truncated, nothing shorter to try" from "truncated, about to be retried").
+func ChunkEntailmentScoreWithFallbackDocScopedReason(primary, fallback, docID, claim string) (score float64, usedFallback bool, reason string, prob float64) {
+	var truncated bool
+	score, truncated, reason, prob = ChunkEntailmentScoreTruncatedDocScopedReason(primary, docID, claim)
+	if score > 0 {
+		return score, false, "", 0
+	}
+	if !truncated {
+		return score, false, reason, prob
+	}
+	if fallback == "" || fallback == primary {
+		return score, false, string(zeroReasonTruncatedNoFallback), 0
+	}
+	score, truncated, reason, prob = ChunkEntailmentScoreTruncatedDocScopedReason(fallback, docID, claim)
+	if score > 0 {
+		return score, true, "", 0
+	}
+	if truncated {
+		return score, true, string(zeroReasonTruncatedNoFallback), 0
+	}
+	return score, true, reason, prob
+}
+
 // WholeChunkEntailmentScore is a SINGLE call against the whole, unsplit chunkText and claim — for a
 // verifier candidate whose OWN internal chunking/aggregation strategy already handles a multi-sentence
 // premise (24RETR-P4 Phase 1, 2026-09-03 unblock directive, Step A/B1). ChunkEntailmentScore's own
@@ -439,20 +567,25 @@ func ChunkEntailmentScoreWithFallbackDocScoped(primary, fallback, docID, claim s
 // entityGuard, numericGuard and denialGuard are all byte-for-byte unchanged by its existence.
 func (v Veto) WholeChunkEntailmentScore(ctx context.Context, chunkText, claim string) float64 {
 	if !entityGuard(ctx, chunkText, claim) {
+		markZeroReason(ctx, zeroReasonEntityGuard, 0)
 		return 0
 	}
 	// claimContentFloor (A1, ticket #8): same chunk-scope, same "0 in place of false" mirror.
 	if !claimContentFloor(claim) {
+		markZeroReason(ctx, zeroReasonContentFloor, 0)
 		return 0
 	}
 	lab, prob, err := v.Entailer.Entails(ctx, chunkText, claim)
 	if err != nil {
 		if errors.Is(err, ErrWouldTruncate) {
 			markTruncated(ctx)
+		} else {
+			markZeroReason(ctx, zeroReasonEntailerError, 0)
 		}
 		return 0
 	}
 	if lab != LabelEntailment {
+		markZeroReason(ctx, zeroReasonNonEntailment, prob)
 		return 0
 	}
 	return prob
@@ -506,6 +639,57 @@ func WholeChunkEntailmentScoreWithFallbackDocScoped(primary, fallback, docID, cl
 	}
 	score, _ = WholeChunkEntailmentScoreTruncatedDocScoped(fallback, docID, claim)
 	return score, true
+}
+
+// WholeChunkEntailmentScoreTruncatedDocScopedReason mirrors WholeChunkEntailmentScoreTruncatedDocScoped
+// exactly, additionally reporting WHY the score is 0 — 24RETR-P20 Phase 0. This is the CHALLENGER
+// (whole-chunk) path's own reason: for it, entity-guard/content-floor/non-entailment/entailer-error are a
+// COMPLETE mapping (WholeChunkEntailmentScore's own doc comment: no sentence-scoped guards apply here at
+// all), so this function never reports numeric-guard/denial-guard/redaction-guard.
+func WholeChunkEntailmentScoreTruncatedDocScopedReason(chunkText, docID, claim string) (score float64, truncated bool, reason string, prob float64) {
+	ctx, tTracker := withTruncationTracker(context.Background())
+	ctx, zTracker := withZeroReasonTracker(ctx)
+	ctx = withDocID(ctx, docID)
+	score = defaultVeto.WholeChunkEntailmentScore(ctx, chunkText, claim)
+	tTracker.mu.Lock()
+	truncated = tTracker.hit
+	tTracker.mu.Unlock()
+	if score == 0 {
+		zTracker.mu.Lock()
+		if zTracker.set {
+			reason, prob = string(zTracker.reason), zTracker.prob
+		}
+		zTracker.mu.Unlock()
+	}
+	return score, truncated, reason, prob
+}
+
+// WholeChunkEntailmentScoreWithFallbackDocScopedReason mirrors WholeChunkEntailmentScoreWithFallbackDocScoped
+// exactly, additionally reporting zero_reason — see ChunkEntailmentScoreWithFallbackDocScopedReason's own
+// doc comment for why "truncated-no-fallback" is decided at this layer, not inside the scorer itself. This
+// is the function cmd/scd/attribute.go's attributeByArgmax wires up when the challenger whole-chunk arm is
+// active (grounding.ChallengerWholeChunkModeActive) — the arm 24RETR-P20's own evidence names as the
+// current DOMINANT stage of the FalseRefused floor.
+func WholeChunkEntailmentScoreWithFallbackDocScopedReason(primary, fallback, docID, claim string) (score float64, usedFallback bool, reason string, prob float64) {
+	var truncated bool
+	score, truncated, reason, prob = WholeChunkEntailmentScoreTruncatedDocScopedReason(primary, docID, claim)
+	if score > 0 {
+		return score, false, "", 0
+	}
+	if !truncated {
+		return score, false, reason, prob
+	}
+	if fallback == "" || fallback == primary {
+		return score, false, string(zeroReasonTruncatedNoFallback), 0
+	}
+	score, truncated, reason, prob = WholeChunkEntailmentScoreTruncatedDocScopedReason(fallback, docID, claim)
+	if score > 0 {
+		return score, true, "", 0
+	}
+	if truncated {
+		return score, true, string(zeroReasonTruncatedNoFallback), 0
+	}
+	return score, true, reason, prob
 }
 
 // WholeChunkBacksClaim mirrors ChunkBacksClaim's own relationship to ChunkEntailmentScore
@@ -638,7 +822,13 @@ func (v Veto) sentenceContradicts(ctx context.Context, sentence, claim string) b
 		}
 		return false // cannot determine; the backs-side already fails closed on error
 	}
-	return lab == LabelContradiction && prob >= v.Threshold
+	poisoned := lab == LabelContradiction && prob >= v.Threshold
+	if poisoned {
+		// The Entailer ran and said Contradiction, not Entailment — "non-entailment", same as any other
+		// non-Entailment label, carrying the raw prob (this file's own zeroReason doc comment).
+		markZeroReason(ctx, zeroReasonNonEntailment, prob)
+	}
+	return poisoned
 }
 
 // splitSentences divides a paragraph chunk into its sentences — the granularity at which support is decided.

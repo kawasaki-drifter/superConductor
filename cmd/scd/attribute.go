@@ -371,9 +371,12 @@ func attributeByArgmax(admitted []knowledge.Chunk, claim, question, selfCitedID 
 	// (grounding.ChunkBacksClaimWithFallbackDocScoped / WholeChunkBacksClaimWithFallbackDocScoped) MUST
 	// see the identical widened guard — see ChunkBacksClaimWithFallbackDocScoped's own doc comment for
 	// why (207/350 silent stage-1/stage-2 disagreement, the exact shape this consistency guards against).
-	scoreOf := grounding.ChunkEntailmentScoreWithFallbackDocScoped
+	// 24RETR-P20 Phase 0: the Reason-suffixed siblings additionally report WHY a candidate scored 0
+	// (grounding.zeroReason's own doc comment) — additive, the pre-existing WithFallbackDocScoped
+	// functions are unchanged and still used everywhere else (services/agent/backing.go's stage-2 check).
+	scoreOf := grounding.ChunkEntailmentScoreWithFallbackDocScopedReason
 	if wholeChunk {
-		scoreOf = grounding.WholeChunkEntailmentScoreWithFallbackDocScoped
+		scoreOf = grounding.WholeChunkEntailmentScoreWithFallbackDocScopedReason
 	}
 	// 24RETR-P4 Phase 2: the question-entity guard. entityGuard (inside scoreOf, below) only ever sees
 	// the CLAIM and the CHUNK — it has no way to catch a claim that entails cleanly against a REAL
@@ -539,17 +542,26 @@ func attributeByArgmax(admitted []knowledge.Chunk, claim, question, selfCitedID 
 // can run it a second time — ONLY when tier2 fired — over the candidates tier2 excluded, without
 // duplicating the loop body or its own tie-breaking rule (first candidate to strictly exceed the
 // running best wins, matching attributeByArgmax's own pre-existing behaviour byte for byte).
-func scoreCandidates(candidates []knowledge.Chunk, claim string, scoreOf func(string, string, string, string) (float64, bool)) (bestID string, bestScore float64) {
+func scoreCandidates(candidates []knowledge.Chunk, claim string, scoreOf func(string, string, string, string) (float64, bool, string, float64)) (bestID string, bestScore float64) {
 	for _, c := range candidates {
 		bt := backingTextOf(c)
-		score, usedFallback := scoreOf(bt.Primary, bt.Fallback, c.DocID, claim)
+		score, usedFallback, zeroReason, zeroProb := scoreOf(bt.Primary, bt.Fallback, c.DocID, claim)
 		// PER-CANDIDATE TRACE (FR-floor triage docket, 2026-09-17) — score-neutral, permanent: the
 		// tier/verifier traces only ever carried the WINNING score, so a refusal's line could not
 		// distinguish "every candidate near-missed the threshold" from "every candidate hard-zeroed
 		// on a deterministic guard" (measured: 401 stable false-refusals all logged score=0.0000 with
 		// no way to tell which). One line per scored candidate closes that, same byte-offset funnel
 		// correlation as every other "scd: *-trace" line.
-		log.Printf("scd: attribution-candidate-trace chunk=%s score=%.4f used_fallback=%v", c.ID, score, usedFallback)
+		//
+		// zero_reason (24RETR-P20 Phase 0) is APPENDED, not substituted: absent (field omitted) when
+		// score > 0, exactly the docket's own "(absent when score>0)" — a nonzero score already carries
+		// its own meaning and a reason field on that line would be noise, not signal.
+		if score > 0 {
+			log.Printf("scd: attribution-candidate-trace chunk=%s score=%.4f used_fallback=%v", c.ID, score, usedFallback)
+		} else {
+			log.Printf("scd: attribution-candidate-trace chunk=%s score=%.4f used_fallback=%v zero_reason=%s zero_prob=%.4f",
+				c.ID, score, usedFallback, zeroReason, zeroProb)
+		}
 		if score > bestScore {
 			bestScore = score
 			bestID = c.ID

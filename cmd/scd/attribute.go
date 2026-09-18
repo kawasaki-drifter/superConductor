@@ -364,9 +364,16 @@ func attributeByArgmax(admitted []knowledge.Chunk, claim, question, selfCitedID 
 	// answer activateEntail (cmd/scd/main.go) records once, at boot, in the same branch that decides
 	// whether the challenger backend activates at all.
 	wholeChunk := grounding.ChallengerWholeChunkModeActive()
-	scoreOf := grounding.ChunkEntailmentScoreWithFallback
+	// PROSPECTIVE: 24RETR-P19 — widen claim-side entityGuard to chunk-or-document scope, not yet a filed row
+	// 24RETR-P19 Fix A: the DocScoped variants carry each candidate's own DocID into entityGuard's
+	// widened chunk-OR-document check (scoreCandidates passes c.DocID per candidate below). This is
+	// stage 1 (certification); services/agent/backing.go's stage-2 citation-survival check
+	// (grounding.ChunkBacksClaimWithFallbackDocScoped / WholeChunkBacksClaimWithFallbackDocScoped) MUST
+	// see the identical widened guard — see ChunkBacksClaimWithFallbackDocScoped's own doc comment for
+	// why (207/350 silent stage-1/stage-2 disagreement, the exact shape this consistency guards against).
+	scoreOf := grounding.ChunkEntailmentScoreWithFallbackDocScoped
 	if wholeChunk {
-		scoreOf = grounding.WholeChunkEntailmentScoreWithFallback
+		scoreOf = grounding.WholeChunkEntailmentScoreWithFallbackDocScoped
 	}
 	// 24RETR-P4 Phase 2: the question-entity guard. entityGuard (inside scoreOf, below) only ever sees
 	// the CLAIM and the CHUNK — it has no way to catch a claim that entails cleanly against a REAL
@@ -532,10 +539,10 @@ func attributeByArgmax(admitted []knowledge.Chunk, claim, question, selfCitedID 
 // can run it a second time — ONLY when tier2 fired — over the candidates tier2 excluded, without
 // duplicating the loop body or its own tie-breaking rule (first candidate to strictly exceed the
 // running best wins, matching attributeByArgmax's own pre-existing behaviour byte for byte).
-func scoreCandidates(candidates []knowledge.Chunk, claim string, scoreOf func(string, string, string) (float64, bool)) (bestID string, bestScore float64) {
+func scoreCandidates(candidates []knowledge.Chunk, claim string, scoreOf func(string, string, string, string) (float64, bool)) (bestID string, bestScore float64) {
 	for _, c := range candidates {
 		bt := backingTextOf(c)
-		score, usedFallback := scoreOf(bt.Primary, bt.Fallback, claim)
+		score, usedFallback := scoreOf(bt.Primary, bt.Fallback, c.DocID, claim)
 		// PER-CANDIDATE TRACE (FR-floor triage docket, 2026-09-17) — score-neutral, permanent: the
 		// tier/verifier traces only ever carried the WINNING score, so a refusal's line could not
 		// distinguish "every candidate near-missed the threshold" from "every candidate hard-zeroed

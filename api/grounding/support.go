@@ -174,6 +174,27 @@ func markTruncated(ctx context.Context) {
 	}
 }
 
+// docIDKey/withDocID/docIDFromContext carry a chunk's parent-document identity (DocID, as stored at
+// PROSPECTIVE: 24RETR-P19 — widen claim-side entityGuard to chunk-or-document scope, not yet a filed row
+// ingest) onto ctx for entityGuard's doc-identity widening (24RETR-P19, Fix A) — the SAME "additive,
+// carried on ctx, costs no signature change" shape truncationTracker already uses just above (see its
+// own doc comment for why that shape was chosen). Every EXISTING ChunkBacksClaim/ChunkEntailmentScore/
+// WholeChunkEntailmentScore call site — everywhere in gates/, every fixture built over a bare
+// context.Background() — is unaffected byte for byte: docIDFromContext returns "" when nothing
+// installed one, and entityGuard with docID=="" is IDENTICAL to the pre-widening chunk-only check
+// (ChunkOrDocumentMentionsAllEntities's own doc comment: an empty docID contributes no matching
+// tokens). Only the new *DocScoped entry points below ever call withDocID.
+type docIDKey struct{}
+
+func withDocID(ctx context.Context, docID string) context.Context {
+	return context.WithValue(ctx, docIDKey{}, docID)
+}
+
+func docIDFromContext(ctx context.Context) string {
+	docID, _ := ctx.Value(docIDKey{}).(string)
+	return docID
+}
+
 // ChunkBacksClaimTruncated is ChunkBacksClaim's richer sibling for a caller that holds a SHORTER, known-
 // safe premise to fall back to when the first one does not fit the entailer's window (parent-child
 // chunking arc, Step 2's truncation invariant). truncated reports whether ANY sentence-level Entails call
@@ -209,6 +230,42 @@ func ChunkBacksClaimWithFallback(primary, fallback, claim string) (backed, usedF
 	return backed, true
 }
 
+// ChunkBacksClaimTruncatedDocScoped mirrors ChunkBacksClaimTruncated exactly, additionally carrying
+// docID onto ctx (withDocID) so entityGuard sees the chunk's parent-document identity as a second
+// PROSPECTIVE: 24RETR-P19 — widen claim-side entityGuard to chunk-or-document scope, not yet a filed row
+// evidence scope — 24RETR-P19 Fix A, the claim-side counterpart of ChunkOrDocumentMentionsAllEntities'
+// own v1.1 widening of the QUESTION-side guard (see its doc comment for the shared rationale: a claim
+// restating its own source document's name, e.g. "the Investigatory Powers Act 2016...", has no
+// obligation to have that name repeated back inside the body text a chunk actually carries).
+// docID == "" behaves exactly like ChunkBacksClaimTruncated (see docIDFromContext's own doc comment).
+func ChunkBacksClaimTruncatedDocScoped(chunkText, docID, claim string) (backed, truncated bool) {
+	ctx, tracker := withTruncationTracker(context.Background())
+	ctx = withDocID(ctx, docID)
+	backed = defaultVeto.ChunkBacksClaim(ctx, chunkText, claim)
+	tracker.mu.Lock()
+	truncated = tracker.hit
+	tracker.mu.Unlock()
+	return backed, truncated
+}
+
+// ChunkBacksClaimWithFallbackDocScoped mirrors ChunkBacksClaimWithFallback exactly, doc-identity-scoped
+// (ChunkBacksClaimTruncatedDocScoped above). This is services/agent/backing.go's stage-2 citation-
+// survival call after Fix A — it MUST see the SAME widened guard cmd/scd/attribute.go's stage-1 scoring
+// call does (ChunkEntailmentScoreWithFallbackDocScoped below), the CRITICAL CONSISTENCY CONSTRAINT
+// PROSPECTIVE: 24RETR-P19 — widen claim-side entityGuard to chunk-or-document scope, not yet a filed row
+// 24RETR-P19's own docket states explicitly: WholeChunkBacksClaim's doc comment, just below, already
+// records the one time this repo shipped exactly this mismatch (207 of 350 stage-1 certifications
+// silently downgraded because stage 2 asked "the same" question a different way) — Fix A must not
+// reopen that shape with a NEW pair of independently-widened guards.
+func ChunkBacksClaimWithFallbackDocScoped(primary, fallback, docID, claim string) (backed, usedFallback bool) {
+	backed, truncated := ChunkBacksClaimTruncatedDocScoped(primary, docID, claim)
+	if !truncated || fallback == "" || fallback == primary {
+		return backed, false
+	}
+	backed, _ = ChunkBacksClaimTruncatedDocScoped(fallback, docID, claim)
+	return backed, true
+}
+
 // W1 (24GROUND-P33 architecture review, 2026-08-27; docs/00-PRODUCT.md §6's "refusal is a SYSTEM
 // property" invariant): the generative attribution turn is DELETED, not fixed — attributeOne asked a
 // 7B model to pick one of several numbered passages, and listwise index-picking by a generative model
@@ -237,7 +294,7 @@ func ChunkBacksClaimWithFallback(primary, fallback, claim string) (backed, usedF
 func (v Veto) ChunkEntailmentScore(ctx context.Context, chunkText, claim string) float64 {
 	// Mirrors ChunkBacksClaim's own entityGuard call exactly (same guard, same chunk-scope, 0 in place
 	// of false) — required to preserve ChunkBacksClaim(t,c) == (ChunkEntailmentScore(t,c) >= Threshold).
-	if !entityGuard(chunkText, claim) {
+	if !entityGuard(ctx, chunkText, claim) {
 		return 0
 	}
 	// claimContentFloor (A1, ticket #8): same chunk-scope, same "0 in place of false" mirror.
@@ -335,6 +392,32 @@ func ChunkEntailmentScoreWithFallback(primary, fallback, claim string) (score fl
 	return score, true
 }
 
+// ChunkEntailmentScoreTruncatedDocScoped mirrors ChunkEntailmentScoreTruncated exactly, doc-identity-
+// PROSPECTIVE: 24RETR-P19 — widen claim-side entityGuard to chunk-or-document scope, not yet a filed row
+// scoped (see ChunkBacksClaimTruncatedDocScoped, 24RETR-P19 Fix A) — this is cmd/scd/attribute.go's
+// stage-1 scoring call (attributeByArgmax's scoreOf, native-entailer arm).
+func ChunkEntailmentScoreTruncatedDocScoped(chunkText, docID, claim string) (score float64, truncated bool) {
+	ctx, tracker := withTruncationTracker(context.Background())
+	ctx = withDocID(ctx, docID)
+	score = defaultVeto.ChunkEntailmentScore(ctx, chunkText, claim)
+	tracker.mu.Lock()
+	truncated = tracker.hit
+	tracker.mu.Unlock()
+	return score, truncated
+}
+
+// ChunkEntailmentScoreWithFallbackDocScoped mirrors ChunkEntailmentScoreWithFallback exactly, doc-
+// identity-scoped. See ChunkBacksClaimWithFallbackDocScoped's own doc comment for the CRITICAL
+// CONSISTENCY CONSTRAINT this and its stage-2 sibling must both honour.
+func ChunkEntailmentScoreWithFallbackDocScoped(primary, fallback, docID, claim string) (score float64, usedFallback bool) {
+	score, truncated := ChunkEntailmentScoreTruncatedDocScoped(primary, docID, claim)
+	if !truncated || fallback == "" || fallback == primary {
+		return score, false
+	}
+	score, _ = ChunkEntailmentScoreTruncatedDocScoped(fallback, docID, claim)
+	return score, true
+}
+
 // WholeChunkEntailmentScore is a SINGLE call against the whole, unsplit chunkText and claim — for a
 // verifier candidate whose OWN internal chunking/aggregation strategy already handles a multi-sentence
 // premise (24RETR-P4 Phase 1, 2026-09-03 unblock directive, Step A/B1). ChunkEntailmentScore's own
@@ -355,7 +438,7 @@ func ChunkEntailmentScoreWithFallback(primary, fallback, claim string) (score fl
 // combination). This is an ADDITIVE function: ChunkEntailmentScore, sentenceScore, sentenceContradicts,
 // entityGuard, numericGuard and denialGuard are all byte-for-byte unchanged by its existence.
 func (v Veto) WholeChunkEntailmentScore(ctx context.Context, chunkText, claim string) float64 {
-	if !entityGuard(chunkText, claim) {
+	if !entityGuard(ctx, chunkText, claim) {
 		return 0
 	}
 	// claimContentFloor (A1, ticket #8): same chunk-scope, same "0 in place of false" mirror.
@@ -399,6 +482,32 @@ func WholeChunkEntailmentScoreWithFallback(primary, fallback, claim string) (sco
 	return score, true
 }
 
+// WholeChunkEntailmentScoreTruncatedDocScoped mirrors WholeChunkEntailmentScoreTruncated exactly,
+// PROSPECTIVE: 24RETR-P19 — widen claim-side entityGuard to chunk-or-document scope, not yet a filed row
+// doc-identity-scoped (24RETR-P19 Fix A) — cmd/scd/attribute.go's stage-1 scoring call, challenger arm.
+func WholeChunkEntailmentScoreTruncatedDocScoped(chunkText, docID, claim string) (score float64, truncated bool) {
+	ctx, tracker := withTruncationTracker(context.Background())
+	ctx = withDocID(ctx, docID)
+	score = defaultVeto.WholeChunkEntailmentScore(ctx, chunkText, claim)
+	tracker.mu.Lock()
+	truncated = tracker.hit
+	tracker.mu.Unlock()
+	return score, truncated
+}
+
+// WholeChunkEntailmentScoreWithFallbackDocScoped mirrors WholeChunkEntailmentScoreWithFallback exactly,
+// doc-identity-scoped. See ChunkBacksClaimWithFallbackDocScoped's own doc comment for the CRITICAL
+// CONSISTENCY CONSTRAINT this and its stage-2 sibling (WholeChunkBacksClaimWithFallbackDocScoped) must
+// both honour.
+func WholeChunkEntailmentScoreWithFallbackDocScoped(primary, fallback, docID, claim string) (score float64, usedFallback bool) {
+	score, truncated := WholeChunkEntailmentScoreTruncatedDocScoped(primary, docID, claim)
+	if !truncated || fallback == "" || fallback == primary {
+		return score, false
+	}
+	score, _ = WholeChunkEntailmentScoreTruncatedDocScoped(fallback, docID, claim)
+	return score, true
+}
+
 // WholeChunkBacksClaim mirrors ChunkBacksClaim's own relationship to ChunkEntailmentScore
 // (ChunkBacksClaim(t,c) == ChunkEntailmentScore(t,c) >= Threshold, this file's own documented
 // equivalence) for the single-call path: WholeChunkBacksClaim(t,c) == WholeChunkEntailmentScore(t,c)
@@ -438,6 +547,33 @@ func WholeChunkBacksClaimWithFallback(primary, fallback, claim string) (backed, 
 	return backed, true
 }
 
+// WholeChunkBacksClaimTruncatedDocScoped mirrors WholeChunkBacksClaimTruncated exactly, doc-identity-
+// PROSPECTIVE: 24RETR-P19 — widen claim-side entityGuard to chunk-or-document scope, not yet a filed row
+// scoped (24RETR-P19 Fix A) — services/agent/backing.go's stage-2 citation-survival call, challenger arm.
+func WholeChunkBacksClaimTruncatedDocScoped(chunkText, docID, claim string) (backed, truncated bool) {
+	ctx, tracker := withTruncationTracker(context.Background())
+	ctx = withDocID(ctx, docID)
+	score := defaultVeto.WholeChunkEntailmentScore(ctx, chunkText, claim)
+	backed = score >= defaultVeto.Threshold
+	tracker.mu.Lock()
+	truncated = tracker.hit
+	tracker.mu.Unlock()
+	return backed, truncated
+}
+
+// WholeChunkBacksClaimWithFallbackDocScoped mirrors WholeChunkBacksClaimWithFallback exactly, doc-
+// identity-scoped — same truncation-retry shape, same fallback semantics. See
+// ChunkBacksClaimWithFallbackDocScoped's own doc comment for the CRITICAL CONSISTENCY CONSTRAINT this
+// and its stage-1 sibling (WholeChunkEntailmentScoreWithFallbackDocScoped) must both honour.
+func WholeChunkBacksClaimWithFallbackDocScoped(primary, fallback, docID, claim string) (backed, usedFallback bool) {
+	backed, truncated := WholeChunkBacksClaimTruncatedDocScoped(primary, docID, claim)
+	if !truncated || fallback == "" || fallback == primary {
+		return backed, false
+	}
+	backed, _ = WholeChunkBacksClaimTruncatedDocScoped(fallback, docID, claim)
+	return backed, true
+}
+
 // Veto is the product-side veto, holding the injected Entailer and the calibrated threshold.
 type Veto struct {
 	Entailer  Entailer
@@ -465,7 +601,7 @@ func (v Veto) ChunkBacksClaim(ctx context.Context, chunkText, claim string) bool
 	// a deterministic precondition that refuses without consulting the Entailer. Chunk-scoped, not
 	// per-fragment (entityGuard's own doc comment has the reasoning), and checked ONCE here rather than
 	// inside sentenceBacks/factBacks, which stay byte-for-byte unchanged.
-	if !entityGuard(chunkText, claim) {
+	if !entityGuard(ctx, chunkText, claim) {
 		return false
 	}
 	// claimContentFloor (A1, ticket #8): same chunk-scope precondition as entityGuard, checked once here
@@ -921,10 +1057,35 @@ func isDenialMarker(word string) bool {
 // entityStopwords excludes sentence-initial capitalisation and pronouns from entityGuard's extraction —
 // words that are capitalised by English orthography rather than because they name something (24GROUND-P30
 // Step 2, entityGuard's first build, reverted before shipping; carried forward unchanged here).
+//
+// SHARED WITH extractPassageEntityWords AND isQuestionSideStopword (below) — the QUESTION-side entity
+// PROSPECTIVE: 24RETR-P19 — extractEntityWords stopword fix for month names, not yet a filed row
+// machinery, NOT this docket's territory. 24RETR-P19's own DIRECTIVE says explicitly "do NOT... alter
+// the question-side guard," so Fix B's new stopwords (months, sentence-initial prepositions) go in
+// claimSideOnlyStopwords, a SEPARATE list extractEntityWords alone consults — adding them HERE instead
+// would have changed extractPassageEntityWords' own corpus-vocabulary harvest (ExtractQuestionEntities-
+// FromCorpus's Tier-1 filter, cmd/scd/attribute.go) as a side effect of a claim-side fix, exactly the
+// kind of accidental cross-contamination the DIRECTIVE's prohibition exists to prevent.
 var entityStopwords = []string{
 	"a", "an", "the", "it", "its", "this", "that", "these", "those",
 	"he", "she", "they", "we", "you", "i", "there", "here",
 	"which", "what", "who", "whom", "when", "where", "why", "how",
+}
+
+// PROSPECTIVE: 24RETR-P19 — extractEntityWords stopword fix for month names, not yet a filed row
+// claimSideOnlyStopwords is 24RETR-P19 Fix B (2026-09-17), scoped to extractEntityWords ALONE — see
+// entityStopwords' own doc comment for why this is a separate list rather than an addition to it.
+// extractEntityWords' ordinary-Title-Case branch had no defence against either month names or sentence-
+// initial prepositions: "In 2014, the review found..." and "...in August 2023" both extracted a
+// required entity ("In"/"August") that is orthographic capitalisation, not a name, the same class of
+// gap entityStopwords already existed to close for pronouns/articles. Unconditionally-trusted signals
+// (ALL-CAPS, an internal capital — hasUpperBeyondFirstRune) are UNCHANGED: "IN" as a real acronym still
+// extracts, because that branch of extractEntityWords is checked BEFORE any stopword list is consulted.
+var claimSideOnlyStopwords = []string{
+	"january", "february", "march", "april", "may", "june", "july",
+	"august", "september", "october", "november", "december",
+	"in", "on", "at", "by", "for", "from", "since", "after", "before",
+	"during", "under", "according",
 }
 
 // extractEntityWords pulls the claim's own named-entity tokens: ALL-CAPS (`ASK`, `COMPUTE`) or a capital
@@ -951,7 +1112,8 @@ func extractEntityWords(claim string) []string {
 			out = append(out, core)
 			continue
 		}
-		if !slices.Contains(entityStopwords, strings.ToLower(core)) {
+		lower := strings.ToLower(core)
+		if !slices.Contains(entityStopwords, lower) && !slices.Contains(claimSideOnlyStopwords, lower) {
 			out = append(out, core)
 		}
 	}
@@ -1038,14 +1200,21 @@ func hasUpperBeyondFirstRune(s string) bool {
 // Presence has no notion of role, at any scope. That gap is W4's OTHER gate (QA-consistency); this one is
 // a necessary, not sufficient, condition, and W4's own text says so — "catch rate alone is 1 of 3,
 // acceptable ONLY inside the conjunction, never as the sole defence."
-func entityGuard(chunkText, claim string) bool {
-	lowerChunk := strings.ToLower(chunkText)
-	for _, e := range extractEntityWords(claim) {
-		if !strings.Contains(lowerChunk, strings.ToLower(e)) {
-			return false
-		}
-	}
-	return true
+//
+// PROSPECTIVE: 24RETR-P19 — widen claim-side entityGuard to chunk-or-document scope, not yet a filed row
+// WIDENED TO CHUNK-OR-DOCUMENT SCOPE (24RETR-P19, Fix A, 2026-09-17): a generated claim routinely
+// restates the QUESTION's own document-identity framing back into its text ("the Investigatory Powers
+// Act 2016...", "the NCSC Annual Review...") — a body chunk has no obligation to restate its own
+// document's name (measured: 154 of 298 real stable false-refusals whose answering passage was in the
+// admitted pool were entirely explained by exactly this, see this docket's own evidence archive). The QUESTION-side
+// guard fixed this same bug class already (ChunkOrDocumentMentionsAllEntities, v1.1,
+// eval/baselines/README.md's 2026-09-04 section); this reuses it verbatim for the CLAIM side rather
+// than a second, independently-drifting copy of the "chunk OR docID" matching rule. docID is carried on
+// ctx (docIDFromContext) so this function's own signature — and every pre-existing call site that never
+// installs one — is unaffected; see docIDFromContext's own doc comment for why an absent docID is
+// identical to the pre-widening chunk-only check.
+func entityGuard(ctx context.Context, chunkText, claim string) bool {
+	return ChunkOrDocumentMentionsAllEntities(chunkText, docIDFromContext(ctx), extractEntityWords(claim))
 }
 
 // claimContentFloor is CONTENTLESS-CLAIM GATE-TRANSPARENCY's fix (docket #7 / ticket #8, dogfood

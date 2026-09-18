@@ -808,7 +808,7 @@ func backingOf(admitted []knowledge.Chunk) agent.Backing {
 // services/knowledge cannot import services/agent's type without a cycle neither package needs.
 func backingTextOf(c knowledge.Chunk) agent.BackingText {
 	primary, fallback := knowledge.ScoredTextOf(c)
-	return agent.BackingText{Primary: primary, Fallback: fallback}
+	return agent.BackingText{Primary: primary, Fallback: fallback, DocID: c.DocID}
 }
 
 // sectionOf recovers ingest's heading_path for a chunk EXACTLY, from data already stored — never a fresh

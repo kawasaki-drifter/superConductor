@@ -35,7 +35,7 @@ freshly built `scd` binaries at the two commits named above; expect ~78 minutes 
 ingest` per arm plus goldrun time (779 questions, ~2 excluded from the aggregate as documented in
 the script's own log lines).
 
-## Two more subdirectories, added building the actual fix (Fix A/Fix B) on top of this triage
+## Three more subdirectories, added building and then reviewing the actual fix (Fix A/Fix B)
 
 - `goldrun-v2/` — the builder's own before/after goldrun measurement of the shipped fix (real
   `/v1/provision/ingest` pipeline, same corpus/question set) — see its own README for the two-after-arm
@@ -43,5 +43,9 @@ the script's own log lines).
 - `mechanism-probe/` — a deterministic, LLM-noise-free replay of the ACTUAL fixed guard functions
   against these same 298 frozen triage cases (augmented with each chunk's DocID) — the source of the
   "45 of 149 rescued, 0 monotonicity violations" figure in the builder report.
+- `review-1/` — a reviewer pass that corrected the builder report's original efficacy story: the
+  45-question guard-rescued cohort didn't drown in draft-noise, it cleared the widened guard live
+  and hit the whole-chunk challenger entailer's own wall (0.0000 on every candidate, sampled 23) —
+  see its own README, and the builder report's §7 for the corrected account.
 
 See the builder report at repo root for how these fit together and what they show.

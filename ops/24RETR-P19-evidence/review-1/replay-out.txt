@@ -1,0 +1,6 @@
+questions (of 298 total in probe): old entity-guard-zeroed=149  new entity-guard-zeroed=104
+RESCUED at the guard level (old zeroed, new not): 45
+STILL zeroed under new (guard alone doesn't explain, or the OTHER 144-bucket entailer-stage cases): 104
+MONOTONICITY VIOLATIONS (old NOT zeroed, new zeroed -- should be 0): 0
+
+rescued question ids: [chatham-uk-engagement-4 geostrategy-deterrence-1 rusi-gbad-c2-1 rusi-mobilisation-1 rusi-ransomware-1 ncsc-cloud-3 ncsc-review2022-1 ncsc-review2023-6 ncsc-review2025-5 ncsc-caf-1 jsp383a7-4 jdp01-3 jdp200-2 ipa-ic-1 ipa2016-1 ipa2016-3 ipa2016-5 nsa2023-1 nsa2023-3 ssa1989-3 isc-ar2223-1 eq-2 contest-3 contest-4 dcp-3 dcp-4 sdr-1 eq-x4 ncsc-review2023-x4 ipco2020-x3 ipco2021-x1 eq-x7 jdp01-x1 isa1994-x1 ssa1989-x1 nsa2023-x2 ipco2021-x6 irr-x6 contest-x6 dcp-x3 sdr-x6 isa1994-1-lc ncsc-review2024-x1-lc nsa2023-3-lc rusi-ransomware-1-lc]

@@ -1,0 +1,23 @@
+=== python3 p19_review.py ===
+blocks: 781 questions: 781
+FR: 564/686 -> 564/686  b=18 c=18
+FA: 7 -> 4  new=['ipco-annual-report-2024-neg51'] fixed=4
+
+== live after-run fate of the 45 guard-rescued IDs ==
+  43  still FR: all candidates scored 0.0 LIVE (guard re-zeroed the NEW draft claims)
+      ['chatham-uk-engagement-4', 'geostrategy-deterrence-1', 'rusi-gbad-c2-1', 'rusi-mobilisation-1', 'rusi-ransomware-1', 'ncsc-cloud-3', 'ncsc-review2022-1', 'ncsc-review2025-5']
+   1  still FR: candidate cleared 0.5 yet refused (DOWNSTREAM VETO - investigate)
+      ['ncsc-review2023-6']
+   1  still FR: measured but wrong fact (draft content variance)
+      ['jdp200-2']
+
+=== python3 build_live_probe.py ===
+live probe questions: 43 with claims+chunks: 43
+example live claim: chatham-uk-engagement-4 | ["The author of the Chatham House paper 'Improving the engagement of UK armed forces overseas' is Colonel Will Davies."]
+example doc_id: chatham-house_improving-engagement-uk-armed-forces-overseas_2022.pdf
+
+=== python3 p19_fallback_check.py ===
+of the 23 offline-guard-passing rescued IDs: 2 show used_fallback=true live (guard PROVABLY passed, entailer ran)
+  ids: ['eq-2', 'eq-x4']
+baseline: 95/751 questions show any fallback; among measured: 20/208
+of the 23: 0 have a candidate score in (0,0.5); 0 have >=0.5

@@ -8,6 +8,11 @@ Defaults: prover every 3 arcs, auditor every 5. First live run is SCOPED: the 24
 campaign — highest-value queue item, fully deterministic gates, and a shakedown for the adjudication
 lane before the pipeline gets the whole tree.
 
+**KNOWN AT DELEGATION (2026-09-19): `just tripwire` is RED — pre-existing, verified two commits
+before the delegation landed (LIVE-mutant index marks, not a change from today). guard-commit
+fail-closes on it, so ARC 1's FIRST JOB is greening the tripwire; no lane can commit until it is.
+This is the gate doing its job on day zero, not a fault in the pipeline.**
+
 ## Stop / revoke
 ```sh
 touch ops/conductor/STOP          # halts before the next arc — revocation is one touch

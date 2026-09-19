@@ -310,8 +310,9 @@ tripwire:
     # directory or a dead registry, the evidence zone counted. Without it a re-loosened census (a name-keyed
     # prune, a discarded `find` status, an emptied family list) stays green here and reds only at
     # `--apply-all`. It drives the REAL script against fixtures under t.TempDir(); no host capability, NOT
-    # conditional, NOT `--skip`. `TestGLin_` selects all 14 top-level tests (~21s).
-    obs --label "lineage-census-reach (24LINEAGE-P2)" --want 14 \
+    # conditional, NOT `--skip`. `TestGLin_` selects all 15 top-level tests (~21s) as of r158
+    # (24CONF-P7 added the 15th, `TestGLin_a2_BareOllamaTagsAreCaught`).
+    obs --label "lineage-census-reach (24LINEAGE-P2)" --want 15 \
         --run 'TestGLin_' \
         --pkg ./gates/lineage-census/ \
         --teeth 'a-original-deny'

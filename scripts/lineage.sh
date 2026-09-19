@@ -49,17 +49,22 @@ default_root=$(CDPATH= cd -- "${self_dir}/.." && pwd)
 
 # Excluded families, case-insensitive ERE. Written to match ollama tags, HF org/repo ids and the
 # snake_case / class-name forms a script carries. Two tiers, because a short token is also an ordinary
-# word: the DISTINCTIVE tier is matched anywhere in a line (a lab's org id, a family name); the SHORT
-# tier (bge, gte, yi) is matched only in the shapes a model name takes, so `string`, `ringBuf` and
-# `step3 :=` stay code. Where a family publishes under an org id, the org id is the token (inclusionAI
-# for Ling/Ring, ByteDance-Seed for Seed-OSS, rednote-hilab for dots.llm1, stepfun-ai for Step) — a
-# short model name that is also an English word is never added to the list.
+# word: the DISTINCTIVE tier is matched anywhere in a line (a lab's org id, a family name, or a bare
+# product-line name specific enough that no ordinary identifier collides with it — `wan2\.[0-9]`,
+# `ling-mini`, `ring-1t`); the SHORT tier (bge, gte, yi, minimax) is matched only in the shapes a model
+# name takes, so `string`, `ringBuf` and `step3 :=` stay code. Where a family publishes under an org
+# id, the org id is the token (inclusionAI for Ling/Ring, ByteDance-Seed for Seed-OSS, rednote-hilab
+# for dots.llm1, stepfun-ai for Step) — a short model name that is also an English word is never added
+# to the list bare; it is bounded to the real tag shape instead (24CONF-P7: `minimax-m2`, `yi1.5:9b`,
+# `bge:large`, `gte:base` are the family's own bare ollama-library tags, not the org-prefixed HF id).
 DENY_LONG='qwen|qwq|tongyi|marco-o1|aidc-ai|alibaba|deepseek|chatglm|glm|codegeex|cogvlm|thudm|zai-org|zhipu'
 DENY_LONG="${DENY_LONG}|kimi|moonshot|moonlight|minicpm|openbmb|internlm|intern-s1|internvl|opengvlab"
 DENY_LONG="${DENY_LONG}|baichuan|hunyuan|tencent|ernie|baidu|pangu|skywork|baai|flagembedding|minimaxai"
 DENY_LONG="${DENY_LONG}|stepfun|bytedance|doubao|seed-oss|inclusionai|rednote|dots\.llm|xverse|meituan"
 DENY_LONG="${DENY_LONG}|longcat|wan-ai|wan2\.[0-9]|01-ai|sensenova|iflytek|telechat|tigerbot"
-DENY_SHORT='bge-|gte-|bgem3|(^|[^[:alnum:]])(bge|gte)_|yi[-:][0-9]|(^|[^[:alnum:]])yi[-:][a-z]'
+DENY_LONG="${DENY_LONG}|ling-mini|ring-1t"
+DENY_SHORT='bge-|gte-|bgem3|(^|[^[:alnum:]])(bge|gte)[_:]|yi[-:][0-9]|(^|[^[:alnum:]])yi[-:][a-z]'
+DENY_SHORT="${DENY_SHORT}|(^|[^[:alnum:]])yi[0-9]|(^|[^[:alnum:]])minimax-m[0-9]"
 DENY="${DENY_LONG}|${DENY_SHORT}"
 
 mode=""
@@ -164,7 +169,7 @@ scan_file() {
             body=${m#*:}
             lead=$(printf '%s' "${body}" | sed 's/^[[:space:]]*//')
             case "${lead}" in
-            '#'* | '//'* | '<!--'*) : ;; # a comment is a mention, not a binding
+            '#'* | '//'*) : ;; # a comment is a mention, not a binding
             *) printf 'BOUND-CODE %s:%s\n' "${sf_rel}" "${ln}" >> "${sf_out}" ;;
             esac
         done < "${hits}"

@@ -167,7 +167,11 @@ var declaredIndex = []declaredObs{
 	// name-keyed prune, a discarded `find` status, an emptied family list — red at `just tripwire` rather than
 	// only at `--apply-all`. `sec3: 0`; unconditional, no `--skip`. Teeth: 47 mutants in
 	// gates/lineage-census/mutants/, `--apply-all` all RED (REVIEW-r156).
-	{label: "lineage-census-reach (24LINEAGE-P2)", want: 14,
+	// EXTENDED 2026-09-19 (r158, delegated), OPEN-FINDINGS 24CONF-P7. `g_lin_a2_missed_spellings_test.go`
+	// added a 15th top-level test (`TestGLin_a2_BareOllamaTagsAreCaught`, six bare ollama-library tags the
+	// accepted census missed) post-acceptance, per CONTRACT.md §1a. 14 -> 15 here so the new test's own
+	// removal reds at `just tripwire`, not just `--apply-all` — the exact drift this line exists to catch.
+	{label: "lineage-census-reach (24LINEAGE-P2)", want: 15,
 		run: "TestGLin_",
 		pkg: "./gates/lineage-census/"},
 	// DECLARED 2026-08-13 (r117), OPEN-FINDINGS 24TRIP-P16 (MED, REVIEWER). The A03 package has two tests

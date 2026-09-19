@@ -39,7 +39,10 @@ if ! git ls-files --error-unmatch -- "${target}" >/dev/null 2>&1; then
 fi
 # The property under test: this path is NOT exactly `ops/<x>-evidence/`. Checked here so a future edit to
 # `dir` cannot turn this into a mutant of an exempt path and have it "survive" for the wrong reason.
+# NB: in a shell `case`, `*` matches `/` too, so `ops/*-evidence` ALSO matches this mutant's own
+# three-segment path — the first arm settles "three or more segments" before the second can misfire.
 case "${dir}" in
+    ops/*/*) : ;;
     ops/*-evidence)
         echo "mutant a05-python-in-ops-nested-evidence: ${dir} IS an exempt ops/<x>-evidence dir — this mutant would survive by design" >&2
         exit 1 ;;

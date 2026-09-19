@@ -5,4 +5,4 @@ Proposer never equals decider. Reserved-set items still get filed here; the adju
 
 ## OPEN
 
-(none)
+(none — D-3 ruled 2026-09-19, see DECISIONS-LOG.md)

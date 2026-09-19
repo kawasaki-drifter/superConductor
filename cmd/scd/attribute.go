@@ -323,7 +323,7 @@ func containsAny(s string, substrs []string) bool {
 // attributeByArgmax is THE replacement for the deleted generative attribution turn (W1). For every
 // admitted chunk WHOSE BACKING TEXT MENTIONS EVERY ENTITY THE QUESTION NAMES (24RETR-P4 Phase 2's
 // question-entity guard — a candidate that fails this is skipped before any entailment call at all)
-// it scores grounding.ChunkEntailmentScoreWithFallback(backingTextOf(c), claim) — the SAME premise
+// it scores (via scoreOf below: ChunkEntailmentScoreWithFallbackDocScopedReason) backingTextOf(c) — the SAME premise
 // choice (the enclosing section, falling back to the chunk's own text on truncation, 24ENTAIL-P3) the
 // self-citation veto path already uses via services/agent/backing.go — and returns the id of the
 // HIGHEST-scoring chunk, and that score itself, if the score clears grounding.CalibratedThreshold. No

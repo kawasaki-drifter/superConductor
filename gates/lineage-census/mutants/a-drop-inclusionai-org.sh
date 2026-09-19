@@ -4,6 +4,18 @@
 # Mutates scripts/lineage.sh. Runs from the repo root. The anchor must occur exactly 1 time(s) -- if the script was
 # reworded the mutant refuses (RE-DERIVE it, never re-point it) -- and the result is verified against the FILE
 # and against `git diff`, never against a comment.
+#
+# RE-DERIVED 2026-09-19 (r158/24CONF-P7, post-acceptance mutant sweep): dropping only the "inclusionai" org
+# token stopped reding TestGLin_a_PublishedNamesAreCaught -- VACUOUS, measured via --apply-all. Cause: the
+# same 24CONF-P7 round added DISTINCTIVE tier tokens "ling-mini"/"ring-1t" (for the bare-ollama-tag gap,
+# 24CONF-P7 item 3), and both fixture rows for this family ("inclusionAI/Ling-mini-2.0",
+# "inclusionAI/Ring-1T") contain those substrings -- so the org token is now fully backstopped for every
+# published name currently on file, the same "a named mutant can be backstopped outside its own scope"
+# shape as REVIEW-r149's numericGuard/G-BNV finding. No un-backstopped inclusionAI name is on file to
+# re-target the org-token-alone claim at (adding one without a verified publication would be fabricating
+# census data, which this unit exists to prevent doing). Widened to drop the family's entire current token
+# set -- org id AND both product-line tokens -- so the mutant again tests a real, fixture-backed defect: the
+# census forgets the inclusionAI family outright. Same shape as the sibling a-drop-zhipu-family mutant.
 set -eu
 f="scripts/lineage.sh"
 if [ ! -f "${f}" ]; then
@@ -13,19 +25,22 @@ fi
 python3 - "${f}" <<'PY'
 import sys
 p = sys.argv[1]
-old = "seed-oss|inclusionai|rednote"
-new = "seed-oss|rednote"
-want = 1
+old1 = "seed-oss|inclusionai|rednote"
+new1 = "seed-oss|rednote"
+old2 = '\nDENY_LONG="${DENY_LONG}|ling-mini|ring-1t"'
+new2 = ''
 s = open(p, encoding="utf-8").read()
-n = s.count(old)
-if n != want:
-    sys.exit("mutant a-drop-inclusionai-org: anchor occurs %d time(s), want %d -- the script was reworded; RE-DERIVE" % (n, want))
-t = s.replace(old, new)
-if t == s:
-    sys.exit("mutant a-drop-inclusionai-org: replacement is a no-op")
-open(p, "w", encoding="utf-8").write(t)
+for old, new, want in ((old1, new1, 1), (old2, new2, 1)):
+    n = s.count(old)
+    if n != want:
+        sys.exit("mutant a-drop-inclusionai-org: anchor %r occurs %d time(s), want %d -- the script was reworded; RE-DERIVE" % (old, n, want))
+    t = s.replace(old, new)
+    if t == s:
+        sys.exit("mutant a-drop-inclusionai-org: replacement of %r is a no-op" % (old,))
+    s = t
+open(p, "w", encoding="utf-8").write(s)
 r = open(p, encoding="utf-8").read()
-if r != t or new not in r:
+if r != s or new1 not in r or "ling-mini" in r or "ring-1t" in r:
     sys.exit("mutant a-drop-inclusionai-org: the mutation did not land in the file")
 PY
 if git diff --quiet -- "${f}"; then

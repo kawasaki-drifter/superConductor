@@ -3,6 +3,57 @@
 Every ruling here is **delegated** — made by a fresh adjudicator context against the frozen docs, never
 presented as operator-reviewed. Any ruling reopens at operator word. Newest first.
 
+### D-8 — should `scripts/lineage.sh`'s SHORT tier move from per-tag enumeration to a grammar anchor? — RULED 2026-09-19 (delegated)
+
+**Verdict: RULE — option (2), narrowed.** Move the SHORT tier off pure per-tag enumeration onto a
+naming-grammar anchor for the three families already measured recurring (MiniMax, inclusionAI's
+Ling/Ring, StepFun), each with its own fixture-verified allow-list of the ordinary-English collisions it
+would otherwise catch. This declines the proposer's recommendation (option 1, "keep enumeration, revisit
+if a third recurrence").
+
+**Grounds:** `docs/03` §5's own words — *"Verify the artefact, never the name that points at it"* — name
+exactly this shape: a bare ollama tag is a **name**; family lineage is the **artefact** the full-lineage
+rule (`docs/00` §3, IMMUTABLE) actually cares about. `docs/04`'s two generalising rules make the same
+point from the failure side — rule #2, *"a gate must observe the effect, not a proxy for the effect,"*
+and antipattern **#7** (*"bound to a name, not the artifact"* — the `ollama cp` retagging defect) is the
+identical shape one layer up: today it's a retag defeating a trust-tier binding, here it's a fresh
+upstream tag defeating a denylist binding. Per-tag enumeration is, structurally, the proxy. The census's
+own comment (`scripts/lineage.sh:55-59`) concedes this is a deliberate choice made *because* the grammar
+anchor is harder to build, not because enumeration closes the invariant — it doesn't; the proposer says
+so directly ("no closure property... each release reopens the same gap one tag at a time").
+
+**Considered against adopting (2), stated per the role's own requirement:**
+1. Reach is measured **LATENT** — no rostered model or shipped loadout names MiniMax/Ling/Ring/StepFun
+   today; this defends a binding that does not yet exist.
+2. Option 2's allow-list is itself an enumeration one level up, as the proposer's own fork notes — it
+   does not reach true closure either, it only relocates the maintenance event from "new tag ships" to
+   "new English-word collision ships."
+3. Building a general anchoring framework for hypothetical future families would be exactly the kind of
+   speculative design this codebase's own standing discipline (CLAUDE.md) warns against.
+
+**Why (2) still wins on balance:** the two enumeration failure directions are not symmetric. Per-tag
+enumeration fails **open** — a new tag from an actively-shipping excluded family silently passes the
+census until a future prover pass happens to catch it by hand, which is the precise silent-drift shape
+`docs/00` §6's 2026-09-19 lineage row was written to stop (qwen3 sitting resident as an undetected
+default). A grammar anchor with an incomplete allow-list fails **closed** — an unanticipated collision
+over-blocks a benign future tag, which surfaces immediately and loudly as a name to triage, not a silent
+gap. For an IMMUTABLE §3 invariant whose whole point is refusing laundered exceptions, fail-closed is the
+correct default direction, matching the fail-closed pattern the platform already uses elsewhere
+(antipattern #7's own fix: "hash-verify... fail closed on mismatch"). Point 3 above is answered by
+scoping the ruling to the three families already measured recurring rather than a general framework —
+bounded to the real, observed problem, not hypothetical ones.
+
+**Binds:** builder lane (`scripts/lineage.sh` is not under `gates/`) implements the grammar-anchored
+SHORT-tier check for MiniMax, Ling/Ring, and StepFun, each with its own fixture-verified allow-list.
+Reviewer lane extends `gates/lineage-census` with a mutant proving the anchor catches an unenumerated
+sibling tag from each of the three families, plus a fixture proving the allow-list does not false-positive
+on the stated ordinary-English collisions (`ring`, `ling`, `step`, `bring`, `string`, and any others the
+reviewer's own fixture authoring surfaces) — no gate counts until its mutant reds (`docs/03` §3). Any
+family beyond these three stays on plain enumeration until it recurs; this ruling does not authorize a
+general anchoring framework ahead of measured need.
+
+**Delegated; reopens at operator word.**
+
 ### D-7 — Who applies the `.claude/settings.json` half of `24CONF-P1`? — PARKED 2026-09-19 (delegated)
 
 **Verdict: PARK** to `AWAITING-OPERATOR.md` (same id), recommending option (1). No ruling made, none provisional.

@@ -50,22 +50,50 @@ default_root=$(CDPATH= cd -- "${self_dir}/.." && pwd)
 # Excluded families, case-insensitive ERE. Written to match ollama tags, HF org/repo ids and the
 # snake_case / class-name forms a script carries. Two tiers, because a short token is also an ordinary
 # word: the DISTINCTIVE tier is matched anywhere in a line (a lab's org id, a family name, or a bare
-# product-line name specific enough that no ordinary identifier collides with it — `wan2\.[0-9]`,
-# `ling-mini`, `ring-1t`); the SHORT tier (bge, gte, yi, minimax) is matched only in the shapes a model
-# name takes, so `string`, `ringBuf` and `step3 :=` stay code. Where a family publishes under an org
-# id, the org id is the token (inclusionAI for Ling/Ring, ByteDance-Seed for Seed-OSS, rednote-hilab
-# for dots.llm1, stepfun-ai for Step) — a short model name that is also an English word is never added
-# to the list bare; it is bounded to the real tag shape instead (24CONF-P7: `minimax-m2`, `yi1.5:9b`,
-# `bge:large`, `gte:base` are the family's own bare ollama-library tags, not the org-prefixed HF id).
+# product-line name specific enough that no ordinary identifier collides with it — `wan2\.[0-9]`); the
+# SHORT tier (bge, gte, yi) is matched only in the shapes a model name takes, so `string`, `ringBuf` and
+# `step3 :=` stay code. Where a family publishes under an org id, the org id is the token (inclusionAI
+# for Ling/Ring, ByteDance-Seed for Seed-OSS, rednote-hilab for dots.llm1, stepfun-ai for Step) — a
+# short model name that is also an English word is never added to the list bare; it is bounded to the
+# real tag shape instead (24CONF-P7: `yi1.5:9b`, `bge:large`, `gte:base` are the family's own bare
+# ollama-library tags, not the org-prefixed HF id).
+#
+# THREE FAMILIES ARE GRAMMAR-ANCHORED, NOT ENUMERATED (D-8, ops/conductor/DECISIONS-LOG.md, 2026-09-19):
+# MiniMax, inclusionAI's Ling/Ring, and StepFun each shipped a sibling bare tag (`minimax-text-01`,
+# `ling-flash-2.0`, `ring-flash`, `step-3`, `step1x`, `24LINEAGE-P3`) that a per-tag enumeration missed
+# by construction — enumerating a family's tags one release at a time has no closure property. Instead
+# each of these three is matched by the TAG SHAPE its family actually publishes:
+#   minimax  — `minimax-` followed by zero or more letters/hyphens then a digit (`minimax-m2`,
+#              `minimax-01`, `minimax-text-01`, `minimax-vl-01`); bare "minimax" (the game-theory term)
+#              never matches, because it requires the trailing digit no ordinary use of the word has.
+#   ling/ring — `ling-`/`ring-` followed by any tag-shaped suffix (`ling-mini`, `ring-1t`, `ling-flash`,
+#              `ring-flash`, and future siblings). Both are ordinary English morphemes, so this is the
+#              one anchor of the three with real collision risk (`ring-buffer`, `ring-fenced`,
+#              `ring-tone`, `ring-leader`, `ring-master`, `ring-side`, `ring-road`, `ring-bearer`,
+#              `ring-worm`, `ring-necked` are real compounds a bare hyphen anchor would catch) — those
+#              are the ALLOW_SHORT list below, checked against the same line the DENY hit came from.
+#   step     — StepFun ships both hyphenated (`step-3`) and merged (`step1x`) version tags; matched as
+#              `step-<digits>` or `step<digits><letter>`. Bare `step3`/`step-1`-as-loop-counter/pipeline-
+#              stage-label never matches either shape without the family's own digit-then-letter or
+#              hyphen-then-digit-only pattern, and the frozen `step3 := 0` / `step3 = 3` / `step3=1`
+#              collision fixture (`g_lin_ab_spelling_test.go`) has no hyphen and no trailing letter.
+# Every family beyond these three stays on plain enumeration until it recurs (D-8 declines a general
+# anchoring framework ahead of measured need).
 DENY_LONG='qwen|qwq|tongyi|marco-o1|aidc-ai|alibaba|deepseek|chatglm|glm|codegeex|cogvlm|thudm|zai-org|zhipu'
 DENY_LONG="${DENY_LONG}|kimi|moonshot|moonlight|minicpm|openbmb|internlm|intern-s1|internvl|opengvlab"
 DENY_LONG="${DENY_LONG}|baichuan|hunyuan|tencent|ernie|baidu|pangu|skywork|baai|flagembedding|minimaxai"
 DENY_LONG="${DENY_LONG}|stepfun|bytedance|doubao|seed-oss|inclusionai|rednote|dots\.llm|xverse|meituan"
 DENY_LONG="${DENY_LONG}|longcat|wan-ai|wan2\.[0-9]|01-ai|sensenova|iflytek|telechat|tigerbot"
-DENY_LONG="${DENY_LONG}|ling-mini|ring-1t"
 DENY_SHORT='bge-|gte-|bgem3|(^|[^[:alnum:]])(bge|gte)[_:]|yi[-:][0-9]|(^|[^[:alnum:]])yi[-:][a-z]'
-DENY_SHORT="${DENY_SHORT}|(^|[^[:alnum:]])yi[0-9]|(^|[^[:alnum:]])minimax-m[0-9]"
+DENY_SHORT="${DENY_SHORT}|(^|[^[:alnum:]])yi[0-9]"
+DENY_SHORT="${DENY_SHORT}|(^|[^[:alnum:]])minimax-[a-z-]*[0-9]"
+DENY_SHORT="${DENY_SHORT}|(^|[^[:alnum:]])(ling|ring)-[[:alnum:]][[:alnum:].-]*"
+DENY_SHORT="${DENY_SHORT}|(^|[^[:alnum:]])step-[0-9]+|(^|[^[:alnum:]])step[0-9]+[a-z]"
 DENY="${DENY_LONG}|${DENY_SHORT}"
+# The ling/ring anchor's own allow-list: ordinary English `ring-`/`ling-` compounds it would otherwise
+# catch. A line is judged only if it matches DENY and does NOT ALSO match ALLOW_SHORT — line-granular,
+# same coarseness the census already uses for the comment-vs-code split (docs/03 §5 precedent).
+ALLOW_SHORT='ring-tone|ring-fenc|ring-buffer|ring-leader|ring-master|ring-side|ring-road|ring-bearer|ring-worm|ring-necked'
 
 mode=""
 live=0
@@ -109,9 +137,10 @@ nevidence=0
 walk=$(mktemp) || cannot "mktemp failed"
 hits=$(mktemp) || cannot "mktemp failed"
 hits2=$(mktemp) || cannot "mktemp failed"
+hits3=$(mktemp) || cannot "mktemp failed"
 viol=$(mktemp) || cannot "mktemp failed"
 evtmp=$(mktemp) || cannot "mktemp failed"
-trap 'rm -f "$walk" "$hits" "$hits2" "$viol" "$evtmp"' EXIT
+trap 'rm -f "$walk" "$hits" "$hits2" "$hits3" "$viol" "$evtmp"' EXIT
 
 selfpath="${self_dir}/${self}"
 cd -- "${root}" || cannot "cannot enter the root \`${root}\`"
@@ -137,6 +166,22 @@ fi
 sf_json_binds=0
 sf_tag_lines=0
 
+# allow_filter <in> <out> <rel>: copies <in> to <out>, dropping any line that also matches
+# ALLOW_SHORT (the ling/ring anchor's ordinary-English collisions). `grep -v` on an all-suppressed
+# input exits 1 (no output) — that is an answer, not a read failure; only exit >1 is one.
+allow_filter() {
+    af_in=$1
+    af_out=$2
+    af_rel=$3
+    if [ ! -s "${af_in}" ]; then
+        : > "${af_out}"
+        return
+    fi
+    grep -vEi "${ALLOW_SHORT}" "${af_in}" > "${af_out}" 2> /dev/null
+    rc=$?
+    if [ "${rc}" -gt 1 ]; then cannot "grep failed (exit ${rc}) allow-filtering ${af_rel}"; fi
+}
+
 # scan_file <path> <rel> <out>: appends one violation line per binding in <path> to <out>; for a JSON
 # file it also adds to the json-binding and ollama_tag counters.
 scan_file() {
@@ -156,14 +201,16 @@ scan_file() {
         grep -Ei "${DENY}" "${hits}" > "${hits2}" 2> /dev/null
         rc=$?
         if [ "${rc}" -gt 1 ]; then cannot "grep failed (exit ${rc}) judging ${sf_rel}"; fi
+        allow_filter "${hits2}" "${hits3}" "${sf_rel}"
         while IFS= read -r m; do
             printf 'BOUND-JSON %s:%s\n' "${sf_rel}" "${m%%:*}" >> "${sf_out}"
-        done < "${hits2}"
+        done < "${hits3}"
         ;;
     *)
         grep -nEi "${DENY}" "${sf_path}" > "${hits}" 2> /dev/null
         rc=$?
         if [ "${rc}" -gt 1 ]; then cannot "grep failed (exit ${rc}) reading ${sf_rel}"; fi
+        allow_filter "${hits}" "${hits3}" "${sf_rel}"
         while IFS= read -r m; do
             ln=${m%%:*}
             body=${m#*:}
@@ -172,7 +219,7 @@ scan_file() {
             '#'* | '//'* | '<!--'*) : ;; # a comment is a mention, not a binding
             *) printf 'BOUND-CODE %s:%s\n' "${sf_rel}" "${ln}" >> "${sf_out}" ;;
             esac
-        done < "${hits}"
+        done < "${hits3}"
         ;;
     esac
 }

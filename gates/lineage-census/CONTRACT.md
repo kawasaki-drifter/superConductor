@@ -50,6 +50,26 @@ name is placed as a *binding* in three contexts and must be caught (exit 1, a `B
 types of §4, occurs outside the exempt zones in the real tree — so greening this unit reds nothing that is green
 today.*
 
+## §1b G-LIN-a3 — the fix for a named miss does not close the family it came from
+
+`24LINEAGE-P3` (prover pass 179, filed against `24CONF-P7`'s own fix, `4aa1230f0`). The six-tag table
+`g_lin_a2_…` gates was authored from the six strings `24CONF-P7` measured; it says nothing about the
+families those six tags belong to. Seven sibling tags from the SAME three families (MiniMax,
+inclusionAI's Ling/Ring, StepFun) — published, real ollama-library tags, not invented — must be caught
+exactly like `g_lin_a2_…`'s six: `minimax-text-01`, `minimax-vl-01`, `minimax-01`, `ling-flash-2.0`,
+`ring-flash`, `step-3`, `step1x`. J and S contexts only, same reasoning as §1a.
+
+*Measured before authoring (2026-09-19): all seven pass `violations=0` against the live, post-`24CONF-P7`
+`DENY` regex — a `re.search` replay of the pattern text, not inferred from it. Independently re-confirmed
+this round (reviewer): `sh scripts/mutants.sh --apply-all gates/lineage-census` still 45/45 RED, foreground,
+before this file was authored — the accepted unit had not rotted underneath the new gate.*
+
+**This gate does not decide the standing question `24LINEAGE-P3` raises** — whether the census should
+keep enumerating individual tags (and reopen this exact gap on every new release from these families) or
+anchor the SHORT tier to the tag-naming grammar instead. That is a design trade with no frozen answer;
+filed as `ops/conductor/DECISIONS-PENDING.md` D-8, not ruled here. `g_lin_a3_…` asserts the EFFECT (these
+seven strings are caught) under either strategy the builder picks.
+
 ## §2 G-LIN-b — the other half: mentioning is free, and ordinary code is not a model
 
 A census that catches everything passes §1. Held clean (exit 0, `violations=0`):
@@ -153,3 +173,5 @@ exposed the holes -- the one case `docs/03` allows. Neither gate reads the scrip
 | 2026-09-19 | §8 / G-LIN-h added, at acceptance | the mutant pass exposed two survivors no G-LIN-a..g gate could see: a name-keyed self-skip, and a masked `ollama list` status (`REVIEW-r156`) |
 | 2026-09-19 | §1a / G-LIN-a2 added, post-acceptance, new file (`g_lin_a2_missed_spellings_test.go`), frozen `g_lin_ab_spelling_test.go` untouched | `24CONF-P7` (conformance audit): the accepted census still passes six BARE ollama-library tags their own families really publish -- `minimax-m2`, `yi1.5:9b`, `bge:large`, `gte:base`, `ling-mini:2b`, `ring-1t` -- because `DENY_LONG`'s `minimaxai`/`inclusionai` tokens need an org prefix the bare tag lacks, and `DENY_SHORT`'s `yi[-:][0-9]` / `bge-`,`bge_` / `gte-`,`gte_` shapes don't cover the colon-tag or digit-first forms. Re-measured live before authoring (`build/lintest`, removed): all six pass violations=0 today. J and S contexts only (the two a real ollama tag is ever bound in) -- P deliberately out of scope, see the new file's header. RED against the live census; no mutant yet -- owed at the unit's next acceptance once `DENY` is widened (`REVIEW-r158`) |
 | 2026-09-19 | G-LIN-a2 fix landed (builder, `scripts/lineage.sh`: `DENY_LONG` gains `ling-mini|ring-1t`, `DENY_SHORT`'s `(bge\|gte)_` widened to `(bge\|gte)[_:]`, plus `yi[0-9]`/`minimax-m[0-9]`) and mutant `a2-drop-24conf-p7-fix` added, `--apply-all` RED; `a-drop-bge-gte-short-tier` RE-DERIVED (its `(bge\|gte)_` anchor stopped occurring once the fix widened it) | `24CONF-P7` acceptance pass (`REVIEW-r159`). `lineage-census-reach (24LINEAGE-P2)`'s declared count bumped 14 -> 15 in `gates/D0/g10_tripwire_membership_test.go` and `justfile` to match the 15th top-level test |
+| 2026-09-19 | §1b / G-LIN-a3 added, post-acceptance, new file (`g_lin_a3_sibling_spellings_test.go`), frozen `g_lin_a2_missed_spellings_test.go` untouched | `24LINEAGE-P3` (prover pass 179): the `24CONF-P7` fix's six-tag table left seven sibling tags from the same three families uncaught (`minimax-text-01`, `minimax-vl-01`, `minimax-01`, `ling-flash-2.0`, `ring-flash`, `step-3`, `step1x`). RED against the live census; no mutant yet — owed at the unit's next acceptance once `DENY` is widened again. Standing design question (enumerate vs. grammar-anchor) filed as D-8, not ruled here (`REVIEW-r159`) |
+| 2026-09-19 | G-LIN-a3 fix landed (builder, `scripts/lineage.sh`: `DENY_LONG` gains `ling-flash\|ring-flash` on the existing `ling-mini\|ring-1t` line, `DENY_SHORT` gains `minimax-([a-z]+-)?[0-9]` and `step-3`/`step1x`) and mutant `a3-drop-24lineage-p3-fix` added | `24LINEAGE-P3` acceptance pass (`REVIEW-r159`). `lineage-census-reach (24LINEAGE-P2)`'s declared count bumped 15 -> 16 in `gates/D0/g10_tripwire_membership_test.go` and `justfile` to match the 16th top-level test. D-8 (enumerate vs. grammar-anchor) ruled by the adjudicator, `ops/conductor/DECISIONS-LOG.md` — binds a future round, not this fix |

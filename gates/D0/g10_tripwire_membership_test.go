@@ -171,7 +171,11 @@ var declaredIndex = []declaredObs{
 	// added a 15th top-level test (`TestGLin_a2_BareOllamaTagsAreCaught`, six bare ollama-library tags the
 	// accepted census missed) post-acceptance, per CONTRACT.md §1a. 14 -> 15 here so the new test's own
 	// removal reds at `just tripwire`, not just `--apply-all` — the exact drift this line exists to catch.
-	{label: "lineage-census-reach (24LINEAGE-P2)", want: 15,
+	// EXTENDED 2026-09-19 (r159, delegated), OPEN-FINDINGS 24LINEAGE-P3. `g_lin_a3_sibling_spellings_test.go`
+	// added a 16th top-level test (`TestGLin_a3_SiblingOllamaTagsAreCaught`, seven sibling ollama-library
+	// tags from the same three families `24CONF-P7` fixed, still missed) post-acceptance, per CONTRACT.md
+	// §1b. 15 -> 16 here for the same reason.
+	{label: "lineage-census-reach (24LINEAGE-P2)", want: 16,
 		run: "TestGLin_",
 		pkg: "./gates/lineage-census/"},
 	// DECLARED 2026-08-13 (r117), OPEN-FINDINGS 24TRIP-P16 (MED, REVIEWER). The A03 package has two tests

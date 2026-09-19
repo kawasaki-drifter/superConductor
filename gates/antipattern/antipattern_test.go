@@ -125,6 +125,16 @@ func a03DeadSet(t *testing.T) map[string]string {
 	declPos := map[string]string{}      // "dir\x00Name" -> position of an exported top-level func
 
 	walkGo(t, func(path string, f *ast.File, fset *token.FileSet) {
+		// `ops/` holds frozen evidence harnesses (`ops/*-evidence/`, `package main` probes that import
+		// the product to MEASURE it) and prepared diffs. They are history, not production: crediting an
+		// evidence probe as a caller is a FALSE DISCHARGE — `ChunkMentionsAllEntities` and
+		// `ExtractEntityWords` read as "wired" the day `24RETR-P19`/`24RETR-P20` landed probes that call
+		// them, while their production callers stayed at zero (REVIEW-r152). Excluding `ops/` on BOTH
+		// sides (no reference credits a symbol; no `ops/` declaration becomes a dead-export candidate)
+		// keeps the walk consistent with `walkGo`'s own skips of `gates/` and `eval/`.
+		if strings.HasPrefix(path, "ops/") {
+			return
+		}
 		dir := filepath.Dir(path)
 		isTest := strings.HasSuffix(path, "_test.go")
 		if !isTest {
@@ -308,6 +318,12 @@ func TestA05_PythonZoning(t *testing.T) {
 			case strings.HasPrefix(rel, ".git"), strings.HasPrefix(rel, ".venv"),
 				strings.HasPrefix(rel, "ingestion"), strings.HasPrefix(rel, "sandbox"),
 				strings.HasPrefix(rel, "eval"), d.Name() == "__pycache__":
+				return filepath.SkipDir
+			// D-3 (delegated, ops/conductor/DECISIONS-LOG.md): archived probe/harness Python under
+			// `ops/<name>-evidence/` is outside the product tree this rule zones. EXACT segments —
+			// see a05EvidenceDir; the exemption's premise (nothing shipped reads ops/) is observed by
+			// TestA05_ProductTreeNamesNoOpsPath, not asserted here.
+			case a05EvidenceDir(rel):
 				return filepath.SkipDir
 			}
 			return nil

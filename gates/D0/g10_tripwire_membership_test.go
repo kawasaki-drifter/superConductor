@@ -143,6 +143,15 @@ var declaredIndex = []declaredObs{
 	{label: "antipattern-live-set (A01/A02/A05)", want: 3,
 		run: "TestA01_NoDeclaredButNotRealFlag|TestA02_NoConstantPredicate|TestA05_PythonZoning",
 		pkg: "./gates/antipattern/"},
+	// DECLARED 2026-09-19, DECISIONS-LOG D-3 (delegated; binding 2). A05's `ops/<x>-evidence/` exemption is
+	// justified only while no product or build path names an ops/ path — so the premise is a per-round
+	// tripwire (exact-segment shape + scanner both-halves + the product-tree scan), not a comment. `sec3: 0`
+	// — it is not one of the five PROMPT-PROVE §3 properties, but "not §3" is not "deletable in silence".
+	// Unconditional, no `--skip`: pure `go test`. Teeth: the three `a05premise-*` mutants plus nine
+	// `a05-python-in-*` mutants for the exemption's shape (gates/antipattern/mutants/).
+	{label: "a05-ops-evidence-exemption-premise (D-3)", want: 3,
+		run: "TestA05_EvidenceExemptionIsExactSegment|TestA05_OpsLiteralScannersSeeCodeNotComments|TestA05_ProductTreeNamesNoOpsPath",
+		pkg: "./gates/antipattern/"},
 	// DECLARED 2026-08-13 (r117), OPEN-FINDINGS 24TRIP-P16 (MED, REVIEWER). The A03 package has two tests
 	// of OPPOSITE polarity: TestA03_NoTestOnlyExports (permanently FAIL by design, the governance ledger)
 	// and TestA03Ledger_TheStandingSetIsFrozen (the 24SPILL-P21 per-round delta detector). 24TRIP-P2's

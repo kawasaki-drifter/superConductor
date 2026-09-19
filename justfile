@@ -287,6 +287,14 @@ tripwire:
         --run 'TestA01_NoDeclaredButNotRealFlag|TestA02_NoConstantPredicate|TestA05_PythonZoning' \
         --pkg ./gates/antipattern/ \
         --teeth 'a01/a02/a05: NO RUNNABLE MUTANT — teeth proven by hand, REVIEW-24TRIP-P2'
+    # A05's `ops/<x>-evidence/` EXEMPTION and its PREMISE (DECISIONS-LOG D-3, delegated 2026-09-19). The
+    # exemption is only justified while no product or build path names an ops/ path, so that premise is
+    # observed per round, not asserted in a comment: exact-segment shape, scanner both-halves, and the
+    # product-tree scan itself. Pure `go test`, no host capability — NOT conditional, NOT `--skip`.
+    obs --label "a05-ops-evidence-exemption-premise (D-3)" --want 3 \
+        --run 'TestA05_EvidenceExemptionIsExactSegment|TestA05_OpsLiteralScannersSeeCodeNotComments|TestA05_ProductTreeNamesNoOpsPath' \
+        --pkg ./gates/antipattern/ \
+        --teeth 'a05premise-go-ops-literal-in-product'
     # the FROZEN-LEDGER DELTA DETECTOR itself (OPEN-FINDINGS 24TRIP-P16, r117). A03's OTHER test —
     # TestA03Ledger_TheStandingSetIsFrozen — is the 24SPILL-P21 meta-tripwire: it reds when a tracked export
     # silently loses its only production caller (the seal wiring, the injection guard). It was observed by

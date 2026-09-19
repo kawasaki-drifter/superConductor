@@ -137,6 +137,50 @@ var a03Ledger = []string{
 	// no gates/ file calls WholeChunkBacksClaim directly (checked: empty grep), so it does not have
 	// that rescue. A genuine zero-caller export, dead by the same mechanism as an already-accepted row.
 	"api/grounding/WholeChunkBacksClaim",
+
+	// ADDED 2026-09-19, reviewer (delegated, arc 1 — greening the tripwire; REVIEW-r152), with
+	// reason. MECHANISM, found not assumed: `24RETR-P19` (`56efcee6f`, doc-identity scoping) and
+	// `24RETR-P20` (`ed6b469ea`, `zero_reason`) moved the two production call sites —
+	// services/agent/backing.go:159-161 and cmd/scd/attribute.go:376-378, both function-value
+	// assignments — from the plain `...WithFallback` wrappers to their `...DocScoped` /
+	// `...DocScopedReason` twins. The plain wrappers therefore have no production caller; they are
+	// exercised only by package tests (api/grounding/{zero_reason,entity}_test.go,
+	// services/agent/backing_test.go, cmd/scd/attribute_test.go). No gates/ file drives any of them
+	// (checked: the only gates/ hits are this file and antipattern_test.go). This is the shape the
+	// `ChunkMentionsAllEntities` and `WholeChunkBacksClaim` rows above already record — superseded by
+	// their own widening — so it is recorded the same way, NOT reclassified. DELETION IS THE OTHER
+	// HONEST DISPOSITION and stays open to the builder lane: each deletion discharges its row (this
+	// file then reds REMOVED, "probably good news", and the row goes).
+	//
+	// ChunkBacksClaimWithFallback: superseded by ...DocScoped at services/agent/backing.go:159.
+	"api/grounding/ChunkBacksClaimWithFallback",
+	// WholeChunkBacksClaimWithFallback: superseded by ...DocScoped at services/agent/backing.go:161.
+	// NB the WholeChunkBacksClaim row above says this symbol "IS called (function-value assignment,
+	// services/agent/backing.go)" — TRUE WHEN WRITTEN, FALSE SINCE `56efcee6f`; that sentence is
+	// history, not a live claim.
+	"api/grounding/WholeChunkBacksClaimWithFallback",
+	// ChunkEntailmentScoreWithFallback: superseded by ...DocScopedReason at cmd/scd/attribute.go:376.
+	// Its own doc comment ("mirrors ChunkBacksClaimWithFallback exactly") and the stale mention at
+	// cmd/scd/attribute.go:326 still name it as the scorer; that comment is the builder's to correct.
+	"api/grounding/ChunkEntailmentScoreWithFallback",
+	// ChunkEntailmentScoreWithFallbackDocScoped: the INTERMEDIATE twin. `24RETR-P20` added the
+	// `...Reason` variant (which also returns why a score is zero) and moved the caller to it, leaving
+	// this no-reason form with no caller. Same disposition as its siblings.
+	"api/grounding/ChunkEntailmentScoreWithFallbackDocScoped",
+	// WholeChunkEntailmentScoreWithFallback / ...DocScoped: the whole-chunk (challenger-mode) mirrors
+	// of the two above, superseded at cmd/scd/attribute.go:378 by ...DocScopedReason.
+	"api/grounding/WholeChunkEntailmentScoreWithFallback",
+	"api/grounding/WholeChunkEntailmentScoreWithFallbackDocScoped",
+
+	// PremisesCertified: LANDED AHEAD OF ITS CONSUMER, ON PURPOSE, AND SAYS SO. api/grounding/
+	// inference.go's own header: "NOT WIRED INTO ANY SERVING PATH — no caller in cmd/scd, no wire
+	// shape, no pipeline stage. D1 itself (the inference-authoring step) is unbuilt; this is the
+	// mechanical half of its acceptance boundary, built first". Landed by `0c1f2217f` (D4
+	// instrument, 2026-09-17; design in ops/PHASE-D-ONE-PAGERS-2026-09-17.md). It is a
+	// docs/04 #11/#12 "ahead of its consumer" export, which that rule permits only as a recorded
+	// governance decision — this row is that record. It DISCHARGES when D1 gives it a production
+	// caller (the eval twin at eval/inference.go:35 is not one: eval/ is outside the census).
+	"api/grounding/PremisesCertified",
 }
 
 func TestA03Ledger_TheStandingSetIsFrozen(t *testing.T) {

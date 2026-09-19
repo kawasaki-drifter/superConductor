@@ -169,7 +169,7 @@ scan_file() {
             body=${m#*:}
             lead=$(printf '%s' "${body}" | sed 's/^[[:space:]]*//')
             case "${lead}" in
-            '#'* | '//'*) : ;; # a comment is a mention, not a binding
+            '#'* | '//'* | '<!--'*) : ;; # a comment is a mention, not a binding
             *) printf 'BOUND-CODE %s:%s\n' "${sf_rel}" "${ln}" >> "${sf_out}" ;;
             esac
         done < "${hits}"

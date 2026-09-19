@@ -27,11 +27,24 @@ every delegated decision findable for reopening.
 Reopen anything by word: any `delegated` ruling, closure, or acceptance is provisional against it.
 
 ## The rails (fire inside every Claude Code session, driver or not)
-- guard-paths hook: frozen evidence read-only for all; constitution docs (00/02/03/04) operator-pen
-  only under conductor roles; builder/prover denied `gates/**`; adjudicator/auditor markdown-only.
-- guard-commit hook: `git commit` blocked unless `just tripwire` + `scripts/lineage.sh --check` green.
+- guard-paths hook (Write · Edit · MultiEdit · NotebookEdit): frozen evidence read-only for all; constitution
+  docs (00/02/03/04) operator-pen only under conductor roles; builder/prover denied `gates/**`;
+  adjudicator/auditor markdown-only. The path is resolved to the file it names first (`..`, `//`, symlink,
+  case-folded spelling all reach the same file).
+- guard-bash hook (`pre` and `post`; replaces guard-commit, `24CONF-P1`): the six verbs below are refused in
+  command position however they are wrapped (`env`, `sh -c`, `( )`, `$( )`, absolute path, `git -C . push`) but
+  a command that only mentions one is free; `ollama run <model>` of a non-resident model is refused (it
+  pulls); anything that moves HEAD (commit · cherry-pick · revert · merge · rebase · am · pull) is blocked
+  unless `scripts/lineage.sh --check` + `just tripwire` are green; a `git commit` that would land a path the
+  role may not write is refused; and after every Bash command a forbidden tracked file it changed is
+  restored from HEAD. `git commit -a` with an uncommitted frozen-evidence edit in the tree is therefore
+  refused — add your own paths explicitly.
 - settings deny: codesign · notarytool · launchctl · pkill · ollama pull/push/rm · git push.
-- `CONDUCTOR_OVERRIDE=1` is YOUR interactive bypass for surgery. conduct.sh never sets it.
+- `CONDUCTOR_OVERRIDE=1` is YOUR interactive bypass for surgery. conduct.sh strips it from every session it
+  spawns, so an export left in your shell cannot switch the rails off for an unattended run.
+- Obfuscation is the stated boundary: `python3 -c "…subprocess…"`, `eval` of a built string, an HTTP call to the
+  ollama daemon get past a lexical rail. These rails stop a lane's ordinary accidents, not a session trying to
+  evade them; that would be a sandbox (`gates/conductor-rails/CONTRACT.md` §6).
 
 ## Interactive use without the driver
 The same lanes exist as subagents (`.claude/agents/`): in any Claude Code session, delegate a phase

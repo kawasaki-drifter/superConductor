@@ -19,12 +19,22 @@
 # (.claude/settings.json → scripts/hooks/guard-*.sh) and fire inside every session, this driver or not.
 set -u
 
+# CONDUCTOR_OVERRIDE=1 is the operator's bypass for INTERACTIVE surgery. A variable exported earlier in the
+# operator's shell is inherited by this script and by every `claude` it spawns, which would switch every rail
+# off for the whole unattended run and say nothing. Drop it before anything is spawned.
+unset CONDUCTOR_OVERRIDE
+
 self_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 cd "${self_dir}" || exit 2
 
 ARCS=0; PROVE_EVERY=3; AUDIT_EVERY=5; DRY=0
 CDIR="ops/conductor"
 PEND="${CDIR}/DECISIONS-PENDING.md"
+# A session that neither finishes nor writes for this long is wedged, not thinking. On 2026-09-19 an
+# arc-6 builder exited without emitting its report and the driver waited on the dead child for 30
+# minutes; the watchdog below turns that hang into a failed role, which the two-consecutive-fails halt
+# already handles. Override with CONDUCT_SESSION_TIMEOUT (seconds) for a genuinely long unit.
+SESSION_TIMEOUT="${CONDUCT_SESSION_TIMEOUT:-1200}"
 
 while [ $# -gt 0 ]; do
     case "$1" in
@@ -57,11 +67,38 @@ spawn() {
         printf 'CONDUCT[dry]: would spawn %s (%s)\n' "${role}" "${pfile}"
         return 0
     fi
+    # Spawn the session in the background and watch it: if it neither exits nor grows its log within
+    # SESSION_TIMEOUT, it is wedged — kill the process group and its `claude` descendants, and return
+    # nonzero so the arc counts as failed. macOS ships no timeout(1), so this is done by hand.
     CONDUCTOR=1 CONDUCTOR_ROLE="${role}" claude -p "$(cat "${pfile}")
 
 $(cat "${CDIR}/ADDENDUM.md")" \
-        --permission-mode acceptEdits --output-format text > "${log}" 2>&1
+        --permission-mode acceptEdits --output-format text > "${log}" 2>&1 &
+    cpid=$!
+    waited=0; lastsize=-1; timedout=0
+    while kill -0 "${cpid}" 2>/dev/null; do
+        sleep 15
+        waited=$((waited + 15))
+        size=$(wc -c < "${log}" 2>/dev/null | tr -d ' ')
+        if [ "${size}" != "${lastsize}" ]; then
+            lastsize="${size}"; waited=0        # progress resets the clock
+        fi
+        if [ "${waited}" -ge "${SESSION_TIMEOUT}" ]; then
+            timedout=1
+            pkill -TERM -P "${cpid}" 2>/dev/null
+            kill -TERM "${cpid}" 2>/dev/null
+            sleep 3
+            pkill -KILL -P "${cpid}" 2>/dev/null
+            kill -KILL "${cpid}" 2>/dev/null
+            break
+        fi
+    done
+    wait "${cpid}" 2>/dev/null
     rc=$?
+    if [ "${timedout}" -eq 1 ]; then
+        rc=124
+        printf '\n[CONDUCT: session killed — no exit and no output for %ss; treated as failed role]\n' "${SESSION_TIMEOUT}" >> "${log}"
+    fi
     after=$(git rev-parse HEAD)
     commits="none"
     if [ "${before}" != "${after}" ]; then

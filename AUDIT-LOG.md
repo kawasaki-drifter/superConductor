@@ -5274,3 +5274,47 @@ no drift.
 native-onnxruntime crash surface under malformed input (carried since 172); tree-wide `just gates`; tree-wide
 `just mutants`/`--apply-all` (carried, `24GATE-P1`/`P2`).
 Detail: `AUDIT-FINDINGS-2026-08-16-PROVER177.md`.
+
+## 2026-09-19 — PROVER PASS 178 (out-of-loop falsifier) at `ade3d0043` (previous pass: 177 at `573b9210b`)
+
+**Gap since: 436 commits** — the 24RETR-P19/P20/P21 arcs, 24INGEST-P4/P5, Phase B/D, and, on 2026-09-19, the
+full-lineage rule (`f09b284db`), build-autonomy delegation (`504048c7f`), the A04 fake-control removals
+(`656e262a0`), and the D-3 A05 exemption arc (`8383dd504`…`838eb23a4`). **§1 target: the full-lineage census
+`scripts/lineage.sh`** — the newest trust-relevant control, with no prior prover pass.
+
+**Method limit, stated first:** this session could not write to `/tmp` (`cp`, `git clone`, `mkdir`, `Write`
+all refused), so no mutant tree was built. Probes are the census's own predicates executed read-only over the
+live tree and a candidate-name list. The live tree changed only by this entry, the two `OPEN-FINDINGS` rows,
+`AUDIT-FINDINGS-2026-09-19-PROVER178.md`, and D-5 in `ops/conductor/DECISIONS-PENDING.md`.
+
+**Findings (2):** `24LINEAGE-P1` (OPERATOR QUESTION, §4b + property-vs-proxy) — the rule is about distillation
+teachers, the census and the P21 voter roster check names; `--check --live` returns `violations=0` with
+`olmo3-instruct:7b`/`olmo3-think:32b` resident, whose published post-training lineage (secondary sources; primary
+not sighted) names QwQ-32B, DeepSeek-R1 and Qwen3-32B as data teachers. The project excluded the reranker by
+reading its teachers but cleared Olmo by family name. Filed as D-5 as well. `24LINEAGE-P2` (REVIEWER lane,
+LOW-MED, latent) — the name list misses family spellings (`qwq`, `glm:4`, `yi1.5`, `bge_m3`… 29 of 43 candidates
+pass, the Chinese-origin ones among them), the prune is name-keyed at any depth (A05's looseness one tripwire
+over), `*.swift`/`justfile`/`plist`/`yaml`/`toml` are never walked, and new harnesses sit inside the exempt
+evidence zone. No gap is exercised by a binding in the tree today.
+
+**Standing §3 mandate:** `just tripwire` full run, deterministic block entirely green. Both LIVE tripwires re-run
+directly, sixteenth consecutive pass both hold — `sandbox-denies-network` PASS 0.11s,
+`provenance-never-launders` (tier) PASS 2.21s. (Run in the live tree, not a clone, per the method limit.)
+
+**§4b:** re-read `docs/00-PRODUCT.md` in full from the file first; working summary matched, no self-drift.
+P21 reaches `docs/00` directly (2026-08-13 meaning-aware veto; 2026-08-27 refusal is a system property). The one
+intent question is `24LINEAGE-P1`.
+
+**PROBE CLASSES:** (1) property-vs-proxy on the census (ancestry vs name list), `--check --live` over resident
+olmo weights. (2) `DENY` regex over a 43-name candidate list. (3) exemption-shape enumeration via the census's
+own `find` prune. (4) un-walked-file-type content sweep. (5) roster trace — loadout, docs/01 §2.2, P21 voters,
+reranker header. (6) evidence-zone mtime timeline vs the rule commit. (7) full deterministic tripwire block + both
+LIVE tripwires. (8) §4b re-read of `docs/00`.
+**CLEARED:** qwen3-14b few-shot probe (post-dates the provenance correction by ~2h, expressly allowed to finish
+as diagnostic; no qwen weights resident; no qwen run after the rule commit by mtime); shipped loadout binds only
+`gpt-oss:20b`; reranker = ModernBERT BCE fine-tune, no teacher; 0 excluded-family hits in un-walked file types.
+**NOT RUN (gap visible):** an end-to-end `lineage.sh` fixture root; primary-source sighting of the Olmo 3 teacher
+claims and of `gpt-oss:20b`'s lineage (WebFetch denied); tree-wide `just gates`; tree-wide `just mutants`/
+`--apply-all` (carried, `24GATE-P1`/`P2`); injection probe against the grounding veto (carried);
+`cmd/scd-entail` malformed-input crash surface (carried since 172).
+Detail: `AUDIT-FINDINGS-2026-09-19-PROVER178.md`.

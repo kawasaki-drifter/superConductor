@@ -3,6 +3,41 @@
 Every ruling here is **delegated** — made by a fresh adjudicator context against the frozen docs, never
 presented as operator-reviewed. Any ruling reopens at operator word. Newest first.
 
+### D-5 — Does the full-lineage rule's "distillation teacher" reach post-training data teachers? — PARKED 2026-09-19 (delegated)
+
+**Verdict: PARK** to `AWAITING-OPERATOR.md` (same id). No ruling made, none provisional.
+
+**Grounds:** an interpretation of `docs/00` §3 is reserved-set item 3 (relaxation of a §3 invariant) and, through the MBOM,
+item 6. Both directions are reserved: narrow relaxes the rule as written; broad contradicts the operator-worded roster in
+`OPEN-FINDINGS` row 24RETR-P21 ("gpt-oss:20b and the olmo family") — a reversal only the operator may order. The factual premise
+(Olmo 3's post-training teachers) rests on secondary sources; the primary was not sighted here either (WebFetch denied in this
+session), so ruling on it would also be ruling on unverified fact.
+**Considered against the proposer's recommendation (broad, after sighting the primary):** a universal broad reading may leave no open
+model qualifying, and an unsatisfiable rule gets cleared by family name — the laundering `lineage.sh` exists to stop. Recorded in the
+brief; the recommendation stands as the operator's default, not as a ruling.
+**Consequence for lanes:** no ensemble containing an Olmo voter is committed to a multi-week P21 run until the operator answers.
+`OPEN-FINDINGS` 24LINEAGE-P1 already routes this as an OPERATOR question; no row edited. `delegated`; reopens at operator word.
+
+### D-4 — 24RETR-P21 Phase 1 off-ramp: ratify the labelling-precision reframe, and throughput? — PARKED 2026-09-19 (delegated)
+
+**Verdict: PARK** to `AWAITING-OPERATOR.md` (same id), with a decision order. No ruling made.
+
+**Grounds:** (i) the reframe amends a criterion the operator adjudicated (2026-09-18) after its pre-registered off-ramp fired, and the
+builder's addendum records the operator asked for it to be TESTED before choosing among abandon / external teacher / reframe — the
+choice was kept for the operator, and no ratification is recorded in the tree; (ii) the "human-spot-checked" leg is the operator's to
+perform or waive (the reviewer's mechanical check says so itself); (iii) the recommended roster contains an Olmo voter (D-5) and the
+alternative voter is behind D-1; option 4 leaves the box (reserved item 1).
+**Considered against the proposer's recommendation (hold, then ratify after the human check):** holding stalls the campaign the
+operator ruled to PRECEDE generator work (`docs/00` §6, 2026-09-19), and the human read is ten minutes. Weighed: the stall is bounded
+by ordering (D-5/D-1, then a ten-minute read, then one word) and every branch of the tree runs through an operator-only step anyway;
+ruling the reframe here would be an independent context relaxing a criterion after its off-ramp fired, on a sample that only tests
+the easy shape (`docs/03` §5). I therefore ADOPT the substance of the recommendation but route it, rather than rule it.
+**Standing while parked:** parking authorises nothing — Phase 2 has no kick-off and does not start. The wall off-ramp result stands as
+measured. `OPEN-FINDINGS` 24RETR-P21 Status text ("builder lane, kick-off prompt issued") is now stale in spirit but not edited: no
+ruling changed it, and the ledger's line-count discipline is not worth a churn edit for a parked item.
+**Hazard surfaced for whoever holds the pen:** P20/P21 evidence is uncommitted and frozen for every conductor lane (`docs/03` §6).
+`delegated`; reopens at operator word.
+
 ### D-3 — Is Python under `ops/*-evidence/` inside `TestA05_PythonZoning`'s scope; if not, how is it exempted? — RULED 2026-09-19 (delegated)
 
 **Verdict: RULE — option (a), tightened.** `TestA05_PythonZoning` is scoped to the product tree; archived

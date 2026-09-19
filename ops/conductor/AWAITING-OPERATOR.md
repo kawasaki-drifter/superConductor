@@ -13,3 +13,53 @@ Gemma 4 26B-A4B checkpoint as Apache-2.0; Gemma has historically shipped under G
 Parked at delegation (2026-09-19): physical operator act, reserved-set item 5. Phases C/D of the
 refused/draft-text arc queue behind it. **Recommendation:** any attended window; it is the last
 human-shaped block in that arc.
+
+### D-5 — Does "distillation teacher" in the full-lineage rule reach POST-TRAINING data teachers (SFT traces, DPO pairs)? Decide this FIRST — D-4 and D-1 sit behind it.
+Parked 2026-09-19 by the adjudicator (delegated): it is an interpretation of `docs/00` §3 (reserved-set item 3) and decides whether
+the Olmo family may sit on the MBOM (item 6). Either answer is reserved: the narrow reading relaxes the rule as written; the broad
+reading contradicts the roster you worded on 2026-09-18 ("gpt-oss:20b and the olmo family", `OPEN-FINDINGS` row 24RETR-P21) and
+your 2026-09-19 ledger row praising olmo as the decorrelated voter. Only you can say which reading you meant.
+**Facts, as measured and NOT yet sighted at the source:** `lineage.sh` is a name denylist and returns violations=0 (also `--live`) with
+`olmo3-instruct:7b` and `olmo3-think:32b` resident. Secondary sources say Olmo 3 post-training used QwQ-32B and DeepSeek-R1 for
+Think-SFT traces and Qwen3-32B/0.6B for Delta-Learning DPO pairs. The primary (arXiv 2512.13961 / Ai2 model cards) was not sighted
+by the prover (WebFetch denied) or by this adjudicator (WebFetch denied) — sight it before ruling; if the claims do not hold, the
+question dissolves. `gpt-oss:20b`'s own teacher lineage is also unverified (the shipped champion loadout binds only it).
+**Live surface if broad:** the P21 voter roster (`olmo3-think:32b`), two resident weights, `olmo3-instruct:7b` as the reason model in
+the L1.3 LIVE gates + `cmd/scd/generator_challenger_test.go`, and `docs/01` §2.2's T1 anchor (frozen; a prepared diff would follow).
+The project already read the rule broadly for rerankers (`ingestion/export_reranker_onnx.py` drops mxbai/BGE/Ettin for Qwen-teacher
+distillation), so the two depths currently disagree.
+**Recommendation (adjudicator, agreeing with the proposer, with the consideration against):** broad for anything whose labels train
+or whose weights ship (this collapses option 3 into option 1 for P21, whose verifier ingests voter labels), after sighting the
+primary. AGAINST: read literally and universally, "any post-training teacher" may leave no open model qualifying, and a rule nothing
+can satisfy gets waved through by name — the exact laundering the census exists to stop. If you go broad, say where the line sits
+(e.g. teachers whose OUTPUT is the training label vs generic synthetic data) so it is checkable, and expect an MBOM teacher-lineage
+column. If narrow, record it in `docs/00` §6 so the census header stops claiming "anywhere in the ancestry".
+
+### D-4 — 24RETR-P21 Phase 1: wall off-ramp fired; ratify the labelling-precision reframe, and on what throughput?
+Parked 2026-09-19 by the adjudicator (delegated). Not ruled because: (i) the reframe amends a criterion you adjudicated
+(2026-09-18) after its pre-registered off-ramp fired, and the builder's own addendum records that you directed it be TESTED "before
+deciding between abandon/external-teacher/reframe" — the choice was kept for you, and no ratification is recorded anywhere in the
+tree (the addendum title's "ratify reframe, test it" contradicts its body; treat as unratified); (ii) the "human-spot-checked"
+leg is yours to perform or waive — the reviewer's mechanical check says so itself, and a waiver must be one dated line; (iii) the
+recommended roster contains `olmo3-think:32b`, which D-5 puts in question, and the alternative voter `gemma4:26b` sits behind D-1.
+Option 4 (external teacher) leaves the box — reserved-set item 1.
+**Measured, from `ops/24RETR-P21-evidence/`:** the wall off-ramp stands (best compliant at low false-accept: 33.3% recovery / 0% FA,
+against ≥85%/≤5% and against "no material beat over 71%/20%"). On a fresh hygiene-clean 50-pair sample the `gpt-oss:20b AND
+olmo3-think:32b` AND-ensemble was 94/94 precision-where-labelled, 12% of true positives dropped as unlabelled, 0/170 combined
+constructed-negative false-accepts. Directional only: n=50, one mechanical clause-reorder shape, 17 documents; it under-tests real
+paraphrase. Throughput: 9.9 s/call + 47.0 s/call → 30k pairs ≈ 16.3 days, 80k ≈ 21.7–43.5 days, against "inside a week".
+**Order I recommend:** D-5 (and D-1) first — if the broad reading holds, the ensemble is dead and D-4's throughput question is moot.
+Then the human read of `HUMAN-VERIFICATION-SAMPLE-spotcheck.md` (10 items, minutes; or waive on the strength of
+`REVIEWER-MECHANICAL-CHECK-spotcheck.md`, 20/20 sound, on record as a waiver — the manifest/MBOM must never say "human-verified" on
+the reviewer's check). Then ratify the reframe (option 1, agreeing with the proposer): it is a live, evidence-backed alternative and
+the final verifier still faces the frozen exam (`eval/goldset/verifier/`, wall, controls), so the reframe relaxes the TEACHER check,
+not the shipped gate. AGAINST ratifying: the sample's positives are reorder templates, so 100% precision is measured on the easy
+shape only; and an off-ramp rewritten after it fires is how schedule pressure passes as method (`docs/03` §5) — ratify with the
+sample's limits written into the criterion, and require Phase 2 its own held-out paraphrase-difficulty validation.
+**Throughput is adjudicable after the above** (cut volume — learning-curve on a small student may need far fewer than 30k; cascade;
+second machine; faster conservative voter; calendar). Untested: a faster conservative voter, which is lineage-gated by D-5/D-1.
+**Standing while parked:** parking authorises nothing — Phase 2 has no kick-off and does not start; no ensemble containing an Olmo
+voter is committed to a multi-week run before D-5 lands. **Hazard, independent of the choice:** the P21/P20 evidence files are
+uncommitted and `guard-paths` freezes `ops/*-evidence/` for every conductor lane, so no lane can commit them; `docs/03` §6 — an
+uncommitted memory is one `git clean` from gone. Someone with the pen should `git add ops/24RETR-P21-evidence ops/24RETR-P20-evidence`
+(the census treats that zone as exempt, so this also leaves the harnesses invisible to `lineage.sh` — `24LINEAGE-P2` item 4).

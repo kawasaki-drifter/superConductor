@@ -43,3 +43,4 @@ __pycache__/
 # macOS / editor noise.
 .DS_Store
 /provisioning/
+ops/conductor/logs/

@@ -23,6 +23,12 @@ do not default any script or probe to them. The census is `sh scripts/lineage.sh
 (violations=0; add `--live` to also judge the local ollama registry). If a task seems to need an
 excluded model, that is an operator question, not a builder decision — stop and surface it.
 
+**Build autonomy delegated (2026-09-19, docs/00 §6):** the build runs unattended via `conduct.sh`
+(runbook: `ops/CONDUCTOR-RUNBOOK.md`). If you are running under it (`CONDUCTOR=1`), the addendum
+appended to your prompt governs decisions: file D-items, never rule on your own, reserved set parks
+to the operator. Every closure or acceptance made under it is labelled `delegated`. The constitution
+docs (00/02/03/04) are operator-pen only; hooks enforce this and the other rails.
+
 ## Build commands
 
 ```

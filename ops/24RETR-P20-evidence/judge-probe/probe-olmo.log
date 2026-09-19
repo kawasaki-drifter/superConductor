@@ -1,1 +1,25 @@
 model=olmo3-think:32b tasks=472 (120 controls)
+20/472 elapsed=826s
+40/472 elapsed=1630s
+60/472 elapsed=2441s
+80/472 elapsed=3671s
+100/472 elapsed=5063s
+120/472 elapsed=6375s
+140/472 elapsed=7380s
+160/472 elapsed=8224s
+180/472 elapsed=9165s
+200/472 elapsed=10010s
+220/472 elapsed=11057s
+240/472 elapsed=12031s
+260/472 elapsed=13037s
+280/472 elapsed=13898s
+300/472 elapsed=14510s
+320/472 elapsed=15268s
+340/472 elapsed=16407s
+360/472 elapsed=17179s
+380/472 elapsed=18024s
+400/472 elapsed=18814s
+420/472 elapsed=20020s
+440/472 elapsed=20759s
+460/472 elapsed=21633s
+DONE

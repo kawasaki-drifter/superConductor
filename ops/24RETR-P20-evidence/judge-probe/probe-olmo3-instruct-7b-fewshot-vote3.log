@@ -1,0 +1,25 @@
+model=olmo3-instruct:7b k=3 tasks=472 (120 controls) [chat transport]
+20/472 elapsed=12s
+40/472 elapsed=23s
+60/472 elapsed=35s
+80/472 elapsed=49s
+100/472 elapsed=64s
+120/472 elapsed=78s
+140/472 elapsed=91s
+160/472 elapsed=103s
+180/472 elapsed=115s
+200/472 elapsed=129s
+220/472 elapsed=142s
+240/472 elapsed=155s
+260/472 elapsed=168s
+280/472 elapsed=182s
+300/472 elapsed=194s
+320/472 elapsed=207s
+340/472 elapsed=220s
+360/472 elapsed=233s
+380/472 elapsed=246s
+400/472 elapsed=260s
+420/472 elapsed=275s
+440/472 elapsed=289s
+460/472 elapsed=301s
+DONE

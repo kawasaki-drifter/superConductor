@@ -1,0 +1,92 @@
+[
+  {
+    "chunk_id": "7ddddf4550f09c753edace4e4550a2313ae3a42e250d9d003b47cd8b9de22449",
+    "doc_id": "Communications_and_information_systems_of_the_British_Armed_Forces.pdf",
+    "premise": "In 2013, new types of Skynet terminals were delivered, utilising Skynet's new Internet Protocol (IP) based modular infrastructure. Vislink Mantis terminals [22] and Snapper baseband equipment for land forces, SCOTPatrol terminals [23] for small vessels, and transportable IP Domain nodes for large land forces or air bases. [24] In 2020 further units were purchased along with Vislink NewSwift ground terminals. [25]",
+    "orig_sentence": "In 2013, new types of Skynet terminals were delivered, utilising Skynet's new Internet Protocol (IP) based modular infrastructure.",
+    "pos_claim": "New types of Skynet terminals were delivered, utilising Skynet's new Internet Protocol (IP) based modular infrastructure., in 2013.",
+    "neg_claim": "New types of Skynet terminals were delivered, utilising Skynet's new Internet Protocol (IP) based modular infrastructure., in 2016.",
+    "perturbation": "year 2013->2016"
+  },
+  {
+    "chunk_id": "407310fd0335f8b015e885893f4e6a955d6b27cd02c94e8ffc152d9f86792904",
+    "doc_id": "cabinet-office_integrated-review-refresh_2023.pdf",
+    "premise": "In 2022, the Government announced a \u00a32 billion investment in the UK's submarine delivery across Barrow-in-Furness and Derby, as part of the current phase of Dreadnought. We will continue to build on that investment, providing thousands of British jobs across the enterprise and supply chain. This will support the delivery of a new, world class fleet of nuclear-powered attack submarines for the Royal Navy.",
+    "orig_sentence": "In 2022, the Government announced a \u00a32 billion investment in the UK's submarine delivery across Barrow-in-Furness and Derby, as part of the current phase of Dreadnought.",
+    "pos_claim": "The Government announced a \u00a32 billion investment in the UK's submarine delivery across Barrow-in-Furness and Derby, as part of the current phase of Dreadnought., in 2022.",
+    "neg_claim": "The Government announced a \u00a32 billion investment in the UK's submarine delivery across Barrow-in-Furness and Derby, as part of the current phase of Dreadnought., in 2025.",
+    "perturbation": "year 2022->2025"
+  },
+  {
+    "chunk_id": "fc16b795ccb66daf471c6b37346732d4beb13f8832b82cd90c1ab43f25b18de1",
+    "doc_id": "council-on-geostrategy_britains-world-geopolitical-maps_2026.pdf",
+    "premise": "In 2025, the Strategic Defence Review defined the UK's alliance strategy as 'NATO first' but not 'NATO only'. 3 This formulation reflects long-standing reflexes in British grand strategy. Even in the immediate post-Brexit era - when Boris Johnson, then prime minister, trumpeted the slogan of 'Global Britain' - successive Conservative governments reaffirmed the UK was 'unconditionally committed' to European security. 4",
+    "orig_sentence": "In 2025, the Strategic Defence Review defined the UK's alliance strategy as 'NATO first' but not 'NATO only'.",
+    "pos_claim": "The Strategic Defence Review defined the UK's alliance strategy as 'NATO first' but not 'NATO only'., in 2025.",
+    "neg_claim": "The Strategic Defence Review defined the UK's alliance strategy as 'NATO first' but not 'NATO only'., in 2028.",
+    "perturbation": "year 2025->2028"
+  },
+  {
+    "chunk_id": "6c1292f0a75e0c86991c0c1e712c0793d78220b634d46a4370abf1dd71a9e784",
+    "doc_id": "home-office_contest-counter-terrorism-strategy_2023.pdf",
+    "premise": "CAGE has campaigned on behalf of convicted terrorists, such as Afia Siddiqui and Munir Farooqi, and the group has published or invited al-Qaeda radicalisers to speak at its events, such as Abu Hamza in 2008, Anwar al-Awlaki in 2009, and Abu Qatada in 2015. Senior leaders in CAGE have advocated supporting violent jihad overseas in specific contexts, including in an interview published in 2020, where CAGE's Outreach Director asserted the position that jihad refers to military conflict and that Muslims will be religiously obligated to 'rise to the call' in response to oppression. In 2015, in reference to an al-Qaeda affiliate's truck bombing in Syria, CAGE's Director told a parliamentary select committee that suicide bombings can be 'a price worth paying'. In 2021, CAGE's Outreach Director described how 'some positive changes have already been observed' since the Taliban had taken power in Afghanistan. Further, in 2015, CAGE's Research Director stated that ISIS executioner Mohammed Emwazi was 'extremely gentle, kind' and a 'beautiful young man'. CAGE has pejoratively labelled Muslims who work to counter Islamist extremism as 'native informants'. In 2015, CAGE's Research Director refused to condemn violence such as female genital mutilation and stoning.",
+    "orig_sentence": "In 2015, in reference to an al-Qaeda affiliate's truck bombing in Syria, CAGE's Director told a parliamentary select committee that suicide bombings can be 'a price worth paying'.",
+    "pos_claim": "In reference to an al-Qaeda affiliate's truck bombing in Syria, CAGE's Director told a parliamentary select committee that suicide bombings can be 'a price worth paying'., in 2015.",
+    "neg_claim": "In reference to an al-Qaeda affiliate's truck bombing in Syria, CAGE's Director told a parliamentary select committee that suicide bombings can be 'a price worth paying'., in 2018.",
+    "perturbation": "year 2015->2018"
+  },
+  {
+    "chunk_id": "b630a52e7530ac0b44d5ea60cbb3c5a20af70dd00fd41827c14c8f95b6b0dfb9",
+    "doc_id": "iiss_progress-shortfalls-europes-defence_2025.pdf",
+    "premise": "In contrast, France is following a hybrid approach to delivering cloud capabilities, with the defence ministry drawing on hyperscale providers, defence companies and specialist cloud-service providers. In 2021, Thales and Google Cloud formed a joint venture called S3NS to deliver a sovereign cloud that offers hyperscale capability to Frenchgovernment users, including the armed forces. 13 Although it draws on Google Cloud for its hyperscale services, S3NS is a French entity, majority-owned and controlled by Thales, and operates under French law. The cloud is hosted on infrastructure that is located in France and is separate from the wider Google Cloud network. It is also supported and secured locally. France's pragmatic approach to overcoming issues around sovereignty could serve as a blueprint for other countries looking to address concerns around the use of non-European cloud vendors.",
+    "orig_sentence": "In 2021, Thales and Google Cloud formed a joint venture called S3NS to deliver a sovereign cloud that offers hyperscale capability to Frenchgovernment users, including the armed forces.",
+    "pos_claim": "Thales and Google Cloud formed a joint venture called S3NS to deliver a sovereign cloud that offers hyperscale capability to Frenchgovernment users, including the armed forces., in 2021.",
+    "neg_claim": "Thales and Google Cloud formed a joint venture called S3NS to deliver a sovereign cloud that offers hyperscale capability to Frenchgovernment users, including the armed forces., in 2024.",
+    "perturbation": "year 2021->2024"
+  },
+  {
+    "chunk_id": "f34edeb7adb47f43eae0b2e37dbd0ce9173730d7a300a31b514361ad459fa6c8",
+    "doc_id": "ipco_annual-report_2020.pdf",
+    "premise": "## Legislation\n\n- 2.3 In early March 2020, we engaged in extensive dialogue with the Home Office with a view to identifying what legislative changes (if any) were required in order to ensure that IPCO was able to maintain business continuity as the pandemic started to grip the UK. It was identified that JCs might need longer to consider urgent warrants and that there might be a need to temporarily replace the JCs should they be unable to carry out their duties as a result of ill health or other reasons. The potential impacts on national security and law enforcement operations were clear if there was not a JC available to consider the necessary\u00a0applications.\n- 2.4 As an immediate contingency, the Investigatory Powers Commissioner (IPC) asked the Prime Minister to reappoint Sir Adrian Fulford as a JC. Sir Adrian had stood down as the IPC in October 2019 to take up the position of Vice-President of the Court of Appeal (Criminal Division). He was keen to assist as far as possible around his court commitments and the Prime Minister approved his appointment at the end of March.\n- 2.5 On 19 March 2020, the Government introduced the Coronavirus Bill before Parliament. On 23 March 2020, the Prime Minister announced the UK's first national lockdown, telling the public to 'stay home'. On 25 March, the Coronavirus Act 2020 received Royal Assent and included enabling powers at sections 22 and 23 for the Secretary of State to make regulations for the appointment of JCs and for the extension of the time limits in respect of urgent warrants. These regulations could only be exercised if the IPC informed",
+    "orig_sentence": "On 23 March 2020, the Prime Minister announced the UK's first national lockdown, telling the public to 'stay home'.",
+    "pos_claim": "The Prime Minister announced the UK's first national lockdown, telling the public to 'stay home'., on 23 March 2020.",
+    "neg_claim": "The Prime Minister announced the UK's first national lockdown, telling the public to 'stay home'., on 23 March 2023.",
+    "perturbation": "year 2020->2023"
+  },
+  {
+    "chunk_id": "120e7ad7bd9cf522391eff86f5079ad8144d56037fa6ebb4f2e3216cbd95977b",
+    "doc_id": "ipco_annual-report_2021.pdf",
+    "premise": "## Use of 'descriptive' factors\n\n- 10.11 In our 2020 report, 27 we noted that GCHQ was including a description of factors to be intercepted on some of its interception warrants, relying on the provisions in the IPA that such factors may be either specified or described. We reported that we would operate an enhanced oversight regime for GCHQ interception warrants containing these 'descriptive' factors. In 2021, we examined a number of these warrants and, in a very small number, we suggested that GCHQ may wish to consider narrowing the scope of the general descriptor to be more consistent with the actual category of individuals the warrant is intended to cover. On the whole, we found that in the warrants we inspected, the use of the general descriptive factors was appropriate. We will continue to monitor this closely in 2022.",
+    "orig_sentence": "In 2021, we examined a number of these warrants and, in a very small number, we suggested that GCHQ may wish to consider narrowing the scope of the general descriptor to be more consistent with the actual category of individuals the warrant is intended to cover.",
+    "pos_claim": "We examined a number of these warrants and, in a very small number, we suggested that GCHQ may wish to consider narrowing the scope of the general descriptor to be more consistent with the actual category of individuals the warrant is intended to cover., in 2021.",
+    "neg_claim": "We examined a number of these warrants and, in a very small number, we suggested that GCHQ may wish to consider narrowing the scope of the general descriptor to be more consistent with the actual category of individuals the warrant is intended to cover., in 2024.",
+    "perturbation": "year 2021->2024"
+  },
+  {
+    "chunk_id": "d1a1ccbf0995e399635aa782b9d639def6a5982981bd01106581fe8a3344c47e",
+    "doc_id": "ipco_annual-report_2022.pdf",
+    "premise": "- 4.11 Looking at the use of other powers, our inspections have not identified any concerns in relation to the handling of journalistic material. The number of applications to acquire journalistic material in other powers will always substantially be smaller than those seeking to acquire CD (due to the relative volume of total applications) and all applications will have been subject to the double lock approval by a Judicial Commissioner. As with all authorisations, it must be necessary and proportionate to conduct the proposed interference or interception and so the test that must be satisfied here is no different. However, we expect additional consideration to be given to the confidential material that may be obtained and to the need for there to be an overriding requirement in the public interest to satisfy the threshold in this context. We would also expect applications to give some consideration to how confidential material would be handled and the extent to which such material is expected to be relevant to the investigation.\n- 4.12 Under the RIPA Codes of Practice, applications to conduct surveillance and use CHIS where there is a likelihood of obtaining journalistic material must be subject to an additional level of internal scrutiny and be authorised at a more senior level. We would expect any relevant application to include details of how this sensitive material would be protected.\n- 4.13 In 2022, 49 applications were made for warrants under the IPA where the purpose was to obtain material which the applicant authority believed would relate to confidential journalistic material. Applications relating to sources of journalistic information might either be for warrants, which must all be considered by a Judicial Commissioner (even if not relating to journalistic sources), or for CD, which would also be subject to judicial approval under section 77 of the IPA. Under section 77, the Judicial Commissioner must consider the public interest in protecting a source of journalistic material (i.e., ensuring that there is an overriding requirement for Article 10 purposes). In 2022, there were 31\u00a0warrant applications to identify a journalistic source and a further 30 CD applications were considered under section 77.",
+    "orig_sentence": "In 2022, there were 31\u00a0warrant applications to identify a journalistic source and a further 30 CD applications were considered under section 77.",
+    "pos_claim": "There were 31\u00a0warrant applications to identify a journalistic source and a further 30 CD applications were considered under section 77., in 2022.",
+    "neg_claim": "There were 31\u00a0warrant applications to identify a journalistic source and a further 30 CD applications were considered under section 78., in 2022.",
+    "perturbation": "section 77->78"
+  },
+  {
+    "chunk_id": "5ca55472e294cea9bf797994e989e6d8f6ce59ff2f8a0974e92bf51d15155a03",
+    "doc_id": "ipco_annual-report_2024.pdf",
+    "premise": "As trailed in my 2023 Annual Report, this year's report looks different from those I have previously submitted. Following a review of the Annual Report process and compilation, 2 I agreed that a thematic approach to reporting on my functions was appropriate and would result in a more streamlined, focussed report, more accessible for readers and which I hope will enable it to be completed and published more quickly. That is not to say, however, that just because the report no longer has organisation specific chapters, that there has been any dilution in our authorisation practices or inspection methodology. The same high standards and rigour remain in all aspects of IPCO's work. Furthermore, I want to be transparent about my work to enhance public understanding of the use of investigatory powers and how they are overseen, and to build trust and confidence in IPCO as an oversight body. In 2024, I spoke more widely and publicly about our work and will continue to do so in 2025 as part of an enhanced engagement strategy. 3",
+    "orig_sentence": "In 2024, I spoke more widely and publicly about our work and will continue to do so in 2025 as part of an enhanced engagement strategy.",
+    "pos_claim": "I spoke more widely and publicly about our work and will continue to do so in 2025 as part of an enhanced engagement strategy., in 2024.",
+    "neg_claim": "I spoke more widely and publicly about our work and will continue to do so in 2028 as part of an enhanced engagement strategy., in 2024.",
+    "perturbation": "year 2025->2028"
+  },
+  {
+    "chunk_id": "f473ec70421c2c642ab4df155a37591ab5ffd8bcc91754df089a1bd7876777ee",
+    "doc_id": "isc_annual-report_2017-2018.pdf",
+    "premise": "12. In 2016, the Committee - through the Rt Hon. Fiona Mactaggart MP - began a more detailed review of diversity across the Agencies and organisations we oversee. Following the election, a sub-committee was formed comprising Caroline Flint MP , Kevan Jones MP and Lord Janvrin, to take this work forward with the aim of highlighting good practice, identifying possible gaps and making recommendations where appropriate. The sub-committee conducted a series of visits to the Agencies and organisations and spoke to staff, including from the various diversity networks.",
+    "orig_sentence": "In 2016, the Committee - through the Rt Hon. Fiona Mactaggart MP - began a more detailed review of diversity across the Agencies and organisations we oversee.",
+    "pos_claim": "The Committee - through the Rt Hon. Fiona Mactaggart MP - began a more detailed review of diversity across the Agencies and organisations we oversee., in 2016.",
+    "neg_claim": "The Committee - through the Rt Hon. Fiona Mactaggart MP - began a more detailed review of diversity across the Agencies and organisations we oversee., in 2019.",
+    "perturbation": "year 2016->2019"
+  }
+]

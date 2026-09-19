@@ -1,0 +1,25 @@
+model=olmo3-instruct:7b tasks=472 (120 controls)
+20/472 elapsed=29s
+40/472 elapsed=36s
+60/472 elapsed=101s
+80/472 elapsed=163s
+100/472 elapsed=220s
+120/472 elapsed=230s
+140/472 elapsed=264s
+160/472 elapsed=324s
+180/472 elapsed=400s
+200/472 elapsed=457s
+220/472 elapsed=533s
+240/472 elapsed=541s
+260/472 elapsed=551s
+280/472 elapsed=595s
+300/472 elapsed=603s
+320/472 elapsed=610s
+340/472 elapsed=689s
+360/472 elapsed=698s
+380/472 elapsed=705s
+400/472 elapsed=767s
+420/472 elapsed=776s
+440/472 elapsed=807s
+460/472 elapsed=863s
+DONE

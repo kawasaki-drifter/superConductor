@@ -1,0 +1,25 @@
+model=gpt-oss:20b tasks=472 (120 controls)
+20/472 elapsed=442s
+40/472 elapsed=917s
+60/472 elapsed=1081s
+80/472 elapsed=1315s
+100/472 elapsed=1535s
+120/472 elapsed=1775s
+140/472 elapsed=1953s
+160/472 elapsed=2126s
+180/472 elapsed=2286s
+200/472 elapsed=2485s
+220/472 elapsed=2693s
+240/472 elapsed=2876s
+260/472 elapsed=3068s
+280/472 elapsed=3231s
+300/472 elapsed=3361s
+320/472 elapsed=3502s
+340/472 elapsed=3677s
+360/472 elapsed=3806s
+380/472 elapsed=3954s
+400/472 elapsed=4093s
+420/472 elapsed=4288s
+440/472 elapsed=4449s
+460/472 elapsed=4575s
+DONE

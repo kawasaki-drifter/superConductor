@@ -1,0 +1,7 @@
+model=olmo3-think:32b tasks=100
+20/100 elapsed=1635s
+40/100 elapsed=2541s
+60/100 elapsed=3479s
+80/100 elapsed=4219s
+100/100 elapsed=5047s
+DONE

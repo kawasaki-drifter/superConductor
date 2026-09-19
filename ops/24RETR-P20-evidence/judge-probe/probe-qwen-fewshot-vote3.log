@@ -1,0 +1,25 @@
+model=qwen3:14b k=3 tasks=472 (120 controls)
+20/472 elapsed=841s
+40/472 elapsed=1699s
+60/472 elapsed=2372s
+80/472 elapsed=3245s
+100/472 elapsed=4209s
+120/472 elapsed=5102s
+140/472 elapsed=6048s
+160/472 elapsed=6927s
+180/472 elapsed=7582s
+200/472 elapsed=8192s
+220/472 elapsed=9223s
+240/472 elapsed=9934s
+260/472 elapsed=10941s
+280/472 elapsed=11874s
+300/472 elapsed=13141s
+320/472 elapsed=14299s
+340/472 elapsed=15503s
+360/472 elapsed=16437s
+380/472 elapsed=17132s
+400/472 elapsed=17675s
+420/472 elapsed=18471s
+440/472 elapsed=19026s
+460/472 elapsed=19703s
+DONE

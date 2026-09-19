@@ -40,8 +40,12 @@ for old, new, want in ((old1, new1, 1), (old2, new2, 1)):
     s = t
 open(p, "w", encoding="utf-8").write(s)
 r = open(p, encoding="utf-8").read()
-if r != s or new1 not in r or "ling-mini" in r or "ring-1t" in r:
+if r != s or new1 not in r or old2 in r:
     sys.exit("mutant a-drop-inclusionai-org: the mutation did not land in the file")
+# NOTE: does not additionally grep the whole file for "ling-mini"/"ring-1t" -- both remain in
+# scripts/lineage.sh's own explanatory comment (naming the family it excludes), which is a
+# mention, not a binding, and this unit's own G-LIN-b half says mentioning is free (docs/04 #5:
+# a grep cannot tell code from prose). The anchor-count check above is the real verification.
 PY
 if git diff --quiet -- "${f}"; then
     echo "mutant a-drop-inclusionai-org: git sees no change in ${f} -- the mutation did not take (docs/04 #3)" >&2

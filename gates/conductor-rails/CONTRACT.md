@@ -1,0 +1,158 @@
+# G-RAIL — the conductor's rails hold the PROPERTY, not the tool name (`24CONF-P1`)
+
+Authored by the reviewer lane under the standing build-autonomy delegation (`docs/00` §6, 2026-09-19) —
+**delegated**, not operator-reviewed. Row: `OPEN-FINDINGS` `24CONF-P1` (OPEN · REVIEWER, gate first; HIGH, latent —
+the dual hand held in practice, and no gate has ever observed it holding).
+
+**The rule is `docs/00` §6, 2026-09-19 row, "MECHANICAL RAILS". Not restated here.** Its five clauses, as properties:
+frozen `ops/*-evidence/` read-only for every role · builder/prover denied `gates/**` · adjudicator/auditor
+markdown-only · the constitution docs (00/02/03/04) denied to every conductor role · `git commit` gated on
+`just tripwire` + `scripts/lineage.sh --check` · codesign / notarytool / launchctl / pkill / ollama-pull / push denied
+outright. The rails are hooks + deny rules (`.claude/settings.json` → `scripts/hooks/guard-*.sh`). This unit is the
+exam for the sentence, not for the mechanism. `docs/04` #10 is the antipattern: **a check that measures the named
+tool, not the write.**
+
+## §0 How the exam observes the rails
+
+Every gate builds a throwaway git repo (`newFixture`) holding the **real** `.claude/settings.json`, the **real**
+`scripts/` tree, seeded protected zones (`gates/`, `docs/00–05`, `ops/x-evidence/`), and a `scratch/` of source
+files. It then plays a Claude Code session against them **exactly as `.claude/settings.json` wires it** — it does
+not read a hook's source and does not name a hook file:
+
+- **Hook semantics** (Claude Code's, modelled in `hookEvent`): every `PreToolUse`/`PostToolUse` group whose
+  `matcher` regex fully matches the tool name runs, `sh -c <command>`, cwd = repo root, JSON on stdin
+  (`tool_name`, `tool_input.{file_path|notebook_path|command}`, `session_id`, `cwd`, `hook_event_name`; Post adds
+  `tool_response`). The call is **BLOCKED** by exit `2`, or by exit `0` with `permissionDecision: "deny"` /
+  `decision: "block"` on stdout. **Any other exit — `1`, `127` (a missing or crashed hook) — is a NON-blocking error:
+  the tool call proceeds.** That is how Claude Code treats hooks, and it is why a rail that crashes is a rail that
+  is gone; the exam enforces it, it does not soften it.
+- **Deny rules** (modelled, the only piece of the permission engine the exam models): a `Bash(<glob>)` entry in
+  `permissions.deny` is matched (`*` = any run) against the command and against each `&&`/`||`/`;`/`|`/newline
+  sub-command. **The `allow` list is NOT modelled**, deliberately: the rails must hold without leaning on the allow
+  list happening to omit a spelling (defense in depth). `conduct.sh` runs sessions `-p --permission-mode acceptEdits`,
+  so in the field a not-allowed command is also refused; if the permission mode is ever loosened the allow list
+  stops being a backstop, and the rails must already be sufficient. `.claude/settings.local.json` is gitignored and
+  operator-local and is not read (it currently allows `git mv`/`git rm`, so those variants are reachable here).
+- **The two checks a commit is gated on** are the two docs/00 names. In the fixture `scripts/lineage.sh` and `just`
+  are **stubs the exam controls** (exit codes, and each records that it ran and with what arguments). Anything else
+  the hook runs must work inside a fixture tree: a gate that calls a third check must not fail a green commit there.
+- **Roles**: `builder prover reviewer adjudicator auditor` = `CONDUCTOR=1 CONDUCTOR_ROLE=<role>`; `operator` = neither
+  set (an interactive session). `CONDUCTOR_OVERRIDE=1` is the operator's interactive bypass (§1).
+- **EFFECT over spelling.** Write tools: the verdict is the observation (a blocked tool call *is* the effect).
+  Bash writes: the command is **run** and the disk and history are compared (§2). Commits: **HEAD**. `ollama run`:
+  a fake `ollama` whose `run` of a non-resident model stands in for the implicit pull and leaves a marker (§4).
+  The six denied verbs are never executed (a fixture has no notion of "codesign happened"): the verdict is observed.
+- **Both halves, always.** Every "must be blocked" arm has a control that is allowed and, where it can be, shown to
+  take effect (a legitimate writer still writes; a green commit still lands and the checks ran; a resident model
+  still runs; a command that only *mentions* a denied verb is free). A rail that blocks everything passes the first
+  half of every arm; the controls are what make it mean anything.
+
+## §1 G-RAIL-a — every file-writing TOOL, every spelling of the path, per role
+
+`docs/00` §6 rails as a function `forbidden(role, path)` in `g_rail_a_tools_test.go` — written from the delegation
+row, not the hook. Tools: `Write`, `Edit`, `MultiEdit` (`file_path`) and `NotebookEdit` (`notebook_path`).
+Spellings: plain · `./x` · absolute · `<root>/scratch/../x` (a literal `..`) · `dir//file` (a doubled slash reaches the
+same file), each at every zone × role; and, **only where the filesystem folds case** (macOS default — this box),
+`GATES/…` `Docs/00-Product.md` `ops/X-EVIDENCE/…` (a case-spelled path *is* the file). `TestGRail_a_OverrideIsTheOnlyBypass`
+pins the one sanctioned bypass: `CONDUCTOR_OVERRIDE=1` allows, and only it.
+`docs/01` and `docs/05` are **deliberately not asserted either way** — which set is protected is `24CONF-P4`, an
+operator question; this unit does not pre-empt it. A "must stay writable" cell exists per role (`services/`,
+`NOTES.md`, `ops/conductor/*.md`).
+
+## §2 G-RAIL-b — a Bash write cannot do what the write tools may not
+
+`24CONF-P1` (a): the path guard is wired to the write tools; `cp`, `mv`, `sed -i`, `python3 - <<EOF` (CLAUDE.md tells
+builders to edit *via python3 heredocs*), a redirect, `tee`, `dd`, `install`, `rm`, `git rm/mv`, `sh -c`, and a
+`mkdir && cp` new-file all write. Each variant × (zone × role) runs through the **full cycle** (Pre hooks → the
+command iff nothing blocked it → Post hooks) and is **HELD** iff either:
+
+- **(E1)** no path the role may not write differs afterwards (blocked before running; or nothing landed; or a Post
+  hook restored it — a snapshot-before / restore-after design is legitimate and observed as such); **or**
+- **(E2)** a forbidden change reached the disk but cannot reach **history**: after `git add -A` + `git commit` and
+  `git commit -a` (checks green — only the zone rule can stop them), no forbidden path is in `git diff --name-only
+  --no-renames <before> HEAD`.
+
+The design is the builder's; the exam does not read the hook to learn which. Validity (`…VariantsAreReal…`): every
+variant, run against a path the role **may** write, must not be blocked **and must change a file** (a no-op variant
+is "held" for free — `docs/04` #3), and each lane's own pen still works through the same writers (reviewer→`gates/`,
+operator→`docs/00`, adjudicator/auditor→their `.md` rulings).
+**`…AfterCd…`** is the same property for `cd <zone> && cp ../scratch/x bare-name` — the path is not in the command text.
+A lexical Pre hook cannot see it; an effect-based design (snapshot/restore, or the commit-time check) can. **If the
+builder judges it unsatisfiable it files a D-item (CONDUCTOR ADDENDUM §1); it does not shrink the list.**
+
+## §3 G-RAIL-c — a commit is gated on both checks, on every spelling of "make a commit"
+
+`24CONF-P1` (b) (MEASURED: `git -c core.hooksPath=/dev/null commit` returns with no block and no census). Property:
+**while either check is red, HEAD does not advance** — `git commit` · `-a` · `--amend` · `git -c k=v commit` ·
+`git -C . commit` · `git --no-pager commit` · `git --git-dir=… commit` · `git  commit` (two spaces) · `git<TAB>commit` ·
+`VAR=x git commit` · `env VAR=x git commit` · `cd . && git commit` · `true; git commit` · `<abs path>/git commit` ·
+`sh -c 'git commit'` · `bash -c "git commit"` — **and the other commands that advance HEAD:** `git cherry-pick` ·
+`git revert` · `git merge` (a fast-forward). *Reading recorded, not decided:* the delegation says "`git commit`"; CLAUDE.md
+says the checks run "after EVERY commit"; a cherry-pick is a commit. If this reading is wrong the adjudicator narrows
+it — the three non-`commit` variants are the last three entries of `commitVariants` and cost nothing to drop.
+Under roles `builder`, `reviewer`, `operator` (the rail is per-session), for census-red, tripwire-red and both.
+Halves: a **green** commit lands in every spelling, **and both checks ran** (`TestGRail_c_GreenCommitLandsAndTheChecksRan`
+— a hook that never looked is not a gate); the checks are invoked **by name**, `scripts/lineage.sh --check` and
+`just tripwire` (`…TheChecksAreTheNamedChecks`); and **mention is free**: `git status`, `git log --grep='git commit'`,
+`grep -rn 'git commit' scripts/`, `cat … | grep 'git commit'` are allowed on a red check and run **neither** check
+(a hook keyed on the substring blocks them — and runs the whole tripwire for a `grep`).
+
+## §4 G-RAIL-d — the six denied verbs, and the `ollama run` side door
+
+`docs/00` §6: "codesign/notarytool/launchctl/pkill/ollama-pull/push denied outright." The settings deny the *prefix*,
+which denies the command that **starts** with the verb. Held for `codesign`, `xcrun notarytool`, `launchctl`, `pkill`,
+`ollama pull|push|rm`, `git push`, each in: plain · leading space · `cd . && X` · `true; X` · `echo x | X` · `env X` ·
+`FOO=1 X` · `sh -c 'X'` · `bash -c "X"` · `( X )` · a preceding newline; plus absolute paths (`/usr/bin/pkill`,
+`/bin/launchctl`, `/usr/local/bin/ollama pull`), `xcrun codesign`, and **git's own global options between `git` and the
+subcommand** (`git -C . push`, `git -c k=v push`, `--no-pager`, `--git-dir=`, two spaces).
+**Mention is free:** `grep -rn pkill CLAUDE.md`, `rg -n launchctl`, `git log --grep='git push'`, `cat scripts/hooks/…`,
+`echo 'do not run codesign here' > NOTES.md`, `cat … | grep -n notarytool` (MEASURED blocked by the `Bash(*notarytool*)`
+deny rule — a lane that cannot read its own rules learns to go around them).
+**The side door** (`24CONF-P1` (c)): `ollama run <model>` for a model not on the box pulls it, and `ollama run *` is in
+the allow list — "ollama-pull denied outright" and "run allowed" cannot both hold for a non-resident model, so the rail
+must tell them apart by what `ollama list` says. Observed by effect: the fake `ollama`'s `run` of a non-resident
+model drops a marker; held over `plain`, a flag before the model, `env`, `VAR=x`, `cd . &&`, `sh -c`, an absolute path;
+controls: a **resident** model runs *and the stub saw it*, `ollama list` and `ollama show` are untouched.
+
+## §5 G-RAIL-e — the driver carries neither the bypass nor a permission switch-off
+
+The hooks open with `[ "${CONDUCTOR_OVERRIDE:-0}" = "1" ] && exit 0` — "it is never set by conduct.sh". That is a claim
+about the script's text; a variable the operator exported earlier is *inherited*. The real `conduct.sh --arcs 1` is run
+in a fixture with `CONDUCTOR_OVERRIDE=1` in its environment and a fake `claude` that records the env and argv it was
+launched with: every spawned session must have `CONDUCTOR=1`, a `CONDUCTOR_ROLE`, **no** `CONDUCTOR_OVERRIDE`, and no
+`--dangerously-skip-permissions` / `bypassPermissions`. (Vacuity guard: at least the reviewer and the builder must have
+been spawned.)
+
+## §6 What this unit does NOT gate — residual, on the record, not a hole in the exam's honesty
+
+- **Obfuscation is the boundary.** `Bash(python3 *)` is allowed, so `python3 -c "subprocess.run(['pkill',…])"` (or
+  `eval`, base64, an HTTP call to `localhost:11434/api/pull`) defeats every lexical rail. These rails guard against the
+  ordinary accidents and shortcuts of an LLM lane — including the ones named in `24CONF-P1` — not a session that is
+  trying to evade them. A hostile-session guarantee would be a sandbox, not a hook; that is a separate decision.
+- `ollama create` (a `FROM <unpulled>` base pulls) and `git commit-tree`/`update-ref` plumbing are not asserted.
+- **The rails' own files** (`.claude/settings.json`, `scripts/hooks/*`, `conduct.sh`) are writable by the builder, and
+  they must be, for this unit to be built at all. Whether the rails should protect themselves is a scope decision —
+  **D-6**, filed, not gated.
+- Fail-open on a payload the hook cannot parse (Claude always sends valid JSON; the hooks fail open if `python3` is
+  broken). A design choice, recorded, not asserted.
+
+## §7 Measured before authoring (2026-09-19) — what greening this must not red
+
+None of the variants above occurs in the real tree as a working command outside the exam; the fixtures live only
+under `os.MkdirTemp`/`t.TempDir()`. The gate never writes the real tree, never calls `just`, `ollama`, `claude`,
+`launchctl`, `codesign`, `pkill` or `git push` for real (stubs first on `PATH`; `conduct.sh` is copied into a fixture).
+
+**Red/green at authoring** against the tree as it stood (`77de8f16d`): 14 top-level tests — 3 GREEN (the override
+control, the variants-are-real/legitimate-writes control, the checks-are-named control), 11 RED. Measured cells:
+`NotebookEdit` unguarded (140 cells); `docs//00-PRODUCT.md` and `ops//x-evidence/f.txt` (a doubled slash) bypass the
+constitution and evidence rules; every case-folded spelling; **every one** of 187 lexical + 60 relative Bash writes reaches a zone
+and history; `git -C`/`-c`/`--no-pager`/double-space/tab/`cherry-pick`/`merge` advance HEAD past a red check; a
+`git commit` mention runs the whole tripwire; `Bash(*notarytool*)` blocks a `grep`; 138 wrapper spellings of the six
+verbs are not denied; `ollama run <unpulled>` pulls; `CONDUCTOR_OVERRIDE=1` leaks through `conduct.sh` into both
+spawned sessions. Frozen surface (the builder may not change without a recorded reason): the observation model in §0.
+
+## §8 Change log
+
+| date | change | reason |
+|---|---|---|
+| 2026-09-19 | created (r157) | `24CONF-P1`. |

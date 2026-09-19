@@ -3,6 +3,78 @@
 Every ruling here is **delegated** — made by a fresh adjudicator context against the frozen docs, never
 presented as operator-reviewed. Any ruling reopens at operator word. Newest first.
 
+### D-7 — Who applies the `.claude/settings.json` half of `24CONF-P1`? — PARKED 2026-09-19 (delegated)
+
+**Verdict: PARK** to `AWAITING-OPERATOR.md` (same id), recommending option (1). No ruling made, none provisional.
+
+**Grounds:** this is not a §3/reserved-set question by subject matter, but it fails the same test my own prompt
+sets for a PARK — *"ruling it would need information [or access] only the operator has."* Two independent facts
+verified in the tree, not just asserted by the proposer: (i) the harness itself refused the builder's `Write` to
+`.claude/settings.json` ("requested permissions … but you haven't granted it") — this is not a rail I or any
+conductor role can lift, it is Claude Code's own permission layer; (ii) `guard-paths.sh` (read directly) enforces
+`role in ("adjudicator", "auditor") and not full.lower().endswith(".md")` → `"markdown-only"` — so even setting
+the harness objection aside, I am mechanically blocked from writing `.claude/settings.json` myself. Option (2)
+(grant the builder a scoped permission) is not mine to grant — permission grants to a tool are the harness's
+consent model, not a docs/ authorization I can issue by ruling. Option (3) (reviewer applies it) hits the identical
+harness wall the builder hit; the CONTRACT's own authorship note doesn't change who Claude Code will let touch that
+file. Diff-checked directly: `ops/conductor/prepared-diffs/24CONF-P1-claude-settings.json` vs the live
+`.claude/settings.json` — the staged file adds the `NotebookEdit` matcher, anchors hook commands on
+`${CLAUDE_PROJECT_DIR:-.}`, repoints the commit hook at `guard-bash.sh pre`/`post` (replacing `guard-commit.sh`),
+adds the 1800s/120s timeouts, and narrows the notarytool deny pattern — exactly the builder's description, nothing
+more, nothing missing.
+**Considered against the proposer's recommendation (option 1):** parking a one-file `cp` looks like the adjudicator
+avoiding a two-minute act it could plausibly do itself under some reading of "adjudicator writes markdown-only" —
+but that clause is not a technicality here, it is a mechanically-enforced rail (see above), and papering over it by
+ruling "apply it" and hoping the ruling itself performs the write would be exactly the *"an unexecuted swap is a
+debt, not a default"* failure `docs/00` §6 (2026-09-19 lineage row) names. Recommendation stands as written; I am
+not able to do better than route it, and routing it is honest about why.
+**Consequence for lanes:** `24CONF-P1` stays gated-not-accepted; `guard-commit.sh` remains the live commit gate
+until the operator applies the file — no lane should treat `guard-bash.sh` as wired. `D-6`'s option-3 tightening
+(below) cannot land until this file is applied, since the tightening is itself an edit to `.claude/settings.json`'s
+protected-paths list, which — after this ruling — is now visibly the SAME bottleneck as this D-item, not a
+separate one.
+**Delegated; reopens at operator word.**
+
+### D-6 — Must the conductor's rails protect THEMSELVES from the roles they bind? — RULED 2026-09-19 (delegated)
+
+**Verdict: RULE — option (3), the proposer's recommendation, adopted as written.** Leave `scripts/hooks/**` and
+`conduct.sh` writable for now; `gates/conductor-rails` (`24CONF-P1`) is the tamper-evidence in the interim. Once
+`24CONF-P1` is accepted (fix wired, gates green, reviewer's mutant pass red-proven), the reviewer lane — the only
+lane that owns the exam and therefore isn't deadlocked by needing write access to build the fix — adds
+`.claude/settings.json`, `scripts/hooks/**`, and `conduct.sh` to `guard-paths.sh`'s denied-paths table for
+builder/prover/adjudicator/auditor.
+
+**Grounds:** this is a build-phase judgement about gate/hook design scope, not a §3 invariant, not a constitution
+doc, not distribution, not a physical act, not MBOM — none of ADDENDUM §2's five reserved items name it, and the
+proposer's own fork-check reaches the same conclusion. `docs/00` §6's "MECHANICAL RAILS... becomes structure, not
+discipline" is the standard the current gap fails: today a builder session that (accidentally or not) weakens
+`guard-paths.sh` — the exact shape `docs/04` #10 and #3 in this file already catalogue (`gate/` singular; the
+"rule was green over its own defeat, in eleven minutes") — is caught by nothing until `24CONF-P1`'s own exam
+happens to run and notice. Option (1) alone (leave writable, exam is the tamper-evidence, forever) accepts that
+gap as permanent, which doesn't fit a rule whose whole point is removing reliance on a role behaving; option (2)
+now (deny builder/prover write to the hook files immediately) deadlocks `24CONF-P1` itself, since the fix the
+gate demands (rewriting `guard-paths.sh`/wiring `guard-bash.sh`) requires exactly the write access being revoked
+— confirmed by D-7 above: the builder already hit a harness-level version of this exact wall trying to write
+`.claude/settings.json`, and extending that wall to `scripts/hooks/**` before the fix lands would strand the unit
+permanently, not temporarily.
+
+**Considered against adopting (3):** sequencing creates a real window — between now and `24CONF-P1`'s acceptance
+— where the asset the fix is meant to protect stays exactly as exposed as it is today, and "once accepted" has no
+calendar date attached, so this could sit open indefinitely the same way `D-7`'s file-apply step could. Weighed:
+this is not a new risk introduced by ruling (3) — it is the status quo, unchanged, with a stated exit condition
+rather than none. The alternative that removes the window (2, now) doesn't reduce risk, it converts an open gap
+into a stalled unit, which is worse under `docs/03` §5 ("never stall waiting for a decision") than a named,
+narrowing gap.
+
+**Binds:** reviewer lane, on `24CONF-P1` acceptance — add `.claude/settings.json`, `scripts/hooks/**`, `conduct.sh`
+to the `CONSTITUTION`-style denied-paths table in `guard-paths.sh` (a new reason class, e.g. `"rails"`, distinct
+from `"constitution"` so the block message is accurate), scoped to `role in ("builder", "prover", "adjudicator",
+"auditor")` — the reviewer lane keeps write access as exam owner, matching how `gates/**` is handled today. This
+new class needs its own mutant in `gates/conductor-rails` before it counts (`docs/03` §3 — a gate is not accepted
+until a recorded mutant makes it fail), same as every other rail in that unit.
+
+**Delegated; reopens at operator word.**
+
 ### D-5 — Does the full-lineage rule's "distillation teacher" reach post-training data teachers? — PARKED 2026-09-19 (delegated)
 
 **Verdict: PARK** to `AWAITING-OPERATOR.md` (same id). No ruling made, none provisional.

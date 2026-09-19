@@ -4,6 +4,18 @@ These never block the loop; the Conductor works around them and accumulates them
 your word beneath an item (or in session); the next adjudicator pass routes it. Reserved set: see
 ops/conductor/ADDENDUM.md section 2 and the docs/00 §6 delegation row of 2026-09-19.
 
+### D-7 — Apply the `24CONF-P1` `.claude/settings.json` fix (one file, staged and tested)
+Parked 2026-09-19 by the adjudicator (delegated): not §3/reserved-set by subject, but the harness itself refused
+the builder's `Write` to `.claude/settings.json`, and the adjudicator is mechanically `markdown-only`
+(`guard-paths.sh`) — so this is a "scope only the operator has" park, same shape as this file's other items.
+**Action:** `cp ops/conductor/prepared-diffs/24CONF-P1-claude-settings.json .claude/settings.json`, then
+`git rm scripts/hooks/guard-commit.sh` (superseded by `guard-bash.sh`; delete it only AFTER the settings file
+points elsewhere, or the live commit gate exits 127 = fail-open in the gap), then
+`go test -tags gate ./gates/conductor-rails/` to confirm green. Diff-verified by the adjudicator against the live
+file: adds the `NotebookEdit` matcher, anchors hooks on `${CLAUDE_PROJECT_DIR:-.}`, repoints the commit hook at
+`guard-bash.sh pre`/`post`, adds 1800s/120s timeouts, narrows the notarytool deny pattern. Full grounds in
+`DECISIONS-LOG.md` D-7.
+
 ### D-1 — Sight and sign the gemma4:26b licence before it enters the P21 voter roster / MBOM
 Parked at delegation (2026-09-19): MBOM sign-off is reserved-set item 6. Third parties report the
 Gemma 4 26B-A4B checkpoint as Apache-2.0; Gemma has historically shipped under Google's own licence.

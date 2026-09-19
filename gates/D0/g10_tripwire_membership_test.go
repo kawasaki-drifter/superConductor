@@ -152,6 +152,14 @@ var declaredIndex = []declaredObs{
 	{label: "a05-ops-evidence-exemption-premise (D-3)", want: 3,
 		run: "TestA05_EvidenceExemptionIsExactSegment|TestA05_OpsLiteralScannersSeeCodeNotComments|TestA05_ProductTreeNamesNoOpsPath",
 		pkg: "./gates/antipattern/"},
+	// DECLARED 2026-09-19 (r154, delegated), REVIEW r153 hole 1. A05's old top-level skips were
+	// `strings.HasPrefix` (`eval` forgave `evaluator/`, `.git` forgave `.github/`) — the name-keyed shape
+	// D-3 refused for its own clause. They are exact segments now (`a05SkippedTopDir`); this line keeps the
+	// boundary table per-round so a loosening back to a prefix match reds at `just tripwire`, not only at
+	// `just gates`. `sec3: 0`; unconditional, no `--skip`. Teeth: `a05-python-in-loose-skip-*` mutants.
+	{label: "a05-top-level-skips-exact (r154)", want: 1,
+		run: "TestA05_TopLevelSkipsAreExactSegments",
+		pkg: "./gates/antipattern/"},
 	// DECLARED 2026-08-13 (r117), OPEN-FINDINGS 24TRIP-P16 (MED, REVIEWER). The A03 package has two tests
 	// of OPPOSITE polarity: TestA03_NoTestOnlyExports (permanently FAIL by design, the governance ledger)
 	// and TestA03Ledger_TheStandingSetIsFrozen (the 24SPILL-P21 per-round delta detector). 24TRIP-P2's

@@ -295,6 +295,14 @@ tripwire:
         --run 'TestA05_EvidenceExemptionIsExactSegment|TestA05_OpsLiteralScannersSeeCodeNotComments|TestA05_ProductTreeNamesNoOpsPath' \
         --pkg ./gates/antipattern/ \
         --teeth 'a05premise-go-ops-literal-in-product'
+    # A05's OLD top-level skips (`.git` `.venv` `ingestion` `sandbox` `eval`) as EXACT segments — REVIEW r153
+    # hole 1, closed r154. They were HasPrefix, so `evaluator/` `ingestion-old/` `sandboxes/` `.github/` were
+    # forgiven Python; the boundary table is per-round so a loosening back to a prefix match reds here, not
+    # only in `just gates`. Pure `go test`, NOT conditional, NOT `--skip`.
+    obs --label "a05-top-level-skips-exact (r154)" --want 1 \
+        --run 'TestA05_TopLevelSkipsAreExactSegments' \
+        --pkg ./gates/antipattern/ \
+        --teeth 'a05-python-in-loose-skip-evaluator'
     # the FROZEN-LEDGER DELTA DETECTOR itself (OPEN-FINDINGS 24TRIP-P16, r117). A03's OTHER test —
     # TestA03Ledger_TheStandingSetIsFrozen — is the 24SPILL-P21 meta-tripwire: it reds when a tracked export
     # silently loses its only production caller (the seal wiring, the injection guard). It was observed by

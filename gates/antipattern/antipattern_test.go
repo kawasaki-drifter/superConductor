@@ -315,9 +315,9 @@ func TestA05_PythonZoning(t *testing.T) {
 		rel, _ := filepath.Rel(root, p)
 		if d.IsDir() {
 			switch {
-			case strings.HasPrefix(rel, ".git"), strings.HasPrefix(rel, ".venv"),
-				strings.HasPrefix(rel, "ingestion"), strings.HasPrefix(rel, "sandbox"),
-				strings.HasPrefix(rel, "eval"), d.Name() == "__pycache__":
+			// EXACT top-level names, not prefixes (REVIEW r153 hole 1; a05SkippedTopDir): `evaluator/`,
+			// `ingestion-old/`, `sandboxes/` and `.github/` are not forgiven Python by looking like these.
+			case a05SkippedTopDir(rel), d.Name() == "__pycache__":
 				return filepath.SkipDir
 			// D-3 (delegated, ops/conductor/DECISIONS-LOG.md): archived probe/harness Python under
 			// `ops/<name>-evidence/` is outside the product tree this rule zones. EXACT segments —

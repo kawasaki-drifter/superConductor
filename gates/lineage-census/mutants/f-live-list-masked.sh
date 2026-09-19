@@ -1,5 +1,5 @@
 #!/usr/bin/env sh
-# MUTANT f-live-list-masked (gates/lineage-census, 24LINEAGE-P2 acceptance): a dead daemon reads as an empty registry: the ollama status is masked AND the empty-listing check is disarmed.
+# MUTANT f-live-list-masked (gates/lineage-census, 24LINEAGE-P2 acceptance): a dead daemon reads as an empty registry -- the ollama status is masked AND the empty-listing check is disarmed (the defect G-LIN-f was authored against: `ollama list | awk ... || cannot` certified violations=0 over weights it never listed).
 #
 # Mutates scripts/lineage.sh. Runs from the repo root. The anchor must occur exactly 1 time(s) -- if the script was
 # reworded the mutant refuses (RE-DERIVE it, never re-point it) -- and the result is verified against the FILE
@@ -14,7 +14,7 @@ python3 - "${f}" <<'PY'
 import sys
 p = sys.argv[1]
 old = "listing=$(ollama list 2> /dev/null) || cannot "
-new = "listing=$(ollama list 2> /dev/null || true) || cannot "
+new = "listing=$(ollama list 2> /dev/null || true); listing=\"${listing:-NAME ID}\"; true || cannot "
 want = 1
 s = open(p, encoding="utf-8").read()
 n = s.count(old)

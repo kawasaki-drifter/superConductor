@@ -129,8 +129,25 @@ that is absent at zero cannot be told from a census that never learned to count)
 harnesses do not live in an exempt zone", which no script can check on its own; making the zone's contents
 visible is the mechanical residue.*
 
+## §8 G-LIN-h -- added at ACCEPTANCE: two properties the mutant pass found the exam could not see
+
+Added by the reviewer at acceptance (`REVIEW-r156`), not gated ahead of the builder, because the acceptance itself
+exposed the holes -- the one case `docs/03` allows. Neither gate reads the script; both run it.
+
+- **G-LIN-h.1 -- the census skips ITSELF by exact path, and nothing else by name.** It carries the family list on
+  non-comment lines, so it must not judge itself; and a *different* file that happens to be called `lineage.sh`
+  must be judged (a skip keyed on the file name lets any `lineage.sh` hide a binding -- CONTRACT §3's shape, one
+  file down). A copy of the script is placed at `<root>/scripts/lineage.sh` and run from there
+  (`sh <root>/scripts/lineage.sh --check --root <root>`): exit 0. A second copy at `<root>/svc/lineage.sh` is then
+  added: exit 1, a `BOUND-` line naming `svc/lineage.sh` and NOT `scripts/lineage.sh`. The builder predicted the
+  gap (`REPORT-lineage-census` HOLE 1); a mutant restoring the `-name` shape stayed GREEN under all twelve gates.
+- **G-LIN-h.2 -- a listing cut off part-way is CANNOT ANSWER.** A fake `ollama list` prints a header and one benign
+  tag, then exits 1. G-LIN-f's dead daemon prints nothing, so an empty-listing check backs the exit-status check up
+  and a mutant masking the status stayed GREEN: the status check was never load-bearing on its own. Exit 2, no summary.
+
 ## Change log
 
 | date | change | reason |
 |---|---|---|
 | 2026-09-19 | created | `24LINEAGE-P2`, reviewer lane, gate first (`REVIEW-r155`) |
+| 2026-09-19 | §8 / G-LIN-h added, at acceptance | the mutant pass exposed two survivors no G-LIN-a..g gate could see: a name-keyed self-skip, and a masked `ollama list` status (`REVIEW-r156`) |

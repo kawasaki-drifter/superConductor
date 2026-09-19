@@ -5318,3 +5318,62 @@ claims and of `gpt-oss:20b`'s lineage (WebFetch denied); tree-wide `just gates`;
 `--apply-all` (carried, `24GATE-P1`/`P2`); injection probe against the grounding veto (carried);
 `cmd/scd-entail` malformed-input crash surface (carried since 172).
 Detail: `AUDIT-FINDINGS-2026-09-19-PROVER178.md`.
+
+## 2026-09-19 — PROVER PASS 179 (out-of-loop falsifier) at `4aa1230f0` (previous pass: 178 at `ade3d0043`)
+
+**Gap since: 16 commits** — `gates/lineage-census` built and ACCEPTED (`24LINEAGE-P2`, r155/r156),
+`gates/conductor-rails` gated (`24CONF-P1`, r157) plus conductor hardening and D-6/D-7 adjudication, and, right
+at HEAD, r158's gate for `24CONF-P7` (six missed lineage spellings) followed by a three-commit repair chain on
+that gate's own mutant harness (a killed `--apply-all` leaving a stranded temp-mutant, its revert, a rotted
+mutant re-derived, that mutant's own prose-vs-code verification bug fixed). **§1 target: that freshest,
+still-warm surface.**
+
+**1 finding.** `24LINEAGE-P3` (LOW-MED, REVIEWER lane, gate first) — `24CONF-P7`'s fix widened `DENY` to catch
+the SIX bare ollama-tag strings it was shown (`minimax-m2`, `yi1.5:9b`, `bge:large`, `gte:base`,
+`ling-mini:2b`, `ring-1t`); the SAME three families it touched (MiniMax, inclusionAI's Ling/Ring, StepFun)
+publish sibling tags that still pass the current, independently-reconfirmed `DENY` regex, MEASURED by replaying
+the exact pattern text: `minimax-text-01`/`minimax-vl-01`/`minimax-01`, `ling-flash-2.0`, `ring-flash`,
+`step-3`/`step1x` all MISS; the org-prefixed HF forms still CATCH. `scripts/lineage.sh:55-59`'s own comment
+states the design outright — short family fragments that collide with English words (`ring`, `ling`, `step`)
+are deliberately bound to enumerated known tags rather than a bare token — and that strategy has no closure
+property against families actively shipping new suffixes: each new release reopens the gap `24CONF-P7` just
+closed for its predecessor. Same law as `24LINEAGE-P2` point 1 and `PROVER-177`'s "a backstop covers only the
+one shape it was measured against," now a second measured recurrence on the identical families right after a
+fix round targeting them. LATENT — the shipped loadout binds only `gpt-oss:20b`.
+
+**§1b, independently re-confirmed:** the `24CONF-P7` fix chain's only "it holds" evidence was an untracked
+`build/sweep5.out` (same shape as `24GATE-P3`, pass 159 — work certified, the certifying run's record not
+durable). RE-RAN `sh scripts/mutants.sh --apply-all gates/lineage-census` live, foreground, independently this
+pass (not read from the log): `MUTANT PASS: every recorded mutant made its gate RED`, 45/45 including
+`a-drop-inclusionai-org` and `a2-drop-24conf-p7-fix`; `git status --porcelain` clean after; `--exam-residue`
+clean before and after. **The fix chain holds, genuinely.**
+
+**§1c, self-inflicted false alarm, recorded for honesty:** a throwaway probe script written inside the repo
+root (`/tmp` refused this session too) correctly tripped `TestA05_PythonZoning` — A05 working as designed, not
+a finding. Deleted; `just tripwire` re-run clean.
+
+**§3 TRIPWIRES:** deterministic subset GREEN (after §1c's residue was removed) —
+`CENSUS: cited=341 resolving=336 declared=0 violations=0`; record-append-only (surface + EFFECT) and
+no-unauthenticated-file-read GREEN, 1/1 EXECUTED; sandbox-denies-network / provenance-never-launders(tier) /
+zeroize-RUNTIME-trigger / provision-\* LIVE block UNREACHABLE-THIS-ROUND (no hardware-day session, standing
+status); seal-fails-closed EPHEMERAL twins UNREACHABLE-THIS-ROUND (1 ran/3 skipped), standing `24SEAL-P4`/`P5`
+status, not re-litigated.
+
+**§4b:** re-read the full-lineage rule (docs/00 §3+§6 as carried in `CLAUDE.md`) before judging; no drift —
+`gates/lineage-census` reaches `docs/00` §3 in one hop. The open question (enumerated-tag strategy's closure
+property) is REVIEWER-lane, not an intent question — the rule is not in dispute.
+
+**PROBE CLASSES:** (1) regex replay of the current post-fix `DENY` text against sibling tags from the same
+three families `24CONF-P7` touched. (2) independent live re-execution of `--apply-all` on the accepted unit,
+not trusting the runner's own untracked log (`build/sweep5.out`). (3) `--exam-residue` before/after. (4)
+deterministic tripwire block, full. (5) §4b re-read.
+**CLEARED:** the `24CONF-P7` fix chain (C1); `--exam-residue` clean around my own live sweep (C2); tripwire
+deterministic subset once self-inflicted residue removed (C3); org-prefixed HF forms for all three families
+still caught (C4).
+**NOT RUN (gap visible):** an end-to-end fixture root exercising the seven MISSED tags through the real script;
+primary-source confirmation the seven tags are real, currently-pullable ollama-library tags (reasoned from
+published model lineups, not sighted); tree-wide `just gates`; tree-wide `just mutants`/`--apply-all` beyond
+this one unit (carried, `24GATE-P1`/`P2`); `24LINEAGE-P1`'s standing operator question (not re-measured);
+injection probe against the grounding veto (carried); `cmd/scd-entail` malformed-input crash surface (carried
+since 172).
+Detail: `AUDIT-FINDINGS-2026-09-19-PROVER179.md`.

@@ -1,3 +1,5 @@
+//go:build gate && darwin
+
 package staging
 
 import (

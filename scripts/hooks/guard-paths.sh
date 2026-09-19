@@ -25,7 +25,9 @@ case "${path}" in
     exit 2 ;;
 esac
 
-[ "${CONDUCTOR:-0}" = "1" ] || exit 0
+if [ "${CONDUCTOR:-0}" != "1" ]; then
+    exit 0
+fi
 role="${CONDUCTOR_ROLE:-unknown}"
 
 case "${path}" in

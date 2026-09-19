@@ -97,7 +97,10 @@ while IFS= read -r path; do
     rel=${path#"${root}"/}
     case "${path}" in
     *.json)
-        grep -nEi '"(ollama_tag|model)"[[:space:]]*:' "${path}" > "${hits}" 2>/dev/null || true
+        grep -nEi '"(ollama_tag|model)"[[:space:]]*:' "${path}" > "${hits}" 2>/dev/null
+        rc=$?
+        # grep: 0 = matched, 1 = no match (both an answer); >1 = it could not read the file.
+        if [ "${rc}" -gt 1 ]; then cannot "grep failed (exit ${rc}) reading ${rel}"; fi
         while IFS= read -r m; do
             njsonbind=$((njsonbind + 1))
             case "${m}" in *ollama_tag*) ntaglines=$((ntaglines + 1)) ;; esac
@@ -107,7 +110,9 @@ while IFS= read -r path; do
         done < "${hits}"
         ;;
     *)
-        grep -nEi "${DENY}" "${path}" > "${hits}" 2>/dev/null || true
+        grep -nEi "${DENY}" "${path}" > "${hits}" 2>/dev/null
+        rc=$?
+        if [ "${rc}" -gt 1 ]; then cannot "grep failed (exit ${rc}) reading ${rel}"; fi
         while IFS= read -r m; do
             ln=${m%%:*}
             body=${m#*:}

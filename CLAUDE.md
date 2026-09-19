@@ -9,6 +9,20 @@ the ONNX Runtime dylib at runtime via `purego` (dlopen). Build all other package
 
 Repo root: `/Users/dave/code/ai-root/superConductor`. Default shell: zsh.
 
+## Standing rulings — operator-decided, binding on every session
+
+**Full-lineage model rule (2026-09-19, docs/00 §3 + §6):** NO Chinese-origin model anywhere in the
+lineage — backbone OR distillation teacher — of any rostered model (any capability, `compute`
+included), any trust-path component (generator, entailer, reranker, embedder), or any
+teacher/voter/judge/labelling role in eval tooling. Excluded families include qwen, deepseek, glm,
+kimi, minicpm, internlm, baichuan, yi, bge, gte. An older docs/00 sentence recovered PRC-origin
+models via trust tiers — it is DELETED; tiers govern what a rostered model may touch, they do not
+admit excluded lineage. Hostile-model FIXTURES in `gates/` and frozen `ops/*-evidence/` are exempt:
+they are the rule being tested, not broken. Do not `ollama pull` excluded weights onto this box and
+do not default any script or probe to them. The census is `sh scripts/lineage.sh --check`
+(violations=0; add `--live` to also judge the local ollama registry). If a task seems to need an
+excluded model, that is an operator question, not a builder decision — stop and surface it.
+
 ## Build commands
 
 ```
@@ -23,6 +37,7 @@ just tripwire                         # deterministic subset only (fast — alwa
 
 ```bash
 sh scripts/citations.sh --check       # must print violations=0
+sh scripts/lineage.sh --check         # must print violations=0 (model-lineage census, docs/00 §3)
 CGO_ENABLED=1 go test -tags gate -count=1 -run TestG09 ./gates/D0/   # must pass
 ```
 

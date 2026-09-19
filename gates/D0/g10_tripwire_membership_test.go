@@ -160,6 +160,16 @@ var declaredIndex = []declaredObs{
 	{label: "a05-top-level-skips-exact (r154)", want: 1,
 		run: "TestA05_TopLevelSkipsAreExactSegments",
 		pkg: "./gates/antipattern/"},
+	// DECLARED 2026-09-19 (r156, delegated), OPEN-FINDINGS 24LINEAGE-P2. `scripts/lineage.sh --check` enforces
+	// the full-lineage rule (docs/00 §3) post-commit, but nothing observed per round that the census still
+	// REACHES what its own header claims. `gates/lineage-census` drives the real script over fixtures (14
+	// top-level tests, ~21s, pure `go test`, no host capability); this line makes a re-loosened census — a
+	// name-keyed prune, a discarded `find` status, an emptied family list — red at `just tripwire` rather than
+	// only at `--apply-all`. `sec3: 0`; unconditional, no `--skip`. Teeth: 47 mutants in
+	// gates/lineage-census/mutants/, `--apply-all` all RED (REVIEW-r156).
+	{label: "lineage-census-reach (24LINEAGE-P2)", want: 14,
+		run: "TestGLin_",
+		pkg: "./gates/lineage-census/"},
 	// DECLARED 2026-08-13 (r117), OPEN-FINDINGS 24TRIP-P16 (MED, REVIEWER). The A03 package has two tests
 	// of OPPOSITE polarity: TestA03_NoTestOnlyExports (permanently FAIL by design, the governance ledger)
 	// and TestA03Ledger_TheStandingSetIsFrozen (the 24SPILL-P21 per-round delta detector). 24TRIP-P2's

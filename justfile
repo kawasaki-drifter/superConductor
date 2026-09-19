@@ -303,6 +303,18 @@ tripwire:
         --run 'TestA05_TopLevelSkipsAreExactSegments' \
         --pkg ./gates/antipattern/ \
         --teeth 'a05-python-in-loose-skip-evaluator'
+    # The MODEL-LINEAGE CENSUS's reach (OPEN-FINDINGS 24LINEAGE-P2, REVIEW r155/r156, delegated 2026-09-19).
+    # `scripts/lineage.sh --check` runs post-commit and enforces docs/00 §3's full-lineage rule; this line
+    # observes that the census still REACHES what its own header claims — every published spelling of a
+    # family, exact-shape exemptions, every binding type walked or disclosed, CANNOT ANSWER over an unread
+    # directory or a dead registry, the evidence zone counted. Without it a re-loosened census (a name-keyed
+    # prune, a discarded `find` status, an emptied family list) stays green here and reds only at
+    # `--apply-all`. It drives the REAL script against fixtures under t.TempDir(); no host capability, NOT
+    # conditional, NOT `--skip`. `TestGLin_` selects all 14 top-level tests (~21s).
+    obs --label "lineage-census-reach (24LINEAGE-P2)" --want 14 \
+        --run 'TestGLin_' \
+        --pkg ./gates/lineage-census/ \
+        --teeth 'a-original-deny'
     # the FROZEN-LEDGER DELTA DETECTOR itself (OPEN-FINDINGS 24TRIP-P16, r117). A03's OTHER test —
     # TestA03Ledger_TheStandingSetIsFrozen — is the 24SPILL-P21 meta-tripwire: it reds when a tracked export
     # silently loses its only production caller (the seal wiring, the injection guard). It was observed by

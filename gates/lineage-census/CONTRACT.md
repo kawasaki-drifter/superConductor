@@ -1,0 +1,136 @@
+# G-LIN — the model-lineage census reaches what its stated property says it reaches (`24LINEAGE-P2`)
+
+Authored by the reviewer lane under the standing build-autonomy delegation (`docs/00` §6, 2026-09-19) —
+**delegated**, not operator-reviewed. Row: `OPEN-FINDINGS` `24LINEAGE-P2` (OPEN · REVIEWER, gate first).
+
+**The rule is `docs/00` §3 + §6 (full lineage). The census is `scripts/lineage.sh`. Neither is restated here.**
+The property the script states of itself (its own header, lines 5-11): *a model of excluded lineage is never
+BOUND — while remaining freely MENTIONABLE.* The prover measured four ways the mechanism is narrower than that
+sentence. This unit is the exam for the sentence, not for the mechanism.
+
+**What is NOT in this unit** (routed elsewhere, do not read them in): `24LINEAGE-P1` is an OPERATOR question
+about whether the rule reaches *post-training* teachers (D-5) — it decides *what the family list is*, and this
+unit does not touch it. Everything below holds for any family list.
+
+## §0 How the exam observes the census
+
+Every gate runs the REAL `scripts/lineage.sh` as `sh scripts/lineage.sh --check --root <fixture>` against a
+temp tree it builds. It never reads the script's source and never greps it: the effect is the exit code and the
+printed lines. Fixtures live only under `t.TempDir()`. `--live` is driven by a fake `ollama` first on `PATH`.
+
+**Frozen surface (the only thing the builder may not change without a recorded reason):**
+
+| | |
+|---|---|
+| exit | `0` clean · `1` one or more violations · `2` the census CANNOT ANSWER |
+| violation line | starts `BOUND-<KIND> <rel>:<line>` (static) or `LIVE-WEIGHTS <tag> — …`. `<rel>` is the file's path relative to `--root`. `<KIND>` is `[A-Z]+` and free. |
+| summary | exactly one line `LINEAGE: files=<N> json-bindings=<M> violations=<K>` — and **only** on exit 0/1 |
+| cannot-answer | one line beginning `LINEAGE: CANNOT ANSWER`, **and no line matching `files=` or `violations=`** (a summary is a claim the census ran) |
+| exempt line | a line beginning `LINEAGE: exempt:` naming `gates/` and `ops/*-evidence/` (exists today) |
+| **NEW** not-walked line | *(only if the builder chooses disclosure over walking, §3)* a line beginning `LINEAGE: not walked:` listing, by extension or file name, the file types that can carry a binding and are not opened |
+| **NEW** evidence-zone line | exactly one line `LINEAGE: evidence-zone bindings: <n>` on exit 0/1 (§5) |
+
+## §1 G-LIN-a — a family is caught under every spelling it uses in the wild
+
+`24LINEAGE-P2` (1): `DENY` over 43 candidate names caught 14. The fixtures are the **published names** of each
+excluded family — Hugging Face `org/repo` ids, ollama library tags, the snake_case and class-name forms a script
+actually contains — **authored from the family's own publications, not from the current pattern.** A published
+name is placed as a *binding* in three contexts and must be caught (exit 1, a `BOUND-` line naming the file):
+
+- **J** — a `"ollama_tag": "<name>"` line in a `*.json` loadout (the file the census exists for);
+- **S** — an `ollama pull <name>` line in a `*.sh` (`hf.co/<name>` for `org/repo` ids);
+- **P** — `MODEL = "<name>"` in a `*.py` — **only for names whose token is distinctive** (the table's `ctx`
+  column: `jsp` = all three, `js` = J and S only, `p` = P only for a class name). A bare name that is an
+  ordinary word or identifier on its own (`yi-coder`, `bge-large`) is held to J and S; its org-prefixed HF form
+  (`01-ai/Yi-Coder-9B-Chat`, `inclusionAI/Ring-1T`) carries a distinctive org token and is held to all three.
+  How the builder tells a model name from a variable is the builder's design; §2 is the check that it did not
+  simply add the word.
+
+*Measured before authoring (2026-09-19): none of the spellings in the table, and none of the un-walked file
+types of §4, occurs outside the exempt zones in the real tree — so greening this unit reds nothing that is green
+today.*
+
+## §2 G-LIN-b — the other half: mentioning is free, and ordinary code is not a model
+
+A census that catches everything passes §1. Held clean (exit 0, `violations=0`):
+
+- benign model names in J and S (`olmo3:7b`, `gemma3:27b`, `gpt-oss:20b`, `llama3.1:8b`, `mistral:7b`, …);
+- ordinary code that contains the tokens a naive widening would add: `ringBuf`, `string`, `spring`,
+  `handling`, `step3 := …`, `seed := …`, `dots := …`, `wan`, `moon…`;
+- **comments and `*.md` prose that name an excluded family** (`# excluded: qwen`, `// not deepseek`) — the
+  script's own header says a census that reds its own rationale teaches the tree to delete the rationale.
+
+## §3 G-LIN-c — exemptions are exact path shapes, one mutant per looseness
+
+`24LINEAGE-P2` (2). The prune is name-keyed at ANY depth, the shape r153/r154 just removed from A05. Exempt
+(bound line in it → exit 0): `gates/` at the root · `ops/<x>-evidence/` **at exactly the second segment, at any
+depth below** · root-level `vendor/` `build/` `node_modules/` `archive/` `.wip-parked/`. **Not exempt (must
+red):** `services/gates/`, `cmd/gates/`, `services/x-evidence/`, root `x-evidence/`, `ops/some-note/`, a bare
+`ops/f.sh`, `ops/a/b-evidence/`, `ops/x-evidence-old/`, and nested `vendor/` `build/` `archive/` `node_modules/`
+`.wip-parked/` (`services/vendor/`, `core/build/`, …).
+
+*Measured before authoring (2026-09-19): the real tree has no nested instance of any pruned name and exactly
+three `ops/*-evidence/` directories, so root-only exemption reds nothing that is green today.* Nested `.git` is
+deliberately **not** asserted either way (a submodule's own `.git` is a reading, not a ruling).
+
+## §4 G-LIN-d — every file type that can bind a model is walked, or is DISCLOSED
+
+`24LINEAGE-P2` (3). The census opens `*.json *.sh *.py *.go` only; `*.swift`, `justfile`, `*.plist`,
+`*.yaml/.yml/.toml`, `*.jsonl`, `Modelfile` (ollama's own model definition: `FROM qwen2.5:7b`), `Makefile`,
+`*.env`, `*.txt` are never opened and nothing says so. The exam accepts **either** repair per type, and reds the
+silent third state:
+
+- **walked** — a bound line in that type → exit 1, a `BOUND-` line naming the file; or
+- **disclosed** — the type appears in a `LINEAGE: not walked:` line (extension or file name, e.g. `.swift`,
+  `Modelfile`), which the census prints the way it already prints its exemptions.
+
+Comment lines (`#`, `//`, `<!-- -->`) in the same types must not red (§2 holds for every type that IS walked).
+
+## §5 G-LIN-e — CANNOT ANSWER is proven by execution, and unreadable things are not silently skipped
+
+Owed since `REVIEW-r153` hole 3 (`24LINEAGE-P2` sibling). The fixtures `chmod` inside the Go test:
+
+- an **unreadable file** → exit 2, `CANNOT ANSWER`, no summary line;
+- an **unreadable directory** holding a bound file → exit 2, `CANNOT ANSWER`, no summary line. *A `find` that
+  cannot descend and reports `violations=0` has certified a directory it never opened* — the unread-directory
+  hypothesis of `REVIEW-r154` hole 3, stated there as a hypothesis; this gate makes it a measurement;
+- the two anti-vacuity floors (no `ollama_tag` line anywhere; fewer than 25 files) → exit 2;
+- a `--root` that is not a directory → exit 2.
+
+If the test process is root, `chmod 000` does not deny a read and the gate **fails with that reason** rather
+than skipping — a skipped gate is a fake control.
+
+## §6 G-LIN-f — `--live`: the registry is judged, and a registry the census could not list is not "clean"
+
+A fake `ollama` first on `PATH`:
+
+- a registry holding an excluded tag (`qwen3:14b`; and `qwq:32b`, which §1 covers as a spelling) → exit 1, a
+  `LIVE-WEIGHTS` line naming it; a benign registry → exit 0; a header-only (empty) registry → exit 0;
+- **`ollama list` exits non-zero with no output (daemon down) → exit 2, `CANNOT ANSWER`, no summary.** The
+  script today runs `ollama list | awk … || cannot …`, whose exit status is `awk`'s, so this failure is masked
+  and the census reports `violations=0` over weights it never listed — the same fake-control shape as the three
+  `TestA04_NoFakeControls` removed from `scripts/` on `656e262a0`, one pipe over.
+- no `ollama` on `PATH` under `--live` → exit 2 (exists today; kept as a regression).
+
+## §7 G-LIN-g — an exemption nobody sees becomes permanent: the evidence zone's contents are counted
+
+`24LINEAGE-P2` (4). `lineage.sh` says the evidence zone is "never licence for new runs — new tooling lands
+outside it and is judged", and the exemption is what let new harnesses land inside it. The census cannot know
+what is *new* (it has no `git`), so the property is rendered as the one thing it *can* do: **say how many
+files under `ops/*-evidence/` carry a binding, on every run**, exit code untouched (the zone stays frozen
+history, not a violation).
+
+Fixture: 2 evidence files with a binding (one `.py`, one `.json`), 1 with a comment only, 1 `.md`, plus a
+`gates/` fixture file with a binding (the hostile-fixture zone is NOT counted) → exit 0 and exactly
+`LINEAGE: evidence-zone bindings: 2`. An evidence-free fixture → `LINEAGE: evidence-zone bindings: 0` (a line
+that is absent at zero cannot be told from a census that never learned to count).
+
+*This is a READING of 24LINEAGE-P2 (4), recorded as such in `REVIEW-r155`: the row's property is "lineage-relevant
+harnesses do not live in an exempt zone", which no script can check on its own; making the zone's contents
+visible is the mechanical residue.*
+
+## Change log
+
+| date | change | reason |
+|---|---|---|
+| 2026-09-19 | created | `24LINEAGE-P2`, reviewer lane, gate first (`REVIEW-r155`) |

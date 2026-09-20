@@ -43,10 +43,21 @@ import (
 	"time"
 )
 
-// runSelfProvisionedDefault is the ollama_tag run.sh hardcodes and provisions itself (run.sh:33 model=,
-// run.sh:96-98). producer.model records the served ollama_tag (loadout.go:71). If the served producer is
-// THIS, the caller's SC_LOADOUT was thrown away.
-const runSelfProvisionedDefault = "olmo3-instruct:7b"
+// runSelfProvisionedDefault is the ollama_tag run.sh hardcodes and provisions itself (run.sh:31 model=,
+// run.sh:170 self-provision branch). producer.model records the served ollama_tag (loadout.go:71). If the
+// served producer is THIS, the caller's SC_LOADOUT was thrown away.
+//
+// 2026-09-20 (24LINEAGE-P5 item 2, reviewer): re-pointed from "olmo3-instruct:7b" to "gpt-oss:20b" — the
+// builder's own commit 9f81f80b1 moved run.sh's hardcoded default off the derostered Olmo family onto
+// gpt-oss:20b (already the shipped T1 reason model, docs/00 §6 2026-09-20), which is what THIS constant
+// exists to observe (a fact about run.sh's behaviour, not a policy choice this gate makes). Traced before
+// changing: neither TestG13j_JustRunHonorsCallerLoadout's pass/fail (it compares producer.model equality,
+// not the literal value) nor mutants/g13j-force-self-provision.sh (anchors on the step-3 condition/branch
+// text, never the model name) depend on which string this constant holds — only the FAILED-case message's
+// specificity and sentinelLoadout's `ollama cp` source model change. Flagged as a HOLE by the builder in
+// TODO-24LINEAGE-P5-builder.md ("gates/ is out of scope for this lane"); fixed here per CONTRACT.md's
+// 2026-09-20 row, which deliberately deferred this exact edit as separate builder-then-reviewer work.
+const runSelfProvisionedDefault = "gpt-oss:20b"
 
 // sentinelTag is a probe identity distinct from the default, produced by `ollama cp` of the real reason
 // weights so it SERVES (the digest the sentinel loadout attests matches what the tag resolves to). It is

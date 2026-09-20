@@ -112,6 +112,15 @@ $(cat "${CDIR}/ADDENDUM.md")" \
         if [ "${waited}" -ge "${SESSION_TIMEOUT}" ]; then
             timedout=1
             _victims=$(tree_pids "${cpid}" | sort -u)
+            # 24CONF-P9: never deliver a signal while a `git` child is mid-command — a SIGKILL
+            # landing inside `git commit` can leave `.git/index.lock` or a half-written object,
+            # which is worse than a late kill. Give a live git process up to 30s to finish on its
+            # own before touching the rest of the tree.
+            _gitwaited=0
+            while [ "${_gitwaited}" -lt 30 ] && ps -o comm= -p ${_victims} 2>/dev/null | grep -q '^git$'; do
+                sleep 2
+                _gitwaited=$((_gitwaited + 2))
+            done
             for _p in ${_victims}; do kill -TERM "${_p}" 2>/dev/null; done
             sleep 3
             for _p in ${_victims}; do kill -KILL "${_p}" 2>/dev/null; done
@@ -128,6 +137,13 @@ $(cat "${CDIR}/ADDENDUM.md")" \
     commits="none"
     if [ "${before}" != "${after}" ]; then
         commits=$(git log --oneline "${before}..${after}" | tr '\n' ';' | cut -c1-160)
+    fi
+    # 24CONF-P9: surface a stranded uncommitted batch in the digest itself — the generated digest
+    # is the trustworthy witness precisely because no lane narrates it, so this is where a round's
+    # own "committed the batch" claim can be checked without a separate audit pass.
+    dirty=$(git status --porcelain 2>/dev/null | wc -l | tr -d ' ')
+    if [ "${dirty}" != "0" ]; then
+        commits="${commits} [dirty:${dirty}]"
     fi
     printf '| %s | %s | %s | %s | %s |\n' "$(date +%H:%M)" "${arc:-0}" "${role}" "${rc}" "${commits}" >> "${DIGEST}"
     return "${rc}"

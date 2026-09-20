@@ -33,8 +33,23 @@ not the official Gemma 4 technical-report post-training-teacher line verbatim �
 MBOM sign-off claims it; roster only Google's official checkpoint, not a third-party HF distill.** Sighted:
 D-1, `ops/conductor/AWAITING-OPERATOR.md` (operator session, 2026-09-20). By: operator. Date: 2026-09-20.
 
+## Teacher-lineage index (`24LINEAGE-P5` item 4)
+
+A queryable column, distinct from the `ATTESTED:` marker lines above (which the census parses for
+presence/shape only, never content — see the split explained in §1). This table is the human-read
+surface: one row per model this project has SIGHTED at the teacher-lineage level, attested or excluded,
+so the reason for either outcome is checkable in one place rather than only inside prose. Editing this
+table never changes what `scripts/lineage.sh` computes — it reads only the `ATTESTED:` lines above.
+
+| model | origin | licence | teacher-lineage | sighted | status |
+|---|---|---|---|---|---|
+| `gpt-oss:20b` | OpenAI (US) | Apache-2.0 | No Chinese-origin teacher indicated in public model-card materials; OpenAI states training "informed by OpenAI's most advanced internal models, including o3 and other frontier systems." | `docs/00` §6, 2026-09-19 | **ATTESTED** |
+| `gemma4:26b` | Google (US) | Apache-2.0 (changed from Gemma 3's custom licence) | "Built from Gemini 3 research," per the documented Gemma 2/3 distilled-from-Gemini precedent; no Chinese-origin teacher indicated. **Caveat: strong indicators sighted, not the official Gemma 4 technical-report post-training-teacher line verbatim.** | D-1, `ops/conductor/AWAITING-OPERATOR.md`, 2026-09-20 | **ATTESTED (caveat carried, see row above)** |
+| `olmo3-instruct:7b` / `olmo3-think:32b` | Ai2 (US weights) | Apache-2.0 | **EXCLUDED.** Think-SFT trains on ~2.3M synthetic CoT traces taught by **QwQ-32B and DeepSeek-R1**; DPO uses ~200K Delta-Learning pairs with **Qwen3-32B** (chosen) / **Qwen3-0.6B** (rejected) as teachers. Teacher OUTPUT is the training label — the strong form of distillation `docs/00` §3 excludes. | arXiv 2604.16027 §3.1 (Ai2-adjacent), sighted D-5, `ops/conductor/AWAITING-OPERATOR.md`, 2026-09-20 | **EXCLUDED — no `ATTESTED:` row above, by design** |
+
 ## Change log
 
 | date | change | reason |
 |---|---|---|
 | 2026-09-20 | created, two rows (`gpt-oss:20b`, `gemma4:26b`) | D-10's ruled mechanism; reviewer lane, per D-10's "any conductor lane may add a row when a model is rostered or its lineage is freshly sighted" |
+| 2026-09-20 | added the "Teacher-lineage index" table (`gpt-oss:20b`, `gemma4:26b`, `olmo3-instruct:7b`/`olmo3-think:32b`) | `24LINEAGE-P5` item 4 ("MBOM gains a per-model teacher-lineage column") — a structured, queryable per-model column distinct from the prose already carried in each `ATTESTED:` row; also documents the EXCLUDED Olmo family's sighted teacher-lineage so its absence from the `ATTESTED:` rows above is auditable, not just asserted. Builder lane, delegated (`docs/00` §6, 2026-09-19). Does not touch the `ATTESTED:` marker lines the census parses. |

@@ -12,6 +12,13 @@
 # but the effect (a read failure treated as no-match) is the same defect at every site so there is no reason
 # to leave one uncovered. Verified via --apply-all this round (build/sweep-r160.out: "anchor occurs 4
 # time(s), want 3").
+#
+# RE-DERIVED again 2026-09-20 (G-LIN-i attestation arm, `24LINEAGE-P5` item 5, landed 9ff82d6ae): anchor
+# count was 4, is now 6 -- the attestation arm added two more `grep`+rc-check call sites of the identical
+# shape: the manifest's own `ATTESTED:` read (scripts/lineage.sh ~line 164) and the clean-bindings isolation
+# read (`grep -vFxf`, ~line 236). Same reasoning as the prior re-derivation: all six sites are the same
+# defect class and stay mutated together. Found live by the reviewer's routine `--apply-all` acceptance
+# sweep for G-LIN-i (build/sweep-review-round.out: "anchor occurs 6 time(s), want 4").
 set -eu
 f="scripts/lineage.sh"
 if [ ! -f "${f}" ]; then
@@ -23,7 +30,7 @@ import sys
 p = sys.argv[1]
 old = "if [ \"${rc}\" -gt 1 ]; then"
 new = "if [ \"${rc}\" -gt 99 ]; then"
-want = 4
+want = 6
 s = open(p, encoding="utf-8").read()
 n = s.count(old)
 if n != want:

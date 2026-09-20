@@ -27,6 +27,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"strconv"
+	"strings"
 	"testing"
 )
 
@@ -100,6 +101,24 @@ func TestGLin_i_Attestation(t *testing.T) {
 				t.Errorf("PREFIX CREDIT: `gpt-oss:20b`'s attestation must not silence the different tag `gpt-oss:120b`:\n%s", r.out)
 			}
 		})
+		// A LONGER attested line whose text happens to contain a SHORTER binding's name as a literal
+		// substring is the direction a `grep -Fxq` -> `grep -Fq` regression actually breaks (the lookup
+		// searches for the binding's name WITHIN each attested line, so a longer haystack line can wrongly
+		// "contain" a shorter needle even though the whole-line names differ). The sibling-tag case above
+		// tests the opposite, unreachable direction (a shorter attested line can never contain a longer
+		// binding's name as a substring) and stays green under that mutation either way -- this case is the
+		// one that must go red.
+		t.Run("longer_attested_line_does_not_credit_a_shorter_binding_it_contains", func(t *testing.T) {
+			root := newBase(t)
+			manifest(t, root, "gpt-oss:20b-preview — origin: US (OpenAI, Apache-2.0) — teacher: none — sighted: model card — by: operator — date: 2026-09-20")
+			r := probe(t, root, "provisioning/loadout2.json", "{\n  \"ollama_tag\": \"gpt-oss:20b\"\n}\n")
+			if r.code != 0 {
+				t.Fatalf("want exit 0, got %d:\n%s", r.code, r.out)
+			}
+			if !hasUnattested(r.out, "provisioning/loadout2.json") {
+				t.Errorf("PREFIX CREDIT: the longer attested line `gpt-oss:20b-preview` must not silence the shorter binding `gpt-oss:20b` it happens to contain as a substring:\n%s", r.out)
+			}
+		})
 		t.Run("count_prints_at_zero", func(t *testing.T) {
 			root := newBase(t) // newBase's own binding is olmo3:7b
 			manifest(t, root, "olmo3:7b — origin: sighted per docs/00 §6 — by: operator — date: 2026-09-20")
@@ -132,6 +151,15 @@ func TestGLin_i_Attestation(t *testing.T) {
 		baseClean(t, root)
 		manifest(t, root, "olmo3:7b — sighted — by: operator — date: 2026-09-20")
 		denyRead(t, filepath.Join(root, "ops", "conductor", "MBOM-ATTESTATION.md"), false)
-		wantCannotAnswer(t, census(t, root, nil), "an unreadable ops/conductor/MBOM-ATTESTATION.md")
+		r := census(t, root, nil)
+		wantCannotAnswer(t, r, "an unreadable ops/conductor/MBOM-ATTESTATION.md")
+		// The dedicated manifest-readability check (CONTRACT §9) must be what actually fires -- not the
+		// generic downstream `grep` rc>1 guard, which would ALSO produce CANNOT ANSWER for this same
+		// unreadable file (grep itself fails to open it) and would mask the dedicated check's removal.
+		// Message text is the only observable difference between the two routes; asserting on it is what
+		// makes this a test of the dedicated check rather than of the backstop behind it.
+		if !strings.Contains(r.out, "exists but is not readable") {
+			t.Errorf("CANNOT ANSWER fired by the generic grep-failure backstop, not the dedicated manifest-readability check (CONTRACT §9's own message is missing):\n%s", r.out)
+		}
 	})
 }

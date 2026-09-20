@@ -236,7 +236,7 @@ while IFS= read -r path; do
     ops/*/*)
         seg=${rel#ops/}
         seg=${seg%%/*}
-        case "${seg}" in *-evidence) evidence=1 ;; esac
+        case "${seg}" in *-evidence*) evidence=1 ;; esac
         ;;
     esac
 

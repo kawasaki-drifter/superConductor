@@ -30,11 +30,12 @@ cd "${self_dir}" || exit 2
 ARCS=0; PROVE_EVERY=3; AUDIT_EVERY=5; DRY=0
 CDIR="ops/conductor"
 PEND="${CDIR}/DECISIONS-PENDING.md"
-# A session that neither finishes nor writes for this long is wedged, not thinking. On 2026-09-19 an
-# arc-6 builder exited without emitting its report and the driver waited on the dead child for 30
-# minutes; the watchdog below turns that hang into a failed role, which the two-consecutive-fails halt
-# already handles. Override with CONDUCT_SESSION_TIMEOUT (seconds) for a genuinely long unit.
-SESSION_TIMEOUT="${CONDUCT_SESSION_TIMEOUT:-1200}"
+# A session is wedged only when it makes NO progress on EITHER axis — no new log output AND no CPU
+# burned by its process tree — for this long. Log-growth alone was the signal on 2026-09-19 and it
+# false-killed 5 of 6 reviewers whose mutant sweeps churn silently for ~an hour through go-test
+# children; the tree-CPU axis below fixes that. The timeout is only the backstop for a genuinely dead
+# or deadlocked session; override with CONDUCT_SESSION_TIMEOUT (seconds) for an exceptional unit.
+SESSION_TIMEOUT="${CONDUCT_SESSION_TIMEOUT:-2400}"
 
 while [ $# -gt 0 ]; do
     case "$1" in
@@ -56,6 +57,28 @@ mkdir -p "${CDIR}/logs" "${CDIR}/prepared-diffs"
 DIGEST="${CDIR}/DIGEST-$(date +%Y%m%d).md"
 [ -f "${DIGEST}" ] || printf '# Conductor digest — %s\n\n| time | arc | role | exit | new commits |\n|---|---|---|---|---|\n' "$(date +%F)" > "${DIGEST}"
 
+# tree_pids <pid>: the pid and every descendant, one per line. A reviewer's real work happens in its
+# go-test grandchildren, so liveness must be judged over the whole tree, not the claude parent alone.
+tree_pids() {
+    printf '%s\n' "$1"
+    for _c in $(pgrep -P "$1" 2>/dev/null); do tree_pids "${_c}"; done
+}
+
+# tree_cpu <pid>: whole-tree accumulated CPU seconds (integer). A silent mutant sweep still burns CPU
+# through its children; this is the axis log-growth cannot see. Handles ps time formats MM:SS(.ss),
+# HH:MM:SS and DD-HH:MM:SS.
+tree_cpu() {
+    _pids=$(tree_pids "$1" 2>/dev/null | sort -u | tr '\n' ' ')
+    [ -z "${_pids}" ] && { printf '0'; return; }
+    ps -o time= -p ${_pids} 2>/dev/null | awk '
+        { t=$1; d=0
+          if (split(t,a,"-")==2) { d=a[1]; t=a[2] }
+          n=split(t,c,":")
+          if (n==3) s=c[1]*3600+c[2]*60+c[3]; else if (n==2) s=c[1]*60+c[2]; else s=c[1]
+          total += d*86400 + s }
+        END { printf "%d", total+0 }'
+}
+
 # spawn <role> <prompt-file>: one fresh headless session. The prompt is the role file plus the
 # addendum; the session orients itself from the tree exactly as the attended method always did.
 spawn() {
@@ -75,21 +98,23 @@ spawn() {
 $(cat "${CDIR}/ADDENDUM.md")" \
         --permission-mode acceptEdits --output-format text > "${log}" 2>&1 &
     cpid=$!
-    waited=0; lastsize=-1; timedout=0
+    waited=0; lastsize=-1; lastcpu=-1; timedout=0
     while kill -0 "${cpid}" 2>/dev/null; do
         sleep 15
         waited=$((waited + 15))
         size=$(wc -c < "${log}" 2>/dev/null | tr -d ' ')
-        if [ "${size}" != "${lastsize}" ]; then
-            lastsize="${size}"; waited=0        # progress resets the clock
+        cpu=$(tree_cpu "${cpid}")
+        # Progress on EITHER axis resets the clock: new log output, OR more than 2 CPU-seconds burned
+        # by the tree since last sample (a live sweep burns far more; an idle-wedged tree burns none).
+        if [ "${size}" != "${lastsize}" ] || [ "${cpu}" -gt "$((lastcpu + 2))" ]; then
+            lastsize="${size}"; lastcpu="${cpu}"; waited=0
         fi
         if [ "${waited}" -ge "${SESSION_TIMEOUT}" ]; then
             timedout=1
-            pkill -TERM -P "${cpid}" 2>/dev/null
-            kill -TERM "${cpid}" 2>/dev/null
+            _victims=$(tree_pids "${cpid}" | sort -u)
+            for _p in ${_victims}; do kill -TERM "${_p}" 2>/dev/null; done
             sleep 3
-            pkill -KILL -P "${cpid}" 2>/dev/null
-            kill -KILL "${cpid}" 2>/dev/null
+            for _p in ${_victims}; do kill -KILL "${_p}" 2>/dev/null; done
             break
         fi
     done
@@ -97,7 +122,7 @@ $(cat "${CDIR}/ADDENDUM.md")" \
     rc=$?
     if [ "${timedout}" -eq 1 ]; then
         rc=124
-        printf '\n[CONDUCT: session killed — no exit and no output for %ss; treated as failed role]\n' "${SESSION_TIMEOUT}" >> "${log}"
+        printf '\n[CONDUCT: session killed — no log output AND no CPU in its process tree for %ss; treated as failed role]\n' "${SESSION_TIMEOUT}" >> "${log}"
     fi
     after=$(git rev-parse HEAD)
     commits="none"

@@ -408,6 +408,9 @@ END {
     for (k = 1; k <= nout; k++) print OUT[k]
 
     # The exemptions are PRINTED. An exemption nobody sees is the thing this whole unit was filed about.
+    for (id in knownseen) {
+        print "KNOWN " id " " knowncount[id] " site(s), first at " knownseen[id] " — declared unrouted by the exam control (gates/D0 G0.9), not by this census"
+    }
     if (nknown > 0) {
         print "CENSUS: known-unrouted=" nknown " id(s) over " nknownsites " site(s), sourced from gates/D0/g09_finding_routing_test.go and exempt there; this census keeps no list of its own"
     }

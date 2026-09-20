@@ -3,6 +3,68 @@
 Every ruling here is **delegated** — made by a fresh adjudicator context against the frozen docs, never
 presented as operator-reviewed. Any ruling reopens at operator word. Newest first.
 
+### D-10 — `24LINEAGE-P1` item 5's attestation mechanism: what shape closes the census's property-vs-proxy gap? — RULED 2026-09-20 (delegated)
+
+**Verdict: RULE — option (1), the proposer's recommendation, adopted with one naming refinement.** A new
+lane-writable, plain-text attestation manifest, one row per rostered model (name, backbone origin,
+distillation teacher(s), sighted source citation, sighted-by, date). `scripts/lineage.sh --check` gains a
+mechanical arm: every distinct model-name binding the existing walk already finds must have a matching
+manifest row, or the census reports it `un-attested` — a new, visible class, never a silent pass. The
+manifest is the ledger a future signed MBOM would read FROM; it is not, and must not be presented as, the
+sign-off itself (reserved-set item 6, untouched by this ruling).
+
+**Refinement on the proposer's naming:** file it as `ops/conductor/MBOM-ATTESTATION.md`, not `MBOM.md` at
+the repo root or under `docs/`. Reasons: (a) it sits alongside the other lane-shared conductor ledgers
+(`DECISIONS-LOG.md`, `AWAITING-OPERATOR.md`, `OPEN-FINDINGS.md`) rather than inventing a new top-level
+convention; (b) `MBOM.md` unqualified reads, to a future auditor or a buyer's own diligence pass, as if it
+already WERE the deliverable the reserved word "MBOM" names in `docs/00` §6 and `ADDENDUM` §2 — exactly the
+laundering-by-naming this project's own catalogue warns against (`docs/04` #7, "bound to a name, not the
+artifact"). The file's own header must carry a standing banner: *"ATTESTATION LEDGER — feeds a future signed
+MBOM; is NOT the sign-off. Sign-off is a reserved operator act (ADDENDUM §2 item 6)."* This is a shape
+refinement of option 1, not a different option, and does not require re-filing.
+
+**Grounds:** this is a build-phase judgement about census/attestation mechanism design — the same class
+ADDENDUM §1 exists for — not a relaxation of any `docs/00` §3 invariant (the full-lineage rule's TEXT is
+unchanged; this only shapes how the census OBSERVES compliance with it) and not the MBOM sign-off itself
+(item 6): the proposer's own fork — attestation ledger vs. signed deliverable — is real and holds under
+`guard-paths.sh`'s CONSTITUTION set (`docs/00-product.md`, `02-deliverables.md`, `03-method.md`,
+`04-antipatterns.md` exactly; neither `MBOM-ATTESTATION.md` nor any `ops/conductor/*.md` is in it, so no
+lane is mechanically blocked from writing it, and it needs no prepared-diff/operator-apply cycle). It also
+follows `docs/00` §6's own 2026-09-20 D-5 row, which already anticipated this exact mechanism ("expect an
+MBOM teacher-lineage column") as the consequence of ruling the full-lineage rule BROAD — this ruling supplies
+the shape, not a new substantive claim.
+
+**Considered against adopting (1), beyond what the proposer already weighed:**
+1. *(Proposer's own, re-affirmed)* a lane-writable manifest is one more file a lane could populate
+   dishonestly. Mitigated the same way `PROSPECTIVE:` citations are (`gates/citation-routing`): the census
+   checks a row EXISTS and is SHAPED correctly, never that its content is true — content stays a human read,
+   same split already trusted elsewhere in this project.
+2. *(This adjudicator's addition)* naming risk, addressed above by relocating the file and mandating the
+   banner rather than by rejecting the option — the underlying shape is still sound and still the cheapest
+   correct mechanism among the four offered.
+3. Option 2 (reviewer-owned, under `gates/`) was rejected for gating ordinary rostering work on a review
+   round even when the operator has already sighted the lineage (D-1's gemma4:26b is exactly this case:
+   sighted 2026-09-20, would otherwise wait on a reviewer round to be recorded). Option 3 (inside `docs/00`
+   §3 itself) is mechanically denied to every conductor role and does not scale to one row per rostered
+   model without a prepared-diff cycle per model. Option 4 (inline citation at each binding site) repeats a
+   shape this project's own `gates/citation-routing/CONTRACT.md` §3 already named and rejected for a sibling
+   problem (`PROSPECTIVE-CITATIONS.md`) — an N-sites-per-model index that can drift from the thing it
+   indexes. Neither alternative is adopted.
+
+**Binds:** any conductor lane may add a row when a model is rostered or its lineage is freshly sighted
+(builder, reviewer, or this adjudicator recording an operator-sighted fact such as D-1's gemma4:26b or D-5's
+Olmo finding) — this file is not under `gates/**`, so the builder/prover dual-hand restriction does not
+apply to it. The **reviewer** lane owns the mechanical side: author the `un-attested` census arm in
+`scripts/lineage.sh` plus its gate in `gates/lineage-census/` with a recorded mutant proving it fires (a
+manifest row deleted or a resident model-name binding with no matching row must go RED), per `docs/03` §3 —
+this is new gated surface, not exempt from the mutant rule. Populate the manifest's first rows from what is
+already sighted in the tree: `gpt-oss:20b` (clean, `docs/00` §6 2026-09-20 row), the Olmo family (excluded,
+same row), `gemma4:26b` (clean per D-1's sighting, `AWAITING-OPERATOR.md`). `24LINEAGE-P1`'s OPEN-FINDINGS
+row is updated by this ruling (below) since its own item asked exactly this question; `24LINEAGE-P5` item 5
+is unchanged in substance, now pointing at a ruled mechanism instead of an open one.
+
+**Delegated; reopens at operator word.**
+
 ### D-9 — the commit-time tripwire hook hard-blocks the reviewer's own gate-precedes-fix protocol — RULED 2026-09-20 (delegated)
 
 **Verdict: RULE — option (1), the proposer's recommendation, adopted as written.** For any new gate added

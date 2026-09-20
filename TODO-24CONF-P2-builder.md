@@ -61,3 +61,56 @@ as out of this arm's scope is handled for free by reading the index rather than 
 is nothing left over to flag.
 
 **Files touched:** `scripts/citations.sh` only. `gates/` untouched.
+
+---
+
+## Round 2 (green `G-CIT-l`, `24CONF-P11`) — builder, delegated, 2026-09-20
+
+**Starting state:** `REVIEW-r167`'s handoff: `G-CIT-l` authored gate-first at `aef8f2c1c`
+(`gates/citation-routing/g_cit_citation_routing_test.go`, `TestGCITl_TheCitingWalkMustTrackTheIndexNotTheDisk`,
+already committed, RED). `G-CIT-k` (Round 1 above) made the census's LEDGER read git-aware; `24CONF-P11`
+(prover pass 181) measured the CITING walk — the `find "${root}" ...` three lines later in
+`scripts/citations.sh` that discovers which files to scan — is still plain disk with zero git-awareness.
+Three fixtured subtests: committed+clean (control, must keep working), untracked-only (direction A, false
+positive, MED, measured live), staged-then-disk-reverted (direction B, false negative, HIGH, the one this
+census exists to prevent).
+
+**Built:** same fallback shape as `G-CIT-k`'s own fix. When `${root}` is a git working tree, the candidate
+file list is `git -C "${root}" ls-files` (tracked + staged paths only — direction A's fix for free, since
+an untracked file never appears there) filtered through the same extension/exclusion predicates the old
+`find` used (walked extensions, `AUDIT-*`/`OPEN-FINDINGS*` exclusion, `.git`/`node_modules`/`.build`
+pruning), then each surviving candidate's CONTENT is read out of the INDEX (`git show :<path>`) into a
+scratch snapshot tree (`citations_snapdir`, cleaned up by the existing `EXIT INT TERM` trap alongside
+`citations_tmpdir`) that mirrors the same relative layout — so a working-tree edit never re-staged
+(direction B) is invisible to the scan and the staged content is what actually gets read. The final
+`find`/`awk` pipeline then walks the snapshot dir (`walk_root`) instead of `${root}` directly when git is
+present; `-v root="${walk_root}"` (only used by `awk` for `rel = substr(path, rootcut)`) changes
+accordingly, while `-v control=` stays pointed at the real `${root}/gates/D0/g09_finding_routing_test.go`
+(unaffected — that file is read directly regardless, not part of the citing walk's property). Falls back
+to the original plain `find "${root}" ...` unchanged when `${root}` is not a git work tree (every other
+arm's fixture).
+
+**Verified:**
+```
+go test -tags gate -run TestGCITl -v ./gates/citation-routing/...        → 3/3 subtests PASS
+go test -tags gate -count=1 ./gates/citation-routing/... -v              → 12/12 top-level tests green (a-l), zero regressions
+sh scripts/citations.sh --check                                          → violations=0 (real repo, cited=347 resolving=342 known-unrouted=5)
+sh scripts/lineage.sh --check                                            → violations=0
+CGO_ENABLED=1 go test -tags gate -count=1 -run TestG09 ./gates/D0/       → ok
+CGO_ENABLED=1 go build ./...                                             → clean
+go vet -tags gate ./gates/citation-routing/...                           → clean
+just tripwire                                                            → deterministic subset GREEN
+```
+
+**Not built — reviewer/gates territory:** `G-CIT-l`'s own CONTRACT §5 mutant (S5 item 10, recorded
+owed-once-the-fix-exists, same discipline as `G-CIT-k`'s item 9). Did not touch `gates/`.
+
+**No HOLES filed this round** — the fixtures measure exactly what `24CONF-P11` named, and the fix covers
+both directions the finding's own text distinguished (direction A via `git ls-files` naturally excluding
+untracked paths, direction B via reading index content instead of disk). One thing worth a future
+reviewer's eye, not a hole in this fix: the git-aware walk now does one `git show` subprocess per
+candidate file (real-tree count: a few hundred), which is measurably slower than a single `find` — not
+observed to matter at this repo's size (whole `--check` still sub-second) but would be the first thing to
+revisit if the walked tree grows an order of magnitude.
+
+**Files touched:** `scripts/citations.sh` only. `gates/` untouched.

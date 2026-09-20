@@ -87,14 +87,20 @@ root=$(CDPATH= cd -- "${root}" && pwd)
 ledger_src="${root}/OPEN-FINDINGS.md"
 ledgerarchive_src="${root}/OPEN-FINDINGS-ARCHIVE.md"
 citations_tmpdir=""
+citations_snapdir=""
 cleanup_citations_tmpdir() {
     if [ -n "${citations_tmpdir}" ]; then
         rm -rf "${citations_tmpdir}"
     fi
+    if [ -n "${citations_snapdir}" ]; then
+        rm -rf "${citations_snapdir}"
+    fi
 }
 trap cleanup_citations_tmpdir EXIT INT TERM
 
+is_git_worktree=0
 if git -C "${root}" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+    is_git_worktree=1
     citations_tmpdir=$(mktemp -d 2>/dev/null) || cannot "could not create a scratch directory for the commit-time ledger read"
     if git -C "${root}" show ":OPEN-FINDINGS.md" >"${citations_tmpdir}/OPEN-FINDINGS.md" 2>/dev/null; then
         ledger_src="${citations_tmpdir}/OPEN-FINDINGS.md"
@@ -115,16 +121,58 @@ fi
 LC_ALL=C
 export LC_ALL
 
-find "${root}" \
-    \( -name .git -o -name node_modules -o -name .build \) -prune -o \
-    -type f \
-    \( -name '*.md' -o -name '*.go' -o -name '*.sh' -o -name '*.json' -o -name '*.txt' \
-    -o -name '*.yaml' -o -name '*.yml' -o -name '*.swift' -o -name '*.gate' -o -name '*.plist' \
-    -o -name justfile \) \
-    ! -name 'AUDIT-*' ! -name 'OPEN-FINDINGS.md' ! -name 'OPEN-FINDINGS-ARCHIVE.md' \
-    -print |
+# THE COMMIT-TIME CITING WALK (`G-CIT-l`, `24CONF-P11`). Same property as the ledger read above, applied
+# to the OTHER half of the census: the files scanned FOR citations must be the ones a `git commit` landing
+# right now would actually contain, not whatever happens to be on disk. When `${root}` is a git working
+# tree, the candidate set is `git ls-files` (tracked + staged paths only — an untracked scratch file never
+# appears there, which is direction A's fix for free) and each candidate's CONTENT is read out of the
+# INDEX (`git show :<path>`, i.e. what `git commit` would produce) into a scratch snapshot tree mirroring
+# the same relative layout — so a working-tree edit that was never re-staged (direction B) is invisible to
+# the scan and the staged content is what gets read. Falls back to the plain disk `find`, unchanged from
+# before this arm, when `${root}` is not a git work tree (every constructed fixture in every other arm).
+walk_root="${root}"
+
+if [ "${is_git_worktree}" = "1" ]; then
+    citations_snapdir=$(mktemp -d 2>/dev/null) || cannot "could not create a scratch directory for the commit-time citing-walk snapshot"
+    git -C "${root}" ls-files | while IFS= read -r relpath; do
+        case "${relpath}" in
+        .git/* | */.git/* | node_modules/* | */node_modules/* | .build/* | */.build/*)
+            continue
+            ;;
+        esac
+        base=$(basename -- "${relpath}")
+        case "${base}" in
+        AUDIT-* | OPEN-FINDINGS.md | OPEN-FINDINGS-ARCHIVE.md)
+            continue
+            ;;
+        esac
+        case "${base}" in
+        *.md | *.go | *.sh | *.json | *.txt | *.yaml | *.yml | *.swift | *.gate | *.plist | justfile) ;;
+        *)
+            continue
+            ;;
+        esac
+        destfile="${citations_snapdir}/${relpath}"
+        mkdir -p "$(dirname -- "${destfile}")" 2>/dev/null
+        git -C "${root}" show ":${relpath}" >"${destfile}" 2>/dev/null
+    done
+    walk_root="${citations_snapdir}"
+fi
+
+if [ "${is_git_worktree}" = "1" ]; then
+    find "${walk_root}" -type f -print
+else
+    find "${walk_root}" \
+        \( -name .git -o -name node_modules -o -name .build \) -prune -o \
+        -type f \
+        \( -name '*.md' -o -name '*.go' -o -name '*.sh' -o -name '*.json' -o -name '*.txt' \
+        -o -name '*.yaml' -o -name '*.yml' -o -name '*.swift' -o -name '*.gate' -o -name '*.plist' \
+        -o -name justfile \) \
+        ! -name 'AUDIT-*' ! -name 'OPEN-FINDINGS.md' ! -name 'OPEN-FINDINGS-ARCHIVE.md' \
+        -print
+fi |
     awk \
-        -v root="${root}" \
+        -v root="${walk_root}" \
         -v ledger="${ledger_src}" \
         -v ledgerarchive="${ledgerarchive_src}" \
         -v control="${root}/gates/D0/g09_finding_routing_test.go" '

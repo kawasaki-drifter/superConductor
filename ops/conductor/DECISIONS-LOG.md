@@ -3,6 +3,77 @@
 Every ruling here is **delegated** — made by a fresh adjudicator context against the frozen docs, never
 presented as operator-reviewed. Any ruling reopens at operator word. Newest first.
 
+### D-9 — the commit-time tripwire hook hard-blocks the reviewer's own gate-precedes-fix protocol — RULED 2026-09-20 (delegated)
+
+**Verdict: RULE — option (1), the proposer's recommendation, adopted as written.** For any new gate added
+to a unit already enrolled in `just tripwire`'s membership sweep, the reviewer authors and verifies the
+gate RED against the live implementation **locally, uncommitted** — recording the measurement (command +
+timestamp) in the round's own `REVIEW-*.md` as the authorship-order evidence — then hands off; builder
+builds the fix; reviewer writes and verifies the mutant; **gate, fix, and mutant land together**, no
+commit boundary in between at which `just tripwire` is left red. `guard-commit.sh`'s zero-tolerance
+semantics are unchanged.
+
+**Grounds:** `docs/03` §3's load-bearing property is that *"a gate written first cannot be shaped around
+the implementation"* — an **authorship-order** property (don't read the fix before writing the exam), not
+a git-commit-history property. It is preserved by verifying the gate against the live binary before any
+fix code exists and recording that fact, exactly as `REVIEW-r161-*.md` already did for `G-LIN-a4`
+("measured against the real `scripts/lineage.sh`'s live pattern text before this file was written") — the
+audit trail moves from git blame to the review record, which `docs/03` §6 already treats as a legitimate
+channel ("progress accumulating in files **and git**"). Separately, this session's own ADDENDUM §3 — which
+every conductor role, including this one, operates under — states plainly: *"a red is a hard stop with a
+named remediation, **same as ever**."* That is not incidental phrasing to route around; it is the current
+design working as intended, and options (2)/(3) both weaken it.
+
+**Considered against adopting (1), stated per the role's own requirement:**
+1. This deviates from the literal wording of `docs/03` §6's loop diagram (*"gates/<UNIT>/ ... committed
+   FIRST"*) — but that diagram describes the original two-role attended loop, written before
+   `guard-commit.sh` existed (the hook "postdat[es] r158/r159" per `REVIEW-r161`). Read literally as
+   absolute, it would make the mutant rule unsatisfiable for any INCREMENTAL gate added to an
+   already-tripwired unit — a real narrowing of the original shape, not a contradiction of the property it
+   actually protects.
+2. Batching gate+fix+mutant into one commit loses the a2/a3 precedent's three discrete, individually
+   legible git commits. Weighed: the review markdown now carries the same evidence, and this cost is paid
+   once per finding, not structurally.
+3. Ruling this narrows how `docs/03` §6 applies post-hook without editing `docs/03` itself, which could
+   read as overreach. Weighed: it doesn't relax the invariant `docs/03` actually states (the temporal
+   authorship freeze); it resolves a collision between two build-phase mechanisms, neither a §3 invariant
+   nor constitution text — the exact class of question `ADDENDUM` §1 exists for, and the same shape as the
+   `D-6` precedent (a build-phase judgement about gate/hook design scope, ruled directly rather than
+   parked).
+
+**Why not (2) or (3):** Option (2) — a declared pending-gate exemption — is `docs/04`'s antipattern #4
+wearing a hook's clothes: a flag whose whole content is *"this red doesn't count because it's pending"* is
+the self-assessment the catalogue exists to forbid, and a name-keyed carve-out in the one mechanism
+`docs/00` §6 calls "structure, not discipline" is exactly how `gate/`-singular got past a weaker version of
+this same rail (`docs/04` §3, #10). `D-3`'s own exemption (`ops/*-evidence/`) only survived scrutiny after
+being narrowed to an exact path-segment match plus an observed-effect mutant proving nothing else rides
+in — a "my own red is pending, trust me" exemption has no equivalent observable effect to gate. Option (3)
+— `CONDUCTOR_OVERRIDE=1` per instance — is already textually spoken for: `guard-commit.sh`'s own comment
+names it *"the operator's own interactive bypass"*, and `ADDENDUM` §3 lists exactly this class of override
+among what's "denied outright" to lanes. Routinizing it for lane use would need a ruling to *reassign*
+ownership of an existing rail, which is a heavier and less-grounded move than adopting (1).
+
+**Binds:** reviewer lane — the sequence above for any gate added to an already-tripwired unit (a unit's
+very first gate suite, pre-enrollment, keeps `docs/03` §6's original committed-first shape unchanged, since
+no tripwire membership exists yet to block on). Builder lane — `G-LIN-a4`'s `ALLOW_SHORT` widening for the
+eight ring-compounds (`ops/conductor/DECISIONS-PENDING.md`'s prior D-9 filing, `24LINEAGE-P4`) is now
+unblocked under this shape: rename `gates/lineage-census/g_lin_a4_ring_allowlist_gap_test.go.pending-D-9`
+back to `.go`, build the fix, land gate+fix+mutant together. Housekeeping, both lanes: the working tree
+carries a stale index entry — `g_lin_a4_ring_allowlist_gap_test.go` staged as a new file while absent from
+the working tree (`git status` shows it `AD`) — residue from before this ruling; `git restore --staged`
+it before the next commit, since committing it as-is would recreate the standalone-red-commit exactly this
+ruling forecloses. `24LINEAGE-P4`'s `OPEN-FINDINGS` row is unchanged by this ruling (it rules the workflow
+question, not the finding's substance or severity).
+
+**Note on the re-filing history:** the builder's re-filed entry flagged that the D-9 text had twice
+vanished from `DECISIONS-PENDING.md` mid-session and asked whoever adjudicates to check for concurrent
+clobbering. Checked: the file is committed at `fddd7c75c` with D-9 intact and `git log` shows a clean,
+single-parent history for it — no evidence of concurrent-session clobbering at HEAD. The likelier
+explanation, unverified, is a prior session's edit going uncommitted before a later session read a stale
+working-tree copy; not re-investigated further since the entry is stable now and the substance is ruled.
+
+**Delegated; reopens at operator word.**
+
 ### D-8 — should `scripts/lineage.sh`'s SHORT tier move from per-tag enumeration to a grammar anchor? — RULED 2026-09-19 (delegated)
 
 **Verdict: RULE — option (2), narrowed.** Move the SHORT tier off pure per-tag enumeration onto a

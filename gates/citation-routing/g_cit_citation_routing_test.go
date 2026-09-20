@@ -853,3 +853,123 @@ func TestGCITj_TheLedgerFileSetIsClosed(t *testing.T) {
 		}
 	})
 }
+
+// ---------------------------------------------------------------------------------------------------
+// G-CIT-k — THE COMMIT-TIME VERDICT MUST TRACK WHAT WILL BE COMMITTED, NOT WHATEVER SITS ON DISK.
+// Added post-acceptance (this round) — a WEAKER provenance than the eight arms authored against no
+// implementation, same disclosure `G-CIT-i`/`G-CIT-j` carry. `OPEN-FINDINGS` `24CONF-P2` (REVIEWER half).
+//
+// MEASURED ON THE REAL REPO, NOT RECONSTRUCTED (`24CONF-P2`, conformance audit 2026-09-19): `git show
+// HEAD:OPEN-FINDINGS.md` held zero rows for two ids that five COMMITTED files already cited — the rows
+// existed only as UNCOMMITTED edits sitting on disk in the same working tree. `violations=0` was true of
+// the tree at that instant and, by construction, FALSE of a clean checkout of the very commit the census
+// had just waved through. `just tripwire`'s citations step (CONTRACT.md §3 "Seam") runs `scripts/
+// citations.sh --check` with no `--root` override, which defaults to the live repo root and walks it with
+// `find` — plain disk content, no notion of HEAD, the index, or what a `git commit` about to land will
+// actually contain.
+//
+// WHY THIS IS THE SAME LAW AS G-CIT-c, ONE LAYER UP. G-CIT-c refuses a declaration that coexists with a
+// row — a citation may not be legitimised by a fact that is true NOW but was not true when the citer
+// wrote it. This arm is the time axis run the other way: the commit-time GATE (the census as the
+// tripwire's pre-commit check) may not certify a citation using a fact that is true on disk NOW but will
+// not be true of the commit it is gating — an uncommitted, unstaged edit to a tracked file that happens to
+// sit in the same working tree. Both are the same failure — a verdict resting on state outside the thing
+// actually being judged — observed at the two different boundaries this unit's contract already recognises
+// (the citation SITE, and now the citation TIME).
+//
+// NOT MANDATING A MECHANISM, same discipline as `G-CIT-j`'s change-log entry. The fix could live inside
+// `scripts/citations.sh` itself (a mode that reads `git show :<path>` / `git show HEAD:<path>` for tracked
+// files instead of the filesystem) or in whatever invokes it at commit time (snapshot the about-to-land
+// tree — e.g. `git archive` over the index — into a scratch root and point `SC_CITATIONS_ROOT` there,
+// the seam `G-CIT-h` already gates). This arm drives the real census the same way the commit-time path
+// does today (`--check --root <dir>`, no special flag) over a constructed GIT repository and checks the
+// OUTCOME: a citation that resolves only via a disk edit no `git add` has ever seen must not be treated as
+// resolved. It is RED at HEAD for the plainest possible reason — the script has no git-awareness of any
+// kind yet, not because a chosen mechanism has a bug.
+//
+// SCOPE, STATED SO THE NEXT ROUND DOES NOT OVER-READ THIS ARM: it fixtures the simplest form of the real
+// defect (a tracked, HEAD-committed file, edited on disk, never staged) because that is exactly what
+// `24CONF-P2` measured. A row added via `git add` but not yet committed (staged, not landed) is a related
+// but distinct state this arm does not exercise — left for a follow-on subtest if the eventual fix does
+// not already cover it for free, the same forward-looking note `G-CIT-j`'s CONTRACT entry left for its own
+// boundary.
+// ---------------------------------------------------------------------------------------------------
+
+// gitCommitAll runs `git init` + a single commit of everything currently written under root, so the
+// fixture has a HEAD that is independent of whatever gets edited on disk afterward. Errors fail the test
+// immediately — a fixture that cannot establish its own baseline proves nothing about the arm.
+func gitCommitAll(t *testing.T, root, msg string) {
+	t.Helper()
+	run := func(args ...string) {
+		t.Helper()
+		cmd := exec.Command("git", args...)
+		cmd.Dir = root
+		cmd.Env = append(os.Environ(),
+			"GIT_AUTHOR_NAME=fixture", "GIT_AUTHOR_EMAIL=fixture@fixture",
+			"GIT_COMMITTER_NAME=fixture", "GIT_COMMITTER_EMAIL=fixture@fixture")
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("G-CIT-k FAILED: building the git fixture, `git %v`: %v\n%s", args, err, out)
+		}
+	}
+	run("init", "-q", "-b", "main")
+	run("add", "-A")
+	run("commit", "-q", "-m", msg)
+}
+
+func TestGCITk_TheCommitTimeVerdictIgnoresUncommittedDiskState(t *testing.T) {
+	g := ghostID(100)
+	resolved := ghostID(101)
+
+	f := newFixture(t)
+	f.give(resolved) // a control: a row that IS part of HEAD, so this arm is not "everything reds"
+	f.add("REPORT-unit-builder.md", "a line of ordinary prose\n"+
+		"an undeclared citation of `"+g+"`, with no row anywhere yet — `"+resolved+"` also cited, and has a row\n")
+	root := f.write()
+
+	gitCommitAll(t, root, "baseline: `"+g+"` has no row, `"+resolved+"` does")
+
+	// Ground truth for what a `git commit` landing right now would actually contain — computed
+	// independently of the census, from git itself, not assumed.
+	show := exec.Command("git", "show", "HEAD:OPEN-FINDINGS.md")
+	show.Dir = root
+	committedLedger, err := show.CombinedOutput()
+	if err != nil {
+		t.Fatalf("G-CIT-k FAILED: could not read the fixture's own HEAD: %v\n%s", err, committedLedger)
+	}
+	if strings.Contains(string(committedLedger), g) {
+		t.Fatalf("G-CIT-k FAILED: the fixture's own baseline commit already carries a row for `%s` — "+
+			"the arm's premise (no row is committed yet) does not hold. Fixture bug, not a finding.", g)
+	}
+
+	// Now dirty the working tree exactly the way `24CONF-P2` measured it: a TRACKED file (OPEN-FINDINGS.md,
+	// already in HEAD) gets a new row for `g`, on disk only — never `git add`ed, never committed.
+	ledgerPath := filepath.Join(root, "OPEN-FINDINGS.md")
+	disk, err := os.ReadFile(ledgerPath)
+	if err != nil {
+		t.Fatalf("G-CIT-k FAILED: reading the fixture ledger back: %v", err)
+	}
+	dirty := string(disk) + fmt.Sprintf("| %s | MED | `unit` | a row that exists on disk and NOWHERE in git history | OPEN |\n", g)
+	if err := os.WriteFile(ledgerPath, []byte(dirty), 0o644); err != nil {
+		t.Fatalf("G-CIT-k FAILED: dirtying the fixture ledger: %v", err)
+	}
+
+	code, out := runCensus(t, root)
+
+	mustExit(t, code, 1, out,
+		"THE MEASURED DEFECT, REPRODUCED. `git show HEAD:OPEN-FINDINGS.md` — checked above, independently of\n"+
+			"the census — carries no row for the cited id. A `git commit` landing right now (nothing was staged\n"+
+			"for this edit) would produce a checkout with the SAME citation still UNROUTED. The census answered\n"+
+			"for the disk it happened to be pointed at, not for the commit its exit code is gating — exactly\n"+
+			"`24CONF-P2`'s measured gap: `violations=0` true of the tree at that instant, false of a clean\n"+
+			"checkout of the commit it had just certified.")
+	mustHave(t, out, violation{"UNROUTED", g, "REPORT-unit-builder.md", 2},
+		"the citation of the not-yet-committed id must still be reported — the commit-time check exists to\n"+
+			"catch exactly this, and a census that goes quiet here is worse than one that never ran.")
+	for _, v := range parseViolations(out) {
+		if v.id == resolved {
+			t.Fatalf("G-CIT-k FAILED: the control id `%s`, which HAS a committed row, is reported as `%s`.\n"+
+				"This arm is not licensed to fail everything — only the id whose only row is uncommitted disk\n"+
+				"state.\n\ncensus output:\n%s", resolved, v.class, out)
+		}
+	}
+}

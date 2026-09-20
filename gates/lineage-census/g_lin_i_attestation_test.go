@@ -57,6 +57,14 @@ func manifest(t *testing.T, root string, lines ...string) {
 	write(t, root, "ops/conductor/MBOM-ATTESTATION.md", body)
 }
 
+// manifestRaw writes the manifest's exact literal body -- unlike manifest(), it does not prepend
+// "ATTESTED: " to each line, so a caller can construct a marker wrapped in surrounding syntax (a table
+// cell, a bullet, backticks) to prove CONTRACT §9's strict `^ATTESTED:` anchoring is enforced, not accidental.
+func manifestRaw(t *testing.T, root, body string) {
+	t.Helper()
+	write(t, root, "ops/conductor/MBOM-ATTESTATION.md", body)
+}
+
 func TestGLin_i_Attestation(t *testing.T) {
 	// G-LIN-i.1 — a clean binding with NO manifest anywhere is un-attested: the honest default, exit 0
 	// (not a lineage violation), not CANNOT ANSWER (absence of a ledger is a fact, not an unreadable file).
@@ -141,6 +149,42 @@ func TestGLin_i_Attestation(t *testing.T) {
 		wantCaught(t, r, "provisioning/hostile.json")
 		if hasUnattested(r.out, "provisioning/hostile.json") {
 			t.Errorf("DOUBLE-COUNTED: an excluded binding is already a BOUND-JSON violation and must not also print UNATTESTED-JSON:\n%s", r.out)
+		}
+	})
+
+	// G-LIN-i.3b (`24LINEAGE-P6`, prover pass 182) — the marker must be the first token on its own line;
+	// wrapping it in any surrounding markdown syntax is NOT recognized, same as no marker at all. CONTRACT
+	// §9 used to promise the opposite ("regardless of ... surrounding markdown table syntax"), which the
+	// shipped `grep -Ei '^ATTESTED:[[:space:]]'` never implemented -- no fixture in this unit's history
+	// exercised a wrapped marker (manifest()/manifestRaw() before this only ever emit the bare form), and
+	// the two already-committed real MBOM-ATTESTATION.md rows were themselves written backtick-wrapped and
+	// silently stopped attesting anything until the builder caught it as a side effect of an unrelated fix.
+	// The CONTRACT text is now corrected to match the code; these cases prove the strict reading is
+	// enforced, not merely undocumented.
+	t.Run("wrapped_marker_is_not_recognized", func(t *testing.T) {
+		const body = "# MBOM-ATTESTATION — feeds a future signed MBOM; is NOT the sign-off.\n\n"
+		cases := []struct {
+			name string
+			line string
+		}{
+			{"backtick_wrapped", "`ATTESTED: gpt-oss:20b` — origin: US (OpenAI, Apache-2.0)"},
+			{"table_cell", "| ATTESTED: gpt-oss:20b | origin: US (OpenAI, Apache-2.0) |"},
+			{"bullet", "- ATTESTED: gpt-oss:20b — origin: US (OpenAI, Apache-2.0)"},
+			{"blockquote", "> ATTESTED: gpt-oss:20b — origin: US (OpenAI, Apache-2.0)"},
+			{"leading_whitespace", "  ATTESTED: gpt-oss:20b — origin: US (OpenAI, Apache-2.0)"},
+		}
+		for _, c := range cases {
+			t.Run(c.name, func(t *testing.T) {
+				root := newBase(t)
+				manifestRaw(t, root, body+c.line+"\n")
+				r := probe(t, root, "provisioning/loadout2.json", "{\n  \"ollama_tag\": \"gpt-oss:20b\"\n}\n")
+				if r.code != 0 {
+					t.Fatalf("want exit 0, got %d:\n%s", r.code, r.out)
+				}
+				if !hasUnattested(r.out, "provisioning/loadout2.json") {
+					t.Errorf("SILENTLY ACCEPTED WRAPPING: a manifest row of %q must not attest `gpt-oss:20b` -- the marker must be the first token on its own line:\n%s", c.line, r.out)
+				}
+			})
 		}
 	})
 

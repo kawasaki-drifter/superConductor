@@ -5433,3 +5433,54 @@ question (unchanged); injection probe against the grounding veto (carried); `cmd
 crash surface (carried since 172).
 Detail: `AUDIT-FINDINGS-2026-09-20-PROVER180.md`.
 Detail: `AUDIT-FINDINGS-2026-09-19-PROVER179.md`.
+
+## 2026-09-20 — PROVER PASS 181 (out-of-loop falsifier) at `831f448fe` (previous pass: 180 at `21955173e`)
+
+**1 NEW FINDING `24CONF-P11` (MED direction A / HIGH direction B, REVIEWER lane, gate-first, narrows the
+closure claimed for `24CONF-P2`'s REVIEWER half).** ⭐⭐ **`G-CIT-k` MADE THE LEDGER HALF OF THE CENSUS
+COMMIT-AWARE AND LEFT THE CITING-FILE HALF READING PLAIN DISK — AND `24CONF-P2`'S OWN PROPERTY WAS STATED
+FOR THE WHOLE CENSUS.** `scripts/citations.sh:80-106`'s fix reassigns exactly two variables
+(`ledger_src`/`ledgerarchive_src`) to git-index scratch copies; the `find "${root}" ... -print` walk that
+discovers *citing* files three lines later has zero git-awareness (`grep -n "git " scripts/citations.sh`
+returns exactly three lines total, all inside the ledger block). **MEASURED, live tree, zero mutation of any
+tracked file:** wrote one untracked, never-staged scratch file citing a fresh id with no ledger row
+(`build/prover-tmp/PROVER-CITSCAN-PROBE.md` → `24PROBE-P9`) — `violations` flipped `0`→`1`, naming it exactly;
+deleted it, flipped back to `0`. **Not contrived:** `grep -rlE <IDRE> build/` shows seven pre-existing
+untracked scratch files from prior sessions already silently contributing to the `cited=` baseline, saved
+from tripping a violation only because their ids happen to already have ledger rows. **Reachable now, not
+latent:** `guard-commit.sh` runs `just tripwire`, whose own comment says the citation census "RUNS FIRST, AND
+ABORTS" — so any lane's scratch note carrying an id-shaped token hard-blocks every subsequent commit, unrelated
+ones included. **This pass's own verification copy reproduced it a second time, by accident**, mid-pass (see
+finding detail). **Direction B (false negative — a staged citation reverted on disk before the hook fires,
+the shape `G-CIT-k` actually exists to prevent) is structurally certain from the same grep but was NOT
+separately execute-tested**: three git-repo-creation primitives (`init`/`clone --local`/`worktree add`)
+against fresh scratch paths were each denied by this session's sandbox before completing, and mutating the
+live repo's own index to manufacture the divergence was declined given visible concurrent multi-lane activity
+on this same tree this hour — marked **unreachable-by-prover-this-pass**, not clear. **Why the gate/mutant
+missed it:** `G-CIT-k`'s own recorded mutant reverts only the two ledger-read arguments, by construction
+unable to test the citing-file side; no arm in the unit's history ever puts a citing file in a state that
+diverges from HEAD/index. **Not a regression** — the citing walk was disk-only before `G-CIT-k` too; what
+changed is that the CONTRACT's prose now reads as if the general `24CONF-P2` property covers the whole
+mechanism.
+
+**§3 TRIPWIRES:** `citations.sh --check` violations=0 (baseline and post-cleanup); `lineage.sh --check`
+violations=0, files=374; `TestG09` ok; `just tripwire` deterministic subset GREEN, every line EXECUTED this
+round including `no-unauthenticated-file-read` and both `record-append-only` arms; LIVE block (seal/sandbox/
+provenance) UNREACHABLE THIS ROUND, standing, no hardware-day session.
+
+**§4b:** re-read `docs/00` §3/§6 fresh; no drift on my own part found. `G-CIT-k`'s justification chain reaches
+`docs/03` §6 in one hop (a commit-time verdict must mean something about the commit); the finding is a
+§1-shaped incompleteness, not a §4b drift candidate.
+
+**PROBE CLASSES:** (1) live zero-mutation execution on the real repo, RUN not READ — the only class fully
+completed. (2) exhaustive structural grep of the target file for every git invocation, not sampling. (3)
+tree-wide reconnaissance for pre-existing instances of the shape, turning a hypothetical into a measured
+"already true." (4) attempted constructed-git-fixture class for Direction B — NOT completed, sandbox-blocked,
+disclosed rather than silently dropped. (5) full §3 tripwire re-confirmation, full §4b re-read.
+**CLEARED:** the ledger-read half of `G-CIT-k` itself, re-derived from the code; the `find` walk's file-type/
+exclusion list, correct for what it does do; no other drift entered the tree during this pass (probe file
+deleted, `violations=0` restored exactly).
+**NOT RUN (gap visible):** Direction B execute-tested; whether `gates/D0`'s sibling detector
+(`TestG09_CitedFindingIdsHaveLedgerRows`) shares the same asymmetry; a fixture-level (vs. live-repo)
+reproduction for reviewer handoff.
+Detail: `AUDIT-FINDINGS-2026-09-20-PROVER181.md`.

@@ -40,3 +40,24 @@ drill, field provisioning) · MBOM sign-off, including any model licence verific
 - If your lane cannot green its unit after honest attempts, file the finding, write your report, and
   end the session cleanly. The driver spawns the next fresh context; thrashing in one context is how
   drift starts.
+
+## 4. Work selection — severity first, threads don't outrank findings (reviewer)
+
+The 2026-09-20 runs drifted: the loop extended a MED lineage-census-EXAM thread into Round 6 while two
+HIGH findings (`24CONF-P1` rails, `24LINEAGE-P5` Olmo deroster) sat unworked. This rule binds the
+reviewer's choice of WHICH open finding to gate:
+
+- Among OPEN reviewer-lane findings, work the HIGHEST SEVERITY that is ACTIONABLE this arc — HIGH
+  before MED before LOW. "Actionable" = not HELD and not wholly blocked on an `AWAITING-OPERATOR`
+  item or a missing operator act.
+- A HIGH whose FINAL step is operator-blocked is still actionable through its UNBLOCKED sub-steps —
+  author the gate, write the prepared diff, do the part that does not need the operator — and those
+  outrank any lower-severity finding. (E.g. `24LINEAGE-P5`: the deroster gate, the `docs/01` prepared
+  diff, and the census attestation are all reviewer work TODAY; only the weight pull waits.)
+- Continuing a lower-severity finding into its NEXT round NEVER outranks starting a higher-severity
+  actionable finding. If a HIGH is actionable, a MED's Round N+1 waits.
+- `docs/02` deliverables order still governs NEW product units; this rule governs which OPEN FINDING
+  to gate while findings are outstanding.
+- If the only actionable work is lower-severity because every HIGH is genuinely operator-blocked, that
+  is the queue, not drift — but say so in your report and NAME the blocking item. Drift is sanding a
+  MED while a HIGH is actionable.

@@ -28,7 +28,7 @@ root="$(cd "$(dirname "$0")/.." && pwd)"
 cd "${root}"
 
 # ---- defaults (overridable by flags) --------------------------------------------------------------------
-model="olmo3-instruct:7b"     # the T1 reason anchor (docs/01 §3: T1 reasoning serves as GGUF on this stack)
+model="gpt-oss:20b"           # the T1 reason anchor (docs/01 §3: T1 reasoning serves as GGUF on this stack)
 guard="${SC_GUARD_MODEL:-llama-guard3:1b}"
 engine="gguf"
 corpus=""                     # empty => no ingest; Ask answers ungrounded (honest), never fabricated

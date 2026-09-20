@@ -62,3 +62,55 @@ just tripwire                                                        → determi
 (gates/-only edit surface, frozen evidence, D-4 parked) and are named above rather than worked around.
 
 **Files touched:** `ops/conductor/MBOM-ATTESTATION.md` only. `gates/` untouched. No product code.
+
+## Round 2 (item 2's builder half: run.sh + generator_challenger_test.go) — builder, delegated, 2026-09-20
+
+**Starting state:** `REVIEW-r170` landed the `gates/L1.3` half of item 2 (LIVE reason-model anchor
+`olmo3-instruct:7b` -> `gpt-oss:20b`) and explicitly named the remainder as "separate, genuine builder
+work (`scripts/run.sh` is product code, not `gates/`)": (a) `scripts/run.sh:31`'s hardcoded
+self-provisioned default, (b) `cmd/scd/generator_challenger_test.go:13`'s fixture (non-urgent, "builder's
+to change if it wants to").
+
+**Checked before touching anything:** `provisioning/loadout.json` and `ops/loadout-champion-merged.json`
+both already roster `gpt-oss:20b` as the T1 reason model — `run.sh`'s hardcoded default was the one place
+in product code still naming the derostered model, and only takes effect when the caller sets no
+`SC_LOADOUT` (self-provision path).
+
+**Built:**
+- `scripts/run.sh:31` — `model="olmo3-instruct:7b"` -> `model="gpt-oss:20b"`. Verified `run.sh:167`'s
+  `olmo3` mention is prose (fix-history comment about a past regression), not a fixture — left alone.
+- `cmd/scd/generator_challenger_test.go:13` — `baseManifest()`'s reason entry `Name` field
+  `"olmo3-instruct:7b"` -> `"gpt-oss:20b"`. Read `TestApplyGeneratorChallenger_BothSet_ReplacesReasonEntry`
+  first: the swap is keyed on `Capability == router.Reason`, not on name equality/inequality with the
+  challenger's own tag (also `"gpt-oss:20b"` in that test, digest `"deadbeefdeadbeef"` vs the base's
+  `"aaaa"` — distinguishable by digest) — confirmed the rename does not collide with any assertion.
+
+**HOLE — flagging for the reviewer, not fixing (gates/ is out of scope for this lane):**
+`gates/L1.3/g13j_boot_seam_loadout_test.go:49`'s `const runSelfProvisionedDefault = "olmo3-instruct:7b"`
+is now a stale fact about `run.sh`'s behaviour (its own doc comment, and `CONTRACT.md`'s 2026-09-20 row,
+both said this rename was owed and deliberately deferred). Traced the actual effect on the gate before
+flagging it, since `//go:build livegate` means it never runs under `just gates`/`just tripwire` so this
+round's own checks can't surface a break: `TestG13j_JustRunHonorsCallerLoadout` has TWO checks — (1)
+`resp.Producer.Model == runSelfProvisionedDefault` (the specific "boot seam discarded the caller loadout"
+message) and (2) `resp.Producer.Model != sentinelTag` (the general failure). With the constant stale, (1)
+can never fire again (run.sh will never serve `"olmo3-instruct:7b"`), but (2) still fires correctly on the
+identical real regression (served model would be `"gpt-oss:20b"`, still `!= sentinelTag`) — so the gate's
+PASS/FAIL correctness is intact, only its failure message's specificity degrades. Separately,
+`sentinelLoadout()` (line 107) does `ollama cp runSelfProvisionedDefault sentinelTag` — with the constant
+stale this copies `olmo3-instruct:7b` weights (derostered lineage) to manufacture the sentinel identity,
+inside a livegate fixture; `gates/L1.3/mutants/g13j-force-self-provision.sh` was checked too and does not
+depend on the model name (anchors on the `if [ -n "${SC_LOADOUT:-}" ]` branch text), so it is unaffected.
+Recommend the reviewer re-point the constant to `"gpt-oss:20b"` in the same pass that next touches
+`gates/L1.3` — named here rather than routed around.
+
+**Verified:**
+```
+CGO_ENABLED=1 go build ./...                                              → clean
+CGO_ENABLED=1 go test ./cmd/scd/ -run TestApplyGeneratorChallenger -v     → 5/5 PASS
+sh scripts/citations.sh --check                                          → violations=0
+sh scripts/lineage.sh --check                                            → violations=0, un-attested=0
+CGO_ENABLED=1 go test -tags gate -count=1 -run TestG09 ./gates/D0/       → ok
+just tripwire                                                             → deterministic subset GREEN
+```
+
+**Files touched:** `scripts/run.sh`, `cmd/scd/generator_challenger_test.go`. `gates/` untouched.

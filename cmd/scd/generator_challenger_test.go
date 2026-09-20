@@ -10,7 +10,7 @@ import (
 
 func baseManifest() router.Manifest {
 	return router.Manifest{Entries: []router.Entry{
-		{Name: "olmo3-instruct:7b", Capability: router.Reason, Tier: router.T1, Digest: "aaaa", Priority: 1},
+		{Name: "gpt-oss:20b", Capability: router.Reason, Tier: router.T1, Digest: "aaaa", Priority: 1},
 		{Name: "some-other-thing", Capability: router.Capability("guard"), Tier: router.T1, Digest: "bbbb", Priority: 1},
 	}}
 }

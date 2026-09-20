@@ -209,6 +209,82 @@ exposed the holes -- the one case `docs/03` allows. Neither gate reads the scrip
   tag, then exits 1. G-LIN-f's dead daemon prints nothing, so an empty-listing check backs the exit-status check up
   and a mutant masking the status stayed GREEN: the status check was never load-bearing on its own. Exit 2, no summary.
 
+## §9 G-LIN-i — the census can catch an excluded NAME; it cannot see an excluded-taught model wearing a clean
+one. Attestation closes the gap the family list structurally cannot.
+
+`24LINEAGE-P1` / `24LINEAGE-P5` item 5, mechanism RULED by the adjudicator (`ops/conductor/DECISIONS-LOG.md`
+D-10, delegated, 2026-09-20): `DENY` is a name denylist over the property "no Chinese-origin model anywhere
+in the lineage" (`docs/00` §3) — a proxy, not the property. Olmo 3 is not Chinese-named, so no widening of
+`DENY` would ever have caught it; the census stayed `violations=0` with an excluded-taught model resident
+for as long as nobody read a paper. D-10's fix is a lane-writable attestation manifest,
+`ops/conductor/MBOM-ATTESTATION.md`, one row per rostered model, and a new census arm: **every distinct,
+non-excluded `ollama_tag`/`model` JSON binding must have a matching manifest row, or the census reports it
+un-attested — a new, visible class, on the same channel `citations.sh`'s `KNOWN` exemptions and `G-CIT`'s
+`PROSPECTIVE:` markers already use (the exam verifies a row EXISTS and is SHAPED correctly; that its CONTENT
+is true stays a human read).** This gate is authored gate-first, per D-9's bind (`ops/conductor/
+DECISIONS-LOG.md`): verified RED against the live `scripts/lineage.sh` before this section was written
+(neither `MBOM-ATTESTATION.md` nor any `ATTESTED:`-reading code exists in the tree today — `grep -rn
+"ATTESTED" scripts/ ops/conductor/` returns nothing) — no mutant until the builder's fix lands and this
+gate goes green, same sequence as `G-CIT-l` (`gates/citation-routing/CONTRACT.md` §… "owed once its fix
+exists").
+
+**Scope, stated so the gate is not ahead of what it asserts:** JSON bindings only (`"ollama_tag"`/`"model"`
+key lines in `*.json`/`*.jsonl` — the loadout/roster mechanism D-10's manifest is attesting), and only
+bindings that are NOT already excluded-family violations (an excluded name is caught and disposed of by
+`DENY` already; attaching "un-attested" to it as well would conflate two different failure classes on one
+line). CODE bindings (`*.sh`/`*.py`/`*.go`/…) are explicitly OUT of scope for this arm — recorded here, not
+silently narrowed; `24LINEAGE-P1`/`P5` name the loadout roster as the live surface, not a code-level model
+constant.
+
+**The manifest grammar, mirroring `G-CIT`'s `PROSPECTIVE:` marker convention (the same split, reused, not
+reinvented):** a line anywhere in `ops/conductor/MBOM-ATTESTATION.md` matching `^ATTESTED: <name>` (`<name>`
+run to the first whitespace, case-insensitive) attests every JSON binding whose tag/model value matches
+`<name>` exactly, case-insensitively. The rest of the line (origin, teacher, sighted-source, sighted-by,
+date) is the human-judged content D-10 names — this gate never reads past the name.
+
+**Frozen surface, additions to CONTRACT §0's table:**
+
+| | |
+|---|---|
+| un-attested line | `UNATTESTED-JSON <rel>:<name>` — one per un-attested binding, same file:line-style prefix as `BOUND-JSON`, printed on exit 0 or 1 (never folded into `violations`) |
+| un-attested summary | exactly one line `LINEAGE: un-attested=<n>` on exit 0/1, printed even at `n=0` (the `evidence-zone bindings:` precedent — a count that is silent at zero cannot be told from a census that never learned to count) |
+
+**Held clean (exit 0, no `UNATTESTED-` line, `un-attested=0`):** a JSON binding whose name has a matching
+`ATTESTED:` line in the manifest, case-insensitively, regardless of column order or surrounding markdown
+table syntax — the gate only requires the marker line, not a specific table shape.
+
+**Held caught as un-attested (exit 0, `un-attested>=1`, an `UNATTESTED-JSON` line naming the file):** (a) a
+clean JSON binding with NO manifest file present at all (the honest default — nothing has been attested,
+which is a fact, not an unknown, so this is exit 0/un-attested, never CANNOT ANSWER); (b) a clean JSON
+binding whose name has no `ATTESTED:` line for it, manifest otherwise present and readable; (c) an
+`ATTESTED:` line for a *different* name does not attest this one (no substring/prefix credit — `gpt-oss`
+does not attest `gpt-oss:20b`).
+
+**Held CANNOT ANSWER (exit 2, no summary):** the manifest file exists but is unreadable (chmod'd, same
+`denyRead` discipline as `G-LIN-e`) — the census cannot know whether a binding is attested if it cannot read
+the ledger that would say so, and silently treating "unreadable" as "absent" would let a permissions bug
+report a false `un-attested=0`.
+
+**Held NOT double-counted:** an excluded-family JSON binding (`qwen3:14b`, no manifest at all) is caught by
+`DENY` (`BOUND-JSON`, exit 1) and must NOT also produce an `UNATTESTED-JSON` line for the same binding — the
+two classes are disjoint by construction (attestation is only evaluated over bindings that already passed
+`DENY`).
+
+*Measured before authoring (2026-09-20, reviewer): `grep -rn "ATTESTED" scripts/ ops/conductor/` → no hits;
+`ops/conductor/MBOM-ATTESTATION.md` does not exist; `scripts/lineage.sh` has no code path that reads any file
+under `ops/conductor/` or extracts a JSON binding's VALUE for a clean (non-`DENY`-matching) tag — today it
+only counts JSON binding LINES (`njsonbind`), never their names. Run, not assumed:
+`go test -tags gate -run TestGLin_i -v ./gates/lineage-census/...` at HEAD (`427c23ef3`) — 3 of 4 top-level
+tests RED for the reason stated (`NoManifestIsUnattested`: no `UNATTESTED-`/`un-attested=` line ever prints;
+`ManifestAttestsExactNameOnly`: its `no_prefix_credit` and `count_prints_at_zero` subtests fail the same way,
+`exact_match_is_silent` passes today but VACUOUSLY — nothing is ever reported un-attested, so "this tag
+isn't reported" holds for a reason the property does not yet supply; `UnreadableManifestCannotAnswer`:
+exit 0, not 2, because nothing reads the manifest to fail on). One top-level test, `ExcludedBindingNot-
+DoubleCounted`, PASSES today as a genuine control, also vacuously (no `UNATTESTED-` line exists to double
+one) — the property to guard is that it STAYS true once the arm exists, not that it is true now. Greening
+this unit reds nothing that is green today, since no fixture in this file or in any
+sibling `g_lin_*` file names an `ATTESTED:` line or an un-attested binding as part of its OWN assertion.*
+
 ## Change log
 
 | date | change | reason |

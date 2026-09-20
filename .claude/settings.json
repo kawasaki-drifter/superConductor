@@ -2,7 +2,8 @@
   "permissions": {
     "deny": [
       "Bash(codesign*)",
-      "Bash(*notarytool*)",
+      "Bash(xcrun notarytool*)",
+      "Bash(notarytool*)",
       "Bash(launchctl*)",
       "Bash(pkill*)",
       "Bash(ollama pull*)",
@@ -25,12 +26,18 @@
   "hooks": {
     "PreToolUse": [
       {
-        "matcher": "Write|Edit|MultiEdit",
-        "hooks": [{ "type": "command", "command": "sh scripts/hooks/guard-paths.sh" }]
+        "matcher": "Write|Edit|MultiEdit|NotebookEdit",
+        "hooks": [{ "type": "command", "command": "sh \"${CLAUDE_PROJECT_DIR:-.}/scripts/hooks/guard-paths.sh\"" }]
       },
       {
         "matcher": "Bash",
-        "hooks": [{ "type": "command", "command": "sh scripts/hooks/guard-commit.sh" }]
+        "hooks": [{ "type": "command", "command": "sh \"${CLAUDE_PROJECT_DIR:-.}/scripts/hooks/guard-bash.sh\" pre", "timeout": 1800 }]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [{ "type": "command", "command": "sh \"${CLAUDE_PROJECT_DIR:-.}/scripts/hooks/guard-bash.sh\" post", "timeout": 120 }]
       }
     ]
   }

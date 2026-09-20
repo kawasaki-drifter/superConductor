@@ -5538,3 +5538,67 @@ residual concern).
 yet); a live-hardware pass on the LIVE tripwire block; an exhaustive sweep for the same wrapped-marker
 failure shape elsewhere in the tree's `PROSPECTIVE:`/`KNOWN`-style marker channels (spot-read only).
 Detail: `AUDIT-FINDINGS-2026-09-20-PROVER182.md`.
+
+---
+
+## PROVER PASS 183 — 2026-09-20, HEAD `bbac0aaddfaa668307b84d234f7e275b9979079a`
+
+**LIVE-TREE STATE FLAGGED FIRST.** `just tripwire` is RED at HEAD, pre-existing, not caused by this pass:
+`UNROUTED 24CONF-P12` × 2 (`TODO-24CONF-P6-builder.md:30`/`:80`) — the conformance auditor's
+`24CONF-P12` row sits in `OPEN-FINDINGS.md` as an unstaged edit while a committed file already cites it.
+`G-CIT-k` is doing exactly its job (a commit landing right now would not carry the row). Not a defect;
+recorded so the next lane does not re-diagnose it. Whoever commits next should land
+`AUDIT-CONFORM-2026-09-20C.md` + the `24CONF-P12` row + this pass's `24LINEAGE-P7` row + this pass's own
+`AUDIT-FINDINGS-2026-09-20-PROVER183.md` + this entry together.
+
+**`G-CIT-l` (`24CONF-P11`), RUN not READ.** Re-executed the gate's own three subtests live rather than
+trusting the landing commit's message — all three PASS, including the direction-B fixture PROVER181
+flagged as HIGH-but-untested (staged citation surviving a disk revert, verified via `git show :path`
+against ground truth computed independently of the census). Hit the same sandbox denial on direct
+`git init`/`worktree add` PROVER181 disclosed (still standing, second session running) but the existing
+gate's own `exec.Command("git", ...)` inside `go test` is not intercepted by that gate, so running the
+already-landed suite was a legitimate execution path. **Direction B is genuinely fixed, confirmed by
+execution.**
+
+**Novel seam attempted and cleared, not found:** hypothesized the new git-index snapshot mechanism could
+collide two case-differing tracked paths on the default case-insensitive APFS filesystem, silently
+dropping one citation. Could not construct it: this repo's `core.ignorecase=true` makes `git add` fold a
+second differently-cased path into the first path's existing entry rather than creating a distinct one; no
+such colliding pair exists in the tracked tree today. CLEARED, disclosed so a future pass does not
+re-spend budget on the same dead end.
+
+**1 NEW FINDING `24LINEAGE-P7` (MED, REVIEWER lane).** ⭐⭐ **D-10's "VISIBLE, NEVER SILENT" HALF OF THE
+ATTESTATION PROMISE HAS NO MECHANIZED READER ANYWHERE IN THE UNATTENDED COMMIT PATH.** The "advisory,
+never gates the exit code" half of the `un-attested` design is deliberate and gate-tested. The "visible"
+half is not: `scripts/hooks/guard-commit.sh` captures `lineage.sh --check`'s stdout and prints it only on
+the failure branch, silently discarding the `un-attested=<n>` line on every green commit; `just tripwire`
+re-runs the fixture suite, not the real script against the real tree; `CLAUDE.md`'s standing checklist
+names only `violations=0`; the daily digest carries zero metric lines. Traced through every actual
+consumer of the census's stdout, not assumed from the CONTRACT's own "visible" claim. Reachability
+MEASURED, not hypothetical — the exact failure (a wrapped `ATTESTED:` marker silently un-attesting a real
+row) already happened twice in the live MBOM file this same day, caught only by accident. Blast radius is
+purpose-defeating: the mechanism exists to catch a clean-named model with an excluded teacher lineage (the
+Olmo shape `DENY` cannot see), and a future such rostering would sail through every mechanized check with
+nothing short of a human proactively running the raw script ever seeing it. Same shape as prover pass 176's
+`H-oplog-2` (a correctly computed signal discarded by its own supervisor).
+
+**§3 TRIPWIRES:** `citations.sh --check`: RED, `violations=2` — pre-existing in-progress commit batch, not
+a fresh regression, disclosed above. `lineage.sh --check`: violations=0, un-attested=0, files=374. `TestG09`:
+ok. LIVE block (seal/sandbox/provenance/append-only/unauthenticated-loopback-read) UNREACHABLE THIS PASS,
+standing, no hardware-day session.
+
+**§4b:** re-read `docs/00` §3/§6 fresh; `24LINEAGE-P7` reaches D-5's 2026-09-20 row anticipating this exact
+attestation-visibility mechanism in one hop — no drift, on the unit or on my own summary.
+
+**PROBE CLASSES:** (1) live re-execution of an already-landed gate's fixtures rather than trusting the
+commit message. (2) a novel seam probe from the property (filesystem case-insensitivity vs. git's
+case-sensitive index), including a measured, disclosed abandonment. (3) a promise-vs-mechanism cross-check
+tracing a CONTRACT's stated property through every real consumer of the mechanism's output, not just the
+gate that produces it. (4) live-tree state check before touching anything. (5) full §3 re-confirmation.
+(6) full §4b re-read.
+**CLEARED:** `G-CIT-l` direction A and B, both RUN; the case-collision hypothesis (blocked by
+`core.ignorecase=true`, not by the citing-walk mechanism); `TestG09`; `lineage.sh --check` at HEAD.
+**NOT RUN (gap visible):** the LIVE hardware tripwire block; a remote-fetch-origin case-collision fixture
+(needs a second git remote, blocked by the same sandbox denial); an exhaustive sweep for other
+success-path-discards-output hooks besides `guard-commit.sh`.
+Detail: `AUDIT-FINDINGS-2026-09-20-PROVER183.md`.

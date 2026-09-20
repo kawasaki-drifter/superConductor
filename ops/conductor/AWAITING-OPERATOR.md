@@ -4,7 +4,7 @@ These never block the loop; the Conductor works around them and accumulates them
 your word beneath an item (or in session); the next adjudicator pass routes it. Reserved set: see
 ops/conductor/ADDENDUM.md section 2 and the docs/00 §6 delegation row of 2026-09-19.
 
-### D-7 — Apply the `24CONF-P1` `.claude/settings.json` fix (one file, staged and tested)
+### D-7 — ✓ APPLIED 2026-09-20 — Apply the `24CONF-P1` `.claude/settings.json` fix (one file, staged and tested)
 Parked 2026-09-19 by the adjudicator (delegated): not §3/reserved-set by subject, but the harness itself refused
 the builder's `Write` to `.claude/settings.json`, and the adjudicator is mechanically `markdown-only`
 (`guard-paths.sh`) — so this is a "scope only the operator has" park, same shape as this file's other items.

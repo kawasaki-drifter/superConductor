@@ -70,6 +70,26 @@ anchor the SHORT tier to the tag-naming grammar instead. That is a design trade 
 filed as `ops/conductor/DECISIONS-PENDING.md` D-8, not ruled here. `g_lin_a3_…` asserts the EFFECT (these
 seven strings are caught) under either strategy the builder picks.
 
+## §1d G-LIN-a5 — an unenumerated sibling tag is still caught: the grammar anchor's own closure bet, measured
+
+`24LINEAGE-P4` (prover pass 180). D-8's entire reason to move off per-tag enumeration (CONTRACT §1b) was
+closure: a family's *next*, not-yet-published tag should be caught without a new gate row. That bet was
+never itself gated — `g_lin_a3_…`'s table (frozen, CONTRACT §1b) only proves the seven tags `24LINEAGE-P3`
+named are caught, which enumeration could also have done one row at a time. This gate asserts the
+DIFFERENT property: tags from the same three grammar-anchored families that appear in **no** fixture table
+anywhere in this unit must still be caught, in J and S contexts, same reasoning as §1a/§1b.
+
+Fixture tags (none named in `g_lin_a2_…` or `g_lin_a3_…`, chosen to be plausible next releases of the
+same three families): `ling-2.0`, `ling-pro-1.5`, `ring-2t`, `ring-mini-2`, `minimax-audio-01`,
+`minimax-flash-2`, `step-9`, `step2x`.
+
+*Measured before authoring (2026-09-20, prover pass 180): all eight are `DENY`-positive against the live,
+shipped grammar-anchored pattern — the closure bet holds today. This gate is expected GREEN immediately
+(the property already holds; no builder work is owed to make it pass) and gets its mutant in the same
+round its `--apply-all` sweep runs clean, same as `G-LIN-h` (§8): a regression narrowing the anchor back
+toward enumeration — the exact failure this arc has hit twice (`24CONF-P7`, `24LINEAGE-P3`) — would
+otherwise pass every existing gate in this unit.*
+
 ## §2 G-LIN-b — the other half: mentioning is free, and ordinary code is not a model
 
 A census that catches everything passes §1. Held clean (exit 0, `violations=0`):
@@ -176,3 +196,4 @@ exposed the holes -- the one case `docs/03` allows. Neither gate reads the scrip
 | 2026-09-19 | §1b / G-LIN-a3 added, post-acceptance, new file (`g_lin_a3_sibling_spellings_test.go`), frozen `g_lin_a2_missed_spellings_test.go` untouched | `24LINEAGE-P3` (prover pass 179): the `24CONF-P7` fix's six-tag table left seven sibling tags from the same three families uncaught (`minimax-text-01`, `minimax-vl-01`, `minimax-01`, `ling-flash-2.0`, `ring-flash`, `step-3`, `step1x`). RED against the live census; no mutant yet — owed at the unit's next acceptance once `DENY` is widened again. Standing design question (enumerate vs. grammar-anchor) filed as D-8, not ruled here (`REVIEW-r159`) |
 | 2026-09-19 | G-LIN-a3 fix landed (builder, `scripts/lineage.sh`: `DENY_LONG` gains `ling-flash\|ring-flash` on the existing `ling-mini\|ring-1t` line, `DENY_SHORT` gains `minimax-([a-z]+-)?[0-9]` and `step-3`/`step1x`) and mutant `a3-drop-24lineage-p3-fix` added | `24LINEAGE-P3` acceptance pass (`REVIEW-r159`). `lineage-census-reach (24LINEAGE-P2)`'s declared count bumped 15 -> 16 in `gates/D0/g10_tripwire_membership_test.go` and `justfile` to match the 16th top-level test. D-8 (enumerate vs. grammar-anchor) ruled by the adjudicator, `ops/conductor/DECISIONS-LOG.md` — binds a future round, not this fix |
 | 2026-09-20 | D-8's grammar-anchor ruling landed (`21955173e`), replacing the row above's enumeration with grammar-anchored `DENY_SHORT` lines (`minimax-[a-z-]*[0-9]`, `(ling\|ring)-[[:alnum:]][[:alnum:].-]*`, `step-[0-9]+\|step[0-9]+[a-z]`) plus a new `allow_filter()` ring/ling ALLOW_SHORT line-judge. This reworded every line three mutants targeted and added a fourth `grep`+rc call site a fourth mutant counts: `a-drop-inclusionai-org`, `a2-drop-24conf-p7-fix`, `a3-drop-24lineage-p3-fix`, and `e-grep-status-ignored` all FAILED TO APPLY (`build/sweep-r160.out`). Re-derived all four against the shipped grammar-anchored lines (RE-DERIVE, never re-point) — `a-drop-inclusionai-org` widened again (the grammar line now backstops the org-token drop, same shape as its 2026-09-19 re-derivation one layer later); `a2`/`a3` re-targeted at the four-line block D-8 split the fix across, `a3` narrowed to leave `TestGLin_a2` green under its own mutant; `e-grep-status-ignored`'s expected anchor count bumped 3 -> 4. `--apply-all gates/lineage-census`: 49/49 RED, foreground, to completion (`build/sweep-r160-final.out`), `--exam-residue` clean before and after (`REVIEW-r160`) |
+| 2026-09-20 | §1d / G-LIN-a5 added AND accepted same round, new file (`g_lin_a5_unenumerated_closure_test.go`), mutant `a5-widen-to-enumeration` added | `24LINEAGE-P4`: the grammar anchor's own closure bet (an unenumerated sibling tag from the same three families is still caught) was never itself gated — `g_lin_a3_…`'s table only proves the seven tags it names, which enumeration could equally have caught one row at a time. Measured GREEN immediately against the shipped grammar-anchored `DENY` (no builder work owed); gated and mutated in the same round per the `G-LIN-h` (§8) precedent — a green gate on already-shipped behaviour still needs a mutant before it counts as exam coverage (`REVIEW-r161`). `lineage-census-reach (24LINEAGE-P2)`'s declared count bumped 16 -> 17 in `gates/D0/g10_tripwire_membership_test.go` and `justfile` to match the 17th top-level test. **`24LINEAGE-P4`'s OTHER half — the `ALLOW_SHORT` false-positive gap (`ring-0`, `ring-3`, `ring-signature`, `ring-shaped`, `ring-around`, `ring-topology`, `ring-oscillator`, `ring-terminal`) — is NOT gated here.** A drafted gate (`g_lin_a4_ring_allowlist_gap_test.go`, uncommitted) is genuinely RED against the live census, and this unit's standing tripwire (`lineage-census-reach`, gated at commit time under the 2026-09-19 build-autonomy hook) hard-blocks any commit containing a red `TestGLin_*` test — the historical gate-precedes-fix sequence (`g_lin_a2_…`/`g_lin_a3_…` landed RED, pre-dating the commit hook) is not reachable under the current rail. Filed as D-9 (`ops/conductor/DECISIONS-PENDING.md`), not routed around; the drafted file sits outside git until ruled (`REVIEW-r161`) |

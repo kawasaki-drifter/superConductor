@@ -83,7 +83,7 @@ func TestG13k_NonServeableLoadoutFailsClosed(t *testing.T) {
 	root, loadout := preflight(t)
 
 	const tag = "sc-live-reason:probe-failclosed"
-	run(t, "ollama", "cp", "olmo3-instruct:7b", tag)
+	run(t, "ollama", "cp", "gpt-oss:20b", tag)
 	t.Cleanup(func() { _ = exec.Command("ollama", "rm", tag).Run() })
 
 	swap := pointLoadoutAtTag(t, loadout, tag)     // reason-model -> our probe tag, genuine digest kept
@@ -116,7 +116,7 @@ func TestG13k_NonServeableLoadoutFailsClosed(t *testing.T) {
 // the main observer's PASS localises to the serve-probe catching a NON-serveable loadout — not to run.sh
 // being broken.
 func TestG13k_control_ServeableLoadoutReportsUp(t *testing.T) {
-	root, loadout := preflight(t) // provisioning/loadout.json attests the resident olmo3 → serves
+	root, loadout := preflight(t) // provisioning/loadout.json attests the resident gpt-oss:20b → serves
 
 	code, out := runJustRun(t, root, loadout)
 

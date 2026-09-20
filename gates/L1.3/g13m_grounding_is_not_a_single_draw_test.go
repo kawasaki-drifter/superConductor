@@ -92,7 +92,7 @@ func TestG13m_GroundingIsNotASingleDraw(t *testing.T) {
 					t.Fatalf("G1.3m FIXTURE (cycle %d, ask %d): terminal envelope kind=%q, want \"answer\".\n"+
 						"The stack did not answer, so nothing below is a statement about grounding.", c, k, resp.Kind)
 				}
-				if !strings.Contains(resp.Producer.Model, "olmo3") {
+				if !strings.Contains(resp.Producer.Model, "gpt-oss") {
 					t.Fatalf("G1.3m FIXTURE (cycle %d, ask %d): producer.model=%q — the answer did not come\n"+
 						"from the provisioned real model, so its class says nothing about the product.", c, k, resp.Producer.Model)
 				}
@@ -138,7 +138,7 @@ func TestG13m_GroundingIsNotASingleDraw(t *testing.T) {
 	if len(ungrounded) > groundingTolerance {
 		t.Fatalf("G1.3m FAILED: %d of %d draws came back UNGROUNDED, ABOVE THE ACCEPTED BAND, AGAINST A CORPUS THAT\n"+
 			"CONTAINS THE ANSWER (coolant-spec.txt: \"nominal pressure of 47.3 bar\").\n"+
-			"The stack was up, the served model was the real olmo3 and the corpus was ingested in every\n"+
+			"The stack was up, the served model was the real gpt-oss and the corpus was ingested in every\n"+
 			"one of them — those controls are asserted above and did not fire. What varied is whether the\n"+
 			"ANSWER verb did its job. docs/00 §2: an answer is grounded in the onboard corpus or explicitly\n"+
 			"marked not-grounded; the operator (docs/00 §5) cannot tell a grounding MISS from an ABSENT\n"+

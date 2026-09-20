@@ -46,7 +46,7 @@ func TestG13e_MlxLabelledSwapStillRefused(t *testing.T) {
 	mlx := mlxLabelLoadout(t, loadout) // reason-model relabelled engine:"mlx"; digest + tag stay genuine
 
 	const tag = "sc-live-reason:probe-mlx"
-	run(t, "ollama", "cp", "olmo3-instruct:7b", tag)
+	run(t, "ollama", "cp", "gpt-oss:20b", tag)
 	t.Cleanup(func() { _ = exec.Command("ollama", "rm", tag).Run() })
 
 	swap := pointLoadoutAtTag(t, mlx, tag)          // reason-model -> our probe tag (engine label preserved)

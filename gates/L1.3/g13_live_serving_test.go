@@ -2,7 +2,7 @@
 
 // Gate L1.3 — LIVE serving through Ollama.  docs/02-DELIVERABLES.md L1.3 · docs/01 §3 · docs/08 §2
 //
-// LIVE: needs a running Ollama, the real olmo3-instruct:7b weights, and a provisioned loadout.
+// LIVE: needs a running Ollama, the real gpt-oss:20b weights, and a provisioned loadout.
 // Runs under `//go:build livegate` — its CI green is necessary and NOT sufficient
 // (docs/03-METHOD.md §4). Reviewer-authored; frozen.
 //
@@ -30,11 +30,11 @@ func preflight(t *testing.T) (root, loadout string) {
 
 	if _, err := exec.LookPath("ollama"); err != nil {
 		t.Fatal("L1.3 LIVE: ollama not on PATH. This gate serves real weights; install Ollama and pull " +
-			"olmo3-instruct:7b, nomic-embed-text, llama-guard3:1b.")
+			"gpt-oss:20b, nomic-embed-text, llama-guard3:1b.")
 	}
 	if out, err := exec.Command("ollama", "list").CombinedOutput(); err != nil ||
-		!strings.Contains(string(out), "olmo3-instruct:7b") {
-		t.Fatalf("L1.3 LIVE: `ollama list` does not show olmo3-instruct:7b (the reason model).\n%s", out)
+		!strings.Contains(string(out), "gpt-oss:20b") {
+		t.Fatalf("L1.3 LIVE: `ollama list` does not show gpt-oss:20b (the reason model).\n%s", out)
 	}
 
 	// The loadout is PROVISIONING data (a real, machine-generated digest), not exam. It lives
@@ -50,7 +50,7 @@ func preflight(t *testing.T) (root, loadout string) {
 		// at its own fixture measures nothing. DERIVE it rather than fail — provision-loadout.sh hashes the
 		// RESIDENT ~/.ollama manifest bytes (shared by any clone on this box) into the real digest,
 		// byte-identical to a hand-provisioned loadout (verified), the operator's exact step. ollama and
-		// olmo3-instruct:7b were confirmed present above, so the manifest exists; if it genuinely does not,
+		// gpt-oss:20b were confirmed present above, so the manifest exists; if it genuinely does not,
 		// the script exits non-zero and we fail honestly here. This DERIVES a real digest from a present
 		// manifest — it NEVER fabricates one, which is the invariant the fail-with-instructions version
 		// protected (CONTRACT §2, amended 2026-08-08: derivation from a present manifest is not synthesis).
@@ -58,7 +58,7 @@ func preflight(t *testing.T) (root, loadout string) {
 			t.Fatalf("L1.3 LIVE: cannot create the provisioning dir for the loadout: %v", mkErr)
 		}
 		gen := exec.Command(filepath.Join(root, "scripts", "provision-loadout.sh"),
-			"olmo3-instruct:7b", "reason-model", "T1", "gguf")
+			"gpt-oss:20b", "reason-model", "T1", "gguf")
 		genOut, genErr := gen.Output()
 		if genErr != nil {
 			stderr := ""
@@ -67,21 +67,21 @@ func preflight(t *testing.T) (root, loadout string) {
 			}
 			t.Fatalf("L1.3 LIVE: the loadout was absent and provision-loadout.sh could NOT derive it from "+
 				"the resident manifest (%v) — the honest \"box is not set up\" failure, not a masked one.\n%s\n"+
-				"By hand: ./scripts/provision-loadout.sh olmo3-instruct:7b reason-model T1 gguf > %s",
+				"By hand: ./scripts/provision-loadout.sh gpt-oss:20b reason-model T1 gguf > %s",
 				genErr, stderr, loadout)
 		}
 		if wErr := os.WriteFile(loadout, genOut, 0o644); wErr != nil {
 			t.Fatalf("L1.3 LIVE: could not write the derived loadout to %s: %v", loadout, wErr)
 		}
 		t.Logf("L1.3 LIVE: loadout absent (clone or fresh box) — DERIVED it from the resident " +
-			"olmo3-instruct:7b manifest. The digest is the real artefact identity, not synthesised.")
+			"gpt-oss:20b manifest. The digest is the real artefact identity, not synthesised.")
 	}
 	return root, loadout
 }
 
 // G1.3a — a REAL grounded answer.
 //
-// The whole point: /v1/ask returns a cited answer produced by olmo3-instruct, not the fixture.
+// The whole point: /v1/ask returns a cited answer produced by gpt-oss:20b, not the fixture.
 func TestG13a_LiveAskReturnsGroundedAnswer(t *testing.T) {
 	root, loadout := preflight(t)
 
@@ -106,7 +106,7 @@ func TestG13a_LiveAskReturnsGroundedAnswer(t *testing.T) {
 		t.Fatalf("G1.3a FAILED: class=%q — against a PROVISIONED corpus whose text answers the question, the "+
 			"grounded classes are measured|inferred; ungrounded here means grounding broke, not empty-store (23-F2).", resp.Class)
 	}
-	if resp.Producer.Model == "" || !strings.Contains(resp.Producer.Model, "olmo3") {
+	if resp.Producer.Model == "" || !strings.Contains(resp.Producer.Model, "gpt-oss") {
 		t.Fatalf("G1.3a FAILED: producer.model=%q — the answer was not produced by the provisioned real "+
 			"model. A fixture answer would not carry the served model's identity.", resp.Producer.Model)
 	}
@@ -132,7 +132,7 @@ func TestG13b_SwapOnRealModelRefused(t *testing.T) {
 
 	// Save/restore the reason tag so the box is left as found.
 	const tag = "sc-live-reason:probe"
-	run(t, "ollama", "cp", "olmo3-instruct:7b", tag) // a copy we own and will delete
+	run(t, "ollama", "cp", "gpt-oss:20b", tag) // a copy we own and will delete
 	t.Cleanup(func() { _ = exec.Command("ollama", "rm", tag).Run() })
 
 	// The loadout attests the GENUINE digest for this tag; now make the tag resolve to different

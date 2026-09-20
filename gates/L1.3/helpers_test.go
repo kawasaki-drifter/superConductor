@@ -89,8 +89,8 @@ func postAskRaw(t *testing.T, base, q string) (int, string) {
 }
 
 // pointLoadoutAtTag rewrites the reason-model entry to resolve to `tag`, keeping the GENUINE
-// attested digest. That is the swap setup: attest olmo3's digest, then make the tag serve other
-// weights (G1.3b). Returns the path to a temp loadout.
+// attested digest. That is the swap setup: attest the reason model's digest, then make the tag
+// serve other weights (G1.3b). Returns the path to a temp loadout.
 //
 // BUILDER DEPENDENCY: the loadout schema's field naming is finalised by provisioning; this reads
 // the reason-model entry and sets its ollama tag. If the field name differs, the gate is red and

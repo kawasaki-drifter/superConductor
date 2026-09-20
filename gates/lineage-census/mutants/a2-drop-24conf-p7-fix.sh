@@ -6,6 +6,15 @@
 # Mutates scripts/lineage.sh. Runs from the repo root. The anchor must occur exactly 1 time(s) -- if the script
 # was reworded the mutant refuses (RE-DERIVE it, never re-point it) -- and the result is verified against the
 # FILE and against `git diff`, never against a comment.
+#
+# RE-DERIVED 2026-09-20 (D-8 grammar-anchor landing, 21955173e): the original anchor no longer occurs --
+# `24LINEAGE-P3`'s D-8 fix restructured the same DENY_SHORT block onto four lines (yi[0-9]; a widened
+# `minimax-[a-z-]*[0-9]`; a grammar-anchored `(ling|ring)-[[:alnum:]][[:alnum:].-]*` replacing the
+# ling-mini/ring-1t enumeration that used to live in DENY_LONG; step) instead of the three this mutant was
+# written against. Re-derived to revert the SAME four lines back to the single pre-24CONF-P7 DENY_SHORT
+# line, leaving the (separately-owed) step line untouched -- this unit's own gate is 24CONF-P7's six
+# original bare tags, not the step family 24LINEAGE-P3 added later. Verified via --apply-all this round
+# (build/sweep-r160.out showed this mutant, alongside `a`/`a3`, FAILED TO APPLY against the landed code).
 set -eu
 f="scripts/lineage.sh"
 if [ ! -f "${f}" ]; then
@@ -16,9 +25,10 @@ python3 - "${f}" <<'PY'
 import sys
 p = sys.argv[1]
 old = (
-    "DENY_LONG=\"${DENY_LONG}|ling-mini|ring-1t\"\n"
     "DENY_SHORT='bge-|gte-|bgem3|(^|[^[:alnum:]])(bge|gte)[_:]|yi[-:][0-9]|(^|[^[:alnum:]])yi[-:][a-z]'\n"
-    "DENY_SHORT=\"${DENY_SHORT}|(^|[^[:alnum:]])yi[0-9]|(^|[^[:alnum:]])minimax-m[0-9]\"\n"
+    "DENY_SHORT=\"${DENY_SHORT}|(^|[^[:alnum:]])yi[0-9]\"\n"
+    "DENY_SHORT=\"${DENY_SHORT}|(^|[^[:alnum:]])minimax-[a-z-]*[0-9]\"\n"
+    "DENY_SHORT=\"${DENY_SHORT}|(^|[^[:alnum:]])(ling|ring)-[[:alnum:]][[:alnum:].-]*\"\n"
 )
 new = "DENY_SHORT='bge-|gte-|bgem3|(^|[^[:alnum:]])(bge|gte)_|yi[-:][0-9]|(^|[^[:alnum:]])yi[-:][a-z]'\n"
 want = 1

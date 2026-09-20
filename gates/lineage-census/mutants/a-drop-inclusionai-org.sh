@@ -16,6 +16,14 @@
 # census data, which this unit exists to prevent doing). Widened to drop the family's entire current token
 # set -- org id AND both product-line tokens -- so the mutant again tests a real, fixture-backed defect: the
 # census forgets the inclusionAI family outright. Same shape as the sibling a-drop-zhipu-family mutant.
+#
+# RE-DERIVED 2026-09-20 (D-8 grammar-anchor landing, 21955173e): anchor `old2` no longer occurs -- D-8 moved
+# the ling/ring product-line tokens out of DENY_LONG's enumerated "ling-mini|ring-1t" entirely and into a
+# grammar-anchored DENY_SHORT line, `(^|[^[:alnum:]])(ling|ring)-[[:alnum:]][[:alnum:].-]*`, which still
+# backstops both fixture rows on its own (it matches "Ling-mini-2.0" and "Ring-1T" as substrings). Same
+# defect shape as the 2026-09-19 re-derivation, one layer later: re-targeted `old2`/`new2` at that grammar
+# line instead of the enumeration it replaced. Verified via --apply-all this round (build/sweep-r160.out
+# showed both this mutant and its `a2`/`a3` siblings FAILED TO APPLY against the landed grammar-anchor code).
 set -eu
 f="scripts/lineage.sh"
 if [ ! -f "${f}" ]; then
@@ -27,7 +35,7 @@ import sys
 p = sys.argv[1]
 old1 = "seed-oss|inclusionai|rednote"
 new1 = "seed-oss|rednote"
-old2 = '\nDENY_LONG="${DENY_LONG}|ling-mini|ring-1t"'
+old2 = '\nDENY_SHORT="${DENY_SHORT}|(^|[^[:alnum:]])(ling|ring)-[[:alnum:]][[:alnum:].-]*"'
 new2 = ''
 s = open(p, encoding="utf-8").read()
 for old, new, want in ((old1, new1, 1), (old2, new2, 1)):

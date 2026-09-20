@@ -6,6 +6,18 @@
 # Mutates scripts/lineage.sh. Runs from the repo root. The anchor must occur exactly 1 time(s) -- if the script
 # was reworded the mutant refuses (RE-DERIVE it, never re-point it) -- and the result is verified against the
 # FILE and against `git diff`, never against a comment.
+#
+# RE-DERIVED 2026-09-20 (D-8 grammar-anchor landing, 21955173e): the original anchor no longer occurs -- the
+# adjudicator ruled D-8 grammar-anchor (not the reviewer's recommended keep-enumerating), so the code this
+# mutant was written against (an enumerated ling-mini|ring-1t on DENY_LONG, a hand-widened
+# minimax-([a-z]+-)?[0-9]) was itself replaced before landing, not just reworded around. Re-derived onto the
+# actual shipped lines: narrow the grammar-anchored minimax rule back to the literal "-m<digit>" shape and
+# the grammar-anchored ling/ring rule back to the two literal tags 24CONF-P7 named, and drop the step line
+# entirely (step was wholly new in 24LINEAGE-P3 -- there is no pre-fix step rule to revert to). Leaves the
+# yi/bge/gte lines untouched, so `TestGLin_a2_BareOllamaTagsAreCaught` stays green under this mutant and only
+# `TestGLin_a3_SiblingOllamaTagsAreCaught` (this gate) goes red -- the defect is scoped to the sibling widening,
+# not the tier below it. Verified via --apply-all this round (build/sweep-r160.out showed this mutant,
+# alongside `a`/`a2`, FAILED TO APPLY against the landed code).
 set -eu
 f="scripts/lineage.sh"
 if [ ! -f "${f}" ]; then
@@ -16,16 +28,13 @@ python3 - "${f}" <<'PY'
 import sys
 p = sys.argv[1]
 old = (
-    "DENY_LONG=\"${DENY_LONG}|ling-mini|ring-1t|ling-flash|ring-flash\"\n"
-    "DENY_SHORT='bge-|gte-|bgem3|(^|[^[:alnum:]])(bge|gte)[_:]|yi[-:][0-9]|(^|[^[:alnum:]])yi[-:][a-z]'\n"
-    "DENY_SHORT=\"${DENY_SHORT}|(^|[^[:alnum:]])yi[0-9]|(^|[^[:alnum:]])minimax-m[0-9]\"\n"
-    "DENY_SHORT=\"${DENY_SHORT}|(^|[^[:alnum:]])minimax-([a-z]+-)?[0-9]\"\n"
-    "DENY_SHORT=\"${DENY_SHORT}|(^|[^[:alnum:]])step-3|(^|[^[:alnum:]])step1x\"\n"
+    "DENY_SHORT=\"${DENY_SHORT}|(^|[^[:alnum:]])minimax-[a-z-]*[0-9]\"\n"
+    "DENY_SHORT=\"${DENY_SHORT}|(^|[^[:alnum:]])(ling|ring)-[[:alnum:]][[:alnum:].-]*\"\n"
+    "DENY_SHORT=\"${DENY_SHORT}|(^|[^[:alnum:]])step-[0-9]+|(^|[^[:alnum:]])step[0-9]+[a-z]\"\n"
 )
 new = (
-    "DENY_LONG=\"${DENY_LONG}|ling-mini|ring-1t\"\n"
-    "DENY_SHORT='bge-|gte-|bgem3|(^|[^[:alnum:]])(bge|gte)[_:]|yi[-:][0-9]|(^|[^[:alnum:]])yi[-:][a-z]'\n"
-    "DENY_SHORT=\"${DENY_SHORT}|(^|[^[:alnum:]])yi[0-9]|(^|[^[:alnum:]])minimax-m[0-9]\"\n"
+    "DENY_SHORT=\"${DENY_SHORT}|(^|[^[:alnum:]])minimax-m[0-9]\"\n"
+    "DENY_SHORT=\"${DENY_SHORT}|ling-mini|ring-1t\"\n"
 )
 want = 1
 s = open(p, encoding="utf-8").read()

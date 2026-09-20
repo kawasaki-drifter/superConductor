@@ -217,3 +217,93 @@ that as belonging to whoever owns the file, not the builder.
 `BUILD-QUEUE.md` for another queued unit — it is stale (dated 2026-07-27/08-02, predates the
 `24LINEAGE`/conductor-delegation work entirely, does not list this unit or the current process). Ending
 the session cleanly per the conductor addendum rather than picking an unqueued unit.
+
+---
+
+## Round 7 (`G-LIN-i`, D-10's mechanism, `REVIEW-r166`) — builder, delegated, 2026-09-20
+
+`REVIEW-r166`'s explicit handoff: build `scripts/lineage.sh`'s attestation-reading fix for `G-LIN-i`
+(CONTRACT.md §9), rename `gates/lineage-census/g_lin_i_attestation_test.go.pending-builder-fix` back to
+`.go`, confirm green, leave the mutant to the reviewer, land gate+fix+mutant+count-bump together.
+
+**Did, this round:**
+1. `mv gates/lineage-census/g_lin_i_attestation_test.go.pending-builder-fix …/g_lin_i_attestation_test.go`
+   — exactly the file r166 authored and measured RED, no content edit.
+2. **Fix, in `scripts/lineage.sh` only** (CONTRACT §9): new `manifest_rel="ops/conductor/
+   MBOM-ATTESTATION.md"` read before the walk — absent is the honest default (`attested` stays empty,
+   nothing added to it); present-but-unreadable is `cannot` (CANNOT ANSWER, exit 2); present-and-readable
+   populates a lowercased name set from every `^ATTESTED:[[:space:]]` line's second whitespace-delimited
+   field (name runs to first whitespace, matching CONTRACT's marker grammar exactly). `scan_file` gained a
+   4th `<mode>` arg (`"main"`/`"evidence"`) — the evidence zone is exempt from the verdict entirely, the
+   un-attested arm included, so it only runs in `"main"` mode. For each JSON file's clean bindings (every
+   hit line minus the ones that became an actual `BOUND-JSON` violation — an `ALLOW_SHORT`-rescued DENY hit
+   is clean and belongs in the attestation pool, not just a hit untouched by DENY at all), extracts the
+   quoted value via `sed -En 's/.../\2/p'` (the `-n ... p` form is load-bearing: a `model": {` nested-object
+   header line doesn't match the string-value pattern, and a plain `s///` without `-n`/`p` echoes the
+   unmatched input back unchanged, which manufactured a garbled `UNATTESTED-JSON …:    "model": {` line
+   before this was caught — see below) and checks it case-insensitively against the attested set, no
+   prefix credit (exact match only). New `LINEAGE: un-attested=<n>` summary line, always printed (never
+   folded into `violations`, never gates exit code).
+3. **Caught and fixed my own bug before it shipped**: first pass used a plain `sed -E 's/…/\2/'` for name
+   extraction. Ran the real-tree census to sanity-check beyond the gate's own fixtures and found
+   `UNATTESTED-JSON ops/loadout-champion-merged.json:    "model": {` — a `"model": { … }` nested-object
+   header (not a string tag) doesn't match the extraction pattern, and unmatched `sed s///` (without `-n`)
+   passes the input through unchanged, so the "name" became the raw line text. Switched to `sed -En
+   's/…/\2/p'`, which prints nothing on no-match; the `-z "${name}"` skip then correctly drops these lines.
+   Re-verified real tree: clean single-tag lines only.
+4. **Also fixed the committed `ops/conductor/MBOM-ATTESTATION.md`'s row formatting**, which did not match
+   the grammar the gate (and the CONTRACT text) actually specifies: both rows were written
+   `` `ATTESTED: gpt-oss:20b` — origin: … `` — wrapped in markdown backticks — so `^ATTESTED:` never
+   matched at start-of-line and the real tree read `un-attested=2` (`gpt-oss:20b` in both
+   `provisioning/loadout.json` and `ops/loadout-champion-merged.json`) despite both models having rows.
+   Stripped the leading/trailing backticks from the marker on both rows (content unchanged, only the
+   backtick-wrapping around the literal `ATTESTED: <name>` prefix removed) — this is a plain formatting
+   correction to a lane-writable manifest (`ops/conductor/`, not `gates/`, not a constitution doc) to match
+   an already-frozen, already-gated grammar, not a new policy call.
+5. **Verified:**
+   - `go test -tags gate -run TestGLin_i -v ./gates/lineage-census/...`: 5/5 subtests PASS (all four
+     CONTRACT §9 scenario groups, including the previously-vacuous `excluded_binding_not_double_counted`,
+     now passing for the real reason).
+   - Full unit, `go test -tags gate -count=1 ./gates/lineage-census/... -v`: 19/19 top-level tests green,
+     zero regressions (`a`–`h` all held).
+   - `sh scripts/lineage.sh --check` on the real tree: `violations=0`, `un-attested=0` (both rostered
+     models — `gpt-oss:20b`, `gemma4:26b` — now correctly attested; `gemma4:26b` has no JSON binding yet so
+     it doesn't appear either way).
+   - `sh scripts/citations.sh --check`: `violations=0`.
+   - `CGO_ENABLED=1 go test -tags gate -count=1 -run TestG09 ./gates/D0/`: pass.
+   - `CGO_ENABLED=1 go build ./...`: clean.
+
+**BLOCKED ON COMMIT — same reviewer-owned shape as Rounds 2/3/5, freshly triggered by un-suffixing the i
+file.** `just tripwire`:
+
+```
+lineage-census-reach (24LINEAGE-P2) -> ./gates/lineage-census/ TestGLin_ [a-original-deny] RED (19 ran, 0 skipped, 18 declared)
+TRIPWIRE NOT OBSERVED: 'lineage-census-reach (24LINEAGE-P2)' declares 18 test(s); the selection contained 19
+```
+
+`declaredIndex`'s entry for `lineage-census-reach` (`gates/D0/g10_tripwire_membership_test.go:187`) and
+`justfile:318`'s `--want` both still say `18` — last bumped for `G-LIN-a5`'s addition (Round 6). Identical
+mechanism to every prior round in this file: a genuinely-passing new top-level `TestGLin_` function bumps
+the real count before the declared one catches up, and the bump is two files, both reviewer-owned or
+reviewer-adjacent (`gates/D0/…` forbidden outright; `justfile` alone only moves the red, per `TestG11`'s
+cross-check).
+
+**Left uncommitted (working tree only), same as every prior round this pattern hit:** the gate file
+(renamed to `.go`), `scripts/lineage.sh`'s attestation-reading fix, `ops/conductor/MBOM-ATTESTATION.md`'s
+backtick-stripping fix. All checks above are green at hand-off; re-run them once `declaredIndex`'s
+`want: 18` → `19` and `justfile:318`'s `--want 18` → `19` land (same commit as each other, per `TestG11`),
+and once the reviewer adds `G-LIN-i`'s mutant — CONTRACT §9's own note: owed once the arm exists, gate +
+fix + mutant + count bump land together, one commit, no boundary where `just tripwire` is red.
+
+**Hole, flagged for the reviewer, not mine to fix:** the manifest's backtick-formatting bug (item 4 above)
+was silent under the gate's own fixtures — `manifest()` in `helpers_test.go` always writes the plain,
+unwrapped form, so no fixture exercised the markdown-prose row style the reviewer actually wrote by hand.
+Worth a fixture that writes an `` `ATTESTED: …` `` (backtick-wrapped) row and asserts it is treated as
+un-attested (the grammar is deliberately strict, start-of-line only — this is a control that the strict
+reading is intentional, not an accidental gap) so a future hand-authored manifest row doesn't silently
+stop attesting anything again.
+
+**No further builder-lane work identified this round for `gates/lineage-census`.** `24LINEAGE-P5`'s
+remaining items (1/2/4) are builder/operator per `REVIEW-r166`'s own accounting — item 5 (this round) is
+the only one that was builder-actionable and unblocked; the census attestation arm's implementation is
+now complete and verified, awaiting the reviewer's landing commit.

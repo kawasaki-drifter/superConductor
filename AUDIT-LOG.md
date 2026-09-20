@@ -5484,3 +5484,57 @@ deleted, `violations=0` restored exactly).
 (`TestG09_CitedFindingIdsHaveLedgerRows`) shares the same asymmetry; a fixture-level (vs. live-repo)
 reproduction for reviewer handoff.
 Detail: `AUDIT-FINDINGS-2026-09-20-PROVER181.md`.
+
+## 2026-09-20 — PROVER PASS 182 (out-of-loop falsifier) at `19301d447` + uncommitted working tree
+(previous pass: 181 at `831f448fe`)
+
+**1 NEW FINDING `24LINEAGE-P6` (MED, REVIEWER lane, gate-first).** ⭐⭐ **CONTRACT §9 PROMISES THE
+`ATTESTED:` MARKER SURVIVES SURROUNDING MARKDOWN SYNTAX; THE SHIPPED READ REQUIRES TRUE COLUMN-1
+START-OF-LINE, MEASURED BOTH WAYS.** Target: `G-LIN-i`'s attestation-reading fix, sitting uncommitted in
+the working tree on top of `REVIEW-r166`'s gate-first authoring (`TODO-lineage-census.md` Round 7 —
+blocked on commit by the standing `lineage-census-reach` declared-count tripwire, 18 vs 19, reviewer-owned,
+not a fresh finding). `scripts/lineage.sh` detects a manifest row with `grep -Ei '^ATTESTED:[[:space:]]'`,
+anchored at column 1; CONTRACT.md §9 states the marker is recognised "regardless of column order or
+surrounding markdown table syntax." MEASURED, live script, isolated 33-file fixture, same binding held
+constant: bare `ATTESTED: olmo3:7b — origin: sighted` → `un-attested=0` (control); the identical marker
+wrapped in a markdown table cell (`| ATTESTED: olmo3:7b | origin: sighted |`) or a bullet
+(`- ATTESTED: olmo3:7b — origin: sighted`) → `un-attested=1` both times, silently un-attesting a binding
+its author believes is attested. **Not contrived:** the two real rows in `ops/conductor/
+MBOM-ATTESTATION.md` were originally hand-written backtick-wrapped and hit this same failure this same
+round — the builder found it independently, fixed the two rows in place, and flagged the general gap as a
+"Hole... not mine to fix" in `TODO-lineage-census.md`, but scoped to the backtick case rather than the
+CONTRACT-vs-code contradiction generally. `un-attested` never gates exit code or `violations`
+(by design), so this degrades silently — no red gate, no error, only a human noticing the count moved.
+**Why the gate missed it:** `helpers_test.go`'s shared `manifest()` fixture builder always emits the bare,
+unwrapped form; none of `G-LIN-i`'s four subtests exercise any wrapped form, so CONTRACT §9's own
+"regardless of ... markdown table syntax" clause has never been checked by anything that runs.
+**Own-goal, disclosed:** this pass's first fixture (built under `build/prover-tmp/`, the sandbox
+disallowing `/tmp`) included scratch `.py` files and tripped the REAL `TestA05_PythonZoning` tripwire as a
+side effect — the standing "scratch `.py`/`.go` in the repo is in the exam" gotcha, recorded from a prior
+session. Cleaned up immediately (`rm -rf build/prover-tmp`); `just tripwire` re-confirmed back to its
+disclosed baseline (A05 green, only the known `lineage-census-reach` count mismatch remaining).
+
+**§3 TRIPWIRES:** `citations.sh --check` violations=0 (`cited=346 resolving=341`); `lineage.sh --check`
+(working-tree fix included) violations=0, `un-attested=0`, files=374; `TestG09` ok; `just tripwire`
+deterministic subset — every named property EXECUTED GREEN this round except `lineage-census-reach`, RED
+for the known/disclosed Round-7 count-bump reason only, not a fresh regression. LIVE block
+(seal/sandbox/provenance) UNREACHABLE THIS ROUND, standing, no hardware-day session.
+
+**§4b:** re-read `docs/00` §3 fresh; `G-LIN-i`/`24LINEAGE-P6` reaches the full-lineage sentence and "the
+MBOM is the deliverable this rule is measured by" in one hop — no drift, on the unit or on my own summary.
+
+**PROBE CLASSES:** (1) live zero-mutation execution against a constructed fixture, not the Go harness. (2)
+grammar-axis variation on the manifest line, keyed off the CONTRACT's own explicit claim. (3)
+CONTRACT-vs-code cross-check, sentence by sentence, against the actual regex/awk/sed pipeline rather than
+against the gate's fixtures. (4) fixture-vs-property gap check on `helpers_test.go`/`g_lin_i_…_test.go`
+line by line. (5) full §3 tripwire re-confirmation, including a self-inflicted regression caught and
+reverted. (6) full §4b re-read.
+**CLEARED:** `G-LIN-i`'s exact-match/no-prefix-credit/case-insensitivity/disjoint-from-DENY/
+CANNOT-ANSWER-on-unreadable-manifest behaviour for the bare marker form, all re-derived live; the
+`grep -vFxf` clean-bindings isolation (line-number-prefixed lines make exact-match unambiguous); the
+`gcit-i-the-exemption-is-silent` exam-residue incident report (repair matches pre-mutation state, no
+residual concern).
+**NOT RUN (gap visible):** `G-CIT-l`'s eventual fix (still RED-by-design, gate-first, nothing to falsify
+yet); a live-hardware pass on the LIVE tripwire block; an exhaustive sweep for the same wrapped-marker
+failure shape elsewhere in the tree's `PROSPECTIVE:`/`KNOWN`-style marker channels (spot-read only).
+Detail: `AUDIT-FINDINGS-2026-09-20-PROVER182.md`.

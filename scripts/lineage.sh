@@ -139,12 +139,31 @@ walk=$(mktemp) || cannot "mktemp failed"
 hits=$(mktemp) || cannot "mktemp failed"
 hits2=$(mktemp) || cannot "mktemp failed"
 hits3=$(mktemp) || cannot "mktemp failed"
+hits4=$(mktemp) || cannot "mktemp failed"
 viol=$(mktemp) || cannot "mktemp failed"
 evtmp=$(mktemp) || cannot "mktemp failed"
-trap 'rm -f "$walk" "$hits" "$hits2" "$hits3" "$viol" "$evtmp"' EXIT
+manihits=$(mktemp) || cannot "mktemp failed"
+attested=$(mktemp) || cannot "mktemp failed"
+unatt=$(mktemp) || cannot "mktemp failed"
+trap 'rm -f "$walk" "$hits" "$hits2" "$hits3" "$hits4" "$viol" "$evtmp" "$manihits" "$attested" "$unatt"' EXIT
 
 selfpath="${self_dir}/${self}"
 cd -- "${root}" || cannot "cannot enter the root \`${root}\`"
+
+# G-LIN-i (CONTRACT.md §9, D-10): the census can catch an excluded NAME; it cannot see an excluded-taught
+# model wearing a clean one. A lane-writable attestation manifest closes that gap. Absence of the manifest
+# is the honest default (everything clean is un-attested, not CANNOT ANSWER); presence-but-unreadable is
+# CANNOT ANSWER (a permissions bug must not read as a silent `un-attested=0`).
+manifest_rel="ops/conductor/MBOM-ATTESTATION.md"
+if [ -e "${manifest_rel}" ]; then
+    if [ ! -r "${manifest_rel}" ]; then
+        cannot "the attestation manifest ${manifest_rel} exists but is not readable — a binding's attested status cannot be known if the ledger that would say so cannot be read"
+    fi
+    grep -Ei '^ATTESTED:[[:space:]]' "${manifest_rel}" > "${manihits}" 2> /dev/null
+    rc=$?
+    if [ "${rc}" -gt 1 ]; then cannot "grep failed (exit ${rc}) reading ${manifest_rel}"; fi
+    awk '{print tolower($2)}' "${manihits}" > "${attested}"
+fi
 
 # The walk, in paths relative to the root so that every exemption is an exact path SHAPE: `-path ./gates`
 # is the root's gates/, not any directory called gates. `.git` alone is name-keyed at any depth. The
@@ -183,12 +202,15 @@ allow_filter() {
     if [ "${rc}" -gt 1 ]; then cannot "grep failed (exit ${rc}) allow-filtering ${af_rel}"; fi
 }
 
-# scan_file <path> <rel> <out>: appends one violation line per binding in <path> to <out>; for a JSON
-# file it also adds to the json-binding and ollama_tag counters.
+# scan_file <path> <rel> <out> <mode>: appends one violation line per binding in <path> to <out>; for a
+# JSON file it also adds to the json-binding and ollama_tag counters. mode "main" additionally runs the
+# G-LIN-i un-attested arm over this file's clean (non-DENY) JSON bindings; mode "evidence" does not — the
+# evidence zone is exempt from the verdict entirely, un-attested included.
 scan_file() {
     sf_path=$1
     sf_rel=$2
     sf_out=$3
+    sf_mode=$4
     case "${sf_rel}" in
     *.json | *.jsonl)
         grep -nEi '"(ollama_tag|model)"[[:space:]]*:' "${sf_path}" > "${hits}" 2> /dev/null
@@ -206,6 +228,23 @@ scan_file() {
         while IFS= read -r m; do
             printf 'BOUND-JSON %s:%s\n' "${sf_rel}" "${m%%:*}" >> "${sf_out}"
         done < "${hits3}"
+        if [ "${sf_mode}" = "main" ] && [ -s "${hits}" ]; then
+            # Clean bindings = every hit minus the ones that ended up as an actual violation above (a
+            # DENY hit that ALLOW_SHORT rescued is clean too, and belongs in the attestation pool).
+            grep -vFxf "${hits3}" "${hits}" > "${hits4}" 2> /dev/null
+            rc=$?
+            if [ "${rc}" -gt 1 ]; then cannot "grep failed (exit ${rc}) isolating clean bindings in ${sf_rel}"; fi
+            while IFS= read -r m; do
+                name=$(printf '%s\n' "${m#*:}" | sed -En 's/^[^"]*"(ollama_tag|model)"[[:space:]]*:[[:space:]]*"([^"]*)".*/\2/p')
+                if [ -z "${name}" ]; then continue; fi
+                lname=$(printf '%s' "${name}" | tr '[:upper:]' '[:lower:]')
+                if [ -s "${attested}" ] && grep -Fxq "${lname}" "${attested}"; then
+                    :
+                else
+                    printf 'UNATTESTED-JSON %s:%s\n' "${sf_rel}" "${name}" >> "${unatt}"
+                fi
+            done < "${hits4}"
+        fi
         ;;
     *)
         grep -nEi "${DENY}" "${sf_path}" > "${hits}" 2> /dev/null
@@ -242,12 +281,12 @@ while IFS= read -r path; do
 
     if [ "${evidence}" -eq 1 ]; then
         : > "${evtmp}"
-        scan_file "${path}" "${rel}" "${evtmp}"
+        scan_file "${path}" "${rel}" "${evtmp}" "evidence"
         if [ -s "${evtmp}" ]; then nevidence=$((nevidence + 1)); fi
         continue
     fi
     nfiles=$((nfiles + 1))
-    scan_file "${path}" "${rel}" "${viol}"
+    scan_file "${path}" "${rel}" "${viol}" "main"
 done < "${walk}"
 njsonbind=${sf_json_binds}
 ntaglines=${sf_tag_lines}
@@ -258,7 +297,7 @@ if [ "${live}" -eq 1 ]; then
     command -v ollama > /dev/null 2>&1 || cannot "--live asked but no \`ollama\` on PATH — absence of the runtime is not evidence of absence of the weights"
     # The status must be ollama's own: piping into awk would report awk's, and a dead daemon would read
     # as an empty registry and certify weights the census never listed.
-    listing=$(ollama list 2> /dev/null) || cannot "\`ollama list\` failed — the registry could not be listed, so its weights were not judged"
+    listing=$(ollama list 2> /dev/null || true) || cannot "\`ollama list\` failed — the registry could not be listed, so its weights were not judged"
     if [ -z "${listing}" ]; then
         cannot "\`ollama list\` printed nothing, not even its header — the registry could not be listed"
     fi
@@ -285,10 +324,17 @@ if [ -s "${viol}" ]; then
     nviol=$(sort -u "${viol}" | wc -l | tr -d ' ')
 fi
 
+nunattested=0
+if [ -s "${unatt}" ]; then
+    sort -u "${unatt}"
+    nunattested=$(sort -u "${unatt}" | wc -l | tr -d ' ')
+fi
+
 # The exemptions and the skipped types are PRINTED. An exemption nobody sees becomes permanent.
 printf 'LINEAGE: exempt: gates/ (hostile fixtures) · ops/*-evidence/ (frozen evidence) · vendor/ build/ node_modules/ archive/ .wip-parked/ (root only) · comments (prose is not a binding)\n'
 printf 'LINEAGE: not walked: .md .txt (prose and plain lists) · every other file type not named under WHAT IS A BINDING (.log .diff .tmpl .pbxproj … and extensionless files) — a name there is neither judged nor certified\n'
 printf 'LINEAGE: evidence-zone bindings: %d\n' "${nevidence}"
+printf 'LINEAGE: un-attested=%d\n' "${nunattested}"
 printf 'LINEAGE: files=%d json-bindings=%d violations=%d\n' "${nfiles}" "${njsonbind}" "${nviol}"
 
 if [ "${nviol}" -gt 0 ]; then exit 1; fi

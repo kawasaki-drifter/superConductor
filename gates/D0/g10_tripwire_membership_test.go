@@ -184,7 +184,12 @@ var declaredIndex = []declaredObs{
 	// gate-precedes-fix handoff: `g_lin_a4_ring_allowlist_gap_test.go` rejoined compilation once
 	// `ALLOW_SHORT` was widened to green it (`TestGLin_a4_RingCompoundsStayClean`, 8/8), landing gate +
 	// fix + mutant + this count bump in one commit per the bind. 17 -> 18 here for the same reason.
-	{label: "lineage-census-reach (24LINEAGE-P2)", want: 18,
+	// EXTENDED 2026-09-20 (r166/D-9's bind, delegated), OPEN-FINDINGS 24LINEAGE-P5 item 5. D-10 ruled the
+	// attestation-manifest mechanism; `g_lin_i_attestation_test.go` (one top-level test,
+	// `TestGLin_i_Attestation`, deliberately — see its own header on the tripwire-count discipline) added a
+	// 19th, landing gate + `scripts/lineage.sh` fix + three mutants + this count bump together, same bind
+	// as `a4`. 18 -> 19 here for the same reason.
+	{label: "lineage-census-reach (24LINEAGE-P2)", want: 19,
 		run: "TestGLin_",
 		pkg: "./gates/lineage-census/"},
 	// DECLARED 2026-08-13 (r117), OPEN-FINDINGS 24TRIP-P16 (MED, REVIEWER). The A03 package has two tests

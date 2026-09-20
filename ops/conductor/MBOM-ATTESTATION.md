@@ -21,11 +21,11 @@ from every binding — its absence here is the mechanism working, not a gap to f
 
 ## Rows
 
-`ATTESTED: gpt-oss:20b` — origin: OpenAI (US), Apache-2.0. Teacher-lineage: no Chinese-origin teacher
+ATTESTED: gpt-oss:20b — origin: OpenAI (US), Apache-2.0. Teacher-lineage: no Chinese-origin teacher
 indicated in public model-card materials; primary roster model, `docs/01` §2.2a. Sighted: `docs/00` §6
 2026-09-19 row (full-lineage rule authored against this roster). By: operator. Date: 2026-09-19.
 
-`ATTESTED: gemma4:26b` — origin: Google (US), Apache-2.0 (a deliberate change from Gemma 3's custom
+ATTESTED: gemma4:26b — origin: Google (US), Apache-2.0 (a deliberate change from Gemma 3's custom
 licence, confirmed across Google/Wikipedia/HF/llm-stats). Teacher-lineage: "built from Gemini 3 research"
 per the documented Gemma 2/3 distilled-from-Gemini precedent; no Chinese-origin teacher indicated.
 **Caveat carried from the sighting (`ops/conductor/AWAITING-OPERATOR.md` D-1): strong indicators sighted,

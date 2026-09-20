@@ -3,6 +3,73 @@
 Every ruling here is **delegated** — made by a fresh adjudicator context against the frozen docs, never
 presented as operator-reviewed. Any ruling reopens at operator word. Newest first.
 
+### D-11 — `gpt-oss:20b` measured 9/9 ANSWER-verb grounding failures live — halt/rollback, or diagnose in place? — RULED 2026-09-20 (delegated)
+
+**Verdict: RULE — option (1), the proposer's recommendation, adopted with urgency escalated beyond what the
+proposer framed and one option foreclosed outright rather than merely disfavoured.** `gpt-oss:20b` keeps
+serving as the T1 reason model. This is filed as a new OPEN-FINDINGS row (`24GROUND-P36`, added by this
+ruling, below) and becomes the SINGLE HIGHEST-PRIORITY item in the tree — ahead of every remaining
+`24LINEAGE-P5` sub-item and every other OPEN reviewer/prover-lane finding — for the next prover pass to
+diagnose. Not diagnosed here, per `docs/03` §3's own boundary (reading the implementation to guess at cause
+is not this role's or the reviewer's to do; it is prover-shaped work).
+
+**Option 2 (roll back to `olmo3-instruct:7b`) is not something I can rule, in either direction, at any
+provisional strength.** It is a direct collision with ADDENDUM §2's reserved-set item 3 (relaxation of a
+`docs/00` §3 invariant) — the full-lineage rule that excludes Olmo was itself just ruled BROAD five hours
+earlier in the same day's session (`docs/00` §6 2026-09-20, D-5). Re-admitting the excluded model to work
+around an unrelated-looking defect is exactly the kind of trade only the operator may authorize, and the
+proposer's own framing already names it as "likely the wrong trade" — I agree, but the more important point
+is that it is not mine to weigh at all, so it is FORECLOSED here, not merely deprioritized. If the prover's
+diagnosis later implicates the swap itself as cause (not yet measured — see below), that would be new grounds
+for a fresh D-item, not a reason to reopen this one.
+
+**Option 3 (an alternative lineage-clean candidate, e.g. `gemma4:26b`) is not adopted now.** No measurement
+points at the generator identity as cause, and swapping again on no diagnostic evidence is the same
+undisciplined move as option 2 wearing a compliant model name — `docs/03` §5's "prove each new gate bites on
+a real violation before trusting its green" cuts the same way against "swap and hope." It stays open as a
+candidate the diagnosis may later point toward, not a substitute for diagnosing.
+
+**Grounds:** `docs/00` §3's own guarantee — *"An answer that cannot cite says so. Never a fabricated source,
+never a silent guess"* — is the frame for why option 1 is safe to adopt without operator sign-off: the
+measured failure mode (`class="ungrounded"` 9/9, `kind="answer"` and `producer.model` genuinely `gpt-oss:20b`
+in all nine) is the FAIL-SAFE path firing, not a laundering failure — identical in KIND to the accepted
+residual `docs/00` §6 ruled on 2026-08-11 for `24GROUND-P2`, and therefore governed by the same precedent
+that continuing to serve a model whose failure mode is honest refusal, not fabrication, does not itself
+breach a §3 invariant. **It is not the SAME finding and must not be folded into that closure**: 2026-08-11
+accepted a ~5% residual, sampled, mixed within a run, on `olmo3-instruct:7b`; this is 9/9 (100%), uniform
+across every cycle, on the model the shipped loadout serves today. Magnitude is the whole reason this gets
+top-priority urgency rather than routine-queue treatment, even though the failure direction is the accepted
+one. Separately, `docs/00` §6's 2026-08-27 architectural invariant states the trust path (retrieval, scoring,
+entailment, citation attach, class assignment) is DETERMINISTIC and generator-independent by design — the
+generative attribution turn was DELETED specifically so the verdict would not depend on which model phrased
+the answer. A 100% verdict swing coincident with a generator swap is therefore notable against the tree's own
+stated architecture (worth flagging to the prover as a direction, not a cause — the reviewer's own uniform
+per-cycle-not-per-ask reading already points elsewhere, toward a per-boot/per-provisioning cause over a
+per-sample one, and I am not resolving that conflict by guessing).
+
+**Considered against adopting (1), stated per the role's own requirement:**
+1. The shipped default is, right now, answering the product's core ANSWER-verb question dishonestly-useless
+   on this fixture — every grounded question a field operator asks under this configuration risks the same
+   100% refusal rate until diagnosed, and there is no measured floor on how long diagnosis takes. Weighed:
+   the alternative (option 2) trades a measured usefulness failure for an authorized-nowhere safety-posture
+   regression (re-admitting excluded lineage) to fix a defect not yet shown to be caused by the model at all —
+   worse on both the immediate and the governance axis.
+2. Filing a new OPEN-FINDINGS row rather than reopening `24GROUND-P2` risks looking like inventing scope
+   beyond what D-11 asked. Weighed: `24GROUND-P2`'s Status cell explicitly closed on a stated magnitude
+   (~5%, sampled) that this measurement does not match (100%, uniform); treating 9/9-uniform as a reopening
+   of a ~5%-sampled acceptance would itself be the kind of proxy-substitution `docs/04` #10 warns against —
+   different magnitude, different uniformity signature, arguably different cause, needs its own row so the
+   severity-governor (ADDENDUM §4) can see and prioritize it correctly next round.
+
+**Binds:** the new `24GROUND-P36` row (added below, this ruling) is PROVER lane, marked urgent/top-priority —
+outranks every other OPEN reviewer/prover finding including `24LINEAGE-P5`'s remaining sub-items, per the
+severity logic ADDENDUM §4 states for the reviewer, extended here to the equivalent prover choice since no
+narrower rule exists and the magnitude here is categorically higher than anything else currently OPEN. No
+lane treats this as licence to swap the T1 reason model again absent new diagnostic evidence (options 2 and
+3 above). `24GROUND-P2`'s CLOSED status is untouched — this does not reopen it.
+
+**Delegated; reopens at operator word.**
+
 ### D-10 — `24LINEAGE-P1` item 5's attestation mechanism: what shape closes the census's property-vs-proxy gap? — RULED 2026-09-20 (delegated)
 
 **Verdict: RULE — option (1), the proposer's recommendation, adopted with one naming refinement.** A new

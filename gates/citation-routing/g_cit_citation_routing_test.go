@@ -973,3 +973,186 @@ func TestGCITk_TheCommitTimeVerdictIgnoresUncommittedDiskState(t *testing.T) {
 		}
 	}
 }
+
+// ---------------------------------------------------------------------------------------------------
+// G-CIT-l — the CITING side of the same commit-time property `G-CIT-k` froze for the LEDGER side —
+// added post-acceptance, `24CONF-P11`. `G-CIT-k` made the census's ledger read git-aware; the walk that
+// discovers which files to scan for citations, three lines later in `scripts/citations.sh`, is still a
+// plain `find "${root}" ...` over the disk, with no notion of HEAD, the index, or what a `git commit`
+// landing right now would actually contain. `24CONF-P2`'s own property was stated for the whole census,
+// not just the ledger half.
+//
+// THREE STATES, MEASURED LIVE (prover pass 181, `AUDIT-FINDINGS-2026-09-20-PROVER181.md`) and fixtured
+// here exactly as that row names them — a mutant that only fixes one direction passes a corpus that only
+// ever exercises the other:
+//
+//   - committed+clean (CONTROL): an ordinary citation in a file already in HEAD. Must keep working — a
+//     fix that reroutes the walk through git must not stop seeing what git itself would call committed.
+//   - untracked-only (DIRECTION A, false positive, MED — measured live: a scratch file under `build/`
+//     with an id-shaped token, never `git add`ed, flips `violations=0` to `violations=1` for an id that
+//     is not part of any commit about to land). The census must not gate a commit on a file `git commit`
+//     (with no `-a`, no explicit add) would not even touch.
+//   - staged-then-reverted-on-disk (DIRECTION B, false negative, HIGH — the one this census exists to
+//     prevent, structurally certain but not separately execute-tested by the prover this pass): a file
+//     is `git add`ed with an undeclared citation, then the WORKING-TREE copy is overwritten to remove
+//     that citation, with no re-`git add`. The INDEX — what `git commit` would actually land — still
+//     carries the citation; the disk does not. A disk-only walk goes quiet on exactly the case the
+//     commit-time check was built to catch.
+//
+// Does not mandate a mechanism, same disclosure `G-CIT-k`'s own CONTRACT entry carries: the fix could
+// drive the walk from `git ls-files` (tracked + staged paths) and read staged content via `git show
+// :<path>` into scratch copies, falling back to the current disk walk when `${root}` is not a git work
+// tree (every constructed fixture in every OTHER arm in this file, none of which call `gitCommitAll`) —
+// the same fallback shape `G-CIT-k`'s own fix already uses for the ledger reads.
+// ---------------------------------------------------------------------------------------------------
+
+func TestGCITl_TheCitingWalkMustTrackTheIndexNotTheDisk(t *testing.T) {
+	t.Run("control_committed_clean_keeps_working", func(t *testing.T) {
+		g := ghostID(110)
+		resolved := ghostID(111)
+
+		f := newFixture(t)
+		f.give(resolved)
+		f.add("REPORT-committed-control.md", "an ordinary undeclared citation of `"+g+"`, no row anywhere\n"+
+			"and a resolving citation of `"+resolved+"` right beside it\n")
+		root := f.write()
+		gitCommitAll(t, root, "baseline: everything here is committed and clean")
+
+		code, out := runCensus(t, root)
+
+		mustExit(t, code, 1, out,
+			"the control must still fail EXACTLY as it always has — an undeclared citation of an id with no\n"+
+				"row, sitting in a file already in HEAD, is not touched by anything this arm is about.")
+		mustHave(t, out, violation{"UNROUTED", g, "REPORT-committed-control.md", 1},
+			"a fix that routes the citing walk through git must not stop seeing files git itself calls\n"+
+				"committed — that would trade one blind spot for a much bigger one.")
+		for _, v := range parseViolations(out) {
+			if v.id == resolved {
+				t.Fatalf("G-CIT-l FAILED: the control id `%s`, which HAS a committed row, is reported as `%s`.\n\ncensus output:\n%s",
+					resolved, v.class, out)
+			}
+		}
+	})
+
+	t.Run("direction_a_untracked_scratch_file_is_not_a_violation", func(t *testing.T) {
+		g := ghostID(112)
+		resolved := ghostID(113)
+
+		f := newFixture(t)
+		f.give(resolved)
+		f.add("REPORT-tracked-control.md", "a resolving citation of `"+resolved+"` in a committed file\n")
+		root := f.write()
+		gitCommitAll(t, root, "baseline: one committed, resolving citation")
+
+		// Exactly the live repro from `24CONF-P11`: a scratch file under `build/`, written to disk,
+		// NEVER `git add`ed. `git status` on this tree would call it untracked; a plain `git commit`
+		// right now would not include one byte of it.
+		scratch := filepath.Join(root, "build", "prover-tmp", "PROVER-CITSCAN-PROBE.md")
+		if err := os.MkdirAll(filepath.Dir(scratch), 0o755); err != nil {
+			t.Fatalf("G-CIT-l FAILED: building the fixture's untracked scratch file: %v", err)
+		}
+		if err := os.WriteFile(scratch, []byte("a stray note mentioning `"+g+"`, no row, never staged\n"), 0o644); err != nil {
+			t.Fatalf("G-CIT-l FAILED: writing the fixture's untracked scratch file: %v", err)
+		}
+
+		// Ground truth, from git itself, not assumed: this path really is untracked.
+		status := exec.Command("git", "status", "--porcelain", "--", "build/prover-tmp/PROVER-CITSCAN-PROBE.md")
+		status.Dir = root
+		out, err := status.CombinedOutput()
+		if err != nil {
+			t.Fatalf("G-CIT-l FAILED: could not check the fixture's own git status: %v\n%s", err, out)
+		}
+		if !strings.HasPrefix(strings.TrimSpace(string(out)), "??") {
+			t.Fatalf("G-CIT-l FAILED: the fixture's scratch file is not untracked (`git status` said %q) — "+
+				"the arm's premise does not hold. Fixture bug, not a finding.", string(out))
+		}
+
+		code, out2 := runCensus(t, root)
+
+		mustExit(t, code, 0, out2,
+			"THE MEASURED DEFECT, REPRODUCED (`24CONF-P11` direction A). A file `git commit` (no `-a`, no\n"+
+				"explicit add) would not touch at all must not be able to block that same commit. The walk read\n"+
+				"the disk it happened to be pointed at, not the tree the commit is about to produce.")
+		mustNotHaveAt(t, out2, "build/prover-tmp/PROVER-CITSCAN-PROBE.md", 1,
+			"an id-shaped token in a file that is not staged and not tracked is not a citation about to land\n"+
+				"anywhere — gating an unrelated commit on it is exactly the false-positive direction A measured\n"+
+				"live on the real repo (`build/sweep.out` and six siblings, already resolving only by luck).")
+		for _, v := range parseViolations(out2) {
+			if v.id == resolved {
+				t.Fatalf("G-CIT-l FAILED: the control id `%s`, which HAS a committed row, is reported as `%s`.\n\ncensus output:\n%s",
+					resolved, v.class, out2)
+			}
+		}
+	})
+
+	t.Run("direction_b_staged_citation_survives_a_disk_revert", func(t *testing.T) {
+		g := ghostID(114)
+		resolved := ghostID(115)
+
+		f := newFixture(t)
+		f.give(resolved)
+		f.add("REPORT-tracked-control.md", "a resolving citation of `"+resolved+"` in a committed file\n")
+		root := f.write()
+		gitCommitAll(t, root, "baseline: one committed, resolving citation")
+
+		// Stage a NEW file whose committed-if-you-ran-`git commit`-right-now content carries an
+		// undeclared citation.
+		newPath := filepath.Join(root, "REPORT-about-to-land.md")
+		staged := "an undeclared citation of `" + g + "`, about to be committed, no row anywhere\n"
+		if err := os.WriteFile(newPath, []byte(staged), 0o644); err != nil {
+			t.Fatalf("G-CIT-l FAILED: writing the fixture's new file: %v", err)
+		}
+		add := exec.Command("git", "add", "REPORT-about-to-land.md")
+		add.Dir = root
+		if out, err := add.CombinedOutput(); err != nil {
+			t.Fatalf("G-CIT-l FAILED: `git add` on the fixture: %v\n%s", err, out)
+		}
+
+		// Now revert the WORKING-TREE copy only — no re-`git add` — so disk and index diverge exactly
+		// as `24CONF-P11` names it: "a citation staged-to-commit but reverted on disk before the hook
+		// fires."
+		reverted := "nothing citeable here — the citation above was removed from disk, not from the index\n"
+		if err := os.WriteFile(newPath, []byte(reverted), 0o644); err != nil {
+			t.Fatalf("G-CIT-l FAILED: reverting the fixture's file on disk: %v", err)
+		}
+
+		// Ground truth, from git itself, not assumed: the INDEX (what `git commit` would produce) still
+		// carries the citation; the working tree does not.
+		showIndex := exec.Command("git", "show", ":REPORT-about-to-land.md")
+		showIndex.Dir = root
+		indexContent, err := showIndex.CombinedOutput()
+		if err != nil {
+			t.Fatalf("G-CIT-l FAILED: could not read the fixture's own index: %v\n%s", err, indexContent)
+		}
+		if !strings.Contains(string(indexContent), g) {
+			t.Fatalf("G-CIT-l FAILED: the fixture's own index copy does not carry `%s` — the arm's premise\n"+
+				"(the citation is staged, only the disk was reverted) does not hold. Fixture bug, not a finding.", g)
+		}
+		disk, err := os.ReadFile(newPath)
+		if err != nil {
+			t.Fatalf("G-CIT-l FAILED: reading the fixture's disk copy back: %v", err)
+		}
+		if strings.Contains(string(disk), g) {
+			t.Fatalf("G-CIT-l FAILED: the fixture's own disk copy still carries `%s` — the revert did not take.\n"+
+				"Fixture bug, not a finding.", g)
+		}
+
+		code, out := runCensus(t, root)
+
+		mustExit(t, code, 1, out,
+			"THE MEASURED DEFECT, REPRODUCED (`24CONF-P11` direction B — the one this census exists to\n"+
+				"prevent). A `git commit` landing right now would produce a checkout carrying the undeclared\n"+
+				"citation of `"+g+"`. A walk that reads the disk it happens to be pointed at, instead of the\n"+
+				"index a commit would actually produce, goes silent on exactly this — an unrouted citation\n"+
+				"ships with nothing to stop it.")
+		mustHave(t, out, violation{"UNROUTED", g, "REPORT-about-to-land.md", 1},
+			"the staged citation must be reported even though the WORKING-TREE copy no longer shows it — the\n"+
+				"index is what a commit produces, and the census's exit code gates the commit, not the disk.")
+		for _, v := range parseViolations(out) {
+			if v.id == resolved {
+				t.Fatalf("G-CIT-l FAILED: the control id `%s`, which HAS a committed row, is reported as `%s`.\n\ncensus output:\n%s",
+					resolved, v.class, out)
+			}
+		}
+	})
+}

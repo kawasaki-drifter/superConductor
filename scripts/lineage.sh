@@ -297,7 +297,7 @@ if [ "${live}" -eq 1 ]; then
     command -v ollama > /dev/null 2>&1 || cannot "--live asked but no \`ollama\` on PATH — absence of the runtime is not evidence of absence of the weights"
     # The status must be ollama's own: piping into awk would report awk's, and a dead daemon would read
     # as an empty registry and certify weights the census never listed.
-    listing=$(ollama list 2> /dev/null || true) || cannot "\`ollama list\` failed — the registry could not be listed, so its weights were not judged"
+    listing=$(ollama list 2> /dev/null) || cannot "\`ollama list\` failed — the registry could not be listed, so its weights were not judged"
     if [ -z "${listing}" ]; then
         cannot "\`ollama list\` printed nothing, not even its header — the registry could not be listed"
     fi

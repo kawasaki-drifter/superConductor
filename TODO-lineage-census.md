@@ -107,3 +107,54 @@ D-8 (ruled by the adjudicator, found at this round's start, uncommitted) binds t
 **Mutant impact, flagged for the reviewer (not mine to fix):** `gates/lineage-census/mutants/a3-drop-24lineage-p3-fix.sh` is a byte-exact anchor against the ROUND-3 enumeration text (`ling-flash|ring-flash` on the `ling-mini|ring-1t` line, `minimax-([a-z]+-)?[0-9]`, `step-3`/`step1x`) that this round's grammar rewrite removed outright — the anchor now occurs 0 times, so `--apply-all` will refuse with "the script was reworded; RE-DERIVE" (the documented, expected outcome per the mutant's own header and the `a-drop-inclusionai-org` precedent from Round 2/`24CONF-P7`). This mutant needs re-deriving against the new grammar-anchored lines at the unit's next acceptance, same as D-8 itself already anticipates ("Reviewer lane extends `gates/lineage-census` with a mutant proving the anchor catches an unenumerated sibling tag from each of the three families, plus a fixture proving the allow-list does not false-positive").
 
 **A full `--apply-all` sweep was NOT completed this round** — the working tree carried a large batch of pre-existing uncommitted content (this round's own start-of-session state: `REVIEW-r159`, `CONTRACT.md` §1b, the `g_lin_a3_…` gate + its mutant, the `24LINEAGE-P2` `want: 16` bump, `DECISIONS-LOG.md`/`DECISIONS-PENDING.md` D-8, `OPEN-FINDINGS.md`, `DIGEST-20260919.md` — all independently verified green this round, see above) and the runner's `restore_tree` check treats ANY existing diff under `gates/lineage-census/` as "self-mutation," aborting the pass on the FIRST mutant even though nothing was actually lost (`git diff HEAD --stat` before and after matched exactly). Rather than fight the runner against a known-dirty tree, committed the whole verified batch (see commit below) so the NEXT sweep runs against a clean baseline. The reviewer's mutant pass against a clean tree, including the re-derived `a3-drop-24lineage-p3-fix` and new mutants for the grammar anchor + allow-list, is owed at this unit's next acceptance — same pattern as Round 2/3.
+
+---
+
+## Round 5 (`G-LIN-a4`, D-9's bind, `REVIEW-r162`) — builder, delegated, 2026-09-20
+
+D-9 (adjudicator, ruled 2026-09-20) unblocked `G-LIN-a4`'s handoff explicitly: rename
+`gates/lineage-census/g_lin_a4_ring_allowlist_gap_test.go.pending-D-9` back to `.go`, build the
+`ALLOW_SHORT` widening, hand back for the mutant — land gate+fix+mutant together, no commit boundary
+where `just tripwire` is left red. `REVIEW-r162` re-verified the renamed gate RED (8/8 `ring-`
+compounds) against the live, unmodified script before re-suffixing it back to `.pending-D-9` for
+commit-hook safety, then handed off.
+
+**Did, this round:**
+1. `git mv gates/lineage-census/g_lin_a4_ring_allowlist_gap_test.go.pending-D-9 …/g_lin_a4_ring_allowlist_gap_test.go` — exactly the file r161/r162 authored and measured, no content edit.
+2. Re-confirmed RED before any fix: `go test -tags gate -count=1 -run TestGLin_a4_RingCompoundsStayClean ./gates/lineage-census/ -v` — 8/8 FAIL (`ring-0`, `ring-3`, `ring-signature`, `ring-shaped`, `ring-around`, `ring-topology`, `ring-oscillator`, `ring-terminal`), matching r161/r162's measurement exactly.
+3. **Fix, in `scripts/lineage.sh` only:** `ALLOW_SHORT` gained a second literal-alternation line — `ring-0|ring-3|ring-signature|ring-shaped|ring-around|ring-topology|ring-oscillator|ring-terminal` — same style as the existing ten-entry line (plain substring alternation, not a grammar anchor; `ALLOW_SHORT` was already enumeration before this round, so this doesn't touch the `a5-widen-to-enumeration` mutant's `DENY_SHORT` anchor text at all — verified: `git diff scripts/lineage.sh` only adds a new `ALLOW_SHORT=` line, `DENY_SHORT` untouched). None of the eight new strings collides with any must-stay-caught tag from `g_lin_a2_…`/`g_lin_a3_…`/`g_lin_a5_…`'s tables (`ling-mini:2b`, `ring-1t`, `ling-flash-2.0`, `ring-flash`, `ling-2.0`, `ling-pro-1.5`, `ring-2t`, `ring-mini-2` — checked by inspection, no substring overlap).
+4. **Verified:**
+   - `TestGLin_a4_RingCompoundsStayClean`: 8/8 PASS.
+   - Full unit, `go test -tags gate -count=1 ./gates/lineage-census/... -v`: 18/18 top-level tests green, zero regressions (`a2`, `a3`, `a5`, `b` collision controls all held).
+   - `sh scripts/citations.sh --check`: `violations=0`.
+   - `sh scripts/lineage.sh --check` on the real tree: `violations=0` (`files=374 json-bindings=10`).
+   - `CGO_ENABLED=1 go test -tags gate -count=1 -run TestG09 ./gates/D0/`: pass.
+   - `CGO_ENABLED=1 go build ./...`: clean.
+
+**BLOCKED ON COMMIT — same reviewer-owned shape as Round 2/3, freshly triggered by un-suffixing the a4 file.** `just tripwire`:
+
+```
+lineage-census-reach (24LINEAGE-P2) -> ./gates/lineage-census/ TestGLin_ [a-original-deny] RED (18 ran, 0 skipped, 17 declared)
+TRIPWIRE NOT OBSERVED: 'lineage-census-reach (24LINEAGE-P2)' declares 17 test(s); the selection contained 18
+```
+
+`grep -c '^func TestGLin_' gates/lineage-census/*.go` = 18 today; `declaredIndex`'s entry for
+`lineage-census-reach` (`gates/D0/g10_tripwire_membership_test.go:185`) and `justfile:318`'s `--want`
+both still say `17` — last bumped for `G-LIN-a5`'s addition (r160/r161), one round before `G-LIN-a4`
+rejoined compilation. Exactly Round 2's mechanism (`want: 14` → `15`) and Round 3's (`15` → `16`):
+adding a top-level `TestGLin_` function bumps the real count before the declared one catches up, and
+the bump is two files, both reviewer-owned or reviewer-adjacent — `gates/D0/…` is forbidden to the
+builder outright, and `justfile` alone does not fix anything (it only moves the red, per Round 2's own
+finding: `TestG11_EveryTripwireDeclaresWhatItObserves` cross-checks the `justfile` recipe text against
+`gates/D0`'s struct, so both must move together).
+
+**Left uncommitted (working tree only), same as every prior round this pattern hit:** the gate file
+(renamed to `.go`), `scripts/lineage.sh`'s `ALLOW_SHORT` widening. All four integrity checks above are
+green at hand-off; re-run them once `declaredIndex`'s `want: 17` → `18` and `justfile:318`'s `--want 17`
+→ `18` land (same commit as each other, per `TestG11`), and once the reviewer adds `G-LIN-a4`'s mutant —
+D-9's bind: gate + fix + mutant + the count bump land together, in one commit, no boundary where
+`just tripwire` is red.
+
+**Housekeeping confirmed:** the stale `AD` index entry D-9 flagged (`git status` showing
+`g_lin_a4_ring_allowlist_gap_test.go` staged as new while absent from the working tree) was already
+clean at this round's start — not reproduced, no action needed.

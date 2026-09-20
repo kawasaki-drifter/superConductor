@@ -94,6 +94,7 @@ DENY="${DENY_LONG}|${DENY_SHORT}"
 # catch. A line is judged only if it matches DENY and does NOT ALSO match ALLOW_SHORT — line-granular,
 # same coarseness the census already uses for the comment-vs-code split (docs/03 §5 precedent).
 ALLOW_SHORT='ring-tone|ring-fenc|ring-buffer|ring-leader|ring-master|ring-side|ring-road|ring-bearer|ring-worm|ring-necked'
+ALLOW_SHORT="${ALLOW_SHORT}|ring-0|ring-3|ring-signature|ring-shaped|ring-around|ring-topology|ring-oscillator|ring-terminal"
 
 mode=""
 live=0

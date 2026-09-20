@@ -310,12 +310,12 @@ tripwire:
     # directory or a dead registry, the evidence zone counted. Without it a re-loosened census (a name-keyed
     # prune, a discarded `find` status, an emptied family list) stays green here and reds only at
     # `--apply-all`. It drives the REAL script against fixtures under t.TempDir(); no host capability, NOT
-    # conditional, NOT `--skip`. `TestGLin_` selects all 17 top-level tests (~21s) as of r161
+    # conditional, NOT `--skip`. `TestGLin_` selects all 18 top-level tests (~27s) as of r162
     # (24CONF-P7 added the 15th, `TestGLin_a2_BareOllamaTagsAreCaught`; 24LINEAGE-P3 the 16th,
-    # `TestGLin_a3_SiblingOllamaTagsAreCaught`; 24LINEAGE-P4 the 17th,
-    # `TestGLin_a5_UnenumeratedSiblingTagsAreCaught` — its sibling `TestGLin_a4_…` is a drafted,
-    # deliberately RED gate held OUT of this selection and out of git pending D-9).
-    obs --label "lineage-census-reach (24LINEAGE-P2)" --want 17 \
+    # `TestGLin_a3_SiblingOllamaTagsAreCaught`; 24LINEAGE-P4 the 17th and 18th,
+    # `TestGLin_a5_UnenumeratedSiblingTagsAreCaught` and `TestGLin_a4_RingCompoundsStayClean` — a4
+    # rejoined compilation via D-9's bind once `ALLOW_SHORT` was widened to green it, r162).
+    obs --label "lineage-census-reach (24LINEAGE-P2)" --want 18 \
         --run 'TestGLin_' \
         --pkg ./gates/lineage-census/ \
         --teeth 'a-original-deny'

@@ -70,6 +70,30 @@ anchor the SHORT tier to the tag-naming grammar instead. That is a design trade 
 filed as `ops/conductor/DECISIONS-PENDING.md` D-8, not ruled here. `g_lin_a3_…` asserts the EFFECT (these
 seven strings are caught) under either strategy the builder picks.
 
+## §1c G-LIN-a4 — the grammar anchor's own `ALLOW_SHORT` list has not caught up with ordinary English
+
+`24LINEAGE-P4`, the other half (D-8's ruling, `ops/conductor/DECISIONS-LOG.md`, asked explicitly for a
+fixture covering "`ring`, `ling`, `step`, `bring`, `string`, and any others the reviewer's own fixture
+authoring surfaces"). D-8's grammar anchor (`DENY_SHORT`'s `(ling|ring)-[[:alnum:]][[:alnum:].-]*`)
+catches more than model tags — it catches ordinary technical-English `ring-`/`ling-` compounds too, and
+`ALLOW_SHORT` (the false-positive backstop, CONTRACT §5) had not been widened to cover them. This gate
+asserts the false-positive side: eight ordinary compounds that match `DENY_SHORT` and match no existing
+`ALLOW_SHORT` entry must NOT be reported as violations, in a plain, comment-free code context (never a
+model-binding shape in any of the three families).
+
+Fixture (measured against the live pattern text with `grep -E`, not Python's `re`, which mis-evaluates
+POSIX `[:alnum:]` classes, before this file was written): `ring-0`, `ring-3`, `ring-signature`,
+`ring-shaped`, `ring-around`, `ring-topology`, `ring-oscillator`, `ring-terminal`.
+
+**Landed under D-9's bind** (`ops/conductor/DECISIONS-LOG.md`): the drafted gate sat `.pending-D-9`
+(genuinely RED, outside git) until D-9 ruled the gate-precedes-fix handoff compatible with the
+2026-09-19 commit-time tripwire hook — rename back to `.go`, re-verify RED against the live script,
+build the fix, land gate + fix + mutant + the tripwire's declared-count bump together in one commit, no
+boundary where `just tripwire` is red (`REVIEW-r162`). The fix widened `ALLOW_SHORT` with a second
+literal-alternation line (`ring-0|ring-3|ring-signature|ring-shaped|ring-around|ring-topology|ring-oscillator|ring-terminal`),
+same style as the existing ten-entry line — plain substring alternation, not a grammar anchor, so it
+does not touch `a5-widen-to-enumeration`'s `DENY_SHORT` anchor text.
+
 ## §1d G-LIN-a5 — an unenumerated sibling tag is still caught: the grammar anchor's own closure bet, measured
 
 `24LINEAGE-P4` (prover pass 180). D-8's entire reason to move off per-tag enumeration (CONTRACT §1b) was
@@ -197,3 +221,4 @@ exposed the holes -- the one case `docs/03` allows. Neither gate reads the scrip
 | 2026-09-19 | G-LIN-a3 fix landed (builder, `scripts/lineage.sh`: `DENY_LONG` gains `ling-flash\|ring-flash` on the existing `ling-mini\|ring-1t` line, `DENY_SHORT` gains `minimax-([a-z]+-)?[0-9]` and `step-3`/`step1x`) and mutant `a3-drop-24lineage-p3-fix` added | `24LINEAGE-P3` acceptance pass (`REVIEW-r159`). `lineage-census-reach (24LINEAGE-P2)`'s declared count bumped 15 -> 16 in `gates/D0/g10_tripwire_membership_test.go` and `justfile` to match the 16th top-level test. D-8 (enumerate vs. grammar-anchor) ruled by the adjudicator, `ops/conductor/DECISIONS-LOG.md` — binds a future round, not this fix |
 | 2026-09-20 | D-8's grammar-anchor ruling landed (`21955173e`), replacing the row above's enumeration with grammar-anchored `DENY_SHORT` lines (`minimax-[a-z-]*[0-9]`, `(ling\|ring)-[[:alnum:]][[:alnum:].-]*`, `step-[0-9]+\|step[0-9]+[a-z]`) plus a new `allow_filter()` ring/ling ALLOW_SHORT line-judge. This reworded every line three mutants targeted and added a fourth `grep`+rc call site a fourth mutant counts: `a-drop-inclusionai-org`, `a2-drop-24conf-p7-fix`, `a3-drop-24lineage-p3-fix`, and `e-grep-status-ignored` all FAILED TO APPLY (`build/sweep-r160.out`). Re-derived all four against the shipped grammar-anchored lines (RE-DERIVE, never re-point) — `a-drop-inclusionai-org` widened again (the grammar line now backstops the org-token drop, same shape as its 2026-09-19 re-derivation one layer later); `a2`/`a3` re-targeted at the four-line block D-8 split the fix across, `a3` narrowed to leave `TestGLin_a2` green under its own mutant; `e-grep-status-ignored`'s expected anchor count bumped 3 -> 4. `--apply-all gates/lineage-census`: 49/49 RED, foreground, to completion (`build/sweep-r160-final.out`), `--exam-residue` clean before and after (`REVIEW-r160`) |
 | 2026-09-20 | §1d / G-LIN-a5 added AND accepted same round, new file (`g_lin_a5_unenumerated_closure_test.go`), mutant `a5-widen-to-enumeration` added | `24LINEAGE-P4`: the grammar anchor's own closure bet (an unenumerated sibling tag from the same three families is still caught) was never itself gated — `g_lin_a3_…`'s table only proves the seven tags it names, which enumeration could equally have caught one row at a time. Measured GREEN immediately against the shipped grammar-anchored `DENY` (no builder work owed); gated and mutated in the same round per the `G-LIN-h` (§8) precedent — a green gate on already-shipped behaviour still needs a mutant before it counts as exam coverage (`REVIEW-r161`). `lineage-census-reach (24LINEAGE-P2)`'s declared count bumped 16 -> 17 in `gates/D0/g10_tripwire_membership_test.go` and `justfile` to match the 17th top-level test. **`24LINEAGE-P4`'s OTHER half — the `ALLOW_SHORT` false-positive gap (`ring-0`, `ring-3`, `ring-signature`, `ring-shaped`, `ring-around`, `ring-topology`, `ring-oscillator`, `ring-terminal`) — is NOT gated here.** A drafted gate (`g_lin_a4_ring_allowlist_gap_test.go`, uncommitted) is genuinely RED against the live census, and this unit's standing tripwire (`lineage-census-reach`, gated at commit time under the 2026-09-19 build-autonomy hook) hard-blocks any commit containing a red `TestGLin_*` test — the historical gate-precedes-fix sequence (`g_lin_a2_…`/`g_lin_a3_…` landed RED, pre-dating the commit hook) is not reachable under the current rail. Filed as D-9 (`ops/conductor/DECISIONS-PENDING.md`), not routed around; the drafted file sits outside git until ruled (`REVIEW-r161`) |
+| 2026-09-20 | §1c / G-LIN-a4 landed under D-9's bind: gate renamed `.pending-D-9` -> `.go` (re-verified RED, 8/8, against the live census with no fix), fix landed (builder, `scripts/lineage.sh`: `ALLOW_SHORT` gains a second literal-alternation line, the eight ring-compounds), mutant `a4-drop-ring-allowlist` added | `24LINEAGE-P4`'s other half, closed. `lineage-census-reach (24LINEAGE-P2)`'s declared count bumped 17 -> 18 in `gates/D0/g10_tripwire_membership_test.go` and `justfile` to match the 18th top-level test, landed in the same commit as the gate/fix/mutant per D-9's bind (no boundary where `just tripwire` is red) (`REVIEW-r162`, this round) |

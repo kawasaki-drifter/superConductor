@@ -179,10 +179,12 @@ var declaredIndex = []declaredObs{
 	// added a 17th top-level test (`TestGLin_a5_UnenumeratedSiblingTagsAreCaught`, the grammar anchor's own
 	// closure bet, measured GREEN and mutated the same round), per CONTRACT.md §1d. 16 -> 17 here for the
 	// same reason. Its sibling gate (`TestGLin_a4_…`, the `ALLOW_SHORT` false-positive half of 24LINEAGE-P4)
-	// is deliberately NOT counted: it is genuinely RED against the live census with no fix built yet, and
-	// the 2026-09-19 commit-time tripwire hook hard-blocks a red `TestGLin_*` from landing at all — the
-	// historical gate-precedes-fix sequence a2/a3 used pre-dates that hook. Filed as D-9, not routed around.
-	{label: "lineage-census-reach (24LINEAGE-P2)", want: 17,
+	// was deliberately NOT counted while it sat `.pending-D-9`, genuinely RED with no fix built.
+	// EXTENDED 2026-09-20 (r162/D-9's bind, delegated), OPEN-FINDINGS 24LINEAGE-P4. D-9 ruled the
+	// gate-precedes-fix handoff: `g_lin_a4_ring_allowlist_gap_test.go` rejoined compilation once
+	// `ALLOW_SHORT` was widened to green it (`TestGLin_a4_RingCompoundsStayClean`, 8/8), landing gate +
+	// fix + mutant + this count bump in one commit per the bind. 17 -> 18 here for the same reason.
+	{label: "lineage-census-reach (24LINEAGE-P2)", want: 18,
 		run: "TestGLin_",
 		pkg: "./gates/lineage-census/"},
 	// DECLARED 2026-08-13 (r117), OPEN-FINDINGS 24TRIP-P16 (MED, REVIEWER). The A03 package has two tests

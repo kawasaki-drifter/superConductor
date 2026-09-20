@@ -77,6 +77,33 @@ if [ ! -d "${root}" ]; then
 fi
 root=$(CDPATH= cd -- "${root}" && pwd)
 
+# THE COMMIT-TIME LEDGER READ (`G-CIT-k`, `24CONF-P2`). The two declared ledger files decide whether a
+# citation resolves, and a `git commit` landing right now commits the INDEX, not the working tree — so a
+# tracked ledger row edited on disk but never `git add`ed must not resolve a citation here, the same as it
+# would not exist in the commit about to land. When `${root}` is a git working tree, read each ledger file
+# out of the INDEX (`git show :<path>`, i.e. HEAD plus anything staged) into a scratch copy and point the
+# census at that instead of the live file; a file not tracked there (or no git at all — every constructed
+# fixture that never calls `git init`) falls back to the plain disk read, unchanged from before this arm.
+ledger_src="${root}/OPEN-FINDINGS.md"
+ledgerarchive_src="${root}/OPEN-FINDINGS-ARCHIVE.md"
+citations_tmpdir=""
+cleanup_citations_tmpdir() {
+    if [ -n "${citations_tmpdir}" ]; then
+        rm -rf "${citations_tmpdir}"
+    fi
+}
+trap cleanup_citations_tmpdir EXIT INT TERM
+
+if git -C "${root}" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+    citations_tmpdir=$(mktemp -d 2>/dev/null) || cannot "could not create a scratch directory for the commit-time ledger read"
+    if git -C "${root}" show ":OPEN-FINDINGS.md" >"${citations_tmpdir}/OPEN-FINDINGS.md" 2>/dev/null; then
+        ledger_src="${citations_tmpdir}/OPEN-FINDINGS.md"
+    fi
+    if git -C "${root}" show ":OPEN-FINDINGS-ARCHIVE.md" >"${citations_tmpdir}/OPEN-FINDINGS-ARCHIVE.md" 2>/dev/null; then
+        ledgerarchive_src="${citations_tmpdir}/OPEN-FINDINGS-ARCHIVE.md"
+    fi
+fi
+
 # THE WINDOW — identical to `G0.9`'s, deliberately. Three exclusions, all narrow: `AUDIT-*` is where an
 # out-of-loop pass FILES ids before the operator routes them, and both declared ledger files' own row
 # bodies cross-reference other rows (24LEDGER-P3: the archived ledger's rows cite other ids in their text
@@ -98,8 +125,8 @@ find "${root}" \
     -print |
     awk \
         -v root="${root}" \
-        -v ledger="${root}/OPEN-FINDINGS.md" \
-        -v ledgerarchive="${root}/OPEN-FINDINGS-ARCHIVE.md" \
+        -v ledger="${ledger_src}" \
+        -v ledgerarchive="${ledgerarchive_src}" \
         -v control="${root}/gates/D0/g09_finding_routing_test.go" '
 # ------------------------------------------------------------------------------------------------
 # The id shape is `G0.9`s, character for character. The two scanners must not drift into recognising

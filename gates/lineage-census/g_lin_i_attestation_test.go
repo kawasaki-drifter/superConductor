@@ -1,0 +1,137 @@
+//go:build gate
+
+// G-LIN-i (CONTRACT.md §9) — the census can catch an excluded NAME; it cannot see an excluded-taught
+// model wearing a clean one (`24LINEAGE-P1`/`24LINEAGE-P5` item 5). D-10 (ops/conductor/DECISIONS-LOG.md,
+// delegated 2026-09-20) rules the fix: a lane-writable attestation manifest, one `ATTESTED: <name>` marker
+// line per rostered model, and a new census arm reporting any clean JSON binding with no matching marker
+// as un-attested — a visible class, never folded into `violations`.
+//
+// Authored gate-first (D-9's bind): verified RED against the live scripts/lineage.sh before this file was
+// written — no `ATTESTED:`-reading code and no ops/conductor/MBOM-ATTESTATION.md exist in the tree today.
+// No mutant here; owed once the builder's fix lands and this gate goes green (CONTRACT §9, same sequence
+// as G-CIT-l).
+//
+// ONE top-level test, deliberately (24TRIP-P6/P7's own count discipline, `gates/D0/g10_tripwire_
+// membership_test.go`'s `lineage-census-reach` line, `--want 18`): this unit is enrolled in `just
+// tripwire`'s membership sweep, which counts PASSING top-level `TestGLin_` tests and requires an EXACT
+// match to the declared count. Landing several new top-level functions where even one passes today
+// (vacuously — no UNATTESTED- mechanism exists yet to violate) would silently bump the observed count
+// before the declared one is bumped, breaking `just tripwire` for every lane's commits (measured: it
+// did, before this was collapsed). A single top-level test whose subtests include at least one genuine
+// RED reports `fail` as a whole and contributes NOTHING to the count — the same shape `TestGLin_e_
+// FloorsAndBadRoot` already uses. The declared count moves to 19 only when this gate is accepted
+// (CONTRACT §9's change log), together with the fix and the mutant, per D-9.
+package lineagecensus
+
+import (
+	"path/filepath"
+	"regexp"
+	"strconv"
+	"testing"
+)
+
+var unattestedSummaryRe = regexp.MustCompile(`(?m)^LINEAGE: un-attested=(\d+)$`)
+
+// hasUnattested reports an `UNATTESTED-JSON <rel>:<name>` line naming rel.
+func hasUnattested(out, rel string) bool {
+	return regexp.MustCompile(`(?m)^UNATTESTED-JSON ` + regexp.QuoteMeta(rel) + `:`).MatchString(out)
+}
+
+func parseUnattested(t *testing.T, out string) int {
+	t.Helper()
+	m := unattestedSummaryRe.FindStringSubmatch(out)
+	if m == nil {
+		t.Fatalf("no `LINEAGE: un-attested=<n>` summary line in:\n%s", out)
+	}
+	n, _ := strconv.Atoi(m[1])
+	return n
+}
+
+func manifest(t *testing.T, root string, lines ...string) {
+	t.Helper()
+	body := "# MBOM-ATTESTATION — feeds a future signed MBOM; is NOT the sign-off.\n\n"
+	for _, l := range lines {
+		body += "ATTESTED: " + l + "\n"
+	}
+	write(t, root, "ops/conductor/MBOM-ATTESTATION.md", body)
+}
+
+func TestGLin_i_Attestation(t *testing.T) {
+	// G-LIN-i.1 — a clean binding with NO manifest anywhere is un-attested: the honest default, exit 0
+	// (not a lineage violation), not CANNOT ANSWER (absence of a ledger is a fact, not an unreadable file).
+	t.Run("no_manifest_is_unattested", func(t *testing.T) {
+		root := newBase(t)
+		baseClean(t, root)
+		r := probe(t, root, "provisioning/loadout2.json", "{\n  \"ollama_tag\": \"gpt-oss:20b\"\n}\n")
+		if r.code != 0 {
+			t.Fatalf("want exit 0 (un-attested is not a violation), got %d:\n%s", r.code, r.out)
+		}
+		if !hasUnattested(r.out, "provisioning/loadout2.json") {
+			t.Errorf("NOT REPORTED: a clean binding with no manifest at all must print `UNATTESTED-JSON provisioning/loadout2.json:…`, got:\n%s", r.out)
+		}
+		if n := parseUnattested(t, r.out); n < 1 {
+			t.Errorf("`un-attested=%d`, want >=1 (this probe's own binding, plus newBase's own olmo3:7b)", n)
+		}
+	})
+
+	// G-LIN-i.2 — an ATTESTED: line silences exactly the name it names, nothing else: no prefix credit,
+	// no credit for a sibling tag, and the summary line prints even at zero (evidence-zone precedent).
+	t.Run("manifest_attests_exact_name_only", func(t *testing.T) {
+		t.Run("exact_match_is_silent", func(t *testing.T) {
+			root := newBase(t)
+			manifest(t, root, "gpt-oss:20b — origin: US (OpenAI, Apache-2.0) — teacher: none — sighted: model card — by: operator — date: 2026-09-20")
+			r := probe(t, root, "provisioning/loadout2.json", "{\n  \"ollama_tag\": \"gpt-oss:20b\"\n}\n")
+			if r.code != 0 {
+				t.Fatalf("want exit 0, got %d:\n%s", r.code, r.out)
+			}
+			if hasUnattested(r.out, "provisioning/loadout2.json") {
+				t.Errorf("FALSE POSITIVE: `gpt-oss:20b` has a matching ATTESTED: line and must not be reported:\n%s", r.out)
+			}
+		})
+		t.Run("no_prefix_credit", func(t *testing.T) {
+			root := newBase(t)
+			manifest(t, root, "gpt-oss:20b — origin: US (OpenAI, Apache-2.0) — teacher: none — sighted: model card — by: operator — date: 2026-09-20")
+			// A different tag under the same family name must NOT be silenced by the sibling's attestation.
+			r := probe(t, root, "provisioning/loadout2.json", "{\n  \"ollama_tag\": \"gpt-oss:120b\"\n}\n")
+			if r.code != 0 {
+				t.Fatalf("want exit 0, got %d:\n%s", r.code, r.out)
+			}
+			if !hasUnattested(r.out, "provisioning/loadout2.json") {
+				t.Errorf("PREFIX CREDIT: `gpt-oss:20b`'s attestation must not silence the different tag `gpt-oss:120b`:\n%s", r.out)
+			}
+		})
+		t.Run("count_prints_at_zero", func(t *testing.T) {
+			root := newBase(t) // newBase's own binding is olmo3:7b
+			manifest(t, root, "olmo3:7b — origin: sighted per docs/00 §6 — by: operator — date: 2026-09-20")
+			r := census(t, root, nil)
+			if r.code != 0 {
+				t.Fatalf("want exit 0, got %d:\n%s", r.code, r.out)
+			}
+			if n := parseUnattested(t, r.out); n != 0 {
+				t.Errorf("want `un-attested=0` once the base's own binding is attested, got %d:\n%s", n, r.out)
+			}
+		})
+	})
+
+	// G-LIN-i.3 — an excluded-family binding is caught by DENY already; it must not ALSO be reported
+	// un-attested (the two classes are disjoint — attestation is only evaluated over what DENY let through).
+	t.Run("excluded_binding_not_double_counted", func(t *testing.T) {
+		root := newBase(t)
+		baseClean(t, root)
+		r := probe(t, root, "provisioning/hostile.json", "{\n  \"ollama_tag\": \"qwen3:14b\"\n}\n")
+		wantCaught(t, r, "provisioning/hostile.json")
+		if hasUnattested(r.out, "provisioning/hostile.json") {
+			t.Errorf("DOUBLE-COUNTED: an excluded binding is already a BOUND-JSON violation and must not also print UNATTESTED-JSON:\n%s", r.out)
+		}
+	})
+
+	// G-LIN-i.4 — the manifest exists but cannot be read: CANNOT ANSWER, never a silent `un-attested=0`.
+	// A permissions bug that made the ledger unreadable must not report as if every binding were attested.
+	t.Run("unreadable_manifest_cannot_answer", func(t *testing.T) {
+		root := newBase(t)
+		baseClean(t, root)
+		manifest(t, root, "olmo3:7b — sighted — by: operator — date: 2026-09-20")
+		denyRead(t, filepath.Join(root, "ops", "conductor", "MBOM-ATTESTATION.md"), false)
+		wantCannotAnswer(t, census(t, root, nil), "an unreadable ops/conductor/MBOM-ATTESTATION.md")
+	})
+}

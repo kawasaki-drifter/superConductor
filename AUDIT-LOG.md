@@ -5376,4 +5376,60 @@ published model lineups, not sighted); tree-wide `just gates`; tree-wide `just m
 this one unit (carried, `24GATE-P1`/`P2`); `24LINEAGE-P1`'s standing operator question (not re-measured);
 injection probe against the grounding veto (carried); `cmd/scd-entail` malformed-input crash surface (carried
 since 172).
+
+## 2026-09-20 — PROVER PASS 180 (out-of-loop falsifier) at `21955173e` (previous pass: 179 at `4aa1230f0`)
+
+**Gap since: 1 commit** — `21955173e`, a compound landing: `24LINEAGE-P3`'s gate, D-8's ruling (grammar-anchor
+the SHORT tier for MiniMax/Ling-Ring/StepFun), and the builder's Round-4 implementation of that ruling, all
+staged after a killed round-4 session and landed by a conformance-audit pass (`24CONF-P9`). Round 4's own
+`TODO-lineage-census.md` had already disclosed one owed casualty (`a3-drop-24lineage-p3-fix` would rot) and
+explicitly could not complete a clean `--apply-all` sweep to check further. **§1 target: measure the true
+scope of that disclosed-but-unverified debt.**
+
+**1 finding, two parts (`24LINEAGE-P4`).** Ran `sh scripts/mutants.sh --apply-all gates/lineage-census` live,
+foreground, to completion — the first clean-tree run since the D-8 rewrite. **Part A:** 4 of 49 mutants FAILED
+TO APPLY, not the 1 disclosed — `a-drop-inclusionai-org` (rotted a *second* time; already re-derived once
+before at `6fb68b1bc`), `a2-drop-24conf-p7-fix`, `a3-drop-24lineage-p3-fix` (the disclosed one), and
+`e-grep-status-ignored` (undercounted 3 vs the new `allow_filter` helper's 4th fail-closed grep-error site —
+unrelated to the ling/ring/minimax/step families, and the one casualty with tripwire-adjacent stakes: it backs
+CONTRACT §5's "CANNOT ANSWER is proven by execution" guarantee). All 45 other mutants genuinely RED; underlying
+fix independently verified sound (16/16 gate tests, `--check` clean, citations/TestG09/tripwire all green) —
+this is exam-coverage debt, not a shipped regression. **Part B, not previously disclosed:** replayed the live
+`DENY_SHORT`/`ALLOW_SHORT` text through `grep -E` (not Python's `re`, which mis-evaluates POSIX `[:alnum:]`
+classes — a first attempt gave a false negative and was discarded) — eight ordinary technical-English `ring-`
+compounds (`ring-0`, `ring-3`, `ring-signature`, `ring-shaped`, `ring-around`, `ring-topology`,
+`ring-oscillator`, `ring-terminal`) are false-positive VIOLATIONS with zero `ALLOW_SHORT` coverage, LATENT
+(zero hits in the live tree outside one `.md` archive line, `.md` unwalked). Flip side, measured not assumed:
+the grammar anchor's closure claim genuinely holds — catches `ling-2.0`, `ring-2t`, `minimax-audio-01`,
+`step-9`, none in any fixture table — but no gate tests this property either; a future regression narrowing it
+back toward enumeration would pass every existing gate. `CONTRACT.md`'s change log has no row for the Round-4
+rewrite (last entry still describes the superseded Round-3 enumeration text as current).
+
+**§3 TRIPWIRES:** deterministic subset GREEN (re-run after the `--apply-all` probe); `--exam-residue` clean
+before/after; citations/lineage/TestG09 all re-confirmed matching the landing commit's own claims;
+sandbox-net/provenance-tier/zeroize-runtime/provision-\* LIVE block UNREACHABLE-THIS-ROUND (standing, no
+hardware-day session); record-append-only and no-unauthenticated-file-read GREEN, EXECUTED; seal-fails-closed
+UNREACHABLE-THIS-ROUND, standing `24SEAL-P4`/`P5` status.
+
+**§4b:** re-read the full-lineage rule (`docs/00` §3+§6 via `CLAUDE.md`) before judging; no drift — both parts
+of this pass's finding reach `docs/00` §3 in one hop (mechanism/exam fidelity to "never bound," not the rule
+itself). Both parts are REVIEWER-lane, already scoped that way by D-8's own binding text.
+
+**PROBE CLASSES:** (1) live, complete, foreground `--apply-all` re-run against the clean post-rewrite tree
+(the first since it landed). (2) `grep -E` replay of live `DENY_SHORT`/`ALLOW_SHORT` text against both
+adversarial (ordinary-English collision) and closure (unenumerated sibling) probes — corrected mid-pass after
+a Python-`re`/POSIX-bracket-class mismatch produced a false negative. (3) tree-wide grep for reachability
+grading. (4) `--exam-residue` + `git status` before/after. (5) deterministic tripwire block, full. (6) §4b
+re-read.
+**CLEARED:** the D-8 fix's own correctness, independent of mutant coverage (C1); the grammar anchor's closure
+claim for minimax/step/ling/ring, measured not assumed from the ruling's prose (C2); `--exam-residue`/`git
+status` clean around this pass's own live sweep (C3); org-prefixed HF forms, unaffected by the rewrite (C4).
+**NOT RUN (gap visible):** fixture-tree end-to-end run of the eight ring-compound false positives (regex
+replayed, not run through a constructed fixture tree); primary-source confirmation `ring-0`-shaped strings
+would ever appear in this codebase (reasoned from domain, not sighted); `step-1`/`step-2` pipeline-label
+collision (TODO Round 4 already names as tree-absent, not re-measured); tree-wide `just gates`; tree-wide
+`just mutants`/`--apply-all` beyond this unit (carried, `24GATE-P1`/`P2`); `24LINEAGE-P1`'s standing operator
+question (unchanged); injection probe against the grounding veto (carried); `cmd/scd-entail` malformed-input
+crash surface (carried since 172).
+Detail: `AUDIT-FINDINGS-2026-09-20-PROVER180.md`.
 Detail: `AUDIT-FINDINGS-2026-09-19-PROVER179.md`.

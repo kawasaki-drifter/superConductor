@@ -5771,3 +5771,65 @@ entirely unaudited by this Go-side pass; no live model draw against the SBL/SBLF
 semicolon-joined cross-fact variants; no sweep for OTHER self-instructing non-gate probes besides the one
 this trail led to.
 Detail: `AUDIT-FINDINGS-2026-09-21-PROVER186.md`.
+
+## 2026-09-21 — PROVER PASS 187 (out-of-loop falsifier) at `dd4b794cf` (previous pass: 186 at `0aebf037a`)
+
+Units accepted since 186: `gates/grounding-support` SUP-3 (`24GROUND-P38`, builder `892f7445d`, ACCEPTANCE
+`577abcd05`) and the `24CONF-P16` probe/documentation fix (builder `a8a856739`). Both falsified this pass, by
+execution — two disposable in-package tests in `api/grounding`, written, run, and deleted before this pass
+ended (`git status --short` confirms no trace; only `ops/conductor/DIGEST-20260921.md`, the conductor loop's
+own file, and untracked `ops/conductor/.driver.lock/` scaffolding remain, neither touched here).
+
+**Filed `24GROUND-P40` (HIGH):** SUP-3's own all-or-nothing `splitAndClauses` fallback reopens `24GROUND-
+P38`'s exact cross-clause graft the moment one and-joined clause carries no quantity of its own — MEASURED
+through the real `ChunkBacksClaim`: chunk `"The pump was recently inspected and the primary loop operates at
+a pressure of 47.3 bar and the secondary loop operates at a pressure of 12.1 bar."`, claim `"The secondary
+loop operates at a pressure of 47.3 bar."` (chunk's secondary is 12.1, not 47.3) → **ADMITTED**. Two isolating
+controls (hedge removed → correctly refused; true fact through the same hedge chunk → correctly admitted) and
+one position variant (medial hedge → same admission) confirm the hedge clause specifically, not some other
+confound, is what defeats the split — the fallback's own doc comment claims this direction is safe ("a
+mis-split only ever REFUSES more"), true for a wrongly-cut compound subject, false here, because the fallback
+it lands on is not neutral, it is `24GROUND-P38`'s own pre-fix pooled-bigram state. `numericGuard` does not
+save it — no entity binding, by design, which is exactly why condition (3)'s bigram check exists and exactly
+what pooling defeats. Why the gate/mutants missed it: this same round's own G-SUP-l/m/n/o/p fixtures (added
+for `24GROUND-P38`) are the only and-clause rows in the tree and every clause in every row is independently
+numeric — none mixes in a quantity-less lead-in, so the axis has no substitution point in the authoring rule,
+same structural class as `24GROUND-P23`/`P38` themselves. Reachability: constructed, not yet observed live —
+the shipped corpus's own line 7 trips the identical non-split today but carries only one quantity so nothing
+to graft; the hole needs an ordinary technical-writing shape ("recently inspected...") the corpus does not
+currently happen to contain.
+
+**Filed `24CONF-P17` (MED):** `admittedBySBLCarveOut` (`24CONF-P16`'s own fix, `a8a856739`) classifies by
+co-occurrence, not causation — the opposite of what its comment and that fix's commit message claim ("names
+that class using the SAME discriminator support.go applies"). MEASURED: against the shipped sentence, a span
+that is the FULL sentence verbatim (drops nothing at all) still returns `true`; a realistic adversarial pair
+(a wrong-number fabrication, 470 not 47.3, the baseline adjunct never touched) also returns `true`, wrongly
+bucketed as "explained by SBL." Honesty check: `ChunkBacksClaim` on that exact payload is `false` today
+(`numericGuard` independently catches it) — a dormant, not live, blind spot, characterised as such. Matters
+because this sentence sits in the exact neighbourhood `24GROUND-P39` and `24GROUND-P40` are actively finding
+fresh admission mechanisms in, "nominal" is the sentence's own load-bearing flag word present in almost any
+partial projection of it, and the whole job of this discriminator is to be the backstop that fails loudly on
+any future admission here for an unrelated reason — precisely the failure mode `24CONF-P16` itself was filed
+to correct. `REVIEW-r179`'s acceptance reviewed the 48/48 count and the rewording obligation but did not
+re-derive the new discriminator against `dropsScopeAdjunct`'s actual per-occurrence semantics by execution.
+
+**§3 TRIPWIRES, all four executable ones re-proven by execution:** `sandbox-denies-network` (LIVE, `TestG12a`)
+PASS; `provenance-never-launders` (tier, LIVE, `TestG13e`) PASS; `record-append-only` (`TestG22a`) PASS;
+`no-unauthenticated-file-read` (`TestGStoreI`) PASS; `seal-fails-closed` UNREACHABLE-THIS-PASS (non-
+interactive sandboxed session, standing, not newly blocked). `just tripwire` fresh GREEN; `citations.sh
+--check` violations=0 (cited=358 resolving=353); `lineage.sh --check` violations=0, files=375; `TestG09` ok.
+
+**§4b:** re-read `docs/00` before judging; both findings reach `docs/00-PRODUCT.md:47` IMMUTABLE directly —
+no drift candidate, both units under scrutiny are themselves direct responses to that same line.
+
+**PROBE CLASSES:** (1) direct adversarial construction against the newly-accepted and-clause mechanism's own
+named conservative-fallback branch, two isolating controls plus one position variant. (2) direct unexported-
+function comparison between a test-file discriminator and the production function it claims to mirror, a
+minimal pair proving they diverge, a realistic adversarial pair characterising the practical gap, a live-path
+check honestly bounding today's reachability. (3) full §3 tripwire re-execution. (4) §4b re-check.
+
+**NOT RUN, gap visible:** no `gates/L1.3` livegate sweep for whether `24GROUND-P40`'s shape appears in any
+other corpus document; no attempt at a LIVE (not dormant) exploit of `24CONF-P17` via a mechanism other than a
+bare wrong number; `gates/L5.7` (SwiftUI/frontend) untouched by this Go-side pass, standing gap.
+
+Detail: `AUDIT-FINDINGS-2026-09-21-PROVER187.md`.

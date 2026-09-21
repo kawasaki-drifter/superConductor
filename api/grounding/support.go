@@ -903,26 +903,36 @@ func isTableRowBoundary(line string) bool {
 }
 
 // factBacksClaim decides whether ONE sentence (splitSentences' granularity, a full-stop-delimited unit)
-// backs the claim, further dividing BOTH sides on the LINE axis before applying sentenceBacksClaim's six
-// conditions — 24GROUND-P23: `splitSentences` only recognises `.`/`!`/`?`, but `ingestion/ingest.py` chunks
-// on blank lines only, so a bullet list or a plain word-wrapped pair arrives as ONE "sentence" here, and
-// pooling ITS lines the same way 24GROUND-P9 pooled a paragraph's sentences lets a claim recombine one
-// line's subject with another line's value. splitLines is the same per-fact OR, one axis finer, applied
-// to BOTH the sentence and the claim: a multi-line claim (the degenerate case is the chunk cited back at
-// itself, whole) is only backed when EVERY one of its own lines is independently backed by some line of the
-// sentence — never by pooling the sentence's lines into one bag, which is exactly how G-SEG-a's cross-line
-// recombination would sneak back in through condition (3)'s bigram check (a claim bigram formed from one
-// line's tail and another's head never actually needs to occur for a per-line search to admit it, so the
-// finer split, not a token-level tweak, is what the property requires — see CONTRACT.md §4's arm table).
+// backs the claim, further dividing BOTH sides on the LINE axis, then the AND-CLAUSE axis, before applying
+// sentenceBacksClaim's six conditions — 24GROUND-P23: `splitSentences` only recognises `.`/`!`/`?`, but
+// `ingestion/ingest.py` chunks on blank lines only, so a bullet list or a plain word-wrapped pair arrives as
+// ONE "sentence" here, and pooling ITS lines the same way 24GROUND-P9 pooled a paragraph's sentences lets a
+// claim recombine one line's subject with another line's value. splitLines is the same per-fact OR, one axis
+// finer, applied to BOTH the sentence and the claim: a multi-line claim (the degenerate case is the chunk
+// cited back at itself, whole) is only backed when EVERY one of its own lines is independently backed by some
+// line of the sentence — never by pooling the sentence's lines into one bag, which is exactly how G-SEG-a's
+// cross-line recombination would sneak back in through condition (3)'s bigram check (a claim bigram formed
+// from one line's tail and another's head never actually needs to occur for a per-line search to admit it, so
+// the finer split, not a token-level tweak, is what the property requires — see CONTRACT.md §4's arm table).
 //
-// WHEN NEITHER SIDE CONTAINS A NEWLINE — every fixture in every OTHER grounding gate package, measured at
-// zero of 539 ChunkBacksClaim calls across the whole `gates/` tree carrying one (24GROUND-P23, prover pass
-// 167) — splitLines returns its input unchanged as a single-element slice, so this reduces to exactly one
-// call to sentenceBacksClaim(sentence, claim), identical to the pre-existing behaviour. The line axis can
-// only ever change a verdict where a newline is actually present.
+// 24GROUND-P38 (SUP-3, CONTRACT.md §8-§10): the SAME per-fact OR, one axis finer again. A coordinating "and"
+// joining two independent finite clauses within one LINE is a fact boundary too — `splitAndClauses` finds it
+// (see its own doc comment for the discriminator that keeps a compound subject/predicate, or a hedge scoping
+// only one conjunct, from being split into a false fact boundary). Applied to both sides exactly like the line
+// axis: a claim is backed only when every one of its own and-clauses is independently backed by some and-
+// clause of the sentence, never by pooling the sentence's clauses into one bag — which is exactly how a claim
+// grafting one clause's entity onto another's value slipped past condition (3)'s bigram check and, separately,
+// SUP-2's own admitsBlockRelocation fallback.
+//
+// WHEN NEITHER SIDE CONTAINS A NEWLINE OR A SPLITTABLE "AND" — every fixture in every OTHER grounding gate
+// package, measured at zero of 539 ChunkBacksClaim calls across the whole `gates/` tree carrying a newline
+// (24GROUND-P23, prover pass 167) — splitLines returns its input unchanged as a single-element slice and
+// splitAndClauses does the same (no "and", or an "and" that fails its discriminator), so this reduces to
+// exactly one call to sentenceBacksClaim(sentence, claim), identical to the pre-existing behaviour. Neither
+// axis can change a verdict where its own trigger is absent.
 func (v Veto) factBacks(ctx context.Context, sentence, claim string) bool {
-	chunkFacts := splitLines(sentence)
-	claimFacts := splitLines(claim)
+	chunkFacts := splitClauseUnits(sentence)
+	claimFacts := splitClauseUnits(claim)
 	for _, claimFact := range claimFacts {
 		backed := false
 		for _, chunkFact := range chunkFacts {
@@ -936,6 +946,72 @@ func (v Veto) factBacks(ctx context.Context, sentence, claim string) bool {
 		}
 	}
 	return true
+}
+
+// splitClauseUnits applies splitLines (the newline axis, 24GROUND-P23) and then splitAndClauses (the
+// and-clause axis, 24GROUND-P38) to every resulting line, flattening the result — the two axes compose the
+// same way the line axis already composes with the sentence axis above it.
+func splitClauseUnits(s string) []string {
+	var out []string
+	for _, line := range splitLines(s) {
+		out = append(out, splitAndClauses(line)...)
+	}
+	return out
+}
+
+// splitAndClauses divides ONE fact-level line (no newline — that axis is already handled by splitLines) on a
+// coordinating "and" that joins two INDEPENDENTLY value-bearing clauses — 24GROUND-P38 (SUP-3). A bare
+// split-on-"and" is exactly what CONTRACT.md §8 forbids: it would ALSO cut a compound SUBJECT sharing one
+// predicate ("the valve and the pump were inspected" — neither side alone states anything) or a hedge that
+// scopes only its own conjunct (gates/grounding-frame-class's PINNED `r2_scoped_conjunct_over_refused`: "the
+// pump may fail and the valve opens at 300 psi" must stay refused against "the valve opens at 300 psi", and a
+// naive split would flip it by letting the second clause alone, hedge-free, admit the claim).
+//
+// THE DISCRIMINATOR IS STRUCTURAL, NOT A WORD LIST: every candidate segment must independently assert its own
+// quantity (extractQuantities — the same signal numericGuard already reads off a sentence to find a fact's
+// value, not vocabulary). "The pump may fail" has none, so that "and" is left uncut and the whole line falls
+// through to the ordinary, unsplit path unchanged. "The primary loop operates at a pressure of 47.3 bar and
+// the secondary loop operates at a pressure of 12.1 bar" has one on each side of its one "and", so it cuts.
+// A compound PREDICATE that happens to carry a number on both sides ("...delivers 300 litres per minute and
+// weighs 40 kilograms", gates/grounding-frame-position's ACCEPTED `e1`) still cuts — but no fixture anywhere
+// in `gates/` tests the headless second segment alone (checked by hand against every "and"+digit chunk in the
+// tree), so this approximation costs nothing measured, even though it is not a claim of correct grammar.
+//
+// ALL-OR-NOTHING: if ANY candidate segment lacks a quantity, the line is returned unsplit, even when an
+// earlier "and" in the same line would have cut cleanly on its own — conservative in the same direction as
+// splitSentences' own doc comment (a mis-split only ever REFUSES more, never ADMITS a recombination it
+// shouldn't), and simpler than resolving which subset of several "and"s in one line is safe to cut alone.
+func splitAndClauses(line string) []string {
+	fields := strings.Fields(line)
+	var andAt []int
+	for i, f := range fields {
+		if strings.ToLower(strings.Trim(f, ".,;:!?()[]\"'")) == "and" {
+			andAt = append(andAt, i)
+		}
+	}
+	if len(andAt) == 0 {
+		return []string{line}
+	}
+	bounds := append([]int{0}, andAt...)
+	bounds = append(bounds, len(fields))
+	segs := make([]string, 0, len(bounds)-1)
+	for i := 0; i < len(bounds)-1; i++ {
+		lo := bounds[i]
+		if i > 0 {
+			lo++ // skip the "and" token itself
+		}
+		hi := bounds[i+1]
+		if lo >= hi {
+			return []string{line} // an "and" with nothing (or another "and") beside it: not a clause boundary
+		}
+		segs = append(segs, strings.Join(fields[lo:hi], " "))
+	}
+	for _, seg := range segs {
+		if len(extractQuantities(seg)) == 0 {
+			return []string{line} // some side asserts no quantity of its own: not an independent-clause split
+		}
+	}
+	return segs
 }
 
 // sentenceBacks routes the innermost per-fact decision through the Entailer: the fact backs the claim iff

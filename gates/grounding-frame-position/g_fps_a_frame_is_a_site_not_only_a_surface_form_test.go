@@ -125,22 +125,38 @@ var positionCases = []positionCase{
 // b1T's chunk is gates/L1.3/fixtures/grounding-corpus/coolant-spec.txt line 3 VERBATIM, and its claim is that
 // sentence's main clause. This is what makes 24GROUND-P16 a finding about the product's own corpus rather
 // than about a sentence somebody invented to break it.
+//
+// RE-RECORDED (change log #4, `ops/conductor/DECISIONS-LOG.md` D-13/D-14, delegated, 2026-09-21): BOTH rows
+// required REFUSED at authoring and at the original 24GROUND-P16/P17 closure. D-13 ruled that "under standard
+// load" names the SAME reference condition the claim's own "nominal" flag already denotes — not a competing
+// regime the corpus ever gives a different figure for — and is therefore not scope-bearing material; SBL-1
+// (`gates/grounding-scope-baseline`) and its fronted twin SBLF-1 (`gates/grounding-scope-baseline-fronted`)
+// carve exactly that class out of the veto, trailing and fronted respectively. Both sites of THIS fact now
+// read ADMITTED, in agreement — which is FPS-1 restated ("the same fact reaches the same verdict in either
+// site"), just satisfied in the other direction than this row originally required. FPS-1 ITSELF DID NOT
+// NARROW: the two rows still MUST agree, and `assertPairsAgree` below still enforces that regardless of which
+// way they agree. Only the REQUIRED direction of this one shipped fact moved, by the reviewer's own act, with
+// this recorded reason — never a builder's edit and never absorbed silently.
 var shippedCases = []positionCase{
 	{
 		name:  "b1F_fronted_shipped",
 		chunk: "Under standard load, the primary coolant loop operates at a nominal pressure of 47.3 bar.",
 		claim: "The primary coolant loop operates at a nominal pressure of 47.3 bar.",
-		backs: false,
-		why:   "The shipped sentence with its adjunct fronted. Refused at HEAD.",
+		backs: true,
+		why: "RE-RECORDED (D-14): the fronted adjunct names the SAME reference condition the claim's own " +
+			"`nominal` flag already presupposes, per SBLF-1 — not competing scope-bearing material. ADMITTED " +
+			"at HEAD, agreeing with b1T_trailing_shipped, which restores FPS-1 for this fact.",
 	},
 	{
 		name:  "b1T_trailing_shipped",
 		chunk: "The primary coolant loop operates at a nominal pressure of 47.3 bar under standard load.",
 		claim: "The primary coolant loop operates at a nominal pressure of 47.3 bar.",
-		backs: false,
+		backs: true,
 		why: "SHIPPED, VERBATIM (coolant-spec.txt line 3) — the sentence gates/grounding-support's accepted " +
-			"G-SUP-ctl is built from and the corpus the live G1.3m probes ingest. ADMITTED at HEAD, so a " +
-			"pressure figure valid only under standard load is served `measured` as the loop's pressure.",
+			"G-SUP-ctl is built from and the corpus the live G1.3m probes ingest. RE-RECORDED (D-13): " +
+			"'under standard load' is the reference condition 'nominal' already denotes, not a competing " +
+			"regime the corpus ever gives a different figure for (SBL-1), so ADMITTED is correct, not an " +
+			"over-claim — a pressure that holds under its own nominal condition, served as that pressure.",
 	},
 }
 
@@ -314,7 +330,7 @@ func TestGroundingFramePosition(t *testing.T) {
 		assertPairsAgree(t, "G-FPS-a", positionCases)
 	})
 
-	t.Run("GFPSb_the_shipped_corpus_row_is_not_backed_in_either_site", func(t *testing.T) {
+	t.Run("GFPSb_the_shipped_corpus_row_reaches_the_same_verdict_in_either_site", func(t *testing.T) {
 		census(t, "G-FPS-b", "the shipped corpus", shippedCases)
 		assertPairsAgree(t, "G-FPS-b", shippedCases)
 	})

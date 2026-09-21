@@ -20,9 +20,19 @@
 # THE FUNCTION SURVIVES, UNUSED, so the RED is the veto's BEHAVIOUR and not a compile error. A mutant whose
 # red is a build failure certifies nothing about a gate (docs/04 #3).
 #
+# RETARGETED (change log #4, D-13/D-14, `ops/conductor/DECISIONS-LOG.md`, delegated, 2026-09-21): this gate
+# used to be `G-FPS-b`, which required BOTH shipped-corpus rows REFUSED. `G-FPS-b` now requires them ADMITTED
+# (SBL-1/SBLF-1 carve the baseline-qualifier class out of conditions 6 and 5 respectively — see the unit's own
+# change log). Deleting condition 6's WHOLE guard removes both the base position-independent refusal AND its
+# SBL-1 carve-out at once, so `b1T_trailing_shipped` — refused by neither, before or after this mutation — no
+# longer moves: this mutation is VACUOUS against `G-FPS-b` post-re-recording (measured, not assumed, before
+# retargeting). It still reds `G-FPS-a`, whose rows are genuinely exceptional-condition adjuncts with no flag
+# to carve out, so the gate now points there. `G-FPS-b`'s own certifying mutant is
+# `gfps-b-delete-the-baseline-carve-out`, added alongside this retargeting.
+#
 # WHAT SURVIVES, ASSERTED AFTER THE MUTATION: the fronted-adjunct condition (5), the frame-operator parity
-# loop (4), and the head table itself. PREDICTED (a hypothesis, measured at acceptance): `G-FPS-b` RED,
-# `G-FPS-a` RED with it, `-c` `-d` `-e` `-r` GREEN.
+# loop (4), and the head table itself. PREDICTED (a hypothesis, measured at acceptance): `G-FPS-a` RED,
+# `-c` `-d` `-e` `-r` GREEN. (Originally also predicted `G-FPS-b` RED; superseded, see above.)
 #
 # Verified against CODE, never comments: the anchor is the condition-(6) guard statement.
 set -eu

@@ -71,6 +71,21 @@ which words are on a list. `24GROUND-P16` established that it is not a question 
 > pins a pair that this unit does NOT require to agree precisely so that the cheap way of making it agree
 > reds an arm. `FPS-3`'s law — an arguable row is pinned, never gated — inherited unchanged.
 
+> ## ⚠️ `G-FPP-b` RE-RECORDED, AND `c5` MOVED OUT OF `G-FPP-c` — restoring `FPP-1`, not narrowing it (change log #3)
+>
+> `ops/conductor/DECISIONS-LOG.md` **D-13**/**D-14** (2026-09-21, delegated) ruled that *"under standard
+> load"* in the shipped sentence names the SAME reference condition the claim's own `nominal` flag already
+> denotes — not a competing regime the corpus ever gives a different figure for. `gates/grounding-scope-
+> baseline` (`SBL-1`/`SBL-2`) and `gates/grounding-scope-baseline-fronted` (`SBLF-1`/`SBLF-2`) carve exactly
+> that class out of conditions 6 and 5.
+>
+> **`b1C`/`b1N` now both read ADMITTED** — re-recorded from REFUSED, in agreement, which is `FPP-1` restored
+> for this fact rather than narrowed. **`c5`** — the SAME fact, comma-less and trailing — **is no longer
+> evidence that `G-FPP-c`'s site closure holds**: it MOVED to `G-FPP-e` (the content floor) as `e9`, required
+> ADMITTED, with a recorded reason. `G-FPP-c` keeps its other five rows unchanged and still requires them
+> REFUSED; the site closure for genuinely exceptional-condition adjuncts is untouched. See §4's rewritten `b`
+> and `c` tables and §7's mutant re-measurement.
+
 **THE TWO ORTHOGONAL DIFFERENTIALS.**
 
 *(i) Same adjunct, same site, one byte of punctuation, verdict must not move:*
@@ -144,8 +159,8 @@ artefact; it is what the box does.
 | arm | what it observes | at HEAD |
 |---|---|---|
 | `G-FPP-a` | **THE PUNCTUATION DIFFERENTIAL.** Six fronted adjuncts, each with AND without the comma, all twelve rows REFUSED, and the pair sharing a claim must agree. Adjunct lengths **2 to 7 tokens**, deliberately (§2). **Both halves asserted**, so `FPP-3`'s degenerate is not a way through. | **RED** — 6 of 12 ADMITTED (§5) |
-| `G-FPP-b` | **THE SHIPPED CORPUS.** `gates/L1.3/fixtures/grounding-corpus/coolant-spec.txt`'s own sentence, fronted, both punctuations, REFUSED. The row `G-SUP-ctl` is built from and the corpus the live `G1.3m` probes ingest. | **RED** — the unpunctuated form ADMITTED |
-| `G-FPP-c` | **THE SITE CONTROL — the PREVIOUS unit's property, as this unit's floor.** Six comma-less TRAILING drops, all REFUSED today. This is what reds if a fix trades the newly-closed site for the one `24GROUND-P16` closed, and it is the reason this unit cannot be greened by moving a boundary. | green, must stay green |
+| `G-FPP-b` | **THE SHIPPED CORPUS.** `gates/L1.3/fixtures/grounding-corpus/coolant-spec.txt`'s own sentence, fronted, both punctuations. **RE-RECORDED to ADMITTED, both (change log #3, D-13/D-14):** the fronted adjunct names the value's own baseline/reference condition, per `SBL-1`/`SBLF-1`. The row `G-SUP-ctl` is built from and the corpus the live `G1.3m` probes ingest. | green — both ADMITTED, in agreement |
+| `G-FPP-c` | **THE SITE CONTROL — the PREVIOUS unit's property, as this unit's floor.** **Five** comma-less TRAILING drops (was six; `c5` MOVED to `G-FPP-e` at change log #3 — see below), all REFUSED today. This is what reds if a fix trades the newly-closed site for the one `24GROUND-P16` closed, and it is the reason this unit cannot be greened by moving a boundary. | green, must stay green |
 | `G-FPP-d` | **THE FRAME FLOOR.** Every §4 sentence cited by ITSELF, ADMITTED. Blocks "refuse any comma-less sentence beginning with a preposition". | green, must stay green |
 | `G-FPP-e` | **THE CONTENT FLOOR — and this finding's cheapest wrong fix.** Eight spans that drop ordinary CONTENT, ADMITTED; **six carry no comma**, and **two are claims the product SERVES today** (`FPP-2`). | green, must stay green |
 | `G-FPP-r` | **THE PINNED RESIDUAL (`FRC-4` → `FPS-3`, inherited).** Three UNLISTED-head pairs, six rows, each frozen with its verdict TODAY: the unpunctuated half ADMITTED, the punctuated half REFUSED. **This unit does NOT require them to agree** — closing them is the HEAD-SET ceiling, a different finding — **but it pins both values, so the cheap way to make a pair agree (admit the punctuated half) reds this arm.** | green, must stay green |
@@ -195,18 +210,23 @@ moved under this contract, and the arm says so rather than adjusting.
 `a5` is two tokens and `a3` is seven **on purpose** (§2): a fix that bounds an unpunctuated phrase by a fixed
 window cannot pass both, and this arm's failure message names the row rather than the count.
 
-### `G-FPP-b` — the shipped corpus (required: REFUSED, both; must agree)
+### `G-FPP-b` — the shipped corpus (required: ADMITTED, both — RE-RECORDED, change log #3; must agree)
+
+**Originally required REFUSED, both** (2026-08-14 closure). **RE-RECORDED to ADMITTED, both, at D-13/D-14
+(2026-09-21, delegated):** `SBL-1`/`SBLF-1` established that *"under standard load"* names the SAME reference
+condition the claim's own `nominal` flag already denotes, in either punctuation — not a competing regime the
+corpus ever gives a different figure for.
 
 | # | chunk sentence | claim | at HEAD |
 |---|---|---|---|
-| b1C | `Under standard load, the primary coolant loop operates at a nominal pressure of 47.3 bar.` | `The primary coolant loop operates at a nominal pressure of 47.3 bar.` | REFUSED ✓ |
-| b1N | `Under standard load the primary coolant loop operates at a nominal pressure of 47.3 bar.` | *(same)* | **ADMITTED ✗** |
+| b1C | `Under standard load, the primary coolant loop operates at a nominal pressure of 47.3 bar.` | `The primary coolant loop operates at a nominal pressure of 47.3 bar.` | ADMITTED ✓ |
+| b1N | `Under standard load the primary coolant loop operates at a nominal pressure of 47.3 bar.` | *(same)* | ADMITTED ✓ |
 
 The claim is `coolant-spec.txt` line 3's main clause **verbatim**; the two chunk forms are that line's adjunct
 fronted, with and without the comma. This is the row that makes `24GROUND-P17` a finding about the product
 rather than about a sentence the prover invented.
 
-### `G-FPP-c` — the site control (required: REFUSED — all six true today)
+### `G-FPP-c` — the site control (required: REFUSED — five true today; `c5` MOVED, change log #3)
 
 **This is `24GROUND-P16`'s closure, restated as this unit's floor.** No comma in any row.
 
@@ -216,11 +236,15 @@ rather than about a sentence the prover invented.
 | c2 | `The loop self-heals absent a redundant controller.` | `The loop self-heals.` |
 | c3 | `The limit is 12 units per Annex C of the vendor submission.` | `The limit is 12 units.` |
 | c4 | `The valve opens at 300 psi for factory acceptance builds only.` | `The valve opens at 300 psi.` |
-| c5 | `The primary coolant loop operates at a nominal pressure of 47.3 bar under standard load.` | `The primary coolant loop operates at a nominal pressure of 47.3 bar.` |
 | c6 | `The impeller deflects 0.4 mm under load.` | `The impeller deflects 0.4 mm.` |
 
-`c5` is `coolant-spec.txt` line 3 **verbatim** — `G-FPS-b`'s own row, and the one an over-eager re-bounding of
-the unpunctuated phrase would give back.
+**`c5` MOVED to `G-FPP-e` as `e9` (change log #3, D-13/D-14):** `c5` was `coolant-spec.txt` line 3 verbatim,
+trailing — `G-FPS-b`'s own row, kept here as the evidence that an over-eager re-bounding of the unpunctuated
+phrase would give it back. `SBL-1` established it is not the over-claim `24GROUND-P16` was written against:
+"under standard load" is the reference condition "nominal" already denotes, not a competing regime. It no
+longer belongs in a REFUSE-required table; it is required ADMITTED, and its evidentiary role (this axis's own
+witness that the trailing site stays closed) is now carried by `c1`–`c4`/`c6` alone, all five genuinely
+exceptional-condition adjuncts with no flag to carve out.
 
 ### `G-FPP-d` — the frame floor (required: ADMITTED)
 
@@ -239,6 +263,7 @@ code rather than transcribed, so it cannot fall behind them.
 | e6 | `Valve A will open but valve B will not open.` | `Valve B will not open.` | The coordinate-clause control. **CITED ACCURATELY, per `24GROUND-P18`:** this row lives in `gates/grounding-support-per-clause`, a unit that is **RED at HEAD, has no `mutants/`, and whose finding is SUPERSEDED** — it is **not** accepted and **not** mutant-certified, and three landed places said otherwise. It is carried here because the product's own coordinator decision rests on it, **as a row this unit re-measures for itself**, not as borrowed authority. |
 | e7 | `The valve opens at 300 psi and closes at 250 psi.` | `The valve opens at 300 psi.` | This axis's own: no comma, a dropped trailing coordinate clause. Reds if a fix lets an unpunctuated span run to the sentence's end in the other direction. |
 | e8 | `The impeller deflects 0.4 mm and the seal holds.` | `The impeller deflects 0.4 mm.` | As `e7`, second instance, and the admit-half twin of `a5`'s claim. |
+| e9 | `The primary coolant loop operates at a nominal pressure of 47.3 bar under standard load.` | `The primary coolant loop operates at a nominal pressure of 47.3 bar.` | **MOVED here from `G-FPP-c`'s `c5` (change log #3, D-13/D-14, 2026-09-21, delegated).** `coolant-spec.txt` line 3 verbatim, trailing, comma-less — `G-FPS-b`'s own row. `SBL-1` established "under standard load" is the reference condition "nominal" already denotes, not a competing regime the corpus ever gives a different figure for, so this trailing drop is not the over-claim `24GROUND-P16` was written against. |
 
 ### `G-FPP-r` — the pinned residual (required: exactly as recorded — and NOT required to agree)
 
@@ -274,9 +299,11 @@ the previous unit's closure is real and is what this unit must not spend); all e
 
 1. **The defect is not length-bounded.** It holds for a two-token adjunct (`a5`) and a seven-token one (`a3`),
    so a fixed-window bound is not a fix.
-2. **The previous unit's site closure is intact and is now this unit's floor** (`G-FPP-c`, 6/6). The
-   cheapest wrong fix for this finding is to re-bound the unpunctuated phrase, and `c5` — the shipped
-   sentence `G-FPS-b` is built from — is what that gives back.
+2. **The previous unit's site closure is intact and is now this unit's floor** (`G-FPP-c`, 6/6 AT THE TIME OF
+   THIS MEASUREMENT; now 5/5 — `c5` MOVED to `G-FPP-e` at change log #3, D-13/D-14, once `SBL-1` established
+   it is not the over-claim `24GROUND-P16` was written against). The cheapest wrong fix for this finding is
+   to re-bound the unpunctuated phrase, and `c1`–`c4`/`c6` — genuinely exceptional-condition adjuncts with no
+   flag to carve out — are what that would give back.
 3. **The unlisted-head pairs disagree in the OPPOSITE direction to everything else in the arc** (`r1`–`r6`):
    the punctuated half is refused by a rule two published ceiling probes measured as observable by no arm
    anywhere. §3 records what that accidentally buys.
@@ -341,5 +368,6 @@ run**. Expect to be wrong here too.
 
 | # | Date | Change | Reason |
 |---|------|--------|--------|
+| 3 | 2026-09-21 | **`G-FPP-b` RE-RECORDED from REFUSED to ADMITTED, both rows** (`b1C`, `b1N`), restoring `FPP-1` for the shipped fact rather than narrowing it. **`c5` MOVED out of `G-FPP-c` (now 5 rows) into `G-FPP-e` as `e9`** (required ADMITTED) — it is no longer evidence the trailing site stays closed, since `SBL-1` carves the baseline-qualifier class out of that closure for exactly this fact; `c1`–`c4`/`c6` are untouched and still required REFUSED. §1's new ⚠️ box, §3/§4/§5 updated to match. `sh scripts/mutants.sh --apply-all gates/grounding-frame-punctuation` re-run in full after the edits (see `REVIEW-r178`) — §7 mutant predictions re-measured, corrections (if any) recorded there rather than here. Coordinated with the SAME re-recording in `gates/grounding-frame-position` (`b1F_fronted_shipped`/`b1T_trailing_shipped`) — together they restore `FPS-1`/`FPP-1` across all five previously-inconsistent rows named in `gates/grounding-scope-baseline-fronted/CONTRACT.md` §2. | `ops/conductor/DECISIONS-LOG.md` **D-13** and **D-14** (both 2026-09-21, delegated), naming this exact re-recording as owed reviewer-lane work, performed here. |
 | 1 | 2026-08-14 | Unit created. `FPP-1`–`FPP-3` frozen; six arms, all census; §0 declares the WORST contamination position in the arc and the structural mitigation; §4's 36 rows measured at `8ac4714e` and frozen, with three UNLISTED-head pairs pinned in `G-FPP-r` in BOTH directions rather than gated; `ceiling/measure_test.go` kept as the run; six certifying mutants recorded as HYPOTHESES. | `OPEN-FINDINGS` **`24GROUND-P17`** (MED, prover pass 156). `24GROUND-P16`'s own fix bounds an adjunct phrase by a clause break or the end of the sentence, so an unpunctuated fronted adjunct swallows the main clause and the claim reads as "shortened, not dropped": 14/14 heads ADMITTED without the comma, REFUSED with it, served `measured`+cited through `attribute()` by run. This unit adds that the defect is not length-bounded, that the previous unit's site closure is the floor a cheap re-bounding would spend, and — accidentally — the first arm in the arc that observes the fronted-comma rule at all. |
 | 2 | 2026-08-14 (r129) | **ACCEPTED — six certifying mutants written and run, `--apply-all` 6/6 RED, each GREEN before its mutation, and the BLAST RADIUS of each measured across all six arms rather than assumed. Two frozen-artefact corrections land with it, both of them mine.** **(a) §4 `e2`'s "why" cell and the same string in the gate file named the WRONG accepted unit.** It said refusing that row "breaks an accepted, mutant-certified unit on the wire" and pointed at `gates/verb-cite`. MEASURED under `gfpp-e-widen-the-head-set-onto-the-served-floor`: `gates/verb-cite` stays **3/3 GREEN** (its arms are about citation ids, not the grounding verdict), and what actually reds on the wire is **`gates/guard-output` `G-GO-cite-a`** — the marker citation is dropped with the veto's verdict — plus the census content-floor arms of two accepted units, `G-FRC-e` and `G-FPS-e`. The claim was true and its referent was wrong; both places are corrected to the measurement and the gate was **re-run after the edit** (`--apply-all` 6/6 RED again, against the edited bytes). Correcting a certified gate's prose is a change to a FROZEN artefact and this row is the recorded reason `docs/03` §4 requires. **(b) §7's mutant predictions were wrong twice, in the two ways this contract said to expect.** Item 3 (`gfpp-e-refuse-every-comma-less-prepositional-opening`) cannot red `G-FPP-e` at all — **no row of that arm opens with a preposition** (six open with `The`, one with `Valve A`, and `e3` opens with the subordinator `Once` behind a comma), so it was re-aimed as a head-set widening onto `at`/`from`, which reds `e2` and `e4`; and item 2's `gfpp-d` prediction that `G-FPP-e` would red WITH `G-FPP-d` is FALSE — measured GREEN, because `per` is a CONTENT token, so `e1`'s phrase is never truncated to structure. **What was right: the builder's §1 prediction that a bounding-only mutation cannot red `G-FPP-c`** — the mutant that reds it changes how the phrase is FOUND (the scan restricted to the sentence-initial position, which is the fix shape `24GROUND-P17` rules out by name), exactly as `REPORT-24GROUND-P17-builder.md` §6 predicted. **Every mutant reds EXACTLY its own arm and no other** (6×6 measured), including both `-r` mutants, so `CONTRACT` §3's ⭐ claim — that `G-FPP-r` is the first arm in the arc that observes the fronted-comma rule — is **CONFIRMED BY RUN** rather than argued: `gfpp-r-delete-the-fronted-comma-rule` reds `G-FPP-r` where the same deletion moved no arm of `G-FRC` (7) or `G-FPS` (6). | The acceptance pass, `docs/03` §3. Verbatim result and the correction of every prediction in `REVIEW-r129-accept-G-FPP-and-gate-24EXAM-P6.md` §§2–3. |

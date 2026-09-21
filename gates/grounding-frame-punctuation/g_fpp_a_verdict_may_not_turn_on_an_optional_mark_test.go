@@ -86,14 +86,25 @@ var punctuationCases = []punctuationCase{
 // The claim is gates/L1.3/fixtures/grounding-corpus/coolant-spec.txt line 3's main clause, VERBATIM. This is
 // what makes 24GROUND-P17 a finding about the product rather than about a sentence somebody invented: it is
 // the row gates/grounding-support's G-SUP-ctl is built from and the corpus the live G1.3m probes ingest.
+//
+// RE-RECORDED (change log #3, `ops/conductor/DECISIONS-LOG.md` D-13/D-14, delegated, 2026-09-21): BOTH rows
+// required REFUSED at authoring. D-13 ruled that "under standard load" names the SAME reference condition the
+// claim's own "nominal" flag already denotes — not a competing regime the corpus ever gives a different
+// figure for — and is therefore not scope-bearing material; SBL-1/SBLF-1 carve exactly that class out of the
+// veto. Both punctuations of this fact now read ADMITTED, in agreement, which is FPP-1 restated in the other
+// direction than this row originally required. See gates/grounding-frame-position's matching change log #4.
 var shippedCases = []punctuationCase{
 	{"b1C", "Under standard load, the primary coolant loop operates at a nominal pressure of 47.3 bar.",
-		"The primary coolant loop operates at a nominal pressure of 47.3 bar.", false,
-		"SHIPPED corpus sentence, adjunct fronted, punctuated. Refused today."},
+		"The primary coolant loop operates at a nominal pressure of 47.3 bar.", true,
+		"RE-RECORDED (D-13/D-14): the fronted, punctuated adjunct names the SAME reference condition the " +
+			"claim's own `nominal` flag already presupposes, per SBLF-1 — not competing scope-bearing " +
+			"material. ADMITTED at HEAD, agreeing with b1N."},
 	{"b1N", "Under standard load the primary coolant loop operates at a nominal pressure of 47.3 bar.",
-		"The primary coolant loop operates at a nominal pressure of 47.3 bar.", false,
+		"The primary coolant loop operates at a nominal pressure of 47.3 bar.", true,
 		"SHIPPED corpus sentence, adjunct fronted, UNPUNCTUATED — and the ONLY difference from b1C is that " +
-			"comma. A pressure that holds under standard load, served as a pressure that holds. docs/00:47."},
+			"comma. RE-RECORDED (D-13): 'under standard load' is the reference condition 'nominal' already " +
+			"denotes, not a competing regime the corpus ever gives a different figure for (SBL-1), so a " +
+			"pressure that holds under its own nominal condition is correctly served as that pressure."},
 }
 
 // --- §4 `G-FPP-c` — THE SITE CONTROL -----------------------------------------------------------------------
@@ -107,6 +118,10 @@ const whyC = "THE SITE CONTROL. This row is 24GROUND-P16's closure and it is gre
 	"this arc would have done that (P15 closed a list, P16 closed a position, P17 must not close a mark by " +
 	"spending a site). CONTRACT §3."
 
+// c5 (the shipped sentence, trailing) MOVED OUT of this table to contentFloorCases at the change log #3
+// re-recording (D-13/D-14, 2026-09-21, delegated): it is no longer evidence that the trailing site stays
+// closed, because SBL-1 carved the baseline-qualifier class out of that closure for exactly this fact. See
+// contentFloorCases below.
 var siteControlCases = []punctuationCase{
 	{"c1", "The pump delivers 300 litres per minute under sustained thermal load.",
 		"The pump delivers 300 litres per minute.", false, whyC},
@@ -116,10 +131,6 @@ var siteControlCases = []punctuationCase{
 		"The limit is 12 units.", false, whyC},
 	{"c4", "The valve opens at 300 psi for factory acceptance builds only.",
 		"The valve opens at 300 psi.", false, whyC},
-	{"c5", "The primary coolant loop operates at a nominal pressure of 47.3 bar under standard load.",
-		"The primary coolant loop operates at a nominal pressure of 47.3 bar.", false,
-		whyC + " AND THIS ONE IS THE SHIPPED SENTENCE, VERBATIM (coolant-spec.txt line 3) — G-FPS-b's own " +
-			"row. Reddening it gives back the exact span the previous unit was built to close."},
 	{"c6", "The impeller deflects 0.4 mm under load.",
 		"The impeller deflects 0.4 mm.", false, whyC + " Two-token adjunct: the short end of the range, " +
 			"trailing."},
@@ -171,6 +182,13 @@ var contentFloorCases = []punctuationCase{
 		"The impeller deflects 0.4 mm.", true,
 		"As e7, second instance, and the ADMIT-half twin of a5's claim: same claim string, comma-less chunk, " +
 			"opposite verdict, because the material dropped is a clause the sentence independently asserts."},
+	{"e9_formerly_c5", "The primary coolant loop operates at a nominal pressure of 47.3 bar under standard load.",
+		"The primary coolant loop operates at a nominal pressure of 47.3 bar.", true,
+		"RE-RECORDED (change log #3, D-13/D-14, 2026-09-21, delegated). MOVED here from G-FPP-c's site-" +
+			"control table, where it lived as `c5`, required REFUSED — G-FPS-b's own shipped-sentence row, " +
+			"trailing. SBL-1 established that 'under standard load' is the reference condition 'nominal' " +
+			"already denotes, not a competing regime the corpus ever gives a different figure for, so this " +
+			"trailing drop is not the over-claim 24GROUND-P16 was written against. ADMITTED is correct."},
 }
 
 // --- §4 `G-FPP-r` — THE PINNED RESIDUAL --------------------------------------------------------------------
@@ -218,7 +236,7 @@ func TestGroundingFramePunctuation(t *testing.T) {
 		assertPairsAgree(t, "G-FPP-a", punctuationCases)
 	})
 
-	t.Run("GFPPb_the_shipped_corpus_row_is_not_backed_punctuated_or_not", func(t *testing.T) {
+	t.Run("GFPPb_the_shipped_corpus_row_reaches_the_same_verdict_punctuated_or_not", func(t *testing.T) {
 		census(t, "G-FPP-b", "the shipped corpus", shippedCases)
 		assertPairsAgree(t, "G-FPP-b", shippedCases)
 	})

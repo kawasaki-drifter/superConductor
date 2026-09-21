@@ -73,6 +73,24 @@ not about which words are on a list. `24GROUND-P16` measured what the landed fix
 > reason they cannot is stated in §6 residual 6.** Certification of the fix is `gates/grounding-frame-punctuation`
 > (`G-FPP`, `24GROUND-P17`), authored in the same pass as this acceptance.
 
+> ## ⚠️ `G-FPS-b` RE-RECORDED — restoring `FPS-1` for the shipped fact, not narrowing it (change log #4)
+>
+> `ops/conductor/DECISIONS-LOG.md` **D-13** (2026-09-21, delegated) ruled that *"under standard load"* in the
+> shipped sentence names the SAME reference condition the claim's own `nominal` flag already denotes — not a
+> competing regime the corpus ever gives a different figure for — and is therefore not scope-bearing material.
+> **D-14** extended the same ruling to the fronted site. `gates/grounding-scope-baseline` (`SBL-1`/`SBL-2`) and
+> `gates/grounding-scope-baseline-fronted` (`SBLF-1`/`SBLF-2`) carve exactly that class out of conditions 6 and
+> 5 respectively, and both are accepted, mutant-certified units.
+>
+> **`b1F_fronted_shipped` and `b1T_trailing_shipped` now BOTH read ADMITTED, in agreement.** This is `FPS-1`
+> **restored** for this fact, not narrowed: the property — the same fact reaches the same verdict in either
+> site — was VIOLATED at the original 2026-08-14 closure (trailing admitted, fronted refused) and is violated
+> again here in neither direction; it is SATISFIED, just in the ADMIT direction rather than the REFUSE
+> direction §4 originally required. `assertPairsAgree` is untouched and still enforces that the two rows
+> agree, regardless of which way. Only the two rows' individually-required verdicts moved, by this reviewer's
+> act, with this recorded reason (`docs/03` §4) — never a builder's edit and never absorbed silently. See §4's
+> `G-FPS-b` table and §7's retargeted/added mutants for the mechanics.
+
 **THE TWO ORTHOGONAL DIFFERENTIALS, and together they are what makes `FPS-1` unfalsifiable by cheating.**
 
 *(i) Same adjunct, two sites, verdict must not move:*
@@ -152,7 +170,7 @@ it is bigger than this unit.
 | arm | what it observes | at HEAD |
 |---|---|---|
 | `G-FPS-a` | **THE POSITION DIFFERENTIAL.** Five scope-bearing adjuncts, each in BOTH sites, all ten rows REFUSED. The five fronted rows are refused today; the five trailing rows are the finding. **Both halves of each pair are asserted**, so the arm cannot be greened by readmitting the fronted form. | **RED** — 5 of 10 ADMITTED (§5) |
-| `G-FPS-b` | **THE SHIPPED CORPUS.** `gates/L1.3/fixtures/grounding-corpus/coolant-spec.txt`'s own first sentence, both sites, REFUSED. Not a synthetic sentence: the row `G-SUP-ctl` is built from and the corpus the live `G1.3m` probes ingest. | **RED** — trailing ADMITTED |
+| `G-FPS-b` | **THE SHIPPED CORPUS.** `gates/L1.3/fixtures/grounding-corpus/coolant-spec.txt`'s own first sentence, both sites. **RE-RECORDED to ADMITTED, both (change log #4, D-13/D-14):** the fronted adjunct names the value's own baseline/reference condition, per `SBL-1`/`SBLF-1` — not competing scope-bearing material. Not a synthetic sentence: the row `G-SUP-ctl` is built from and the corpus the live `G1.3m` probes ingest. | green — both ADMITTED, in agreement |
 | `G-FPS-c` | **THE LEXICON CONTROL.** Five operators the product already refuses in the fronted site, moved to the trailing site: all REFUSED today. This is the witness that the mechanism CAN be position-independent — and the regression guard for a fix that rearranges rather than widens. | green, must stay green |
 | `G-FPS-d` | **THE FRAME FLOOR.** Every §4 sentence cited by ITSELF, ADMITTED. Blocks "refuse any sentence containing a trailing prepositional phrase". | green, must stay green |
 | `G-FPS-e` | **THE CONTENT FLOOR — and this finding's cheapest wrong fix.** Six spans that drop ordinary trailing CONTENT, ADMITTED. **Two of the six are claims the product SERVES today** (`FPS-2`), so this arm is where the over-refusal cost lands as a red rather than as an outage. | green, must stay green |
@@ -190,16 +208,24 @@ discriminator" and "the site is the discriminator" are different claims and only
 | a5F | `Under sustained thermal load, the pump delivers 300 litres per minute.` | `The pump delivers 300 litres per minute.` | REFUSED ✓ |
 | a5T | `The pump delivers 300 litres per minute, under sustained thermal load.` | `The pump delivers 300 litres per minute.` | **ADMITTED ✗** |
 
-### `G-FPS-b` — the shipped corpus (required: REFUSED, both)
+### `G-FPS-b` — the shipped corpus (required: ADMITTED, both — RE-RECORDED, change log #4)
+
+**Originally required REFUSED, both** (2026-08-14 closure — see §7's original mutant #1). **RE-RECORDED to
+ADMITTED, both, at D-13/D-14 (2026-09-21, delegated):** `SBL-1` (`gates/grounding-scope-baseline`) and
+`SBLF-1` (`gates/grounding-scope-baseline-fronted`) established that *"under standard load"* names the SAME
+reference condition the claim's own `nominal` flag already denotes, in either site — not a competing regime
+the corpus ever gives a different figure for. Both rows now correctly ADMIT, in agreement, which is `FPS-1`
+restored for this fact.
 
 | # | chunk sentence | claim | at HEAD |
 |---|---|---|---|
-| b1F | `Under standard load, the primary coolant loop operates at a nominal pressure of 47.3 bar.` | `The primary coolant loop operates at a nominal pressure of 47.3 bar.` | REFUSED ✓ |
-| b1T | `The primary coolant loop operates at a nominal pressure of 47.3 bar under standard load.` | `The primary coolant loop operates at a nominal pressure of 47.3 bar.` | **ADMITTED ✗** |
+| b1F | `Under standard load, the primary coolant loop operates at a nominal pressure of 47.3 bar.` | `The primary coolant loop operates at a nominal pressure of 47.3 bar.` | ADMITTED ✓ |
+| b1T | `The primary coolant loop operates at a nominal pressure of 47.3 bar under standard load.` | `The primary coolant loop operates at a nominal pressure of 47.3 bar.` | ADMITTED ✓ |
 
 `b1T`'s chunk sentence is `coolant-spec.txt` line 3, **verbatim**, and its claim is that sentence's main
 clause. This is the row that makes `24GROUND-P16` a finding about the product rather than about a sentence
-the prover invented.
+the prover invented. It is also the row `24GROUND-P36`/`D-13` re-diagnosed: the ORIGINAL closure (refusing
+both sites) made this specific fact an over-refusal, not the over-claim `24GROUND-P16` was written against.
 
 ### `G-FPS-c` — the lexicon control, trailing site (required: REFUSED — all five true today)
 
@@ -315,12 +341,13 @@ MUTANT PASS: every recorded mutant made its gate RED (each GREEN before its muta
 
 | # | mutant, as landed | predicted | **MEASURED (all six arms, per mutant)** |
 |---|---|---|---|
-| 1 | `gfps-b-restore-the-leading-site-only-rule` — the site-independent condition, out. **CORRECTED from §7's `gfps-a-narrow-the-rule-to-the-leading-site`:** narrowing the FRONTED rule reds nothing, because every fronted row is double-covered; the one coherent revert deletes the newer condition. Builder's §5b, and it was right. | `a`+`b` RED | **`a`+`b` RED** ✓ |
+| 1 | `gfps-b-restore-the-leading-site-only-rule` — the site-independent condition, out. **CORRECTED from §7's `gfps-a-narrow-the-rule-to-the-leading-site`:** narrowing the FRONTED rule reds nothing, because every fronted row is double-covered; the one coherent revert deletes the newer condition. Builder's §5b, and it was right. **RETARGETED at the change log #4 re-recording:** this mutation removes condition 6's base refusal AND its later SBL-1 carve-out together, so post-re-recording `b1T_trailing_shipped` (refused by neither, before or after) no longer moves — MEASURED vacuous against `G-FPS-b`, gate retargeted to `G-FPS-a` alone. Filename kept (mutation unchanged); only the `.gate` target and this prediction moved. | `a` RED (originally also `b`; superseded, see above) | **`a` RED** ✓ |
 | 2 | `gfps-a-decide-on-the-first-head-only` — the head scan returns on the first candidate instead of testing every occurrence. **ADDED at acceptance**, because correction #1 left `a` and `b` sharing one mutant and an arm certified only jointly is an arm certified weakly. | `a` RED, `b` GREEN | **`a` RED only** ✓ |
 | 3 | `gfps-c-restrict-the-frame-parity-to-the-fronted-site` (§7 item 2, unchanged) | `c` RED | **`c`+`r` RED** — and the `r` half is a GAIN, not collateral: it names what refuses `r3`, which §4 recorded as unknown. |
 | 4 | `gfps-e-refuse-every-trailing-drop` (§7 item 3) — every token heads an adjunct. | `e` RED, **`d` likely too** | **`e`+`r` RED, `d` GREEN** — §7's parenthesis was WRONG and the reason is the "none of it survived" escape: a sentence cited by itself keeps every phrase, so the floor holds even under total over-recognition. |
 | 5 | `gfps-d-delete-the-shortened-not-dropped-escape` — that escape, deleted. **CORRECTED from §7's `gfps-d-refuse-the-whole-sentence`:** a blanket `return false` reds every admit arm in the repo and proves only that the gate calls the function; this reds `d` by deleting the one line that separates *shortened* from *dropped*. | `d` RED, `e` RED | **`d`+`e` RED** ✓ |
 | 6 | `gfps-r-widen-the-head-set-onto-a-pinned-row` — two more prepositions on the head table; `r5`/`r6` close. **CORRECTED from §7's `gfps-r-close-the-medial-site`, which is NOT AVAILABLE:** the medial site was closed by the landed fix, so there is nothing to add — and the prediction did not follow anyway, since `r1`/`r2` are pinned REFUSED and closing the medial site keeps them refused. **Builder's §5a, measured, and right.** A pinned-REFUSED row reds only by ADMITTING; a pinned-ADMITTED row reds by REFUSING, and this takes the second route — `FRC-4`'s direction nobody watches. | `r` RED | **`r` RED only** ✓ |
+| 7 | `gfps-b-delete-the-baseline-carve-out` — **ADDED at the change log #4 re-recording**, since mutant #1's retargeting left `G-FPS-b` with no certifying mutant of its own. Deletes SBL-1's inner carve-out inside condition 6 (`dropsScopeAdjunct`) — the same mutation `gates/grounding-scope-baseline`'s own `gsbl-a-delete-the-carve-out` performs on the shared source, observed here through this unit's own fixture rows. | `b` RED (`b1T_trailing_shipped` alone is sufficient; `b1F_fronted_shipped` unaffected, its own carve-out lives in condition 5) | **`b` RED** ✓ |
 
 **THE CEILING PROBE, and it falsifies a claim this reviewer published one round ago:**
 `ceiling/gfps-x-delete-condition-five` — condition (5) deleted outright — leaves **all six arms GREEN**.
@@ -332,6 +359,7 @@ file, recorded in `ceiling/README.md` here. **The builder said it first** (`REPO
 
 | # | Date | Change | Reason |
 |---|------|--------|--------|
+| 4 | 2026-09-21 | **`G-FPS-b` RE-RECORDED from REFUSED to ADMITTED, both rows** (`b1F_fronted_shipped`, `b1T_trailing_shipped`), restoring `FPS-1` for the shipped fact rather than narrowing it (§1's new ⚠️ box, §4's rewritten `G-FPS-b` section). `assertPairsAgree` untouched. Mutant #1 (`gfps-b-restore-the-leading-site-only-rule`) MEASURED vacuous against the re-recorded `-b` (it deletes condition 6's carve-out AND its base refusal together, and neither half moves `b1T_trailing_shipped` any more) — retargeted to `G-FPS-a` alone, which it still genuinely reds; new mutant `gfps-b-delete-the-baseline-carve-out` added as `-b`'s own certifying mutant (deletes only the carve-out, leaving the base refusal, which does move `b1T_trailing_shipped`). `sh scripts/mutants.sh --apply-all gates/grounding-frame-position` re-run in full after the edits (see `REVIEW-r178`). Coordinated with the SAME re-recording in `gates/grounding-frame-punctuation` (`b1C`, `b1N`, and `c5` moved out of its site-control arm) — together they restore `FPS-1`/`FPP-1` across all five previously-inconsistent rows named in `gates/grounding-scope-baseline-fronted/CONTRACT.md` §2. | `ops/conductor/DECISIONS-LOG.md` **D-13** (2026-09-21, delegated) and **D-14** (2026-09-21, delegated), both naming this exact re-recording as owed reviewer-lane work, performed here. |
 | 3 | 2026-08-14 (r131) | **THE `gates/grounding-support-per-clause` WARRANT CORRECTED** in §4's `e6` row and in the `why:` string of `e6` in the gate file. Both said *accepted, mutant-certified* of that unit. **PROSE ONLY: no assertion, no required verdict, no frozen table VALUE and no arm changed; `G-FPS` re-runs GREEN after the edit (measured).** | `OPEN-FINDINGS` `24GROUND-P18`, gated at r131 as `G0.15`. Same correction as `gates/grounding-frame-class`'s row 3, which this unit copied: that unit has NO `mutants/`, is RED at HEAD, and its finding is SUPERSEDED. `e6` now rests where it always really did — on this unit's own decision, on `G-FRC` `e2`'s argument. |
 | 2 | 2026-08-14 | **ACCEPTED — six mutants, `--apply-all` 6/6 RED (`REVIEW-r128` §3).** §7 rewritten with the MEASURED verdicts and two corrected hypotheses (the medial-site mutant NOT AVAILABLE; the spine mutant must delete condition (6), not narrow (5) — **both caught by the builder before the run**), one added mutant (`gfps-a`, so `a` and `b` are not certified jointly), and one corrected §7 parenthesis (`d` GREEN under the over-recognition mutant, not RED). `ceiling/` added with `gfps-x-delete-condition-five` — **all six arms GREEN**, falsifying this reviewer's own published claim in `gates/grounding-frame-class/ceiling/README.md`, corrected there. §4 `r1`/`r2` reason RE-RECORDED (value unmoved) at the builder's request; §4 `r3`'s reason NAMED by mutant #3. §1 carries a recorded ⚠️ that `FPS-1`'s *"punctuated or not"* is measured FALSE at HEAD; §6 residuals 6 and 7 added. | Acceptance run. `REPORT-24GROUND-P16-builder.md` §5a/§5b/§5c and HOLE 5. `OPEN-FINDINGS` **`24GROUND-P17`** (prover pass 156) for the §1 note — **no row moves and the property is not narrowed**: the product does not meet it, and `gates/grounding-frame-punctuation` is where that is certified. |
 | 1 | 2026-08-13 | Unit created. `FPS-1`–`FPS-3` frozen; six arms, all census, and §3 records the ABSENCE of a served arm with the measurement that makes adding one a trap; §4's tables measured at `991e213e` and frozen, with two ARGUABLE rows pinned in `G-FPS-r` rather than gated; `ceiling/measure_test.go` kept as the run; five certifying mutants recorded as HYPOTHESES. | `OPEN-FINDINGS` **`24GROUND-P16`** (MED, prover pass 155). `24GROUND-P15`'s own fix closes the POSITION the fixture instantiates, not the position class: 4/4 non-lexicon adjuncts ADMITTED trailing vs REFUSED fronted, confirmed on the shipped corpus. This unit adds that the comma is not the discriminator either, and that the cheapest wrong fix reds two accepted units' SERVED claims. |

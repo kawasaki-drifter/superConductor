@@ -94,3 +94,16 @@ reviewer first if the fixture is going to change anyway.
   builder pass's scope.
 - D-12 is the live blocker: `24GROUND-P36`/`24GROUND-P37` do not actually resolve end-to-end until it is
   ruled and, if option 1, the fixture is trimmed and this gate goes green.
+
+## ADDENDUM (2026-09-21, continuation session)
+
+D-12 was ruled (option 1, `e8eeaeb39`) and the reviewer trimmed `G-SUP-i`/`G-SUP-j`'s fixture chunks
+accordingly (found uncommitted in the working tree at this session's start, same as the original CONTRACT
+amendment). Re-ran the gate and the full regression sweep listed above with no code changes: `gates/grounding-
+support` is now green 13/13 (`G-SUP-i`/`G-SUP-j` ADMIT, `G-SUP-d`/`G-SUP-k` still REFUSE), every regression
+unit above still green, tripwires clean. No product code change was needed — `admitsBlockRelocation` worked
+exactly as designed once the fixture stopped colliding with condition (6). See `TODO-24GROUND-P37-builder.md`
+"OUTCOME PART 2" for the full command list. Builder-side work on this unit is done; still not committing
+`gates/grounding-support/CONTRACT.md`, the test fixture, or the reviewer's new
+`gates/grounding-support/mutants/g-sup-ij-drop-block-relocation.{gate,sh}` acceptance mutant — all
+reviewer-authored, not builder's to commit or run.

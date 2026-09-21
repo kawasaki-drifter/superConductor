@@ -57,6 +57,18 @@ this ahead of the open MED/LOW findings.** **Priority is the operator's to set, 
 ("let's go with it") this unit is worked FIRST — the reviewer authors `gates/L5.7/` in its next arc, ahead
 of open findings, unless a finding is HIGH *and* blocks the shipped build the operator is dogfooding.**
 
+**STATUS 2026-09-21 (after run 1): the WIRE half is DONE — `gates/L5.7` G-L57-a..e green, 6/6 mutants RED
+(REVIEW-r177). The unit is NOT done.** A Go exam cannot run SwiftUI (`gates/L5` H1), so the shell itself is
+the LIVE half and it has not been written. Remaining, in order — see `TODO-L5.7-shell.md`:
+1. **`H-L57-1`** (OPEN-FINDINGS row, forked to D-15): the additive read-only wire fields the shell renders
+   (status custody/network/mission/tripwire/digest; roster digest+lineage; library category/ingested/
+   attestation; provision attestation + persisted dark-state). **Operator-elevated onto this unit's
+   critical path — worked FIRST**, reviewer red gate then builder green. Its MED severity does not
+   demote it: it blocks the operator's stated priority.
+2. **The SwiftUI shell** — builder work per the TODO, **accepted LIVE by the operator** on a deployed
+   build (P1, P4, P10 + the rendering half of the rest). No red Go gate will ever call this green; that is
+   not a reason to skip it, it is the acceptance mode every L5 surface has always had.
+
 ### Q0 — Meaning-aware grounding veto (`24GROUND-Q1` (b)-redirect) — build U2→U5 in order
 
 Design + gate properties: `docs/design/meaning-aware-veto.md`. U1 (the `Entailer`/`Veto` seam) is LANDED by

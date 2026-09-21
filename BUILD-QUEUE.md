@@ -69,6 +69,30 @@ the LIVE half and it has not been written. Remaining, in order — see `TODO-L5.
    build (P1, P4, P10 + the rendering half of the rest). No red Go gate will ever call this green; that is
    not a reason to skip it, it is the acceptance mode every L5 surface has always had.
 
+### Q-L2.7 — Classification at ingest (prerequisite for export)
+
+Spec + gate properties C1–C5: `docs/design/L2.7-L3.6-classification-export.md`. Unit row: `docs/02` L2.7.
+Every document gets a classification banner + handling caveats at ingest — from its own machine-readable
+marks, else operator-supplied at provision — from a CLOSED facility-configured vocabulary; no mark and no
+operator mark → REFUSED (fail-closed). Stored with the document, exposed read-only on `/v1/library`
+(coordinate with `H-L57-1`'s library fields — additive). Derivation deterministic and monotone: envelope =
+max(cited sources), line = its source, `UNKNOWN` inherits the banner. Reviewer red gate first (mutant
+max→min RED); builder greens. Small. **Queued behind Q-L5.7 at the operator's word — the shell stays the
+active priority — and ahead of L3.6, which cannot mark without it.**
+
+### Q-L3.6 — Export: marked, signed artifact to local media, behind the confirm boundary
+
+Spec + gate properties E1–E9: `docs/design/L2.7-L3.6-classification-export.md`. Unit row: `docs/02` L3.6.
+Ruled 2026-09-21: export is a requirement (SCIF analysts share reports); docs/00 §4 refined — nothing
+leaves OVER A WIRE. v1 emits PDF/A (appliance-rendered, in-bundle, deterministic) + signed JSON sidecar
+(hash bound into the PDF), Markdown optional, NO editable output. Carries: banner + per-line portion marks
+(L2.7), per-line grounding class + honest header, provenance block, SE signature in new domain `export`
+(S.4 pattern, domain-separated). Hold-to-confirm + S.4 authorisation bound to the envelope id; destination
+local media only, network path REFUSED; every export a recorded event. `POST /v1/export` reads a FINISHED
+envelope — no assembler changes, re-decides nothing. E3 is bait: a half-filled report exports with every
+`UNKNOWN` present. Prereq Q-L2.7. The shell's Export affordance is a LATER L5.7 P-property, filed once
+this verb exists — not added to L5.7 now, so the shell is not blocked on an unbuilt verb.
+
 ### Q0 — Meaning-aware grounding veto (`24GROUND-Q1` (b)-redirect) — build U2→U5 in order
 
 Design + gate properties: `docs/design/meaning-aware-veto.md`. U1 (the `Entailer`/`Veto` seam) is LANDED by

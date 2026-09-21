@@ -5,7 +5,13 @@ Proposer never equals decider. Reserved-set items still get filed here; the adju
 
 ## OPEN
 
-(none)
+(none — see ruled items below)
+
+(D-15 ruled 2026-09-21 — option 2 adopted, AGAINST the proposer's recommendation (option 1): `H-L57-1`
+(P2/P7/P8/P9's undeclared backend fields on `/v1/status`, `/v1/roster`, `/v1/library`, the provision
+verbs) stays out of `gates/L5.7`'s scope, named holes, ships absent/placeholder; the wire-contract
+question routes to a `docs/07`-style amendment, prepared-diff staged for operator commit, the same
+channel that resolved H2 — see DECISIONS-LOG.md)
 
 (D-14 ruled 2026-09-21 — option 1 adopted, the proposer's recommendation: reviewer lane extends `SBL-1`'s
 baseline/exceptional discriminator into `dropsFrontedAdjunct` (the fronted+comma site's separate, untouched

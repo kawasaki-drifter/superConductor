@@ -3,6 +3,77 @@
 Every ruling here is **delegated** — made by a fresh adjudicator context against the frozen docs, never
 presented as operator-reviewed. Any ruling reopens at operator word. Newest first.
 
+### D-15 — Does L5.7 (the unified shell) authorize additive, read-only backend wire fields, or does exposing them need a separate unit? — RULED 2026-09-21 (delegated)
+
+**Verdict: RULE — option (2) adopted, AGAINST the proposer's recommendation (option 1).** `gates/L5.7/`
+keeps P2/P7/P8/P9's undeclared backend fields (`H-L57-1`) as a named hole, out of this unit's scope. No
+gate is authored against an invented wire shape for `/v1/status`'s custody/network/mission/digest/
+tripwire fields, `/v1/roster`'s `digest`/`lineage` columns, `/v1/library`'s `category`/`ingested`/
+`attestation` columns, or the provision verbs' per-step attestation + dark-state readback.
+
+**Grounds (from the tree, not from convenience):**
+- `docs/02-DELIVERABLES.md` D-L5, the L5.7 row itself (frozen, I do not edit it): **"Re-presents, does not
+  re-decide: L5.1–L5.5's behaviours and gates stand."** L5.1 owns the chrome/health-dot state P2 wants
+  extended; L5.3 owns Library (P7); L5.4 owns "the model roster + origin policy, read-only... **no field
+  override — decided**" (P8) — already frozen before L5.7 existed. L5.7's own deliverable-table mandate
+  is that these surfaces are UNCHANGED under it, not that they are reopened for additive growth because a
+  new consumer would like more from them.
+- `docs/07-APP-API.md` §3 — the operator-committed wire-contract spec that resolved hole H2 under the
+  express principle its own header states, **"the reviewer and builder are forbidden from inventing the
+  product API"** — already pins these exact routes: `/v1/status` is **"Unchanged. Unchanged; the floor
+  gate G-L5a already guards it."** `/v1/roster`'s response is the closed five-field list `{name,
+  capability, tier, origin, resident}`, explicitly **"No field override — read-only by contract (`docs/02`
+  §D-L5)"** — citing the same D-L5 clause above. `/v1/library`'s field growth is not left open-ended: the
+  document explicitly ties `source`/`last_refreshed` to a **named future unit** ("provisioning stamps at
+  ingest (Phase 4)"), not to whichever later unit next wants a field. Where docs/07 anticipated growth, it
+  named the trigger in advance; L5.7 is not that named trigger for any of the three read routes.
+- The operator's 2026-09-21 word on L5.7 ("I like the canvas, let's go with it") approves
+  `docs/design/L5.7-unified-shell.md`'s own stated artifact — **"the visual reference is locked... the
+  reviewer builds the exam to it"** (the design doc's own header). That is a sign-off on layout/colour/
+  badges, not a rerun of the four-question, individually-rationaled decision process `docs/07` §7 gave H2
+  before the reviewer was allowed to gate a single route. Treating a mockup approval as also authorizing
+  wire-shape invention collapses two different kinds of operator act this project has, until now, kept
+  deliberately distinct.
+
+**Considerations FOR option 1, weighed (stated per the role's own requirement, since the proposer's
+recommendation is being rejected):**
+1. *The fields are genuinely additive, read-only, and never touch a VERB's grounding/routing/provisioning
+   decision* — true, and the least risky flavor of API growth if authorized. Weighed: "additive" is not
+   "authorized." `docs/07` exists precisely because the reviewer/builder are not the deciding body for
+   wire shape even for changes that look obviously safe in isolation — H2's own four questions (transport
+   auth, streaming, compute/provision scope, client conformance) could each have been argued "obviously"
+   resolvable by the builder, and the project chose a dedicated operator-decision document instead.
+2. *Blocking stalls the operator's own stated head-of-queue priority (Q-L5.7)* — true, but this ruling
+   does not stall the unit: the reviewer already correctly isolated `H-L57-1` as a hole distinct from
+   P1–P11's other, gateable properties (`gates/L5.7/CONTRACT.md` §1); `G-L57-a/b/c/d/e` and every
+   client-only LIVE hole proceed untouched. Only the four sub-properties' backend-dependent halves wait.
+3. *`docs/07` itself is not eternally frozen — it names its own future growth (Library's Phase 4 roadmap)*
+   — true, and this is exactly why the ruling names the correct channel (a docs/07 amendment or a fresh
+   docs/09-style addendum, staged as a prepared diff for operator commit) rather than declaring the wire
+   contract untouchable. The channel exists; L5.7's design-canvas approval is not it.
+
+**Binds:**
+- `gates/L5.7/CONTRACT.md`'s existing disposition of `H-L57-1` stands as filed: P2's rail/strip backend
+  state, P7's Library table `category`/`ingested`/`attestation` columns, P8's roster `digest`/`lineage`
+  columns, and P9's per-step attestation + persisted dark-state readback are OUT OF SCOPE for `gates/L5.7`.
+  The reviewer does not author gates against a shape for them; nothing already written (`G-L57-a` through
+  `-e`) is reopened or affected — this ruling is additive scope-narrowing, not a reversal of accepted work.
+- The shell ships P2/P7/P8/P9 with those specific sub-elements absent or visibly placeholder rather than
+  backed (the proposer's own option-2 text) — not a regression against L5.7's acceptance bar, which is
+  P1–P11's other checkable properties plus the operator's dogfood sign-off (`docs/design/L5.7-unified-
+  shell.md`'s Acceptance section).
+- **Route the wire-contract question through the same channel H2 used.** Reviewer lane (whenever it next
+  has L5.7 time, no urgency this ruling imposes beyond ordinary queue order) stages a prepared diff under
+  `ops/conductor/prepared-diffs/` — a `docs/07` §3 amendment or a fresh `docs/09`-style addendum — naming
+  the EXACT minimal field set measured in `H-L57-1` (P2: custody, network/dark state, mission id; P7:
+  category, ingested date, attestation; P8: digest, lineage; P9: per-step attestation + a dark-state
+  readback) and nothing wider, written for the operator to commit exactly as `docs/07` itself was. File
+  the need as its own row (or fold into a filed `H-L57-1` finding) in `OPEN-FINDINGS.md` so it is
+  trackable and does not silently vanish once L5.7's other properties go green — do not let "the operator
+  approved the canvas" stand in for that document; the canvas approval is not a wire-contract sign-off.
+
+**Delegated; reopens at operator word.**
+
 ### D-14 — `gates/grounding-scope-baseline`'s accepted fix (`SBL-1`) satisfies its own contract but breaks two already-accepted units' own live consistency checks — how should the reviewer discharge `CONTRACT.md` §2's non-mechanical remedy? — RULED 2026-09-21 (delegated)
 
 **Verdict: RULE — option (1), the proposer's recommendation, adopted.** Extend `SBL-1`'s baseline/exceptional-

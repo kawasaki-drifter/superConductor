@@ -1023,16 +1023,16 @@ func main() {
 	mux := http.NewServeMux()
 	// /v1/status is the tokenless liveness carve-out (docs/07 §2): the health dot and recovery shell
 	// need it BEFORE the app has read a token. It carries the wire version but is NOT behind auth.
-	mux.HandleFunc("/v1/status", s.withWireVersion(s.handleStatus))
+	mux.HandleFunc("/v1/status", requireMethod(http.MethodGet, s.withWireVersion(s.handleStatus)))
 	// The authenticated product surface (docs/07 §2: every read but /v1/status requires the token).
 	mux.HandleFunc("/v1/wire", s.product(s.handleWire))
-	mux.HandleFunc("/v1/roster", s.product(s.handleRoster))
-	mux.HandleFunc("/v1/library", s.product(s.handleLibrary))
+	mux.HandleFunc("/v1/roster", requireMethod(http.MethodGet, s.product(s.handleRoster)))
+	mux.HandleFunc("/v1/library", requireMethod(http.MethodGet, s.product(s.handleLibrary)))
 	// The two surfaces DRAWN FROM THE RECORD are behind recordBacked as well as the token (24REC-P5): a
 	// record that does not attest is not served as fact. /v1/roster and /v1/library above are not — they
 	// read the loadout and the corpus, and an operator diagnosing a tampered box still needs them.
 	mux.HandleFunc("/v1/worthalook", s.product(s.recordBacked(s.handleWorthALook)))
-	mux.HandleFunc("/v1/transparency", s.product(s.recordBacked(s.handleTransparency)))
+	mux.HandleFunc("/v1/transparency", requireMethod(http.MethodGet, s.product(s.recordBacked(s.handleTransparency))))
 
 	// The operator privileged surface (24ZERO-P1): a signed operator grant crypto-shreds the mission.
 	// Behind the per-run token (s.product) like every write, AND behind the operator's ed25519 grant
@@ -1109,6 +1109,21 @@ func mintToken() (string, error) {
 		return "", fmt.Errorf("reading random token: %w", err)
 	}
 	return hex.EncodeToString(b), nil
+}
+
+// requireMethod refuses any request that is not `method` with a 405, before `h` ever runs. L5.7's
+// System surface (docs/design/L5.7-unified-shell.md P8) reads /v1/status, /v1/roster, /v1/library, and
+// /v1/transparency and claims "no control on this surface mutates anything" — a claim the SwiftUI client
+// alone cannot make true; the wire itself must refuse the mutation (gates/L5.7 G-L57-e).
+func requireMethod(method string, h http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != method {
+			w.Header().Set("Allow", method)
+			http.Error(w, "method not allowed: this route is read-only ("+method+")", http.StatusMethodNotAllowed)
+			return
+		}
+		h(w, r)
+	}
 }
 
 // withWireVersion stamps X-Wire-Version on the response (docs/07 §1: every manifest-governed response

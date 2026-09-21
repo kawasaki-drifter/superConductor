@@ -3,6 +3,107 @@
 Every ruling here is **delegated** — made by a fresh adjudicator context against the frozen docs, never
 presented as operator-reviewed. Any ruling reopens at operator word. Newest first.
 
+### D-13 — post-`SUP-2` residual: is `24GROUND-P36`'s live refusal now a correct fail-safe, or does it still need fix (b)? — RULED 2026-09-21 (delegated)
+
+**Verdict: RULE — option (2), NOT the proposer's recommendation.** `24GROUND-P36`'s post-`SUP-2` residual
+(claim *"The nominal pressure of the primary coolant loop is 47.3 bar."* refused by condition (6),
+`dropsScopeAdjunct`/`24GROUND-P16`, against chunk *"...operates at a nominal pressure of 47.3 bar under
+standard load."*) is **NOT** closed as diagnosed-and-resolved. It stays **OPEN**, reassigned from PROVER
+lane to **REVIEWER lane** (diagnosis is done — `24GROUND-P37`/`D-12` finished it; what remains is gate
+authorship, which `docs/03` §2 reserves to the reviewer). The reviewer authors a fresh, gate-first, mutant-
+proven unit testing whether condition (6) should distinguish a trailing **baseline/reference-condition**
+qualifier attached to a value already flagged **nominal/rated/typical** ("a nominal pressure of X **under
+standard load**") from condition (6)'s own canonical shape, a trailing **exceptional/deviant-condition**
+qualifier on an otherwise-unqualified value ("the pump delivers 300 L/min **under sustained thermal
+load**", `gates/grounding-frame-position` `a1T`/`r1`). `b1T_trailing_shipped` and every other row in
+`gates/grounding-frame-position` stay **exactly as accepted, untouched** — this does not reopen that unit;
+it asks whether a NARROWER sibling class exists that condition (6) should carve out, the same relationship
+`SUP-2` had to condition (3).
+
+**I verified the proposer's central factual premise before weighing it, and it does not hold up.** Option
+1's recommendation rests on: *"nothing this diagnosis measured shows [condition (6)] reaching an INcorrect
+verdict, only an inconvenient one."* That comparison was never actually run. I read the real fixture corpus
+(`gates/L1.3/fixtures/grounding-corpus/coolant-spec.txt`) and `gates/grounding-frame-position/CONTRACT.md`'s
+own worked example side by side. They are not the same shape. **"Under standard load" qualifies what makes
+a value *nominal* — it is the reference condition the word "nominal" already denotes, not a competing
+alternative regime the corpus ever gives a different figure for** (the corpus's only other pressure figure
+is a DIFFERENT loop's, 31.0 bar for the secondary loop — never the primary loop under any load other than
+standard). **"Under sustained thermal load" names a stress condition plausibly changing a flow rate away
+from its normal value** — the shape condition (6) was built and accepted against (`24GROUND-P16`,
+`gates/grounding-frame-position` CONTRACT §4, `a1T`/`r1`, an authored fixture, not drawn from a real
+provisioned corpus). Treating "the baseline condition that defines a nominal spec value" and "an
+exceptional condition that may alter a value" as the one class, without ever measuring whether they behave
+alike, is exactly the un-run comparison `docs/03` §3's mutant rule exists to force before trusting a
+green (here, a refusal) as correct rather than merely unexamined.
+
+**Grounds.** `docs/00-PRODUCT.md` §2 (ANSWER): *"get an answer grounded in the onboard corpus, cited to the
+source... Never a fabricated source, never a silent guess"* — a box that refuses a plain factual question
+100% of the time, every cycle, when the corpus states the fact in the exact form technical specifications
+ordinarily use ("nominal X under standard/normal/rated condition"), is not the refusal this sentence
+describes protecting against; it is the ANSWER verb's core promise failing on the single highest-priority
+open item in the tree (D-11). `docs/03` §5: *"prove each new gate bites on a real violation before trusting
+its green"* — condition (6)'s green-as-applied-here has never been checked against this specific sub-shape;
+it was checked (accepted, `REVIEW-r128`, `gates/grounding-frame-position` change log #2) against the
+exceptional-condition shape only. `docs/03` §3: *"a gate is not accepted until a recorded mutant makes it
+fail"* — no mutant in `gates/grounding-frame-position` or `gates/grounding-support` has ever exercised a
+nominal-value-plus-baseline-qualifier fixture; the class has no substitution point in either unit's
+authoring rule, the same absence-of-coverage shape `24GROUND-P38` (prover pass 185, this same round) just
+found one level over in `grounding-support`'s own fixture set. `docs/04`'s antipattern #10 — *"the reviewer's
+mechanism is not exempt"* — is the standing instruction not to accept a frozen unit's verdict as
+self-evidently correct on a new shape merely because the unit is accepted and frozen on shapes it was
+actually tested against.
+
+**Considered against ruling (2), stated per the role's own requirement — the case FOR adopting the
+proposer's (1):**
+1. Chasing "the same fixture pair yet again" risks `docs/04`'s catalogued failure — a gate that learns from
+   one instance, not a class — after three rounds on this exact sentence (`P9`→`P23`→`P16`→`P37` all touch
+   this corpus). Weighed: option (2) does not ask the reviewer to re-litigate the ONE pinned row; it asks
+   for a fresh unit sampling the CLASS with freshly-generated fixture rows (per the standing law *"GENERATE
+   GROUP MEMBERS, NEVER AUTHOR THEM"*, `03-METHOD.md`'s own seam/mutant discipline) — nominal-value-plus-
+   baseline-qualifier instances distinct from `b1T_trailing_shipped`'s own sentence, exactly the shape `SUP-2`
+   used against condition (3). The frozen row itself is not touched.
+2. This is the fourth consecutive round narrowing this same axis (frame-position → grounding-support →
+   now a further grounding-frame-position sibling); reviewer bandwidth is finite and `ADDENDUM` §4 says
+   threads don't outrank findings. Weighed: this is not a new finding competing for priority against other
+   HIGH work — it is the SAME `24GROUND-P36` finding D-11 already ranked the single highest-priority item
+   in the tree, still open, still 100%-reproducing on the shipped default; deferring it to routine-queue
+   priority under a "diagnosed, no further code owed" label would be the finding closing on paperwork,
+   not evidence, while the field-observable behaviour (the box cannot answer this class of question) is
+   unchanged.
+3. Option 1 is the reviewer's own considered recommendation, filed with a specific, reasoned defence
+   (D-13's own text: *"the mechanism reading is the strongest evidence available"*), and reversing a
+   proposer's recommendation on the adjudicator's own linguistic reading of "standard load" risks
+   substituting my judgment for measurement — the same overreach `docs/03` §1's step-1/step-3 boundary
+   warns against for a *reviewer* reading an implementation early. Weighed: I am not authoring the fix or
+   deciding the semantic question myself — I looked only at what is already in the tree (the shipped
+   fixture corpus, the accepted CONTRACT's own worked examples) to check whether the proposer's *premise*
+   (no measured evidence of an incorrect verdict) was true, found it had never actually been measured, and
+   am ruling that the measurement happens next, by the reviewer, gate-first — not asserting the answer.
+
+**Why not (1) or (3), briefly:** (1) is foreclosed by the above — its load-bearing premise is unmeasured,
+and closing a HIGH, top-priority, 100%-live finding on an unmeasured premise is exactly what `docs/03` §4
+(*"the builder's report is not evidence"*, generalizing: an assertion is not evidence) exists to prevent,
+one level up from where it usually bites. (3) (defer to `BUILD-QUEUE` Q0 U4/U5, the NLI specialist) is not
+adopted as the near-term answer because it is the proposer's own filing that it "stays queued behind
+operator input regardless of how D-13 rules... not actionable this arc" — it remains the eventual, larger
+fix and is not in tension with ruling (2) now; a narrow lexical-veto carve-out is cheap, bounded reviewer
+work available today, while U4 waits on an operator model-choice decision with no date attached.
+
+**Binds:** **Reviewer lane** — author a fresh gate-first CONTRACT (new unit or an amendment to
+`gates/grounding-frame-position`, reviewer's choice of home, same "new unit vs. amend" judgment call
+`gates/grounding-support`'s own CONTRACT made for the sibling case) testing the nominal-value/baseline-
+condition-qualifier class against condition (6), with **at least 2-3 freshly-generated fixture rows on
+each side** (baseline-qualifier admits vs. exceptional-qualifier refuses) so the class is sampled, not one
+sentence re-read — no mutant, no acceptance, until a recorded mutant makes the new discriminator fail
+(`docs/03` §3). `b1T_trailing_shipped` and the rest of `gates/grounding-frame-position`'s frozen rows are
+**not reopened or edited** by this ruling. **Prover lane:** no further diagnosis owed on `24GROUND-P36`
+itself — `24GROUND-P37` already supplied it; the prover's next top-priority pass should move to whatever
+the severity ordering (`ADDENDUM` §4) names next (the fresh `24GROUND-P38`, filed this same round, or the
+reviewer's new unit once it exists). `24GROUND-P36`'s `OPEN-FINDINGS` row is updated by this ruling (below)
+to reassign it from PROVER to REVIEWER lane and record this ruling's directive; it is **not** closed.
+
+**Delegated; reopens at operator word.**
+
 ### D-12 — `gates/grounding-support`'s new `G-SUP-i`/`G-SUP-j` (SUP-2, `24GROUND-P37`) collide with `gates/grounding-frame-position`'s already-accepted `b1T_trailing_shipped` row — RULED 2026-09-21 (delegated)
 
 **Verdict: RULE — option (1), the proposer's recommendation, adopted, plus one required correction to

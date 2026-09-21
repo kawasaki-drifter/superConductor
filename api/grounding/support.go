@@ -2435,6 +2435,15 @@ func sentenceBacksClaim(chunkText, claim string) bool {
 // against the claim's `A` and returned false here — a dropped frame read as a shortened one, in a sentence
 // that names nothing at all. Its lower-case form was refused, which is the same sentence reaching two
 // verdicts because of the case a document was typed in.
+//
+// SBLF-1/SBLF-2 (D-14, `ops/conductor/DECISIONS-LOG.md`, ruled 2026-09-21): this is the SAME
+// baseline/exceptional-condition discriminator SBL-1/SBL-2 gave dropsScopeAdjunct, extended to the
+// independent fronted-and-comma-bounded gatekeeper D-14 diagnosed as untouched by that fix — a value
+// already flagged nominal/rated/typical denotes its own reference condition, so a FRONTED adjunct that
+// only restates that same condition is not competing scope-bearing material and must not be dropped,
+// while a fronted adjunct naming a genuinely exceptional condition on the same flagged value stays
+// REFUSED, unwidened (`G-SBLF-b3`/`b4`). frontedLeadIsBaselineCondition checks the lead segment by the
+// same head-then-marker test dropsScopeAdjunct already uses, so one rule decides both sites.
 func dropsFrontedAdjunct(sentence string, claimToks []string) bool {
 	i := strings.Index(sentence, ",")
 	if i <= 0 {
@@ -2448,12 +2457,38 @@ func dropsFrontedAdjunct(sentence string, claimToks []string) bool {
 		return false // a fronted segment of pure structure asserts nothing, so dropping it drops nothing
 	}
 	claimSet := assertedSet(claimToks)
+
+	hasValueFlag := false
+	for w := range valueFlagWords {
+		if claimSet[w] {
+			hasValueFlag = true
+			break
+		}
+	}
+	if hasValueFlag && frontedLeadIsBaselineCondition(sentence[:i]) {
+		return false // SBLF-1: a fronted restatement of the flagged value's own reference condition
+	}
+
 	for _, t := range lead {
 		if claimSet[t] {
 			return false // some of the segment survived into the claim: shortened, not dropped
 		}
 	}
 	return true
+}
+
+// frontedLeadIsBaselineCondition reports whether `lead` (the sentence text before the first comma) opens
+// with a scope-adjunct head immediately followed by a baselineConditionMarkers word — dropsScopeAdjunct's
+// own SBL-2 check (`hasValueFlag && i+n < len(clean) && baselineConditionMarkers[clean[i+n]]`), evaluated
+// at position 0 because a fronted adjunct always starts at the sentence's first token.
+func frontedLeadIsBaselineCondition(lead string) bool {
+	fields := strings.Fields(lead)
+	clean := make([]string, len(fields))
+	for i, raw := range fields {
+		clean[i] = strings.ToLower(strings.Trim(raw, ".,;:!?()[]\"'"))
+	}
+	n := scopeAdjunctHeadLen(clean, 0)
+	return n > 0 && n < len(clean) && baselineConditionMarkers[clean[n]]
 }
 
 // assertedSet is the claim side of the survival test, cleansed by the SAME predicate as the sentence side

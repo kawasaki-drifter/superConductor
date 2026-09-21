@@ -5663,3 +5663,60 @@ wiring or `24CONF-P9`'s SIGKILL fix, both landed this range and read only at the
 this pass — named so a dropped finding rate on THOSE units next pass reads as "not yet looked at,"
 not "measured sound."
 Detail: `AUDIT-FINDINGS-2026-09-21-PROVER184.md`.
+
+## 2026-09-21 — PROVER PASS 185 (out-of-loop falsifier) at `f5f7921aa` (previous pass: 184 at `da733ba93`)
+
+D-13 (reviewer/adjudicator lane, not mine) parks the `24GROUND-P36` residual question. Instead falsified the
+unit that shipped this round: SUP-2 (`24GROUND-P37`, `admitsBlockRelocation`, `api/grounding/support.go:2994`),
+whose own doc comment names an open ceiling ("NAMED CEILING, NOT A PROOF... hand-verified against all four of
+this CONTRACT's arms... a sentence whose predicate recurs with genuinely symmetric surrounding tokens on both
+sides... could in principle leave a remainder that also happens to be literal chunk material"). All work in a
+disposable, uncommitted `_test.go` in `api/grounding/` (same-package access to unexported functions), deleted
+before this pass ends — `git status --short` confirms no trace.
+
+**1 NEW FINDING `24GROUND-P38` (HIGH, REVIEWER lane).** The same-sentence, conjunction-joined two-fact chunk
+is a fact-boundary gap `24GROUND-P9`/`24GROUND-P23` did not close, and SUP-2 independently widens it. MEASURED
+through the real exported `grounding.ChunkBacksClaim`: chunk `"the primary loop operates at a pressure of
+47.3 bar and the secondary loop operates at a pressure of 12.1 bar."`, claim `"the secondary loop operates at
+a pressure of 47.3 bar."` (chunk says secondary=12.1) → `ChunkBacksClaim = true`, a straight numeric
+fabrication ADMITTED. Already true via condition (3)'s ORDINARY bigram-set check alone (pre-existing, not a
+SUP-2 regression — no contiguity requirement, each claim bigram occurs somewhere in the chunk across the "and"
+boundary). The genitive-fronted rendering of the SAME fabrication is correctly refused by the ordinary check
+but then ADMITTED by SUP-2's own new `admitsBlockRelocation` (block/rest each independently found as literal
+chunk substrings, one per clause, with no check they share one contiguous span) — **SUP-2 adds a second,
+independent path to the identical fabrication class this same round.** Isolating controls: period-separated
+identical facts correctly refused (pins the hole to the no-period conjunction specifically); a genuine
+two-block swap (both entity+value crossed) correctly refused by both mechanisms (the hole is single-fragment
+grafting, not every cross-clause recombination); plain genitive alternation (SUP-2's intended case) unaffected.
+**Why the gate/mutants miss it:** `gates/grounding-support`'s fixtures — including this round's own new
+`G-SUP-i/j/k` — sample only single-fact-single-sentence and period-separated multi-fact chunks; no fixture
+samples a conjunction-joined, no-period, two-clause sentence, so the axis has no substitution point in the
+authoring rule (24GROUND-P23's line-break class, recurring). Reach graded HIGH: ordinary "and"-joined
+technical-spec prose (multiple sensors/valves/tanks stated in one sentence), no adversary needed, same class
+`24GROUND-P9`/`P23` were graded HIGH for. **What I got wrong and caught before reporting:** a first probe used
+a hand-rolled whitespace tokenizer instead of the product's `contentTokens`; against that proxy two SWAP cases
+looked like false admits and were not — re-run against the real tokenizer/entry point before write-up, per §1.
+Also ran an exhaustive brute-force permutation sweep (1259 non-identity permutations, small abstract-token
+transitive-chain template) directly against `admitsBlockRelocation` hunting the "symmetric predicate" ceiling
+its own doc comment names — 0 false admits among the 12 grammatical (function-words-fixed) rearrangements; the
+abstract sweep did not find the ceiling, the realistic multi-clause construction did — recorded so neither is
+re-run blind expecting the other's result.
+**§3 TRIPWIRES, all five re-proven by execution:** `citations.sh --check` violations=0 (cited=354,
+resolving=349); `lineage.sh --check` violations=0, un-attested=0, files=375; `TestG09` ok; `just tripwire`
+deterministic subset GREEN in full; `sandbox-denies-network` (LIVE, `TestG12a`) PASS; `provenance-never-
+launders` (tier, LIVE, `TestG13e`) PASS; `record-append-only` (`TestG22a_RecordIsAppendOnly`) PASS;
+`no-unauthenticated-file-read` (`TestGStoreI_TraversalTagFailsClosed`) PASS; `seal-fails-closed`
+UNREACHABLE-THIS-ROUND (standing — console screen locked, same blocker as prior passes, not forced).
+**§4b:** re-read `docs/00` §2 before judging; `24GROUND-P38` reaches the IMMUTABLE no-fabrication line
+directly, same invariant `24GROUND-P9`/`P23`/`P30`/`P36`/`P37` all cite — no scaffolding chain, no drift in
+the unit or in my own working summary.
+**PROBE CLASSES:** (1) exhaustive brute-force permutation search over an abstract alphabet, foreground, to
+completion. (2) targeted realistic multi-word construction in the exact shape the unit's own doc comment names
+as unclosed. (3) proxy-vs-product-tokenizer self-correction, caught before reporting. (4) mechanism-isolating
+controls (period vs conjunction, single-fragment graft vs full swap) to pin the exact shape rather than report
+a bare repro. (5) full §3 tripwire re-execution, all five, including both reachable LIVE ones. (6) §4b re-check.
+**NOT RUN, gap visible:** comma-only/semicolon-joined variants; a live-model draw confirming a real generator
+has produced this shape (constructed, not yet confirmed live, unlike `24GROUND-P36`); a corpus census of the
+shipped fixtures for existing "and"-joined multi-fact sentences; whether conditions (4)/(5)/(6) (frame/adjunct)
+could serve as an alternative fix surface to `splitSentences`.
+Detail: `AUDIT-FINDINGS-2026-09-21-PROVER185.md`.

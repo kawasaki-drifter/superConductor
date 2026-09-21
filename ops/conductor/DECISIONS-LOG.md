@@ -3,6 +3,88 @@
 Every ruling here is **delegated** — made by a fresh adjudicator context against the frozen docs, never
 presented as operator-reviewed. Any ruling reopens at operator word. Newest first.
 
+### D-12 — `gates/grounding-support`'s new `G-SUP-i`/`G-SUP-j` (SUP-2, `24GROUND-P37`) collide with `gates/grounding-frame-position`'s already-accepted `b1T_trailing_shipped` row — RULED 2026-09-21 (delegated)
+
+**Verdict: RULE — option (1), the proposer's recommendation, adopted, plus one required correction to
+`CONTRACT.md`'s own prose and one binding consequence the proposer's three options did not surface.** Trim
+the trailing scope-adjunct clause ("under standard load" / "under full load") from the `G-SUP-i`/`G-SUP-j`
+fixture chunks in `gates/grounding-support/g_sup_a_lexical_overlap_is_not_a_support_relation_test.go`
+(currently `...operates at a nominal pressure of 47.3 bar under standard load.` /
+`...runs at a rated output of 500 kW under full load.`) so they end at the value, isolating `SUP-2`'s own
+property (a genitive/PP attribute-noun alternation that preserves truth, condition (3)) from condition (6)'s
+unrelated, already-frozen property (refusing a claim that drops a trailing scope-limiting adjunct,
+`24GROUND-P16`).
+
+**I verified the collision directly, not only from the builder's report.** `b1T_trailing_shipped`
+(`gates/grounding-frame-position/g_fps_a_..._test.go:137-144`) freezes `backs: false` for chunk *"The primary
+coolant loop operates at a nominal pressure of 47.3 bar under standard load."* against a claim dropping the
+trailing clause — byte-identical to `G-SUP-i`'s chunk
+(`gates/grounding-support/g_sup_a_..._test.go:127`). Condition (6) is not a hypothetical confound; it is the
+same accepted mechanism, on the same chunk, firing for the reason it was built to fire.
+
+**Grounds.** `docs/03` §5 — *"a gate must observe the effect, not a proxy for it"* — argues for isolating the
+fixture: a fixture that goes RED for a reason outside its own `CONTRACT`'s stated property is testing its own
+confound, not `SUP-2`. `docs/04`'s generalising rule #2 says the same thing from the failure side. `docs/03`
+§2's unit-ownership boundary (*"a gate written first cannot be shaped around the implementation"*) argues
+against option 2: reaching from `gates/grounding-support`'s `CONTRACT` into condition (6) would let one
+unit's authoring reshape a DIFFERENT, already-accepted unit's frozen floor — the reviewer-shaped-around-
+implementation failure one level up, between units instead of within one. This is build-phase gate-design
+judgement, not a §3 invariant and not the reserved set — the class `ADDENDUM` §1 exists for, same as
+`D-8`/`D-9`.
+
+**Considered against adopting (1), stated per the role's own requirement:**
+1. The trimmed fixture is no longer the byte-identical live `24GROUND-P36` string — a real cost, conceded by
+   the builder. Weighed: `G-SUP-j`'s own stated purpose (a different attribute/entity, same shape) already
+   establishes this unit tests the CLASS, not the one measured instance, so losing byte-identity to the live
+   string does not weaken what `SUP-2` itself claims to verify.
+2. Trimming could read as the exam quietly narrowing itself to dodge an inconvenient RED, close to the shape
+   `docs/04`'s catalogue warns about. Weighed: it does not narrow `SUP-2`'s own property — condition (3)'s
+   discriminator is still tested on both its shapes (`G-SUP-i`/`j` admit, `G-SUP-k` refuse) — it removes a
+   SECOND, unrelated property riding along by accident of using a verbatim corpus sentence. The distinction
+   holds only because condition (6) is independently, already gated and frozen elsewhere; if it were not,
+   trimming would be exactly the dodge to avoid.
+3. **The load-bearing one, not among the proposer's three options.** Adopting (1) closes
+   `gates/grounding-support` green but does **NOT** close `24GROUND-P36`. The live claim `gpt-oss:20b`
+   actually emits (*"The nominal pressure of the primary coolant loop is 47.3 bar."*) drops the same "under
+   standard load" clause the real corpus sentence carries — so even after condition (3)'s discriminator ships,
+   condition (6) will refuse the live claim exactly as it refuses `b1T_trailing_shipped`, for the same
+   accepted reason. This is not a new defect — `b1T_trailing_shipped`'s own recorded rationale (*"a pressure
+   figure valid only under standard load is served `measured` as the loop's pressure"*) is `docs/00`'s own
+   non-laundering property applied correctly — but it means `SUP-2`'s fix, however it lands, resolves the
+   diagnosed OVER-REFUSAL shape (`24GROUND-P37`) without resolving the live symptom (`24GROUND-P36`) it was
+   filed to diagnose. Option 2 could only change this by ALSO reopening `grounding-frame-position`'s frozen,
+   accepted row — a strictly bigger, separately-forked decision this D-item does not ask and I am not
+   deciding here.
+
+**Why not (2) or (3), briefly:** (2) is foreclosed by the same scope discipline `D-9`/`D-6` use between
+mechanisms — reaching into a frozen sibling unit's owned property from this `CONTRACT` risks flipping an
+already-accepted, mutant-certified row with no coordinated re-mutation plan, and no proposer has laid out
+that fork with options for a decider to weigh. (3) stalls a real, regression-free, already-committed fix
+(`admitsBlockRelocation`, `support.go`) against a confound outside its own `CONTRACT`'s scope — `docs/03`
+§5's *"never stall waiting for a decision"* argues against leaving it red when a clean, scoped fix is
+available now.
+
+**Binds:**
+- **Reviewer lane** (these files are reviewer-owned and uncommitted at ruling time — the builder made no
+  `gates/` edit, per `docs/03` §2): trim the trailing clause from `G-SUP-i`'s and `G-SUP-j`'s chunk strings
+  (`g_sup_a_..._test.go` ~lines 127-128, 136-137); correct `CONTRACT.md` §6's row description for `G-SUP-i`
+  (currently states *"the exact `24GROUND-P36`/`24GROUND-P37` live pair"* — no longer literally true
+  post-trim; restate as a close variant isolated from condition (6)'s unrelated property); re-run
+  `gates/grounding-support` to confirm `G-SUP-i`/`G-SUP-j` go GREEN, then complete §7's owed certifying
+  mutant before accepting.
+- **Reviewer and prover lanes, both:** `24GROUND-P37`'s `OPEN-FINDINGS` row is updated by this ruling (below)
+  to record that its fix, once accepted, closes `SUP-2`'s own over-refusal property but does **NOT** close
+  `24GROUND-P36` — the live 9/9 failure is expected to persist post-fix, refused by condition (6) for the
+  same accepted reason as `b1T_trailing_shipped`, not a new defect. `24GROUND-P36` stays OPEN, prover lane,
+  top-priority per `D-11`, and its next diagnosis step is the SECOND candidate axis `24GROUND-P37`'s row
+  already named (wiring `activateEntail`'s NLI specialist) or a freshly-forked D-item proposing whether
+  condition (6)'s scope-adjunct rule should itself be revisited for this exact shape — NOT decided here,
+  since no proposer has laid out that fork and it would reopen a different frozen, accepted gate.
+- `gates/grounding-frame-position`'s `b1T_trailing_shipped` row is untouched by this ruling — it remains the
+  correct, accepted, frozen floor.
+
+**Delegated; reopens at operator word.**
+
 ### D-11 — `gpt-oss:20b` measured 9/9 ANSWER-verb grounding failures live — halt/rollback, or diagnose in place? — RULED 2026-09-20 (delegated)
 
 **Verdict: RULE — option (1), the proposer's recommendation, adopted with urgency escalated beyond what the

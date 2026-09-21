@@ -5602,3 +5602,64 @@ gate that produces it. (4) live-tree state check before touching anything. (5) f
 (needs a second git remote, blocked by the same sandbox denial); an exhaustive sweep for other
 success-path-discards-output hooks besides `guard-commit.sh`.
 Detail: `AUDIT-FINDINGS-2026-09-20-PROVER183.md`.
+
+## 2026-09-21 — PROVER PASS 184 (out-of-loop falsifier) at `da733ba93` (previous pass: 183 at `bbac0aadd`)
+
+D-11 (`ops/conductor/DECISIONS-LOG.md`, delegated) named diagnosing `24GROUND-P36` (the shipped T1
+reason model `gpt-oss:20b` measuring 9/9 live grounding failures) the SINGLE HIGHEST-PRIORITY item in
+the tree, ahead of every other OPEN reviewer/prover finding, for the next prover pass. This pass is
+that pass, and the diagnosis is the near-totality of the work.
+
+**DIAGNOSED, LIVE, TWICE INDEPENDENTLY. `24GROUND-P36` is not a generator defect.** It is a
+pre-existing false-refusal shape in the lexical veto's condition (3) (order/relation,
+`api/grounding/support.go:2258-2268`): the check catches true relation inversions ("A exceeds B" ⊬
+"B exceeds A") but cannot tell those apart from a meaning-preserving genitive/PP paraphrase of a
+single attribute-value fact ("the pressure of the loop is 47.3" vs. the source's "the loop operates
+at a pressure of 47.3") — both change local bigram adjacency, only one changes truth value. Measured:
+reran `gates/L1.3`'s own `TestG13a` fresh (reproduced `class="ungrounded"`), then wrote, ran, and
+deleted a disposable non-`gates/` scratch probe that surfaced the trace the gate itself discards —
+`zero_reason=non-entailment score=0.0000` for the exact claim `gpt-oss:20b` produces against the exact
+corpus sentence. Hand-traced against the real tokeniser and confirmed the failing bigram exactly:
+claim needs `(pressure, primary)`, chunk has `(pressure, 47.3)` instead. **Why 100% now, not ~50%
+under `olmo3` before:** `services/inference/ollama.go`'s `temperature:0`/fixed `seed:42` (landed
+2026-08-31 for eval reproducibility, unrelated to the `24LINEAGE-P5` model swap) pins `gpt-oss:20b` to
+ONE canonical phrasing that happens to be the shape condition (3) mishandles — deterministic decoding
+turns a sometimes-defect into an always-defect. No race, no per-boot cause: both live runs, minutes
+apart, produced byte-identical claim text and trace fields. **Folded in (not filed separately,
+already documented in CLAUDE.md's own "Current state"):** no NLI-specialist-activation log line
+appears anywhere in the boot log for a self-provisioned loadout — `activateEntail`
+(`cmd/scd/main.go:1329-1395`) silently falls through to the lexical veto when `SC_LOADOUT` carries no
+entail block, so this and every prior `gates/L1.3` livegate run has exercised the lexical veto
+throughout, not the meaning-aware specialist — giving the reviewer two candidate fix axes (harden
+condition (3), or wire the specialist into the self-provisioned path) rather than one.
+
+**1 NEW FINDING `24GROUND-P37` (HIGH, REVIEWER lane) — the diagnosis of `24GROUND-P36`, filed as its
+own row rather than folded silently into it** so the property (a genitive/PP-alternation blind spot in
+condition (3), the fifth distinct false-refusal shape found in this same condition set after
+`24GROUND-P14`/`P15`/`P19`/`P21`) is named and citable independent of the incident that surfaced it.
+
+**§3 TRIPWIRES:** `citations.sh --check`: violations=0. `lineage.sh --check`: violations=0,
+un-attested=0, files=375. `TestG09`: ok. LIVE block beyond L1.3 (seal/sandbox/provenance/append-only/
+unauthenticated-loopback-read) UNREACHABLE THIS PASS — the full tool budget went to the D-11-assigned
+diagnosis.
+
+**§4b:** re-read `docs/00` §2/§3/§6 fresh. `24GROUND-P37` reaches §2's ANSWER invariant directly, no
+scaffolding chain — no drift on the unit or on my own summary.
+
+**PROBE CLASSES:** (1) live re-execution of the reviewer's own reproduction rather than trusting the
+report. (2) instrumented reproduction outside the gate's own assertions (a disposable scratch harness
+surfacing the raw trace the gate discards). (3) hand-derivation against the real tokeniser, checked
+token-by-token and bigram-by-bigram against the actual fixture and the actual measured claim, not a
+hypothetical. (4) boot-log absence check against the specific configuration this box's `just run`
+takes, not the project's aspirational framing. (5) a falsifiable follow-on prediction named (vary
+decode/prompt, hold the model fixed, to discriminate generator-identity-cause from phrasing-structure-
+cause) — NOT run this pass, disclosed as a gap. (6) full §3/§4b re-confirmation.
+**CLEARED:** the ingest/index-race and per-boot-cause candidates `24GROUND-P36`'s own filing left
+open — two live runs minutes apart were byte-identical, inconsistent with a race.
+**NOT RUN (gap visible):** the confirmatory decode/prompt-variation probe; a census of
+`gates/grounding-support`'s fixture corpus for other genitive/PP-alternation pairs already mis-scored
+by the same condition; the other four LIVE tripwires; any falsification of `24CONF-P1`'s guard-bash
+wiring or `24CONF-P9`'s SIGKILL fix, both landed this range and read only at the commit-message level
+this pass — named so a dropped finding rate on THOSE units next pass reads as "not yet looked at,"
+not "measured sound."
+Detail: `AUDIT-FINDINGS-2026-09-21-PROVER184.md`.

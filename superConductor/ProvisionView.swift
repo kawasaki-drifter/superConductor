@@ -115,14 +115,39 @@ struct ProvisionView: View {
         return "Ingesting document \(index) of \(total)\(file)…"
     }
 
+    private var corpusStepDone: Bool {
+        switch m.phase {
+        case .ingested, .ready: return true
+        default: return false
+        }
+    }
+    private var darkStepDone: Bool {
+        if case .ready = m.phase { return true }
+        return false
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
             // Header
             VStack(alignment: .leading, spacing: 4) {
                 Text("Provision")
                     .font(.title2).bold()
-                Text("Ingest your corpus while briefly online, then go dark.")
+                Text("Three steps: Loadout, then Corpus, then Go dark.")
                     .font(.callout).foregroundColor(.secondary)
+            }
+
+            // P9 — three attested steps. Loadout's own per-step attestation is an H-L57-1 hole (no wire
+            // field exists) — this reads "provisioned", not "attested", since that is what is actually
+            // knowable today: the verbs answer at all only once a loadout is wired server-side.
+            HStack(spacing: 6) {
+                Label("Loadout provisioned", systemImage: "checkmark.circle.fill")
+                    .foregroundColor(.green).font(.caption)
+                Image(systemName: "chevron.right").foregroundColor(.secondary).font(.caption2)
+                Label("Corpus", systemImage: corpusStepDone ? "checkmark.circle.fill" : "circle")
+                    .foregroundColor(corpusStepDone ? .green : .secondary).font(.caption)
+                Image(systemName: "chevron.right").foregroundColor(.secondary).font(.caption2)
+                Label("Go dark", systemImage: darkStepDone ? "checkmark.circle.fill" : "circle")
+                    .foregroundColor(darkStepDone ? .green : .secondary).font(.caption)
             }
 
             Divider()

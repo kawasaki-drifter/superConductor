@@ -84,3 +84,18 @@ G-L57-a..e green + Step-1 gate green with red mutants + `just tripwire` green + 
 property-by-property status → then the OPERATOR deploys the build (runsheet) and observes P1, P4, P10 and
 the rendering half of P2/P3/P5/P6/P7/P9 on the glass. Only that observation closes L5.7. If the operator
 files a P-regression, it comes back to you as a finding.
+
+## HOLES
+
+- **`gates/verbs-substance` G-VSUB-c was RED at HEAD (`96619dac1` fixes it — `/v1/report` was dropping its
+  own `UNKNOWN` sentinel lines via B7's `servedOnly()`, discovered researching P12's wire shape; it blocked
+  P12's Report renderer directly, so fixed in-band rather than parked).** `gates/verbs-substance` is not in
+  `just tripwire`'s selection, which is how a live regression against an already-accepted contract sat
+  undetected — same shape as `24CONF-P16`/`P17`'s "missing tripwire coverage" findings, worth an audit row.
+- **G-VSUB-a (sibling subtest) is STILL RED and left untouched.** It asserts a `class:"ungrounded"` claim
+  survives in `/v1/ask`'s `claims[]` — an assertion that appears to predate B7's deliberate redesign
+  (claims[] serves `measured` only; refusal is signalled via `refused_claims`/`refusal`, not an entry).
+  Whether this is a stale gate needing `CONTRACT.md` updated to check the count fields instead, or the
+  fixture/assertion is still correct and something else regressed, is not diagnosed here — it is a
+  `gates/` authoring question, not builder's to decide or fix. Not on L5.7's critical path (Ask's laundering
+  behaviour is unchanged by P12/P3). Flagging for the reviewer/an audit pass to pick up and file properly.

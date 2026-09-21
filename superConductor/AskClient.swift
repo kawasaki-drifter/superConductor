@@ -53,11 +53,12 @@ struct ProgressGuardVerdict: Decodable {
 // `error`/`screened` event) remains the sole answer of record — if the two ever disagree, the terminal
 // envelope wins, same as the old token-vs-result rule this file used to state for the deleted channel.
 struct AskStream {
-    // Returns the authoritative terminal Answer. onProgress fires for every stage/source/adjudication/
-    // guard event, in wire order, before the terminal event; never for a blocked answer (the server emits
-    // nothing but `screened` in that case — see the wire-v2 contract doc).
+    // Returns the authoritative terminal result — P12: kind-decoded (answer/report/computation), never
+    // assumed. onProgress fires for every stage/source/adjudication/guard event, in wire order, before the
+    // terminal event; never for a blocked answer (the server emits nothing but `screened` in that case —
+    // see the wire-v2 contract doc).
     static func ask(_ question: String, on run: RunHandle,
-                    onProgress: @escaping (ProgressEvent) -> Void = { _ in }) async throws -> Answer {
+                    onProgress: @escaping (ProgressEvent) -> Void = { _ in }) async throws -> AskResult {
         let req = try run.request("/v1/ask", method: "POST", jsonBody: ["question": question])
         let (bytes, response) = try await URLSession.shared.bytes(for: req)
 
@@ -77,7 +78,7 @@ struct AskStream {
         var event = ""
         var data = ""
         var pending = false            // we have accumulated at least one line of a not-yet-flushed event
-        var terminal: Answer?
+        var terminal: AskResult?
 
         func flush() throws {
             if pending {
@@ -103,19 +104,19 @@ struct AskStream {
         }
         try flush()                                           // the final event, with no trailing blank line
 
-        guard let answer = terminal else {
+        guard let result = terminal else {
             throw WireError.badResponse("the stream ended with no authoritative `result` envelope")
         }
-        return answer
+        return result
     }
 
     private static func dispatch(event: String, data: String,
-                                 onProgress: (ProgressEvent) -> Void, terminal: inout Answer?) throws {
+                                 onProgress: (ProgressEvent) -> Void, terminal: inout AskResult?) throws {
         guard !data.isEmpty else { return }
         guard let d = data.data(using: .utf8) else { return }
         switch event {
         case "result":
-            terminal = try JSONDecoder().decode(Answer.self, from: d)
+            terminal = try AskResult.decode(d)
         case "error":
             throw WireError.badResponse(data)
         case "stage":

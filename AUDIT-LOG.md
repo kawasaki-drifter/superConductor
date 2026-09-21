@@ -5720,3 +5720,54 @@ has produced this shape (constructed, not yet confirmed live, unlike `24GROUND-P
 shipped fixtures for existing "and"-joined multi-fact sentences; whether conditions (4)/(5)/(6) (frame/adjunct)
 could serve as an alternative fix surface to `splitSentences`.
 Detail: `AUDIT-FINDINGS-2026-09-21-PROVER185.md`.
+
+## 2026-09-21 — PROVER PASS 186 (out-of-loop falsifier) at `0aebf037a` (previous pass: 185 at `f5f7921aa`)
+
+Falsified the newest lexical-veto code in the tree: SBL-1/SBL-2 and SBLF-1/SBLF-2 (D-13/D-14,
+`gates/grounding-scope-baseline` + `-fronted`), which gave `dropsScopeAdjunct`/`dropsFrontedAdjunct` a
+baseline/exceptional-condition discriminator keyed on `hasValueFlag` — computed from the CLAIM's tokens only,
+untethered to which value the exempted adjunct actually modifies. Four adversarial constructions targeting
+that seam (direct flag injection, cross-fact borrowing across a conjunction-joined `24GROUND-P38`-shaped
+sentence, the fronted-gatekeeper equivalent) against the real exported `ChunkBacksClaim` — **all four
+correctly REFUSED**, backstopped by conditions (1) coverage and (3) order/`admitsBlockRelocation` in every
+shape tried; direct unexported calls confirmed condition (6)'s exemption genuinely IS as wide as hypothesized
+but never independently sufficient. Cleared, not a soundness proof.
+
+**1 NEW FINDING `24CONF-P16` (HIGH, REVIEWER lane).** While probing the backstop I ran the tree's own
+standing non-gate regression instrument, `zz_p17_punctuation_cost_probe_test.go`'s `TestP17Cost_...`, and it
+FAILS at HEAD: 48 span(s) REFUSED→ADMITTED. The probe's own doc comment names exactly this condition and
+instructs that on firing, the "safe by construction" claim it underwrites for `G-FPP-c` and the refuse arms
+of `G-FRC`/`G-FPS` "must be struck from the comment and from REPORT-24GROUND-P17-builder.md." **It fired.
+Neither strike happened** — both still assert the now-false claim, verbatim, in the committed tree.
+Self-disclosed, not hidden: the `G-SBL` builder round named it precisely as "Hole 3" and left the decision to
+the reviewer lane; the `G-SBLF` round re-confirmed it RED, unchanged; `REVIEW-r178.md` — this exact range's
+own acceptance write-up, which DOES handle the two sibling holes (`b1T_trailing_shipped`/`GFPPc` re-recording)
+in full — contains zero mentions of P17, Hole 3, or monotonicity. `24CONF-P13`'s exact recurring shape, on a
+higher-stakes artifact (a self-instructing executable test, not a markdown scope line). Independently
+verified the 48's own characterisation (all contiguous substrings of the one shipped sentence retaining
+"nominal") rather than citing the builder's number unchecked — bounds this as a real, understood residual,
+not a fresh broad fabrication surface (consistent with my own four probes above all being backstopped).
+Same `just tripwire` visibility gap `24CONF-P15` named one pass ago (`api/grounding`/`grounding-*` absent
+from the enumerated selection entirely), now shown to also swallow a probe that explicitly self-instructs a
+correction on failure.
+**§3 TRIPWIRES, all five re-proven by execution:** `sandbox-denies-network` (LIVE, `TestG12a`) PASS;
+`provenance-never-launders` (tier, LIVE, `TestG13e`) PASS; `record-append-only` (`TestG22a`) PASS;
+`no-unauthenticated-file-read` (`TestGStoreI`) PASS; `seal-fails-closed` UNREACHABLE-THIS-PASS (non-
+interactive sandboxed session, no console/hardware access — standing, not newly blocked). `just tripwire`
+fresh GREEN; `citations.sh --check` violations=0 (cited=356 resolving=351); `lineage.sh --check`
+violations=0, files=375; `TestG09` ok.
+**§4b:** re-read `docs/00` before judging; `24CONF-P16` reaches the IMMUTABLE no-fabrication line via the
+same safety-warrant chain the probe itself names — no scaffolding, no drift in this pass's own working
+summary against the file.
+**PROBE CLASSES:** (1) direct adversarial construction against the newest seam, real entrypoint, 3 shapes.
+(2) isolating direct calls to unexported `dropsScopeAdjunct`/`dropsFrontedAdjunct` to separate condition (6)
+from its backstops rather than report a bare refusal. (3) cross-fact conjunction-joined construction, same
+fact-boundary shape as my own prior `24GROUND-P38`, applied to the new mechanism. (4) execution (not reading)
+of the tree's own standing non-gate probe, cross-checked against two builder reports rather than trusted from
+them. (5) independent re-verification of the 48-count's own characterisation. (6) full §3 tripwire
+re-execution. (7) §4b re-check.
+**NOT RUN, gap visible:** `gates/L5.7` (Unified shell, the largest unit landed this range) — SwiftUI/frontend,
+entirely unaudited by this Go-side pass; no live model draw against the SBL/SBLF-extended veto; comma/
+semicolon-joined cross-fact variants; no sweep for OTHER self-instructing non-gate probes besides the one
+this trail led to.
+Detail: `AUDIT-FINDINGS-2026-09-21-PROVER186.md`.

@@ -1,0 +1,122 @@
+# `gates/ask-dispatch` — H-L57-2, "Ask is one door": the frozen contract
+
+*Reviewer-authored FIRST, against `docs/design/L5.7-unified-shell.md` P12 and
+`OPEN-FINDINGS.md` row `H-L57-2`, **without reading any dispatcher implementation** — none exists.
+`cmd/scd/verbs.go` today wires `handleAsk`→`streamAnswer` directly (confirmed at `verbs.go:245-283`);
+there is no branch anywhere in the request path that can reach `streamReport` or the compute pipeline
+from a POST to `/v1/ask`. That absence is the correct step-1 state (`docs/03-METHOD.md` §3): frozen
+from here; the builder builds to it.*
+
+Read `docs/design/L5.7-unified-shell.md` P12 first; this does not restate it. Read `TODO-L5.7-shell.md`
+Step 1b (the builder directive that names this unit) and `OPEN-FINDINGS.md` H-L57-2 for the ruling this
+unit executes: by `D-15`'s logic this is a **separate, additive** unit — L5.7 re-presents, it does not
+re-decide a verb — so this CONTRACT does not touch `gates/L5.7`, `gates/L3` (report), `gates/L1.3`
+(grounding), or `gates/compute-*` (whichever unit owns `/v1/compute`'s own behaviour).
+
+---
+
+## 0. What this unit owns, and what it does not
+
+- **Owns:** the routing DECISION in front of `/v1/ask` — classifying a plain-language request as
+  question / document / calculation, invoking the correct existing assembler, and stamping the chosen
+  `kind` on the terminal result so the decision is auditable and visible.
+- **Does not own:** `AssembleAnswer`'s, `AssembleReport`'s, or the compute pipeline's own internal
+  correctness. Their grounding, citation, bait, and refusal properties are `gates/L1.3`'s, `gates/L3`'s,
+  and the compute unit's respectively — this CONTRACT does not re-gate them, it only asserts that the
+  NEW seam reaches them unmodified.
+- **Does not own:** `/v1/report` or `/v1/compute` as directly-callable endpoints — they are unchanged by
+  this unit (§1, G-DISP-e) and stay exactly as gated today.
+- **Does not own:** the SwiftUI rendering of the result header naming the chosen kind ("read as a request
+  for a document") — that is `docs/design/L5.7-unified-shell.md` P12's LIVE half, accepted on the deployed
+  shell exactly like `gates/L5.7/CONTRACT.md` H-L57-0's other client-rendering holes. This CONTRACT gates
+  only that the WIRE carries the stamped `kind` for the client to read.
+- **Mechanism is the builder's.** Whether classification is a keyword rule, a small local model call, or
+  something else is not specified here or in the design doc — only the DEFAULT-CONSERVATIVE-TO-ANSWER
+  rule and the three observable outcomes are frozen. A gate that named a mechanism would be inventing
+  implementation the builder has not written (`docs/07` header).
+
+---
+
+## 1. The gates
+
+*Tier: `//go:build gate`, `SCD_BUILD_TAGS=gate`, same idiom and same reason as `gates/verbs-substance` and
+`gates/compute`: `docs/08-MODEL-BOUNDARY.md` §3's fixture-tagged build swaps in a deterministic scripted
+reason model (`cmd/scd/verbs_gate.go`) AND a deterministic scripted code model
+(`cmd/scd/compute_gate.go`) at the composition root — both doors this dispatcher must route between are
+live and fast with no real Ollama weights needed. **This is a WIRING property (which assembler gets
+called), not a grounding-QUALITY property** — `gates/L1.3`'s and `gates/L5.7`'s `livegate` tier exists for
+the different question of whether real semantic grounding holds, which this unit does not re-decide (§0).
+A dispatch decision is observable from a fixed, deterministic fixture claim set exactly as well as from a
+real one; paying the real-Ollama cost here would not make the routing assertion any more true. CI green
+here is necessary and NOT sufficient (`docs/03-METHOD.md` §4) only in the sense that a hand-built dispatcher
+tuned to these exact three fixture strings could still misroute real operator phrasing — recorded as a hole
+below, not something a wiring-tier gate can see.*
+
+| id | asserts |
+|---|---|
+| **G-DISP-a** | An unambiguous DOCUMENT-shaped request POSTed to `/v1/ask` ("Write a report describing what the corpus establishes about the appliance.") terminates with `kind=="report"`, and every emitted line carries a citation OR the literal `UNKNOWN` — never a bare uncited line (L3.4's bait-it property holding through the NEW door; the assembler's own bait mechanics stay `gates/L3`'s). |
+| **G-DISP-b** | An unambiguous CALCULATION-shaped request POSTed to `/v1/ask` ("Calculate 47 times 12 plus the square root of 144.") terminates with `kind=="computation"`, carries `computed` class provenance, and a non-empty `Body` (the fixture code model's `COMPUTE_OK` output — proof the real sandboxed pipeline ran, not a stub). |
+| **G-DISP-c** | An unambiguous QUESTION ("What is stated about how the appliance is provisioned?") POSTed to `/v1/ask` terminates with `kind=="answer"` — the default path, unchanged from today's only behaviour. |
+| **G-DISP-d** | Across all three of the above, the terminal result's `kind` is present, non-empty, and in the closed set `{answer, report, computation}` (`api/envelope/envelope.go`'s `known()`) — the field this unit exists to make meaningful is actually on the wire every time, not just on the branches that happen to be exercised. |
+| **G-DISP-e** | The two direct endpoints are unaffected: `POST /v1/report` with the SAME document-shaped fixture still terminates `kind=="report"` with the cited-or-`UNKNOWN` shape intact, and `POST /v1/compute` with the same calculation-shaped fixture still terminates `kind=="computation"` — i.e. the dispatcher is additive in front of `/v1/ask` and does not alter, wrap, or intercept the other two doors. (Exact byte-for-byte source equality is not machine-observable from outside the binary; this is the observable behavioural claim `H-L57-2`'s "byte-for-byte unchanged" cashes out to — the two endpoints keep doing exactly what they did before this unit existed.) |
+
+**RUN at authoring time against HEAD (`950358fde`), clean clone, `SCD_BUILD_TAGS=gate`
+(`go test -tags gate -run TestAskDispatch -v ./gates/ask-dispatch/`): 8.2s total.**
+`G-DISP-a` and `G-DISP-b` **RED** — both requests returned `kind=="answer"` (today's only behaviour;
+`handleAsk` calls `streamAnswer` unconditionally, `verbs.go:245-283`). `G-DISP-c`, `G-DISP-d`, `G-DISP-e`
+**GREEN at authoring time, correctly** — they are floor/regression properties that already hold today
+(today's `/v1/ask` always answers; `kind` is always stamped, just always `"answer"`; the direct doors were
+never touched). This is the same shape `gates/L5.7/CONTRACT.md` §2 records for `G-L57-a/b/c/d`: only the
+gates naming a GENUINE gap are red at authoring time, and the rest stay in the exam as regression
+tripwires against this unit's own future mutants (§3).
+
+---
+
+## 2. Holes (recorded)
+
+- **Mechanism-blind by design.** These gates cannot and do not distinguish "classified correctly by a
+  good heuristic" from "classified correctly by a model call that happened to agree" — only the observable
+  routing outcome for unambiguous fixtures. An implementation that is right on these three fixtures and
+  wrong on real, harder operator phrasing is a LIVE dogfood finding, not something this exam can see in
+  advance; `docs/03-METHOD.md` names this limit rather than pretending a fixture set is exhaustive.
+- **Genuinely ambiguous input's default-to-answer is not gated.** P12 requires "DEFAULT CONSERVATIVELY TO
+  ANSWER when unsure," but there is no fixture that is honestly ambiguous to every reasonable classifier at
+  once — an input built to be ambiguous to a keyword rule may be unambiguous to a model classifier and vice
+  versa, so a fixture asserting this would be tuned to one implementation's blind spot, exactly the
+  gate-learns-the-code failure `docs/03-METHOD.md` §0 exists to prevent. G-DISP-c instead pins the ONE
+  outcome every implementation must agree on (an unambiguous question must not misroute); the conservative
+  default for true edge cases is a LIVE/operator-observed property (the result header makes a wrong reading
+  visible — P12), not a mechanical one.
+- **The result-header text naming the chosen kind is a client (SwiftUI) concern**, not gated here — see §0.
+- **`/v1/report`'s and `/v1/compute`'s OWN correctness (grounding, bait, sandbox attestation) stay their
+  existing gates' property** — G-DISP-e only re-observes that they still answer at all and still stamp the
+  right `kind`, not that their internals are unchanged (that is `gates/L3`'s and the compute unit's job,
+  continuously).
+
+---
+
+## 3. Mutants — deferred to acceptance, correctly empty now
+
+`mutants/` is empty and that is correct (`gates/README.md`): a mutant patches an implementation, so it
+cannot precede one. At acceptance, after the builder greens G-DISP-a..e, the reviewer writes — against the
+now-frozen gate and the now-existing implementation — at minimum:
+
+- **stuck-on-answer** — the dispatcher never routes anywhere but `AssembleAnswer` → `G-DISP-a`/`G-DISP-b` red.
+- **kind not stamped** — the terminal result omits `kind` or leaves it empty on any branch → `G-DISP-d` red.
+- **report door touched** — the dispatcher changes `/v1/report`'s own request/response shape (e.g. wraps it
+  in a new field) → `G-DISP-e` red.
+- **compute door touched** — same, for `/v1/compute` → `G-DISP-e` red.
+- **bait leaks through the new door** — a document-shaped `/v1/ask` request emits an uncited, non-`UNKNOWN`
+  line → `G-DISP-a` red.
+
+**DONE — all five written and certified at acceptance (REVIEW-r188).** `sh scripts/mutants.sh --apply-all
+gates/ask-dispatch`, clean working tree both before and after (each mutation applied via the runner's own
+temp-commit/reset, never left dirty): `MUTANT PASS: every recorded mutant made its gate RED (each GREEN
+before its mutation).` 5/5. See `mutants/*.sh`/`*.gate`.
+
+## 4. Change log
+
+| Date | Change | Reason |
+|---|---|---|
+| 2026-09-21 | Created. `gates/ask-dispatch` gate-authored against `docs/design/L5.7-unified-shell.md` P12 and `OPEN-FINDINGS.md` H-L57-2, before any dispatcher implementation exists — confirmed absent at `cmd/scd/verbs.go:245-283`. | H-L57-2 is on L5.7's critical path (operator-elevated, `TODO-L5.7-shell.md` Step 1b) and is the highest-severity ACTIONABLE reviewer-lane item this round: `L5.7-R2` (HIGH) is builder-lane work awaiting a SwiftUI round; `H-L57-1` (MED) is blocked on the operator applying `ops/conductor/prepared-diffs/D-15-docs07-l57-minimal-fields.md` (`ops/conductor/ADDENDUM.md` §4 work-selection rule). |
+| 2026-09-21 | Acceptance: builder greened `f37a3b7f9` (`classifyAskKind` + the dispatch switch, `verbs.go:283-341`); reviewer wrote the five §3-named mutants and ran `--apply-all` foreground to completion — 5/5 RED. Unit DONE. | `docs/03-METHOD.md` §3: a gate is not accepted until a recorded mutant makes it fail, and the runner's word, not the reviewer's, is the pass. |

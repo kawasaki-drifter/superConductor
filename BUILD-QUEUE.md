@@ -44,6 +44,18 @@ to green, mutant pass accepts. A unit is not started until its gate exists and i
 
 ## QUEUED — in order
 
+### Q-L5.7 — Unified shell ("Instrument") — the operator's active dogfood priority
+
+Design + gate properties: `docs/design/L5.7-unified-shell.md` (P1–P11); the visual reference is the
+operator-reviewed design canvas linked from it. Unit row: `docs/02` L5.7. Method order unchanged:
+**reviewer authors `gates/L5.7/` FIRST** — CONTRACT: the shell's state contract against the status API
+and the `/v1/ask` SSE result shape; GATES: P1–P11, each with a real red — then the builder builds to
+green, then the mutant pass accepts. It re-presents L5.1–L5.5's verbs and re-decides nothing, so no verb
+behaviour changes and no verb gate is touched. Prereq: none — every verb it wraps is built and serving.
+**Placed at head at the operator's word (2026-09-21): he is dogfooding the shipped build and asked for
+this ahead of the open MED/LOW findings.** HIGH product findings still outrank it per the governor
+(ADDENDUM §4); nothing else does.
+
 ### Q0 — Meaning-aware grounding veto (`24GROUND-Q1` (b)-redirect) — build U2→U5 in order
 
 Design + gate properties: `docs/design/meaning-aware-veto.md`. U1 (the `Entailer`/`Veto` seam) is LANDED by

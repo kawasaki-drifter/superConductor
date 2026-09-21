@@ -55,12 +55,14 @@ struct LibraryChunkRow: Decodable, Identifiable {
 
 // A document row is the client-side aggregate LibraryView actually renders (P7: title · category ·
 // sections · ingested · attestation). `category`/`ingestedDate`/`attestation` stay nil — H-L57-1 — and
-// the view must render that absence visibly, never a guessed value.
+// the view must render that absence visibly, never a guessed value. `provenance` IS on the wire today
+// (chunk-level, ROUND 2 B): the document's first chunk's value stands in for the document row.
 struct LibraryDocument: Identifiable {
     let id: String          // docID
     let title: String       // docID stands in for a title; no title field exists on the wire
     let store: String
     let sectionCount: Int
+    let provenance: String
     let category: String? = nil
     let ingestedDate: String? = nil
     let attestation: String? = nil
@@ -78,6 +80,14 @@ struct WorthALookRow: Decodable, Identifiable {
         case id, kind, why
         case walClass = "class"
     }
+}
+
+// GET /v1/transparency row — the append-only record's own envelope shape (api/envelope.Envelope), read
+// generically: this shell only needs `id`/`time` for the System Integrity panel's "record checkpoint"
+// row (latest entry + count), never the body/domain content of any entry.
+struct RecordEnvelopeRow: Decodable {
+    let id: String
+    let time: String
 }
 
 enum ApplianceAPI {
@@ -105,6 +115,10 @@ enum ApplianceAPI {
     static func worthALook(on run: RunHandle) async throws -> [WorthALookRow] {
         try await get("/v1/worthalook", on: run, as: [WorthALookRow].self)
     }
+
+    static func record(on run: RunHandle) async throws -> [RecordEnvelopeRow] {
+        try await get("/v1/transparency", on: run, as: [RecordEnvelopeRow].self)
+    }
 }
 
 // Groups chunk rows into the per-document view P7's table wants. Order: first appearance in the server's
@@ -114,13 +128,18 @@ func groupIntoDocuments(_ chunks: [LibraryChunkRow]) -> [LibraryDocument] {
     var order: [String] = []
     var counts: [String: Int] = [:]
     var stores: [String: String] = [:]
+    var provenances: [String: String] = [:]
     for c in chunks {
-        if counts[c.docID] == nil { order.append(c.docID) }
+        if counts[c.docID] == nil {
+            order.append(c.docID)
+            provenances[c.docID] = c.provenance   // first chunk in encounter order stands for the doc
+        }
         counts[c.docID, default: 0] += 1
         stores[c.docID] = c.store
     }
     return order.map { doc in
-        LibraryDocument(id: doc, title: doc, store: stores[doc] ?? "", sectionCount: counts[doc] ?? 0)
+        LibraryDocument(id: doc, title: doc, store: stores[doc] ?? "", sectionCount: counts[doc] ?? 0,
+                         provenance: provenances[doc] ?? "")
     }
 }
 

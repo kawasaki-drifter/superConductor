@@ -33,6 +33,21 @@ enum AskResult {
         }
     }
 
+    // ROUND 2 — the result header's "grounded in N passages": the count of DISTINCT citations backing
+    // this result. A computation carries none — it is `computed` provenance, never a citation (P12).
+    var citationCount: Int {
+        switch self {
+        case .answer(let a):
+            let ids = (a.claims ?? []).flatMap { $0.citations.map(\.chunkID) }
+            return Set(ids).count
+        case .report(let r):
+            let ids = r.lines.flatMap { $0.citations.map(\.chunkID) }
+            return Set(ids).count
+        case .computation:
+            return 0
+        }
+    }
+
     static func decode(_ data: Data) throws -> AskResult {
         struct KindPeek: Decodable { let kind: String }
         let peek = try JSONDecoder().decode(KindPeek.self, from: data)

@@ -113,53 +113,48 @@ the checklist. Every line below is a checkbox; the unit is done when every box i
 a placeholder blocked on `H-L57-1`.**
 
 ### A — unmet spec properties, data ALREADY on the wire (fix first)
-- [ ] **P6 — Worth a look panel.** `ApplianceClient.worthALook()` fetches `/v1/worthalook` and
-      `WorthALookRow` decodes it; **AskView never renders it.** Build the right-hand secondary panel per the
-      canvas: heading "Worth a look", the line "Passages that scored near the answer but were not cited.
-      Not an answer — a reading list.", one card per row (document · section + one line of why), structurally
-      distinct from citations (never merged), each opening its document in Library.
-- [ ] **P5 — stage progression.** `AskClient` receives typed `.stage(String)` events; **nothing draws them.**
-      Render the six stages live as they arrive — retrieved → drafted → attributed → adjudication → guard →
-      result — as the small mono strip above the result card, each lighting teal as it completes.
+- [x] **P6 — Worth a look panel.** `WorthALookPanel` in `AskView.swift`, wired from `AskModel.worthALook`
+      (fetched post-result via `ApplianceAPI.worthALook`). Heading, caption, per-row card (id · why),
+      structurally distinct type from `CitationCard`, opens Library via `LibraryNavigation`.
+- [x] **P5 — stage progression.** `StageStripView` in `AskView.swift`, driven by `AskModel.stage`. See
+      REPORT for the "result" stage's own limit (AskView, not the strip, owns that transition).
 
 ### B — canvas content absent, data available now
 **Ask (Main.dc.html / Report.dc.html):**
-- [ ] Result header line: "Grounded in N passages · answered in N s" (N = citation count; time from the
-      request) and the envelope id in mono on the right.
-- [ ] Citation cards carry the PASSAGE EXCERPT: resolve each citation's chunk id against the `/v1/library`
-      rows (they carry `text`) and show the excerpt in muted type under "document · section"; the mono
-      metadata line: `chunk <id> · corpus <size> · ingested <date>` (size/date from library / H-L57-1 where
-      available, else omit the missing token — never invent).
-- [ ] Citation title as "document · §section" where the chunk carries a section, else document alone.
-- [ ] The three-class legend row under the result: MEASURED / UNGROUNDED / REFUSED chips with the caption
-      "The three classes you will see".
-- [ ] The Provenance note at the foot of the worth-a-look panel: "Every citation resolves to a chunk id
-      inside the sealed store. Nothing shown here was fetched from a network."
-- [ ] Report result (kind = report): the "N lines · M cited · K unknown · 0 unsourced" header, each line
-      with its citation chip on the right OR the amber mono `UNKNOWN` inline, the Sources list below —
-      exercised by the gate fixtures until `H-L57-2` lands.
+- [x] Result header line: "grounded in N passages · answered in N s" in `ResultHeaderView`. **Envelope id
+      NOT rendered** — searched `wireAnswer`/`wireReport`/`wireComputation`/`api/envelope`: no id reaches
+      this client event. Omitted per absence-is-honest, not invented. See REPORT.
+- [x] Citation cards carry the PASSAGE EXCERPT: `CitationCard` in `AskView.swift`, resolved via the new
+      `LibraryIndex` shared cache against `/v1/library`. `corpus <size> · ingested <date>` tokens omitted
+      (H-L57-1 holes, not on the wire) — `chunk <id> · store <store>` shown instead.
+- [x] Citation title as "document · §section" — `CitationCard.title`.
+- [x] The three-class legend row — `ClassLegendView` in `AskView.swift`.
+- [x] The Provenance note at the foot of the worth-a-look panel — in `WorthALookPanel`.
+- [x] Report result header "N lines · M cited · K unknown · 0 unsourced" — `ReportResultView`, `unsourced`
+      computed (not hardcoded) so a line that is neither UNKNOWN nor cited is visible if it ever occurs.
+      Per-line citation chip / amber `UNKNOWN` inline — done. Separate "Sources list below" NOT added as a
+      second, redundant list — the per-line chips already carry full citation cards; see REPORT.
 
 **Library (Library.dc.html):**
-- [ ] Totals row at top right: Documents · Sections · Passages, counted from `/v1/library`.
-- [ ] Filter input ("Filter by title, section or chunk id") with the "Showing N of M" caption.
-- [ ] Table columns per the canvas: Document · Category · Sections · Ingested · Provenance — `provenance` IS
-      on the wire today (`/v1/library` returns it); the attestation verdict text awaits `H-L57-1`, so show
-      provenance now and the verdict as a placeholder.
-- [ ] Keep the zeroize band exactly as built (hold-to-confirm, no dialog) — it is right.
+- [x] Totals row — `LibraryView`, `m.totalDocuments`/`totalSections`/`totalPassages`.
+- [x] Filter input + "Showing N of M" — `LibraryView`, filters by docID/chunk id/text.
+- [x] Table columns incl. PROVENANCE (live, chunk-level, first-chunk-stands-for-doc) + ATTESTATION
+      (placeholder, H-L57-1).
+- [x] Zeroize band untouched — confirmed unchanged in the diff.
 
 **System (System.dc.html):**
-- [ ] The FOUR cards row: Custody · Network · Tripwire · Build — build all four; Custody and Network show
-      the labelled placeholder until `H-L57-1`, Tripwire and Build are live now.
-- [ ] The Loadout TABLE (Role · Model · Origin · Lineage · Digest) — build the table; rows come from
-      `/v1/roster` which returns `[]` today (H-L57-1), so render the table with its header and an honest
-      "roster not yet exposed on the wire" row, NOT an empty area.
-- [ ] The Integrity panel (corpus digest · record checkpoint · mission generation · index custody ·
-      lineage census · undeclared objects) — wire what exists (tripwire status does), placeholder the rest.
+- [x] Four cards row built. Custody/Network placeholder (H-L57-1) as expected. **Tripwire is ALSO a
+      placeholder, not live** — searched `cmd/scd/*.go` for a served tripwire field; none exists (`just
+      tripwire` is a dev-time check, not appliance state). This contradicts this checklist's "Tripwire and
+      Build are live now" — flagging as a checklist error, not a builder gap. See REPORT.
+- [x] Loadout table — real rows (role/model/origin), honest "roster not yet exposed on the wire" empty
+      state, lineage/digest columns placeholder.
+- [x] Integrity panel — `record checkpoint` row IS live (`/v1/transparency` via new `RecordCheckpointModel`);
+      the other five rows are placeholders (no wire route found for any of them).
 
 **Provision (Provision.dc.html):**
-- [ ] Three numbered step cards with their detail rows (loadout file/digest/models; corpus source/taken-in/
-      attestation/store) and the Go-dark band with its one-way copy and "Requires steps 1 and 2 attested"
-      — per-step attestation values await `H-L57-1`; the structure does not.
+- [x] Three numbered step cards (`stepCard`) with loadout/corpus detail rows and the Go-dark band, copy
+      always visible above the button, dialog kept as the confirmation gate.
 
 ### C — placeholders, correctly blocked on `H-L57-1` (keep labelled, do not invent)
 custody / network / mission / generator digest values; roster digest + lineage; library attestation

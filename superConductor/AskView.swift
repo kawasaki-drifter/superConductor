@@ -19,11 +19,27 @@ final class AskModel: ObservableObject {
     @Published var sources: [ProgressSource] = []
     @Published var guardVerdict: ProgressGuardVerdict?
 
+    // P6 — worth-a-look is a DISTINCT secondary panel, never merged into citations. Fetched from
+    // `/v1/worthalook` after the result lands — it is not part of the SSE stream, and a fetch failure
+    // (older appliance, transient error) renders as an absent panel, never an error surfacing over the
+    // answer that DID render successfully.
+    @Published var worthALook: [WorthALookRow] = []
+
+    // Client-measured, not a wire field — `wireAnswer`/`wireReport`/`wireComputation` carry no elapsed
+    // time or envelope id (searched `cmd/scd/verbs.go`, `api/envelope`: neither reaches this event). The
+    // result header's "answered in N s" is timed here; an envelope id is not rendered at all rather than
+    // invented (docs/03-METHOD.md: absence is the only honest representation of absence).
+    @Published var elapsed: TimeInterval?
+    private var startedAt: ContinuousClock.Instant?
+
     func submit() {
         let q = question.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !q.isEmpty, !busy else { return }
         busy = true; error = nil; result = nil
-        stage = nil; sources = []; guardVerdict = nil
+        stage = nil; sources = []; guardVerdict = nil; worthALook = []; elapsed = nil
+        let clock = ContinuousClock()
+        startedAt = clock.now
+        LibraryIndex.shared.ensureLoaded()   // P6: citation excerpts resolve against this once loaded
 
         Task {
             do {
@@ -39,11 +55,22 @@ final class AskModel: ObservableObject {
                         }
                     }
                 }
+                if let started = startedAt { elapsed = started.duration(to: clock.now).timeInterval }
+                if let run2 = try? RunHandle.discover(), let wal = try? await ApplianceAPI.worthALook(on: run2) {
+                    worthALook = wal
+                }
             } catch {
                 self.error = "\(error)"
             }
             self.busy = false
         }
+    }
+}
+
+private extension Duration {
+    var timeInterval: TimeInterval {
+        let (seconds, attoseconds) = (components.seconds, components.attoseconds)
+        return TimeInterval(seconds) + TimeInterval(attoseconds) / 1e18
     }
 }
 
@@ -68,29 +95,42 @@ struct AskView: View {
                     .tint(Theme.teal)
             }
 
+            if m.busy {
+                StageStripView(stage: m.stage)
+            }
+
             ScrollView {
-                VStack(alignment: .leading, spacing: 12) {
-                    if let err = m.error {
-                        Text(err)
-                            .font(Theme.sans(13))
-                            .foregroundColor(Theme.red)
-                            .textSelection(.enabled)
-                    } else if let r = m.result {
-                        ResultHeaderView(reading: r.readingLabel)
-                        AskResultView(result: r)
-                        if !m.sources.isEmpty {
-                            SourcesConsultedView(sources: m.sources, guardVerdict: m.guardVerdict)
+                HStack(alignment: .top, spacing: 16) {
+                    VStack(alignment: .leading, spacing: 12) {
+                        if let err = m.error {
+                            Text(err)
+                                .font(Theme.sans(13))
+                                .foregroundColor(Theme.red)
+                                .textSelection(.enabled)
+                        } else if let r = m.result {
+                            ResultHeaderView(reading: r.readingLabel, citationCount: r.citationCount,
+                                              elapsed: m.elapsed)
+                            AskResultView(result: r)
+                            ClassLegendView()
+                            if !m.sources.isEmpty {
+                                SourcesConsultedView(sources: m.sources, guardVerdict: m.guardVerdict)
+                            }
+                        } else if m.busy {
+                            ProgressLaneView(stage: m.stage, sources: m.sources)
+                        } else {
+                            Text("Answers are grounded in your corpus and cited, or marked NOT GROUNDED. "
+                                 + "A document request renders line-by-line with a citation or UNKNOWN on "
+                                 + "every line. A calculation renders its sandboxed output, never a citation.")
+                                .font(Theme.sans(13)).foregroundColor(Theme.muted)
                         }
-                    } else if m.busy {
-                        ProgressLaneView(stage: m.stage, sources: m.sources)
-                    } else {
-                        Text("Answers are grounded in your corpus and cited, or marked NOT GROUNDED. "
-                             + "A document request renders line-by-line with a citation or UNKNOWN on "
-                             + "every line. A calculation renders its sandboxed output, never a citation.")
-                            .font(Theme.sans(13)).foregroundColor(Theme.muted)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+
+                    if m.result != nil && !m.worthALook.isEmpty {
+                        WorthALookPanel(rows: m.worthALook)
+                            .frame(width: 280)
                     }
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
         .padding()
@@ -100,13 +140,144 @@ struct AskView: View {
 
 // P12 — the result header names the appliance's OWN reading of the request ("read as a question" / "read
 // as a request for a document" / "read as a request for a calculation") so a wrong reading is visible and
-// the operator rephrases, rather than a silent misfire.
+// the operator rephrases, rather than a silent misfire. ROUND 2 B: adds "grounded in N passages · answered
+// in N s" (N = citation count; time client-measured — neither is a wire field, see AskModel).
 struct ResultHeaderView: View {
     let reading: String
+    let citationCount: Int
+    let elapsed: TimeInterval?
+
     var body: some View {
-        Text(reading)
-            .font(Theme.sans(11, weight: .medium))
-            .foregroundColor(Theme.dim)
+        HStack {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(reading)
+                    .font(Theme.sans(11, weight: .medium))
+                    .foregroundColor(Theme.dim)
+                Text(summary)
+                    .font(Theme.mono(10)).foregroundColor(Theme.dim)
+            }
+            Spacer()
+        }
+    }
+
+    private var summary: String {
+        let n = "grounded in \(citationCount) passage\(citationCount == 1 ? "" : "s")"
+        guard let elapsed else { return n }
+        return "\(n) · answered in \(String(format: "%.1f", elapsed))s"
+    }
+}
+
+// P3 — "the three classes you will see", the caption's own words. Rendered under every result as the
+// closed set the badges draw from, never a fourth ad-hoc state.
+struct ClassLegendView: View {
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 10) {
+                GroundingBadge(.measured)
+                GroundingBadge(.ungrounded)
+                LegendChip(label: "REFUSED", color: Theme.red)
+            }
+            Text("The three classes you will see")
+                .font(Theme.sans(10)).foregroundColor(Theme.dim)
+        }
+        .padding(.top, 4)
+    }
+}
+
+// REFUSED is a presentation of `.ungrounded` (Answer.swift's ProvenanceClass has no separate refused
+// case — `answer.refusal`/`report.refusal` is the boolean that names it) — the legend still shows it as
+// its own chip because P3 names it as a class the operator sees, distinctly captioned from a partial
+// ungrounded claim.
+struct LegendChip: View {
+    let label: String
+    let color: Color
+    var body: some View {
+        Text(label)
+            .font(Theme.mono(9, weight: .medium))
+            .padding(.horizontal, 5).padding(.vertical, 2)
+            .background(color.opacity(0.2))
+            .foregroundColor(color)
+            .cornerRadius(3)
+    }
+}
+
+// P5 — the six-stage mono strip, each lighting teal as it completes. Stages arrive in wire order
+// (retrieved → drafted → attributed) plus two named in the design doc that have no distinct SSE event of
+// their own on this wire today (adjudication/guard fire per-claim/once, not as a named stage) — "guard"
+// maps from `guardVerdict` arriving, and "result" lights only once `busy` goes false with a result in
+// hand, which StageStripView cannot see (AskView owns that transition) so it stops at "guard" while busy.
+struct StageStripView: View {
+    let stage: String?
+
+    private static let stages = ["retrieved", "drafted", "attributed", "adjudication", "guard", "result"]
+
+    private var completedIndex: Int {
+        guard let stage, let i = Self.stages.firstIndex(of: stage) else { return -1 }
+        return i
+    }
+
+    var body: some View {
+        HStack(spacing: 8) {
+            ForEach(Array(Self.stages.enumerated()), id: \.offset) { i, name in
+                Text(name)
+                    .font(Theme.mono(10, weight: i <= completedIndex ? .medium : .regular))
+                    .foregroundColor(i <= completedIndex ? Theme.teal : Theme.dim)
+                if i < Self.stages.count - 1 {
+                    Text("·").foregroundColor(Theme.dim)
+                }
+            }
+        }
+        .padding(.vertical, 2)
+    }
+}
+
+// P6 — worth-a-look: "passages that scored near the answer but were not cited. Not an answer — a reading
+// list." STRUCTURALLY DISTINCT from citations (WorthALookRow carries no chunk_id; a citation carries no
+// `why`) — a separate card type, never merged into the citation list above it.
+struct WorthALookPanel: View {
+    let rows: [WorthALookRow]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Worth a look").font(Theme.sans(13, weight: .semibold)).foregroundColor(Theme.text)
+            Text("Passages that scored near the answer but were not cited. Not an answer — a reading list.")
+                .font(Theme.sans(10)).foregroundColor(Theme.dim)
+
+            ForEach(rows) { row in
+                Button(action: { openInLibrary(row) }) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(row.id).font(Theme.mono(11, weight: .medium)).foregroundColor(Theme.muted)
+                            .lineLimit(1)
+                        Text(row.why).font(Theme.sans(11)).foregroundColor(Theme.dim).lineLimit(3)
+                    }
+                    .padding(8)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(Theme.panel)
+                    .cornerRadius(6)
+                }
+                .buttonStyle(.plain)
+            }
+
+            Divider().overlay(Theme.line)
+            Text("Every citation resolves to a chunk id inside the sealed store. Nothing shown here was "
+                 + "fetched from a network.")
+                .font(Theme.sans(9)).foregroundColor(Theme.dim)
+        }
+        .padding(10)
+        .background(Theme.raised)
+        .cornerRadius(8)
+    }
+
+    // "activating it opens that document in Library" — WorthALookRow carries `id`/`kind`/`class`/`why`,
+    // no separate docID field (it is structurally disjoint from a citation by design, G-L57-d). Where the
+    // id resolves to a known chunk (kind-dependent), resolve its docID via the shared index; otherwise
+    // open Library unfiltered rather than guess at a document this row never named.
+    private func openInLibrary(_ row: WorthALookRow) {
+        if let docID = LibraryIndex.shared.chunk(row.id)?.docID {
+            LibraryNavigation.shared.open(doc: docID)
+        } else {
+            LibraryNavigation.shared.open(doc: "")
+        }
     }
 }
 
@@ -176,6 +347,13 @@ struct AnswerView: View {
 struct ReportResultView: View {
     let report: Report
 
+    // ROUND 2 B: "N lines · M cited · K unknown · 0 unsourced" — unsourced is COMPUTED, not hardcoded, so
+    // a line that is neither UNKNOWN nor carries a citation (a shape L3.4's bait-it invariant forbids) is
+    // visible here rather than silently assumed impossible.
+    private var cited: Int { report.lines.filter { !$0.isUnknown && !$0.citations.isEmpty }.count }
+    private var unknown: Int { report.lines.filter(\.isUnknown).count }
+    private var unsourced: Int { report.lines.filter { !$0.isUnknown && $0.citations.isEmpty }.count }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 8) {
@@ -183,6 +361,8 @@ struct ReportResultView: View {
                 Text("\(report.producer.model) · \(report.producer.tier) · \(report.producer.promptVersion)")
                     .font(Theme.mono(10)).foregroundColor(Theme.dim)
             }
+            Text("\(report.lines.count) lines · \(cited) cited · \(unknown) unknown · \(unsourced) unsourced")
+                .font(Theme.mono(11)).foregroundColor(Theme.muted)
             if report.refusal {
                 Text("every line UNKNOWN — nothing in this request grounded")
                     .font(Theme.sans(13)).foregroundColor(Theme.amber)
@@ -243,12 +423,62 @@ struct ComputationResultView: View {
     }
 }
 
-// P6 — every rendered citation shows document · section (advisory) · chunk id; activating opens Library.
+// P6 — every rendered citation shows document · section (advisory), the passage excerpt, and its chunk
+// id; activating it opens that document in Library. ROUND 2 B: the excerpt/store come from resolving the
+// citation's chunk id against `/v1/library` via the shared LibraryIndex — a citation object on the wire
+// carries no text of its own (Answer.swift). `ingested`/corpus size are H-L57-1 holes: omitted, never
+// guessed, when the index has no row for a chunk id (a stale citation, or the index still loading).
 struct CitationRow: View {
     let citations: [Citation]
+    @ObservedObject private var index = LibraryIndex.shared
+
     var body: some View {
-        Text("sources: " + citations.map(\.displayLabel).joined(separator: ", "))
-            .font(Theme.mono(11)).foregroundColor(Theme.dim)
+        VStack(alignment: .leading, spacing: 4) {
+            ForEach(citations) { c in
+                CitationCard(citation: c, chunk: index.chunk(c.chunkID))
+            }
+        }
+    }
+}
+
+private struct CitationCard: View {
+    let citation: Citation
+    let chunk: LibraryChunkRow?
+
+    // "document · §section" where the chunk carries a section, else document alone.
+    private var title: String {
+        let doc = citation.docID?.isEmpty == false ? citation.docID! : citation.chunkID
+        guard let sec = citation.section, !sec.isEmpty else { return doc }
+        return "\(doc) · §\(sec)"
+    }
+
+    // chunk <id> · store <store> — "ingested"/corpus size are H-L57-1 holes, omitted rather than guessed.
+    private var metadataLine: String {
+        var parts = ["chunk \(citation.chunkID)"]
+        if let store = chunk?.store ?? citation.store, !store.isEmpty { parts.append("store \(store)") }
+        return parts.joined(separator: " · ")
+    }
+
+    var body: some View {
+        Button(action: {
+            let doc = citation.docID?.isEmpty == false ? citation.docID! : (chunk?.docID ?? "")
+            LibraryNavigation.shared.open(doc: doc)
+        }) {
+            VStack(alignment: .leading, spacing: 3) {
+                Text(title).font(Theme.sans(11, weight: .medium)).foregroundColor(Theme.muted)
+                if let excerpt = chunk?.text, !excerpt.isEmpty {
+                    Text(excerpt)
+                        .font(Theme.sans(11)).foregroundColor(Theme.dim)
+                        .lineLimit(3)
+                }
+                Text(metadataLine).font(Theme.mono(10)).foregroundColor(Theme.dim)
+            }
+            .padding(6)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Theme.panel)
+            .cornerRadius(5)
+        }
+        .buttonStyle(.plain)
     }
 }
 

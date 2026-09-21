@@ -129,12 +129,17 @@ func measure(t *testing.T, label string, chunks []string) {
 	for _, m := range newlyRefused {
 		t.Logf("    chunk %q\n      span %q", m.sentence, m.span)
 	}
-	// SBL-1/SBL-2/SBLF-1/SBLF-2 (24CONF-P16, REVIEW-r179) are a NAMED, already-accepted exception to the
-	// monotonicity proof below: split what moved REFUSED -> ADMITTED into that class and everything else,
-	// rather than either failing on the named class or going blind to every admission whatsoever.
+	// SBL-1/SBL-2/SBLF-1/SBLF-2 (24CONF-P16, REVIEW-r179) and admitsBlockRelocation/SUP-1..5 (24GROUND-P37/
+	// P39, REVIEW-r174..r186) are the NAMED, already-accepted exceptions to the monotonicity proof below:
+	// split what moved REFUSED -> ADMITTED into those classes and everything else, rather than either
+	// failing on the named classes or going blind to every admission whatsoever. Block relocation was added
+	// here 24CONF-P17 (2026-09-21): the SUP series shipped and was gated (gates/grounding-support) without
+	// this probe ever being told about it, the same gap SBL/SBLF had before REVIEW-r179 closed it for THAT
+	// class -- measured via REVIEW-r186's own "3 unexplained" residue (REPORT-24GROUND-P39-SUP-5-builder.md),
+	// all three explained by admitsBlockRelocation once checked directly, none by any other mechanism.
 	var explained, unexplained []moved
 	for _, m := range newlyAdmitted {
-		if admittedBySBLCarveOut(m.sentence, m.span) {
+		if admittedBySBLCarveOut(m.sentence, m.span) || admittedByBlockRelocationCarveOut(m.sentence, m.span) {
 			explained = append(explained, m)
 		} else {
 			unexplained = append(unexplained, m)
@@ -142,13 +147,13 @@ func measure(t *testing.T, label string, chunks []string) {
 	}
 
 	t.Logf("  NEWLY ADMITTED, TOTAL: %d", len(newlyAdmitted))
-	t.Logf("  NEWLY ADMITTED, EXPECTED (SBL-1/SBL-2/SBLF-1/SBLF-2 baseline-qualifier carve-out, D-13/D-14): %d",
-		len(explained))
+	t.Logf("  NEWLY ADMITTED, EXPECTED (SBL-1/SBL-2/SBLF-1/SBLF-2 baseline-qualifier carve-out (D-13/D-14) "+
+		"or admitsBlockRelocation/SUP-1..5 genuine-relocation carve-out (24GROUND-P37/P39)): %d", len(explained))
 	for _, m := range explained {
 		t.Logf("    chunk %q\n      span %q", m.sentence, m.span)
 	}
 	t.Logf("  NEWLY ADMITTED, UNEXPLAINED (must be ZERO -- the fix is proved monotone in the refusal "+
-		"direction outside the named carve-out): %d", len(unexplained))
+		"direction outside the named carve-outs): %d", len(unexplained))
 	for _, m := range unexplained {
 		t.Logf("    chunk %q\n      span %q", m.sentence, m.span)
 	}
@@ -157,17 +162,18 @@ func measure(t *testing.T, label string, chunks []string) {
 	// rather than a new claim: bounding the phrase by retained material only ever SHORTENS it, the shorter
 	// phrase is a PREFIX, and a prefix of a phrase with no surviving token has no surviving token either --
 	// so no row that was REFUSED can become ADMITTED. G-FPP-c and every refuse arm of G-FRC/G-FPS ride on
-	// that. THE PROOF HAS EXACTLY ONE NAMED EXCEPTION (SBL-1/SBL-2/SBLF-1/SBLF-2, support.go's monotonicity
-	// comment) and `admittedBySBLCarveOut` recognises it using the same discriminator support.go applies. If
+	// that. THE PROOF HAS TWO NAMED EXCEPTIONS (SBL-1/SBL-2/SBLF-1/SBLF-2, support.go's monotonicity comment;
+	// and admitsBlockRelocation/SUP-1..5, condition (3)'s own fallback) and `admittedBySBLCarveOut`/
+	// `admittedByBlockRelocationCarveOut` recognise them using the same discriminators support.go applies. If
 	// a row moves REFUSED -> ADMITTED for any OTHER reason, the proof is wrong and the arc's accepted
-	// closures are not safe by construction after all outside the named class, which is worth failing over
+	// closures are not safe by construction after all outside the named classes, which is worth failing over
 	// even though this file is not a gate.
 	if len(unexplained) != 0 {
 		t.Fatalf("P17 PROBE: the monotonicity proof in api/grounding/support.go condition (6) is FALSE outside "+
-			"its named SBL-1/SBL-2/SBLF-1/SBLF-2 exception — %d span(s) went REFUSED -> ADMITTED for a reason "+
-			"admittedBySBLCarveOut does not recognise. The claim that G-FPP-c and the accepted refuse arms are "+
-			"safe by construction rests on that proof, and it must be struck from the comment and from "+
-			"REPORT-24GROUND-P17-builder.md if this ever fires.", len(unexplained))
+			"its named SBL-1/SBL-2/SBLF-1/SBLF-2 and admitsBlockRelocation/SUP-1..5 exceptions — %d span(s) "+
+			"went REFUSED -> ADMITTED for a reason neither carve-out recognises. The claim that G-FPP-c and "+
+			"the accepted refuse arms are safe by construction rests on that proof, and it must be struck from "+
+			"the comment and from REPORT-24GROUND-P17-builder.md if this ever fires.", len(unexplained))
 	}
 }
 
@@ -178,8 +184,17 @@ func measure(t *testing.T, label string, chunks []string) {
 // reference condition. This is the SAME discriminator those two functions apply — a flagged value in the
 // claim, and the dropped adjunct itself headed by a baselineConditionMarkers word — read here rather than
 // re-derived, so a change to either list is picked up by this probe without a second edit.
+//
+// 24CONF-P17 (2026-09-21): the co-occurrence version of this check (any flag word ANYWHERE in span, any
+// marker pattern ANYWHERE in sentence) never asked the one question dropsScopeAdjunct/dropsFrontedAdjunct
+// always ask — is the SPECIFIC phrase the marker heads actually ABSENT from span, i.e. would the ordinary
+// (unexempted) drop rule have caught it. Measured: a span identical to sentence (drops nothing) still
+// co-occurred on both conditions and mis-reported "explained by SBL". Fixed by reusing dropsScopeAdjunct's
+// own per-occurrence end-extension and phrase/claimSet drop check (support.go:2718-2757, 2749-2571) rather
+// than re-deriving a looser proxy — the exemption without the accompanying drop test proves nothing.
 func admittedBySBLCarveOut(sentence, span string) bool {
-	claimSet := assertedSet(contentTokens(span))
+	claimToks := contentTokens(span)
+	claimSet := assertedSet(claimToks)
 	hasValueFlag := false
 	for w := range valueFlagWords {
 		if claimSet[w] {
@@ -198,13 +213,77 @@ func admittedBySBLCarveOut(sentence, span string) bool {
 	}
 	for i := range fields {
 		n := scopeAdjunctHeadLen(clean, i)
-		if n > 0 && i+n < len(clean) && baselineConditionMarkers[clean[i+n]] {
-			return true // SBL-1/SBL-2: a trailing (or medial) restatement of the flagged value's own condition
+		if n == 0 || i+n >= len(clean) || !baselineConditionMarkers[clean[i+n]] {
+			continue
+		}
+		if phraseDroppedFromSpan(fields, clean, i, i+n, claimSet) {
+			return true // SBL-1/SBL-2: this occurrence's phrase really is absent from span
 		}
 	}
 
 	if i := strings.Index(sentence, ","); i > 0 && frontedLeadIsBaselineCondition(sentence[:i]) {
-		return true // SBLF-1/SBLF-2: a fronted restatement of the flagged value's own reference condition
+		lead := assertedTokens(sentence[:i])
+		dropped := len(lead) > 0
+		for _, t := range lead {
+			if claimSet[t] {
+				dropped = false
+				break
+			}
+		}
+		if dropped {
+			return true // SBLF-1/SBLF-2: the fronted lead really is absent from span
+		}
+	}
+	return false
+}
+
+// phraseDroppedFromSpan mirrors dropsScopeAdjunct's own end-extension and drop check (support.go:2718-2771)
+// for the single occurrence starting at `start` with head length `end-start`: it extends the phrase up to
+// the next clause break or claim-kept content token, exactly as production does, then asks whether any
+// token of the resulting phrase survived into `claimSet`. Read here rather than re-derived so "dropped"
+// means what production means by it, not an approximation of it.
+func phraseDroppedFromSpan(fields, clean []string, start, end int, claimSet map[string]bool) bool {
+	if !endsClause(fields[end-1]) {
+		for j := end; j < len(fields); j++ {
+			if clauseCoordinators[clean[j]] {
+				break
+			}
+			if tok, isContent := contentTokenOf(fields[j]); isContent && claimSet[tok] {
+				break
+			}
+			end = j + 1
+			if endsClause(fields[j]) {
+				break
+			}
+		}
+	}
+	phraseToks := assertedTokens(strings.Join(fields[start:end], " "))
+	if len(phraseToks) == 0 {
+		return false
+	}
+	for _, t := range phraseToks {
+		if claimSet[t] {
+			return false
+		}
+	}
+	return true
+}
+
+// admittedByBlockRelocationCarveOut reports whether `sentence` REFUSED -> ADMITTED on `span` is explained by
+// the OTHER named, already-accepted exception to the condition (6) monotonicity proof: admitsBlockRelocation
+// (SUP-1..5, 24GROUND-P37/P39, condition (3)'s own fallback for a claim whose bigrams do not all appear in
+// the chunk's) admitting `span` as the chunk's own material with one contiguous block moved, not fabricated.
+// Called directly, unlike admittedBySBLCarveOut -- admitsBlockRelocation already answers the whole question
+// (is THIS claim explained as a relocation of THIS chunk's own tokens) with no partial-information gap to
+// re-derive, so there is no proxy to get wrong here. Checked per sentence, mirroring ChunkBacksClaim's own
+// OR-over-sentences (docs/01 §7): a chunk-level `sentence` argument may be a whole paragraph, and the
+// relocation is a per-sentence question exactly as condition (3) asks it.
+func admittedByBlockRelocationCarveOut(sentence, span string) bool {
+	claimToks := contentTokens(span)
+	for _, s := range splitSentences(sentence) {
+		if admitsBlockRelocation(contentTokens(s), claimToks) {
+			return true
+		}
 	}
 	return false
 }

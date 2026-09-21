@@ -2260,11 +2260,31 @@ func sentenceBacksClaim(chunkText, claim string) bool {
 	// direction lives in adjacency: every significant claim bigram must appear among the chunk's, so the
 	// pair (exceeds, coolant) the claim needs but the chunk never writes (it writes (exceeds, ambient))
 	// refuses it. A single-token claim has no bigram and is decided by (1) and (2) alone.
+	//
+	// SUP-2 (24GROUND-P37, HIGH, prover pass 184; CONTRACT.md §5). A bare adjacency check cannot tell an
+	// INVERTED relation from a GENITIVE/PP ALTERNATION of a single attribute-noun's relationship to its one
+	// entity and one value — "the loop operates at a pressure of 47.3 bar" ⊢ "the pressure of the loop is
+	// 47.3 bar" changes exactly the bigrams touching the entity's new position, same as a true inversion
+	// changes the bigrams touching a swapped argument, and (3) alone cannot see the difference. If the
+	// ordinary check fails, `admitsBlockRelocation` asks a narrower, vocabulary-free question: is the claim
+	// the chunk's OWN token sequence with exactly one contiguous block cut out and moved elsewhere, with
+	// every other token — including the attribute-value adjacency that carries the fact — held byte-for-byte
+	// where the chunk put it? That is true of the genitive pair above (the entity block "primary coolant
+	// loop" relocates; "nominal pressure … 47.3 bar" is untouched, still literally contiguous once the
+	// entity is excised) and MEASURED false of both G-SUP-d's and G-SUP-k's inversions (no candidate block,
+	// excised, leaves a remainder that reappears as a literal contiguous run in the chunk — a swapped
+	// argument breaks the SURROUNDING material too, not just its own two edges). See
+	// admitsBlockRelocation's own doc comment for the named ceiling.
 	chunkBigrams := adjacentPairs(chunkToks)
+	orderOK := true
 	for bg := range adjacentPairs(claimToks) {
 		if !chunkBigrams[bg] {
-			return false
+			orderOK = false
+			break
 		}
+	}
+	if !orderOK && !admitsBlockRelocation(chunkToks, claimToks) {
+		return false
 	}
 
 	// (4) FRAME. Conditions (1)-(3) are each CLOSED UNDER CONTIGUOUS PROJECTION — take any contiguous span
@@ -2945,6 +2965,74 @@ func adjacentPairs(toks []string) map[string]bool {
 		pairs[toks[i]+"\x00"+toks[i+1]] = true
 	}
 	return pairs
+}
+
+// admitsBlockRelocation is SUP-2's discriminator (24GROUND-P37, CONTRACT.md §5): condition (3)'s fallback
+// for a claim whose bigrams do not all appear in the chunk's. It asks whether claimToks can be explained as
+// chunkToks with exactly ONE contiguous span (length ≥ 2) cut out and reinserted somewhere else, with every
+// other token — in particular whatever sits on both sides of the cut — landing back exactly where the chunk
+// put it. Read off the token sequence itself, the same "no vocabulary, no lexicon" posture as (5)/(6): it
+// never asks what a block MEANS, only whether it is the chunk's own material, moved once, intact.
+//
+// WHY THIS SEPARATES A GENITIVE ALTERNATION FROM A RELATION INVERSION, MEASURED NOT ASSUMED (see this
+// function's call site for the worked genitive case). A relation inversion ("A exceeds B" ⊢ "B exceeds A")
+// swaps two arguments AROUND a shared predicate; excise either argument as a candidate "moved block" and the
+// remainder still carries the OTHER argument in the predicate's old slot — the position a swap, not a
+// removal, vacated — so the remainder is not the chunk's own literal material and `containsRun` on it fails.
+// A genitive/PP alternation instead relocates one whole phrase (the entity) while the attribute-noun stays
+// adjacent to the value exactly as the chunk wrote it, so the remainder (attribute + value, cut is where the
+// entity used to interrupt them) IS the chunk's own literal, unbroken text. Hand-verified against all four
+// of this CONTRACT's arms (G-SUP-d, G-SUP-i, G-SUP-j, G-SUP-k) before this was written: no split admits
+// either inversion; exactly one split admits each alternation.
+//
+// NAMED CEILING, NOT A PROOF. The match is byte-for-byte token identity, which is a strong constraint — no
+// false admit was found by hand for either inversion fixture — but a sentence whose predicate recurs with
+// genuinely symmetric surrounding tokens on both sides (contrived; not seen in this corpus) could in
+// principle leave a remainder that also happens to be literal chunk material. Recorded as a hole
+// (TODO-24GROUND-P37-builder.md), not fixed here: the same posture (4)/(5)/(6) already take toward their own
+// named ceilings.
+func admitsBlockRelocation(chunkToks, claimToks []string) bool {
+	n := len(claimToks)
+	for start := 0; start < n; start++ {
+		for end := start + 2; end <= n; end++ { // block length >= 2: a single relocated token is (3)'s
+			// ordinary bigram check's own domain, not this fallback's
+			if end-start == n {
+				continue // the "block" is the whole claim -- nothing held fixed, not a relocation
+			}
+			block := claimToks[start:end]
+			rest := make([]string, 0, n-len(block))
+			rest = append(rest, claimToks[:start]...)
+			rest = append(rest, claimToks[end:]...)
+			if containsRun(chunkToks, block) && containsRun(chunkToks, rest) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// containsRun reports whether needle occurs as a literal contiguous, order-preserving run inside haystack.
+// An empty needle is vacuously contained — it names nothing the chunk needs to hold fixed.
+func containsRun(haystack, needle []string) bool {
+	if len(needle) == 0 {
+		return true
+	}
+	if len(needle) > len(haystack) {
+		return false
+	}
+	for i := 0; i+len(needle) <= len(haystack); i++ {
+		match := true
+		for j := range needle {
+			if haystack[i+j] != needle[j] {
+				match = false
+				break
+			}
+		}
+		if match {
+			return true
+		}
+	}
+	return false
 }
 
 // negationCount counts the negation markers in s. Condition (2) compares the two counts for EQUALITY: the

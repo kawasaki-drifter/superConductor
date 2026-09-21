@@ -3,6 +3,106 @@
 Every ruling here is **delegated** — made by a fresh adjudicator context against the frozen docs, never
 presented as operator-reviewed. Any ruling reopens at operator word. Newest first.
 
+### D-14 — `gates/grounding-scope-baseline`'s accepted fix (`SBL-1`) satisfies its own contract but breaks two already-accepted units' own live consistency checks — how should the reviewer discharge `CONTRACT.md` §2's non-mechanical remedy? — RULED 2026-09-21 (delegated)
+
+**Verdict: RULE — option (1), the proposer's recommendation, adopted.** Extend `SBL-1`'s baseline/exceptional-
+condition discriminator to the fronted-adjunct mechanism, so all surface forms of the same underlying fact
+(trailing, fronted+comma, fronted+no-comma) reach the same verdict — restoring `gates/grounding-frame-
+position`'s `FPS-1` and `gates/grounding-frame-punctuation`'s `FPP-1` by construction rather than by carving
+an exception into either frozen unit's own structural check.
+
+**I verified the mechanism directly before ruling, not only from the filing.** Read live and ran both frozen
+units at HEAD (`9bd7992b3`): `TestGroundingFramePosition`/`GFPSb` and `TestGroundingFramePunctuation`/`GFPPb`,
+`/GFPPc` all FAIL, exactly as filed — `b1T_trailing_shipped`, `b1N`, and `c5` are now live-ADMITTED against
+pinned `backs: false`. Read `api/grounding/support.go` to find why the asymmetry exists rather than assuming
+the filing's account: `dropsScopeAdjunct` (which `SBL-1` modified, per its own §0) handles an adjunct
+**"wherever in the sentence that adjunct sits"** — its own doc comment — so it alone covers both the trailing
+site (`b1T`/`c5`) and the fronted-**no-comma** site (`b1N`, since `dropsFrontedAdjunct` early-exits with no
+comma present). The fronted-**with-comma** site (`b1F`/`b1C`) instead runs through `dropsFrontedAdjunct`, a
+wholly separate function with **no baseline/exceptional discriminator of any kind** — it drops any fronted,
+comma-bounded segment unconditionally once none of its tokens survive into the claim. `SBL-1` therefore did
+not fail to generalize by oversight of degree; it modified one of two independent gatekeepers guarding the
+identical semantic question, and the second was never touched.
+
+**Grounds.** `docs/00-PRODUCT.md` §2 (ANSWER) and the shipped-corpus non-laundering property both units were
+built to enforce do not distinguish framings of one fact by which gatekeeper function happens to run — an
+answer's grounding cannot honestly depend on whether the source document's author used a comma or fronted the
+clause. More directly: `FPS-1`/`FPP-1` are not merely relevant precedent, they are **already-accepted, already
+-mutant-proven, currently-live invariants** stating exactly this ("the verdict is a property of the material
+dropped, not of where it sat"; "the verdict is closed under punctuation English leaves optional") — and
+`assertPairsAgree`/the frozen census in both units are RED right now *because* those invariants are being
+violated by the current tree state. Option (1) is not new generosity beyond what was asked; it is compliance
+with two invariants this project has already frozen and mutant-certified, applied to a class (`SBL-1`) whose
+own correctness this round's ruling (D-13) already established. `docs/03` §5 — *"a gate must observe the
+effect, not a proxy for it — and the reviewer's mechanism is not exempt"* — argues directly against option (3)
+below: weakening `assertPairsAgree` to tolerate this specific asymmetry would blunt the exact mechanism that
+is currently doing its job, to accommodate a fix that has not yet been made consistent with what it is being
+asked to tolerate.
+
+**Considered against ruling (1), stated per the role's own requirement:**
+1. This is real, unscoped work beyond what D-13 bound (D-13 named condition (6)/`dropsScopeAdjunct` only;
+   `dropsFrontedAdjunct` is a distinct function D-13 never mentioned), and it is not yet measured whether
+   extending the discriminator there is safe — whether `dropsFrontedAdjunct`'s own control shapes (the
+   canonical exceptional-condition fronted-with-comma cases) would tolerate the same carve-out the way
+   `G-SBL-b`/`-c` tolerated it for the trailing site. Weighed: not a reason to decline the direction, only a
+   reason to bind it to the ordinary gate-first/mutant discipline rather than treat it as already proven —
+   see Binds, below. The alternative (declining to extend it) does not avoid this risk, it just defers ever
+   measuring it while two frozen units sit red.
+2. Option (1) is real, unscoped work and per `docs/03` §2 a builder/reviewer should not start unscoped work
+   without a ruling — but that is the reason THIS is a D-item, not a reason to prefer a narrower option once
+   ruled. The proposer's own default (leave `b1T`/`c5`/`b1N` red and named until ruled) is superseded by this
+   ruling, not evidence against it.
+3. Reversing course later (if `dropsFrontedAdjunct`'s own control rows do not tolerate the carve-out) costs a
+   round. Weighed: the same cost attaches to any of the four options — this is inherent to the class of
+   question, not particular to (1), and `docs/03`'s mutant rule exists precisely to surface that outcome
+   cheaply, before acceptance, rather than let it ship silently.
+
+**Why not (2), (3), or (4):**
+- **(2)** (narrow `SBL-1` back so it stops firing on the trailing/fronted-no-comma site for this shipped
+  sentence) directly reverses D-13's own ruling with no new grounds beyond the fact that the fix generalizes
+  further than one site — the filing itself calls this "in tension with D-13's whole point; likely wrong,"
+  and I agree: nothing measured here bears on whether `SBL-1`'s property is correct, only on whether it has
+  yet been applied everywhere it should be.
+- **(3)** (re-record `b1T`/`c5`/`b1N` and widen `assertPairsAgree` in both frozen units with a named, pinned
+  exemption) treats the two units' own structural invariant as an obstacle to route around rather than a
+  correctly-firing signal. It is the shape `D-12`'s ruling already declined one round earlier for a sibling
+  collision (reaching from one unit's fix into a *different*, already-accepted unit's frozen mechanism) and
+  the same shape `docs/04`'s antipattern #10 names directly: the reviewer's own verification mechanism is not
+  exempt from being trusted when it goes red for a real reason. It would also leave the underlying inconsistency
+  (three surface forms of one fact admitted, one refused) live in the product, merely un-instrumented.
+- **(4)** (defer to wiring the NLI entailment specialist, D-12's option (b), and leave the asymmetry as a named
+  residual) does not have a dated remediation — D-12 already records that path as "queued behind operator input
+  regardless of how [it] rules... not actionable this arc." Leaving two already-accepted, mutant-proven,
+  currently-frozen gates red against an undated dependency is not the "named remediation" `docs/03` §5 requires
+  of a red gate when a bounded, actionable, same-round fix (extending `SBL-1`'s own already-ruled-correct
+  distinction to its sibling function) is available now. `ADDENDUM` §4's logic — an actionable fix outranks a
+  lower-priority or blocked one — extends to this choice even though both candidates here address the same
+  finding: the bounded one goes first.
+
+**Binds:** **Reviewer lane** — extend `SBL-1`'s baseline/reference-condition-vs-exceptional-condition
+discriminator into `dropsFrontedAdjunct` (or refactor both call sites onto one shared discriminator — reviewer's
+implementation choice, no arm below may name the function), gate-first: new arms (own unit or an amendment to
+`gates/grounding-scope-baseline`, reviewer's call, same "new unit vs. amend" judgment already used for `SUP-2`)
+covering the SAME two differentials `G-SBL-a`/`-b` already established — baseline-qualifier admits vs.
+exceptional-qualifier refuses — but instantiated at the fronted+comma site, with fresh fixture rows (not
+byte-identical to any frozen row in `gates/grounding-frame-position`/`-punctuation`) and a control arm
+confirming the canonical exceptional-condition fronted-with-comma refusals still hold. No acceptance without a
+recorded mutant making the new discriminator fail (`docs/03` §3). Until this lands, `b1T_trailing_shipped`,
+`b1N`, and `c5` stay **honestly RED, named, in the frozen units exactly as they are today** — that is the
+disclosed, in-progress remediation state this ruling directs, not a defect to paper over. `gates/grounding-
+scope-baseline` (`G-SBL`) is **not** reopened or unaccepted by this ruling; its own three arms are satisfied
+and this is additive scope on top of it, not a reversal. `gates/grounding-frame-position` and `gates/
+grounding-frame-punctuation`'s frozen tables are **not** edited by this ruling — only their own already-
+accepted `assertPairsAgree`/census checks are expected to go green again once the fronted-site discriminator
+lands, with no change to any pinned row's reasoning. `24CONF-P15`'s open structural question (should the
+`gates/grounding-*` family join `just tripwire`'s deterministic subset, or gain a standing cross-unit re-run
+rule) is unaffected by this ruling and stays open on its own terms — this ruling resolves the one live
+instance, not the seam-visibility gap that let it recur twice. `24GROUND-P36` is not closed or reasoned about
+by this ruling — whether the live 9/9 grounding failure now clears is a fact for the prover/reviewer to
+re-measure once the fronted-site fix lands, not asserted here.
+
+**Delegated; reopens at operator word.**
+
 ### D-13 — post-`SUP-2` residual: is `24GROUND-P36`'s live refusal now a correct fail-safe, or does it still need fix (b)? — RULED 2026-09-21 (delegated)
 
 **Verdict: RULE — option (2), NOT the proposer's recommendation.** `24GROUND-P36`'s post-`SUP-2` residual

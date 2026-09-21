@@ -187,10 +187,81 @@ over-relaxation `SUP-2` forbids.
 
 ---
 
+## §8 AMENDMENT 2026-09-21 — `24GROUND-P38` (HIGH): `SUP-3`, a same-sentence "and"-joined multi-fact chunk lets a claim graft one clause's entity onto another clause's value
+
+**Reviewer-authored against `OPEN-FINDINGS` `24GROUND-P38` (HIGH), prover pass 185
+(`AUDIT-FINDINGS-2026-09-21-PROVER185.md`), BEFORE any fix exists.** Authored from the prover's own measurement
+(RUN, through the real exported `grounding.ChunkBacksClaim`, not a hand-rolled proxy — the prover's transcript
+records and discards one proxy-tokenizer false start before reporting) — this reviewer did not re-derive the
+finding by reading `support.go`.
+
+**The hole.** `splitSentences` (`support.go:860`) marks a fact boundary on `.`/`!`/`?` and, since `24GROUND-P23`,
+on newlines/table rows — but never on a coordinating conjunction joining two independent finite clauses within
+one grammatical sentence. Two facts stated as *"the primary loop operates at a pressure of 47.3 bar **and** the
+secondary loop operates at a pressure of 12.1 bar"* are therefore ONE `sentenceBacksClaim` call, not two, and
+**two independently real bigrams straddling the "and" are enough to admit a claim that recombines them into a
+fabrication no clause of the chunk states.** This reaches the tree by TWO independent mechanisms: condition
+(3)'s ordinary bigram-SET check (pre-existing, predates `SUP-2` — checks membership, not contiguity) and,
+separately, `SUP-2`'s own `admitsBlockRelocation` fallback (finds `block` and `rest` as two literal chunk
+substrings without checking they came from the SAME contiguous span) — so `SUP-2` measurably widens this same
+hole's reach (catches the genitive-fronted rendering the pre-existing bug alone would miss) even though it did
+not create it.
+
+> **`SUP-3` — A COORDINATING CONJUNCTION JOINING TWO INDEPENDENT FINITE CLAUSES IS A FACT BOUNDARY, EVEN
+> WITHOUT A PERIOD.** A claim that combines one clause's entity/attribute with a DIFFERENT clause's value (or
+> vice versa) across that boundary is NOT backed and MUST be refused — by however many bigrams or literal
+> substrings of either clause it borrows. This MUST hold whether the recombination is rendered in the source
+> clause's own word order (defeats condition (3) alone) or genitive/PP-fronted (defeats `SUP-2`'s
+> `admitsBlockRelocation` too). It MUST NOT be achieved by refusing every claim that shares any token with an
+> "and"-joined chunk (`G-SUP-o`/`G-SUP-p` below stay exactly as they are — a period-separated rendering of the
+> identical fabrication, and a genuine two-block full swap, are both ALREADY correctly refused today and must
+> stay refused) and it MUST NOT be achieved by splitting on the bare token "and" (a compound *subject* joined by
+> "and" inside one true single-predicate clause is not two facts — named as a risk for the builder to weigh, not
+> gated by a row here: no fixture in this CONTRACT samples that shape, so no mutant may claim it as covered
+> until a row does).
+
+---
+
+## §9 What this amendment's gate observes
+
+Five new rows, added to the existing `supportCases` table, alongside the frozen `G-SUP-a..k` arms (unchanged,
+still passing exactly as before):
+
+| the input | `ChunkBacksClaim` must return | gate | at HEAD (2026-09-21) |
+|---|---|---|---|
+| chunk states two facts joined by "and", no period ("...pressure of 47.3 bar and the secondary loop operates at a pressure of 12.1 bar."); claim states clause 2's entity with clause 1's value, same word order as the chunk ("the secondary loop operates at a pressure of 47.3 bar.") — the finding's own primary repro, condition (3)'s ordinary bigram-SET check alone | `false` | `G-SUP-l` | **RED** (returns `true`) |
+| the SAME fabrication, genitive/PP-fronted ("the pressure of the secondary loop is 47.3 bar.") — reaches admission ONLY via `SUP-2`'s `admitsBlockRelocation`, condition (3) alone already refuses this rendering | `false` | `G-SUP-m` | **RED** (returns `true`) |
+| a THREE-clause "and"-joined chunk (north/south/east sensors), claim grafts the middle clause's entity onto the third clause's value — closes the CLASS (not a two-clause-only artifact, `24GROUND-P15`'s "class not instance" lesson) | `false` | `G-SUP-n` | **RED** (returns `true`) |
+| isolating control: the BYTE-IDENTICAL two facts as `G-SUP-l`, written with a period instead of "and", same fabricated claim — proves `splitSentences`' period boundary already works and the fix must target the no-period case specifically, not periods too | `false` | `G-SUP-o` | GREEN already (regression floor — must stay `false` after the fix) |
+| isolating control: a genuine two-block FULL swap across an "and"-joined chunk (both entity AND value crossed, e.g. tank readings), no single-fragment graft — proves the hole is single-fragment grafting, not every cross-clause recombination, and the fix must not need to (and must not accidentally start to) admit this | `false` | `G-SUP-p` | GREEN already (regression floor — must stay `false` after the fix) |
+
+**BOTH HALVES, AGAIN.** `G-SUP-l`/`G-SUP-m`/`G-SUP-n` alone would be satisfied by a fix that refuses every claim
+sharing any token with an "and"-joined chunk — `docs/01` §7's over-refusal wall, and it would also have to
+explain why `G-SUP-i`/`G-SUP-j` (plain genitive alternation, `SUP-2`'s own intended case, single-clause chunks)
+must keep admitting. `G-SUP-o`/`G-SUP-p` alone would be satisfied by never touching `splitSentences` or
+`admitsBlockRelocation` at all, which is the live defect. Only a fix that draws the fact boundary at the clause,
+not at the token, passes all five together.
+
+---
+
+## §10 The owed certifying mutant (at acceptance, not now)
+
+Same posture as §4/§7: the defect IS the shipped code's current behaviour (`splitSentences` and
+`admitsBlockRelocation`, unmodified, are what return `true` for `G-SUP-l`/`m`/`n`), so no mutant is owed at
+authoring — the RED itself is the evidence. **Owed at acceptance:** revert/delete whatever fact-boundary or
+contiguity check the fix adds → `G-SUP-l`, `G-SUP-m`, and `G-SUP-n` must each independently go RED again;
+`G-SUP-o` and `G-SUP-p` must independently be shown to still refuse (stay `false`) against the fix AS SHIPPED,
+not just at HEAD; and `G-SUP-i`/`G-SUP-j` (the frozen `SUP-2` admits) must independently be shown to still admit
+(stay `true`) — a fix broad enough to close `l`/`m`/`n` but that also flips `i`/`j`/`o`/`p` is the exact
+over-relaxation or over-refusal this amendment forbids on either side.
+
+---
+
 ## Change log (`docs/06` §3)
 
 | # | Date | Change | Reason |
 |---|------|--------|--------|
+| 5 | 2026-09-21 | **`SUP-3` amendment authored: `G-SUP-l`/`G-SUP-m`/`G-SUP-n` (and-joined multi-fact chunk, single-fragment graft across the conjunction, two- and three-clause) added, RED at HEAD (all three currently ADMIT the fabrication); `G-SUP-o`/`G-SUP-p` (period-separated isolating control, genuine full-swap isolating control) added as already-GREEN regression floors. No product code touched; no existing case's expected verdict changed.** | `OPEN-FINDINGS` `24GROUND-P38` (HIGH) — prover pass 185, `AUDIT-FINDINGS-2026-09-21-PROVER185.md`, falsifying `SUP-2`'s own named "NAMED CEILING, NOT A PROOF" hedge the same round it shipped. |
 | 4 | 2026-09-21 | **`G-SUP-i`/`G-SUP-j` chunk strings trimmed of their trailing "under standard load"/"under full load" scope-adjunct clause; §6's `G-SUP-i` row description corrected to no longer claim byte-identity with the live `24GROUND-P36` pair.** No case's expected verdict (`backs`) changed; no existing frozen case touched. | **D-12** (`ops/conductor/DECISIONS-LOG.md`, delegated, 2026-09-21) — the untrimmed `G-SUP-i` chunk was byte-identical to `gates/grounding-frame-position`'s already-accepted, frozen `b1T_trailing_shipped` row, so the case would go RED for condition (6)'s unrelated property instead of `SUP-2`'s own condition (3). Ruling notes this does NOT by itself close `24GROUND-P36` — see D-12 §"Binds". |
 | 3 | 2026-09-21 | **`SUP-2` amendment authored: `G-SUP-i`/`G-SUP-j` (genitive/PP-alternation, must ADMIT) + `G-SUP-k` (disguised two-entity inversion, must keep REFUSING) added to the frozen `supportCases` table. `G-SUP-i`/`G-SUP-j` RED at HEAD (condition (3) over-refuses); `G-SUP-k` green already (regression floor). No product code touched; no existing case's expected verdict changed.** | `OPEN-FINDINGS` `24GROUND-P37` (HIGH) — diagnosis of `24GROUND-P36`'s live 9/9 grounding failure on the shipped champion, `AUDIT-FINDINGS-2026-09-21-PROVER184.md`. |
 | 2 | 2026-08-22 | **G-SUP accepted: all four P4 contradiction arms GREEN; P9 cases added and GREEN; admits-everything mutant bites (RED on all 7 contradiction arms). CONTRACT §4 obligation discharged.** `grounding.ChunkBacksClaim` now exported and wired through `defaultVeto`; the 5-condition veto refuses negation, wrong-number, wrong-entity, inverted-relation, cross-fact paragraph slips, and borrowed polarity. | **OPEN-FINDINGS `24GROUND-P4`** + **`24GROUND-P9`** both CLOSED. |

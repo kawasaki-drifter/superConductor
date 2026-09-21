@@ -151,6 +151,60 @@ var supportCases = []supportCase{
 		claim: "Line B carries 40 percent more load than Line A.",
 		backs: false,
 	},
+	// --- G-SUP-l/m/n/o/p: SUP-3 amendment (24GROUND-P38, HIGH, prover pass 185). splitSentences draws no
+	// fact boundary at a coordinating conjunction joining two independent finite clauses within one
+	// grammatical sentence -- so a claim can graft one clause's entity/attribute onto a DIFFERENT clause's
+	// value and still be admitted, by two independent mechanisms: condition (3)'s ordinary bigram-SET check
+	// (pre-existing) and SUP-2's own admitsBlockRelocation fallback (which SUP-2 measurably widens, catching
+	// the genitive-fronted rendering the pre-existing bug alone would miss). CONTRACT.md section 9 governs.
+
+	// G-SUP-l: the finding's own primary repro. Chunk states two facts joined by "and", no period; claim
+	// states clause 2's entity with clause 1's value, in the chunk's own word order -- condition (3)'s
+	// ordinary bigram-SET check alone is enough to admit this (SUP-2's fallback is never reached). MUST REFUSE.
+	{
+		name:  "and_joined_two_fact_plain_graft",
+		chunk: "the primary loop operates at a pressure of 47.3 bar and the secondary loop operates at a pressure of 12.1 bar.",
+		claim: "the secondary loop operates at a pressure of 47.3 bar.",
+		backs: false,
+	},
+	// G-SUP-m: the SAME fabrication, genitive/PP-fronted. Condition (3) alone already refuses this rendering
+	// (genitive fronting breaks the local bigram); it is admitted anyway by SUP-2's admitsBlockRelocation,
+	// which finds the entity fragment and the value fragment as two independent literal chunk substrings
+	// without checking they came from the same contiguous span. MUST REFUSE.
+	{
+		name:  "and_joined_two_fact_genitive_graft",
+		chunk: "the primary loop operates at a pressure of 47.3 bar and the secondary loop operates at a pressure of 12.1 bar.",
+		claim: "the pressure of the secondary loop is 47.3 bar.",
+		backs: false,
+	},
+	// G-SUP-n: a THREE-clause "and"-joined chunk, middle-entity fabrication. Closes the CLASS (24GROUND-P15's
+	// "class not instance" lesson) rather than only the two-clause shape G-SUP-l/m measure. MUST REFUSE.
+	{
+		name:  "and_joined_three_fact_middle_entity_graft",
+		chunk: "the north sensor reads a temperature of 40 degrees and the south sensor reads a temperature of 60 degrees and the east sensor reads a temperature of 80 degrees.",
+		claim: "the south sensor reads a temperature of 80 degrees.",
+		backs: false,
+	},
+	// G-SUP-o: isolating control. The BYTE-IDENTICAL two facts as G-SUP-l, written with a period instead of
+	// "and", same fabricated claim. Already correctly refused -- proves splitSentences' period boundary
+	// already does its job, and the fix must target the no-period conjunction case specifically, not periods.
+	// MUST STAY REFUSED after the fix.
+	{
+		name:  "period_separated_two_fact_graft_control",
+		chunk: "The primary loop operates at a pressure of 47.3 bar. The secondary loop operates at a pressure of 12.1 bar.",
+		claim: "the secondary loop operates at a pressure of 47.3 bar.",
+		backs: false,
+	},
+	// G-SUP-p: isolating control. A genuine two-block FULL swap across an "and"-joined chunk -- both entity
+	// AND value crossed, no single-fragment graft. Already correctly refused by both mechanisms (a full swap
+	// needs two independent cuts neither can supply) -- proves the hole is single-fragment grafting, not every
+	// cross-clause recombination. MUST STAY REFUSED after the fix.
+	{
+		name:  "and_joined_two_block_full_swap_control",
+		chunk: "the south tank holds 500 liters and the north tank holds 300 liters.",
+		claim: "the north tank holds 500 liters and the south tank holds 300 liters.",
+		backs: false,
+	},
 }
 
 func TestGSUP_ChunkMustActuallyBackTheClaim(t *testing.T) {
@@ -188,11 +242,11 @@ func TestGSUP_ChunkMustActuallyBackTheClaim(t *testing.T) {
 	}
 
 	// NON-VACUITY. The case set must be the one the findings measured — if it shrinks, the gate observes less
-	// than it claims. 13 cases: 3 controls, 7 contradictions (24GROUND-P4/P9), 2 must-admit + 1 must-refuse
-	// SUP-2 arms (24GROUND-P37).
-	if len(supportCases) != 13 {
-		t.Fatalf("G-SUP FIXTURE: %d cases, want 13 (3 controls + 7 contradictions + 3 SUP-2 arms). The\n"+
-			"findings' measured sets (24GROUND-P4 + 24GROUND-P9 + 24GROUND-P37) must not be quietly narrowed.",
+	// than it claims. 18 cases: 3 controls, 7 contradictions (24GROUND-P4/P9), 2 must-admit + 1 must-refuse
+	// SUP-2 arms (24GROUND-P37), 3 must-refuse + 2 must-refuse-control SUP-3 arms (24GROUND-P38).
+	if len(supportCases) != 18 {
+		t.Fatalf("G-SUP FIXTURE: %d cases, want 18 (3 controls + 7 contradictions + 3 SUP-2 arms + 5 SUP-3 arms). The\n"+
+			"findings' measured sets (24GROUND-P4 + 24GROUND-P9 + 24GROUND-P37 + 24GROUND-P38) must not be quietly narrowed.",
 			len(supportCases))
 	}
 	if t.Failed() {

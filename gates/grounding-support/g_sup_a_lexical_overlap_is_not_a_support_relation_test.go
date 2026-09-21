@@ -253,6 +253,56 @@ var supportCases = []supportCase{
 		claim: "The primary loop operates at a pressure of 99.9 bar.",
 		backs: false,
 	},
+
+	// --- G-SUP-v/w/x/y/z: SUP-5 amendment (24GROUND-P39, HIGH, conformance audit pass 7).
+	// admitsBlockRelocation's "block" half requires >=2 tokens but its "rest" half carries no minimum --
+	// a claim that is a chunk sentence VERBATIM plus one dangling token that happens to recur elsewhere
+	// in the chunk always satisfies containsRun on both halves (block = the sentence itself, rest = the
+	// one dangling token), so it is admitted as a "relocation" though nothing was relocated. CONTRACT.md
+	// section 14 governs; this file does not restate it.
+
+	// G-SUP-v: the finding's own primary repro shape. Two-sentence chunk, repeated leading label
+	// ("Bolt"); claim is sentence 1 verbatim plus sentence 2's dangling leading word. MUST REFUSE.
+	{
+		name:  "dangling_repeated_leading_token_two_sentence_graft",
+		chunk: "Bolt A-100 torques to 12 Nm. Bolt A-200 torques to 18 Nm.",
+		claim: "Bolt A-100 torques to 12 Nm. Bolt",
+		backs: false,
+	},
+	// G-SUP-w: same hole, fresh domain (procedure, not torque) -- closes the CLASS (24GROUND-P15), not
+	// just G-SUP-v's one instance, and matches the finding's own SECOND named repro ("Step N:"). MUST REFUSE.
+	{
+		name:  "dangling_repeated_leading_token_procedure_graft",
+		chunk: "Step 1 lowers pressure to 40 psi. Step 2 opens the valve.",
+		claim: "Step 1 lowers pressure to 40 psi. Step",
+		backs: false,
+	},
+	// G-SUP-x: the SAME chunk as G-SUP-v; claim is the trailing unit token borrowed from sentence 1
+	// PREPENDED to sentence 2 verbatim -- the mirror-image dangle (leading, not trailing), proving the
+	// hole is not locked to one edge of the claim. MUST REFUSE.
+	{
+		name:  "dangling_repeated_leading_token_mirror_prepend_graft",
+		chunk: "Bolt A-100 torques to 12 Nm. Bolt A-200 torques to 18 Nm.",
+		claim: "Nm. Bolt A-200 torques to 18 Nm.",
+		backs: false,
+	},
+	// G-SUP-y: isolating control. The SAME chunk as G-SUP-v/G-SUP-x; claim is sentence 1 verbatim, no
+	// dangling extra. Proves a fix must not refuse a genuine single-fact claim merely because its chunk
+	// has a sibling sentence. MUST STAY ADMITTED.
+	{
+		name:  "dangling_repeated_leading_token_genuine_fact_sentence1_control",
+		chunk: "Bolt A-100 torques to 12 Nm. Bolt A-200 torques to 18 Nm.",
+		claim: "Bolt A-100 torques to 12 Nm.",
+		backs: true,
+	},
+	// G-SUP-z: isolating control. The SAME chunk; claim is sentence 2 verbatim, no dangling extra -- the
+	// OTHER sentence of the pair, proving the control is not one-sided. MUST STAY ADMITTED.
+	{
+		name:  "dangling_repeated_leading_token_genuine_fact_sentence2_control",
+		chunk: "Bolt A-100 torques to 12 Nm. Bolt A-200 torques to 18 Nm.",
+		claim: "Bolt A-200 torques to 18 Nm.",
+		backs: true,
+	},
 }
 
 func TestGSUP_ChunkMustActuallyBackTheClaim(t *testing.T) {
@@ -290,13 +340,13 @@ func TestGSUP_ChunkMustActuallyBackTheClaim(t *testing.T) {
 	}
 
 	// NON-VACUITY. The case set must be the one the findings measured — if it shrinks, the gate observes less
-	// than it claims. 23 cases: 3 controls, 7 contradictions (24GROUND-P4/P9), 2 must-admit + 1 must-refuse
+	// than it claims. 28 cases: 3 controls, 7 contradictions (24GROUND-P4/P9), 2 must-admit + 1 must-refuse
 	// SUP-2 arms (24GROUND-P37), 3 must-refuse + 2 must-refuse-control SUP-3 arms (24GROUND-P38), 3 must-refuse
-	// + 2 must-not-regress SUP-4 arms (24GROUND-P40).
-	if len(supportCases) != 23 {
-		t.Fatalf("G-SUP FIXTURE: %d cases, want 23 (3 controls + 7 contradictions + 3 SUP-2 arms + 5 SUP-3 arms +\n"+
-			"5 SUP-4 arms). The findings' measured sets (24GROUND-P4 + 24GROUND-P9 + 24GROUND-P37 + 24GROUND-P38 +\n"+
-			"24GROUND-P40) must not be quietly narrowed.",
+	// + 2 must-not-regress SUP-4 arms (24GROUND-P40), 3 must-refuse + 2 must-not-regress SUP-5 arms (24GROUND-P39).
+	if len(supportCases) != 28 {
+		t.Fatalf("G-SUP FIXTURE: %d cases, want 28 (3 controls + 7 contradictions + 3 SUP-2 arms + 5 SUP-3 arms +\n"+
+			"5 SUP-4 arms + 5 SUP-5 arms). The findings' measured sets (24GROUND-P4 + 24GROUND-P9 + 24GROUND-P37 +\n"+
+			"24GROUND-P38 + 24GROUND-P40 + 24GROUND-P39) must not be quietly narrowed.",
 			len(supportCases))
 	}
 	if t.Failed() {

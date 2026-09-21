@@ -329,10 +329,95 @@ either side.
 
 ---
 
+## §14 AMENDMENT 2026-09-21 — `24GROUND-P39` (HIGH): `SUP-5`, `admitsBlockRelocation` admits a claim that is the chunk sentence plus one dangling repeated token
+
+**Reviewer-authored against `OPEN-FINDINGS` `24GROUND-P39` (HIGH), filed by conformance audit pass 7
+(`AUDIT-CONFORM-2026-09-21B.md`), BEFORE any fix exists.** The finding's own text names two corpus repros
+("Bolt B-449… Bolt B-450…", "Step N:" in a four-step procedure) and cites `TestP17Cost_WhatBoundingByTheClaim…`
+as already RED at HEAD (65 unexplained REFUSED→ADMITTED spans) — re-run here (`go test ./api/grounding/...
+-run TestP17Cost -v`), independently reproducing the same failure and the same two corpus shapes in the
+output. This amendment does not stop at re-running the existing probe: **the mechanism was traced to its
+source this pass, by execution, and the finding's own "paragraph/sentence boundary" framing is corrected as
+part of authoring it** — see the note below the rule.
+
+**The hole, MEASURED not read.** `admitsBlockRelocation` (support.go:3189) accepts a claim as a valid
+"relocation" of the chunk whenever the claim can be cut into a `block` (>=2 tokens) and a `rest`, with BOTH
+independently found as a literal contiguous run somewhere in the chunk's own tokens. `rest` carries NO minimum
+length — `containsRun` accepts a single-token `rest` on the same footing as a genuine multi-token remainder.
+A claim built as "the WHOLE chunk sentence, plus one extra token that happens to recur elsewhere in that same
+sentence" always satisfies this: `block` = the sentence's own tokens verbatim (trivially a contiguous run of
+itself), `rest` = the one dangling extra token (trivially found, since it recurs). Ordinary technical writing
+is dense with recurring single tokens — a repeated leading label ("Bolt", "Step", "Valve"), a repeated unit
+("Nm", "psi") — so this is not a corner case, it is the common shape of an enumerated or itemised corpus
+passage, exactly what `TestP17Cost`'s 65 unexplained spans are.
+
+**CORRECTING THE FINDING'S OWN FRAME, MEASURED THIS PASS.** `24GROUND-P39` frames this as a "paragraph/
+sentence boundary" defect — plausible from the corpus repro alone, where the dangling token happens to be the
+next SENTENCE's leading word. Measured directly against the exported `ChunkBacksClaim` (not the P17 probe,
+which only varies corpus text): the SAME admission fires with **no sentence boundary anywhere in the input** —
+`"Bolt A-100 torques to 12 Nm and bolt A-200 torques to 18 Nm."` (one sentence, an "and"-joined chunk already
+inside `SUP-3`/`SUP-4`'s own domain) against the claim `"Bolt A-100 torques to 12 Nm and bolt"` also ADMITS
+(`G-SUP-x`... see §15; this exact pair was run, not reasoned, before this line was written). The true axis is
+`admitsBlockRelocation`'s own asymmetric length bound, not `splitSentences`/paragraph pooling — `SUP-3`/`SUP-4`
+narrowed WHERE facts get compared; this narrows WHAT COUNTS AS A RELOCATION once two facts are being compared.
+Recorded here rather than silently building a sentence-boundary-shaped fix that would leave the and-clause
+variant open.
+
+> **`SUP-5` — A DANGLING SINGLE TOKEN MUST NOT SATISFY `admitsBlockRelocation`'S "REST" HALF.** Both the
+> excised block AND the remaining material must independently be a genuine multi-token span the chunk actually
+> states contiguously. A claim that differs from some chunk fact by nothing but one extra token — the fact's
+> own leading word, a recurring unit or label — repeated from elsewhere in the chunk MUST be refused, not
+> treated as a valid two-block relocation. This MUST NOT be achieved by requiring BOTH sides so long that a
+> genuine single-attribute relocation (`SUP-2`, `G-SUP-i`/`G-SUP-j`, already-accepted, unchanged by this
+> amendment) stops being recognised — those pairs' own `rest` already spans most of the claim, not one token,
+> so the same bound that closes this hole must not need to touch them.
+
+---
+
+## §15 What this amendment's gate observes
+
+Five new rows, added to the existing `supportCases` table, alongside the frozen `G-SUP-a..u` arms (unchanged,
+still passing exactly as before). All five rows below were run through the real exported
+`grounding.ChunkBacksClaim` before this section was written — none are reasoned from the source, all are
+MEASURED (`api/grounding` scratch probes, run, deleted, `git status --short` confirmed no trace).
+
+| the input | `ChunkBacksClaim` must return | gate | at HEAD (2026-09-21) |
+|---|---|---|---|
+| two-sentence chunk, repeated leading label ("Bolt"); claim is sentence 1 verbatim plus the next sentence's dangling leading word — the finding's own primary repro shape | `false` | `G-SUP-v` | **RED** (returns `true`) |
+| two-sentence chunk, repeated leading label ("Step"), fresh domain (procedure, not torque) — closes the CLASS (24GROUND-P15), not just `G-SUP-v`'s one instance, and matches the finding's own SECOND named repro | `false` | `G-SUP-w` | **RED** (returns `true`) |
+| the SAME chunk as `G-SUP-v`; claim is the trailing unit token borrowed from sentence 1 PREPENDED to sentence 2 verbatim — the mirror-image dangle (leading, not trailing), proving the hole is not locked to one edge | `false` | `G-SUP-x` | **RED** (returns `true`) |
+| isolating control: the SAME chunk as `G-SUP-v`/`G-SUP-x`; claim is sentence 1 verbatim, no dangling extra — proves the fix must not refuse a genuine single-fact claim merely because its chunk has a sibling sentence | `true` | `G-SUP-y` | GREEN already (regression floor — must stay `true` after the fix) |
+| isolating control: the SAME chunk; claim is sentence 2 verbatim, no dangling extra — the OTHER sentence of the pair, proving the control is not one-sided | `true` | `G-SUP-z` | GREEN already (regression floor — must stay `true` after the fix) |
+
+**BOTH HALVES, AGAIN.** `G-SUP-v`/`w`/`x` alone would be satisfied by refusing every claim against any chunk
+with more than one sentence — `G-SUP-y`/`z` forbid that (a real fact stated by either sentence of a two-fact
+chunk must still ground, `docs/01` §7's over-refusal wall). `G-SUP-y`/`z` alone would be satisfied by never
+touching `admitsBlockRelocation` at all, which is the live defect. Only a fix that requires the REMAINING
+material — not just the excised block — to be a genuine multi-token span passes all five together, and
+`G-SUP-a..u` (`SUP-1`/`SUP-2`/`SUP-3`/`SUP-4`, unchanged) must independently keep their required verdicts,
+since a fix broad enough to close `v`/`w`/`x` but that also disturbs `G-SUP-i`/`G-SUP-j`'s genuine single-
+attribute relocation is not this amendment's fix either.
+
+---
+
+## §16 The owed certifying mutant (at acceptance, not now)
+
+Same posture as §4/§7/§10/§13: the defect IS the shipped code's current behaviour (`admitsBlockRelocation`'s
+unbounded `rest`, unmodified, is what returns `true` for `G-SUP-v`/`w`/`x`), so no mutant is owed at authoring
+— the RED itself is the evidence. **Owed at acceptance:** revert/delete whatever minimum the fix imposes on
+`rest` (or however the fix is shaped) → `G-SUP-v`, `G-SUP-w`, and `G-SUP-x` must each independently go RED
+again; `G-SUP-y` and `G-SUP-z` must independently be shown to still admit (stay `true`) against the fix AS
+SHIPPED, not just at HEAD; and `G-SUP-i`/`G-SUP-j` (the frozen `SUP-2` genuine-relocation admits) must
+independently be shown to still admit — a fix broad enough to close `v`/`w`/`x` but that also flips `y`/`z` or
+`i`/`j` is the exact over-relaxation or over-refusal this amendment forbids on either side.
+
+---
+
 ## Change log (`docs/06` §3)
 
 | # | Date | Change | Reason |
 |---|------|--------|--------|
+| 7 | 2026-09-21 | **`SUP-5` amendment authored: `G-SUP-v`/`G-SUP-w`/`G-SUP-x` (`admitsBlockRelocation`'s unbounded single-token `rest` admits a claim that is a chunk sentence plus one dangling repeated token — two-sentence corpus shape, fresh domain, mirror-image dangle) added, RED at HEAD (all three currently ADMIT the fabrication); `G-SUP-y`/`G-SUP-z` (each sentence's own genuine fact, no dangling extra) added as already-GREEN regression floors. Corrects the finding's own "paragraph/sentence boundary" framing: measured to reproduce with no sentence boundary at all (an "and"-joined single-clause variant), so the true axis is `admitsBlockRelocation`'s asymmetric length bound, not sentence pooling. No product code touched; no existing case's expected verdict changed; `G-SUP-a..u` re-verified unmoved.** | `OPEN-FINDINGS` `24GROUND-P39` (HIGH) — conformance audit pass 7, `AUDIT-CONFORM-2026-09-21B.md`, self-disclosed twice (`REPORT-24CONF-P16-builder.md`, `REVIEW-r180`) and routed by neither lane until now. |
 | 6 | 2026-09-21 | **`SUP-4` amendment authored: `G-SUP-q`/`G-SUP-r`/`G-SUP-s` (quantity-less and-joined clause pooling the other clauses' quantities, leading/medial/trailing position, three fresh domains) added, RED at HEAD (all three currently ADMIT the fabrication); `G-SUP-t`/`G-SUP-u` (genuine fact through the same hedge-clause chunk; wrong-number claim against a single-quantity-plus-hedge chunk) added as already-GREEN regression floors. No product code touched; no existing case's expected verdict changed; `G-SUP-l..p` (`SUP-3`) re-verified unmoved.** | `OPEN-FINDINGS` `24GROUND-P40` (HIGH) — prover pass 187, `AUDIT-FINDINGS-2026-09-21-PROVER187.md`, falsifying `SUP-3`'s own "a mis-split only ever REFUSES more, never ADMITS" hedge the same round it shipped. |
 | 5 | 2026-09-21 | **`SUP-3` amendment authored: `G-SUP-l`/`G-SUP-m`/`G-SUP-n` (and-joined multi-fact chunk, single-fragment graft across the conjunction, two- and three-clause) added, RED at HEAD (all three currently ADMIT the fabrication); `G-SUP-o`/`G-SUP-p` (period-separated isolating control, genuine full-swap isolating control) added as already-GREEN regression floors. No product code touched; no existing case's expected verdict changed.** | `OPEN-FINDINGS` `24GROUND-P38` (HIGH) — prover pass 185, `AUDIT-FINDINGS-2026-09-21-PROVER185.md`, falsifying `SUP-2`'s own named "NAMED CEILING, NOT A PROOF" hedge the same round it shipped. |
 | 4 | 2026-09-21 | **`G-SUP-i`/`G-SUP-j` chunk strings trimmed of their trailing "under standard load"/"under full load" scope-adjunct clause; §6's `G-SUP-i` row description corrected to no longer claim byte-identity with the live `24GROUND-P36` pair.** No case's expected verdict (`backs`) changed; no existing frozen case touched. | **D-12** (`ops/conductor/DECISIONS-LOG.md`, delegated, 2026-09-21) — the untrimmed `G-SUP-i` chunk was byte-identical to `gates/grounding-frame-position`'s already-accepted, frozen `b1T_trailing_shipped` row, so the case would go RED for condition (6)'s unrelated property instead of `SUP-2`'s own condition (3). Ruling notes this does NOT by itself close `24GROUND-P36` — see D-12 §"Binds". |

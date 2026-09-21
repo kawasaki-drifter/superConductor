@@ -99,3 +99,73 @@ files a P-regression, it comes back to you as a finding.
   fixture/assertion is still correct and something else regressed, is not diagnosed here — it is a
   `gates/` authoring question, not builder's to decide or fix. Not on L5.7's critical path (Ask's laundering
   behaviour is unchanged by P12/P3). Flagging for the reviewer/an audit pass to pick up and file properly.
+
+---
+
+## ROUND 2 — CANVAS FIDELITY (operator LIVE read, 2026-09-21 evening): L5.7 NOT ACCEPTED
+
+The operator looked at the deployed shell (`336853a31`) against the locked canvas and found it
+**under-featured — "the demo surfaces were more featured, stuff like Worth a Look."** Verified against the
+Swift: round 1 shipped the SKELETON of the canvas (rail, strip, surfaces, kind-driven Ask, hold-to-confirm,
+tokens, fonts — all real and kept), not the canvas. Two of the gaps are UNMET SPEC PROPERTIES whose data is
+already on the wire; the rest is canvas content with data available. **The canvas is not a mood board. It is
+the checklist. Every line below is a checkbox; the unit is done when every box is ticked or is explicitly
+a placeholder blocked on `H-L57-1`.**
+
+### A — unmet spec properties, data ALREADY on the wire (fix first)
+- [ ] **P6 — Worth a look panel.** `ApplianceClient.worthALook()` fetches `/v1/worthalook` and
+      `WorthALookRow` decodes it; **AskView never renders it.** Build the right-hand secondary panel per the
+      canvas: heading "Worth a look", the line "Passages that scored near the answer but were not cited.
+      Not an answer — a reading list.", one card per row (document · section + one line of why), structurally
+      distinct from citations (never merged), each opening its document in Library.
+- [ ] **P5 — stage progression.** `AskClient` receives typed `.stage(String)` events; **nothing draws them.**
+      Render the six stages live as they arrive — retrieved → drafted → attributed → adjudication → guard →
+      result — as the small mono strip above the result card, each lighting teal as it completes.
+
+### B — canvas content absent, data available now
+**Ask (Main.dc.html / Report.dc.html):**
+- [ ] Result header line: "Grounded in N passages · answered in N s" (N = citation count; time from the
+      request) and the envelope id in mono on the right.
+- [ ] Citation cards carry the PASSAGE EXCERPT: resolve each citation's chunk id against the `/v1/library`
+      rows (they carry `text`) and show the excerpt in muted type under "document · section"; the mono
+      metadata line: `chunk <id> · corpus <size> · ingested <date>` (size/date from library / H-L57-1 where
+      available, else omit the missing token — never invent).
+- [ ] Citation title as "document · §section" where the chunk carries a section, else document alone.
+- [ ] The three-class legend row under the result: MEASURED / UNGROUNDED / REFUSED chips with the caption
+      "The three classes you will see".
+- [ ] The Provenance note at the foot of the worth-a-look panel: "Every citation resolves to a chunk id
+      inside the sealed store. Nothing shown here was fetched from a network."
+- [ ] Report result (kind = report): the "N lines · M cited · K unknown · 0 unsourced" header, each line
+      with its citation chip on the right OR the amber mono `UNKNOWN` inline, the Sources list below —
+      exercised by the gate fixtures until `H-L57-2` lands.
+
+**Library (Library.dc.html):**
+- [ ] Totals row at top right: Documents · Sections · Passages, counted from `/v1/library`.
+- [ ] Filter input ("Filter by title, section or chunk id") with the "Showing N of M" caption.
+- [ ] Table columns per the canvas: Document · Category · Sections · Ingested · Provenance — `provenance` IS
+      on the wire today (`/v1/library` returns it); the attestation verdict text awaits `H-L57-1`, so show
+      provenance now and the verdict as a placeholder.
+- [ ] Keep the zeroize band exactly as built (hold-to-confirm, no dialog) — it is right.
+
+**System (System.dc.html):**
+- [ ] The FOUR cards row: Custody · Network · Tripwire · Build — build all four; Custody and Network show
+      the labelled placeholder until `H-L57-1`, Tripwire and Build are live now.
+- [ ] The Loadout TABLE (Role · Model · Origin · Lineage · Digest) — build the table; rows come from
+      `/v1/roster` which returns `[]` today (H-L57-1), so render the table with its header and an honest
+      "roster not yet exposed on the wire" row, NOT an empty area.
+- [ ] The Integrity panel (corpus digest · record checkpoint · mission generation · index custody ·
+      lineage census · undeclared objects) — wire what exists (tripwire status does), placeholder the rest.
+
+**Provision (Provision.dc.html):**
+- [ ] Three numbered step cards with their detail rows (loadout file/digest/models; corpus source/taken-in/
+      attestation/store) and the Go-dark band with its one-way copy and "Requires steps 1 and 2 attested"
+      — per-step attestation values await `H-L57-1`; the structure does not.
+
+### C — placeholders, correctly blocked on `H-L57-1` (keep labelled, do not invent)
+custody / network / mission / generator digest values; roster digest + lineage; library attestation
+verdicts; provision per-step attestation. The FRAMES for these must exist (see B); only the VALUES wait.
+
+### Acceptance for round 2
+Every A and B box ticked in your REPORT, each pointing at the Swift that renders it; `xcodebuild` Release
+green; verb gates green; `just tripwire` green. Then the operator redeploys and reads it against the canvas
+again. Report what you did NOT do and why — a ticked box you did not build is worse than an unticked one.

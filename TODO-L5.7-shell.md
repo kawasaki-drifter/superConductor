@@ -20,6 +20,21 @@ no existing field changes, no verb changes. The reviewer authors its red gate fi
 shape per `docs/07`); you green it. **This blocks P2, P7, P8, P9's data — do it before Step 2's screens
 that need it, not after.**
 
+### Step 1b — H-L57-2: Ask dispatch — one door on the wire (reviewer gates FIRST, then you)
+Today the ENDPOINT is the verb: `handleAsk`→`AssembleAnswer`, `handleReport`→`AssembleReport`,
+`handleCompute` apart; nothing dispatches, so `/v1/ask` can never return a report. The operator ruled Report
+is "an ability through Ask, not a surface" — so a plain-language ask must reach the right assembler on the
+BACKEND, never by client-side inference. Add a dispatcher in front of the three UNCHANGED verbs: classify
+the request as question / document / calculation, route to the existing assembler, stamp the chosen `kind`
+(and the dispatch decision) in the envelope so it is auditable, and DEFAULT CONSERVATIVELY TO ANSWER when
+unsure — a wrong "report" reading is visible to the operator via the result header and costs a rephrase;
+a fabricated kind would not be. By D-15's logic this is a SEPARATE additive unit, not L5.7 re-deciding a
+verb: no assembler changes, `/v1/report` and `/v1/compute` stay as they are. Gate properties (reviewer):
+a document-shaped fixture reaches `AssembleReport` and returns kind `report` with every line cited-or-
+UNKNOWN (L3.4's bait-it holds through the door); a calculation-shaped fixture returns `computed`; an
+ambiguous fixture returns `answer`; the chosen kind is stamped; the three direct endpoints are byte-for-
+byte unchanged. File it as an OPEN-FINDINGS row (`H-L57-2`, MED, on L5.7's critical path like H-L57-1).
+
 ### Step 2 — the SwiftUI shell (you; accepted LIVE by the operator)
 Replace the separate L5.1–L5.5 surfaces with ONE window per the design:
 - **Shell (P1):** a persistent ~240pt left rail listing Ask · Library · System · Provision · Recovery
@@ -28,17 +43,20 @@ Replace the separate L5.1–L5.5 surfaces with ONE window per the design:
 - **State (P2):** rail footer = Custody / Network / Mission; strip = serving address, generator + digest,
   corpus documents + sections, tripwire — all from the live Step-1 fields, re-read on change, never a
   cached copy.
-- **Ask (P3, P5, P6, P12):** ONE input with a verb selector — **Ask / Report / Compute** — all three POST
-  verbs (`docs/07` §Verbs) reachable from this surface; the shipped app exposed only Ask, so Report (the
-  flagship) and Compute have never been on the glass. Typed input; render the SSE stages live as they
-  arrive (retrieved → drafted → attributed → adjudication → guard → result); the badge BEFORE the answer
-  text from the result event's `class` — MEASURED / UNGROUNDED / REFUSED — never inferred client-side; a
-  refusal renders as a result (badge + reason), never an error view. **Report** renders the document
-  line-by-line: every line carries its citation chip OR a visible `UNKNOWN` marker — never a bare line; a
-  half-filled report is complete-and-honest, not an error. **Compute** renders the result with `computed`
-  provenance and the sandbox attestation, visibly distinct from a grounded answer. Citations: document ·
-  section, excerpt, chunk id; activating one opens that document in Library. Worth-a-look is a separate
-  secondary panel, never merged into citations.
+- **Ask (P3, P5, P6, P12):** ONE input, NO verb selector, NO mode — the operator asks in plain language
+  and the surface renders whatever `kind` the backend returns (answer · report · computation), never
+  inferring it client-side. Typed input; render the SSE stages live as they arrive (retrieved → drafted →
+  attributed → adjudication → guard → result). **Answer:** the badge BEFORE the text from the result's
+  `class` — MEASURED / UNGROUNDED / REFUSED; a refusal renders as a result (badge + reason), never an
+  error view. **Report:** line-by-line; every line carries its citation chip OR a visible `UNKNOWN`
+  marker — never a bare line; half-filled = complete-and-honest. **Computation:** `computed` provenance +
+  sandbox attestation, visibly not an answer. The result header names the kind the appliance chose
+  ("read as a request for a document") so a wrong reading is visible. Citations: document · section,
+  excerpt, chunk id; activating one opens that document in Library. Worth-a-look is a separate secondary
+  panel, never merged into citations. **Build the three renderers now, driven by `kind`.** The dispatcher
+  that lets a plain ask reach the report/compute assemblers is `H-L57-2` (Step 1b, backend, gated
+  separately) — until it lands, `/v1/ask` returns answers only and your renderers for the other two kinds
+  are exercised by the gate's fixtures, not by live asks.
 - **Library (P7):** the document table (title · category · sections · ingested · attestation), totals, a
   filter; zeroize as HOLD-TO-CONFIRM — ≥3s continuous press with a visible fill, NO dialog. The destruct
   itself is unchanged (`gates/zeroize-*`); you re-present the trigger only.

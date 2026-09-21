@@ -18,6 +18,7 @@
 # Build artifacts.
 /bin/
 /dist/
+/build/
 *.test
 *.out
 # scratch dir the G0.5 gate writes and removes
@@ -44,3 +45,4 @@ __pycache__/
 .DS_Store
 /provisioning/
 ops/conductor/logs/
+.conduct-run.sh

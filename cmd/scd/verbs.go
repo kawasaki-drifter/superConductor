@@ -28,6 +28,7 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"regexp"
 	"strings"
 	"time"
 
@@ -279,7 +280,64 @@ func (s *server) handleAsk(w http.ResponseWriter, r *http.Request) {
 			http.StatusBadRequest)
 		return
 	}
+	// H-L57-2 ("Ask is one door"): the ENDPOINT used to be the verb — this is the dispatch DECISION P12
+	// requires, routing an unambiguous document/calculation request to the assembler it actually asked for
+	// while leaving both direct doors (/v1/report, /v1/compute) and both assemblers completely untouched
+	// (gates/ask-dispatch/CONTRACT.md §0). classifyAskKind's own doc carries the conservative-default
+	// argument; the two branches below are additive routing, not new pipeline behaviour.
+	switch classifyAskKind(req.Question) {
+	case envelope.Report:
+		s.verbs.streamReport(w, r, req.Question, s.recordEnvelope)
+		return
+	case envelope.Computation:
+		if s.compute != nil {
+			s.compute.streamComputation(w, r, req.Question, s.recordEnvelope)
+			return
+		}
+		// s.compute unprovisioned (honest 501 is /v1/compute's OWN posture, not /v1/ask's — docs/07 §3
+		// governs ask's contract, and this appliance was in fact asked a question): default conservatively
+		// to the answer path rather than surface a 501 for a verb the caller never named.
+	}
 	s.verbs.streamAnswer(w, r, req.Question, s.recordEnvelope)
+}
+
+// classifyAskKind is H-L57-2's dispatch decision (docs/design/L5.7-unified-shell.md P12): a plain-language
+// request to /v1/ask must reach the assembler its shape actually asks for — question, document, or
+// calculation — decided on the BACKEND, never inferred by the client. gates/ask-dispatch/CONTRACT.md §0
+// deliberately does not name a mechanism, only the three observable outcomes and the
+// default-conservative-to-answer rule, so this is a plain lexical heuristic, not a claim of completeness
+// (CONTRACT.md §2's mechanism-blind hole): it looks for an unambiguous SURFACE signal for the two branches
+// that leave the default, and falls through to answer otherwise. That asymmetry is deliberate, not an
+// oversight — P12: a wrong "report"/"computation" reading is invisible until the operator reads the result
+// header, while a wrong "answer" reading just costs a rephrase, so the bar to leave the default is high and
+// the bar to stay on it is not.
+func classifyAskKind(question string) envelope.Kind {
+	q := strings.ToLower(question)
+	if looksLikeCalculation(q) {
+		return envelope.Computation
+	}
+	if looksLikeDocumentRequest(q) {
+		return envelope.Report
+	}
+	return envelope.Answer
+}
+
+// calculationSignal matches an explicit "calculate"/"compute" verb, a "square root" phrase, or a
+// digit-operator-digit arithmetic expression ("47 times 12", "47 * 12") — signals a question ABOUT numbers
+// (e.g. "how many documents were ingested?") does not carry.
+var calculationSignal = regexp.MustCompile(`\bcalculate\b|\bcompute\b|square root|\d+\s*(times|plus|minus|divided by|multiplied by|[+\-*/])\s*\d+`)
+
+func looksLikeCalculation(q string) bool {
+	return calculationSignal.MatchString(q)
+}
+
+// documentSignal matches an explicit authoring verb immediately governing "report"/"document" — "write a
+// report", "draft the document" — so a QUESTION ABOUT a report ("what does the report say about X?") is
+// not misrouted; only a REQUEST to produce one is.
+var documentSignal = regexp.MustCompile(`\b(write|draft|prepare|produce|generate|compile)\b.{0,15}\b(report|document)\b`)
+
+func looksLikeDocumentRequest(q string) bool {
+	return documentSignal.MatchString(q)
 }
 
 // handleReport is the /v1/report verb. Same shape; drafts a report whose ungroundable lines are UNKNOWN.

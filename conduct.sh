@@ -27,6 +27,23 @@ unset CONDUCTOR_OVERRIDE
 self_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 cd "${self_dir}" || exit 2
 
+# RUN FROM A COPY. Bash executes a script by reading it from the file AS IT GOES, so a lane rewriting
+# conduct.sh mid-run (they may, and should — 24CONF-P9 landed that way) hands the live process a torn
+# line; that crashed a run on 2026-09-20 ("hen: command not found"). The first thing this script does
+# is copy itself to .conduct-run.sh and exec the copy: lanes edit conduct.sh, the run reads the copy,
+# and their improvements take effect at the next launch. CONDUCT_IS_COPY marks the copy so it does
+# not recurse. This replaces the launch-time cp it used to depend on someone remembering.
+if [ "${CONDUCT_IS_COPY:-0}" != "1" ]; then
+    cp -- "$(basename -- "$0")" .conduct-run.sh || exit 2
+    CONDUCT_IS_COPY=1 exec sh .conduct-run.sh "$@"
+fi
+
+# JOB CONTROL ON, so every backgrounded session lands in its OWN process group. A session that
+# abandons a backgrounded job (a stray `just tripwire` — the prompt forbids it; sessions do it anyway)
+# leaves orphans that keep that group id after claude exits, which is the only reliable way to find
+# and reap them BEFORE the next role spawns onto the same tree.
+set -m
+
 ARCS=0; PROVE_EVERY=3; AUDIT_EVERY=5; DRY=0
 CDIR="ops/conductor"
 PEND="${CDIR}/DECISIONS-PENDING.md"
@@ -36,6 +53,25 @@ PEND="${CDIR}/DECISIONS-PENDING.md"
 # children; the tree-CPU axis below fixes that. The timeout is only the backstop for a genuinely dead
 # or deadlocked session; override with CONDUCT_SESSION_TIMEOUT (seconds) for an exceptional unit.
 SESSION_TIMEOUT="${CONDUCT_SESSION_TIMEOUT:-2400}"
+# A backgrounded job a session abandoned gets this long to finish on its own before it is killed —
+# it may be a legitimate sweep mid-flight, and killing mid-`git` is worse than waiting (24CONF-P9).
+ORPHAN_GRACE="${CONDUCT_ORPHAN_GRACE:-600}"
+
+# ONE DRIVER AT A TIME. Two overlapping drivers race each other's sessions on the same git tree —
+# and this driver has been launched several times in a day. mkdir is atomic; a lock whose recorded
+# pid is no longer alive is stale (a hard kill) and is reclaimed rather than blocking forever.
+LOCK="${CDIR}/.driver.lock"
+if [ -d "${LOCK}" ]; then
+    _lpid=$(cat "${LOCK}/pid" 2>/dev/null)
+    if [ -n "${_lpid}" ] && kill -0 "${_lpid}" 2>/dev/null; then
+        printf 'CONDUCT: another driver (pid %s) holds %s — refusing to run two at once\n' "${_lpid}" "${LOCK}"
+        exit 2
+    fi
+    rm -rf -- "${LOCK}"
+fi
+mkdir -p -- "${CDIR}" && mkdir -- "${LOCK}" || { printf 'CONDUCT: could not take %s\n' "${LOCK}"; exit 2; }
+printf '%s' "$$" > "${LOCK}/pid"
+trap 'rm -rf -- "${LOCK}" 2>/dev/null' EXIT
 
 while [ $# -gt 0 ]; do
     case "$1" in
@@ -79,6 +115,21 @@ tree_cpu() {
         END { printf "%d", total+0 }'
 }
 
+# kill_group <pgid>: signal every process in a session's group AND every descendant of its leader —
+# never while a `git` child is mid-command (24CONF-P9: a SIGKILL inside `git commit` leaves
+# .git/index.lock or a half-written object, which is worse than a late kill). TERM, then KILL.
+kill_group() {
+    _victims=$( { pgrep -g "$1" 2>/dev/null; tree_pids "$1"; } | sort -u | tr '\n' ' ')
+    [ -z "${_victims}" ] && return 0
+    _gitwaited=0
+    while [ "${_gitwaited}" -lt 30 ] && ps -o comm= -p ${_victims} 2>/dev/null | grep -q '^git$'; do
+        sleep 2; _gitwaited=$((_gitwaited + 2))
+    done
+    for _p in ${_victims}; do kill -TERM "${_p}" 2>/dev/null; done
+    sleep 3
+    for _p in ${_victims}; do kill -KILL "${_p}" 2>/dev/null; done
+}
+
 # spawn <role> <prompt-file>: one fresh headless session. The prompt is the role file plus the
 # addendum; the session orients itself from the tree exactly as the attended method always did.
 spawn() {
@@ -90,18 +141,23 @@ spawn() {
         printf 'CONDUCT[dry]: would spawn %s (%s)\n' "${role}" "${pfile}"
         return 0
     fi
-    # Spawn the session in the background and watch it: if it neither exits nor grows its log within
-    # SESSION_TIMEOUT, it is wedged — kill the process group and its `claude` descendants, and return
-    # nonzero so the arc counts as failed. macOS ships no timeout(1), so this is done by hand.
-    CONDUCTOR=1 CONDUCTOR_ROLE="${role}" claude -p "$(cat "${pfile}")
-
-$(cat "${CDIR}/ADDENDUM.md")" \
-        --permission-mode acceptEdits --output-format text > "${log}" 2>&1 &
+    # The prompt goes over STDIN, not argv: as an argument it sat in full in `ps` output, was bound by
+    # ARG_MAX, and left stdin open so claude stalled 3s waiting on it. Backgrounded under set -m, so
+    # the session owns its process group and any job it abandons stays findable by that group id.
+    prompt=$(mktemp) || return 2
+    { cat -- "${pfile}"; printf '\n\n'; cat -- "${CDIR}/ADDENDUM.md"; } > "${prompt}"
+    CONDUCTOR=1 CONDUCTOR_ROLE="${role}" claude -p \
+        --permission-mode acceptEdits --output-format text < "${prompt}" > "${log}" 2>&1 &
     cpid=$!
-    waited=0; lastsize=-1; lastcpu=-1; timedout=0
+    rm -f -- "${prompt}"
+    waited=0; lastsize=-1; lastcpu=-1; timedout=0; last_tree=""
     while kill -0 "${cpid}" 2>/dev/null; do
         sleep 15
         waited=$((waited + 15))
+        # Snapshot the descendant tree while claude lives: a child that detaches into its own session
+        # (setsid) escapes the process group, but it was a descendant at snapshot time, so this pid
+        # list catches it after claude exits and it has been reparented to init.
+        last_tree=$(tree_pids "${cpid}" 2>/dev/null | grep -v "^${cpid}$" | sort -u)
         size=$(wc -c < "${log}" 2>/dev/null | tr -d ' ')
         cpu=$(tree_cpu "${cpid}")
         # Progress on EITHER axis resets the clock: new log output, OR more than 2 CPU-seconds burned
@@ -111,19 +167,7 @@ $(cat "${CDIR}/ADDENDUM.md")" \
         fi
         if [ "${waited}" -ge "${SESSION_TIMEOUT}" ]; then
             timedout=1
-            _victims=$(tree_pids "${cpid}" | sort -u)
-            # 24CONF-P9: never deliver a signal while a `git` child is mid-command — a SIGKILL
-            # landing inside `git commit` can leave `.git/index.lock` or a half-written object,
-            # which is worse than a late kill. Give a live git process up to 30s to finish on its
-            # own before touching the rest of the tree.
-            _gitwaited=0
-            while [ "${_gitwaited}" -lt 30 ] && ps -o comm= -p ${_victims} 2>/dev/null | grep -q '^git$'; do
-                sleep 2
-                _gitwaited=$((_gitwaited + 2))
-            done
-            for _p in ${_victims}; do kill -TERM "${_p}" 2>/dev/null; done
-            sleep 3
-            for _p in ${_victims}; do kill -KILL "${_p}" 2>/dev/null; done
+            kill_group "${cpid}"
             break
         fi
     done
@@ -133,18 +177,56 @@ $(cat "${CDIR}/ADDENDUM.md")" \
         rc=124
         printf '\n[CONDUCT: session killed — no log output AND no CPU in its process tree for %ss; treated as failed role]\n' "${SESSION_TIMEOUT}" >> "${log}"
     fi
+    # ORPHAN REAP — the fix for the exam-residue churn. Anything still alive in the session's process
+    # group after claude exited is a backgrounded job the session abandoned. Left running, it races
+    # the NEXT role on the same tree — a stray `just tripwire` temp-committing under a builder —
+    # which is how temp-mutants get stranded and why "rc=0" told us nothing. Give it a bounded grace
+    # to finish on its own (it may be a legitimate sweep), then kill what remains, never mid-git,
+    # and NEVER spawn the next role until this group is empty.
+    # survivors <pgid>: pids still alive that belong to the session — its process group (inherited
+    # pgid) UNION the last-snapshotted descendants (catches setsid-detached children). One per line.
+    survivors() {
+        { pgrep -g "$1" 2>/dev/null
+          for _p in ${last_tree}; do kill -0 "${_p}" 2>/dev/null && printf '%s\n' "${_p}"; done
+        } | grep -v "^$1$" | sort -u
+    }
+    orphans=0
+    _surv=$(survivors "${cpid}")
+    if [ -n "${_surv}" ]; then
+        orphans=$(printf '%s\n' "${_surv}" | wc -l | tr -d ' ')
+        _g=0
+        while [ "${_g}" -lt "${ORPHAN_GRACE}" ] && [ -n "$(survivors "${cpid}")" ]; do
+            sleep 5; _g=$((_g + 5))
+        done
+        _surv=$(survivors "${cpid}")
+        if [ -n "${_surv}" ]; then
+            kill_group "${cpid}"
+            for _p in ${_surv}; do kill -TERM "${_p}" 2>/dev/null; done
+            sleep 3
+            for _p in ${_surv}; do kill -KILL "${_p}" 2>/dev/null; done
+            printf '\n[CONDUCT: %s orphaned background process(es) outlived the session — killed after %ss grace]\n' "${orphans}" "${ORPHAN_GRACE}" >> "${log}"
+        else
+            printf '\n[CONDUCT: %s orphaned background process(es) outlived the session — finished within grace]\n' "${orphans}" >> "${log}"
+        fi
+    fi
     after=$(git rev-parse HEAD)
     commits="none"
     if [ "${before}" != "${after}" ]; then
-        commits=$(git log --oneline "${before}..${after}" | tr '\n' ';' | cut -c1-160)
+        if git merge-base --is-ancestor "${before}" "${after}" 2>/dev/null; then
+            commits=$(git log --oneline "${before}..${after}" | tr '\n' ';' | cut -c1-160)
+        else
+            # HEAD is not a descendant of where we started: a reset/rewind. gates/D0 does this
+            # legitimately MID-sweep, but a session ENDING here means work was discarded. Say so
+            # loudly — "none" would read as nothing happened.
+            commits="HEAD MOVED BACKWARD $(printf '%s' "${before}" | cut -c1-9)->$(printf '%s' "${after}" | cut -c1-9) (work discarded?)"
+        fi
     fi
     # 24CONF-P9: surface a stranded uncommitted batch in the digest itself — the generated digest
-    # is the trustworthy witness precisely because no lane narrates it, so this is where a round's
-    # own "committed the batch" claim can be checked without a separate audit pass.
-    dirty=$(git status --porcelain 2>/dev/null | wc -l | tr -d ' ')
-    if [ "${dirty}" != "0" ]; then
-        commits="${commits} [dirty:${dirty}]"
-    fi
+    # is the trustworthy witness precisely because no lane narrates it. The driver's OWN digest file
+    # is modified every row and is excluded, so [dirty] means a lane left something behind.
+    dirty=$(git status --porcelain 2>/dev/null | grep -v 'DIGEST-' | wc -l | tr -d ' ')
+    [ "${dirty}" != "0" ] && commits="${commits} [dirty:${dirty}]"
+    [ "${orphans}" != "0" ] && commits="${commits} [orphans:${orphans}]"
     printf '| %s | %s | %s | %s | %s |\n' "$(date +%H:%M)" "${arc:-0}" "${role}" "${rc}" "${commits}" >> "${DIGEST}"
     return "${rc}"
 }

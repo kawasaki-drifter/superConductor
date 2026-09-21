@@ -28,11 +28,17 @@ Replace the separate L5.1–L5.5 surfaces with ONE window per the design:
 - **State (P2):** rail footer = Custody / Network / Mission; strip = serving address, generator + digest,
   corpus documents + sections, tripwire — all from the live Step-1 fields, re-read on change, never a
   cached copy.
-- **Ask (P3, P5, P6):** typed input; render the SSE stages live as they arrive (retrieved → drafted →
-  attributed → adjudication → guard → result); the badge BEFORE the answer text from the result event's
-  `class` — MEASURED / UNGROUNDED / REFUSED — never inferred client-side; a refusal renders as a result
-  (badge + reason), never an error view. Citations: document · section, excerpt, chunk id; activating one
-  opens that document in Library. Worth-a-look is a separate secondary panel, never merged into citations.
+- **Ask (P3, P5, P6, P12):** ONE input with a verb selector — **Ask / Report / Compute** — all three POST
+  verbs (`docs/07` §Verbs) reachable from this surface; the shipped app exposed only Ask, so Report (the
+  flagship) and Compute have never been on the glass. Typed input; render the SSE stages live as they
+  arrive (retrieved → drafted → attributed → adjudication → guard → result); the badge BEFORE the answer
+  text from the result event's `class` — MEASURED / UNGROUNDED / REFUSED — never inferred client-side; a
+  refusal renders as a result (badge + reason), never an error view. **Report** renders the document
+  line-by-line: every line carries its citation chip OR a visible `UNKNOWN` marker — never a bare line; a
+  half-filled report is complete-and-honest, not an error. **Compute** renders the result with `computed`
+  provenance and the sandbox attestation, visibly distinct from a grounded answer. Citations: document ·
+  section, excerpt, chunk id; activating one opens that document in Library. Worth-a-look is a separate
+  secondary panel, never merged into citations.
 - **Library (P7):** the document table (title · category · sections · ingested · attestation), totals, a
   filter; zeroize as HOLD-TO-CONFIRM — ≥3s continuous press with a visible fill, NO dialog. The destruct
   itself is unchanged (`gates/zeroize-*`); you re-present the trigger only.

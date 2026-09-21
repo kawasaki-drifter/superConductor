@@ -967,20 +967,30 @@ func splitClauseUnits(s string) []string {
 // pump may fail and the valve opens at 300 psi" must stay refused against "the valve opens at 300 psi", and a
 // naive split would flip it by letting the second clause alone, hedge-free, admit the claim).
 //
-// THE DISCRIMINATOR IS STRUCTURAL, NOT A WORD LIST: every candidate segment must independently assert its own
-// quantity (extractQuantities — the same signal numericGuard already reads off a sentence to find a fact's
-// value, not vocabulary). "The pump may fail" has none, so that "and" is left uncut and the whole line falls
-// through to the ordinary, unsplit path unchanged. "The primary loop operates at a pressure of 47.3 bar and
-// the secondary loop operates at a pressure of 12.1 bar" has one on each side of its one "and", so it cuts.
-// A compound PREDICATE that happens to carry a number on both sides ("...delivers 300 litres per minute and
-// weighs 40 kilograms", gates/grounding-frame-position's ACCEPTED `e1`) still cuts — but no fixture anywhere
-// in `gates/` tests the headless second segment alone (checked by hand against every "and"+digit chunk in the
-// tree), so this approximation costs nothing measured, even though it is not a claim of correct grammar.
+// THE DISCRIMINATOR IS STRUCTURAL, NOT A WORD LIST: a candidate split is trusted only once TWO OR MORE of
+// its segments independently assert their own quantity (extractQuantities — the same signal numericGuard
+// already reads off a sentence to find a fact's value, not vocabulary). "The primary loop operates at a
+// pressure of 47.3 bar and the secondary loop operates at a pressure of 12.1 bar" has one on each side of
+// its one "and" — two quantity-bearing segments — so it cuts. A compound PREDICATE that happens to carry a
+// number on both sides ("...delivers 300 litres per minute and weighs 40 kilograms",
+// gates/grounding-frame-position's ACCEPTED `e1`) still cuts — but no fixture anywhere in `gates/` tests the
+// headless second segment alone (checked by hand against every "and"+digit chunk in the tree), so this
+// approximation costs nothing measured, even though it is not a claim of correct grammar.
 //
-// ALL-OR-NOTHING: if ANY candidate segment lacks a quantity, the line is returned unsplit, even when an
-// earlier "and" in the same line would have cut cleanly on its own — conservative in the same direction as
-// splitSentences' own doc comment (a mis-split only ever REFUSES more, never ADMITS a recombination it
-// shouldn't), and simpler than resolving which subset of several "and"s in one line is safe to cut alone.
+// FEWER THAN TWO QUANTITY-BEARING SEGMENTS: the line is returned unsplit — 24GROUND-P40 (SUP-4). One
+// quantity-bearing segment beside one or more quantity-less segments ("the pump may fail and the valve
+// opens at 300 psi") has nothing to graft ACROSS (a second quantity would be needed to borrow), so cutting
+// it open only risks the compound-subject/hedge-scope misparse this discriminator exists to avoid
+// (gates/grounding-frame-class's PINNED `r2_scoped_conjunct_over_refused`: cutting the hedge off would flip
+// it from refused to admitted). Zero quantity-bearing segments is the original compound-SUBJECT case ("the
+// valve and the pump were inspected" — neither side alone states anything) and stays unsplit too. But TWO
+// OR MORE quantity-bearing segments must cut even when a THIRD, quantity-less segment sits among them
+// (leading, medial, or trailing) — SUP-3 (§8) already requires the per-clause entity binding this split
+// feeds when every segment carries a quantity; a quantity-less hedge sitting beside two quantity-bearing
+// facts must not pool them back into one bag and reopen the exact graft SUP-3 closed. Conservative in the
+// same direction as splitSentences' own doc comment (a mis-split only ever REFUSES more, never ADMITS a
+// recombination it shouldn't), and simpler than resolving which subset of several "and"s in one line is
+// safe to cut alone.
 func splitAndClauses(line string) []string {
 	fields := strings.Fields(line)
 	var andAt []int
@@ -1006,10 +1016,18 @@ func splitAndClauses(line string) []string {
 		}
 		segs = append(segs, strings.Join(fields[lo:hi], " "))
 	}
+	quantityBearing := 0
 	for _, seg := range segs {
-		if len(extractQuantities(seg)) == 0 {
-			return []string{line} // some side asserts no quantity of its own: not an independent-clause split
+		if len(extractQuantities(seg)) > 0 {
+			quantityBearing++
 		}
+	}
+	if quantityBearing < 2 {
+		// 24GROUND-P40 (SUP-4): fewer than two independently quantity-bearing segments — nothing for a
+		// graft to borrow across, and cutting here only risks the compound-subject/hedge-scope misparse
+		// this discriminator exists to avoid (gates/grounding-frame-class's PINNED
+		// r2_scoped_conjunct_over_refused). Whole line stays unsplit.
+		return []string{line}
 	}
 	return segs
 }

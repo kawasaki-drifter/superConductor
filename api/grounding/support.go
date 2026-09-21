@@ -3198,7 +3198,11 @@ func admitsBlockRelocation(chunkToks, claimToks []string) bool {
 			rest := make([]string, 0, n-len(block))
 			rest = append(rest, claimToks[:start]...)
 			rest = append(rest, claimToks[end:]...)
-			if containsRun(chunkToks, block) && containsRun(chunkToks, rest) {
+			// SUP-5 (24GROUND-P39, CONTRACT.md §14): rest needs the same >= 2 floor as block. Without it
+			// a single dangling token that merely recurs elsewhere in the chunk satisfies containsRun
+			// trivially, so "the whole chunk sentence plus one repeated token" always passes as a
+			// "relocation" though nothing was relocated — the length bound must be symmetric.
+			if len(rest) >= 2 && containsRun(chunkToks, block) && containsRun(chunkToks, rest) {
 				return true
 			}
 		}

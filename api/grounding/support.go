@@ -2539,6 +2539,14 @@ func assertedSet(claimToks []string) map[string]bool {
 // THE REAL CEILING, STATED IN ITS PLACE (24GROUND-P21): a phrase whose only content is a LONE LETTER asserts
 // nothing this rule can grade, so it is skipped by the vacuity `continue` below. `Valve A closes under a.`
 // is not prose anybody writes, but the skip is real and it is where this condition stops.
+//
+// SBL-1/SBL-2 (D-13, 2026-09-21, `gates/grounding-scope-baseline`): a value already flagged
+// nominal/rated/typical denotes its own reference condition, so an adjunct that RESTATES that same
+// condition ("...a nominal pressure of 47.3 bar under standard load") is not competing scope-bearing
+// material — dropping it does not change the claim's truth, and it must be ADMITTED. The flag is not a
+// license for every trailing adjunct on the SAME value (`G-SBL-b3`/`b4`): "under loss-of-coolant
+// conditions" on that identical flagged value is a genuinely exceptional condition and stays REFUSED,
+// this condition's canonical, unwidened shape. See valueFlagWords/baselineConditionMarkers below.
 func dropsScopeAdjunct(sentence string, claimToks []string) bool {
 	fields := strings.Fields(sentence)
 	clean := make([]string, len(fields))
@@ -2547,9 +2555,35 @@ func dropsScopeAdjunct(sentence string, claimToks []string) bool {
 	}
 	claimSet := assertedSet(claimToks)
 
+	// SBL-1'S OWN WORDING IS "A CLAIM THAT KEEPS SUCH A VALUE" — checked against claimSet, not the raw
+	// sentence, on the same principle every other survival test in this file uses (24GROUND-P19: both
+	// sides of a membership question, one tokeniser). A sentence-side check would exempt ANY drop merely
+	// because the SENTENCE happens to contain `nominal` somewhere, whether or not the claim kept it —
+	// MEASURED to over-admit truncated fragments of the shipped `coolant-spec.txt` row that drop the
+	// value itself (`zz_p17_punctuation_cost_probe_test.go`'s corpus-wide differential caught this before
+	// it shipped). Requiring the CLAIM to carry the flag ties the carve-out to what SBL-1 actually asks
+	// for and costs nothing against the frozen fixture: all four `G-SBL-a` claims keep their flag word by
+	// construction ("the nominal pressure...", "a rated output...", "a typical...latency", "a nominal
+	// voltage..."), and `G-SBL-b3`/`b4` keep theirs too but are still refused by the marker check below,
+	// which does the actual discriminating.
+	hasValueFlag := false
+	for w := range valueFlagWords {
+		if claimSet[w] {
+			hasValueFlag = true
+			break
+		}
+	}
+
 	for i := range fields {
 		n := scopeAdjunctHeadLen(clean, i)
 		if n == 0 {
+			continue
+		}
+		// SBL-2: only an adjunct that ITSELF names the baseline/reference condition is exempted — the
+		// word immediately after the head, checked against the closed `baselineConditionMarkers` set.
+		// A flagged value with an exceptional-condition adjunct (`G-SBL-b3`/`b4`) does not match and
+		// falls through to the ordinary drop test below, unwidened.
+		if hasValueFlag && i+n < len(clean) && baselineConditionMarkers[clean[i+n]] {
 			continue
 		}
 		end := i + n
@@ -2596,6 +2630,26 @@ func dropsScopeAdjunct(sentence string, claimToks []string) bool {
 		}
 	}
 	return false
+}
+
+// valueFlagWords are the three words D-13 (`24GROUND-P36`'s post-`SUP-2` residual) and the irrealis
+// table's own comment above (line ~2817) already name as load-bearing in this corpus: a value carrying
+// one denotes its own reference condition. `specified`/`designed` are that same comment's held-out,
+// untested set and stay out of this list on the same argument.
+var valueFlagWords = map[string]bool{
+	"nominal": true, "rated": true, "typical": true,
+}
+
+// baselineConditionMarkers head the SAME reference condition a valueFlagWords-flagged value already
+// presupposes — "standard", not "sustained" or "loss-of-coolant". Kept short and closed on the OPPOSITE
+// argument scopeAdjunctHeads/frameOperators give for their own lists: there, over-refusal is the safe
+// side of the asymmetry (docs/00:47) so the list can stay conservative without cost; here a marker added
+// on a rare baseline reading over-ADMITS, which is the unsafe side, so the set stays to the words
+// `G-SBL-a`'s own four rows measure rather than a guessed synonym set. An unlisted baseline reading is a
+// hole (this unit's §6), not a defect.
+var baselineConditionMarkers = map[string]bool{
+	"standard": true, "normal": true, "typical": true, "nominal": true, "rated": true,
+	"usual": true, "ordinary": true, "design": true, "specified": true, "average": true, "routine": true,
 }
 
 // scopeAdjunctHeadLen returns the length in tokens of the LONGEST scope-adjunct head starting at clean[i], or

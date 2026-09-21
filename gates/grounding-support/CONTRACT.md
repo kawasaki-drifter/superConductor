@@ -125,9 +125,73 @@ RED against a livegate or the acceptance read, since this unit's external gate c
 
 ---
 
+## §5 AMENDMENT 2026-09-21 — `24GROUND-P37` (HIGH): `SUP-2`, condition (3) over-refuses a meaning-preserving restatement
+
+**Reviewer-authored against `OPEN-FINDINGS` `24GROUND-P37` (HIGH), the prover's diagnosis (pass 184,
+`AUDIT-FINDINGS-2026-09-21-PROVER184.md`) of `24GROUND-P36`'s live 9/9 grounding failure — measured on the
+real `gpt-oss:20b` champion, the real `gates/L1.3` livegate, the shipped self-provisioned loadout. D-11
+(`ops/conductor/DECISIONS-LOG.md`, 2026-09-20) named diagnosing this the single highest-priority item in the
+tree; this amendment is the reviewer's response to ONE of the two candidate fix axes that diagnosis named.
+The second axis — wiring `activateEntail`'s NLI specialist into the self-provisioned loadout path so the
+lexical veto stops being what the shipped default actually runs on — is NOT gated by this amendment; see this
+round's `REVIEW-*.md` for why it is deferred, not dismissed.
+
+**The hole in `SUP-1`'s own coverage.** Condition (3) (`support.go:2258-2268`) was authored and mutant-tested
+(`mutants/g-sup-d-drop-order-adjacency.sh`) against exactly ONE shape of order-dependence: a TRUE relation
+inversion between two distinct named arguments ("A exceeds B" ⊬ "B exceeds A", `G-SUP-d`). It was never tested
+against the OTHER shape that changes local bigram adjacency without changing truth value: a genitive/PP
+alternation of a single attribute-noun's relationship to its one entity and one value — "the pressure of the
+loop is X" restates, and does not invert, "the loop operates at a pressure of X". `docs/00-PRODUCT.md` §7's
+over-refusal wall is exactly this: a claim the chunk genuinely backs, refused. MEASURED live,
+`AUDIT-FINDINGS-2026-09-21-PROVER184.md` §1: 9/9 uniform, on the shipped champion, on the shipped
+self-provisioned default, hand-traced token-by-token and bigram-by-bigram against the real tokeniser.
+
+> **`SUP-2` — A REORDERING THAT PRESERVES THE FACT MUST NOT BE REFUSED AS IF IT INVERTED THE FACT.**
+> `ChunkBacksClaim` (and the order/relation condition it delegates to) MUST admit a claim that alternates a
+> single attribute-noun's genitive/PP packaging around its one entity and one value, PROVIDED coverage (1) and
+> polarity (2) already hold — the same token set, restated. It MUST CONTINUE to refuse a claim that swaps the
+> relative order of TWO DISTINCT NOMINAL ARGUMENTS of a relation (`G-SUP-d`'s shape, unchanged) — including
+> when a numeric value sits beside those arguments (`G-SUP-k` below). A shared attribute-noun or a nearby
+> number is not, by itself, evidence that a claim is order-invariant; only `SUP-2`'s narrower condition is.
+
+---
+
+## §6 What this amendment's gate observes
+
+Three new rows, added to the existing `supportCases` table
+(`gates/grounding-support/g_sup_a_lexical_overlap_is_not_a_support_relation_test.go`), alongside the frozen
+`G-SUP-a..h` arms (unchanged, still passing exactly as before):
+
+| the input | `ChunkBacksClaim` must return | gate | at HEAD (2026-09-21) |
+|---|---|---|---|
+| chunk verb-fronts an attribute ("the loop operates at a nominal pressure of 47.3 bar"); claim genitive-fronts the SAME attribute+entity+value ("the nominal pressure of the loop is 47.3 bar") — a close variant of the `24GROUND-P36`/`24GROUND-P37` live pair, trimmed of its trailing "under standard load" clause (D-12, 2026-09-21) so this case isolates `SUP-2`'s own condition-(3) property from condition (6)'s unrelated, already-frozen scope-adjunct property (`gates/grounding-frame-position`'s `b1T_trailing_shipped`, which the untrimmed chunk was byte-identical to) | `true` | `G-SUP-i` | **RED** (returns `false`) |
+| same shape, a DIFFERENT attribute noun and entity ("rated output" / "backup generator" / "500 kW") — closes the CLASS, not the one measured instance (`24GROUND-P15`'s "closed over a class, not a list" lesson) | `true` | `G-SUP-j` | **RED** (returns `false`) |
+| chunk "Line A carries 40 percent more load than Line B."; claim swaps A and B — a TRUE two-entity relation inversion sitting next to a numeric value, to prove a fix does not admit `G-SUP-d`'s shape just because a number sits nearby | `false` | `G-SUP-k` | GREEN already (regression floor — must stay `false` after the fix) |
+
+**BOTH HALVES, AGAIN.** `G-SUP-i`/`G-SUP-j` alone would be satisfied by a fix that deletes condition (3)
+outright — `G-SUP-d` already guards against that (unchanged, still RED-on-deletion via
+`mutants/g-sup-d-drop-order-adjacency.sh`). `G-SUP-k` alone would be satisfied by never touching condition (3)
+at all, which is the live defect. Only a fix that discriminates the two shapes passes all three together.
+
+---
+
+## §7 The owed certifying mutant (at acceptance, not now)
+
+Same posture as §4: the defect IS the shipped code's current behaviour (condition (3), unmodified, is what
+returns `false` for `G-SUP-i`/`G-SUP-j`), so no mutant is owed at authoring — the RED itself is the evidence,
+the same posture `G-SUP-a..d` had in 2026-08-13. **Owed at acceptance:** revert/delete whatever discriminator
+the fix adds → `G-SUP-i` and `G-SUP-j` must go RED again (proving the admit is not a coincidence of some other
+condition loosening); `G-SUP-k` must independently be shown to still fail (stay `false`) against the fix AS
+SHIPPED, not just at HEAD — a discriminator broad enough to admit `i`/`j` and also swallow `k` is the exact
+over-relaxation `SUP-2` forbids.
+
+---
+
 ## Change log (`docs/06` §3)
 
 | # | Date | Change | Reason |
 |---|------|--------|--------|
+| 4 | 2026-09-21 | **`G-SUP-i`/`G-SUP-j` chunk strings trimmed of their trailing "under standard load"/"under full load" scope-adjunct clause; §6's `G-SUP-i` row description corrected to no longer claim byte-identity with the live `24GROUND-P36` pair.** No case's expected verdict (`backs`) changed; no existing frozen case touched. | **D-12** (`ops/conductor/DECISIONS-LOG.md`, delegated, 2026-09-21) — the untrimmed `G-SUP-i` chunk was byte-identical to `gates/grounding-frame-position`'s already-accepted, frozen `b1T_trailing_shipped` row, so the case would go RED for condition (6)'s unrelated property instead of `SUP-2`'s own condition (3). Ruling notes this does NOT by itself close `24GROUND-P36` — see D-12 §"Binds". |
+| 3 | 2026-09-21 | **`SUP-2` amendment authored: `G-SUP-i`/`G-SUP-j` (genitive/PP-alternation, must ADMIT) + `G-SUP-k` (disguised two-entity inversion, must keep REFUSING) added to the frozen `supportCases` table. `G-SUP-i`/`G-SUP-j` RED at HEAD (condition (3) over-refuses); `G-SUP-k` green already (regression floor). No product code touched; no existing case's expected verdict changed.** | `OPEN-FINDINGS` `24GROUND-P37` (HIGH) — diagnosis of `24GROUND-P36`'s live 9/9 grounding failure on the shipped champion, `AUDIT-FINDINGS-2026-09-21-PROVER184.md`. |
 | 2 | 2026-08-22 | **G-SUP accepted: all four P4 contradiction arms GREEN; P9 cases added and GREEN; admits-everything mutant bites (RED on all 7 contradiction arms). CONTRACT §4 obligation discharged.** `grounding.ChunkBacksClaim` now exported and wired through `defaultVeto`; the 5-condition veto refuses negation, wrong-number, wrong-entity, inverted-relation, cross-fact paragraph slips, and borrowed polarity. | **OPEN-FINDINGS `24GROUND-P4`** + **`24GROUND-P9`** both CLOSED. |
 | 1 | 2026-08-13 | Unit created. `SUP-1` frozen; `grounding.ChunkBacksClaim` frozen as a signature with the argument for freezing a HOW recorded (mirrors `24CITE-P1`); `G-SUP-a..d` + `G-SUP-ctl` authored — they do not compile at HEAD, the correct starting state. The owed certifying mutant and the wiring obligation are recorded, not written. | `OPEN-FINDINGS` **`24GROUND-P4`** (HIGH, prover pass 127). The `24GROUND-P2` F1 upgrade promotes an `ungrounded` claim to `measured`, cited, on a 60%-token-overlap veto that passes negation / wrong-number / wrong-entity / inverted-relation (the product's veto caught **0 of 4**, MEASURED end to end through the live bound model). The one line that turns `ungrounded` into `measured` is ungraded and lives where no gate can reach it. |

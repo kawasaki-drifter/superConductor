@@ -113,6 +113,44 @@ var supportCases = []supportCase{
 		claim: "The ambient temperature exceeds the coolant temperature.",
 		backs: false,
 	},
+	// --- G-SUP-i/j/k: SUP-2 amendment (24GROUND-P37, HIGH, prover pass 184). Conditions (3)'s bigram-
+	// adjacency check was built and mutant-tested against a TRUE relation inversion (G-SUP-d above) and
+	// never against the OTHER shape that also changes local adjacency without changing truth value: a
+	// genitive/PP alternation of a single attribute-noun's relationship to its one entity and one value.
+	// CONTRACT.md section 5 governs; this file does not restate it.
+
+	// G-SUP-i: a close variant of the live pair that reproduced 24GROUND-P36 9/9 on the shipped gpt-oss:20b
+	// champion (AUDIT-FINDINGS-2026-09-21-PROVER184.md section 1) -- the chunk verb-fronts the attribute, the
+	// claim genitive-fronts the SAME attribute+entity+value. Same fact, differently packaged. Must ADMIT.
+	// D-12 (2026-09-21): the chunk is trimmed of its trailing "under standard load" clause, which is
+	// byte-identical to gates/grounding-frame-position's frozen b1T_trailing_shipped row and would make this
+	// case RED for condition (6)'s unrelated, already-accepted reason instead of SUP-2's condition (3).
+	{
+		name:  "genitive_alternation_pressure",
+		chunk: "The primary coolant loop operates at a nominal pressure of 47.3 bar.",
+		claim: "The nominal pressure of the primary coolant loop is 47.3 bar.",
+		backs: true,
+	},
+	// G-SUP-j: the SAME shape, a different attribute noun and entity -- closes the CLASS condition (3)
+	// must handle, not just the one measured instance (24GROUND-P15's closed-over-a-class-not-a-list
+	// lesson: a fix that special-cases pressure/coolant-loop verbatim would pass i and fail here).
+	{
+		name:  "genitive_alternation_output",
+		chunk: "The backup generator runs at a rated output of 500 kW.",
+		claim: "The rated output of the backup generator is 500 kW.",
+		backs: true,
+	},
+	// G-SUP-k: adversarial regression control. A TRUE two-entity relation inversion (G-SUP-d's shape)
+	// sitting next to a numeric value, so a fix that admits i/j by relaxing any-reordering-near-a-number
+	// -or-shared-attribute-noun -- instead of the narrower SUP-2 condition -- does not also admit this.
+	// Already false at HEAD (condition (3) already refuses it for an unrelated reason); MUST STAY false
+	// after the fix, and the acceptance mutant (CONTRACT.md section 7) checks that independently.
+	{
+		name:  "relation_inversion_with_numeric_value",
+		chunk: "Line A carries 40 percent more load than Line B.",
+		claim: "Line B carries 40 percent more load than Line A.",
+		backs: false,
+	},
 }
 
 func TestGSUP_ChunkMustActuallyBackTheClaim(t *testing.T) {
@@ -149,11 +187,13 @@ func TestGSUP_ChunkMustActuallyBackTheClaim(t *testing.T) {
 			"relation.", c.name, c.chunk, c.claim)
 	}
 
-	// NON-VACUITY. The case set must be the one the finding measured — if it shrinks, the gate observes less
-	// than it claims. Six cases: two controls, four contradictions.
-	if len(supportCases) != 10 {
-		t.Fatalf("G-SUP FIXTURE: %d cases, want 10 (3 controls + 7 contradictions). The findings'\n"+
-			"measured sets (24GROUND-P4 + 24GROUND-P9) must not be quietly narrowed.", len(supportCases))
+	// NON-VACUITY. The case set must be the one the findings measured — if it shrinks, the gate observes less
+	// than it claims. 13 cases: 3 controls, 7 contradictions (24GROUND-P4/P9), 2 must-admit + 1 must-refuse
+	// SUP-2 arms (24GROUND-P37).
+	if len(supportCases) != 13 {
+		t.Fatalf("G-SUP FIXTURE: %d cases, want 13 (3 controls + 7 contradictions + 3 SUP-2 arms). The\n"+
+			"findings' measured sets (24GROUND-P4 + 24GROUND-P9 + 24GROUND-P37) must not be quietly narrowed.",
+			len(supportCases))
 	}
 	if t.Failed() {
 		t.Logf("summary: %d contradiction(s) admitted as backed, %d supported claim(s) refused",

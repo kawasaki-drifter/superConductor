@@ -27,6 +27,17 @@ package grounding
 // (REPORT-24GROUND-P21-builder.md §4.2) — this file always did, and 24GROUND-P22 is the round that had to
 // notice, because `negationParity` no longer exists to reconstruct FROM. The honest baseline is a worktree
 // pinned to the old SHA, which is what REPORT-24GROUND-P22-builder.md §4 uses.
+//
+// ⚠️ AND ONE OF THOSE LATER CHANGES DELIBERATELY WIDENS ADMISSION, NAMED HERE RATHER THAN LEFT SELF-
+// DISCLOSED AND UNCORRECTED (24CONF-P16, REVIEW-r179, 2026-09-21). SBL-1/SBL-2 and SBLF-1/SBLF-2
+// (support.go's dropsScopeAdjunct/dropsFrontedAdjunct, D-13/D-14) let a claim that keeps a value already
+// flagged nominal/rated/typical drop a trailing or fronted adjunct that only RESTATES that value's own
+// reference condition — an intentional, already-accepted REFUSED → ADMITTED flip, not a defect. Measured at
+// 01dae03aa: 48 of the shipped corpus's contiguous projections move on exactly this — all 48 substrings of
+// `coolant-spec.txt` line 3, all retaining the token `nominal`. `admittedBySBLCarveOut` below names that
+// class using the SAME discriminator support.go applies (a flagged value in the claim plus a
+// baselineConditionMarkers-headed adjunct), so this probe keeps asserting the ORIGINAL claim — no OTHER
+// row moves REFUSED → ADMITTED — while no longer failing on the one class that is supposed to.
 
 import (
 	"os"
@@ -118,9 +129,27 @@ func measure(t *testing.T, label string, chunks []string) {
 	for _, m := range newlyRefused {
 		t.Logf("    chunk %q\n      span %q", m.sentence, m.span)
 	}
-	t.Logf("  NEWLY ADMITTED (must be ZERO — the fix is proved monotone in the refusal direction): %d",
-		len(newlyAdmitted))
+	// SBL-1/SBL-2/SBLF-1/SBLF-2 (24CONF-P16, REVIEW-r179) are a NAMED, already-accepted exception to the
+	// monotonicity proof below: split what moved REFUSED -> ADMITTED into that class and everything else,
+	// rather than either failing on the named class or going blind to every admission whatsoever.
+	var explained, unexplained []moved
 	for _, m := range newlyAdmitted {
+		if admittedBySBLCarveOut(m.sentence, m.span) {
+			explained = append(explained, m)
+		} else {
+			unexplained = append(unexplained, m)
+		}
+	}
+
+	t.Logf("  NEWLY ADMITTED, TOTAL: %d", len(newlyAdmitted))
+	t.Logf("  NEWLY ADMITTED, EXPECTED (SBL-1/SBL-2/SBLF-1/SBLF-2 baseline-qualifier carve-out, D-13/D-14): %d",
+		len(explained))
+	for _, m := range explained {
+		t.Logf("    chunk %q\n      span %q", m.sentence, m.span)
+	}
+	t.Logf("  NEWLY ADMITTED, UNEXPLAINED (must be ZERO -- the fix is proved monotone in the refusal "+
+		"direction outside the named carve-out): %d", len(unexplained))
+	for _, m := range unexplained {
 		t.Logf("    chunk %q\n      span %q", m.sentence, m.span)
 	}
 
@@ -128,14 +157,56 @@ func measure(t *testing.T, label string, chunks []string) {
 	// rather than a new claim: bounding the phrase by retained material only ever SHORTENS it, the shorter
 	// phrase is a PREFIX, and a prefix of a phrase with no surviving token has no surviving token either --
 	// so no row that was REFUSED can become ADMITTED. G-FPP-c and every refuse arm of G-FRC/G-FPS ride on
-	// that. If it is ever false, the proof is wrong and the arc's accepted closures are not safe by
-	// construction after all, which is worth failing over even though this file is not a gate.
-	if len(newlyAdmitted) != 0 {
-		t.Fatalf("P17 PROBE: the monotonicity proof in api/grounding/support.go condition (6) is FALSE — %d "+
-			"span(s) went REFUSED -> ADMITTED. The claim that G-FPP-c and the accepted refuse arms are safe "+
-			"by construction rests on that proof, and it must be struck from the comment and from "+
-			"REPORT-24GROUND-P17-builder.md if this ever fires.", len(newlyAdmitted))
+	// that. THE PROOF HAS EXACTLY ONE NAMED EXCEPTION (SBL-1/SBL-2/SBLF-1/SBLF-2, support.go's monotonicity
+	// comment) and `admittedBySBLCarveOut` recognises it using the same discriminator support.go applies. If
+	// a row moves REFUSED -> ADMITTED for any OTHER reason, the proof is wrong and the arc's accepted
+	// closures are not safe by construction after all outside the named class, which is worth failing over
+	// even though this file is not a gate.
+	if len(unexplained) != 0 {
+		t.Fatalf("P17 PROBE: the monotonicity proof in api/grounding/support.go condition (6) is FALSE outside "+
+			"its named SBL-1/SBL-2/SBLF-1/SBLF-2 exception — %d span(s) went REFUSED -> ADMITTED for a reason "+
+			"admittedBySBLCarveOut does not recognise. The claim that G-FPP-c and the accepted refuse arms are "+
+			"safe by construction rests on that proof, and it must be struck from the comment and from "+
+			"REPORT-24GROUND-P17-builder.md if this ever fires.", len(unexplained))
 	}
+}
+
+// admittedBySBLCarveOut reports whether `sentence` REFUSED -> ADMITTED on `span` is explained by the ONE
+// named, already-accepted exception to the condition (6) monotonicity proof: SBL-1/SBL-2 (support.go's
+// dropsScopeAdjunct) and SBLF-1/SBLF-2 (dropsFrontedAdjunct), D-13/D-14, 2026-09-21. Both let a claim that
+// keeps a value already flagged nominal/rated/typical drop an adjunct that only RESTATES that value's own
+// reference condition. This is the SAME discriminator those two functions apply — a flagged value in the
+// claim, and the dropped adjunct itself headed by a baselineConditionMarkers word — read here rather than
+// re-derived, so a change to either list is picked up by this probe without a second edit.
+func admittedBySBLCarveOut(sentence, span string) bool {
+	claimSet := assertedSet(contentTokens(span))
+	hasValueFlag := false
+	for w := range valueFlagWords {
+		if claimSet[w] {
+			hasValueFlag = true
+			break
+		}
+	}
+	if !hasValueFlag {
+		return false
+	}
+
+	fields := strings.Fields(sentence)
+	clean := make([]string, len(fields))
+	for i, raw := range fields {
+		clean[i] = strings.ToLower(strings.Trim(raw, ".,;:!?()[]\"'"))
+	}
+	for i := range fields {
+		n := scopeAdjunctHeadLen(clean, i)
+		if n > 0 && i+n < len(clean) && baselineConditionMarkers[clean[i+n]] {
+			return true // SBL-1/SBL-2: a trailing (or medial) restatement of the flagged value's own condition
+		}
+	}
+
+	if i := strings.Index(sentence, ","); i > 0 && frontedLeadIsBaselineCondition(sentence[:i]) {
+		return true // SBLF-1/SBLF-2: a fronted restatement of the flagged value's own reference condition
+	}
+	return false
 }
 
 // chunkBacksClaimBeforeP17 is ChunkBacksClaim as it stood at 951e6f2b, reconstructed here so the delta above

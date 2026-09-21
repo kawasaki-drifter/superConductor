@@ -2538,6 +2538,18 @@ func assertedSet(claimToks []string) map[string]bool {
 // Every row this function refuses today it still refuses; only ADMIT rows can move, which is why the floors
 // (G-FPP-d, -e) are where this fix had to be measured and where its cost, if any, would be.
 //
+// THE PROOF NOW HAS EXACTLY ONE NAMED EXCEPTION, ADDED LATER AND DELIBERATELY (24CONF-P16, REVIEW-r179,
+// 2026-09-21) — SBL-1/SBL-2 below and dropsFrontedAdjunct's SBLF-1/SBLF-2 twin. Both are a value already
+// flagged nominal/rated/typical recognising an adjunct that only RESTATES its own reference condition, so
+// letting the claim drop that adjunct is not the proof going false, it is the proof's premise ("the bound
+// only ever shortens the phrase") being deliberately overridden for one closed, marker-gated class. Outside
+// that class — any adjunct not headed by a baselineConditionMarkers word, or any claim that does not itself
+// carry the flagged value — this proof is exactly as stated above: unchanged, unwidened, still a proof. The
+// P17 cost probe (`zz_p17_punctuation_cost_probe_test.go`) separates the two: it names this class via
+// `admittedBySBLCarveOut` and keeps failing loudly on any REFUSED → ADMITTED span this exception does not
+// explain — RUN, not assumed, when a self-disclosed 48-span differential from this exact carve-out sat
+// uncorrected through two builder rounds and a reviewer acceptance round before being traced here.
+//
 // EVERY OCCURRENCE IS TESTED, NOT THE FIRST. *"The pump delivers 300 litres per minute under sustained
 // thermal load."* has TWO heads: `per`, whose phrase (*"per minute"*) survives into the claim, and `under`,
 // whose phrase does not. A first-match rule admits the sentence; the finding is the second head.

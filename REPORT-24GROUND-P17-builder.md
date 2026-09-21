@@ -131,8 +131,18 @@ never asks, and it reads high.
 | **per PARAGRAPH — the shipped chunk** | **3868** | **17 (0.44%)** | **0** |
 
 **The 0 is asserted, not logged.** It is §1's monotonicity proof, and `G-FPP-c` plus the accepted refuse arms
-of `G-FRC`/`G-FPS` are claimed safe *by construction* on its strength. If it ever fires the probe fails and
-says the claim must be struck from the comment and from this report.
+of `G-FRC`/`G-FPS` are claimed safe *by construction* on its strength.
+
+**CORRECTED 2026-09-21 (24CONF-P16, REVIEW-r179, this round's builder pass).** That 0 is no longer
+unconditional — it fired. `SBL-1`/`SBL-2` and `SBLF-1`/`SBLF-2` (`gates/grounding-scope-baseline`,
+`gates/grounding-scope-baseline-fronted`, D-13/D-14, 2026-09-21) deliberately let a claim that keeps a value
+already flagged nominal/rated/typical drop an adjunct that only restates that value's own reference
+condition — an intentional, later, already-accepted REFUSED → ADMITTED flip on exactly one named class, not
+a fresh defect in this unit's own fix. Measured: 48 of the shipped corpus's contiguous projections move on
+exactly this (all substrings of `coolant-spec.txt` line 3, all retaining `nominal`). The claim above is
+**reworded, not struck**, per that reconciliation: `G-FPP-c` and the accepted refuse arms of `G-FRC`/`G-FPS`
+are safe by construction **outside that one named class**; `zz_p17_punctuation_cost_probe_test.go`'s
+`admittedBySBLCarveOut` now recognises it explicitly and keeps failing on anything else.
 
 ### ⭐ 15 OF THE 17 ARE NOT THIS AXIS AT ALL, AND I MEASURED WHICH RATHER THAN ASSERTING IT
 

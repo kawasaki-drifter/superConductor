@@ -257,10 +257,83 @@ over-relaxation or over-refusal this amendment forbids on either side.
 
 ---
 
+## §11 AMENDMENT 2026-09-21 — `24GROUND-P40` (HIGH): `SUP-4`, `splitAndClauses`'s all-or-nothing fallback reopens the graft when one and-joined clause carries no quantity
+
+**Reviewer-authored against `OPEN-FINDINGS` `24GROUND-P40` (HIGH), prover pass 187
+(`AUDIT-FINDINGS-2026-09-21-PROVER187.md`), BEFORE any fix exists.** Authored from the prover's own measurement
+(RUN, through the real exported `grounding.ChunkBacksClaim`, not a proxy) — this reviewer did not re-derive the
+finding by reading `support.go` beyond confirming the seam this amendment already owns (§2, `SUP-3`'s own
+mechanism description). The fresh fixture rows below (§12) were independently measured this pass, disposable
+in-package test, run, deleted, `git status --short` confirms no trace — not copied from the finding's own
+example verbatim except `G-SUP-q`, which the finding's own text already gives as its primary repro (the same
+precedent `G-SUP-l` set for `24GROUND-P38`).
+
+**The hole.** `SUP-3` (§8 above) closed the and-joined graft by having `splitAndClauses` cut a line on every
+"and" so condition (3) sees each clause separately. But the cut is **all-or-nothing**: if ANY resulting segment
+has no quantity of its own (`extractQuantities` empty), `splitAndClauses` returns the WHOLE line unsplit —
+exactly `SUP-3`'s own pre-fix vulnerable state, every clause pooled back into one bag for condition (3)'s
+bigram-SET check. A quantity-less clause is ordinary technical writing — a hedge, a status note, a procedural
+aside ("recently inspected", "the panel was relabelled") — sitting beside two or more quantity-bearing clauses.
+`numericGuard` does not save it either: it asks only whether SOME quantity anywhere in the pooled sentence
+entails the claim's quantity, with no entity binding — the wrong-entity graft is precisely what condition (3)'s
+bigram-adjacency check exists to catch and precisely what pooling defeats.
+
+> **`SUP-4` — A QUANTITY-LESS CLAUSE IN AN "AND"-JOINED LIST MUST NOT POOL THE OTHER CLAUSES' QUANTITIES INTO
+> ONE BAG.** When one or more clauses of a coordinating-conjunction list carry no quantity of their own, the
+> clauses that DO carry a quantity must still be checked against the claim with the same per-clause entity
+> binding `SUP-3` already requires when every clause has a quantity. A claim that grafts one quantity-bearing
+> clause's entity onto a DIFFERENT quantity-bearing clause's value, in a list that also contains a
+> quantity-less clause, MUST be refused — regardless of the quantity-less clause's position (leading, medial,
+> or trailing) in the list. This MUST NOT be achieved by refusing every claim against any chunk containing a
+> quantity-less "and"-joined clause (`G-SUP-t` below stays ADMITTED — a genuine fact through the same
+> hedge-clause chunk must still ground) and MUST NOT regress `SUP-3`'s own already-accepted arms
+> (`G-SUP-l..p`, unchanged).
+
+---
+
+## §12 What this amendment's gate observes
+
+Five new rows, added to the existing `supportCases` table, alongside the frozen `G-SUP-a..p` arms (unchanged,
+still passing exactly as before).
+
+| the input | `ChunkBacksClaim` must return | gate | at HEAD (2026-09-21) |
+|---|---|---|---|
+| three and-joined clauses, quantity-less clause LEADING ("the pump was recently inspected"), then two quantity-bearing clauses (pressure, bar); claim grafts clause 3's entity onto clause 2's value — the finding's own primary repro | `false` | `G-SUP-q` | **RED** (returns `true`) |
+| three and-joined clauses, quantity-less clause MEDIAL ("the maintenance log was updated"), quantity-bearing clauses either side (volume, litres); claim grafts across them — a fresh domain, not `G-SUP-q`'s pressure wording, closing the CLASS (`24GROUND-P15`'s lesson) and the position axis | `false` | `G-SUP-r` | **RED** (returns `true`) |
+| three and-joined clauses, quantity-less clause TRAILING ("the enclosure was repainted last quarter"), quantity-bearing clauses either side (rated output, kilowatts); claim grafts across them — closes the third position | `false` | `G-SUP-s` | **RED** (returns `true`) |
+| isolating control: the SAME chunk as `G-SUP-q` (quantity-less clause pooled with two quantity-bearing clauses); claim is the GENUINE fact stated by one of the quantity-bearing clauses, not a graft — proves the mechanism must keep grounding a real fact through a hedge-clause chunk, not merely refuse the chunk wholesale | `true` | `G-SUP-t` | GREEN already (regression floor — must stay `true` after the fix) |
+| isolating control: ONE quantity-bearing clause plus a quantity-less clause (no second quantity to graft — the shape the shipped corpus's own `coolant-spec.txt` line 7 instantiates, per the finding's "Reachability" note); claim substitutes a wrong number nowhere in the chunk — proves `numericGuard`'s own number check still functions in the single-quantity-plus-hedge shape, an axis `G-SUP-q..s` do not exercise | `false` | `G-SUP-u` | GREEN already (regression floor — must stay `false` after the fix) |
+
+**BOTH HALVES, AGAIN.** `G-SUP-q`/`r`/`s` alone would be satisfied by refusing every claim against any chunk
+containing a quantity-less "and"-joined clause — `G-SUP-t` forbids that (a hedge clause must not turn off
+grounding for the genuine facts sitting beside it, `docs/01` §7's over-refusal wall). `G-SUP-t`/`u` alone would
+be satisfied by never touching `splitAndClauses`'s all-or-nothing fallback at all, which is the live defect.
+Only a fix that binds each quantity-bearing clause's entity independently, treating the quantity-less clause as
+neither a blocker nor a license, passes all five together — and `G-SUP-l..p` (SUP-3's own arms, unchanged)
+must independently keep their required verdicts, since a fix broad enough to close `q`/`r`/`s` but that also
+disturbs the two-clause-only shapes those arms cover is not this amendment's fix either.
+
+---
+
+## §13 The owed certifying mutant (at acceptance, not now)
+
+Same posture as §4/§7/§10: the defect IS the shipped code's current behaviour (`splitAndClauses`'s
+all-or-nothing fallback, unmodified, is what returns `true` for `G-SUP-q`/`r`/`s`), so no mutant is owed at
+authoring — the RED itself is the evidence. **Owed at acceptance:** revert/delete whatever per-clause binding
+the fix adds → `G-SUP-q`, `G-SUP-r`, and `G-SUP-s` must each independently go RED again; `G-SUP-t` must
+independently be shown to still admit (stay `true`) against the fix AS SHIPPED, not just at HEAD; `G-SUP-u`
+must independently be shown to still refuse (stay `false`); and `G-SUP-l..p` (the frozen `SUP-3` arms) must
+independently be shown to keep their required verdicts unchanged — a fix broad enough to close `q`/`r`/`s` but
+that also flips any of `t`/`u`/`l..p` is the exact over-relaxation or over-refusal this amendment forbids on
+either side.
+
+---
+
 ## Change log (`docs/06` §3)
 
 | # | Date | Change | Reason |
 |---|------|--------|--------|
+| 6 | 2026-09-21 | **`SUP-4` amendment authored: `G-SUP-q`/`G-SUP-r`/`G-SUP-s` (quantity-less and-joined clause pooling the other clauses' quantities, leading/medial/trailing position, three fresh domains) added, RED at HEAD (all three currently ADMIT the fabrication); `G-SUP-t`/`G-SUP-u` (genuine fact through the same hedge-clause chunk; wrong-number claim against a single-quantity-plus-hedge chunk) added as already-GREEN regression floors. No product code touched; no existing case's expected verdict changed; `G-SUP-l..p` (`SUP-3`) re-verified unmoved.** | `OPEN-FINDINGS` `24GROUND-P40` (HIGH) — prover pass 187, `AUDIT-FINDINGS-2026-09-21-PROVER187.md`, falsifying `SUP-3`'s own "a mis-split only ever REFUSES more, never ADMITS" hedge the same round it shipped. |
 | 5 | 2026-09-21 | **`SUP-3` amendment authored: `G-SUP-l`/`G-SUP-m`/`G-SUP-n` (and-joined multi-fact chunk, single-fragment graft across the conjunction, two- and three-clause) added, RED at HEAD (all three currently ADMIT the fabrication); `G-SUP-o`/`G-SUP-p` (period-separated isolating control, genuine full-swap isolating control) added as already-GREEN regression floors. No product code touched; no existing case's expected verdict changed.** | `OPEN-FINDINGS` `24GROUND-P38` (HIGH) — prover pass 185, `AUDIT-FINDINGS-2026-09-21-PROVER185.md`, falsifying `SUP-2`'s own named "NAMED CEILING, NOT A PROOF" hedge the same round it shipped. |
 | 4 | 2026-09-21 | **`G-SUP-i`/`G-SUP-j` chunk strings trimmed of their trailing "under standard load"/"under full load" scope-adjunct clause; §6's `G-SUP-i` row description corrected to no longer claim byte-identity with the live `24GROUND-P36` pair.** No case's expected verdict (`backs`) changed; no existing frozen case touched. | **D-12** (`ops/conductor/DECISIONS-LOG.md`, delegated, 2026-09-21) — the untrimmed `G-SUP-i` chunk was byte-identical to `gates/grounding-frame-position`'s already-accepted, frozen `b1T_trailing_shipped` row, so the case would go RED for condition (6)'s unrelated property instead of `SUP-2`'s own condition (3). Ruling notes this does NOT by itself close `24GROUND-P36` — see D-12 §"Binds". |
 | 3 | 2026-09-21 | **`SUP-2` amendment authored: `G-SUP-i`/`G-SUP-j` (genitive/PP-alternation, must ADMIT) + `G-SUP-k` (disguised two-entity inversion, must keep REFUSING) added to the frozen `supportCases` table. `G-SUP-i`/`G-SUP-j` RED at HEAD (condition (3) over-refuses); `G-SUP-k` green already (regression floor). No product code touched; no existing case's expected verdict changed.** | `OPEN-FINDINGS` `24GROUND-P37` (HIGH) — diagnosis of `24GROUND-P36`'s live 9/9 grounding failure on the shipped champion, `AUDIT-FINDINGS-2026-09-21-PROVER184.md`. |

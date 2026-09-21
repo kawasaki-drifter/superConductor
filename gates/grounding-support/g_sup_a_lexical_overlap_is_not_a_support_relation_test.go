@@ -205,6 +205,54 @@ var supportCases = []supportCase{
 		claim: "the north tank holds 500 liters and the south tank holds 300 liters.",
 		backs: false,
 	},
+
+	// G-SUP-q: the finding's own primary repro. Three and-joined clauses, quantity-less clause LEADING
+	// ("the pump was recently inspected"), then two quantity-bearing clauses. splitAndClauses' all-or-nothing
+	// fallback pools all three back into one bag (one segment has no quantity), reopening SUP-3's own graft.
+	// MUST REFUSE.
+	{
+		name:  "and_joined_quantityless_clause_leading_graft",
+		chunk: "The pump was recently inspected and the primary loop operates at a pressure of 47.3 bar and the secondary loop operates at a pressure of 12.1 bar.",
+		claim: "The secondary loop operates at a pressure of 47.3 bar.",
+		backs: false,
+	},
+	// G-SUP-r: same hole, quantity-less clause MEDIAL, fresh domain (volume/litres, not pressure/bar) --
+	// closes the CLASS (24GROUND-P15) and the position axis, not just G-SUP-q's one instance. MUST REFUSE.
+	{
+		name:  "and_joined_quantityless_clause_medial_graft",
+		chunk: "The north tank holds a volume of 800 litres and the maintenance log was updated and the south tank holds a volume of 350 litres.",
+		claim: "The south tank holds a volume of 800 litres.",
+		backs: false,
+	},
+	// G-SUP-s: same hole, quantity-less clause TRAILING, fresh domain (rated output/kilowatts) -- closes the
+	// third position. MUST REFUSE.
+	{
+		name:  "and_joined_quantityless_clause_trailing_graft",
+		chunk: "The backup generator delivers a rated output of 500 kilowatts and the standby turbine delivers a rated output of 150 kilowatts and the enclosure was repainted last quarter.",
+		claim: "The standby turbine delivers a rated output of 500 kilowatts.",
+		backs: false,
+	},
+	// G-SUP-t: isolating control. The SAME chunk as G-SUP-q; claim is the GENUINE fact one of the
+	// quantity-bearing clauses states, not a graft. Proves a fix must not refuse every claim against a chunk
+	// that happens to contain a quantity-less and-joined clause -- the hedge clause must not turn off
+	// grounding for the real facts sitting beside it (docs/01 §7 over-refusal). MUST STAY ADMITTED.
+	{
+		name:  "and_joined_quantityless_clause_genuine_fact_control",
+		chunk: "The pump was recently inspected and the primary loop operates at a pressure of 47.3 bar and the secondary loop operates at a pressure of 12.1 bar.",
+		claim: "The primary loop operates at a pressure of 47.3 bar.",
+		backs: true,
+	},
+	// G-SUP-u: isolating control. ONE quantity-bearing clause plus a quantity-less clause -- no second
+	// quantity to graft (the shape coolant-spec.txt line 7 instantiates per the finding's own "Reachability"
+	// note). Claim substitutes a wrong number nowhere in the chunk. Proves numericGuard's own number check
+	// still functions in the single-quantity-plus-hedge shape, an axis G-SUP-q..s do not exercise. MUST STAY
+	// REFUSED.
+	{
+		name:  "and_joined_quantityless_clause_single_quantity_wrong_number_control",
+		chunk: "The pump was serviced last month and the primary loop operates at a pressure of 47.3 bar.",
+		claim: "The primary loop operates at a pressure of 99.9 bar.",
+		backs: false,
+	},
 }
 
 func TestGSUP_ChunkMustActuallyBackTheClaim(t *testing.T) {
@@ -242,11 +290,13 @@ func TestGSUP_ChunkMustActuallyBackTheClaim(t *testing.T) {
 	}
 
 	// NON-VACUITY. The case set must be the one the findings measured — if it shrinks, the gate observes less
-	// than it claims. 18 cases: 3 controls, 7 contradictions (24GROUND-P4/P9), 2 must-admit + 1 must-refuse
-	// SUP-2 arms (24GROUND-P37), 3 must-refuse + 2 must-refuse-control SUP-3 arms (24GROUND-P38).
-	if len(supportCases) != 18 {
-		t.Fatalf("G-SUP FIXTURE: %d cases, want 18 (3 controls + 7 contradictions + 3 SUP-2 arms + 5 SUP-3 arms). The\n"+
-			"findings' measured sets (24GROUND-P4 + 24GROUND-P9 + 24GROUND-P37 + 24GROUND-P38) must not be quietly narrowed.",
+	// than it claims. 23 cases: 3 controls, 7 contradictions (24GROUND-P4/P9), 2 must-admit + 1 must-refuse
+	// SUP-2 arms (24GROUND-P37), 3 must-refuse + 2 must-refuse-control SUP-3 arms (24GROUND-P38), 3 must-refuse
+	// + 2 must-not-regress SUP-4 arms (24GROUND-P40).
+	if len(supportCases) != 23 {
+		t.Fatalf("G-SUP FIXTURE: %d cases, want 23 (3 controls + 7 contradictions + 3 SUP-2 arms + 5 SUP-3 arms +\n"+
+			"5 SUP-4 arms). The findings' measured sets (24GROUND-P4 + 24GROUND-P9 + 24GROUND-P37 + 24GROUND-P38 +\n"+
+			"24GROUND-P40) must not be quietly narrowed.",
 			len(supportCases))
 	}
 	if t.Failed() {

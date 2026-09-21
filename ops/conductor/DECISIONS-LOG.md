@@ -3,6 +3,60 @@
 Every ruling here is **delegated** — made by a fresh adjudicator context against the frozen docs, never
 presented as operator-reviewed. Any ruling reopens at operator word. Newest first.
 
+### D-16 — Who owns the delegated OPEN-FINDINGS Status-closure step as standing work, and should the file's own "the reviewer must not edit this file" line be corrected to match? — RULED 2026-09-21 (delegated)
+
+**Verdict: RULE — option (1), the proposer's recommendation, adopted, and executed directly rather than
+merely bound to a lane.** `OPEN-FINDINGS.md`'s rules section (lines 9-18) is amended in place: the
+2026-07-23 "Dave sets `Status`; the reviewer must not edit this file" line is replaced with the 2026-07-28
+delegation's actual terms (reviewer-lane closure, independently re-verified, labelled `delegated`,
+reopenable at operator word, trust-scope/irreversible-act rows still surfaced to the operator first) —
+done, this ruling, not deferred to a future reviewer pass.
+
+**Grounds.** `OPEN-FINDINGS.md` is not one of the four constitution docs (`docs/00/02/03/04`) reserved to
+operator-pen-only under `docs/00` §6 / `ADDENDUM` §2 item 4, and `guard-paths.sh`'s CONSTITUTION set (per
+`D-10`'s own verification of it) does not include it — so amending its text is not a reserved-set act and
+needs no prepared-diff/operator-apply cycle. `docs/00` §6's 2026-07-28 row already settled the substantive
+question (who may close a row, and how it must be labelled); what was missing was `OPEN-FINDINGS.md` itself
+saying so, since lane-readers consult THIS file's own header mid-task, not `docs/00` §6 — which is exactly
+why the stale sentence caused real drift three times (`24CONF-P1` surviving three conformance passes;
+`24GROUND-P39`/`REVIEW-r186` disclosing the identical block a second way) despite the delegation having
+been operator-ruled five weeks earlier. My own role's standing instruction — *"If a ruling changes what the
+ledger says about a finding, update the OPEN-FINDINGS row Status yourself, marked delegated — that lane was
+already delegated 2026-07-28"* — extends naturally from a single row's `Status` cell to the file's own
+governing rule about that cell: both are the same delegated-editing authority over the same non-reserved
+file, and leaving the rule text wrong is the mechanism, not merely a symptom, of the recurring finding.
+
+**Considered against ruling (1), stated per the role's own requirement:**
+1. *An adjudicator fixing the reviewer's own operating document, rather than binding the reviewer lane to
+   fix it, blurs proposer-never-equals-decider* — the concern has real shape elsewhere in this pipeline
+   (`docs/03` §1's step-1/step-3 boundary). Weighed: this is not a design judgment call about how the
+   reviewer should work — the proposer (`24CONF-P18`) and the frozen `docs/00` §6 text both already state
+   the exact replacement language; there is no discretion being exercised that a reviewer round would
+   exercise differently. It is a transcription of an already-ruled fact into the one document that failed
+   to carry it, the same class of act as updating a `Status` cell, which my prompt already authorizes
+   directly.
+2. *Leaving the file's original wording as an unedited "historical record" and layering the correction
+   elsewhere (option 2) costs nothing and preserves provenance* — weighed and rejected on the evidence, not
+   in principle: option 2 IS what has been in effect since 2026-07-28 (the delegation already exists, in
+   `docs/00` §6, "elsewhere" from `OPEN-FINDINGS.md`'s point of view) and it demonstrably failed to prevent
+   drift three times because the lane doing row-by-row work reads this file's header, not the product
+   doc's change log, while mid-task. A fourth deferral on the theory that a future pass will remember an
+   unwritten exception to a written rule repeats the exact mechanism this finding names.
+3. *Auditor-lane closure (option 3) is cheapest-per-pass since the auditor already surfaces the drift* —
+   weighed and rejected: `PROMPT-AUDIT.md`'s own charter is find-never-fix ("no rulings, and no fixes...
+   never close your own finding") — assigning a closure act to that lane is a direct charter conflict, not
+   a scheduling convenience, and would blur the cold-independence property the auditor exists to hold.
+
+**Binds:** `OPEN-FINDINGS.md`'s rules section now states the 2026-07-28 delegation directly (edited this
+ruling, above); no further reviewer- or auditor-lane action is owed to make the text match the substance.
+The MEASURED-example callouts under the old rule are preserved and a third callout appended recording why
+the rule itself was corrected, so the file's own history of getting this wrong (twice) is not erased by
+the fix. This ruling amends `OPEN-FINDINGS.md`'s rules section only — no findings-table row is edited by
+it, and `24CONF-P1`/`24GROUND-P39`'s own already-closed rows stand as closed by the prior rounds that
+closed them.
+
+**Delegated; reopens at operator word.**
+
 ### D-15 — Does L5.7 (the unified shell) authorize additive, read-only backend wire fields, or does exposing them need a separate unit? — RULED 2026-09-21 (delegated)
 
 **Verdict: RULE — option (2) adopted, AGAINST the proposer's recommendation (option 1).** `gates/L5.7/`

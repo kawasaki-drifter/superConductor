@@ -7,6 +7,11 @@ Proposer never equals decider. Reserved-set items still get filed here; the adju
 
 (none — see ruled items below)
 
+(D-16 ruled 2026-09-21 — option 1 adopted, the proposer's recommendation, executed directly rather than
+merely bound to a lane: `OPEN-FINDINGS.md`'s rules section amended in place to state the 2026-07-28
+Status-closure delegation's actual terms, superseding the stale 2026-07-23 "Dave sets `Status`" line that
+caused the drift — see DECISIONS-LOG.md)
+
 (D-15 ruled 2026-09-21 — option 2 adopted, AGAINST the proposer's recommendation (option 1): `H-L57-1`
 (P2/P7/P8/P9's undeclared backend fields on `/v1/status`, `/v1/roster`, `/v1/library`, the provision
 verbs) stays out of `gates/L5.7`'s scope, named holes, ships absent/placeholder; the wire-contract

@@ -5833,3 +5833,70 @@ other corpus document; no attempt at a LIVE (not dormant) exploit of `24CONF-P17
 bare wrong number; `gates/L5.7` (SwiftUI/frontend) untouched by this Go-side pass, standing gap.
 
 Detail: `AUDIT-FINDINGS-2026-09-21-PROVER187.md`.
+
+## 2026-09-21 — PROVER PASS 188 (out-of-loop falsifier) at `b52df39ea` (previous pass: 187 at `0efafe275`)
+
+Range: 187 (`0efafe275`) -> HEAD (`b52df39ea`), plus an uncommitted reviewer round (`REVIEW-r187`, D-16 filed,
+read for context, not re-litigated -- a ledger-routing question, not a falsifiable property). Units accepted
+in range: SUP-3 ACCEPTANCE (`577abcd05`), SUP-4/`24GROUND-P40` ACCEPTANCE (`e14d7e703`), SUP-5/`24GROUND-P39`
+gate+ACCEPTANCE (`9ff425a31`/`39403dac3`), L5.7 P11/P12 + Step 2 SwiftUI shell, the `docs/00`/`docs/02`
+export-is-a-requirement constitution edit (`15dabc506`, independently verified operator-pen by the 8th
+conformance pass, not re-litigated here), the 8th conformance pass itself (`6317b3839`, filed `24CONF-P18`),
+and `b52df39ea` (BUILDER 24CONF-P17: `admittedBySBLCarveOut` phrase-absence fix + new
+`admittedByBlockRelocationCarveOut`).
+
+Focus: `b52df39ea`, the freshest unit, fixing a prover-filed soundness gap in the SAME probe file this pass
+had most reason to distrust -- the backstop for the backstop.
+
+Reproduced `24CONF-P17`'s own two adversarial pairs against the fixed `admittedBySBLCarveOut`: both now
+correctly return `false` (MEASURED, disposable probe, deleted, no trace) -- the fix holds. Then read the
+SECOND function the same commit added, `admittedByBlockRelocationCarveOut`, against the exact production
+call site it claims to explain (`support.go:2380`): production only ever consults `admitsBlockRelocation`
+when `orderOK` is already `false` (short-circuit `&&`), but the new carve-out calls `admitsBlockRelocation`
+unconditionally, never checking `orderOK` for the winning sentence -- the identical co-occurrence-not-
+causation shape `24CONF-P17`'s own finding named, reintroduced in the fix commit's own sibling function.
+
+**Filed `24CONF-P19` (MED):** MEASURED via a disposable in-package probe (run, deleted, no trace) rerunning
+the shipped corpus's full contiguous-projection sweep: of 44 REFUSED->ADMITTED pairs the block-relocation
+carve-out claims to explain, 37 (84%) had `orderOK` already `true` on the winning sentence -- production
+never consulted `admitsBlockRelocation` for them, a coincidental pattern match, not a causal account. Of
+those 37, 0 lack an independent, legitimate `admittedBySBLCarveOut` explanation -- currently masked, not
+live, because this corpus's one SBL-eligible sentence's truncations happen to also satisfy the relocation
+predicate by construction. Graded MED (not HIGH) on that measured-harmless-today basis; the masking is
+corpus-coincidental, not structural, so a future admission mechanism without an independent SBL explanation
+that happens to satisfy `admitsBlockRelocation`'s pattern would be silently absorbed as "explained" --
+reproducing the exact masking failure this same commit's own message claims to have fixed.
+
+**Why the fix commit's own `TestP17Cost...` re-run (`UNEXPLAINED: 0`) missed it:** that count only
+distinguishes explained-by-either-carve-out from explained-by-neither; it cannot see that one disjunct is
+itself unsound when the other disjunct's coverage happens to be total on today's fixture -- the same
+structural blind spot `24CONF-P17` named for the SBL function before it was fixed, now one level up in its
+sibling, added in the commit that fixed the first instance.
+
+**Section 3 TRIPWIRES, all four executable ones re-proven by execution:** `sandbox-denies-network` (LIVE,
+`TestG12a_NetworkDeniedByEnforcement`, `-tags "gate livegate"`) PASS; `provenance-never-launders` (LIVE,
+`TestG13e_MlxLabelledSwapStillRefused`) PASS; `record-append-only` (`TestG22a_RecordIsAppendOnly`) PASS;
+`no-unauthenticated-file-read` (`TestGStoreI_TraversalTagFailsClosed`) PASS; `seal-fails-closed`
+UNREACHABLE-THIS-PASS (non-interactive sandboxed session, standing, not newly blocked). `just tripwire` fresh
+GREEN; `citations.sh --check` violations=0 (cited=360 resolving=355, +1 row this pass); `lineage.sh --check`
+violations=0, files=386; `TestG09` ok.
+
+**Section 4b:** re-read `docs/00` before judging; this pass's own finding reaches `docs/00-PRODUCT.md` §3's
+non-laundering/fabrication-refusal invariant via the same chain `24CONF-P17` used -- no drift candidate, the
+unit under scrutiny is a direct response to that line. The `15dabc506` constitution edit is a direct operator
+addition, already independently verified operator-pen by the 8th conformance pass, not re-litigated here.
+
+**PROBE CLASSES:** (1) direct reproduction of a prior finding's own adversarial pairs against the shipped fix
+before looking for anything new. (2) direct comparison between a non-gate probe's carve-out function and the
+EXACT short-circuit condition at its production call site (not only the function it wraps) -- the same class
+pass 187 used, applied one level up, on the sibling function the same commit introduced. (3) full corpus-wide
+census (44 pairs, narrowed to 37 coincidental, narrowed again to independent-coverage check) rather than one
+hand-picked example, so "currently masked" is measured, not assumed. (4) full §3 tripwire re-execution.
+(5) §4b re-check.
+
+**NOT RUN, gap visible:** no attempt to construct a second SBL-eligible sentence to force the 37-pair overlap
+open and observe a live false pass -- named as a structural risk, not demonstrated live, consistent with MED
+not HIGH. `gates/L5.7` (SwiftUI/frontend, Step 2 shell landed this range) untouched by this Go-side pass --
+standing gap, named in pass 187 too, not yet picked up.
+
+Detail: `AUDIT-FINDINGS-2026-09-21-PROVER188.md`.

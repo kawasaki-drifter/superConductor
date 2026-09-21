@@ -550,15 +550,23 @@ func (e *verbEngine) streamReport(w http.ResponseWriter, r *http.Request, reques
 	infoByID := citationInfoByChunkID(admitted)
 	emitProgressLane(sw, rep.Lines, admitted, infoByID, outcome, depth)
 
-	// B7 — see streamAnswer's identical comment; the report half shares servedOnly for the same reason it
-	// shares emitProgressLane: the two verbs cannot drift on what "never crosses the wire" means.
+	// NOT servedOnly here — this was the bug (measured this pass: gates/verbs-substance G-VSUB-c RED at
+	// HEAD, "no report line is the literal UNKNOWN"). B7's servedOnly() exists to stop an ungrounded
+	// ASK claim's real drafted TEXT from reaching the wire even downgraded-and-labelled (AssembleAnswer
+	// keeps `c.Text` verbatim on downgrade, answer.go:119) — that concern does not apply here.
+	// AssembleReport (services/agent/report.go) already REPLACES an ungroundable line's text with the
+	// literal Unknown sentinel before this function ever sees it (report.go:97, "text gone, no
+	// citation"); nothing unsafe is riding in an Ungrounded report line. Applying servedOnly() to
+	// Lines dropped that sentinel from the served array entirely, which is exactly the failure L3.4's
+	// own invariant forbids: "a line the corpus does not support... is KEPT (a half-filled report is
+	// honest; deleting the line hides a hole)" (report.go:26-27, docs/00 §2). Serve wireLines unfiltered.
 	wireLines := toWireClaims(rep.Lines, infoByID)
 	refused, allRefused := partiality(wireLines)
 	sw.event("result", wireReport{
 		Kind:          string(rep.Envelope.Kind),
 		Class:         string(rep.Envelope.Class),
 		Producer:      wireProducer(rep.Envelope.Producer),
-		Lines:         servedOnly(wireLines),
+		Lines:         wireLines,
 		RefusedClaims: refused,
 		Refusal:       allRefused,
 	})

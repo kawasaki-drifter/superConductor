@@ -1,10 +1,13 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"time"
 
+	"superconductor/api/envelope"
+	"superconductor/api/grounding"
 	"superconductor/services/agent"
 	"superconductor/services/knowledge"
 )
@@ -15,11 +18,17 @@ const worthALookCap = 20
 
 // walRow is the wire shape of one "worth a look" entry (docs/02 L5.2). Each carries WHY it surfaced —
 // never a bare id list (a reason-less entry is a Tier-3 alarm wearing a Tier-2 badge, docs/01 §2.4).
+//
+// DocID (R3-1, gates/worthalook-resolve) is the document the row's record is actually ABOUT — resolved
+// from a surviving citation, never invented — so the UI can open the real document instead of falling
+// back to an unfiltered Library. Omitted (empty) whenever the record has nothing to point at: an
+// ungrounded/refused answer or a Computation record. See resolveWorthALookDocID.
 type walRow struct {
 	ID    string `json:"id"`
 	Kind  string `json:"kind"`
 	Class string `json:"class"`
 	Why   string `json:"why"`
+	DocID string `json:"doc_id,omitempty"`
 }
 
 // handleWorthALook serves the Tier-2 "worth a look" list (docs/01 §2.4, docs/02 L3.5/L5.2). It is PULLED,
@@ -37,6 +46,10 @@ func (s *server) handleWorthALook(w http.ResponseWriter, r *http.Request) {
 	if st := s.store.Load(); st != nil {
 		entries, err := st.Query(r.Context(), knowledge.Query{Limit: knowledge.MaxLimit})
 		if err == nil {
+			// The SAME live corpus /v1/library reads, re-fetched THIS request — never a cached or ask-time
+			// snapshot. R3-1: a doc_id must resolve in the current corpus or it is not served at all (a
+			// document later removed from the corpus must not leave a dangling id behind).
+			docIDByChunk := chunkDocIDs(r.Context(), st)
 			// Rank ALL candidates deterministically, then take the presentation cap.
 			surfaced := agent.Rank(time.Now(), entries)
 			for i, sf := range surfaced {
@@ -48,10 +61,54 @@ func (s *server) handleWorthALook(w http.ResponseWriter, r *http.Request) {
 					Kind:  string(sf.Entry.Kind),
 					Class: string(sf.Entry.Class),
 					Why:   sf.Why,
+					DocID: resolveWorthALookDocID(sf.Entry, docIDByChunk),
 				})
 			}
 		}
 	}
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(rows)
+}
+
+// chunkDocIDs maps every chunk id in the CURRENT corpus to its document id — the same read
+// handleLibrary serves, so a worth-a-look row's doc_id is only ever one that /v1/library would also
+// show this request. A Retrieve failure yields an empty map (honest absence, not a 500 — the worth-a-look
+// list itself still serves without doc_id resolution).
+func chunkDocIDs(ctx context.Context, st *knowledge.Store) map[string]string {
+	m := map[string]string{}
+	chunks, err := st.Retrieve(ctx, knowledge.RetrieveQuery{TopK: knowledge.MaxLimit})
+	if err != nil {
+		return m
+	}
+	for _, c := range chunks {
+		m[c.ID] = c.DocID
+	}
+	return m
+}
+
+// resolveWorthALookDocID resolves the document a record is actually about, from its own surviving
+// citations, never a guess (R3-1). Only a Measured (Answer/Report) envelope has anything to point at —
+// Ungrounded, Refused and Computed records carry no citation at all, and this returns "" for all of
+// them, honestly. The first citation (in claim/citation order) that resolves against the LIVE corpus
+// wins; a citation to a chunk no longer in the corpus is skipped rather than served stale (a resolver
+// that fabricates or serves a stale id is exactly what G-WALR-b's anti-vacuousness arm catches).
+func resolveWorthALookDocID(e envelope.Envelope, docIDByChunk map[string]string) string {
+	if e.Class != envelope.Measured {
+		return ""
+	}
+	if e.Kind != envelope.Answer && e.Kind != envelope.Report {
+		return ""
+	}
+	var claims []grounding.Claim
+	if err := json.Unmarshal(e.Body, &claims); err != nil {
+		return ""
+	}
+	for _, c := range claims {
+		for _, chunkID := range c.Citations {
+			if docID := docIDByChunk[chunkID]; docID != "" {
+				return docID
+			}
+		}
+	}
+	return ""
 }

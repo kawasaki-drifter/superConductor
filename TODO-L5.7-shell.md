@@ -176,8 +176,11 @@ want the actual doc to open up." Confirmed: `AskView.openInLibrary(row)` resolve
 `open(doc: "")` (Library unfiltered) whenever the id does not resolve — and a `WorthALookRow` carries only
 `id/kind/class/why`, **no document field** (`/v1/worthalook`, `handleWorthALook`), so the resolution is a
 guess that is failing. Two parts, both needed:
-- [ ] **Wire (H-L57-1 family / backend):** `/v1/worthalook` rows must carry the resolving handle — a
+- [x] **Wire (H-L57-1 family / backend):** `/v1/worthalook` rows must carry the resolving handle — a
       `doc_id` (and section/chunk) — so the UI never has to guess. Additive, read-only; reviewer red gate.
+      **Done 2026-09-22:** `gates/worthalook-resolve` G-WALR-a/b both green — `handleWorthALook` resolves
+      `doc_id` from the record's surviving citation against the live corpus (`chunk_id` NOT added, per
+      G-L57-d compatibility). See `REPORT-R3-1-wire-builder.md`.
 - [ ] **UI:** opening a worth-a-look row (and a CITATION — same defect, citations also lack an open action)
       navigates to Library **filtered/scrolled to that document**, not Library unfiltered. "Open the actual
       doc" = the document is on screen, selected, not a list the operator must search again. Never

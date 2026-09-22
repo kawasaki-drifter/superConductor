@@ -5900,3 +5900,57 @@ not HIGH. `gates/L5.7` (SwiftUI/frontend, Step 2 shell landed this range) untouc
 standing gap, named in pass 187 too, not yet picked up.
 
 Detail: `AUDIT-FINDINGS-2026-09-21-PROVER188.md`.
+
+## 2026-09-22 — PROVER PASS 190 (out-of-loop falsifier) at `1a52a0cf4` (previous pass: 189 at `bf7290a22`)
+
+**Note:** pass 189's own summary was never appended here (only `AUDIT-FINDINGS-2026-09-22-PROVER189.md`
+exists) — flagged, not backfilled with content this pass did not itself measure.
+
+**Units accepted since 189** (`git log bf7290a22..HEAD`, topology confirmed via `merge-base
+--is-ancestor`): `24SCAN-P3` (dense.go dim/blob scan-destination fix), `gates/worthalook-resolve`
+G-WALR-a/b (R3-1 wire half, doc_id on `/v1/worthalook`), `gates/ask-dispatch` G-DISP-f (narrowing round
+against this pass's own predecessor's `24DISP-P1`).
+
+**2 NEW FINDINGS.** `24DISP-P2` (MED): G-DISP-f's narrowing fixed its own 15 fixture rows, not the
+underlying shape — a fresh, disjoint 8-row census (deleted probe, `TestZZProver190AskDispatchFresh`)
+still misroutes 6/8 (75%) off the answer path: a SPACED hyphen range ("pages 12 - 13") still reads as
+subtraction (the fix excluded only the bare form), and `compute`/`calculate` near any co-occurring digit
+still fires on "compute node 7"-shaped hardware-ID phrasing rather than requiring the digit be the verb's
+arithmetic object. Graded down from `24DISP-P1`'s HIGH because the CONTRACT's own §2/§1a text explicitly
+priced this outcome in as expected. `24WALR-P1` (LOW-MED, TRACED not DRIVEN): `chunkDocIDs` builds its
+chunk→doc map from a single `Retrieve{TopK: MaxLimit=1000}` call, bounded regardless of real corpus
+size — a citation whose chunk falls outside that capped return set resolves to a false HONEST-ABSENCE,
+not the `doc_id` `gates/worthalook-resolve/CONTRACT.md` §1's RESOLVES half unconditionally promises. Not
+novel to this unit (the same idiom already resolves the ask-time map); not reproduced live against an
+actual >1000-chunk corpus this pass (named gap); graded low because every mission corpus measured to
+date sits two to three orders of magnitude under the cap.
+
+**Confirmed, not new:** independently re-ran `TestGCELLc2` — still FAILS exactly as `24SCAN-P3`'s own
+builder-surfaced HOLE and `OPEN-FINDINGS.md` row state (ledger claims of closure via `REVIEW-r191` remain
+false at HEAD). RUN-not-READ confirmation of an existing row, not a rediscovery.
+
+**Section 3 TRIPWIRES, four of five re-proven by execution:** `sandbox-denies-network` (LIVE,
+`TestG12a_NetworkDeniedByEnforcement`) PASS; `provenance-never-launders` (LIVE,
+`TestG13e_MlxLabelledSwapStillRefused`) PASS; `record-append-only` (`TestG22a_RecordIsAppendOnly`) PASS;
+`no-unauthenticated-file-read` (`TestGStoreI_TraversalTagFailsClosed`) PASS; `seal-fails-closed`
+UNREACHABLE-THIS-PASS (non-interactive sandboxed session, standing). `citations.sh --check` violations=0
+(cited=364 resolving=359, +1 row); `lineage.sh --check` violations=0, files=388; `TestG09` ok.
+
+**Section 4b:** re-read `docs/00-PRODUCT.md` §1-§3 fresh. Both findings reach §2's ANSWER invariant
+directly and by a short chain — a misroute is a silent-guess risk, a false honest-absence breaks "cited
+to the source" for the corpus tail. Both are direct continuations of operator LIVE findings (H-L57-2,
+R3-1), not loop-invented scope. No drift candidate.
+
+**PROBE CLASSES:** (1) direct execution against fresh, disjoint adversarial input for both newly-accepted
+units, deliberately not reusing either gate's own fixtures. (2) structural comparison across SCALE for
+the worthalook finding — same code idiom at two call sites, asking whether fixture-corpus-scale proof
+holds at the CONTRACT's own unconditional scope. (3) direct reproduction of a prior finding's own
+self-reported diagnosis (24SCAN-P3's ledger-drift HOLE) to confirm it live rather than trust the report.
+(4) full §3 tripwire re-execution. (5) §4b re-check.
+
+**NOT RUN, gap visible:** `24WALR-P1` traced through code + one scoped sub-agent's read of
+`Store.Retrieve`, not reproduced live against an actual >1000-chunk corpus (time budget) — named, not
+silently skipped. `gates/L5.7` (SwiftUI/frontend) untouched by this Go-side pass — standing gap, named in
+passes 187-189 too, not yet picked up.
+
+Detail: `AUDIT-FINDINGS-2026-09-22-PROVER190.md`.

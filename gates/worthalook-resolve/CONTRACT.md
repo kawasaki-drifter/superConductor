@@ -90,6 +90,23 @@ the wrong fix and this CONTRACT names that explicitly so the builder does not re
   pure SwiftUI client behaviour. Same reasoning as `gates/L5.7/CONTRACT.md` §0/H-L57-0: unobservable by
   `go test`, forbidden to fake with a source-text regex, accepted as a LIVE obligation the operator
   verifies on the next dogfood pass. Not closable from `gates/`.
+- **24WALR-P1 (prover pass 190) — the RESOLVES half's unconditional promise inherits a shared,
+  pre-existing corpus-size ceiling this CONTRACT never named.** `chunkDocIDs` builds its chunk-id→doc-id
+  map from one `st.Retrieve(ctx, knowledge.RetrieveQuery{TopK: knowledge.MaxLimit})` call, and
+  `knowledge.MaxLimit = 1000` (`services/knowledge/store.go:50`) is a hard cap shared with the pre-existing
+  ask-time resolver (`cmd/scd/main.go:1252`/`:1262`, `verbs_prod.go:360`), not a defect novel to this unit.
+  For a corpus whose chunk count exceeds the cap, a citation whose chunk falls outside whatever subset
+  `Retrieve` returns is invisible to the map, so `resolveWorthALookDocID` would return `""` for a record
+  that DOES have a real, resolvable citation — exactly the case §1's RESOLVES half promises unconditionally.
+  Not reproduced live (constructing a >1000-chunk corpus is out of scope for a prover pass); graded
+  LOW-MED, latent — the mission corpora this project has visibility into sit two to three orders of
+  magnitude below 1000 chunks (`docs/00`'s single-MacBook, single-mission framing), and G-WALR-a/b's own
+  fixture corpus is far too small to exercise this boundary either way, so no gate below can see it. Full
+  detail: `AUDIT-FINDINGS-2026-09-22-PROVER190.md`. Recorded rather than gated: closing it mechanically
+  needs either a corpus-scale live fixture (expensive, and still wouldn't prove the *absence* of a ceiling,
+  only push it) or a code change replacing the bulk capped scan with a per-citation targeted lookup — a
+  product decision, not something a reviewer-authored gate should force without a builder round to weigh
+  the two fix shapes named in the finding.
 
 ## 4. Mutants — deferred to acceptance, correctly empty now
 
@@ -112,3 +129,4 @@ Until then, `mutants/` stays empty.
 | Date | Change | Reason |
 |---|---|---|
 | 2026-09-22 | Created. Gate-authored against `OPEN-FINDINGS.md` R3-1's wire half, before any fix exists (`TODO-L5.7-shell.md` ROUND 3 checklist unticked). Reviewer lane, per the standing L5.7-shell pin (`ops/conductor/ADDENDUM.md` §4, reaffirmed 2026-09-22): R3-1 ordered ahead of R3-2 within the pin. | Operator LIVE finding, dogfooding the deployed shell, 2026-09-22. |
+| 2026-09-22 | Accepted at `REVIEW-r194` (2/2 mutants RED). Added §3 hole recording the shared `Retrieve{TopK: MaxLimit}` ceiling. No gate, mutant, or assertion changed — the unit's own accepted property and its 2/2 mutant pass stand untouched; this is documentation only, the legitimate "gates frozen" exception for a hole the CONTRACT's own text did not anticipate at authoring time. | `24WALR-P1` (prover pass 190, LOW-MED, REVIEWER lane): the RESOLVES half's unconditional wording has an unstated corpus-scale exception this pass measured (traced, not driven at scale) — recording it here so a future reader does not read §1 as a promise with no boundary. |

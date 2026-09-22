@@ -178,10 +178,13 @@ func TestAskDispatch(t *testing.T) {
 	})
 }
 
-// realisticPlainQuestions is 24DISP-P1's own 15-row census (AUDIT-FINDINGS-2026-09-22-PROVER189.md),
-// reproduced verbatim: ordinary factual questions an operator asks a provenance appliance, none of them a
-// document-authoring or calculation request, each independently defensible as realistic regardless of what
-// classifyAskKind currently does with it.
+// realisticPlainQuestions is 24DISP-P1's own 15-row census (AUDIT-FINDINGS-2026-09-22-PROVER189.md) PLUS
+// 24DISP-P2's own 6-row extension (AUDIT-FINDINGS-2026-09-22-PROVER190.md), both reproduced verbatim:
+// ordinary factual questions an operator asks a provenance appliance, none of them a document-authoring or
+// calculation request, each independently defensible as realistic regardless of what classifyAskKind
+// currently does with it. The 24DISP-P2 rows are disjoint from the original 15 by construction (a fresh,
+// independently drawn sample) — CONTRACT.md §1a records why widening this SAME census, rather than
+// authoring a parallel gate, is this unit's own recommended fix shape for exactly this finding.
 var realisticPlainQuestions = []string{
 	"What is stated about how sensor 3-1 was provisioned?",
 	"Does the corpus mention part number 220-14?",
@@ -198,6 +201,13 @@ var realisticPlainQuestions = []string{
 	"Does the appliance say anything about batch 100-200?",
 	"What's the difference in firmware between build 12 and build 13?",
 	"Was the incident on 09-21 ever escalated?",
+	// 24DISP-P2 (prover pass 190) — the spaced-hyphen-range and compute-node-as-hardware-ID residuals.
+	"What's the difference between pages 12 - 13 of the manual?",
+	"Compare revision 4 - 2 against the current build.",
+	"What changed between build 12 - 13?",
+	"Compute node 7 rebooted at what time?",
+	"Is compute node 3 still provisioned?",
+	"Node 7's compute usage looked high last night, right?",
 }
 
 // --- wire shapes ---------------------------------------------------------------------------------------

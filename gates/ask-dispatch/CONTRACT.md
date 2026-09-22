@@ -162,13 +162,26 @@ widening row: `G-DISP-f`'s census is now 21 rows, which closes this specific bli
 implementation overfit to the original 15 now fails the 6 new rows by construction) — re-verified at the
 NEXT acceptance pass once the builder greens the widened census.
 
-**`G-DISP-f`'s census is now 21 rows (15 original + 6 from `24DISP-P2`) and RED again — not yet
-acceptance-eligible.** See §1a and §4's `2026-09-22` widening row. Once the builder greens the widened
-census, the reviewer's next mutant pass re-runs both mutants above against it (a full revert should still
-redden; the overfit mutant, unchanged, is now expected to redden too, since it does not cover the 6 new
-rows) and adds at minimum one new mutant targeting whichever of the two residual causes
-(spaced-hyphen-range vs. compute-as-hardware-ID) the fix addresses structurally, per `24DISP-P2`'s own
-"shape of the fix" section.
+**`G-DISP-f`'s census was 21 rows and RED after widening — see §1a and §4's `2026-09-22` widening row.
+Builder greened it `81a1912c0` (`REPORT-24DISP-P2-ask-dispatch-builder.md`): `hasArithmeticHyphen`+
+`rangeContextWords` for the spaced-hyphen-range cause, `hasArithmeticVerb`'s possessive/node guards for the
+compute-as-hardware-ID cause. Reviewer acceptance mutant pass, `2026-09-22` (round r198):** the two
+`24DISP-P1`-era mutants (`census-narrowing-regresses`, `overfit-to-the-fifteen`) had rotted against the
+builder's restructuring (calculationSignal split into `calculationSignal`/`hyphenRangeSignal`/
+`rangeContextWords`/`hasArithmeticHyphen`/`calcVerbSignal`/`digitAnywhere`/`hasArithmeticVerb` — the
+exact-match BEFORE blocks no longer occurred in the tree) — repaired against the current shape, same
+semantics, verified byte-exact (single occurrence) before running. Two new mutants added, one per residual
+cause named above (not one blunt full-revert): `hyphen-range-context-emptied` (empties
+`rangeContextWords`) and `node-possessive-exclusion-removed` (drops the two `continue` guards in
+`hasArithmeticVerb`). `sh scripts/mutants.sh --apply-all gates/ask-dispatch`, foreground, to completion:
+**9/9 RED** (`g-disp-a-b-stuck-on-answer`, `g-disp-a-bait-leaks-through-the-new-door`,
+`g-disp-d-kind-not-stamped`, `g-disp-e-compute-door-touched`, `g-disp-e-report-door-touched`,
+`g-disp-f-census-narrowing-regresses`, `g-disp-f-hyphen-range-context-emptied`,
+`g-disp-f-node-possessive-exclusion-removed`, `g-disp-f-overfit-to-the-fifteen`), tree clean before and
+after. `overfit-to-the-fifteen` turned RED this time (was VACUOUS at the 15-row census) exactly as
+predicted below and in §4's widening row — the mutant's table still names only the original 15 strings, so
+it now fails 24DISP-P2's 6 added rows by construction. **Unit ACCEPTED, `G-DISP-a` through `f`, 21-row
+census.**
 
 ## 4. Change log
 
@@ -179,3 +192,4 @@ rows) and adds at minimum one new mutant targeting whichever of the two residual
 | 2026-09-22 | Added `G-DISP-f` — a 15-row realistic-phrasing census, all asserting `kind=="answer"` — RED at authoring (12/15 misrouted, reproducing `24DISP-P1` exactly). `mutants/` gains two more named-but-unwritten entries for the eventual acceptance pass (§3). Unit reopened: no longer fully accepted until G-DISP-f also greens and gets its own mutant pass. | `24DISP-P1` (prover pass 189, HIGH, REVIEWER lane): this CONTRACT's own §2 predicted exactly this LIVE dogfood gap before any implementation existed; the prover supplied the measurement (RUN, not read) this pass turns into a mechanical, re-runnable gate rather than leaving it as a one-time audit finding nobody re-checks. Legitimate exception to "gates are frozen" (`gates/README.md`) because the new property is the CONTRACT's own disclaimed hole, closed on the CONTRACT's own terms — not a gate reshaped around the implementation's known shape (no mechanism, clause, or regex is named in G-DISP-f itself). |
 | 2026-09-22 | `G-DISP-f` acceptance mutant pass (against the 15-row census, builder-greened `2704336fd`): `census-narrowing-regresses` — RED (`sh scripts/mutants.sh --apply gates/ask-dispatch/mutants/g-disp-f-census-narrowing-regresses.sh`, GREEN before / RED after). `overfit-to-the-fifteen` — GREEN, i.e. the gate STAYED GREEN under the mutation (`sh scripts/mutants.sh --apply gates/ask-dispatch/mutants/g-disp-f-overfit-to-the-fifteen.sh`; VACUOUS by the runner's own classification). This is not a failed mutant: §3 pre-registered this exact outcome as licensed ("if this mutant is indistinguishable from a correct fix ... that is itself a recorded hole, not a false pass"). The runner's word is taken at face value, not argued around. | Scheduled acceptance step named in the `2026-09-22` `G-DISP-f` row above and in §3. |
 | 2026-09-22 | Widened `G-DISP-f`'s census from 15 to 21 rows, adding `24DISP-P2`'s own 6 fresh, disjoint rows (spaced-hyphen page/revision/build ranges; `compute`/`calculate` co-occurring with a hardware-ID digit rather than governing it as an arithmetic object) verbatim from `AUDIT-FINDINGS-2026-09-22-PROVER190.md`. RUN at this widening, same harness, same command: **RED**, 6/21 misrouted (all 6 new rows; the original 15 stay green, unaffected) — reproducing `24DISP-P2`'s own measurement exactly. This also resolves the `overfit-to-the-fifteen` VACUOUS result above going forward: an implementation that special-cases only the original 15 (as that mutant does) now fails the widened census by construction, closing the exact blind spot that mutant demonstrated. `mutants/g-disp-f-census-narrowing-regresses.sh` and `g-disp-f-overfit-to-the-fifteen.sh` are NOT re-run against the widened census this round (the unit is honestly RED again, mid-round — a mutant pass against a RED gate is INCONCLUSIVE by the runner's own rule, §baseline); they will be re-run at the NEXT acceptance, once the builder greens the widened census, alongside whatever new mutant(s) that round adds for the two named residual causes. Widening the SAME gate (not a parallel `G-DISP-g`) follows this CONTRACT's own §2 recommendation verbatim ("widen G-DISP-f's fixture set... rather than expect one narrowing round to close an open-ended phrasing space in one pass") — a legitimate, recorded "gates frozen" exception, same shape as the `G-DISP-f` addition itself. | `24DISP-P2` (prover pass 190, MED, REVIEWER lane): `G-DISP-f`'s own narrowing fixed its own 15 rows, not the underlying shape, exactly as this CONTRACT's own §2 predicted before the narrowing was even written. |
+| 2026-09-22 | Acceptance (round r198): builder greened the widened `G-DISP-f` `81a1912c0` (`rangeContextWords`/`hasArithmeticHyphen` for the spaced-hyphen-range cause, `hasArithmeticVerb`'s possessive/node guards for the compute-as-hardware-ID cause). Repaired the two `24DISP-P1`-era mutants (rotted by the restructuring — BEFORE blocks re-verified byte-exact, single occurrence, before running); added `g-disp-f-hyphen-range-context-emptied` and `g-disp-f-node-possessive-exclusion-removed`, one per residual cause. `--apply-all` foreground to completion: **9/9 RED**, tree clean before/after. `overfit-to-the-fifteen` (unchanged table, still only the original 15) turned RED as predicted, closing the VACUOUS result recorded above. Unit ACCEPTED. | Scheduled acceptance step named in the prior two rows and in §3; `REVIEW-r198.md`. |

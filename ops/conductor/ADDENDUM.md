@@ -43,6 +43,17 @@ drill, field provisioning) · MBOM sign-off, including any model licence verific
 
 ## 4. Work selection — severity first, threads don't outrank findings (reviewer)
 
+**PINNED UNIT (operator standing word, 2026-09-19 onward, reaffirmed 2026-09-22): the L5.7 shell is worked
+FIRST, ahead of ALL other open findings regardless of their severity, until the operator lifts the pin.**
+The operator is dogfooding the shell and filing LIVE findings against it; those are the highest-value work
+in the tree. The pinned set is every OPEN finding whose id or file is L5.7-shell: `L5.7-R2`, `R3-1`, `R3-2`,
+`H-L57-1`, `H-L57-2`, and anything in `superConductor/*.swift` or tagged L5.7. Work these before `24SCAN`,
+`24CONF`, `24GROUND` or any other finding — a HIGH elsewhere does NOT preempt the pin. Only when the pinned
+set is empty or wholly operator-blocked do the rules below govern. Runs that worked `24SCAN-P3`/`24CONF-P6`
+while shell findings sat OPEN (2026-09-22 arc 1) are the drift this pin exists to stop. Order WITHIN the
+pin: R3-1 and R3-2 (operator's newest LIVE findings) and H-L57-1 (makes the placeholders real) first.
+
+
 The 2026-09-20 runs drifted: the loop extended a MED lineage-census-EXAM thread into Round 6 while two
 HIGH findings (`24CONF-P1` rails, `24LINEAGE-P5` Olmo deroster) sat unworked. This rule binds the
 reviewer's choice of WHICH open finding to gate:

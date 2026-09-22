@@ -164,3 +164,46 @@ verdicts; provision per-step attestation. The FRAMES for these must exist (see B
 Every A and B box ticked in your REPORT, each pointing at the Swift that renders it; `xcodebuild` Release
 green; verb gates green; `just tripwire` green. Then the operator redeploys and reads it against the canvas
 again. Report what you did NOT do and why — a ticked box you did not build is worse than an unticked one.
+
+---
+
+## ROUND 3 — operator LIVE read, 2026-09-22 (two findings, root causes confirmed in the Swift)
+
+### R3-1 — Worth-a-look opens the LIBRARY, not the document (partly a WIRE gap)
+Operator: "if I click on Worth a Look it takes me to the Library surface not an individual document — I
+want the actual doc to open up." Confirmed: `AskView.openInLibrary(row)` resolves `row.id` via
+`LibraryIndex.shared.chunk(row.id)?.docID` and calls `LibraryNavigation.shared.open(doc:)`, BUT falls to
+`open(doc: "")` (Library unfiltered) whenever the id does not resolve — and a `WorthALookRow` carries only
+`id/kind/class/why`, **no document field** (`/v1/worthalook`, `handleWorthALook`), so the resolution is a
+guess that is failing. Two parts, both needed:
+- [ ] **Wire (H-L57-1 family / backend):** `/v1/worthalook` rows must carry the resolving handle — a
+      `doc_id` (and section/chunk) — so the UI never has to guess. Additive, read-only; reviewer red gate.
+- [ ] **UI:** opening a worth-a-look row (and a CITATION — same defect, citations also lack an open action)
+      navigates to Library **filtered/scrolled to that document**, not Library unfiltered. "Open the actual
+      doc" = the document is on screen, selected, not a list the operator must search again. Never
+      `open(doc: "")` silently — if a row genuinely has no document, say so, do not navigate to nowhere.
+
+### R3-2 — Ask input + result are WIPED on tab switch. This is the persistence + memory gap.
+Operator: "when I go back to Ask the question has been wiped — I want persistence." Confirmed structural:
+`Shell.content` does `case .ask: AskView()` — a FRESH `AskView` is constructed every time the surface is
+selected, so its `@Published var question` and the whole result are born empty on each visit. Nothing is
+held above the swapping content area. **This is the same statelessness as the missing conversation memory,
+and the operator ties them together explicitly** (SA80 example: "What is the current service rifle?" →
+"SA80"; "What calibre round does it fire?" → "5.56mm" — the second question only works if the first is
+remembered). Fix in two layers:
+- [ ] **Session persistence (UI, now):** lift the Ask surface's state (question, current result, the
+      thread so far) OUT of the swapped view into a shell-lived model (`@StateObject` on `Shell`, or an
+      `AskSession` held above `content`), so switching to Library and back leaves the question, the answer,
+      and the scroll exactly as they were. Surface state survives navigation; it is not reborn.
+- [ ] **Conversation (the queued L3.7 thread — this is its UI half, P13):** the Ask surface becomes a
+      scrolling THREAD — prior turns above (each with its badge), input at the bottom — carried across
+      questions so "what calibre does IT fire" resolves against "the current service rifle". This is the
+      client half of L3.7 (`docs/design/L3.7-thread.md`); the backend `thread` id + corpus-only grounding
+      is the L3.7 verb. The two land together: UI thread view (here) + `/v1/ask` thread param (L3.7). Until
+      the L3.7 verb lands, session persistence (above) still applies — the question and last answer survive
+      navigation even before multi-turn grounding exists.
+
+**Sequencing note for the reviewer/builder:** R3-2's session-persistence layer is pure UI and can land
+immediately, independent of L3.7. The conversational layer is L3.7 + P13 together and is already queued.
+R3-1's UI half can land now against a placeholder doc-open; its wire half needs the `/v1/worthalook`
+`doc_id`. File R3-1 and R3-2 as OPEN-FINDINGS rows on L5.7's critical path.

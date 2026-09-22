@@ -5,7 +5,12 @@ Proposer never equals decider. Reserved-set items still get filed here; the adju
 
 ## OPEN
 
-(none — see ruled items below)
+(none)
+
+(D-17 ruled 2026-09-22 — option 1 REJECTED; a scoped option 2 adopted: all seven `a03Ledger` rows stay,
+reviewer lane corrects the citation from `docs/04` #11/#12 to the ledger's own `24HOME-P1` convention
+(already correct at the file's own line 21, wrong at lines 92/118/180/215); `PremisesCertified` specifically
+is not to be deleted on this finding — see DECISIONS-LOG.md)
 
 (D-16 ruled 2026-09-21 — option 1 adopted, the proposer's recommendation, executed directly rather than
 merely bound to a lane: `OPEN-FINDINGS.md`'s rules section amended in place to state the 2026-07-28

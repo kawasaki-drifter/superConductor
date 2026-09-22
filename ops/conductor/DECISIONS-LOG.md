@@ -3,6 +3,77 @@
 Every ruling here is **delegated** — made by a fresh adjudicator context against the frozen docs, never
 presented as operator-reviewed. Any ruling reopens at operator word. Newest first.
 
+### D-17 — `24CONF-P6`: delete the 7 zero-caller `a03Ledger` rows, or keep them behind a fresh D-item? — RULED 2026-09-22 (delegated)
+
+**Verdict: RULE — REJECT option (1), the proposer's recommendation. ADOPT a scoped version of option (2):
+keep all seven rows; the reviewer lane corrects the misattributed citation in
+`gates/antipattern/g_a03_ledger_test.go` (every occurrence naming `docs/04` #11/#12 as the source of the
+"ahead-of-consumer export, recorded governance decision" carve-out) to the file's own already-correct
+attribution — this is the ledger's OWN governance-precedes-consumer convention (`24HOME-P1`), which the same
+file's header already names correctly at line 21. No `a03Ledger` row is deleted by this ruling.**
+
+**Grounds, verified against the tree, not the proposer's characterisation of it:**
+1. **`docs/04` #11/#12 read in full, twice.** #11: *"CI: fail on any exported symbol whose only callers are
+   `_test.go`. Required init args, no defaulted hooks — make it a compile error."* #12: *"Same check as
+   #11."* Neither sentence, nor anything else in the 81-line frozen file, contains an exception, carve-out,
+   or "recorded governance decision" clause. The finding's factual premise is correct on direct inspection —
+   this is not the proposer's inference, it is what the document says.
+2. **The gate file's own header already knows the true source.** Line 21 of the same file: *"it is the
+   governance-precedes-consumer ledger (`24HOME-P1`)"* — correct. The wrong attribution to `docs/04` #11/#12
+   recurs at lines 92, 180, and 215 — and, unattributed but same shape, at line 118 (the `ExtractEntityWords`
+   row, added 2026-09-13, predating `8383dd504`). So the citation error is a STANDING property of this file,
+   not something the seven disputed rows introduced — confirming the proposer's own aside ("the misattribution
+   predates this pass"). Deleting only the seven newest rows would leave the identical wrong citation standing
+   at four other sites in the same file, including on rows nobody is proposing to touch (`ChunkBacksClaim`,
+   `WholeChunkBacksClaim`, `RerankAndTrim`, `ChunkMentionsAllEntities`, `ExtractEntityWords`,
+   `QuestionRelevanceScoreTruncated` all invoke the same "ahead of its consumer" framing). An incomplete fix
+   that only removes the newest arrivals is arbitrary relative to the actual defect.
+3. **The seven rows are not uniform, and option (1) treats them as if they were.** Six (`ChunkBacksClaimWithFallback`
+   and siblings) are genuinely superseded, dead, and gate-independent — real candidates for the builder to
+   delete the underlying CODE (not just the ledger row) as ordinary hygiene, at its own initiative, any time;
+   nothing in this ruling blocks that, and if it happens the ledger discharges those rows via the mechanism the
+   gate's own header already specifies ("A REMOVED entry is good news... and it STILL reds," reviewer re-freezes
+   with a reason). The seventh, `PremisesCertified`, is a different shape entirely: it is *deliberately* ahead
+   of its own unbuilt consumer (D1), says so in its own doc comment ("NOT WIRED INTO ANY SERVING PATH... this is
+   the mechanical half of its acceptance boundary, built first"), and names its revival condition (D1 landing) —
+   exactly what `docs/03` §5 asks a deferral to do. This is the SAME pattern already used, and never deleted, for
+   `ChunkBacksClaim`/`WholeChunkBacksClaim` earlier in the identical ledger. Deleting `PremisesCertified` to
+   close a LOW-severity citation nit would destroy real, intentional, governance-recorded forward-built product
+   work — the finding itself grades the underlying facts as undisputed ("all seven are genuinely zero-caller...
+   today... only which rule licenses recording that instead of failing on it"), so a code-deletion remedy is
+   mismatched to a citation-only defect.
+
+**Considered against this ruling, in favour of the recommendation (option 1), stated per the role's own
+requirement:**
+1. `docs/03` §5 treats comments as non-evidence precisely so a mis-grounded justification cannot rescue
+   something that shouldn't be there, and the ledger's own header explicitly warns *"Do not edit this list to
+   make a sweep quiet."* One reading: once a citation propping up an admission is shown false, the honest move
+   is to remove what it was propping up, not relabel the prop. **Weighed:** that warning targets REMOVING
+   entries to hide a lost caller (the `24SPILL-P21` shape the header itself measures — a regression erased from
+   view). Here the direction is reversed and the practice being cited isn't actually resting on `docs/04` for
+   its legitimacy — "track a genuine ahead-of-consumer or superseded zero-caller export with a named reason, in
+   a permanently-red ledger built for exactly that" is the ledger's OWN invention (`24HOME-P1`, r60), already
+   exercised repeatedly and never previously reversed. Correcting the citation doesn't rescue an otherwise
+   indefensible admission; it names the rule that was already doing the work correctly.
+2. Blanket deletion is procedurally simpler for the reviewer than distinguishing six rows from one, and the
+   finding is LOW severity, which might argue for the cheapest close. **Weighed:** cheapest-to-execute is not
+   the standard; a functional code deletion is a disproportionate remedy for a documentation-citation defect,
+   and "simpler" here specifically means destroying `PremisesCertified` — a unit built ahead of D1 on operator
+   DIRECTIVE — as an unintended side effect of fixing four lines of commentary.
+
+**Binds:** reviewer lane, in `gates/antipattern/g_a03_ledger_test.go` — correct every occurrence citing
+`docs/04` #11/#12 as the source of the "ahead-of-consumer / recorded governance decision" carve-out (lines 92,
+180, 215; and the `ExtractEntityWords` row at ~118 if its phrasing makes the same implicit claim) to attribute
+it instead to the ledger's own governance-precedes-consumer convention, matching line 21's existing, correct
+wording (`24HOME-P1`). No row of `a03Ledger` is deleted by this ruling. Deletion of the six genuinely-superseded
+wrapper functions' underlying code remains ordinary builder discretion, unblocked and unmandated by this ruling;
+`PremisesCertified` is not to be deleted on the strength of `24CONF-P6` — its ahead-of-consumer status is
+independently governed (D4/D1 instrument, `ops/PHASE-D-ONE-PAGERS-2026-09-17.md`) and stands until D1 gives it
+a production caller or that governance is separately revisited. `OPEN-FINDINGS.md`'s `24CONF-P6` row is updated
+by me (delegated) to reflect this ruling.
+
+**Delegated; reopens at operator word.**
+
 ### D-16 — Who owns the delegated OPEN-FINDINGS Status-closure step as standing work, and should the file's own "the reviewer must not edit this file" line be corrected to match? — RULED 2026-09-21 (delegated)
 
 **Verdict: RULE — option (1), the proposer's recommendation, adopted, and executed directly rather than

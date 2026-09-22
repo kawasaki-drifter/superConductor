@@ -83,6 +83,60 @@ no `why`, makes a row indistinguishable from a citation) — it does not forbid 
 object *also* carries. Adding `doc_id` here does not redden G-L57-d; adding `chunk_id` instead would be
 the wrong fix and this CONTRACT names that explicitly so the builder does not reach for it.
 
+## 2a. REOPENED 2026-09-22 — `R3-1-LIVE`: the accepted fix is gate-green and dead on real multi-claim
+answers
+
+**Recorded reason (`docs/03-METHOD.md` §"once a unit's code exists, its gates are FROZEN... changing one
+requires a recorded reason"), same precedent as `gates/ask-dispatch`'s `G-DISP-f` reopening for
+`24DISP-P1`.** The operator's LIVE dogfood read (`OPEN-FINDINGS.md` `R3-1-LIVE`, HIGH) found worth-a-look
+links still inert on a real corpus/real query after G-WALR-a/b were measured GREEN against the real stack.
+This section corrects the ROW's own account of the mechanism (its prose names `resolveWorthALookDocID`
+joining "the salience-entry id" against `chunkDocIDs` — that is not what the function does; it joins each
+CLAIM's citations, and the row-id is never in the join at all) with one confirmed directly against
+`cmd/scd/worthalook.go` (MEASURED, disposable in-package probe run this session, deleted before it ended,
+`git status --short cmd/scd/` confirmed clean):
+
+`resolveWorthALookDocID` gates on **`e.Class`, the WHOLE-ENVELOPE class** (line: `if e.Class !=
+envelope.Measured { return "" }`), before it ever looks at an individual claim. The envelope's own class
+is `grounding.Derive(classes...)` (`services/agent/answer.go`) — the **lattice MEET** over every claim in
+the answer (`api/grounding/provenance.go`'s `Derive`/`meet`): **one non-Measured claim anywhere in the
+answer drags the WHOLE envelope's class down**, even when a SIBLING claim is genuinely `Measured` with a
+citation that resolves. A real multi-claim answer routinely has at least one claim the veto downgrades
+(dangling citation, an unbacked/vetoed measured claim, an ungrounded aside) — the CONTRACT's own §1 fixture
+census never exercised this shape: G-WALR-a's fixture question was chosen to ground CLEANLY (one claim, or
+every claim measured) and G-WALR-b's to ground NOT AT ALL (every claim ungrounded) — an all-or-nothing
+pair, and exactly the gap `24COND-GATELIVE-1` (filed the same run) generalizes: **a gate exercised only at
+the extremes of an axis is gate-green over the realistic middle.**
+The fix is the builder's; this CONTRACT only freezes the property and does not name the shape of a
+resolver-side fix (per §0's existing discipline).
+
+### G-WALR-c
+
+| id | asserts |
+|---|---|
+| **G-WALR-c** | An answer with a MIXED set of claim classes — at least one claim genuinely `Measured` with a citation that resolves in the live corpus, and at least one sibling claim downgraded to `Ungrounded` (so the WHOLE envelope's derived class is `Ungrounded`, not `Measured`) — still surfaces a `doc_id` on its `/v1/worthalook` row, resolved from the surviving Measured claim's citation. A resolver keyed on the envelope's own class rather than on its claims individually passes G-WALR-a/b (both single-class-shape fixtures) and fails here. |
+
+**RUN at authoring time, this session, against a real booted daemon** (`SCD_BUILD_TAGS=gate`, the same
+deterministic scripted-model/fixture-corpus composition `gates/ask-dispatch`/`gates/record-wiring`/
+`gates/verbs-substance` already use — no real Ollama needed, because the property under test is the
+resolver's OWN class-granularity, not grounding quality; `docs/08 §3`'s NATSEC invariant keeps this tier
+out of shipped builds exactly as it does for those units). The scripted model's UNCONDITIONAL base claim
+set (`cmd/scd/verbs_gate.go`'s `scriptedModel.Turn`, no topic keyword needed) already IS this exact mixed
+shape: one claim cites `fixture-known-1` (clean, admitted, resolves) and three cite ids that dangle
+(`fixture-absent-1`, not in the known set; `fixture-poison-1`/`-2`, screened out) — so the served envelope
+is `class=ungrounded` overall while carrying one genuinely `measured`, cited claim. This gate additionally
+seeds the daemon's REAL `corpus_chunk` table (direct SQL against the store FILE while the daemon holds it,
+the same "harness writes the FILE, never the product's door" idiom `gates/record-wiring/harness_test.go`
+established for the `record` table) with one row, `id=fixture-known-1 doc_id=fixture-doc-1`, so the join
+`chunkDocIDs`/`resolveWorthALookDocID` performs against the real store has a genuine document to find —
+never a hand-built response fixture standing in for the round-trip (`24COND-GATELIVE-1`'s own rule).
+**FAILED (RED) at authoring time**, confirming the live finding mechanically: the terminal `/v1/ask` result
+carries `class=ungrounded` with one `measured` claim citing `fixture-known-1` exactly as scripted, and the
+subsequent `/v1/worthalook` row for that same record entry carries `class=ungrounded` and `doc_id=""` — the
+UI has nothing to open, reproducing R3-1-LIVE without needing the operator's own corpus. No mutants yet
+(§3's rule: mutants are authored at ACCEPTANCE, after the builder's fix; recording RED now is this
+session's obligation, not the mutant pass).
+
 ## 3. Holes (recorded)
 
 - **R3-1(b) — the UI navigation half** (open Library filtered+scrolled to the resolved document; a

@@ -16,7 +16,7 @@ file: adds the `NotebookEdit` matcher, anchors hooks on `${CLAUDE_PROJECT_DIR:-.
 `guard-bash.sh pre`/`post`, adds 1800s/120s timeouts, narrows the notarytool deny pattern. Full grounds in
 `DECISIONS-LOG.md` D-7.
 
-### D-1 — Sight and sign the gemma4:26b licence before it enters the P21 voter roster / MBOM
+### D-1 — ✓ RESOLVED 2026-09-22 (gemma4 admitted to OFFLINE P21 labeller; shipped-MBOM sign still reserved) — Sight and sign the gemma4:26b licence before it enters the P21 voter roster / MBOM
 Parked at delegation (2026-09-19): MBOM sign-off is reserved-set item 6. Third parties report the
 Gemma 4 26B-A4B checkpoint as Apache-2.0; Gemma has historically shipped under Google's own licence.
 **Recommendation:** sight the licence file on the actual checkpoint; if Apache-2.0, one word admits it.
@@ -27,7 +27,7 @@ Parked at delegation (2026-09-19): physical operator act, reserved-set item 5. P
 refused/draft-text arc queue behind it. **Recommendation:** any attended window; it is the last
 human-shaped block in that arc.
 
-### D-5 — Does "distillation teacher" in the full-lineage rule reach POST-TRAINING data teachers (SFT traces, DPO pairs)? Decide this FIRST — D-4 and D-1 sit behind it.
+### D-5 — ✓ RESOLVED (ruled broad 2026-09-20; P21 roster rebuilt on gpt-oss+gemma4 2026-09-22) — Does "distillation teacher" in the full-lineage rule reach POST-TRAINING data teachers (SFT traces, DPO pairs)? Decide this FIRST — D-4 and D-1 sit behind it.
 Parked 2026-09-19 by the adjudicator (delegated): it is an interpretation of `docs/00` §3 (reserved-set item 3) and decides whether
 the Olmo family may sit on the MBOM (item 6). Either answer is reserved: the narrow reading relaxes the rule as written; the broad
 reading contradicts the roster you worded on 2026-09-18 ("gpt-oss:20b and the olmo family", `OPEN-FINDINGS` row 24RETR-P21) and
@@ -50,7 +50,7 @@ column. If narrow, record it in `docs/00` §6 so the census header stops claimin
 **SIGHTED AT SOURCE (2026-09-20, operator session — the primary the lanes' WebFetch could not reach): the secondary claim is CONFIRMED.** arXiv 2604.16027 §3.1 (a study of 13 Olmo 3 checkpoints): Olmo 3-Think SFT trains on ~2.3M synthetic CoT traces from two teachers, **QwQ-32B and DeepSeek-R1**; DPO uses ~200K Delta-Learning pairs with **Qwen3-32B as chosen, Qwen3-0.6B as rejected** (Ai2 / interconnects.ai, an Ai2-adjacent author). The teachers' OUTPUT is the training label — the strong form of distillation, identical in kind to the reranker teachers already excluded (`export_reranker_onnx.py`). Under any line that catches the rerankers, Olmo is caught. **COUNTERWEIGHT ALSO SIGHTED:** the shipped champion `gpt-oss:20b` is CLEAN under the same line — OpenAI's announcement says it was trained with techniques "informed by OpenAI's most advanced internal models, including o3 and other frontier systems" (Apache-2.0; no Chinese teacher). So the broad reading excludes Olmo but NOT the shipped generator — the adjudicator's "rule nothing can satisfy" fear does not bite: gpt-oss satisfies it. `gemma4:26b` teacher-lineage NOT yet sighted (see D-1). The RULING remains the operator's word; only the evidence is now on the table.
 **RULED 2026-09-20 (operator — Dave, "I'll go with your recommendation"; recorded in docs/00 §6): BROAD, line = the teacher's OUTPUT is the training label.** Olmo family EXCLUDED (sighted); gpt-oss:20b clean (sighted); deroster cascade tracked as OPEN-FINDINGS `24LINEAGE-P5` (dual-hand). D-4 and D-1 are now unblocked in the broad direction — see their notes.
 
-### D-4 — 24RETR-P21 Phase 1: wall off-ramp fired; ratify the labelling-precision reframe, and on what throughput?
+### D-4 — ✓ RESOLVED 2026-09-22 (labelling-precision reframe RATIFIED, re-measured on clean roster) — 24RETR-P21 Phase 1: wall off-ramp fired; ratify the labelling-precision reframe, and on what throughput?
 Parked 2026-09-19 by the adjudicator (delegated). Not ruled because: (i) the reframe amends a criterion you adjudicated
 (2026-09-18) after its pre-registered off-ramp fired, and the builder's own addendum records that you directed it be TESTED "before
 deciding between abandon/external-teacher/reframe" — the choice was kept for you, and no ratification is recorded anywhere in the

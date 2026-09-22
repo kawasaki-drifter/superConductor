@@ -43,15 +43,27 @@ drill, field provisioning) · MBOM sign-off, including any model licence verific
 
 ## 4. Work selection — severity first, threads don't outrank findings (reviewer)
 
-**PINNED UNIT (operator standing word, 2026-09-19 onward, reaffirmed 2026-09-22): the L5.7 shell is worked
-FIRST, ahead of ALL other open findings regardless of their severity, until the operator lifts the pin.**
-The operator is dogfooding the shell and filing LIVE findings against it; those are the highest-value work
-in the tree. The pinned set is every OPEN finding whose id or file is L5.7-shell: `L5.7-R2`, `R3-1`, `R3-2`,
-`H-L57-1`, `H-L57-2`, and anything in `superConductor/*.swift` or tagged L5.7. Work these before `24SCAN`,
-`24CONF`, `24GROUND` or any other finding — a HIGH elsewhere does NOT preempt the pin. Only when the pinned
-set is empty or wholly operator-blocked do the rules below govern. Runs that worked `24SCAN-P3`/`24CONF-P6`
-while shell findings sat OPEN (2026-09-22 arc 1) are the drift this pin exists to stop. Order WITHIN the
-pin: R3-1 and R3-2 (operator's newest LIVE findings) and H-L57-1 (makes the placeholders real) first.
+**PINNED UNIT (operator word, 2026-09-22): 24RETR-P21 (the verifier campaign) is worked FIRST this cycle,
+ahead of ALL other open findings. The L5.7 shell pin is SUSPENDED for this cycle (not lifted — the shell's
+open findings R3-1-LIVE / R3-4 / 24COND-GATELIVE-1 remain and the operator returns to them after this P21
+cycle).** The operator pivoted the arc to P21 because he hit the entailer flap live (a definitional
+question classed ungrounded then measured, same run) and P21's verifier is the fix — and the precondition
+for the L3.8 explainer. P21 is now UNBLOCKED (docs/00 §6, 2026-09-22): the labeller ensemble is
+**gpt-oss:20b + gemma4:26b** (Olmo EXCLUDED per the D-5 broad lineage ruling; gemma4 sighted clean and
+admitted to the OFFLINE labeller roster — the shipped-MBOM sign stays the operator's reserved word);
+the **labelling-precision reframe is RATIFIED** (D-4); Olmo weight-pull stays parked in 24LINEAGE-P5
+(still load-bearing for L1.3 gates until re-rostered — do NOT pull). This cycle's P21 work, in order:
+**re-run Phase-1 validation on the CLEAN gpt-oss+gemma4 pair** (the 120-control false-accept test that the
+Olmo pair passed at 0%, plus the not-yet-run 100-pair human spot check) — the Olmo phase-1 result is
+disqualified by the lineage ruling and must be re-earned on the clean roster — **then Phase 2** (train the
+distilled student verifier from the ensemble's high-precision labels), gated per the P21 ledger amendment
+(frozen 134-case verifier eval set, adversarial wrong-value set authored by a separate context, one phase
+per fresh builder context). Only when P21 is at its own idle point does the shell pin resume.
+
+The suspended shell pin (returns after this P21 cycle): the L5.7 shell — `R3-1-LIVE`, `R3-4`,
+`24COND-GATELIVE-1`, and anything in `superConductor/*.swift` or tagged L5.7 — is the operator's dogfood
+priority and resumes as FIRST the moment P21 reaches its idle point. It is suspended for this cycle, not
+lifted.
 
 
 The 2026-09-20 runs drifted: the loop extended a MED lineage-census-EXAM thread into Round 6 while two

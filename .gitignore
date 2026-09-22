@@ -46,3 +46,4 @@ __pycache__/
 /provisioning/
 ops/conductor/logs/
 .conduct-run.sh
+ops/conductor/.driver.lock/

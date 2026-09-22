@@ -1,9 +1,10 @@
 //go:build gate
 
-// Gates G-DISP-a/b/c/d/e — the H-L57-2 Ask-dispatch seam: `POST /v1/ask` must route a plain-language
+// Gates G-DISP-a/b/c/d/e/f — the H-L57-2 Ask-dispatch seam: `POST /v1/ask` must route a plain-language
 // request to the right existing assembler (answer/report/computation) and stamp the chosen `kind`, while
 // `/v1/report` and `/v1/compute` stay independently correct as direct doors. CONTRACT.md;
-// docs/design/L5.7-unified-shell.md P12; OPEN-FINDINGS.md H-L57-2.
+// docs/design/L5.7-unified-shell.md P12; OPEN-FINDINGS.md H-L57-2. G-DISP-f (CONTRACT.md §1a) was added
+// post-acceptance against 24DISP-P1, a LIVE-measured hole the CONTRACT's own §2 predicted in advance.
 //
 // It boots the app daemon from a CLEAN CLONE of HEAD via `just run` with SCD_BUILD_TAGS=gate, exactly as
 // gates/verbs-substance and gates/compute do (docs/08 §3): the fixture-tagged build swaps in a
@@ -150,6 +151,53 @@ func TestAskDispatch(t *testing.T) {
 				"must not alter the direct compute door. Events: %s", r.Kind, "computation", summarize(events))
 		}
 	})
+
+	// G-DISP-f — added post-acceptance (24DISP-P1, CONTRACT.md §1a). A census of 15 realistic, non-
+	// adversarial plain questions, none a genuine document/calculation request — the ordinary vocabulary of
+	// an engineering/provenance corpus (hyphenated part/ticket/revision/sensor IDs, ISO dates, page ranges,
+	// passive/intransitive "calculate"/"compute", a question ABOUT a report). Every row must stay on
+	// kind=="answer". This is NOT a restatement of G-DISP-c: that pins one hand-picked fixture; this pins a
+	// realistic regression set wide enough to constrain a narrowing fix, per the CONTRACT's own §2 hole.
+	// Fixture strings are the prover's own census (AUDIT-FINDINGS-2026-09-22-PROVER189.md), reproduced
+	// verbatim — not reviewer-invented cases tuned to the known bug.
+	t.Run("GDISPf_realistic_plain_questions_stay_on_answer", func(t *testing.T) {
+		var misrouted []string
+		for _, req := range realisticPlainQuestions {
+			events := postSSE(t, base, "/v1/ask", token, `{"question":`+jsonStr(req)+`}`)
+			r := terminalOf(t, events)
+			if r.Kind != "answer" {
+				misrouted = append(misrouted, "got="+r.Kind+" want=answer: "+req)
+			}
+		}
+		if len(misrouted) > 0 {
+			t.Fatalf("G-DISP-f FAILED: %d/%d realistic plain questions misrouted off kind==\"answer\":\n%s\n"+
+				"24DISP-P1: ordinary appliance-provenance phrasing (hyphenated IDs, dates, passive-voice "+
+				"\"calculate\"/\"compute\", questions ABOUT a report) must not be classified as a document or "+
+				"calculation request.", len(misrouted), len(realisticPlainQuestions), strings.Join(misrouted, "\n"))
+		}
+	})
+}
+
+// realisticPlainQuestions is 24DISP-P1's own 15-row census (AUDIT-FINDINGS-2026-09-22-PROVER189.md),
+// reproduced verbatim: ordinary factual questions an operator asks a provenance appliance, none of them a
+// document-authoring or calculation request, each independently defensible as realistic regardless of what
+// classifyAskKind currently does with it.
+var realisticPlainQuestions = []string{
+	"What is stated about how sensor 3-1 was provisioned?",
+	"Does the corpus mention part number 220-14?",
+	"What happened during the maintenance window on 2026-03-11?",
+	"Who signed off on revision 4-2 of the enclosure spec?",
+	"Was the report filed by the vendor ever reviewed?",
+	"Did anyone calculate the tolerance stack-up for this batch?",
+	"How was the offset originally computed, according to the log?",
+	"What does page 12-13 of the manual say about torque limits?",
+	"Is there a draft report anywhere in the corpus about the recall?",
+	"What's referenced by ticket 88-4 in the change log?",
+	"Who prepared the document referenced on line 7-9?",
+	"What time did the compute node reboot?",
+	"Does the appliance say anything about batch 100-200?",
+	"What's the difference in firmware between build 12 and build 13?",
+	"Was the incident on 09-21 ever escalated?",
 }
 
 // --- wire shapes ---------------------------------------------------------------------------------------

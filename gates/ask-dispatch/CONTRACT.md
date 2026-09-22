@@ -59,6 +59,7 @@ below, not something a wiring-tier gate can see.*
 | **G-DISP-c** | An unambiguous QUESTION ("What is stated about how the appliance is provisioned?") POSTed to `/v1/ask` terminates with `kind=="answer"` — the default path, unchanged from today's only behaviour. |
 | **G-DISP-d** | Across all three of the above, the terminal result's `kind` is present, non-empty, and in the closed set `{answer, report, computation}` (`api/envelope/envelope.go`'s `known()`) — the field this unit exists to make meaningful is actually on the wire every time, not just on the branches that happen to be exercised. |
 | **G-DISP-e** | The two direct endpoints are unaffected: `POST /v1/report` with the SAME document-shaped fixture still terminates `kind=="report"` with the cited-or-`UNKNOWN` shape intact, and `POST /v1/compute` with the same calculation-shaped fixture still terminates `kind=="computation"` — i.e. the dispatcher is additive in front of `/v1/ask` and does not alter, wrap, or intercept the other two doors. (Exact byte-for-byte source equality is not machine-observable from outside the binary; this is the observable behavioural claim `H-L57-2`'s "byte-for-byte unchanged" cashes out to — the two endpoints keep doing exactly what they did before this unit existed.) |
+| **G-DISP-f** | *(Added post-acceptance, `24DISP-P1` — see §1a.)* A CENSUS of 15 realistic, non-adversarial plain questions — none a genuine document or calculation request, all drawn from the ordinary vocabulary of an engineering/provenance corpus (hyphenated part/ticket/revision/sensor IDs, ISO dates, page ranges, passive/intransitive "calculate"/"compute" usage, a question ABOUT a report) — each POSTed to `/v1/ask` terminates with `kind=="answer"`. Not a restatement of G-DISP-c: G-DISP-c pins one hand-picked unambiguous question; G-DISP-f pins a corpus-realistic REGRESSION set wide enough that a narrowing fix has more than one row to hold the line against, per the CONTRACT's own §2 hole and `24DISP-P1`'s recommendation. |
 
 **RUN at authoring time against HEAD (`950358fde`), clean clone, `SCD_BUILD_TAGS=gate`
 (`go test -tags gate -run TestAskDispatch -v ./gates/ask-dispatch/`): 8.2s total.**
@@ -69,6 +70,35 @@ below, not something a wiring-tier gate can see.*
 never touched). This is the same shape `gates/L5.7/CONTRACT.md` §2 records for `G-L57-a/b/c/d`: only the
 gates naming a GENUINE gap are red at authoring time, and the rest stay in the exam as regression
 tripwires against this unit's own future mutants (§3).
+
+### 1a. `G-DISP-f`, added `2026-09-22` against HEAD (`dbb71f3b7`) — post-acceptance, recorded reason
+
+`gates/ask-dispatch` was accepted at `REVIEW-r188` (5/5 mutants RED, §3). This CONTRACT's own §2 named,
+before any implementation existed, that "an implementation that is right on these three fixtures and wrong
+on real, harder operator phrasing is a LIVE dogfood finding, not something this exam can see in advance."
+`AUDIT-FINDINGS-2026-09-22-PROVER189.md` (`24DISP-P1`, HIGH, REVIEWER lane) supplied exactly that
+measurement, RUN not read: a disposable in-package probe against `classifyAskKind` found 12/15 (80%) of
+realistic plain questions misrouted off `answer` — dominated by one regex clause in `calculationSignal`
+(`\d+\s*(times|plus|...|[+\-*/])\s*\d+`) matching any bare-hyphen digit pair (`"3-1"`, `"220-14"`, ISO date
+fragments), plus `\bcalculate\b`/`\bcompute\b` firing on intransitive/passive use. The Report branch
+(`verbs.go:288-291`) is reachable unconditionally whenever `/v1/ask` works at all — this is not a masked or
+latent gap for that branch.
+
+This is a genuine, recorded exception to "gates are frozen" (`gates/README.md`, `docs/03-METHOD.md` §3):
+the CONTRACT's own text predicted exactly this measurement in advance, in writing, before it existed —
+adding the gate that measurement calls for is closing the CONTRACT's own named hole, not learning the
+implementation's shape after the fact. **`classifyAskKind` already exists**, which is why this gate does
+NOT assert anything about the implementation's internal shape (no regex, no clause, no mechanism named) —
+only the observable input→kind mapping the product spec (P12) already requires, exactly the same
+discipline G-DISP-a/b/c/d/e already use. The fixture set is the prover's own realistic census, not
+reviewer-invented cases tuned to the known bug — `24DISP-P1`'s 15 rows, reproduced verbatim in the test
+file, each independently defensible as ordinary appliance-provenance phrasing regardless of what
+`classifyAskKind` currently does with them.
+
+**RUN at authoring time, same harness, same command:** `G-DISP-f` **RED**, 12/15 fixtures misrouted
+(11 to `computation`, 1 to `report`) — reproducing `24DISP-P1`'s measurement exactly. `G-DISP-a` through
+`G-DISP-e` unaffected (still their authoring-time values above; this is an additive subtest against the
+same booted fixture binary, `TestAskDispatch/GDISPf_realistic_plain_questions_stay_on_answer`).
 
 ---
 
@@ -92,6 +122,12 @@ tripwires against this unit's own future mutants (§3).
   existing gates' property** — G-DISP-e only re-observes that they still answer at all and still stamp the
   right `kind`, not that their internals are unchanged (that is `gates/L3`'s and the compute unit's job,
   continuously).
+- **G-DISP-f narrows but does not close the mechanism-blind hole above.** 15 rows constrain a narrowing fix
+  far more than G-DISP-c's 1 did, but they remain a finite, named sample — a future implementation could in
+  principle overfit these exact 15 strings and still misroute a 16th realistic phrasing this exam never
+  tries. `24DISP-P1`'s structural finding (the specific regex clause) is not restated here as a rule this
+  CONTRACT enforces; only the observable outcome is. Genuinely-ambiguous-input's default-to-answer is
+  unchanged from above — still not, and still cannot be, gated.
 
 ---
 
@@ -114,9 +150,21 @@ gates/ask-dispatch`, clean working tree both before and after (each mutation app
 temp-commit/reset, never left dirty): `MUTANT PASS: every recorded mutant made its gate RED (each GREEN
 before its mutation).` 5/5. See `mutants/*.sh`/`*.gate`.
 
+**`G-DISP-f`, added `2026-09-22`, is UNFROZEN and RED — not yet acceptance-eligible.** It exists to give
+the builder a target for narrowing `calculationSignal`/`documentSignal`; once the builder greens it, the
+reviewer's next mutant pass must add at minimum:
+
+- **census-narrowing-regresses** — revert the fix's whitespace/context requirement back to bare
+  digit-adjacency (or equivalent) → `G-DISP-f` red again.
+- **overfit-to-the-fifteen** — a mutation that special-cases exactly the 15 fixture strings (e.g. a literal
+  string-match table) rather than fixing the general clause; if this mutant is indistinguishable from a
+  correct fix by `--apply-all`, that is itself a recorded hole (§2), not a false pass — see `docs/03-METHOD.md`
+  §4 on gates that can be "satisfied" by an implementation that does not deserve to pass.
+
 ## 4. Change log
 
 | Date | Change | Reason |
 |---|---|---|
 | 2026-09-21 | Created. `gates/ask-dispatch` gate-authored against `docs/design/L5.7-unified-shell.md` P12 and `OPEN-FINDINGS.md` H-L57-2, before any dispatcher implementation exists — confirmed absent at `cmd/scd/verbs.go:245-283`. | H-L57-2 is on L5.7's critical path (operator-elevated, `TODO-L5.7-shell.md` Step 1b) and is the highest-severity ACTIONABLE reviewer-lane item this round: `L5.7-R2` (HIGH) is builder-lane work awaiting a SwiftUI round; `H-L57-1` (MED) is blocked on the operator applying `ops/conductor/prepared-diffs/D-15-docs07-l57-minimal-fields.md` (`ops/conductor/ADDENDUM.md` §4 work-selection rule). |
 | 2026-09-21 | Acceptance: builder greened `f37a3b7f9` (`classifyAskKind` + the dispatch switch, `verbs.go:283-341`); reviewer wrote the five §3-named mutants and ran `--apply-all` foreground to completion — 5/5 RED. Unit DONE. | `docs/03-METHOD.md` §3: a gate is not accepted until a recorded mutant makes it fail, and the runner's word, not the reviewer's, is the pass. |
+| 2026-09-22 | Added `G-DISP-f` — a 15-row realistic-phrasing census, all asserting `kind=="answer"` — RED at authoring (12/15 misrouted, reproducing `24DISP-P1` exactly). `mutants/` gains two more named-but-unwritten entries for the eventual acceptance pass (§3). Unit reopened: no longer fully accepted until G-DISP-f also greens and gets its own mutant pass. | `24DISP-P1` (prover pass 189, HIGH, REVIEWER lane): this CONTRACT's own §2 predicted exactly this LIVE dogfood gap before any implementation existed; the prover supplied the measurement (RUN, not read) this pass turns into a mechanical, re-runnable gate rather than leaving it as a one-time audit finding nobody re-checks. Legitimate exception to "gates are frozen" (`gates/README.md`) because the new property is the CONTRACT's own disclaimed hole, closed on the CONTRACT's own terms — not a gate reshaped around the implementation's known shape (no mechanism, clause, or regex is named in G-DISP-f itself). |

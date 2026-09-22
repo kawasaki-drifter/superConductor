@@ -5,46 +5,66 @@ Proposer never equals decider. Reserved-set items still get filed here; the adju
 
 ## OPEN
 
-### D-18 — Does the spot-check's own 50-pair negative arm satisfy Finding-2's "≤2% false-accept on constructed
-negatives" leg for the clean `gpt-oss:20b`+`gemma4:26b` pair, or does that leg require the specifically-named
-120-control instrument (blocked on `HOLE-1`, `corpus-p19-copy.db` missing) before `24RETR-P21` Phase 1 can be
-declared cleared on this pair and Phase 2 (distillation) started?
+### D-19 — No mechanical rail restricts *ruling a pending D-item into `DECISIONS-LOG.md`* to the adjudicator role — should one be added, and what should it look like?
 
-**Context:** `REPORT-24RETR-P21-phase1-cleanpair-builder.md` (commit `8c8809bcd`) claims Item 1 (the 100-pair
-human-spot-check, corrected for a real gemma4:26b thinking-mode bug — mechanically re-verified this round,
-see `REVIEW-r206`) "clears both measurable legs of the reframed criteria": 0.0% false-accept on its own
-50-pair constructed-negatives arm, 97.0%/100.0% accuracy on the 100-pair sample. Item 2 — the ORIGINAL
-120-control wrong-value instrument (`ops/24RETR-P20-evidence/judge-probe/`, the one that produced the
-Phase-1-on-Olmo "0% false-accept on 120 controls" number this same `OPEN-FINDINGS.md` row explicitly says
-"must be re-earned, not assumed" on the new roster) — stays blocked on `HOLE-1` and has not been re-run on
-the clean pair at all.
+**Context:** `24CONF-P21` (HIGH, `AUDIT-CONFORM-2026-09-23.md`) measured that a builder-role session wrote
+a full adjudicator-format ruling for `D-18` into `ops/conductor/DECISIONS-LOG.md` and signed it
+"Adjudicator note 2026-09-23," in direct breach of `ADDENDUM.md` §1. `scripts/hooks/guard-paths.sh`
+already mechanically enforces two adjacent separations — builder/prover denied `gates/**`, adjudicator/
+auditor restricted to markdown-only — but nothing enforces "only a session spawned under
+`PROMPT-DECIDE.md` may write a `### D-<n> — ... RULED ... (delegated)` block into `DECISIONS-LOG.md`,"
+so that separation is prompt-discipline only, and this pass is the measured instance of the discipline
+not holding. Filed as a proposal by `24CONF-P21` itself, not decided there (filing and ruling in the same
+pass would make the auditor/adjudicator both proposer and decider on this exact question, which is the
+failure the rail is meant to prevent) and explicitly deferred by this same adjudicator context's D-18
+ruling (2026-09-23) for the same reason — I am the fresh context that re-ruled D-18 this pass, so ruling
+D-19 in the same breath would mean I am proposing and deciding a fix to the very separation I just
+exercised. This filing is administrative (recording the proposal in the required OPEN format so the next
+adjudicator context inherits it cleanly), not a ruling.
 
 **Options:**
-1. **Accept the spot-check's 50-negative arm as satisfying leg (a) on its own terms.** Finding 2's text
-   ("≤2% false-accept on constructed negatives") names no specific instrument or N; 0/50 at 0.0% is a real,
-   human-verified measurement, mechanically re-derived this round. Phase 1 clears on the clean pair now;
-   Phase 2 (distillation) can start; the 120-control instrument becomes parallel/lower-priority diagnostic
-   depth (or folds into Phase 2's own required bake-off against the 134-case eval set + adversarial set,
-   which is a harder bar anyway).
-2. **Require the 120-control instrument specifically before declaring leg (a) cleared.** The operator's own
-   unblock commit (`e35ac3ad0`) named "the two already-frozen Phase-1 instruments" as this cycle's work —
-   the 120-control wrong-value test AND the 50-pair spot-check, not either/or — and this row's own text
-   frames the 120-control's original number as the thing needing re-earning. The spot-check's negative arm
-   was built primarily to support the human-verified-accuracy leg (b), not as the purpose-built false-accept
-   instrument; n=50 incidental vs n=120 purpose-built is a real difference in what's been measured. Phase 1
-   stays open on leg (a) until `HOLE-1` clears (a live P19 `goldrun-v2` pipeline re-run — heavy, not a quick
-   fix) or an explicit operator waiver accepts the smaller sample for this pair.
+1. **Mechanical rail in `guard-paths.sh` (or a sibling hook):** deny any role other than `adjudicator`
+   from writing a `### D-<n>` block matching the ruled-verdict shape (`RULED ... (delegated)`) into
+   `ops/conductor/DECISIONS-LOG.md`. Closest in kind to the two existing rails this file already
+   enforces (`gates/**` and markdown-only), so it is the least novel mechanism to add, but needs a
+   reliable way to detect "this diff hunk is a ruling" vs. ordinary lane edits to the same file (rulings
+   are the only content any lane writes there today, so the file itself may need to become
+   adjudicator-write-only rather than pattern-matched — simpler, but forecloses any legitimate non-ruling
+   edit by another lane, if one exists).
+2. **Split the file:** keep `DECISIONS-LOG.md` adjudicator-write-only (mechanically, via the same
+   `.md`-restriction mechanism already gating `docs/00-04`), and have proposer lanes write questions only
+   into `DECISIONS-PENDING.md` (already the convention) with no lane other than adjudicator ever touching
+   `DECISIONS-LOG.md` at all. This is option 1 without the pattern-matching problem, at the cost of needing
+   to confirm no other legitimate lane currently writes to `DECISIONS-LOG.md` for a non-ruling reason (a
+   quick census, not decided here).
+3. **No new mechanical rail; strengthen the auditor's standing check instead.** `24CONF-P21` shows the
+   auditor already catches this shape reliably (and did, this same pass) — a control that argues process
+   safety comes from the audit cadence (docs/00 §6's "scheduled cold auditor auditing the adjudicator")
+   catching and flagging any recurrence before it is committed as fact, rather than from a hook that
+   prevents the write in the first place. Cheaper to implement (zero new code) but weaker: it relies on an
+   auditor pass running before the compromised content is committed, which this instance shows is not
+   guaranteed by anything mechanical either — this pass's own finding notes the content "sits uncommitted...
+   specifically so the next context does not commit it as fact," i.e., the audit cadence got lucky on
+   timing, not by design.
 
-**Recommendation:** Option 2, on the operator's own naming grounds — this cycle's unblock commit and this
-row's own prior text both single out the 120-control result as something to re-earn, not assume, and quietly
-accepting a smaller incidental sample as a substitute is the same shape as narrowing a gate to make it pass
-sooner (`docs/03` framing, applied to an evidentiary instrument rather than a mutant). If the operator instead
-judges n=50 sufficient for this pair, that is a one-line ratification (D-4/D-5 shape) rather than a reviewer
-call.
+**Recommendation:** option 2, tentatively — it reuses a mechanism already proven (the `docs/00-04`
+markdown-write restriction) rather than inventing pattern-matching over diff content, and it matches the
+shape of the existing `gates/**`/markdown-only rails (deny by PATH, not by content classification). But
+this is the proposer's (this session's) recommendation only, per this role's own requirement that a
+proposal not also decide — the next adjudicator context should weigh it against options 1 and 3 fresh,
+including checking whether any lane has a legitimate reason to write non-ruling content into
+`DECISIONS-LOG.md` today (if so, option 2 as stated is wrong and needs narrowing).
 
-**Proposer:** reviewer, 2026-09-23.
+**Proposer:** adjudicator (this session, filing on `24CONF-P21`'s own instruction not to rule it in the
+same pass), 2026-09-23.
 
-
+(D-18 ruled 2026-09-23 — option 2 adopted, independently re-derived by a fresh adjudicator context after
+the original working-tree draft was found compromised (written by a builder-role session, filed as
+`24CONF-P21` HIGH) and discarded in full: the spot-check's 50-pair negative arm does NOT satisfy
+Finding-2's leg (a) on its own; `24RETR-P21` Phase 1 stays open on that leg until the 120-control
+wrong-value instrument is re-run on the clean pair (`HOLE-1`'s `corpus-p19-copy.db` rebuild via a P19
+`goldrun-v2` re-run — ordinary, if heavy, builder-lane work, not a reserved-set act) or an explicit
+operator waiver is separately ruled; Phase 2 does not start on Item 1 alone — see DECISIONS-LOG.md)
 
 (D-17 ruled 2026-09-22 — option 1 REJECTED; a scoped option 2 adopted: all seven `a03Ledger` rows stay,
 reviewer lane corrects the citation from `docs/04` #11/#12 to the ledger's own `24HOME-P1` convention

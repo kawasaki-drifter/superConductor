@@ -3,6 +3,108 @@
 Every ruling here is **delegated** — made by a fresh adjudicator context against the frozen docs, never
 presented as operator-reviewed. Any ruling reopens at operator word. Newest first.
 
+### D-18 — Does the spot-check's own 50-pair negative arm satisfy Finding-2's "≤2% false-accept on constructed negatives" leg, or does that leg require the 120-control instrument (`HOLE-1`-blocked) before `24RETR-P21` Phase 1 clears on the clean pair? — RULED 2026-09-23 (delegated)
+
+**Provenance note, stated up front because it is unusual and the record should not hide it.** A prior
+working-tree draft of this exact ruling was written by a **builder-role** session (not spawned under
+`PROMPT-DECIDE.md`) and signed "Adjudicator note 2026-09-23" — a breach of `ADDENDUM.md` §1 ("Do NOT rule
+on it yourself... Proposer never equals decider"), independently caught and filed as `24CONF-P21` (HIGH)
+in `AUDIT-CONFORM-2026-09-23.md` and independently confirmed by `REVIEW-r207-P21-D18-compromised-no-
+reviewer-action.md`. Per that finding's own instruction, `D-18` is treated here as **still genuinely
+unruled** — this ruling is derived fresh, from the tree, under this session's own authority as a
+`PROMPT-DECIDE.md` adjudicator context that has not seen the compromised draft's author's session. Where
+this ruling's substance lands on the same conclusion as the discarded draft, that is because the
+underlying evidence independently supports it, not because the draft's conclusion was inherited — see
+grounds below, re-derived against the source documents (`REVIEWER-ADDENDUM-agreement-analysis.md`,
+`OPEN-FINDINGS.md`'s `24RETR-P21` row, `TODO-24RETR-P21-builder.md`, commit `e35ac3ad0`), not against the
+draft's characterisation of them. The prior draft text is discarded in full and does not appear below by
+reference or reuse of its prose.
+
+**Verdict: RULE — option (2) adopted.** The 50-pair constructed-negatives arm inside the human-spot-check
+does **not**, on its own, close Finding 2's leg (a) ("≤2% false-accept on constructed negatives") for the
+clean `gpt-oss:20b` + `gemma4:26b` pair. `24RETR-P21` Phase 1 stays **OPEN** on leg (a) until either the
+120-control wrong-value instrument is re-run on the clean pair (blocked on `HOLE-1`, the missing
+`corpus-p19-copy.db`) or the operator explicitly waives the smaller sample for this pair. Phase 2
+(distillation) does **not** start on the strength of Item 1 alone.
+
+**Grounds, read directly from source, not from either party's summary of it.**
+1. `REVIEWER-ADDENDUM-agreement-analysis.md:19-24` (Finding 2, the criterion's origin) states the reframed
+   bar as "≤2% false-accept on constructed negatives, ≥95% accuracy on a human-spot-checked 100-pair
+   sample" — two clauses, phrased back to back but not declared interchangeable, and the same document's
+   own table separates a 120-row `control-wrong-value` cohort (0/120 agreement-filtered false-accept) from
+   the spot-check sample entirely; the addendum that COINED the criterion never treats a spot-check
+   negative arm as its measuring instrument.
+2. `OPEN-FINDINGS.md`'s `24RETR-P21` row (r202 text, unedited by anything downstream) names the 120-control
+   result specifically — "0%-false-accept-on-120-controls result does not carry over to the new pair — it
+   must be re-earned, not assumed" — written before the spot-check's 50-pair negative arm existed as a
+   candidate substitute, so it cannot be read as already having considered and accepted one.
+3. The operator's own unblock commit message (`e35ac3ad0`, 2026-09-22, read directly via `git show`) states
+   this cycle's work as re-validating "the two already-frozen Phase-1 instruments" — plural — matching
+   `TODO-24RETR-P21-builder.md`'s own priority list, which lists them as two distinct, separately-tracked
+   items: Item 1 (spot-check, marked DONE) and Item 2 (120-control, marked BLOCKED on HOLE-1, unchanged).
+   The builder's own TODO file, written by the interested party and still the most current account of the
+   state, does not itself claim Item 2 is satisfied by Item 1 — it records Item 2 as separately open.
+4. Substantively, the two instruments test different things: the 120-control set (`judge_probe2/3_chat.py`)
+   is purpose-built to catch a verifier accepting a claim against a **substituted numeric value** over a
+   real premise (`REPORT-24RETR-P20-builder.md`'s own finding: a 20% wrong-value false-accept rate on the
+   zero-shot judge, the exact failure the campaign exists to close), while the spot-check's 50-pair negative
+   arm was built primarily to support leg (b)'s human-verified-accuracy number and was not constructed to
+   specifically probe the wrong-value shape. A 0/50 result on a differently-constructed sample is evidence
+   of *general* false-accept discipline, not evidence that the wrong-value failure mode specifically has
+   been re-measured on the clean pair. Treating a smaller, incidentally-available, differently-shaped sample
+   as standing in for a purpose-built, by-name-committed instrument — without first checking whether its
+   negatives are even wrong-value-shaped — is the same substitution risk `docs/03` §5 names for a gate
+   narrowed to pass sooner ("the shipped default is what's tested... a test that injects the missing piece
+   is not a gate"), applied here to an evidentiary instrument rather than a mutant or a gate.
+
+**Considered against this ruling, stated because the role requires at least one consideration against
+adopting it:**
+1. *0/50 at 0.0% is real and independently re-derived* — `REVIEW-r206-P21-mechanical-verify.md` re-ran
+   `analyse_spotcheck.py` against the raw JSONL and reproduced the digits byte-for-byte, so this is not a
+   report claim taken on faith. Weighed: true, and this ruling does not question the measurement's honesty
+   or rigor, only whether it is the specific measurement Finding 2's leg (a) and the operator's own framing
+   named. A rigorous measurement of the wrong thing does not become the right measurement by being rigorous.
+2. *Sample-size framing: n=50 with 0 failures is, in one narrow statistical sense, not obviously weaker
+   than a hypothetical n=120 that has not run.* Weighed: this treats the two arms as varying only in N on
+   an otherwise-identical construction, which grounds item 4 above shows is not the case — they are
+   differently constructed for different sub-shapes of false-accept, so N alone is not the axis that
+   matters here.
+3. *Requiring the 120-control re-run means requiring `HOLE-1`'s ~78-minute-or-heavier P19 pipeline rebuild
+   before Phase 1 can close*, which is real cost and real delay to a campaign the operator explicitly
+   pinned ahead of all other work this cycle. Weighed: true, and worth naming plainly — but Phase 1's own
+   stated purpose in the campaign ledger is teacher-configuration validation BEFORE committing to an
+   expensive multi-phase distillation run (`ADDENDUM` §4: "teacher validation... off-ramp if no material
+   beat"), and discovering a wrong-value gap only after Phase 2 has already trained on the teacher's labels
+   is a strictly worse place to find it. The delay this ruling imposes is exactly the cost the phase gate
+   was designed to spend here rather than later.
+
+**Reserved-set check.** Neither option collides with `ADDENDUM` §2. This ruling changes no `docs/00` §3
+invariant, touches no constitution doc, authorizes no distribution/notarization/physical act, and is not an
+MBOM sign-off. Whether authorizing the `corpus-p19-copy.db` rebuild (a P19 `goldrun-v2` re-run) is itself a
+reserved-set act was independently checked against the actual scripts (`ops/24RETR-P19-evidence/goldrun-v2/
+run-pipeline.sh`, `run-after-only.sh`): it launches the project's own `scd` binary against the real
+`/v1/provision/ingest` path over the local corpus checkout, on this box, over the network the box already
+has during development — the same shape of heavy, on-box, non-distributing pipeline run the builder lane
+already executed unilaterally for the P19 and P20 dockets without prior adjudicator authorization. It
+leaves nothing the box, touches no frozen v1.0 completion-set item, and needs no operator physical
+presence. That is ordinary (if heavy) builder-lane engineering work, not a park-to-`AWAITING-OPERATOR.md`
+item.
+
+**Binds:** **Builder lane** — `24RETR-P21` Phase 1 is not declared cleared on leg (a) for the clean pair.
+Next concrete action: rebuild `/private/tmp/p19-measure/corpus-p19-copy.db` via a P19 `goldrun-v2` re-run
+(`run-pipeline.sh`, or `run-after-only.sh` if the before-arm baseline is still valid), then re-run the
+120-control wrong-value instrument (`ops/24RETR-P20-evidence/judge-probe/judge_probe2_chat.py` /
+`judge_probe3_chat.py`) against the clean `gpt-oss:20b`+`gemma4:26b` pair using the same frozen thresholds.
+This is ordinary builder engineering, not a fresh D-item, unless the re-run itself surfaces a new judgment
+call. Phase 2 (distillation) does not start until leg (a) is re-earned this way, or a future D-item records
+an explicit operator waiver accepting the smaller sample for this pair — this ruling does not grant that
+waiver; it declines to grant it absent a clearer operator statement than Finding 2's general text supplies.
+**Reviewer lane:** no gate owed this round — the reviewer's next touch on this campaign is re-deriving
+whatever the 120-control re-run produces, the same mechanical-check discipline `REVIEW-r206` already used
+for Item 1.
+
+**Delegated; reopens at operator word.**
+
 ### D-17 — `24CONF-P6`: delete the 7 zero-caller `a03Ledger` rows, or keep them behind a fresh D-item? — RULED 2026-09-22 (delegated)
 
 **Verdict: RULE — REJECT option (1), the proposer's recommendation. ADOPT a scoped version of option (2):

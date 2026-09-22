@@ -6005,3 +6005,64 @@ carried forward from 190. `gates/L5.7` (SwiftUI/frontend) untouched by this Go-s
 gap, now named in passes 187-191.
 
 Detail: `AUDIT-FINDINGS-2026-09-22-PROVER191.md`.
+
+## 2026-09-22 — PROVER PASS 192 (out-of-loop falsifier) at `edc25a34c` (previous pass: 191 at `94fc043b9`)
+
+13 commits since 191 (`git log 94fc043b9..HEAD`, `merge-base --is-ancestor` confirmed). `/tmp` copy
+unavailable this session (sandbox blocks writes outside repo root); followed the 189-191 precedent —
+disposable in-package probe, deleted, `git status --short cmd/scd/` confirmed clean before this pass ends.
+
+**Unit accepted since 191:** `gates/worthalook-resolve` `G-WALR-c` (R3-1-LIVE, HIGH) — reopened
+(REVIEW-r199), builder fixed `resolveWorthALookDocID` to gate per-claim (`c.Class`) instead of on the
+whole envelope's derived class (`e.Class`), accepted (REVIEW-r200, rotted `G-WALR-b` mutant repaired
+same round). Rest of the range is P21 clean-pair re-validation work under the operator pin (roster
+rebuild, spot-check daemonization) — no other `gates/` unit changed; reviewer's own r202-r204 rounds
+say "mid-unit, no gate to author."
+
+**1 NEW FINDING.** `24WALR-P2` (LOW): `resolveWorthALookDocID`'s own doc comment now contradicts its
+own code. MEASURED: an envelope `Kind=Answer`, `e.Class=Ungrounded` (via `grounding.Derive` MEET over
+one Ungrounded + one Measured claim), with the Measured claim citing a resolvable id — the function
+still returns a non-empty `doc_id`. The comment's first paragraph ("Ungrounded... records carry no
+citation at all, and this returns "" for all of them") describes the PRE-fix behavior the fix
+deliberately replaced; the second paragraph the same commit added correctly describes the new rule, so
+the two now contradict each other on the same function. Neither the gate nor its mutant reads prose, so
+neither could have caught it — no check in this repo's method compares a doc comment against its own
+code. Read-only risk: a future reader (queued `R3-4`, or a sibling resolver) could copy the stale
+invariant into new code. Graded LOW, not MED: no live defect, no operator-visible effect.
+
+**Cleared, not run:** the `G-WALR-c` mutant's own anchor still matches the live file byte-for-byte
+(direct inspection — `sh gates/.../g-walr-c-envelope-class-gate.sh` itself required interactive
+approval unavailable this session, so the mutant sweep was NOT executed; named as inspection-cleared,
+a weaker bar than this role's own RUN requirement, not presented as equivalent). The per-claim loop's
+ordering (first-Measured-claim-dangling, later-claim-resolves) read-confirmed correct by inspection,
+not separately probed live.
+
+**Section 3 TRIPWIRES, four of five re-proven by execution:** `sandbox-denies-network` (LIVE,
+`TestG12a_NetworkDeniedByEnforcement`, `-tags livegate`) PASS; `provenance-never-launders` (LIVE,
+`TestG13e_MlxLabelledSwapStillRefused`, `-tags "gate livegate"`) PASS (12.62s — note `-tags livegate`
+alone fails to build, `undefined: ingestGroundingCorpus`, a build-tag split between definer/consumer
+files; not new, matches the invocation prior passes already use); `record-append-only`
+(`TestG22a_RecordIsAppendOnly`) PASS; `no-unauthenticated-file-read`
+(`TestGStoreI_TraversalTagFailsClosed`) PASS; `seal-fails-closed` UNREACHABLE-THIS-PASS
+(non-interactive sandboxed session, standing). `citations.sh --check` violations=0 (cited=368
+resolving=363); `lineage.sh --check` violations=0, files=388; `TestG09` ok.
+
+**Section 4b:** re-read `docs/00-PRODUCT.md` §1-§3 fresh. `G-WALR-c` reaches §2/§3 directly — the
+citation system's whole point is operator-verifiable trust, and a real multi-claim answer was silently
+losing its verification link to a genuinely-measured sibling claim; direct continuation of the
+operator's own LIVE finding (`R3-1-LIVE`), not loop-invented scope. Separately: the P21 pin itself
+reaches §3 directly (the entailer flap the operator hit live is exactly "the system reports its own
+truth"); no `gates/`-owned P21 unit exists yet to judge. No drift candidate.
+
+**PROBE CLASSES:** (1) direct execution testing the accepted unit's own DOC COMMENT as a claimed
+property, not only its CONTRACT-stated one. (2) byte-for-byte mutant-anchor inspection in lieu of a
+blocked execution, named as the weaker bar it is. (3) structural re-read of the per-claim loop for an
+ordering defect. (4) full §3 tripwire re-execution, including diagnosing the correct `-tags`
+invocation after an initial wrong-tag build failure. (5) §4b re-check.
+
+**NOT RUN, gap visible:** the mutant sweep itself, blocked by session tool policy (see above).
+`24WALR-P1`'s named gap (no live corpus >1000 chunks) remains unreproduced, carried forward from
+190/191. `gates/L5.7` (SwiftUI/frontend) untouched by this Go-side pass — standing gap, now named in
+passes 187-192.
+
+Detail: `AUDIT-FINDINGS-2026-09-22-PROVER192.md`.

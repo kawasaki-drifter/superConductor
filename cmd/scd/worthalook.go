@@ -92,10 +92,13 @@ func chunkDocIDs(ctx context.Context, st *knowledge.Store) map[string]string {
 // them, honestly. The first citation (in claim/citation order) that resolves against the LIVE corpus
 // wins; a citation to a chunk no longer in the corpus is skipped rather than served stale (a resolver
 // that fabricates or serves a stale id is exactly what G-WALR-b's anti-vacuousness arm catches).
+//
+// Gates per CLAIM (c.Class), not on the envelope's own e.Class (G-WALR-c, REVIEW-r199). e.Class is the
+// lattice MEET over every claim (grounding.Derive) — one downgraded sibling claim anywhere drags the
+// whole envelope below Measured even when another claim is genuinely Measured with a citation that
+// resolves. Checking e.Class first would make that sibling's downgrade hide this claim's own resolvable
+// citation, exactly the defect R3-1-LIVE found live.
 func resolveWorthALookDocID(e envelope.Envelope, docIDByChunk map[string]string) string {
-	if e.Class != envelope.Measured {
-		return ""
-	}
 	if e.Kind != envelope.Answer && e.Kind != envelope.Report {
 		return ""
 	}
@@ -104,6 +107,9 @@ func resolveWorthALookDocID(e envelope.Envelope, docIDByChunk map[string]string)
 		return ""
 	}
 	for _, c := range claims {
+		if c.Class != envelope.Measured {
+			continue
+		}
 		for _, chunkID := range c.Citations {
 			if docID := docIDByChunk[chunkID]; docID != "" {
 				return docID

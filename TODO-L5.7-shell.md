@@ -226,3 +226,38 @@ remembered). Fix in two layers:
 immediately, independent of L3.7. The conversational layer is L3.7 + P13 together and is already queued.
 R3-1's UI half can land now against a placeholder doc-open; its wire half needs the `/v1/worthalook`
 `doc_id`. File R3-1 and R3-2 as OPEN-FINDINGS rows on L5.7's critical path.
+
+---
+
+## ROUND 3 cont. — R3-4: NO DOCUMENT READER (operator LIVE read, 2026-09-22)
+
+Operator: "cited articles DO click through to Library filtered to the correct doc — good — but I can't open
+the source document." Confirmed: **Library renders a TABLE only; there is no reader view anywhere in the
+app** (no `DocumentView`/`ReaderView` exists). Tapping a doc filters/selects the row; it never shows the
+document's content. A citation lands the operator at the right ROW, then there is nothing to read.
+
+**Why this is not polish:** a citation you cannot open is a claim you cannot VERIFY, and verification is the
+whole reason the product cites every line. The cited passage must be readable in place, or the grounding
+guarantee is unauditable by the person relying on it.
+
+**The content is already on the wire** — `/v1/library` is chunk-granular: 1,364 rows / 80 docs, each row
+carries `id`, `doc_id`, `provenance`, `text`, `parent_text`, `store`. Nothing new to expose to READ a doc.
+
+- [ ] **R3-4 — a document reader.** Tapping a document (from the table, from a citation, from a worth-a-look
+      row once R3-1-LIVE lands) opens a reader that shows the document's full content — its chunks for that
+      `doc_id` assembled IN ORDER — scrolled to and highlighting the cited/target chunk. Back returns to
+      where you were. The reader is READ-ONLY (no edit — same discipline as export).
+  - **Ordering gap to solve:** a chunk row carries no explicit ordinal; `parent_text` gives section context
+    ("## BULK EQUIPMENT INTERFERENCE WARRANTS") but order must be preserved from the store's chunk sequence.
+    If store order is not currently exposed, that is a small additive wire field (a per-chunk index), gated
+    — do NOT reassemble in a guessed order; a document shown out of order is a correctness failure, not a
+    cosmetic one.
+  - **Classification banner:** when L2.7 lands, the reader shows the document's banner top/bottom. Until
+    then, no banner (honest — the mark does not exist yet), not a fake one.
+  - **Gate (per 24COND-GATELIVE-1):** exercise the reader-assembly against a REAL `/v1/library` doc from a
+    fixture corpus — assert the reassembled text matches the document's chunks in store order and the target
+    chunk is located — NOT a hand-built fixture.
+
+Sequencing: R3-4 is pinned shell work alongside R3-1-LIVE / the dispatcher / 24COND-GATELIVE-1. It is the
+one that turns "the answer cites a source" into "and I can read the source" — the highest-value of the open
+shell items for a verifying analyst.

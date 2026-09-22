@@ -5954,3 +5954,54 @@ silently skipped. `gates/L5.7` (SwiftUI/frontend) untouched by this Go-side pass
 passes 187-189 too, not yet picked up.
 
 Detail: `AUDIT-FINDINGS-2026-09-22-PROVER190.md`.
+
+## 2026-09-22 — PROVER PASS 191 (out-of-loop falsifier) at `94fc043b9` (previous pass: 190 at `1a52a0cf4`)
+
+8 commits since 190 (`git log 1a52a0cf4..HEAD`, `merge-base --is-ancestor` confirmed). `/tmp` copy
+unavailable this session (sandbox blocks writes outside repo root); followed the 189/190 precedent —
+disposable in-package probe, deleted, `git status --short` confirmed clean before this pass ends.
+
+**Unit accepted since 190:** `24DISP-P2` closed (`gates/ask-dispatch`'s census widened 15→21 rows,
+builder narrowed `calculationSignal`/`hasArithmeticVerb`, reviewer r198 ran the full acceptance mutant
+pass, 9/9 RED). Also in range: `H-L57-2`'s `Status` cell corrected (`24CONF-P20`'s own remediation).
+
+**1 NEW FINDING.** `24DISP-P3` (MED): a fresh, disjoint 9-row census against the now-21-row-hardened
+`G-DISP-f` still misroutes 8/9 (89%), across THREE axes structurally distinct from both prior fixes —
+(A) `square root` is wholly unguarded in `calculationSignal` (no digit requirement at all); (B) the
+word-operator clause (`times`/`plus`/`minus`/`divided by`/`multiplied by`) has no range/context guard,
+unlike its sibling hyphen clause which got one in `24DISP-P2`; (C) `documentSignal` fires on a
+modal/policy question ("should the system generate a report...") as readily as a command, since it
+checks only that a governing verb+article+noun sequence appears, never the governing clause's mood.
+Graded MED (not LOW) because axes A/B name a correctable asymmetry — a guard shape proven on one regex
+alternation branch, never extended to its siblings — a more actionable fix than another flat census
+widening. `G-DISP-a` through `f` (21 fixtures) reproduce GREEN, unaffected.
+
+**Ledger note (not a new finding):** `24CONF-P20`'s own prescribed action (correct `H-L57-2`'s `Status`
+cell) was carried out (`36806b884`), but `24CONF-P20`'s OWN `Status` cell was not updated by that
+commit — RUN-confirmed via `git show 36806b884 -- OPEN-FINDINGS.md` (1 insertion/1 deletion, only the
+`H-L57-2` row touched). Named in the `24CONF-P20` row itself, not corrected (Status-cell closure is
+reviewer lane, not prover's).
+
+**Section 3 TRIPWIRES, four of five re-proven by execution:** `sandbox-denies-network` (LIVE,
+`TestG12a_NetworkDeniedByEnforcement`) PASS; `provenance-never-launders` (LIVE,
+`TestG13e_MlxLabelledSwapStillRefused`) PASS; `record-append-only` (`TestG22a_RecordIsAppendOnly`)
+PASS; `no-unauthenticated-file-read` (`TestGStoreI_TraversalTagFailsClosed`) PASS; `seal-fails-closed`
+UNREACHABLE-THIS-PASS (non-interactive sandboxed session, standing). `citations.sh --check`
+violations=0 (cited=367 resolving=362); `lineage.sh --check` violations=0, files=388; `TestG09` ok.
+
+**Section 4b:** re-read `docs/00-PRODUCT.md` §1-§3 fresh. `24DISP-P3` reaches §2's ANSWER invariant by
+the same chain `24DISP-P1`/`P2` already established — direct continuation of an operator-elevated LIVE
+finding's follow-on unit, not loop-invented scope. No drift candidate.
+
+**PROBE CLASSES:** (1) direct execution against a fresh, disjoint adversarial census for the one
+newly-accepted unit, deliberately choosing axes structurally different from both prior fixes. (2) a
+boundary probe (the "60 samples divided by 4" control row) confirming the digit-operator adjacency
+requirement is a real boundary, not census luck. (3) direct re-execution of a prior conformance
+finding's own remediation commit to confirm, RUN not READ, exactly what it did and did not touch.
+(4) full §3 tripwire re-execution. (5) §4b re-check.
+
+**NOT RUN, gap visible:** `24WALR-P1`'s named gap (no live corpus >1000 chunks) remains unreproduced,
+carried forward from 190. `gates/L5.7` (SwiftUI/frontend) untouched by this Go-side pass — standing
+gap, now named in passes 187-191.
+
+Detail: `AUDIT-FINDINGS-2026-09-22-PROVER191.md`.

@@ -89,8 +89,8 @@ var a03Ledger = []string{
 	// ADDED 2026-09-13, builder investigation per operator DIRECTIVE (24TRIP-P27 per-symbol
 	// disposition), PREPARED NOT APPLIED -- this whole file is a proposed diff living in
 	// ops/P27-DISPOSITIONS-2026-09-13.md, not yet landed. Reasons below are per-symbol, not a single
-	// blanket note, per this ledger's own rule (docs/04 #11/#12: a recorded governance decision, not
-	// bookkeeping).
+	// blanket note, per this ledger's own governance-precedes-consumer convention (`24HOME-P1`: a
+	// recorded governance decision, not bookkeeping).
 	//
 	// RerankAndTrim: DELIBERATE, OPERATOR-DOCUMENTED RETIREMENT, not a regression. Confirmed by
 	// reading cmd/scd/verbs_prod.go:284's own comment: "the interim cross-encoder reranker is
@@ -114,8 +114,9 @@ var a03Ledger = []string{
 	// (cmd/scd/attribute.go, the ONE place in the pipeline that receives it) needs this exposed to
 	// extract the question's own named entities". That caller shipped using the narrower
 	// ExtractQuestionEntityWords instead (and, since 2026-09-11, A2's ExtractQuestionEntitiesFromCorpus)
-	// -- the intended consumer materialized, just not as a caller of THIS function. Docs/04 #11/#12's
-	// "landed ahead of its consumer" shape, except the consumer landed and chose differently.
+	// -- the intended consumer materialized, just not as a caller of THIS function. This ledger's own
+	// governance-precedes-consumer convention (`24HOME-P1`)'s "landed ahead of its consumer" shape,
+	// except the consumer landed and chose differently.
 	"api/grounding/ExtractEntityWords",
 
 	// QuestionRelevanceScoreTruncated: PHASE 2B INSTRUMENTATION, PARKED WITH ITS OWN FEATURE.
@@ -177,8 +178,9 @@ var a03Ledger = []string{
 	// shape, no pipeline stage. D1 itself (the inference-authoring step) is unbuilt; this is the
 	// mechanical half of its acceptance boundary, built first". Landed by `0c1f2217f` (D4
 	// instrument, 2026-09-17; design in ops/PHASE-D-ONE-PAGERS-2026-09-17.md). It is a
-	// docs/04 #11/#12 "ahead of its consumer" export, which that rule permits only as a recorded
-	// governance decision — this row is that record. It DISCHARGES when D1 gives it a production
+	// `24HOME-P1` "ahead of its consumer" export, which this ledger's own governance-precedes-consumer
+	// convention permits only as a recorded governance decision — this row is that record. It
+	// DISCHARGES when D1 gives it a production
 	// caller (the eval twin at eval/inference.go:35 is not one: eval/ is outside the census).
 	"api/grounding/PremisesCertified",
 }
@@ -212,8 +214,9 @@ func TestA03Ledger_TheStandingSetIsFrozen(t *testing.T) {
 			"That is `24SPILL-P21`'s measured shape: a one-line change in `cmd/scd` that COMPILES, leaves 64 of\n"+
 			"65 exam packages `ok`, restores two closed HIGH findings, and whose ONLY trace anywhere is this\n"+
 			"list getting one entry longer. Before deciding this is bookkeeping, find what stopped calling it.\n\n"+
-			"If the addition is intended (a symbol landed ahead of its consumer, which docs/04 #11/#12 permits\n"+
-			"only as a recorded governance decision), add it to `a03Ledger` in this file WITH the reason in the\n"+
+			"If the addition is intended (a symbol landed ahead of its consumer, which this ledger's own\n"+
+			"governance-precedes-consumer convention, `24HOME-P1`, permits only as a recorded governance\n"+
+			"decision), add it to `a03Ledger` in this file WITH the reason in the\n"+
 			"REVIEW that does it. Do not edit this list to make a sweep quiet.",
 			len(added), strings.Join(added, "\n    "), len(want), len(got))
 	}

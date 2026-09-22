@@ -9,6 +9,13 @@
 # convergence the property forbids — a client could then start treating a worth-a-look entry as if
 # it resolved the way a citation does, which it does not (it is Tier-2 salience, not an evidenced
 # claim).
+#
+# RE-AUTHORED 2026-09-22 (reviewer, r194): ROTTED by R3-1's wire fix (`gates/worthalook-resolve`),
+# which added a `DocID` field to walRow and to its population literal — the old anchors (four fields,
+# no DocID) stopped matching entirely, so `--verify-applies` refused loudly rather than silently
+# passing. Anchors updated to the current five-field shape (id/kind/class/why/doc_id); the mutation
+# itself is unchanged — it still only ever ADDS `chunk_id`, never touches `doc_id`, so it stays
+# orthogonal to G-WALR-a/b's property (gates/worthalook-resolve/CONTRACT.md §2's compatibility note).
 set -eu
 
 python3 - <<'PY'
@@ -21,6 +28,7 @@ old_struct = ('type walRow struct {\n'
               '\tKind  string `json:"kind"`\n'
               '\tClass string `json:"class"`\n'
               '\tWhy   string `json:"why"`\n'
+              '\tDocID string `json:"doc_id,omitempty"`\n'
               '}\n')
 new_struct = ('type walRow struct {\n'
               '\tID      string `json:"id"`\n'
@@ -28,6 +36,7 @@ new_struct = ('type walRow struct {\n'
               '\tKind    string `json:"kind"`\n'
               '\tClass   string `json:"class"`\n'
               '\tWhy     string `json:"why"`\n'
+              '\tDocID   string `json:"doc_id,omitempty"`\n'
               '}\n')
 if old_struct not in src:
     raise SystemExit("g-l57-d-merged-shape: struct anchor not found")
@@ -38,6 +47,7 @@ old_pop = ('\t\t\t\trows = append(rows, walRow{\n'
            '\t\t\t\t\tKind:  string(sf.Entry.Kind),\n'
            '\t\t\t\t\tClass: string(sf.Entry.Class),\n'
            '\t\t\t\t\tWhy:   sf.Why,\n'
+           '\t\t\t\t\tDocID: resolveWorthALookDocID(sf.Entry, docIDByChunk),\n'
            '\t\t\t\t})\n')
 new_pop = ('\t\t\t\trows = append(rows, walRow{\n'
            '\t\t\t\t\tID:      sf.Entry.ID,\n'
@@ -45,6 +55,7 @@ new_pop = ('\t\t\t\trows = append(rows, walRow{\n'
            '\t\t\t\t\tKind:    string(sf.Entry.Kind),\n'
            '\t\t\t\t\tClass:   string(sf.Entry.Class),\n'
            '\t\t\t\t\tWhy:     sf.Why,\n'
+           '\t\t\t\t\tDocID:   resolveWorthALookDocID(sf.Entry, docIDByChunk),\n'
            '\t\t\t\t})\n')
 if old_pop not in src:
     raise SystemExit("g-l57-d-merged-shape: population anchor not found")

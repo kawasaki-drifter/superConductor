@@ -26,6 +26,14 @@
 # token check on this route) no matter how the handler is composed, and if `s.product` ever stops being
 # the authentication wrapper the pre-check below fails rather than the mutation quietly meaning something
 # else.
+#
+# RE-AUTHORED 2026-09-22 (reviewer, r194): ROTTED — `/v1/library`'s registration gained a
+# `requireMethod(http.MethodGet, ...)` wrapper around `s.product(s.handleLibrary)` sometime after this
+# mutant was written, so the neighbour-check's WHOLE-LINE anchor (below) stopped matching and refused
+# loudly rather than passing silently. Same repair class as the primary mutation already applied
+# 2026-08-01: check for the auth wrapper as a SUBSTRING of the neighbour's registration, not the whole
+# line, so a future wrapper added around the neighbour (a rate limiter, another method guard) does not
+# rot this check again — only actually losing `s.product(s.handleLibrary)` itself would.
 set -eu
 root="$(cd "$(dirname "$0")/../../.." && pwd)"
 f="${root}/cmd/scd/main.go"
@@ -52,7 +60,7 @@ if ! grep -q 'mux.HandleFunc("/v1/worthalook", .*handleWorthALook' "${f}"; then
   echo "  removed more than the authentication wrapper, and a 404 is not the fail-open being measured." >&2
   exit 1
 fi
-if ! grep -qF 'mux.HandleFunc("/v1/library", s.product(s.handleLibrary))' "${f}"; then
+if ! grep -qF 's.product(s.handleLibrary)' "${f}"; then
   echo "mutant wal-route-unauthenticated: a neighbouring route lost s.product — over-applied" >&2
   exit 1
 fi

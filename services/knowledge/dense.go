@@ -82,9 +82,8 @@ func (s *Store) retrieveDense(ctx context.Context, queryVec []float32, topK int)
 	var candidates []scored
 	for rows.Next() {
 		var c Chunk
-		var start, end, page, parentStart, parentEnd intCell
-		var dim int
-		var blob []byte
+		var start, end, page, parentStart, parentEnd, dim intCell
+		var blob blobCell
 		if err := rows.Scan(&c.ID, &c.DocID, &c.Text, &c.RetrievalText, &c.Provenance, &c.InjectionTag,
 			&start, &end, &page, &c.ParentID, &c.ParentText, &parentStart, &parentEnd,
 			&c.IngestID, &c.IngestTime, &dim, &blob); err != nil {
@@ -93,7 +92,7 @@ func (s *Store) retrieveDense(ctx context.Context, queryVec []float32, topK int)
 		if c.Provenance == "" {
 			continue // unreachable given the SQL filter; the invariant is too important to leave implicit
 		}
-		vec, ok := unpackFloat32LE(blob, dim)
+		vec, ok := unpackFloat32LE(blob, int(dim))
 		if !ok || len(vec) != len(queryVec) {
 			// A dimension mismatch (a corpus embedded with a different model, or a corrupt row) is silently
 			// excluded from this arm's candidates rather than failing the whole ask — see the doc comment.

@@ -1129,6 +1129,31 @@ func (c *intCell) parse(s string) error {
 	return nil
 }
 
+// blobCell is a STORED BLOB cell on its way into a Go []byte, and it exists for the same reason intCell
+// does, on the other side of the safe-side line: a bare `[]byte` destination measures clean against this
+// driver (G-CELL-b's own matrix), but G-CELL-a's static census only declares a destination safe when it is
+// a `string` or an in-package `sql.Scanner` (`24SCAN-P3`) — so `[]byte` alone is on the CLEAN side of the
+// behaviour and off the SAFE side of the census. Wrapping it puts it on the declared safe side and under
+// G-CELL-c's live drive, the same as intCell's own locator columns.
+type blobCell []byte
+
+func (c *blobCell) Scan(src any) error {
+	switch v := src.(type) {
+	case nil:
+		*c = nil
+		return nil
+	case []byte:
+		*c = append([]byte(nil), v...)
+		return nil
+	default:
+		// %T is the Go type name only ("string"), never the value — the cell's contents are mission-derived
+		// and are NOT written to this channel (24SCAN-P3), same withholding intCell.parse does for its own
+		// unparseable case.
+		return fmt.Errorf("this stored cell is not a blob (%T); the cell's contents are mission-derived "+
+			"and are NOT written to this channel (24SCAN-P3)", v)
+	}
+}
+
 // chunkSources reads the per-source locators for one chunk, accumulation-ordered (invariant (h); 24L24-F3C).
 //
 // It composes its own failures, because it is the function that HOLDS the chunk id — see corpusReadError.

@@ -322,19 +322,78 @@ func classifyAskKind(question string) envelope.Kind {
 	return envelope.Answer
 }
 
-// calculationSignal matches a "square root" phrase, a whitespace-bounded digit-operator-digit arithmetic
-// expression ("47 times 12", "47 * 12" — whitespace required around the operator so a bare hyphenated
-// identifier like "3-1", "220-14", or an ISO date fragment like "2026-03-11" does not read as subtraction,
-// 24DISP-P1), or an explicit "calculate"/"compute" verb occurring near an actual digit (its arithmetic
-// object) — so intransitive/passive use with no numeric object ("did anyone calculate...", "how was the
-// offset computed") or a standalone noun use ("the compute node") does not carry, 24DISP-P1.
+// calculationSignal matches a "square root" phrase or a whitespace-bounded digit-operator-digit
+// arithmetic expression using an explicit arithmetic word or a non-hyphen symbol ("47 times 12",
+// "47 * 12" — whitespace required around the operator so a bare hyphenated identifier like "3-1",
+// "220-14", or an ISO date fragment like "2026-03-11" does not read as subtraction, 24DISP-P1). The
+// symbolic "-" is deliberately NOT in this clause: it is handled separately by hasArithmeticHyphen,
+// because whitespace alone does not disambiguate it the way it does the other operators — a SPACED
+// hyphen is just as often a page/revision/build range ("pages 12 - 13", "revision 4 - 2") as it is
+// subtraction, 24DISP-P2.
 var calculationSignal = regexp.MustCompile(`square root` +
-	`|\d+\s+(times|plus|minus|divided by|multiplied by|[+\-*/])\s+\d+` +
-	`|\b(calculate|compute)\b.{0,25}?\d` +
-	`|\d.{0,25}?\b(calculate|compute)\b`)
+	`|\d+\s+(times|plus|minus|divided by|multiplied by|[+*/])\s+\d+`)
+
+// hyphenRangeSignal captures a spaced "N - M" pair together with the word immediately governing the
+// first number, so hasArithmeticHyphen can tell subtraction ("what is 47 - 12") from an identifier/
+// version range named by a range-context noun ("pages 12 - 13", "revision 4 - 2", "build 12 - 13") —
+// 24DISP-P2. A BARE hyphen ("3-1") never reaches here at all: it fails calculationSignal's whitespace
+// requirement upstream, same as before (24DISP-P1) — this only disambiguates the already-spaced form.
+var hyphenRangeSignal = regexp.MustCompile(`(\w+)\s+\d+\s+-\s+\d+`)
+
+// rangeContextWords name a numbered range or identifier rather than a quantity to subtract — ordinary
+// engineering/provenance vocabulary (page/revision/build/version numbers, part/ticket/serial/sensor
+// IDs), not the census fixture strings themselves.
+var rangeContextWords = map[string]bool{
+	"page": true, "pages": true, "revision": true, "rev": true, "build": true,
+	"version": true, "ticket": true, "part": true, "sensor": true, "batch": true,
+	"line": true, "chapter": true, "section": true, "serial": true, "item": true,
+	"model": true, "unit": true, "id": true,
+}
+
+func hasArithmeticHyphen(q string) bool {
+	for _, m := range hyphenRangeSignal.FindAllStringSubmatch(q, -1) {
+		if !rangeContextWords[m[1]] {
+			return true
+		}
+	}
+	return false
+}
+
+// calcVerbSignal locates "calculate"/"compute" occurrences so hasArithmeticVerb can tell the arithmetic
+// VERB ("Calculate 47 times 12...", "how was the offset computed") from the noun-phrase "compute node" /
+// "compute usage" that names a piece of appliance hardware, not an action, even when a digit sits nearby
+// — 24DISP-P2 ("Compute node 7 rebooted...", "Is compute node 3 still provisioned?", "Node 7's compute
+// usage..."). A word immediately governed by a possessive ("'s") or immediately governing "node" is a
+// noun-phrase reading regardless of digit proximity; everything else falls back to the original
+// digit-proximity rule (its arithmetic object), 24DISP-P1.
+var calcVerbSignal = regexp.MustCompile(`\b(calculate|compute)\b`)
+var digitAnywhere = regexp.MustCompile(`\d`)
+
+func hasArithmeticVerb(q string) bool {
+	for _, loc := range calcVerbSignal.FindAllStringIndex(q, -1) {
+		start, end := loc[0], loc[1]
+		if strings.HasSuffix(strings.TrimRight(q[:start], " "), "'s") {
+			continue // "Node 7's compute usage" — possessive noun phrase, not a verb
+		}
+		if strings.HasPrefix(strings.TrimLeft(q[end:], " "), "node") {
+			continue // "compute node 7" — noun-phrase hardware name, not a verb
+		}
+		lo, hi := start-25, end+25
+		if lo < 0 {
+			lo = 0
+		}
+		if hi > len(q) {
+			hi = len(q)
+		}
+		if digitAnywhere.MatchString(q[lo:hi]) {
+			return true
+		}
+	}
+	return false
+}
 
 func looksLikeCalculation(q string) bool {
-	return calculationSignal.MatchString(q)
+	return calculationSignal.MatchString(q) || hasArithmeticHyphen(q) || hasArithmeticVerb(q)
 }
 
 // documentSignal matches an explicit authoring verb governing "report"/"document" as its OBJECT — "write a

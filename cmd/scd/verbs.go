@@ -322,19 +322,27 @@ func classifyAskKind(question string) envelope.Kind {
 	return envelope.Answer
 }
 
-// calculationSignal matches an explicit "calculate"/"compute" verb, a "square root" phrase, or a
-// digit-operator-digit arithmetic expression ("47 times 12", "47 * 12") — signals a question ABOUT numbers
-// (e.g. "how many documents were ingested?") does not carry.
-var calculationSignal = regexp.MustCompile(`\bcalculate\b|\bcompute\b|square root|\d+\s*(times|plus|minus|divided by|multiplied by|[+\-*/])\s*\d+`)
+// calculationSignal matches a "square root" phrase, a whitespace-bounded digit-operator-digit arithmetic
+// expression ("47 times 12", "47 * 12" — whitespace required around the operator so a bare hyphenated
+// identifier like "3-1", "220-14", or an ISO date fragment like "2026-03-11" does not read as subtraction,
+// 24DISP-P1), or an explicit "calculate"/"compute" verb occurring near an actual digit (its arithmetic
+// object) — so intransitive/passive use with no numeric object ("did anyone calculate...", "how was the
+// offset computed") or a standalone noun use ("the compute node") does not carry, 24DISP-P1.
+var calculationSignal = regexp.MustCompile(`square root` +
+	`|\d+\s+(times|plus|minus|divided by|multiplied by|[+\-*/])\s+\d+` +
+	`|\b(calculate|compute)\b.{0,25}?\d` +
+	`|\d.{0,25}?\b(calculate|compute)\b`)
 
 func looksLikeCalculation(q string) bool {
 	return calculationSignal.MatchString(q)
 }
 
-// documentSignal matches an explicit authoring verb immediately governing "report"/"document" — "write a
-// report", "draft the document" — so a QUESTION ABOUT a report ("what does the report say about X?") is
-// not misrouted; only a REQUEST to produce one is.
-var documentSignal = regexp.MustCompile(`\b(write|draft|prepare|produce|generate|compile)\b.{0,15}\b(report|document)\b`)
+// documentSignal matches an explicit authoring verb governing "report"/"document" as its OBJECT — "write a
+// report", "draft the document" — the verb immediately followed by an article ("a"/"an"/"the") and then the
+// noun within a couple of words. That excludes a QUESTION ABOUT a report ("what does the report say about
+// X?") and a noun-phrase mention ("a draft report", "prepared the document referenced on line 7-9") where
+// the authoring word is not governing report/document as something to be produced, 24DISP-P1.
+var documentSignal = regexp.MustCompile(`\b(write|draft|prepare|produce|generate|compile)\s+(a|an|the)\s+(\w+\s+){0,2}(report|document)\b`)
 
 func looksLikeDocumentRequest(q string) bool {
 	return documentSignal.MatchString(q)

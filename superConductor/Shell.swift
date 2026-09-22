@@ -25,6 +25,11 @@ enum ShellSurface: String, CaseIterable, Identifiable {
 
 struct Shell: View {
     @StateObject private var appliance = ApplianceState()
+    // R3-2: session persistence — owned here, ABOVE the swapped content area, so switching to another
+    // surface and back to Ask leaves the question, the result and the scroll exactly as they were. A
+    // fresh AskModel per `case .ask: AskView()` (the pre-R3-2 shape) is reborn empty on every visit
+    // because the switch statement below rebuilds that case's view from scratch each time.
+    @StateObject private var askModel = AskModel()
     @State private var selection: ShellSurface = .ask
 
     var body: some View {
@@ -54,7 +59,7 @@ struct Shell: View {
     @ViewBuilder
     private var content: some View {
         switch selection {
-        case .ask:       AskView()
+        case .ask:       AskView(m: askModel)
         case .library:   LibraryView()
         case .system:    SystemView(appliance: appliance)
         case .provision: ProvisionView(appliance: appliance)

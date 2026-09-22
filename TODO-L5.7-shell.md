@@ -181,10 +181,19 @@ guess that is failing. Two parts, both needed:
       **Done 2026-09-22:** `gates/worthalook-resolve` G-WALR-a/b both green — `handleWorthALook` resolves
       `doc_id` from the record's surviving citation against the live corpus (`chunk_id` NOT added, per
       G-L57-d compatibility). See `REPORT-R3-1-wire-builder.md`.
-- [ ] **UI:** opening a worth-a-look row (and a CITATION — same defect, citations also lack an open action)
+- [x] **UI:** opening a worth-a-look row (and a CITATION — same defect, citations also lack an open action)
       navigates to Library **filtered/scrolled to that document**, not Library unfiltered. "Open the actual
       doc" = the document is on screen, selected, not a list the operator must search again. Never
       `open(doc: "")` silently — if a row genuinely has no document, say so, do not navigate to nowhere.
+      **Done 2026-09-22:** `WorthALookRow` now decodes the wire's `doc_id` (`ApplianceClient.swift`) instead
+      of `AskView.swift`'s old `LibraryIndex.shared.chunk(row.id)` guess (which could never resolve — `row.id`
+      is the RECORD id, not a chunk id; that was the actual bug, independent of the wire gap). Both
+      `WorthALookPanel` and `CitationCard` now render a tap target ONLY when a real doc_id resolves; with
+      none, the row/card renders inert with a visible "no document to open" note instead of ever calling
+      `open(doc: "")`. `LibraryView`'s existing `pendingDocFilter` consumption (Round 2) still does the
+      actual "filtered to that document" — this shell has no separate per-document detail pane, so filtering
+      the table down to one row IS its "open". `xcodebuild -scheme superConductor -configuration Release`
+      → BUILD SUCCEEDED. LIVE: not yet observed by the operator.
 
 ### R3-2 — Ask input + result are WIPED on tab switch. This is the persistence + memory gap.
 Operator: "when I go back to Ask the question has been wiped — I want persistence." Confirmed structural:
@@ -194,10 +203,17 @@ held above the swapping content area. **This is the same statelessness as the mi
 and the operator ties them together explicitly** (SA80 example: "What is the current service rifle?" →
 "SA80"; "What calibre round does it fire?" → "5.56mm" — the second question only works if the first is
 remembered). Fix in two layers:
-- [ ] **Session persistence (UI, now):** lift the Ask surface's state (question, current result, the
+- [x] **Session persistence (UI, now):** lift the Ask surface's state (question, current result, the
       thread so far) OUT of the swapped view into a shell-lived model (`@StateObject` on `Shell`, or an
       `AskSession` held above `content`), so switching to Library and back leaves the question, the answer,
       and the scroll exactly as they were. Surface state survives navigation; it is not reborn.
+      **Done 2026-09-22:** `Shell` now holds `@StateObject private var askModel = AskModel()`, passed to
+      `AskView(m: askModel)`; `AskView` itself takes `@ObservedObject var m: AskModel` instead of owning its
+      own `@StateObject`. `case .ask: AskView(m: askModel)` in `Shell.content` still rebuilds the VIEW on
+      every visit (unavoidable — it's a `@ViewBuilder` switch) but the MODEL instance is unchanged, so
+      `question`/`result`/`worthALook`/scroll all survive. `xcodebuild -scheme superConductor -configuration
+      Release` → BUILD SUCCEEDED. LIVE: not yet observed by the operator. Multi-turn THREAD grounding (the
+      second checkbox below, L3.7/P13) is untouched — this is state survival only, not conversation memory.
 - [ ] **Conversation (the queued L3.7 thread — this is its UI half, P13):** the Ask surface becomes a
       scrolling THREAD — prior turns above (each with its badge), input at the bottom — carried across
       questions so "what calibre does IT fire" resolves against "the current service rifle". This is the

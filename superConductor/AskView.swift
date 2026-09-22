@@ -75,7 +75,11 @@ private extension Duration {
 }
 
 struct AskView: View {
-    @StateObject private var m = AskModel()
+    // R3-2: owned by Shell, not this view — Shell rebuilds `case .ask: AskView()` fresh on every rail
+    // selection (Shell.swift's `content` switch is a @ViewBuilder, not a persisted hierarchy), so an
+    // @StateObject here was reborn empty on every visit. An @ObservedObject over a shell-lived instance
+    // survives the switch: the question, the result and the scroll are exactly as they were.
+    @ObservedObject var m: AskModel
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -244,18 +248,30 @@ struct WorthALookPanel: View {
                 .font(Theme.sans(10)).foregroundColor(Theme.dim)
 
             ForEach(rows) { row in
-                Button(action: { openInLibrary(row) }) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(row.id).font(Theme.mono(11, weight: .medium)).foregroundColor(Theme.muted)
-                            .lineLimit(1)
-                        Text(row.why).font(Theme.sans(11)).foregroundColor(Theme.dim).lineLimit(3)
+                let card = VStack(alignment: .leading, spacing: 2) {
+                    Text(row.id).font(Theme.mono(11, weight: .medium)).foregroundColor(Theme.muted)
+                        .lineLimit(1)
+                    Text(row.why).font(Theme.sans(11)).foregroundColor(Theme.dim).lineLimit(3)
+                    if row.docID?.isEmpty != false {
+                        Text("no document to open").font(Theme.sans(9)).foregroundColor(Theme.dim)
                     }
-                    .padding(8)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(Theme.panel)
-                    .cornerRadius(6)
                 }
-                .buttonStyle(.plain)
+                .padding(8)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(Theme.panel)
+                .cornerRadius(6)
+
+                if let docID = row.docID, !docID.isEmpty {
+                    // R3-1: opens the ACTUAL document (server-resolved doc_id), never a guess. Filtering
+                    // Library down to this one doc is this shell's "open" — there is no separate per-
+                    // document detail surface (P7's Library IS the table).
+                    Button(action: { LibraryNavigation.shared.open(doc: docID) }) { card }
+                        .buttonStyle(.plain)
+                } else {
+                    // R3-1: a row with nothing to point at is NOT a tap target — never `open(doc: "")`
+                    // (Library unfiltered) standing in for "I don't actually know". Say so instead (above).
+                    card
+                }
             }
 
             Divider().overlay(Theme.line)
@@ -266,18 +282,6 @@ struct WorthALookPanel: View {
         .padding(10)
         .background(Theme.raised)
         .cornerRadius(8)
-    }
-
-    // "activating it opens that document in Library" — WorthALookRow carries `id`/`kind`/`class`/`why`,
-    // no separate docID field (it is structurally disjoint from a citation by design, G-L57-d). Where the
-    // id resolves to a known chunk (kind-dependent), resolve its docID via the shared index; otherwise
-    // open Library unfiltered rather than guess at a document this row never named.
-    private func openInLibrary(_ row: WorthALookRow) {
-        if let docID = LibraryIndex.shared.chunk(row.id)?.docID {
-            LibraryNavigation.shared.open(doc: docID)
-        } else {
-            LibraryNavigation.shared.open(doc: "")
-        }
     }
 }
 
@@ -459,26 +463,38 @@ private struct CitationCard: View {
         return parts.joined(separator: " · ")
     }
 
+    // R3-1: the document this citation actually resolves to, never a guess — the wire's own doc_id first,
+    // the shared Library index's copy of the same chunk second (a fresher index than a stale wire value
+    // would still name the same document; neither is ever invented).
+    private var resolvedDocID: String? {
+        if let doc = citation.docID, !doc.isEmpty { return doc }
+        if let doc = chunk?.docID, !doc.isEmpty { return doc }
+        return nil
+    }
+
     var body: some View {
-        Button(action: {
-            let doc = citation.docID?.isEmpty == false ? citation.docID! : (chunk?.docID ?? "")
-            LibraryNavigation.shared.open(doc: doc)
-        }) {
-            VStack(alignment: .leading, spacing: 3) {
-                Text(title).font(Theme.sans(11, weight: .medium)).foregroundColor(Theme.muted)
-                if let excerpt = chunk?.text, !excerpt.isEmpty {
-                    Text(excerpt)
-                        .font(Theme.sans(11)).foregroundColor(Theme.dim)
-                        .lineLimit(3)
-                }
-                Text(metadataLine).font(Theme.mono(10)).foregroundColor(Theme.dim)
+        let card = VStack(alignment: .leading, spacing: 3) {
+            Text(title).font(Theme.sans(11, weight: .medium)).foregroundColor(Theme.muted)
+            if let excerpt = chunk?.text, !excerpt.isEmpty {
+                Text(excerpt)
+                    .font(Theme.sans(11)).foregroundColor(Theme.dim)
+                    .lineLimit(3)
             }
-            .padding(6)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Theme.panel)
-            .cornerRadius(5)
+            Text(metadataLine).font(Theme.mono(10)).foregroundColor(Theme.dim)
         }
-        .buttonStyle(.plain)
+        .padding(6)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Theme.panel)
+        .cornerRadius(5)
+
+        if let doc = resolvedDocID {
+            Button(action: { LibraryNavigation.shared.open(doc: doc) }) { card }
+                .buttonStyle(.plain)
+        } else {
+            // R3-1: never `open(doc: "")` (Library unfiltered) standing in for "I don't actually know" —
+            // a citation with no resolvable document is not a tap target.
+            card
+        }
     }
 }
 

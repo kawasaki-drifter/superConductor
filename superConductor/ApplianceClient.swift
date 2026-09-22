@@ -68,17 +68,26 @@ struct LibraryDocument: Identifiable {
     let attestation: String? = nil
 }
 
-// GET /v1/worthalook row — id/kind/class/why. STRUCTURALLY DISJOINT from a citation (G-L57-d): no
-// chunk_id, and a citation carries none of `why`.
+// GET /v1/worthalook row — id/kind/class/why(/doc_id). STRUCTURALLY DISJOINT from a citation (G-L57-d):
+// no chunk_id, and a citation carries none of `why`.
+//
+// docID (R3-1, gates/worthalook-resolve) is the record's OWN resolved document — server-side, from a
+// surviving citation — never a chunk id the client would have to guess a document from. `id` above is the
+// RECORD's id (the envelope this row surfaced), not a chunk id; treating it as one (the pre-R3-1 shape of
+// this file) is exactly the bug the operator hit — `LibraryIndex.shared.chunk(row.id)` could never resolve
+// because no chunk carries a record's id. Absent/empty when the record has nothing to point at (ungrounded,
+// refused, or a Computation record) — never guessed.
 struct WorthALookRow: Decodable, Identifiable {
     let id: String
     let kind: String
     let walClass: String
     let why: String
+    let docID: String?
 
     enum CodingKeys: String, CodingKey {
         case id, kind, why
         case walClass = "class"
+        case docID = "doc_id"
     }
 }
 

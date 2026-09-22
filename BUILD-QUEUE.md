@@ -106,6 +106,18 @@ dispatcher `H-L57-2` classifies with the thread in view (T8 — whichever lands 
 No assembler or grounding change; re-decides nothing. The scrolling thread view on Ask is a LATER L5.7
 P-property (P13), filed after this verb exists — not added to round 2 mid-build. Reviewer red gate first.
 
+### Q-L3.8 — Explainer: grounded prose with footnotes (§3 amended) — behind the shell AND behind P21
+
+Spec + gates X1–X7: `docs/design/L3.8-explainer.md`. Unit row: `docs/02` L3.8. §3 amended (docs/00 §6,
+2026-09-22): every FACTUAL span cited or `UNKNOWN`, every CONNECTIVE span asserts nothing new. The answer
+becomes a cited EXPLANATION, not a list. Safety-critical piece: the factual/connective classifier, erring
+toward FACTUAL. **X2 is the unit — bait-it through prose: a planted wrong fact never appears as a footnoted
+OR connective assertion; the classifier-relaxing mutant → RED, or it does not ship.** REPORT inherits the
+form. **DO NOT build before P21:** the explainer leans harder on the entailer than atomic claims, so the
+calibration flap (operator hit it live — "continuum of competition" classed ungrounded then measured) gets
+worse under prose; P21's verifier is the precondition for trustworthiness. Order: L5.7 shell (pinned) → P21
+→ L3.8. This is the generator-side change P21's verifier exists to gate.
+
 ### Q0 — Meaning-aware grounding veto (`24GROUND-Q1` (b)-redirect) — build U2→U5 in order
 
 Design + gate properties: `docs/design/meaning-aware-veto.md`. U1 (the `Entailer`/`Veto` seam) is LANDED by

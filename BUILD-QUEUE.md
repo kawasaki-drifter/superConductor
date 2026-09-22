@@ -93,6 +93,19 @@ envelope — no assembler changes, re-decides nothing. E3 is bait: a half-filled
 `UNKNOWN` present. Prereq Q-L2.7. The shell's Export affordance is a LATER L5.7 P-property, filed once
 this verb exists — not added to L5.7 now, so the shell is not blocked on an unbuilt verb.
 
+### Q-L3.7 — Thread memory: "thread, not chat" (queued behind Q-L3.6)
+
+Spec + gate properties T1–T8: `docs/design/L3.7-thread.md`. Unit row: `docs/02` L3.7. Ruled 2026-09-22.
+`/v1/ask` gains an optional `thread`; envelopes link thread + parent in the record. **Invariant: a follow-up
+is grounded in the CORPUS, never in the prior ANSWER** — the thread carries the operator's prior questions
+(trusted) and prior turns' cited chunk ids (re-retrieved, re-grounded), never prior answer prose. T2 is
+bait: a prior answer holding a fact not in the corpus must not become citable; the mutant admitting prior
+answer text into the premises goes RED — that one test is the whole design. Context capped and
+deterministic (T7); mission-scoped and zeroized with the store (T5); audit-reconstructable (T6); the
+dispatcher `H-L57-2` classifies with the thread in view (T8 — whichever lands first accepts the other).
+No assembler or grounding change; re-decides nothing. The scrolling thread view on Ask is a LATER L5.7
+P-property (P13), filed after this verb exists — not added to round 2 mid-build. Reviewer red gate first.
+
 ### Q0 — Meaning-aware grounding veto (`24GROUND-Q1` (b)-redirect) — build U2→U5 in order
 
 Design + gate properties: `docs/design/meaning-aware-veto.md`. U1 (the `Entailer`/`Veto` seam) is LANDED by

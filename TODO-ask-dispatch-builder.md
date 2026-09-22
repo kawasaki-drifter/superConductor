@@ -5,7 +5,20 @@ Originally gated by REVIEW-r188 (HEAD `950358fde`), accepted 5/5 mutants. Reopen
 misrouted). Contract: `gates/ask-dispatch/CONTRACT.md` §1a. Gate:
 `gates/ask-dispatch/g_dispatch_seam_test.go`, `G-DISP-a..f`.
 
-## Status: GATES GREEN (a through f) — awaiting reviewer's next acceptance mutant pass
+## Round 2 (`24DISP-P2`) — status: GATES GREEN (a through f, 21-row census) — see `REPORT-24DISP-P2-ask-dispatch-builder.md`
+
+`REVIEW-r196` widened `G-DISP-f` from 15 to 21 rows against `24DISP-P2` (prover pass 190, MED): the
+narrowing round below fixed only its own 15 rows, not the underlying shape — a spaced hyphen range
+(`"pages 12 - 13"`) and `compute`/`calculate` co-occurring with a hardware-ID digit (`"Compute node 7"`)
+both still misrouted. Fix landed (commit `81a1912c0`, mixed into a reviewer commit — see REPORT's
+Provenance note for the discrepancy flagged there): `calculationSignal`'s bare-`-` clause replaced by
+`hyphenRangeSignal`/`hasArithmeticHyphen` gated on a `rangeContextWords` list (page/revision/build/etc.);
+`hasArithmeticVerb` now skips `compute`/`calculate` occurrences immediately preceded by a possessive or
+followed by `node`. All 21 census rows green; gate run, integrity sweep, and full HOLES list in the
+REPORT. Awaiting reviewer's next acceptance mutant pass (re-run the two existing named mutants + at least
+one new one for the residual-cause fixes, per CONTRACT.md §3/§4).
+
+## Round 1 (`24DISP-P1`) — status: GATES GREEN (a through f, 15-row census) — accepted at REVIEW-r196
 
 ## What I built this round (commit `2704336fd`)
 

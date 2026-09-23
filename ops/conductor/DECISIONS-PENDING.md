@@ -5,7 +5,40 @@ Proposer never equals decider. Reserved-set items still get filed here; the adju
 
 ## OPEN
 
-(none open)
+### D-21 — `CONDUCTOR_ROLE` does not propagate to Agent-tool-spawned subagents; how should role-scoped conductor writes (e.g. landing an adjudicator ruling into `DECISIONS-LOG.md`) be executed from an interactive, non-`conduct.sh`-spawned session?
+
+**Context:** `ops/CONDUCTOR-RUNBOOK.md`'s "Interactive use without the driver" section states that in any
+Claude Code session, delegating a phase to a subagent ("the same lanes exist as subagents") gives it "a
+fresh context" for that role — implying this is a valid substitute for `conduct.sh` spawning a separate
+labelled process. Measured false, twice now, for anything `scripts/hooks/guard-paths.sh` gates on
+`CONDUCTOR_ROLE`: (1) the session that produced `ops/conductor/D-20-RULING-STAGED.md`, invoked per
+`PROMPT-DECIDE.md` as adjudicator, had `guard-paths.sh` report its `CONDUCTOR_ROLE` as `reviewer`; (2)
+`REVIEW-r214` delegated the same D-20-landing task to a fresh Agent-tool subagent explicitly typed
+`adjudicator`, and that subagent's own `CONDUCTOR_ROLE` also reported `reviewer` — identical to the
+parent session's. The env var is fixed per top-level process/session, not per persona or `subagent_type`;
+Agent-tool subagents inherit the parent's environment rather than getting a role-scoped one. Effect: `D-20`
+cannot land in the canonical `DECISIONS-LOG.md` from within this interactive session by any means the
+addendum permits (no `CONDUCTOR_OVERRIDE` — that is the operator's own bypass, not this role's to invoke),
+and `24EVAL-P2` stays reopened on that account alone.
+
+**Options:**
+1. Correct the runbook: interactive subagent delegation is valid for ordinary gate/build/investigation
+   work, but NOT a substitute for a true `conduct.sh`-spawned process when the task requires a specific
+   `CONDUCTOR_ROLE` that `guard-paths.sh` enforces (adjudicator writes to `decisions-log.md`, and by the
+   same shape any future role-scoped path). Such writes wait for the real driver or the operator.
+2. Extend `guard-paths.sh` (or the harness) to derive `CONDUCTOR_ROLE` from Agent-tool subagent identity
+   (e.g. `subagent_type`) rather than only the process env var, restoring the interactive delegation
+   pattern the runbook currently (incorrectly) documents as working.
+3. Leave as-is, undocumented; treat each future instance as a fresh surprise.
+
+**Recommendation:** Option 1 — narrowest, ships now as a documentation correction, no mechanism change,
+and doesn't risk widening what a persona-labelled-but-not-role-labelled context can write. Option 2 is
+legitimate separately-scoped follow-on work if the interactive pattern is valuable enough to fix
+mechanically, but is a builder/reviewer unit of its own (gate-first, per the standing discipline), not a
+same-turn fix. Not ruling this myself — proposer never equals decider, and this question is itself about
+who may decide what from where.
+
+**Proposer:** reviewer, 2026-09-23.
 
 (D-20 ruled 2026-09-23 — option 3 adopted, the proposer's own tentative recommendation, independently
 re-weighed rather than defaulted to: `gates/eval-runner/CONTRACT.md` §3 and `docs/design/eval-runner.md`

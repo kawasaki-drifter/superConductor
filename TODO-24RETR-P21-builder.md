@@ -81,3 +81,35 @@ per `docs/00` §6 / commit `e35ac3ad0`).
   uncommitted, box-local. Flagged for the reviewer/operator per `REPORT-24RETR-P21-phase1-cleanpair-
   builder.md` §2 — not a D-item, doesn't block this unit, but will recur for every future unit with an
   active evidence directory.
+
+## Round 2026-09-23 (`dbd6ecbd8`) — re-derive item 1 via the sanctioned runner (ADDENDUM §4 P21 pin, step 2)
+
+Per `ops/conductor/ADDENDUM.md` §4 "THIS CYCLE'S ORDER" step 2 and `REVIEW-r214`'s own finding that
+`eval/registry.json` population is builder-owned (`gates/eval-runner/CONTRACT.md` §1, no reviewer
+discretion): built and committed `eval/spotcheck_regrade_p21.py` — a self-contained G-EV script folding
+the frozen `run_spotcheck.py`'s judging loop, the `run_spotcheck_thinkfix.py` `think:false` bugfix (for
+BOTH models, not just gemma4:26b — harmless for gpt-oss:20b per its unchanged on-record numbers), and
+`analyse_spotcheck.py`'s AND-ensemble scoring into one runner-invoked pass — plus the first real
+`eval/registry.json` entry (`24retr-p21-spotcheck-regrade`), pointing at the already-committed
+`ops/24RETR-P21-evidence/spotcheck-raw.json` (no new evidence-zone commit needed — HOLE-3 doesn't bite
+here since the input set predates the freeze). Smoke-tested `judge()` directly against item 0 before
+committing (pos→YES, neg→NO, correct, gemma4 5.8s/call — the think-fix holds). Scoped gate green
+(`go test -tags gate ./gates/eval-runner/...`), citations/lineage/G09 clean, committed BEFORE invoking
+the runner (the EV2-required separate act).
+
+Then ran it for real: `sh scripts/eval-run.sh --eval 24retr-p21-spotcheck-regrade --out
+ops/24RETR-P21-evidence/spotcheck-regrade-p21-run1.txt` → `EVAL-RUN: STARTED run=20260923T110421Z-65294`.
+Header verified correct (EVAL/INPUT-SET+blob/MODEL×2+digest/LINEAGE/DECODE/START, matching CONTRACT §8).
+Confirmed progressing (gpt-oss:20b 20/100 at 97s elapsed) before ending this round — **left running,
+detached (EV7), to be read by a later pass** once `END:` appears in the output file. This is the
+re-derivation D-18/`24EVAL-P2` calls for: the input set and script were committed in a prior, separate
+act (`dbd6ecbd8`) from this grading invocation, by the same builder-lane discipline the pin already
+applies (a fresh context per phase) — EV2 enforces the mechanical half (no same-pass uncommitted
+grading); it does not and cannot prove session identity (CONTRACT §3's corrected language, D-20).
+
+**Next round: check `ops/24RETR-P21-evidence/spotcheck-regrade-p21-run1.txt` for an `END:` line.** If
+present, read the AND-ensemble numbers and compare against the disqualified Olmo-pair baseline and the
+uncommitted box-local thinkfix numbers already on record — this re-grade is the one that counts as
+"graded by the runner," not those. **Does not touch HOLE-1** (the 120-control instrument stays blocked
+on the operator's sandbox-disable go/no-go, unchanged this round — no new operator word in
+`AWAITING-OPERATOR.md`).

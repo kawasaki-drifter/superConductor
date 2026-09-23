@@ -56,6 +56,10 @@ except Exception as e:
     sys.exit(1)
 `
 
+// Named randomval.py, not random.py: a sibling script in the same eval/scripts/ directory (netcheck.py)
+// imports urllib.request -> tempfile -> stdlib random on Python >=3.13, and CPython puts a script's own
+// directory at sys.path[0] — a fixture file literally named random.py shadows the stdlib module for every
+// script in the directory, not just this one.
 const scriptRandom = `#!/usr/bin/env python3
 import uuid
 print("RESULT " + uuid.uuid4().hex)
@@ -108,7 +112,7 @@ func newFixture(t *testing.T) *fixture {
 	writeExec(t, filepath.Join(fx.root, "eval", "scripts", "ok.py"), scriptOK)
 	writeExec(t, filepath.Join(fx.root, "eval", "scripts", "sleep8.py"), scriptSleep8)
 	writeExec(t, filepath.Join(fx.root, "eval", "scripts", "netcheck.py"), scriptNetcheck)
-	writeExec(t, filepath.Join(fx.root, "eval", "scripts", "random.py"), scriptRandom)
+	writeExec(t, filepath.Join(fx.root, "eval", "scripts", "randomval.py"), scriptRandom)
 	writeFile(t, filepath.Join(fx.root, "eval", "goldset", "basic.json"), inputBasic)
 	fx.setRegistry(nil)
 	fx.git("add", "-A")

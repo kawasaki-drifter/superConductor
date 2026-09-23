@@ -46,7 +46,7 @@ func TestGEV8_NondeterministicNoteExcusesDifference(t *testing.T) {
 	fx.setResident(map[string]string{"gpt-oss:20b": "sha-abc123"})
 	const note = "output includes a random per-run identifier by design"
 	fx.registerAndCommit([]registryEntry{{
-		ID: "rand", Script: "eval/scripts/random.py", InputSet: "eval/goldset/basic.json",
+		ID: "rand", Script: "eval/scripts/randomval.py", InputSet: "eval/goldset/basic.json",
 		Models: []string{"gpt-oss:20b"}, NondeterministicNote: note,
 	}})
 

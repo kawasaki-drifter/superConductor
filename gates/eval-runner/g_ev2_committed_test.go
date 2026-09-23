@@ -25,12 +25,15 @@ func standardEntry(id string) registryEntry {
 func TestGEV2_UntrackedNewInputSetRefused(t *testing.T) {
 	fx := newFixture(t)
 	fx.setResident(map[string]string{"gpt-oss:20b": "sha-abc123"})
-	writeFile(t, filepath.Join(fx.root, "eval", "goldset", "fresh.json"), `{"cases": [9]}`+"\n")
-	// never committed
+	// Register+commit BEFORE the input set exists on disk at all, so commitAll's repo-wide `git add -A`
+	// has nothing of fresh.json's to pick up — otherwise it launders fresh.json into the same commit as
+	// its own registration, and the "never committed" case this test means to exercise never occurs.
 	fx.registerAndCommit([]registryEntry{{
 		ID: "fresh", Script: "eval/scripts/ok.py", InputSet: "eval/goldset/fresh.json",
 		Models: []string{"gpt-oss:20b"},
 	}})
+	writeFile(t, filepath.Join(fx.root, "eval", "goldset", "fresh.json"), `{"cases": [9]}`+"\n")
+	// never committed
 	r := run(t, fx, nil, "--eval", "fresh", "--out", "ops/ev2-evidence/a.txt")
 	wantRefused(t, r, "uncommitted-input-set")
 }

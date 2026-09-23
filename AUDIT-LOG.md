@@ -6169,3 +6169,62 @@ deserves a direct live re-measurement next pass, not just inspection of its gate
 (SwiftUI/frontend) untouched — standing gap, now named in passes 187-194.
 
 Detail: `AUDIT-FINDINGS-2026-09-23-24EVAL-P2.md`.
+
+## 2026-09-23 — PROVER PASS 195 (out-of-loop falsifier) at `70bc4c704` (previous pass: 194 at `20a60ef77`)
+
+Since pass 194, the loop resolved the `24EVAL-P2`/`24CONF-P23` ledger-drift saga end to end: `D-20` landed
+verbatim in `DECISIONS-LOG.md` (a genuinely `guard-paths.sh`-verified adjudicator session, `6f2376d21`),
+`D-21` ruled the `CONDUCTOR_ROLE` subagent-propagation gap that had blocked two prior landing attempts, the
+operator applied the `docs/00` prepared-diff (`b8753e7a2`), and `REVIEW-r215`/`r216` mechanically
+re-verified and closed both findings. Independently re-checked the closure myself rather than trusting the
+account: `docs/00-PRODUCT.md` line 139 carries the corrected, narrower EV2 claim with no live "mechanically
+impossible" language, line 140 has the dated explanatory row, and `git merge-base --is-ancestor b8753e7a2
+6f2376d21` holds — the closure is real, not another premature one. No finding filed against this chain.
+
+**Filed `24EVAL-P3` (HIGH).** Pass 194 flagged EV7 ("own process, not the lane's session," the stated
+`HOLE-1` fix) as read-only-inspected, not live-tested, and recommended direct re-measurement. Did that
+this pass. `scripts/eval-run.sh:376-395`'s actual EV7 implementation is a bare `sh -c '...' &` — none of the
+CONTRACT's own named mechanisms (`setsid`, `disown`, double-fork) are used. Built a disposable structural
+mimic under `scripts/` (deleted before this pass ended, tree clean) and measured live: the background
+eval's process group is IDENTICAL to the launching script's own PGID. A single-PID kill (exactly the
+accepted gate's own scenario, `g_ev7_process_test.go:59`'s `cmd.Process.Kill()`) — child survives,
+reproducing the gate's PASS. A process-group-wide `SIGTERM` (`kill -TERM -<pgid>`, POSIX group-signal
+semantics, sent immediately after launch) — child dies with the group, evidence file never appears, repeated.
+The CONTRACT is self-aware its own gate is scoped to the PID-only case ("not a process group, exactly the
+scenario 'killing the starting shell'," §9(b)) but the CONTRACT heading and `docs/00`'s prose both assert
+the general property. Not a hypothetical kill shape for this project specifically: `services/sandbox/sandbox.go`
+/`gates/hostile-job` already document `killGroup` as this codebase's own job-teardown mechanism and
+`setsid()` as exactly how a hostile job escapes it — EV7 needed that same escape, names it as an acceptable
+implementation choice in its own CONTRACT, and does not use it. Same structural shape as `24EVAL-P2`/D-20
+(prose claims a general property, the gate proves a narrower one, the gap was never named as a mutant axis)
+on a different EV. Detail: `AUDIT-FINDINGS-2026-09-23-24EVAL-P3.md`.
+
+**Section 4b:** not a full re-read this pass (done last pass, 194; nothing landed since that changes a
+unit's `docs/00` justification chain — D-20/D-21 are process rulings already traced, and the docs/00 EV2
+correction row itself was independently re-checked above). No self-drift found in that spot-check.
+
+**Section 3, tripwires, forced re-executions (`-count=1`, not cached):**
+`TestG12a_NetworkDeniedByEnforcement` PASS; `TestG13e_MlxLabelledSwapStillRefused` PASS;
+`TestG22a_RecordIsAppendOnly` PASS; `TestGStoreI_TraversalTagFailsClosed` PASS. `TestG_L23c_TamperFailsClosed`
+SKIP — `SE unavailable (unsigned/unentitled/non-Apple-Silicon)` — UNREACHABLE-THIS-PASS, standing since at
+least pass 190. `citations.sh --check` violations=0 (cited=375 resolving=370, unchanged by this pass's own
+new citing row — same as pass 194's pattern); `lineage.sh --check` violations=0, files=391; `TestG09` ok.
+
+**PROBE CLASSES:** (1) live re-execution of a unit's own accepted gate test to confirm a prior pass's
+disclosed gap ("not run, inspection only") was real, not assumed. (2) a disposable structural mimic of the
+exact code shape under test, built and executed on this box (not the product binary itself, since the
+mimic isolates the one mechanism — background-process detachment — from the eval-grading logic EV2 already
+covers) — control run (gate's own kill scenario) plus a second, un-gated kill scenario (process-group
+signal) to find the proxy/effect boundary. (3) cross-referenced an adjacent, already-accepted unit's own
+documented threat model (`gates/hostile-job`'s `setsid`-vs-`killGroup` escape) as independent corroboration
+that the untested kill shape is not an invented edge case for this codebase. (4) full §3 tripwire
+re-execution, forced non-cached. (5) targeted re-verification (not full re-derivation) of the prior pass's
+own ledger-drift closure, since that closure was fresh since last pass and closes a HIGH row.
+
+**NOT RUN, gap visible:** EV1/EV3/EV4/EV5/EV6/EV8 still not independently execution-tested beyond source
+read (standing since pass 194). `gates/L5.7` (SwiftUI/frontend) untouched — standing gap, now named in
+passes 187-195. The real session-watchdog kill mechanism (does it actually send a process-group signal)
+remains unverified from inside this sandboxed session — host-harness behavior, out of a prover probe's
+reach; `24EVAL-P3`'s reach is stated as conditional on that, not asserted as certain.
+
+Detail: `AUDIT-FINDINGS-2026-09-23-24EVAL-P3.md`.

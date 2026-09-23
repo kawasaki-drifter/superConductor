@@ -1,0 +1,9 @@
+model=gemma4:26b tasks=100
+20/100 elapsed=147s
+40/100 elapsed=296s
+model=gemma4:26b tasks=100
+model=gemma4:26b tasks=100
+60/100 elapsed=30s
+80/100 elapsed=185s
+100/100 elapsed=303s
+DONE

@@ -106,6 +106,17 @@ dispatcher `H-L57-2` classifies with the thread in view (T8 — whichever lands 
 No assembler or grounding change; re-decides nothing. The scrolling thread view on Ask is a LATER L5.7
 P-property (P13), filed after this verb exists — not added to round 2 mid-build. Reviewer red gate first.
 
+### Q-24EVAL-P1 — the sanctioned eval runner (P21 enabler, built FIRST this cycle)
+
+Spec + gates EV1–EV8: `docs/design/eval-runner.md`. `scripts/eval-run.sh` + `eval/registry.json` +
+`gates/eval-runner`. A gated command lanes invoke to RUN a registered eval without hosting it: grades only
+COMMITTED test sets (EV2 — makes the 24CONF-P21 self-verification breach mechanically impossible), resident
+lineage-clean models only (EV3, never pulls), no network (EV4), new evidence with an auditable header (EV5,
+EV6), its own process so a long eval survives the watchdog (EV7 — the HOLE-1 cause). NO settings change —
+it narrows, not loosens. Built first because P21's next steps (re-grade the compromised spot-check, run the
+120-control instrument) go THROUGH it. Reviewer red gate first; EV2's mutant (accept a modified test set)
+must go RED.
+
 ### Q-L3.8 — Explainer: grounded prose with footnotes (§3 amended) — behind the shell AND behind P21
 
 Spec + gates X1–X7: `docs/design/L3.8-explainer.md`. Unit row: `docs/02` L3.8. §3 amended (docs/00 §6,

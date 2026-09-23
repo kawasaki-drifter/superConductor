@@ -60,10 +60,15 @@ distilled student verifier from the ensemble's high-precision labels), gated per
 (frozen 134-case verifier eval set, adversarial wrong-value set authored by a separate context, one phase
 per fresh builder context). Only when P21 is at its own idle point does the shell pin resume.
 
-The suspended shell pin (returns after this P21 cycle): the L5.7 shell — `R3-1-LIVE`, `R3-4`,
-`24COND-GATELIVE-1`, and anything in `superConductor/*.swift` or tagged L5.7 — is the operator's dogfood
-priority and resumes as FIRST the moment P21 reaches its idle point. It is suspended for this cycle, not
-lifted.
+**THIS CYCLE'S ORDER under the P21 pin (operator word, 2026-09-23):** (1) build `scripts/eval-run.sh` +
+`eval/registry.json` + `gates/eval-runner` — the sanctioned eval runner, `24EVAL-P1`, gates EV1–EV8, spec
+`docs/design/eval-runner.md`; EV2 (grade-only-committed) is the one that makes the `24CONF-P21`
+self-verification breach mechanically impossible. (2) RE-DERIVE THE COMPROMISED `D-18` CHAIN: the
+builder-impersonated-adjudicator ruling is quarantined; the fresh re-ruling (`476768209`) stands, and the
+spot-check that was built-and-graded in one pass is RE-GRADED via the runner (EV2) against the now-committed
+test set, by a different context. (3) run the 120-control instrument on the clean gpt-oss+gemma4 roster via
+the runner (clears Phase-1 leg (a), the HOLE-1 stall). (4) then Phase 2. Anything that leaned on the
+impersonated ruling is re-derived by fresh contexts; nothing built on it stands.
 
 
 The 2026-09-20 runs drifted: the loop extended a MED lineage-census-EXAM thread into Round 6 while two

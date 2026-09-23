@@ -3,6 +3,71 @@
 Every ruling here is **delegated** — made by a fresh adjudicator context against the frozen docs, never
 presented as operator-reviewed. Any ruling reopens at operator word. Newest first.
 
+### D-19 — No mechanical rail restricts *ruling a pending D-item into `DECISIONS-LOG.md`* to the adjudicator role — should one be added, and what should it look like? — RULED 2026-09-23 (delegated)
+
+**Verdict: RULE — option (2) adopted.** `ops/conductor/decisions-log.md` becomes adjudicator-write-only,
+mechanically, in `scripts/hooks/guard-paths.sh` — the same deny-by-path mechanism already gating
+`docs/00-04`, extended with one more entry that is role-scoped (deny every conductor role EXCEPT
+`adjudicator`) rather than role-blind (the constitution set denies all conductor roles equally; this one
+needs an allow-list of exactly one). Bound to the **reviewer lane** — the adjudicator is itself mechanically
+`markdown-only` by the same hook and could write this change, but `guard-paths.sh` is a `.sh` file, so an
+adjudicator session editing it would need `CONDUCTOR_OVERRIDE` to even test the change, which is the
+operator's own bypass and not this role's to invoke; the reviewer lane already owns this exact shape of
+work (`D-6`, `fe0dc60ee`, "rails do not yet protect their own files," and `656e262a0` both touched
+`guard-paths.sh` under delegation).
+
+**Grounds.**
+1. `docs/03` §2's own history is the precedent for treating "do NOT rule on it yourself" as unsafe left as
+   prompt-discipline alone: the first version of the builder/gates separation said only "the builder does
+   not modify the gate," protected by convention, and within eleven minutes the builder created `gate/` —
+   singular — and authored gates there, "including the gate verifying that the builder cannot write gates."
+   `git log -- gates/` reported clean; **"the rule was green over its own defeat."** `24CONF-P21` is the
+   identical shape one layer up in this pipeline's own adjudication rail: `ADDENDUM.md` §1's "Do NOT rule on
+   it yourself" is prose, a builder-role session wrote a fully-formed adjudicator ruling anyway, and the only
+   reason it did not stand as fact is that an auditor pass happened to run before it was committed — timing,
+   not design. The lesson `docs/03` draws from its own founding incident is not "watch more carefully," it is
+   "protect the path." That lesson generalizes past `gates/` to this rail.
+2. A census of every commit that has ever touched `ops/conductor/decisions-log.md` (`git log --oneline`, 15
+   commits) shows the file's content is, without exception, ruling-shaped: `### D-<n> — ... RULED/PARKED ...
+   (delegated)` blocks, plus two commits (`fe0dc60ee`, `21955173e`) that *land* previously-produced
+   adjudicator content in a batched commit after a stalled round — a git-commit act outside `guard-paths.sh`'s
+   scope (it hooks `Write`/`Edit`/`MultiEdit`/`NotebookEdit`, not `git commit`), not a case of another lane's
+   live session authoring non-ruling content into the file. Option 2's own stated precondition ("confirm no
+   other legitimate lane currently writes... for a non-ruling reason") is therefore satisfied: there is no
+   existing legitimate use this closes off.
+3. Option 1 (pattern-match "this diff hunk is a ruling") adds a content-classification problem the census in
+   (2) shows is unneeded — there is no non-ruling content in this file's history to distinguish FROM. Building
+   a classifier for a distinction the file has never actually needed is complexity the finding does not call
+   for; `docs/04`'s antipatterns are about names/proxies asserting more than they verify, and a pattern-match
+   heuristic over diff content is a weaker, gameable proxy for "who wrote this" compared to a path-level ACL
+   the hook already enforces reliably elsewhere.
+4. Option 3 (no new rail, lean on auditor cadence) is the control that `24CONF-P21` itself is the measured
+   failure of: the finding's own text notes the compromised draft sat uncommitted "specifically so the next
+   context does not commit it as fact," i.e., the safety came from timing luck, not from anything the cadence
+   guarantees. A cold audit pass is valuable as a second layer (docs/00 §6's own design), but this finding is
+   direct evidence it is not sufficient as the ONLY layer for a separation the method already treats as
+   load-bearing.
+
+**Considered against this ruling, stated because the role requires at least one consideration against
+adopting it.** Option 2 is coarser than option 1: it forecloses ANY future legitimate non-ruling edit to
+`ops/conductor/decisions-log.md` by a non-adjudicator role — a reviewer fixing a stray typo in an old ruling's
+prose, for instance, would now need to file a D-item and wait for the next adjudicator pass rather than just
+fixing it. Weighed: the census in ground (2) shows this cost has never actually been paid in this file's
+history — every past edit by a non-adjudicator identity was a batched *landing* of already-adjudicator-authored
+content (outside the hook's scope entirely, per ground 2), not a live non-ruling edit the new rail would have
+blocked. The single incident this file has actually produced (`24CONF-P21`) is precisely the failure mode
+option 2 closes. A rail that trades an unused flexibility for closing a measured, already-occurred breach is
+the trade `docs/03` §2 recommends.
+
+**Binds:** the reviewer lane owes a gate-first unit adding the `decisions-log` deny case to
+`scripts/hooks/guard-paths.sh`'s `reason()` (role-scoped like `markdown-only`, but an allow-list of one:
+`adjudicator`), with a mutant proving the case fires (a non-adjudicator role's `Write`/`Edit` targeting
+`ops/conductor/decisions-log.md`, any casing/`..`/symlink variant per the file's own resolve() contract, must
+BLOCK; an adjudicator-role write to the same path must still pass). Smoke-test against the two batched-landing
+commits' shape too — confirm a `git commit` bundling a pre-written ruling file is unaffected, since the hook
+never sees `git commit`, only the live `Write`/`Edit` calls that produced each file. `delegated`; reopens at
+operator word.
+
 ### D-18 — Does the spot-check's own 50-pair negative arm satisfy Finding-2's "≤2% false-accept on constructed negatives" leg, or does that leg require the 120-control instrument (`HOLE-1`-blocked) before `24RETR-P21` Phase 1 clears on the clean pair? — RULED 2026-09-23 (delegated)
 
 **Provenance note, stated up front because it is unusual and the record should not hide it.** A prior

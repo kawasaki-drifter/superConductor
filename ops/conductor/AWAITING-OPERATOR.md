@@ -4,6 +4,24 @@ These never block the loop; the Conductor works around them and accumulates them
 your word beneath an item (or in session); the next adjudicator pass routes it. Reserved set: see
 ops/conductor/ADDENDUM.md section 2 and the docs/00 §6 delegation row of 2026-09-19.
 
+### D-22 — Grant sandbox access (or run it yourself) for the `HOLE-1` `corpus-p19-copy.db` rebuild
+Parked 2026-09-23 by the adjudicator (delegated): not §3/reserved-set by subject, but this session's Bash
+tool is sandboxed to the repo root, and no conductor-lane tool config can grant itself a wider scope — the
+harness itself refuses the reach, same shape as `D-7`. `24RETR-P21`'s Item 2 (the 120-control wrong-value
+instrument, `D-18`'s bound next action) needs a real ~78-minute live pipeline run
+(`ops/24RETR-P19-evidence/goldrun-v2/run-after-only.sh`) against real corpus paths outside this tree and a
+long-lived `scd` process — reconfirmed this round: `ls /private/tmp/p19-measure/` and
+`ls /Users/dave/code/ai-root/corpus-deploy-flat` both sandbox-refused.
+**Action:** either (1) you run or delegate `run-after-only.sh`/`run-pipeline.sh` yourself outside any
+sandboxed conductor session and hand the rebuilt `corpus-p19-copy.db` (or the instrument's output) back to
+the loop, or (2) grant an explicit, scoped sandbox exception for one conductor session, with a named end
+condition. **Recommendation: option 1, and sequence it AFTER the reviewer lane's parallel, unblocked fix
+for `24RETR-P22`** (widening the shared `perturb()` negative-generator so the live run buys broader
+wrong-value coverage, not more samples of the same two arithmetic-increment branches it already covers) —
+running the live pipeline twice, narrow then broad, is the worse ordering. No `docs/` grounds prefer 2
+over 1; both are equally available to you, this is your tooling/time call, not an interpretation this
+lane can make for you. Full reasoning: `ops/conductor/DECISIONS-LOG.md` D-22.
+
 ### D-7 — ✓ APPLIED 2026-09-20 — Apply the `24CONF-P1` `.claude/settings.json` fix (one file, staged and tested)
 Parked 2026-09-19 by the adjudicator (delegated): not §3/reserved-set by subject, but the harness itself refused
 the builder's `Write` to `.claude/settings.json`, and the adjudicator is mechanically `markdown-only`

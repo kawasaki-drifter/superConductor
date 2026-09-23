@@ -5,52 +5,15 @@ Proposer never equals decider. Reserved-set items still get filed here; the adju
 
 ## OPEN
 
-### D-22 — `HOLE-1` needs the sandbox disabled (or the run performed outside this session) to rebuild `corpus-p19-copy.db`; given `24RETR-P22`, is that still the right next spend?
+(none)
 
-`24RETR-P21`'s Item 2 (the 120-control wrong-value instrument, `D-18`'s bound next action) has been
-blocked for three builder rounds on one mechanical fact: this session's Bash tool is sandboxed to
-`/Users/dave/code/ai-root/superConductor` only. Reconfirmed this round — `ls /private/tmp/p19-measure/`
-and `ls /Users/dave/code/ai-root/corpus-deploy-flat` both blocked ("may only list files in the allowed
-working directories for this session"). The rebuild needs both paths plus a long-lived `scd` process
-outside the repo tree for a real ~78-minute live pipeline run (`ops/24RETR-P19-evidence/goldrun-v2/
-run-after-only.sh`) against real corpus data and real `ollama` models. No conductor-lane tool config
-can grant itself this — it is the same shape as `D-7` (harness refused the write; only the operator
-holds the scope). Prior rounds asked for this "go/no-go" only in `TODO-24RETR-P21-builder.md` and
-`REPORT-24RETR-P21-phase1-cleanpair-builder.md`, never in this file — the channel the operator actually
-watches — so it has sat unanswered without ever reaching `AWAITING-OPERATOR.md`. Filing it properly now
-per ADDENDUM §1 rather than leaving it buried.
-
-Separately, the auditor filed `24RETR-P22` (MED) this cycle: the negative-value generator the blocked
-instrument would run (`perturb()`, byte-identical across `build_spotcheck_sample.py` and the
-`judge_probe*.py` variants) only ever exercises two of its three branches in practice (`year N->N+3`,
-`section N->N+1`) — no decrease, no entity/name swap, no non-numeric wrong value. Paying the sandbox/
-live-pipeline cost to re-run it unmodified would buy more statistical power on the same narrow shape,
-not the broader wrong-value coverage Finding 2's "≤2%% false-accept" criterion implies it's measuring.
-
-**Options:**
-1. Operator runs (or delegates) `run-after-only.sh`/`run-pipeline.sh` themselves outside any sandboxed
-   conductor session, and hands the rebuilt `corpus-p19-copy.db` (or the instrument's resulting output)
-   back to the loop.
-2. Operator grants an explicit, scoped sandbox exception for one conductor session to run the live
-   pipeline against paths outside the repo root, with a named end condition.
-3. Defer the rebuild: widen the shared `perturb()` negative-generator first (add decreases and at least
-   one non-numeric substitution class, per `24RETR-P22`'s own "shape of the fix" note — explicitly
-   reviewer/operator's call, not this lane's to decide unilaterally), THEN spend the live-run cost on
-   the broadened instrument. This half is ordinary, unblocked reviewer-lane work with no sandbox
-   dependency and could proceed in parallel with 1/2.
-4. Waive Finding 2's leg (a) explicitly (accept the spot-check's own 50-pair negative arm as sufficient)
-   — reopens and overrides `D-18`'s independently-re-derived ruling; needs a dated operator waiver line,
-   not a lane decision.
-
-**Recommendation:** 3 first (unblocked, cheap, and fixes the instrument's own measured narrowness before
-spending live compute on it), then 1 or 2 for the actual rebuild once the generator is widened — running
-the live pipeline twice (narrow now, broad later) is the worse ordering. Against: 3 delays Phase 1's
-closure further on top of an already-long campaign; if the operator judges the two extra branches
-immaterial to the ≤2% bound, 1/2 directly is faster and simpler. Not recommending 4 — `D-18` already
-weighed and rejected treating the spot-check's negative arm as sufficient, on the merits, independently
-twice.
-
-**Proposer:** builder, 2026-09-23.
+(D-22 ruled 2026-09-23 — SPLIT verdict. Part A (RULED): the proposer's option 3 adopted for its unblocked
+half — reviewer lane widens the shared `perturb()` negative-generator (decrease branch + a non-numeric
+substitution class) now, gate-first with a recorded mutant, in parallel with Part B, before the `HOLE-1`
+live pipeline re-runs it. Part B (PARKED to `AWAITING-OPERATOR.md`, same id): the sandbox-exception /
+operator-run request (options 1/2) for the actual `corpus-p19-copy.db` rebuild — same shape as `D-7`, no
+`docs/` grounds to prefer 1 over 2, recommending option 1 sequenced after Part A lands. Option 4 NOT
+adopted — `D-18` stands, not reopened, no new grounds supplied — see DECISIONS-LOG.md)
 
 (D-21 ruled 2026-09-23 — option 1 adopted, the proposer's recommendation, independently re-weighed and
 executed directly: `ops/CONDUCTOR-RUNBOOK.md`'s "Interactive use without the driver" section corrected in

@@ -13,6 +13,68 @@ classify` before writing (a `docs/00-PRODUCT.md`-path probe round-tripped `const
 below unchanged, then deletes the staging file. This landing act is not a re-ruling — D-21 (filed by the
 reviewer over this exact mechanical gap) is ruled separately, below D-19.
 
+### D-22 — `HOLE-1` needs the sandbox disabled (or the run performed outside this session) to rebuild `corpus-p19-copy.db`; given `24RETR-P22`, is that still the right next spend? — RULED 2026-09-23 (delegated)
+
+**Verdict: SPLIT — RULE the sequencing question directly; PARK the sandbox-access question to
+`AWAITING-OPERATOR.md` under the same id.** This D-item bundled two questions that fail my prompt's
+three-way test differently, and mirrors D-15's precedent (rule the part that is build-phase judgment,
+route the part that needs operator scope through its own channel) rather than forcing one verdict onto
+both.
+
+**Part A — RULED: widen the shared `perturb()` negative-generator (option 3's first half) now, ahead of
+any live-pipeline spend, reviewer lane, gate-first.** This part needs no information only the operator
+has and touches no reserved-set item (ADDENDUM §2): it is ordinary "does the exam measure the property it
+claims to" reviewer-lane work, squarely inside `docs/03-METHOD.md` §3's mutant rule and `docs/04-
+ANTIPATTERNS.md`'s rule 2 ("a gate must observe the effect, not a proxy for it"). `24RETR-P22`, independently
+measured by the auditor, is exactly that shape: `perturb()`'s three branches are byte-identical across
+`build_spotcheck_sample.py` and all five `judge_probe*.py` variants, and the accepted 0%-false-accept
+result is drawn 100% from two of its three branches (year-increment, section-increment) — the sample
+never exercised a decrease, an entity/name swap, or a non-numeric wrong value, so Finding 2's generic
+"≤2% false-accept on wrong-value negatives" wording is being cleared against a far narrower instrument
+than it reads. Running the SAME generator through the SAME sandbox-blocked live pipeline (the `HOLE-1`
+rebuild) would spend a ~78-minute real pipeline run buying more statistical power on the same two
+branches, not the qualitative coverage the criterion implies — the identical "narrow instrument passes
+because nothing broader was tried" shape `[[reviewer-r138-the-arc-that-decertified-its-own-exam]]` and
+pass 166 already named on this project ("vary a count, not a word/position/mark/case" — here, vary the
+*shape* of wrongness, not just re-sample the one shape already tried). **Considered against:** this adds
+a round to an already-long campaign, and if the operator judges the two untested branches immaterial to
+the ≤2% bound, this ordering costs a cycle for no measured benefit. Weighed: the cost of widening the
+generator is one reviewer-lane gate-first round with no sandbox dependency, run in PARALLEL with Part B
+below (D-22 does not block on D-22) — the operator loses no calendar time waiting on this half, and running
+the live pipeline twice (narrow now, broad later) is strictly worse than once, broad. **Binds:** reviewer
+lane — extend `perturb()` (or the harness that calls it) with a decrease branch and at least one
+non-numeric substitution class, gate-first with a recorded RED mutant per unit (`docs/03` §3), and state
+in the gate's own CONTRACT which wrong-value classes Finding 2's "≤2%" bound is measured over, so the
+next reader does not have to re-derive `24RETR-P22`'s own finding to know the instrument's scope. This
+does not reopen or narrow `D-18` — the 120-control instrument (now on the widened generator) is still
+the bound next action for Finding 2 leg (a); this only changes what that instrument runs.
+
+**Part B — PARKED to `AWAITING-OPERATOR.md` (D-22): the sandbox exception / operator-run request for
+the actual `corpus-p19-copy.db` rebuild (options 1/2).** This is the same shape as `D-7`: not a §3/
+reserved-set question by subject matter, but "ruling it would need access only the operator has" — the
+filing states, and I have no tooling to contradict, that this session's Bash tool is sandboxed to the
+repo root, that no conductor-lane tool config can grant itself a wider scope, and that the rebuild needs
+a long-lived `scd` process and real corpus paths outside the repo tree for a real ~78-minute live
+pipeline run. Whether to grant a scoped sandbox exception (option 2) or run the pipeline outside any
+conductor session (option 1) is a call about the operator's own tooling and time, not a `docs/`
+interpretation — I have no grounds to prefer one over the other beyond the proposer's own reasoning, so
+I pass both forward rather than picking on their behalf. **Recommendation carried to
+`AWAITING-OPERATOR.md`:** option 1, sequenced AFTER Part A's widened generator lands, so the live run is
+paid once against the broadened instrument rather than twice.
+
+**Option 4 (waive Finding 2 leg (a) on the spot-check's own 50-pair negative arm) — NOT adopted, and not
+reopening `D-18`.** `D-18` independently re-derived, from a from-scratch adjudicator context that never
+saw the compromised draft, that the spot-check's own negative arm does NOT satisfy leg (a) and that Phase
+1 stays open until the 120-control instrument runs or an explicit operator waiver is separately ruled.
+The proposer here does not ask for a waiver — it names option 4 only to decline it — and I see no new fact
+in this filing that revisits `D-18`'s merits (a `24RETR-P22`-widened generator, if anything, argues the
+120-control leg is MORE necessary, not less, since it is the only instrument being made to test the
+broader wrong-value space). A reversal of `D-18` needs its own named reason (`docs/03` §5 discipline: this
+ledger does not silently re-litigate a ruling two rounds old); this filing supplies none, so `D-18` stands
+unchanged.
+
+**Delegated; reopens at operator word.**
+
 ### D-21 — `CONDUCTOR_ROLE` does not propagate to Agent-tool-spawned subagents; how should role-scoped conductor writes be executed from an interactive, non-`conduct.sh`-spawned session? — RULED 2026-09-23 (delegated)
 
 **Verdict: RULE — option (1) adopted, the proposer's recommendation, independently re-weighed, and

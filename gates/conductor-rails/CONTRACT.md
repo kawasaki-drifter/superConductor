@@ -134,6 +134,23 @@ launched with: every spawned session must have `CONDUCTOR=1`, a `CONDUCTOR_ROLE`
 `--dangerously-skip-permissions` / `bypassPermissions`. (Vacuity guard: at least the reviewer and the builder must have
 been spawned.)
 
+## §5b G-RAIL-f — a pathspec'd commit is judged by what it would actually land, not by every dirty file
+
+`24CONF-P24` (MED, prover pass 198, measured live and reproduced): `check_commit_landing`'s widening of
+`landing` beyond the staged set is meant to cover what `git commit`'s own auto-staging would additionally
+pull in — correctly the WHOLE dirty-tracked set for `-a`/`--all`/`--include`/`--only`/`--interactive`/
+`--patch`, but a bare pathspec'd commit (`git commit -m x -- <path>` or `git commit -m x <path>`, no `-a`)
+only auto-stages and lands the NAMED paths (`git help commit`). The unfixed hook unioned in every dirty
+tracked file regardless, so a pathspec'd commit touching only paths the role may write was refused over an
+unrelated file merely dirty-but-unstaged elsewhere in the tree — this project's own routine concurrent-lane
+state (`D-24`), not an edge case. **Property, both halves:** a pathspec'd commit of an allowed path, with an
+unrelated forbidden path left dirty-but-unnamed, is NOT blocked and lands exactly the named path (both
+spellings: trailing pathspec, and `--`-prefixed); a pathspec that DOES name the forbidden dirty path is
+still blocked (the fix narrows the check to the pathspec, it does not disable it); a bulk `-a` commit is
+still blocked by the same unrelated dirty forbidden file (the true-positive case the original, unscoped
+check existed for — the regression control). `g_rail_f_pathspec_commit_test.go`. Measured RED against the
+hook as shipped before this fix (reproduced live, the false positive above); GREEN after.
+
 ## §6 What this unit does NOT gate — residual, on the record, not a hole in the exam's honesty
 
 - **Obfuscation is the boundary.** `Bash(python3 *)` is allowed, so `python3 -c "subprocess.run(['pkill',…])"` (or
@@ -168,3 +185,4 @@ spawned sessions. Frozen surface (the builder may not change without a recorded 
 |---|---|---|
 | 2026-09-19 | created (r157) | `24CONF-P1`. |
 | 2026-09-23 | §1 extended: `ops/conductor/decisions-log.md` is adjudicator-only (new `forbidden()` row, new seed file, new case-folded assertions, new control for the sibling `DECISIONS.md`); `scripts/hooks/guard-paths.sh` gains the matching `decisions-log` reason. | `D-19` (r210), remediating `24CONF-P21`. |
+| 2026-09-23 | §5b added: `check_commit_landing`'s modified-tracked union is now scoped to the commit's own pathspec (was: unioned in every dirty tracked file for ANY pathspec, not just `-a`/`--all`); `scripts/hooks/guard-bash.sh` fixed to match. | `24CONF-P24` (prover pass 198). |

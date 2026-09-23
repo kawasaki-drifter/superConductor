@@ -349,23 +349,30 @@ def dirty():
 
 def check_commit_landing(rest):
     landing = names("diff", "--cached", "--name-only", "--no-renames", "-z")
-    include_modified, i = False, 0
+    include_all_modified, pathspecs, i = False, [], 0
     while i < len(rest):
         t = rest[i]
         if t == "--":
-            include_modified = True
+            pass
         elif t in ("--all", "--include", "--only", "--interactive", "--patch"):
-            include_modified = True
+            include_all_modified = True
         elif t in COMMIT_VALFLAGS:
             i += 1
         elif t.startswith("-") and not t.startswith("--"):
             if any(c in t[1:] for c in "aiop"):
-                include_modified = True
+                include_all_modified = True
         elif not t.startswith("-"):
-            include_modified = True  # a pathspec
+            pathspecs.append(t)  # a pathspec
         i += 1
-    if include_modified:
+    # `-a`/`--all`/etc land every modified-tracked file, so the check must too. A bare pathspec (with or
+    # without a leading `--`) only auto-stages and lands the NAMED paths (`git help commit`, "If any
+    # <pathspec>... arguments are given... the commit ignores staged contents... [and is] limited to the
+    # named paths"), so unioning in the WHOLE tree's dirty set there is a false positive over unrelated
+    # files merely dirty from another lane's unrelated work (24CONF-P24).
+    if include_all_modified:
         landing |= names("diff", "--name-only", "--no-renames", "-z")
+    elif pathspecs:
+        landing |= names("diff", "--name-only", "--no-renames", "-z", "--", *pathspecs)
     bad = forbidden(landing)
     if bad:
         listing = "\n".join("  %s  (%s)" % (p, why) for why, p in bad)

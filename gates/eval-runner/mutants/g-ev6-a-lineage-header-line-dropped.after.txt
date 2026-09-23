@@ -1,0 +1,4 @@
+header="EVAL: ${eval_id}
+INPUT-SET: ${input_set_rel} blob=${blob}
+${model_lines}
+DECODE: ${decode_raw}" # MUTANT g-ev6-a-lineage-header-line-dropped

@@ -1,0 +1,2 @@
+input_set_abs="${root}/${input_set_rel}"
+: # MUTANT g-ev2-a-uncommitted-input-not-checked: EV2 committed-input-set check disabled

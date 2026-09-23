@@ -1,0 +1,3 @@
+if [ -e "${out_abs}" ] || [ -L "${out_abs}" ]; then
+    refused out-exists "${out_rel}"
+fi

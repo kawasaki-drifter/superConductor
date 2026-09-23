@@ -1,0 +1,1 @@
+: # MUTANT g-ev0-a-corrupt-registry-not-checked: json_valid check disabled

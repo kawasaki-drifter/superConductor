@@ -1,0 +1,2 @@
+[ "$(json_valid "${registry_compact}")" = "ok" ] ||
+    cannot "eval/registry.json at HEAD is not valid JSON"

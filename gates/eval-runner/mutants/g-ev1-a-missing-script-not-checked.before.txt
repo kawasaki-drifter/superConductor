@@ -1,0 +1,3 @@
+if [ ! -f "${script_abs}" ] || [ ! -x "${script_abs}" ]; then
+    refused unregistered "${eval_id}"
+fi

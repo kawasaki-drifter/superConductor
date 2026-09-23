@@ -1,0 +1,2 @@
+http_proxy="http://127.0.0.1:1" https_proxy="http://127.0.0.1:1" ALL_PROXY="http://127.0.0.1:1" \
+    no_proxy="$ollama_host" "$script" >> "$out" 2>&1

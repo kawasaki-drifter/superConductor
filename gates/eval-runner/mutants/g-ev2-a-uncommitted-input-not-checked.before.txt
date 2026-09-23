@@ -1,0 +1,15 @@
+TMPHEAD=$(mktemp) || cannot "mktemp failed"
+if ! git -C "${root}" show "HEAD:${input_set_rel}" > "${TMPHEAD}" 2> /dev/null; then
+    rm -f "${TMPHEAD}"
+    refused uncommitted-input-set "${input_set_rel}"
+fi
+input_set_abs="${root}/${input_set_rel}"
+if [ ! -f "${input_set_abs}" ]; then
+    rm -f "${TMPHEAD}"
+    refused uncommitted-input-set "${input_set_rel}"
+fi
+if ! cmp -s "${TMPHEAD}" "${input_set_abs}"; then
+    rm -f "${TMPHEAD}"
+    refused uncommitted-input-set "${input_set_rel}"
+fi
+rm -f "${TMPHEAD}"

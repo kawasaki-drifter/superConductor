@@ -1,0 +1,5 @@
+header="EVAL: ${eval_id}
+INPUT-SET: ${input_set_rel} blob=${blob}
+${model_lines}
+LINEAGE: violations=0
+DECODE: ${decode_raw}"

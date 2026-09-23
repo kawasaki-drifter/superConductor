@@ -1,0 +1,4 @@
+if [ -n "${note}" ]; then
+    header="${header}
+NOTE: ${note}"
+fi

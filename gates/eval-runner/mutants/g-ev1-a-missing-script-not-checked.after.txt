@@ -1,0 +1,1 @@
+: # MUTANT g-ev1-a-missing-script-not-checked: script-existence guard disabled

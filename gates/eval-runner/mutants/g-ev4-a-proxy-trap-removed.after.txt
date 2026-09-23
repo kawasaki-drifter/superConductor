@@ -1,0 +1,1 @@
+"$script" >> "$out" 2>&1 # MUTANT g-ev4-a-proxy-trap-removed: proxy env vars stripped

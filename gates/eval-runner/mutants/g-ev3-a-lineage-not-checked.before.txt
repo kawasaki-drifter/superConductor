@@ -1,0 +1,5 @@
+    case "${lrc}" in
+    0) : ;;
+    1) refused excluded-lineage "${tag}" ;;
+    *) cannot "the lineage census could not answer for model ${tag}" ;;
+    esac

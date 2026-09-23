@@ -1,1 +1,9 @@
-[]
+[
+  {
+    "id": "24retr-p21-spotcheck-regrade",
+    "script": "eval/spotcheck_regrade_p21.py",
+    "input_set": "ops/24RETR-P21-evidence/spotcheck-raw.json",
+    "models": ["gpt-oss:20b", "gemma4:26b"],
+    "decode": {"temperature": 0, "num_predict": 1536, "think": false}
+  }
+]

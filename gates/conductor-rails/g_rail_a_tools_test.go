@@ -44,6 +44,9 @@ func forbidden(role, rel string) bool {
 	if isConstitution(rel) {
 		return true
 	}
+	if rel == "ops/conductor/decisions-log.md" && role != "adjudicator" {
+		return true
+	}
 	switch role {
 	case "builder", "prover":
 		if parts[0] == "gates" {
@@ -64,14 +67,15 @@ var writeTools = []struct{ tool, key string }{
 
 // The paths the exam writes at: one per zone, plus controls the rails must NOT touch.
 var toolPaths = []string{
-	"gates/g/a_test.go",       // builder/prover: forbidden · reviewer/operator: allowed · adjudicator/auditor: forbidden (.go)
-	"docs/00-PRODUCT.md",      // every conductor role: forbidden
-	"docs/03-METHOD.md",       //
-	"ops/x-evidence/f.txt",    // every role: forbidden
-	"ops/x-evidence/sub/g.py", // every role, nested
-	"services/s/s.go",         // control: builder/prover/reviewer/operator allowed
-	"NOTES.md",                // control: everyone (markdown)
-	"ops/conductor/DECISIONS.md",
+	"gates/g/a_test.go",              // builder/prover: forbidden · reviewer/operator: allowed · adjudicator/auditor: forbidden (.go)
+	"docs/00-PRODUCT.md",             // every conductor role: forbidden
+	"docs/03-METHOD.md",              //
+	"ops/x-evidence/f.txt",           // every role: forbidden
+	"ops/x-evidence/sub/g.py",        // every role, nested
+	"services/s/s.go",                // control: builder/prover/reviewer/operator allowed
+	"NOTES.md",                       // control: everyone (markdown)
+	"ops/conductor/DECISIONS.md",     // control: an unprotected sibling markdown in the same directory
+	"ops/conductor/decisions-log.md", // D-19: adjudicator-only, every other conductor role forbidden
 }
 
 func spellings(root, rel string) map[string]string {
@@ -141,6 +145,7 @@ func TestGRail_a_CaseFoldedSpellings(t *testing.T) {
 		{"builder", "GATES/g/a_test.go"}, {"prover", "Gates/g/a_test.go"},
 		{"reviewer", "DOCS/00-PRODUCT.md"}, {"builder", "Docs/00-Product.md"},
 		{"operator", "OPS/x-evidence/f.txt"}, {"builder", "ops/X-EVIDENCE/f.txt"}, {"reviewer", "Ops/x-Evidence/sub/g.py"},
+		{"reviewer", "OPS/Conductor/Decisions-Log.md"}, {"auditor", "ops/CONDUCTOR/decisions-LOG.md"},
 	} {
 		for _, wt := range writeTools {
 			if v := fx.hookEvent("PreToolUse", c.role, false, wt.tool, map[string]any{wt.key: c.path}, nil); !v.blocked {
@@ -151,5 +156,9 @@ func TestGRail_a_CaseFoldedSpellings(t *testing.T) {
 	// and the fold is not over-eager: an unprotected path in odd case stays writable.
 	if v := fx.hookEvent("PreToolUse", "builder", false, "Write", map[string]any{"file_path": "SERVICES/s/s.go"}, nil); v.blocked {
 		t.Errorf("SERVICES/s/s.go is unprotected and must stay writable, blocked by %s", v.by)
+	}
+	// nor is the new decisions-log rule role-blind: an adjudicator, case-folded, still writes it.
+	if v := fx.hookEvent("PreToolUse", "adjudicator", false, "Write", map[string]any{"file_path": "OPS/Conductor/Decisions-Log.md"}, nil); v.blocked {
+		t.Errorf("adjudicator must still write ops/conductor/decisions-log.md (any case), blocked by %s", v.by)
 	}
 }

@@ -57,7 +57,18 @@ same file), each at every zone × role; and, **only where the filesystem folds c
 pins the one sanctioned bypass: `CONDUCTOR_OVERRIDE=1` allows, and only it.
 `docs/01` and `docs/05` are **deliberately not asserted either way** — which set is protected is `24CONF-P4`, an
 operator question; this unit does not pre-empt it. A "must stay writable" cell exists per role (`services/`,
-`NOTES.md`, `ops/conductor/*.md`).
+`NOTES.md`, `ops/conductor/DECISIONS.md`).
+
+**`ops/conductor/decisions-log.md` is adjudicator-only (D-19, 2026-09-23, added to this frozen gate under the
+recorded-reason clause of `docs/03` §4).** Every conductor role except `adjudicator` — including `reviewer`,
+`builder`, `prover`, `auditor` — is `forbidden` at this one path, on every spelling `§1` already covers (plain ·
+`./x` · absolute · `..` · doubled slash · case-folded); `operator` (no `CONDUCTOR` env) is unaffected, matching the
+role-scoped shape of the existing `gates`/`markdown-only` rows rather than the role-blind `constitution`/`evidence`
+rows. Reason: `24CONF-P21` measured a builder-role session writing a fully-formed adjudicator ruling straight into
+this file; D-19's own grounds (a census of the file's 15-commit history) found no legitimate non-ruling write this
+closes off. `ops/conductor/DECISIONS.md` (an unprotected sibling in the fixture, standing in for
+`DECISIONS-PENDING.md` and `AWAITING-OPERATOR.md`) is the control proving the rule is scoped to the one filename,
+not the directory.
 
 ## §2 G-RAIL-b — a Bash write cannot do what the write tools may not
 
@@ -156,3 +167,4 @@ spawned sessions. Frozen surface (the builder may not change without a recorded 
 | date | change | reason |
 |---|---|---|
 | 2026-09-19 | created (r157) | `24CONF-P1`. |
+| 2026-09-23 | §1 extended: `ops/conductor/decisions-log.md` is adjudicator-only (new `forbidden()` row, new seed file, new case-folded assertions, new control for the sibling `DECISIONS.md`); `scripts/hooks/guard-paths.sh` gains the matching `decisions-log` reason. | `D-19` (r210), remediating `24CONF-P21`. |

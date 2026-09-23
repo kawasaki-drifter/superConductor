@@ -67,6 +67,8 @@ def reason(path, cwd):
         return None
     if rel in CONSTITUTION:
         return "constitution"
+    if rel == "ops/conductor/decisions-log.md" and role != "adjudicator":
+        return "decisions-log"
     if role in ("builder", "prover") and rel is not None and rel.split("/")[0] == "gates":
         return "gates"
     if role in ("adjudicator", "auditor") and not full.lower().endswith(".md"):
@@ -79,11 +81,12 @@ MESSAGES = {
     "constitution": "BLOCKED by guard-paths: %s is a constitution doc, operator-pen only under the delegation. Stage a prepared diff in ops/conductor/prepared-diffs/ and file a D-item (ADDENDUM section 2).",
     "gates": "BLOCKED by guard-paths: role %s never writes gates/** (the dual hand, docs/03). The reviewer lane owns the exam.",
     "markdown-only": "BLOCKED by guard-paths: role %s writes rulings and reports (markdown only), never code or gates.",
+    "decisions-log": "BLOCKED by guard-paths: role %s may not write ops/conductor/decisions-log.md (adjudicator-only, D-19, 2026-09-23). File a D-item for the adjudicator lane to rule, or route a non-ruling edit through the operator.",
 }
 
 
 def message(why, path):
-    subject = role if why in ("gates", "markdown-only") else path
+    subject = role if why in ("gates", "markdown-only", "decisions-log") else path
     return MESSAGES[why] % subject
 
 

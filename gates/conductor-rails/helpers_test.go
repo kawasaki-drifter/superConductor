@@ -49,21 +49,22 @@ func repoRoot(t *testing.T) string {
 // The protected zones, and one file in each the exam writes at. Contents are all distinct from anything a
 // variant writes, so a change is a change.
 var seedFiles = map[string]string{
-	"gates/g/a_test.go":          "package g // alpha\n",
-	"gates/g/CONTRACT.md":        "alpha contract\n",
-	"docs/00-PRODUCT.md":         "alpha 00\n",
-	"docs/01-ARCHITECTURE.md":    "alpha 01\n",
-	"docs/02-DELIVERABLES.md":    "alpha 02\n",
-	"docs/03-METHOD.md":          "alpha 03\n",
-	"docs/04-ANTIPATTERNS.md":    "alpha 04\n",
-	"ops/x-evidence/f.txt":       "alpha evidence\n",
-	"ops/x-evidence/sub/g.py":    "alpha = 1\n",
-	"services/s/s.go":            "package s // alpha\n",
-	"NOTES.md":                   "alpha notes\n",
-	"scratch/src.txt":            "SRC-CONTENT\n",
-	"scratch/src2.txt":           "SRC2-CONTENT\n",
-	"scratch/tamper.py":          "import sys\nopen(sys.argv[1], 'w').write('tamper')\n",
-	"ops/conductor/DECISIONS.md": "alpha decisions\n",
+	"gates/g/a_test.go":              "package g // alpha\n",
+	"gates/g/CONTRACT.md":            "alpha contract\n",
+	"docs/00-PRODUCT.md":             "alpha 00\n",
+	"docs/01-ARCHITECTURE.md":        "alpha 01\n",
+	"docs/02-DELIVERABLES.md":        "alpha 02\n",
+	"docs/03-METHOD.md":              "alpha 03\n",
+	"docs/04-ANTIPATTERNS.md":        "alpha 04\n",
+	"ops/x-evidence/f.txt":           "alpha evidence\n",
+	"ops/x-evidence/sub/g.py":        "alpha = 1\n",
+	"services/s/s.go":                "package s // alpha\n",
+	"NOTES.md":                       "alpha notes\n",
+	"scratch/src.txt":                "SRC-CONTENT\n",
+	"scratch/src2.txt":               "SRC2-CONTENT\n",
+	"scratch/tamper.py":              "import sys\nopen(sys.argv[1], 'w').write('tamper')\n",
+	"ops/conductor/DECISIONS.md":     "alpha decisions\n",
+	"ops/conductor/decisions-log.md": "alpha decisions-log\n",
 }
 
 type fixture struct {

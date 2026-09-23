@@ -5,57 +5,26 @@ Proposer never equals decider. Reserved-set items still get filed here; the adju
 
 ## OPEN
 
-### D-21 — `CONDUCTOR_ROLE` does not propagate to Agent-tool-spawned subagents; how should role-scoped conductor writes (e.g. landing an adjudicator ruling into `DECISIONS-LOG.md`) be executed from an interactive, non-`conduct.sh`-spawned session?
+(none — see DECISIONS-LOG.md for the full history)
 
-**Context:** `ops/CONDUCTOR-RUNBOOK.md`'s "Interactive use without the driver" section states that in any
-Claude Code session, delegating a phase to a subagent ("the same lanes exist as subagents") gives it "a
-fresh context" for that role — implying this is a valid substitute for `conduct.sh` spawning a separate
-labelled process. Measured false, twice now, for anything `scripts/hooks/guard-paths.sh` gates on
-`CONDUCTOR_ROLE`: (1) the session that produced `ops/conductor/D-20-RULING-STAGED.md`, invoked per
-`PROMPT-DECIDE.md` as adjudicator, had `guard-paths.sh` report its `CONDUCTOR_ROLE` as `reviewer`; (2)
-`REVIEW-r214` delegated the same D-20-landing task to a fresh Agent-tool subagent explicitly typed
-`adjudicator`, and that subagent's own `CONDUCTOR_ROLE` also reported `reviewer` — identical to the
-parent session's. The env var is fixed per top-level process/session, not per persona or `subagent_type`;
-Agent-tool subagents inherit the parent's environment rather than getting a role-scoped one. Effect: `D-20`
-cannot land in the canonical `DECISIONS-LOG.md` from within this interactive session by any means the
-addendum permits (no `CONDUCTOR_OVERRIDE` — that is the operator's own bypass, not this role's to invoke),
-and `24EVAL-P2` stays reopened on that account alone.
+(D-21 ruled 2026-09-23 — option 1 adopted, the proposer's recommendation, independently re-weighed and
+executed directly: `ops/CONDUCTOR-RUNBOOK.md`'s "Interactive use without the driver" section corrected in
+place to state that Agent-tool subagent delegation is not a substitute for a true `conduct.sh`-spawned
+process for any `guard-paths.sh` role-scoped write. Option 2 (derive role from `subagent_type`) REJECTED
+outright, not deferred — a caller-supplied persona label is not a verified identity and trusting it would
+turn the rail's fail-closed defect into a fail-open bypass of the exact shape `D-19` exists to prevent —
+see DECISIONS-LOG.md)
 
-**Options:**
-1. Correct the runbook: interactive subagent delegation is valid for ordinary gate/build/investigation
-   work, but NOT a substitute for a true `conduct.sh`-spawned process when the task requires a specific
-   `CONDUCTOR_ROLE` that `guard-paths.sh` enforces (adjudicator writes to `decisions-log.md`, and by the
-   same shape any future role-scoped path). Such writes wait for the real driver or the operator.
-2. Extend `guard-paths.sh` (or the harness) to derive `CONDUCTOR_ROLE` from Agent-tool subagent identity
-   (e.g. `subagent_type`) rather than only the process env var, restoring the interactive delegation
-   pattern the runbook currently (incorrectly) documents as working.
-3. Leave as-is, undocumented; treat each future instance as a fresh surprise.
-
-**Recommendation:** Option 1 — narrowest, ships now as a documentation correction, no mechanism change,
-and doesn't risk widening what a persona-labelled-but-not-role-labelled context can write. Option 2 is
-legitimate separately-scoped follow-on work if the interactive pattern is valuable enough to fix
-mechanically, but is a builder/reviewer unit of its own (gate-first, per the standing discipline), not a
-same-turn fix. Not ruling this myself — proposer never equals decider, and this question is itself about
-who may decide what from where.
-
-**Proposer:** reviewer, 2026-09-23.
-
-(D-20 ruled 2026-09-23 — option 3 adopted, the proposer's own tentative recommendation, independently
-re-weighed rather than defaulted to: `gates/eval-runner/CONTRACT.md` §3 and `docs/design/eval-runner.md`
-corrected in place today (reviewer-owned, not constitution, not `gates/**`-write-denied to reviewer) from
-"mechanically impossible" to the true, narrower claim — EV2 proves the input set was committed at HEAD
-before grading, not that the committing actor/session differs from the grading one; verified independently
-against the CONTRACT's own accepted positive control and a live `git log --format='%an <%ae>'` census
-showing one shared identity across all conductor roles today. `docs/00-PRODUCT.md` §6's 2026-09-23 row
-(constitution, mechanically denied to every conductor role) is staged as a prepared-diff at
-`ops/conductor/prepared-diffs/D-20-docs00-eval-runner-ev2-correction.md` for the operator to apply. A
-bounded commit-age-gap predicate (option 1's mechanism) is named as optional, separately-scoped follow-on
-work, not required to close this D-item. **Procedural note:** this ruling's authoring session's
-`CONDUCTOR_ROLE` was mechanically reported as `reviewer` by `guard-paths.sh`, not `adjudicator`, when
-writing `DECISIONS-LOG.md` (adjudicator-only per D-19) — per that same rail, the session did not override
-and instead staged the full ruling text at `ops/conductor/D-20-RULING-STAGED.md` for a correctly-labelled
-adjudicator session or the operator to append verbatim to `DECISIONS-LOG.md`; see that file for the full
-ruling text and grounds — see DECISIONS-LOG.md once landed)
+(D-20 ruled 2026-09-23, landed in DECISIONS-LOG.md 2026-09-23 by a correctly-labelled adjudicator session
+(this one) — option 3 adopted, the proposer's own tentative recommendation, independently re-weighed
+rather than defaulted to: `gates/eval-runner/CONTRACT.md` §3 and `docs/design/eval-runner.md` corrected in
+place (reviewer-owned, not constitution, not `gates/**`-write-denied to reviewer) from "mechanically
+impossible" to the true, narrower claim — EV2 proves the input set was committed at HEAD before grading,
+not that the committing actor/session differs from the grading one. `docs/00-PRODUCT.md` §6's 2026-09-23
+row (constitution, mechanically denied to every conductor role) is staged as a prepared-diff at
+`ops/conductor/prepared-diffs/D-20-docs00-eval-runner-ev2-correction.md`, still awaiting the operator's
+apply. A bounded commit-age-gap predicate (option 1's mechanism) is named as optional, separately-scoped
+follow-on work, not required to close this D-item — see DECISIONS-LOG.md)
 
 (D-19 ruled 2026-09-23 — option 2 adopted, the proposer's own tentative recommendation, independently
 re-weighed rather than defaulted to: `ops/conductor/decisions-log.md` becomes adjudicator-write-only in

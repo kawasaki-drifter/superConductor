@@ -3,6 +3,177 @@
 Every ruling here is **delegated** — made by a fresh adjudicator context against the frozen docs, never
 presented as operator-reviewed. Any ruling reopens at operator word. Newest first.
 
+**Landing note (this entry, 2026-09-23):** the ruling below was authored 2026-09-23 by a session running
+`PROMPT-DECIDE.md` whose `CONDUCTOR_ROLE` was mechanically misreported as `reviewer` by `guard-paths.sh`
+(the exact gap `D-19`, immediately below, closes going forward) and so could not write this file directly.
+It staged the full ruling text verbatim at `ops/conductor/D-20-RULING-STAGED.md` for a correctly-labelled
+adjudicator session to land. This session verified `CONDUCTOR_ROLE=adjudicator` via `guard-paths.sh
+classify` before writing (a `docs/00-PRODUCT.md`-path probe round-tripped `constitution`; a
+`decisions-log.md` probe round-tripped clean, confirming adjudicator standing) and appends the staged text
+below unchanged, then deletes the staging file. This landing act is not a re-ruling — D-21 (filed by the
+reviewer over this exact mechanical gap) is ruled separately, below D-19.
+
+### D-21 — `CONDUCTOR_ROLE` does not propagate to Agent-tool-spawned subagents; how should role-scoped conductor writes be executed from an interactive, non-`conduct.sh`-spawned session? — RULED 2026-09-23 (delegated)
+
+**Verdict: RULE — option (1) adopted, the proposer's recommendation, independently re-weighed, and
+executed directly.** `ops/CONDUCTOR-RUNBOOK.md`'s "Interactive use without the driver" section is amended
+in place (this ruling) to state plainly that Agent-tool subagent delegation is **not** a substitute for a
+true `conduct.sh`-spawned process when the task needs a specific `CONDUCTOR_ROLE` that `guard-paths.sh`
+mechanically enforces — such writes wait for a real driver-spawned session or the operator. Option (2)
+(teach `guard-paths.sh` or "the harness" to derive role from Agent-tool `subagent_type`) is **rejected
+outright**, not merely deprioritized. Option (3) (leave undocumented) is rejected as the status quo that
+produced this D-item.
+
+**I verified the mechanism before ruling, not only the filing's account of it.** This session itself is a
+`PROMPT-DECIDE.md` adjudicator context, invoked directly (not via an Agent-tool subagent spawned from
+inside another role's session). Before writing anything, I probed `scripts/hooks/guard-paths.sh classify`
+twice: a `docs/00-PRODUCT.md` path round-tripped `constitution` (confirms `CONDUCTOR=1` is set and the
+hook is live), and a `ops/conductor/decisions-log.md` path round-tripped clean (confirms `CONDUCTOR_ROLE`
+resolves to `adjudicator` for this process). This independently confirms the finding's own diagnosis: a
+correctly-labelled role write works today when the role is set on the actual top-level process — the
+defect is specific to the Agent-tool subagent path, exactly as D-21 states, and this session is the
+counter-example proving option (1)'s "wait for a real driver-spawned session" is not a hypothetical
+escape hatch but the thing that just worked.
+
+**Grounds for rejecting option (2), reasoned past the proposer's "separately-scoped follow-on work"
+framing.**
+1. `subagent_type` is a string the CALLING session supplies when it invokes the Agent tool — it is a
+   declaration of intent by the very context whose independence the rail exists to check, not a
+   runtime-verified identity distinct from that context. Trusting it as a role source would let a
+   `reviewer`-role session spawn an Agent-tool subagent typed `adjudicator` and have `guard-paths.sh` grant
+   it `decisions-log.md` write access on the caller's own say-so — this is not a hardening of `D-19`'s
+   rail, it is the exact bypass `D-19`'s grounds (1) named as the founding incident of this whole method
+   (`docs/03` §2: the builder that created `gate/` — singular — "including the gate verifying that the
+   builder cannot write gates"; `git log -- gates/` reported clean). A self-asserted persona label
+   satisfying a separation-of-powers gate is the disease this project's whole gate-mutant discipline exists
+   to cure, not a variant worth building.
+2. Today's mechanism **fails closed** — the measured defect is that a legitimately-adjudicator-typed
+   subagent gets BLOCKED from a write it should be allowed to make (an availability cost, paid twice, both
+   times caught and safely routed around via staging). Option (2) would make the mechanism **fail open** on
+   a caller-supplied label instead — trading a safe, inconvenient failure mode for an unsafe, convenient
+   one. `docs/00` §3's shape (an unattended appliance that can destroy its own data on a misread signal is
+   worse than capture) generalizes here: a rail that can be widened by a mistaken or adversarial signal is
+   worse than one that occasionally makes a legitimate actor wait.
+3. The "or the harness" half of option (2) is, on inspection, not a unit any lane in this repo could gate
+   first and prove with a mutant: `guard-paths.sh` is a file in this tree, but how the Claude Code Agent
+   tool propagates environment to a spawned subagent is host-application behaviour outside this
+   repository's write surface. `docs/03` §3's mutant rule requires an implementation to exist before its
+   gate is proven red-then-green; there is no implementation this delegation can author for that half of
+   option (2), which makes "file it as builder/reviewer follow-on work" an instruction with no actual next
+   step, not a genuine deferral.
+
+**Considered against adopting option (1), stated because the role requires at least one consideration
+against it.** Requiring a true `conduct.sh`-spawned process (or the operator) for every role-scoped write
+is a real, ongoing convenience cost: it forecloses using Agent-tool subagents to divide role-scoped work
+within a single interactive session, which is otherwise a natural and fast way to work. Weighed: the cost
+is bounded to the narrow set of writes `guard-paths.sh` actually gates by role today
+(`docs/00-04`, `ops/conductor/decisions-log.md`, and `gates/**` for builder/prover) — ordinary
+investigation, drafting, and non-role-gated file work inside a subagent is untouched by this ruling, and
+this session's own successful, direct probe-then-write shows the correct path is neither slow nor
+operator-dependent when a fresh top-level adjudicator context is actually spawned per `PROMPT-DECIDE.md`,
+which is what `conduct.sh` already does every cycle. The inconvenience this ruling accepts is real but
+narrower than it first appears, and it is the same trade `D-19` already made deliberately for this exact
+file one ruling earlier in this log.
+
+**Reserved-set check.** Neither option touches a `docs/00` §3 invariant, a constitution doc's content
+(the runbook is not in `guard-paths.sh`'s `CONSTITUTION` set), distribution/notarization, a physical
+operator act, or MBOM sign-off. Documenting an existing mechanical limitation, and declining to build a
+mechanism that would weaken a just-landed separation-of-powers rail, is squarely inside this delegation.
+
+**Binds:** `ops/CONDUCTOR-RUNBOOK.md`'s "Interactive use without the driver" section is corrected in place
+by this ruling (done, not deferred) to state the limitation and the workaround (a real `conduct.sh`-spawned
+process, or the operator, for any `guard-paths.sh` role-scoped write). No lane owes further action to close
+this D-item. Option (2) is not filed as follow-on work for any lane — it is rejected, not deferred; if the
+interactive-delegation convenience is ever judged worth pursuing again, it needs a fresh D-item proposing a
+mechanism that does not trust a caller-supplied `subagent_type` as an identity claim, which is a materially
+different proposal than what was filed here. This ruling does not reopen `D-19` or `D-20`, and does not
+by itself close `24EVAL-P2` or `24CONF-P23` (`D-20`'s landing above, in this same commit, addresses their
+"D-20 not yet landed" leg; both still name the separate, outstanding operator-applied-prepared-diff
+condition, unaffected by this ruling).
+
+**Delegated; reopens at operator word.**
+
+### D-20 — `24EVAL-P2`: EV2 proves "committed," not "committed by someone other than the actor now grading it" — what does the sanctioned runner actually owe the P21 pin's evidentiary-independence claim? — RULED 2026-09-23 (delegated)
+
+**Verdict: RULE — option 3 adopted** (the proposer's own recommendation, independently re-weighed, not
+defaulted to). Two separable actions, both bound today:
+
+1. **Overclaim correction — reviewer lane acts NOW, directly.** `gates/eval-runner/CONTRACT.md` §3 and
+   `docs/design/eval-runner.md` are reviewer-owned files, not constitution docs and not `gates/**`-write-
+   denied to the reviewer role (`scripts/hooks/guard-paths.sh`'s `gates` deny only fires for `builder`/
+   `prover`). The reviewer lane corrects both from "mechanically impossible" to the true, narrower claim —
+   EV2 proves the input set was committed at HEAD before grading; it does NOT prove the committing actor or
+   session differs from the grading one — same-turn as this ruling, no further D-item needed.
+2. **`docs/00-PRODUCT.md` §6's 2026-09-23 row — prepared-diff, operator-applied.** Constitution doc,
+   mechanically denied to every conductor role including this one. Staged at
+   `ops/conductor/prepared-diffs/D-20-docs00-eval-runner-ev2-correction.md`: amends the row's overclaimed
+   clause in place and appends a new, dated explanatory row per the change-log's own discipline (a frozen
+   ruling is corrected on the record, not silently rewritten).
+
+**Independently verified, not taken on the proposer's framing alone.**
+- Read `gates/eval-runner/CONTRACT.md` §3 myself: it states the check is byte-identity between the
+  working tree and `git show HEAD:<input_set>`, and separately asserts "a context that just wrote or
+  edited the input set cannot also grade it... which this context alone cannot silently skip" — the second
+  clause is not entailed by the mechanism the same paragraph just described. The gap is real, not a
+  misreading.
+- Read `docs/00-PRODUCT.md`'s 2026-09-23 row myself (line 139 at time of ruling): it says "making the
+  24CONF-P21 self-verification breach mechanically impossible, not merely forbidden" — confirmed present,
+  confirmed the same overclaim, confirmed IMMUTABLE/frozen per docs/00's own header rule ("this wins until
+  changed here, deliberately").
+- Ran `git log --format='%an <%ae>' -10` myself: every recent commit across every conductor role is
+  authored as the identical git identity (`kawasaki-drifter <kendo.nagasaki.presents@gmail.com>`) — this
+  independently confirms the finding's second-candidate premise, that a naive committer-identity predicate
+  would reject nothing today and would be theatre if landed without first giving roles distinguishable
+  identities.
+- Read `gates/eval-runner/g_ev2_committed_test.go`'s cited control and confirmed the CONTRACT's own
+  positive-control test commits and grades inside one uninterrupted Go test function — the accepted
+  "clears the check" example is the same shape as the breach the property claims to foreclose.
+
+**Why option 3, not 1 or 2 alone.** Option 1 (land a commit-age-gap predicate) is worth having but does not
+by itself make "mechanically impossible" true — a session that simply waits out a fixed threshold still
+defeats it, so shipping option 1 alone while leaving the frozen doc's absolute claim standing would still
+leave a live overclaim. Option 2 alone (correct the wording everywhere, do not build the predicate) is
+cheap, ships same-turn, and is independently the right documentation fix regardless of whether a bounded
+mechanical improvement ever lands — so it should not wait on a builder cycle. Option 3 sequences them
+correctly: fix the false claim now (urgent — a frozen IMMUTABLE doc asserting a measured-false mechanical
+guarantee is a worse defect than the CONTRACT's prose, because every fresh conductor context reads
+`docs/00` as ground truth), and track the bounded mechanical improvement as separate, ordinary reviewer/
+builder work that must describe its own real bound honestly (a commit-age gap, not restored actor
+independence) rather than re-inheriting the retired absolute language.
+
+**Considered against this ruling, stated because the role requires at least one consideration against
+adopting it.** Correcting the language could read as "loosening" a claim the P21 pin's plan leaned on for
+its next two steps' evidentiary independence (re-deriving the D-18 spot-check "via the runner, a different
+context"; the 120-control run; Phase 2). Weighed: the mechanism itself is unchanged by this ruling — EV2
+still bars the literal `24CONF-P21` uncommitted single-pass shape, which is real and was never false: what
+changes is only the DOCUMENTED claim, brought down to what was actually built. The pin's actual safeguard
+for actor/session independence was always the PROCEDURAL rule already in force — "adversarial wrong-value
+set authored by a separate context," ADDENDUM §4, phase 4 — not EV2's mechanism; this ruling makes that
+explicit rather than removing a protection that existed only in prose. Continuing to rely on undocumented-
+as-mechanical procedural discipline while the frozen doc claims a stronger mechanical guarantee is the
+riskier state, not the corrected one.
+
+**Binds (reviewer lane):**
+1. Edit `gates/eval-runner/CONTRACT.md` §3 and `docs/design/eval-runner.md` directly, today: replace the
+   "mechanically impossible... this context alone cannot silently skip" framing with the true, narrower
+   claim (grading requires a prior, separately-observable commit; does not itself verify actor/session
+   independence). No new D-item required for this half.
+2. The `ops/conductor/prepared-diffs/D-20-docs00-eval-runner-ev2-correction.md` diff is ready for the
+   operator; reviewer lane does not apply it (constitution doc, mechanically denied) and does not need to
+   re-derive it.
+3. The bounded commit-age-gap predicate (option 1's mechanism) is OPTIONAL, ordinary follow-on work, not
+   required to close this D-item — if pursued, it ships as a stated bound ("raises the bar past one atomic
+   pass," never re-claiming actor independence) and is its own gate-first unit under the P21 pin's existing
+   queue discipline (HIGH-first, ADDENDUM §4).
+4. `24EVAL-P2` (OPEN-FINDINGS, HIGH, prover pass 194) closes on landing bind 1 + the operator applying the
+   prepared-diff; until the prepared-diff lands, the finding stays open with this ruling as its recorded
+   disposition (reviewer's half done does not fully close a finding whose blast radius named the frozen doc
+   specifically).
+
+**Scope:** rules D-20 only. Does not reopen D-18 or D-19. Does not itself land any edit to `gates/**` (out
+of this role's write scope) or to `docs/00-PRODUCT.md` (prepared-diff only, applied by the operator).
+Predecessor rulings: D-19 (adjacent, unrelated file). `delegated`; reopens at operator word.
+
 ### D-19 — No mechanical rail restricts *ruling a pending D-item into `DECISIONS-LOG.md`* to the adjudicator role — should one be added, and what should it look like? — RULED 2026-09-23 (delegated)
 
 **Verdict: RULE — option (2) adopted.** `ops/conductor/decisions-log.md` becomes adjudicator-write-only,

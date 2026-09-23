@@ -51,6 +51,15 @@ The same lanes exist as subagents (`.claude/agents/`): in any Claude Code sessio
 ("run the builder lane on the gated unit") and the runtime gives it a fresh context — the
 one-phase-per-fresh-context rule enforced by the platform instead of by copy-paste.
 
+**This substitution is NOT valid for a role-scoped write `scripts/hooks/guard-paths.sh` enforces on
+`CONDUCTOR_ROLE`** (today: landing a ruling into `ops/conductor/decisions-log.md`, adjudicator-only per
+`D-19`; the same limit applies to any future role-scoped path). `CONDUCTOR_ROLE` is a process environment
+variable fixed at session spawn; an Agent-tool subagent inherits its parent session's environment rather
+than getting one scoped to the persona it was invoked as — measured twice (`D-21`, 2026-09-23): a subagent
+explicitly typed `adjudicator` still reported `CONDUCTOR_ROLE=reviewer` when its parent session was a
+reviewer. For a write `guard-paths.sh` gates by role, delegate to a real `conduct.sh`-spawned process (or
+the operator) — not an in-session Agent-tool subagent, however it is typed.
+
 ## When the loop says it needs you
 Only two signals are real: two consecutive failed arcs (inspect `ops/conductor/logs/`), and a queue
 drained to nothing but AWAITING-OPERATOR items. Everything else is the machine's to clear.

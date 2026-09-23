@@ -6066,3 +6066,54 @@ invocation after an initial wrong-tag build failure. (5) §4b re-check.
 passes 187-192.
 
 Detail: `AUDIT-FINDINGS-2026-09-22-PROVER192.md`.
+
+## 2026-09-23 — PROVER PASS 193 (out-of-loop falsifier) at `c1f562ea5` (previous pass: 192 at `edc25a34c`)
+
+No new `gates/`-owned unit landed since pass 192 (`e7fae63cc`…`c1f562ea5` is all `24RETR-P21`
+reviewer/builder/adjudicator/auditor process work, no `gates/24retr*` or verifier unit exists) — §1's
+per-unit falsification had nothing fresh. Redirected effort to (a) re-proving §3 live and (b)
+falsifying a specific, load-bearing numeric claim inside the operator-pinned `24RETR-P21` campaign
+itself, since its Phase-1 sign-off is about to gate a real operator decision (the `HOLE-1` rebuild
+go/no-go).
+
+**Filed `24RETR-P22` (MED).** `24RETR-P21`'s "0.0% false-accept on wrong-value negatives" (`REPORT-
+24RETR-P21-phase1-cleanpair-builder.md` §1.2) is arithmetically correct — independently recomputed
+straight from the raw per-call JSONL (100/100 rows matched across both models), same numbers exactly
+(0/50 false-accept, 97/100 raw, 100% precision-where-labeled) — but MEASURES ONE SHAPE: bucketing the
+50 negative rows' own `perturbation` tag shows 47/50 are `year N->N+3` and 3/50 are `section N->N+1`,
+the only two of `perturb()`'s three branches that fired; all three only ever increment a regex-matched
+bare number by a fixed constant, never decrease, never touch a non-numeric value. Verbatim-compared
+`perturb()` across `ops/24RETR-P21-evidence/build_spotcheck_sample.py` and all five `ops/24RETR-P20-
+evidence/judge-probe/judge_probe*.py` variants — byte-identical, so the still-`HOLE-1`-blocked
+120-control rebuild the operator is being asked to authorize (~78 minutes, sandbox disabled) would
+measure the SAME shape, not a broader one, a fact not stated anywhere on record before this pass.
+Informational for the reviewer/operator's `HOLE-1` call, not a blocker, not a D-item.
+
+**Section 3, four of five re-proven live, unchanged from pass 192's standing pattern:**
+`TestG12a_NetworkDeniedByEnforcement` (`-tags "gate livegate"`, `./gates/L1.2/`) PASS;
+`TestG13e_MlxLabelledSwapStillRefused` (`-tags "gate livegate"`, `./gates/L1.3/`) PASS;
+`TestG22a_RecordIsAppendOnly` (`./gates/L2.2/`) PASS; `TestGStoreI_TraversalTagFailsClosed`
+(`./gates/STORE/`) PASS. `TestG_L23c_TamperFailsClosed` (`./gates/L2.3/`) SKIP — `SE unavailable
+(unsigned/unentitled/non-Apple-Silicon)` — UNREACHABLE-THIS-PASS, standing since at least pass 190.
+Weaker-bar partial: the non-SE `TestG_L23m_Persistent*` wrap-layer unit tests (3/3) still pass, named
+as the weaker bar they are. `citations.sh --check` violations=0 (cited=371 resolving=366, unchanged
+after this pass's own new ledger row — `AUDIT-*`/`OPEN-FINDINGS.md` are citation-census-exempt as
+citing sources); `lineage.sh --check` violations=0, files=388; `TestG09` ok.
+
+**Section 4b:** skipped this pass on its own "every few passes" cadence (last run: pass 192,
+2026-09-22, one pass ago) — recorded explicitly rather than silently omitted.
+
+**PROBE CLASSES:** (1) independent recomputation of a campaign's own headline statistic from raw
+per-call data, not its report's tables. (2) shape-bucketing a "negative"/"wrong-value" sample's own
+metadata to measure whether a generic criterion phrase is actually covered broadly or narrowly. (3)
+source-level verbatim identity check between an already-run instrument and a still-blocked one, to
+determine ahead of an operator decision whether authorizing the rebuild buys new coverage or just more
+of the same. (4) full §3 tripwire re-execution incl. the SE-gated one's weaker-bar siblings. (5) §4b
+skip named per its own cadence.
+
+**NOT RUN, gap visible:** no live rebuild of `HOLE-1` itself (this pass falsifies the *expectation*
+about what such a rebuild would measure, not the rebuild's execution — outside this role). No mutant
+sweep (no fresh `gates/` unit to sweep). `gates/L5.7` (SwiftUI/frontend) untouched — standing gap,
+now named in passes 187-193.
+
+Detail: `AUDIT-FINDINGS-2026-09-23-24RETR-P22.md`.

@@ -6117,3 +6117,55 @@ sweep (no fresh `gates/` unit to sweep). `gates/L5.7` (SwiftUI/frontend) untouch
 now named in passes 187-193.
 
 Detail: `AUDIT-FINDINGS-2026-09-23-24RETR-P22.md`.
+
+## 2026-09-23 — PROVER PASS 194 (out-of-loop falsifier) at `20a60ef77` (previous pass: 193 at `c1f562ea5`)
+
+One new `gates/`-owned unit landed and was ACCEPTED since pass 193: `24EVAL-P1`, the sanctioned eval
+runner (`scripts/eval-run.sh` + `gates/eval-runner`, `34371b8a2`→`85c849423`), built specifically to make
+the `24CONF-P21` self-verification breach "mechanically impossible." Falsified it under §1.
+
+**Filed `24EVAL-P2` (HIGH).** EV2 ("grades only a COMMITTED test set") checks WHETHER the input set is
+committed at HEAD, never WHO committed it or WHEN relative to the grading call — read the full 388-line
+`scripts/eval-run.sh`: the mechanism is `git show HEAD:<input_set>` + `cmp -s` against the working tree,
+nothing more. This is not a speculative reading — it is EV2's own accepted positive control,
+`TestGEV2_CommittedIdenticalRunsControl` (`gates/eval-runner/g_ev2_committed_test.go:74-83`), which commits
+the entry and grades it two lines later in the SAME test function under the SAME fixture git identity, and
+the CONTRACT names this "clears the check." Re-executed live (not cached): `go test -tags gate -run
+TestGEV2_CommittedIdenticalRunsControl -v ./gates/eval-runner/` → PASS. So one actor, in one continuous
+session, can build a test set, commit it (an unremarkable, unflagged act), and immediately grade it through
+the sanctioned runner — reproducing `24CONF-P21`'s substance while looking MORE legitimate (routed through
+the gate-accepted tool). EV2's one mutant (`g-ev2-a-uncommitted-input-not-checked`) only ever varied
+"committed: yes/no," never "committed by the grading actor itself: yes/no" — the CONTRACT/spec/docs/00 all
+claim actor-independence in prose but only content-committedness was ever translated into a gate. Reach:
+HIGH — this is the exact guarantee the current P21 pin's next two steps (re-deriving the `D-18` spot-check
+"via the runner, a different context"; the 120-control run) are standing on, and EV6's header has no
+committer-identity or commit-timing field that would ever let a later auditor detect the recurrence.
+Separately: `docs/00-PRODUCT.md` §6's 2026-09-23 row itself asserts "mechanically impossible, not merely
+forbidden" — a frozen, IMMUTABLE-status doc now carries a mechanical guarantee measured false as built.
+
+**Section 4b run this pass** (2 passes since the last real run, 192) — fresh full re-read of
+`docs/00-PRODUCT.md` from the file. `24EVAL-P1` traces directly to the doc's own 2026-09-23 change-log row
+(not loop-introduced scaffolding) — not a drift candidate by the §4b test. No prover self-drift found; the
+full re-read is what surfaced the frozen-doc overclaim above, which a compressed summary would have missed.
+
+**Section 3, tripwires, all forced re-executions (`-count=1`, not cached):**
+`TestG12a_NetworkDeniedByEnforcement` (`-tags "gate livegate"`, `./gates/L1.2/`) PASS;
+`TestG13e_MlxLabelledSwapStillRefused` (`-tags "gate livegate"`, `./gates/L1.3/`) PASS;
+`TestG22a_RecordIsAppendOnly` (`./gates/L2.2/`) PASS; `TestGStoreI_TraversalTagFailsClosed`
+(`./gates/STORE/`) PASS. `TestG_L23c_TamperFailsClosed` (`./gates/L2.3/`) SKIP — `SE unavailable
+(unsigned/unentitled/non-Apple-Silicon)` — UNREACHABLE-THIS-PASS, standing since at least pass 190.
+`citations.sh --check` violations=0 (cited=373 resolving=368, +1 citing row from this pass's own finding,
+citation-census-exempt as a citing source); `lineage.sh --check` violations=0, files=390; `TestG09` ok.
+
+**PROBE CLASSES:** (1) full source read of a freshly-accepted unit against its own stated property,
+hunting the proxy-vs-effect gap (§1.3) — content-committed vs. actor-independent. (2) live re-execution of
+the unit's own accepted positive-control gate test to confirm the gap is real, not a misreading. (3) full
+§3 tripwire re-execution, forced non-cached. (4) §4b full re-read of `docs/00` from file, tracing the new
+unit's justification chain and checking for frozen-doc overclaims along the way.
+
+**NOT RUN, gap visible:** no independent execution-based falsification of EV1/EV3/EV4/EV5/EV6/EV7/EV8
+beyond source read this pass — EV7 (own-process/survives-kill, the stated `HOLE-1` fix) in particular
+deserves a direct live re-measurement next pass, not just inspection of its gate. `gates/L5.7`
+(SwiftUI/frontend) untouched — standing gap, now named in passes 187-194.
+
+Detail: `AUDIT-FINDINGS-2026-09-23-24EVAL-P2.md`.

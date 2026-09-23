@@ -103,6 +103,18 @@ no lane picked up markdown-only routing work over gated work in the interim.
 None this round beyond the ordinary caution already exercised: tried `--apply-all` before concluding it
 couldn't run, per standing discipline, rather than assuming the `D-24` shape would recur.
 
+## Landing this round — blocked by the same `D-24` wall, not routed around
+
+Staged only my two changed/new paths (`OPEN-FINDINGS.md`, this file) and ran
+`git commit -- OPEN-FINDINGS.md REVIEW-r221-ledger-hygiene-24conf-p13.md`. `guard-bash.sh` refused: the
+full staged index (not the commit's own pathspec) still carries `ops/conductor/DECISIONS-LOG.md`
+(adjudicator-only, `D-19`), staged since before this round started. Identical mechanism `D-24` already
+names for four prior lanes this cycle. Did not force it (`--no-verify`, hand-editing the index) and did
+not attempt the blocked `git reset -q HEAD -- ops/conductor/DECISIONS-LOG.md` recovery again — already
+tried once this round (see above) and refused by the permission layer before any repo rail ran. Left my
+two files staged; harmless, byte-identical to the working tree. This round's finished work — like every
+other round this cycle — waits on `D-24`'s resolution to land as a real commit.
+
 ## Next
 
 - `D-24` still needs the operator's interactive `git reset -q HEAD -- ops/conductor/DECISIONS-LOG.md` (or

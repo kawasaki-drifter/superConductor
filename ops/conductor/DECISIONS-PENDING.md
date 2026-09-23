@@ -5,39 +5,23 @@ Proposer never equals decider. Reserved-set items still get filed here; the adju
 
 ## OPEN
 
-### D-23 — EV7's group-kill gap (`24EVAL-P3`, HIGH): apply the docs/00 prepared-diff now, and how urgently should the builder land the real fix?
+(none)
 
-**Context.** Prover pass 195 found `gates/eval-runner`'s EV7 property is narrower than `docs/00`/
-`docs/design/eval-runner.md` claim: the shipped `scripts/eval-run.sh` survives a kill of the single
-starting PID (gated, `CONTRACT.md` §9(b)) but not a kill of that PID's whole process group (this
-codebase's own `services/sandbox.killGroup` precedent, and a plausible real session-watchdog shape).
-Reviewer this round: added `CONTRACT.md` §9(c) + `TestGEV7_SurvivesGroupKill`, measured RED against the
-real (not fixture-mutated) runner; corrected `docs/design/eval-runner.md`'s EV7 bullet directly (not
-constitution); staged `ops/conductor/prepared-diffs/D-23-docs00-eval-runner-ev7-correction.md` for the
-`docs/00` half (constitution, mechanically denied to this lane).
+(D-24 parked 2026-09-23 to `AWAITING-OPERATOR.md`, recommending option 1 (operator runs the one `git reset`
+command interactively) as the immediate unblock. Option 2 (widen `.claude/settings.json`'s allow-list as a
+standing fix) NOT ruled either way — independently reproduced the same permission-layer refusal a fourth
+time, then re-derived `D-7`'s own precedent that a tool's permission grants are "the harness's consent
+model, not a docs/ authorization I can issue by ruling," so option 2 is left for the operator's own word,
+not decided or deferred as a bound task — see DECISIONS-LOG.md)
 
-**Options:**
-1. Apply the docs/00 prepared-diff now (mirrors `D-20`'s EV2 precedent exactly); land the real fix
-   (`setsid`/`disown`/double-fork, builder lane) as ordinary next-priority builder work, ahead of further
-   P21 spend that depends on eval-runner's own survival guarantee for a live, long-running eval.
-2. Apply the prepared-diff now; treat the group-kill fix as lower-priority follow-on, since the pin's
-   current unblocked reviewer work (`24RETR-P22`'s `perturb()` widening, `D-22` Part A) does not itself
-   depend on EV7's group-kill survival — HOLE-1's actual 120-control run is still separately parked
-   (`D-22` Part B, `AWAITING-OPERATOR.md`) regardless of EV7's state.
-3. Do not apply the correction; treat CONTRACT.md §9(b)'s own honest narrower scope as sufficient
-   documentation and decline `docs/00`'s wording as immaterial.
-
-**Recommendation:** option 1. The docs/00 correction itself is not really contestable (D-20 already set
-the precedent: a frozen doc asserting a measured-false mechanical guarantee is a worse defect than a
-CONTRACT prose overclaim) — the live judgment call is priority. Since EV7 was authorised specifically as
-"the eval-heavy fix for the autonomous loop" and named by `docs/design/eval-runner.md` as the likely
-HOLE-1 cause's fix, shipping the P21 pin's next long eval run (the 120-control instrument, once `D-22`
-Part B's sandbox question clears) on a runner that does not actually survive a group-wide kill risks
-reproducing HOLE-1's own failure signature under a different name. Landing `setsid` is small, bounded,
-named-in-the-CONTRACT-already builder work — not a new design decision — so there is little reason to
-sequence it behind anything except the currently-in-flight `24RETR-P22` widening.
-
-**Proposer:** reviewer, 2026-09-23.
+(D-23 ruled 2026-09-23 — the priority question ruled MOOT: the builder lane independently landed the real
+fix same-round, before this ruling was written (`38e4158d6`, `set -m` before the backgrounding line),
+independently re-verified green (`TestGEV7_SurvivesGroupKill` now PASSES). The docs/00 prepared-diff
+question ruled to APPLY (same shape as `D-20`/EV2, re-derived independently, option 3 rejected); staged at
+`ops/conductor/prepared-diffs/D-23-docs00-eval-runner-ev7-correction.md`, awaiting the operator's apply,
+no separate `AWAITING-OPERATOR.md` row added (matches `D-20`'s own precedent). `24EVAL-P3` stays OPEN in
+OPEN-FINDINGS.md — green tests are not acceptance; the reviewer's mutant pass against the new mechanism is
+still owed — see DECISIONS-LOG.md)
 
 (D-22 ruled 2026-09-23 — SPLIT verdict. Part A (RULED): the proposer's option 3 adopted for its unblocked
 half — reviewer lane widens the shared `perturb()` negative-generator (decrease branch + a non-numeric

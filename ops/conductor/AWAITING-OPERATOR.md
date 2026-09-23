@@ -4,6 +4,26 @@ These never block the loop; the Conductor works around them and accumulates them
 your word beneath an item (or in session); the next adjudicator pass routes it. Reserved set: see
 ops/conductor/ADDENDUM.md section 2 and the docs/00 §6 delegation row of 2026-09-19.
 
+### D-24 — Land this round's 13 staged paths (split across reviewer/adjudicator ownership) — one command unblocks it
+Parked 2026-09-23 by the adjudicator (delegated): `guard-bash.sh` correctly refuses to let any one role
+commit both `ops/conductor/DECISIONS-LOG.md` (adjudicator-only, `D-19`) and the round's other staged paths
+(gates/wrongvalue-perturb, gates/eval-runner mutants, reports — none of them adjudicator-writable) in one
+commit. The designed recovery, `git reset -q HEAD -- ops/conductor/DECISIONS-LOG.md`, is not blocked by any
+repo rail (`guard-bash.sh` doesn't gate `git reset` at all) but by Claude Code's own permission layer — no
+`git reset*`/`git restore*` pattern is in `.claude/settings.json`'s allow-list, so it falls to an approval
+prompt no non-interactive session can answer. Reproduced independently this session (a fourth lane, after
+builder, auditor, and this round's reviewer): the command was refused with "This command requires
+approval" before any repo-level check ran.
+**Action:** run `git reset -q HEAD -- ops/conductor/DECISIONS-LOG.md` yourself, interactively — index-only,
+no working-tree change, losslessly reversible via `git add` if reverted. That splits the index so the
+reviewer/auditor-owned remainder lands in one commit and the adjudicator lands `DECISIONS-LOG.md`'s rows
+(this D-24 ruling included) in a second, small commit.
+**Optional standing fix (not ruled — not mine to grant, `D-7`'s exact precedent: "permission grants to a
+tool are the harness's consent model, not a docs/ authorization I can issue by ruling"):** add an
+index-only, non-destructive allow pattern for `git reset -q HEAD -- *` / `git restore --staged *` to
+`.claude/settings.json`, so this doesn't cost a fifth lane the same round next time staged work splits
+across role boundaries. Full reasoning: `ops/conductor/DECISIONS-LOG.md` D-24.
+
 ### D-22 — Grant sandbox access (or run it yourself) for the `HOLE-1` `corpus-p19-copy.db` rebuild
 Parked 2026-09-23 by the adjudicator (delegated): not §3/reserved-set by subject, but this session's Bash
 tool is sandboxed to the repo root, and no conductor-lane tool config can grant itself a wider scope — the

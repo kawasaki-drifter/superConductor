@@ -219,9 +219,16 @@ SAME process group as the starting shell (no `setsid`/`disown`/double-fork — n
 mechanisms are used); part (b)'s single-PID kill cannot observe this because it never signals the group. A
 real session/sandbox watchdog killing a whole process group (this project's own precedent:
 `services/sandbox.killGroup`, `gates/hostile-job`'s `setsid`-escape scenario) is not a hypothetical shape for
-this codebase to worry about. **This part is RED until the builder lands one of §9's own named mechanisms.**
-Landing it is follow-on builder-lane work, not gated on this correction; see `D-23` (`ops/conductor/
-DECISIONS-PENDING.md`).
+this codebase to worry about.
+
+**GREEN as of `38e4158d6` (`24EVAL-P3`, builder pass, same day).** `scripts/eval-run.sh` now runs `set -m`
+immediately before the backgrounding line — neither of §9's two originally-named mechanisms is available on
+this box (`setsid`(1) isn't shipped, macOS is not util-linux; `disown` needs an interactive job table a
+script shell doesn't have) — bash job control gives the newly-backgrounded job its own, freshly-allocated
+process group instead of inheriting the caller's, the same effect `setsid` would have had. Mutant-certified
+at acceptance: `mutants/g-ev7-b-group-kill-isolation-removed.sh` deletes the `set -m` line and confirms
+`TestGEV7_SurvivesGroupKill` goes RED (was GREEN before the mutation); full-unit `--apply-all` passes,
+every mutant including this one and `g-ev7-a`'s pre-existing promptness/detachment mutant.
 
 ## §10 EV8 — determinism recorded
 
@@ -241,3 +248,4 @@ and asserts the note is what excuses the difference, not that the difference is 
 | 2026-09-23 | created (P21 pin cycle order, step 1) | `24EVAL-P1`, spec `docs/design/eval-runner.md`. |
 | 2026-09-23 | §3 prose corrected — "mechanically impossible" retired, replaced with the true narrower claim (bars same-pass uncommitted grading; does not prove actor/session independence) | `D-20` (ruling `ops/conductor/D-20-RULING-STAGED.md`), `24EVAL-P2` (prover pass 194). No test/gate behaviour changed — mutant pass stands. |
 | 2026-09-23 | §9 extended — new part (c), whole-process-group kill, distinct from (b)'s single-PID kill. Measured RED against the shipped `scripts/eval-run.sh` (no test/gate weakened; a real gap made visible, not invented) | `24EVAL-P3` (prover pass 195): EV7's own prose (this file's §0 "survives the lane's own session ending", `docs/design/eval-runner.md`'s "session watchdog") claims a property broader than (b) alone tests; (c) closes that gap in the exam. Green requires a builder fix (`D-23`). |
+| 2026-09-23 | §9(c) closed — builder landed `set -m` (`38e4158d6`); `TestGEV7_SurvivesGroupKill` GREEN. Acceptance mutant `mutants/g-ev7-b-group-kill-isolation-removed.sh` added (deletes `set -m`, confirms the gate RED); full-unit `--apply-all` PASS, all 10 mutants | `24EVAL-P3` acceptance, reviewer lane, this round. `D-23` (delegated ruling, `ops/conductor/DECISIONS-LOG.md`) independently re-verified the fix and ruled the matching `docs/00` prepared-diff apply-now; this row is the reviewer's own mutant-pass certification, the half `D-23` bind #2 left outstanding. |

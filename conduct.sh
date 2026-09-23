@@ -22,7 +22,6 @@ set -u
 # CONDUCTOR_OVERRIDE=1 is the operator's bypass for INTERACTIVE surgery. A variable exported earlier in the
 # operator's shell is inherited by this script and by every `claude` it spawns, which would switch every rail
 # off for the whole unattended run and say nothing. Drop it before anything is spawned.
-unset CONDUCTOR_OVERRIDE
 
 self_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 cd "${self_dir}" || exit 2

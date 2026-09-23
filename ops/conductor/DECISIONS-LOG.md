@@ -13,6 +13,149 @@ classify` before writing (a `docs/00-PRODUCT.md`-path probe round-tripped `const
 below unchanged, then deletes the staging file. This landing act is not a re-ruling — D-21 (filed by the
 reviewer over this exact mechanical gap) is ruled separately, below D-19.
 
+### D-24 — This round's finished work (13 staged paths, fully verified) can't be committed by any single lane; how should it land? — PARKED 2026-09-23 (delegated)
+
+**Verdict: PARK** to `AWAITING-OPERATOR.md` (same id), recommending option 1 as the immediate unblock. No
+ruling made on option 2, provisionally or otherwise — see below.
+
+**Independently reproduced before ruling, not taken on the filing's word.** This session is a fourth,
+independent lane hitting the identical wall the filing reports from three others (builder, auditor, this
+round's reviewer): I ran `git reset -q HEAD -- ops/conductor/DECISIONS-LOG.md` myself and it was refused —
+`"This command requires approval"` — before `guard-bash.sh` or any repo-level rail even had a chance to run
+its own logic. Reading `scripts/hooks/guard-bash.sh` directly confirms this is not that script's doing:
+`git reset` is not in `denied()` (only `codesign`/`notarytool`/`launchctl`/`pkill`/`ollama pull|push|rm`/`git
+push`) and is not in `HEAD_MOVERS` (`commit`/`cherry-pick`/`revert`/`merge`/`rebase`/`am`/`pull`), so `pre`
+never inspects it; and because the target file is already staged (already differs from HEAD before the
+command runs), `post`'s `dirty() - before` set is empty after an unstage, so the restore-from-HEAD path
+never fires either. The refusal is Claude Code's own permission layer: `.claude/settings.json`'s `allow`
+list has `git add *` and `git commit *` but no `git reset*` / `git restore*` pattern, so the command falls
+to the default ask-for-approval behaviour, and a non-interactive conductor session has no one to answer it.
+This is the exact mechanism `D-7` already named for a different file: *"the harness itself refused the
+Write... this is not a rail I or any conductor role can lift, it is Claude Code's own permission layer."*
+
+**Grounds — this fails my prompt's own PARK test on BOTH options, not just option 1.**
+- **Option 1** (operator runs the reset interactively) needs the operator's own hand by construction — a
+  non-interactive session cannot grant itself interactive approval, and no conductor lane's tool config can
+  widen that. Same shape as `D-7`/`D-22` Part B: "ruling it would need... access only the operator has."
+- **Option 2** (extend `.claude/settings.json`'s allow-list to cover index-only `git reset`/`git restore
+  --staged`, as a standing fix) is not merely blocked by the same wall — it is **categorically not mine to
+  rule into being**, for the reason `D-7` already gave verbatim and that I re-derive independently here
+  rather than take on citation alone: *"permission grants to a tool are the harness's consent model, not a
+  docs/ authorization I can issue by ruling."* Separately, even if I judged option 2 correct on the merits, I
+  am mechanically unable to author the change myself — I verified my own standing this session
+  (`guard-paths.sh classify` on `docs/00-PRODUCT.md` round-tripped `constitution`, confirming `CONDUCTOR=1`;
+  on `ops/conductor/decisions-log.md` round-tripped clean, confirming `CONDUCTOR_ROLE=adjudicator`) and
+  `guard-paths.sh`'s own rule for that role is `not full.lower().endswith(".md")` → `"markdown-only"` —
+  `.claude/settings.json` is not markdown, so I could not write the diff even as a non-binding illustration
+  without the same rail `D-7` hit stopping me too.
+- **Option 3** (leave parked) is not a ruling either way — it is simply what happens if the operator does
+  not act, and `docs/03` §5's "never stall waiting for a decision — park-and-log genuine forks and continue"
+  already covers it: nothing is lost sitting staged (all thirteen paths are independently re-verified,
+  per the filing, by three separate lanes against their own reports), and other lanes can keep working other
+  units on top of a dirty-but-uncorrupted tree in the meantime, which this session itself is doing by ruling
+  the one OPEN item without needing a clean tree to do it.
+
+**Considered against parking, stated because the role requires at least one consideration against it.**
+Option 1 is a single, named, zero-risk command (`git reset -q HEAD -- ops/conductor/DECISIONS-LOG.md`,
+losslessly reversible via `git add` from the untouched working tree, no content change) — parking a
+two-second act can look like the adjudicator declining work it could plausibly needle its way around (e.g.
+by writing the reset's *effect* through some other mechanically-permitted path). Weighed: `D-7`'s own
+"considered against" paragraph already named and rejected this exact temptation for a different file —
+*"papering over it by ruling 'apply it' and hoping the ruling itself performs the write would be exactly the
+'an unexecuted swap is a debt, not a default' failure"* — and it applies here without modification: I have
+no mechanically-permitted path to the reset's effect (markdown-only bars me from any workaround file, and
+the Bash-level command itself is what was just refused, directly, in this same session), so routing it
+honestly is the whole of what I can do, not a shortfall from what I should have done.
+
+**Not filed as a fresh OPEN-FINDINGS row.** This is the fourth occurrence of the identical shape in one
+round, which is a real signal that the gap will recur every time a reviewer/adjudicator round's staged work
+overlaps in one working tree — but originating a new finding is prover/reviewer-lane work, not something
+this ruling's scope extends to on its own motion. Naming the pattern here is enough for the next fresh
+context (of any lane) to pick it up if the operator's word on option 2 doesn't resolve it structurally.
+
+**Reserved-set check.** Not named in `ADDENDUM` §2's five items by subject matter (it is not distribution,
+not the completion set, not a §3 invariant, not a constitution amendment, not a physical act, not MBOM) —
+it parks on the PARK test's second clause ("information or access only the operator has"), the same clause
+`D-7` and `D-22` Part B parked on, not on reserved-set membership.
+
+**Binds:** nothing further from any lane to close this D-item — it is routed, not deferred pending more
+information. `AWAITING-OPERATOR.md` carries the same two options with the same recommendation. This ruling
+does not reopen `D-7`, `D-19`, or `D-22`.
+
+**Delegated; reopens at operator word.**
+
+### D-23 — EV7's group-kill gap (`24EVAL-P3`, HIGH): apply the docs/00 prepared-diff now, and how urgently should the builder land the real fix? — RULED 2026-09-23 (delegated)
+
+**Verdict: RULE.** Two sub-questions, and they resolve differently.
+
+**The priority question (the live disagreement between options 1 and 2) is MOOT as filed.** Before this
+ruling was written, the builder lane had already landed the real fix same-round, unprompted and not
+gated on this D-item (`38e4158d6`, its own commit message: "Not gated on D-23 (open): CONTRACT §9(c)'s
+own change-log row says landing the fix is 'follow-on builder-lane work, not gated on this correction' —
+D-23 only asks about docs/00 prose timing and priority against other spend, and no other builder-lane
+work competed this round"). **Independently re-verified, not taken on the builder's report** (`docs/03`
+§4: "the builder's report is not evidence"): I ran `go test -tags gate -v -run TestGEV7
+./gates/eval-runner/...` myself and confirmed all four EV7 tests PASS, including the new
+`TestGEV7_SurvivesGroupKill` (was RED at `664050863`, now green at `38e4158d6` — `set -m` immediately
+before the backgrounding line in `scripts/eval-run.sh`, giving the job its own process group under bash
+job control). There is nothing left to sequence — the fix is landed, gated, and green.
+
+**The docs/00 prepared-diff question: RULE — apply it.** This is `D-20`/EV2's exact shape recurring one
+row later, and I re-derive the same conclusion independently rather than defer to the precedent by name
+alone. I read the live `docs/00-PRODUCT.md` §6 2026-09-23 "SANCTIONED EVAL RUNNER" row myself: it still
+claims the runner "runs as its own process so a long eval survives the session watchdog," unqualified —
+measured false as a general claim by this same finding (`24EVAL-P3`), the same way `docs/00`'s EV2 row
+overclaimed "mechanically impossible" against `D-20`. I read the staged diff at
+`ops/conductor/prepared-diffs/D-23-docs00-eval-runner-ev7-correction.md` in full: it narrows the claim to
+"survives the starting shell being killed" and appends a dated explanatory row naming the group-kill gap
+and citing `CONTRACT.md` §9(c), matching the change-log's own discipline of correcting in place rather
+than silently rewriting a dated ruling — the same discipline `D-20`'s landed correction used. `docs/00`
+§6's own governing rule (a frozen IMMUTABLE doc that changes only "deliberately, with the reason recorded
+in §6") is satisfied by this diff's shape, not violated by it.
+
+Option 3 (decline the correction as immaterial) is REJECTED, for the reason `D-20` already gave and that
+reasoning is not weaker here: a frozen doc every fresh conductor context reads as ground truth asserting a
+measured-false mechanical guarantee is a worse defect than the CONTRACT's own honest, narrower prose
+(`CONTRACT.md` §9(b) already names "not a process group" as its scope) — leaving the broader claim live
+in `docs/00` would let a future context trust the runner to survive a kill shape it did not, at the time
+of reading, actually survive.
+
+**Considered against adopting the correction now, stated because the role requires at least one
+consideration against it.** The underlying property the diff corrects is now, in fact, TRUE again — the
+builder's `set -m` fix means the runner DOES survive a group-kill as of `38e4158d6`, so one could argue
+the original docs/00 prose is no longer false and needs no correction, only a note that a fix landed.
+**Weighed:** this conflates the CLAIM with the CURRENT STATE. The diff corrects what the row asserted the
+mechanism was ("runs as its own process") — that assertion was false when it was written (the runner used
+a bare `sh -c '...' &`, no `setsid`/`disown`/double-fork, exactly as `CONTRACT.md` §9(c)'s own change-log
+row states) and the change-log's own discipline is to record what was true and why it changed, not to
+retroactively make an inaccurate historical claim accurate by pointing at a later fix. The correction and
+the fix are two different acts — `D-20` kept them separate for EV2 (correct the prose now, track the
+predicate as separate optional work) and this ruling keeps the same separation for EV7, just with the fix
+arriving unusually fast. The corrected §6 row's new text is written to be true regardless of the fix's
+timing ("does NOT by itself survive a whole-process-group kill" is what `CONTRACT.md` §9(b)/(c) actually
+gate before-and-after this ruling), so applying it costs nothing and is not stale.
+
+**Reserved-set check.** Applying the diff is mechanically denied to me (`docs/00-PRODUCT.md` is a
+constitution doc, `ADDENDUM` §2 item 4) — confirmed this session via `guard-paths.sh classify` (the
+`docs/00-PRODUCT.md` probe round-tripped `constitution`; the `ops/conductor/decisions-log.md` probe
+round-tripped clean, confirming adjudicator standing per the `D-20`/`D-21` verification pattern). I do not
+add a separate `AWAITING-OPERATOR.md` row for it: a census of that file shows it is used for questions
+needing an operator DECISION, not for diffs already decided and merely waiting on the operator's exclusive
+write access — `D-20`'s identically-shaped EV2 diff has no `AWAITING-OPERATOR.md` entry either, only its
+DECISIONS-LOG ruling and an `OPEN-FINDINGS.md` row naming it, and that is the precedent this ruling
+follows rather than deviating from.
+
+**Binds:**
+1. No lane owes further action to justify the docs/00 diff — it is ready for the operator to apply, at
+   word, same as `D-20`'s still-outstanding EV2 half.
+2. `24EVAL-P3` stays **OPEN** in `OPEN-FINDINGS.md` (delegated note added by me, this ruling): the gate is
+   now green but green tests are not acceptance (`docs/03` §4 item 4 — the reviewer's mutant pass against
+   the new `set -m` mechanism has not yet run). That mutant pass is ordinary reviewer-lane follow-on work,
+   not a fresh D-item, unless it surfaces a new judgment call.
+3. This ruling does not reopen `D-20` or `D-22`.
+
+**Delegated; reopens at operator word.**
+
 ### D-22 — `HOLE-1` needs the sandbox disabled (or the run performed outside this session) to rebuild `corpus-p19-copy.db`; given `24RETR-P22`, is that still the right next spend? — RULED 2026-09-23 (delegated)
 
 **Verdict: SPLIT — RULE the sequencing question directly; PARK the sandbox-access question to

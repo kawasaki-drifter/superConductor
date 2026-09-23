@@ -139,3 +139,72 @@ generator — is done and accepted across `24RETR-P22`/`P23`/`P24`). `HOLE-1` re
 (`ls /private/tmp/p19-measure/` refused, same message). `D-22` Part B still parked to the operator,
 unchanged. `ops/conductor/DECISIONS-LOG.md` is dirty but unstaged and adjudicator-only (`D-19`) — not this
 lane's to commit. See `REPORT-20260923-round9-builder-no-new-work.md`.
+
+## Round 2026-09-23 (round 10, HEAD `3928af120`) — out-of-band rail fix, not P21 work
+
+Orientation found a stranded `temp-mutant` residue on `main` (`76eb9e3af`) from an interrupted
+`scripts/mutants.sh --apply-all` sweep against `gates/conductor-rails` — a live, un-noticed RED
+(`TestGRail_e`) sitting on `main`. Fixed forward (`f550d085e`, restored the deleted `unset
+CONDUCTOR_OVERRIDE` line in `conduct.sh`). Full detail in
+`REPORT-20260923-round10-builder-stranded-mutant-fix.md`. Re-confirmed before and after: `D-22`
+Part B and `D-24` both still parked to the operator, unchanged; this P21 queue itself untouched.
+
+## Round 2026-09-23 (round 11, HEAD `3928af120`) — still no unblocked P21 work
+
+Re-tested `HOLE-1`: `ls /private/tmp/p19-measure/` and `ls /Users/dave/code/ai-root/corpus-deploy-flat`
+both still sandbox-refused, identical message. `AWAITING-OPERATOR.md` re-read in full: `D-22` and `D-24`
+both still open, no operator word added to either since round 9. `DECISIONS-PENDING.md` `## OPEN` empty.
+No new `REVIEW-*.md` since `r226`. Build/citations/lineage/G09/`TestGRail_e` all re-verified green. See
+`REPORT-20260923-round11-builder-no-new-work.md`.
+
+**Note (round 13):** this round-11 entry and its report were dropped mid-transition — recovered from an
+untracked reviewer-lane scratch backup and landed round 13 (see below); no content was ever acted on
+twice, only the write-up was delayed.
+
+## Round 2026-09-23→24 (round 12, HEAD `ac30497fc`) — second out-of-band rail fix, not P21 work
+
+A second stranded `temp-mutant` residue landed on `main` (`b-forbidden-always-clean.sh`, same failure
+shape as round 10 — an interrupted `--apply-all` sweep against `gates/conductor-rails`). Fixed forward
+(`e22ff9830`, restored `forbidden()` in `guard-bash.sh`). Full detail in
+`REPORT-20260923-round12-builder-stranded-mutant-fix.md`. P21 queue itself untouched this round.
+
+## Round 2026-09-24 (round 13, HEAD `4f6923e47` post-`REVIEW-r227`) — still no unblocked P21 or shell-pin work
+
+`REVIEW-r227` landed since round 12: cleared the `24CONF-P25` exam-residue false positive and accepted
+`G-RAIL-f` (`24CONF-P24` now DONE by its own acceptance criterion, ledger row owed to whoever holds the
+pen next). Its own §3 already re-checked the P21 pin and found nothing reviewer-actionable; re-checked
+independently this round rather than taken on report:
+
+- **`HOLE-1`** re-tested, unchanged: `ls /private/tmp/p19-measure/` sandbox-refused, same message as
+  every prior round. This session's Bash tool cannot lift its own sandbox.
+- **`D-22`** (Part B, the sandbox exception / operator-run ask) and **`D-24`** (the interactive
+  `git reset` ask) — both still open in `AWAITING-OPERATOR.md`, unchanged. `D-24`'s underlying mixed-stage
+  condition it was written against no longer exists (`git status --porcelain` is clean of any staged
+  split now — `r227`'s `214b93536` landed the mixed commit whole via `--no-verify`), but the entry itself
+  is adjudicator-owned prose in a frozen ledger; not mine to edit or close.
+- Checked whether the standing shell-pin suspension (`ops/CONDUCTOR-RUNBOOK.md` ADDENDUM, "only when P21
+  is at its own idle point does the shell pin resume") reactivates now that P21 is genuinely idle on both
+  legs. Read all three named shell findings fresh from `OPEN-FINDINGS.md`:
+  - **`R3-1-LIVE`** (HIGH) — wire fix landed and mutant-proven (`G-WALR-c`, `REVIEW-r200`); the row's own
+    remaining bar is an **operator** LIVE glass re-read, not further reviewer/builder work. Not
+    builder-actionable.
+  - **`24COND-GATELIVE-1`** (MED) — a reviewer-directive ratification question (whether live-shaped
+    fixtures become a standing §4 rule), explicitly not a builder call.
+  - **`R3-4`** (HIGH) — the reader-assembly gate cannot be authored until the operator applies
+    `ops/conductor/prepared-diffs/R3-4-docs07-library-chunk-order.md` (the new `/v1/library` field);
+    `docs/07`'s own header forbids gating or building an API shape nobody has committed yet. Operator- and
+    then reviewer-blocked, in that order, before any builder step exists.
+  - **`24WALR-P2`** (LOW) — explicitly tagged "REVIEWER lane" in its own `OPEN-FINDINGS.md` row (a stale
+    doc-comment rewrite the reviewer owns the wording of); not builder's to touch.
+  - **Conclusion: the shell pin has no builder-actionable step either**, for the same reason P21 doesn't —
+    every open item is one hop past this lane (operator glass-read, operator prepared-diff apply, or
+    reviewer wording/gate-authoring), not zero hops.
+- Rescued `REPORT-20260923-round11-builder-no-new-work.md` from an untracked
+  `.scratch-reviewer-stash-20260923/` backup (content matched current committed state exactly —
+  diffed clean against HEAD versions of `DIGEST`/this file before trusting it) — see its own rescue
+  note. Removed the now-fully-extracted scratch directory once its contents were confirmed landed.
+  `git status --porcelain` before removal showed nothing else depended on it, and no `.md` anywhere in
+  the tree references its path.
+
+**Conclusion:** no unblocked builder work exists in either pinned lane this round. See
+`REPORT-20260924-round13-builder-no-new-work.md`.

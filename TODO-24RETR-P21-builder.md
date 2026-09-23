@@ -131,3 +131,11 @@ branches in practice, so recommends widening it (reviewer/operator's call, unblo
 dependency) before spending the ~78-minute live-pipeline cost on the narrow version.
 
 No further P21-lane work is unblocked this round. See `REPORT-20260923-round-builder-no-work.md`.
+
+## Round 2026-09-23 (round 9, HEAD `9d5b06ab9` post-`REVIEW-r226`) — still no unblocked work
+
+`r226` closed `24RETR-P24` and landed the round's backlog (Part A of `D-22` — the widened `perturb()`
+generator — is done and accepted across `24RETR-P22`/`P23`/`P24`). `HOLE-1` re-tested, still sandbox-blocked
+(`ls /private/tmp/p19-measure/` refused, same message). `D-22` Part B still parked to the operator,
+unchanged. `ops/conductor/DECISIONS-LOG.md` is dirty but unstaged and adjudicator-only (`D-19`) — not this
+lane's to commit. See `REPORT-20260923-round9-builder-no-new-work.md`.

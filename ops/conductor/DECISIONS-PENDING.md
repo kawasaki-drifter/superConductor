@@ -5,7 +5,58 @@ Proposer never equals decider. Reserved-set items still get filed here; the adju
 
 ## OPEN
 
-(none open at this pass)
+### D-20 — `24EVAL-P2`: EV2 proves "committed," not "committed by someone other than the actor now grading it" — what does the sanctioned runner actually owe the P21 pin's evidentiary-independence claim?
+
+Prover pass 194 (`3555b2f17`, `AUDIT-FINDINGS-2026-09-23-24EVAL-P2.md`) measured live that
+`gates/eval-runner`'s EV2 (`24CONF-P21`'s fix, ACCEPTED r209) only checks byte-identity between the
+working tree and `git show HEAD:<input_set>` — it has no notion of *who* committed that content or
+*when* relative to the grading call. Its own accepted positive control
+(`TestGEV2_CommittedIdenticalRunsControl`) builds, commits, and grades an input set in one Go test
+function with no session boundary, and the CONTRACT calls that "clears the check." `docs/00-PRODUCT.md`
+§6 (IMMUTABLE, frozen, 2026-09-23 row), `docs/design/eval-runner.md`, and `CONTRACT.md` §3 all currently
+claim this "makes the `24CONF-P21` self-verification breach mechanically impossible" — measured false as
+implemented. I independently checked the premise of the finding's own second candidate fix: `git log
+--format='%an <%ae>' -10` at HEAD shows every recent commit, across every conductor role, authored as the
+same identity (`kawasaki-drifter <kendo.nagasaki.presents@gmail.com>`) — there is no per-role git identity
+today, so a "distinct committer" predicate would currently reject nothing and pass everything, i.e. it
+would be theatre, not a check.
+
+This is live on the pin: the P21 pin's own next steps (re-deriving/re-grading the `D-18` spot-check "via
+the runner, a different context"; the 120-control run; Phase 2) are relying on EV2 for exactly the
+guarantee it doesn't have. And `docs/00` §6's row is a frozen IMMUTABLE overclaim today, which is squarely
+reserved-set (constitution docs are operator-pen only).
+
+**Options:**
+1. **Land a minimum commit-age-gap predicate in EV2** (e.g. refuse grading if `git log -1 --format=%cI
+   HEAD -- <input_set>`'s timestamp is within some threshold of "now" — testable in the gate fixtures via
+   `GIT_AUTHOR_DATE`/`GIT_COMMITTER_DATE`, no real sleep needed) — a real, if modest, mechanical bar
+   (defeats "build, commit, grade" as one atomic script step) but NOT actor-independence: a single
+   scripted session that pauses past the threshold still defeats it, and choosing a threshold is itself
+   arbitrary. Keep pursuing "mechanically impossible" language only if this closes the gap for real, which
+   it does not by itself.
+2. **Narrow the claim, don't strengthen the mechanism.** Correct `docs/00` §6 (prepared-diff, operator
+   lands it), `docs/design/eval-runner.md`, and `CONTRACT.md` §3 (reviewer-owned, I can land this half
+   directly with this D-item as the recorded reason) to the true, weaker statement — "grades only a
+   test set that was committed in a prior, separately-observable act; does not itself verify the actor or
+   session that committed it differs from the one grading it" — and rely on the P21 pin's own existing
+   *procedural* rule (phase 4: "adversarial wrong-value set authored by a separate context") as the actual
+   safeguard, undocumented as a mechanical one. Cheapest, ships today, honest.
+3. **Both** — land option 1's gate-first predicate (real, bounded improvement, EV2 extension, reviewer
+   gates + builder implements) AND do option 2's wording correction everywhere (since even with the gap,
+   "mechanically impossible" stays false — a session can wait out any fixed threshold). Closes the
+   overclaim immediately; the mechanical improvement lands on its own schedule behind it.
+
+**Recommendation:** Option 3. The overclaim correction (2's second half) is cheap, honest, and shouldn't
+wait on the builder cycle for 1 — a frozen IMMUTABLE doc stating a measured-false guarantee is the more
+urgent defect of the two named in the finding. The commit-age-gap predicate is worth having (it raises the
+actual bar past "one atomic pass," which is the literal `24CONF-P21` shape) but should ship as what it is
+— a bounded mitigation, not a restored "mechanically impossible" claim — so its own CONTRACT language
+should describe the gap honestly rather than re-claiming actor-independence. If the operator judges a
+bounded-but-real mechanism isn't worth the build cycle given the existing procedural safeguard (separate
+fresh context per phase, already policy), option 2 alone is a legitimate, smaller ruling — that trade is
+the actual open question here, which is why this is filed rather than decided.
+
+**Proposer:** reviewer, 2026-09-23
 
 (D-19 ruled 2026-09-23 — option 2 adopted, the proposer's own tentative recommendation, independently
 re-weighed rather than defaulted to: `ops/conductor/decisions-log.md` becomes adjudicator-write-only in

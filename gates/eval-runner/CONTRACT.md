@@ -94,10 +94,27 @@ For the resolved entry's `input_set` path: the runner compares the **working-tre
 path is untracked, the path is tracked but absent from HEAD (added-but-uncommitted), or the working-tree file
 is missing while HEAD has it (deleted-but-uncommitted) — is `REFUSED uncommitted-input-set <input_set>`,
 **before EV3's model checks and before the script runs.** A byte-identical, fully-committed working tree at
-that path clears this check. **This is the property that makes `24CONF-P21`'s shape mechanically impossible**:
-a context that just wrote or edited the input set cannot also grade it, because grading requires that exact
-content to already be at HEAD, which requires a commit — a separate act, observable in `git log`, that this
-context alone cannot silently skip.
+that path clears this check. **This bars `24CONF-P21`'s literal shape — building and grading a test set in
+the SAME uncommitted pass**: a context that just wrote or edited the input set cannot also grade it in that
+same pass, because grading requires that exact content to already be at HEAD, which requires an intervening
+`git commit` — a separate act, observable in `git log`.
+
+**Corrected 2026-09-23 (D-20, `24EVAL-P2`, prover pass 194 — supersedes this section's original
+"mechanically impossible" language).** EV2 proves the input set is committed at HEAD; it does **not** prove
+the committing actor or session differs from the one now invoking the runner to grade it. Measured live:
+this CONTRACT's own accepted positive control, `TestGEV2_CommittedIdenticalRunsControl`
+(`g_ev2_committed_test.go`), commits the input set and grades it inside one uninterrupted Go test function —
+no session boundary, no elapsed time beyond milliseconds — and is treated as the canonical "clears the
+check" example. Separately, every commit in this repository today (`git log --format='%an <%ae>'`) carries
+the same git identity across every conductor role, so a naive committer-identity predicate would currently
+reject nothing. The true property EV2 establishes: **grading requires a prior, separately-observable
+commit; a context cannot grade uncommitted work of its own construction.** It does NOT establish actor or
+session independence between construction and grading — that guarantee, where it holds today, is
+procedural (a separate fresh context per P21 pin phase, `ops/conductor/ADDENDUM.md` §4), not mechanical. A
+bounded mechanical improvement (e.g. a minimum commit-age gap between the input set's commit timestamp and
+the grading invocation) is a legitimate, separate follow-on unit; even if built, it would not license
+"mechanically impossible" language, since a single session can wait out any fixed threshold — it would
+raise the bar past one atomic pass, nothing stronger.
 
 ## §4 EV3 — resident and lineage-clean models only
 

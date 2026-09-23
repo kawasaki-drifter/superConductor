@@ -21,10 +21,18 @@ or could run an excluded model), it calls ONE gated command that enforces every 
   runner runs no arbitrary code — only a registered, reviewed eval script. GATE: unregistered id refused.
 - **EV2 — GRADE ONLY A COMMITTED TEST SET (the `24CONF-P21` fix).** The runner refuses to grade against an
   input set that differs from its committed (HEAD) version — a working-tree-modified or untracked test set
-  is REFUSED. So a context cannot build a test set and grade it in the same uncommitted pass; construction
-  must be committed (by one context) before grading (by the runner, in another) can touch it. GATE: a
-  modified/untracked input set is refused; the committed one runs. THIS is the property that makes the
-  breach mechanically impossible, not merely forbidden by prompt.
+  is REFUSED. So a context cannot build a test set and grade it in the SAME UNCOMMITTED pass; an
+  intervening `git commit` — a separate, `git log`-observable act — is required before grading can touch
+  it. GATE: a modified/untracked input set is refused; the committed one runs. **Corrected 2026-09-23
+  (D-20, `24EVAL-P2`, prover pass 194):** this bars the *uncommitted* single-pass shape `24CONF-P21` found.
+  It does **not** prove the committing actor or session differs from the one now grading — measured live:
+  the accepted positive control (`TestGEV2_CommittedIdenticalRunsControl`) commits and grades inside one
+  uninterrupted test function, and every commit in this repo today shares one git identity, so a naive
+  committer-identity check would currently reject nothing. "Mechanically impossible" is retired language;
+  actor/session independence is enforced procedurally today (a separate context per phase, ADDENDUM §4),
+  not by EV2 itself. A bounded mechanical improvement (a minimum commit-age gap) is a separate, optional,
+  honestly-scoped follow-on unit — it would not restore "mechanically impossible" either, since a session
+  can wait out any fixed threshold.
 - **EV3 — RESIDENT + LINEAGE-CLEAN models only.** Every model the eval will call is checked resident
   (`ollama list`) AND clean (`scripts/lineage.sh` against the roster). An excluded-lineage model (olmo,
   qwen, …) or a non-resident one is REFUSED — the runner never pulls. GATE: an excluded/absent model tag

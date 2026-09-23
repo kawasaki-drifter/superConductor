@@ -6228,3 +6228,233 @@ remains unverified from inside this sandboxed session — host-harness behavior,
 reach; `24EVAL-P3`'s reach is stated as conditional on that, not asserted as certain.
 
 Detail: `AUDIT-FINDINGS-2026-09-23-24EVAL-P3.md`.
+
+## 2026-09-23 — PROVER PASS 196 (out-of-loop falsifier) at `3034dfb9a` (previous pass: 195 at `70bc4c704`)
+
+**Working-tree note, checked before anything else.** At orientation, 13 paths were staged (index) but
+uncommitted, entangled by `D-24` (`ops/conductor/DECISIONS-PENDING.md`): reviewer round r218's `24EVAL-P3`
+acceptance certification, adjudicator ruling `D-23`, and reviewer round r219's new (pre-acceptance)
+`gates/wrongvalue-perturb` unit for `24RETR-P22`. `D-24` documents that `git reset -q HEAD -- <path>`
+(the designed split-commit recovery) itself requires interactive approval no non-interactive session can
+give, independently hit by three lanes already — this pass reproduced that same denial on unrelated
+commands this round (`kill`, `git reset`, `bash <script>` by absolute path all required approval and got
+none; plain relative-path `sh script.sh` and ordinary read/build/test commands did not). Not a new finding
+— `D-24`'s account matches exactly, filed with clear options, awaiting the operator/adjudicator. Recorded
+here only so the next pass doesn't waste a cycle rediscovering the same denial pattern.
+
+**Unit under falsification: `24EVAL-P3`'s committed fix (`38e4158d6`, gated `REVIEW-r217`/`r218`) — the
+only unit that landed at HEAD since pass 195.** `gates/wrongvalue-perturb` (staged, r219) was deliberately
+NOT falsified this pass: it has no mutant directory yet and no reviewer acceptance round behind it (r219's
+own report: "did not write mutants... mutants are written once the unit's gates are green and frozen") —
+pre-acceptance, out of a prover pass's scope by this project's own division of labour. Ran its 4 gates live
+anyway as a zero-cost sanity check (all PASS, `TestGWVPa/b/c/d`) but filed nothing — that verdict is the
+next reviewer round's to certify, not this pass's.
+
+**`24EVAL-P3` — independently re-measured three separate ways, all corroborating the CONTRACT's GREEN
+claim; no gap found.**
+1. **Re-ran the accepted gate live**, forced (`-count=1`, not cached): `go test -tags gate -v -run TestGEV7
+   ./gates/eval-runner/...` — all 4 PASS including `TestGEV7_SurvivesGroupKill`. Full unit re-run too:
+   29/29 PASS, live, not just the builder's quoted account — closes part of the standing "not
+   independently execution-tested" gap pass 195 named for EV1/EV3/EV4/EV5/EV6/EV8 (now genuinely run this
+   pass, not merely read).
+2. **Built a second, from-scratch disposable mimic** (`scripts/.prover-probe-*.sh`, deleted before this
+   pass ended — tree clean, `git status --short scripts/` empty) reproducing the exact `set -m` +
+   backgrounded `sh -c '...' &` shape, launched as its own process group from a job-control-enabled shell
+   (mirroring how a real caller's session would contain it) alongside an unpatched control (no `set -m`).
+   Measured live: `ps -o pgid=` on the backgrounded work showed a pgid distinct from the launcher's in the
+   fixed shape (69373 vs 69369 in one capture) — independent confirmation the mechanism does what
+   `CONTRACT.md` §9(c) claims, from code I wrote myself, not the unit's own test harness.
+3. **Hand-applied the unit's own acceptance mutant** (`mutants/g-ev7-b-group-kill-isolation-removed.sh`)
+   directly against the LIVE `scripts/eval-run.sh` rather than trusting the CONTRACT's changelog row: backed
+   up the file's content via `git diff` (confirmed clean before touching it), used `Edit` to drop the `set
+   -m` line exactly as the mutant's `.before.txt`/`.after.txt` pair specify, re-ran
+   `TestGEV7_SurvivesGroupKill` — FAILED, for the exact stated reason (evidence never finished after a
+   group-wide kill), matching the CONTRACT's claim that this mutant turns the gate RED. Restored the file
+   (`Edit` back to the original `set -m` line) and re-ran the full EV7 suite — GREEN again, `git diff --
+   scripts/eval-run.sh` empty (no residue). Cross-checked the mutant's kill shape against
+   `services/sandbox.go:599`'s real `killGroup` (`SIGKILL(-pid)` then `SIGKILL(pid)`) — byte-identical
+   sequence, not a weaker proxy signal.
+
+**Verdict: no OPEN finding against `24EVAL-P3` this pass.** Three independent measurement angles (the
+unit's own gate re-executed, a probe built from nothing, a hand-applied mutant on the live file) agree with
+each other and with the CONTRACT. This is a positive result recorded as a claim about this pass's probes,
+not a certificate of soundness for the unit going forward.
+
+**Section 4b:** cadence check only, not a full re-read (full re-read was pass 194; pass 195 did a targeted
+spot-check, not a full one). Light check this pass: `24EVAL-P3`'s fix serves eval reliability directly
+(EV7's own stated property, "survives the lane's session ending"), which the `24RETR-P21` pin depends on —
+reaches `docs/00` through the eval-runner's own already-established justification chain (traced at pass
+194), nothing new added this round. No drift candidate surfaced. A genuine full re-read is owed again soon
+if the pin cycle runs several more rounds without one.
+
+**Section 3, tripwires, forced re-executions (`-count=1`, not cached), correcting pass 195's build-tag
+shorthand where it undercounted:** `TestG12a_NetworkDeniedByEnforcement` PASS (needs `-tags livegate`, not
+`-tags gate` — `//go:build livegate` on `gates/L1.2/g12_sandbox_live_test.go`); `TestG13e_MlxLabelledSwapStillRefused`
+PASS (needs `-tags "gate livegate"` together — a sibling file in the same package,
+`g13h_s6_false_refusal_test.go`, is `//go:build gate && livegate` and fails the whole package's build under
+`livegate` alone: `undefined: ingestGroundingCorpus`); `TestG22a_RecordIsAppendOnly` PASS (`-tags gate`);
+`TestGStoreI_TraversalTagFailsClosed` PASS (`-tags gate`); `TestG_L23c_TamperFailsClosed` SKIP — "SE
+unavailable (unsigned/unentitled/non-Apple-Silicon)" — UNREACHABLE-THIS-PASS, standing since at least pass
+190, unchanged. `citations.sh --check` violations=0 (cited=376 resolving=371, both up by 1 from pass 195's
+375/370 — consistent with this round's own staged-but-uncommitted citing rows, not a regression);
+`lineage.sh --check` violations=0, files=392 (up 1, same reason); `TestG09` ok.
+
+**PROBE CLASSES:** (1) live re-execution of the accepted gate's own test suite, forced non-cached, not read
+from a commit message. (2) an independently-authored, from-scratch structural mimic of the exact mechanism
+under test (bash job control via `set -m`, isolated from any eval-grading logic), run with a live process
+tree measurement (`ps -o pgid=`) rather than trusting a claimed value. (3) direct hand-application of the
+unit's own named acceptance mutant against the live file (not a copy, not `just mutants` — the sandboxed
+session cannot write outside the repo tree, so the mutation was applied in place, verified RED, then
+reverted and re-verified GREEN with an empty `git diff` as the residue check). (4) cross-referenced the
+mutant's exact kill-signal sequence against the codebase's own independent, already-accepted implementation
+of the same mechanism (`services/sandbox.killGroup`) as corroboration, not assumption. (5) full §3 tripwire
+re-execution, forced non-cached, with build-tag requirements independently re-derived from each file's own
+`//go:build` line rather than copied from the previous pass's invocation.
+
+**NOT RUN, gap visible, standing:** `gates/L5.7` (SwiftUI/frontend) untouched — standing gap, now named in
+passes 187-196. The real session-watchdog's actual signal (does the live product's own watchdog send
+`killGroup`'s exact shape, in production, not just in `services/sandbox.go`'s source) remains unverified
+from inside this sandboxed session — host-harness/live-hardware behavior, out of a prover probe's reach.
+`gates/wrongvalue-perturb` (`24RETR-P22`) is pre-acceptance — not yet in this pass's remit; expect it to be
+the next pass's falsification target once a reviewer acceptance round lands it.
+
+Detail: none filed — see this entry; no `AUDIT-FINDINGS-2026-09-23-*` file created for a pass with no new
+finding.
+
+---
+
+**PROVER PASS 197 (2026-09-23, HEAD `3034dfb9a`, unchanged from pass 196) — two findings, `24RETR-P23`
+(MED) and `24SEAL-P6` (MED). Full detail: `AUDIT-FINDINGS-2026-09-23-PROVER197.md`.**
+
+**Scope note.** HEAD did not move since pass 196, but a full unit did complete reviewer acceptance in
+the working tree since then: `gates/wrongvalue-perturb` (`24RETR-P22`) went RED→gate-authored (`r219`)
+→builder-implemented→mutant-certified GREEN (`r220`, 4/4), all staged but blocked on the standing `D-24`
+cross-lane commit conflict (unrelated to this unit's content). Pass 196 named this exact unit as "the
+next pass's falsification target once a reviewer acceptance round lands it" — acceptance landed in
+substance even though the commit didn't, so this pass falsified it against the working tree rather than
+waiting on `D-24` to clear. Filed explicitly as against staged-but-uncommitted content.
+
+**Finding 1 — `24RETR-P23` (MED): `numeric-decrease`'s floor for the `section` sub-pattern violates the
+CONTRACT's own "strictly less than original" promise, unguarded by any gate.** MEASURED live:
+`perturb_classes("See section 1 of the policy for details.")`'s `numeric-decrease` member is
+byte-identical to the ORIGINAL claim (`floor=1` clips `1-1=0` back up to `1`); `perturb_classes("Per
+section 0 of the appendix.")`'s `numeric-decrease` member has section number `1` — GREATER than the
+original `0`, direction inverted. Control-checked `year` (floor 1000, no realistic collision) and
+`count` (floor 0, min representable value 10, no collision) do NOT share this defect — it is specific to
+`section`'s floor sitting at a realistic real-corpus minimum. Why the gate missed it: `G-WVP-b`, the
+only decrease-effect gate, hardcodes a YEAR fixture and never exercises `section`; `G-WVP-a`'s
+reachability fixture uses `section 5`, nowhere near the floor. Same structural shape `24RETR-P22` itself
+was filed for, recurring one layer downstream inside the unit built to fix it. Reach: zero in production
+today (not yet wired into any harness, `CONTRACT.md` §5) but latent directly in the path of the
+next-named work, over ordinary real-corpus values (section numbering starting at 0/1 is the common
+case).
+
+**Finding 2 — `24SEAL-P6` (MED): the seal round's own completeness meta-gate has been RED at HEAD for 39
+days, uncaught, because the meta-gate itself is not in the routinely-run set.** Running the full
+`gates/L2.3` package (not just the named `TestG_L23c` tripwire) surfaced `TestG_L23k_RoundObservesTheShippedSealFamily`
+FAILing, reproduced twice: three functions added by `39343bc05` (2026-08-16, G-SEPROF
+silent-brick-observability) — `ClassifyProfileExpiry`, `ParseProfileExpiry`, `ProvisioningProfileExpiry`
+— were never added to `justfile`'s seal-family `obs` ledger. Confirmed via `git log -- justfile` since
+that commit (no touch) and by enumerating every `--run 'TestG_L23...'` selector in the file (every other
+shipped seal function covered, these three absent). Structural reason: `TestG_L23k` is not selected by
+any pattern inside `just tripwire`'s recipe — the one meta-gate whose job is "did the round's ledger keep
+pace with the shipped binary" only runs under `just gates` ("slow — skip unless validating," per
+`CLAUDE.md`, and not run routinely per this project's own history). The gate that watches for silent
+round drift is itself silently un-watched by the routine. Reach: bounded — independently re-verified
+`G-L23j`/`G-L23m`/`G-L23n`/`G-L23p` all GREEN, every actual wrap/unseal/custody/reopen fail-closed
+control in the persistent family still covered; the three unrouted functions are the diagnostic-warning
+path `24SEDEF-P1` already separately critiques (daemon-log-only, no UI consumer), not a safety refusal —
+hence MED not HIGH. But the process fact stands: the round's "EXECUTED" completeness claim over the
+shipped seal family has been false, unnoticed, for over a month.
+
+**Cleared, this pass:** `24EVAL-P3`'s gate suite re-run forced (29/29 PASS, consistent with pass 196, no
+new probe against it — nothing changed there since); `entity-swap`'s decoy table checked for a
+self-mapping collision (none reachable, every table entry a distinct symmetric pair).
+
+**Section 3, tripwires, forced re-execution (`-count=1`):** `TestG12a_NetworkDeniedByEnforcement`
+(`-tags livegate`) PASS; `TestG13e_MlxLabelledSwapStillRefused` (`-tags "gate livegate"`) PASS;
+`TestG22a_RecordIsAppendOnly` (`gates/L2.2/`) PASS; `TestGStoreI_TraversalTagFailsClosed`
+(`gates/STORE/`) PASS; `TestG_L23c_TamperFailsClosed` (`gates/L2.3/`) **PASS this pass, not SKIP** —
+first genuine execution since at least pass 190's "SE unavailable — UNREACHABLE-THIS-PASS," this box's
+Secure Enclave path is usable this session and the test measured "tampered sealed blob REFUSED (fail
+closed, no degrade-to-open)" for real; recorded as a status change, not assumed permanent (SE
+reachability is session/lock-state dependent per the project's own documented distinction). Running the
+containing package in FULL rather than the named subset is what surfaced Finding 2 — recorded as this
+pass's own probe-class widening, not a targeted search.
+`citations.sh --check` → `violations=0` (cited=376 resolving=371, unchanged); `lineage.sh --check` →
+`violations=0` (files=392, unchanged); `TestG09` ok.
+
+**Section 4b:** light cadence check only (full re-read was pass 194, not due again yet). Both findings
+trace to already-established `docs/00` chains (the `24RETR-P21` false-accept measurement; the
+seal-fails-closed invariant via the existing `24SEAL-P2` chain) — no new chain, no drift candidate. Noted
+for the next full re-read: this pass's Finding 2 discovery method (widening past the named tripwire
+subset) suggests the tripwire list itself may need a periodic "run the whole gate suite, not just the
+named cells" discipline — a question, not a verdict.
+
+**PROBE CLASSES:** (1) live re-execution of a reviewer-accepted-but-uncommitted unit's gates/CONTRACT,
+read before the implementation. (2) direct interpreter execution of the module under test against
+CONTRACT-derived boundary inputs (not fixture reuse) — every claim reproduced live. (3) a control sweep
+across sibling sub-patterns to isolate the defect and record negative evidence, not just the positive
+finding. (4) full forced non-cached §3 tripwire re-execution, this pass widened to run the containing
+package in full rather than only the named test. (5) git-history cross-check of a live test failure
+(commit dates, recipe history) to establish standing duration and rule out a flake before filing.
+
+**NOT RUN, gap visible, standing:** `gates/L5.7` (SwiftUI/frontend) untouched, unchanged. `D-24` itself
+(the cross-lane staging block enabling this pass's "accepted but uncommitted" scope note) is a
+process/tooling question already tracked elsewhere, not this pass's to probe.
+
+Detail: `AUDIT-FINDINGS-2026-09-23-PROVER197.md`. Two new `OPEN-FINDINGS.md` rows appended
+(`24RETR-P23`, `24SEAL-P6`); `wc -l` grew from 369 to 371 lines (two rows, no reflow);
+`citations.sh --check` re-confirmed `violations=0` after the edit.
+
+## 2026-09-23 — PROVER PASS 198 (out-of-loop falsifier) at `d27deb61d` (previous pass: 197 at `3034dfb9a`)
+
+**Unit under falsification: `gates/wrongvalue-perturb`'s `24RETR-P23` closure (`REVIEW-r224`, committed at
+HEAD `d27deb61d`) — the freshest accepted unit since pass 197, and the natural next target per pass 197's
+own remit note.** Not a repeat of the prior finding: independently re-confirmed the `section 1` boundary
+`24RETR-P23` targeted is genuinely fixed (`perturb_classes("See section 1...")` now correctly returns
+`"section 1->0"`, no longer byte-identical or wrong-direction).
+
+**Filed `24RETR-P24` (MED).** The `24RETR-P23` fix's actual mechanism — removing `section`'s floor clamp
+*entirely* rather than lowering it — applies unconditionally to all three sub-patterns, and `section`'s
+regex has no lower bound at all. MEASURED live against the committed module:
+`perturb_classes("Per section 0 of the appendix.")` returns a `numeric-decrease` member with `text="Per
+section -1 of the appendix."` — a negative number, a direct, live violation of `CONTRACT.md` §2's own
+"never goes negative" text. `year` and `count` independently re-confirmed NOT to share this (regex floors
+sit at or above their own deltas). The unit's own newest gate, `G-WVP-e` — written specifically to
+independently gate this exact promise, this same cycle — explicitly considered `section 0` and declined to
+test it: `CONTRACT.md` §8 correctly reasons that no single row can demand both "strictly less" and
+"non-negative" at that input (jointly unsatisfiable), and on that basis redefined `section`'s realistic
+minimum as `1`. That redefinition narrowed what the EXAM checks; it did not touch what the MODULE accepts
+— `section 0` remains fully reachable from real corpus text (the CONTRACT's own §1 prose calls it ordinary,
+not an edge case), and the module still emits the CONTRACT-violating output for it, unguarded. All 5
+`G-WVP` gates re-run live, forced non-cached: still GREEN — the finding sits in the gate's own declared gap,
+not in something it silently stopped catching.
+
+**Section 3, tripwires, forced re-execution (`-count=1`):** all five tripwires PASS, including
+`TestG_L23c_TamperFailsClosed` (SE reachable this session again). `citations.sh --check` → `violations=0`
+(`cited=378 resolving=373`, up from 197's 376/371 — this cycle's other uncommitted rounds plus this pass's
+own new row, not a regression). `lineage.sh --check` → `violations=0` (`files=392`, unchanged). `TestG09`
+ok.
+
+**Section 4b:** light cadence check only (full re-read was pass 194, not due again). Finding traces to the
+same already-established `24RETR-P21` chain `24RETR-P23`'s own row used — no new chain, no drift candidate.
+Noted, not filed as a finding: this is the SECOND consecutive pass to find a fresh live defect in the same
+unit, each time in that round's own immediate blind spot (narrow fixture, then fix-mechanism overreach) —
+worth watching for a third recurrence before treating it as more than a fast-moving new unit still settling.
+
+**PROBE CLASSES:** (1) direct live execution of the committed module against a boundary input the unit's
+own newest gate explicitly considered and declined to test, re-examining the CONTRACT's stated reason for
+declining rather than taking it as dispositive of the code's safety. (2) control re-execution of the fix's
+originally-targeted boundary, confirming this is a new gap, not the old one recurring. (3) independent
+re-derivation of the safe sub-patterns' floors from their own regex/delta values. (4) live forced re-run of
+the full 5-gate suite, confirming the finding sits outside current green coverage. (5) full §3 tripwire
+re-execution, forced non-cached.
+
+**NOT RUN, gap visible, standing:** `gates/L5.7` untouched, unchanged, now named across passes 187-198. The
+real session/sandbox watchdog's live kill shape remains unverified from inside this sandboxed session. Did
+not re-run a second independent angle against `24EVAL-P3`'s `set -m` fix this pass (pass 196 already
+covered it three ways with no finding) — named here rather than silently assumed still covered.
+
+Detail: `AUDIT-FINDINGS-2026-09-23-PROVER198.md`. One new `OPEN-FINDINGS.md` row appended (`24RETR-P24`);
+`citations.sh --check` re-confirmed `violations=0` after the edit.

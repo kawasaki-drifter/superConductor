@@ -1,0 +1,3 @@
+2> /dev/null
+
+# MUTANT g-ev7-b-group-kill-isolation-removed: set -m dropped, backgrounded job inherits this shell's process group

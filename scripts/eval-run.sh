@@ -378,9 +378,19 @@ START: $(date -u +%Y-%m-%dT%H:%M:%SZ)"
 # are redirected away from whatever this process inherited (the outer `> /dev/null 2>&1 < /dev/null`,
 # not just the inner `>> "$out"`) so it holds no copy of a pipe a caller may be waiting on EOF from.
 # Killing THIS process (the one `sh scripts/eval-run.sh` itself is) cannot reach that separate PID.
+#
+# CONTRACT.md §9(c) (24EVAL-P3): a single-PID kill isn't the only shape -- a real watchdog can SIGKILL
+# the whole process group `sh scripts/eval-run.sh` heads. No `setsid`(1) binary ships on this box (macOS,
+# not util-linux) and `disown` needs an interactive-shell job table this script doesn't have, so the
+# mechanism here is `set -m`: enabling job control makes THIS shell give the backgrounded job its OWN,
+# freshly-allocated process group (pgid = the job's own leader pid) instead of inheriting this shell's
+# group -- the same effect `setsid` would have, built from a POSIX shell primitive rather than a binary
+# this box doesn't have. Turned on only for this one backgrounding, not the whole script.
 
 ollama_host=${OLLAMA_HOST:-127.0.0.1:11434}
 mkdir -p "$(dirname "${out_abs}")" 2> /dev/null
+
+set -m
 
 sh -c '
 out="$1"; script="$2"; header="$3"; ollama_host="$4"

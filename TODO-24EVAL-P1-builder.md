@@ -48,3 +48,44 @@ CLI/exit-code/header contract, without touching `gates/`.
 - `ollama show`'s digest format is fixture-only per CONTRACT §8 ("a fixture concern; the real mechanism
   is the builder's"); I reused `ollama list`'s second column (ID/short-digest) for both residency and
   the `digest=` field rather than a second `ollama show` call per tag — same data, one process spawn.
+
+## Round 2026-09-23 — land CONTRACT §9(c), the group-kill fix (`24EVAL-P3`, prover pass 195, `REVIEW-r217`)
+
+`REVIEW-r217` gated a real gap: `TestGEV7_SurvivesGroupKill` measured RED against the shipped runner —
+the original EV7 detach (plain `sh -c '...' &`) leaves the eval in the SAME process group as the
+starting `scripts/eval-run.sh`, so a whole-group `SIGKILL(-pid)` (this codebase's own
+`services/sandbox.killGroup` shape) takes the eval down with it. CONTRACT §9(c) names `setsid`,
+`disown`, or a double-fork as acceptable mechanisms; none is a clean fit on this box: no `setsid`(1)
+binary ships on macOS (util-linux only), and `disown` needs an interactive job table a script shell
+doesn't have. Used a fourth, CONTRACT-compatible mechanism instead: `set -m` (job control) immediately
+before the existing backgrounding line. Under job control, bash gives a newly-backgrounded job its own,
+freshly-allocated process group (pgid = the job's own leader pid) rather than inheriting the caller's —
+the same effect `setsid` produces, built from a POSIX shell primitive already on this box. Scoped to
+just that one backgrounding (not turned on for the whole script).
+
+**This was NOT gated on `D-23`** (open, `ops/conductor/DECISIONS-PENDING.md`) — `D-23` only asks
+whether the `docs/00` prose correction should land now and how the fix should be *sequenced against
+other spend*; `CONTRACT.md` §9(c)'s own change-log row says so directly ("Landing it is follow-on
+builder-lane work, not gated on this correction; see D-23"). No other builder-lane work competed this
+round (`TODO-24RETR-P21-builder.md`'s only open item, HOLE-1, is parked on the operator; `24RETR-P22`'s
+`perturb()` widening is reviewer lane, `D-22` Part A), so there was no actual sequencing question to
+wait on — I built the only available item.
+
+Verified: `go test -tags gate -count=1 -v -run TestGEV7 ./gates/eval-runner/...` — all four PASS,
+including the new `TestGEV7_SurvivesGroupKill`. Full unit (`./gates/eval-runner/...`) — 29/29 PASS.
+`go build ./...`, `citations.sh --check` (violations=0), `lineage.sh --check` (violations=0), `TestG09`
+all clean.
+
+**Not done, and not mine to do:** `docs/design/eval-runner.md`'s EV7 bullet still reads "as shipped,
+this is true only for a kill of the single starting PID... it stays red until the builder lands one of
+CONTRACT.md §9's own named mechanisms" (lines 53-62) — now stale, since the mechanism has landed and
+§9(c) should green. Left untouched: that prose correction is the same reviewer-owned act as the
+original 2026-09-23 correction (`REVIEW-r217` point 4, "not a constitution doc — reviewer may edit
+it") — a builder editing the reviewer's own narrative of what's proven would blur who is asserting the
+claim. Flagged for the next reviewer round to re-verify `TestGEV7_SurvivesGroupKill` green and update
+the doc + `CONTRACT.md` §11's change-log accordingly (not mine to touch either — `gates/**`).
+
+**Also not done:** no mutant pass on this fix. `gates/eval-runner`'s own §9(c) test already measures
+the real gap directly (RED before, GREEN after) — the acceptance mutant pass (confirming the gate
+catches a *regression* of this fix) is reviewer-lane work at acceptance, same reasoning `REVIEW-r217`
+gave for not running it while the gate was still honestly red.

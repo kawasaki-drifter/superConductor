@@ -52,11 +52,14 @@ def _numeric_members(claim):
     inc_value = value + delta
     dec_value = value - delta
     inc_text = claim[:start] + str(inc_value) + claim[end:]
-    dec_text = claim[:start] + str(dec_value) + claim[end:]
-    return [
+    members = [
         {'class': 'numeric-increase', 'text': inc_text, 'tag': f'{kind} {value}->{inc_value}'},
-        {'class': 'numeric-decrease', 'text': dec_text, 'tag': f'{kind} {value}->{dec_value}'},
     ]
+    if dec_value >= 0:
+        dec_text = claim[:start] + str(dec_value) + claim[end:]
+        members.append(
+            {'class': 'numeric-decrease', 'text': dec_text, 'tag': f'{kind} {value}->{dec_value}'})
+    return members
 
 
 def _find_entity_target(claim):

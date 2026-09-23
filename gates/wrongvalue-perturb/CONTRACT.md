@@ -165,6 +165,32 @@ signed number so a negative "decrease" passes — rejected: it would make the ga
 requirement from §2 itself — rejected: relaxing a promise to fit an untested edge case is the wrong
 direction when the tested edge (`section-at-floor-1`) is satisfiable without relaxing anything).
 
+## §9 G-WVP-f — ABSENCE, NUMERIC-DECREASE WHEN THE DECREASE WOULD GO NEGATIVE
+
+Added 2026-09-23 (`24RETR-P24`, prover pass 198) — recorded reason below (§7). §8's `section-at-floor-0`
+exclusion correctly found that no row can demand BOTH "strictly less than the original" AND "never goes
+negative" at that input — but that conclusion is about what the EXAM can check, not about what the module
+may output. This gate closes that gap under a third, satisfiable property: at any input where a
+sub-pattern's decrease would go negative, the `numeric-decrease` member must be **OMITTED** from
+`perturb_classes()`'s returned list entirely — not present with a negative value, not present clamped to
+a floor that makes it byte-identical to the original (which G-WVP-e's own boundary check would separately
+reject at any input it does cover). This mirrors the pattern `_entity_members` already uses for
+`entity-swap` (§0: "a claim with no recognizable entity token yields no `entity-swap` member" — omission
+for an inapplicable class is already this CONTRACT's own established idiom, not a new concept).
+
+For `section` at matched value `0` (`"Per section 0 of the appendix."`): `perturb_classes()` must still
+return a `numeric-increase` member (unaffected), and must NOT return a `numeric-decrease` member at all.
+
+For `section` at matched value `5` (`"See section 5 of the policy for details."`, CONTROL): the
+`numeric-decrease` member must be PRESENT, strictly less than the original, and non-negative — pinning
+that this gate does not degrade into "omit `numeric-decrease` unconditionally," which would trivially
+pass an implementation that never emits the class at all.
+
+**This gate is RED at HEAD for the honest reason.** `perturb.py`'s `_numeric_members` has no code path
+that omits the decrease member for any sub-pattern at any input — new exam surface for the builder to
+green, not a re-litigation of §8/`G-WVP-e`, which stays exactly as accepted (its own `section-at-floor-0`
+exclusion is correct on its own terms and is not reopened by this section).
+
 ## §7 change-log
 
 | date | change | reason |
@@ -173,3 +199,4 @@ direction when the tested edge (`section-at-floor-1`) is satisfiable without rel
 | 2026-09-23 | acceptance mutant pass, 4/4 | `eval/wrongvalue_perturb/perturb.py` landed (builder lane) and all four gates went GREEN. Reviewer lane: one real-bug mutant per gate (`gates/wrongvalue-perturb/mutants/g-wvp-{a,b,c,d}-*`) — drop the entity-swap union member (`G-WVP-a`), reuse the increase branch's arithmetic for the decrease member (`G-WVP-b`), let the entity-swap also drift an unrelated year (`G-WVP-c`), stamp `time.time()` into the tag field (`G-WVP-d`, the exact antipattern CONTRACT §4 names). Each verified GREEN-before/RED-after by hand (`git diff`-confirmed apply, `go test -tags gate -v`, `git diff`-confirmed clean restore) — not via `scripts/mutants.sh --apply-all`, which false-positived SELF-MUTATION and failed its own tree-restore check on this unit, because the unit's own CONTRACT/tests are themselves still uncommitted against HEAD (the standing `D-24` backlog), so `git diff HEAD` includes the whole unit as "changed" independent of any mutation. Recorded as a fresh observation, not silently routed around — see `REVIEW-r220`. |
 | 2026-09-23 | added §8 / `G-WVP-e` | `24RETR-P23` (prover pass 197, OPEN, MED): the acceptance mutant pass could not have caught this — its four mutants each target a *labelled* defect the CONTRACT already named, none targets an *existing* implementation's untested boundary. `G-WVP-b`'s single year-fixture check does not generalize the "strictly LESS" property to `section`/`count`; `section`'s floor(1) collides with realistic minimum input (sections routinely start at 0 or 1), producing a `numeric-decrease` member byte-identical to the true claim, or numerically GREATER while still labelled "decrease". This is the legitimate exception to "gates are frozen once code exists" (docs/03 §4): the gate did not change, a genuine coverage hole the acceptance pass exposed is being closed. `G-WVP-e` is RED at HEAD for the honest reason (the underlying `perturb.py` defect is real and unfixed) — this is new exam surface for the builder to green, not a re-litigation of the existing four gates, which stay exactly as accepted. |
 | 2026-09-23 | builder fix + reviewer follow-up on `G-WVP-e` | Builder (`REPORT-24RETR-P23-builder-section-floor.md`) removed `section`'s floor clamp entirely (unconditional subtraction, all three sub-patterns), fixing `section-at-floor-1` but leaving `section-at-floor-0` RED for an argued reason: the fix's mathematically-correct `-1` result satisfies "strictly less" but the gate's own extraction helper (`sectionOrGenericNumber`) could not parse a negative number, and separately `-1` violates §2's own "never goes negative" text — the row demanded two jointly-unsatisfiable properties at that one input. Reviewer this round: (1) confirmed live that `perturb.py`'s `-1` is mathematically correct but unrepresentable as a plausible "wrong value" without going negative; (2) rejected sign-parsing the extractor (would certify a §2-violating output as passing); (3) dropped the `section-at-floor-0` row per option 3 above, redefining `section`'s realistic minimum as `1`; (4) added an explicit non-negative check to `G-WVP-e` itself so §2's "never goes negative" promise is now independently gated, not merely assumed; (5) repaired `mutants/g-wvp-b-*`'s anchor (`dec_value = max(floor, value - delta)` no longer exists post-fix; re-anchored on the current unconditional line, same mutation intent) and re-verified it GREEN-before/RED-after by hand; (6) authored and hand-verified `mutants/g-wvp-e-section-floor-reintroduced` (reintroduces the exact historical defect). All 5 gates GREEN, all 5 mutants RED-verified by hand (the `scripts/mutants.sh --apply-all` staged-tree false-positive from the prior round still applies — see r220's note above, unchanged cause). Full reasoning: `REVIEW-r224.md`. |
+| 2026-09-23 | added §9 / `G-WVP-f` | `24RETR-P24` (prover pass 198, OPEN, MED): falsified the very fix that closed `24RETR-P23` — `perturb_classes("Per section 0 of the appendix.")` measured live returning a `numeric-decrease` member reading `"section -1"`, a direct §2 violation on an input §1's own reachability prose calls ordinary. §8's `section-at-floor-0` exclusion was right that no row could pass demanding "strictly less" AND "non-negative" jointly at that input — but that only narrowed what the EXAM checks, not what the MODULE may emit, so the real defect kept shipping unnoticed. `G-WVP-f` gates a third property instead of re-litigating that pair: omission. RED at HEAD for the honest reason — no code path in `perturb.py` omits the member; new exam surface for the builder, `G-WVP-e`/§8 untouched and not reopened. |

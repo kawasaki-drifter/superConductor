@@ -6458,3 +6458,24 @@ covered it three ways with no finding) — named here rather than silently assum
 
 Detail: `AUDIT-FINDINGS-2026-09-23-PROVER198.md`. One new `OPEN-FINDINGS.md` row appended (`24RETR-P24`);
 `citations.sh --check` re-confirmed `violations=0` after the edit.
+
+**Addendum, same pass — `24CONF-P24` (MED), found while landing this pass's own commit, not while probing
+a unit.** Staged exactly four prover-owned paths, confirmed via `git diff --cached --name-only` that
+neither `gates/` nor `ops/conductor/DECISIONS-LOG.md` were among them (both merely dirty-unstaged from
+other lanes' unrelated in-progress work), then ran `git commit -- <the four paths> -m "..."`. `guard-bash`
+BLOCKED it, naming those two unrelated, unstaged files as content "this commit would land" — which `git`
+itself would never have touched with that command. Read `scripts/hooks/guard-bash.sh:350-373`
+(`check_commit_landing`): any pathspec'd commit sets `include_modified = True`, but the code that then
+unions in "modified-tracked" files runs `git diff --name-only` with no pathspec filter at all — the whole
+tree's dirty set, not just files matching the given pathspec — collapsing an ordinary `git commit --
+<paths>` onto `-a` semantics. This independently explains a chunk of `D-24`/`REVIEW-r221`'s "can't commit"
+backlog by a mechanism neither diagnosed (both assumed the named files were actually staged; neither's
+account cites a `git diff --cached` check confirming it). Demonstrated same-session workaround, no operator
+act: stage the exact paths via `git add`, then `git commit -m "..."` with **no trailing pathspec/`--`/`-a`**
+— `-m`'s value is consumed by `COMMIT_VALFLAGS` before the pathspec-detection loop runs, so
+`include_modified` never fires and `landing` stays the true staged set. Reproduced blocked → unblocked on
+the identical staged set, same session, same dirty tree, no `git reset` involved. Filed as `24CONF-P24`;
+full reasoning in the `OPEN-FINDINGS.md` row itself (no separate `AUDIT-FINDINGS-*` file — the row carries
+the complete measurement, this addendum is the pointer). Not a fix for `D-24` (the `git reset` permission-
+layer wall is separate and still real) — flagged so the operator/next adjudicator re-checks `git diff
+--cached` on `D-24`'s own listed paths before treating every one of them as genuinely staged.

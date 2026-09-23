@@ -113,3 +113,21 @@ uncommitted box-local thinkfix numbers already on record — this re-grade is th
 "graded by the runner," not those. **Does not touch HOLE-1** (the 120-control instrument stays blocked
 on the operator's sandbox-disable go/no-go, unchanged this round — no new operator word in
 `AWAITING-OPERATOR.md`).
+
+## Round 2026-09-23 (this round) — END: confirmed (already read by REVIEW-r215/r216); filed D-22
+
+`spotcheck-regrade-p21-run1.txt` has its `END:` line (`2026-09-23T11:14:05Z`) — but the reviewer already
+read and independently re-verified it (`REVIEW-r215`), and closed the `24EVAL-P2`/`24CONF-P23` tooling
+debt it was checking on (`REVIEW-r216`). Nothing left in this TODO's own queue for the builder to act on
+this round.
+
+Re-confirmed HOLE-1's sandbox block is unchanged: `ls /private/tmp/p19-measure/` and
+`ls /Users/dave/code/ai-root/corpus-deploy-flat` both still blocked this session, same message as prior
+rounds. **Filed `D-22`** in `ops/conductor/DECISIONS-PENDING.md` `## OPEN` — the sandbox-disable go/no-go
+had only ever been asked in this file and the phase-1 report, never in the channel the operator actually
+watches, so it sat unanswered without reaching `AWAITING-OPERATOR.md`. D-22 also folds in `24RETR-P22`
+(auditor finding, this cycle): the blocked instrument's `perturb()` generator only exercises 2 of 3
+branches in practice, so recommends widening it (reviewer/operator's call, unblocked, no sandbox
+dependency) before spending the ~78-minute live-pipeline cost on the narrow version.
+
+No further P21-lane work is unblocked this round. See `REPORT-20260923-round-builder-no-work.md`.

@@ -201,12 +201,27 @@ detaches the actual eval execution (however the builder implements that: `setsid
 so that killing the process `scripts/eval-run.sh` itself spawned does not kill the eval. **GATE, two parts:**
 (a) **promptness** — for a fixture eval script that sleeps 8s before producing output, the runner process
 itself exits within 3s of being started (measuring wall-clock on the `exec.Cmd` for `sh scripts/eval-run.sh`,
-not on the eval). (b) **survival** — immediately after the `STARTED` line appears, the gate sends `SIGKILL`
-to the PID of the `scripts/eval-run.sh` process itself (not a process group, exactly the scenario "killing
-the starting shell"), then polls `<root>/<out>` for up to 15s; the finished, `END:`-terminated evidence file
-must appear despite the starting process having been killed. **Control:** with no kill, the same fixture
-converges to the same finished file within the same poll window — the survival isn't just "the file happens
-to exist for unrelated reasons," it's the same completion the unkilled run reaches.
+not on the eval). (b) **survival, single PID** — immediately after the `STARTED` line appears, the gate sends
+`SIGKILL` to the PID of the `scripts/eval-run.sh` process itself (not a process group, exactly the scenario
+"killing the starting shell"), then polls `<root>/<out>` for up to 15s; the finished, `END:`-terminated
+evidence file must appear despite the starting process having been killed. (c) **survival, whole process
+group** — the started process is put in its own process group (`Setpgid`), then `SIGKILL` is sent to the
+NEGATIVE pid (the whole group — the same mechanism `services/sandbox.killGroup` uses for ordinary job
+teardown, and the shape §0's "survives the lane's own session ending" and `docs/design/eval-runner.md`'s
+"session watchdog" language actually claim); the same finished-evidence poll must still succeed. **Control:**
+with no kill, the same fixture converges to the same finished file within the same poll window — the
+survival isn't just "the file happens to exist for unrelated reasons," it's the same completion the
+unkilled run reaches.
+
+**(c) added 2026-09-23 (`24EVAL-P3`, prover pass 195) and measured RED against the shipped runner —
+recorded here, not silently fixed.** `scripts/eval-run.sh`'s `sh -c '...' &` backgrounds the eval within the
+SAME process group as the starting shell (no `setsid`/`disown`/double-fork — none of §9's own named
+mechanisms are used); part (b)'s single-PID kill cannot observe this because it never signals the group. A
+real session/sandbox watchdog killing a whole process group (this project's own precedent:
+`services/sandbox.killGroup`, `gates/hostile-job`'s `setsid`-escape scenario) is not a hypothetical shape for
+this codebase to worry about. **This part is RED until the builder lands one of §9's own named mechanisms.**
+Landing it is follow-on builder-lane work, not gated on this correction; see `D-23` (`ops/conductor/
+DECISIONS-PENDING.md`).
 
 ## §10 EV8 — determinism recorded
 
@@ -225,3 +240,4 @@ and asserts the note is what excuses the difference, not that the difference is 
 |---|---|---|
 | 2026-09-23 | created (P21 pin cycle order, step 1) | `24EVAL-P1`, spec `docs/design/eval-runner.md`. |
 | 2026-09-23 | §3 prose corrected — "mechanically impossible" retired, replaced with the true narrower claim (bars same-pass uncommitted grading; does not prove actor/session independence) | `D-20` (ruling `ops/conductor/D-20-RULING-STAGED.md`), `24EVAL-P2` (prover pass 194). No test/gate behaviour changed — mutant pass stands. |
+| 2026-09-23 | §9 extended — new part (c), whole-process-group kill, distinct from (b)'s single-PID kill. Measured RED against the shipped `scripts/eval-run.sh` (no test/gate weakened; a real gap made visible, not invented) | `24EVAL-P3` (prover pass 195): EV7's own prose (this file's §0 "survives the lane's own session ending", `docs/design/eval-runner.md`'s "session watchdog") claims a property broader than (b) alone tests; (c) closes that gap in the exam. Green requires a builder fix (`D-23`). |

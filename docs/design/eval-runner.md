@@ -50,7 +50,16 @@ or could run an excluded model), it calls ONE gated command that enforces every 
 - **EV7 — OWN PROCESS, not the lane's session.** The runner detaches (writes progress to a status file);
   a lane STARTS it and a later lane READS the finished evidence, so a multi-hour eval is not bounded by one
   session's watchdog (the likely HOLE-1 cause). GATE: the runner returns promptly with a run id; the
-  evidence file appears when done; killing the starting shell does not kill the run.
+  evidence file appears when done; killing the starting shell does not kill the run. **Corrected 2026-09-23
+  (`24EVAL-P3`, prover pass 195):** as shipped, this is true only for a kill of the single starting PID —
+  measured live, `sh -c '...' &` backgrounds the eval in the SAME process group as the starting shell (none
+  of the named mechanisms below are actually used), so a kill of the WHOLE process group — the shape a real
+  session/sandbox watchdog is plausible to use, and this codebase's own `services/sandbox.killGroup`
+  precedent for job teardown — still takes the eval down with it. "Not bounded by one session's watchdog" is
+  the claim this bullet makes; only the narrower "survives a single-PID kill of the starting shell" is
+  gated and true today. `gates/eval-runner/CONTRACT.md` §9(c) is the new, RED gate for the group-kill case;
+  it stays red until the builder lands one of `gates/eval-runner/CONTRACT.md` §9's own named mechanisms
+  (`setsid`, `disown`, a double-fork).
 - **EV8 — DETERMINISM recorded.** Fixed decode params (temp 0 where the eval allows); the header records
   them; the same registered eval on the same inputs + digests yields the same verdicts. GATE: two runs
   agree, or the header explains the documented non-determinism (e.g. a thinking-mode model) and the eval

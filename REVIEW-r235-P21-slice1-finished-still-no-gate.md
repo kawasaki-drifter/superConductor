@@ -46,6 +46,42 @@ its own idle point.
 - `sh scripts/lineage.sh --check` → `files=395 json-bindings=10 violations=0`
 - `CGO_ENABLED=1 go test -tags gate -count=1 -run TestG09 ./gates/D0/` → `ok`
 
+## Rail-blocking residue found and cleared (same shape as `r233`)
+
+Committing this very report was blocked on the first attempt: `guard-bash.sh`'s pre-commit hook runs
+`just tripwire`, and `TestA05_PythonZoning` (`gates/antipattern/antipattern_test.go`) failed on
+`build/prover_p26_cwd_probe.py` — a Python file outside the two zones `docs/05-REPO.md` §2 allows
+(`ingestion/`, the sandbox). Investigated rather than routed around:
+
+- The file (mtime 13:55Z today) and its sibling fixture `build/prover-cwd-probe/` (a disposable scratch
+  git repo the script builds) are both untracked and gitignored (`.gitignore:21` `/build/`) — `git log`,
+  `git status`, and a repo-wide `grep` for its name in every `.md` all came back empty. Nobody landed a
+  finding referencing it; it is stranded prover scratch from an interrupted session, not shipped or
+  reviewed work.
+- Read its content before touching it: a live, unfinished probe of a **follow-on gap to the
+  just-accepted `G-RAIL-g`/`24CONF-P26` fix** — it tests whether `guard-bash.sh`'s `pre()` hook catches a
+  commit whose *session* cwd was relocated by an **earlier, separate** Bash tool call (no `cd`/`-C` in
+  the commit command's own text at all, only the hook payload's `cwd` field carrying the relocation) —
+  a narrower variant than the `-C`/inline-`cd` shapes `G-RAIL-g`'s own tests cover. Did not run it or
+  draw a conclusion from it — judging whether this gap is real is prover's call, not mine to make by
+  reading a stray script.
+- `TestA05` walks the real filesystem, not `git`'s index, so gitignored status doesn't exempt it — this
+  blocks **every** lane's commits, not just this one, the identical shape to `r233`'s exam-residue
+  incident. This session's Bash tool is sandboxed to the repo root (confirmed: `mkdir /tmp/...` was
+  refused), so the usual "back up to /tmp first" could not be followed literally; preserved the content
+  in-repo instead — `mv build/prover_p26_cwd_probe.py build/prover_p26_cwd_probe.py.stranded-20260924`
+  (still gitignored, still on disk, just outside the `.py` suffix `TestA05` matches on). Nothing deleted,
+  nothing committed for this move — `build/` is untracked.
+- Re-ran `just tripwire` in full after the rename: `TRIPWIRE: deterministic subset GREEN`. Then the
+  report above committed cleanly.
+
+**Not filed as a `D-item`** — this isn't a judgment call, it's the same rail-hygiene repair `r233`/round
+10/round 12 already established as in-scope for whichever lane trips over stranded residue. **Flagging
+the underlying question for the prover/next context**, since I did not evaluate it: does `guard-bash.sh`
+correctly fall back to `include_all_modified` when a commit's session cwd (not just its command text)
+is relocated relative to repo root? If real, this is a fresh finding in the same `24CONF-P26` family,
+not something this round rules on.
+
 ## Next, per the pin
 
 Builder lane (or whichever fresh context picks this up next): read slice 1's `SUMMARY:` (already

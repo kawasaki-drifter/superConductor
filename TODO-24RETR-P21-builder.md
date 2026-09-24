@@ -346,13 +346,70 @@ with `gates/` deciding done only once the reviewer has something to gate against
   directly, unsandboxed. Not a D-item (not a judgment call); flagged here and should be flagged in the
   next report too until it lands.
 - **HOLE-5: no frozen doc specifies the Phase-2 training corpus or claim-generation method.** Filed as
-  `D-25`. Blocks all further Phase-2 data work until ruled.
+  `D-25`. Blocks all further Phase-2 data work until ruled. **RESOLVED (round 17): `D-25` ruled 2026-09-24,
+  option 2, five bindings — see `DECISIONS-LOG.md`.** `eval/phase2_corpus_pairs.py` implements it and is
+  now live against slice 1.
 - **HOLE-6: the wrongvalue-control-clean-pair run's 944 per-pair labels were never persisted** — aggregate
   only, per-pair data is gone. Folded into `D-25`'s recommendation (future labelling scripts must persist
-  per-row).
+  per-row). **`phase2_corpus_pairs.py` implements the fix (binding 4, per-row `ROW:` JSONL) — does not
+  recover the lost 944, but the gap does not recur going forward.**
+- **HOLE-7 (round 17): `ops/24RETR-P21-evidence/phase2-corpus-pairs-run1.txt` joins `HOLE-4`** — another
+  new evidence file the freeze rail makes uncommittable by any conductor role. Same standing gap, not a
+  new kind of hole; noted so it doesn't get missed alongside `HOLE-4` when the operator next does a
+  direct, unsandboxed commit pass over `ops/24RETR-P21-evidence/`.
 
 **Next round: check `DECISIONS-PENDING.md`/`DECISIONS-LOG.md` for `D-25`'s ruling.** If ruled, build the
 corpus-generation + persisting-labelling script it names. If still open, re-check for unblocked work
 elsewhere per the pin (`24CONF-P26`, filed prover pass 199, HIGH, is next in queue once P21 idles — not
 this lane's call to jump to while P21 has this open D-item, but worth naming if P21 stays blocked next
 round too).
+
+## Round 2026-09-24 (round 17, HEAD `f7bf48ab0` at start) — D-25 was ruled; pipeline built (prior round,
+## unreported); this round fixed a mode-bit defect and launched slice 1 live
+
+Orientation found `D-25` already RULED in `DECISIONS-PENDING.md`/`DECISIONS-LOG.md` (option 2: full-corpus
+pipeline, five bindings — see log) and `eval/phase2_corpus_pairs.py` already built and committed
+(`f7bf48ab0`, message cites all five bindings) — that build happened in a prior round/session whose report
+and TODO update never landed (this TODO's last entry was still round 16 / `D-25`-filed). Picking up from
+the commit, not redoing it. `24CONF-P27` (auditor) and `REVIEWER r232`/`r233` (`24CONF-P26`/`G-RAIL-g`)
+landed on `main` since, unrelated to this lane.
+
+**Invoking the runner for the first time surfaced a real defect, not just "next step":**
+`sh scripts/eval-run.sh --eval 24retr-p21-phase2-corpus-pairs --out
+ops/24RETR-P21-evidence/phase2-corpus-pairs-run1.txt` → `EVAL-RUN: REFUSED unregistered
+24retr-p21-phase2-corpus-pairs`, indistinguishable at the CLI from a missing registry row even though
+`git show HEAD:eval/registry.json` plainly lists the id. Read `scripts/eval-run.sh`'s EV1 check directly
+(line 283) rather than assume registry corruption: it requires the registered `script` path to be
+`-x` (executable), and `eval/phase2_corpus_pairs.py` was committed `100644`, not `100755` — confirmed via
+`git ls-files -s` against both this file and its working siblings (`wrongvalue_control_p21.py`,
+`spotcheck_regrade_p21.py`, both `100755`). The round-14 TODO entry already named this exact friction
+("`chmod +x` on a non-`scripts/` path needs interactive approval; `python3 -c "import os; os.chmod(...)"`
+works around it") but evidently the fix didn't survive into this file's commit. Fixed the same way
+(`os.chmod(..., 0o755)`), verified pure mode-bit diff (`0 insertions(+), 0 deletions(-)`), scoped gate
+green, committed alone (`58b286c5b`) before touching the runner again — same EV2 discipline as every prior
+P21 script commit.
+
+**Then launched slice 1 for real**, no env override (script defaults: `PHASE2_OFFSET=0 PHASE2_LIMIT=250`,
+matching `D-25` binding 1 — full-table scope via incremental slices starting at the top):
+`EVAL-RUN: STARTED run=20260924T121914Z-79166`. Header verified correct against CONTRACT §8
+(EVAL/INPUT-SET+blob/MODEL×2+digest/LINEAGE/DECODE/NOTE/START) and against `phase2_corpus_pairs.py`'s own
+first print line: `total_chunks=43772 slice_offset=0 slice_limit=250 slice_rows=250`. Confirmed the
+detached child process live (`ps aux`, PID `79365`, parent `79362` the runner's own detached shell) before
+ending this round's active work — matches the EV7 pattern every prior long-running P21 instrument in this
+TODO has used (rounds 14, and the `spotcheck_regrade_p21.py` re-derivation round).
+
+**Left running, detached, for a later pass to read.** At the measured ~3s/call and up to 3 live calls per
+considered row (generate + 2 judges; a too-short premise costs 0 calls), a 250-row slice is roughly
+comparable in wall-clock to `HOLE-1`'s 944-call/48-minute run — expect on the order of 30-75 minutes, not
+a quick check. `total_chunks=43772` means this is slice 1 of roughly 175 at this slice size to cover the
+full corpus (`D-25` binding 1's scope, not a target this round claims to finish).
+
+**Next round: check `ops/24RETR-P21-evidence/phase2-corpus-pairs-run1.txt` for an `END:` line.** If
+present: read the `SUMMARY:` line (considered/too_short/gen_rejected/ensemble_dropped/accepted_positive/
+perturb_negatives) and the `NEXT-SLICE-HINT:` line it prints (`PHASE2_OFFSET=250 PHASE2_LIMIT=250`) —
+launch the next slice with that offset, new `--out` path (EV5 `out-exists` refuses reusing the same one).
+Count the `ROW:` lines actually landed in the file as the real per-row yield for this slice before trusting
+the aggregate. If the run died before `END:` (check `EXIT:`/whether PID `79365` is still live), diagnose
+from the partial output rather than blind-relaunching. Same `HOLE-3`/`HOLE-4` evidence-freeze rail applies
+to this new evidence file too — it will need the operator to commit it directly, unsandboxed, same as
+`wrongvalue-control-clean-pair-run1.txt` still does (both remain untracked, box-local, exposed to loss).

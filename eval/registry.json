@@ -5,5 +5,13 @@
     "input_set": "ops/24RETR-P21-evidence/spotcheck-raw.json",
     "models": ["gpt-oss:20b", "gemma4:26b"],
     "decode": {"temperature": 0, "num_predict": 1536, "think": false}
+  },
+  {
+    "id": "24retr-p21-wrongvalue-control-clean-pair",
+    "script": "eval/wrongvalue_control_p21.py",
+    "input_set": "ops/24RETR-P20-evidence/wall-characterisation-raw.json",
+    "models": ["gpt-oss:20b", "gemma4:26b"],
+    "decode": {"temperature": 0, "num_predict": 1536, "think": false},
+    "nondeterministic_note": "control-wrong-value tasks are capped at the first 120 perturb_classes() members drawn in input-set row order; that draw is a fixed function of the (frozen) input set and code, not of wall-clock/randomness, but the underlying ollama models are not guaranteed byte-for-byte deterministic across repeated live calls at temperature 0 -- EV8's rerun-equality check is not meaningful for a script whose correctness depends on a live model server, unlike a fixture-only fit."
   }
 ]

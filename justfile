@@ -506,6 +506,33 @@ tripwire:
     # by the gate itself prescribes the wrapped form, which that same gate then rejects — reported.)
     obs --label "seal-persistent-loader-fails-closed (§3 #1): LoadOrCreatePersistentKey REOPEN branch" --want 2 --run 'TestG_L23n_' \
         --pkg ./gates/L2.3/
+    # OPEN-FINDINGS 24SEAL-P6 (REVIEW-r228, declaredIndex) — `services/seal/profile.go`'s
+    # ParseProfileExpiry/ClassifyProfileExpiry (39343bc05, 2026-08-16, the silent-brick observability
+    # warning) link into the shipping scd binary and G-L23k requires every linked seal symbol to be named
+    # on a tripwire line — this pair was not, for 39 days. Both are called deterministically by
+    # TestGSEPROF_ExpiryParseAndClassify: no signing identity, no Enclave, no keychain, no network.
+    # Unconditional, no `--skip`. `sec3: 0` — observability, not one of the five §3 crypto-shred/fail-
+    # closed properties.
+    obs --label "seal-profile-expiry-observability (silent-brick warning): ParseProfileExpiry, ClassifyProfileExpiry" --want 1 \
+        --run 'TestGSEPROF_ExpiryParseAndClassify' --pkg ./gates/se-custody-default/
+    # ProvisioningProfileExpiry (same file) locates the embedded profile relative to the RUNNING binary
+    # (cmd/scd/main.go:781) — no deterministic gate under gates/ calls it today (checked: zero
+    # `seal.ProvisioningProfileExpiry` references in any gates/**/*_test.go), and it is only meaningful
+    # once a real embedded.provisionprofile sits next to the running binary, i.e. the signed bundle.
+    # UNREACHABLE-PER-ROUND is the honest label — narrowly, this one function, not the pair above, which
+    # the two lines just proved are reached every round.
+    echo "  seal-profile-expiry (embedded-profile lookup) -> services/seal.ProvisioningProfileExpiry  UNREACHABLE-PER-ROUND (needs a real embedded.provisionprofile next to the running binary — the signed bundle)"
+    # OPEN-FINDINGS 24SEAL-P6 (REVIEW-r228, declaredIndex) — TestG_L23k_RoundObservesTheShippedSealFamily
+    # is the meta-gate that catches exactly the gap the two lines above close, and it was itself observed
+    # by NOTHING per round: it lives under gates/L2.3, only exercised by `just gates` ("slow — skip unless
+    # validating"), never by `just tripwire` ("always run") — the identical shape 24TRIP-P16/P17 already
+    # fixed for G0.9/G0.10/G0.11/G0.12 (a meta-gate that guards other gates must itself be a per-round
+    # tripwire). Scoped by `-run` alone: building cmd/scd and reading its symbol table needs no signing
+    # identity, no Secure Enclave, no keychain, no network. Unconditional, no `--skip`. `sec3: 0` — ledger
+    # integrity is the machinery that keeps the §3 tripwires honest, not one of the five §3 properties.
+    obs --label "seal-family-ledger-integrity (24SEAL-P2/P4/P6 meta-gate)" --want 1 \
+        --run 'TestG_L23k_RoundObservesTheShippedSealFamily' --pkg ./gates/L2.3/ \
+        --teeth 'g-l23k-sweeping-unreachable-restored'
     # OPEN-FINDINGS 24ZERO-P2, declaredIndex #21 — DECLARED BY THE REVIEWER FIRST, written here second.
     # That order is the mechanism: G0.10 refuses an `obs` line nobody declared (`smuggled-in`), so a
     # builder cannot give its own fix a place to be observed, and G0.10 stays RED until this line exists.

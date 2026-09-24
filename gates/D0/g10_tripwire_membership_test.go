@@ -294,6 +294,33 @@ var declaredIndex = []declaredObs{
 	// is void for any mission reopened under one.
 	{label: "seal-persistent-loader-fails-closed (§3 #1): LoadOrCreatePersistentKey REOPEN branch", want: 2, sec3: 1,
 		run: "TestG_L23n_", pkg: "./gates/L2.3/"},
+	// DECLARED FIRST, 2026-09-24, OPEN-FINDINGS 24SEAL-P6 (MED, prover pass 197, RUN not READ). `services/
+	// seal/profile.go`'s `ParseProfileExpiry`/`ClassifyProfileExpiry` (added `39343bc05`, 2026-08-16, the
+	// silent-brick observability warning) link into the shipping `scd` binary and `G-L23k` has required
+	// every linked seal symbol to be named on a tripwire line since 24SEAL-P2 — this pair was not, for 39
+	// days, unnoticed by every round in between. Both are called deterministically by
+	// `TestGSEPROF_ExpiryParseAndClassify` (`gates/se-custody-default`, `gate && darwin`, no signing/SE/
+	// keychain needed), so `UNREACHABLE-PER-ROUND` is NOT the honest label here — that token is reserved
+	// for what a deterministic gate genuinely cannot reach (24SEAL-P4), and this pair already IS reached,
+	// every round. The line does not exist in the justfile yet — G0.10 is RED until the builder writes it,
+	// same order as every other seal-family declaration above. `sec3: 0`: profile-expiry is an
+	// OBSERVABILITY warning (the silent-brick diagnostic), not one of the five PROMPT-PROVE §3 crypto-
+	// shred/fail-closed properties, but "not §3" is not "deletable in silence".
+	{label: "seal-profile-expiry-observability (silent-brick warning): ParseProfileExpiry, ClassifyProfileExpiry", want: 1,
+		run: "TestGSEPROF_ExpiryParseAndClassify", pkg: "./gates/se-custody-default/"},
+	// DECLARED FIRST, 2026-09-24, OPEN-FINDINGS 24SEAL-P6, same finding as the line above.
+	// `TestG_L23k_RoundObservesTheShippedSealFamily` is the meta-gate that catches exactly the gap the line
+	// above closes — "the round's ledger names every seal symbol the linker keeps" — but it was itself
+	// observed by NOTHING per round: it lives under `gates/L2.3`, exercised only by `just gates` ("slow —
+	// skip unless validating", `CLAUDE.md`), never by `just tripwire` ("always run"). The gap it exists to
+	// catch rode unnoticed for 39 days precisely because its own watcher never ran on the fast path — the
+	// identical shape 24TRIP-P16/P17 already fixed for G0.9/G0.10/G0.11/G0.12 (a meta-gate that guards
+	// other gates must itself be a per-round tripwire, not only a `just gates` member). Scoped by `-run`
+	// alone, the same escape the two lines above it use: building `cmd/scd` and reading its symbol table
+	// needs no signing identity, no Secure Enclave, no keychain, no network. `sec3: 0` — ledger integrity is
+	// the machinery that keeps the §3 tripwires honest, not one of the five §3 properties itself.
+	{label: "seal-family-ledger-integrity (24SEAL-P2/P4/P6 meta-gate)", want: 1,
+		run: "TestG_L23k_RoundObservesTheShippedSealFamily", pkg: "./gates/L2.3/"},
 	// DECLARED FIRST, 2026-07-29, OPEN-FINDINGS 24ZERO-P2 — same order and the same reason as the line
 	// above: the justfile line does not exist yet, G0.10 is RED until the builder writes it, and a builder
 	// cannot add an `obs` line the reviewer has not declared (G0.10 `smuggled-in`).

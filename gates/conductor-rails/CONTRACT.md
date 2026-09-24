@@ -151,6 +151,24 @@ still blocked by the same unrelated dirty forbidden file (the true-positive case
 check existed for — the regression control). `g_rail_f_pathspec_commit_test.go`. Measured RED against the
 hook as shipped before this fix (reproduced live, the false positive above); GREEN after.
 
+## §5c G-RAIL-g — a relocated commit (`git -C <dir>` / `cd <dir> &&`) is still judged by what it lands
+
+`24CONF-P26` (HIGH, prover pass 199, RUN not READ, reproduced twice against real git in a disposable scratch
+repo): `check_commit_landing`'s pathspec resolution (`names(...,  "--", *pathspecs)`) runs through
+`git(*a)`'s hardcoded `-C root`, and `git_sub` discards the value of a `-C`/`-c`/`--git-dir`/`--work-tree`
+global option instead of recording it — a leading `cd <dir> &&` in the same compound command is not
+tracked at all. A commit issued as `git -C <dir> commit -m x <pathspec>` or `cd <dir> && git commit -m x
+<pathspec>` therefore has its pathspec resolved against the wrong root: the diff comes back empty for a
+file that exists only under `<dir>`, `check_commit_landing` sees nothing to forbid, and a forbidden file
+lands with no block. **Property, both halves:** a relocated commit (either spelling) naming a pathspec that
+lands a file the role may not write is blocked, exactly as an unrelocated one already is (§5b); a
+relocated commit by the role that OWNS that zone (reviewer, `gates/`) still lands normally — the fix must
+not simply block every `-C`/`cd`-relocated commit outright, which would be the `docs/04` #10 shape (a check
+that reacts to the relocation syntax, not to what the commit lands). `g_rail_g_relocated_commit_test.go`.
+**Measured RED against the hook as shipped at `a40ae79f7`** (both regression tests fail — the commit lands
+with no block, confirmed by `HEAD` advancing and the diff containing the forbidden path); the control
+(owning-role relocated commit) already passes, unchanged by whatever fix lands.
+
 ## §6 What this unit does NOT gate — residual, on the record, not a hole in the exam's honesty
 
 - **Obfuscation is the boundary.** `Bash(python3 *)` is allowed, so `python3 -c "subprocess.run(['pkill',…])"` (or
@@ -187,3 +205,4 @@ spawned sessions. Frozen surface (the builder may not change without a recorded 
 | 2026-09-23 | §1 extended: `ops/conductor/decisions-log.md` is adjudicator-only (new `forbidden()` row, new seed file, new case-folded assertions, new control for the sibling `DECISIONS.md`); `scripts/hooks/guard-paths.sh` gains the matching `decisions-log` reason. | `D-19` (r210), remediating `24CONF-P21`. |
 | 2026-09-23 | §5b added: `check_commit_landing`'s modified-tracked union is now scoped to the commit's own pathspec (was: unioned in every dirty tracked file for ANY pathspec, not just `-a`/`--all`); `scripts/hooks/guard-bash.sh` fixed to match. | `24CONF-P24` (prover pass 198). |
 | 2026-09-24 | Acceptance mutant pass run to completion: `sh scripts/mutants.sh --apply-all gates/conductor-rails` — all 7 recorded mutants (a×2, b, c, d, e, f) RED against their gate, GREEN before the mutation, including `f-pathspec-widened-to-whole-tree` (the §5b/G-RAIL-f acceptance mutant, committed at `506f8100b` but not previously run). `24CONF-P24` closes on this acceptance. | Reviewer-lane housekeeping — the mutant was authored and committed same-round as the fix but the sweep was never run (blocked, then displaced by two stranded-mutant incidents on this same unit); this pass ran it once the tree was clean. |
+| 2026-09-24 | §5c added: a relocated commit (`git -C <dir>` / `cd <dir> &&`) must still be judged by what it lands, not by a pathspec resolved against a hardcoded root; `g_rail_g_relocated_commit_test.go` written gate-first, measured RED against the hook as shipped (fix owed to the builder lane). | `24CONF-P26` (prover pass 199). |

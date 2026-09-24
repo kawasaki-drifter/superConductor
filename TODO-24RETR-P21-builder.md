@@ -479,3 +479,26 @@ present, read `SUMMARY:`/`NEXT-SLICE-HINT:`, count `ROW:` lines, and launch slic
 (`PHASE2_OFFSET=500 PHASE2_LIMIT=250`, fresh `--out`) — same pattern, ~175 slices total to cover
 `total_chunks=43772`. `D-22` Part B and `D-24` remain the only other open items in this lane, both still
 parked to the operator, unchanged.
+
+## Round 2026-09-24 (round 20, HEAD `d6760747b` post-`REVIEW-r236`) — slice 2 still running; no new unblocked work
+
+Re-oriented post-`REVIEW-r236` (confirms this same state independently: mid-unit, no gate to author,
+`D-25` binding 5 already settles no new `gates/` unit for this pipeline). Re-checked rather than trusted
+the review on record:
+
+- `pgrep -f phase2_corpus_pairs` → both PIDs (`21486`, `21483`) still live.
+- `phase2-corpus-pairs-run2.txt` progressed from r236's `40/250 elapsed=187s accepted=22 dropped=1` to
+  `160/250 elapsed=943s accepted=87 dropped=9` — real forward progress, not stalled. `grep -c '^ROW:'` →
+  197.
+- `DECISIONS-PENDING.md` `## OPEN` empty; `AWAITING-OPERATOR.md` re-read in full — `D-22` Part B and
+  `D-24` both still open, unchanged. No new `REVIEW-*.md` since `r236`.
+
+Nothing to build: the only queued P21 act (launching slice 3) can't start until this slice reaches
+`END:` (EV5 refuses `--out` reuse). Integrity re-verified green: `citations.sh --check`
+(`violations=0`), `lineage.sh --check` (`violations=0`), `TestG09` (`ok`). See
+`REPORT-20260924-round20-builder-no-new-work.md`.
+
+**Next round: check `ops/24RETR-P21-evidence/phase2-corpus-pairs-run2.txt` for an `END:` line.** If
+present, read `SUMMARY:`/`NEXT-SLICE-HINT:`, count `ROW:` lines, and launch slice 3
+(`PHASE2_OFFSET=500 PHASE2_LIMIT=250`, fresh `--out`). If still running, this same poll-and-report
+pattern repeats.

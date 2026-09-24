@@ -1,0 +1,6 @@
+{
+  "corpus": "corpus-deploy-flat",
+  "scope": "full",
+  "ruling": "D-25 (ops/conductor/DECISIONS-LOG.md, 2026-09-24) binding 1",
+  "note": "This file names the scope; it does not enumerate chunk ids. eval/phase2_corpus_pairs.py walks corpus_chunk directly (ordered by id) against the live corpus DB -- an external resource outside git, addressed the same way CORPUS_DB is in eval/wrongvalue_control_p21.py -- not read from this file. At the 2026-09-24 rebuild (D-22 Part A precedent, operator commit 7b1e0d4c2) the table held 43772 chunks across 71 docs. PHASE2_OFFSET/PHASE2_LIMIT env vars select which slice of the full table a given runner invocation covers; repeated invocations at increasing offsets cover the whole table without narrowing the scope this file names."
+}

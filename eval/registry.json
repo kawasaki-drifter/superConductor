@@ -13,5 +13,13 @@
     "models": ["gpt-oss:20b", "gemma4:26b"],
     "decode": {"temperature": 0, "num_predict": 1536, "think": false},
     "nondeterministic_note": "control-wrong-value tasks are capped at the first 120 perturb_classes() members drawn in input-set row order; that draw is a fixed function of the (frozen) input set and code, not of wall-clock/randomness, but the underlying ollama models are not guaranteed byte-for-byte deterministic across repeated live calls at temperature 0 -- EV8's rerun-equality check is not meaningful for a script whose correctness depends on a live model server, unlike a fixture-only fit."
+  },
+  {
+    "id": "24retr-p21-phase2-corpus-pairs",
+    "script": "eval/phase2_corpus_pairs.py",
+    "input_set": "eval/goldset/phase2_corpus_scope.json",
+    "models": ["gpt-oss:20b", "gemma4:26b"],
+    "decode": {"temperature": 0, "num_predict": 1536, "think": false},
+    "nondeterministic_note": "the true-claim half is LIVE MODEL GENERATION (gpt-oss:20b), not just grading -- a rerun over the same PHASE2_OFFSET/PHASE2_LIMIT slice is not expected to produce byte-identical claims or AND-ensemble verdicts, since neither ollama generation nor judging is guaranteed byte-for-byte deterministic across calls even at temperature 0. Corpus scope and slicing are deterministic (order by id, fixed offset/limit); only the live model output varies. Which slice a given invocation covers is controlled by the PHASE2_OFFSET/PHASE2_LIMIT env vars the runner inherits from its caller (D-25 binding 1: full-table scope via incremental slices, not a narrowed subset)."
   }
 ]

@@ -275,17 +275,22 @@ GIT_VALOPT = {"-C", "-c", "--git-dir", "--work-tree", "--namespace", "--config-e
 
 
 def git_sub(args):
-    """(subcommand, rest) past git's own global options."""
-    i = 0
+    """(subcommand, rest, relocated) past git's own global options. relocated is True iff an option that
+    changes where git resolves its working tree/pathspecs from (-C, --git-dir, --work-tree) was present —
+    the caller needs this because every git(*a) call below hardcodes `-C root`, so a pathspec resolved
+    under a relocated invocation cannot be trusted against a fixed root (24CONF-P26)."""
+    i, relocated = 0, False
     while i < len(args):
         a = args[i]
         if a in GIT_VALOPT:
+            if a in ("-C", "--git-dir", "--work-tree"):
+                relocated = True
             i += 2
         elif a.startswith("-"):
             i += 1
         else:
-            return a, args[i + 1:]
-    return None, []
+            return a, args[i + 1:], relocated
+    return None, [], relocated
 
 
 # what makes HEAD move
@@ -347,9 +352,13 @@ def dirty():
     return names("diff", "HEAD", "--name-only", "--no-renames", "-z")
 
 
-def check_commit_landing(rest):
+def check_commit_landing(rest, relocated):
+    """relocated (24CONF-P26): the commit's effective cwd may not be `root` — via its own `-C`/`--git-dir`/
+    `--work-tree`, or a `cd` earlier in the same command line. This pass cannot resolve pathspecs against
+    an arbitrary effective cwd (every git(*a) call is hardcoded to `-C root`), so it falls back to the
+    same fail-safe posture as `-a`/`--all`: the whole dirty-tracked set, not just the named pathspecs."""
     landing = names("diff", "--cached", "--name-only", "--no-renames", "-z")
-    include_all_modified, pathspecs, i = False, [], 0
+    include_all_modified, pathspecs, i = relocated, [], 0
     while i < len(rest):
         t = rest[i]
         if t == "--":
@@ -430,6 +439,7 @@ def pre(payload):
     command = (payload.get("tool_input") or {}).get("command") or ""
     invs = invocations(command)
     movers = []
+    cd_seen = False  # a `cd` earlier in program order relocates every git invocation after it (24CONF-P26)
     for verb, args in invs:
         why = denied(verb, args)
         if why:
@@ -437,13 +447,15 @@ def pre(payload):
                   "(CONDUCTOR ADDENDUM §1), not a workaround." % why)
         if verb == "ollama" and args and args[0] == "run":
             check_ollama_run(args)
+        if verb == "cd":
+            cd_seen = True
         if verb == "git":
-            sub, rest = git_sub(args)
+            sub, rest, relocated = git_sub(args)
             if sub in HEAD_MOVERS and not (set(rest) & NON_MOVING):
-                movers.append((sub, rest))
-    for sub, rest in movers:
+                movers.append((sub, rest, relocated or cd_seen))
+    for sub, rest, relocated in movers:
         if sub == "commit":
-            check_commit_landing(rest)
+            check_commit_landing(rest, relocated)
     if movers:
         run_checks()
     # remember what already differs from HEAD, so `post` can tell this command's changes from older ones

@@ -6531,3 +6531,64 @@ unrecoverable without a full, non-deterministic re-run — worth a finding once 
 not before. (3) re-ran the §3 tripwire subset (above). (4) did not run §4b (the intent pass) this cycle —
 last run recently enough in this arc's history that a fresh full `docs/00` re-read was not the differential
 use of this pass's budget; flagging its omission rather than silently skipping it.
+
+## 2026-09-24 — PROVER PASS 200 (out-of-loop falsifier) at `eacaae8a8` (previous pass: 199 at `e241b0db1`)
+
+**Range 199→HEAD** (`git log e241b0db1..HEAD`, 22 commits): `24CONF-P26`/`G-RAIL-g` (the relocated-commit
+fallback) gated `r232`, built `533324072`, accepted `r233`; `24CONF-P27` (MED, scope-question process gap)
+filed by the auditor; `24CONF-P28` (HIGH, `mutants.sh restore_tree` deleting a concurrent session's file)
+filed by the auditor; `24RETR-P21` Phase 1 CLEARED (`r231`) and Phase 2 kicked off under `D-25` (corpus-pair
+generation pipeline, slices 1–3 running/read clean through this range).
+
+**Filed `24CONF-P29` (HIGH).** Falsified `G-RAIL-g` — the freshest accepted unit in `gates/conductor-rails`,
+itself this project's own fix for my prior pass's finding (`24CONF-P26`, pass 199) — by execution. RUN not
+READ, reproduced against the real shipped hook and against real git in a disposable gitignored scratch repo
+(`build/gittest-p26b/`, deleted before this pass ended; live repo `git status --short` confirmed clean
+before and after). `pushd`/`popd` relocate a commit's effective cwd exactly as `cd` does, and are never
+tracked anywhere in `pre()`, `git_sub`, or `check_commit_landing` — the fix's own `cd_seen` detection is
+keyed on the literal verb string `"cd"`. MEASURED: `pushd gates/g >/dev/null && git commit -m x a_test.go;
+popd >/dev/null`, fed to the shipped hook with `CONDUCTOR=1 CONDUCTOR_ROLE=builder` against a fixture with
+`gates/g/a_test.go` dirty-uncommitted, returned exit 0 with empty stderr — no block. Same-pass negative
+control (the ORIGINAL `24CONF-P26` `cd`-relocation shape, against the identical fixture) still correctly
+blocks, isolating the gap to `pushd` specifically and confirming `G-RAIL-g`'s own targeted fix is not
+regressed. Closed the loop past the hook's static verdict by running the real, unguarded git operation
+(commit with process cwd set to the relocated subdir) — exit 0, the tampered content of the forbidden file
+lands in history, read back via `git show HEAD:gates/g/a_test.go`. HIGH: same grade and reasoning as
+`24CONF-P26` — `pushd`/`popd` is ordinary, non-adversarial shell idiom, not the obfuscation shape the
+CONTRACT's own §6 excludes; `.claude/settings.json` restricts neither verb; this is the SECOND consecutive
+prover pass finding a live false-negative on this same rail's own just-named threat model, which is worth
+naming as a pattern (enumerating relocation VERBS rather than checking relocation EFFECT) rather than a
+one-off. `g_rail_g_relocated_commit_test.go` exercises exactly the two shapes `24CONF-P26`'s own filing
+named (`-C`, `cd`) — no mutant varies the mechanism as an axis. Cleared: both of `G-RAIL-g`'s own claimed
+properties (`-C`- and `cd`-relocated commits still block; the owning role's own legitimate `-C`-relocated
+commit of its own zone still lands) hold as claimed. Full reasoning: `AUDIT-FINDINGS-2026-09-24-24CONF-P29.md`.
+
+**Tripwires (§3), re-proven this pass:** `just tripwire` → deterministic subset GREEN, every line printed
+its own OBSERVED count, no `UNREACHABLE-THIS-ROUND` lines this time. Sandbox-denies-network,
+provenance-never-launders, zeroize-runtime-trigger, the three provision-* tripwires, and both opaccess
+tripwires remain LIVE/unbuilt-mutant, unreachable from this sandboxed session — same standing gap prior
+passes recorded, not newly discovered; two are explicitly marked NO RUNNABLE MUTANT (24MUT-P4), one PROSE
+ONLY (24MUT-P3), all named rather than silently assumed clear. `scripts/citations.sh --check` →
+`violations=0` (`cited=383 resolving=378`, unchanged by this pass's own new row — the new finding ID is not
+yet cross-referenced elsewhere, which is expected for a fresh filing). `scripts/lineage.sh --check` →
+`violations=0` (`files=395 json-bindings=10`, unchanged). `TestG09` → ok.
+
+**Section 4b:** not run this pass (no whole-tier landing since the last full read; the differential-use
+judgement favoured the fresh, definitively-measured HIGH within budget). Flagging the omission rather than
+silently skipping it, per the project's own standing rule for this section.
+
+**Probe classes run this pass:** (1) direct live execution of the freshest accepted unit against a boundary
+shell idiom (`pushd`/`popd`) its own newest gate never enumerated, in a disposable scratch repo mirroring
+its own fixture shape. (2) same-pass negative control re-running the unit's own originally-targeted
+boundary (`cd`), confirming this is a fresh gap, not the old one recurring. (3) live execution of the real,
+unguarded git operation past the hook's static verdict, reading the landed content back out. (4) full §3
+tripwire re-execution, forced non-cached. (5) direct read of `g_rail_g_relocated_commit_test.go` (not
+summary/memory) to confirm the mutant/gate coverage gap before filing.
+
+**NOT RUN, gap visible, standing:** `gates/L5.7` untouched — same standing gap named across passes
+187-199. Did not chase further shell idioms in the same relocation class (dirstack manipulation beyond
+plain `pushd`, wrapper functions, `cd "$(...)"` indirection) — named as the CLASS in the finding's own "shape
+of the fix," not exhausted here. Did not independently re-verify `24CONF-P28`'s `mutants.sh restore_tree`
+finding this pass (freshly filed by the auditor, not yet reviewer-touched; the more urgent differential use
+of this pass's budget was `G-RAIL-g`, the freshest ACCEPTED unit) — worth a future pass's attention once the
+reviewer has acted on it.

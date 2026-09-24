@@ -5,49 +5,22 @@ Proposer never equals decider. Reserved-set items still get filed here; the adju
 
 ## OPEN
 
-### D-25 — What is the `24RETR-P21` Phase 2 training corpus (the "30-80k pairs" / "positives come from
-the whole corpus" in `REVIEWER-ADDENDUM-agreement-analysis.md` Finding 2/3), and how are the
-(premise, claim) candidate pairs generated at that scale?
+(none open)
 
-**Options:**
-1. Re-run the existing wall-characterisation harness family (`ops/24RETR-P20-evidence/characterise_wall.go`)
-   at a larger scale. Checked this round: that harness's cohort is a FIXED union of two named finding
-   cohorts (352 rows total, "guard-passing (claim,chunk) pairs" from two specific prior dockets) — it is
-   not a general corpus scan and has no parameter that produces tens of thousands of rows. This option is
-   foreclosed as written; it would need a new, unbounded-cohort mode, which is really option 2 in disguise.
-2. Build a new corpus-scale claim-generation pipeline: walk the real ingested corpus (doctrine-corpus, per
-   the standing safety invariant that `retrieval_text` never enters a premise) chunk-by-chunk, synthesize
-   claims per chunk (true and constructed-false, reusing the accepted `wrongvalue_perturb.perturb_classes()`
-   shape for the false arm), and label the true/false pairs with the AND-ensemble teacher at whatever
-   throughput this round's run measured (~6.13s/pair combined). This is genuinely new engineering — no
-   existing script does this — and needs its own choice of corpus scope (all of `corpus-deploy-flat`? a
-   named subset?) before it can be built.
-3. Reuse the 686-gold question set's real `/v1/ask` runs as the pair source (real premises, real claims
-   already produced by the product itself, not synthetic) — likely well short of 30-80k pairs at that
-   set's size even multiplying by candidate chunks per question; would need combining with option 2 to
-   reach scale, or accepting a smaller training set than the addendum's throughput estimate assumed.
-4. Ask the operator directly — "the whole corpus" may name a specific dataset already decided outside the
-   tree and not yet written into any frozen doc or report this session can find.
-
-**Recommendation:** option 2, scoped to `corpus-deploy-flat` in full (the real corpus already used by
-every other campaign this arc), built as a new `eval/` script following the established `wrongvalue_perturb`
-/ `eval-runner` contracts (no gate needed for the data-engineering step itself; a gate IS needed before any
-resulting distilled-model swap lands in `services/entail`/`cmd/scd-entail`, per `gates/` deciding done) —
-but I'm not confident in the corpus scope or claim-synthesis method being right on a guess, and getting it
-wrong wastes real ollama wall-clock (the labelling throughput budget is already tight per this round's own
-leg-(c) numbers, 2.1-5.7 days). Flagging rather than building blind.
-
-**Also folds in a related, smaller finding from this round:** `eval/wrongvalue_control_p21.py` (the script
-that just cleared Phase-1 leg (a), `8b5527575`/this round's run) persists only aggregate counts to its
-output file — no per-pair (premise, claim, model, verdict) record survives anywhere, mirroring a limitation
-`REVIEW-r215` already flagged in the sibling `spotcheck_regrade_p21.py` script as "worth the builder's
-consideration for future `G-EV` scripts, not blocking." It now has bitten for real: this round's 944 live
-calls produced labelled pairs that could have seeded Phase-2 training data, and none of that per-pair
-labelling was ever written to disk — only the aggregate that graded Phase-1 survives. Whatever script
-answers D-25 must persist per-row JSONL (script, model, premise/claim ids, verdict) from the start, not as
-a follow-on fix.
-
-**Proposer:** builder, 2026-09-24.
+(D-25 ruled 2026-09-24 — option 2 adopted (a new corpus-scale claim-generation pipeline over
+`corpus-deploy-flat` in full), the proposer's own tentative recommendation, independently re-weighed rather
+than defaulted to; option 4's concern checked and found not to hold — `corpus-deploy-flat` is already the
+standing real corpus every prior leg of this campaign used, so "the whole corpus" names nothing hidden.
+Five bindings: (1) full-corpus scope, no subset without a reason; (2) the false/negative arm MUST reuse the
+existing, already-gated `perturb_classes()` rather than a forked generator, same shared-generator discipline
+as `D-22`; (3) the `retrieval_text`-never-a-premise invariant enforced BY the script, not trusted to caller
+discipline; (4) per-row JSONL persistence from the first run, closing the folded-in sub-finding; (5) no new
+`gates/` unit for the generation pipeline itself (matching this campaign's other one-off `eval/` harnesses),
+but the already-standing requirement that the eventual model swap into `services/entail`/`cmd/scd-entail`
+needs its own gated unit is restated, not relaxed. The illustrative "30-80k pairs" figure is NOT bound as a
+target — traced to a chat-lane reviewer note never adopted as a spec by `D-4`'s ratification — the builder
+measures real corpus-walk yield and reports it. A short pointer note appended to the `24RETR-P21`
+OPEN-FINDINGS row — see DECISIONS-LOG.md)
 
 (D-24 parked 2026-09-23 to `AWAITING-OPERATOR.md`, recommending option 1 (operator runs the one `git reset`
 command interactively) as the immediate unblock. Option 2 (widen `.claude/settings.json`'s allow-list as a

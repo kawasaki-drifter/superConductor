@@ -13,6 +13,92 @@ classify` before writing (a `docs/00-PRODUCT.md`-path probe round-tripped `const
 below unchanged, then deletes the staging file. This landing act is not a re-ruling — D-21 (filed by the
 reviewer over this exact mechanical gap) is ruled separately, below D-19.
 
+### D-25 — What is the `24RETR-P21` Phase 2 training corpus, and how are (premise, claim) pairs generated at scale? — RULED 2026-09-24 (delegated)
+
+**Verdict: RULE — option 2 adopted (build a new corpus-scale claim-generation pipeline over `corpus-deploy-flat`),
+narrowed by five bindings below.** This is the proposer's own tentative recommendation, independently re-weighed
+rather than defaulted to.
+
+**Reserved-set / PARK check, done first.** Not named in `ADDENDUM` §2's five items by subject matter — it is not
+distribution, not the frozen completion set, not a §3 invariant relaxation, not a constitution amendment, not a
+physical/live operator act, not MBOM. It also does not fail the PARK test's second clause: this is a build-phase
+engineering judgement (corpus scope + pair-generation method for a training pipeline), not a licence only the
+operator can sight or a deployment only he can schedule. Proposer's own option 4 ("ask the operator — 'the whole
+corpus' may name a dataset already decided outside the tree") was the live risk of a hidden PARK reason, so it was
+checked rather than assumed away: grepped the tree for `corpus-deploy-flat` — it is already the standing "real
+corpus" every prior leg of this campaign has run against (`ops/24RETR-P19-evidence/goldrun-v2/README.md` §1,
+P20's wall-characterisation, and this same P21 Phase-1's own 120-control input set, all against the identical
+path). Nothing in the tree suggests Finding 2's "whole corpus" names anything else. Option 4's premise does not
+hold; this rules rather than parks.
+
+**Grounds.**
+- No frozen doc specifies a Phase-2 corpus scope or pair-generation method — checked `docs/design/` for a P21
+  spec (none exists) and `docs/00` §6's P21 rows (roster and phase gating only, no data-pipeline design). This is
+  new build-phase work squarely inside the delegation (`docs/00` §6, 2026-09-19: "the decisions that mattered
+  were made by contexts that had not built the thing being judged" — a corpus-scope call is exactly the kind of
+  call that delegation exists to make routine, not exceptional).
+- **The "30-80k pairs" figure is NOT a ratified target and this ruling does not bind to it.** Traced to source:
+  `ops/24RETR-P20-evidence/judge-probe/REVIEWER-ADDENDUM-agreement-analysis.md` Finding 2/3, a chat-lane reviewer
+  note dated 2026-09-18. `D-4` (2026-09-19) ratified Finding 2's REFRAME — label precision over wall-cohort
+  recall as the Phase-1 off-ramp criterion — but the ratification text (`docs/00` §6, the 2026-09-22 P21 row)
+  never adopts a specific pair count; the number is illustrative of the throughput problem Finding 3 raises, not
+  a spec. Treating it as a hard target would be ruling on an unratified figure by citation alone.
+- Option 1 (the existing wall-characterisation harness) is foreclosed as the proposer measured it: a fixed
+  352-row union of two named cohorts, no scale parameter — re-checked, this is not in dispute.
+- Option 3 (686-gold `/v1/ask` runs as the pair source) is real premises/claims but, by the proposer's own
+  estimate, well short of scale alone; nothing here forbids using it as a supplementary or validation slice, but
+  it does not substitute for a corpus-scale generator.
+
+**Five bindings, builder lane, Phase-2 kick-off:**
+1. **Corpus scope:** `corpus-deploy-flat` in full — the standing real corpus, not a named subset. Narrowing needs
+   a reason not present anywhere in the tree today.
+2. **Negative/false arm MUST reuse the existing, already-gated `perturb_classes()`** (`eval/wrongvalue_perturb/perturb.py`,
+   confirmed present and non-empty this session) rather than a second, parallel negative-generation codepath. This
+   is not a style preference — it is the identical shared-generator discipline `D-22` already ruled for the
+   wrong-value control set (widen the ONE shared generator; do not fork it), and a forked negative generator is
+   exactly the "two units correct alone, wrong together, gated by neither" seam gap `docs/03` §3 exists to name.
+3. **The standing safety invariant — `retrieval_text` never enters a premise — must be enforced BY THE SCRIPT,
+   not trusted to caller discipline.** `docs/03` §5: *"verify the artefact, never the name that points at it."*
+   The new pipeline should fail loud, not silently, if a premise is ever constructed from `retrieval_text`.
+4. **Per-row JSONL persistence (script id, model, premise/claim/chunk ids, verdict) from the FIRST run, not
+   retrofitted.** This closes the sub-finding the builder folded into the same filing — this round's 944 live
+   `HOLE-1` calls produced labelled pairs with no per-pair record surviving anywhere, the identical limitation
+   `REVIEW-r215` had already flagged in `spotcheck_regrade_p21.py` as "worth the builder's consideration... not
+   blocking." It has now bitten for real twice; Phase 2's pipeline does not get to be the third.
+5. **No `gates/` unit is required for the corpus-generation pipeline itself** — matching the tree's own practice
+   for the campaign's other one-off `eval/`/harness scripts (wall-characterisation, `run_spotcheck.py`,
+   `spotcheck_regrade_p21.py`), none of which were gated as standalone units; ordinary reviewer review of the
+   committed script suffices. **This does NOT touch the already-standing requirement that the eventual distilled
+   model swap into `services/entail`/`cmd/scd-entail` needs its own gated unit before it counts as done**
+   (`docs/03` §2/§4, "only `gates/` decides done") — restated, not relaxed, and not new.
+
+**Considerations against adopting option 2, stated per the role's own requirement:**
+1. This is real, non-trivial new engineering with no existing script to crib from wholesale for the true-claim
+   synthesis half — a materially wrong claim-synthesis method could poison Phase-2 training data invisibly, and
+   no gate catches that before real wall-clock is spent (the proposer's own numbers: 2.1-5.7 days at this run's
+   measured throughput). Weighed: bindings 3-4 above exist for exactly this reason — an enforced safety invariant
+   and a persisted per-row record make a bad run diagnosable and salvageable rather than a silent opaque
+   aggregate. Binding 5 stays conservative (no unit gate) but nothing here stops the reviewer from spot-checking
+   a sample of the FIRST generated batch for label sanity before the builder scales to the full corpus walk —
+   the cheap, ordinary mitigation, left to reviewer judgement rather than mandated as a formal gate.
+2. Not binding a hard pair-count (grounds, above) risks a builder under- or over-building relative to what Phase
+   2 actually needs. Weighed: this session could not measure `corpus-deploy-flat`'s actual chunk count from the
+   sandbox (the path sits outside the repo and outside this session's approved reach), so binding a precise
+   number would be a guess dressed as a ruling — the exact "an unexecuted swap is a debt, not a default" failure
+   `docs/00` §6 warns against. The builder measures real corpus-walk yield and reports it; a material shortfall
+   against the illustrative 30-80k figure is data for Phase-2 acceptance to weigh, not grounds to stop or to pad
+   the walk artificially to hit an unratified number.
+
+**Scope note.** This rules the TRAINING-corpus question only. The separate, already-standing Phase-2 ledger
+requirement — a frozen 134-case eval set (`eval/goldset/verifier/cases.json`) and an adversarial wrong-value set
+authored by a context other than the one training the student — is untouched; nothing here substitutes for it.
+
+**Binds:** builder lane, Phase-2 kick-off (next concrete act per the `24RETR-P21` OPEN-FINDINGS row). No
+OPEN-FINDINGS row substance or severity changes; a short pointer note is appended to the `24RETR-P21` row so the
+next fresh context finds this ruling without re-deriving it.
+
+**Delegated; reopens at operator word.**
+
 ### D-24 — This round's finished work (13 staged paths, fully verified) can't be committed by any single lane; how should it land? — PARKED 2026-09-23 (delegated)
 
 **Verdict: PARK** to `AWAITING-OPERATOR.md` (same id), recommending option 1 as the immediate unblock. No

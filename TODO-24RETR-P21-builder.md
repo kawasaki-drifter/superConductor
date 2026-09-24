@@ -588,3 +588,27 @@ label-sanity spot-check once slice 4 (and ideally 5) have landed. `24CONF-P29` (
 is next in queue the first round P21 is genuinely idle — still not this round, P21 not idle.
 `D-22` Part B and `D-24` remain the only other open items in this lane, both still parked to the
 operator, unchanged.
+
+## Round 2026-09-24 (round 23, HEAD `830697699` post-`REVIEW-r239`) — slice 4 still running; no new unblocked work
+
+Re-oriented post-`REVIEW-r239` (independently re-verified rather than trusted: reviewer's own read was
+`progress: 60/250 elapsed=300s accepted=29 dropped=5`, confirming mid-unit, no gate to author this round —
+`D-25` binding 5 already settles no new `gates/` unit for this pipeline). Re-checked:
+
+- `ps aux | grep phase2_corpus_pairs` → both PIDs (`45307` python child, `45304` parent shell) still live.
+- `phase2-corpus-pairs-run4.txt` progressed from r239's `60/250` to `200/250 elapsed=1279s accepted=109
+  dropped=13` — real forward progress, not stalled. `grep -c '^ROW:'` → 220.
+- `DECISIONS-PENDING.md` `## OPEN` → `(none open)`. `AWAITING-OPERATOR.md` re-read in full — `D-22` Part B
+  and `D-24` both still open, unchanged, no new item since round 22. No new `REVIEW-*.md` since `r239`.
+
+Nothing to build: the only queued P21 act (launching slice 5) can't start until this slice reaches `END:`
+(EV5 refuses `--out` reuse). Integrity re-verified green: `citations.sh --check` (`violations=0`),
+`lineage.sh --check` (`violations=0`), `TestG09` (`ok`).
+
+**Next round: check `ops/24RETR-P21-evidence/phase2-corpus-pairs-run4.txt` for an `END:` line.** If
+present, read `SUMMARY:`/`NEXT-SLICE-HINT:`, count `ROW:` lines, and launch slice 5
+(`PHASE2_OFFSET=1000 PHASE2_LIMIT=250`, fresh `--out`). If still running, this same poll-and-report
+pattern repeats. Once slice 4 (and ideally 5) have landed, the next reviewer round should run the full
+label-sanity spot-check per `r238`'s stated threshold, then return to `24CONF-P29` (HIGH, prover pass 200,
+`gates/conductor-rails` `G-RAIL-g` pushd/popd gap) the first round P21 is genuinely idle — still not this
+round, pin holds.

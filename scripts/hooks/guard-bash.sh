@@ -271,7 +271,7 @@ def invocations(s, depth=0):
     return out
 
 
-GIT_VALOPT = {"-C", "--git-dir", "--work-tree", "--namespace", "--config-env", "--super-prefix"}
+GIT_VALOPT = {"-C", "-c", "--git-dir", "--work-tree", "--namespace", "--config-env", "--super-prefix"}
 
 
 def git_sub(args):
@@ -322,7 +322,6 @@ def names(*a):
 
 def forbidden(paths):
     """[(reason, path)] the current role may not write, per guard-paths.sh (the one rule table)."""
-    return []
     if not paths:
         return []
     r = subprocess.run(["sh", os.path.join(hooks, "guard-paths.sh"), "classify"], input=b"\0".join(

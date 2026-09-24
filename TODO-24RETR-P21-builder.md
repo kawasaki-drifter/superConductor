@@ -262,3 +262,31 @@ this is the number that clears Phase-1 leg (a), the thing `HOLE-1` has blocked s
 run died before `END:` (check `EXIT:` and whether the PID is still live), diagnose from the partial output
 rather than re-launching blind — `--out` reuse is refused by EV5 (`out-exists`), so a re-run needs a new
 `--out` path, not the same one.
+
+## Round 2026-09-24 (round 15, HEAD `570a04e25` post-`REVIEW-r230`) — HOLE-1 run finished; results read
+
+`END:` appeared at `08:52:25Z` (`EXIT: 0`, 48m15s wall-clock, 944 live calls). Numbers:
+
+```
+AND-ensemble: true-claim recall 85/352 (24.1%, dropped 37)  control false-accept 0/120 (0.00%, all 3 classes 0.00%)
+gpt-oss:20b solo: wall-recovery 27.0%  control FA 2.5%  |  gemma4:26b solo: wall-recovery 29.9%  control FA 0.0%
+```
+
+**Two different criteria give different verdicts and this round did NOT pick one:**
+- Against the literal "≥85% recall / ≤5% FA" figure this TODO's own round-14 entry named: recall
+  **FAILS** (24.1%), FA clears.
+- Against the criterion `D-4` actually RATIFIED 2026-09-22 (the labelling-precision reframe —
+  `ops/24RETR-P20-evidence/judge-probe/REVIEWER-ADDENDUM-agreement-analysis.md` Finding 2: ≤2% FA on
+  constructed negatives, ≥95% human-spot-check accuracy, throughput inside a week): **all three legs
+  clear** — FA 0.00% ≤ 2%, spot-check 97–100% ≥ 95% (already on record), throughput re-derived from
+  this run's real per-call timing at ≈6.13s/pair combined ≈ 2.1 days for 30k / 5.7 days for 80k, both
+  under a week.
+
+The `≥85% recall` figure is the OLD wall-recovery off-ramp criterion that `D-4`'s own resolution already
+records as known-failing (33.3%/0% at the time) and that the reframe exists to replace — carrying it
+forward as "the" criterion in round 14's note was stale language, not a fresh finding. Full numbers,
+both comparisons, and the reasoning: `REPORT-20260924-round15-builder-HOLE1-results-read.md`.
+
+**Not ruled.** Which criterion governs `24RETR-P21` Phase-1 leg (a) acceptance is a reviewer call, not
+builder's — flagged precisely rather than picked silently. **Next: reviewer reconciles the two criteria
+and rules whether Phase-1 leg (a) clears** (and therefore whether `HOLE-1` closes and Phase 2 unblocks).

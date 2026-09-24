@@ -6479,3 +6479,55 @@ full reasoning in the `OPEN-FINDINGS.md` row itself (no separate `AUDIT-FINDINGS
 the complete measurement, this addendum is the pointer). Not a fix for `D-24` (the `git reset` permission-
 layer wall is separate and still real) — flagged so the operator/next adjudicator re-checks `git diff
 --cached` on `D-24`'s own listed paths before treating every one of them as genuinely staged.
+
+## 2026-09-24 — PROVER PASS 199 (out-of-loop falsifier) at `e241b0db1` (previous pass: 198 at `d27deb61d`)
+
+**Range 198→HEAD** (`git log d27deb61d..HEAD`, 21 commits): `24CONF-P24`/`G-RAIL-f` (guard-bash pathspec
+fix) accepted `r227`; `24RETR-P24`/`G-WVP-f` (decrease-omission fix) accepted `r226`/landed `r225`;
+`24SEAL-P6` and `24CONF-P25` closed (ledger/process rows, not code); a fresh eval harness,
+`eval/wrongvalue_control_p21.py` (`8b5527575`), built and run live this cycle for the P21 pin's HOLE-1
+120-control instrument (`ops/24RETR-P21-evidence/wrongvalue-control-clean-pair-run1.txt`, `END:` at
+`08:52:25Z`, results read by the builder but explicitly **not yet adjudicated** — a criterion-reconciliation
+question left for the reviewer, honestly flagged, not picked silently).
+
+**Filed `24CONF-P26` (HIGH).** Falsified `G-RAIL-f`, the freshest accepted unit, by execution — RUN, not
+READ, reproduced twice against real git in a disposable gitignored scratch repo (`build/gittest3/`, deleted
+before this pass ended; live repo `git status --short` confirmed clean, no residue). `check_commit_landing`'s
+pathspec-resolution fix for `24CONF-P24` is itself hardcoded through `git(*a)`'s `-C root`, but `git_sub`
+discards a `-C <path>` global option's value while walking past it (`i += 2`, value never recorded) — so a
+commit issued via `git -C <subdir> commit -m x <relpath>` (single simple command, no shell `cd`, not caught
+by any compound-command heuristic) or `cd <subdir> && git commit -m x <relpath>` lands a forbidden file with
+the guard's own pathspec-diff view seeing nothing dirty at all. MEASURED: the guard's exact call shape
+(`git -C <root> diff HEAD --name-only -- a_test.go`) returned empty against a real dirty `gates/g/a_test.go`;
+the real commit (`git -C gates/g commit -q -m x a_test.go`) landed it anyway, exit 0, confirmed via
+`git log --stat -1`. Reproduced a second, independent way via the `cd &&` form. HIGH: this is the exact
+"NEVER write to `gates/`" boundary the whole guard exists to hold, under the unattended `docs/00` §6
+delegation this project runs on — ordinary shell usage (`git -C`, `cd`), not an adversarial shape, and
+`.claude/settings.json`'s `Bash(git commit *)` allow-list restricts neither form. `G-RAIL-f`'s own two gates
+never vary cwd/`-C`, so no mutant targets it. Cleared: the three properties the gate does test (unrelated
+dirty forbidden file ignored; directly-named forbidden pathspec still blocks; bulk `-a` still blocks) all
+hold. Full reasoning: `AUDIT-FINDINGS-2026-09-24-24CONF-P26.md`.
+
+**Tripwires (§3), re-proven this pass, not assumed from pass 198:** `just tripwire` → deterministic subset
+GREEN, one line `UNREACHABLE-THIS-ROUND` (screen-locked SEP, environmental, not a regression, matches prior
+passes). Sandbox-denies-network / provenance-never-launders / zeroize-runtime-trigger / provision-* remain
+LIVE/unreachable-per-round (no `livegate` hardware run this pass — same standing gap prior passes recorded,
+not newly discovered). Append-only (`gates/L2.2`) and the loopback traversal tripwire
+(`TestGStoreI_TraversalTagFailsClosed`, `gates/STORE`) independently re-run GREEN. `scripts/citations.sh
+--check` → `violations=0` (`cited=381 resolving=376`, includes this pass's own new `24CONF-P26` citation).
+`scripts/lineage.sh --check` → `violations=0`. `TestG09` → ok.
+
+**Probe classes run this pass:** (1) execution-level falsification of the freshest accepted unit
+(`G-RAIL-f`) via a disposable real-git reproduction, not a read of its gate. (2) a closer read of the P21
+pin's brand-new evidence harness (`eval/wrongvalue_control_p21.py` and its sibling
+`eval/spotcheck_regrade_p21.py`) for proxy gaps — both scripts persist only aggregate stdout counts, never a
+per-task (chunk_id, claim, class, verdict) record; noted but **not filed as a fresh OPEN-FINDINGS row this
+pass** — the unit is still mid-flight (builder round 15 explicitly deferred acceptance to the reviewer, who
+has not yet ruled), and the more urgent, definitively-measured HIGH (`24CONF-P26`) took priority within this
+pass's budget. Naming it here so a future pass does not have to rediscover it: if the reviewer's
+reconciliation leans on these numbers to close HOLE-1, the underlying per-item verdicts (which 3/120
+gpt-oss:20b calls flipped YES on a control; what the 6 unparseable/error verdicts actually contained) are
+unrecoverable without a full, non-deterministic re-run — worth a finding once the unit is actually accepted,
+not before. (3) re-ran the §3 tripwire subset (above). (4) did not run §4b (the intent pass) this cycle —
+last run recently enough in this arc's history that a fresh full `docs/00` re-read was not the differential
+use of this pass's budget; flagging its omission rather than silently skipping it.

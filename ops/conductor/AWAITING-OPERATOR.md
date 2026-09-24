@@ -24,7 +24,7 @@ index-only, non-destructive allow pattern for `git reset -q HEAD -- *` / `git re
 `.claude/settings.json`, so this doesn't cost a fifth lane the same round next time staged work splits
 across role boundaries. Full reasoning: `ops/conductor/DECISIONS-LOG.md` D-24.
 
-### D-22 — Grant sandbox access (or run it yourself) for the `HOLE-1` `corpus-p19-copy.db` rebuild
+### D-22 — ✓ OPERATOR PART DONE 2026-09-24 (store rebuilt) — Grant sandbox access (or run it yourself) for the `HOLE-1` `corpus-p19-copy.db` rebuild
 Parked 2026-09-23 by the adjudicator (delegated): not §3/reserved-set by subject, but this session's Bash
 tool is sandboxed to the repo root, and no conductor-lane tool config can grant itself a wider scope — the
 harness itself refuses the reach, same shape as `D-7`. `24RETR-P21`'s Item 2 (the 120-control wrong-value
@@ -41,6 +41,22 @@ wrong-value coverage, not more samples of the same two arithmetic-increment bran
 running the live pipeline twice, narrow then broad, is the worse ordering. No `docs/` grounds prefer 2
 over 1; both are equally available to you, this is your tooling/time call, not an interpretation this
 lane can make for you. Full reasoning: `ops/conductor/DECISIONS-LOG.md` D-22.
+**✓ OPERATOR RAN IT 2026-09-24 (Claude via Desktop Commander, unsandboxed operator hands — not a conductor
+lane).** `run-after-only.sh` had been pointing at reboot-wiped `/private/tmp` artifacts (`scd-after`,
+`goldrun`, `loadout-full.json`); these were rebuilt from the tree (scd + goldrun compiled from HEAD, which
+carries the entityStopwords fix; loadout restored from `ops/24RETR-P19-evidence/loadout-full.json`),
+`scd-after` boot-verified, then the full pipeline ran 19:06→22:15 (~3h): 686 gold questions answered end
+to end, `after-arm-results.json` produced, and a **278 MB populated store** written, now placed at
+`/private/tmp/p19-measure/corpus-p19-copy.db`. **REMAINING (lane work, NOT operator):** the HOLE-1 120-control
+instrument HARNESS itself must still be BUILT (only its widened perturb generator `eval/wrongvalue_perturb/
+perturb.py` / `24RETR-P22` is done) and then RUN against that store on the clean gpt-oss+gemma4 roster to
+produce the 120-control false-accept number that clears Phase-1 leg (a). The store is out-of-sandbox (278 MB,
+not committable to git), so when the loop finishes building the harness and reaches the RUN, if a sandboxed
+`eval-run` cannot open `/private/tmp/p19-measure/corpus-p19-copy.db`, it parks that step and the operator
+(unsandboxed) runs the harness against the store and commits the small verdict output — the ingest was the
+expensive part and it is done. **FINDING (filed): an eval whose setup lives in reboot-volatile `/private/tmp`
+must rebuild its own artifacts (build scd/goldrun, restore the loadout) rather than assume a hand-staged dir
+from a session weeks gone — `run-after-only.sh` sent the operator chasing a wiped binary.**
 
 ### D-7 — ✓ APPLIED 2026-09-20 — Apply the `24CONF-P1` `.claude/settings.json` fix (one file, staged and tested)
 Parked 2026-09-19 by the adjudicator (delegated): not §3/reserved-set by subject, but the harness itself refused

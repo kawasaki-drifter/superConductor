@@ -290,3 +290,69 @@ both comparisons, and the reasoning: `REPORT-20260924-round15-builder-HOLE1-resu
 **Not ruled.** Which criterion governs `24RETR-P21` Phase-1 leg (a) acceptance is a reviewer call, not
 builder's — flagged precisely rather than picked silently. **Next: reviewer reconciles the two criteria
 and rules whether Phase-1 leg (a) clears** (and therefore whether `HOLE-1` closes and Phase 2 unblocks).
+
+## Round 2026-09-24 (round 16, HEAD `551e6aa16` post-`REVIEW-r231`) — Phase 1 CLEARS; Phase-2 kick-off blocked on a real spec gap, filed `D-25`
+
+`REVIEW-r231` ruled all three legs of the `D-4` reframe clear on the clean roster and named two next
+steps for builder lane: (1) commit `ops/24RETR-P21-evidence/wrongvalue-control-clean-pair-run1.txt`
+(the reviewer's own hazard note said reviewer lane is blocked from doing this, builder should); (2) kick
+off Phase 2.
+
+**Item 1 is factually impossible, not just reviewer-blocked — corrected the record rather than routing
+around it.** Attempted `git add` on the evidence file; `guard-bash.sh`'s post-hook restored it from HEAD
+(silently unstaged; the file itself survived on disk, not deleted). Read `scripts/hooks/guard-paths.sh`
+directly rather than trust the review's assumption: line 4's own comment states the evidence rule is "no
+session edits it, **any role, any mode**," and `reason()` checks the evidence pattern unconditionally,
+before the `conductor`/role branch even runs (lines 57-65) — it is not gated on role at all. Confirmed
+against history: every file currently committed under `ops/24RETR-P21-evidence/`/`ops/24RETR-P20-evidence/`
+either predates the freeze rail (`504048c7f`, 2026-09-19) or was committed by the operator directly,
+unsandboxed (matches `D-22`'s own precedent, `7b1e0d4c2`). **So r231's hazard-note remedy ("builder lane
+should git add it on its next round") does not work for ANY conductor role** — this is a correction to
+hand back, not a rule to route around; did not set `CONDUCTOR_OVERRIDE` (operator-only) or otherwise force
+it. `ops/24RETR-P21-evidence/wrongvalue-control-clean-pair-run1.txt` remains untracked, box-local, and one
+`git clean`/disk-reset from gone — only the operator, unsandboxed, can rescue it. Flagged as a HOLE below.
+
+**Item 2 (Phase 2 kick-off): the concrete next act — assembling the AND-ensemble's labelled output into a
+training set, per r231's own framing — cannot start, because the training corpus itself is unspecified.**
+Traced `REVIEWER-ADDENDUM-agreement-analysis.md` Finding 2/3 (the source of "the whole corpus"/"30-80k
+pairs") and every other frozen doc/report this session can find (`docs/00` §6's three P21 rows, this
+TODO, `OPEN-FINDINGS.md`'s `24RETR-P21` row): none names which corpus, at what scope, or by what
+claim-generation method the 30-80k Phase-2 training pairs are meant to come from. Checked the one
+existing candidate mechanically before recommending anything: `ops/24RETR-P20-evidence/characterise_wall.go`
+(the only corpus-premise-pulling harness in the P20/P21 evidence trail) has a FIXED 352-row cohort — a
+named union of two specific prior-finding sets, not a general corpus scan — so it cannot be re-run at
+scale; a real new pipeline is needed, and I don't have enough to build it without guessing corpus scope
+and claim-synthesis method, both of which are expensive to get wrong (ollama wall-clock is already the
+tight leg, per this round's own leg-(c) numbers). **Filed `D-25`** in `ops/conductor/DECISIONS-PENDING.md`
+`## OPEN` rather than invent an answer — this is exactly the "unratified choice that blocks real progress"
+the pin's decision protocol names, not a builder call.
+
+**Related finding folded into `D-25`, not filed separately:** `eval/wrongvalue_control_p21.py` (this
+round's Phase-1-clearing script) persists only aggregate counts — no per-pair (premise, claim, model,
+verdict) record survives anywhere for the 944 live calls it just made. `REVIEW-r215` already flagged the
+identical limitation in the sibling `spotcheck_regrade_p21.py` as non-blocking; it has now bitten for
+real, since this run's per-pair labels would have been useful Phase-2 seed data and none of it was ever
+written to disk (only the graded aggregate survives, and that already did its job clearing Phase 1).
+Whichever script eventually answers `D-25` must persist per-row JSONL from the start.
+
+**No implementation this round** — per `docs/03`'s PHASE 1 (planning, no code until unblocked); no gate
+exists yet for a distilled-verifier code swap either (checked `ls gates/`, no matching unit), consistent
+with `gates/` deciding done only once the reviewer has something to gate against.
+
+## HOLES (added this round)
+
+- **HOLE-4: `ops/24RETR-P21-evidence/wrongvalue-control-clean-pair-run1.txt` is uncommitted and
+  uncommittable by any conductor role** (see above) — exposed to loss until the operator commits it
+  directly, unsandboxed. Not a D-item (not a judgment call); flagged here and should be flagged in the
+  next report too until it lands.
+- **HOLE-5: no frozen doc specifies the Phase-2 training corpus or claim-generation method.** Filed as
+  `D-25`. Blocks all further Phase-2 data work until ruled.
+- **HOLE-6: the wrongvalue-control-clean-pair run's 944 per-pair labels were never persisted** — aggregate
+  only, per-pair data is gone. Folded into `D-25`'s recommendation (future labelling scripts must persist
+  per-row).
+
+**Next round: check `DECISIONS-PENDING.md`/`DECISIONS-LOG.md` for `D-25`'s ruling.** If ruled, build the
+corpus-generation + persisting-labelling script it names. If still open, re-check for unblocked work
+elsewhere per the pin (`24CONF-P26`, filed prover pass 199, HIGH, is next in queue once P21 idles — not
+this lane's call to jump to while P21 has this open D-item, but worth naming if P21 stays blocked next
+round too).

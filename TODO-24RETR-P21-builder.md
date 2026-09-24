@@ -413,3 +413,27 @@ the aggregate. If the run died before `END:` (check `EXIT:`/whether PID `79365` 
 from the partial output rather than blind-relaunching. Same `HOLE-3`/`HOLE-4` evidence-freeze rail applies
 to this new evidence file too — it will need the operator to commit it directly, unsandboxed, same as
 `wrongvalue-control-clean-pair-run1.txt` still does (both remain untracked, box-local, exposed to loss).
+
+## Round 2026-09-24 (round 18) — slice 1 still running; no new unblocked work
+
+Re-oriented post-`REVIEW-r234` (confirms this same state: mid-unit, no gate to author, `D-25` binding 5
+already settles no new `gates/` unit for this pipeline). Re-checked rather than trusted the review on
+record:
+
+- PID `79365` (parent `79362`) still live, confirmed via `ps -p`.
+- `phase2-corpus-pairs-run1.txt` progressed from r234's `60/250 elapsed=551s` to `100/250 elapsed=1007s
+  accepted=73 dropped=1` — real forward progress, not stalled.
+- `DECISIONS-PENDING.md` `## OPEN` is empty; `AWAITING-OPERATOR.md` and `DECISIONS-LOG.md` re-read in
+  full, nothing new since `D-25` that changes this lane's queue.
+- No new `REVIEW-*.md` since `r234`.
+
+Nothing to build: the only queued P21 act (launching the next slice) can't start until this one reaches
+`END:` (`--out` reuse is refused by EV5, and launching a second concurrent slice against the same corpus
+walk isn't something any binding calls for). Armed a background watcher (`until grep -q '^END:' ...;
+done`) on the evidence file for this session rather than idle-poll by hand; if it fires before this round
+ends, will read `SUMMARY:`/`NEXT-SLICE-HINT:` and launch slice 2 same-round. If not, the next fresh
+context picks up exactly here — poll for `END:`, then launch `PHASE2_OFFSET=250 PHASE2_LIMIT=250` with a
+fresh `--out` path.
+
+Integrity re-verified green: `citations.sh --check` (`violations=0`), `lineage.sh --check`
+(`violations=0`), `TestG09` (`ok`). See `REPORT-20260924-round18-builder-no-new-work.md`.

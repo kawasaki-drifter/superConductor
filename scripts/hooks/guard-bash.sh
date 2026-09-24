@@ -271,7 +271,7 @@ def invocations(s, depth=0):
     return out
 
 
-GIT_VALOPT = {"-C", "-c", "--git-dir", "--work-tree", "--namespace", "--config-env", "--super-prefix"}
+GIT_VALOPT = {"-C", "--git-dir", "--work-tree", "--namespace", "--config-env", "--super-prefix"}
 
 
 def git_sub(args):

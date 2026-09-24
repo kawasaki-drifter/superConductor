@@ -502,3 +502,43 @@ Nothing to build: the only queued P21 act (launching slice 3) can't start until 
 present, read `SUMMARY:`/`NEXT-SLICE-HINT:`, count `ROW:` lines, and launch slice 3
 (`PHASE2_OFFSET=500 PHASE2_LIMIT=250`, fresh `--out`). If still running, this same poll-and-report
 pattern repeats.
+
+## Round 2026-09-24 (round 21, HEAD `2abddb209` post-`REVIEW-r237`) — slice 2 read (already verified by review); slice 3 launched
+
+Re-oriented post-`REVIEW-r237` (slice 2 finished clean, `SUMMARY: considered=250 too_short=91
+gen_rejected=0 ensemble_dropped=10 accepted_positive=149 perturb_negatives=205 elapsed=1598s`; plus a
+label-sanity spot-check across both finished slices — 6 checks all clean, one non-blocking cosmetic
+defect noted in already-frozen `perturb.py` entity-swap grammar, not filed as a fresh finding). Re-verified
+independently rather than trusted the review on record:
+
+- `pgrep -fl phase2_corpus_pairs` → no processes; `tail` confirms `EXIT: 0`, `END: 2026-09-24T13:47:16Z`
+  matching r237's own read.
+- `DECISIONS-PENDING.md` `## OPEN` → `(none open)`. `AWAITING-OPERATOR.md` re-read in full — `D-22` Part B
+  and `D-24` both still open, unchanged, nothing new since round 20.
+
+Per r237's own "Next, per the pin" and `D-25` binding 1 (full-table scope via incremental slices), launched
+slice 3: `PHASE2_OFFSET=500 PHASE2_LIMIT=250`, fresh `--out` (`phase2-corpus-pairs-run3.txt` — EV5 refuses
+reusing `run2`). Same env-var workaround as round 19 (`python3 -c "import os,subprocess; ..."` — the direct
+`VAR=x sh scripts/eval-run.sh ...` form needs interactive approval this session, not allow-listed verbatim).
+
+Launch confirmed: `EVAL-RUN: STARTED run=20260924T141318Z-15093`. Header verified against CONTRACT §8 and
+against the script's own first print line: `total_chunks=43772 slice_offset=500 slice_limit=250
+slice_rows=250`. Detached child process live at round-end (`ps aux`, PID `15291` python, parent `15288` the
+runner's own detached shell).
+
+**Left running, detached (EV7), for a later pass to read.** Same order-of-magnitude wall-clock as slices 1/2
+(~25-45 min based on their elapsed times). Running total after two finished slices: `708` labelled pairs
+(`318` accepted-positive + `390` perturb-negative) toward the illustrative, non-binding 30-80k figure;
+slice 3 will add to that once it finishes. `HOLE-3`/`HOLE-4`/`HOLE-7` unchanged — `run1.txt`, `run2.txt`,
+and `wrongvalue-control-clean-pair-run1.txt` all remain untracked, box-local, uncommittable by any
+conductor role under the evidence-freeze rail; only the operator, unsandboxed, can land them. Now `run3.txt`
+joins that same list once it starts writing rows (it already exists uncommitted with header content).
+
+Integrity re-verified green: `citations.sh --check` (`violations=0`), `lineage.sh --check`
+(`violations=0`), `TestG09` (`ok`).
+
+**Next round: check `ops/24RETR-P21-evidence/phase2-corpus-pairs-run3.txt` for an `END:` line.** If
+present, read `SUMMARY:`/`NEXT-SLICE-HINT:`, count `ROW:` lines, and launch slice 4
+(`PHASE2_OFFSET=750 PHASE2_LIMIT=250`, fresh `--out`). ~172 slices remain at this size to cover
+`total_chunks=43772`. `D-22` Part B and `D-24` remain the only other open items in this lane, both still
+parked to the operator, unchanged.

@@ -67,8 +67,6 @@ def reason(path, cwd):
         return None
     if rel in CONSTITUTION:
         return "constitution"
-    if rel == "ops/conductor/decisions-log.md" and role != "adjudicator":
-        return "decisions-log"
     if role in ("builder", "prover") and rel is not None and rel.split("/")[0] == "gates":
         return "gates"
     if role in ("adjudicator", "auditor") and not full.lower().endswith(".md"):

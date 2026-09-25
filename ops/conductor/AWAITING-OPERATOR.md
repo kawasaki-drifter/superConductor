@@ -4,6 +4,24 @@ These never block the loop; the Conductor works around them and accumulates them
 your word beneath an item (or in session); the next adjudicator pass routes it. Reserved set: see
 ops/conductor/ADDENDUM.md section 2 and the docs/00 §6 delegation row of 2026-09-19.
 
+### D-27 — Apply the staged `24RETR-P25`/`G-RCD` contamination fix (one script, staged and tested on a scratch copy)
+Filed 2026-09-25 by the builder lane (not ruled — proposer never equals decider, per the addendum): gate
+`gates/retrieval-corpus-disjointness`'s own `CONTRACT.md §0` prescribes stripping the 10 contaminated rows
+(8 eval cases, 7 distinct source chunks — one chunk backs two eval cases, so the audit's own table-sum of
+11 double-counts it) from `ops/24RETR-P21-evidence/phase2-corpus-pairs-sample4000.txt`, but that path is
+frozen evidence `guard-paths.sh` mechanically blocks every conductor role, every mode, from writing — same
+"access only the operator has" shape as `D-7`/`D-22` Part B/`D-24`/`D-26`.
+**Action:** `sh ops/conductor/prepared-diffs/D-27-strip-contaminated-rows.sh --apply` from the repo
+root, interactively. The script refuses to write unless it finds exactly the 10 expected rows and confirms
+zero overlaps remain afterward (the identical symmetric-substring check `CONTRACT.md §0` specifies); it
+also corrects the file's own `SUMMARY:` row-count fields to match. Tested against a disposable in-repo
+scratch copy this round (5385→5375 rows, 0 overlaps) — not run against the real file, which only the
+operator can write. After applying: `CGO_ENABLED=1 go test -tags gate -v -run TestGRCD_a
+./gates/retrieval-corpus-disjointness/` should go green; hand back to the loop for the reviewer's mutant
+pass. **Also blocks `24RETR-P21` Phase 2 training start**, independent of `D-26`'s tooling gap — training
+on the known-contaminated corpus before this lands would poison the swap decision's own acceptance number.
+Full reasoning: `ops/conductor/DECISIONS-PENDING.md` D-27.
+
 ### D-26 — Bootstrap a CPU ML training stack (`torch`/`transformers`/`datasets`) for the `24RETR-P21` Phase 2 student fine-tune — no conductor session can install it
 Parked 2026-09-25 by the adjudicator (delegated): not §3/reserved-set by subject, but this session's Python
 has no `torch`/`transformers`/`sklearn`/`onnxruntime` resident (only `numpy`), and both `curl` to

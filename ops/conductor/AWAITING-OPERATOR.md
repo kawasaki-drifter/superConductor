@@ -4,7 +4,16 @@ These never block the loop; the Conductor works around them and accumulates them
 your word beneath an item (or in session); the next adjudicator pass routes it. Reserved set: see
 ops/conductor/ADDENDUM.md section 2 and the docs/00 §6 delegation row of 2026-09-19.
 
-### D-27 — Apply the staged `24RETR-P25`/`G-RCD` contamination fix (one script, staged and tested on a scratch copy)
+### D-27 — ✓ RESOLVED 2026-09-25 (operator word; no operator action needed) — Apply the staged `24RETR-P25`/`G-RCD` contamination fix
+**SUPERSEDED before any operator action was taken.** The action below (apply the staged row-stripping
+script to the frozen `sample4000.txt`) was this D-item's own filed recommendation (option 1), but the
+adjudicator's ruling on this same id (`DECISIONS-LOG.md` D-27, 2026-09-25) went the OTHER way: option 3
+adopted instead — the builder lane regenerates a corrected corpus fresh, under a path OUTSIDE any
+`*-evidence/` directory, excluding the 8 contaminating eval-case chunk ids; the frozen, contaminated
+`sample4000.txt` stays untouched as an honest record; the reviewer lane repoints
+`gates/retrieval-corpus-disjointness` at the new artefact. This is entirely in-delegation builder/reviewer
+work — **no operator action item remains on this id.** Left below verbatim as the record of the
+superseded proposal, per the ledger's own "don't silently rewrite a dated entry" discipline.
 Filed 2026-09-25 by the builder lane (not ruled — proposer never equals decider, per the addendum): gate
 `gates/retrieval-corpus-disjointness`'s own `CONTRACT.md §0` prescribes stripping the 10 contaminated rows
 (8 eval cases, 7 distinct source chunks — one chunk backs two eval cases, so the audit's own table-sum of
@@ -22,7 +31,16 @@ pass. **Also blocks `24RETR-P21` Phase 2 training start**, independent of `D-26`
 on the known-contaminated corpus before this lands would poison the swap decision's own acceptance number.
 Full reasoning: `ops/conductor/DECISIONS-PENDING.md` D-27.
 
-### D-26 — Bootstrap a CPU ML training stack (`torch`/`transformers`/`datasets`) for the `24RETR-P21` Phase 2 student fine-tune — no conductor session can install it
+### D-26 — ✓ RESOLVED 2026-09-25 (operator word) — Bootstrap a CPU ML training stack for the `24RETR-P21` Phase 2 student fine-tune
+**RESOLVED: neither parked option (pre-staged wheel cache, nor a network exception).** Operator ruling
+(`docs/00-PRODUCT.md` §6, 2026-09-25): the student fine-tune is an OPERATOR-RUN step, in a normal Python
+env OUTSIDE the conductor sandbox — the same operator/loop split `D-25` already drew for corpus
+generation. The loop's own job is the disciplined GRADE (running the trained model against the frozen
+eval needs no training stack at all), so the tooling-bootstrap question below is moot; no wheel cache is
+staged, no network exception is granted. **The student base architecture is separately resolved in the
+same ruling: DeBERTa-v3-small class**, further specifying (not reopening) sub-question (4) below, which
+already delegated the architecture pick to the builder lane. **No operator action item remains on this
+id.** Left below verbatim as the record of the original filing, per the ledger's own discipline.
 Parked 2026-09-25 by the adjudicator (delegated): not §3/reserved-set by subject, but this session's Python
 has no `torch`/`transformers`/`sklearn`/`onnxruntime` resident (only `numpy`), and both `curl` to
 `pypi.org` and `pip3 list` were refused outright by the harness's own permission layer — "this command

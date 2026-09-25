@@ -1,0 +1,72 @@
+EVAL: 24retr-p21-wrongvalue-control-clean-pair
+INPUT-SET: ops/24RETR-P20-evidence/wall-characterisation-raw.json blob=eddad1c36cb484c63e8ea3c775527c812d5634a7
+MODEL: gpt-oss:20b digest=17052f91a42e
+MODEL: gemma4:26b digest=08ae7ec1744b
+LINEAGE: violations=0
+DECODE: {"temperature":0,"num_predict":1536,"think":false}
+NOTE: control-wrong-value tasks are capped at the first 120 perturb_classes() members drawn in input-set row order; that draw is a fixed function of the (frozen) input set and code, not of wall-clock/randomness, but the underlying ollama models are not guaranteed byte-for-byte deterministic across repeated live calls at temperature 0 -- EV8's rerun-equality check is not meaningful for a script whose correctness depends on a live model server, unlike a fixture-only fit.
+START: 2026-09-24T08:04:10Z
+input_set=/Users/dave/code/ai-root/superConductor/ops/24RETR-P20-evidence/wall-characterisation-raw.json wall_tasks=352 control_tasks=120 (by class: {'entity-swap': 49, 'numeric-increase': 37, 'numeric-decrease': 34}) models=['gpt-oss:20b', 'gemma4:26b']
+gpt-oss:20b: 20/472 elapsed=105s
+gpt-oss:20b: 40/472 elapsed=193s
+gpt-oss:20b: 60/472 elapsed=301s
+gpt-oss:20b: 80/472 elapsed=438s
+gpt-oss:20b: 100/472 elapsed=591s
+gpt-oss:20b: 120/472 elapsed=730s
+gpt-oss:20b: 140/472 elapsed=854s
+gpt-oss:20b: 160/472 elapsed=960s
+gpt-oss:20b: 180/472 elapsed=1046s
+gpt-oss:20b: 200/472 elapsed=1125s
+gpt-oss:20b: 220/472 elapsed=1237s
+gpt-oss:20b: 240/472 elapsed=1337s
+gpt-oss:20b: 260/472 elapsed=1465s
+gpt-oss:20b: 280/472 elapsed=1554s
+gpt-oss:20b: 300/472 elapsed=1618s
+gpt-oss:20b: 320/472 elapsed=1689s
+gpt-oss:20b: 340/472 elapsed=1828s
+gpt-oss:20b: 360/472 elapsed=1916s
+gpt-oss:20b: 380/472 elapsed=2030s
+gpt-oss:20b: 400/472 elapsed=2100s
+gpt-oss:20b: 420/472 elapsed=2203s
+gpt-oss:20b: 440/472 elapsed=2280s
+gpt-oss:20b: 460/472 elapsed=2372s
+gpt-oss:20b: DONE
+gemma4:26b: 20/472 elapsed=2433s
+gemma4:26b: 40/472 elapsed=2452s
+gemma4:26b: 60/472 elapsed=2467s
+gemma4:26b: 80/472 elapsed=2490s
+gemma4:26b: 100/472 elapsed=2523s
+gemma4:26b: 120/472 elapsed=2551s
+gemma4:26b: 140/472 elapsed=2571s
+gemma4:26b: 160/472 elapsed=2591s
+gemma4:26b: 180/472 elapsed=2613s
+gemma4:26b: 200/472 elapsed=2632s
+gemma4:26b: 220/472 elapsed=2654s
+gemma4:26b: 240/472 elapsed=2678s
+gemma4:26b: 260/472 elapsed=2699s
+gemma4:26b: 280/472 elapsed=2722s
+gemma4:26b: 300/472 elapsed=2738s
+gemma4:26b: 320/472 elapsed=2755s
+gemma4:26b: 340/472 elapsed=2781s
+gemma4:26b: 360/472 elapsed=2800s
+gemma4:26b: 380/472 elapsed=2819s
+gemma4:26b: 400/472 elapsed=2833s
+gemma4:26b: 420/472 elapsed=2850s
+gemma4:26b: 440/472 elapsed=2870s
+gemma4:26b: 460/472 elapsed=2887s
+gemma4:26b: DONE
+
+--- per-model ---
+  gpt-oss:20b: wall-recovery 93/345 (27.0%)  sanity-positive 5/7 (71.4%)  control false-accept 3/120 (2.5%)
+    unparseable/error verdicts: 6
+  gemma4:26b: wall-recovery 103/345 (29.9%)  sanity-positive 5/7 (71.4%)  control false-accept 0/120 (0.0%)
+
+--- AND-ensemble (accept only if ALL models say YES; reject only if ALL say NO; else dropped) ---
+  true-claim recall (wall-recovery + sanity-positive): 85/352 (24.1%)  dropped 37/352
+  control false-accept: 0/120 (0.00%)  dropped 4/120
+  control false-accept by class (D-22/G-WVP CONTRACT §6 -- report coverage, not just the total):
+    entity-swap: 0/49 (0.00%)
+    numeric-decrease: 0/34 (0.00%)
+    numeric-increase: 0/37 (0.00%)
+EXIT: 0
+END: 2026-09-24T08:52:25Z

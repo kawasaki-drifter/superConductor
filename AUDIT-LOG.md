@@ -6657,3 +6657,89 @@ containment check to fuzzy/paraphrase-level overlap (only exact-substring contai
 paraphrased-but-not-verbatim eval passage could still leak via semantic similarity even where this pass's
 strict text check found none; named as a narrower probe than the property deserves, not exhausted here.
 `gates/L5.7` remains untouched, same standing gap named across passes 187-200.
+
+## 2026-09-25 — PROVER PASS 202 (out-of-loop falsifier) at HEAD `b162d47cb` (previous pass: 201 at `98c06818c`)
+
+**Range 201→HEAD** (`git log 98c06818c..HEAD`, 7 commits): no unit was ACCEPTED in this range either.
+`r243` gated `24RETR-P25`/`G-RCD` (RED, gate-first); `r244` did no new work; the auditor landed a fresh
+pass filing `24CONF-P30`; `r245` gated `24CONF-P28`/`G0.3v` (RED, gate-first); the builder committed a fix
+for `24CONF-P29`/`G-RAIL-h` (`712c0fa7d`, "mutant pass still owed at acceptance" — not yet reviewer-verified);
+the builder then found `G-RCD`'s prescribed fix path is frozen evidence guard-paths.sh blocks every role from
+writing, and filed `D-27` to park it (`b162d47cb`). Nothing here crossed the ACCEPTED line, so per this
+lane's own pass-201 precedent, went looking for the richest seam rather than declaring idle.
+
+**Filed `24CONF-P31` (HIGH).** Chose to stress-test the freshest committed artifact in the tree — `712c0fa7d`'s
+fail-safe-by-default rewrite of `cd_seen` (`24CONF-P29`) — even though it is not yet reviewer-accepted,
+because it is committed, security-relevant, shipped code in the same lane the last two prover passes found
+live bypasses in. Found something upstream of the fix and considerably more severe. `guard-bash.sh`'s
+command parser (`simple()`/`invocations()`) only recognizes a command as a command in shell-level COMMAND
+position or inside a fixed `WRAPPERS` allowlist (`env`, `sudo`, `xargs`, `xcrun`, …); a program that takes a
+full command as its own ARGUMENT rather than re-invoking the shell — `find … -exec CMD \;` is the clean,
+ordinary example — is opaque: the wrapper's own name is the only verb the parser ever sees. MEASURED, not
+argued, at two layers: (1) extracted the real `pre()` function verbatim from the shipped heredoc via
+`compile()`/`exec()` and confirmed `find . -maxdepth 0 -exec git push origin main {} \;`, the `-execdir`
+variant, `find -exec codesign …`, and `find -exec pkill …` all return NOT BLOCKED, while the bare forms of
+all three correctly BLOCK in the same run — `invocations()`'s own return value shows why: the `find` payloads
+produce exactly one tuple, verb `find`, with `git`/`push`/`origin`/`main` folded into its own `args`, so
+`denied()` is never called on them. (2) closed the loop past the parser's verdict: in a disposable gitignored
+scratch repo (`build/prover-findexec-probe/`, destroyed this pass, live repo confirmed clean before/after),
+mirroring `G-RAIL-f/g/h`'s own fixture shape, ran `find . -maxdepth 0 -exec git commit -q -m x
+gates/g/a_test.go {} \;` for real (no hook in the loop) — it lands a real commit, tampered content readable
+back from `git show HEAD`. This defeats the PRIMARY denial mechanism (`denied()`) for all six outright-denied
+verbs simultaneously, including `git push` — the sole control on the CONDUCTOR ADDENDUM's first-named reserved
+act, "distribution/notarization or anything leaving this box" — not merely a fallback heuristic like
+`24CONF-P26`/`24CONF-P29`. Graded HIGH and argued, against `CONTRACT.md` §6's own "obfuscation boundary"
+(`python3 -c`, `eval`, base64, raw HTTP), that `find -exec` sits inside the rail's stated scope, not outside
+it: it is a native, ungarbled shell construct requiring no evasive intent, the same "ordinary accident of an
+LLM lane" class as `pushd`/`popd`. Full reasoning: `AUDIT-FINDINGS-2026-09-25-24CONF-P31.md`.
+
+**Tripwires (§3):** `sh scripts/citations.sh --check` → `violations=0` (`cited=387 resolving=382`, up from
+385/380 at pass 201 — this pass's own new finding + detail file added citation sites). `sh scripts/lineage.sh
+--check` → `violations=0` (`files=396 json-bindings=10`, up from 395 — this pass's own new files). `CGO_ENABLED=1
+go test -tags gate -count=1 -run TestG09 ./gates/D0/` → `ok`. `just tripwire` → **anomaly, recorded not
+suppressed**: the first run ran past its normal completion time and was moved to a background task by the
+harness; the captured output file held only 42 lines, starting mid-sentence (truncated — the deterministic
+per-line OBSERVED census that normally opens the transcript was not in the file at all), ending
+`TRIPWIRE FAILED: a load-bearing property regressed... STOP` / `error: recipe tripwire failed with exit code
+1`. Could not identify WHICH line regressed from the truncated capture. Immediately re-ran `just tripwire`
+foreground, full output redirected to a file this time (`build/prover-tripwire-rerun.log`, 91 lines, complete
+from the census line through the closing banner): **fully GREEN this time** — `TRIPWIRE: deterministic subset
+GREEN — every line above printed its own OBSERVED count`, all ~30 deterministic lines EXECUTED/green, including
+the real-codesign `seal-fails-closed EPHEMERAL twins` line (`l23seal.test`, signed as 'Apple Development:
+dave@davehill.org'). Not filed as a finding — a single unreproduced FAIL with no captured mechanism is not a
+measured effect, and manufacturing one from a truncated log would be exactly the false-finding the charter
+(§4) warns against. Recorded instead as a named anomaly: either a transient flake in a real-codesign/keychain
+line under concurrent load (this pass had several `python3`/`git` subprocesses running in scratch dirs around
+the same time, in unrelated directories, extremely unlikely to touch the keychain — noted, not confirmed as
+cause), or a genuine intermittent regression that this pass's tooling could not catch in the act. **Next pass
+should treat a second unexplained `just tripwire` FAIL as a filed finding, not a retry-and-move-on.** Same
+standing LIVE/unbuilt-mutant set as every prior pass (sandbox-denies-network, provenance-never-launders,
+zeroize-runtime-trigger, the three provision-* tripwires, both opaccess tripwires) — unreachable from this
+sandboxed session, named not assumed clear.
+
+**Section 4b:** not run this pass — no whole-tier landing since the last full read, and the differential-use
+judgement favoured chasing the live, measured parser bypass within budget. Flagging the omission per the
+project's standing rule, same as pass 201.
+
+**Probe classes run this pass:** (1) orientation — compared `AUDIT-LOG.md`'s last recorded HEAD against
+`git log` to confirm no unit was accepted in range, before looking for anything to falsify by execution. (2)
+direct execution of the real, unmodified, freshly-committed (not-yet-accepted) fix's own code, extracted
+verbatim via `compile()`/`exec()` rather than reasoned about from the diff, against seven payloads spanning
+the six denied verbs and both bare and `find -exec`-wrapped forms. (3) parser-internals probe — printed
+`invocations()`'s own return value directly (not the pre() verdict alone) to show the STRUCTURAL reason for
+the miss, not just that a miss occurred. (4) live execution of the real, unguarded git operation past the
+hook's static verdict, in a disposable scratch repo mirroring the unit's own fixture shape, reading the landed
+content back out of real git history. (5) same-pass negative control confirming the bare/shell-separator/
+already-wrapped forms of all three tested denied verbs still correctly block, so this is a gap in an
+unrecognized-wrapper's argument list specifically, not a general regression. (6) re-execution of four of the
+five standing integrity checks, forced non-cached (`just tripwire` incomplete at write-time, see above).
+
+**NOT RUN, gap visible, standing:** did not chase every other opaque-argument-taking program with the same
+shape (`parallel`, `watch`, `ssh …`, GNU `xargs` with `-I` used unusually) beyond confirming `-execdir`
+alongside `-exec` — named as the same CLASS in this finding's own "shape of the fix," not exhausted here. Did
+not independently re-verify `24CONF-P28`'s or `24CONF-P30`'s standing OPEN findings this pass (both freshly
+filed/gated, not yet reviewer-touched further; the more urgent differential use of this pass's budget was the
+fresh, live parser bypass). Did not diagnose the root cause of the one-off `just tripwire` FAIL beyond
+confirming it did not reproduce on immediate retry — see Tripwires above; a full transcript from the FIRST
+(failing) run was never obtained, only the truncated tail. `gates/L5.7` remains untouched, same standing gap
+named across passes 187-201.

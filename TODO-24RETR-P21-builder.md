@@ -612,3 +612,53 @@ pattern repeats. Once slice 4 (and ideally 5) have landed, the next reviewer rou
 label-sanity spot-check per `r238`'s stated threshold, then return to `24CONF-P29` (HIGH, prover pass 200,
 `gates/conductor-rails` `G-RAIL-g` pushd/popd gap) the first round P21 is genuinely idle — still not this
 round, pin holds.
+
+## Round 2026-09-25 (round 24, HEAD `ce51b77d5` post-`REVIEW-r241`) — Phase 2 kick-off attempted; sandbox has no training stack, filed `D-26`
+
+Re-oriented post-`REVIEW-r241` (no new commits since `r240`'s Phase-2 corpus freeze; r241's own flagged note:
+"P21 is NOT idle: Phase 2 kickoff is the queued, unblocked act," and names the prior round's "no task in
+message" reply as a driver/prompting gap, not a substantive finding). Per r240/r241's own "Next, per the
+pin": attempted Phase 2 kick-off — train the distilled student verifier against the frozen 5,385-pair
+`ops/24RETR-P21-evidence/phase2-corpus-pairs-sample4000.txt`, gated eventually by the frozen 134-case
+`eval/goldset/verifier/cases.json`.
+
+**Checked the actual environment before writing any training code, rather than assuming a stack exists:**
+- `python3 -c "import torch"` → `ModuleNotFoundError`. Same for `transformers`, `sklearn`. `numpy` IS present
+  (`2.5.1`).
+- `python3 -c "import onnxruntime"` → `ModuleNotFoundError` (no local ONNX-export tooling either).
+- `pip3 list` and `curl … pypi.org` both refused outright by the harness — **"This command requires
+  approval"** — before any repo-level check ran. No non-interactive session can answer that prompt, so
+  installing a training stack is not possible from inside this round.
+
+This is a real, measured tooling gap, not a judgement call to route around — filed `D-26` in
+`ops/conductor/DECISIONS-PENDING.md` `## OPEN` (not ruled by this session; per the addendum, proposer never
+equals decider). Distinguished explicitly from `D-25`, which already ruled: the corpus-GENERATION step moves
+to the operator, but "the disciplined train+grade stays in the loop" — this filing does not ask to reopen
+that split, it surfaces that the loop as currently provisioned cannot execute the half `D-25` assigned to
+it. Also named, orthogonal to the tooling gap: no frozen doc specifies a student architecture (base
+checkpoint/framework/objective) to fine-tune — `eval/verifier-bakeoff/`'s four candidates are a bake-off of
+pre-trained models, not a named fine-tuning target.
+
+**Did not invent a workaround architecture** (e.g. a numpy-only lexical/embedding classifier) to route
+around the missing stack — no spec anywhere calls for that shape, the eventual production path is a
+"deterministic signed ONNX cross-encoder" per the `24RETR-P21` `OPEN-FINDINGS.md` row's own safety
+invariant, and guessing an unevaluated architecture risks silently poisoning the swap decision exactly as
+`D-25`'s own "considerations against" section warned for the corpus-generation method.
+
+Standing checks re-verified green: `sh scripts/citations.sh --check` (`violations=0`), `sh
+scripts/lineage.sh --check` (`violations=0`), `CGO_ENABLED=1 go test -tags gate -count=1 -run TestG09
+./gates/D0/` (`ok`). `DECISIONS-PENDING.md` `## OPEN` was empty at round start; now holds `D-26`.
+`AWAITING-OPERATOR.md` re-read in full — `D-24` (git-reset split) and the `D-22` HOLE-1 harness-build/run
+remainder are the only other open items, both unchanged, unrelated to this round.
+
+**Nothing else in the P21 lane is unblocked this round** — Phase 2 training was the queued next act and
+it is now filed, not silently stalled. Per the CONDUCTOR ADDENDUM §3 ("if your lane cannot green its unit
+after honest attempts, file the finding, write your report, and end the session cleanly"), ending this round
+here rather than thrashing on a blocked step.
+
+**Next round:** check `ops/conductor/DECISIONS-LOG.md` for `D-26`'s ruling. If option 1 (offline wheel
+cache) lands, verify the vendored packages are present and importable, then write the actual fine-tuning
+script (architecture per whatever the ruling names or, absent that, builder-lane judgement) and run it
+against `phase2-corpus-pairs-sample4000.txt`, grading against `eval/goldset/verifier/cases.json`. If `D-26`
+is still open, re-check rather than re-attempt the same blocked installs, and look for other unblocked P21
+or higher-severity work per the addendum's severity-ordering rule before reporting no progress twice.

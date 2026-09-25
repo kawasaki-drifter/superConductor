@@ -5,46 +5,21 @@ Proposer never equals decider. Reserved-set items still get filed here; the adju
 
 ## OPEN
 
-### D-27 — `24RETR-P25`/`G-RCD`'s own CONTRACT prescribes stripping 11 rows from a `ops/*-evidence/` file that `guard-paths.sh` mechanically blocks every conductor role, every mode, from writing — how does the builder lane land the fix?
+(none)
 
-**Options:**
-1. Operator applies the 11-row strip to `ops/24RETR-P21-evidence/phase2-corpus-pairs-sample4000.txt`
-   interactively, outside any conductor session (same "access only the operator has" shape as
-   `D-7`/`D-22` Part B/`D-24`/`D-26`'s tooling half) — the builder lane stages the exact row-set to
-   remove (the 8 flagged eval-case ids' `train_true`/`train_false` pairs, enumerated in
-   `AUDIT-FINDINGS-2026-09-25-24RETR-P25.md` and reproduced identically in `REVIEW-r243`) as a
-   prepared diff/script for the operator to run, then `gates/retrieval-corpus-disjointness`'s `G-RCD-a`
-   is re-run to confirm green.
-2. Grant a scoped, one-time `guard-paths.sh` exception for this specific path/commit (widen the rail) —
-   not this lane's to rule: a hook exception is the harness's consent model, the same reasoning `D-7`/
-   `D-22` gave for tool permission grants, not a `docs/` interpretation available to a builder or even
-   an adjudicator session.
-3. Regenerate a *new*, disjoint corpus at a fresh, non-`evidence` filename (e.g. re-run
-   `eval/phase2_corpus_pairs.py` with an eval-chunk exclusion added, freeze the output under a new,
-   dated name) and ask the reviewer lane (which owns `gates/**`) to repoint
-   `CONTRACT.md §0/§1`/`g_rcd_test.go` at the new artifact, leaving the original frozen file as an
-   untouched historical record of the contaminated run. This avoids touching `ops/*-evidence/` at all
-   but requires reviewer-lane action to move the gate's own named path — not something the builder can
-   do to `gates/**` directly (`docs/03` §2, "gates/ decides done; you do not write it").
-4. Leave `24RETR-P25` red and stall — rejected outright per `docs/03-METHOD.md` §5, never stall waiting
-   on a decision.
-
-**Recommendation:** Option 1, matching the precedent `D-7`/`D-22` Part B/`D-24`/`D-26` already
-established for "the fix is known and small but the write is mechanically outside any conductor
-session's reach" — I (builder) will stage the exact strip as a script/diff this round so the operator's
-act is a single, reviewable, reversible command, same shape as `D-7`'s `cp` and `D-22`'s
-`run-after-only.sh`. Option 3 is a reasonable fallback if the operator prefers never touching frozen
-evidence even once, but it costs an extra reviewer-lane round to move the gate's path and produces two
-divergent corpus files in the tree (old contaminated one kept, new clean one gated) — more moving parts
-for the same end state. Option 2 is foreclosed for the reason `D-7` already gave.
-
-**Note, not part of this fork:** `CONTRACT.md §0` itself already anticipates the fix might be
-"stripping rows from the frozen corpus file... or both" — the CONTRACT's own authors did not appear to
-check that path against `guard-paths.sh`'s blanket evidence freeze before writing it. This is not this
-D-item's question to rule (the CONTRACT stands; `gates/` is not builder's to edit), but it is worth the
-reviewer lane knowing for next time a fix is prescribed against a frozen-evidence path.
-
-**Proposer:** builder, 2026-09-25.
+(D-27 ruled 2026-09-25 — option 3 adopted, AGAINST the proposer's own recommendation (option 1): a
+fully in-delegation path exists and does not need to park on "access only the operator has" — the
+gate's own CONTRACT §0 already names generator-side exclusion as an acceptable fix, and `eval/
+phase2_corpus_pairs.py` already runs successfully against the reachable `HOLE-1`-rebuilt `CORPUS_DB`
+with no `D-26`-shaped tooling gap. Builder regenerates a corrected sample (excluding the 8 eval-case
+chunk ids) under a path OUTSIDE any `*-evidence/` directory; the contaminated `ops/24RETR-P21-evidence/
+phase2-corpus-pairs-sample4000.txt` is NOT edited or deleted, staying an honest record of the leaked
+run; reviewer lane repoints `gates/retrieval-corpus-disjointness`'s CONTRACT/test at the new artefact
+and re-verifies `G-RCD-a` green. Option 1 rejected: hand-editing frozen evidence to green a red gate is
+the exact failure `guard-paths.sh`'s own message names ("falsifies the record"), not merely a wall to
+route around via the operator's hand, and no operator access was actually needed once checked. Option 2
+foreclosed (tool-permission grant, not a docs/ call). Option 4 rejected (never stall). `24RETR-P25`
+stays OPEN pending both binds landing — see DECISIONS-LOG.md)
 
 (D-26 ruled/split 2026-09-25 — option 4 REJECTED (never stall); option 3 REJECTED, D-25 not reopened (the
 tooling gap is an execution fact, not new grounds against D-25's process reasoning); the tooling-bootstrap

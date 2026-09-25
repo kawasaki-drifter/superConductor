@@ -13,6 +13,98 @@ classify` before writing (a `docs/00-PRODUCT.md`-path probe round-tripped `const
 below unchanged, then deletes the staging file. This landing act is not a re-ruling — D-21 (filed by the
 reviewer over this exact mechanical gap) is ruled separately, below D-19.
 
+### D-27 — `24RETR-P25`/`G-RCD`'s own CONTRACT prescribes stripping 11 rows from a `ops/*-evidence/` file that `guard-paths.sh` mechanically blocks every conductor role, every mode, from writing — how does the builder lane land the fix? — RULED 2026-09-25 (delegated)
+
+**Verdict: RULE — option 3 adopted, AGAINST the proposer's own recommendation (option 1).** Option 2 and
+option 4 are rejected for the reasons the proposer itself already gives, and I concur without needing to
+re-derive them: option 2 (widen `guard-paths.sh`) is a tool-permission grant, not a `docs/` interpretation
+any conductor role — adjudicator included — has grounds to issue (`D-7`'s standing reasoning); option 4
+(stall) is foreclosed outright by `docs/03-METHOD.md` §5, "never stall waiting for a decision."
+
+**Reserved-set check, done first.** Not named in `ADDENDUM` §2's five items by subject matter: not
+distribution/notarization, not the frozen v1.0 completion set, not a §3 invariant relaxation, not a
+constitution amendment (neither `gates/**` nor `eval/` is a constitution doc), not a physical/live
+operator act, not MBOM.
+
+**Why this does NOT park on the "access only the operator has" clause the proposer's own precedent chain
+leans on.** `D-7`/`D-22` Part B/`D-24`/`D-26`'s tooling half all share one shape: no path exists inside
+the conductor delegation's own reach to the needed effect — a `git reset` Claude Code's permission layer
+refuses outright, a sandbox boundary no lane's tool config can widen, an ML stack no network install can
+reach. This D-item is not that shape. I verified directly, before ruling, that a fully in-delegation path
+exists and is cheap: `gates/retrieval-corpus-disjointness/CONTRACT.md` §0 itself already names it —
+*"adding exclusion to the generator before any future regeneration... or both"* — and `eval/
+phase2_corpus_pairs.py`, read in full this session, already runs against a live, reachable
+`CORPUS_DB` (`/private/tmp/p19-measure/corpus-p19-copy.db`, the `HOLE-1` rebuild `D-22`/`D-26` already
+established is resident and working — this script's own 4000-row sample is the proof it ran successfully
+against that path once already) with no additional tooling gap of `D-26`'s kind. Regenerating a corrected
+sample is an ordinary rerun of an already-working, already-committed, EV2-registered script with one added
+exclusion parameter — squarely inside what the builder lane does every round, not a wall only the
+operator's own hand can pass. Pattern-matching this D-item onto the `D-7`/`D-22`/`D-24`/`D-26` precedent
+chain by surface shape ("guard-paths blocks a write, so park it like the others") would extend a
+"needs-operator-access" ruling to a case that, checked, does not actually need it — the same "an
+unexecuted swap is a debt, not a default" discipline `docs/00` §6 names cuts against taking the
+precedent's shape on citation alone without re-verifying it holds here.
+
+**Why option 3 over option 1 on the merits, not just on avoiding a PARK.** `guard-paths.sh`'s own header
+comment states the rule's purpose in one line I read directly this session: *"ops/*-evidence/ is frozen
+history — no session edits it, any role, any mode"* — and its block message for this exact case reads
+*"Editing evidence to green a check falsifies the record. File a finding instead."* That is not merely a
+mechanical wall to route around via the operator's hand; it names the SUBSTANTIVE reason the wall exists,
+and hand-editing the frozen corpus file to remove precisely the rows that make a red gate go red is the
+shape that message describes, whether the edit is made by a conductor session or, via a prepared script,
+by the operator's own hand — the mechanism's fail-closed posture does not carve out an exception for "the
+operator ran it," and neither does the reasoning behind it. `docs/00-PRODUCT.md`'s 2026-08-27 row states
+the generalizable form: a system whose trust path can be made to assert something false by a downstream
+actor's convenience is the exact failure this project's method exists to refuse. **Option 3 sidesteps the
+question entirely rather than resolving it in the safer direction only by luck:** the corrected corpus is
+generated fresh, under a path outside any `*-evidence/` directory (confirmed against `guard-paths.sh`'s
+own `OUTSIDE_EVIDENCE` pattern, which matches on the directory segment, not on file novelty — a *new* file
+inside `ops/24RETR-P21-evidence/` would be blocked identically to editing the old one, so the new artefact
+must live elsewhere, e.g. under `eval/` or a differently-named `ops/` directory), the contaminated
+`sample4000.txt` is left untouched as an honest record of the run that had the leak (matching the project's
+own precedent for superseded-but-undeleted artefacts, `docs/00` §6's 2026-09-20 D-5 row: "the five gated
+units stay GREEN and are NOT deleted... but their CONTRACT must record which reach justifies them"), and
+the reviewer lane repoints `gates/retrieval-corpus-disjointness/CONTRACT.md` §0/§1 and `g_rcd_test.go` at
+the new artefact — ordinary `gates/**` maintenance squarely inside reviewer authority, no rail crossed.
+
+**Considered against adopting option 3, stated because the role requires at least one consideration
+against the ruling.** Option 3 costs an extra reviewer-lane round (repointing the gate's named files) that
+option 1 would not have needed if the operator's hand were free tomorrow, and it leaves two divergent
+corpus files in the tree rather than one corrected one — real surface area for a future reader to pick the
+wrong file by accident, which the proposer itself named as option 3's downside. **Weighed:** the extra
+round is reviewer-lane work with no operator dependency, so it costs calendar time only if no reviewer
+round would otherwise run — not the case under the standing HIGH-first work-selection rule (`ADDENDUM` §4),
+since `24RETR-P25` is itself an actionable OPEN HIGH the reviewer lane owes attention to regardless. The
+two-file surface risk is real but bounded and named here, in the ruling and in the OPEN-FINDINGS pointer
+below, precisely so the next reader does not have to rediscover which file is current — the same
+"recorded, not lost in a single context's memory" discipline `D-26` binding 2 already applied to a
+different unresolved choice in this same campaign. Against that bounded, documented cost, avoiding a
+substantive edit to frozen evidence — the thing the rail's own message names as the failure mode, not
+merely the mechanism's inconvenience — is the stronger claim.
+
+**Binds:**
+1. Builder lane: add an eval-chunk exclusion (by `chunk_id`, sourced from `eval/goldset/verifier/
+   cases.json`'s `source` fields) to `eval/phase2_corpus_pairs.py` (or a script derived from it without
+   forking the shared `perturb_classes()` negative-generator per `D-25` binding 2/`D-22`'s discipline),
+   rerun it against the same reachable `CORPUS_DB`, and commit the corrected sample under a path OUTSIDE
+   any `*-evidence/` directory, clearly named to distinguish it from the contaminated `sample4000.txt`
+   (e.g. carrying a version marker or the exclusion in its name) — not a second unlabelled `sample4000`-
+   shaped file. The original `ops/24RETR-P21-evidence/phase2-corpus-pairs-sample4000.txt` is NOT edited,
+   NOT deleted, and stays exactly as-is: an honest record that the first generation run leaked 11 rows.
+2. Reviewer lane: repoint `gates/retrieval-corpus-disjointness/CONTRACT.md` §0/§1 and `g_rcd_test.go` at
+   the new artefact once committed, re-run `G-RCD-a` to confirm real-file green, and add one sentence to
+   `CONTRACT.md` naming why two corpus files exist in the tree (this ruling, D-27) so a future reader is
+   not left to reconstruct it.
+3. `24RETR-P25` stays OPEN in `OPEN-FINDINGS.md` until bind 1 and bind 2 both land and `G-RCD-a` is
+   independently re-verified green against the new artefact — a delegated pointer note is appended to the
+   row now, by this ruling, per `PROMPT-DECIDE.md` §3.
+4. This ruling does not reopen `D-25` (training-corpus scope, untouched — the new artefact is still drawn
+   from `corpus-deploy-flat` in full, minus the 8 eval-case chunk ids) or `D-26` (Phase-2 execution
+   mechanism / student architecture, untouched — this only concerns the pre-training corpus's own
+   disjointness from the frozen eval set).
+
+**Delegated; reopens at operator word.**
+
 ### D-26 — `24RETR-P21` Phase 2 kick-off: this sandboxed builder session has no ML training stack and cannot install one — how does "train+grade stays in the loop" (D-25) actually execute, and what base architecture does the distilled student use? — SPLIT 2026-09-25 (delegated)
 
 **Verdict: SPLIT across four sub-questions the filing bundles.** (1) Option 4 (stall) — REJECTED outright.

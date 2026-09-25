@@ -2,6 +2,13 @@
 
 Builder memory for this unit. Read `REPORT-conductor-rails.md` for the result; this file is the state.
 
+## Update 2026-09-25 — `24CONF-P29`/`G-RAIL-h` fixed
+
+`scripts/hooks/guard-bash.sh`'s `cd_seen` is now fail-safe-by-default (any non-`git` verb sets it,
+not an enumerated list) — see `REPORT-24CONF-P29-G-RAIL-h.md`. `gates/conductor-rails` is 24/24 green.
+Mutant pass still owed at acceptance (reviewer lane). `24CONF-P28`/`G0.3v` (`scripts/mutants.sh`,
+reviewer-owned) is a separate, still-open HIGH — unrelated code path, not touched here.
+
 ## State at the end of this pass (2026-09-19)
 
 - **BUILT (hook scripts + driver):** `scripts/hooks/guard-paths.sh` (rewritten), `scripts/hooks/guard-bash.sh` (new),

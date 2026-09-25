@@ -439,7 +439,12 @@ def pre(payload):
     command = (payload.get("tool_input") or {}).get("command") or ""
     invs = invocations(command)
     movers = []
-    cd_seen = False  # a `cd` earlier in program order relocates every git invocation after it (24CONF-P26)
+    # Fail-safe-by-default (24CONF-P29): `git` itself is the only verb this hook affirmatively knows
+    # cannot relocate the invoking shell's own cwd. Any other verb earlier in program order — `cd`,
+    # `pushd`, `popd`, `.`/`source`, a pre-defined shell function, or anything else not yet imagined —
+    # relocates every git invocation after it (24CONF-P26/24CONF-P29). Enumerating the verbs that DO
+    # relocate is the whack-a-mole this replaces; only a verb this hook can prove safe earns the pass.
+    cd_seen = False
     for verb, args in invs:
         why = denied(verb, args)
         if why:
@@ -447,12 +452,12 @@ def pre(payload):
                   "(CONDUCTOR ADDENDUM §1), not a workaround." % why)
         if verb == "ollama" and args and args[0] == "run":
             check_ollama_run(args)
-        if verb == "cd":
-            cd_seen = True
         if verb == "git":
             sub, rest, relocated = git_sub(args)
             if sub in HEAD_MOVERS and not (set(rest) & NON_MOVING):
                 movers.append((sub, rest, relocated or cd_seen))
+        else:
+            cd_seen = True
     for sub, rest, relocated in movers:
         if sub == "commit":
             check_commit_landing(rest, relocated)

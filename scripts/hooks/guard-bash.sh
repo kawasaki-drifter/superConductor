@@ -244,28 +244,57 @@ def simple(argv):
     return os.path.basename(a[0]), a[1:]
 
 
+def _process_argv(argv, depth, out):
+    """(verb, args) of one already-tokenized argv, appended to `out`; recurses into sh -c / eval AND
+    (24CONF-P31, CONTRACT.md §5e) into any exec-shaped flag's own embedded command, exactly the same
+    property in two different clothes: a program's argument list can name another command to run."""
+    if depth > 6:
+        return
+    inv = simple(argv)
+    if inv is None:
+        return
+    verb, args = inv
+    out.append(inv)
+    if verb in SHELLS:
+        for k, a in enumerate(args):
+            if not a.startswith("-"):
+                break  # a script path: `sh scripts/lineage.sh` runs a file, not a string
+            if not a.startswith("--") and "c" in a[1:]:
+                if k + 1 < len(args):
+                    out += invocations(args[k + 1], depth + 1)
+                break
+    elif verb == "eval":
+        out += invocations(" ".join(args), depth + 1)
+    # 24CONF-P31 / G-RAIL-i: `simple()` treats any verb outside the fixed WRAPPERS set as one opaque leaf
+    # command — `find . -exec git push … {} \;` never surfaced `git push` to `denied()` at all, hiding all
+    # six denied verbs (and any HEAD-mover) behind ANY unrecognized program whose own CLI embeds a command
+    # line, not just `find`. The property, not the verb: a token in THIS command's own argument list that
+    # starts with `-` and whose name past the leading dash(es) IS or CONTAINS "exec" (case-insensitively)
+    # introduces a nested command — every token after it up to (not including) a bare `;`/`+` terminator or
+    # the end of the argument list — fed through this same recursive machinery. A word that merely mentions
+    # "exec" or a denied verb's spelling as ordinary DATA (a `-name pkill` pattern, a non-flag word, an
+    # already-nested command's own argument) is untouched — it is never itself in flag position, so it never
+    # opens a nested-command window (CONTRACT.md §5e; keeps `TestGRail_d_MentionIsFree`'s `grep pkill` free).
+    for k, a in enumerate(args):
+        if a.startswith("-") and "exec" in a.lstrip("-").lower():
+            nested = []
+            for t in args[k + 1:]:
+                if t in (";", "+"):
+                    break
+                nested.append(t)
+            if nested:
+                _process_argv(nested, depth + 1, out)
+
+
 def invocations(s, depth=0):
-    """Every (verb, args) a command line would run, looking through sh -c / eval / $(…) / `…`."""
+    """Every (verb, args) a command line would run, looking through sh -c / eval / $(…) / `…` / an
+    exec-shaped flag's own embedded command (find -exec/-execdir and structurally alike)."""
     out = []
     if depth > 6:
         return out
     cmds, subs = lex(s)
     for argv in cmds:
-        inv = simple(argv)
-        if inv is None:
-            continue
-        verb, args = inv
-        out.append(inv)
-        if verb in SHELLS:
-            for k, a in enumerate(args):
-                if not a.startswith("-"):
-                    break  # a script path: `sh scripts/lineage.sh` runs a file, not a string
-                if not a.startswith("--") and "c" in a[1:]:
-                    if k + 1 < len(args):
-                        out += invocations(args[k + 1], depth + 1)
-                    break
-        elif verb == "eval":
-            out += invocations(" ".join(args), depth + 1)
+        _process_argv(argv, depth, out)
     for sub in subs:
         out += invocations(sub, depth + 1)
     return out

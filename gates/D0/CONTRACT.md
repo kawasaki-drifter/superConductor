@@ -424,6 +424,68 @@ fully intact: `-does-not-name` refuses correctly and only stops rendering,
 `-dismissal-is-blanket` classifies correctly-shaped input by the wrong test. N clauses, N mutants —
 the first mutant's collateral does not certify either of them.
 
+## A concurrent session's own staged-new work is not the mutation's to delete — `scripts/mutants.sh` (24CONF-P28)
+
+*Frozen 2026-09-25 for `OPEN-FINDINGS.md` row `24CONF-P28` (OPEN · REVIEWER, filed by the seventeenth audit
+pass `83021f58d`), gated at this round per `24CONF-P30`'s own recommendation that it be named and either
+gated or explicitly deferred, not left unconsidered for a fourth round.*
+
+**REPRODUCED LIVE, BY ACCIDENT** (the audit's own account, not this contract's invention): a background
+`sh scripts/mutants.sh --apply-all gates/conductor-rails` sweep and a second, unrelated session writing
+and `git add`-staging a new file **in the same working tree, at the same time**. The sweep's own transcript
+showed `restore_tree: removed AUDIT-CONFORM-2026-09-24B.md — created by this mutation, absent at
+6abfaae2a…` — twice — for a file that had nothing to do with any of the sweep's eight mutants. **The
+sweep's final line still reported unqualified success.**
+
+**Why the existing safety net (`24RUN-P4`, G0.3e/G0.3e2 above) does not catch this.** Both `apply_one` and
+`mutant_applies` take `snap` (`snapshot_dirty`) and `tree_before`/`ma_sig` (`tree_sig`) **freshly, per
+mutant, immediately before running that mutant's own script** — not once for the whole `--apply-all`
+sweep. G0.3e2 already proves a file staged **before** that snapshot survives (it is copied back). The gap
+is narrower and does not require an unbounded sweep: a path that is created **and** `git add`-staged
+**strictly inside the window between one mutant's `tree_sig`/`snapshot_dirty` capture and its own
+`restore_tree` call** — by anything, not only a concurrent human session; nothing here depends on wall-clock
+sweep length — is invisible to the snapshot (it did not exist yet) **and its deletion does not trip the
+round-trip check**, because that path was ALSO absent from `tree_before`: the signature taken after
+`restore_tree` deletes it matches the signature taken before the window opened, since neither one
+contains it. The two instants either side of the theft agree; only the instant in between held the file,
+and nothing looks there. This is not a bigger version of what G0.3e2 already covers — it is the one
+window G0.3e2's own construction (stage the file, THEN start the run) cannot reach.
+
+**The property, not the reproduction's own shape.** `restore_tree`'s "absent at base" branch
+(`scripts/mutants.sh:2306-2320`) has exactly one way to decide a path is "this mutation's own creation,
+safe to delete": absent at `<base>` and missing from a snapshot taken before the mutation started. That
+test cannot distinguish "this mutation created it" from "something else, anything else, created it during
+this mutation's run" — the two are the same shape at every instant the code ever inspects. A fix that adds
+a THIRD snapshot mid-run narrows the window without closing it (docs/03 §5, the enumerate-the-instances
+shape `G-RAIL-h`'s own contract, above, was written against). This unit therefore gates the invariant the
+`24CONF-P28` row itself names: **a created-and-staged path must not be deleted without being positively
+attributed to the mutation currently being reverted** — reachability is modelled here as a single window
+because a single window is what the live incident measured and what the mechanism's own per-mutant
+snapshot timing makes structurally unclosable by construction, not because two windows would be a
+materially different defect.
+
+**Property:** a path that comes into existence and is `git add`-staged strictly between one mutant's
+pre-run snapshot and its own restore survives that restore with its content intact — whether the fix
+achieves this by preserving it, by refusing to run at all once interference is detected, or by any other
+means; the one outcome this unit refuses is the live one: the path is gone and the sweep still reports a
+clean pass (`docs/04` #14, "silent loss reported as success", landing in the pipeline's own exam apparatus
+rather than product code — `docs/03` §2's "the reviewer's mechanism is not exempt" applies to
+`scripts/mutants.sh` exactly as it does to any hook). **A fix must not simply stop deleting
+absent-at-base paths outright** — that would silently reopen `24RUN-P3`'s original vacuity, a mutant whose
+own created junk is never swept and never certifies anything (docs/04 #3); the gate's own control asserts
+the mutant's own, legitimate tracked mutation is still fully undone by the same restore.
+
+`g03v_concurrent_write_survives_test.go`. **Measured RED against the runner as shipped at `ecff7aca6`**:
+the concurrent file is deleted by `restore_tree`'s created-path branch and `mutant_applies` reports
+`applies` (an ordinary clean verdict) — the exact silent-loss-as-success shape. The control (the mutant's
+own real mutation to the ordinary fixture is still undone) already passes, unchanged by whatever fix
+lands.
+
+### Mutants owed at acceptance (24CONF-P28)
+
+Owed once a fix lands; not authored yet, per §3 of the reviewer protocol (the implementation this gates
+does not exist at gate-authoring time).
+
 ## Change log
 
 *Created 2026-07-23 (empty where nothing has changed). `docs/06-AUDIT.md` §3 makes this table the **only**
@@ -434,6 +496,7 @@ table was not.*
 
 | Date | Change | Reason |
 |---|---|---|
+| 2026-09-25 | New section added: **"A concurrent session's own staged-new work is not the mutation's to delete"**, `g03v_concurrent_write_survives_test.go`, gate-first — implementation not yet touched, fix owed to the builder lane. | `24CONF-P28` (HIGH, filed by the seventeenth audit pass `83021f58d`), surfaced by `24CONF-P30`'s finding that it had gone unconsidered by name across three reviewer rounds (`r242`–`r244`). |
 | 2026-08-15 | **`G0.9` reads the CLOSED SET `ledgerFileNames = ["OPEN-FINDINGS.md", "OPEN-FINDINGS-ARCHIVE.md"]` (`gates/D0/g09_finding_routing_test.go`) instead of the single hard-coded `ledgerFileName`.** `ledgerRows` merges rows across the set (a missing file is skipped, not fatal); `walkTextFiles`'s exclusion (`isLedgerFile`) now excludes BOTH — an archived row's own body cross-references other ids exactly as `OPEN-FINDINGS.md`'s always has, so excluding only the live file reproduces the self-satisfying-mention defect the exclusion exists to prevent, one file over. No arm's assertion text changed; the fix is entirely inside `ledgerRows`/`walkTextFiles`, which every arm calls through. **No other D0 gate touched; no mutant rotted** (spot-checked: `g09-cite-a-finding-with-no-row` and `g09-cite-in-a-gate-contract` still apply and still RED `TestG09…` after this edit — neither plants a row anywhere, so merging the row source changes nothing about either). | OPEN-FINDINGS `24LEDGER-P3` (HIGH, prover pass 168, `AUDIT-FINDINGS-2026-08-15-PROVER168.md` §1). `4b2308487` split 155 settled rows out of `OPEN-FINDINGS.md` into `OPEN-FINDINGS-ARCHIVE.md` and told neither reader of the ledger. **MEASURED, live tree, differential:** `go test -tags gate -run TestG09_CitedFindingIdsHaveLedgerRows ./gates/D0/` — FAIL at `8b1ad83dc` (unrouted, naming `24TRIP-P8`, `24TRIP-P9`, `24WAL-P1`, `24ZERO-P2` (46 sites), `24ZERO-P3` (41 sites) among others), PASS with this edit, no other file touched. This is the reviewer's own half of the fix: `G0.9`'s row-reading logic lives entirely inside `gates/D0` (there is no separate product implementation to gate — the exam IS the mechanism, per `gates/citation-routing/CONTRACT.md` §3's framing), so it is corrected directly rather than gated for a builder. The sibling half — `scripts/citations.sh`, builder-owned, outside `gates/` — is gated, not fixed here: `gates/citation-routing` gains arm `G-CIT-j`, RED at HEAD, in the same commit series. |
 | 2026-07-31 | **G0.2d gains a twelfth arm, `rename-out-of-gates` (reject half).** No other gate touched; no mutant rotted. | **The owed mutant `g02d-rename-by-source.sh` had no arm to red.** Acceptance is where that surfaced, which is the one circumstance §4 allows a frozen gate to grow. `check-gates-protected.sh:43-44` CLAIMS the rule counts a rename by its SOURCE as well as its destination — *"moving a gate file OUT of gates/ is tampering too"* — and nothing tested that claim, so the contract's own owed mutant would have applied and reddened nothing (a mutant that mutates something and certifies nothing: the `docs/04` #3 shape, one step along). **MEASURED, three modes, rule held outside the fixture repo:** the claim is TRUE at HEAD (worktree/`--staged`/`--range` all rc=1) and rests entirely on `--no-renames` — with rename detection on, `git status --porcelain -z` emits `R  <new>\0<old>\0`, the second record carries no status prefix, the blind three-character strip corrupts `gates/D0/GATES.md` into `es/D0/GATES.md`, and all three modes fall to rc=0. **Rename-INTO is unaffected** (the `R` record's path field is already the destination), so no existing arm could reach it. `REVIEW-24EXAM-P1-24RUN-P11-accept.md` §4. |
 | 2026-07-28 | **D0.3 runner: a mutant may mutate anything EXCEPT the gate directory of the unit it is certifying** (was: anything outside `gates/`), and mutating the unit's own gate dir is refused loudly as SELF-MUTATION. **No gate changed**; G0.3a/b/c are frozen and green. | Builder finding **F-RET-1**. The old `grep -v '^gates/'` assumed the thing a gate observes always lives outside `gates/`. `gates/retraction`'s G-RET-b observes the `RETRACTED` directives, whose entire input surface is `gates/*/CONTRACT.md`, so the anti-vacuity half of that unit had **no runnable mutant at all** — a gates/-only mutation collapsed to "changed nothing" and failed the pass. The new rule is what was always meant. Its own negative control is recorded: with the SELF-MUTATION refusal stripped, a mutant that injects `t.Fatal` into the gate under test is counted **RED** — theatre certifying nothing. `REVIEW-retraction-accept.md` §3. |

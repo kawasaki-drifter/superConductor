@@ -25,6 +25,15 @@
 #      The eventual distilled-model swap into services/entail/cmd/scd-entail still needs its own
 #      gated unit before it counts as done (D-25 binding 5, restated not relaxed).
 #
+# D-27 (ops/conductor/DECISIONS-LOG.md, 2026-09-25, option 3): 24RETR-P25 found 6% of the frozen
+# 134-case verifier eval set (eval/goldset/verifier/cases.json) verbatim-overlaps chunks this
+# generator had already turned into training pairs -- the eval set is supposed to be a held-out
+# measure of the eventual distilled student, not a set it trained on. PHASE2_EXCLUDE_FILE (optional
+# env var, a JSON file of the form {"chunk_ids": [...]}) skips exactly those chunk_ids during
+# generation -- added as an exclusion PARAMETER only; perturb_classes() (binding 2, shared with the
+# HOLE-1 negative generator) is untouched, and omitting the var reproduces the prior unexcluded
+# behaviour byte-for-byte.
+#
 # gemma4:26b think-mode bugfix folded in (same as the sibling P21 scripts): ollama defaults
 # think=true for any model with the thinking capability; unset, gemma4:26b burns its whole
 # num_predict budget on hidden reasoning and response comes back empty. Sent explicitly false.
@@ -159,9 +168,21 @@ def premise_for(db, chunk_id):
     return text[:MAX_PREMISE_CHARS]
 
 
+def load_exclude_ids():
+    path = os.environ.get("PHASE2_EXCLUDE_FILE")
+    if not path:
+        return set()
+    if not os.path.exists(path):
+        raise SystemExit("PHASE2_EXCLUDE_FILE set but not found at %s" % path)
+    data = json.load(open(path))
+    ids = data["chunk_ids"] if isinstance(data, dict) else data
+    return set(ids)
+
+
 def main():
     offset = int(os.environ.get("PHASE2_OFFSET", "0"))
     limit = int(os.environ.get("PHASE2_LIMIT", "250"))
+    exclude_ids = load_exclude_ids()
 
     if not os.path.exists(INPUT_SET):
         raise SystemExit("input set not found at %s" % INPUT_SET)
@@ -173,19 +194,23 @@ def main():
 
     print(
         "phase2-corpus-pairs: scope=%s total_chunks=%d slice_offset=%d slice_limit=%d "
-        "slice_rows=%d gen_model=%s models=%s"
-        % (scope.get("corpus"), total_chunks, offset, limit, len(slice_rows), GEN_MODEL, MODELS)
+        "slice_rows=%d gen_model=%s models=%s exclude_ids=%d"
+        % (scope.get("corpus"), total_chunks, offset, limit, len(slice_rows), GEN_MODEL, MODELS,
+           len(exclude_ids))
     )
     sys.stdout.flush()
 
     t0 = time.time()
-    considered = too_short = gen_rejected = accepted_positive = 0
+    considered = too_short = gen_rejected = accepted_positive = excluded_eval_overlap = 0
     ensemble_dropped = perturb_negatives = 0
 
     for i, r in enumerate(slice_rows):
         chunk_id, doc_id = r["id"], r["doc_id"]
-        premise = premise_for(db, chunk_id)
         considered += 1
+        if chunk_id in exclude_ids:
+            excluded_eval_overlap += 1
+            continue
+        premise = premise_for(db, chunk_id)
         if not premise or len(premise) < MIN_PREMISE_CHARS:
             too_short += 1
             continue
@@ -245,10 +270,11 @@ def main():
     db.close()
     print()
     print(
-        "SUMMARY: considered=%d too_short=%d gen_rejected=%d ensemble_dropped=%d "
-        "accepted_positive=%d perturb_negatives=%d elapsed=%ds"
+        "SUMMARY: considered=%d excluded_eval_overlap=%d too_short=%d gen_rejected=%d "
+        "ensemble_dropped=%d accepted_positive=%d perturb_negatives=%d elapsed=%ds"
         % (
             considered,
+            excluded_eval_overlap,
             too_short,
             gen_rejected,
             ensemble_dropped,

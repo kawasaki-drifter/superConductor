@@ -4,6 +4,29 @@ These never block the loop; the Conductor works around them and accumulates them
 your word beneath an item (or in session); the next adjudicator pass routes it. Reserved set: see
 ops/conductor/ADDENDUM.md section 2 and the docs/00 §6 delegation row of 2026-09-19.
 
+### D-26 — Bootstrap a CPU ML training stack (`torch`/`transformers`/`datasets`) for the `24RETR-P21` Phase 2 student fine-tune — no conductor session can install it
+Parked 2026-09-25 by the adjudicator (delegated): not §3/reserved-set by subject, but this session's Python
+has no `torch`/`transformers`/`sklearn`/`onnxruntime` resident (only `numpy`), and both `curl` to
+`pypi.org` and `pip3 list` were refused outright by the harness's own permission layer — "this command
+requires approval" — before any repo-level check ran, the identical refusal shape `D-7`/`D-22` Part
+B/`D-24` already named for other tools. `D-25` (2026-09-24) ruled that Phase 2's disciplined train+grade
+step stays in-loop (only corpus generation was carved out to the operator); this doesn't reopen that — it
+surfaces that the in-loop half cannot execute without a one-time tooling unblock only you can grant.
+**Action, option 1 (recommended):** pre-stage a minimal CPU-training `.whl` cache (`torch`, `transformers`,
+`datasets` — no CUDA needed for a small cross-encoder on ~5.4k pairs, per `D-25`'s sampled scope) into a
+vendored/box-local directory, unsandboxed (e.g. Desktop Commander); a builder round then runs
+`pip install --no-index --find-links=<dir> …` with no further network touch, and does the actual fine-tune
++ ONNX export itself, keeping train+grade genuinely in the loop. **Option 2 (not ruled out, your call):**
+grant a scoped, named-end-condition network exception for one conductor session to `pip install` directly
+instead — faster to set up, but a standing exception rather than a one-shot artifact; no `docs/` grounds
+prefer one over the other, this is your tooling/risk-tolerance call, not an interpretation this lane can
+make for you. Full reasoning: `ops/conductor/DECISIONS-LOG.md` D-26.
+**Separately RULED, not parked (FYI, no action needed from you unless you disagree):** the student
+base-architecture choice (no bake-off candidate was a shippable winner — see
+`eval/verifier-bakeoff/BAKEOFF-RESULTS.md`) is delegated to the builder lane as ordinary engineering
+judgement, bound by the full-lineage invariant (§3) and a recording obligation in
+`TODO-24RETR-P21-builder.md`.
+
 ### D-24 — Land this round's 13 staged paths (split across reviewer/adjudicator ownership) — one command unblocks it
 Parked 2026-09-23 by the adjudicator (delegated): `guard-bash.sh` correctly refuses to let any one role
 commit both `ops/conductor/DECISIONS-LOG.md` (adjudicator-only, `D-19`) and the round's other staged paths

@@ -13,6 +13,104 @@ classify` before writing (a `docs/00-PRODUCT.md`-path probe round-tripped `const
 below unchanged, then deletes the staging file. This landing act is not a re-ruling — D-21 (filed by the
 reviewer over this exact mechanical gap) is ruled separately, below D-19.
 
+### D-26 — `24RETR-P21` Phase 2 kick-off: this sandboxed builder session has no ML training stack and cannot install one — how does "train+grade stays in the loop" (D-25) actually execute, and what base architecture does the distilled student use? — SPLIT 2026-09-25 (delegated)
+
+**Verdict: SPLIT across four sub-questions the filing bundles.** (1) Option 4 (stall) — REJECTED outright.
+(2) Option 3 (reopen D-25) — REJECTED, D-25 not reopened. (3) The tooling-bootstrap choice (options 1 vs
+2) — PARKED to `AWAITING-OPERATOR.md` under this id. (4) The named-but-unresolved student-architecture
+question — RULED, delegated to the builder lane as ordinary build-phase judgement, bound by the full-
+lineage invariant.
+
+**Reserved-set check, done first.** Not named in `ADDENDUM` §2's five items by subject matter: not
+distribution/notarization, not the frozen completion set, not a physical/live operator act, not MBOM. Two
+sub-questions touch it only indirectly and are handled accordingly below — the tooling-bootstrap question
+parks on the PARK test's second clause ("access only the operator has," the identical shape `D-7`/`D-22`
+Part B/`D-24` already used, not on reserved-set membership), and the architecture question is checked
+against the full-lineage invariant (§3) as a BINDING CONSTRAINT on the ruling, not a relaxation of it.
+
+**(1) Option 4, do nothing — REJECTED.** `docs/03-METHOD.md` §5: "never stall waiting for a decision —
+park-and-log genuine forks and continue." The filing itself declines this option for the same reason; I
+concur without needing to weigh it further.
+
+**(2) Option 3, revisit D-25's "train+grade stays in the loop" — REJECTED, D-25 not reopened.** `D-25`
+(2026-09-24) drew its operator/loop split on a *process* ground, not a *speed* ground: the corpus-
+generation step was carved out to the operator because it is "operator-fast and does not need the arc
+overhead," while train+grade was kept in-loop because it is the "disciplined" half — gated per the ledger
+amendment (frozen 134-case eval set, adversarial wrong-value set authored by a separate context, one
+phase per fresh builder context). A newly-measured tooling gap (no `torch`/`transformers`/`sklearn`/
+`onnxruntime` resident, network installs refused by the harness's own permission layer) is a fact about
+*execution capability*, not a new argument that the disciplined multi-context separation is wrong for
+training — it is the identical shape `D-18` names for reopening a ruling: "a reversal must say why...
+this filing supplies none [against the substance], so [the prior ruling] stands unchanged." The filing
+itself does not ask to relitigate D-25 on this ground either — it correctly frames the gap as an execution
+question, which is what sub-question (3) below resolves.
+
+**(3) The tooling-bootstrap choice (options 1 vs 2) — PARKED to `AWAITING-OPERATOR.md` under `D-26`,
+recommending option 1.** This fails the RULE test on the same clause `D-7`, `D-22` Part B, and `D-24`
+already parked on: the filing reports, and this session has no tooling to contradict, that direct
+`import` checks confirm no ML stack is resident and that both a network reachability probe (`curl` to
+`pypi.org`) and `pip3 list` were refused outright by the harness's permission layer — "this command
+requires approval" — before any repo-level rail even ran, identically to the refusal `D-24` reproduced
+independently for `git reset` and `D-22` Part B reported for out-of-tree paths. Whether to (1) have the
+operator pre-stage an offline `.whl` cache as a one-time bounded artifact, or (2) grant a standing network
+exception for `pip install`, is a call about the operator's own tooling, time, and risk tolerance — not a
+`docs/` interpretation I have grounds to make for him, the same reasoning `D-22` gave verbatim for its own
+Part B ("I have no grounds to prefer one over the other beyond the proposer's own reasoning, so I pass
+both forward rather than picking on their behalf"). **Recommendation carried forward: option 1.** It
+matches the shape `D-22`/`D-24` already leaned toward when both were available — a bounded, one-shot,
+inspectable artifact (a fixed set of `.whl` files, installed with `--no-index`, no further network touch
+per builder round) over a standing widen whose blast radius outlives the one task that motivated it.
+**Consideration against, stated because the role requires one:** option 2 is materially faster to grant
+(one settings change vs. sourcing and vetting a multi-package offline cache) and this campaign has already
+paid real calendar cost to sequential tooling walls (`D-22`, `D-24`, `HOLE-1`). Weighed: speed bought by a
+standing exception is the same trade `D-22` Part B declined for a narrower reason — a widened permission
+persists past the task that justified it, where a one-time staged artifact does not, and nothing in this
+filing's own facts (a CPU fine-tune on ~5.4k pairs, per `D-25`'s scope ruling, is not a task that recurs
+weekly) argues the standing form pays for itself here.
+
+**(4) The student-architecture question — RULED: delegated to the builder lane as ordinary build-phase
+judgement (`docs/00-PRODUCT.md` §6, 2026-09-19's own standing default: "the decisions that mattered were
+made by contexts that had not built the thing being judged" governs *rulings*, not routine engineering
+choices with no docs/ position to adjudicate), bound by two constraints below.** Checked, not assumed: no
+`docs/design/` P21 training spec exists (confirmed by `D-25`'s own grounds, re-checked this session) and
+`docs/00`/`docs/01` name no student base checkpoint. `eval/verifier-bakeoff/BAKEOFF-RESULTS.md`, read in
+full this session, closes the one path that might have supplied an answer by precedent: Phase 1's own
+bake-off (MiniCheck-RoBERTa-Large, MiniCheck-Flan-T5-Large, HHEM-2.1-Open, AlignScore-large) ended
+**"Phase 1 has no shippable candidate... incumbent stands"** — every candidate was disqualified on
+measured grounds (a reject-shape regression uncovered by the deterministic guard, or the STOP-RULE
+FalseAnswered blowup at production scale for AlignScore, the strictest 2b-passer). The bake-off's own
+closing follow-on #2 names exactly this campaign: *"A fine-tune/distill verifier challenger — a candidate
+purpose-built and calibrated on this product's own real served-answer distribution... rather than a
+general-purpose model bake-off-characterized on curated pairs."* So there is no pre-validated "winner" to
+default to; picking a base is genuinely new engineering judgement, squarely the kind of routine call this
+delegation exists to make without stalling for an operator word. **Binding constraint 1 — the full-lineage
+rule applies directly and is not discretionary:** `docs/00-PRODUCT.md` §3 names "any trust-path component
+(generator, entailer, reranker, embedder)" — the distilled student verifier IS the entailer's prospective
+replacement, so whatever base checkpoint the builder selects must be lineage-clean (no Chinese-origin
+model anywhere in ITS backbone or distillation-teacher lineage) before any fine-tuning spend, checked the
+same way `D-1`/`D-5` sighted `gemma4:26b` — the checkpoint's own card/technical report, not an assumption
+from its name or popularity. `sh scripts/lineage.sh --check` is the census; it does not yet know a
+not-yet-resident checkpoint, so this is a builder-lane sighting obligation, not something the census
+alone discharges. **Binding constraint 2 — the choice and its grounds are recorded, not lost in a single
+context's memory:** the builder documents the selected base architecture and why in
+`TODO-24RETR-P21-builder.md` (this campaign's committed working memory per `docs/03-METHOD.md` §6) before
+training spend begins, so the next fresh context does not have to reconstruct an unstated choice. This
+does **not** require a fresh `gates/` unit for the architecture pick itself — matching `D-25` binding 5's
+same logic for the corpus-generation pipeline (ordinary reviewer review of the committed choice suffices)
+— and does **not** relax the already-standing requirement, restated by `D-25` binding 5 and unchanged
+here, that the eventual swap into `services/entail`/`cmd/scd-entail` needs its own gated unit before it
+counts as done.
+
+**Scope note.** This rules the Phase-2 EXECUTION-MECHANISM and architecture questions only. `D-25`'s
+training-corpus scope, `D-18`'s instrument requirement, and every earlier P21 ruling stand unchanged.
+
+**Binds:** builder lane — proceed on the tooling gap per whichever operator word lands on the parked
+sub-question (3), and select + record a lineage-clean base architecture per sub-question (4) before
+training spend, both ahead of the next Phase-2 kick-off attempt. No OPEN-FINDINGS row severity changes; a
+delegated pointer note is appended to the `24RETR-P21` row.
+
+**Delegated; reopens at operator word.**
+
 ### D-25 — What is the `24RETR-P21` Phase 2 training corpus, and how are (premise, claim) pairs generated at scale? — RULED 2026-09-24 (delegated)
 
 **Verdict: RULE — option 2 adopted (build a new corpus-scale claim-generation pipeline over `corpus-deploy-flat`),

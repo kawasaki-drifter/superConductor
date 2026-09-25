@@ -5,56 +5,18 @@ Proposer never equals decider. Reserved-set items still get filed here; the adju
 
 ## OPEN
 
-### D-26 — `24RETR-P21` Phase 2 kick-off (train the distilled student verifier): this sandboxed builder session has no ML training stack and cannot install one — how does "train+grade stays in the loop" (D-25) actually execute?
-Attempted honestly before filing, not assumed: direct `import` checks in this session's Python found no
-`torch`, no `transformers`, no `sklearn`/`scikit-learn`, no `onnxruntime` (only `numpy` present — confirmed
-`numpy 2.5.1`). A network reachability probe (`curl` to `pypi.org`) and a local package listing (`pip3
-list`) were both refused outright by the harness — **"This command requires approval"**, before any repo-level
-check ran, the identical refusal shape `D-24`/`D-22`/`D-7` already named for other tools this session's
-permission layer gates. No non-interactive conductor session can answer that prompt, so `pip install
-torch transformers …` cannot run here, not as a matter of policy judgement but as a measured, reproduced
-tooling fact — same class of block as `D-22`'s sandbox-reach gap, just for package installs instead of
-filesystem paths.
-This is NOT the same question `D-25` already ruled. `D-25`'s own scope-revision note (2026-09-24) explicitly
-carved OUT only the corpus-GENERATION step to the operator ("the mechanical model-run is operator-fast and
-does not need the arc overhead") while stating **"the disciplined train+grade stays in the loop."** This
-filing does not ask to re-litigate that split; it surfaces that the loop, as currently provisioned, cannot
-execute the half D-25 assigned to it, and there is no frozen doc naming a training architecture (base
-model, framework, hyperparameters) either — `docs/design/` has no P21 training spec, matching D-25's own
-finding that none exists for the corpus side.
-**Options:**
-1. **Pre-stage an offline package cache, one-time operator act.** Operator (unsandboxed, e.g. Desktop
-   Commander) downloads a minimal CPU-training stack (`torch`, `transformers`, `datasets` — no CUDA needed
-   for a small cross-encoder on ~5.4k pairs) as `.whl` files into a vendored directory in the repo or a
-   fixed box-local path, then a builder round runs `pip install --no-index --find-links=<dir> …` (no live
-   network needed) and does the actual fine-tune + ONNX export itself. Satisfies `D-25`'s "train+grade stays
-   in the loop" literally; the one-off operator act mirrors `D-22`/`D-24`'s already-accepted shape (a
-   mechanical, operator-fast unblock that isn't itself a policy ruling).
-2. **Grant a scoped, named-end-condition network exception** for one conductor session to `pip install`
-   directly (same shape `D-22`'s option 2 named for filesystem sandboxing, never ruled on). Faster to set up
-   than option 1 but a standing exception, not a one-shot artifact — `D-22`'s own precedent leaned toward the
-   narrower one-off over a standing widen.
-3. **Revisit `D-25`'s "train+grade stays in the loop" instruction given this newly-measured fact** — carve
-   training out to the operator too, same as the corpus-generation half. Not recommended on the evidence in
-   front of me: `D-25` considered and explicitly rejected folding train+grade into the operator carve-out;
-   this filing supplies a tooling fact, not a new argument against that reasoning, so re-opening it on this
-   ground alone risks re-deciding a settled question by default rather than by argument.
-4. **Do nothing; leave Phase 2 stalled** — rejected outright, this is exactly the stall this role exists to
-   avoid park-and-log instead of.
-Also unresolved and worth the ruling context's attention, orthogonal to the tooling gap: no frozen doc names
-a student architecture (base checkpoint, framework, distillation objective) for the "distilled student
-verifier" — `eval/verifier-bakeoff/`'s four candidates (MiniCheck-RoBERTa/Flan-T5, HHEM, AlignScore) are a
-bake-off of PRE-TRAINED candidates, not a fine-tuning target; nothing in `docs/00`/`docs/design/` specifies
-which of those (if any) is the base the new corpus fine-tunes, or an alternative. Whichever tooling option is
-chosen, that architecture choice still needs an answer before training code can be written meaningfully —
-naming it here so it isn't rediscovered cold by whichever context executes.
-**Recommendation:** option 1 — it satisfies `D-25`'s ruling to the letter (training stays in-loop, only a
-one-time mechanical download moves to the operator, not the disciplined train+grade step itself), and it
-makes every subsequent builder round self-sufficient rather than needing a fresh network exception each time.
-Pair it with a short operator word on the still-open architecture question (or a delegation of that choice
-back to the builder lane as ordinary build-phase judgement, `docs/00` §6's own standing default) so the next
-builder round that picks this up isn't blocked twice in a row.
-**Proposer:** builder, 2026-09-25.
+(none)
+
+(D-26 ruled/split 2026-09-25 — option 4 REJECTED (never stall); option 3 REJECTED, D-25 not reopened (the
+tooling gap is an execution fact, not new grounds against D-25's process reasoning); the tooling-bootstrap
+choice (options 1/2) PARKED to `AWAITING-OPERATOR.md` under this id, recommending option 1 — same "access
+only the operator has" shape as `D-7`/`D-22` Part B/`D-24`; the named-but-unresolved student-architecture
+question RULED, delegated to the builder lane as ordinary build-phase judgement, bound by the full-lineage
+invariant (the distilled student is a trust-path component, so its base checkpoint's own backbone/teacher
+lineage must be sighted clean before fine-tuning spend) and a recording obligation in
+`TODO-24RETR-P21-builder.md` — the bake-off's own closing note (`eval/verifier-bakeoff/BAKEOFF-RESULTS.md`,
+"Phase 1 has no shippable candidate") confirms no bake-off candidate is a pre-validated base to default to
+— see DECISIONS-LOG.md)
 
 (D-25 ruled 2026-09-24 — option 2 adopted (a new corpus-scale claim-generation pipeline over
 `corpus-deploy-flat` in full), the proposer's own tentative recommendation, independently re-weighed rather

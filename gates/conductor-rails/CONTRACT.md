@@ -210,6 +210,69 @@ finding happened to measure — per `docs/03` §5, "verify the artefact, never t
 1 and part 2 both fail — the commit lands with no block, `HEAD` advances, the tampered file's content
 reads back from history. Part 3 (the owning-role control) already passes, unchanged by whatever fix lands.
 
+## §5e G-RAIL-i — a denied verb hidden in ANY unrecognized command's own opaque argument list is still denied
+
+`24CONF-P31` (HIGH, prover pass 202, `bfa5c05de`, MEASURED live in a disposable scratch repo): `invocations()`
+(`guard-bash.sh:247`) descends into a wrapper's own argument list only for the fixed `WRAPPERS` set (`env`,
+`sudo`, `xcrun`, `xargs`, …) plus `sh -c`/`bash -c`/`eval`/`$(…)`. Any OTHER verb is one opaque leaf — `simple()`
+(`guard-bash.sh:222`) returns `("find", [...])` and nothing ever looks inside `[...]`. So
+`find . -maxdepth 0 -exec git push origin main {} \;` (and the `-execdir` variant) is never seen as invoking
+`git push` at all: `denied()` (`guard-bash.sh:303`) is never called with `("git", ["push", ...])`. The same hole
+hides each of the other five denied verbs, and — measured in this unit's own `TestGRail_i_FindExecHidesAHeadMoverCommit`
+— a HEAD-mover (`git commit`) too, bypassing `check_commit_landing`/`run_checks` the same way `G-RAIL-c` gates for
+every OTHER commit spelling. Structurally this is not a `find`-specific bug: it is any program not on `WRAPPERS`
+whose own CLI accepts an embedded command line (`find -exec`/`-execdir`/`-ok`/`-okdir` is the measured instance;
+`parallel`, `watch`, and an unenumerated future wrapper are the same shape).
+
+**The operator's ruling (docs/00 §6, 2026-09-25, "P21 PHASE-2 TOOLING + RAIL GOVERNOR RULED"): fix this with ONE
+lexical backstop closing the whole verb-hiding class at once — any denied verb OR git+HEAD-mover appearing
+anywhere in the command triggers the fail-safe fallback — not one idiom per pass.** The reviewer's reading of
+"appearing anywhere" is NOT "the literal word appears anywhere in the command text" — that reading fails
+`TestGRail_d_MentionIsFree` outright (`grep -rn pkill CLAUDE.md` has `pkill` as a bare, unquoted token) and is
+rejected. The property that both closes the class and survives that test:
+
+**The structural signal:** within the argument list of ANY simple command `invocations()` extracts — wrapper or
+not — a token that is exactly `-exec` or `-execdir` (find's own action flags, the base case measured live), or,
+for the general non-`find`-specific case, ANY flag token (starts with `-`) whose name, past its leading dashes,
+IS or CONTAINS `exec` case-insensitively, introduces a NESTED command: every token after it up to (not
+including) the first bare `;` or `+` token, or the end of the argument list, is lexed as one more simple command
+and recursively re-run through the SAME `invocations()`/`denied()` machinery `sh -c` and `eval` already get — and,
+because `pre()`'s own loop iterates over every `(verb, args)` `invocations()` returns, a HEAD-mover recovered
+this way is picked up by the EXISTING `HEAD_MOVERS` check with no separate mechanism. A word that merely
+CONTAINS "exec" or a denied verb's spelling as ordinary DATA — a `-name`/`-iname` pattern, a plain (non-flag)
+argument, an already-nested command's own argument (`find -exec echo pkill \;` — `pkill` is `echo`'s argument,
+not a verb) — is untouched: it is not a flag token, or it is not itself the verb the recursion lands on. That is
+the distinguishing structural signal between "hidden subcommand in an executable position" and "mentioned as
+data": FLAG POSITION, not every argument position uniformly.
+
+**Property, five parts, `g_rail_i_verb_hiding_test.go`:**
+
+1. **Reachability, as measured.** `find … -exec git push … ;` and the `-execdir` variant are blocked, for
+   `git push` and for each of the four solo denied verbs (`codesign`, `notarytool`, `launchctl`, `pkill`) —
+   `TestGRail_i_FindExecHidesADeniedVerb`.
+2. **Generality, not enumeration.** A denied verb hidden behind an exec-shaped flag on `zzz-nonexistent-wrapper`
+   — a program that is not, and will never be, in `WRAPPERS` — is ALSO caught, in both a long (`--exec`) and
+   short (`-exec`) flag spelling. A fix keyed on `verb == "find"` passes part 1 and fails this part; only a
+   fix keyed on the flag shape passes both — `TestGRail_i_UnenumeratedWrapperWithExecShapedFlagStillHidesADeniedVerb`.
+3. **Both halves, half 1.** An exec-shaped flag whose nested command is NOT denied (`find -exec echo hi \;`,
+   the same shape on the unenumerated wrapper) is NOT blocked — the fix inspects what the nested command IS,
+   it does not fire on the shape of `-exec`/`--exec` alone (`docs/04` #10) — `TestGRail_i_ExecOfANonDeniedCommandIsFree`.
+4. **Both halves, half 2 — this unit's own `TestGRail_d_MentionIsFree`.** A denied verb's spelling as find's own
+   DATA (`-name pkill`, `-iname '*notarytool*'`) or as a plain argument to a non-denied `-exec`'d command
+   (`find -exec echo pkill \;`, `find -exec echo git push origin main \;`) stays free —
+   `TestGRail_i_MentionInsideFindIsStillFree`.
+5. **The HEAD-mover half of the operator's sentence.** `git commit` hidden inside `find -exec`, naming a file
+   the role may not write, is blocked exactly as every other commit spelling already is under `G-RAIL-c` — a
+   fix that patches `denied()` alone, without changing what `pre()`'s `HEAD_MOVERS` scan sees, passes parts
+   1–4 and fails this one — `TestGRail_i_FindExecHidesAHeadMoverCommit`.
+
+**Measured RED against the hook as shipped (`9b9c0681c`):** parts 1, 2 and 5 fail (11 sub-cases across
+`TestGRail_i_FindExecHidesADeniedVerb`, both cases of `TestGRail_i_UnenumeratedWrapperWithExecShapedFlagStillHidesADeniedVerb`,
+and `TestGRail_i_FindExecHidesAHeadMoverCommit` — the commit lands with no block, HEAD advances, confirmed by
+the diff carrying the forbidden path); parts 3 and 4 already PASS unchanged (the current lexical-prefix denial
+never touched find's arguments at all, so it was never blocking these either) and are the regression controls
+the fix must not break.
+
 ## §6 What this unit does NOT gate — residual, on the record, not a hole in the exam's honesty
 
 - **Obfuscation is the boundary.** `Bash(python3 *)` is allowed, so `python3 -c "subprocess.run(['pkill',…])"` (or
@@ -248,3 +311,4 @@ spawned sessions. Frozen surface (the builder may not change without a recorded 
 | 2026-09-24 | Acceptance mutant pass run to completion: `sh scripts/mutants.sh --apply-all gates/conductor-rails` — all 7 recorded mutants (a×2, b, c, d, e, f) RED against their gate, GREEN before the mutation, including `f-pathspec-widened-to-whole-tree` (the §5b/G-RAIL-f acceptance mutant, committed at `506f8100b` but not previously run). `24CONF-P24` closes on this acceptance. | Reviewer-lane housekeeping — the mutant was authored and committed same-round as the fix but the sweep was never run (blocked, then displaced by two stranded-mutant incidents on this same unit); this pass ran it once the tree was clean. |
 | 2026-09-24 | §5c added: a relocated commit (`git -C <dir>` / `cd <dir> &&`) must still be judged by what it lands, not by a pathspec resolved against a hardcoded root; `g_rail_g_relocated_commit_test.go` written gate-first, measured RED against the hook as shipped (fix owed to the builder lane). | `24CONF-P26` (prover pass 199). |
 | 2026-09-24 | Acceptance: builder fix (`533324072`) landed; mutant `g-relocated-fallback-disabled` written and the full `sh scripts/mutants.sh --apply-all gates/conductor-rails` sweep re-run to completion — all 8 recorded mutants (a×2, b, c, d, e, f, g) RED against their gate, GREEN before the mutation; none of the seven previously-accepted mutants rotted despite the fix touching the same file (`scripts/hooks/guard-bash.sh`). Full `TestGRail` suite (17 tests) PASS. `24CONF-P26` closes on this acceptance. | Reviewer-lane acceptance, `r233`. |
+| 2026-09-25 | §5e added: a denied verb (or HEAD-mover) hidden inside ANY unrecognized command's own opaque argument list — `find -exec`/`-execdir` measured, the property scoped to exec-shaped flag positions rather than the verb `find` — is still caught; `g_rail_i_verb_hiding_test.go` written gate-first, measured RED against the hook as shipped (fix owed to the builder lane; the reviewer's exact scoping choice, and the reading of the operator's ruling that rejects a whole-command-line token scan, are both recorded in §5e). | `24CONF-P31` (prover pass 202), operator ruling docs/00 §6 2026-09-25. |

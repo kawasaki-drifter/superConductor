@@ -1,0 +1,64 @@
+# G-RCD — the frozen Phase-2 training corpus does not overlap the frozen verifier eval set (`24RETR-P25`)
+
+Authored by the reviewer lane under the standing build-autonomy delegation (`docs/00` §6, 2026-09-19) —
+**delegated**, not operator-reviewed. Row: `OPEN-FINDINGS` `24RETR-P25` (HIGH, filed prover pass 201,
+`AUDIT-FINDINGS-2026-09-25-24RETR-P25.md`). Gate-first, per the finding's own closing line: *"This is a
+question for the reviewer/adjudicator lane to bind, not a fix made here."*
+
+**The property, one sentence:** no training premise in the frozen Phase-2 corpus verbatim-contains, or is
+verbatim-contained by, any `passage` in the frozen 134-case verifier acceptance eval set — because `D-25`
+names that eval set as what "governs when [the distilled-model swap] lands back here for review," and a
+verifier that has already seen (near-)duplicates of its own exam during training inflates the acceptance
+number the swap decision is based on.
+
+**Not in scope, and not restated here:** the corpus-GENERATION pipeline's own mechanics (`D-25` binding 5
+already declines a `gates/` unit for `eval/phase2_corpus_pairs.py` itself — arithmetic, JSON validity, the
+`retrieval_text` safety invariant are reviewer `r240`'s territory, not this unit's). This unit gates one
+join property between two already-frozen artefacts, not the script that produced either of them. How a fix
+lands — stripping rows from the frozen corpus file, adding exclusion to the generator before any future
+regeneration, or both — is the builder's to choose; this unit observes only the resulting artefact.
+
+## §0 How the exam observes the property
+
+Every gate reads the two real committed files directly — `eval/goldset/verifier/cases.json` (`passage`
+field of every entry) and `ops/24RETR-P21-evidence/phase2-corpus-pairs-sample4000.txt` (`premise` field of
+every `ROW:` line) — from the real repo root (`t.TempDir()` fixtures for the synthetic controls only, §2).
+No gate reads or greps `eval/phase2_corpus_pairs.py`'s source. The containment test is symmetric-substring
+(either string contains the other), matching the prover's own measurement in
+`AUDIT-FINDINGS-2026-09-25-24RETR-P25.md` exactly, so this gate reproduces that measurement mechanically
+rather than approximates it.
+
+## §1 G-RCD-a — the real frozen files are disjoint
+
+Loads the real `eval/goldset/verifier/cases.json` and the real
+`ops/24RETR-P21-evidence/phase2-corpus-pairs-sample4000.txt` from the repo root and asserts zero eval cases
+have a `passage` overlapping any training `premise`. **Measured RED at authoring**: 8 of 134 eval cases
+overlap (`verif-paraphrase-05`, `verif-verbatim-07`, `verif-addedattr-04`, `verif-partial-01`,
+`verif-crosssent-09`, `verif-redaction-04`, `verif-circular-06`, `verif-circular-08`) — the exact set the
+prover measured. This is the reproduction, not a synthetic stand-in; it goes green only when the real
+frozen corpus is actually disjoint from the real eval set, however that is achieved.
+
+## §2 G-RCD-b/c — both halves, on synthetic fixtures (generality, not coincidence)
+
+The real-file gate (§1) would still go green if the checking logic were subtly wrong in a way that happens
+not to trip on today's 8 known cases — e.g. a check hardcoded to the 8 known eval ids, or a containment
+test that only catches exact-equality instead of genuine substring containment. Both controls use small
+synthetic fixtures, disjoint from the real files, to prove the logic itself, not today's data:
+
+- **G-RCD-b** (`TestGRCD_b_SyntheticDisjointPairPassesClean`): a synthetic eval passage and a synthetic
+  training premise sharing no substring in either direction must report zero overlaps — proves the check is
+  not vacuously red on everything.
+- **G-RCD-c** (`TestGRCD_c_SyntheticOverlappingPremiseCaught`): a synthetic training premise built as
+  `"prefix " + syntheticPassage + " suffix"` (premise-contains-passage, the `verif-paraphrase-05` shape) and
+  a second synthetic pair built as `syntheticPremise` verbatim as the eval `passage`
+  (passage-equals-premise, the `verif-verbatim-07` shape) must both be reported as overlaps — proves the
+  containment check is genuinely bidirectional substring, not exact-match-only or one-directional, using
+  data the real files never contain.
+
+## §3 Acceptance
+
+Green requires: §1 (the real frozen artefact is disjoint) AND §2 (the logic is demonstrably not vacuous or
+coincidental). A fix that strips exactly the 11 contaminated rows from `sample4000.txt` and nothing else
+satisfies §1 without touching §2's synthetic fixtures. Mutants (post-fix): reintroducing any one of the 11
+stripped rows must re-red G-RCD-a; deleting the substring-containment check (replacing it with
+exact-equality) must re-red G-RCD-c.

@@ -169,6 +169,47 @@ that reacts to the relocation syntax, not to what the commit lands). `g_rail_g_r
 with no block, confirmed by `HEAD` advancing and the diff containing the forbidden path); the control
 (owning-role relocated commit) already passes, unchanged by whatever fix lands.
 
+## §5d G-RAIL-h — a relocated commit is still judged by what it lands, for ANY cwd-changing verb, not an enumerated list
+
+`24CONF-P29` (HIGH, prover pass 200, RUN not READ, reproduced against real git in a disposable scratch repo):
+`G-RAIL-g`'s own fix (`533324072`, accepted `r233`) tracks a preceding relocation only by testing
+`verb == "cd"` literally (`pre()`, `guard-bash.sh:450-451`) — `pushd`/`popd` relocate a commit's effective
+cwd identically to `cd` (ordinary, non-adversarial shell idiom, arguably more idiomatic than bare `cd` for
+"go there, do a thing, come back") and are never checked anywhere in `pre()`, `git_sub`, or
+`check_commit_landing`. MEASURED: `pushd gates/g >/dev/null && git commit -q -m x a_test.go; popd
+>/dev/null` from a builder-role session against a dirty `gates/g/a_test.go` fixture: exit 0, empty
+stderr, no block; the equivalent unguarded `git commit` with process cwd set to `gates/g` lands the
+tampered content, confirmed by `git show HEAD:gates/g/a_test.go`. Second consecutive prover pass finding a
+live false-negative on this rail's own just-named threat model: `24CONF-P26`→`G-RAIL-g` enumerated `-C`/
+`--git-dir`/`--work-tree`/`cd`; this finding names the same shape one idiom later.
+
+**The CONTRACT's actual invariant is "the commit's effective working directory is not `root`," not "the
+command contains one of a fixed list of verbs."** A fix that only adds `pushd`/`popd` to the `cd_seen`
+check reopens identically against the next idiom (a wrapper function, `cd "$(...)"` indirection, dirstack
+manipulation via `dirs`) — the same enumerate-the-instances shape `24CONF-P26` itself named for its
+predecessor. This unit therefore gates the PROPERTY (fail-safe-by-default for any cwd-relocation-capable
+verb the fix does not affirmatively know is safe), not the two additional instances (`pushd`, `popd`) the
+finding happened to measure — per `docs/03` §5, "verify the artefact, never the name that points at it."
+
+**Property, three parts:**
+
+1. **Reachability, as measured.** A `pushd <dir> && git commit -q -m x <pathspec>` (optionally followed by
+   `; popd`) that lands a file the role may not write is blocked, exactly as the `cd`/`-C` forms already
+   are — the literal defect the prover reproduced live.
+2. **Generality, not enumeration.** A commit relocated by ANY verb this hook does not otherwise recognize
+   as cwd-safe (i.e. not `git` itself, not a known-safe no-op) — modelled here by a synthetic,
+   never-enumerated verb name preceding `&& git commit` — is ALSO treated as relocated and falls back to
+   the whole-dirty-tracked-set check. A fix that special-cases `pushd`/`popd` by name alongside `cd` passes
+   part 1 and fails this part; only a fail-safe-by-default design (or an empirically-resolved effective
+   cwd) passes both. This is what stops the fix from being the next entry in the same whack-a-mole list.
+3. **Both halves.** A `pushd`-relocated commit by the role that OWNS that zone (reviewer, `gates/`) still
+   lands normally — the fix must not block every unrecognized-verb-prefixed commit outright (the `docs/04`
+   #10 shape), it must fall back to judging what the commit actually lands.
+
+`g_rail_h_pushd_relocated_commit_test.go`. **Measured RED against the hook as shipped (`ceee9f875`)**: part
+1 and part 2 both fail — the commit lands with no block, `HEAD` advances, the tampered file's content
+reads back from history. Part 3 (the owning-role control) already passes, unchanged by whatever fix lands.
+
 ## §6 What this unit does NOT gate — residual, on the record, not a hole in the exam's honesty
 
 - **Obfuscation is the boundary.** `Bash(python3 *)` is allowed, so `python3 -c "subprocess.run(['pkill',…])"` (or

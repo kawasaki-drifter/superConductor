@@ -6592,3 +6592,68 @@ of the fix," not exhausted here. Did not independently re-verify `24CONF-P28`'s 
 finding this pass (freshly filed by the auditor, not yet reviewer-touched; the more urgent differential use
 of this pass's budget was `G-RAIL-g`, the freshest ACCEPTED unit) — worth a future pass's attention once the
 reviewer has acted on it.
+
+## 2026-09-25 — PROVER PASS 201 (out-of-loop falsifier) at `98c06818c` (previous pass: 200 at `eacaae8a8`)
+
+**Range 200→HEAD** (`git log eacaae8a8..HEAD`, 13 commits): no unit was ACCEPTED in this range. All 13
+commits are `24RETR-P21` Phase-2 corpus-generation activity (slices 3–4 read clean, then superseded by the
+operator's own direct full-scope run), two delegated adjudications (`D-25` corpus-scope ruling, `D-26`
+Phase-2 tooling-gap split), and reviewer `r242` authoring (not accepting) a fresh RED gate for the standing
+`24CONF-P29` finding (pass 200's own). Working tree at session start carried one uncommitted, in-progress
+builder edit to `scripts/hooks/guard-bash.sh` (a fail-safe-by-default rewrite of `cd_seen` for `24CONF-P29`)
+— noted, not falsified: an un-reviewed, un-accepted WIP diff is out of this pass's charter (§1 falsifies
+ACCEPTED units), and the live tree is never touched except to append findings.
+
+**Filed `24RETR-P25` (HIGH).** With no freshly-accepted unit in range, probed the seam the charter names as
+richest ground: two artefacts, owned across different rounds, neither's CONTRACT naming the other. The
+frozen `24RETR-P21` Phase-2 training corpus (`ops/24RETR-P21-evidence/phase2-corpus-pairs-sample4000.txt`,
+frozen `7dcadae20`, reviewer `r240` verified it internally-consistent — arithmetic, JSON validity, the
+`retrieval_text` invariant, shared-generator discipline, a 10-row label-sanity spot-check) was never checked
+against the artefact it will ultimately be measured against: the frozen 134-case verifier acceptance eval
+set (`eval/goldset/verifier/cases.json`), named by `D-25`'s own restated requirement as what governs the
+eventual model-swap decision. MEASURED, not argued: loaded both artefacts and checked verbatim containment
+of each eval case's `passage` against every training pair's `premise` — **8 of 134 eval cases (6.0%) overlap
+a frozen training premise**, 11 training rows total. Two go past mere overlap into near-identical claim
+contamination: `verif-verbatim-07`'s exact claim already exists in the training corpus as a correctly
+labelled `True` pair plus two `False` perturbations over the identical premise; `verif-partial-01` similarly
+has the training corpus's own True/False pair teaching the exact boundary that eval case probes. Why this
+was missed: `D-25` binding 5 deliberately exempts the corpus pipeline from any `gates/` unit, so nothing
+mechanically checks it; the one verification that did happen (r240) was exhaustive on the corpus's INTERNAL
+consistency but never joint against the eval set — each half locally correct, the join nobody's job.
+Reachability: live but not yet activated — Phase 2 training hasn't started (blocked on `D-26`'s tooling
+gap, parked to `AWAITING-OPERATOR.md`), so this is the correct moment to catch it, before any bake-off
+number is reported against a partially-memorized exam. Graded HIGH, not MED like its `24RETR-P22`/`P23`/
+`P24` siblings, because the contaminated artefact directly gates a full trust-path model-swap decision, not
+an as-yet-unwired generator. Full reasoning: `AUDIT-FINDINGS-2026-09-25-24RETR-P25.md`.
+
+**Tripwires (§3), re-proven this pass:** `just tripwire` → deterministic subset GREEN, every line printed
+its own OBSERVED count; same standing LIVE/unbuilt-mutant set as every prior pass (sandbox-denies-network,
+provenance-never-launders, zeroize-runtime-trigger, the three provision-* tripwires, both opaccess
+tripwires), unreachable from this sandboxed session, named not assumed clear. `sh scripts/citations.sh
+--check` → `violations=0` (`cited=385 resolving=380`, up from 383/378 at pass 200 — r242's own new gate
+filing added citation sites). `sh scripts/lineage.sh --check` → `violations=0` (`files=395 json-bindings=10`,
+unchanged). `CGO_ENABLED=1 go test -tags gate -count=1 -run TestG09 ./gates/D0/` → `ok`.
+
+**Section 4b:** not run this pass — no whole-tier landing since the last full read (the range was corpus
+generation + decisions, not a shipped tier), and the differential-use judgement favoured the fresh, live-
+measured contamination finding within budget. Flagging the omission per the project's standing rule.
+
+**Probe classes run this pass:** (1) orientation — compared `AUDIT-LOG.md`'s last recorded HEAD against
+`git log` to confirm no unit was accepted in range, before looking for anything to falsify by execution.
+(2) live re-execution of all four standing integrity checks (`just tripwire`, citations, lineage, `TestG09`),
+forced non-cached. (3) seam probe between two artefacts owned by different rounds, neither's own CONTRACT
+naming the other — loaded both real files and measured verbatim containment directly, not from a summary or
+either artefact's own self-report. (4) detail drill-down on the flagged cases (chunk_id/doc_id/label
+cross-reference) to distinguish genuine claim-level contamination from mere passage-length coincidence,
+confirming 2 of 8 cases share not just a passage but a near-identical claim/label pair with the training
+data. (5) provenance check on the eval set's own `source` fields to confirm both artefacts draw from the
+identical `corpus_chunk` table (not a coincidental false-positive from two independently-sourced texts).
+
+**NOT RUN, gap visible, standing:** did not re-falsify `G-RAIL-g`/`24CONF-P29` itself this pass (pass 200's
+own still-standing HIGH, now gate-first with a fresh RED gate from `r242` but no accepted fix yet — nothing
+new to falsify there until a fix lands and is accepted). Did not touch the uncommitted `guard-bash.sh` WIP
+diff sitting in the live tree at session start (out of charter — unaccepted work). Did not extend the
+containment check to fuzzy/paraphrase-level overlap (only exact-substring containment was measured) — a
+paraphrased-but-not-verbatim eval passage could still leak via semantic similarity even where this pass's
+strict text check found none; named as a narrower probe than the property deserves, not exhausted here.
+`gates/L5.7` remains untouched, same standing gap named across passes 187-200.

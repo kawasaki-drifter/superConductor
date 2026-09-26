@@ -157,3 +157,19 @@ sub-package's own `mutants/`):
   checked, not just asserted in prose); count a miss without incrementing either bucket (the "conflated with
   plain incorrect" failure mode named in the task) — both owed once `gradelib` exists and the sub-package is
   green.
+
+## §5 Additive extension — `Result.PerCase` (2026-09-26, reviewer, minimal gate)
+
+`Result` gained `PerCase []CaseRecord` (`CaseRecord{CaseID, TrueLabel, Prediction, Correct}`, one row per
+input case, same order as `cases`, always populated — not just misses) so a grade run's summary counts can
+be re-diagnosed later against WHICH cases flipped. Additive and backward-compatible; no existing field's
+shape or semantics changed, so §2–§4 above stand unmodified.
+
+**Gated property** (`TestGPEHTallyD_PerCaseRowsMatchOrderCountAndTally`,
+`gates/phase-e-harness/tally/g_peh_tally_test.go`): `len(PerCase) == Total` with `CaseID` in input order;
+every row's `Correct` reduces to `TrueLabel == Prediction`; and — the check that actually catches a
+`Prediction`/`TrueLabel` field swap, since that swap is invisible to the same-row equality check above —
+summing `PerCase` by outcome (`!Correct` cases split by `TrueLabel`) reproduces the already-tested
+`Correct`/`FalseRefused`/`FalseAccepted` totals exactly. Mutant `G-PEH-tally-d`
+(`mutants/g-peh-tally-d-swap-percase-prediction-truelabel.sh`) swaps the `TrueLabel`/`Prediction` field
+assignments in the `CaseRecord{}` literal; confirmed RED against this test, GREEN on the unmutated tree.

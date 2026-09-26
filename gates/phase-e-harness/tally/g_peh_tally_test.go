@@ -152,3 +152,87 @@ func TestGPEHTallyC_ByShapeMirrorsTheOverallTally(t *testing.T) {
 		t.Errorf("sum of ByShape corrects = %d, want overall Correct = %d", sumCorrect, r.Correct)
 	}
 }
+
+// TestGPEHTallyD_PerCaseRowsMatchOrderCountAndTally — CONTRACT.md's PerCase addendum: a grade run's
+// summary counts alone can't be re-diagnosed later without per-case detail, so PerCase must (a) have
+// exactly one row per input case, in the SAME ORDER as the input cases slice, (b) every row's Correct
+// field must reduce correctly against TrueLabel/Prediction, cross-checked against the ALREADY-TESTED
+// FalseRefused/FalseAccepted/Correct totals above (summing PerCase by outcome must reproduce them
+// exactly — a swapped Prediction/TrueLabel is invisible to a same-row equality check since equality is
+// symmetric under a swap, so the cross-check against the independently-computed bucket totals is what
+// actually catches it), and (c) Prediction must be backs()'s raw verdict, not silently coerced to equal
+// TrueLabel (which would make every row "Correct" and erase misses from PerCase entirely).
+func TestGPEHTallyD_PerCaseRowsMatchOrderCountAndTally(t *testing.T) {
+	cases := []gradelib.Case{
+		{ID: "true-accept", Claim: "true-accept", ExpectedVerdict: "accept"},
+		{ID: "true-reject", Claim: "true-reject", ExpectedVerdict: "reject"},
+		{ID: "false-refused-1", Claim: "false-refused-1", ExpectedVerdict: "accept"},
+		{ID: "false-refused-2", Claim: "false-refused-2", ExpectedVerdict: "accept"},
+		{ID: "false-accepted-1", Claim: "false-accepted-1", ExpectedVerdict: "reject"},
+	}
+	backs := backsFor(map[string]bool{
+		"true-accept":      true,
+		"true-reject":      false,
+		"false-refused-1":  false, // expected accept, veto rejects
+		"false-refused-2":  false, // expected accept, veto rejects
+		"false-accepted-1": true,  // expected reject, veto accepts
+	})
+
+	r := gradelib.Tally(cases, backs)
+
+	// (a) count and order.
+	if len(r.PerCase) != r.Total {
+		t.Fatalf("len(PerCase) = %d, want Total = %d", len(r.PerCase), r.Total)
+	}
+	for i, c := range cases {
+		if r.PerCase[i].CaseID != c.ID {
+			t.Fatalf("PerCase[%d].CaseID = %q, want %q — input order not preserved", i, r.PerCase[i].CaseID, c.ID)
+		}
+	}
+
+	// (c) Prediction is backs()'s raw verdict, not coerced to TrueLabel — this fixture's misses must show
+	// up as a row where Prediction != TrueLabel; a coercion would silently erase them.
+	sawMismatch := false
+	for _, row := range r.PerCase {
+		if row.Prediction != "accept" && row.Prediction != "reject" {
+			t.Fatalf("PerCase row %q has Prediction %q, want accept/reject", row.CaseID, row.Prediction)
+		}
+		if row.Prediction != row.TrueLabel {
+			sawMismatch = true
+		}
+		// (b) same-row reduction: Correct must equal TrueLabel==Prediction for every row.
+		wantCorrect := row.TrueLabel == row.Prediction
+		if row.Correct != wantCorrect {
+			t.Errorf("PerCase row %q: Correct = %v, want %v (TrueLabel=%q Prediction=%q)",
+				row.CaseID, row.Correct, wantCorrect, row.TrueLabel, row.Prediction)
+		}
+	}
+	if !sawMismatch {
+		t.Fatal("no PerCase row has Prediction != TrueLabel — this fixture is supposed to contain misses; test is broken")
+	}
+
+	// (b) cross-check: summing PerCase by outcome must reproduce the ALREADY-TESTED bucket totals exactly.
+	// This is the half that actually catches a Prediction/TrueLabel swap in the CaseRecord literal — the
+	// same-row check above is symmetric under that swap and cannot see it.
+	var gotFalseRefused, gotFalseAccepted, gotCorrect int
+	for _, row := range r.PerCase {
+		if row.Correct {
+			gotCorrect++
+			continue
+		}
+		if row.TrueLabel == "accept" {
+			gotFalseRefused++
+		} else {
+			gotFalseAccepted++
+		}
+	}
+	if gotCorrect != r.Correct {
+		t.Errorf("PerCase Correct-rows = %d, want r.Correct = %d", gotCorrect, r.Correct)
+	}
+	if gotFalseRefused != r.FalseRefused {
+		t.Errorf("PerCase-derived FalseRefused = %d, want r.FalseRefused = %d", gotFalseRefused, r.FalseRefused)
+	}
+	if gotFalseAccepted != r.FalseAccepted {
+		t.Errorf("PerCase-derived FalseAccepted = %d, want r.FalseAccepted = %d", gotFalseAccepted, r.FalseAccepted)
+	}
+}

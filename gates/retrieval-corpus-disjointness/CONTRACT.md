@@ -21,7 +21,7 @@ regeneration, or both — is the builder's to choose; this unit observes only th
 ## §0 How the exam observes the property
 
 Every gate reads the two real committed files directly — `eval/goldset/verifier/cases.json` (`passage`
-field of every entry) and `ops/24RETR-P21-evidence/phase2-corpus-pairs-sample4000.txt` (`premise` field of
+field of every entry) and `eval/phase2/phase2-corpus-pairs-sample4000-excl-eval.txt` (`premise` field of
 every `ROW:` line) — from the real repo root (`t.TempDir()` fixtures for the synthetic controls only, §2).
 No gate reads or greps `eval/phase2_corpus_pairs.py`'s source. The containment test is symmetric-substring
 (either string contains the other), matching the prover's own measurement in
@@ -31,12 +31,21 @@ rather than approximates it.
 ## §1 G-RCD-a — the real frozen files are disjoint
 
 Loads the real `eval/goldset/verifier/cases.json` and the real
-`ops/24RETR-P21-evidence/phase2-corpus-pairs-sample4000.txt` from the repo root and asserts zero eval cases
-have a `passage` overlapping any training `premise`. **Measured RED at authoring**: 8 of 134 eval cases
-overlap (`verif-paraphrase-05`, `verif-verbatim-07`, `verif-addedattr-04`, `verif-partial-01`,
+`eval/phase2/phase2-corpus-pairs-sample4000-excl-eval.txt` from the repo root and asserts zero eval cases
+have a `passage` overlapping any training `premise`. **Measured RED at authoring** (against the original,
+now-superseded `ops/24RETR-P21-evidence/phase2-corpus-pairs-sample4000.txt`): 8 of 134 eval cases overlap
+(`verif-paraphrase-05`, `verif-verbatim-07`, `verif-addedattr-04`, `verif-partial-01`,
 `verif-crosssent-09`, `verif-redaction-04`, `verif-circular-06`, `verif-circular-08`) — the exact set the
 prover measured. This is the reproduction, not a synthetic stand-in; it goes green only when the real
 frozen corpus is actually disjoint from the real eval set, however that is achieved.
+
+**D-27 bind 2 repoint (2026-09-25→26):** this gate now reads the replacement corpus,
+`eval/phase2/phase2-corpus-pairs-sample4000-excl-eval.txt` (committed `1f49b843b`), not the original
+`ops/24RETR-P21-evidence/phase2-corpus-pairs-sample4000.txt`. Two corpus files exist in the tree
+deliberately, per D-27's ruling: the original is kept untouched under `ops/24RETR-P21-evidence/` as an
+honest record of the run that leaked (do not edit or delete it); the replacement under `eval/phase2/`
+excludes the 59 chunk_ids listed in `eval/goldset/phase2_eval_exclude_chunk_ids.json` — every chunk that
+backs any of the 134 frozen eval cases — and is what Phase 2 training actually consumes going forward.
 
 ## §2 G-RCD-b/c — both halves, on synthetic fixtures (generality, not coincidence)
 
@@ -58,7 +67,8 @@ synthetic fixtures, disjoint from the real files, to prove the logic itself, not
 ## §3 Acceptance
 
 Green requires: §1 (the real frozen artefact is disjoint) AND §2 (the logic is demonstrably not vacuous or
-coincidental). A fix that strips exactly the 11 contaminated rows from `sample4000.txt` and nothing else
+coincidental). A fix that strips exactly the 11 contaminated rows from the original `sample4000.txt` (or,
+as landed, excludes their source chunk_ids from a regenerated corpus) and nothing else
 satisfies §1 without touching §2's synthetic fixtures. Mutants (post-fix): reintroducing any one of the 11
 stripped rows must re-red G-RCD-a; deleting the substring-containment check (replacing it with
 exact-equality) must re-red G-RCD-c.

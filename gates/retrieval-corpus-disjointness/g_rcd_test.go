@@ -113,7 +113,7 @@ func overlappingCases(cases []evalCase, premises []string) []string {
 func TestGRCD_a_FrozenTrainingCorpusDisjointFromFrozenEvalSet(t *testing.T) {
 	root := repoRoot(t)
 	cases := loadEvalPassages(t, filepath.Join(root, "eval", "goldset", "verifier", "cases.json"))
-	premises := loadTrainingPremises(t, filepath.Join(root, "ops", "24RETR-P21-evidence", "phase2-corpus-pairs-sample4000.txt"))
+	premises := loadTrainingPremises(t, filepath.Join(root, "eval", "phase2", "phase2-corpus-pairs-sample4000-excl-eval.txt"))
 
 	if len(cases) == 0 {
 		t.Fatal("loaded zero eval cases — path or schema drift, not a real disjointness result")

@@ -33,42 +33,46 @@ func backsFor(outcomes map[string]bool) func(passage, claim string) bool {
 }
 
 // TestGPEHTallyA_FalseRefusedAndFalseAcceptedAreCountedSeparately — the core "never conflated" property.
-// Four cases: a true accept, a true reject, a false-refused (expected accept, veto said reject), and a
-// false-accepted (expected reject, veto said accept). Each of the four counters this produces must land in
-// exactly its own bucket — a tally that swaps them, or that lets one miss increment both, must fail this.
+// A true accept, a true reject, TWO false-refused cases (expected accept, veto said reject), and ONE
+// false-accepted case (expected reject, veto said accept) — deliberately asymmetric (2 vs. 1), not 1-vs-1,
+// so a tally that SWAPS the two counters produces a measurably different (and wrong) pair of numbers here
+// rather than accidentally reproducing the same 1-and-1 result under the swap. A tally that lets one miss
+// increment both counters, or neither, must also fail this.
 func TestGPEHTallyA_FalseRefusedAndFalseAcceptedAreCountedSeparately(t *testing.T) {
 	cases := []gradelib.Case{
 		{ID: "true-accept", Claim: "true-accept", ExpectedVerdict: "accept"},
 		{ID: "true-reject", Claim: "true-reject", ExpectedVerdict: "reject"},
-		{ID: "false-refused", Claim: "false-refused", ExpectedVerdict: "accept"},
-		{ID: "false-accepted", Claim: "false-accepted", ExpectedVerdict: "reject"},
+		{ID: "false-refused-1", Claim: "false-refused-1", ExpectedVerdict: "accept"},
+		{ID: "false-refused-2", Claim: "false-refused-2", ExpectedVerdict: "accept"},
+		{ID: "false-accepted-1", Claim: "false-accepted-1", ExpectedVerdict: "reject"},
 	}
 	backs := backsFor(map[string]bool{
-		"true-accept":    true,
-		"true-reject":    false,
-		"false-refused":  false, // expected accept, veto rejects
-		"false-accepted": true,  // expected reject, veto accepts
+		"true-accept":      true,
+		"true-reject":      false,
+		"false-refused-1":  false, // expected accept, veto rejects
+		"false-refused-2":  false, // expected accept, veto rejects
+		"false-accepted-1": true,  // expected reject, veto accepts
 	})
 
 	r := gradelib.Tally(cases, backs)
 
-	if r.Total != 4 {
-		t.Fatalf("Total = %d, want 4", r.Total)
+	if r.Total != 5 {
+		t.Fatalf("Total = %d, want 5", r.Total)
 	}
 	if r.Correct != 2 {
 		t.Errorf("Correct = %d, want 2 (true-accept, true-reject)", r.Correct)
 	}
-	if r.ExpectAcceptTotal != 2 {
-		t.Fatalf("ExpectAcceptTotal = %d, want 2", r.ExpectAcceptTotal)
+	if r.ExpectAcceptTotal != 3 {
+		t.Fatalf("ExpectAcceptTotal = %d, want 3", r.ExpectAcceptTotal)
 	}
 	if r.ExpectRejectTotal != 2 {
 		t.Fatalf("ExpectRejectTotal = %d, want 2", r.ExpectRejectTotal)
 	}
-	if r.FalseRefused != 1 {
-		t.Errorf("FalseRefused = %d, want 1", r.FalseRefused)
+	if r.FalseRefused != 2 {
+		t.Errorf("FalseRefused = %d, want 2 — a counter swap would report 1 here (the true false-accepted count)", r.FalseRefused)
 	}
 	if r.FalseAccepted != 1 {
-		t.Errorf("FalseAccepted = %d, want 1", r.FalseAccepted)
+		t.Errorf("FalseAccepted = %d, want 1 — a counter swap would report 2 here (the true false-refused count)", r.FalseAccepted)
 	}
 	// THE CONFLATION CHECK: neither bucket may have absorbed the other's case, and neither miss may have
 	// vanished into "incorrect" without landing in its own named bucket.

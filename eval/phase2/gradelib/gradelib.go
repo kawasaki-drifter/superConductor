@@ -21,6 +21,15 @@ type ShapeTally struct {
 	Total   int
 }
 
+// CaseRecord is ONE case's verdict, always emitted (correct or not) — a grade run must persist which
+// cases failed, not just how many; a summary-only JSON dropped in /tmp cannot be re-diagnosed later.
+type CaseRecord struct {
+	CaseID     string `json:"case_id"`
+	TrueLabel  string `json:"true_label"` // "accept" or "reject" — c.ExpectedVerdict, unchanged
+	Prediction string `json:"prediction"` // "accept" or "reject" — what backs() returned
+	Correct    bool   `json:"correct"`
+}
+
 type Result struct {
 	Total             int
 	Correct           int
@@ -32,6 +41,7 @@ type Result struct {
 	FalseAcceptedRate float64
 	ByShape           map[string]ShapeTally
 	Misses            []string
+	PerCase           []CaseRecord // one row per case, same order as the input, always populated
 }
 
 // Tally scores every case in cases through backs (the veto decision — production code passes
@@ -42,6 +52,11 @@ func Tally(cases []Case, backs func(passage, claim string) bool) Result {
 	for _, c := range cases {
 		got := backs(c.Passage, c.Claim)
 		wantAccept := c.ExpectedVerdict == "accept"
+		verdict := "reject"
+		if got {
+			verdict = "accept"
+		}
+		isCorrect := got == wantAccept
 
 		r.Total++
 		st := r.ByShape[c.Shape]
@@ -53,14 +68,10 @@ func Tally(cases []Case, backs func(passage, claim string) bool) Result {
 			r.ExpectRejectTotal++
 		}
 
-		if got == wantAccept {
+		if isCorrect {
 			r.Correct++
 			st.Correct++
 		} else {
-			verdict := "reject"
-			if got {
-				verdict = "accept"
-			}
 			r.Misses = append(r.Misses, c.ID+" (shape="+c.Shape+", want="+c.ExpectedVerdict+", got="+verdict+")")
 			if wantAccept {
 				r.FalseRefused++
@@ -69,6 +80,9 @@ func Tally(cases []Case, backs func(passage, claim string) bool) Result {
 			}
 		}
 		r.ByShape[c.Shape] = st
+		r.PerCase = append(r.PerCase, CaseRecord{
+			CaseID: c.ID, TrueLabel: c.ExpectedVerdict, Prediction: verdict, Correct: isCorrect,
+		})
 	}
 
 	if r.ExpectAcceptTotal > 0 {

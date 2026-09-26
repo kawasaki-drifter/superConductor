@@ -9,14 +9,22 @@
 //
 // Usage:
 //
-//	go run ./eval/phase2 -label incumbent \
+//	go run ./eval/phase2/grade -label incumbent \
 //	    -entail-bin /opt/homebrew/var/sc-entail/scd-entail \
 //	    -ort-lib    /opt/homebrew/var/sc-entail/libonnxruntime.1.29.0.dylib \
 //	    -model      /opt/homebrew/var/sc-entail/nli.onnx \
 //	    -tokenizer  /opt/homebrew/var/sc-entail/tokenizer.json \
-//	    -out /tmp/incumbent-grade.json
+//	    -out ~/scd-train/incumbent-grade.json
 //
 // Run once per artifact set, then feed both JSON outputs to compare_grades.go for the head-to-head.
+//
+// PER-CASE PERSISTENCE: a summary count alone cannot be re-diagnosed later — which SPECIFIC cases a
+// model false-accepted/false-refused is exactly what a follow-up investigation needs, and -out's own
+// directory is not guaranteed to survive (a /tmp run is swept). -out ALSO gets a per-case JSONL sibling,
+// one line per case (case_id, true_label, prediction, correct) — every case, not just misses, so an
+// unexpected drop in overall accuracy is distinguishable from an unexpected FLIP (a case that was
+// correct in one run and wrong in another). Defaults to <out> with its extension replaced by
+// ".percase.jsonl"; override with -per-case-out for an explicit path. Never write it to /tmp.
 //
 // THRESHOLD: fixed to grounding.CalibratedThreshold (the same 0.5 constant the real trust-path slot
 // uses today) for BOTH artifact sets, not independently re-tuned per model. The student is being
@@ -29,6 +37,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -36,6 +45,8 @@ import (
 	"flag"
 	"fmt"
 	"os"
+	"path/filepath"
+	"strings"
 
 	"superconductor/api/grounding"
 	"superconductor/eval/phase2/gradelib"
@@ -98,10 +109,21 @@ func main() {
 	tokenizer := flag.String("tokenizer", "", "path to tokenizer.json (required)")
 	casesPath := flag.String("cases", "eval/goldset/verifier/cases.json", "path to the frozen verifier eval set")
 	out := flag.String("out", "", "path to write the JSON result (required)")
+	perCaseOut := flag.String("per-case-out", "", "path to write the per-case JSONL (default: <out> with "+
+		".percase.jsonl in place of its extension)")
 	flag.Parse()
 
 	if *label == "" || *entailBin == "" || *ortLib == "" || *model == "" || *tokenizer == "" || *out == "" {
 		flag.Usage()
+		os.Exit(2)
+	}
+	if *perCaseOut == "" {
+		ext := filepath.Ext(*out)
+		*perCaseOut = strings.TrimSuffix(*out, ext) + ".percase.jsonl"
+	}
+	if strings.HasPrefix(*perCaseOut, "/tmp/") || strings.HasPrefix(*out, "/tmp/") {
+		fmt.Fprintln(os.Stderr, "grade_entailer: refusing to write into /tmp -- it gets swept and per-case "+
+			"detail is exactly what a later diagnosis needs; use a path under the repo or ~/scd-train/")
 		os.Exit(2)
 	}
 
@@ -173,9 +195,25 @@ func main() {
 		os.Exit(1)
 	}
 
+	var perCase bytes.Buffer
+	for _, cr := range tallied.PerCase {
+		line, err := json.Marshal(cr)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "grade_entailer: marshalling a per-case record -", err)
+			os.Exit(1)
+		}
+		perCase.Write(line)
+		perCase.WriteByte('\n')
+	}
+	if err := os.WriteFile(*perCaseOut, perCase.Bytes(), 0o644); err != nil {
+		fmt.Fprintln(os.Stderr, "grade_entailer: writing", *perCaseOut, "-", err)
+		os.Exit(1)
+	}
+
 	fmt.Printf("%s: %d/%d (%.1f%%) -- false_refused=%d/%d (%.1f%%) false_accepted=%d/%d (%.1f%%)\n",
 		r.Label, r.Correct, r.Total, 100*float64(r.Correct)/float64(r.Total),
 		r.FalseRefused, r.ExpectAcceptTotal, 100*r.FalseRefusedRate,
 		r.FalseAccepted, r.ExpectRejectTotal, 100*r.FalseAcceptedRate)
 	fmt.Println("wrote", *out)
+	fmt.Println("wrote", *perCaseOut, fmt.Sprintf("(%d rows)", len(tallied.PerCase)))
 }

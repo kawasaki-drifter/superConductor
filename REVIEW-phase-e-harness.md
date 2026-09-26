@@ -1,5 +1,11 @@
 # REVIEW — `24RETR-P21` Phase E harness (`gates/phase-e-harness/`)
 
+**STATUS: ACCEPTED (this addendum, 2026-09-26, same session).** Builder landed the owed `gradelib`
+extraction (`fd7492193`), exact frozen signature from `CONTRACT.md` §2 — independently re-verified below,
+not trusted from the builder's own report. Both sub-units are now green with a complete, verified mutant
+pass: 5/5 in `compare/`, 2/2 in `tally/`, 7/7 overall. See §7 for the acceptance record; §§0-6 are the
+original gate-authoring pass, unchanged.
+
 Direct task from the conductor loop, 2026-09-26 (not a `docs/02-DELIVERABLES.md` queue unit and not an
 `OPEN-FINDINGS.md` row of its own — it is the exam for a tool the operator is about to make a real go/no-go
 call off, so it got exam-first treatment before Phase 2 training proceeds). Code under exam: builder commit
@@ -125,5 +131,64 @@ quadrant, both found by the mutant runner itself, per §3 above).
 ## §6 Not done
 
 Did not touch `docs/00`/`02`/`03`/`04`, did not write to any other unit's `gates/`, did not run the actual
-Phase 2 student training (parked exactly as the task specified: this report is what unblocks that, and
-"unblocked" here means the `compare` half only — `tally` stays open pending the refactor).
+Phase 2 student training.
+
+## §7 Acceptance pass (2026-09-26, continuation — builder landed `fd7492193`)
+
+**Independently re-verified, not trusted from the builder's report:**
+
+- Read `eval/phase2/gradelib/gradelib.go` directly. Signature is exactly `CONTRACT.md` §2's frozen form:
+  `func Tally(cases []Case, backs func(passage, claim string) bool) Result` — no label/model-identity
+  parameter anywhere in the package.
+- Read `eval/phase2/grade/main.go` directly. Confirmed it is now a thin wrapper: builds the real veto,
+  passes `func(passage, claim string) bool { return veto.ChunkBacksClaim(ctx, passage, claim) }` as `backs`,
+  copies `gradelib.Result` into the unchanged `gradeResult` JSON struct. No behavior change to the shipped
+  `grade_entailer`'s schema, stdout line, or exit codes.
+- `CGO_ENABLED=1 go test -tags gate -count=1 -v ./gates/phase-e-harness/tally/...` → 3/3 PASS, run myself.
+- `CGO_ENABLED=1 go build ./...`, `sh scripts/citations.sh --check` (violations=0),
+  `sh scripts/lineage.sh --check` (violations=0), `go test -tags gate -run TestG09 ./gates/D0/` (ok) — all
+  re-run myself, all clean.
+
+**Gate-strengthening hole found and fixed before writing the mutants, recorded per the "adding/changing a
+gate at acceptance is legitimate only when the acceptance itself exposed a hole" allowance:**
+`TestGPEHTallyA`'s original fixture used exactly ONE false-refused case and ONE false-accepted case. I
+hand-simulated the "swap the two counters" mutant before committing to it and found this fixture is
+SYMMETRIC-BLIND to a swap: both buckets read 1 either way, so the test titled "counted separately" could not
+actually have caught the defect it claims to guard. Verified this by literally applying the swap by hand
+against a scratch copy and running the suite — `TestGPEHTallyA` stayed green, only `TestGPEHTallyB` (whose
+fixture happens to be asymmetric, 1-of-4 vs. 0-of-1) caught it. Rather than ship a mutant whose `.gate`
+points at a test that only accidentally catches it, I strengthened `TestGPEHTallyA`'s fixture to 2
+false-refused / 1 false-accepted (asymmetric by construction) so the test that names the property is the one
+that verifies it. Re-ran against real `gradelib.Tally` after the change: still green (behavior unchanged,
+only the fixture got more discriminating).
+
+**The two owed mutants, written and run against real `eval/phase2/gradelib/gradelib.go`:**
+
+```
+$ sh scripts/mutants.sh --apply-all gates/phase-e-harness/tally
+g-peh-tally-a applied: false-refused/false-accepted counters swapped — a wrongly-refused case now counts as false-accepted and vice versa
+  g-peh-tally-a-swap-false-refused-false-accepted.sh: RED  (gate TestGPEHTallyA_FalseRefusedAndFalseAcceptedAreCountedSeparately caught it, -tags 'gate'; GREEN before the mutation)
+g-peh-tally-b applied: false-refused/false-accepted increments removed entirely — a miss is recorded but lands in neither named bucket
+  g-peh-tally-b-drop-miss-into-neither-bucket.sh: RED  (gate TestGPEHTallyA_FalseRefusedAndFalseAcceptedAreCountedSeparately caught it, -tags 'gate'; GREEN before the mutation)
+MUTANT PASS: every recorded mutant made its gate RED (each GREEN before its mutation).
+```
+
+Re-confirmed `compare/`'s 5 mutants still pass in the same session (no regression from the strengthening
+above, which touched only `tally/`):
+
+```
+$ sh scripts/mutants.sh --apply-all gates/phase-e-harness/compare
+[all 5: g-peh-compare-b/c/d/e1/e2 — RED, each GREEN before its mutation]
+MUTANT PASS: every recorded mutant made its gate RED (each GREEN before its mutation).
+```
+
+Post-sweep: `git status --porcelain` clean (only a pre-existing, unrelated untracked
+`ops/conductor/DIGEST-20260925.md` from before this session started), `sh scripts/mutants.sh --exam-residue`
+exits 0. Full `CGO_ENABLED=1 go test -tags gate -v ./gates/phase-e-harness/...` re-run once more after both
+sweeps: 8 compare tests + 3 tally tests, all PASS.
+
+**Commits this continuation:** `fa1ec3cae` (tally mutants + the strengthened fixture).
+
+**Verdict: `gates/phase-e-harness` is ACCEPTED.** Both sub-units green against real code, 7/7 recorded
+mutants certified RED by the mechanical runner (not by my own reading), all standing integrity checks
+violations=0. Phase 2 student training is unblocked from this gate's side.

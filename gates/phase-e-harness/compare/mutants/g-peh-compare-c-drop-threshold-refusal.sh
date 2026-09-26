@@ -29,7 +29,7 @@ if [ "$(grep -cF 'if inc.Total != stu.Total ||' "${target}")" != "1" ]; then
     exit 1
 fi
 
-if ! buildout=$(go build ./eval/phase2/compare/ 2>&1); then
+if ! buildout=$(go build -o /dev/null ./eval/phase2/compare/ 2>&1); then
     echo "g-peh-compare-c: mutated tree DOES NOT COMPILE — a compile-fail RED certifies nothing" >&2
     echo "${buildout}" >&2
     exit 1

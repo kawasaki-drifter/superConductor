@@ -135,6 +135,7 @@ varying only the two rate fields:
 | both worse | higher | higher | INCUMBENT STANDS |
 | refused better, accepted equal | lower | `==` | SHIPS |
 | refused better, accepted better | lower | lower | SHIPS |
+| refused better, accepted WORSE | lower | higher | INCUMBENT STANDS |
 
 The `==`/lower boundary in the last two rows is the mutant target named in the task: a mutant loosening the
 verdict's `<` to `<=` on false-refused, or dropping the false-accepted half of the condition entirely, must

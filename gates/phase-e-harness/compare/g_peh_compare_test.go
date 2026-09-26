@@ -203,6 +203,7 @@ func TestGPEHCompareE_VerdictQuadrants(t *testing.T) {
 		{"both_worse", +0.05, +0.05, standsLine},
 		{"refused_better_accepted_equal", -0.05, 0, shipsLine},
 		{"refused_better_accepted_better", -0.05, -0.05, shipsLine},
+		{"refused_better_accepted_worse", -0.05, +0.05, standsLine},
 	}
 
 	for _, c := range cases {

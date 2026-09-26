@@ -15,7 +15,7 @@ if [ "$(grep -cF 'if inc.Total != stu.Total ||' "${target}")" != "1" ]; then
     exit 1
 fi
 
-perl -0777 -pi -e 's/\tif inc\.Total != stu\.Total \|\|.*?\n\t\}\n\n//s' "${target}"
+perl -0777 -pi -e 's/\tif inc\.Total != stu\.Total \|\|.*?\n\t\}\n(?=\tif inc\.Threshold)//s' "${target}"
 
 if grep -qF 'if inc.Total != stu.Total ||' "${target}"; then
     echo "g-peh-compare-d: the totals refusal SURVIVES — mutation did not land" >&2
@@ -30,7 +30,7 @@ if [ "$(grep -cF 'if inc.Threshold != stu.Threshold {' "${target}")" != "1" ]; t
     exit 1
 fi
 
-if ! buildout=$(go build ./eval/phase2/compare/ 2>&1); then
+if ! buildout=$(go build -o /dev/null ./eval/phase2/compare/ 2>&1); then
     echo "g-peh-compare-d: mutated tree DOES NOT COMPILE — a compile-fail RED certifies nothing" >&2
     echo "${buildout}" >&2
     exit 1

@@ -1,0 +1,191 @@
+// Command grade_entailer is the 24RETR-P21 Phase-E harness: scores ONE entailer artifact set (the
+// incumbent's, or a fine-tuned student's) against the frozen 134-case verifier eval set
+// (eval/goldset/verifier/cases.json) through the REAL production veto — the exact
+// grounding.Veto{Entailer: <entail.Client>}.ChunkBacksClaim call eval/goldset/verifier/run_test.go's
+// TestVerifierCases_OnBox already uses, not a re-implementation or a bare NLI call. This is the
+// property "identical harness" requires: whichever artifact set is named on the command line, the
+// exact same Go code decides accept/reject. cases.json is read-only here — never written, never
+// filtered, never re-ordered.
+//
+// Usage:
+//
+//	go run ./eval/phase2 -label incumbent \
+//	    -entail-bin /opt/homebrew/var/sc-entail/scd-entail \
+//	    -ort-lib    /opt/homebrew/var/sc-entail/libonnxruntime.1.29.0.dylib \
+//	    -model      /opt/homebrew/var/sc-entail/nli.onnx \
+//	    -tokenizer  /opt/homebrew/var/sc-entail/tokenizer.json \
+//	    -out /tmp/incumbent-grade.json
+//
+// Run once per artifact set, then feed both JSON outputs to compare_grades.go for the head-to-head.
+//
+// THRESHOLD: fixed to grounding.CalibratedThreshold (the same 0.5 constant the real trust-path slot
+// uses today) for BOTH artifact sets, not independently re-tuned per model. The student is being
+// measured as a drop-in replacement at the SAME threshold the incumbent runs in production — the
+// question this answers is "does a same-family model trained on our data beat the incumbent in the
+// exact slot it would occupy," not "what is each model's own best-case threshold" (a different,
+// legitimate question, but not this one — see the 2026-09-03 bake-off's per-candidate-tuned-threshold
+// method for that comparison shape, which this deliberately does NOT repeat, per D-26's "like-for-like"
+// framing: same threshold, same veto, same cases, only the ONNX artifact differs).
+package main
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"flag"
+	"fmt"
+	"os"
+
+	"superconductor/api/grounding"
+	"superconductor/services/entail"
+)
+
+type verifierCase struct {
+	ID                 string `json:"id"`
+	Claim              string `json:"claim"`
+	Passage            string `json:"passage"`
+	ExpectedVerdict    string `json:"expected_verdict"`
+	Shape              string `json:"shape"`
+	KnownInstrumentGap string `json:"known_instrument_gap"`
+}
+
+type shapeTally struct {
+	Correct int `json:"correct"`
+	Total   int `json:"total"`
+}
+
+type gradeResult struct {
+	Label             string                `json:"label"`
+	EntailBin         string                `json:"entail_bin"`
+	OrtLib            string                `json:"ort_lib"`
+	Model             string                `json:"model"`
+	Tokenizer         string                `json:"tokenizer"`
+	CasesFile         string                `json:"cases_file"`
+	CasesSHA256       string                `json:"cases_sha256"`
+	Threshold         float64               `json:"threshold"`
+	Total             int                   `json:"total"`
+	Correct           int                   `json:"correct"`
+	ExpectAcceptTotal int                   `json:"expect_accept_total"`
+	ExpectRejectTotal int                   `json:"expect_reject_total"`
+	FalseRefused      int                   `json:"false_refused"`  // expected accept, got reject
+	FalseAccepted     int                   `json:"false_accepted"` // expected reject, got accept
+	FalseRefusedRate  float64               `json:"false_refused_rate"`
+	FalseAcceptedRate float64               `json:"false_accepted_rate"`
+	ByShape           map[string]shapeTally `json:"by_shape"`
+	Misses            []string              `json:"misses"`
+}
+
+func pin(path string) entail.Pinned {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "grade_entailer: reading", path, "-", err)
+		os.Exit(1)
+	}
+	sum := sha256.Sum256(data)
+	return entail.Pinned{Path: path, SHA256: hex.EncodeToString(sum[:])}
+}
+
+func main() {
+	label := flag.String("label", "", "a name for this run, e.g. 'incumbent' or 'student' (required)")
+	entailBin := flag.String("entail-bin", "", "path to the scd-entail binary (required)")
+	ortLib := flag.String("ort-lib", "", "path to libonnxruntime (required)")
+	model := flag.String("model", "", "path to the NLI onnx model (required)")
+	tokenizer := flag.String("tokenizer", "", "path to tokenizer.json (required)")
+	casesPath := flag.String("cases", "eval/goldset/verifier/cases.json", "path to the frozen verifier eval set")
+	out := flag.String("out", "", "path to write the JSON result (required)")
+	flag.Parse()
+
+	if *label == "" || *entailBin == "" || *ortLib == "" || *model == "" || *tokenizer == "" || *out == "" {
+		flag.Usage()
+		os.Exit(2)
+	}
+
+	data, err := os.ReadFile(*casesPath)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "grade_entailer:", err)
+		os.Exit(1)
+	}
+	sum := sha256.Sum256(data)
+	var cases []verifierCase
+	if err := json.Unmarshal(data, &cases); err != nil {
+		fmt.Fprintln(os.Stderr, "grade_entailer: parsing", *casesPath, "-", err)
+		os.Exit(1)
+	}
+
+	client, err := entail.NewClient(pin(*entailBin), pin(*ortLib), pin(*model), pin(*tokenizer))
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "grade_entailer: spawning entailer -", err)
+		os.Exit(1)
+	}
+	defer client.Close()
+	veto := grounding.Veto{Entailer: client, Threshold: grounding.CalibratedThreshold}
+
+	r := gradeResult{
+		Label:       *label,
+		EntailBin:   *entailBin,
+		OrtLib:      *ortLib,
+		Model:       *model,
+		Tokenizer:   *tokenizer,
+		CasesFile:   *casesPath,
+		CasesSHA256: hex.EncodeToString(sum[:]),
+		Threshold:   grounding.CalibratedThreshold,
+		ByShape:     map[string]shapeTally{},
+	}
+
+	ctx := context.Background()
+	for _, c := range cases {
+		got := veto.ChunkBacksClaim(ctx, c.Passage, c.Claim)
+		wantAccept := c.ExpectedVerdict == "accept"
+
+		r.Total++
+		st := r.ByShape[c.Shape]
+		st.Total++
+
+		if wantAccept {
+			r.ExpectAcceptTotal++
+		} else {
+			r.ExpectRejectTotal++
+		}
+
+		if got == wantAccept {
+			r.Correct++
+			st.Correct++
+		} else {
+			verdict := "reject"
+			if got {
+				verdict = "accept"
+			}
+			r.Misses = append(r.Misses, fmt.Sprintf("%s (shape=%s, want=%s, got=%s)",
+				c.ID, c.Shape, c.ExpectedVerdict, verdict))
+			if wantAccept {
+				r.FalseRefused++
+			} else {
+				r.FalseAccepted++
+			}
+		}
+		r.ByShape[c.Shape] = st
+	}
+	if r.ExpectAcceptTotal > 0 {
+		r.FalseRefusedRate = float64(r.FalseRefused) / float64(r.ExpectAcceptTotal)
+	}
+	if r.ExpectRejectTotal > 0 {
+		r.FalseAcceptedRate = float64(r.FalseAccepted) / float64(r.ExpectRejectTotal)
+	}
+
+	outData, err := json.MarshalIndent(r, "", "  ")
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "grade_entailer: marshalling result -", err)
+		os.Exit(1)
+	}
+	if err := os.WriteFile(*out, outData, 0o644); err != nil {
+		fmt.Fprintln(os.Stderr, "grade_entailer: writing", *out, "-", err)
+		os.Exit(1)
+	}
+
+	fmt.Printf("%s: %d/%d (%.1f%%) -- false_refused=%d/%d (%.1f%%) false_accepted=%d/%d (%.1f%%)\n",
+		r.Label, r.Correct, r.Total, 100*float64(r.Correct)/float64(r.Total),
+		r.FalseRefused, r.ExpectAcceptTotal, 100*r.FalseRefusedRate,
+		r.FalseAccepted, r.ExpectRejectTotal, 100*r.FalseAcceptedRate)
+	fmt.Println("wrote", *out)
+}

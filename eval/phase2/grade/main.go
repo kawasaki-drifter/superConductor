@@ -38,6 +38,7 @@ import (
 	"os"
 
 	"superconductor/api/grounding"
+	"superconductor/eval/phase2/gradelib"
 	"superconductor/services/entail"
 )
 
@@ -55,6 +56,9 @@ type shapeTally struct {
 	Total   int `json:"total"`
 }
 
+// gradeResult is the shipped JSON schema — unchanged by the gradelib extraction. Its Total/Correct/...
+// fields are populated by copying gradelib.Result verbatim (same names, same meaning); ONLY the metadata
+// fields below (Label..Threshold) are things gradelib.Tally never sees.
 type gradeResult struct {
 	Label             string                `json:"label"`
 	EntailBin         string                `json:"entail_bin"`
@@ -121,56 +125,42 @@ func main() {
 	defer client.Close()
 	veto := grounding.Veto{Entailer: client, Threshold: grounding.CalibratedThreshold}
 
-	r := gradeResult{
-		Label:       *label,
-		EntailBin:   *entailBin,
-		OrtLib:      *ortLib,
-		Model:       *model,
-		Tokenizer:   *tokenizer,
-		CasesFile:   *casesPath,
-		CasesSHA256: hex.EncodeToString(sum[:]),
-		Threshold:   grounding.CalibratedThreshold,
-		ByShape:     map[string]shapeTally{},
-	}
-
 	ctx := context.Background()
-	for _, c := range cases {
-		got := veto.ChunkBacksClaim(ctx, c.Passage, c.Claim)
-		wantAccept := c.ExpectedVerdict == "accept"
-
-		r.Total++
-		st := r.ByShape[c.Shape]
-		st.Total++
-
-		if wantAccept {
-			r.ExpectAcceptTotal++
-		} else {
-			r.ExpectRejectTotal++
+	libCases := make([]gradelib.Case, len(cases))
+	for i, c := range cases {
+		libCases[i] = gradelib.Case{
+			ID: c.ID, Claim: c.Claim, Passage: c.Passage,
+			ExpectedVerdict: c.ExpectedVerdict, Shape: c.Shape, KnownInstrumentGap: c.KnownInstrumentGap,
 		}
+	}
+	tallied := gradelib.Tally(libCases, func(passage, claim string) bool {
+		return veto.ChunkBacksClaim(ctx, passage, claim)
+	})
 
-		if got == wantAccept {
-			r.Correct++
-			st.Correct++
-		} else {
-			verdict := "reject"
-			if got {
-				verdict = "accept"
-			}
-			r.Misses = append(r.Misses, fmt.Sprintf("%s (shape=%s, want=%s, got=%s)",
-				c.ID, c.Shape, c.ExpectedVerdict, verdict))
-			if wantAccept {
-				r.FalseRefused++
-			} else {
-				r.FalseAccepted++
-			}
-		}
-		r.ByShape[c.Shape] = st
+	byShape := make(map[string]shapeTally, len(tallied.ByShape))
+	for shape, st := range tallied.ByShape {
+		byShape[shape] = shapeTally{Correct: st.Correct, Total: st.Total}
 	}
-	if r.ExpectAcceptTotal > 0 {
-		r.FalseRefusedRate = float64(r.FalseRefused) / float64(r.ExpectAcceptTotal)
-	}
-	if r.ExpectRejectTotal > 0 {
-		r.FalseAcceptedRate = float64(r.FalseAccepted) / float64(r.ExpectRejectTotal)
+
+	r := gradeResult{
+		Label:             *label,
+		EntailBin:         *entailBin,
+		OrtLib:            *ortLib,
+		Model:             *model,
+		Tokenizer:         *tokenizer,
+		CasesFile:         *casesPath,
+		CasesSHA256:       hex.EncodeToString(sum[:]),
+		Threshold:         grounding.CalibratedThreshold,
+		Total:             tallied.Total,
+		Correct:           tallied.Correct,
+		ExpectAcceptTotal: tallied.ExpectAcceptTotal,
+		ExpectRejectTotal: tallied.ExpectRejectTotal,
+		FalseRefused:      tallied.FalseRefused,
+		FalseAccepted:     tallied.FalseAccepted,
+		FalseRefusedRate:  tallied.FalseRefusedRate,
+		FalseAcceptedRate: tallied.FalseAcceptedRate,
+		ByShape:           byShape,
+		Misses:            tallied.Misses,
 	}
 
 	outData, err := json.MarshalIndent(r, "", "  ")

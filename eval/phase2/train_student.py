@@ -13,6 +13,22 @@
 # ordinary Python training script with no repo-specific magic beyond the corpus format and the label
 # mapping documented below.
 #
+# PIN transformers==4.57.6 (or another 4.x release), NOT the freshly-released 5.x line -- MEASURED
+# 2026-09-26: `transformers==5.17.0` (the latest at pip-install time) produces a genuine, deterministic
+# NaN divergence fine-tuning `microsoft/deberta-v3-small` specifically -- loss explodes to ~1e4 and
+# grad_norm goes inf/nan on literally the SECOND optimizer step, every time, independent of seed (tried
+# 20260925 and 42), device (CPU and MPS both fail identically), batch size (reproduces even at
+# batch_size=1, ruling out any batching/padding effect), and learning rate (still NaN at lr=1e-7, ruling
+# out a normal too-high-LR instability). Isolated by elimination: the identical training loop fine-tunes
+# `bert-base-uncased` perfectly stably (loss ~0.85-0.90 across 10+ batches, same code/data/versions) --
+# so the bug is specific to transformers 5.17.0's DebertaV2 modeling code, not this script, this data, or
+# this machine. Downgrading to `transformers==4.57.6` (the latest 4.x release; `pip install
+# transformers==4.46.3` also works but needs an older `tokenizers` that has no prebuilt wheel for
+# Python 3.14 and fails to build from source) resolves it completely -- clean, monotonically-decreasing
+# loss the whole 3-epoch run. If a future `pip install torch transformers datasets ...` silently pulls a
+# newer transformers and this comes back, this note is why; re-run the same isolation (does
+# bert-base-uncased ALSO fail with the new version? if not, it's this bug's descendant, pin down again).
+#
 # LABEL MAPPING -- recorded because it is a real judgement call, not a mechanical translation. The
 # training corpus (eval/phase2_corpus_pairs.py's ROW: JSONL) carries a BINARY label (True/False): True
 # = a claim the generator/ensemble accepted as directly supported by the premise; False = one of
@@ -78,6 +94,9 @@ def main():
     ap.add_argument("--batch-size", type=int, default=16)
     ap.add_argument("--max-length", type=int, default=512)  # matches nli-deberta-v3-small's real cap
     ap.add_argument("--val-frac", type=float, default=0.1)
+    ap.add_argument("--device", choices=["auto", "cpu"], default="auto",
+                     help="'cpu' forces CPU-only training (bypasses MPS/CUDA auto-detection)")
+    ap.add_argument("--logging-steps", type=int, default=20)
     args = ap.parse_args()
 
     config = vars(args) | {"label_order": LABELS, "label_mapping": "True->entailment, False->contradiction, no neutral examples"}
@@ -136,8 +155,11 @@ def main():
         greater_is_better=False,
         seed=args.seed,
         data_seed=args.seed,
-        logging_steps=20,
+        logging_steps=args.logging_steps,
         report_to=[],
+        use_cpu=(args.device == "cpu"),
+        warmup_steps=max(1, int(0.1 * (len(train_ds) // args.batch_size + 1) * args.epochs)),
+        max_grad_norm=1.0,
     )
 
     trainer = Trainer(

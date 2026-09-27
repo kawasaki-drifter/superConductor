@@ -117,17 +117,25 @@ it narrows, not loosens. Built first because P21's next steps (re-grade the comp
 120-control instrument) go THROUGH it. Reviewer red gate first; EV2's mutant (accept a modified test set)
 must go RED.
 
-### Q-L3.8 — Explainer: grounded prose with footnotes (§3 amended) — behind the shell AND behind P21
+### Q-L3.8 — Explainer: grounded prose with footnotes (§3 amended) — behind the shell, NO LONGER behind P21
 
-Spec + gates X1–X7: `docs/design/L3.8-explainer.md`. Unit row: `docs/02` L3.8. §3 amended (docs/00 §6,
+Spec + gates X1–X8: `docs/design/L3.8-explainer.md`. Unit row: `docs/02` L3.8. §3 amended (docs/00 §6,
 2026-09-22): every FACTUAL span cited or `UNKNOWN`, every CONNECTIVE span asserts nothing new. The answer
 becomes a cited EXPLANATION, not a list. Safety-critical piece: the factual/connective classifier, erring
 toward FACTUAL. **X2 is the unit — bait-it through prose: a planted wrong fact never appears as a footnoted
 OR connective assertion; the classifier-relaxing mutant → RED, or it does not ship.** REPORT inherits the
-form. **DO NOT build before P21:** the explainer leans harder on the entailer than atomic claims, so the
-calibration flap (operator hit it live — "continuum of competition" classed ungrounded then measured) gets
-worse under prose; P21's verifier is the precondition for trustworthiness. Order: L5.7 shell (pinned) → P21
-→ L3.8. This is the generator-side change P21's verifier exists to gate.
+form. **X8 (added 2026-09-27):** a claim the generator drafted with a candidate citation but the entailer
+conservatively refused renders as `unverified` with its citation shown, never silently dropped, never
+`MEASURED` — the honest-presentation property that replaces "wait for a better verifier."
+
+**UNBLOCKED from P21 (2026-09-27): `24RETR-P21` closed as a ruled negative result (`docs/00` §6,
+2026-09-27) — the distilled-student entailer replacement does not ship, two disciplined rounds converged
+on a capacity limit, not a data gap. The precondition this row used to state ("DO NOT build before P21")
+is VOID: there is no better verifier coming. The incumbent entailer's conservatism (43.8% false-refused,
+10.5% false-accepted — safe-but-cautious, the correct direction for a NATSEC appliance) is now a PERMANENT
+property L3.8 is designed AROUND (X8), not a temporary flap awaiting a fix underneath it. Order: L5.7
+shell (pinned, resumed) → L3.8. This is still the generator-side change, now built against the entailer
+it will always have, not one it was waiting to outgrow.**
 
 ### Q0 — Meaning-aware grounding veto (`24GROUND-Q1` (b)-redirect) — build U2→U5 in order
 

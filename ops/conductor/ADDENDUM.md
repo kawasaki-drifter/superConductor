@@ -43,6 +43,24 @@ drill, field provisioning) · MBOM sign-off, including any model licence verific
 
 ## 4. Work selection — severity first, threads don't outrank findings (reviewer)
 
+**PIN RE-SET (operator word, 2026-09-27): 24RETR-P21 is CLOSED (`docs/00` §6, 2026-09-27 — RULED
+NEGATIVE RESULT, INCUMBENT STANDS after two disciplined distillation rounds). The P21 pin below is
+REMOVED, not merely suspended — there is no campaign left to return to. The L5.7 shell pin RESUMES: the
+shell's open dogfood findings (R3-1-LIVE worth-a-look links, R3-4 document reader, `24COND-GATELIVE-1`)
+are the operator's active priority again and are worked FIRST, exactly as they were before the 2026-09-22
+pivot to P21. `L3.8` (the explainer, `docs/design/L3.8-explainer.md`) stays queued BEHIND the shell in
+`BUILD-QUEUE.md`'s order, but its former precondition — "wait for P21's better verifier" — is VOID: the
+incumbent entailer is the verifier, permanently, and L3.8 now carries an added design property (X8) that
+presents the incumbent's known conservatism honestly rather than waiting to replace it. L3.8 is UNBLOCKED,
+still queued after the shell by priority, not by a dependency that no longer exists.**
+
+The paragraphs immediately below (2026-09-22/-23) are the RETIRED P21 pin, preserved as history per this
+file's own discipline against silently erasing a dated ruling — they no longer bind. Do not resume P21
+work from them; the campaign is closed.
+
+<details>
+<summary>Retired 2026-09-22/-23 P21 pin (historical, void as of 2026-09-27)</summary>
+
 **PINNED UNIT (operator word, 2026-09-22): 24RETR-P21 (the verifier campaign) is worked FIRST this cycle,
 ahead of ALL other open findings. The L5.7 shell pin is SUSPENDED for this cycle (not lifted — the shell's
 open findings R3-1-LIVE / R3-4 / 24COND-GATELIVE-1 remain and the operator returns to them after this P21
@@ -70,6 +88,7 @@ test set, by a different context. (3) run the 120-control instrument on the clea
 the runner (clears Phase-1 leg (a), the HOLE-1 stall). (4) then Phase 2. Anything that leaned on the
 impersonated ruling is re-derived by fresh contexts; nothing built on it stands.
 
+</details>
 
 The 2026-09-20 runs drifted: the loop extended a MED lineage-census-EXAM thread into Round 6 while two
 HIGH findings (`24CONF-P1` rails, `24LINEAGE-P5` Olmo deroster) sat unworked. This rule binds the

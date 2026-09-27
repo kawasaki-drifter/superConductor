@@ -10,6 +10,12 @@
 # review -- a stray "../" in one path join, escaping --dir by one level (writing into the parent of
 # the mailbox, e.g. ops/ instead of ops/bus/) while the other three paths stay correct. A real
 # refactor typo, not theatre.
+#
+# SCOPE: only the two escalation-shaped G-BUS-c subtests exercise the escalate path, so this mutant
+# certifies exactly TestGBUSc_EscalationRunTouchesOnlyItsOwnMailbox and
+# TestGBUSc_MalformedLineRunStillConfined (measured -- --apply-all flagged the broader "TestGBUSc"
+# pattern as NOT CERTIFIED for the RULE-routed and idle subtests, which this mutation never touches).
+# See g-bus-c2-stray-heartbeat-file.sh for the mutant that reddens those two instead.
 set -eu
 cd "$(git rev-parse --show-toplevel)"
 

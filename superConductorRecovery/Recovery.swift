@@ -23,6 +23,13 @@ import AppKit
 
 final class RecoveryAppDelegate: NSObject, NSApplicationDelegate {
     private var statusItem: NSStatusItem?
+    // R3-6: the lifeboat's own window, built on demand by summon() when SwiftUI has not given us one.
+    private var lifeboatWindow: NSWindow?
+
+    // Posted by the main shell's Recovery surface ("Open Recovery"). A distributed notification with no
+    // payload: the two processes share a bundle identity (24BUNDLE-P1), so LaunchServices cannot address
+    // the lifeboat separately — but it can hear its own name called.
+    static let summonNotification = Notification.Name("com.superconductor.recovery.summon")
 
     func applicationDidFinishLaunching(_ note: Notification) {
         // The lifeboat is RESIDENT, not INTRUSIVE. It must be running before it is needed (its agent
@@ -36,6 +43,9 @@ final class RecoveryAppDelegate: NSObject, NSApplicationDelegate {
         // lifeboat itself: if this process lives, the operator can reach it.
         NSApp.setActivationPolicy(.accessory)
         installStatusItem()
+        DistributedNotificationCenter.default().addObserver(
+            self, selector: #selector(summon), name: Self.summonNotification, object: nil,
+            suspensionBehavior: .deliverImmediately)
         // Do NOT activate. The window surfaces only when summoned (below) — or, later, when a health
         // check finds scd unreachable (§2.2d, owed).
         //
@@ -68,10 +78,30 @@ final class RecoveryAppDelegate: NSObject, NSApplicationDelegate {
         // Become a real foreground app only for as long as the operator is using the lifeboat.
         NSApp.setActivationPolicy(.regular)
         NSApp.activate(ignoringOtherApps: true)
-        // The window was hidden with orderOut at launch, not closed, so it is still here. Skip the
-        // status item's own window, which is also in NSApp.windows and is not the lifeboat.
-        let panel = NSApp.windows.first { $0.contentViewController != nil || $0.isReleasedWhenClosed == false }
-        (panel ?? NSApp.windows.first)?.makeKeyAndOrderFront(nil)
+        // R3-6 (operator LIVE read 2026-10-11, macOS 26.5): summon() flipped the process to foreground
+        // and NOTHING appeared — this process owned no window at all. The old code assumed the
+        // WindowGroup's window had been created at launch and merely ordered out; launched as an
+        // .accessory LaunchAgent, SwiftUI never created one, so there was nothing to bring forward and
+        // the lifeboat was unreachable from its own menu-bar item. The lifeboat therefore owns its window
+        // outright: reuse ours, else adopt a real SwiftUI content window if one does exist, else BUILD
+        // one around the same RecoveryView. A lifeboat that depends on a framework having pre-made its
+        // window is not a lifeboat.
+        if lifeboatWindow == nil {
+            lifeboatWindow = NSApp.windows.first { $0.contentViewController != nil && $0.canBecomeKey }
+        }
+        if lifeboatWindow == nil {
+            let host = NSHostingController(rootView: RecoveryView()
+                .frame(minWidth: 420, minHeight: 300)
+                .preferredColorScheme(.dark))
+            let w = NSWindow(contentViewController: host)
+            w.title = "superConductor — Recovery"
+            w.styleMask = [.titled, .closable, .miniaturizable]
+            w.isReleasedWhenClosed = false   // closing hides it; the next summon brings the same one back
+            w.setContentSize(NSSize(width: 420, height: 300))
+            w.center()
+            lifeboatWindow = w
+        }
+        lifeboatWindow?.makeKeyAndOrderFront(nil)
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
@@ -99,7 +129,7 @@ struct SuperConductorRecovery: App {
 }
 
 struct RecoveryView: View {
-    @State private var lastAction: String = "Recovery shell ready. Hold an action to confirm."
+    @State private var lastAction: String = "Recovery is ready. Press and hold Restart to confirm."
 
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
@@ -112,15 +142,19 @@ struct RecoveryView: View {
             }
 
             VStack(spacing: 12) {
-                HoldToConfirmButton(title: "Repair", tint: .blue) {
-                    lastAction = "Repair — stub. Needs a working router to diagnose (owed)."
-                }
+                // Operator word 2026-10-11 ("remove any spurious buttons"): Repair and Zeroize stood here
+                // as hold-to-confirm buttons that only printed "stub" — neither has a backend this
+                // lifeboat can drive yet (Repair needs a working router; Zeroize needs a signed operator
+                // grant, 24ZERO-P1). A control that cannot act is not drawn. Each returns in the change
+                // that makes it real. Restart is wired and stays.
                 HoldToConfirmButton(title: "Restart", tint: .orange) {
                     restartSupervisor()
                 }
-                HoldToConfirmButton(title: "Zeroize", tint: .red) {
-                    lastAction = "Zeroize — stub. POST /v1/operator/zeroize needs a signed operator grant (owed)."
-                }
+                Text("Restarts the appliance's supervisor. Your documents and their sealed store are "
+                     + "not affected.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
 
             Spacer()
@@ -155,16 +189,17 @@ struct RecoveryView: View {
                 try task.run()
                 task.waitUntilExit()
                 if task.terminationStatus == 0 {
-                    result = "Restart — supervisor restarted. scd is respawning; the sealed corpus is unaffected."
+                    result = "Restart — done. The appliance is starting again; give it about half a minute."
                 } else {
                     let detail = String(data: errPipe.fileHandleForReading.readDataToEndOfFile(),
                                         encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-                    result = "Restart — launchctl exited \(task.terminationStatus)."
-                        + (detail.isEmpty ? "" : " \(detail)")
-                        + " The appliance is unchanged."
+                    print("superConductorRecovery: launchctl exited \(task.terminationStatus) \(detail)")
+                    result = "Restart did not go through. The appliance is unchanged. Try once more; if "
+                        + "it fails again, quit and reopen superConductor."
                 }
             } catch {
-                result = "Restart — could not run launchctl: \(error). The appliance is unchanged."
+                print("superConductorRecovery: could not run launchctl: \(error)")
+                result = "Restart could not be started. The appliance is unchanged."
             }
             await MainActor.run { lastAction = result }
         }

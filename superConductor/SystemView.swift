@@ -26,7 +26,9 @@ struct SystemView: View {
                     card("Tripwire", value: "—", note: "no live route on the wire")   // 24SELF-P3: undefined
                 }
                 card("Build", value: appliance.reachable ? "reachable" : "unreachable",
-                     note: appliance.status.map { "\($0.capabilities.count) capabilities" } ?? "no status yet")
+                     note: appliance.status.map {
+                         "\($0.capabilities.count) capabilit\($0.capabilities.count == 1 ? "y" : "ies") reporting"
+                     } ?? "no status yet")
             }
 
             // The roster is empty on today's wire (/v1/roster serves `[]`); the table is drawn only when
@@ -149,11 +151,16 @@ final class RecordCheckpointModel: ObservableObject {
             guard let rows = try? await ApplianceAPI.record(on: run) else {
                 summary = "unavailable"; note = "the record could not be read"; return
             }
-            guard let last = rows.last else {
+            // `/v1/transparency` serves the record MOST RECENT FIRST and at most 1,000 rows (measured
+            // 2026-10-11: first = today's latest ask, last = an entry from 2026-09-02). The latest entry is
+            // therefore rows.first — this row used rows.last and showed a five-week-old entry as "latest" —
+            // and a full page means "at least", not "exactly".
+            guard let latest = rows.first else {
                 summary = "0 entries"; note = "record is empty"; return
             }
-            summary = "\(rows.count) entries · latest \(last.id.prefix(8))"
-            note = last.time
+            let count = rows.count >= 1000 ? "1,000 or more entries" : "\(rows.count) entries"
+            summary = "\(count) · latest \(latest.id.prefix(8))"
+            note = latest.time
         }
     }
 }

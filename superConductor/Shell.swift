@@ -165,25 +165,48 @@ struct StatusStripView: View {
 // Recovery (L5.6) is a separate, always-resident application. R3-6 (operator LIVE read 2026-10-11): the
 // "Open Recovery" button this surface used to carry opened `Contents/MacOS/superConductorRecovery.app`,
 // a sub-bundle that does not exist (the lifeboat is a bare executable — 24BUNDLE-P1's direction (1) was
-// never built), and it failed silently. A control that cannot work is removed, not left looking live:
-// this surface now says where the lifeboat actually is. The working route is the lifeboat's own menu-bar
-// status item (superConductorRecovery/Recovery.swift, installStatusItem). Restore a button here only in
-// the change that makes it reach the lifeboat.
+// never built), and it failed silently; and the lifeboat's own menu-bar item could not surface a window
+// either. The button now SUMMONS the resident lifeboat — it posts the notification the lifeboat listens
+// for (superConductorRecovery/Recovery.swift, summonNotification) — and says so plainly when the
+// lifeboat is not running instead of failing silently. It launches nothing.
 struct RecoveryLaunchView: View {
+    @State private var note: String?
+
+    private static let summon = Notification.Name("com.superconductor.recovery.summon")
+
+    private var lifeboatRunning: Bool {
+        NSWorkspace.shared.runningApplications.contains {
+            $0.executableURL?.lastPathComponent == "superConductorRecovery"
+        }
+    }
+
     var body: some View {
         VStack(spacing: 14) {
             Image(systemName: "lifepreserver")
                 .font(.system(size: 28)).foregroundColor(Theme.muted)
             Text("Recovery runs on its own, separately from this window, so it still works if "
-                 + "superConductor itself is unhealthy.")
+                 + "superConductor itself is unhealthy. It can restart the appliance.")
                 .font(Theme.sans(13)).foregroundColor(Theme.muted)
                 .frame(maxWidth: 440)
                 .multilineTextAlignment(.center)
-            Text("To open it, click the life-preserver icon in the menu bar at the top of the screen.")
-                .font(Theme.sans(13, weight: .medium)).foregroundColor(Theme.text)
+            Button("Open Recovery") { openRecovery() }
+                .buttonStyle(.borderedProminent)
+                .tint(Theme.teal)
+            Text(note ?? "You can also open it from the life-preserver icon in the menu bar.")
+                .font(Theme.sans(11)).foregroundColor(note == nil ? Theme.dim : Theme.amber)
                 .frame(maxWidth: 440)
                 .multilineTextAlignment(.center)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private func openRecovery() {
+        guard lifeboatRunning else {
+            note = "Recovery isn't running. Quit superConductor and open it again to bring it back."
+            return
+        }
+        note = nil
+        DistributedNotificationCenter.default().postNotificationName(
+            Self.summon, object: nil, userInfo: nil, deliverImmediately: true)
     }
 }

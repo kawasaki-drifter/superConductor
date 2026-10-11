@@ -334,8 +334,13 @@ struct AnswerView: View {
                         .font(Theme.sans(13)).foregroundColor(Theme.amber)
                 }
             } else if answer.refusedClaims > 0 {
-                Text("\(answer.refusedClaims) of \(answer.refusedClaims + measuredClaims.count) claims did not ground")
-                    .font(Theme.sans(11)).foregroundColor(Theme.dim)
+                // The badge above is the envelope's own class (P3 — never inferred here), and the appliance
+                // classes a whole answer NOT GROUNDED as soon as ONE drafted claim fails. Say in plain words
+                // what that means for what is on screen: everything shown below DID ground and is cited;
+                // the claims that did not are withheld, not shown.
+                Text("\(measuredClaims.count) claim\(measuredClaims.count == 1 ? "" : "s") grounded and shown below, each with its source · "
+                     + "\(answer.refusedClaims) more could not be grounded and \(answer.refusedClaims == 1 ? "is" : "are") withheld")
+                    .font(Theme.sans(11)).foregroundColor(Theme.muted)
             }
 
             if !measuredClaims.isEmpty {
@@ -556,11 +561,13 @@ struct ProgressLaneView: View {
     }
 
     var stageLabel: String {
+        // A stage event names what has just FINISHED, so the label says what is happening NOW. (The old
+        // mapping showed "searching the corpus…" for the whole of drafting — the longest, silent stretch.)
         switch stage {
-        case "retrieved":  return "searching the corpus…"
-        case "drafted":    return "drafting…"
-        case "attributed": return "checking sources…"
-        default:           return "asking…"
+        case "retrieved":  return "drafting an answer from the passages found…"
+        case "drafted":    return "checking each claim against its source…"
+        case "attributed": return "finishing…"
+        default:           return "searching the corpus…"
         }
     }
 }

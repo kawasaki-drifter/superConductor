@@ -494,8 +494,17 @@ struct CitationCard: View {
     // "document · §section" where the chunk carries a section, else document alone.
     private var title: String {
         let doc = citation.docID?.isEmpty == false ? citation.docID! : citation.chunkID
-        guard let sec = citation.section, !sec.isEmpty else { return doc }
+        guard let sec = Self.cleanSection(citation.section) else { return doc }
         return "\(doc) · §\(sec)"
+    }
+
+    // The wire's section is the chunk's raw heading path and can carry Markdown heading marks and the
+    // first table row with it ("## Infantry rifles\n| Name | Origin |…"). Show the heading words only:
+    // first line, heading marks stripped; nothing at all if what is left is a table row or empty.
+    static func cleanSection(_ raw: String?) -> String? {
+        guard let first = raw?.split(whereSeparator: \.isNewline).first else { return nil }
+        let t = first.drop(while: { $0 == "#" || $0 == " " }).trimmingCharacters(in: .whitespaces)
+        return (t.isEmpty || t.hasPrefix("|")) ? nil : t
     }
 
     // chunk <id> · store <store> — "ingested"/corpus size are H-L57-1 holes, omitted rather than guessed.

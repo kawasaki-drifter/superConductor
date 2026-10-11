@@ -142,6 +142,16 @@ func (m *Mirror) Close() error
 `Remove` that reaches outside `Root()` via a symlink planted inside the mirror; a `Close` that leaves any
 file behind; any mirror-mutating method with a second constructor around `NewMirror`'s cap check.
 
+**Amended 2026-10-12, reason recorded (`24CODE-P1`, `REVIEW-CODE-r4.md`):** also forbidden — a
+`NewMirror` build step (whatever it is internally called) that reads a symlink planted INSIDE the
+workspace by dereferencing it (`os.ReadFile`/`os.Stat`/any following read) without first resolving and
+confining the symlink's target by the same identity rule `confine` already uses, whether that shows up
+as (a) the symlink's target bytes materializing inside the mirror as a plain file, or (b) the byte-cap
+check measuring the symlink's own (`Lstat`) size while the copy step reads through it to a larger target
+— the cap and the copy disagreeing about what a given entry "is." This is the construction-time,
+read-escape-into-mirror direction; it is distinct from, and not covered by, the write-escape-out-of-the-
+already-built-mirror direction `G-L39-C2e` already gates. Gated by `G-L39-C2f`/`G-L39-C2g`.
+
 ---
 
 ## C3 — Code has no route to the corpus → `services/codeagent`
@@ -677,3 +687,4 @@ table, not the table's absence, is the honest state of a freshly-frozen contract
 | Date | Change | Reason |
 |---|---|---|
 | 2026-10-11 | **r3: added C4 (tools), C5 (untrusted content), C6 (change-set/apply), C8 (kind/class, amends `gates/L2.1`), C13 (session bound).** Not a reopening of C1/C2/C3/C7's frozen sections (unmoved) — a scheduled continuation per the r1 CONTRACT's own header, now that C4 exists for C3's bait to couple to. §Holes item 1 discharged (G-L39-C4e/C5c); items for C9–C12 moved to `gates/code/CONTRACT.md`, a new unit, same reasoning `gates/L1.2`/`gates/compute` already split on. | `BUILD-QUEUE.md` Q-L3.9's own stated order; `docs/design/L3.9-L5.8-code-surface.md` "Units and order," step 2. |
+| 2026-10-12 | **r4: reopened §C2's Forbidden list — the ONE amendment this prompt's §4 permits, "when the acceptance itself exposed a hole in the protocol."** Added `G-L39-C2f`/`G-L39-C2g`, the construction-time (read-escape-INTO-the-mirror) symlink direction `G-L39-C2e`'s write-escape-OUT-of-the-mirror gate cannot reach. Measured RED against the accepted `353ac8344` code before this amendment landed (confirms the regression is real, not hypothetical): a workspace symlink to an outside canary is dereferenced by `copyTree` and materializes verbatim inside the mirror as a plain file; a workspace symlink to a 10,000-byte outside file passes a 100-byte cap because `treeSize`'s `Lstat`-based sum measures the symlink, not the target `copyTree` actually reads. C1/C2a–e/C3/C7's already-accepted sections are unmoved. | `24CODE-P1` (prover, `AUDIT-FINDINGS-2026-10-12-CODE-L3.9-C2.md`) — a HIGH, reviewer-lane, actionable OPEN finding against an already-accepted unit; `ops/conductor/ADDENDUM.md` §4 severity rule (work the highest-severity actionable finding first). |

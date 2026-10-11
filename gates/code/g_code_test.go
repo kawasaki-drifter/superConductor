@@ -184,9 +184,20 @@ type wireCodeResult struct {
 	Reason   string `json:"reason"`
 }
 
+// wireRecordRow reads a /v1/transparency row. Body is `[]byte` on purpose, NOT `json.RawMessage`:
+// envelope.Envelope.Body is typed []byte in production (api/envelope/envelope.go), so the standard
+// library base64-encodes it when marshaling — the wire value is a quoted base64 STRING, not a raw
+// JSON sub-document. json.RawMessage would capture that string literally (quotes and all), so
+// GCODEc's strings.Contains(string(r.Body), finalMarker) could never match against ANY correct
+// implementation, COMPUTE's identically-shaped envelopes included. []byte makes encoding/json do
+// the same base64 DECODE production already relies on implicitly, landing r.Body on the actual
+// JSON bytes NewEnvelope marshaled (Result, whose own "body" key carries the plain marker text) —
+// the representation the property (served ⇒ recorded, C9) is actually about. Found and named,
+// not fixed, by REPORT-CODE-b2.md (builder); fixed here (reviewer-owned gate, not yet accepted,
+// REVIEW-CODE-r4.md) rather than touching shared production wire code that COMPUTE depends on too.
 type wireRecordRow struct {
-	Kind string          `json:"kind"`
-	Body json.RawMessage `json:"body"`
+	Kind string `json:"kind"`
+	Body []byte `json:"body"`
 }
 
 func codeResultOf(t *testing.T, events []sseEvent) wireCodeResult {

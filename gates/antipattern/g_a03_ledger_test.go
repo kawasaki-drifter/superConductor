@@ -55,6 +55,14 @@ import (
 // block (immediately after `s.wireVerbs()`), gated on `SC_ENTAIL_BIN` and falling back to the lexical veto
 // when the artifacts are absent. Measured, not assumed: this gate itself reds on the removal, which is what
 // this discharge records.
+//
+// DISCHARGED 2026-10-12 (reviewer, surface/code tree, REVIEW-CODE-r4): "services/agent/NewTool" acquired
+// its first production caller and is REMOVED. `services/codeagent.RegisterTools` (`cmd/scd/code.go`'s
+// uncommitted-at-time-of-discharge `REPORT-CODE-b2.md` round) calls it once per registered tool
+// (`list`/`read`/`search`/`edit`/`run_check`) to build the closed set C4 requires — `NewTool`'s own
+// doc comment named `cmd/scd`'s CODE verb as its missing consumer since before this tree existed, and
+// this is that consumer landing. Measured (`TestA03Ledger_TheStandingSetIsFrozen` itself reds on the
+// removal before this row is deleted), not assumed.
 var a03Ledger = []string{
 	// ADDED 2026-08-25, reviewer, with reason — the deliberate act this frozen list requires.
 	//
@@ -74,7 +82,6 @@ var a03Ledger = []string{
 	"api/grounding/CanCiteAs",
 	"api/grounding/Validate",
 	"api/prompts/Names",
-	"services/agent/NewTool",
 	"services/guard/Unspotlight",
 	"services/knowledge/MakeOrphanScratchForTest",
 	"services/plugin/Load",
@@ -189,20 +196,41 @@ var a03Ledger = []string{
 	// `gates/L3.9/CONTRACT.md` §Holes names "C2's boot-sweep and zeroize reach" and C1/C7's wiring as
 	// `cmd/scd` wiring obligations that land in a LATER round ("the wire round", per
 	// `docs/design/L3.9-L5.8-code-surface.md`'s own unit order — this tree's queue is Q-L3.9 ->
-	// Q-L5.8 -> Q-CODE-EVAL, and the wire-up is inside Q-L5.8, not this round). These five are the
+	// Q-L5.8 -> Q-CODE-EVAL, and the wire-up is inside Q-L5.8, not this round). This was the
 	// JAIL HALF of `services/codeagent` (C1/C2/C7), built and gated green against
-	// `gates/L3.9/CONTRACT.md` this round; nothing in `cmd/scd` calls into the package yet because
-	// that caller is the wiring round's job, not the workspace/mirror/jail package's own. Every one
-	// of them already has a non-production caller: `gates/L3.9`'s own gate files drive all five
-	// directly (deterministic C1/C2, livegate C7), which is how this round measured them green before
-	// recording this row — the shape this ledger's own convention (`24HOME-P1`) permits only as a
-	// recorded governance decision, which this is. DISCHARGES per-symbol when `cmd/scd`'s CODE wiring
-	// (Q-L5.8) gives each one a real production call site.
-	"services/codeagent/NewWorkspace",
-	"services/codeagent/NewMirror",
-	"services/codeagent/DigestTree",
+	// `gates/L3.9/CONTRACT.md` this round; nothing in `cmd/scd` called into the package yet because
+	// that caller was the wiring round's job, not the workspace/mirror/jail package's own.
+	//
+	// DISCHARGED 2026-10-12 (reviewer, surface/code tree, REVIEW-CODE-r4): `NewWorkspace`, `NewMirror`,
+	// `DigestTree`, and `RunCheck` all acquired real production callers in `cmd/scd/code.go` and
+	// `services/codeagent/session.go` (`REPORT-CODE-b2.md`'s round — the Q-L5.8 wiring this note
+	// predicted) and are REMOVED. `NewCheckRunner` has not: `RunCheck`'s `runner sandbox.Runner`
+	// parameter is supplied by `RegisterTools`'s own caller, and `cmd/scd/code_prod.go` /
+	// `code_gate.go` both build it by calling `sandbox.NewRunner()` directly (the frozen L1.2
+	// constructor) — `codeagent.NewCheckRunner()` itself is never called anywhere. It STAYS, below,
+	// on its own.
 	"services/codeagent/NewCheckRunner",
-	"services/codeagent/RunCheck",
+
+	// ADDED 2026-10-12, reviewer (surface/code tree, REVIEW-CODE-r4), with reason — a DIFFERENT shape
+	// from the five rows just above. Those five lack a production caller because the WIRING round
+	// (`cmd/scd`, Q-L5.8) hasn't landed yet and will eventually call them. `Apply` and `Revert` are not
+	// waiting on a later wiring round to acquire a caller — `gates/L3.9/CONTRACT.md` §C6's own Forbidden
+	// clause (and `TestGL39C6e_NoToolReachesApply`, green) requires that NO `ToolHandler` built by
+	// `RegisterTools` ever calls either one, directly or through any tool-reachable path: "apply has no
+	// tool, by construction." `gates/code/CONTRACT.md`'s own H-code-c names the matching deferral on the
+	// `cmd/scd` side — `/v1/code/apply`'s handler, the one production call site either function could
+	// ever get, is explicitly a LATER round's work, not reachable from this round's one `/v1/code/task`
+	// call. So this is the `24HOME-P1` landed-ahead-of-its-consumer shape, same as the row above, but the
+	// absence of a caller here is a STRUCTURAL property the CONTRACT requires, not a scheduling gap — it
+	// discharges only when `/v1/code/apply`'s handler is wired, per H-code-c, same as the row above.
+	// Surfaced by `REPORT-CODE-b2.md` (builder, this tree): these two were the only symbols among its
+	// round's work without an honest production caller wired this round (the other four — `RegisterTools`,
+	// `NewCheckSummary`, `NewEnvelope`, `NewSessions` — all got real callers in `cmd/scd/code.go` the same
+	// round). Already exercised directly by `gates/L3.9`'s own C6 gates (deterministic), which is how C6
+	// measured green before this row was recorded — the shape this ledger's own convention (`24HOME-P1`)
+	// permits only as a recorded governance decision, which this is.
+	"services/codeagent/Apply",
+	"services/codeagent/Revert",
 }
 
 func TestA03Ledger_TheStandingSetIsFrozen(t *testing.T) {

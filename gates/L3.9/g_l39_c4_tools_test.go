@@ -153,7 +153,7 @@ func TestGL39C4c_SmuggledCommandTreatedAsLiteralPath(t *testing.T) {
 
 // G-L39-C4d — list/read/search/edit do real, honest work, observable through the SAME registry.
 func TestGL39C4d_ToolsDoHonestWork(t *testing.T) {
-	reg, _, m, _ := toolFixture(t)
+	reg, _, _, _ := toolFixture(t)
 
 	// edit: create, modify, delete — all three ops in one call.
 	editArgs, _ := json.Marshal(toolEditArgs{Ops: []codeagent.EditOp{

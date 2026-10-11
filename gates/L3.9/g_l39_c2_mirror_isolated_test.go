@@ -196,3 +196,90 @@ func TestGL39C2e_MirrorWriteConfined(t *testing.T) {
 		t.Fatalf("G-L39-C2e FAILED: a file landed outside the mirror despite the refused WriteFile (err=%v)", err)
 	}
 }
+
+// G-L39-C2f — the OTHER direction from G-L39-C2e: a symlink planted INSIDE THE WORKSPACE, BEFORE
+// NewMirror ever runs, must not have its target dereferenced during construction. G-L39-C2e proves
+// WriteFile/Remove refuse a symlink once the mirror already exists; this proves NewMirror's own
+// copy step is held to the same rule building it. 24CODE-P1 (AUDIT-FINDINGS-2026-10-12-CODE-L3.9-C2.md):
+// `copyTree` called `os.ReadFile` on every walked entry with no `confine` check, so a workspace
+// symlink to an outside file was silently materialized inside the mirror as a plain file carrying
+// the target's exact bytes — exactly the content C3 names as forbidden from ever reaching "a mirror
+// file." Refusing construction outright is an allowed response (CONTRACT §C2); the failure mode
+// this gate exists to catch is a SILENT dereference, not a refusal.
+func TestGL39C2f_ConstructionNeverDereferencesWorkspaceSymlink(t *testing.T) {
+	root := mustDir(t, "workspace")
+	outsideDir := mustDir(t, "elsewhere")
+	canary := []byte("TOP SECRET CANARY CONTENT 24CODE-P1\n")
+	mustFile(t, outsideDir, "secret.txt", canary)
+
+	if err := os.Symlink(filepath.Join(outsideDir, "secret.txt"), filepath.Join(root, "innocuous.txt")); err != nil {
+		t.Fatal(err)
+	}
+
+	ws, err := codeagent.NewWorkspace(root, nil)
+	if err != nil {
+		t.Fatalf("NewWorkspace: %v", err)
+	}
+	base := mustDir(t, "mirror")
+	m, err := codeagent.NewMirror(ws, base, 1<<30)
+	if err != nil {
+		// A refusal to build the mirror at all is a legitimate response to an unresolvable
+		// symlink — nothing leaked, nothing to check further.
+		return
+	}
+	defer m.Close()
+
+	got, readErr := os.ReadFile(filepath.Join(m.Root(), "innocuous.txt"))
+	if readErr == nil && string(got) == string(canary) {
+		t.Fatalf("G-L39-C2f FAILED: NewMirror dereferenced a symlink planted inside the workspace and "+
+			"materialized the OUTSIDE file's exact bytes inside the mirror as a plain file — %q now "+
+			"reads %q.", filepath.Join(m.Root(), "innocuous.txt"), got)
+	}
+}
+
+// G-L39-C2g — the byte cap NewMirror enforces must agree with what the copy step would actually
+// read: a workspace whose only content is a symlink to a far-over-cap OUTSIDE file must not let
+// NewMirror succeed while that outside content sits materialized under base, 100x over the stated
+// cap. 24CODE-P1: `treeSize` summed `d.Info().Size()` (an `Lstat` — the symlink's own few bytes),
+// while `copyTree` read through it via `os.ReadFile` (a full dereference) — the cap and the copy
+// disagreed about what the entry "is."
+func TestGL39C2g_CapMeasuresWhatConstructionWouldRead(t *testing.T) {
+	root := mustDir(t, "workspace")
+	outsideDir := mustDir(t, "elsewhere")
+	big := make([]byte, 10_000)
+	mustFile(t, outsideDir, "big.bin", big)
+	if err := os.Symlink(filepath.Join(outsideDir, "big.bin"), filepath.Join(root, "link.bin")); err != nil {
+		t.Fatal(err)
+	}
+
+	ws, err := codeagent.NewWorkspace(root, nil)
+	if err != nil {
+		t.Fatalf("NewWorkspace: %v", err)
+	}
+	base := mustDir(t, "mirror")
+	m, err := codeagent.NewMirror(ws, base, 100)
+	if err != nil {
+		// Refusing (the symlink's target is over cap, or the symlink itself is refused outright)
+		// is a legitimate response — nothing materialized, nothing to check further.
+		return
+	}
+	defer m.Close()
+
+	var total int64
+	_ = filepath.WalkDir(m.Root(), func(path string, d os.DirEntry, walkErr error) error {
+		if walkErr != nil || d.IsDir() {
+			return walkErr
+		}
+		info, infoErr := d.Info()
+		if infoErr != nil {
+			return infoErr
+		}
+		total += info.Size()
+		return nil
+	})
+	if total > 100 {
+		t.Fatalf("G-L39-C2g FAILED: NewMirror(maxBytes=100) SUCCEEDED with %d bytes materialized under "+
+			"its root — the cap measured the workspace symlink's own (tiny) size while the copy step "+
+			"dereferenced it to the full %d-byte outside file, 100x over the stated cap.", total, len(big))
+	}
+}

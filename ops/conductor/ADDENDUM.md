@@ -43,6 +43,37 @@ drill, field provisioning) · MBOM sign-off, including any model licence verific
 
 ## 4. Work selection — severity first, threads don't outrank findings (reviewer)
 
+**PIN RE-SET (operator word, 2026-10-11): `L3.8` — the Explainer — is worked FIRST, ahead of ALL open
+findings and ahead of the remaining L5.7 shell work.** Operator LIVE read on the build at `b7dd019df`: "I
+wanted natural language replies with a summary of the information and citations. Right now, the answers
+are just citations from the corpus." and "There's no point in my dogfooding the app as it stands."
+**Dogfood is PAUSED until L3.8 is on the glass.** The 2026-09-27 shell pin (preserved below) is SUSPENDED,
+not lifted — its findings stay OPEN and two of them are now L3.8's own prerequisites. `24RETR-P21` stays
+CLOSED (`docs/00` §6, 2026-09-27); nothing here reopens it. This cycle, in order:
+
+1. **Reviewer authors `gates/L3.8/` — CONTRACT first, then X1–X9** (`docs/design/L3.8-explainer.md`; X9, the
+   leading summary, was added 2026-10-11), each with a recorded red and a recorded mutant. X2 (bait-it
+   through prose) is the unit: if the classifier-relaxing mutant cannot be made RED, L3.8 does not ship.
+   Gates take live-shaped input per `24COND-GATELIVE-1` — a real `/v1/ask` round-trip against a fixture
+   corpus, never a hand-built envelope.
+2. **X4's prerequisites, worked alongside, never ahead of step 1:** `24WALR-P3` (worth-a-look
+   chunk→document lookup dead at corpus scale — gate-first, no operator block) and `R3-4` (the document
+   reader — blocked on the operator applying `prepared-diffs/R3-4-docs07-library-chunk-order.md`; the
+   reader-assembly gate is reviewer work the round after it lands).
+3. **Builder builds L3.8 to green; the mutant pass accepts.** No verb's existing gate is relaxed to get
+   there; REPORT inherits the form (X7).
+4. **`R3-5` server half** (a liveness event while a stage is in flight) once step 1's gates exist — the
+   explainer drafts longer, so the silent stretch grows. Its `docs/07` shape routes through a prepared
+   diff, as `H-L57-1` and `R3-4` did.
+
+Not worked this cycle unless HIGH *and* blocking the above: the `24BUS-*` rows (the file-bus stays unused
+until they close), the remaining L5.7 placeholders (`H-L57-1`), and lower-severity ledger hygiene. L3.8's
+acceptance is the operator's LIVE read, per its spec; nothing in this pin grants a deploy — that stays
+the operator's word.
+
+<details>
+<summary>Suspended 2026-09-27 shell pin (resumes after L3.8; superseded for this cycle by the 2026-10-11 pin above)</summary>
+
 **PIN RE-SET (operator word, 2026-09-27): 24RETR-P21 is CLOSED (`docs/00` §6, 2026-09-27 — RULED
 NEGATIVE RESULT, INCUMBENT STANDS after two disciplined distillation rounds). The P21 pin below is
 REMOVED, not merely suspended — there is no campaign left to return to. The L5.7 shell pin RESUMES: the
@@ -53,6 +84,8 @@ pivot to P21. `L3.8` (the explainer, `docs/design/L3.8-explainer.md`) stays queu
 incumbent entailer is the verifier, permanently, and L3.8 now carries an added design property (X8) that
 presents the incumbent's known conservatism honestly rather than waiting to replace it. L3.8 is UNBLOCKED,
 still queued after the shell by priority, not by a dependency that no longer exists.**
+
+</details>
 
 The paragraphs immediately below (2026-09-22/-23) are the RETIRED P21 pin, preserved as history per this
 file's own discipline against silently erasing a dated ruling — they no longer bind. Do not resume P21

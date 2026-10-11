@@ -69,6 +69,13 @@ the LIVE half and it has not been written. Remaining, in order — see `TODO-L5.
    build (P1, P4, P10 + the rendering half of the rest). No red Go gate will ever call this green; that is
    not a reason to skip it, it is the acceptance mode every L5 surface has always had.
 
+**STATUS 2026-10-11 (corrects the 2026-09-21 paragraph above, which is stale):** the SwiftUI shell WAS
+written and has been deployed five times (`26eeeccc1`, `3b411ff01`, `0ec3a4469`; records
+`ops/DEPLOY-WINDOW-RECORD-2026-09-21-shell.md`, `-2026-09-22-shell-r2.md`, `-2026-09-22-shell-r3.md`, and
+two windows in `-2026-10-11.md`). The unit is NOT accepted. Open on it: `R3-1-LIVE` (now waiting on
+`24WALR-P3`), `R3-4`, `R3-5`, `H-L57-1`, `24COND-GATELIVE-1`. The shell pin is suspended behind L3.8 as of
+this date (`ops/conductor/ADDENDUM.md` §4).
+
 ### Q-L2.7 — Classification at ingest (prerequisite for export)
 
 Spec + gate properties C1–C5: `docs/design/L2.7-L3.6-classification-export.md`. Unit row: `docs/02` L2.7.
@@ -136,6 +143,11 @@ is VOID: there is no better verifier coming. The incumbent entailer's conservati
 property L3.8 is designed AROUND (X8), not a temporary flap awaiting a fix underneath it. Order: L5.7
 shell (pinned, resumed) → L3.8. This is still the generator-side change, now built against the entailer
 it will always have, not one it was waiting to outgrow.**
+
+**ORDER REVISED 2026-10-11 (operator word, LIVE read): L3.8 is worked FIRST.** The shell-then-explainer
+order above is superseded for this cycle — see `ops/conductor/ADDENDUM.md` §4. The spec gains X9 (a
+leading summary that restates only what the body grounds). X4's prerequisites (`24WALR-P3`, `R3-4`) are
+worked alongside.
 
 ### Q0 — Meaning-aware grounding veto (`24GROUND-Q1` (b)-redirect) — build U2→U5 in order
 

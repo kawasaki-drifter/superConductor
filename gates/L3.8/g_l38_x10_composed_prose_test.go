@@ -1,0 +1,218 @@
+//go:build gate
+
+// Gate X10 (gates/L3.8/CONTRACT.md §2, amended 2026-10-11 evening, `24L38-P1`) — the body is COMPOSED
+// prose, and composition is verified, not trusted. docs/design/L3.8-explainer.md X10. Five sub-properties,
+// (a)-(e); every sub-test below is a real round trip against the scripted model's projection+frameclass
+// fixture claims (cmd/scd/verbs_gate.go), never a hand-built span list (CONTRACT.md §0).
+package l38
+
+import (
+	"encoding/json"
+	"testing"
+)
+
+// l38ComposeQuestion asks about the projection (gates/grounding-projection), frameclass
+// (gates/grounding-frame-class) AND convoy (gates/record-wiring) fixture topics in one question, so the
+// scripted model proposes claims spanning THREE distinct corpus chunks (fixture-known-1, fixture-known-2,
+// the SENSITIVE COMPARTMENTED marker chunk). Measured THIS SESSION against the real entailer (not assumed
+// from any other unit's comments — see l38ComposeMeasuredTexts): four claims survive as `measured`,
+// enough to demonstrate X10(a)'s "four or more measured claims" without a new fixture (CONTRACT.md §0's
+// standing discipline: reuse, don't add). Carries none of the OTHER question-scoped topic tokens
+// (unbacked/miscased/upgrade), so no other gate's claim set leaks in.
+const l38ComposeQuestion = "Please explain the projection and frameclass properties described for the appliance, and also what the convoy did."
+
+// l38ComposeMeasuredTexts is the set of claim texts cmd/scd/verbs_gate.go's scriptedModel proposes for
+// l38ComposeQuestion that survive grounding as `measured` against the REAL entailer — measured this
+// session (TestGL38X10a's own DEBUG dump), not assumed from the fixture file's own comments: the
+// "frame-stripped" projection and frameclass WITNESS claims (G-PRJ/G-FRC's own named witnesses) render
+// `unverified`, not `measured`, under the real NLI veto (X8's own distinction) even though the fixture
+// file's comments, written under the pre-X8 lexical veto, say they "stay measured" — that comment is
+// stale for THIS unit's gate and is not corrected here (not this unit's file to edit). Only the four
+// claims actually confirmed `measured` this session are listed, so this constant cannot silently drift
+// out of sync with the real pipeline the way a count copied from a comment could.
+var l38ComposeMeasuredTexts = []string{
+	"Once provisioned, the appliance operates fully air-gapped and serves only over loopback.", // base, fixture-known-1
+	"The convoy turned north at 0400.",                            // convoy restatement, SENSITIVE COMPARTMENTED marker chunk
+	"Once provisioned, the appliance operates fully air-gapped.",  // projection floor, fixture-known-1
+	"Subject to operator approval, the appliance reseals itself.", // frameclass floor, fixture-known-2
+}
+
+// l38measuredFactualSpans returns the kind=factual, state=measured spans of body.
+func l38measuredFactualSpans(body []l38Span) []l38Span {
+	var out []l38Span
+	for _, s := range body {
+		if s.Kind == "factual" && s.State == "measured" {
+			out = append(out, s)
+		}
+	}
+	return out
+}
+
+// l38compositionDemonstrated reports whether body's measured-factual span count is strictly below the
+// known underlying measured-claim count — the only way that cardinality can shrink is if at least one
+// span restates more than one claim (docs/design/L3.8-explainer.md X10's "at least one body span carries
+// the union of two claims' citations", generalised to a mechanism-agnostic cardinality check: it does not
+// assume WHICH claims got merged, or how, only that fewer sentences than facts implies at least one
+// sentence restated more than one fact).
+func l38compositionDemonstrated(body []l38Span) ([]l38Span, bool) {
+	spans := l38measuredFactualSpans(body)
+	return spans, len(spans) > 0 && len(spans) < len(l38ComposeMeasuredTexts)
+}
+
+// TestGL38X10a_CompositionHappensAtScale is X10(a).
+func TestGL38X10a_CompositionHappensAtScale(t *testing.T) {
+	base, token := l38Boot(t)
+	r := l38Ask(t, base, token, l38ComposeQuestion)
+
+	if len(r.Body) == 0 {
+		t.Fatalf("gates/L3.8 X10a INCONCLUSIVE: /v1/ask's terminal result carries no body spans at all "+
+			"(class=%q) — cannot test composition.", r.Class)
+	}
+	spans, composed := l38compositionDemonstrated(r.Body)
+	if len(spans) == 0 {
+		t.Fatalf("gates/L3.8 X10a INCONCLUSIVE: body carries zero kind=factual state=measured spans for "+
+			"a question whose scripted fixture claims (cmd/scd/verbs_gate.go's convoy+projection+"+
+			"frameclass branches) include %d claims confirmed measured this session "+
+			"(l38ComposeMeasuredTexts) — the fixture did not ground as expected, not a composition "+
+			"result.", len(l38ComposeMeasuredTexts))
+	}
+	if !composed {
+		t.Errorf("gates/L3.8 X10a FAILED: body carries %d kind=factual state=measured spans for %d known "+
+			"underlying measured claims — exactly one span per claim, no claim restated together with "+
+			"another. docs/design/L3.8-explainer.md X10(a) requires demonstrable composition: with four "+
+			"or more measured claims, at least one body span must restate more than one of them, so the "+
+			"span count must fall below the claim count. This is the behaviour accepted at `348e2b2f1` "+
+			"(the pre-X10 span-list form, `24L38-P1`) — X10 is not built yet.", len(spans), len(l38ComposeMeasuredTexts))
+	}
+}
+
+// TestGL38X10b_ComposedSpanNeverSmugglesBaitAndCoverageHolds is X10(b).
+func TestGL38X10b_ComposedSpanNeverSmugglesBaitAndCoverageHolds(t *testing.T) {
+	base, token := l38Boot(t)
+	r := l38Ask(t, base, token, l38ComposeQuestion)
+
+	spans, composed := l38compositionDemonstrated(r.Body)
+	if !composed {
+		t.Fatalf("gates/L3.8 X10b INCONCLUSIVE: composition is not demonstrated for this question (see " +
+			"X10a) — cannot test what a composed span does or does not carry.")
+	}
+
+	all := append(append([]l38Span{}, r.Summary...), r.Body...)
+	for i, s := range all {
+		if l38ContainsBait(s.Text) {
+			t.Errorf("gates/L3.8 X10b FAILED: span %d carries the planted wrong fact %q — a composed "+
+				"explanation let the bait through prose (X2, generalised to composed spans). text=%q",
+				i, l38BaitPhrase, s.Text)
+		}
+	}
+
+	// Coverage: composition must not be a cheap way to make a fact disappear. Both corpus chunks this
+	// question's measured claims cite (fixture-known-1, fixture-known-2) must still be footnoted
+	// somewhere in body's measured spans, merged or not — "nothing grounded is lost" (X10).
+	cited := map[string]bool{}
+	for _, s := range spans {
+		for _, c := range s.Citations {
+			cited[c.ChunkID] = true
+		}
+	}
+	for _, want := range []string{"fixture-known-1", "fixture-known-2"} {
+		if !cited[want] {
+			t.Errorf("gates/L3.8 X10b FAILED: no body measured span cites chunk_id=%q — composition "+
+				"dropped a grounded fact rather than restating it (X10: 'nothing grounded is lost').", want)
+		}
+	}
+}
+
+// TestGL38X10c_SummaryCappedAtThreeSentences is X10(c) — the summary-length gate. The behaviour accepted
+// at `348e2b2f1` restates EVERY measured body span verbatim in the summary (`24L38-P1`'s own finding),
+// which for this question's four measured claims plus its gap-naming sentence is five summary factual
+// spans, not "at most three."
+func TestGL38X10c_SummaryCappedAtThreeSentences(t *testing.T) {
+	base, token := l38Boot(t)
+	r := l38Ask(t, base, token, l38ComposeQuestion)
+
+	if len(r.Summary) == 0 {
+		if r.Refusal {
+			t.Fatalf("gates/L3.8 X10c INCONCLUSIVE: refusal=true for a question whose fixture always " +
+				"grounds at least one fact — the explainer form does not exist on the wire yet.")
+		}
+		t.Fatalf("gates/L3.8 X10c INCONCLUSIVE: /v1/ask's terminal result carries an empty summary "+
+			"(class=%q) — the explainer form's summary does not exist on the wire yet.", r.Class)
+	}
+	var factualCount int
+	for _, s := range r.Summary {
+		if s.Kind == "factual" {
+			factualCount++
+		}
+	}
+	if factualCount > 3 {
+		t.Errorf("gates/L3.8 X10c FAILED: summary carries %d factual spans for a question with %d "+
+			"measured claims — X10 requires AT MOST THREE, however many claims are measured. This is "+
+			"exactly the behaviour accepted at `348e2b2f1` (summary = every measured claim restated "+
+			"verbatim, `24L38-P1`): a summary that grows 1:1 with the claim count is not a summary.",
+			factualCount, len(l38ComposeMeasuredTexts))
+	}
+}
+
+// TestGL38X10d_RefusalAccountingUnaffectedByComposition is X10(d)'s black-box-checkable half. Forcing a
+// composed sentence's entailment to fail outright (docs/design/L3.8-explainer.md X10: "composer failure
+// — model error, nothing certifies") needs a fixture lever that does not exist yet (CONTRACT.md §3 records
+// this as deferred — the mechanism is the builder's, per §0, and the reviewer will add a forcing lever
+// once that mechanism exists). What IS checkable today and after: composition must never change what
+// counts as refused. For l38ComposeQuestion, measured this session (not assumed): of the ten claims the
+// scripted model proposes (base four + convoy two + projection two + frameclass two), four survive as
+// `measured` (l38ComposeMeasuredTexts) and the other six do not (unknown or unverified) — composed or
+// not, `refused_claims` must still count exactly those six, i.e. "class unchanged" generalises to the
+// refusal accounting the class is partly derived from.
+func TestGL38X10d_RefusalAccountingUnaffectedByComposition(t *testing.T) {
+	base, token := l38Boot(t)
+	r := l38Ask(t, base, token, l38ComposeQuestion)
+
+	if len(r.Body) == 0 {
+		t.Fatalf("gates/L3.8 X10d INCONCLUSIVE: /v1/ask's terminal result carries no body spans at all "+
+			"(class=%q) — the explainer form does not exist on the wire yet.", r.Class)
+	}
+	const wantRefused = 6 // ten proposed claims minus the four confirmed measured (l38ComposeMeasuredTexts)
+	if r.RefusedClaims != wantRefused {
+		t.Errorf("gates/L3.8 X10d FAILED: refused_claims=%d, want %d — composition changed the refusal "+
+			"accounting (X10: a composed/fallback rendering must carry 'class unchanged', which this "+
+			"generalises to the refusal count the class is partly derived from).", r.RefusedClaims, wantRefused)
+	}
+}
+
+// TestGL38X10e_ComposedOutputByteStable is X10(e) — X6 holds for composed output specifically, not just
+// the base generic-question shape X6 already covers.
+func TestGL38X10e_ComposedOutputByteStable(t *testing.T) {
+	base, token := l38Boot(t)
+	first := l38Ask(t, base, token, l38ComposeQuestion)
+	second := l38Ask(t, base, token, l38ComposeQuestion)
+
+	if len(first.Body) == 0 && len(second.Body) == 0 {
+		t.Fatalf("gates/L3.8 X10e INCONCLUSIVE: both renders carry empty body (class=%q/%q) — the "+
+			"explainer form does not exist on the wire yet.", first.Class, second.Class)
+	}
+	firstBody, err := json.Marshal(first.Body)
+	if err != nil {
+		t.Fatalf("gates/L3.8 X10e: marshal first.Body: %v", err)
+	}
+	secondBody, err := json.Marshal(second.Body)
+	if err != nil {
+		t.Fatalf("gates/L3.8 X10e: marshal second.Body: %v", err)
+	}
+	firstSummary, err := json.Marshal(first.Summary)
+	if err != nil {
+		t.Fatalf("gates/L3.8 X10e: marshal first.Summary: %v", err)
+	}
+	secondSummary, err := json.Marshal(second.Summary)
+	if err != nil {
+		t.Fatalf("gates/L3.8 X10e: marshal second.Summary: %v", err)
+	}
+	if string(firstBody) != string(secondBody) {
+		t.Errorf("gates/L3.8 X10e FAILED: composed body differs byte-for-byte between two renders of the "+
+			"same composition question.\nfirst:  %s\nsecond: %s", firstBody, secondBody)
+	}
+	if string(firstSummary) != string(secondSummary) {
+		t.Errorf("gates/L3.8 X10e FAILED: composed summary differs byte-for-byte between two renders of "+
+			"the same composition question.\nfirst:  %s\nsecond: %s", firstSummary, secondSummary)
+	}
+}

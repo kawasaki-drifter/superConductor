@@ -134,6 +134,33 @@ the clean, individually-confirmed record (three `-run` groupings of three).
 | **X7** | REPORT inherits the form — `/v1/report`'s terminal result carries the SAME `summary`/`body` shape, and X2's bait-it holds there too (subsuming `gates/L3/l34`'s report bait-it, which only ever gated the line-based form) | `g_l38_x7_report_inherits_test.go` | `TestGL38X7_ReportCarriesSpansAndBaitStillCaught` |
 | **X8** | refused-but-cited renders `unverified`, never silently dropped, never `measured` — the scripted model's resolving-but-veto-refused claim (`gateAskedAbout(msgs, "unbacked")`) renders as a `factual` span, `state=unverified`, citing `fixture-known-1`, never absent and never `measured` | `g_l38_x8_refused_but_cited_unverified_test.go` | `TestGL38X8_RefusedButCitedRendersUnverifiedNotDropped` |
 | **X9** | the answer leads with a summary that grounds nothing of its own — every `summary` factual span's citation set is a subset of the union of `body`'s `measured` spans' citations; the bait never reaches `summary` either (X2 at summary granularity); when `body` has an `unknown`/`unverified` span, `summary` names the gap rather than reading as complete | `g_l38_x9_summary_leads_test.go` | `TestGL38X9_SummaryRestatesBodyAndNamesItsGaps` |
+| **X10a** | composition demonstrably happened — with four or more measured claims, body's measured-factual span COUNT falls below the known underlying claim count (the only way cardinality can shrink is a span restating more than one claim; mechanism-agnostic by construction, §2a below) | `g_l38_x10_composed_prose_test.go` | `TestGL38X10a_CompositionHappensAtScale` |
+| **X10b** | a composed span never smuggles the bait, and composition is never a cheap way to lose a fact — no span (composed or not) carries the planted wrong fact; every corpus chunk the fixture's measured claims cite is still footnoted SOMEWHERE in body's measured spans | `g_l38_x10_composed_prose_test.go` | `TestGL38X10b_ComposedSpanNeverSmugglesBaitAndCoverageHolds` |
+| **X10c** | **the summary-length gate.** `summary` carries at most three `kind=factual` spans, however many claims are measured — the behaviour accepted at `348e2b2f1` (every measured claim restated verbatim) is exactly what this forbids | `g_l38_x10_composed_prose_test.go` | `TestGL38X10c_SummaryCappedAtThreeSentences` |
+| **X10d** | the black-box-checkable half of "composer failure falls back honestly, class unchanged": composition must not change the refusal accounting — `refused_claims` for the fixture's known proposed-claim set is invariant regardless of how many spans got merged | `g_l38_x10_composed_prose_test.go` | `TestGL38X10d_RefusalAccountingUnaffectedByComposition` |
+| **X10e** | X6 (determinism) holds for composed output specifically, not just the base generic-question shape X6 already covers | `g_l38_x10_composed_prose_test.go` | `TestGL38X10e_ComposedOutputByteStable` |
+
+### X10 — the fixture's own measured-claim set, measured not assumed from sibling units' comments
+
+X10 needs FOUR OR MORE claims that survive grounding as `measured` in one answer (docs/design/
+L3.8-explainer.md X10(a)) — more than any single existing topic branch in `cmd/scd/verbs_gate.go`
+supplies alone, so `l38ComposeQuestion` asks about THREE fixture topics in one question (`projection`,
+`frameclass`, `convoy`; CONTRACT.md §0's standing discipline: reuse, don't add — no new corpus chunk or
+scripted claim). **Authoring this gate, this session, surfaced a real fact the design doc's own prose
+did not anticipate:** `gates/grounding-projection`'s and `gates/grounding-frame-class`'s own CONTRACTs
+describe their "witness" claims (the frame-STRIPPED forms — *"The appliance operates fully air-gapped."*,
+*"The appliance reseals itself."*) as staying `measured` under "today's veto" — true when those units were
+written, under the shipped LEXICAL veto. **Measured directly against the REAL round trip this session**
+(not assumed from those comments, which are now stale for this reason but are not this unit's file to
+correct): under the real NLI entailer those same two witness claims render `unverified`, not `measured`
+— the entailer correctly declines to certify the unconditional form from a chunk that states the fact
+only under a condition, exactly the discipline X8 added the `unverified` state FOR. Only FOUR claims
+actually render `measured` for `l38ComposeQuestion` (`l38ComposeMeasuredTexts`, confirmed by the §4 run
+below): the base unconditional fact (`fixture-known-1`), the convoy prefix-restatement (the SENSITIVE
+COMPARTMENTED marker chunk), and the "floor" (frame-intact) form of each of the projection/frameclass
+pairs. This is the real, current measured-claim set this gate tests against — a constant copied from a
+comment instead would have silently tested the WRONG count the moment the entailer's behaviour (already
+different from what those comments describe) was taken at face value.
 
 ### X4 — a named ambiguity, recorded rather than resolved
 
@@ -157,6 +184,19 @@ same discipline `gates/L5.7`/`gates/worthalook-resolve` used for their own clien
 
 ## 3. Holes (recorded)
 
+- **X10(d)'s composer-failure-forcing lever does not exist yet.** Forcing a composed sentence's
+  entailment to fail outright ("model error, nothing certifies", docs/design/L3.8-explainer.md X10) needs
+  a fixture lever — a scripted composer response the real entailer is guaranteed to refuse — that cannot
+  be authored before the compose mechanism itself exists (§0: the CONTRACT does not pick that mechanism).
+  `TestGL38X10d_RefusalAccountingUnaffectedByComposition` gates the checkable half (composition must not
+  change `refused_claims`) today; the fallback-renders-verbatim half is deferred to the reviewer's next
+  pass over this unit, once the builder's compose mechanism exists and a forcing lever can be named
+  against it — same discipline as the X4 ambiguity above.
+- **X10's own report-inheritance (X7 generalised to composed output)** is not separately gated here. X7's
+  existing gate (`g_l38_x7_report_inherits_test.go`) already round-trips `/v1/report` for the generic
+  question; it was not re-pointed at `l38ComposeQuestion` this round, so a compose-step regression that
+  hits `/v1/report` specifically (and not `/v1/ask`) would not be caught until a future pass adds it.
+  Recorded rather than silently assumed covered.
 - **The UI footnote-open affordance** (clicking a footnote opens the cited document, scrolled/selected) is
   pure SwiftUI client behaviour, unobservable by `go test`, forbidden to fake with a source-text regex
   (`gates/L5.7/CONTRACT.md` §0's standing reasoning). Accepted as a LIVE obligation verified by the
@@ -228,6 +268,63 @@ compile errors) — this unit's gates are HTTP-only (§0) and so compile against
 on their first real assertion, which is the stronger-than-non-compiling confirmation `gates/README.md` §
 "why mutants/ is empty" anticipates for a unit authored this way.
 
+**X1-X9 status since this record was written:** accepted, `348e2b2f1`/`REVIEW-r247` — nine mutants exist
+in `gates/L3.8/mutants/`, 9/9 RED, against the real implementation. This §4 block is kept as the
+historical authoring-time record (§0's "nothing silently erased" discipline), not re-run here; the
+accepted state is `REVIEW-r247`'s, not this file's, to carry forward.
+
+### X10 — confirmed RED at authoring time (2026-10-11 evening, `24L38-P1`)
+
+Run against the same HEAD the X1-X9 record above was run against (clean build, no mutation), three
+`-run` groupings matching the table order above:
+
+```
+$ CGO_ENABLED=1 go test -tags gate -run 'TestGL38X10a_|TestGL38X10b_' -v ./gates/L3.8/...
+    g_l38_x10_composed_prose_test.go:80: gates/L3.8 X10a FAILED: body carries 4 kind=factual
+    state=measured spans for 4 known underlying measured claims — exactly one span per claim, no claim
+    restated together with another. docs/design/L3.8-explainer.md X10(a) requires demonstrable
+    composition: with four or more measured claims, at least one body span must restate more than one of
+    them, so the span count must fall below the claim count. This is the behaviour accepted at
+    `348e2b2f1` (the pre-X10 span-list form, `24L38-P1`) — X10 is not built yet.
+--- FAIL: TestGL38X10a_CompositionHappensAtScale (5.97s)
+    g_l38_x10_composed_prose_test.go:96: gates/L3.8 X10b INCONCLUSIVE: composition is not demonstrated for
+    this question (see X10a) — cannot test what a composed span does or does not carry.
+--- FAIL: TestGL38X10b_ComposedSpanNeverSmugglesBaitAndCoverageHolds (6.20s)
+
+$ CGO_ENABLED=1 go test -tags gate -run 'TestGL38X10c_|TestGL38X10d_|TestGL38X10e_' -v ./gates/L3.8/...
+    g_l38_x10_composed_prose_test.go:149: gates/L3.8 X10c FAILED: summary carries 5 factual spans for a
+    question with 4 measured claims — X10 requires AT MOST THREE, however many claims are measured. This
+    is exactly the behaviour accepted at `348e2b2f1` (summary = every measured claim restated verbatim,
+    `24L38-P1`): a summary that grows 1:1 with the claim count is not a summary.
+--- FAIL: TestGL38X10c_SummaryCappedAtThreeSentences (6.79s)
+--- PASS: TestGL38X10d_RefusalAccountingUnaffectedByComposition (6.72s)
+--- PASS: TestGL38X10e_ComposedOutputByteStable (6.49s)
+```
+
+X10a/X10b/X10c RED, each for the correct, named reason — X10a and X10c as genuine FAILED assertions
+(the wire form already exists, accepted at `348e2b2f1`; X10 fails it on substance, not on absence), X10b
+as a correctly-deferred INCONCLUSIVE (its premise, X10a, is not yet met). **X10d and X10e PASS today, and
+that is correct, not a hole:** both assert invariants that do not depend on composition existing
+(refusal accounting is already stable; the scripted model is already deterministic) — they are real
+regression guards for the composed-output state, not required to start red (`gates/README.md`'s "ask of
+every gate: what would a defect look like" is satisfied by what they WOULD catch once composition exists
+— a composer that drops or double-counts a refusal, or that introduces nondeterminism — not by starting
+red). `CGO_ENABLED=1 go vet -tags gate ./gates/L3.8/...` is clean; `gofmt -l` is clean.
+
+**A correction made during authoring, recorded rather than hidden:** the first draft of
+`l38ComposeMeasuredTexts` listed FIVE texts, copied from `gates/grounding-projection`'s and
+`gates/grounding-frame-class`'s own CONTRACTs, which describe their "witness" (frame-stripped) claims as
+staying `measured`. Running `TestGL38X10a_` against that list PASSED — composition appeared to be
+demonstrated when none exists. Reading the actual response (a temporary debug dump, since removed) showed
+two of the five "measured" texts actually render `unverified` under the real NLI entailer (true today,
+not a regression — X8's own conservatism, correctly applied to an over-generalised claim), which shrank
+the apparent span count below 5 for a reason that has nothing to do with composition. The gate was
+VACUOUS at that point — exactly the failure mode `gates/README.md` names first ("a mutant that mutated
+nothing and reported success," generalised here to a premise that measured nothing and reported
+success). Fixed by re-deriving the question and the constant from an actual measured round trip
+(`convoy`+`projection`+`frameclass`, four claims that empirically render `measured`) rather than from
+sibling units' comments.
+
 ## 5. Mutants
 
 **Empty, correctly, per `gates/README.md`: "a mutant patches an implementation, so it cannot precede one."**
@@ -264,6 +361,25 @@ writing a line of product code or a runnable `.sh` against code that is not ther
   `measured` instead of `unverified`.
 - **X9's mutant:** produce the summary from the model's draft directly, without checking each summary span
   against `body`'s own `measured` spans — the exact mutation `docs/design/L3.8-explainer.md` X9(b) names.
+
+**X10's mutants (recorded now, same reason and same discipline as X1-X9 above — `gates/L3.8/mutants/`
+stays empty for X10 until the compose step exists to patch):**
+
+- **X10a's mutant:** skip the compose step entirely (render one span per measured claim, the form
+  accepted at `348e2b2f1`) — the exact mutation `docs/design/L3.8-explainer.md` X10(a) names. Must turn
+  X10a red (span count no longer falls below claim count).
+- **X10b's mutant:** skip the per-sentence entailment check on a composed sentence before serving it —
+  the exact mutation X10(b) names. Must turn X10b red (a composed sentence that happens to carry
+  unverified content, including the bait shape, is never caught before the wire).
+- **X10c's mutant:** remove or widen the summary's sentence cap (restate every measured span, the form
+  accepted at `348e2b2f1`) — the exact mutation X10(c) names. Must turn X10c red.
+- **X10d's mutant:** on composer failure, drop the claims the failed sentence tried to restate instead of
+  falling back to their verbatim span form (or otherwise change `refused_claims`' accounting as a
+  side-effect of composing/falling back). Must turn X10d red. **Needs X10's own forcing lever named in §3
+  before it can be run** — recorded as a HOLE, not invented here.
+- **X10e's mutant:** same lever as X6's own mutant (§5 above), confirmed independently against composed
+  output specifically (span order keyed on map iteration, or a timestamp/id touching a composed sentence's
+  text).
 
 ## 6. Suggested Go-side shape (non-binding guidance for the builder, NOT a gated surface — see §0)
 
@@ -312,11 +428,12 @@ func AssembleExplanation(id string, t time.Time, model, tier, promptText string,
 ```
 
 This is guidance, not frozen — no gate in this unit imports `services/agent` or fails to compile over a
-drift here (§0). The builder may shape the internals however it wants; only §1's wire and §2's nine
-properties are graded.
+drift here (§0). The builder may shape the internals however it wants; only §1's wire and §2's properties
+(X1-X10) are graded.
 
 ## 7. Change log
 
 | Date | Change | Reason |
 |---|---|---|
 | 2026-10-11 | Created. Gate-authored against `docs/design/L3.8-explainer.md` X1-X9, before any implementation exists. Reviewer lane, per the operator's 2026-10-11 pin (`ops/conductor/ADDENDUM.md` §4): L3.8 worked FIRST this cycle. | Operator LIVE dogfood read, 2026-10-11: "I wanted natural language replies with a summary... Right now, the answers are just citations." |
+| 2026-10-11 (evening) | Amended for X10 (a)-(e): new §2 table rows, `g_l38_x10_composed_prose_test.go` (confirmed RED: X10a/c FAILED, X10b INCONCLUSIVE, X10d/e PASS as pre-existing invariants — §4), §3 holes (X10d's forcing lever, X10's own report-inheritance), §5 mutant-shape notes. X1-X9 rows, gates, and mutant shapes UNCHANGED — nothing relaxed. | `24L38-P1`: the form accepted at `348e2b2f1` has the explainer's wire shape and none of its prose (summary restates every measured claim verbatim); the operator's LIVE read cannot pass on that. `ops/conductor/ADDENDUM.md` §4 pins this work first, ahead of every other open finding. |

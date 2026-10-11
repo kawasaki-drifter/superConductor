@@ -65,7 +65,9 @@ struct LibraryView: View {
             HStack {
                 Text("Library").font(Theme.sans(18, weight: .semibold)).foregroundColor(Theme.text)
                 Spacer()
-                Text("\(m.partialIndex ? "partial index · " : "")\(m.totalDocuments) documents · \(m.totalPassages) passages")
+                Text(m.loading && m.totalDocuments == 0
+                     ? "loading…"
+                     : "\(m.partialIndex ? "partial index · " : "")\(m.totalDocuments) documents · \(m.totalPassages) passages")
                     .font(Theme.mono(11)).foregroundColor(Theme.muted)
             }
 
@@ -77,7 +79,7 @@ struct LibraryView: View {
                     .cornerRadius(6)
                     .foregroundColor(Theme.text)
                     .font(Theme.sans(13))
-                Text("Showing \(m.filtered.count) of \(m.totalDocuments)")
+                Text(m.loading && m.totalDocuments == 0 ? " " : "Showing \(m.filtered.count) of \(m.totalDocuments)")
                     .font(Theme.sans(10)).foregroundColor(Theme.dim)
             }
 

@@ -93,6 +93,24 @@ struct RunHandle {
         return ".run"
     }
 
+    // A GET with query parameters. URLComponents does the escaping, so a document name with spaces,
+    // commas or an ampersand in it travels as a value and never as syntax.
+    func request(_ path: String, query: [URLQueryItem]) throws -> URLRequest {
+        guard var comps = URLComponents(url: base.appendingPathComponent(path), resolvingAgainstBaseURL: false) else {
+            throw WireError.badResponse("could not form a request for \(path)")
+        }
+        comps.queryItems = query
+        // URLComponents leaves "+" alone in a query value and a server reads it as a space.
+        comps.percentEncodedQuery = comps.percentEncodedQuery?.replacingOccurrences(of: "+", with: "%2B")
+        guard let url = comps.url else {
+            throw WireError.badResponse("could not form a request for \(path)")
+        }
+        var req = URLRequest(url: url)
+        req.httpMethod = "GET"
+        req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        return req
+    }
+
     func request(_ path: String, method: String = "GET", jsonBody: [String: Any]? = nil) throws -> URLRequest {
         var req = URLRequest(url: base.appendingPathComponent(path))
         req.httpMethod = method

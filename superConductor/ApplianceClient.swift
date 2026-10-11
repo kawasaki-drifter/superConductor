@@ -44,12 +44,36 @@ struct LibraryChunkRow: Decodable, Identifiable {
     let text: String
     let store: String
     let parentText: String?
+    // docs/07 §3 rev 2 (R3-4): the passage's position in its document. Absent on a server that predates it.
+    let locStart: Int?
 
     enum CodingKeys: String, CodingKey {
         case id
         case docID = "doc_id"
         case provenance, text, store
         case parentText = "parent_text"
+        case locStart = "loc_start"
+    }
+
+    init(id: String, docID: String, provenance: String, text: String, store: String, parentText: String?,
+         locStart: Int? = nil) {
+        self.id = id; self.docID = docID; self.provenance = provenance; self.text = text
+        self.store = store; self.parentText = parentText; self.locStart = locStart
+    }
+}
+
+// GET /v1/library?view=documents row (docs/07 §3 rev 2, 24LIB-P1): one row per document on board, with its
+// TRUE passage count. `chunks` is required here on purpose: a server that predates the documents view
+// ignores the parameter and answers with passage rows, which have no `chunks`, so they fail to decode as
+// this type — and that failure is how the shell knows to fall back to the sample.
+struct LibraryDocumentRow: Decodable {
+    let docID: String
+    let store: String
+    let chunks: Int
+
+    enum CodingKeys: String, CodingKey {
+        case docID = "doc_id"
+        case store, chunks
     }
 }
 
@@ -58,7 +82,8 @@ struct LibraryChunkRow: Decodable, Identifiable {
 // the view must render that absence visibly, never a guessed value. `provenance` IS on the wire today
 // (chunk-level, ROUND 2 B): the document's first chunk's value stands in for the document row.
 struct LibraryDocument: Identifiable {
-    let id: String          // docID
+    var id: String { store + "/" + docID }   // the same name can exist in the mission and appliance stores
+    let docID: String
     let title: String       // docID stands in for a title; no title field exists on the wire
     let store: String
     let sectionCount: Int
@@ -121,6 +146,46 @@ enum ApplianceAPI {
         try await get("/v1/library", on: run, as: [LibraryChunkRow].self)
     }
 
+    private static func getData(_ path: String, query: [URLQueryItem], on run: RunHandle) async throws -> Data {
+        let req = try run.request(path, query: query)
+        let (data, resp) = try await URLSession.shared.data(for: req)
+        if let http = resp as? HTTPURLResponse, http.statusCode != 200 {
+            throw WireError.http(http.statusCode, String(data: data, encoding: .utf8) ?? "")
+        }
+        return data
+    }
+
+    // Every document on board with its true passage count (docs/07 §3 rev 2), a page at a time. Returns
+    // nil when the server does not have the documents view — the caller then falls back to the sample and
+    // labels it as one. A bound on pages, and a stop when the cursor does not advance, so a server that
+    // ignores `after` cannot keep the shell fetching for ever.
+    static func libraryDocuments(on run: RunHandle) async throws -> [LibraryDocumentRow]? {
+        var all: [LibraryDocumentRow] = []
+        var after: String?
+        for _ in 0..<200 {
+            var q = [URLQueryItem(name: "view", value: "documents")]
+            if let a = after { q.append(URLQueryItem(name: "after", value: a)) }
+            let data = try await getData("/v1/library", query: q, on: run)
+            guard let page = try? JSONDecoder().decode([LibraryDocumentRow].self, from: data) else { return nil }
+            guard let last = page.last else { break }
+            all += page
+            let cursor = "\(last.store),\(last.docID)"
+            if cursor == after { break }
+            after = cursor
+        }
+        return all
+    }
+
+    // One page of one document's passages, in store order (docs/07 §3 rev 2, R3-4). `after` is
+    // "<loc_start>,<id>" of the last passage already held. The caller checks that what came back really
+    // is that document: an older server ignores `doc_id` and answers with the sample.
+    static func libraryPassages(doc: String, after: String?, on run: RunHandle) async throws -> [LibraryChunkRow] {
+        var q = [URLQueryItem(name: "doc_id", value: doc)]
+        if let a = after { q.append(URLQueryItem(name: "after", value: a)) }
+        let data = try await getData("/v1/library", query: q, on: run)
+        return try JSONDecoder().decode([LibraryChunkRow].self, from: data)
+    }
+
     static func worthALook(on run: RunHandle) async throws -> [WorthALookRow] {
         try await get("/v1/worthalook", on: run, as: [WorthALookRow].self)
     }
@@ -147,7 +212,7 @@ func groupIntoDocuments(_ chunks: [LibraryChunkRow]) -> [LibraryDocument] {
         stores[c.docID] = c.store
     }
     return order.map { doc in
-        LibraryDocument(id: doc, title: doc, store: stores[doc] ?? "", sectionCount: counts[doc] ?? 0,
+        LibraryDocument(docID: doc, title: doc, store: stores[doc] ?? "", sectionCount: counts[doc] ?? 0,
                          provenance: provenances[doc] ?? "")
     }
 }

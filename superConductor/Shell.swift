@@ -49,7 +49,7 @@ struct Shell: View {
         .onAppear { appliance.start() }
         .onDisappear { appliance.stop() }
         // P6 — "activating [a citation/worth-a-look row] opens that document in Library": Ask/worth-a-look
-        // set LibraryNavigation.shared.pendingDocFilter and post this notification; the shell owns the
+        // set LibraryNavigation.shared.pendingDoc and post this notification; the shell owns the
         // rail selection, so it is the one place that can actually switch surfaces in response.
         .onReceive(NotificationCenter.default.publisher(for: .openLibrarySurface)) { _ in
             selection = .library

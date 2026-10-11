@@ -10,10 +10,13 @@ final class LibraryNavigation: ObservableObject {
     static let shared = LibraryNavigation()
     private init() {}
 
-    var pendingDocFilter: String?
+    var pendingDoc: String?
+    // The passage a citation pointed at, when the reader is opened from one (L3.8 X4, R3-4).
+    var pendingChunk: String?
 
-    func open(doc docID: String) {
-        pendingDocFilter = docID
+    func open(doc docID: String, chunk: String? = nil) {
+        pendingDoc = docID
+        pendingChunk = chunk
         NotificationCenter.default.post(name: .openLibrarySurface, object: nil)
     }
 }

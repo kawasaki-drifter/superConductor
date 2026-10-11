@@ -539,7 +539,7 @@ struct CitationCard: View {
         .cornerRadius(5)
 
         if let doc = resolvedDocID {
-            Button(action: { LibraryNavigation.shared.open(doc: doc) }) { card }
+            Button(action: { LibraryNavigation.shared.open(doc: doc, chunk: citation.chunkID) }) { card }
                 .buttonStyle(.plain)
         } else {
             // R3-1: never `open(doc: "")` (Library unfiltered) standing in for "I don't actually know" —

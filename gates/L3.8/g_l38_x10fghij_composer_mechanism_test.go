@@ -9,8 +9,9 @@ package l38
 import "testing"
 
 // l38ComposerFailQuestion is l38ComposeQuestion (gates/L3.8/CONTRACT.md's X10 fixture note) with the
-// explicit failure trigger appended, per CONTRACT.md §2a: same four measured claims, same refused_claims=6
-// accounting, the only variable is whether the composer is told to fail outright.
+// explicit failure trigger appended, per CONTRACT.md §2a: same measured claims (l38ComposeMeasuredTexts),
+// same refused_claims accounting, the only variable is whether the composer is told to fail outright.
+// (Corrected 2026-10-11, r251, alongside l38ComposeMeasuredTexts — was "four"/"refused_claims=6".)
 const l38ComposerFailQuestion = l38ComposeQuestion + " (composerfail)"
 
 // l38ComposerProbeFailureMarker is the scripted canary's one failure reply (CONTRACT.md §2a) — it must
@@ -188,7 +189,7 @@ func TestGL38X10i_ComposerFailureFallsBackToSpanList(t *testing.T) {
 		}
 	}
 
-	const wantRefused = 6 // same accounting as X10d — composer failure must not change it either
+	const wantRefused = 3 // same accounting as X10d — composer failure must not change it either (corrected r251, was 6)
 	if r.RefusedClaims != wantRefused {
 		t.Errorf("gates/L3.8 X10i FAILED: refused_claims=%d, want %d — composer failure changed the "+
 			"refusal accounting (X10 MECHANISM item 5: 'class unchanged').", r.RefusedClaims, wantRefused)

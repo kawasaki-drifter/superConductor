@@ -126,11 +126,23 @@ CREATE TABLE IF NOT EXISTS corpus_chunk (
 // fixture corpus for the grounding funnel) from a clean clone. No SC_LOADOUT, no --corpus: run.sh's own
 // ingest step never fires, so the ONLY corpus_chunk rows the real store.db carries are the ones
 // l38SeedCorpus inserts directly, before scd ever opens the file (D-28).
+//
+// SC_ENTAIL_* implements D-29 (delegated, 2026-10-11, ops/conductor/DECISIONS-LOG.md): X10f/a/j's frozen
+// CONTRACT.md §2a text was measured against the real on-box NLI entailer, not the lexical veto this
+// harness booted with before this change. Pointed at the SAME fixed, hash-pinned artifact paths
+// ops/24RETR-P19-evidence/loadout-entail.json's own `entail` block names, so cmd/scd/main.go's
+// activateEntail() wires the real specialist instead of returning immediately on an unset SC_ENTAIL_BIN.
 func l38Boot(t *testing.T) (base, token string) {
 	t.Helper()
 	clone := l38CloneHEAD(t)
 	l38SeedCorpus(t, clone)
-	env := append(os.Environ(), "SCD_BUILD_TAGS=gate")
+	env := append(os.Environ(),
+		"SCD_BUILD_TAGS=gate",
+		"SC_ENTAIL_BIN=/opt/homebrew/var/sc-entail/scd-entail",
+		"SC_ENTAIL_ORT_LIB=/opt/homebrew/var/sc-entail/libonnxruntime.1.29.0.dylib",
+		"SC_ENTAIL_MODEL=/opt/homebrew/var/sc-entail/nli.onnx",
+		"SC_ENTAIL_TOKENIZER=/opt/homebrew/var/sc-entail/tokenizer.json",
+	)
 	cmd := exec.Command("just", "run")
 	cmd.Dir = clone
 	cmd.Env = env

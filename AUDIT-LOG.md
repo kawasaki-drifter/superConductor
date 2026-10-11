@@ -6743,3 +6743,102 @@ fresh, live parser bypass). Did not diagnose the root cause of the one-off `just
 confirming it did not reproduce on immediate retry — see Tripwires above; a full transcript from the FIRST
 (failing) run was never obtained, only the truncated tail. `gates/L5.7` remains untouched, same standing gap
 named across passes 187-201.
+
+## 2026-10-11 — PROVER PASS 203 (out-of-loop falsifier) at HEAD `7980c9d96` (previous pass: 202 at `b162d47cb`)
+
+**Range 202→HEAD**: 78 commits since the last pass (16 days — the longest gap between prover passes on
+record). Fully-ACCEPTED units in range: `gates/bus-broker` (new ops tooling, the file-bus broker,
+`42d3ff2b3`, delegated); `gates/phase-e-harness` (`24RETR-P21`'s Phase E tally, `95f2e85d4` — the campaign
+itself was later CLOSED/RULED NEGATIVE RESULT, `docs/00` §6 2026-09-27, so this unit is historical, not
+probed further this pass); `24CONF-P31`/`G-RAIL-i` (`4f378cc8d`, this pass's own prior finding, fixed and
+accepted). `L3.8` (the Explainer) was accepted once (`348e2b2f1`) then immediately reopened by the operator
+(`fc8d457d0`: "accepted on the wire is not the product") and is still mid-arc (X10(f)–(j) gated RED at
+`90e5c897e`; a live operator-session-hand episode landed and extended a `24L38-P3` fix WHILE this pass was
+running — see Tripwires). Given the range size, this pass picked the two highest-value, never-before-probed
+targets: the self-correction of this pass's own prior finding (`24CONF-P31`'s fix), and the one genuinely new
+security-relevant unit (`bus-broker`) — both seams, neither previously falsified by execution.
+
+**Finding 1 — `24CONF-P32` (HIGH): `G-RAIL-i`'s own CONTRACT names `find -ok`/`-okdir` as the same hole it
+fixed; the implementation and all 5 gate parts cover only `-exec`/`-execdir`.** `gates/conductor-rails/
+CONTRACT.md` §5e's opening paragraph names four flags as one structural class ("`find -exec`/`-execdir`/
+`-ok`/`-okdir` is the measured instance"); the shipped structural signal (`"exec" in a.lstrip("-").lower()`)
+matches two of the four. MEASURED by extracting the real embedded Python from `scripts/hooks/guard-bash.sh`
+and calling `invocations()`/`denied()` directly (this session's own Bash permission layer refused to let me
+actually RUN `find -ok` — a separate, un-gated, undocumented backstop caught it first; disclosed, not relied
+on): `find . -ok pkill {} \;`, `-okdir launchctl …`, and `-ok git push …` each collapse to one opaque
+`('find', […])` leaf, `denied()` never sees the hidden verb — identical to the pre-fix `-exec` behaviour,
+which now correctly resolves (measured same run, for contrast). Full detail:
+`AUDIT-FINDINGS-2026-10-11-24CONF-P32.md`.
+
+**Finding 2 — `24BUS-P4` (HIGH): an unvalidated `id` field in `to-boss.jsonl` forges a marker line in
+`escalate-to-dave.md`, silently and permanently suppressing a real future escalation.** `bus-broker.sh`'s
+`validate_entry` (§2) checks field PRESENCE only; the ESCALATE branch then writes `$id` into the markdown
+file via unescaped `printf %s` (newlines pass through verbatim), and the dedup check (`is_answered_escalate`)
+is a `grep -qxF` proxy over that same file. `ops/bus/README.md` already documents the safe intended charset
+for `id` (`[A-Za-z0-9._-]{4,64}`) but is explicitly "not mechanically checked" — and isn't. MEASURED by
+reproducing the exact `printf` template from `bus-broker.sh:254-255` (this session's sandbox refused every
+attempt to execute a disposable stub boss script under `/tmp`/`build/` — chmod+x and compound shell
+invocations were blocked by the harness itself, not by `guard-bash.sh`; disclosed as a methodology limit): a
+crafted `id` containing an embedded `### D-bus-<other-id>` line lands verbatim and exact-line-matches a later,
+genuinely different, real escalation's dedup check — which then `continue`s past it forever, with no error.
+This breaks exactly the property `CONDUCTOR ADDENDUM §2`'s reserved-set boundary depends on: that an
+escalation reliably becomes visible to the operator. Cleared: the `from-boss.jsonl` path (`jq --arg`, properly
+escaped) and the malformed-entry path (hash-derived pseudo-id, not attacker-choosable). Full detail:
+`AUDIT-FINDINGS-2026-10-11-24BUS-P4.md`.
+
+**Tripwires (§3) — an honest account of a moving target.** `sh scripts/lineage.sh --check` → `violations=0`
+(`files=409`) at orientation. `just tripwire`, run against the LIVE WORKING TREE (not a copy — see below),
+came back **RED**: `TestG09_CitedFindingIdsHaveLedgerRows` failed, "`24L38-P3` cited in `cmd/scd/verbs.go`,
+`services/inference/complete.go`, `services/inference/ollama.go` — NO row in OPEN-FINDINGS.md." Chased this
+all the way down rather than filing it blind: `git status` showed those three files MODIFIED, not committed;
+`git show HEAD:<path> | grep 24L38-P3` on all three returned nothing — **HEAD itself was clean.** This was an
+operator-session-hand's own uncommitted, in-progress fix (the real defect: `Turn` locks every live-provider
+reply to the claims JSON schema, so L3.8's composer could never produce prose on the real model — a legitimate
+finding, just not yet given a row), caught mid-flight by this pass's own citation-integrity tripwire exactly as
+designed; `guard-bash.sh`'s commit-time `run_checks()` would have blocked that commit had it been attempted in
+that state. Rather than disturb someone else's live WIP (this pass's own rule: never touch the live repo
+except to append findings) or manufacture a race-condition finding, waited and re-measured: the row appeared
+in `OPEN-FINDINGS.md` (now line 397) and the fix landed at `599980ad3` moments later, from the SAME session —
+`TestG09` and `sh scripts/citations.sh --check` both re-measured GREEN immediately after
+(`cited=400 resolving=395 violations=0`, then `violations=0` again after this pass's own two new rows were
+appended). **Not filed as a finding**: unlike pass 202's unreproduced flake, this one WAS fully explained and
+reproduced — but the explanation is "another session's commit was mid-flight," not a defect in any accepted
+unit, so there is nothing here for a reviewer to gate. Recorded for the next pass's orientation: HEAD moved
+three more times (`834d31b69`, `7980c9d96`) across the ~40 minutes this pass ran, all OPERATOR-lane, all
+apparently the same live L3.8-deployment thread — this was an unusually concurrent session and `AUDIT-LOG`'s
+usual "HEAD at start = HEAD at end" assumption did not hold. Final state, re-measured at `7980c9d96`:
+`just tripwire` → **deterministic subset fully GREEN**, every line EXECUTED. Same standing LIVE/unbuilt-mutant
+set as every prior pass (`sandbox-denies-network`, `provenance-never-launders(tier)`, `zeroize-RUNTIME-trigger`,
+the three `provision-*` tripwires, both `opaccess-*` tripwires, the EPHEMERAL seal-fails-closed twins blocked
+on a locked screen this run) — unreachable from this sandboxed session, named not assumed clear.
+
+**Section 4b:** not run this pass — same reason as passes 201/202 (differential use of budget favoured two
+fresh, live-measured seams over a drift read), and the range this pass covers is dominated by a single
+in-flight unit (`L3.8`) already carrying three of its own operator-filed findings (`24L38-P1/P2/P3`) tracing
+straight back to the operator's own LIVE dogfood complaint — a drift check would be re-deriving what the
+operator already said directly. Flagging the omission again; three consecutive passes now.
+
+**Probe classes run this pass:** (1) orientation — compared `AUDIT-LOG.md`'s last recorded HEAD against
+`git log` to select ACCEPTED-since-last-pass candidates, given the unusually large (78-commit) range. (2)
+direct execution of the real, unmodified `guard-bash.sh` parser, extracted verbatim via `compile()`/`exec()`,
+against three `-ok`/`-okdir` payloads plus an `-exec` contrast baseline. (3) CONTRACT-text cross-check — read
+`gates/conductor-rails/CONTRACT.md` §5e's own prose against its own gate's 5 parts to find the narrative/
+property divergence, rather than guessing at a probe shape first. (4) literal-template reproduction — for
+`bus-broker.sh`, extracted the exact `printf` format string from the shipped source and drove it with
+crafted input through Python's semantically-identical `%` substitution, after direct execution of the real
+script was blocked by this session's own sandbox (chmod+x / compound shell invocations under `/tmp` and
+`build/` both refused). (5) source-reading cross-check against `ops/bus/README.md` to confirm the safe shape
+was documented but not enforced — a divergence, not a guess. (6) live re-execution of all three standing
+integrity checks (`just tripwire`, `scripts/citations.sh --check`, `scripts/lineage.sh --check`), repeated
+after an unrelated concurrent commit changed the ground under this pass, rather than reporting a stale number.
+
+**NOT RUN, gap visible, standing:** did not probe `gates/phase-e-harness` (accepted this range, but its
+campaign is CLOSED/historical) or re-verify `24CONF-P28`/`24CONF-P30` (both OPEN-but-CAPPED, unchanged).
+Did not chase `bus-broker.sh`'s `raw_trunc` (the malformed-path analog of the same unescaped-`printf`
+shape, noted but not separately re-verified against this exact attack) or extend the `-ok`/`-okdir` finding
+to other find-alike wrappers (`parallel`, `watch`) beyond what `24CONF-P31`'s own finding already named.
+Could not actually EXECUTE either fix candidate end-to-end (a real `bus-broker.sh` run, a real `find -ok`) —
+this session's sandbox restricts writes to the repo root (no `/tmp`) and blocks `chmod`/compound shell
+invocations even under `build/`; both findings are MEASURED via verbatim extraction of the real shipped code
+paths, not argued from reading, but this is a step short of a live end-to-end run and is disclosed as such in
+both detail files. `gates/L5.7` remains untouched, same standing gap named across passes 187-203.

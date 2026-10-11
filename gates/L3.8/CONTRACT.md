@@ -225,31 +225,54 @@ loadout-entail.json` pins), temporary probe since removed:**
 
 `l38ComposeQuestion` (already frozen below, §2's X10 note) is reused unchanged — no new question, per §0's
 standing discipline. `l38ComposerFailQuestion` is `l38ComposeQuestion` with the literal suffix
-`" (composerfail)"` appended, so it carries the SAME four measured claims (`l38ComposeMeasuredTexts`) and
-the SAME `refused_claims=6` accounting (X10d's own already-measured constant) — the only variable between
+`" (composerfail)"` appended, so it carries the SAME measured claims (`l38ComposeMeasuredTexts`) and
+the SAME `refused_claims` accounting (X10d's own already-measured constant) — the only variable between
 the two questions is whether the composer is explicitly told to fail, never the underlying claim set.
+**CORRECTED 2026-10-11 (r251): seven measured claims, `refused_claims=3` — see the correction note in
+§2's own "X10 — the fixture's own measured-claim set" subsection below for why the original "four"/"six"
+numbers here were a lexical-veto measurement mislabeled as the real entailer's.**
 
 ### X10 — the fixture's own measured-claim set, measured not assumed from sibling units' comments
 
-X10 needs FOUR OR MORE claims that survive grounding as `measured` in one answer (docs/design/
+**CORRECTED 2026-10-11 (r251, `24L38-P4`/`24GROUND-P41`) — the paragraph below, as first written, named
+the wrong BACKEND for its own measurement, and is kept (struck in substance, not deleted) rather than
+silently rewritten, per this file's own §0 discipline.** `gates/L3.8/harness_l38_test.go`'s `l38Boot` did
+not set `SC_ENTAIL_*` until `D-29`'s fix landed, this same round — so every round trip this paragraph
+describes as "against the REAL round trip"/"under the real NLI entailer" in fact ran under the shipped
+LEXICAL veto (`api/grounding.NewLexicalVeto`), the only backend the harness could have been running.
+Measured directly, this round, both ways (disposable in-package test calling the same exported
+`ChunkBacksClaimWithFallbackDocScoped`, run, deleted): the two witness claims DO render `unverified` under
+the LEXICAL veto (so the paragraph's NUMBERS were right) — but that is `sentenceBacksClaim`'s condition
+(4)/(5) (24GROUND-P14/P15), which is wired ONLY into the lexical backend and goes silently inert under a
+real Entailer (filed as `24GROUND-P41`, HIGH — a confirmed cross-unit finding, not this unit's own fix to
+make). Now that `l38Boot` genuinely activates the real on-box entailer (`D-29`), the REAL measured-claim
+set for `l38ComposeQuestion` is SEVEN claims, not four — both witness claims and the convoy CITE-3
+paraphrase ("The unit moved north early and stopped short of the crossing.") now also render `measured`
+(the paraphrase flip is separately expected/correct per `cmd/scd/verbs_gate.go`'s own comment; the two
+witness flips are the `24GROUND-P41` gap). `l38ComposeMeasuredTexts` (below) and X10d's `wantRefused`
+constant are corrected to this real, current, re-measured set — not to "what the real entailer SHOULD do"
+— per this section's own founding discipline: measure the running pipeline, never assume it.
+
+**Original paragraph (2026-10-11 evening), preserved for the record, backend misattributed as noted
+above:** X10 needs FOUR OR MORE claims that survive grounding as `measured` in one answer (docs/design/
 L3.8-explainer.md X10(a)) — more than any single existing topic branch in `cmd/scd/verbs_gate.go`
 supplies alone, so `l38ComposeQuestion` asks about THREE fixture topics in one question (`projection`,
 `frameclass`, `convoy`; CONTRACT.md §0's standing discipline: reuse, don't add — no new corpus chunk or
-scripted claim). **Authoring this gate, this session, surfaced a real fact the design doc's own prose
-did not anticipate:** `gates/grounding-projection`'s and `gates/grounding-frame-class`'s own CONTRACTs
+scripted claim). Authoring this gate, this session, surfaced a real fact the design doc's own prose
+did not anticipate: `gates/grounding-projection`'s and `gates/grounding-frame-class`'s own CONTRACTs
 describe their "witness" claims (the frame-STRIPPED forms — *"The appliance operates fully air-gapped."*,
 *"The appliance reseals itself."*) as staying `measured` under "today's veto" — true when those units were
-written, under the shipped LEXICAL veto. **Measured directly against the REAL round trip this session**
+written, under the shipped LEXICAL veto. ~~Measured directly against the REAL round trip this session~~
 (not assumed from those comments, which are now stale for this reason but are not this unit's file to
-correct): under the real NLI entailer those same two witness claims render `unverified`, not `measured`
-— the entailer correctly declines to certify the unconditional form from a chunk that states the fact
-only under a condition, exactly the discipline X8 added the `unverified` state FOR. Only FOUR claims
-actually render `measured` for `l38ComposeQuestion` (`l38ComposeMeasuredTexts`, confirmed by the §4 run
-below): the base unconditional fact (`fixture-known-1`), the convoy prefix-restatement (the SENSITIVE
-COMPARTMENTED marker chunk), and the "floor" (frame-intact) form of each of the projection/frameclass
-pairs. This is the real, current measured-claim set this gate tests against — a constant copied from a
-comment instead would have silently tested the WRONG count the moment the entailer's behaviour (already
-different from what those comments describe) was taken at face value.
+correct): ~~under the real NLI entailer~~ those same two witness claims render `unverified`, not `measured`
+— ~~the entailer~~ **the lexical veto's condition (4)/(5)** correctly declines to certify the unconditional
+form from a chunk that states the fact only under a condition, exactly the discipline X8 added the
+`unverified` state FOR — ~~while the harness ran the real entailer~~ **while the harness in fact still ran
+the lexical fallback.** Only FOUR claims actually render `measured` for `l38ComposeQuestion`
+(`l38ComposeMeasuredTexts`, confirmed by the §4 run below) **under the LEXICAL veto**: the base
+unconditional fact (`fixture-known-1`), the convoy prefix-restatement (the SENSITIVE COMPARTMENTED marker
+chunk), and the "floor" (frame-intact) form of each of the projection/frameclass pairs. **Superseded above
+for the harness's current, post-`D-29` state — now SEVEN.**
 
 ### X4 — a named ambiguity, recorded rather than resolved
 
@@ -551,10 +574,24 @@ stays empty for X10 until the compose step exists to patch):**
   unverified content, including the bait shape, is never caught before the wire).
 - **X10c's mutant:** remove or widen the summary's sentence cap (restate every measured span, the form
   accepted at `348e2b2f1`) — the exact mutation X10(c) names. Must turn X10c red.
-- **X10d's mutant:** on composer failure, drop the claims the failed sentence tried to restate instead of
-  falling back to their verbatim span form (or otherwise change `refused_claims`' accounting as a
-  side-effect of composing/falling back). Must turn X10d red. **Needs X10's own forcing lever named in §3
-  before it can be run** — recorded as a HOLE, not invented here.
+- **X10d's mutant: MEASURED, this round (r251), to be ARCHITECTURALLY UNREACHABLE from any mutation to
+  `services/agent/{compose,explain}.go` — recorded honestly rather than forced.** `cmd/scd/verbs.go`'s
+  `refused, allRefused := partiality(wireClaims)` computes `RefusedClaims` from `wireClaims`
+  (`toWireClaims(ans.Claims, infoByID)`) BEFORE `agent.AssembleExplanation` is even called, and the
+  `wireAnswer{RefusedClaims: refused, ...}` literal places that already-computed value — nothing in
+  `AssembleExplanation`, `composeBody`, or any function either calls could touch it even by accident; the
+  two values share a struct literal, not a data dependency. `x10i-failure-drops-claims.sh` (below) IS the
+  forcing lever this note originally said X10d needed, and it is written — but applying it changes
+  nothing TestGL38X10d_ itself asserts (that test's own round trip never takes the failure branch at
+  all), so the lever's existence does not make X10d's OWN gate reachable the way this note assumed it
+  would. This is the SAME structural guarantee the original (pre-compose) authoring of X10d/X10e
+  recorded (§4: "assert invariants that do not depend on composition existing... real regression guards
+  for the composed-output state, not required to start red") — re-confirmed, not contradicted, by trying
+  to build the promised mutant and finding the dependency genuinely does not exist. **Not mutant-tested
+  this round; `gates/L3.8/mutants/` carries no `x10d-*` file.** A mutant that could only be built by
+  rewriting `verbs.go`'s response-assembly order from scratch (not mutating existing logic to simulate a
+  regression) would be inventing a defect shape rather than reproducing one, which is the thing this
+  role exists not to do (`gates/README.md`: "would this change be a real bug someone could ship?").
 - **X10e's mutant:** same lever as X6's own mutant (§5 above), confirmed independently against composed
   output specifically (span order keyed on map iteration, or a timestamp/id touching a composed sentence's
   text).
@@ -574,8 +611,8 @@ call exists to patch; §2's own prose names each mutation already, restated here
   anyway). Must turn X10h red.
 - **X10i's mutant:** on composer failure (unparseable reply), drop the claims it was drafted from instead of
   rendering them verbatim — or change `refused_claims`'s accounting as a side effect of the fallback. Must
-  turn X10i red. This is the forcing lever X10d's own mutant (above) was blocked on; once this mutant is
-  written and run, X10d's mutant becomes runnable too.
+  turn X10i red. **CORRECTED (r251): written (`x10i-failure-drops-claims.sh`) — but it does NOT also make
+  X10d's own mutant runnable, measured; see X10d's own note above for why.**
 - **X10j's mutant:** pass the retrieved passages or the non-measured claims' text into the compose call's
   prompt (the exact mutation `docs/design/L3.8-explainer.md` X10(j) names). Must turn X10j red — the
   scripted canary built for this fixture (§2a) trips on exactly this leak and fails the call, which collapses

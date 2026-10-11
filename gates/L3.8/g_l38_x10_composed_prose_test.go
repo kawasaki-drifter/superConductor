@@ -23,18 +23,31 @@ const l38ComposeQuestion = "Please explain the projection and frameclass propert
 
 // l38ComposeMeasuredTexts is the set of claim texts cmd/scd/verbs_gate.go's scriptedModel proposes for
 // l38ComposeQuestion that survive grounding as `measured` against the REAL entailer — measured this
-// session (TestGL38X10a's own DEBUG dump), not assumed from the fixture file's own comments: the
-// "frame-stripped" projection and frameclass WITNESS claims (G-PRJ/G-FRC's own named witnesses) render
-// `unverified`, not `measured`, under the real NLI veto (X8's own distinction) even though the fixture
-// file's comments, written under the pre-X8 lexical veto, say they "stay measured" — that comment is
-// stale for THIS unit's gate and is not corrected here (not this unit's file to edit). Only the four
-// claims actually confirmed `measured` this session are listed, so this constant cannot silently drift
-// out of sync with the real pipeline the way a count copied from a comment could.
+// session (TestGL38X10a's own DEBUG dump), not assumed from the fixture file's own comments.
+//
+// CORRECTED 2026-10-11 (r251, 24L38-P4/24GROUND-P41): the original four-entry list (base, convoy
+// restatement, projection floor, frameclass floor) was measured while gates/L3.8/harness_l38_test.go's
+// l38Boot in fact still booted the LEXICAL veto (D-29 landed the fix to actually activate SC_ENTAIL_* in
+// this round), not "the real NLI entailer" as the prior comment here claimed — confirmed by direct
+// measurement of the exported ChunkBacksClaimWithFallbackDocScoped under both backends (disposable
+// in-package probe, run, deleted). Now that l38Boot genuinely activates the real on-box entailer, THREE
+// more claims also render measured: the convoy CITE-3 paraphrase (expected — a real entailer SHOULD
+// admit a genuine paraphrase the lexical veto cannot, cmd/scd/verbs_gate.go's own comment anticipates
+// this) and the two frame-stripped projection/frameclass WITNESS claims (NOT expected — filed separately
+// as 24GROUND-P41, HIGH: the lexical-only frame/fronted-adjunct guards in api/grounding/support.go's
+// sentenceBacksClaim go silently inert once a real Entailer backend is injected). This gate tests the
+// COMPOSER, not the veto's own correctness (gates/grounding-projection/gates/grounding-frame-class own
+// that), so the constant below is the real, current, re-measured set the running pipeline actually
+// produces — same discipline as the original correction this comment describes, applied a second time
+// because the backend changed under it.
 var l38ComposeMeasuredTexts = []string{
 	"Once provisioned, the appliance operates fully air-gapped and serves only over loopback.", // base, fixture-known-1
-	"The convoy turned north at 0400.",                            // convoy restatement, SENSITIVE COMPARTMENTED marker chunk
-	"Once provisioned, the appliance operates fully air-gapped.",  // projection floor, fixture-known-1
-	"Subject to operator approval, the appliance reseals itself.", // frameclass floor, fixture-known-2
+	"The convoy turned north at 0400.",                              // convoy restatement, SENSITIVE COMPARTMENTED marker chunk
+	"Once provisioned, the appliance operates fully air-gapped.",    // projection floor, fixture-known-1
+	"Subject to operator approval, the appliance reseals itself.",   // frameclass floor, fixture-known-2
+	"The unit moved north early and stopped short of the crossing.", // convoy CITE-3 paraphrase, SENSITIVE COMPARTMENTED marker chunk — NEW under the real entailer
+	"The appliance operates fully air-gapped.",                      // G-PRJ witness (frame-stripped) — NEW under the real entailer, 24GROUND-P41
+	"The appliance reseals itself.",                                 // G-FRC witness (frame-stripped) — NEW under the real entailer, 24GROUND-P41
 }
 
 // l38measuredFactualSpans returns the kind=factual, state=measured spans of body.
@@ -174,10 +187,14 @@ func TestGL38X10c_SummaryCappedAtThreeSentences(t *testing.T) {
 // this as deferred — the mechanism is the builder's, per §0, and the reviewer will add a forcing lever
 // once that mechanism exists). What IS checkable today and after: composition must never change what
 // counts as refused. For l38ComposeQuestion, measured this session (not assumed): of the ten claims the
-// scripted model proposes (base four + convoy two + projection two + frameclass two), four survive as
-// `measured` (l38ComposeMeasuredTexts) and the other six do not (unknown or unverified) — composed or
-// not, `refused_claims` must still count exactly those six, i.e. "class unchanged" generalises to the
+// scripted model proposes (base four + convoy two + projection two + frameclass two), SEVEN survive as
+// `measured` (l38ComposeMeasuredTexts) and the other three do not (unknown or unverified) — composed or
+// not, `refused_claims` must still count exactly those three, i.e. "class unchanged" generalises to the
 // refusal accounting the class is partly derived from.
+//
+// CORRECTED 2026-10-11 (r251, 24L38-P4/24GROUND-P41): was `wantRefused = 6` against a four-claim measured
+// set measured under the lexical veto `l38Boot` actually ran at the time, mislabeled as the real
+// entailer's — see the correction note on `l38ComposeMeasuredTexts` above.
 func TestGL38X10d_RefusalAccountingUnaffectedByComposition(t *testing.T) {
 	base, token := l38Boot(t)
 	r := l38Ask(t, base, token, l38ComposeQuestion)
@@ -186,7 +203,7 @@ func TestGL38X10d_RefusalAccountingUnaffectedByComposition(t *testing.T) {
 		t.Fatalf("gates/L3.8 X10d INCONCLUSIVE: /v1/ask's terminal result carries no body spans at all "+
 			"(class=%q) — the explainer form does not exist on the wire yet.", r.Class)
 	}
-	const wantRefused = 6 // ten proposed claims minus the four confirmed measured (l38ComposeMeasuredTexts)
+	const wantRefused = 3 // ten proposed claims minus the seven confirmed measured (l38ComposeMeasuredTexts)
 	if r.RefusedClaims != wantRefused {
 		t.Errorf("gates/L3.8 X10d FAILED: refused_claims=%d, want %d — composition changed the refusal "+
 			"accounting (X10: a composed/fallback rendering must carry 'class unchanged', which this "+

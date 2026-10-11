@@ -86,13 +86,16 @@ struct RailView: View {
 
             Spacer()
 
-            Divider().overlay(Theme.line)
-            VStack(alignment: .leading, spacing: 4) {
-                footerRow("Custody", "—")           // H-L57-1: not served yet
-                footerRow("Network", "—")           // H-L57-1: not served yet
-                footerRow("Mission", "—")           // H-L57-1: not served yet
+            // Not drawn until /v1/posture serves them (docs/07 rev 2) — ShellFlags.showUnwired.
+            if ShellFlags.showUnwired {
+                Divider().overlay(Theme.line)
+                VStack(alignment: .leading, spacing: 4) {
+                    footerRow("Custody", "—")           // H-L57-1: not served yet
+                    footerRow("Network", "—")           // H-L57-1: not served yet
+                    footerRow("Mission", "—")           // H-L57-1: not served yet
+                }
+                .padding(12)
             }
-            .padding(12)
         }
         .frame(width: 240)
         .background(Theme.rail)
@@ -148,8 +151,10 @@ struct StatusStripView: View {
 
             Spacer()
 
-            Text("digest —").font(Theme.mono(10)).foregroundColor(Theme.dim)     // H-L57-1
-            Text("tripwire —").font(Theme.mono(10)).foregroundColor(Theme.dim)   // H-L57-1
+            if ShellFlags.showUnwired {
+                Text("digest —").font(Theme.mono(10)).foregroundColor(Theme.dim)     // H-L57-1
+                Text("tripwire —").font(Theme.mono(10)).foregroundColor(Theme.dim)   // H-L57-1 / 24SELF-P3
+            }
         }
         .padding(.horizontal, 16)
         .frame(height: 48)
@@ -157,27 +162,28 @@ struct StatusStripView: View {
     }
 }
 
-// Recovery (L5.6) is a separate app — this surface launches it rather than rendering it inline (P1: "no
-// surface opens its own window" governs the OTHER four; Recovery is explicitly named as the one exception
-// in the design doc, since it is a distinct process by design, not a swapped content pane).
+// Recovery (L5.6) is a separate, always-resident application. R3-6 (operator LIVE read 2026-10-11): the
+// "Open Recovery" button this surface used to carry opened `Contents/MacOS/superConductorRecovery.app`,
+// a sub-bundle that does not exist (the lifeboat is a bare executable — 24BUNDLE-P1's direction (1) was
+// never built), and it failed silently. A control that cannot work is removed, not left looking live:
+// this surface now says where the lifeboat actually is. The working route is the lifeboat's own menu-bar
+// status item (superConductorRecovery/Recovery.swift, installStatusItem). Restore a button here only in
+// the change that makes it reach the lifeboat.
 struct RecoveryLaunchView: View {
     var body: some View {
-        VStack(spacing: 12) {
-            Text("Recovery runs as a separate application (L5.6) — a peer LaunchAgent, always alive, "
-                 + "independent of this shell so it can act if superConductor itself is unhealthy.")
+        VStack(spacing: 14) {
+            Image(systemName: "lifepreserver")
+                .font(.system(size: 28)).foregroundColor(Theme.muted)
+            Text("Recovery runs on its own, separately from this window, so it still works if "
+                 + "superConductor itself is unhealthy.")
                 .font(Theme.sans(13)).foregroundColor(Theme.muted)
-                .frame(maxWidth: 420)
+                .frame(maxWidth: 440)
                 .multilineTextAlignment(.center)
-            Button("Open Recovery") { launchRecovery() }
-                .buttonStyle(.borderedProminent)
-                .tint(Theme.teal)
+            Text("To open it, click the life-preserver icon in the menu bar at the top of the screen.")
+                .font(Theme.sans(13, weight: .medium)).foregroundColor(Theme.text)
+                .frame(maxWidth: 440)
+                .multilineTextAlignment(.center)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-    }
-
-    private func launchRecovery() {
-        let url = Bundle.main.bundleURL
-            .appendingPathComponent("Contents/MacOS/superConductorRecovery.app")
-        NSWorkspace.shared.open(url)
     }
 }

@@ -23,7 +23,9 @@ final class LibraryIndex: ObservableObject {
         loadTask = Task {
             if let run = try? RunHandle.discover(),
                let chunks = try? await ApplianceAPI.libraryChunks(on: run) {
-                var index: [String: LibraryChunkRow] = [:]
+                // Merge, never replace: `remember` below may already have filed sources from an ask
+                // that was answered while this load was still in flight.
+                var index = byChunkID
                 for c in chunks { index[c.id] = c }
                 byChunkID = index
             }
@@ -33,4 +35,15 @@ final class LibraryIndex: ObservableObject {
     }
 
     func chunk(_ id: String) -> LibraryChunkRow? { byChunkID[id] }
+
+    // 24LIB-P1: the bare `/v1/library` this index loads from is a sample (the first 1,000 chunk ids of a
+    // ~43.8k-chunk corpus), so at corpus scale almost no cited chunk is in it and citation cards rendered
+    // without their passage. The ask's own progress lane already carries the text of every admitted chunk
+    // (`source` events), and a citation can only ever cite an admitted chunk — so file those here and the
+    // excerpt is exactly the passage the appliance consulted. Real wire text, never a guess.
+    func remember(_ s: ProgressSource) {
+        guard byChunkID[s.chunkID] == nil, !s.text.isEmpty else { return }
+        byChunkID[s.chunkID] = LibraryChunkRow(id: s.chunkID, docID: s.docID ?? "", provenance: "",
+                                               text: s.text, store: s.store ?? "", parentText: nil)
+    }
 }

@@ -31,6 +31,9 @@ final class AskModel: ObservableObject {
     // invented (docs/03-METHOD.md: absence is the only honest representation of absence).
     @Published var elapsed: TimeInterval?
     private var startedAt: ContinuousClock.Instant?
+    // R3-5: wall-clock start of the ask in flight, so the progress lane can count seconds while the wire
+    // is silent (the server emits nothing between `retrieved` and `drafted`). Client-side liveness only.
+    @Published var startedDate: Date?
 
     func submit() {
         let q = question.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -39,6 +42,7 @@ final class AskModel: ObservableObject {
         stage = nil; sources = []; guardVerdict = nil; worthALook = []; elapsed = nil
         let clock = ContinuousClock()
         startedAt = clock.now
+        startedDate = Date()
         LibraryIndex.shared.ensureLoaded()   // P6: citation excerpts resolve against this once loaded
 
         Task {
@@ -49,7 +53,9 @@ final class AskModel: ObservableObject {
                         guard let self else { return }
                         switch progress {
                         case .stage(let s): self.stage = s
-                        case .source(let s): self.sources.append(s)
+                        case .source(let s):
+                            self.sources.append(s)
+                            LibraryIndex.shared.remember(s)   // citation excerpts (24LIB-P1)
                         case .guardVerdict(let g): self.guardVerdict = g
                         case .adjudication: break  // status only; the terminal result is what renders
                         }
@@ -60,9 +66,10 @@ final class AskModel: ObservableObject {
                     worthALook = wal
                 }
             } catch {
-                self.error = "\(error)"
+                self.error = plainError(error)
             }
             self.busy = false
+            self.startedDate = nil
         }
     }
 }
@@ -84,7 +91,7 @@ struct AskView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
-                TextField("Ask a question, request a document, or request a calculation…",
+                TextField("Ask a question, or request a report…",
                           text: $m.question, onCommit: m.submit)
                     .textFieldStyle(.plain)
                     .padding(10)
@@ -120,18 +127,25 @@ struct AskView: View {
                                 SourcesConsultedView(sources: m.sources, guardVerdict: m.guardVerdict)
                             }
                         } else if m.busy {
-                            ProgressLaneView(stage: m.stage, sources: m.sources)
+                            ProgressLaneView(stage: m.stage, sources: m.sources, since: m.startedDate)
                         } else {
+                            // Calculations are not offered here: no calculation model is installed on
+                            // this appliance, so a calculation-shaped ask returns 503 (24DISP-P4).
                             Text("Answers are grounded in your corpus and cited, or marked NOT GROUNDED. "
-                                 + "A document request renders line-by-line with a citation or UNKNOWN on "
-                                 + "every line. A calculation renders its sandboxed output, never a citation.")
+                                 + "A request for a report renders line by line, with a citation or "
+                                 + "UNKNOWN on every line.")
                                 .font(Theme.sans(13)).foregroundColor(Theme.muted)
                         }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
 
-                    if m.result != nil && !m.worthALook.isEmpty {
-                        WorthALookPanel(rows: m.worthALook)
+                    // Only rows that can actually open a document are shown, and the panel is not drawn
+                    // at all when there are none (operator word 2026-10-11). Today that is always: the
+                    // server resolves no doc_id at corpus scale (24WALR-P3), and a column of inert record
+                    // ids is noise, not a reading list.
+                    let openable = m.worthALook.filter { $0.docID?.isEmpty == false }
+                    if m.result != nil && !openable.isEmpty {
+                        WorthALookPanel(rows: openable)
                             .frame(width: 280)
                     }
                 }
@@ -516,10 +530,24 @@ struct GroundingBadge: View {
 struct ProgressLaneView: View {
     let stage: String?
     let sources: [ProgressSource]
+    var since: Date? = nil
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(stageLabel).font(Theme.sans(13)).foregroundColor(Theme.muted)
+            // R3-5: a seconds counter so a long, silent draft does not look like a hang. The first
+            // question after an idle spell also loads the model, which alone can take most of a minute.
+            TimelineView(.periodic(from: .now, by: 1)) { context in
+                let secs = since.map { max(0, Int(context.date.timeIntervalSince($0))) }
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(secs.map { "\(stageLabel) \($0)s" } ?? stageLabel)
+                        .font(Theme.sans(13)).foregroundColor(Theme.muted)
+                    if let secs, secs >= 20 {
+                        Text("Still working. The first question after a pause loads the model and can "
+                             + "take over a minute.")
+                            .font(Theme.sans(11)).foregroundColor(Theme.dim)
+                    }
+                }
+            }
             if !sources.isEmpty {
                 Text("consulting \(sources.count) source\(sources.count == 1 ? "" : "s")…")
                     .font(Theme.sans(11)).foregroundColor(Theme.dim)

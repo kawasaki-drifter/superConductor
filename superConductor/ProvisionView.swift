@@ -30,6 +30,7 @@ final class ProvisionModel: ObservableObject {
 
     @Published var phase: Phase = .idle
     @Published var showDarkConfirm = false
+    @Published var showIngestConfirm = false
     // Polled separately from `ingest()`'s own request (24INGEST-P6): a PDF corpus can take Docling tens
     // of minutes, during which `.ingesting` was previously one indeterminate spinner. nil renders as the
     // same spinner it always was — a box with no progress to report yet, or an older daemon with no
@@ -63,7 +64,7 @@ final class ProvisionModel: ObservableObject {
                 phase = .ingested(result.staging)
             } catch {
                 pollTask?.cancel()
-                phase = .failed("\(error)")
+                phase = .failed(plainError(error))
             }
         }
     }
@@ -93,7 +94,7 @@ final class ProvisionModel: ObservableObject {
                 try await ProvisionAPI.dark(on: run)
                 phase = .ready
             } catch {
-                phase = .failed("\(error)")
+                phase = .failed(plainError(error))
             }
         }
     }
@@ -172,7 +173,8 @@ struct ProvisionView: View {
         stepCard(number: 1, title: "Loadout", done: true) {
             VStack(alignment: .leading, spacing: 6) {
                 if appliance.roster.isEmpty {
-                    Text("roster not yet exposed on the wire").font(Theme.sans(12)).foregroundColor(Theme.dim)
+                    Text("The model loadout was installed with this appliance.")
+                        .font(Theme.sans(12)).foregroundColor(Theme.dim)
                 } else {
                     ForEach(appliance.roster) { row in
                         HStack {
@@ -180,12 +182,16 @@ struct ProvisionView: View {
                                 .frame(width: 100, alignment: .leading)
                             Text(row.name).font(Theme.mono(11)).foregroundColor(Theme.text)
                             Spacer()
-                            Text("digest —").font(Theme.mono(10)).foregroundColor(Theme.dim)
+                            if ShellFlags.showUnwired {
+                                Text("digest —").font(Theme.mono(10)).foregroundColor(Theme.dim)
+                            }
                         }
                     }
                 }
-                Text("Per-model digest/attestation await H-L57-1.")
-                    .font(Theme.sans(10)).foregroundColor(Theme.dim)
+                if ShellFlags.showUnwired {
+                    Text("Per-model digest/attestation await H-L57-1.")
+                        .font(Theme.sans(10)).foregroundColor(Theme.dim)
+                }
             }
         }
     }
@@ -198,7 +204,9 @@ struct ProvisionView: View {
                 switch m.phase {
                 case .idle:
                     HStack {
-                        Text("No corpus selected.").font(Theme.sans(12)).foregroundColor(Theme.dim)
+                        Text("No new corpus selected. The corpus already on this appliance stays in "
+                             + "use until you ingest another.")
+                            .font(Theme.sans(12)).foregroundColor(Theme.dim)
                         Spacer()
                         Button("Select corpus directory…") { m.selectCorpus() }
                     }
@@ -207,8 +215,23 @@ struct ProvisionView: View {
                     detailRow("source", path)
                     HStack {
                         Button("Change…") { m.selectCorpus() }
-                        Button("Ingest") { m.ingest() }
+                        // Ingest REPLACES the whole served corpus and destroys the one it supersedes
+                        // (cmd/scd/provision_ingest.go), and reads only the files directly inside the
+                        // chosen folder (ingestion/ingest.py) — so it is confirmed, in those words, the
+                        // same way Go Dark is. One un-confirmed click here could replace a provisioned
+                        // corpus with whatever two files sat at the top of the wrong folder.
+                        Button("Ingest…") { m.showIngestConfirm = true }
                             .buttonStyle(.borderedProminent).tint(Theme.teal)
+                            .confirmationDialog("Replace the corpus?", isPresented: $m.showIngestConfirm,
+                                                titleVisibility: .visible) {
+                                Button("Replace the corpus and ingest", role: .destructive) { m.ingest() }
+                                Button("Cancel", role: .cancel) {}
+                            } message: {
+                                Text("Ingesting replaces the whole corpus this appliance answers from. "
+                                     + "The current corpus is destroyed once the new one is ready. Only "
+                                     + "files directly inside the chosen folder are read — subfolders are "
+                                     + "skipped. A large corpus takes more than an hour.")
+                            }
                     }
 
                 case .ingesting:
@@ -223,13 +246,13 @@ struct ProvisionView: View {
 
                 case .ingested(let staging):
                     detailRow("taken-in", staging)
-                    detailRow("attestation", "—")
+                    if ShellFlags.showUnwired { detailRow("attestation", "—") }
                     Label("Corpus ingested.", systemImage: "checkmark.circle")
                         .font(Theme.sans(12)).foregroundColor(Theme.teal)
 
                 case .ready:
                     if let staging = stagingPath { detailRow("taken-in", staging) }
-                    detailRow("attestation", "—")
+                    if ShellFlags.showUnwired { detailRow("attestation", "—") }
                     Label("Corpus ingested.", systemImage: "checkmark.circle")
                         .font(Theme.sans(12)).foregroundColor(Theme.teal)
 
@@ -249,7 +272,7 @@ struct ProvisionView: View {
                      + "action of its own — disconnecting from the provisioning network is a physical act "
                      + "you perform.")
                     .font(Theme.sans(11)).foregroundColor(Theme.muted)
-                Text("Requires steps 1 and 2 attested.")
+                Text("Available once step 2 has completed in this session.")
                     .font(Theme.sans(10)).foregroundColor(Theme.dim)
 
                 if darkStepDone {

@@ -73,3 +73,12 @@ enum BundledFonts {
         }
     }
 }
+
+// Shell-wide switch for indicators, cards and columns whose values NO route serves yet (H-L57-1,
+// 24SELF-P3). false = they are not drawn at all. Operator word 2026-10-11 ("I want to dogfood an app that
+// works"): never show a dash, or a control, for something the appliance cannot report or do. The frames
+// stay in the code behind this flag — flip a field back on in the same change that gives it a real
+// source (docs/07 rev 2: /v1/posture, roster digest/lineage, the Phase-4 library stamps).
+enum ShellFlags {
+    static let showUnwired = false
+}

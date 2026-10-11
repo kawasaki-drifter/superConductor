@@ -104,3 +104,46 @@ struct RunHandle {
         return req
     }
 }
+
+// Operator-facing wording for a failed request (R3-5 (c), operator LIVE read 2026-10-11: a timeout was
+// shown as an NSURLErrorDomain dump). docs/00 §5: no terminal, ever — not in an error message either, so
+// nothing here repeats a path, a command or a framework error code. The raw error still goes to the
+// console for whoever is debugging.
+func plainError(_ error: Error) -> String {
+    print("superConductor: request failed: \(error)")
+    if let e = error as? WireError {
+        switch e {
+        case .notRunning:
+            return "The appliance isn't running. Quit superConductor, open it again, and retry."
+        case .badResponse:
+            return "The appliance's reply couldn't be read. Try again."
+        case .http(let code, let body):
+            let b = body.trimmingCharacters(in: .whitespacesAndNewlines)
+            if code == 503 && b.hasPrefix("compute:") {
+                return "Calculations aren't available on this appliance yet — no calculation model is "
+                     + "installed. Ask it as a question about your documents instead."
+            }
+            if code == 503 {
+                return "The appliance can't answer right now — its model isn't ready. Wait a moment and try again."
+            }
+            if code == 401 {
+                return "The appliance has restarted since this window opened. Quit superConductor, open it again, and retry."
+            }
+            return b.isEmpty ? "The appliance refused the request." : "The appliance refused the request: \(b)"
+        }
+    }
+    if let u = error as? URLError {
+        switch u.code {
+        case .timedOut:
+            return "The appliance took too long to reply, so the request was abandoned. It may still be "
+                 + "busy — wait a moment and ask again."
+        case .cannotConnectToHost, .networkConnectionLost, .cannotFindHost, .notConnectedToInternet:
+            return "Can't reach the appliance. When the status at the top left reads \"connected\", try again."
+        case .cancelled:
+            return "The request was cancelled."
+        default:
+            break
+        }
+    }
+    return "Something went wrong talking to the appliance. Try again."
+}

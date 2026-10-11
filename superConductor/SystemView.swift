@@ -20,21 +20,26 @@ struct SystemView: View {
             Text("System").font(Theme.sans(18, weight: .semibold)).foregroundColor(Theme.text)
 
             HStack(spacing: 12) {
-                card("Custody", value: "—", note: "not served yet (H-L57-1)")
-                card("Network", value: "—", note: "not served yet (H-L57-1)")
-                card("Tripwire", value: "—", note: "no live route on the wire")
+                if ShellFlags.showUnwired {
+                    card("Custody", value: "—", note: "not served yet (H-L57-1)")
+                    card("Network", value: "—", note: "not served yet (H-L57-1)")
+                    card("Tripwire", value: "—", note: "no live route on the wire")   // 24SELF-P3: undefined
+                }
                 card("Build", value: appliance.reachable ? "reachable" : "unreachable",
                      note: appliance.status.map { "\($0.capabilities.count) capabilities" } ?? "no status yet")
             }
 
-            Text("LOADOUT").font(Theme.sans(11, weight: .semibold)).foregroundColor(Theme.dim)
-            loadoutTable
+            // The roster is empty on today's wire (/v1/roster serves `[]`); the table is drawn only when
+            // there is a row to put in it.
+            if ShellFlags.showUnwired || !appliance.roster.isEmpty {
+                Text("LOADOUT").font(Theme.sans(11, weight: .semibold)).foregroundColor(Theme.dim)
+                loadoutTable
+            }
 
             Text("INTEGRITY").font(Theme.sans(11, weight: .semibold)).foregroundColor(Theme.dim)
             integrityPanel
 
-            Text("Every read-only route this surface depends on refuses a non-GET method server-side "
-                 + "(gates/L5.7 G-L57-e) — this page cannot mutate the appliance.")
+            Text("This page is read-only. Nothing on it can change the appliance.")
                 .font(Theme.sans(11)).foregroundColor(Theme.dim)
 
             Spacer()
@@ -46,12 +51,16 @@ struct SystemView: View {
 
     private var integrityPanel: some View {
         VStack(spacing: 0) {
-            integrityRow("Corpus digest", "—", note: "not served yet (H-L57-1)")
+            if ShellFlags.showUnwired {
+                integrityRow("Corpus digest", "—", note: "not served yet (H-L57-1)")
+            }
             integrityRow("Record checkpoint", record.summary, note: record.note)
-            integrityRow("Mission generation", "—", note: "not served yet (H-L57-1)")
-            integrityRow("Index custody", "—", note: "not served yet (H-L57-1)")
-            integrityRow("Lineage census", "—", note: "not served yet (H-L57-1)")
-            integrityRow("Undeclared objects", "—", note: "not served yet (H-L57-1)")
+            if ShellFlags.showUnwired {
+                integrityRow("Mission generation", "—", note: "not served yet (H-L57-1)")
+                integrityRow("Index custody", "—", note: "not served yet (H-L57-1)")
+                integrityRow("Lineage census", "—", note: "not served yet (H-L57-1)")
+                integrityRow("Undeclared objects", "—", note: "not served yet (H-L57-1)")
+            }
         }
         .background(Theme.panel)
         .cornerRadius(8)
@@ -89,8 +98,10 @@ struct SystemView: View {
                 Text("ROLE").frame(width: 110, alignment: .leading)
                 Text("MODEL").frame(maxWidth: .infinity, alignment: .leading)
                 Text("ORIGIN").frame(width: 90, alignment: .leading)
-                Text("LINEAGE").frame(width: 90, alignment: .leading)
-                Text("DIGEST").frame(width: 90, alignment: .leading)
+                if ShellFlags.showUnwired {
+                    Text("LINEAGE").frame(width: 90, alignment: .leading)
+                    Text("DIGEST").frame(width: 90, alignment: .leading)
+                }
             }
             .font(Theme.sans(10, weight: .semibold)).foregroundColor(Theme.dim)
             .padding(.vertical, 6).padding(.horizontal, 8)
@@ -106,8 +117,10 @@ struct SystemView: View {
                         Text(row.name).font(Theme.mono(12)).foregroundColor(Theme.text)
                             .frame(maxWidth: .infinity, alignment: .leading).lineLimit(1)
                         Text(row.origin).frame(width: 90, alignment: .leading)
-                        Text("—").frame(width: 90, alignment: .leading)
-                        Text("—").frame(width: 90, alignment: .leading)
+                        if ShellFlags.showUnwired {
+                            Text("—").frame(width: 90, alignment: .leading)
+                            Text("—").frame(width: 90, alignment: .leading)
+                        }
                     }
                     .font(Theme.sans(12)).foregroundColor(Theme.muted)
                     .padding(.vertical, 6).padding(.horizontal, 8)
@@ -134,7 +147,7 @@ final class RecordCheckpointModel: ObservableObject {
                 note = "appliance unreachable"; return
             }
             guard let rows = try? await ApplianceAPI.record(on: run) else {
-                summary = "—"; note = "not served (older appliance, or no record yet)"; return
+                summary = "unavailable"; note = "the record could not be read"; return
             }
             guard let last = rows.last else {
                 summary = "0 entries"; note = "record is empty"; return

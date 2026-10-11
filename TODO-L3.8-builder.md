@@ -240,3 +240,17 @@ is built, tested structurally (temporary probes in `services/agent` and `api/gro
 this round, same discipline as the reviewer's own X10 probes — `git status` is clean of them), and does
 not need rework once D-29 resolves one of its three ways; only the fixture's own certifiability is
 blocked.
+
+## Post-D-29 check-in, post-`REVIEW-r251` (`652a39b43`) — still no builder work
+
+D-29 ruled (`d75fc9efb`): harness activates the real entailer. `REVIEW-r250` implemented that, found a
+new claim-set contradiction (`24L38-P4`), filed it without writing mutants. `REVIEW-r251` resolved
+`24L38-P4` (stale attribution, not stale numbers; root cause routed to new finding `24GROUND-P41`),
+corrected `CONTRACT.md` §2a and the test fixture's `l38ComposeMeasuredTexts`/`wantRefused`, and authored
+mutants for X10(a)-(c)/(e)-(j) (X10d recorded unreachable). Re-ran the full gate this round
+(`CGO_ENABLED=1 go test -tags gate -count=1 ./gates/L3.8/...`): **ok, 144s** — confirms r251's own
+"19/19 pass" with zero code change in `services/agent`/`cmd/scd` since `a5477ad3b`. The mutant RED-check
+and acceptance (`ops/conductor/ADDENDUM.md` §4 step 3) is reviewer work and has not run yet. Checked the
+whole reordered pin (`24LIB-P1`, `R3-4`, `24WALR-P3`, `R3-5`, `24ROSTER-P1`, `24GROUND-P41`, `24L38-P3`)
+— every row is OPEN · REVIEWER lane, gate-first, and none is gated yet. Nothing in this lane to build.
+Full account: `REPORT-post-r251-builder-no-work.md`.

@@ -49,6 +49,28 @@ operator's, `D-7`.)
 
 ## 4. Work selection — severity first, threads don't outrank findings (reviewer)
 
+**PIN CONTINUED (2026-10-11 evening — made under the operator's standing directive "make your best call,
+record it and move on"; this wording was written by the operator's session hand and NOT read by him first —
+his to overrule): L3.8 is NOT done. `24L38-P1` — the form accepted at `348e2b2f1` has no prose in it — is
+worked FIRST, ahead of everything in the pin below except a HIGH that blocks it.** In order:
+
+1. **Reviewer amends `gates/L3.8/CONTRACT.md` for X10** (`docs/design/L3.8-explainer.md`, added this date)
+   and authors its gates and mutants — X10 (a)–(e), including the summary-length gate that makes the
+   behaviour accepted at `348e2b2f1` RED. X1–X9 stay as accepted; nothing is relaxed.
+2. **Builder builds the compose-then-verify step to green; the mutant pass accepts.** Composition happens
+   AFTER grounding, from measured claims only: the grounding pipeline, the entailer and the champion
+   drafting prompt are NOT changed to get there. If it cannot be done without touching them, that is a
+   `DECISIONS-PENDING` entry, never a silent change.
+3. **`R3-5` server half** next, as the pin below already orders — the compose stage lengthens the silent
+   stretch, so it matters more.
+4. **NOT the loop's this cycle: the shell's rendering of `summary`/`body`.** The operator's session hand
+   does it on a release branch against the frozen wire shape (CONTRACT §1), as it did `R3-7`, so two hands
+   do not edit the same files. The loop does not touch `superConductor/AskView.swift` or
+   `superConductor/Answer.swift` until that work is on main.
+
+The pin below is otherwise unchanged and in force (X4's prerequisites `24WALR-P3`, `R3-4`, `24LIB-P1`
+alongside; nothing here grants a deploy).
+
 **PIN RE-SET (operator word, 2026-10-11): `L3.8` — the Explainer — is worked FIRST, ahead of ALL open
 findings and ahead of the remaining L5.7 shell work.** Operator LIVE read on the build at `b7dd019df`: "I
 wanted natural language replies with a summary of the information and citations. Right now, the answers

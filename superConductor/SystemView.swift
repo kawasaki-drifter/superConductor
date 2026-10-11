@@ -20,9 +20,11 @@ struct SystemView: View {
             Text("System").font(Theme.sans(18, weight: .semibold)).foregroundColor(Theme.text)
 
             HStack(spacing: 12) {
+                if let p = appliance.posture {
+                    card("Custody", value: p.custody, note: "as the appliance attests it")
+                    card("Network", value: p.network, note: "as the appliance attests it")
+                }
                 if ShellFlags.showUnwired {
-                    card("Custody", value: "—", note: "not served yet (H-L57-1)")
-                    card("Network", value: "—", note: "not served yet (H-L57-1)")
                     card("Tripwire", value: "—", note: "no live route on the wire")   // 24SELF-P3: undefined
                 }
                 card("Build", value: appliance.reachable ? "reachable" : "unreachable",

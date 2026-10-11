@@ -33,6 +33,20 @@ struct RosterRow: Decodable, Identifiable {
     let resident: Bool
 }
 
+// GET /v1/posture (docs/07 §3 rev 2, H-L57-1): three strings the appliance attests about itself. A value
+// it cannot establish is the literal "unknown" — the shell shows that word, never a guess. An older server
+// has no such route; the shell then draws nothing for these (R3-7: what is not wired is not drawn).
+struct Posture: Decodable, Equatable {
+    let custody: String
+    let network: String
+    let missionID: String
+
+    enum CodingKeys: String, CodingKey {
+        case custody, network
+        case missionID = "mission_id"
+    }
+}
+
 // /v1/library row — CHUNK-level (`libraryRow`): id/doc_id/provenance/text/store/parent_text. `category`,
 // `ingested` date and `attestation` are H-L57-1 holes — absent from the wire. P7 wants a DOCUMENT table;
 // LibraryView groups these chunk rows by `docID` client-side (aggregation, not a wire change) to get
@@ -138,6 +152,10 @@ enum ApplianceAPI {
         try await get("/v1/status", on: run, as: ApplianceStatus.self)
     }
 
+    static func posture(on run: RunHandle) async throws -> Posture {
+        try await get("/v1/posture", on: run, as: Posture.self)
+    }
+
     static func roster(on run: RunHandle) async throws -> [RosterRow] {
         try await get("/v1/roster", on: run, as: [RosterRow].self)
     }
@@ -226,6 +244,9 @@ final class ApplianceState: ObservableObject {
     @Published var status: ApplianceStatus?
     @Published var roster: [RosterRow] = []
     @Published var reachable = false
+    // nil until the appliance serves /v1/posture; nil again the moment it stops answering (never a stale
+    // last-good posture shown as current — P2's rule).
+    @Published var posture: Posture?
     private var pollTask: Task<Void, Never>?
 
     func start() {
@@ -246,7 +267,27 @@ final class ApplianceState: ObservableObject {
         async let r = try? ApplianceAPI.roster(on: run)
         let (gotStatus, gotRoster) = await (s, r)
         status = gotStatus
+        await refreshPosture(on: run)
         if let gotRoster { roster = gotRoster }
         reachable = gotStatus != nil
+    }
+
+    // A server without /v1/posture answers 404. Asking it again every three seconds would only fill its
+    // log, so a 404 is remembered for that serving address and the route is not asked again until the
+    // appliance restarts (a new address). Any other failure clears the posture and is retried.
+    private var postureAbsentAt: String?
+
+    private func refreshPosture(on run: RunHandle) async {
+        let address = run.base.absoluteString
+        if postureAbsentAt == address { return }
+        do {
+            let got = try await ApplianceAPI.posture(on: run)
+            if posture != got { posture = got }
+        } catch WireError.http(let code, _) where code == 404 {
+            postureAbsentAt = address
+            posture = nil
+        } catch {
+            posture = nil
+        }
     }
 }

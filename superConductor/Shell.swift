@@ -86,13 +86,14 @@ struct RailView: View {
 
             Spacer()
 
-            // Not drawn until /v1/posture serves them (docs/07 rev 2) — ShellFlags.showUnwired.
-            if ShellFlags.showUnwired {
+            // Drawn when, and only when, the appliance serves /v1/posture (docs/07 rev 2, H-L57-1). The
+            // values are the appliance's own words — including the literal "unknown" — never the shell's.
+            if let p = appliance.posture {
                 Divider().overlay(Theme.line)
                 VStack(alignment: .leading, spacing: 4) {
-                    footerRow("Custody", "—")           // H-L57-1: not served yet
-                    footerRow("Network", "—")           // H-L57-1: not served yet
-                    footerRow("Mission", "—")           // H-L57-1: not served yet
+                    footerRow("Custody", p.custody)
+                    footerRow("Network", p.network)
+                    footerRow("Mission", p.missionID.count > 14 ? String(p.missionID.prefix(12)) + "…" : p.missionID)
                 }
                 .padding(12)
             }
@@ -145,7 +146,7 @@ struct StatusStripView: View {
                 .foregroundColor(appliance.reachable ? Theme.teal : Theme.dim)
                 .font(Theme.sans(11, weight: .medium))
 
-            if let generator = appliance.roster.first(where: { $0.capability == "generation" || $0.capability == "reasoning" }) {
+            if let generator = appliance.roster.first(where: { ["reason", "reasoning", "generation"].contains($0.capability) }) {
                 Text(generator.name).font(Theme.mono(11)).foregroundColor(Theme.muted)
             }
 

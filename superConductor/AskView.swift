@@ -333,7 +333,7 @@ struct AnswerView: View {
                     Text("deliberate refusal — nothing in this answer grounded")
                         .font(Theme.sans(13)).foregroundColor(Theme.amber)
                 }
-            } else if answer.refusedClaims > 0 {
+            } else if answer.refusedClaims > 0 && answer.spans.isEmpty {
                 // The badge above is the envelope's own class (P3 — never inferred here), and the appliance
                 // classes a whole answer NOT GROUNDED as soon as ONE drafted claim fails. Say in plain words
                 // what that means for what is on screen: everything shown below DID ground and is cited;
@@ -343,7 +343,10 @@ struct AnswerView: View {
                     .font(Theme.sans(11)).foregroundColor(Theme.muted)
             }
 
-            if !measuredClaims.isEmpty {
+            if !answer.spans.isEmpty {
+                // L3.8: an explainer envelope draws as summary + footnoted explanation + sources.
+                ExplainerView(summary: answer.summary, spans: answer.spans)
+            } else if !measuredClaims.isEmpty {
                 ForEach(measuredClaims) { c in
                     VStack(alignment: .leading, spacing: 3) {
                         HStack(alignment: .top, spacing: 6) {
@@ -377,7 +380,27 @@ struct ReportResultView: View {
     private var unknown: Int { report.lines.filter(\.isUnknown).count }
     private var unsourced: Int { report.lines.filter { !$0.isUnknown && $0.citations.isEmpty }.count }
 
+    // L3.8 / X7: a report that carries spans draws in the explainer form; an older one keeps its lines.
     var body: some View {
+        if report.spans.isEmpty {
+            linesBody
+        } else {
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(spacing: 8) {
+                    GroundingBadge(report.reportClass)
+                    Text("\(report.producer.model) · \(report.producer.tier) · \(report.producer.promptVersion)")
+                        .font(Theme.mono(10)).foregroundColor(Theme.dim)
+                }
+                if report.refusal {
+                    Text("nothing in this request grounded")
+                        .font(Theme.sans(13)).foregroundColor(Theme.amber)
+                }
+                ExplainerView(summary: report.summary, spans: report.spans)
+            }
+        }
+    }
+
+    private var linesBody: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 8) {
                 GroundingBadge(report.reportClass)
@@ -464,7 +487,7 @@ struct CitationRow: View {
     }
 }
 
-private struct CitationCard: View {
+struct CitationCard: View {
     let citation: Citation
     let chunk: LibraryChunkRow?
 

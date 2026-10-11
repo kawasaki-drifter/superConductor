@@ -78,12 +78,51 @@ struct Claim: Decodable, Identifiable {
     }
 }
 
+// Span — L3.8's unit of an explainer answer (gates/L3.8/CONTRACT.md §1): rendered text, whether it is
+// FACTUAL (asserts something checkable) or CONNECTIVE (glue that asserts nothing new), its state
+// (measured / unknown / unverified), and its citations in the same object shape a claim carries.
+// The predicates below are the ONLY place the shell decides how a span may be drawn (ExplainerView.swift),
+// and they err toward "factual, not measured": anything unrecognised is never promoted to prose.
+struct Span: Decodable, Identifiable {
+    let id = UUID()
+    let text: String
+    let kind: String
+    let state: String
+    let citations: [Citation]
+
+    enum CodingKeys: String, CodingKey { case text, kind, state, citations }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        text = try c.decode(String.self, forKey: .text)
+        kind = (try c.decodeIfPresent(String.self, forKey: .kind)) ?? ""
+        state = (try c.decodeIfPresent(String.self, forKey: .state)) ?? ""
+        citations = (try c.decodeIfPresent([Citation].self, forKey: .citations)) ?? []
+    }
+
+    private var isMeasured: Bool { state == "measured" }
+    private var isConnective: Bool { kind == "connective" }
+    // Drawn as prose: measured glue, or a measured statement that actually carries a source.
+    var isProse: Bool { isMeasured && (isConnective || !citations.isEmpty) }
+    // X8: a statement with an attempted source the appliance could not confirm. Shown apart, never prose.
+    var isUnverified: Bool { !isConnective && state == "unverified" && !citations.isEmpty }
+    // X1 forbids this on the wire; if it arrives it is flagged, not drawn.
+    var isBareMeasured: Bool { isMeasured && !isConnective && citations.isEmpty }
+    // Everything else is a gap: counted and declared, its words not shown.
+    var isGap: Bool { !isProse && !isUnverified && !isBareMeasured }
+}
+
 struct Answer: Decodable {
     let kind: String
     let answerClass: ProvenanceClass
     let producer: Producer
     let claims: [Claim]?
     let body: String?
+    // L3.8: `summary` and the explainer `body` are arrays of spans. The wire key `body` is a plain string
+    // on older envelopes and an array on explainer ones, so it decodes into `spans` when it is an array
+    // and into `body` otherwise — an explainer answer must never fail to decode because of that key.
+    let summary: [Span]
+    let spans: [Span]
     // refusedClaims / refusal — Phase B / B3's partiality declaration + deliberate refusal notice
     // (ops/CAMPAIGN-2026-09-10.md). refusal is true iff EVERY claim is class=ungrounded: an operator-
     // facing signal that this answer is a deliberate refusal, not silence (closes the andrew-bolton
@@ -92,7 +131,7 @@ struct Answer: Decodable {
     let refusal: Bool
 
     enum CodingKeys: String, CodingKey {
-        case kind, producer, claims, body
+        case kind, producer, claims, body, summary
         case answerClass = "class"
         case refusedClaims = "refused_claims"
         case refusal
@@ -104,7 +143,14 @@ struct Answer: Decodable {
         answerClass = try c.decode(ProvenanceClass.self, forKey: .answerClass)
         producer = try c.decode(Producer.self, forKey: .producer)
         claims = try c.decodeIfPresent([Claim].self, forKey: .claims)
-        body = try c.decodeIfPresent(String.self, forKey: .body)
+        summary = (try? c.decodeIfPresent([Span].self, forKey: .summary)) ?? []
+        if let arr = try? c.decodeIfPresent([Span].self, forKey: .body) {
+            spans = arr
+            body = nil
+        } else {
+            spans = []
+            body = try? c.decodeIfPresent(String.self, forKey: .body)
+        }
         refusedClaims = try c.decodeIfPresent(Int.self, forKey: .refusedClaims) ?? 0
         refusal = try c.decodeIfPresent(Bool.self, forKey: .refusal) ?? false
     }

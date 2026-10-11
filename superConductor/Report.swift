@@ -30,11 +30,27 @@ struct Report: Decodable {
     let lines: [ReportLine]
     let refusedClaims: Int
     let refusal: Bool
+    // L3.8 / X7: the report inherits the explainer form — same spans as Answer (wire keys summary, body).
+    let summary: [Span]
+    let spans: [Span]
 
     enum CodingKeys: String, CodingKey {
-        case kind, producer, lines
+        case kind, producer, lines, summary
+        case spans = "body"
         case reportClass = "class"
         case refusedClaims = "refused_claims"
         case refusal
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        kind = try c.decode(String.self, forKey: .kind)
+        reportClass = try c.decode(ProvenanceClass.self, forKey: .reportClass)
+        producer = try c.decode(Producer.self, forKey: .producer)
+        lines = try c.decode([ReportLine].self, forKey: .lines)
+        refusedClaims = try c.decode(Int.self, forKey: .refusedClaims)
+        refusal = try c.decode(Bool.self, forKey: .refusal)
+        summary = (try? c.decodeIfPresent([Span].self, forKey: .summary)) ?? []
+        spans = (try? c.decodeIfPresent([Span].self, forKey: .spans)) ?? []
     }
 }

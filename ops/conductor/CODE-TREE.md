@@ -1,0 +1,59 @@
+# The `surface/code` tree — what it is, how to watch it, how to stop it, how it comes home
+
+Filed 2026-10-11 by the operator's hand, at his word: "I want to add a code surface to my superConductor
+app. Can you create a fork (or similar) of the repo to build the new surface in parallel to the dev work
+taking place? … I want this to run unattended."
+
+## What exists
+
+| | |
+|---|---|
+| Worktree | `/Users/dave/code/ai-root/superConductor-code` |
+| Branch | `surface/code`, cut from `main` at `ce5a91aab` (first cut at `aaf39b5d6`, moved up before the first commit so the tree starts with the accepted L3.8 wire) |
+| Why a worktree and not a GitHub fork | same practice as `-l5` and `-release`; nothing leaves the box; one object store, so the merge is local |
+| Builds | L3.9 CODE (the workspace agent) → L5.8 Code surface → `Q-CODE-EVAL` (the code-model bake-off). Spec: `docs/design/L3.9-L5.8-code-surface.md` |
+| Driver | its own conductor: tmux session `conductor-code`, its own lock (`ops/conductor/.driver.lock`), its own logs and digest, the same lanes and the same rails |
+| Scope rules for the lanes | `ops/conductor/ADDENDUM.md` §0 |
+
+## Your read
+
+1. `ops/conductor/DIGEST-<date>.md` in THIS tree — arcs, roles, exits, commits.
+2. `ops/conductor/AWAITING-OPERATOR.md`, the `surface/code` heading at the foot — `D-C1` to `D-C4`.
+3. `REVIEW-CODE-r<n>.md` / `REPORT-CODE-b<n>.md` at the tree root.
+
+## Stop
+
+`touch /Users/dave/code/ai-root/superConductor-code/ops/conductor/STOP` halts this tree before its next arc
+and does not touch the main tree's loop. The wrapper also stops itself on a batch with no commits, on two
+consecutive failed arcs, and at its batch bound.
+
+## What the two loops share, and what to watch
+
+- **Claude usage.** Two loops draw on one allowance. If a limit is hit, sessions in BOTH trees fail, and two
+  consecutive failed arcs halt a driver. If the main loop matters more on a given day, STOP this tree.
+- **Ollama and the GPU.** A LIVE gate in either tree slows the other. This tree's lanes are told to run LIVE
+  model gates once, at acceptance, never in a sweep (`ADDENDUM.md` §0).
+- **Deploy windows.** This tree builds with its own derived-data path, so the deploy recipe's search of
+  `~/Library/Developer/Xcode/DerivedData` cannot find its app. A build made here by hand WITHOUT
+  `-derivedDataPath "$PWD/build/dd"` would break that, so do not.
+- **Ledgers.** Both trees append to `OPEN-FINDINGS.md`, the decisions files and `AWAITING-OPERATOR.md`. This
+  tree's entries are namespaced (`D-C<n>`, `24CODE-P<n>`, `*-CODE-*` reports) so the merge is a
+  concatenation, not a renumbering.
+
+## Coming home (reserved: your word)
+
+Merge `surface/code` into `main` with the main loop stopped. Take `main`'s `BUILD-QUEUE.md` and
+`ADDENDUM.md` (this tree's edits to both are branch-local scaffolding), concatenate the ledgers, and
+re-apply the `docs/00` §2/§5/§6, `docs/02` and `docs/07` rev 3 additions as your own rows. Then a deploy
+window, then your LIVE read of S1 to S8.
+
+## Model record
+
+| Model | Role in this tree | Resident artefact |
+|---|---|---|
+| `gpt-oss:20b` | the served `code` model (operator word, 2026-10-11) | ollama id `17052f91a42e`, unchanged, not re-pulled. The library tag was re-pointed on or about 2026-10-10: do NOT re-pull it. |
+| `gemma4:26b` | `Q-CODE-EVAL` entrant, diagnostic | ollama id `08ae7ec1744b`, as admitted 2026-09-22 for offline use |
+| `gemma4:31b-it-qat` | `Q-CODE-EVAL` entrant, diagnostic; first challenger | pulled 2026-10-11 21:19 BST at the operator's word on the review. ollama id `e0812a55773b` (full digest `sha256:e0812a55773bfeac846b2d605b4d93638b8dfa7119d9587f3d91475afc78185e`, matching the library page read the same evening); weights layer sha256 `0374ce7b0124db9ba96fc649e835c531223ee224a497ce88a374baaea10932ec` (17,650,999,456 bytes, Q4_0); local manifest file sha256 `0f8f81209e21de82f1843ae968c826d29a0656f460d3277be4cf3ada9bbf4776`; licence as shipped in the artefact: Apache License 2.0. Ollama 0.40.3. Whether this build is Google's own QAT file is NOT verified. Remove with `ollama rm gemma4:31b-it-qat`. |
+
+Not pulled: `granite4.2:30b` (`D-C1`). Not rostered, not in any loadout, not in the MBOM: anything.
+Evidence for all of it: `docs/reviews/2026-10-11-code-model-lineage-review.md`.

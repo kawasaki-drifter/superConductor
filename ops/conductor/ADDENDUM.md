@@ -3,6 +3,48 @@
 *You are running under the standing build-autonomy delegation (docs/00 §6, 2026-09-19, operator-decided).
 Your role prompt stands unchanged; this addendum adds the decision protocol it used to lack.*
 
+## 0. THIS TREE IS `surface/code` — read this before anything else (operator word, 2026-10-11)
+
+You are in the worktree `/Users/dave/code/ai-root/superConductor-code`, on branch `surface/code`. It exists
+to build ONE thing in parallel with the main tree: the CODE verb (L3.9) and the Code surface (L5.8),
+`docs/design/L3.9-L5.8-code-surface.md`. The main tree (`../superConductor`, branch `main`) is building L3.8
+at the same time under its own conductor. The two trees share one git object store and one machine.
+
+- **The branch is correct.** `git symbolic-ref --short HEAD` prints `surface/code` here; where a role
+  prompt says "must be: main", read "must be: surface/code". Never check out or switch to another branch;
+  never merge, rebase, cherry-pick or pull from `main`; never push. Integration is the operator's word
+  (reserved set, §2).
+- **The queue in this tree is exactly `Q-L3.9` → `Q-L5.8` → `Q-CODE-EVAL`** (`BUILD-QUEUE.md`, TREE SCOPE).
+  Every other queued unit, every existing `OPEN-FINDINGS.md` row, and L3.8 with its half-built
+  `gates/L3.8/` belong to the main tree. Do not gate, build, prove, fix or "finish" any of them here, even
+  if red, even if HIGH. If this tree's queue is blocked or empty, write the one-line report and stop; do
+  not go looking for main-tree work. The prover falsifies L3.9 / L5.8 work only; the auditor audits the
+  commits on `surface/code` since the branch point `ce5a91aab` only.
+- **Reports from before this tree existed are history.** When a prompt says "the newest report", it means
+  the newest one named per the next bullet. If there is none, this tree is at its beginning: the reviewer
+  starts `gates/L3.9/` from the spec.
+- **Names, so the eventual merge is mechanical.** Reports: `REVIEW-CODE-r<n>.md`, `REPORT-CODE-b<n>.md`,
+  `AUDIT-FINDINGS-<date>-CODE-<unit>.md`, `AUDIT-CONFORM-<date>-CODE.md`, `TODO-L3.9.md`, `TODO-L5.8.md`,
+  numbered from 1. Decisions: `### D-C<n>` (D-C1, D-C2, …), never the main series' next number. New
+  finding ids: `24CODE-P<n>`. Gates: `gates/L3.9/` and `gates/L5.8/`, plus the two amendments the queue
+  entry names. In the shared ledgers (`OPEN-FINDINGS.md`, `DECISIONS-PENDING.md`, `DECISIONS-LOG.md`,
+  `AWAITING-OPERATOR.md`) only APPEND this tree's own entries; never edit, re-order or re-status a
+  main-tree entry.
+- **Additive code.** New files and packages wherever possible (`services/codeagent/`, `cmd/scd/code*.go`,
+  `superConductor/Code*.swift`). Touch a shared file (`cmd/scd/main.go` wiring, `Shell.swift`'s rail,
+  `api/wire`, the Xcode project) by the smallest possible hunk. Do not refactor, rename or reformat
+  anything the main tree also edits.
+- **One machine, two loops.** The main tree's live gates use the same Ollama and the same GPU. Run
+  deterministic gates freely. Run a LIVE model gate only when a unit's acceptance needs it, once, never in
+  a sweep or a retry loop. Never touch `/Applications/superConductor.app`, `~/.superconductor`, the running
+  appliance or its launchd agents. Every `xcodebuild` passes `-derivedDataPath "$PWD/build/dd"`, so this
+  tree's app can never be the one a deploy window finds.
+- **The code model is `gpt-oss:20b`** (resident; operator word 2026-10-11) for this tree's LIVE gates and
+  dev loadout. Any other code model is the operator's pull, licence sighting and MBOM word. The evidence is
+  `docs/reviews/2026-10-11-code-model-lineage-review.md`; a lane that wants a challenger files a `D-C` item
+  and continues on gpt-oss:20b. `gemma4:31b-it-qat` is resident for `Q-CODE-EVAL` ONLY (operator word on the
+  review, same day): a bake-off entrant, never a served model, never a LIVE gate's model.
+
 ## 1. Decisions — you never stall on one, and you never rule on your own
 
 When you hit what your prompt calls a hole, an operator question, or an unratified choice that blocks
@@ -48,6 +90,12 @@ operator's, `D-7`.)
   drift starts.
 
 ## 4. Work selection — severity first, threads don't outrank findings (reviewer)
+
+**IN THE `surface/code` TREE THE PINS IN THIS SECTION DO NOT APPLY (operator word, 2026-10-11).** The pin
+here is §0's: `Q-L3.9` → `Q-L5.8` → `Q-CODE-EVAL`, in the order `docs/design/L3.9-L5.8-code-surface.md`
+gives under "Units and order in this tree". The L3.8 pin and the suspended shell pin below are the MAIN
+tree's, kept only so this file merges cleanly. The severity rule at the end of this section selects among
+this tree's own work and nothing else.
 
 **PIN CONTINUED (2026-10-11 evening — made under the operator's standing directive "make your best call,
 record it and move on"; this wording was written by the operator's session hand and NOT read by him first —

@@ -146,6 +146,47 @@ against the real symbol.
   reviewer-authored gate** (execution isolation, no-network, result-not-code, resource bounds) — in
   scope, tracked alongside the wiring work, not deferred.
 
+### Code (L3.9 / L5.8) — the workspace agent. **Added rev 3, 2026-10-11, on the `surface/code` branch.**
+
+Spec and gate properties: `docs/design/L3.9-L5.8-code-surface.md` (C1–C13, S1–S8). Every route requires the
+per-run token. Nothing below is built or gated yet: the reviewer gates each shape first, against the real
+binary, and the builder wires to green.
+
+| Route | Does | Response |
+|---|---|---|
+| `GET /v1/code` | what the Code surface may draw (S1) | `{serving, model, workspace, session}` — `serving` is false when no verified `code` model is served; `workspace` is `null` or `{root, files, checks[]}`, where `checks` is the closed `check_id` set this workspace supports; `session` is `null` or the open session id. |
+| `POST /v1/code/workspace` | register the operator's folder (C1) and mirror it (C2). Request `{path}` | `200 {root, files, checks[]}`. A refused path (inside appliance state, not a directory, over the mirror cap) is a legible `422` with the reason in plain words. Registering a new folder closes any open session. |
+| `POST /v1/code/task` | one turn of the agent (C4, C5, C10, C11, C13). Request `{task, session?}` | `text/event-stream`: `stage` events (`planning`·`reading`·`editing`·`checking`·`result`) and `tool` events (`{tool, path, outcome}`), then exactly one terminal `result` carrying the **Code envelope**, or one terminal `error`. **No `token` events.** A model that fails verification is a non-200 before the stream opens. |
+| `POST /v1/code/check` | an operator-started check (C7). Request `{session, check_id, target?}` | a computed envelope: `{id, time, kind: "computation", class: "computed", producer, check_id, outcome, body}`; `outcome` ∈ `passed`·`failed`·`limit`. |
+| `GET /v1/code/file` | the file pane. Query `session`, `path`, `side` = `workspace`\|`mirror`, optional `from` / `count` lines | `{path, side, digest, from, lines[]}`; root-confined (C1); paged, never the whole of a large file. |
+| `POST /v1/code/apply` | the operator's act (C6). Request `{session, change_set, files[]}` | `{apply_id, applied[], refused[]}`, each refusal `{path, reason}` with `reason` ∈ `stale`·`outside-root`·`not-in-change-set`. Recorded before it answers (C9). |
+| `POST /v1/code/revert` | undo an apply while the session is open (C6). Request `{apply_id}` | the same shape as apply. |
+| `POST /v1/code/close` | end the session and remove its mirror (C13). Request `{session}` | `204`. |
+
+**The Code envelope** (the terminal `result` of `/v1/code/task`):
+
+```
+{ "id", "time", "kind": "code", "class": "inferred",
+  "producer": { "model", "tier", "prompt_version" },
+  "session", "body",
+  "refs":       [ { "path", "line_start", "line_end", "digest" } ],
+  "change_set": null | { "id", "files": [ { "path", "op", "base_digest", "new_digest", "diff" } ] },
+  "checks":     [ { "check_id", "outcome", "class": "computed", "body" } ],
+  "finished": true | false, "reason" }
+```
+
+- `kind` gains `code`; the closed `class` set (§4) is unchanged, and a Code envelope is **never
+  `measured`**. It carries no `claims`, no `citations` and no `citation_stores`: `refs` are locators into
+  the workspace and never resolve through `/v1/library`.
+- `op` ∈ `create`·`modify`·`delete`. `change_set.id` is derived from the files' digests and diffs, so the
+  id the operator approves names exactly the bytes that are written.
+- `finished: false` with a plain `reason` is the honest result of a loop that hit a bound (C11): a result,
+  never an `error` event and never an empty body.
+- **§5's conformance gate gains one step:** boot the real binary, register a fixture workspace, run a task
+  with the gate's scripted model, and assert the terminal envelope's `kind` and `class`, the absence of
+  `token` events and of any citation field, a stale apply refused with the folder untouched, and a fresh
+  apply writing exactly the diffed bytes.
+
 ### Provision (POST) — L5.5, online-only. **DECIDED — full substance in scope.**
 
 `POST /v1/provision/ingest`, `POST /v1/provision/refresh`, `POST /v1/provision/dark`. These **mutate**,
@@ -268,6 +309,12 @@ builder builds each — the method's order is unchanged.
 
 ## 8. Change log
 
+- *(rev 3 — 2026-10-11, operator word, on the `surface/code` branch)* Adds the **Code** routes
+  (`/v1/code`, `/v1/code/workspace`, `/v1/code/task`, `/v1/code/check`, `/v1/code/file`, `/v1/code/apply`,
+  `/v1/code/revert`, `/v1/code/close`) and the Code envelope (`kind: "code"`, class `inferred`, never
+  `measured`, no citation fields) for L3.9 / L5.8 (`docs/00` §6, `docs/02`). The shapes are the filing's and
+  are reopenable; nothing is built or gated — reviewer first, real binary, as ever. Ratified for the
+  `surface/code` tree; it reaches `main` only by merge at the operator's word.
 - *(rev 2 — 2026-10-11, operator word; choices made in the attended session at the operator's delegation
   and reopenable at his word)* Applies the two staged amendments, both AMENDED on application.
   **(a) `prepared-diffs/D-15-docs07-l57-minimal-fields.md` (H-L57-1):** `/v1/roster` gains `digest`/

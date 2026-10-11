@@ -65,6 +65,11 @@ type verbEngine struct {
 	// version is what AssembleAnswer/AssembleReport stamp into producer.prompt_version (docs/07 §4).
 	askPrompt    prompts.Prompt
 	reportPrompt prompts.Prompt
+	// composePrompt is L3.8's X10 MECHANISM system prompt (docs/design/L3.8-composer-prompt.md,
+	// `24L38-P2`) — the ONE further generator call's instructions. Never stamped into
+	// producer.prompt_version: composition is a rendering pass over an already-recorded envelope
+	// (explain.go's own doc), not a second drafting turn with its own provenance row.
+	composePrompt prompts.Prompt
 	// now/newID stamp each envelope's identity. Injected so the pipeline holds no clock/rng of its own.
 	now   func() time.Time
 	newID func() string
@@ -642,8 +647,11 @@ func (e *verbEngine) streamAnswer(w http.ResponseWriter, r *http.Request, questi
 	// existing claims[]/refused_claims/refusal above. Built from the SAME emitted claims (ans.Claims)
 	// and the ORIGINAL drafted texts (proposed, 1:1 by index — see explain.go's own doc), never a
 	// second grounding pass. infoByID is the SAME ask-time, scale-independent per-citation resolution
-	// toWireClaims already uses (X4, CONTRACT.md §0).
-	explanation := agent.AssembleExplanation(explainProposedTexts(proposed), ans.Claims, back)
+	// toWireClaims already uses (X4, CONTRACT.md §0). The compose call (X10 MECHANISM, `24L38-P2`) reuses
+	// the SAME bound, artefact-verified model this answer's draft already ran on — no second router
+	// resolution, no second §2.3 verification.
+	explanation := agent.AssembleExplanation(explainProposedTexts(proposed), ans.Claims, back,
+		question, e.composeFunc(ctx, model))
 
 	sw.event("result", wireAnswer{
 		Kind:          string(ans.Envelope.Kind),
@@ -760,7 +768,8 @@ func (e *verbEngine) streamReport(w http.ResponseWriter, r *http.Request, reques
 	// L3.8/X7 (gates/L3.8/CONTRACT.md §2): the report verb INHERITS the explainer form — the SAME
 	// AssembleExplanation call streamAnswer uses, over rep.Lines/proposed instead of ans.Claims/proposed.
 	// Not a second, looser classifier (X7's own named mutant risk): one function, one home.
-	explanation := agent.AssembleExplanation(explainProposedTexts(proposed), rep.Lines, back)
+	explanation := agent.AssembleExplanation(explainProposedTexts(proposed), rep.Lines, back,
+		request, e.composeFunc(ctx, model))
 
 	sw.event("result", wireReport{
 		Kind:          string(rep.Envelope.Kind),
@@ -970,6 +979,27 @@ func draftOrRefuseEmptyDraft(attempt draftAttempt) (claims []proposedClaim, refu
 	}
 	// Two consecutive zero-claim drafts: refusal semantics, never silent.
 	return []proposedClaim{{Text: emptyDraftRefusalText}}, true, nil
+}
+
+// composeFunc binds X10 MECHANISM's one further generator call (docs/design/L3.8-explainer.md,
+// `24L38-P2`) to this engine's own composePrompt and the model/ctx this ask/report round already bound —
+// never a second router resolution, never a second §2.3 artefact verification. A direct `model.Turn`
+// call, not `(*verbEngine).run`'s agent.NewLoop: the composer never needs tool dispatch (it is handed
+// text and asked to return text), and agent.Model is the one interface both the scripted canary
+// (cmd/scd/verbs_gate.go) and the live Ollama provider (services/inference) already implement, so
+// nothing new has to be wired for either build.
+func (e *verbEngine) composeFunc(ctx context.Context, model agent.Model) agent.ComposeFunc {
+	return func(question string, statements []agent.ComposeStatement) (string, error) {
+		msgs := agent.BuildComposeMessages(e.composePrompt.Text, question, statements)
+		step, err := model.Turn(ctx, msgs)
+		if err != nil {
+			return "", err
+		}
+		if step.Final == "" {
+			return "", fmt.Errorf("compose: model returned no final text")
+		}
+		return step.Final, nil
+	}
 }
 
 // explainProposedTexts adapts the model's proposed claims to agent.AssembleExplanation's minimal input

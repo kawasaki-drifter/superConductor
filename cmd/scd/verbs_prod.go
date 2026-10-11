@@ -140,6 +140,10 @@ func (s *server) wireVerbs() {
 	if err != nil {
 		log.Fatalf("scd: LIVE verbs: %v", err)
 	}
+	compose, err := prompts.Get("compose")
+	if err != nil {
+		log.Fatalf("scd: LIVE verbs: %v", err)
+	}
 
 	// The content-refusal/output-redaction layer (docs/01 §6, 24REDACT-P1): llama-guard3:1b via Ollama,
 	// screening the assembled answer before the terminal envelope. Same endpoint as the reasoning provider.
@@ -157,18 +161,19 @@ func (s *server) wireVerbs() {
 	})
 
 	s.verbs = &verbEngine{
-		corpus:       s.provisionedCorpus(),
-		retrieve:     s.queryAwareRetrieve, // 24RET-P1: dense+BM25→RRF→trim over the real store, per query
-		provider:     provider,
-		rtr:          rtr,
-		class:        "unclassified",
-		askPrompt:    ask,
-		reportPrompt: report,
-		now:          time.Now,
-		newID:        genID,
-		guard:        contentGuard,
-		path:         guard.PathOperatorFacing, // Ask/Report are operator-facing (docs/01 §6)
-		opAccess:     s.opAccessEngaged,
+		corpus:        s.provisionedCorpus(),
+		retrieve:      s.queryAwareRetrieve, // 24RET-P1: dense+BM25→RRF→trim over the real store, per query
+		provider:      provider,
+		rtr:           rtr,
+		class:         "unclassified",
+		askPrompt:     ask,
+		reportPrompt:  report,
+		composePrompt: compose,
+		now:           time.Now,
+		newID:         genID,
+		guard:         contentGuard,
+		path:          guard.PathOperatorFacing, // Ask/Report are operator-facing (docs/01 §6)
+		opAccess:      s.opAccessEngaged,
 	}
 }
 

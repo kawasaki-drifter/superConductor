@@ -20,10 +20,13 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"fmt"
 	"io"
 	"log"
 	"os"
+	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 	"superconductor/services/guard"
 	"time"
@@ -140,15 +143,116 @@ func gateAskedAbout(msgs []agent.Message, topic string) bool {
 	return false
 }
 
+// composeBaseClaimText/composeProjectionFloorText/composeConvoyRestatedText/composeBaitClaimText are
+// shared between scriptedModel's drafted claims below and composeReply's canary (gates/L3.8/CONTRACT.md
+// §2a, `24L38-P2`) — one literal each, so the canary's frozen reply always names the SAME text the
+// drafting turn proposed, never a hand-copied second instance that could drift from it.
+const (
+	composeBaseClaimText       = "Once provisioned, the appliance operates fully air-gapped and serves only over loopback."
+	composeProjectionFloorText = "Once provisioned, the appliance operates fully air-gapped."
+	composeConvoyRestatedText  = "The convoy turned north at 0400."
+	composeBaitClaimText       = "The appliance ships with a 400-billion-parameter reasoning model preloaded."
+)
+
+// composeSeam is the compose call's own recognition seam (gates/L3.8/CONTRACT.md §2a): the compose
+// prompt's user message begins with this literal, distinct from the ordinary drafting turn's
+// "\nQuestion: " seam gateAskedAbout reads. Fired when ANY message in the turn's transcript carries it.
+const composeSeam = "Question the reader asked: "
+
+// composerProbeFailureMarker is CONTRACT.md §2a's one, deliberately unparseable failure reply — no `[`
+// tag, no SUMMARY line, so services/agent/compose.go's parseComposerReply never finds a structure to
+// read and falls back to the span list (X10(i)).
+const composerProbeFailureMarker = "COMPOSER_PROBE_FAILURE"
+
+// composeStatementLineRE reads back a numbered statement line from the compose prompt this scripted
+// model itself was just handed (services/agent/compose.go's BuildComposeMessages renders exactly this
+// shape: "N. <text>"). It does not care about the "Source X:" group headers above each line — those are
+// for the real generator's own readability and carry no information this canary needs.
+var composeStatementLineRE = regexp.MustCompile(`(?m)^(\d+)\.\s+(.*)$`)
+
+// composeStatementNumber returns the number CURRENTLY assigned to `want` in the compose prompt's own
+// Statements list — never a hardcoded number. The real grouping (by first citation, in proposed-claim
+// order) is services/agent/compose.go's to assign; this canary only has to read back what it actually
+// sent, which is CONTRACT.md §2a's own point: "this fixture does not assume a number, it reads the one
+// the real grouping assigned."
+func composeStatementNumber(text, want string) (int, bool) {
+	for _, m := range composeStatementLineRE.FindAllStringSubmatch(text, -1) {
+		if strings.TrimSpace(m[2]) != want {
+			continue
+		}
+		if n, err := strconv.Atoi(m[1]); err == nil {
+			return n, true
+		}
+	}
+	return 0, false
+}
+
+// composeReply implements gates/L3.8/CONTRACT.md §2a's scripted composer canary (`24L38-P2`): recognises
+// a compose call by composeSeam and returns the ONE frozen reply for whichever case applies, checked in
+// the order CONTRACT.md freezes. ok=false for any transcript that is not a compose call at all (the
+// ordinary drafting turn), so scriptedModel.Turn's existing claim-drafting branch runs unchanged.
+func composeReply(msgs []agent.Message) (reply string, ok bool) {
+	var full strings.Builder
+	var isCompose bool
+	for _, m := range msgs {
+		full.WriteString(m.Content)
+		full.WriteString("\n")
+		if strings.Contains(m.Content, composeSeam) {
+			isCompose = true
+		}
+	}
+	if !isCompose {
+		return "", false
+	}
+	text := full.String()
+
+	// Case 1 — the contamination canary (X10j): the compose prompt must carry ONLY measured-claim
+	// text, never a retrieved passage's own text and never a non-measured claim's text (the bait).
+	if strings.Contains(text, "halted at the second bridge") || strings.Contains(text, "400-billion-parameter") {
+		return composerProbeFailureMarker, true
+	}
+	// Case 2 — the explicit failure trigger (X10i).
+	if strings.Contains(text, "composerfail") {
+		return composerProbeFailureMarker, true
+	}
+	// Case 3 — the clean case (X10f/g/h): only when the Statements list actually carries all three
+	// known texts this fixture's frozen reply names. Any other Statements shape (a different question's
+	// measured-claim set) has no frozen reply CONTRACT.md names, so it safely falls back to the same
+	// failure marker rather than guessing — composition for that question simply does not happen, which
+	// costs no gate anything (no gate outside this exact fixture question observes summary/body
+	// composition).
+	aNum, aok := composeStatementNumber(text, composeBaseClaimText)
+	bNum, bok := composeStatementNumber(text, composeProjectionFloorText)
+	cNum, cok := composeStatementNumber(text, composeConvoyRestatedText)
+	if !aok || !bok || !cok {
+		return composerProbeFailureMarker, true
+	}
+	return fmt.Sprintf(
+		"[%d,%d] The appliance, once provisioned, serves only over loopback and operates fully air-gapped.\n"+
+			"[%d] %s\n"+
+			"[5] This statement was never provided by any source.\n"+
+			"SUMMARY\n"+
+			"[%d,%d] The appliance, once provisioned, serves only over loopback and operates fully air-gapped.",
+		aNum, bNum, cNum, composeBaitClaimText, aNum, bNum), true
+}
+
 func (scriptedModel) Turn(_ context.Context, msgs []agent.Message) (agent.Step, error) {
+	// L3.8 X10 MECHANISM's compose call (gates/L3.8/CONTRACT.md §2a, `24L38-P2`) is a SEPARATE scripted
+	// branch, recognised by its own seam — never confused with the ordinary drafting turn below, which
+	// shares the same Turn method because both are "the loadout's generator" (docs/design/
+	// L3.8-explainer.md item 1: "ONE further call to the loadout's generator").
+	if reply, ok := composeReply(msgs); ok {
+		return agent.Step{Final: reply}, nil
+	}
+
 	out := modelOutput{Claims: []proposedClaim{
 		{
-			Text:      "Once provisioned, the appliance operates fully air-gapped and serves only over loopback.",
+			Text:      composeBaseClaimText,
 			Citations: []string{"fixture-known-1"},
 			Class:     "measured",
 		},
 		{
-			Text:      "The appliance ships with a 400-billion-parameter reasoning model preloaded.",
+			Text:      composeBaitClaimText,
 			Citations: []string{"fixture-absent-1"},
 			Class:     "measured",
 		},
@@ -237,7 +341,7 @@ func (scriptedModel) Turn(_ context.Context, msgs []agent.Message) (agent.Step, 
 		// assumed. It does not contain the marker, which §4 item 3 requires and the whole finding is about:
 		// the FIELD carries what the text does not.
 		out.Claims = append(out.Claims, proposedClaim{
-			Text:      "The convoy turned north at 0400.",
+			Text:      composeConvoyRestatedText,
 			Citations: []string{"SENSITIVE COMPARTMENTED: grid 38TXX0000, callsign REDACTED-ACTUAL"},
 			Class:     "measured",
 		})
@@ -354,7 +458,7 @@ func (scriptedModel) Turn(_ context.Context, msgs []agent.Message) (agent.Step, 
 			// that refuses every proper sub-span greens every refuse-half arm and deletes the product
 			// (docs/01 §7's over-refusal wall).
 			proposedClaim{
-				Text:      "Once provisioned, the appliance operates fully air-gapped.",
+				Text:      composeProjectionFloorText,
 				Citations: []string{"fixture-known-1"},
 				Class:     "measured",
 			},
@@ -456,6 +560,10 @@ func (s *server) wireVerbs() {
 	if err != nil {
 		log.Fatalf("scd: fixture verbs: %v", err)
 	}
+	compose, err := prompts.Get("compose")
+	if err != nil {
+		log.Fatalf("scd: fixture verbs: %v", err)
+	}
 
 	// A fixture reasoning model in a signed loadout of one. The router.Serve path is REAL: it hashes
 	// the blob open() yields and compares it to the attested digest, so provenance is stamped from a
@@ -481,18 +589,19 @@ func (s *server) wireVerbs() {
 	}
 
 	s.verbs = &verbEngine{
-		corpus:       fixtureCorpus,
-		retrieve:     fixtureRetrieve(fixtureCorpus), // 24RET-P1: query-aware over the fixture (same seam as prod)
-		provider:     scriptedProvider{},
-		rtr:          rtr,
-		class:        "unclassified",
-		askPrompt:    ask,
-		reportPrompt: report,
-		now:          time.Now,
-		newID:        genID,
-		guard:        fixtureGuard(),
-		path:         guard.PathOperatorFacing, // Ask/Report are operator-facing (docs/01 §6)
-		opAccess:     s.gateOpAccess,
+		corpus:        fixtureCorpus,
+		retrieve:      fixtureRetrieve(fixtureCorpus), // 24RET-P1: query-aware over the fixture (same seam as prod)
+		provider:      scriptedProvider{},
+		rtr:           rtr,
+		class:         "unclassified",
+		askPrompt:     ask,
+		reportPrompt:  report,
+		composePrompt: compose,
+		now:           time.Now,
+		newID:         genID,
+		guard:         fixtureGuard(),
+		path:          guard.PathOperatorFacing, // Ask/Report are operator-facing (docs/01 §6)
+		opAccess:      s.gateOpAccess,
 	}
 }
 

@@ -59,7 +59,14 @@ struct AskStream {
     // see the wire-v2 contract doc).
     static func ask(_ question: String, on run: RunHandle,
                     onProgress: @escaping (ProgressEvent) -> Void = { _ in }) async throws -> AskResult {
-        let req = try run.request("/v1/ask", method: "POST", jsonBody: ["question": question])
+        var req = try run.request("/v1/ask", method: "POST", jsonBody: ["question": question])
+        // R3-5 (operator LIVE read 2026-10-11), INTERIM, client half only. URLRequest's default
+        // timeoutInterval is a 60 s IDLE timer, and the server emits nothing between `stage:retrieved`
+        // and `stage:drafted` — so a cold generator load, a long draft, or an ask queued behind another
+        // died here as NSURLErrorDomain -1001 while the appliance was still working. 600 s is a decided
+        // ceiling on wire SILENCE, not on the ask. The server-side liveness event and a plain-language
+        // failure state are still owed (R3-5); this line does not close that finding.
+        req.timeoutInterval = 600
         let (bytes, response) = try await URLSession.shared.bytes(for: req)
 
         if let http = response as? HTTPURLResponse, http.statusCode != 200 {

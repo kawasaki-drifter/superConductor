@@ -63,7 +63,9 @@ base-architecture choice (no bake-off candidate was a shippable winner — see
 judgement, bound by the full-lineage invariant (§3) and a recording obligation in
 `TODO-24RETR-P21-builder.md`.
 
-### D-24 — Land this round's 13 staged paths (split across reviewer/adjudicator ownership) — one command unblocks it
+### D-24 — ✓ OVERTAKEN 2026-10-11 (operator word; no action needed) — Land this round's 13 staged paths (split across reviewer/adjudicator ownership) — one command unblocks it
+**2026-10-11:** the index is clean and the round's paths landed in later commits (e.g. `gates/wrongvalue-perturb` at r225/r226), so the requested `git reset` is moot. The OPTIONAL standing allow-pattern below was NOT granted and stays un-ruled.
+
 Parked 2026-09-23 by the adjudicator (delegated): `guard-bash.sh` correctly refuses to let any one role
 commit both `ops/conductor/DECISIONS-LOG.md` (adjudicator-only, `D-19`) and the round's other staged paths
 (gates/wrongvalue-perturb, gates/eval-runner mutants, reports — none of them adjudicator-writable) in one

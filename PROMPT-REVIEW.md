@@ -111,6 +111,16 @@ specifically:
 - a **regex over source text** that checked constructors existed, not that they were registered
 - a **path rule** protecting `gates/`, defeated by a directory named `gate/`
 - a **mutant** that mutated nothing and reported success
+- a **fixture** shaped by hand, or sized like a fixture, standing in for what the live server produces —
+  *green in the gate, dead on the glass, four times* (`24COND-GATELIVE-1`: `R3-1-LIVE`'s hand-built ids;
+  `24WALR-P3` and `24LIB-P1`, correct on a one-chunk corpus and wrong past the 1,000-row cap; `24BUS-P1`,
+  a stub that never emitted what the real boss emits)
+
+**Live-shaped input, at live scale (operator word, 2026-10-11).** For any feature whose acceptance is an
+operator LIVE read, and for any read over the corpus, the gate must exercise it against input obtained
+from a real endpoint round-trip, in the shape AND at the scale the live server actually produces — a
+fixture corpus larger than any cap on the path (`knowledge.MaxLimit` included), never a hand-built row,
+envelope or response. A LIVE-accepted property gated only on synthetic fixtures is a false green.
 
 **Ask of every gate: what would a defect look like that this cannot see?** Then gate *that*.
 

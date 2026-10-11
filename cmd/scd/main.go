@@ -98,6 +98,11 @@ type server struct {
 	// BUILD-QUEUE Phase 3). Nil unprovisioned (honest 501); wireCompute (compute_prod.go / compute_gate.go)
 	// is the one place it is set. Under gate it runs a scripted script through the REAL jail.
 	compute *computeEngine
+	// codeAgent is the register-tools -> bound-agent-loop -> record -> envelope engine for the CODE verb
+	// (docs/design/L3.9-L5.8-code-surface.md, BUILD-QUEUE Q-L3.9 step 2). Nil unprovisioned (honest 501);
+	// wireCode (code_prod.go / code_gate.go) is the one place it is set. Under gate it drives a scripted
+	// 3-turn fixture model behind the REAL tool registry and jail.
+	codeAgent *codeEngine
 	// opShell is the operator-authorized privileged surface (24ZERO-P1). Nil until an operator pubkey is
 	// provided (-op-pubkey-file); when set, /v1/operator/zeroize routes a signed grant to shell.Zeroize,
 	// which fires the crypto-shred ONLY on a valid Zeroize-gate grant. Off = the endpoint answers 501.
@@ -1019,6 +1024,10 @@ func main() {
 	// Wire the compute engine. Same posture: nil unprovisioned (honest 501); under //go:build gate it
 	// injects a scripted code model behind the REAL sandbox so the pipeline streams a `computed` answer.
 	s.wireCompute()
+	// Wire the CODE verb's engine (BUILD-QUEUE Q-L3.9 step 2). Same posture: nil unprovisioned (honest
+	// 501); under //go:build gate it injects a scripted 3-turn fixture model behind the REAL tool
+	// registry and jail.
+	s.wireCode()
 
 	mux := http.NewServeMux()
 	// /v1/status is the tokenless liveness carve-out (docs/07 §2): the health dot and recovery shell
@@ -1060,6 +1069,14 @@ func main() {
 	// deferred, docs/08 §2), so it falls through to the honest 501. Under //go:build gate the fixture
 	// engine is wired and it streams a real `computed` answer over a genuinely sandboxed run.
 	mux.HandleFunc("/v1/compute", s.product(s.recordBacked(s.handleCompute)))
+	// CODE (L3.9/L5.8): behind auth, workspace/task/close run the register-tools -> bound-agent-loop ->
+	// record -> envelope pipeline when a code engine is wired (docs/design/L3.9-L5.8-code-surface.md,
+	// docs/07 "Code (L3.9/L5.8)"). In production the engine is nil unless a loadout is provisioned, so
+	// these fall through to the honest 501. /v1/code/task is recordBacked for the same reason compute is
+	// — it extends the append-only record (C9) and must not do so while the trail cannot attest.
+	mux.HandleFunc("/v1/code/workspace", s.product(s.handleCodeWorkspace))
+	mux.HandleFunc("/v1/code/task", s.product(s.recordBacked(s.handleCodeTask)))
+	mux.HandleFunc("/v1/code/close", s.product(s.handleCodeClose))
 	// /v1/provision/{ingest,refresh,dark} are WIRED (Phase 4): token-gated. ingest spawns the separate
 	// ingestion program; refresh atomically swaps the loadout; dark acknowledges end-of-provisioning.
 	mux.HandleFunc("/v1/provision/ingest", s.product(s.handleProvisionIngest))

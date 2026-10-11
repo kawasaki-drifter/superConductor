@@ -32,6 +32,12 @@ const (
 	Answer      Kind = "answer"
 	Report      Kind = "report"
 	Computation Kind = "computation"
+	// Code — the workspace agent's result (L3.9, added 2026-10-11 on the surface/code branch;
+	// gates/L3.9/CONTRACT.md §C8, docs/02-DELIVERABLES.md L3.9 change log). services/codeagent is the
+	// only producer of this Kind, and it hardcodes Class=Inferred alongside it (NewEnvelope) — this
+	// core-level amendment only widens the closed Kind set by one member; New's own refusal rule
+	// (an unknown Kind still refuses) is unchanged.
+	Code Kind = "code"
 )
 
 // Class — the provenance class. MANDATORY on every envelope.
@@ -137,7 +143,7 @@ func (e Envelope) Validate() error {
 
 func (k Kind) known() bool {
 	switch k {
-	case Question, Answer, Report, Computation:
+	case Question, Answer, Report, Computation, Code:
 		return true
 	}
 	return false

@@ -1,0 +1,114 @@
+//go:build gate
+
+package main
+
+// The //go:build gate composition of the CODE verb — the fixture code-agent injection
+// gates/code/CONTRACT.md D-2 freezes. Mirrors compute_gate.go's own posture exactly: ONLY the
+// generated plan (which tool to call, when to stop) is scripted; the tool registry, the REAL jail
+// `run_check` drives, the envelope stamping, the record and the wire are the SAME production code a
+// real build runs.
+
+import (
+	"bytes"
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"io"
+	"log"
+	"time"
+
+	"superconductor/api/prompts"
+	"superconductor/services/agent"
+	"superconductor/services/codeagent"
+	"superconductor/services/router"
+	"superconductor/services/sandbox"
+)
+
+// codeFixtureScript is the frozen 3-turn script (gates/code/CONTRACT.md D-2): edit a.py, run_check it,
+// then Final. codeScriptedModel.Turn tells which turn it is on from the growing transcript LENGTH —
+// the loop appends exactly two messages (an assistant tool-call marker + the tool's reply) per
+// completed tool turn, so the transcript holds 1/3/5 messages at the start of turns 1/2/3 — never an
+// internal counter the model would have to carry itself, which is a loop.Run contract, not a model one.
+type codeScriptedModel struct{}
+
+func (codeScriptedModel) Turn(_ context.Context, transcript []agent.Message) (agent.Step, error) {
+	switch len(transcript) {
+	case 1:
+		return agent.Step{ToolCall: &agent.ToolCall{
+			Name: "edit",
+			Args: []byte(`{"ops":[{"op":"modify","path":"a.py","data":"print('CODE_GATE_OK')\n"}]}`),
+		}}, nil
+	case 3:
+		return agent.Step{ToolCall: &agent.ToolCall{
+			Name: "run_check",
+			Args: []byte(`{"check_id":"python.run","script":"a.py"}`),
+		}}, nil
+	default:
+		return agent.Step{Final: "CODE_GATE_DONE"}, nil
+	}
+}
+
+// codeScriptedProvider binds any verified session to the scripted code model — it never re-verifies
+// the blob, router.Serve already did.
+type codeScriptedProvider struct{}
+
+func (codeScriptedProvider) For(_ context.Context, _ router.Session) (agent.Model, error) {
+	return codeScriptedModel{}, nil
+}
+
+// wireCode injects the fixture code engine so the real pipeline (code.go) streams a `code` envelope
+// over a genuinely sandboxed run_check call. The RUNNER is the real Seatbelt jail even under gate — a
+// fixture sandbox would defeat G-CODEg. A construction failure is fatal, same discipline as
+// compute_gate.go's own wireCompute.
+func (s *server) wireCode() {
+	if err := registerCodeCapability(s.reg); err != nil {
+		log.Fatalf("scd: code capability: %v", err)
+	}
+
+	prompt, err := prompts.Get("code")
+	if err != nil {
+		log.Fatalf("scd: fixture code: %v", err)
+	}
+
+	blob := []byte("superconductor-fixture-code-weights")
+	sum := sha256.Sum256(blob)
+	loadout := router.Manifest{Entries: []router.Entry{{
+		Name:       "fixture-code",
+		Capability: router.Code,
+		Tier:       router.T1,
+		Origin:     "fixture",
+		License:    "fixture",
+		Digest:     hex.EncodeToString(sum[:]),
+		Priority:   1,
+	}}}
+	rtr, err := router.New(loadout,
+		func(string) bool { return true },
+		func(string) (io.ReadCloser, error) { return io.NopCloser(bytes.NewReader(blob)), nil },
+	)
+	if err != nil {
+		log.Fatalf("scd: fixture code router: %v", err)
+	}
+
+	runner, err := sandbox.NewRunner()
+	if err != nil {
+		log.Fatalf("scd: code sandbox: %v", err)
+	}
+
+	s.codeAgent = &codeEngine{
+		provider:       codeScriptedProvider{},
+		rtr:            rtr,
+		class:          "unclassified",
+		prompt:         prompt,
+		runner:         runner,
+		limits:         codeLimits,
+		maxSteps:       codeMaxSteps,
+		maxMirrorBytes: codeMaxMirrorBytes,
+		maxTurns:       codeMaxTurns,
+		forbidden:      applianceForbiddenPaths(s.runDir, ""),
+		runDir:         s.runDir,
+		reg:            s.reg,
+		sessions:       codeagent.NewSessions(),
+		now:            time.Now,
+		newID:          genID,
+	}
+}

@@ -5,7 +5,69 @@ Proposer never equals decider. Reserved-set items still get filed here; the adju
 
 ## OPEN
 
-(none open at this time)
+### D-29 — gates/L3.8 X10(f)/(j)'s frozen honest-merge canary text cannot certify under the LEXICAL veto the gate's own harness actually exercises (no entailer active); should the harness activate the NLI entailer, or should CONTRACT.md's §2a frozen reply change?
+
+`gates/L3.8/CONTRACT.md` §2a froze the scripted composer canary's "clean case" reply, including the exact
+honest-merge sentence `l38HonestMergeText` ("The appliance, once provisioned, serves only over loopback
+and operates fully air-gapped."), with a note that this text was "measured directly against the real
+on-box entailer (`grounding.ChunkBacksClaim`, activated with `ops/24RETR-P19-evidence/loadout-entail.json`'s
+pins)" and certifies (`backed=true`).
+
+Measured, this session, in the SAME execution shape `gates/L3.8/harness_l38_test.go`'s `l38Boot` actually
+drives (`just run` under `SCD_BUILD_TAGS=gate`, no `SC_LOADOUT`, no `SC_ENTAIL_*`): `cmd/scd/main.go`'s
+`activateEntail()` only wires the NLI specialist from a signed loadout's entail block or from
+`SC_ENTAIL_BIN`/`SC_ENTAIL_ORT_LIB`/`SC_ENTAIL_MODEL`/`SC_ENTAIL_TOKENIZER`; neither is ever set by
+`l38Boot`, by `run.sh`, or by the `justfile`, so `activateEntail()` returns immediately and the LEXICAL
+veto (`api/grounding/support.go`'s `ChunkBacksClaim`/`ChunkBacksClaimWithFallbackDocScoped`) governs every
+`backing.backs` call the gate's real `/v1/ask` round trip makes — confirmed directly: `os.Getenv` for all
+four `SC_ENTAIL_*` names returns `""` in this session's shell, and calling
+`ChunkBacksClaimWithFallbackDocScoped(fixture-known-1's text, "", "", l38HonestMergeText)` returns
+`backed=false`. The cause is `support.go`'s own condition (3) (bigram/adjacency order check, the rule that
+catches an INVERTED relation): the honest-merge text reorders `fixture-known-1`'s own two clauses
+(`"...operates fully air-gapped and serves only over loopback."` → `"...serves only over loopback and
+operates fully air-gapped."`), which breaks enough of the chunk's own adjacent-token pairs that
+`admitsBlockRelocation`'s single-contiguous-block exception does not cover it either (two clauses swap,
+not one block relocated) — so the lexical veto refuses ANY honest reordering of this pair, by design (it
+exists specifically to catch reorderings), while a literal CONCATENATION of the same two texts WOULD pass
+(no broken bigram at the seam) but is exactly what X10(f)'s own check forbids ("not the concatenation of
+any claims' texts") and what its own acceptance mutant names as the thing that must turn it RED. So no
+text is both (a) not-a-concatenation and (b) lexical-veto-admissible for this same-passage pair, which
+means X10(f) cannot be satisfied by ANY correct composer implementation under the environment the gate
+itself drives — not a defect in the composer, in `backing.backs`'s wiring, or in the per-sentence-veto
+mechanism, all built per `docs/design/L3.8-explainer.md` X10 MECHANISM item 2 exactly as specified. The
+bait sentence (X10g) and the garbage-tag case (X10h) are unaffected — both are refused/discarded for
+reasons the lexical veto (content-coverage, tag-validity) already handles without any entailer, confirmed
+green. X10a and X10j fail as a DIRECT, documented consequence of the same root cause (X10a's own
+cardinality check and X10j's own canary-leak check both read the SAME "did composition happen"
+observable, which is false here only because X10f's one mergeable pair never certifies).
+
+**Options:**
+1. The gate harness (`gates/L3.8/harness_l38_test.go`'s `l38Boot`) is amended (reviewer lane) to activate
+   the NLI entailer at boot — e.g. setting `SC_ENTAIL_BIN`/etc. in the clone's env from a fixed, checked-in
+   or operator-provisioned artifact path — so the gate's own round trip matches what the reviewer's
+   probe measured. Risk: ties a CONTRACT.md §0-declared "No real Ollama needed... not generation quality"
+   unit to a resident, box-specific NLI artifact set (`/opt/homebrew/var/sc-entail/...`), which is not
+   portable and is exactly the kind of LIVE dependency §0 says this unit's gates do not need.
+2. CONTRACT.md §2a's frozen honest-merge reply text is amended (reviewer lane) to a rewording that the
+   LEXICAL veto's own rules (coverage, polarity, bigram-order-with-block-relocation, frame) can certify —
+   e.g. a single relocated contiguous block rather than a two-clause swap — while still not being a literal
+   concatenation. Needs a reviewer-measured candidate; this builder does not author gate text.
+3. Accept that X10(a)/(f)/(j) are NOT satisfiable by this fixture under the lexical-only veto and park them
+   as a recorded, lexical-veto-scoped limitation — X10(b)/(c)/(d)/(e)/(g)/(h)/(i) accepted now, X10(a)/(f)/(j)
+   reopened once either the box's standing NLI entailer is wired into the gate tier generally (a larger,
+   likely HIGH-severity cross-unit question — every other `gates/grounding-*` unit's own "measured under
+   today's veto" comments would need the same re-check CONTRACT.md §2a's own "X10 fixture note" already
+   found stale once for the floor-witness claims) or a certifiable reword is found.
+
+**Recommendation:** option 3, narrowly, with option 1 as the real fix once scoped: this builder's own
+measurement is that the gate's PREMISE (an NLI entailer backs this exact reordering) does not hold in the
+environment the gate itself runs in, which is the same shape of defect `REVIEW-r249` itself found and
+fixed in X10b days ago ("this gate could not be satisfied by correct code, measured, not assumed") — except
+here the fix is not a filter correction inside one test file, it is a choice about whether this UNIT's
+gates get to assume the NLI entailer is resident, which is an operator-tier environment question, not a
+reviewer-pen correction.
+
+**Proposer:** builder, 2026-10-11.
 
 (D-28 ruled 2026-10-11 — a refined option 2 adopted, AGAINST the proposer's own recommendation (option
 3): the harness seeds the fixture rows directly into the sqlite file by raw SQL before/alongside boot —

@@ -1,29 +1,10 @@
 package agent
 
 import (
-	"fmt"
 	"regexp"
 	"strconv"
 	"strings"
 )
-
-const debugCompose = true
-
-func statementsDebug(s []ComposeStatement) string {
-	var b strings.Builder
-	for _, st := range s {
-		b.WriteString(fmt.Sprintf("[%d]=%q(%v) ", st.Number, st.Text, st.Citations))
-	}
-	return b.String()
-}
-func intsDebug(n []int) string       { return fmt.Sprint(n) }
-func stringsDebug(s []string) string { return fmt.Sprint(s) }
-func errString(err error) string {
-	if err == nil {
-		return "nil"
-	}
-	return err.Error()
-}
 
 // COMPOSE — L3.8 X10 MECHANISM (docs/design/L3.8-explainer.md, "X10 MECHANISM", `24L38-P2`). After
 // grounding has settled the claims, ONE further call to the loadout's generator turns the measured
@@ -269,18 +250,10 @@ func composeBody(base []candidateSpan, question string, compose ComposeFunc, bk 
 
 	statements, numberToIdx := buildComposeStatements(base, measuredIdx)
 	reply, err := compose(question, statements)
-	if debugCompose {
-		println("DEBUG statements:", statementsDebug(statements))
-		println("DEBUG reply:", reply)
-		println("DEBUG err:", errString(err))
-	}
 	if err != nil {
 		return base, nil // X10(i): a composer call failure is never an error — the span list, honestly
 	}
 	bodyLines, summaryLines, ok := parseComposerReply(reply)
-	if debugCompose {
-		println("DEBUG ok:", ok, "bodyLines:", len(bodyLines), "summaryLines:", len(summaryLines))
-	}
 	if !ok {
 		return base, nil // X10(i): an unparseable reply falls back the same way
 	}
@@ -289,17 +262,10 @@ func composeBody(base []candidateSpan, question string, compose ComposeFunc, bk 
 	var composedBody []candidateSpan
 	for _, line := range bodyLines {
 		idxs, cites, rok := resolveComposedLine(line, numberToIdx, base)
-		if debugCompose {
-			println("DEBUG line:", line.Text, "numbers:", intsDebug(line.Numbers), "rok:", rok, "cites:", stringsDebug(cites))
-		}
 		if !rok {
 			continue // X10(h): an unknown tag discards the whole line, never partially
 		}
-		verified := composedSentenceVerified(cites, line.Text, bk)
-		if debugCompose {
-			println("DEBUG verified:", verified)
-		}
-		if !verified {
+		if !composedSentenceVerified(cites, line.Text, bk) {
 			continue // X10(b)/(g): the veto refused it — the claims it named fall back, unabsorbed
 		}
 		for _, idx := range idxs {

@@ -167,3 +167,76 @@ an ungated shape — not done this round. **Blocked on the reviewer's step 1.** 
 concatenation in place rather than reverting it speculatively: it is not a builder's call to pre-empt a
 gate amendment that has not landed, and the currently-frozen gates (X10a/c/d/e, X1-X9) it satisfies are
 still the record of what is accepted today. It will need replacing, not extending, once X10(f)-(j) land.
+
+## X10(f)-(j) — the real generator-composer call, 2026-10-11 night — `24L38-P2`/REVIEW-r249
+
+Reviewer authored X10(f)-(j) (`90e5c897e`, REVIEW-r249). Built this round, `a5477ad3b`: `services/agent/
+compose.go` (new) — `ComposeFunc`, `BuildComposeMessages`, `parseComposerReply`, `resolveComposedLine`,
+`composedSentenceVerified`, `buildComposeStatements`, `composeBody` — replaces `composeMeasured`/
+`composeTwo`/`composedSentenceCertified`/`constituentCertified` entirely (X10 MECHANISM item 5: "the
+concatenation is REMOVED, not kept as a fallback"). `AssembleExplanation` gained `question`/`compose`
+params; `assembleSummary` restates the composer's own verified SUMMARY-section sentences when present,
+falling back to its pre-X10(f)-(j) behaviour otherwise (byte-identical to `348e2b2f1` when composition
+never runs — every X1-X9 gate's own fixture question grounds exactly one measured claim, below
+`composeMinStatements`, so none of them reach the new code path at all). `cmd/scd/verbs.go` gained
+`composeFunc` (binds the SAME bound, artefact-verified model this round's draft already ran on — no
+second router resolution) and threads it + `question`/`request` into both `streamAnswer`/`streamReport`'s
+`AssembleExplanation` calls. `cmd/scd/verbs_gate.go` gained the scripted canary CONTRACT.md §2a names —
+`composeReply`, recognising the compose call by its own seam and reading back whichever statement numbers
+the real grouping assigned (never hardcoded) — plus a new `compose` prompt artifact
+(`api/prompts/prompts.go`, starting text verbatim from `docs/design/L3.8-composer-prompt.md`), wired in
+both `verbs_gate.go` and `verbs_prod.go`.
+
+**Gate run this round (`CGO_ENABLED=1 go test -tags gate -count=1 ./gates/L3.8/...`, grouped as
+CONTRACT.md §4 groups them):**
+
+| id | result |
+|---|---|
+| X1-X9 | all PASS — zero regression |
+| X10a | **FAILED** |
+| X10b | **FAILED (INCONCLUSIVE premise: X10a)** |
+| X10c | PASS |
+| X10d | PASS |
+| X10e | PASS |
+| X10f | **FAILED** |
+| X10g | PASS |
+| X10h | PASS |
+| X10i | PASS |
+| X10j | **FAILED** |
+
+**X10c/d/e/g/h/i are REAL, demonstrated improvements over `918efef17`** — X10i and X10h in particular are
+the forcing-lever gates CONTRACT.md §3 named as previously unreachable; both now exercise a genuine
+fallback/discard path, not a vacuous pass.
+
+**X10a/f/j FAILED for ONE shared, measured, non-builder-side reason — filed `D-29`
+(`ops/conductor/DECISIONS-PENDING.md`), not routed around.** The ONE pair this fixture needs merged into
+real prose (the base claim + the projection-floor claim, both citing `fixture-known-1`) can only be
+rendered as HONEST PROSE by reordering the chunk's own two clauses — concatenation is forbidden by X10f's
+own check and by its own acceptance mutant shape. Measured directly against `api/grounding`'s
+`ChunkBacksClaimWithFallbackDocScoped` (the exact function `backing.backs` calls, with the exact two
+strings CONTRACT.md §2a froze), in the EXACT execution shape `gates/L3.8/harness_l38_test.go`'s `l38Boot`
+drives (no `SC_LOADOUT`, no `SC_ENTAIL_*` — confirmed both absent from this session's own environment via
+`os.Getenv`): `backed=false`. `cmd/scd/main.go`'s `activateEntail()` only wires the NLI specialist from a
+signed loadout or from `SC_ENTAIL_*`, neither ever set by the gate harness, `run.sh`, or the `justfile` —
+so the LEXICAL veto governs every `backing.backs` call the gate's real round trip makes, and that veto's
+own condition (3), the bigram/adjacency check that exists specifically to catch an inverted relation,
+refuses this specific two-clause reordering (it is not a single relocated contiguous block, so
+`admitsBlockRelocation`'s own exception does not cover it either). CONTRACT.md §2a's own text says this
+sentence was "measured directly against the real on-box entailer... activated with
+`ops/24RETR-P19-evidence/loadout-entail.json`'s pins" — a PROGRAMMATIC activation inside a one-off probe
+process, not something the gate's own `/v1/ask` round trip ever does. **This is the identical failure
+SHAPE `REVIEW-r249` itself found and fixed in X10b** ("this gate could not be satisfied by correct code,
+measured, not assumed") — except the fix here is not a one-file filter correction, it is a choice about
+whether this unit's gates may assume a resident NLI entailer, which is an operator-tier/environment
+question (D-29's three options), not a reviewer-pen correction and not a thing this role may decide or
+route around (no veto-weakening, no hardcoded special case for this one sentence, no reworded composer
+output invented here). X10g/X10h, which need no entailer (content-coverage and tag-validity alone refuse
+them), are unaffected and green. X10a/j fail only as the DOWNSTREAM, documented consequence of the same
+one blocked merge (both read the same "did composition happen" observable X10f's own merge would set).
+
+**Next unblocked work in this lane: none on L3.8 until D-29 is ruled** — a veto change, a harness change,
+or a CONTRACT.md reword all land outside this role's pen. `services/agent/compose.go`'s mechanism itself
+is built, tested structurally (temporary probes in `services/agent` and `api/grounding`, run and deleted
+this round, same discipline as the reviewer's own X10 probes — `git status` is clean of them), and does
+not need rework once D-29 resolves one of its three ways; only the fixture's own certifiability is
+blocked.

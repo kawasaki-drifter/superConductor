@@ -43,6 +43,13 @@ Rollback is the 19:48 backup: `~/ops-backup/superConductor.app.20261011-1948` + 
 (a fresh backup is taken by the stop step).
 
 ## Known on this build
+- **`24GROUND-P41` (filed by the reviewer at 00:4x, HIGH, open): with the real entailer active — the
+  appliance's normal mode — the frame / fronted-adjunct / scope-adjunct guards do not run, so a statement
+  with a qualifier stripped ("according to X…", "in exercises…") can certify on the entailer's word alone.**
+  This is true of the build installed NOW as well; it is not introduced by this bundle. But composed prose
+  rewords, and rewording is where a qualifier gets dropped, so this bundle leans on that gap harder than
+  the flat claim list does. The loop is working it. Installing before it closes is the operator's call.
+- `24PERF-P1`: where the minutes go on a long question (136 entailer questions, one at a time).
 - A long, legal-style question spends minutes in the entailer before anything is written
   (231 s on the installed build earlier today, before any of this). The composer adds about 12 s.
 - The header badge still reads NOT GROUNDED whenever one drafted claim failed, however much grounded.

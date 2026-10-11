@@ -69,6 +69,12 @@ route the composer back through `Turn` and does not remove `ComposeText`. For `D
 for the adjudicator to weigh, not a ruling: activating the real entailer in the L3.8 harness is the option
 that tests what ships — the lexical veto is not what the appliance runs.
 
+**`24GROUND-P41` GOES AHEAD OF THE LIBRARY READS (added 2026-10-12 00:55, same hand, same directive).** The
+reviewer found the frame / adjunct guards inert under the real entailer — the appliance's normal mode. That is
+the immutable invariant, it is live on the installed build, and composed prose (which rewords) leans on it
+harder than the claim list did. Gate-first, then build, then the mutant pass — before `24LIB-P1`. `24PERF-P1`
+(the entailer asked claims × chunks one at a time) follows the library reads; nothing in it may loosen the veto.
+
 **Then, REORDERED (operator's session hand, 2026-10-11 night, same directive): the library reads come
 BEFORE `R3-5`.** (i) `24LIB-P1` + `R3-4` server half — the two scoped reads `docs/07` §3 rev 2 already
 specifies (`GET /v1/library?view=documents` and `?doc_id=…&after=…`), gate-first, including a gate at MORE

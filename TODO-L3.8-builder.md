@@ -135,3 +135,14 @@ fixture to match the wrong mechanism). All nine gates green; reviewer's nine acc
 9/9 RED (REVIEW-r247, `348e2b2f1`). **L3.8 ACCEPTED.** Full account in `REPORT-L3.8.md` (written
 retroactively at REVIEW-r247's own flagged gap — no report existed past this file's Phase-1 entry).
 No new holes beyond those recorded above.
+
+## X10 (compose-then-verify), 2026-10-11 — `24L38-P1`/REVIEW-r248
+
+`composeMeasured`/`composeTwo`/`composedSentenceCertified` built in `services/agent/explain.go`,
+`AssembleExplanation` threaded a third `Backing` param, `assembleSummary` capped at 3 factual spans
+(`918efef17`). X10a, X10c, X10d, X10e GREEN. **X10b RED — argued in `REPORT-L3.8.md`'s new X10 section
+to be a gate defect** (its bait check does not exclude `state=unknown`/`unverified` spans the way X2's
+own accepted gate does, and fails on the pre-existing, already-accepted bait-as-unknown rendering, not
+on anything composition introduced). Not routed around; handed back per this role's standing rule.
+Next unblocked work in this lane: none on L3.8 until the reviewer rules on X10b's own correctness —
+see `REPORT-L3.8.md`'s "Next" for the two readings I see.

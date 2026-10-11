@@ -183,6 +183,26 @@ var a03Ledger = []string{
 	// DISCHARGES when D1 gives it a production
 	// caller (the eval twin at eval/inference.go:35 is not one: eval/ is outside the census).
 	"api/grounding/PremisesCertified",
+
+	// ADDED 2026-10-11, reviewer (surface/code tree, REVIEW-CODE-r2), with reason. The same
+	// LANDED-AHEAD-OF-ITS-CONSUMER shape as the PremisesCertified row above, and says so the same way:
+	// `gates/L3.9/CONTRACT.md` §Holes names "C2's boot-sweep and zeroize reach" and C1/C7's wiring as
+	// `cmd/scd` wiring obligations that land in a LATER round ("the wire round", per
+	// `docs/design/L3.9-L5.8-code-surface.md`'s own unit order — this tree's queue is Q-L3.9 ->
+	// Q-L5.8 -> Q-CODE-EVAL, and the wire-up is inside Q-L5.8, not this round). These five are the
+	// JAIL HALF of `services/codeagent` (C1/C2/C7), built and gated green against
+	// `gates/L3.9/CONTRACT.md` this round; nothing in `cmd/scd` calls into the package yet because
+	// that caller is the wiring round's job, not the workspace/mirror/jail package's own. Every one
+	// of them already has a non-production caller: `gates/L3.9`'s own gate files drive all five
+	// directly (deterministic C1/C2, livegate C7), which is how this round measured them green before
+	// recording this row — the shape this ledger's own convention (`24HOME-P1`) permits only as a
+	// recorded governance decision, which this is. DISCHARGES per-symbol when `cmd/scd`'s CODE wiring
+	// (Q-L5.8) gives each one a real production call site.
+	"services/codeagent/NewWorkspace",
+	"services/codeagent/NewMirror",
+	"services/codeagent/DigestTree",
+	"services/codeagent/NewCheckRunner",
+	"services/codeagent/RunCheck",
 }
 
 func TestA03Ledger_TheStandingSetIsFrozen(t *testing.T) {

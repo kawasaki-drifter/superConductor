@@ -10,6 +10,14 @@ to build ONE thing in parallel with the main tree: the CODE verb (L3.9) and the 
 `docs/design/L3.9-L5.8-code-surface.md`. The main tree (`../superConductor`, branch `main`) is building L3.8
 at the same time under its own conductor. The two trees share one git object store and one machine.
 
+- **Ending your turn ENDS this session. Nothing wakes you, nothing "follows up".** You are a headless
+  one-shot process: when you write a final message the process exits, any command still running is
+  orphaned and then killed by the driver, and whatever you had not committed stays uncommitted. Arc 1 of
+  this tree lost both its commits exactly this way ("waiting on `just tripwire` … will follow up", "I'll
+  check back once the wakeup fires"). So: `just tripwire` takes three to four minutes here — run it in
+  the FOREGROUND with the Bash tool's `timeout` set to 600000 and wait for it. If any command ends up in
+  the background, poll it until it has finished. Commit your work BEFORE your final message. If you truly
+  cannot finish, say exactly what is uncommitted and why — never "I will check back".
 - **The branch is correct.** `git symbolic-ref --short HEAD` prints `surface/code` here; where a role
   prompt says "must be: main", read "must be: surface/code". Never check out or switch to another branch;
   never merge, rebase, cherry-pick or pull from `main`; never push. Integration is the operator's word

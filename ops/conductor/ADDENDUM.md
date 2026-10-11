@@ -59,6 +59,16 @@ against every passage it cites or its claims render verbatim, and the concatenat
 at HEAD by construction; (2) builder builds exactly that mechanism, including the scripted compose branch
 the CONTRACT names; (3) the mutant pass accepts. A structural shortcut that turns the gates green without
 a model-composed sentence on the wire is a FAILED round, not a green one — say so in the report instead.
+**AND `24L38-P3` (added 23:30, same hand, same directive):** the composer as built at `a5477ad3b` could not
+compose on the real model — `Turn` locks replies to the claims schema. The session hand fixed it out of lane
+(`599980ad3`: `ComposeText`, plain text, `reasoning_effort` low, 60 s deadline) and LIVE-read it on a
+development instance: composed, vetoed prose is served. The reviewer gates that fix AFTER `D-29` is ruled and
+X10 is settled: a stub engine host that honours `response_format` (schema-locked JSON through `Turn`, plain
+text otherwise), so a composer wired back through `Turn` goes RED; then its mutant pass. The builder does not
+route the composer back through `Turn` and does not remove `ComposeText`. For `D-29` the session hand's read,
+for the adjudicator to weigh, not a ruling: activating the real entailer in the L3.8 harness is the option
+that tests what ships — the lexical veto is not what the appliance runs.
+
 **Then, REORDERED (operator's session hand, 2026-10-11 night, same directive): the library reads come
 BEFORE `R3-5`.** (i) `24LIB-P1` + `R3-4` server half — the two scoped reads `docs/07` §3 rev 2 already
 specifies (`GET /v1/library?view=documents` and `?doc_id=…&after=…`), gate-first, including a gate at MORE

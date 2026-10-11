@@ -37,6 +37,16 @@ type Claim struct {
 	// the marker noise, not a fact (docs/00 §3's "attestation says what was established and to what
 	// depth" — the same reasoning as Producer.Attestation, at claim granularity instead of the answer's).
 	GroundedChildOnly bool
+	// UnverifiedCitations is L3.8/X8's additive observation (gates/L3.8/CONTRACT.md §1, 24RETR-P21
+	// closure): the citations THIS claim carried that RESOLVED into the known-set but were REFUSED by the
+	// entailment veto (services/agent/backing.go's keptCitations) — distinct from a citation that never
+	// resolved at all. It changes no existing disposition: Citations/Class above are computed exactly as
+	// they always were (a measured claim with none of its citations surviving still downgrades in
+	// AssembleAnswer and still becomes the literal Unknown in AssembleReport). This field exists so a
+	// LAYER ABOVE the claim (the span assembler) can render the three-state distinction X8 requires
+	// (measured / unknown / unverified) without the claim's own, pre-existing meaning changing underneath
+	// it. Nil when the claim has no such citation — the ordinary case, and the zero value.
+	UnverifiedCitations []string
 }
 
 // KnownSet is the union of every VALID id across every id space in play. The caller supplies it

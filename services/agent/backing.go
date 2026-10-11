@@ -192,7 +192,16 @@ func (b backing) backs(id, claim string) (backed, usedFallback bool) {
 // Recorded as a hole: docs/ does not freeze what a citation on a non-`measured` claim means, and a model
 // that self-classed `inferred` while citing would go unvetoed — but it would also be telling the operator,
 // on the wire, that the line is reasoning and not corpus fact.
-func keptCitations(c grounding.Claim, known grounding.KnownSet, b backing) (kept []string, groundedChildOnly bool) {
+// L3.8/X8 (gates/L3.8/CONTRACT.md §1, 24RETR-P21 closure): `refusedResolved` is the citation-survival
+// rule's THIRD outcome, additive to `kept` — a citation that RESOLVED into `known` on a `measured` claim
+// but the veto (b.backs) REFUSED. Before this, that case fell straight into the `continue` above and was
+// indistinguishable, from the caller's side, from a citation that never resolved at all (dangling). X8
+// requires the two be told apart: a resolving-but-refused citation renders `unverified` (preserved,
+// checkable) while a never-resolving one renders the bare `unknown` gap (nothing to preserve). This
+// changes NO existing disposition — `kept` and `groundedChildOnly` are computed exactly as before, so
+// AssembleAnswer's downgrade and AssembleReport's literal-Unknown are untouched; this is a new, read-only
+// observation layered beside them for the span assembler (explain.go) to use.
+func keptCitations(c grounding.Claim, known grounding.KnownSet, b backing) (kept []string, groundedChildOnly bool, refusedResolved []string) {
 	for _, cite := range c.Citations {
 		id, ok := grounding.ResolveCitation(cite, known)
 		if !ok {
@@ -217,6 +226,7 @@ func keptCitations(c grounding.Claim, known grounding.KnownSet, b backing) (kept
 		if c.Class == envelope.Measured {
 			backed, usedFallback := b.backs(id, c.Text)
 			if !backed {
+				refusedResolved = append(refusedResolved, id)
 				continue
 			}
 			if usedFallback {
@@ -225,5 +235,5 @@ func keptCitations(c grounding.Claim, known grounding.KnownSet, b backing) (kept
 		}
 		kept = append(kept, id)
 	}
-	return kept, groundedChildOnly
+	return kept, groundedChildOnly, refusedResolved
 }

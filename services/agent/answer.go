@@ -90,7 +90,7 @@ func AssembleAnswer(
 		// has a rated flow of 220 litres per minute." served `measured` citing a chunk that states no such
 		// thing. docs/00:115's shape is `model asserts / PRODUCT vetoes`; on that path nobody vetoed.
 		// keptCitations (backing.go) is now the one place both assemblers ask both questions.
-		kept, groundedChildOnly := keptCitations(c, known, back)
+		kept, groundedChildOnly, refusedResolved := keptCitations(c, known, back)
 
 		// PCC-1 (24GROUND-P13, gates/provenance-class-closure): the class SERVED is one of docs/07 §4's
 		// four, byte for byte, whatever the model proposed — class.go carries the argument. It runs BEFORE
@@ -116,7 +116,7 @@ func AssembleAnswer(
 
 		// GroundedChildOnly is meaningless once the claim has no surviving citation (kept == nil): there
 		// is nothing left for "child-only" to describe, so it is only set on the branch that kept one.
-		emitted[i] = grounding.Claim{Text: c.Text, Citations: kept, Class: class, GroundedChildOnly: len(kept) > 0 && groundedChildOnly}
+		emitted[i] = grounding.Claim{Text: c.Text, Citations: kept, Class: class, GroundedChildOnly: len(kept) > 0 && groundedChildOnly, UnverifiedCitations: refusedResolved}
 		classes[i] = class
 	}
 

@@ -87,14 +87,19 @@ func AssembleReport(
 		// an ill-formed id but by a well-formed one pointing at a chunk that says something else. The finding
 		// names both assemblers and the report half is not decoration: a fix applied only to AssembleAnswer
 		// leaves this function lying, which is why the predicate is shared and not copied.
-		kept, groundedChildOnly := keptCitations(l, known, back)
+		kept, groundedChildOnly, refusedResolved := keptCitations(l, known, back)
 
 		if len(kept) == 0 {
 			// No surviving citation: the line is ungroundable. It does NOT state its drafted text (that
 			// would be a confabulated report line, docs/00 §2, the worst failure) and it is NOT dropped
 			// (a silent hole passed off as a complete report). It becomes the literal Unknown — text
 			// gone, no citation, class Ungrounded so it passes its own grounding check.
-			emitted[i] = grounding.Claim{Text: Unknown, Citations: nil, Class: envelope.Ungrounded}
+			//
+			// UnverifiedCitations (L3.8/X8) rides along even on this branch: a refused-but-resolving
+			// citation is exactly what distinguishes an X8 `unverified` span from a bare `unknown` one at
+			// the layer above, and that distinction must survive even though the line's own class/text
+			// here are unchanged (REPORT's stricter disposition, unaffected by this additive field).
+			emitted[i] = grounding.Claim{Text: Unknown, Citations: nil, Class: envelope.Ungrounded, UnverifiedCitations: refusedResolved}
 			classes[i] = envelope.Ungrounded
 			continue
 		}
@@ -109,7 +114,7 @@ func AssembleReport(
 		// harmless-today that 24GROUND-P1, P12 and P13 each turned into a laundering path one refactor
 		// later. The class SERVED is closed at every site that serves one.
 		class := closeClass(l.Class)
-		emitted[i] = grounding.Claim{Text: l.Text, Citations: kept, Class: class, GroundedChildOnly: groundedChildOnly}
+		emitted[i] = grounding.Claim{Text: l.Text, Citations: kept, Class: class, GroundedChildOnly: groundedChildOnly, UnverifiedCitations: refusedResolved}
 		classes[i] = class
 	}
 

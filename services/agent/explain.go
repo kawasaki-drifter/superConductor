@@ -1,0 +1,280 @@
+package agent
+
+import (
+	"superconductor/api/envelope"
+	"superconductor/api/grounding"
+)
+
+// EXPLAIN — L3.8 (gates/L3.8/CONTRACT.md, docs/design/L3.8-explainer.md). The explainer changes the
+// SHAPE of a served Answer/Report from a flat list of atomic claims to SPANS — a `summary` leading a
+// `body` — while relocating, never relaxing, the anti-confabulation invariant: every FACTUAL span is
+// cited or `unknown` (or the attempted-but-refused `unverified`, X8); every CONNECTIVE span asserts
+// nothing new.
+//
+// THIS FILE DOES NOT RE-DECIDE GROUNDING. AssembleAnswer/AssembleReport (answer.go, report.go) already
+// ran the S.2/S.3 algebra and produced `emitted []grounding.Claim` — the one place a citation is
+// resolved, vetoed or dropped. AssembleExplanation (below) is a RENDERING layered on top of that
+// result, zipped against the ORIGINAL drafted claims (`proposed`) 1:1 by index — both assemblers'
+// own docs guarantee this count/order invariant ("Claims is 1:1 with the model's proposed claims in
+// input order; only their CONTENT changed"). Re-deriving grounding here would be a second, possibly
+// divergent copy of a rule that must have exactly one home (the same argument 24GROUND-P1/-P12/-P13
+// make about keptCitations itself).
+//
+// CONTRACT.md §0 deliberately does not freeze this file's shape — only the wire (§1) and the nine
+// properties (§2) are graded. This is the suggested shape from CONTRACT.md §6, followed closely.
+
+// SpanKind is whether a span asserts something checkable (factual) or only structures/restates
+// already-grounded content (connective). Per docs/design/L3.8-explainer.md: "err toward FACTUAL... so
+// ambiguity resolves to 'must be cited or unknown', never to 'free glue'."
+type SpanKind string
+
+const (
+	Factual    SpanKind = "factual"
+	Connective SpanKind = "connective"
+)
+
+// SpanState is a factual span's three-state rendering (CONTRACT.md §1). A connective span's state is
+// always SpanMeasured (it asserts nothing new, so it cannot itself be ungrounded).
+type SpanState string
+
+const (
+	SpanMeasured   SpanState = "measured"
+	SpanUnknown    SpanState = "unknown"
+	SpanUnverified SpanState = "unverified"
+)
+
+// Span is one rendered unit of an Explanation — CONTRACT.md §1's wire shape, pre-wire-resolution
+// (Citations are chunk ids here; the wire boundary, cmd/scd/verbs.go, resolves each to the existing
+// wireCitation object exactly as a claim's citations already are).
+type Span struct {
+	Text      string
+	Kind      SpanKind
+	State     SpanState
+	Citations []string
+}
+
+// Explanation is what AssembleExplanation produces: a summary (may be nil — X9: "when nothing
+// grounds, there is no summary") leading a body.
+type Explanation struct {
+	Summary []Span
+	Body    []Span
+}
+
+// candidateSpan is one span BEFORE classification — a claim's post-grounding disposition plus the
+// drafted text an operator should actually see (see groundedSpan's own comment for why that is not
+// always c.Text), still carrying whatever citations survived or were preserved. draftedNew marks a
+// span that introduces a checkable claim of its own (anything that is not the one synthesized,
+// template-only glue line) — the classifier's safety-relevant input (see classify).
+type candidateSpan struct {
+	text       string
+	state      SpanState
+	citations  []string
+	draftedNew bool // true for every span born from a model claim; false only for synthesized glue
+}
+
+// AssembleExplanation is L3.8's rendering pass. `proposed` and `emitted` MUST be 1:1 by index (the
+// invariant both AssembleAnswer and AssembleReport already guarantee of their own inputs/outputs) —
+// `proposed` carries the drafted TEXT the way the operator should see it (AssembleReport replaces an
+// ungroundable line's text with the literal Unknown sentinel, which is correct for REPORT's own
+// stricter disposition but is NOT what an `unverified` span renders: X8 requires the attempted claim's
+// own words, not a placeholder, alongside its preserved citation).
+func AssembleExplanation(proposed []ProposedClaimLike, emitted []grounding.Claim) Explanation {
+	candidates := make([]candidateSpan, 0, len(emitted)+1)
+
+	// groundedCitations is the running set of citations already carried by a MEASURED factual span —
+	// the classifier's one safety check (see classify) reads this to decide whether a span's content
+	// is already backed by something the explanation has independently established, versus being new.
+	groundedCitations := map[string]bool{}
+
+	for i, c := range emitted {
+		var draftedText string
+		if i < len(proposed) {
+			draftedText = proposed[i].Text
+		} else {
+			draftedText = c.Text
+		}
+
+		cand := candidateSpan{draftedNew: true}
+		switch {
+		case c.Class == envelope.Measured && len(c.Citations) > 0:
+			cand.text = c.Text // c.Text == drafted text on this branch for both assemblers
+			cand.state = SpanMeasured
+			cand.citations = append([]string{}, c.Citations...)
+			for _, id := range cand.citations {
+				groundedCitations[id] = true
+			}
+		case len(c.UnverifiedCitations) > 0:
+			// X8: a candidate citation RESOLVED but the veto REFUSED it. Render the ATTEMPTED claim's
+			// own drafted words (never AssembleReport's literal Unknown placeholder), carrying the
+			// preserved citation — never measured, never dropped.
+			cand.text = draftedText
+			cand.state = SpanUnverified
+			cand.citations = append([]string{}, c.UnverifiedCitations...)
+		default:
+			// No citation reached certification and none survived to preserve: the direct descendant
+			// of today's Unknown-text line / uncited-measured downgrade, generalised to span
+			// granularity (CONTRACT.md §1). Still carries the drafted text (not AssembleReport's
+			// Unknown sentinel) — X1/X5 ask whether a GAP is visible, not whether the words vanish;
+			// hiding the drafted text behind a sentinel at THIS layer would make X5's "what was asked
+			// about" unreadable while telling the operator nothing report.go's own disposition did not
+			// already decide for the underlying claim/line.
+			cand.text = draftedText
+			cand.state = SpanUnknown
+		}
+		candidates = append(candidates, cand)
+	}
+
+	// The ONE synthesized glue candidate — see classify's own doc for why this is the span that
+	// exercises the connective branch in practice: today's model (scripted or production) proposes
+	// flat claims, not pre-split prose, so there is no model-authored connective sentence on offer.
+	// draftedNew=false (it is a fixed template, introducing no checkable content of its own) and its
+	// only citations are ones ALREADY in groundedCitations — added only when there is something
+	// measured to restate.
+	if conn, ok := synthesizeGlueCandidate(groundedCitations); ok {
+		candidates = append(candidates, conn)
+	}
+
+	body := make([]Span, 0, len(candidates))
+	for _, cand := range candidates {
+		body = append(body, classify(cand, groundedCitations))
+	}
+
+	summary := assembleSummary(body)
+	return Explanation{Summary: summary, Body: body}
+}
+
+// classify is THE factual/connective decision point (CONTRACT.md §2 X2, §5's named mutant: "relax the
+// factual/connective classifier so that a span carrying the planted wrong fact... is classified
+// connective instead of factual"). It is deliberately a REAL, relaxable conditional, not a constant
+// per caller: a span is CONNECTIVE if and only if (a) it introduces no new drafted content
+// (`!cand.draftedNew` — a span born from the model's own claim always fails this, by construction,
+// which is the "err toward FACTUAL" rule docs/design/L3.8-explainer.md states) AND (b) every citation
+// it carries is ALREADY a member of `grounded` (the known-grounded-citation-set check CONTRACT.md §5
+// names explicitly). Both conditions must hold — dropping EITHER check (the mutant shape) would let a
+// span carrying unestablished or ungrounded content (including the planted bait, which is always
+// `draftedNew` and never a member of `grounded`) pass as glue, which is exactly what X2/X3 exist to
+// catch. A MEASURED/UNKNOWN/UNVERIFIED factual span is always `draftedNew`, so it can never actually
+// reach CONNECTIVE through this function as written — that is the invariant holding, not the check
+// being vacuous: the check is what MAKES it hold, and deleting it (the mutant) is what breaks it.
+func classify(cand candidateSpan, grounded map[string]bool) Span {
+	kind := Factual
+	state := cand.state
+	if !cand.draftedNew && allCited(cand.citations, grounded) {
+		kind = Connective
+		state = SpanMeasured // a connective span asserts nothing new, so it is never ungrounded (§1)
+	}
+	return Span{Text: cand.text, Kind: kind, State: state, Citations: append([]string{}, cand.citations...)}
+}
+
+// allCited reports whether every id in cites is a member of grounded. An empty cites is vacuously
+// true (pure glue with no footnote of its own is still glue) — the SAME rule CONTRACT.md §1 states for
+// a bare connective span ("citations may be empty").
+func allCited(cites []string, grounded map[string]bool) bool {
+	for _, id := range cites {
+		if !grounded[id] {
+			return false
+		}
+	}
+	return true
+}
+
+// ProposedClaimLike is the minimal view AssembleExplanation needs of a drafted claim — just its text,
+// by index — so this package does not import cmd/scd's proposedClaim (which would be a dependency
+// inversion: services/agent is imported BY cmd/scd, never the reverse) and does not need a second,
+// competing claim type of its own beyond what grounding.Claim already carries. cmd/scd supplies this
+// view at the wire boundary.
+type ProposedClaimLike struct {
+	Text string
+}
+
+// ProposedTexts adapts a slice of drafted texts (cmd/scd's proposedClaim.Text, in practice) into
+// AssembleExplanation's minimal input. A free function rather than a generic constraint on
+// AssembleExplanation itself, so the caller (which already has the drafted text sitting in its own
+// slice) does not need to know this package's internal candidate shape.
+func ProposedTexts(texts []string) []ProposedClaimLike {
+	out := make([]ProposedClaimLike, len(texts))
+	for i, t := range texts {
+		out[i] = ProposedClaimLike{Text: t}
+	}
+	return out
+}
+
+// synthesizeGlueCandidate builds the one template glue candidate restating that the explanation
+// grounds at least one fact, carrying every citation already measured elsewhere (never a citation of
+// its own) — classify (above) is what actually decides this renders CONNECTIVE, which it will, since
+// draftedNew=false and every citation here is drawn from `grounded` by construction. Returns ok=false
+// when nothing is grounded yet (nothing to restate — CONTRACT.md's connective rule, "asserts nothing
+// new", would make an ungrounded glue span meaningless).
+func synthesizeGlueCandidate(grounded map[string]bool) (candidateSpan, bool) {
+	if len(grounded) == 0 {
+		return candidateSpan{}, false
+	}
+	ids := make([]string, 0, len(grounded))
+	for id := range grounded {
+		ids = append(ids, id)
+	}
+	sortStrings(ids) // X6: deterministic order, never map-iteration order (CONTRACT.md §5's X6 mutant)
+	return candidateSpan{
+		text:       "The measured facts above are drawn directly from the cited corpus material.",
+		state:      SpanMeasured,
+		citations:  ids,
+		draftedNew: false,
+	}, true
+}
+
+// sortStrings is a tiny, dependency-free insertion sort — X6 (determinism) forbids a map-iteration-
+// order leak into the rendered span's Citations, and pulling in "sort" for one small, always-short id
+// list is not worth a new import's worth of surface; insertion sort is deterministic and the N here is
+// bounded by the citations in one answer (small, in practice ≤ knowledge.FinalMax).
+func sortStrings(s []string) {
+	for i := 1; i < len(s); i++ {
+		for j := i; j > 0 && s[j-1] > s[j]; j-- {
+			s[j-1], s[j] = s[j], s[j-1]
+		}
+	}
+}
+
+// assembleSummary is X9: the summary LEADS, and grounds nothing of its own. Every summary factual span
+// restates a body span footnoted MEASURED, carrying that span's OWN citation set — never a fact or a
+// citation the body does not already carry (the mutant CONTRACT.md §5 names: "produce the summary from
+// the model's draft directly, without checking each summary span against body's own measured spans").
+// When body has a gap (unknown/unverified), the summary names it rather than reading as complete (X9c).
+// Empty when nothing in body is measured (X9: "when nothing grounds, there is no summary").
+func assembleSummary(body []Span) []Span {
+	var measured []Span
+	var hasGap bool
+	for _, s := range body {
+		if s.Kind != Factual {
+			continue
+		}
+		switch s.State {
+		case SpanMeasured:
+			measured = append(measured, s)
+		case SpanUnknown, SpanUnverified:
+			hasGap = true
+		}
+	}
+	if len(measured) == 0 {
+		return nil
+	}
+
+	summary := make([]Span, 0, len(measured)+1)
+	for _, s := range measured {
+		// Restate VERBATIM, SAME citation set — X9's "subset" requirement is satisfied at its tightest:
+		// equality, not a looser superset/subset relation this function would have to justify.
+		summary = append(summary, Span{
+			Text:      s.Text,
+			Kind:      Factual,
+			State:     SpanMeasured,
+			Citations: append([]string{}, s.Citations...),
+		})
+	}
+	if hasGap {
+		summary = append(summary, Span{
+			Text:  "Some aspects of this question could not be fully verified against the corpus; see the gaps marked below.",
+			Kind:  Factual,
+			State: SpanUnknown,
+		})
+	}
+	return summary
+}

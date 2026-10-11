@@ -163,6 +163,11 @@ type wireAnswer struct {
 	// See partiality() for what each means and why the refused text itself never crosses this field.
 	RefusedClaims int  `json:"refused_claims"`
 	Refusal       bool `json:"refusal"`
+	// Summary / Body — L3.8 (gates/L3.8/CONTRACT.md §1), ADDITIVE alongside Claims/RefusedClaims/
+	// Refusal above, which are UNCHANGED in name and meaning (inherited, not reinvented). See
+	// wireSpan/toWireSpans for the span shape and services/agent/explain.go for how they are built.
+	Summary []wireSpan `json:"summary"`
+	Body    []wireSpan `json:"body"`
 }
 
 type wireReport struct {
@@ -173,6 +178,42 @@ type wireReport struct {
 	// RefusedClaims / Refusal — the report-side sibling of wireAnswer's own fields; see partiality().
 	RefusedClaims int  `json:"refused_claims"`
 	Refusal       bool `json:"refusal"`
+	// Summary / Body — L3.8, X7: the report verb INHERITS the explainer form, same shape as wireAnswer.
+	Summary []wireSpan `json:"summary"`
+	Body    []wireSpan `json:"body"`
+}
+
+// wireSpan is L3.8's span (gates/L3.8/CONTRACT.md §1): the rendered prose span, its factual/connective
+// kind, its three-state rendering, and its citations in the SAME wireCitation object shape a claim
+// already carries (never a second citation shape).
+type wireSpan struct {
+	Text      string         `json:"text"`
+	Kind      string         `json:"kind"`
+	State     string         `json:"state"`
+	Citations []wireCitation `json:"citations"`
+}
+
+// toWireSpans maps agent.Span (services/agent/explain.go) to the wire shape, resolving each citation's
+// doc_id/section/store from infoByID — the SAME per-citation resolution toWireClaims already uses,
+// built from the admitted set this ask/report round retrieved (CONTRACT.md §0/X4: ask-time, scale-
+// independent, NOT routed through worthalook.go's separately-broken chunkDocIDs).
+func toWireSpans(spans []agent.Span, infoByID map[string]citationInfo) []wireSpan {
+	out := make([]wireSpan, len(spans))
+	for i, s := range spans {
+		cites := make([]wireCitation, len(s.Citations))
+		for j, id := range s.Citations {
+			wc := wireCitation{ChunkID: id}
+			if info, ok := infoByID[id]; ok {
+				wc.DocID = info.DocID
+				wc.Section = info.Section
+				wc.SectionGrade = info.SectionGrade
+				wc.Store = info.Store
+			}
+			cites[j] = wc
+		}
+		out[i] = wireSpan{Text: s.Text, Kind: string(s.Kind), State: string(s.State), Citations: cites}
+	}
+	return out
 }
 
 // partiality is Phase B / B3 (ops/CAMPAIGN-2026-09-10.md): "partiality declaration (refused-claim COUNT,
@@ -579,6 +620,14 @@ func (e *verbEngine) streamAnswer(w http.ResponseWriter, r *http.Request, questi
 	// even downgraded-but-visible.
 	wireClaims := toWireClaims(ans.Claims, infoByID)
 	refused, allRefused := partiality(wireClaims)
+
+	// L3.8 (gates/L3.8/CONTRACT.md §1): the explainer's summary/body spans, additive alongside the
+	// existing claims[]/refused_claims/refusal above. Built from the SAME emitted claims (ans.Claims)
+	// and the ORIGINAL drafted texts (proposed, 1:1 by index — see explain.go's own doc), never a
+	// second grounding pass. infoByID is the SAME ask-time, scale-independent per-citation resolution
+	// toWireClaims already uses (X4, CONTRACT.md §0).
+	explanation := agent.AssembleExplanation(explainProposedTexts(proposed), ans.Claims)
+
 	sw.event("result", wireAnswer{
 		Kind:          string(ans.Envelope.Kind),
 		Class:         string(ans.Envelope.Class),
@@ -586,6 +635,8 @@ func (e *verbEngine) streamAnswer(w http.ResponseWriter, r *http.Request, questi
 		Claims:        servedOnly(wireClaims),
 		RefusedClaims: refused,
 		Refusal:       allRefused,
+		Summary:       toWireSpans(explanation.Summary, infoByID),
+		Body:          toWireSpans(explanation.Body, infoByID),
 	})
 }
 
@@ -687,6 +738,12 @@ func (e *verbEngine) streamReport(w http.ResponseWriter, r *http.Request, reques
 	// honest; deleting the line hides a hole)" (report.go:26-27, docs/00 §2). Serve wireLines unfiltered.
 	wireLines := toWireClaims(rep.Lines, infoByID)
 	refused, allRefused := partiality(wireLines)
+
+	// L3.8/X7 (gates/L3.8/CONTRACT.md §2): the report verb INHERITS the explainer form — the SAME
+	// AssembleExplanation call streamAnswer uses, over rep.Lines/proposed instead of ans.Claims/proposed.
+	// Not a second, looser classifier (X7's own named mutant risk): one function, one home.
+	explanation := agent.AssembleExplanation(explainProposedTexts(proposed), rep.Lines)
+
 	sw.event("result", wireReport{
 		Kind:          string(rep.Envelope.Kind),
 		Class:         string(rep.Envelope.Class),
@@ -694,6 +751,8 @@ func (e *verbEngine) streamReport(w http.ResponseWriter, r *http.Request, reques
 		Lines:         wireLines,
 		RefusedClaims: refused,
 		Refusal:       allRefused,
+		Summary:       toWireSpans(explanation.Summary, infoByID),
+		Body:          toWireSpans(explanation.Body, infoByID),
 	})
 }
 
@@ -893,6 +952,19 @@ func draftOrRefuseEmptyDraft(attempt draftAttempt) (claims []proposedClaim, refu
 	}
 	// Two consecutive zero-claim drafts: refusal semantics, never silent.
 	return []proposedClaim{{Text: emptyDraftRefusalText}}, true, nil
+}
+
+// explainProposedTexts adapts the model's proposed claims to agent.AssembleExplanation's minimal input
+// (L3.8, gates/L3.8/CONTRACT.md §1) — just the drafted TEXT, by index, 1:1 with toClaims/AssembleAnswer/
+// AssembleReport's own output, which is what lets the span assembler render an attempted-but-refused
+// (X8, `unverified`) or ungroundable (`unknown`) span with the operator's own drafted words rather than
+// a placeholder.
+func explainProposedTexts(proposed []proposedClaim) []agent.ProposedClaimLike {
+	texts := make([]string, len(proposed))
+	for i, p := range proposed {
+		texts[i] = p.Text
+	}
+	return agent.ProposedTexts(texts)
 }
 
 // toClaims maps the model's proposed claims to grounding claims (pre-grounding — the class is the

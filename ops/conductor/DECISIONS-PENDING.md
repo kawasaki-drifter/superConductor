@@ -5,67 +5,20 @@ Proposer never equals decider. Reserved-set items still get filed here; the adju
 
 ## OPEN
 
-### D-28 — X4's gate harness needs `/v1/library` to see the same fixture chunks `/v1/ask` cites, but `knowledge.Store` deliberately has no exported corpus-insert path
+(none open at this time)
 
-`gates/L3.8/g_l38_x4_footnotes_resolve_test.go` (TestGL38X4_MeasuredSpanCitationDocIDResolvesInLibrary)
-asks a real `-tags gate` daemon a question, gets back a `measured` span citing `fixture-known-1` /
-`doc_id=fixture-doc-1`, then calls `GET /v1/library` and asserts `fixture-doc-1` appears among its rows.
-Measured, this session: it does not. `cmd/scd/verbs_gate.go`'s `wireVerbs()` wires the ask/report engine
-(`s.verbs`) directly off the in-memory `fixtureCorpus` slice, entirely independent of `s.store` (the real
-sqlite-backed `knowledge.Store` `/v1/library`'s `handleLibrary` reads via `s.store.Load().Retrieve(...)`).
-The harness (`gates/L3.8/harness_l38_test.go`'s `l38Boot`) runs `just run` with no `--corpus`/`SC_LOADOUT`,
-so `s.store` is a genuinely empty, freshly-migrated store — `/v1/library` correctly returns `[]`. This is
-not a bug in my span/wire code: X1-X3/X5/X6 all pass against the same boot, and CONTRACT.md §4 itself
-(the "named ambiguity") says the ask-time per-citation doc_id resolution (`citationInfoByChunkID`, which
-my `toWireSpans` reuses) is the SAFE, correct mechanism for X4 — the citation on the wire genuinely does
-carry `doc_id=fixture-doc-1` from the admitted set. The gap is purely that `/v1/library`'s OWN backing
-store never learns about `fixtureCorpus` at all under this boot composition, so the gate's own
-cross-check (compare the citation's doc_id against a separately-queried `/v1/library`) has nothing to
-match against.
-
-`services/knowledge/store.go`'s own file doc states, as an apparent IMMUTABLE-flavored design point:
-*"the corpus is read-only at runtime because Store has NO exported path that inserts a corpus row... If
-the serving process cannot write the corpus, generated sandbox code cannot reach a path that does
-(docs/01 §8 — 'read-only is non-negotiable')."* Any fix that gives `wireVerbs()` (even gate-only,
-`-tags gate`) a way to insert `fixtureCorpus`'s rows into `s.store` touches that stated invariant's
-letter, even if scoped to a build that never ships. I am not willing to decide unilaterally whether that
-invariant tolerates a gate-only carve-out, since `gates/worthalook-resolve`'s own analogous X4-shaped
-check (G-WALR-a) deliberately uses a DIFFERENT tier (`SC_LIVE=1`, a real model, a real `--corpus` ingest)
-rather than the `-tags gate` scripted-fixture tier this unit's CONTRACT.md §0 mandates for L3.8 — so the
-precedent cuts the other way (a real ingest, not a store-write back door) and I do not know if that is
-load-bearing or incidental.
-
-**Options:**
-1. Add a small, `//go:build gate`-only method on `knowledge.Store` (e.g. `SeedChunks`, a direct
-   `INSERT INTO corpus_chunk` of the 4-5 fixed fixture rows, no FTS index needed since `handleLibrary`'s
-   query path is the plain `ORDER BY c.id` arm) and call it once from `wireVerbs()`. Never compiled into
-   `cmd/build` (no `-tags gate`), so it cannot reach a shipped artifact or the sandbox path docs/01 §8
-   protects — same NATSEC carve-out discipline `docs/08 §3` already grants `verbs_gate.go` itself. Risk:
-   touches the LETTER of store.go's "no exported insert path" comment even though it is gate-only,
-   and a future contributor skimming the exported method list would see an insert path exists at all
-   (even if dead in production).
-2. Change `l38Boot` (gates/L3.8/harness_l38_test.go) to ALSO run a real, minimal `--corpus` ingest of the
-   same fixture chunks into `s.store` alongside booting the `-tags gate` scripted engine — i.e. make the
-   harness do what G-WALR-a's `SC_LIVE=1` tier does, instead of touching product code at all. This is a
-   gate-file change, which I am forbidden to make (NEVER write to `gates/`) — I can only propose it, not
-   implement it; whoever rules this would need to route the actual edit to the reviewer lane.
-3. Treat X4 as genuinely requiring the store-seeding fix (option 1) and accept the invariant-wording risk
-   as acceptable given the NATSEC gate-only precedent already set for `verbs_gate.go`/`fixtureCorpus`
-   itself — i.e. rule that "no exported corpus-insert path in a build that ships" is the actual invariant,
-   and a `-tags gate`-fenced one does not violate it, exactly as the existing scripted-model/fixture-corpus
-   composition does not violate "no fabrication path in a shipped artifact" (docs/08 §3's own reasoning,
-   extended one invariant over).
-4. Park X4 as a recorded gap in REPORT-L3.8.md and move on, leaving X1/X2/X3/X5/X6/X7/X8/X9 as the
-   measure of this cycle's progress, with X4 flagged OPEN pending this ruling.
-
-**Recommendation:** Option 3 — it reuses, rather than invents, the discipline `docs/08 §3` already
-ratified for exactly this situation (gate-only code that would be disqualifying in a shipped build is
-fine specifically because it never ships), and it keeps the fix in product code the reviewer's own X4
-gate is actually exercising, rather than asking the reviewer lane to alter the gate itself (option 2) or
-leaving a named property permanently unmeasured (option 4). But this is a real architectural-invariant
-reading, not an implementation detail, so it is not mine to decide — filing rather than acting.
-
-**Proposer:** builder, 2026-10-11
+(D-28 ruled 2026-10-11 — a refined option 2 adopted, AGAINST the proposer's own recommendation (option
+3): the harness seeds the fixture rows directly into the sqlite file by raw SQL before/alongside boot —
+mirroring `ingestion/corpus.py`'s own insert, done while "the system is not serving" exactly as
+`store.go`'s own doc already describes — rather than adding any new insert method to `knowledge.Store`
+under any build tag. This avoids extending `docs/08 §3`'s reviewer-authored, component-scoped
+`ModelProvider` carve-out to a second, structurally different component (the store `docs/01 §8`'s
+read-only invariant protects against sandboxed generated code) without a dedicated decision — unneeded,
+since a fully in-delegation alternative exists that never raises the question. Also avoids literal
+option 2's problem (a real `--corpus`/`SC_LIVE=1` ingest, which would wrongly promote X4 out of
+CONTRACT §0's scripted-fixture tier). Bound to the reviewer lane: implement in
+`gates/L3.8/harness_l38_test.go`. `knowledge.Store`'s exported surface is untouched — see
+DECISIONS-LOG.md)
 
 (D-27 ruled 2026-09-25 — option 3 adopted, AGAINST the proposer's own recommendation (option 1): a
 fully in-delegation path exists and does not need to park on "access only the operator has" — the

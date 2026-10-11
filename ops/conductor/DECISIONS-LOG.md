@@ -13,6 +13,73 @@ classify` before writing (a `docs/00-PRODUCT.md`-path probe round-tripped `const
 below unchanged, then deletes the staging file. This landing act is not a re-ruling — D-21 (filed by the
 reviewer over this exact mechanical gap) is ruled separately, below D-19.
 
+### D-28 — X4's gate harness needs `/v1/library` to see the same fixture chunks `/v1/ask` cites, but `knowledge.Store` deliberately has no exported corpus-insert path — RULED 2026-10-11 (delegated)
+
+**Verdict: RULE — a refined Option 2, AGAINST the proposer's stated recommendation (option 3).** The
+harness seeds the fixture rows directly into the target sqlite file by raw SQL, mirroring the shape
+`ingestion/corpus.py` already uses (`INSERT INTO corpus_chunk ...`), done BEFORE/alongside `just run`
+boots the `-tags gate` daemon — not through `knowledge.Store`'s Go API, and not by adding any new method
+to `Store` under any build tag. Bound to the reviewer lane (this is a `gates/L3.8/` file change; neither
+I nor the builder may write it): add the seed step to `gates/L3.8/harness_l38_test.go`'s `l38Boot` (or a
+sibling helper in the same package), opening the sqlite file the imminent `just run` will serve via
+`database/sql` + `modernc.org/sqlite` directly, inserting the fixed fixture rows with the same `id`/
+`doc_id`/`text`/`loc_*` columns ingestion already stamps. No embedding/FTS population needed —
+`handleLibrary`'s query path is the plain `ORDER BY c.id` arm, as the proposer itself already measured.
+
+**Reserved-set check, done first.** Not distribution, not the frozen v1.0 set, not a constitution
+amendment, not a physical/live operator act, not MBOM. The harder question the proposer actually asked —
+whether `docs/01-ARCHITECTURE.md` §8's "Store has NO exported path that inserts a corpus row" tolerates
+a `//go:build gate`-fenced carve-out — is the one I am declining to answer, for the reason below: an
+alternative that never raises it exists, is fully in-delegation, and costs nothing extra to take.
+
+**Why NOT option 3 (the proposer's own recommendation).** Option 3 reads `docs/08-MODEL-BOUNDARY.md` §3's
+build-tag-isolated fixture `ModelProvider` as a general license: "production builds physically cannot
+contain the fixture path" extended one invariant over, from the model-provider swap to `Store`'s
+insert surface. Weighed and rejected: `docs/08` §3 is a **reviewer-authored, explicitly reasoned design
+decision**, written in a doc the reviewer lane owns, scoped by name to one component (`ModelProvider`,
+already designed as a pluggable interface for exactly this purpose) with its own threat-model paragraph
+("a path that fabricates model output must not exist in a production build"). It was never generalized
+to `Store`, and `services/knowledge/store.go`'s own file doc states the property in the present tense,
+unconditionally — "Store has NO exported path that inserts a corpus row" — not "no exported path in a
+build that ships." Extending a one-component precedent to a second, structurally different component
+(a data store whose read-only-ness is the thing standing between a captured box's sandboxed generated
+code and the evidentiary record, `docs/01` §8) is a genuine architecture decision, not a mechanical
+reapplication — which is exactly the proposer's own stated uncertainty ("I do not know if that is
+load-bearing or incidental"). I don't need to resolve that harder generalization to unblock X4, and not
+resolving it now preserves it for a future case that actually needs a `Store`-side carve-out to argue on
+its own evidence, rather than being decided as a side effect of this one gate's plumbing.
+
+**Why NOT the proposer's literal option 2 (a real `--corpus` ingest, `G-WALR-a`'s `SC_LIVE=1` tier).**
+That tier requires a real model and contradicts `CONTRACT.md §0`'s mandate that every `gates/L3.8` check
+run the `-tags gate` scripted-fixture tier. The refined version above gets the same effect — the corpus
+file carries the fixture rows before the daemon opens it — without promoting X4 out of its assigned
+tier, because it writes the file directly rather than running a real ingest pipeline. `store.go`'s own
+doc comment already names this exact channel as legitimate and pre-existing: "Ingestion ... writes the
+file directly while the system is not serving." The harness seeding fixture rows into its own throwaway
+clone's db file, before boot, in a test binary that never ships, is the same shape — not a new one.
+
+**Consideration against this ruling, stated and weighed.** Reimplementing `corpus_chunk`'s insert shape
+in Go test code creates a second place that must track the schema if it ever changes — a minor drift
+risk `ingestion/corpus.py` alone doesn't have. Weighed: this is an implementation detail inside a
+gates/ file the reviewer owns and can resolve either way (duplicate the INSERT shape in Go, or shell out
+to a trimmed copy of the real ingestion script against a small fixture definition) — it does not bear on
+the invariant question above and is not mine to pin down further.
+
+**Why option 1/4 are not adopted either.** Option 1 (park X4 as a recorded gap) is foreclosed by
+`docs/03-METHOD.md` §5 ("never stall waiting for a decision") precisely because an implementable,
+in-delegation fix exists today — stalling is for when no such path exists, not a default. Option 2
+verbatim (the gate-file change) is correct in shape but incomplete in mechanism as the proposer stated
+it; the refinement above is what actually lands it without the tier promotion.
+
+**Binds:** reviewer lane — implement the direct-seed step in `gates/L3.8/harness_l38_test.go` (or a
+sibling helper), verify `TestGL38X4_MeasuredSpanCitationDocIDResolvesInLibrary` goes green against it,
+and keep the recorded mutant for X4 pointed at the real wiring (`citationInfoByChunkID`/`toWireSpans`),
+not at the seed step itself. `knowledge.Store`'s exported surface is untouched by this ruling — no new
+method, gated or not. No OPEN-FINDINGS row exists for this gap; none opened, since the fix lands within
+the same cycle's gate-authoring work.
+
+**Delegated; reopens at operator word.**
+
 ### D-27 — `24RETR-P25`/`G-RCD`'s own CONTRACT prescribes stripping 11 rows from a `ops/*-evidence/` file that `guard-paths.sh` mechanically blocks every conductor role, every mode, from writing — how does the builder lane land the fix? — RULED 2026-09-25 (delegated)
 
 **Verdict: RULE — option 3 adopted, AGAINST the proposer's own recommendation (option 1).** Option 2 and

@@ -1,5 +1,7 @@
 # Prepared: `docs/07-APP-API.md` §3 amendment — the minimal field set `gates/L5.7` H-L57-1 named
 
+> **APPLIED 2026-10-11 (operator word), AMENDED: rows 1–3 as prepared; row 4 decided as a new token-requiring `GET /v1/posture`, neither offered `/v1/status` shape. See `docs/07-APP-API.md` §8 rev 2. This file is now history.**
+
 `docs/07-APP-API.md` is not one of the four constitution docs mechanically denied to every conductor role
 (00/01/02/03/04), but D-15 (`ops/conductor/DECISIONS-LOG.md`, ruled 2026-09-21) routes this through the
 same channel docs/07 itself used to resolve H2, under its own header rule — **"the reviewer and builder

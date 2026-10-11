@@ -60,6 +60,10 @@ CLOSED (`docs/00` §6, 2026-09-27); nothing here reopens it. This cycle, in orde
    chunk→document lookup dead at corpus scale — gate-first, no operator block) and `R3-4` (the document
    reader — blocked on the operator applying `prepared-diffs/R3-4-docs07-library-chunk-order.md`; the
    reader-assembly gate is reviewer work the round after it lands).
+   **Updated 2026-10-11 (same day, operator word): the R3-4 diff is APPLIED, amended — `docs/07` §8 rev 2 —
+   so R3-4 is no longer operator-blocked; and `24LIB-P1` joins this step: the bare `/v1/library` is a
+   `MaxLimit` sample at corpus scale, so the reader and the footnote path use the new document-scoped
+   read (`?doc_id=`), gated against a fixture corpus larger than `MaxLimit`.**
 3. **Builder builds L3.8 to green; the mutant pass accepts.** No verb's existing gate is relaxed to get
    there; REPORT inherits the form (X7).
 4. **`R3-5` server half** (a liveness event while a stage is in flight) once step 1's gates exist — the

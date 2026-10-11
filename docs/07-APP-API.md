@@ -99,8 +99,9 @@ against the real symbol.
 | Route | Surface | Backs onto | Response |
 |---|---|---|---|
 | `GET /v1/status` | L5.1 health dot, L5.4 System | **exists** — `capability.Registry.Status()` | JSON object: capability-name → known state string (`never-fired`\|`exercised`). Unchanged; the floor gate G-L5a already guards it. |
-| `GET /v1/roster` | L5.4 model roster + origin policy, **read-only** | `router.Manifest` (the signed loadout) | array of `{name, capability, tier, origin, resident}` from the manifest entries. **No field override** — read-only by contract (`docs/02` §D-L5). |
-| `GET /v1/library` | L5.3 Library | `services/knowledge` corpus/store (`store.Open`) + the appliance's own pre-built self-knowledge store, both read | array of onboard docs. **`provenance` is sourceable now** (chunk-level, `corpus_chunk`); `source` and **`last_refreshed`** (`docs/02` §D-L5) require a document-level read-model that **provisioning stamps at ingest (Phase 4)** — the store has no `last_refreshed` today. Phase 1 serves the onboard list + `provenance`; the fuller shape completes with provisioning. Read-only. Each row also carries **`store`**: `"mission"` (the operator's provisioned corpus) or `"appliance"` (the appliance's own shipped documentation, `docs/00` §6) — the two are never merged unlabeled. |
+| `GET /v1/roster` | L5.4 model roster + origin policy, **read-only**; L5.7 System's loadout table (P8) | `router.Manifest` (the signed loadout) | array of `{name, capability, tier, origin, resident, digest, lineage}` from the manifest entries. **`digest`/`lineage` (L5.7 P8, `24CONF-P15`-adjacent)** surface values ALREADY PRESENT on the signed loadout file (`services/inference/loadout.go`) — not a new computation, an exposure of an already-attested value. **No field override** — read-only by contract (`docs/02` §D-L5). |
+| `GET /v1/library` | L5.3 Library; L5.7 Library table (P7); L5.7 R3-4 document reader; L3.8 X4 (a footnote opens its source) | `services/knowledge` corpus/store (`store.Open`) + the appliance's own pre-built self-knowledge store, both read | array of chunk rows `{id, doc_id, provenance, text, store, parent_text, loc_start}`. **`provenance` is sourceable now** (chunk-level, `corpus_chunk`); `source`, `last_refreshed`, **`category`, `ingested`, and `attestation`** (`docs/02` §D-L5; L5.7 P7, `gates/L5.7` H-L57-1) ALL require the SAME document-level read-model that **provisioning stamps at ingest (Phase 4)** — the store has none of the five today; they complete with provisioning, together, not field-by-field. **`loc_start` (int, R3-4)** surfaces `Chunk.Locator.Start` — a value ALREADY COMPUTED on every `Retrieve` call from ingest-time `corpus_chunk.loc_start`; ascending `(loc_start, id)` within one `doc_id` is that document's true store order. **Two scoped reads (decided 2026-10-11, §8 rev 2) — both additive query parameters; the bare route is unchanged:** **`?doc_id=<doc_id>`** returns ONLY that document's rows, ascending by `(loc_start, id)`, at most `knowledge.MaxLimit` rows per call; `&after=<loc_start>,<id>` (the last row received, exclusive on the ordered pair) fetches the next page; a page shorter than `MaxLimit` is the last; an unknown `doc_id` returns `[]`. **`?view=documents`** returns one row per onboard document, `{doc_id, store, chunks}` (`chunks` = that document's true chunk count), ascending by `(store, doc_id)`, paged the same way with `&after=<store>,<doc_id>`. **The document reader, any footnote/citation "open the source" path, and the Library table's document list and totals MUST use the scoped reads.** The BARE route is bounded at `MaxLimit` rows per store in chunk-id order: on a corpus larger than that it is a SAMPLE, not the corpus (`24LIB-P1` — measured 2026-10-11: 1,000 of ~43.8k mission chunks, ids `000058…`–`05c836…`), and reassembling a document or counting a library from it is a correctness failure, not a cosmetic one. Read-only. Each row also carries **`store`**: `"mission"` (the operator's provisioned corpus) or `"appliance"` (the appliance's own shipped documentation, `docs/00` §6) — the two are never merged unlabeled. |
+| `GET /v1/posture` | L5.7 rail + status strip (P2); Provision's post-dark readback (P9) | the seal's custody state (`cmd/scd/provision.go`, `services/seal`), the persisted go-dark state, the open mission id | JSON object `{custody, network, mission_id}` — three strings. `network` is `"dark"` \| `"online"` \| `"unknown"`; `custody`'s closed vocabulary is fixed by the reviewer's CONTRACT against what the server can actually attest; a value the appliance cannot establish is the literal `"unknown"` — never omitted, never guessed. **Requires the §2 token.** Deliberately a NEW route, not new keys on `/v1/status` (decided 2026-10-11, §8 rev 2): `/v1/status` is the tokenless liveness carve-out (§2), and custody posture and a mission id do not belong on an unauthenticated route; a separate route also leaves `/v1/status`'s frozen shape floor (`G-L5a`) and `gates/wire` untouched and needs no reserved-key convention. Read-only; re-presents, decides nothing (D-15). |
 | `GET /v1/transparency` | L5.4 transparency log | the record/`envelope` log | ordered array of envelopes (§4 shape). Read-only. |
 | `GET /v1/wire` | client conformance | `api/wire` manifest | the wire manifest (§1). |
 
@@ -152,7 +153,10 @@ require the §2 token, and are only meaningful while briefly online. Substance i
 (Python `uv`, provisioning-time, outside the self-heal path, `docs/05` §2). The ingest/refresh pipeline
 is a **new build unit with its own reviewer-authored gate** (provenance stamped at ingest, loadout
 refresh atomicity, the "go dark" transition) — in scope, tracked alongside the wiring work. `dark` is the
-unambiguous return-to-resting-state transition (`docs/02` §D-L5).
+unambiguous return-to-resting-state transition (`docs/02` §D-L5). **`ingest`'s `{ingested, staging}` and
+`refresh`'s `{refreshed}` each gain one additive key, `attestation` (string) — L5.7 P9's per-step
+attestation (`gates/L5.7` H-L57-1), naming the pipeline's own already-run staging/canary integrity check
+on the wire rather than adding a new one.**
 
 ---
 
@@ -264,6 +268,21 @@ builder builds each — the method's order is unchanged.
 
 ## 8. Change log
 
+- *(rev 2 — 2026-10-11, operator word; choices made in the attended session at the operator's delegation
+  and reopenable at his word)* Applies the two staged amendments, both AMENDED on application.
+  **(a) `prepared-diffs/D-15-docs07-l57-minimal-fields.md` (H-L57-1):** `/v1/roster` gains `digest`/
+  `lineage`; `/v1/library` names `category`/`ingested`/`attestation` as Phase-4 stamps; the provision verbs
+  gain a per-step `attestation` — all three as prepared. Row 4 is decided as NEITHER offered shape: custody
+  / network / mission id go on a new token-requiring `GET /v1/posture`, because `/v1/status` is the
+  tokenless liveness carve-out and must not carry custody posture or a mission id; this also leaves
+  `G-L5a` and `gates/wire` untouched. **(b) `prepared-diffs/R3-4-docs07-library-chunk-order.md` (R3-4):**
+  `loc_start` is added as prepared — but the diff's premise that `/v1/library` returns a document's rows
+  "already fully" is FALSE at corpus scale (the bare route serves the first `MaxLimit` chunk ids per store:
+  1,000 of ~43.8k mission chunks, measured — `24LIB-P1`), so two scoped reads are added: `?doc_id=` (the
+  reader's and the footnote's data path, in store order, paged) and `?view=documents` (the complete
+  document index for the Library table). Nothing here is built or gated yet: per this document's header,
+  the reviewer gates each new shape first — per `24COND-GATELIVE-1`, against a fixture corpus LARGER than
+  `MaxLimit` — and the builder wires to green.
 - *(rev 1 — operator decisions folded in)* App-facing product HTTP API, S.6 single-source-of-truth wire
   manifest, the three verbs + read surfaces bound to frozen signatures, real-binary conformance gate
   defined. **Decisions:** H1 client conformance LIVE; H3 per-run `.run/token` bearer auth (declared in

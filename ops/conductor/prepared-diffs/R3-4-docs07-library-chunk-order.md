@@ -1,5 +1,7 @@
 # Prepared: `docs/07-APP-API.md` §3 amendment — one additive field, chunk store-order on `/v1/library`
 
+> **APPLIED 2026-10-11 (operator word), AMENDED: `loc_start` as prepared, plus two scoped reads (`?doc_id=`, `?view=documents`) because the bare `/v1/library` is a `MaxLimit` sample at corpus scale (`24LIB-P1`) — the "already fully returned" premise below is false. See `docs/07-APP-API.md` §8 rev 2. This file is now history.**
+
 `docs/07-APP-API.md` is not one of the four constitution docs mechanically denied to every conductor role
 (00/01/02/03/04), but the same channel D-15 used for H-L57-1 applies here, under `docs/07`'s own header
 rule — **"the reviewer and builder are forbidden from inventing the product API"** — so this stages a

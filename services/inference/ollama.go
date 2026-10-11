@@ -204,6 +204,10 @@ type chatRequest struct {
 	Temperature    float64        `json:"temperature"`
 	Seed           int            `json:"seed"`
 	ResponseFormat map[string]any `json:"response_format,omitempty"`
+	// ReasoningEffort is sent ONLY by the compose call (complete.go, ComposeText; `24L38-P3`). Empty —
+	// omitted from the request — everywhere else, so the ANSWER and attribution requests are
+	// byte-identical to what they were before this field existed.
+	ReasoningEffort string `json:"reasoning_effort,omitempty"`
 }
 
 // deterministicSeed is fixed, not random: Temperature 0 alone does not guarantee byte-identical

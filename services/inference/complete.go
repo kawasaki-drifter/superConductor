@@ -20,12 +20,31 @@ import (
 // same temperature 0; only the response shaping and the system message differ, so the ANSWER path is
 // unchanged.
 func (m *ollamaModel) Complete(ctx context.Context, prompt string) (string, error) {
+	return m.complete(ctx, prompt, "")
+}
+
+// ComposeText is the generator call L3.8's composer makes on the LIVE provider (X10 MECHANISM,
+// docs/design/L3.8-composer-prompt.md; finding `24L38-P3`). It exists because Turn is the wrong call for
+// it, for the same reason Turn was the wrong call for attribution: Turn prepends systemGuide and locks the
+// reply to the claims JSON schema, so a composer asked through Turn can only answer `{"claims":[…]}` —
+// never the tagged sentences its reply grammar is read for — and every composition falls back to the
+// span list after a full-effort generation (measured on a development instance, 2026-10-11: 70 s spent,
+// nothing composed). This is Complete — same endpoint, same model, temperature 0, fixed seed, plain-text
+// reply, and the SAME single HTTP call site — with the composer's instructions and its statements sent as
+// one user message, and `reasoning_effort: "low"` (measured on this call: 11–13 s against 55 s, same
+// format obedience). It grounds nothing: every sentence it returns still has to pass backing.backs.
+func (m *ollamaModel) ComposeText(ctx context.Context, system, user string) (string, error) {
+	return m.complete(ctx, system+"\n\n"+user, "low")
+}
+
+func (m *ollamaModel) complete(ctx context.Context, prompt, reasoningEffort string) (string, error) {
 	body, err := json.Marshal(chatRequest{
-		Model:       m.tag,
-		Messages:    []chatMessage{{Role: "user", Content: prompt}},
-		Stream:      false,
-		Temperature: 0,
-		Seed:        deterministicSeed,
+		Model:           m.tag,
+		Messages:        []chatMessage{{Role: "user", Content: prompt}},
+		Stream:          false,
+		Temperature:     0,
+		Seed:            deterministicSeed,
+		ReasoningEffort: reasoningEffort,
 		// no ResponseFormat: the reply is plain text, not the claims schema (chatRequest omits it).
 	})
 	if err != nil {

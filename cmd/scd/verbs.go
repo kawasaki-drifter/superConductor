@@ -988,9 +988,29 @@ func draftOrRefuseEmptyDraft(attempt draftAttempt) (claims []proposedClaim, refu
 // text and asked to return text), and agent.Model is the one interface both the scripted canary
 // (cmd/scd/verbs_gate.go) and the live Ollama provider (services/inference) already implement, so
 // nothing new has to be wired for either build.
+// composeTexter is the plain-text compose call a live generator offers (services/inference
+// ComposeText). Optional by design: agent.Model stays the one interface every provider implements.
+type composeTexter interface {
+	ComposeText(ctx context.Context, system, user string) (string, error)
+}
+
+// composeTimeout bounds the one further generator call. The call was measured at 11–13 s on the
+// appliance's generator; a minute is generous, and past it the answer is the span list.
+const composeTimeout = 60 * time.Second
+
 func (e *verbEngine) composeFunc(ctx context.Context, model agent.Model) agent.ComposeFunc {
 	return func(question string, statements []agent.ComposeStatement) (string, error) {
 		msgs := agent.BuildComposeMessages(e.composePrompt.Text, question, statements)
+		// `24L38-P3`: on the live provider Turn locks the reply to the claims JSON schema, so the
+		// composer's tagged sentences can never come back through it. A model that offers the plain-text
+		// compose call is asked through that instead, under its own deadline — a composer that is slow or
+		// stuck costs the operator a bounded wait and then the honest span list, never a hung ask. The
+		// scripted canary (verbs_gate.go) implements only Turn and is asked exactly as before.
+		if ct, ok := model.(composeTexter); ok {
+			cctx, cancel := context.WithTimeout(ctx, composeTimeout)
+			defer cancel()
+			return ct.ComposeText(cctx, msgs[0].Content, msgs[1].Content)
+		}
 		step, err := model.Turn(ctx, msgs)
 		if err != nil {
 			return "", err

@@ -124,3 +124,14 @@ No D-items filed yet — nothing has blocked progress; the holes above are imple
 unit's own declared discretion (CONTRACT.md §0, §3, §6), not unratified scope questions. If something
 during Phase 2 turns out to need an operator ruling, it goes to `ops/conductor/DECISIONS-PENDING.md` per
 the addendum, not here.
+
+## Phase 2/3 — DONE (closed out retroactively, see REPORT-L3.8.md)
+
+Built per the order above: shared span/classifier infra (`ff25a8a54` plan → `8e8a5951d` infra,
+`services/agent/explain.go` + wire plumbing into both `streamAnswer`/`streamReport`) → X8 correction
+(`9fc035ff5`, measured the real pipeline diverges from CONTRACT.md's assumed mechanism one stage earlier
+than planned, in `attribute.go`, and added a second `UnverifiedCitations` source rather than forcing the
+fixture to match the wrong mechanism). All nine gates green; reviewer's nine acceptance mutants (X1-X9)
+9/9 RED (REVIEW-r247, `348e2b2f1`). **L3.8 ACCEPTED.** Full account in `REPORT-L3.8.md` (written
+retroactively at REVIEW-r247's own flagged gap — no report existed past this file's Phase-1 entry).
+No new holes beyond those recorded above.

@@ -116,6 +116,16 @@ func (e *verbEngine) attribute(ctx context.Context, model agent.Model, proposed 
 		}
 		id, score, ok := attributeByArgmax(admitted, c.Text, question, selfCited)
 		if !ok {
+			// L3.8/X8 (gates/L3.8/CONTRACT.md §1): before discarding the self-citation (24GROUND-P34
+			// below, unchanged), preserve it as an UNVERIFIED attempt IF it named a real admitted
+			// chunk — distinct from a claim that never named one at all (selfCited == "", e.g. the
+			// corpus-absent-bait claim, which must stay a bare `unknown`, never `unverified` — X2's
+			// own requirement that the bait never reach a new rendering path). This does not change
+			// what gets CITED (c.Citations is still cleared below, same as before) — only what the
+			// render layer is told was attempted.
+			if selfCited != "" {
+				c.UnverifiedCitations = []string{selfCited}
+			}
 			c.Citations = nil // 24GROUND-P34: discard any first-pass self-citation — argmax found no
 			// admitted chunk that backs this claim, so the answer turn's own guess does not survive
 			// either, whatever it was.

@@ -87,6 +87,22 @@ type proposedClaim struct {
 	Text      string   `json:"text"`
 	Citations []string `json:"citations"`
 	Class     string   `json:"class"`
+	// UnverifiedCitations is L3.8/X8's additive observation (gates/L3.8/CONTRACT.md §1), set ONLY by
+	// attribute() (attribute.go) — never parsed from model output, so it carries no json tag. A claim's
+	// SELF-cited citation RESOLVES (names a real admitted chunk) but attributeByArgmax's own entailment
+	// score for that chunk falls below CalibratedThreshold: the citation does not survive to
+	// c.Citations (24GROUND-P34's "nothing is trusted because the model said so" still applies in
+	// full), but the attempt is preserved here so the span assembler (services/agent/explain.go) can
+	// render `unverified` rather than the bare `unknown` a citation that never resolved at all gets.
+	// Distinct from, and the ONLY thing added beside, services/agent's own keptCitations-side
+	// UnverifiedCitations (grounding.Claim) — that one catches a citation that survives attribution and
+	// resolves into `known` but is refused by the entailment veto on ITS OWN second ask (backing.go's
+	// b.backs); THIS one catches a citation refused one stage earlier, by attribute()'s own argmax
+	// (measured: the "unbacked" fixture witness is refused HERE, scored 0.0 as a direct contradiction,
+	// never reaching AssembleAnswer with any citation left to re-ask about at all). Both are needed —
+	// CONTRACT.md's own text describes the keptCitations mechanism, but measured against the real
+	// `-tags gate` pipeline, THIS is the one that actually fires for the frozen "unbacked" witness.
+	UnverifiedCitations []string
 }
 
 // modelOutput is the model's proposed answer/report: a list of claims. Reused for both verbs — Ask
@@ -955,16 +971,21 @@ func draftOrRefuseEmptyDraft(attempt draftAttempt) (claims []proposedClaim, refu
 }
 
 // explainProposedTexts adapts the model's proposed claims to agent.AssembleExplanation's minimal input
-// (L3.8, gates/L3.8/CONTRACT.md §1) — just the drafted TEXT, by index, 1:1 with toClaims/AssembleAnswer/
-// AssembleReport's own output, which is what lets the span assembler render an attempted-but-refused
-// (X8, `unverified`) or ungroundable (`unknown`) span with the operator's own drafted words rather than
-// a placeholder.
+// (L3.8, gates/L3.8/CONTRACT.md §1) — the drafted TEXT and attribute()'s own UnverifiedCitations
+// observation, by index, 1:1 with toClaims/AssembleAnswer/AssembleReport's own output. The text is what
+// lets the span assembler render an attempted-but-refused (X8, `unverified`) or ungroundable (`unknown`)
+// span with the operator's own drafted words rather than a placeholder; UnverifiedCitations is what
+// lets it tell "resolved but refused by attribute()'s own argmax" apart from "never named a candidate
+// at all" — see proposedClaim.UnverifiedCitations' own doc for why attribute() (not keptCitations) is
+// measured to be the stage that actually fires for the frozen "unbacked" fixture witness.
 func explainProposedTexts(proposed []proposedClaim) []agent.ProposedClaimLike {
 	texts := make([]string, len(proposed))
+	unverified := make([][]string, len(proposed))
 	for i, p := range proposed {
 		texts[i] = p.Text
+		unverified[i] = p.UnverifiedCitations
 	}
-	return agent.ProposedTexts(texts)
+	return agent.ProposedClaims(texts, unverified)
 }
 
 // toClaims maps the model's proposed claims to grounding claims (pre-grounding — the class is the

@@ -88,10 +88,22 @@ func AssembleExplanation(proposed []ProposedClaimLike, emitted []grounding.Claim
 
 	for i, c := range emitted {
 		var draftedText string
+		var attributeUnverified []string
 		if i < len(proposed) {
 			draftedText = proposed[i].Text
+			attributeUnverified = proposed[i].UnverifiedCitations
 		} else {
 			draftedText = c.Text
+		}
+
+		// L3.8/X8: TWO independent stages can observe "resolved but refused" (see cmd/scd/verbs.go's
+		// proposedClaim.UnverifiedCitations doc for why both exist) — attribute()'s own argmax
+		// (attributeUnverified, measured as the one that actually fires for the frozen "unbacked"
+		// witness) and keptCitations' veto re-ask (c.UnverifiedCitations, CONTRACT.md's own described
+		// mechanism, for a claim that survives attribution still cited). Either is sufficient.
+		unverified := c.UnverifiedCitations
+		if len(unverified) == 0 {
+			unverified = attributeUnverified
 		}
 
 		cand := candidateSpan{draftedNew: true}
@@ -103,13 +115,13 @@ func AssembleExplanation(proposed []ProposedClaimLike, emitted []grounding.Claim
 			for _, id := range cand.citations {
 				groundedCitations[id] = true
 			}
-		case len(c.UnverifiedCitations) > 0:
+		case len(unverified) > 0:
 			// X8: a candidate citation RESOLVED but the veto REFUSED it. Render the ATTEMPTED claim's
 			// own drafted words (never AssembleReport's literal Unknown placeholder), carrying the
 			// preserved citation — never measured, never dropped.
 			cand.text = draftedText
 			cand.state = SpanUnverified
-			cand.citations = append([]string{}, c.UnverifiedCitations...)
+			cand.citations = append([]string{}, unverified...)
 		default:
 			// No citation reached certification and none survived to preserve: the direct descendant
 			// of today's Unknown-text line / uncited-measured downgrade, generalised to span
@@ -178,23 +190,28 @@ func allCited(cites []string, grounded map[string]bool) bool {
 	return true
 }
 
-// ProposedClaimLike is the minimal view AssembleExplanation needs of a drafted claim — just its text,
-// by index — so this package does not import cmd/scd's proposedClaim (which would be a dependency
-// inversion: services/agent is imported BY cmd/scd, never the reverse) and does not need a second,
-// competing claim type of its own beyond what grounding.Claim already carries. cmd/scd supplies this
-// view at the wire boundary.
+// ProposedClaimLike is the minimal view AssembleExplanation needs of a drafted claim — its text and
+// any attribute()-stage unverified-citation observation (X8), by index — so this package does not
+// import cmd/scd's proposedClaim (which would be a dependency inversion: services/agent is imported BY
+// cmd/scd, never the reverse) and does not need a second, competing claim type of its own beyond what
+// grounding.Claim already carries. cmd/scd supplies this view at the wire boundary.
 type ProposedClaimLike struct {
-	Text string
+	Text                string
+	UnverifiedCitations []string
 }
 
-// ProposedTexts adapts a slice of drafted texts (cmd/scd's proposedClaim.Text, in practice) into
-// AssembleExplanation's minimal input. A free function rather than a generic constraint on
-// AssembleExplanation itself, so the caller (which already has the drafted text sitting in its own
-// slice) does not need to know this package's internal candidate shape.
-func ProposedTexts(texts []string) []ProposedClaimLike {
+// ProposedClaims adapts parallel text/unverified-citation slices (cmd/scd's proposedClaim.Text and
+// .UnverifiedCitations, 1:1 by index) into AssembleExplanation's minimal input. A free function rather
+// than a generic constraint on AssembleExplanation itself, so the caller (which already has these
+// sitting in its own slice) does not need to know this package's internal candidate shape.
+func ProposedClaims(texts []string, unverifiedCitations [][]string) []ProposedClaimLike {
 	out := make([]ProposedClaimLike, len(texts))
 	for i, t := range texts {
-		out[i] = ProposedClaimLike{Text: t}
+		pc := ProposedClaimLike{Text: t}
+		if i < len(unverifiedCitations) {
+			pc.UnverifiedCitations = unverifiedCitations[i]
+		}
+		out[i] = pc
 	}
 	return out
 }

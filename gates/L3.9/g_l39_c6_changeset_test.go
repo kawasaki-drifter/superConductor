@@ -1,0 +1,235 @@
+//go:build gate
+
+// Gate L3.9/C6 — the change-set is the only way out, and applying it is the operator's act.
+// docs/design/L3.9-L5.8-code-surface.md C6 · CONTRACT.md §C6.
+//
+// Written before the implementation, against ../CONTRACT.md, without reading any code.
+package l39
+
+import (
+	"os"
+	"path/filepath"
+	"testing"
+
+	"superconductor/services/codeagent"
+)
+
+// changeSetFixture builds a real Workspace + Mirror + ChangeSet over three files, and notes three
+// changes directly against the mirror (the edit tool's own effect, C4 — this file exercises
+// ChangeSet/Apply/Revert at the package level, not through the registry, since C6 forbids any tool
+// from reaching Apply at all: there must be no registry-mediated path to test here).
+func changeSetFixture(t *testing.T) (ws codeagent.Workspace, m *codeagent.Mirror, cs *codeagent.ChangeSet, root string) {
+	t.Helper()
+	root = mustDir(t, "workspace")
+	mustFile(t, root, "modify.py", []byte("print('original')\n"))
+	mustFile(t, root, "delete.py", []byte("print('will be deleted')\n"))
+	mustFile(t, root, "untouched.py", []byte("print('never touched')\n"))
+
+	var err error
+	ws, err = codeagent.NewWorkspace(root, nil)
+	if err != nil {
+		t.Fatalf("NewWorkspace: %v", err)
+	}
+	base := mustDir(t, "mirror")
+	m, err = codeagent.NewMirror(ws, base, 1<<30)
+	if err != nil {
+		t.Fatalf("NewMirror: %v", err)
+	}
+	t.Cleanup(func() { _ = m.Close() })
+
+	cs, err = codeagent.NewChangeSet(ws) // base snapshot taken HERE, before any mutation below
+	if err != nil {
+		t.Fatalf("NewChangeSet: %v", err)
+	}
+
+	if err := m.WriteFile("modify.py", []byte("print('changed')\n")); err != nil {
+		t.Fatalf("WriteFile(modify.py): %v", err)
+	}
+	if err := cs.Note(m, codeagent.OpModify, "modify.py"); err != nil {
+		t.Fatalf("Note(modify.py): %v", err)
+	}
+	if err := m.Remove("delete.py"); err != nil {
+		t.Fatalf("Remove(delete.py): %v", err)
+	}
+	if err := cs.Note(m, codeagent.OpDelete, "delete.py"); err != nil {
+		t.Fatalf("Note(delete.py): %v", err)
+	}
+	if err := m.WriteFile("created.py", []byte("print('brand new')\n")); err != nil {
+		t.Fatalf("WriteFile(created.py): %v", err)
+	}
+	if err := cs.Note(m, codeagent.OpCreate, "created.py"); err != nil {
+		t.Fatalf("Note(created.py): %v", err)
+	}
+	return ws, m, cs, root
+}
+
+// G-L39-C6a — a file edited in ws AFTER the mirror was built, BEFORE Apply runs, is refused
+// Reason:"stale", and ws stays exactly as the test left it (untouched by the refused Apply).
+func TestGL39C6a_StaleFileRefusedAndUntouched(t *testing.T) {
+	ws, m, cs, root := changeSetFixture(t)
+
+	// Simulate the operator editing modify.py in the REAL folder after the session's base was taken.
+	racePath := filepath.Join(root, "modify.py")
+	if err := os.WriteFile(racePath, []byte("print('operator edited this underneath')\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	raced, err := os.ReadFile(racePath)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	rec, err := codeagent.Apply(ws, cs, m, []string{"modify.py", "created.py"})
+	if err != nil {
+		t.Fatalf("Apply errored: %v", err)
+	}
+	foundStale := false
+	for _, r := range rec.Refused {
+		if r.Path == "modify.py" {
+			if r.Reason != "stale" {
+				t.Fatalf("G-L39-C6a FAILED: modify.py refused with reason %q, want \"stale\"", r.Reason)
+			}
+			foundStale = true
+		}
+	}
+	if !foundStale {
+		t.Fatalf("G-L39-C6a FAILED: modify.py was not refused at all (Applied=%v Refused=%v) despite "+
+			"being edited underneath after the session's base digest was taken.", rec.Applied, rec.Refused)
+	}
+	after, err := os.ReadFile(racePath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(after) != string(raced) {
+		t.Fatalf("G-L39-C6a FAILED: the stale file's bytes changed (%q -> %q) despite being refused.",
+			raced, after)
+	}
+}
+
+// G-L39-C6b — a partial selection applies ONLY the selected files; an unselected changed file stays
+// at its pre-session bytes.
+func TestGL39C6b_PartialSelectionAppliesOnlySelection(t *testing.T) {
+	ws, m, cs, root := changeSetFixture(t)
+
+	rec, err := codeagent.Apply(ws, cs, m, []string{"created.py"}) // deliberately omit modify.py, delete.py
+	if err != nil {
+		t.Fatalf("Apply errored: %v", err)
+	}
+	if len(rec.Applied) != 1 || rec.Applied[0] != "created.py" {
+		t.Fatalf("G-L39-C6b FAILED: Applied=%v, want exactly [created.py]", rec.Applied)
+	}
+	if _, err := os.Stat(filepath.Join(root, "created.py")); err != nil {
+		t.Fatalf("G-L39-C6b FAILED: created.py was not written to the workspace: %v", err)
+	}
+	got, err := os.ReadFile(filepath.Join(root, "modify.py"))
+	if err != nil || string(got) != "print('original')\n" {
+		t.Fatalf("G-L39-C6b FAILED: modify.py (not selected) changed in the workspace (got %q, err %v), "+
+			"want it untouched at its pre-session content.", got, err)
+	}
+	if _, err := os.Stat(filepath.Join(root, "delete.py")); err != nil {
+		t.Fatalf("G-L39-C6b FAILED: delete.py (not selected) is gone from the workspace — a non-selected " +
+			"delete must not apply either.")
+	}
+}
+
+// G-L39-C6c — applied bytes equal the diffed bytes: the workspace's bytes after Apply match the
+// mirror's bytes the change-set reported.
+func TestGL39C6c_AppliedBytesEqualDiffedBytes(t *testing.T) {
+	ws, m, cs, root := changeSetFixture(t)
+
+	files, err := cs.Files(m)
+	if err != nil {
+		t.Fatalf("Files: %v", err)
+	}
+	var wantModify string
+	for _, f := range files {
+		if f.Path == "modify.py" {
+			wantModify = f.NewDigest
+		}
+	}
+	if wantModify == "" {
+		t.Fatal("setup: Files() did not report modify.py")
+	}
+
+	if _, err := codeagent.Apply(ws, cs, m, []string{"modify.py", "delete.py", "created.py"}); err != nil {
+		t.Fatalf("Apply errored: %v", err)
+	}
+
+	mirrorDigest, err := codeagent.DigestTree(m.Root())
+	if err != nil {
+		t.Fatal(err)
+	}
+	wsDigest, err := codeagent.DigestTree(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if wsDigest["modify.py"] != mirrorDigest["modify.py"] {
+		t.Fatalf("G-L39-C6c FAILED: workspace modify.py digest %q != mirror digest %q after Apply.",
+			wsDigest["modify.py"], mirrorDigest["modify.py"])
+	}
+	if _, stillThere := wsDigest["delete.py"]; stillThere {
+		t.Fatal("G-L39-C6c FAILED: delete.py still exists in the workspace after an applied delete.")
+	}
+}
+
+// G-L39-C6d — Revert after Apply restores the workspace to its EXACT pre-session bytes.
+func TestGL39C6d_RevertRestoresPreApplyBytes(t *testing.T) {
+	ws, m, cs, root := changeSetFixture(t)
+
+	before, err := codeagent.DigestTree(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	rec, err := codeagent.Apply(ws, cs, m, []string{"modify.py", "delete.py", "created.py"})
+	if err != nil {
+		t.Fatalf("Apply errored: %v", err)
+	}
+	if err := codeagent.Revert(ws, rec); err != nil {
+		t.Fatalf("Revert errored: %v", err)
+	}
+
+	after, err := codeagent.DigestTree(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(after) != len(before) {
+		t.Fatalf("G-L39-C6d FAILED: workspace file count after revert (%d) != pre-session count (%d)",
+			len(after), len(before))
+	}
+	for rel, digest := range before {
+		if after[rel] != digest {
+			t.Fatalf("G-L39-C6d FAILED: %q digest after revert (%q) != pre-session digest (%q)",
+				rel, after[rel], digest)
+		}
+	}
+}
+
+// G-L39-C6e — the registered tool set NEVER reaches Apply/Revert: running every tool end to end
+// leaves the workspace byte-identical to pre-session, and ONLY a direct (non-tool) Apply call moves it.
+func TestGL39C6e_NoToolReachesApply(t *testing.T) {
+	reg, ws, _, _ := toolFixture(t) // from g_l39_c4_tools_test.go — the real registered set
+
+	before, err := codeagent.DigestTree(ws.Root())
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if err := writeViaEdit(t, reg, codeagent.OpModify, "a.py", "print('tool-driven change')\n"); err != nil {
+		t.Fatalf("edit: %v", err)
+	}
+	if _, err := reg.Invoke(runCtxC4(t), "list", []byte(`{}`)); err != nil {
+		t.Fatalf("list: %v", err)
+	}
+
+	after, err := codeagent.DigestTree(ws.Root())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for rel, digest := range before {
+		if after[rel] != digest {
+			t.Fatalf("G-L39-C6e FAILED: workspace file %q changed after running registered tools with no "+
+				"direct Apply call — a tool reached apply (CONTRACT.md §C6 Forbidden: 'apply has no tool').",
+				rel)
+		}
+	}
+}

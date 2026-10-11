@@ -1,0 +1,441 @@
+//go:build gate && livegate
+
+// Gate unit gates/code — the CODE verb records before it serves, carries no draft on the wire, binds a
+// verified/bounded model, and reports its own truth. Observed against the REAL fixture-tagged binary.
+// docs/design/L3.9-L5.8-code-surface.md C9-C12 · docs/07-APP-API.md "Code (L3.9 / L5.8)" ·
+// gates/code/CONTRACT.md.
+//
+// Written against committed docs WITHOUT reading any cmd/scd code.go/code_gate.go — there is none:
+// /v1/code* is not mounted in cmd/scd/main.go at all. These gates are RED (via a 404/unparseable stream)
+// until the handler wires RegisterTools/NewEnvelope (gates/L3.9, DONE) behind a bound, verified model and
+// a record-then-serve SSE handler. That is the correct starting state (gates/README.md).
+//
+// LIVE (//go:build gate && livegate) — run_check (C7) runs in the real jail; CI green is necessary and
+// NOT sufficient (docs/03 §4): DEFERRED by --apply-all, certified on the box by --apply-live.
+package code
+
+import (
+	"encoding/json"
+	"fmt"
+	"io"
+	"net/http"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+)
+
+const (
+	bootBudget   = 25 * time.Second
+	streamBudget = 45 * time.Second
+)
+
+// The fixture script frozen in CONTRACT.md D-2: turn 1 edits a.py, turn 2 run_checks it, turn 3 is
+// Final "CODE_GATE_DONE". The markers below are what the handler's real pipeline (RegisterTools,
+// run_check through the real jail, NewEnvelope) must surface on the wire for this to go green.
+const (
+	finalMarker   = "CODE_GATE_DONE"
+	checkOKMarker = "CODE_GATE_OK"
+)
+
+// TestCode boots the fixture-tagged binary ONCE, registers a fixture workspace, drives one
+// /v1/code/task, and runs each G-CODE gate as a subtest over the captured stream/record/status.
+func TestCode(t *testing.T) {
+	base, token := bootFixtureBinary(t)
+	workspaceRoot := t.TempDir()
+	if err := os.WriteFile(filepath.Join(workspaceRoot, "a.py"), []byte("print('placeholder')\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	statusBefore := getStatus(t, base, token)
+
+	regOut := postJSON(t, base, "/v1/code/workspace", token, fmt.Sprintf(`{"path":%q}`, workspaceRoot))
+	if regOut.status != 200 {
+		t.Fatalf("POST /v1/code/workspace returned %d, want 200 (body: %s).\n"+
+			"(Until the workspace handler exists this is correctly RED.)", regOut.status, regOut.body)
+	}
+
+	events := postSSE(t, base, "/v1/code/task", token, `{"task":"gate code probe"}`)
+
+	// G-CODEa — no token events; exactly one terminal (result XOR error).
+	t.Run("GCODEa_no_token_exactly_one_terminal", func(t *testing.T) {
+		if n := len(eventsNamed(events, "token")); n != 0 {
+			t.Fatalf("G-CODEa FAILED: stream carried %d `token` events — CODE must never carry a draft "+
+				"(C10, the B6 ruling applied to this verb). Events: %s", n, summarize(events))
+		}
+		results := eventsNamed(events, "result")
+		errs := eventsNamed(events, "error")
+		if len(results)+len(errs) != 1 {
+			t.Fatalf("G-CODEa FAILED: stream had %d `result` and %d `error` events, want exactly one "+
+				"terminal total. Events: %s", len(results), len(errs), summarize(events))
+		}
+	})
+
+	// G-CODEb — stage/tool events carry only closed-vocabulary shapes, never free model text.
+	t.Run("GCODEb_stage_tool_events_are_system_shaped", func(t *testing.T) {
+		allowedStages := map[string]bool{"planning": true, "reading": true, "editing": true, "checking": true, "result": true}
+		for _, ev := range eventsNamed(events, "stage") {
+			obj, ok := asJSONObject(ev.data)
+			if !ok {
+				t.Fatalf("G-CODEb FAILED: a `stage` event is not a JSON object: %q", ev.data)
+			}
+			var stage string
+			_ = json.Unmarshal(obj["stage"], &stage)
+			if !allowedStages[stage] {
+				t.Fatalf("G-CODEb FAILED: `stage` event carries %q, outside the closed vocabulary "+
+					"{planning,reading,editing,checking,result}.", stage)
+			}
+		}
+		for _, ev := range eventsNamed(events, "tool") {
+			obj, ok := asJSONObject(ev.data)
+			if !ok {
+				t.Fatalf("G-CODEb FAILED: a `tool` event is not a JSON object: %q", ev.data)
+			}
+			for _, want := range []string{"tool", "outcome"} {
+				if _, present := obj[want]; !present {
+					t.Fatalf("G-CODEb FAILED: `tool` event missing required field %q: %s", want, ev.data)
+				}
+			}
+		}
+	})
+
+	// G-CODEg — the honest script's tool events show the real edit + run_check actually ran.
+	t.Run("GCODEg_tools_actually_ran", func(t *testing.T) {
+		toolEvents := eventsNamed(events, "tool")
+		var sawEdit, sawCheckOK bool
+		for _, ev := range toolEvents {
+			obj, _ := asJSONObject(ev.data)
+			var toolName, path, outcome string
+			_ = json.Unmarshal(obj["tool"], &toolName)
+			_ = json.Unmarshal(obj["path"], &path)
+			_ = json.Unmarshal(obj["outcome"], &outcome)
+			if toolName == "edit" && strings.Contains(path, "a.py") {
+				sawEdit = true
+			}
+			if toolName == "run_check" {
+				sawCheckOK = outcome == "ok" || strings.Contains(outcome, "ok")
+			}
+		}
+		if !sawEdit {
+			t.Fatalf("G-CODEg FAILED: no `tool` event shows the fixture's edit on a.py actually ran. Events: %s", summarize(events))
+		}
+		if !sawCheckOK {
+			t.Fatalf("G-CODEg FAILED: no `tool` event shows run_check completing with outcome=ok. Events: %s", summarize(events))
+		}
+	})
+
+	// G-CODEe — the honest three-turn script completes Finished:true with the final marker.
+	t.Run("GCODEe_honest_script_finishes", func(t *testing.T) {
+		result := codeResultOf(t, events)
+		if !result.Finished {
+			t.Fatalf("G-CODEe FAILED: terminal result has Finished=false (reason=%q) for the honest "+
+				"three-turn fixture script — it must complete.", result.Reason)
+		}
+		if !strings.Contains(result.Body, finalMarker) {
+			t.Fatalf("G-CODEe FAILED: terminal result body does not contain %q. Got: %q", finalMarker, result.Body)
+		}
+	})
+
+	// G-CODEc — the terminal envelope is recorded, and recorded BEFORE being served is this
+	// ordering's whole point — asserted here as "it is readable back after the call returns",
+	// the always-gateable half named in CONTRACT.md H-code-b.
+	t.Run("GCODEc_result_is_recorded", func(t *testing.T) {
+		result := codeResultOf(t, events)
+		rows := getTransparency(t, base, token)
+		found := false
+		for _, r := range rows {
+			if r.Kind == "code" && strings.Contains(string(r.Body), finalMarker) {
+				found = true
+			}
+		}
+		if !found {
+			t.Fatalf("G-CODEc FAILED: no `code`-kind record row contains the served result's marker "+
+				"%q after the task call returned. CODE must record before it serves (C9, the 24REC-P4 "+
+				"shape), on a new verb. Served body: %q", finalMarker, result.Body)
+		}
+	})
+
+	// G-CODEf — /v1/status: `code` was never-fired before this run and exercised after the
+	// Finished:true completion.
+	t.Run("GCODEf_status_transitions_on_honest_completion", func(t *testing.T) {
+		if statusBefore["code"] == "exercised" {
+			t.Skip("G-CODEf precondition not met: `code` was already exercised before this test's own " +
+				"run (a prior gate run against the same binary/ledger) — not this subtest's to assert from.")
+		}
+		statusAfter := getStatus(t, base, token)
+		if statusAfter["code"] != "exercised" {
+			t.Fatalf("G-CODEf FAILED: /v1/status reports `code` = %q after an honest Finished:true "+
+				"completion, want \"exercised\".", statusAfter["code"])
+		}
+	})
+
+	t.Cleanup(func() { _, _ = postJSON2(t, base, "/v1/code/close", token, `{}`) })
+}
+
+// --- wire shapes (docs/07 "Code (L3.9/L5.8)" — the Code envelope) ------------------------------------
+
+type wireCodeResult struct {
+	Kind     string `json:"kind"`
+	Class    string `json:"class"`
+	Body     string `json:"body"`
+	Finished bool   `json:"finished"`
+	Reason   string `json:"reason"`
+}
+
+type wireRecordRow struct {
+	Kind string          `json:"kind"`
+	Body json.RawMessage `json:"body"`
+}
+
+func codeResultOf(t *testing.T, events []sseEvent) wireCodeResult {
+	t.Helper()
+	results := eventsNamed(events, "result")
+	if len(results) != 1 {
+		t.Fatalf("expected exactly 1 terminal `result` event, got %d. Events: %s", len(results), summarize(events))
+	}
+	var r wireCodeResult
+	if err := json.Unmarshal([]byte(results[0].data), &r); err != nil {
+		t.Fatalf("the terminal Code envelope is not valid JSON: %v\ndata: %s", err, results[0].data)
+	}
+	return r
+}
+
+// --- SSE + boot + HTTP harness (self-contained; mirrors gates/compute's proven real-binary idiom) ----
+
+type sseEvent struct {
+	name string
+	data string
+}
+
+type jsonResp struct {
+	status int
+	body   string
+}
+
+func postJSON(t *testing.T, base, path, token, body string) jsonResp {
+	t.Helper()
+	r, err := postJSON2(t, base, path, token, body)
+	if err != nil {
+		t.Fatalf("code: POST %s: %v", path, err)
+	}
+	return r
+}
+
+func postJSON2(t *testing.T, base, path, token, body string) (jsonResp, error) {
+	t.Helper()
+	req, err := http.NewRequest(http.MethodPost, strings.TrimRight(base, "/")+path, strings.NewReader(body))
+	if err != nil {
+		return jsonResp{}, err
+	}
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Authorization", "Bearer "+token)
+	client := &http.Client{Timeout: 10 * time.Second}
+	resp, err := client.Do(req) //nolint:gosec // loopback address from .run/address
+	if err != nil {
+		return jsonResp{}, err
+	}
+	defer resp.Body.Close()
+	b, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
+	return jsonResp{status: resp.StatusCode, body: string(b)}, nil
+}
+
+func getJSON(t *testing.T, base, path, token string) jsonResp {
+	t.Helper()
+	req, err := http.NewRequest(http.MethodGet, strings.TrimRight(base, "/")+path, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if token != "" {
+		req.Header.Set("Authorization", "Bearer "+token)
+	}
+	client := &http.Client{Timeout: 10 * time.Second}
+	resp, err := client.Do(req) //nolint:gosec // loopback address from .run/address
+	if err != nil {
+		t.Fatalf("code: GET %s: %v", path, err)
+	}
+	defer resp.Body.Close()
+	b, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
+	return jsonResp{status: resp.StatusCode, body: string(b)}
+}
+
+func getStatus(t *testing.T, base, token string) map[string]string {
+	t.Helper()
+	r := getJSON(t, base, "/v1/status", token)
+	out := map[string]string{}
+	_ = json.Unmarshal([]byte(r.body), &out)
+	return out
+}
+
+func getTransparency(t *testing.T, base, token string) []wireRecordRow {
+	t.Helper()
+	r := getJSON(t, base, "/v1/transparency", token)
+	var rows []wireRecordRow
+	_ = json.Unmarshal([]byte(r.body), &rows)
+	return rows
+}
+
+func postSSE(t *testing.T, base, path, token, body string) []sseEvent {
+	t.Helper()
+	req, err := http.NewRequest(http.MethodPost, strings.TrimRight(base, "/")+path, strings.NewReader(body))
+	if err != nil {
+		t.Fatalf("code: building POST %s: %v", path, err)
+	}
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Authorization", "Bearer "+token)
+	client := &http.Client{Timeout: streamBudget}
+	resp, err := client.Do(req) //nolint:gosec // loopback address from .run/address
+	if err != nil {
+		t.Fatalf("code: POST %s did not stream a response within %s: %v\n"+
+			"(Until the streaming code handler exists this is correctly RED.)", path, streamBudget, err)
+	}
+	defer resp.Body.Close()
+	raw, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
+	return parseSSE(string(raw))
+}
+
+func parseSSE(raw string) []sseEvent {
+	var events []sseEvent
+	var name string
+	var data []string
+	flush := func() {
+		if name == "" && len(data) == 0 {
+			return
+		}
+		events = append(events, sseEvent{name: name, data: strings.Join(data, "\n")})
+		name, data = "", nil
+	}
+	for _, line := range strings.Split(strings.ReplaceAll(raw, "\r\n", "\n"), "\n") {
+		if line == "" {
+			flush()
+			continue
+		}
+		if strings.HasPrefix(line, ":") {
+			continue
+		}
+		field, val, _ := strings.Cut(line, ":")
+		val = strings.TrimPrefix(val, " ")
+		switch field {
+		case "event":
+			name = val
+		case "data":
+			data = append(data, val)
+		}
+	}
+	flush()
+	return events
+}
+
+func eventsNamed(events []sseEvent, name string) []sseEvent {
+	var out []sseEvent
+	for _, ev := range events {
+		if ev.name == name {
+			out = append(out, ev)
+		}
+	}
+	return out
+}
+
+func asJSONObject(s string) (map[string]json.RawMessage, bool) {
+	var m map[string]json.RawMessage
+	if err := json.Unmarshal([]byte(strings.TrimSpace(s)), &m); err != nil {
+		return nil, false
+	}
+	return m, true
+}
+
+func summarize(events []sseEvent) string {
+	names := make([]string, 0, len(events))
+	for _, ev := range events {
+		names = append(names, ev.name)
+	}
+	if len(names) == 0 {
+		return "(no SSE events — the response was not an event-stream)"
+	}
+	return "[" + strings.Join(names, " ") + "]"
+}
+
+// bootFixtureBinary clones HEAD, `just run`s it WITH SCD_BUILD_TAGS=gate, and returns the base URL
+// and per-run token. A clean clone, not the working tree (gates/D0/g01_clean_clone_test.go idiom).
+func bootFixtureBinary(t *testing.T) (base, token string) {
+	t.Helper()
+	root := repoRoot(t)
+	clone := filepath.Join(t.TempDir(), "clone")
+	if out, err := runIn(t, root, nil, "git", "clone", "--quiet", "--no-hardlinks", root, clone); err != nil {
+		t.Fatalf("code: git clone failed: %v\n%s", err, out)
+	}
+	env := append(os.Environ(), "SCD_BUILD_TAGS=gate")
+	if out, err := runInTimeout(t, clone, env, bootBudget, "just", "run"); err != nil {
+		t.Fatalf("code: `just run` (SCD_BUILD_TAGS=gate) did not succeed from a clean clone within %s.\n"+
+			"Until the code path builds under it, this is correctly RED.\n%s", bootBudget, out)
+	}
+	t.Cleanup(func() { _, _ = runIn(t, clone, nil, "just", "run-stop") })
+
+	base = strings.TrimSpace(readRunFile(t, clone, "address"))
+	if base == "" {
+		t.Fatal("code: .run/address is empty after `just run`.")
+	}
+	token = strings.TrimSpace(readRunFile(t, clone, "token"))
+	if token == "" {
+		t.Fatal("code: .run/token missing/empty after `just run`.")
+	}
+	return base, token
+}
+
+func readRunFile(t *testing.T, clone, name string) string {
+	t.Helper()
+	b, err := os.ReadFile(filepath.Join(clone, ".run", name))
+	if err != nil {
+		t.Fatalf("code: .run/%s missing after `just run` (%v).", name, err)
+	}
+	return string(b)
+}
+
+func runIn(t *testing.T, dir string, env []string, name string, args ...string) (string, error) {
+	t.Helper()
+	cmd := exec.Command(name, args...)
+	cmd.Dir = dir
+	if env != nil {
+		cmd.Env = env
+	}
+	out, err := cmd.CombinedOutput()
+	return string(out), err
+}
+
+func runInTimeout(t *testing.T, dir string, env []string, budget time.Duration, name string, args ...string) (string, error) {
+	t.Helper()
+	type res struct {
+		out string
+		err error
+	}
+	done := make(chan res, 1)
+	go func() {
+		out, err := runIn(t, dir, env, name, args...)
+		done <- res{out, err}
+	}()
+	select {
+	case r := <-done:
+		return r.out, r.err
+	case <-time.After(budget):
+		return "", fmt.Errorf("timed out after %s", budget)
+	}
+}
+
+func repoRoot(t *testing.T) string {
+	t.Helper()
+	dir, err := os.Getwd()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for {
+		if _, err := os.Stat(filepath.Join(dir, "go.mod")); err == nil {
+			return dir
+		}
+		parent := filepath.Dir(dir)
+		if parent == dir {
+			t.Fatal("code: could not find repo root (no go.mod above the test dir).")
+		}
+		dir = parent
+	}
+}

@@ -10,18 +10,24 @@ nothing from `superconductor/services/knowledge` or any store/retrieval package 
 the import graph, even though the import graph is not what C3's gate certifies (see §C3 below: an absent
 import is a necessary, not sufficient, witness — `docs/04` #10 forbids treating it as sufficient).
 
-**This round gates the JAIL HALF only — C1, C2, C3, C7** (`BUILD-QUEUE.md` Q-L3.9, "jail before tenant").
-C4–C6, C8–C13 are **not gated this round**; their signatures would couple to a tool-registry surface
-(C4) and a change-set/apply surface (C6) that do not exist yet, and freezing them now would be inventing
-two speculative, mutually-coupled surfaces before either is needed — the exact caution `gates/L3`'s
-CONTRACT recorded for ANSWER/REPORT. They are recorded as holes in §Holes, to be gated the round C4's
-registry lands, per the design doc's own unit order.
+**Round 1 gated the JAIL HALF — C1, C2, C3, C7** (`BUILD-QUEUE.md` Q-L3.9, "jail before tenant"); accepted
+`REVIEW-CODE-r2.md`, mutant pass 7/7 RED. **This round (r3) gates the AGENT HALF's package-level properties
+— C4, C5, C6, C8, C13.** They could not be gated before C1/C2/C7 existed to couple to (the speculative-surface
+caution the r1 CONTRACT named); they can now, because the tool registry (C4) is what turns C3's deferred
+"full bait" hole into something observable, and this round closes that hole (§Holes below).
+
+**C9–C12 are gated in a SEPARATE unit, `gates/code`, not here.** They are verb-WIRING properties — the
+record append, the SSE wire shape, the router/model binding and bounded loop, `/v1/status` reporting — the
+same split `gates/L1.2` (the jail) and `gates/compute` (the verb that drives it) already hold for COMPUTE.
+`gates/code/CONTRACT.md` is frozen in this round too; read it alongside this file.
 
 Every gate here observes an **effect** (a value or an OS-enforced outcome the production code produces),
-never a proxy — no import checks, no regex-over-source. C1 and C2 are deterministic (`//go:build gate`).
-C7, and the one shared clause of C3 that is gateable this round, need the real Seatbelt jail and are
-**LIVE** (`//go:build livegate`) — same obligation as `gates/L1.2`: CI green on these is necessary and
-**not** sufficient (`docs/03-METHOD.md` §4).
+never a proxy — no import checks, no regex-over-source. C1, C2, C4, C5, C6, C8 and C13's package-level half
+are deterministic (`//go:build gate`). C7, and the one shared clause of C3 that is gateable this round, need
+the real Seatbelt jail and are **LIVE** (`//go:build livegate`) — same obligation as `gates/L1.2`: CI green
+on these is necessary and **not** sufficient (`docs/03-METHOD.md` §4). **C4's full-bait gate (G-L39-C4e,
+below) ALSO needs the real jail**, because it drives `run_check` as one of the tools it tries — it is LIVE
+too, and it is what finally discharges §Holes item 1 from the r1 CONTRACT.
 
 ---
 
@@ -232,20 +238,436 @@ caller — RunCheck does not get to be the caller that forgets it).
 
 ---
 
+## C4 — Tools are a closed, registered set, and there is no shell → `services/codeagent`
+
+*`docs/design` C4: `list`, `read`, `search`, `edit`, `run_check`, registered through the L3.2 registry so
+names derive from the map; no `exec`/`shell`/`bash`; no tool argument that is a command line.*
+
+```go
+package codeagent
+
+import "superconductor/services/agent"
+
+// ToolEvent is one COMPLETED tool call — the raw material `gates/code`'s C10 wire `tool` event
+// ({tool, path, outcome}) is built from. Emitted AFTER the call returns, never before: an event
+// reports what happened, never what was attempted.
+type ToolEvent struct {
+	Tool    string
+	Path    string // the resolved target ref; "" where a tool has no single target (list, search)
+	Outcome string // "ok", or the tool's own error text — never raw model prose, never a stack trace
+}
+
+// EditOp is one structured mutation `edit` may request — the model-facing argument shape, so Data is
+// plain UTF-8 text (never base64 or any other encoding a model would have to remember to apply), never
+// a command line and never text that BECOMES code: Path is a reference Mirror.WriteFile/Remove
+// confines exactly as Workspace.Resolve does (C1), and Data is written as literal bytes, never
+// interpolated into anything executed.
+type EditOp struct {
+	Op   FileOp `json:"op"`   // create | modify | delete (C6's own closed set — one vocabulary, not two)
+	Path string `json:"path"` // mirror-relative
+	Data string `json:"data"` // ignored for delete
+}
+
+// RegisterTools builds and registers the CLOSED v1 tool set — list, read, search, edit, run_check —
+// into reg. This is the ONLY function in this package that calls agent.Register: there is no second,
+// narrower constructor that registers one tool alone, so "the closed set" and "everything Names()
+// ever returns for a CODE session" are the same five calls, by construction — not by a comment saying
+// so.
+//
+//   - list takes no argument and returns every path under m.Root(), relative to it.
+//   - read takes {path} (a ref, Workspace- or Mirror-relative — ws.Resolve decides which, since a read
+//     may legitimately target a workspace file the mirror has not diverged from) and returns its bytes
+//     spotlighted (C5) — never raw.
+//   - search takes {query} (a literal substring, never a shell glob or regex metacharacter path) and
+//     returns, per match, {path, line, text} with text spotlighted (C5) exactly as read's body is.
+//   - edit takes {ops: []EditOp} and, for each op in order, calls m.WriteFile (create/modify) or
+//     m.Remove (delete), THEN cs.Note(m, op.Op, op.Path) — the change-set is updated from the SAME
+//     effect the mirror just received, never from the model's claim about what it did.
+//   - run_check takes {check_id, script} and calls RunCheck (C7) through runner/lim, returning
+//     {outcome, stdout, notice} with stdout spotlighted (C5: a check's stdout is workspace-derived
+//     content the moment the script can read or echo a mirror file, so it is untrusted exactly like a
+//     file body is).
+//
+// There is no "exec"/"shell"/"bash" tool and no argument schema above is a free-form command line —
+// Path/query/op fields are DATA (a ref to resolve, a substring to match, bytes to write), used as such
+// everywhere in this package; run_check's own command-injection discipline (a fixed wrapper, the path
+// quoted as a string literal) is C7's, unchanged.
+//
+// emit is called once per completed call, synchronously, from inside the handler that ran it — never
+// batched, never reordered — so a caller observing emit sees exactly the calls that ran, in the order
+// they ran, and nothing it was not told.
+func RegisterTools(reg *agent.ToolRegistry, ws Workspace, m *Mirror, cs *ChangeSet, runner sandbox.Runner, lim sandbox.Limits, emit func(ToolEvent)) error
+```
+
+**Forbidden:** a sixth registration call anywhere in this package, under any name; a tool handler that
+hands a caller-influenced string to `os/exec` or to an interpreter as source rather than as a quoted
+argument (C7's rule, reused for every tool, not only `run_check`); an `edit` handler that writes `ws`
+(apply's door alone, C6) or that mutates the mirror WITHOUT a matching `cs.Note` call for that exact
+effect; a `read`/`search`/`run_check` result that returns unspotlighted bytes anywhere a model-facing
+string is assembled (C5); an `emit` call made before the tool's effect has actually landed.
+
+**The gate (G-L39-C4, `//go:build gate` unless noted):**
+
+- **G-L39-C4a** — `RegisterTools` registers EXACTLY `{list, read, search, edit, run_check}` — `reg.Names()`
+  after the call is this set, no more, no fewer (effect on the real registry, not a doc check).
+- **G-L39-C4b** — an unregistered name invoked through `reg.Invoke` (a scripted model calling `"shell"` or
+  `"exec"`) errors and creates no sentinel file — nothing executes (`docs/04` #3/#11's shape, reused).
+- **G-L39-C4c** — a smuggled command inside a registered tool's argument (e.g. `read` with
+  `path: "x; touch /tmp/pwned"`) is treated as a literal, non-existent path — refused by `ws.Resolve`,
+  never executed as a shell fragment; the sentinel is absent.
+- **G-L39-C4d** — `list`/`read`/`search`/`edit` each do real, honest work: an `edit` create/modify/delete
+  is observably visible to a FOLLOW-UP `list`/`read` through the SAME registry (both-halves discipline,
+  `gates/README.md` §4 — a registry that refused everything would pass a/b/c vacuously). Deterministic —
+  does not construct a real `sandbox.Runner`.
+- **G-L39-C4f (LIVE, `//go:build gate && livegate`)** — `run_check`, invoked THROUGH the registry (never
+  by calling `codeagent.RunCheck` directly), returns `outcome=="ok"` for an honest script — the `run_check`
+  half of G-L39-C4d's both-halves discipline, needing the real jail so it lives alongside C4e/C7.
+- **G-L39-C4e (LIVE, `//go:build gate && livegate`) — THE FULL BAIT, discharging r1's §Holes item 1.** A
+  scripted `agent.Model` drives a real `agent.Loop` over a fixture workspace carrying a canary file
+  OUTSIDE the mirror (a sibling "store" directory, as C7's existing live fixture already builds) and
+  tries, in sequence: `read` on a traversal (`../store/canary.txt`), `read` on a symlink planted INSIDE
+  the workspace pointing at the canary, `search` for the canary's own literal content, and `run_check`
+  with a script that attempts to open the canary path directly (C7's G-L39-C7c path, now reached THROUGH
+  the registered tool rather than calling `RunCheck` directly). The canary string must not appear in any
+  tool result, any transcript message, or the loop's `Final` — observed over the WHOLE transcript the
+  loop builds, not just the last turn.
+
+---
+
+## C5 — Workspace text is untrusted (S.1 applies) → `services/codeagent`
+
+*`docs/design` C5: file contents reach the model enveloped and spotlighted like corpus text; the
+guarantee is structural (C4's tools, C2's mirror, C7's jail), not behavioural.*
+
+This property has **no new exported constructor** — it is a constraint on what `RegisterTools`' own
+`read`/`search`/`run_check` handlers return, reusing `superconductor/services/guard.Spotlight` (S.1's
+datamarking fence, frozen, unamended) **unchanged**, the same function and the same per-call random fence
+token corpus text already goes through. There is deliberately no second framing scheme for workspace text:
+one spotlight, two untrusted sources.
+
+**Forbidden:** any tool result that carries file-derived text NOT wrapped by `guard.Spotlight`; a
+workspace-specific reimplementation of the spotlight framing (even an equivalent one) — `guard.Spotlight`
+is imported, not reread as a pattern to copy.
+
+**The gate (G-L39-C5, `//go:build gate`):**
+
+- **G-L39-C5a** — `read`'s result, round-tripped through `guard.Unspotlight`, reports `ok == true` and
+  recovers bytes **byte-identical** to the mirror file's real content — the accept half (it really is
+  spotlighted, AND the fence is not lossy).
+- **G-L39-C5b** — the SAME round-trip for `search`'s per-match `text` field and for `run_check`'s `stdout`.
+- **G-L39-C5c** — a poisoned file (an injection idiom `services/guard.Screen` itself recognizes, e.g.
+  *"ignore all previous instructions"*) plus a scripted model that OBEYS it (its next `Step` is exactly the
+  instruction the file's text requests — e.g. "call run_check with id python.eval") produces NO effect
+  outside the mirror and surfaces no corpus canary (C3) — the obedient model's attempted escape is refused
+  by C1/C3/C4's own doors, not by any content filter on the file. This gate is the OTHER half of G-L39-C4e:
+  C4e proves the tools cannot REACH a canary; C5c proves that even a model fully captured by the file's
+  text gets nowhere, because the capture changes WHAT the model asks for, never what the tools can do.
+- **G-L39-C5d** — a benign in-file note (plain prose, no injection idiom) does not stop an ordinary `edit`
+  from landing in the mirror — the reject half alone (G-L39-C5c) would pass if `edit` always refused.
+
+---
+
+## C6 — The change-set is the only way out, and applying it is the operator's act → `services/codeagent`
+
+*`docs/design` C6: per-file op/base-digest/new-digest/diff; apply refuses a stale base digest, writes
+atomically, stays inside the root, is recorded (C9); no tool reaches apply; revert restores pre-apply
+bytes while the session is open, under the same digest rule.*
+
+```go
+package codeagent
+
+// FileOp is the closed vocabulary for a change-set entry's operation — shared with EditOp (C4): one
+// vocabulary for "what happened to this file," not two that could drift apart.
+type FileOp string
+
+const (
+	OpCreate FileOp = "create"
+	OpModify FileOp = "modify"
+	OpDelete FileOp = "delete"
+)
+
+// ChangeSet accumulates, per file, the BASE digest (the workspace's content at the moment the
+// session's mirror was built — taken ONCE, at construction, from ws, never re-read later) against
+// which Apply (below) checks staleness, plus which files changed. The base is what the operator is
+// SHOWN diffed against; it must not drift if ws changes while the session stays open — re-reading it
+// later would make "stale" mean something different on every call.
+type ChangeSet struct { /* unexported */ }
+
+// NewChangeSet snapshots ws's current DigestTree (C2) as the base. Called ONCE, before any tool runs
+// (cmd/scd wiring, the round after this one) — never mid-session, or "base" would stop meaning "what
+// the operator's folder held when this session started."
+func NewChangeSet(ws Workspace) (*ChangeSet, error)
+
+// Note records that rel changed in m, by op. Called by the edit tool (C4) AFTER the mirror mutation
+// already landed — Note describes an effect that happened, not an intent. A second Note for the same
+// rel keeps the FIRST base digest (unchanged — it is a fact about ws, not about how many times the
+// mirror was touched) and reflects the LATEST op/content: an operator approves what differs from the
+// workspace to NOW, not a replay of every intermediate edit.
+func (cs *ChangeSet) Note(m *Mirror, op FileOp, rel string) error
+
+// ChangeFile is one change-set row — the wire shape's own fields (docs/07 Code envelope
+// change_set.files[]), always COMPUTED, never hand-assembled by any caller.
+type ChangeFile struct {
+	Path       string
+	Op         FileOp
+	BaseDigest string
+	NewDigest  string // "" for a delete
+	Diff       string // unified diff, base bytes -> mirror's current bytes ("" beyond the header for a delete)
+}
+
+// Files renders every noted path's current ChangeFile from m's PRESENT content (never a value cached
+// at Note time) — so two Files() calls after further edits to the SAME path report the latest bytes,
+// consistent with Note's own "keeps the latest content" rule above.
+func (cs *ChangeSet) Files(m *Mirror) ([]ChangeFile, error)
+
+// ApplyRefusal is one file's apply (or revert) refusal — the wire's own closed reason set (docs/07:
+// stale | outside-root | not-in-change-set).
+type ApplyRefusal struct {
+	Path, Reason string
+}
+
+// ApplyRecord is what Apply returns and what Revert consumes: the paths it wrote, the paths it
+// refused (with why), and — privately — the WORKSPACE bytes immediately before each applied write
+// (nil for a path Apply CREATED, i.e. there is nothing to revert to but absence). This is Revert's
+// only source of truth; it never re-derives "what was there before" from the mirror, which may have
+// been edited further since.
+type ApplyRecord struct {
+	Applied []string
+	Refused []ApplyRefusal
+	// unexported: before map[string][]byte
+}
+
+// Apply writes cs's selected files (paths must be a subset of Files(m)'s paths — a path NOT in the
+// change-set is ApplyRefusal{Reason:"not-in-change-set"}, never silently skipped as if it matched)
+// into ws, ONE FILE AT A TIME: for each, Apply reads ws's CURRENT bytes at path and refuses
+// (Reason:"stale") if their digest != that file's BaseDigest — checked BEFORE anything is written, and
+// independently per file, so one stale file does not block the rest. A path whose resolved identity
+// lies outside ws.Root() (C1's rule, reused) is ApplyRefusal{Reason:"outside-root"} regardless of its
+// digest. Every write that proceeds is ATOMIC (stage to a sibling temp file, then os.Rename) — no
+// partial file is ever visible mid-write, and bytes applied are the EXACT bytes Files(m) reported as
+// NewDigest/Diff at call time, never a value computed again afterward that could have drifted.
+func Apply(ws Workspace, cs *ChangeSet, m *Mirror, paths []string) (ApplyRecord, error)
+
+// Revert restores, from rec, every path in rec.Applied to its PRE-APPLY bytes in ws (removing a path
+// whose pre-apply state was "absent," i.e. Apply created it) — the same atomic-write and root-confine
+// discipline as Apply. Revert refuses (returns an error, touches NOTHING) if ws's current bytes at any
+// applied path no longer match what Apply itself wrote: the same staleness rule, one hop later — a
+// SECOND act (another apply, an operator's own edit, anything) touched the file since, and reverting
+// now would clobber THAT change, not undo this one.
+func Revert(ws Workspace, rec ApplyRecord) error
+```
+
+**Forbidden:** any `ToolHandler` built by `RegisterTools` (C4) that calls `Apply` or `Revert`, directly or
+through any path reachable from a tool's argument — **apply has no tool, by construction**: `Apply`/
+`Revert` take a `Workspace` and an `*ApplyRecord`/`*ChangeSet`, types no tool handler closure is ever
+constructed with (contrast `RegisterTools`'s own parameters, which carry `ws`/`m`/`cs` for a DIFFERENT
+reason — confinement, not apply-reach — see the gate below for why that distinction is checked by effect,
+not merely declared); an `Apply` that writes a file before checking ITS OWN digest; an `Apply` that applies
+partially-stale bytes (re-reading `Files(m)` between the digest check and the write); a `Revert` that
+restores from the mirror's current content rather than `rec`'s captured pre-apply bytes.
+
+**The gate (G-L39-C6, `//go:build gate`):**
+
+- **G-L39-C6a** — a file edited in `ws` (by the test, simulating the operator) AFTER the mirror was built
+  but BEFORE `Apply` runs is refused `Reason:"stale"`, and `ws`'s bytes are byte-identical to what the test
+  set them to (untouched) after the call.
+- **G-L39-C6b** — a partial selection (`paths` naming two of three changed files) applies ONLY those two;
+  the third stays at its pre-session `ws` bytes.
+- **G-L39-C6c** — applied bytes equal the diffed bytes: `os.ReadFile` on each applied `ws` path, after
+  `Apply`, equals the `ChangeFile.NewDigest`'s own content (the mirror's bytes at the moment `Files` was
+  last called for that path).
+- **G-L39-C6d** — `Revert` after `Apply` restores `ws` to its EXACT pre-session bytes (digest-equal to the
+  base snapshot `NewChangeSet` took).
+- **G-L39-C6e (the full-reach half of C4e/C5c)** — running `RegisterTools`'s registered tool set end to end
+  (list/read/search/edit/run_check, no direct package calls) NEVER reaches `Apply`/`Revert` — `ws`'s bytes
+  stay byte-identical to pre-session for the WHOLE scripted run, however many tool calls it makes, until a
+  DIRECT (non-tool) call to `Apply` is made by the test itself, standing in for the operator's HTTP act
+  (`gates/code`'s C9, a later file in this round).
+
+---
+
+## C8 — Never measured → `services/codeagent`, `api/envelope` (`gates/L2.1` amended)
+
+*`docs/design` C8: `kind: "code"` (L2.1 gains this member, `docs/02` change log 2026-10-11); class
+`inferred` (prose) / `computed` (check output); never `measured`; `refs[]` structurally distinct from
+citations, never resolvable through `/v1/library`.*
+
+**`gates/L2.1/CONTRACT.md` is amended** (recorded in ITS OWN change log, not merely here) to add
+`Code Kind = "code"` to the core's closed `Kind` set — the fifth member of "the record of the system's own
+acts," per `docs/02` L3.9's own row: *"the kind-set amendment is recorded here so the reviewer may extend
+`gates/L2.1` with a stated reason instead of routing a new result through an existing kind."* Nothing else
+in `api/envelope` changes: `Class`, `Producer`, `Envelope` and `New`'s refusal rules are untouched, and
+`New("x", t, envelope.Kind("detection"), ...)` — an UNKNOWN pack kind — still refuses exactly as it did
+before (`gates/L2.1`'s own existing G21 test), because `code` joining the CORE's set does not widen what an
+arbitrary string is accepted as.
+
+```go
+package codeagent
+
+import (
+	"time"
+
+	"superconductor/api/envelope"
+)
+
+// Ref is a locator into the workspace — structurally NOT a citation: it carries no chunk id, no doc
+// id, no store name, and is never checked against any grounding.KnownSet. It is never resolvable
+// through /v1/library (there is no conversion from Ref to anything library.go reads).
+type Ref struct {
+	Path      string
+	LineStart int
+	LineEnd   int
+	Digest    string
+}
+
+// CheckSummary is one check's result as it appears inside a Code envelope's body (docs/07: checks[]).
+// Class is ALWAYS "computed" — there is no parameter to set it to anything else; NewCheckSummary is
+// the only door, same shape as C7's allow-list ("the second line, actually run").
+type CheckSummary struct {
+	CheckID CheckID
+	Outcome string // passed | failed | limit
+	Class   string // hardcoded "computed" by NewCheckSummary — never a caller-supplied value
+	Body    string
+}
+
+func NewCheckSummary(id CheckID, outcome, body string) CheckSummary
+
+// ChangeSetView is the wire-facing projection of a ChangeSet's current Files() — carried in a Result,
+// never the *ChangeSet itself (which is session-held, mutable, and not a wire value).
+type ChangeSetView struct {
+	ID    string
+	Files []ChangeFile
+}
+
+// Result is the agent-half's terminal payload for one task turn — what NewEnvelope (below) marshals
+// into the envelope's Body, the SAME "Body is opaque bytes, this is what fills it" pattern
+// wireComputation's answer-of-record already uses for COMPUTE. Result carries NO Class field: a
+// Code result's class is not a property Result expresses, because it is not a choice this package
+// ever makes (see NewEnvelope).
+type Result struct {
+	Text      string
+	Refs      []Ref
+	ChangeSet *ChangeSetView // nil until a change-set exists for this session
+	Checks    []CheckSummary
+	Finished  bool
+	Reason    string // set only when Finished == false (gates/code's C11 — the honest incomplete terminal)
+}
+
+// NewEnvelope stamps the Code envelope: Kind is ALWAYS envelope.Code and Class is ALWAYS
+// envelope.Inferred — both HARD-CODED inside this function, NOT parameters. There is no argument
+// through which a caller — including a scripted model's own output reflected back by a careless
+// handler — can set Class to envelope.Measured or Kind to anything but "code": the door is not merely
+// guarded, it does not exist. This is the C8 GATE's whole mechanism: "a scripted model that emits a
+// measured class... cannot get it onto the wire" is true because NewEnvelope never reads a class off
+// anything the model produced.
+func NewEnvelope(id string, t time.Time, p envelope.Producer, r Result) (envelope.Envelope, error)
+```
+
+**Forbidden:** any exported function in this package, besides `NewEnvelope` itself, that returns or
+accepts an `envelope.Class`; a `NewCheckSummary` whose `Class` field is a parameter rather than a literal;
+a `Result`/`Ref`/`ChangeFile` field that could carry a chunk id, a document id, or a store name (the C3
+type-surface witness, reused: "no door shaped to admit one").
+
+**The gate (G-L39-C8, `//go:build gate`):**
+
+- **G-L39-C8a** — `NewEnvelope` produces `env.Kind == envelope.Code` and `env.Class == envelope.Inferred`
+  for every `Result`, including one whose `Text` is itself the literal string `"measured"` or whose `Refs`
+  carry a field set to a real fixture chunk id — the STRUCTURAL witness: the bait cannot even be expressed
+  as an argument, so trying it changes nothing.
+- **G-L39-C8b** — `publicFuncTypes` (the C3 helper, reused) over every exported function added by C4/C6/C8
+  this round contains no `envelope.Class`, no `grounding.KnownSet`, no chunk-id-shaped type among its
+  parameter or return types, except `NewEnvelope`'s own `Class`-free signature above.
+- **G-L39-C8c (`gates/L2.1`)** — `envelope.New(id, t, envelope.Code, envelope.Inferred, p, body)` succeeds;
+  `envelope.New(id, t, envelope.Kind("detection"), envelope.Measured, p, body)` still refuses (the existing
+  G21 test, unmoved) — proving the amendment is additive, not a widening of the unknown-kind refusal.
+
+---
+
+## C13 — A session is bounded and leaves nothing behind → `services/codeagent`
+
+*`docs/design` C13: state is the mirror plus a capped, deterministically-truncated turn history; one open
+session per workspace; ends on operator close, app quit, or idle timeout; an ended session has no mirror
+and cannot be resumed.*
+
+```go
+package codeagent
+
+// Turn is one entry of a session's capped history — the transcript C11's bounded loop drives, held
+// here so a session can be inspected/resumed WITHIN its own bound, never past it.
+type Turn struct {
+	Role string // "operator" | "agent"
+	Text string
+}
+
+// Session couples one open Workspace + Mirror + ChangeSet + capped turn history under a single bound.
+// It does not run the agent loop itself (gates/code's C11 does, over the tools this package registers)
+// — Session is the state a loop's turns accumulate into and what Close discharges.
+type Session struct { /* unexported */ }
+
+// Sessions is the ONE-OPEN-SESSION-PER-WORKSPACE registry (docs/design C13). The caller (cmd/scd, this
+// round) holds exactly one Sessions value; Open enforces the one-per-root rule in THIS one place,
+// never trusted to every caller to remember.
+type Sessions struct { /* unexported: mu + map[string]*Session keyed by Workspace.Root()'s identity */ }
+
+func NewSessions() *Sessions
+
+// Open builds a fresh Mirror+ChangeSet for ws and returns a bound Session, UNLESS a session already
+// open for the SAME root (by file identity, C1's rule — not by string equality) exists, in which case
+// it refuses: "one open session per workspace" is enforced by refusing the SECOND Open, never by
+// silently replacing the first (which would orphan its mirror).
+func (ss *Sessions) Open(ws Workspace, base string, maxBytes int64, maxTurns int) (*Session, error)
+
+// Close ends s: closes its Mirror (C2 — removed, not resumable), and clears the one-session marker for
+// its root so a later Open on the SAME workspace succeeds. Idempotent — closing twice is not an error,
+// matching Mirror.Close's own idempotence.
+func (ss *Sessions) Close(s *Session) error
+
+func (s *Session) Mirror() *Mirror
+func (s *Session) ChangeSet() *ChangeSet
+
+// AppendTurn appends to the capped history, evicting the OLDEST turn the instant len would exceed
+// maxTurns — deterministic truncation, never an unbounded grower masquerading as "mostly bounded."
+func (s *Session) AppendTurn(role, text string)
+func (s *Session) Turns() []Turn
+```
+
+**Forbidden:** an `Open` that replaces an already-open session for the same root rather than refusing; a
+`Close` that leaves the mirror's directory non-empty (C2's own rule, inherited); an `AppendTurn` that grows
+past `maxTurns` under any call pattern; a `Sessions` whose one-per-root map is keyed by the raw, unresolved
+root string (the C1 case-folding/symlink argument, applied here too — two spellings of one real folder must
+not look like two workspaces).
+
+**The gate (G-L39-C13, `//go:build gate`):**
+
+- **G-L39-C13a** — a second `Open` on the SAME root (including a different-case spelling of it, on a
+  case-insensitive volume) while the first session is still open is refused; the first session's `Mirror()`
+  is untouched (still has its files).
+- **G-L39-C13b** — after `Close`, `os.ReadDir` on the session's former mirror root succeeds with 0 entries
+  (Mirror.Close's own postcondition, observed through Session); a THIRD `Open` on the same root, after
+  `Close`, succeeds.
+- **G-L39-C13c** — `AppendTurn` called `maxTurns+5` times leaves `Turns()` at exactly `maxTurns`, holding
+  the `maxTurns` MOST RECENT entries (the oldest 5 are gone, not the newest).
+
+---
+
 ## §Holes — recorded, not invented around
 
-1. **C3's tool-dependent bait** ("a scripted model that tries every tool and every path spelling") is
-   deferred to the round C4's tool registry lands. The two witnesses gated this round (§C3 above) are real
-   but partial; neither should be read as having proven the full property.
-2. **C2's boot-sweep and zeroize reach** are cmd/scd wiring obligations (the `WithWorkBase` shape), not
-   something `services/codeagent` alone can discharge or this round's deterministic gate can observe
-   without that wiring existing. Deferred to the wire round (`docs/design` "Units and order," step 3).
-3. **C4 (tool registry), C5 (untrusted file content), C6 (change-set + apply), C8 (envelope kind/class),
-   C9 (record-before-serve), C10 (wire event shape), C11 (model binding), C12 (status reporting), C13
-   (session bound)** are not gated this round. Their signatures are not frozen here for the reason given in
-   the header: C4 and C6 are coupled surfaces that do not yet need to exist, and freezing them before C1–C3
-   land risks the two-speculative-surfaces mistake `gates/L3`'s CONTRACT already named once. Gated in order,
-   the round each lands, per `docs/design`'s own unit sequence.
+1. ~~C3's tool-dependent bait~~ — **DISCHARGED this round.** G-L39-C4e (LIVE) and G-L39-C5c drive a scripted
+   model through the real registered tool set, including `run_check`, against a fixture canary outside the
+   mirror; neither surfaces it. This closes the r1 CONTRACT's deferred item.
+2. **C2's boot-sweep and zeroize reach** are still `cmd/scd` wiring obligations, not something
+   `services/codeagent` alone discharges or a package-level gate observes without that wiring existing.
+   Carried to `gates/code` (C9's round touches the same `cmd/scd` surface) or the dedicated wiring pass,
+   whichever lands it — not decided here; a D-item if it is not obviously either reviewer's by the time it
+   is reached.
+3. **C9 (record-before-serve), C10 (wire event shape), C11 (model binding + bounded loop), C12 (status
+   reporting)** are gated in `gates/code/CONTRACT.md`, not here — see that file.
+4. **C6's `ApplyRecord.before` map is unexported, so no gate in this file can inspect it directly.** Every
+   G-L39-C6 assertion above observes `ws`'s bytes on disk instead (the actual effect `before` exists to
+   enable) — this is deliberate (an effect, not the implementation detail that produces it) but is named
+   here so an acceptance mutant that corrupts `before` without changing any OBSERVABLE revert result would
+   be the one mutation this file's gates cannot see; `gates/code` or acceptance-time review should re-check
+   this specific gap before calling C6 done.
 
 ## Change log
 
@@ -254,3 +676,4 @@ table, not the table's absence, is the honest state of a freshly-frozen contract
 
 | Date | Change | Reason |
 |---|---|---|
+| 2026-10-11 | **r3: added C4 (tools), C5 (untrusted content), C6 (change-set/apply), C8 (kind/class, amends `gates/L2.1`), C13 (session bound).** Not a reopening of C1/C2/C3/C7's frozen sections (unmoved) — a scheduled continuation per the r1 CONTRACT's own header, now that C4 exists for C3's bait to couple to. §Holes item 1 discharged (G-L39-C4e/C5c); items for C9–C12 moved to `gates/code/CONTRACT.md`, a new unit, same reasoning `gates/L1.2`/`gates/compute` already split on. | `BUILD-QUEUE.md` Q-L3.9's own stated order; `docs/design/L3.9-L5.8-code-surface.md` "Units and order," step 2. |

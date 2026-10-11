@@ -59,7 +59,15 @@ against every passage it cites or its claims render verbatim, and the concatenat
 at HEAD by construction; (2) builder builds exactly that mechanism, including the scripted compose branch
 the CONTRACT names; (3) the mutant pass accepts. A structural shortcut that turns the gates green without
 a model-composed sentence on the wire is a FAILED round, not a green one — say so in the report instead.
-Then the order below resumes (`R3-5` server half, then the X4 prerequisites).
+**Then, REORDERED (operator's session hand, 2026-10-11 night, same directive): the library reads come
+BEFORE `R3-5`.** (i) `24LIB-P1` + `R3-4` server half — the two scoped reads `docs/07` §3 rev 2 already
+specifies (`GET /v1/library?view=documents` and `?doc_id=…&after=…`), gate-first, including a gate at MORE
+than `MaxLimit` chunks; (ii) `24WALR-P3` — worth-a-look resolves the cited chunk ids BY ID; (iii) `R3-5`
+server half; (iv) `24ROSTER-P1`; (v) `/v1/posture` (`H-L57-1`, `docs/07` rev 2). Reason: the operator can
+live with a quiet progress line (the shell counts seconds and waits 600 s); he cannot browse his corpus or
+open a footnote's source, and L3.8's X4 LIVE half depends on exactly that. The shell side of (i), (ii) and
+(v) is the operator's session hand's, built against the frozen wire with a fallback to the bare route —
+the loop does not edit `superConductor/*.swift` for them.
 
 **PIN CONTINUED (2026-10-11 evening — made under the operator's standing directive "make your best call,
 record it and move on"; this wording was written by the operator's session hand and NOT read by him first —

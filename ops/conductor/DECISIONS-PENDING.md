@@ -5,6 +5,11 @@ Proposer never equals decider. Reserved-set items still get filed here; the adju
 
 ## OPEN
 
+(none open)
+
+<details>
+<summary>D-29 — closed, text preserved for the record</summary>
+
 ### D-29 — gates/L3.8 X10(f)/(j)'s frozen honest-merge canary text cannot certify under the LEXICAL veto the gate's own harness actually exercises (no entailer active); should the harness activate the NLI entailer, or should CONTRACT.md's §2a frozen reply change?
 
 `gates/L3.8/CONTRACT.md` §2a froze the scripted composer canary's "clean case" reply, including the exact
@@ -68,6 +73,19 @@ gates get to assume the NLI entailer is resident, which is an operator-tier envi
 reviewer-pen correction.
 
 **Proposer:** builder, 2026-10-11.
+
+</details>
+
+(D-29 ruled 2026-10-11 — option 1 adopted, AGAINST the proposer's own recommendation (option 3): the
+reviewer lane wires `l38Boot` to activate the real NLI entailer from `ops/24RETR-P19-evidence/
+loadout-entail.json`'s already-hash-pinned artifact paths, rather than parking X10a/f/j as unsatisfiable
+or rewording the frozen canary text. CONTRACT.md §2a's own authoring-time numbers (the honest-merge
+`backed=true`, the four-claim count) were already measured against this exact real-entailer environment
+— the harness not activating it is the gap, not a design choice §0's "No real Ollama needed" covers (that
+sentence scopes the DRAFTING model, not the entailment veto). A real portability cost is accepted, not
+hidden: this one package now needs a resident NLI artifact set, unlike the rest of `gates/`; the broader
+"should the whole `gates/grounding-*` tier assume NLI" question is explicitly left open, not decided here
+— see DECISIONS-LOG.md)
 
 (D-28 ruled 2026-10-11 — a refined option 2 adopted, AGAINST the proposer's own recommendation (option
 3): the harness seeds the fixture rows directly into the sqlite file by raw SQL before/alongside boot —

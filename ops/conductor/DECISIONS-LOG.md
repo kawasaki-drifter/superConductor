@@ -13,6 +13,92 @@ classify` before writing (a `docs/00-PRODUCT.md`-path probe round-tripped `const
 below unchanged, then deletes the staging file. This landing act is not a re-ruling — D-21 (filed by the
 reviewer over this exact mechanical gap) is ruled separately, below D-19.
 
+### D-29 — `gates/L3.8` X10(f)/(j)'s frozen honest-merge canary text cannot certify under the LEXICAL veto the gate's own harness actually exercises (no entailer active); should the harness activate the NLI entailer, or should CONTRACT.md's §2a frozen reply change? — RULED 2026-10-11 (delegated)
+
+**Verdict: RULE — Option 1, narrowly scoped to this unit's own harness, AGAINST the proposer's stated
+recommendation (option 3).** `gates/L3.8/harness_l38_test.go`'s `l38Boot` is amended (reviewer lane) to
+set the four `SC_ENTAIL_BIN`/`SC_ENTAIL_ORT_LIB`/`SC_ENTAIL_MODEL`/`SC_ENTAIL_TOKENIZER` env vars from the
+SAME fixed, hash-pinned artifact paths `ops/24RETR-P19-evidence/loadout-entail.json`'s `entail` block
+already names (`/opt/homebrew/var/sc-entail/{scd-entail,libonnxruntime.1.29.0.dylib,nli.onnx,
+tokenizer.json}`) before `cmd.Env = env`/`just run` boots the clone, so `activateEntail()`
+(`cmd/scd/main.go:1344`) wires the real NLI specialist instead of returning immediately.
+
+**Why this is not "tying a scoped-fixture unit to a live dependency it was designed not to need."** The
+proposer's own option-1 risk reads CONTRACT §0's "No real Ollama needed... not generation quality" as
+covering the ENTAILER. It doesn't: that sentence is about the DRAFTING/compose model (`cmd/scd/
+verbs_gate.go`'s scripted reason model, compiled `-tags gate`) being scripted rather than a real Ollama
+generation — a different component from `backing.backs`'s veto. Nothing in §0 disclaims a live entailer;
+§0 explicitly describes this UNIT's gates as an operator-authorized DEPARTURE from the project's general
+hand-fed-input default specifically for realism ("Gates take live-shaped input... a real `/v1/ask`
+round-trip... never a hand-built envelope") — activating the real on-box entailer is the same realism
+choice already made for this one unit, not a new precedent creeping into the wider `gates/` tree.
+
+**The decisive fact: the frozen text was already validated against this exact environment, not against
+the harness's current one.** CONTRACT.md §2a's own authoring note states the honest-merge sentence's
+`backed=true` and the X10 "only four claims measured" count were BOTH "measured directly against the real
+on-box entailer... activated with `ops/24RETR-P19-evidence/loadout-entail.json`'s pins, temporary probe
+since removed." The builder's D-29 measurement that `backed=false` was taken with `SC_ENTAIL_*` unset —
+i.e. under the SAME lexical-only environment `l38Boot` actually boots, which the reviewer's authoring-time
+probe did not use. So the two measurements aren't in tension about what the pipeline does; they measured
+two DIFFERENT environments and the harness happens to match the wrong one. Activating the entailer in
+`l38Boot` makes the harness match the environment the frozen text's own numbers (the a/b/c canary reply,
+the four-claim count, X10's measured-claim-set paragraph) were already derived against — it does not ask
+the reviewer to invent a new fact, only to close a gap between what CONTRACT.md measured and what the test
+binary runs. Grounds: `docs/03-METHOD.md` §5, "field-real means the input comes from the real producer"
+and "a gate must observe the effect, not a proxy for it" — the effect X10f/a/j assert on is explicitly an
+entailer-certified honest merge; a harness that never activates the entailer is observing a proxy (the
+lexical veto) for the thing the gate's own text says it tests.
+
+**Why not option 2 (reword the frozen canary).** Live, redundant, and worse: a reword is unneeded work
+once the harness is fixed to match its own documented premise, and picking a new "honest merge, lexical-
+admissible, not-concatenation" text risks accidentally weakening X10f's actual point (proving the composer
+produces genuine non-concatenative merges) just to fit a veto mechanism the gate isn't supposed to be
+testing in the first place — the CONTRACT already chose to exercise the real entailer for its own
+certification numbers; option 2 would make the harness permanently diverge from that choice instead of
+converging on it.
+
+**Why not option 3 (park X10a/f/j as a lexical-veto-scoped limitation), against the proposer's own
+recommendation.** `docs/03-METHOD.md` §5's "never stall waiting for a decision" applies here exactly as it
+did at `D-27`/`D-28`: a fully in-delegation fix exists (point the harness at artifacts already resident and
+already hash-pinned for this exact purpose) and costs nothing the unit hasn't already paid for elsewhere.
+Parking would also misrepresent the finding — the builder's own measurement, read correctly, shows these
+three gates ARE satisfiable by correct code once the harness's environment matches the one the CONTRACT's
+numbers were measured against; declaring them a permanent limitation when they are not is the overstatement
+this project's method exists to prevent (`docs/03` §1).
+
+**Consideration against this ruling, stated and weighed, per the adjudicator's own obligation to argue
+against what it adopts.** This is a real portability cost: every other test in `gates/L3.8` (and every
+`gates/grounding-*` unit elsewhere in the tree) runs `-tags gate` against nothing but the repo and the
+Go toolchain — no external binary, no resident model artifact. `l38Boot` after this change requires a
+specific box (this one) to have `/opt/homebrew/var/sc-entail/` populated; a fresh clone or CI runner
+without that path fails closed on `activateEntail()`'s hash check rather than silently falling back, so
+`just gates` stops being fully self-contained for this one package. Weighed and accepted rather than
+avoided: the artifact set already exists, already hash-pinned, already the one the CONTRACT's own numbers
+depend on — and the alternative (option 2) doesn't remove the dependency, it just hides the same gap
+behind a different frozen string. The broader question — whether `gates/grounding-*` units generally
+should assume a resident NLI entailer instead of the shipped lexical default their own stale "measured
+under today's veto" comments describe — is explicitly NOT ruled here; it stays the "larger, likely
+HIGH-severity cross-unit question" the proposer itself named, open for a future D-item if a fresh context
+needs it, and this ruling does not reset that tier-wide convention.
+
+**Input weighed, not adopted as grounds.** `ops/conductor/ADDENDUM.md` §4's 2026-10-11 night note (the
+operator's session hand, explicitly flagged "for the adjudicator to weigh, not a ruling") reads the same
+way this ruling lands — "activating the real entailer in the L3.8 harness is the option that tests what
+ships." It is cited here as corroborating input, not as the grounds for the verdict; the grounds are
+CONTRACT.md's own authoring-time measurements and `docs/03-METHOD.md` §5, both independent of that note.
+
+**Binds:** reviewer lane — amend `gates/L3.8/harness_l38_test.go`'s `l38Boot` to set the four `SC_ENTAIL_*`
+env vars from `ops/24RETR-P19-evidence/loadout-entail.json`'s pinned paths before `just run` boots the
+clone; re-run the full X10(f)-(j) package and record whether `TestGL38X10a_CompositionHappensAtScale`,
+`TestGL38X10f_HonestMergeOfSamePassageClaims`, and `TestGL38X10j_ComposePromptCarriesOnlyMeasuredClaimText`
+now reach their real assertions (expected: certify, per CONTRACT §2a's own numbers) rather than the
+premise-check failure D-29 documents. If any of the three still fails for a DIFFERENT reason once the
+entailer is live, that is new information for a fresh finding, not grounds to reopen this ruling. Builder
+lane: no change — this is a `gates/` file, not product code. `24L38-P2`/`24L38-P3`'s own ordering in
+`ops/conductor/ADDENDUM.md` §4 is unchanged by this ruling.
+
+**Delegated; reopens at operator word.**
+
 ### D-28 — X4's gate harness needs `/v1/library` to see the same fixture chunks `/v1/ask` cites, but `knowledge.Store` deliberately has no exported corpus-insert path — RULED 2026-10-11 (delegated)
 
 **Verdict: RULE — a refined Option 2, AGAINST the proposer's stated recommendation (option 3).** The

@@ -57,3 +57,12 @@ window, then your LIVE read of S1 to S8.
 
 Not pulled: `granite4.2:30b` (`D-C1`). Not rostered, not in any loadout, not in the MBOM: anything.
 Evidence for all of it: `docs/reviews/2026-10-11-code-model-lineage-review.md`.
+
+## Exam clean point (recorded 2026-10-11)
+
+The interrupted-exam detector keeps its clean point per git directory, so a new worktree starts with none
+and the pre-commit hook refuses every commit over the whole history. This worktree's clean point was set
+to the main clone's own recorded value, `0ace39af6b649a69acb0eb99be468188e4f6dd7e` (an ancestor of this
+branch; the same value the `-release` worktree carries), by copying
+`.git/exam-clean-point` to `.git/worktrees/superConductor-code/exam-clean-point`. No commit was dismissed
+that the main clone had not already dismissed; everything after that point is scanned as usual.

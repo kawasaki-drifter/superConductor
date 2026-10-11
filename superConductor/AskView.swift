@@ -598,7 +598,7 @@ struct ProgressLaneView: View {
         switch stage {
         case "retrieved":  return "drafting an answer from the passages found…"
         case "drafted":    return "checking each claim against its source…"
-        case "attributed": return "finishing…"
+        case "attributed": return "writing up the answer…"   // L3.8: the compose step runs here
         default:           return "searching the corpus…"
         }
     }
